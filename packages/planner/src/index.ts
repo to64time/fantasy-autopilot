@@ -14,6 +14,7 @@ import {
 import { type FantasyPosition, PlayerIndex, normalizeName } from "@fa/players";
 import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment } from "@fa/rules";
 import { type PlayoffOdds, describePlayoffs, playoffOdds } from "./playoffs";
+import { type GradedIncomingOffer, type PendingOffer, describeIncoming, gradeIncomingOffers } from "./trades";
 
 export interface LiveFit extends Fitted {
   version: string;
@@ -45,6 +46,8 @@ export interface PlanInput {
   /** With a schedule the plan also carries playoff odds; standings come from the latest roster import. */
   schedule?: Record<string, Array<[number, number]>>;
   standings?: Record<string, { wins: number; losses: number; ties: number; pointsFor?: number }>;
+  /** Trade offers pending on Yahoo at the latest import (the Yahoo connector reads them off the team page). */
+  tradeOffers?: PendingOffer[];
 }
 
 export interface PlayerForecast {
@@ -86,6 +89,8 @@ export interface Plan {
   intents: Array<{ type: ActionType; payload: unknown; summary: string }>;
   notes: string[];
   playoffs?: PlayoffOdds;
+  /** Incoming offers graded on the rest-of-season values, when the import carried any. */
+  tradeOffers?: GradedIncomingOffer[];
 }
 
 /** The forecasting machinery a plan is built on, shared with the trade grader. */
@@ -296,10 +301,18 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     notes.push(...playoffs.notes.filter((n) => !notes.includes(n)));
   }
 
+  let tradeOffers: GradedIncomingOffer[] | undefined;
+  if (input.tradeOffers?.length) {
+    const graded = gradeIncomingOffers(input);
+    tradeOffers = graded.offers;
+    intents.push(...graded.intents);
+    notes.push(...graded.notes.filter((n) => !notes.includes(n)));
+  }
+
   return {
     leagueId: input.leagueId, period, periodKey: periodKey(period), modelVersion: fit.version, seed,
     generatedAt: now.toISOString(), forecasts, lineup, previousLineup, changes,
-    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs,
+    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs, tradeOffers,
   };
 }
 
@@ -360,6 +373,7 @@ export function describePlan(plan: Plan): string {
   for (const s of plan.streaming) lines.push(`${s.position} stream: ${s.reason}${s.recommend ? "  → RECOMMEND" : ""}`);
   if (plan.playoffs) lines.push(describePlayoffs(plan.playoffs).split("\n")[0]!);
   for (const s of plan.scratches) lines.push(`Scratch: ${s.reason}`);
+  if (plan.tradeOffers?.length) lines.push(...describeIncoming(plan.tradeOffers).split("\n"));
   for (const n of plan.notes) lines.push(`Note: ${n}`);
   return lines.join("\n");
 }

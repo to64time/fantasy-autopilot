@@ -4,7 +4,7 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
-import { describeIdeas, describeOffer, describePickups, describePlan, describePlayoffs, localInstant, nextWaiverAlert, gradeOffer, planWeek, playoffOdds, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
+import { describeIdeas, describeIncoming, describeOffer, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, localInstant, nextWaiverAlert, gradeOffer, planWeek, playoffOdds, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -237,5 +237,41 @@ describe("waivers", () => {
     expect(text).toMatch(/A player on waivers becomes a claim/);
     const none = describePickups({ ...plan, intents: plan.intents.filter((i) => i.type === "set_lineup") });
     expect(none).toMatch(/^No pickups recommended this week\./);
+  });
+});
+
+describe("incoming trade offers", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  const offers = [
+    { id: "lose", otherTeam: 4, give: ["wr1"], get: ["ok"] },
+    { id: "gain", otherTeam: 4, give: ["wr2"], get: ["owr1"] },
+    { id: "noteam", give: ["wr2"], get: ["owr1"] },
+    { id: "unresolved", otherTeam: 4, give: ["wr2"], get: [], unresolved: ["424242"] },
+  ];
+  it("rejects a clearly losing offer, follows the grade on the rest, and holds what cannot be graded", () => {
+    const r = gradeIncomingOffers({ ...base, now, tradeOffers: offers });
+    expect(r.offers.map((o) => o.offer.id)).toEqual(["lose", "gain", "noteam", "unresolved"]);
+    expect(r.offers[0]).toMatchObject({ decision: "reject" });
+    expect(r.offers[0]!.graded!.grade.verdict).toBe("reject");
+    const gain = gradeOffer({ ...base, now }, { team: 4, give: ["wr2"], get: ["owr1"] }).grade.verdict;
+    expect(r.offers[1]!.decision).toBe(gain === "accept" ? "accept" : undefined);
+    expect(r.offers[2]).toMatchObject({ hold: expect.stringMatching(/which team sent it/) });
+    expect(r.offers[2]!.graded).toBeUndefined();
+    expect(r.offers[3]).toMatchObject({ hold: expect.stringMatching(/did not resolve/) });
+    expect(r.offers[3]!.graded).toBeUndefined();
+    const intents = r.intents.filter((i) => i.type === "trade_respond");
+    expect(intents[0]).toMatchObject({ payload: { team: 4, give: ["wr1"], get: ["ok"], decision: "reject" }, summary: expect.stringMatching(/^Reject offer from team 4: give Amon-Ra St. Brown; get Harrison Butker/) });
+    expect(intents).toHaveLength(gain === "accept" ? 2 : 1);
+    expect(r.notes[0]).toMatch(/4 trade offer\(s\) pending/);
+    const text = describeIncoming(r.offers);
+    expect(text).toMatch(/^Trade offers pending \(4\):\n  team 4: give Amon-Ra St. Brown; get Harrison Butker → REJECT/);
+    expect(text).toMatch(/team \?: HOLD/);
+  });
+  it("rides along in the plan and its alert text, and is absent without offers", () => {
+    const plan = planWeek({ ...base, now, tradeOffers: offers.slice(0, 1) });
+    expect(plan.tradeOffers).toHaveLength(1);
+    expect(plan.intents.some((i) => i.type === "trade_respond")).toBe(true);
+    expect(describePlan(plan)).toMatch(/Trade offers pending \(1\)/);
+    expect(planWeek({ ...base, now }).tradeOffers).toBeUndefined();
   });
 });

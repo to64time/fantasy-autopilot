@@ -13,6 +13,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { type FetchedPage, LoginRequiredError, type YahooBrowser, looksLikeLogin } from "./browser";
 import { parseTeamPage, type TeamOverview, type YahooRosterRow } from "./team-page";
+import { type IncomingOffer, offersFromTeamPage } from "./trades";
 import { type YahooLeagueRef, teamPageUrl } from "./urls";
 
 /** Yahoo's team abbreviations as shown on the page -> our canonical codes (nflverse). */
@@ -58,6 +59,8 @@ export interface TeamRead {
   rows: YahooRosterRow[];
   /** Record, rank, points for and waiver priority from the page header. */
   overview: TeamOverview;
+  /** Trade offers pending on the page (read for our own team only), in canonical ids. */
+  tradeOffers: IncomingOffer[];
 }
 
 export async function fetchTeamPage(browser: YahooBrowser, url: string): Promise<FetchedPage> {
@@ -69,7 +72,7 @@ export async function fetchTeamPage(browser: YahooBrowser, url: string): Promise
 
 /** One team's roster for a week, straight from its Yahoo page. */
 export async function readTeam(browser: YahooBrowser, input: {
-  ref: Pick<YahooLeagueRef, "leagueId">;
+  ref: Pick<YahooLeagueRef, "leagueId"> & Partial<Pick<YahooLeagueRef, "team">>;
   team: number;
   leagueId: string;
   period: Period;
@@ -81,12 +84,13 @@ export async function readTeam(browser: YahooBrowser, input: {
   const parsed = parseTeamPage(page.html);
   if (!parsed.rows.length) throw new Error(`No roster rows found at ${url}; is this a Yahoo team page?`);
   const snapshot = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
-  return { team: input.team, url, fetchedAt: page.fetchedAt, snapshot, rows: parsed.rows, overview: { record: parsed.record, rank: parsed.rank, pointsFor: parsed.pointsFor, waiverPriority: parsed.waiverPriority } };
+  const tradeOffers = input.ref.team === input.team ? offersFromTeamPage(page.html, { ref: { leagueId: input.ref.leagueId, team: input.team }, index: input.index, rows: parsed.rows, mine: snapshot.players }).offers : [];
+  return { team: input.team, url, fetchedAt: page.fetchedAt, snapshot, rows: parsed.rows, overview: { record: parsed.record, rank: parsed.rank, pointsFor: parsed.pointsFor, waiverPriority: parsed.waiverPriority }, tradeOffers };
 }
 
 /** Every team's roster, one page each, read one after another (no need to hurry Yahoo). */
 export async function readLeagueRosters(browser: YahooBrowser, input: {
-  ref: Pick<YahooLeagueRef, "leagueId">;
+  ref: Pick<YahooLeagueRef, "leagueId"> & Partial<Pick<YahooLeagueRef, "team">>;
   teams: number[];
   leagueId: string;
   period: Period;
@@ -104,6 +108,8 @@ export interface ImportResult {
   problems: Array<{ team: number; unresolved: RosterSnapshot["unresolved"]; violations: RosterSnapshot["violations"] }>;
   /** Players on our team whose slot differs from the previous import without a confirmed move of ours. */
   detectedOverrides: Array<{ playerId: string; from: string; to: string }>;
+  /** Trade offers pending on our team page at import time (stored in the snapshot as `tradeOffers`). */
+  tradeOffers: IncomingOffer[];
 }
 
 /**
@@ -126,6 +132,7 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
   const rosters: Record<string, ImportedPlayer[]> = {};
   const standings: Record<string, TeamOverview> = {};
   const problems: ImportResult["problems"] = [];
+  const tradeOffers = reads.find((r) => r.team === input.ref.team)?.tradeOffers ?? [];
   for (const r of reads) {
     rosters[String(r.team)] = r.snapshot.players;
     standings[String(r.team)] = r.overview;
@@ -138,7 +145,7 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
     kind: "roster-import",
     periodKey: pk,
     fetchedAt: reads[reads.length - 1]?.fetchedAt ?? new Date(),
-    payload: { rosters, standings, urls: reads.map((r) => r.url) },
+    payload: { rosters, standings, tradeOffers, urls: reads.map((r) => r.url) },
   });
   const detectedOverrides: ImportResult["detectedOverrides"] = [];
   const mine = rosters[String(input.ref.team)];
@@ -155,7 +162,7 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
         .onConflictDoNothing();
     }
   }
-  return { snapshotId, teams: reads.length, problems, detectedOverrides };
+  return { snapshotId, teams: reads.length, problems, detectedOverrides, tradeOffers };
 }
 
 async function latestImport(db: Db, leagueId: string): Promise<{ periodKey: string | null; rosters: Record<string, ImportedPlayer[]> } | undefined> {

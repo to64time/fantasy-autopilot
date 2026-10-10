@@ -4,6 +4,52 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2j — Saturday Oct 10, 2026 (night) — Yahoo trade pages: offers in, accept / reject, propose
+- Cloud session, started from this repo (the first message was a status report pasted into another repo's checkout;
+  fantasy-autopilot was attached and all work happened in its clone; the other repo was not read). Kyle picked the
+  queue's next item: the Yahoo trade pages. Built in the add/drop pattern, all **unverified until three captures**:
+  - `parseTradeOffers` (offers pending on the team page: found from a trade-like review link outside the navigation, or
+    from a block whose id/class/heading says "trade" or "pending"; a player's side comes from my own roster, the other
+    team from its `/f1/751011/<n>` link, the key from the link's `transaction_key`/`tid`), `parseTradeReviewPage` +
+    `decisionControl` (hidden fields, every player named, the buttons; exactly one accept / reject control by label),
+    `parseProposeForm` + `buildProposeBody` + `confirmationStep` (one choice per player by the link next to its box,
+    the note field, the send button; a "review and send" step is recognised as a trade form with no choices left).
+  - `readTradeOffers` / `offersFromTeamPage` resolve the offers to canonical ids (my roster as the import resolved it,
+    then the index by Yahoo id; unresolved keys are reported). `importRosters` now stores them as `tradeOffers` in the
+    roster-import snapshot (read from my own team page, no extra fetch); the PC executor's `read` prints them.
+  - `respondTrade`: team page → the matching pending offer (same team, same players; refused when none matches or it has
+    no review link) → review page (must name exactly the offer's players, must have exactly one button for the
+    decision) → one POST → re-read: `confirmed` only when the offer is no longer listed; `rosterChanged` says whether
+    the new players already show. An accept giving away a protected player is refused before any read.
+  - `proposeTrade`: refuses a protected player, a player not on my roster, one already on it, an identical pending
+    offer; opens `proposeTradeUrl` (assumed `/f1/751011/6/proposetrade?tid=<team>`), ticks exactly the wanted players,
+    posts once (plus the confirmation step once, when shown), `confirmed` only when the re-read lists the proposal.
+  - `executeSubmitted` runs `trade_respond` (`{ team, give, get, decision }`) and `trade_propose` (`{ team, give, get,
+    note? }`). Guardrails on top of the ladder: never trade away a protected player (`protected-player`); **a proposal
+    or an accept only runs when Kyle himself moved the row to `submitted`** (an event whose actor starts with `kyle`:
+    the approval link, the Slack button); a planner-queued one raises `approval-required` and is skipped. Rejecting
+    follows the ladder like any move (Kyle's "auto-reject clearly losing offers").
+  - Planner: `PlanInput.tradeOffers` (the worker reads them from the latest import) → `gradeIncomingOffers` grades each
+    with `gradeOffer`: verdict reject → `trade_respond` reject intent, accept → accept intent (still behind Kyle's
+    approval), consider → listed as his call; unresolved players or an unknown team → held with the reason. The plan
+    carries `tradeOffers`, `describePlan` appends "Trade offers pending (N)", and `recordPlan`'s idempotency keeps the
+    same offer from being recorded twice across runs.
+  - `pnpm yahoo:sanitize` takes `--kind trades|review|propose` (guessed for review / propose), reports the offers, the
+    review buttons or the choices; `real-page.test.ts` has three more suites (`trades-w06.html`, `review-w06.html`,
+    `propose-w06.html`), skipped until captured. `parsePendingClaims` now ignores blocks that say "trade", so an offer
+    can never read as a waiver claim.
+  - 21 new tests (parsers, flows with recorded playback, executor guardrails, planner grading): 203 total, 6 real-page
+    suites skipped, `pnpm check` green.
+- **Unverified until Kyle saves three pages** (YAHOO-CONNECTOR.md → "What is still needed" item 5): the team page with
+  a pending offer, an offer's review page, the propose form. The propose address and whether a "review and send" step
+  exists are assumptions. Nothing runs on Yahoo before then: trades are the last rung and every send needs his Approve.
+- Not done, by choice: the site's Trades page does not list the incoming offers yet (they are in the plan snapshot and
+  the alert text); ATMFL's declined/pending trade lists are still empty in `leagues.json` (the repo could not be
+  attached, and `gradeIncomingOffers` does not yet skip an offer that matches a declined note).
+- Next steps: Session 2h's machine list unchanged (SETUP §1-4, `login`, `read --week 6`); the three Players-tab
+  captures and the three trade captures; the Trades page listing `plan.tradeOffers` with the verdicts; skip offers that
+  match `declinedTrades`; then Sleeper projections once the network allows, and the injury-persistence deep dive.
+
 ## Session 2i — Saturday Oct 10, 2026 (late) — sessions start from this repo only; add/drop and waiver claims built
 - Two cloud sessions had been started from an unrelated repo and opened in its checkout. CLAUDE.md now has a "Where
   sessions run" section: start every session from this repo (or `claude remote-control` in its folder), never from

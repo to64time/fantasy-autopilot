@@ -1,0 +1,294 @@
+/**
+ * Write part, trades: read the offers pending on my team page, answer one (accept / reject) through
+ * its review page, or send a proposal through the propose form, and verify by re-reading the team
+ * page. An answer is `confirmed` only when the offer is no longer listed as pending afterwards; a
+ * proposal only when the re-read lists a pending offer with the same team and players. Yahoo may
+ * still put an accepted trade through a league vote or review period: that is why "confirmed" here
+ * means "Yahoo recorded the answer", and the roster change shows up in the next import.
+ *
+ * The pages behind this are UNVERIFIED until Kyle saves them (docs/YAHOO-CONNECTOR.md). Every step
+ * refuses rather than guesses, and a protected player is never offered.
+ */
+import type { Period } from "@fa/core";
+import type { ImportedPlayer } from "@fa/connector-manual";
+import type { PlayerIndex } from "@fa/players";
+import { defenseTeam } from "@fa/players";
+import type { Ruleset } from "@fa/rules";
+import type { YahooBrowser } from "./browser";
+import { LoginRequiredError, looksLikeLogin } from "./browser";
+import { rowKeyFor } from "./lineup";
+import { fetchTeamPage, rosterFromTeamPage } from "./roster";
+import { parseTeamPage, type YahooRosterRow } from "./team-page";
+import {
+  type TradeDecision, type TradeOfferOnPage, buildProposeBody, confirmationStep, decisionControl, parseProposeForm, parseTradeOffers, parseTradeReviewPage,
+} from "./trade-page";
+import { proposeTradeUrl, resolveUrl, teamPageUrl, type YahooLeagueRef } from "./urls";
+
+export interface TradeReadInput {
+  ref: YahooLeagueRef;
+  leagueId: string;
+  period: Period;
+  ruleset: Ruleset;
+  index: PlayerIndex;
+}
+
+/** An offer pending on Yahoo, in canonical ids. */
+export interface IncomingOffer {
+  /** Yahoo's key for the offer when the page gives one, else a stable key from its contents. */
+  id: string;
+  otherTeam?: number;
+  otherTeamName?: string;
+  /** Canonical ids leaving my roster. */
+  give: string[];
+  /** Canonical ids joining it. */
+  get: string[];
+  reviewUrl?: string;
+  /** Page keys that did not resolve to a canonical id. */
+  unresolved: string[];
+  names: Record<string, string>;
+}
+
+export interface TradeOffersRead {
+  url: string;
+  fetchedAt: Date;
+  offers: IncomingOffer[];
+  skipped: string[];
+}
+
+/** Page key -> canonical id: my own roster as the import resolved it first, then the index by Yahoo id. */
+function canonicalOf(key: string, index: PlayerIndex, mine: readonly ImportedPlayer[]): string | undefined {
+  const own = mine.find((p) => p.yahooId === key || p.id === key);
+  if (own) return own.id;
+  if (key.startsWith("DEF:")) {
+    const team = defenseTeam(key.slice(4));
+    return team ? `DEF:${team}` : undefined;
+  }
+  return index.byId("yahoo", key)?.id;
+}
+
+function stableId(o: { otherTeam?: number; give: readonly string[]; get: readonly string[] }): string {
+  return `t${o.otherTeam ?? "?"}:${[...o.give].sort().join("+")}>${[...o.get].sort().join("+")}`;
+}
+
+/** Offers on an already-fetched team page: `rows` are the page's roster rows, `mine` the roster as the import resolved them. */
+export function offersFromTeamPage(html: string, input: { ref: YahooLeagueRef; index: PlayerIndex; rows: YahooRosterRow[]; mine: readonly ImportedPlayer[] }): { offers: IncomingOffer[]; skipped: string[] } {
+  const page = parseTradeOffers(html, { leagueId: input.ref.leagueId, myTeam: input.ref.team, myKeys: input.rows.map((r) => r.key) });
+  const offers: IncomingOffer[] = [];
+  for (const o of page.offers) {
+    const unresolved: string[] = [];
+    const resolve = (keys: string[]) => keys.map((k) => {
+      const id = canonicalOf(k, input.index, input.mine);
+      if (!id) unresolved.push(k);
+      return id;
+    }).filter((x): x is string => !!x);
+    const give = resolve(o.give);
+    const get = resolve(o.get);
+    const names: Record<string, string> = {};
+    for (const [k, n] of Object.entries(o.names)) {
+      const id = canonicalOf(k, input.index, input.mine);
+      names[id ?? k] = n;
+    }
+    for (const k of o.unsided) unresolved.push(`${k} (side unknown)`);
+    offers.push({ id: o.key ?? stableId({ otherTeam: o.otherTeam, give, get }), otherTeam: o.otherTeam, otherTeamName: o.otherTeamName, give, get, reviewUrl: o.reviewUrl, unresolved, names });
+  }
+  return { offers, skipped: page.skipped };
+}
+
+/** Read my team page and return the trade offers pending on it. */
+export async function readTradeOffers(browser: YahooBrowser, input: TradeReadInput): Promise<TradeOffersRead> {
+  const url = teamPageUrl(input.ref, input.ref.team, input.period.week);
+  const page = await fetchTeamPage(browser, url);
+  const parsed = parseTeamPage(page.html);
+  const mine = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
+  const { offers, skipped } = offersFromTeamPage(page.html, { ref: input.ref, index: input.index, rows: parsed.rows, mine: mine.players });
+  return { url, fetchedAt: page.fetchedAt, offers, skipped };
+}
+
+export interface TradeSides {
+  /** The other team's number. */
+  team: number;
+  /** Canonical ids leaving my roster. */
+  give: readonly string[];
+  /** Canonical ids joining it. */
+  get: readonly string[];
+}
+
+export interface RespondInput extends TradeReadInput, TradeSides {
+  decision: TradeDecision;
+  /** Canonical ids that must never leave the roster through the system. */
+  protectedPlayerIds?: readonly string[];
+}
+
+export type TradeResult =
+  | { outcome: "confirmed"; posted: boolean; url: string; verifiedAt: Date; what: "accepted" | "rejected" | "proposed"; rosterChanged: boolean }
+  | { outcome: "failed"; posted: boolean; url: string; reason: string; detail?: unknown };
+
+function fail(url: string, posted: boolean, reason: string, detail?: unknown): TradeResult {
+  return detail === undefined ? { outcome: "failed", posted, url, reason } : { outcome: "failed", posted, url, reason, detail };
+}
+
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
+
+function matchOffer(offers: IncomingOffer[], sides: TradeSides): IncomingOffer | undefined {
+  return offers.find((o) => (o.otherTeam === undefined || o.otherTeam === sides.team) && sameSet(o.give, sides.give) && sameSet(o.get, sides.get));
+}
+
+/** Answer an offer pending on my team page. */
+export async function respondTrade(browser: YahooBrowser, input: RespondInput): Promise<TradeResult> {
+  const url = teamPageUrl(input.ref, input.ref.team, input.period.week);
+  if (!input.give.length && !input.get.length) return fail(url, false, "the offer names nobody");
+  const protectedGive = input.give.filter((id) => input.protectedPlayerIds?.includes(id));
+  if (input.decision === "accept" && protectedGive.length) return fail(url, false, `${protectedGive.join(", ")} is a protected player and is never traded away by the system`);
+
+  let page;
+  try {
+    page = await fetchTeamPage(browser, url);
+  } catch (e) {
+    return fail(url, false, (e as Error).message);
+  }
+  const parsed = parseTeamPage(page.html);
+  if (!parsed.rows.length) return fail(url, false, "no roster rows on the page");
+  const before = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
+  for (const id of input.give) if (!before.players.some((p) => p.id === id)) return fail(url, false, `player ${id} is not on the roster Yahoo shows`);
+  const { offers } = offersFromTeamPage(page.html, { ref: input.ref, index: input.index, rows: parsed.rows, mine: before.players });
+  if (!offers.length) return fail(url, false, "no pending trade offer on the team page (capture it so the parser can be checked)");
+  const offer = matchOffer(offers, input);
+  if (!offer) return fail(url, false, "no pending offer matches these players and team", { pending: offers.map((o) => ({ team: o.otherTeam, give: o.give, get: o.get, unresolved: o.unresolved })) });
+  if (offer.unresolved.length) return fail(url, false, "the offer names players that did not resolve", offer.unresolved);
+  if (!offer.reviewUrl) return fail(url, false, "the offer has no review link on the page; answer it on Yahoo (capture the page so the connector can learn the address)");
+
+  const reviewUrl = resolveUrl(url, offer.reviewUrl);
+  let review;
+  try {
+    review = await browser.get(reviewUrl);
+  } catch (e) {
+    return fail(reviewUrl, false, `could not open the review page: ${(e as Error).message}`);
+  }
+  if (looksLikeLogin(review)) return fail(reviewUrl, false, new LoginRequiredError(reviewUrl).message);
+  if (review.status >= 400 || !review.html) return fail(reviewUrl, false, `Yahoo returned ${review.status} for the review page`);
+  const form = parseTradeReviewPage(review.html, { leagueId: input.ref.leagueId, myTeam: input.ref.team });
+  if (!form) return fail(reviewUrl, false, "no trade form with accept / reject buttons on the review page (capture it so the parser can be checked)");
+  const expectedKeys = [...input.give.map((id) => keyFor(id, parsed.rows, before.players)), ...input.get.map((id) => keyForOther(id, form.players, input.index) ?? id)];
+  const missing = expectedKeys.filter((k) => !form.players.includes(k));
+  if (!form.players.length) return fail(reviewUrl, false, "the review page names no players; refusing to answer an offer that cannot be checked");
+  if (missing.length) return fail(reviewUrl, false, "the review page does not name every player of the offer", { missing, named: form.players });
+  const extra = form.players.filter((k) => !expectedKeys.includes(k));
+  if (extra.length) return fail(reviewUrl, false, "the review page names players that are not part of the offer in the ledger", { extra });
+  const control = decisionControl(form, input.decision);
+  if (!control) return fail(reviewUrl, false, `cannot find exactly one ${input.decision} button on the review page`, { buttons: form.submits.map((s) => s.label || s.name) });
+
+  const body = new URLSearchParams();
+  for (const f of form.fields) body.append(f.name, f.value);
+  if (control.name) body.append(control.name, control.value);
+  const postUrl = resolveUrl(reviewUrl, form.action);
+  try {
+    const resp = await browser.post(postUrl, body);
+    if (resp.status >= 400) return fail(postUrl, true, `Yahoo answered ${resp.status} to the ${input.decision}`);
+  } catch (e) {
+    return fail(postUrl, true, `${input.decision} request failed: ${(e as Error).message}`);
+  }
+
+  let check;
+  try {
+    check = await fetchTeamPage(browser, url);
+  } catch (e) {
+    return fail(url, true, `posted, but the re-read failed: ${(e as Error).message}`);
+  }
+  const afterRows = parseTeamPage(check.html).rows;
+  const afterRoster = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: afterRows, ruleset: input.ruleset, index: input.index });
+  const after = offersFromTeamPage(check.html, { ref: input.ref, index: input.index, rows: afterRows, mine: afterRoster.players });
+  if (matchOffer(after.offers, input)) return fail(url, true, "the offer is still pending after the post", { pending: after.offers.length });
+  const rosterChanged = input.get.length > 0 && input.get.every((id) => afterRoster.players.some((p) => p.id === id));
+  return { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, what: input.decision === "accept" ? "accepted" : "rejected", rosterChanged };
+}
+
+export interface ProposeInput extends TradeReadInput, TradeSides {
+  note?: string;
+  protectedPlayerIds?: readonly string[];
+}
+
+/** Send a proposal through the propose form; confirmed only when the re-read lists it as pending. */
+export async function proposeTrade(browser: YahooBrowser, input: ProposeInput): Promise<TradeResult> {
+  const url = teamPageUrl(input.ref, input.ref.team, input.period.week);
+  if (!input.give.length || !input.get.length) return fail(url, false, "a proposal needs at least one player on each side");
+  if (input.team === input.ref.team) return fail(url, false, "cannot propose a trade to my own team");
+  const protectedGive = input.give.filter((id) => input.protectedPlayerIds?.includes(id));
+  if (protectedGive.length) return fail(url, false, `${protectedGive.join(", ")} is a protected player and is never offered by the system`);
+
+  let page;
+  try {
+    page = await fetchTeamPage(browser, url);
+  } catch (e) {
+    return fail(url, false, (e as Error).message);
+  }
+  const parsed = parseTeamPage(page.html);
+  if (!parsed.rows.length) return fail(url, false, "no roster rows on the page");
+  const before = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
+  if (before.unresolved.length) return fail(url, false, "roster rows did not resolve", before.unresolved);
+  for (const id of input.give) if (!before.players.some((p) => p.id === id)) return fail(url, false, `player ${id} is not on the roster Yahoo shows`);
+  for (const id of input.get) if (before.players.some((p) => p.id === id)) return fail(url, false, `player ${id} is already on my roster`);
+  const pendingBefore = offersFromTeamPage(page.html, { ref: input.ref, index: input.index, rows: parsed.rows, mine: before.players }).offers;
+  if (matchOffer(pendingBefore, input)) return fail(url, false, "an identical offer is already pending on Yahoo");
+
+  const formUrl = proposeTradeUrl(input.ref, input.team);
+  let proposePage;
+  try {
+    proposePage = await browser.get(formUrl);
+  } catch (e) {
+    return fail(formUrl, false, `could not open the propose page: ${(e as Error).message}`);
+  }
+  if (looksLikeLogin(proposePage)) return fail(formUrl, false, new LoginRequiredError(formUrl).message);
+  if (proposePage.status >= 400 || !proposePage.html) return fail(formUrl, false, `Yahoo returned ${proposePage.status} for the propose page`);
+  const form = parseProposeForm(proposePage.html);
+  if (!form) return fail(formUrl, false, "no propose form on the page (capture it so the parser can be checked)");
+  const giveKeys = input.give.map((id) => keyFor(id, parsed.rows, before.players));
+  const getKeys = input.get.map((id) => keyForOther(id, form.choices.map((c) => c.key), input.index));
+  const unknownGet = getKeys.filter((k) => k === undefined);
+  if (unknownGet.length) return fail(formUrl, false, "a wanted player has no Yahoo id in the index", { get: input.get });
+  const built = buildProposeBody(form, { players: [...giveKeys, ...(getKeys as string[])], note: input.note });
+  if (!built.ok) return fail(formUrl, false, "could not build the proposal", built.problems);
+
+  const postUrl = resolveUrl(formUrl, form.action);
+  let resp;
+  try {
+    resp = await browser.post(postUrl, built.body);
+    if (resp.status >= 400) return fail(postUrl, true, `Yahoo answered ${resp.status} to the proposal`);
+  } catch (e) {
+    return fail(postUrl, true, `proposal request failed: ${(e as Error).message}`);
+  }
+  // A "review and send" step: one more post, only when the response is a trade form with no player choices left.
+  const step = resp.html ? confirmationStep(resp.html) : undefined;
+  if (step) {
+    const stepUrl = resolveUrl(postUrl, step.action);
+    try {
+      const r2 = await browser.post(stepUrl, step.body);
+      if (r2.status >= 400) return fail(stepUrl, true, `Yahoo answered ${r2.status} to the confirmation step`);
+    } catch (e) {
+      return fail(stepUrl, true, `confirmation step failed: ${(e as Error).message}`);
+    }
+  }
+
+  let check;
+  try {
+    check = await fetchTeamPage(browser, url);
+  } catch (e) {
+    return fail(url, true, `posted, but the re-read failed: ${(e as Error).message}`);
+  }
+  const afterRows = parseTeamPage(check.html).rows;
+  const afterRoster = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: afterRows, ruleset: input.ruleset, index: input.index });
+  const after = offersFromTeamPage(check.html, { ref: input.ref, index: input.index, rows: afterRows, mine: afterRoster.players });
+  if (!matchOffer(after.offers, input)) return fail(url, true, "the re-read does not list the proposal as pending", { pending: after.offers.map((o) => ({ team: o.otherTeam, give: o.give, get: o.get })) });
+  return { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, what: "proposed", rosterChanged: false };
+}
+
+/** The page key of a player on my roster, as the import resolved him. */
+function keyFor(id: string, rows: YahooRosterRow[], mine: readonly ImportedPlayer[]): string {
+  const p = mine.find((x) => x.id === id);
+  return p ? rowKeyFor(p, rows) : id;
+}
+
+/** The page key of a player on the other roster, as the propose form lists him. */
+function keyForOther(id: string, offered: string[], index: PlayerIndex): string | undefined {
+  if (id.startsWith("DEF:")) return offered.find((k) => k.startsWith("DEF:") && defenseTeam(k.slice(4)) === id.slice(4));
+  return index.get(id)?.yahooId;
+}

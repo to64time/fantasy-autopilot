@@ -5,16 +5,40 @@
  * marked done without the platform showing it.
  */
 import { type ActionType, executionPolicy } from "@fa/core";
-import { type Action, type Db, type LeagueSettings, actions, isPaused, leagues, openExceptions, raiseException, transition } from "@fa/db";
+import { type Action, type Db, type LeagueSettings, actions, history, isPaused, leagues, openExceptions, raiseException, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
 import type { YahooBrowser } from "./browser";
 import { setLineup } from "./lineup";
+import { proposeTrade, respondTrade } from "./trades";
 import { addDrop, type TransactionKind } from "./transactions";
 import type { YahooLeagueRef } from "./urls";
 
-export const EXECUTABLE_TYPES: ReadonlySet<ActionType> = new Set(["set_lineup", "add", "drop", "add_drop", "waiver_claim"]);
+export const EXECUTABLE_TYPES: ReadonlySet<ActionType> = new Set(["set_lineup", "add", "drop", "add_drop", "waiver_claim", "trade_propose", "trade_respond"]);
+
+/** Payload of a trade row: the other team and the two sides in canonical ids (the planner's shape). */
+export interface TradePayload {
+  team: number;
+  give: string[];
+  get: string[];
+  /** trade_respond only. */
+  decision?: "accept" | "reject";
+  /** trade_propose only. */
+  note?: string;
+}
+
+/** True when the row reached `submitted` through Kyle himself (approval link, Slack button), not the planner. */
+export async function approvedByKyle(db: Db, actionId: string): Promise<boolean> {
+  const events = await history(db, actionId);
+  return events.some((e) => e.toStatus === "submitted" && /^kyle\b/i.test(e.actor));
+}
+
+/** Sending a trade (a proposal, or accepting an offer) always needs Kyle's own approval, whatever the ladder says. */
+function sendsATrade(a: Action): boolean {
+  if (a.type === "trade_propose") return true;
+  return a.type === "trade_respond" && (a.payload as TradePayload).decision === "accept";
+}
 
 export interface ExecuteInput {
   leagueId: string;
@@ -72,6 +96,18 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       skip("would drop a protected player");
       continue;
     }
+    const give = (a.payload as { give?: unknown }).give;
+    const protectedGive = Array.isArray(give) ? give.filter((id): id is string => typeof id === "string" && !!settings.protectedPlayerIds?.includes(id)) : [];
+    if (protectedGive.length && sendsATrade(a)) {
+      await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "protected-player", message: `${a.type} would trade away protected player ${protectedGive.join(", ")}; the system never offers a protected player. Cancel the move or remove the protection.` });
+      skip("would trade away a protected player");
+      continue;
+    }
+    if (sendsATrade(a) && !(await approvedByKyle(db, a.id))) {
+      await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "approval-required", message: `${a.type} reached the queue without Kyle's own approval; sending a trade always needs it. Approve it from the alert or cancel it.` });
+      skip("a trade is only sent after Kyle's own approval");
+      continue;
+    }
     if (!EXECUTABLE_TYPES.has(a.type)) {
       await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unsupported-action", message: `The Yahoo executor cannot run ${a.type} yet; do it on Yahoo and mark it done, or cancel it.` });
       skip(`${a.type} is not executable yet`);
@@ -82,7 +118,11 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       skip(`period ${a.periodKey} has no week`);
       continue;
     }
-    const outcome = a.type === "set_lineup" ? await runOne(db, browser, input, a, week, actor) : await runTransaction(db, browser, input, a, week, actor, settings);
+    const outcome = a.type === "set_lineup"
+      ? await runOne(db, browser, input, a, week, actor)
+      : a.type === "trade_propose" || a.type === "trade_respond"
+        ? await runTrade(db, browser, input, a, week, actor, settings)
+        : await runTransaction(db, browser, input, a, week, actor, settings);
     report.results.push({ actionId: a.id, type: a.type, ...outcome });
   }
   return report;
@@ -123,6 +163,38 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
     if (r.ok) return { outcome: "confirmed", note };
     return { outcome: "skipped", note: `Yahoo shows the transaction, but the ledger row was no longer submitted (${r.reason})` };
+  }
+  const note = `${result.posted ? "posted, " : ""}${result.reason}${result.detail ? ` ${JSON.stringify(result.detail)}` : ""}`.slice(0, 2000);
+  const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
+  if (result.posted) {
+    await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unverified-write", message: `A ${a.type} was posted to Yahoo but the re-read did not confirm it: ${result.reason}. Check the team page before anything else runs.` });
+  }
+  return { outcome: r.ok ? "failed" : "skipped", note };
+}
+
+async function runTrade(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, settings: LeagueSettings): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
+  const payload = a.payload as Partial<TradePayload>;
+  const bad = typeof payload.team !== "number" || !Array.isArray(payload.give) || !Array.isArray(payload.get)
+    ? "payload needs team, give and get"
+    : a.type === "trade_respond" && payload.decision !== "accept" && payload.decision !== "reject"
+      ? "payload needs a decision of accept or reject"
+      : undefined;
+  if (bad) {
+    const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: bad });
+    return { outcome: r.ok ? "failed" : "skipped", note: bad };
+  }
+  const sides = { team: payload.team!, give: payload.give!, get: payload.get! };
+  const common = { ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index, protectedPlayerIds: settings.protectedPlayerIds };
+  const result = a.type === "trade_propose"
+    ? await proposeTrade(browser, { ...common, ...sides, note: payload.note })
+    : await respondTrade(browser, { ...common, ...sides, decision: payload.decision! });
+  if (result.outcome === "confirmed") {
+    const note = result.what === "proposed"
+      ? `proposal to team ${sides.team} sent (give ${sides.give.join(", ")}; get ${sides.get.join(", ")}); the re-read lists it as pending`
+      : `offer from team ${sides.team} ${result.what}${result.rosterChanged ? "; the re-read already shows the new players" : "; the re-read no longer lists it (a league review period may follow)"}`;
+    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
+    if (r.ok) return { outcome: "confirmed", note };
+    return { outcome: "skipped", note: `Yahoo shows the trade answer, but the ledger row was no longer submitted (${r.reason})` };
   }
   const note = `${result.posted ? "posted, " : ""}${result.reason}${result.detail ? ` ${JSON.stringify(result.detail)}` : ""}`.slice(0, 2000);
   const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });

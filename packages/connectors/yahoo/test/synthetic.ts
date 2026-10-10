@@ -20,6 +20,26 @@ export interface RenderOptions {
   noForm?: boolean;
   /** Player keys shown in a "Pending Transactions" block (waiver claims waiting). */
   pendingClaims?: readonly string[];
+  /** Trade offers shown in a "Pending Trades" block, each with a review link unless `noLink`. */
+  tradeOffers?: readonly SyntheticOffer[];
+}
+
+export interface SyntheticOffer {
+  key: string;
+  otherTeam: number;
+  otherName: string;
+  /** Page keys and names of every player named in the offer (both sides). */
+  players: Array<{ key: string; name: string }>;
+  noLink?: boolean;
+}
+
+function playerLink(p: { key: string; name: string }): string {
+  return p.key.startsWith("DEF:") ? `<a href="https://sports.yahoo.com/nfl/teams/${esc(p.key.slice(4).toLowerCase())}/">${esc(p.name)}</a>` : `<a href="https://sports.yahoo.com/nfl/players/${esc(p.key)}">${esc(p.name)}</a>`;
+}
+
+function renderTradeBlock(offers: readonly SyntheticOffer[], league = "751011", team = 6): string {
+  const items = offers.map((o) => `<li class="trade-offer">Trade offer from <a href="https://football.fantasysports.yahoo.com/f1/${league}/${o.otherTeam}">${esc(o.otherName)}</a>: ${o.players.map(playerLink).join(", ")} ${o.noLink ? `<a href="https://football.fantasysports.yahoo.com/f1/${league}/${team}#" class="Btn">Review</a>` : `<a href="/f1/${league}/${team}/tradereview?transaction_key=${encodeURIComponent(o.key)}">Review Trade</a>`}</li>`);
+  return `<div id="pendingtrades" class="Pending-trades"><h3>Pending Trades</h3><ul>${items.join("")}</ul></div>`;
 }
 
 function esc(s: string): string {
@@ -62,8 +82,9 @@ ${tables.join("\n")}
 <input type="submit" name="jsubmit" value="Save Changes" class="Hidden">
 </form>`;
   return `<!doctype html><html><head><title>HypeSeason - Yahoo Fantasy Football</title></head><body>
-<div id="team-nav"><select name="week">${[week - 1, week, week + 1].map((w) => `<option value="${w}"${w === week ? " selected" : ""}>Week ${w}</option>`).join("")}</select></div>
+<div id="team-nav"><a href="/f1/751011/6/trades" class="Nav-link">Trades</a><select name="week">${[week - 1, week, week + 1].map((w) => `<option value="${w}"${w === week ? " selected" : ""}>Week ${w}</option>`).join("")}</select></div>
 ${form}
+${opts.tradeOffers?.length ? renderTradeBlock(opts.tradeOffers) : ""}
 ${opts.pendingClaims?.length ? `<div id="pendingtransactions"><h3>Pending Transactions</h3><ul>${opts.pendingClaims.map((k) => (k.startsWith("DEF:") ? `<li>Waiver claim: <a href="https://sports.yahoo.com/nfl/teams/${esc(k.slice(4).toLowerCase())}/">${esc(k.slice(4))}</a></li>` : `<li>Waiver claim: <a href="https://sports.yahoo.com/nfl/players/${esc(k)}">Player ${esc(k)}</a></li>`)).join("")}</ul></div>` : ""}
 </body></html>`;
 }
@@ -159,4 +180,70 @@ function renderRow(r: ScrapeRow, index: PlayerIndex, opts: RenderOptions): strin
   const pts = r.bye ? "Bye" : r.points === undefined ? "–" : r.points.toFixed(2);
   const proj = r.bye ? "43%" : r.projected === undefined ? "–" : r.projected.toFixed(2);
   return `<tr class="${locked ? "" : "editable"}"><td class="pos"><span class="pos-label">${r.slot}</span></td><td class="edit Js-hidden">${control}</td><td class="player"><div class="ysf-player-name">${link} ${status}</div><div class="ysf-player-detail"><span class="ysf-game-status">${game}</span></div></td><td>9</td><td class="Ta-end">${pts}</td><td class="Ta-end">${proj}</td><td>50%</td><td>99%</td><td>12</td></tr>`;
+}
+
+export interface ReviewOptions {
+  league?: string;
+  team?: number;
+  key: string;
+  otherTeam: number;
+  otherName: string;
+  /** What they give me / what I give them, as page keys and names. */
+  theirs: Array<{ key: string; name: string }>;
+  mine: Array<{ key: string; name: string }>;
+  /** Leave the buttons out (an offer already answered). */
+  noButtons?: boolean;
+}
+
+/** The review page of an incoming offer (behind the team page's "Review Trade" link). */
+export function renderTradeReviewPage(o: ReviewOptions): string {
+  const league = o.league ?? "751011", team = o.team ?? 6;
+  const side = (title: string, ps: Array<{ key: string; name: string }>) => `<table class="Trade-side"><thead><tr><th>${esc(title)}</th></tr></thead><tbody>${ps.map((p) => `<tr><td>${playerLink(p)}</td></tr>`).join("")}</tbody></table>`;
+  return `<!doctype html><html><head><title>Review Trade - Yahoo Fantasy Football</title></head><body>
+<div id="team-nav"><a href="/f1/${league}/${team}/trades" class="Nav-link">Trades</a></div>
+<form action="/f1/${league}/${team}/tradereview" method="post" id="trade-review">
+<input type="hidden" name="crumb" value="crumb-abc">
+<input type="hidden" name="transaction_key" value="${esc(o.key)}">
+<p>Offer from <a href="https://football.fantasysports.yahoo.com/f1/${league}/${o.otherTeam}">${esc(o.otherName)}</a></p>
+${side(`${o.otherName} gives`, o.theirs)}
+${side("You give", o.mine)}
+${o.noButtons ? "<p>This trade has been answered.</p>" : `<input type="submit" name="accept" value="Accept Trade" class="Btn"><input type="submit" name="reject" value="Reject Trade" class="Btn"><button type="submit" name="counter" value="1">Counter Offer</button>`}
+</form></body></html>`;
+}
+
+export interface ProposeOptions {
+  league?: string;
+  team?: number;
+  otherTeam: number;
+  otherName: string;
+  mine: Array<{ key: string; name: string }>;
+  theirs: Array<{ key: string; name: string }>;
+  /** Render the "review and send" step instead (hidden fields only, one send button). */
+  stage2?: { give: string[]; get: string[] };
+  /** Pre-tick a player (a form that remembers an earlier attempt). */
+  preselected?: string;
+  noForm?: boolean;
+  noNote?: boolean;
+}
+
+/** The propose-trade form (assumed at /f1/<league>/<team>/proposetrade?tid=<other>). */
+export function renderProposePage(o: ProposeOptions): string {
+  const league = o.league ?? "751011", team = o.team ?? 6;
+  if (o.noForm) return `<!doctype html><html><body><div class="Alert">Trades are not allowed right now.</div></body></html>`;
+  if (o.stage2) {
+    return `<!doctype html><html><head><title>Propose Trade - Yahoo Fantasy Football</title></head><body>
+<form action="/f1/${league}/${team}/proposetrade" method="post"><input type="hidden" name="crumb" value="crumb-abc"><input type="hidden" name="stage" value="2"><input type="hidden" name="tid" value="${o.otherTeam}">
+${o.stage2.give.map((k) => `<input type="hidden" name="yplayers[]" value="${esc(k)}">`).join("")}${o.stage2.get.map((k) => `<input type="hidden" name="tplayers[]" value="${esc(k)}">`).join("")}
+<p>You give ${o.stage2.give.length}, you get ${o.stage2.get.length}.</p>
+<input type="submit" name="submit" value="Confirm and Send"><a href="/f1/${league}/${team}/proposetrade?tid=${o.otherTeam}">Edit</a></form></body></html>`;
+  }
+  const rows = (ps: Array<{ key: string; name: string }>, name: string) => ps.map((p) => `<tr><td><input type="checkbox" name="${name}" value="${esc(p.key.startsWith("DEF:") ? `1000${p.key.length}` : p.key)}"${o.preselected === p.key ? " checked" : ""}></td><td>${playerLink(p)}</td></tr>`).join("");
+  return `<!doctype html><html><head><title>Propose Trade - Yahoo Fantasy Football</title></head><body>
+<form action="/f1/${league}/${team}/proposetrade" method="post" id="propose-trade">
+<input type="hidden" name="crumb" value="crumb-abc"><input type="hidden" name="tid" value="${o.otherTeam}">
+<h3>${esc(o.otherName)}'s players</h3><table id="theirTable"><tbody>${rows(o.theirs, "tplayers[]")}</tbody></table>
+<h3>Your players</h3><table id="myTable"><tbody>${rows(o.mine, "yplayers[]")}</tbody></table>
+${o.noNote ? "" : `<textarea name="note"></textarea>`}
+<input type="submit" name="submit" value="Send Trade Proposal"><button type="button">Cancel</button>
+</form></body></html>`;
 }

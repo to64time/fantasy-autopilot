@@ -51,6 +51,13 @@ export async function latestWaiverPriority(db: Db, leagueId: string, team: numbe
   return (rows[0]?.payload as { standings?: Record<string, { waiverPriority?: number }> } | undefined)?.standings?.[String(team)]?.waiverPriority;
 }
 
+/** Trade offers pending on our team page at the latest Yahoo import, when the connector read any. */
+export async function latestTradeOffers(db: Db, leagueId: string): Promise<PlanInput["tradeOffers"]> {
+  const rows = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  const offers = (rows[0]?.payload as { tradeOffers?: PlanInput["tradeOffers"] } | undefined)?.tradeOffers;
+  return offers?.length ? offers : undefined;
+}
+
 /** Records from the latest Yahoo page import (each team page shows its own record), when present. */
 export async function latestStandings(db: Db, leagueId: string): Promise<PlanInput["standings"]> {
   const rows = await db
@@ -104,6 +111,7 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions },
     schedule: cfg.schedule,
     standings: await latestStandings(db, cfg.id),
+    tradeOffers: await latestTradeOffers(db, cfg.id),
     myTeam: cfg.myTeam,
     opponentTeam,
     factsThisSeason: [...playerFacts(thisRows, season), ...defenseFacts(parseCsv(thisTeams.text), thisRows, allGames, season)],
