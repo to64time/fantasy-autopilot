@@ -11,6 +11,9 @@ importers:
       '@fa/data-nflverse':
         specifier: workspace:*
         version: link:packages/data-nflverse
+      '@fa/players':
+        specifier: workspace:*
+        version: link:packages/players
     devDependencies:
       '@types/node':
         specifier: 22.18.8
@@ -30,6 +33,18 @@ importers:
       vitest:
         specifier: 3.2.7
         version: 3.2.7(@types/node@22.18.8)(tsx@4.23.15)
+
+  packages/connectors/manual:
+    dependencies:
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@fa/players':
+        specifier: workspace:*
+        version: link:../../players
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:../../rules
 
   packages/core: {}
 
@@ -57,6 +72,16 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
+
+  packages/players:
+    dependencies:
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      csv-parse:
+        specifier: 7.0.3
+        version: 7.0.3
 
   packages/rules:
     dependencies:

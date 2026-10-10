@@ -10,10 +10,12 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm test",
-    "golden:build": "tsx tools/build-golden.ts"
+    "golden:build": "tsx tools/build-golden.ts",
+    "crosswalk:build": "tsx tools/build-crosswalk.ts"
   },
   "dependencies": {
-    "@fa/data-nflverse": "workspace:*"
+    "@fa/data-nflverse": "workspace:*",
+    "@fa/players": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "22.18.8",

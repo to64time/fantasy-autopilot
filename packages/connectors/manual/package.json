@@ -1,0 +1,14 @@
+{
+  "name": "@fa/connector-manual",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@fa/core": "workspace:*",
+    "@fa/players": "workspace:*",
+    "@fa/rules": "workspace:*"
+  }
+}

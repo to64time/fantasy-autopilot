@@ -4,6 +4,8 @@
     "packages/*/src/**/*.ts",
     "packages/*/test/**/*.ts",
     "packages/*/*.config.ts",
+    "packages/connectors/*/src/**/*.ts",
+    "packages/connectors/*/test/**/*.ts",
     "tools/**/*.ts",
     "vitest.config.ts"
   ]

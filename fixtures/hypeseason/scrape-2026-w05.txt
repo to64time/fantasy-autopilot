@@ -1,0 +1,195 @@
+Some page chrome above
+SCRAPE_BEGIN
+1,5,QB,30977,,17.45,|Josh Allen
+1,5,RB,30121,,11.51,|Christian McCaffrey
+1,5,RB,40971,,5.62,|MarShawn Lloyd
+1,5,WR,41824,,7.47,|Luther Burden III
+1,5,WR,42626,,6.91,|Carnell Tate
+1,5,TE,40878,,9.16,Q|Brock Bowers
+1,5,W/T,33443,,5.21,|Pat Freiermuth
+1,5,W/R,42010,,6.14,Q|Jacory Croskey-Merritt
+1,5,BN,41793,,0.00,|Tetairoa McMillan
+1,5,BN,41293,,0.00,Q|Jalen Coker
+1,5,BN,40883,,4.69,|Brian Thomas Jr.
+1,5,BN,34008,,0.00,IR|Alec Pierce
+1,5,BN,34047,,4.60,Q|Rachaad White
+1,5,BN,30971,,0.00,O|Baker Mayfield
+1,5,K,41988,,7.49,|Tyler Loop
+1,5,DEF,DEF:Eagles,,6.25,|Eagles
+2,5,QB,29235,,19.23,|Jared Goff
+2,5,RB,41900,,7.86,|Bhayshul Tuten
+2,5,RB,30295,,8.73,|Aaron Jones Sr.
+2,5,WR,32703,,8.96,Q|Tee Higgins
+2,5,WR,27581,,9.45,|Davante Adams
+2,5,TE,30259,,7.56,|George Kittle
+2,5,W/T,31896,,8.93,|DK Metcalf
+2,5,W/R,33477,,11.69,|Nico Collins
+2,5,BN,30180,,5.53,Q|Alvin Kamara
+2,5,BN,33991,,0.56,D|Breece Hall
+2,5,BN,41845,,7.14,|RJ Harvey
+2,5,BN,40231,,3.70,|Chris Rodriguez Jr.
+2,5,BN,42697,,1.82,Q|Caleb Douglas
+2,5,BN,31840,,5.42,|T.J. Hockenson
+2,5,K,40835,,8.76,|Jake Bates
+2,5,DEF,DEF:Ravens,,6.00,|Ravens
+3,5,QB,7200,,15.48,|Aaron Rodgers
+3,5,RB,40055,,14.77,|Bijan Robinson
+3,5,RB,32705,,8.55,Q|D'Andre Swift
+3,5,WR,33963,,10.26,|Drake London
+3,5,WR,40899,,7.97,Q|Malik Nabers
+3,5,TE,40102,,7.43,|Tucker Kraft
+3,5,W/T,40121,,10.58,|Michael Wilson
+3,5,W/R,40126,,7.02,|Josh Downs
+3,5,BN,30123,,0.00,|Patrick Mahomes
+3,5,BN,33998,,5.49,|Wan'Dale Robinson
+3,5,BN,40039,,9.52,Q|Zay Flowers
+3,5,BN,40075,,0.00,PUP-R|Zach Charbonnet
+3,5,K,33537,,8.57,|Evan McPherson
+3,5,DEF,DEF:Browns,,8.16,|Browns
+3,5,BN,DEF:Jaguars,,8.04,|Jaguars
+3,5,BN,DEF:Steelers,,7.39,|Steelers
+4,5,QB,32671,,16.59,|Joe Burrow
+4,5,RB,31905,,8.24,|David Montgomery
+4,5,RB,40962,,4.84,|Blake Corum
+4,5,WR,40168,,12.58,|Puka Nacua
+4,5,WR,34007,,8.90,|George Pickens
+4,5,TE,40064,,9.15,|Sam LaPorta
+4,5,W/T,40908,,5.80,Q|Ladd McConkey
+4,5,W/R,42661,,6.76,|Denzel Boston
+4,5,BN,34088,,7.06,|Romeo Doubs
+4,5,BN,34320,,0.00,IR|Jordan Mason
+4,5,BN,42642,,4.58,|Makai Lemon
+4,5,BN,32696,,14.50,|Jordan Love
+4,5,BN,40641,,4.69,|Keaton Mitchell
+4,5,BN,34099,,4.09,Q|Chig Okonkwo
+4,5,K,8432,,8.21,|Nick Folk
+4,5,DEF,DEF:Commanders,,8.30,|Commanders
+5,5,QB,40881,,16.14,|Drake Maye
+5,5,RB,41821,,7.94,|Quinshon Judkins
+5,5,RB,41969,,6.67,|Ollie Gordon II
+5,5,WR,32687,,11.86,|CeeDee Lamb
+5,5,WR,41058,,6.77,|Malik Washington
+5,5,TE,34010,,12.34,|Trey McBride
+5,5,W/T,40114,,4.92,|Tre Tucker
+5,5,W/R,40707,,7.40,|Emanuel Wilson
+5,5,BN,30972,,3.79,Q|Saquon Barkley
+5,5,BN,25812,,12.05,|Kirk Cousins
+5,5,BN,33398,,4.26,Q|DeVonta Smith
+5,5,BN,31019,,2.41,Q|Dallas Goedert
+5,5,BN,34054,,4.02,|Brian Robinson
+5,5,BN,40911,,4.91,|Keon Coleman
+5,5,K,40819,,9.31,|Brandon Aubrey
+5,5,DEF,DEF:Falcons,,7.55,|Falcons
+6,5,QB,29325,,16.64,|Jacoby Brissett
+6,5,RB,41791,,9.84,|Ashton Jeanty
+6,5,RB,34120,,11.41,|Kyren Williams
+6,5,WR,27535,,7.82,Q|Mike Evans
+6,5,WR,41804,,6.95,|Emeka Egbuka
+6,5,TE,31056,,5.48,|Mark Andrews
+6,5,W/T,33113,,6.03,|Juwan Johnson
+6,5,W/R,31010,,6.38,|Courtland Sutton
+6,5,BN,33393,,12.24,Q|Ja'Marr Chase
+6,5,BN,33514,,0.00,|Chuba Hubbard
+6,5,BN,40084,,0.00,Q|Rashee Rice
+6,5,BN,40900,,0.00,O|Caleb Williams
+6,5,BN,34104,,6.24,|Khalil Shakir
+6,5,BN,40877,,0.00,|Xavier Worthy
+6,5,K,41499,,8.43,|Spencer Shrader
+6,5,DEF,DEF:Bengals,,8.73,|Bengals
+7,5,QB,31002,,6.22,Q|Lamar Jackson
+7,5,RB,34019,,9.27,|James Cook III
+7,5,RB,41807,,6.83,|Omarion Hampton
+7,5,WR,40234,,8.42,|Parker Washington
+7,5,WR,33415,,3.35,Q|Rashod Bateman
+7,5,TE,41795,,6.50,|Colston Loveland
+7,5,W/T,40078,,5.40,|Brenton Strange
+7,5,W/R,32887,,2.95,|Jauan Jennings
+7,5,BN,30231,,4.48,Q|Mack Hollins
+7,5,BN,42654,,0.00,IR|Jadarian Price
+7,5,BN,32704,,0.00,O|Michael Pittman Jr.
+7,5,BN,31833,,13.92,|Kyler Murray
+7,5,BN,32676,,11.95,|Justin Herbert
+7,5,BN,40108,,3.23,|Kendre Miller
+7,5,K,41093,,8.47,|Will Reichard
+7,5,DEF,DEF:Cowboys,,8.87,|Cowboys
+8,5,QB,33389,,14.59,|Trevor Lawrence
+8,5,RB,40993,,8.38,|Bucky Irving
+8,5,RB,31960,,6.01,Q|Tony Pollard
+8,5,WR,33500,,15.33,|Amon-Ra St. Brown
+8,5,WR,28534,,6.65,Q|Stefon Diggs
+8,5,TE,34085,,5.76,|Jake Ferguson
+8,5,W/T,33967,,8.07,|Jameson Williams
+8,5,W/R,41823,,6.83,|TreVeyon Henderson
+8,5,BN,33996,,0.00,|Kenneth Walker III
+8,5,BN,26686,,0.00,|Travis Kelce
+8,5,BN,32723,,12.04,|Jalen Hurts
+8,5,BN,33538,,4.93,|Kenny Gainwell
+8,5,BN,40915,,0.53,D|Adonai Mitchell
+8,5,BN,40051,,5.78,Q|Quentin Johnston
+8,5,K,41062,,8.70,|Cam Little
+8,5,DEF,DEF:Saints,,7.70,|Saints
+9,5,QB,40875,,14.16,|Bo Nix
+9,5,RB,32711,,11.14,|Jonathan Taylor
+9,5,RB,29279,,9.86,|Derrick Henry
+9,5,WR,33394,,7.93,|Jaylen Waddle
+9,5,WR,40201,,5.30,|Dontayvion Wicks
+9,5,TE,31107,,5.17,|Dalton Schultz
+9,5,W/T,33989,,10.11,|Christian Watson
+9,5,W/R,34447,,9.25,|Jaylen Warren
+9,5,BN,31908,,6.83,Q|Terry McLaurin
+9,5,BN,33392,,4.77,|Kyle Pitts Sr.
+9,5,BN,42025,,6.59,Q|Kyle Monangai
+9,5,BN,40981,,9.18,|Braelon Allen
+9,5,BN,29399,,0.00,NA|Tyreek Hill
+9,5,BN,40896,,14.76,|Jayden Daniels
+9,5,K,41312,,8.46,|Harrison Mevis
+9,5,DEF,DEF:Rams,,6.51,|Rams
+10,5,QB,30973,,13.30,|Sam Darnold
+10,5,RB,41922,,8.19,Q|Cam Skattebo
+10,5,RB,32725,,5.34,|J.K. Dobbins
+10,5,WR,40041,,13.72,|Jaxon Smith-Njigba
+10,5,WR,41097,,5.70,|Devaughn Vele
+10,5,TE,40048,,6.33,|Dalton Kincaid
+10,5,W/T,42646,,6.80,|KC Concepcion Jr.
+10,5,W/R,34659,,4.63,|Rashid Shaheed
+10,5,BN,42625,,9.08,Q|Jeremiyah Love
+10,5,BN,40893,,5.90,|Marvin Harrison Jr.
+10,5,BN,34218,,13.23,|Brock Purdy
+10,5,BN,33100,,5.98,Q|Rico Dowdle
+10,5,BN,31883,,0.00,IR|A.J. Brown
+10,5,BN,28592,,0.00,|Darren Waller
+10,5,K,28378,,8.54,|Jason Myers
+10,5,DEF,DEF:Seahawks,,6.95,|Seahawks
+11,5,QB,9265,,17.16,|Matthew Stafford
+11,5,RB,40059,,17.41,|Jahmyr Gibbs
+11,5,RB,33423,,11.44,|Javonte Williams
+11,5,WR,33966,,9.70,|Chris Olave
+11,5,WR,40042,,5.96,Q|Jordan Addison
+11,5,TE,41799,,7.23,|Tyler Warren
+11,5,W/T,41877,,6.74,|Harold Fannin Jr.
+11,5,W/R,31868,,6.25,|Deebo Samuel Sr.
+11,5,BN,30994,,6.26,Q|DJ Moore
+11,5,BN,41825,,13.83,Q|Tyler Shough
+11,5,BN,40029,,0.00,|Bryce Young
+11,5,BN,31856,,0.00,CEL|Josh Jacobs
+11,5,BN,34107,,5.47,|Tyler Allgeier
+11,5,K,29792,,8.59,|Ka'imi Fairbairn
+11,5,DEF,DEF:Texans,,9.20,|Texans
+11,5,BN,DEF:Broncos,,8.86,|Broncos
+12,5,QB,29369,,18.05,|Dak Prescott
+12,5,RB,40196,,11.21,|Chase Brown
+12,5,RB,33508,,7.72,Q|Rhamondre Stevenson
+12,5,WR,33965,,9.26,|Garrett Wilson
+12,5,WR,41808,,8.19,|Matthew Golden
+12,5,TE,34095,,7.01,Q|Isaiah Likely
+12,5,W/T,40901,,6.18,|Rome Odunze
+12,5,W/R,32692,,10.27,Q|Justin Jefferson
+12,5,BN,30197,,5.94,|Chris Godwin Jr.
+12,5,BN,33413,,0.00,IR|Travis Etienne Jr.
+12,5,BN,41902,,5.32,|Woody Marks
+12,5,BN,42630,,0.00,IR-R|Jordyn Tyson
+12,5,BN,42702,,0.00,IR|Ja'Kobi Lane
+12,5,BN,42796,,0.00,|Emmett Johnson
+12,5,K,31482,,7.59,|Eddy Pineiro
+12,5,DEF,DEF:Patriots,,7.44,|Patriots
+SCRAPE_END
