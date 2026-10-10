@@ -1,0 +1,19 @@
+{
+  "name": "@fa/connector-yahoo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@fa/connector-manual": "workspace:*",
+    "@fa/core": "workspace:*",
+    "@fa/db": "workspace:*",
+    "@fa/ingest": "workspace:*",
+    "@fa/players": "workspace:*",
+    "@fa/rules": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "node-html-parser": "7.0.1"
+  }
+}

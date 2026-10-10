@@ -29,10 +29,13 @@ export interface Unresolved {
   reason: string;
 }
 
+/** Where a roster snapshot came from. "yahoo-page" is the browser connector reading Yahoo's own HTML. */
+export type RosterSource = "atmfl-scrape" | "yahoo-paste" | "yahoo-page";
+
 export interface RosterSnapshot {
   leagueId: string;
   period: Period;
-  source: "atmfl-scrape" | "yahoo-paste";
+  source: RosterSource;
   players: ImportedPlayer[];
   lineup: SlotAssignment[];
   unresolved: Unresolved[];
@@ -55,7 +58,8 @@ function positionFromSlot(rs: Ruleset, slot: string): FantasyPosition | undefine
   return undefined;
 }
 
-interface SourceRow {
+/** One roster row as any source reports it, before resolution to canonical ids. */
+export interface SourceRow {
   slot: string;
   name: string;
   yahooId?: string;
@@ -90,8 +94,20 @@ function resolveRow(index: PlayerIndex, rs: Ruleset, r: SourceRow): { player: Pl
   return { reason: `no player named "${r.name}"${position ? ` at ${position}` : ""}${r.yahooId ? ` (Yahoo id ${r.yahooId})` : ""}` };
 }
 
+/** Any source's rows -> validated snapshot. The scrape, paste and Yahoo-page importers all end here. */
+export function rosterFromRows(input: {
+  source: RosterSource;
+  leagueId: string;
+  period: Period;
+  ruleset: Ruleset;
+  index: PlayerIndex;
+  rows: SourceRow[];
+}): RosterSnapshot {
+  return build(input.source, input.leagueId, input.period, input.ruleset, input.index, input.rows);
+}
+
 function build(
-  source: RosterSnapshot["source"],
+  source: RosterSource,
   leagueId: string,
   period: Period,
   rs: Ruleset,

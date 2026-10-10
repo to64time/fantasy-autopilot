@@ -1,0 +1,159 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
+import { actions, exceptions, history, leagues, manualOverrides, recordIntent, snapshots, transition } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
+import { requireRuleset } from "@fa/rules";
+import { RecordedBrowser, executeSubmitted, importRosters, teamPageUrl } from "../src/index";
+import { renderTeamPage } from "./synthetic";
+
+const root = new URL("../../../../", import.meta.url).pathname;
+const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
+const index = indexFromCrosswalkFile(fixtureCrosswalkPath(2026));
+const scrape = parseScrape(readFileSync(`${root}fixtures/hypeseason/scrape-2026-w05.txt`, "utf8")).rows;
+const team6 = scrape.filter((r) => r.team === 6);
+const ref = { leagueId: "751011", team: 6 };
+const period = { season: 2026, week: 5 };
+const url = teamPageUrl(ref, 6, 5);
+const current = rosterFromScrape({ leagueId: "hypeseason", season: 2026, team: 6, rows: scrape, ruleset, index });
+const brissett = current.players.find((p) => p.name === "Jacoby Brissett")!;
+const caleb = current.players.find((p) => p.name === "Caleb Williams")!;
+const swapped = current.lineup.map((a) => (a.playerId === brissett.id ? { ...a, slot: "BN" } : a.playerId === caleb.id ? { ...a, slot: "QB" } : a));
+
+function withSlots(rows: ScrapeRow[], changes: Record<string, string>): ScrapeRow[] {
+  return rows.map((r) => (changes[r.yahooId] ? { ...r, slot: changes[r.yahooId]! } : r));
+}
+
+async function league(level: "observe" | "recommend" | "auto") {
+  const { db, close } = await openMemoryDb();
+  await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", platformLeagueId: "751011", platformTeamId: "6", settings: { automation: { set_lineup: level } } });
+  return { db, close };
+}
+
+async function submitted(db: Awaited<ReturnType<typeof league>>["db"], type: "set_lineup" | "add_drop", payload: unknown, expires?: Date) {
+  const r = await recordIntent(db, { leagueId: "hypeseason", period, type, payload, actor: "planner", approvalExpiresAt: expires });
+  await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+  return r.action.id;
+}
+
+const browserThatSaves = () =>
+  new RecordedBrowser({ [url]: renderTeamPage(team6, index) }, (_u, _b, pages) => {
+    pages.set(url, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
+  });
+
+describe("executeSubmitted", () => {
+  it("runs an approved lineup, confirms it from the re-read, and is a no-op the second time", async () => {
+    const { db, close } = await league("recommend");
+    const id = await submitted(db, "set_lineup", { lineup: swapped });
+    const browser = browserThatSaves();
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([{ actionId: id, type: "set_lineup", outcome: "confirmed", note: expect.stringMatching(/saved and re-read/) }]);
+    const [row] = await db.select().from(actions);
+    expect(row).toMatchObject({ status: "confirmed", platformRef: expect.stringContaining(url) });
+    expect((await history(db, id)).map((e) => e.toStatus)).toEqual(["proposed", "submitted", "confirmed"]);
+    expect(browser.posts).toHaveLength(1);
+    const again = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(again.considered).toBe(0);
+    expect(browser.posts).toHaveLength(1);
+    await close();
+  });
+  it("marks the move failed when Yahoo does not show it, and raises an unverified-write exception", async () => {
+    const { db, close } = await league("recommend");
+    const id = await submitted(db, "set_lineup", { lineup: swapped });
+    const browser = new RecordedBrowser({ [url]: renderTeamPage(team6, index) }, () => "<html>ok</html>");
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results[0]).toMatchObject({ actionId: id, outcome: "failed" });
+    expect((await db.select().from(actions))[0]!.status).toBe("failed");
+    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["unverified-write"]);
+    await close();
+  });
+  it("never touches Yahoo while the league's automation level is observe, and says so loudly", async () => {
+    const { db, close } = await league("observe");
+    await submitted(db, "set_lineup", { lineup: swapped });
+    const browser = browserThatSaves();
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results[0]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/ladder/) });
+    expect(browser.posts).toEqual([]);
+    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["ladder"]);
+    await close();
+  });
+  it("leaves an unsupported type in the queue with an exception, and fails an expired approval without posting", async () => {
+    const { db, close } = await league("auto");
+    await db.update(leagues).set({ settings: { automation: { set_lineup: "auto", add_drop: "auto" } } });
+    const addDrop = await submitted(db, "add_drop", { add: "x", drop: "y", position: "DEF" });
+    const expired = await submitted(db, "set_lineup", { lineup: swapped }, new Date("2026-10-01T00:00:00Z"));
+    const browser = browserThatSaves();
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, now: new Date("2026-10-18T17:00:00Z") });
+    const by = Object.fromEntries(report.results.map((r) => [r.actionId, r]));
+    expect(by[addDrop]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/not executable/) });
+    expect(by[expired]).toMatchObject({ outcome: "failed", note: expect.stringMatching(/expired/) });
+    expect(browser.posts).toEqual([]);
+    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["unsupported-action"]);
+    await close();
+  });
+  it("skips everything while an exception is open", async () => {
+    const { db, close } = await league("recommend");
+    await submitted(db, "set_lineup", { lineup: swapped });
+    await db.insert(exceptions).values({ id: "e1", leagueId: "hypeseason", kind: "stale-data", message: "old", status: "open" });
+    const browser = browserThatSaves();
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results[0]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/exception/) });
+    expect(browser.posts).toEqual([]);
+    await close();
+  });
+});
+
+describe("importRosters", () => {
+  const teams = [...new Set(scrape.map((r) => r.team))].sort((a, b) => a - b);
+  const pages = (rows: ScrapeRow[]) => Object.fromEntries(teams.map((t) => [teamPageUrl(ref, t, 5), renderTeamPage(rows.filter((r) => r.team === t), index)]));
+
+  it("saves every team as a roster-import snapshot the planner can read", async () => {
+    const { db, close } = await league("observe");
+    const r = await importRosters(db, new RecordedBrowser(pages(scrape)), { ref, teams, leagueId: "hypeseason", period, ruleset, index });
+    expect(r.teams).toBe(12);
+    expect(r.problems).toEqual([]);
+    expect(r.detectedOverrides).toEqual([]);
+    const [snap] = await db.select().from(snapshots);
+    expect(snap).toMatchObject({ source: "yahoo-page", kind: "roster-import", periodKey: "2026-w05" });
+    const rosters = (snap!.payload as { rosters: Record<string, unknown[]> }).rosters;
+    expect(Object.keys(rosters)).toHaveLength(12);
+    expect(rosters["6"]).toHaveLength(16);
+    await close();
+  });
+  it("records a slot change the ledger did not make as a detected manual override, once", async () => {
+    const { db, close } = await league("observe");
+    const input = { ref, teams, leagueId: "hypeseason", period, ruleset, index };
+    await importRosters(db, new RecordedBrowser(pages(scrape)), input);
+    const changed = withSlots(scrape, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" });
+    const second = await importRosters(db, new RecordedBrowser(pages(changed)), input);
+    expect(second.detectedOverrides.map((o) => o.playerId).sort()).toEqual([brissett.id, caleb.id].sort());
+    const rows = await db.select().from(manualOverrides);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.kind === "detected" && r.periodKey === "2026-w05")).toBe(true);
+    // The same change seen again is not a new override.
+    const third = await importRosters(db, new RecordedBrowser(pages(changed)), input);
+    expect(third.detectedOverrides).toEqual([]);
+    expect(await db.select().from(manualOverrides)).toHaveLength(2);
+    await close();
+  });
+  it("does not count a change the ledger itself just confirmed", async () => {
+    const { db, close } = await league("observe");
+    const input = { ref, teams, leagueId: "hypeseason", period, ruleset, index };
+    await importRosters(db, new RecordedBrowser(pages(scrape)), input);
+    const changed = withSlots(scrape, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" });
+    const r = await importRosters(db, new RecordedBrowser(pages(changed)), { ...input, ledgerMoved: new Set([brissett.id, caleb.id]) });
+    expect(r.detectedOverrides).toEqual([]);
+    expect(await db.select().from(manualOverrides)).toHaveLength(0);
+    await close();
+  });
+  it("stops at a login page instead of saving a half import", async () => {
+    const { db, close } = await league("observe");
+    const p = pages(scrape);
+    p[teamPageUrl(ref, 3, 5)] = renderTeamPage([], index, { login: true });
+    await expect(importRosters(db, new RecordedBrowser(p), { ref, teams, leagueId: "hypeseason", period, ruleset, index })).rejects.toThrow(/login/);
+    expect(await db.select().from(snapshots)).toHaveLength(0);
+    await close();
+  });
+});

@@ -108,3 +108,25 @@ export function idempotencyKey(input: {
     }),
   );
 }
+
+/**
+ * The ramp-up ladder (observe -> lineups/IR -> waivers -> trades) is expressed per action type as an
+ * automation level. What the executor may do with a move at each level:
+ *   off, observe  -> nothing is ever sent to the platform;
+ *   recommend     -> Kyle is alerted; the executor runs a move only after he taps Approve (status submitted);
+ *   approve       -> same as recommend, without the "do it yourself" option in the alert;
+ *   auto          -> the planner may queue the move itself (proposed -> submitted) and the executor runs it.
+ */
+export type ExecutionPolicy = "never" | "after-approval" | "auto";
+
+export function executionPolicy(level: AutomationLevel | undefined): ExecutionPolicy {
+  switch (level) {
+    case "auto":
+      return "auto";
+    case "recommend":
+    case "approve":
+      return "after-approval";
+    default:
+      return "never";
+  }
+}

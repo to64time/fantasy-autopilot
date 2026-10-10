@@ -22,6 +22,7 @@
   "dependencies": {
     "@fa/backtest": "workspace:*",
     "@fa/connector-manual": "workspace:*",
+    "@fa/connector-yahoo": "workspace:*",
     "@fa/core": "workspace:*",
     "@fa/data-nflverse": "workspace:*",
     "@fa/db": "workspace:*",
