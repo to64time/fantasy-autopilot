@@ -4,7 +4,7 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
-import { describeOffer, describePlan, gradeOffer, planWeek, restOfSeason, tradeContext, tradeIdeas, type LiveFit } from "../src/index";
+import { describeIdeas, describeOffer, describePlan, gradeOffer, planWeek, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -160,6 +160,16 @@ describe("trades", () => {
     expect(blocked.grade.verdict).toBe("reject");
     expect(blocked.grade.issues[0]).toMatch(/Garrett Wilson is protected/);
     expect(gradeOffer({ ...base, now }, { team: 9, give: ["wr2"], get: ["x"] }).grade.issues).toContain("team 9 has no imported roster");
+  });
+  it("stores a snapshot the site can grade from: every team's values, the ruleset, the protected ids and the ideas", () => {
+    const snap = tradeIdeasSnapshot({ ...base, now, preferences: { protectedPlayerIds: ["qb1"] } }, { now, limit: 3 });
+    expect(snap).toMatchObject({ leagueId: "hypeseason", periodKey: "2026-w06", myTeam: 6, protectedPlayerIds: ["qb1"], generatedAt: now.toISOString() });
+    expect(Object.keys(snap.teams).sort()).toEqual(["4", "6"]);
+    expect(snap.teams["6"]!.find((p) => p.id === "qb1")!.weekly).toHaveLength(9);
+    expect(snap.ruleset.leagueId).toBe(base.ruleset.leagueId);
+    expect(snap.ideas.length).toBeLessThanOrEqual(3);
+    expect(snap.ideas.every((i) => i.offer.give[0] !== "qb1")).toBe(true);
+    expect(describeIdeas(snap)).toMatch(snap.ideas.length ? /^Trade ideas \(weeks 6-14\):\n  team 4:/ : /none clear the bar/);
   });
   it("lists one-for-one ideas against every other roster that clear the bar for me and do not hurt them", () => {
     const r = tradeIdeas({ ...base, now }, { limit: 5 });

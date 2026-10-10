@@ -47,7 +47,7 @@ if (cmd === "grade") {
   const ros = restOfSeason(input, { throughWeek });
   const roster = input.rosters.get(team) ?? [];
   const rows = roster.map((p) => ({ p, v: ros.players.get(p.id)! })).sort((a, b) => b.v.total - a.v.total);
-  if (values.json) console.log(JSON.stringify({ weeks: ros.weeks, players: rows.map((r) => ({ id: r.p.id, name: r.p.name, position: r.p.position, slot: r.p.slot, ...r.v })) }, null, 1));
+  if (values.json) console.log(JSON.stringify({ weeks: ros.weeks, players: rows.map((r) => ({ id: r.p.id, slot: r.p.slot, ...r.v })) }, null, 1));
   else {
     console.log(`Team ${team}, weeks ${ros.weeks[0]}-${ros.weeks[ros.weeks.length - 1]}: rest-of-season expected points`);
     for (const r of rows) console.log(`  ${r.p.slot.padEnd(4)} ${r.p.position.padEnd(4)} ${r.p.name.padEnd(24)} total ${r.v.total.toFixed(1).padStart(6)}  ${r.v.weekly.map((x) => x.toFixed(0).padStart(3)).join(" ")}`);

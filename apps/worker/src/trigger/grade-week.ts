@@ -1,6 +1,8 @@
 /**
  * Tuesday 6 AM Pacific: grade last week's recorded plan against the box scores and store the grade
- * as a snapshot (the scorecard). Posts a short summary to ntfy in recommend mode.
+ * as a snapshot (the scorecard), then store this week's trade ideas with the rest-of-season values the
+ * Trades page grades offers from. Posts a short summary to ntfy in recommend mode. Nothing is sent to
+ * any platform.
  */
 import { schedules, logger } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
@@ -9,7 +11,8 @@ import { openPostgres, snapshots } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
 import { sendNtfy } from "@fa/notify";
-import { describeGrade, gradePlan, type Plan } from "@fa/planner";
+import { describeGrade, describeIdeas, gradePlan, tradeIdeasSnapshot, type Plan } from "@fa/planner";
+import { type LeagueConfig, buildPlanInput } from "../lib/context";
 import { requireRuleset } from "@fa/rules";
 import { env } from "../lib/env";
 
@@ -17,7 +20,7 @@ export const gradeWeek = schedules.task({
   id: "grade-week",
   cron: { pattern: "0 6 * * 2", timezone: "America/Los_Angeles" },
   run: async () => {
-    const config = JSON.parse(readFileSync(process.env.LEAGUES_FILE ?? "leagues/leagues.json", "utf8")) as { leagues: Array<{ id: string; rulesetPath: string; mode: string }> };
+    const config = JSON.parse(readFileSync(process.env.LEAGUES_FILE ?? "leagues/leagues.json", "utf8")) as { leagues: Array<LeagueConfig & { mode: string }> };
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       const season = env.season();
@@ -45,7 +48,27 @@ export const gradeWeek = schedules.task({
         if (league.mode === "recommend") await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Graded ${plan.periodKey}`, body: text, priority: 2, tags: ["bar_chart"] });
         out.push({ league: league.id, periodKey: plan.periodKey, benchPointsLeft: grade.benchPointsLeft });
       }
-      return { graded: out };
+      // Trade ideas for the coming week, from the same inputs the planner uses.
+      const now = new Date();
+      const upcoming = allGames.filter((g) => g.season === season && g.gameType === "REG" && g.kickoff > now).sort((a, b) => a.kickoff.getTime() - b.kickoff.getTime());
+      const week = upcoming[0]?.week;
+      const ideasOut: Array<{ league: string; periodKey: string; ideas: number }> = [];
+      if (week) {
+        for (const league of config.leagues) {
+          try {
+            const input = await buildPlanInput(db, league, week, now);
+            const snap = tradeIdeasSnapshot(input, { now });
+            await saveSnapshot(db, { leagueId: league.id, source: "planner", kind: "trade-ideas", periodKey: snap.periodKey, fetchedAt: now, payload: snap });
+            const text = describeIdeas(snap);
+            logger.info("trade ideas", { league: league.id, text });
+            if (league.mode === "recommend" && snap.ideas.length) await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Trade ideas ${snap.periodKey}`, body: text, priority: 2, tags: ["handshake"] });
+            ideasOut.push({ league: league.id, periodKey: snap.periodKey, ideas: snap.ideas.length });
+          } catch (e) {
+            logger.error("trade ideas failed", { league: league.id, error: (e as Error).message });
+          }
+        }
+      }
+      return { graded: out, tradeIdeas: ideasOut };
     } finally {
       await close();
     }

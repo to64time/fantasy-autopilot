@@ -80,8 +80,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.
-- `apps/worker` — Trigger.dev jobs (`daily-planner`, `plan-and-alert`); `apps/web` — Next.js site (login, pages, approval
-  links, Slack endpoint). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
+- `apps/worker` — Trigger.dev jobs (`daily-planner`, `plan-and-alert`, `grade-week`: Tuesday scorecard plus a `trade-ideas`
+  snapshot with every team's rest-of-season values); `apps/web` — Next.js site (login, Home/Team/Matchup/Trades/Exceptions/
+  Scorecard/Activity/System, approval links, Slack endpoint; the Trades page grades any offer from the latest snapshot
+  with `gradeTrade`, no live data on Vercel). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), action ledger (`src/ledger.ts`: idempotent
   `recordIntent`, guarded `transition`, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /

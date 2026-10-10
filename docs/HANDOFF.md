@@ -52,6 +52,12 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   playoffs); trade values (`tradeContext`) are built on it instead of carrying this week forward. `pnpm trade ros
   --week 6 [--team N]` prints a roster's values. Not yet modelled: injury persistence beyond this week (a player Out now
   is healthy from next week on) — flagged in the notes, a deep dive for the model round.
+- Trades on the site and in the Tuesday job (item 2). `grade-week` now also builds the coming week's plan input and stores
+  a `trade-ideas` snapshot (`tradeIdeasSnapshot`: weeks, ideas, every team's players with weekly values, protected ids,
+  the ruleset, notes) and sends the top 3 ideas to ntfy in recommend mode. `/trades` on the site reads the latest
+  snapshot: pick the other team, multi-select give/get (protected players disabled), Grade → verdict, both sides' deltas
+  and the issues, all computed on the page with `gradeTrade` (no live data needed on Vercel); the ideas table links into
+  the form. `next build` passes with `@fa/decisions` and `@fa/rules` transpiled.
 
 ## Session 2h — Saturday Oct 10, 2026 (late) — accounts not created (cloud session again), PC executor made runnable
 - The brief was SETUP.md §1-4 (Supabase, Trigger.dev, Vercel, ntfy) through Claude in Chrome, then `pc-executor login` and

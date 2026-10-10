@@ -3,6 +3,7 @@
  * every remaining week (0 on a bye), through the last regular-season week by default.
  */
 import { gradeTrade, proposeTrades, type TradeGrade, type TradeIdea, type TradeOffer, type TradePlayer } from "@fa/decisions";
+import type { Ruleset } from "@fa/rules";
 import { type PlanInput, restOfSeason } from "./index";
 
 export interface TradeContext {
@@ -68,4 +69,39 @@ export function describeOffer(g: GradedOffer): string {
   ];
   for (const i of g.grade.issues) lines.push(`Note: ${i}`);
   return lines.join("\n");
+}
+
+/** What the Tuesday job stores as a `trade-ideas` snapshot: enough for the site to grade any offer without live data. */
+export interface TradeIdeasSnapshot {
+  leagueId: string;
+  periodKey: string;
+  generatedAt: string;
+  myTeam: number;
+  weeks: number[];
+  ideas: TradeIdea[];
+  /** Every team's players with their rest-of-season weekly values. */
+  teams: Record<string, TradePlayer[]>;
+  protectedPlayerIds: string[];
+  /** The ruleset the values were computed under, so a page can grade offers without the file. */
+  ruleset: Ruleset;
+  notes: string[];
+}
+
+export function tradeIdeasSnapshot(input: PlanInput, opts: { throughWeek?: number; limit?: number; now?: Date } = {}): TradeIdeasSnapshot {
+  const ctx = tradeContext(input, opts);
+  const mine = ctx.players.get(input.myTeam) ?? [];
+  const others = new Map([...ctx.players].filter(([t]) => t !== input.myTeam));
+  const protectedPlayerIds = [...(input.preferences?.protectedPlayerIds ?? [])];
+  const ideas = proposeTrades(input.ruleset, mine, others, { protectedIds: protectedPlayerIds, limit: opts.limit });
+  return {
+    leagueId: input.leagueId, periodKey: `${input.period.season}-w${String(input.period.week).padStart(2, "0")}`,
+    generatedAt: (opts.now ?? new Date()).toISOString(), myTeam: input.myTeam, weeks: ctx.weeks, ideas,
+    teams: Object.fromEntries([...ctx.players].map(([t, ps]) => [String(t), ps])), protectedPlayerIds, ruleset: input.ruleset, notes: ctx.notes,
+  };
+}
+
+export function describeIdeas(s: Pick<TradeIdeasSnapshot, "ideas" | "weeks">, limit = 3): string {
+  const f = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}`;
+  if (!s.ideas.length) return `Trade ideas (weeks ${s.weeks[0]}-${s.weeks[s.weeks.length - 1]}): none clear the bar.`;
+  return [`Trade ideas (weeks ${s.weeks[0]}-${s.weeks[s.weeks.length - 1]}):`, ...s.ideas.slice(0, limit).map((i) => `  team ${i.team}: ${i.giveNames.join(", ")} for ${i.getNames.join(", ")} (me ${f(i.grade.mine.perWeek)}/wk, them ${f(i.grade.theirs.perWeek)}/wk)`)].join("\n");
 }

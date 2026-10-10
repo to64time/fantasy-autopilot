@@ -10,6 +10,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <a href="/" style={{ color: "#fff", fontWeight: 600 }}>Home</a>
           <a href="/team" style={{ color: "#ccc" }}>Team</a>
           <a href="/matchup" style={{ color: "#ccc" }}>Matchup</a>
+          <a href="/trades" style={{ color: "#ccc" }}>Trades</a>
           <a href="/exceptions" style={{ color: "#ccc" }}>Exceptions</a>
           <a href="/scorecard" style={{ color: "#ccc" }}>Scorecard</a>
           <a href="/activity" style={{ color: "#ccc" }}>Activity</a>
