@@ -4,6 +4,15 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2c — Saturday Oct 10, 2026 (evening) — rule change
+- Kyle changed the Yahoo rule: **read-only browser access to his own Yahoo pages is allowed**, from a browser signed in as
+  him on his own machine (Claude in Chrome or the desktop app's built-in browser). Writes to Yahoo stay forbidden.
+  Recorded in CLAUDE.md, docs/PLAN-SUMMARY.md and the plan doc. Reason: importing rosters by hand every week is the
+  bottleneck for Release 1.
+- Mechanics for a desktop session: open the Yahoo team page in Chrome, run `scripts/yahoo_scrape.js` from the ATMFL repo
+  (or read the page text with the extension's read tool) and feed it to `pnpm roster:import --file` / `--paste`.
+  Cloud sessions have no browser link, so this only works from the desktop app.
+
 ## Session 2b — Saturday Oct 10, 2026 (Phase 1 started)
 
 ### What was done

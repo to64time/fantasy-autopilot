@@ -8,8 +8,8 @@ Last synced: 2026-10-10.
 | --- | --- |
 | Leagues | HypeSeason (Yahoo NFL, ATMFL2013, id 751011, team 6) and Atlanta Hawks (FODS NBA dynasty, 30 teams, H2H categories). Shivnen (Sleeper) out of scope |
 | First release | HypeSeason (NFL) |
-| Yahoo | Stay within Yahoo's terms: no website automation. API application skipped for now → manual import. Moves applied by Kyle from one-tap alerts |
-| Yahoo account | Also Kyle's main email — another reason never to automate it |
+| Yahoo | Read-only browser access to Kyle's own league pages from his own machine (revised Oct 10, evening). Never a write: moves applied by Kyle from one-tap alerts. API application skipped for now |
+| Yahoo account | Also Kyle's main email — the reason writes stay manual and reads stay on his own machine |
 | Hawks | Browser automation with Kyle's FODS login; every move is on FODS; cloud browser first, PC fallback |
 | Ramp-up | Observe 1 week → lineups/IR → waivers after 2 clean weeks → trades last |
 | Trades | Auto-reject clearly losing offers; draft good proposals; Kyle approves every send (Yahoo: all via alerts) |
