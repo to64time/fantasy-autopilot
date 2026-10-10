@@ -80,7 +80,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `playoffOdds` (simulated seasons from the league schedule, the standings in the latest import and every team's
   forecasts; in `plan.playoffs` whenever a schedule is given) and `gradeIncomingOffers` (the offers pending on Yahoo in
   the latest import, graded with `gradeOffer`: a clearly losing one becomes a `trade_respond` reject intent, a clearly
-  winning one an accept intent that still needs Kyle's approval, the rest are listed as his call; in `plan.tradeOffers`).
+  winning one an accept intent that still needs Kyle's approval, the rest are listed as his call; an offer matching a
+  `declinedTrades` note is rejected again without grading; ideas matching a declined or pending note are never proposed;
+  in `plan.tradeOffers`, shown on the site's Trades page).
   `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.

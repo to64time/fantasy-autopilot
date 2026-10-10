@@ -4,8 +4,49 @@
  */
 import type { ActionType } from "@fa/core";
 import { gradeTrade, proposeTrades, type TradeGrade, type TradeIdea, type TradeOffer, type TradePlayer } from "@fa/decisions";
+import { normalizeName } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { type PlanInput, restOfSeason } from "./index";
+
+/** A trade Kyle already declined or has pending (leagues.json → preferences; players as names or canonical ids). */
+export interface TradeNote {
+  team?: number;
+  give?: string[];
+  get?: string[];
+  date?: string;
+  note?: string;
+}
+
+/** True when the note names the same team (when it names one) and the same players on each side, each by name or canonical id. */
+export function matchesNote(note: TradeNote, trade: { team: number; give: readonly string[]; get: readonly string[] }, nameOf: (id: string) => string | undefined): boolean {
+  if (note.team !== undefined && note.team !== trade.team) return false;
+  const same = (noted: readonly string[] | undefined, ids: readonly string[]) => {
+    const wanted = (noted ?? []).map((x) => normalizeName(x));
+    if (wanted.length !== ids.length) return false;
+    const left = ids.map((id) => [normalizeName(id), normalizeName(nameOf(id) ?? "")]);
+    for (const w of wanted) {
+      const i = left.findIndex(([id, name]) => id === w || (name !== "" && name === w));
+      if (i < 0) return false;
+      left.splice(i, 1);
+    }
+    return true;
+  };
+  return same(note.give, trade.give) && same(note.get, trade.get);
+}
+
+function noteFinder(input: PlanInput, ctx: TradeContext): (trade: { team: number; give: readonly string[]; get: readonly string[] }) => { kind: "declined" | "pending"; note: TradeNote } | undefined {
+  const names = new Map<string, string>();
+  for (const ps of ctx.players.values()) for (const p of ps) names.set(p.id, p.name);
+  const nameOf = (id: string) => names.get(id);
+  const declined = input.preferences?.declinedTrades ?? [];
+  const pending = input.preferences?.pendingTrades ?? [];
+  return (trade) => {
+    const d = declined.find((n) => matchesNote(n, trade, nameOf));
+    if (d) return { kind: "declined", note: d };
+    const p = pending.find((n) => matchesNote(n, trade, nameOf));
+    return p ? { kind: "pending", note: p } : undefined;
+  };
+}
 
 export interface TradeContext {
   /** The weeks valued, first = the current week. */
@@ -52,12 +93,25 @@ export function gradeOffer(input: PlanInput, offer: OfferInput, opts: { throughW
   return { offer, giveNames: names(offer.give, mine), getNames: names(offer.get, theirs), grade, weeks: ctx.weeks, notes: ctx.notes };
 }
 
+/** Ideas minus the ones Kyle already declined or has pending; says how many were dropped. */
+function withoutNoted(input: PlanInput, ctx: TradeContext, ideas: TradeIdea[]): { ideas: TradeIdea[]; notes: string[] } {
+  const find = noteFinder(input, ctx);
+  const kept: TradeIdea[] = [];
+  let dropped = 0;
+  for (const i of ideas) {
+    if (find({ team: i.team, give: i.offer.give, get: i.offer.get })) dropped++;
+    else kept.push(i);
+  }
+  return { ideas: kept, notes: dropped ? [`${dropped} trade idea(s) left out: already declined or pending (owner notes).`] : [] };
+}
+
 export function tradeIdeas(input: PlanInput, opts: { throughWeek?: number; limit?: number } = {}): { ideas: TradeIdea[]; weeks: number[]; notes: string[] } {
   const ctx = tradeContext(input, opts);
   const mine = ctx.players.get(input.myTeam) ?? [];
   const others = new Map([...ctx.players].filter(([t]) => t !== input.myTeam));
-  const ideas = proposeTrades(input.ruleset, mine, others, { protectedIds: input.preferences?.protectedPlayerIds, limit: opts.limit });
-  return { ideas, weeks: ctx.weeks, notes: ctx.notes };
+  const raw = proposeTrades(input.ruleset, mine, others, { protectedIds: input.preferences?.protectedPlayerIds, limit: opts.limit === undefined ? undefined : opts.limit + (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0) });
+  const filtered = withoutNoted(input, ctx, raw);
+  return { ideas: opts.limit === undefined ? filtered.ideas : filtered.ideas.slice(0, opts.limit), weeks: ctx.weeks, notes: [...ctx.notes, ...filtered.notes] };
 }
 
 export function describeOffer(g: GradedOffer): string {
@@ -93,11 +147,14 @@ export function tradeIdeasSnapshot(input: PlanInput, opts: { throughWeek?: numbe
   const mine = ctx.players.get(input.myTeam) ?? [];
   const others = new Map([...ctx.players].filter(([t]) => t !== input.myTeam));
   const protectedPlayerIds = [...(input.preferences?.protectedPlayerIds ?? [])];
-  const ideas = proposeTrades(input.ruleset, mine, others, { protectedIds: protectedPlayerIds, limit: opts.limit });
+  const noted = (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0);
+  const raw = proposeTrades(input.ruleset, mine, others, { protectedIds: protectedPlayerIds, limit: opts.limit === undefined ? undefined : opts.limit + noted });
+  const filtered = withoutNoted(input, ctx, raw);
+  const ideas = opts.limit === undefined ? filtered.ideas : filtered.ideas.slice(0, opts.limit);
   return {
     leagueId: input.leagueId, periodKey: `${input.period.season}-w${String(input.period.week).padStart(2, "0")}`,
     generatedAt: (opts.now ?? new Date()).toISOString(), myTeam: input.myTeam, weeks: ctx.weeks, ideas,
-    teams: Object.fromEntries([...ctx.players].map(([t, ps]) => [String(t), ps])), protectedPlayerIds, ruleset: input.ruleset, notes: ctx.notes,
+    teams: Object.fromEntries([...ctx.players].map(([t, ps]) => [String(t), ps])), protectedPlayerIds, ruleset: input.ruleset, notes: [...ctx.notes, ...filtered.notes],
   };
 }
 
@@ -125,6 +182,8 @@ export interface GradedIncomingOffer {
   decision?: "accept" | "reject";
   /** Why no decision was formed, when none was. */
   hold?: string;
+  /** The owner note the offer matched, when one did ("declined": rejected again without grading). */
+  matched?: { kind: "declined" | "pending"; note: TradeNote };
 }
 
 /**
@@ -137,6 +196,8 @@ export function gradeIncomingOffers(input: PlanInput, opts: { throughWeek?: numb
   const offers: GradedIncomingOffer[] = [];
   const intents: Array<{ type: ActionType; payload: unknown; summary: string }> = [];
   const notes: string[] = [];
+  let find: ReturnType<typeof noteFinder> | undefined;
+  const nameIn = (offer: PendingOffer, id: string) => offer.names?.[id];
   for (const offer of input.tradeOffers ?? []) {
     const label = `offer from team ${offer.otherTeam ?? "?"}${offer.otherTeamName ? ` (${offer.otherTeamName})` : ""}`;
     if (offer.unresolved?.length) {
@@ -151,16 +212,27 @@ export function gradeIncomingOffers(input: PlanInput, opts: { throughWeek?: numb
       offers.push({ offer, hold: `${label}: no players read from the offer` });
       continue;
     }
+    const trade = { team: offer.otherTeam, give: offer.give, get: offer.get };
+    const declined = (input.preferences?.declinedTrades ?? []).find((n) => matchesNote(n, trade, (id) => nameIn(offer, id)));
+    if (declined) {
+      const who = `give ${offer.give.map((id) => nameIn(offer, id) ?? id).join(", ")}; get ${offer.get.map((id) => nameIn(offer, id) ?? id).join(", ")}`;
+      intents.push({ type: "trade_respond", payload: { ...trade, decision: "reject" }, summary: `Reject ${label}: ${who} (declined before${declined.date ? ` on ${declined.date}` : ""}${declined.note ? `: ${declined.note}` : ""})` });
+      offers.push({ offer, decision: "reject", matched: { kind: "declined", note: declined }, hold: `${label}: the same offer was declined before${declined.date ? ` on ${declined.date}` : ""}` });
+      continue;
+    }
+    find ??= noteFinder(input, tradeContext(input, opts));
     const graded = gradeOffer(input, { team: offer.otherTeam, give: offer.give, get: offer.get }, opts);
+    const pendingNote = find(trade);
+    const matched = pendingNote ? { kind: pendingNote.kind, note: pendingNote.note } : undefined;
     const g = graded.grade;
     const who = `give ${graded.giveNames.join(", ") || "nobody"}; get ${graded.getNames.join(", ") || "nobody"}`;
     if (g.verdict === "reject") {
-      intents.push({ type: "trade_respond", payload: { team: offer.otherTeam, give: offer.give, get: offer.get, decision: "reject" }, summary: `Reject ${label}: ${who} (${g.reason})` });
-      offers.push({ offer, graded, decision: "reject" });
+      intents.push({ type: "trade_respond", payload: { ...trade, decision: "reject" }, summary: `Reject ${label}: ${who} (${g.reason})` });
+      offers.push({ offer, graded, decision: "reject", matched });
     } else if (g.verdict === "accept") {
-      intents.push({ type: "trade_respond", payload: { team: offer.otherTeam, give: offer.give, get: offer.get, decision: "accept" }, summary: `Accept ${label}: ${who} (${g.reason})` });
-      offers.push({ offer, graded, decision: "accept" });
-    } else offers.push({ offer, graded, hold: `${label}: ${g.reason}` });
+      intents.push({ type: "trade_respond", payload: { ...trade, decision: "accept" }, summary: `Accept ${label}: ${who} (${g.reason})` });
+      offers.push({ offer, graded, decision: "accept", matched });
+    } else offers.push({ offer, graded, hold: `${label}: ${g.reason}`, matched });
   }
   if (offers.length) notes.push(`${offers.length} trade offer(s) pending on Yahoo were graded on the rest-of-season values; accepting one always needs your approval.`);
   return { offers, intents, notes };
@@ -172,7 +244,7 @@ export function describeIncoming(offers: readonly GradedIncomingOffer[]): string
   for (const o of offers) {
     const team = `team ${o.offer.otherTeam ?? "?"}`;
     if (!o.graded) {
-      lines.push(`  ${team}: HOLD — ${o.hold}`);
+      lines.push(`  ${team}: ${o.decision ? o.decision.toUpperCase() : "HOLD"} — ${o.hold}`);
       continue;
     }
     const g = o.graded;

@@ -43,12 +43,21 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - **Unverified until Kyle saves three pages** (YAHOO-CONNECTOR.md → "What is still needed" item 5): the team page with
   a pending offer, an offer's review page, the propose form. The propose address and whether a "review and send" step
   exists are assumptions. Nothing runs on Yahoo before then: trades are the last rung and every send needs his Approve.
-- Not done, by choice: the site's Trades page does not list the incoming offers yet (they are in the plan snapshot and
-  the alert text); ATMFL's declined/pending trade lists are still empty in `leagues.json` (the repo could not be
-  attached, and `gradeIncomingOffers` does not yet skip an offer that matches a declined note).
+- Second commit, same session ("keep going"): owner trade notes and the site.
+  - `matchesNote` (`@fa/planner`): a `declinedTrades` / `pendingTrades` note matches a trade when the team agrees (if the
+    note names one) and each side names the same players, by name or canonical id, in any order. `gradeIncomingOffers`
+    rejects an offer matching a declined note without grading it (intent summary says "declined before on <date>");
+    an offer matching a pending note is graded and marked. `tradeIdeas` / `tradeIdeasSnapshot` leave out ideas matching
+    either list and add a note saying how many. The worker passes both lists from `leagues.settings`; `plan:week` and
+    `trade` already did through `resolvePreferences`.
+  - The Trades page shows "Offers pending on Yahoo" from the latest plan snapshot: team, both sides, verdict (REJECT /
+    ACCEPT / YOUR CALL / HOLD), the reason or hold, the matched note, both sides' per-week deltas. `next build` passes.
+  - 3 new tests: 206 total.
+- Still open: ATMFL's declined/pending lists are empty in `leagues.json` until Kyle copies them from
+  `data/yahoo/league.json` on his machine; the notes there are names, which `matchesNote` accepts as they are.
 - Next steps: Session 2h's machine list unchanged (SETUP §1-4, `login`, `read --week 6`); the three Players-tab
-  captures and the three trade captures; the Trades page listing `plan.tradeOffers` with the verdicts; skip offers that
-  match `declinedTrades`; then Sleeper projections once the network allows, and the injury-persistence deep dive.
+  captures and the three trade captures; the trade lists into `leagues.json`; then Sleeper projections once the
+  network allows, and the injury-persistence deep dive for rest-of-season values.
 
 ## Session 2i — Saturday Oct 10, 2026 (late) — sessions start from this repo only; add/drop and waiver claims built
 - Two cloud sessions had been started from an unrelated repo and opened in its checkout. CLAUDE.md now has a "Where

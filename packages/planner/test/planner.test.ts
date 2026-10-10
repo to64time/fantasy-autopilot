@@ -4,7 +4,7 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
-import { describeIdeas, describeIncoming, describeOffer, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, localInstant, nextWaiverAlert, gradeOffer, planWeek, playoffOdds, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
+import { describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, localInstant, nextWaiverAlert, gradeOffer, planWeek, playoffOdds, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -273,5 +273,45 @@ describe("incoming trade offers", () => {
     expect(plan.intents.some((i) => i.type === "trade_respond")).toBe(true);
     expect(describePlan(plan)).toMatch(/Trade offers pending \(1\)/);
     expect(planWeek({ ...base, now }).tradeOffers).toBeUndefined();
+  });
+});
+
+describe("owner trade notes", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  const names: Record<string, string> = { wr2: "Garrett Wilson", owr1: "Tyreek Hill" };
+  const nameOf = (id: string) => names[id];
+  it("matches a note by team and players, by name or id, in any order, and nothing looser", () => {
+    const trade = { team: 4, give: ["wr2"], get: ["owr1"] };
+    expect(matchesNote({ team: 4, give: ["garrett wilson"], get: ["Tyreek Hill"] }, trade, nameOf)).toBe(true);
+    expect(matchesNote({ give: ["wr2"], get: ["owr1"] }, trade, nameOf)).toBe(true);
+    expect(matchesNote({ team: 5, give: ["wr2"], get: ["owr1"] }, trade, nameOf)).toBe(false);
+    expect(matchesNote({ team: 4, give: ["wr2"], get: ["owr1", "ok"] }, trade, nameOf)).toBe(false);
+    expect(matchesNote({ team: 4, give: ["Someone Else"], get: ["owr1"] }, trade, nameOf)).toBe(false);
+    expect(matchesNote({ team: 4, give: ["wr2", "wr2"], get: ["owr1"] }, { ...trade, give: ["wr2", "wr3"] }, nameOf)).toBe(false);
+  });
+  it("rejects an offer that was declined before without grading it, and marks one that is already pending", () => {
+    const prefs = { declinedTrades: [{ team: 4, give: ["Garrett Wilson"], get: ["Tyreek Hill"], date: "2026-10-01", note: "no thanks" }], pendingTrades: [{ team: 4, give: ["Amon-Ra St. Brown"], get: ["Harrison Butker"] }] };
+    const offers = [
+      { id: "again", otherTeam: 4, give: ["wr2"], get: ["owr1"], names },
+      { id: "sent", otherTeam: 4, give: ["wr1"], get: ["ok"], names: { wr1: "Amon-Ra St. Brown", ok: "Harrison Butker" } },
+    ];
+    const r = gradeIncomingOffers({ ...base, now, preferences: prefs, tradeOffers: offers });
+    expect(r.offers[0]).toMatchObject({ decision: "reject", matched: { kind: "declined" }, hold: expect.stringMatching(/declined before on 2026-10-01/) });
+    expect(r.offers[0]!.graded).toBeUndefined();
+    expect(r.intents[0]).toMatchObject({ type: "trade_respond", payload: { team: 4, give: ["wr2"], get: ["owr1"], decision: "reject" }, summary: expect.stringMatching(/declined before on 2026-10-01: no thanks/) });
+    expect(r.offers[1]).toMatchObject({ decision: "reject", matched: { kind: "pending" } });
+    expect(r.offers[1]!.graded).toBeDefined();
+    expect(describeIncoming(r.offers)).toMatch(/team 4: REJECT — offer from team 4/);
+  });
+  it("leaves declined and pending ideas out of the proposals and says so", () => {
+    const all = tradeIdeas({ ...base, now }, { limit: 5 });
+    if (!all.ideas.length) return;
+    const first = all.ideas[0]!;
+    const prefs = { declinedTrades: [{ team: first.team, give: first.giveNames, get: first.getNames }] };
+    const r = tradeIdeas({ ...base, now, preferences: prefs }, { limit: 5 });
+    expect(r.ideas.some((i) => i.offer.give[0] === first.offer.give[0] && i.offer.get[0] === first.offer.get[0])).toBe(false);
+    expect(r.notes.at(-1)).toMatch(/1 trade idea\(s\) left out/);
+    const snap = tradeIdeasSnapshot({ ...base, now, preferences: prefs }, { now, limit: 3 });
+    expect(snap.ideas.some((i) => i.offer.give[0] === first.offer.give[0] && i.offer.get[0] === first.offer.get[0])).toBe(false);
   });
 });

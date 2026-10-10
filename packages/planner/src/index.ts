@@ -14,7 +14,7 @@ import {
 import { type FantasyPosition, PlayerIndex, normalizeName } from "@fa/players";
 import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment } from "@fa/rules";
 import { type PlayoffOdds, describePlayoffs, playoffOdds } from "./playoffs";
-import { type GradedIncomingOffer, type PendingOffer, describeIncoming, gradeIncomingOffers } from "./trades";
+import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIncoming, gradeIncomingOffers } from "./trades";
 
 export interface LiveFit extends Fitted {
   version: string;
@@ -42,7 +42,7 @@ export interface PlanInput {
   streamingThreshold?: number;
   draws?: number;
   /** Owner preferences (league settings): protected players are never proposed as drops, hidden positions never get pickup suggestions. */
-  preferences?: { protectedPlayerIds?: readonly string[]; hiddenPickupPositions?: readonly string[] };
+  preferences?: { protectedPlayerIds?: readonly string[]; hiddenPickupPositions?: readonly string[]; declinedTrades?: readonly TradeNote[]; pendingTrades?: readonly TradeNote[] };
   /** With a schedule the plan also carries playoff odds; standings come from the latest roster import. */
   schedule?: Record<string, Array<[number, number]>>;
   standings?: Record<string, { wins: number; losses: number; ties: number; pointsFor?: number }>;

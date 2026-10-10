@@ -7,6 +7,14 @@ import { db } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 type Snapshot = { leagueId: string; periodKey: string; generatedAt: string; myTeam: number; weeks: number[]; ideas: TradeIdea[]; teams: Record<string, TradePlayer[]>; protectedPlayerIds: string[]; ruleset: unknown; notes: string[] };
+type Incoming = {
+  offer: { id: string; otherTeam?: number; otherTeamName?: string; give: string[]; get: string[]; names?: Record<string, string> };
+  graded?: { giveNames: string[]; getNames: string[]; grade: TradeGrade };
+  decision?: "accept" | "reject";
+  hold?: string;
+  matched?: { kind: "declined" | "pending"; note: { date?: string; note?: string } };
+};
+type PlanSnap = { periodKey: string; generatedAt: string; tradeOffers?: Incoming[] };
 const f = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}`;
 const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]).flatMap((s) => s.split(",")).map((s) => s.trim()).filter(Boolean);
 
@@ -14,7 +22,10 @@ export default async function Trades({ searchParams }: { searchParams: Promise<R
   const q = await searchParams;
   const rows = await db().select().from(snapshots).where(eq(snapshots.kind, "trade-ideas")).orderBy(desc(snapshots.fetchedAt)).limit(1);
   const snap = rows[0]?.payload as Snapshot | undefined;
-  if (!snap) return <p>No trade ideas yet: the Tuesday job stores them once the worker runs.</p>;
+  const planRows = await db().select().from(snapshots).where(eq(snapshots.kind, "plan")).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  const plan = planRows[0]?.payload as PlanSnap | undefined;
+  const incoming = <IncomingOffers plan={plan} />;
+  if (!snap) return <div>{incoming}<p>No trade ideas yet: the Tuesday job stores them once the worker runs.</p></div>;
   const [league] = await db().select().from(leagues).where(eq(leagues.id, snap.leagueId));
   const protectedIds = league?.settings.protectedPlayerIds ?? snap.protectedPlayerIds;
   const mine = snap.teams[String(snap.myTeam)] ?? [];
@@ -35,7 +46,8 @@ export default async function Trades({ searchParams }: { searchParams: Promise<R
   return (
     <div>
       <h1>Trades · {snap.periodKey}</h1>
-      <p style={{ color: "#999" }}>Rest-of-season values for weeks {weeksLabel}, computed {snap.generatedAt.slice(0, 16).replace("T", " ")} UTC. Nothing here sends anything: every trade is proposed and accepted by you on Yahoo.</p>
+      <p style={{ color: "#999" }}>Rest-of-season values for weeks {weeksLabel}, computed {snap.generatedAt.slice(0, 16).replace("T", " ")} UTC. Nothing here sends anything: a proposal or an accept only goes to Yahoo after your Approve on the alert.</p>
+      {incoming}
       <h2>Grade an offer</h2>
       <form method="get" style={{ display: "grid", gap: 8, gridTemplateColumns: "1fr 1fr", alignItems: "start" }}>
         <label>Other team <select name="team" defaultValue={team}>{otherTeams.map((t) => <option key={t} value={t}>Team {t}</option>)}</select> <button type="submit" name="pick" value="1">switch</button></label>
@@ -73,4 +85,36 @@ export default async function Trades({ searchParams }: { searchParams: Promise<R
 
 function sum(xs: readonly number[]): number {
   return xs.reduce((a, b) => a + b, 0);
+}
+
+/** The offers pending on Yahoo at the latest import, as the latest plan graded them. */
+function IncomingOffers({ plan }: { plan: PlanSnap | undefined }) {
+  const offers = plan?.tradeOffers ?? [];
+  if (!plan) return null;
+  const color = (d: Incoming["decision"]) => (d === "accept" ? "#6c6" : d === "reject" ? "#f66" : "#fc6");
+  return (
+    <div>
+      <h2>Offers pending on Yahoo · {plan.periodKey}</h2>
+      {offers.length === 0 ? <p style={{ color: "#999" }}>None at the latest import ({plan.generatedAt.slice(0, 16).replace("T", " ")} UTC).</p> : (
+        <table style={{ borderCollapse: "collapse", width: "100%" }}>
+          <thead><tr><th align="left">From</th><th align="left">I give</th><th align="left">I get</th><th align="left">Verdict</th><th align="right">Me /wk</th><th align="right">Them /wk</th></tr></thead>
+          <tbody>{offers.map((o, k) => {
+            const name = (id: string) => o.offer.names?.[id] ?? id;
+            const give = o.graded?.giveNames ?? o.offer.give.map(name);
+            const get = o.graded?.getNames ?? o.offer.get.map(name);
+            const verdict = o.decision ? o.decision.toUpperCase() : o.graded ? "YOUR CALL" : "HOLD";
+            return (
+              <tr key={k} style={{ borderTop: "1px solid #2a2d35", verticalAlign: "top" }}>
+                <td>Team {o.offer.otherTeam ?? "?"}{o.offer.otherTeamName ? ` · ${o.offer.otherTeamName}` : ""}</td>
+                <td>{give.join(", ") || "nobody"}</td><td>{get.join(", ") || "nobody"}</td>
+                <td style={{ color: color(o.decision) }}><b>{verdict}</b>{o.matched ? ` · ${o.matched.kind} before${o.matched.note.date ? ` (${o.matched.note.date})` : ""}` : ""}<div style={{ color: "#999", fontSize: 13 }}>{o.graded?.grade.reason ?? o.hold}</div>{o.graded?.grade.issues.map((i, j) => <div key={j} style={{ color: "#fc6", fontSize: 13 }}>{i}</div>)}</td>
+                <td align="right">{o.graded ? f(o.graded.grade.mine.perWeek) : "–"}</td><td align="right">{o.graded ? f(o.graded.grade.theirs.perWeek) : "–"}</td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      )}
+      <p style={{ color: "#999", fontSize: 13 }}>REJECT and ACCEPT are what the plan recorded as a trade_respond intent (in recommend mode you get the alert; an accept is sent only after your Approve). YOUR CALL is inside the ±2 / +1.5 band. HOLD could not be graded.</p>
+    </div>
+  );
 }

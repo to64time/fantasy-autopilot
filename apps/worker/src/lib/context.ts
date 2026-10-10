@@ -108,7 +108,7 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     period: { season, week },
     now,
     rosters: await latestRosters(db, cfg.id),
-    preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions },
+    preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions, declinedTrades: league.settings?.declinedTrades, pendingTrades: league.settings?.pendingTrades },
     schedule: cfg.schedule,
     standings: await latestStandings(db, cfg.id),
     tradeOffers: await latestTradeOffers(db, cfg.id),
