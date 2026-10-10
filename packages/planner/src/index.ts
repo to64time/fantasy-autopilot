@@ -87,6 +87,8 @@ export interface Plan {
 export interface Forecaster {
   forecasts: Record<string, PlayerForecast>;
   forecastOne: (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }) => PlayerForecast;
+  /** The same player's forecast for another week (not cached). */
+  forecastFor: (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }, week: number) => PlayerForecast;
   ecrById: Map<string, EcrRow>;
   notes: string[];
   season: number;
@@ -96,8 +98,7 @@ export interface Forecaster {
 export function planWeek(input: PlanInput): Plan {
   const { ruleset, fit, index, period, now } = input;
   const fc = makeForecaster(input);
-  const { forecasts, forecastOne, ecrById, notes, season, week } = fc;
-  return finishPlan(input, fc, { ruleset, fit, index, period, now, forecasts, forecastOne, ecrById, notes, season, week });
+  return finishPlan(input, fc, { ruleset, fit, index, period, now, ...fc });
 }
 
 export function makeForecaster(input: PlanInput): Forecaster {
@@ -109,10 +110,18 @@ export function makeForecaster(input: PlanInput): Forecaster {
   const ecrById = mapEcr(input.ecr, index, input.rosters);
   const byPlayerThis = groupByPlayer(input.factsThisSeason);
   const byPlayerLast = groupByPlayer(input.factsLastSeason);
-  const games = [...input.teamGames.values()].filter((g) => g.gameId.startsWith(`${season}_${String(week).padStart(2, "0")}`));
-  const implied = games.map((g) => g.impliedTotal).filter((x): x is number => x !== undefined);
-  const leagueImplied = implied.length ? implied.reduce((a, b) => a + b, 0) / implied.length : undefined;
-  if (!implied.length) notes.push("No market lines for this week yet; market adjustment skipped.");
+  const leagueImpliedFor = (w: number): number | undefined => {
+    const games = [...input.teamGames.values()].filter((g) => g.gameId.startsWith(`${season}_${String(w).padStart(2, "0")}`));
+    const implied = games.map((g) => g.impliedTotal).filter((x): x is number => x !== undefined);
+    return implied.length ? implied.reduce((a, b) => a + b, 0) / implied.length : undefined;
+  };
+  const leagueImplied = leagueImpliedFor(week);
+  if (leagueImplied === undefined) notes.push("No market lines for this week yet; market adjustment skipped.");
+  const scheduledWeeks = new Set<number>();
+  for (const key of input.teamGames.keys()) {
+    const [s, w] = key.split("|");
+    if (Number(s) === season) scheduledWeeks.add(Number(w));
+  }
 
   // Depth of this week's consensus page per position: an unranked player is, by the experts' judgment,
   // below everyone on it, so his usage-only projection is capped at the rank curve just past the page.
@@ -120,13 +129,18 @@ export function makeForecaster(input: PlanInput): Forecaster {
   for (const r of ecrById.values()) pageDepth.set(r.position, Math.max(pageDepth.get(r.position) ?? 0, r.ecr));
 
   const forecasts: Record<string, PlayerForecast> = {};
-  const forecastOne = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }): PlayerForecast => {
-    if (forecasts[p.id]) return forecasts[p.id]!;
+  /**
+   * The forecast for any week. This week uses the injury report and the market lines; a later week
+   * assumes the player is healthy (the deep dive on injury persistence is still to come), takes that
+   * week's game from the schedule (none = bye, or an unknown week = treated as a game), and uses the
+   * market only where lines exist for it.
+   */
+  const forecastFor = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }, w: number): PlayerForecast => {
     const ecr = ecrById.get(p.id);
     const team = p.team ?? index.get(p.id)?.team;
-    const game = team ? input.teamGames.get(`${season}|${week}|${team}`) : undefined;
-    const onBye = !!team && !game;
-    const status = p.position === "DEF" ? "" : normalizeStatus(inj.get(p.id)?.status ?? p.status ?? "");
+    const game = team ? input.teamGames.get(`${season}|${w}|${team}`) : undefined;
+    const onBye = !!team && !game && (w === week || scheduledWeeks.has(w));
+    const status = p.position === "DEF" || w !== week ? "" : normalizeStatus(inj.get(p.id)?.status ?? p.status ?? "");
     const past: PlayerWeekFact[] = [
       ...(byPlayerThis.get(p.id) ?? []).filter((f) => f.week < week).reverse(),
       ...(byPlayerLast.get(p.id) ?? []).slice().reverse(),
@@ -138,7 +152,7 @@ export function makeForecaster(input: PlanInput): Forecaster {
       rank: ecr?.ecr,
       usage: { stats: usage.stats, weight: usage.weight },
       impliedTotal: game?.impliedTotal,
-      leagueImpliedTotal: leagueImplied,
+      leagueImpliedTotal: w === week ? leagueImplied : leagueImpliedFor(w),
       pPlay,
     });
     let meanIfPlays = fc.meanIfPlays;
@@ -146,17 +160,47 @@ export function makeForecaster(input: PlanInput): Forecaster {
       const cap = rankPoints(fit.curves[p.position], Math.floor(pageDepth.get(p.position)!) + 1) / 0.93;
       if (meanIfPlays > cap) meanIfPlays = cap;
     }
-    const kickoff = game?.kickoff;
-    const out: PlayerForecast = {
+    const kickoff = w === week ? game?.kickoff : undefined;
+    return {
       id: p.id, name: p.name, position: p.position, team, rank: ecr?.ecr, status, onBye, kickoff,
       locked: !!kickoff && kickoff.getTime() <= now.getTime(),
       pPlay, meanIfPlays: onBye ? 0 : meanIfPlays, sdIfPlays: onBye ? 0 : fc.sdIfPlays, expected: onBye ? 0 : meanIfPlays * pPlay, baseMean: meanIfPlays,
       parts: fc.parts, ecrProjected: ecr?.projectedPoints,
     };
-    forecasts[p.id] = out;
-    return out;
   };
-  return { forecasts, forecastOne, ecrById, notes, season, week };
+  const forecastOne: Forecaster["forecastOne"] = (p) => (forecasts[p.id] ??= forecastFor(p, week));
+  return { forecasts, forecastOne, forecastFor, ecrById, notes, season, week };
+}
+
+export interface RestOfSeason {
+  /** The weeks valued, first = the current week. */
+  weeks: number[];
+  /** Per player: expected points in each of those weeks (0 on a bye) and the sum. */
+  players: Map<string, { name: string; position: FantasyPosition; weekly: number[]; total: number }>;
+  notes: string[];
+}
+
+/**
+ * Rest-of-season values for every rostered player (and any extra ids given): the per-week forecast
+ * through the last regular-season week by default, `throughWeek: 17` to include the playoffs.
+ */
+export function restOfSeason(input: PlanInput, opts: { throughWeek?: number; extra?: Array<{ id: string; name: string; position: FantasyPosition; team?: string; status?: string }> } = {}): RestOfSeason {
+  const fc = makeForecaster(input);
+  const first = input.period.week!;
+  const playoffStart = input.ruleset.playoffs?.weeks.length ? Math.min(...input.ruleset.playoffs.weeks) : 18;
+  const last = opts.throughWeek ?? playoffStart - 1;
+  const weeks: number[] = [];
+  for (let w = first; w <= last; w++) weeks.push(w);
+  const players: RestOfSeason["players"] = new Map();
+  const value = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }) => {
+    if (players.has(p.id)) return;
+    const weekly = weeks.map((w) => fc.forecastFor(p, w).expected);
+    players.set(p.id, { name: p.name, position: p.position, weekly, total: weekly.reduce((a, b) => a + b, 0) });
+  };
+  for (const roster of input.rosters.values()) for (const p of roster) value(p);
+  for (const p of opts.extra ?? []) value(p);
+  const notes = [...fc.notes, `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks healthy, byes from the schedule, lines where posted).`];
+  return { weeks, players, notes };
 }
 
 function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; fit: LiveFit; index: PlayerIndex; period: Period; now: Date } & Forecaster): Plan {

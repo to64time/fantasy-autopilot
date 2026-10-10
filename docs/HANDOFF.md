@@ -45,10 +45,13 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   "Name" --get "Name"` and `pnpm trade ideas --week 6` run from local files (`tools/lib/local-plan-input.ts`, shared with
   `plan:week`, which no longer reads `../atmfl/…/schedule.json`). Nothing reads Yahoo's trade pages yet, so incoming
   offers are graded by hand through the tool; `trade_respond` / `trade_propose` stay non-executable. 8 new tests.
-- Next steps: Session 2h's machine list, plus the three captures above whenever Kyle is on the Players tab (read-only,
-  no final button pressed), plus copying ATMFL's declined/pending trades into `leagues.json`. Then: Yahoo trade pages
-  (incoming offers → graded alert; a captured "Propose Trade" page), Sleeper projections once the network allows, and a
-  rest-of-season forecast so trade values stop being this week carried forward.
+- Rest-of-season forecast (Kyle: "do all 4", item 1). `makeForecaster` now has `forecastFor(player, week)`: this week
+  uses the injury report and the market lines; a later week assumes the player is healthy, takes the game from the
+  schedule (no game in a scheduled week = bye) and uses the market only where lines are posted for that week.
+  `restOfSeason(input, { throughWeek?, extra? })` values every rostered player per week through week 14 (17 with the
+  playoffs); trade values (`tradeContext`) are built on it instead of carrying this week forward. `pnpm trade ros
+  --week 6 [--team N]` prints a roster's values. Not yet modelled: injury persistence beyond this week (a player Out now
+  is healthy from next week on) — flagged in the notes, a deep dive for the model round.
 
 ## Session 2h — Saturday Oct 10, 2026 (late) — accounts not created (cloud session again), PC executor made runnable
 - The brief was SETUP.md §1-4 (Supabase, Trigger.dev, Vercel, ntfy) through Claude in Chrome, then `pc-executor login` and

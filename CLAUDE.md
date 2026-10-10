@@ -75,9 +75,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (see `docs/MODEL.md` for the download list). Any model change must be re-run here before it ships.
 - `packages/planner` — `planWeek` (forecasts, optimized lineup under locks, 10k-draw simulation, win probability, K/DEF
   streaming, late-scratch swaps, intents), `recordPlan` (observation log into the ledger), `gradeOffer` / `tradeIdeas`
-  (trade values = this week's forecast carried forward through the last regular-season week, byes from the schedule).
-  `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas --week N` grades an offer or lists
-  proposals (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
+  and `restOfSeason` (per-week forecasts for every rostered player through the last regular-season week: this week's
+  injury report and lines, later weeks healthy with byes and lines from the schedule; trade values are built on it).
+  `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
+  proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.
 - `apps/worker` — Trigger.dev jobs (`daily-planner`, `plan-and-alert`); `apps/web` — Next.js site (login, pages, approval
   links, Slack endpoint). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and

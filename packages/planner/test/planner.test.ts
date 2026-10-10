@@ -4,7 +4,7 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
-import { describeOffer, describePlan, gradeOffer, planWeek, tradeContext, tradeIdeas, type LiveFit } from "../src/index";
+import { describeOffer, describePlan, gradeOffer, planWeek, restOfSeason, tradeContext, tradeIdeas, type LiveFit } from "../src/index";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -113,6 +113,28 @@ describe("planWeek", () => {
     expect(later.forecasts.rb1!.locked).toBe(false);
     const slot = Object.fromEntries(later.lineup.map((a) => [a.playerId, a.slot]));
     expect(slot.qb1).toBe("QB");
+  });
+});
+
+describe("restOfSeason", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  it("forecasts each remaining week: this week's status and lines, later weeks healthy, byes from the schedule", () => {
+    const ros = restOfSeason({ ...base, now });
+    expect(ros.weeks).toEqual([6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    const wilson = ros.players.get("wr2")!; // Out this week
+    expect(wilson.weekly[0]).toBe(0);
+    expect(wilson.weekly[1]).toBeGreaterThan(0);
+    expect(wilson.total).toBeCloseTo(wilson.weekly.reduce((a, b) => a + b, 0), 6);
+    const cin = ros.players.get("DEF:CIN")!; // bye this week
+    expect(cin.weekly[0]).toBe(0);
+    expect(cin.weekly[1]).toBeGreaterThan(0);
+    // BUF has the highest implied total this week: Allen's week 6 beats his line-less later weeks.
+    const allen = ros.players.get("qb1")!;
+    expect(allen.weekly[0]).toBeGreaterThan(allen.weekly[1]!);
+    expect(allen.weekly[1]).toBeCloseTo(allen.weekly[2]!, 6);
+    expect(ros.players.has("oqb")).toBe(true); // every roster, not only mine
+    expect(restOfSeason({ ...base, now }, { throughWeek: 17 }).weeks).toHaveLength(12);
+    expect(restOfSeason({ ...base, now }, { extra: [{ id: "fa-k", name: "Jason Myers", position: "K", team: "SEA" }] }).players.get("fa-k")!.total).toBeGreaterThan(0);
   });
 });
 

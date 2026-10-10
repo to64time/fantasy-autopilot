@@ -2,10 +2,11 @@
  * Trade grading from local files (same inputs as plan:week). Nothing is sent anywhere.
  *   pnpm trade grade --week 6 --team 3 --give "Jacoby Brissett" --get "Some Receiver"
  *   pnpm trade ideas --week 6 [--limit 10] [--through 17]
+ *   pnpm trade ros --week 6 [--team 3]          (rest-of-season values for a roster, mine by default)
  * Names are matched on the imported rosters (case-insensitive) or given as canonical ids.
  */
 import { parseArgs } from "node:util";
-import { describeOffer, gradeOffer, tradeIdeas } from "@fa/planner";
+import { describeOffer, gradeOffer, restOfSeason, tradeIdeas } from "@fa/planner";
 import { localPlanInput, resolveNames } from "./lib/local-plan-input";
 
 const { values, positionals } = parseArgs({
@@ -27,7 +28,7 @@ const { values, positionals } = parseArgs({
 });
 const cmd = positionals[0];
 const week = Number(values.week);
-if (!week || (cmd !== "grade" && cmd !== "ideas")) throw new Error("usage: pnpm trade grade|ideas --week N ...");
+if (!week || (cmd !== "grade" && cmd !== "ideas" && cmd !== "ros")) throw new Error("usage: pnpm trade grade|ideas|ros --week N ...");
 const input = localPlanInput({ season: Number(values.season), week, roster: values.roster!, raw: values.raw!, team: Number(values.me), now: values.now ? new Date(values.now) : undefined });
 const throughWeek = values.through ? Number(values.through) : undefined;
 if (cmd === "grade") {
@@ -40,6 +41,17 @@ if (cmd === "grade") {
   else {
     console.log(describeOffer(g));
     for (const n of g.notes) console.log(`  ${n}`);
+  }
+} else if (cmd === "ros") {
+  const team = values.team ? Number(values.team) : input.myTeam;
+  const ros = restOfSeason(input, { throughWeek });
+  const roster = input.rosters.get(team) ?? [];
+  const rows = roster.map((p) => ({ p, v: ros.players.get(p.id)! })).sort((a, b) => b.v.total - a.v.total);
+  if (values.json) console.log(JSON.stringify({ weeks: ros.weeks, players: rows.map((r) => ({ id: r.p.id, name: r.p.name, position: r.p.position, slot: r.p.slot, ...r.v })) }, null, 1));
+  else {
+    console.log(`Team ${team}, weeks ${ros.weeks[0]}-${ros.weeks[ros.weeks.length - 1]}: rest-of-season expected points`);
+    for (const r of rows) console.log(`  ${r.p.slot.padEnd(4)} ${r.p.position.padEnd(4)} ${r.p.name.padEnd(24)} total ${r.v.total.toFixed(1).padStart(6)}  ${r.v.weekly.map((x) => x.toFixed(0).padStart(3)).join(" ")}`);
+    for (const n of ros.notes) console.log(`  ${n}`);
   }
 } else {
   const r = tradeIdeas(input, { throughWeek, limit: Number(values.limit) });
