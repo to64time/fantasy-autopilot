@@ -51,3 +51,17 @@ they are exercised from Trigger.dev only.
 - `pnpm plan:week --week 6` — the plan from local files (`data/raw/*` downloads + the Week 5 scrape fixture).
 - `pnpm backtest` — the model evaluation; `pnpm model:fit` — rebuild the fit artifact.
 - `pnpm check` — typecheck + tests, what CI runs.
+
+## 7. PC executor (Yahoo moves from your own machine)
+Yahoo moves are made by a browser on your PC, signed in as you (your decision, Oct 10). Nothing here is paid.
+1. Install Node 22 and pnpm, clone this repo, run `pnpm install`. Playwright downloads its own Chromium on first run
+   (`pnpm exec playwright install chromium`), or set `CHROME_PATH` to your installed Chrome.
+2. Put `DATABASE_URL` (the Supabase connection string) in a local `.env` that stays on the PC (gitignored).
+3. `pnpm --filter @fa/pc-executor start login` — a browser window opens on the league page; sign in to Yahoo once.
+   The session lives in `.yahoo-profile/` (gitignored). Never share that folder.
+4. `pnpm --filter @fa/pc-executor start read --week 7` — imports all 12 rosters into the database (replaces the paste).
+5. `pnpm --filter @fa/pc-executor start run --loop 300` — executes moves you approved, every 5 minutes, and stops
+   touching Yahoo as soon as an exception is open or the league is paused. Leave it running on game days (Task
+   Scheduler or a terminal), or run it once after tapping Approve.
+If Yahoo shows a login or verification prompt, the executor stops and raises a `login-challenge` exception; run `login`
+again yourself. `pnpm yahoo:rehearse` exercises the same browser code against a local stand-in, no Yahoo involved.

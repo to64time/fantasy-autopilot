@@ -13,3 +13,7 @@ data/raw/
 apps/web/next-env.d.ts
 # Trigger.dev
 .trigger/
+
+# Yahoo browser profile (cookies) for apps/pc-executor
+.yahoo-profile/
+.yahoo-profile-rehearsal/

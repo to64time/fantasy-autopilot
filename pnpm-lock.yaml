@@ -35,6 +35,9 @@ importers:
       '@fa/models':
         specifier: workspace:*
         version: link:packages/models
+      '@fa/pc-executor':
+        specifier: workspace:*
+        version: link:apps/pc-executor
       '@fa/planner':
         specifier: workspace:*
         version: link:packages/planner
@@ -66,6 +69,37 @@ importers:
       vitest:
         specifier: 3.2.7
         version: 3.2.7(@types/node@22.18.8)(jiti@2.7.0)(tsx@4.23.15)
+
+  apps/pc-executor:
+    dependencies:
+      '@fa/connector-manual':
+        specifier: workspace:*
+        version: link:../../packages/connectors/manual
+      '@fa/connector-yahoo':
+        specifier: workspace:*
+        version: link:../../packages/connectors/yahoo
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@fa/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@fa/players':
+        specifier: workspace:*
+        version: link:../../packages/players
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(postgres@3.4.7)
+      playwright:
+        specifier: 1.64.0
+        version: 1.64.0
+    devDependencies:
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
 
   apps/web:
     dependencies:
@@ -2608,6 +2642,16 @@ packages:
   pkg-types@2.3.3:
     resolution: {integrity: sha512-j/lCFdcppV0JxWpCEITdbDltBxPP6cHT+yNJ6Go2OgoSA9518X847X9z0p6LtA4Nc16+eQzCZjRrWanTGvHJ5w==}
 
+  playwright-core@1.64.0:
+    resolution: {integrity: sha512-T9r+MZkTECl2+oUcZ26YgZzTrYidTsIhYYkJix+6iDOymOb1FB2RLLSOxRGnZGv5DStt+aduIVbt+E8WygXYpg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.64.0:
+    resolution: {integrity: sha512-kVzTnYFYEyQ9RGzBjNCd2+yEqWmVbxl3AHPynv3qQ6JTjv4a+kwRcnqQwIpuP3NnrnIrE/Q6wWAIAvMfIE2/Yg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   postcss@8.5.23:
     resolution: {integrity: sha512-g50586zr4bZmwFiTlflMu8E0bDTb5I5gertgwAKmsdUlTQIhZtunzUlD1WSzwcVWPoAVpsrA6vlfCD7oXvRwgg==}
     engines: {node: ^10 || ^12 || >=14}
@@ -4993,6 +5037,12 @@ snapshots:
       confbox: 0.3.1
       exsolve: 1.1.3
       pathe: 2.0.3
+
+  playwright-core@1.64.0: {}
+
+  playwright@1.64.0:
+    dependencies:
+      playwright-core: 1.64.0
 
   postcss@8.5.23:
     dependencies:

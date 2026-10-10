@@ -4,6 +4,34 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2e — Saturday Oct 10, 2026 (late night) — Yahoo connector + PC executor
+- Built `packages/connectors/yahoo` (`@fa/connector-yahoo`), the read and write connector the rule change calls for, and
+  `apps/pc-executor`, the Playwright runner for Kyle's machine. Details and the verification table: `docs/YAHOO-CONNECTOR.md`.
+  - Read: `parseTeamPage` (ATMFL's proven selectors), `importRosters` → the planner's `roster-import` snapshot for all 12
+    teams, with slot changes the ledger did not make recorded as detected manual overrides (Kyle's rule).
+  - Write: `setLineup` posts `#roster-edit-form` with `jsubmit=Save Changes` (ATMFL's README), then re-reads and confirms
+    only from the re-read. `executeSubmitted` runs ledger rows in status `submitted` (set_lineup only), enforcing the
+    ladder (`executionPolicy` in `@fa/core`), pauses and open exceptions; raises `ladder`, `unsupported-action`,
+    `unverified-write` and `login-challenge` exceptions instead of guessing.
+  - 22 new tests (140 total) on a synthetic page rendered from the real Week 5 scrape; the page import equals the scrape
+    import on all 12 teams. `pnpm yahoo:rehearse` drove the real Playwright browser through a save against a local
+    stand-in: one POST, confirmed from the re-read.
+- **Unverified:** the roster edit form's field names and option values, and how Yahoo renders a locked row. Both need a
+  real saved page from Kyle (instructions in `docs/YAHOO-CONNECTOR.md`). Until then the write part must not run unwatched.
+- Flow for Week 7 (lineups only): the worker alerts in recommend mode → Kyle taps Approve (ledger `submitted`) →
+  `pc-executor run` on his PC saves the lineup and confirms it. Observe mode in Week 6 sends nothing (the executor refuses
+  while the league's `set_lineup` level is `observe`, even for a submitted row).
+
+### Next steps (in order)
+1. Kyle: save one real Yahoo team page as HTML (see `docs/YAHOO-CONNECTOR.md`), strip the crumb, add it to
+   `fixtures/hypeseason/yahoo/`; a session then points the tests at it and fixes the form parser if needed.
+2. Kyle: accounts per `docs/SETUP.md` (Supabase, Trigger.dev, Vercel, ntfy), then on the PC: `pnpm --filter @fa/pc-executor
+   start login` and `read --week 6` to replace the paste import.
+3. Week 6 observe run (Oct 15-19) as planned; Week 7 switch `leagues.json` and the league's `automation.set_lineup` to
+   `recommend`, first save watched in the window on a harmless swap.
+4. Later: `add`/`add_drop`/`waiver_claim` in the connector (the add/drop pages are not surveyed yet), then trades;
+   Sleeper projections when the network allows (model round 2).
+
 ## Session 2d — Saturday Oct 10, 2026 (night) — rule change #2
 - Kyle widened the Yahoo rule again: **browser automation of his Yahoo team is allowed, reads and writes.** The risk was
   stated to him once (Yahoo's terms; the account is his main email) and he confirmed. Recorded in CLAUDE.md,

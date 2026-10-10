@@ -1,0 +1,92 @@
+/**
+ * The executor that runs on Kyle's own machine (Kyle's decision: Yahoo moves come from his browser,
+ * not a cloud IP). It reads the ledger in Supabase, acts on Yahoo through a persistent Chromium
+ * profile he signed in to once, and writes back what the re-read showed.
+ *
+ *   pnpm --filter @fa/pc-executor start login            open the window; sign in to Yahoo once
+ *   pnpm --filter @fa/pc-executor start read --week 7    import all 12 rosters as a roster-import snapshot
+ *   pnpm --filter @fa/pc-executor start run              execute approved (submitted) moves once
+ *   pnpm --filter @fa/pc-executor start run --loop 300   ...then every 5 minutes until stopped
+ *
+ * Environment: DATABASE_URL (Supabase), YAHOO_PROFILE_DIR (default ./.yahoo-profile, gitignored),
+ * SEASON (2026), optional CHROME_PATH, HEADLESS=1. No Yahoo password anywhere.
+ */
+import { readFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { openPostgres, raiseException } from "@fa/db";
+import { LoginRequiredError, executeSubmitted, importRosters, leagueUrl } from "@fa/connector-yahoo";
+import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
+import { requireRuleset } from "@fa/rules";
+import { PlaywrightYahooBrowser } from "./playwright-browser";
+
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    week: { type: "string" },
+    loop: { type: "string" },
+    league: { type: "string", default: "hypeseason" },
+    season: { type: "string", default: process.env.SEASON ?? "2026" },
+    teams: { type: "string", default: "12" },
+  },
+});
+const command = positionals[0] ?? "run";
+const season = Number(values.season);
+const leagueCfg = (JSON.parse(readFileSync("leagues/leagues.json", "utf8")) as { leagues: Array<{ id: string; myTeam: number; rulesetPath: string }> }).leagues.find((l) => l.id === values.league);
+if (!leagueCfg) throw new Error(`league ${values.league} is not in leagues/leagues.json`);
+const ref = { leagueId: process.env.YAHOO_LEAGUE_ID ?? "751011", team: leagueCfg.myTeam };
+const ruleset = requireRuleset(JSON.parse(readFileSync(leagueCfg.rulesetPath, "utf8")));
+const index = indexFromCrosswalkFile(fixtureCrosswalkPath(season));
+const browser = new PlaywrightYahooBrowser({
+  profileDir: process.env.YAHOO_PROFILE_DIR ?? ".yahoo-profile",
+  headless: process.env.HEADLESS === "1",
+  executablePath: process.env.CHROME_PATH,
+});
+
+function requireDb() {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set (see docs/SETUP.md)");
+  return openPostgres(url);
+}
+
+async function once(): Promise<void> {
+  const { db, close } = requireDb();
+  try {
+    if (command === "read") {
+      if (!values.week) throw new Error("--week is required for read");
+      const teams = Array.from({ length: Number(values.teams) }, (_, i) => i + 1);
+      const r = await importRosters(db, browser, { ref, teams, leagueId: leagueCfg!.id, period: { season, week: Number(values.week) }, ruleset, index });
+      console.log(`imported ${r.teams} rosters -> snapshot ${r.snapshotId}; ${r.problems.length} with problems; ${r.detectedOverrides.length} manual override(s) detected`);
+      for (const p of r.problems) console.error(`  team ${p.team}:`, p.unresolved, p.violations);
+      for (const o of r.detectedOverrides) console.log(`  override: ${o.playerId} ${o.from} -> ${o.to}`);
+    } else {
+      const report = await executeSubmitted(db, browser, { leagueId: leagueCfg!.id, ref, season, ruleset, index });
+      console.log(`${new Date().toISOString()} considered ${report.considered} approved move(s)`);
+      for (const r of report.results) console.log(`  ${r.outcome.padEnd(9)} ${r.type} ${r.actionId}: ${r.note}`);
+    }
+  } catch (e) {
+    if (e instanceof LoginRequiredError) {
+      await raiseException(db, { leagueId: leagueCfg!.id, kind: "login-challenge", message: e.message });
+      console.error(e.message);
+    } else throw e;
+  } finally {
+    await close();
+  }
+}
+
+try {
+  if (command === "login") {
+    const ok = await browser.waitForLogin(`${leagueUrl(ref)}/${ref.team}`);
+    console.log(ok ? "Signed in: the profile now holds your Yahoo session." : "Timed out waiting for a signed-in team page.");
+  } else if (command === "read" || command === "run") {
+    await once();
+    const every = values.loop ? Number(values.loop) : 0;
+    while (every > 0) {
+      await new Promise((r) => setTimeout(r, every * 1000));
+      await once();
+    }
+  } else {
+    throw new Error(`unknown command ${command}; use login, read or run`);
+  }
+} finally {
+  await browser.close();
+}

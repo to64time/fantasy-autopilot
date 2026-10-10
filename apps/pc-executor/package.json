@@ -1,0 +1,22 @@
+{
+  "name": "@fa/pc-executor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@fa/connector-manual": "workspace:*",
+    "@fa/connector-yahoo": "workspace:*",
+    "@fa/core": "workspace:*",
+    "@fa/db": "workspace:*",
+    "@fa/players": "workspace:*",
+    "@fa/rules": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "playwright": "1.64.0"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
+  }
+}
