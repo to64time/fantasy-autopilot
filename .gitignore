@@ -7,3 +7,9 @@ node_modules/
 coverage/
 .cache/
 data/raw/
+
+# Next.js
+.next/
+apps/web/next-env.d.ts
+# Trigger.dev
+.trigger/

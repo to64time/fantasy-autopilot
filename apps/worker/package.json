@@ -1,0 +1,26 @@
+{
+  "name": "@fa/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "trigger dev",
+    "deploy": "trigger deploy"
+  },
+  "dependencies": {
+    "@fa/connector-manual": "workspace:*",
+    "@fa/core": "workspace:*",
+    "@fa/db": "workspace:*",
+    "@fa/ingest": "workspace:*",
+    "@fa/models": "workspace:*",
+    "@fa/notify": "workspace:*",
+    "@fa/planner": "workspace:*",
+    "@fa/players": "workspace:*",
+    "@fa/rules": "workspace:*",
+    "@trigger.dev/sdk": "4.7.3",
+    "drizzle-orm": "0.45.4"
+  },
+  "devDependencies": {
+    "trigger.dev": "4.7.3"
+  }
+}

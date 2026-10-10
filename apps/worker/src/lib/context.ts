@@ -1,0 +1,84 @@
+/**
+ * Assemble a league's planning context from live sources (fetched and snapshotted) and the latest
+ * roster import in the database. One place that knows where everything comes from.
+ */
+import { readFileSync } from "node:fs";
+import { and, desc, eq } from "drizzle-orm";
+import { type Db, leagues, snapshots } from "@fa/db";
+import { SOURCES, fetchText, parseCsv, parseGames, parseInjuries, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
+import { defenseFacts, playerFacts } from "@fa/models";
+import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
+import { requireRuleset } from "@fa/rules";
+import type { ImportedPlayer } from "@fa/connector-manual";
+import type { LiveFit, PlanInput } from "@fa/planner";
+import { env } from "./env";
+
+export interface LeagueConfig {
+  id: string;
+  myTeam: number;
+  rulesetPath: string;
+  fitPath: string;
+  /** week -> [[a, b], ...] matchups, from the imported league schedule. */
+  schedule: Record<string, Array<[number, number]>>;
+}
+
+async function pull(db: Db, leagueId: string | undefined, key: keyof typeof SOURCES, p: { season: number; week?: number }) {
+  const spec = SOURCES[key];
+  const f = await fetchText(spec.url(p), { cacheDir: env.rawDir(), cacheName: `${key}-${p.season}.csv`, maxAgeMs: 30 * 60_000 });
+  if (!f.fromCache) await saveSnapshot(db, { leagueId, source: spec.id, kind: spec.kind, periodKey: p.week ? `${p.season}-w${String(p.week).padStart(2, "0")}` : undefined, fetchedAt: f.fetchedAt, payload: { url: f.url, bytes: f.text.length }, sha256: f.sha256 });
+  return f;
+}
+
+/** The latest roster import for every team in the league (the manual connector writes these snapshots). */
+export async function latestRosters(db: Db, leagueId: string): Promise<Map<number, ImportedPlayer[]>> {
+  const rows = await db
+    .select()
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import")))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  const latest = rows[0];
+  if (!latest) throw new Error(`No roster import for ${leagueId}; paste the Yahoo page or run the scrape import first.`);
+  const payload = latest.payload as { rosters: Record<string, ImportedPlayer[]> };
+  return new Map(Object.entries(payload.rosters).map(([t, ps]) => [Number(t), ps]));
+}
+
+export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, now: Date): Promise<PlanInput> {
+  const season = env.season();
+  const [league] = await db.select().from(leagues).where(eq(leagues.id, cfg.id));
+  if (!league) throw new Error(`League ${cfg.id} is not in the database`);
+  const ruleset = requireRuleset(JSON.parse(readFileSync(cfg.rulesetPath, "utf8")));
+  const fit = JSON.parse(readFileSync(cfg.fitPath, "utf8")) as LiveFit;
+  const index = indexFromCrosswalkFile(fixtureCrosswalkPath(season));
+  const [games, thisStats, thisTeams, lastStats, lastTeams, injuries, ecr] = await Promise.all([
+    pull(db, undefined, "nflverseSchedule", { season }),
+    pull(db, undefined, "nflversePlayerWeek", { season }),
+    pull(db, undefined, "nflverseTeamWeek", { season }),
+    pull(db, undefined, "nflversePlayerWeek", { season: season - 1 }),
+    pull(db, undefined, "nflverseTeamWeek", { season: season - 1 }),
+    pull(db, undefined, "nflverseInjuries", { season }),
+    pull(db, undefined, "fantasyprosWeekly", { season, week }),
+  ]);
+  const allGames = parseGames(parseCsv(games.text));
+  const thisRows = parseCsv(thisStats.text);
+  const lastRows = parseCsv(lastStats.text);
+  const pair = (cfg.schedule[String(week)] ?? []).find(([a, b]) => a === cfg.myTeam || b === cfg.myTeam);
+  const opponentTeam = pair ? (pair[0] === cfg.myTeam ? pair[1] : pair[0]) : undefined;
+  return {
+    leagueId: cfg.id,
+    ruleset,
+    fit,
+    index,
+    period: { season, week },
+    now,
+    rosters: await latestRosters(db, cfg.id),
+    myTeam: cfg.myTeam,
+    opponentTeam,
+    factsThisSeason: [...playerFacts(thisRows, season), ...defenseFacts(parseCsv(thisTeams.text), thisRows, allGames, season)],
+    factsLastSeason: [...playerFacts(lastRows, season - 1), ...defenseFacts(parseCsv(lastTeams.text), lastRows, allGames, season - 1)],
+    ecr: parseWeeklyEcr(parseCsv(ecr.text)),
+    injuries: parseInjuries(parseCsv(injuries.text)),
+    teamGames: teamGames(allGames.filter((g) => g.season === season)),
+    streamingThreshold: (league.settings as { streamingThreshold?: number }).streamingThreshold ?? 1.5,
+  };
+}

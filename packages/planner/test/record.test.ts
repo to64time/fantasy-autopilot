@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { actions, history, leagues, openMemoryDb, snapshots } from "@fa/db";
+import { actions, history, leagues, snapshots } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
 import { recordPlan, type Plan } from "../src/index";
 
 const plan: Plan = {

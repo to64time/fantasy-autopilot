@@ -38,10 +38,21 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - ATMFL's league.json carries owner preferences to port into `leagues.settings`: Caleb Williams is untouchable
   (protected), QB pickups are hidden (Kyle likes his QBs), and the declined/pending trades list.
 
+- Scaffolded and type-checked, **not yet run against real accounts**: `apps/worker` (Trigger.dev v4: `daily-planner`
+  schedule books T−90 and Sunday 8:30 runs of `plan-and-alert`, which builds inputs from live nflverse/FantasyPros
+  pulls + the latest `roster-import` snapshot, records the plan, and in recommend mode sends ntfy/Slack alerts) and
+  `apps/web` (Next.js 16: login with SITE_SECRET, Home/Team/Activity/System, `/a/<token>` approval links that move the
+  ledger, `/api/slack/interact`). `next build` succeeds. Tools: `pnpm db:seed`, `pnpm roster:import`.
+- `docs/SETUP.md` has the account and secret steps for Kyle.
+
 ### Next steps (in order)
-1. `apps/worker` (Trigger.dev): daily planner, the four Week 6/7 alert times, T−90 inactives check; wire
-   `planWeek` → `recordPlan` → `composeAlert` → ntfy/Slack. `apps/web` (Next.js): approval endpoint (`/a/<token>`),
-   Slack interactivity endpoint, Home/Team/Matchup/Activity/System pages. Kyle creates the free accounts.
+1. Kyle: create Supabase, Trigger.dev, Vercel, ntfy (+ optional Slack) per `docs/SETUP.md`; share nothing in chat.
+   Then run `pnpm db:seed`, `pnpm roster:import` with a fresh Week 6 scrape or paste, deploy worker + web.
+2. First real run: trigger `plan-and-alert` manually in observe mode; check the plan snapshot on the Team page and the
+   cancelled intents in Activity. Fix whatever the live pull differs in (FantasyPros file columns, kickoff times).
+3. Grading: a Tuesday job that scores last week's plan vs actuals (lineup regret, win-prob Brier) into a scorecard
+   (ATMFL's `scorecard.py` is the model). Needed for the Week 6 acceptance check.
+4. Matchup page (opponent lineup, swing players) and the Exceptions inbox; move to `recommend` for Week 7 (Oct 22).
 3. Week 6 observation log (Oct 15-19): run the plan at the four alert times, store intents in the ledger, grade Tuesday.
 4. When Sleeper is reachable: ingest its projections, add as a source, re-run `pnpm backtest` (round 2 in MODEL.md).
 

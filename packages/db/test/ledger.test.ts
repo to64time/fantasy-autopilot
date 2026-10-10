@@ -11,12 +11,12 @@ import {
   leagues,
   manualOverrides,
   openActions,
-  openMemoryDb,
   pause,
   pauses,
   recordIntent,
   transition,
 } from "../src/index";
+import { openMemoryDb } from "../src/testing";
 
 let db: Db;
 let close: () => Promise<void>;

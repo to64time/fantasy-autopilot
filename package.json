@@ -9,12 +9,15 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm test",
+    "check": "pnpm typecheck && pnpm typecheck:web && pnpm test",
     "golden:build": "tsx tools/build-golden.ts",
     "crosswalk:build": "tsx tools/build-crosswalk.ts",
     "backtest": "tsx tools/backtest.ts",
     "model:fit": "tsx tools/fit-model.ts",
-    "plan:week": "tsx tools/plan-week.ts"
+    "plan:week": "tsx tools/plan-week.ts",
+    "db:seed": "tsx tools/db-seed.ts",
+    "roster:import": "tsx tools/import-roster.ts",
+    "typecheck:web": "tsc -p apps/web/tsconfig.json"
   },
   "dependencies": {
     "@fa/backtest": "workspace:*",

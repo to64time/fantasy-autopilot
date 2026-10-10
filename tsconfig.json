@@ -7,6 +7,8 @@
     "packages/connectors/*/src/**/*.ts",
     "packages/connectors/*/test/**/*.ts",
     "tools/**/*.ts",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "apps/worker/src/**/*.ts",
+    "apps/worker/*.config.ts"
   ]
 }
