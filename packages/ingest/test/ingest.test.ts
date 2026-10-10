@@ -144,3 +144,15 @@ describe("freshness and snapshots", () => {
     await close();
   });
 });
+
+describe("freshness gate", () => {
+  it("holds when any input is past its limit and names it", async () => {
+    const { checkFreshness, describeStale } = await import("../src/index");
+    const now = new Date("2026-10-18T17:00:00Z");
+    const ok = checkFreshness([{ source: "nflverseInjuries", fetchedAt: new Date("2026-10-18T10:00:00Z") }, { source: "fantasyprosWeekly", fetchedAt: new Date("2026-10-17T10:00:00Z") }], now);
+    expect(ok.ok).toBe(true);
+    const bad = checkFreshness([{ source: "nflverseInjuries", fetchedAt: new Date("2026-10-16T10:00:00Z") }], now);
+    expect(bad.ok).toBe(false);
+    expect(describeStale(bad)).toMatch(/nflverseInjuries is 55\.0h old \(limit 24h\)/);
+  });
+});

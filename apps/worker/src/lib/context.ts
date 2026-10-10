@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { and, desc, eq } from "drizzle-orm";
 import { type Db, leagues, snapshots } from "@fa/db";
-import { SOURCES, fetchText, parseCsv, parseGames, parseInjuries, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
+import { SOURCES, type InputAge, fetchText, parseCsv, parseGames, parseInjuries, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
@@ -43,7 +43,7 @@ export async function latestRosters(db: Db, leagueId: string): Promise<Map<numbe
   return new Map(Object.entries(payload.rosters).map(([t, ps]) => [Number(t), ps]));
 }
 
-export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, now: Date): Promise<PlanInput> {
+export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, now: Date): Promise<PlanInput & { inputAges: InputAge[] }> {
   const season = env.season();
   const [league] = await db.select().from(leagues).where(eq(leagues.id, cfg.id));
   if (!league) throw new Error(`League ${cfg.id} is not in the database`);
@@ -64,7 +64,13 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
   const lastRows = parseCsv(lastStats.text);
   const pair = (cfg.schedule[String(week)] ?? []).find(([a, b]) => a === cfg.myTeam || b === cfg.myTeam);
   const opponentTeam = pair ? (pair[0] === cfg.myTeam ? pair[1] : pair[0]) : undefined;
+  const inputAges: InputAge[] = [
+    { source: "nflverseSchedule", fetchedAt: games.fetchedAt },
+    { source: "nflverseInjuries", fetchedAt: injuries.fetchedAt },
+    { source: "fantasyprosWeekly", fetchedAt: ecr.fetchedAt },
+  ];
   return {
+    inputAges,
     leagueId: cfg.id,
     ruleset,
     fit,

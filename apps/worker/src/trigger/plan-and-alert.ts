@@ -3,7 +3,8 @@
  * Observation mode (Week 6): record only. Recommend mode (Week 7+): record + one-tap alert.
  */
 import { task, logger } from "@trigger.dev/sdk";
-import { openPostgres, isPaused } from "@fa/db";
+import { openPostgres, isPaused, openExceptions, raiseException } from "@fa/db";
+import { checkFreshness, describeStale } from "@fa/ingest";
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { describePlan, planWeek, recordPlan } from "@fa/planner";
 import { buildPlanInput, type LeagueConfig } from "../lib/context";
@@ -26,8 +27,20 @@ export const planAndAlert = task({
         logger.warn("paused; nothing proposed", { league: payload.league.id });
         return { skipped: "paused" };
       }
+      const blocking = await openExceptions(db, payload.league.id);
+      if (blocking.length) {
+        logger.warn("open exceptions block automation", { count: blocking.length, kinds: blocking.map((e) => e.kind) });
+        if (payload.mode !== "observe") return { skipped: "exceptions", kinds: blocking.map((e) => e.kind) };
+      }
       const now = new Date();
       const input = await buildPlanInput(db, payload.league, payload.week, now);
+      const fresh = checkFreshness(input.inputAges, now);
+      if (!fresh.ok) {
+        const message = describeStale(fresh);
+        await raiseException(db, { leagueId: payload.league.id, kind: "stale-data", message, blocks: { actionTypes: ["set_lineup", "add", "add_drop"], week: payload.week } });
+        logger.error("stale inputs: holding", { message });
+        return { skipped: "stale-data", message };
+      }
       const plan = planWeek(input);
       const recorded = await recordPlan(db, plan, { mode: payload.mode });
       const text = describePlan(plan);

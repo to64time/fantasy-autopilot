@@ -275,3 +275,4 @@ export function describePlan(plan: Plan): string {
   return lines.join("\n");
 }
 export * from "./record";
+export * from "./grade";

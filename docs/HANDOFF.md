@@ -44,14 +44,17 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   `apps/web` (Next.js 16: login with SITE_SECRET, Home/Team/Activity/System, `/a/<token>` approval links that move the
   ledger, `/api/slack/interact`). `next build` succeeds. Tools: `pnpm db:seed`, `pnpm roster:import`.
 - `docs/SETUP.md` has the account and secret steps for Kyle.
+- Also added: `gradePlan` (starter error, bench points left vs hindsight, win-prob Brier) + the `grade-week` Tuesday job;
+  `raiseException`/`openExceptions` and the freshness gate (`checkFreshness`): `plan-and-alert` holds and raises a
+  `stale-data` exception when an input is past its limit, and skips alerts while exceptions are open.
 
 ### Next steps (in order)
 1. Kyle: create Supabase, Trigger.dev, Vercel, ntfy (+ optional Slack) per `docs/SETUP.md`; share nothing in chat.
    Then run `pnpm db:seed`, `pnpm roster:import` with a fresh Week 6 scrape or paste, deploy worker + web.
 2. First real run: trigger `plan-and-alert` manually in observe mode; check the plan snapshot on the Team page and the
    cancelled intents in Activity. Fix whatever the live pull differs in (FantasyPros file columns, kickoff times).
-3. Grading: a Tuesday job that scores last week's plan vs actuals (lineup regret, win-prob Brier) into a scorecard
-   (ATMFL's `scorecard.py` is the model). Needed for the Week 6 acceptance check.
+3. Scorecard page (grades over weeks) and Exceptions inbox in the web app; matchup results (my score vs opponent) need
+   a source: for now Kyle's paste of the Yahoo matchup, or ATMFL's league.json results.
 4. Matchup page (opponent lineup, swing players) and the Exceptions inbox; move to `recommend` for Week 7 (Oct 22).
 3. Week 6 observation log (Oct 15-19): run the plan at the four alert times, store intents in the ledger, grade Tuesday.
 4. When Sleeper is reachable: ingest its projections, add as a source, re-run `pnpm backtest` (round 2 in MODEL.md).

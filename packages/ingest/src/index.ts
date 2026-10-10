@@ -8,3 +8,4 @@ export * from "./fantasypros";
 export * from "./sleeper";
 export * from "./odds";
 export * from "./snapshot";
+export * from "./freshness";
