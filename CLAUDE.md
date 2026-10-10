@@ -6,12 +6,14 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 
 ## Teams in scope
 - **HypeSeason** — Yahoo NFL redraft, league ATMFL2013 (id 751011), team 6. Scoring, settings and history come from
-  Kyle's `to64time/atmfl` repo. Yahoo's API is read-only. **Yahoo browser access is read-only** (Kyle's decision, Oct 10
-  2026, revised the same day): a browser signed in as Kyle, on his own machine (Claude in Chrome or the desktop app's
-  built-in browser), may read his own league pages (rosters, matchups, transactions, settings) to import state. It must
-  **never write to Yahoo**: no lineup changes, add/drop, claims, trade actions, form posts or clicks that change state
-  (ATMFL's README documents a form-post trick; do not use it). The system decides; Kyle applies moves from one-tap
-  alerts. Yahoo API application: skipped for now.
+  Kyle's `to64time/atmfl` repo. **Yahoo browser automation is allowed, reads and writes** (Kyle's decision, Oct 10 2026,
+  revised twice that day; he accepted the terms-of-service and account risk, noting the account is also his main
+  email). A browser signed in as Kyle may read his league pages and make moves on his team (lineups, add/drop, waiver
+  claims, trade responses/proposals) through the same connector pattern as FODS: every move goes through the ledger,
+  the ramp-up ladder (observe → lineups/IR → waivers → trades), the always-approve guardrails (dropping a valuable player,
+  sending a trade), and verify-by-re-read before anything is Confirmed. Default executor: Kyle's own machine (Claude in
+  Chrome or `apps/pc-executor`); a cloud browser on Yahoo needs his explicit OK. Never attempt to get past a CAPTCHA or
+  2FA. Yahoo's API is read-only; the API application stays skipped for now.
 - **Atlanta Hawks** — 30-team NBA dynasty on Front Office Dynasty Sports (FODS), head-to-head categories, real-NBA-style
   cap/CBA. All moves happen on FODS through a browser logged in as Kyle (cloud browser first, his PC as fallback).
   Irreversible cap moves (renounce, releases with dead cap, extensions) always need Kyle's approval.

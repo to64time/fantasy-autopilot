@@ -4,6 +4,19 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2d — Saturday Oct 10, 2026 (night) — rule change #2
+- Kyle widened the Yahoo rule again: **browser automation of his Yahoo team is allowed, reads and writes.** The risk was
+  stated to him once (Yahoo's terms; the account is his main email) and he confirmed. Recorded in CLAUDE.md,
+  docs/PLAN-SUMMARY.md and the plan doc.
+- What this means for the build: HypeSeason now follows the same path as the Hawks. `packages/connectors/yahoo` gets a
+  browser read part (team pages → roster snapshot; replaces the manual paste) and a write part (set lineup, add/drop,
+  waiver claim, trade respond/propose) behind the ledger, the ladder and verify-by-re-read. ATMFL's README documents how
+  the roster form saves (POST `#roster-edit-form` with `jsubmit=Save Changes`, then re-fetch the team page to verify).
+- Executor: Kyle's own machine by default (Claude in Chrome for sessions he runs; `apps/pc-executor` for scheduled jobs).
+  A cloud browser on Yahoo needs his explicit OK. Modes stay on the ladder: Week 6 observe, Week 7 lineups only.
+- Next build step for this: `packages/connectors/yahoo` read part + recorded-page fixtures (ask Kyle to save a team
+  page's HTML from his browser so parsing has a real fixture), then `apps/pc-executor`.
+
 ## Session 2c — Saturday Oct 10, 2026 (evening) — rule change
 - Kyle changed the Yahoo rule: **read-only browser access to his own Yahoo pages is allowed**, from a browser signed in as
   him on his own machine (Claude in Chrome or the desktop app's built-in browser). Writes to Yahoo stay forbidden.

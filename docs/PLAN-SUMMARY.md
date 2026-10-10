@@ -8,8 +8,8 @@ Last synced: 2026-10-10.
 | --- | --- |
 | Leagues | HypeSeason (Yahoo NFL, ATMFL2013, id 751011, team 6) and Atlanta Hawks (FODS NBA dynasty, 30 teams, H2H categories). Shivnen (Sleeper) out of scope |
 | First release | HypeSeason (NFL) |
-| Yahoo | Read-only browser access to Kyle's own league pages from his own machine (revised Oct 10, evening). Never a write: moves applied by Kyle from one-tap alerts. API application skipped for now |
-| Yahoo account | Also Kyle's main email — the reason writes stay manual and reads stay on his own machine |
+| Yahoo | Browser automation, reads and writes, on Kyle's team (revised Oct 10, night). Same ladder, guardrails and verify-by-re-read as FODS. Executor on Kyle's machine by default. API application skipped for now |
+| Yahoo account | Also Kyle's main email — Kyle accepted the suspension risk; prefer his own machine's browser over a cloud IP |
 | Hawks | Browser automation with Kyle's FODS login; every move is on FODS; cloud browser first, PC fallback |
 | Ramp-up | Observe 1 week → lineups/IR → waivers after 2 clean weeks → trades last |
 | Trades | Auto-reject clearly losing offers; draft good proposals; Kyle approves every send (Yahoo: all via alerts) |
@@ -26,9 +26,9 @@ Last synced: 2026-10-10.
 ## Capability table (verified Oct 10, 2026)
 | Action | Yahoo read | Yahoo execute | FODS read | FODS execute |
 | --- | --- | --- | --- | --- |
-| Settings, rosters, lineups | API after approval (skipped) → manual import | Manual (API writes removed Oct 2025) | Browser (survey pending) | Browser (survey pending) |
-| Waivers, add/drop | Manual import | Manual | Browser | Browser |
-| Trades | Manual import | Manual | Browser | Browser; Kyle approves sends |
+| Settings, rosters, lineups | Browser (Kyle's login) | Browser, per the ladder | Browser (survey pending) | Browser (survey pending) |
+| Waivers, add/drop | Browser | Browser, after 2 clean weeks | Browser | Browser |
+| Trades | Browser | Browser; Kyle approves sends | Browser | Browser; Kyle approves sends |
 | Contracts, cap | n/a | n/a | Browser | Browser; irreversible needs approval |
 
 ## HypeSeason league facts (from ATMFL)
