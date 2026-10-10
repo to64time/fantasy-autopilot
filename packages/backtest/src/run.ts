@@ -1,0 +1,352 @@
+/**
+ * Walk-forward backtest of Forecast v1 against the consensus-rank baseline.
+ * For each test season S: fit priors, rank curves, calibration and play rates on seasons < S;
+ * for each week W: forecast every ranked player using only facts from weeks < W (and earlier seasons),
+ * then score accuracy and lineup regret on synthetic 12-team rosters.
+ */
+import { optimizeLineup, type ValuedPlayer } from "@fa/decisions";
+import { injuriesByPlayer } from "@fa/ingest";
+import {
+  DEFAULT_PARAMS, DEFAULT_PLAY_RATES, DEFAULT_USAGE, type Fitted, type ForecastParams, type PlayRates,
+  fitCalibration, fitPlayRates, fitRankCurves, forecastPlayer, playProbability, positionPriors, rankPoints, tierOf, usageProjection, type PlayerWeekFact,
+} from "@fa/models";
+import type { FantasyPosition } from "@fa/players";
+import { scoreStatLine } from "@fa/scoring";
+import { type Loaded, POSITIONS, type SeasonData } from "./load";
+
+export interface ModelSpec {
+  name: string;
+  params: ForecastParams;
+  /** Which parts to use. */
+  useRank: boolean;
+  useUsage: boolean;
+  calibrate: boolean;
+  /** Rank curve fit on players who played, multiplied by P(play) from the injury report. */
+  rankConditional?: boolean;
+}
+
+const W75: Record<FantasyPosition, number> = { QB: 0.75, RB: 0.75, WR: 0.75, TE: 0.75, K: 0.85, DEF: 0.85 };
+export const MODELS: ModelSpec[] = [
+  { name: "B0 consensus rank", params: { ...DEFAULT_PARAMS, marketElasticity: zero() }, useRank: true, useUsage: false, calibrate: false },
+  { name: "B0c rank, calibrated", params: { ...DEFAULT_PARAMS, marketElasticity: zero() }, useRank: true, useUsage: false, calibrate: true },
+  { name: "R1 rank|played x P(play)", params: { ...DEFAULT_PARAMS, marketElasticity: zero() }, useRank: true, useUsage: false, calibrate: true, rankConditional: true },
+  { name: "M1 usage only", params: { ...DEFAULT_PARAMS, marketElasticity: zero() }, useRank: false, useUsage: true, calibrate: true },
+  { name: "M2 blend 50/50", params: { ...DEFAULT_PARAMS, marketElasticity: zero() }, useRank: true, useUsage: true, calibrate: true },
+  { name: "M2b blend 75/25", params: { ...DEFAULT_PARAMS, rankWeight: W75, marketElasticity: zero() }, useRank: true, useUsage: true, calibrate: true },
+  { name: "M3 blend 75/25 + market", params: { ...DEFAULT_PARAMS, rankWeight: W75 }, useRank: true, useUsage: true, calibrate: true },
+  { name: "M3c R1 + market (no usage)", params: DEFAULT_PARAMS, useRank: true, useUsage: false, calibrate: true, rankConditional: true },
+  { name: "M4 R1 + usage 75/25 + market", params: { ...DEFAULT_PARAMS, rankWeight: W75 }, useRank: true, useUsage: true, calibrate: true, rankConditional: true },
+];
+
+function zero(): Record<FantasyPosition, number> {
+  return { QB: 0, RB: 0, WR: 0, TE: 0, K: 0, DEF: 0 };
+}
+
+interface Sample {
+  season: number;
+  week: number;
+  id: string;
+  position: FantasyPosition;
+  rank: number;
+  actual: number;
+  played: boolean;
+  pred: Record<string, number>;
+}
+
+export interface PositionMetrics {
+  n: number;
+  rmse: number;
+  mae: number;
+  bias: number;
+  /** Mean within-week Spearman correlation between prediction and actual (players who played). */
+  spearman: number;
+}
+
+export interface Report {
+  seasons: number[];
+  models: string[];
+  accuracy: Record<string, Record<FantasyPosition, PositionMetrics>>;
+  /** Average points left on the bench per team-week vs the hindsight-best legal lineup. */
+  regret: Record<string, { meanRegret: number; meanPoints: number; teamWeeks: number; perWeek: Record<string, number> }>;
+  /** Paired comparison of each model's weekly regret against the first model (block bootstrap over weeks). */
+  regretVsBaseline: Record<string, { meanDiff: number; ci90: [number, number]; weeksBetter: number; weeks: number }>;
+  fitted: Record<number, { calibration: Fitted["calibration"]; playRates: PlayRates }>;
+}
+
+export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS, log: (s: string) => void = () => {}): Report {
+  const samples: Sample[] = [];
+  const fittedBySeason: Report["fitted"] = {};
+  for (const S of testSeasons) {
+    const train = [...data.seasons.values()].filter((s) => s.season < S);
+    if (train.length === 0) throw new Error(`No training seasons before ${S}`);
+    const test = data.seasons.get(S)!;
+    const priors = positionPriors(train.flatMap((s) => s.facts));
+    const playRates = fitPlayRates(train.flatMap((s) => playSamples(s)));
+    // Rank curves: unconditional points by rank from training seasons.
+    const curves = fitRankCurves(train.flatMap((s) => rankSamples(s, data)));
+    const curvesPlayed = fitRankCurves(train.flatMap((s) => rankSamples(s, data, true)));
+    // Calibration: fit each model's raw forecast against actuals on the most recent training season.
+    const calSeason = train[train.length - 1]!;
+    const fits: Record<string, Fitted> = {};
+    for (const m of models) {
+      const cv = m.rankConditional ? curvesPlayed : curves;
+      const uncal: Fitted = { curves: cv, calibration: identityCal(), params: m.params, rankConditional: !!m.rankConditional };
+      const prevTrain = [...data.seasons.values()].filter((s) => s.season < calSeason.season);
+      const priorsCal = prevTrain.length ? positionPriors(prevTrain.flatMap((s) => s.facts)) : priors;
+      const raws = forecastSeason(data, calSeason, prevTrain, priorsCal, uncal, m, playRates).filter((x) => x.played);
+      const calibration = m.calibrate
+        ? fitCalibration(raws.map((x) => ({ position: x.position, projected: x.rawIfPlays, actual: x.actual })))
+        : identityCal();
+      fits[m.name] = { curves: cv, calibration, params: m.params, rankConditional: !!m.rankConditional };
+    }
+    fittedBySeason[S] = { calibration: fits[models[models.length - 1]!.name]!.calibration, playRates };
+    log(`season ${S}: trained on ${train.map((t) => t.season).join(",")}`);
+    const perModel = models.map((m) => forecastSeason(data, test, train, priors, fits[m.name]!, m, playRates));
+    const byKey = new Map<string, Sample>();
+    perModel.forEach((rows, mi) => {
+      for (const r of rows) {
+        const k = `${r.week}|${r.id}`;
+        let s = byKey.get(k);
+        if (!s) {
+          s = { season: S, week: r.week, id: r.id, position: r.position, rank: r.rank, actual: r.actual, played: r.played, pred: {} };
+          byKey.set(k, s);
+        }
+        s.pred[models[mi]!.name] = r.mean;
+      }
+    });
+    samples.push(...byKey.values());
+  }
+  const regrets = Object.fromEntries(models.map((m) => [m.name, regret(data, samples, m.name)]));
+  const base = regrets[models[0]!.name]!;
+  const regretVsBaseline: Report["regretVsBaseline"] = {};
+  for (const m of models) {
+    const r = regrets[m.name]!;
+    const weeks = Object.keys(base.perWeek);
+    const diffs = weeks.map((w) => base.perWeek[w]! - r.perWeek[w]!); // positive = model has less regret than baseline
+    const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+    const rand = rng(12345);
+    const boots: number[] = [];
+    for (let b = 0; b < 2000; b++) {
+      let t = 0;
+      for (let i = 0; i < diffs.length; i++) t += diffs[Math.floor(rand() * diffs.length)]!;
+      boots.push(t / diffs.length);
+    }
+    boots.sort((a, b) => a - b);
+    regretVsBaseline[m.name] = { meanDiff: mean, ci90: [boots[Math.floor(0.05 * boots.length)]!, boots[Math.floor(0.95 * boots.length)]!], weeksBetter: diffs.filter((d) => d > 0).length, weeks: diffs.length };
+  }
+  return {
+    seasons: testSeasons,
+    models: models.map((m) => m.name),
+    accuracy: Object.fromEntries(models.map((m) => [m.name, accuracy(samples, m.name)])),
+    regret: regrets,
+    regretVsBaseline,
+    fitted: fittedBySeason,
+  };
+}
+
+function identityCal(): Fitted["calibration"] {
+  return Object.fromEntries(POSITIONS.map((p) => [p, { a: 0, b: 1, sdC: 2, sdD: 0.4, n: 0 }])) as Fitted["calibration"];
+}
+
+function playSamples(s: SeasonData) {
+  const out: Array<{ status: "" | "Q" | "D" | "O"; tier: "start" | "deep"; played: boolean }> = [];
+  for (const w of s.weeks) {
+    const inj = injuriesByPlayer(s.injuries, s.season, w);
+    const ranked = s.ecr.get(w);
+    if (!ranked) continue;
+    for (const [id, r] of ranked) {
+      if (id.startsWith("DEF:")) continue;
+      const f = s.byWeek.get(w)?.get(id);
+      const team = f?.team ?? playerTeam(s, id);
+      if (!team || !s.teamGames.has(`${s.season}|${w}|${team}`)) continue; // bye: no game to play
+      const st = inj.get(id)?.status ?? "";
+      out.push({ status: st, tier: tierOf(r.position, r.ecr), played: !!f?.played });
+    }
+  }
+  return out;
+}
+
+function rankSamples(s: SeasonData, data: Loaded, playedOnly = false) {
+  const out: Array<{ position: FantasyPosition; rank: number; points: number }> = [];
+  for (const w of s.weeks) {
+    const ranked = s.ecr.get(w);
+    if (!ranked) continue;
+    for (const [id, r] of ranked) {
+      const f = s.byWeek.get(w)?.get(id);
+      const team = f?.team ?? playerTeam(s, id);
+      // A ranked player whose team is on a bye (or unknown) is not a zero: he had no game.
+      if (!team || !s.teamGames.has(`${s.season}|${w}|${team}`)) continue;
+      if (playedOnly && !f?.played) continue;
+      const pts = f?.played ? scoreStatLine(data.ruleset, f.position, f.stats).total : 0;
+      out.push({ position: r.position, rank: r.ecr, points: pts });
+    }
+  }
+  return out;
+}
+
+function playerTeam(s: SeasonData, id: string) {
+  const list = s.byPlayer.get(id);
+  return list && list.length ? list[list.length - 1]!.team : undefined;
+}
+
+interface Row {
+  week: number;
+  id: string;
+  position: FantasyPosition;
+  rank: number;
+  rawIfPlays: number;
+  mean: number;
+  actual: number;
+  played: boolean;
+}
+
+function forecastSeason(data: Loaded, s: SeasonData, earlier: SeasonData[], priors: ReturnType<typeof positionPriors>, fit: Fitted, m: ModelSpec, playRates: PlayRates): Row[] {
+  const out: Row[] = [];
+  const prevSeason = earlier.find((e) => e.season === s.season - 1);
+  for (const w of s.weeks) {
+    const ranked = s.ecr.get(w);
+    if (!ranked) continue;
+    const inj = injuriesByPlayer(s.injuries, s.season, w);
+    // League-average implied total this week.
+    const tg = [...s.teamGames.values()].filter((g) => g.gameId.startsWith(`${s.season}_${String(w).padStart(2, "0")}`));
+    const implied = tg.map((g) => g.impliedTotal).filter((x): x is number => x !== undefined);
+    const leagueImplied = implied.length ? implied.reduce((a, b) => a + b, 0) / implied.length : undefined;
+    for (const [id, r] of ranked) {
+      const f = s.byWeek.get(w)?.get(id);
+      const actual = f?.played ? scoreStatLine(data.ruleset, r.position, f.stats).total : 0;
+      // Past games: this season before w, then last season (most recent first).
+      const past: PlayerWeekFact[] = [
+        ...(s.byPlayer.get(id) ?? []).filter((x) => x.week < w).reverse(),
+        ...((prevSeason?.byPlayer.get(id) ?? []).slice().reverse()),
+      ];
+      const team = f?.team ?? past[0]?.team;
+      const game = team ? s.teamGames.get(`${s.season}|${w}|${team}`) : undefined;
+      const status = r.position === "DEF" ? "" : (inj.get(id)?.status ?? "");
+      // A player on a bye has no game: he cannot score. (Ranks sometimes still list him.)
+      if (team && !game) continue;
+      const usage = m.useUsage ? usageProjection(r.position, past, priors[r.position], DEFAULT_USAGE) : undefined;
+      const fc = forecastPlayer(data.ruleset, fit, {
+        position: r.position,
+        rank: m.useRank ? r.ecr : undefined,
+        usage: usage ? { stats: usage.stats, weight: usage.weight } : undefined,
+        impliedTotal: game?.impliedTotal,
+        leagueImpliedTotal: leagueImplied,
+        pPlay: r.position === "DEF" ? 1 : playProbability(playRates, r.position, r.ecr, status),
+      });
+      out.push({ week: w, id, position: r.position, rank: r.ecr, rawIfPlays: fc.rawIfPlays, mean: fc.mean, actual, played: !!f?.played });
+    }
+  }
+  return out;
+}
+
+function accuracy(samples: Sample[], model: string): Record<FantasyPosition, PositionMetrics> {
+  const out = {} as Record<FantasyPosition, PositionMetrics>;
+  for (const pos of POSITIONS) {
+    const rows = samples.filter((s) => s.position === pos && s.pred[model] !== undefined);
+    const n = rows.length;
+    let se = 0, ae = 0, bias = 0;
+    for (const r of rows) {
+      const e = r.actual - r.pred[model]!;
+      se += e * e; ae += Math.abs(e); bias += e;
+    }
+    // Spearman within week among players who played.
+    const byWeek = new Map<string, Sample[]>();
+    for (const r of rows) if (r.played) {
+      const k = `${r.season}|${r.week}`;
+      if (!byWeek.has(k)) byWeek.set(k, []);
+      byWeek.get(k)!.push(r);
+    }
+    const rhos: number[] = [];
+    for (const list of byWeek.values()) if (list.length >= 8) rhos.push(spearman(list.map((x) => x.pred[model]!), list.map((x) => x.actual)));
+    out[pos] = { n, rmse: Math.sqrt(se / Math.max(1, n)), mae: ae / Math.max(1, n), bias: bias / Math.max(1, n), spearman: rhos.length ? rhos.reduce((a, b) => a + b, 0) / rhos.length : 0 };
+  }
+  return out;
+}
+
+function ranks(xs: number[]): number[] {
+  const idx = xs.map((v, i) => [v, i] as const).sort((a, b) => a[0] - b[0]);
+  const r = new Array(xs.length).fill(0);
+  for (let i = 0; i < idx.length; ) {
+    let j = i;
+    while (j + 1 < idx.length && idx[j + 1]![0] === idx[i]![0]) j++;
+    const avg = (i + j) / 2 + 1;
+    for (let k = i; k <= j; k++) r[idx[k]![1]] = avg;
+    i = j + 1;
+  }
+  return r;
+}
+
+export function spearman(a: number[], b: number[]): number {
+  const ra = ranks(a), rb = ranks(b);
+  const n = a.length;
+  const ma = ra.reduce((x, y) => x + y, 0) / n, mb = rb.reduce((x, y) => x + y, 0) / n;
+  let num = 0, da = 0, db = 0;
+  for (let i = 0; i < n; i++) {
+    num += (ra[i]! - ma) * (rb[i]! - mb);
+    da += (ra[i]! - ma) ** 2;
+    db += (rb[i]! - mb) ** 2;
+  }
+  return da && db ? num / Math.sqrt(da * db) : 0;
+}
+
+/** Deterministic PRNG (mulberry32) so every model sees the same synthetic rosters. */
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const POOL: Record<FantasyPosition, number> = { QB: 24, RB: 60, WR: 72, TE: 24, K: 24, DEF: 24 };
+const TEAMS = 12;
+
+/**
+ * Synthetic league: each week, the top-ranked players at each position are dealt into 12 rosters
+ * (seeded, identical across models). Each model sets its lineup by its own projection; regret is
+ * hindsight-best legal lineup points minus the points of the lineup the model chose.
+ */
+function regret(data: Loaded, samples: Sample[], model: string) {
+  let totalRegret = 0, totalPoints = 0, teamWeeks = 0;
+  const perWeek: Record<string, number> = {};
+  const byWeek = new Map<string, Sample[]>();
+  for (const s of samples) {
+    const k = `${s.season}|${s.week}`;
+    if (!byWeek.has(k)) byWeek.set(k, []);
+    byWeek.get(k)!.push(s);
+  }
+  for (const [key, list] of byWeek) {
+    const [season, week] = key.split("|").map(Number) as [number, number];
+    const rand = rng(season * 100 + week);
+    const rosters: Sample[][] = Array.from({ length: TEAMS }, () => []);
+    for (const pos of POSITIONS) {
+      const pool = list.filter((s) => s.position === pos).sort((a, b) => a.rank - b.rank).slice(0, POOL[pos]);
+      // Shuffle and deal round-robin.
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+      }
+      pool.forEach((p, i) => rosters[i % TEAMS]!.push(p));
+    }
+    let weekRegret = 0;
+    for (const ros of rosters) {
+      const byModel: ValuedPlayer[] = ros.map((s) => ({ id: s.id, positions: [s.position], value: s.pred[model] ?? 0 }));
+      const byActual: ValuedPlayer[] = ros.map((s) => ({ id: s.id, positions: [s.position], value: s.actual }));
+      const chosen = optimizeLineup(data.ruleset, byModel);
+      const best = optimizeLineup(data.ruleset, byActual);
+      const actualOf = new Map(ros.map((s) => [s.id, s.actual]));
+      const chosenPts = chosen.starters.reduce((t, a) => t + (actualOf.get(a.playerId) ?? 0), 0);
+      totalRegret += best.total - chosenPts;
+      weekRegret += best.total - chosenPts;
+      totalPoints += chosenPts;
+      teamWeeks++;
+    }
+    perWeek[key] = weekRegret / rosters.length;
+  }
+  return { meanRegret: totalRegret / Math.max(1, teamWeeks), meanPoints: totalPoints / Math.max(1, teamWeeks), teamWeeks, perWeek };
+}
+
+export { rankPoints };

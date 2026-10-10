@@ -1,0 +1,121 @@
+# NFL forecast model — deep dive
+
+Kyle's rule (Oct 10, 2026): every forecast layer gets a proper deep dive before it ships, and no model change is promoted
+without beating the current version on the backtest. This document is that record: the hypotheses written down before
+the tests, then the results. Numbers come from `pnpm backtest` (packages/backtest) unless a source is named.
+
+## What we are forecasting
+For each player and week: a distribution of HypeSeason points (exact league scoring applied to a projected stat line),
+and a probability of playing. The lineup optimizer consumes the distribution; waivers and trades consume rest-of-season
+sums of the mean.
+
+## Evidence already in hand (before our own backtest)
+From the ATMFL repo's studies on 2024 -> 2025 (train on 2024, test on 2025, HypeSeason scoring), `reports/consensus_study.json`:
+
+| Position | Sleeper alone RMSE | Mean of Sleeper + ESPN RMSE | Gain, 90% CI (bootstrap by week) |
+| --- | --- | --- | --- |
+| QB | 8.91 | 8.78 | +0.13 [+0.07, +0.19] |
+| RB | 5.47 | 5.38 | +0.08 [+0.04, +0.12] |
+| WR | 4.74 | 4.69 | +0.05 [+0.03, +0.06] |
+| TE | 4.56 | 4.54 | +0.02 [+0.01, +0.03] |
+
+Learned weights did no better than the plain mean at any position. This matches the 11-season Fantasy Football Analytics
+study cited in the build plan (averaging beat single sources in 63% of comparisons; tuned weights 5.05 vs equal 5.07 MAE).
+
+Other ATMFL findings we carry forward as hypotheses, not facts, until our backtest confirms them on 2021-2024:
+- Calibration slopes below 1 (projections are over-dispersed): RB 0.96, WR 0.93, QB 0.92, TE 1.06, K 0.75, DEF 0.99 on the
+  Sleeper+ESPN mean (`data/calibration_cons.json`). The plan's study gives RB 0.91, WR 0.75, TE 0.72 on other sources.
+- Residual spread grows with the projection: SD ≈ 1.8 + 0.46×mean for WR, 1.9 + 0.45×mean for RB, 7.3 + 0.12×mean for QB.
+- QB: implied team total, spread and rushing usage improved RMSE 8.95 -> 8.75 out of sample. The same features did
+  nothing for TE and roughly nothing for RB/WR.
+- Recent over/under-performance vs projection adds no predictive value (no "hot hand" feature).
+- Normal score shapes were as good as empirical ones for matchup win probability (Brier 0.2298 vs 0.2295).
+- Availability: a healthy starter in Week 1 of 2025 missed 3.8 of 17 games on average; P(unavailable k weeks out)
+  rises from 6-11% (k=1) to 20-35% (k=14) by position.
+
+## Sources available in this environment
+Sleeper projections and The Odds API are blocked from the cloud sandbox (network policy), so the first backtest uses only
+what we can reach: nflverse stats, snap counts, injuries and schedule lines (2021-2026), ffopportunity expected points
+(2021-2026), and FantasyPros weekly expert consensus ranks (2021-2024 history via DynastyProcess). Sleeper and market
+props are added as sources when a worker with network access pulls them; the same harness then re-runs.
+
+## Hypotheses to test (written before running)
+H1. A point-in-time usage model (trailing per-game stat rates, shrunk to position priors, scored under league rules)
+    beats "start by consensus rank" on lineup regret only when combined with the ranks, not alone.
+H2. Averaging the rank-implied projection with the usage projection (equal weights) beats either alone (the averaging
+    result should hold for our sources too).
+H3. Implied team totals improve QB projections and barely move RB/WR/TE.
+H4. Linear calibration per position (fit on prior seasons only) lowers RMSE and makes the mean unbiased.
+H5. Lineup regret vs the hindsight-best legal lineup is below the consensus-rank baseline for the blended model.
+
+## Baselines
+- B0 consensus rank: start the highest-ranked eligible players by FantasyPros weekly ECR.
+- B1 last-week points: naive persistence (a sanity floor).
+- Promotion rule: a candidate must beat the current model on walk-forward RMSE by position AND on lineup regret.
+
+## Results — round 1 (Oct 10, 2026; `docs/backtest/latest.json`)
+Walk-forward on 2022, 2023, 2024 (train on earlier seasons only; 2024 ranks start at Week 4 in the history file).
+46 test weeks, 552 synthetic team-weeks (12 rosters a week dealt from the top-ranked players, identical across models).
+Lineup regret = points left on the bench vs the hindsight-best legal lineup. "vs B0" is the paired weekly difference,
+positive = less regret than the consensus-rank baseline, with a 90% block-bootstrap interval over weeks.
+
+| Model | Regret | Points | vs B0 | Better weeks |
+| --- | --- | --- | --- | --- |
+| B0 consensus rank (start by ECR) | 19.61 | 89.3 | — | — |
+| B0c rank, calibrated | 19.58 | 89.3 | +0.04 [−0.06, +0.13] | 13/46 |
+| R1 rank fit on played × P(play) | 19.77 | 89.1 | −0.15 [−0.30, −0.01] | 16/46 |
+| M1 usage only (box-score rates) | 21.69 | 87.2 | −2.07 [−2.74, −1.40] | 11/46 |
+| M2 rank + usage, 50/50 | 19.81 | 89.1 | −0.20 [−0.64, +0.21] | 21/46 |
+| M2b rank + usage, 75/25 | 19.67 | 89.2 | −0.06 [−0.41, +0.28] | 21/46 |
+| **M3 rank + usage 75/25 + market** | **19.20** | **89.7** | **+0.41 [−0.03, +0.84]** | 24/46 |
+| M3c R1 + market, no usage | 19.61 | 89.3 | +0.01 [−0.35, +0.38] | 24/46 |
+| M4 R1 + usage 75/25 + market | 19.33 | 89.6 | +0.28 [−0.18, +0.74] | 25/46 |
+
+Accuracy on every ranked player-week (actual = 0 when he did not play), best rank-based model vs baseline:
+
+| Pos | n | B0 RMSE / bias / ρ | M3 RMSE / bias / ρ |
+| --- | --- | --- | --- |
+| QB | 1,912 | 7.65 / +1.12 / 0.440 | 7.69 / +0.93 / 0.448 |
+| RB | 5,282 | 3.86 / +0.14 / 0.642 | 3.83 / +0.06 / 0.643 |
+| WR | 7,749 | 3.87 / +0.62 / 0.571 | 3.83 / +0.37 / 0.569 |
+| TE | 4,603 | 3.00 / +0.45 / 0.538 | 2.98 / +0.22 / 0.535 |
+| K | 1,439 | 4.99 / +1.36 / 0.117 | 4.91 / +1.39 / 0.117 |
+| DEF | 1,374 | 6.35 / −0.44 / 0.239 | 6.35 / −0.03 / 0.234 |
+
+ρ = mean within-week Spearman correlation among players who played.
+
+### What the round says about the hypotheses
+- **H1 confirmed, strongly.** Trailing box-score usage alone is far worse than the consensus rank (−2.1 points of regret a
+  week, every position worse on RMSE and rank correlation). Experts already price usage in; our box-score rates add noise.
+- **H2 rejected for this pair of sources.** Blending usage into the rank projection does not beat the rank alone (50/50
+  is worse; 75/25 is a wash). The "averaging beats single sources" result is about averaging *projections from
+  different experts*, not about adding a weaker signal. It should reappear when Sleeper's projections are added.
+- **H3 supported, weakly.** The implied-total adjustment is the only ingredient that moves regret the right way (M3
+  vs M2b: +0.47; M3c vs R1: +0.16). QB rank correlation rises 0.440 → 0.448. The 90% interval for M3 just touches zero.
+- **H4 confirmed.** Calibration removes most of the bias (WR +0.62 → +0.37, TE +0.45 → +0.22, DEF −0.44 → −0.03). The
+  remaining QB (+0.9) and K (+1.4) bias comes from the rank curve lagging real scoring levels; a per-season level
+  term is a candidate for round 2.
+- **H5 not yet proven.** M3's regret is 0.41 points a week below the baseline, better in 24 of 46 weeks, interval
+  [−0.03, +0.84]. That is "probably better, not proven". It is not worse, so it ships as v1 while we add sources.
+
+### Two bugs the backtest caught before they reached the live system
+1. Ranked players on a bye were counted as zero points when fitting the rank curve, dragging every projection down
+   (bias +2 points at QB). Fixed: a ranked player whose team has no game that week is skipped.
+2. P(play | no injury tag) fitted to 0.71 because deep-ranked players (healthy scratches, practice squads) were pooled
+   with starters. Fixed: play rates are fitted by rank tier. Startable-tier rates on 2021-2023: no tag 0.99,
+   Questionable 0.81, Doubtful 0.05, Out 0. Deep tier: 0.63 / 0.51 / 0.02 / 0.
+
+### Decision
+Forecast v1 = M3: calibrated consensus-rank projection, 25% weight on a shrunk usage projection, implied-total
+adjustment (elasticity QB 0.6, RB/WR/TE 0.3, K 0.5, DEF 0), tiered play rates from the final injury report, Normal
+spread from the calibration residuals. Promotion rule from here: a change ships only if its paired weekly regret vs
+the current v1 has a 90% interval above zero, or it is a wash on regret and clearly better on RMSE.
+
+### Round 2 backlog (in order of expected value)
+1. **Sleeper projections as a second source** (needs `api.sleeper.com` allowed from the worker). Expected: the largest
+   gain, per ATMFL's +0.05 to +0.13 RMSE from a two-source mean.
+2. FantasyPros' own consensus projected points (`r2p_pts` in the weekly file, no history → evaluate live from Week 6).
+3. Per-season level term for QB and K (bias).
+4. Replace the Normal spread with the simulated stat-line distribution once Sleeper stat lines are in (needed for
+   TD-bonus leagues; HypeSeason has none, so low priority here).
+5. Game-day props from The Odds API for the Sunday snapshot (needs the key and network access).

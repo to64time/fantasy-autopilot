@@ -8,12 +8,39 @@ importers:
 
   .:
     dependencies:
+      '@fa/backtest':
+        specifier: workspace:*
+        version: link:packages/backtest
+      '@fa/connector-manual':
+        specifier: workspace:*
+        version: link:packages/connectors/manual
+      '@fa/core':
+        specifier: workspace:*
+        version: link:packages/core
       '@fa/data-nflverse':
         specifier: workspace:*
         version: link:packages/data-nflverse
+      '@fa/db':
+        specifier: workspace:*
+        version: link:packages/db
+      '@fa/decisions':
+        specifier: workspace:*
+        version: link:packages/decisions
+      '@fa/ingest':
+        specifier: workspace:*
+        version: link:packages/ingest
+      '@fa/models':
+        specifier: workspace:*
+        version: link:packages/models
       '@fa/players':
         specifier: workspace:*
         version: link:packages/players
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:packages/rules
+      '@fa/scoring':
+        specifier: workspace:*
+        version: link:packages/scoring
     devDependencies:
       '@types/node':
         specifier: 22.18.8
@@ -33,6 +60,33 @@ importers:
       vitest:
         specifier: 3.2.7
         version: 3.2.7(@types/node@22.18.8)(tsx@4.23.15)
+
+  packages/backtest:
+    dependencies:
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../core
+      '@fa/decisions':
+        specifier: workspace:*
+        version: link:../decisions
+      '@fa/ingest':
+        specifier: workspace:*
+        version: link:../ingest
+      '@fa/models':
+        specifier: workspace:*
+        version: link:../models
+      '@fa/players':
+        specifier: workspace:*
+        version: link:../players
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:../rules
+      '@fa/scoring':
+        specifier: workspace:*
+        version: link:../scoring
+      csv-parse:
+        specifier: 7.0.3
+        version: 7.0.3
 
   packages/connectors/manual:
     dependencies:
@@ -73,6 +127,19 @@ importers:
         specifier: 0.31.11
         version: 0.31.11
 
+  packages/decisions:
+    dependencies:
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../core
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:../rules
+    devDependencies:
+      fast-check:
+        specifier: 4.10.2
+        version: 4.10.2
+
   packages/ingest:
     dependencies:
       '@fa/core':
@@ -87,6 +154,27 @@ importers:
       csv-parse:
         specifier: 7.0.3
         version: 7.0.3
+
+  packages/models:
+    dependencies:
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../core
+      '@fa/data-nflverse':
+        specifier: workspace:*
+        version: link:../data-nflverse
+      '@fa/ingest':
+        specifier: workspace:*
+        version: link:../ingest
+      '@fa/players':
+        specifier: workspace:*
+        version: link:../players
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:../rules
+      '@fa/scoring':
+        specifier: workspace:*
+        version: link:../scoring
 
   packages/players:
     dependencies:

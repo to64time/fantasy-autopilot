@@ -1,0 +1,12 @@
+{
+  "name": "@fa/decisions",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@fa/core": "workspace:*",
+    "@fa/rules": "workspace:*"
+  },
+  "devDependencies": { "fast-check": "4.10.2" }
+}

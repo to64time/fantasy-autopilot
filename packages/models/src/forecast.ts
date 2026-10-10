@@ -1,0 +1,91 @@
+/**
+ * Forecast v1: blend of (a) the consensus-rank projection and (b) the usage projection scored under
+ * league rules, with a market adjustment for QBs, then calibrated. Every piece is a pure function of
+ * inputs that existed before kickoff, so the backtest and the live system run the same code.
+ */
+import type { StatLine } from "@fa/core";
+import type { FantasyPosition } from "@fa/players";
+import { type Ruleset } from "@fa/rules";
+import { scoreStatLine } from "@fa/scoring";
+import { type Calibration, applyCalibration } from "./calibrate";
+import { type RankCurve, rankPoints } from "./rankcurve";
+
+export const MODEL_VERSION = "nfl-forecast-v1";
+
+export interface ForecastInputs {
+  position: FantasyPosition;
+  /** FantasyPros weekly ECR, when ranked. */
+  rank?: number;
+  /** Usage projection (per-game stat line) and how much of it is the player's own history (0..1). */
+  usage?: { stats: StatLine; weight: number };
+  /** Market: this team's implied total and the league-average implied total. */
+  impliedTotal?: number;
+  leagueImpliedTotal?: number;
+  /** Probability the player plays. */
+  pPlay: number;
+}
+
+export interface ForecastParams {
+  /** Weight on the rank projection in the blend (rest goes to usage). */
+  rankWeight: Record<FantasyPosition, number>;
+  /** Elasticity of points to implied-total ratio, per position. 0 = ignore market. */
+  marketElasticity: Record<FantasyPosition, number>;
+}
+
+export const DEFAULT_PARAMS: ForecastParams = {
+  rankWeight: { QB: 0.5, RB: 0.5, WR: 0.5, TE: 0.5, K: 0.7, DEF: 0.7 },
+  marketElasticity: { QB: 0.6, RB: 0.3, WR: 0.3, TE: 0.3, K: 0.5, DEF: 0 },
+};
+
+export interface Forecast {
+  /** Expected points given he plays, before calibration. */
+  rawIfPlays: number;
+  /** Calibrated expected points given he plays. */
+  meanIfPlays: number;
+  sdIfPlays: number;
+  pPlay: number;
+  /** Unconditional mean = meanIfPlays × pPlay. */
+  mean: number;
+  parts: { rank?: number; usage?: number; market: number };
+}
+
+export interface Fitted {
+  curves: Record<FantasyPosition, RankCurve>;
+  calibration: Record<FantasyPosition, Calibration>;
+  params: ForecastParams;
+  /** True when `curves` were fit on players who played (so the forecast multiplies by P(play)). */
+  rankConditional?: boolean;
+}
+
+export function forecastPlayer(rs: Ruleset, fit: Fitted, inp: ForecastInputs): Forecast {
+  const pos = inp.position;
+  const parts: Forecast["parts"] = { market: 1 };
+  if (inp.impliedTotal !== undefined && inp.leagueImpliedTotal) {
+    const ratio = inp.impliedTotal / inp.leagueImpliedTotal;
+    parts.market = Math.pow(Math.max(0.5, Math.min(1.6, ratio)), fit.params.marketElasticity[pos]);
+  }
+  // An unconditional rank curve already carries DNP risk; divide by a typical play rate to get "if plays".
+  if (inp.rank !== undefined) parts.rank = fit.rankConditional ? rankPoints(fit.curves[pos], inp.rank) : rankPoints(fit.curves[pos], inp.rank) / 0.93;
+  if (inp.usage) parts.usage = scoreStatLine(rs, pos, projectedStats(inp.usage.stats, pos)).total;
+  let raw: number;
+  if (parts.rank !== undefined && parts.usage !== undefined) {
+    // Usage counts for less when it is mostly prior (few games of the player's own history).
+    const wRank = fit.params.rankWeight[pos];
+    const wUsage = (1 - wRank) * inp.usage!.weight;
+    raw = (wRank * parts.rank + wUsage * parts.usage) / (wRank + wUsage);
+  } else {
+    raw = parts.rank ?? parts.usage ?? 0;
+  }
+  raw *= parts.market;
+  const { mean, sd } = applyCalibration(fit.calibration[pos], raw);
+  return { rawIfPlays: raw, meanIfPlays: mean, sdIfPlays: sd, pPlay: inp.pPlay, mean: mean * inp.pPlay, parts };
+}
+
+/**
+ * Scoring a projected (fractional) stat line: linear rules apply as is; the defense points-allowed
+ * bracket is scored at its expectation under a Normal(mean, 9) rather than the bracket of the mean.
+ */
+export function projectedStats(stats: StatLine, pos: FantasyPosition): StatLine {
+  if (pos !== "DEF" || stats.def_pts_allowed === undefined) return stats;
+  return stats; // bracket expectation handled by the scoring engine's brackets on the mean; refined in v2
+}

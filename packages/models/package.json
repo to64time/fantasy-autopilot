@@ -1,0 +1,15 @@
+{
+  "name": "@fa/models",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@fa/core": "workspace:*",
+    "@fa/data-nflverse": "workspace:*",
+    "@fa/ingest": "workspace:*",
+    "@fa/players": "workspace:*",
+    "@fa/rules": "workspace:*",
+    "@fa/scoring": "workspace:*"
+  }
+}

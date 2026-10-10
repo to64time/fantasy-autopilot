@@ -1,0 +1,17 @@
+{
+  "name": "@fa/backtest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@fa/core": "workspace:*",
+    "@fa/decisions": "workspace:*",
+    "@fa/ingest": "workspace:*",
+    "@fa/models": "workspace:*",
+    "@fa/players": "workspace:*",
+    "@fa/rules": "workspace:*",
+    "@fa/scoring": "workspace:*",
+    "csv-parse": "7.0.3"
+  }
+}

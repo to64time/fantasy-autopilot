@@ -1,0 +1,117 @@
+/**
+ * Point-in-time data for the backtest, from the raw downloads in data/raw (gitignored).
+ * Everything is keyed so that a week's forecast can only see rows from before that week.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type EcrRow, type Game, type InjuryRow, parseCsv, parseEcrHistoryWeekly, parseGames, parseInjuries, parseWeeklyEcr, teamGames, type TeamGameView } from "@fa/ingest";
+import { type PlayerWeekFact, defenseFacts, playerFacts } from "@fa/models";
+import { type FantasyPosition, PlayerIndex, fixtureCrosswalkPath, indexFromCrosswalkFile, normalizeName, defenseTeam } from "@fa/players";
+import { requireRuleset, type Ruleset } from "@fa/rules";
+
+export interface SeasonData {
+  season: number;
+  facts: PlayerWeekFact[];
+  /** week -> player id -> fact */
+  byWeek: Map<number, Map<string, PlayerWeekFact>>;
+  /** player id -> facts sorted by week ascending */
+  byPlayer: Map<string, PlayerWeekFact[]>;
+  injuries: InjuryRow[];
+  /** week -> player id -> ECR row */
+  ecr: Map<number, Map<string, EcrRow & { id: string }>>;
+  teamGames: Map<string, TeamGameView>;
+  weeks: number[];
+}
+
+export interface Loaded {
+  ruleset: Ruleset;
+  index: PlayerIndex;
+  games: Game[];
+  seasons: Map<number, SeasonData>;
+}
+
+const read = (raw: string, f: string) => parseCsv(readFileSync(join(raw, f), "utf8"));
+
+export function loadAll(raw: string, seasons: number[], root: string): Loaded {
+  const ruleset = requireRuleset(JSON.parse(readFileSync(join(root, "leagues/hypeseason/ruleset.v1.json"), "utf8")));
+  const index = indexFromCrosswalkFile(fixtureCrosswalkPath(2026));
+  const games = parseGames(read(raw, "games.csv"));
+  const ecrAll = parseEcrHistoryWeekly(read(raw, "fp_ecr_weekly_2019_2024.csv").map((r) => ({ ...r, ecr_type: "wp" })));
+  const out = new Map<number, SeasonData>();
+  for (const season of seasons) {
+    const players = read(raw, `stats_player_week_${season}.csv`);
+    const teams = read(raw, `stats_team_week_${season}.csv`);
+    const facts = [...playerFacts(players, season), ...defenseFacts(teams, players, games, season)];
+    const byWeek = new Map<number, Map<string, PlayerWeekFact>>();
+    const byPlayer = new Map<string, PlayerWeekFact[]>();
+    for (const f of facts) {
+      if (!byWeek.has(f.week)) byWeek.set(f.week, new Map());
+      byWeek.get(f.week)!.set(f.id, f);
+      if (!byPlayer.has(f.id)) byPlayer.set(f.id, []);
+      byPlayer.get(f.id)!.push(f);
+    }
+    for (const list of byPlayer.values()) list.sort((a, b) => a.week - b.week);
+    const injuries = parseInjuries(read(raw, `injuries_${season}.csv`));
+    const seasonGames = games.filter((g) => g.season === season && g.gameType === "REG");
+    const weeks = [...new Set(seasonGames.map((g) => g.week))].sort((a, b) => a - b);
+    const ecr = mapEcrToWeeks(ecrAll.filter((r) => r.scrapeDate.startsWith(String(season))), seasonGames, index, facts);
+    out.set(season, { season, facts, byWeek, byPlayer, injuries, ecr, teamGames: teamGames(seasonGames), weeks });
+  }
+  return { ruleset, index, games, seasons: out };
+}
+
+/**
+ * Assign each FantasyPros scrape to the week it ranks: the week whose games start after the scrape
+ * date and before the next scrape. Multiple scrapes in one week: the latest one before the week's
+ * first Sunday. Players are matched to nflverse ids by fantasypros id, else exact name + position.
+ */
+function mapEcrToWeeks(rows: EcrRow[], games: Game[], index: PlayerIndex, facts: PlayerWeekFact[]): SeasonData["ecr"] {
+  const weekStart = new Map<number, Date>();
+  const weekEnd = new Map<number, Date>();
+  for (const g of games) {
+    if (!weekStart.has(g.week) || g.kickoff < weekStart.get(g.week)!) weekStart.set(g.week, g.kickoff);
+    if (!weekEnd.has(g.week) || g.kickoff > weekEnd.get(g.week)!) weekEnd.set(g.week, g.kickoff);
+  }
+  const weeks = [...weekStart.keys()].sort((a, b) => a - b);
+  const dates = [...new Set(rows.map((r) => r.scrapeDate))].sort();
+  const dateToWeek = new Map<string, number>();
+  for (const d of dates) {
+    const at = new Date(`${d}T16:00:00Z`); // scrapes land Friday around noon ET
+    // The week being ranked: the first week whose last game is after the scrape.
+    const w = weeks.find((wk) => weekEnd.get(wk)! > at);
+    if (w !== undefined) dateToWeek.set(d, w);
+  }
+  // Latest scrape per week.
+  const chosen = new Map<number, string>();
+  for (const [d, w] of dateToWeek) if (!chosen.has(w) || chosen.get(w)! < d) chosen.set(w, d);
+  // Name index over this season's facts for players the crosswalk doesn't know by FantasyPros id.
+  const nameToId = new Map<string, Set<string>>();
+  for (const f of facts) {
+    const k = `${normalizeName(f.name)}|${f.position}`;
+    if (!nameToId.has(k)) nameToId.set(k, new Set());
+    nameToId.get(k)!.add(f.id);
+  }
+  const out: SeasonData["ecr"] = new Map();
+  for (const [w, d] of chosen) {
+    const m = new Map<string, EcrRow & { id: string }>();
+    for (const r of rows) {
+      if (r.scrapeDate !== d) continue;
+      let id: string | undefined;
+      if (r.position === "DEF") {
+        const t = r.team ?? defenseTeam(r.name);
+        id = t ? `DEF:${t}` : undefined;
+      } else {
+        id = index.byId("fantasypros", r.fantasyprosId)?.gsisId;
+        if (!id) {
+          const c = nameToId.get(`${normalizeName(r.name)}|${r.position}`);
+          if (c && c.size === 1) id = [...c][0];
+        }
+      }
+      if (id) m.set(id, { ...r, id });
+    }
+    out.set(w, m);
+  }
+  return out;
+}
+
+export const POSITIONS: FantasyPosition[] = ["QB", "RB", "WR", "TE", "K", "DEF"];

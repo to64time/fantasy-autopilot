@@ -43,6 +43,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   nflverse schedule (kickoff instants, implied totals), injuries, snap counts, ffopportunity expected points, FantasyPros
   weekly ECR (current + 2021-2024 history), Sleeper projections and The Odds API, and `saveSnapshot`. Offline fixtures in
   `fixtures/ingest/`. Sleeper and The Odds API are blocked from the cloud sandbox: verify those two from Trigger.dev.
+- `packages/models` — NFL forecast v1 (`docs/MODEL.md` has the evidence): box-score facts, usage projection, rank curve,
+  calibration, tiered play rates, `forecastPlayer`. `packages/decisions` — lineup optimizer (`optimizeLineup`).
+- `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline; raw inputs in `data/raw/`
+  (see `docs/MODEL.md` for the download list). Any model change must be re-run here before it ships.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), action ledger (`src/ledger.ts`: idempotent
   `recordIntent`, guarded `transition`, pauses), PGlite in-memory db for tests, postgres-js for Supabase.
 - `leagues/hypeseason/ruleset.v1.json` — HypeSeason's rules, each citing its source.

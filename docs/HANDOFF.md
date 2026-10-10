@@ -4,6 +4,37 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2b — Saturday Oct 10, 2026 (Phase 1 started)
+
+### What was done
+- Kyle's instructions this session: "when we build the models to make projections we need to do deep dives to make sure
+  we get the best model possible" — recorded in CLAUDE.md and followed in `docs/MODEL.md`.
+- Cloned Kyle's `to64time/atmfl` repo next to this one and reused its format, data and study results.
+- **`@fa/players`**: id crosswalk + team codes + defense names; `fixtures/players/crosswalk-2026.csv` (5,815 players).
+- **`@fa/connector-manual`**: ATMFL scrape dumps and pasted Yahoo "My Team" pages → validated roster snapshot. Real
+  Week 5 fixture: all 12 teams import clean. The Yahoo-paste parser was tuned on a synthesized sample; **ask Kyle for a
+  real paste once** and add it to the fixtures.
+- **`@fa/ingest`**: source registry (URL, terms, max age), cached fetch with sha256, parsers for schedule/lines,
+  injuries, snap counts, ffopportunity, FantasyPros weekly ECR (current + history), Sleeper, The Odds API; `saveSnapshot`.
+- **`@fa/models`**: facts from box scores, usage projection, rank curve (monotone), calibration, tiered play rates,
+  `forecastPlayer` (v1). **`@fa/decisions`**: exact flex-aware lineup optimizer with locks (property-tested).
+- **`@fa/backtest`** + `pnpm backtest`: walk-forward 2022-2024 with synthetic 12-team rosters, paired bootstrap vs the
+  consensus-rank baseline. Results and decisions in `docs/MODEL.md`. Headline: usage from box scores adds nothing over
+  expert consensus; the market adjustment helps a little (+0.41 pts/week regret, 90% CI touches 0); v1 = M3.
+- 89 tests pass; CI green on each push.
+
+### Blockers found
+- The cloud sandbox's network policy denies `api.sleeper.com`, `api.sleeper.app` and `api.the-odds-api.com`. Kyle can
+  allow them in the environment's Network access settings; until then those two sources are coded against recorded
+  shapes and must be verified from Trigger.dev or GitHub Actions. Sleeper is the biggest expected model gain.
+
+### Next steps (in order)
+1. Seeded simulation + win probability (`@fa/models` simulate), K/DEF streaming rule and late-scratch swap in
+   `@fa/decisions`, a `plan-week` tool that turns a roster snapshot + today's data into the Week N lineup plan.
+2. Alerts (ntfy + Slack) and Trigger.dev jobs; dashboard. Kyle creates the free accounts.
+3. Week 6 observation log (Oct 15-19): run the plan at the four alert times, store intents in the ledger, grade Tuesday.
+4. When Sleeper is reachable: ingest its projections, add as a source, re-run `pnpm backtest` (round 2 in MODEL.md).
+
 ## Session 2 — Saturday Oct 10, 2026 (Phase 0: database + action ledger)
 
 ### What was done
