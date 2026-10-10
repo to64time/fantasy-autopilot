@@ -4,11 +4,30 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 2i — Saturday Oct 10, 2026 (late) — sessions start from this repo only
+## Session 2i — Saturday Oct 10, 2026 (late) — sessions start from this repo only; add/drop and waiver claims built
 - Two cloud sessions had been started from an unrelated repo and opened in its checkout. CLAUDE.md now has a "Where
   sessions run" section: start every session from this repo (or `claude remote-control` in its folder), never from
-  another one; Kyle's other projects are never read or mentioned here. No code changed. Next steps are unchanged:
-  Session 2h's list, all on Kyle's machine.
+  another one; Kyle's other projects are never read or mentioned here.
+- Kyle picked the next build item: the add/drop and waiver rung of the Yahoo connector. Built, in the lineup code's pattern:
+  - `parsePlayersPage` (available-players list: availability FA / W / owned, waiver note, the row's `addplayer` link and
+    `apid`), `parseTransactionForm` + `buildTransactionBody` (the confirmation form: hidden fields kept, drop choice found
+    by the player link next to each radio / select, refuses a pre-filled drop nobody asked for), `parsePendingClaims`.
+  - `addDrop(browser, { kind: add | drop | add_drop | waiver_claim, add, drop })`: team page first (locks, roster size,
+    protected players), then the players list for the position (owned / waivers / free-agent mismatches refused, full
+    roster without a drop refused), the confirmation page, one POST, then the team page again; `confirmed` only when
+    the added player shows and the dropped one is gone; a waiver claim only when a pending-transactions block names him.
+  - `executeSubmitted` now runs those four types too (payload `{ add, drop }`, the planner's shape) and never drops a
+    player in `settings.protectedPlayerIds` (`protected-player` exception, row stays submitted).
+  - `pnpm yahoo:sanitize` takes `--kind team|players|add|drop` (guessed when omitted) and reports what each parser reads.
+    `real-page.test.ts` has suites for `players-w06.html`, `add-w06.html`, `drop-w06.html`, skipped until captured.
+  - 14 new tests (synthetic pages + recorded playback): 164 total, `pnpm check` green.
+- **Unverified until Kyle saves three pages** (YAHOO-CONNECTOR.md → "What is still needed" item 4): the players-list URL
+  and markup, the `addplayer?apid=&dpid=` / `dropplayer` confirmation pages, and where pending claims are shown. Nothing
+  here runs on Yahoo before then anyway: the league is in observe mode and the ladder reaches waivers only after two clean
+  lineup weeks. ATMFL's repo could not be attached from this session (permission), so its notes were not re-read.
+- Next steps: Session 2h's machine list, plus the three captures above whenever Kyle is on the Players tab (read-only,
+  no final button pressed). Then: port ATMFL's owner preferences (protected Caleb Williams, hidden QB pickups) into
+  `leagues.settings`, trade grading, Sleeper projections once the network allows.
 
 ## Session 2h — Saturday Oct 10, 2026 (late) — accounts not created (cloud session again), PC executor made runnable
 - The brief was SETUP.md §1-4 (Supabase, Trigger.dev, Vercel, ntfy) through Claude in Chrome, then `pc-executor login` and

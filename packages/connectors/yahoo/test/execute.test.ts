@@ -5,8 +5,8 @@ import { actions, exceptions, history, leagues, manualOverrides, recordIntent, s
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { RecordedBrowser, executeSubmitted, importRosters, teamPageUrl } from "../src/index";
-import { renderTeamPage } from "./synthetic";
+import { RecordedBrowser, addPlayerUrl, executeSubmitted, importRosters, playersUrl, teamPageUrl } from "../src/index";
+import { renderConfirmPage, renderPlayersPage, renderTeamPage } from "./synthetic";
 
 const root = new URL("../../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -31,7 +31,7 @@ async function league(level: "observe" | "recommend" | "auto") {
   return { db, close };
 }
 
-async function submitted(db: Awaited<ReturnType<typeof league>>["db"], type: "set_lineup" | "add_drop", payload: unknown, expires?: Date) {
+async function submitted(db: Awaited<ReturnType<typeof league>>["db"], type: "set_lineup" | "add_drop" | "trade_propose", payload: unknown, expires?: Date) {
   const r = await recordIntent(db, { leagueId: "hypeseason", period, type, payload, actor: "planner", approvalExpiresAt: expires });
   await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
   return r.action.id;
@@ -81,8 +81,8 @@ describe("executeSubmitted", () => {
   });
   it("leaves an unsupported type in the queue with an exception, and fails an expired approval without posting", async () => {
     const { db, close } = await league("auto");
-    await db.update(leagues).set({ settings: { automation: { set_lineup: "auto", add_drop: "auto" } } });
-    const addDrop = await submitted(db, "add_drop", { add: "x", drop: "y", position: "DEF" });
+    await db.update(leagues).set({ settings: { automation: { set_lineup: "auto", trade_propose: "auto" } } });
+    const addDrop = await submitted(db, "trade_propose", { to: 3, give: ["x"], get: ["y"] });
     const expired = await submitted(db, "set_lineup", { lineup: swapped }, new Date("2026-10-01T00:00:00Z"));
     const browser = browserThatSaves();
     const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, now: new Date("2026-10-18T17:00:00Z") });
@@ -91,6 +91,41 @@ describe("executeSubmitted", () => {
     expect(by[expired]).toMatchObject({ outcome: "failed", note: expect.stringMatching(/expired/) });
     expect(browser.posts).toEqual([]);
     expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["unsupported-action"]);
+    await close();
+  });
+  it("runs an approved add/drop through the players and confirmation pages and confirms it from the re-read", async () => {
+    const { db, close } = await league("recommend");
+    await db.update(leagues).set({ settings: { automation: { add_drop: "recommend" } } });
+    const rostered = new Set(scrape.map((r) => r.yahooId));
+    const fa = index.all().filter((p) => p.yahooId && p.team && p.position === "WR" && !rostered.has(p.yahooId)).sort((a, b) => a.yahooId!.localeCompare(b.yahooId!))[0]!;
+    const bench = current.players.find((p) => p.slot === "BN" && p.position === "WR")!;
+    const id = await submitted(db, "add_drop", { add: fa.id, drop: bench.id, position: "WR" });
+    const browser = new RecordedBrowser(
+      {
+        [url]: renderTeamPage(team6, index),
+        [playersUrl(ref, { status: "A", pos: "WR", week: 5 })]: renderPlayersPage([{ yahooId: fa.yahooId!, name: fa.name, team: fa.team!, position: "WR", availability: "FA" }]),
+        [addPlayerUrl(ref, fa.yahooId!, bench.yahooId)]: renderConfirmPage({ apid: fa.yahooId, dropChoices: team6.map((r) => ({ yahooId: r.yahooId, name: r.name })) }),
+      },
+      (_u, _b, pages) => {
+        pages.set(url, renderTeamPage([...team6.filter((r) => r.yahooId !== bench.yahooId), { team: 6, week: 5, slot: "BN", yahooId: fa.yahooId!, status: "", name: fa.name, bye: false, projected: 5 }], index));
+      },
+    );
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([{ actionId: id, type: "add_drop", outcome: "confirmed", note: `added ${fa.id}, dropped ${bench.id}; re-read shows it` }]);
+    expect((await db.select().from(actions))[0]).toMatchObject({ status: "confirmed", platformRef: expect.stringContaining(url) });
+    expect(browser.posts).toHaveLength(1);
+    await close();
+  });
+  it("never drops a protected player: the row stays submitted with a protected-player exception and nothing is read or posted", async () => {
+    const { db, close } = await league("recommend");
+    await db.update(leagues).set({ settings: { automation: { add_drop: "auto" }, protectedPlayerIds: [caleb.id] } });
+    await submitted(db, "add_drop", { add: "x", drop: caleb.id, position: "QB" });
+    const browser = new RecordedBrowser({});
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results[0]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/protected/) });
+    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["protected-player"]);
+    expect(browser.posts).toEqual([]);
     await close();
   });
   it("skips everything while an exception is open", async () => {

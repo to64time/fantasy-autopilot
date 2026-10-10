@@ -1,0 +1,178 @@
+/**
+ * Write part, transactions: add a free agent, drop a player, add+drop, or claim a player on
+ * waivers, and verify by re-reading the team page. `confirmed` only when the re-read shows the
+ * added player on the roster and the dropped one gone; a waiver claim is `confirmed` as a claim
+ * only when a pending-claims block names the player (the claim itself resolves when Yahoo runs
+ * waivers; the next roster import shows the outcome). A post Yahoo accepted but the re-read does
+ * not show is a failure with the difference, never a success.
+ *
+ * The pages behind this (available players, addplayer / dropplayer confirmation) are UNVERIFIED
+ * until Kyle saves them; see docs/YAHOO-CONNECTOR.md. Every step refuses rather than guesses.
+ */
+import type { Period } from "@fa/core";
+import type { PlayerIndex } from "@fa/players";
+import { defenseTeam } from "@fa/players";
+import { type Ruleset, rosterCapacity } from "@fa/rules";
+import type { YahooBrowser } from "./browser";
+import { LoginRequiredError, looksLikeLogin } from "./browser";
+import { rowKeyFor } from "./lineup";
+import { parsePendingClaims, parsePlayersPage, type YahooPlayerListRow } from "./players-page";
+import { fetchTeamPage, rosterFromTeamPage } from "./roster";
+import { parseTeamPage, type YahooRosterRow } from "./team-page";
+import { buildTransactionBody, parseTransactionForm } from "./transaction-form";
+import { addPlayerUrl, dropPlayerUrl, playersUrl, resolveUrl, teamPageUrl, type YahooLeagueRef } from "./urls";
+
+export type TransactionKind = "add" | "drop" | "add_drop" | "waiver_claim";
+
+export interface TransactionInput {
+  ref: YahooLeagueRef;
+  leagueId: string;
+  period: Period;
+  ruleset: Ruleset;
+  index: PlayerIndex;
+  kind: TransactionKind;
+  /** Canonical id of the player to add (add, add_drop, waiver_claim). */
+  add?: string;
+  /** Canonical id of the player to drop (drop, add_drop; optional with waiver_claim). */
+  drop?: string;
+  /** Canonical ids that must never be dropped (league settings). */
+  protectedPlayerIds?: readonly string[];
+}
+
+export type TransactionResult =
+  | { outcome: "confirmed"; posted: boolean; url: string; verifiedAt: Date; added?: string; dropped?: string; claim: boolean }
+  | { outcome: "failed"; posted: boolean; url: string; reason: string; detail?: unknown };
+
+function fail(url: string, posted: boolean, reason: string, detail?: unknown): TransactionResult {
+  return detail === undefined ? { outcome: "failed", posted, url, reason } : { outcome: "failed", posted, url, reason, detail };
+}
+
+/** True when a players-page or team-page row is the canonical player (defenses match by team). */
+function rowIs(row: { key: string; yahooId?: string }, canonicalId: string, yahooId: string | undefined): boolean {
+  if (canonicalId.startsWith("DEF:")) return row.key.startsWith("DEF:") && defenseTeam(row.key.slice(4)) === canonicalId.slice(4);
+  return yahooId !== undefined && row.yahooId === yahooId;
+}
+
+export async function addDrop(browser: YahooBrowser, input: TransactionInput): Promise<TransactionResult> {
+  const url = teamPageUrl(input.ref, input.ref.team, input.period.week);
+  const wantsAdd = input.kind !== "drop";
+  const wantsDrop = input.kind === "drop" || input.kind === "add_drop" || (input.kind === "waiver_claim" && !!input.drop);
+  if (wantsAdd && !input.add) return fail(url, false, `${input.kind} needs a player to add`);
+  if (input.kind === "drop" && !input.drop) return fail(url, false, "drop needs a player to drop");
+  if (input.kind === "add_drop" && !input.drop) return fail(url, false, "add_drop needs a player to drop");
+  if (input.kind === "drop" && input.add) return fail(url, false, "drop must not name a player to add");
+  if (input.kind === "add" && input.drop) return fail(url, false, "add must not name a player to drop; use add_drop");
+  if (input.drop && input.protectedPlayerIds?.includes(input.drop)) return fail(url, false, `${input.drop} is a protected player and is never dropped by the system`);
+
+  // 1. The roster as Yahoo shows it now.
+  let page;
+  try {
+    page = await fetchTeamPage(browser, url);
+  } catch (e) {
+    return fail(url, false, (e as Error).message);
+  }
+  const parsed = parseTeamPage(page.html);
+  if (!parsed.rows.length) return fail(url, false, "no roster rows on the page");
+  const before = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
+  if (before.unresolved.length) return fail(url, false, "roster rows did not resolve", before.unresolved);
+
+  let dropRow: YahooRosterRow | undefined;
+  if (wantsDrop) {
+    const p = before.players.find((x) => x.id === input.drop);
+    if (!p) return fail(url, false, `player ${input.drop} is not on the roster Yahoo shows`);
+    const key = rowKeyFor(p, parsed.rows);
+    dropRow = parsed.rows.find((r) => r.key === key);
+    if (!dropRow) return fail(url, false, `no page row for ${p.name}`);
+    if (dropRow.locked) return fail(url, false, `${p.name} is locked (game started); Yahoo will not drop him this week`, { key });
+  }
+
+  // 2. The player to add must be listed as available, with the right availability for the kind.
+  let addRow: YahooPlayerListRow | undefined;
+  let addYahooId: string | undefined;
+  if (wantsAdd) {
+    const rec = input.add!.startsWith("DEF:") ? undefined : input.index.get(input.add!);
+    if (!input.add!.startsWith("DEF:") && !rec) return fail(url, false, `player ${input.add} is not in the player index`);
+    addYahooId = rec?.yahooId;
+    if (before.players.some((p) => p.id === input.add)) return fail(url, false, `${rec?.name ?? input.add} is already on the roster`);
+    const position = input.add!.startsWith("DEF:") ? "DEF" : rec!.position;
+    const listUrl = playersUrl(input.ref, { status: "A", pos: position, week: input.period.week });
+    let list;
+    try {
+      list = await browser.get(listUrl);
+    } catch (e) {
+      return fail(listUrl, false, `could not read the available players: ${(e as Error).message}`);
+    }
+    if (looksLikeLogin(list)) return fail(listUrl, false, new LoginRequiredError(listUrl).message);
+    const players = parsePlayersPage(list.html);
+    if (!players.rows.length) return fail(listUrl, false, "no player rows on the available-players page (capture it so the parser can be checked)");
+    addRow = players.rows.find((r) => rowIs(r, input.add!, addYahooId));
+    if (!addRow) return fail(listUrl, false, `${rec?.name ?? input.add} is not listed as available at ${position}`, { listed: players.rows.length });
+    if (addRow.availability === "owned") return fail(listUrl, false, `${addRow.name} is owned by ${addRow.owner ?? "another team"}`);
+    if (addRow.availability === "unknown") return fail(listUrl, false, `${addRow.name}: the page does not say whether he is a free agent or on waivers`);
+    if (input.kind === "waiver_claim" && addRow.availability !== "W") return fail(listUrl, false, `${addRow.name} is a free agent, not on waivers; record an add instead`);
+    if (input.kind !== "waiver_claim" && addRow.availability === "W") return fail(listUrl, false, `${addRow.name} is on waivers (${addRow.waiverNote}); this needs a waiver_claim`);
+    if (!wantsDrop && parsed.rows.length >= rosterCapacity(input.ruleset)) return fail(url, false, `the roster is full (${parsed.rows.length}); a drop is needed to add ${addRow.name}`);
+  }
+
+  // 3. The confirmation page and its form.
+  const addId = addRow?.addId ?? addRow?.yahooId;
+  if (wantsAdd && !addId) return fail(url, false, `${addRow!.name}: the players page gives no add link or id for this row`);
+  const confirmUrl = wantsAdd
+    ? addRow!.addUrl && !/#$/.test(addRow!.addUrl)
+      ? withDrop(resolveUrl(url, addRow!.addUrl), dropRow?.key)
+      : addPlayerUrl(input.ref, addId!, yahooIdOf(dropRow))
+    : dropPlayerUrl(input.ref, yahooIdOf(dropRow));
+  let confirm;
+  try {
+    confirm = await browser.get(confirmUrl);
+  } catch (e) {
+    return fail(confirmUrl, false, `could not open the confirmation page: ${(e as Error).message}`);
+  }
+  if (looksLikeLogin(confirm)) return fail(confirmUrl, false, new LoginRequiredError(confirmUrl).message);
+  if (confirm.status >= 400 || !confirm.html) return fail(confirmUrl, false, `Yahoo returned ${confirm.status} for the confirmation page`);
+  const form = parseTransactionForm(confirm.html);
+  if (!form) return fail(confirmUrl, false, "no transaction form on the confirmation page (capture it so the parser can be checked)");
+  const built = buildTransactionBody(form, { drop: yahooIdOf(dropRow) });
+  if (!built.ok) return fail(confirmUrl, false, "could not build the confirmation request", built.problems);
+
+  // 4. Post once, then verify from a fresh read; the post's own response is not trusted.
+  const postUrl = resolveUrl(confirmUrl, form.action);
+  let resp;
+  try {
+    resp = await browser.post(postUrl, built.body);
+    if (resp.status >= 400) return fail(postUrl, true, `Yahoo answered ${resp.status} to the transaction`);
+  } catch (e) {
+    return fail(postUrl, true, `transaction request failed: ${(e as Error).message}`);
+  }
+  let check;
+  try {
+    check = await fetchTeamPage(browser, url);
+  } catch (e) {
+    return fail(url, true, `posted, but the re-read failed: ${(e as Error).message}`);
+  }
+  const after = parseTeamPage(check.html).rows;
+  const stillThere = dropRow ? after.some((r) => r.key === dropRow!.key) : false;
+  if (input.kind === "waiver_claim") {
+    const claims = new Set([...parsePendingClaims(check.html), ...parsePendingClaims(resp.html)]);
+    const named = [...claims].some((k) => rowIs({ key: k, yahooId: k }, input.add!, addYahooId) || k === addId);
+    if (!named) return fail(url, true, "no pending claim names the player after the post", { claims: [...claims] });
+    return { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, added: input.add, dropped: input.drop, claim: true };
+  }
+  const nowOn = wantsAdd ? after.some((r) => rowIs(r, input.add!, addYahooId)) : true;
+  if (!nowOn || stillThere) {
+    return fail(url, true, "re-read does not show the transaction", { addedShows: nowOn, droppedShows: stillThere, rows: after.length });
+  }
+  return { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, added: wantsAdd ? input.add : undefined, dropped: wantsDrop ? input.drop : undefined, claim: false };
+}
+
+function yahooIdOf(row: YahooRosterRow | undefined): string | undefined {
+  if (!row) return undefined;
+  return row.yahooId ?? row.key;
+}
+
+function withDrop(addUrl: string, dropKey: string | undefined): string {
+  if (!dropKey) return addUrl;
+  const u = new URL(addUrl);
+  u.searchParams.set("dpid", dropKey);
+  return u.toString();
+}

@@ -89,7 +89,7 @@ export async function setLineup(browser: YahooBrowser, input: SetLineupInput): P
 }
 
 /** The page row key for an imported player: its Yahoo id, or the defense row whose nickname maps to its team. */
-function rowKeyFor(p: { id: string; yahooId?: string; position: string }, rows: YahooRosterRow[]): string {
+export function rowKeyFor(p: { id: string; yahooId?: string; position: string }, rows: YahooRosterRow[]): string {
   if (p.position === "DEF" || p.id.startsWith("DEF:")) {
     const team = p.id.slice(4);
     return rows.find((r) => r.key.startsWith("DEF:") && defenseTeam(r.key.slice(4)) === team)?.key ?? p.id;

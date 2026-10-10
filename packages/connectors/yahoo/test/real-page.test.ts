@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { buildLineupBody, isLoginPage, parseRosterForm, parseTeamPage, residualTokens, rosterFromTeamPage } from "../src/index";
+import { buildLineupBody, isLoginPage, parsePlayersPage, parseRosterForm, parseTeamPage, parseTransactionForm, residualTokens, rosterFromTeamPage } from "../src/index";
 
 const root = new URL("../../../../", import.meta.url).pathname;
 export const REAL_PAGE = `${root}fixtures/hypeseason/yahoo/team-6-w05.html`;
@@ -126,3 +126,38 @@ describe.skipIf(!existsSync(REAL_PAGE))("setLineup against the real page (record
     expect(browser.posts).toEqual([]);
   });
 });
+
+/**
+ * The transaction pages, once Kyle captures them (docs/YAHOO-CONNECTOR.md → "What is still needed"). Each suite
+ * is skipped until its file exists, so nothing below is asserted against synthetic markup.
+ */
+const REAL_PLAYERS = `${root}fixtures/hypeseason/yahoo/players-w06.html`;
+const REAL_ADD = `${root}fixtures/hypeseason/yahoo/add-w06.html`;
+const REAL_DROP = `${root}fixtures/hypeseason/yahoo/drop-w06.html`;
+
+describe.skipIf(!existsSync(REAL_PLAYERS))("the real available-players page", () => {
+  const html = existsSync(REAL_PLAYERS) ? readFileSync(REAL_PLAYERS, "utf8") : "";
+  it("carries no token and lists players with a readable availability and an add link", () => {
+    expect(residualTokens(html)).toEqual([]);
+    const page = parsePlayersPage(html);
+    expect(page.loginRequired).toBe(false);
+    expect(page.rows.length).toBeGreaterThan(0);
+    expect(page.skipped).toEqual([]);
+    expect(page.rows.filter((r) => r.availability === "unknown")).toEqual([]);
+    for (const r of page.rows.filter((r) => r.availability !== "owned")) expect(r.addId ?? r.yahooId, r.name).toBeDefined();
+  });
+});
+
+for (const [label, file, kind] of [["add", REAL_ADD, "addplayer"], ["drop", REAL_DROP, "dropplayer"]] as const) {
+  describe.skipIf(!existsSync(file))(`the real ${label} confirmation page`, () => {
+    const html = existsSync(file) ? readFileSync(file, "utf8") : "";
+    it(`carries no token and has a form posting to ${kind} that re-posts cleanly`, () => {
+      expect(residualTokens(html)).toEqual([]);
+      const form = parseTransactionForm(html);
+      expect(form).toBeDefined();
+      expect(form!.action).toMatch(new RegExp(kind));
+      expect(form!.method).toBe("post");
+      expect(form!.fields.find((f) => f.name === "crumb")).toEqual({ name: "crumb", value: "" });
+    });
+  });
+}

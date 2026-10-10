@@ -30,3 +30,29 @@ export function resolveUrl(pageUrl: string, action: string | undefined): string 
   if (!action) return pageUrl;
   return new URL(action, pageUrl).toString();
 }
+
+/**
+ * Transactions. Verified on the real Week 5 team page: the team's "Drop Player" action links to
+ * `/f1/<league>/<team>/dropplayer`. UNVERIFIED (Yahoo's long-standing addresses; a saved page will
+ * confirm or correct them, see docs/YAHOO-CONNECTOR.md): the available-players list at
+ * `/f1/<league>/players?status=A&pos=<POS>` and the add confirmation at
+ * `/f1/<league>/<team>/addplayer?apid=<yahooId>[&dpid=<yahooId>]`. The connector prefers the add link
+ * the players page itself carries over `addPlayerUrl`.
+ */
+export type PlayerListStatus = "A" | "FA" | "W";
+
+export function playersUrl(ref: Pick<YahooLeagueRef, "leagueId">, opts: { status?: PlayerListStatus; pos?: string; week?: number } = {}): string {
+  const q = new URLSearchParams();
+  q.set("status", opts.status ?? "A");
+  if (opts.pos) q.set("pos", opts.pos === "DEF" ? "DEF" : opts.pos);
+  if (opts.week !== undefined) q.set("stat1", `S_PW_${opts.week}`);
+  return `${leagueUrl(ref)}/players?${q.toString()}`;
+}
+
+export function addPlayerUrl(ref: YahooLeagueRef, apid: string, dpid?: string): string {
+  return `${leagueUrl(ref)}/${ref.team}/addplayer?apid=${encodeURIComponent(apid)}${dpid ? `&dpid=${encodeURIComponent(dpid)}` : ""}`;
+}
+
+export function dropPlayerUrl(ref: YahooLeagueRef, dpid?: string): string {
+  return `${leagueUrl(ref)}/${ref.team}/dropplayer${dpid ? `?dpid=${encodeURIComponent(dpid)}` : ""}`;
+}

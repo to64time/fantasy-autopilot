@@ -18,6 +18,8 @@ export interface RenderOptions {
   crumb?: string;
   /** Leave the edit form out entirely. */
   noForm?: boolean;
+  /** Player keys shown in a "Pending Transactions" block (waiver claims waiting). */
+  pendingClaims?: readonly string[];
 }
 
 function esc(s: string): string {
@@ -62,7 +64,79 @@ ${tables.join("\n")}
   return `<!doctype html><html><head><title>HypeSeason - Yahoo Fantasy Football</title></head><body>
 <div id="team-nav"><select name="week">${[week - 1, week, week + 1].map((w) => `<option value="${w}"${w === week ? " selected" : ""}>Week ${w}</option>`).join("")}</select></div>
 ${form}
+${opts.pendingClaims?.length ? `<div id="pendingtransactions"><h3>Pending Transactions</h3><ul>${opts.pendingClaims.map((k) => (k.startsWith("DEF:") ? `<li>Waiver claim: <a href="https://sports.yahoo.com/nfl/teams/${esc(k.slice(4).toLowerCase())}/">${esc(k.slice(4))}</a></li>` : `<li>Waiver claim: <a href="https://sports.yahoo.com/nfl/players/${esc(k)}">Player ${esc(k)}</a></li>`)).join("")}</ul></div>` : ""}
 </body></html>`;
+}
+
+export interface FreeAgentRow {
+  yahooId: string;
+  name: string;
+  team: string;
+  position: string;
+  /** "FA", "W" (optionally with a note, "W (Wed)"), or an owning team's label. */
+  availability: string;
+  status?: string;
+  projected?: number;
+  /** Render the row's add action as the team page does for a JS button (href ending in "#"). */
+  jsAdd?: boolean;
+}
+
+/** The available-players list (/f1/<league>/players?status=A&pos=...), Yahoo-shaped. */
+export function renderPlayersPage(rows: FreeAgentRow[], league = "751011", team = 6): string {
+  const body = rows
+    .map((r) => {
+      const isDef = r.yahooId.startsWith("DEF:");
+      const link = isDef
+        ? `<a class="Nowrap name F-link" href="https://sports.yahoo.com/nfl/teams/${r.name.toLowerCase()}/">${esc(r.name)}</a><span class="Fz-xxs">${LABEL[r.team] ?? r.team} - DEF</span>`
+        : `<a class="Nowrap name F-link" href="https://sports.yahoo.com/nfl/players/${r.yahooId}">${esc(r.name)}</a><span class="Fz-xxs">${LABEL[r.team] ?? r.team} - ${r.position}</span>`;
+      const status = r.status ? `<span class="ysf-player-status F-injury Fz-xxs">${r.status}</span>` : "";
+      const apid = isDef ? `1000${(r.team.charCodeAt(0) % 9) + 1}` : r.yahooId;
+      const add = r.jsAdd
+        ? `<a title="Add Player" href="https://football.fantasysports.yahoo.com/f1/${league}/${team}#" class="F-icon">Add</a>`
+        : `<a title="Add Player" href="/f1/${league}/${team}/addplayer?apid=${apid}" class="F-icon">Add</a>`;
+      const avail = /^(FA|W\b)/.test(r.availability) ? esc(r.availability) : `<a href="https://football.fantasysports.yahoo.com/f1/${league}/3">${esc(r.availability)}</a>`;
+      return `<tr><td class="player"><div class="ysf-player-name">${link} ${status}</div><div class="ysf-player-detail"><span class="ysf-game-status"><a href="#">Sun 1:25 pm vs&nbsp;</a><a href="#">Opp</a></span></div></td><td>${add}</td><td>${avail}</td><td>9</td><td class="Ta-end">–</td><td class="Ta-end">${r.projected === undefined ? "–" : r.projected.toFixed(2)}</td><td>12%</td></tr>`;
+    })
+    .join("\n");
+  return `<!doctype html><html><head><title>Players - HypeSeason - Yahoo Fantasy Football</title></head><body>
+<table id="statTable0" class="Table"><thead><tr><th colspan="3">Offense</th><th colspan="2">Fantasy</th><th colspan="2">Season</th></tr>
+<tr><th>Offense</th><th>Action</th><th>Owner</th><th>Bye</th><th>Fan Pts</th><th>Proj Pts</th><th>% Rost</th></tr></thead>
+<tbody>
+${body}
+</tbody></table></body></html>`;
+}
+
+export interface ConfirmOptions {
+  league?: string;
+  team?: number;
+  crumb?: string;
+  /** The player being added (apid hidden field). */
+  apid?: string;
+  /** Players the page offers to drop, as radios; `preselected` marks one checked. */
+  dropChoices?: Array<{ yahooId: string; name: string }>;
+  preselected?: string;
+  /** Carry the drop as a hidden dpid field instead of radios (the add?apid=&dpid= shape). */
+  dpid?: string;
+  /** Leave the form out (a "transaction not allowed" page). */
+  noForm?: boolean;
+}
+
+/** The add/drop confirmation page (behind .../addplayer?apid=... or .../dropplayer). */
+export function renderConfirmPage(opts: ConfirmOptions = {}): string {
+  const league = opts.league ?? "751011", team = opts.team ?? 6;
+  if (opts.noForm) return `<!doctype html><html><body><div class="Alert">This player cannot be added right now.</div></body></html>`;
+  const radios = (opts.dropChoices ?? [])
+    .map((d) => `<tr><td><input type="radio" name="dpid" value="${d.yahooId}"${opts.preselected === d.yahooId ? " checked" : ""}></td><td><a href="https://sports.yahoo.com/nfl/players/${d.yahooId}">${esc(d.name)}</a></td></tr>`)
+    .join("\n");
+  return `<!doctype html><html><head><title>Add Player - Yahoo Fantasy Football</title></head><body>
+<form action="/f1/${league}/${team}/addplayer" method="post" id="addplayer-form">
+<input type="hidden" name="crumb" value="${opts.crumb ?? "crumb-abc"}">
+<input type="hidden" name="stage" value="2">
+${opts.apid ? `<input type="hidden" name="apid" value="${opts.apid}">` : ""}
+${opts.dpid ? `<input type="hidden" name="dpid" value="${opts.dpid}">` : ""}
+${radios ? `<table id="dropTable"><thead><tr><th>Drop</th><th>Player</th></tr></thead><tbody>${radios}</tbody></table>` : ""}
+<input type="submit" name="submit" value="Continue" class="Btn">
+</form></body></html>`;
 }
 
 function isKicker(r: ScrapeRow, index: PlayerIndex): boolean {
