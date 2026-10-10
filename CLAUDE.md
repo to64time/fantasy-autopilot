@@ -19,6 +19,14 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   Irreversible cap moves (renounce, releases with dead cap, extensions) always need Kyle's approval.
 - Out of scope: the Shivnen Invitational (Sleeper).
 
+## Where sessions run
+- Start every Fantasy Autopilot session from **this repo** (`to64time/fantasy-autopilot`): the desktop app or web session
+  opened on this repo, or `claude remote-control` run in this repo's folder. Never start one from another repo: a session
+  that opens in another checkout has the wrong working directory and branch, and nothing in this plan applies there.
+  Kyle's other projects are unrelated to this one and are never read, mentioned or built on here.
+- Anything that needs Kyle's signed-in browser, secrets or platform consoles (Yahoo reads/writes, SETUP.md §1-4,
+  `apps/pc-executor`) needs a session on Kyle's machine, not a cloud container.
+
 ## Hard rules
 1. **$0 per month.** Free plans only (Trigger.dev free, Vercel Hobby, Supabase free, GitHub Actions, ntfy, Slack app).
    Never add a paid service, API key or upgrade without Kyle's explicit OK. No paid LLM API: rulebooks are read in

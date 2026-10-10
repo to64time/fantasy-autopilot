@@ -4,6 +4,12 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2i — Saturday Oct 10, 2026 (late) — sessions start from this repo only
+- Two cloud sessions had been started from an unrelated repo and opened in its checkout. CLAUDE.md now has a "Where
+  sessions run" section: start every session from this repo (or `claude remote-control` in its folder), never from
+  another one; Kyle's other projects are never read or mentioned here. No code changed. Next steps are unchanged:
+  Session 2h's list, all on Kyle's machine.
+
 ## Session 2h — Saturday Oct 10, 2026 (late) — accounts not created (cloud session again), PC executor made runnable
 - The brief was SETUP.md §1-4 (Supabase, Trigger.dev, Vercel, ntfy) through Claude in Chrome, then `pc-executor login` and
   `read --week 6`. **Not done:** this was a cloud session with no Claude in Chrome, Remote Control or connector link, so no
