@@ -4,7 +4,7 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
-import { describePlan, planWeek, type LiveFit } from "../src/index";
+import { describeOffer, describePlan, gradeOffer, planWeek, tradeContext, tradeIdeas, type LiveFit } from "../src/index";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -113,5 +113,39 @@ describe("planWeek", () => {
     expect(later.forecasts.rb1!.locked).toBe(false);
     const slot = Object.fromEntries(later.lineup.map((a) => [a.playerId, a.slot]));
     expect(slot.qb1).toBe("QB");
+  });
+});
+
+describe("trades", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  it("values every roster through the last regular-season week, with this week's bye at zero and the schedule's unknown weeks as game weeks", () => {
+    const ctx = tradeContext({ ...base, now });
+    expect(ctx.weeks).toEqual([6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    const cin = ctx.players.get(6)!.find((p) => p.id === "DEF:CIN")!;
+    expect(cin.weekly[0]).toBe(0);
+    expect(cin.weekly[1]).toBeGreaterThan(0);
+    const allen = ctx.players.get(6)!.find((p) => p.id === "qb1")!;
+    expect(allen.weekly.every((v) => v > 0)).toBe(true);
+    expect(tradeContext({ ...base, now }, { throughWeek: 17 }).weeks).toHaveLength(12);
+  });
+  it("grades an offer with names on both sides and refuses to give a protected player", () => {
+    const g = gradeOffer({ ...base, now }, { team: 4, give: ["wr2"], get: ["owr1"] });
+    expect(g.giveNames).toEqual(["Garrett Wilson"]);
+    expect(g.getNames).toEqual(["Tyreek Hill"]);
+    expect(g.grade.mine.delta).toBeGreaterThan(0);
+    expect(describeOffer(g)).toMatch(/Trade with team 4: give Garrett Wilson; get Tyreek Hill/);
+    const blocked = gradeOffer({ ...base, now, preferences: { protectedPlayerIds: ["wr2"] } }, { team: 4, give: ["wr2"], get: ["owr1"] });
+    expect(blocked.grade.verdict).toBe("reject");
+    expect(blocked.grade.issues[0]).toMatch(/Garrett Wilson is protected/);
+    expect(gradeOffer({ ...base, now }, { team: 9, give: ["wr2"], get: ["x"] }).grade.issues).toContain("team 9 has no imported roster");
+  });
+  it("lists one-for-one ideas against every other roster that clear the bar for me and do not hurt them", () => {
+    const r = tradeIdeas({ ...base, now }, { limit: 5 });
+    expect(r.weeks[0]).toBe(6);
+    for (const i of r.ideas) {
+      expect(i.team).toBe(4);
+      expect(i.grade.mine.perWeek).toBeGreaterThanOrEqual(1.5);
+      expect(i.grade.theirs.perWeek).toBeGreaterThanOrEqual(0);
+    }
   });
 });

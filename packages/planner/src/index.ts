@@ -57,6 +57,8 @@ export interface PlayerForecast {
   meanIfPlays: number;
   sdIfPlays: number;
   expected: number;
+  /** The mean when he plays, before this week's bye zeroes it: what a future week is worth. */
+  baseMean: number;
   parts: { rank?: number; usage?: number; market: number };
   ecrProjected?: number;
 }
@@ -81,7 +83,24 @@ export interface Plan {
   notes: string[];
 }
 
+/** The forecasting machinery a plan is built on, shared with the trade grader. */
+export interface Forecaster {
+  forecasts: Record<string, PlayerForecast>;
+  forecastOne: (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }) => PlayerForecast;
+  ecrById: Map<string, EcrRow>;
+  notes: string[];
+  season: number;
+  week: number;
+}
+
 export function planWeek(input: PlanInput): Plan {
+  const { ruleset, fit, index, period, now } = input;
+  const fc = makeForecaster(input);
+  const { forecasts, forecastOne, ecrById, notes, season, week } = fc;
+  return finishPlan(input, fc, { ruleset, fit, index, period, now, forecasts, forecastOne, ecrById, notes, season, week });
+}
+
+export function makeForecaster(input: PlanInput): Forecaster {
   const { ruleset, fit, index, period, now } = input;
   const notes: string[] = [];
   const season = period.season;
@@ -131,13 +150,17 @@ export function planWeek(input: PlanInput): Plan {
     const out: PlayerForecast = {
       id: p.id, name: p.name, position: p.position, team, rank: ecr?.ecr, status, onBye, kickoff,
       locked: !!kickoff && kickoff.getTime() <= now.getTime(),
-      pPlay, meanIfPlays: onBye ? 0 : meanIfPlays, sdIfPlays: onBye ? 0 : fc.sdIfPlays, expected: onBye ? 0 : meanIfPlays * pPlay,
+      pPlay, meanIfPlays: onBye ? 0 : meanIfPlays, sdIfPlays: onBye ? 0 : fc.sdIfPlays, expected: onBye ? 0 : meanIfPlays * pPlay, baseMean: meanIfPlays,
       parts: fc.parts, ecrProjected: ecr?.projectedPoints,
     };
     forecasts[p.id] = out;
     return out;
   };
+  return { forecasts, forecastOne, ecrById, notes, season, week };
+}
 
+function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; fit: LiveFit; index: PlayerIndex; period: Period; now: Date } & Forecaster): Plan {
+  const { ruleset, fit, index, period, now, forecasts, forecastOne, ecrById, notes, week } = ctx;
   const mine = input.rosters.get(input.myTeam) ?? [];
   if (!mine.length) throw new Error(`No roster for team ${input.myTeam}`);
   const previousLineup: SlotAssignment[] = mine.map((p) => ({ slot: p.slot, playerId: p.id }));
@@ -286,3 +309,4 @@ export function describePlan(plan: Plan): string {
 }
 export * from "./record";
 export * from "./grade";
+export * from "./trades";

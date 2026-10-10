@@ -1,0 +1,53 @@
+/**
+ * Trade grading from local files (same inputs as plan:week). Nothing is sent anywhere.
+ *   pnpm trade grade --week 6 --team 3 --give "Jacoby Brissett" --get "Some Receiver"
+ *   pnpm trade ideas --week 6 [--limit 10] [--through 17]
+ * Names are matched on the imported rosters (case-insensitive) or given as canonical ids.
+ */
+import { parseArgs } from "node:util";
+import { describeOffer, gradeOffer, tradeIdeas } from "@fa/planner";
+import { localPlanInput, resolveNames } from "./lib/local-plan-input";
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    week: { type: "string" },
+    season: { type: "string", default: "2026" },
+    roster: { type: "string", default: "fixtures/hypeseason/scrape-2026-w05.txt" },
+    raw: { type: "string", default: "./data/raw" },
+    now: { type: "string" },
+    team: { type: "string" },
+    me: { type: "string", default: "6" },
+    give: { type: "string" },
+    get: { type: "string" },
+    through: { type: "string" },
+    limit: { type: "string", default: "10" },
+    json: { type: "boolean", default: false },
+  },
+});
+const cmd = positionals[0];
+const week = Number(values.week);
+if (!week || (cmd !== "grade" && cmd !== "ideas")) throw new Error("usage: pnpm trade grade|ideas --week N ...");
+const input = localPlanInput({ season: Number(values.season), week, roster: values.roster!, raw: values.raw!, team: Number(values.me), now: values.now ? new Date(values.now) : undefined });
+const throughWeek = values.through ? Number(values.through) : undefined;
+if (cmd === "grade") {
+  const team = Number(values.team);
+  if (!team) throw new Error("--team is required");
+  const theirs = input.rosters.get(team) ?? [];
+  const mine = input.rosters.get(input.myTeam) ?? [];
+  const g = gradeOffer(input, { team, give: resolveNames(values.give, mine), get: resolveNames(values.get, theirs) }, { throughWeek });
+  if (values.json) console.log(JSON.stringify(g, null, 1));
+  else {
+    console.log(describeOffer(g));
+    for (const n of g.notes) console.log(`  ${n}`);
+  }
+} else {
+  const r = tradeIdeas(input, { throughWeek, limit: Number(values.limit) });
+  if (values.json) console.log(JSON.stringify(r, null, 1));
+  else {
+    console.log(`Trade ideas, weeks ${r.weeks[0]}-${r.weeks[r.weeks.length - 1]} (one-for-one, helps me by 1.5+/week, does not hurt them):`);
+    for (const i of r.ideas) console.log(`  team ${i.team}: give ${i.giveNames.join(", ")} for ${i.getNames.join(", ")}  me ${i.grade.mine.perWeek >= 0 ? "+" : ""}${i.grade.mine.perWeek.toFixed(1)}/wk, them ${i.grade.theirs.perWeek >= 0 ? "+" : ""}${i.grade.theirs.perWeek.toFixed(1)}/wk`);
+    if (!r.ideas.length) console.log("  none clear the bar");
+    for (const n of r.notes) console.log(`  ${n}`);
+  }
+}

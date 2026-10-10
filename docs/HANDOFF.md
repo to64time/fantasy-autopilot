@@ -33,9 +33,22 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   `applyPreferences`; re-running the seed refreshes them). The planner skips pickup suggestions at hidden positions and
   never proposes dropping a protected player (a note says so); the worker passes the settings in, `pnpm plan:week` reads
   leagues.json. The executor already refused protected drops. 3 new tests.
+- Trade grading built (the third item). `@fa/decisions` `gradeTrade`: a roster's season value = its best legal lineup's
+  total in each remaining week, summed; an offer's grade = the change for each side; verdict `reject` when I lose 2+
+  pts/week (Kyle's "auto-reject clearly losing offers") or the offer touches a protected player or leaves a starter slot
+  empty, `accept` (recommend; Kyle still approves the send) at +1.5/week, else `consider`; flags a lopsided offer (other
+  side loses 2+/week: unlikely to pass the league vote) and roster-limit overflows. `proposeTrades`: one-for-one ideas
+  that clear the bar for me and do not hurt them, best first. `@fa/planner` `tradeContext` / `gradeOffer` / `tradeIdeas`
+  build the weekly values from the forecaster (`makeForecaster` split out of `planWeek`; `PlayerForecast.baseMean` keeps
+  the pre-bye mean for future weeks): this week's forecast carried forward through week 14 (byes from the schedule,
+  healthy play rate after this week; `--through 17` to value the playoffs). `pnpm trade grade --week 6 --team 3 --give
+  "Name" --get "Name"` and `pnpm trade ideas --week 6` run from local files (`tools/lib/local-plan-input.ts`, shared with
+  `plan:week`, which no longer reads `../atmfl/…/schedule.json`). Nothing reads Yahoo's trade pages yet, so incoming
+  offers are graded by hand through the tool; `trade_respond` / `trade_propose` stay non-executable. 8 new tests.
 - Next steps: Session 2h's machine list, plus the three captures above whenever Kyle is on the Players tab (read-only,
-  no final button pressed), plus copying ATMFL's declined/pending trades into `leagues.json`. Then: trade grading,
-  Sleeper projections once the network allows.
+  no final button pressed), plus copying ATMFL's declined/pending trades into `leagues.json`. Then: Yahoo trade pages
+  (incoming offers → graded alert; a captured "Propose Trade" page), Sleeper projections once the network allows, and a
+  rest-of-season forecast so trade values stop being this week carried forward.
 
 ## Session 2h — Saturday Oct 10, 2026 (late) — accounts not created (cloud session again), PC executor made runnable
 - The brief was SETUP.md §1-4 (Supabase, Trigger.dev, Vercel, ntfy) through Claude in Chrome, then `pc-executor login` and

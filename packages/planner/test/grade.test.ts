@@ -6,7 +6,7 @@ import { describeGrade, gradePlan, type Plan } from "../src/index";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hypeseason/ruleset.v1.json", import.meta.url), "utf8")));
 const fc = (id: string, name: string, position: "QB" | "RB" | "WR" | "TE" | "K" | "DEF", expected: number) => ({
-  id, name, position, status: "" as const, onBye: false, locked: false, pPlay: 1, meanIfPlays: expected, sdIfPlays: 5, expected, parts: { market: 1 },
+  id, name, position, status: "" as const, onBye: false, locked: false, pPlay: 1, meanIfPlays: expected, sdIfPlays: 5, expected, baseMean: expected, parts: { market: 1 },
 });
 const plan: Plan = {
   leagueId: "hypeseason", period: { season: 2026, week: 6 }, periodKey: "2026-w06", modelVersion: "v1", seed: 1, generatedAt: "2026-10-18T15:00:00Z",

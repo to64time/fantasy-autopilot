@@ -67,12 +67,17 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   weekly ECR (current + 2021-2024 history), Sleeper projections and The Odds API, and `saveSnapshot`. Offline fixtures in
   `fixtures/ingest/`. Sleeper and The Odds API are blocked from the cloud sandbox: verify those two from Trigger.dev.
 - `packages/models` — NFL forecast v1 (`docs/MODEL.md` has the evidence): box-score facts, usage projection, rank curve,
-  calibration, tiered play rates, `forecastPlayer`. `packages/decisions` — lineup optimizer (`optimizeLineup`).
+  calibration, tiered play rates, `forecastPlayer`. `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
+  streaming, late-scratch swaps, trade grading (`gradeTrade`: each side's best-lineup value over the remaining weeks;
+  verdict accept / consider / reject, clearly losing offers rejected, protected players never offered; `proposeTrades`:
+  one-for-one ideas that help me and do not hurt them).
 - `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline; raw inputs in `data/raw/`
   (see `docs/MODEL.md` for the download list). Any model change must be re-run here before it ships.
 - `packages/planner` — `planWeek` (forecasts, optimized lineup under locks, 10k-draw simulation, win probability, K/DEF
-  streaming, late-scratch swaps, intents) and `recordPlan` (observation log into the ledger). `pnpm plan:week --week N`
-  dry-runs from local files; `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
+  streaming, late-scratch swaps, intents), `recordPlan` (observation log into the ledger), `gradeOffer` / `tradeIdeas`
+  (trade values = this week's forecast carried forward through the last regular-season week, byes from the schedule).
+  `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas --week N` grades an offer or lists
+  proposals (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.
 - `apps/worker` — Trigger.dev jobs (`daily-planner`, `plan-and-alert`); `apps/web` — Next.js site (login, pages, approval
   links, Slack endpoint). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
