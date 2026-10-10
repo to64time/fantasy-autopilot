@@ -55,9 +55,13 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - 3 new tests: 206 total.
 - Still open: ATMFL's declined/pending lists are empty in `leagues.json` until Kyle copies them from
   `data/yahoo/league.json` on his machine; the notes there are names, which `matchesNote` accepts as they are.
+- **Deferred by Kyle (Oct 10, night): allowing `api.sleeper.app` in the cloud environment.** A session cannot change
+  it. When he wants Sleeper projections built from the cloud: session title bar → cloud environment menu → Edit →
+  Network access → add `api.sleeper.app` under Allowed domains (keep "Allow package managers" ticked) → save; then a
+  session verifies the Sleeper source and builds on it. Docs: https://code.claude.com/docs/en/cloud-environments#network-access
 - Next steps: Session 2h's machine list unchanged (SETUP §1-4, `login`, `read --week 6`); the three Players-tab
   captures and the three trade captures; the trade lists into `leagues.json`; then Sleeper projections once the
-  network allows, and the injury-persistence deep dive for rest-of-season values.
+  network allows (note above), and the injury-persistence deep dive for rest-of-season values.
 
 ## Session 2i — Saturday Oct 10, 2026 (late) — sessions start from this repo only; add/drop and waiver claims built
 - Two cloud sessions had been started from an unrelated repo and opened in its checkout. CLAUDE.md now has a "Where
