@@ -34,11 +34,15 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality.
 - `packages/scoring` — exact points scoring for any ruleset, with a per-rule breakdown.
 - `packages/data-nflverse` — nflverse box-score rows → canonical stat lines (player, team defense).
+- `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), action ledger (`src/ledger.ts`: idempotent
+  `recordIntent`, guarded `transition`, pauses), PGlite in-memory db for tests, postgres-js for Supabase.
 - `leagues/hypeseason/ruleset.v1.json` — HypeSeason's rules, each citing its source.
 - `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).
 
 ## Commands
 - `pnpm install` · `pnpm typecheck` · `pnpm test` · `pnpm check` (both)
+- Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
+  Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration.
 - Rebuild the golden fixture: download nflverse `stats_player_week_2026.csv`, `stats_team_week_2026.csv`, `games.csv`
   and DynastyProcess `db_playerids.csv` into `data/raw/` (gitignored), clone `to64time/atmfl` next to this repo, then
   `pnpm golden:build --atmfl ../atmfl --nflverse ./data/raw`.
@@ -51,3 +55,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - Tests next to each package in `test/`; property tests with fast-check for legality code.
 - At the end of each work session, update `docs/HANDOFF.md` (what was done, state, next steps). Kyle starts new chats often.
 - Ask Kyle decisions as multiple-choice questions; he prefers that.
+- Update `docs/HANDOFF.md` and commit at every milestone during a session, not only at the end, so a new chat can take over
+  from the last commit at any time.
+- Models (Kyle, Oct 10): every forecast layer gets a proper deep dive (sources, evidence, backtests against the baselines)
+  before it ships. No model change is promoted without beating the current version on the backtest.

@@ -4,6 +4,70 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2 — Saturday Oct 10, 2026 (Phase 0: database + action ledger)
+
+### What was done
+- Confirmed the first CI run on GitHub passed (run 1, commit a67bbe4).
+- Kyle's decisions this session:
+  - Manual overrides are **detected automatically**: any roster change the ledger didn't make is Kyle's and is recorded as a
+    `manual_overrides` row (`kind = detected`) for that period; explicit locks from the app use `kind = explicit`.
+  - Models: do deep dives per forecast layer before shipping; the best model we can build from free data, proven by backtests.
+  - Commits go straight to `main` (CI on push).
+- **`packages/db`** (`@fa/db`), tested on PGlite (19 tests; 51 in the repo):
+  - Drizzle schema: `leagues`, `documents`, `ruleset_versions`, `snapshots` (point-in-time inputs), `actions` (ledger),
+    `action_events` (append-only history), `exceptions`, `pauses`, `manual_overrides`. Enums come from `@fa/core`'s
+    `ACTION_TYPES`, `ACTION_STATUSES`, `AUTOMATION_LEVELS`.
+  - `actions.idempotency_key` is UNIQUE; `recordIntent` inserts with ON CONFLICT DO NOTHING and returns the existing row
+    on a duplicate (`created: false`). Ten concurrent inserts of one move yield one row.
+  - `transition({actionId, from, to})` refuses anything outside `ACTION_TRANSITIONS` before touching the db, then runs
+    `UPDATE … WHERE status = from`. Racing callers get one winner; losers see `status-mismatch` with the current status.
+    Every change appends an `action_events` row in the same transaction.
+  - Postgres triggers (migration `0001`): `action_events` refuses UPDATE/DELETE; `actions` refuses DELETE and any rewrite
+    of id, league, period, type, idempotency key, payload or created_at (status, explanation, platform_ref may change).
+  - `pauses`: global (no league), league, or league + action type (a CHECK constraint forbids an action-type pause with
+    no league). `isPaused(db, leagueId, type)` checks all three scopes.
+  - `openMemoryDb()` = PGlite + migrations, for tests and local runs; `openPostgres(url)` + `migratePostgresDb` for Supabase.
+
+### Current state
+- Phase 0: scoring ✅, ruleset format ✅, legality checks ✅, CI ✅ (green on GitHub), database + ledger ✅.
+- Not started: FODS site survey (needs Kyle signed in to the desktop app's built-in browser), hosting accounts.
+
+### Next steps (in order)
+1. **FODS site survey** → `docs/fods-survey.md`, then draft `leagues/hawks/ruleset.v1.json` from the CBA (see session 1, step 3).
+   If Kyle isn't signed in yet, skip to step 2 and come back.
+2. **Phase 1 — NFL Release 1** (Week 6 observation Oct 15–19; live alerts Week 7, Thu Oct 22). Suggested order:
+   a. `packages/connectors/manual`: parse a pasted Yahoo "My Team" page (and ATMFL's scrape format) into a roster snapshot.
+   b. Data ingest jobs → `snapshots`: nflverse (stats, injuries, depth charts, schedule with lines), ffopportunity, Sleeper
+      projections, FantasyPros consensus (DynastyProcess CSV), The Odds API (free key; Kyle creates it).
+   c. **Forecast v1 — deep dive first.** Before coding each layer, write up the evidence and the design in `docs/MODEL.md`:
+      source averaging (the 11-season study), usage layer, market layer, calibration slopes, uncertainty by position,
+      availability from status/practice. Then build it with a point-in-time backtest (2021–2025 nflverse) against the
+      baselines (single source, consensus-rank lineup). Ship only if lineup regret ≤ the consensus baseline.
+   d. Exact-scoring simulation (seeded, 10k draws) + flex-aware lineup optimizer, `validateLineup` as the final gate.
+   e. Alerts (ntfy topic with signed one-time approve links, Slack app), Trigger.dev jobs (daily planner, T−90, windows).
+   f. Minimal Next.js dashboard: Home, Team, Matchup, Activity, System.
+3. **Accounts Kyle creates** (free, confirm no card needed): Supabase, Trigger.dev, Vercel, Slack app, ntfy app, The Odds API key.
+
+### Paste this into a new chat to continue
+Continue building Fantasy Autopilot in to64time/fantasy-autopilot. Read CLAUDE.md and docs/HANDOFF.md first, then do the
+next step in the handoff. Keep everything $0, ask me decisions as multiple-choice questions, commit to main at each
+milestone, and update docs/HANDOFF.md when you finish.
+
+### Open questions for Kyle
+- [ ] What counts as a "valuable player" whose drop needs approval?
+- [ ] Should the FODS commissioner be told about, or asked to approve, browser automation?
+- [ ] NBA data sources (NBA.com terms conflict) — decide at the start of the NBA phase.
+- [ ] HypeSeason roster lock timing: confirm Yahoo's default per-player game-time lock on the settings page.
+
+### Gotchas learned
+- Drizzle wraps Postgres errors as "Failed query: …"; the real message (trigger text, constraint name) is in `error.cause`.
+- drizzle-kit can't express triggers; use `drizzle-kit generate --custom` and write the SQL by hand with
+  `--> statement-breakpoint` between statements.
+- PGlite is single-connection, so "concurrent" tests serialize; the `UPDATE … WHERE status = expected` guard is what
+  guarantees one winner on real Postgres too.
+
+---
+
 ## Session 1 — Saturday Oct 10, 2026 (planning + Phase 0 start)
 
 ### What was done

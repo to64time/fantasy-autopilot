@@ -1,0 +1,225 @@
+import { ACTION_STATUSES, ACTION_TRANSITIONS, type ActionStatus } from "@fa/core";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  type Db,
+  actionEvents,
+  actions,
+  clearPause,
+  history,
+  isPaused,
+  leagues,
+  manualOverrides,
+  openActions,
+  openMemoryDb,
+  pause,
+  pauses,
+  recordIntent,
+  transition,
+} from "../src/index";
+
+let db: Db;
+let close: () => Promise<void>;
+
+/** Drizzle wraps database errors as "Failed query"; the Postgres message is in `cause`. */
+async function expectDbError(p: Promise<unknown>, pattern: RegExp): Promise<void> {
+  let err: unknown;
+  try {
+    await p;
+  } catch (e) {
+    err = e;
+  }
+  expect(err, "expected the database to refuse this").toBeDefined();
+  const msg = `${(err as Error).message} ${((err as Error).cause as Error | undefined)?.message ?? ""}`;
+  expect(msg).toMatch(pattern);
+}
+
+beforeAll(async () => {
+  ({ db, close } = await openMemoryDb());
+  await db.insert(leagues).values({
+    id: "hypeseason",
+    name: "HypeSeason",
+    sport: "nfl",
+    platform: "yahoo",
+    platformLeagueId: "751011",
+    platformTeamId: "6",
+  });
+});
+afterAll(async () => close());
+
+const week6 = { season: 2026, week: 6 };
+const lineup = { assignments: [{ slot: "QB", playerId: "p1" }, { slot: "RB", playerId: "p2" }] };
+
+describe("recordIntent", () => {
+  it("records a move once and returns the existing row on a duplicate", async () => {
+    const a = await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "set_lineup", payload: lineup, actor: "planner" });
+    const b = await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "set_lineup", payload: lineup, actor: "planner" });
+    expect(a.created).toBe(true);
+    expect(b.created).toBe(false);
+    expect(b.action.id).toBe(a.action.id);
+    const rows = await db.select().from(actions);
+    expect(rows.filter((r) => r.idempotencyKey === a.action.idempotencyKey)).toHaveLength(1);
+    expect(await history(db, a.action.id)).toHaveLength(1);
+  });
+
+  it("treats the same contents with keys in a different order as the same move", async () => {
+    const p1 = { assignments: [{ slot: "WR", playerId: "p3" }], note: "x" };
+    const p2 = { note: "x", assignments: [{ playerId: "p3", slot: "WR" }] };
+    const a = await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "set_lineup", payload: p1, actor: "planner" });
+    const b = await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "set_lineup", payload: p2, actor: "planner" });
+    expect(b.created).toBe(false);
+    expect(b.action.id).toBe(a.action.id);
+  });
+
+  it("a different period or type is a different move", async () => {
+    const a = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 7 }, type: "set_lineup", payload: lineup, actor: "planner" });
+    expect(a.created).toBe(true);
+  });
+
+  it("many concurrent inserts of the same move yield one row", async () => {
+    const payload = { add: "p9", drop: "p8" };
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        recordIntent(db, { leagueId: "hypeseason", period: week6, type: "add_drop", payload, actor: "planner" }),
+      ),
+    );
+    expect(results.filter((r) => r.created)).toHaveLength(1);
+    expect(new Set(results.map((r) => r.action.id)).size).toBe(1);
+  });
+});
+
+describe("transition", () => {
+  async function fresh(payloadTag: string) {
+    const r = await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "add", payload: { add: payloadTag }, actor: "planner" });
+    return r.action;
+  }
+
+  it("follows the lifecycle and appends an event per step", async () => {
+    const a = await fresh("t1");
+    const s1 = await transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "executor:fods" });
+    expect(s1.ok).toBe(true);
+    const s2 = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "verifier", platformRef: "txn 123" });
+    expect(s2.ok && s2.action.status === "confirmed" && s2.action.platformRef === "txn 123").toBe(true);
+    const h = await history(db, a.id);
+    expect(h.map((e) => e.toStatus)).toEqual(["proposed", "submitted", "confirmed"]);
+  });
+
+  it("refuses an illegal transition without touching the database", async () => {
+    const a = await fresh("t2");
+    const r = await transition(db, { actionId: a.id, from: "proposed", to: "confirmed", actor: "x" });
+    expect(r).toEqual({ ok: false, reason: "illegal-transition", from: "proposed", to: "confirmed" });
+    expect(await history(db, a.id)).toHaveLength(1);
+  });
+
+  it("every transition not in ACTION_TRANSITIONS is refused", async () => {
+    const a = await fresh("t3");
+    for (const from of ACTION_STATUSES) {
+      for (const to of ACTION_STATUSES) {
+        if (ACTION_TRANSITIONS[from].includes(to)) continue;
+        const r = await transition(db, { actionId: a.id, from, to, actor: "x" });
+        expect(r.ok).toBe(false);
+        if (r.ok === false) expect(r.reason).toBe("illegal-transition");
+      }
+    }
+  });
+
+  it("terminal statuses never move", async () => {
+    for (const s of ["confirmed", "failed", "expired", "cancelled"] as ActionStatus[]) {
+      expect(ACTION_TRANSITIONS[s]).toEqual([]);
+    }
+  });
+
+  it("two racing transitions from the same status produce one winner", async () => {
+    const a = await fresh("t4");
+    const results = await Promise.all([
+      transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "executor-a" }),
+      transition(db, { actionId: a.id, from: "proposed", to: "cancelled", actor: "kyle" }),
+      transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "executor-b" }),
+    ]);
+    const winners = results.filter((r) => r.ok);
+    expect(winners).toHaveLength(1);
+    const losers = results.filter((r) => !r.ok);
+    for (const l of losers) expect(l.ok === false && l.reason === "status-mismatch").toBe(true);
+    const h = await history(db, a.id);
+    expect(h).toHaveLength(2);
+  });
+
+  it("the same job delivered twice submits once", async () => {
+    const a = await fresh("t5");
+    const first = await transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "executor" });
+    const again = await transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "executor" });
+    expect(first.ok).toBe(true);
+    expect(again.ok === false && again.reason === "status-mismatch" && again.current === "submitted").toBe(true);
+  });
+
+  it("reports not-found for an unknown action", async () => {
+    const r = await transition(db, { actionId: "nope", from: "proposed", to: "submitted", actor: "x" });
+    expect(r).toEqual({ ok: false, reason: "not-found" });
+  });
+
+  it("an expired approval cannot be submitted", async () => {
+    const a = await fresh("t6");
+    await transition(db, { actionId: a.id, from: "proposed", to: "awaiting_approval", actor: "policy" });
+    await transition(db, { actionId: a.id, from: "awaiting_approval", to: "expired", actor: "clock" });
+    const late = await transition(db, { actionId: a.id, from: "awaiting_approval", to: "submitted", actor: "kyle:ntfy" });
+    expect(late.ok).toBe(false);
+  });
+});
+
+describe("database guards", () => {
+  it("action_events cannot be updated or deleted", async () => {
+    const a = (await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "drop", payload: { drop: "g1" }, actor: "planner" })).action;
+    const [ev] = await history(db, a.id);
+    await expectDbError(db.update(actionEvents).set({ note: "edited" }).where(sql`id = ${ev!.id}`), /append-only/);
+    await expectDbError(db.delete(actionEvents).where(sql`id = ${ev!.id}`), /append-only/);
+  });
+
+  it("an action's payload and identity cannot be rewritten, and rows cannot be deleted", async () => {
+    const a = (await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "drop", payload: { drop: "g2" }, actor: "planner" })).action;
+    await expectDbError(db.update(actions).set({ payload: { drop: "someone-else" } }).where(sql`id = ${a.id}`), /immutable/);
+    await expectDbError(db.update(actions).set({ type: "add" }).where(sql`id = ${a.id}`), /immutable/);
+    await expectDbError(db.delete(actions).where(sql`id = ${a.id}`), /append-only/);
+  });
+
+  it("a raw duplicate insert is refused by the unique constraint", async () => {
+    const a = (await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "drop", payload: { drop: "g3" }, actor: "planner" })).action;
+    await expectDbError(db.insert(actions).values({ ...a, id: "another-id" }), /unique|duplicate/i);
+  });
+
+  it("an action-type pause must name a league", async () => {
+    await expectDbError(db.insert(pauses).values({ id: "bad", leagueId: null, actionType: "add", reason: "x", createdBy: "test" }), /pauses_scope/);
+  });
+
+  it("a detected override is recorded once per player and period", async () => {
+    const row = { id: "o1", leagueId: "hypeseason", periodKey: "2026-w06", kind: "detected" as const, playerId: "p7", slot: "BN" };
+    await db.insert(manualOverrides).values(row);
+    await expectDbError(db.insert(manualOverrides).values({ ...row, id: "o2" }), /unique|duplicate/i);
+  });
+});
+
+describe("pauses", () => {
+  it("global, league and action-type pauses each block the right scope", async () => {
+    expect(await isPaused(db, "hypeseason", "add")).toBe(false);
+    const g = await pause(db, { reason: "maintenance", createdBy: "kyle" });
+    expect(await isPaused(db, "hypeseason", "add")).toBe(true);
+    await clearPause(db, g);
+    expect(await isPaused(db, "hypeseason", "add")).toBe(false);
+
+    const t = await pause(db, { leagueId: "hypeseason", actionType: "trade_propose", reason: "deadline passed", createdBy: "planner" });
+    expect(await isPaused(db, "hypeseason", "trade_propose")).toBe(true);
+    expect(await isPaused(db, "hypeseason", "add")).toBe(false);
+    await clearPause(db, t);
+
+    const l = await pause(db, { leagueId: "hypeseason", reason: "observation week", createdBy: "kyle" });
+    expect(await isPaused(db, "hypeseason", "set_lineup")).toBe(true);
+    await clearPause(db, l);
+  });
+});
+
+describe("openActions", () => {
+  it("lists only non-terminal actions", async () => {
+    const open = await openActions(db, "hypeseason");
+    expect(open.every((a) => !["confirmed", "failed", "expired", "cancelled", "reported_done"].includes(a.status))).toBe(true);
+    expect(open.length).toBeGreaterThan(0);
+  });
+});

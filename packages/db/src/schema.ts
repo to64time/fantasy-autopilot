@@ -1,0 +1,258 @@
+/**
+ * Database schema (Postgres, via Drizzle). Supabase in production, PGlite in tests.
+ *
+ * The action ledger is the heart of it: `actions.idempotency_key` is UNIQUE, so the same move can
+ * never be recorded twice, and `action_events` is append-only (a trigger refuses UPDATE and DELETE),
+ * so the history of every move is permanent.
+ */
+import { ACTION_STATUSES, ACTION_TYPES, AUTOMATION_LEVELS } from "@fa/core";
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+export const sportEnum = pgEnum("sport", ["nfl", "nba"]);
+export const platformEnum = pgEnum("platform", ["yahoo", "fods", "manual"]);
+export const actionTypeEnum = pgEnum("action_type", ACTION_TYPES);
+export const actionStatusEnum = pgEnum("action_status", ACTION_STATUSES);
+export const automationLevelEnum = pgEnum("automation_level", AUTOMATION_LEVELS);
+export const rulesetStatusEnum = pgEnum("ruleset_status", ["draft", "accepted", "superseded"]);
+export const exceptionStatusEnum = pgEnum("exception_status", ["open", "resolved", "overridden"]);
+export const overrideKindEnum = pgEnum("override_kind", ["detected", "explicit"]);
+export const documentKindEnum = pgEnum("document_kind", [
+  "platform-settings",
+  "rulebook",
+  "cba",
+  "user-statement",
+  "derived-data",
+]);
+
+const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
+
+/** One fantasy team we manage. Adding a league is adding a row here plus a ruleset. */
+export const leagues = pgTable("leagues", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  sport: sportEnum("sport").notNull(),
+  platform: platformEnum("platform").notNull(),
+  /** The platform's own league id, e.g. Yahoo "751011". */
+  platformLeagueId: text("platform_league_id"),
+  /** Our team within the league, e.g. Yahoo team "6". */
+  platformTeamId: text("platform_team_id"),
+  timezone: text("timezone").notNull().default("America/Los_Angeles"),
+  /** Strategy and per-action automation levels; validated by application code. */
+  settings: jsonb("settings").$type<LeagueSettings>().notNull().default({}),
+  createdAt: createdAt(),
+});
+
+export interface LeagueSettings {
+  strategy?: "compete" | "rebuild";
+  automation?: Partial<Record<(typeof ACTION_TYPES)[number], (typeof AUTOMATION_LEVELS)[number]>>;
+  protectedPlayerIds?: string[];
+  approvalExpiryMinutes?: number;
+}
+
+/** Original rulebooks, CBAs and settings pages, kept unchanged. The file itself lives in Supabase storage. */
+export const documents = pgTable("documents", {
+  id: text("id").primaryKey(),
+  leagueId: text("league_id")
+    .notNull()
+    .references(() => leagues.id),
+  title: text("title").notNull(),
+  kind: documentKindEnum("kind").notNull(),
+  /** Path in file storage, or a URL for a captured page. */
+  storagePath: text("storage_path"),
+  sha256: text("sha256").notNull(),
+  capturedAt: timestamp("captured_at", { withTimezone: true, mode: "date" }).notNull(),
+  note: text("note"),
+  createdAt: createdAt(),
+});
+
+/** Every version of a league's ruleset. Versions never change in place; an amendment is a new row. */
+export const rulesetVersions = pgTable(
+  "ruleset_versions",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => leagues.id),
+    version: integer("version").notNull(),
+    status: rulesetStatusEnum("status").notNull(),
+    effectiveSeason: integer("effective_season").notNull(),
+    effectiveFromWeek: integer("effective_from_week"),
+    effectiveFromDate: text("effective_from_date"),
+    /** The full ruleset JSON, as validated by @fa/rules. */
+    ruleset: jsonb("ruleset").notNull(),
+    sha256: text("sha256").notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true, mode: "date" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("ruleset_versions_league_version").on(t.leagueId, t.version)],
+);
+
+/**
+ * Point-in-time copies of every input a decision can use: rosters, injuries, projections, lines.
+ * A backtest may only read snapshots fetched before the decision it re-creates.
+ */
+export const snapshots = pgTable(
+  "snapshots",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id").references(() => leagues.id),
+    /** Where it came from: "yahoo", "manual-import", "nflverse", "sleeper", "odds-api", "fods"... */
+    source: text("source").notNull(),
+    /** What it is: "roster", "injuries", "projections", "lines", "cap-sheet"... */
+    kind: text("kind").notNull(),
+    periodKey: text("period_key"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true, mode: "date" }).notNull(),
+    sha256: text("sha256").notNull(),
+    payload: jsonb("payload").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("snapshots_lookup").on(t.leagueId, t.kind, t.fetchedAt)],
+);
+
+/**
+ * The action ledger. One row per intended move. `idempotency_key` comes from @fa/core's
+ * idempotencyKey(league, period, type, payload) and is UNIQUE, so a duplicate insert is impossible.
+ */
+export const actions = pgTable(
+  "actions",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => leagues.id),
+    periodKey: text("period_key").notNull(),
+    type: actionTypeEnum("type").notNull(),
+    status: actionStatusEnum("status").notNull().default("proposed"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    /** The move itself, platform-neutral (e.g. the slot assignments, the add/drop pair). */
+    payload: jsonb("payload").notNull(),
+    /** Why: reasons, alternatives and numbers shown in Activity. */
+    explanation: jsonb("explanation"),
+    /** Replay inputs: snapshot ids, model version, ruleset version, seed. */
+    provenance: jsonb("provenance").$type<ActionProvenance>(),
+    /** Several moves planned together share a plan id ("drop A, claim B, start B"). */
+    planId: text("plan_id"),
+    /** After this time an unapproved move is never executed. */
+    approvalExpiresAt: timestamp("approval_expires_at", { withTimezone: true, mode: "date" }),
+    /** What the platform showed on re-read, when the move was confirmed. */
+    platformRef: text("platform_ref"),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("actions_idempotency_key").on(t.idempotencyKey),
+    index("actions_league_status").on(t.leagueId, t.status),
+    index("actions_league_period").on(t.leagueId, t.periodKey),
+  ],
+);
+
+export interface ActionProvenance {
+  snapshotIds?: string[];
+  rulesetVersionId?: string;
+  modelVersion?: string;
+  seed?: number;
+}
+
+/** Append-only history of every status change and attempt. Never updated or deleted (trigger-enforced). */
+export const actionEvents = pgTable(
+  "action_events",
+  {
+    id: text("id").primaryKey(),
+    actionId: text("action_id")
+      .notNull()
+      .references(() => actions.id),
+    fromStatus: actionStatusEnum("from_status"),
+    toStatus: actionStatusEnum("to_status").notNull(),
+    /** Who or what caused it: "planner", "executor:fods", "kyle:ntfy", "reconciler"... */
+    actor: text("actor").notNull(),
+    note: text("note"),
+    data: jsonb("data"),
+    at: timestamp("at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [index("action_events_action").on(t.actionId, t.at)],
+);
+
+/** Anything blocked or needing Kyle. Nothing in an open exception's path executes. */
+export const exceptions = pgTable(
+  "exceptions",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id").references(() => leagues.id),
+    actionId: text("action_id").references(() => actions.id),
+    /** "stale-data", "source-conflict", "unvalidated-rule", "ambiguous-write", "login-challenge", "page-changed"... */
+    kind: text("kind").notNull(),
+    message: text("message").notNull(),
+    /** What this exception blocks: action types, players, periods. */
+    blocks: jsonb("blocks"),
+    status: exceptionStatusEnum("status").notNull().default("open"),
+    createdAt: createdAt(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true, mode: "date" }),
+    resolution: text("resolution"),
+  },
+  (t) => [index("exceptions_open").on(t.status, t.leagueId)],
+);
+
+/** Global, per-league and per-action-type pauses. A pause with no league is global. */
+export const pauses = pgTable(
+  "pauses",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id").references(() => leagues.id),
+    actionType: actionTypeEnum("action_type"),
+    reason: text("reason").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+    clearedAt: timestamp("cleared_at", { withTimezone: true, mode: "date" }),
+  },
+  (t) => [
+    index("pauses_active").on(t.clearedAt, t.leagueId, t.actionType),
+    // An action-type pause must belong to a league; a global pause covers everything.
+    check("pauses_scope", sql`${t.actionType} IS NULL OR ${t.leagueId} IS NOT NULL`),
+  ],
+);
+
+/**
+ * A change Kyle made himself. Detected when the platform shows a roster change the ledger didn't make;
+ * explicit when he locks or benches a player in the app. The player/slot is left alone for the period.
+ */
+export const manualOverrides = pgTable(
+  "manual_overrides",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => leagues.id),
+    periodKey: text("period_key").notNull(),
+    kind: overrideKindEnum("kind").notNull(),
+    playerId: text("player_id").notNull(),
+    /** Slot the player was moved to, when known. */
+    slot: text("slot"),
+    /** Snapshot in which the change was first seen (detected overrides). */
+    snapshotId: text("snapshot_id").references(() => snapshots.id),
+    note: text("note"),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("manual_overrides_unique").on(t.leagueId, t.periodKey, t.playerId, t.kind)],
+);
+
+export type League = typeof leagues.$inferSelect;
+export type Action = typeof actions.$inferSelect;
+export type ActionEvent = typeof actionEvents.$inferSelect;
+export type Exception = typeof exceptions.$inferSelect;
+export type Pause = typeof pauses.$inferSelect;
+export type ManualOverride = typeof manualOverrides.$inferSelect;
+export type Snapshot = typeof snapshots.$inferSelect;
+export type RulesetVersion = typeof rulesetVersions.$inferSelect;
