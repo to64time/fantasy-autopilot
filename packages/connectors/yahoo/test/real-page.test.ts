@@ -1,6 +1,6 @@
 /**
- * The connector against a real saved Yahoo team page (Kyle's team 6, Week 6), once it exists at
- * fixtures/hypeseason/yahoo/team-6-w06.html (captured from a signed-in browser and run through
+ * The connector against a real saved Yahoo team page (Kyle's team 6, Week 5, saved Sat Oct 10 after the Thursday
+ * game), at fixtures/hypeseason/yahoo/team-6-w05.html (captured from a signed-in browser and run through
  * `pnpm yahoo:sanitize`). Until the file is there this suite is skipped, so CI stays honest about
  * what has been verified: nothing here is asserted against synthetic markup.
  */
@@ -11,17 +11,18 @@ import { requireRuleset } from "@fa/rules";
 import { buildLineupBody, isLoginPage, parseRosterForm, parseTeamPage, residualTokens, rosterFromTeamPage } from "../src/index";
 
 const root = new URL("../../../../", import.meta.url).pathname;
-export const REAL_PAGE = `${root}fixtures/hypeseason/yahoo/team-6-w06.html`;
-const WEEK = 6;
+export const REAL_PAGE = `${root}fixtures/hypeseason/yahoo/team-6-w05.html`;
+const WEEK = 5;
 
-describe.skipIf(!existsSync(REAL_PAGE))("the real HypeSeason team 6 page (Week 6)", () => {
+describe.skipIf(!existsSync(REAL_PAGE))("the real HypeSeason team 6 page (Week 5)", () => {
   const html = existsSync(REAL_PAGE) ? readFileSync(REAL_PAGE, "utf8") : "";
   const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
   const index = indexFromCrosswalkFile(fixtureCrosswalkPath(2026));
   const page = parseTeamPage(html);
 
-  it("carries no crumb or session token", () => {
+  it("carries no crumb, session token, login or owner name", () => {
     expect(residualTokens(html)).toEqual([]);
+    expect(html).not.toMatch(/to64time|Connell|asghSWfK/);
   });
   it("is a team page, not a login page, with a full 16-man roster and nothing skipped", () => {
     expect(isLoginPage(html)).toBe(false);
@@ -36,6 +37,16 @@ describe.skipIf(!existsSync(REAL_PAGE))("the real HypeSeason team 6 page (Week 6
       expect(r.key, r.name).toMatch(/^(\d+|DEF:.+)$/);
       if (!r.bye) expect(r.projected, r.name).toBeDefined();
     }
+  });
+  it("shows the Thursday player as locked and played, everyone else editable, with opponents from the game line", () => {
+    const egbuka = page.rows.find((r) => r.name === "Emeka Egbuka")!;
+    expect(egbuka).toMatchObject({ slot: "W/R", locked: true, played: true, opponent: "Dal", points: 11.6 });
+    expect(egbuka.gameStatus).toMatch(/^Final/);
+    expect(page.rows.filter((r) => r.locked)).toHaveLength(1);
+    const brissett = page.rows.find((r) => r.name === "Jacoby Brissett")!;
+    expect(brissett).toMatchObject({ locked: false, played: false, opponent: "Det", teamLabel: "Ari", position: "QB" });
+    expect(page.rows.filter((r) => r.bye).map((r) => r.name).sort()).toEqual(["Chuba Hubbard", "Rashee Rice", "Xavier Worthy"]);
+    expect(page.rows.find((r) => r.key === "DEF:Bengals")).toMatchObject({ slot: "DEF", position: "DEF", locked: false });
   });
   it("resolves every row to a canonical player and passes the ruleset's roster checks", () => {
     const snap = rosterFromTeamPage({ leagueId: "hypeseason", period: { season: 2026, week: WEEK }, rows: page.rows, ruleset, index });
@@ -53,6 +64,9 @@ describe.skipIf(!existsSync(REAL_PAGE))("the real HypeSeason team 6 page (Week 6
     expect(form!.submit).toEqual({ name: "jsubmit", value: "Save Changes" });
     const unlocked = page.rows.filter((r) => !r.locked);
     expect(form!.controls.map((c) => c.key).sort()).toEqual(unlocked.map((r) => r.key).sort());
+    // The locked row is posted back unchanged through its hidden input, as the page itself would.
+    expect(form!.fields.find((f) => f.name === "41804")).toEqual({ name: "41804", value: "W/R" });
+    expect(form!.controls.find((c) => c.key === "DEF:Bengals")).toMatchObject({ name: "100004", current: "DEF" });
     for (const c of form!.controls) {
       const row = page.rows.find((r) => r.key === c.key)!;
       const current = c.options.find((o) => o.value === c.current);
@@ -65,5 +79,50 @@ describe.skipIf(!existsSync(REAL_PAGE))("the real HypeSeason team 6 page (Week 6
     expect(identity.problems).toEqual([]);
     expect(identity.moves).toEqual([]);
     expect([...identity.body.keys()].pop()).toBe("jsubmit");
+  });
+});
+
+describe.skipIf(!existsSync(REAL_PAGE))("setLineup against the real page (recorded, nothing reaches Yahoo)", async () => {
+  const { RecordedBrowser, setLineup, teamPageUrl } = await import("../src/index");
+  const html = existsSync(REAL_PAGE) ? readFileSync(REAL_PAGE, "utf8") : "";
+  const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
+  const index = indexFromCrosswalkFile(fixtureCrosswalkPath(2026));
+  const ref = { leagueId: "751011", team: 6 };
+  const url = teamPageUrl(ref, 6, WEEK);
+  const before = rosterFromTeamPage({ leagueId: "hypeseason", period: { season: 2026, week: WEEK }, rows: parseTeamPage(html).rows, ruleset, index });
+  const brissett = before.players.find((p) => p.name === "Jacoby Brissett")!;
+  const caleb = before.players.find((p) => p.name === "Caleb Williams")!;
+  const egbuka = before.players.find((p) => p.name === "Emeka Egbuka")!;
+  const shakir = before.players.find((p) => p.name === "Khalil Shakir")!;
+  const swapQb = before.lineup.map((a) => (a.playerId === brissett.id ? { ...a, slot: "BN" } : a.playerId === caleb.id ? { ...a, slot: "QB" } : a));
+
+  it("builds the save Yahoo expects: real control names, the locked row's hidden input, blank crumb, Save Changes last", async () => {
+    let posted: URLSearchParams | undefined;
+    const browser = new RecordedBrowser({ [url]: html }, (postUrl, body, pages) => {
+      posted = body;
+      expect(postUrl).toBe("https://football.fantasysports.yahoo.com/f1/751011/6/editroster");
+      // Play back what Yahoo would show after the save.
+      pages.set(url, html.replace('<select name="29325" class="Miw-100"><option value="QB" selected="">QB</option><option value="BN">BN</option>', '<select name="29325" class="Miw-100"><option value="QB">QB</option><option value="BN" selected="">BN</option>').replace('<select name="40900" class="Miw-100"><option value="QB">QB</option><option value="BN" selected="">BN</option>', '<select name="40900" class="Miw-100"><option value="QB" selected="">QB</option><option value="BN">BN</option>').replace(/(Jacoby Brissett">)QB(<\/span>)/, "$1BN$2").replace(/(Caleb Williams">)BN(<\/span>)/, "$1QB$2"));
+    });
+    const r = await setLineup(browser, { ref, leagueId: "hypeseason", period: { season: 2026, week: WEEK }, ruleset, index, lineup: swapQb });
+    expect(posted).toBeDefined();
+    expect(posted!.get("29325")).toBe("BN");
+    expect(posted!.get("40900")).toBe("QB");
+    expect(posted!.get("41804")).toBe("W/R");
+    expect(posted!.get("100004")).toBe("DEF");
+    expect(posted!.get("crumb")).toBe("");
+    expect(posted!.get("week")).toBe(String(WEEK));
+    expect([...posted!.keys()].pop()).toBe("jsubmit");
+    expect(posted!.get("jsubmit")).toBe("Save Changes");
+    // The slot labels on the played-back page decide the outcome, not the post's response.
+    expect(r).toMatchObject({ outcome: "confirmed", posted: true });
+    if (r.outcome === "confirmed") expect(r.moves).toEqual([{ key: "29325", from: "QB", to: "BN" }, { key: "40900", from: "BN", to: "QB" }]);
+  });
+  it("refuses to move the player whose game is final, before posting anything", async () => {
+    const browser = new RecordedBrowser({ [url]: html });
+    const lineup = before.lineup.map((a) => (a.playerId === egbuka.id ? { ...a, slot: "BN" } : a.playerId === shakir.id ? { ...a, slot: "W/R" } : a));
+    const r = await setLineup(browser, { ref, leagueId: "hypeseason", period: { season: 2026, week: WEEK }, ruleset, index, lineup });
+    expect(r.outcome).toBe("failed");
+    expect(browser.posts).toEqual([]);
   });
 });

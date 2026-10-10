@@ -1,6 +1,6 @@
 /**
  * Turn a saved Yahoo team page into a fixture and report what the parsers make of it.
- *   pnpm yahoo:sanitize path/to/saved.html [--out fixtures/hypeseason/yahoo/team-6-w06.html] [--week 6] [--keep-scripts]
+ *   pnpm yahoo:sanitize path/to/saved.html [--week 5] [--out fixtures/hypeseason/yahoo/team-6-w05.html] [--keep-scripts]
  * Blanks the crumb and other token-like values (see packages/connectors/yahoo/src/sanitize.ts), writes
  * the result, then runs parseTeamPage / parseRosterForm / rosterFromTeamPage on it and prints the rows,
  * the form's field and control names, and anything the parsers could not read. Exits 1 if a token-like
@@ -10,25 +10,30 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
-import { buildLineupBody, parseRosterForm, parseTeamPage, residualTokens, rosterFromTeamPage, sanitizeYahooPage } from "@fa/connector-yahoo";
+import { buildLineupBody, parseRosterForm, parseTeamPage, residualTokens, rosterFromTeamPage, sanitizeYahooPage, signedInIdentity } from "@fa/connector-yahoo";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
-    out: { type: "string", default: "fixtures/hypeseason/yahoo/team-6-w06.html" },
+    out: { type: "string" },
     week: { type: "string" },
     season: { type: "string", default: "2026" },
     league: { type: "string", default: "hypeseason" },
     "keep-scripts": { type: "boolean", default: false },
+    blank: { type: "string", multiple: true, default: [] },
   },
 });
 const input = positionals[0];
 if (!input || !existsSync(input)) throw new Error("usage: pnpm yahoo:sanitize <saved.html> [--out file] [--week N]");
 
 const raw = readFileSync(input, "utf8");
-const { html, removed } = sanitizeYahooPage(raw, { keepScripts: values["keep-scripts"], blankEmails: true });
+const weekGuess = values.week ?? raw.match(/roster for week (\d{1,2})/)?.[1] ?? "unknown";
+values.out ??= `fixtures/hypeseason/yahoo/team-6-w${String(weekGuess).padStart(2, "0")}.html`;
+const identity = [...signedInIdentity(raw), ...(values.blank ?? [])];
+console.log(`blanking the signed-in identity: ${identity.map((s) => `${s.length} chars`).join(", ") || "none found"} (add --blank "<text>" for more)`);
+const { html, removed } = sanitizeYahooPage(raw, { keepScripts: values["keep-scripts"], blankEmails: true, blankStrings: identity });
 mkdirSync(dirname(values.out!), { recursive: true });
 writeFileSync(values.out!, html);
 console.log(`wrote ${values.out} (${html.length} bytes, from ${raw.length})`);

@@ -47,7 +47,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `packages/connectors/yahoo` — the Yahoo browser connector (`docs/YAHOO-CONNECTOR.md`): `parseTeamPage`, `importRosters`
   (all teams -> roster-import snapshot + detected manual overrides), `parseRosterForm`/`buildLineupBody`, `setLineup`
   (post, re-read, confirm only from the re-read), `executeSubmitted` (runs ledger rows in status `submitted`, set_lineup
-  only). `YahooBrowser` interface; `RecordedBrowser` for tests. The roster form is still unverified on a real saved page.
+  only). `YahooBrowser` interface; `RecordedBrowser` for tests. Parsers verified on Kyle's real Week 5 page
+  (`fixtures/hypeseason/yahoo/team-6-w05.html`, sanitized by `pnpm yahoo:sanitize`); the first real save is still pending.
 - `apps/pc-executor` — runs on Kyle's PC: Playwright with a persistent profile he signed in to once; `login`, `read --week N`,
   `run [--loop s]`. `pnpm yahoo:rehearse` drives it against a local stand-in server.
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age per source), cached fetch with sha256, parsers for the

@@ -14,8 +14,8 @@
  * It never touches table markup, form fields other than their token values, or option values.
  */
 
-const TOKEN_NAMES = /^(crumb|wssid|sid|token|csrf|csrftoken|_token|guid|ywa.*|cookie.*)$/i;
-const TOKEN_PARAMS = /([?&;]|&amp;)(crumb|wssid|sid|token)=([^&"'\s<>;]+)/gi;
+const TOKEN_NAMES = /^(.*crumb.*|wssid|sid|token|csrf|csrftoken|_token|guid|ywa.*|cookie.*)$/i;
+const TOKEN_PARAMS = /([?&;]|&amp;)(\.?crumb|\.?wssid|sid|token|login|\.?done)=([^&"'\s<>;]+)/gi;
 const TOKEN_ATTRS = /\s(data-crumb|data-wssid|data-token|data-guid)=("[^"]*"|'[^']*')/gi;
 const JSON_PAIRS = /("(?:crumb|wssid|guid|csrfToken|token)"\s*:\s*")([^"]*)(")/g;
 const SCRIPT_BODIES = /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/gi;
@@ -32,6 +32,21 @@ export interface SanitizeOptions {
   keepScripts?: boolean;
   /** Also blank email addresses in text (the page shows the signed-in user's name, sometimes the email). */
   blankEmails?: boolean;
+  /** Literal strings to blank wherever they appear (the signed-in user's display name and login). */
+  blankStrings?: string[];
+}
+
+/** The signed-in user's login and display name as the page header shows them, so the tool can blank them. */
+export function signedInIdentity(html: string): string[] {
+  const out = new Set<string>();
+  for (const m of html.matchAll(/[?&](?:&amp;)?login=([^&"'\s<>;]+)/gi)) {
+    const login = decodeURIComponent(m[1]!);
+    out.add(login);
+    const at = login.indexOf("@");
+    if (at > 0) out.add(login.slice(0, at));
+  }
+  for (const m of html.matchAll(/aria-label="([^"@]{2,60}?)\s+[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"/g)) out.add(m[1]!.trim());
+  return [...out].filter((s) => s.length >= 3);
 }
 
 function inputsWithTokenNames(html: string, counts: Map<string, number>): string {
@@ -74,6 +89,40 @@ export function sanitizeYahooPage(html: string, opts: SanitizeOptions = {}): San
       return "user@example.invalid";
     });
   }
+  for (const literal of opts.blankStrings ?? []) {
+    if (!literal) continue;
+    const whole = new RegExp(literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g");
+    out = out.replace(whole, () => {
+      bump(`literal ${literal.length} chars`);
+      return "user";
+    });
+    // The account header splits the display name into one element per word, next to the (blanked) email.
+    for (const word of literal.split(/\s+/).filter((w) => w.length >= 2)) {
+      const esc = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      out = out.replace(new RegExp(`\\b${esc}\\b(?=[\\s\\S]{0,300}?user@example\\.invalid)`, "g"), () => {
+        bump("name word");
+        return "user";
+      });
+    }
+  }
+  // Profile links carry the account's handle and Yahoo user guid; neither is needed by the parsers.
+  const LINKS: Array<[RegExp, string]> = [
+    [/(profiles\.sports\.yahoo\.com\/profile\/)[^"'?/]+/g, "profile handle"],
+    [/(\/user\/)[A-Z0-9]{16,}(?=[/?"'])/g, "user guid"],
+  ];
+  const guids = new Set([...out.matchAll(/\/user\/([A-Z0-9]{16,})(?=[/?"'])/g)].map((m) => m[1]!));
+  for (const [re, kind] of LINKS) {
+    out = out.replace(re, (_m, pre: string) => {
+      bump(kind);
+      return `${pre}user`;
+    });
+  }
+  for (const g of guids) {
+    out = out.replace(new RegExp(g, "g"), () => {
+      bump("user guid");
+      return "USERGUID";
+    });
+  }
   return { html: out, removed: [...counts].map(([kind, count]) => ({ kind, count })) };
 }
 
@@ -87,8 +136,9 @@ export function residualTokens(html: string): string[] {
     const v = value?.[1] ?? value?.[2];
     if (n && TOKEN_NAMES.test(n) && v) found.push(`input ${n}`);
   }
-  const params = html.match(/[?&;](crumb|wssid)=[^&"'\s<>;]+/gi) ?? [];
+  const params = html.match(/[?&;.](crumb|wssid|login)=[^&"'\s<>;]+/gi) ?? [];
   for (const p of params) found.push(`query ${p.slice(1).split("=")[0]!.toLowerCase()}`);
+  for (const m of html.matchAll(/name="[^"]*crumb[^"]*"[^>]*value="([^"]+)"/gi)) if (m[1]) found.push("input crumb-like");
   for (const m of html.matchAll(JSON_PAIRS)) if (m[2]) found.push(`json ${m[1]!.split('"')[1]}`);
   return [...new Set(found)];
 }

@@ -61,7 +61,8 @@ export async function setLineup(browser: YahooBrowser, input: SetLineupInput): P
 
   const form = parseRosterForm(page.html);
   if (!form) return { outcome: "failed", posted: false, url, reason: "no roster edit form on the page (#roster-edit-form)" };
-  const built = buildLineupBody(form, wantedByKey);
+  // Only the rows that change go in the request map; every other control is posted back as it is.
+  const built = buildLineupBody(form, new Map(needed));
   if (!built.ok) return { outcome: "failed", posted: false, url, reason: "could not build the save request", detail: built.problems };
 
   const postUrl = resolveUrl(url, form.action);

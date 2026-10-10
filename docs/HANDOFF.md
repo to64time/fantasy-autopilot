@@ -4,6 +4,20 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2g — Saturday Oct 10, 2026 (late) — real Yahoo page verified
+- Kyle saved his team page from Chrome (Ctrl+S, HTML only) and attached it; `pnpm yahoo:sanitize` made it
+  `fixtures/hypeseason/yahoo/team-6-w05.html` (it is Week 5, not 6: the page shows the current week). The sanitizer now also
+  blanks `uh-crumb`/`jsapicrumb` inputs, `.crumb=`/`login=`/`.done=` query params and the signed-in display name and login
+  (`signedInIdentity`); the real-page test asserts none of them survive.
+- Real markup vs. assumptions: the slot `<select>` lives in a separate "Edit" cell and is named by the Yahoo id (defense:
+  Yahoo team id, `100004` for CIN); a started game swaps it for a hidden input with the current slot (that is the lock);
+  there is no "Opp" column, the opponent and kickoff sit in `.ysf-game-status` ("Final W 24-16 @ Dal"). `parseTeamPage` now
+  reads `opponent`, `gameStatus`, `played` and `locked` from those. `setLineup` had a bug on pages with a locked row (it
+  asked the form for a control the locked row no longer has); fixed, only changed rows go in the request map.
+- Real-page suite (7 tests, no longer skipped): roster, resolution, form, identity re-post, a QB swap posting
+  `29325=BN`/`40900=QB` with the locked row's hidden value kept, and a refused move on the locked player. 150 tests total.
+- Not yet done: the first real save on Yahoo (Week 7, lineups only, watched), `add`/`add_drop` pages.
+
 ## Session 2f — Saturday Oct 10, 2026 (late night) — real-page capture prepared, capture itself not done
 - The brief was to capture `https://football.fantasysports.yahoo.com/f1/751011/6` with Claude in Chrome and turn it into
   `fixtures/hypeseason/yahoo/team-6-w06.html`. **Not done:** this was a cloud session with no link to Kyle's Chrome

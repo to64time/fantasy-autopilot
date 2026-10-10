@@ -45,7 +45,7 @@ export function renderTeamPage(rows: ScrapeRow[], index: PlayerIndex, opts: Rend
     const body = rows.filter(pick).map((r) => renderRow(r, index, opts)).join("\n");
     return `<table id="statTable${i}" class="Table Ta-start">
 <thead><tr><th colspan="3">${title}</th><th colspan="2">Fantasy</th><th colspan="3">Season</th></tr>
-<tr><th>Pos</th><th>${title}</th><th>Opp</th><th>Fan Pts</th><th>Proj Pts</th><th>% Start</th><th>% Rost</th><th>Rank</th></tr></thead>
+<tr><th>Pos</th><th class="edit Js-hidden">Edit</th><th>${title}</th><th>Bye</th><th>Fan Pts</th><th>Proj Pts</th><th>% Start</th><th>% Rost</th><th>Rank</th></tr></thead>
 <tbody>
 ${body}
 </tbody></table>`;
@@ -79,10 +79,10 @@ function renderRow(r: ScrapeRow, index: PlayerIndex, opts: RenderOptions): strin
   const status = r.status ? `<span class="ysf-player-status F-injury Fz-xxs">${r.status}</span>` : "";
   const locked = opts.locked?.has(r.yahooId) ?? false;
   const control = locked
-    ? ""
+    ? `<div class="Ta-c"><input type="hidden" name="pos[${esc(r.yahooId)}]" value="${r.slot}">${r.slot}</div>`
     : `<select name="pos[${esc(r.yahooId)}]">${optionsFor(r.slot, isDef ? "DEF" : rec?.position).map((o) => `<option value="${o}"${o === r.slot ? " selected" : ""}>${o}</option>`).join("")}</select>`;
-  const opp = r.bye ? "Bye" : "@Opp";
+  const game = r.bye ? "Bye" : locked ? `<a href="#">Final W 20-17 vs&nbsp;</a><a href="#">Opp</a>` : `<a href="#">Sun 1:25 pm vs&nbsp;</a><a href="#">Opp</a>`;
   const pts = r.bye ? "Bye" : r.points === undefined ? "–" : r.points.toFixed(2);
   const proj = r.bye ? "43%" : r.projected === undefined ? "–" : r.projected.toFixed(2);
-  return `<tr class="${locked ? "locked" : "editable"}"><td class="pos"><span class="pos-label">${r.slot}</span>${control}</td><td class="player"><div class="ysf-player-name">${link} ${status}</div></td><td>${opp}</td><td class="Ta-end">${pts}</td><td class="Ta-end">${proj}</td><td>50%</td><td>99%</td><td>12</td></tr>`;
+  return `<tr class="${locked ? "" : "editable"}"><td class="pos"><span class="pos-label">${r.slot}</span></td><td class="edit Js-hidden">${control}</td><td class="player"><div class="ysf-player-name">${link} ${status}</div><div class="ysf-player-detail"><span class="ysf-game-status">${game}</span></div></td><td>9</td><td class="Ta-end">${pts}</td><td class="Ta-end">${proj}</td><td>50%</td><td>99%</td><td>12</td></tr>`;
 }

@@ -3,10 +3,14 @@
  *
  * The selectors are the ones ATMFL's scripts/yahoo_scrape.js has used on live pages since Week 1:
  *   - every roster table has an id starting with "statTable" (offense, kickers, defense);
- *   - the last header row names the columns ("Fan Pts", "Proj Pts", "Opp"), some spanning two cells;
+ *   - the last header row names the columns ("Fan Pts", "Proj Pts"), some spanning several cells;
  *   - a player row links to /nfl/players/<yahooId>, a defense row to /nfl/teams/...;
  *   - the injury tag sits in an element with class ysf-player-status or F-injury;
  *   - on a bye, "Bye" lands in the Fan Pts column and "% rostered" in Proj Pts.
+ * Verified on Kyle's real Week 5 page (fixtures/hypeseason/yahoo/team-6-w05.html):
+ *   - the slot control is a <select name="<yahooId>"> (defenses: Yahoo's team id) in the "Edit" cell;
+ *     once the game has started the row carries <input type="hidden" name=...> instead: that is a lock;
+ *   - the opponent and kickoff ("Sun 1:25 pm vs Det", "Final W 24-16 @ Dal") sit in .ysf-game-status.
  * Anything this parser cannot read is reported in `skipped`, never guessed.
  */
 import { HTMLElement, parse } from "node-html-parser";
@@ -23,11 +27,16 @@ export interface YahooRosterRow {
   /** Yahoo's position text ("QB", "WR,TE" for dual eligibility). */
   position?: string;
   status: string;
+  /** Opponent abbreviation as Yahoo shows it ("Det"), from the game-status line. */
   opponent?: string;
+  /** Yahoo's game line: "Sun 1:25 pm vs Det", "Final W 24-16 @ Dal", "Bye". */
+  gameStatus?: string;
+  /** True once Yahoo shows the game as final. */
+  played: boolean;
   points?: number;
   projected?: number;
   bye: boolean;
-  /** True when the row has no slot control any more (Yahoo removes it once the game starts). */
+  /** True when the row has no slot <select> any more (Yahoo swaps it for a hidden input once the game starts). */
   locked: boolean;
 }
 
@@ -147,9 +156,13 @@ export function parseTeamPage(html: string): TeamPage {
       const pm = spacedText(playerCell).match(POSITION_RE);
       const ptsRaw = iPts >= 0 ? text(cells[iPts]) : "";
       const projRaw = iProj >= 0 ? text(cells[iProj]) : "";
-      const opp = iOpp >= 0 ? text(cells[iOpp]) || undefined : undefined;
-      const bye = ptsRaw === "Bye" || opp === "Bye";
-      const locked = !first.querySelector("select");
+      const gs = tr.querySelector(".ysf-game-status");
+      const gameStatus = spacedText(gs) || undefined;
+      const gsLinks = gs?.querySelectorAll("a") ?? [];
+      const opp = (iOpp >= 0 ? text(cells[iOpp]) : "") || (gsLinks.length ? text(gsLinks[gsLinks.length - 1]) : "") || undefined;
+      const bye = ptsRaw === "Bye" || opp === "Bye" || gameStatus === "Bye";
+      const locked = !tr.querySelector("select");
+      const played = /^Final\b/i.test(gameStatus ?? "");
       page.rows.push({
         slot: slot.replace(/\s.*$/, ""),
         key,
@@ -158,7 +171,9 @@ export function parseTeamPage(html: string): TeamPage {
         teamLabel: pm?.[1],
         position: pm?.[2]?.replace("D/ST", "DEF") ?? (teamLink ? "DEF" : undefined),
         status,
-        opponent: opp,
+        opponent: bye ? undefined : opp,
+        gameStatus,
+        played,
         points: bye ? undefined : num(ptsRaw),
         projected: bye ? 0 : num(projRaw),
         bye,
