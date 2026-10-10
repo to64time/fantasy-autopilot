@@ -19,10 +19,18 @@ Approve tap; `auto` → the planner may queue the move itself. The executor enfo
 
 ## What is still needed from Kyle
 1. **One real team page, saved as HTML.** In Chrome, on `https://football.fantasysports.yahoo.com/f1/751011/6`, press
-   Ctrl+S and choose "Webpage, HTML Only", or in DevTools right-click `<html>` → Copy → Copy outerHTML. Before adding it
-   to `fixtures/hypeseason/yahoo/`, remove the `crumb` hidden input's value and anything that looks like a session
-   token; the page also shows your name. A Claude session then points the tests at it and fixes whatever differs
-   (field names, option values, the locked-row markup, the bye-row columns).
+   Ctrl+S and choose "Webpage, HTML Only", or in DevTools right-click `<html>` → Copy → Copy outerHTML (that is
+   `document.documentElement.outerHTML`). Save it anywhere outside the repo, then run
+
+       pnpm yahoo:sanitize path/to/saved.html --week 6
+
+   It writes `fixtures/hypeseason/yahoo/team-6-w06.html` with the `crumb` input, every `<script>` body, `crumb=` query
+   parameters and email addresses blanked, and prints what the parsers read from it: the roster rows, the form's action,
+   field names, slot control names and option values, and anything unresolved. Review the file (it still shows the team
+   and owner names), commit it, and `pnpm test` then runs `packages/connectors/yahoo/test/real-page.test.ts`, which is
+   skipped until the file exists. A Claude session fixes whatever that suite or the tool's report shows differs (field
+   names, option values, the locked-row markup, the bye-row columns). This capture has to happen in a browser signed in
+   as Kyle, so it is done from the desktop app (Claude in Chrome) or by hand; cloud sessions cannot reach his Chrome.
 2. **A page with a started game** (Thursday night, after kickoff) to confirm how Yahoo renders a locked row.
 3. **First real save** in Week 7 on a harmless swap (bench ↔ bench is ideal), watched in the window, with the ledger row
    checked in Activity afterwards.

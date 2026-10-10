@@ -4,6 +4,31 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2f — Saturday Oct 10, 2026 (late night) — real-page capture prepared, capture itself not done
+- The brief was to capture `https://football.fantasysports.yahoo.com/f1/751011/6` with Claude in Chrome and turn it into
+  `fixtures/hypeseason/yahoo/team-6-w06.html`. **Not done:** this was a cloud session with no link to Kyle's Chrome
+  (no Claude in Chrome or Remote Control tools), so the page could not be read. Nothing was posted to Yahoo and the
+  lineup was not touched. The capture needs a session on Kyle's machine (desktop app with Claude in Chrome, or
+  `claude remote-control` in the repo folder) or a manual save.
+- Built everything around the capture so the next session only has to run it:
+  - `pnpm yahoo:sanitize <saved.html> --week 6` (`tools/yahoo-sanitize.ts`, `sanitizeYahooPage` / `residualTokens` in
+    `@fa/connector-yahoo`): blanks the crumb input, all `<script>` bodies, `crumb=`/`wssid=` query params, `data-crumb`
+    attributes, JSON `"crumb":"…"` pairs and emails; writes the fixture; prints the parsed rows, form action, field names,
+    slot controls with option values, the identity-body check and the roster validation. Exits 1 if a token survives.
+  - `packages/connectors/yahoo/test/real-page.test.ts`: asserts on the real fixture (no tokens, 16 rows, slots match the
+    ruleset, every row resolves, form posts to `/f1/751011/6/editroster` with `jsubmit=Save Changes`, one control per
+    unlocked row showing the page's slot, re-posting the current lineup moves nothing). `describe.skipIf` until the file
+    exists, so CI still says nothing is verified on real markup. 3 sanitizer tests on the synthetic page (143 pass, 4 skipped).
+  - `docs/YAHOO-CONNECTOR.md` step 1 now describes this flow.
+
+### Next steps (in order)
+1. **On Kyle's machine** (desktop app, Claude in Chrome, signed in to Yahoo): open the team 6 page, copy
+   `document.documentElement.outerHTML` to a file outside the repo, run `pnpm yahoo:sanitize that.html --week 6`, read
+   the report, commit the fixture. Then run `pnpm test`; fix `parseRosterForm` / `parseTeamPage` where the real-page
+   suite fails and update the verification table in `docs/YAHOO-CONNECTOR.md`. Read-only: do not change the lineup.
+2. The rest of Session 2e's list: accounts per `docs/SETUP.md`, `pc-executor login` + `read --week 6`, the Week 6 observe
+   run, Week 7 `recommend` with the first watched save on a harmless swap.
+
 ## Session 2e — Saturday Oct 10, 2026 (late night) — Yahoo connector + PC executor
 - Built `packages/connectors/yahoo` (`@fa/connector-yahoo`), the read and write connector the rule change calls for, and
   `apps/pc-executor`, the Playwright runner for Kyle's machine. Details and the verification table: `docs/YAHOO-CONNECTOR.md`.
