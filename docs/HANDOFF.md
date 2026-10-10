@@ -73,7 +73,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   through Intl); that run records the plan as usual but alerts only the pickups (`pickupIntents`: add / add_drop /
   waiver_claim) as "Waiver claims tonight: N pickups", with my waiver priority from the latest import's header and the
   2-day clear rule (`describePickups`), opening Yahoo's available-players list. Observe mode records only. 2 new tests.
-  All four items: `pnpm check` green, 186 tests.
+  All four items: `pnpm check` green, 182 tests (3 real-page suites skipped until the captures exist).
 - Next steps: Session 2h's machine list; the three Players-tab captures; ATMFL's trade lists into `leagues.json`;
   confirm Yahoo's waiver processing time and playoff tiebreaker on the league settings page (both are assumptions
   noted in the code); after `read --week 6` runs on the PC, the import carries standings and the Matchup page shows
