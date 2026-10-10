@@ -17,7 +17,7 @@ const H = 3_600_000;
 const NFLVERSE = "https://github.com/nflverse/nflverse-data/releases/download";
 const DP = "https://raw.githubusercontent.com/dynastyprocess/data/master/files";
 
-export const SOURCES = {
+const SOURCES_DEF = {
   nflverseSchedule: {
     id: "nflverse", kind: "schedule", url: () => `${NFLVERSE}/schedules/games.csv`,
     terms: "CC-BY-4.0 (nflverse)", maxAgeMs: 24 * H, cadence: "hourly",
@@ -73,9 +73,11 @@ export const SOURCES = {
     url: () => "https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds?regions=us&markets=spreads,totals&oddsFormat=american",
     terms: "The Odds API free key: 500 credits/month; storing and modeling allowed", maxAgeMs: 48 * H, cadence: "Tue, Fri, Sun",
   },
-} as const satisfies Record<string, SourceSpec>;
+} satisfies Record<string, SourceSpec>;
 
-export type SourceKey = keyof typeof SOURCES;
+export type SourceKey = keyof typeof SOURCES_DEF;
+/** Every source, typed uniformly so `url({ season, week })` is callable on any of them. */
+export const SOURCES: { readonly [K in SourceKey]: SourceSpec } = SOURCES_DEF;
 
 /** Is a snapshot fetched at `fetchedAt` still usable for an automatic move at `now`? */
 export function isFresh(spec: SourceSpec, fetchedAt: Date, now: Date = new Date()): boolean {
