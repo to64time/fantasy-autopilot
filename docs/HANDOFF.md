@@ -67,6 +67,18 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   week. Teams without an imported roster score as league average (noted). `planWeek` carries `plan.playoffs` when
   `schedule` is given (the worker passes `leagues.json`'s schedule and the latest import's standings; `pnpm plan:week
   --standings file.json` locally); the Matchup page shows the table. 2 new tests.
+- Waiver-claim alerts (item 4). `leagues.json` → `waivers.alert` (`{ day: "Tue", time: "18:00" }`, league local time; a
+  note says to confirm Yahoo's processing time on the settings page). `daily-planner` books a "Waiver run" of
+  `plan-and-alert` with `focus: "waivers"` on that evening (`nextWaiverAlert` / `localInstant` in `@fa/planner`, DST-safe
+  through Intl); that run records the plan as usual but alerts only the pickups (`pickupIntents`: add / add_drop /
+  waiver_claim) as "Waiver claims tonight: N pickups", with my waiver priority from the latest import's header and the
+  2-day clear rule (`describePickups`), opening Yahoo's available-players list. Observe mode records only. 2 new tests.
+  All four items: `pnpm check` green, 186 tests.
+- Next steps: Session 2h's machine list; the three Players-tab captures; ATMFL's trade lists into `leagues.json`;
+  confirm Yahoo's waiver processing time and playoff tiebreaker on the league settings page (both are assumptions
+  noted in the code); after `read --week 6` runs on the PC, the import carries standings and the Matchup page shows
+  playoff odds. Then: Yahoo trade pages (offers in, propose form), Sleeper projections once the network allows, and
+  the injury-persistence deep dive for rest-of-season values.
 
 ## Session 2h — Saturday Oct 10, 2026 (late) — accounts not created (cloud session again), PC executor made runnable
 - The brief was SETUP.md §1-4 (Supabase, Trigger.dev, Vercel, ntfy) through Claude in Chrome, then `pc-executor login` and

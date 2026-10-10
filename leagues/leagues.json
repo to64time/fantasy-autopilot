@@ -6,6 +6,29 @@
       "rulesetPath": "leagues/hypeseason/ruleset.v1.json",
       "fitPath": "fixtures/models/nfl-v1.json",
       "mode": "observe",
+      "preferences": {
+        "source": "ATMFL repo, data/yahoo/league.json (owner preferences). Ported Oct 10 2026 from the Session 2b notes; the declined/pending trade lists still have to be copied from that file on Kyle's machine.",
+        "protectedPlayers": [
+          {
+            "name": "Caleb Williams",
+            "position": "QB",
+            "note": "untouchable: never dropped, never offered in a trade"
+          }
+        ],
+        "hiddenPickupPositions": [
+          "QB"
+        ],
+        "hiddenPickupNote": "Kyle likes his QBs: no QB add/drop or waiver suggestions",
+        "declinedTrades": [],
+        "pendingTrades": []
+      },
+      "waivers": {
+        "alert": {
+          "day": "Tue",
+          "time": "18:00"
+        },
+        "note": "Evening before Yahoo processes claims (the plan's pickups become a 'file these claims tonight' alert). Confirm the league's waiver processing time on the settings page and adjust."
+      },
       "schedule": {
         "1": [
           [
@@ -371,22 +394,6 @@
             12
           ]
         ]
-      },
-      "preferences": {
-        "source": "ATMFL repo, data/yahoo/league.json (owner preferences). Ported Oct 10 2026 from the Session 2b notes; the declined/pending trade lists still have to be copied from that file on Kyle's machine.",
-        "protectedPlayers": [
-          {
-            "name": "Caleb Williams",
-            "position": "QB",
-            "note": "untouchable: never dropped, never offered in a trade"
-          }
-        ],
-        "hiddenPickupPositions": [
-          "QB"
-        ],
-        "hiddenPickupNote": "Kyle likes his QBs: no QB add/drop or waiver suggestions",
-        "declinedTrades": [],
-        "pendingTrades": []
       }
     }
   ]

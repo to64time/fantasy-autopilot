@@ -4,7 +4,7 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
-import { describeIdeas, describeOffer, describePlan, describePlayoffs, gradeOffer, planWeek, playoffOdds, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
+import { describeIdeas, describeOffer, describePickups, describePlan, describePlayoffs, localInstant, nextWaiverAlert, gradeOffer, planWeek, playoffOdds, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -213,5 +213,29 @@ describe("playoffOdds", () => {
     expect(plan.notes).toContain("No standings yet: every team starts 0-0-0.");
     expect(describePlan(plan)).toMatch(/Playoff odds/);
     expect(planWeek({ ...base, now }).playoffs).toBeUndefined();
+  });
+});
+
+describe("waivers", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  it("books the next alert in the league's time zone, today if the time has not passed, else next week", () => {
+    const tz = "America/Los_Angeles";
+    expect(localInstant("2026-10-13", "18:00", tz).toISOString()).toBe("2026-10-14T01:00:00.000Z"); // PDT
+    expect(localInstant("2026-12-15", "18:00", tz).toISOString()).toBe("2026-12-16T02:00:00.000Z"); // PST
+    // Tue Oct 13 2026, 10:00 Pacific: the alert is that evening.
+    expect(nextWaiverAlert(new Date("2026-10-13T17:00:00Z"), { day: "Tue", time: "18:00" }, tz).toISOString()).toBe("2026-10-14T01:00:00.000Z");
+    // Tue Oct 13 2026, 19:00 Pacific: it has passed, so next Tuesday.
+    expect(nextWaiverAlert(new Date("2026-10-14T02:00:00Z"), { day: "Tue", time: "18:00" }, tz).toISOString()).toBe("2026-10-21T01:00:00.000Z");
+    // Wed Oct 14: next Tuesday.
+    expect(nextWaiverAlert(now, { day: "Tue", time: "18:00" }, tz).toISOString()).toBe("2026-10-21T01:00:00.000Z");
+  });
+  it("describes the plan's pickups with the waiver priority and the clear rule, and says so when there are none", () => {
+    const plan = planWeek({ ...base, now, streamingThreshold: -100 });
+    const text = describePickups(plan, { waiverPriority: 9, clearDays: 2 });
+    expect(text).toMatch(/^• K: add Jason Myers/m);
+    expect(text).toContain("(waiver priority 9th; dropped players clear after 2 days)");
+    expect(text).toMatch(/A player on waivers becomes a claim/);
+    const none = describePickups({ ...plan, intents: plan.intents.filter((i) => i.type === "set_lineup") });
+    expect(none).toMatch(/^No pickups recommended this week\./);
   });
 });

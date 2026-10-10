@@ -1,13 +1,15 @@
 /**
  * 4 AM Pacific every day: compute today's alert times for each league and book one delayed run per
  * event. Fixed alert times for NFL Release 1: Thursday night (T-90 before TNF), Sunday 8:30 AM
- * Pacific (full plan), T-90 before every kickoff involving one of our starters, Monday night (T-90).
+ * Pacific (full plan), T-90 before every kickoff involving one of our starters, Monday night (T-90),
+ * and the waiver run on the league's configured evening (leagues.json → waivers.alert, default none).
  * Delayed runs cost nothing while they wait.
  */
 import { schedules } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { openPostgres } from "@fa/db";
 import { parseCsv, parseGames } from "@fa/ingest";
+import { nextWaiverAlert } from "@fa/planner";
 import { env } from "../lib/env";
 import { planAndAlert, type PlanJobPayload } from "./plan-and-alert";
 
@@ -53,6 +55,15 @@ export const dailyPlanner = schedules.task({
           if (at <= now.getTime()) continue;
           await planAndAlert.trigger({ league, week, mode: league.mode, reason }, { delay: new Date(at), idempotencyKey: `${league.id}|${week}|${reason}|${today}` });
           booked.push({ league: league.id, at: new Date(at).toISOString(), reason });
+        }
+        const waiverSpec = league.waivers?.alert;
+        if (waiverSpec) {
+          const at = nextWaiverAlert(now, waiverSpec, env.timezone());
+          if (at < dayEnd) {
+            const reason = "Waiver run";
+            await planAndAlert.trigger({ league, week, mode: league.mode, reason, focus: "waivers" }, { delay: at, idempotencyKey: `${league.id}|${week}|${reason}|${today}` });
+            booked.push({ league: league.id, at: at.toISOString(), reason });
+          }
         }
       }
       return { booked };

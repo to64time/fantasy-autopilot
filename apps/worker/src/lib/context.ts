@@ -18,6 +18,8 @@ export interface LeagueConfig {
   myTeam: number;
   rulesetPath: string;
   fitPath: string;
+  /** When to send the "file your claims tonight" alert (leagues.json → waivers.alert), league local time. */
+  waivers?: { alert?: { day: "Sun" | "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat"; time: string } };
   /** week -> [[a, b], ...] matchups, from the imported league schedule. */
   schedule: Record<string, Array<[number, number]>>;
 }
@@ -41,6 +43,12 @@ export async function latestRosters(db: Db, leagueId: string): Promise<Map<numbe
   if (!latest) throw new Error(`No roster import for ${leagueId}; paste the Yahoo page or run the scrape import first.`);
   const payload = latest.payload as { rosters: Record<string, ImportedPlayer[]> };
   return new Map(Object.entries(payload.rosters).map(([t, ps]) => [Number(t), ps]));
+}
+
+/** My team's waiver priority from the latest Yahoo page import, when the header showed it. */
+export async function latestWaiverPriority(db: Db, leagueId: string, team: number): Promise<number | undefined> {
+  const rows = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  return (rows[0]?.payload as { standings?: Record<string, { waiverPriority?: number }> } | undefined)?.standings?.[String(team)]?.waiverPriority;
 }
 
 /** Records from the latest Yahoo page import (each team page shows its own record), when present. */

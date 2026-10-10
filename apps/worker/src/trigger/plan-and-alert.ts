@@ -6,8 +6,8 @@ import { task, logger } from "@trigger.dev/sdk";
 import { openPostgres, isPaused, openExceptions, raiseException } from "@fa/db";
 import { checkFreshness, describeStale } from "@fa/ingest";
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
-import { describePlan, planWeek, recordPlan } from "@fa/planner";
-import { buildPlanInput, type LeagueConfig } from "../lib/context";
+import { describePickups, describePlan, pickupIntents, planWeek, recordPlan } from "@fa/planner";
+import { buildPlanInput, latestWaiverPriority, type LeagueConfig } from "../lib/context";
 import { env } from "../lib/env";
 
 export interface PlanJobPayload {
@@ -16,6 +16,8 @@ export interface PlanJobPayload {
   mode: "observe" | "recommend";
   /** Why this run fired, shown in the alert title: "Sunday 8:30 plan", "T-90 BUF@LA"... */
   reason: string;
+  /** "waivers": the evening-before-claims run; only pickups are alerted, with the waiver priority. Default: the lineup. */
+  focus?: "lineup" | "waivers";
 }
 
 export const planAndAlert = task({
@@ -43,16 +45,19 @@ export const planAndAlert = task({
       }
       const plan = planWeek(input);
       const recorded = await recordPlan(db, plan, { mode: payload.mode });
-      const text = describePlan(plan);
-      logger.info("plan", { text, intents: plan.intents.length, mode: payload.mode });
-      if (payload.mode === "recommend" && plan.intents.length) {
-        const first = recorded.actions[0]!;
+      const waivers = payload.focus === "waivers";
+      const picks = pickupIntents(plan);
+      const text = waivers ? describePickups(plan, { waiverPriority: await latestWaiverPriority(db, payload.league.id, payload.league.myTeam), clearDays: input.ruleset.waivers.clearDays }) : describePlan(plan);
+      logger.info(waivers ? "waiver run" : "plan", { text, intents: plan.intents.length, pickups: picks.length, mode: payload.mode });
+      const alertable = waivers ? picks : plan.intents;
+      if (payload.mode === "recommend" && alertable.length) {
+        const first = waivers ? recorded.actions.find((a) => picks.some((p) => p.summary === a.summary)) ?? recorded.actions[0]! : recorded.actions[0]!;
         const alert = composeAlert({
-          title: `${payload.reason}: ${plan.intents.length} move${plan.intents.length > 1 ? "s" : ""}`,
+          title: waivers ? `Waiver claims tonight: ${picks.length} pickup${picks.length > 1 ? "s" : ""}` : `${payload.reason}: ${plan.intents.length} move${plan.intents.length > 1 ? "s" : ""}`,
           body: text,
           actionId: first.id,
           mode: "manual",
-          platformUrl: `https://football.fantasysports.yahoo.com/f1/751011/${payload.league.myTeam}`,
+          platformUrl: waivers ? "https://football.fantasysports.yahoo.com/f1/751011/players?status=A" : `https://football.fantasysports.yahoo.com/f1/751011/${payload.league.myTeam}`,
           approvalBaseUrl: env.approvalBaseUrl(),
           secret: env.approvalSecret(),
           expiresAt: new Date(now.getTime() + 6 * 3_600_000),
