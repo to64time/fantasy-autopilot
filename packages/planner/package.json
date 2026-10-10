@@ -1,0 +1,23 @@
+{
+  "name": "@fa/planner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@fa/connector-manual": "workspace:*",
+    "@fa/core": "workspace:*",
+    "@fa/db": "workspace:*",
+    "@fa/decisions": "workspace:*",
+    "@fa/ingest": "workspace:*",
+    "@fa/models": "workspace:*",
+    "@fa/players": "workspace:*",
+    "@fa/rules": "workspace:*",
+    "@fa/scoring": "workspace:*"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.8"
+  }
+}

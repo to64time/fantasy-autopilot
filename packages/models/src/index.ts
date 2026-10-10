@@ -4,3 +4,4 @@ export * from "./rankcurve";
 export * from "./calibrate";
 export * from "./availability";
 export * from "./forecast";
+export * from "./simulate";

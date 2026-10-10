@@ -47,6 +47,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   calibration, tiered play rates, `forecastPlayer`. `packages/decisions` — lineup optimizer (`optimizeLineup`).
 - `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline; raw inputs in `data/raw/`
   (see `docs/MODEL.md` for the download list). Any model change must be re-run here before it ships.
+- `packages/planner` — `planWeek` (forecasts, optimized lineup under locks, 10k-draw simulation, win probability, K/DEF
+  streaming, late-scratch swaps, intents) and `recordPlan` (observation log into the ledger). `pnpm plan:week --week N`
+  dry-runs from local files; `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
+- `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), action ledger (`src/ledger.ts`: idempotent
   `recordIntent`, guarded `transition`, pauses), PGlite in-memory db for tests, postgres-js for Supabase.
 - `leagues/hypeseason/ruleset.v1.json` — HypeSeason's rules, each citing its source.

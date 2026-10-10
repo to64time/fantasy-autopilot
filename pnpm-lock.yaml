@@ -32,6 +32,9 @@ importers:
       '@fa/models':
         specifier: workspace:*
         version: link:packages/models
+      '@fa/planner':
+        specifier: workspace:*
+        version: link:packages/planner
       '@fa/players':
         specifier: workspace:*
         version: link:packages/players
@@ -175,6 +178,46 @@ importers:
       '@fa/scoring':
         specifier: workspace:*
         version: link:../scoring
+
+  packages/notify:
+    dependencies:
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../core
+
+  packages/planner:
+    dependencies:
+      '@fa/connector-manual':
+        specifier: workspace:*
+        version: link:../connectors/manual
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../core
+      '@fa/db':
+        specifier: workspace:*
+        version: link:../db
+      '@fa/decisions':
+        specifier: workspace:*
+        version: link:../decisions
+      '@fa/ingest':
+        specifier: workspace:*
+        version: link:../ingest
+      '@fa/models':
+        specifier: workspace:*
+        version: link:../models
+      '@fa/players':
+        specifier: workspace:*
+        version: link:../players
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:../rules
+      '@fa/scoring':
+        specifier: workspace:*
+        version: link:../scoring
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.5.8
+        version: 0.5.8
 
   packages/players:
     dependencies:

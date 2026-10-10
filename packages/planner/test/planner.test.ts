@@ -1,0 +1,104 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { ImportedPlayer } from "@fa/connector-manual";
+import type { EcrRow, TeamGameView } from "@fa/ingest";
+import { PlayerIndex, type FantasyPosition } from "@fa/players";
+import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
+import { describePlan, planWeek, type LiveFit } from "../src/index";
+
+const root = new URL("../../../", import.meta.url).pathname;
+const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
+const fit = JSON.parse(readFileSync(`${root}fixtures/models/nfl-v1.json`, "utf8")) as LiveFit;
+
+const kick = (iso: string) => new Date(iso);
+const game = (team: string, opponent: string, kickoff: string, implied = 23): TeamGameView => ({
+  team: team as never, opponent: opponent as never, home: true, kickoff: kick(kickoff), gameId: `2026_06_${opponent}_${team}`, impliedTotal: implied, favoredBy: 0, total: 46, final: false,
+});
+const teamGames = new Map<string, TeamGameView>();
+for (const [t, o, k, imp] of [["BUF", "LA", "2026-10-15T00:15:00Z", 28], ["LA", "BUF", "2026-10-15T00:15:00Z", 24], ["DET", "KC", "2026-10-18T17:00:00Z", 26], ["KC", "DET", "2026-10-18T17:00:00Z", 25], ["NYJ", "MIA", "2026-10-18T17:00:00Z", 20], ["MIA", "NYJ", "2026-10-18T17:00:00Z", 20], ["SEA", "ARI", "2026-10-18T20:25:00Z", 22], ["ARI", "SEA", "2026-10-18T20:25:00Z", 22]] as const) {
+  teamGames.set(`2026|6|${t}`, game(t, o, k, imp));
+}
+// CIN is on a bye: no game.
+
+const mk = (id: string, name: string, position: FantasyPosition, team: string, slot: string, status?: string): ImportedPlayer => ({
+  id, name, positions: [position], position, team, slot, status, bye: false, matchedVia: "test",
+});
+const mine: ImportedPlayer[] = [
+  mk("qb1", "Josh Allen", "QB", "BUF", "QB"),
+  mk("rb1", "Jahmyr Gibbs", "RB", "DET", "RB"), mk("rb2", "Breece Hall", "RB", "NYJ", "RB"),
+  mk("wr1", "Amon-Ra St. Brown", "WR", "DET", "WR"), mk("wr2", "Garrett Wilson", "WR", "NYJ", "WR", "O"),
+  mk("te1", "Sam LaPorta", "TE", "DET", "TE"), mk("wr3", "Puka Nacua", "WR", "LA", "W/T"), mk("rb3", "Kenneth Walker", "RB", "SEA", "W/R"),
+  mk("k1", "Tyler Bass", "K", "BUF", "K"), mk("DEF:CIN", "CIN D/ST", "DEF", "CIN", "DEF"),
+  mk("wr4", "Marvin Harrison", "WR", "ARI", "BN"), mk("wr5", "Tee Higgins", "WR", "CIN", "BN"), mk("te2", "Trey McBride", "TE", "ARI", "BN"),
+  mk("rb4", "Zach Charbonnet", "RB", "SEA", "BN"), mk("qb2", "Matthew Stafford", "QB", "LA", "BN"), mk("DEF:NYJ", "NYJ D/ST", "DEF", "NYJ", "BN"),
+];
+const theirs: ImportedPlayer[] = [
+  mk("oqb", "Jared Goff", "QB", "DET", "QB"), mk("orb1", "Isiah Pacheco", "RB", "KC", "RB"), mk("orb2", "De'Von Achane", "RB", "MIA", "RB"),
+  mk("owr1", "Tyreek Hill", "WR", "MIA", "WR"), mk("owr2", "Rashee Rice", "WR", "KC", "WR"), mk("ote", "Travis Kelce", "TE", "KC", "TE"),
+  mk("owr3", "Jaylen Waddle", "WR", "MIA", "W/T"), mk("orb3", "Kyren Williams", "RB", "LA", "W/R"), mk("ok", "Harrison Butker", "K", "KC", "K"), mk("DEF:DET", "DET D/ST", "DEF", "DET", "DEF"),
+];
+const ecr = (fantasyprosId: string, name: string, position: FantasyPosition, team: string, rank: number): EcrRow => ({ scrapeDate: "2026-10-09", fantasyprosId, name, position, team: team as never, ecr: rank });
+const ecrRows: EcrRow[] = [
+  ecr("1", "Josh Allen", "QB", "BUF", 1), ecr("2", "Jared Goff", "QB", "DET", 8), ecr("3", "Matthew Stafford", "QB", "LA", 14),
+  ecr("4", "Jahmyr Gibbs", "RB", "DET", 2), ecr("5", "Breece Hall", "RB", "NYJ", 9), ecr("6", "Kenneth Walker", "RB", "SEA", 15), ecr("7", "Zach Charbonnet", "RB", "SEA", 45),
+  ecr("8", "Isiah Pacheco", "RB", "KC", 12), ecr("9", "De'Von Achane", "RB", "MIA", 6), ecr("10", "Kyren Williams", "RB", "LA", 7),
+  ecr("11", "Amon-Ra St. Brown", "WR", "DET", 3), ecr("12", "Garrett Wilson", "WR", "NYJ", 10), ecr("13", "Puka Nacua", "WR", "LA", 5), ecr("14", "Marvin Harrison", "WR", "ARI", 20),
+  ecr("15", "Tyreek Hill", "WR", "MIA", 4), ecr("16", "Rashee Rice", "WR", "KC", 12), ecr("17", "Jaylen Waddle", "WR", "MIA", 18),
+  ecr("18", "Sam LaPorta", "TE", "DET", 3), ecr("19", "Trey McBride", "TE", "ARI", 2), ecr("20", "Travis Kelce", "TE", "KC", 4),
+  ecr("21", "Tyler Bass", "K", "BUF", 4), ecr("22", "Harrison Butker", "K", "KC", 2), ecr("23", "Jason Myers", "K", "SEA", 9),
+  ecr("30", "New York Jets", "DEF", "NYJ", 5), ecr("31", "Detroit Lions", "DEF", "DET", 3), ecr("32", "Miami Dolphins", "DEF", "MIA", 9), ecr("33", "Cincinnati Bengals", "DEF", "CIN", 12),
+];
+const rosters = new Map([[6, mine], [4, theirs]]);
+const base = {
+  leagueId: "hypeseason", ruleset, fit, index: new PlayerIndex([{ id: "k-myers", name: "Jason Myers", position: "K", team: "SEA" }]), period: { season: 2026, week: 6 }, rosters, myTeam: 6, opponentTeam: 4,
+  factsThisSeason: [], factsLastSeason: [], ecr: ecrRows, injuries: [], teamGames, draws: 2000,
+};
+
+describe("planWeek", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  const plan = planWeek({ ...base, now });
+
+  it("produces a legal lineup and a reproducible simulation", () => {
+    const roster = mine.map((p) => ({ id: p.id, positions: p.positions, status: p.status }));
+    expect(hasErrors(validateLineup(ruleset, roster, plan.lineup))).toBe(false);
+    const again = planWeek({ ...base, now });
+    expect(again.myTotal).toEqual(plan.myTotal);
+    expect(again.winProbability).toBe(plan.winProbability);
+    expect(plan.winProbability).toBeGreaterThan(0.3);
+    expect(plan.winProbability).toBeLessThan(0.9);
+  });
+  it("benches the Out receiver and the bye-week defense, and starts the bench defense", () => {
+    const slot = Object.fromEntries(plan.lineup.map((a) => [a.playerId, a.slot]));
+    expect(plan.forecasts.wr2!.pPlay).toBe(0);
+    expect(slot.wr2).toBe("BN");
+    expect(plan.forecasts["DEF:CIN"]!.onBye).toBe(true);
+    expect(plan.forecasts["DEF:CIN"]!.expected).toBe(0);
+    expect(slot["DEF:NYJ"]).toBe("DEF");
+    expect(plan.forecasts.wr5!.expected).toBe(0); // Higgins on the CIN bye
+  });
+  it("uses the market: a higher implied total lifts the forecast", () => {
+    const hi = planWeek({ ...base, now, teamGames: new Map([...teamGames, ["2026|6|BUF", game("BUF", "LA", "2026-10-15T00:15:00Z", 32)]]) });
+    expect(hi.forecasts.qb1!.expected).toBeGreaterThan(plan.forecasts.qb1!.expected);
+  });
+  it("caps an unranked player below the consensus page", () => {
+    const unranked = planWeek({ ...base, now, ecr: ecrRows.filter((r) => r.name !== "Zach Charbonnet") });
+    expect(unranked.forecasts.rb4!.rank).toBeUndefined();
+    // Without a rank he cannot project above the last RB on the page (Walker, rank 15).
+    expect(unranked.forecasts.rb4!.meanIfPlays).toBeLessThanOrEqual(unranked.forecasts.rb3!.meanIfPlays + 0.01);
+    expect(unranked.forecasts.rb4!.pPlay).toBeLessThanOrEqual(plan.forecasts.rb4!.pPlay); // deep tier without a rank
+  });
+  it("records intents only for real changes and streams when the edge is clear", () => {
+    expect(plan.intents.some((i) => i.type === "set_lineup")).toBe(true);
+    const k = plan.streaming.find((s) => s.position === "K")!;
+    expect(k.best?.name).toBe("Jason Myers"); // the only K free agent
+    expect(typeof k.recommend).toBe("boolean");
+    expect(describePlan(plan)).toContain("Week 6 plan");
+  });
+  it("locks players whose game has kicked off", () => {
+    const later = planWeek({ ...base, now: new Date("2026-10-15T01:00:00Z") }); // after BUF-LA kickoff
+    expect(later.forecasts.qb1!.locked).toBe(true);
+    expect(later.forecasts.rb1!.locked).toBe(false);
+    const slot = Object.fromEntries(later.lineup.map((a) => [a.playerId, a.slot]));
+    expect(slot.qb1).toBe("QB");
+  });
+});

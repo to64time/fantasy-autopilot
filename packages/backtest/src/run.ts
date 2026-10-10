@@ -350,3 +350,40 @@ function regret(data: Loaded, samples: Sample[], model: string) {
 }
 
 export { rankPoints };
+
+/** Everything the live planner needs, fitted on history: the same code path as the backtest's best model (M3). */
+export interface LiveFit extends Fitted {
+  version: string;
+  fittedAt: string;
+  trainSeasons: number[];
+  priorSeason: number;
+  playRates: PlayRates;
+  priors: ReturnType<typeof positionPriors>;
+}
+
+export function fitForLive(data: Loaded, trainSeasons: number[], priorSeason: number): LiveFit {
+  const train = trainSeasons.map((s) => data.seasons.get(s)!).filter(Boolean);
+  const spec = MODELS.find((m) => m.name.startsWith("M3 "))!;
+  const curves = fitRankCurves(train.flatMap((s) => rankSamples(s, data)));
+  const playRates = fitPlayRates(train.flatMap((s) => playSamples(s)));
+  // Calibrate on the last training season with the model's own raw forecasts (as the backtest does).
+  const calSeason = train[train.length - 1]!;
+  const prevTrain = train.filter((s) => s.season < calSeason.season);
+  const priorsCal = positionPriors(prevTrain.flatMap((s) => s.facts));
+  const uncal: Fitted = { curves, calibration: identityCal(), params: spec.params, rankConditional: false };
+  const raws = forecastSeason(data, calSeason, prevTrain, priorsCal, uncal, spec, playRates).filter((x) => x.played);
+  const calibration = fitCalibration(raws.map((x) => ({ position: x.position, projected: x.rawIfPlays, actual: x.actual })));
+  const priorData = data.seasons.get(priorSeason)!;
+  return {
+    version: "nfl-forecast-v1",
+    fittedAt: new Date().toISOString().slice(0, 10),
+    trainSeasons,
+    priorSeason,
+    curves,
+    calibration,
+    params: spec.params,
+    rankConditional: false,
+    playRates,
+    priors: positionPriors(priorData.facts),
+  };
+}

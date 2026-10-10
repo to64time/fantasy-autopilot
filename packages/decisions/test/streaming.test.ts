@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { lateScratchSwaps, streamingDecision } from "../src/index";
+
+describe("streamingDecision", () => {
+  const cur = { id: "k1", name: "Current K", expected: 7.5 };
+  it("streams only when the gain clears the threshold", () => {
+    const small = streamingDecision("K", cur, [{ id: "k2", name: "FA K", expected: 8.5 }]);
+    expect(small.recommend).toBe(false);
+    expect(small.gain).toBeCloseTo(1.0);
+    const big = streamingDecision("K", cur, [{ id: "k2", name: "FA K", expected: 9.2 }, { id: "k3", name: "Other", expected: 8.0 }]);
+    expect(big.recommend).toBe(true);
+    expect(big.best?.id).toBe("k2");
+  });
+  it("fills an empty slot with anyone and ignores locked free agents", () => {
+    const empty = streamingDecision("DEF", undefined, [{ id: "d1", name: "D1", expected: 6 }]);
+    expect(empty.recommend).toBe(true);
+    const locked = streamingDecision("DEF", cur, [{ id: "d1", name: "D1", expected: 20, locked: true }]);
+    expect(locked.recommend).toBe(false);
+    expect(locked.reason).toContain("no available");
+  });
+  it("honors a per-league threshold", () => {
+    const d = streamingDecision("K", cur, [{ id: "k2", name: "FA K", expected: 8.5 }], 0.5);
+    expect(d.recommend).toBe(true);
+  });
+});
+
+describe("lateScratchSwaps", () => {
+  const elig = (slot: string, positions: readonly string[]) => {
+    const table: Record<string, string[]> = { QB: ["QB"], RB: ["RB"], WR: ["WR"], TE: ["TE"], "W/T": ["WR", "TE"], "W/R": ["WR", "RB"], K: ["K"], DEF: ["DEF"] };
+    return positions.some((p) => table[slot]?.includes(p));
+  };
+  it("replaces each ruled-out starter with the best eligible unlocked bench player, no double use", () => {
+    const swaps = lateScratchSwaps({
+      starters: [
+        { id: "wr1", name: "WR1", expected: 12, slot: "WR", eligible: ["WR"], ruledOut: true },
+        { id: "rb1", name: "RB1", expected: 11, slot: "W/R", eligible: ["WR", "RB"], ruledOut: true },
+        { id: "qb", name: "QB", expected: 18, slot: "QB", eligible: ["QB"], ruledOut: false },
+      ],
+      bench: [
+        { id: "wr5", name: "WR5", expected: 7, positions: ["WR"] },
+        { id: "rb4", name: "RB4", expected: 6, positions: ["RB"] },
+        { id: "wr6", name: "WR6", expected: 9, positions: ["WR"], locked: true },
+      ],
+      slotEligibility: elig,
+    });
+    expect(swaps).toHaveLength(2);
+    expect(swaps[0]).toMatchObject({ out: { id: "wr1" }, replacement: { id: "wr5" } });
+    expect(swaps[1]).toMatchObject({ out: { id: "rb1" }, replacement: { id: "rb4" } });
+  });
+  it("reports when nobody can fill the slot", () => {
+    const swaps = lateScratchSwaps({
+      starters: [{ id: "te", name: "TE1", expected: 6, slot: "TE", eligible: ["TE"], ruledOut: true }],
+      bench: [{ id: "rb", name: "RB", expected: 6, positions: ["RB"] }],
+      slotEligibility: elig,
+    });
+    expect(swaps[0]?.replacement).toBeUndefined();
+    expect(swaps[0]?.reason).toContain("no unlocked bench player");
+  });
+});

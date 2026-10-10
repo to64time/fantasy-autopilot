@@ -1,0 +1,277 @@
+/**
+ * The weekly plan for one league: forecasts for everyone who matters, the best legal lineup under
+ * the locks in force right now, the matchup odds, K/DEF streaming calls and late-scratch swaps.
+ * Pure: given the same inputs and seed it returns the same plan, so every alert can be replayed.
+ */
+import { type ActionType, type Period, periodKey } from "@fa/core";
+import type { ImportedPlayer } from "@fa/connector-manual";
+import { lateScratchSwaps, optimizeLineup, streamingDecision, type Candidate, type ScratchSwap, type StreamDecision, type ValuedPlayer } from "@fa/decisions";
+import { type EcrRow, type GameStatus, type InjuryRow, type TeamGameView, injuriesByPlayer } from "@fa/ingest";
+import {
+  DEFAULT_USAGE, type Distribution, type Fitted, type PlayRates, type PlayerWeekFact, type SimPlayer,
+  forecastPlayer, lineupTotal, playProbability, positionPriors, rankPoints, seedFromString, usageProjection, winProbability,
+} from "@fa/models";
+import { type FantasyPosition, PlayerIndex, normalizeName } from "@fa/players";
+import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment } from "@fa/rules";
+
+export interface LiveFit extends Fitted {
+  version: string;
+  playRates: PlayRates;
+  priors: ReturnType<typeof positionPriors>;
+}
+
+export interface PlanInput {
+  leagueId: string;
+  ruleset: Ruleset;
+  fit: LiveFit;
+  index: PlayerIndex;
+  period: Period;
+  now: Date;
+  /** Every team's roster from the latest import; mine and the opponent's are planned, the rest define free agents. */
+  rosters: Map<number, ImportedPlayer[]>;
+  myTeam: number;
+  opponentTeam?: number;
+  /** This season's facts (weeks before the period) and last season's. */
+  factsThisSeason: PlayerWeekFact[];
+  factsLastSeason: PlayerWeekFact[];
+  ecr: EcrRow[];
+  injuries: InjuryRow[];
+  teamGames: Map<string, TeamGameView>;
+  streamingThreshold?: number;
+  draws?: number;
+}
+
+export interface PlayerForecast {
+  id: string;
+  name: string;
+  position: FantasyPosition;
+  team?: string;
+  rank?: number;
+  status: GameStatus;
+  onBye: boolean;
+  kickoff?: Date;
+  locked: boolean;
+  pPlay: number;
+  meanIfPlays: number;
+  sdIfPlays: number;
+  expected: number;
+  parts: { rank?: number; usage?: number; market: number };
+  ecrProjected?: number;
+}
+
+export interface Plan {
+  leagueId: string;
+  period: Period;
+  periodKey: string;
+  modelVersion: string;
+  seed: number;
+  generatedAt: string;
+  forecasts: Record<string, PlayerForecast>;
+  lineup: SlotAssignment[];
+  previousLineup: SlotAssignment[];
+  changes: Array<{ playerId: string; name: string; from: string; to: string }>;
+  myTotal: Distribution;
+  opponentTotal?: Distribution;
+  winProbability?: number;
+  streaming: StreamDecision[];
+  scratches: ScratchSwap[];
+  intents: Array<{ type: ActionType; payload: unknown; summary: string }>;
+  notes: string[];
+}
+
+export function planWeek(input: PlanInput): Plan {
+  const { ruleset, fit, index, period, now } = input;
+  const notes: string[] = [];
+  const season = period.season;
+  const week = period.week!;
+  const inj = injuriesByPlayer(input.injuries, season, week);
+  const ecrById = mapEcr(input.ecr, index, input.rosters);
+  const byPlayerThis = groupByPlayer(input.factsThisSeason);
+  const byPlayerLast = groupByPlayer(input.factsLastSeason);
+  const games = [...input.teamGames.values()].filter((g) => g.gameId.startsWith(`${season}_${String(week).padStart(2, "0")}`));
+  const implied = games.map((g) => g.impliedTotal).filter((x): x is number => x !== undefined);
+  const leagueImplied = implied.length ? implied.reduce((a, b) => a + b, 0) / implied.length : undefined;
+  if (!implied.length) notes.push("No market lines for this week yet; market adjustment skipped.");
+
+  // Depth of this week's consensus page per position: an unranked player is, by the experts' judgment,
+  // below everyone on it, so his usage-only projection is capped at the rank curve just past the page.
+  const pageDepth = new Map<FantasyPosition, number>();
+  for (const r of ecrById.values()) pageDepth.set(r.position, Math.max(pageDepth.get(r.position) ?? 0, r.ecr));
+
+  const forecasts: Record<string, PlayerForecast> = {};
+  const forecastOne = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }): PlayerForecast => {
+    if (forecasts[p.id]) return forecasts[p.id]!;
+    const ecr = ecrById.get(p.id);
+    const team = p.team ?? index.get(p.id)?.team;
+    const game = team ? input.teamGames.get(`${season}|${week}|${team}`) : undefined;
+    const onBye = !!team && !game;
+    const status = p.position === "DEF" ? "" : normalizeStatus(inj.get(p.id)?.status ?? p.status ?? "");
+    const past: PlayerWeekFact[] = [
+      ...(byPlayerThis.get(p.id) ?? []).filter((f) => f.week < week).reverse(),
+      ...(byPlayerLast.get(p.id) ?? []).slice().reverse(),
+    ];
+    const usage = usageProjection(p.position, past, fit.priors[p.position], DEFAULT_USAGE);
+    const pPlay = onBye ? 0 : p.position === "DEF" ? 1 : playProbability(fit.playRates, p.position, ecr?.ecr, status);
+    const fc = forecastPlayer(ruleset, fit, {
+      position: p.position,
+      rank: ecr?.ecr,
+      usage: { stats: usage.stats, weight: usage.weight },
+      impliedTotal: game?.impliedTotal,
+      leagueImpliedTotal: leagueImplied,
+      pPlay,
+    });
+    let meanIfPlays = fc.meanIfPlays;
+    if (!ecr && pageDepth.get(p.position)) {
+      const cap = rankPoints(fit.curves[p.position], Math.floor(pageDepth.get(p.position)!) + 1) / 0.93;
+      if (meanIfPlays > cap) meanIfPlays = cap;
+    }
+    const kickoff = game?.kickoff;
+    const out: PlayerForecast = {
+      id: p.id, name: p.name, position: p.position, team, rank: ecr?.ecr, status, onBye, kickoff,
+      locked: !!kickoff && kickoff.getTime() <= now.getTime(),
+      pPlay, meanIfPlays: onBye ? 0 : meanIfPlays, sdIfPlays: onBye ? 0 : fc.sdIfPlays, expected: onBye ? 0 : meanIfPlays * pPlay,
+      parts: fc.parts, ecrProjected: ecr?.projectedPoints,
+    };
+    forecasts[p.id] = out;
+    return out;
+  };
+
+  const mine = input.rosters.get(input.myTeam) ?? [];
+  if (!mine.length) throw new Error(`No roster for team ${input.myTeam}`);
+  const previousLineup: SlotAssignment[] = mine.map((p) => ({ slot: p.slot, playerId: p.id }));
+  const valued: ValuedPlayer[] = mine.map((p) => {
+    const f = forecastOne(p);
+    return { id: p.id, positions: p.positions, status: p.status, locked: f.locked, value: f.expected };
+  });
+  const opt = optimizeLineup(ruleset, valued, { previous: previousLineup });
+  const lineup = opt.lineup;
+  const changes = lineup
+    .filter((a) => previousLineup.find((b) => b.playerId === a.playerId)?.slot !== a.slot)
+    .map((a) => ({ playerId: a.playerId, name: forecasts[a.playerId]!.name, from: previousLineup.find((b) => b.playerId === a.playerId)!.slot, to: a.slot }));
+
+  const draws = input.draws ?? 10_000;
+  const seed = seedFromString(`${input.leagueId}|${periodKey(period)}|${fit.version}`);
+  const sim = (starters: SlotAssignment[], salt: string) =>
+    lineupTotal(starters.map((a) => toSim(forecasts[a.playerId]!)), draws, seedFromString(`${seed}|${salt}`));
+  const myStarters = lineup.filter((a) => a.slot !== BENCH && a.slot !== INJURED_RESERVE);
+  const mySim = sim(myStarters, "me");
+  let opponentTotal: Distribution | undefined;
+  let winProb: number | undefined;
+  if (input.opponentTeam !== undefined) {
+    const theirs = input.rosters.get(input.opponentTeam) ?? [];
+    if (theirs.length) {
+      const theirValued: ValuedPlayer[] = theirs.map((p) => {
+        const f = forecastOne(p);
+        return { id: p.id, positions: p.positions, status: p.status, locked: f.locked, value: f.expected };
+      });
+      const theirOpt = optimizeLineup(ruleset, theirValued, { previous: theirs.map((p) => ({ slot: p.slot, playerId: p.id })) });
+      const theirSim = sim(theirOpt.starters, "opp");
+      opponentTotal = theirSim.total;
+      winProb = winProbability(mySim.samples, theirSim.samples);
+    } else notes.push(`Opponent team ${input.opponentTeam} has no imported roster; no win probability.`);
+  }
+
+  // Free agents for streaming: ranked K/DEF not on any roster.
+  const rostered = new Set([...input.rosters.values()].flat().map((p) => p.id));
+  const streaming: StreamDecision[] = [];
+  for (const pos of ["K", "DEF"] as const) {
+    const curId = myStarters.find((a) => a.slot === pos)?.playerId;
+    const cur = curId ? toCandidate(forecasts[curId]!) : undefined;
+    const fas: Candidate[] = [];
+    for (const [id, r] of ecrById) {
+      if (r.position !== pos || rostered.has(id)) continue;
+      const rec = index.get(id);
+      const f = forecastOne({ id, name: rec?.name ?? r.name, position: pos, team: rec?.team ?? r.team });
+      fas.push(toCandidate(f));
+    }
+    streaming.push(streamingDecision(pos, cur, fas, input.streamingThreshold ?? 1.5));
+  }
+
+  // Late scratches: starters who are Out/Doubtful (or on a bye) with the game not yet started.
+  const scratches = lateScratchSwaps({
+    starters: myStarters.map((a) => {
+      const f = forecasts[a.playerId]!;
+      const spec = ruleset.roster.starters.find((s) => s.slot === a.slot)!;
+      return { ...toCandidate(f), slot: a.slot, eligible: spec.eligible, ruledOut: !f.locked && (f.status === "O" || f.status === "D" || f.onBye) };
+    }),
+    bench: lineup.filter((a) => a.slot === BENCH).map((a) => ({ ...toCandidate(forecasts[a.playerId]!), positions: forecasts[a.playerId]!.position === "DEF" ? ["DEF"] : [forecasts[a.playerId]!.position] })),
+    slotEligibility: (slot, positions) => !!ruleset.roster.starters.find((s) => s.slot === slot)?.eligible.some((e) => positions.includes(e)),
+  });
+
+  const intents: Plan["intents"] = [];
+  if (changes.length) {
+    intents.push({ type: "set_lineup", payload: { lineup: lineup.map((a) => ({ slot: a.slot, playerId: a.playerId })) }, summary: `Set lineup: ${changes.map((c) => `${c.name} ${c.from}→${c.to}`).join(", ")}` });
+  }
+  for (const s of streaming) {
+    if (s.recommend && s.best) {
+      intents.push({ type: s.current ? "add_drop" : "add", payload: { add: s.best.id, drop: s.current?.id ?? null, position: s.position }, summary: `${s.position}: add ${s.best.name}${s.current ? `, drop ${s.current.name}` : ""} (+${s.gain.toFixed(1)})` });
+    }
+  }
+
+  return {
+    leagueId: input.leagueId, period, periodKey: periodKey(period), modelVersion: fit.version, seed,
+    generatedAt: now.toISOString(), forecasts, lineup, previousLineup, changes,
+    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes,
+  };
+}
+
+function toSim(f: PlayerForecast): SimPlayer {
+  return { id: f.id, meanIfPlays: f.meanIfPlays, sdIfPlays: f.sdIfPlays, pPlay: f.pPlay };
+}
+function toCandidate(f: PlayerForecast): Candidate {
+  return { id: f.id, name: f.name, expected: f.expected, locked: f.locked };
+}
+function normalizeStatus(s: string): GameStatus {
+  const u = s.toUpperCase();
+  if (u === "Q" || u === "QUESTIONABLE") return "Q";
+  if (u === "D" || u === "DOUBTFUL") return "D";
+  if (["O", "OUT", "IR", "IR-R", "PUP-R", "NFI-R", "SUSP", "CEL", "NA"].includes(u)) return "O";
+  return "";
+}
+function groupByPlayer(facts: PlayerWeekFact[]): Map<string, PlayerWeekFact[]> {
+  const m = new Map<string, PlayerWeekFact[]>();
+  for (const f of facts) {
+    if (!m.has(f.id)) m.set(f.id, []);
+    m.get(f.id)!.push(f);
+  }
+  for (const l of m.values()) l.sort((a, b) => a.week - b.week);
+  return m;
+}
+
+/** ECR rows -> canonical ids: FantasyPros id via the crosswalk, else exact name + position (rosters first, then the index). */
+export function mapEcr(rows: EcrRow[], index: PlayerIndex, rosters: Map<number, ImportedPlayer[]>): Map<string, EcrRow> {
+  const byName = new Map<string, string>();
+  for (const list of rosters.values()) for (const p of list) byName.set(`${normalizeName(p.name)}|${p.position}`, p.id);
+  const out = new Map<string, EcrRow>();
+  for (const r of rows) {
+    let id: string | undefined;
+    if (r.position === "DEF") id = r.team ? `DEF:${r.team}` : undefined;
+    else {
+      id = index.byId("fantasypros", r.fantasyprosId)?.id ?? byName.get(`${normalizeName(r.name)}|${r.position}`) ?? index.byExactName(r.name, r.position, r.team as never)?.id;
+    }
+    if (id && !out.has(id)) out.set(id, r);
+  }
+  return out;
+}
+
+/** Plain-text summary for an alert. */
+export function describePlan(plan: Plan): string {
+  const lines: string[] = [];
+  const f = plan.forecasts;
+  lines.push(`Week ${plan.period.week} plan · ${plan.modelVersion}`);
+  lines.push(`Projected ${plan.myTotal.mean.toFixed(1)} (${plan.myTotal.p10.toFixed(0)}–${plan.myTotal.p90.toFixed(0)})${plan.opponentTotal ? ` vs ${plan.opponentTotal.mean.toFixed(1)} · win ${(100 * (plan.winProbability ?? 0)).toFixed(0)}%` : ""}`);
+  const order = ["QB", "RB", "WR", "TE", "W/T", "W/R", "K", "DEF", "BN", "IR"];
+  const sorted = [...plan.lineup].sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
+  for (const a of sorted) {
+    const p = f[a.playerId]!;
+    const tag = p.onBye ? " BYE" : p.status ? ` ${p.status}` : "";
+    lines.push(`  ${a.slot.padEnd(4)} ${p.name.padEnd(22)} ${p.expected.toFixed(1).padStart(5)}${p.rank ? `  #${p.rank.toFixed(0)}` : ""}${tag}${p.locked ? " (locked)" : ""}`);
+  }
+  if (plan.changes.length) lines.push(`Changes: ${plan.changes.map((c) => `${c.name} ${c.from}→${c.to}`).join("; ")}`);
+  else lines.push("No lineup changes.");
+  for (const s of plan.streaming) lines.push(`${s.position} stream: ${s.reason}${s.recommend ? "  → RECOMMEND" : ""}`);
+  for (const s of plan.scratches) lines.push(`Scratch: ${s.reason}`);
+  for (const n of plan.notes) lines.push(`Note: ${n}`);
+  return lines.join("\n");
+}
+export * from "./record";

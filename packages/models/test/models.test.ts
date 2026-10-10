@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyCalibration,
+  fitCalibration,
+  fitPlayRates,
+  fitRankCurves,
+  lineupTotal,
+  playProbability,
+  positionPriors,
+  rankPoints,
+  seedFromString,
+  seededRandom,
+  summarize,
+  usageProjection,
+  winProbability,
+  type PlayerWeekFact,
+} from "../src/index";
+
+const fact = (week: number, stats: Record<string, number>, played = true): PlayerWeekFact => ({
+  season: 2026, week, id: "p", name: "P", position: "RB", team: "DET", stats, played,
+});
+
+describe("rank curve", () => {
+  it("is non-increasing in rank and interpolates", () => {
+    const samples: Array<{ position: "RB"; rank: number; points: number }> = [];
+    const rand = seededRandom(1);
+    for (let i = 0; i < 5000; i++) {
+      const rank = 1 + Math.floor(rand() * 60);
+      samples.push({ position: "RB", rank, points: Math.max(0, 20 - 0.3 * rank + (rand() - 0.5) * 10) });
+    }
+    const c = fitRankCurves(samples);
+    for (let r = 1; r < 60; r++) expect(rankPoints(c.RB, r)).toBeGreaterThanOrEqual(rankPoints(c.RB, r + 1) - 1e-9);
+    expect(rankPoints(c.RB, 1)).toBeGreaterThan(15);
+    expect(rankPoints(c.RB, 2.5)).toBeCloseTo((rankPoints(c.RB, 2) + rankPoints(c.RB, 3)) / 2, 6);
+    expect(rankPoints(c.RB, 100)).toBeLessThan(rankPoints(c.RB, 30));
+  });
+});
+
+describe("usage projection", () => {
+  const prior = { rush_att: 10, rush_yd: 40, rush_td: 0.3, targets: 3, rec: 2, rec_yd: 15, rec_td: 0.1, rush_2pt: 0, rec_2pt: 0, fum_lost: 0.05, ret_td: 0 };
+  it("is the prior with no history and moves toward the player's rates with games", () => {
+    const none = usageProjection("RB", [], prior);
+    expect(none.stats.rush_yd).toBeCloseTo(40);
+    expect(none.weight).toBe(0);
+    const past = [fact(5, { rush_att: 20, rush_yd: 100 }), fact(4, { rush_att: 20, rush_yd: 100 }), fact(3, { rush_att: 20, rush_yd: 100 })];
+    const some = usageProjection("RB", past, prior);
+    expect(some.stats.rush_yd).toBeGreaterThan(60);
+    expect(some.stats.rush_yd).toBeLessThan(100);
+    expect(some.weight).toBeGreaterThan(0.4);
+    const many = usageProjection("RB", Array.from({ length: 10 }, (_, i) => fact(10 - i, { rush_att: 20, rush_yd: 100 })), prior);
+    expect(many.stats.rush_yd!).toBeGreaterThan(some.stats.rush_yd!);
+  });
+  it("ignores games the player missed", () => {
+    const past = [fact(5, {}, false), fact(4, { rush_att: 20, rush_yd: 100 })];
+    const p = usageProjection("RB", past, prior);
+    expect(p.games).toBe(1);
+  });
+  it("position priors only count players with a role", () => {
+    const facts = [fact(1, { rush_att: 1, rush_yd: 3 }), fact(2, { rush_att: 20, rush_yd: 100, targets: 4 })];
+    const pr = positionPriors(facts);
+    expect(pr.RB.rush_yd).toBe(100);
+  });
+});
+
+describe("calibration and play rates", () => {
+  it("recovers a linear relation and residual spread", () => {
+    const rand = seededRandom(7);
+    const samples = Array.from({ length: 4000 }, () => {
+      const x = 2 + rand() * 20;
+      const mean = 1 + 0.8 * x;
+      const sd = 2 + 0.3 * mean;
+      let z = 0;
+      for (let i = 0; i < 12; i++) z += rand();
+      return { position: "WR" as const, projected: x, actual: mean + sd * (z - 6) };
+    });
+    const c = fitCalibration(samples).WR;
+    expect(c.b).toBeCloseTo(0.8, 1);
+    expect(c.a).toBeCloseTo(1, 0);
+    const { mean, sd } = applyCalibration(c, 10);
+    expect(mean).toBeCloseTo(9, 0);
+    expect(sd).toBeGreaterThan(3.5);
+    expect(sd).toBeLessThan(6);
+  });
+  it("fits play rates by tier and status with shrinkage", () => {
+    const samples = [
+      ...Array.from({ length: 200 }, () => ({ status: "" as const, tier: "start" as const, played: true })),
+      ...Array.from({ length: 100 }, (_, i) => ({ status: "Q" as const, tier: "start" as const, played: i < 80 })),
+      ...Array.from({ length: 100 }, (_, i) => ({ status: "" as const, tier: "deep" as const, played: i < 50 })),
+    ];
+    const r = fitPlayRates(samples);
+    expect(r.start[""]).toBeGreaterThan(0.98);
+    expect(r.start.Q).toBeCloseTo(0.79, 1);
+    expect(r.deep[""]).toBeLessThan(0.6);
+    expect(playProbability(r, "RB", 5, "Q")).toBe(r.start.Q);
+    expect(playProbability(r, "RB", 50, "")).toBe(r.deep[""]);
+    expect(playProbability(r, "QB", 1, "O")).toBe(0);
+  });
+});
+
+describe("simulation", () => {
+  const starters = [
+    { id: "a", meanIfPlays: 18, sdIfPlays: 7, pPlay: 1 },
+    { id: "b", meanIfPlays: 12, sdIfPlays: 5, pPlay: 1 },
+    { id: "c", meanIfPlays: 10, sdIfPlays: 5, pPlay: 0.5 },
+  ];
+  it("is reproducible for the same seed and matches the analytic mean", () => {
+    const s1 = lineupTotal(starters, 10_000, seedFromString("hypeseason|2026-w06"));
+    const s2 = lineupTotal(starters, 10_000, seedFromString("hypeseason|2026-w06"));
+    expect(Array.from(s1.samples.slice(0, 5))).toEqual(Array.from(s2.samples.slice(0, 5)));
+    expect(s1.total.mean).toBeCloseTo(18 + 12 + 5, 0);
+    expect(s1.total.p10).toBeLessThan(s1.total.p50);
+    expect(s1.total.p50).toBeLessThan(s1.total.p90);
+  });
+  it("win probability: equal teams ~50%, a 10-point edge ~ 80%", () => {
+    const me = lineupTotal(starters, 20_000, 1).samples;
+    const same = lineupTotal(starters, 20_000, 2).samples;
+    expect(winProbability(me, same)).toBeCloseTo(0.5, 1);
+    const weaker = lineupTotal(starters.map((p) => ({ ...p, meanIfPlays: p.meanIfPlays - 5 })), 20_000, 3).samples;
+    const p = winProbability(me, weaker);
+    expect(p).toBeGreaterThan(0.7);
+    expect(p).toBeLessThan(0.9);
+  });
+  it("summarize handles small arrays", () => {
+    const d = summarize([1, 2, 3, 4]);
+    expect(d.mean).toBe(2.5);
+    expect(d.p50).toBe(3);
+  });
+});

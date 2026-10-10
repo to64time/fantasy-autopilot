@@ -28,10 +28,20 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   allow them in the environment's Network access settings; until then those two sources are coded against recorded
   shapes and must be verified from Trigger.dev or GitHub Actions. Sleeper is the biggest expected model gain.
 
+- Later in the session: `@fa/models` simulation (seeded, 10k draws, win probability), `@fa/decisions` streaming and
+  late-scratch rules, `@fa/planner` (`planWeek`, `recordPlan`), `@fa/notify` (tokens, ntfy, Slack, `composeAlert`),
+  `pnpm model:fit` (fit artifact `fixtures/models/nfl-v1.json`) and `pnpm plan:week --week 6` (end-to-end dry run:
+  lineup, 46% win probability vs team 4, DEF stream recommended because CIN is on bye). 114 tests.
+- Caveats to remember: an unranked player (not on this week's FantasyPros page) is capped at the page's tail and given
+  the deep-tier play rate, so he projects near zero — conservative by design until a second source exists. The
+  Week 5 scrape is the latest roster; Kyle's Week 6 roster may differ (ATMFL's league.json lists his moves).
+- ATMFL's league.json carries owner preferences to port into `leagues.settings`: Caleb Williams is untouchable
+  (protected), QB pickups are hidden (Kyle likes his QBs), and the declined/pending trades list.
+
 ### Next steps (in order)
-1. Seeded simulation + win probability (`@fa/models` simulate), K/DEF streaming rule and late-scratch swap in
-   `@fa/decisions`, a `plan-week` tool that turns a roster snapshot + today's data into the Week N lineup plan.
-2. Alerts (ntfy + Slack) and Trigger.dev jobs; dashboard. Kyle creates the free accounts.
+1. `apps/worker` (Trigger.dev): daily planner, the four Week 6/7 alert times, T−90 inactives check; wire
+   `planWeek` → `recordPlan` → `composeAlert` → ntfy/Slack. `apps/web` (Next.js): approval endpoint (`/a/<token>`),
+   Slack interactivity endpoint, Home/Team/Matchup/Activity/System pages. Kyle creates the free accounts.
 3. Week 6 observation log (Oct 15-19): run the plan at the four alert times, store intents in the ledger, grade Tuesday.
 4. When Sleeper is reachable: ingest its projections, add as a source, re-run `pnpm backtest` (round 2 in MODEL.md).
 
