@@ -6,6 +6,7 @@
  */
 import { parse } from "csv-parse/sync";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { PlayerIndex, type CrosswalkRow, type PlayerRecord, canonicalId, normalizePosition, recordFromRow } from "./index";
 import { normalizeTeam } from "./teams";
 
@@ -128,7 +129,7 @@ export function indexFromCrosswalkFile(path: string): PlayerIndex {
 
 /** The committed point-in-time crosswalk (fixtures/players/crosswalk-<season>.csv). */
 export function fixtureCrosswalkPath(season: number): string {
-  return new URL(`../../../fixtures/players/crosswalk-${season}.csv`, import.meta.url).pathname;
+  return fileURLToPath(new URL(`../../../fixtures/players/crosswalk-${season}.csv`, import.meta.url));
 }
 
 export { canonicalId, normalizeTeam };

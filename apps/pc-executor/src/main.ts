@@ -11,13 +11,23 @@
  * Environment: DATABASE_URL (Supabase), YAHOO_PROFILE_DIR (default ./.yahoo-profile, gitignored),
  * SEASON (2026), optional CHROME_PATH, HEADLESS=1. No Yahoo password anywhere.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { openPostgres, raiseException } from "@fa/db";
+import { eq, sql } from "drizzle-orm";
+import { leagues, openPostgres, raiseException } from "@fa/db";
 import { LoginRequiredError, executeSubmitted, importRosters, leagueUrl } from "@fa/connector-yahoo";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { PlaywrightYahooBrowser } from "./playwright-browser";
+
+// Relative paths (leagues/, fixtures/, .yahoo-profile/, .env) are the repo root's, whichever directory
+// `pnpm --filter @fa/pc-executor start` is launched from.
+const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+process.chdir(repoRoot);
+// A gitignored .env in the repo root holds DATABASE_URL on the PC (docs/SETUP.md §7). Shell variables win.
+if (existsSync(join(repoRoot, ".env"))) process.loadEnvFile(join(repoRoot, ".env"));
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -42,14 +52,24 @@ const browser = new PlaywrightYahooBrowser({
   executablePath: process.env.CHROME_PATH,
 });
 
-function requireDb() {
+/** Open the ledger and prove it answers before any browser opens: a bad connection string must never cost a Yahoo page load. */
+async function requireDb() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set (see docs/SETUP.md)");
-  return openPostgres(url);
+  const handle = openPostgres(url);
+  try {
+    await handle.db.execute(sql`select 1`);
+    const row = await handle.db.select({ id: leagues.id }).from(leagues).where(eq(leagues.id, leagueCfg!.id)).limit(1);
+    if (row.length === 0) throw new Error(`league ${leagueCfg!.id} is not in the database yet: run \`pnpm db:seed\` first (docs/SETUP.md §1)`);
+  } catch (e) {
+    await handle.close().catch(() => undefined);
+    throw e;
+  }
+  return handle;
 }
 
 async function once(): Promise<void> {
-  const { db, close } = requireDb();
+  const { db, close } = await requireDb();
   try {
     if (command === "read") {
       if (!values.week) throw new Error("--week is required for read");

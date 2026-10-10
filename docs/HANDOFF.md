@@ -4,6 +4,38 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2h — Saturday Oct 10, 2026 (late) — accounts not created (cloud session again), PC executor made runnable
+- The brief was SETUP.md §1-4 (Supabase, Trigger.dev, Vercel, ntfy) through Claude in Chrome, then `pc-executor login` and
+  `read --week 6`. **Not done:** this was a cloud session with no Claude in Chrome, Remote Control or connector link, so no
+  account was created, no secret was generated (a secret made here has nowhere safe to go), nothing was deployed and the
+  executor was not run against Yahoo. All of §1-4 and §7 still need a session on Kyle's machine (desktop app with Claude in
+  Chrome, or `claude remote-control` in the repo folder).
+- Verified the baseline here: `pnpm install` clean, `pnpm check` green (150 tests), `pnpm yahoo:rehearse` confirmed one POST
+  from the re-read with Playwright's Linux Chromium.
+- Found and fixed three things that would have stopped the PC steps cold:
+  - `pnpm --filter @fa/pc-executor start …` runs inside `apps/pc-executor`, so `main.ts` died on `leagues/leagues.json`
+    (ENOENT) before anything else. It now chdirs to the repo root, so `leagues/`, `fixtures/`, `.yahoo-profile/` and `.env`
+    are always the root's.
+  - SETUP §7 said to put `DATABASE_URL` in a local `.env`, but nothing read it. The executor now loads the root `.env` with
+    Node's built-in `process.loadEnvFile` (shell variables win); `.env.example` added; §7 step 2 reworded.
+  - `fixtureCrosswalkPath` returned `URL.pathname`, which is `/C:/…` on Windows; it now uses `fileURLToPath`.
+- New gate: `requireDb` runs `select 1` and checks the league row exists before any browser opens. Reason: postgres-js
+  connects lazily, so during testing with a deliberately bogus `DATABASE_URL` the executor went on to load a Yahoo team
+  page in headless Chromium from the cloud container (one unauthenticated GET, failed in `fetchTeamPage`, nothing posted,
+  no signed-in profile) before the bad connection string was ever used. That was unintended and is reported here because
+  CLAUDE.md says a cloud browser on Yahoo needs Kyle's OK. With the gate, the same bogus `.env` now fails with
+  ECONNREFUSED at the database and never opens a browser. A missing league row says "run `pnpm db:seed` first".
+
+### Next steps (in order) — all on Kyle's machine
+1. Desktop app (Claude in Chrome) or `claude remote-control` in the repo folder, then SETUP.md §1-4: Supabase project →
+   `DATABASE_URL='<uri>' pnpm db:seed`; Trigger.dev project + env vars + `pnpm deploy` from `apps/worker`; Vercel import of
+   `apps/web` + env vars; ntfy topic on the phone and the curl test. Secrets go straight into each platform's settings.
+2. `.env.example` → `.env` with `DATABASE_URL`, then `pnpm --filter @fa/pc-executor start login` (sign in once, headful),
+   then `read --week 6`. Read-only; the league stays in observe mode.
+3. Then Session 2g's list: Week 6 observe run, Week 7 `recommend` with the first watched save on a harmless swap.
+
+---
+
 ## Session 2g — Saturday Oct 10, 2026 (late) — real Yahoo page verified
 - Kyle saved his team page from Chrome (Ctrl+S, HTML only) and attached it; `pnpm yahoo:sanitize` made it
   `fixtures/hypeseason/yahoo/team-6-w05.html` (it is Week 5, not 6: the page shows the current week). The sanitizer now also
