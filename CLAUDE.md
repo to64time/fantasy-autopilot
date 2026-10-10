@@ -75,8 +75,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (see `docs/MODEL.md` for the download list). Any model change must be re-run here before it ships.
 - `packages/planner` — `planWeek` (forecasts, optimized lineup under locks, 10k-draw simulation, win probability, K/DEF
   streaming, late-scratch swaps, intents), `recordPlan` (observation log into the ledger), `gradeOffer` / `tradeIdeas`
-  and `restOfSeason` (per-week forecasts for every rostered player through the last regular-season week: this week's
-  injury report and lines, later weeks healthy with byes and lines from the schedule; trade values are built on it).
+  `restOfSeason` (per-week forecasts for every rostered player through the last regular-season week: this week's
+  injury report and lines, later weeks healthy with byes and lines from the schedule; trade values are built on it) and
+  `playoffOdds` (simulated seasons from the league schedule, the standings in the latest import and every team's
+  forecasts; in `plan.playoffs` whenever a schedule is given).
   `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.

@@ -20,6 +20,8 @@ export interface LocalOptions {
   opponent?: number;
   now?: Date;
   league?: string;
+  /** A JSON file { "6": { "wins": 2, "losses": 2, "ties": 0, "pointsFor": 414.6 }, ... } for playoff odds. */
+  standings?: string;
 }
 
 export function localPlanInput(o: LocalOptions): PlanInput {
@@ -55,6 +57,8 @@ export function localPlanInput(o: LocalOptions): PlanInput {
     ecr: parseWeeklyEcr(read("fp_latest_weekly.csv")), injuries: parseInjuries(read(`injuries_${o.season}.csv`)),
     teamGames: teamGames(games.filter((g) => g.season === o.season)),
     preferences: prefs,
+    schedule: cfg.schedule,
+    standings: o.standings ? (JSON.parse(readFileSync(o.standings, "utf8")) as PlanInput["standings"]) : undefined,
   };
 }
 

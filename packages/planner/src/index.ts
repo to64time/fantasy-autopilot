@@ -13,6 +13,7 @@ import {
 } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, normalizeName } from "@fa/players";
 import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment } from "@fa/rules";
+import { type PlayoffOdds, describePlayoffs, playoffOdds } from "./playoffs";
 
 export interface LiveFit extends Fitted {
   version: string;
@@ -41,6 +42,9 @@ export interface PlanInput {
   draws?: number;
   /** Owner preferences (league settings): protected players are never proposed as drops, hidden positions never get pickup suggestions. */
   preferences?: { protectedPlayerIds?: readonly string[]; hiddenPickupPositions?: readonly string[] };
+  /** With a schedule the plan also carries playoff odds; standings come from the latest roster import. */
+  schedule?: Record<string, Array<[number, number]>>;
+  standings?: Record<string, { wins: number; losses: number; ties: number; pointsFor?: number }>;
 }
 
 export interface PlayerForecast {
@@ -81,6 +85,7 @@ export interface Plan {
   scratches: ScratchSwap[];
   intents: Array<{ type: ActionType; payload: unknown; summary: string }>;
   notes: string[];
+  playoffs?: PlayoffOdds;
 }
 
 /** The forecasting machinery a plan is built on, shared with the trade grader. */
@@ -285,10 +290,16 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     }
   }
 
+  let playoffs: PlayoffOdds | undefined;
+  if (input.schedule && Object.keys(input.schedule).length) {
+    playoffs = playoffOdds(input, { schedule: input.schedule, standings: input.standings, draws: Math.min(draws, 5000) });
+    notes.push(...playoffs.notes.filter((n) => !notes.includes(n)));
+  }
+
   return {
     leagueId: input.leagueId, period, periodKey: periodKey(period), modelVersion: fit.version, seed,
     generatedAt: now.toISOString(), forecasts, lineup, previousLineup, changes,
-    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes,
+    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs,
   };
 }
 
@@ -347,6 +358,7 @@ export function describePlan(plan: Plan): string {
   if (plan.changes.length) lines.push(`Changes: ${plan.changes.map((c) => `${c.name} ${c.from}→${c.to}`).join("; ")}`);
   else lines.push("No lineup changes.");
   for (const s of plan.streaming) lines.push(`${s.position} stream: ${s.reason}${s.recommend ? "  → RECOMMEND" : ""}`);
+  if (plan.playoffs) lines.push(describePlayoffs(plan.playoffs).split("\n")[0]!);
   for (const s of plan.scratches) lines.push(`Scratch: ${s.reason}`);
   for (const n of plan.notes) lines.push(`Note: ${n}`);
   return lines.join("\n");
@@ -354,3 +366,4 @@ export function describePlan(plan: Plan): string {
 export * from "./record";
 export * from "./grade";
 export * from "./trades";
+export * from "./playoffs";

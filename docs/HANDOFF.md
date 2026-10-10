@@ -58,6 +58,15 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   snapshot: pick the other team, multi-select give/get (protected players disabled), Grade → verdict, both sides' deltas
   and the issues, all computed on the page with `gradeTrade` (no live data needed on Vercel); the ideas table links into
   the form. `next build` passes with `@fa/decisions` and `@fa/rules` transpiled.
+- Playoff odds (item 3). `parseTeamOverview` reads the team header (verified on the real page: "2-2-0 | 4th Place",
+  "Waiver Priority: 9th"; points-for when shown); `importRosters` now stores `standings` (each team's own header) beside
+  the rosters, so standings need no new page. `playoffOdds(input, { schedule, standings })`: every team-week is
+  Normal(mean, sd) from its best lineup's per-week forecasts, seasons are simulated with a fixed seed, seeding by wins
+  then points for (Yahoo's tiebreaker is not in the ruleset — noted, confirm on the settings page), top
+  `playoffs.teams` make it; per team playoff %, seed odds, expected wins; for me also the odds if I win / lose this
+  week. Teams without an imported roster score as league average (noted). `planWeek` carries `plan.playoffs` when
+  `schedule` is given (the worker passes `leagues.json`'s schedule and the latest import's standings; `pnpm plan:week
+  --standings file.json` locally); the Matchup page shows the table. 2 new tests.
 
 ## Session 2h — Saturday Oct 10, 2026 (late) — accounts not created (cloud session again), PC executor made runnable
 - The brief was SETUP.md §1-4 (Supabase, Trigger.dev, Vercel, ntfy) through Claude in Chrome, then `pc-executor login` and

@@ -43,6 +43,21 @@ export async function latestRosters(db: Db, leagueId: string): Promise<Map<numbe
   return new Map(Object.entries(payload.rosters).map(([t, ps]) => [Number(t), ps]));
 }
 
+/** Records from the latest Yahoo page import (each team page shows its own record), when present. */
+export async function latestStandings(db: Db, leagueId: string): Promise<PlanInput["standings"]> {
+  const rows = await db
+    .select()
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import")))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  const standings = (rows[0]?.payload as { standings?: Record<string, { record?: { wins: number; losses: number; ties: number }; pointsFor?: number }> } | undefined)?.standings;
+  if (!standings) return undefined;
+  const out: NonNullable<PlanInput["standings"]> = {};
+  for (const [t, s] of Object.entries(standings)) if (s.record) out[t] = { ...s.record, pointsFor: s.pointsFor };
+  return Object.keys(out).length ? out : undefined;
+}
+
 export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, now: Date): Promise<PlanInput & { inputAges: InputAge[] }> {
   const season = env.season();
   const [league] = await db.select().from(leagues).where(eq(leagues.id, cfg.id));
@@ -79,6 +94,8 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     now,
     rosters: await latestRosters(db, cfg.id),
     preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions },
+    schedule: cfg.schedule,
+    standings: await latestStandings(db, cfg.id),
     myTeam: cfg.myTeam,
     opponentTeam,
     factsThisSeason: [...playerFacts(thisRows, season), ...defenseFacts(parseCsv(thisTeams.text), thisRows, allGames, season)],

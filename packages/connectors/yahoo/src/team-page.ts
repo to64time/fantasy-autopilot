@@ -40,7 +40,18 @@ export interface YahooRosterRow {
   locked: boolean;
 }
 
-export interface TeamPage {
+export interface TeamOverview {
+  /** The team's record as the page header shows it ("2-2-0"). */
+  record?: { wins: number; losses: number; ties: number };
+  /** League rank ("4th Place" -> 4). */
+  rank?: number;
+  /** Season points for, when the header shows them. */
+  pointsFor?: number;
+  /** "Waiver Priority: 9th" -> 9. */
+  waiverPriority?: number;
+}
+
+export interface TeamPage extends TeamOverview {
   rows: YahooRosterRow[];
   /** Rows that were in a roster table but could not be read. */
   skipped: string[];
@@ -104,9 +115,29 @@ export function isLoginPage(html: string): boolean {
   return lower.includes("login.yahoo.com") || /name="(username|passwd)"/.test(lower);
 }
 
+/**
+ * The team header: record, rank, points for and waiver priority. Verified on the real Week 5 page
+ * ("2-2-0 | 4th Place", "Waiver Priority: 9th"); points for is read when the header carries it.
+ */
+export function parseTeamOverview(html: string): TeamOverview {
+  const out: TeamOverview = {};
+  const root = parse(html);
+  const nameEl = root.querySelector('[data-tst="fantasy-team-overview-name"]');
+  const header = spacedText(nameEl?.parentNode as HTMLElement | undefined) || spacedText(root.querySelector("#team-overview, .team-overview") ?? undefined);
+  const rec = header.match(/\b(\d{1,2})-(\d{1,2})-(\d{1,2})\b/) ?? html.match(/>\s*(\d{1,2})-(\d{1,2})-(\d{1,2})\s*<[^<]{0,200}?(\d{1,2})(?:st|nd|rd|th) Place/);
+  if (rec) out.record = { wins: Number(rec[1]), losses: Number(rec[2]), ties: Number(rec[3]) };
+  const rank = header.match(/(\d{1,2})(?:st|nd|rd|th) Place/) ?? html.match(/(\d{1,2})(?:st|nd|rd|th) Place/);
+  if (rank) out.rank = Number(rank[1]);
+  const pf = html.match(/(\d{1,2})(?:st|nd|rd|th) Place\s*(?:<[^>]*>\s*)*([\d,]+\.\d{1,2})/);
+  if (pf) out.pointsFor = Number(pf[2]!.replace(/,/g, ""));
+  const wp = html.match(/Waiver Priority:?\s*(?:<[^>]*>\s*)*(\d{1,2})(?:st|nd|rd|th)?/i);
+  if (wp) out.waiverPriority = Number(wp[1]);
+  return out;
+}
+
 export function parseTeamPage(html: string): TeamPage {
   const root = parse(html);
-  const page: TeamPage = { rows: [], skipped: [], loginRequired: isLoginPage(html) };
+  const page: TeamPage = { rows: [], skipped: [], loginRequired: isLoginPage(html), ...parseTeamOverview(html) };
   const title = text(root.querySelector("title"));
   const wk = html.match(/[?&;]week=(\d{1,2})\b[^"']*["'][^>]*class="[^"]*\bselected\b/) ?? html.match(/<option[^>]*selected[^>]*>\s*Week\s+(\d{1,2})\b/i) ?? html.match(/data-week="(\d{1,2})"/);
   if (wk) page.week = Number(wk[1]);

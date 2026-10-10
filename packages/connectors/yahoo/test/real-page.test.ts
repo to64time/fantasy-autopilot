@@ -48,6 +48,11 @@ describe.skipIf(!existsSync(REAL_PAGE))("the real HypeSeason team 6 page (Week 5
     expect(page.rows.filter((r) => r.bye).map((r) => r.name).sort()).toEqual(["Chuba Hubbard", "Rashee Rice", "Xavier Worthy"]);
     expect(page.rows.find((r) => r.key === "DEF:Bengals")).toMatchObject({ slot: "DEF", position: "DEF", locked: false });
   });
+  it("reads the header: record 2-2-0, 4th place, waiver priority 9", () => {
+    expect(page.record).toEqual({ wins: 2, losses: 2, ties: 0 });
+    expect(page.rank).toBe(4);
+    expect(page.waiverPriority).toBe(9);
+  });
   it("resolves every row to a canonical player and passes the ruleset's roster checks", () => {
     const snap = rosterFromTeamPage({ leagueId: "hypeseason", period: { season: 2026, week: WEEK }, rows: page.rows, ruleset, index });
     expect(snap.unresolved).toEqual([]);

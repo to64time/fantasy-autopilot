@@ -1,0 +1,170 @@
+/**
+ * Playoff odds: simulate the rest of the regular season from the league schedule, the standings so
+ * far and every team's rest-of-season forecasts. Each team-week is Normal(mean, sd) from its best
+ * lineup's forecasts (a mixture over "plays / does not play" per starter, summed); seasons are drawn
+ * with a fixed seed so the same inputs give the same odds. Seeding: wins, then points for (the
+ * ruleset does not state Yahoo's tiebreaker; this is the default and is noted).
+ */
+import { optimizeLineup } from "@fa/decisions";
+import { seededRandom, seedFromString } from "@fa/models";
+import type { PlanInput } from "./index";
+import { makeForecaster } from "./index";
+
+export interface StandingRow {
+  wins: number;
+  losses: number;
+  ties: number;
+  pointsFor?: number;
+}
+
+export interface PlayoffInput {
+  /** week -> matchups [[a, b], ...] for the regular season (leagues.json). */
+  schedule: Record<string, Array<[number, number]>>;
+  /** Records before the current week; a team not listed starts 0-0-0. */
+  standings?: Record<string, StandingRow>;
+  draws?: number;
+  /** Last regular-season week (default: the week before the playoffs, or 14). */
+  throughWeek?: number;
+}
+
+export interface TeamOdds {
+  team: number;
+  playoff: number;
+  /** Probability of each seed, index 0 = first seed. */
+  seeds: number[];
+  expectedWins: number;
+  /** Mean projected score per remaining week. */
+  weeklyMean: number;
+  record: StandingRow;
+}
+
+export interface PlayoffOdds {
+  weeks: number[];
+  spots: number;
+  draws: number;
+  teams: TeamOdds[];
+  mine: { team: number; playoff: number; ifWinThisWeek?: number; ifLoseThisWeek?: number; expectedWins: number };
+  notes: string[];
+}
+
+export function playoffOdds(input: PlanInput, p: PlayoffInput): PlayoffOdds {
+  const fc = makeForecaster(input);
+  const { ruleset, period } = input;
+  const first = period.week!;
+  const playoffStart = ruleset.playoffs?.weeks.length ? Math.min(...ruleset.playoffs.weeks) : 15;
+  const last = p.throughWeek ?? playoffStart - 1;
+  const spots = ruleset.playoffs?.teams ?? 6;
+  const draws = p.draws ?? 5000;
+  const notes: string[] = [...fc.notes];
+  const weeks: number[] = [];
+  for (let w = first; w <= last; w++) weeks.push(w);
+
+  const teams = [...new Set(Object.values(p.schedule).flat().flat())].sort((a, b) => a - b);
+  const rosterOf = (t: number) => input.rosters.get(t) ?? [];
+  // Per team per week: the best lineup's total as a Normal(mean, sd).
+  const dist = new Map<string, { mean: number; sd: number }>();
+  const means: number[] = [];
+  for (const t of teams) {
+    const roster = rosterOf(t);
+    for (const w of weeks) {
+      if (!roster.length) continue;
+      const fcs = roster.map((pl) => fc.forecastFor(pl, w));
+      const valued = roster.map((pl, i) => ({ id: pl.id, positions: pl.positions, status: pl.status, value: fcs[i]!.expected }));
+      const opt = optimizeLineup(ruleset, valued);
+      let mean = 0, variance = 0;
+      for (const a of opt.starters) {
+        const f = fcs[roster.findIndex((pl) => pl.id === a.playerId)]!;
+        const e = f.meanIfPlays * f.pPlay;
+        mean += e;
+        variance += f.pPlay * (f.sdIfPlays ** 2 + f.meanIfPlays ** 2) - e ** 2;
+      }
+      dist.set(`${t}|${w}`, { mean, sd: Math.sqrt(Math.max(variance, 0)) });
+      means.push(mean);
+    }
+  }
+  const leagueMean = means.length ? means.reduce((a, b) => a + b, 0) / means.length : 100;
+  const leagueSd = 18;
+  const missing = teams.filter((t) => !rosterOf(t).length);
+  if (missing.length) notes.push(`No imported roster for team(s) ${missing.join(", ")}: scored as a league-average team (${leagueMean.toFixed(1)} ± ${leagueSd}).`);
+  const gameDist = (t: number, w: number) => dist.get(`${t}|${w}`) ?? { mean: leagueMean, sd: leagueSd };
+
+  const base = new Map<number, StandingRow>(teams.map((t) => [t, { wins: 0, losses: 0, ties: 0, pointsFor: 0, ...(p.standings?.[String(t)] ?? {}) }]));
+  if (!p.standings || !Object.keys(p.standings).length) notes.push("No standings yet: every team starts 0-0-0.");
+  const rand = seededRandom(seedFromString(`${input.leagueId}|playoffs|${first}|${input.fit.version}`));
+  const normal = () => {
+    let u = 0, v = 0;
+    while (u === 0) u = rand();
+    while (v === 0) v = rand();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+  const idx = new Map(teams.map((t, i) => [t, i]));
+  const madeIt = new Float64Array(teams.length);
+  const seedCount = teams.map(() => new Float64Array(spots));
+  const winsSum = new Float64Array(teams.length);
+  // Conditional odds for my team on this week's result.
+  let mineWinN = 0, mineWinMade = 0, mineLoseN = 0, mineLoseMade = 0;
+  const me = idx.get(input.myTeam);
+  for (let d = 0; d < draws; d++) {
+    const wins = teams.map((t) => base.get(t)!.wins + 0.5 * base.get(t)!.ties);
+    const pf = teams.map((t) => base.get(t)!.pointsFor ?? 0);
+    let wonThisWeek: boolean | undefined;
+    for (const w of weeks) {
+      for (const [a, b] of p.schedule[String(w)] ?? []) {
+        const da = gameDist(a, w), db = gameDist(b, w);
+        const sa = da.mean + da.sd * normal(), sb = db.mean + db.sd * normal();
+        const ia = idx.get(a)!, ib = idx.get(b)!;
+        pf[ia]! += sa;
+        pf[ib]! += sb;
+        if (sa > sb) wins[ia]! += 1;
+        else if (sb > sa) wins[ib]! += 1;
+        else {
+          wins[ia]! += 0.5;
+          wins[ib]! += 0.5;
+        }
+        if (w === first && me !== undefined && (ia === me || ib === me)) wonThisWeek = ia === me ? sa > sb : sb > sa;
+      }
+    }
+    const order = teams.map((_, i) => i).sort((x, y) => wins[y]! - wins[x]! || pf[y]! - pf[x]!);
+    for (let s = 0; s < spots && s < order.length; s++) {
+      madeIt[order[s]!]! += 1;
+      seedCount[order[s]!]![s]! += 1;
+    }
+    for (let i = 0; i < teams.length; i++) winsSum[i]! += wins[i]!;
+    if (me !== undefined && wonThisWeek !== undefined) {
+      const made = order.indexOf(me) < spots;
+      if (wonThisWeek) {
+        mineWinN++;
+        if (made) mineWinMade++;
+      } else {
+        mineLoseN++;
+        if (made) mineLoseMade++;
+      }
+    }
+  }
+  const out: TeamOdds[] = teams.map((t, i) => ({
+    team: t,
+    playoff: madeIt[i]! / draws,
+    seeds: [...seedCount[i]!].map((c) => c / draws),
+    expectedWins: winsSum[i]! / draws,
+    weeklyMean: weeks.length ? weeks.reduce((a, w) => a + gameDist(t, w).mean, 0) / weeks.length : 0,
+    record: base.get(t)!,
+  }));
+  out.sort((a, b) => b.playoff - a.playoff || b.expectedWins - a.expectedWins);
+  const mineOdds = out.find((o) => o.team === input.myTeam);
+  notes.push(`Seeding by wins then points for (Yahoo's tiebreaker is not in the ruleset; confirm on the settings page). ${spots} playoff spots, ${draws} simulated seasons.`);
+  return {
+    weeks, spots, draws, teams: out,
+    mine: {
+      team: input.myTeam, playoff: mineOdds?.playoff ?? 0, expectedWins: mineOdds?.expectedWins ?? 0,
+      ifWinThisWeek: mineWinN ? mineWinMade / mineWinN : undefined, ifLoseThisWeek: mineLoseN ? mineLoseMade / mineLoseN : undefined,
+    },
+    notes,
+  };
+}
+
+export function describePlayoffs(o: PlayoffOdds): string {
+  const pct = (x: number | undefined) => (x === undefined ? "n/a" : `${(100 * x).toFixed(0)}%`);
+  const lines = [`Playoff odds (weeks ${o.weeks[0]}-${o.weeks[o.weeks.length - 1]}, ${o.spots} spots): me ${pct(o.mine.playoff)}, ${o.mine.expectedWins.toFixed(1)} expected wins; win this week → ${pct(o.mine.ifWinThisWeek)}, lose → ${pct(o.mine.ifLoseThisWeek)}`];
+  for (const t of o.teams) lines.push(`  team ${String(t.team).padStart(2)}: ${pct(t.playoff).padStart(4)} (${t.record.wins}-${t.record.losses}-${t.record.ties}, ${t.expectedWins.toFixed(1)} exp wins, ${t.weeklyMean.toFixed(0)} ppg)`);
+  return lines.join("\n");
+}

@@ -4,7 +4,7 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
-import { describeIdeas, describeOffer, describePlan, gradeOffer, planWeek, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
+import { describeIdeas, describeOffer, describePlan, describePlayoffs, gradeOffer, planWeek, playoffOdds, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -179,5 +179,39 @@ describe("trades", () => {
       expect(i.grade.mine.perWeek).toBeGreaterThanOrEqual(1.5);
       expect(i.grade.theirs.perWeek).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe("playoffOdds", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  // A 4-team league: 6 and 4 have rosters; 1 and 2 are league-average stand-ins.
+  const schedule: Record<string, Array<[number, number]>> = {};
+  for (let w = 6; w <= 14; w++) schedule[String(w)] = w % 2 === 0 ? [[6, 4], [1, 2]] : [[6, 1], [4, 2]];
+  const standings = { "6": { wins: 4, losses: 1, ties: 0, pointsFor: 520 }, "4": { wins: 3, losses: 2, ties: 0, pointsFor: 480 }, "1": { wins: 1, losses: 4, ties: 0, pointsFor: 400 }, "2": { wins: 2, losses: 3, ties: 0, pointsFor: 450 } };
+  it("is deterministic, sums seeds to the playoff spots, and favours the team with the better record", () => {
+    const a = playoffOdds({ ...base, now }, { schedule, standings, draws: 1500 });
+    const b = playoffOdds({ ...base, now }, { schedule, standings, draws: 1500 });
+    expect(a).toEqual(b);
+    expect(a.weeks).toEqual([6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    expect(a.spots).toBe(6); // the ruleset's playoff size, bigger than this toy league: everyone is in
+    expect(a.teams.every((t) => t.playoff === 1)).toBe(true);
+    const tight = playoffOdds({ ...base, now, ruleset: { ...base.ruleset, playoffs: { teams: 2, weeks: [15, 16, 17], source: base.ruleset.playoffs!.source } } }, { schedule, standings, draws: 1500 });
+    expect(tight.spots).toBe(2);
+    const total = tight.teams.reduce((s, t) => s + t.playoff, 0);
+    expect(total).toBeCloseTo(2, 6);
+    const me = tight.teams.find((t) => t.team === 6)!;
+    expect(me.playoff).toBeGreaterThan(tight.teams.find((t) => t.team === 1)!.playoff);
+    expect(me.record).toEqual(standings["6"]);
+    expect(tight.mine.ifWinThisWeek!).toBeGreaterThan(tight.mine.ifLoseThisWeek!);
+    expect(tight.notes.some((n) => /No imported roster for team\(s\) 1, 2/.test(n))).toBe(true);
+    expect(describePlayoffs(tight)).toMatch(/^Playoff odds \(weeks 6-14, 2 spots\): me \d+%/);
+  });
+  it("rides along in the plan when a schedule is given, and starts everyone 0-0-0 without standings", () => {
+    const plan = planWeek({ ...base, now, schedule, draws: 1000 });
+    expect(plan.playoffs).toBeDefined();
+    expect(plan.playoffs!.teams.find((t) => t.team === 6)!.record).toEqual({ wins: 0, losses: 0, ties: 0, pointsFor: 0 });
+    expect(plan.notes).toContain("No standings yet: every team starts 0-0-0.");
+    expect(describePlan(plan)).toMatch(/Playoff odds/);
+    expect(planWeek({ ...base, now }).playoffs).toBeUndefined();
   });
 });

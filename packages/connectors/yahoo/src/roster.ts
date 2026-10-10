@@ -12,7 +12,7 @@ import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { type FetchedPage, LoginRequiredError, type YahooBrowser, looksLikeLogin } from "./browser";
-import { parseTeamPage, type YahooRosterRow } from "./team-page";
+import { parseTeamPage, type TeamOverview, type YahooRosterRow } from "./team-page";
 import { type YahooLeagueRef, teamPageUrl } from "./urls";
 
 /** Yahoo's team abbreviations as shown on the page -> our canonical codes (nflverse). */
@@ -56,6 +56,8 @@ export interface TeamRead {
   fetchedAt: Date;
   snapshot: RosterSnapshot;
   rows: YahooRosterRow[];
+  /** Record, rank, points for and waiver priority from the page header. */
+  overview: TeamOverview;
 }
 
 export async function fetchTeamPage(browser: YahooBrowser, url: string): Promise<FetchedPage> {
@@ -79,7 +81,7 @@ export async function readTeam(browser: YahooBrowser, input: {
   const parsed = parseTeamPage(page.html);
   if (!parsed.rows.length) throw new Error(`No roster rows found at ${url}; is this a Yahoo team page?`);
   const snapshot = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
-  return { team: input.team, url, fetchedAt: page.fetchedAt, snapshot, rows: parsed.rows };
+  return { team: input.team, url, fetchedAt: page.fetchedAt, snapshot, rows: parsed.rows, overview: { record: parsed.record, rank: parsed.rank, pointsFor: parsed.pointsFor, waiverPriority: parsed.waiverPriority } };
 }
 
 /** Every team's roster, one page each, read one after another (no need to hurry Yahoo). */
@@ -122,9 +124,11 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
   const reads = await readLeagueRosters(browser, input);
   const previous = await latestImport(db, input.leagueId);
   const rosters: Record<string, ImportedPlayer[]> = {};
+  const standings: Record<string, TeamOverview> = {};
   const problems: ImportResult["problems"] = [];
   for (const r of reads) {
     rosters[String(r.team)] = r.snapshot.players;
+    standings[String(r.team)] = r.overview;
     if (!r.snapshot.ok) problems.push({ team: r.team, unresolved: r.snapshot.unresolved, violations: r.snapshot.violations.filter((v) => v.severity === "error") });
   }
   const pk = periodKey(input.period);
@@ -134,7 +138,7 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
     kind: "roster-import",
     periodKey: pk,
     fetchedAt: reads[reads.length - 1]?.fetchedAt ?? new Date(),
-    payload: { rosters, urls: reads.map((r) => r.url) },
+    payload: { rosters, standings, urls: reads.map((r) => r.url) },
   });
   const detectedOverrides: ImportResult["detectedOverrides"] = [];
   const mine = rosters[String(input.ref.team)];
