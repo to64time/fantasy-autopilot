@@ -1,0 +1,110 @@
+/**
+ * Shared domain types for every sport, platform and league.
+ * Nothing in here knows about a specific league's rules; those live in rulesets.
+ */
+import { createHash } from "node:crypto";
+
+export type Sport = "nfl" | "nba";
+export type PlatformId = "yahoo" | "fods" | "manual";
+
+/** A player's stat line for one game or scoring period, keyed by canonical stat names. */
+export type StatLine = Readonly<Record<string, number>>;
+
+/** NFL: a season + week. NBA: a season + calendar date (YYYY-MM-DD). */
+export interface Period {
+  season: number;
+  week?: number;
+  date?: string;
+}
+
+export function periodKey(p: Period): string {
+  if (p.week !== undefined) return `${p.season}-w${String(p.week).padStart(2, "0")}`;
+  if (p.date !== undefined) return `${p.season}-${p.date}`;
+  return `${p.season}`;
+}
+
+export const ACTION_TYPES = [
+  "set_lineup",
+  "move_to_ir",
+  "add",
+  "drop",
+  "add_drop",
+  "waiver_claim",
+  "trade_propose",
+  "trade_respond",
+  "contract",
+  "draft_pick",
+] as const;
+export type ActionType = (typeof ACTION_TYPES)[number];
+
+/**
+ * Lifecycle of a move. `confirmed` is only ever set after re-reading the platform.
+ * `reported_done` means you said you did it but the platform could not be checked.
+ */
+export const ACTION_STATUSES = [
+  "proposed",
+  "awaiting_approval",
+  "alerted",
+  "submitted",
+  "confirmed",
+  "reported_done",
+  "failed",
+  "expired",
+  "cancelled",
+] as const;
+export type ActionStatus = (typeof ACTION_STATUSES)[number];
+
+export const TERMINAL_STATUSES: ReadonlySet<ActionStatus> = new Set([
+  "confirmed",
+  "reported_done",
+  "failed",
+  "expired",
+  "cancelled",
+]);
+
+/** Allowed status changes. Anything else is refused by the ledger. */
+export const ACTION_TRANSITIONS: Readonly<Record<ActionStatus, readonly ActionStatus[]>> = {
+  proposed: ["awaiting_approval", "alerted", "submitted", "expired", "cancelled"],
+  awaiting_approval: ["submitted", "expired", "cancelled"],
+  alerted: ["confirmed", "reported_done", "expired", "cancelled"],
+  submitted: ["confirmed", "failed"],
+  confirmed: [],
+  reported_done: ["confirmed"],
+  failed: [],
+  expired: [],
+  cancelled: [],
+};
+
+export const AUTOMATION_LEVELS = ["off", "observe", "recommend", "approve", "auto"] as const;
+export type AutomationLevel = (typeof AUTOMATION_LEVELS)[number];
+
+/** JSON with object keys sorted at every level, so equal content always hashes the same. */
+export function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`;
+}
+
+export function sha256Hex(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+/** The key that makes a move impossible to record twice: same league, period, type and contents. */
+export function idempotencyKey(input: {
+  leagueId: string;
+  period: Period;
+  type: ActionType;
+  payload: unknown;
+}): string {
+  return sha256Hex(
+    canonicalJson({
+      leagueId: input.leagueId,
+      period: periodKey(input.period),
+      type: input.type,
+      payload: input.payload,
+    }),
+  );
+}

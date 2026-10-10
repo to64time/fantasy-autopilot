@@ -1,0 +1,208 @@
+/**
+ * Loading a ruleset means: check its shape, then check its meaning.
+ * Contradictions and unclear provisions are reported, never silently resolved.
+ */
+import type { Period } from "@fa/core";
+import { z } from "zod";
+import { Ruleset, type SourceRef } from "./schema";
+
+export type IssueSeverity = "error" | "warning";
+
+export interface RulesetIssue {
+  severity: IssueSeverity;
+  code: string;
+  message: string;
+  ids?: string[];
+}
+
+export interface LoadResult {
+  ok: boolean;
+  ruleset?: Ruleset;
+  issues: RulesetIssue[];
+}
+
+export function loadRuleset(input: unknown): LoadResult {
+  const parsed = Ruleset.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      issues: [{ severity: "error", code: "shape", message: z.prettifyError(parsed.error) }],
+    };
+  }
+  const issues = checkRuleset(parsed.data);
+  return { ok: !issues.some((i) => i.severity === "error"), ruleset: parsed.data, issues };
+}
+
+/** Like loadRuleset, but throws when the ruleset has any error. */
+export function requireRuleset(input: unknown): Ruleset {
+  const res = loadRuleset(input);
+  if (!res.ok || !res.ruleset) {
+    const msgs = res.issues.filter((i) => i.severity === "error").map((i) => `${i.code}: ${i.message}`);
+    throw new Error(`Invalid ruleset:\n${msgs.join("\n")}`);
+  }
+  return res.ruleset;
+}
+
+function overlaps(a: readonly string[], b: readonly string[]): boolean {
+  return a.some((x) => b.includes(x));
+}
+
+export function checkRuleset(rs: Ruleset): RulesetIssue[] {
+  const issues: RulesetIssue[] = [];
+  const sourceIds = new Set(rs.sources.map((s) => s.id));
+  const refs: Array<[string, SourceRef]> = [];
+
+  if (rs.status !== "accepted") {
+    issues.push({
+      severity: "warning",
+      code: "not-accepted",
+      message: `Ruleset ${rs.leagueId} v${rs.version} is a draft; it cannot drive automatic moves until accepted.`,
+    });
+  }
+
+  const ids: string[] = [];
+  if (rs.scoring.kind === "points") {
+    const { rules, brackets, bonuses } = rs.scoring;
+    for (const r of rules) refs.push([r.id, r.source]);
+    for (const b of brackets) refs.push([b.id, b.source]);
+    for (const b of bonuses) refs.push([b.id, b.source]);
+    ids.push(...rules.map((r) => r.id), ...brackets.map((b) => b.id), ...bonuses.map((b) => b.id));
+
+    for (let i = 0; i < rules.length; i++) {
+      for (let j = i + 1; j < rules.length; j++) {
+        const a = rules[i]!;
+        const b = rules[j]!;
+        if (a.stat === b.stat && overlaps(a.appliesTo, b.appliesTo)) {
+          issues.push({
+            severity: "error",
+            code: "conflicting-rules",
+            message: `Rules ${a.id} and ${b.id} both score "${a.stat}" for the same positions.`,
+            ids: [a.id, b.id],
+          });
+        }
+      }
+    }
+    for (let i = 0; i < brackets.length; i++) {
+      const br = brackets[i]!;
+      for (let j = i + 1; j < brackets.length; j++) {
+        const other = brackets[j]!;
+        if (br.stat === other.stat && overlaps(br.appliesTo, other.appliesTo)) {
+          issues.push({
+            severity: "error",
+            code: "conflicting-rules",
+            message: `Brackets ${br.id} and ${other.id} both score "${br.stat}" for the same positions.`,
+            ids: [br.id, other.id],
+          });
+        }
+      }
+      const maxes = br.bands.map((b) => b.max);
+      const last = maxes[maxes.length - 1];
+      const bounded = maxes.slice(0, -1);
+      const ascending = bounded.every((m, k) => m !== null && (k === 0 || m > (bounded[k - 1] as number)));
+      if (last !== null || !ascending) {
+        issues.push({
+          severity: "error",
+          code: "bad-bracket",
+          message: `Bracket ${br.id} must list bands with rising upper limits and end with an open-ended band.`,
+          ids: [br.id],
+        });
+      }
+    }
+  } else {
+    for (const c of rs.scoring.categories) refs.push([c.id, c.source]);
+    ids.push(...rs.scoring.categories.map((c) => c.id));
+  }
+
+  for (const p of rs.provisions) {
+    refs.push([p.id, p.source]);
+    ids.push(p.id);
+    if (p.status === "disputed" || p.status === "ask-commissioner") {
+      issues.push({
+        severity: "warning",
+        code: "unresolved-provision",
+        message: `Provision ${p.id} is ${p.status}: "${p.summary}". Moves that depend on it need your approval.`,
+        ids: [p.id],
+      });
+    }
+  }
+
+  refs.push(["roster", rs.roster.source], ["lineup", rs.lineup.source], ["waivers", rs.waivers.source], ["trades", rs.trades.source]);
+  if (rs.playoffs) refs.push(["playoffs", rs.playoffs.source]);
+  for (const [id, ref] of refs) {
+    if (!sourceIds.has(ref.source)) {
+      issues.push({
+        severity: "error",
+        code: "unknown-source",
+        message: `${id} cites source "${ref.source}", which is not in this ruleset's sources.`,
+        ids: [id],
+      });
+    }
+  }
+
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (seen.has(id)) issues.push({ severity: "error", code: "duplicate-id", message: `Id "${id}" is used twice.`, ids: [id] });
+    seen.add(id);
+  }
+
+  const slotNames = rs.roster.starters.map((s) => s.slot);
+  for (const reserved of ["BN", "IR"]) {
+    if (slotNames.includes(reserved)) {
+      issues.push({ severity: "error", code: "reserved-slot", message: `"${reserved}" is reserved; set bench and IR counts instead.` });
+    }
+  }
+  if (new Set(slotNames).size !== slotNames.length) {
+    issues.push({ severity: "error", code: "duplicate-slot", message: "Starter slot names must be unique; use count for repeats." });
+  }
+
+  const w = rs.waivers;
+  if (w.type === "faab" && !w.faab) {
+    issues.push({ severity: "error", code: "faab-missing", message: "FAAB waivers need a budget and minimum bid." });
+  }
+  if (w.type !== "faab" && w.faab) {
+    issues.push({ severity: "error", code: "faab-unexpected", message: `Waiver type is ${w.type}, but a FAAB budget is set.` });
+  }
+
+  if (rs.sport === "nfl" && rs.effective.fromDate !== undefined) {
+    issues.push({ severity: "error", code: "effective-kind", message: "NFL rulesets take effect by week, not date." });
+  }
+  if (rs.sport === "nba" && rs.effective.fromWeek !== undefined) {
+    issues.push({ severity: "error", code: "effective-kind", message: "NBA rulesets take effect by date, not week." });
+  }
+  return issues;
+}
+
+function effectiveKey(rs: Ruleset): string {
+  const e = rs.effective;
+  return rs.sport === "nfl"
+    ? `${e.season}-${String(e.fromWeek ?? 0).padStart(2, "0")}`
+    : `${e.season}-${e.fromDate ?? "0000-00-00"}`;
+}
+
+function periodSortKey(sport: Ruleset["sport"], p: Period): string {
+  return sport === "nfl"
+    ? `${p.season}-${String(p.week ?? 0).padStart(2, "0")}`
+    : `${p.season}-${p.date ?? "0000-00-00"}`;
+}
+
+/**
+ * Pick the accepted ruleset version in force for a period: the latest version whose
+ * effective start is at or before the period. Two versions starting at the same time is an error.
+ */
+export function selectRuleset(versions: readonly Ruleset[], period: Period): Ruleset {
+  const accepted = versions.filter((v) => v.status === "accepted");
+  if (accepted.length === 0) throw new Error("No accepted ruleset versions.");
+  const league = accepted[0]!.leagueId;
+  if (accepted.some((v) => v.leagueId !== league)) throw new Error("Ruleset versions belong to different leagues.");
+  const starts = accepted.map(effectiveKey);
+  if (new Set(starts).size !== starts.length) {
+    throw new Error(`Two ruleset versions for ${league} take effect at the same time; resolve before use.`);
+  }
+  const target = periodSortKey(accepted[0]!.sport, period);
+  const eligible = accepted
+    .filter((v) => effectiveKey(v) <= target)
+    .sort((a, b) => (effectiveKey(a) < effectiveKey(b) ? -1 : 1));
+  const chosen = eligible[eligible.length - 1];
+  if (!chosen) throw new Error(`No ruleset for ${league} is in force for ${target}.`);
+  return chosen;
+}

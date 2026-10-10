@@ -1,0 +1,142 @@
+{
+  "schema": "fantasy-autopilot/ruleset@1",
+  "leagueId": "hypeseason",
+  "version": 1,
+  "status": "accepted",
+  "sport": "nfl",
+  "platform": "yahoo",
+  "effective": { "season": 2026, "fromWeek": 1 },
+  "sources": [
+    {
+      "id": "yahoo-settings",
+      "title": "Yahoo league settings page, ATMFL2013 (league 751011)",
+      "kind": "platform-settings",
+      "url": "https://football.fantasysports.yahoo.com/f1/751011/settings",
+      "capturedAt": "2026-09-24",
+      "note": "Read from the ATMFL repo's atmfl/scoring.py and data/yahoo/league.json, which were taken from this page."
+    },
+    {
+      "id": "golden-check",
+      "title": "Golden test: Yahoo's posted points vs re-scored nflverse box scores, 2026 Weeks 1-4",
+      "kind": "derived-data",
+      "capturedAt": "2026-10-10",
+      "note": "fixtures/hypeseason/golden-2026.json. Every final game's player-weeks match Yahoo to the cent."
+    },
+    {
+      "id": "kyle-2026-10-10",
+      "title": "Kyle's answers during planning",
+      "kind": "user-statement",
+      "capturedAt": "2026-10-10"
+    }
+  ],
+  "scoring": {
+    "kind": "points",
+    "decimals": 2,
+    "rules": [
+      { "id": "pass-yd", "stat": "pass_yd", "points": 0.02, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: Passing Yards", "quote": "1 point per 50 yards" } },
+      { "id": "pass-td", "stat": "pass_td", "points": 6, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: Passing Touchdowns" } },
+      { "id": "pass-int", "stat": "pass_int", "points": -3, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: Interceptions" } },
+      { "id": "rush-yd", "stat": "rush_yd", "points": 0.05, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: Rushing Yards", "quote": "1 point per 20 yards" } },
+      { "id": "rush-td", "stat": "rush_td", "points": 6, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: Rushing Touchdowns" } },
+      { "id": "rec", "stat": "rec", "points": 0.5, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: Receptions" } },
+      { "id": "rec-yd", "stat": "rec_yd", "points": 0.05, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: Receiving Yards", "quote": "1 point per 20 yards" } },
+      { "id": "rec-td", "stat": "rec_td", "points": 6, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: Receiving Touchdowns" } },
+      { "id": "ret-td", "stat": "ret_td", "points": 6, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: Return Touchdowns" } },
+      { "id": "pass-2pt", "stat": "pass_2pt", "points": 2, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: 2-Point Conversions" } },
+      { "id": "rush-2pt", "stat": "rush_2pt", "points": 2, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: 2-Point Conversions" } },
+      { "id": "rec-2pt", "stat": "rec_2pt", "points": 2, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: 2-Point Conversions" } },
+      { "id": "fum-rec-td", "stat": "fum_rec_td", "points": 6, "appliesTo": ["QB", "RB", "WR", "TE"], "source": { "source": "yahoo-settings", "locator": "Offense: Offensive Fumble Return TD" } },
+
+      { "id": "fg-0-19", "stat": "fg_made_0_19", "points": 3, "appliesTo": ["K"], "source": { "source": "yahoo-settings", "locator": "Kickers: Field Goals 0-19 Yards" } },
+      { "id": "fg-20-29", "stat": "fg_made_20_29", "points": 3, "appliesTo": ["K"], "source": { "source": "yahoo-settings", "locator": "Kickers: Field Goals 20-29 Yards" } },
+      { "id": "fg-30-39", "stat": "fg_made_30_39", "points": 3, "appliesTo": ["K"], "source": { "source": "yahoo-settings", "locator": "Kickers: Field Goals 30-39 Yards" } },
+      { "id": "fg-40-49", "stat": "fg_made_40_49", "points": 4, "appliesTo": ["K"], "source": { "source": "yahoo-settings", "locator": "Kickers: Field Goals 40-49 Yards" } },
+      { "id": "fg-50-59", "stat": "fg_made_50_59", "points": 5, "appliesTo": ["K"], "source": { "source": "yahoo-settings", "locator": "Kickers: Field Goals 50+ Yards" } },
+      { "id": "fg-60-plus", "stat": "fg_made_60p", "points": 5, "appliesTo": ["K"], "source": { "source": "yahoo-settings", "locator": "Kickers: Field Goals 50+ Yards" } },
+      { "id": "pat", "stat": "pat_made", "points": 1, "appliesTo": ["K"], "source": { "source": "yahoo-settings", "locator": "Kickers: Point After Attempt Made" } },
+
+      { "id": "def-sack", "stat": "def_sack", "points": 1, "appliesTo": ["DEF"], "source": { "source": "yahoo-settings", "locator": "Defense: Sack" } },
+      { "id": "def-int", "stat": "def_int", "points": 3, "appliesTo": ["DEF"], "source": { "source": "yahoo-settings", "locator": "Defense: Interception" } },
+      { "id": "def-fum-rec", "stat": "def_fum_rec", "points": 3, "appliesTo": ["DEF"], "source": { "source": "yahoo-settings", "locator": "Defense: Fumble Recovery" } },
+      { "id": "def-td", "stat": "def_td", "points": 6, "appliesTo": ["DEF"], "source": { "source": "yahoo-settings", "locator": "Defense: Touchdown" } },
+      { "id": "def-safety", "stat": "def_safety", "points": 2, "appliesTo": ["DEF"], "source": { "source": "yahoo-settings", "locator": "Defense: Safety" } },
+      { "id": "def-block", "stat": "def_block_kick", "points": 2, "appliesTo": ["DEF"], "source": { "source": "yahoo-settings", "locator": "Defense: Block Kick" } },
+      { "id": "def-st-td", "stat": "def_st_td", "points": 6, "appliesTo": ["DEF"], "source": { "source": "yahoo-settings", "locator": "Defense: Kickoff and Punt Return Touchdowns" } },
+      { "id": "def-2pt-ret", "stat": "def_2pt_ret", "points": 2, "appliesTo": ["DEF"], "source": { "source": "yahoo-settings", "locator": "Defense: Extra Point Returned" } }
+    ],
+    "brackets": [
+      {
+        "id": "def-points-allowed",
+        "stat": "def_pts_allowed",
+        "appliesTo": ["DEF"],
+        "bands": [
+          { "max": 0, "points": 10 },
+          { "max": 6, "points": 7 },
+          { "max": 13, "points": 4 },
+          { "max": 20, "points": 1 },
+          { "max": 27, "points": 0 },
+          { "max": 34, "points": -1 },
+          { "max": null, "points": -4 }
+        ],
+        "source": { "source": "yahoo-settings", "locator": "Defense: Points Allowed brackets" }
+      }
+    ],
+    "bonuses": []
+  },
+  "roster": {
+    "starters": [
+      { "slot": "QB", "count": 1, "eligible": ["QB"] },
+      { "slot": "RB", "count": 2, "eligible": ["RB"] },
+      { "slot": "WR", "count": 2, "eligible": ["WR"] },
+      { "slot": "TE", "count": 1, "eligible": ["TE"] },
+      { "slot": "W/T", "count": 1, "eligible": ["WR", "TE"] },
+      { "slot": "W/R", "count": 1, "eligible": ["WR", "RB"] },
+      { "slot": "K", "count": 1, "eligible": ["K"] },
+      { "slot": "DEF", "count": 1, "eligible": ["DEF"] }
+    ],
+    "bench": 6,
+    "ir": { "count": 0, "eligibleStatuses": [] },
+    "source": { "source": "yahoo-settings", "locator": "Roster Positions" }
+  },
+  "lineup": {
+    "cadence": "weekly",
+    "lock": "player-game-start",
+    "source": { "source": "yahoo-settings", "locator": "Roster lock: Yahoo default (each player locks at his game's kickoff); not in the ATMFL scrape, confirm on the settings page" }
+  },
+  "waivers": {
+    "type": "rolling",
+    "clearDays": 2,
+    "source": { "source": "yahoo-settings", "locator": "Waivers", "quote": "2-day rolling list, no FAAB, no acquisition limits" }
+  },
+  "trades": {
+    "deadline": "2026-11-28",
+    "review": "league-vote",
+    "source": { "source": "yahoo-settings", "locator": "Trades", "quote": "trades by league vote, deadline 2026-11-28" }
+  },
+  "playoffs": {
+    "teams": 6,
+    "weeks": [15, 16, 17],
+    "source": { "source": "yahoo-settings", "locator": "Playoffs", "quote": "6 teams, weeks 15-17" }
+  },
+  "provisions": [
+    {
+      "id": "no-fumble-penalty",
+      "summary": "No points are deducted for fumbles lost.",
+      "status": "encoded",
+      "encodedBy": [],
+      "source": { "source": "yahoo-settings", "locator": "Offense", "quote": "No fumble-lost penalty is configured." }
+    },
+    {
+      "id": "no-faab",
+      "summary": "No FAAB; waivers are a 2-day rolling priority list with no add limits.",
+      "status": "encoded",
+      "source": { "source": "kyle-2026-10-10" }
+    },
+    {
+      "id": "lock-timing",
+      "summary": "Each player locks at his own game's kickoff (Yahoo default). Confirm on the league settings page.",
+      "status": "encoded",
+      "source": { "source": "yahoo-settings", "locator": "not in the ATMFL scrape" }
+    }
+  ]
+}

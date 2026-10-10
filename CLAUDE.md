@@ -1,0 +1,53 @@
+# Fantasy Autopilot — instructions for Claude
+
+Personal system that runs Kyle's fantasy teams within each league's rules. Read `docs/HANDOFF.md` first: it says
+where the last session stopped and what to do next. The full build plan lives in a Claude doc:
+https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `docs/PLAN-SUMMARY.md`).
+
+## Teams in scope
+- **HypeSeason** — Yahoo NFL redraft, league ATMFL2013 (id 751011), team 6. Scoring, settings and history come from
+  Kyle's `to64time/atmfl` repo. Yahoo's API is read-only and Kyle chose to stay within Yahoo's terms: **never automate
+  Yahoo's website** (no browser clicks, no form posts, even though ATMFL's README documents a form-post trick). The system
+  decides; Kyle applies moves from one-tap alerts. Yahoo API application: skipped for now (manual import).
+- **Atlanta Hawks** — 30-team NBA dynasty on Front Office Dynasty Sports (FODS), head-to-head categories, real-NBA-style
+  cap/CBA. All moves happen on FODS through a browser logged in as Kyle (cloud browser first, his PC as fallback).
+  Irreversible cap moves (renounce, releases with dead cap, extensions) always need Kyle's approval.
+- Out of scope: the Shivnen Invitational (Sleeper).
+
+## Hard rules
+1. **$0 per month.** Free plans only (Trigger.dev free, Vercel Hobby, Supabase free, GitHub Actions, ntfy, Slack app).
+   Never add a paid service, API key or upgrade without Kyle's explicit OK. No paid LLM API: rulebooks are read in
+   Claude sessions, explanations come from templates.
+2. **Rules are data with sources.** Every rule in `leagues/*/ruleset.v*.json` cites a source document. Contradictions
+   and unclear provisions are flagged (`disputed` / `ask-commissioner`), never guessed. An AI reading of a rulebook is
+   never the only check: every proposed move goes through the deterministic validators in `@fa/rules`.
+3. **Never claim a move happened unless the platform confirms it.** Statuses: proposed, awaiting_approval, alerted,
+   submitted, confirmed (re-read from the platform), reported_done (Kyle said so, unverified), failed, expired, cancelled.
+4. **No duplicate submissions.** Every move gets an idempotency key (`idempotencyKey` in `@fa/core`); the ledger enforces
+   it with a unique constraint. Never blind-retry a write: re-read the platform first.
+5. **Numbers are reproducible.** Seeded randomness, recorded inputs, versioned models. Data sources must be free and
+   their terms checked (see `docs/PLAN-SUMMARY.md` → Data sources).
+6. Don't attempt to get past CAPTCHAs or 2FA. Stop and alert Kyle.
+
+## Repo layout
+- `packages/core` — shared types, action statuses and allowed transitions, idempotency keys.
+- `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality.
+- `packages/scoring` — exact points scoring for any ruleset, with a per-rule breakdown.
+- `packages/data-nflverse` — nflverse box-score rows → canonical stat lines (player, team defense).
+- `leagues/hypeseason/ruleset.v1.json` — HypeSeason's rules, each citing its source.
+- `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).
+
+## Commands
+- `pnpm install` · `pnpm typecheck` · `pnpm test` · `pnpm check` (both)
+- Rebuild the golden fixture: download nflverse `stats_player_week_2026.csv`, `stats_team_week_2026.csv`, `games.csv`
+  and DynastyProcess `db_playerids.csv` into `data/raw/` (gitignored), clone `to64time/atmfl` next to this repo, then
+  `pnpm golden:build --atmfl ../atmfl --nflverse ./data/raw`.
+
+## Conventions
+- TypeScript, ESM, strict, Node 22, pnpm workspaces; packages export `./src/index.ts` directly (no build step).
+- Canonical NFL stat keys: `pass_yd pass_td pass_int pass_2pt rush_yd rush_td rush_2pt rec rec_yd rec_td rec_2pt ret_td
+  fum_rec_td fum_lost fg_made_{0_19,20_29,30_39,40_49,50_59,60p} fg_missed_* pat_made pat_missed def_sack def_int
+  def_fum_rec def_td def_safety def_block_kick def_st_td def_2pt_ret def_pts_allowed`.
+- Tests next to each package in `test/`; property tests with fast-check for legality code.
+- At the end of each work session, update `docs/HANDOFF.md` (what was done, state, next steps). Kyle starts new chats often.
+- Ask Kyle decisions as multiple-choice questions; he prefers that.

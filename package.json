@@ -1,0 +1,31 @@
+{
+  "name": "fantasy-autopilot",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm test",
+    "golden:build": "tsx tools/build-golden.ts"
+  },
+  "dependencies": {
+    "@fa/data-nflverse": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.8",
+    "csv-parse": "7.0.3",
+    "fast-check": "4.10.2",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}
