@@ -1,0 +1,15 @@
+{
+  "name": "@fa/ingest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@fa/core": "workspace:*",
+    "@fa/db": "workspace:*",
+    "@fa/players": "workspace:*",
+    "csv-parse": "7.0.3"
+  }
+}

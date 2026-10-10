@@ -73,6 +73,21 @@ importers:
         specifier: 0.31.11
         version: 0.31.11
 
+  packages/ingest:
+    dependencies:
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../core
+      '@fa/db':
+        specifier: workspace:*
+        version: link:../db
+      '@fa/players':
+        specifier: workspace:*
+        version: link:../players
+      csv-parse:
+        specifier: 7.0.3
+        version: 7.0.3
+
   packages/players:
     dependencies:
       '@fa/core':

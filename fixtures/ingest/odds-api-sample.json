@@ -1,0 +1,91 @@
+[
+ {
+  "id": "abc123",
+  "sport_key": "americanfootball_nfl",
+  "commence_time": "2026-10-18T17:00:00Z",
+  "home_team": "Los Angeles Rams",
+  "away_team": "Buffalo Bills",
+  "bookmakers": [
+   {
+    "key": "draftkings",
+    "title": "DraftKings",
+    "markets": [
+     {
+      "key": "spreads",
+      "outcomes": [
+       {
+        "name": "Los Angeles Rams",
+        "price": -110,
+        "point": 2.5
+       },
+       {
+        "name": "Buffalo Bills",
+        "price": -110,
+        "point": -2.5
+       }
+      ]
+     },
+     {
+      "key": "totals",
+      "outcomes": [
+       {
+        "name": "Over",
+        "price": -110,
+        "point": 49.5
+       },
+       {
+        "name": "Under",
+        "price": -110,
+        "point": 49.5
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "fanduel",
+    "title": "FanDuel",
+    "markets": [
+     {
+      "key": "spreads",
+      "outcomes": [
+       {
+        "name": "Los Angeles Rams",
+        "price": -108,
+        "point": 3
+       },
+       {
+        "name": "Buffalo Bills",
+        "price": -112,
+        "point": -3
+       }
+      ]
+     },
+     {
+      "key": "totals",
+      "outcomes": [
+       {
+        "name": "Over",
+        "price": -110,
+        "point": 50
+       },
+       {
+        "name": "Under",
+        "price": -110,
+        "point": 50
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "def456",
+  "sport_key": "americanfootball_nfl",
+  "commence_time": "2026-10-18T20:25:00Z",
+  "home_team": "Washington Commanders",
+  "away_team": "Chicago Bears",
+  "bookmakers": []
+ }
+]

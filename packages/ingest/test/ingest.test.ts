@@ -1,0 +1,145 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { leagues, openMemoryDb, snapshots } from "@fa/db";
+import {
+  SOURCES,
+  easternToInstant,
+  injuriesByPlayer,
+  isFresh,
+  oddsApiUrl,
+  parseCsv,
+  parseEcrHistoryWeekly,
+  parseExpectedPoints,
+  parseGames,
+  parseInjuries,
+  parseOddsApi,
+  parseSleeper,
+  parseSnapCounts,
+  parseWeeklyEcr,
+  saveSnapshot,
+  sleeperStatsToCanonical,
+  teamGames,
+} from "../src/index";
+
+const fx = (name: string) => readFileSync(new URL(`../../../fixtures/ingest/${name}`, import.meta.url), "utf8");
+
+describe("schedule and lines", () => {
+  const games = parseGames(parseCsv(fx("games-2026-w01-w06.csv")), 2026);
+  it("parses every 2026 game through Week 6 with kickoff instants", () => {
+    expect(games.length).toBe(93);
+    const opener = games.find((g) => g.week === 1 && g.home === "SEA");
+    expect(opener).toMatchObject({ away: "NE", homeScore: 13, awayScore: 10, spread: 3, total: 44.5 });
+    // 20:20 Eastern on Sep 9 (EDT, UTC-4) = 00:20 UTC on Sep 10.
+    expect(opener!.kickoff.toISOString()).toBe("2026-09-10T00:20:00.000Z");
+  });
+  it("derives implied totals per team with nflverse's spread sign", () => {
+    const tg = teamGames(games);
+    const sea = tg.get("2026|1|SEA")!;
+    const ne = tg.get("2026|1|NE")!;
+    expect(sea.impliedTotal).toBeCloseTo((44.5 + 3) / 2);
+    expect(ne.impliedTotal).toBeCloseTo((44.5 - 3) / 2);
+    expect(sea.favoredBy).toBe(3);
+    expect(ne.favoredBy).toBe(-3);
+    expect(sea.pointsAllowed).toBe(10);
+    expect(sea.final).toBe(true);
+  });
+  it("converts Eastern wall-clock across the daylight-saving change", () => {
+    expect(easternToInstant("2026-11-01", "13:00").toISOString()).toBe("2026-11-01T18:00:00.000Z"); // EST from Nov 1, 2026
+    expect(easternToInstant("2026-10-25", "13:00").toISOString()).toBe("2026-10-25T17:00:00.000Z"); // EDT
+  });
+});
+
+describe("injuries", () => {
+  const rows = parseInjuries(parseCsv(fx("injuries-2026-w04.csv")));
+  it("maps report and practice statuses", () => {
+    expect(rows.length).toBeGreaterThan(50);
+    const statuses = new Set(rows.map((r) => r.status));
+    expect([...statuses].every((s) => ["", "Q", "D", "O"].includes(s))).toBe(true);
+    expect(rows.some((r) => r.practice === "dnp")).toBe(true);
+    expect(rows.some((r) => r.practice === "full")).toBe(true);
+  });
+  it("indexes by player for a week", () => {
+    const m = injuriesByPlayer(rows, 2026, 4);
+    expect(m.size).toBe(new Set(rows.map((r) => r.gsisId)).size);
+    expect(injuriesByPlayer(rows, 2026, 3).size).toBe(0);
+  });
+});
+
+describe("usage inputs", () => {
+  it("parses snap counts with normalized teams and name keys", () => {
+    const rows = parseSnapCounts(parseCsv(fx("snap-counts-2026-w04.csv")));
+    expect(rows.length).toBeGreaterThan(100);
+    expect(rows.every((r) => r.offensePct >= 0 && r.offensePct <= 1)).toBe(true);
+    expect(rows.every((r) => r.nameKey === r.nameKey.toLowerCase())).toBe(true);
+  });
+  it("parses ffopportunity expected points keyed by gsis id", () => {
+    const rows = parseExpectedPoints(parseCsv(fx("ep-weekly-2026-w04.csv")));
+    expect(rows.length).toBeGreaterThan(200);
+    const qb = rows.find((r) => r.position === "QB" && r.passAttempts > 20)!;
+    expect(qb.gsisId).toMatch(/^00-/);
+    expect(qb.expPassYards).toBeGreaterThan(100);
+    expect(rows.every((r) => Number.isFinite(r.expFantasyPoints))).toBe(true);
+  });
+});
+
+describe("FantasyPros consensus", () => {
+  it("reads this week's ranks with projected points", () => {
+    const rows = parseWeeklyEcr(parseCsv(fx("fp-weekly-2026-10-10.csv")));
+    expect(rows.length).toBe(240);
+    const allen = rows.find((r) => r.name === "Josh Allen")!;
+    expect(allen).toMatchObject({ position: "QB", team: "BUF", ecr: 1, projectedPoints: 21 });
+    expect(rows.some((r) => r.position === "DEF")).toBe(true);
+  });
+  it("reads the 2024 Week 5 history scrape (weekly positional pages only)", () => {
+    const rows = parseEcrHistoryWeekly(parseCsv(fx("fp-ecr-history-2024-w05.csv")));
+    expect(rows.length).toBe(452);
+    expect(rows.every((r) => r.scrapeDate === "2024-10-04")).toBe(true);
+    const byPos = new Set(rows.map((r) => r.position));
+    expect([...byPos].sort()).toEqual(["DEF", "K", "QB", "RB", "TE", "WR"]);
+  });
+});
+
+describe("Sleeper projections", () => {
+  it("maps Sleeper stat keys to canonical ones", () => {
+    const rows = parseSleeper(JSON.parse(fx("sleeper-projections-sample.json")));
+    expect(rows).toHaveLength(4); // the row with no player id is dropped
+    expect(rows[0]!.stats).toMatchObject({ pass_yd: 252.4, pass_td: 1.9, rush_yd: 34.8 });
+    expect(rows[0]!.sleeperPoints).toBe(22.4);
+    expect(rows[1]!.stats).toMatchObject({ targets: 3.1, rec: 2.4, fum_lost: 0.1, ret_td: 0.01 });
+    expect(rows[2]!.stats).toMatchObject({ fg_made_40_49: 0.5, fg_made_50_59: 0.3, pat_made: 2.6, pat_missed: 0.1, fg_missed_40_49: 0.1 });
+    expect(rows[3]!.stats).toMatchObject({ def_sack: 2.3, def_int: 0.8, def_pts_allowed: 24.5 });
+  });
+  it("ignores unknown keys and nulls", () => {
+    expect(sleeperStatsToCanonical({ foo: 3, pass_yd: null, rec: 2 })).toEqual({ rec: 2 });
+  });
+});
+
+describe("The Odds API", () => {
+  it("averages spreads and totals across books with the home-favored sign", () => {
+    const lines = parseOddsApi(JSON.parse(fx("odds-api-sample.json")));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatchObject({ home: "LA", away: "BUF", books: 2 });
+    expect(lines[0]!.homeSpread).toBeCloseTo(-2.75); // Bills favored by 2.75 on average
+    expect(lines[0]!.total).toBeCloseTo(49.75);
+    expect(lines[1]).toMatchObject({ home: "WAS", away: "CHI", homeSpread: undefined, total: undefined, books: 0 });
+    expect(oddsApiUrl("k 1")).toContain("apiKey=k%201");
+  });
+});
+
+describe("freshness and snapshots", () => {
+  it("source max ages decide whether a snapshot can drive a move", () => {
+    const now = new Date("2026-10-18T17:00:00Z");
+    expect(isFresh(SOURCES.nflverseInjuries, new Date("2026-10-18T10:00:00Z"), now)).toBe(true);
+    expect(isFresh(SOURCES.nflverseInjuries, new Date("2026-10-16T10:00:00Z"), now)).toBe(false);
+  });
+  it("saves a snapshot with its hash and fetch time", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" });
+    const id = await saveSnapshot(db, { leagueId: "hypeseason", source: "nflverse", kind: "schedule", fetchedAt: new Date("2026-10-10T12:00:00Z"), payload: { games: 3 } });
+    const rows = await db.select().from(snapshots);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id, source: "nflverse", kind: "schedule", payload: { games: 3 } });
+    expect(rows[0]!.sha256).toMatch(/^[0-9a-f]{64}$/);
+    await close();
+  });
+});

@@ -1,0 +1,72 @@
+[
+ {
+  "player_id": "4984",
+  "team": "BUF",
+  "opponent": "LAR",
+  "week": 6,
+  "season": 2026,
+  "stats": {
+   "pass_att": 33.1,
+   "pass_cmp": 21.9,
+   "pass_yd": 252.4,
+   "pass_td": 1.9,
+   "pass_int": 0.6,
+   "rush_att": 6.2,
+   "rush_yd": 34.8,
+   "rush_td": 0.55,
+   "pts_half_ppr": 22.4
+  }
+ },
+ {
+  "player_id": "12527",
+  "team": "LV",
+  "opponent": "IND",
+  "stats": {
+   "rush_att": 17.5,
+   "rush_yd": 78.2,
+   "rush_td": 0.52,
+   "rec_tgt": 3.1,
+   "rec": 2.4,
+   "rec_yd": 17.6,
+   "rec_td": 0.08,
+   "fum_lost": 0.1,
+   "kr_td": 0.01,
+   "pr_td": 0
+  }
+ },
+ {
+  "player_id": "12185",
+  "team": "IND",
+  "opponent": "LV",
+  "stats": {
+   "fgm_0_19": 0.05,
+   "fgm_20_29": 0.6,
+   "fgm_30_39": 0.5,
+   "fgm_40_49": 0.5,
+   "fgm_50p": 0.3,
+   "xpm": 2.6,
+   "xpmiss": 0.1,
+   "fgmiss_40_49": 0.1
+  }
+ },
+ {
+  "player_id": "CIN",
+  "team": "CIN",
+  "opponent": "DET",
+  "stats": {
+   "sack": 2.3,
+   "int": 0.8,
+   "fum_rec": 0.6,
+   "def_td": 0.12,
+   "safe": 0.03,
+   "blk_kick": 0.08,
+   "pts_allow": 24.5
+  }
+ },
+ {
+  "player_id": null,
+  "stats": {
+   "pass_yd": 1
+  }
+ }
+]
