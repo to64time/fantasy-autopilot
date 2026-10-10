@@ -78,6 +78,7 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     period: { season, week },
     now,
     rosters: await latestRosters(db, cfg.id),
+    preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions },
     myTeam: cfg.myTeam,
     opponentTeam,
     factsThisSeason: [...playerFacts(thisRows, season), ...defenseFacts(parseCsv(thisTeams.text), thisRows, allGames, season)],

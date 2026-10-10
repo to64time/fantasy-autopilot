@@ -78,7 +78,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   links, Slack endpoint). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), action ledger (`src/ledger.ts`: idempotent
-  `recordIntent`, guarded `transition`, pauses), PGlite in-memory db for tests, postgres-js for Supabase.
+  `recordIntent`, guarded `transition`, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /
+  `applyPreferences` write `leagues/leagues.json` → `preferences` into `leagues.settings` on `pnpm db:seed`: protected
+  players by canonical id, hidden pickup positions, declined/pending trade notes), PGlite in-memory db for tests,
+  postgres-js for Supabase.
 - `leagues/hypeseason/ruleset.v1.json` — HypeSeason's rules, each citing its source.
 - `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).
 

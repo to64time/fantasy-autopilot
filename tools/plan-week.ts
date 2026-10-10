@@ -8,7 +8,8 @@ import { parseArgs } from "node:util";
 import { parseScrape, rosterFromScrape } from "@fa/connector-manual";
 import { parseCsv, parseGames, parseInjuries, parseWeeklyEcr, teamGames } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
-import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
+import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normalizeTeam } from "@fa/players";
+import { type LeaguePreferences, resolvePreferences } from "@fa/db";
 import { requireRuleset } from "@fa/rules";
 import { describePlan, planWeek, type LiveFit } from "@fa/planner";
 
@@ -49,7 +50,15 @@ const myTeam = Number(values.team);
 const pair = (schedule[String(week)] ?? []).find(([a, b]) => a === myTeam || b === myTeam);
 const opponentTeam = values.opponent ? Number(values.opponent) : pair ? (pair[0] === myTeam ? pair[1] : pair[0]) : undefined;
 
+const leagueCfg = (JSON.parse(readFileSync("leagues/leagues.json", "utf8")) as { leagues: Array<{ id: string; preferences?: LeaguePreferences }> }).leagues.find((l) => l.id === "hypeseason");
+const prefs = resolvePreferences(leagueCfg?.preferences ?? {}, (p) => {
+  const pos = normalizePosition(p.position);
+  return pos ? index.byExactName(p.name, pos, normalizeTeam(p.team)) : undefined;
+});
+if (prefs.unresolved.length) console.error("protected players not in the crosswalk:", prefs.unresolved);
+
 const plan = planWeek({
+  preferences: prefs,
   leagueId: "hypeseason", ruleset, fit, index, period: { season, week }, now: values.now ? new Date(values.now) : new Date(),
   rosters, myTeam, opponentTeam, factsThisSeason, factsLastSeason,
   ecr: parseWeeklyEcr(read("fp_latest_weekly.csv")), injuries: parseInjuries(read(`injuries_${season}.csv`)),

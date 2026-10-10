@@ -25,9 +25,17 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   and markup, the `addplayer?apid=&dpid=` / `dropplayer` confirmation pages, and where pending claims are shown. Nothing
   here runs on Yahoo before then anyway: the league is in observe mode and the ladder reaches waivers only after two clean
   lineup weeks. ATMFL's repo could not be attached from this session (permission), so its notes were not re-read.
+- Owner preferences ported (the next item Kyle picked). `leagues/leagues.json` → `preferences`: Caleb Williams protected
+  (QB, "never dropped, never offered"), `hiddenPickupPositions: ["QB"]`, empty `declinedTrades` / `pendingTrades` lists
+  (ATMFL's lists must be copied from `data/yahoo/league.json` on Kyle's machine; the repo could not be attached here).
+  `pnpm db:seed` resolves the names through the crosswalk (Caleb → `00-0039918`, refuses to write if a name is not found)
+  and merges them into `leagues.settings` without touching the automation ladder (`@fa/db` `resolvePreferences` /
+  `applyPreferences`; re-running the seed refreshes them). The planner skips pickup suggestions at hidden positions and
+  never proposes dropping a protected player (a note says so); the worker passes the settings in, `pnpm plan:week` reads
+  leagues.json. The executor already refused protected drops. 3 new tests.
 - Next steps: Session 2h's machine list, plus the three captures above whenever Kyle is on the Players tab (read-only,
-  no final button pressed). Then: port ATMFL's owner preferences (protected Caleb Williams, hidden QB pickups) into
-  `leagues.settings`, trade grading, Sleeper projections once the network allows.
+  no final button pressed), plus copying ATMFL's declined/pending trades into `leagues.json`. Then: trade grading,
+  Sleeper projections once the network allows.
 
 ## Session 2h — Saturday Oct 10, 2026 (late) — accounts not created (cloud session again), PC executor made runnable
 - The brief was SETUP.md §1-4 (Supabase, Trigger.dev, Vercel, ntfy) through Claude in Chrome, then `pc-executor login` and

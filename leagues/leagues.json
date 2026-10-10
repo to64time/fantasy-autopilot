@@ -371,6 +371,22 @@
             12
           ]
         ]
+      },
+      "preferences": {
+        "source": "ATMFL repo, data/yahoo/league.json (owner preferences). Ported Oct 10 2026 from the Session 2b notes; the declined/pending trade lists still have to be copied from that file on Kyle's machine.",
+        "protectedPlayers": [
+          {
+            "name": "Caleb Williams",
+            "position": "QB",
+            "note": "untouchable: never dropped, never offered in a trade"
+          }
+        ],
+        "hiddenPickupPositions": [
+          "QB"
+        ],
+        "hiddenPickupNote": "Kyle likes his QBs: no QB add/drop or waiver suggestions",
+        "declinedTrades": [],
+        "pendingTrades": []
       }
     }
   ]

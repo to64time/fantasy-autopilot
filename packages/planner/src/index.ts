@@ -39,6 +39,8 @@ export interface PlanInput {
   teamGames: Map<string, TeamGameView>;
   streamingThreshold?: number;
   draws?: number;
+  /** Owner preferences (league settings): protected players are never proposed as drops, hidden positions never get pickup suggestions. */
+  preferences?: { protectedPlayerIds?: readonly string[]; hiddenPickupPositions?: readonly string[] };
 }
 
 export interface PlayerForecast {
@@ -174,7 +176,11 @@ export function planWeek(input: PlanInput): Plan {
   // Free agents for streaming: ranked K/DEF not on any roster.
   const rostered = new Set([...input.rosters.values()].flat().map((p) => p.id));
   const streaming: StreamDecision[] = [];
+  const hidden = new Set(input.preferences?.hiddenPickupPositions ?? []);
+  const protectedIds = new Set(input.preferences?.protectedPlayerIds ?? []);
+  if (hidden.size) notes.push(`No pickup suggestions at ${[...hidden].join(", ")} (owner preference).`);
   for (const pos of ["K", "DEF"] as const) {
+    if (hidden.has(pos)) continue;
     const curId = myStarters.find((a) => a.slot === pos)?.playerId;
     const cur = curId ? toCandidate(forecasts[curId]!) : undefined;
     const fas: Candidate[] = [];
@@ -203,6 +209,10 @@ export function planWeek(input: PlanInput): Plan {
     intents.push({ type: "set_lineup", payload: { lineup: lineup.map((a) => ({ slot: a.slot, playerId: a.playerId })) }, summary: `Set lineup: ${changes.map((c) => `${c.name} ${c.from}→${c.to}`).join(", ")}` });
   }
   for (const s of streaming) {
+    if (s.recommend && s.best && s.current && protectedIds.has(s.current.id)) {
+      notes.push(`${s.position} stream skipped: ${s.current.name} is protected (owner preference).`);
+      continue;
+    }
     if (s.recommend && s.best) {
       intents.push({ type: s.current ? "add_drop" : "add", payload: { add: s.best.id, drop: s.current?.id ?? null, position: s.position }, summary: `${s.position}: add ${s.best.name}${s.current ? `, drop ${s.current.name}` : ""} (+${s.gain.toFixed(1)})` });
     }

@@ -5,7 +5,9 @@ Secrets go into each platform's encrypted environment settings, never into chat,
 
 ## 1. Supabase (database)
 1. Create a project (free plan). Copy the **connection string** (Settings → Database → URI, "session" mode).
-2. Locally, once: `DATABASE_URL='<uri>' pnpm db:seed` — applies the migrations and creates the HypeSeason league row.
+2. Locally, once: `DATABASE_URL='<uri>' pnpm db:seed` — applies the migrations, creates the HypeSeason league row and writes
+   the owner preferences from `leagues/leagues.json` (protected players, hidden pickup positions, trade notes). Re-run it
+   after editing those; the automation ladder is left as it is.
 3. Import the latest rosters: `DATABASE_URL='<uri>' pnpm roster:import --file <scrape.txt>` (all 12 teams, from the
    ATMFL scrape) or `--paste my-team.txt --team 6 --week 6` (your own team from a copied Yahoo page).
 

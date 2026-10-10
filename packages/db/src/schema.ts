@@ -54,10 +54,28 @@ export const leagues = pgTable("leagues", {
   createdAt: createdAt(),
 });
 
+export interface TradeNote {
+  /** The other team's number, when known. */
+  team?: number;
+  give?: string[];
+  get?: string[];
+  date?: string;
+  note?: string;
+}
+
+/** Owner preferences the planner and the executor honour (seeded from leagues/leagues.json → preferences). */
 export interface LeagueSettings {
   strategy?: "compete" | "rebuild";
   automation?: Partial<Record<(typeof ACTION_TYPES)[number], (typeof AUTOMATION_LEVELS)[number]>>;
+  /** Canonical ids never dropped or offered by the system. */
   protectedPlayerIds?: string[];
+  /** Names beside the ids, for pages and alerts. */
+  protectedPlayers?: Array<{ id: string; name: string; note?: string }>;
+  /** Positions the planner never suggests pickups for ("QB": Kyle keeps his QBs). */
+  hiddenPickupPositions?: string[];
+  /** Trades Kyle already declined or has pending on the platform, so the system does not re-propose them. */
+  declinedTrades?: TradeNote[];
+  pendingTrades?: TradeNote[];
   approvalExpiryMinutes?: number;
 }
 

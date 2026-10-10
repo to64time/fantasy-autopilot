@@ -94,6 +94,19 @@ describe("planWeek", () => {
     expect(typeof k.recommend).toBe("boolean");
     expect(describePlan(plan)).toContain("Week 6 plan");
   });
+  it("honours owner preferences: no pickups at hidden positions, no drop of a protected player", () => {
+    const hidden = planWeek({ ...base, now, preferences: { hiddenPickupPositions: ["K"] } });
+    expect(hidden.streaming.find((s) => s.position === "K")).toBeUndefined();
+    expect(hidden.streaming.find((s) => s.position === "DEF")).toBeDefined();
+    expect(hidden.notes).toContain("No pickup suggestions at K (owner preference).");
+    const k = plan.streaming.find((s) => s.position === "K")!;
+    const forced = planWeek({ ...base, now, streamingThreshold: -100, preferences: { protectedPlayerIds: [k.current!.id] } });
+    expect(forced.streaming.find((s) => s.position === "K")!.recommend).toBe(true);
+    expect(forced.intents.filter((i) => i.type === "add_drop" && (i.payload as { drop?: string }).drop === k.current!.id)).toEqual([]);
+    expect(forced.notes.some((n) => /K stream skipped: Tyler Bass is protected/.test(n))).toBe(true);
+    const open = planWeek({ ...base, now, streamingThreshold: -100 });
+    expect(open.intents.some((i) => i.type === "add_drop" && (i.payload as { drop?: string }).drop === k.current!.id)).toBe(true);
+  });
   it("locks players whose game has kicked off", () => {
     const later = planWeek({ ...base, now: new Date("2026-10-15T01:00:00Z") }); // after BUF-LA kickoff
     expect(later.forecasts.qb1!.locked).toBe(true);
