@@ -218,6 +218,37 @@ describe("importRosters", () => {
     expect(await db.select().from(manualOverrides)).toHaveLength(0);
     await close();
   });
+  it("confirms from the page the moves the ledger was waiting on, and does not count them as overrides", async () => {
+    const { db, close } = await league("recommend");
+    const input = { ref, teams, leagueId: "hypeseason", period, ruleset, index };
+    await importRosters(db, new RecordedBrowser(pages(scrape)), input);
+    const alerted = async (type: "set_lineup" | "add_drop", payload: unknown, then?: "reported_done") => {
+      const r = await recordIntent(db, { leagueId: "hypeseason", period, type, payload, actor: "planner" });
+      await transition(db, { actionId: r.action.id, from: "proposed", to: "alerted", actor: "notifier" });
+      if (then) await transition(db, { actionId: r.action.id, from: "alerted", to: then, actor: "kyle:link" });
+      return r.action.id;
+    };
+    const lineupDone = await alerted("set_lineup", { lineup: swapped }, "reported_done"); // Kyle tapped Done
+    const other = current.players.find((p) => p.position === "WR" && p.slot === "BN")!;
+    const lineupNotMade = await alerted("set_lineup", { lineup: swapped.map((a) => (a.playerId === other.id ? { ...a, slot: "WR" } : a)) }); // the swap plus one more move
+    const pickupNotMade = await alerted("add_drop", { add: "00-0000001", drop: brissett.id, position: "QB" });
+    // Yahoo now shows the swap Kyle made (and nothing else).
+    const r = await importRosters(db, new RecordedBrowser(pages(withSlots(scrape, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }))), input);
+    expect(r.confirmed).toEqual([{ actionId: lineupDone, type: "set_lineup" }]);
+    expect(r.detectedOverrides).toEqual([]);
+    expect(await db.select().from(manualOverrides)).toHaveLength(0);
+    const status = Object.fromEntries((await db.select({ id: actions.id, status: actions.status, platformRef: actions.platformRef }).from(actions)).map((a) => [a.id, a]));
+    expect(status[lineupDone]).toMatchObject({ status: "confirmed", platformRef: expect.stringContaining(url) });
+    expect(status[lineupNotMade]!.status).toBe("alerted");
+    expect(status[pickupNotMade]!.status).toBe("alerted");
+    expect((await history(db, lineupDone)).map((e) => `${e.toStatus}:${e.actor}`)).toEqual(["proposed:planner", "alerted:notifier", "reported_done:kyle:link", "confirmed:verifier:yahoo-page"]);
+    // A move still only alerted is confirmed too once the page shows it; a second read changes nothing.
+    const again = await importRosters(db, new RecordedBrowser(pages(withSlots(scrape, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB", [scrape.find((x) => x.team === 6 && x.name === other.name)!.yahooId]: "WR" }))), input);
+    expect(again.confirmed).toEqual([{ actionId: lineupNotMade, type: "set_lineup" }]);
+    expect(again.detectedOverrides).toEqual([]);
+    expect((await importRosters(db, new RecordedBrowser(pages(scrape)), input)).confirmed).toEqual([]);
+    await close();
+  });
   it("stops at a login page instead of saving a half import", async () => {
     const { db, close } = await league("observe");
     const p = pages(scrape);

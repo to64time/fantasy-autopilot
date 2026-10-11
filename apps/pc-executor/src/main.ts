@@ -78,6 +78,7 @@ async function once(): Promise<void> {
       console.log(`imported ${r.teams} rosters -> snapshot ${r.snapshotId}; ${r.problems.length} with problems; ${r.detectedOverrides.length} manual override(s) detected`);
       for (const p of r.problems) console.error(`  team ${p.team}:`, p.unresolved, p.violations);
       for (const o of r.detectedOverrides) console.log(`  override: ${o.playerId} ${o.from} -> ${o.to}`);
+      for (const c of r.confirmed) console.log(`  confirmed from the page: ${c.type} ${c.actionId}`);
       console.log(`  ${r.tradeOffers.length} trade offer(s) pending on the team page${r.tradeOffers.length ? " (the next plan grades them)" : ""}`);
       for (const o of r.tradeOffers) console.log(`  offer ${o.id}: team ${o.otherTeam ?? "?"} give ${o.give.join(", ") || "-"} get ${o.get.join(", ") || "-"}${o.unresolved.length ? ` unresolved ${o.unresolved.join(", ")}` : ""}${o.reviewUrl ? "" : " (no review link)"}`);
     } else {

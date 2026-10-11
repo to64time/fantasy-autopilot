@@ -88,6 +88,14 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   carries his last pre-bye rank. A rest-of-season rank (median of the last 4 weekly ranks, or a free ROS page) needs a
   point-in-time evaluation of later-week forecasts before it ships; the ROS layer has no backtest yet.
   4 new tests: 257 total, `pnpm check` green.
+- **Confirm from the re-read** (rule 3's missing half for manual mode). Nothing moved a move past `reported_done`
+  (Kyle's Done tap) or `alerted` to `confirmed`. `importRosters` (the executor's `read`) now ends with
+  `confirmFromReadback`: every action of the period in `alerted` / `reported_done` whose move the team page shows
+  (`moveShowsOnRoster`: a lineup = every wanted slot; a pickup = the added player on the roster and the dropped one
+  gone) becomes `confirmed`, actor `verifier:yahoo-page`, the page URL and read time as the platform ref; the players
+  those moves touched are not counted as manual overrides. The `read` command prints what it confirmed. 1 new test
+  (reported-done lineup confirmed, an alerted one confirmed on the later read that shows it, a pickup not made stays
+  alerted, no overrides recorded): 258 total, `pnpm check` green.
 - Nothing else in the queue runs from the cloud: Sleeper and The Odds API wait on the network allowance, the Hawks
   phase on the FODS survey in Kyle's signed-in browser, everything Yahoo on his machine (session 2l's machine list).
 - Next steps: machine list unchanged (SETUP §1-4, `login`, `read --week 6`, six page captures, trade lists into

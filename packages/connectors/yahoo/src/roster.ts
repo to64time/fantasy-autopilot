@@ -5,15 +5,16 @@
 import type { Period } from "@fa/core";
 import { periodKey } from "@fa/core";
 import { type ImportedPlayer, type RosterSnapshot, rosterFromRows } from "@fa/connector-manual";
-import { type Db, manualOverrides, snapshots } from "@fa/db";
+import { type Db, type Action, actions, manualOverrides, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { type FetchedPage, LoginRequiredError, type YahooBrowser, looksLikeLogin } from "./browser";
 import { parseTeamPage, type TeamOverview, type YahooRosterRow } from "./team-page";
 import { type IncomingOffer, offersFromTeamPage } from "./trades";
+import { normalizeSlot } from "./roster-form";
 import { type YahooLeagueRef, teamPageUrl } from "./urls";
 
 /** Yahoo's team abbreviations as shown on the page -> our canonical codes (nflverse). */
@@ -110,6 +111,46 @@ export interface ImportResult {
   detectedOverrides: Array<{ playerId: string; from: string; to: string }>;
   /** Trade offers pending on our team page at import time (stored in the snapshot as `tradeOffers`). */
   tradeOffers: IncomingOffer[];
+  /** Moves of ours the ledger had as alerted or reported done that this read of the team page shows: now confirmed. */
+  confirmed: Array<{ actionId: string; type: Action["type"] }>;
+}
+
+/**
+ * Does the roster as Yahoo shows it carry out this move? A lineup: every wanted slot. A pickup: the
+ * added player is on the roster and the dropped one is gone. Anything else cannot be read off the page.
+ */
+export function moveShowsOnRoster(a: Pick<Action, "type" | "payload">, roster: readonly ImportedPlayer[]): boolean {
+  const slot = new Map(roster.map((p) => [p.id, normalizeSlot(p.slot)]));
+  const payload = (a.payload ?? {}) as { lineup?: Array<{ slot: string; playerId: string }>; add?: string | null; drop?: string | null };
+  if (a.type === "set_lineup") {
+    const wanted = payload.lineup ?? [];
+    return wanted.length > 0 && wanted.every((w) => slot.get(w.playerId) === normalizeSlot(w.slot));
+  }
+  if (a.type === "add" || a.type === "add_drop" || a.type === "waiver_claim" || a.type === "drop") {
+    const addOk = payload.add ? slot.has(payload.add) : a.type !== "add" && a.type !== "add_drop" && a.type !== "waiver_claim";
+    const dropOk = payload.drop ? !slot.has(payload.drop) : a.type !== "drop";
+    return addOk && dropOk;
+  }
+  return false;
+}
+
+/**
+ * Rule 3: a move is confirmed only from the platform. The alert's Done tap records what Kyle said
+ * (`reported_done`); a move still `alerted` may have been made without the tap. Either way, when the
+ * team page shows the move, the ledger says `confirmed`, with the page and the read time as the ref.
+ */
+export async function confirmFromReadback(db: Db, input: { leagueId: string; periodKey: string; roster: readonly ImportedPlayer[]; url: string; fetchedAt: Date }): Promise<ImportResult["confirmed"]> {
+  const rows = await db
+    .select()
+    .from(actions)
+    .where(and(eq(actions.leagueId, input.leagueId), eq(actions.periodKey, input.periodKey), inArray(actions.status, ["alerted", "reported_done"])));
+  const out: ImportResult["confirmed"] = [];
+  for (const a of rows) {
+    if (!moveShowsOnRoster(a, input.roster)) continue;
+    const r = await transition(db, { actionId: a.id, from: a.status, to: "confirmed", actor: "verifier:yahoo-page", note: "the team page re-read shows the move", platformRef: `${input.url} @ ${input.fetchedAt.toISOString()}` });
+    if (r.ok) out.push({ actionId: a.id, type: a.type });
+  }
+  return out;
 }
 
 /**
@@ -149,12 +190,26 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
   });
   const detectedOverrides: ImportResult["detectedOverrides"] = [];
   const mine = rosters[String(input.ref.team)];
+  const myRead = reads.find((r) => r.team === input.ref.team);
+  // Moves the ledger was waiting on (alerted / reported done) that this page shows are confirmed now, and the
+  // players they moved are not manual overrides.
+  const confirmed = mine && myRead ? await confirmFromReadback(db, { leagueId: input.leagueId, periodKey: pk, roster: mine, url: myRead.url, fetchedAt: myRead.fetchedAt }) : [];
+  const movedByLedger = new Set(input.ledgerMoved ?? []);
+  if (confirmed.length) {
+    const ids = new Set(confirmed.map((c) => c.actionId));
+    for (const a of await db.select().from(actions).where(inArray(actions.id, [...ids]))) {
+      const payload = (a.payload ?? {}) as { lineup?: Array<{ playerId: string }>; add?: string | null; drop?: string | null };
+      for (const w of payload.lineup ?? []) movedByLedger.add(w.playerId);
+      if (payload.add) movedByLedger.add(payload.add);
+      if (payload.drop) movedByLedger.add(payload.drop);
+    }
+  }
   const before = previous?.periodKey === pk ? previous.rosters[String(input.ref.team)] : undefined;
   if (mine && before) {
     const prevSlot = new Map(before.map((p) => [p.id, p.slot]));
     for (const p of mine) {
       const was = prevSlot.get(p.id);
-      if (was === undefined || was === p.slot || input.ledgerMoved?.has(p.id)) continue;
+      if (was === undefined || was === p.slot || movedByLedger.has(p.id)) continue;
       detectedOverrides.push({ playerId: p.id, from: was, to: p.slot });
       await db
         .insert(manualOverrides)
@@ -162,7 +217,7 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
         .onConflictDoNothing();
     }
   }
-  return { snapshotId, teams: reads.length, problems, detectedOverrides, tradeOffers };
+  return { snapshotId, teams: reads.length, problems, detectedOverrides, tradeOffers, confirmed };
 }
 
 async function latestImport(db: Db, leagueId: string): Promise<{ periodKey: string | null; rosters: Record<string, ImportedPlayer[]> } | undefined> {
