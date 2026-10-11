@@ -1,0 +1,55 @@
+/**
+ * What the daily planner books for the next 24 hours, as data: one `plan-and-alert` run per event.
+ * Pure, so it can be tested on a synthetic schedule; `daily-planner` only triggers what this returns.
+ *   - the week is that of the next game not yet kicked off;
+ *   - T-90 before every kickoff of that week in the window (observation: the plan is re-run, nothing is sent);
+ *   - the Sunday 08:30 full plan when today is Sunday in the league's time zone;
+ *   - the waiver run on the league's configured evening (leagues.json → waivers.alert) when it falls in the window.
+ * Idempotency keys carry the league, the week, the reason and the local date, so a re-run of the daily
+ * planner on the same day books nothing twice.
+ */
+import type { Game } from "@fa/ingest";
+import { localInstant, localParts, nextWaiverAlert, type WaiverAlertSpec } from "@fa/planner";
+
+export interface Booking {
+  at: Date;
+  reason: string;
+  week: number;
+  focus?: "lineup" | "waivers";
+  idempotencyKey: string;
+}
+
+export const SUNDAY_PLAN_TIME = "08:30";
+export const T_MINUS_MINUTES = 90;
+export const WINDOW_MS = 24 * 3_600_000;
+
+export function dailyBookings(args: { games: readonly Game[]; now: Date; league: { id: string; waivers?: { alert?: WaiverAlertSpec } }; tz: string }): Booking[] {
+  const { games, now, league, tz } = args;
+  const dayEnd = new Date(now.getTime() + WINDOW_MS);
+  const upcoming = games.filter((g) => g.gameType === "REG" && g.kickoff > now).sort((a, b) => a.kickoff.getTime() - b.kickoff.getTime());
+  const week = upcoming[0]?.week;
+  if (!week) return [];
+  const today = localParts(now, tz);
+  const key = (reason: string) => `${league.id}|${week}|${reason}|${today.date}`;
+  const out: Booking[] = [];
+  const seen = new Set<number>();
+  for (const g of upcoming) {
+    if (g.week !== week || g.kickoff >= dayEnd) continue;
+    const at = new Date(g.kickoff.getTime() - T_MINUS_MINUTES * 60_000);
+    if (at <= now || seen.has(at.getTime())) continue; // one run per kickoff slot, not per game
+    seen.add(at.getTime());
+    const slot = upcoming.filter((o) => o.week === week && o.kickoff.getTime() === g.kickoff.getTime());
+    const reason = `T-90 ${slot.map((o) => `${o.away}@${o.home}`).join(" ")}`;
+    out.push({ at, reason, week, idempotencyKey: key(reason) });
+  }
+  if (today.weekday === "Sun") {
+    const at = localInstant(today.date, SUNDAY_PLAN_TIME, tz);
+    if (at > now) out.push({ at, reason: "Sunday 8:30 plan", week, idempotencyKey: key("Sunday 8:30 plan") });
+  }
+  const spec = league.waivers?.alert;
+  if (spec) {
+    const at = nextWaiverAlert(now, spec, tz);
+    if (at > now && at < dayEnd) out.push({ at, reason: "Waiver run", week, focus: "waivers", idempotencyKey: key("Waiver run") });
+  }
+  return out.sort((a, b) => a.at.getTime() - b.at.getTime());
+}

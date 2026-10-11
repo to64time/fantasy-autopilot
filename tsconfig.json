@@ -9,6 +9,7 @@
     "tools/**/*.ts",
     "vitest.config.ts",
     "apps/worker/src/**/*.ts",
+    "apps/worker/test/**/*.ts",
     "apps/worker/*.config.ts",
     "apps/pc-executor/src/**/*.ts"
   ]

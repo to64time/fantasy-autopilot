@@ -19,6 +19,16 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   nothing. Gate (2024): pooled 0.173, grouped 0.178, O 0.216 vs 0.225; 2023 a tie; 2025 better by 0.002. **Nothing
   ships**, fixture unchanged, no code changed. The pooled baseline is stable to 0.03 at every horizon (U1), so more
   seasons will not move what ships either; the revisits left are the deep tier as a factor and 2026 as a fourth holdout.
+- **Worker bug fixed before the first live week.** `daily-planner` read the schedule from `${rawDir}/nflverseSchedule-
+  <season>.csv`, a cache file only an earlier `plan-and-alert` run writes; on a fresh Trigger.dev container at 4 AM
+  that throws before anything is booked, so no T-90 / Sunday / waiver run would have fired. It now fetches the
+  schedule through `fetchText` with the same cache (6 h max age). The booking rules moved to a pure function,
+  `apps/worker/src/lib/bookings.ts` → `dailyBookings` (week = next game not kicked off; one T-90 per kickoff slot,
+  naming every game in it, instead of one run per game; Sunday 08:30 local; the waiver evening when inside 24 h;
+  idempotency key = league|week|reason|local date), and the worker has its first tests (`apps/worker/test`, wired into
+  `vitest.config.ts` and the root tsconfig): Thursday, Sunday before and during the early games, Monday, Tuesday's
+  roll to the next week with the waiver run, an empty schedule, December DST. `localParts` is now exported from
+  `@fa/planner`. 7 new tests: 239 total, `pnpm check` green.
 - Nothing else in the queue runs from the cloud: Sleeper and The Odds API wait on the network allowance, the Hawks
   phase on the FODS survey in Kyle's signed-in browser, everything Yahoo on his machine (session 2l's machine list).
 - Next steps: machine list unchanged (SETUP §1-4, `login`, `read --week 6`, six page captures, trade lists into
