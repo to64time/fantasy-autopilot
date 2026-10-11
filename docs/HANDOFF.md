@@ -45,6 +45,15 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   about 40% of returns; nfl.com, PFR, ESPN and Sleeper are all refused by the cloud network policy; nflverse depth
   charts carry no signal (no returning player is listed while on reserve). No source from here; the live tag comes
   from Yahoo anyway. 3 new tests: 222 total, `pnpm check` green, fixture unchanged.
+- Fifth study, same session (Kyle asked about other free projection sources; answer: Sleeper (blocked), ffopportunity
+  expected points (reachable), The Odds API props (key + network); ESPN/NFL.com excluded by terms; the rest paid or
+  scrape-only). He chose "both, expected points first". **Expected points as the usage signal** (MODEL.md → that
+  section, hypotheses committed first): the usage layer fed ffopportunity's expected stat lines instead of actual box
+  scores, three variants in the walk-forward backtest. All rejected: M3x is 0.22 regret/week worse than the shipped
+  M3 ([−0.48, +0.05]), 50/50 worse still, usage-only barely better than actual usage-only. Nothing ships.
+  `expectedUsageFacts` and the M1x/M2x/M3x specs stay in the backtest list, `pnpm backtest` now also prints the paired
+  comparison against the shipped model (`regretVsCurrent`), `docs/backtest/latest.json` carries the new rows. 5 new
+  tests: 227 total.
 - Model round 2 is now closed from the cloud: items 1 (Sleeper) and 5 (The Odds API) wait on network access, 2
   (FantasyPros' own projected points) on live data from Week 6, 3-4 are low value for HypeSeason. Everything else in
   the handoff is Kyle's machine.

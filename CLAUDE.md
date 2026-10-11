@@ -70,7 +70,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   calibration, tiered play rates, `forecastPlayer`, injury persistence (`fitPersistence` / `playProbabilityAhead`: P(play k
   weeks ahead | Q/D/O this week) and, for a player on IR, the fitted return curve by games already missed and the
   designated-for-return tag (`IrReturn`, `irPlayProbabilityAhead`), used by the rest-of-season forecast only; injury-type
-  groups (`injuryGroup`, `byInjury`) were tested and did not ship, MODEL.md has the numbers). `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
+  groups (`injuryGroup`, `byInjury`) and expected-usage facts (`expectedUsageFacts`, ffopportunity) were tested and did
+  not ship, MODEL.md has the numbers). `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
   streaming, late-scratch swaps, trade grading (`gradeTrade`: each side's best-lineup value over the remaining weeks;
   verdict accept / consider / reject, clearly losing offers rejected, protected players never offered; `proposeTrades`:
   one-for-one ideas that help me and do not hurt them).
@@ -78,7 +79,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   the injury-persistence study, `pnpm backtest:ir` the IR return-timing study (both: Brier of P(play) ahead on a held-out
   season; `--train`, `--test`, `--tier deep`). Raw inputs in `data/raw/`: nflverse `games.csv`,
   `stats_player_week_<season>.csv`, `stats_team_week_<season>.csv`, `injuries_<season>.csv`, `roster_weekly_<season>.csv`
-  (GitHub release assets `.../nflverse-data/releases/download/<kind>/<file>`, reachable from the cloud; seasons 2021-2025)
+  (GitHub release assets `.../nflverse-data/releases/download/<kind>/<file>`, reachable from the cloud; seasons 2021-2025),
+  ffopportunity `ep_weekly_<season>.csv` (`.../ffverse/ffopportunity/releases/download/latest-data/`, optional: the expected-usage
+  models in the backtest's list)
   and the FantasyPros history `fp_ecr_weekly_2019_2024.csv` + `fp_ecr_weekly_2025.csv` = DynastyProcess
   `files/db_fpecr.parquet` filtered to `ecr_type == "wp"` by scrape year (pyarrow; the parquet is a real file on the
   repo's master branch, cloned with `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/dynastyprocess/data`;

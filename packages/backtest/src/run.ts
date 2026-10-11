@@ -25,6 +25,8 @@ export interface ModelSpec {
   calibrate: boolean;
   /** Rank curve fit on players who played, multiplied by P(play) from the injury report. */
   rankConditional?: boolean;
+  /** What the usage layer reads: actual box scores (default) or ffopportunity's expected stat lines. */
+  usageSource?: "actual" | "expected";
 }
 
 const W75: Record<FantasyPosition, number> = { QB: 0.75, RB: 0.75, WR: 0.75, TE: 0.75, K: 0.85, DEF: 0.85 };
@@ -38,7 +40,12 @@ export const MODELS: ModelSpec[] = [
   { name: "M3 blend 75/25 + market", params: { ...DEFAULT_PARAMS, rankWeight: W75 }, useRank: true, useUsage: true, calibrate: true },
   { name: "M3c R1 + market (no usage)", params: DEFAULT_PARAMS, useRank: true, useUsage: false, calibrate: true, rankConditional: true },
   { name: "M4 R1 + usage 75/25 + market", params: { ...DEFAULT_PARAMS, rankWeight: W75 }, useRank: true, useUsage: true, calibrate: true, rankConditional: true },
+  { name: "M1x expected usage only", params: { ...DEFAULT_PARAMS, marketElasticity: zero() }, useRank: false, useUsage: true, calibrate: true, usageSource: "expected" },
+  { name: "M2x rank + expected 50/50 + market", params: DEFAULT_PARAMS, useRank: true, useUsage: true, calibrate: true, usageSource: "expected" },
+  { name: "M3x rank + expected 75/25 + market", params: { ...DEFAULT_PARAMS, rankWeight: W75 }, useRank: true, useUsage: true, calibrate: true, usageSource: "expected" },
 ];
+/** The shipped forecast's spec: promotion is judged against it (docs/MODEL.md). */
+export const CURRENT_MODEL = "M3 blend 75/25 + market";
 
 function zero(): Record<FantasyPosition, number> {
   return { QB: 0, RB: 0, WR: 0, TE: 0, K: 0, DEF: 0 };
@@ -71,6 +78,8 @@ export interface Report {
   /** Average points left on the bench per team-week vs the hindsight-best legal lineup. */
   regret: Record<string, { meanRegret: number; meanPoints: number; teamWeeks: number; perWeek: Record<string, number> }>;
   /** Paired comparison of each model's weekly regret against the first model (block bootstrap over weeks). */
+  /** The same paired comparison against the shipped model (`CURRENT_MODEL`), when it is among the models. */
+  regretVsCurrent?: Report["regretVsBaseline"];
   regretVsBaseline: Record<string, { meanDiff: number; ci90: [number, number]; weeksBetter: number; weeks: number }>;
   fitted: Record<number, { calibration: Fitted["calibration"]; playRates: PlayRates }>;
 }
@@ -83,6 +92,8 @@ export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS
     if (train.length === 0) throw new Error(`No training seasons before ${S}`);
     const test = data.seasons.get(S)!;
     const priors = positionPriors(train.flatMap((s) => s.facts));
+    const priorsX = positionPriors(train.flatMap((s) => s.expected));
+    const priorsFor = (m: ModelSpec, pr: typeof priors, prX: typeof priors) => (m.usageSource === "expected" ? prX : pr);
     const playRates = fitPlayRates(train.flatMap((s) => playSamples(s)));
     // Rank curves: unconditional points by rank from training seasons.
     const curves = fitRankCurves(train.flatMap((s) => rankSamples(s, data)));
@@ -95,7 +106,8 @@ export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS
       const uncal: Fitted = { curves: cv, calibration: identityCal(), params: m.params, rankConditional: !!m.rankConditional };
       const prevTrain = [...data.seasons.values()].filter((s) => s.season < calSeason.season);
       const priorsCal = prevTrain.length ? positionPriors(prevTrain.flatMap((s) => s.facts)) : priors;
-      const raws = forecastSeason(data, calSeason, prevTrain, priorsCal, uncal, m, playRates).filter((x) => x.played);
+      const priorsCalX = prevTrain.length ? positionPriors(prevTrain.flatMap((s) => s.expected)) : priorsX;
+      const raws = forecastSeason(data, calSeason, prevTrain, priorsFor(m, priorsCal, priorsCalX), uncal, m, playRates).filter((x) => x.played);
       const calibration = m.calibrate
         ? fitCalibration(raws.map((x) => ({ position: x.position, projected: x.rawIfPlays, actual: x.actual })))
         : identityCal();
@@ -103,7 +115,7 @@ export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS
     }
     fittedBySeason[S] = { calibration: fits[models[models.length - 1]!.name]!.calibration, playRates };
     log(`season ${S}: trained on ${train.map((t) => t.season).join(",")}`);
-    const perModel = models.map((m) => forecastSeason(data, test, train, priors, fits[m.name]!, m, playRates));
+    const perModel = models.map((m) => forecastSeason(data, test, train, priorsFor(m, priors, priorsX), fits[m.name]!, m, playRates));
     const byKey = new Map<string, Sample>();
     perModel.forEach((rows, mi) => {
       for (const r of rows) {
@@ -119,29 +131,35 @@ export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS
     samples.push(...byKey.values());
   }
   const regrets = Object.fromEntries(models.map((m) => [m.name, regret(data, samples, m.name)]));
-  const base = regrets[models[0]!.name]!;
-  const regretVsBaseline: Report["regretVsBaseline"] = {};
-  for (const m of models) {
-    const r = regrets[m.name]!;
-    const weeks = Object.keys(base.perWeek);
-    const diffs = weeks.map((w) => base.perWeek[w]! - r.perWeek[w]!); // positive = model has less regret than baseline
-    const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-    const rand = rng(12345);
-    const boots: number[] = [];
-    for (let b = 0; b < 2000; b++) {
-      let t = 0;
-      for (let i = 0; i < diffs.length; i++) t += diffs[Math.floor(rand() * diffs.length)]!;
-      boots.push(t / diffs.length);
+  const paired = (baseName: string): Report["regretVsBaseline"] => {
+    const base = regrets[baseName]!;
+    const out: Report["regretVsBaseline"] = {};
+    for (const m of models) {
+      const r = regrets[m.name]!;
+      const weeks = Object.keys(base.perWeek);
+      const diffs = weeks.map((w) => base.perWeek[w]! - r.perWeek[w]!); // positive = model has less regret than the base
+      const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+      const rand = rng(12345);
+      const boots: number[] = [];
+      for (let b = 0; b < 2000; b++) {
+        let t = 0;
+        for (let i = 0; i < diffs.length; i++) t += diffs[Math.floor(rand() * diffs.length)]!;
+        boots.push(t / diffs.length);
+      }
+      boots.sort((a, b) => a - b);
+      out[m.name] = { meanDiff: mean, ci90: [boots[Math.floor(0.05 * boots.length)]!, boots[Math.floor(0.95 * boots.length)]!], weeksBetter: diffs.filter((d) => d > 0).length, weeks: diffs.length };
     }
-    boots.sort((a, b) => a - b);
-    regretVsBaseline[m.name] = { meanDiff: mean, ci90: [boots[Math.floor(0.05 * boots.length)]!, boots[Math.floor(0.95 * boots.length)]!], weeksBetter: diffs.filter((d) => d > 0).length, weeks: diffs.length };
-  }
+    return out;
+  };
+  const regretVsBaseline = paired(models[0]!.name);
+  const regretVsCurrent = models.some((m) => m.name === CURRENT_MODEL) ? paired(CURRENT_MODEL) : undefined;
   return {
     seasons: testSeasons,
     models: models.map((m) => m.name),
     accuracy: Object.fromEntries(models.map((m) => [m.name, accuracy(samples, m.name)])),
     regret: regrets,
     regretVsBaseline,
+    regretVsCurrent,
     fitted: fittedBySeason,
   };
 }
@@ -217,9 +235,10 @@ function forecastSeason(data: Loaded, s: SeasonData, earlier: SeasonData[], prio
       const f = s.byWeek.get(w)?.get(id);
       const actual = f?.played ? scoreStatLine(data.ruleset, r.position, f.stats).total : 0;
       // Past games: this season before w, then last season (most recent first).
+      const source = m.usageSource === "expected" ? "expectedByPlayer" : "byPlayer";
       const past: PlayerWeekFact[] = [
-        ...(s.byPlayer.get(id) ?? []).filter((x) => x.week < w).reverse(),
-        ...((prevSeason?.byPlayer.get(id) ?? []).slice().reverse()),
+        ...(s[source].get(id) ?? []).filter((x) => x.week < w).reverse(),
+        ...((prevSeason?.[source].get(id) ?? []).slice().reverse()),
       ];
       const team = f?.team ?? past[0]?.team;
       const game = team ? s.teamGames.get(`${s.season}|${w}|${team}`) : undefined;

@@ -32,12 +32,13 @@ console.log("Lineup regret (points left on bench vs hindsight-best legal lineup)
 for (const m of report.models) {
   const r = report.regret[m]!;
   const v = report.regretVsBaseline[m]!;
-  console.log(`  ${m.padEnd(30)} regret ${fmt(r.meanRegret)}   points ${fmt(r.meanPoints, 1)}   vs baseline ${fmt(v.meanDiff)} [${fmt(v.ci90[0])}, ${fmt(v.ci90[1])}]  better in ${v.weeksBetter}/${v.weeks} weeks`);
+  const c = report.regretVsCurrent?.[m];
+  console.log(`  ${m.padEnd(36)} regret ${fmt(r.meanRegret)}   points ${fmt(r.meanPoints, 1)}   vs baseline ${fmt(v.meanDiff)} [${fmt(v.ci90[0])}, ${fmt(v.ci90[1])}]  better in ${v.weeksBetter}/${v.weeks} weeks${c ? `   vs current ${fmt(c.meanDiff)} [${fmt(c.ci90[0])}, ${fmt(c.ci90[1])}] ${c.weeksBetter}/${c.weeks}` : ""}`);
 }
 for (const pos of ["QB", "RB", "WR", "TE", "K", "DEF"] as const) {
   console.log(`\n${pos}  (n=${report.accuracy[report.models[0]!]![pos].n})   RMSE    MAE   bias  Spearman`);
   for (const m of report.models) {
     const a = report.accuracy[m]![pos];
-    console.log(`  ${m.padEnd(26)} ${fmt(a.rmse)} ${fmt(a.mae)} ${fmt(a.bias)} ${fmt(a.spearman, 3)}`);
+    console.log(`  ${m.padEnd(36)} ${fmt(a.rmse)} ${fmt(a.mae)} ${fmt(a.bias)} ${fmt(a.spearman, 3)}`);
   }
 }

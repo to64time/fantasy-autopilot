@@ -4,8 +4,8 @@
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { type EcrRow, type Game, type InjuryRow, type RosterStatusRow, parseCsv, parseEcrHistoryWeekly, parseGames, parseInjuries, parseWeeklyEcr, parseWeeklyRosters, teamGames, type TeamGameView } from "@fa/ingest";
-import { type PlayerWeekFact, defenseFacts, playerFacts } from "@fa/models";
+import { type EcrRow, type Game, type InjuryRow, type RosterStatusRow, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseWeeklyEcr, parseWeeklyRosters, teamGames, type TeamGameView } from "@fa/ingest";
+import { type PlayerWeekFact, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, fixtureCrosswalkPath, indexFromCrosswalkFile, normalizeName, defenseTeam } from "@fa/players";
 import { requireRuleset, type Ruleset } from "@fa/rules";
 
@@ -16,6 +16,9 @@ export interface SeasonData {
   byWeek: Map<number, Map<string, PlayerWeekFact>>;
   /** player id -> facts sorted by week ascending */
   byPlayer: Map<string, PlayerWeekFact[]>;
+  /** Expected-usage facts (ffopportunity), empty when `ep_weekly_<season>.csv` is absent. */
+  expected: PlayerWeekFact[];
+  expectedByPlayer: Map<string, PlayerWeekFact[]>;
   injuries: InjuryRow[];
   /** Regular-season weekly roster status: week -> player id -> row (empty when `roster_weekly_<season>.csv` is absent). */
   rosters: Map<number, Map<string, RosterStatusRow>>;
@@ -55,6 +58,13 @@ export function loadAll(raw: string, seasons: number[], root: string): Loaded {
       byPlayer.get(f.id)!.push(f);
     }
     for (const list of byPlayer.values()) list.sort((a, b) => a.week - b.week);
+    const expected = existsSync(join(raw, `ep_weekly_${season}.csv`)) ? expectedUsageFacts(parseExpectedPoints(read(raw, `ep_weekly_${season}.csv`)), facts) : [];
+    const expectedByPlayer = new Map<string, PlayerWeekFact[]>();
+    for (const f of expected) {
+      if (!expectedByPlayer.has(f.id)) expectedByPlayer.set(f.id, []);
+      expectedByPlayer.get(f.id)!.push(f);
+    }
+    for (const list of expectedByPlayer.values()) list.sort((a, b) => a.week - b.week);
     const injuries = parseInjuries(read(raw, `injuries_${season}.csv`));
     const rosters = new Map<number, Map<string, RosterStatusRow>>();
     if (existsSync(join(raw, `roster_weekly_${season}.csv`))) {
@@ -67,7 +77,7 @@ export function loadAll(raw: string, seasons: number[], root: string): Loaded {
     const seasonGames = games.filter((g) => g.season === season && g.gameType === "REG");
     const weeks = [...new Set(seasonGames.map((g) => g.week))].sort((a, b) => a - b);
     const ecr = mapEcrToWeeks(ecrAll.filter((r) => r.scrapeDate.startsWith(String(season))), seasonGames, index, facts);
-    out.set(season, { season, facts, byWeek, byPlayer, injuries, rosters, ecr, teamGames: teamGames(seasonGames), weeks });
+    out.set(season, { season, facts, byWeek, byPlayer, expected, expectedByPlayer, injuries, rosters, ecr, teamGames: teamGames(seasonGames), weeks });
   }
   return { ruleset, index, games, seasons: out };
 }

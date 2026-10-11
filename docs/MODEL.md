@@ -443,3 +443,42 @@ Promotion rule (unchanged from round 1): a change ships only if its paired weekl
 (M3, v1.2's forecast) has a 90% interval above zero, or it is a wash on regret and clearly better on RMSE. If it
 ships, the live planner needs the expected-points file for the current season in its inputs (the source and parser
 exist in `@fa/ingest`), and the fit's usage priors are refit on expected lines.
+
+### Results (`docs/backtest/latest.json`, now with M1x / M2x / M3x and a paired comparison against the shipped M3)
+Walk-forward on 2022-2024, 46 test weeks, the same 552 synthetic team-weeks. Regret = points left on the bench vs the
+hindsight-best lineup; "vs M3" is the paired weekly difference against the shipped forecast, positive = better.
+
+| Model | Regret | vs B0 | vs M3 | Better weeks vs M3 |
+| --- | --- | --- | --- | --- |
+| M1 actual usage only | 21.69 | −2.07 | −2.49 [−3.09, −1.85] | 7/46 |
+| M1x expected usage only | 21.53 | −1.91 | −2.33 [−2.95, −1.68] | 8/46 |
+| **M3 rank + actual usage 75/25 + market (ships)** | **19.20** | +0.41 | — | — |
+| M3x rank + expected usage 75/25 + market | 19.42 | +0.19 | −0.22 [−0.48, +0.05] | 18/46 |
+| M2x rank + expected usage 50/50 + market | 19.61 | 0.00 | −0.41 [−0.73, −0.08] | 14/46 |
+
+RMSE on every ranked player-week, actual usage → expected usage, usage-only and blended:
+
+| Pos | M1 → M1x | M3 → M3x | ρ M3 → M3x |
+| --- | --- | --- | --- |
+| QB | 8.08 → 8.13 | 7.688 → 7.690 | 0.448 → 0.448 |
+| RB | 4.11 → 4.14 | 3.833 → 3.837 | 0.643 → 0.641 |
+| WR | 4.02 → 4.01 | 3.831 → 3.829 | 0.569 → 0.571 |
+| TE | 3.19 → 3.18 | 2.976 → 2.977 | 0.535 → 0.536 |
+
+- **X1 rejected.** Expected usage alone is 0.16 points of regret a week better than actual usage alone, but RMSE is a
+  wash (worse at QB and RB, better at WR and TE by 0.01-0.02) and both are 2+ points behind the rank. The
+  touchdown noise the expected line removes is not what makes trailing usage weak; the experts' rank already carries
+  the role, the matchup and the news that trailing games cannot.
+- **X2 rejected.** M3x is 0.22 points a week worse than M3, interval [−0.48, +0.05], better in 18 of 46 weeks.
+- **X3 rejected.** RB and WR RMSE move by 0.004 and 0.002, in opposite directions.
+- **X4 rejected.** More weight on expected usage is worse (50/50: −0.41 vs M3, interval entirely below zero).
+- Pattern across both usage sources: in this blend the usage layer's value is in the 25% weight that regularises the
+  rank toward the player's own recent volume, not in the stat line's precision. Round 1's conclusion stands: the next
+  gain in projections is a second *projection* (Sleeper), not a better usage input.
+
+### Decision
+Nothing ships; v1.2's forecast is unchanged. `expectedUsageFacts` stays in `@fa/models` and the three models in the
+backtest's list (`pnpm backtest` reports them and the paired comparison vs the shipped model, `regretVsCurrent`), so
+the question is a one-line change to re-ask once Sleeper is in: expected usage might matter more as the regulariser
+of a two-source mean than of a single rank. Raw input: `ep_weekly_<season>.csv` from ffopportunity's `latest-data`
+release, seasons 2021-2025, in the download list.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { expectedUsageFacts } from "../src/facts";
 import { IR_MINIMUM_WEEKS, PERSISTENCE_HORIZON, consecutiveMissed, defaultIrReturn, defaultPersistence, fitIrReturn, fitPersistence, injuryGroup, irMissedBucket, irPlayProbabilityAhead, playProbabilityAhead, seasonBucket } from "../src/persistence";
 import {
   applyCalibration,
@@ -254,6 +255,36 @@ describe("IR return timing: the week-of-season factor (studied, not shipped)", (
     expect(irPlayProbabilityAhead(ir, { missed: 2, designated: false, week: 3 }, 4, "missed+designated+week")).toBeCloseTo(Math.min(1, base * ir.byWeek!.early[3]! / ir.pooled[3]!), 10);
     expect(irPlayProbabilityAhead(ir, { missed: 2, designated: false, week: 14 }, 4, "missed+designated+week")).toBeLessThan(base);
     expect(irPlayProbabilityAhead(ir, { missed: 2, designated: false }, 4, "missed+designated+week")).toBe(base);
+  });
+});
+
+describe("expected-usage facts (studied, not shipped)", () => {
+  const ep = (o: Partial<Parameters<typeof expectedUsageFacts>[0][number]>) => ({
+    season: 2026, week: 4, gsisId: "p1", name: "Some Back", team: "DET", position: "RB", passAttempts: 0, targets: 5, carries: 14, receptions: 4,
+    expPassYards: 0, expRecYards: 31.2, expRushYards: 58.5, expPassTd: 0, expRecTd: 0.2, expRushTd: 0.6, expReceptions: 3.9, expPassCompletions: 0, expPassInt: 0,
+    fantasyPoints: 12, expFantasyPoints: 14.1, ...o,
+  });
+  const actual = [
+    { season: 2026, week: 4, id: "p1", name: "Some Back", position: "RB" as const, team: "DET" as const, stats: { rush_att: 14, rush_yd: 80, rush_td: 1, targets: 5, rec: 4, rec_yd: 20, fum_lost: 1 }, played: true, offenseSnaps: 40 },
+    { season: 2026, week: 4, id: "k1", name: "A Kicker", position: "K" as const, team: "DET" as const, stats: { pat_made: 3 }, played: true },
+  ];
+  it("replaces yards, touchdowns and receptions with the expected ones, keeps the volume and the unmodelled stats actual", () => {
+    const out = expectedUsageFacts([ep({})], actual);
+    const rb = out.find((f) => f.id === "p1")!;
+    expect(rb.stats).toMatchObject({ rush_att: 14, rush_yd: 58.5, rush_td: 0.6, targets: 5, rec: 3.9, rec_yd: 31.2, rec_td: 0.2, fum_lost: 1 });
+    expect(rb.played).toBe(true);
+    expect(rb.offenseSnaps).toBe(40);
+  });
+  it("keeps K and DEF facts as they are, skips positions without an expected line, and takes one row per player-week", () => {
+    const out = expectedUsageFacts([ep({}), ep({ expRushYards: 1 }), ep({ gsisId: "x", position: "OL" })], actual);
+    expect(out.map((f) => f.id).sort()).toEqual(["k1", "p1"]);
+    expect(out.find((f) => f.id === "p1")!.stats.rush_yd).toBe(58.5);
+    expect(out.find((f) => f.id === "k1")!.stats).toEqual({ pat_made: 3 });
+  });
+  it("marks a week played from the volume when there is no box-score fact", () => {
+    const out = expectedUsageFacts([ep({ week: 5 }), ep({ week: 6, carries: 0, targets: 0 })], actual);
+    expect(out.find((f) => f.week === 5)!.played).toBe(true);
+    expect(out.find((f) => f.week === 6)!.played).toBe(false);
   });
 });
 

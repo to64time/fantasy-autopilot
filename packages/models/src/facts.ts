@@ -5,7 +5,7 @@
 import type { StatLine } from "@fa/core";
 import { type CsvRow, defensiveFumbleReturnTds, playerWeekStats, teamDefenseStats } from "@fa/data-nflverse";
 import { type FantasyPosition, type NflTeam, normalizePosition, normalizeTeam } from "@fa/players";
-import { type Game } from "@fa/ingest";
+import { type ExpectedPointsRow, type Game } from "@fa/ingest";
 
 export interface PlayerWeekFact {
   season: number;
@@ -78,3 +78,38 @@ export function defenseFacts(teamRows: readonly CsvRow[], playerRows: readonly C
   }
   return out;
 }
+
+/**
+ * Expected-usage facts (docs/MODEL.md → "Expected points as the usage signal"): the same shape as the
+ * box-score facts, with ffopportunity's expected yards, touchdowns, completions, interceptions and
+ * receptions in place of the actual ones; attempts, carries and targets stay actual (they are the
+ * opportunity itself), and the stats ffopportunity does not model (fumbles, two-point conversions,
+ * return touchdowns) come from the actual fact of the same week. K and DEF have no expected line
+ * and keep their actual facts, so the usage layer can read one list for every position.
+ */
+export function expectedUsageFacts(rows: readonly ExpectedPointsRow[], actual: readonly PlayerWeekFact[]): PlayerWeekFact[] {
+  const byKey = new Map(actual.map((f) => [`${f.week}|${f.id}`, f]));
+  const seen = new Set<string>();
+  const out: PlayerWeekFact[] = [];
+  for (const r of rows) {
+    const position = normalizePosition(r.position);
+    if (!position || !["QB", "RB", "WR", "TE"].includes(position)) continue;
+    const key = `${r.week}|${r.gsisId}`;
+    if (seen.has(key)) continue;
+    const f = byKey.get(key);
+    const team = normalizeTeam(r.team) ?? f?.team;
+    if (!team) continue;
+    seen.add(key);
+    const a = f?.stats ?? {};
+    const stats: StatLine = {
+      pass_att: r.passAttempts, pass_cmp: r.expPassCompletions, pass_yd: r.expPassYards, pass_td: r.expPassTd, pass_int: r.expPassInt, pass_2pt: a.pass_2pt ?? 0,
+      rush_att: r.carries, rush_yd: r.expRushYards, rush_td: r.expRushTd, rush_2pt: a.rush_2pt ?? 0,
+      targets: r.targets, rec: r.expReceptions, rec_yd: r.expRecYards, rec_td: r.expRecTd, rec_2pt: a.rec_2pt ?? 0,
+      fum_lost: a.fum_lost ?? 0, ret_td: a.ret_td ?? 0,
+    };
+    out.push({ season: r.season, week: r.week, id: r.gsisId, name: r.name || f?.name || "", position, team, opponent: f?.opponent, stats, played: f?.played ?? r.passAttempts + r.carries + r.targets > 0, offenseSnaps: f?.offenseSnaps });
+  }
+  for (const f of actual) if (f.position === "K" || f.position === "DEF") out.push(f);
+  return out;
+}
+

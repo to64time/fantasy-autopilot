@@ -105,6 +105,8 @@ describe("usage inputs", () => {
     const qb = rows.find((r) => r.position === "QB" && r.passAttempts > 20)!;
     expect(qb.gsisId).toMatch(/^00-/);
     expect(qb.expPassYards).toBeGreaterThan(100);
+    expect(qb.expPassCompletions).toBeGreaterThan(10);
+    expect(qb.expPassInt).toBeGreaterThanOrEqual(0);
     expect(rows.every((r) => Number.isFinite(r.expFantasyPoints))).toBe(true);
   });
 });
