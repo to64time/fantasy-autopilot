@@ -2,10 +2,11 @@
  * Assemble a league's planning context from live sources (fetched and snapshotted) and the latest
  * roster import in the database. One place that knows where everything comes from.
  */
-import { readFileSync } from "node:fs";
-import { and, desc, eq } from "drizzle-orm";
+import { existsSync, readFileSync } from "node:fs";
+import { and, desc, eq, lt } from "drizzle-orm";
 import { type Db, leagues, snapshots } from "@fa/db";
-import { SOURCES, type InputAge, fetchText, parseCsv, parseGames, parseInjuries, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
+import { type EcrRow, SOURCES, type InputAge, fetchText, parseCsv, parseEcrHistoryWeekly, parseGames, parseInjuries, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
+import { sha256Hex } from "@fa/core";
 import { defenseFacts, playerFacts } from "@fa/models";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
@@ -73,6 +74,32 @@ export async function latestStandings(db: Db, leagueId: string): Promise<PlanInp
   return Object.keys(out).length ? out : undefined;
 }
 
+/** The fields of a consensus row worth keeping week to week (what the later-week forecast needs). */
+const compactEcr = (r: EcrRow): EcrRow => ({ scrapeDate: r.scrapeDate, fantasyprosId: r.fantasyprosId, name: r.name, position: r.position, team: r.team, ecr: r.ecr });
+
+/**
+ * This week's consensus rows are kept as an "ecr-weekly" snapshot (once per distinct file), and the earlier
+ * weeks' rows come back as `priorEcr`: the stored snapshots of earlier periods, plus the committed seed
+ * (`fixtures/ingest/fp-ecr-weekly-<season>-seed.csv`, the season's scrapes before the system went live) for the
+ * weeks no snapshot covers. Players on bye or inactive are missing from the weekly page; this is what values
+ * them for the rest of the season.
+ */
+export async function rememberEcr(db: Db, leagueId: string, season: number, periodKey: string, rows: EcrRow[]): Promise<EcrRow[]> {
+  const compact = rows.map(compactEcr);
+  const scrape = compact.reduce((m, r) => (r.scrapeDate > m ? r.scrapeDate : m), "");
+  const sha256 = sha256Hex(JSON.stringify(compact));
+  const same = await db.select({ id: snapshots.id }).from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "ecr-weekly"), eq(snapshots.sha256, sha256))).limit(1);
+  if (!same[0]) await saveSnapshot(db, { leagueId, source: "fantasypros", kind: "ecr-weekly", periodKey, fetchedAt: new Date(), sha256, payload: { scrapeDate: scrape, rows: compact } });
+  const earlier = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "ecr-weekly"), lt(snapshots.periodKey, periodKey))).orderBy(desc(snapshots.periodKey)).limit(6);
+  const prior: EcrRow[] = earlier.flatMap((s) => (s.payload as { rows: EcrRow[] }).rows);
+  const seedPath = repoFile(`fixtures/ingest/fp-ecr-weekly-${season}-seed.csv`);
+  if (existsSync(seedPath)) {
+    const covered = new Set(prior.map((r) => r.scrapeDate));
+    for (const r of parseEcrHistoryWeekly(parseCsv(readFileSync(seedPath, "utf8")))) if (r.scrapeDate < scrape && !covered.has(r.scrapeDate)) prior.push(compactEcr(r));
+  }
+  return prior;
+}
+
 export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, now: Date): Promise<PlanInput & { inputAges: InputAge[] }> {
   const season = env.season();
   const [league] = await db.select().from(leagues).where(eq(leagues.id, cfg.id));
@@ -90,6 +117,9 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     pull(db, undefined, "fantasyprosWeekly", { season, week }),
   ]);
   const allGames = parseGames(parseCsv(games.text));
+  const ecrRows = parseWeeklyEcr(parseCsv(ecr.text));
+  const periodKeyNow = `${season}-w${String(week).padStart(2, "0")}`;
+  const priorEcr = await rememberEcr(db, cfg.id, season, periodKeyNow, ecrRows);
   const thisRows = parseCsv(thisStats.text);
   const lastRows = parseCsv(lastStats.text);
   const pair = (cfg.schedule[String(week)] ?? []).find(([a, b]) => a === cfg.myTeam || b === cfg.myTeam);
@@ -116,7 +146,8 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     opponentTeam,
     factsThisSeason: [...playerFacts(thisRows, season), ...defenseFacts(parseCsv(thisTeams.text), thisRows, allGames, season)],
     factsLastSeason: [...playerFacts(lastRows, season - 1), ...defenseFacts(parseCsv(lastTeams.text), lastRows, allGames, season - 1)],
-    ecr: parseWeeklyEcr(parseCsv(ecr.text)),
+    ecr: ecrRows,
+    priorEcr,
     injuries: parseInjuries(parseCsv(injuries.text)),
     teamGames: teamGames(allGames.filter((g) => g.season === season)),
     streamingThreshold: (league.settings as { streamingThreshold?: number }).streamingThreshold ?? 1.5,

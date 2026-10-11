@@ -44,6 +44,12 @@ export interface PlanInput {
   factsThisSeason: PlayerWeekFact[];
   factsLastSeason: PlayerWeekFact[];
   ecr: EcrRow[];
+  /**
+   * Weekly consensus rows from earlier scrapes (any weeks, any order). The weekly page lists only players with a
+   * game this week, so a player on bye or inactive now has no `ecr` row; for later weeks his most recent earlier
+   * rank stands in, instead of the "below the page" cap meant for players the experts left off.
+   */
+  priorEcr?: EcrRow[];
   injuries: InjuryRow[];
   teamGames: Map<string, TeamGameView>;
   streamingThreshold?: number;
@@ -73,6 +79,8 @@ export interface PlayerForecast {
   expected: number;
   /** The mean when he plays, before this week's bye zeroes it: what a future week is worth. */
   baseMean: number;
+  /** Set on a later-week forecast when the player has no rank this week and an earlier scrape's rank was used (with its date). */
+  priorRank?: { ecr: number; scrapeDate: string };
   parts: { rank?: number; usage?: number; market: number };
   ecrProjected?: number;
 }
@@ -111,6 +119,10 @@ export interface Forecaster {
   /** The same player's forecast for another week (not cached). */
   forecastFor: (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }, week: number) => PlayerForecast;
   ecrById: Map<string, EcrRow>;
+  /** Most recent earlier rank for players without a row this week (from `PlanInput.priorEcr`). */
+  priorById: Map<string, EcrRow>;
+  /** Players whose later-week forecasts used an earlier rank (filled as forecasts are made). */
+  priorUsed: Set<string>;
   notes: string[];
   season: number;
   week: number;
@@ -129,6 +141,10 @@ export function makeForecaster(input: PlanInput): Forecaster {
   const week = period.week!;
   const inj = injuriesByPlayer(input.injuries, season, week);
   const ecrById = mapEcr(input.ecr, index, input.rosters);
+  // Most recent earlier rank per player (newest scrape first; mapEcr keeps the first row it resolves per id).
+  const priorById = mapEcr([...(input.priorEcr ?? [])].sort((a, b) => (a.scrapeDate < b.scrapeDate ? 1 : a.scrapeDate > b.scrapeDate ? -1 : 0)), index, input.rosters);
+  for (const id of ecrById.keys()) priorById.delete(id);
+  const priorUsed = new Set<string>();
   const byPlayerThis = groupByPlayer(input.factsThisSeason);
   const byPlayerLast = groupByPlayer(input.factsLastSeason);
   const leagueImpliedFor = (w: number): number | undefined => {
@@ -159,7 +175,11 @@ export function makeForecaster(input: PlanInput): Forecaster {
    * (none = bye, or an unknown week = treated as a game), and uses the market only where lines exist.
    */
   const forecastFor = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }, w: number): PlayerForecast => {
-    const ecr = ecrById.get(p.id);
+    const thisWeek = ecrById.get(p.id);
+    // A later week: a player unranked this week (bye, inactive) keeps his most recent earlier rank.
+    const prior = !thisWeek && w > week ? priorById.get(p.id) : undefined;
+    const ecr = thisWeek ?? prior;
+    if (prior) priorUsed.add(p.id);
     const team = p.team ?? index.get(p.id)?.team;
     const game = team ? input.teamGames.get(`${season}|${w}|${team}`) : undefined;
     const onBye = !!team && !game && (w === week || scheduledWeeks.has(w));
@@ -200,11 +220,11 @@ export function makeForecaster(input: PlanInput): Forecaster {
       id: p.id, name: p.name, position: p.position, team, rank: ecr?.ecr, status, onBye, kickoff,
       locked: !!kickoff && kickoff.getTime() <= now.getTime(),
       pPlay, meanIfPlays: onBye ? 0 : meanIfPlays, sdIfPlays: onBye ? 0 : fc.sdIfPlays, expected: onBye ? 0 : meanIfPlays * pPlay, baseMean: meanIfPlays,
-      parts: fc.parts, ecrProjected: ecr?.projectedPoints,
+      parts: fc.parts, ecrProjected: ecr?.projectedPoints, ...(prior ? { priorRank: { ecr: prior.ecr, scrapeDate: prior.scrapeDate } } : {}),
     };
   };
   const forecastOne: Forecaster["forecastOne"] = (p) => (forecasts[p.id] ??= forecastFor(p, week));
-  return { forecasts, forecastOne, forecastFor, ecrById, notes, season, week };
+  return { forecasts, forecastOne, forecastFor, ecrById, priorById, priorUsed, notes, season, week };
 }
 
 export interface RestOfSeason {
@@ -254,6 +274,13 @@ export function restOfSeason(input: PlanInput, opts: RestOfSeasonOptions = {}): 
   const notes = [...fc.notes, input.fit.persistence
     ? `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks carry a Q/D/O status through the fitted return curves, ${input.fit.persistence.ir ? "IR through the fitted return curve for games already missed and a designated-for-return tag" : `IR = 0 for ${IR_MINIMUM_WEEKS} weeks then ${input.fit.persistence.afterIr}`}; byes from the schedule, lines where posted).`
     : `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks healthy, byes from the schedule, lines where posted).`];
+  if (fc.priorUsed.size) {
+    const names = [...fc.priorUsed].map((id) => players.get(id)?.name ?? id);
+    notes.push(`Unranked this week (bye or inactive), valued for later weeks from their most recent earlier rank: ${names.slice(0, 8).join(", ")}${names.length > 8 ? ` and ${names.length - 8} more` : ""}.`);
+  } else if (!input.priorEcr?.length) {
+    const missing = [...input.rosters.values()].flat().filter((p) => !fc.ecrById.has(p.id) && p.position !== "DEF").length;
+    if (missing) notes.push(`${missing} rostered players have no rank this week and no earlier rank was given (priorEcr): their later weeks are capped at the page's depth.`);
+  }
   if (weightsByWeek) {
     const weighted = weeks.filter((w, i) => weights[i] !== 1);
     if (weighted.length) notes.push(`Playoff weeks weighted by my chance of playing them: ${weighted.map((w) => `wk${w} ×${(weightsByWeek[w] ?? 1).toFixed(2)}`).join(", ")} (${weeksEquivalent.toFixed(1)} week-equivalents).`);
@@ -364,7 +391,8 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     return { value: v.total, playoffValue };
   };
   const starterIds = new Set(myStarters.map((a) => a.playerId));
-  const myValued: ValuedRosterPlayer[] = mine.map((p) => ({ id: p.id, name: p.name, position: p.position, ...rosValue(p), starter: starterIds.has(p.id), protected: protectedIds.has(p.id) }));
+  const recentRank = recentBestRank(input, index);
+  const myValued: ValuedRosterPlayer[] = mine.map((p) => ({ id: p.id, name: p.name, position: p.position, ...rosValue(p), starter: starterIds.has(p.id), protected: protectedIds.has(p.id), ...(recentRank.get(p.id) ? { recentRank: recentRank.get(p.id) } : {}) }));
   const freeAgents: ValuedRosterPlayer[] = [];
   for (const [id, r] of ecrById) {
     if (rostered.has(id) || r.position === "K" || r.position === "DEF") continue;
@@ -430,6 +458,25 @@ function groupByPlayer(facts: PlayerWeekFact[]): Map<string, PlayerWeekFact[]> {
 }
 
 /** ECR rows -> canonical ids: FantasyPros id via the crosswalk, else exact name + position (rosters first, then the index). */
+/** Days back a weekly page still says something about a player's standing (the valuable-player rule). */
+export const RECENT_RANK_DAYS = 31;
+
+/**
+ * Each player's best (lowest) rank on the earlier weekly consensus pages of the last `RECENT_RANK_DAYS`
+ * days, with the date it was seen. This week's page is left out on purpose: this week's standing is
+ * what the rest-of-season value (and so the margin rule) already reads; the earlier pages are the
+ * shield for a player whose bye or injury this week hides what he is.
+ */
+export function recentBestRank(input: PlanInput, index: PlayerIndex): Map<string, { ecr: number; scrapeDate: string }> {
+  const since = new Date(input.now.getTime() - RECENT_RANK_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const recent = (input.priorEcr ?? []).filter((r) => r.scrapeDate >= since);
+  // Best rank first: mapEcr keeps the first row it resolves per player.
+  const best = mapEcr(recent.sort((a, b) => a.ecr - b.ecr), index, input.rosters);
+  const out = new Map<string, { ecr: number; scrapeDate: string }>();
+  for (const [id, r] of best) out.set(id, { ecr: r.ecr, scrapeDate: r.scrapeDate });
+  return out;
+}
+
 export function mapEcr(rows: EcrRow[], index: PlayerIndex, rosters: Map<number, ImportedPlayer[]>): Map<string, EcrRow> {
   const byName = new Map<string, string>();
   for (const list of rosters.values()) for (const p of list) byName.set(`${normalizeName(p.name)}|${p.position}`, p.id);

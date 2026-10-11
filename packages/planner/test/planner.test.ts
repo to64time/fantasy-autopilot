@@ -4,7 +4,7 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
-import { describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, localInstant, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
+import { describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, localInstant, makeForecaster, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -135,6 +135,38 @@ describe("restOfSeason", () => {
     expect(ros.players.has("oqb")).toBe(true); // every roster, not only mine
     expect(restOfSeason({ ...base, now }, { throughWeek: 17 }).weeks).toHaveLength(12);
     expect(restOfSeason({ ...base, now }, { extra: [{ id: "fa-k", name: "Jason Myers", position: "K", team: "SEA" }] }).players.get("fa-k")!.total).toBeGreaterThan(0);
+  });
+  it("a player unranked this week keeps his most recent earlier rank for later weeks, and this week's forecast is unchanged", () => {
+    // Tee Higgins (CIN, bye this week) is on no weekly page; two earlier scrapes rank him, the newer one counts.
+    const prior: EcrRow[] = [
+      { scrapeDate: "2026-09-25", fantasyprosId: "40", name: "Tee Higgins", position: "WR", team: "CIN" as never, ecr: 30 },
+      { scrapeDate: "2026-10-02", fantasyprosId: "40", name: "Tee Higgins", position: "WR", team: "CIN" as never, ecr: 8 },
+      { scrapeDate: "2026-10-02", fantasyprosId: "11", name: "Amon-Ra St. Brown", position: "WR", team: "DET" as never, ecr: 40 }, // ranked this week (3): the prior row is ignored
+    ];
+    const without = restOfSeason({ ...base, now });
+    const withPrior = restOfSeason({ ...base, now, priorEcr: prior });
+    const h0 = without.players.get("wr5")!;
+    const h1 = withPrior.players.get("wr5")!;
+    expect(h0.weekly[0]).toBe(0); // bye
+    expect(h1.weekly[0]).toBe(0);
+    expect(h1.weekly[1]).toBeGreaterThan(h0.weekly[1]! * 2); // capped at the page's depth before, a WR8 now
+    expect(withPrior.players.get("wr1")!.total).toBeCloseTo(without.players.get("wr1")!.total, 6);
+    expect(withPrior.notes.some((n) => /Unranked this week .*Tee Higgins/.test(n))).toBe(true);
+    const fc = makeForecaster({ ...base, now, priorEcr: prior });
+    expect(fc.forecastFor(mine.find((p) => p.id === "wr5")!, 7).priorRank).toEqual({ ecr: 8, scrapeDate: "2026-10-02" });
+    expect(fc.forecastFor(mine.find((p) => p.id === "wr5")!, 6).priorRank).toBeUndefined();
+    expect(fc.forecastFor(mine.find((p) => p.id === "wr5")!, 6).rank).toBeUndefined();
+    // The plan itself (this week) does not change, but Higgins is now valuable: a WR8 a fortnight ago.
+    const a = planWeek({ ...base, now });
+    const b = planWeek({ ...base, now, priorEcr: prior });
+    expect(b.lineup).toEqual(a.lineup);
+    expect(b.myTotal).toEqual(a.myTotal);
+    expect(a.valuable?.find((v) => v.id === "wr5")?.reason ?? "").not.toMatch(/ranked WR/);
+    expect(b.valuable?.find((v) => v.id === "wr5")?.reason).toBe("ranked WR8 on the 2026-10-02 weekly page: startable within the last month");
+    expect(b.valuable?.some((v) => v.id === "wr4" && /ranked/.test(v.reason))).toBe(false); // ranked this week only: the margin rule decides
+    // An old scrape says nothing: outside the month it does not count.
+    const stale = prior.map((r) => ({ ...r, scrapeDate: "2026-08-20" }));
+    expect(planWeek({ ...base, now, priorEcr: stale }).valuable?.find((v) => v.id === "wr5")?.reason ?? "").not.toMatch(/ranked WR/);
   });
 });
 

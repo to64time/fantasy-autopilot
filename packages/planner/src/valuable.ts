@@ -5,6 +5,7 @@
  * playing them (`playoffWeights`), so a player who only matters in week 17 counts for as much as the
  * odds of being there.
  */
+import { tierOf } from "@fa/models";
 import type { FantasyPosition } from "@fa/players";
 
 export interface ValuedRosterPlayer {
@@ -17,6 +18,8 @@ export interface ValuedRosterPlayer {
   playoffValue: number;
   starter: boolean;
   protected: boolean;
+  /** His best consensus rank on the earlier weekly pages of the last month (not this week's), when ranked on any. */
+  recentRank?: { ecr: number; scrapeDate: string };
 }
 
 export interface ValuablePlayer {
@@ -32,10 +35,12 @@ export interface ValuableOptions {
 }
 
 /**
- * A player is valuable when he is protected, starts in this week's best lineup, or is worth at least
- * `margin` points more over the rest of the season than the best free agent at his position (the
- * replacement a drop would leave me with). Kickers and defenses are streamed by design and are never
- * valuable unless protected. Everything else on the roster can be dropped by the ladder.
+ * A player is valuable when he is protected, starts in this week's best lineup, was ranked in the
+ * startable tier on an earlier weekly consensus page within the last month (a bye or an injury this
+ * week does not make a starter droppable), or is worth at least `margin` points more over the rest of the season
+ * than the best free agent at his position (the replacement a drop would leave me with). Kickers and
+ * defenses are streamed by design and are never valuable unless protected. Everything else on the
+ * roster can be dropped by the ladder.
  */
 export function valuablePlayers(mine: readonly ValuedRosterPlayer[], replacement: ReadonlyMap<FantasyPosition, { name: string; value: number }>, opts: ValuableOptions = {}): ValuablePlayer[] {
   const margin = opts.margin ?? 10;
@@ -44,6 +49,7 @@ export function valuablePlayers(mine: readonly ValuedRosterPlayer[], replacement
     if (p.protected) out.push({ id: p.id, name: p.name, position: p.position, reason: "protected (owner preference)" });
     else if (p.position === "K" || p.position === "DEF") continue;
     else if (p.starter) out.push({ id: p.id, name: p.name, position: p.position, reason: "starts in this week's best lineup" });
+    else if (p.recentRank && tierOf(p.position, p.recentRank.ecr) === "start") out.push({ id: p.id, name: p.name, position: p.position, reason: `ranked ${p.position}${Math.round(p.recentRank.ecr)} on the ${p.recentRank.scrapeDate} weekly page: startable within the last month` });
     else {
       const rep = replacement.get(p.position);
       const over = p.value - (rep?.value ?? 0);

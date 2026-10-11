@@ -22,7 +22,7 @@
         "declinedTrades": [],
         "pendingTrades": [],
         "valuableMargin": 10,
-        "valuableNote": "A player is 'valuable' (his drop always needs Kyle's approval) when he is protected, starts in this week's best lineup, or is worth this many points more over the rest of the season than the best free agent at his position. K and DEF stream and are never valuable. Default 10; the plan lists who qualifies.",
+        "valuableNote": "A player is 'valuable' (his drop always needs Kyle's approval) when he is protected, starts in this week's best lineup, was ranked in the startable tier on an earlier FantasyPros weekly page within the last month (a bye or an injury this week does not make a starter droppable), or is worth this many points more over the rest of the season than the best free agent at his position. K and DEF stream and are never valuable. Default 10; the plan lists who qualifies and why.",
         "stashMargin": 8,
         "stashNote": "A free agent is suggested as a playoff stash when his rest-of-season value (playoff weeks weighted by the odds of playing them) beats my weakest droppable bench player's by this many points. Default 8, at most two a week, only when playoff odds are 25%+."
       },

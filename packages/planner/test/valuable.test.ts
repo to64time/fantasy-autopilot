@@ -25,6 +25,14 @@ describe("valuable players", () => {
     expect(valuablePlayers(mine, replacement, { margin: 3 }).map((x) => x.id)).toEqual(["qb1", "qb2", "rb1", "rb2", "rb3"]);
     expect(valuablePlayers(mine, new Map()).map((x) => x.id)).toEqual(["qb1", "qb2", "rb1", "rb2", "rb3", "wr1"]);
   });
+  it("a bench player ranked startable on a weekly page within the last month is valuable whatever his value now", () => {
+    const bye = p("wr9", "WR", 20, 4, { recentRank: { ecr: 3, scrapeDate: "2026-10-02" } }); // on bye this week: tiny rest-of-season value
+    const deep = p("wr8", "WR", 20, 4, { recentRank: { ecr: 70, scrapeDate: "2026-10-02" } });
+    const v = valuablePlayers([...mine, bye, deep], replacement);
+    expect(v.find((x) => x.id === "wr9")!.reason).toBe("ranked WR3 on the 2026-10-02 weekly page: startable within the last month");
+    expect(v.some((x) => x.id === "wr8")).toBe(false);
+    expect(valuablePlayers([p("k9", "K", 0, 0, { recentRank: { ecr: 1, scrapeDate: "2026-10-02" } })], replacement)).toEqual([]);
+  });
   it("suggests stashes best first with distinct drops, skipping valuable, hidden and K/DEF players", () => {
     const valuable = new Set(["qb1", "qb2", "rb1", "rb2"]);
     const fas = [p("fa1", "WR", 75, 30), p("fa2", "RB", 70, 5), p("fa3", "TE", 58, 20), p("fak", "K", 150, 40), p("faq", "QB", 300, 60)];

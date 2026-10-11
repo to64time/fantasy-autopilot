@@ -13,7 +13,7 @@ Last synced: 2026-10-10.
 | Hawks | Browser automation with Kyle's FODS login; every move is on FODS; cloud browser first, PC fallback |
 | Ramp-up | Observe 1 week → lineups/IR → waivers after 2 clean weeks → trades last |
 | Trades | Auto-reject clearly losing offers; draft good proposals; Kyle approves every send (Yahoo: all via alerts) |
-| Always needs approval | Irreversible Hawks cap moves; dropping a "valuable" player (built Oct 11: protected, this week's starter, or 10+ pts over the best free agent for the rest of the season, K/DEF excluded; margin in `leagues.json`, Kyle to confirm); big FAAB bids (HypeSeason has no FAAB) |
+| Always needs approval | Irreversible Hawks cap moves; dropping a "valuable" player (built Oct 11: protected, this week's starter, ranked startable on an earlier weekly consensus page within the last month, or 10+ pts over the best free agent for the rest of the season, K/DEF excluded; margin in `leagues.json`, Kyle to confirm); big FAAB bids (HypeSeason has no FAAB) |
 | Late scratches | Auto-swap then alert (Yahoo: alert with the exact swap) |
 | K/DEF | Stream only when projected gain clears a threshold (default 1.5 pts) |
 | Projections | Free sources only; own model; Yahoo projections not used; FantasyPros consensus file included (personal use, Kyle's choice) |

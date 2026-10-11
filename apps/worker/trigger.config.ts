@@ -10,6 +10,6 @@ export default defineConfig({
   build: {
     // The jobs read these at run time (lib/env.ts → repoFile). The leading "../.." is dropped on copy, so they land
     // beside the bundle as leagues/… and fixtures/…, which is where the container's working directory resolves them.
-    extensions: [additionalFiles({ files: ["../../leagues/**/*.json", "../../fixtures/models/*.json", "../../fixtures/players/crosswalk-*.csv"] })],
+    extensions: [additionalFiles({ files: ["../../leagues/**/*.json", "../../fixtures/models/*.json", "../../fixtures/players/crosswalk-*.csv", "../../fixtures/ingest/fp-ecr-weekly-*-seed.csv"] })],
   },
 });

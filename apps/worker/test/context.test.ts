@@ -86,8 +86,15 @@ describe("buildPlanInput", () => {
     expect(input.factsLastSeason.some((f) => f.id === allen[0]!.id && f.season === 2025)).toBe(true);
     expect(input.factsThisSeason.some((f) => f.id === "DEF:CIN" && f.week === 4)).toBe(true); // the games fixture has few Week 5 finals
     expect(input.streamingThreshold).toBe(1.5);
-    // Nothing was fetched: the cache was fresh, so no source snapshot was written.
-    expect((await handle.db.select().from(snapshots)).map((s) => s.kind)).toEqual(["roster-import"]);
+    // Nothing was fetched (the cache was fresh), but this week's consensus rows were kept for later weeks.
+    expect((await handle.db.select().from(snapshots)).map((s) => s.kind).sort()).toEqual(["ecr-weekly", "roster-import"]);
+    // Earlier weeks come from the committed seed until the snapshots cover them: Oct 9 is the latest scrape before this one.
+    expect(input.priorEcr!.length).toBeGreaterThan(1000);
+    expect(input.priorEcr!.map((r) => r.scrapeDate).sort().at(-1)).toBe("2026-10-09");
+    expect(input.priorEcr!.some((r) => r.name === "Ja'Marr Chase")).toBe(true);
+    // A second build on the same file stores nothing new.
+    await buildPlanInput(handle.db, cfg, 6, now);
+    expect((await handle.db.select().from(snapshots)).filter((s) => s.kind === "ecr-weekly")).toHaveLength(1);
   });
   it("reads the waiver priority, standings and offers from the latest import only", async () => {
     expect(await latestWaiverPriority(handle.db, cfg.id, 6)).toBe(9);

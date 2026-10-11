@@ -66,6 +66,28 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   lineup. And the daily planner books T-90 runs only for kickoff slots involving one of my rostered players' NFL teams
   (every slot when no import exists yet). 9 new tests: 255 total, `pnpm check` green. `apps/web` `next build` passes
   with the changed routes.
+- **Week 6 dry run on the real 2026 files found a valuation bug** (`pnpm plan:week --week 6` with the nflverse 2026
+  stats and injuries, `fp_latest_weekly.csv` and the DynastyProcess 2026 weekly history in `data/raw`): the plan
+  proposed dropping Ja'Marr Chase for a stash and he was not on the valuable list. Cause: the FantasyPros weekly page
+  lists only players with a game this week, the forecaster treats "no rank" as "below the page's depth", and the
+  rest-of-season layer applied that to every later week, so the four bye teams' players were worth ~3 pts a week for
+  the rest of the season (trade grades, playoff odds, stashes and the guardrail all read that layer; this week's
+  lineup never did). Fixed as a correctness change, written up in MODEL.md → "Rest-of-season rank for players
+  unranked this week": `PlanInput.priorEcr` (earlier scrapes) → for a later week an unranked player uses his most
+  recent earlier rank (`PlayerForecast.priorRank`); the worker keeps each week's rows as an `ecr-weekly` snapshot
+  (`rememberEcr`, once per distinct file) and seeds the season's earlier scrapes from
+  `fixtures/ingest/fp-ecr-weekly-2026-seed.csv` (shipped to Trigger.dev with the other repo files); the dry-run tool
+  reads `fp_ecr_weekly_<season>.csv`. 45 players gained a rank in the Week 6 dry run.
+- **Guardrail widened (Kyle to confirm, note in `leagues.json`):** a player ranked in the startable tier on an
+  *earlier* weekly page within the last month is valuable whatever his value now (Chase's last pre-bye rank was 49th,
+  taken while his status was in doubt, so the margin rule alone still missed him). This week's page is not counted:
+  that standing is what the margin rule already reads. In the dry run the valuable list grew from 9 to 14 and the
+  stash suggestions disappeared (every bench player is now shielded), which is the conservative side.
+- **Open for a deep dive (MODEL.md round 2 item 10):** the later-week rank itself. The weekly rank is conditioned on
+  this week's status, so a Questionable player carries this week's discount into every later week and a bye player
+  carries his last pre-bye rank. A rest-of-season rank (median of the last 4 weekly ranks, or a free ROS page) needs a
+  point-in-time evaluation of later-week forecasts before it ships; the ROS layer has no backtest yet.
+  4 new tests: 257 total, `pnpm check` green.
 - Nothing else in the queue runs from the cloud: Sleeper and The Odds API wait on the network allowance, the Hawks
   phase on the FODS survey in Kyle's signed-in browser, everything Yahoo on his machine (session 2l's machine list).
 - Next steps: machine list unchanged (SETUP §1-4, `login`, `read --week 6`, six page captures, trade lists into

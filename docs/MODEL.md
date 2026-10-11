@@ -545,3 +545,24 @@ backtest's list (`pnpm backtest` reports them and the paired comparison vs the s
 the question is a one-line change to re-ask once Sleeper is in: expected usage might matter more as the regulariser
 of a two-source mean than of a single rank. Raw input: `ep_weekly_<season>.csv` from ffopportunity's `latest-data`
 release, seasons 2021-2025, in the download list.
+
+## Rest-of-season rank for players unranked this week — correctness fix (Oct 11, 2026)
+Found in a Week 6 dry run on the real 2026 files: the stash logic proposed dropping Ja'Marr Chase, and he was not on
+the valuable list. The FantasyPros weekly page lists only players with a game this week, so a player on bye (or
+inactive) has no rank, and the forecaster treats "no rank" as "below the page's depth" (the cap meant for players the
+experts left off). The rest-of-season layer applied that cap to every later week too, so the four bye teams' players
+were worth ~3 points a week for the rest of the year. This is the layer trade grades, playoff odds, stashes and the
+valuable-player guardrail are built on; this week's lineup was never affected (a bye player scores 0 this week anyway).
+Fix: `PlanInput.priorEcr` carries earlier scrapes; for a later week, a player with no rank this week uses his most
+recent earlier rank (`PlayerForecast.priorRank` says so). The worker keeps each week's rows as an `ecr-weekly`
+snapshot and seeds the season's earlier scrapes from `fixtures/ingest/fp-ecr-weekly-2026-seed.csv`; the dry run reads
+`fp_ecr_weekly_<season>.csv`. In the Week 6 dry run 45 players gained a rank this way (Chuba Hubbard 2 → 10 a week).
+Not a tuned change and not backtested: the rest-of-season layer has no backtest yet (the walk-forward backtest scores
+one week at a time), and "most recent rank" is the only defensible choice without one.
+
+**Open, needs its own deep dive (round 2 backlog, item 10): the later-week rank itself.** The weekly rank is
+conditioned on this week's status: Chase's last rank before the bye was 49th (sd 27, taken while his status was in
+doubt), so he is still valued as a WR49 for the rest of the season, and any ranked player who is Questionable this
+week carries that discount into every later week. A rest-of-season rank (median of the last 4 weekly ranks, or
+FantasyPros' ROS page if a free source exists) would fix both; it needs a point-in-time evaluation of later-week
+forecasts before it ships.
