@@ -2,9 +2,9 @@
  * Point-in-time data for the backtest, from the raw downloads in data/raw (gitignored).
  * Everything is keyed so that a week's forecast can only see rows from before that week.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { type EcrRow, type Game, type InjuryRow, parseCsv, parseEcrHistoryWeekly, parseGames, parseInjuries, parseWeeklyEcr, teamGames, type TeamGameView } from "@fa/ingest";
+import { type EcrRow, type Game, type InjuryRow, type RosterStatusRow, parseCsv, parseEcrHistoryWeekly, parseGames, parseInjuries, parseWeeklyEcr, parseWeeklyRosters, teamGames, type TeamGameView } from "@fa/ingest";
 import { type PlayerWeekFact, defenseFacts, playerFacts } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, fixtureCrosswalkPath, indexFromCrosswalkFile, normalizeName, defenseTeam } from "@fa/players";
 import { requireRuleset, type Ruleset } from "@fa/rules";
@@ -17,6 +17,8 @@ export interface SeasonData {
   /** player id -> facts sorted by week ascending */
   byPlayer: Map<string, PlayerWeekFact[]>;
   injuries: InjuryRow[];
+  /** Regular-season weekly roster status: week -> player id -> row (empty when `roster_weekly_<season>.csv` is absent). */
+  rosters: Map<number, Map<string, RosterStatusRow>>;
   /** week -> player id -> ECR row */
   ecr: Map<number, Map<string, EcrRow & { id: string }>>;
   teamGames: Map<string, TeamGameView>;
@@ -36,7 +38,9 @@ export function loadAll(raw: string, seasons: number[], root: string): Loaded {
   const ruleset = requireRuleset(JSON.parse(readFileSync(join(root, "leagues/hypeseason/ruleset.v1.json"), "utf8")));
   const index = indexFromCrosswalkFile(fixtureCrosswalkPath(2026));
   const games = parseGames(read(raw, "games.csv"));
-  const ecrAll = parseEcrHistoryWeekly(read(raw, "fp_ecr_weekly_2019_2024.csv").map((r) => ({ ...r, ecr_type: "wp" })));
+  // FantasyPros weekly history: every fp_ecr_weekly_*.csv in the raw folder (2019-2024 in one file, later seasons one each).
+  const ecrFiles = readdirSync(raw).filter((f) => /^fp_ecr_weekly_.*\.csv$/.test(f)).sort();
+  const ecrAll = parseEcrHistoryWeekly(ecrFiles.flatMap((f) => read(raw, f)).map((r) => ({ ...r, ecr_type: "wp" })));
   const out = new Map<number, SeasonData>();
   for (const season of seasons) {
     const players = read(raw, `stats_player_week_${season}.csv`);
@@ -52,10 +56,18 @@ export function loadAll(raw: string, seasons: number[], root: string): Loaded {
     }
     for (const list of byPlayer.values()) list.sort((a, b) => a.week - b.week);
     const injuries = parseInjuries(read(raw, `injuries_${season}.csv`));
+    const rosters = new Map<number, Map<string, RosterStatusRow>>();
+    if (existsSync(join(raw, `roster_weekly_${season}.csv`))) {
+      for (const r of parseWeeklyRosters(read(raw, `roster_weekly_${season}.csv`))) {
+        if (r.gameType !== "REG") continue;
+        if (!rosters.has(r.week)) rosters.set(r.week, new Map());
+        rosters.get(r.week)!.set(r.gsisId, r);
+      }
+    }
     const seasonGames = games.filter((g) => g.season === season && g.gameType === "REG");
     const weeks = [...new Set(seasonGames.map((g) => g.week))].sort((a, b) => a - b);
     const ecr = mapEcrToWeeks(ecrAll.filter((r) => r.scrapeDate.startsWith(String(season))), seasonGames, index, facts);
-    out.set(season, { season, facts, byWeek, byPlayer, injuries, ecr, teamGames: teamGames(seasonGames), weeks });
+    out.set(season, { season, facts, byWeek, byPlayer, injuries, rosters, ecr, teamGames: teamGames(seasonGames), weeks });
   }
   return { ruleset, index, games, seasons: out };
 }

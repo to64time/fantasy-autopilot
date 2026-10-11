@@ -8,11 +8,12 @@ import { optimizeLineup, type ValuedPlayer } from "@fa/decisions";
 import { injuriesByPlayer } from "@fa/ingest";
 import {
   DEFAULT_PARAMS, DEFAULT_PLAY_RATES, DEFAULT_USAGE, type Fitted, type ForecastParams, type PlayRates,
-  type InjuryPersistence, fitCalibration, fitPersistence, fitPlayRates, fitRankCurves, forecastPlayer, playProbability, positionPriors, rankPoints, tierOf, usageProjection, type PlayerWeekFact,
+  type InjuryPersistence, fitCalibration, fitIrReturn, fitPersistence, fitPlayRates, fitRankCurves, forecastPlayer, playProbability, positionPriors, rankPoints, tierOf, usageProjection, type PlayerWeekFact,
 } from "@fa/models";
 import type { FantasyPosition } from "@fa/players";
 import { scoreStatLine } from "@fa/scoring";
 import { type Loaded, POSITIONS, type SeasonData } from "./load";
+import { irSamples } from "./ir";
 import { persistenceSamples } from "./persistence";
 
 export interface ModelSpec {
@@ -370,6 +371,7 @@ export function fitForLive(data: Loaded, trainSeasons: number[], priorSeason: nu
   const curves = fitRankCurves(train.flatMap((s) => rankSamples(s, data)));
   const playRates = fitPlayRates(train.flatMap((s) => playSamples(s)));
   const persistence = fitPersistence(train.flatMap((s) => persistenceSamples(s)).filter((x) => x.tier === "start"));
+  persistence.ir = fitIrReturn(train.flatMap((s) => irSamples(s, data.seasons.get(s.season - 1))).filter((x) => x.tier === "start"));
   // Calibrate on the last training season with the model's own raw forecasts (as the backtest does).
   const calSeason = train[train.length - 1]!;
   const prevTrain = train.filter((s) => s.season < calSeason.season);
@@ -379,7 +381,7 @@ export function fitForLive(data: Loaded, trainSeasons: number[], priorSeason: nu
   const calibration = fitCalibration(raws.map((x) => ({ position: x.position, projected: x.rawIfPlays, actual: x.actual })));
   const priorData = data.seasons.get(priorSeason)!;
   return {
-    version: "nfl-forecast-v1.1",
+    version: "nfl-forecast-v1.2",
     fittedAt: new Date().toISOString().slice(0, 10),
     trainSeasons,
     priorSeason,

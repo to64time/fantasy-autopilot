@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IR_MINIMUM_WEEKS, PERSISTENCE_HORIZON, consecutiveMissed, defaultPersistence, fitPersistence, playProbabilityAhead } from "../src/persistence";
+import { IR_MINIMUM_WEEKS, PERSISTENCE_HORIZON, consecutiveMissed, defaultIrReturn, defaultPersistence, fitIrReturn, fitPersistence, irMissedBucket, irPlayProbabilityAhead, playProbabilityAhead } from "../src/persistence";
 import {
   applyCalibration,
   fitCalibration,
@@ -155,3 +155,49 @@ describe("injury persistence", () => {
     expect(consecutiveMissed(7, teamPlayed, played)).toBe(4);
   });
 });
+
+describe("IR return timing", () => {
+  const prior = defaultIrReturn();
+  const samples = [
+    ...Array.from({ length: 40 }, () => ({ missed: 1, designated: false, ahead: 5, played: true })),
+    ...Array.from({ length: 10 }, () => ({ missed: 0, designated: false, ahead: 5, played: false })),
+    ...Array.from({ length: 30 }, () => ({ missed: 7, designated: false, ahead: 5, played: false })),
+    ...Array.from({ length: 20 }, () => ({ missed: 2, designated: true, ahead: 2, played: true })),
+    { missed: 2, designated: true, ahead: 2, played: false },
+  ];
+  const ir = fitIrReturn(samples, { shrink: 10 });
+  it("buckets games already missed", () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 9].map(irMissedBucket)).toEqual(["0-1", "0-1", "2-3", "2-3", "4-5", "4-5", "6+", "6+"]);
+  });
+  it("fits each curve with shrinkage toward the prior and keeps the counts", () => {
+    expect(ir.counts["0-1"][4]).toBe(50);
+    expect(ir.byMissed["0-1"][4]).toBeCloseTo((40 + 10 * prior.byMissed["0-1"][4]!) / 60, 6);
+    expect(ir.byMissed["6+"][4]).toBeCloseTo((0 + 10 * prior.byMissed["6+"][4]!) / 40, 6);
+    expect(ir.designatedCounts[1]).toBe(21);
+    expect(ir.designated[1]).toBeCloseTo((20 + 10 * prior.designated[1]!) / 31, 6);
+    // Designated samples do not enter the missed buckets; everyone enters the pooled curve.
+    expect(ir.counts["2-3"][1]).toBe(0);
+    expect(ir.pooledCounts[1]).toBe(21);
+    expect(ir.pooledCounts[4]).toBe(80);
+    expect(ir.byMissed["4-5"][0]).toBeCloseTo(prior.byMissed["4-5"][0]!, 10);
+  });
+  it("answers by variant: the flag wins where it applies, else the missed bucket or the pooled curve", () => {
+    expect(irPlayProbabilityAhead(ir, { missed: 2, designated: true }, 2)).toBe(ir.designated[1]);
+    expect(irPlayProbabilityAhead(ir, { missed: 2, designated: false }, 2)).toBe(ir.byMissed["2-3"][1]);
+    expect(irPlayProbabilityAhead(ir, { missed: 7, designated: false }, 5)).toBe(ir.byMissed["6+"][4]);
+    expect(irPlayProbabilityAhead(ir, { missed: 7, designated: true }, 5, "missed")).toBe(ir.byMissed["6+"][4]);
+    expect(irPlayProbabilityAhead(ir, { missed: 7, designated: true }, 5, "pooled")).toBe(ir.pooled[4]);
+    expect(irPlayProbabilityAhead(ir, { missed: 7, designated: false }, 5, "pooled+designated")).toBe(ir.pooled[4]);
+    expect(irPlayProbabilityAhead(ir, { designated: false }, 1)).toBe(ir.byMissed["0-1"][0]);
+    expect(irPlayProbabilityAhead(ir, { missed: 1, designated: false }, PERSISTENCE_HORIZON + 3)).toBe(ir.byMissed["0-1"][PERSISTENCE_HORIZON - 1]);
+  });
+  it("routes an IR player through the fitted block when the fit has one, else through the old minimum-stay rule", () => {
+    const p = { ...fitPersistence([]), ir };
+    expect(playProbabilityAhead(p, "O", 2, { onIr: true, missed: 3 })).toBe(ir.byMissed["2-3"][1]);
+    expect(playProbabilityAhead(p, "O", 2, { onIr: true, missed: 3, designated: true })).toBe(ir.designated[1]);
+    const old = fitPersistence([]);
+    expect(playProbabilityAhead(old, "O", IR_MINIMUM_WEEKS, { onIr: true, missed: 3 })).toBe(0);
+    expect(playProbabilityAhead(old, "O", IR_MINIMUM_WEEKS + 1, { onIr: true })).toBe(old.afterIr);
+  });
+});
+

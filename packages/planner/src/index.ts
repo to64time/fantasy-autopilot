@@ -9,7 +9,7 @@ import { lateScratchSwaps, optimizeLineup, streamingDecision, type Candidate, ty
 import { type EcrRow, type GameStatus, type InjuryRow, type TeamGameView, injuriesByPlayer } from "@fa/ingest";
 import {
   DEFAULT_USAGE, type Distribution, type Fitted, IR_MINIMUM_WEEKS, type InjuryPersistence, type PlayRates, type PlayerWeekFact, type SimPlayer,
-  forecastPlayer, lineupTotal, playProbability, playProbabilityAhead, positionPriors, rankPoints, seedFromString, usageProjection, winProbability,
+  consecutiveMissed, forecastPlayer, lineupTotal, playProbability, playProbabilityAhead, positionPriors, rankPoints, seedFromString, usageProjection, winProbability,
 } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, normalizeName } from "@fa/players";
 import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment } from "@fa/rules";
@@ -24,8 +24,9 @@ export interface LiveFit extends Fitted {
   priors: ReturnType<typeof positionPriors>;
 }
 
-/** Yahoo roster statuses that mean injured reserve (the nflverse report does not list these players). */
+/** Yahoo roster statuses that mean injured reserve (the nflverse report does not list these players); "-R" = designated for return. */
 const IR_STATUS = /^(IR|IR-R|PUP|PUP-R|NFI|NFI-R)$/i;
+const IR_DESIGNATED = /-R$/i;
 
 export interface PlanInput {
   leagueId: string;
@@ -147,8 +148,9 @@ export function makeForecaster(input: PlanInput): Forecaster {
   /**
    * The forecast for any week. This week uses the injury report and the market lines. A later week
    * carries this week's status through the injury-persistence curves (Q / D / O: P(play) by weeks
-   * ahead, fitted on the startable tier; a player on IR gets 0 through the IR minimum, then the
-   * after-IR rate), else assumes the player is healthy; takes that week's game from the schedule
+   * ahead, fitted on the startable tier; a player on IR gets the fitted return curve for the games he
+   * has already missed in a row, counted from this season's box scores, and whether Yahoo shows him
+   * designated for return), else assumes the player is healthy; takes that week's game from the schedule
    * (none = bye, or an unknown week = treated as a game), and uses the market only where lines exist.
    */
   const forecastFor = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }, w: number): PlayerForecast => {
@@ -166,8 +168,12 @@ export function makeForecaster(input: PlanInput): Forecaster {
     const healthy = p.position === "DEF" ? 1 : playProbability(fit.playRates, p.position, ecr?.ecr, "");
     let pPlay = onBye ? 0 : p.position === "DEF" ? 1 : playProbability(fit.playRates, p.position, ecr?.ecr, status);
     if (!onBye && w > week && p.position !== "DEF" && fit.persistence) {
-      const onIr = IR_STATUS.test((p.status ?? "").trim());
-      const ahead = playProbabilityAhead(fit.persistence, reported, w - week, { onIr });
+      const yahooStatus = (p.status ?? "").trim();
+      const onIr = IR_STATUS.test(yahooStatus);
+      const missed = onIr && team
+        ? consecutiveMissed(week - 1, (v) => input.teamGames.has(`${season}|${v}|${team}`), new Map((byPlayerThis.get(p.id) ?? []).map((f) => [f.week, f.played])))
+        : 0;
+      const ahead = playProbabilityAhead(fit.persistence, reported, w - week, { onIr, missed, designated: IR_DESIGNATED.test(yahooStatus) });
       // The curves are the startable tier's; a deeper-ranked player keeps his tier's healthy-scratch risk on top.
       if (ahead !== undefined) pPlay = ahead * (healthy / fit.playRates.start[""]);
     }
@@ -224,7 +230,7 @@ export function restOfSeason(input: PlanInput, opts: { throughWeek?: number; ext
   for (const roster of input.rosters.values()) for (const p of roster) value(p);
   for (const p of opts.extra ?? []) value(p);
   const notes = [...fc.notes, input.fit.persistence
-    ? `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks carry a Q/D/O status through the fitted return curves, IR = 0 for ${IR_MINIMUM_WEEKS} weeks then ${input.fit.persistence.afterIr}; byes from the schedule, lines where posted).`
+    ? `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks carry a Q/D/O status through the fitted return curves, ${input.fit.persistence.ir ? "IR through the fitted return curve for games already missed and a designated-for-return tag" : `IR = 0 for ${IR_MINIMUM_WEEKS} weeks then ${input.fit.persistence.afterIr}`}; byes from the schedule, lines where posted).`
     : `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks healthy, byes from the schedule, lines where posted).`];
   return { weeks, players, notes };
 }

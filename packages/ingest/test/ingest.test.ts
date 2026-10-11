@@ -10,6 +10,8 @@ import {
   oddsApiUrl,
   parseCsv,
   parseEcrHistoryWeekly,
+  parseWeeklyRosters,
+  reserveKind,
   parseExpectedPoints,
   parseGames,
   parseInjuries,
@@ -63,6 +65,30 @@ describe("injuries", () => {
     const m = injuriesByPlayer(rows, 2026, 4);
     expect(m.size).toBe(new Set(rows.map((r) => r.gsisId)).size);
     expect(injuriesByPlayer(rows, 2026, 3).size).toBe(0);
+  });
+});
+
+describe("weekly roster status", () => {
+  const csv = [
+    "season,team,position,status,full_name,gsis_id,week,game_type,status_description_abbr",
+    "2024,SF,RB,RES,Christian McCaffrey,00-0033280,6,REG,R01",
+    "2024,CAR,WR,RES,Adam Thielen,00-0030035,8,REG,R48",
+    "2024,CLE,RB,RES,Nick Chubb,00-0034816,2,REG,R04",
+    "2024,CAR,RB,RES,Jonathon Brooks,00-0039893,2,REG,R05",
+    "2024,NO,WR,RES,Someone Suspended,00-0000001,2,REG,R40",
+    "2024,SF,RB,ACT,Christian McCaffrey,00-0033280,10,REG,A01",
+    "2024,SF,RB,ACT,Christian McCaffrey,00-0033280,19,WC,A01",
+    "2024,SF,RB,ACT,,,19,WC,A01",
+  ].join("\n");
+  const rows = parseWeeklyRosters(parseCsv(csv));
+  it("keeps one status row per player-week with the league's code", () => {
+    expect(rows).toHaveLength(7);
+    expect(rows[0]).toMatchObject({ season: 2024, week: 6, gsisId: "00-0033280", team: "SF", position: "RB", status: "RES", code: "R01", gameType: "REG" });
+    expect(rows[6]).toMatchObject({ week: 19, gameType: "WC" });
+  });
+  it("names the reserve list a row is on, and nothing for active, suspended or unknown rows", () => {
+    expect(rows.map(reserveKind)).toEqual(["ir", "ir-return", "pup", "nfi", undefined, undefined, undefined]);
+    expect(reserveKind({ status: "RES", code: "" })).toBeUndefined();
   });
 });
 

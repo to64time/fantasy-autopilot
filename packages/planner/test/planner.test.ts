@@ -328,9 +328,21 @@ describe("injury persistence in the rest-of-season forecast", () => {
     expect(wilson.weekly[1]).toBeLessThan(healthy.weekly[1]! * 0.7);
     expect(wilson.weekly[6]).toBeLessThan(healthy.weekly[6]!);
     expect(wilson.weekly[6]).toBeGreaterThan(wilson.weekly[1]!);
-    const onIr = restOfSeason({ ...base, now, rosters: new Map([[6, mine.map((p) => (p.id === "wr2" ? { ...p, status: "IR", slot: "IR" } : p))], [4, theirs]]) }).players.get("wr2")!;
-    expect(onIr.weekly.slice(0, 5)).toEqual([0, 0, 0, 0, 0]);
-    expect(onIr.weekly[5]).toBeCloseTo(healthy.weekly[5]! * fit.persistence!.afterIr / fit.playRates.start[""], 6);
     expect(ros.notes.some((n) => /return curves/.test(n))).toBe(true);
+  });
+  it("gives an IR player the fitted return curve for the games he has missed, and the designated-for-return curve on an IR-R tag", () => {
+    const ir = fit.persistence!.ir!;
+    const scale = 1 / fit.playRates.start[""];
+    const healthy = restOfSeason({ ...base, now, rosters: new Map([[6, mine.map((p) => (p.id === "wr2" ? { ...p, status: undefined } : p))], [4, theirs]]) }).players.get("wr2")!;
+    const withStatus = (status: string) => restOfSeason({ ...base, now, rosters: new Map([[6, mine.map((p) => (p.id === "wr2" ? { ...p, status, slot: "IR" } : p))], [4, theirs]]) }).players.get("wr2")!;
+    // No box scores and no earlier games in the test schedule: zero games missed so far -> the "0-1" curve.
+    const onIr = withStatus("IR");
+    expect(onIr.weekly[0]).toBe(0);
+    for (let k = 1; k <= 6; k++) expect(onIr.weekly[k]).toBeCloseTo(healthy.weekly[k]! * ir.byMissed["0-1"][k - 1]! * scale, 6);
+    expect(onIr.weekly[1]).toBeLessThan(onIr.weekly[5]!);
+    const designated = withStatus("IR-R");
+    for (let k = 1; k <= 3; k++) expect(designated.weekly[k]).toBeCloseTo(healthy.weekly[k]! * ir.designated[k - 1]! * scale, 6);
+    expect(designated.weekly[1]).toBeGreaterThan(onIr.weekly[1]!);
+    expect(restOfSeason({ ...base, now }).notes.some((n) => /IR through the fitted return curve/.test(n))).toBe(true);
   });
 });

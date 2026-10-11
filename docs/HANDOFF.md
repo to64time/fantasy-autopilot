@@ -4,6 +4,38 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2l — Sunday Oct 11, 2026 — IR return timing deep dive, forecast v1.2
+- Cloud session, Kyle: "ok lets keep building" (the first message was a status report pasted into another repo's
+  checkout; fantasy-autopilot was attached and all work happened in its clone; the other repo was not changed).
+  Sleeper is still blocked from the container (`api.sleeper.app` CONNECT 403), so the queue's cloud-doable item was
+  model round 2 item 6: replace the 0.5 after-IR assumption with nflverse weekly roster status.
+- Data: the raw downloads in CLAUDE.md → `packages/backtest` (now with `roster_weekly_<season>.csv` and seasons through
+  2025). The DynastyProcess parquet is a real file in the repo clone (`GIT_LFS_SKIP_SMUDGE=1 git clone`; the
+  `media.githubusercontent.com` URL is refused by the proxy); it also holds the 2025 weekly scrapes, written out as
+  `fp_ecr_weekly_2025.csv`, and the loader now reads every `fp_ecr_weekly_*.csv`. `pnpm backtest` and
+  `pnpm backtest:injuries` reproduce `latest.json` / `injuries.json` byte for byte on the fresh download.
+- Study (`pnpm backtest:ir`, `docs/backtest/ir.json` + `ir-holdout-2023.json`, `ir-holdout-2025.json`, `ir-deep.json`;
+  hypotheses committed before the run, write-up in `docs/MODEL.md` → "IR return timing"): P(play k weeks ahead | on a
+  reserve list R01/R48/R04/R05 now), startable tier (rank from 4 weeks before the stint, or the end of the previous
+  season for a week-1 PUP/NFI stint), dimensions = games already missed in a row (box scores, countable live) and
+  designated for return (R48 = Yahoo `IR-R`). The live rule scored Brier 0.172 on 2024; the shipped curve 0.153 (2023:
+  0.195 → 0.148; 2025: 0.161 → 0.129). A player 6+ games into a stint plays under 0.25 at every horizon; a fresh stint
+  climbs to 0.5 by 8 weeks; designated players are back at 0.64 by 3 weeks (31 training samples: thin).
+- **Deviation stated in MODEL.md:** the pre-registered rule said to drop the games-missed split if it did not beat
+  pooling on 2024, and on 2024 it tied (0.004 the other way); it ships because the 2023 and 2025 holdouts favour it
+  clearly. `IrVariant` keeps the pooled-with-flag alternative one argument away.
+- Shipped as forecast **v1.2**: `@fa/ingest` `parseWeeklyRosters` / `reserveKind`; `@fa/models` `IrReturn`,
+  `fitIrReturn`, `irPlayProbabilityAhead`, `playProbabilityAhead(..., { onIr, missed, designated })`; `@fa/backtest`
+  `irSamples` / `evaluateIr` / `describeIr`, `fitForLive` adds `persistence.ir`; `pnpm model:fit` regenerated
+  `fixtures/models/nfl-v1.json` (only `version` and the new `persistence.ir` block changed). The planner's `forecastFor`
+  counts the games an IR player has missed from this season's facts and reads the `-R` tag from his Yahoo status; the
+  rest-of-season note says so. This week's forecast, the lineup and the waiver alerts are unchanged. 7 new tests:
+  216 total, 6 real-page suites still skipped, `pnpm check` green.
+- Next steps: machine list unchanged (SETUP §1-4, `login`, `read --week 6`, six page captures, trade lists into
+  `leagues.json`, league settings check); Sleeper once `api.sleeper.app` is allowed (Session 2j note); model round 2
+  items 7-9 in MODEL.md (injury type as a curve dimension; the season's end in the IR curves; a fuller
+  designated-for-return source).
+
 ## Session 2k — Sunday Oct 11, 2026 (early) — injury persistence deep dive, forecast v1.1
 - Same cloud session as 2j, Kyle: "keep building". The queue's cloud-doable item was the injury-persistence deep dive;
   nflverse release assets turned out reachable from the container, so the raw data was downloaded (list now in

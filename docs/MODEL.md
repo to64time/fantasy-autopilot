@@ -227,3 +227,84 @@ I5. The fitted rule (missed bucket × designated × weeks ahead) beats the live 
 Promotion rule: the candidate ships into the rest-of-season forecast only if it beats the live rule on the overall
 2024 Brier and is not worse at horizons 1-4 (where the live rule's zeros are hard to beat). If I3 fails the shipped
 curve is pooled by weeks ahead; if I4 fails the flag is dropped. This week's forecast is unaffected either way.
+
+### Results (`docs/backtest/ir.json`; second and third holdouts in `ir-holdout-2023.json`, `ir-holdout-2025.json`)
+Codes checked against the data first: R04 rows are Nick Chubb, Jonathan Taylor, Kyler Murray (PUP), R05 Cam Akers,
+Jameson Williams, Jonathon Brooks (NFI), R48 Adam Thielen and Brandin Cooks in the weeks before they were activated
+(designated for return); R40 is suspensions and R27 personal absences, both left out. nflverse does not record every
+designation: Christian McCaffrey's 2024 return shows R01 straight to ACT, so the designated samples are a subset of the
+real ones and the not-designated curves include some players who were in fact designated.
+
+Startable tier, Brier of P(play), 2024 held out (fit 2021-2023, 2,744 training samples, 1,098 test, 22 designated):
+
+| Model | Overall | Designated | Not designated | 1 wk | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| live v1.1 (0 for 4 weeks, then 0.5) | 0.172 | 0.466 | 0.166 | 0.050 | 0.095 | 0.158 | 0.229 | 0.250 | 0.250 | 0.250 | 0.250 |
+| pooled (weeks ahead only) | 0.153 | 0.354 | 0.148 | 0.047 | 0.087 | 0.137 | 0.183 | 0.212 | 0.224 | 0.231 | 0.244 |
+| games missed × weeks ahead | 0.159 | 0.487 | 0.152 | 0.046 | 0.082 | 0.139 | 0.194 | 0.233 | 0.244 | 0.242 | 0.248 |
+| **games missed × designated × weeks ahead (ships)** | **0.153** | 0.227 | 0.152 | 0.044 | 0.073 | 0.132 | 0.183 | 0.220 | 0.242 | 0.247 | 0.248 |
+| pooled × designated | 0.150 | 0.227 | 0.148 | 0.046 | 0.081 | 0.133 | 0.177 | 0.207 | 0.226 | 0.235 | 0.244 |
+
+The same on the two other seasons the data allows (the 2025 history was in the DynastyProcess file; its ranks are now
+`fp_ecr_weekly_2025.csv`), overall / not designated:
+
+| Holdout | live | pooled | missed | missed × designated | pooled × designated | designated n |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2023 (fit 2021-2022) | 0.195 / 0.188 | 0.172 / 0.166 | 0.157 / 0.146 | **0.148** / 0.146 | 0.168 / 0.166 | 41 |
+| 2024 (fit 2021-2023) | 0.172 / 0.166 | 0.153 / 0.148 | 0.159 / 0.152 | 0.153 / 0.152 | **0.150** / 0.148 | 22 |
+| 2025 (fit 2021-2024) | 0.161 / 0.137 | 0.140 / 0.122 | 0.135 / 0.109 | **0.129** / 0.109 | 0.140 / 0.122 | 167 |
+
+Empirical P(play) in 2024 by games already missed (not designated), weeks ahead 1..8, n in brackets:
+missed 0-1: 0.00 (60) 0.00 (53) 0.12 (50) 0.24 (42) 0.32 (38) 0.29 (38) 0.31 (35) 0.41 (32);
+missed 2-3: 0.12 (57) 0.22 (50) 0.26 (42) 0.25 (44) 0.27 (41) 0.40 (35) 0.47 (32) 0.55 (29);
+missed 4-5: 0.04 (27) 0.03 (30) 0.03 (30) 0.17 (24) 0.30 (20) 0.35 (17) 0.35 (17) 0.33 (15);
+missed 6+: 0.00 (50) 0.05 (41) 0.15 (33) 0.18 (28) 0.23 (22) 0.22 (18) 0.21 (14) 0.25 (12);
+designated: 0.29 (7) 0.60 (5) 0.67 (3) 1.00 (2) 1.00 (2) 0.50 (2) 0.00 (1). In 2025 (167 designated samples) the
+designated rate is 0.24, 0.36, 0.44, 0.52, 0.50 at 1-5 weeks ahead.
+
+Fitted curves that ship (fit 2021-2024, shrunk toward the prior with 10 pseudo-observations), P(play) 1..8 weeks ahead:
+
+| Who | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| missed 0-1 (n 215..118) | 0.00 | 0.02 | 0.11 | 0.28 | 0.39 | 0.42 | 0.46 | 0.50 |
+| missed 2-3 (n 202..98) | 0.10 | 0.24 | 0.35 | 0.39 | 0.42 | 0.48 | 0.47 | 0.48 |
+| missed 4-5 (n 98..43) | 0.08 | 0.11 | 0.15 | 0.22 | 0.28 | 0.21 | 0.22 | 0.21 |
+| missed 6+ (n 161..28) | 0.01 | 0.05 | 0.09 | 0.10 | 0.11 | 0.11 | 0.12 | 0.18 |
+| designated for return (n 31..7) | 0.39 | 0.54 | 0.64 | 0.71 | 0.72 | 0.75 | 0.70 | 0.76 |
+
+- **I1 confirmed.** A player in his first reserve week (missed 0-1) plays 0% of the time 1-2 weeks ahead and 11-12% at
+  3 (placements that predate the roster snapshot); the climb starts at 4 weeks ahead.
+- **I2 confirmed.** Pooled over everyone on reserve, P(play) 5-8 weeks ahead is 0.35-0.42 fitted and 0.28-0.38 in
+  2024: the 0.5 was too high, and worse, it was flat where the truth rises with time.
+- **I3 confirmed on two of three seasons, not on the pre-registered one.** The long stint is the clearest signal in the
+  data: a player 6+ games in who is still on reserve plays under 0.25 at every horizon (fitted 0.01-0.18). The 1-3
+  games cohort climbs to 0.4-0.5. But in 2024 the split ties the pooled curve (0.152 vs 0.148 not designated: that
+  season's week-1 PUP cohort, Chubb among them, came back more than the fit expected), while in 2023 (0.146 vs 0.166)
+  and 2025 (0.109 vs 0.122) it wins clearly.
+- **I4 confirmed, on thin samples.** A designated player's fitted return is 0.64 by 3 weeks ahead (over 70% was the
+  hypothesis: 0.64-0.71 at 3-4). The flag beats every model without it on the designated subset in 2023 and 2024 and
+  ties the pooled curve in 2025, where the fitted curve runs above the season's actual 0.24-0.52.
+- **I5 confirmed.** The shipped rule beats the live one overall on all three holdouts and at every horizon from 5 on
+  (2024: 0.220-0.248 vs 0.250; 1-4 weeks: 0.044-0.183 vs 0.050-0.229).
+- Deep tier (`--tier deep`, 3,289 test samples): every fitted variant scores 0.097-0.099 against the live rule's 0.143;
+  the dimensions add nothing there, and the curves are applied to a deep player scaled by his tier's healthy rate.
+
+### Decision
+Forecast **v1.2** = v1.1 + the IR return curves in the rest-of-season forecast (`fit.persistence.ir`,
+`irPlayProbabilityAhead`): a player whose Yahoo status is IR / PUP / NFI gets the designated-for-return curve when the
+tag ends in `-R`, else the curve for the games he has already missed in a row, counted from this season's box scores
+(`consecutiveMissed`). The 0.5 assumption is gone. This week's forecast, the lineup and the waiver alerts are unchanged.
+**Deviation from the pre-registered rule, stated plainly:** the rule said to drop the games-missed split if it did not
+beat pooling on 2024, and on 2024 alone it did not (a 0.004 tie the other way). It ships because the two other
+holdouts, one before and one after, favour it by 0.013-0.020 and the long-stint curve is the part a trade or a playoff
+projection most needs right. The pooled-with-flag variant is one argument away (`IrVariant`) if a later season says
+otherwise. Known thinness: 31 designated training samples (nflverse under-records the designation), no NFI player in the
+startable tier ever returned in the data (15 samples), and the 2024 week-1 PUP cohort is the one place the fit was
+clearly too low.
+
+### Round 2 backlog update
+7. Injury type (`report_primary_injury`) as a dimension of the Q/D/O return curves (unchanged).
+8. The fit's own calendar: the IR curves say nothing about the playoffs and the season's end; a player placed on
+   reserve in week 12 has at most 6 horizons, and the late-season samples are the thinnest.
+9. The designated-for-return curve from a fuller source (the NFL transaction wire records every designation; nflverse
+   rosters miss some): would firm up the thinnest curve that ships.

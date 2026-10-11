@@ -3,6 +3,7 @@ export * from "./csv";
 export * from "./sources";
 export * from "./schedule";
 export * from "./injuries";
+export * from "./rosters";
 export * from "./usage";
 export * from "./fantasypros";
 export * from "./sleeper";
