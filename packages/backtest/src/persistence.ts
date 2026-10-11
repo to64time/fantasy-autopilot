@@ -6,7 +6,7 @@
  * ("this week's play rate forever").
  */
 import { injuriesByPlayer, type GameStatus } from "@fa/ingest";
-import { AHEAD_STATUSES, type AheadStatus, type InjuryPersistence, PERSISTENCE_HORIZON, type PersistenceSample, type Tier, consecutiveMissed, fitPersistence, playProbabilityAhead, tierOf } from "@fa/models";
+import { AHEAD_STATUSES, type AheadStatus, INJURY_GROUPS, type InjuryGroup, type InjuryPersistence, PERSISTENCE_HORIZON, type PersistenceSample, type Tier, consecutiveMissed, fitPersistence, injuryGroup, playProbabilityAhead, tierOf } from "@fa/models";
 import type { FantasyPosition } from "@fa/players";
 import type { Loaded, SeasonData } from "./load";
 
@@ -76,7 +76,7 @@ export function persistenceSamples(s: SeasonData): PersistenceSampleRow[] {
       const missed = consecutiveMissed(w - 1, teamPlayed, playedByWeek);
       for (let k = 1; k <= PERSISTENCE_HORIZON && w + k <= last; k++) {
         if (!teamPlayed(w + k)) continue;
-        out.push({ season: s.season, week: w, id, position: row.position, tier, status: row.status as AheadStatus, missed, ahead: k, played: !!playedByWeek.get(w + k) });
+        out.push({ season: s.season, week: w, id, position: row.position, tier, status: row.status as AheadStatus, missed, injury: row.injury, ahead: k, played: !!playedByWeek.get(w + k) });
       }
     }
   }
@@ -96,6 +96,8 @@ export interface PersistenceReport {
   empirical: Record<AheadStatus, Record<string, { rate: number[]; n: number[] }>>;
   /** The missed-games variant that was tested: status -> missed bucket -> curve. */
   splitVariant: Record<AheadStatus, Record<string, number[]>>;
+  /** The injury-type variant: fitted curves and the test seasons' empirical rates by status and group. */
+  injury: { fitted: NonNullable<InjuryPersistence["byInjury"]>; counts: NonNullable<InjuryPersistence["injuryCounts"]>; empirical: Record<AheadStatus, Record<InjuryGroup, { rate: number[]; n: number[] }>>; brierByGroup: Record<InjuryGroup, { pooled: number; grouped: number; n: number }> };
   notes: string[];
 }
 
@@ -126,6 +128,7 @@ export function evaluatePersistence(data: Loaded, trainSeasons: number[], testSe
   const train = trainSeasons.flatMap((s) => persistenceSamples(data.seasons.get(s)!)).filter((s) => s.tier === tier);
   const test = testSeasons.flatMap((s) => persistenceSamples(data.seasons.get(s)!)).filter((s) => s.tier === tier);
   const fitted = fitPersistence(train);
+  const grouped = fitPersistence(train, { byInjury: true });
   const split = {} as Record<AheadStatus, Record<string, InjuryPersistence>>;
   for (const st of AHEAD_STATUSES) {
     split[st] = {};
@@ -136,6 +139,7 @@ export function evaluatePersistence(data: Loaded, trainSeasons: number[], testSe
     naive: (s) => playRates[s.status],
     "status+ahead": (s) => playProbabilityAhead(fitted, s.status, s.ahead)!,
     "status+missed+ahead": (s) => playProbabilityAhead(split[s.status][missedBucket(s.missed)]!, s.status, s.ahead)!,
+    "status+injury+ahead": (s) => playProbabilityAhead(grouped, s.status, s.ahead, { injury: s.injury })!,
   };
   const brier: PersistenceReport["brier"] = {};
   for (const [name, f] of Object.entries(models)) brier[name] = brierOf(test, f);
@@ -157,12 +161,31 @@ export function evaluatePersistence(data: Loaded, trainSeasons: number[], testSe
     `Samples: ${tier}-tier players (best consensus rank over the week and the ${RANK_LOOKBACK} before it) on the final report with a Q/D/O status, one per week ahead (1-${PERSISTENCE_HORIZON}) where the team plays; cut players count as not playing.`,
     "Brier = mean squared error of P(play); 0 is perfect, a constant 0.5 scores 0.25.",
   ];
+  const injuryEmpirical = {} as PersistenceReport["injury"]["empirical"];
+  for (const st of AHEAD_STATUSES) {
+    injuryEmpirical[st] = {} as Record<InjuryGroup, { rate: number[]; n: number[] }>;
+    for (const g of INJURY_GROUPS) {
+      const rate: number[] = [];
+      const n: number[] = [];
+      for (let k = 1; k <= PERSISTENCE_HORIZON; k++) {
+        const rows = test.filter((s) => s.status === st && injuryGroup(s.injury) === g && s.ahead === k);
+        n.push(rows.length);
+        rate.push(rows.length ? rows.filter((r) => r.played).length / rows.length : NaN);
+      }
+      injuryEmpirical[st][g] = { rate, n };
+    }
+  }
+  const brierByGroup = {} as PersistenceReport["injury"]["brierByGroup"];
+  for (const g of INJURY_GROUPS) {
+    const rows = test.filter((s) => injuryGroup(s.injury) === g);
+    brierByGroup[g] = { pooled: brierOf(rows, models["status+ahead"]!).overall, grouped: brierOf(rows, models["status+injury+ahead"]!).overall, n: rows.length };
+  }
   const splitVariant = {} as PersistenceReport["splitVariant"];
   for (const st of AHEAD_STATUSES) {
     splitVariant[st] = {};
     for (const b of MISSED_BUCKETS) splitVariant[st][b] = split[st][b]!.rates[st];
   }
-  return { trainSeasons, testSeasons, tier, samples: { train: train.length, test: test.length }, fitted, brier, empirical, splitVariant, notes };
+  return { trainSeasons, testSeasons, tier, samples: { train: train.length, test: test.length }, fitted, brier, empirical, splitVariant, injury: { fitted: grouped.byInjury!, counts: grouped.injuryCounts!, empirical: injuryEmpirical, brierByGroup }, notes };
 }
 
 export function describePersistence(r: PersistenceReport): string {
@@ -184,6 +207,18 @@ export function describePersistence(r: PersistenceReport): string {
   for (const st of AHEAD_STATUSES) lines.push(`  ${st}  ${r.fitted.rates[st].map((x, i) => `${x.toFixed(2)}(${r.fitted.counts[st][i]})`).join(" ")}`);
   lines.push("Split variant, status × missed × weeks ahead (tested, not shipped):");
   for (const st of AHEAD_STATUSES) for (const b of MISSED_BUCKETS) lines.push(`  ${st} missed ${b.padEnd(4)} ${r.splitVariant[st][b]!.map((x) => x.toFixed(2)).join(" ")}`);
+  lines.push("Injury-type variant: Brier on the test seasons by group (pooled status curve vs grouped), n in brackets:");
+  for (const g of INJURY_GROUPS) {
+    const b = r.injury.brierByGroup[g];
+    lines.push(`  ${g.padEnd(12)} pooled ${f(b.pooled)}  grouped ${f(b.grouped)}  (${b.n})`);
+  }
+  lines.push("Empirical P(play) on the test seasons by status × group (n in brackets):");
+  for (const st of AHEAD_STATUSES) for (const g of INJURY_GROUPS) {
+    const e = r.injury.empirical[st][g];
+    lines.push(`  ${st} ${g.padEnd(12)} ${e.rate.map((x, i) => `${Number.isFinite(x) ? x.toFixed(2) : " -  "}(${e.n[i]})`).join(" ")}`);
+  }
+  lines.push("Fitted group curves (shrunk toward the status curve; n in brackets):");
+  for (const st of AHEAD_STATUSES) for (const g of INJURY_GROUPS) lines.push(`  ${st} ${g.padEnd(12)} ${r.injury.fitted[st][g].map((x, i) => `${x.toFixed(2)}(${r.injury.counts[st][g][i]})`).join(" ")}`);
   return lines.join("\n");
 }
 

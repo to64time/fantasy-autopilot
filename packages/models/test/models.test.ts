@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IR_MINIMUM_WEEKS, PERSISTENCE_HORIZON, consecutiveMissed, defaultIrReturn, defaultPersistence, fitIrReturn, fitPersistence, irMissedBucket, irPlayProbabilityAhead, playProbabilityAhead } from "../src/persistence";
+import { IR_MINIMUM_WEEKS, PERSISTENCE_HORIZON, consecutiveMissed, defaultIrReturn, defaultPersistence, fitIrReturn, fitPersistence, injuryGroup, irMissedBucket, irPlayProbabilityAhead, playProbabilityAhead } from "../src/persistence";
 import {
   applyCalibration,
   fitCalibration,
@@ -198,6 +198,35 @@ describe("IR return timing", () => {
     const old = fitPersistence([]);
     expect(playProbabilityAhead(old, "O", IR_MINIMUM_WEEKS, { onIr: true, missed: 3 })).toBe(0);
     expect(playProbabilityAhead(old, "O", IR_MINIMUM_WEEKS + 1, { onIr: true })).toBe(old.afterIr);
+  });
+});
+
+describe("injury groups (studied, not shipped)", () => {
+  it("groups the report's primary injury by keyword, side prefixes included, and everything else as other", () => {
+    expect(["Hamstring", "right groin", "Calf", "Knee", "left knee", "Ankle", "toe", "Achilles", "Concussion", "Shoulder", "ribs", "Illness", "Not Injury Related - Personal Matter", "Kidney", undefined, ""].map(injuryGroup))
+      .toEqual(["soft-tissue", "soft-tissue", "soft-tissue", "knee", "knee", "ankle-foot", "ankle-foot", "ankle-foot", "concussion", "upper-body", "upper-body", "not-injury", "not-injury", "other", "other", "other"]);
+  });
+  it("fits a curve per group shrunk toward the status curve, only when asked", () => {
+    const samples = [
+      ...Array.from({ length: 60 }, () => ({ status: "O" as const, ahead: 1, played: false, injury: "Knee" })),
+      ...Array.from({ length: 40 }, () => ({ status: "O" as const, ahead: 1, played: true, injury: "Concussion" })),
+    ];
+    expect(fitPersistence(samples).byInjury).toBeUndefined();
+    const p = fitPersistence(samples, { shrink: 10, byInjury: true });
+    const status = p.rates.O[0]!;
+    expect(p.injuryCounts!.O.knee[0]).toBe(60);
+    expect(p.byInjury!.O.knee[0]).toBeCloseTo((0 + 10 * status) / 70, 6);
+    expect(p.byInjury!.O.concussion[0]).toBeCloseTo((40 + 10 * status) / 50, 6);
+    expect(p.byInjury!.O["soft-tissue"][0]).toBeCloseTo(status, 10);
+    expect(p.byInjury!.Q.knee[3]).toBeCloseTo(p.rates.Q[3]!, 10);
+  });
+  it("routes through the group curve only when the fit carries one", () => {
+    const samples = Array.from({ length: 40 }, () => ({ status: "O" as const, ahead: 2, played: true, injury: "Concussion" }));
+    const grouped = fitPersistence(samples, { byInjury: true });
+    expect(playProbabilityAhead(grouped, "O", 2, { injury: "concussion" })).toBe(grouped.byInjury!.O.concussion[1]);
+    expect(playProbabilityAhead(grouped, "O", 2, { injury: "hamstring" })).toBe(grouped.byInjury!.O["soft-tissue"][1]);
+    const plain = fitPersistence(samples);
+    expect(playProbabilityAhead(plain, "O", 2, { injury: "concussion" })).toBe(plain.rates.O[1]);
   });
 });
 

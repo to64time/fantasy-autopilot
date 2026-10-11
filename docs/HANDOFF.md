@@ -31,10 +31,16 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   counts the games an IR player has missed from this season's facts and reads the `-R` tag from his Yahoo status; the
   rest-of-season note says so. This week's forecast, the lineup and the waiver alerts are unchanged. 7 new tests:
   216 total, 6 real-page suites still skipped, `pnpm check` green.
+- Second study, same session ("ok lets do it"; Sleeper still blocked): round 2 item 7, injury type as a dimension of
+  the Q/D/O return curves (`docs/MODEL.md` → "Injury type in the return curves", hypotheses committed first). Seven
+  groups from the report's primary injury, each curve shrunk toward its status curve. **Did not pass the gate**: 2024
+  Brier 0.177 vs 0.173 pooled (O 0.221 vs 0.214), 2023 a tie, 2025 better by 0.002. Nothing ships; `injuryGroup` and
+  `fitPersistence(..., { byInjury: true })` stay in `@fa/models` for the study, `pnpm backtest:injuries` reports the
+  variant by group, the fixture is unchanged. 3 new tests: 219 total.
 - Next steps: machine list unchanged (SETUP §1-4, `login`, `read --week 6`, six page captures, trade lists into
   `leagues.json`, league settings check); Sleeper once `api.sleeper.app` is allowed (Session 2j note); model round 2
-  items 7-9 in MODEL.md (injury type as a curve dimension; the season's end in the IR curves; a fuller
-  designated-for-return source).
+  items 8-9 in MODEL.md (the season's end in the IR curves; a fuller designated-for-return source), and item 7 again
+  with two more seasons.
 
 ## Session 2k — Sunday Oct 11, 2026 (early) — injury persistence deep dive, forecast v1.1
 - Same cloud session as 2j, Kyle: "keep building". The queue's cloud-doable item was the injury-persistence deep dive;

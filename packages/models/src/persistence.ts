@@ -18,6 +18,23 @@ export const PERSISTENCE_HORIZON = 8;
 /** Games a player on injured reserve must sit out (NFL rule); the forecast gives him 0 for those weeks. */
 export const IR_MINIMUM_WEEKS = 4;
 
+/** Injury groups for the return curves (docs/MODEL.md → "Injury type"); "other" is everything else and a missing field. */
+export type InjuryGroup = "soft-tissue" | "knee" | "ankle-foot" | "concussion" | "upper-body" | "not-injury" | "other";
+export const INJURY_GROUPS: readonly InjuryGroup[] = ["soft-tissue", "knee", "ankle-foot", "concussion", "upper-body", "not-injury", "other"];
+const GROUP_WORDS: [InjuryGroup, RegExp][] = [
+  ["concussion", /concussion/],
+  ["not-injury", /illness|not injury|personal|resting|coach|covid/],
+  ["soft-tissue", /hamstring|groin|calf|quad|thigh|oblique|pectoral/],
+  ["knee", /knee|acl|mcl/],
+  ["ankle-foot", /ankle|foot|toe|heel|achilles|shin|plantar/],
+  ["upper-body", /shoulder|rib|chest|back|neck|abdom|core|wrist|hand|thumb|finger|forearm|elbow|biceps|triceps|clavicle|collarbone/],
+];
+export function injuryGroup(text: string | undefined): InjuryGroup {
+  const t = (text ?? "").toLowerCase();
+  for (const [g, re] of GROUP_WORDS) if (re.test(t)) return g;
+  return "other";
+}
+
 export interface InjuryPersistence {
   /** status -> [P(play 1 week ahead), P(play 2 ahead), ...]. */
   rates: Record<AheadStatus, number[]>;
@@ -29,6 +46,9 @@ export interface InjuryPersistence {
   afterIr: number;
   /** Return curves for a player on injured reserve now, fitted on the weekly roster status (v1.2). */
   ir?: IrReturn;
+  /** status -> injury group -> curve, each shrunk toward the status curve (v1.3; absent in earlier fits). */
+  byInjury?: Record<AheadStatus, Record<InjuryGroup, number[]>>;
+  injuryCounts?: Record<AheadStatus, Record<InjuryGroup, number[]>>;
 }
 
 /** Games already missed in a row when the player is on reserve now: the bucket the return curve is fitted by. */
@@ -143,42 +163,64 @@ export interface PersistenceSample {
   /** Weeks ahead, 1-based. */
   ahead: number;
   played: boolean;
+  /** The report's primary injury, when known; grouped by `injuryGroup` for the by-injury curves. */
+  injury?: string;
 }
 
-/** Empirical P(play | status, weeks ahead), shrunk toward the prior with `shrink` pseudo-observations. */
-export function fitPersistence(samples: Iterable<PersistenceSample>, opts: { shrink?: number } = {}): InjuryPersistence {
+/**
+ * Empirical P(play | status, weeks ahead), shrunk toward the prior with `shrink` pseudo-observations.
+ * With `byInjury`, also one curve per injury group and status, shrunk toward that status's fitted
+ * curve (a thin group stays at the pooled curve).
+ */
+export function fitPersistence(samples: Iterable<PersistenceSample>, opts: { shrink?: number; byInjury?: boolean } = {}): InjuryPersistence {
   const prior = defaultPersistence();
   const shrink = opts.shrink ?? prior.shrink;
   const n = new Map<string, number>();
   const k = new Map<string, number>();
+  const add = (key: string, played: boolean) => {
+    n.set(key, (n.get(key) ?? 0) + 1);
+    if (played) k.set(key, (k.get(key) ?? 0) + 1);
+  };
   for (const s of samples) {
     if (s.ahead < 1 || s.ahead > PERSISTENCE_HORIZON) continue;
-    const key = `${s.status}|${s.ahead}`;
-    n.set(key, (n.get(key) ?? 0) + 1);
-    if (s.played) k.set(key, (k.get(key) ?? 0) + 1);
+    add(`${s.status}|${s.ahead}`, s.played);
+    if (opts.byInjury) add(`${s.status}|${injuryGroup(s.injury)}|${s.ahead}`, s.played);
   }
   const out: InjuryPersistence = { rates: {} as InjuryPersistence["rates"], counts: {} as InjuryPersistence["counts"], shrink, afterIr: prior.afterIr };
   for (const s of AHEAD_STATUSES) {
     out.rates[s] = prior.rates[s].map((p, i) => ((k.get(`${s}|${i + 1}`) ?? 0) + shrink * p) / ((n.get(`${s}|${i + 1}`) ?? 0) + shrink));
     out.counts[s] = prior.rates[s].map((_, i) => n.get(`${s}|${i + 1}`) ?? 0);
   }
+  if (opts.byInjury) {
+    out.byInjury = {} as NonNullable<InjuryPersistence["byInjury"]>;
+    out.injuryCounts = {} as NonNullable<InjuryPersistence["injuryCounts"]>;
+    for (const s of AHEAD_STATUSES) {
+      out.byInjury[s] = {} as Record<InjuryGroup, number[]>;
+      out.injuryCounts[s] = {} as Record<InjuryGroup, number[]>;
+      for (const g of INJURY_GROUPS) {
+        out.byInjury[s][g] = out.rates[s].map((p, i) => ((k.get(`${s}|${g}|${i + 1}`) ?? 0) + shrink * p) / ((n.get(`${s}|${g}|${i + 1}`) ?? 0) + shrink));
+        out.injuryCounts[s][g] = out.rates[s].map((_, i) => n.get(`${s}|${g}|${i + 1}`) ?? 0);
+      }
+    }
+  }
   return out;
 }
 
 /**
  * P(play `ahead` weeks from now) for a player whose final report this week says `status`. No tag ->
- * undefined: the caller's healthy rate applies. `onIr`: the fitted return curve for the games he has
- * already `missed` and whether he is `designated` for return; without a fitted `ir` block, 0 through
- * the IR minimum and `afterIr` beyond it.
+ * undefined: the caller's healthy rate applies. `injury`: the report's primary injury, routed to the
+ * group curve when the fit has one. `onIr`: the fitted return curve for the games he has already
+ * `missed` and whether he is `designated` for return; without a fitted `ir` block, 0 through the IR
+ * minimum and `afterIr` beyond it.
  */
-export function playProbabilityAhead(p: InjuryPersistence, status: GameStatus, ahead: number, opts: { onIr?: boolean; missed?: number; designated?: boolean } = {}): number | undefined {
+export function playProbabilityAhead(p: InjuryPersistence, status: GameStatus, ahead: number, opts: { onIr?: boolean; missed?: number; designated?: boolean; injury?: string } = {}): number | undefined {
   const k = Math.max(1, Math.round(ahead));
   if (opts.onIr) {
     if (p.ir) return irPlayProbabilityAhead(p.ir, { missed: opts.missed, designated: opts.designated ?? false }, k);
     return k <= IR_MINIMUM_WEEKS ? 0 : p.afterIr;
   }
   if (status === "") return undefined;
-  const curve = p.rates[status];
+  const curve = p.byInjury?.[status]?.[injuryGroup(opts.injury)] ?? p.rates[status];
   return curve[Math.min(k, curve.length) - 1];
 }
 

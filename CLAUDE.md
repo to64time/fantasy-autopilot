@@ -69,7 +69,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `packages/models` — NFL forecast v1.2 (`docs/MODEL.md` has the evidence): box-score facts, usage projection, rank curve,
   calibration, tiered play rates, `forecastPlayer`, injury persistence (`fitPersistence` / `playProbabilityAhead`: P(play k
   weeks ahead | Q/D/O this week) and, for a player on IR, the fitted return curve by games already missed and the
-  designated-for-return tag (`IrReturn`, `irPlayProbabilityAhead`), used by the rest-of-season forecast only). `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
+  designated-for-return tag (`IrReturn`, `irPlayProbabilityAhead`), used by the rest-of-season forecast only; injury-type
+  groups (`injuryGroup`, `byInjury`) were tested and did not ship, MODEL.md has the numbers). `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
   streaming, late-scratch swaps, trade grading (`gradeTrade`: each side's best-lineup value over the remaining weeks;
   verdict accept / consider / reject, clearly losing offers rejected, protected players never offered; `proposeTrades`:
   one-for-one ideas that help me and do not hurt them).

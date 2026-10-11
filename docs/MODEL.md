@@ -331,3 +331,34 @@ T5. The group × status × weeks-ahead fit beats the status × weeks-ahead curve
 Promotion rule: T5 on 2024 is the gate (overall and O both better); then confirm on 2023 (fit 2021-2022) and 2025
 (fit 2021-2024) that it is not worse overall on either. If it fails the gate, nothing ships and the finding is
 recorded. If it passes, v1.3 = the group curves in the rest-of-season forecast only.
+
+### Results (`docs/backtest/injuries.json`, holdouts in `injuries-holdout-2023.json`, `injuries-holdout-2025.json`)
+Startable tier, Brier of P(play), the status curve (ships) vs the same with the injury group:
+
+| Holdout | status × ahead | + injury group | O only: status / grouped |
+| --- | --- | --- | --- |
+| 2023 (fit 2021-2022) | 0.169 | 0.170 | 0.213 / 0.212 |
+| **2024 (fit 2021-2023, the gate)** | **0.173** | 0.177 | 0.214 / 0.221 |
+| 2025 (fit 2021-2024) | 0.208 | 0.206 | 0.231 / 0.224 |
+
+By group on 2024 the grouped curve is worse or equal everywhere (ankle/foot 0.137 vs 0.127, concussion 0.265 vs
+0.255, soft tissue 0.179 vs 0.177). Fitted Out curves (2021-2023; n in brackets), P(play) 1..4 weeks ahead:
+soft tissue 0.33 (57), 0.56, 0.62, 0.61; knee 0.28 (30), 0.39, 0.54, 0.61; ankle/foot 0.26 (69), 0.37, 0.48, 0.58;
+concussion 0.51 (26), 0.78, 0.76, 0.81; upper body 0.36 (47), 0.48, 0.62, 0.70. Pooled O: 0.34, 0.49, 0.59, 0.65.
+
+- **T1 partly.** An Out concussion is the fastest group (0.51 next week fitted, 0.78 at 2 weeks; 0.40 and 0.71 in
+  2024, 0.78 and 0.75 in 2025), but not over 0.55 next week on the fit, and 26 training samples carry it.
+- **T2 rejected.** Out soft tissue is 0.33 next week, the pooled rate; Questionable soft tissue sits 0.02-0.05 under
+  the pooled Q curve at 2-4 weeks, within noise.
+- **T3 partly.** Out knee is the slowest group at 1-2 weeks (0.28, 0.39) but passes 0.5 at 3 weeks on the fit; in 2025
+  it stayed under 0.5 through 3 weeks (23 samples).
+- **T4 rejected on no evidence**: 33 Questionable not-injury samples next week at 0.84, then 18 or fewer.
+- **T5 rejected.** The grouped fit loses on the gate season, ties the one before and wins the one after by 0.002.
+  The groups are directionally sensible (concussion fast, knee and ankle slow) but with 25-70 Out samples per group
+  the shrunk curves move too little to help and the between-season noise swamps them.
+
+### Decision
+Nothing ships. `fitPersistence(samples, { byInjury: true })` and `injuryGroup` stay in `@fa/models` for the study
+(`pnpm backtest:injuries` reports the variant); the live fit does not set the block and the planner does not pass the
+injury. Revisit when two more seasons are in, or with the deep tier pooled in for sample size (not tried: the deep
+tier's healthy rate differs, so pooling would need the tier as a factor).
