@@ -4,6 +4,31 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2k — Sunday Oct 11, 2026 (early) — injury persistence deep dive, forecast v1.1
+- Same cloud session as 2j, Kyle: "keep building". The queue's cloud-doable item was the injury-persistence deep dive;
+  nflverse release assets turned out reachable from the container, so the raw data was downloaded (list now in
+  CLAUDE.md → `packages/backtest`; the FantasyPros history comes from DynastyProcess's `db_fpecr.parquet`, converted with
+  pyarrow). `pnpm backtest` on the fresh download reproduces `docs/backtest/latest.json` exactly, so the fixtures were fit
+  on the same data.
+- Study (`pnpm backtest:injuries`, `docs/backtest/injuries.json`, write-up in `docs/MODEL.md` → "Injury persistence",
+  hypotheses written before the run): P(play k weeks ahead | final report Q/D/O this week), startable tier, fit on
+  2021-2023, scored on 2024 by Brier. The old "healthy from next week" assumption scores 0.240 (0.345 for Out players);
+  the fitted status × weeks-ahead curve 0.173 (0.214). Out starters play the next week about a third of the time and
+  climb to ~0.70 by week 5. Splitting by games already missed ties the pooled curve and was not shipped: long absences
+  go to IR and leave the weekly report, so that bucket is empty.
+- Shipped as forecast **v1.1**: `@fa/models` `persistence.ts` (`fitPersistence`, `playProbabilityAhead`,
+  `IR_MINIMUM_WEEKS`), `fitForLive` adds `persistence` to the fit, `pnpm model:fit` regenerated
+  `fixtures/models/nfl-v1.json` (only the version, the date and the new block changed). The planner's `forecastFor` uses
+  the curve for later weeks (scaled by the tier's healthy rate), gives IR / PUP / NFI players 0 for 4 weeks then 0.5
+  (**assumption**, flagged in MODEL.md), and the rest-of-season note says so. This week's forecast, the lineup and the
+  waiver alerts are unchanged. 3 new tests: 209 total, `pnpm check` green.
+- Two bugs the study caught in its own first cut: (1) pooling tiers made "played" mean "recorded a stat", so even Q
+  players read 0.66 next week; (2) taking the tier from the same week's page dropped most Out starters, who are not
+  ranked the week they sit. Fixed by the recent-weeks tier.
+- Next steps: machine list unchanged (SETUP §1-4, `login`, `read --week 6`, six page captures, trade lists); Sleeper
+  once the network note above is acted on; model round 2 items 6-7 in MODEL.md (IR return timing from nflverse roster
+  status; injury type as a curve dimension).
+
 ## Session 2j — Saturday Oct 10, 2026 (night) — Yahoo trade pages: offers in, accept / reject, propose
 - Cloud session, started from this repo (the first message was a status report pasted into another repo's checkout;
   fantasy-autopilot was attached and all work happened in its clone; the other repo was not read). Kyle picked the

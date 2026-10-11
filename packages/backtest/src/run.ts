@@ -8,11 +8,12 @@ import { optimizeLineup, type ValuedPlayer } from "@fa/decisions";
 import { injuriesByPlayer } from "@fa/ingest";
 import {
   DEFAULT_PARAMS, DEFAULT_PLAY_RATES, DEFAULT_USAGE, type Fitted, type ForecastParams, type PlayRates,
-  fitCalibration, fitPlayRates, fitRankCurves, forecastPlayer, playProbability, positionPriors, rankPoints, tierOf, usageProjection, type PlayerWeekFact,
+  type InjuryPersistence, fitCalibration, fitPersistence, fitPlayRates, fitRankCurves, forecastPlayer, playProbability, positionPriors, rankPoints, tierOf, usageProjection, type PlayerWeekFact,
 } from "@fa/models";
 import type { FantasyPosition } from "@fa/players";
 import { scoreStatLine } from "@fa/scoring";
 import { type Loaded, POSITIONS, type SeasonData } from "./load";
+import { persistenceSamples } from "./persistence";
 
 export interface ModelSpec {
   name: string;
@@ -354,6 +355,8 @@ export { rankPoints };
 /** Everything the live planner needs, fitted on history: the same code path as the backtest's best model (M3). */
 export interface LiveFit extends Fitted {
   version: string;
+  /** P(play k weeks ahead | this week's status), for the rest-of-season forecast (v1.1). */
+  persistence: InjuryPersistence;
   fittedAt: string;
   trainSeasons: number[];
   priorSeason: number;
@@ -366,6 +369,7 @@ export function fitForLive(data: Loaded, trainSeasons: number[], priorSeason: nu
   const spec = MODELS.find((m) => m.name.startsWith("M3 "))!;
   const curves = fitRankCurves(train.flatMap((s) => rankSamples(s, data)));
   const playRates = fitPlayRates(train.flatMap((s) => playSamples(s)));
+  const persistence = fitPersistence(train.flatMap((s) => persistenceSamples(s)).filter((x) => x.tier === "start"));
   // Calibrate on the last training season with the model's own raw forecasts (as the backtest does).
   const calSeason = train[train.length - 1]!;
   const prevTrain = train.filter((s) => s.season < calSeason.season);
@@ -375,7 +379,7 @@ export function fitForLive(data: Loaded, trainSeasons: number[], priorSeason: nu
   const calibration = fitCalibration(raws.map((x) => ({ position: x.position, projected: x.rawIfPlays, actual: x.actual })));
   const priorData = data.seasons.get(priorSeason)!;
   return {
-    version: "nfl-forecast-v1",
+    version: "nfl-forecast-v1.1",
     fittedAt: new Date().toISOString().slice(0, 10),
     trainSeasons,
     priorSeason,
@@ -384,6 +388,7 @@ export function fitForLive(data: Loaded, trainSeasons: number[], priorSeason: nu
     params: spec.params,
     rankConditional: false,
     playRates,
+    persistence,
     priors: positionPriors(priorData.facts),
   };
 }

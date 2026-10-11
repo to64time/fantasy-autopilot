@@ -119,3 +119,79 @@ the current v1 has a 90% interval above zero, or it is a wash on regret and clea
 4. Replace the Normal spread with the simulated stat-line distribution once Sleeper stat lines are in (needed for
    TD-bonus leagues; HypeSeason has none, so low priority here).
 5. Game-day props from The Odds API for the Sunday snapshot (needs the key and network access).
+
+## Injury persistence — deep dive (Oct 11, 2026; `pnpm backtest:injuries`, `docs/backtest/injuries.json`)
+Why: the rest-of-season values (trades, playoff odds) assumed every player healthy from next week on. A player listed
+Out this week is not a coin flip next week, and a player who has already missed four games is a different case from one
+who missed none. The study: given the final report status this week (Q / D / O) and the games already missed in a row,
+what is P(play) 1 to 8 weeks ahead, and does using it beat the assumption?
+
+Data: nflverse injury reports (final `report_status` per week), box scores (played = appeared), schedule (team had a
+game). Fantasy positions only (QB, RB, WR, TE, K). One sample per report row × weeks ahead where the team plays; a player
+cut after the report counts as not playing (that is what a roster gets). Fit on 2021-2023, score on 2024. Metric: Brier
+score of P(play), lower is better.
+
+### Hypotheses (written before running)
+P1. "Healthy from next week" (the current assumption, P ≈ 0.99) is badly calibrated for Out and Doubtful players at
+    1-3 weeks ahead: their actual play rate next week is well under 0.6.
+P2. The miss carries beyond one week: P(play k ahead | Out) rises with k but stays below the no-tag rate through k = 8.
+P3. Games already missed in a row matter: an Out player who has missed 4+ games returns far slower than one who has
+    missed none (season-ending injuries and IR stints sit in that bucket). The split beats pooling on the test season.
+P4. Questionable is close to healthy from next week on (P ≥ 0.85 at every k): most Q tags are one-week issues.
+P5. The naive "this week's rate forever" overshoots in the other direction for D/O (it says they never return) and
+    scores worse than the fitted curves at k ≥ 2.
+Promotion rule for this layer: the candidate (status × missed games × weeks ahead) must beat both the current assumption
+and the pooled (status × weeks ahead) fit on the 2024 Brier score overall and for the O status; then it ships into the
+rest-of-season forecast only (this week's forecast keeps the tiered play rates, which the weekly backtest validated).
+
+### Results (2024 held out; `docs/backtest/injuries.json`)
+Startable tier = best consensus rank within the startable range over the week and the 4 before it (an injured starter
+drops off the page the week he is out). 4,838 training samples, 1,271 test samples. Brier score of P(play):
+
+| Model | Overall | Q | D | O | 1 wk | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| healthy from next week (was live) | 0.240 | 0.176 | 0.243 | 0.345 | 0.385 | 0.230 | 0.191 | 0.182 | 0.179 | 0.221 | 0.247 | 0.242 |
+| this week's rate forever (naive) | 0.357 | 0.147 | 0.687 | 0.650 | 0.243 | 0.334 | 0.367 | 0.409 | 0.398 | 0.387 | 0.394 | 0.388 |
+| **status × weeks ahead (ships)** | **0.173** | 0.148 | 0.171 | 0.214 | 0.193 | 0.175 | 0.161 | 0.159 | 0.153 | 0.172 | 0.184 | 0.185 |
+| status × missed games × weeks ahead | 0.173 | 0.150 | 0.169 | 0.211 | 0.192 | 0.171 | 0.157 | 0.160 | 0.154 | 0.178 | 0.188 | 0.185 |
+
+Fitted curves (train 2021-2023, shrunk toward the prior with 10 pseudo-observations; n in brackets), P(play) 1..8 weeks ahead:
+
+| Status | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Q | 0.80 (509) | 0.82 (460) | 0.80 (427) | 0.77 (384) | 0.76 (365) | 0.76 (320) | 0.78 (297) | 0.77 (269) |
+| D | 0.42 (49) | 0.63 (48) | 0.66 (42) | 0.72 (41) | 0.82 (38) | 0.80 (33) | 0.91 (26) | 0.87 (22) |
+| O | 0.34 (240) | 0.49 (230) | 0.59 (217) | 0.65 (200) | 0.70 (177) | 0.70 (163) | 0.69 (149) | 0.70 (132) |
+
+- **P1 confirmed.** An Out starter plays the next week 21% of the time in 2024 (34% fitted), a Doubtful one 33%. The
+  "healthy" assumption's Brier for Out players is 0.345, the fitted curve's 0.214.
+- **P2 confirmed.** Out players climb to about 0.70 by week 5 and stay there through week 8: well below the 0.99 no-tag
+  rate. Part of that gap is players who were cut or moved to IR after the report (they count as not playing, which is
+  what a roster gets).
+- **P3 rejected.** Splitting by games already missed ties the pooled curve (0.173 vs 0.173; O 0.211 vs 0.214). The
+  reason is in the data: a starter who misses several games goes on injured reserve and leaves the weekly report, so
+  the "4+" bucket is almost empty (one 2024 player) and the "2-3" bucket is dominated by players about to return (0.80
+  next week). The split does not ship. Long absences are handled by an explicit IR rule instead (below).
+- **P4 partly confirmed.** Questionable is 0.77-0.88 from week 2 on, but only 0.77 next week in 2024 (0.80 fitted),
+  near this week's Q play rate: a Q tag is not fully a one-week issue.
+- **P5 confirmed.** The naive carry-forward is the worst model from 2 weeks ahead on (0.33-0.41).
+- Deep tier (`--tier deep`, 2,173 test samples): the same ordering, smaller gaps (healthy 0.250, fitted 0.235); the
+  curves are fitted on the startable tier only and scaled by the tier's healthy rate when applied to a deep player.
+
+### Decision
+Forecast **v1.1** = v1 + the status × weeks-ahead curves in the rest-of-season forecast (`fit.persistence`,
+`playProbabilityAhead`). This week's forecast is unchanged (tiered play rates); the weekly backtest is unaffected and
+`fixtures/models/nfl-v1.json` differs from v1 only by the new block, the version and the date. Rules in the live forecast:
+- a player whose final report says Q / D / O gets the curve's P(play) for each later week, times his tier's healthy
+  rate over the startable one (1 for a startable player);
+- a player whose Yahoo status is IR / IR-R / PUP / NFI gets 0 for the next 4 weeks (the NFL minimum stay) and 0.5
+  after that. **The 0.5 is an assumption**: those players are not on the weekly report, so the data has nothing on
+  them; revisit with nflverse roster status (`weekly_rosters` has `status`) in a later round;
+- no tag: the healthy rate, as before.
+Where it shows: trade values (`pnpm trade ros`, the Trades page snapshot), playoff odds, trade-offer verdicts. Not the
+lineup, not the waiver alerts.
+
+### Round 2 backlog update
+6. IR return timing from nflverse weekly roster status (replaces the 0.5 assumption above).
+7. Injury type (`report_primary_injury`) as a dimension of the return curve: hamstring vs concussion vs ACL plainly
+   differ, and the field is in the data; needs grouping and a sample-size check.

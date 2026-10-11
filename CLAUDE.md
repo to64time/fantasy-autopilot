@@ -66,13 +66,18 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   nflverse schedule (kickoff instants, implied totals), injuries, snap counts, ffopportunity expected points, FantasyPros
   weekly ECR (current + 2021-2024 history), Sleeper projections and The Odds API, and `saveSnapshot`. Offline fixtures in
   `fixtures/ingest/`. Sleeper and The Odds API are blocked from the cloud sandbox: verify those two from Trigger.dev.
-- `packages/models` — NFL forecast v1 (`docs/MODEL.md` has the evidence): box-score facts, usage projection, rank curve,
-  calibration, tiered play rates, `forecastPlayer`. `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
+- `packages/models` — NFL forecast v1.1 (`docs/MODEL.md` has the evidence): box-score facts, usage projection, rank curve,
+  calibration, tiered play rates, `forecastPlayer`, injury persistence (`fitPersistence` / `playProbabilityAhead`: P(play k
+  weeks ahead | Q/D/O this week), used by the rest-of-season forecast only; IR = 0 for 4 weeks then 0.5, an assumption). `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
   streaming, late-scratch swaps, trade grading (`gradeTrade`: each side's best-lineup value over the remaining weeks;
   verdict accept / consider / reject, clearly losing offers rejected, protected players never offered; `proposeTrades`:
   one-for-one ideas that help me and do not hurt them).
-- `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline; raw inputs in `data/raw/`
-  (see `docs/MODEL.md` for the download list). Any model change must be re-run here before it ships.
+- `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline; `pnpm backtest:injuries`
+  the injury-persistence study (Brier of P(play) ahead on a held-out season). Raw inputs in `data/raw/`: nflverse
+  `games.csv`, `stats_player_week_<season>.csv`, `stats_team_week_<season>.csv`, `injuries_<season>.csv` (GitHub release
+  assets, reachable from the cloud) and `fp_ecr_weekly_2019_2024.csv` = DynastyProcess `files/db_fpecr.parquet` filtered to
+  `ecr_type == "wp"` and 2019-2024 (pyarrow; the parquet is on the repo's master branch). Any model change must be re-run
+  here before it ships.
 - `packages/planner` — `planWeek` (forecasts, optimized lineup under locks, 10k-draw simulation, win probability, K/DEF
   streaming, late-scratch swaps, intents), `recordPlan` (observation log into the ledger), `gradeOffer` / `tradeIdeas`
   `restOfSeason` (per-week forecasts for every rostered player through the last regular-season week: this week's

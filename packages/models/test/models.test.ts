@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { IR_MINIMUM_WEEKS, PERSISTENCE_HORIZON, consecutiveMissed, defaultPersistence, fitPersistence, playProbabilityAhead } from "../src/persistence";
 import {
   applyCalibration,
   fitCalibration,
@@ -124,5 +125,33 @@ describe("simulation", () => {
     const d = summarize([1, 2, 3, 4]);
     expect(d.mean).toBe(2.5);
     expect(d.p50).toBe(3);
+  });
+});
+
+describe("injury persistence", () => {
+  it("fits P(play | status, weeks ahead) with shrinkage toward the prior and extends the last value beyond the horizon", () => {
+    const prior = defaultPersistence();
+    const samples = [
+      ...Array.from({ length: 90 }, () => ({ status: "O" as const, ahead: 1, played: false })),
+      ...Array.from({ length: 10 }, () => ({ status: "O" as const, ahead: 1, played: true })),
+      ...Array.from({ length: 50 }, () => ({ status: "Q" as const, ahead: 3, played: true })),
+    ];
+    const p = fitPersistence(samples, { shrink: 10 });
+    expect(p.counts.O[0]).toBe(100);
+    expect(p.rates.O[0]).toBeCloseTo((10 + 10 * prior.rates.O[0]!) / 110, 6);
+    expect(p.rates.Q[2]).toBeCloseTo((50 + 10 * prior.rates.Q[2]!) / 60, 6);
+    for (let i = 0; i < p.rates.D.length; i++) expect(p.rates.D[i]).toBeCloseTo(prior.rates.D[i]!, 10);
+    expect(playProbabilityAhead(p, "O", 1)).toBe(p.rates.O[0]);
+    expect(playProbabilityAhead(p, "Q", PERSISTENCE_HORIZON + 5)).toBe(p.rates.Q[PERSISTENCE_HORIZON - 1]);
+    expect(playProbabilityAhead(p, "", 2)).toBeUndefined();
+    expect(playProbabilityAhead(p, "O", IR_MINIMUM_WEEKS, { onIr: true })).toBe(0);
+    expect(playProbabilityAhead(p, "", IR_MINIMUM_WEEKS + 1, { onIr: true })).toBe(p.afterIr);
+  });
+  it("counts games missed in a row, skipping bye weeks", () => {
+    const teamPlayed = (w: number) => w !== 5;
+    const played = new Map([[1, true], [2, true], [3, false], [4, false], [6, false]]);
+    expect(consecutiveMissed(6, teamPlayed, played)).toBe(3);
+    expect(consecutiveMissed(2, teamPlayed, played)).toBe(0);
+    expect(consecutiveMissed(7, teamPlayed, played)).toBe(4);
   });
 });

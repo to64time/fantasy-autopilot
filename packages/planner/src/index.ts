@@ -8,8 +8,8 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import { lateScratchSwaps, optimizeLineup, streamingDecision, type Candidate, type ScratchSwap, type StreamDecision, type ValuedPlayer } from "@fa/decisions";
 import { type EcrRow, type GameStatus, type InjuryRow, type TeamGameView, injuriesByPlayer } from "@fa/ingest";
 import {
-  DEFAULT_USAGE, type Distribution, type Fitted, type PlayRates, type PlayerWeekFact, type SimPlayer,
-  forecastPlayer, lineupTotal, playProbability, positionPriors, rankPoints, seedFromString, usageProjection, winProbability,
+  DEFAULT_USAGE, type Distribution, type Fitted, IR_MINIMUM_WEEKS, type InjuryPersistence, type PlayRates, type PlayerWeekFact, type SimPlayer,
+  forecastPlayer, lineupTotal, playProbability, playProbabilityAhead, positionPriors, rankPoints, seedFromString, usageProjection, winProbability,
 } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, normalizeName } from "@fa/players";
 import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment } from "@fa/rules";
@@ -19,8 +19,13 @@ import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIn
 export interface LiveFit extends Fitted {
   version: string;
   playRates: PlayRates;
+  /** P(play k weeks ahead | this week's status), for the rest-of-season forecast; absent in fits before v1.1. */
+  persistence?: InjuryPersistence;
   priors: ReturnType<typeof positionPriors>;
 }
+
+/** Yahoo roster statuses that mean injured reserve (the nflverse report does not list these players). */
+const IR_STATUS = /^(IR|IR-R|PUP|PUP-R|NFI|NFI-R)$/i;
 
 export interface PlanInput {
   leagueId: string;
@@ -140,23 +145,32 @@ export function makeForecaster(input: PlanInput): Forecaster {
 
   const forecasts: Record<string, PlayerForecast> = {};
   /**
-   * The forecast for any week. This week uses the injury report and the market lines; a later week
-   * assumes the player is healthy (the deep dive on injury persistence is still to come), takes that
-   * week's game from the schedule (none = bye, or an unknown week = treated as a game), and uses the
-   * market only where lines exist for it.
+   * The forecast for any week. This week uses the injury report and the market lines. A later week
+   * carries this week's status through the injury-persistence curves (Q / D / O: P(play) by weeks
+   * ahead, fitted on the startable tier; a player on IR gets 0 through the IR minimum, then the
+   * after-IR rate), else assumes the player is healthy; takes that week's game from the schedule
+   * (none = bye, or an unknown week = treated as a game), and uses the market only where lines exist.
    */
   const forecastFor = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }, w: number): PlayerForecast => {
     const ecr = ecrById.get(p.id);
     const team = p.team ?? index.get(p.id)?.team;
     const game = team ? input.teamGames.get(`${season}|${w}|${team}`) : undefined;
     const onBye = !!team && !game && (w === week || scheduledWeeks.has(w));
-    const status = p.position === "DEF" || w !== week ? "" : normalizeStatus(inj.get(p.id)?.status ?? p.status ?? "");
+    const reported = p.position === "DEF" ? "" : normalizeStatus(inj.get(p.id)?.status ?? p.status ?? "");
+    const status = w === week ? reported : "";
     const past: PlayerWeekFact[] = [
       ...(byPlayerThis.get(p.id) ?? []).filter((f) => f.week < week).reverse(),
       ...(byPlayerLast.get(p.id) ?? []).slice().reverse(),
     ];
     const usage = usageProjection(p.position, past, fit.priors[p.position], DEFAULT_USAGE);
-    const pPlay = onBye ? 0 : p.position === "DEF" ? 1 : playProbability(fit.playRates, p.position, ecr?.ecr, status);
+    const healthy = p.position === "DEF" ? 1 : playProbability(fit.playRates, p.position, ecr?.ecr, "");
+    let pPlay = onBye ? 0 : p.position === "DEF" ? 1 : playProbability(fit.playRates, p.position, ecr?.ecr, status);
+    if (!onBye && w > week && p.position !== "DEF" && fit.persistence) {
+      const onIr = IR_STATUS.test((p.status ?? "").trim());
+      const ahead = playProbabilityAhead(fit.persistence, reported, w - week, { onIr });
+      // The curves are the startable tier's; a deeper-ranked player keeps his tier's healthy-scratch risk on top.
+      if (ahead !== undefined) pPlay = ahead * (healthy / fit.playRates.start[""]);
+    }
     const fc = forecastPlayer(ruleset, fit, {
       position: p.position,
       rank: ecr?.ecr,
@@ -209,7 +223,9 @@ export function restOfSeason(input: PlanInput, opts: { throughWeek?: number; ext
   };
   for (const roster of input.rosters.values()) for (const p of roster) value(p);
   for (const p of opts.extra ?? []) value(p);
-  const notes = [...fc.notes, `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks healthy, byes from the schedule, lines where posted).`];
+  const notes = [...fc.notes, input.fit.persistence
+    ? `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks carry a Q/D/O status through the fitted return curves, IR = 0 for ${IR_MINIMUM_WEEKS} weeks then ${input.fit.persistence.afterIr}; byes from the schedule, lines where posted).`
+    : `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks healthy, byes from the schedule, lines where posted).`];
   return { weeks, players, notes };
 }
 

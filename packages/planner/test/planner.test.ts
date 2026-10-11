@@ -315,3 +315,22 @@ describe("owner trade notes", () => {
     expect(snap.ideas.some((i) => i.offer.give[0] === first.offer.give[0] && i.offer.get[0] === first.offer.get[0])).toBe(false);
   });
 });
+
+describe("injury persistence in the rest-of-season forecast", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  it("carries an Out status into the next weeks instead of assuming health, and gives an IR player nothing for the minimum stay", () => {
+    expect(fit.persistence).toBeDefined();
+    const ros = restOfSeason({ ...base, now });
+    const wilson = ros.players.get("wr2")!; // listed O this week
+    const healthy = restOfSeason({ ...base, now, rosters: new Map([[6, mine.map((p) => (p.id === "wr2" ? { ...p, status: undefined } : p))], [4, theirs]]) }).players.get("wr2")!;
+    expect(wilson.weekly[0]).toBe(0);
+    expect(wilson.weekly[1]).toBeGreaterThan(0);
+    expect(wilson.weekly[1]).toBeLessThan(healthy.weekly[1]! * 0.7);
+    expect(wilson.weekly[6]).toBeLessThan(healthy.weekly[6]!);
+    expect(wilson.weekly[6]).toBeGreaterThan(wilson.weekly[1]!);
+    const onIr = restOfSeason({ ...base, now, rosters: new Map([[6, mine.map((p) => (p.id === "wr2" ? { ...p, status: "IR", slot: "IR" } : p))], [4, theirs]]) }).players.get("wr2")!;
+    expect(onIr.weekly.slice(0, 5)).toEqual([0, 0, 0, 0, 0]);
+    expect(onIr.weekly[5]).toBeCloseTo(healthy.weekly[5]! * fit.persistence!.afterIr / fit.playRates.start[""], 6);
+    expect(ros.notes.some((n) => /return curves/.test(n))).toBe(true);
+  });
+});
