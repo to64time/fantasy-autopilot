@@ -75,6 +75,18 @@ export const ACTION_TRANSITIONS: Readonly<Record<ActionStatus, readonly ActionSt
   cancelled: [],
 };
 
+/**
+ * What a tap on an alert button means for the ledger: the step whose `from` is the action's current
+ * status. "Done" only applies to a move that was alerted (the alert marks it so when it goes out);
+ * approve and reject also take a move still `proposed`, the state a planner-queued move is in.
+ */
+export type ApprovalDecision = "approve" | "reject" | "done";
+export const APPROVAL_TRANSITIONS: Readonly<Record<ApprovalDecision, ReadonlyArray<{ from: ActionStatus; to: ActionStatus }>>> = {
+  done: [{ from: "alerted", to: "reported_done" }],
+  approve: [{ from: "awaiting_approval", to: "submitted" }, { from: "proposed", to: "submitted" }],
+  reject: [{ from: "awaiting_approval", to: "cancelled" }, { from: "alerted", to: "cancelled" }, { from: "proposed", to: "cancelled" }],
+};
+
 export const AUTOMATION_LEVELS = ["off", "observe", "recommend", "approve", "auto"] as const;
 export type AutomationLevel = (typeof AUTOMATION_LEVELS)[number];
 

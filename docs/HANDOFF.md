@@ -48,6 +48,24 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   `fixtureCrosswalkPath` still serves the tools and the PC executor, which run from the repo. SETUP.md §2 says so.
   3 new tests: 246 total, `pnpm check` green. Not verified from here: an actual `trigger deploy` (needs Kyle's
   account); the first deploy's build log should list the copied files.
+- **The week 7 tap path, fixed and shared** (Kyle: "keep building"). Reading the approval routes for the first
+  recommend week found three things: (1) the approval link and the Slack button kept different transition tables (the
+  Slack one could not record "Done" on a move that was never moved past `proposed`); (2) the link's `done` tried
+  `proposed → reported_done`, which the ledger graph does not allow, so a Done tap would always have answered "already
+  handled"; (3) `plan-and-alert` never marked the moves it alerted, and an alert carried one action id while it
+  described every move, so Done settled the lineup only. Now: `@fa/core` `APPROVAL_TRANSITIONS` (done: alerted →
+  reported_done; approve: awaiting_approval / proposed → submitted; reject: awaiting_approval / alerted / proposed →
+  cancelled; a core test checks each step is in the graph); `@fa/db` `applyDecision` (reads each action's status,
+  takes the matching step, reports already-handled / not-found per action) and `expireOpen` (a period's proposed /
+  alerted / awaiting moves → expired, actor policy); approval tokens carry every action id of the alert (`actionIds`,
+  single-id tokens unchanged byte for byte); both web routes use `applyDecision` and say how many moves they settled;
+  `plan-and-alert` passes all alerted action ids and marks them `proposed → alerted` once the alert is sent;
+  `grade-week` expires what the graded week left open.
+- **Alert cadence default (Kyle to confirm):** a T-90 run now alerts only when it created a new move (a late change);
+  the Sunday 8:30 plan and the waiver run always alert. Without this, every Sunday kickoff slot would re-send the same
+  lineup. And the daily planner books T-90 runs only for kickoff slots involving one of my rostered players' NFL teams
+  (every slot when no import exists yet). 9 new tests: 255 total, `pnpm check` green. Note: `apps/web` `next build`
+  was not re-run here (only its typecheck); the routes changed imports only within packages it already transpiles.
 - Nothing else in the queue runs from the cloud: Sleeper and The Odds API wait on the network allowance, the Hawks
   phase on the FODS survey in Kyle's signed-in browser, everything Yahoo on his machine (session 2l's machine list).
 - Next steps: machine list unchanged (SETUP §1-4, `login`, `read --week 6`, six page captures, trade lists into

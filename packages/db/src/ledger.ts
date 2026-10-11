@@ -9,6 +9,8 @@
  */
 import {
   ACTION_TRANSITIONS,
+  APPROVAL_TRANSITIONS,
+  type ApprovalDecision,
   type ActionStatus,
   type ActionType,
   type Period,
@@ -144,6 +146,59 @@ export async function transition(db: Db, input: TransitionInput): Promise<Transi
 /** Full history of one action, oldest first. */
 export async function history(db: Db, actionId: string) {
   return db.select().from(actionEvents).where(eq(actionEvents.actionId, actionId)).orderBy(actionEvents.at);
+}
+
+export interface DecisionOutcome {
+  actionId: string;
+  ok: boolean;
+  /** The action's type and new status when applied; its current status when it was already past the decision. */
+  type?: ActionType;
+  status?: ActionStatus;
+  reason?: "not-found" | "already-handled";
+}
+
+/**
+ * Apply what a tap on an alert button means (APPROVAL_TRANSITIONS) to every action the token names:
+ * for each, the step from its current status; an action with no such step (already past the
+ * decision, or never alerted) is reported as `already-handled` with its status and left alone. Used by the approval link and the Slack button,
+ * so both read the same table and a token covering several moves settles all of them.
+ */
+export async function applyDecision(db: Db, input: { actionIds: readonly string[]; decision: ApprovalDecision; actor: string; note?: string }): Promise<{ applied: number; outcomes: DecisionOutcome[] }> {
+  const outcomes: DecisionOutcome[] = [];
+  for (const actionId of new Set(input.actionIds)) {
+    const current = (await db.select({ status: actions.status, type: actions.type }).from(actions).where(eq(actions.id, actionId)))[0];
+    if (!current) {
+      outcomes.push({ actionId, ok: false, reason: "not-found" });
+      continue;
+    }
+    const step = APPROVAL_TRANSITIONS[input.decision].find((t) => t.from === current.status);
+    if (!step) {
+      outcomes.push({ actionId, ok: false, reason: "already-handled", type: current.type, status: current.status });
+      continue;
+    }
+    const r = await transition(db, { actionId, from: step.from, to: step.to, actor: input.actor, note: input.note });
+    if (r.ok) outcomes.push({ actionId, ok: true, type: r.action.type, status: r.action.status });
+    else if (r.reason === "not-found") outcomes.push({ actionId, ok: false, reason: "not-found" });
+    else outcomes.push({ actionId, ok: false, reason: "already-handled", type: current.type, status: r.reason === "status-mismatch" ? r.current ?? undefined : current.status });
+  }
+  return { applied: outcomes.filter((o) => o.ok).length, outcomes };
+}
+
+/**
+ * Close what a finished period left open: every proposed / alerted / awaiting-approval action of
+ * the league and period becomes `expired` (actor "policy"). Run after the week is graded, so the
+ * ledger does not carry moves nobody can act on any more.
+ */
+export async function expireOpen(db: Db, leagueId: string, period: string, note = "period over"): Promise<string[]> {
+  const open: ActionStatus[] = ["proposed", "alerted", "awaiting_approval"];
+  const rows = await db.select({ id: actions.id, status: actions.status }).from(actions).where(and(eq(actions.leagueId, leagueId), eq(actions.periodKey, period)));
+  const expired: string[] = [];
+  for (const r of rows) {
+    if (!open.includes(r.status)) continue;
+    const t = await transition(db, { actionId: r.id, from: r.status, to: "expired", actor: "policy", note });
+    if (t.ok) expired.push(r.id);
+  }
+  return expired;
 }
 
 /** Open actions for a league (anything not terminal). */

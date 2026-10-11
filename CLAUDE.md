@@ -113,7 +113,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   with `gradeTrade`, no live data on Vercel). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), action ledger (`src/ledger.ts`: idempotent
-  `recordIntent`, guarded `transition`, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /
+  `recordIntent`, guarded `transition`, `applyDecision` for alert taps via `@fa/core` `APPROVAL_TRANSITIONS`, `expireOpen`
+  after a week is graded, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /
   `applyPreferences` write `leagues/leagues.json` → `preferences` into `leagues.settings` on `pnpm db:seed`: protected
   players by canonical id, hidden pickup positions, declined/pending trade notes, the valuable and stash margins), PGlite
   in-memory db for tests,

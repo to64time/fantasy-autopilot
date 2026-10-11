@@ -5,19 +5,30 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export type Decision = "approve" | "reject" | "done";
+import type { ApprovalDecision } from "@fa/core";
+
+export type Decision = ApprovalDecision;
 
 export interface ApprovalToken {
+  /** The first (or only) ledger action the button acts on. */
   actionId: string;
+  /** Every action the button acts on when one alert covers several moves (the lineup and a stream, say); includes `actionId`. */
+  actionIds?: string[];
   decision: Decision;
   expiresAt: number;
+}
+
+/** The ids a token acts on, `actionId` first, without duplicates. */
+export function tokenActionIds(t: ApprovalToken): string[] {
+  return [...new Set([t.actionId, ...(t.actionIds ?? [])])];
 }
 
 const enc = (s: string) => Buffer.from(s, "utf8").toString("base64url");
 const dec = (s: string) => Buffer.from(s, "base64url").toString("utf8");
 
 export function signApproval(secret: string, t: ApprovalToken): string {
-  const body = enc(JSON.stringify({ a: t.actionId, d: t.decision, e: t.expiresAt }));
+  const others = tokenActionIds(t).slice(1);
+  const body = enc(JSON.stringify({ a: t.actionId, d: t.decision, e: t.expiresAt, ...(others.length ? { s: others } : {}) }));
   const mac = createHmac("sha256", secret).update(body).digest("base64url");
   return `${body}.${mac}`;
 }
@@ -31,13 +42,15 @@ export function verifyApproval(secret: string, token: string, now: Date = new Da
   const a = Buffer.from(mac);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return { ok: false, reason: "bad-signature" };
-  let parsed: { a: string; d: Decision; e: number };
+  let parsed: { a: string; d: Decision; e: number; s?: unknown };
   try {
     parsed = JSON.parse(dec(body));
   } catch {
     return { ok: false, reason: "malformed" };
   }
   if (typeof parsed.a !== "string" || !["approve", "reject", "done"].includes(parsed.d) || typeof parsed.e !== "number") return { ok: false, reason: "malformed" };
+  if (parsed.s !== undefined && !(Array.isArray(parsed.s) && parsed.s.every((x) => typeof x === "string"))) return { ok: false, reason: "malformed" };
   if (parsed.e <= now.getTime()) return { ok: false, reason: "expired" };
-  return { ok: true, token: { actionId: parsed.a, decision: parsed.d, expiresAt: parsed.e } };
+  const others = (parsed.s as string[] | undefined) ?? [];
+  return { ok: true, token: { actionId: parsed.a, ...(others.length ? { actionIds: [parsed.a, ...others] } : {}), decision: parsed.d, expiresAt: parsed.e } };
 }

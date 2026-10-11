@@ -5,6 +5,8 @@ import {
   type Db,
   actionEvents,
   actions,
+  applyDecision,
+  expireOpen,
   clearPause,
   history,
   isPaused,
@@ -221,5 +223,60 @@ describe("openActions", () => {
     const open = await openActions(db, "hypeseason");
     expect(open.every((a) => !["confirmed", "failed", "expired", "cancelled", "reported_done"].includes(a.status))).toBe(true);
     expect(open.length).toBeGreaterThan(0);
+  });
+});
+
+describe("applyDecision and expireOpen", () => {
+  const week9 = { season: 2026, week: 9 };
+  async function fresh(tag: string, status?: ActionStatus) {
+    const r = await recordIntent(db, { leagueId: "hypeseason", period: week9, type: "add", payload: { add: tag }, actor: "planner" });
+    if (status === "alerted" || status === "awaiting_approval") await transition(db, { actionId: r.action.id, from: "proposed", to: status, actor: "notifier" });
+    return r.action.id;
+  }
+
+  it("settles every move a token names from its current status; done needs the move to have been alerted", async () => {
+    const alerted = await fresh("d1", "alerted");
+    const proposed = await fresh("d2");
+    const r = await applyDecision(db, { actionIds: [alerted, proposed], decision: "done", actor: "kyle:link" });
+    expect(r.applied).toBe(1);
+    expect(r.outcomes).toEqual([
+      { actionId: alerted, ok: true, type: "add", status: "reported_done" },
+      { actionId: proposed, ok: false, reason: "already-handled", type: "add", status: "proposed" },
+    ]);
+    expect((await applyDecision(db, { actionIds: [proposed], decision: "reject", actor: "kyle:link" })).outcomes[0]).toMatchObject({ ok: true, status: "cancelled" });
+    expect((await history(db, alerted)).map((e) => `${e.toStatus}:${e.actor}`)).toEqual(["proposed:planner", "alerted:notifier", "reported_done:kyle:link"]);
+  });
+  it("is single use and tells a handled move from a missing one; a repeated id counts once", async () => {
+    const a = await fresh("d3", "awaiting_approval");
+    expect((await applyDecision(db, { actionIds: [a, a], decision: "approve", actor: "kyle:slack" })).outcomes).toEqual([{ actionId: a, ok: true, type: "add", status: "submitted" }]);
+    const again = await applyDecision(db, { actionIds: [a, "nope"], decision: "reject", actor: "kyle:slack" });
+    expect(again.applied).toBe(0);
+    expect(again.outcomes).toEqual([{ actionId: a, ok: false, reason: "already-handled", type: "add", status: "submitted" }, { actionId: "nope", ok: false, reason: "not-found" }]);
+  });
+  it("approve never takes an alerted move: it is skipped as already handled, so a manual-mode alert cannot submit", async () => {
+    const a = await fresh("d4", "alerted");
+    const r = await applyDecision(db, { actionIds: [a], decision: "approve", actor: "kyle:link" });
+    expect(r.outcomes[0]).toMatchObject({ ok: false, reason: "already-handled", status: "alerted" });
+  });
+  it("expireOpen closes the period's proposed, alerted and awaiting moves and leaves the rest alone", async () => {
+    const week11 = { season: 2026, week: 11 };
+    const make = async (tag: string, status?: ActionStatus) => {
+      const r = await recordIntent(db, { leagueId: "hypeseason", period: week11, type: "add", payload: { add: tag }, actor: "planner" });
+      if (status === "alerted" || status === "awaiting_approval") await transition(db, { actionId: r.action.id, from: "proposed", to: status, actor: "notifier" });
+      return r.action.id;
+    };
+    const p = await make("e1");
+    const al = await make("e2", "alerted");
+    const aw = await make("e3", "awaiting_approval");
+    const done = await make("e4", "alerted");
+    await transition(db, { actionId: done, from: "alerted", to: "reported_done", actor: "kyle:link" });
+    const other = (await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 12 }, type: "add", payload: { add: "e5" }, actor: "planner" })).action.id;
+    const expired = await expireOpen(db, "hypeseason", "2026-w11", "week graded");
+    expect(new Set(expired)).toEqual(new Set([p, al, aw]));
+    const status = async (id: string) => (await db.select({ s: actions.status }).from(actions).where(sql`${actions.id} = ${id}`))[0]!.s;
+    expect(await status(done)).toBe("reported_done");
+    expect(await status(other)).toBe("proposed");
+    expect((await history(db, al)).at(-1)).toMatchObject({ toStatus: "expired", actor: "policy", note: "week graded" });
+    expect(await expireOpen(db, "hypeseason", "2026-w11")).toEqual([]);
   });
 });

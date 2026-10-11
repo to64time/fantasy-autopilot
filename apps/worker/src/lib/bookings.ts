@@ -2,7 +2,8 @@
  * What the daily planner books for the next 24 hours, as data: one `plan-and-alert` run per event.
  * Pure, so it can be tested on a synthetic schedule; `daily-planner` only triggers what this returns.
  *   - the week is that of the next game not yet kicked off;
- *   - T-90 before every kickoff of that week in the window (observation: the plan is re-run, nothing is sent);
+ *   - T-90 before every kickoff slot of that week in the window that involves one of my rostered players
+ *     (`myNflTeams`; every slot when it is not given), the late-scratch check;
  *   - the Sunday 08:30 full plan when today is Sunday in the league's time zone;
  *   - the waiver run on the league's configured evening (leagues.json → waivers.alert) when it falls in the window.
  * Idempotency keys carry the league, the week, the reason and the local date, so a re-run of the daily
@@ -23,8 +24,9 @@ export const SUNDAY_PLAN_TIME = "08:30";
 export const T_MINUS_MINUTES = 90;
 export const WINDOW_MS = 24 * 3_600_000;
 
-export function dailyBookings(args: { games: readonly Game[]; now: Date; league: { id: string; waivers?: { alert?: WaiverAlertSpec } }; tz: string }): Booking[] {
-  const { games, now, league, tz } = args;
+export function dailyBookings(args: { games: readonly Game[]; now: Date; league: { id: string; waivers?: { alert?: WaiverAlertSpec } }; tz: string; myNflTeams?: ReadonlySet<string> }): Booking[] {
+  const { games, now, league, tz, myNflTeams } = args;
+  const involvesMe = (g: Game) => !myNflTeams || myNflTeams.has(g.home) || myNflTeams.has(g.away);
   const dayEnd = new Date(now.getTime() + WINDOW_MS);
   const upcoming = games.filter((g) => g.gameType === "REG" && g.kickoff > now).sort((a, b) => a.kickoff.getTime() - b.kickoff.getTime());
   const week = upcoming[0]?.week;
@@ -38,7 +40,8 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
     const at = new Date(g.kickoff.getTime() - T_MINUS_MINUTES * 60_000);
     if (at <= now || seen.has(at.getTime())) continue; // one run per kickoff slot, not per game
     seen.add(at.getTime());
-    const slot = upcoming.filter((o) => o.week === week && o.kickoff.getTime() === g.kickoff.getTime());
+    const slot = upcoming.filter((o) => o.week === week && o.kickoff.getTime() === g.kickoff.getTime() && involvesMe(o));
+    if (!slot.length) continue;
     const reason = `T-90 ${slot.map((o) => `${o.away}@${o.home}`).join(" ")}`;
     out.push({ at, reason, week, idempotencyKey: key(reason) });
   }

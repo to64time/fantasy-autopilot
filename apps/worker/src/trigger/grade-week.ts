@@ -7,7 +7,7 @@
 import { schedules, logger } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { and, desc, eq } from "drizzle-orm";
-import { openPostgres, snapshots } from "@fa/db";
+import { expireOpen, openPostgres, snapshots } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
 import { sendNtfy } from "@fa/notify";
@@ -44,7 +44,8 @@ export const gradeWeek = schedules.task({
         const grade = gradePlan(ruleset, plan, facts);
         await saveSnapshot(db, { leagueId: league.id, source: "grader", kind: "grade", periodKey: plan.periodKey, fetchedAt: new Date(), payload: grade });
         const text = describeGrade(grade);
-        logger.info("graded", { league: league.id, text });
+        const expired = await expireOpen(db, league.id, plan.periodKey, "week graded");
+        logger.info("graded", { league: league.id, text, expired: expired.length });
         if (league.mode === "recommend") await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Graded ${plan.periodKey}`, body: text, priority: 2, tags: ["bar_chart"] });
         out.push({ league: league.id, periodKey: plan.periodKey, benchPointsLeft: grade.benchPointsLeft });
       }

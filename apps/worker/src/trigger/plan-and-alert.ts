@@ -3,7 +3,7 @@
  * Observation mode (Week 6): record only. Recommend mode (Week 7+): record + one-tap alert.
  */
 import { task, logger } from "@trigger.dev/sdk";
-import { openPostgres, isPaused, openExceptions, raiseException } from "@fa/db";
+import { openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
 import { checkFreshness, describeStale } from "@fa/ingest";
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { describePickups, describePlan, pickupIntents, planWeek, recordPlan } from "@fa/planner";
@@ -50,12 +50,17 @@ export const planAndAlert = task({
       const text = waivers ? describePickups(plan, { waiverPriority: await latestWaiverPriority(db, payload.league.id, payload.league.myTeam), clearDays: input.ruleset.waivers.clearDays }) : describePlan(plan);
       logger.info(waivers ? "waiver run" : "plan", { text, intents: plan.intents.length, pickups: picks.length, mode: payload.mode });
       const alertable = waivers ? picks : plan.intents;
-      if (payload.mode === "recommend" && alertable.length) {
-        const first = waivers ? recorded.actions.find((a) => picks.some((p) => p.summary === a.summary)) ?? recorded.actions[0]! : recorded.actions[0]!;
+      const alertedActions = recorded.actions.filter((a) => alertable.some((p) => p.summary === a.summary));
+      // A T-90 run is the late-scratch check: it alerts only when it found something new. The scheduled plan
+      // and the waiver run always alert.
+      const lateCheck = payload.reason.startsWith("T-90");
+      const shouldAlert = payload.mode === "recommend" && alertedActions.length > 0 && (!lateCheck || alertedActions.some((a) => a.created));
+      if (shouldAlert) {
         const alert = composeAlert({
           title: waivers ? `Waiver claims tonight: ${picks.length} pickup${picks.length > 1 ? "s" : ""}` : `${payload.reason}: ${plan.intents.length} move${plan.intents.length > 1 ? "s" : ""}`,
           body: text,
-          actionId: first.id,
+          actionId: alertedActions[0]!.id,
+          actionIds: alertedActions.map((a) => a.id),
           mode: "manual",
           platformUrl: waivers ? "https://football.fantasysports.yahoo.com/f1/751011/players?status=A" : `https://football.fantasysports.yahoo.com/f1/751011/${payload.league.myTeam}`,
           approvalBaseUrl: env.approvalBaseUrl(),
@@ -67,8 +72,10 @@ export const planAndAlert = task({
         const token = env.slackBotToken();
         const channel = env.slackChannel();
         if (token && channel) await postSlackMessage(token, channel, alert.slack.text, alert.slack.blocks);
+        // The alert went out: the moves are now Kyle's to confirm or skip (a move alerted by an earlier run stays as it is).
+        for (const a of alertedActions) await transition(db, { actionId: a.id, from: "proposed", to: "alerted", actor: "notifier", note: payload.reason });
       }
-      return { snapshotId: recorded.snapshotId, actions: recorded.actions, winProbability: plan.winProbability };
+      return { snapshotId: recorded.snapshotId, actions: recorded.actions, winProbability: plan.winProbability, alerted: shouldAlert };
     } finally {
       await close();
     }

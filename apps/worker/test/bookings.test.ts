@@ -57,6 +57,13 @@ describe("dailyBookings", () => {
     expect(at(b[0]!)).toBe("2026-10-21T01:00:00.000Z");
     expect(dailyBookings({ games, now, league: { id: "hypeseason" }, tz })).toEqual([]);
   });
+  it("with my rostered players' teams, books only the kickoff slots that involve one of them and names only those games", () => {
+    const now = new Date("2026-10-18T11:00:00Z");
+    const mine = new Set(["KC", "DAL"]); // DET@KC shares a slot with NYJ@MIA; GB@DAL is the night game; SEA@ARI has nobody of mine
+    const b = dailyBookings({ games, now, league, tz, myNflTeams: mine });
+    expect(b.map((x) => x.reason)).toEqual(["T-90 DET@KC", "Sunday 8:30 plan", "T-90 GB@DAL"]);
+    expect(dailyBookings({ games, now, league: { id: "x" }, tz, myNflTeams: new Set(["CIN"]) }).map((x) => x.reason)).toEqual(["Sunday 8:30 plan"]);
+  });
   it("books nothing once the schedule has no game left", () => {
     expect(dailyBookings({ games, now: new Date("2026-10-24T11:00:00Z"), league, tz })).toEqual([]);
   });

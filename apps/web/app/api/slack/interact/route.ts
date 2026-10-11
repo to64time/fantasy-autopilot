@@ -1,7 +1,7 @@
 /** Slack button clicks. The button value is the same signed approval link path; Slack's own signature is checked first. */
 import { NextResponse } from "next/server";
-import { transition } from "@fa/db";
-import { verifyApproval, verifySlackSignature } from "@fa/notify";
+import { applyDecision } from "@fa/db";
+import { tokenActionIds, verifyApproval, verifySlackSignature } from "@fa/notify";
 import { db } from "@/lib/db";
 
 export async function POST(req: Request) {
@@ -15,8 +15,9 @@ export async function POST(req: Request) {
   const token = value.split("/a/")[1] ?? value;
   const v = verifyApproval(process.env.APPROVAL_SECRET ?? "", token);
   if (!v.ok) return NextResponse.json({ text: `Link ${v.reason}` });
-  const map = { done: ["alerted", "reported_done"], approve: ["awaiting_approval", "submitted"], reject: ["awaiting_approval", "cancelled"] } as const;
-  const [from, to] = map[v.token.decision];
-  const r = await transition(db(), { actionId: v.token.actionId, from, to, actor: "kyle:slack" });
-  return NextResponse.json({ replace_original: false, text: r.ok ? `Recorded ${v.token.decision}.` : `Already handled (${r.reason}).` });
+  const r = await applyDecision(db(), { actionIds: tokenActionIds(v.token), decision: v.token.decision, actor: "kyle:slack" });
+  const text = r.applied
+    ? `Recorded ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""}${r.outcomes.length > r.applied ? ` (${r.outcomes.length - r.applied} already handled)` : ""}.`
+    : `Already handled (${r.outcomes.map((o) => o.reason ?? "ok").join(", ")}).`;
+  return NextResponse.json({ replace_original: false, text });
 }

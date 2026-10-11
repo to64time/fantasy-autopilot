@@ -11,6 +11,8 @@ export interface AlertInput {
   body: string;
   /** The ledger action the buttons act on (omit for informational alerts). */
   actionId?: string;
+  /** Every action the buttons act on when the alert covers several moves; `actionId` is added if missing. */
+  actionIds?: string[];
   /** Which buttons: manual platforms get done/reject, executing platforms get approve/reject. */
   mode: "manual" | "approve" | "info";
   /** Link to the platform page where the move is made (Yahoo roster page). */
@@ -23,7 +25,7 @@ export interface AlertInput {
 }
 
 export function composeAlert(a: AlertInput): { ntfy: NtfyMessage; slack: { text: string; blocks: unknown[] } } {
-  const link = (d: Decision) => `${a.approvalBaseUrl.replace(/\/$/, "")}/a/${signApproval(a.secret, { actionId: a.actionId!, decision: d, expiresAt: a.expiresAt.getTime() })}`;
+  const link = (d: Decision) => `${a.approvalBaseUrl.replace(/\/$/, "")}/a/${signApproval(a.secret, { actionId: a.actionId!, actionIds: a.actionIds, decision: d, expiresAt: a.expiresAt.getTime() })}`;
   const ntfyActions: NtfyMessage["actions"] = [];
   const slackButtons: SlackButton[] = [];
   if (a.actionId && a.mode === "manual") {

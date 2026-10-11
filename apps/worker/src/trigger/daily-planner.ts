@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { openPostgres } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames } from "@fa/ingest";
 import { dailyBookings } from "../lib/bookings";
+import { latestRosters } from "../lib/context";
 import { env } from "../lib/env";
 import { planAndAlert, type PlanJobPayload } from "./plan-and-alert";
 
@@ -30,7 +31,15 @@ export const dailyPlanner = schedules.task({
       const now = new Date();
       const booked: Array<{ league: string; at: string; reason: string }> = [];
       for (const league of config.leagues) {
-        for (const b of dailyBookings({ games, now, league, tz: env.timezone() })) {
+        // T-90 runs only before kickoffs that involve one of my rostered players; every kickoff when no import exists yet.
+        let myNflTeams: ReadonlySet<string> | undefined;
+        try {
+          const mine = (await latestRosters(db, league.id)).get(league.myTeam) ?? [];
+          if (mine.length) myNflTeams = new Set(mine.map((p) => p.team).filter((t): t is string => !!t));
+        } catch {
+          myNflTeams = undefined;
+        }
+        for (const b of dailyBookings({ games, now, league, tz: env.timezone(), myNflTeams })) {
           await planAndAlert.trigger({ league, week: b.week, mode: league.mode, reason: b.reason, ...(b.focus ? { focus: b.focus } : {}) }, { delay: b.at, idempotencyKey: b.idempotencyKey });
           booked.push({ league: league.id, at: b.at.toISOString(), reason: b.reason });
         }

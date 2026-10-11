@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_TRANSITIONS, TERMINAL_STATUSES, canonicalJson, idempotencyKey, periodKey } from "../src/index";
+import { ACTION_TRANSITIONS, APPROVAL_TRANSITIONS, TERMINAL_STATUSES, canonicalJson, idempotencyKey, periodKey } from "../src/index";
 
 describe("idempotency keys", () => {
   it("ignore object key order, so the same move always gets the same key", () => {
@@ -37,5 +37,18 @@ describe("action lifecycle", () => {
 
   it("a submitted move can only be confirmed or failed, never re-submitted", () => {
     expect(ACTION_TRANSITIONS.submitted).toEqual(["confirmed", "failed"]);
+  });
+});
+
+describe("approval decisions", () => {
+  it("every step a button can take is an allowed ledger transition, and each decision ends where the status docs say", () => {
+    for (const [decision, steps] of Object.entries(APPROVAL_TRANSITIONS)) {
+      for (const s of steps) expect(ACTION_TRANSITIONS[s.from], `${decision}: ${s.from} -> ${s.to}`).toContain(s.to);
+    }
+    expect(new Set(APPROVAL_TRANSITIONS.done.map((s) => s.to))).toEqual(new Set(["reported_done"]));
+    expect(new Set(APPROVAL_TRANSITIONS.approve.map((s) => s.to))).toEqual(new Set(["submitted"]));
+    expect(new Set(APPROVAL_TRANSITIONS.reject.map((s) => s.to))).toEqual(new Set(["cancelled"]));
+    // An alerted move can be reported done or skipped, never silently submitted: approval goes through awaiting_approval.
+    expect(APPROVAL_TRANSITIONS.approve.some((s) => s.from === "alerted")).toBe(false);
   });
 });
