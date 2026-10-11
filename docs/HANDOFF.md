@@ -37,9 +37,19 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   Brier 0.177 vs 0.173 pooled (O 0.221 vs 0.214), 2023 a tie, 2025 better by 0.002. Nothing ships; `injuryGroup` and
   `fitPersistence(..., { byInjury: true })` stay in `@fa/models` for the study, `pnpm backtest:injuries` reports the
   variant by group, the fixture is unchanged. 3 new tests: 219 total.
+- Third and fourth, same session ("lets do the remaining 2"): round 2 items 8 and 9. **Item 8, the season's end in
+  the IR curves** (MODEL.md → "The season's end in the IR curves", hypotheses committed first): a week-of-season
+  factor (early / mid / late) over the shipped curves is worse on all three holdouts (2024: 0.154 vs 0.153; 2023:
+  0.152 vs 0.148; 2025: 0.135 vs 0.129). Nothing ships; `seasonBucket` / `byWeek` stay in the study. **Item 9, a
+  fuller designated-for-return source** (MODEL.md → "A fuller designated-for-return source"): nflverse records R48 for
+  about 40% of returns; nfl.com, PFR, ESPN and Sleeper are all refused by the cloud network policy; nflverse depth
+  charts carry no signal (no returning player is listed while on reserve). No source from here; the live tag comes
+  from Yahoo anyway. 3 new tests: 222 total, `pnpm check` green, fixture unchanged.
+- Model round 2 is now closed from the cloud: items 1 (Sleeper) and 5 (The Odds API) wait on network access, 2
+  (FantasyPros' own projected points) on live data from Week 6, 3-4 are low value for HypeSeason. Everything else in
+  the handoff is Kyle's machine.
 - Next steps: machine list unchanged (SETUP §1-4, `login`, `read --week 6`, six page captures, trade lists into
-  `leagues.json`, league settings check); Sleeper once `api.sleeper.app` is allowed (Session 2j note); model round 2
-  items 8-9 in MODEL.md (the season's end in the IR curves; a fuller designated-for-return source), and item 7 again
+  `leagues.json`, league settings check); Sleeper once `api.sleeper.app` is allowed (Session 2j note); item 7 again
   with two more seasons.
 
 ## Session 2k — Sunday Oct 11, 2026 (early) — injury persistence deep dive, forecast v1.1

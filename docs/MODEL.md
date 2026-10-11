@@ -381,3 +381,42 @@ C3. A week-of-season factor on top of the shipped curves (games missed × design
     overall and at 3-6 weeks ahead, and is not worse on 2023 or 2025.
 Promotion rule: C3 on 2024 is the gate; confirm on 2023 and 2025 (not worse overall on either). If the gate fails,
 nothing ships and the finding is recorded; if it passes, v1.3 = the factor in the rest-of-season forecast only.
+
+### Results (`docs/backtest/ir.json`, holdouts in `ir-holdout-2023.json`, `ir-holdout-2025.json`)
+Brier of P(play), startable tier, the shipped v1.2 curves vs the same times the week-of-season factor:
+
+| Holdout | shipped (missed × designated) | + week-of-season factor |
+| --- | --- | --- |
+| 2023 (fit 2021-2022) | 0.148 | 0.152 |
+| **2024 (fit 2021-2023, the gate)** | **0.153** | 0.154 |
+| 2025 (fit 2021-2024) | 0.129 | 0.135 |
+
+Fitted bucket curves (2021-2023, shrunk toward the pooled curve; n in brackets), P(play) 1..5 weeks ahead: early
+0.04 (76), 0.09, 0.20, 0.35, 0.41; mid 0.08 (188), 0.17, 0.26, 0.34, 0.37; late 0.05 (242), 0.11, 0.17, 0.22, 0.25 (36);
+pooled 0.06, 0.13, 0.22, 0.31, 0.37. 2024 empirical at 4 weeks ahead: early 0.21 (39), mid 0.26 (66), late 0.20 (35).
+
+- **C1 partly.** On the fit a late-season stint is 0.13 under an early one at 4 weeks ahead (0.22 vs 0.35), but in
+  2024 the gap is 0.01 and the mid bucket is the highest; in 2025 the three buckets are within 0.08 of each other.
+- **C2 confirmed, and it does not matter.** The early bucket's tail (0.45, 0.44 at 7-8 weeks) sits above the pooled
+  curve (0.40, 0.42) and the mid bucket's below (0.38, 0.41): a lift of 0.02-0.05, inside the curves' noise.
+- **C3 rejected.** The factor is worse on every holdout; it adds a second thin split on top of the games-missed one,
+  and the late bucket has no data past 5 weeks ahead (the season ends), so the factor there is the pooled curve anyway.
+
+### Decision
+Nothing ships. `seasonBucket` and the `byWeek` block stay in `@fa/models` for the study (`fitIrReturn` fits them when
+the samples carry a week; `irPlayProbabilityAhead(..., "missed+designated+week")` applies the factor); the live
+variant is unchanged and the planner does not pass the week. The regular season's end is handled where it already
+was: the rest-of-season forecast stops at the last regular-season week, so a late stint's horizons are simply fewer.
+
+## A fuller designated-for-return source — checked (Oct 11, 2026)
+The IR study's thinnest curve is the designated-for-return one (31 training samples), because nflverse's weekly roster
+snapshot records the R48 code for only part of the designations. Measured on fantasy-position returns from a reserve
+list (RES → ACT / INA the next roster week): 2021 28 of 79 returns had an R48 row in the stint, 2022 21 of 53, 2023
+22 of 59, 2024 17 of 54, 2025 23 of 42; when it is recorded it is always in the week before the activation. Sources
+tried from the cloud container: nfl.com transactions, Pro-Football-Reference and ESPN's site API are all refused by
+the network policy; Sleeper too. The nflverse depth charts (reachable) were checked as a proxy: none of the 2023 or
+2024 returning players is listed on a depth chart in the week before activation, so they carry no signal.
+Conclusion: no fuller source from here. The live forecast reads the designation from Yahoo (`IR-R`), which carries the
+official tag, so the curve is applied to the right players; it is just fitted on about 40% of them, and nothing says
+the recorded 40% return differently from the rest. Revisit if a transaction feed becomes reachable, or on Kyle's
+machine where the network is open.

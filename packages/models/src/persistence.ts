@@ -61,6 +61,15 @@ export function irMissedBucket(missed: number): IrMissedBucket {
   return "6+";
 }
 
+/** Where in the season the player is on reserve: early (weeks 1-6), mid (7-12), late (13+). */
+export type SeasonBucket = "early" | "mid" | "late";
+export const SEASON_BUCKETS: readonly SeasonBucket[] = ["early", "mid", "late"];
+export function seasonBucket(week: number): SeasonBucket {
+  if (week <= 6) return "early";
+  if (week <= 12) return "mid";
+  return "late";
+}
+
 export interface IrReturn {
   /** Not designated for return: missed bucket -> [P(play 1 ahead), P(play 2 ahead), ...]. */
   byMissed: Record<IrMissedBucket, number[]>;
@@ -71,6 +80,9 @@ export interface IrReturn {
   /** Everyone on reserve pooled by weeks ahead (the variant without the two dimensions). */
   pooled: number[];
   pooledCounts: number[];
+  /** Everyone on reserve by the week of the season they are on reserve in (the season's-end study; a factor over `pooled`). */
+  byWeek?: Record<SeasonBucket, number[]>;
+  weekCounts?: Record<SeasonBucket, number[]>;
   shrink: number;
 }
 
@@ -78,6 +90,8 @@ export interface IrSample {
   /** Games missed in a row before this week. */
   missed: number;
   designated: boolean;
+  /** The week of the season the player is on reserve in, when known (for the season's-end factor). */
+  week?: number;
   /** Weeks ahead, 1-based. */
   ahead: number;
   played: boolean;
@@ -120,6 +134,7 @@ export function fitIrReturn(samples: Iterable<IrSample>, opts: { shrink?: number
   for (const s of samples) {
     if (s.ahead < 1 || s.ahead > PERSISTENCE_HORIZON) continue;
     add(`pooled|${s.ahead}`, s.played);
+    if (s.week !== undefined) add(`week:${seasonBucket(s.week)}|${s.ahead}`, s.played);
     if (s.designated) add(`designated|${s.ahead}`, s.played);
     else add(`${irMissedBucket(s.missed)}|${s.ahead}`, s.played);
   }
@@ -130,21 +145,34 @@ export function fitIrReturn(samples: Iterable<IrSample>, opts: { shrink?: number
     out.byMissed[b] = curve(b, prior.byMissed[b]);
     out.counts[b] = counts(b);
   }
+  if ([...SEASON_BUCKETS].some((b) => counts(`week:${b}`).some((c) => c > 0))) {
+    // Each season bucket shrinks toward the fitted pooled curve.
+    out.byWeek = {} as Record<SeasonBucket, number[]>;
+    out.weekCounts = {} as Record<SeasonBucket, number[]>;
+    for (const b of SEASON_BUCKETS) {
+      out.byWeek[b] = curve(`week:${b}`, out.pooled);
+      out.weekCounts[b] = counts(`week:${b}`);
+    }
+  }
   return out;
 }
 
-export type IrVariant = "pooled" | "missed" | "missed+designated" | "pooled+designated";
+export type IrVariant = "pooled" | "missed" | "missed+designated" | "pooled+designated" | "missed+designated+week";
 
 /**
  * P(play `ahead` weeks from now) for a player on reserve now, under one of the study's variants. The
  * live one is `missed+designated` (docs/MODEL.md → "IR return timing": the designated-for-return
  * curve when Yahoo shows the tag, else the curve for the games already missed in a row).
  */
-export function irPlayProbabilityAhead(ir: IrReturn, who: { missed?: number; designated: boolean }, ahead: number, variant: IrVariant = "missed+designated"): number {
+export function irPlayProbabilityAhead(ir: IrReturn, who: { missed?: number; designated: boolean; week?: number }, ahead: number, variant: IrVariant = "missed+designated"): number {
   const i = Math.min(Math.max(1, Math.round(ahead)), PERSISTENCE_HORIZON) - 1;
-  if (who.designated && variant !== "pooled" && variant !== "missed") return ir.designated[i]!;
-  if (variant === "pooled" || variant === "pooled+designated") return ir.pooled[i]!;
-  return ir.byMissed[irMissedBucket(who.missed ?? 0)][i]!;
+  const base = who.designated && variant !== "pooled" && variant !== "missed"
+    ? ir.designated[i]!
+    : variant === "pooled" || variant === "pooled+designated" ? ir.pooled[i]! : ir.byMissed[irMissedBucket(who.missed ?? 0)][i]!;
+  if (variant === "missed+designated+week" && ir.byWeek && who.week !== undefined && ir.pooled[i]! > 0) {
+    return Math.min(1, base * (ir.byWeek[seasonBucket(who.week)][i]! / ir.pooled[i]!));
+  }
+  return base;
 }
 
 /**

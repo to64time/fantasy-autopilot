@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IR_MINIMUM_WEEKS, PERSISTENCE_HORIZON, consecutiveMissed, defaultIrReturn, defaultPersistence, fitIrReturn, fitPersistence, injuryGroup, irMissedBucket, irPlayProbabilityAhead, playProbabilityAhead } from "../src/persistence";
+import { IR_MINIMUM_WEEKS, PERSISTENCE_HORIZON, consecutiveMissed, defaultIrReturn, defaultPersistence, fitIrReturn, fitPersistence, injuryGroup, irMissedBucket, irPlayProbabilityAhead, playProbabilityAhead, seasonBucket } from "../src/persistence";
 import {
   applyCalibration,
   fitCalibration,
@@ -227,6 +227,33 @@ describe("injury groups (studied, not shipped)", () => {
     expect(playProbabilityAhead(grouped, "O", 2, { injury: "hamstring" })).toBe(grouped.byInjury!.O["soft-tissue"][1]);
     const plain = fitPersistence(samples);
     expect(playProbabilityAhead(plain, "O", 2, { injury: "concussion" })).toBe(plain.rates.O[1]);
+  });
+});
+
+describe("IR return timing: the week-of-season factor (studied, not shipped)", () => {
+  it("buckets the week of the season", () => {
+    expect([1, 6, 7, 12, 13, 18].map(seasonBucket)).toEqual(["early", "early", "mid", "mid", "late", "late"]);
+  });
+  const samples = [
+    ...Array.from({ length: 30 }, () => ({ missed: 2, designated: false, week: 3, ahead: 4, played: true })),
+    ...Array.from({ length: 30 }, () => ({ missed: 2, designated: false, week: 14, ahead: 4, played: false })),
+  ];
+  it("fits a curve per season bucket, shrunk toward the pooled curve, only when the samples carry a week", () => {
+    expect(fitIrReturn(samples.map(({ week: _w, ...s }) => s)).byWeek).toBeUndefined();
+    const ir = fitIrReturn(samples, { shrink: 10 });
+    expect(ir.weekCounts!.early[3]).toBe(30);
+    expect(ir.weekCounts!.late[3]).toBe(30);
+    expect(ir.byWeek!.early[3]).toBeCloseTo((30 + 10 * ir.pooled[3]!) / 40, 6);
+    expect(ir.byWeek!.late[3]).toBeCloseTo((0 + 10 * ir.pooled[3]!) / 40, 6);
+    expect(ir.byWeek!.mid[3]).toBeCloseTo(ir.pooled[3]!, 10);
+  });
+  it("applies the factor only under its own variant, and never above 1", () => {
+    const ir = fitIrReturn(samples, { shrink: 10 });
+    const base = irPlayProbabilityAhead(ir, { missed: 2, designated: false, week: 3 }, 4);
+    expect(base).toBe(ir.byMissed["2-3"][3]);
+    expect(irPlayProbabilityAhead(ir, { missed: 2, designated: false, week: 3 }, 4, "missed+designated+week")).toBeCloseTo(Math.min(1, base * ir.byWeek!.early[3]! / ir.pooled[3]!), 10);
+    expect(irPlayProbabilityAhead(ir, { missed: 2, designated: false, week: 14 }, 4, "missed+designated+week")).toBeLessThan(base);
+    expect(irPlayProbabilityAhead(ir, { missed: 2, designated: false }, 4, "missed+designated+week")).toBe(base);
   });
 });
 

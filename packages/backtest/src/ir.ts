@@ -6,7 +6,7 @@
  * season, against the v1.1 rule (0 through the 4-game minimum, then 0.5) and the fitted variants.
  */
 import { type ReserveKind, reserveKind } from "@fa/ingest";
-import { IR_MINIMUM_WEEKS, IR_MISSED_BUCKETS, type IrMissedBucket, type IrReturn, type IrSample, type IrVariant, PERSISTENCE_HORIZON, type Tier, consecutiveMissed, fitIrReturn, irMissedBucket, irPlayProbabilityAhead, tierOf } from "@fa/models";
+import { IR_MINIMUM_WEEKS, IR_MISSED_BUCKETS, type IrMissedBucket, type IrReturn, type IrSample, type IrVariant, PERSISTENCE_HORIZON, SEASON_BUCKETS, type SeasonBucket, type Tier, consecutiveMissed, fitIrReturn, irMissedBucket, irPlayProbabilityAhead, seasonBucket, tierOf } from "@fa/models";
 import type { FantasyPosition } from "@fa/players";
 import type { Loaded, SeasonData } from "./load";
 import { RANK_LOOKBACK } from "./persistence";
@@ -88,7 +88,7 @@ export interface IrReport {
   /** Brier score per model: overall, designated / not, and by weeks ahead. */
   brier: Record<string, { overall: number; designated: number; notDesignated: number; byAhead: number[]; n: number }>;
   /** Empirical P(play) on the test seasons by missed bucket (not designated) and by reserve kind, with counts. */
-  empirical: { byMissed: Record<IrMissedBucket, { rate: number[]; n: number[] }>; designated: { rate: number[]; n: number[] }; byKind: Record<string, { rate: number[]; n: number[] }> };
+  empirical: { byMissed: Record<IrMissedBucket, { rate: number[]; n: number[] }>; designated: { rate: number[]; n: number[] }; byKind: Record<string, { rate: number[]; n: number[] }>; byWeek: Record<SeasonBucket, { rate: number[]; n: number[] }> };
   notes: string[];
 }
 
@@ -143,11 +143,14 @@ export function evaluateIr(data: Loaded, trainSeasons: number[], testSeasons: nu
     missed: variant("missed"),
     "missed+designated": variant("missed+designated"),
     "pooled+designated": variant("pooled+designated"),
+    "missed+designated+week": variant("missed+designated+week"),
   };
   const brier: IrReport["brier"] = {};
   for (const [name, f] of Object.entries(models)) brier[name] = brierOf(test, f);
   const byMissed = {} as IrReport["empirical"]["byMissed"];
   for (const b of IR_MISSED_BUCKETS) byMissed[b] = rates(test, (r) => !r.designated && irMissedBucket(r.missed) === b);
+  const byWeek = {} as IrReport["empirical"]["byWeek"];
+  for (const b of SEASON_BUCKETS) byWeek[b] = rates(test, (r) => seasonBucket(r.week) === b);
   const byKind: IrReport["empirical"]["byKind"] = {};
   for (const kind of ["ir", "ir-return", "pup", "nfi"] as const) byKind[kind] = rates(test, (r) => r.kind === kind);
   const notes = [
@@ -155,7 +158,7 @@ export function evaluateIr(data: Loaded, trainSeasons: number[], testSeasons: nu
     `missed = games missed in a row before the week (box scores); the live forecast counts the same from this season's facts.`,
     "Brier = mean squared error of P(play); 0 is perfect, a constant 0.5 scores 0.25.",
   ];
-  return { trainSeasons, testSeasons, tier, samples: { train: train.length, test: test.length, testDesignated: test.filter((s) => s.designated).length }, fitted, brier, empirical: { byMissed, designated: rates(test, (r) => r.designated), byKind }, notes };
+  return { trainSeasons, testSeasons, tier, samples: { train: train.length, test: test.length, testDesignated: test.filter((s) => s.designated).length }, fitted, brier, empirical: { byMissed, designated: rates(test, (r) => r.designated), byKind, byWeek }, notes };
 }
 
 export function describeIr(r: IrReport): string {
@@ -169,9 +172,11 @@ export function describeIr(r: IrReport): string {
   for (const b of IR_MISSED_BUCKETS) lines.push(`  not designated, missed ${b.padEnd(4)} ${row(r.empirical.byMissed[b])}`);
   lines.push(`  designated for return     ${row(r.empirical.designated)}`);
   for (const [k, e] of Object.entries(r.empirical.byKind)) lines.push(`  kind ${k.padEnd(10)}            ${row(e)}`);
+  for (const b of SEASON_BUCKETS) lines.push(`  on reserve in ${b.padEnd(5)} season    ${row(r.empirical.byWeek[b])}`);
   lines.push("Fitted curves (shrunk toward the prior; n in brackets):");
   for (const b of IR_MISSED_BUCKETS) lines.push(`  missed ${b.padEnd(4)}  ${r.fitted.byMissed[b].map((x, i) => `${x.toFixed(2)}(${r.fitted.counts[b][i]})`).join(" ")}`);
   lines.push(`  designated   ${r.fitted.designated.map((x, i) => `${x.toFixed(2)}(${r.fitted.designatedCounts[i]})`).join(" ")}`);
   lines.push(`  pooled       ${r.fitted.pooled.map((x, i) => `${x.toFixed(2)}(${r.fitted.pooledCounts[i]})`).join(" ")}`);
+  if (r.fitted.byWeek) for (const b of SEASON_BUCKETS) lines.push(`  week ${b.padEnd(5)}   ${r.fitted.byWeek[b].map((x, i) => `${x.toFixed(2)}(${r.fitted.weekCounts![b][i]})`).join(" ")}`);
   return lines.join("\n");
 }
