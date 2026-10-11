@@ -1,0 +1,119 @@
+/**
+ * Rehearsal of the plan job without the network or Trigger.dev: the inputs come from the fetch
+ * cache (fixture files written where `pull` looks, fresh enough to be used), the rosters and
+ * standings from a roster-import snapshot in the in-memory database, the preferences from the
+ * league row; then the plan is built and recorded the way `plan-and-alert` does it.
+ */
+import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { parseScrape, rosterFromScrape, type ImportedPlayer } from "@fa/connector-manual";
+import { leagues, snapshots } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { checkFreshness, saveSnapshot } from "@fa/ingest";
+import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
+import { planWeek, recordPlan } from "@fa/planner";
+import { requireRuleset } from "@fa/rules";
+import { buildPlanInput, latestStandings, latestTradeOffers, latestWaiverPriority, type LeagueConfig } from "../src/lib/context";
+
+const root = new URL("../../../", import.meta.url).pathname;
+const now = new Date("2026-10-15T12:00:00Z"); // Thu Oct 15, 05:00 PT: before Week 6's first kickoff
+const season = 2026;
+
+// The cache files `pull` reads, named as it names them; copied fresh so nothing is fetched.
+const cacheFiles: Record<string, string> = {
+  [`nflverseSchedule-${season}.csv`]: "fixtures/ingest/games-2026-w01-w06.csv",
+  [`nflversePlayerWeek-${season}.csv`]: "fixtures/worker/stats-player-week-2026.csv",
+  [`nflverseTeamWeek-${season}.csv`]: "fixtures/worker/stats-team-week-2026.csv",
+  [`nflversePlayerWeek-${season - 1}.csv`]: "fixtures/worker/stats-player-week-2025.csv",
+  [`nflverseTeamWeek-${season - 1}.csv`]: "fixtures/worker/stats-team-week-2025.csv",
+  [`nflverseInjuries-${season}.csv`]: "fixtures/ingest/injuries-2026-w04.csv",
+  [`fantasyprosWeekly-${season}.csv`]: "fixtures/ingest/fp-weekly-2026-10-10.csv",
+};
+
+const leagueFile = (JSON.parse(readFileSync(`${root}leagues/leagues.json`, "utf8")) as { leagues: Array<LeagueConfig & { mode: string }> }).leagues[0]!;
+const cfg: LeagueConfig = { id: leagueFile.id, myTeam: leagueFile.myTeam, rulesetPath: `${root}${leagueFile.rulesetPath}`, fitPath: `${root}${leagueFile.fitPath}`, waivers: leagueFile.waivers, schedule: leagueFile.schedule };
+
+let rawDir: string;
+let handle: Awaited<ReturnType<typeof openMemoryDb>>;
+const teams = new Map<number, ImportedPlayer[]>();
+
+beforeAll(async () => {
+  rawDir = mkdtempSync(join(tmpdir(), "fa-worker-"));
+  for (const [name, src] of Object.entries(cacheFiles)) copyFileSync(`${root}${src}`, join(rawDir, name));
+  process.env.DATA_RAW_DIR = rawDir;
+  process.env.SEASON = String(season);
+  handle = await openMemoryDb();
+  const { db } = handle;
+  const index = indexFromCrosswalkFile(fixtureCrosswalkPath(season));
+  const ruleset = requireRuleset(JSON.parse(readFileSync(cfg.rulesetPath, "utf8")));
+  const rows = parseScrape(readFileSync(`${root}fixtures/hypeseason/scrape-2026-w05.txt`, "utf8")).rows;
+  for (const t of new Set(rows.map((r) => r.team))) teams.set(t, rosterFromScrape({ leagueId: cfg.id, season, team: t, rows, ruleset, index }).players);
+  const caleb = index.byExactName("Caleb Williams", "QB")!.id;
+  await db.insert(leagues).values({ id: cfg.id, name: "HypeSeason", sport: "nfl", platform: "yahoo", settings: { automation: { set_lineup: "observe" }, protectedPlayerIds: [caleb], hiddenPickupPositions: ["QB"], valuableMargin: 10, stashMargin: 8 } });
+  await saveSnapshot(db, {
+    leagueId: cfg.id, source: "yahoo-browser", kind: "roster-import", periodKey: "2026-w05", fetchedAt: new Date("2026-10-14T20:00:00Z"),
+    payload: { rosters: Object.fromEntries([...teams].map(([t, ps]) => [String(t), ps])), standings: { "6": { record: { wins: 2, losses: 2, ties: 0 }, pointsFor: 414.6, waiverPriority: 9 }, "4": { record: { wins: 3, losses: 1, ties: 0 }, pointsFor: 450.2 } } },
+  });
+});
+afterAll(async () => {
+  await handle.close();
+  rmSync(rawDir, { recursive: true, force: true });
+});
+
+describe("buildPlanInput", () => {
+  it("assembles the week's input from the cache, the latest import and the league row, and the inputs count as fresh", async () => {
+    const input = await buildPlanInput(handle.db, cfg, 6, now);
+    expect(input.period).toEqual({ season: 2026, week: 6 });
+    expect(input.myTeam).toBe(6);
+    expect(input.opponentTeam).toBe(4); // leagues.json schedule, week 6: [4, 6]
+    expect(input.rosters.size).toBe(teams.size);
+    expect(input.rosters.get(6)!.map((p) => p.name)).toContain("Jacoby Brissett");
+    expect(input.rosters.get(1)!.map((p) => p.name)).toContain("Josh Allen");
+    expect(input.preferences).toMatchObject({ hiddenPickupPositions: ["QB"], valuableMargin: 10, stashMargin: 8 });
+    expect(input.preferences!.protectedPlayerIds).toHaveLength(1);
+    expect(input.standings).toEqual({ "6": { wins: 2, losses: 2, ties: 0, pointsFor: 414.6 }, "4": { wins: 3, losses: 1, ties: 0, pointsFor: 450.2 } });
+    expect(input.tradeOffers).toBeUndefined();
+    expect(input.schedule).toBe(cfg.schedule);
+    expect(input.inputAges.map((a) => a.source).sort()).toEqual(["fantasyprosWeekly", "nflverseInjuries", "nflverseSchedule"]);
+    expect(checkFreshness(input.inputAges, new Date()).ok).toBe(true);
+    expect([...input.teamGames.keys()].filter((k) => k.startsWith("2026|6|"))).toHaveLength(28); // 14 games, 4 teams on bye
+    expect(input.ecr.length).toBeGreaterThan(200);
+    const allen = input.factsThisSeason.filter((f) => f.id === input.rosters.get(1)!.find((p) => p.name === "Josh Allen")!.id);
+    expect(allen.map((f) => f.week)).toEqual([1, 2, 3, 4]); // BUF: bye in Week 5
+    expect(input.factsLastSeason.some((f) => f.id === allen[0]!.id && f.season === 2025)).toBe(true);
+    expect(input.factsThisSeason.some((f) => f.id === "DEF:CIN" && f.week === 4)).toBe(true); // the games fixture has few Week 5 finals
+    expect(input.streamingThreshold).toBe(1.5);
+    // Nothing was fetched: the cache was fresh, so no source snapshot was written.
+    expect((await handle.db.select().from(snapshots)).map((s) => s.kind)).toEqual(["roster-import"]);
+  });
+  it("reads the waiver priority, standings and offers from the latest import only", async () => {
+    expect(await latestWaiverPriority(handle.db, cfg.id, 6)).toBe(9);
+    expect(await latestWaiverPriority(handle.db, cfg.id, 4)).toBeUndefined();
+    expect(await latestTradeOffers(handle.db, cfg.id)).toBeUndefined();
+    expect(await latestStandings(handle.db, "nope")).toBeUndefined();
+  });
+  it("plans and records Week 6 end to end in observe mode, with playoff odds and the valuable list, idempotently", async () => {
+    const input = await buildPlanInput(handle.db, cfg, 6, now);
+    const plan = planWeek(input);
+    expect(plan.periodKey).toBe("2026-w06");
+    expect(plan.lineup.length).toBe(16); // every roster row, bench included
+    expect(plan.lineup.filter((l) => l.slot !== "BN").length).toBe(10);
+    expect(plan.playoffs?.mine.team).toBe(6);
+    expect(plan.playoffs!.mine.playoff).toBeGreaterThan(0);
+    expect(plan.playoffs!.playoffWeeks).toEqual([15, 16, 17]);
+    expect(plan.valuable?.length).toBeGreaterThan(0);
+    expect(plan.intents.some((i) => i.type === "set_lineup")).toBe(true);
+    const first = await recordPlan(handle.db, plan, { mode: "observe" });
+    expect(first.actions.length).toBe(plan.intents.length);
+    expect(first.actions.every((a) => a.created)).toBe(true);
+    const again = await recordPlan(handle.db, planWeek(input), { mode: "observe" });
+    expect(again.actions.every((a) => !a.created)).toBe(true);
+  });
+  it("fails loudly when the league has no roster import", async () => {
+    await handle.db.insert(leagues).values({ id: "empty", name: "Empty", sport: "nfl", platform: "yahoo" });
+    await expect(buildPlanInput(handle.db, { ...cfg, id: "empty" }, 6, now)).rejects.toThrow(/No roster import for empty/);
+  });
+});

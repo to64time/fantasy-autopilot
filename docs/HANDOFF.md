@@ -29,6 +29,15 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   `vitest.config.ts` and the root tsconfig): Thursday, Sunday before and during the early games, Monday, Tuesday's
   roll to the next week with the waiver run, an empty schedule, December DST. `localParts` is now exported from
   `@fa/planner`. 7 new tests: 239 total, `pnpm check` green.
+- **Plan-job rehearsal without the network** (`apps/worker/test/context.test.ts`): `buildPlanInput` is exercised the
+  way `plan-and-alert` runs it, with the fetch cache pre-filled from fixtures (`fixtures/worker/`: 2025 and 2026
+  weekly stats carved to the league's rostered players and the columns the fact builders read; the schedule,
+  injuries and FantasyPros files from `fixtures/ingest/`), a roster-import snapshot built from the Week 5 scrape with
+  standings and a waiver priority, and the league row's preferences. Checks the opponent from the schedule, the
+  preferences, standings, input ages (fresh), facts for this and last season, then `planWeek` + `recordPlan` end to
+  end in observe mode (playoff odds, valuable list, idempotent re-record) and the missing-import error. Caveat
+  written into the test: the games fixture has few Week 5 finals and no defensive players, so Week 5 DEF facts are
+  mostly absent there. 4 new tests: 243 total, `pnpm check` green.
 - Nothing else in the queue runs from the cloud: Sleeper and The Odds API wait on the network allowance, the Hawks
   phase on the FODS survey in Kyle's signed-in browser, everything Yahoo on his machine (session 2l's machine list).
 - Next steps: machine list unchanged (SETUP §1-4, `login`, `read --week 6`, six page captures, trade lists into
