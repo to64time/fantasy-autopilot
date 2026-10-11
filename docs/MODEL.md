@@ -363,6 +363,31 @@ Nothing ships. `fitPersistence(samples, { byInjury: true })` and `injuryGroup` s
 injury. Revisit when two more seasons are in, or with the deep tier pooled in for sample size (not tried: the deep
 tier's healthy rate differs, so pooling would need the tier as a factor).
 
+## Injury type in the return curves, with 2020 added — deep dive (Oct 11, 2026; `pnpm backtest:injuries --train 2020,…`)
+Why: the injury-type study above ended "revisit when two more seasons are in". nflverse carries injury reports, box
+scores and weekly rosters back to 2019, but the FantasyPros history (DynastyProcess `db_fpecr`) has a single 2019
+weekly scrape (Dec 27: 518 rows), so 2019 gives no tier and is unusable; 2020 has a full season of weekly scrapes
+(14,129 rows). So this is "one more season", not two, and it is the COVID season: players on the reserve/COVID list are
+off the injury report, and "illness" rows may be protocol-related, which touches the **not injury** group most. Same
+samples, groups, tier, shrinkage and metric as the first study; only the training window changes.
+
+### Hypotheses (written before running)
+U1. The pooled status × weeks-ahead curve is stable: fitted on 2020-2023 it scores within 0.002 of the 2021-2023 fit on
+    2024 (0.173), and its Out curve moves by under 0.03 at every horizon.
+U2. One more season does not rescue the grouped fit: on 2024 the grouped curve stays within ±0.003 of the pooled one
+    overall and is not better on O by more than 0.005. The first study's per-group losses were noise, and noise does
+    not shrink much with a third more data.
+U3. The ordering of the Out groups holds on the 2020-2023 fit: concussion fastest next week (≥ 0.45), knee and
+    ankle/foot slowest (≤ 0.30), soft tissue at the pooled rate (0.30-0.38).
+U4. The not-injury group is where 2020 shows: its 2020-2023 Out curve at 1 week ahead is lower than the 2021-2023 one
+    (COVID-protocol absences lasting a second week), by at least 0.05 where there are 15+ samples; if the samples stay
+    under 15 the hypothesis is unresolved, not confirmed.
+Promotion rule, unchanged from the first study: the grouped fit must beat the pooled one on 2024 (fit 2020-2023)
+overall **and** for O; then it must not be worse overall on 2023 (fit 2020-2022) nor on 2025 (fit 2020-2024). If it
+passes, v1.3 = the group curves in the rest-of-season forecast only, and the planner passes the report's injury. If
+it fails, nothing ships and the finding is recorded; the next revisit is with the deep tier pooled in as a factor, or
+when 2026 is complete.
+
 ## The season's end in the IR curves — deep dive (Oct 11, 2026; `pnpm backtest:ir`, `docs/backtest/ir.json`)
 Why: the IR return curves (v1.2) are indexed by weeks ahead only. A player on reserve in week 3 and one on reserve in
 week 13 get the same P(play 4 weeks ahead), yet the second has a team that may be out of contention and a season that
