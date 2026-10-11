@@ -388,6 +388,44 @@ passes, v1.3 = the group curves in the rest-of-season forecast only, and the pla
 it fails, nothing ships and the finding is recorded; the next revisit is with the deep tier pooled in as a factor, or
 when 2026 is complete.
 
+### Results (`docs/backtest/injuries-from2020.json`, holdouts in `injuries-from2020-holdout-2023.json`, `-2025.json`)
+Startable tier, Brier of P(play), the status curve vs the same with the injury group, training window starting 2020:
+
+| Holdout | status × ahead | + injury group | O only: status / grouped | train / test samples |
+| --- | --- | --- | --- | --- |
+| 2023 (fit 2020-2022) | 0.170 | 0.170 | 0.215 / 0.213 | 5000 / 1370 |
+| **2024 (fit 2020-2023, the gate)** | **0.173** | 0.178 | 0.216 / 0.225 | 6370 / 1271 |
+| 2025 (fit 2020-2024) | 0.207 | 0.206 | 0.230 / 0.225 | 7641 / 1426 |
+
+Beside the first study (training from 2021): 2023 0.169 / 0.170, 2024 0.173 / 0.177, 2025 0.208 / 0.206. The extra
+season added about a third more Out samples per group (soft tissue 57 → 83, ankle/foot 69 → 96, knee 30 → 42,
+concussion 26 → 29) and moved nothing that matters. By group on 2024 the grouped curve still loses where it has the
+most data (ankle/foot 0.141 vs 0.130, concussion 0.265 vs 0.253, upper body 0.171 vs 0.167) and wins only on soft
+tissue (0.176 vs 0.178).
+
+- **U1 confirmed.** The pooled curve fitted on 2020-2023 scores 0.173 on 2024, the same as the 2021-2023 fit; its Out
+  curve is 0.33 0.49 0.59 0.63 0.67 0.68 0.66 0.68 against 0.34 0.49 0.59 0.65 0.70 0.70 0.69 0.70, within 0.03 at
+  1-4 weeks and 0.032 at 5. The baseline is stable; one more season is not going to change what ships.
+- **U2 confirmed in direction, the bound missed on the worse side.** Grouped is 0.004 worse than pooled overall on
+  2024 (0.1775 vs 0.1734; predicted within ±0.003) and 0.009 worse on O (predicted not better by more than 0.005: it is
+  not better, it is worse).
+- **U3 confirmed, one edge.** Out next week on the 2020-2023 fit: concussion 0.49 (≥ 0.45), ankle/foot 0.23 (≤ 0.30),
+  knee 0.31 (0.01 over the bound), soft tissue 0.34 (in the 0.30-0.38 band). The ordering is the same as before.
+- **U4 unresolved.** The Out not-injury group has 8 training samples at 1 week ahead (5 before 2020 was added), under
+  the 15 the hypothesis required; its fitted 0.51 vs 0.49 is the prior speaking. Questionable not-injury has 41 samples
+  at 1 week and reads 0.86 (0.84 before). Whatever 2020's protocols did, it does not reach the startable tier's report
+  rows in numbers that can be measured.
+- **Gate failed** again: worse on 2024 overall and for O. The holdouts repeat the first study: a tie on 2023, a gain of
+  0.002 on 2025.
+
+### Decision
+Nothing ships; the injury-type variant stays a study. With training from 2020 the per-group Out curves have 30-100
+samples per horizon and still do not beat the pooled curve on two of three held-out seasons, so the thin-sample
+explanation only goes so far: between-season noise in who gets hurt how is the larger term, and a group curve built
+on three or four seasons chases it. The two revisits left: the deep tier pooled in with the tier as a factor (more
+samples, different healthy rate), and the end of 2026 as a fourth holdout. `pnpm backtest:injuries --train 2020,…`
+reproduces the three files; the 2019 FantasyPros scrape is a single date and stays out of every fit.
+
 ## The season's end in the IR curves — deep dive (Oct 11, 2026; `pnpm backtest:ir`, `docs/backtest/ir.json`)
 Why: the IR return curves (v1.2) are indexed by weeks ahead only. A player on reserve in week 3 and one on reserve in
 week 13 get the same P(play 4 weeks ahead), yet the second has a team that may be out of contention and a season that

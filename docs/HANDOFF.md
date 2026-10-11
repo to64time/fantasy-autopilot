@@ -4,6 +4,29 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2m — Sunday Oct 11, 2026 (afternoon) — injury-type curves re-studied with 2020; cloud queue otherwise empty
+- Cloud session, started from this repo on branch `claude/adoring-faraday-l67y0q`, which was fast-forwarded onto
+  `claude/busy-mayer-ydqtjd` (session 2l's twelve commits; `main` does not have them yet, no PR was opened). Kyle: "ok
+  lets get back to building". Checked first: Sleeper still CONNECT 403 from the container; FODS, The Odds API,
+  FantasyPros, NBA.com, Hashtag Basketball and DARKO all refused by the network policy; nflverse release assets and a
+  `GIT_LFS_SKIP_SMUDGE=1` clone of DynastyProcess's data repo are reachable (`db_playerids.csv` by raw URL is not).
+- The queue's one cloud-doable item was "item 7 again with two more seasons". Downloaded 2019-2025 (stats, injuries,
+  weekly rosters, games) and rebuilt the FantasyPros history from the parquet; `pnpm backtest:injuries` with the default
+  seasons reproduces `docs/backtest/injuries.json` byte for byte on the fresh download. **2019 is unusable**: the
+  FantasyPros history has one 2019 weekly scrape (Dec 27), so only 2020 could be added.
+- Study (MODEL.md → "Injury type in the return curves, with 2020 added"; hypotheses committed before the run; results in
+  `docs/backtest/injuries-from2020*.json`): training from 2020 adds a third more Out samples per group and changes
+  nothing. Gate (2024): pooled 0.173, grouped 0.178, O 0.216 vs 0.225; 2023 a tie; 2025 better by 0.002. **Nothing
+  ships**, fixture unchanged, no code changed. The pooled baseline is stable to 0.03 at every horizon (U1), so more
+  seasons will not move what ships either; the revisits left are the deep tier as a factor and 2026 as a fourth holdout.
+- Nothing else in the queue runs from the cloud: Sleeper and The Odds API wait on the network allowance, the Hawks
+  phase on the FODS survey in Kyle's signed-in browser, everything Yahoo on his machine (session 2l's machine list).
+- Next steps: machine list unchanged (SETUP §1-4, `login`, `read --week 6`, six page captures, trade lists into
+  `leagues.json`, league settings check, confirm the valuable-player margins); `api.sleeper.app` / `api.sleeper.com`
+  in the environment's allowed domains, then the two-source projection study; a PR from this branch into `main` when
+  Kyle wants the deploys to pick up v1.2 and the playoff planning.
+
+
 ## Session 2l — Sunday Oct 11, 2026 — IR return timing deep dive, forecast v1.2
 - Cloud session, Kyle: "ok lets keep building" (the first message was a status report pasted into another repo's
   checkout; fantasy-autopilot was attached and all work happened in its clone; the other repo was not changed).
