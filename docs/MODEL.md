@@ -308,3 +308,26 @@ clearly too low.
    reserve in week 12 has at most 6 horizons, and the late-season samples are the thinnest.
 9. The designated-for-return curve from a fuller source (the NFL transaction wire records every designation; nflverse
    rosters miss some): would firm up the thinnest curve that ships.
+
+## Injury type in the return curves — deep dive (Oct 11, 2026; `pnpm backtest:injuries`, `docs/backtest/injuries.json`)
+Why: the persistence curves (v1.1) treat every Out player alike, and a concussion is not a hamstring. The report
+carries `report_primary_injury` (79 distinct strings on Q/D/O rows 2021-2024, "left"/"right" prefixes included), so
+the question is whether grouping it beats the pooled status curve on the held-out season. Groups, fixed before the
+run from the strings' counts: **soft tissue** (hamstring, groin, calf, quadricep, thigh, oblique, pectoral), **knee**,
+**ankle/foot** (ankle, foot, toe, heel, achilles, shin), **concussion**, **upper body** (shoulder, ribs, chest, back,
+neck, abdomen, wrist, hand, thumb, finger, forearm, elbow), **not injury** (illness, personal matter, resting,
+coach's decision), **other** (everything else, and a missing field). Same samples, tier and metric as the
+persistence study; the group curves are shrunk toward the fitted status curve (10 pseudo-observations), so a thin
+group simply stays at the pooled curve.
+
+### Hypotheses (written before running)
+T1. Concussion resolves fast: an Out concussion plays the next week over 0.55 of the time (pooled O: 0.34) and is at
+    the Questionable level (≥ 0.75) from 2 weeks ahead.
+T2. Soft tissue is slow and recurs: an Out soft-tissue player is under 0.30 next week, and a Questionable one sits
+    below the pooled Q curve at 2-4 weeks ahead (re-aggravation).
+T3. Knee is the slowest Out group: under 0.50 through 4 weeks ahead.
+T4. Not-injury (illness, personal) is near healthy from next week: ≥ 0.85 at every horizon for Q and O alike.
+T5. The group × status × weeks-ahead fit beats the status × weeks-ahead curve on the 2024 Brier overall and for O.
+Promotion rule: T5 on 2024 is the gate (overall and O both better); then confirm on 2023 (fit 2021-2022) and 2025
+(fit 2021-2024) that it is not worse overall on either. If it fails the gate, nothing ships and the finding is
+recorded. If it passes, v1.3 = the group curves in the rest-of-season forecast only.
