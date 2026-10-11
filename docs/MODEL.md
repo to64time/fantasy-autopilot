@@ -420,3 +420,26 @@ Conclusion: no fuller source from here. The live forecast reads the designation 
 official tag, so the curve is applied to the right players; it is just fitted on about 40% of them, and nothing says
 the recorded 40% return differently from the rest. Revisit if a transaction feed becomes reachable, or on Kyle's
 machine where the network is open.
+
+## Expected points as the usage signal — deep dive (Oct 11, 2026; `pnpm backtest`, `docs/backtest/latest.json`)
+Why: round 1 found that trailing box-score usage is a weaker signal than the consensus rank and adds nothing to it
+(H1, H2). One reason is noise: a player's actual yards and touchdowns in a game swing far more than the opportunity
+behind them. ffopportunity (ffverse, free, reachable from the cloud) models the expected yards, touchdowns and
+receptions of every play from its situation, so a player-week has an *expected* stat line beside the actual one. The
+study swaps the usage layer's input: the trailing average of expected stat lines (with actual attempts, carries and
+targets as the volume) instead of actual ones, scored under the league's rules, everything else unchanged. Same
+walk-forward harness, test seasons 2022-2024, baselines and the shipped M3 as the comparison.
+
+### Hypotheses (written before running)
+X1. Expected usage alone beats actual usage alone (M1x vs M1): lower regret and lower RMSE at every position with
+    expected stats (QB, RB, WR, TE); K and DEF have no expected line and are unchanged.
+X2. Blended into the rank projection at 75/25 with the market term (M3x), expected usage beats the shipped M3 on
+    paired weekly regret, and the 90% block-bootstrap interval vs M3 excludes zero.
+X3. The gain is largest at RB and WR, where touchdowns drive the noise: RMSE at least 0.05 better than M3 there, and
+    smaller at QB and TE.
+X4. The signal deserves more weight than box-score usage did: 50/50 with expected usage (M2x) is at least as good as
+    75/25 (M3x) on regret, where 50/50 with actual usage was worse than 75/25.
+Promotion rule (unchanged from round 1): a change ships only if its paired weekly regret vs the current version
+(M3, v1.2's forecast) has a 90% interval above zero, or it is a wash on regret and clearly better on RMSE. If it
+ships, the live planner needs the expected-points file for the current season in its inputs (the source and parser
+exist in `@fa/ingest`), and the fit's usage priors are refit on expected lines.
