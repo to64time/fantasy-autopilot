@@ -195,3 +195,35 @@ lineup, not the waiver alerts.
 6. IR return timing from nflverse weekly roster status (replaces the 0.5 assumption above).
 7. Injury type (`report_primary_injury`) as a dimension of the return curve: hamstring vs concussion vs ACL plainly
    differ, and the field is in the data; needs grouping and a sample-size check.
+
+## IR return timing — deep dive (Oct 11, 2026; `pnpm backtest:ir`, `docs/backtest/ir.json`)
+Why: v1.1 gives a player on injured reserve 0 for 4 weeks and then a flat 0.5, and the 0.5 was an assumption: IR
+players leave the weekly injury report, so the persistence study had no data on them. nflverse's weekly rosters
+(`roster_weekly_<season>.csv`, one row per player per team game week) carry the roster `status` (ACT / INA / RES / ...)
+and the NFL's `status_description_abbr` (R01 Reserve/Injured, R48 Reserve/Injured designated for return, R04
+Reserve/PUP, R05 Reserve/NFI; the meanings are the league's codes and are checked against the data below). The study:
+given a fantasy-position player on reserve in week N, what is P(play) 1 to 8 weeks ahead, and does the answer depend on
+what the live forecast can know: how many games he has already missed in a row (the box score says, so the planner can
+count it) and whether he is designated for return (Yahoo shows `IR-R`)?
+
+Data: weekly rosters 2021-2024 (status, code), box scores (played = appeared), schedule (team had a game), consensus
+ranks for the tier. A sample is one (player on reserve R01 / R48 / R04 / R05 in week N, weeks ahead k) where the team
+plays in week N+k; the tier is the player's best consensus rank over the 4 weeks before the stint began and the stint
+itself (a player on IR for two months is off every page; what matters is what he was before). Startable tier only,
+like the persistence curves. Fit on 2021-2023, score on 2024, Brier of P(play).
+
+### Hypotheses (written before running)
+I1. The live rule's first half is right: P(play) at 1-3 weeks ahead is under 0.05 for a player in his first reserve
+    week (the NFL minimum is 4 games; a return 4 weeks ahead is possible when the placement predates week N).
+I2. The live rule's second half (0.5 after the minimum) is too high on average: pooled over everyone on reserve, P(play)
+    at 5-8 weeks ahead is under 0.40, because season-ending injuries dominate the reserve list.
+I3. Games already missed separate the cases: a player 1-3 games into a stint returns at a rising rate (0.3-0.5 by
+    6 weeks ahead); one 6+ games in who is still on reserve is mostly done for the season (under 0.25 at every
+    horizon). The split beats the pooled curve on the test season.
+I4. Designated for return (R48) is the strongest signal in the data: such a player plays within 3 weeks over 70% of the
+    time; a model that uses the flag beats one that does not, on the R48 subset and overall.
+I5. The fitted rule (missed bucket × designated × weeks ahead) beats the live rule (0 for 4 weeks, then 0.5) on the
+    2024 Brier overall and at every horizon from 5 weeks on.
+Promotion rule: the candidate ships into the rest-of-season forecast only if it beats the live rule on the overall
+2024 Brier and is not worse at horizons 1-4 (where the live rule's zeros are hard to beat). If I3 fails the shipped
+curve is pooled by weeks ahead; if I4 fails the flag is dropped. This week's forecast is unaffected either way.
