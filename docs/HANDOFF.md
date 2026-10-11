@@ -64,8 +64,8 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - **Alert cadence default (Kyle to confirm):** a T-90 run now alerts only when it created a new move (a late change);
   the Sunday 8:30 plan and the waiver run always alert. Without this, every Sunday kickoff slot would re-send the same
   lineup. And the daily planner books T-90 runs only for kickoff slots involving one of my rostered players' NFL teams
-  (every slot when no import exists yet). 9 new tests: 255 total, `pnpm check` green. Note: `apps/web` `next build`
-  was not re-run here (only its typecheck); the routes changed imports only within packages it already transpiles.
+  (every slot when no import exists yet). 9 new tests: 255 total, `pnpm check` green. `apps/web` `next build` passes
+  with the changed routes.
 - Nothing else in the queue runs from the cloud: Sleeper and The Odds API wait on the network allowance, the Hawks
   phase on the FODS survey in Kyle's signed-in browser, everything Yahoo on his machine (session 2l's machine list).
 - Next steps: machine list unchanged (SETUP §1-4, `login`, `read --week 6`, six page captures, trade lists into
