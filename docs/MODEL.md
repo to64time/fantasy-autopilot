@@ -362,3 +362,22 @@ Nothing ships. `fitPersistence(samples, { byInjury: true })` and `injuryGroup` s
 (`pnpm backtest:injuries` reports the variant); the live fit does not set the block and the planner does not pass the
 injury. Revisit when two more seasons are in, or with the deep tier pooled in for sample size (not tried: the deep
 tier's healthy rate differs, so pooling would need the tier as a factor).
+
+## The season's end in the IR curves — deep dive (Oct 11, 2026; `pnpm backtest:ir`, `docs/backtest/ir.json`)
+Why: the IR return curves (v1.2) are indexed by weeks ahead only. A player on reserve in week 3 and one on reserve in
+week 13 get the same P(play 4 weeks ahead), yet the second has a team that may be out of contention and a season that
+ends in 5 weeks; and the long-horizon samples (7-8 weeks ahead) can only come from early-season stints, so if early
+stints return more, the tail of the pooled curve is lifted by them. The live forecast knows the current week, so the
+candidate dimension is the week of the season the player is on reserve in: **early** (weeks 1-6), **mid** (7-12),
+**late** (13+). Same samples, tier and metric as the IR study.
+
+### Hypotheses (written before running)
+C1. Late-season stints return less: P(play) at 3-4 weeks ahead for a player on reserve in week 13+ is at least 0.10
+    below the early-season rate (shutdowns, and the roster snapshot's lag matters less than the calendar).
+C2. The pooled curve's tail is lifted by early stints: the early bucket's 7-8 weeks-ahead rate is above the pooled
+    curve's, and the mid bucket's rate at the horizons it has is below it.
+C3. A week-of-season factor on top of the shipped curves (games missed × designated), fitted as the bucket's curve over
+    the pooled curve per horizon and clipped to [0, 1] after multiplying, beats the shipped curves on the 2024 Brier
+    overall and at 3-6 weeks ahead, and is not worse on 2023 or 2025.
+Promotion rule: C3 on 2024 is the gate; confirm on 2023 and 2025 (not worse overall on either). If the gate fails,
+nothing ships and the finding is recorded; if it passes, v1.3 = the factor in the rest-of-season forecast only.
