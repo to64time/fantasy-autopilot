@@ -264,9 +264,9 @@ describe("expected-usage facts (studied, not shipped)", () => {
     expPassYards: 0, expRecYards: 31.2, expRushYards: 58.5, expPassTd: 0, expRecTd: 0.2, expRushTd: 0.6, expReceptions: 3.9, expPassCompletions: 0, expPassInt: 0,
     fantasyPoints: 12, expFantasyPoints: 14.1, ...o,
   });
-  const actual = [
-    { season: 2026, week: 4, id: "p1", name: "Some Back", position: "RB" as const, team: "DET" as const, stats: { rush_att: 14, rush_yd: 80, rush_td: 1, targets: 5, rec: 4, rec_yd: 20, fum_lost: 1 }, played: true, offenseSnaps: 40 },
-    { season: 2026, week: 4, id: "k1", name: "A Kicker", position: "K" as const, team: "DET" as const, stats: { pat_made: 3 }, played: true },
+  const actual: PlayerWeekFact[] = [
+    { season: 2026, week: 4, id: "p1", name: "Some Back", position: "RB", team: "DET", stats: { rush_att: 14, rush_yd: 80, rush_td: 1, targets: 5, rec: 4, rec_yd: 20, fum_lost: 1 }, played: true, offenseSnaps: 40 },
+    { season: 2026, week: 4, id: "k1", name: "A Kicker", position: "K", team: "DET", stats: { pat_made: 3 }, played: true },
   ];
   it("replaces yards, touchdowns and receptions with the expected ones, keeps the volume and the unmodelled stats actual", () => {
     const out = expectedUsageFacts([ep({})], actual);

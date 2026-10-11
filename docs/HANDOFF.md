@@ -52,8 +52,8 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   scores, three variants in the walk-forward backtest. All rejected: M3x is 0.22 regret/week worse than the shipped
   M3 ([−0.48, +0.05]), 50/50 worse still, usage-only barely better than actual usage-only. Nothing ships.
   `expectedUsageFacts` and the M1x/M2x/M3x specs stay in the backtest list, `pnpm backtest` now also prints the paired
-  comparison against the shipped model (`regretVsCurrent`), `docs/backtest/latest.json` carries the new rows. 5 new
-  tests: 227 total.
+  comparison against the shipped model (`regretVsCurrent`), `docs/backtest/latest.json` carries the new rows. 3 new
+  tests: 225 total.
 - Model round 2 is now closed from the cloud: items 1 (Sleeper) and 5 (The Odds API) wait on network access, 2
   (FantasyPros' own projected points) on live data from Week 6, 3-4 are low value for HypeSeason. Everything else in
   the handoff is Kyle's machine.
