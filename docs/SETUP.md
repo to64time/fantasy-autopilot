@@ -21,7 +21,11 @@ Secrets go into each platform's encrypted environment settings, never into chat,
    - `SLACK_BOT_TOKEN`, `SLACK_CHANNEL` — optional, from step 5
    - `SEASON=2026`, `TZ_LOCAL=America/Los_Angeles`
 3. Deploy: `cd apps/worker && TRIGGER_PROJECT_REF=proj_... pnpm deploy` (log in with `pnpm exec trigger login` first).
-4. The `daily-planner` schedule (4 AM Pacific) books that day's alert runs. Release 1 modes are in
+4. The deploy bundles the repo files the jobs read (`leagues/**/*.json`, `fixtures/models/*.json`, the player
+   crosswalk) through `additionalFiles` in `apps/worker/trigger.config.ts`; the build log lists each copy. At run time
+   the jobs find them from the working directory (`/app` in the container, the repo root locally); set `FA_ROOT` only
+   if they are somewhere else.
+5. The `daily-planner` schedule (4 AM Pacific) books that day's alert runs. Release 1 modes are in
    `leagues/leagues.json` (`"mode": "observe"` for Week 6; switch to `"recommend"` for Week 7).
 
 ## 3. Vercel (website and approval links)

@@ -14,13 +14,13 @@ import { sendNtfy } from "@fa/notify";
 import { describeGrade, describeIdeas, gradePlan, playoffOdds, tradeIdeasSnapshot, type Plan } from "@fa/planner";
 import { type LeagueConfig, buildPlanInput } from "../lib/context";
 import { requireRuleset } from "@fa/rules";
-import { env } from "../lib/env";
+import { env, repoFile } from "../lib/env";
 
 export const gradeWeek = schedules.task({
   id: "grade-week",
   cron: { pattern: "0 6 * * 2", timezone: "America/Los_Angeles" },
   run: async () => {
-    const config = JSON.parse(readFileSync(process.env.LEAGUES_FILE ?? "leagues/leagues.json", "utf8")) as { leagues: Array<LeagueConfig & { mode: string }> };
+    const config = JSON.parse(readFileSync(env.leaguesFile(), "utf8")) as { leagues: Array<LeagueConfig & { mode: string }> };
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       const season = env.season();
@@ -34,7 +34,7 @@ export const gradeWeek = schedules.task({
       const facts = [...playerFacts(rows, season), ...defenseFacts(parseCsv(teams.text), rows, allGames, season)];
       const out: Array<{ league: string; periodKey: string; benchPointsLeft: number }> = [];
       for (const league of config.leagues) {
-        const ruleset = requireRuleset(JSON.parse(readFileSync(league.rulesetPath, "utf8")));
+        const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8")));
         // The most recent plan whose week has fully played (last game final).
         const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"))).orderBy(desc(snapshots.fetchedAt)).limit(20);
         const plan = plans.map((p) => p.payload as Plan).find((p) => allGames.filter((g) => g.season === season && g.week === p.period.week && g.gameType === "REG").every((g) => g.homeScore !== undefined));

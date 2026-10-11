@@ -127,9 +127,14 @@ export function indexFromCrosswalkFile(path: string): PlayerIndex {
   return indexFromCrosswalkCsv(readFileSync(path, "utf8"));
 }
 
-/** The committed point-in-time crosswalk (fixtures/players/crosswalk-<season>.csv). */
+/** Where the committed point-in-time crosswalk lives, relative to the repo root. */
+export function crosswalkRelativePath(season: number): string {
+  return `fixtures/players/crosswalk-${season}.csv`;
+}
+
+/** The committed crosswalk as an absolute path, resolved from this source file (not valid once bundled: use `crosswalkRelativePath` with a known root). */
 export function fixtureCrosswalkPath(season: number): string {
-  return fileURLToPath(new URL(`../../../fixtures/players/crosswalk-${season}.csv`, import.meta.url));
+  return fileURLToPath(new URL(`../../../${crosswalkRelativePath(season)}`, import.meta.url));
 }
 
 export { canonicalId, normalizeTeam };

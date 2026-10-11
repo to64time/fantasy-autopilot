@@ -1,3 +1,29 @@
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+/**
+ * The directory the repo files are read from at run time: `leagues/leagues.json`, the rulesets,
+ * `fixtures/models/*.json` and the player crosswalk. Deployed on Trigger.dev they are copied next to
+ * the bundle (trigger.config.ts → additionalFiles) and the container runs from that directory; in
+ * `trigger dev` or a test the working directory may be apps/worker or the repo root. So: `FA_ROOT`
+ * when set, else the nearest directory at or above the working directory that holds
+ * `leagues/leagues.json`, else the working directory itself.
+ */
+export function findRepoRoot(start: string): string | undefined {
+  let dir = resolve(start);
+  for (;;) {
+    if (existsSync(join(dir, "leagues", "leagues.json"))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
+/** A repo file by its repo-relative path (an absolute path is returned unchanged). */
+export function repoFile(relative: string): string {
+  return resolve(env.root(), relative);
+}
+
 /** Every secret comes from the hosting platform's encrypted environment, never from the repo or the database. */
 function req(name: string): string {
   const v = process.env[name];
@@ -16,4 +42,6 @@ export const env = {
   rawDir: () => process.env.DATA_RAW_DIR ?? "/tmp/fa-raw",
   season: () => Number(process.env.SEASON ?? "2026"),
   timezone: () => process.env.TZ_LOCAL ?? "America/Los_Angeles",
+  root: () => process.env.FA_ROOT ?? findRepoRoot(process.cwd()) ?? process.cwd(),
+  leaguesFile: () => process.env.LEAGUES_FILE ?? repoFile("leagues/leagues.json"),
 };

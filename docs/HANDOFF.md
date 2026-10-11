@@ -38,6 +38,16 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   end in observe mode (playoff odds, valuable list, idempotent re-record) and the missing-import error. Caveat
   written into the test: the games fixture has few Week 5 finals and no defensive players, so Week 5 DEF facts are
   mostly absent there. 4 new tests: 243 total, `pnpm check` green.
+- **Second worker bug fixed before the first deploy.** The jobs read `leagues/leagues.json`, the ruleset, the model fit
+  and the player crosswalk by cwd-relative paths, and the crosswalk by a path relative to the source file; a Trigger.dev
+  deployment bundles code only and runs from `/app`, so every job would have failed on its first run. Now
+  `apps/worker/trigger.config.ts` ships those files with `additionalFiles` (`@trigger.dev/build` 4.7.3 added as a dev
+  dependency; the copy strips the leading `../..`, so they land as `/app/leagues/…` and `/app/fixtures/…`), and the
+  worker resolves every repo file through `env.root()` / `repoFile()` (`FA_ROOT`, else the nearest directory at or above
+  the cwd holding `leagues/leagues.json`, else the cwd). `@fa/players` gained `crosswalkRelativePath(season)`;
+  `fixtureCrosswalkPath` still serves the tools and the PC executor, which run from the repo. SETUP.md §2 says so.
+  3 new tests: 246 total, `pnpm check` green. Not verified from here: an actual `trigger deploy` (needs Kyle's
+  account); the first deploy's build log should list the copied files.
 - Nothing else in the queue runs from the cloud: Sleeper and The Odds API wait on the network allowance, the Hawks
   phase on the FODS survey in Kyle's signed-in browser, everything Yahoo on his machine (session 2l's machine list).
 - Next steps: machine list unchanged (SETUP §1-4, `login`, `read --week 6`, six page captures, trade lists into

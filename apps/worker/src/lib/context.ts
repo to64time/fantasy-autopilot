@@ -7,11 +7,11 @@ import { and, desc, eq } from "drizzle-orm";
 import { type Db, leagues, snapshots } from "@fa/db";
 import { SOURCES, type InputAge, fetchText, parseCsv, parseGames, parseInjuries, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
-import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
+import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import type { ImportedPlayer } from "@fa/connector-manual";
 import type { LiveFit, PlanInput } from "@fa/planner";
-import { env } from "./env";
+import { env, repoFile } from "./env";
 
 export interface LeagueConfig {
   id: string;
@@ -77,9 +77,9 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
   const season = env.season();
   const [league] = await db.select().from(leagues).where(eq(leagues.id, cfg.id));
   if (!league) throw new Error(`League ${cfg.id} is not in the database`);
-  const ruleset = requireRuleset(JSON.parse(readFileSync(cfg.rulesetPath, "utf8")));
-  const fit = JSON.parse(readFileSync(cfg.fitPath, "utf8")) as LiveFit;
-  const index = indexFromCrosswalkFile(fixtureCrosswalkPath(season));
+  const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile(cfg.rulesetPath), "utf8")));
+  const fit = JSON.parse(readFileSync(repoFile(cfg.fitPath), "utf8")) as LiveFit;
+  const index = indexFromCrosswalkFile(repoFile(crosswalkRelativePath(season)));
   const [games, thisStats, thisTeams, lastStats, lastTeams, injuries, ecr] = await Promise.all([
     pull(db, undefined, "nflverseSchedule", { season }),
     pull(db, undefined, "nflversePlayerWeek", { season }),

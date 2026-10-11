@@ -21,7 +21,7 @@ export const dailyPlanner = schedules.task({
   id: "daily-planner",
   cron: { pattern: "0 4 * * *", timezone: "America/Los_Angeles" },
   run: async () => {
-    const config = JSON.parse(readFileSync(process.env.LEAGUES_FILE ?? "leagues/leagues.json", "utf8")) as LeagueFile;
+    const config = JSON.parse(readFileSync(env.leaguesFile(), "utf8")) as LeagueFile;
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       const season = env.season();
