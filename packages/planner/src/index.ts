@@ -13,7 +13,8 @@ import {
 } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, normalizeName } from "@fa/players";
 import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment } from "@fa/rules";
-import { type PlayoffOdds, describePlayoffs, playoffOdds } from "./playoffs";
+import { type PlayoffOdds, describePlayoffs, playoffHorizon, playoffOdds, playoffWeights } from "./playoffs";
+import { type StashIdea, type ValuablePlayer, type ValuedRosterPlayer, playoffStashes, valuablePlayers } from "./valuable";
 import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIncoming, gradeIncomingOffers } from "./trades";
 
 export interface LiveFit extends Fitted {
@@ -48,7 +49,7 @@ export interface PlanInput {
   streamingThreshold?: number;
   draws?: number;
   /** Owner preferences (league settings): protected players are never proposed as drops, hidden positions never get pickup suggestions. */
-  preferences?: { protectedPlayerIds?: readonly string[]; hiddenPickupPositions?: readonly string[]; declinedTrades?: readonly TradeNote[]; pendingTrades?: readonly TradeNote[] };
+  preferences?: { protectedPlayerIds?: readonly string[]; hiddenPickupPositions?: readonly string[]; declinedTrades?: readonly TradeNote[]; pendingTrades?: readonly TradeNote[]; valuableMargin?: number; stashMargin?: number };
   /** With a schedule the plan also carries playoff odds; standings come from the latest roster import. */
   schedule?: Record<string, Array<[number, number]>>;
   standings?: Record<string, { wins: number; losses: number; ties: number; pointsFor?: number }>;
@@ -92,11 +93,15 @@ export interface Plan {
   winProbability?: number;
   streaming: StreamDecision[];
   scratches: ScratchSwap[];
-  intents: Array<{ type: ActionType; payload: unknown; summary: string }>;
+  intents: Array<{ type: ActionType; payload: unknown; summary: string; /** Set when the move needs Kyle's own approval whatever the ladder says (it drops a valuable player). */ approval?: string }>;
   notes: string[];
   playoffs?: PlayoffOdds;
   /** Incoming offers graded on the rest-of-season values, when the import carried any. */
   tradeOffers?: GradedIncomingOffer[];
+  /** My players whose drop always needs Kyle's approval, with the reason (phase 4 guardrail). */
+  valuable?: ValuablePlayer[];
+  /** Free agents worth stashing for the playoff weeks (also present as pickup intents). */
+  stashes?: StashIdea[];
 }
 
 /** The forecasting machinery a plan is built on, shared with the trade grader. */
@@ -205,26 +210,43 @@ export function makeForecaster(input: PlanInput): Forecaster {
 export interface RestOfSeason {
   /** The weeks valued, first = the current week. */
   weeks: number[];
-  /** Per player: expected points in each of those weeks (0 on a bye) and the sum. */
+  /** Weight applied to each week's value (1 unless playoff weights were given). */
+  weights: number[];
+  /** Sum of the weights: the divisor for per-week numbers. */
+  weeksEquivalent: number;
+  /** Per player: expected points in each of those weeks (0 on a bye), weighted, and the sum. */
   players: Map<string, { name: string; position: FantasyPosition; weekly: number[]; total: number }>;
   notes: string[];
 }
 
+export interface RestOfSeasonOptions {
+  throughWeek?: number;
+  extra?: Array<{ id: string; name: string; position: FantasyPosition; team?: string; status?: string }>;
+  /** With playoff odds: value through the last playoff week, each playoff week weighted by my chance of playing it. */
+  playoffs?: PlayoffOdds;
+  /** Explicit week -> weight (overrides `playoffs`). */
+  weights?: Record<number, number>;
+}
+
 /**
  * Rest-of-season values for every rostered player (and any extra ids given): the per-week forecast
- * through the last regular-season week by default, `throughWeek: 17` to include the playoffs.
+ * through the last regular-season week by default, `throughWeek: 17` to include the playoffs, or with
+ * `playoffs` the playoff weeks weighted by the odds of playing them (`playoffWeights`).
  */
-export function restOfSeason(input: PlanInput, opts: { throughWeek?: number; extra?: Array<{ id: string; name: string; position: FantasyPosition; team?: string; status?: string }> } = {}): RestOfSeason {
+export function restOfSeason(input: PlanInput, opts: RestOfSeasonOptions = {}): RestOfSeason {
   const fc = makeForecaster(input);
   const first = input.period.week!;
   const playoffStart = input.ruleset.playoffs?.weeks.length ? Math.min(...input.ruleset.playoffs.weeks) : 18;
-  const last = opts.throughWeek ?? playoffStart - 1;
+  const weightsByWeek = opts.weights ?? (opts.playoffs ? playoffWeights(opts.playoffs) : undefined);
+  const last = opts.throughWeek ?? (opts.playoffs && !opts.weights ? playoffHorizon(opts.playoffs) : playoffStart - 1);
   const weeks: number[] = [];
   for (let w = first; w <= last; w++) weeks.push(w);
+  const weights = weeks.map((w) => weightsByWeek?.[w] ?? 1);
+  const weeksEquivalent = weights.reduce((a, b) => a + b, 0);
   const players: RestOfSeason["players"] = new Map();
   const value = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }) => {
     if (players.has(p.id)) return;
-    const weekly = weeks.map((w) => fc.forecastFor(p, w).expected);
+    const weekly = weeks.map((w, i) => fc.forecastFor(p, w).expected * weights[i]!);
     players.set(p.id, { name: p.name, position: p.position, weekly, total: weekly.reduce((a, b) => a + b, 0) });
   };
   for (const roster of input.rosters.values()) for (const p of roster) value(p);
@@ -232,7 +254,11 @@ export function restOfSeason(input: PlanInput, opts: { throughWeek?: number; ext
   const notes = [...fc.notes, input.fit.persistence
     ? `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks carry a Q/D/O status through the fitted return curves, ${input.fit.persistence.ir ? "IR through the fitted return curve for games already missed and a designated-for-return tag" : `IR = 0 for ${IR_MINIMUM_WEEKS} weeks then ${input.fit.persistence.afterIr}`}; byes from the schedule, lines where posted).`
     : `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks healthy, byes from the schedule, lines where posted).`];
-  return { weeks, players, notes };
+  if (weightsByWeek) {
+    const weighted = weeks.filter((w, i) => weights[i] !== 1);
+    if (weighted.length) notes.push(`Playoff weeks weighted by my chance of playing them: ${weighted.map((w) => `wk${w} ×${(weightsByWeek[w] ?? 1).toFixed(2)}`).join(", ")} (${weeksEquivalent.toFixed(1)} week-equivalents).`);
+  }
+  return { weeks, weights, weeksEquivalent, players, notes };
 }
 
 function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; fit: LiveFit; index: PlayerIndex; period: Period; now: Date } & Forecaster): Plan {
@@ -323,9 +349,51 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     notes.push(...playoffs.notes.filter((n) => !notes.includes(n)));
   }
 
+  // Phase 4: valuable players (their drop always needs Kyle's approval) and playoff stashes, on the
+  // weighted rest-of-season values (playoff weeks × my chance of playing them).
+  const ros = restOfSeason(input, { playoffs });
+  const playoffWeekSet = new Set(playoffs?.playoffWeeks ?? []);
+  const rosValue = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }): { value: number; playoffValue: number } => {
+    let v = ros.players.get(p.id);
+    if (!v) {
+      const extra = restOfSeason(input, { playoffs, extra: [p] }).players.get(p.id);
+      v = extra;
+    }
+    if (!v) return { value: 0, playoffValue: 0 };
+    const playoffValue = v.weekly.reduce((a, x, i) => a + (playoffWeekSet.has(ros.weeks[i]!) ? x : 0), 0);
+    return { value: v.total, playoffValue };
+  };
+  const starterIds = new Set(myStarters.map((a) => a.playerId));
+  const myValued: ValuedRosterPlayer[] = mine.map((p) => ({ id: p.id, name: p.name, position: p.position, ...rosValue(p), starter: starterIds.has(p.id), protected: protectedIds.has(p.id) }));
+  const freeAgents: ValuedRosterPlayer[] = [];
+  for (const [id, r] of ecrById) {
+    if (rostered.has(id) || r.position === "K" || r.position === "DEF") continue;
+    const rec = index.get(id);
+    const p = { id, name: rec?.name ?? r.name, position: r.position, team: rec?.team ?? r.team };
+    freeAgents.push({ id, name: p.name, position: p.position, ...rosValue(p), starter: false, protected: false });
+  }
+  const replacement = new Map<FantasyPosition, { name: string; value: number }>();
+  for (const fa of freeAgents) if ((replacement.get(fa.position)?.value ?? -1) < fa.value) replacement.set(fa.position, { name: fa.name, value: fa.value });
+  const valuable = valuablePlayers(myValued, replacement, { margin: input.preferences?.valuableMargin });
+  const valuableIds = new Set(valuable.map((v) => v.id));
+  for (const i of intents) {
+    const drop = (i.payload as { drop?: unknown }).drop;
+    const hit = typeof drop === "string" ? valuable.find((v) => v.id === drop) : undefined;
+    if (hit) i.approval = `drops a valuable player: ${hit.name}, ${hit.reason}`;
+  }
+  const stashes = playoffs && playoffs.mine.playoff >= 0.25
+    ? playoffStashes(myValued, freeAgents, valuableIds, { margin: input.preferences?.stashMargin, hiddenPositions: input.preferences?.hiddenPickupPositions })
+    : [];
+  for (const st of stashes) {
+    if (intents.some((i) => (i.payload as { add?: unknown }).add === st.add.id)) continue;
+    intents.push({ type: "add_drop", payload: { add: st.add.id, drop: st.drop.id, position: st.add.position }, summary: st.summary });
+  }
+  if (playoffs && playoffs.mine.playoff < 0.25) notes.push(`No playoff stashes: playoff odds ${(100 * playoffs.mine.playoff).toFixed(0)}% (stashes are suggested from 25%).`);
+  notes.push(...ros.notes.filter((n) => !notes.includes(n)));
+
   let tradeOffers: GradedIncomingOffer[] | undefined;
   if (input.tradeOffers?.length) {
-    const graded = gradeIncomingOffers(input);
+    const graded = gradeIncomingOffers(input, { playoffs });
     tradeOffers = graded.offers;
     intents.push(...graded.intents);
     notes.push(...graded.notes.filter((n) => !notes.includes(n)));
@@ -334,7 +402,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   return {
     leagueId: input.leagueId, period, periodKey: periodKey(period), modelVersion: fit.version, seed,
     generatedAt: now.toISOString(), forecasts, lineup, previousLineup, changes,
-    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs, tradeOffers,
+    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs, tradeOffers, valuable, stashes,
   };
 }
 
@@ -396,6 +464,9 @@ export function describePlan(plan: Plan): string {
   if (plan.playoffs) lines.push(describePlayoffs(plan.playoffs).split("\n")[0]!);
   for (const s of plan.scratches) lines.push(`Scratch: ${s.reason}`);
   if (plan.tradeOffers?.length) lines.push(...describeIncoming(plan.tradeOffers).split("\n"));
+  for (const st of plan.stashes ?? []) lines.push(`Playoff stash: ${st.summary}`);
+  for (const i of plan.intents) if (i.approval) lines.push(`Needs your approval: ${i.summary} (${i.approval})`);
+  if (plan.valuable?.length) lines.push(`Valuable (a drop always needs your approval): ${plan.valuable.map((v) => v.name).join(", ")}`);
   for (const n of plan.notes) lines.push(`Note: ${n}`);
   return lines.join("\n");
 }
@@ -404,3 +475,4 @@ export * from "./grade";
 export * from "./trades";
 export * from "./playoffs";
 export * from "./waivers";
+export * from "./valuable";

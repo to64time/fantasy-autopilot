@@ -54,6 +54,29 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   `expectedUsageFacts` and the M1x/M2x/M3x specs stay in the backtest list, `pnpm backtest` now also prints the paired
   comparison against the shipped model (`regretVsCurrent`), `docs/backtest/latest.json` carries the new rows. 3 new
   tests: 225 total.
+- Sixth build, same session ("both, expected points first" → then this): **playoff planning (phase 4) and the
+  valuable-player guardrail** (the open question since session 1).
+  - `playoffOdds` now plays the bracket out after the regular season (single elimination, reseeded, top seeds off in
+    round 1 when the field is not a power of two: the usual Yahoo format, flagged as an assumption in the notes).
+    Every team gets P(playing) per playoff week and P(champion); `describePlayoffs` prints mine.
+  - `playoffWeights(odds)`: regular-season weeks ×1, playoff weeks × my chance of a game. `restOfSeason`, `tradeContext`,
+    `gradeOffer`, `tradeIdeas`, `tradeIdeasSnapshot` and `gradeIncomingOffers` take `{ playoffs }` and value through
+    week 17 with those weights; `gradeTrade` / `proposeTrades` divide per-week numbers by the week-equivalents. The
+    plan, the Tuesday `trade-ideas` snapshot (and so the Trades page, which says which weeks are weighted) and
+    `pnpm trade` (`--no-playoffs` to turn it off) all use it when a schedule is present. Week 6 dry run: playing wk15
+    41%, wk16 30%, wk17 13% → 9.8 week-equivalents.
+  - `valuablePlayers`: protected, or starts in this week's best lineup, or ≥ `valuableMargin` (10) points of weighted
+    rest-of-season value over the best free agent at the position; K and DEF are never valuable (they stream). The plan
+    carries `valuable` (names + reasons), any intent that drops one gets `approval: "drops a valuable player: …"`,
+    `describePlan` lists both, and the Yahoo executor refuses such a drop without Kyle's own approval
+    (`approval-required`, reading the latest `plan` snapshot's list). Dry run marks 9 of my players valuable.
+  - `playoffStashes`: free agents (not K/DEF, not hidden positions) worth ≥ `stashMargin` (8) more than my weakest
+    droppable bench player, best first, one distinct drop each, at most two, only from 25% playoff odds; they become
+    `add_drop` intents under the waiver rung. Dry run: Will Shipley for Rashee Rice, Jakobi Meyers for Xavier Worthy
+    (+56 each; both bench players value ~1 pt rest of season in the Week 5 fixture).
+  - `leagues.json` → `preferences.valuableMargin` / `stashMargin` with notes; `pnpm db:seed` carries them into
+    `leagues.settings`; the worker passes them. PLAN-SUMMARY's "threshold TBD" now names the rule (Kyle to confirm).
+  - 7 new tests (bracket, weights, valuable/stash units, plan fields, executor guard): 232 total, `pnpm check` green.
 - Model round 2 is now closed from the cloud: items 1 (Sleeper) and 5 (The Odds API) wait on network access, 2
   (FantasyPros' own projected points) on live data from Week 6, 3-4 are low value for HypeSeason. Everything else in
   the handoff is Kyle's machine.

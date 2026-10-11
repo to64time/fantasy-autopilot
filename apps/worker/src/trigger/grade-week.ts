@@ -11,7 +11,7 @@ import { openPostgres, snapshots } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
 import { sendNtfy } from "@fa/notify";
-import { describeGrade, describeIdeas, gradePlan, tradeIdeasSnapshot, type Plan } from "@fa/planner";
+import { describeGrade, describeIdeas, gradePlan, playoffOdds, tradeIdeasSnapshot, type Plan } from "@fa/planner";
 import { type LeagueConfig, buildPlanInput } from "../lib/context";
 import { requireRuleset } from "@fa/rules";
 import { env } from "../lib/env";
@@ -57,7 +57,8 @@ export const gradeWeek = schedules.task({
         for (const league of config.leagues) {
           try {
             const input = await buildPlanInput(db, league, week, now);
-            const snap = tradeIdeasSnapshot(input, { now });
+            const playoffs = input.schedule && Object.keys(input.schedule).length ? playoffOdds(input, { schedule: input.schedule, standings: input.standings, draws: 3000 }) : undefined;
+            const snap = tradeIdeasSnapshot(input, { now, playoffs });
             await saveSnapshot(db, { leagueId: league.id, source: "planner", kind: "trade-ideas", periodKey: snap.periodKey, fetchedAt: now, payload: snap });
             const text = describeIdeas(snap);
             logger.info("trade ideas", { league: league.id, text });

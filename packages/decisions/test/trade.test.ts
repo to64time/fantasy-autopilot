@@ -28,6 +28,13 @@ describe("gradeTrade", () => {
     const withBye = seasonValue(rs, mine.map((x) => (x.id === "qb1" ? p("qb1", "QB", 20, 1) : x)), W);
     expect(withBye.total).toBeCloseTo(106 * W - 6, 6); // qb2 (14) starts in the bye week
   });
+  it("divides the per-week numbers by the week-equivalents when the weekly values are weighted", () => {
+    const g = gradeTrade(rs, mine, theirs, { give: ["rb3"], get: ["owr2"] });
+    const weighted = gradeTrade(rs, mine, theirs, { give: ["rb3"], get: ["owr2"] }, { weeksEquivalent: W / 2 });
+    expect(weighted.mine.delta).toBeCloseTo(g.mine.delta, 9);
+    expect(weighted.mine.perWeek).toBeCloseTo(g.mine.perWeek * 2, 9);
+    expect(weighted.theirs.perWeek).toBeCloseTo(g.theirs.perWeek * 2, 9);
+  });
   it("recommends a swap that fills my need and does not hurt them, and reports both sides", () => {
     const g = gradeTrade(rs, mine, theirs, { give: ["rb3"], get: ["owr2"] });
     expect(g.weeks).toBe(W);

@@ -53,6 +53,8 @@ export interface TradeOptions {
   rejectPerWeek?: number;
   /** Loss per week for the other side beyond which a proposal is flagged as unlikely to pass (default -2). */
   unfairPerWeek?: number;
+  /** Divisor for the per-week numbers when the weekly values are weighted (sum of the weights); default = the number of weeks. */
+  weeksEquivalent?: number;
 }
 
 /** Season value of a roster: the best legal lineup's total in each week, summed. */
@@ -82,13 +84,14 @@ function apply(roster: readonly TradePlayer[], out: readonly string[], inn: read
 
 type Baseline = ReturnType<typeof seasonValue>;
 
-function side(rs: Ruleset, before: readonly TradePlayer[], out: readonly string[], inn: readonly TradePlayer[], weeks: number, baseline?: Baseline): SideGrade {
+function side(rs: Ruleset, before: readonly TradePlayer[], out: readonly string[], inn: readonly TradePlayer[], weeks: number, baseline?: Baseline, weeksEquivalent?: number): SideGrade {
   const after = apply(before, out, inn);
   const b = baseline ?? seasonValue(rs, before, weeks);
   const a = seasonValue(rs, after, weeks);
   const delta = a.total - b.total;
+  const divisor = weeksEquivalent ?? weeks;
   return {
-    before: b.total, after: a.total, delta, perWeek: weeks ? delta / weeks : 0,
+    before: b.total, after: a.total, delta, perWeek: divisor ? delta / divisor : 0,
     rosterAfter: after.length, overCapacity: Math.max(0, after.length - rosterCapacity(rs)),
     unfillableWeeks: a.unfillable.filter((w) => !b.unfillable.includes(w)),
   };
@@ -110,8 +113,8 @@ export function gradeTrade(rs: Ruleset, mine: readonly TradePlayer[], theirs: re
   if (!offer.give.length && !offer.get.length) issues.push("the offer moves nobody");
   const getPlayers = offer.get.map((id) => theirById.get(id)).filter((p): p is TradePlayer => !!p);
   const givePlayers = offer.give.map((id) => myById.get(id)).filter((p): p is TradePlayer => !!p);
-  const my = side(rs, mine, offer.give, getPlayers, weeks, opts.baselines?.mine);
-  const their = side(rs, theirs, offer.get, givePlayers, weeks, opts.baselines?.theirs);
+  const my = side(rs, mine, offer.give, getPlayers, weeks, opts.baselines?.mine, opts.weeksEquivalent);
+  const their = side(rs, theirs, offer.get, givePlayers, weeks, opts.baselines?.theirs, opts.weeksEquivalent);
   if (my.unfillableWeeks.length) issues.push(`a starter slot would be empty in ${my.unfillableWeeks.length} week(s) after the trade`);
 
   let verdict: TradeVerdict;
@@ -161,7 +164,7 @@ export function proposeTrades(rs: Ruleset, mine: readonly TradePlayer[], others:
     for (const g of offerable) {
       for (const t of theirs) {
         // Adding a player raises a lineup by at most his own points: no need to search a swap that cannot clear the bar.
-        if (sum(t.weekly) / weeks < acceptAt) continue;
+        if (sum(t.weekly) / (opts.weeksEquivalent ?? weeks) < acceptAt) continue;
         if (g.positions[0] === t.positions[0] && Math.abs(sum(g.weekly) - sum(t.weekly)) < 1e-9) continue;
         const grade = gradeTrade(rs, mine, theirs, { give: [g.id], get: [t.id] }, { ...opts, baselines: { mine: myBase, theirs: theirBase } });
         if (grade.mine.perWeek < acceptAt || grade.theirs.perWeek < minTheirs || grade.issues.length) continue;

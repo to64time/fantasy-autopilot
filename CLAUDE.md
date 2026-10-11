@@ -56,7 +56,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (all teams -> roster-import snapshot + detected manual overrides), `parseRosterForm`/`buildLineupBody`, `setLineup`
   (post, re-read, confirm only from the re-read), `addDrop` (add / drop / add_drop / waiver_claim through the players
   list and the confirmation page, confirmed from the re-read; a claim only from a pending-claims block), `executeSubmitted`
-  (runs ledger rows in status `submitted`: set_lineup and the four transaction types; never drops a protected player).
+  (runs ledger rows in status `submitted`: set_lineup and the four transaction types; never drops a protected player;
+  a drop of a player the latest plan marked valuable, or any trade send, only with Kyle's own approval).
   `YahooBrowser` interface; `RecordedBrowser` for tests. Team-page parsers verified on Kyle's real Week 5 page
   (`fixtures/hypeseason/yahoo/team-6-w05.html`, sanitized by `pnpm yahoo:sanitize`); the players list and the add/drop
   confirmation pages are unverified until he saves them (`docs/YAHOO-CONNECTOR.md`); the first real save is still pending.
@@ -92,7 +93,12 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   injury report and lines, later weeks through the injury-persistence and IR return curves, byes and lines from the
   schedule; trade values are built on it),
   `playoffOdds` (simulated seasons from the league schedule, the standings in the latest import and every team's
-  forecasts; in `plan.playoffs` whenever a schedule is given) and `gradeIncomingOffers` (the offers pending on Yahoo in
+  forecasts, then the bracket: P(playing) per playoff week and P(champion); in `plan.playoffs` whenever a schedule is
+  given; `playoffWeights` turns it into week weights for the rest-of-season values, so trades, pickups and stashes count
+  the playoff weeks by the odds of being there), `valuablePlayers` / `playoffStashes` (`valuable.ts`: a protected
+  player, this week's starter or one clearly above the best free agent is "valuable" and his drop always needs Kyle's
+  approval, flagged on the intent and enforced by the executor from the latest plan snapshot; stashes are one-for-one
+  bench upgrades best first, distinct drops, from 25% playoff odds) and `gradeIncomingOffers` (the offers pending on Yahoo in
   the latest import, graded with `gradeOffer`: a clearly losing one becomes a `trade_respond` reject intent, a clearly
   winning one an accept intent that still needs Kyle's approval, the rest are listed as his call; an offer matching a
   `declinedTrades` note is rejected again without grading; ideas matching a declined or pending note are never proposed;
@@ -109,7 +115,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), action ledger (`src/ledger.ts`: idempotent
   `recordIntent`, guarded `transition`, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /
   `applyPreferences` write `leagues/leagues.json` → `preferences` into `leagues.settings` on `pnpm db:seed`: protected
-  players by canonical id, hidden pickup positions, declined/pending trade notes), PGlite in-memory db for tests,
+  players by canonical id, hidden pickup positions, declined/pending trade notes, the valuable and stash margins), PGlite
+  in-memory db for tests,
   postgres-js for Supabase.
 - `leagues/hypeseason/ruleset.v1.json` — HypeSeason's rules, each citing its source.
 - `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).

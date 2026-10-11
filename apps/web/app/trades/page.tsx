@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-type Snapshot = { leagueId: string; periodKey: string; generatedAt: string; myTeam: number; weeks: number[]; ideas: TradeIdea[]; teams: Record<string, TradePlayer[]>; protectedPlayerIds: string[]; ruleset: unknown; notes: string[] };
+type Snapshot = { leagueId: string; periodKey: string; generatedAt: string; myTeam: number; weeks: number[]; weights?: number[]; weeksEquivalent?: number; ideas: TradeIdea[]; teams: Record<string, TradePlayer[]>; protectedPlayerIds: string[]; ruleset: unknown; notes: string[] };
 type Incoming = {
   offer: { id: string; otherTeam?: number; otherTeamName?: string; give: string[]; get: string[]; names?: Record<string, string> };
   graded?: { giveNames: string[]; getNames: string[]; grade: TradeGrade };
@@ -46,7 +46,7 @@ export default async function Trades({ searchParams }: { searchParams: Promise<R
   return (
     <div>
       <h1>Trades · {snap.periodKey}</h1>
-      <p style={{ color: "#999" }}>Rest-of-season values for weeks {weeksLabel}, computed {snap.generatedAt.slice(0, 16).replace("T", " ")} UTC. Nothing here sends anything: a proposal or an accept only goes to Yahoo after your Approve on the alert.</p>
+      <p style={{ color: "#999" }}>Rest-of-season values for weeks {weeksLabel}{snap.weights?.some((w) => w !== 1) ? ` (playoff weeks weighted by the odds of playing them: ${snap.weeks.map((w, i) => (snap.weights![i] !== 1 ? `wk${w} ×${snap.weights![i]!.toFixed(2)}` : "")).filter(Boolean).join(", ")})` : ""}, computed {snap.generatedAt.slice(0, 16).replace("T", " ")} UTC. Nothing here sends anything: a proposal or an accept only goes to Yahoo after your Approve on the alert.</p>
       {incoming}
       <h2>Grade an offer</h2>
       <form method="get" style={{ display: "grid", gap: 8, gridTemplateColumns: "1fr 1fr", alignItems: "start" }}>

@@ -116,6 +116,26 @@ describe("executeSubmitted", () => {
     expect(browser.posts).toHaveLength(1);
     await close();
   });
+  it("does not drop a player the latest plan marked valuable unless Kyle himself approved the row", async () => {
+    const { db, close } = await league("auto");
+    await db.update(leagues).set({ settings: { automation: { add_drop: "auto" } } });
+    const bench = current.players.find((p) => p.slot === "BN" && p.position === "WR")!;
+    await db.insert(snapshots).values({ id: "plan-1", leagueId: "hypeseason", source: "planner", kind: "plan", periodKey: "2026-w05", fetchedAt: new Date(), sha256: "x", payload: { valuable: [{ id: bench.id, name: bench.name, reason: "40 pts over the best free agent at WR" }] } });
+    const planned = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "x", drop: bench.id, position: "WR" }, actor: "planner" });
+    await transition(db, { actionId: planned.action.id, from: "proposed", to: "submitted", actor: "planner:auto" });
+    const browser = new RecordedBrowser({});
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results[0]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/valuable/) });
+    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["approval-required"]);
+    expect(browser.posts).toEqual([]);
+    // Kyle's own approval clears the guard: the executor goes on to read Yahoo (and fails here, since no page is recorded).
+    await transition(db, { actionId: planned.action.id, from: "submitted", to: "cancelled", actor: "kyle:link", note: "test" });
+    await submitted(db, "add_drop", { add: "x", drop: bench.id, position: "WR" });
+    const again = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(again.results.find((r) => r.outcome !== "skipped" || !/valuable/.test(r.note))).toBeDefined();
+    expect(again.results.some((r) => /valuable/.test(r.note))).toBe(false);
+    await close();
+  });
   it("never drops a protected player: the row stays submitted with a protected-player exception and nothing is read or posted", async () => {
     const { db, close } = await league("recommend");
     await db.update(leagues).set({ settings: { automation: { add_drop: "auto" }, protectedPlayerIds: [caleb.id] } });

@@ -5,10 +5,10 @@
  * marked done without the platform showing it.
  */
 import { type ActionType, executionPolicy } from "@fa/core";
-import { type Action, type Db, type LeagueSettings, actions, history, isPaused, leagues, openExceptions, raiseException, transition } from "@fa/db";
+import { type Action, type Db, type LeagueSettings, actions, history, isPaused, leagues, openExceptions, raiseException, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { YahooBrowser } from "./browser";
 import { setLineup } from "./lineup";
 import { proposeTrade, respondTrade } from "./trades";
@@ -32,6 +32,16 @@ export interface TradePayload {
 export async function approvedByKyle(db: Db, actionId: string): Promise<boolean> {
   const events = await history(db, actionId);
   return events.some((e) => e.toStatus === "submitted" && /^kyle\b/i.test(e.actor));
+}
+
+/**
+ * The players the latest plan marked valuable (docs/PLAN-SUMMARY.md: dropping a valuable player always needs
+ * Kyle's approval). Read from the newest `plan` snapshot for the league; empty when there is none.
+ */
+export async function valuablePlayerIds(db: Db, leagueId: string): Promise<Map<string, string>> {
+  const rows = await db.select({ payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.kind, "plan"), eq(snapshots.leagueId, leagueId))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  const plan = rows[0]?.payload as { valuable?: Array<{ id: string; name: string; reason: string }> } | undefined;
+  return new Map((plan?.valuable ?? []).map((v) => [v.id, `${v.name}: ${v.reason}`]));
 }
 
 /** Sending a trade (a proposal, or accepting an offer) always needs Kyle's own approval, whatever the ladder says. */
@@ -67,6 +77,7 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
   const [league] = await db.select().from(leagues).where(eq(leagues.id, input.leagueId));
   if (!league) throw new Error(`League ${input.leagueId} is not in the database`);
   const settings = (league.settings ?? {}) as LeagueSettings;
+  const valuable = await valuablePlayerIds(db, input.leagueId);
   const blocking = await openExceptions(db, input.leagueId);
   const queue = await db.select().from(actions).where(and(eq(actions.leagueId, input.leagueId), eq(actions.status, "submitted"))).orderBy(actions.createdAt);
   for (const a of queue) {
@@ -94,6 +105,11 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
     if (typeof drop === "string" && settings.protectedPlayerIds?.includes(drop)) {
       await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "protected-player", message: `${a.type} would drop protected player ${drop}; the system never drops a protected player. Cancel the move or remove the protection.` });
       skip("would drop a protected player");
+      continue;
+    }
+    if (typeof drop === "string" && valuable.has(drop) && !(await approvedByKyle(db, a.id))) {
+      await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "approval-required", message: `${a.type} would drop a valuable player (${valuable.get(drop)}) without Kyle's own approval; dropping a valuable player always needs it. Approve it from the alert or cancel it.` });
+      skip("dropping a valuable player needs Kyle's own approval");
       continue;
     }
     const give = (a.payload as { give?: unknown }).give;

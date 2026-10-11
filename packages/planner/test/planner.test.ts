@@ -4,7 +4,7 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
-import { describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, localInstant, nextWaiverAlert, gradeOffer, planWeek, playoffOdds, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
+import { describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, localInstant, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -205,6 +205,74 @@ describe("playoffOdds", () => {
     expect(tight.mine.ifWinThisWeek!).toBeGreaterThan(tight.mine.ifLoseThisWeek!);
     expect(tight.notes.some((n) => /No imported roster for team\(s\) 1, 2/.test(n))).toBe(true);
     expect(describePlayoffs(tight)).toMatch(/^Playoff odds \(weeks 6-14, 2 spots\): me \d+%/);
+  });
+  it("plays the bracket out: a chance of a game in each playoff week, the top seeds off in the first round, one champion", () => {
+    const tight = playoffOdds({ ...base, now, ruleset: { ...base.ruleset, playoffs: { teams: 3, weeks: [15, 16], source: base.ruleset.playoffs!.source } } }, { schedule, standings, draws: 1500 });
+    expect(tight.playoffWeeks).toEqual([15, 16]);
+    // 3 spots in a 4-slot bracket: the top seed sits out week 15, so at most two teams play it and everyone alive plays week 16.
+    const playing15 = tight.teams.reduce((a, t) => a + t.playing[0]!, 0);
+    const playing16 = tight.teams.reduce((a, t) => a + t.playing[1]!, 0);
+    expect(playing15).toBeCloseTo(2, 6);
+    expect(playing16).toBeCloseTo(2, 6);
+    expect(tight.teams.reduce((a, t) => a + t.champion, 0)).toBeCloseTo(1, 6);
+    const me = tight.teams.find((t) => t.team === 6)!;
+    expect(me.playing[1]!).toBeLessThanOrEqual(me.playoff + 1e-9);
+    expect(me.champion).toBeLessThanOrEqual(me.playing[1]! + 1e-9);
+    expect(tight.mine.playing).toEqual(me.playing);
+    expect(tight.notes.some((n) => /top 1 seed off in week 15/.test(n))).toBe(true);
+    expect(describePlayoffs(tight)).toMatch(/playing in wk15 \d+%, wk16 \d+%; title \d+%/);
+    const weights = playoffWeights(tight);
+    for (let w = 6; w <= 14; w++) expect(weights[w]).toBe(1);
+    expect(weights[15]).toBe(me.playing[0]);
+    expect(weights[16]).toBe(me.playing[1]);
+    expect(playoffHorizon(tight)).toBe(16);
+  });
+  it("weights the playoff weeks in the rest-of-season values by my chance of playing them", () => {
+    const odds = playoffOdds({ ...base, now }, { schedule, standings, draws: 1000 });
+    const plain = restOfSeason({ ...base, now }, { throughWeek: 17 });
+    const weighted = restOfSeason({ ...base, now }, { playoffs: odds });
+    expect(weighted.weeks).toEqual(plain.weeks);
+    expect(weighted.weights.slice(0, 9)).toEqual(Array(9).fill(1));
+    expect(weighted.weights.slice(9)).toEqual(odds.mine.playing);
+    expect(weighted.weeksEquivalent).toBeCloseTo(9 + odds.mine.playing.reduce((a, b) => a + b, 0), 9);
+    const id = mine[0]!.id;
+    const a = plain.players.get(id)!, b = weighted.players.get(id)!;
+    for (let i = 0; i < 9; i++) expect(b.weekly[i]).toBeCloseTo(a.weekly[i]!, 9);
+    for (let i = 9; i < 12; i++) expect(b.weekly[i]).toBeCloseTo(a.weekly[i]! * odds.mine.playing[i - 9]!, 9);
+    expect(weighted.notes.some((n) => /Playoff weeks weighted by my chance of playing them: wk15/.test(n))).toBe(true);
+    const ctx = tradeContext({ ...base, now }, { playoffs: odds });
+    expect(ctx.weeksEquivalent).toBeCloseTo(weighted.weeksEquivalent, 9);
+    const snap = tradeIdeasSnapshot({ ...base, now }, { now, playoffs: odds, limit: 2 });
+    expect(snap.weights).toEqual(weighted.weights);
+    expect(snap.weeksEquivalent).toBeCloseTo(weighted.weeksEquivalent, 9);
+  });
+  it("marks valuable players, flags a move that drops one, never counts K/DEF as valuable, and suggests playoff stashes with distinct drops", () => {
+    const plan = planWeek({ ...base, now, schedule, standings, draws: 1000 });
+    expect(plan.valuable).toBeDefined();
+    expect(plan.valuable!.length).toBeGreaterThan(0);
+    const starters = new Set(plan.lineup.filter((a) => a.slot !== "BN" && a.slot !== "IR").map((a) => a.playerId));
+    for (const v of plan.valuable!) {
+      expect(["K", "DEF"]).not.toContain(v.position);
+      if (starters.has(v.id)) expect(v.reason).toMatch(/starts in this week's best lineup|protected|pts over/);
+    }
+    for (const i of plan.intents) {
+      const drop = (i.payload as { drop?: string }).drop;
+      const hit = plan.valuable!.find((v) => v.id === drop);
+      if (hit) expect(i.approval).toMatch(new RegExp(`drops a valuable player: ${hit.name}`));
+      else expect(i.approval).toBeUndefined();
+    }
+    const drops = (plan.stashes ?? []).map((s) => s.drop.id);
+    expect(new Set(drops).size).toBe(drops.length);
+    for (const st of plan.stashes ?? []) {
+      expect(st.gain).toBeGreaterThanOrEqual(8);
+      expect(plan.intents.some((i) => (i.payload as { add?: string }).add === st.add.id)).toBe(true);
+      expect(plan.valuable!.some((v) => v.id === st.drop.id)).toBe(false);
+    }
+    const text = describePlan(plan);
+    expect(text).toMatch(/Valuable \(a drop always needs your approval\)/);
+    const margins = planWeek({ ...base, now, schedule, standings, draws: 1000, preferences: { valuableMargin: 1000, stashMargin: 1000 } });
+    expect(margins.valuable!.every((v) => /starts|protected/.test(v.reason))).toBe(true);
+    expect(margins.stashes ?? []).toEqual([]);
   });
   it("rides along in the plan when a schedule is given, and starts everyone 0-0-0 without standings", () => {
     const plan = planWeek({ ...base, now, schedule, draws: 1000 });

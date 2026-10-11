@@ -12,6 +12,8 @@ export interface LeaguePreferences {
   hiddenPickupPositions?: string[];
   declinedTrades?: TradeNote[];
   pendingTrades?: TradeNote[];
+  valuableMargin?: number;
+  stashMargin?: number;
 }
 
 export interface ResolvedPreferences {
@@ -20,6 +22,8 @@ export interface ResolvedPreferences {
   hiddenPickupPositions: string[];
   declinedTrades: TradeNote[];
   pendingTrades: TradeNote[];
+  valuableMargin?: number;
+  stashMargin?: number;
   /** Protected names that did not resolve to exactly one player: nothing is guessed, the caller decides. */
   unresolved: Array<{ name: string; position: string; team?: string }>;
 }
@@ -32,6 +36,7 @@ export function resolvePreferences(
   const out: ResolvedPreferences = {
     protectedPlayerIds: [], protectedPlayers: [], hiddenPickupPositions: [...(prefs.hiddenPickupPositions ?? [])],
     declinedTrades: [...(prefs.declinedTrades ?? [])], pendingTrades: [...(prefs.pendingTrades ?? [])], unresolved: [],
+    valuableMargin: prefs.valuableMargin, stashMargin: prefs.stashMargin,
   };
   for (const p of prefs.protectedPlayers ?? []) {
     const rec = lookup(p);
@@ -57,6 +62,8 @@ export async function applyPreferences(db: Db, leagueId: string, resolved: Resol
     hiddenPickupPositions: resolved.hiddenPickupPositions,
     declinedTrades: resolved.declinedTrades,
     pendingTrades: resolved.pendingTrades,
+    valuableMargin: resolved.valuableMargin,
+    stashMargin: resolved.stashMargin,
   };
   await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
   return next;

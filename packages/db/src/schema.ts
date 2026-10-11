@@ -76,6 +76,10 @@ export interface LeagueSettings {
   /** Trades Kyle already declined or has pending on the platform, so the system does not re-propose them. */
   declinedTrades?: TradeNote[];
   pendingTrades?: TradeNote[];
+  /** Points of weighted rest-of-season value over the best free agent that make a player "valuable" (his drop needs Kyle's approval); default 10. */
+  valuableMargin?: number;
+  /** Weighted rest-of-season gain a playoff stash must clear before it is suggested; default 8. */
+  stashMargin?: number;
   approvalExpiryMinutes?: number;
 }
 

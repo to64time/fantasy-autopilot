@@ -7,6 +7,7 @@ import { gradeTrade, proposeTrades, type TradeGrade, type TradeIdea, type TradeO
 import { normalizeName } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { type PlanInput, restOfSeason } from "./index";
+import type { PlayoffOdds } from "./playoffs";
 
 /** A trade Kyle already declined or has pending (leagues.json → preferences; players as names or canonical ids). */
 export interface TradeNote {
@@ -51,17 +52,27 @@ function noteFinder(input: PlanInput, ctx: TradeContext): (trade: { team: number
 export interface TradeContext {
   /** The weeks valued, first = the current week. */
   weeks: number[];
+  /** Weight on each week (playoff weeks × my chance of playing them); 1 everywhere without playoff odds. */
+  weights: number[];
+  /** Sum of the weights: the divisor behind every per-week number. */
+  weeksEquivalent: number;
   players: Map<number, TradePlayer[]>;
   notes: string[];
 }
 
-export function tradeContext(input: PlanInput, opts: { throughWeek?: number } = {}): TradeContext {
-  const ros = restOfSeason(input, opts);
+export interface TradeValueOptions {
+  throughWeek?: number;
+  /** With playoff odds, the values run through the last playoff week with those weeks weighted by my chance of playing them. */
+  playoffs?: PlayoffOdds;
+}
+
+export function tradeContext(input: PlanInput, opts: TradeValueOptions = {}): TradeContext {
+  const ros = restOfSeason(input, { throughWeek: opts.throughWeek, playoffs: opts.playoffs });
   const players = new Map<number, TradePlayer[]>();
   for (const [team, roster] of input.rosters) {
     players.set(team, roster.map((p) => ({ id: p.id, name: p.name, positions: p.positions, status: p.status, weekly: ros.players.get(p.id)?.weekly ?? ros.weeks.map(() => 0) })));
   }
-  return { weeks: ros.weeks, players, notes: ros.notes };
+  return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, players, notes: ros.notes };
 }
 
 export interface OfferInput {
@@ -84,11 +95,11 @@ function names(ids: readonly string[], roster: readonly TradePlayer[] | undefine
   return ids.map((id) => roster?.find((p) => p.id === id)?.name ?? id);
 }
 
-export function gradeOffer(input: PlanInput, offer: OfferInput, opts: { throughWeek?: number } = {}): GradedOffer {
+export function gradeOffer(input: PlanInput, offer: OfferInput, opts: TradeValueOptions = {}): GradedOffer {
   const ctx = tradeContext(input, opts);
   const mine = ctx.players.get(input.myTeam) ?? [];
   const theirs = ctx.players.get(offer.team) ?? [];
-  const grade = gradeTrade(input.ruleset, mine, theirs, { give: offer.give, get: offer.get } satisfies TradeOffer, { protectedIds: input.preferences?.protectedPlayerIds });
+  const grade = gradeTrade(input.ruleset, mine, theirs, { give: offer.give, get: offer.get } satisfies TradeOffer, { protectedIds: input.preferences?.protectedPlayerIds, weeksEquivalent: ctx.weeksEquivalent });
   if (!theirs.length) grade.issues.push(`team ${offer.team} has no imported roster`);
   return { offer, giveNames: names(offer.give, mine), getNames: names(offer.get, theirs), grade, weeks: ctx.weeks, notes: ctx.notes };
 }
@@ -105,11 +116,11 @@ function withoutNoted(input: PlanInput, ctx: TradeContext, ideas: TradeIdea[]): 
   return { ideas: kept, notes: dropped ? [`${dropped} trade idea(s) left out: already declined or pending (owner notes).`] : [] };
 }
 
-export function tradeIdeas(input: PlanInput, opts: { throughWeek?: number; limit?: number } = {}): { ideas: TradeIdea[]; weeks: number[]; notes: string[] } {
+export function tradeIdeas(input: PlanInput, opts: TradeValueOptions & { limit?: number } = {}): { ideas: TradeIdea[]; weeks: number[]; notes: string[] } {
   const ctx = tradeContext(input, opts);
   const mine = ctx.players.get(input.myTeam) ?? [];
   const others = new Map([...ctx.players].filter(([t]) => t !== input.myTeam));
-  const raw = proposeTrades(input.ruleset, mine, others, { protectedIds: input.preferences?.protectedPlayerIds, limit: opts.limit === undefined ? undefined : opts.limit + (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0) });
+  const raw = proposeTrades(input.ruleset, mine, others, { protectedIds: input.preferences?.protectedPlayerIds, weeksEquivalent: ctx.weeksEquivalent, limit: opts.limit === undefined ? undefined : opts.limit + (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0) });
   const filtered = withoutNoted(input, ctx, raw);
   return { ideas: opts.limit === undefined ? filtered.ideas : filtered.ideas.slice(0, opts.limit), weeks: ctx.weeks, notes: [...ctx.notes, ...filtered.notes] };
 }
@@ -133,8 +144,11 @@ export interface TradeIdeasSnapshot {
   generatedAt: string;
   myTeam: number;
   weeks: number[];
+  /** Weight on each week; playoff weeks carry my chance of playing them. */
+  weights?: number[];
+  weeksEquivalent?: number;
   ideas: TradeIdea[];
-  /** Every team's players with their rest-of-season weekly values. */
+  /** Every team's players with their rest-of-season weekly values (weighted). */
   teams: Record<string, TradePlayer[]>;
   protectedPlayerIds: string[];
   /** The ruleset the values were computed under, so a page can grade offers without the file. */
@@ -142,18 +156,18 @@ export interface TradeIdeasSnapshot {
   notes: string[];
 }
 
-export function tradeIdeasSnapshot(input: PlanInput, opts: { throughWeek?: number; limit?: number; now?: Date } = {}): TradeIdeasSnapshot {
+export function tradeIdeasSnapshot(input: PlanInput, opts: TradeValueOptions & { limit?: number; now?: Date } = {}): TradeIdeasSnapshot {
   const ctx = tradeContext(input, opts);
   const mine = ctx.players.get(input.myTeam) ?? [];
   const others = new Map([...ctx.players].filter(([t]) => t !== input.myTeam));
   const protectedPlayerIds = [...(input.preferences?.protectedPlayerIds ?? [])];
   const noted = (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0);
-  const raw = proposeTrades(input.ruleset, mine, others, { protectedIds: protectedPlayerIds, limit: opts.limit === undefined ? undefined : opts.limit + noted });
+  const raw = proposeTrades(input.ruleset, mine, others, { protectedIds: protectedPlayerIds, weeksEquivalent: ctx.weeksEquivalent, limit: opts.limit === undefined ? undefined : opts.limit + noted });
   const filtered = withoutNoted(input, ctx, raw);
   const ideas = opts.limit === undefined ? filtered.ideas : filtered.ideas.slice(0, opts.limit);
   return {
     leagueId: input.leagueId, periodKey: `${input.period.season}-w${String(input.period.week).padStart(2, "0")}`,
-    generatedAt: (opts.now ?? new Date()).toISOString(), myTeam: input.myTeam, weeks: ctx.weeks, ideas,
+    generatedAt: (opts.now ?? new Date()).toISOString(), myTeam: input.myTeam, weeks: ctx.weeks, weights: ctx.weights, weeksEquivalent: ctx.weeksEquivalent, ideas,
     teams: Object.fromEntries([...ctx.players].map(([t, ps]) => [String(t), ps])), protectedPlayerIds, ruleset: input.ruleset, notes: [...ctx.notes, ...filtered.notes],
   };
 }
@@ -192,7 +206,7 @@ export interface GradedIncomingOffer {
  * (always behind his approval), the rest are listed for him to decide. Offers that did not resolve,
  * name no team, or match a note in the league settings are held with the reason.
  */
-export function gradeIncomingOffers(input: PlanInput, opts: { throughWeek?: number } = {}): { offers: GradedIncomingOffer[]; intents: Array<{ type: ActionType; payload: unknown; summary: string }>; notes: string[] } {
+export function gradeIncomingOffers(input: PlanInput, opts: TradeValueOptions = {}): { offers: GradedIncomingOffer[]; intents: Array<{ type: ActionType; payload: unknown; summary: string }>; notes: string[] } {
   const offers: GradedIncomingOffer[] = [];
   const intents: Array<{ type: ActionType; payload: unknown; summary: string }> = [];
   const notes: string[] = [];
