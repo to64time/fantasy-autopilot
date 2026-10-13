@@ -446,3 +446,60 @@ describe("injury persistence in the rest-of-season forecast", () => {
     expect(restOfSeason({ ...base, now }).notes.some((n) => /IR through the fitted return curve/.test(n))).toBe(true);
   });
 });
+
+describe("market view (PlanInput.market)", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  const row = (id: string, name: string, position: string, preRank: number, curRank: number) => ({ id, name, position, yahooId: id, owner: "x", fanPts: 0, preRank, curRank, pctRostered: 100, via: "test" });
+  const market = {
+    season: 2026, week: 6, fetchedAt: "2026-10-13T00:00:00.000Z", source: "atmfl-psv", unresolved: [],
+    rows: [
+      row("qb1", "Josh Allen", "QB", 5, 1), row("oqb", "Jared Goff", "QB", 30, 40), row("qb2", "Matthew Stafford", "QB", 60, 70),
+      row("rb1", "Jahmyr Gibbs", "RB", 2, 3), row("rb2", "Breece Hall", "RB", 12, 20), row("rb3", "Kenneth Walker", "RB", 25, 24), row("rb4", "Zach Charbonnet", "RB", 90, 95),
+      row("orb1", "Isiah Pacheco", "RB", 15, 50), row("orb2", "De'Von Achane", "RB", 8, 6), row("orb3", "Kyren Williams", "RB", 9, 10),
+      row("wr1", "Amon-Ra St. Brown", "WR", 4, 5), row("wr2", "Garrett Wilson", "WR", 14, 120), row("wr3", "Puka Nacua", "WR", 6, 7), row("wr4", "Marvin Harrison", "WR", 22, 30), row("wr5", "Tee Higgins", "WR", 20, 35),
+      row("owr1", "Tyreek Hill", "WR", 3, 4), row("owr2", "Rashee Rice", "WR", 18, 15), row("owr3", "Jaylen Waddle", "WR", 24, 26),
+      row("te1", "Sam LaPorta", "TE", 40, 45), row("te2", "Trey McBride", "TE", 35, 33),
+    ],
+  };
+  it("prices every rostered offensive player, carries the market into the ideas and the snapshot, and changes nothing without one", () => {
+    const ctx = tradeContext({ ...base, now, market });
+    expect(ctx.market).toBeDefined();
+    const m = ctx.market!;
+    expect(m.params.version).toBe("market-v1");
+    expect(m.source).toMatchObject({ source: "atmfl-psv", week: 6, ranked: 20, unranked: 1 }); // Travis Kelce is rostered but not on the market list
+    expect(m.replacement.get("K")).toBeUndefined();
+    expect(m.replacement.get("QB")).toBeUndefined(); // no free-agent QB on this page: replacement 0 at QB
+    for (const p of [...mine, ...theirs]) {
+      const v = m.players.get(p.id);
+      if (p.position === "K" || p.position === "DEF") expect(v).toBeUndefined();
+      else {
+        expect(v).toBeDefined();
+        expect(v!.market).toBeGreaterThanOrEqual(0);
+        expect(v!.ownValue).toBeGreaterThanOrEqual(0);
+      }
+    }
+    expect(m.players.get("ote")!.prePosRank).toBeUndefined();
+    expect(m.players.get("ote")!.market).toBeCloseTo(0.8 * m.players.get("ote")!.ownValue, 9);
+    expect(m.players.get("qb1")!.curPosRank).toBe(1);
+    expect(m.notes.join(" ")).toMatch(/current rank weight 0\.70 after 5 week/);
+    const withMarket = tradeIdeas({ ...base, now, market }, { limit: 5 });
+    const plain = tradeIdeas({ ...base, now }, { limit: 5 });
+    expect("market" in plain).toBe(false);
+    expect(plain.ideas.every((i) => !("acceptance" in i) && !("tags" in i))).toBe(true);
+    expect(withMarket.market?.players["rb1"]).toBeDefined();
+    for (const i of withMarket.ideas) {
+      expect(i.acceptance!.pAccept).toBeGreaterThan(0);
+      expect(i.acceptance!.pAccept).toBeLessThan(1);
+      expect(i.acceptance!.marketGive).toBeCloseTo(withMarket.market!.players[i.offer.give[0]!]!.market, 9);
+      expect(i.tags).not.toContain("veto-risk");
+    }
+    for (let k = 1; k < withMarket.ideas.length; k++) expect(withMarket.ideas[k - 1]!.acceptance!.ev).toBeGreaterThanOrEqual(withMarket.ideas[k]!.acceptance!.ev);
+    const snap = tradeIdeasSnapshot({ ...base, now, market }, { now, limit: 3 });
+    expect(snap.market).toMatchObject({ version: "market-v1", source: "atmfl-psv", week: 6 });
+    expect(Object.keys(snap.market!.players).length).toBe(21);
+    expect(describeIdeas(snap)).toMatch(snap.ideas.length ? /P\(accept\) \d+%/ : /none clear the bar/);
+    const plainSnap = tradeIdeasSnapshot({ ...base, now }, { now, limit: 3 });
+    expect("market" in plainSnap).toBe(false);
+    expect(JSON.stringify(plainSnap.ideas)).toBe(JSON.stringify(tradeIdeasSnapshot({ ...base, now, market: undefined }, { now, limit: 3 }).ideas));
+  });
+});

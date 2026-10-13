@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyPreferences, leagues, resolvePreferences } from "../src/index";
 import { openMemoryDb } from "../src/testing";
@@ -16,6 +17,17 @@ describe("owner preferences", () => {
     expect(r.declinedTrades).toEqual([{ team: 3, note: "declined Sep 30" }]);
     expect(r.pendingTrades).toEqual([]);
     expect(r.unresolved).toEqual([{ name: "Nobody Here", position: "RB", team: undefined }]);
+  });
+  it("carries trade notes with players by name (ATMFL's declined pairs) through unchanged, and leagues.json holds them in that shape", () => {
+    const note = { give: ["Justin Herbert"], get: ["Trey McBride"], date: "2026-09-24", note: "owner declined" };
+    const r = resolvePreferences({ declinedTrades: [note], pendingTrades: [{ team: 7, give: ["Kyren Williams"], get: ["James Cook"] }] }, lookup);
+    expect(r.declinedTrades).toEqual([note]);
+    expect(r.pendingTrades).toEqual([{ team: 7, give: ["Kyren Williams"], get: ["James Cook"] }]);
+    const root = new URL("../../../", import.meta.url).pathname;
+    const cfg = (JSON.parse(readFileSync(`${root}leagues/leagues.json`, "utf8")) as { leagues: Array<{ id: string; preferences: Parameters<typeof resolvePreferences>[0] }> }).leagues.find((l) => l.id === "hypeseason")!;
+    const declined = resolvePreferences(cfg.preferences, lookup).declinedTrades;
+    expect(declined.map((n) => [n.give, n.get, n.date])).toEqual([[["Justin Herbert"], ["Trey McBride"], "2026-09-24"], [["Caleb Williams"], ["Trey McBride"], "2026-09-24"]]);
+    for (const n of declined) expect(typeof n.note).toBe("string");
   });
   it("writes the preferences into settings without touching the automation ladder, and refreshes on a second run", async () => {
     const { db, close } = await openMemoryDb();

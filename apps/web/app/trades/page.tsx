@@ -6,7 +6,8 @@ import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-type Snapshot = { leagueId: string; periodKey: string; generatedAt: string; myTeam: number; weeks: number[]; weights?: number[]; weeksEquivalent?: number; ideas: TradeIdea[]; teams: Record<string, TradePlayer[]>; protectedPlayerIds: string[]; ruleset: unknown; notes: string[] };
+type MarketPlayer = { market: number; ownValue: number; prePosRank?: number; curPosRank?: number };
+type Snapshot = { leagueId: string; periodKey: string; generatedAt: string; myTeam: number; weeks: number[]; weights?: number[]; weeksEquivalent?: number; ideas: TradeIdea[]; teams: Record<string, TradePlayer[]>; protectedPlayerIds: string[]; ruleset: unknown; market?: { version: string; source: string; fetchedAt: string; week: number; players: Record<string, MarketPlayer> }; notes: string[] };
 type Incoming = {
   offer: { id: string; otherTeam?: number; otherTeamName?: string; give: string[]; get: string[]; names?: Record<string, string> };
   graded?: { giveNames: string[]; getNames: string[]; grade: TradeGrade };
@@ -43,6 +44,14 @@ export default async function Trades({ searchParams }: { searchParams: Promise<R
     }
   }
   const weeksLabel = `${snap.weeks[0]}–${snap.weeks[snap.weeks.length - 1]}`;
+  const market = snap.market;
+  const mv = (id: string) => market?.players[id];
+  const mvLabel = (p: TradePlayer) => {
+    const m = mv(p.id);
+    return m ? ` · mkt ${m.market.toFixed(0)}${m.curPosRank !== undefined ? ` (${p.positions[0]}${m.curPosRank}, pre ${m.prePosRank})` : ""}` : "";
+  };
+  const marketOf = (ids: string[]) => ids.reduce((a, id) => a + (mv(id)?.market ?? 0), 0);
+  const withMarket = snap.ideas.some((i) => i.acceptance);
   return (
     <div>
       <h1>Trades · {snap.periodKey}</h1>
@@ -52,8 +61,8 @@ export default async function Trades({ searchParams }: { searchParams: Promise<R
       <form method="get" style={{ display: "grid", gap: 8, gridTemplateColumns: "1fr 1fr", alignItems: "start" }}>
         <label>Other team <select name="team" defaultValue={team}>{otherTeams.map((t) => <option key={t} value={t}>Team {t}</option>)}</select> <button type="submit" name="pick" value="1">switch</button></label>
         <span />
-        <label>I give<br /><select name="give" multiple size={10} defaultValue={give} style={{ width: "100%" }}>{[...mine].sort((a, b) => sum(b.weekly) - sum(a.weekly)).map((p) => <option key={p.id} value={p.id} disabled={protectedIds.includes(p.id)}>{p.name} ({p.positions[0]}) {sum(p.weekly).toFixed(0)}{protectedIds.includes(p.id) ? " · protected" : ""}</option>)}</select></label>
-        <label>I get<br /><select name="get" multiple size={10} defaultValue={get} style={{ width: "100%" }}>{[...theirs].sort((a, b) => sum(b.weekly) - sum(a.weekly)).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.positions[0]}) {sum(p.weekly).toFixed(0)}</option>)}</select></label>
+        <label>I give<br /><select name="give" multiple size={10} defaultValue={give} style={{ width: "100%" }}>{[...mine].sort((a, b) => sum(b.weekly) - sum(a.weekly)).map((p) => <option key={p.id} value={p.id} disabled={protectedIds.includes(p.id)}>{p.name} ({p.positions[0]}) {sum(p.weekly).toFixed(0)}{mvLabel(p)}{protectedIds.includes(p.id) ? " · protected" : ""}</option>)}</select></label>
+        <label>I get<br /><select name="get" multiple size={10} defaultValue={get} style={{ width: "100%" }}>{[...theirs].sort((a, b) => sum(b.weekly) - sum(a.weekly)).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.positions[0]}) {sum(p.weekly).toFixed(0)}{mvLabel(p)}</option>)}</select></label>
         <button type="submit">Grade</button>
       </form>
       {gradeError ? <p style={{ color: "#f66" }}>{gradeError}</p> : null}
@@ -62,22 +71,25 @@ export default async function Trades({ searchParams }: { searchParams: Promise<R
           <div style={{ fontSize: 18 }}><b>{graded.verdict.toUpperCase()}</b> — {graded.reason}</div>
           <div>Me: {f(graded.mine.delta)} over {graded.weeks} weeks ({f(graded.mine.perWeek)}/week), roster {graded.mine.rosterAfter}</div>
           <div>Team {team}: {f(graded.theirs.delta)} ({f(graded.theirs.perWeek)}/week), roster {graded.theirs.rosterAfter}</div>
+          {market ? <div style={{ color: "#999" }}>Market: I give {marketOf(give).toFixed(1)}, get {marketOf(get).toFixed(1)} (Yahoo&apos;s ranks on the rest-of-season curve, {market.version}, read {market.fetchedAt.slice(0, 10)})</div> : null}
           {graded.issues.map((i, k) => <div key={k} style={{ color: "#fc6" }}>{i}</div>)}
         </div>
       ) : null}
       <h2>Ideas</h2>
       {snap.ideas.length === 0 ? <p>None clear the bar (helps me by 1.5+ points a week without hurting the other side).</p> : (
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
-          <thead><tr><th align="left">Team</th><th align="left">Give</th><th align="left">Get</th><th align="right">Me /wk</th><th align="right">Them /wk</th></tr></thead>
+          <thead><tr><th align="left">Team</th><th align="left">Give</th><th align="left">Get</th><th align="right">Me /wk</th><th align="right">Them /wk</th>{withMarket ? <><th align="right">Mkt give</th><th align="right">Mkt get</th><th align="right">P(accept)</th><th align="right">EV</th><th align="left">Tags</th></> : null}</tr></thead>
           <tbody>{snap.ideas.map((i, k) => (
             <tr key={k} style={{ borderTop: "1px solid #2a2d35" }}>
               <td><a href={`/trades?team=${i.team}&give=${i.offer.give.join(",")}&get=${i.offer.get.join(",")}`} style={{ color: "#9cf" }}>Team {i.team}</a></td>
               <td>{i.giveNames.join(", ")}</td><td>{i.getNames.join(", ")}</td>
               <td align="right">{f(i.grade.mine.perWeek)}</td><td align="right">{f(i.grade.theirs.perWeek)}</td>
+              {withMarket ? <><td align="right">{i.acceptance ? i.acceptance.marketGive.toFixed(0) : "–"}</td><td align="right">{i.acceptance ? i.acceptance.marketGet.toFixed(0) : "–"}</td><td align="right">{i.acceptance ? `${Math.round(100 * i.acceptance.pAccept)}%` : "–"}</td><td align="right">{i.acceptance ? i.acceptance.ev.toFixed(2) : "–"}</td><td>{i.tags?.join(", ") ?? ""}</td></> : null}
             </tr>
           ))}</tbody>
         </table>
       )}
+      {withMarket ? <p style={{ color: "#999", fontSize: 13 }}>Ideas are ordered by my gain × P(accept). P(accept) is the pre-registered prior (docs/MODEL.md item B): it orders ideas and removes none until it is refit from logged outcomes. Ideas where the other side would lose over 35% of market value are not listed (league-vote risk); 15-35% is tagged parity-band.</p> : null}
       <ul style={{ color: "#999", fontSize: 13 }}>{snap.notes.map((n, k) => <li key={k}>{n}</li>)}</ul>
     </div>
   );

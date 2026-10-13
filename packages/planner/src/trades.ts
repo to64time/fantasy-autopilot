@@ -3,10 +3,11 @@
  * every remaining week (0 on a bye), through the last regular-season week by default.
  */
 import type { ActionType } from "@fa/core";
-import { gradeTrade, proposeTrades, type TradeGrade, type TradeIdea, type TradeOffer, type TradePlayer } from "@fa/decisions";
+import { gradeTrade, proposeTrades, type MarketPlayerView, type MarketView, type TradeGrade, type TradeIdea, type TradeOffer, type TradePlayer } from "@fa/decisions";
 import { normalizeName } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { type PlanInput, restOfSeason } from "./index";
+import { type MarketViewResult, freeAgentCandidates, marketView } from "./market";
 import type { PlayoffOdds } from "./playoffs";
 
 /** A trade Kyle already declined or has pending (leagues.json → preferences; players as names or canonical ids). */
@@ -57,6 +58,8 @@ export interface TradeContext {
   /** Sum of the weights: the divisor behind every per-week number. */
   weeksEquivalent: number;
   players: Map<number, TradePlayer[]>;
+  /** Yahoo's ranks on our value curve, when the input carries a market snapshot. */
+  market?: MarketViewResult;
   notes: string[];
 }
 
@@ -67,12 +70,20 @@ export interface TradeValueOptions {
 }
 
 export function tradeContext(input: PlanInput, opts: TradeValueOptions = {}): TradeContext {
-  const ros = restOfSeason(input, { throughWeek: opts.throughWeek, playoffs: opts.playoffs });
+  const freeAgents = input.market ? freeAgentCandidates(input) : [];
+  const ros = restOfSeason(input, { throughWeek: opts.throughWeek, playoffs: opts.playoffs, ...(input.market ? { extra: freeAgents } : {}) });
   const players = new Map<number, TradePlayer[]>();
   for (const [team, roster] of input.rosters) {
     players.set(team, roster.map((p) => ({ id: p.id, name: p.name, positions: p.positions, status: p.status, weekly: ros.players.get(p.id)?.weekly ?? ros.weeks.map(() => 0) })));
   }
-  return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, players, notes: ros.notes };
+  if (!input.market) return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, players, notes: ros.notes };
+  const market = marketView(input, input.market, ros, freeAgents);
+  return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, players, market, notes: [...ros.notes, ...market.notes] };
+}
+
+/** `proposeTrades` options from the context: the market only when there is one (without it the output is byte-identical to before). */
+function marketOpts(ctx: TradeContext): { market?: MarketView } {
+  return ctx.market ? { market: { params: ctx.market.params, players: ctx.market.players } } : {};
 }
 
 export interface OfferInput {
@@ -116,13 +127,19 @@ function withoutNoted(input: PlanInput, ctx: TradeContext, ideas: TradeIdea[]): 
   return { ideas: kept, notes: dropped ? [`${dropped} trade idea(s) left out: already declined or pending (owner notes).`] : [] };
 }
 
-export function tradeIdeas(input: PlanInput, opts: TradeValueOptions & { limit?: number } = {}): { ideas: TradeIdea[]; weeks: number[]; notes: string[] } {
+export function tradeIdeas(input: PlanInput, opts: TradeValueOptions & { limit?: number } = {}): { ideas: TradeIdea[]; weeks: number[]; notes: string[]; market?: TradeIdeasSnapshot["market"] } {
   const ctx = tradeContext(input, opts);
   const mine = ctx.players.get(input.myTeam) ?? [];
   const others = new Map([...ctx.players].filter(([t]) => t !== input.myTeam));
-  const raw = proposeTrades(input.ruleset, mine, others, { protectedIds: input.preferences?.protectedPlayerIds, weeksEquivalent: ctx.weeksEquivalent, limit: opts.limit === undefined ? undefined : opts.limit + (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0) });
+  const raw = proposeTrades(input.ruleset, mine, others, { protectedIds: input.preferences?.protectedPlayerIds, weeksEquivalent: ctx.weeksEquivalent, limit: opts.limit === undefined ? undefined : opts.limit + (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0), ...marketOpts(ctx) });
   const filtered = withoutNoted(input, ctx, raw);
-  return { ideas: opts.limit === undefined ? filtered.ideas : filtered.ideas.slice(0, opts.limit), weeks: ctx.weeks, notes: [...ctx.notes, ...filtered.notes] };
+  const out: ReturnType<typeof tradeIdeas> = { ideas: opts.limit === undefined ? filtered.ideas : filtered.ideas.slice(0, opts.limit), weeks: ctx.weeks, notes: [...ctx.notes, ...filtered.notes] };
+  if (ctx.market) out.market = marketBlock(ctx.market);
+  return out;
+}
+
+function marketBlock(m: MarketViewResult): NonNullable<TradeIdeasSnapshot["market"]> {
+  return { version: m.params.version, source: m.source.source, fetchedAt: m.source.fetchedAt, week: m.source.week, players: Object.fromEntries(m.players) };
 }
 
 export function describeOffer(g: GradedOffer): string {
@@ -153,6 +170,8 @@ export interface TradeIdeasSnapshot {
   protectedPlayerIds: string[];
   /** The ruleset the values were computed under, so a page can grade offers without the file. */
   ruleset: Ruleset;
+  /** The market the ideas were priced on, when a snapshot was given: every rostered offensive player's market value and ours. */
+  market?: { version: string; source: string; fetchedAt: string; week: number; players: Record<string, MarketPlayerView> };
   notes: string[];
 }
 
@@ -162,20 +181,23 @@ export function tradeIdeasSnapshot(input: PlanInput, opts: TradeValueOptions & {
   const others = new Map([...ctx.players].filter(([t]) => t !== input.myTeam));
   const protectedPlayerIds = [...(input.preferences?.protectedPlayerIds ?? [])];
   const noted = (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0);
-  const raw = proposeTrades(input.ruleset, mine, others, { protectedIds: protectedPlayerIds, weeksEquivalent: ctx.weeksEquivalent, limit: opts.limit === undefined ? undefined : opts.limit + noted });
+  const raw = proposeTrades(input.ruleset, mine, others, { protectedIds: protectedPlayerIds, weeksEquivalent: ctx.weeksEquivalent, limit: opts.limit === undefined ? undefined : opts.limit + noted, ...marketOpts(ctx) });
   const filtered = withoutNoted(input, ctx, raw);
   const ideas = opts.limit === undefined ? filtered.ideas : filtered.ideas.slice(0, opts.limit);
-  return {
+  const snapshot: TradeIdeasSnapshot = {
     leagueId: input.leagueId, periodKey: `${input.period.season}-w${String(input.period.week).padStart(2, "0")}`,
     generatedAt: (opts.now ?? new Date()).toISOString(), myTeam: input.myTeam, weeks: ctx.weeks, weights: ctx.weights, weeksEquivalent: ctx.weeksEquivalent, ideas,
     teams: Object.fromEntries([...ctx.players].map(([t, ps]) => [String(t), ps])), protectedPlayerIds, ruleset: input.ruleset, notes: [...ctx.notes, ...filtered.notes],
   };
+  if (ctx.market) snapshot.market = marketBlock(ctx.market);
+  return snapshot;
 }
 
 export function describeIdeas(s: Pick<TradeIdeasSnapshot, "ideas" | "weeks">, limit = 3): string {
   const f = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}`;
   if (!s.ideas.length) return `Trade ideas (weeks ${s.weeks[0]}-${s.weeks[s.weeks.length - 1]}): none clear the bar.`;
-  return [`Trade ideas (weeks ${s.weeks[0]}-${s.weeks[s.weeks.length - 1]}):`, ...s.ideas.slice(0, limit).map((i) => `  team ${i.team}: ${i.giveNames.join(", ")} for ${i.getNames.join(", ")} (me ${f(i.grade.mine.perWeek)}/wk, them ${f(i.grade.theirs.perWeek)}/wk)`)].join("\n");
+  const market = (i: TradeIdea) => (i.acceptance ? `, market ${i.acceptance.marketGive.toFixed(0)} for ${i.acceptance.marketGet.toFixed(0)}, P(accept) ${Math.round(100 * i.acceptance.pAccept)}%${i.tags?.length ? ` [${i.tags.join(", ")}]` : ""}` : "");
+  return [`Trade ideas (weeks ${s.weeks[0]}-${s.weeks[s.weeks.length - 1]}):`, ...s.ideas.slice(0, limit).map((i) => `  team ${i.team}: ${i.giveNames.join(", ")} for ${i.getNames.join(", ")} (me ${f(i.grade.mine.perWeek)}/wk, them ${f(i.grade.theirs.perWeek)}/wk${market(i)})`)].join("\n");
 }
 
 /** An offer pending on the platform, as the roster import stores it (`tradeOffers` in the snapshot). */

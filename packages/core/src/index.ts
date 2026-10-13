@@ -142,3 +142,41 @@ export function executionPolicy(level: AutomationLevel | undefined): ExecutionPo
       return "never";
   }
 }
+
+/**
+ * Yahoo's "market": how the league's managers price a player, read off the league's players list
+ * (preseason rank, season-to-date rank, percent rostered). The rows are resolved to canonical ids
+ * by the Yahoo connector (`resolveMarket`); the planner maps the ranks onto its own value curve
+ * (`@fa/decisions` market.ts). Stored as a `market` snapshot and carried in `PlanInput.market`.
+ */
+export interface MarketSnapshotRow {
+  /** Canonical id. */
+  id: string;
+  name: string;
+  position: string;
+  yahooId: string;
+  /** The owning team's display name as Yahoo shows it. */
+  owner: string;
+  /** Season-to-date fantasy points under the league's scoring, as Yahoo posts them. */
+  fanPts: number;
+  /** Yahoo's preseason overall rank (fixed for the season). */
+  preRank: number;
+  /** Yahoo's current overall rank (= the season-to-date points rank). */
+  curRank: number;
+  /** 0-100. */
+  pctRostered: number;
+  /** How the row was matched: "yahoo-id" or "exact-name". */
+  via: string;
+}
+
+export interface MarketSnapshot {
+  season: number;
+  week: number;
+  /** ISO instant the page (or the psv) was read. */
+  fetchedAt: string;
+  /** "yahoo-page" (the players list parsed by the connector) or "atmfl-psv" (the psv ATMFL's scraper writes). */
+  source: string;
+  rows: MarketSnapshotRow[];
+  /** Rows that did not resolve to exactly one canonical id; nothing is guessed. */
+  unresolved: Array<{ name: string; yahooId: string; owner: string; reason: string }>;
+}

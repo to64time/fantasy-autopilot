@@ -3,9 +3,9 @@
  * the locks in force right now, the matchup odds, K/DEF streaming calls and late-scratch swaps.
  * Pure: given the same inputs and seed it returns the same plan, so every alert can be replayed.
  */
-import { type ActionType, type Period, periodKey } from "@fa/core";
+import { type ActionType, type MarketSnapshot, type Period, periodKey } from "@fa/core";
 import type { ImportedPlayer } from "@fa/connector-manual";
-import { lateScratchSwaps, optimizeLineup, streamingDecision, type Candidate, type ScratchSwap, type StreamDecision, type ValuedPlayer } from "@fa/decisions";
+import { lateScratchSwaps, optimizeLineup, streamingDecision, type Candidate, type MarketParams, type ScratchSwap, type StreamDecision, type ValuedPlayer } from "@fa/decisions";
 import { type EcrRow, type GameStatus, type InjuryRow, type TeamGameView, injuriesByPlayer } from "@fa/ingest";
 import {
   DEFAULT_USAGE, type Distribution, type Fitted, IR_MINIMUM_WEEKS, type InjuryPersistence, type PlayRates, type PlayerWeekFact, type SimPlayer,
@@ -61,6 +61,10 @@ export interface PlanInput {
   standings?: Record<string, { wins: number; losses: number; ties: number; pointsFor?: number }>;
   /** Trade offers pending on Yahoo at the latest import (the Yahoo connector reads them off the team page). */
   tradeOffers?: PendingOffer[];
+  /** Yahoo's market (preseason and current ranks) from the latest `market` snapshot: prices proposals (`market.ts`). */
+  market?: MarketSnapshot;
+  /** Pricing parameters (default fixtures/models/market-v1.json = `MARKET_V1`). */
+  marketParams?: MarketParams;
 }
 
 export interface PlayerForecast {
@@ -234,8 +238,8 @@ export interface RestOfSeason {
   weights: number[];
   /** Sum of the weights: the divisor for per-week numbers. */
   weeksEquivalent: number;
-  /** Per player: expected points in each of those weeks (0 on a bye), weighted, and the sum. */
-  players: Map<string, { name: string; position: FantasyPosition; weekly: number[]; total: number }>;
+  /** Per player: expected points in each of those weeks (0 on a bye), weighted, the sum, and availability = the sum over the healthy expectation (1 when nothing is known). */
+  players: Map<string, { name: string; position: FantasyPosition; weekly: number[]; total: number; availability: number }>;
   notes: string[];
 }
 
@@ -266,8 +270,14 @@ export function restOfSeason(input: PlanInput, opts: RestOfSeasonOptions = {}): 
   const players: RestOfSeason["players"] = new Map();
   const value = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }) => {
     if (players.has(p.id)) return;
-    const weekly = weeks.map((w, i) => fc.forecastFor(p, w).expected * weights[i]!);
-    players.set(p.id, { name: p.name, position: p.position, weekly, total: weekly.reduce((a, b) => a + b, 0) });
+    let healthy = 0;
+    const weekly = weeks.map((w, i) => {
+      const f = fc.forecastFor(p, w);
+      if (!f.onBye) healthy += f.meanIfPlays * weights[i]!;
+      return f.expected * weights[i]!;
+    });
+    const total = weekly.reduce((a, b) => a + b, 0);
+    players.set(p.id, { name: p.name, position: p.position, weekly, total, availability: healthy > 0 ? Math.max(0, Math.min(1, total / healthy)) : 1 });
   };
   for (const roster of input.rosters.values()) for (const p of roster) value(p);
   for (const p of opts.extra ?? []) value(p);
@@ -523,3 +533,4 @@ export * from "./trades";
 export * from "./playoffs";
 export * from "./waivers";
 export * from "./valuable";
+export * from "./market";

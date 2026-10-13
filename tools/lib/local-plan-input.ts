@@ -4,6 +4,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { parseScrape, rosterFromScrape } from "@fa/connector-manual";
+import { parseMarketPsv, resolveMarket } from "@fa/connector-yahoo";
 import { type LeaguePreferences, resolvePreferences } from "@fa/db";
 import { parseCsv, parseEcrHistoryWeekly, parseGames, parseInjuries, parseWeeklyEcr, teamGames } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
@@ -22,6 +23,8 @@ export interface LocalOptions {
   league?: string;
   /** A JSON file { "6": { "wins": 2, "losses": 2, "ties": 0, "pointsFor": 414.6 }, ... } for playoff odds. */
   standings?: string;
+  /** ATMFL's market psv (`yid|name|owner|fanpts|pre_rank|cur_rank|pct_ros`): prices trade proposals. */
+  market?: string;
 }
 
 export function localPlanInput(o: LocalOptions): PlanInput {
@@ -53,6 +56,8 @@ export function localPlanInput(o: LocalOptions): PlanInput {
     return pos ? index.byExactName(p.name, pos, normalizeTeam(p.team)) : undefined;
   });
   if (prefs.unresolved.length) console.error("protected players not in the crosswalk:", prefs.unresolved);
+  const market = o.market ? resolveMarket(parseMarketPsv(readFileSync(o.market, "utf8")), index, { season: o.season, week: o.week, fetchedAt: o.now ?? new Date(), source: "atmfl-psv" }) : undefined;
+  if (market?.unresolved.length) console.error("market rows not in the crosswalk:", market.unresolved);
   return {
     leagueId, ruleset, fit, index, period: { season: o.season, week: o.week }, now: o.now ?? new Date(),
     rosters, myTeam: o.team, opponentTeam,
@@ -63,6 +68,7 @@ export function localPlanInput(o: LocalOptions): PlanInput {
     preferences: prefs,
     schedule: cfg.schedule,
     standings: o.standings ? (JSON.parse(readFileSync(o.standings, "utf8")) as PlanInput["standings"]) : undefined,
+    ...(market ? { market } : {}),
   };
 }
 

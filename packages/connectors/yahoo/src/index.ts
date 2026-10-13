@@ -11,3 +11,4 @@ export * from "./trade-page";
 export * from "./trades";
 export * from "./execute";
 export * from "./sanitize";
+export * from "./market";

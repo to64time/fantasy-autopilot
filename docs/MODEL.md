@@ -936,3 +936,45 @@ the market gap is ≤ 35% in ≥ 80% (below 60% the parity band is removed); B7 
 prior, beats the constant accept rate by ≥ 0.02 log loss leave-one-out before P(accept) may filter anything. The HTML
 market page parser ships to the executor only after a sanitized capture passes the real-page test; until then the psv
 from ATMFL's `scripts/yahoo_market.js` is the input (`read --week N --market-psv`).
+
+#### Results
+Built Oct 13 2026 (branch `build/B-market`): `@fa/connector-yahoo` `market.ts` (`parseMarketPsv`, `marketUrl`,
+`parseMarketPage` unverified, `resolveMarket` → `MarketSnapshot` in `@fa/core`, `saveMarketSnapshot`), `@fa/decisions`
+`market.ts` (pure: `positionalRanks`, `marketCurve`, `marketValue`, `pAccept`, `assessMarket` tags), `proposeTrades`
+`opts.market` (`TradeIdea.acceptance` = pAccept, theirMarketDelta, marketGive, marketGet, ev; `tags`), the planner's
+`marketView` (`PlanInput.market`, `tradeContext`, the trade-ideas snapshot's `market` block, `describeIdeas`),
+`pnpm trade … --market <psv>`, the executor's `read --week N --market-psv <file>` (kind `market`), the worker context's
+`latestMarket`, the Trades page's market columns, and the parameters in `fixtures/models/market-v1.json` exactly as
+pre-registered above (wCur = min(0.7, weeks/6); logit = 0.25 + market/8 + lineup/2; veto 35%, parity 15%; ≥ 8 spots at
+RB/WR, ≥ 4 at QB/TE with ≥ 8 points between our value and the market's; the availability floor 0.8 and the 80% for a
+player Yahoo does not rank follow ATMFL's convention, the pre-registration did not fix them). Fixtures: ATMFL's three
+psv captures (`fixtures/hypeseason/yahoo/market-w03..05.psv`) and `fixtures/hypeseason/market-view-2026-w05.json`, the
+Week 5 market view from the real pipeline (Week 5 scrape, the Oct 2 FantasyPros page, nflverse through week 4,
+nfl-v1, weeks 5-14 unweighted), which the decisions tests re-derive. ATMFL's declined pairs (Herbert → McBride,
+Caleb → McBride, 2026-09-24) are in `leagues/leagues.json` → `preferences.declinedTrades`; `teamNames` holds Yahoo's
+team names by number for the owner column.
+
+| Claim | Pre-registered | Measured (tests: `connectors/yahoo/test/market.test.ts`, `decisions/test/market.test.ts`) | Result |
+| --- | --- | --- | --- |
+| B1 rebuilt points rank vs Yahoo's current rank | ≤ 2% discordant pairs | Through week w−1 alone: 2.05% / 2.30% / 1.54% (w3/w4/w5). Each file was captured mid-week after the Thursday game (w3: ATL-GB, w5: DAL-TB; w4 after all but the Monday game), and Yahoo's posted points say which week-w games it had counted. With those games in: 165/165, 164/164, 165/165 rows rebuild to the posted points exactly (± 0.01) and 1, 2 and 0 of 13,530 / 13,366 / 13,530 pairs are discordant (0.01%, 0.01%, 0.00%; ties broken by Yahoo's order). The test uses the full nflverse file when `data/raw` is there, else the committed subset (141-152 rows), and asserts ≤ 0.1%. | **passes** |
+| B2 rows resolved to canonical ids | ≥ 97%, the rest named | 165/165, 164/164, 165/165 (100%): 134-135 by Yahoo id, 30-31 by exact name within QB/RB/WR/TE; the unresolved list is empty on all three and the test asserts that exact list. Owner column vs the Week 5 scrape through `teamNames`: w5 162/162 and w4 156/156 agree; w3 144/149 (five players changed hands since). | **passes** |
+| B3 positional buy-low / sell-high tag on rostered players | ≤ 20% (ATMFL's 30-spot overall rule: 67%) | Week 5 view, 165 rostered offensive players (162 ranked): buy-low 11, sell-high 10 → 21 (12.7%). The rank part alone (≥ 8 / 4 spots within position, either direction) fires on 79 (47.9%); ATMFL's rule on these files 76% / 73% / 74%. The value condition is what keeps the tag rare. | **passes** |
+| B4 no market snapshot → every trade output byte-identical | identical | `proposeTrades` without `opts.market` has the same code path, sort and keys as before (the pre-market algorithm is kept verbatim in the test as the reference: equal JSON for three option sets, no `acceptance`/`tags` keys); `tradeIdeas` / `tradeIdeasSnapshot` without `PlanInput.market` have no `market` key and equal ideas. | **passes** |
+
+Other findings. Replacement = the best free agent on this week's page: on Oct 2 that is QB 77.8, RB 22.7, WR 58.3,
+TE 50.9 rest-of-season points, so about half the rostered QBs and a third of the WRs sit at 0 on the curve (the QB
+replacement is a starter-level free agent in a 12-team one-QB league), and Yahoo's positional rank maps a healthy
+QB24 to 0 while our forecast still carries him: buy-low fires on Kyler Murray (QB20 → QB24, ours 43.8 over the
+market's 0). ATMFL's proposals re-scored with the prior on the Week 5 view (the Achane one cannot be: he was no
+longer on any roster by Week 5): Egbuka + Kyren → Cook (team 7, Sep 29) market 77.2 for 67.1, their lineup
++3.35/week, P(accept) 0.96 (ATMFL 0.33); Egbuka + Kyren → Puka (team 4, Oct 1) 77.2 for 13.5 (Puka WR3 → WR36 and
+discounted by availability), +3.49/week, 1.00 (ATMFL 0.75); Kyren + Evans → Cook (team 7, Oct 1) 72.7 for 67.1,
++0.80/week, 0.79. All three were turned down. The prior over-states two-for-ones at least as much as ATMFL's formula
+did: it carries no term for the roster spot the other side has to clear (every one of these needed a drop on their
+side, `gradeTrade` flags it as "1 over the roster limit") and the intercept is +0.25 against ATMFL's −0.5. Our
+proposals are one-for-one, so this does not bite yet; B5 (after 20 logged outcomes) decides the intercept, and a
+roster-spot term is the first candidate for the B7 refit. On the Week 5 view the market changes the top idea: without
+it Hubbard → Shough (team 11, me +2.8, them +2.6); with it Egbuka → Kyler Murray (team 7, me +4.1, them +0.5, market
+8.6 for 0.0, P(accept) 0.83, buy-low + sell-high), with Hubbard → Burrow and Kyren → Burrow (team 4, P(accept) 0.90-0.93)
+next. `parseMarketPage` stays out of the executor until a sanitized capture of the players list passes a real-page
+test (docs/YAHOO-CONNECTOR.md → "What is still needed" 6).

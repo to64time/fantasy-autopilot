@@ -5,6 +5,7 @@
  *
  *   pnpm --filter @fa/pc-executor start login            open the window; sign in to Yahoo once
  *   pnpm --filter @fa/pc-executor start read --week 7    import all 12 rosters as a roster-import snapshot
+ *   ... read --week 7 --market-psv market_w7.psv       also store Yahoo's ranks (ATMFL's scripts/yahoo_market.js psv) as a market snapshot
  *   pnpm --filter @fa/pc-executor start run              execute approved (submitted) moves once
  *   pnpm --filter @fa/pc-executor start run --loop 300   ...then every 5 minutes until stopped
  *
@@ -17,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { eq, sql } from "drizzle-orm";
 import { leagues, openPostgres, raiseException } from "@fa/db";
-import { LoginRequiredError, executeSubmitted, importRosters, leagueUrl } from "@fa/connector-yahoo";
+import { LoginRequiredError, executeSubmitted, importRosters, leagueUrl, parseMarketPsv, resolveMarket, saveMarketSnapshot } from "@fa/connector-yahoo";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { PlaywrightYahooBrowser } from "./playwright-browser";
@@ -37,6 +38,7 @@ const { positionals, values } = parseArgs({
     league: { type: "string", default: "hypeseason" },
     season: { type: "string", default: process.env.SEASON ?? "2026" },
     teams: { type: "string", default: "12" },
+    "market-psv": { type: "string" },
   },
 });
 const command = positionals[0] ?? "run";
@@ -81,6 +83,14 @@ async function once(): Promise<void> {
       for (const c of r.confirmed) console.log(`  confirmed from the page: ${c.type} ${c.actionId}`);
       console.log(`  ${r.tradeOffers.length} trade offer(s) pending on the team page${r.tradeOffers.length ? " (the next plan grades them)" : ""}`);
       for (const o of r.tradeOffers) console.log(`  offer ${o.id}: team ${o.otherTeam ?? "?"} give ${o.give.join(", ") || "-"} get ${o.get.join(", ") || "-"}${o.unresolved.length ? ` unresolved ${o.unresolved.join(", ")}` : ""}${o.reviewUrl ? "" : " (no review link)"}`);
+      if (values["market-psv"]) {
+        // Yahoo's market (preseason / current ranks) from the psv ATMFL's browser script writes; the HTML parser waits for a capture.
+        const week = Number(values.week);
+        const market = resolveMarket(parseMarketPsv(readFileSync(values["market-psv"], "utf8")), index, { season, week, fetchedAt: new Date(), source: "yahoo-page" });
+        const id = await saveMarketSnapshot(db, leagueCfg!.id, market);
+        console.log(`market: ${market.rows.length} players ranked -> snapshot ${id}; ${market.unresolved.length} unresolved`);
+        for (const u of market.unresolved) console.error(`  market: ${u.name} (${u.owner}): ${u.reason}`);
+      }
     } else {
       const report = await executeSubmitted(db, browser, { leagueId: leagueCfg!.id, ref, season, ruleset, index });
       console.log(`${new Date().toISOString()} considered ${report.considered} approved move(s)`);

@@ -1,0 +1,3064 @@
+{
+ "note": "Market view for Week 5 of 2026 from the real pipeline (tradeContext with PlanInput.market): the Week 5 roster scrape (fixtures/hypeseason/scrape-2026-w05.txt), ATMFL's market-w05.psv, the FantasyPros weekly page of 2026-10-02 and nflverse data through week 4, model nfl-v1, weeks 5-14 unweighted (no standings). ownValue = weighted rest-of-season value over the best free agent at the position; market = Yahoo's positional ranks on the curve (market-v1). The ATMFL proposals carry the lineup deltas gradeTrade gave them on these values. snapshotRows are every resolved row of the psv (three of them are no longer on a roster in the scrape), the input to positionalRanks. Fields beyond the trade-ideas snapshot's market block (name, team, availability, overall ranks, proposals) come from the generating script; regenerate in a session with data/raw (fp_latest_weekly.csv = the Oct 2 page) via `pnpm trade ideas --week 5 --market fixtures/hypeseason/yahoo/market-w05.psv --json` -> `.market.players` (see docs/MODEL.md item B).",
+ "generated": "2026-10-13",
+ "season": 2026,
+ "week": 5,
+ "weeksPlayed": 4,
+ "params": "market-v1",
+ "weeks": [
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14
+ ],
+ "replacement": {
+  "QB": 77.8419,
+  "RB": 22.7271,
+  "TE": 50.8746,
+  "WR": 58.3003
+ },
+ "snapshotRows": [
+  {
+   "id": "00-0034857",
+   "position": "QB",
+   "preRank": 23,
+   "curRank": 1
+  },
+  {
+   "id": "00-0037834",
+   "position": "QB",
+   "preRank": 27,
+   "curRank": 2
+  },
+  {
+   "id": "00-0039150",
+   "position": "QB",
+   "preRank": 105,
+   "curRank": 3
+  },
+  {
+   "id": "00-0039139",
+   "position": "RB",
+   "preRank": 1,
+   "curRank": 4
+  },
+  {
+   "id": "00-0033106",
+   "position": "QB",
+   "preRank": 58,
+   "curRank": 5
+  },
+  {
+   "id": "00-0040743",
+   "position": "QB",
+   "preRank": 77,
+   "curRank": 6
+  },
+  {
+   "id": "00-0033077",
+   "position": "QB",
+   "preRank": 54,
+   "curRank": 7
+  },
+  {
+   "id": "00-0033873",
+   "position": "QB",
+   "preRank": 55,
+   "curRank": 8
+  },
+  {
+   "id": "00-0029604",
+   "position": "QB",
+   "preRank": 173,
+   "curRank": 9
+  },
+  {
+   "id": "00-0038543",
+   "position": "WR",
+   "preRank": 3,
+   "curRank": 10
+  },
+  {
+   "id": "00-0038134",
+   "position": "RB",
+   "preRank": 5,
+   "curRank": 11
+  },
+  {
+   "id": "00-0036358",
+   "position": "WR",
+   "preRank": 13,
+   "curRank": 12
+  },
+  {
+   "id": "00-0036997",
+   "position": "RB",
+   "preRank": 15,
+   "curRank": 13
+  },
+  {
+   "id": "00-0038542",
+   "position": "RB",
+   "preRank": 2,
+   "curRank": 14
+  },
+  {
+   "id": "00-0032764",
+   "position": "RB",
+   "preRank": 6,
+   "curRank": 15
+  },
+  {
+   "id": "00-0034796",
+   "position": "QB",
+   "preRank": 47,
+   "curRank": 16
+  },
+  {
+   "id": "00-0036442",
+   "position": "QB",
+   "preRank": 57,
+   "curRank": 17
+  },
+  {
+   "id": "00-0036223",
+   "position": "RB",
+   "preRank": 4,
+   "curRank": 18
+  },
+  {
+   "id": "00-0036963",
+   "position": "WR",
+   "preRank": 8,
+   "curRank": 19
+  },
+  {
+   "id": "00-0036971",
+   "position": "QB",
+   "preRank": 32,
+   "curRank": 20
+  },
+  {
+   "id": "00-0036264",
+   "position": "QB",
+   "preRank": 106,
+   "curRank": 21
+  },
+  {
+   "id": "00-0036389",
+   "position": "QB",
+   "preRank": 85,
+   "curRank": 22
+  },
+  {
+   "id": "00-0037840",
+   "position": "RB",
+   "preRank": 10,
+   "curRank": 23
+  },
+  {
+   "id": "00-0036555",
+   "position": "RB",
+   "preRank": 20,
+   "curRank": 27
+  },
+  {
+   "id": "00-0023459",
+   "position": "QB",
+   "preRank": 256,
+   "curRank": 29
+  },
+  {
+   "id": "00-0038124",
+   "position": "WR",
+   "preRank": 28,
+   "curRank": 32
+  },
+  {
+   "id": "00-0039361",
+   "position": "RB",
+   "preRank": 36,
+   "curRank": 33
+  },
+  {
+   "id": "00-0033280",
+   "position": "RB",
+   "preRank": 9,
+   "curRank": 34
+  },
+  {
+   "id": "00-0039732",
+   "position": "QB",
+   "preRank": 108,
+   "curRank": 35
+  },
+  {
+   "id": "00-0033119",
+   "position": "QB",
+   "preRank": 161,
+   "curRank": 36
+  },
+  {
+   "id": "00-0037239",
+   "position": "WR",
+   "preRank": 17,
+   "curRank": 37
+  },
+  {
+   "id": "00-0040124",
+   "position": "WR",
+   "preRank": 33,
+   "curRank": 45
+  },
+  {
+   "id": "00-0033288",
+   "position": "TE",
+   "preRank": 66,
+   "curRank": 46
+  },
+  {
+   "id": "00-0037248",
+   "position": "RB",
+   "preRank": 7,
+   "curRank": 48
+  },
+  {
+   "id": "00-0040122",
+   "position": "RB",
+   "preRank": 18,
+   "curRank": 50
+  },
+  {
+   "id": "00-0026498",
+   "position": "QB",
+   "preRank": 86,
+   "curRank": 51
+  },
+  {
+   "id": "00-0036275",
+   "position": "RB",
+   "preRank": 25,
+   "curRank": 52
+  },
+  {
+   "id": "00-0031381",
+   "position": "WR",
+   "preRank": 39,
+   "curRank": 53
+  },
+  {
+   "id": "00-0037744",
+   "position": "TE",
+   "preRank": 43,
+   "curRank": 56
+  },
+  {
+   "id": "00-0036040",
+   "position": "TE",
+   "preRank": 110,
+   "curRank": 57
+  },
+  {
+   "id": "00-0039064",
+   "position": "WR",
+   "preRank": 19,
+   "curRank": 59
+  },
+  {
+   "id": "00-0036900",
+   "position": "WR",
+   "preRank": 14,
+   "curRank": 60
+  },
+  {
+   "id": "00-0034869",
+   "position": "QB",
+   "preRank": 118,
+   "curRank": 64
+  },
+  {
+   "id": "00-0040236",
+   "position": "RB",
+   "preRank": 50,
+   "curRank": 65
+  },
+  {
+   "id": "00-0036410",
+   "position": "WR",
+   "preRank": 35,
+   "curRank": 66
+  },
+  {
+   "id": "00-0035719",
+   "position": "WR",
+   "preRank": 75,
+   "curRank": 71
+  },
+  {
+   "id": "00-0037740",
+   "position": "WR",
+   "preRank": 37,
+   "curRank": 72
+  },
+  {
+   "id": "00-0037247",
+   "position": "WR",
+   "preRank": 30,
+   "curRank": 73
+  },
+  {
+   "id": "00-0037746",
+   "position": "RB",
+   "preRank": 154,
+   "curRank": 77
+  },
+  {
+   "id": "00-0031588",
+   "position": "WR",
+   "preRank": 68,
+   "curRank": 80
+  },
+  {
+   "id": "00-0036554",
+   "position": "WR",
+   "preRank": 21,
+   "curRank": 81
+  },
+  {
+   "id": "00-0040667",
+   "position": "WR",
+   "preRank": 48,
+   "curRank": 82
+  },
+  {
+   "id": "00-0041037",
+   "position": "WR",
+   "preRank": 81,
+   "curRank": 84
+  },
+  {
+   "id": "00-0039918",
+   "position": "QB",
+   "preRank": 88,
+   "curRank": 85
+  },
+  {
+   "id": "00-0039065",
+   "position": "TE",
+   "preRank": 89,
+   "curRank": 86
+  },
+  {
+   "id": "00-0040663",
+   "position": "TE",
+   "preRank": 111,
+   "curRank": 87
+  },
+  {
+   "id": "00-0039424",
+   "position": "WR",
+   "preRank": 91,
+   "curRank": 88
+  },
+  {
+   "id": "00-0040666",
+   "position": "RB",
+   "preRank": 46,
+   "curRank": 89
+  },
+  {
+   "id": "00-0040129",
+   "position": "WR",
+   "preRank": 59,
+   "curRank": 94
+  },
+  {
+   "id": "00-0037838",
+   "position": "TE",
+   "preRank": 112,
+   "curRank": 95
+  },
+  {
+   "id": "00-0030506",
+   "position": "TE",
+   "preRank": 114,
+   "curRank": 96
+  },
+  {
+   "id": "00-0039491",
+   "position": "WR",
+   "preRank": 60,
+   "curRank": 97
+  },
+  {
+   "id": "00-0040719",
+   "position": "RB",
+   "preRank": 26,
+   "curRank": 98
+  },
+  {
+   "id": "00-0038597",
+   "position": "RB",
+   "preRank": 12,
+   "curRank": 100
+  },
+  {
+   "id": "00-0038606",
+   "position": "WR",
+   "preRank": 29,
+   "curRank": 102
+  },
+  {
+   "id": "00-0038559",
+   "position": "WR",
+   "preRank": 51,
+   "curRank": 103
+  },
+  {
+   "id": "00-0035685",
+   "position": "RB",
+   "preRank": 69,
+   "curRank": 105
+  },
+  {
+   "id": "00-0031408",
+   "position": "WR",
+   "preRank": 53,
+   "curRank": 106
+  },
+  {
+   "id": "00-0038041",
+   "position": "TE",
+   "preRank": 141,
+   "curRank": 110
+  },
+  {
+   "id": "00-0041027",
+   "position": "RB",
+   "preRank": 31,
+   "curRank": 111
+  },
+  {
+   "id": "00-0040128",
+   "position": "TE",
+   "preRank": 74,
+   "curRank": 112
+  },
+  {
+   "id": "00-0039338",
+   "position": "TE",
+   "preRank": 44,
+   "curRank": 113
+  },
+  {
+   "id": "00-0036322",
+   "position": "WR",
+   "preRank": 24,
+   "curRank": 117
+  },
+  {
+   "id": "00-0037228",
+   "position": "RB",
+   "preRank": 42,
+   "curRank": 118
+  },
+  {
+   "id": "00-0039851",
+   "position": "QB",
+   "preRank": 82,
+   "curRank": 120
+  },
+  {
+   "id": "00-0033293",
+   "position": "RB",
+   "preRank": 76,
+   "curRank": 121
+  },
+  {
+   "id": "00-0037238",
+   "position": "WR",
+   "preRank": 16,
+   "curRank": 122
+  },
+  {
+   "id": "00-0039910",
+   "position": "QB",
+   "preRank": 100,
+   "curRank": 125
+  },
+  {
+   "id": "00-0037816",
+   "position": "WR",
+   "preRank": 80,
+   "curRank": 126
+  },
+  {
+   "id": "00-0034855",
+   "position": "QB",
+   "preRank": 222,
+   "curRank": 130
+  },
+  {
+   "id": "00-0040735",
+   "position": "WR",
+   "preRank": 52,
+   "curRank": 132
+  },
+  {
+   "id": "00-0036912",
+   "position": "WR",
+   "preRank": 34,
+   "curRank": 133
+  },
+  {
+   "id": "00-0040784",
+   "position": "RB",
+   "preRank": 41,
+   "curRank": 134
+  },
+  {
+   "id": "00-0038933",
+   "position": "TE",
+   "preRank": 94,
+   "curRank": 135
+  },
+  {
+   "id": "00-0035229",
+   "position": "TE",
+   "preRank": 137,
+   "curRank": 137
+  },
+  {
+   "id": "00-0036355",
+   "position": "QB",
+   "preRank": 123,
+   "curRank": 138
+  },
+  {
+   "id": "00-0036875",
+   "position": "RB",
+   "preRank": 67,
+   "curRank": 139
+  },
+  {
+   "id": "00-0038117",
+   "position": "WR",
+   "preRank": 102,
+   "curRank": 140
+  },
+  {
+   "id": "00-0036613",
+   "position": "WR",
+   "preRank": 45,
+   "curRank": 143
+  },
+  {
+   "id": "00-0039337",
+   "position": "WR",
+   "preRank": 40,
+   "curRank": 149
+  },
+  {
+   "id": "00-0036894",
+   "position": "TE",
+   "preRank": 169,
+   "curRank": 150
+  },
+  {
+   "id": "00-0038563",
+   "position": "WR",
+   "preRank": 98,
+   "curRank": 153
+  },
+  {
+   "id": "00-0040715",
+   "position": "RB",
+   "preRank": 38,
+   "curRank": 154
+  },
+  {
+   "id": "00-0038797",
+   "position": "RB",
+   "preRank": 210,
+   "curRank": 159
+  },
+  {
+   "id": "00-0035640",
+   "position": "WR",
+   "preRank": 72,
+   "curRank": 160
+  },
+  {
+   "id": "00-0041438",
+   "position": "WR",
+   "preRank": 78,
+   "curRank": 162
+  },
+  {
+   "id": "00-0038120",
+   "position": "RB",
+   "preRank": 70,
+   "curRank": 163
+  },
+  {
+   "id": "00-0039901",
+   "position": "WR",
+   "preRank": 189,
+   "curRank": 167
+  },
+  {
+   "id": "00-0033906",
+   "position": "RB",
+   "preRank": 132,
+   "curRank": 168
+  },
+  {
+   "id": "00-0039075",
+   "position": "WR",
+   "preRank": 11,
+   "curRank": 171
+  },
+  {
+   "id": "00-0040198",
+   "position": "RB",
+   "preRank": 158,
+   "curRank": 175
+  },
+  {
+   "id": "00-0034753",
+   "position": "TE",
+   "preRank": 133,
+   "curRank": 176
+  },
+  {
+   "id": "00-0035261",
+   "position": "RB",
+   "preRank": 83,
+   "curRank": 177
+  },
+  {
+   "id": "00-0039067",
+   "position": "WR",
+   "preRank": 56,
+   "curRank": 178
+  },
+  {
+   "id": "00-0038393",
+   "position": "WR",
+   "preRank": 116,
+   "curRank": 181
+  },
+  {
+   "id": "00-0040583",
+   "position": "RB",
+   "preRank": 130,
+   "curRank": 182
+  },
+  {
+   "id": "00-0038935",
+   "position": "TE",
+   "preRank": 143,
+   "curRank": 183
+  },
+  {
+   "id": "00-0034383",
+   "position": "TE",
+   "preRank": 159,
+   "curRank": 184
+  },
+  {
+   "id": "00-0034827",
+   "position": "WR",
+   "preRank": 49,
+   "curRank": 185
+  },
+  {
+   "id": "00-0039915",
+   "position": "WR",
+   "preRank": 64,
+   "curRank": 186
+  },
+  {
+   "id": "00-0038996",
+   "position": "TE",
+   "preRank": 93,
+   "curRank": 187
+  },
+  {
+   "id": "00-0039880",
+   "position": "WR",
+   "preRank": 121,
+   "curRank": 191
+  },
+  {
+   "id": "00-0036550",
+   "position": "WR",
+   "preRank": 179,
+   "curRank": 192
+  },
+  {
+   "id": "00-0039894",
+   "position": "WR",
+   "preRank": 99,
+   "curRank": 194
+  },
+  {
+   "id": "00-0038994",
+   "position": "WR",
+   "preRank": 79,
+   "curRank": 195
+  },
+  {
+   "id": "00-0037240",
+   "position": "WR",
+   "preRank": 61,
+   "curRank": 196
+  },
+  {
+   "id": "00-0033921",
+   "position": "WR",
+   "preRank": 87,
+   "curRank": 197
+  },
+  {
+   "id": "00-0040730",
+   "position": "RB",
+   "preRank": 117,
+   "curRank": 199
+  },
+  {
+   "id": "00-0039919",
+   "position": "WR",
+   "preRank": 73,
+   "curRank": 201
+  },
+  {
+   "id": "00-0038997",
+   "position": "WR",
+   "preRank": 62,
+   "curRank": 202
+  },
+  {
+   "id": "00-0034351",
+   "position": "TE",
+   "preRank": 165,
+   "curRank": 203
+  },
+  {
+   "id": "00-0038454",
+   "position": "RB",
+   "preRank": 152,
+   "curRank": 205
+  },
+  {
+   "id": "00-0040242",
+   "position": "RB",
+   "preRank": 96,
+   "curRank": 206
+  },
+  {
+   "id": "00-0035659",
+   "position": "WR",
+   "preRank": 65,
+   "curRank": 211
+  },
+  {
+   "id": "00-0037256",
+   "position": "RB",
+   "preRank": 138,
+   "curRank": 212
+  },
+  {
+   "id": "00-0033555",
+   "position": "WR",
+   "preRank": 211,
+   "curRank": 215
+  },
+  {
+   "id": "00-0038611",
+   "position": "RB",
+   "preRank": 202,
+   "curRank": 219
+  },
+  {
+   "id": "00-0039811",
+   "position": "RB",
+   "preRank": 168,
+   "curRank": 220
+  },
+  {
+   "id": "00-0040727",
+   "position": "WR",
+   "preRank": 126,
+   "curRank": 221
+  },
+  {
+   "id": "00-0036973",
+   "position": "RB",
+   "preRank": 95,
+   "curRank": 223
+  },
+  {
+   "id": "00-0036919",
+   "position": "RB",
+   "preRank": 156,
+   "curRank": 225
+  },
+  {
+   "id": "00-0037261",
+   "position": "WR",
+   "preRank": 113,
+   "curRank": 227
+  },
+  {
+   "id": "00-0041547",
+   "position": "WR",
+   "preRank": 84,
+   "curRank": 231
+  },
+  {
+   "id": "00-0039794",
+   "position": "RB",
+   "preRank": 146,
+   "curRank": 233
+  },
+  {
+   "id": "00-0039893",
+   "position": "WR",
+   "preRank": 107,
+   "curRank": 234
+  },
+  {
+   "id": "00-0037545",
+   "position": "WR",
+   "preRank": 139,
+   "curRank": 237
+  },
+  {
+   "id": "00-0040734",
+   "position": "RB",
+   "preRank": 71,
+   "curRank": 244
+  },
+  {
+   "id": "00-0039849",
+   "position": "WR",
+   "preRank": 149,
+   "curRank": 248
+  },
+  {
+   "id": "00-0040878",
+   "position": "RB",
+   "preRank": 166,
+   "curRank": 254
+  },
+  {
+   "id": "00-0034844",
+   "position": "RB",
+   "preRank": 22,
+   "curRank": 261
+  },
+  {
+   "id": "00-0039738",
+   "position": "RB",
+   "preRank": 101,
+   "curRank": 265
+  },
+  {
+   "id": "00-0035228",
+   "position": "QB",
+   "preRank": 125,
+   "curRank": 268
+  },
+  {
+   "id": "00-0039890",
+   "position": "WR",
+   "preRank": 90,
+   "curRank": 273
+  },
+  {
+   "id": "00-0036158",
+   "position": "RB",
+   "preRank": 103,
+   "curRank": 282
+  },
+  {
+   "id": "00-0040126",
+   "position": "TE",
+   "preRank": 109,
+   "curRank": 286
+  },
+  {
+   "id": "00-0041523",
+   "position": "WR",
+   "preRank": 155,
+   "curRank": 294
+  },
+  {
+   "id": "00-0038544",
+   "position": "WR",
+   "preRank": 124,
+   "curRank": 296
+  },
+  {
+   "id": "00-0041512",
+   "position": "RB",
+   "preRank": 170,
+   "curRank": 298
+  },
+  {
+   "id": "00-0041013",
+   "position": "RB",
+   "preRank": 147,
+   "curRank": 300
+  },
+  {
+   "id": "00-0037525",
+   "position": "RB",
+   "preRank": 151,
+   "curRank": 301
+  },
+  {
+   "id": "00-0034348",
+   "position": "WR",
+   "preRank": 97,
+   "curRank": 302
+  },
+  {
+   "id": "00-0040867",
+   "position": "WR",
+   "preRank": 104,
+   "curRank": 310
+  },
+  {
+   "id": "00-0036252",
+   "position": "WR",
+   "preRank": 134,
+   "curRank": 311
+  },
+  {
+   "id": "00-0037664",
+   "position": "WR",
+   "preRank": 160,
+   "curRank": 331
+  },
+  {
+   "id": "00-0036970",
+   "position": "TE",
+   "preRank": 148,
+   "curRank": 334
+  },
+  {
+   "id": "00-0039746",
+   "position": "RB",
+   "preRank": 215,
+   "curRank": 335
+  },
+  {
+   "id": "00-0036139",
+   "position": "RB",
+   "preRank": 122,
+   "curRank": 338
+  },
+  {
+   "id": "00-0037809",
+   "position": "TE",
+   "preRank": 191,
+   "curRank": 366
+  },
+  {
+   "id": "00-0035676",
+   "position": "WR",
+   "preRank": 63,
+   "curRank": 375
+  },
+  {
+   "id": "00-0036259",
+   "position": "WR",
+   "preRank": 206,
+   "curRank": 409
+  },
+  {
+   "id": "00-0040870",
+   "position": "WR",
+   "preRank": 175,
+   "curRank": 428
+  },
+  {
+   "id": "00-0033040",
+   "position": "WR",
+   "preRank": 261,
+   "curRank": 726
+  },
+  {
+   "id": "00-0035700",
+   "position": "RB",
+   "preRank": 128,
+   "curRank": 814
+  },
+  {
+   "id": "00-0039165",
+   "position": "RB",
+   "preRank": 193,
+   "curRank": 821
+  },
+  {
+   "id": "00-0041029",
+   "position": "WR",
+   "preRank": 119,
+   "curRank": 1036
+  }
+ ],
+ "players": {
+  "00-0033280": {
+   "name": "Christian McCaffrey",
+   "team": 1,
+   "position": "RB",
+   "ownValue": 79.1624,
+   "availability": 0.9934,
+   "preRank": 9,
+   "curRank": 34,
+   "prePosRank": 7,
+   "curPosRank": 10,
+   "market": 66.6732
+  },
+  "00-0034855": {
+   "name": "Baker Mayfield",
+   "team": 1,
+   "position": "QB",
+   "ownValue": 0,
+   "availability": 0.3989,
+   "preRank": 222,
+   "curRank": 130,
+   "prePosRank": 23,
+   "curPosRank": 22,
+   "market": 0
+  },
+  "00-0034857": {
+   "name": "Josh Allen",
+   "team": 1,
+   "position": "QB",
+   "ownValue": 92.6595,
+   "availability": 0.9934,
+   "preRank": 23,
+   "curRank": 1,
+   "prePosRank": 1,
+   "curPosRank": 1,
+   "market": 92.6595
+  },
+  "00-0036894": {
+   "name": "Pat Freiermuth",
+   "team": 1,
+   "position": "TE",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 169,
+   "curRank": 150,
+   "prePosRank": 20,
+   "curPosRank": 13,
+   "market": 0
+  },
+  "00-0037256": {
+   "name": "Rachaad White",
+   "team": 1,
+   "position": "RB",
+   "ownValue": 24.5748,
+   "availability": 0.9934,
+   "preRank": 138,
+   "curRank": 212,
+   "prePosRank": 38,
+   "curPosRank": 35,
+   "market": 4.87
+  },
+  "00-0037664": {
+   "name": "Alec Pierce",
+   "team": 1,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.2328,
+   "preRank": 160,
+   "curRank": 331,
+   "prePosRank": 62,
+   "curPosRank": 63,
+   "market": 0
+  },
+  "00-0039338": {
+   "name": "Brock Bowers",
+   "team": 1,
+   "position": "TE",
+   "ownValue": 31.4079,
+   "availability": 0.9934,
+   "preRank": 44,
+   "curRank": 113,
+   "prePosRank": 2,
+   "curPosRank": 10,
+   "market": 12.6122
+  },
+  "00-0039491": {
+   "name": "Jalen Coker",
+   "team": 1,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.5063,
+   "preRank": 60,
+   "curRank": 97,
+   "prePosRank": 28,
+   "curPosRank": 20,
+   "market": 4.5234
+  },
+  "00-0039811": {
+   "name": "MarShawn Lloyd",
+   "team": 1,
+   "position": "RB",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 168,
+   "curRank": 220,
+   "prePosRank": 47,
+   "curPosRank": 37,
+   "market": 2.44
+  },
+  "00-0039893": {
+   "name": "Brian Thomas Jr.",
+   "team": 1,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 107,
+   "curRank": 234,
+   "prePosRank": 51,
+   "curPosRank": 54,
+   "market": 0
+  },
+  "00-0040124": {
+   "name": "Tetairoa McMillan",
+   "team": 1,
+   "position": "WR",
+   "ownValue": 21.2971,
+   "availability": 0.9934,
+   "preRank": 33,
+   "curRank": 45,
+   "prePosRank": 14,
+   "curPosRank": 6,
+   "market": 23.9383
+  },
+  "00-0040242": {
+   "name": "Jacory Croskey-Merritt",
+   "team": 1,
+   "position": "RB",
+   "ownValue": 39.4376,
+   "availability": 0.9934,
+   "preRank": 96,
+   "curRank": 206,
+   "prePosRank": 30,
+   "curPosRank": 34,
+   "market": 22.2949
+  },
+  "00-0040735": {
+   "name": "Luther Burden III",
+   "team": 1,
+   "position": "WR",
+   "ownValue": 10.7216,
+   "availability": 0.9934,
+   "preRank": 52,
+   "curRank": 132,
+   "prePosRank": 24,
+   "curPosRank": 27,
+   "market": 4.3032
+  },
+  "00-0041438": {
+   "name": "Carnell Tate",
+   "team": 1,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.79,
+   "preRank": 78,
+   "curRank": 162,
+   "prePosRank": 38,
+   "curPosRank": 34,
+   "market": 0
+  },
+  "00-0031381": {
+   "name": "Davante Adams",
+   "team": 2,
+   "position": "WR",
+   "ownValue": 23.2138,
+   "availability": 0.9934,
+   "preRank": 39,
+   "curRank": 53,
+   "prePosRank": 18,
+   "curPosRank": 7,
+   "market": 21.7443
+  },
+  "00-0033106": {
+   "name": "Jared Goff",
+   "team": 2,
+   "position": "QB",
+   "ownValue": 67.1428,
+   "availability": 0.9934,
+   "preRank": 58,
+   "curRank": 5,
+   "prePosRank": 8,
+   "curPosRank": 4,
+   "market": 71.2214
+  },
+  "00-0033288": {
+   "name": "George Kittle",
+   "team": 2,
+   "position": "TE",
+   "ownValue": 27.5189,
+   "availability": 0.9934,
+   "preRank": 66,
+   "curRank": 46,
+   "prePosRank": 3,
+   "curPosRank": 1,
+   "market": 30.1116
+  },
+  "00-0033293": {
+   "name": "Aaron Jones",
+   "team": 2,
+   "position": "RB",
+   "ownValue": 60.3671,
+   "availability": 0.9934,
+   "preRank": 76,
+   "curRank": 121,
+   "prePosRank": 27,
+   "curPosRank": 22,
+   "market": 40.568
+  },
+  "00-0033906": {
+   "name": "Alvin Kamara",
+   "team": 2,
+   "position": "RB",
+   "ownValue": 26.6322,
+   "availability": 0.7869,
+   "preRank": 132,
+   "curRank": 168,
+   "prePosRank": 37,
+   "curPosRank": 28,
+   "market": 21.7536
+  },
+  "00-0035229": {
+   "name": "T.J. Hockenson",
+   "team": 2,
+   "position": "TE",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 137,
+   "curRank": 137,
+   "prePosRank": 14,
+   "curPosRank": 12,
+   "market": 0.4082
+  },
+  "00-0035640": {
+   "name": "DK Metcalf",
+   "team": 2,
+   "position": "WR",
+   "ownValue": 4.9928,
+   "availability": 0.9934,
+   "preRank": 72,
+   "curRank": 160,
+   "prePosRank": 35,
+   "curPosRank": 33,
+   "market": 0
+  },
+  "00-0036410": {
+   "name": "Tee Higgins",
+   "team": 2,
+   "position": "WR",
+   "ownValue": 5.4482,
+   "availability": 0.7884,
+   "preRank": 35,
+   "curRank": 66,
+   "prePosRank": 16,
+   "curPosRank": 10,
+   "market": 19.9478
+  },
+  "00-0036554": {
+   "name": "Nico Collins",
+   "team": 2,
+   "position": "WR",
+   "ownValue": 23.198,
+   "availability": 0.9934,
+   "preRank": 21,
+   "curRank": 81,
+   "prePosRank": 9,
+   "curPosRank": 15,
+   "market": 17.6391
+  },
+  "00-0038120": {
+   "name": "Breece Hall",
+   "team": 2,
+   "position": "RB",
+   "ownValue": 0,
+   "availability": 0.3565,
+   "preRank": 70,
+   "curRank": 163,
+   "prePosRank": 25,
+   "curPosRank": 27,
+   "market": 16.7418
+  },
+  "00-0038611": {
+   "name": "Chris Rodriguez Jr.",
+   "team": 2,
+   "position": "RB",
+   "ownValue": 0.5995,
+   "availability": 0.6383,
+   "preRank": 202,
+   "curRank": 219,
+   "prePosRank": 50,
+   "curPosRank": 36,
+   "market": 2.6527
+  },
+  "00-0040719": {
+   "name": "Bhayshul Tuten",
+   "team": 2,
+   "position": "RB",
+   "ownValue": 48.1682,
+   "availability": 0.9934,
+   "preRank": 26,
+   "curRank": 98,
+   "prePosRank": 15,
+   "curPosRank": 17,
+   "market": 51.4687
+  },
+  "00-0040730": {
+   "name": "RJ Harvey",
+   "team": 2,
+   "position": "RB",
+   "ownValue": 37.6495,
+   "availability": 0.9934,
+   "preRank": 117,
+   "curRank": 199,
+   "prePosRank": 33,
+   "curPosRank": 32,
+   "market": 24.6229
+  },
+  "00-0041523": {
+   "name": "Caleb Douglas",
+   "team": 2,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.3819,
+   "preRank": 155,
+   "curRank": 294,
+   "prePosRank": 61,
+   "curPosRank": 58,
+   "market": 0
+  },
+  "00-0023459": {
+   "name": "Aaron Rodgers",
+   "team": 3,
+   "position": "QB",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 256,
+   "curRank": 29,
+   "prePosRank": 24,
+   "curPosRank": 14,
+   "market": 1.3591
+  },
+  "00-0033873": {
+   "name": "Patrick Mahomes",
+   "team": 3,
+   "position": "QB",
+   "ownValue": 74.8427,
+   "availability": 0.9934,
+   "preRank": 55,
+   "curRank": 8,
+   "prePosRank": 6,
+   "curPosRank": 7,
+   "market": 68.0144
+  },
+  "00-0036275": {
+   "name": "D'Andre Swift",
+   "team": 3,
+   "position": "RB",
+   "ownValue": 59.9067,
+   "availability": 0.9934,
+   "preRank": 25,
+   "curRank": 52,
+   "prePosRank": 14,
+   "curPosRank": 13,
+   "market": 60.2137
+  },
+  "00-0037238": {
+   "name": "Drake London",
+   "team": 3,
+   "position": "WR",
+   "ownValue": 26.5137,
+   "availability": 0.9934,
+   "preRank": 16,
+   "curRank": 122,
+   "prePosRank": 6,
+   "curPosRank": 25,
+   "market": 11.771
+  },
+  "00-0038117": {
+   "name": "Wan'Dale Robinson",
+   "team": 3,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 102,
+   "curRank": 140,
+   "prePosRank": 49,
+   "curPosRank": 29,
+   "market": 0
+  },
+  "00-0038542": {
+   "name": "Bijan Robinson",
+   "team": 3,
+   "position": "RB",
+   "ownValue": 88.0801,
+   "availability": 0.9934,
+   "preRank": 2,
+   "curRank": 14,
+   "prePosRank": 2,
+   "curPosRank": 4,
+   "market": 82.135
+  },
+  "00-0038559": {
+   "name": "Michael Wilson",
+   "team": 3,
+   "position": "WR",
+   "ownValue": 14.8141,
+   "availability": 0.9934,
+   "preRank": 51,
+   "curRank": 103,
+   "prePosRank": 23,
+   "curPosRank": 22,
+   "market": 7.5802
+  },
+  "00-0038996": {
+   "name": "Tucker Kraft",
+   "team": 3,
+   "position": "TE",
+   "ownValue": 3.9667,
+   "availability": 0.9934,
+   "preRank": 93,
+   "curRank": 187,
+   "prePosRank": 6,
+   "curPosRank": 17,
+   "market": 4.0262
+  },
+  "00-0038997": {
+   "name": "Josh Downs",
+   "team": 3,
+   "position": "WR",
+   "ownValue": 14.0623,
+   "availability": 0.9934,
+   "preRank": 62,
+   "curRank": 202,
+   "prePosRank": 30,
+   "curPosRank": 48,
+   "market": 0
+  },
+  "00-0039064": {
+   "name": "Zay Flowers",
+   "team": 3,
+   "position": "WR",
+   "ownValue": 9.3565,
+   "availability": 0.7912,
+   "preRank": 19,
+   "curRank": 59,
+   "prePosRank": 8,
+   "curPosRank": 8,
+   "market": 22.9592
+  },
+  "00-0039165": {
+   "name": "Zach Charbonnet",
+   "team": 3,
+   "position": "RB",
+   "ownValue": 0,
+   "availability": 0.3739,
+   "preRank": 193,
+   "curRank": 821,
+   "prePosRank": 49,
+   "curPosRank": 52,
+   "market": 0
+  },
+  "00-0039337": {
+   "name": "Malik Nabers",
+   "team": 3,
+   "position": "WR",
+   "ownValue": 12.2055,
+   "availability": 0.9934,
+   "preRank": 40,
+   "curRank": 149,
+   "prePosRank": 19,
+   "curPosRank": 31,
+   "market": 3.652
+  },
+  "00-0035685": {
+   "name": "David Montgomery",
+   "team": 4,
+   "position": "RB",
+   "ownValue": 44.0492,
+   "availability": 0.9934,
+   "preRank": 69,
+   "curRank": 105,
+   "prePosRank": 24,
+   "curPosRank": 19,
+   "market": 44.3502
+  },
+  "00-0036264": {
+   "name": "Jordan Love",
+   "team": 4,
+   "position": "QB",
+   "ownValue": 48.307,
+   "availability": 0.9934,
+   "preRank": 106,
+   "curRank": 21,
+   "prePosRank": 16,
+   "curPosRank": 12,
+   "market": 29.2014
+  },
+  "00-0036442": {
+   "name": "Joe Burrow",
+   "team": 4,
+   "position": "QB",
+   "ownValue": 78.7535,
+   "availability": 0.9934,
+   "preRank": 57,
+   "curRank": 17,
+   "prePosRank": 7,
+   "curPosRank": 10,
+   "market": 56.7537
+  },
+  "00-0037247": {
+   "name": "George Pickens",
+   "team": 4,
+   "position": "WR",
+   "ownValue": 18.7061,
+   "availability": 0.9934,
+   "preRank": 30,
+   "curRank": 73,
+   "prePosRank": 13,
+   "curPosRank": 13,
+   "market": 21.2971
+  },
+  "00-0037525": {
+   "name": "Jordan Mason",
+   "team": 4,
+   "position": "RB",
+   "ownValue": 0,
+   "availability": 0.4093,
+   "preRank": 151,
+   "curRank": 301,
+   "prePosRank": 41,
+   "curPosRank": 48,
+   "market": 0.1558
+  },
+  "00-0037809": {
+   "name": "Chig Okonkwo",
+   "team": 4,
+   "position": "TE",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 191,
+   "curRank": 366,
+   "prePosRank": 21,
+   "curPosRank": 21,
+   "market": 0
+  },
+  "00-0037816": {
+   "name": "Romeo Doubs",
+   "team": 4,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 80,
+   "curRank": 126,
+   "prePosRank": 40,
+   "curPosRank": 26,
+   "market": 2.2102
+  },
+  "00-0038454": {
+   "name": "Keaton Mitchell",
+   "team": 4,
+   "position": "RB",
+   "ownValue": 0.9138,
+   "availability": 0.6383,
+   "preRank": 152,
+   "curRank": 205,
+   "prePosRank": 42,
+   "curPosRank": 33,
+   "market": 13.2303
+  },
+  "00-0039065": {
+   "name": "Sam LaPorta",
+   "team": 4,
+   "position": "TE",
+   "ownValue": 12.0787,
+   "availability": 0.9934,
+   "preRank": 89,
+   "curRank": 86,
+   "prePosRank": 5,
+   "curPosRank": 4,
+   "market": 17.1921
+  },
+  "00-0039075": {
+   "name": "Puka Nacua",
+   "team": 4,
+   "position": "WR",
+   "ownValue": 27.0755,
+   "availability": 0.9934,
+   "preRank": 11,
+   "curRank": 171,
+   "prePosRank": 3,
+   "curPosRank": 36,
+   "market": 13.5274
+  },
+  "00-0039738": {
+   "name": "Blake Corum",
+   "team": 4,
+   "position": "RB",
+   "ownValue": 4.5874,
+   "availability": 0.6383,
+   "preRank": 101,
+   "curRank": 265,
+   "prePosRank": 31,
+   "curPosRank": 44,
+   "market": 7.0826
+  },
+  "00-0039915": {
+   "name": "Ladd McConkey",
+   "team": 4,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.7853,
+   "preRank": 64,
+   "curRank": 186,
+   "prePosRank": 32,
+   "curPosRank": 40,
+   "market": 0
+  },
+  "00-0040867": {
+   "name": "Makai Lemon",
+   "team": 4,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 104,
+   "curRank": 310,
+   "prePosRank": 50,
+   "curPosRank": 61,
+   "market": 0
+  },
+  "00-0041037": {
+   "name": "Denzel Boston",
+   "team": 4,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.9934,
+   "preRank": 81,
+   "curRank": 84,
+   "prePosRank": 41,
+   "curPosRank": 17,
+   "market": 9.3749
+  },
+  "00-0029604": {
+   "name": "Kirk Cousins",
+   "team": 5,
+   "position": "QB",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 173,
+   "curRank": 9,
+   "prePosRank": 22,
+   "curPosRank": 8,
+   "market": 34.0293
+  },
+  "00-0034351": {
+   "name": "Dallas Goedert",
+   "team": 5,
+   "position": "TE",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 165,
+   "curRank": 203,
+   "prePosRank": 19,
+   "curPosRank": 18,
+   "market": 0
+  },
+  "00-0034844": {
+   "name": "Saquon Barkley",
+   "team": 5,
+   "position": "RB",
+   "ownValue": 19.5963,
+   "availability": 0.5547,
+   "preRank": 22,
+   "curRank": 261,
+   "prePosRank": 13,
+   "curPosRank": 43,
+   "market": 13.9512
+  },
+  "00-0036358": {
+   "name": "CeeDee Lamb",
+   "team": 5,
+   "position": "WR",
+   "ownValue": 32.75,
+   "availability": 0.9934,
+   "preRank": 13,
+   "curRank": 12,
+   "prePosRank": 4,
+   "curPosRank": 2,
+   "market": 41.7387
+  },
+  "00-0036912": {
+   "name": "DeVonta Smith",
+   "team": 5,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.554,
+   "preRank": 34,
+   "curRank": 133,
+   "prePosRank": 15,
+   "curPosRank": 28,
+   "market": 3.4301
+  },
+  "00-0037744": {
+   "name": "Trey McBride",
+   "team": 5,
+   "position": "TE",
+   "ownValue": 29.9033,
+   "availability": 0.9934,
+   "preRank": 43,
+   "curRank": 56,
+   "prePosRank": 1,
+   "curPosRank": 2,
+   "market": 30.4048
+  },
+  "00-0037746": {
+   "name": "Brian Robinson",
+   "team": 5,
+   "position": "RB",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 154,
+   "curRank": 77,
+   "prePosRank": 43,
+   "curPosRank": 15,
+   "market": 30.3591
+  },
+  "00-0038563": {
+   "name": "Tre Tucker",
+   "team": 5,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 98,
+   "curRank": 153,
+   "prePosRank": 47,
+   "curPosRank": 32,
+   "market": 0
+  },
+  "00-0038797": {
+   "name": "Emanuel Wilson",
+   "team": 5,
+   "position": "RB",
+   "ownValue": 1.4,
+   "availability": 0.6383,
+   "preRank": 210,
+   "curRank": 159,
+   "prePosRank": 51,
+   "curPosRank": 26,
+   "market": 20.0251
+  },
+  "00-0039851": {
+   "name": "Drake Maye",
+   "team": 5,
+   "position": "QB",
+   "ownValue": 1.9004,
+   "availability": 0.6383,
+   "preRank": 82,
+   "curRank": 120,
+   "prePosRank": 10,
+   "curPosRank": 20,
+   "market": 13.7117
+  },
+  "00-0039880": {
+   "name": "Malik Washington",
+   "team": 5,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.9934,
+   "preRank": 121,
+   "curRank": 191,
+   "prePosRank": 55,
+   "curPosRank": 41,
+   "market": 0
+  },
+  "00-0039901": {
+   "name": "Keon Coleman",
+   "team": 5,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 189,
+   "curRank": 167,
+   "prePosRank": 65,
+   "curPosRank": 35,
+   "market": 0
+  },
+  "00-0040198": {
+   "name": "Ollie Gordon II",
+   "team": 5,
+   "position": "RB",
+   "ownValue": 24.647,
+   "availability": 0.9934,
+   "preRank": 158,
+   "curRank": 175,
+   "prePosRank": 45,
+   "curPosRank": 29,
+   "market": 20.3929
+  },
+  "00-0040784": {
+   "name": "Quinshon Judkins",
+   "team": 5,
+   "position": "RB",
+   "ownValue": 42.5046,
+   "availability": 0.9934,
+   "preRank": 41,
+   "curRank": 134,
+   "prePosRank": 19,
+   "curPosRank": 23,
+   "market": 43.552
+  },
+  "00-0031408": {
+   "name": "Mike Evans",
+   "team": 6,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 53,
+   "curRank": 106,
+   "prePosRank": 25,
+   "curPosRank": 23,
+   "market": 4.0624
+  },
+  "00-0033119": {
+   "name": "Jacoby Brissett",
+   "team": 6,
+   "position": "QB",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 161,
+   "curRank": 36,
+   "prePosRank": 21,
+   "curPosRank": 16,
+   "market": 0
+  },
+  "00-0034348": {
+   "name": "Courtland Sutton",
+   "team": 6,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 97,
+   "curRank": 302,
+   "prePosRank": 46,
+   "curPosRank": 60,
+   "market": 0
+  },
+  "00-0034753": {
+   "name": "Mark Andrews",
+   "team": 6,
+   "position": "TE",
+   "ownValue": 0,
+   "availability": 0.9934,
+   "preRank": 133,
+   "curRank": 176,
+   "prePosRank": 13,
+   "curPosRank": 14,
+   "market": 0
+  },
+  "00-0036040": {
+   "name": "Juwan Johnson",
+   "team": 6,
+   "position": "TE",
+   "ownValue": 10.6681,
+   "availability": 0.9934,
+   "preRank": 110,
+   "curRank": 57,
+   "prePosRank": 9,
+   "curPosRank": 3,
+   "market": 20.6437
+  },
+  "00-0036555": {
+   "name": "Chuba Hubbard",
+   "team": 6,
+   "position": "RB",
+   "ownValue": 63.3971,
+   "availability": 0.9934,
+   "preRank": 20,
+   "curRank": 27,
+   "prePosRank": 12,
+   "curPosRank": 8,
+   "market": 66.5484
+  },
+  "00-0036900": {
+   "name": "Ja'Marr Chase",
+   "team": 6,
+   "position": "WR",
+   "ownValue": 22.3236,
+   "availability": 0.7884,
+   "preRank": 14,
+   "curRank": 60,
+   "prePosRank": 5,
+   "curPosRank": 9,
+   "market": 24.1351
+  },
+  "00-0037261": {
+   "name": "Khalil Shakir",
+   "team": 6,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 113,
+   "curRank": 227,
+   "prePosRank": 52,
+   "curPosRank": 52,
+   "market": 0
+  },
+  "00-0037840": {
+   "name": "Kyren Williams",
+   "team": 6,
+   "position": "RB",
+   "ownValue": 68.2776,
+   "availability": 0.9934,
+   "preRank": 10,
+   "curRank": 23,
+   "prePosRank": 8,
+   "curPosRank": 7,
+   "market": 68.5905
+  },
+  "00-0039067": {
+   "name": "Rashee Rice",
+   "team": 6,
+   "position": "WR",
+   "ownValue": 4.1554,
+   "availability": 0.7881,
+   "preRank": 56,
+   "curRank": 178,
+   "prePosRank": 26,
+   "curPosRank": 37,
+   "market": 1.3645
+  },
+  "00-0039894": {
+   "name": "Xavier Worthy",
+   "team": 6,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 99,
+   "curRank": 194,
+   "prePosRank": 48,
+   "curPosRank": 43,
+   "market": 0
+  },
+  "00-0039918": {
+   "name": "Caleb Williams",
+   "team": 6,
+   "position": "QB",
+   "ownValue": 0,
+   "availability": 0.5064,
+   "preRank": 88,
+   "curRank": 85,
+   "prePosRank": 13,
+   "curPosRank": 19,
+   "market": 2.0224
+  },
+  "00-0040122": {
+   "name": "Ashton Jeanty",
+   "team": 6,
+   "position": "RB",
+   "ownValue": 48.6638,
+   "availability": 0.7912,
+   "preRank": 18,
+   "curRank": 50,
+   "prePosRank": 11,
+   "curPosRank": 12,
+   "market": 62.5006
+  },
+  "00-0040129": {
+   "name": "Emeka Egbuka",
+   "team": 6,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.9934,
+   "preRank": 59,
+   "curRank": 94,
+   "prePosRank": 27,
+   "curPosRank": 19,
+   "market": 8.6235
+  },
+  "00-0033555": {
+   "name": "Mack Hollins",
+   "team": 7,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.3529,
+   "preRank": 211,
+   "curRank": 215,
+   "prePosRank": 67,
+   "curPosRank": 50,
+   "market": 0
+  },
+  "00-0034796": {
+   "name": "Lamar Jackson",
+   "team": 7,
+   "position": "QB",
+   "ownValue": 9.585,
+   "availability": 0.5542,
+   "preRank": 47,
+   "curRank": 16,
+   "prePosRank": 4,
+   "curPosRank": 9,
+   "market": 43.3301
+  },
+  "00-0035228": {
+   "name": "Kyler Murray",
+   "team": 7,
+   "position": "QB",
+   "ownValue": 43.8022,
+   "availability": 0.9934,
+   "preRank": 125,
+   "curRank": 268,
+   "prePosRank": 20,
+   "curPosRank": 24,
+   "market": 0
+  },
+  "00-0036252": {
+   "name": "Michael Pittman",
+   "team": 7,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.3563,
+   "preRank": 134,
+   "curRank": 311,
+   "prePosRank": 58,
+   "curPosRank": 62,
+   "market": 0
+  },
+  "00-0036259": {
+   "name": "Jauan Jennings",
+   "team": 7,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 206,
+   "curRank": 409,
+   "prePosRank": 66,
+   "curPosRank": 65,
+   "market": 0
+  },
+  "00-0036355": {
+   "name": "Justin Herbert",
+   "team": 7,
+   "position": "QB",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 123,
+   "curRank": 138,
+   "prePosRank": 19,
+   "curPosRank": 23,
+   "market": 0
+  },
+  "00-0036550": {
+   "name": "Rashod Bateman",
+   "team": 7,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 179,
+   "curRank": 192,
+   "prePosRank": 64,
+   "curPosRank": 42,
+   "market": 0
+  },
+  "00-0037248": {
+   "name": "James Cook",
+   "team": 7,
+   "position": "RB",
+   "ownValue": 68.7469,
+   "availability": 0.9934,
+   "preRank": 7,
+   "curRank": 48,
+   "prePosRank": 6,
+   "curPosRank": 11,
+   "market": 67.1099
+  },
+  "00-0038551": {
+   "name": "Kendre Miller",
+   "team": 7,
+   "position": "RB",
+   "ownValue": 1.5419,
+   "availability": 0.6383,
+   "market": 1.2335
+  },
+  "00-0038606": {
+   "name": "Parker Washington",
+   "team": 7,
+   "position": "WR",
+   "ownValue": 21.6413,
+   "availability": 0.9934,
+   "preRank": 29,
+   "curRank": 102,
+   "prePosRank": 12,
+   "curPosRank": 21,
+   "market": 13.4515
+  },
+  "00-0038935": {
+   "name": "Brenton Strange",
+   "team": 7,
+   "position": "TE",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 143,
+   "curRank": 183,
+   "prePosRank": 16,
+   "curPosRank": 15,
+   "market": 0
+  },
+  "00-0040126": {
+   "name": "Colston Loveland",
+   "team": 7,
+   "position": "TE",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 109,
+   "curRank": 286,
+   "prePosRank": 8,
+   "curPosRank": 19,
+   "market": 2.8371
+  },
+  "00-0040666": {
+   "name": "Omarion Hampton",
+   "team": 7,
+   "position": "RB",
+   "ownValue": 43.6427,
+   "availability": 0.9934,
+   "preRank": 46,
+   "curRank": 89,
+   "prePosRank": 21,
+   "curPosRank": 16,
+   "market": 51.2277
+  },
+  "00-0041512": {
+   "name": "Jadarian Price",
+   "team": 7,
+   "position": "RB",
+   "ownValue": 0,
+   "availability": 0.252,
+   "preRank": 170,
+   "curRank": 298,
+   "prePosRank": 48,
+   "curPosRank": 46,
+   "market": 0
+  },
+  "00-0030506": {
+   "name": "Travis Kelce",
+   "team": 8,
+   "position": "TE",
+   "ownValue": 13.9984,
+   "availability": 0.9934,
+   "preRank": 114,
+   "curRank": 96,
+   "prePosRank": 12,
+   "curPosRank": 7,
+   "market": 7.8466
+  },
+  "00-0031588": {
+   "name": "Stefon Diggs",
+   "team": 8,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.5712,
+   "preRank": 68,
+   "curRank": 80,
+   "prePosRank": 34,
+   "curPosRank": 14,
+   "market": 8.9044
+  },
+  "00-0035261": {
+   "name": "Tony Pollard",
+   "team": 8,
+   "position": "RB",
+   "ownValue": 36.6949,
+   "availability": 0.9934,
+   "preRank": 83,
+   "curRank": 177,
+   "prePosRank": 28,
+   "curPosRank": 30,
+   "market": 28.7553
+  },
+  "00-0036389": {
+   "name": "Jalen Hurts",
+   "team": 8,
+   "position": "QB",
+   "ownValue": 51.5592,
+   "availability": 0.9934,
+   "preRank": 85,
+   "curRank": 22,
+   "prePosRank": 11,
+   "curPosRank": 13,
+   "market": 22.4923
+  },
+  "00-0036919": {
+   "name": "Kenny Gainwell",
+   "team": 8,
+   "position": "RB",
+   "ownValue": 1.1293,
+   "availability": 0.6383,
+   "preRank": 156,
+   "curRank": 225,
+   "prePosRank": 44,
+   "curPosRank": 39,
+   "market": 0.7447
+  },
+  "00-0036963": {
+   "name": "Amon-Ra St. Brown",
+   "team": 8,
+   "position": "WR",
+   "ownValue": 46.2331,
+   "availability": 0.9934,
+   "preRank": 8,
+   "curRank": 19,
+   "prePosRank": 2,
+   "curPosRank": 3,
+   "market": 42.4659
+  },
+  "00-0036971": {
+   "name": "Trevor Lawrence",
+   "team": 8,
+   "position": "QB",
+   "ownValue": 81.0153,
+   "availability": 0.9934,
+   "preRank": 32,
+   "curRank": 20,
+   "prePosRank": 3,
+   "curPosRank": 11,
+   "market": 58.4558
+  },
+  "00-0037240": {
+   "name": "Jameson Williams",
+   "team": 8,
+   "position": "WR",
+   "ownValue": 4.3793,
+   "availability": 0.9934,
+   "preRank": 61,
+   "curRank": 196,
+   "prePosRank": 29,
+   "curPosRank": 45,
+   "market": 0
+  },
+  "00-0038041": {
+   "name": "Jake Ferguson",
+   "team": 8,
+   "position": "TE",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 141,
+   "curRank": 110,
+   "prePosRank": 15,
+   "curPosRank": 8,
+   "market": 5.6742
+  },
+  "00-0038134": {
+   "name": "Kenneth Walker III",
+   "team": 8,
+   "position": "RB",
+   "ownValue": 81.5928,
+   "availability": 0.9934,
+   "preRank": 5,
+   "curRank": 11,
+   "prePosRank": 4,
+   "curPosRank": 2,
+   "market": 85.1075
+  },
+  "00-0038544": {
+   "name": "Quentin Johnston",
+   "team": 8,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.3693,
+   "preRank": 124,
+   "curRank": 296,
+   "prePosRank": 56,
+   "curPosRank": 59,
+   "market": 0
+  },
+  "00-0039361": {
+   "name": "Bucky Irving",
+   "team": 8,
+   "position": "RB",
+   "ownValue": 46.8064,
+   "availability": 0.9934,
+   "preRank": 36,
+   "curRank": 33,
+   "prePosRank": 17,
+   "curPosRank": 9,
+   "market": 60.4822
+  },
+  "00-0039890": {
+   "name": "Adonai Mitchell",
+   "team": 8,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.3557,
+   "preRank": 90,
+   "curRank": 273,
+   "prePosRank": 44,
+   "curPosRank": 57,
+   "market": 0
+  },
+  "00-0040734": {
+   "name": "TreVeyon Henderson",
+   "team": 8,
+   "position": "RB",
+   "ownValue": 39.329,
+   "availability": 0.9934,
+   "preRank": 71,
+   "curRank": 244,
+   "prePosRank": 26,
+   "curPosRank": 41,
+   "market": 13.1591
+  },
+  "00-0032764": {
+   "name": "Derrick Henry",
+   "team": 9,
+   "position": "RB",
+   "ownValue": 75.4765,
+   "availability": 0.9934,
+   "preRank": 6,
+   "curRank": 15,
+   "prePosRank": 5,
+   "curPosRank": 5,
+   "market": 75.4765
+  },
+  "00-0033040": {
+   "name": "Tyreek Hill",
+   "team": 9,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.4011,
+   "preRank": 261,
+   "curRank": 726,
+   "prePosRank": 68,
+   "curPosRank": 67,
+   "market": 0
+  },
+  "00-0034383": {
+   "name": "Dalton Schultz",
+   "team": 9,
+   "position": "TE",
+   "ownValue": 0.7674,
+   "availability": 0.9934,
+   "preRank": 159,
+   "curRank": 184,
+   "prePosRank": 18,
+   "curPosRank": 16,
+   "market": 0
+  },
+  "00-0035659": {
+   "name": "Terry McLaurin",
+   "team": 9,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.7855,
+   "preRank": 65,
+   "curRank": 211,
+   "prePosRank": 33,
+   "curPosRank": 49,
+   "market": 0
+  },
+  "00-0036223": {
+   "name": "Jonathan Taylor",
+   "team": 9,
+   "position": "RB",
+   "ownValue": 74.5355,
+   "availability": 0.9934,
+   "preRank": 4,
+   "curRank": 18,
+   "prePosRank": 3,
+   "curPosRank": 6,
+   "market": 76.8879
+  },
+  "00-0036613": {
+   "name": "Jaylen Waddle",
+   "team": 9,
+   "position": "WR",
+   "ownValue": 10.9561,
+   "availability": 0.9934,
+   "preRank": 45,
+   "curRank": 143,
+   "prePosRank": 20,
+   "curPosRank": 30,
+   "market": 3.5739
+  },
+  "00-0036970": {
+   "name": "Kyle Pitts",
+   "team": 9,
+   "position": "TE",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 148,
+   "curRank": 334,
+   "prePosRank": 17,
+   "curPosRank": 20,
+   "market": 0
+  },
+  "00-0037228": {
+   "name": "Jaylen Warren",
+   "team": 9,
+   "position": "RB",
+   "ownValue": 66.3913,
+   "availability": 0.9934,
+   "preRank": 42,
+   "curRank": 118,
+   "prePosRank": 20,
+   "curPosRank": 21,
+   "market": 43.7782
+  },
+  "00-0038124": {
+   "name": "Christian Watson",
+   "team": 9,
+   "position": "WR",
+   "ownValue": 22.9553,
+   "availability": 0.9934,
+   "preRank": 28,
+   "curRank": 32,
+   "prePosRank": 11,
+   "curPosRank": 4,
+   "market": 29.2745
+  },
+  "00-0038393": {
+   "name": "Dontayvion Wicks",
+   "team": 9,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.9934,
+   "preRank": 116,
+   "curRank": 181,
+   "prePosRank": 53,
+   "curPosRank": 38,
+   "market": 0
+  },
+  "00-0039732": {
+   "name": "Bo Nix",
+   "team": 9,
+   "position": "QB",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 108,
+   "curRank": 35,
+   "prePosRank": 17,
+   "curPosRank": 15,
+   "market": 1.0108
+  },
+  "00-0039794": {
+   "name": "Braelon Allen",
+   "team": 9,
+   "position": "RB",
+   "ownValue": 41.9247,
+   "availability": 0.9934,
+   "preRank": 146,
+   "curRank": 233,
+   "prePosRank": 39,
+   "curPosRank": 40,
+   "market": 1.2195
+  },
+  "00-0039910": {
+   "name": "Jayden Daniels",
+   "team": 9,
+   "position": "QB",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 100,
+   "curRank": 125,
+   "prePosRank": 14,
+   "curPosRank": 21,
+   "market": 0.6795
+  },
+  "00-0040236": {
+   "name": "Kyle Monangai",
+   "team": 9,
+   "position": "RB",
+   "ownValue": 6.534,
+   "availability": 0.547,
+   "preRank": 50,
+   "curRank": 65,
+   "prePosRank": 22,
+   "curPosRank": 14,
+   "market": 36.9934
+  },
+  "00-0031610": {
+   "name": "Darren Waller",
+   "team": 10,
+   "position": "TE",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "market": 0
+  },
+  "00-0034869": {
+   "name": "Sam Darnold",
+   "team": 10,
+   "position": "QB",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 118,
+   "curRank": 64,
+   "prePosRank": 18,
+   "curPosRank": 18,
+   "market": 0
+  },
+  "00-0035676": {
+   "name": "A.J. Brown",
+   "team": 10,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.3627,
+   "preRank": 63,
+   "curRank": 375,
+   "prePosRank": 31,
+   "curPosRank": 64,
+   "market": 0
+  },
+  "00-0036139": {
+   "name": "Rico Dowdle",
+   "team": 10,
+   "position": "RB",
+   "ownValue": 0,
+   "availability": 0.5066,
+   "preRank": 122,
+   "curRank": 338,
+   "prePosRank": 34,
+   "curPosRank": 50,
+   "market": 4.1367
+  },
+  "00-0036158": {
+   "name": "J.K. Dobbins",
+   "team": 10,
+   "position": "RB",
+   "ownValue": 30.5893,
+   "availability": 0.9934,
+   "preRank": 103,
+   "curRank": 282,
+   "prePosRank": 32,
+   "curPosRank": 45,
+   "market": 8.2157
+  },
+  "00-0037545": {
+   "name": "Rashid Shaheed",
+   "team": 10,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 139,
+   "curRank": 237,
+   "prePosRank": 59,
+   "curPosRank": 55,
+   "market": 0
+  },
+  "00-0037834": {
+   "name": "Brock Purdy",
+   "team": 10,
+   "position": "QB",
+   "ownValue": 74.1719,
+   "availability": 0.9934,
+   "preRank": 27,
+   "curRank": 2,
+   "prePosRank": 2,
+   "curPosRank": 2,
+   "market": 81.0153
+  },
+  "00-0038543": {
+   "name": "Jaxon Smith-Njigba",
+   "team": 10,
+   "position": "WR",
+   "ownValue": 52.0689,
+   "availability": 0.9934,
+   "preRank": 3,
+   "curRank": 10,
+   "prePosRank": 1,
+   "curPosRank": 1,
+   "market": 52.0689
+  },
+  "00-0038933": {
+   "name": "Dalton Kincaid",
+   "team": 10,
+   "position": "TE",
+   "ownValue": 11.3862,
+   "availability": 0.9934,
+   "preRank": 94,
+   "curRank": 135,
+   "prePosRank": 7,
+   "curPosRank": 11,
+   "market": 6.3682
+  },
+  "00-0039424": {
+   "name": "Devaughn Vele",
+   "team": 10,
+   "position": "WR",
+   "ownValue": 3.9584,
+   "availability": 0.9934,
+   "preRank": 91,
+   "curRank": 88,
+   "prePosRank": 45,
+   "curPosRank": 18,
+   "market": 8.137
+  },
+  "00-0039849": {
+   "name": "Marvin Harrison Jr.",
+   "team": 10,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 149,
+   "curRank": 248,
+   "prePosRank": 60,
+   "curPosRank": 56,
+   "market": 0
+  },
+  "00-0040715": {
+   "name": "Cam Skattebo",
+   "team": 10,
+   "position": "RB",
+   "ownValue": 55.0201,
+   "availability": 0.9934,
+   "preRank": 38,
+   "curRank": 154,
+   "prePosRank": 18,
+   "curPosRank": 25,
+   "market": 42.2754
+  },
+  "00-0041027": {
+   "name": "Jeremiyah Love",
+   "team": 10,
+   "position": "RB",
+   "ownValue": 63.0902,
+   "availability": 0.9934,
+   "preRank": 31,
+   "curRank": 111,
+   "prePosRank": 16,
+   "curPosRank": 20,
+   "market": 47.7062
+  },
+  "00-0041547": {
+   "name": "KC Concepcion",
+   "team": 10,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 84,
+   "curRank": 231,
+   "prePosRank": 42,
+   "curPosRank": 53,
+   "market": 0
+  },
+  "00-0026498": {
+   "name": "Matthew Stafford",
+   "team": 11,
+   "position": "QB",
+   "ownValue": 2.5553,
+   "availability": 0.6383,
+   "preRank": 86,
+   "curRank": 51,
+   "prePosRank": 12,
+   "curPosRank": 17,
+   "market": 11.6488
+  },
+  "00-0034827": {
+   "name": "DJ Moore",
+   "team": 11,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.7857,
+   "preRank": 49,
+   "curRank": 185,
+   "prePosRank": 22,
+   "curPosRank": 39,
+   "market": 2.8304
+  },
+  "00-0035700": {
+   "name": "Josh Jacobs",
+   "team": 11,
+   "position": "RB",
+   "ownValue": 0,
+   "availability": 0.3533,
+   "preRank": 128,
+   "curRank": 814,
+   "prePosRank": 35,
+   "curPosRank": 51,
+   "market": 0.9619
+  },
+  "00-0035719": {
+   "name": "Deebo Samuel Sr.",
+   "team": 11,
+   "position": "WR",
+   "ownValue": 8.6462,
+   "availability": 0.9934,
+   "preRank": 75,
+   "curRank": 71,
+   "prePosRank": 37,
+   "curPosRank": 11,
+   "market": 14.8824
+  },
+  "00-0036997": {
+   "name": "Javonte Williams",
+   "team": 11,
+   "position": "RB",
+   "ownValue": 57.0786,
+   "availability": 0.9934,
+   "preRank": 15,
+   "curRank": 13,
+   "prePosRank": 10,
+   "curPosRank": 3,
+   "market": 76.274
+  },
+  "00-0037239": {
+   "name": "Chris Olave",
+   "team": 11,
+   "position": "WR",
+   "ownValue": 40.5823,
+   "availability": 0.9934,
+   "preRank": 17,
+   "curRank": 37,
+   "prePosRank": 7,
+   "curPosRank": 5,
+   "market": 26.8882
+  },
+  "00-0037263": {
+   "name": "Tyler Allgeier",
+   "team": 11,
+   "position": "RB",
+   "ownValue": 4.9873,
+   "availability": 0.6383,
+   "market": 3.9898
+  },
+  "00-0038994": {
+   "name": "Jordan Addison",
+   "team": 11,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.7883,
+   "preRank": 79,
+   "curRank": 195,
+   "prePosRank": 39,
+   "curPosRank": 44,
+   "market": 0
+  },
+  "00-0039139": {
+   "name": "Jahmyr Gibbs",
+   "team": 11,
+   "position": "RB",
+   "ownValue": 93.3301,
+   "availability": 0.9934,
+   "preRank": 1,
+   "curRank": 4,
+   "prePosRank": 1,
+   "curPosRank": 1,
+   "market": 93.3301
+  },
+  "00-0039150": {
+   "name": "Bryce Young",
+   "team": 11,
+   "position": "QB",
+   "ownValue": 56.4021,
+   "availability": 0.9934,
+   "preRank": 105,
+   "curRank": 3,
+   "prePosRank": 15,
+   "curPosRank": 3,
+   "market": 53.1358
+  },
+  "00-0040128": {
+   "name": "Tyler Warren",
+   "team": 11,
+   "position": "TE",
+   "ownValue": 18.7889,
+   "availability": 0.9934,
+   "preRank": 74,
+   "curRank": 112,
+   "prePosRank": 4,
+   "curPosRank": 9,
+   "market": 10.8584
+  },
+  "00-0040663": {
+   "name": "Harold Fannin Jr.",
+   "team": 11,
+   "position": "TE",
+   "ownValue": 6.8932,
+   "availability": 0.9934,
+   "preRank": 111,
+   "curRank": 87,
+   "prePosRank": 10,
+   "curPosRank": 5,
+   "market": 10.6545
+  },
+  "00-0040743": {
+   "name": "Tyler Shough",
+   "team": 11,
+   "position": "QB",
+   "ownValue": 69.7575,
+   "availability": 0.9934,
+   "preRank": 77,
+   "curRank": 6,
+   "prePosRank": 9,
+   "curPosRank": 5,
+   "market": 68.2486
+  },
+  "00-0033077": {
+   "name": "Dak Prescott",
+   "team": 12,
+   "position": "QB",
+   "ownValue": 63.9789,
+   "availability": 0.9934,
+   "preRank": 54,
+   "curRank": 7,
+   "prePosRank": 5,
+   "curPosRank": 6,
+   "market": 71.229
+  },
+  "00-0033921": {
+   "name": "Chris Godwin Jr.",
+   "team": 12,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 87,
+   "curRank": 197,
+   "prePosRank": 43,
+   "curPosRank": 46,
+   "market": 0
+  },
+  "00-0036322": {
+   "name": "Justin Jefferson",
+   "team": 12,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.5049,
+   "preRank": 24,
+   "curRank": 117,
+   "prePosRank": 10,
+   "curPosRank": 24,
+   "market": 6.9292
+  },
+  "00-0036875": {
+   "name": "Rhamondre Stevenson",
+   "team": 12,
+   "position": "RB",
+   "ownValue": 30.8819,
+   "availability": 0.7912,
+   "preRank": 67,
+   "curRank": 139,
+   "prePosRank": 23,
+   "curPosRank": 24,
+   "market": 39.8216
+  },
+  "00-0036973": {
+   "name": "Travis Etienne",
+   "team": 12,
+   "position": "RB",
+   "ownValue": 0,
+   "availability": 0.3217,
+   "preRank": 95,
+   "curRank": 223,
+   "prePosRank": 29,
+   "curPosRank": 38,
+   "market": 4.5139
+  },
+  "00-0037740": {
+   "name": "Garrett Wilson",
+   "team": 12,
+   "position": "WR",
+   "ownValue": 26.5544,
+   "availability": 0.9934,
+   "preRank": 37,
+   "curRank": 72,
+   "prePosRank": 17,
+   "curPosRank": 12,
+   "market": 19.1149
+  },
+  "00-0037838": {
+   "name": "Isaiah Likely",
+   "team": 12,
+   "position": "TE",
+   "ownValue": 3.8591,
+   "availability": 0.9934,
+   "preRank": 112,
+   "curRank": 95,
+   "prePosRank": 11,
+   "curPosRank": 6,
+   "market": 9.3388
+  },
+  "00-0038597": {
+   "name": "Chase Brown",
+   "team": 12,
+   "position": "RB",
+   "ownValue": 65.6364,
+   "availability": 0.9934,
+   "preRank": 12,
+   "curRank": 100,
+   "prePosRank": 9,
+   "curPosRank": 18,
+   "market": 54.2426
+  },
+  "00-0039919": {
+   "name": "Rome Odunze",
+   "team": 12,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 73,
+   "curRank": 201,
+   "prePosRank": 36,
+   "curPosRank": 47,
+   "market": 0
+  },
+  "00-0040583": {
+   "name": "Woody Marks",
+   "team": 12,
+   "position": "RB",
+   "ownValue": 27.6921,
+   "availability": 0.9934,
+   "preRank": 130,
+   "curRank": 182,
+   "prePosRank": 36,
+   "curPosRank": 31,
+   "market": 19.4172
+  },
+  "00-0040667": {
+   "name": "Matthew Golden",
+   "team": 12,
+   "position": "WR",
+   "ownValue": 14.8596,
+   "availability": 0.9934,
+   "preRank": 48,
+   "curRank": 82,
+   "prePosRank": 21,
+   "curPosRank": 16,
+   "market": 12.9949
+  },
+  "00-0040870": {
+   "name": "Ja'Kobi Lane",
+   "team": 12,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.2323,
+   "preRank": 175,
+   "curRank": 428,
+   "prePosRank": 63,
+   "curPosRank": 66,
+   "market": 0
+  },
+  "00-0041013": {
+   "name": "Emmett Johnson",
+   "team": 12,
+   "position": "RB",
+   "ownValue": 0,
+   "availability": 0.6383,
+   "preRank": 147,
+   "curRank": 300,
+   "prePosRank": 40,
+   "curPosRank": 47,
+   "market": 0.3003
+  },
+  "00-0041029": {
+   "name": "Jordyn Tyson",
+   "team": 12,
+   "position": "WR",
+   "ownValue": 0,
+   "availability": 0.3817,
+   "preRank": 119,
+   "curRank": 1036,
+   "prePosRank": 54,
+   "curPosRank": 68,
+   "market": 0
+  }
+ },
+ "proposals": [
+  {
+   "date": "2026-09-29",
+   "team": 7,
+   "give": [
+    "Emeka Egbuka",
+    "Kyren Williams"
+   ],
+   "get": [
+    "James Cook III"
+   ],
+   "atmflPAccept": 0.33,
+   "outcome": "not accepted (pending, then cancelled by Kyle for the Puka offer)",
+   "giveIds": [
+    "00-0040129",
+    "00-0037840"
+   ],
+   "getIds": [
+    "00-0037248"
+   ],
+   "myLineupPerWeek": -1.293,
+   "theirLineupPerWeek": 3.3453,
+   "issues": [
+    "they would be 1 over the roster limit"
+   ]
+  },
+  {
+   "date": "2026-10-01",
+   "team": 4,
+   "give": [
+    "Emeka Egbuka",
+    "Kyren Williams"
+   ],
+   "get": [
+    "Puka Nacua"
+   ],
+   "atmflPAccept": 0.75,
+   "outcome": "rejected",
+   "giveIds": [
+    "00-0040129",
+    "00-0037840"
+   ],
+   "getIds": [
+    "00-0039075"
+   ],
+   "myLineupPerWeek": -2.6366,
+   "theirLineupPerWeek": 3.4891,
+   "issues": [
+    "they would be 1 over the roster limit"
+   ]
+  },
+  {
+   "date": "2026-10-01",
+   "team": 7,
+   "give": [
+    "Kyren Williams",
+    "Mike Evans"
+   ],
+   "get": [
+    "James Cook III"
+   ],
+   "outcome": "rejected",
+   "giveIds": [
+    "00-0037840",
+    "00-0031408"
+   ],
+   "getIds": [
+    "00-0037248"
+   ],
+   "myLineupPerWeek": 0.0469,
+   "theirLineupPerWeek": 0.7962,
+   "issues": [
+    "they would be 1 over the roster limit"
+   ]
+  }
+ ]
+}
