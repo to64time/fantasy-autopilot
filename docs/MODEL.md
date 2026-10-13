@@ -1006,6 +1006,41 @@ carries the sim inputs so the Vercel Trades page grades identically; the playoff
 valuable-player guardrail and `playoffOdds` are unchanged. If it fails, the expectation stays and the simulation
 remains a study variant.
 
+#### Results and decision of the follow-up (Oct 14, 2026; `docs/backtest/roster-value-v2.json`, merged from `roster-value-v2-<season>.json`)
+Run as pre-registered: `--valuations V0,V2 --hazard false`, same blocks, deals, draws and decision sets, 11 blocks,
+1,320 rosters, 17,600 swap sides, 42 minutes of compute (three processes). V2 is the 1,000-draw simulation on exactly
+V0's per-week inputs.
+
+| Season | M2 swap MAE V0 / V2 | M3 payoff V2 vs V0 (discordant) | M1 bias V0 / V2 | M4 ρ V0 / V2 | M5 depth pred÷real V0 / V2 |
+| --- | --- | --- | --- | --- | --- |
+| 2023 | 2.68 / 2.64 | +25 (522) | −0.049 / −0.029 | 0.468 / 0.469 | 0.48 / 0.67 |
+| 2024 | 3.01 / 2.94 | +169 (419) | −0.017 / +0.003 | 0.441 / 0.438 | 0.50 / 0.66 |
+| 2025 | 2.71 / 2.65 | +293 (577) | +0.085 / +0.106 | 0.432 / 0.440 | 0.55 / 0.72 |
+| pooled | 2.78 / 2.73 | +487 | +0.009 / +0.029 | 0.448 / 0.450 | 0.51 / 0.69 |
+
+- **S1 confirmed.** Lower swap-gain MAE in every season, on every stratum (starter 3.04 vs 3.08, two-for-one 3.09 vs
+  3.22 pooled; depth 2.17 vs 2.18).
+- **S2 confirmed.** The discordant-verdict payoff is positive in all three seasons, 2023 included (+25 on 522 swaps),
+  +487 pooled: where the simulation's verdict differs from the expectation's, following it banked points.
+- **S3 fails on the bias clause.** ρ passes (0.450 vs 0.448). Pooled |bias| is 0.029 for V2 against 0.009 for V0,
+  because the pooled number is the absolute value of a mean of signed season biases and V0's seasons cancel (−4.9%,
+  −1.7%, +8.5%) where V2's do not (−2.9%, +0.3%, +10.6%). Per season V2's |bias| is smaller in 2023 and 2024 and
+  larger in 2025 (the season both over-predict). The clause was written as "pooled" and the rule is the rule.
+- **S4 rejected.** Depth value predicted ÷ realized is 0.66-0.72, not within ±25% of 1: without the hazard the
+  simulation prices depth at two thirds of what it realizes (with the hazard in A-ii it reached 0.87-0.99). Still far
+  above V0's 0.48-0.55.
+- **S5 confirmed.** 200 draws within 0.25 pts/week of 1,000 on 99% of pairs (mean |Δ| 0.040); 16 ms per valuation.
+
+**Decision: nothing ships, by the rule as written.** G1 and G2 pass everywhere; G3's pooled-|bias| clause fails. The
+finding is recorded without spin: the simulation is a better trade grader than the expectation on the two metrics
+that are the decision (swap error, realized payoff of its verdicts) in all three seasons, and the clause that stops
+it measures something the decision does not use (a pooled signed level that rewards cancellation between seasons).
+Changing the clause after seeing the result is exactly what the rule forbids, so the options go to Kyle: (a) leave
+the expectation in place; (b) re-register G3 as per-season |bias| not worse in at least two of three seasons, and
+run the study once more (the samples are on disk; a third run is a 40-minute re-run with the same seeds, which would
+reproduce these numbers, so the re-registration is the only thing that changes); (c) ship on G1 + G2 alone by his
+decision, recorded as a deviation. Until he decides, the expectation stays and the simulation remains a study variant.
+
 ### F. In-season level term
 Why: after calibration the shipped forecast is biased +0.93 at QB and +1.39 at K on 2022-2024 (round 1), and the
 calibration intercept moves by season. ATMFL adds, per position, the mean residual of this season's starters so far,

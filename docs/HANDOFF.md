@@ -22,7 +22,13 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   but it was pre-registered behind V1 and the rule says nothing ships past a failed V1. Next model item: a new
   pre-registered study with V2 on V0's availability as the single candidate (`--valuations V0,V2 --hazard false`),
   2023 the season to beat; also test the last-season-only healthy curve as its input (the ATMFL replica's edge).
-  Write-up: MODEL.md → A → "Results (A-ii)". The harness and the simulation are built and tested (exact flex
+  Write-up: MODEL.md → A → "Results (A-ii)". **The V2-alone follow-up ran the same day (Kyle said yes): G1 and G2
+  pass in all three seasons (+487 payoff pooled, lower swap error everywhere) and G3's pooled-|bias| clause fails
+  (0.029 vs 0.009; per season V2 is closer in 2 of 3). Nothing ships by the rule; Kyle's call whether to re-register
+  G3 per season and re-run, or ship on G1 + G2 as a recorded deviation** (MODEL.md → A → "Results and decision of the
+  follow-up"). Other decisions Oct 14: playoff weeks keep P(playing) weights; the guardrail keeps the per-player sum;
+  the verdict band stays +1.5 / −2; owner injury overrides are being built; proposals will include two-for-ones mixed
+  in one ranking; `run --loop --reimport-hours 6` is the import cadence. PR #1 is open against `main`, CI green. The harness and the simulation are built and tested (exact flex
   enumerator property-tested against `optimizeLineup`, common random numbers, `seasonValue(..., { valuation:
   "simulated" })`, the ladder V0 → V1 → V2 → V3 with the ATMFL replica A0). The review found four harness defects
   before any number was read (frozen handcuff share, a gate that could ship V2 after V1 failed, a double-counted
