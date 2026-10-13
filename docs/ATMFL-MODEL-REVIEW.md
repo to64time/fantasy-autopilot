@@ -85,7 +85,11 @@ From `docs/ROADMAP.md` and the study scripts, all 2024 → 2025 unless noted:
 | Breakout alerts | Usage spikes and vacated volume | None | Cheap from snap counts we already ingest; alerts only, no decision weight (usage adds nothing to the forecast). Item D. |
 | Yahoo's projection as a source | Current week, blended | Parsed from the team page, not used in the forecast | ATMFL: Yahoo ≈ Sleeper on 2026 weeks 1-2 (r .53 vs .51). Only testable live; the Tuesday grader can score it against ours each week for free. Item E. |
 
-## 4. What to take, in order
+## 4. What to take, in order — status after the Oct 13 session
+Studied and decided the same day (MODEL.md → "Taking ATMFL's ideas further"): A-i hazard **passed** (ships only with
+A-ii); A-ii roster value: see MODEL.md for the result; F level term **failed**; D breakout rules all **failed** (pipe
+live, thresholds null); E built, live study running; C built; B built (psv path; page parser awaits a capture); G
+done earlier (ESPN, failed its gate). The list as written before the session:
 A. **Availability-simulated rest-of-season value** (ATMFL's roster Monte Carlo, with our fitted curves instead of its
    2025-only ones, plus a healthy-player hazard by position and the 30% handcuff transfer). This is a decision-layer
    change, so it needs its own evaluation design before it ships: hold out 2024 and 2025, value every Week-6 roster

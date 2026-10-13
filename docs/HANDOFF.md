@@ -4,67 +4,62 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 2o (item C) — Tuesday Oct 13, 2026 — counterfactual grading of recommendations (MODEL.md → C)
-- Built on branch `build/C-counterfactual` from `31ff320`, exactly the MODEL.md design. `Plan.intents` entries are now
-  `PlanIntent` with optional `expected: { gainThisWeek?, gainRos?, perWeek? }` (streaming pickups: this week's gain;
-  playoff stashes: the weighted rest-of-season gain and per week-equivalent; `trade_respond` intents: my side's delta,
-  negated for a reject). `recordPlan` copies it (and `approval`) into `explanation`, never the payload: the idempotency
-  key is unchanged and a re-recorded plan creates no new ledger rows (tested).
-- `moveShowsOnRoster` (and `normalizeSlot`) moved to `packages/connectors/manual/src/roster-check.ts`, re-exported by
-  the Yahoo connector; it now also reads a `trade_propose` or an accepted `trade_respond` off the roster (every player
-  received present, every player given gone); a rejected offer never shows.
-- `packages/planner/src/counterfactual.ts`: `collectRecommendations(db, { id, myTeam }, throughWeek)` = the planner's
-  ledger rows of type add / add_drop / drop / waiver_claim / trade_respond / trade_propose (first event by actor
-  "planner", any status; a lineup and Kyle's own rows are not recommendations) with the outcome from the status and
-  events (confirmed → taken_confirmed, reported_done → taken_reported, failed, expired → ignored, cancelled by actor
-  "policy" → observed, cancelled by anyone else → declined, open → pending) and, for anything not taken, the first
-  roster-import snapshot fetched after the row that shows the move → taken_by_hand; plus the top three ideas of each
-  `trade-ideas` snapshot (kind trade_idea, not_sent unless a later import shows the trade) and the incoming offers a plan
-  held for Kyle's call (kind trade_offer: taken_by_hand / ignored / pending). Repeats of the same (type, add, drop)
-  collapse to one record: the first week keeps the clock and the expectation, the most settled outcome wins, a ledger
-  kind beats an idea or a held offer, the rest are `repeats[]`. `gradeRecommendations(rs, recs, facts, throughWeek)`:
-  weekly added-minus-dropped points (a trade: received minus given), 0 on a bye, a player whose team played but has no
-  row counted 0 under `noBoxScore`; cumulative, perWeek, winWeeks, `realizedMinusExpected` (perWeek vs `expected.perWeek`
-  else `gainThisWeek`). `summarize` = kind × outcome rows plus the headline (ledger kinds only; ideas never sent are
-  listed, not counted); `describeRecommendations` one line; `recordRecommendationGrades` stores a `recommendations`
-  snapshot once per periodKey.
-- Wired: `grade-week` collects and grades after the week grade and before `expireOpen` (so this week's still-open
-  moves read as pending, not ignored), stores the snapshot and appends the one line to the Tuesday ntfy body in
-  recommend mode (a failure there is logged and does not stop the grade). The Scorecard page has a Recommendations
-  section: the headline, the kind × outcome table and every record.
-- Tests: `packages/planner/test/counterfactual.test.ts` (pure: deltas, byes, noBoxScore, trades, collapse, outcome
-  priority, summary line, the trade cases of `moveShowsOnRoster`), `packages/planner/test/collect.test.ts` (PGlite
-  through `recordPlan`, `recordIntent`, `transition`, `applyDecision`, `expireOpen`: every outcome path, ideas and held
-  offers, the re-recorded plan creating no rows, the snapshot idempotency), and a Week 5 case in
-  `apps/worker/test/context.test.ts` (plan Week 5 from the fixtures, record it, grade the recommendations on the now
-  complete Week 5 box scores). `fixtures/worker/stats-player-week-2026.csv` and `stats-team-week-2026.csv` were re-carved
-  from `data/raw` with the original filter (player rows of every player rostered in the Week 5 scrape, all team rows,
-  the fixture's columns): Week 5 is complete now (127 player rows, 28 team rows); earlier weeks only gained rows.
-- `@fa/planner` now depends on `drizzle-orm` (the collector queries the ledger). No forecast changed.
-- Next: the live record starts with the first recorded week (C1-C4 in MODEL.md are claims on the 2026 record, written
-  before Week 7); the Scorecard shows the table as soon as the first Tuesday grade runs.
+## Session 2o — Tuesday Oct 13, 2026 — "use what ATMFL does and make it better": five pre-registered studies, four builds
+- Same branch (`claude/jolly-galileo-igjwmz`, now 23 + 20 commits ahead of `main`; still no PR). Kyle: "can we use what
+  they are doing and make it better?" Done as a design panel (three independent designs + three judges for the
+  roster-value study; one design each for the rest), pre-registration in `docs/MODEL.md` → "Taking ATMFL's ideas
+  further" committed before any run, seven builders in parallel worktrees, hand-merged, two adversarial reviews, fixes.
+- **A-i, the healthy-player hazard (`pnpm backtest:availability`): PASSED its gate** on all three holdouts (Brier
+  0.129→0.113 on 2023, 0.149→0.127 on 2024, 0.139→0.119 on 2025 vs the flat 0.993). An untagged startable player is
+  unavailable 5-8% one week out and 20-30% fourteen weeks out. The RB handcuff share fitted 2020-2024 is 0.395 (87
+  pairs, every season positive; ATMFL 0.375 on 33). Not wired live: it ships only with the roster-value study (A-ii).
+  `pnpm model:fit --hazard` writes the blocks; the committed fixture has none.
+- **A-ii, the availability-simulated roster value (`pnpm backtest:roster`): RESULT PENDING at the end of this
+  session** — see the "A-ii" line below once filled. The harness and the simulation are built and tested (exact flex
+  enumerator property-tested against `optimizeLineup`, common random numbers, `seasonValue(..., { valuation:
+  "simulated" })`, the ladder V0 → V1 → V2 → V3 with the ATMFL replica A0). The review found four harness defects
+  before any number was read (frozen handcuff share, a gate that could ship V2 after V1 failed, a double-counted
+  discordance, nested draws in M6); fixed, clarified in MODEL.md, and the study re-run from scratch, one process per
+  test season merged by `pnpm backtest:roster:merge`.
+- **F, the in-season level term: FAILED its gate**, nothing ships (RMSE moves by ≤ 0.014 at any position; the QB/K
+  bias lives in the deep tier, which a starter-fitted level cannot touch). Code stays as a study (`--models level`).
+- **D, breakout alerts: every rule FAILED its lift bound** (target +0.15, carry −0.03, snap +0.16, expected-TD −0.16
+  vs ≥ +1.0/+1.5; vacated volume +1.64 in week W on 89 pairs vs ≥ +2.0 and ≥ 100). The pipe ships with every threshold
+  null (`breakouts-v1` in the fixture): nothing fires, nothing is downloaded for it, the Home/Team "Role changes"
+  section stays empty. Vacated volume is the one follow-up candidate (needs a pre-registered re-run with 2025 added;
+  the code's D6 gate has a 50%-of-pairs clause the text did not, to be written into the follow-up first).
+- **E, Yahoo's projection scored live: BUILT**, the study is live and starts with the first `plan-and-alert` run after
+  a Yahoo import (every plan logs ours / FantasyPros / Yahoo per rostered player; Tuesday grades them; the Scorecard
+  shows the Sources table and the adopt / keep / undecided / kill tally per the Y5 rule at 8 counted weeks). Seed from
+  ATMFL's 2026 scrapes (never counted): Yahoo's MAE 4.23 vs ours 4.36 over 4 weeks, regret a wash; Y2 reads the other
+  way (Yahoo over-projects Questionable players). Kyle's machine: `run --loop --reimport-hours 6` keeps Yahoo's number
+  fresh for the log.
+- **C, counterfactual grading: BUILT** (`packages/planner/src/counterfactual.ts`; `recommendations` snapshot every
+  Tuesday; Scorecard section; outcomes taken_confirmed / taken_reported / taken_by_hand / declined / ignored / observed
+  / pending from the ledger events and later roster imports; `Plan.intents[].expected` in the ledger row's
+  `explanation`, payloads untouched). Claims C1-C4 for the 2026 record are in MODEL.md.
+- **B, market value for proposals: BUILT** (`@fa/decisions` `market.ts`, `fixtures/models/market-v1.json`; Yahoo's
+  ranks within position on our value-over-replacement curve; proposals ordered by my gain × P(accept), veto-risk ideas
+  dropped; B1-B4 all pass: Yahoo's current rank is the season-points rank to 0.01% discordance, 100% of market rows
+  resolve, the positional buy-low/sell-high tag fires on 13% vs ATMFL's 67%, no market → byte-identical output).
+  ATMFL's declined trades (Herbert → McBride, Caleb → McBride) are in `leagues/leagues.json`. The market page parser is
+  unverified; the psv path works today (`read --week N --market-psv`, from ATMFL's `scripts/yahoo_market.js`).
+- Review fixes after the merge: rejected offers' counterfactual sign; the Tuesday scorecard is sent right after
+  grading again (the ideas phase can no longer lose it; role changes go as their own message only when something
+  fired); the executor loop survives a bad re-import; the snap-count and ffopportunity downloads run only when a
+  breakout rule is enabled; no empty "none flagged" note. Known cost note: `collectRecommendations` loads every plan
+  and roster-import payload of the season each Tuesday (fine now, worth a JSON-path select by midseason).
+- State: `pnpm check` green (42 files, 403 tests, 6 skipped page captures); `pnpm backtest` reproduces
+  `docs/backtest/latest.json` byte for byte after every merge; the live fixture carries no hazard, no level, null
+  breakout thresholds, so this week's forecast, lineup and win probability are unchanged.
+- Data in a fresh container: as session 2n, plus `snap_counts_<season>.csv` 2020-2026 from nflverse.
+- Next: (1) PR into `main` (week 6 observe run is Oct 15); (2) decisions for Kyle in MODEL.md → A (playoff-week weight;
+  the guardrail on marginal value; the verdict band; injury overrides), D (vacated-volume follow-up), E (the
+  re-import cadence), B (one-for-one only or 2-for-1s too; filter vs tag before P(accept) is calibrated); (3) Kyle's
+  machine list unchanged (SETUP §1-4, `login`, `read --week 6 --market-psv <file>`, page captures incl. the market
+  page, league settings check).
 
 ---
-## Session 2o (item E, built in a worktree on branch `build/E-sources`) — Tuesday Oct 13, 2026 — Yahoo's projection scored live beside ours
-- Item E of `docs/MODEL.md` ("Taking ATMFL's ideas further") is built; the study itself is live and starts with the first
-  `plan-and-alert` run after a Yahoo page import. `packages/planner/src/sources.ts`: `buildSourceLog` (every plan now
-  carries `sourceLog`: ours / FantasyPros r2p_pts / Yahoo's projected points per rostered player, with the import's time
-  and week, kickoff, lock), `gradeSources` (per player the latest run before his kickoff whose import also precedes it;
-  the counting rule; metrics per source and split; FantasyPros walk-forward linear map; 12-roster lineup regret via
-  `optimizeLineup`), `summarizeSourceGrades` (seeded block bootstrap over weeks, verdict adopt / keep / undecided / kill
-  per the Y5 gate), `describeSources`, `sourceTable`. `PlanInput.rosterImport` (worker: `latestRosterImport` in
-  `apps/worker/src/lib/context.ts`), `Grade.sources` via `gradePlan(rs, plan, facts, result?, { weekPlans, priorGrades })`
-  (grade-week loads every plan of the period and the season's earlier grades), scorecard Sources table + tally,
-  `apps/pc-executor run --loop --reimport-hours 6` (re-imports rosters when the latest import is stale or another
-  week's; `latestImport` is now exported from the Yahoo connector).
-- Seed: `pnpm sources:seed --atmfl ../atmfl --nflverse ./data/raw` → `docs/backtest/sources-seed.json`, numbers and the
-  caveat (weeks 1, 2, 4 scraped after the games; week 5 pretime; FantasyPros unmapped) under item E → "Evidence in hand
-  (seed, never counted)". Headline over 4 seed weeks: MAE ours 4.36 · Yahoo 4.23 · blend 4.23; regret a wash.
-- Tests: `packages/planner/test/sources.test.ts` (24, from the real Week 5 page + fixtures and synthetic 12-roster
-  leagues), the real-page test pins a played row keeping its pre-game projection and bye rows at 0. `pnpm check` green
-  (289 pass, 6 skipped page captures).
-- Not done: the live log has no data until Kyle's machine runs `read --week 6` and the planner runs; the FantasyPros map
-  stays identity until the second counted week; `grade-week`'s new query is untested against Supabase (PGlite only).
 
 ## Session 2n — Tuesday Oct 13, 2026 — ATMFL model deep dive; ESPN second-source study (gate failed, code kept)
 - Cloud session on branch `claude/jolly-galileo-igjwmz`, fast-forwarded onto `claude/adoring-faraday-l67y0q` (sessions
