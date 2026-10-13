@@ -183,6 +183,9 @@ importers:
 
   packages/backtest:
     dependencies:
+      '@fa/connector-manual':
+        specifier: workspace:*
+        version: link:../connectors/manual
       '@fa/core':
         specifier: workspace:*
         version: link:../core

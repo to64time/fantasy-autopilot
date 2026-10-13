@@ -69,7 +69,11 @@ export function tradeContext(input: PlanInput, opts: TradeValueOptions = {}): Tr
   const ros = restOfSeason(input, { throughWeek: opts.throughWeek, playoffs: opts.playoffs });
   const players = new Map<number, TradePlayer[]>();
   for (const [team, roster] of input.rosters) {
-    players.set(team, roster.map((p) => ({ id: p.id, name: p.name, positions: p.positions, status: p.status, weekly: ros.players.get(p.id)?.weekly ?? ros.weeks.map(() => 0) })));
+    players.set(team, roster.map((p) => {
+      const v = ros.players.get(p.id);
+      const zero = ros.weeks.map(() => 0);
+      return { id: p.id, name: p.name, positions: p.positions, status: p.status, weekly: v?.weekly ?? zero, sim: { meanIfPlays: v?.meanIfPlays ?? zero, pPlay: v?.pPlay ?? zero, ...(v?.lead ? { lead: v.lead } : {}) } };
+    }));
   }
   return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, players, notes: ros.notes };
 }

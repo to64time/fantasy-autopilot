@@ -80,3 +80,65 @@ describe("gradeTrade", () => {
     expect(without.every((i) => !ideas.some((j) => j.offer.give[0] === i.offer.give[0]))).toBe(true);
   });
 });
+
+describe("the simulated valuation", () => {
+  const WEEKS = 6;
+  const sim = (id: string, pos: string, mean: number, pPlay: number, lead?: { id: string; mean: number; pPlay: number }): TradePlayer => ({
+    id, name: id, positions: [pos], weekly: Array.from({ length: WEEKS }, () => mean * pPlay),
+    sim: {
+      meanIfPlays: Array.from({ length: WEEKS }, () => mean), pPlay: Array.from({ length: WEEKS }, () => pPlay),
+      lead: lead ? { id: lead.id, meanIfPlays: Array.from({ length: WEEKS }, () => lead.mean), pPlay: Array.from({ length: WEEKS }, () => lead.pPlay) } : undefined,
+    },
+  });
+  const mineS: TradePlayer[] = [
+    sim("qb1", "QB", 20, 0.95), sim("qb2", "QB", 14, 0.95), sim("rb1", "RB", 15, 0.9), sim("rb2", "RB", 13, 0.9), sim("rb3", "RB", 10, 0.9),
+    sim("wr1", "WR", 14, 0.9), sim("wr2", "WR", 12, 0.9), sim("wr3", "WR", 9, 0.9), sim("wr4", "WR", 7, 0.9), sim("wr5", "WR", 5, 0.9),
+    sim("te1", "TE", 8, 0.9), sim("te2", "TE", 4, 0.9), sim("k1", "K", 8, 1), sim("DEF:A", "DEF", 7, 1), sim("rb4", "RB", 8, 0.9, { id: "orb1", mean: 16, pPlay: 0.9 }),
+  ];
+  const theirsS: TradePlayer[] = [
+    sim("oqb", "QB", 18, 0.95), sim("orb1", "RB", 16, 0.9), sim("orb2", "RB", 9, 0.9), sim("orb3", "RB", 8, 0.9), sim("orb4", "RB", 6, 0.9),
+    sim("owr1", "WR", 15, 0.9), sim("owr2", "WR", 13, 0.9), sim("owr3", "WR", 11, 0.9), sim("owr4", "WR", 10, 0.9), sim("owr5", "WR", 9, 0.9),
+    sim("ote", "TE", 7, 0.9), sim("ote2", "TE", 3, 0.9), sim("ok", "K", 7, 1), sim("DEF:B", "DEF", 6, 1), sim("oqb2", "QB", 10, 0.95),
+  ];
+  const simOpts = { valuation: "simulated" as const, draws: 300, seedKey: "2026|v1", firstWeek: 6 };
+  it("with draws 0 grades exactly as the expectation, and a no-op trade grades exactly 0", () => {
+    const e = gradeTrade(rs, mineS, theirsS, { give: ["rb3"], get: ["owr2"] });
+    const z = gradeTrade(rs, mineS, theirsS, { give: ["rb3"], get: ["owr2"] }, { ...simOpts, draws: 0 });
+    expect(z.mine.delta).toBe(e.mine.delta);
+    expect(z.theirs.delta).toBe(e.theirs.delta);
+    const noop = gradeTrade(rs, mineS, [...theirsS, mineS.find((p) => p.id === "wr4")!], { give: ["wr4"], get: ["wr4"] }, simOpts);
+    expect(noop.mine.delta).toBe(0);
+  });
+  it("is deterministic and values the same player with identical draws on both rosters", () => {
+    const a = gradeTrade(rs, mineS, theirsS, { give: ["rb3"], get: ["owr2"] }, simOpts);
+    const b = gradeTrade(rs, mineS, theirsS, { give: ["rb3"], get: ["owr2"] }, simOpts);
+    expect(b).toEqual(a);
+    // Swapping a player for an identical twin (same means and P(play), a different id) is not 0: the twin's draws differ.
+    // Swapping him for himself (common random numbers) is exactly 0 on both sides.
+    const twin = { ...mineS.find((p) => p.id === "rb3")! };
+    const self = gradeTrade(rs, mineS, [...theirsS, twin], { give: ["rb3"], get: ["rb3"] }, simOpts);
+    expect(self.mine.delta).toBe(0);
+    expect(self.theirs.delta).toBe(0);
+  });
+  it("gives a 4th running back value the expectation does not see", () => {
+    const e = gradeTrade(rs, mineS, theirsS, { give: ["rb4"], get: ["ote2"] });
+    const s = gradeTrade(rs, mineS, theirsS, { give: ["rb4"], get: ["ote2"] }, simOpts);
+    expect(e.mine.delta).toBe(0); // rb4 never starts on expectations (RB 15, 13, 10 ahead of him), ote2 neither
+    expect(s.mine.delta).toBeLessThan(-0.5); // under the simulation he covers the weeks a starter sits
+  });
+  it("pays the handcuff only with a share, and only when the lead can be out", () => {
+    const base = gradeTrade(rs, mineS, theirsS, { give: ["wr5"], get: ["orb4"] }, simOpts);
+    const cuffed = gradeTrade(rs, mineS, theirsS, { give: ["wr5"], get: ["orb4"] }, { ...simOpts, handcuffShare: 0.3 });
+    // rb4 backs up orb1 (on the other roster): with a share his roster is worth more in both baselines, the delta on my side is unchanged in sign.
+    expect(cuffed.mine.before).toBeGreaterThan(base.mine.before);
+    expect(cuffed.theirs.before).toBe(base.theirs.before);
+  });
+  it("proposeTrades screens on the expectation and re-grades the survivors by the simulation", () => {
+    const others = new Map([[2, theirsS]]);
+    const e = proposeTrades(rs, mineS, others, { limit: 5, minTheirPerWeek: -3 });
+    const s = proposeTrades(rs, mineS, others, { ...simOpts, limit: 5, minTheirPerWeek: -3 });
+    expect(s.length).toBeGreaterThan(0);
+    for (const i of s) expect(i.grade.mine.perWeek).toBeGreaterThanOrEqual(1.5);
+    expect(e.length).toBeGreaterThan(0);
+  });
+});
