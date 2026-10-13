@@ -8,6 +8,7 @@ import type { FantasyPosition } from "@fa/players";
 import { type Ruleset } from "@fa/rules";
 import { scoreStatLine } from "@fa/scoring";
 import { type Calibration, applyCalibration } from "./calibrate";
+import { type SeasonLevelSpec, applyLevel } from "./level";
 import { type RankCurve, rankPoints } from "./rankcurve";
 
 export const MODEL_VERSION = "nfl-forecast-v1";
@@ -25,6 +26,8 @@ export interface ForecastInputs {
   source?: number;
   /** Probability the player plays. */
   pPlay: number;
+  /** This season's level at the position so far (`fitSeasonLevel`), applied after calibration when `fit.level` is set. */
+  level?: number;
 }
 
 export interface ForecastParams {
@@ -50,7 +53,7 @@ export interface Forecast {
   pPlay: number;
   /** Unconditional mean = meanIfPlays × pPlay. */
   mean: number;
-  parts: { rank?: number; usage?: number; source?: number; market: number };
+  parts: { rank?: number; usage?: number; source?: number; market: number; level?: number };
 }
 
 export interface Fitted {
@@ -59,6 +62,8 @@ export interface Fitted {
   params: ForecastParams;
   /** True when `curves` were fit on players who played (so the forecast multiplies by P(play)). */
   rankConditional?: boolean;
+  /** In-season level term (v1.3): how `ForecastInputs.level` is applied after calibration; absent = never. */
+  level?: SeasonLevelSpec;
 }
 
 export function forecastPlayer(rs: Ruleset, fit: Fitted, inp: ForecastInputs): Forecast {
@@ -87,8 +92,13 @@ export function forecastPlayer(rs: Ruleset, fit: Fitted, inp: ForecastInputs): F
     raw = consensus ?? parts.usage ?? 0;
   }
   raw *= parts.market;
-  const { mean, sd } = applyCalibration(fit.calibration[pos], raw);
-  return { rawIfPlays: raw, meanIfPlays: mean, sdIfPlays: sd, pPlay: inp.pPlay, mean: mean * inp.pPlay, parts };
+  const cal = applyCalibration(fit.calibration[pos], raw);
+  let mean = cal.mean;
+  if (fit.level && inp.level !== undefined) {
+    mean = applyLevel(fit.level, inp.level, mean);
+    parts.level = inp.level;
+  }
+  return { rawIfPlays: raw, meanIfPlays: mean, sdIfPlays: cal.sd, pPlay: inp.pPlay, mean: mean * inp.pPlay, parts };
 }
 
 /**

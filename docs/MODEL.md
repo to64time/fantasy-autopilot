@@ -839,6 +839,121 @@ the planner computes the same term from `factsThisSeason` and `priorEcr` (the wo
 every earlier week's snapshot, not six). If it fails, nothing ships. Question for Kyle if it passes: apply the level to
 every week (trade values move with it) or this week only.
 
+#### Results (Oct 13, 2026; `pnpm backtest --models level --train 2020 --test 2022,2023,2024,2025` → `docs/backtest/level.json`; sniff `--test 2026` → `level-2026.json`)
+Built as designed: `packages/models/src/level.ts` (`SeasonLevelSpec`, `fitSeasonLevel`, `applyLevel`, `ebPriorWeeks`),
+`ForecastInputs.level` / `Fitted.level` in `forecast.ts` (inert unless both are set: `pnpm backtest` reproduces
+`docs/backtest/latest.json` byte for byte), the `level` model set in `packages/backtest/src/run.ts` + `level.ts`. All
+candidates re-forecast M3's cached rows, walking each test season week by week; the residual store is filled only after
+a week's rows are re-forecast, and `packages/backtest/test/level.test.ts` perturbs week W's actuals and asserts the
+week-W level and forecasts do not move (weeks > W do). 14 rows: M3 (trained from 2020, so every comparison is paired),
+additive k ∈ {0, 2, 4, 8, 16} on startable-tier residuals (`LA*`), multiplicative k ∈ {0, 2, 4, 8, 16} on the same
+samples (`LM*`, level = (n·R + n0)/(n + n0), R = Σactual/Σprojected), an EB row per form (`LAeb`, `LMeb`: n0 =
+σ²/τ² per position from the training seasons, forecast with the fold's own fit, so the calibration season is in-sample
+and τ² is if anything understated; the per-position n0 is JSON `null` where τ² ≤ 0, i.e. no level) and the ATMFL
+replica (`LR`: additive, all ranked players, n0 = 200 player-weeks). Sample = played, raw projection ≥ 2. 62 held-out
+weeks, 744 synthetic team-weeks; 2024 ranks start at week 4 as before. Deviation from the design: none in the recipe;
+one addition, the composite `L*` is the leave-one-season-out choice applied to each held-out season, and it is what the
+gate line reads.
+
+Leave-one-season-out selection (score = mean over positions of (RMSE_M3 − RMSE)/RMSE_M3 on the three other seasons,
+in %; the chosen row per fold in bold):
+
+| Held out | LA0 | LA2 | LA4 | LA8 | LA16 | LAeb | LM0 | LM2 | LM4 | LM8 | LM16 | LMeb | LR replica |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2022 | −0.46 | −0.13 | −0.05 | −0.00 | +0.02 | −0.02 | −0.25 | −0.05 | −0.01 | +0.02 | +0.02 | −0.02 | **+0.12** |
+| 2023 | −0.63 | −0.25 | −0.16 | −0.09 | −0.04 | −0.02 | −0.42 | −0.17 | −0.11 | −0.06 | −0.03 | −0.03 | **+0.07** |
+| 2024 | −0.60 | −0.27 | −0.18 | −0.10 | −0.05 | −0.04 | −0.39 | −0.19 | −0.13 | −0.07 | −0.04 | −0.04 | **+0.02** |
+| 2025 | −0.21 | +0.01 | +0.04 | +0.06 | +0.05 | +0.03 | −0.08 | +0.05 | +0.06 | +0.06 | +0.05 | +0.02 | **+0.10** |
+
+The replica wins every fold, by a tenth of a percent of RMSE; every grid row with k ≤ 8 loses in three folds, and k = 0
+(the raw running mean) loses everywhere by half a percent: the level is mostly weekly noise. `L*` = the replica in all
+four seasons.
+
+Pooled gate line, `L*` vs M3 (positive Δ = better than M3):
+
+| | QB | RB | WR | TE | K | DEF |
+| --- | --- | --- | --- | --- | --- | --- |
+| n (ranked player-weeks) | 2,860 | 7,074 | 10,419 | 6,218 | 1,945 | 1,854 |
+| M3 RMSE / bias | 7.47 / +0.59 | 3.88 / +0.12 | 3.77 / +0.25 | 3.02 / +0.24 | 4.96 / +1.33 | 6.39 / −0.06 |
+| L* RMSE / bias | 7.46 / +0.58 | 3.88 / +0.14 | 3.77 / +0.24 | 3.03 / +0.24 | 4.95 / +1.24 | 6.39 / −0.04 |
+| ΔRMSE, all ranked | +0.006 | −0.001 | +0.002 | −0.002 | +0.014 | +0.008 |
+| ΔRMSE, deep tier | +0.006 | +0.001 | +0.000 | −0.002 | +0.027 | +0.018 |
+| ΔRMSE, startable tier | +0.006 | −0.002 | +0.005 | −0.001 | −0.006 | −0.004 |
+
+Paired weekly lineup regret `L*` vs M3: +0.061 [−0.039, +0.161], better in 17/62 weeks (M3 19.97, `L*` 19.91 points
+per team-week). Among all rows the best regret is LM8's +0.07 [−0.01, +0.16]; none clears zero.
+
+By season (RMSE / bias, M3 → `L*`):
+
+| Season | QB | RB | WR | TE | K | DEF |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2022 | 7.08 / +0.29 → 7.08 / +0.43 | 3.87 / −0.10 → 3.87 / +0.06 | 3.76 / +0.13 → 3.76 / +0.17 | 3.05 / +0.11 → 3.05 / +0.17 | 4.76 / +1.30 → 4.75 / +1.25 | 6.20 / +0.20 → 6.20 / +0.11 |
+| 2023 | 7.59 / +0.92 → 7.59 / +0.85 | 3.80 / +0.07 → 3.80 / +0.13 | 3.74 / +0.37 → 3.73 / +0.24 | 2.89 / +0.26 → 2.89 / +0.27 | 5.02 / +1.42 → 5.00 / +1.30 | 6.75 / +0.46 → 6.74 / +0.28 |
+| 2024 | 8.40 / +1.81 → 8.37 / +1.63 | 3.81 / +0.25 → 3.81 / +0.16 | 3.97 / +0.48 → 3.97 / +0.46 | 2.97 / +0.31 → 2.97 / +0.25 | 4.90 / +1.32 → 4.88 / +1.22 | 6.04 / −0.92 → 6.00 / −0.52 |
+| 2025 | 7.08 / −0.12 → 7.08 / −0.09 | 4.03 / +0.30 → 4.02 / +0.23 | 3.65 / +0.03 → 3.64 / +0.12 | 3.17 / +0.31 → 3.17 / +0.29 | 5.16 / +1.27 → 5.15 / +1.20 | 6.51 / −0.08 → 6.52 / −0.08 |
+
+By week band (RMSE / bias, M3 → `L*`): weeks 1-4 QB 7.13 / +0.70 → 7.12 / +0.64, K 5.21 / +1.92 → 5.20 / +1.86;
+weeks 5-8 QB 7.50 / +0.57 → 7.51 / +0.56, K 4.98 / +1.24 → 4.95 / +1.11; weeks 9+ QB 7.56 / +0.56 → 7.55 / +0.57, K
+4.88 / +1.19 → 4.87 / +1.12. QB bias from week 8 per season, M3 → `L*`: 2022 +0.39 → +0.61, 2023 +1.21 → +1.21, 2024
++2.15 → +1.91, 2025 −0.41 → −0.35. Lineup-total bias per season (mean predicted − actual total of the lineup the model
+chose; negative = the chosen lineup scores more than its forecast, the P(play) discount on players who then play), M3 →
+`L*`: 2022 −1.66 → −2.40, 2023 −5.61 → −4.98, 2024 −7.05 → −6.68, 2025 −0.27 → −0.39.
+
+Where the bias lives (M3, pooled 2022-2025): the startable tier is nearly unbiased at QB (+0.03) and K (+0.04); the
+deep tier carries it (QB +0.82, K +2.28, with 2.5× and 1.4× as many player-weeks as the startable tier). Per season the
+played startable-tier mean residual at QB is −0.05, −0.39, +1.35, −1.13: two seasons with a level of about ±1.2
+points, two without. The between-season SD after removing sampling variance (L1, startable tier): QB 0.83, RB 0.00, WR
+0.40, TE 0.24, K 0.47, DEF 0.73; on all ranked players QB 0.58, RB 0.18, WR 0.27, TE 0.09, K 0.00, DEF 0.52. Against a
+per-starter-week residual SD of 8.8 at QB (14 starters a week), the running mean needs ~9 weeks (σ/√n ≈ τ) to be as
+precise as the prior is wide, which is exactly the EB answer: n0 at QB = 94-152 player-weeks ≈ 7-11 weeks in every
+fold; at K the EB prior is infinite in 3 of 4 folds, at RB in all four. The week-by-week level the replica applies at QB
+(`L*`, additive points) stays inside ±0.5 in every season: 2022 drifts from +0.18 (week 3) to −0.40 (week 17); 2023
++0.40 → +0.03; 2024 −0.11 → +0.52; 2025 +0.13 → −0.24; at K inside ±0.3 everywhere. The unshrunk running mean (LA0)
+swings by more than a point within a season (2022 QB +0.92 at week 3, −0.83 at week 8; 2025 K −1.48 at week 8, −0.48 at
+week 17), which is the noise the shrinkage is paying for.
+
+2026 sniff test (weeks 1-5, 407 QB player-weeks, not gated): no row beats M3 on the selection score (best LAeb/LMeb at
+−0.03%, replica −0.08%, k = 0 rows −1.0 to −1.5%); QB RMSE 6.50 → 6.50 (replica 6.52), K 5.14 → 5.15, biases unmoved
+(QB −0.39 → −0.39, K +1.57 → +1.60). Consistent with the held-out seasons.
+
+Verdicts on the pre-registered hypotheses:
+- L1 **partly**: a season level exists at QB (τ 0.83 ≥ 0.5) and DEF (0.73), not at K (0.47) or RB (0.00); WR (0.40)
+  and TE (0.24) clear 0.2. Where it fails the EB prior is infinite (K in 3 of 4 folds, RB in 4 of 4), as predicted.
+- L2 **fails**: mean |bias| per season at QB 0.79 → 0.75, at K 1.33 → 1.24 (needed halving). RB/WR/TE are not within
+  ±0.20 in every season either (RB 2025 +0.23, WR 2024 +0.46, TE 2025 +0.29), inherited from M3 and unchanged.
+- L3 **fails**: ΔRMSE QB +0.006 (needed ≥ 0.03), K +0.014 (needed ≥ 0.05); nothing worse by 0.02 (holds). Deep tier:
+  the multiplicative form is never worse than M3 by 0.02 (holds); the additive form is not worse by 0.02 at QB either
+  (LA16 +0.002, LA2 −0.001, LA0 −0.009): after shrinkage the level is too small to hurt anyone, so the tier argument
+  against ATMFL's shape is moot at these magnitudes.
+- L4 **half**: regret is a wash (+0.06, interval contains zero, within ±0.15) as predicted; the lineup-total bias falls
+  in 0 of 4 seasons by half (it is a P(play) effect, not a level).
+- L5 **passes vacuously**: the same form (additive) in all four folds and a finite non-zero prior (the replica's 200
+  player-weeks) in every fold; k = 0 never wins. But no grid row wins a fold, and the EB n0 at K is infinite, not within
+  a grid step of anything; at QB it is 7-11 weeks, one step from 8.
+- L6 **mostly**: weeks 1-4 within 0.1 RMSE everywhere (max Δ 0.01, holds); QB bias from week 8 within ±0.4 only in
+  2025 (2022 +0.61, 2023 +1.21, 2024 +1.91: fails); the replica is not better than the selected candidate at any
+  position only because it is the selected candidate.
+
+#### Decision
+**Gate: FAILED. Nothing ships.** Branch (a) fails (regret +0.061 [−0.039, +0.161]); branch (b) fails on RMSE (QB +0.006
+< 0.03, K +0.014 < 0.05) and on bias (QB +0.59 → +0.58, K +1.33 → +1.24, neither halved). `fixtures/models/nfl-v1.json`
+stays at v1.2, the live planner is unchanged, and `rememberEcr` keeps returning six snapshots. `Fitted.level` and
+`ForecastInputs.level` remain in `@fa/models` as the inert hook (absent → byte-identical forecasts) and the `level`
+model set stays runnable for a later season.
+
+Why it fails, in one line: the bias this term was meant to remove is not a season level. M3's +0.6 at QB and +1.3 at K
+sit in the deep tier (ranked below the startable range, where actual = 0 when he does not play), while the startable
+tier is unbiased within ±0.05 pooled, and a level fitted on starters (or shrunk to nothing on the whole page) cannot
+reach it. The season-to-season signal that does exist at QB (±1.2 in 2024 and 2025) is the size of the sampling noise
+of a half-season of starter-weeks, so by the time the running mean knows it the season is mostly over, and the
+unshrunk version is worse than no level at all in every fold. The two follow-ups this points at, for the backlog, not
+for this item: (1) the deep-tier bias is a play-probability or rank-curve problem below the startable range (the
+unconditional rank curve divided by 0.93, then × P(play), overstates deep players who sit; a tier-specific divisor or a
+deep-tier calibration is the test); (2) the lineup-total bias (−1.7 to −7.1 points per lineup per season) is the P(play)
+discount on starters who then play; a conditional lineup total (sum of mean-if-plays for those who play) is what the
+matchup simulation already draws, so the site should show that, not the unconditional sum. Kyle's question (apply to
+every week or this week only) is moot.
+
 ### D. Breakout and vacated-volume alerts
 Why: ATMFL's `breakouts.py` flags usage-share jumps (snap +20 pp, target +10 pp, carry +20 pp, red-zone +20 pp with ≥ 2
 looks, min 35% snaps) against the player's own prior three weeks, and a backup whose lead is out. Those thresholds are
