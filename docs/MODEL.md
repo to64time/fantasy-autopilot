@@ -566,3 +566,50 @@ doubt), so he is still valued as a WR49 for the rest of the season, and any rank
 week carries that discount into every later week. A rest-of-season rank (median of the last 4 weekly ranks, or
 FantasyPros' ROS page if a free source exists) would fix both; it needs a point-in-time evaluation of later-week
 forecasts before it ships.
+
+## ESPN weekly projections as a second source — deep dive (Oct 13, 2026; `pnpm backtest --models espn --test 2025`)
+Why: round 1 ended "the next gain in projections is a second *projection*, not a better usage input", and round 2's
+item 1 (Sleeper) has waited since on network access. Kyle's ATMFL repo (`to64time/atmfl`, read in full this session)
+runs a different base: the mean of Sleeper's and ESPN's weekly *stat-line* projections, rescored under the league's
+rules, calibrated per position, with Yahoo's number as a third voice in the current week. Its studies (2024 → 2025)
+are the evidence table at the top of this file. The piece of it we can use offline today is ESPN: ATMFL committed its
+cached ESPN projections for every week of 2024 and 2025 (and 2026 to date) in `data/sources/espn_<season>_w<WW>.json`
+(public `lm-api-reads.fantasy.espn.com` kona endpoint, QB/RB/WR/TE only, ~300 players a week, stat lines in ESPN's
+stat ids mapped to Sleeper-style keys). ESPN and Sleeper are both refused by the cloud network policy, so the live
+planner cannot fetch them from here yet; this study answers whether it is worth wiring up on Kyle's machine or from
+Trigger.dev. Data: the ESPN files copied into `data/raw/espn/` (gitignored, from the ATMFL clone), names matched to
+nflverse ids by exact normalised name and position (the crosswalk's `espn_id` is of no use: the cached rows carry
+names only). The rest of the harness is unchanged (`pnpm backtest`, synthetic 12-team rosters, regret vs the
+hindsight-best lineup, paired weekly comparison with a 90% block bootstrap over weeks).
+
+Test design: ESPN exists for 2024 and 2025 only, and the harness fits each model's calibration on the most recent
+training season, so the one clean holdout is **2025** (rank curves, priors and play rates fit on 2021-2024; the
+ESPN-blend calibration on 2024). That is 16 test weeks, a single season: weaker than the three-season round-1 test,
+and stated as such. The shipped M3 is run on the same 2025 weeks so every comparison is paired.
+
+Models (names as `packages/backtest` prints them):
+- `B0 consensus rank`, `B0c rank, calibrated`, `M3 blend 75/25 + market` (ships): the comparators, unchanged.
+- `S1 ESPN only, calibrated`: the ESPN stat line scored under the league's rules as the projection; a ranked player
+  with no ESPN line keeps the rank projection (so every lineup is set from a full set of players; coverage is reported).
+- `S2 rank + ESPN 50/50`: the plain mean of the rank projection and the ESPN projection, calibrated, no usage, no market.
+- `S2m rank + ESPN 50/50 + market`: S2 with the implied-total term.
+- `S3 M3 on the rank+ESPN mean`: M3 exactly, with its rank part replaced by the 50/50 mean (then usage 75/25, market,
+  calibration). The candidate.
+
+### Hypotheses (written before running)
+E1. A projection source is not a usage source: S1 alone is within 0.5 points of regret a week of B0c on 2025
+    (usage alone was 2.1 worse than the rank in round 1), and its RMSE is within 0.1 of B0c at every position.
+E2. Averaging two projections helps, as in ATMFL's Sleeper+ESPN test: S2 beats B0c on RMSE at each of QB, RB, WR and
+    TE, by at least 0.02, and its paired weekly regret vs B0c is positive on the mean.
+E3. **The gate.** S3 beats M3 on paired weekly regret with the 90% interval above zero, or it ties on regret (interval
+    containing zero, mean within ±0.15) and is clearly better on RMSE (at least 0.03 better at two of QB/RB/WR/TE and
+    not worse by 0.02 at any).
+E4. With two projections averaged, the usage layer's 25% is a wash: S2m and S3 are within ±0.10 of each other on
+    mean regret.
+E5. The shipped model holds on a fourth season: M3 vs B0 on 2025 is positive on the mean, with the interval not
+    entirely below zero.
+Promotion rule, unchanged: E3 is the gate. If it passes, **v1.3** = the rank+ESPN mean as the consensus part of the
+forecast (`ForecastInputs.source`, `ForecastParams.sourceWeight` 0.5 for QB/RB/WR/TE, 0 for K/DEF), and shipping it
+live needs an ESPN fetch in the worker (or from Kyle's machine) plus a freshness rule: with no ESPN line the forecast
+is M3, so a stale or missing source degrades to the current model rather than failing. If it fails, nothing ships, the
+code stays as a study variant with `sourceWeight` 0, and the finding is recorded here.
