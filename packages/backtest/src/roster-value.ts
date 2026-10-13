@@ -508,7 +508,9 @@ export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit,
     // M6: the draw-count error of a one-for-one delta, on the simulated valuation's inputs.
     if (simForM6 && m6Pairs.length) {
       const table = tables.get(simForM6)!;
-      const at = (roster: ImportedPlayer[], draws: number) => rosterValue(rs, tradePlayers(table, roster, W).map((p) => ({ id: p.id, positions: p.positions, status: p.status, meanIfPlays: p.sim!.meanIfPlays, pPlay: p.sim!.pPlay, lead: p.sim!.lead })), { weeks, draws, seedKey, cache, handcuffShare: simOf.get(simForM6)?.handcuffShare });
+      // The 200- and 500-draw valuations use their own streams (not the first draws of the 1,000-draw reference), so the
+      // difference measures the error of an independent valuation at that draw count.
+      const at = (roster: ImportedPlayer[], draws: number) => rosterValue(rs, tradePlayers(table, roster, W).map((p) => ({ id: p.id, positions: p.positions, status: p.status, meanIfPlays: p.sim!.meanIfPlays, pPlay: p.sim!.pPlay, lead: p.sim!.lead })), { weeks, draws, seedKey: draws === 1000 ? seedKey : `${seedKey}|m6-${draws}`, cache: draws === 1000 ? cache : undefined, handcuffShare: simOf.get(simForM6)?.handcuffShare });
       for (const [A, A2] of m6Pairs) {
         const v = (draws: number) => ({ a: at(A, draws), b: at(A2, draws) });
         const r200 = v(200);
@@ -620,23 +622,25 @@ export function computeMetrics(blocks: BlockResult[], valuations: ValuationName[
     const M5: DepthMetric = { n: depth.length, mae: mean(depth.map((x, i) => Math.abs(dp[i]! - dr[i]!))), meanPred: mean(dp), meanRealized: mean(dr), ratio: mean(dr) ? mean(dp) / mean(dr) : NaN };
     out.valuations[v] = { M1, M2, M4, M5 };
   }
-  const pairs: Array<[ValuationName, ValuationName]> = [["V1", "V0"], ["V2", "V1"], ["V3", "V2"], ["V2", "V0"], ["A0", "V0"]];
-  for (const [cand, prev] of pairs) {
-    if (!have.includes(cand) || !have.includes(prev)) continue;
-    let acceptSide = 0;
-    let rejectSide = 0;
-    let discordant = 0;
-    for (const s of swaps) {
-      const c = verdict(s.pred[cand]!);
-      const p = verdict(s.pred[prev]!);
-      if (c === p) continue;
-      discordant++;
-      if (c === "accept") acceptSide += s.realized;
-      if (p === "accept") acceptSide -= s.realized;
-      if (c === "reject") rejectSide -= s.realized;
-      if (p === "reject") rejectSide += s.realized;
+  // Every ordered pair the ladder can reach (a step is judged against the last step that passed), each discordant
+  // swap scored ONCE: +realized when the candidate rates the swap higher (accept over consider/reject, consider over
+  // reject), −realized when lower. `acceptSide` holds the swaps the candidate rates higher, `rejectSide` the rest.
+  const score = (v: ReturnType<typeof verdict>) => (v === "accept" ? 1 : v === "reject" ? -1 : 0);
+  for (const cand of have) {
+    for (const prev of have) {
+      if (cand === prev) continue;
+      let acceptSide = 0;
+      let rejectSide = 0;
+      let discordant = 0;
+      for (const s of swaps) {
+        const d = score(verdict(s.pred[cand]!)) - score(verdict(s.pred[prev]!));
+        if (d === 0) continue;
+        discordant++;
+        if (d > 0) acceptSide += s.realized;
+        else rejectSide -= s.realized;
+      }
+      out.M3[`${cand}|${prev}`] = { payoff: acceptSide + rejectSide, acceptSide, rejectSide, discordant, n: swaps.length };
     }
-    out.M3[`${cand}|${prev}`] = { payoff: acceptSide + rejectSide, acceptSide, rejectSide, discordant, n: swaps.length };
   }
   const m6 = blocks.flatMap((b) => b.m6);
   if (m6.length) {
@@ -711,6 +715,8 @@ export function evaluateGate(pooled: MetricSet, perSeason: Record<string, Metric
     const note = step === "V1" ? "V1 also needs A1 (the hazard's own gate, backtest:availability)." : step === "V3" ? "V3 also needs A10 and the share inside [0.15, 0.45]." : undefined;
     steps.push({ step, against: last, G1: { pass: g1, bySeason: G1by }, G2: { pass: g2, pooled: payoff, bySeason: G2by }, G3: { pass: g3, spearman: sp, bias }, tie, pass, note });
     if (pass) last = step;
+    // Pre-registered: "If V1 fails, nothing ships." The later steps are still reported, but judged as study rows only.
+    else if (step === "V1") last = undefined;
   }
   return steps;
 }
@@ -745,7 +751,8 @@ export function runRosterStudy(data: Loaded, opts: RosterStudyOptions): RosterSt
     // The hazard and the handcuff share (study A-i) are fitted on the same training seasons; V3 takes the fitted RB share.
     const fit = fitForLive(data, train, S - 1, { hazard: opts.hazard ?? true });
     const fittedShare = fit.handcuff?.RB?.share;
-    if (fittedShare !== undefined && opts.handcuffShare === undefined) opts = { ...opts, handcuffShare: fittedShare };
+    // Each test season's blocks use that season's own fitted share (the caller's value, when given, wins); `opts` is never mutated.
+    const seasonOpts: RosterStudyOptions = { ...opts, handcuffShare: opts.handcuffShare ?? fittedShare };
     fitVersions[String(S)] = `${fit.version} (train ${train.join(",")}${fittedShare !== undefined ? `, RB handcuff share ${fittedShare.toFixed(3)}` : ""})`;
     if ((fit.persistence as { hazard?: unknown }).hazard) hazardPresent = true;
     log(`season ${S}: fit on ${train.join(",")}${(fit.persistence as { hazard?: unknown }).hazard ? " with hazard" : " (no hazard block)"}`);
@@ -754,7 +761,7 @@ export function runRosterStudy(data: Loaded, opts: RosterStudyOptions): RosterSt
         notes.push(`${S} w${W0} skipped: no consensus page for week ${W0} or ${W0 - 1}.`);
         continue;
       }
-      const b = runBlock(data, S, W0, fit, { ...opts, log });
+      const b = runBlock(data, S, W0, fit, { ...seasonOpts, log });
       log(`block ${S} w${W0}: pool ${b.poolSize}, ${b.rosters.length} rosters, ${b.swaps.length} swap sides, ${b.seconds.toFixed(1)}s`);
       blocks.push(b);
       if (oneValuation200Ms === undefined && b.rosters.length) {

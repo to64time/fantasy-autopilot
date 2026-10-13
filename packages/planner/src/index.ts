@@ -352,13 +352,16 @@ export function restOfSeason(input: PlanInput, opts: RestOfSeasonOptions = {}): 
     const team = p.team ?? input.index.get(p.id)?.team;
     if (!mine || !team) return undefined;
     let best: { id: string; ecr: number } | undefined;
+    let betterRanked = 0;
     for (const [id, r] of fc.ecrById) {
       if (id === p.id || r.position !== "RB" || r.ecr >= mine.ecr) continue;
       const t = r.team ?? rostered.get(id)?.team ?? input.index.get(id)?.team;
       if (t !== team) continue;
+      betterRanked++;
       if (!best || r.ecr < best.ecr) best = { id, ecr: r.ecr };
     }
-    if (!best) return undefined;
+    // Only the team's second-ranked back is a handcuff (the share was fitted on #1/#2 pairs); a third back carries none.
+    if (!best || betterRanked !== 1) return undefined;
     const onRoster = rostered.get(best.id);
     const lead = { id: best.id, name: onRoster?.name ?? input.index.get(best.id)?.name ?? best.id, position: "RB" as const, team, status: onRoster?.status };
     const thisWeek = fc.forecastFor(lead, first);

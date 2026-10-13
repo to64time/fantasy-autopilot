@@ -793,6 +793,14 @@ valuable-player guardrail keeps its gross rule unless Kyle says otherwise (below
 w > week and status ""; `tradeContext` hands per-week meanIfPlays / pPlay / lead to `gradeTrade`, which values both
 sides by the simulation; `proposeTrades` screens on the expectation and simulates the top 50 (ATMFL's two-stage idea);
 the trade-ideas snapshot carries the sim inputs and the seed so the Vercel page grades identically with no live data.
+Clarifications written after the harness review and before the run (Oct 13, 2026, no result seen): M3 scores each
+discordant swap once, +realized when the candidate rates the swap higher (accept over consider or reject, consider over
+reject) and −realized when lower, so an accept-to-reject flip counts once, not twice; M6 compares an independent
+200- or 500-draw valuation (its own random stream) with the 1,000-draw reference, not the first draws of the same
+stream; the "second-ranked RB" stratum and the live handcuff link mean exactly the team's second-best RB on the page
+(a third back carries no lead); each test season's V3 uses that season's own fitted share; the gate code enforces "if
+V1 fails, nothing ships" (later steps are reported as study rows only). A first full run was started before these fixes
+and stopped unread; no number from it was kept.
 Questions for Kyle (asked after the result): the playoff weeks' weight (keep P(playing) / ATMFL's ×3 / a title-leverage
 study from `playoffOdds`); whether the guardrail should move to marginal value (a handcuff to my own lead becomes
 protected); the verdict band (+1.5 / −2 was set on expectations; the study prints the realized-gain curve by predicted
@@ -1207,8 +1215,9 @@ nothing proves those numbers never moved before kickoff, so they are provenance 
 kickoff rule is waived for them; week 5 was scraped Saturday Oct 10 before kickoff (`atmfl-pretime`, the Thursday
 players left out, the Monday BUF-LA game not yet in the box scores and left out). FantasyPros' r2p_pts exists only for
 week 5 (the committed fixture) and is unmapped there (its own scoring scale), so its MAE is not comparable yet. Players
-Yahoo marks Out project 0 on both sides (n = 12-21 a week) and score 0: they count as rostered player-weeks, as the rule
-says, and flatter both sources equally. Nothing here counts toward Y1-Y6; the live log starts with the first
+Yahoo marks Out project 0 on both sides (n = 12-21 a week) and score 0 in weeks 4 and 5; in the retro weeks 1 and 2
+some "Out" players scored (the status is post-game, the retro artefact above): they count as rostered player-weeks, as
+the rule says, and flatter both sources equally. Nothing here counts toward Y1-Y6; the live log starts with the first
 `plan-and-alert` run after a Yahoo page import.
 
 | week | provenance | scored | Yahoo cov. | MAE ours | MAE Yahoo | MAE FP | MAE blend | bias ours | bias Yahoo | ρ ours | ρ Yahoo | bench left ours | Yahoo | blend |
