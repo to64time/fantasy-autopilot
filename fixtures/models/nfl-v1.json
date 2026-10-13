@@ -1352,5 +1352,19 @@
    "def_2pt_ret": 0.003676470588235294,
    "def_pts_allowed": 23.012867647058822
   }
+ },
+ "breakouts": {
+  "version": "breakouts-v1",
+  "priorWeeks": 3,
+  "minPriorGames": 2,
+  "target": null,
+  "carry": null,
+  "snap": null,
+  "expectedTd": null,
+  "minLooks": 3,
+  "minExpectedTd": 0.4,
+  "minSnapShare": 0.35,
+  "persistenceWeeks": 1,
+  "transfer": null
  }
 }

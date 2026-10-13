@@ -15,6 +15,7 @@
     "backtest": "tsx tools/backtest.ts",
     "backtest:injuries": "tsx tools/backtest-injuries.ts",
     "backtest:ir": "tsx tools/backtest-ir.ts",
+    "backtest:breakouts": "tsx tools/backtest-breakouts.ts",
     "model:fit": "tsx tools/fit-model.ts",
     "plan:week": "tsx tools/plan-week.ts",
     "trade": "tsx tools/trade.ts",

@@ -4,8 +4,8 @@
  */
 import type { StatLine } from "@fa/core";
 import { type CsvRow, defensiveFumbleReturnTds, playerWeekStats, teamDefenseStats } from "@fa/data-nflverse";
-import { type FantasyPosition, type NflTeam, normalizePosition, normalizeTeam } from "@fa/players";
-import { type ExpectedPointsRow, type Game } from "@fa/ingest";
+import { type FantasyPosition, type NflTeam, normalizeName, normalizePosition, normalizeTeam } from "@fa/players";
+import { type ExpectedPointsRow, type Game, type SnapRow } from "@fa/ingest";
 
 export interface PlayerWeekFact {
   season: number;
@@ -19,6 +19,8 @@ export interface PlayerWeekFact {
   /** True when the player appeared in the box score (offense: any attempt/target/snap; K: any kick; DEF: team played). */
   played: boolean;
   offenseSnaps?: number;
+  /** Share of the team's offensive snaps (nflverse snap counts, joined by name + team + position); absent when unknown or ambiguous. */
+  snapShare?: number;
 }
 
 const OFFENSE = new Set(["QB", "RB", "WR", "TE", "K"]);
@@ -113,3 +115,28 @@ export function expectedUsageFacts(rows: readonly ExpectedPointsRow[], actual: r
   return out;
 }
 
+/**
+ * Attach nflverse snap counts to the box-score facts (`snapShare`, `offenseSnaps`). The snap file carries
+ * PFR ids, not gsis ids, so rows are joined by normalised name + team + fantasy position within the week;
+ * a key that matches more than one snap row or more than one fact sets nothing (ambiguous names are never
+ * guessed). Returns new fact objects; the input is left as it is.
+ */
+export function attachSnaps(facts: readonly PlayerWeekFact[], snapRows: readonly SnapRow[]): PlayerWeekFact[] {
+  const snaps = new Map<string, SnapRow | null>();
+  for (const r of snapRows) {
+    const position = normalizePosition(r.position);
+    const team = normalizeTeam(r.team);
+    if (!position || !team) continue;
+    const key = `${r.season}|${r.week}|${normalizeName(r.name)}|${team}|${position}`;
+    snaps.set(key, snaps.has(key) ? null : r);
+  }
+  const factKeys = new Map<string, number>();
+  const keyOf = (f: PlayerWeekFact) => `${f.season}|${f.week}|${normalizeName(f.name)}|${f.team}|${f.position}`;
+  for (const f of facts) factKeys.set(keyOf(f), (factKeys.get(keyOf(f)) ?? 0) + 1);
+  return facts.map((f) => {
+    const key = keyOf(f);
+    const r = snaps.get(key);
+    if (!r || factKeys.get(key) !== 1) return { ...f };
+    return { ...f, offenseSnaps: r.offenseSnaps, snapShare: r.offensePct };
+  });
+}

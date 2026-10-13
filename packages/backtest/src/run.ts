@@ -443,3 +443,38 @@ export function fitForLive(data: Loaded, trainSeasons: number[], priorSeason: nu
     priors: positionPriors(priorData.facts),
   };
 }
+
+/** One ranked player-week's forecast from the shipped model, for studies that take the forecast as an input (item D). */
+export interface CurrentModelRow {
+  week: number;
+  id: string;
+  position: FantasyPosition;
+  rank: number;
+  mean: number;
+  actual: number;
+  played: boolean;
+}
+
+/**
+ * The shipped model's (`CURRENT_MODEL`, M3) forecast for every ranked player-week of `season`, fitted on
+ * the seasons before it exactly as `runBacktest` does (priors, play rates and rank curves on all earlier
+ * seasons; calibration on the most recent one with the earlier ones as its priors). Appended for the
+ * breakout study; `forecastSeason` itself is untouched.
+ */
+export function currentModelRows(data: Loaded, season: number): CurrentModelRow[] {
+  const train = [...data.seasons.values()].filter((s) => s.season < season);
+  if (train.length === 0) throw new Error(`No training seasons before ${season}`);
+  const test = data.seasons.get(season);
+  if (!test) throw new Error(`Season ${season} is not loaded`);
+  const m = MODELS.find((x) => x.name === CURRENT_MODEL)!;
+  const priors = positionPriors(train.flatMap((s) => s.facts));
+  const playRates = fitPlayRates(train.flatMap((s) => playSamples(s)));
+  const curves = fitRankCurves(train.flatMap((s) => rankSamples(s, data)));
+  const calSeason = train[train.length - 1]!;
+  const prevTrain = train.filter((s) => s.season < calSeason.season);
+  const priorsCal = prevTrain.length ? positionPriors(prevTrain.flatMap((s) => s.facts)) : priors;
+  const uncal: Fitted = { curves, calibration: identityCal(), params: m.params, rankConditional: false };
+  const raws = forecastSeason(data, calSeason, prevTrain, priorsCal, uncal, m, playRates).filter((x) => x.played);
+  const fit: Fitted = { curves, calibration: fitCalibration(raws.map((x) => ({ position: x.position, projected: x.rawIfPlays, actual: x.actual }))), params: m.params, rankConditional: false };
+  return forecastSeason(data, test, train, priors, fit, m, playRates).map((r) => ({ week: r.week, id: r.id, position: r.position, rank: r.rank, mean: r.mean, actual: r.actual, played: r.played }));
+}

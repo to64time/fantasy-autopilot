@@ -1,6 +1,7 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import { actions, exceptions, leagues, snapshots } from "@fa/db";
 import { db } from "@/lib/db";
+import { RoleChanges, latestBreakouts } from "@/lib/breakouts";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,7 @@ export default async function Home() {
   const open = await d.select().from(exceptions).where(eq(exceptions.status, "open")).orderBy(desc(exceptions.createdAt)).limit(10);
   const lastPlan = await d.select().from(snapshots).where(eq(snapshots.kind, "plan")).orderBy(desc(snapshots.fetchedAt)).limit(1);
   const plan = lastPlan[0]?.payload as { winProbability?: number; myTotal?: { mean: number; p10: number; p90: number }; periodKey?: string } | undefined;
+  const breakouts = await latestBreakouts();
   return (
     <div style={{ display: "grid", gap: 20 }}>
       <h1>Home</h1>
@@ -22,6 +24,7 @@ export default async function Home() {
         <h2>Latest plan {plan?.periodKey ? `(${plan.periodKey})` : ""}</h2>
         {plan?.myTotal ? <p>Projected {plan.myTotal.mean.toFixed(1)} ({plan.myTotal.p10.toFixed(0)}–{plan.myTotal.p90.toFixed(0)}){plan.winProbability !== undefined ? ` · win ${(100 * plan.winProbability).toFixed(0)}%` : ""}</p> : <p>No plan recorded yet.</p>}
       </section>
+      <RoleChanges snap={breakouts} />
       <section>
         <h2>Awaiting you ({awaiting.length})</h2>
         {awaiting.length === 0 ? <p>Nothing waiting.</p> : <ul>{awaiting.map((a) => <li key={a.id}>{a.type} · {a.status} · {(a.explanation as { summary?: string } | null)?.summary ?? ""}</li>)}</ul>}

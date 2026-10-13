@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { loadAll, fitForLive } from "@fa/backtest";
+import { SHIPPED_BREAKOUTS } from "@fa/planner";
 
 const { values } = parseArgs({
   options: {
@@ -20,7 +21,8 @@ const { values } = parseArgs({
 const train = values.train!.split(",").map(Number);
 const priors = Number(values.priors);
 const data = loadAll(values.raw!, [...new Set([...train, priors])].sort(), process.cwd());
-const fitted = fitForLive(data, train, priors);
+// The breakout-alert thresholds ride along as versioned data (item D); they are never a forecast input.
+const fitted = { ...fitForLive(data, train, priors), breakouts: SHIPPED_BREAKOUTS };
 mkdirSync(dirname(values.out!), { recursive: true });
 writeFileSync(values.out!, `${JSON.stringify(fitted, null, 1)}\n`);
 console.log(`wrote ${values.out}: rank curves + calibration from ${train.join(",")}, priors from ${priors}`);
@@ -29,3 +31,4 @@ for (const pos of ["QB", "RB", "WR", "TE", "K", "DEF"] as const) {
   console.log(`  ${pos}: rank1 ${fitted.curves[pos].points[0]!.toFixed(1)} rank12 ${fitted.curves[pos].points[11]!.toFixed(1)} | cal a ${c.a.toFixed(2)} b ${c.b.toFixed(2)} sd ${c.sdC.toFixed(2)}+${c.sdD.toFixed(2)}m (n=${c.n})`);
 }
 console.log("  play rates", JSON.stringify(fitted.playRates));
+console.log("  breakouts", JSON.stringify(fitted.breakouts));

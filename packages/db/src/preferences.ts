@@ -14,6 +14,8 @@ export interface LeaguePreferences {
   pendingTrades?: TradeNote[];
   valuableMargin?: number;
   stashMargin?: number;
+  /** Breakout alerts: how many the plan shows (default 6) and whether other managers' players are included (default false). */
+  breakouts?: { limit?: number; includeOtherTeams?: boolean };
 }
 
 export interface ResolvedPreferences {
@@ -24,6 +26,7 @@ export interface ResolvedPreferences {
   pendingTrades: TradeNote[];
   valuableMargin?: number;
   stashMargin?: number;
+  breakouts?: { limit?: number; includeOtherTeams?: boolean };
   /** Protected names that did not resolve to exactly one player: nothing is guessed, the caller decides. */
   unresolved: Array<{ name: string; position: string; team?: string }>;
 }
@@ -36,7 +39,7 @@ export function resolvePreferences(
   const out: ResolvedPreferences = {
     protectedPlayerIds: [], protectedPlayers: [], hiddenPickupPositions: [...(prefs.hiddenPickupPositions ?? [])],
     declinedTrades: [...(prefs.declinedTrades ?? [])], pendingTrades: [...(prefs.pendingTrades ?? [])], unresolved: [],
-    valuableMargin: prefs.valuableMargin, stashMargin: prefs.stashMargin,
+    valuableMargin: prefs.valuableMargin, stashMargin: prefs.stashMargin, breakouts: prefs.breakouts,
   };
   for (const p of prefs.protectedPlayers ?? []) {
     const rec = lookup(p);
@@ -64,6 +67,7 @@ export async function applyPreferences(db: Db, leagueId: string, resolved: Resol
     pendingTrades: resolved.pendingTrades,
     valuableMargin: resolved.valuableMargin,
     stashMargin: resolved.stashMargin,
+    breakouts: resolved.breakouts,
   };
   await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
   return next;

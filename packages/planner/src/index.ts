@@ -6,7 +6,7 @@
 import { type ActionType, type Period, periodKey } from "@fa/core";
 import type { ImportedPlayer } from "@fa/connector-manual";
 import { lateScratchSwaps, optimizeLineup, streamingDecision, type Candidate, type ScratchSwap, type StreamDecision, type ValuedPlayer } from "@fa/decisions";
-import { type EcrRow, type GameStatus, type InjuryRow, type TeamGameView, injuriesByPlayer } from "@fa/ingest";
+import { type EcrRow, type GameStatus, type InjuryRow, type SnapRow, type TeamGameView, injuriesByPlayer } from "@fa/ingest";
 import {
   DEFAULT_USAGE, type Distribution, type Fitted, IR_MINIMUM_WEEKS, type InjuryPersistence, type PlayRates, type PlayerWeekFact, type SimPlayer,
   consecutiveMissed, forecastPlayer, lineupTotal, playProbability, playProbabilityAhead, positionPriors, rankPoints, seedFromString, usageProjection, winProbability,
@@ -16,6 +16,7 @@ import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment } from "@fa/r
 import { type PlayoffOdds, describePlayoffs, playoffHorizon, playoffOdds, playoffWeights } from "./playoffs";
 import { type StashIdea, type ValuablePlayer, type ValuedRosterPlayer, playoffStashes, valuablePlayers } from "./valuable";
 import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIncoming, gradeIncomingOffers } from "./trades";
+import { type BreakoutAlert, type BreakoutsFit, describeBreakouts, planBreakouts } from "./breakouts";
 
 export interface LiveFit extends Fitted {
   version: string;
@@ -23,6 +24,8 @@ export interface LiveFit extends Fitted {
   /** P(play k weeks ahead | this week's status), for the rest-of-season forecast; absent in fits before v1.1. */
   persistence?: InjuryPersistence;
   priors: ReturnType<typeof positionPriors>;
+  /** Breakout-alert thresholds (versioned data; absent in fits before the item-D study): alerts only, never a forecast input. */
+  breakouts?: BreakoutsFit;
 }
 
 /** Yahoo roster statuses that mean injured reserve (the nflverse report does not list these players); "-R" = designated for return. */
@@ -55,12 +58,15 @@ export interface PlanInput {
   streamingThreshold?: number;
   draws?: number;
   /** Owner preferences (league settings): protected players are never proposed as drops, hidden positions never get pickup suggestions. */
-  preferences?: { protectedPlayerIds?: readonly string[]; hiddenPickupPositions?: readonly string[]; declinedTrades?: readonly TradeNote[]; pendingTrades?: readonly TradeNote[]; valuableMargin?: number; stashMargin?: number };
+  preferences?: { protectedPlayerIds?: readonly string[]; hiddenPickupPositions?: readonly string[]; declinedTrades?: readonly TradeNote[]; pendingTrades?: readonly TradeNote[]; valuableMargin?: number; stashMargin?: number; breakouts?: { limit?: number; includeOtherTeams?: boolean } };
   /** With a schedule the plan also carries playoff odds; standings come from the latest roster import. */
   schedule?: Record<string, Array<[number, number]>>;
   standings?: Record<string, { wins: number; losses: number; ties: number; pointsFor?: number }>;
   /** Trade offers pending on Yahoo at the latest import (the Yahoo connector reads them off the team page). */
   tradeOffers?: PendingOffer[];
+  /** This season's nflverse snap counts and ffopportunity expected facts, for the breakout alerts only (optional: alerts never block a plan). */
+  snapRows?: SnapRow[];
+  expectedFacts?: PlayerWeekFact[];
 }
 
 export interface PlayerForecast {
@@ -110,6 +116,8 @@ export interface Plan {
   valuable?: ValuablePlayer[];
   /** Free agents worth stashing for the playoff weeks (also present as pickup intents). */
   stashes?: StashIdea[];
+  /** Role-change alerts (usage spikes, vacated volume) for this week, when the fit carries thresholds. Never a move. */
+  breakouts?: BreakoutAlert[];
 }
 
 /** The forecasting machinery a plan is built on, shared with the trade grader. */
@@ -427,10 +435,15 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     notes.push(...graded.notes.filter((n) => !notes.includes(n)));
   }
 
+  // --- item D: breakout alerts (notes only; never an intent) ---
+  const breakouts = planBreakouts(input, ctx, (p) => rosValue(p).value);
+  if (breakouts) notes.push(describeBreakouts(breakouts, { week }));
+  // --- end item D ---
+
   return {
     leagueId: input.leagueId, period, periodKey: periodKey(period), modelVersion: fit.version, seed,
     generatedAt: now.toISOString(), forecasts, lineup, previousLineup, changes,
-    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs, tradeOffers, valuable, stashes,
+    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs, tradeOffers, valuable, stashes, breakouts,
   };
 }
 
@@ -523,3 +536,5 @@ export * from "./trades";
 export * from "./playoffs";
 export * from "./waivers";
 export * from "./valuable";
+export * from "./breakouts";
+export * from "./breakout-grade";
