@@ -3,9 +3,9 @@
  * the locks in force right now, the matchup odds, K/DEF streaming calls and late-scratch swaps.
  * Pure: given the same inputs and seed it returns the same plan, so every alert can be replayed.
  */
-import { type ActionType, type Period, periodKey } from "@fa/core";
+import { type ActionType, type MarketSnapshot, type Period, periodKey } from "@fa/core";
 import type { ImportedPlayer } from "@fa/connector-manual";
-import { lateScratchSwaps, optimizeLineup, streamingDecision, type Candidate, type ScratchSwap, type StreamDecision, type ValuedPlayer } from "@fa/decisions";
+import { lateScratchSwaps, optimizeLineup, streamingDecision, type Candidate, type MarketParams, type ScratchSwap, type StreamDecision, type ValuedPlayer } from "@fa/decisions";
 import { type EcrRow, type GameStatus, type InjuryRow, type SnapRow, type TeamGameView, injuriesByPlayer } from "@fa/ingest";
 import {
   DEFAULT_USAGE, type Distribution, type Fitted, type HandcuffShare, IR_MINIMUM_WEEKS, type InjuryPersistence, type PlayRates, type PlayerWeekFact, type SimPlayer,
@@ -92,6 +92,10 @@ export interface PlanInput {
   /** This season's nflverse snap counts and ffopportunity expected facts, for the breakout alerts only (optional: alerts never block a plan). */
   snapRows?: SnapRow[];
   expectedFacts?: PlayerWeekFact[];
+  /** Yahoo's market (preseason and current ranks) from the latest `market` snapshot: prices proposals (`market.ts`). */
+  market?: MarketSnapshot;
+  /** Pricing parameters (default fixtures/models/market-v1.json = `MARKET_V1`). */
+  marketParams?: MarketParams;
 }
 
 export interface PlayerForecast {
@@ -296,7 +300,8 @@ export interface RestOfSeason {
    * Per player: expected points in each of those weeks (0 on a bye), weighted, and the sum; beside them the
    * unweighted mean when he plays and P(play) per week (0 on a bye), and for a running back his lead (the
    * better-ranked RB of his NFL team on this week's page, whose status this week is "" or Q, with the lead's own
-   * means and P(play)): the inputs of the availability-simulated valuation (`TradePlayer.sim`).
+   * means and P(play)): the inputs of the availability-simulated valuation (`TradePlayer.sim`); availability = the sum
+   * over the healthy expectation (1 when nothing is known), the market's injury discount.
    */
   players: Map<string, RestOfSeasonPlayer>;
   notes: string[];
@@ -307,6 +312,8 @@ export interface RestOfSeasonPlayer {
   position: FantasyPosition;
   weekly: number[];
   total: number;
+  /** The weighted sum over the healthy expectation (1 when nothing is known): the market's injury discount. */
+  availability: number;
   meanIfPlays: number[];
   pPlay: number[];
   lead?: { id: string; meanIfPlays: number[]; pPlay: number[] };
@@ -363,8 +370,10 @@ export function restOfSeason(input: PlanInput, opts: RestOfSeasonOptions = {}): 
     if (players.has(p.id)) return;
     const fcs = weeks.map((w) => fc.forecastFor(p, w));
     const weekly = fcs.map((f, i) => f.expected * weights[i]!);
+    const total = weekly.reduce((a, b) => a + b, 0);
+    const healthy = fcs.reduce((h, f, i) => h + (f.onBye ? 0 : f.meanIfPlays * weights[i]!), 0);
     const lead = leadOf(p);
-    players.set(p.id, { name: p.name, position: p.position, weekly, total: weekly.reduce((a, b) => a + b, 0), meanIfPlays: fcs.map((f) => f.meanIfPlays), pPlay: fcs.map((f) => f.pPlay), ...(lead ? { lead } : {}) });
+    players.set(p.id, { name: p.name, position: p.position, weekly, total, availability: healthy > 0 ? Math.max(0, Math.min(1, total / healthy)) : 1, meanIfPlays: fcs.map((f) => f.meanIfPlays), pPlay: fcs.map((f) => f.pPlay), ...(lead ? { lead } : {}) });
   };
   for (const roster of input.rosters.values()) for (const p of roster) value(p);
   for (const p of opts.extra ?? []) value(p);
@@ -631,3 +640,4 @@ export * from "./counterfactual";
 export * from "./sources";
 export * from "./breakouts";
 export * from "./breakout-grade";
+export * from "./market";

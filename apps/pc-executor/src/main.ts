@@ -5,6 +5,7 @@
  *
  *   pnpm --filter @fa/pc-executor start login            open the window; sign in to Yahoo once
  *   pnpm --filter @fa/pc-executor start read --week 7    import all 12 rosters as a roster-import snapshot
+ *   ... read --week 7 --market-psv market_w7.psv       also store Yahoo's ranks (ATMFL's scripts/yahoo_market.js psv) as a market snapshot
  *   pnpm --filter @fa/pc-executor start run              execute approved (submitted) moves once
  *   pnpm --filter @fa/pc-executor start run --loop 300   ...then every 5 minutes until stopped; in the loop the rosters are
  *                                                        re-imported when the latest import is older than --reimport-hours
@@ -20,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { leagues, openPostgres, raiseException, snapshots } from "@fa/db";
-import { LoginRequiredError, executeSubmitted, importRosters, latestImport, leagueUrl } from "@fa/connector-yahoo";
+import { LoginRequiredError, executeSubmitted, importRosters, latestImport, leagueUrl, parseMarketPsv, resolveMarket, saveMarketSnapshot } from "@fa/connector-yahoo";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { PlaywrightYahooBrowser } from "./playwright-browser";
@@ -41,6 +42,7 @@ const { positionals, values } = parseArgs({
     season: { type: "string", default: process.env.SEASON ?? "2026" },
     teams: { type: "string", default: "12" },
     "reimport-hours": { type: "string", default: "6" },
+    "market-psv": { type: "string" },
   },
 });
 const command = positionals[0] ?? "run";
@@ -116,6 +118,14 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
     if (command === "read") {
       if (!values.week) throw new Error("--week is required for read");
       await readRosters(db, Number(values.week));
+      if (values["market-psv"]) {
+        // Yahoo's market (preseason / current ranks) from the psv ATMFL's browser script writes; the HTML parser waits for a capture.
+        const week = Number(values.week);
+        const market = resolveMarket(parseMarketPsv(readFileSync(values["market-psv"], "utf8")), index, { season, week, fetchedAt: new Date(), source: "yahoo-page" });
+        const id = await saveMarketSnapshot(db, leagueCfg!.id, market);
+        console.log(`market: ${market.rows.length} players ranked -> snapshot ${id}; ${market.unresolved.length} unresolved`);
+        for (const u of market.unresolved) console.error(`  market: ${u.name} (${u.owner}): ${u.reason}`);
+      }
     } else {
       if (opts.loop) await reimportIfStale(db);
       const report = await executeSubmitted(db, browser, { leagueId: leagueCfg!.id, ref, season, ruleset, index });

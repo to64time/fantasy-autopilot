@@ -1,9 +1,10 @@
 /**
  * Trade grading from local files (same inputs as plan:week). Nothing is sent anywhere.
  *   pnpm trade grade --week 6 --team 3 --give "Jacoby Brissett" --get "Some Receiver"
- *   pnpm trade ideas --week 6 [--limit 10] [--through 17]
+ *   pnpm trade ideas --week 6 [--limit 10] [--through 17] [--market fixtures/hypeseason/yahoo/market-w05.psv]
  *   pnpm trade ros --week 6 [--team 3]          (rest-of-season values for a roster, mine by default)
- * Names are matched on the imported rosters (case-insensitive) or given as canonical ids.
+ * Names are matched on the imported rosters (case-insensitive) or given as canonical ids. With --market
+ * (ATMFL's psv of Yahoo's ranks) the ideas carry market values, P(accept) and tags and are ordered by gain × P(accept).
  */
 import { parseArgs } from "node:util";
 import { describeOffer, gradeOffer, playoffOdds, restOfSeason, tradeIdeas } from "@fa/planner";
@@ -24,13 +25,14 @@ const { values, positionals } = parseArgs({
     through: { type: "string" },
     limit: { type: "string", default: "10" },
     json: { type: "boolean", default: false },
+    market: { type: "string" },
     "no-playoffs": { type: "boolean", default: false },
   },
 });
 const cmd = positionals[0];
 const week = Number(values.week);
 if (!week || (cmd !== "grade" && cmd !== "ideas" && cmd !== "ros")) throw new Error("usage: pnpm trade grade|ideas|ros --week N ...");
-const input = localPlanInput({ season: Number(values.season), week, roster: values.roster!, raw: values.raw!, team: Number(values.me), now: values.now ? new Date(values.now) : undefined });
+const input = localPlanInput({ season: Number(values.season), week, roster: values.roster!, raw: values.raw!, team: Number(values.me), now: values.now ? new Date(values.now) : undefined, market: values.market });
 const throughWeek = values.through ? Number(values.through) : undefined;
 // Playoff weeks weighted by my chance of playing them (needs the league schedule); --through or --no-playoffs turns it off.
 const playoffs = !values["no-playoffs"] && !throughWeek && input.schedule && Object.keys(input.schedule).length ? playoffOdds(input, { schedule: input.schedule, standings: input.standings, draws: 3000 }) : undefined;
@@ -62,7 +64,7 @@ if (cmd === "grade") {
   if (values.json) console.log(JSON.stringify(r, null, 1));
   else {
     console.log(`Trade ideas, weeks ${r.weeks[0]}-${r.weeks[r.weeks.length - 1]} (one-for-one, helps me by 1.5+/week, does not hurt them):`);
-    for (const i of r.ideas) console.log(`  team ${i.team}: give ${i.giveNames.join(", ")} for ${i.getNames.join(", ")}  me ${i.grade.mine.perWeek >= 0 ? "+" : ""}${i.grade.mine.perWeek.toFixed(1)}/wk, them ${i.grade.theirs.perWeek >= 0 ? "+" : ""}${i.grade.theirs.perWeek.toFixed(1)}/wk`);
+    for (const i of r.ideas) console.log(`  team ${i.team}: give ${i.giveNames.join(", ")} for ${i.getNames.join(", ")}  me ${i.grade.mine.perWeek >= 0 ? "+" : ""}${i.grade.mine.perWeek.toFixed(1)}/wk, them ${i.grade.theirs.perWeek >= 0 ? "+" : ""}${i.grade.theirs.perWeek.toFixed(1)}/wk${i.acceptance ? `  market ${i.acceptance.marketGive.toFixed(1)} for ${i.acceptance.marketGet.toFixed(1)}, P(accept) ${(100 * i.acceptance.pAccept).toFixed(0)}%, ev ${i.acceptance.ev.toFixed(2)}${i.tags?.length ? ` [${i.tags.join(", ")}]` : ""}` : ""}`);
     if (!r.ideas.length) console.log("  none clear the bar");
     for (const n of r.notes) console.log(`  ${n}`);
   }

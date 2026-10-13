@@ -97,7 +97,7 @@ describe("planInputAt", () => {
     const curve = lastSeasonCurve(data.seasons.get(2022)!);
     expect(curve.byPosition.RB![0]).toBe(1); // everyone played every game in the synthetic season
     const weeks = [6, 7, 8, 9];
-    const base = new Map([["x", { name: "x", position: "RB" as const, weekly: [1, 1, 1, 1], total: 4, meanIfPlays: [10, 10, 10, 10], pPlay: [0.99, 0, 0.99, 0.99] }]]);
+    const base = new Map([["x", { name: "x", position: "RB" as const, weekly: [1, 1, 1, 1], total: 4, availability: 1, meanIfPlays: [10, 10, 10, 10], pPlay: [0.99, 0, 0.99, 0.99] }]]);
     const q = atmflTable(base, () => ({ reported: "Q", onIr: false, position: "RB" }), curve, weeks).get("x")!;
     expect(q.pPlay).toEqual([0.85, 0, 1, 1]);
     const o = atmflTable(base, () => ({ reported: "O", onIr: false, position: "RB" }), curve, weeks).get("x")!;

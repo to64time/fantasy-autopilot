@@ -1,0 +1,19 @@
+{
+  "version": "market-v1",
+  "note": "Pre-registered in docs/MODEL.md item B (Oct 13 2026) before any run; the P(accept) prior only orders ideas until it is refit from logged outcomes (B5-B7). Availability floor and the unranked factor follow ATMFL's convention.",
+  "wCurMax": 0.7,
+  "wCurWeeksToMax": 6,
+  "availabilityFloor": 0.8,
+  "unrankedFactor": 0.8,
+  "accept": {
+    "intercept": 0.25,
+    "perMarketPoint": 0.125,
+    "perLineupPointPerWeek": 0.5
+  },
+  "vetoBand": 0.35,
+  "parityBand": 0.15,
+  "positional": {
+    "spots": { "QB": 4, "RB": 8, "WR": 8, "TE": 4 },
+    "valueMargin": 8
+  }
+}

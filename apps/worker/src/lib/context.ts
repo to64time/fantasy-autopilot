@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { and, desc, eq, lt } from "drizzle-orm";
 import { type Db, leagues, snapshots } from "@fa/db";
 import { type EcrRow, SOURCES, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseSnapCounts, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
-import { sha256Hex } from "@fa/core";
+import { type MarketSnapshot, sha256Hex } from "@fa/core";
 import { type PlayerWeekFact, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
@@ -62,6 +62,13 @@ export async function latestTradeOffers(db: Db, leagueId: string): Promise<PlanI
   const rows = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
   const offers = (rows[0]?.payload as { tradeOffers?: PlanInput["tradeOffers"] } | undefined)?.tradeOffers;
   return offers?.length ? offers : undefined;
+}
+
+/** Yahoo's market (preseason / current ranks) from the latest `market` snapshot this season, when the executor stored one. */
+export async function latestMarket(db: Db, leagueId: string, season: number): Promise<MarketSnapshot | undefined> {
+  const rows = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "market"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  const market = rows[0]?.payload as MarketSnapshot | undefined;
+  return market && market.season === season && market.rows?.length ? market : undefined;
 }
 
 /** Records from the latest Yahoo page import (each team page shows its own record), when present. */
@@ -163,6 +170,7 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     schedule: cfg.schedule,
     standings: await latestStandings(db, cfg.id),
     tradeOffers: await latestTradeOffers(db, cfg.id),
+    market: await latestMarket(db, cfg.id, season),
     myTeam: cfg.myTeam,
     opponentTeam,
     factsThisSeason,

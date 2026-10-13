@@ -8,6 +8,7 @@
 import { type RosterPlayer, type Ruleset, rosterCapacity } from "@fa/rules";
 import { optimizeLineup } from "./lineup";
 import { type RosterSimPlayer, type RosterValueOptions, rosterValue } from "./rosterValue";
+import { assessMarket, type MarketTag, type MarketView, pAccept } from "./market";
 
 export interface TradePlayer extends RosterPlayer {
   name: string;
@@ -182,12 +183,26 @@ export function gradeTrade(rs: Ruleset, mine: readonly TradePlayer[], theirs: re
   return { weeks, mine: my, theirs: their, issues, verdict, reason };
 }
 
+export interface TradeAcceptance {
+  /** The pre-registered prior's P(the other side accepts); orders ideas, never removes one. */
+  pAccept: number;
+  /** Market value the other side gains (what I give minus what I get). */
+  theirMarketDelta: number;
+  marketGive: number;
+  marketGet: number;
+  /** My gain per week × P(accept): the ordering when a market is given. */
+  ev: number;
+}
+
 export interface TradeIdea {
   team: number;
   offer: TradeOffer;
   giveNames: string[];
   getNames: string[];
   grade: TradeGrade;
+  /** Only when a market view was given (`proposeTrades` opts.market). */
+  acceptance?: TradeAcceptance;
+  tags?: MarketTag[];
 }
 
 /** How many expectation-screened ideas the simulated valuation re-grades (ATMFL's two-stage idea). */
@@ -198,9 +213,26 @@ export const SIMULATED_SCREEN = 50;
  * side (so they might say yes and the league might pass it), best first. Protected players are
  * never offered. Under the simulated valuation the swaps are screened on the expectation (a loose
  * bar: half the threshold, so a depth gain the expectation cannot see still gets through) and the
- * top `SIMULATED_SCREEN` are re-graded by the simulation, which decides.
+ * top `SIMULATED_SCREEN` are re-graded by the simulation, which decides. With `market` (Yahoo's ranks
+ * on our value curve), an idea where the other side loses more than the veto band of market value is
+ * dropped (the league votes), one inside the parity band is tagged, buy-low / sell-high are tagged, and
+ * the ideas are ordered by my gain × P(accept); without it the output is exactly what it was before.
  */
-export function proposeTrades(rs: Ruleset, mine: readonly TradePlayer[], others: ReadonlyMap<number, readonly TradePlayer[]>, opts: TradeOptions & ValuationOptions & { limit?: number; minTheirPerWeek?: number } = {}): TradeIdea[] {
+export function proposeTrades(rs: Ruleset, mine: readonly TradePlayer[], others: ReadonlyMap<number, readonly TradePlayer[]>, opts: TradeOptions & ValuationOptions & { limit?: number; minTheirPerWeek?: number; market?: MarketView } = {}): TradeIdea[] {
+  const market = opts.market;
+  /** Market assessment and P(accept) on a graded idea; false when the market says the league would veto it. */
+  const priced = (idea: TradeIdea): boolean => {
+    if (!market) return true;
+    const m = assessMarket(market, idea.offer.give, idea.offer.get);
+    if (m.tags.includes("veto-risk")) return false;
+    const p = pAccept(market.params, m.theirMarketDelta, idea.grade.theirs.perWeek);
+    idea.acceptance = { pAccept: p, theirMarketDelta: m.theirMarketDelta, marketGive: m.marketGive, marketGet: m.marketGet, ev: idea.grade.mine.perWeek * p };
+    idea.tags = m.tags;
+    return true;
+  };
+  const order = (list: TradeIdea[]) => market
+    ? list.sort((a, b) => b.acceptance!.ev - a.acceptance!.ev || b.grade.mine.perWeek + b.grade.theirs.perWeek - (a.grade.mine.perWeek + a.grade.theirs.perWeek))
+    : list.sort((a, b) => b.grade.mine.perWeek + b.grade.theirs.perWeek - (a.grade.mine.perWeek + a.grade.theirs.perWeek));
   const minTheirs = opts.minTheirPerWeek ?? 0;
   const acceptAt = opts.acceptPerWeek ?? 1.5;
   const simulated = opts.valuation === "simulated" && (opts.draws ?? 0) > 0;
@@ -220,11 +252,13 @@ export function proposeTrades(rs: Ruleset, mine: readonly TradePlayer[], others:
         if (g.positions[0] === t.positions[0] && Math.abs(sum(g.weekly) - sum(t.weekly)) < 1e-9) continue;
         const grade = gradeTrade(rs, mine, theirs, { give: [g.id], get: [t.id] }, { ...expected, baselines: { mine: myBase, theirs: theirBase } });
         if (grade.mine.perWeek < screenAt || grade.theirs.perWeek < screenTheirs || grade.issues.length) continue;
-        ideas.push({ team, offer: { give: [g.id], get: [t.id] }, giveNames: [g.name], getNames: [t.name], grade });
+        const idea: TradeIdea = { team, offer: { give: [g.id], get: [t.id] }, giveNames: [g.name], getNames: [t.name], grade };
+        if (!priced(idea)) continue;
+        ideas.push(idea);
       }
     }
   }
-  ideas.sort((a, b) => b.grade.mine.perWeek + b.grade.theirs.perWeek - (a.grade.mine.perWeek + a.grade.theirs.perWeek));
+  order(ideas);
   if (!simulated) return ideas.slice(0, opts.limit ?? 10);
   const valuation = valuationOf(opts);
   const myBaseSim = seasonValue(rs, mine, horizon(mine, []), valuation);
@@ -235,9 +269,11 @@ export function proposeTrades(rs: Ruleset, mine: readonly TradePlayer[], others:
     if (!theirBaseSim.has(idea.team)) theirBaseSim.set(idea.team, seasonValue(rs, theirs, horizon(mine, theirs), valuation));
     const grade = gradeTrade(rs, mine, theirs, idea.offer, { ...opts, baselines: { mine: myBaseSim, theirs: theirBaseSim.get(idea.team)! } });
     if (grade.mine.perWeek < acceptAt || grade.theirs.perWeek < minTheirs || grade.issues.length) continue;
-    regraded.push({ ...idea, grade });
+    const re: TradeIdea = { ...idea, grade };
+    if (!priced(re)) continue;
+    regraded.push(re);
   }
-  regraded.sort((a, b) => b.grade.mine.perWeek + b.grade.theirs.perWeek - (a.grade.mine.perWeek + a.grade.theirs.perWeek));
+  order(regraded);
   return regraded.slice(0, opts.limit ?? 10);
 }
 
