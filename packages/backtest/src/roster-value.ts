@@ -57,6 +57,8 @@ export interface RosterStudyOptions {
   m6Deals?: number;
   /** Handcuff share for V3 (the A4 fit when it exists; default the 0.20 prior). */
   handcuffShare?: number;
+  /** Fit the healthy-player hazard and the handcuff share on the training seasons (default true; false = V0-only fits). */
+  hazard?: boolean;
   log?: (s: string) => void;
 }
 
@@ -740,8 +742,11 @@ export function runRosterStudy(data: Loaded, opts: RosterStudyOptions): RosterSt
   for (const S of opts.testSeasons) {
     const train = [...data.seasons.keys()].filter((y) => y >= opts.trainFrom && y < S).sort();
     if (!train.length) throw new Error(`no training seasons before ${S} from ${opts.trainFrom}`);
-    const fit = fitForLive(data, train, S - 1);
-    fitVersions[String(S)] = `${fit.version} (train ${train.join(",")})`;
+    // The hazard and the handcuff share (study A-i) are fitted on the same training seasons; V3 takes the fitted RB share.
+    const fit = fitForLive(data, train, S - 1, { hazard: opts.hazard ?? true });
+    const fittedShare = fit.handcuff?.RB?.share;
+    if (fittedShare !== undefined && opts.handcuffShare === undefined) opts = { ...opts, handcuffShare: fittedShare };
+    fitVersions[String(S)] = `${fit.version} (train ${train.join(",")}${fittedShare !== undefined ? `, RB handcuff share ${fittedShare.toFixed(3)}` : ""})`;
     if ((fit.persistence as { hazard?: unknown }).hazard) hazardPresent = true;
     log(`season ${S}: fit on ${train.join(",")}${(fit.persistence as { hazard?: unknown }).hazard ? " with hazard" : " (no hazard block)"}`);
     for (const W0 of opts.origins) {
