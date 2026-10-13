@@ -7,6 +7,7 @@ export * from "./rosters";
 export * from "./usage";
 export * from "./fantasypros";
 export * from "./sleeper";
+export * from "./espn";
 export * from "./odds";
 export * from "./snapshot";
 export * from "./freshness";

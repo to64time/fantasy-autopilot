@@ -4,6 +4,47 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2n — Tuesday Oct 13, 2026 — ATMFL model deep dive; ESPN second-source study (gate failed, code kept)
+- Cloud session on branch `claude/jolly-galileo-igjwmz`, fast-forwarded onto `claude/adoring-faraday-l67y0q` (sessions
+  2j-2m; `main` still lacks everything since 2i, no PR opened). Kyle: "do a deep dive on github.com/to64time/ATMFL and
+  see what model it runs to make our model better". The repo could be attached this time (`add_repo`) and was cloned to
+  `/home/user/atmfl` and read in full.
+- **Write-up: `docs/ATMFL-MODEL-REVIEW.md`**: what ATMFL runs (Sleeper+ESPN stat-line mean, calibrated, QB Vegas/usage
+  term, in-season level term, availability Monte Carlo with common random numbers for roster value, ×3 playoff weeks,
+  30% RB handcuff transfer, correlation-aware win-probability swaps, Yahoo-rank market value and a P(accept) heuristic,
+  Tuesday scorecard with counterfactuals), what it tested and rejected (hot hand, TD model, empirical shapes, CBS,
+  non-QB Vegas/usage), a layer-by-layer comparison with ours, and the take-list in order: A availability-simulated
+  rest-of-season value (needs its own evaluation design), B market value from Yahoo ranks for proposals, C
+  counterfactual grading in `grade-week`, D breakout alerts, E Yahoo's projection scored live by the grader, F the
+  in-season level term, G second projection sources on point-in-time 2026 lines.
+- **Study (pre-registered in `docs/MODEL.md` → "ESPN weekly projections as a second source", hypotheses committed
+  before the run)**: ATMFL committed ESPN's weekly projections for 2024, 2025 and 2026 w1-17 (`data/sources/`), so the
+  "second projection source" question (round 2 item 1, blocked on Sleeper) could be answered offline. Rank+ESPN as the
+  consensus part of M3 (S3) on the 2025 holdout: a tie on regret (−0.04 vs M3, [−0.60, +0.49]), RMSE better at every
+  position but by ≥ 0.03 only at QB → **gate failed, nothing ships, v1.2 unchanged**. ESPN alone beats the calibrated
+  rank on 2025 (E1) and the two-source gain is the same +0.02..+0.13 RMSE ATMFL measured for Sleeper+ESPN (E2). On
+  2026 weeks 1-5 the ESPN variants are worse. Caveat recorded: the 2024-25 ESPN files were fetched in Sep 2026, so
+  their point-in-time status is unverified (an upper bound). Reports: `docs/backtest/espn-2025.json`, `espn-2026.json`.
+- Code kept for the re-run: `@fa/ingest` `parseEspnProjections` (kona payload and ATMFL's cached rows) and the
+  `espnProjections` source; `@fa/models` `ForecastInputs.source` + `ForecastParams.sourceWeight` (absent from the live
+  fit → forecast unchanged); `@fa/backtest` loads `data/raw/espn/espn_<season>_w<WW>.json`, `ESPN_MODELS`, coverage in
+  the report; `pnpm backtest --models core|espn --train <first season>` (the `--train` flag is new: without it the CLI
+  trains on the season before the test one only, which is what round 1's default does with 2021/2022). 6 new tests,
+  270 total (264 pass, 6 skipped page captures), `pnpm check` green.
+- Data notes for a fresh container: `data/raw` is rebuilt from nflverse release assets (2020-2026 stats, team stats,
+  injuries, weekly rosters, games), ffopportunity `ep_weekly_2021..2025.csv`, and the FantasyPros history from the
+  DynastyProcess **parquet** (sparse `GIT_LFS_SKIP_SMUDGE=1` clone of `dynastyprocess/data`, `pip install pyarrow`,
+  write `fp_ecr_weekly_<season>.csv` per season for 2020-2026). The `db_fpecr.csv.gz` in the same folder is stale
+  (6% of its ECR values differ) and does not reproduce `latest.json`; the parquet does, byte for byte. ESPN and
+  Sleeper are still refused by the network policy; `raw.githubusercontent.com` worked this time.
+- Next steps: Kyle's machine list unchanged (SETUP §1-4, `login`, `read --week 6`, page captures, trade lists,
+  settings check). Decisions for Kyle: open the PR into `main` (week 6 observe run is Oct 15); which of A-G to build
+  next (A is the largest expected gain; C and E are free and start the live record). Model: have the worker or the
+  executor store ESPN's and Sleeper's lines every Friday so the second-source study can be re-run on 2026 point-in-time
+  data at 12+ weeks.
+
+---
+
 ## Session 2m — Sunday Oct 11, 2026 (afternoon) — injury-type curves re-studied with 2020; cloud queue otherwise empty
 - Cloud session, started from this repo on branch `claude/adoring-faraday-l67y0q`, which was fast-forwarded onto
   `claude/busy-mayer-ydqtjd` (session 2l's twelve commits; `main` does not have them yet, no PR was opened). Kyle: "ok

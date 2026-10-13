@@ -27,6 +27,9 @@ export interface ModelSpec {
   rankConditional?: boolean;
   /** What the usage layer reads: actual box scores (default) or ffopportunity's expected stat lines. */
   usageSource?: "actual" | "expected";
+  /** Second projection source (ESPN stat lines under league rules): "blend" averages it with the rank by
+   *  `params.sourceWeight`; "only" replaces the rank where a line exists (the rank stays for players without one). */
+  source?: "blend" | "only";
 }
 
 const W75: Record<FantasyPosition, number> = { QB: 0.75, RB: 0.75, WR: 0.75, TE: 0.75, K: 0.85, DEF: 0.85 };
@@ -47,6 +50,18 @@ export const MODELS: ModelSpec[] = [
 /** The shipped forecast's spec: promotion is judged against it (docs/MODEL.md). */
 export const CURRENT_MODEL = "M3 blend 75/25 + market";
 
+const SOURCE_HALF: Record<FantasyPosition, number> = { QB: 0.5, RB: 0.5, WR: 0.5, TE: 0.5, K: 0, DEF: 0 };
+const SOURCE_ALL: Record<FantasyPosition, number> = { QB: 1, RB: 1, WR: 1, TE: 1, K: 0, DEF: 0 };
+/** The ESPN second-source study (docs/MODEL.md → "ESPN weekly projections as a second source"); needs data/raw/espn. */
+export const ESPN_MODELS: ModelSpec[] = [
+  MODELS[0]!, MODELS[1]!, MODELS.find((m) => m.name === CURRENT_MODEL)!,
+  { name: "S1 ESPN only, calibrated", params: { ...DEFAULT_PARAMS, marketElasticity: zero(), sourceWeight: SOURCE_ALL }, useRank: true, useUsage: false, calibrate: true, source: "only" },
+  { name: "S2 rank + ESPN 50/50", params: { ...DEFAULT_PARAMS, marketElasticity: zero(), sourceWeight: SOURCE_HALF }, useRank: true, useUsage: false, calibrate: true, source: "blend" },
+  { name: "S2m rank + ESPN 50/50 + market", params: { ...DEFAULT_PARAMS, sourceWeight: SOURCE_HALF }, useRank: true, useUsage: false, calibrate: true, source: "blend" },
+  { name: "S3 M3 on the rank+ESPN mean", params: { ...DEFAULT_PARAMS, rankWeight: W75, sourceWeight: SOURCE_HALF }, useRank: true, useUsage: true, calibrate: true, source: "blend" },
+];
+export const MODEL_SETS: Record<string, ModelSpec[]> = { core: MODELS, espn: ESPN_MODELS };
+
 function zero(): Record<FantasyPosition, number> {
   return { QB: 0, RB: 0, WR: 0, TE: 0, K: 0, DEF: 0 };
 }
@@ -59,6 +74,7 @@ interface Sample {
   rank: number;
   actual: number;
   played: boolean;
+  hasSource: boolean;
   pred: Record<string, number>;
 }
 
@@ -80,6 +96,8 @@ export interface Report {
   /** Paired comparison of each model's weekly regret against the first model (block bootstrap over weeks). */
   /** The same paired comparison against the shipped model (`CURRENT_MODEL`), when it is among the models. */
   regretVsCurrent?: Report["regretVsBaseline"];
+  /** Ranked player-weeks that had a second-source line, per position (the study's coverage), when a source model ran. */
+  sourceCoverage?: Record<FantasyPosition, { ranked: number; withSource: number }>;
   regretVsBaseline: Record<string, { meanDiff: number; ci90: [number, number]; weeksBetter: number; weeks: number }>;
   fitted: Record<number, { calibration: Fitted["calibration"]; playRates: PlayRates }>;
 }
@@ -122,10 +140,11 @@ export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS
         const k = `${r.week}|${r.id}`;
         let s = byKey.get(k);
         if (!s) {
-          s = { season: S, week: r.week, id: r.id, position: r.position, rank: r.rank, actual: r.actual, played: r.played, pred: {} };
+          s = { season: S, week: r.week, id: r.id, position: r.position, rank: r.rank, actual: r.actual, played: r.played, hasSource: false, pred: {} };
           byKey.set(k, s);
         }
         s.pred[models[mi]!.name] = r.mean;
+        if (r.hasSource) s.hasSource = true;
       }
     });
     samples.push(...byKey.values());
@@ -153,6 +172,12 @@ export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS
   };
   const regretVsBaseline = paired(models[0]!.name);
   const regretVsCurrent = models.some((m) => m.name === CURRENT_MODEL) ? paired(CURRENT_MODEL) : undefined;
+  const sourceCoverage = models.some((m) => m.source)
+    ? (Object.fromEntries(POSITIONS.map((p) => {
+        const rows = samples.filter((x) => x.position === p);
+        return [p, { ranked: rows.length, withSource: rows.filter((x) => x.hasSource).length }];
+      })) as Report["sourceCoverage"])
+    : undefined;
   return {
     seasons: testSeasons,
     models: models.map((m) => m.name),
@@ -160,6 +185,7 @@ export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS
     regret: regrets,
     regretVsBaseline,
     regretVsCurrent,
+    sourceCoverage,
     fitted: fittedBySeason,
   };
 }
@@ -218,6 +244,7 @@ interface Row {
   mean: number;
   actual: number;
   played: boolean;
+  hasSource: boolean;
 }
 
 function forecastSeason(data: Loaded, s: SeasonData, earlier: SeasonData[], priors: ReturnType<typeof positionPriors>, fit: Fitted, m: ModelSpec, playRates: PlayRates): Row[] {
@@ -246,15 +273,18 @@ function forecastSeason(data: Loaded, s: SeasonData, earlier: SeasonData[], prio
       // A player on a bye has no game: he cannot score. (Ranks sometimes still list him.)
       if (team && !game) continue;
       const usage = m.useUsage ? usageProjection(r.position, past, priors[r.position], DEFAULT_USAGE) : undefined;
+      const line = m.source ? s.espn.get(w)?.get(id) : undefined;
+      const sourcePts = line ? scoreStatLine(data.ruleset, r.position, line).total : undefined;
       const fc = forecastPlayer(data.ruleset, fit, {
         position: r.position,
-        rank: m.useRank ? r.ecr : undefined,
+        rank: m.useRank && !(m.source === "only" && sourcePts !== undefined) ? r.ecr : undefined,
+        source: sourcePts,
         usage: usage ? { stats: usage.stats, weight: usage.weight } : undefined,
         impliedTotal: game?.impliedTotal,
         leagueImpliedTotal: leagueImplied,
         pPlay: r.position === "DEF" ? 1 : playProbability(playRates, r.position, r.ecr, status),
       });
-      out.push({ week: w, id, position: r.position, rank: r.ecr, rawIfPlays: fc.rawIfPlays, mean: fc.mean, actual, played: !!f?.played });
+      out.push({ week: w, id, position: r.position, rank: r.ecr, rawIfPlays: fc.rawIfPlays, mean: fc.mean, actual, played: !!f?.played, hasSource: sourcePts !== undefined });
     }
   }
   return out;

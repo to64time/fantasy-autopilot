@@ -68,6 +68,11 @@ const SOURCES_DEF = {
     url: ({ season, week }) => `https://api.sleeper.com/stats/nfl/${season}/${week}?season_type=regular&position[]=QB&position[]=RB&position[]=WR&position[]=TE&position[]=K&position[]=DEF`,
     terms: "Undocumented endpoint; non-commercial use", maxAgeMs: 7 * 24 * H, cadence: "after games",
   },
+  espnProjections: {
+    id: "espn", kind: "projections",
+    url: ({ season, week }) => `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${season}/segments/0/leaguedefaults/3?view=kona_player_info&scoringPeriodId=${week}`,
+    terms: "ESPN public fantasy API, undocumented; personal use; needs the X-Fantasy-Filter header for 600 rows; refused by the cloud sandbox", maxAgeMs: 36 * H, cadence: "daily + Sunday morning",
+  },
   oddsApiLines: {
     id: "odds-api", kind: "lines",
     url: () => "https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds?regions=us&markets=spreads,totals&oddsFormat=american",

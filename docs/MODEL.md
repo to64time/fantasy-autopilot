@@ -613,3 +613,66 @@ forecast (`ForecastInputs.source`, `ForecastParams.sourceWeight` 0.5 for QB/RB/W
 live needs an ESPN fetch in the worker (or from Kyle's machine) plus a freshness rule: with no ESPN line the forecast
 is M3, so a stale or missing source degrades to the current model rather than failing. If it fails, nothing ships, the
 code stays as a study variant with `sourceWeight` 0, and the finding is recorded here.
+
+### Results (`docs/backtest/espn-2025.json`; a second, shorter holdout in `espn-2026.json`)
+Run as pre-registered: `pnpm backtest --models espn --train 2021 --test 2025` (the CLI gained `--train`; without it the
+harness trained on 2024 alone, which a first run did before the flag existed and is not reported). Rank curves, priors
+and play rates fit on 2021-2024, every model's calibration on 2024, 16 test weeks (2025 weeks 2-17), 192 synthetic
+team-weeks. ESPN coverage of the ranked player-weeks: QB 51%, RB 69%, WR 76%, TE 68%, K and DEF none (ATMFL's cache
+takes ESPN's top 600 by percent owned, so the deep end of each rank list has no line and keeps the rank projection).
+
+| Model | Regret | Points | vs B0 | vs M3 (ships) | Better weeks vs M3 |
+| --- | --- | --- | --- | --- | --- |
+| B0 consensus rank | 21.64 | 89.2 | — | −0.15 [−0.84, +0.50] | 8/16 |
+| B0c rank, calibrated | 21.71 | 89.1 | −0.07 | −0.22 [−0.89, +0.41] | 8/16 |
+| **M3 blend 75/25 + market (ships)** | **21.48** | 89.3 | +0.15 [−0.50, +0.84] | — | — |
+| S1 ESPN only, calibrated | 21.57 | 89.2 | +0.07 | −0.09 [−0.74, +0.61] | 6/16 |
+| S2 rank + ESPN 50/50 | 21.60 | 89.2 | +0.04 | −0.11 [−0.62, +0.41] | 6/16 |
+| S2m rank + ESPN 50/50 + market | 21.09 | 89.7 | +0.55 [−0.34, +1.48] | +0.40 [−0.22, +1.07] | 8/16 |
+| S3 M3 on the rank+ESPN mean (the candidate) | 21.52 | 89.3 | +0.11 | −0.04 [−0.60, +0.49] | 7/16 |
+
+RMSE / bias / within-week Spearman on every ranked player-week, 2025:
+
+| Pos | n | B0c | M3 | S1 | S2 | S2m | S3 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| QB | 948 | 6.98 / +0.52 / .437 | 7.10 / −0.14 / .441 | 6.76 / +0.66 / .434 | 6.85 / +0.77 / .439 | 6.93 / +0.07 / .449 | 6.97 / +0.01 / .437 |
+| RB | 1,792 | 4.05 / +0.36 / .664 | 4.03 / +0.30 / .665 | 4.04 / +0.45 / .667 | 4.02 / +0.37 / .672 | 4.01 / +0.36 / .671 | 4.01 / +0.32 / .670 |
+| WR | 2,670 | 3.66 / +0.09 / .556 | 3.65 / −0.00 / .552 | 3.63 / +0.19 / .565 | 3.63 / +0.10 / .565 | 3.63 / +0.05 / .566 | 3.63 / +0.08 / .565 |
+| TE | 1,615 | 3.17 / +0.21 / .555 | 3.18 / +0.29 / .553 | 3.16 / +0.29 / .539 | 3.15 / +0.21 / .550 | 3.16 / +0.17 / .551 | 3.16 / +0.28 / .552 |
+
+The 2026 check (`--train 2021 --test 2026`: weeks 1-5 of the live season, 5 test weeks, 60 team-weeks, calibration on
+2025) runs the other way: S3 vs M3 −0.31 [−1.53, +1.01]; S1 alone −2.05; RMSE S3 vs M3 QB 6.45 vs 6.51 (better), RB
+3.83 vs 3.77 and WR 3.84 vs 3.80 (worse), TE 3.12 vs 3.15 (better). Five weeks say little, and they say the opposite.
+
+- **E1 confirmed.** ESPN alone is 0.14 points of regret a week *better* than the calibrated rank on 2025 (usage alone
+  was 2.1 worse in round 1) and its RMSE is better at every position, by 0.22 at QB. A stat-line projection carries
+  what the rank carries; in 2026's five weeks it did not (−1.3 vs the rank), so "carries" is not "replaces".
+- **E2 confirmed at three positions, the fourth on the line.** S2 vs B0c RMSE: QB +0.13, RB +0.03, WR +0.03, TE +0.019
+  (the bound was 0.02); paired regret +0.11 in S2's favour. The same size of gain ATMFL measured for Sleeper+ESPN over
+  Sleeper alone (+0.02 to +0.13), so the "averaging two projections" result replicates for rank+ESPN.
+- **E3, the gate: failed.** S3 ties M3 on regret (−0.04, interval well around zero) and is better on RMSE at every
+  position, but by 0.03 or more only at QB (0.13); RB 0.021, WR 0.020, TE 0.015. The rule asked for two positions at
+  0.03. The 2026 weeks, had they been the gate, would have failed it outright.
+- **E4 rejected, in the surprising direction.** With the two projections averaged, dropping the usage layer *helps* on
+  2025: S2m is 0.43 better than S3 on regret and the best model in the table (+0.40 vs M3, interval [−0.22, +1.07]).
+  In 2026 it is the reverse (S3 0.18 better than S2m). Noise of this size is why the gate is a gate.
+- **E5 confirmed.** M3 beats the rank baseline on a fourth season (+0.15 on 2025, 8/16 weeks; +0.79 on 2026's five),
+  with the usual interval around zero.
+- **A caveat the data cannot resolve from here.** The ESPN lines for 2024 and 2025 were fetched by ATMFL in
+  September 2026, long after those games. ESPN serves a "projected" line for past weeks, and ATMFL's study treats it
+  as the pre-game projection, but nothing proves it was not revised up to kickoff (inactives, late news), which would
+  flatter ESPN against the Friday FantasyPros scrape. The 2026 files were fetched at the time, and in those five weeks
+  ESPN is weaker. Until the worker stores ESPN's line at the Friday scrape time for a season, every ESPN number here
+  is an upper bound on what the live system would get.
+
+### Decision
+Nothing ships; the forecast stays v1.2 (M3). The study's code stays: `ForecastInputs.source` and
+`ForecastParams.sourceWeight` in `@fa/models` (absent from the live fit, so the forecast is unchanged byte for byte),
+`parseEspnProjections` and the `espnProjections` source in `@fa/ingest` (URL, terms, cadence), the ESPN loader and
+`ESPN_MODELS` in `@fa/backtest`, `pnpm backtest --models espn --train 2021 --test 2025` to reproduce. What the study
+settles: a second *projection* source is worth 0.02-0.13 RMSE per position, the same as ATMFL measured for
+Sleeper+ESPN, and on lineup regret that is a wash inside one season's noise; so the expected gain from the Sleeper
+item (round 2, item 1) is of this size too, not larger. The next useful step is cheap and already in the code: have
+the live system store ESPN's (and Sleeper's) line at scrape time every week from a machine that can reach them, and
+re-run this study on 2026 when it has 12+ weeks of point-in-time lines. If it then passes the gate, **v1.3** is one
+parameter (`sourceWeight` 0.5 at QB/RB/WR/TE) plus the fetch; S2m (no usage) is the variant to carry alongside it.

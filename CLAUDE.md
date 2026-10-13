@@ -76,7 +76,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   streaming, late-scratch swaps, trade grading (`gradeTrade`: each side's best-lineup value over the remaining weeks;
   verdict accept / consider / reject, clearly losing offers rejected, protected players never offered; `proposeTrades`:
   one-for-one ideas that help me and do not hurt them).
-- `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline; `pnpm backtest:injuries`
+- `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline (`--models espn --train 2021
+  --test 2025` the ESPN second-source study, `docs/ATMFL-MODEL-REVIEW.md` the comparison with Kyle's ATMFL model); `pnpm backtest:injuries`
   the injury-persistence study, `pnpm backtest:ir` the IR return-timing study (both: Brier of P(play) ahead on a held-out
   season; `--train`, `--test`, `--tier deep`). Raw inputs in `data/raw/`: nflverse `games.csv`,
   `stats_player_week_<season>.csv`, `stats_team_week_<season>.csv`, `injuries_<season>.csv`, `roster_weekly_<season>.csv`

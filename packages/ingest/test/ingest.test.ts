@@ -10,6 +10,7 @@ import {
   oddsApiUrl,
   parseCsv,
   parseEcrHistoryWeekly,
+  parseEspnProjections,
   parseWeeklyRosters,
   reserveKind,
   parseExpectedPoints,
@@ -140,6 +141,25 @@ describe("Sleeper projections", () => {
   });
   it("ignores unknown keys and nulls", () => {
     expect(sleeperStatsToCanonical({ foo: 3, pass_yd: null, rec: 2 })).toEqual({ rec: 2 });
+  });
+});
+
+describe("ESPN projections", () => {
+  it("reads the kona payload: the statSourceId 1 line for the week, QB/RB/WR/TE only", () => {
+    const rows = parseEspnProjections(JSON.parse(fx("espn-kona-sample.json")), 5);
+    expect(rows.map((r) => r.name)).toEqual(["Justin Jefferson", "Josh Allen"]); // kicker and actual-only rows dropped
+    expect(rows[0]!.position).toBe("WR");
+    expect(rows[0]!.stats).toMatchObject({ rec: 6.03, rec_yd: 78.4, rec_td: 0.5, targets: 9.48, rush_yd: 0.68, rec_2pt: 0.019 });
+    expect(rows[1]!.stats).toMatchObject({ pass_yd: 256.1, pass_td: 1.9, pass_int: 0.7, pass_2pt: 0.05, rush_td: 0.45 });
+    expect(rows[1]!.stats).toMatchObject({ rush_att: 7.2 });
+  });
+  it("reads the ATMFL cached rows (Sleeper-style keys) and drops rows without a fantasy position", () => {
+    const rows = parseEspnProjections(JSON.parse(fx("espn-cached-sample.json")));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.stats).toMatchObject({ rec: 6.03, targets: 9.48, rec_td: 0.503 });
+  });
+  it("rejects a payload of neither shape", () => {
+    expect(() => parseEspnProjections({ foo: 1 })).toThrow();
   });
 });
 

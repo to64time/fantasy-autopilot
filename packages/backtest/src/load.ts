@@ -4,7 +4,8 @@
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { type EcrRow, type Game, type InjuryRow, type RosterStatusRow, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseWeeklyEcr, parseWeeklyRosters, teamGames, type TeamGameView } from "@fa/ingest";
+import type { StatLine } from "@fa/core";
+import { type EcrRow, type Game, type InjuryRow, type RosterStatusRow, parseCsv, parseEcrHistoryWeekly, parseEspnProjections, parseExpectedPoints, parseGames, parseInjuries, parseWeeklyEcr, parseWeeklyRosters, teamGames, type TeamGameView } from "@fa/ingest";
 import { type PlayerWeekFact, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, fixtureCrosswalkPath, indexFromCrosswalkFile, normalizeName, defenseTeam } from "@fa/players";
 import { requireRuleset, type Ruleset } from "@fa/rules";
@@ -24,6 +25,8 @@ export interface SeasonData {
   rosters: Map<number, Map<string, RosterStatusRow>>;
   /** week -> player id -> ECR row */
   ecr: Map<number, Map<string, EcrRow & { id: string }>>;
+  /** ESPN weekly stat-line projections (`espn/espn_<season>_w<WW>.json`), week -> player id -> canonical stats; empty when absent. */
+  espn: Map<number, Map<string, StatLine>>;
   teamGames: Map<string, TeamGameView>;
   weeks: number[];
 }
@@ -77,7 +80,8 @@ export function loadAll(raw: string, seasons: number[], root: string): Loaded {
     const seasonGames = games.filter((g) => g.season === season && g.gameType === "REG");
     const weeks = [...new Set(seasonGames.map((g) => g.week))].sort((a, b) => a - b);
     const ecr = mapEcrToWeeks(ecrAll.filter((r) => r.scrapeDate.startsWith(String(season))), seasonGames, index, facts);
-    out.set(season, { season, facts, byWeek, byPlayer, expected, expectedByPlayer, injuries, rosters, ecr, teamGames: teamGames(seasonGames), weeks });
+    const espn = loadEspn(raw, season, weeks, index, facts);
+    out.set(season, { season, facts, byWeek, byPlayer, expected, expectedByPlayer, injuries, rosters, ecr, espn, teamGames: teamGames(seasonGames), weeks });
   }
   return { ruleset, index, games, seasons: out };
 }
@@ -130,6 +134,38 @@ function mapEcrToWeeks(rows: EcrRow[], games: Game[], index: PlayerIndex, facts:
         }
       }
       if (id) m.set(id, { ...r, id });
+    }
+    out.set(w, m);
+  }
+  return out;
+}
+
+/** Name index over a season's facts, for sources that carry names only (ESPN's cache, FantasyPros rows without an id). */
+function nameIndex(facts: PlayerWeekFact[]): Map<string, Set<string>> {
+  const nameToId = new Map<string, Set<string>>();
+  for (const f of facts) {
+    const k = `${normalizeName(f.name)}|${f.position}`;
+    if (!nameToId.has(k)) nameToId.set(k, new Set());
+    nameToId.get(k)!.add(f.id);
+  }
+  return nameToId;
+}
+
+function loadEspn(raw: string, season: number, weeks: number[], index: PlayerIndex, facts: PlayerWeekFact[]): SeasonData["espn"] {
+  const out: SeasonData["espn"] = new Map();
+  const names = nameIndex(facts);
+  for (const w of weeks) {
+    const f = join(raw, "espn", `espn_${season}_w${String(w).padStart(2, "0")}.json`);
+    if (!existsSync(f)) continue;
+    const m = new Map<string, StatLine>();
+    for (const r of parseEspnProjections(JSON.parse(readFileSync(f, "utf8")), w)) {
+      // Exact name + position: the crosswalk first (it knows retired and traded players), else this season's box scores.
+      let id = index.byExactName(r.name, r.position)?.gsisId;
+      if (!id) {
+        const c = names.get(`${normalizeName(r.name)}|${r.position}`);
+        if (c && c.size === 1) id = [...c][0];
+      }
+      if (id && !m.has(id)) m.set(id, r.stats);
     }
     out.set(w, m);
   }

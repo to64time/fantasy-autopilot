@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { requireRuleset } from "@fa/rules";
 import { expectedUsageFacts } from "../src/facts";
+import { DEFAULT_PARAMS, type Fitted, forecastPlayer } from "../src/forecast";
 import { IR_MINIMUM_WEEKS, PERSISTENCE_HORIZON, consecutiveMissed, defaultIrReturn, defaultPersistence, fitIrReturn, fitPersistence, injuryGroup, irMissedBucket, irPlayProbabilityAhead, playProbabilityAhead, seasonBucket } from "../src/persistence";
 import {
   applyCalibration,
@@ -35,6 +38,38 @@ describe("rank curve", () => {
     expect(rankPoints(c.RB, 1)).toBeGreaterThan(15);
     expect(rankPoints(c.RB, 2.5)).toBeCloseTo((rankPoints(c.RB, 2) + rankPoints(c.RB, 3)) / 2, 6);
     expect(rankPoints(c.RB, 100)).toBeLessThan(rankPoints(c.RB, 30));
+  });
+});
+
+describe("forecast: a second projection source", () => {
+  const rs = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hypeseason/ruleset.v1.json", import.meta.url), "utf8")));
+  const curve = { points: [20, 18, 16, 14, 12, 10, 8], n: [9, 9, 9, 9, 9, 9, 9] };
+  const cal = { a: 0, b: 1, sdC: 2, sdD: 0.4, n: 0 };
+  const fit = (sourceWeight?: Fitted["params"]["sourceWeight"]): Fitted => ({
+    curves: { QB: curve, RB: curve, WR: curve, TE: curve, K: curve, DEF: curve },
+    calibration: { QB: cal, RB: cal, WR: cal, TE: cal, K: cal, DEF: cal },
+    params: { ...DEFAULT_PARAMS, marketElasticity: { QB: 0, RB: 0, WR: 0, TE: 0, K: 0, DEF: 0 }, sourceWeight },
+    rankConditional: true,
+  });
+  it("ignores the source when the fit has no source weight (v1 fits)", () => {
+    const fc = forecastPlayer(rs, fit(), { position: "WR", rank: 1, source: 10, pPlay: 1 });
+    expect(fc.rawIfPlays).toBe(20);
+    expect(fc.parts.source).toBe(10);
+  });
+  it("averages rank and source by the weight, and falls back to whichever exists", () => {
+    const half = fit({ QB: 0.5, RB: 0.5, WR: 0.5, TE: 0.5, K: 0, DEF: 0 });
+    expect(forecastPlayer(rs, half, { position: "WR", rank: 1, source: 10, pPlay: 1 }).rawIfPlays).toBe(15);
+    expect(forecastPlayer(rs, half, { position: "WR", rank: 1, pPlay: 1 }).rawIfPlays).toBe(20);
+    expect(forecastPlayer(rs, half, { position: "WR", source: 10, pPlay: 1 }).rawIfPlays).toBe(10);
+    // K/DEF carry no source weight: the rank alone, even when a number is passed.
+    expect(forecastPlayer(rs, half, { position: "K", rank: 1, source: 3, pPlay: 1 }).rawIfPlays).toBe(20);
+  });
+  it("blends the usage layer on top of the averaged consensus", () => {
+    const half = fit({ QB: 0.5, RB: 0.5, WR: 0.5, TE: 0.5, K: 0, DEF: 0 });
+    const usage = { stats: { rec: 4, rec_yd: 40 }, weight: 1 }; // 4 x 0.5 + 40 / 20 = 4 points under HypeSeason rules
+    const fc = forecastPlayer(rs, half, { position: "WR", rank: 1, source: 10, usage, pPlay: 1 });
+    expect(fc.parts.usage).toBeCloseTo(4, 6);
+    expect(fc.rawIfPlays).toBeCloseTo(0.5 * 15 + 0.5 * 4, 6);
   });
 });
 
