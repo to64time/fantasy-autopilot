@@ -6,12 +6,12 @@
  */
 import { schedules, logger } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 import { expireOpen, openPostgres, snapshots } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
 import { sendNtfy } from "@fa/notify";
-import { describeGrade, describeIdeas, gradePlan, playoffOdds, tradeIdeasSnapshot, type Plan } from "@fa/planner";
+import { describeGrade, describeIdeas, gradePlan, playoffOdds, tradeIdeasSnapshot, type Grade, type Plan } from "@fa/planner";
 import { type LeagueConfig, buildPlanInput } from "../lib/context";
 import { requireRuleset } from "@fa/rules";
 import { env, repoFile } from "../lib/env";
@@ -41,7 +41,10 @@ export const gradeWeek = schedules.task({
         if (!plan) continue;
         const already = await db.select({ id: snapshots.id }).from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "grade"), eq(snapshots.periodKey, plan.periodKey))).limit(1);
         if (already[0]) continue;
-        const grade = gradePlan(ruleset, plan, facts);
+        // Item E: every run of the week (the source logs) and the season's earlier grades (the FantasyPros map, the tally).
+        const weekPlans = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"), eq(snapshots.periodKey, plan.periodKey)))).map((p) => p.payload as Plan);
+        const priorGrades = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "grade"), lt(snapshots.periodKey, plan.periodKey)))).map((g) => g.payload as Grade).filter((g) => g.periodKey.startsWith(`${season}-`));
+        const grade = gradePlan(ruleset, plan, facts, undefined, { weekPlans, priorGrades });
         await saveSnapshot(db, { leagueId: league.id, source: "grader", kind: "grade", periodKey: plan.periodKey, fetchedAt: new Date(), payload: grade });
         const text = describeGrade(grade);
         const expired = await expireOpen(db, league.id, plan.periodKey, "week graded");

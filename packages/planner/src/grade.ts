@@ -10,6 +10,7 @@ import type { PlayerWeekFact } from "@fa/models";
 import { scoreStatLine } from "@fa/scoring";
 import { BENCH, INJURED_RESERVE, type Ruleset } from "@fa/rules";
 import type { Plan } from "./index";
+import { type SourceGrade, describeSources, gradeSources, summarizeSourceGrades } from "./sources";
 
 export interface StarterGrade {
   slot: string;
@@ -38,9 +39,20 @@ export interface Grade {
   brier?: number;
   /** Players the plan projected but who have no box-score row (bye, inactive, or data not yet posted). */
   missing: string[];
+  /** Item E: Yahoo's and FantasyPros' projections scored beside ours on this week's source logs. */
+  sources?: SourceGrade;
 }
 
-export function gradePlan(rs: Ruleset, plan: Plan, facts: readonly PlayerWeekFact[], result?: { myScore: number; opponentScore: number }): Grade {
+export interface GradeOptions {
+  /** Every plan run of the week (the graded plan included); without them the graded plan alone is scored. */
+  weekPlans?: readonly Plan[];
+  /** The season's earlier grades: the counted ones feed the FantasyPros map and the running tally. */
+  priorGrades?: readonly Grade[];
+  /** Rosters the league has (default 12). */
+  expectedTeams?: number;
+}
+
+export function gradePlan(rs: Ruleset, plan: Plan, facts: readonly PlayerWeekFact[], result?: { myScore: number; opponentScore: number }, opts: GradeOptions = {}): Grade {
   const week = plan.period.week;
   const actualOf = new Map<string, { points: number; played: boolean }>();
   for (const f of facts) {
@@ -75,6 +87,13 @@ export function gradePlan(rs: Ruleset, plan: Plan, facts: readonly PlayerWeekFac
     out.won = result.myScore > result.opponentScore;
     out.brier = (plan.winProbability - (out.won ? 1 : 0)) ** 2;
   }
+  const weekPlans = (opts.weekPlans ?? [plan]).filter((p) => p.periodKey === plan.periodKey && p.sourceLog);
+  if (weekPlans.length) {
+    const prior = (opts.priorGrades ?? []).map((g) => g.sources).filter((s): s is SourceGrade => !!s && s.periodKey < plan.periodKey);
+    const sources = gradeSources({ ruleset: rs, plans: weekPlans, facts, priorGrades: prior, expectedTeams: opts.expectedTeams });
+    sources.summary = summarizeSourceGrades([...prior, sources]);
+    out.sources = sources;
+  }
   return out;
 }
 
@@ -84,5 +103,6 @@ export function describeGrade(g: Grade): string {
   if (g.won !== undefined) lines.push(`Win probability ${(100 * (g.winProbability ?? 0)).toFixed(0)}% → ${g.won ? "won" : "lost"} (Brier ${g.brier!.toFixed(3)})`);
   for (const s of g.starters) lines.push(`  ${s.slot.padEnd(4)} ${s.name.padEnd(22)} ${s.projected.toFixed(1).padStart(5)} → ${s.actual.toFixed(1).padStart(5)}${s.played ? "" : "  (DNP)"}`);
   if (g.missing.length) lines.push(`No box score yet for: ${g.missing.join(", ")}`);
+  if (g.sources) lines.push(describeSources(g.sources));
   return lines.join("\n");
 }

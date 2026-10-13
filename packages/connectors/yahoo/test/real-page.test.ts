@@ -48,6 +48,16 @@ describe.skipIf(!existsSync(REAL_PAGE))("the real HypeSeason team 6 page (Week 5
     expect(page.rows.filter((r) => r.bye).map((r) => r.name).sort()).toEqual(["Chuba Hubbard", "Rashee Rice", "Xavier Worthy"]);
     expect(page.rows.find((r) => r.key === "DEF:Bengals")).toMatchObject({ slot: "DEF", position: "DEF", locked: false });
   });
+  it("keeps the pre-game projection on the played row and projects 0 on a bye (item E reads these as Yahoo's number)", () => {
+    const egbuka = page.rows.find((r) => r.name === "Emeka Egbuka")!;
+    expect(egbuka.played).toBe(true);
+    expect(egbuka.projected).toBe(6.47);
+    for (const r of page.rows.filter((r) => r.bye)) expect(r.projected, r.name).toBe(0);
+    for (const r of page.rows.filter((r) => !r.bye)) expect(r.projected, r.name).toBeGreaterThan(0);
+    const snap = rosterFromTeamPage({ leagueId: "hypeseason", period: { season: 2026, week: WEEK }, rows: page.rows, ruleset, index });
+    expect(snap.players.find((p) => p.name === "Emeka Egbuka")).toMatchObject({ yahooProjected: 6.47, yahooPoints: 11.6 });
+    expect(snap.players.filter((p) => p.bye).map((p) => p.yahooProjected)).toEqual([0, 0, 0]);
+  });
   it("reads the header: record 2-2-0, 4th place, waiver priority 9", () => {
     expect(page.record).toEqual({ wins: 2, losses: 2, ties: 0 });
     expect(page.rank).toBe(4);

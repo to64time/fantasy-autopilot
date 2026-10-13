@@ -16,6 +16,7 @@ import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment } from "@fa/r
 import { type PlayoffOdds, describePlayoffs, playoffHorizon, playoffOdds, playoffWeights } from "./playoffs";
 import { type StashIdea, type ValuablePlayer, type ValuedRosterPlayer, playoffStashes, valuablePlayers } from "./valuable";
 import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIncoming, gradeIncomingOffers } from "./trades";
+import { type SourceLog, buildSourceLog } from "./sources";
 
 export interface LiveFit extends Fitted {
   version: string;
@@ -61,6 +62,8 @@ export interface PlanInput {
   standings?: Record<string, { wins: number; losses: number; ties: number; pointsFor?: number }>;
   /** Trade offers pending on Yahoo at the latest import (the Yahoo connector reads them off the team page). */
   tradeOffers?: PendingOffer[];
+  /** When the rosters (and Yahoo's projections on them) were read, and for which week: the source log's import time. */
+  rosterImport?: { fetchedAt: Date; periodKey: string };
 }
 
 export interface PlayerForecast {
@@ -110,6 +113,8 @@ export interface Plan {
   valuable?: ValuablePlayer[];
   /** Free agents worth stashing for the playoff weeks (also present as pickup intents). */
   stashes?: StashIdea[];
+  /** Point-in-time numbers from every source for every rostered player (item E: graded on Tuesday by `gradeSources`). */
+  sourceLog?: SourceLog;
 }
 
 /** The forecasting machinery a plan is built on, shared with the trade grader. */
@@ -427,10 +432,13 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     notes.push(...graded.notes.filter((n) => !notes.includes(n)));
   }
 
+  // Item E: every source's number for every rostered player, as of this run (graded on Tuesday).
+  const sourceLog = buildSourceLog(input, ctx);
+
   return {
     leagueId: input.leagueId, period, periodKey: periodKey(period), modelVersion: fit.version, seed,
     generatedAt: now.toISOString(), forecasts, lineup, previousLineup, changes,
-    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs, tradeOffers, valuable, stashes,
+    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs, tradeOffers, valuable, stashes, sourceLog,
   };
 }
 
@@ -523,3 +531,4 @@ export * from "./trades";
 export * from "./playoffs";
 export * from "./waivers";
 export * from "./valuable";
+export * from "./sources";
