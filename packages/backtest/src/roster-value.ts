@@ -59,6 +59,8 @@ export interface RosterStudyOptions {
   handcuffShare?: number;
   /** Fit the healthy-player hazard and the handcuff share on the training seasons (default true; false = V0-only fits). */
   hazard?: boolean;
+  /** G3's bias clause: "pooled" (A-ii) or "per-season" (the re-registered follow-up). */
+  biasRule?: "pooled" | "per-season";
   log?: (s: string) => void;
 }
 
@@ -664,13 +666,18 @@ export interface GateStep {
   against: ValuationName;
   G1: { pass: boolean; bySeason: Record<string, [number, number]> };
   G2: { pass: boolean; pooled: number; bySeason: Record<string, number> };
-  G3: { pass: boolean; spearman: [number, number]; bias: [number, number] };
+  G3: { pass: boolean; spearman: [number, number]; bias: [number, number]; biasRule: "pooled" | "per-season"; biasBySeason?: Record<string, [number, number]> };
   tie?: { applies: boolean; pass: boolean };
   pass: boolean;
   note?: string;
 }
 
-export function evaluateGate(pooled: MetricSet, perSeason: Record<string, MetricSet>, valuations: ValuationName[]): GateStep[] {
+/**
+ * `biasRule`: "pooled" = the candidate's pooled |level bias| ≤ the previous step's (the A-ii pre-registration);
+ * "per-season" = its |bias| not worse in at least two of the three seasons (re-registered Oct 14, 2026 for the
+ * V2-alone follow-up after the pooled clause was seen to reward cancellation between seasons).
+ */
+export function evaluateGate(pooled: MetricSet, perSeason: Record<string, MetricSet>, valuations: ValuationName[], biasRule: "pooled" | "per-season" = "pooled"): GateStep[] {
   const steps: GateStep[] = [];
   let last: ValuationName | undefined = valuations.includes("V0") ? "V0" : undefined;
   for (const step of LADDER.slice(1)) {
@@ -697,7 +704,16 @@ export function evaluateGate(pooled: MetricSet, perSeason: Record<string, Metric
     const g2 = payoff >= 0 && negatives <= 1;
     const sp: [number, number] = [pooled.valuations[step]!.M4.spearman, pooled.valuations[last]!.M4.spearman];
     const bias: [number, number] = [Math.abs(pooled.valuations[step]!.M1.bias), Math.abs(pooled.valuations[last]!.M1.bias)];
-    const g3 = sp[0] >= sp[1] - 0.02 && bias[0] <= bias[1];
+    const biasBySeason: Record<string, [number, number]> = {};
+    let notWorse = 0;
+    for (const s of seasons) {
+      const a = Math.abs(perSeason[s]!.valuations[step]?.M1.bias ?? NaN);
+      const b = Math.abs(perSeason[s]!.valuations[prev]?.M1.bias ?? NaN);
+      biasBySeason[s] = [a, b];
+      if (a <= b) notWorse++;
+    }
+    const biasOk = biasRule === "pooled" ? bias[0] <= bias[1] : notWorse >= Math.min(2, seasons.length);
+    const g3 = sp[0] >= sp[1] - 0.02 && biasOk;
     let pass = g1 && g2 && g3;
     let tie: GateStep["tie"];
     if (!g1) {
@@ -713,7 +729,7 @@ export function evaluateGate(pooled: MetricSet, perSeason: Record<string, Metric
       pass = tie.pass && g3;
     }
     const note = step === "V1" ? "V1 also needs A1 (the hazard's own gate, backtest:availability)." : step === "V3" ? "V3 also needs A10 and the share inside [0.15, 0.45]." : undefined;
-    steps.push({ step, against: last, G1: { pass: g1, bySeason: G1by }, G2: { pass: g2, pooled: payoff, bySeason: G2by }, G3: { pass: g3, spearman: sp, bias }, tie, pass, note });
+    steps.push({ step, against: last, G1: { pass: g1, bySeason: G1by }, G2: { pass: g2, pooled: payoff, bySeason: G2by }, G3: { pass: g3, spearman: sp, bias, biasRule, biasBySeason }, tie, pass, note });
     if (pass) last = step;
     // Pre-registered: "If V1 fails, nothing ships." The later steps are still reported, but judged as study rows only.
     else if (step === "V1") last = undefined;
@@ -784,7 +800,7 @@ export function runRosterStudy(data: Loaded, opts: RosterStudyOptions): RosterSt
     const mine = blocks.filter((b) => b.season === S);
     if (mine.length) perSeason[String(S)] = computeMetrics(mine, valuations);
   }
-  const gate = evaluateGate(pooled, perSeason, valuations);
+  const gate = evaluateGate(pooled, perSeason, valuations, opts.biasRule ?? "pooled");
   for (const b of blocks) notes.push(...b.notes.filter((n) => !notes.includes(n)));
   const { log: _l, ...options } = opts;
   return {
@@ -833,7 +849,7 @@ export function describeRosterStudy(r: RosterStudyReport): string {
   for (const g of r.gate) {
     const g1 = Object.entries(g.G1.bySeason).map(([s, [a, b]]) => `${s}: ${f2(a, 2, 5)} vs ${f2(b, 2, 5)}`).join(", ");
     const g2 = `${f2(g.G2.pooled)} / ${Object.values(g.G2.bySeason).map((p) => f2(p, 1, 6)).join(" ")}`;
-    const g3 = `${f2(g.G3.spearman[0], 3)} vs ${f2(g.G3.spearman[1], 3)} / ${f2(g.G3.bias[0], 3)} vs ${f2(g.G3.bias[1], 3)}`;
+    const g3 = `${f2(g.G3.spearman[0], 3)} vs ${f2(g.G3.spearman[1], 3)} / ${f2(g.G3.bias[0], 3)} vs ${f2(g.G3.bias[1], 3)}${g.G3.biasRule === "per-season" ? ` (per season: ${Object.entries(g.G3.biasBySeason ?? {}).map(([s, [a, b]]) => `${s} ${a.toFixed(3)} vs ${b.toFixed(3)}`).join(", ")})` : ""}`;
     lines.push(`${`${g.step}>${g.against}`.padEnd(8)} ${(g1 + (g.G1.pass ? " ok" : " FAIL")).padEnd(40)} ${(g2 + (g.G2.pass ? " ok" : " FAIL")).padEnd(34)} ${(g3 + (g.G3.pass ? " ok" : " FAIL")).padEnd(30)} ${g.pass ? "SHIPS" : "does not ship"}${g.tie?.applies ? ` (tie rule ${g.tie.pass ? "passed" : "failed"})` : ""}${g.note ? ` — ${g.note}` : ""}`);
   }
   if (!r.gate.length) lines.push("  (no ladder step could be judged: V0 and at least one of V1-V3 are needed)");

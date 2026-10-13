@@ -21,6 +21,7 @@ const { values } = parseArgs({
     draws: { type: "string", default: "1000" },
     valuations: { type: "string", default: VALUATIONS.join(",") },
     hazard: { type: "string", default: "true" },
+    "bias-rule": { type: "string", default: "pooled" },
     "m6-deals": { type: "string", default: "2" },
     out: { type: "string", default: "docs/backtest/roster-value.json" },
   },
@@ -35,7 +36,7 @@ const data = loadAll(values.raw!, seasons, process.cwd());
 console.error(`loaded ${seasons.join(",")} in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 const report = runRosterStudy(data, {
   trainFrom, testSeasons: test, origins: values.origins!.split(",").map(Number), deals: Number(values.deals), swaps: { depth, starter, twoForOne },
-  draws: Number(values.draws), valuations, m6Deals: Number(values["m6-deals"]), hazard: values.hazard !== "false", log: (m) => console.error(m),
+  draws: Number(values.draws), valuations, m6Deals: Number(values["m6-deals"]), hazard: values.hazard !== "false", biasRule: values["bias-rule"] === "per-season" ? "per-season" : "pooled", log: (m) => console.error(m),
 });
 const { raw, ...out } = report;
 mkdirSync(dirname(values.out!), { recursive: true });

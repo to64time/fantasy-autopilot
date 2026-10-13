@@ -1041,6 +1041,15 @@ run the study once more (the samples are on disk; a third run is a 40-minute re-
 reproduce these numbers, so the re-registration is the only thing that changes); (c) ship on G1 + G2 alone by his
 decision, recorded as a deviation. Until he decides, the expectation stays and the simulation remains a study variant.
 
+#### Re-registration of G3 (Oct 14, 2026, Kyle's decision, written before the re-run)
+Kyle chose option (b): G3's bias clause becomes "the candidate's |level bias| is not worse than the previous step's in
+at least two of the three seasons" (the Spearman clause is unchanged); G1, G2 and the tie rule are unchanged. The
+re-run uses the same seeds, blocks and decision sets (`pnpm backtest:roster --valuations V0,V2 --hazard false
+--bias-rule per-season`, merged with `--bias-rule per-season`), so every metric is expected to reproduce the table
+above to the printed precision; what can change is only the gate line. The pooled-|bias| numbers stay in the report
+for the record. If G1-G3 pass under the re-registered clause, the simulation ships as pre-registered in the follow-up
+(200 draws, trades, proposals, the Trades page and stashes; the forecast, the guardrail and `playoffOdds` unchanged).
+
 ### F. In-season level term
 Why: after calibration the shipped forecast is biased +0.93 at QB and +1.39 at K on 2022-2024 (round 1), and the
 calibration intercept moves by season. ATMFL adds, per position, the mean residual of this season's starters so far,

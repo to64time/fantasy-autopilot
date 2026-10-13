@@ -9,7 +9,7 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { type BlockResult, type MetricSet, type RosterStudyReport, VALUATIONS, computeMetrics, describeRosterStudy, evaluateGate } from "@fa/backtest";
 
-const { values } = parseArgs({ options: { in: { type: "string" }, out: { type: "string", default: "docs/backtest/roster-value.json" } } });
+const { values } = parseArgs({ options: { in: { type: "string" }, out: { type: "string", default: "docs/backtest/roster-value.json" }, "bias-rule": { type: "string", default: "pooled" } } });
 if (!values.in) throw new Error("--in <report.json,...> is required");
 const parts = values.in.split(",").map((f) => f.trim());
 const reports = parts.map((f) => JSON.parse(readFileSync(f, "utf8")) as RosterStudyReport);
@@ -19,11 +19,12 @@ const valuations = VALUATIONS.filter((v) => blocks.length && blocks.every((b) =>
 const pooled = computeMetrics(blocks, valuations);
 const perSeason: Record<string, MetricSet> = {};
 for (const S of [...new Set(blocks.map((b) => b.season))].sort()) perSeason[String(S)] = computeMetrics(blocks.filter((b) => b.season === S), valuations);
-const gate = evaluateGate(pooled, perSeason, valuations);
+const biasRule = values["bias-rule"] === "per-season" ? "per-season" : "pooled";
+const gate = evaluateGate(pooled, perSeason, valuations, biasRule);
 const notes = [...new Set(reports.flatMap((r) => r.notes))];
 const first = reports[0]!;
 const out: RosterStudyReport = {
-  options: { ...first.options, testSeasons: Object.keys(perSeason).map(Number) },
+  options: { ...first.options, testSeasons: Object.keys(perSeason).map(Number), biasRule },
   fitVersions: Object.assign({}, ...reports.map((r) => r.fitVersions)),
   hazardPresent: reports.every((r) => r.hazardPresent),
   valuations,
