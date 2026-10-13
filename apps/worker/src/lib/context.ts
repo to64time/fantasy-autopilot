@@ -171,7 +171,7 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     now,
     rosters: rosterImport.rosters,
     rosterImport: { fetchedAt: rosterImport.fetchedAt, periodKey: rosterImport.periodKey },
-    preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions, declinedTrades: league.settings?.declinedTrades, pendingTrades: league.settings?.pendingTrades, valuableMargin: league.settings?.valuableMargin, stashMargin: league.settings?.stashMargin, breakouts: league.settings?.breakouts },
+    preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions, declinedTrades: league.settings?.declinedTrades, pendingTrades: league.settings?.pendingTrades, valuableMargin: league.settings?.valuableMargin, stashMargin: league.settings?.stashMargin, breakouts: league.settings?.breakouts, injuryOverrides: league.settings?.injuryOverrides },
     schedule: cfg.schedule,
     standings: await latestStandings(db, cfg.id),
     tradeOffers: await latestTradeOffers(db, cfg.id),

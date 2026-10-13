@@ -1006,6 +1006,19 @@ carries the sim inputs so the Vercel Trades page grades identically; the playoff
 valuable-player guardrail and `playoffOdds` are unchanged. If it fails, the expectation stays and the simulation
 remains a study variant.
 
+#### Owner injury overrides (built Oct 14, 2026)
+Kyle's answer to the last question above: yes, a hand-kept timeline beats the fitted average when a return date is
+public, so the planner accepts a per-player override (`leagues/leagues.json` → `preferences.injuryOverrides`:
+`player`, `outThrough`, `pReturn`; `pnpm db:seed` resolves the player to a canonical id and refuses to write an
+unknown name). The rule is ATMFL's: P(play) = 0 for every week through `outThrough` (this week included: the
+override beats the injury report, so the lineup benches him), `pReturn` in the first week after, then
+1 − (1 − pReturn) × 0.4^k for k further weeks (he returns with probability 0.6 each later week if not yet back), scaled
+by the player's tier as the fitted curves are, never above his healthy rate, with byes still zeroing the week. An
+override whose `outThrough` is more than a week in the past is stale and ignored with a note. No fitted number
+changes: a player without an override gets the same forecast as before (the planner regression test holds), and the
+override is logged on the plan (`PlayerForecast.override`, a "Injury overrides from leagues.json" note). Not a model:
+no backtest, no gate; it is owner knowledge entered by hand and shown wherever it was used.
+
 ### F. In-season level term
 Why: after calibration the shipped forecast is biased +0.93 at QB and +1.39 at K on 2022-2024 (round 1), and the
 calibration intercept moves by season. ATMFL adds, per position, the mean residual of this season's starters so far,

@@ -26,10 +26,11 @@ try {
     const resolved = resolvePreferences(l.preferences, (p) => {
       const pos = normalizePosition(p.position);
       return pos ? index.byExactName(p.name, pos, normalizeTeam(p.team)) : undefined;
-    });
+    }, (id) => index.get(id));
     if (resolved.unresolved.length) throw new Error(`protected players not found in the crosswalk (nothing written): ${JSON.stringify(resolved.unresolved)}`);
+    if (resolved.unresolvedOverrides.length) throw new Error(`injury-override players not found in the crosswalk (nothing written): ${JSON.stringify(resolved.unresolvedOverrides)}`);
     const settings = await applyPreferences(db, l.id, resolved);
-    console.log(`  preferences: protected ${settings.protectedPlayers?.map((p) => p.name).join(", ") || "none"}; hidden pickups ${settings.hiddenPickupPositions?.join(", ") || "none"}; ${settings.declinedTrades?.length ?? 0} declined / ${settings.pendingTrades?.length ?? 0} pending trades`);
+    console.log(`  preferences: protected ${settings.protectedPlayers?.map((p) => p.name).join(", ") || "none"}; hidden pickups ${settings.hiddenPickupPositions?.join(", ") || "none"}; ${settings.declinedTrades?.length ?? 0} declined / ${settings.pendingTrades?.length ?? 0} pending trades; injury overrides ${settings.injuryOverrides?.map((o) => `${o.name} out through wk${o.outThrough} (P(return) ${o.pReturn})`).join(", ") || "none"}`);
   }
 } finally {
   await close();
