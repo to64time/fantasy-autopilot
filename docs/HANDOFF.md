@@ -45,6 +45,26 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   before Week 7); the Scorecard shows the table as soon as the first Tuesday grade runs.
 
 ---
+## Session 2o (item E, built in a worktree on branch `build/E-sources`) — Tuesday Oct 13, 2026 — Yahoo's projection scored live beside ours
+- Item E of `docs/MODEL.md` ("Taking ATMFL's ideas further") is built; the study itself is live and starts with the first
+  `plan-and-alert` run after a Yahoo page import. `packages/planner/src/sources.ts`: `buildSourceLog` (every plan now
+  carries `sourceLog`: ours / FantasyPros r2p_pts / Yahoo's projected points per rostered player, with the import's time
+  and week, kickoff, lock), `gradeSources` (per player the latest run before his kickoff whose import also precedes it;
+  the counting rule; metrics per source and split; FantasyPros walk-forward linear map; 12-roster lineup regret via
+  `optimizeLineup`), `summarizeSourceGrades` (seeded block bootstrap over weeks, verdict adopt / keep / undecided / kill
+  per the Y5 gate), `describeSources`, `sourceTable`. `PlanInput.rosterImport` (worker: `latestRosterImport` in
+  `apps/worker/src/lib/context.ts`), `Grade.sources` via `gradePlan(rs, plan, facts, result?, { weekPlans, priorGrades })`
+  (grade-week loads every plan of the period and the season's earlier grades), scorecard Sources table + tally,
+  `apps/pc-executor run --loop --reimport-hours 6` (re-imports rosters when the latest import is stale or another
+  week's; `latestImport` is now exported from the Yahoo connector).
+- Seed: `pnpm sources:seed --atmfl ../atmfl --nflverse ./data/raw` → `docs/backtest/sources-seed.json`, numbers and the
+  caveat (weeks 1, 2, 4 scraped after the games; week 5 pretime; FantasyPros unmapped) under item E → "Evidence in hand
+  (seed, never counted)". Headline over 4 seed weeks: MAE ours 4.36 · Yahoo 4.23 · blend 4.23; regret a wash.
+- Tests: `packages/planner/test/sources.test.ts` (24, from the real Week 5 page + fixtures and synthetic 12-roster
+  leagues), the real-page test pins a played row keeping its pre-game projection and bye rows at 0. `pnpm check` green
+  (289 pass, 6 skipped page captures).
+- Not done: the live log has no data until Kyle's machine runs `read --week 6` and the planner runs; the FantasyPros map
+  stays identity until the second counted week; `grade-week`'s new query is untested against Supabase (PGlite only).
 
 ## Session 2n — Tuesday Oct 13, 2026 — ATMFL model deep dive; ESPN second-source study (gate failed, code kept)
 - Cloud session on branch `claude/jolly-galileo-igjwmz`, fast-forwarded onto `claude/adoring-faraday-l67y0q` (sessions

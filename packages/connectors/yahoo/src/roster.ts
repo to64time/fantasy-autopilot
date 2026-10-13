@@ -203,7 +203,8 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
   return { snapshotId, teams: reads.length, problems, detectedOverrides, tradeOffers, confirmed };
 }
 
-async function latestImport(db: Db, leagueId: string): Promise<{ periodKey: string | null; rosters: Record<string, ImportedPlayer[]> } | undefined> {
+/** The latest roster import: when it was read, for which week, and the rosters (the executor's re-import check reads the first two). */
+export async function latestImport(db: Db, leagueId: string): Promise<{ periodKey: string | null; fetchedAt: Date; rosters: Record<string, ImportedPlayer[]> } | undefined> {
   const rows = await db
     .select()
     .from(snapshots)
@@ -212,5 +213,5 @@ async function latestImport(db: Db, leagueId: string): Promise<{ periodKey: stri
     .limit(1);
   const latest = rows[0];
   if (!latest) return undefined;
-  return { periodKey: latest.periodKey, rosters: (latest.payload as { rosters: Record<string, ImportedPlayer[]> }).rosters };
+  return { periodKey: latest.periodKey, fetchedAt: new Date(latest.fetchedAt), rosters: (latest.payload as { rosters: Record<string, ImportedPlayer[]> }).rosters };
 }

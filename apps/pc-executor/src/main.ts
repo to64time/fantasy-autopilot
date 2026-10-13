@@ -6,7 +6,10 @@
  *   pnpm --filter @fa/pc-executor start login            open the window; sign in to Yahoo once
  *   pnpm --filter @fa/pc-executor start read --week 7    import all 12 rosters as a roster-import snapshot
  *   pnpm --filter @fa/pc-executor start run              execute approved (submitted) moves once
- *   pnpm --filter @fa/pc-executor start run --loop 300   ...then every 5 minutes until stopped
+ *   pnpm --filter @fa/pc-executor start run --loop 300   ...then every 5 minutes until stopped; in the loop the rosters are
+ *                                                        re-imported when the latest import is older than --reimport-hours
+ *                                                        (default 6) or from another week (item E: Yahoo's projection
+ *                                                        scored beside ours needs a fresh number before every kickoff)
  *
  * Environment: DATABASE_URL (Supabase), YAHOO_PROFILE_DIR (default ./.yahoo-profile, gitignored),
  * SEASON (2026), optional CHROME_PATH, HEADLESS=1. No Yahoo password anywhere.
@@ -15,9 +18,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { eq, sql } from "drizzle-orm";
-import { leagues, openPostgres, raiseException } from "@fa/db";
-import { LoginRequiredError, executeSubmitted, importRosters, leagueUrl } from "@fa/connector-yahoo";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { leagues, openPostgres, raiseException, snapshots } from "@fa/db";
+import { LoginRequiredError, executeSubmitted, importRosters, latestImport, leagueUrl } from "@fa/connector-yahoo";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { PlaywrightYahooBrowser } from "./playwright-browser";
@@ -37,6 +40,7 @@ const { positionals, values } = parseArgs({
     league: { type: "string", default: "hypeseason" },
     season: { type: "string", default: process.env.SEASON ?? "2026" },
     teams: { type: "string", default: "12" },
+    "reimport-hours": { type: "string", default: "6" },
   },
 });
 const command = positionals[0] ?? "run";
@@ -68,20 +72,52 @@ async function requireDb() {
   return handle;
 }
 
-async function once(): Promise<void> {
+type Db = Awaited<ReturnType<typeof requireDb>>["db"];
+
+async function readRosters(db: Db, week: number): Promise<void> {
+  const teams = Array.from({ length: Number(values.teams) }, (_, i) => i + 1);
+  const r = await importRosters(db, browser, { ref, teams, leagueId: leagueCfg!.id, period: { season, week }, ruleset, index });
+  console.log(`imported ${r.teams} rosters -> snapshot ${r.snapshotId}; ${r.problems.length} with problems; ${r.detectedOverrides.length} manual override(s) detected`);
+  for (const p of r.problems) console.error(`  team ${p.team}:`, p.unresolved, p.violations);
+  for (const o of r.detectedOverrides) console.log(`  override: ${o.playerId} ${o.from} -> ${o.to}`);
+  for (const c of r.confirmed) console.log(`  confirmed from the page: ${c.type} ${c.actionId}`);
+  console.log(`  ${r.tradeOffers.length} trade offer(s) pending on the team page${r.tradeOffers.length ? " (the next plan grades them)" : ""}`);
+  for (const o of r.tradeOffers) console.log(`  offer ${o.id}: team ${o.otherTeam ?? "?"} give ${o.give.join(", ") || "-"} get ${o.get.join(", ") || "-"}${o.unresolved.length ? ` unresolved ${o.unresolved.join(", ")}` : ""}${o.reviewUrl ? "" : " (no review link)"}`);
+}
+
+/** The week the planner is working on: --week, else the latest recorded plan's. */
+async function currentWeek(db: Db): Promise<number | undefined> {
+  if (values.week) return Number(values.week);
+  const rows = await db.select({ periodKey: snapshots.periodKey }).from(snapshots).where(and(eq(snapshots.leagueId, leagueCfg!.id), eq(snapshots.kind, "plan"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  const m = rows[0]?.periodKey?.match(/^(\d{4})-w(\d{2})$/);
+  return m && Number(m[1]) === season ? Number(m[2]) : undefined;
+}
+
+/**
+ * In the loop: re-import the rosters when the latest import is older than --reimport-hours or from another week, so
+ * the source log carries Yahoo's current number before each kickoff (and the planner sees the rosters as they are).
+ */
+async function reimportIfStale(db: Db): Promise<void> {
+  const hours = Number(values["reimport-hours"]);
+  if (!(hours > 0)) return;
+  const week = await currentWeek(db);
+  if (!week) return;
+  const latest = await latestImport(db, leagueCfg!.id);
+  const key = `${season}-w${String(week).padStart(2, "0")}`;
+  const ageHours = latest ? (Date.now() - latest.fetchedAt.getTime()) / 3_600_000 : Infinity;
+  if (latest && latest.periodKey === key && ageHours < hours) return;
+  console.log(`${new Date().toISOString()} re-importing rosters for week ${week}: latest import ${latest ? `${latest.periodKey} ${ageHours.toFixed(1)} h old` : "none"}`);
+  await readRosters(db, week);
+}
+
+async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
   const { db, close } = await requireDb();
   try {
     if (command === "read") {
       if (!values.week) throw new Error("--week is required for read");
-      const teams = Array.from({ length: Number(values.teams) }, (_, i) => i + 1);
-      const r = await importRosters(db, browser, { ref, teams, leagueId: leagueCfg!.id, period: { season, week: Number(values.week) }, ruleset, index });
-      console.log(`imported ${r.teams} rosters -> snapshot ${r.snapshotId}; ${r.problems.length} with problems; ${r.detectedOverrides.length} manual override(s) detected`);
-      for (const p of r.problems) console.error(`  team ${p.team}:`, p.unresolved, p.violations);
-      for (const o of r.detectedOverrides) console.log(`  override: ${o.playerId} ${o.from} -> ${o.to}`);
-      for (const c of r.confirmed) console.log(`  confirmed from the page: ${c.type} ${c.actionId}`);
-      console.log(`  ${r.tradeOffers.length} trade offer(s) pending on the team page${r.tradeOffers.length ? " (the next plan grades them)" : ""}`);
-      for (const o of r.tradeOffers) console.log(`  offer ${o.id}: team ${o.otherTeam ?? "?"} give ${o.give.join(", ") || "-"} get ${o.get.join(", ") || "-"}${o.unresolved.length ? ` unresolved ${o.unresolved.join(", ")}` : ""}${o.reviewUrl ? "" : " (no review link)"}`);
+      await readRosters(db, Number(values.week));
     } else {
+      if (opts.loop) await reimportIfStale(db);
       const report = await executeSubmitted(db, browser, { leagueId: leagueCfg!.id, ref, season, ruleset, index });
       console.log(`${new Date().toISOString()} considered ${report.considered} approved move(s)`);
       for (const r of report.results) console.log(`  ${r.outcome.padEnd(9)} ${r.type} ${r.actionId}: ${r.note}`);
@@ -101,11 +137,11 @@ try {
     const ok = await browser.waitForLogin(`${leagueUrl(ref)}/${ref.team}`);
     console.log(ok ? "Signed in: the profile now holds your Yahoo session." : "Timed out waiting for a signed-in team page.");
   } else if (command === "read" || command === "run") {
-    await once();
     const every = values.loop ? Number(values.loop) : 0;
+    await once({ loop: every > 0 });
     while (every > 0) {
       await new Promise((r) => setTimeout(r, every * 1000));
-      await once();
+      await once({ loop: true });
     }
   } else {
     throw new Error(`unknown command ${command}; use login, read or run`);

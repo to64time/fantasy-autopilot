@@ -32,8 +32,8 @@ async function pull(db: Db, leagueId: string | undefined, key: keyof typeof SOUR
   return f;
 }
 
-/** The latest roster import for every team in the league (the manual connector writes these snapshots). */
-export async function latestRosters(db: Db, leagueId: string): Promise<Map<number, ImportedPlayer[]>> {
+/** The latest roster import for every team in the league, with when it was read and for which week (the source log needs both). */
+export async function latestRosterImport(db: Db, leagueId: string): Promise<{ rosters: Map<number, ImportedPlayer[]>; fetchedAt: Date; periodKey: string }> {
   const rows = await db
     .select()
     .from(snapshots)
@@ -43,7 +43,12 @@ export async function latestRosters(db: Db, leagueId: string): Promise<Map<numbe
   const latest = rows[0];
   if (!latest) throw new Error(`No roster import for ${leagueId}; paste the Yahoo page or run the scrape import first.`);
   const payload = latest.payload as { rosters: Record<string, ImportedPlayer[]> };
-  return new Map(Object.entries(payload.rosters).map(([t, ps]) => [Number(t), ps]));
+  return { rosters: new Map(Object.entries(payload.rosters).map(([t, ps]) => [Number(t), ps])), fetchedAt: new Date(latest.fetchedAt), periodKey: latest.periodKey ?? "" };
+}
+
+/** The latest roster import for every team in the league (the manual connector writes these snapshots). */
+export async function latestRosters(db: Db, leagueId: string): Promise<Map<number, ImportedPlayer[]>> {
+  return (await latestRosterImport(db, leagueId)).rosters;
 }
 
 /** My team's waiver priority from the latest Yahoo page import, when the header showed it. */
@@ -129,6 +134,7 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     { source: "nflverseInjuries", fetchedAt: injuries.fetchedAt },
     { source: "fantasyprosWeekly", fetchedAt: ecr.fetchedAt },
   ];
+  const rosterImport = await latestRosterImport(db, cfg.id);
   return {
     inputAges,
     leagueId: cfg.id,
@@ -137,7 +143,8 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     index,
     period: { season, week },
     now,
-    rosters: await latestRosters(db, cfg.id),
+    rosters: rosterImport.rosters,
+    rosterImport: { fetchedAt: rosterImport.fetchedAt, periodKey: rosterImport.periodKey },
     preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions, declinedTrades: league.settings?.declinedTrades, pendingTrades: league.settings?.pendingTrades, valuableMargin: league.settings?.valuableMargin, stashMargin: league.settings?.stashMargin },
     schedule: cfg.schedule,
     standings: await latestStandings(db, cfg.id),

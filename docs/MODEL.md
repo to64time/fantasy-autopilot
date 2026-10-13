@@ -1109,6 +1109,62 @@ scrapes) and 5 (pre-kickoff), seeded by `pnpm sources:seed` with provenance flag
 Power, stated now: 8 weeks resolve only a ≈ 1 point/team-week regret effect; the MAE arm (≈ 1,500 paired player-weeks,
 SE ≈ 0.08) is the realistic route.
 
+#### Build (Oct 13, 2026)
+`packages/planner/src/sources.ts`: `buildSourceLog` (called from `finishPlan` after the forecasts; `Plan.sourceLog` holds,
+for every player on every imported roster, ours, FantasyPros' r2p_pts, Yahoo's projected points off the roster import,
+the import's time and week, kickoff and lock state), `gradeSources` (per player the latest run before his kickoff whose
+import also precedes it; the counting rule; MAE / bias / RMSE / within-position Spearman per source for all rosters, my
+roster, my starters, by status and by Yahoo's age at kickoff; the walk-forward linear map for FantasyPros from the earlier
+counted weeks, per position with ≥ 20 rows else pooled, identity on the first counted week; the 12-roster lineup regret
+per source through `optimizeLineup`, a player no run preceded worth his actual points to every source), and
+`summarizeSourceGrades` (counted weeks pooled, seeded block bootstrap over weeks, the verdict adopt / keep / undecided /
+kill as Y5 states it). `gradePlan(..., { weekPlans, priorGrades })` stores the grade in `Grade.sources` with the running
+tally; `grade-week` passes every run of the period and the season's earlier grades; the scorecard shows a Sources table
+and the tally line; `apps/pc-executor run --loop` re-imports rosters when the latest import is older than
+`--reimport-hours` (default 6) or from another week. A played row keeps its pre-game projection and a bye row projects 0
+on the real Week 5 page (pinned in the connector's test).
+
+#### Evidence in hand (seed, never counted)
+`pnpm sources:seed --atmfl ../atmfl --nflverse ./data/raw` (`docs/backtest/sources-seed.json`): ATMFL's `lineups_2026.csv`
+gives Yahoo's number for all 12 rosters (192 players a week); ours is rebuilt point in time with the live fit from the
+week's FantasyPros scrape, the box scores before the week and the week's injury report and lines. **Caveat: weeks 1, 2
+and 4 were scraped after the games.** Yahoo keeps the pre-game projection on a played row (the Week 5 page shows it), but
+nothing proves those numbers never moved before kickoff, so they are provenance `atmfl-retro` and the import-before-
+kickoff rule is waived for them; week 5 was scraped Saturday Oct 10 before kickoff (`atmfl-pretime`, the Thursday
+players left out, the Monday BUF-LA game not yet in the box scores and left out). FantasyPros' r2p_pts exists only for
+week 5 (the committed fixture) and is unmapped there (its own scoring scale), so its MAE is not comparable yet. Players
+Yahoo marks Out project 0 on both sides (n = 12-21 a week) and score 0: they count as rostered player-weeks, as the rule
+says, and flatter both sources equally. Nothing here counts toward Y1-Y6; the live log starts with the first
+`plan-and-alert` run after a Yahoo page import.
+
+| week | provenance | scored | Yahoo cov. | MAE ours | MAE Yahoo | MAE FP | MAE blend | bias ours | bias Yahoo | ρ ours | ρ Yahoo | bench left ours | Yahoo | blend |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-w01 | atmfl-retro | 192 | 100% | 5.05 | 4.79 | — | 4.88 | 1.23 | 0.29 | 0.24 | 0.30 | 21.3 | 17.9 | 22.0 |
+| 2026-w02 | atmfl-retro | 192 | 100% | 4.36 | 4.38 | — | 4.27 | 0.59 | -0.22 | 0.38 | 0.32 | 7.9 | 8.9 | 7.7 |
+| 2026-w04 | atmfl-retro | 192 | 100% | 3.83 | 3.59 | — | 3.64 | 0.62 | 0.13 | 0.31 | 0.37 | 12.0 | 12.3 | 13.8 |
+| 2026-w05 | atmfl-pretime | 156 | 100% | 4.16 | 4.13 | 6.34 | 4.09 | 0.96 | 0.42 | 0.38 | 0.48 | 7.6 | 4.1 | 4.9 |
+
+Per position, MAE ours / Yahoo / blend (n): QB w1 11.08 / 8.47 / 9.78 (20), w2 8.52 / 8.88 / 8.27 (22), w4 3.97 / 3.36 /
+3.40 (22), w5 6.61 / 6.44 / 6.25 (18); RB w1 4.37 / 4.66 / 4.51 (54), w2 2.86 / 3.05 / 2.86 (54), w4 3.87 / 4.00 / 3.93 (51),
+w5 3.52 / 3.65 / 3.58 (43); WR w1 4.21 / 4.22 / 4.13 (68), w2 4.04 / 3.99 / 3.97 (69), w4 3.92 / 3.58 / 3.70 (68), w5 3.45 /
+3.39 / 3.41 (54); TE w1 4.24 / 4.04 / 4.11 (23), w2 3.53 / 3.97 / 3.73 (21), w4 3.51 / 3.46 / 3.42 (22), w5 5.06 / 4.54 / 4.72
+(18); K w1 3.98 / 3.30 / 3.59, w2 4.19 / 3.59 / 3.83, w4 4.44 / 4.38 / 4.28 (12 each), w5 5.77 / 5.72 / 5.66 (10); DEF w1 5.45 /
+5.22 / 5.27 (15), w2 6.57 / 5.65 / 6.05 (14), w4 3.13 / 2.33 / 2.71 (17), w5 3.39 / 3.83 / 3.56 (13).
+Bias by status, ours / Yahoo (n): healthy w1 +0.61 / +0.17 (153), w2 +0.92 / +0.42 (152), w4 +0.76 / +0.16 (160), w5 +1.20 /
++0.84 (122); Questionable w1 +1.49 / −0.26 (24), w2 −2.18 / −2.80 (21), w4 −0.22 / −0.04 (12), w5 +0.27 / −2.85 (13).
+My starters / my roster, MAE ours / Yahoo: w1 7.79 / 6.75 · 6.28 / 5.98; w2 2.66 / 3.76 · 2.99 / 3.57; w4 6.70 / 5.70 · 5.35 /
+4.62; w5 5.92 / 5.08 · 4.77 / 4.30.
+Pooled over the 4 seed weeks (732 paired player-weeks; the bootstrap over 4 weeks is indicative only): MAE ours 4.36 ·
+Yahoo 4.23 (−0.13 [−0.24, −0.01]) · blend 4.23 (−0.13 [−0.18, −0.09]) · 2:1 4.25; ρ ours 0.33 · Yahoo 0.36; bench left per
+team-week ours 12.2 · Yahoo 10.8 · blend 12.1 (−0.10 [−1.44, +1.24]); Questionable bias ours −0.13 · Yahoo −1.47 (70).
+What the seed suggests, to be tested live and not believed yet: Yahoo is within Y1's ±0.30 pooled (−0.13) and within
+±0.50 at every position; the blend's MAE is below the better parent in 3 of 4 weeks but by less than Y3's 0.05 pooled
+(4.23 vs 4.23); Y2 reads the other way round (Yahoo *over*-projects Questionable players, bias −1.47 against our −0.13, so
+Yahoo discounts them less, not more); regret is a wash with a wide interval, as the power statement said. The pretime
+week (5) is the only one that would have counted had the live system run: there Yahoo and the blend both beat ours by a
+hair on MAE and clearly on bench points left (4.1 / 4.9 vs 7.6 over 12 rosters), which is one week.
+
+### C. Live scorecard: counterfactual value of recommendations (build; claims for the season)
 ### C. Live scorecard: counterfactual value of recommendations (built Oct 13, 2026; claims for the season)
 Built as designed below: `packages/planner/src/counterfactual.ts` (`collectRecommendations`, `gradeRecommendations`,
 `summarize`, `describeRecommendations`, `recordRecommendationGrades`), wired into `grade-week` and the Scorecard page;
