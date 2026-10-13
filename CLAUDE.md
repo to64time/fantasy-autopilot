@@ -51,7 +51,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (canonical = nflverse: LA, LV, WAS, JAX...), Yahoo defense labels. Fixture `fixtures/players/crosswalk-2026.csv` is built by
   `pnpm crosswalk:build` from nflverse weekly rosters + DynastyProcess db_playerids (both in gitignored `data/raw/`).
 - `packages/connectors/manual` — HypeSeason roster import: ATMFL scrape dumps and pasted Yahoo "My Team" pages ->
-  validated roster snapshot in canonical ids (`rosterFromScrape`, `rosterFromPaste`, shared `rosterFromRows`).
+  validated roster snapshot in canonical ids (`rosterFromScrape`, `rosterFromPaste`, shared `rosterFromRows`);
+  `roster-check.ts` (`moveShowsOnRoster`: does an imported roster carry out a lineup, pickup or trade; `normalizeSlot`).
 - `packages/connectors/yahoo` — the Yahoo browser connector (`docs/YAHOO-CONNECTOR.md`): `parseTeamPage`, `importRosters`
   (all teams -> roster-import snapshot + detected manual overrides), `parseRosterForm`/`buildLineupBody`, `setLineup`
   (post, re-read, confirm only from the re-read), `addDrop` (add / drop / add_drop / waiver_claim through the players
@@ -103,7 +104,12 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   the latest import, graded with `gradeOffer`: a clearly losing one becomes a `trade_respond` reject intent, a clearly
   winning one an accept intent that still needs Kyle's approval, the rest are listed as his call; an offer matching a
   `declinedTrades` note is rejected again without grading; ideas matching a declined or pending note are never proposed;
-  in `plan.tradeOffers`, shown on the site's Trades page).
+  in `plan.tradeOffers`, shown on the site's Trades page). `counterfactual.ts` (MODEL.md → C): `collectRecommendations`
+  (the planner's pickup and trade rows, the top three trade ideas, held offers; outcomes from the ledger events and later
+  roster imports; repeats collapsed), `gradeRecommendations` (added minus dropped actual points per week from the first
+  week recommended), `summarize` / `describeRecommendations`, `recordRecommendationGrades` (`recommendations` snapshot,
+  once per period; built by `grade-week`, shown on the Scorecard). Intents carry `expected` gains, copied into the
+  ledger row's `explanation`, never its payload.
   `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.

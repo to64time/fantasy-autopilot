@@ -899,7 +899,11 @@ scrapes) and 5 (pre-kickoff), seeded by `pnpm sources:seed` with provenance flag
 Power, stated now: 8 weeks resolve only a ≈ 1 point/team-week regret effect; the MAE arm (≈ 1,500 paired player-weeks,
 SE ≈ 0.08) is the realistic route.
 
-### C. Live scorecard: counterfactual value of recommendations (build; claims for the season)
+### C. Live scorecard: counterfactual value of recommendations (built Oct 13, 2026; claims for the season)
+Built as designed below: `packages/planner/src/counterfactual.ts` (`collectRecommendations`, `gradeRecommendations`,
+`summarize`, `describeRecommendations`, `recordRecommendationGrades`), wired into `grade-week` and the Scorecard page;
+`Plan.intents[].expected` carries the planner's expectation into the ledger row's `explanation` (see HANDOFF, session 2o).
+
 ATMFL's grader records added-minus-dropped points for every logged idea from the week it was made, without knowing
 whether Kyle took it, counting repeats twice. Ours: every recommendation (ledger rows of type add / add_drop / drop /
 waiver_claim / trade_respond / trade_propose with actor "planner", any status; the top three ideas of each trade-ideas

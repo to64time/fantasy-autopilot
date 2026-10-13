@@ -1,0 +1,50 @@
+/**
+ * Does a roster, as any import shows it, carry out a recorded move? Shared by the Yahoo connector's
+ * read-back confirmation and the counterfactual grader (a later import showing a move Kyle made himself).
+ */
+import type { ActionType } from "@fa/core";
+import type { ImportedPlayer } from "./roster";
+
+/** A slot label as a page or import shows it, normalized to our ruleset's name. */
+export function normalizeSlot(label: string): string {
+  const s = label.trim().toUpperCase();
+  if (s === "IR+" || s === "IL") return "IR";
+  if (s === "FLEX") return "W/R/T";
+  return s;
+}
+
+export interface MovePayloadShape {
+  lineup?: Array<{ slot: string; playerId: string }>;
+  add?: string | null;
+  drop?: string | null;
+  /** Trades: canonical ids leaving my roster and joining it. */
+  give?: string[];
+  get?: string[];
+  decision?: "accept" | "reject";
+}
+
+/**
+ * A lineup: every wanted slot. A pickup: the added player is on the roster and the dropped one is gone.
+ * A trade (an accepted offer, or a proposal the other side took): every player received is on the roster
+ * and every player given is gone. A rejected offer, or anything else, cannot be read off the roster.
+ */
+export function moveShowsOnRoster(a: { type: ActionType; payload: unknown }, roster: readonly ImportedPlayer[]): boolean {
+  const slot = new Map(roster.map((p) => [p.id, normalizeSlot(p.slot)]));
+  const payload = (a.payload ?? {}) as MovePayloadShape;
+  if (a.type === "set_lineup") {
+    const wanted = payload.lineup ?? [];
+    return wanted.length > 0 && wanted.every((w) => slot.get(w.playerId) === normalizeSlot(w.slot));
+  }
+  if (a.type === "add" || a.type === "add_drop" || a.type === "waiver_claim" || a.type === "drop") {
+    const addOk = payload.add ? slot.has(payload.add) : a.type !== "add" && a.type !== "add_drop" && a.type !== "waiver_claim";
+    const dropOk = payload.drop ? !slot.has(payload.drop) : a.type !== "drop";
+    return addOk && dropOk;
+  }
+  if (a.type === "trade_propose" || (a.type === "trade_respond" && payload.decision === "accept")) {
+    const give = payload.give ?? [];
+    const get = payload.get ?? [];
+    if (!give.length && !get.length) return false;
+    return get.every((id) => slot.has(id)) && give.every((id) => !slot.has(id));
+  }
+  return false;
+}

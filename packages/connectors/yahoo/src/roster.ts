@@ -4,7 +4,7 @@
  */
 import type { Period } from "@fa/core";
 import { periodKey } from "@fa/core";
-import { type ImportedPlayer, type RosterSnapshot, rosterFromRows } from "@fa/connector-manual";
+import { type ImportedPlayer, type RosterSnapshot, moveShowsOnRoster, rosterFromRows } from "@fa/connector-manual";
 import { type Db, type Action, actions, manualOverrides, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import type { PlayerIndex } from "@fa/players";
@@ -14,7 +14,6 @@ import { randomUUID } from "node:crypto";
 import { type FetchedPage, LoginRequiredError, type YahooBrowser, looksLikeLogin } from "./browser";
 import { parseTeamPage, type TeamOverview, type YahooRosterRow } from "./team-page";
 import { type IncomingOffer, offersFromTeamPage } from "./trades";
-import { normalizeSlot } from "./roster-form";
 import { type YahooLeagueRef, teamPageUrl } from "./urls";
 
 /** Yahoo's team abbreviations as shown on the page -> our canonical codes (nflverse). */
@@ -115,24 +114,8 @@ export interface ImportResult {
   confirmed: Array<{ actionId: string; type: Action["type"] }>;
 }
 
-/**
- * Does the roster as Yahoo shows it carry out this move? A lineup: every wanted slot. A pickup: the
- * added player is on the roster and the dropped one is gone. Anything else cannot be read off the page.
- */
-export function moveShowsOnRoster(a: Pick<Action, "type" | "payload">, roster: readonly ImportedPlayer[]): boolean {
-  const slot = new Map(roster.map((p) => [p.id, normalizeSlot(p.slot)]));
-  const payload = (a.payload ?? {}) as { lineup?: Array<{ slot: string; playerId: string }>; add?: string | null; drop?: string | null };
-  if (a.type === "set_lineup") {
-    const wanted = payload.lineup ?? [];
-    return wanted.length > 0 && wanted.every((w) => slot.get(w.playerId) === normalizeSlot(w.slot));
-  }
-  if (a.type === "add" || a.type === "add_drop" || a.type === "waiver_claim" || a.type === "drop") {
-    const addOk = payload.add ? slot.has(payload.add) : a.type !== "add" && a.type !== "add_drop" && a.type !== "waiver_claim";
-    const dropOk = payload.drop ? !slot.has(payload.drop) : a.type !== "drop";
-    return addOk && dropOk;
-  }
-  return false;
-}
+/** The roster check lives with the import shapes (`@fa/connector-manual`); re-exported here for the executor and the tests. */
+export { moveShowsOnRoster } from "@fa/connector-manual";
 
 /**
  * Rule 3: a move is confirmed only from the platform. The alert's Done tap records what Kyle said

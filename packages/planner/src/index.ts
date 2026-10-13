@@ -85,6 +85,26 @@ export interface PlayerForecast {
   ecrProjected?: number;
 }
 
+/** What the planner expected a move to gain, kept with the ledger row's explanation (never in the payload) for the counterfactual grade. */
+export interface ExpectedGain {
+  /** Points this week (a streaming pickup). */
+  gainThisWeek?: number;
+  /** Weighted rest-of-season points (a stash, a trade). */
+  gainRos?: number;
+  /** The same per week-equivalent. */
+  perWeek?: number;
+}
+
+export interface PlanIntent {
+  type: ActionType;
+  payload: unknown;
+  summary: string;
+  /** Set when the move needs Kyle's own approval whatever the ladder says (it drops a valuable player). */
+  approval?: string;
+  /** The gain the planner expected (streaming, stash and trade_respond intents); graded against what happened. */
+  expected?: ExpectedGain;
+}
+
 export interface Plan {
   leagueId: string;
   period: Period;
@@ -101,7 +121,7 @@ export interface Plan {
   winProbability?: number;
   streaming: StreamDecision[];
   scratches: ScratchSwap[];
-  intents: Array<{ type: ActionType; payload: unknown; summary: string; /** Set when the move needs Kyle's own approval whatever the ladder says (it drops a valuable player). */ approval?: string }>;
+  intents: PlanIntent[];
   notes: string[];
   playoffs?: PlayoffOdds;
   /** Incoming offers graded on the rest-of-season values, when the import carried any. */
@@ -366,7 +386,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
       continue;
     }
     if (s.recommend && s.best) {
-      intents.push({ type: s.current ? "add_drop" : "add", payload: { add: s.best.id, drop: s.current?.id ?? null, position: s.position }, summary: `${s.position}: add ${s.best.name}${s.current ? `, drop ${s.current.name}` : ""} (+${s.gain.toFixed(1)})` });
+      intents.push({ type: s.current ? "add_drop" : "add", payload: { add: s.best.id, drop: s.current?.id ?? null, position: s.position }, summary: `${s.position}: add ${s.best.name}${s.current ? `, drop ${s.current.name}` : ""} (+${s.gain.toFixed(1)})`, expected: { gainThisWeek: s.gain } });
     }
   }
 
@@ -414,7 +434,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     : [];
   for (const st of stashes) {
     if (intents.some((i) => (i.payload as { add?: unknown }).add === st.add.id)) continue;
-    intents.push({ type: "add_drop", payload: { add: st.add.id, drop: st.drop.id, position: st.add.position }, summary: st.summary });
+    intents.push({ type: "add_drop", payload: { add: st.add.id, drop: st.drop.id, position: st.add.position }, summary: st.summary, expected: { gainRos: st.gain, perWeek: ros.weeksEquivalent > 0 ? st.gain / ros.weeksEquivalent : undefined } });
   }
   if (playoffs && playoffs.mine.playoff < 0.25) notes.push(`No playoff stashes: playoff odds ${(100 * playoffs.mine.playoff).toFixed(0)}% (stashes are suggested from 25%).`);
   notes.push(...ros.notes.filter((n) => !notes.includes(n)));
@@ -523,3 +543,4 @@ export * from "./trades";
 export * from "./playoffs";
 export * from "./waivers";
 export * from "./valuable";
+export * from "./counterfactual";

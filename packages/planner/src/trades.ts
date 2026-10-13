@@ -2,11 +2,10 @@
  * Trade grading on top of the rest-of-season forecast: a player is worth his per-week forecast in
  * every remaining week (0 on a bye), through the last regular-season week by default.
  */
-import type { ActionType } from "@fa/core";
 import { gradeTrade, proposeTrades, type TradeGrade, type TradeIdea, type TradeOffer, type TradePlayer } from "@fa/decisions";
 import { normalizeName } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
-import { type PlanInput, restOfSeason } from "./index";
+import { type PlanInput, type PlanIntent, restOfSeason } from "./index";
 import type { PlayoffOdds } from "./playoffs";
 
 /** A trade Kyle already declined or has pending (leagues.json → preferences; players as names or canonical ids). */
@@ -206,9 +205,9 @@ export interface GradedIncomingOffer {
  * (always behind his approval), the rest are listed for him to decide. Offers that did not resolve,
  * name no team, or match a note in the league settings are held with the reason.
  */
-export function gradeIncomingOffers(input: PlanInput, opts: TradeValueOptions = {}): { offers: GradedIncomingOffer[]; intents: Array<{ type: ActionType; payload: unknown; summary: string }>; notes: string[] } {
+export function gradeIncomingOffers(input: PlanInput, opts: TradeValueOptions = {}): { offers: GradedIncomingOffer[]; intents: PlanIntent[]; notes: string[] } {
   const offers: GradedIncomingOffer[] = [];
-  const intents: Array<{ type: ActionType; payload: unknown; summary: string }> = [];
+  const intents: PlanIntent[] = [];
   const notes: string[] = [];
   let find: ReturnType<typeof noteFinder> | undefined;
   const nameIn = (offer: PendingOffer, id: string) => offer.names?.[id];
@@ -240,11 +239,13 @@ export function gradeIncomingOffers(input: PlanInput, opts: TradeValueOptions = 
     const matched = pendingNote ? { kind: pendingNote.kind, note: pendingNote.note } : undefined;
     const g = graded.grade;
     const who = `give ${graded.giveNames.join(", ") || "nobody"}; get ${graded.getNames.join(", ") || "nobody"}`;
+    // What the planner expects the answer to be worth: accepting gains my side's delta; rejecting avoids losing it.
+    const expected = { gainRos: g.verdict === "reject" ? -g.mine.delta : g.mine.delta, perWeek: g.verdict === "reject" ? -g.mine.perWeek : g.mine.perWeek };
     if (g.verdict === "reject") {
-      intents.push({ type: "trade_respond", payload: { ...trade, decision: "reject" }, summary: `Reject ${label}: ${who} (${g.reason})` });
+      intents.push({ type: "trade_respond", payload: { ...trade, decision: "reject" }, summary: `Reject ${label}: ${who} (${g.reason})`, expected });
       offers.push({ offer, graded, decision: "reject", matched });
     } else if (g.verdict === "accept") {
-      intents.push({ type: "trade_respond", payload: { ...trade, decision: "accept" }, summary: `Accept ${label}: ${who} (${g.reason})` });
+      intents.push({ type: "trade_respond", payload: { ...trade, decision: "accept" }, summary: `Accept ${label}: ${who} (${g.reason})`, expected });
       offers.push({ offer, graded, decision: "accept", matched });
     } else offers.push({ offer, graded, hold: `${label}: ${g.reason}`, matched });
   }

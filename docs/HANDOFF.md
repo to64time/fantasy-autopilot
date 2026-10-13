@@ -4,6 +4,48 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2o (item C) — Tuesday Oct 13, 2026 — counterfactual grading of recommendations (MODEL.md → C)
+- Built on branch `build/C-counterfactual` from `31ff320`, exactly the MODEL.md design. `Plan.intents` entries are now
+  `PlanIntent` with optional `expected: { gainThisWeek?, gainRos?, perWeek? }` (streaming pickups: this week's gain;
+  playoff stashes: the weighted rest-of-season gain and per week-equivalent; `trade_respond` intents: my side's delta,
+  negated for a reject). `recordPlan` copies it (and `approval`) into `explanation`, never the payload: the idempotency
+  key is unchanged and a re-recorded plan creates no new ledger rows (tested).
+- `moveShowsOnRoster` (and `normalizeSlot`) moved to `packages/connectors/manual/src/roster-check.ts`, re-exported by
+  the Yahoo connector; it now also reads a `trade_propose` or an accepted `trade_respond` off the roster (every player
+  received present, every player given gone); a rejected offer never shows.
+- `packages/planner/src/counterfactual.ts`: `collectRecommendations(db, { id, myTeam }, throughWeek)` = the planner's
+  ledger rows of type add / add_drop / drop / waiver_claim / trade_respond / trade_propose (first event by actor
+  "planner", any status; a lineup and Kyle's own rows are not recommendations) with the outcome from the status and
+  events (confirmed → taken_confirmed, reported_done → taken_reported, failed, expired → ignored, cancelled by actor
+  "policy" → observed, cancelled by anyone else → declined, open → pending) and, for anything not taken, the first
+  roster-import snapshot fetched after the row that shows the move → taken_by_hand; plus the top three ideas of each
+  `trade-ideas` snapshot (kind trade_idea, not_sent unless a later import shows the trade) and the incoming offers a plan
+  held for Kyle's call (kind trade_offer: taken_by_hand / ignored / pending). Repeats of the same (type, add, drop)
+  collapse to one record: the first week keeps the clock and the expectation, the most settled outcome wins, a ledger
+  kind beats an idea or a held offer, the rest are `repeats[]`. `gradeRecommendations(rs, recs, facts, throughWeek)`:
+  weekly added-minus-dropped points (a trade: received minus given), 0 on a bye, a player whose team played but has no
+  row counted 0 under `noBoxScore`; cumulative, perWeek, winWeeks, `realizedMinusExpected` (perWeek vs `expected.perWeek`
+  else `gainThisWeek`). `summarize` = kind × outcome rows plus the headline (ledger kinds only; ideas never sent are
+  listed, not counted); `describeRecommendations` one line; `recordRecommendationGrades` stores a `recommendations`
+  snapshot once per periodKey.
+- Wired: `grade-week` collects and grades after the week grade and before `expireOpen` (so this week's still-open
+  moves read as pending, not ignored), stores the snapshot and appends the one line to the Tuesday ntfy body in
+  recommend mode (a failure there is logged and does not stop the grade). The Scorecard page has a Recommendations
+  section: the headline, the kind × outcome table and every record.
+- Tests: `packages/planner/test/counterfactual.test.ts` (pure: deltas, byes, noBoxScore, trades, collapse, outcome
+  priority, summary line, the trade cases of `moveShowsOnRoster`), `packages/planner/test/collect.test.ts` (PGlite
+  through `recordPlan`, `recordIntent`, `transition`, `applyDecision`, `expireOpen`: every outcome path, ideas and held
+  offers, the re-recorded plan creating no rows, the snapshot idempotency), and a Week 5 case in
+  `apps/worker/test/context.test.ts` (plan Week 5 from the fixtures, record it, grade the recommendations on the now
+  complete Week 5 box scores). `fixtures/worker/stats-player-week-2026.csv` and `stats-team-week-2026.csv` were re-carved
+  from `data/raw` with the original filter (player rows of every player rostered in the Week 5 scrape, all team rows,
+  the fixture's columns): Week 5 is complete now (127 player rows, 28 team rows); earlier weeks only gained rows.
+- `@fa/planner` now depends on `drizzle-orm` (the collector queries the ledger). No forecast changed.
+- Next: the live record starts with the first recorded week (C1-C4 in MODEL.md are claims on the 2026 record, written
+  before Week 7); the Scorecard shows the table as soon as the first Tuesday grade runs.
+
+---
+
 ## Session 2n — Tuesday Oct 13, 2026 — ATMFL model deep dive; ESPN second-source study (gate failed, code kept)
 - Cloud session on branch `claude/jolly-galileo-igjwmz`, fast-forwarded onto `claude/adoring-faraday-l67y0q` (sessions
   2j-2m; `main` still lacks everything since 2i, no PR opened). Kyle: "do a deep dive on github.com/to64time/ATMFL and
