@@ -14,6 +14,7 @@ import type { FantasyPosition } from "@fa/players";
 import { scoreStatLine } from "@fa/scoring";
 import { type Loaded, POSITIONS, type SeasonData } from "./load";
 import { irSamples } from "./ir";
+import { COMPOSITE, type LevelModelSpec, type LevelReport, cachedBase, ebPriors, ebSpecFor, levelCandidates, levelReport, levelResiduals, levelState, withSeasonLevel, withSeasonLevelByPosition } from "./level";
 import { persistenceSamples } from "./persistence";
 import { healthySamples } from "./availability";
 import { handcuffPairs } from "./handcuff";
@@ -32,6 +33,8 @@ export interface ModelSpec {
   /** Second projection source (ESPN stat lines under league rules): "blend" averages it with the rank by
    *  `params.sourceWeight`; "only" replaces the rank where a line exists (the rank stays for players without one). */
   source?: "blend" | "only";
+  /** In-season level term on top of this spec's forecast (the F study, `./level.ts`); the calibration pass ignores it. */
+  level?: LevelModelSpec;
 }
 
 const W75: Record<FantasyPosition, number> = { QB: 0.75, RB: 0.75, WR: 0.75, TE: 0.75, K: 0.85, DEF: 0.85 };
@@ -62,7 +65,12 @@ export const ESPN_MODELS: ModelSpec[] = [
   { name: "S2m rank + ESPN 50/50 + market", params: { ...DEFAULT_PARAMS, sourceWeight: SOURCE_HALF }, useRank: true, useUsage: false, calibrate: true, source: "blend" },
   { name: "S3 M3 on the rank+ESPN mean", params: { ...DEFAULT_PARAMS, rankWeight: W75, sourceWeight: SOURCE_HALF }, useRank: true, useUsage: true, calibrate: true, source: "blend" },
 ];
-export const MODEL_SETS: Record<string, ModelSpec[]> = { core: MODELS, espn: ESPN_MODELS };
+/* --- F. in-season level study: M3 re-run from the same training seasons plus every level candidate (docs/MODEL.md → F). --- */
+export const LEVEL_MODELS: ModelSpec[] = [
+  MODELS.find((m) => m.name === CURRENT_MODEL)!,
+  ...levelCandidates().map((c) => ({ ...MODELS.find((m) => m.name === CURRENT_MODEL)!, name: c.name, level: c.level })),
+];
+export const MODEL_SETS: Record<string, ModelSpec[]> = { core: MODELS, espn: ESPN_MODELS, level: LEVEL_MODELS };
 
 function zero(): Record<FantasyPosition, number> {
   return { QB: 0, RB: 0, WR: 0, TE: 0, K: 0, DEF: 0 };
@@ -102,9 +110,12 @@ export interface Report {
   sourceCoverage?: Record<FantasyPosition, { ranked: number; withSource: number }>;
   regretVsBaseline: Record<string, { meanDiff: number; ci90: [number, number]; weeksBetter: number; weeks: number }>;
   fitted: Record<number, { calibration: Fitted["calibration"]; playRates: PlayRates }>;
+  /** The in-season level study (only when a level model ran). */
+  level?: LevelReport;
 }
 
 export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS, log: (s: string) => void = () => {}): Report {
+  levelState.reset();
   const samples: Sample[] = [];
   const fittedBySeason: Report["fitted"] = {};
   for (const S of testSeasons) {
@@ -127,7 +138,7 @@ export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS
       const prevTrain = [...data.seasons.values()].filter((s) => s.season < calSeason.season);
       const priorsCal = prevTrain.length ? positionPriors(prevTrain.flatMap((s) => s.facts)) : priors;
       const priorsCalX = prevTrain.length ? positionPriors(prevTrain.flatMap((s) => s.expected)) : priorsX;
-      const raws = forecastSeason(data, calSeason, prevTrain, priorsFor(m, priorsCal, priorsCalX), uncal, m, playRates).filter((x) => x.played);
+      const raws = forecastSeason(data, calSeason, prevTrain, priorsFor(m, priorsCal, priorsCalX), uncal, { ...m, level: undefined }, playRates).filter((x) => x.played);
       const calibration = m.calibrate
         ? fitCalibration(raws.map((x) => ({ position: x.position, projected: x.rawIfPlays, actual: x.actual })))
         : identityCal();
@@ -151,7 +162,9 @@ export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS
     });
     samples.push(...byKey.values());
   }
-  const regrets = Object.fromEntries(models.map((m) => [m.name, regret(data, samples, m.name)]));
+  const regretsFull = Object.fromEntries(models.map((m) => [m.name, regret(data, samples, m.name)]));
+  const regrets: Record<string, { meanRegret: number; meanPoints: number; teamWeeks: number; perWeek: Record<string, number> }> =
+    Object.fromEntries(models.map((m) => { const { meanRegret, meanPoints, teamWeeks, perWeek } = regretsFull[m.name]!; return [m.name, { meanRegret, meanPoints, teamWeeks, perWeek }]; }));
   const paired = (baseName: string): Report["regretVsBaseline"] => {
     const base = regrets[baseName]!;
     const out: Report["regretVsBaseline"] = {};
@@ -180,6 +193,14 @@ export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS
         return [p, { ranked: rows.length, withSource: rows.filter((x) => x.hasSource).length }];
       })) as Report["sourceCoverage"])
     : undefined;
+  /* --- F. in-season level study: selection, metrics and the gate, only when a level candidate ran. --- */
+  const level = models.some((m) => m.level)
+    ? levelReport({
+        samples, seasons: testSeasons, base: models[0]!.name, candidates: models.filter((m) => m.level).map((m) => ({ name: m.name, level: m.level! })),
+        regretOf: (name) => regretsFull[name] ?? regret(data, samples, name), rng,
+        baseRows: (S) => (levelState.baseRows.get(baseRowKeys.get(S) ?? "") ?? []) as Row[],
+      })
+    : undefined;
   return {
     seasons: testSeasons,
     models: models.map((m) => m.name),
@@ -189,8 +210,12 @@ export function runBacktest(data: Loaded, testSeasons: number[], models = MODELS
     regretVsCurrent,
     sourceCoverage,
     fitted: fittedBySeason,
+    level,
   };
 }
+
+/** Test season → the cache key of its base (level-free) forecast rows, for the level report. */
+const baseRowKeys = new Map<number, string>();
 
 function identityCal(): Fitted["calibration"] {
   return Object.fromEntries(POSITIONS.map((p) => [p, { a: 0, b: 1, sdC: 2, sdD: 0.4, n: 0 }])) as Fitted["calibration"];
@@ -243,6 +268,9 @@ interface Row {
   position: FantasyPosition;
   rank: number;
   rawIfPlays: number;
+  /** Calibrated mean if he plays, and P(play): the level study re-forecasts from these. */
+  meanIfPlays: number;
+  pPlay: number;
   mean: number;
   actual: number;
   played: boolean;
@@ -250,6 +278,30 @@ interface Row {
 }
 
 function forecastSeason(data: Loaded, s: SeasonData, earlier: SeasonData[], priors: ReturnType<typeof positionPriors>, fit: Fitted, m: ModelSpec, playRates: PlayRates): Row[] {
+  /* --- F. in-season level: the base rows (cached per season × spec × fit) walked week by week; EB priors from the
+     training seasons forecast with this fold's fit. The store is filled only after each week's rows are forecast. --- */
+  if (m.level) {
+    const { level, name, ...rest } = m;
+    const baseSpec: ModelSpec = { ...rest, name: `${name} (base)` };
+    const key = (season: number) => `${season}|${JSON.stringify([rest.params, rest.useRank, rest.useUsage, rest.calibrate, rest.rankConditional, rest.usageSource, rest.source, fit, playRates])}`;
+    const base = cachedBase(key(s.season), () => forecastSeason(data, s, earlier, priors, fit, baseSpec, playRates));
+    baseRowKeys.set(s.season, key(s.season));
+    if (level.eb) {
+      const residuals = earlier.filter((t) => t.ecr.size > 0).map((t) => {
+        const prev = earlier.filter((e) => e.season < t.season);
+        const pr = prev.length ? positionPriors(prev.flatMap((e) => e.facts)) : priors;
+        return levelResiduals(cachedBase(`${key(t.season)}|${JSON.stringify(pr)}`, () => forecastSeason(data, t, prev, pr, fit, baseSpec, playRates)), level.tier);
+      });
+      const eb = ebPriors(residuals);
+      levelState.eb.set(`${s.season}|${name}`, eb);
+      const walked = withSeasonLevelByPosition(base, ebSpecFor(level, eb));
+      levelState.traces.set(`${s.season}|${name}`, walked.trace);
+      return walked.rows;
+    }
+    const walked = withSeasonLevel(base, level);
+    levelState.traces.set(`${s.season}|${name}`, walked.trace);
+    return walked.rows;
+  }
   const out: Row[] = [];
   const prevSeason = earlier.find((e) => e.season === s.season - 1);
   for (const w of s.weeks) {
@@ -286,7 +338,7 @@ function forecastSeason(data: Loaded, s: SeasonData, earlier: SeasonData[], prio
         leagueImpliedTotal: leagueImplied,
         pPlay: r.position === "DEF" ? 1 : playProbability(playRates, r.position, r.ecr, status),
       });
-      out.push({ week: w, id, position: r.position, rank: r.ecr, rawIfPlays: fc.rawIfPlays, mean: fc.mean, actual, played: !!f?.played, hasSource: sourcePts !== undefined });
+      out.push({ week: w, id, position: r.position, rank: r.ecr, rawIfPlays: fc.rawIfPlays, meanIfPlays: fc.meanIfPlays, pPlay: fc.pPlay, mean: fc.mean, actual, played: !!f?.played, hasSource: sourcePts !== undefined });
     }
   }
   return out;
@@ -343,7 +395,7 @@ export function spearman(a: number[], b: number[]): number {
 }
 
 /** Deterministic PRNG (mulberry32) so every model sees the same synthetic rosters. */
-function rng(seed: number) {
+export function rng(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -365,6 +417,8 @@ const TEAMS = 12;
 function regret(data: Loaded, samples: Sample[], model: string) {
   let totalRegret = 0, totalPoints = 0, teamWeeks = 0;
   const perWeek: Record<string, number> = {};
+  /** Mean (model's predicted total − actual total) of the lineup it chose, per week (the lineup-total bias). */
+  const perWeekBias: Record<string, number> = {};
   const byWeek = new Map<string, Sample[]>();
   for (const s of samples) {
     const k = `${s.season}|${s.week}`;
@@ -384,7 +438,7 @@ function regret(data: Loaded, samples: Sample[], model: string) {
       }
       pool.forEach((p, i) => rosters[i % TEAMS]!.push(p));
     }
-    let weekRegret = 0;
+    let weekRegret = 0, weekBias = 0;
     for (const ros of rosters) {
       const byModel: ValuedPlayer[] = ros.map((s) => ({ id: s.id, positions: [s.position], value: s.pred[model] ?? 0 }));
       const byActual: ValuedPlayer[] = ros.map((s) => ({ id: s.id, positions: [s.position], value: s.actual }));
@@ -392,14 +446,16 @@ function regret(data: Loaded, samples: Sample[], model: string) {
       const best = optimizeLineup(data.ruleset, byActual);
       const actualOf = new Map(ros.map((s) => [s.id, s.actual]));
       const chosenPts = chosen.starters.reduce((t, a) => t + (actualOf.get(a.playerId) ?? 0), 0);
+      weekBias += chosen.total - chosenPts;
       totalRegret += best.total - chosenPts;
       weekRegret += best.total - chosenPts;
       totalPoints += chosenPts;
       teamWeeks++;
     }
     perWeek[key] = weekRegret / rosters.length;
+    perWeekBias[key] = weekBias / rosters.length;
   }
-  return { meanRegret: totalRegret / Math.max(1, teamWeeks), meanPoints: totalPoints / Math.max(1, teamWeeks), teamWeeks, perWeek };
+  return { meanRegret: totalRegret / Math.max(1, teamWeeks), meanPoints: totalPoints / Math.max(1, teamWeeks), teamWeeks, perWeek, perWeekBias };
 }
 
 export { rankPoints };
