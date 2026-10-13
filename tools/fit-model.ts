@@ -1,6 +1,6 @@
 /**
  * Fit Forecast v1's parameters on history and save them as a versioned artifact the live planner loads.
- *   pnpm model:fit [--raw ./data/raw] [--train 2021,2022,2023,2024] [--priors 2025] [--out fixtures/models/nfl-v1.json]
+ *   pnpm model:fit [--raw ./data/raw] [--train 2021,2022,2023,2024] [--priors 2025] [--out fixtures/models/nfl-v1.json] [--hazard]
  * Rank curves and calibration need seasons with FantasyPros weekly ranks (2021-2024); usage priors and play
  * rates can use the latest full season.
  */
@@ -15,12 +15,14 @@ const { values } = parseArgs({
     train: { type: "string", default: "2021,2022,2023,2024" },
     priors: { type: "string", default: "2025" },
     out: { type: "string", default: "fixtures/models/nfl-v1.json" },
+    /** Study A-i: also fit the healthy-player hazard and the handcuff share (not read by the planner yet). Off by default. */
+    hazard: { type: "boolean", default: false },
   },
 });
 const train = values.train!.split(",").map(Number);
 const priors = Number(values.priors);
 const data = loadAll(values.raw!, [...new Set([...train, priors])].sort(), process.cwd());
-const fitted = fitForLive(data, train, priors);
+const fitted = fitForLive(data, train, priors, { hazard: values.hazard });
 mkdirSync(dirname(values.out!), { recursive: true });
 writeFileSync(values.out!, `${JSON.stringify(fitted, null, 1)}\n`);
 console.log(`wrote ${values.out}: rank curves + calibration from ${train.join(",")}, priors from ${priors}`);

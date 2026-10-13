@@ -799,6 +799,101 @@ protected); the verdict band (+1.5 / −2 was set on expectations; the study pri
 delta so a re-derived band would be evidence); hand-kept injury timelines as an owner override (ATMFL's `injuries.json`
 beats a fitted average when a return date is public).
 
+#### Results (A-i) — Oct 13, 2026; `pnpm backtest:availability`, `docs/backtest/availability.json` (2024 held out), `availability-holdout-2023.json`, `availability-holdout-2025.json`, `availability-deep-2025.json`
+Built: `@fa/models` `hazard.ts` (`HealthyHazard`, `fitHealthyHazard`, `hazardPlayAhead`, `defaultHealthyHazard`; the
+pooled QB/RB/WR/TE curve shrinks toward the written prior with 10 pseudo-observations, each position toward the
+fitted pooled curve, K toward its own prior, every curve made non-increasing in k by weighted pool-adjacent-violators)
+and `handcuff.ts` (`HandcuffShare`, `fitHandcuff`: ratio of sums over eligible pairs, shrunk toward 0.20 with 10
+pseudo-pairs, per-season estimates, a seeded 90% bootstrap over pairs); `@fa/backtest` `availability.ts`
+(`healthySamples`, `evaluateAvailability`) and `handcuff.ts` (`handcuffPairs`, `evaluateHandcuff`); the optional
+`persistence.hazard` and `handcuff` blocks on the fit types, written only by `pnpm model:fit --hazard` (off by default;
+`fixtures/models/nfl-v1.json` unchanged, asserted by a test). Nothing reads them yet: the planner, `restOfSeason` and
+`gradeTrade` are untouched, and `pnpm backtest` reproduces `docs/backtest/latest.json` byte for byte. ATMFL's
+`availability_2025.json` is copied to `fixtures/models/atmfl-availability-2025.json` for the reference row.
+
+Samples (startable tier by the week's own page, no tag on the final report, team plays in W and W+k): 41,284 /
+54,954 / 65,539 training rows for the three fits, 13,670 (2023), 10,585 (2024: its pages start at week 4) and 13,867
+(2025) held-out rows, 214-223 player-seasons each.
+
+**Brier of P(play), overall, per holdout** (lower is better; the flat row is the live 0.9934 in every later week):
+
+| holdout (fit on) | flat | last-season | pooled | by-position | rank-band | ATMFL 2025 (ref) |
+|---|---|---|---|---|---|---|
+| 2023 (2020-2022) | 0.1291 | 0.1118 | **0.1115** | 0.1130 | 0.1131 | 0.1142 |
+| 2024 (2020-2023) | 0.1486 | 0.1282 | **0.1269** | 0.1272 | 0.1273 | 0.1313 |
+| 2025 (2020-2024) | 0.1386 | 0.1188 | **0.1186** | 0.1193 | 0.1193 | 0.1231 |
+| deep tier, 2025 (2020-2024; flat = 0.6383) | 0.2521 | 0.2440 | **0.2429** | 0.2431 | 0.2431 | 0.3145 |
+
+By weeks ahead (k = 1, 2, 4, 6, 8, 10, 12, 14), flat vs by-position: 2023 0.059/0.056, 0.086/0.080, 0.119/0.108,
+0.140/0.123, 0.148/0.129, 0.170/0.145, 0.186/0.155, 0.222/0.174; 2024 0.075/0.071, 0.105/0.096, 0.145/0.127,
+0.149/0.130, 0.184/0.154, 0.218/0.175, 0.235/0.189, 0.289/0.211; 2025 0.058/0.056, 0.092/0.085, 0.120/0.108,
+0.139/0.124, 0.171/0.145, 0.187/0.154, 0.209/0.169, 0.267/0.196. The by-position curve is better than flat at every k
+on every holdout; its worst margin at k ≥ 2 is −0.0059 (2023), −0.0093 (2024), −0.0066 (2025). By position it wins
+everywhere too (QB 0.195→0.159, 0.114→0.099, 0.176→0.143; RB 0.128→0.118, 0.153→0.130, 0.122→0.110; WR 0.119→0.105,
+0.153→0.130, 0.137→0.118; TE 0.169→0.138, 0.165→0.138, 0.173→0.141; K 0.060→0.057, 0.143→0.133, 0.116→0.105).
+
+**Empirical P(play | untagged startable, k weeks ahead) on the held-out seasons** (k = 1, 2, 4, 6, 8, 10, 12, 14;
+n in the files):
+
+| | 2023 | 2024 | 2025 |
+|---|---|---|---|
+| QB | .93 .89 .80 .80 .77 .73 .67 .56 | .95 .93 .91 .90 .83 .81 .76 .50 | .92 .88 .87 .82 .80 .73 .70 .56 |
+| RB | .94 .90 .87 .85 .87 .86 .84 .80 | .92 .89 .86 .84 .82 .77 .76 .68 | .95 .92 .89 .88 .85 .83 .83 .76 |
+| WR | .94 .92 .90 .88 .86 .83 .82 .78 | .92 .89 .84 .85 .82 .78 .74 .73 | .94 .91 .87 .85 .85 .82 .80 .74 |
+| TE | .95 .91 .87 .80 .79 .75 .73 .70 | .91 .89 .79 .83 .76 .78 .91 .85 | .93 .88 .86 .83 .75 .78 .68 .62 |
+| K | .96 .95 .94 .93 .93 .91 .94 .98 | .92 .90 .87 .85 .81 .79 .71 .77 | .96 .92 .91 .88 .82 .85 .82 .88 |
+| pooled QB-TE | .94 .91 .85 .85 .84 .82 .79 .75 | .92 .89 .85 .85 .81 .78 .77 .70 | .94 .90 .87 .86 .83 .81 .78 .71 |
+
+So a healthy startable player is unavailable 5-8% of the time one week out, ~10% at two, ~15% at six and 20-30% at
+fourteen, the same picture ATMFL drew on 2025 (its construct gives 6-11% at one week). By season (pooled, k = 1 / 4 /
+8 / 14): 2020 .92/.85/.84/.77, 2021 .91/.83/.81/.72, 2022 .94/.86/.81/.74, 2023 .94/.87/.84/.75, 2024 .92/.85/.81/.70,
+2025 .94/.87/.83/.71: the two COVID-list seasons sit 2-3 points lower at one week out, which is why the 2020-2024
+fit (RB 0.91 at k = 1) undershoots 2025 (0.95) and the last-season-only curve keeps up. The fitted 2020-2024 curves
+(`availability-holdout-2025.json` → `fitted`): QB .95 .92 .90 .88 .88 .86 .85 .83 .83 .81 .79 .78 .76 .72; RB .91 .87
+.84 .82 .81 .80 .80 .80 .79 .78 .77 .75 .73 .71; WR .93 .91 .90 .88 .87 .86 .85 .85 .83 .81 .80 .80 .78 .77; TE .92
+.88 .85 .83 .81 .81 .80 .79 .79 .79 .79 .79 .76 .74; K .96 .96 .95 .94 .94 .93 .93 .93 .92 .91 .91 .91 .91 .91;
+pooled .93 .89 .87 .85 .84 .83 .83 .82 .81 .80 .79 .78 .76 .74. The deep tier (2025: flat 0.252 → 0.243) is the same
+shape at a far lower level (pooled .58 at k = 1, .54 at k = 14): a deep player is a coin flip to appear in any later
+week, and the hazard adds little there; applying the startable curve scaled by the tier's healthy rate, as the
+persistence curves are, is still the plan for him.
+
+**Hypotheses.**
+- A1 **passed** on all three holdouts: the by-position curve beats the flat rate overall and at every k ≥ 2 (and at
+  k = 1). This is the hazard's own gate; it may ship as an expectation if V1 passes the roster-value gate (A-ii).
+- A2 **not supported**: by-position beats last-season-only on 2024 only (0.1272 vs 0.1282; 2023 0.1130 vs 0.1118,
+  2025 0.1193 vs 0.1188). One recent season is as good as five with shrinkage. The pooled multi-season curve does
+  beat last-season on all three, but by 0.0003 / 0.0013 / 0.0002, which is nothing.
+- A3 **supported**: |by-position − pooled| = 0.0015 / 0.0003 / 0.0007, all under 0.005, and pooled is in fact the
+  best row on every holdout. Position matters little once the tier is fixed (K's own curve is the one real
+  difference: it is 3-5 points flatter and the position fit keeps it). The rank-band split beats the plain curve on
+  2025 only, by 0.00003, and does not ship. The `HealthyHazard` carries both the position and the pooled curves;
+  `hazardPlayAhead` reads the position one as pre-registered, and a 0.001 Brier is not a reason to change that
+  post hoc, but A-ii may use `pooled` through the same interface if it wants the marginally better row (noted for
+  the roster-value builder; a choice for Kyle, not a gate).
+- A4 **passed** for RB: pooled 2020-2024 share 0.395 (raw 0.418 on 87 eligible pairs of 511 candidates, 90% bootstrap
+  0.295-0.506), inside [0.15, 0.45], and positive in every training season (raw 0.35 / 0.53 / 0.32 / 0.33 / 0.53 on
+  19 / 22 / 14 / 20 / 12 pairs; shrunk 0.30 / 0.43 / 0.27 / 0.29 / 0.38). Checked on 2025: 0.386 (raw 0.529 on 13
+  pairs of 94 candidates, 0.14-0.63), so the fit predicts the held-out season within its interval. The per-pair
+  distribution is as skewed as ATMFL's: training mean 0.425, median 0.250, p10 −0.27, p90 1.45 (2025: 0.505 / 0.340);
+  ATMFL's 2025 construct mean 0.375, median 0.217 on 33 pairs. The share that would ship is 0.395, well above ATMFL's
+  hand-set 0.30 and the 0.20 prior. QB **not as hypothesised**: only 6 eligible QB pairs in five training seasons (a
+  backup QB is rarely on the page), fit 0.234 (raw 0.289, mostly the prior), and the 9 pairs of 2025 give raw 0.93 (a
+  backup QB takes the whole job when the starter sits); "QB below 0.15" is not supported, and QB never ships anyway.
+
+| handcuff | share | raw | pairs | ci90 | per-pair mean / median |
+|---|---|---|---|---|---|
+| RB fit 2020-2024 | **0.395** | 0.418 | 87 | 0.295-0.506 | 0.425 / 0.250 |
+| RB 2025 (check) | 0.386 | 0.529 | 13 | 0.141-0.626 | 0.505 / 0.340 |
+| RB ATMFL 2025 (ref) | — | — | 33 | — | 0.375 / 0.217 |
+| QB fit 2020-2024 (report only) | 0.234 | 0.289 | 6 | 0.163-0.330 | 0.335 / 0.154 |
+| QB 2025 (report only) | 0.545 | 0.929 | 9 | 0.387-0.811 | 1.378 / 1.130 |
+
+**Decision (A-i).** A1 passed, so the hazard is a shipping candidate; A4 passed, so the RB share (0.395) is the V3
+input. Nothing ships from this item on its own: the roster-value study (A-ii) decides V1 (hazard) and V3 (share)
+against held-out roster outcomes, and `tools/fit-model.ts --hazard` is the only writer of the blocks until then.
+Deviation from the pre-registration: none in the construct; the ATMFL reference row uses the flat rate where its
+table has no cell (K, TE beyond five weeks), stated in the file's notes.
+
 ### F. In-season level term
 Why: after calibration the shipped forecast is biased +0.93 at QB and +1.39 at K on 2022-2024 (round 1), and the
 calibration intercept moves by season. ATMFL adds, per position, the mean residual of this season's starters so far,

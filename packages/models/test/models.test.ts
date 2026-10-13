@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { requireRuleset } from "@fa/rules";
 import { expectedUsageFacts } from "../src/facts";
 import { DEFAULT_PARAMS, type Fitted, forecastPlayer } from "../src/forecast";
+import { HAZARD_HORIZON, defaultHealthyHazard, fitHealthyHazard, hazardPlayAhead, monotoneNonIncreasing } from "../src/hazard";
+import { type HandcuffPair, eligiblePair, fitHandcuff, pairShare } from "../src/handcuff";
 import { IR_MINIMUM_WEEKS, PERSISTENCE_HORIZON, consecutiveMissed, defaultIrReturn, defaultPersistence, fitIrReturn, fitPersistence, injuryGroup, irMissedBucket, irPlayProbabilityAhead, playProbabilityAhead, seasonBucket } from "../src/persistence";
 import {
   applyCalibration,
@@ -323,3 +325,100 @@ describe("expected-usage facts (studied, not shipped)", () => {
   });
 });
 
+
+describe("healthy-player hazard (study A-i, not wired into the planner)", () => {
+  it("writes the prior as stated: P(unavailable) 0.06 at k=1 rising to 0.22 at k=14, K 0.03 flat, DEF 1", () => {
+    const h = defaultHealthyHazard();
+    expect(h.horizon).toBe(HAZARD_HORIZON);
+    expect(h.byPosition.RB[0]).toBeCloseTo(0.94, 10);
+    expect(h.byPosition.RB[13]).toBeCloseTo(0.78, 10);
+    expect(h.byPosition.WR[6]).toBeCloseTo(h.pooled[6]!, 10);
+    expect(h.byPosition.K.every((x) => Math.abs(x - 0.97) < 1e-12)).toBe(true);
+    expect(h.byPosition.DEF.every((x) => x === 1)).toBe(true);
+    expect(h.shrink).toBe(10);
+  });
+  it("recovers a known curve with enough samples and shrinks a thin position toward the pooled curve", () => {
+    const truth = [0.9, 0.85, 0.8, 0.75];
+    const samples: { position: "RB" | "QB"; ahead: number; played: boolean }[] = [];
+    for (let k = 1; k <= 4; k++) {
+      const n = 1000;
+      const played = Math.round(truth[k - 1]! * n);
+      for (let i = 0; i < n; i++) samples.push({ position: "RB", ahead: k, played: i < played });
+    }
+    // Five QB samples at k=1, all played: shrunk toward the pooled curve (which is RB-driven here), not to 1.
+    for (let i = 0; i < 5; i++) samples.push({ position: "QB", ahead: 1, played: true });
+    const h = fitHealthyHazard(samples, { shrink: 10, horizon: 4, fitSeasons: [2024] });
+    expect(h.fitSeasons).toEqual([2024]);
+    expect(h.counts.RB).toEqual([1000, 1000, 1000, 1000]);
+    for (let k = 0; k < 4; k++) expect(h.byPosition.RB[k]).toBeCloseTo(truth[k]!, 1);
+    expect(h.counts.QB).toEqual([5, 0, 0, 0]);
+    const pooled = h.pooled[0]!;
+    expect(h.byPosition.QB[0]).toBeCloseTo((5 + 10 * pooled) / 15, 10);
+    expect(h.byPosition.QB[0]).toBeLessThan(1);
+    // A position with no samples sits on the pooled curve; K on its own prior.
+    h.byPosition.TE.forEach((x, i) => expect(x).toBeCloseTo(h.pooled[i]!, 12));
+    expect(h.byPosition.K.every((x) => Math.abs(x - 0.97) < 1e-12)).toBe(true);
+  });
+  it("forces every curve non-increasing in weeks ahead", () => {
+    const samples: { position: "WR"; ahead: number; played: boolean }[] = [];
+    // k=2 noisier and higher than k=1: isotonic regression pools them.
+    const rates = [0.8, 0.95, 0.7, 0.9];
+    for (let k = 1; k <= 4; k++) for (let i = 0; i < 200; i++) samples.push({ position: "WR", ahead: k, played: i < rates[k - 1]! * 200 });
+    const h = fitHealthyHazard(samples, { horizon: 4 });
+    for (const pos of ["QB", "RB", "WR", "TE", "K"] as const) {
+      for (let k = 1; k < 4; k++) expect(h.byPosition[pos][k]!).toBeLessThanOrEqual(h.byPosition[pos][k - 1]! + 1e-12);
+    }
+    for (let k = 1; k < 4; k++) expect(h.pooled[k]!).toBeLessThanOrEqual(h.pooled[k - 1]! + 1e-12);
+    expect(monotoneNonIncreasing([1, 3, 2, 2, 5], [1, 1, 1, 1, 1])).toEqual([2.6, 2.6, 2.6, 2.6, 2.6]);
+    expect(monotoneNonIncreasing([5, 4, 4, 1])).toEqual([5, 4, 4, 1]);
+    expect(monotoneNonIncreasing([1, 3], [3, 1])).toEqual([1.5, 1.5]);
+  });
+  it("hazardPlayAhead clamps to [1, horizon], uses K's own curve and gives DEF 1", () => {
+    const h = defaultHealthyHazard();
+    expect(hazardPlayAhead(h, "RB", 0)).toBe(h.byPosition.RB[0]);
+    expect(hazardPlayAhead(h, "RB", -3)).toBe(h.byPosition.RB[0]);
+    expect(hazardPlayAhead(h, "RB", 14)).toBe(h.byPosition.RB[13]);
+    expect(hazardPlayAhead(h, "RB", 30)).toBe(h.byPosition.RB[13]);
+    expect(hazardPlayAhead(h, "RB", 2.4)).toBe(h.byPosition.RB[1]);
+    expect(hazardPlayAhead(h, "K", 14)).toBeCloseTo(0.97, 12);
+    expect(hazardPlayAhead(h, "DEF", 7)).toBe(1);
+  });
+  it("is absent from the shipped fit and from a default persistence fit", () => {
+    const live = JSON.parse(readFileSync(new URL("../../../fixtures/models/nfl-v1.json", import.meta.url), "utf8")) as { persistence: { hazard?: unknown }; handcuff?: unknown };
+    expect(live.persistence.hazard).toBeUndefined();
+    expect(live.handcuff).toBeUndefined();
+    expect(fitPersistence([]).hazard).toBeUndefined();
+  });
+});
+
+describe("handcuff share (study A-i, A4)", () => {
+  const pair = (season: number, lead: string, backupOut: number[], leadMean = 15, backupInMean = 3, leadInWeeks = 4): HandcuffPair => ({ season, team: "T", lead, backup: `${lead}-b`, leadInWeeks, leadOutWeeks: backupOut.length, leadMean, backupInMean, backupOut });
+  it("computes one pair's share as the backup's gain over his lead-in mean per lead-out week, over the lead's mean", () => {
+    // Backup scores 9 and 6 when the lead sits, 3 when he plays: gains 6 and 3 over a 15-point lead = 0.3.
+    expect(pairShare(pair(2024, "a", [9, 6]))).toBeCloseTo(0.3, 10);
+    expect(eligiblePair(pair(2024, "a", [9, 6]))).toBe(true);
+    expect(eligiblePair(pair(2024, "a", []))).toBe(false);
+    expect(eligiblePair(pair(2024, "a", [9], 15, 3, 1))).toBe(false);
+    expect(eligiblePair(pair(2024, "a", [9], 5))).toBe(false);
+  });
+  it("pools pairs as a ratio of sums, shrinks toward the prior with pseudo-pairs, and reports per-season estimates and a bootstrap interval", () => {
+    const pairs = [pair(2023, "a", [9, 6]), pair(2023, "b", [15], 30, 3), pair(2024, "c", [3, 3])];
+    // Sums: numerator (6 + 3) + 12 + (0 + 0) = 21; denominator 2*15 + 30 + 2*15 = 90.
+    const h = fitHandcuff({ RB: pairs, QB: [] }, { resamples: 200 });
+    expect(h.prior).toBe(0.2);
+    expect(h.shrink).toBe(10);
+    expect(h.RB.nPairs).toBe(3);
+    expect(h.RB.raw).toBeCloseTo(21 / 90, 10);
+    expect(h.RB.share).toBeCloseTo((3 * (21 / 90) + 10 * 0.2) / 13, 10);
+    expect(h.RB.perSeason[2023]!.n).toBe(2);
+    expect(h.RB.perSeason[2023]!.raw).toBeCloseTo(21 / 60, 10);
+    expect(h.RB.perSeason[2024]!.raw).toBe(0);
+    expect(h.RB.ci90[0]).toBeLessThanOrEqual(h.RB.share + 1e-9);
+    expect(h.RB.ci90[1]).toBeGreaterThanOrEqual(h.RB.share - 1e-9);
+    expect(h.RB.perPair.median).toBeCloseTo(0.3, 10);
+    expect(h.QB!.nPairs).toBe(0);
+    expect(h.QB!.share).toBe(0.2);
+    // Deterministic: the same seed gives the same interval.
+    expect(fitHandcuff({ RB: pairs }, { resamples: 200 }).RB.ci90).toEqual(h.RB.ci90);
+  });
+});

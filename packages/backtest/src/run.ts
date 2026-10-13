@@ -8,13 +8,15 @@ import { optimizeLineup, type ValuedPlayer } from "@fa/decisions";
 import { injuriesByPlayer } from "@fa/ingest";
 import {
   DEFAULT_PARAMS, DEFAULT_PLAY_RATES, DEFAULT_USAGE, type Fitted, type ForecastParams, type PlayRates,
-  type InjuryPersistence, fitCalibration, fitIrReturn, fitPersistence, fitPlayRates, fitRankCurves, forecastPlayer, playProbability, positionPriors, rankPoints, tierOf, usageProjection, type PlayerWeekFact,
+  type InjuryPersistence, type HandcuffShare, fitCalibration, fitHandcuff, fitHealthyHazard, fitIrReturn, fitPersistence, fitPlayRates, fitRankCurves, forecastPlayer, playProbability, positionPriors, rankPoints, tierOf, usageProjection, type PlayerWeekFact,
 } from "@fa/models";
 import type { FantasyPosition } from "@fa/players";
 import { scoreStatLine } from "@fa/scoring";
 import { type Loaded, POSITIONS, type SeasonData } from "./load";
 import { irSamples } from "./ir";
 import { persistenceSamples } from "./persistence";
+import { healthySamples } from "./availability";
+import { handcuffPairs } from "./handcuff";
 
 export interface ModelSpec {
   name: string;
@@ -412,15 +414,27 @@ export interface LiveFit extends Fitted {
   priorSeason: number;
   playRates: PlayRates;
   priors: ReturnType<typeof positionPriors>;
+  /** The RB handcuff share (study A-i, A4); absent until the roster-value gate passes. */
+  handcuff?: HandcuffShare;
 }
 
-export function fitForLive(data: Loaded, trainSeasons: number[], priorSeason: number): LiveFit {
+/**
+ * Everything the live planner needs, fitted on history. `hazard`: also fit the healthy-player hazard
+ * (`persistence.hazard`) and the handcuff share (`handcuff`), study A-i; off by default and not read by
+ * the planner yet, so the shipped fixture is unchanged.
+ */
+export function fitForLive(data: Loaded, trainSeasons: number[], priorSeason: number, opts: { hazard?: boolean } = {}): LiveFit {
   const train = trainSeasons.map((s) => data.seasons.get(s)!).filter(Boolean);
   const spec = MODELS.find((m) => m.name.startsWith("M3 "))!;
   const curves = fitRankCurves(train.flatMap((s) => rankSamples(s, data)));
   const playRates = fitPlayRates(train.flatMap((s) => playSamples(s)));
   const persistence = fitPersistence(train.flatMap((s) => persistenceSamples(s)).filter((x) => x.tier === "start"));
   persistence.ir = fitIrReturn(train.flatMap((s) => irSamples(s, data.seasons.get(s.season - 1))).filter((x) => x.tier === "start"));
+  let handcuff: HandcuffShare | undefined;
+  if (opts.hazard) {
+    persistence.hazard = fitHealthyHazard(train.flatMap((s) => healthySamples(s)).filter((x) => x.tier === "start"), { fitSeasons: trainSeasons });
+    handcuff = fitHandcuff({ RB: train.flatMap((s) => handcuffPairs(s, data.ruleset, "RB")) });
+  }
   // Calibrate on the last training season with the model's own raw forecasts (as the backtest does).
   const calSeason = train[train.length - 1]!;
   const prevTrain = train.filter((s) => s.season < calSeason.season);
@@ -441,5 +455,6 @@ export function fitForLive(data: Loaded, trainSeasons: number[], priorSeason: nu
     playRates,
     persistence,
     priors: positionPriors(priorData.facts),
+    ...(handcuff ? { handcuff } : {}),
   };
 }

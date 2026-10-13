@@ -6,3 +6,5 @@ export * from "./availability";
 export * from "./forecast";
 export * from "./simulate";
 export * from "./persistence";
+export * from "./hazard";
+export * from "./handcuff";

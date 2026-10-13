@@ -8,7 +8,7 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import { lateScratchSwaps, optimizeLineup, streamingDecision, type Candidate, type ScratchSwap, type StreamDecision, type ValuedPlayer } from "@fa/decisions";
 import { type EcrRow, type GameStatus, type InjuryRow, type TeamGameView, injuriesByPlayer } from "@fa/ingest";
 import {
-  DEFAULT_USAGE, type Distribution, type Fitted, IR_MINIMUM_WEEKS, type InjuryPersistence, type PlayRates, type PlayerWeekFact, type SimPlayer,
+  DEFAULT_USAGE, type Distribution, type Fitted, type HandcuffShare, IR_MINIMUM_WEEKS, type InjuryPersistence, type PlayRates, type PlayerWeekFact, type SimPlayer,
   consecutiveMissed, forecastPlayer, lineupTotal, playProbability, playProbabilityAhead, positionPriors, rankPoints, seedFromString, usageProjection, winProbability,
 } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, normalizeName } from "@fa/players";
@@ -23,6 +23,8 @@ export interface LiveFit extends Fitted {
   /** P(play k weeks ahead | this week's status), for the rest-of-season forecast; absent in fits before v1.1. */
   persistence?: InjuryPersistence;
   priors: ReturnType<typeof positionPriors>;
+  /** The RB handcuff share (study A-i); present only in fits made with `--hazard`, not read by the planner yet. */
+  handcuff?: HandcuffShare;
 }
 
 /** Yahoo roster statuses that mean injured reserve (the nflverse report does not list these players); "-R" = designated for return. */

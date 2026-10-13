@@ -10,6 +10,7 @@
  * older rule applies: 0 through `IR_MINIMUM_WEEKS`, then `afterIr`.
  */
 import type { GameStatus } from "@fa/ingest";
+import type { HealthyHazard } from "./hazard";
 
 export type AheadStatus = "Q" | "D" | "O";
 export const AHEAD_STATUSES: readonly AheadStatus[] = ["Q", "D", "O"];
@@ -49,6 +50,8 @@ export interface InjuryPersistence {
   /** status -> injury group -> curve, each shrunk toward the status curve (v1.3; absent in earlier fits). */
   byInjury?: Record<AheadStatus, Record<InjuryGroup, number[]>>;
   injuryCounts?: Record<AheadStatus, Record<InjuryGroup, number[]>>;
+  /** P(play k weeks ahead | startable tier, no tag this week), by position (study A-i; absent until the roster-value gate passes). */
+  hazard?: HealthyHazard;
 }
 
 /** Games already missed in a row when the player is on reserve now: the bucket the return curve is fitted by. */
