@@ -15,7 +15,8 @@
     "@fa/models": "workspace:*",
     "@fa/players": "workspace:*",
     "@fa/rules": "workspace:*",
-    "@fa/scoring": "workspace:*"
+    "@fa/scoring": "workspace:*",
+    "drizzle-orm": "0.45.4"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.8"

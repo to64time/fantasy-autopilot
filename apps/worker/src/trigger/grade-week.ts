@@ -11,7 +11,7 @@ import { expireOpen, openPostgres, snapshots } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
 import { sendNtfy } from "@fa/notify";
-import { describeGrade, describeIdeas, gradePlan, playoffOdds, tradeIdeasSnapshot, type Plan } from "@fa/planner";
+import { collectRecommendations, describeGrade, describeIdeas, describeRecommendations, gradePlan, gradeRecommendations, playoffOdds, recordRecommendationGrades, summarize, tradeIdeasSnapshot, type Plan } from "@fa/planner";
 import { type LeagueConfig, buildPlanInput } from "../lib/context";
 import { requireRuleset } from "@fa/rules";
 import { env, repoFile } from "../lib/env";
@@ -32,7 +32,7 @@ export const gradeWeek = schedules.task({
       const allGames = parseGames(parseCsv(games.text));
       const rows = parseCsv(stats.text);
       const facts = [...playerFacts(rows, season), ...defenseFacts(parseCsv(teams.text), rows, allGames, season)];
-      const out: Array<{ league: string; periodKey: string; benchPointsLeft: number }> = [];
+      const out: Array<{ league: string; periodKey: string; benchPointsLeft: number; recommendations?: string }> = [];
       for (const league of config.leagues) {
         const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8")));
         // The most recent plan whose week has fully played (last game final).
@@ -43,11 +43,25 @@ export const gradeWeek = schedules.task({
         if (already[0]) continue;
         const grade = gradePlan(ruleset, plan, facts);
         await saveSnapshot(db, { leagueId: league.id, source: "grader", kind: "grade", periodKey: plan.periodKey, fetchedAt: new Date(), payload: grade });
-        const text = describeGrade(grade);
+        let text = describeGrade(grade);
+        // Counterfactual grade of every recommendation so far (MODEL.md → C), rebuilt from scratch, before
+        // expireOpen turns this week's still-open moves into "ignored".
+        let recommendations: string | undefined;
+        try {
+          const throughWeek = plan.period.week!;
+          const recs = await collectRecommendations(db, { id: league.id, myTeam: league.myTeam }, throughWeek);
+          const gradedRecs = gradeRecommendations(ruleset, recs, facts, throughWeek);
+          const summary = summarize(gradedRecs, throughWeek);
+          await recordRecommendationGrades(db, { leagueId: league.id, periodKey: plan.periodKey, throughWeek }, gradedRecs, summary);
+          recommendations = describeRecommendations(summary);
+          text += `\n${recommendations}`;
+        } catch (e) {
+          logger.error("recommendation grade failed", { league: league.id, error: (e as Error).message });
+        }
         const expired = await expireOpen(db, league.id, plan.periodKey, "week graded");
         logger.info("graded", { league: league.id, text, expired: expired.length });
         if (league.mode === "recommend") await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Graded ${plan.periodKey}`, body: text, priority: 2, tags: ["bar_chart"] });
-        out.push({ league: league.id, periodKey: plan.periodKey, benchPointsLeft: grade.benchPointsLeft });
+        out.push({ league: league.id, periodKey: plan.periodKey, benchPointsLeft: grade.benchPointsLeft, recommendations });
       }
       // Trade ideas for the coming week, from the same inputs the planner uses.
       const now = new Date();

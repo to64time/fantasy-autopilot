@@ -14,8 +14,10 @@ import { leagues, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { checkFreshness, saveSnapshot } from "@fa/ingest";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
-import { planWeek, recordPlan } from "@fa/planner";
+import { collectRecommendations, describeRecommendations, gradeRecommendations, planWeek, recordPlan, recordRecommendationGrades, summarize } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
+import { scoreStatLine } from "@fa/scoring";
+import { recordIntent, snapshots as snapshotsTable } from "@fa/db";
 import { buildPlanInput, latestStandings, latestTradeOffers, latestWaiverPriority, type LeagueConfig } from "../src/lib/context";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -118,6 +120,47 @@ describe("buildPlanInput", () => {
     expect(first.actions.every((a) => a.created)).toBe(true);
     const again = await recordPlan(handle.db, planWeek(input), { mode: "observe" });
     expect(again.actions.every((a) => !a.created)).toBe(true);
+  });
+  it("grades Week 5's recommendations against the complete Week 5 box scores, the way grade-week does on Tuesday", async () => {
+    const { db } = handle;
+    const ruleset = requireRuleset(JSON.parse(readFileSync(cfg.rulesetPath, "utf8")));
+    // Thursday Oct 8, before Week 5's first kickoff: the plan the system would have recorded, in observe mode.
+    const input = await buildPlanInput(db, cfg, 5, new Date("2026-10-08T12:00:00Z"));
+    const plan = planWeek(input);
+    const pickups = plan.intents.filter((i) => i.type === "add" || i.type === "add_drop" || i.type === "waiver_claim");
+    for (const i of pickups) expect(i.expected?.gainThisWeek ?? i.expected?.gainRos).toBeGreaterThan(0);
+    const recorded = await recordPlan(db, plan, { mode: "observe" });
+    expect(recorded.actions.every((a) => a.created)).toBe(true);
+    // One recommend-mode pickup between two players on other teams who both played in Week 5, left open all week
+    // (neither is on my roster, so no import can show it as made by hand).
+    const mine = new Set((input.rosters.get(cfg.myTeam) ?? []).map((p) => p.id));
+    const week5 = input.factsThisSeason.filter((f) => f.week === 5 && f.played && f.position === "WR" && !mine.has(f.id)).map((f) => ({ id: f.id, points: scoreStatLine(ruleset, f.position, f.stats).total })).sort((a, b) => b.points - a.points);
+    const [best, second] = [week5[0]!, week5[1]!];
+    expect(best.points).toBeGreaterThan(second.points);
+    await recordIntent(db, { leagueId: cfg.id, period: { season: 2026, week: 5 }, type: "add_drop", payload: { add: best.id, drop: second.id, position: "WR" }, actor: "planner", explanation: { summary: "WR swap", expected: { gainThisWeek: 1 } } });
+    // Tuesday: the box scores are complete for Week 5 (the fixture carries every rostered player's rows).
+    const recs = await collectRecommendations(db, { id: cfg.id, myTeam: cfg.myTeam }, 5);
+    expect(recs).toHaveLength(pickups.length + 1);
+    expect(recs.filter((r) => r.outcome === "observed")).toHaveLength(pickups.length);
+    const swap = recs.find((r) => r.add[0] === best.id)!;
+    expect(swap.outcome).toBe("pending"); // expireOpen runs after the grade on Tuesday
+    const graded = gradeRecommendations(ruleset, recs, input.factsThisSeason, 5);
+    const g = graded.find((r) => r.key === swap.key)!;
+    expect(g.weeks).toEqual([5]);
+    expect(g.weekly[0]!.delta).toBeCloseTo(best.points - second.points);
+    expect(g.weekly[0]!.noBoxScore).toEqual([]);
+    expect(g.realizedMinusExpected).toBeCloseTo(best.points - second.points - 1);
+    for (const r of graded) expect(r.weeks).toEqual([5]);
+    const summary = summarize(graded, 5);
+    expect(summary.headline).toMatchObject({ recommended: pickups.length + 1, pending: 1, observed: pickups.length, ideasNotSent: 0 });
+    const line = describeRecommendations(summary);
+    expect(line).toMatch(/^Recommendations through wk5: \d+ recommended \(/);
+    const stored = await recordRecommendationGrades(db, { leagueId: cfg.id, periodKey: "2026-w05", throughWeek: 5 }, graded, summary);
+    expect(stored.created).toBe(true);
+    expect((await recordRecommendationGrades(db, { leagueId: cfg.id, periodKey: "2026-w05", throughWeek: 5 }, graded, summary)).created).toBe(false);
+    const snap = (await db.select().from(snapshotsTable)).filter((s) => s.kind === "recommendations");
+    expect(snap).toHaveLength(1);
+    expect((snap[0]!.payload as { headline: string }).headline).toBe(line);
   });
   it("fails loudly when the league has no roster import", async () => {
     await handle.db.insert(leagues).values({ id: "empty", name: "Empty", sport: "nfl", platform: "yahoo" });

@@ -10,6 +10,7 @@
  *
  * UNVERIFIED against a saved real page: see docs/YAHOO-CONNECTOR.md for how to record one.
  */
+import { normalizeSlot } from "@fa/connector-manual";
 import { HTMLElement, parse } from "node-html-parser";
 import { text } from "./team-page";
 
@@ -85,12 +86,7 @@ export function controlSlot(c: SlotControl): string {
   return normalizeSlot(opt?.label ?? c.current);
 }
 
-export function normalizeSlot(label: string): string {
-  const s = label.trim().toUpperCase();
-  if (s === "IR+" || s === "IL") return "IR";
-  if (s === "FLEX") return "W/R/T";
-  return s;
-}
+export { normalizeSlot };
 
 export interface LineupBodyResult {
   ok: boolean;
