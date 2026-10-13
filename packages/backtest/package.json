@@ -9,6 +9,7 @@
     "@fa/decisions": "workspace:*",
     "@fa/ingest": "workspace:*",
     "@fa/models": "workspace:*",
+    "@fa/planner": "workspace:*",
     "@fa/players": "workspace:*",
     "@fa/rules": "workspace:*",
     "@fa/scoring": "workspace:*",

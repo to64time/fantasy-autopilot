@@ -80,6 +80,8 @@ export interface LeagueSettings {
   valuableMargin?: number;
   /** Weighted rest-of-season gain a playoff stash must clear before it is suggested; default 8. */
   stashMargin?: number;
+  /** Breakout alerts shown on the plan (default 6) and whether other managers' players are included (default false). */
+  breakouts?: { limit?: number; includeOtherTeams?: boolean };
   approvalExpiryMinutes?: number;
 }
 

@@ -1083,6 +1083,80 @@ null and the finding recorded. Build acceptance: `breakoutAlerts` pure and deter
 threshold never adds an alert), every alert logged with the forecast at alert time so item C grades it. Alerts never
 drive a move. Delivery: Tuesday scorecard + the plan note + the web; other managers' players excluded as ATMFL does.
 
+#### Results (Oct 13, 2026; `pnpm backtest:breakouts --train 2020 --test 2021,2022,2023,2024`, `docs/backtest/breakouts.json`)
+Built as pre-registered: `attachSnaps` (nflverse snap counts joined by normalised name + team + position, ambiguous keys set
+nothing: 90% of 2021-2024 box-score rows get a snap share), `usageShares` (target, carry, snap and expected-TD shares with
+the team's denominators that week), `breakoutAlerts` (pure, deterministic, one alert per player and kind listing every rule
+that fired, property-tested: raising any threshold never adds an alert), the shipped M3 forecast refitted on the seasons
+before each test season as `runBacktest` does (`currentModelRows`), controls = same position, rank within 10 spots at W, no
+alert at W or the two weeks before, 90% block bootstrap over the 52 season-weeks. 19,514 ranked RB/WR/TE player-weeks.
+Deviations: the `valueOf` callback is named `valueFor` (TypeScript treats `valueOf` as `Object.prototype.valueOf`); one
+usage-spike alert carries every rule that fired for the player, so "expected-TD share jump alone" is the set with no other
+rule; the two-games-running variant (D7) keeps the single-week controls. Lift = alerted residual minus the matched controls'
+mean residual (actual − M3 expected), per game over W..W+2; "by game" is the same per offset W / W+1 / W+2.
+
+| Rule (v0 threshold) | Alerts | Lift | 90% interval | By game W / W+1 / W+2 | Hit W (alert / control) | Median rank gain W→W+1 (alert / control) | Per season 2021 / 2022 / 2023 / 2024 |
+|---|---|---|---|---|---|---|---|
+| target +10 pp (WR/TE, ≥ 3 looks) | 799 | **+0.15** | [−0.01, +0.31] | +0.36 / +0.14 / −0.08 | 46% / 42% | 0.4 / 0.0 | +0.44 / +0.03 / +0.24 / −0.05 |
+| carry +20 pp (RB, ≥ 3 looks) | 301 | **−0.03** | [−0.33, +0.29] | +0.09 / −0.34 / −0.05 | 41% / 40% | −1.5 / −0.1 | +0.14 / +0.48 / −0.29 / −0.46 |
+| snap +20 pp (with the 35% floor) | 915 | **+0.16** | [+0.01, +0.31] | +0.36 / −0.06 / +0.09 | 45% / 39% | −0.1 / −0.3 | +0.16 / +0.08 / +0.50 / −0.09 |
+| snap +20 pp, no floor | 930 | +0.15 | [+0.01, +0.30] | +0.36 / −0.07 / +0.07 | 45% / 39% | −0.2 / −0.3 | +0.14 / +0.09 / +0.48 / −0.10 |
+| expected-TD share +20 pp (≥ 0.4 exp. TD) | 790 | −0.07 | [−0.28, +0.15] | +0.17 / −0.51 / +0.03 | 42% / 42% | 0.1 / −0.3 | +0.01 / +0.03 / −0.30 / −0.03 |
+| expected-TD alone (no other rule) | 478 | **−0.16** | [−0.42, +0.11] | −0.11 / −0.62 / +0.13 | 39% / 42% | 0.2 / −0.3 | −0.06 / −0.35 / −0.36 / +0.16 |
+| vacated volume (lead ≥ 30% of carries Out/reserve) | 89 | **+0.54** | [+0.07, +1.01] | **+1.64** / −0.26 / −0.05 | 51% / 39% | 0.2 / −0.5 | +0.87 / +1.10 / −0.06 / +0.26 |
+| target, two games running (D7) | 167 | +0.11 | [−0.19, +0.43] | +0.13 / −0.17 / +0.54 | 42% / 43% | 0.4 / −0.3 | +0.72 / −0.43 / +0.25 / −0.03 |
+| carry, two games running (D7) | 80 | −0.18 | [−0.67, +0.36] | +0.33 / −0.84 / −0.31 | 48% / 41% | −2.0 / −0.3 | +0.15 / −0.16 / −0.75 / −0.23 |
+| any usage rule | 2148 | +0.07 | [−0.03, +0.18] | +0.18 / −0.08 / +0.03 | 43% / 41% | 0.2 / −0.2 | +0.20 / +0.02 / +0.12 / −0.05 |
+
+Volume per week (ranked RB/WR/TE): 45.3 alerts before the snap floor, 43.0 after it, 11.2 after the mine-or-unrostered filter
+on the harness's synthetic rosters (range 5-25; per season 13.5 / 10.9 / 10.2 / 10.0), 5.9 shown at the limit of six. The
+design-time count of "about 34 a week in 2024" was ATMFL's red-zone rule; the expected-TD rule that replaced it fires more.
+
+- **D1 pass.** 11.2 a week after the filters, inside 4-12 (2021 is the high season at 13.5); the plan shows at most six.
+- **D2 fail.** Target-share jump: +0.15 [−0.01, +0.31], bound ≥ +1.0. The first game carries +0.36, then nothing: the
+  experts' rank already moves with the targets, so a player flagged on Tuesday is priced in by the Friday ranks.
+- **D3 fail.** Carry-share jump: −0.03 [−0.33, +0.29], bound ≥ +1.5. Alerted backs drop a median 1.5 rank spots the next
+  week (controls −0.1): a carry spike is as often the end of a role (a game script) as the start of one.
+- **D4 pass (the expected failure).** Expected-TD share alone: −0.16 [−0.42, +0.11], within ±0.5 of the controls, below them if
+  anything; the rule's own gate fails as well (−0.07). Threshold null.
+- **D5 fail.** Target-or-carry alerts gain a median 0.1 rank spots at W+1 (controls 0.0), bound ≥ 5; the three-game lift is
+  +0.10 with +0.29 in the first game (the first-game share is above 100% because the later games are negative), so there is
+  no decay to time a delivery around: the Tuesday message is the right slot but there is nothing worth sending from these rules.
+- **D6 fail, the one near miss.** 89 lead-out pairs (bound ≥ 100: the lead must be Out on the Friday report or on reserve at W,
+  which drops the midweek-injury cases ATMFL counted); 42% of backups scored at least 0.25 × the lead's prior average above
+  their own (mean gain +1.95 against a mean bound +2.04); week-W lift vs matched controls **+1.64 [+0.80, +2.50]**, positive in
+  every season (+3.19 / +1.07 / +0.78 / +1.06), bound ≥ +2.0. The interval clears zero, the point estimate does not clear the
+  bound, and the effect is a one-week effect (W+1 −0.26, W+2 −0.05: the lead comes back or the ranks catch up). Under the
+  pre-registered gate this does not ship.
+- **D7 fail.** Two games running cuts the volume by 79% (target) and 73% (carry), as required, but the lift does not rise
+  (+0.15 → +0.11 target, −0.03 → −0.18 carry; both intervals around zero). Persistence does not separate a real role change
+  from noise any better than a single week; the "breakout" vs "watch" labels are not adopted.
+- **D8 fail.** Snap-share jump: +0.16 [+0.01, +0.31], bound ≥ +1.0; the 35% floor removes only 2% of snap alerts (a +20 pp jump
+  rarely ends under 35%), bound ≥ 30%, and moves the lift by +0.01. The floor is kept as structural data (it costs nothing);
+  the rule is null.
+- Second look, not gated, run after the results above were read (`--test 2025`, same thresholds, M3 fitted on 2020-2024;
+  `docs/backtest/breakouts-holdout-2025.json`; 4,830 player-weeks): target +0.00 [−0.33, +0.32] on 187 alerts, carry −0.21
+  on 66, snap −0.09 on 204, expected-TD alone −0.26 on 123, any usage rule −0.09 [−0.37, +0.20] on 513; vacated volume
+  +0.89 in week W [−1.48, +2.47] on 20 pairs (40% met the 0.25 × lead bound); two games running made carry worse (−1.88
+  [−3.21, −0.52] on 19). Volume 10.2 a week after the filters. Nothing in 2025 contradicts the verdicts above.
+
+#### Decision
+- **Nothing is enabled. `breakouts-v1` ships with every rule threshold null** (`target`, `carry`, `snap`, `expectedTd`,
+  `transfer`); the structural numbers (prior 3 games, ≥ 2 prior games, ≥ 3 looks, ≥ 0.4 expected TD, 35% snap floor,
+  persistence 1) stay in the block so the next study starts from the same shape. `fixtures/models/nfl-v1.json` carries the
+  block; no forecast number changed (`pnpm backtest` reproduces `docs/backtest/latest.json` byte for byte; the planner tests
+  pass unchanged). With every rule null the plan's note reads "Role changes: none flagged", the Tuesday job stores an empty
+  `breakouts` snapshot and the site's "Role changes" section shows none: the pipe is live, the taps are closed.
+- ATMFL's thresholds, taken as given, add about +0.1 point per game over rank-matched controls across 2,200 alerts: the
+  consensus ranks already carry the usage information these rules read, which is round 1's finding (usage adds nothing to
+  the forecast) seen from the other side. The finding is recorded; the thresholds were never a free lunch.
+- The vacated-volume rule is the only candidate for a follow-up: +1.64 in week W, positive in each of four seasons, on 89
+  pairs. A re-run with 2025 added as a fifth test season (the data is in hand) would decide it against the same +2.0 bound
+  with ≥ 100 pairs; if the bound is not met there either, the finding stands at "worth +1.5 for one week, below the bar".
+  Nothing changes until that study is pre-registered and run.
+- The grader (`gradeBreakouts`: games W..W+2, actual, stored expected, residual, hit, counterfactual vs my worst droppable
+  bench player) is built and tested so item C can score any alert the day a rule is enabled.
+
 ### E. Yahoo's projection scored live beside ours
 Why: ATMFL found Yahoo ≈ Sleeper on 2026 weeks 1-2 (r .53 vs .51) and blends Yahoo 1:2 in the current week. Yahoo has no
 history, so the only test is live. Build: every plan-and-alert run writes a point-in-time `sourceLog` into the plan

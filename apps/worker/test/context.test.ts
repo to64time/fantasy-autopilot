@@ -33,6 +33,9 @@ const cacheFiles: Record<string, string> = {
   [`nflverseTeamWeek-${season - 1}.csv`]: "fixtures/worker/stats-team-week-2025.csv",
   [`nflverseInjuries-${season}.csv`]: "fixtures/ingest/injuries-2026-w04.csv",
   [`fantasyprosWeekly-${season}.csv`]: "fixtures/ingest/fp-weekly-2026-10-10.csv",
+  // Breakout-alert inputs (item D): snap counts and expected points, from the ingest fixtures.
+  [`nflverseSnapCounts-${season}.csv`]: "fixtures/ingest/snap-counts-2026-w04.csv",
+  [`ffopportunity-${season}.csv`]: "fixtures/ingest/ep-weekly-2026-w04.csv",
 };
 
 const leagueFile = (JSON.parse(readFileSync(`${root}leagues/leagues.json`, "utf8")) as { leagues: Array<LeagueConfig & { mode: string }> }).leagues[0]!;

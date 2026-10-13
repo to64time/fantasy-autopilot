@@ -1,8 +1,9 @@
 /**
  * Tuesday 6 AM Pacific: grade last week's recorded plan against the box scores and store the grade
  * as a snapshot (the scorecard), then store this week's trade ideas with the rest-of-season values the
- * Trades page grades offers from. Posts a short summary to ntfy in recommend mode. Nothing is sent to
- * any platform.
+ * Trades page grades offers from, and this week's role-change alerts (`breakouts` snapshot, item D).
+ * Posts a short summary to ntfy in recommend mode (the scorecard with the alerts appended). Nothing is
+ * sent to any platform.
  */
 import { schedules, logger } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
@@ -11,7 +12,7 @@ import { expireOpen, openPostgres, snapshots } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
 import { sendNtfy } from "@fa/notify";
-import { collectRecommendations, describeGrade, describeIdeas, describeRecommendations, gradePlan, gradeRecommendations, playoffOdds, recordRecommendationGrades, summarize, tradeIdeasSnapshot, type Grade, type Plan } from "@fa/planner";
+import { breakoutsSnapshot, collectRecommendations, describeBreakouts, describeGrade, describeIdeas, describeRecommendations, gradePlan, gradeRecommendations, playoffOdds, recordRecommendationGrades, summarize, tradeIdeasSnapshot, type Grade, type Plan } from "@fa/planner";
 import { type LeagueConfig, buildPlanInput } from "../lib/context";
 import { requireRuleset } from "@fa/rules";
 import { env, repoFile } from "../lib/env";
@@ -33,6 +34,8 @@ export const gradeWeek = schedules.task({
       const rows = parseCsv(stats.text);
       const facts = [...playerFacts(rows, season), ...defenseFacts(parseCsv(teams.text), rows, allGames, season)];
       const out: Array<{ league: string; periodKey: string; benchPointsLeft: number; recommendations?: string }> = [];
+      /** The scorecard text per league, sent once the coming week's role changes are known (they are appended). */
+      const scorecard = new Map<string, { periodKey: string; text: string }>();
       for (const league of config.leagues) {
         const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8")));
         // The most recent plan whose week has fully played (last game final).
@@ -63,7 +66,7 @@ export const gradeWeek = schedules.task({
         }
         const expired = await expireOpen(db, league.id, plan.periodKey, "week graded");
         logger.info("graded", { league: league.id, text, expired: expired.length });
-        if (league.mode === "recommend") await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Graded ${plan.periodKey}`, body: text, priority: 2, tags: ["bar_chart"] });
+        scorecard.set(league.id, { periodKey: plan.periodKey, text });
         out.push({ league: league.id, periodKey: plan.periodKey, benchPointsLeft: grade.benchPointsLeft, recommendations });
       }
       // Trade ideas for the coming week, from the same inputs the planner uses.
@@ -71,6 +74,7 @@ export const gradeWeek = schedules.task({
       const upcoming = allGames.filter((g) => g.season === season && g.gameType === "REG" && g.kickoff > now).sort((a, b) => a.kickoff.getTime() - b.kickoff.getTime());
       const week = upcoming[0]?.week;
       const ideasOut: Array<{ league: string; periodKey: string; ideas: number }> = [];
+      const breakoutsOut: Array<{ league: string; periodKey: string; alerts: number }> = [];
       if (week) {
         for (const league of config.leagues) {
           try {
@@ -82,12 +86,30 @@ export const gradeWeek = schedules.task({
             logger.info("trade ideas", { league: league.id, text });
             if (league.mode === "recommend" && snap.ideas.length) await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Trade ideas ${snap.periodKey}`, body: text, priority: 2, tags: ["handshake"] });
             ideasOut.push({ league: league.id, periodKey: snap.periodKey, ideas: snap.ideas.length });
+            // Role-change alerts for the coming week (item D): stored for the site and the grader, appended to the scorecard.
+            try {
+              const alerts = breakoutsSnapshot(input, { now, playoffs });
+              if (alerts) {
+                await saveSnapshot(db, { leagueId: league.id, source: "planner", kind: "breakouts", periodKey: alerts.periodKey, fetchedAt: now, payload: alerts });
+                const described = describeBreakouts(alerts.alerts, { week: alerts.week });
+                logger.info("breakouts", { league: league.id, text: described });
+                const card = scorecard.get(league.id);
+                if (card) card.text = `${card.text}\n${described}`;
+                breakoutsOut.push({ league: league.id, periodKey: alerts.periodKey, alerts: alerts.alerts.length });
+              }
+            } catch (e) {
+              logger.error("breakouts failed", { league: league.id, error: (e as Error).message });
+            }
           } catch (e) {
             logger.error("trade ideas failed", { league: league.id, error: (e as Error).message });
           }
         }
       }
-      return { graded: out, tradeIdeas: ideasOut };
+      for (const league of config.leagues) {
+        const card = scorecard.get(league.id);
+        if (card && league.mode === "recommend") await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Graded ${card.periodKey}`, body: card.text, priority: 2, tags: ["bar_chart"] });
+      }
+      return { graded: out, tradeIdeas: ideasOut, breakouts: breakoutsOut };
     } finally {
       await close();
     }

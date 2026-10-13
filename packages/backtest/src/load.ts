@@ -5,8 +5,8 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { StatLine } from "@fa/core";
-import { type EcrRow, type Game, type InjuryRow, type RosterStatusRow, parseCsv, parseEcrHistoryWeekly, parseEspnProjections, parseExpectedPoints, parseGames, parseInjuries, parseWeeklyEcr, parseWeeklyRosters, teamGames, type TeamGameView } from "@fa/ingest";
-import { type PlayerWeekFact, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
+import { type EcrRow, type Game, type InjuryRow, type RosterStatusRow, parseCsv, parseEcrHistoryWeekly, parseEspnProjections, parseExpectedPoints, parseGames, parseInjuries, parseSnapCounts, parseWeeklyEcr, parseWeeklyRosters, teamGames, type TeamGameView } from "@fa/ingest";
+import { type PlayerWeekFact, attachSnaps, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, fixtureCrosswalkPath, indexFromCrosswalkFile, normalizeName, defenseTeam } from "@fa/players";
 import { requireRuleset, type Ruleset } from "@fa/rules";
 
@@ -51,7 +51,11 @@ export function loadAll(raw: string, seasons: number[], root: string): Loaded {
   for (const season of seasons) {
     const players = read(raw, `stats_player_week_${season}.csv`);
     const teams = read(raw, `stats_team_week_${season}.csv`);
-    const facts = [...playerFacts(players, season), ...defenseFacts(teams, players, games, season)];
+    // Snap counts (`snap_counts_<season>.csv`, when present) ride on the facts as `snapShare` for the breakout study; no forecast reads them.
+    const snapFile = join(raw, `snap_counts_${season}.csv`);
+    const facts = existsSync(snapFile)
+      ? [...attachSnaps(playerFacts(players, season), parseSnapCounts(read(raw, `snap_counts_${season}.csv`))), ...defenseFacts(teams, players, games, season)]
+      : [...playerFacts(players, season), ...defenseFacts(teams, players, games, season)];
     const byWeek = new Map<number, Map<string, PlayerWeekFact>>();
     const byPlayer = new Map<string, PlayerWeekFact[]>();
     for (const f of facts) {

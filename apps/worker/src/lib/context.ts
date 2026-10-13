@@ -5,9 +5,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { and, desc, eq, lt } from "drizzle-orm";
 import { type Db, leagues, snapshots } from "@fa/db";
-import { type EcrRow, SOURCES, type InputAge, fetchText, parseCsv, parseEcrHistoryWeekly, parseGames, parseInjuries, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
+import { type EcrRow, SOURCES, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseSnapCounts, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
 import { sha256Hex } from "@fa/core";
-import { defenseFacts, playerFacts } from "@fa/models";
+import { type PlayerWeekFact, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import type { ImportedPlayer } from "@fa/connector-manual";
@@ -127,6 +127,20 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
   const priorEcr = await rememberEcr(db, cfg.id, season, periodKeyNow, ecrRows);
   const thisRows = parseCsv(thisStats.text);
   const lastRows = parseCsv(lastStats.text);
+  const factsThisSeason = [...playerFacts(thisRows, season), ...defenseFacts(parseCsv(thisTeams.text), thisRows, allGames, season)];
+  // Breakout-alert inputs (item D): snap counts and expected points for the season. Optional: a failure here never blocks a plan.
+  let snapRows: SnapRow[] | undefined;
+  let expectedFacts: PlayerWeekFact[] | undefined;
+  try {
+    snapRows = parseSnapCounts(parseCsv((await pull(db, undefined, "nflverseSnapCounts", { season })).text));
+  } catch (e) {
+    console.warn(`snap counts unavailable for ${season}: ${(e as Error).message}`);
+  }
+  try {
+    expectedFacts = expectedUsageFacts(parseExpectedPoints(parseCsv((await pull(db, undefined, "ffopportunity", { season })).text)), factsThisSeason);
+  } catch (e) {
+    console.warn(`expected points unavailable for ${season}: ${(e as Error).message}`);
+  }
   const pair = (cfg.schedule[String(week)] ?? []).find(([a, b]) => a === cfg.myTeam || b === cfg.myTeam);
   const opponentTeam = pair ? (pair[0] === cfg.myTeam ? pair[1] : pair[0]) : undefined;
   const inputAges: InputAge[] = [
@@ -145,13 +159,15 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     now,
     rosters: rosterImport.rosters,
     rosterImport: { fetchedAt: rosterImport.fetchedAt, periodKey: rosterImport.periodKey },
-    preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions, declinedTrades: league.settings?.declinedTrades, pendingTrades: league.settings?.pendingTrades, valuableMargin: league.settings?.valuableMargin, stashMargin: league.settings?.stashMargin },
+    preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions, declinedTrades: league.settings?.declinedTrades, pendingTrades: league.settings?.pendingTrades, valuableMargin: league.settings?.valuableMargin, stashMargin: league.settings?.stashMargin, breakouts: league.settings?.breakouts },
     schedule: cfg.schedule,
     standings: await latestStandings(db, cfg.id),
     tradeOffers: await latestTradeOffers(db, cfg.id),
     myTeam: cfg.myTeam,
     opponentTeam,
-    factsThisSeason: [...playerFacts(thisRows, season), ...defenseFacts(parseCsv(thisTeams.text), thisRows, allGames, season)],
+    factsThisSeason,
+    snapRows,
+    expectedFacts,
     factsLastSeason: [...playerFacts(lastRows, season - 1), ...defenseFacts(parseCsv(lastTeams.text), lastRows, allGames, season - 1)],
     ecr: ecrRows,
     priorEcr,
