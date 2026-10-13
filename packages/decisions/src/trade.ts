@@ -7,11 +7,37 @@
  */
 import { type RosterPlayer, type Ruleset, rosterCapacity } from "@fa/rules";
 import { optimizeLineup } from "./lineup";
+import { type RosterSimPlayer, type RosterValueOptions, rosterValue } from "./rosterValue";
 
 export interface TradePlayer extends RosterPlayer {
   name: string;
   /** Expected points in each remaining week (index 0 = the current week), 0 on a bye. */
   weekly: readonly number[];
+  /**
+   * Inputs for the availability-simulated valuation (docs/MODEL.md → A-ii): the unweighted mean when he
+   * plays and P(play) per week (0 on a bye), and for a backup running back his lead. Absent in older snapshots.
+   */
+  sim?: { meanIfPlays: readonly number[]; pPlay: readonly number[]; lead?: RosterSimPlayer["lead"] };
+}
+
+/** How a roster is valued: the best lineup of expectations (shipped) or the availability simulation (study variant). */
+export type Valuation = "expected" | "simulated";
+
+export interface ValuationOptions {
+  /** Default "expected". "simulated" applies when every player on the roster carries `sim`; otherwise the expectation is used. */
+  valuation?: Valuation;
+  /** Availability draws per week for the simulation (0 = the expectation path, exactly). */
+  draws?: number;
+  /** Common-random-number key (season | fit version live); a player's draws are identical on every roster under one key. */
+  seedKey?: string;
+  /** Share of the lead's mean a backup inherits in draws where the lead is out (0 = no handcuff block). */
+  handcuffShare?: number;
+  /** The week number of `weekly[0]`, the seed's week part (default 0: the index). */
+  firstWeek?: number;
+  /** Weight on each week (the planner's playoff weights); `weekly` already carries them, the simulation applies them itself. */
+  weights?: readonly number[];
+  /** Shared uniform cache for many valuations under one key (`uniformCache()`). */
+  cache?: RosterValueOptions["cache"];
 }
 
 export interface TradeOffer {
@@ -57,8 +83,19 @@ export interface TradeOptions {
   weeksEquivalent?: number;
 }
 
-/** Season value of a roster: the best legal lineup's total in each week, summed. */
-export function seasonValue(rs: Ruleset, roster: readonly TradePlayer[], weeks: number): { total: number; unfillable: number[] } {
+/**
+ * Season value of a roster: the best legal lineup's total in each week, summed. With
+ * `valuation: "simulated"` (and `draws` > 0, and every player carrying `sim`) the availability
+ * simulation of `rosterValue` instead; the expectation path otherwise, so `draws: 0` equals it exactly.
+ */
+export function seasonValue(rs: Ruleset, roster: readonly TradePlayer[], weeks: number, opts: ValuationOptions = {}): { total: number; unfillable: number[] } {
+  if (opts.valuation === "simulated" && (opts.draws ?? 0) > 0 && roster.length && roster.every((p) => p.sim)) {
+    const first = opts.firstWeek ?? 0;
+    const labels = Array.from({ length: weeks }, (_, i) => first + i);
+    const players: RosterSimPlayer[] = roster.map((p) => ({ id: p.id, positions: p.positions, status: p.status, meanIfPlays: p.sim!.meanIfPlays, pPlay: p.sim!.pPlay, lead: p.sim!.lead }));
+    const v = rosterValue(rs, players, { weeks: labels, weights: opts.weights, draws: opts.draws!, seedKey: opts.seedKey ?? "", handcuffShare: opts.handcuffShare, cache: opts.cache });
+    return { total: v.total, unfillable: v.unfillable };
+  }
   let total = 0;
   const unfillable: number[] = [];
   // Weeks with the same values (no bye, same status) share one optimization.
@@ -84,10 +121,10 @@ function apply(roster: readonly TradePlayer[], out: readonly string[], inn: read
 
 type Baseline = ReturnType<typeof seasonValue>;
 
-function side(rs: Ruleset, before: readonly TradePlayer[], out: readonly string[], inn: readonly TradePlayer[], weeks: number, baseline?: Baseline, weeksEquivalent?: number): SideGrade {
+function side(rs: Ruleset, before: readonly TradePlayer[], out: readonly string[], inn: readonly TradePlayer[], weeks: number, baseline: Baseline | undefined, weeksEquivalent: number | undefined, valuation: ValuationOptions): SideGrade {
   const after = apply(before, out, inn);
-  const b = baseline ?? seasonValue(rs, before, weeks);
-  const a = seasonValue(rs, after, weeks);
+  const b = baseline ?? seasonValue(rs, before, weeks, valuation);
+  const a = seasonValue(rs, after, weeks, valuation);
   const delta = a.total - b.total;
   const divisor = weeksEquivalent ?? weeks;
   return {
@@ -97,8 +134,14 @@ function side(rs: Ruleset, before: readonly TradePlayer[], out: readonly string[
   };
 }
 
-export function gradeTrade(rs: Ruleset, mine: readonly TradePlayer[], theirs: readonly TradePlayer[], offer: TradeOffer, opts: TradeOptions & { baselines?: { mine: Baseline; theirs: Baseline } } = {}): TradeGrade {
+/** The valuation part of the options, handed to every `seasonValue` call of a grade. */
+export function valuationOf(opts: ValuationOptions): ValuationOptions {
+  return { valuation: opts.valuation, draws: opts.draws, seedKey: opts.seedKey, handcuffShare: opts.handcuffShare, firstWeek: opts.firstWeek, weights: opts.weights, cache: opts.cache };
+}
+
+export function gradeTrade(rs: Ruleset, mine: readonly TradePlayer[], theirs: readonly TradePlayer[], offer: TradeOffer, opts: TradeOptions & ValuationOptions & { baselines?: { mine: Baseline; theirs: Baseline } } = {}): TradeGrade {
   const weeks = horizon(mine, theirs);
+  const valuation = valuationOf(opts);
   const acceptAt = opts.acceptPerWeek ?? 1.5;
   const rejectAt = opts.rejectPerWeek ?? -2;
   const unfairAt = opts.unfairPerWeek ?? -2;
@@ -113,8 +156,8 @@ export function gradeTrade(rs: Ruleset, mine: readonly TradePlayer[], theirs: re
   if (!offer.give.length && !offer.get.length) issues.push("the offer moves nobody");
   const getPlayers = offer.get.map((id) => theirById.get(id)).filter((p): p is TradePlayer => !!p);
   const givePlayers = offer.give.map((id) => myById.get(id)).filter((p): p is TradePlayer => !!p);
-  const my = side(rs, mine, offer.give, getPlayers, weeks, opts.baselines?.mine, opts.weeksEquivalent);
-  const their = side(rs, theirs, offer.get, givePlayers, weeks, opts.baselines?.theirs, opts.weeksEquivalent);
+  const my = side(rs, mine, offer.give, getPlayers, weeks, opts.baselines?.mine, opts.weeksEquivalent, valuation);
+  const their = side(rs, theirs, offer.get, givePlayers, weeks, opts.baselines?.theirs, opts.weeksEquivalent, valuation);
   if (my.unfillableWeeks.length) issues.push(`a starter slot would be empty in ${my.unfillableWeeks.length} week(s) after the trade`);
 
   let verdict: TradeVerdict;
@@ -147,15 +190,24 @@ export interface TradeIdea {
   grade: TradeGrade;
 }
 
+/** How many expectation-screened ideas the simulated valuation re-grades (ATMFL's two-stage idea). */
+export const SIMULATED_SCREEN = 50;
+
 /**
  * One-for-one proposals that help my lineup by at least `acceptPerWeek` and do not hurt the other
  * side (so they might say yes and the league might pass it), best first. Protected players are
- * never offered.
+ * never offered. Under the simulated valuation the swaps are screened on the expectation (a loose
+ * bar: half the threshold, so a depth gain the expectation cannot see still gets through) and the
+ * top `SIMULATED_SCREEN` are re-graded by the simulation, which decides.
  */
-export function proposeTrades(rs: Ruleset, mine: readonly TradePlayer[], others: ReadonlyMap<number, readonly TradePlayer[]>, opts: TradeOptions & { limit?: number; minTheirPerWeek?: number } = {}): TradeIdea[] {
-  const ideas: TradeIdea[] = [];
+export function proposeTrades(rs: Ruleset, mine: readonly TradePlayer[], others: ReadonlyMap<number, readonly TradePlayer[]>, opts: TradeOptions & ValuationOptions & { limit?: number; minTheirPerWeek?: number } = {}): TradeIdea[] {
   const minTheirs = opts.minTheirPerWeek ?? 0;
   const acceptAt = opts.acceptPerWeek ?? 1.5;
+  const simulated = opts.valuation === "simulated" && (opts.draws ?? 0) > 0;
+  const expected: TradeOptions = { ...opts, valuation: "expected" } as TradeOptions;
+  const screenAt = simulated ? acceptAt / 2 : acceptAt;
+  const screenTheirs = simulated ? minTheirs - acceptAt / 2 : minTheirs;
+  const ideas: TradeIdea[] = [];
   const offerable = mine.filter((p) => !opts.protectedIds?.includes(p.id));
   const myBase = seasonValue(rs, mine, horizon(mine, []));
   for (const [team, theirs] of others) {
@@ -164,16 +216,29 @@ export function proposeTrades(rs: Ruleset, mine: readonly TradePlayer[], others:
     for (const g of offerable) {
       for (const t of theirs) {
         // Adding a player raises a lineup by at most his own points: no need to search a swap that cannot clear the bar.
-        if (sum(t.weekly) / (opts.weeksEquivalent ?? weeks) < acceptAt) continue;
+        if (sum(t.weekly) / (opts.weeksEquivalent ?? weeks) < screenAt) continue;
         if (g.positions[0] === t.positions[0] && Math.abs(sum(g.weekly) - sum(t.weekly)) < 1e-9) continue;
-        const grade = gradeTrade(rs, mine, theirs, { give: [g.id], get: [t.id] }, { ...opts, baselines: { mine: myBase, theirs: theirBase } });
-        if (grade.mine.perWeek < acceptAt || grade.theirs.perWeek < minTheirs || grade.issues.length) continue;
+        const grade = gradeTrade(rs, mine, theirs, { give: [g.id], get: [t.id] }, { ...expected, baselines: { mine: myBase, theirs: theirBase } });
+        if (grade.mine.perWeek < screenAt || grade.theirs.perWeek < screenTheirs || grade.issues.length) continue;
         ideas.push({ team, offer: { give: [g.id], get: [t.id] }, giveNames: [g.name], getNames: [t.name], grade });
       }
     }
   }
   ideas.sort((a, b) => b.grade.mine.perWeek + b.grade.theirs.perWeek - (a.grade.mine.perWeek + a.grade.theirs.perWeek));
-  return ideas.slice(0, opts.limit ?? 10);
+  if (!simulated) return ideas.slice(0, opts.limit ?? 10);
+  const valuation = valuationOf(opts);
+  const myBaseSim = seasonValue(rs, mine, horizon(mine, []), valuation);
+  const theirBaseSim = new Map<number, Baseline>();
+  const regraded: TradeIdea[] = [];
+  for (const idea of ideas.slice(0, SIMULATED_SCREEN)) {
+    const theirs = others.get(idea.team)!;
+    if (!theirBaseSim.has(idea.team)) theirBaseSim.set(idea.team, seasonValue(rs, theirs, horizon(mine, theirs), valuation));
+    const grade = gradeTrade(rs, mine, theirs, idea.offer, { ...opts, baselines: { mine: myBaseSim, theirs: theirBaseSim.get(idea.team)! } });
+    if (grade.mine.perWeek < acceptAt || grade.theirs.perWeek < minTheirs || grade.issues.length) continue;
+    regraded.push({ ...idea, grade });
+  }
+  regraded.sort((a, b) => b.grade.mine.perWeek + b.grade.theirs.perWeek - (a.grade.mine.perWeek + a.grade.theirs.perWeek));
+  return regraded.slice(0, opts.limit ?? 10);
 }
 
 function horizon(a: readonly TradePlayer[], b: readonly TradePlayer[]): number {

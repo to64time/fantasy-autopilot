@@ -183,6 +183,9 @@ importers:
 
   packages/backtest:
     dependencies:
+      '@fa/connector-manual':
+        specifier: workspace:*
+        version: link:../connectors/manual
       '@fa/core':
         specifier: workspace:*
         version: link:../core
@@ -195,6 +198,9 @@ importers:
       '@fa/models':
         specifier: workspace:*
         version: link:../models
+      '@fa/planner':
+        specifier: workspace:*
+        version: link:../planner
       '@fa/players':
         specifier: workspace:*
         version: link:../players

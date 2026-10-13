@@ -25,6 +25,26 @@ export interface LiveFit extends Fitted {
   priors: ReturnType<typeof positionPriors>;
 }
 
+/**
+ * The healthy-player hazard (docs/MODEL.md → "A." → A-i, `@fa/models` hazard.ts once fitted): P(play k weeks
+ * ahead | startable tier, no tag on this week's final report), per position, index k-1. Declared
+ * structurally here so the planner reads it off `fit.persistence.hazard` whatever fit version wrote it;
+ * without the block every later-week number is the flat healthy rate, as before.
+ */
+export interface HazardLike {
+  horizon: number;
+  byPosition: Partial<Record<FantasyPosition, number[]>>;
+}
+
+/** P(play `ahead` weeks on) from the hazard, `ahead` clamped to [1, horizon]; no curve for the position = undefined. */
+export function hazardAhead(h: HazardLike, position: FantasyPosition, ahead: number): number | undefined {
+  if (position === "DEF") return 1;
+  const curve = h.byPosition[position];
+  if (!curve?.length) return undefined;
+  const k = Math.min(Math.max(1, Math.round(ahead)), Math.max(1, Math.min(h.horizon, curve.length)));
+  return curve[k - 1];
+}
+
 /** Yahoo roster statuses that mean injured reserve (the nflverse report does not list these players); "-R" = designated for return. */
 const IR_STATUS = /^(IR|IR-R|PUP|PUP-R|NFI|NFI-R)$/i;
 const IR_DESIGNATED = /-R$/i;
@@ -165,6 +185,7 @@ export function makeForecaster(input: PlanInput): Forecaster {
   const pageDepth = new Map<FantasyPosition, number>();
   for (const r of ecrById.values()) pageDepth.set(r.position, Math.max(pageDepth.get(r.position) ?? 0, r.ecr));
 
+  const hazard = (fit.persistence as { hazard?: HazardLike } | undefined)?.hazard;
   const forecasts: Record<string, PlayerForecast> = {};
   /**
    * The forecast for any week. This week uses the injury report and the market lines. A later week
@@ -198,7 +219,9 @@ export function makeForecaster(input: PlanInput): Forecaster {
       const missed = onIr && team
         ? consecutiveMissed(week - 1, (v) => input.teamGames.has(`${season}|${v}|${team}`), new Map((byPlayerThis.get(p.id) ?? []).map((f) => [f.week, f.played])))
         : 0;
-      const ahead = playProbabilityAhead(fit.persistence, reported, w - week, { onIr, missed, designated: IR_DESIGNATED.test(yahooStatus) });
+      let ahead = playProbabilityAhead(fit.persistence, reported, w - week, { onIr, missed, designated: IR_DESIGNATED.test(yahooStatus) });
+      // No tag and not on reserve: the healthy-player hazard when the fit carries one (A-i), else the flat rate.
+      if (ahead === undefined && reported === "" && !onIr && hazard) ahead = hazardAhead(hazard, p.position, w - week);
       // The curves are the startable tier's; a deeper-ranked player keeps his tier's healthy-scratch risk on top.
       if (ahead !== undefined) pPlay = ahead * (healthy / fit.playRates.start[""]);
     }
@@ -234,9 +257,24 @@ export interface RestOfSeason {
   weights: number[];
   /** Sum of the weights: the divisor for per-week numbers. */
   weeksEquivalent: number;
-  /** Per player: expected points in each of those weeks (0 on a bye), weighted, and the sum. */
-  players: Map<string, { name: string; position: FantasyPosition; weekly: number[]; total: number }>;
+  /**
+   * Per player: expected points in each of those weeks (0 on a bye), weighted, and the sum; beside them the
+   * unweighted mean when he plays and P(play) per week (0 on a bye), and for a running back his lead (the
+   * better-ranked RB of his NFL team on this week's page, whose status this week is "" or Q, with the lead's own
+   * means and P(play)): the inputs of the availability-simulated valuation (`TradePlayer.sim`).
+   */
+  players: Map<string, RestOfSeasonPlayer>;
   notes: string[];
+}
+
+export interface RestOfSeasonPlayer {
+  name: string;
+  position: FantasyPosition;
+  weekly: number[];
+  total: number;
+  meanIfPlays: number[];
+  pPlay: number[];
+  lead?: { id: string; meanIfPlays: number[]; pPlay: number[] };
 }
 
 export interface RestOfSeasonOptions {
@@ -264,10 +302,34 @@ export function restOfSeason(input: PlanInput, opts: RestOfSeasonOptions = {}): 
   const weights = weeks.map((w) => weightsByWeek?.[w] ?? 1);
   const weeksEquivalent = weights.reduce((a, b) => a + b, 0);
   const players: RestOfSeason["players"] = new Map();
+  const rostered = new Map<string, ImportedPlayer>();
+  for (const roster of input.rosters.values()) for (const p of roster) rostered.set(p.id, p);
+  const leadOf = (p: { id: string; position: FantasyPosition; team?: string }): RestOfSeasonPlayer["lead"] => {
+    if (p.position !== "RB") return undefined;
+    const mine = fc.ecrById.get(p.id);
+    const team = p.team ?? input.index.get(p.id)?.team;
+    if (!mine || !team) return undefined;
+    let best: { id: string; ecr: number } | undefined;
+    for (const [id, r] of fc.ecrById) {
+      if (id === p.id || r.position !== "RB" || r.ecr >= mine.ecr) continue;
+      const t = r.team ?? rostered.get(id)?.team ?? input.index.get(id)?.team;
+      if (t !== team) continue;
+      if (!best || r.ecr < best.ecr) best = { id, ecr: r.ecr };
+    }
+    if (!best) return undefined;
+    const onRoster = rostered.get(best.id);
+    const lead = { id: best.id, name: onRoster?.name ?? input.index.get(best.id)?.name ?? best.id, position: "RB" as const, team, status: onRoster?.status };
+    const thisWeek = fc.forecastFor(lead, first);
+    if (thisWeek.status !== "" && thisWeek.status !== "Q") return undefined;
+    const fcs = weeks.map((w) => fc.forecastFor(lead, w));
+    return { id: best.id, meanIfPlays: fcs.map((f) => f.meanIfPlays), pPlay: fcs.map((f) => f.pPlay) };
+  };
   const value = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }) => {
     if (players.has(p.id)) return;
-    const weekly = weeks.map((w, i) => fc.forecastFor(p, w).expected * weights[i]!);
-    players.set(p.id, { name: p.name, position: p.position, weekly, total: weekly.reduce((a, b) => a + b, 0) });
+    const fcs = weeks.map((w) => fc.forecastFor(p, w));
+    const weekly = fcs.map((f, i) => f.expected * weights[i]!);
+    const lead = leadOf(p);
+    players.set(p.id, { name: p.name, position: p.position, weekly, total: weekly.reduce((a, b) => a + b, 0), meanIfPlays: fcs.map((f) => f.meanIfPlays), pPlay: fcs.map((f) => f.pPlay), ...(lead ? { lead } : {}) });
   };
   for (const roster of input.rosters.values()) for (const p of roster) value(p);
   for (const p of opts.extra ?? []) value(p);

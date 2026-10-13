@@ -3,12 +3,16 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "dependencies": {
+    "@fa/connector-manual": "workspace:*",
     "@fa/core": "workspace:*",
     "@fa/decisions": "workspace:*",
     "@fa/ingest": "workspace:*",
     "@fa/models": "workspace:*",
+    "@fa/planner": "workspace:*",
     "@fa/players": "workspace:*",
     "@fa/rules": "workspace:*",
     "@fa/scoring": "workspace:*",
