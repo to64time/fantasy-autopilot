@@ -4,7 +4,7 @@ import { type ImportedPlayer, moveShowsOnRoster } from "@fa/connector-manual";
 import type { PlayerWeekFact } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import {
-  type Recommendation, collapseRecommendations, describeRecommendations, gradeRecommendations, outcomeFromLedger, recommendationKey, summarize,
+  type Recommendation, collapseRecommendations, describeRecommendations, gradeRecommendations, movedPlayers, outcomeFromLedger, recommendationKey, summarize,
 } from "../src/counterfactual";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hypeseason/ruleset.v1.json", import.meta.url), "utf8")));
@@ -27,6 +27,15 @@ const facts: PlayerWeekFact[] = [
 const rec = (over: Partial<Recommendation> & Pick<Recommendation, "type" | "add" | "drop" | "week">): Recommendation => ({
   key: recommendationKey(over.type, over.add, over.drop), kind: "pickup", leagueId: "hypeseason", season: 2026, periodKey: `2026-w0${over.week}`, summary: `${over.type} ${over.add.join(",")} for ${over.drop.join(",")}`,
   outcome: "observed", evidence: "test", firstAt: `2026-10-0${over.week}T00:00:00Z`, repeats: [], ...over,
+});
+
+describe("movedPlayers", () => {
+  it("a rejected offer keeps give and forgoes get, so its delta has the sign of the planner's expected saving", () => {
+    expect(movedPlayers("trade_respond", { give: ["a"], get: ["b"], decision: "reject" })).toEqual({ add: ["a"], drop: ["b"] });
+    expect(movedPlayers("trade_respond", { give: ["a"], get: ["b"], decision: "accept" })).toEqual({ add: ["b"], drop: ["a"] });
+    expect(movedPlayers("trade_propose", { give: ["a"], get: ["b"] })).toEqual({ add: ["b"], drop: ["a"] });
+    expect(movedPlayers("add_drop", { add: "x", drop: "y" })).toEqual({ add: ["x"], drop: ["y"] });
+  });
 });
 
 describe("gradeRecommendations", () => {

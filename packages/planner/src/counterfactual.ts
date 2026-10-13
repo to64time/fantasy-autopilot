@@ -91,6 +91,9 @@ export function recommendationKey(type: ActionType, add: readonly string[], drop
 /** The players a ledger payload moves in and out, for pickups and trades. */
 export function movedPlayers(type: ActionType, payload: unknown): { add: string[]; drop: string[] } {
   const p = (payload ?? {}) as { add?: string | null; drop?: string | null; give?: string[]; get?: string[]; decision?: string };
+  // A rejected offer keeps `give` and forgoes `get`: its realized delta is points kept minus points forgone, the same
+  // sign as the planner's `expected` for a reject (what rejecting saves).
+  if (type === "trade_respond" && p.decision === "reject") return { add: [...(p.give ?? [])], drop: [...(p.get ?? [])] };
   if (type === "trade_propose" || type === "trade_respond") return { add: [...(p.get ?? [])], drop: [...(p.give ?? [])] };
   return { add: p.add ? [p.add] : [], drop: p.drop ? [p.drop] : [] };
 }

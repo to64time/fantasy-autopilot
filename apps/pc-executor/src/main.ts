@@ -127,7 +127,15 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
         for (const u of market.unresolved) console.error(`  market: ${u.name} (${u.owner}): ${u.reason}`);
       }
     } else {
-      if (opts.loop) await reimportIfStale(db);
+      if (opts.loop) {
+        // A bad Yahoo page (maintenance, rate limit) must not stop the loop: the approved moves still run.
+        try {
+          await reimportIfStale(db);
+        } catch (e) {
+          if (e instanceof LoginRequiredError) throw e;
+          console.error(`${new Date().toISOString()} roster re-import failed, continuing: ${(e as Error).message}`);
+        }
+      }
       const report = await executeSubmitted(db, browser, { leagueId: leagueCfg!.id, ref, season, ruleset, index });
       console.log(`${new Date().toISOString()} considered ${report.considered} approved move(s)`);
       for (const r of report.results) console.log(`  ${r.outcome.padEnd(9)} ${r.type} ${r.actionId}: ${r.note}`);

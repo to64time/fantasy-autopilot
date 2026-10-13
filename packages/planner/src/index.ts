@@ -537,7 +537,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   const sourceLog = buildSourceLog(input, ctx);
   // --- item D: breakout alerts (notes only; never an intent) ---
   const breakouts = planBreakouts(input, ctx, (p) => rosValue(p).value);
-  if (breakouts) notes.push(describeBreakouts(breakouts, { week }));
+  if (breakouts?.length) notes.push(describeBreakouts(breakouts, { week }));
   // --- end item D ---
 
   return {

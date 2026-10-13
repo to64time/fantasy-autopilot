@@ -47,7 +47,14 @@ export const gradeWeek = schedules.task({
         // Item E: every run of the week (the source logs) and the season's earlier grades (the FantasyPros map, the tally).
         const weekPlans = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"), eq(snapshots.periodKey, plan.periodKey)))).map((p) => p.payload as Plan);
         const priorGrades = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "grade"), lt(snapshots.periodKey, plan.periodKey)))).map((g) => g.payload as Grade).filter((g) => g.periodKey.startsWith(`${season}-`));
-        const grade = gradePlan(ruleset, plan, facts, undefined, { weekPlans, priorGrades });
+        let grade: Grade;
+        try {
+          grade = gradePlan(ruleset, plan, facts, undefined, { weekPlans, priorGrades });
+        } catch (e) {
+          // The source comparison (item E) must never cost the week its grade: fall back to the plain grade.
+          logger.error("source grade failed; grading without it", { league: league.id, error: (e as Error).message });
+          grade = gradePlan(ruleset, plan, facts);
+        }
         await saveSnapshot(db, { leagueId: league.id, source: "grader", kind: "grade", periodKey: plan.periodKey, fetchedAt: new Date(), payload: grade });
         let text = describeGrade(grade);
         // Counterfactual grade of every recommendation so far (MODEL.md → C), rebuilt from scratch, before
@@ -66,6 +73,8 @@ export const gradeWeek = schedules.task({
         }
         const expired = await expireOpen(db, league.id, plan.periodKey, "week graded");
         logger.info("graded", { league: league.id, text, expired: expired.length });
+        // Sent now, before the trade-ideas phase: a failure there must not lose the scorecard.
+        if (league.mode === "recommend") await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Graded ${plan.periodKey}`, body: text, priority: 2, tags: ["bar_chart"] });
         scorecard.set(league.id, { periodKey: plan.periodKey, text });
         out.push({ league: league.id, periodKey: plan.periodKey, benchPointsLeft: grade.benchPointsLeft, recommendations });
       }
@@ -93,8 +102,8 @@ export const gradeWeek = schedules.task({
                 await saveSnapshot(db, { leagueId: league.id, source: "planner", kind: "breakouts", periodKey: alerts.periodKey, fetchedAt: now, payload: alerts });
                 const described = describeBreakouts(alerts.alerts, { week: alerts.week });
                 logger.info("breakouts", { league: league.id, text: described });
-                const card = scorecard.get(league.id);
-                if (card) card.text = `${card.text}\n${described}`;
+                // Role changes go out as their own message, only when something was flagged (the scorecard already went).
+                if (league.mode === "recommend" && alerts.alerts.length) await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Role changes ${alerts.periodKey}`, body: described, priority: 2, tags: ["eyes"] });
                 breakoutsOut.push({ league: league.id, periodKey: alerts.periodKey, alerts: alerts.alerts.length });
               }
             } catch (e) {
@@ -105,11 +114,7 @@ export const gradeWeek = schedules.task({
           }
         }
       }
-      for (const league of config.leagues) {
-        const card = scorecard.get(league.id);
-        if (card && league.mode === "recommend") await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Graded ${card.periodKey}`, body: card.text, priority: 2, tags: ["bar_chart"] });
-      }
-      return { graded: out, tradeIdeas: ideasOut, breakouts: breakoutsOut };
+      return { graded: out, tradeIdeas: ideasOut, breakouts: breakoutsOut, scorecards: [...scorecard.keys()] };
     } finally {
       await close();
     }

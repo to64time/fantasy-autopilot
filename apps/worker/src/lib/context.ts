@@ -138,15 +138,20 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
   // Breakout-alert inputs (item D): snap counts and expected points for the season. Optional: a failure here never blocks a plan.
   let snapRows: SnapRow[] | undefined;
   let expectedFacts: PlayerWeekFact[] | undefined;
-  try {
-    snapRows = parseSnapCounts(parseCsv((await pull(db, undefined, "nflverseSnapCounts", { season })).text));
-  } catch (e) {
-    console.warn(`snap counts unavailable for ${season}: ${(e as Error).message}`);
-  }
-  try {
-    expectedFacts = expectedUsageFacts(parseExpectedPoints(parseCsv((await pull(db, undefined, "ffopportunity", { season })).text)), factsThisSeason);
-  } catch (e) {
-    console.warn(`expected points unavailable for ${season}: ${(e as Error).message}`);
+  const rules = fit.breakouts as { target?: number | null; carry?: number | null; snap?: number | null; expectedTd?: number | null; transfer?: number | null } | undefined;
+  const alertsOn = !!rules && [rules.target, rules.carry, rules.snap, rules.expectedTd, rules.transfer].some((t) => t !== null && t !== undefined);
+  // Two large downloads nothing reads while every rule's threshold is null (the item-D study): skipped until one is enabled.
+  if (alertsOn) {
+    try {
+      snapRows = parseSnapCounts(parseCsv((await pull(db, undefined, "nflverseSnapCounts", { season })).text));
+    } catch (e) {
+      console.warn(`snap counts unavailable for ${season}: ${(e as Error).message}`);
+    }
+    try {
+      expectedFacts = expectedUsageFacts(parseExpectedPoints(parseCsv((await pull(db, undefined, "ffopportunity", { season })).text)), factsThisSeason);
+    } catch (e) {
+      console.warn(`expected points unavailable for ${season}: ${(e as Error).message}`);
+    }
   }
   const pair = (cfg.schedule[String(week)] ?? []).find(([a, b]) => a === cfg.myTeam || b === cfg.myTeam);
   const opponentTeam = pair ? (pair[0] === cfg.myTeam ? pair[1] : pair[0]) : undefined;
