@@ -902,6 +902,84 @@ against held-out roster outcomes, and `tools/fit-model.ts --hazard` is the only 
 Deviation from the pre-registration: none in the construct; the ATMFL reference row uses the flat rate where its
 table has no cell (K, TE beyond five weeks), stated in the file's notes.
 
+#### Results (A-ii) — `docs/backtest/roster-value.json` (merged from the three per-season runs, `roster-value-<season>.json`)
+Run as pre-registered after the harness fixes above: `pnpm backtest:roster --train 2020 --test <season> --origins
+4,6,8,10 --deals 10 --draws 1000 --m6-deals 2`, one process per test season, merged by `pnpm backtest:roster:merge`
+(the pooled numbers, the per-season table and the gate are recomputed from the raw blocks by the same functions). 11
+blocks (2024's week-4 origin has no week-3 page and was skipped), 1,320 rosters, 17,600 swap sides, 1,320 draw-count
+pairs, 90 minutes of compute. Fits: hazard and handcuff on 2020-2022 / 2020-2023 / 2020-2024 (RB share 0.388 / 0.376 /
+0.395). Pooled and per season (M1 bias = mean (predicted − T)/T; M2 = swap-gain MAE per week, all / depth / starter /
+two-for-one strata, sign agreement, Spearman; M4 = drop-ordering Spearman, drop regret; M5 = depth-value MAE and
+predicted / realized depth):
+
+| Valuation | M1 bias / slope | M2 MAE all / depth / starter / 2-for-1 | sign / ρ | M4 ρ / regret | M5 MAE / pred÷real |
+| --- | --- | --- | --- | --- | --- |
+| V0 as shipped | +0.009 / 0.96 | 2.78 / 2.18 / 3.08 / 3.22 | 0.62 / 0.40 | 0.448 / 14.7 | 42.1 / 0.51 |
+| V1 hazard as expectation | −0.077 / 1.11 | 2.76 / 2.16 / 3.06 / 3.19 | 0.62 / 0.39 | 0.446 / 14.8 | 44.9 / 0.46 |
+| V2 simulation (1,000 draws) | −0.020 / 1.03 | 2.71 / 2.17 / 3.02 / 3.05 | 0.64 / 0.42 | 0.451 / 14.1 | 29.6 / 0.94 |
+| V3 + handcuff share | −0.017 / 1.03 | 2.71 / 2.17 / 3.02 / 3.05 | 0.64 / 0.42 | 0.450 / 14.0 | 29.4 / 0.96 |
+| A0 ATMFL replica | +0.004 / 1.01 | 2.68 / 2.13 / 2.99 / 3.03 | 0.64 / 0.43 | 0.462 / 14.6 | 29.9 / 1.02 |
+
+Per season, swap-gain MAE (all) V0 / V1 / V2 / A0: 2023 2.68 / 2.65 / 2.63 / 2.61; 2024 3.01 / 2.98 / 2.91 / 2.88; 2025
+2.71 / 2.69 / 2.64 / 2.59. Depth value predicted ÷ realized, V0 / V2: 2023 0.48 / 0.95, 2024 0.50 / 0.87, 2025 0.55 /
+0.99. M3 discordant-verdict payoff (realized points per week banked by the candidate's verdicts where they differ from
+the previous step's, scored once per swap), pooled and by season:
+
+| Pair | Pooled | 2023 | 2024 | 2025 | Discordant |
+| --- | --- | --- | --- | --- | --- |
+| V1 vs V0 | −1,175 | −413 | −360 | −402 | 990 of 17,600 |
+| V2 vs V1 | +1,568 | +314 | +597 | +657 | 1,916 |
+| V2 vs V0 (not a ladder step) | +397 | −99 | +237 | +259 | 2,183 |
+| V3 vs V2 | −130 | −15 | −103 | −12 | 209 |
+| A0 vs V0 | −699 | −697 | +60 | −62 | 3,085 |
+
+M6: 200 draws put a one-for-one delta within 0.25 pts/week of the 1,000-draw reference on 99% of pairs (mean |Δ| 0.065,
+mean standard error 0.235), 500 draws on 100%; one 15-player, 11-week valuation at 200 draws takes 15-22 ms.
+
+- **A5 rejected.** V0 does not over-predict the realized target: its bias is +0.9% pooled (−4.9%, −1.7%, +8.5% by
+  season). The hazard moves it to −7.7% (under-prediction in every season). The realized target T is the lineup the
+  weekly rule sets with that week's page, which replaces a missing starter with the best available bench player; the
+  flat 0.993 overstates each player's own availability, but the roster-level sum is close to right because the
+  expectation already lets the bench fill the hole at full value. The hazard fixes the player and breaks the roster.
+- **A6 confirmed.** V0's predicted depth value is half the realized one (0.48-0.55 by season); V2's is within ±25% in
+  2023 and 2025 (0.95, 0.99) and at 0.87 in 2024; V2's depth MAE is 30% lower than V0's in every season.
+- **A7 rejected on size.** V2's swap-gain MAE on depth swaps is not 0.15 lower than V0's: it is equal (2.17 vs 2.18
+  pooled; 2.09 / 2.37 / 2.12 vs 2.09 / 2.40 / 2.11 by season). The gain is on starter and two-for-one swaps instead
+  (3.02 vs 3.08, 3.05 vs 3.22), the opposite of the hypothesis: the simulation's gain comes from valuing the whole
+  roster's availability, not from pricing the bench player in the swap.
+- **A8 rejected.** Drop-ordering Spearman V2 0.451 vs V0 0.448, not +0.10; drop regret 14.1 vs 14.7. V0 does not tie
+  the bench at zero in practice: the expectation path still ranks bench players by their own weekly expectation.
+- **A9 rejected for V1, confirmed for V2 over V1.** V1's payoff against V0 is negative in every season (−413, −360,
+  −402): the hazard lowers far-week values 5-10%, moves swaps from accept to consider and from consider to reject, and
+  the swaps it stops accepting realized gains. V2 over V1 is positive in every season (+314, +597, +657).
+- **A10 inconclusive, as foreseen.** 209 swaps of 17,600 separate V3 from V2; V3's second-back MAE is 2.05 / 2.22 /
+  2.13 vs V2's 2.05 / 2.24 / 2.15 (better in two seasons by 0.01-0.02); the payoff is −130 pooled, −103 of it in 2024.
+  The share is applied to too few pairs on synthetic rosters to decide.
+- **A11 half.** A0 beats V0 on depth MAE (29.9 vs 42.1, it simulates) and is not worse than V2 on level bias (+0.4% vs
+  −2.0%); the second clause is rejected. A0 is in fact the best row on swap-gain MAE (2.68) and sign agreement (0.64),
+  because its untagged curve is the last season's raw empirical rate (no shrinkage) and the shipped persistence curves
+  are replaced by flat rules; its discordant-verdict payoff against V0 is negative pooled (−699) and in two seasons.
+- **A12 confirmed.** 200 draws suffice (99% within 0.25); the live draw count would be 200.
+- **A13 holds.** With the blocks absent from the fit every live number is byte-identical (`pnpm backtest` reproduces
+  `latest.json`; the planner's regression test pins the plan, rest-of-season and trade values to the pre-change code).
+
+#### Decision (A-ii)
+**Nothing ships.** The ladder's first step, V1 (the hazard as an expectation), passes G1 (lower swap-gain MAE in all
+three seasons) but fails G2 (payoff −1,175, negative in every season) and G3 (|bias| 0.077 vs 0.009), and the
+pre-registered rule says that when V1 fails nothing ships. So the hazard that passed its own Brier gate (A-i) stays
+out of the live forecast: a better P(play) per player makes a worse roster value, because the layer it feeds assumes
+the roster absorbs the absence at full bench value. The simulation (V2) is the real finding of the study, and it is
+not shippable from this run: it was pre-registered as the step after V1, and judged against V1 it passes every clause
+(+1,568 payoff, lower MAE, higher ρ, lower |bias|) while judged against V0, the comparison the live system would face,
+it passes G1 in two of three seasons (2023 −99 payoff) and fails G3's bias clause in 2024 (0.042 vs 0.017). A clean
+answer needs a new pre-registered study with V2-on-V0's-availability as the single candidate against V0, with G2 and
+G3 as written and the 2023 season as the one to beat. That study is a one-line change to the harness
+(`--valuations V0,V2 --hazard false`) and is the next item in the model backlog. Also recorded: the ATMFL replica
+scores better than our ladder on swap error because it uses one unshrunk recent season for the healthy curve, which
+argues for testing the last-season-only curve (A2's loser on Brier) as the simulation's availability input in that
+study, and that the handcuff share decides nothing on synthetic rosters (209 discordant swaps). The simulation code,
+the hazard and the handcuff fit stay in the repo as study variants; the live fixture is unchanged (v1.2).
+
 ### F. In-season level term
 Why: after calibration the shipped forecast is biased +0.93 at QB and +1.39 at K on 2022-2024 (round 1), and the
 calibration intercept moves by season. ATMFL adds, per position, the mean residual of this season's starters so far,

@@ -14,8 +14,15 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   unavailable 5-8% one week out and 20-30% fourteen weeks out. The RB handcuff share fitted 2020-2024 is 0.395 (87
   pairs, every season positive; ATMFL 0.375 on 33). Not wired live: it ships only with the roster-value study (A-ii).
   `pnpm model:fit --hazard` writes the blocks; the committed fixture has none.
-- **A-ii, the availability-simulated roster value (`pnpm backtest:roster`): RESULT PENDING at the end of this
-  session** — see the "A-ii" line below once filled. The harness and the simulation are built and tested (exact flex
+- **A-ii, the availability-simulated roster value (`pnpm backtest:roster`): FAILED its gate, nothing ships.** The
+  hazard as an expectation (V1) lowers swap-gain error but loses realized points on every discordant verdict in all
+  three seasons (payoff −413 / −360 / −402) and under-predicts rosters by 8%: the layer assumes the bench absorbs an
+  absence at full value, so a better per-player P(play) makes a worse roster value. The simulation (V2) beats V1 on
+  everything and beats V0 on swap error in all three seasons, depth value (0.94 of realized vs 0.51) and payoff in two,
+  but it was pre-registered behind V1 and the rule says nothing ships past a failed V1. Next model item: a new
+  pre-registered study with V2 on V0's availability as the single candidate (`--valuations V0,V2 --hazard false`),
+  2023 the season to beat; also test the last-season-only healthy curve as its input (the ATMFL replica's edge).
+  Write-up: MODEL.md → A → "Results (A-ii)". The harness and the simulation are built and tested (exact flex
   enumerator property-tested against `optimizeLineup`, common random numbers, `seasonValue(..., { valuation:
   "simulated" })`, the ladder V0 → V1 → V2 → V3 with the ATMFL replica A0). The review found four harness defects
   before any number was read (frozen handcuff share, a gate that could ship V2 after V1 failed, a double-counted
