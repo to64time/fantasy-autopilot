@@ -980,6 +980,32 @@ argues for testing the last-season-only curve (A2's loser on Brier) as the simul
 study, and that the handcuff share decides nothing on synthetic rosters (209 discordant swaps). The simulation code,
 the hazard and the handcuff fit stay in the repo as study variants; the live fixture is unchanged (v1.2).
 
+#### Follow-up study, pre-registered (Oct 14, 2026, before the run): the simulation alone against the shipped valuation
+Kyle's decisions on the A-ii result: run V2 alone against V0 (yes); the playoff weeks keep the P(playing) weights (no ×3,
+no title-leverage study for now); the valuable-player guardrail keeps the per-player sum whatever ships. Design: the
+same harness, same blocks, deals, decision sets, draws and metrics as A-ii, `pnpm backtest:roster --valuations V0,V2
+--hazard false`: no hazard is fitted or applied, so V2 is the Monte Carlo over the **shipped** availability (flat
+0.993 for untagged players, the Q/D/O and IR curves for the rest) on exactly V0's per-week inputs; the only difference
+between the rows is the best lineup of expectations (V0) versus the mean over 1,000 common-random-number draws of the
+best lineup per draw (V2). Single candidate, single comparison. Evidence already in hand from A-ii and stated as such:
+V2 (then on V1's inputs) beat V0 on swap-gain MAE in all three seasons, on depth value everywhere, on the discordant
+payoff in 2024 and 2025 but not 2023 (−99), and had a larger |level bias| in 2024 (0.042 vs 0.017). So the expectation
+written before this run is that G1 passes, G2 turns on 2023, and G3's bias clause is the risk.
+- S1. G1: V2's swap-gain MAE (all swaps) is below V0's in each of 2023, 2024 and 2025.
+- S2. G2: V2's discordant-verdict payoff against V0 is ≥ 0 pooled and negative in at most one season (2023 is the one
+  to beat: it was −99 with the hazard in the inputs).
+- S3. G3: V2's drop-ordering Spearman ≥ V0's − 0.02 and its pooled |level bias| ≤ V0's.
+- S4. Depth value: V2's predicted ÷ realized is within ±25% in every season (V0 ≈ 0.5).
+- S5. M6: 200 draws within 0.25 pts/week of 1,000 on ≥ 95% of pairs, so the live draw count is 200.
+Gate: the ladder's G1, G2 and G3 as written for A-ii, judged V2 against V0, with the tie rule as written (a wash on
+G1 within 0.02 pooled ships only with G2 positive in two of three seasons and depth MAE better by ≥ 20% everywhere).
+If it passes, **v1.3 of the decision layer** (the forecast is untouched): `tradeContext` passes `valuation:
+"simulated"`, 200 draws, the seed `${leagueId}|${season}|${week}|${fit.version}`; `gradeTrade` and `proposeTrades`
+value both sides by the simulation (proposals screened on the expectation, top 50 simulated); the trade-ideas snapshot
+carries the sim inputs so the Vercel Trades page grades identically; the playoff stashes use the same valuation; the
+valuable-player guardrail and `playoffOdds` are unchanged. If it fails, the expectation stays and the simulation
+remains a study variant.
+
 ### F. In-season level term
 Why: after calibration the shipped forecast is biased +0.93 at QB and +1.39 at K on 2022-2024 (round 1), and the
 calibration intercept moves by season. ATMFL adds, per position, the mean residual of this season's starters so far,
