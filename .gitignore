@@ -17,3 +17,6 @@ apps/web/next-env.d.ts
 # Yahoo browser profile (cookies) for apps/pc-executor
 .yahoo-profile/
 .yahoo-profile-rehearsal/
+
+# Workflow tool worktrees
+.claude/worktrees/
