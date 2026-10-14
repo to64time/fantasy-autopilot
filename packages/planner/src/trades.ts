@@ -200,7 +200,9 @@ export function describeIdeas(s: Pick<TradeIdeasSnapshot, "ideas" | "weeks">, li
   const f = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}`;
   if (!s.ideas.length) return `Trade ideas (weeks ${s.weeks[0]}-${s.weeks[s.weeks.length - 1]}): none clear the bar.`;
   const market = (i: TradeIdea) => (i.acceptance ? `, market ${i.acceptance.marketGive.toFixed(0)} for ${i.acceptance.marketGet.toFixed(0)}, P(accept) ${Math.round(100 * i.acceptance.pAccept)}%${i.tags?.length ? ` [${i.tags.join(", ")}]` : ""}` : "");
-  return [`Trade ideas (weeks ${s.weeks[0]}-${s.weeks[s.weeks.length - 1]}):`, ...s.ideas.slice(0, limit).map((i) => `  team ${i.team}: ${i.giveNames.join(", ")} for ${i.getNames.join(", ")} (me ${f(i.grade.mine.perWeek)}/wk, them ${f(i.grade.theirs.perWeek)}/wk${market(i)})`)].join("\n");
+  // Both shapes in one list: a two-for-one reads "A + B for C (2-for-1)".
+  const shape = (i: TradeIdea) => (i.shape === "2-for-1" ? " (2-for-1)" : "");
+  return [`Trade ideas (weeks ${s.weeks[0]}-${s.weeks[s.weeks.length - 1]}):`, ...s.ideas.slice(0, limit).map((i) => `  team ${i.team}: ${i.giveNames.join(" + ")} for ${i.getNames.join(" + ")}${shape(i)} (me ${f(i.grade.mine.perWeek)}/wk, them ${f(i.grade.theirs.perWeek)}/wk${market(i)})`)].join("\n");
 }
 
 /** An offer pending on the platform, as the roster import stores it (`tradeOffers` in the snapshot). */

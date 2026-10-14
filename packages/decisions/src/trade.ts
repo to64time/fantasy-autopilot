@@ -194,8 +194,12 @@ export interface TradeAcceptance {
   ev: number;
 }
 
+/** One of mine for one of theirs, or two of mine (depth) for one of theirs (ATMFL's "2-for-1 upgrade"). */
+export type TradeShape = "1-for-1" | "2-for-1";
+
 export interface TradeIdea {
   team: number;
+  shape: TradeShape;
   offer: TradeOffer;
   giveNames: string[];
   getNames: string[];
@@ -208,21 +212,47 @@ export interface TradeIdea {
 /** How many expectation-screened ideas the simulated valuation re-grades (ATMFL's two-stage idea). */
 export const SIMULATED_SCREEN = 50;
 
+export interface ProposeOptions {
+  limit?: number;
+  minTheirPerWeek?: number;
+  market?: MarketView;
+  /** Which shapes to enumerate (default both). `["1-for-1"]` is the pre-Oct-14 output exactly. */
+  shapes?: readonly TradeShape[];
+  /** Two-for-one: how many of the other team's players, best rest-of-season total first, are tried as the "get" (default 12). */
+  topGets?: number;
+  /** Two-for-one: how many pair-for-one candidates are graded per other team (default 150; 0 turns the shape off). */
+  maxPairsPerTeam?: number;
+}
+
 /**
- * One-for-one proposals that help my lineup by at least `acceptPerWeek` and do not hurt the other
- * side (so they might say yes and the league might pass it), best first. Protected players are
- * never offered. Under the simulated valuation the swaps are screened on the expectation (a loose
- * bar: half the threshold, so a depth gain the expectation cannot see still gets through) and the
- * top `SIMULATED_SCREEN` are re-graded by the simulation, which decides. With `market` (Yahoo's ranks
- * on our value curve), an idea where the other side loses more than the veto band of market value is
+ * Proposals that help my lineup by at least `acceptPerWeek` and do not hurt the other side (so they
+ * might say yes and the league might pass it), best first, in two shapes mixed into one ranking:
+ * one of mine for one of theirs, and two of mine for one of theirs (Kyle's decision, Oct 14 2026).
+ * Protected players are never offered, nor a kicker or defense in a pair. The two-for-one search is
+ * bounded: per other team, their top `topGets` players by rest-of-season total are the "get", my pairs
+ * are drawn from the offerable players outside my own top two at their position or worth less than
+ * the incoming player (depth for a star), the pairs carrying the most value my lineup does not use are
+ * tried first (a player's surplus = his points minus what my best lineup loses without him), and
+ * at most `maxPairsPerTeam` candidates are graded per team, spread evenly over the gets. A two-for-one
+ * leaves the other side one over the roster limit (they drop someone; `gradeTrade` reports it and it
+ * is not a blocker here) and my roster one short; a starter slot that could not be filled stays a blocker,
+ * and a pair that does no better for either side than one of its halves alone (the other player is a
+ * throw-in) is dropped when the one-for-one shape is enumerated too.
+ * Under the simulated valuation the candidates are screened on the expectation (a loose bar: half the
+ * threshold, so a depth gain the expectation cannot see still gets through) and the top
+ * `SIMULATED_SCREEN` are re-graded by the simulation, which decides. With `market` (Yahoo's ranks on
+ * our value curve), an idea where the other side loses more than the veto band of market value is
  * dropped (the league votes), one inside the parity band is tagged, buy-low / sell-high are tagged, and
- * the ideas are ordered by my gain × P(accept); without it the output is exactly what it was before.
+ * the ideas are ordered by my gain × P(accept); without it by my gain + their gain, both shapes in one list.
  */
-export function proposeTrades(rs: Ruleset, mine: readonly TradePlayer[], others: ReadonlyMap<number, readonly TradePlayer[]>, opts: TradeOptions & ValuationOptions & { limit?: number; minTheirPerWeek?: number; market?: MarketView } = {}): TradeIdea[] {
+export function proposeTrades(rs: Ruleset, mine: readonly TradePlayer[], others: ReadonlyMap<number, readonly TradePlayer[]>, opts: TradeOptions & ValuationOptions & ProposeOptions = {}): TradeIdea[] {
   const market = opts.market;
   /** Market assessment and P(accept) on a graded idea; false when the market says the league would veto it. */
   const priced = (idea: TradeIdea): boolean => {
     if (!market) return true;
+    // For a two-for-one the market delta is give1 + give2 − get and the parity / veto bands apply to that sum.
+    // P(accept) keeps its form for both shapes; note that ATMFL's four two-for-ones went 0/4 and this prior
+    // carries no term for the roster spot the other side has to clear (docs/MODEL.md B7: the first refit candidate).
     const m = assessMarket(market, idea.offer.give, idea.offer.get);
     if (m.tags.includes("veto-risk")) return false;
     const p = pAccept(market.params, m.theirMarketDelta, idea.grade.theirs.perWeek);
@@ -239,22 +269,73 @@ export function proposeTrades(rs: Ruleset, mine: readonly TradePlayer[], others:
   const expected: TradeOptions = { ...opts, valuation: "expected" } as TradeOptions;
   const screenAt = simulated ? acceptAt / 2 : acceptAt;
   const screenTheirs = simulated ? minTheirs - acceptAt / 2 : minTheirs;
+  const shapes = opts.shapes ?? ["1-for-1", "2-for-1"];
+  const maxPairs = opts.maxPairsPerTeam ?? 150;
+  const topGets = opts.topGets ?? 12;
+  /** A two-for-one leaves them one over the limit: that issue (pushed exactly once when `theirs.overCapacity` > 0) is theirs to solve, not a blocker. */
+  const blocked = (grade: TradeGrade, shape: TradeShape) => grade.issues.length > (shape === "2-for-1" && grade.theirs.overCapacity ? 1 : 0);
   const ideas: TradeIdea[] = [];
   const offerable = mine.filter((p) => !opts.protectedIds?.includes(p.id));
   const myBase = seasonValue(rs, mine, horizon(mine, []));
+  // Two-for-one pair pool: offerable, no K/DEF, and either outside my top two at the position or worth less than the get.
+  const skill = (p: TradePlayer) => p.positions[0] !== "K" && p.positions[0] !== "DEF";
+  const myPosRank = new Map<string, number>();
+  for (const pos of new Set(mine.map((p) => p.positions[0]))) {
+    mine.filter((p) => p.positions[0] === pos).sort((a, b) => sum(b.weekly) - sum(a.weekly)).forEach((p, i) => myPosRank.set(p.id, i + 1));
+  }
+  const depth = offerable.filter(skill);
+  // Surplus of a player: his points minus what my best lineup loses without him (0 for a bench player): the value I carry but do not use.
+  const surplus = new Map<string, number>();
+  if (shapes.includes("2-for-1") && maxPairs > 0 && depth.length >= 2) {
+    const weeks = horizon(mine, []);
+    for (const g of depth) surplus.set(g.id, sum(g.weekly) - (myBase.total - seasonValue(rs, mine.filter((p) => p.id !== g.id), weeks).total));
+  }
   for (const [team, theirs] of others) {
     const weeks = horizon(mine, theirs);
     const theirBase = seasonValue(rs, theirs, weeks);
-    for (const g of offerable) {
-      for (const t of theirs) {
-        // Adding a player raises a lineup by at most his own points: no need to search a swap that cannot clear the bar.
-        if (sum(t.weekly) / (opts.weeksEquivalent ?? weeks) < screenAt) continue;
-        if (g.positions[0] === t.positions[0] && Math.abs(sum(g.weekly) - sum(t.weekly)) < 1e-9) continue;
-        const grade = gradeTrade(rs, mine, theirs, { give: [g.id], get: [t.id] }, { ...expected, baselines: { mine: myBase, theirs: theirBase } });
-        if (grade.mine.perWeek < screenAt || grade.theirs.perWeek < screenTheirs || grade.issues.length) continue;
-        const idea: TradeIdea = { team, offer: { give: [g.id], get: [t.id] }, giveNames: [g.name], getNames: [t.name], grade };
-        if (!priced(idea)) continue;
-        ideas.push(idea);
+    const baselines = { mine: myBase, theirs: theirBase };
+    const divisor = opts.weeksEquivalent ?? weeks;
+    /** The one-for-one ideas of this team by "give|get": a pair whose throw-in adds nothing to either side is dropped. */
+    const halves = new Map<string, TradeGrade>();
+    if (shapes.includes("1-for-1")) {
+      for (const g of offerable) {
+        for (const t of theirs) {
+          // Adding a player raises a lineup by at most his own points: no need to search a swap that cannot clear the bar.
+          if (sum(t.weekly) / divisor < screenAt) continue;
+          if (g.positions[0] === t.positions[0] && Math.abs(sum(g.weekly) - sum(t.weekly)) < 1e-9) continue;
+          const grade = gradeTrade(rs, mine, theirs, { give: [g.id], get: [t.id] }, { ...expected, baselines });
+          if (grade.mine.perWeek < screenAt || grade.theirs.perWeek < screenTheirs || grade.issues.length) continue;
+          const idea: TradeIdea = { team, shape: "1-for-1", offer: { give: [g.id], get: [t.id] }, giveNames: [g.name], getNames: [t.name], grade };
+          if (!priced(idea)) continue;
+          halves.set(`${g.id}|${t.id}`, grade);
+          ideas.push(idea);
+        }
+      }
+    }
+    if (shapes.includes("2-for-1") && maxPairs > 0 && depth.length >= 2) {
+      const gets = theirs.filter(skill).filter((t) => sum(t.weekly) / divisor >= screenAt).sort((a, b) => sum(b.weekly) - sum(a.weekly)).slice(0, topGets);
+      const perGet = Math.max(1, Math.floor(maxPairs / Math.max(1, gets.length)));
+      let graded = 0;
+      for (const t of gets) {
+        if (graded >= maxPairs) break;
+        const tTotal = sum(t.weekly);
+        const pool = depth.filter((g) => (myPosRank.get(g.id) ?? 1) > 2 || sum(g.weekly) < tTotal);
+        const pairs: Array<[TradePlayer, TradePlayer]> = [];
+        for (let i = 0; i < pool.length; i++) for (let j = i + 1; j < pool.length; j++) pairs.push([pool[i]!, pool[j]!]);
+        // Pairs carrying the most value I do not use first (depth for a star), then the ones closest in total to the get.
+        const key = (a: [TradePlayer, TradePlayer]) => surplus.get(a[0].id)! + surplus.get(a[1].id)!;
+        pairs.sort((a, b) => key(b) - key(a) || Math.abs(sum(a[0].weekly) + sum(a[1].weekly) - tTotal) - Math.abs(sum(b[0].weekly) + sum(b[1].weekly) - tTotal));
+        for (const [g1, g2] of pairs.slice(0, Math.min(perGet, maxPairs - graded))) {
+          graded++;
+          const offer = { give: [g1.id, g2.id], get: [t.id] };
+          const grade = gradeTrade(rs, mine, theirs, offer, { ...expected, baselines });
+          if (grade.mine.perWeek < screenAt || grade.theirs.perWeek < screenTheirs || blocked(grade, "2-for-1")) continue;
+          // Dominated by one of its halves (same get, one give, no worse for either side): the other player is a throw-in, not a trade.
+          if ([g1, g2].some((g) => { const h = halves.get(`${g.id}|${t.id}`); return !!h && h.mine.perWeek >= grade.mine.perWeek - 1e-9 && h.theirs.perWeek >= grade.theirs.perWeek - 1e-9; })) continue;
+          const idea: TradeIdea = { team, shape: "2-for-1", offer, giveNames: [g1.name, g2.name], getNames: [t.name], grade };
+          if (!priced(idea)) continue;
+          ideas.push(idea);
+        }
       }
     }
   }
@@ -268,7 +349,7 @@ export function proposeTrades(rs: Ruleset, mine: readonly TradePlayer[], others:
     const theirs = others.get(idea.team)!;
     if (!theirBaseSim.has(idea.team)) theirBaseSim.set(idea.team, seasonValue(rs, theirs, horizon(mine, theirs), valuation));
     const grade = gradeTrade(rs, mine, theirs, idea.offer, { ...opts, baselines: { mine: myBaseSim, theirs: theirBaseSim.get(idea.team)! } });
-    if (grade.mine.perWeek < acceptAt || grade.theirs.perWeek < minTheirs || grade.issues.length) continue;
+    if (grade.mine.perWeek < acceptAt || grade.theirs.perWeek < minTheirs || blocked(grade, idea.shape)) continue;
     const re: TradeIdea = { ...idea, grade };
     if (!priced(re)) continue;
     regraded.push(re);

@@ -76,19 +76,21 @@ export default async function Trades({ searchParams }: { searchParams: Promise<R
         </div>
       ) : null}
       <h2>Ideas</h2>
-      {snap.ideas.length === 0 ? <p>None clear the bar (helps me by 1.5+ points a week without hurting the other side).</p> : (
+      {snap.ideas.length === 0 ? <p>None clear the bar (helps me by 1.5+ points a week without hurting the other side; one-for-one and two-for-one).</p> : (
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
-          <thead><tr><th align="left">Team</th><th align="left">Give</th><th align="left">Get</th><th align="right">Me /wk</th><th align="right">Them /wk</th>{withMarket ? <><th align="right">Mkt give</th><th align="right">Mkt get</th><th align="right">P(accept)</th><th align="right">EV</th><th align="left">Tags</th></> : null}</tr></thead>
+          <thead><tr><th align="left">Team</th><th align="left">Shape</th><th align="left">Give</th><th align="left">Get</th><th align="right">Me /wk</th><th align="right">Them /wk</th>{withMarket ? <><th align="right">Mkt give</th><th align="right">Mkt get</th><th align="right">P(accept)</th><th align="right">EV</th><th align="left">Tags</th></> : null}</tr></thead>
           <tbody>{snap.ideas.map((i, k) => (
             <tr key={k} style={{ borderTop: "1px solid #2a2d35" }}>
               <td><a href={`/trades?team=${i.team}&give=${i.offer.give.join(",")}&get=${i.offer.get.join(",")}`} style={{ color: "#9cf" }}>Team {i.team}</a></td>
-              <td>{i.giveNames.join(", ")}</td><td>{i.getNames.join(", ")}</td>
+              <td>{i.shape ?? "1-for-1"}</td>
+              <td>{i.giveNames.join(" + ")}</td><td>{i.getNames.join(" + ")}</td>
               <td align="right">{f(i.grade.mine.perWeek)}</td><td align="right">{f(i.grade.theirs.perWeek)}</td>
               {withMarket ? <><td align="right">{i.acceptance ? i.acceptance.marketGive.toFixed(0) : "–"}</td><td align="right">{i.acceptance ? i.acceptance.marketGet.toFixed(0) : "–"}</td><td align="right">{i.acceptance ? `${Math.round(100 * i.acceptance.pAccept)}%` : "–"}</td><td align="right">{i.acceptance ? i.acceptance.ev.toFixed(2) : "–"}</td><td>{i.tags?.join(", ") ?? ""}</td></> : null}
             </tr>
           ))}</tbody>
         </table>
       )}
+      <p style={{ color: "#999", fontSize: 13 }}>One-for-one and two-for-one ideas (two of my depth players for one of theirs) are ranked in one list. A two-for-one leaves the other side one over the roster limit: they drop someone before it can go through.</p>
       {withMarket ? <p style={{ color: "#999", fontSize: 13 }}>Ideas are ordered by my gain × P(accept). P(accept) is the pre-registered prior (docs/MODEL.md item B): it orders ideas and removes none until it is refit from logged outcomes. Ideas where the other side would lose over 35% of market value are not listed (league-vote risk); 15-35% is tagged parity-band.</p> : null}
       <ul style={{ color: "#999", fontSize: 13 }}>{snap.notes.map((n, k) => <li key={k}>{n}</li>)}</ul>
     </div>
