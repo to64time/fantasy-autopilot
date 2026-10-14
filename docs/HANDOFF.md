@@ -6,7 +6,9 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ## Session 2p — Wednesday Oct 14, 2026 — PR #1 merged; depth study run; decision layer v1.4 (hazard inside the simulation); Week 7 go-live prepared
 - Kyle: "merge 1 then start the study", then "model a" (the bench-depth item). PR #1 merged into `main` (merge commit
-  `88b80c7`); this session's branch `claude/youthful-archimedes-6jjffu` was reset onto it.
+  `88b80c7`); this session's branch `claude/youthful-archimedes-6jjffu` was reset onto it. **PR #2 opened at the end of
+  the session with everything below; Kyle's PC clone needs it merged before the Week 7 go-live (the Approve-mode alert fix
+  is in it).**
 - Data: `data/raw` rebuilt in the container (nflverse 2020-2025 stats / team stats / injuries / weekly rosters, `games.csv`,
   DynastyProcess `db_fpecr.parquet` → `fp_ecr_weekly_2019_2024.csv` + `_2025.csv` + `_2026.csv` with pyarrow, `fp_latest_weekly.csv`).
   **`pnpm backtest` no longer reproduces `docs/backtest/latest.json` byte for byte** on this vintage (406 fields move; a
