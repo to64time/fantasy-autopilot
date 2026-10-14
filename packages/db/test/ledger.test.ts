@@ -270,9 +270,11 @@ describe("applyDecision and expireOpen", () => {
     const aw = await make("e3", "awaiting_approval");
     const done = await make("e4", "alerted");
     await transition(db, { actionId: done, from: "alerted", to: "reported_done", actor: "kyle:link" });
+    const sub = await make("e6");
+    await transition(db, { actionId: sub, from: "proposed", to: "submitted", actor: "kyle:link" }); // approved, never executed
     const other = (await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 12 }, type: "add", payload: { add: "e5" }, actor: "planner" })).action.id;
     const expired = await expireOpen(db, "hypeseason", "2026-w11", "week graded");
-    expect(new Set(expired)).toEqual(new Set([p, al, aw]));
+    expect(new Set(expired)).toEqual(new Set([p, al, aw, sub]));
     const status = async (id: string) => (await db.select({ s: actions.status }).from(actions).where(sql`${actions.id} = ${id}`))[0]!.s;
     expect(await status(done)).toBe("reported_done");
     expect(await status(other)).toBe("proposed");

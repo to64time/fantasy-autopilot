@@ -35,8 +35,8 @@ describe("action lifecycle", () => {
     }
   });
 
-  it("a submitted move can only be confirmed or failed, never re-submitted", () => {
-    expect(ACTION_TRANSITIONS.submitted).toEqual(["confirmed", "failed"]);
+  it("a submitted move can only be confirmed, failed or expired (its week over), never re-submitted", () => {
+    expect(ACTION_TRANSITIONS.submitted).toEqual(["confirmed", "failed", "expired"]);
   });
 });
 

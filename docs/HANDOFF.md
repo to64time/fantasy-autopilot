@@ -47,6 +47,21 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   path is unchanged with the block present. 428 tests green, 6 skipped page captures. Band finding for Kyle: V2's +1 to +1.5 swaps realize
   +0.5 to +0.8 per week in every season; −2 to −1.5 realize −1.4 to −1.7; calibration slope 0.8. The band (+1.5 / −2)
   is unchanged pending his call.
+- **Review of the whole branch (code-review, high) before Kyle's Week 7 go-live; fixed:** (1) alerts were always
+  Done/Skip, so no move could ever reach the executor: `plan-and-alert` now splits alerted moves by the ladder
+  (`apps/worker/src/lib/alerts.ts` `splitByPolicy`): executable types get Approve/Reject and wait in
+  `awaiting_approval`, the rest Done/Skip in `alerted`; rows move before the send (no 409 on a fast tap); a failed
+  send raises an `alert-failed` exception. (2) An approved move from a past week could run against the next week's
+  page: `submitted → expired` is now allowed, `expireOpen` (Tuesday) expires submitted rows too, and `executeSubmitted`
+  expires any submitted row whose week is before `currentWeek` (the executor passes it). (3) The executor's own
+  confirmed moves were counted as manual overrides on the loop's re-import: `importRosters` exempts the players of
+  every confirmed / reported_done / submitted row of the period. (4) `read --market-psv` now labels the snapshot
+  `atmfl-psv`, not `yahoo-page`. (5) `parseMarketPage` reports a missing "Fan Pts" column in `skipped`. (6) `sameSet`
+  tidy. 5 new tests. **Deferred, recorded:** `respondTrade` reads an accepted trade pending league review as "still
+  pending" (YAHOO-CONNECTOR item 5; trades are off the ladder); `finishPlan` values each free agent with its own
+  `restOfSeason` call (28 s for a local Week 6 plan, within Trigger.dev's 300 s; one `extra` call would be faster);
+  `gradeIncomingOffers` builds a trade context per offer. `pnpm yahoo:rehearse` passes in the container with
+  `CHROME_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome` (the repo's Playwright wants a newer headless shell).
 - The run that produced the depth study: `pnpm backtest:roster --train 2020 --test <S> --origins 4,6,8,10 --deals 10
   --draws 1000 --valuations V0,V2,V2h,V2hn,V2l --v2 shipped --against V2 --bias-rule none --out
   docs/backtest/roster-value-depth-<S>.json`, one process per season; merge with `pnpm backtest:roster:merge --in

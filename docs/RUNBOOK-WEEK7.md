@@ -47,6 +47,14 @@ Estimated time: 60-90 minutes of Kyle's attention in total, spread over the week
    pending-claims block. A claim that would drop Caleb Williams is refused by the executor whatever the alert says.
 9. Tuesday: the `grade-week` job posts the scorecard and the trade-ideas snapshot; nothing to do.
 
+## How an alert reads
+- **Approve / Reject**: a move the ladder lets the executor run (lineups and pickups at `recommend`). Approve puts it in
+  the executor's queue; it runs on the next `run` and is confirmed from a re-read. An approved move whose week has
+  ended is expired, never run against the next week's roster.
+- **Open Yahoo / Done / Skip**: a move the ladder does not allow the executor to make (a trade response, or anything
+  while a type is still at `observe`). You make it by hand and tap Done; the next import confirms it from the page.
+- A plan with both kinds sends two alerts, labelled "(approve to run)" and "(by hand)".
+
 ## What to watch the first week
 - **Exceptions** on the site (`login-challenge`, `ladder`, `protected-player`, parse errors): each one pauses
   execution for that move; the loop keeps running the others. Clear them from the site or bring them to a session.

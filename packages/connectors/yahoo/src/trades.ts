@@ -127,7 +127,11 @@ function fail(url: string, posted: boolean, reason: string, detail?: unknown): T
   return detail === undefined ? { outcome: "failed", posted, url, reason } : { outcome: "failed", posted, url, reason, detail };
 }
 
-const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
+const sameSet = (a: readonly string[], b: readonly string[]) => {
+  if (a.length !== b.length) return false;
+  const sb = [...b].sort();
+  return [...a].sort().every((x, i) => x === sb[i]);
+};
 
 function matchOffer(offers: IncomingOffer[], sides: TradeSides): IncomingOffer | undefined {
   return offers.find((o) => (o.otherTeam === undefined || o.otherTeam === sides.team) && sameSet(o.give, sides.give) && sameSet(o.get, sides.get));

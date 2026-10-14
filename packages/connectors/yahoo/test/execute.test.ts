@@ -93,6 +93,20 @@ describe("executeSubmitted", () => {
     expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["unsupported-action"]);
     await close();
   });
+  it("expires a submitted row from an earlier week instead of posting it against this week's page", async () => {
+    const { db, close } = await league("recommend");
+    const stale = await submitted(db, "set_lineup", { lineup: swapped }); // approved for week 5
+    const browser = browserThatSaves();
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, currentWeek: 6 });
+    expect(report.results[0]).toMatchObject({ actionId: stale, outcome: "skipped", note: expect.stringMatching(/expired: week 5 is over/) });
+    expect(browser.posts).toEqual([]);
+    expect((await db.select({ s: actions.status }).from(actions))[0]!.s).toBe("expired");
+    // The same week (a distinct move: the payload is the idempotency key): it runs.
+    const live = await submitted(db, "set_lineup", { lineup: swapped, reason: "again" });
+    const r2 = await executeSubmitted(db, browserThatSaves(), { leagueId: "hypeseason", ref, season: 2026, ruleset, index, currentWeek: 5 });
+    expect(r2.results.find((r) => r.actionId === live)).toMatchObject({ outcome: "confirmed" });
+    await close();
+  });
   it("runs an approved add/drop through the players and confirmation pages and confirms it from the re-read", async () => {
     const { db, close } = await league("recommend");
     await db.update(leagues).set({ settings: { automation: { add_drop: "recommend" } } });
@@ -214,6 +228,20 @@ describe("importRosters", () => {
     await importRosters(db, new RecordedBrowser(pages(scrape)), input);
     const changed = withSlots(scrape, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" });
     const r = await importRosters(db, new RecordedBrowser(pages(changed)), { ...input, ledgerMoved: new Set([brissett.id, caleb.id]) });
+    expect(r.detectedOverrides).toEqual([]);
+    expect(await db.select().from(manualOverrides)).toHaveLength(0);
+    await close();
+  });
+  it("a move the executor itself confirmed is not a manual override on the next import", async () => {
+    const { db, close } = await league("recommend");
+    const input = { ref, teams, leagueId: "hypeseason", period, ruleset, index };
+    await importRosters(db, new RecordedBrowser(pages(scrape)), input);
+    await submitted(db, "set_lineup", { lineup: swapped });
+    const browser = browserThatSaves();
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results[0]!.outcome).toBe("confirmed");
+    // The loop's re-import, with no ledgerMoved hint: Yahoo shows the swap the executor made.
+    const r = await importRosters(db, new RecordedBrowser(pages(withSlots(scrape, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }))), input);
     expect(r.detectedOverrides).toEqual([]);
     expect(await db.select().from(manualOverrides)).toHaveLength(0);
     await close();

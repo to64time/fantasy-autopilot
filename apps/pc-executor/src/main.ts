@@ -121,7 +121,7 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
       if (values["market-psv"]) {
         // Yahoo's market (preseason / current ranks) from the psv ATMFL's browser script writes; the HTML parser waits for a capture.
         const week = Number(values.week);
-        const market = resolveMarket(parseMarketPsv(readFileSync(values["market-psv"], "utf8")), index, { season, week, fetchedAt: new Date(), source: "yahoo-page" });
+        const market = resolveMarket(parseMarketPsv(readFileSync(values["market-psv"], "utf8")), index, { season, week, fetchedAt: new Date(), source: "atmfl-psv" });
         const id = await saveMarketSnapshot(db, leagueCfg!.id, market);
         console.log(`market: ${market.rows.length} players ranked -> snapshot ${id}; ${market.unresolved.length} unresolved`);
         for (const u of market.unresolved) console.error(`  market: ${u.name} (${u.owner}): ${u.reason}`);
@@ -136,7 +136,7 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
           console.error(`${new Date().toISOString()} roster re-import failed, continuing: ${(e as Error).message}`);
         }
       }
-      const report = await executeSubmitted(db, browser, { leagueId: leagueCfg!.id, ref, season, ruleset, index });
+      const report = await executeSubmitted(db, browser, { leagueId: leagueCfg!.id, ref, season, ruleset, index, currentWeek: values.week ? Number(values.week) : await currentWeek(db) });
       console.log(`${new Date().toISOString()} considered ${report.considered} approved move(s)`);
       for (const r of report.results) console.log(`  ${r.outcome.padEnd(9)} ${r.type} ${r.actionId}: ${r.note}`);
     }

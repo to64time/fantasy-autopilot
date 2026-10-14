@@ -58,6 +58,8 @@ export interface ExecuteInput {
   index: PlayerIndex;
   now?: Date;
   actor?: string;
+  /** The week the executor is running in: a submitted row from an earlier week is expired, never posted. */
+  currentWeek?: number;
 }
 
 export interface ExecuteReport {
@@ -94,6 +96,12 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
     if (executionPolicy(settings.automation?.[a.type]) === "never") {
       await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "ladder", message: `${a.type} is approved in the ledger but the league's automation level for it is ${settings.automation?.[a.type] ?? "unset"}; raise the level or cancel the move.` });
       skip("ladder forbids execution at this automation level");
+      continue;
+    }
+    const rowWeek = weekOf(a.periodKey);
+    if (input.currentWeek !== undefined && rowWeek !== undefined && rowWeek < input.currentWeek) {
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor, note: `approved for week ${rowWeek}, the executor is in week ${input.currentWeek}: not run` });
+      report.results.push({ actionId: a.id, type: a.type, outcome: "skipped", note: r.ok ? `expired: week ${rowWeek} is over` : `stale week ${rowWeek}, could not expire (${r.reason})` });
       continue;
     }
     if (a.approvalExpiresAt && a.approvalExpiresAt < now) {
