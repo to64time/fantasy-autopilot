@@ -5,7 +5,16 @@
       "myTeam": 6,
       "rulesetPath": "leagues/hypeseason/ruleset.v1.json",
       "fitPath": "fixtures/models/nfl-v1.json",
-      "mode": "observe",
+      "mode": "recommend",
+      "modeNote": "observe = record only; recommend = alert Kyle with one-tap Approve for every move the ladder allows. Set to recommend for Week 7 (Kyle, Oct 14 2026: waivers live this week, running by Monday Oct 19).",
+      "automation": {
+        "set_lineup": "recommend",
+        "add": "recommend",
+        "drop": "recommend",
+        "add_drop": "recommend",
+        "waiver_claim": "recommend"
+      },
+      "automationNote": "The ramp-up ladder per action type, written to leagues.settings by pnpm db:seed (only the types listed here; unlisted types stay as stored, never = nothing is sent). recommend = Kyle taps Approve on the alert, the PC executor runs the move and confirms it from a re-read. Trades (trade_respond, trade_propose) are deliberately absent: every send stays Kyle's. Kyle's decision Oct 14 2026 to skip the two-clean-lineup-weeks rule and open waivers in Week 7; the add/drop confirmation parsers are still unverified against real pages (docs/YAHOO-CONNECTOR.md item 4), so the executor's first claims may raise a parse exception instead of acting.",
       "preferences": {
         "source": "ATMFL repo, data/yahoo/league.json (owner preferences). Ported Oct 10 2026 from the Session 2b notes; the declined trades copied from that file (declined.trade, note dated 2026-09-24) on Oct 13 2026.",
         "protectedPlayers": [

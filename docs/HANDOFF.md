@@ -32,6 +32,12 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   <the three> --against V2 --bias-rule none --out docs/backtest/roster-value-depth.json`. Write the results table and the
   decision under the pre-registration; if a candidate passes, ask Kyle (multiple choice) whether the level-clause
   decision stands before wiring v1.4 as pre-registered.
+- **Kyle (Oct 14): "set up waivers this week, running by Monday" Oct 19.** Done from the cloud: the ladder is now
+  config (`leagues.json` → `automation`, applied by `pnpm db:seed` through `@fa/db` `applyAutomation`, unknown types or
+  levels refused; `mode` set to `recommend`; lineups and the four pickup types at `recommend`, trades absent = never),
+  2 tests; `docs/RUNBOOK-WEEK7.md` is his day-by-day list (SETUP §1-4, seed, executor login, `read --week 7`, the
+  three page captures, a watched first save, the Sunday loop, the Tuesday waiver alert). The add/drop parsers stay
+  unverified until the captures exist; the executor refuses to act on a page it cannot parse.
 - Next steps after the study: Kyle's machine list unchanged (SETUP §1-4, `login`, `read --week N --market-psv`, page
   captures); the live studies E and C need nothing; second model candidate: the vacated-volume breakout re-run with 2025.
 

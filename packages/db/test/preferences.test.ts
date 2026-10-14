@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { applyPreferences, leagues, resolvePreferences } from "../src/index";
+import { applyAutomation, applyPreferences, leagues, resolvePreferences } from "../src/index";
 import { openMemoryDb } from "../src/testing";
 
 const lookup = (p: { name: string; position: string }) => (p.name === "Caleb Williams" && p.position === "QB" ? { id: "00-caleb", name: "Caleb Williams" } : undefined);
@@ -41,6 +41,31 @@ describe("owner preferences", () => {
     expect(row!.settings.hiddenPickupPositions).toEqual([]);
     await expect(applyPreferences(db, "nope", resolvePreferences({}, lookup))).rejects.toThrow(/not in the database/);
     await close();
+  });
+});
+
+describe("the automation ladder from leagues.json", () => {
+  it("writes the levels named, keeps the rest, refuses unknown types or levels, and leaves the preferences alone", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", platformLeagueId: "751011", platformTeamId: "6", settings: { strategy: "compete", automation: { set_lineup: "observe", trade_propose: "off" }, hiddenPickupPositions: ["QB"] } });
+    const next = await applyAutomation(db, "hypeseason", { set_lineup: "recommend", waiver_claim: "recommend", add_drop: "recommend" });
+    expect(next.automation).toEqual({ set_lineup: "recommend", trade_propose: "off", waiver_claim: "recommend", add_drop: "recommend" });
+    expect(next.hiddenPickupPositions).toEqual(["QB"]);
+    await expect(applyAutomation(db, "hypeseason", { nope: "recommend" } as never)).rejects.toThrow(/unknown action type/);
+    await expect(applyAutomation(db, "hypeseason", { add: "yes" } as never)).rejects.toThrow(/unknown level/);
+    const [row] = await db.select().from(leagues);
+    expect(row!.settings.automation).toEqual(next.automation); // the refused calls wrote nothing
+    await expect(applyAutomation(db, "nope", { add: "recommend" })).rejects.toThrow(/not in the database/);
+    await close();
+  });
+  it("the committed leagues.json carries only known types and levels, and never a trade type", () => {
+    const cfg = JSON.parse(readFileSync(new URL("../../../leagues/leagues.json", import.meta.url), "utf8")) as { leagues: Array<{ id: string; mode: string; automation?: Record<string, string> }> };
+    const hs = cfg.leagues.find((l) => l.id === "hypeseason")!;
+    expect(["observe", "recommend"]).toContain(hs.mode);
+    for (const [type, level] of Object.entries(hs.automation ?? {})) {
+      expect(["set_lineup", "move_to_ir", "add", "drop", "add_drop", "waiver_claim"]).toContain(type);
+      expect(["off", "observe", "recommend", "approve"]).toContain(level); // auto is a separate decision, never by file alone
+    }
   });
 });
 
