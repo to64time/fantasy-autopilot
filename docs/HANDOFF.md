@@ -25,7 +25,16 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - **Vacated-volume follow-up pre-registered** (MODEL.md → D → "Vacated-volume follow-up, pre-registered"), commit
   `22fbe2b` before the run: 2025 as a fifth test season, the same gate with the code's 50%-met-bound clause written
   into the text, no threshold changed after reading. Expected from the published 2025 second look: pairs ≥ 100 pass,
-  the 50% and +2.0 clauses fail. Results below once the run finishes (`docs/backtest/breakouts-with2025.json`).
+  the 50% and +2.0 clauses fail. **Result (same day, 15 s of compute): exactly that.** 109 pairs (pass), 41% at the
+  bound (fail), week-W lift +1.50 [+0.68, +2.22] (fail vs +2.0); the 2021-2024 rows reproduce the Oct 13 table on the
+  fresh data; 2025 adds 20 pairs at +0.89. `transfer` stays null, nothing ships, item D's follow-up queue is closed
+  (MODEL.md → D → "Results of the vacated-volume follow-up and decision"; report `docs/backtest/breakouts-with2025.json`).
+- State: `pnpm check` green (432 tests, 6 skipped page captures). Everything is on `main` except this session's three
+  commits on `claude/dreamy-albattani-50crtt` (planner pass, the decisions, the study), which need a PR.
+- Next: Kyle's machine, in `docs/RUNBOOK-WEEK7.md` order (pull main first). Cloud queue: nothing model-side is
+  pre-registered and open; the live studies E and C start with the first real plan. Candidates when Kyle wants them:
+  a new breakout design (above), the trade-page captures to settle `respondTrade`, a JSON-path select for
+  `collectRecommendations` by midseason.
 
 ## Session 2p — Wednesday Oct 14, 2026 — PR #1 merged; depth study run; decision layer v1.4 (hazard inside the simulation); Week 7 go-live prepared
 - Kyle: "merge 1 then start the study", then "model a" (the bench-depth item). PR #1 merged into `main` (merge commit

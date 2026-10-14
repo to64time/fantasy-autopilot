@@ -1630,6 +1630,29 @@ upstream revisions, which is reported, not a finding).
   (expected ≈ 0: the effect was one week long), and the usage rules' pooled rows for completeness (no gate on them;
   they failed on Oct 13 and 2025 did not contradict that).
 
+#### Results of the vacated-volume follow-up and decision (Oct 14, 2026; `docs/backtest/breakouts-with2025.json`)
+Run as pre-registered (`--train 2020 --test 2021,2022,2023,2024,2025`, 24,344 ranked RB/WR/TE player-weeks). The
+2021-2024 rows reproduce the Oct 13 table exactly on the fresh download (89 pairs, 27 / 19 / 23 / 20 by season, week-W
+lifts +3.19 / +1.07 / +0.78 / +1.06), so the data vintage moved nothing here.
+
+| D6 clause | bound | pooled 2021-2025 | verdict |
+|---|---|---|---|
+| lead-out pairs | ≥ 100 | **109** (27 / 19 / 23 / 20 / 20) | pass |
+| backups at ≥ 0.25 × the lead's prior average above their own | ≥ 50% | **41%** (52 / 37 / 30 / 45 / 40%); mean gain +2.00 vs mean bound +2.03 | fail |
+| week-W lift vs matched controls | ≥ +2.0, interval above zero | **+1.50 [+0.68, +2.22]** (+3.19 / +1.07 / +0.78 / +1.06 / +0.89) | fail (interval clears zero, the point estimate does not clear the bound) |
+
+By game W / W+1 / W+2: +1.50 / −0.02 / −0.06, the same one-week shape as before; three-game lift +0.51 [−0.01, +1.04].
+The usage rules, for completeness and without a gate: target +0.13 [−0.02, +0.27] on 986, carry −0.06 on 367, snap
++0.11 on 1,117, expected-TD alone −0.18 on 601, any usage rule +0.04 [−0.06, +0.14] on 2,659; two games running still
+does not raise a lift (target +0.04, carry −0.51). D1 still passes (11.0 a week after the filters).
+
+**Decision: `transfer` stays null; nothing ships.** The finding stands as written before the run: a backup whose lead is
+Out on Friday is worth about +1.5 over a rank-matched control in that one week, positive in every one of five seasons,
+and that is below the +2.0 bar, with fewer than half the backups reaching a quarter of the lead's production. The
+expected result was the actual result. This closes item D's follow-up queue: the next thing done on breakout alerts
+is a new design with its own pre-registration (a different lead-share cut, the midweek-injury cases ATMFL counted, or
+a cheaper bar justified by the alert's cost rather than chosen to pass), not another run of this one.
+
 ### E. Yahoo's projection scored live beside ours
 Why: ATMFL found Yahoo ≈ Sleeper on 2026 weeks 1-2 (r .53 vs .51) and blends Yahoo 1:2 in the current week. Yahoo has no
 history, so the only test is live. Build: every plan-and-alert run writes a point-in-time `sourceLog` into the plan
