@@ -141,6 +141,7 @@ export function parseMarketPage(html: string): MarketPage {
     const iPts = column(cols, /^fan pts$/i);
     const iRos = column(cols, /^%\s*(rostered|owned)$/i, /rostered/i, /owned/i);
     const iOwner = column(cols, /^owner$/i);
+    if (iPts < 0) page.skipped.push(`table without a "Fan Pts" column (headers: ${cols.join(" | ")}): fanPts recorded as 0 for its rows`);
     for (const tr of table.querySelectorAll("tbody tr")) {
       const cells = tr.childNodes.filter((n): n is HTMLElement => n instanceof HTMLElement && /^(td|th)$/i.test(n.rawTagName ?? ""));
       if (!cells.length) continue;

@@ -25,21 +25,35 @@ describe("the healthy-player hazard in the rest-of-season forecast", () => {
     expect(hazardAhead(hazard, "DEF", 5)).toBe(1);
     expect(hazardAhead({ horizon: 14, byPosition: {} }, "WR", 2)).toBeUndefined();
   });
-  it("applies to untagged players in later weeks only, scaled by the tier; tagged, IR and this-week numbers are untouched", () => {
-    const plain = makeForecaster(regressionInput());
+  it("enters the simulation's P(play) only (v1.4): untagged players in later weeks, scaled by the tier; the expectation, tagged, IR and this-week numbers are untouched", () => {
+    const plain = makeForecaster({ ...regressionInput(), fit: { ...fit, persistence: { ...fit.persistence!, hazard: undefined } } });
     const hz = makeForecaster(withHazard());
     const gibbs = mine.find((p) => p.id === "rb1")!; // healthy, startable
-    expect(hz.forecastFor(gibbs, 6).pPlay).toBe(plain.forecastFor(gibbs, 6).pPlay);
-    expect(hz.forecastFor(gibbs, 7).pPlay).toBeCloseTo(0.94 * (plain.forecastFor(gibbs, 7).pPlay / fit.playRates.start[""]), 9);
-    expect(hz.forecastFor(gibbs, 10).pPlay).toBeLessThan(hz.forecastFor(gibbs, 7).pPlay);
+    expect(hz.forecastFor(gibbs, 6).pPlaySim).toBe(plain.forecastFor(gibbs, 6).pPlay);
+    expect(hz.forecastFor(gibbs, 7).pPlay).toBe(plain.forecastFor(gibbs, 7).pPlay); // the expectation keeps the flat rate
+    expect(hz.forecastFor(gibbs, 7).expected).toBe(plain.forecastFor(gibbs, 7).expected);
+    expect(hz.forecastFor(gibbs, 7).pPlaySim).toBeCloseTo(0.94 * (plain.forecastFor(gibbs, 7).pPlay / fit.playRates.start[""]), 9);
+    expect(hz.forecastFor(gibbs, 10).pPlaySim).toBeLessThan(hz.forecastFor(gibbs, 7).pPlaySim);
     expect(hz.forecastFor(gibbs, 7).meanIfPlays).toBe(plain.forecastFor(gibbs, 7).meanIfPlays);
+    expect(plain.forecastFor(gibbs, 7).pPlaySim).toBe(plain.forecastFor(gibbs, 7).pPlay); // no hazard block: the two agree
     const charbonnet = mine.find((p) => p.id === "rb4")!; // deep tier: the hazard scaled by his tier's healthy rate
-    expect(hz.forecastFor(charbonnet, 7).pPlay).toBeCloseTo(0.94 * (fit.playRates.deep[""] / fit.playRates.start[""]), 9);
-    const hall = mine.find((p) => p.id === "rb2")!; // Q this week: the persistence curve, not the hazard
+    expect(hz.forecastFor(charbonnet, 7).pPlaySim).toBeCloseTo(0.94 * (fit.playRates.deep[""] / fit.playRates.start[""]), 9);
+    const hall = mine.find((p) => p.id === "rb2")!; // Q this week: the persistence curve, in both
     expect(hz.forecastFor(hall, 8).pPlay).toBe(plain.forecastFor(hall, 8).pPlay);
+    expect(hz.forecastFor(hall, 8).pPlaySim).toBe(hz.forecastFor(hall, 8).pPlay);
     const allen = theirs.find((p) => p.id === "orb4")!; // on IR: the return curve
     expect(hz.forecastFor(allen, 9).pPlay).toBe(plain.forecastFor(allen, 9).pPlay);
-    expect(hz.forecastFor(mine.find((p) => p.id === "DEF:NYJ")!, 9).pPlay).toBe(1);
+    expect(hz.forecastFor(allen, 9).pPlaySim).toBe(hz.forecastFor(allen, 9).pPlay);
+    expect(hz.forecastFor(mine.find((p) => p.id === "DEF:NYJ")!, 9).pPlaySim).toBe(1);
+    // restOfSeason: the simulation inputs carry the hazard, the weekly values do not; the lead's P(play) is the simulation's.
+    const ros = restOfSeason(withHazard());
+    const g = ros.players.get("rb1")!;
+    expect(g.simPPlay![1]).toBeCloseTo(hz.forecastFor(gibbs, 7).pPlaySim, 9);
+    expect(g.pPlay[1]).toBe(plain.forecastFor(gibbs, 7).pPlay);
+    expect(g.weekly[1]).toBeCloseTo(g.meanIfPlays[1]! * g.pPlay[1]!, 9);
+    expect(ros.players.get("rb4")!.lead!.pPlay[1]).toBeCloseTo(ros.players.get("rb3")!.simPPlay![1]!, 9);
+    const ctx = tradeContext(withHazard());
+    expect(ctx.players.get(6)!.find((x) => x.id === "rb1")!.sim!.pPlay).toEqual(g.simPPlay);
   });
   it("restOfSeason carries the simulation inputs and the lead of a backup running back", () => {
     const ros = restOfSeason(regressionInput());
@@ -56,7 +70,7 @@ describe("the healthy-player hazard in the rest-of-season forecast", () => {
     expect(cin.meanIfPlays[0]).toBe(0);
     const ctx = tradeContext(regressionInput());
     const t = ctx.players.get(6)!.find((x) => x.id === "rb4")!;
-    expect(t.sim).toEqual({ meanIfPlays: p.meanIfPlays, pPlay: p.pPlay, lead: p.lead });
+    expect(t.sim).toEqual({ meanIfPlays: p.meanIfPlays, pPlay: p.simPPlay, lead: p.lead });
     // The simulated valuation runs on these inputs (every player carries sim); the default stays the expectation.
     const input = regressionInput();
     const e = gradeTrade(input.ruleset, ctx.players.get(6)!, ctx.players.get(4)!, { give: ["rb4"], get: ["orb4"] });

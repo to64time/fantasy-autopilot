@@ -3,10 +3,12 @@
  * Observation mode (Week 6): record only. Recommend mode (Week 7+): record + one-tap alert.
  */
 import { task, logger } from "@trigger.dev/sdk";
-import { openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
+import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
+import { eq } from "drizzle-orm";
 import { checkFreshness, describeStale } from "@fa/ingest";
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { describePickups, describePlan, pickupIntents, planWeek, recordPlan } from "@fa/planner";
+import { splitByPolicy } from "../lib/alerts";
 import { buildPlanInput, latestWaiverPriority, type LeagueConfig } from "../lib/context";
 import { env } from "../lib/env";
 
@@ -56,24 +58,39 @@ export const planAndAlert = task({
       const lateCheck = payload.reason.startsWith("T-90");
       const shouldAlert = payload.mode === "recommend" && alertedActions.length > 0 && (!lateCheck || alertedActions.some((a) => a.created));
       if (shouldAlert) {
-        const alert = composeAlert({
-          title: waivers ? `Waiver claims tonight: ${picks.length} pickup${picks.length > 1 ? "s" : ""}` : `${payload.reason}: ${plan.intents.length} move${plan.intents.length > 1 ? "s" : ""}`,
-          body: text,
-          actionId: alertedActions[0]!.id,
-          actionIds: alertedActions.map((a) => a.id),
-          mode: "manual",
-          platformUrl: waivers ? "https://football.fantasysports.yahoo.com/f1/751011/players?status=A" : `https://football.fantasysports.yahoo.com/f1/751011/${payload.league.myTeam}`,
-          approvalBaseUrl: env.approvalBaseUrl(),
-          secret: env.approvalSecret(),
-          expiresAt: new Date(now.getTime() + 6 * 3_600_000),
-          ntfyTopic: env.ntfyTopic(),
-        });
-        await sendNtfy(env.ntfyServer(), alert.ntfy);
-        const token = env.slackBotToken();
-        const channel = env.slackChannel();
-        if (token && channel) await postSlackMessage(token, channel, alert.slack.text, alert.slack.blocks);
-        // The alert went out: the moves are now Kyle's to confirm or skip (a move alerted by an earlier run stays as it is).
-        for (const a of alertedActions) await transition(db, { actionId: a.id, from: "proposed", to: "alerted", actor: "notifier", note: payload.reason });
+        // Two kinds of alert, by the league's ladder (leagues.settings.automation): a move the PC executor may run
+        // gets Approve / Reject and waits in `awaiting_approval` (Approve -> submitted -> the executor); a move the
+        // ladder does not allow gets Open Yahoo / Done / Skip and waits in `alerted` (Done -> reported_done).
+        const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, payload.league.id));
+        const settings = (row?.settings ?? {}) as LeagueSettings;
+        const groups = splitByPolicy(alertedActions, settings);
+        const title = waivers ? `Waiver claims tonight: ${picks.length} pickup${picks.length > 1 ? "s" : ""}` : `${payload.reason}: ${plan.intents.length} move${plan.intents.length > 1 ? "s" : ""}`;
+        for (const g of groups) {
+          // The rows move first, so a tap that arrives before the second channel is posted still finds them.
+          for (const a of g.actions) await transition(db, { actionId: a.id, from: "proposed", to: g.mode === "approve" ? "awaiting_approval" : "alerted", actor: "notifier", note: payload.reason });
+          const alert = composeAlert({
+            title: groups.length > 1 ? `${title} (${g.mode === "approve" ? "approve to run" : "by hand"})` : title,
+            body: text,
+            actionId: g.actions[0]!.id,
+            actionIds: g.actions.map((a) => a.id),
+            mode: g.mode,
+            platformUrl: waivers ? "https://football.fantasysports.yahoo.com/f1/751011/players?status=A" : `https://football.fantasysports.yahoo.com/f1/751011/${payload.league.myTeam}`,
+            approvalBaseUrl: env.approvalBaseUrl(),
+            secret: env.approvalSecret(),
+            expiresAt: new Date(now.getTime() + 6 * 3_600_000),
+            ntfyTopic: env.ntfyTopic(),
+          });
+          try {
+            await sendNtfy(env.ntfyServer(), alert.ntfy);
+            const token = env.slackBotToken();
+            const channel = env.slackChannel();
+            if (token && channel) await postSlackMessage(token, channel, alert.slack.text, alert.slack.blocks);
+          } catch (e) {
+            // Kyle could not be reached: the rows are waiting on him and nobody knows. An exception puts it on the site.
+            await raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${(e as Error).message}); ${g.actions.length} move(s) are waiting on the Activity page.` });
+            logger.error("alert failed", { message: (e as Error).message });
+          }
+        }
       }
       return { snapshotId: recorded.snapshotId, actions: recorded.actions, winProbability: plan.winProbability, alerted: shouldAlert };
     } finally {
@@ -81,3 +98,4 @@ export const planAndAlert = task({
     }
   },
 });
+

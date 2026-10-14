@@ -53,7 +53,11 @@ Approve tap; `auto` → the planner may queue the move itself. The executor enfo
    matching suites in `real-page.test.ts` (skipped until each file exists). A session fixes whatever differs: the
    availability text, the `addplayer`/`dropplayer` addresses, the drop control's name, and where pending waiver claims are
    shown (`parsePendingClaims` currently looks for a block whose id, class or heading says "pending").
-5. **The trade pages**, so the trade code can be checked before the ladder reaches trades. Three saves, read-only,
+5. **The trade pages**, so the trade code can be checked before the ladder reaches trades. Known gap from the Oct 14
+   review, to settle with these captures: after an *accept* is posted, Yahoo may list the trade in a "pending league
+   approval / review" block with the same players, and `respondTrade` currently reads any still-matching block as "the
+   offer is still pending" and marks the row failed (an `unverified-write` exception). Trades are not on the ladder
+   yet, so nothing runs this code live; fix it against the real markup before trades are enabled. Three saves, read-only,
    nothing submitted and no offer answered:
    - the team page while an offer is pending (any offer, incoming or one you sent): save
      `https://football.fantasysports.yahoo.com/f1/751011/6` as HTML, then

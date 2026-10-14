@@ -19,6 +19,7 @@
     "backtest:breakouts": "tsx tools/backtest-breakouts.ts",
     "backtest:roster": "tsx tools/backtest-roster.ts",
     "backtest:roster:merge": "tsx tools/backtest-roster-merge.ts",
+    "backtest:roster:rescore": "tsx tools/backtest-roster-rescore.ts",
     "model:fit": "tsx tools/fit-model.ts",
     "plan:week": "tsx tools/plan-week.ts",
     "trade": "tsx tools/trade.ts",

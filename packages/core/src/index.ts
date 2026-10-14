@@ -67,7 +67,7 @@ export const ACTION_TRANSITIONS: Readonly<Record<ActionStatus, readonly ActionSt
   proposed: ["awaiting_approval", "alerted", "submitted", "expired", "cancelled"],
   awaiting_approval: ["submitted", "expired", "cancelled"],
   alerted: ["confirmed", "reported_done", "expired", "cancelled"],
-  submitted: ["confirmed", "failed"],
+  submitted: ["confirmed", "failed", "expired"],
   confirmed: [],
   reported_done: ["confirmed"],
   failed: [],

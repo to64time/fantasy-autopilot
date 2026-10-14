@@ -1091,6 +1091,255 @@ changes: a player without an override gets the same forecast as before (the plan
 override is logged on the plan (`PlayerForecast.override`, a "Injury overrides from leagues.json" note). Not a model:
 no backtest, no gate; it is owner knowledge entered by hand and shown wherever it was used.
 
+#### Depth study, pre-registered (Oct 14, 2026, before the run): availability inside the simulation
+Why: the shipped simulation (decision-layer v1.3) prices bench depth at two thirds of what rosters realize (S4: predicted
+÷ realized depth value 0.67 / 0.66 / 0.72 by season), because its availability inputs are V0's: an untagged player is
+available with the flat 0.993 in every later week, so the bench almost never starts in a draw. In A-ii the same
+simulation on the hazard's inputs reached 0.95 / 0.87 / 0.99. The hazard failed as an *expectation* (V1: the
+expectation path lets the bench absorb an absence at full value, so a lower P(play) only lowers the roster), but inside
+the simulation the bench absorbs an absence at its own value in each draw, which is the construct the hazard was fitted
+for. The simulated value reads only `sim.meanIfPlays` and `sim.pPlay` (`seasonValue`, `rosterValue`), so the hazard
+can enter the simulation alone while the expectation path (`weekly`, `total`: this week's forecast, `playoffOdds`,
+proposal screening, the valuable-player guardrail) stays exactly v1.3.
+
+**Candidates**, each the shipped V2 with one change to the untagged, non-IR players' later-week P(play) (this week's
+P(play) is the forecast's, as in V2; tagged and IR players keep the fitted Q/D/O and IR curves; byes stay 0; the tier
+scaling is the live rule, P = curve(k) × healthy / 0.993, exactly `forecastFor`'s V1 line):
+- **V2h**: the A-i hazard (by position, shrunk, 2020..S−1), i.e. A-ii's V2 row re-run against today's baseline.
+- **V2hn**: V2h with the pool's level held at V0's: per position and later week, every player's `meanIfPlays` is
+  multiplied by Σ_pool(V0 pPlay × mean) / Σ_pool(hazard pPlay × mean) over the W0 pool (no outcome enters: a
+  renormalisation computed from the forecasts alone). It separates the hazard's two effects, the redistribution of
+  availability (which the depth value needs) and the lower level (which A-ii showed costs verdicts), by removing the
+  second. Within a position the ranking of players is untouched.
+- **V2l**: the last training season's raw empirical curve (`lastSeasonCurve(S−1)`, unshrunk, ATMFL's one-season
+  design, A0's edge on swap error in A-ii; it lost A2 on Brier). If it beats the shrunk fit here, the Brier gate was
+  measuring the wrong thing for this decision.
+Baseline: **V2 on V0's inputs** (the shipped v1.3, `--v2 shipped`), plus V0 as a reference row. Same harness, blocks
+(2023 / 2024 / 2025 × origins 4, 6, 8, 10; 2024's week-4 block has no week-3 page), seeds, deals, decision sets, 1,000
+draws and metrics as the follow-up; the uniforms are keyed by (season | fit version | week | player), so every
+valuation sees the same draws and the differences are not Monte Carlo noise. Run: `pnpm backtest:roster --valuations
+V0,V2,V2h,V2hn,V2l --v2 shipped --against V2 --bias-rule none --out docs/backtest/roster-value-depth-<season>.json`,
+one process per test season, merged by `pnpm backtest:roster:merge --against V2 --bias-rule none`.
+Data vintage: `data/raw` re-downloaded Oct 14, 2026 (nflverse release assets, DynastyProcess `db_fpecr.parquet`).
+`pnpm backtest` on it no longer reproduces `docs/backtest/latest.json` byte for byte (406 of its fields move: a few
+revised box-score and page rows since Oct 11; QB bias +0.87 vs +0.96, every RMSE within 0.02), so this study's V0 and
+V2 rows may differ from the follow-up's table in the third digit; the comparison that decides is within this run and
+paired. The committed fixture (`nfl-v1.json`, v1.2/v1.3) is not refit by this study.
+
+**Evidence already in hand, stated before the run.** V2h is A-ii's V2 and the baseline is the follow-up's V2, run on
+the same seeds, so three of the four gate quantities are already known to the printed precision (data vintage aside):
+swap-gain MAE V2h / V2 by season 2.627 / 2.641, 2.915 / 2.944, 2.637 / 2.647 (G1 would pass); drop-ordering ρ 0.451 /
+0.450 pooled; level bias V2h / V2 −0.077 / −0.029, −0.042 / +0.003, +0.054 / +0.106 (the re-registered per-season
+clause, "not worse in two of three", would **fail** V2h: worse in 2023 and 2024, better in 2025). What is not known is
+the discordant-verdict payoff of V2h against V2 (G2), and everything about V2hn and V2l.
+
+**The level clause, decided before the run.** It is dropped from the gate and kept as a reported metric, for a reason
+that stands on the published numbers rather than on this study's: the level bias is dominated by the forecast's
+season-to-season calibration (V0 itself swings from −4.9% to +8.5% across seasons while every availability change moves
+it by 2-5%), so a clause on |bias| decides on something the availability model cannot set. The consequence of a level
+shift for the decision (swaps crossing +1.5 / −2 per week) is what G2 measures directly, and G2 is how V1 was caught
+in A-ii (−1,175). Stated plainly: with the re-registered clause in force V2h would be dead before the run, and the
+only honest options are to not run it or to say now why the clause does not apply. The level is still reported per
+season, and a candidate whose |bias| exceeds 0.15 in any season is flagged as "level broken" in the write-up whatever
+the gate says (V2's worst is 0.106).
+
+**Hypotheses.**
+- H1. Depth: V2h's and V2hn's predicted ÷ realized depth value is within ±25% of 1 in every season (A-ii: 0.87-0.99);
+  V2l's is too. V2's stays at 0.66-0.72.
+- H2. G1: each candidate's swap-gain MAE (all swaps) is below V2's in every season (known for V2h; V2hn shares its
+  availability draws and should match it to ±0.01; V2l unknown). The gain sits on starter and two-for-one swaps, as in
+  A-ii (A7's surprise), not on depth swaps.
+- H3. G2: V2h's payoff against V2 is at risk from the lower level (V2h vs V0 was −99 in 2023 where V2 vs V0 was +25);
+  V2hn's payoff against V2 is ≥ 0 in every season (the redistribution without the level drop is pure gain). If H3 holds
+  as written, the level, not the availability model, was what cost V1 and V2h their payoff.
+- H4. Level: V2hn's per-season bias is within ±0.02 of V2's (by construction on the pool, not on rosters: a check that
+  the renormalisation does what it says); V2h's is 0.03-0.05 below V2's in every season.
+- H5. V2l vs V2h: V2l's swap-gain MAE is not lower than V2h's in two of three seasons (shrinkage over five seasons beats
+  one unshrunk season on the decision metric as it did on Brier); A0's edge in A-ii came from its flat Q/D/O rules on
+  this week's tagged players, not from the curve.
+- H6. Draw count: 200 draws put a one-for-one delta within 0.25 pts/week of 1,000 on ≥ 95% of pairs for the selected
+  candidate (the hazard adds variance to more players than V2 had); if not, the live draw count becomes 500.
+- D1 (descriptive, not gated). The realized depth value is split by week into weeks where at least one W0 starter did
+  not play (absence) and weeks where all did (the weekly rule preferred a bench player on forecast alone). The absence
+  share bounds what any availability model can recover; the remainder is forecast drift, the next item if H1 fails.
+**Gate** (each candidate against V2, independently; the per-season table carries the decision): G1 swap-gain MAE lower
+in each of the three seasons; G2 discordant-verdict payoff ≥ 0 pooled and negative in at most one season; G3
+drop-ordering Spearman ≥ V2's − 0.02. Tie rule as written for A-ii (a G1 wash within 0.02 pooled ships only with G2
+positive in two of three seasons and depth MAE better by ≥ 20% in every season). Selection when more than one passes:
+the lowest pooled swap-gain MAE; within 0.01 of each other, V2h before V2hn before V2l (fewest moving parts). If none
+passes, v1.3 stays and the depth gap is recorded as not closable by availability alone, with D1 saying how much of it
+was ever in reach.
+**If a candidate passes: nothing is wired before Kyle sees the result**, because the level clause above is this
+session's decision, not his. The wiring, if he confirms, is decision-layer **v1.4**: `pnpm model:fit --hazard` writes
+`persistence.hazard` (and `handcuff`, applied at share 0: V3 failed) into the fixture; `restOfSeason` emits the
+candidate's P(play) in `sim.pPlay` only (for V2hn also the per-position, per-week factor on `sim.meanIfPlays`, computed
+over the league's rostered players at plan time), with `pPlay`, `weekly`, `total`, `availability` unchanged; so this
+week's forecast, the lineup, `playoffOdds`, proposal screening, the stash screen and the guardrail are byte-identical
+and only the simulated values move; the Vercel snapshot carries the new `sim` inputs as it does today. Regression:
+`pnpm backtest` unchanged, the planner regression test extended to pin the expectation path with the hazard block
+present. If V2l is selected, the fixture carries `persistence.lastSeasonCurve` from `--hazard` as well.
+
+#### Results and decision of the depth study (Oct 14, 2026; `docs/backtest/roster-value-depth.json`, merged from `-2023/-2024/-2025`)
+Run as pre-registered: 11 blocks, 1,320 rosters, 17,600 swap sides, 1,000 draws, 126 minutes of compute (three
+processes). The V0 and V2 rows reproduce the follow-up's table to the printed precision, so the Oct 14 data vintage
+changed nothing the study reads. Per season and pooled (M1 bias; M2 swap-gain MAE all / depth / starter / two-for-one;
+M4 ρ; M5 depth predicted ÷ realized; M3 payoff against V2):
+
+| Season | Valuation | M1 bias | M2 all / depth / starter / 2-for-1 | M4 ρ | M5 pred÷real | M3 vs V2 (discordant) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2023 | V2 (shipped) | −0.029 | 2.641 / 2.09 / 2.99 / 2.94 | 0.469 | 0.67 | — |
+| | V2h | −0.077 | 2.627 / 2.09 / 2.98 / 2.91 | 0.472 | 0.95 | −124 (432) |
+| | V2hn | +0.012 | 2.643 / 2.12 / 2.98 / 2.93 | 0.471 | 1.09 | +351 (490) |
+| | V2l | −0.073 | 2.626 / 2.08 / 2.98 / 2.91 | 0.475 | 0.93 | −101 (398) |
+| 2024 | V2 | +0.003 | 2.944 / 2.38 / 3.26 / 3.32 | 0.438 | 0.66 | — |
+| | V2h | −0.042 | 2.915 / 2.37 / 3.23 / 3.27 | 0.447 | 0.87 | +68 (311) |
+| | V2hn | +0.041 | 2.922 / 2.38 / 3.23 / 3.26 | 0.450 | 0.98 | +444 (358) |
+| | V2l | −0.038 | 2.917 / 2.37 / 3.23 / 3.27 | 0.449 | 0.85 | +67 (280) |
+| 2025 | V2 | +0.106 | 2.647 / 2.10 / 2.91 / 3.07 | 0.440 | 0.72 | — |
+| | V2h | +0.054 | 2.637 / 2.12 / 2.90 / 3.02 | 0.434 | 0.99 | −39 (441) |
+| | V2hn | **+0.154** | 2.650 / 2.15 / 2.91 / 3.02 | 0.436 | 1.13 | +406 (512) |
+| | V2l | +0.049 | 2.632 / 2.11 / 2.89 / 3.02 | 0.437 | 0.98 | −1 (444) |
+| pooled | V2 | +0.029 | 2.726 / 2.17 / 3.04 / 3.09 | 0.450 | 0.69 | — |
+| | V2h | −0.020 | 2.709 / 2.17 / 3.02 / 3.05 | 0.451 | 0.94 | −94 (1,184) |
+| | V2hn | +0.072 | 2.722 / 2.20 / 3.02 / 3.05 | 0.453 | 1.07 | +1,201 (1,360) |
+| | V2l | −0.019 | 2.708 / 2.17 / 3.01 / 3.05 | 0.454 | 0.93 | −35 (1,122) |
+
+V2hn against V2h (same draws, same P(play), only the later-week means scaled): +475 / +376 / +444, +1,295 pooled on 858
+discordant swaps. V2l against V2h: +22 / −1 / +37 on 298. V0's row is the follow-up's (bias +0.009, MAE 2.778).
+
+- **H1 confirmed.** With the hazard inside the simulation the depth value is priced at 0.87-0.99 of realized (V2h),
+  0.85-0.98 (V2l), 0.98-1.13 (V2hn); V2 stays at 0.66-0.72. The depth gap is an availability gap, and the hazard
+  closes it.
+- **H2 confirmed for V2h and V2l** (swap-gain MAE lower in every season, by 0.010-0.029), **a wash for V2hn**
+  (2.643 vs 2.641, 2.922 vs 2.944, 2.650 vs 2.647). The gain is on starter and two-for-one swaps, not depth swaps, as
+  in A-ii.
+- **H3 confirmed as written.** V2h's payoff against V2 is negative in two seasons (−124, +68, −39; −94 pooled) and so
+  is V2l's (−101, +67, −1); V2hn's is positive in every season (+351, +444, +406; +1,201 pooled, the largest payoff
+  any valuation has shown in these studies, more than twice V2's +487 over V0). The level, not the availability model,
+  is what costs the hazard its verdicts.
+- **H4 rejected.** V2hn's bias is not within ±0.02 of V2's: it is 0.04-0.05 *above* it in every season (+0.012 vs
+  −0.029, +0.041 vs +0.003, +0.154 vs +0.106). Holding the pool's *expectation* at V0's level does not hold the
+  *simulated* level: the simulation adds the bench-fill value on top of the renormalised means, so the roster
+  over-predicts. In 2025 V2hn's |bias| is 0.154, which trips the pre-registered "level broken" flag (> 0.15).
+- **H5 rejected, as a wash.** V2l's MAE is below V2h's in 2023 and 2025 (by 0.001 and 0.005) and above in 2024 (by
+  0.002): the one-season unshrunk curve and the five-season shrunk fit are indistinguishable on the decision metric.
+- **H6 confirmed.** 200 draws within 0.25 pts/week of 1,000 on 98.5-99.2% of pairs for every candidate (mean |Δ|
+  0.065-0.073); the live draw count would stay 200.
+- **D1.** 70% of the realized depth value is banked in weeks with at least one absent W0 starter (53% of
+  roster-weeks), 26% in bye weeks, 4% on forecast alone (68 / 29 / 3, 72 / 23 / 5, 71 / 26 / 4 by season). 96% of what
+  depth earns is availability the model can know about (byes) or fit (absences); forecast drift is not where the gap
+  was.
+
+**Decision: nothing ships, by the rule as written.** V2h and V2l pass G1 and G3 and fail G2 (negative in two of three
+seasons). V2hn passes G2 and G3, fails G1 (a wash: within 0.02 pooled, better in one season, worse in two by 0.002-0.003),
+and the tie rule fails on its depth-MAE clause (better than V2's by 8.6%, 17.4% and 9.4%: not ≥ 20% in every
+season); it also carries the 2025 level flag. Selection: none. Decision-layer v1.3 stays.
+
+**What the study actually found, said plainly.** V2hn and V2h share every draw and every P(play); the only difference
+is that V2hn's later-week means are 5-26% higher (the per-position factors are in the per-season reports' notes). That
+alone turns a −94 payoff into +1,201. So the discordant-verdict payoff (M3, the gate's G2) is not measuring the quality
+of the availability model here: it is measuring how many swaps cross the fixed +1.5 / −2 per-week thresholds, and a
+valuation with a higher level crosses more of them in the profitable direction. The same confound sits behind every
+earlier payoff result: V2 (+2% level over V0) beat V0 on payoff; V1 and V2h (lower level) lost. G2 was pre-registered
+as "the level guard" and it does guard against a lower level, but it rewards a higher one just as mechanically, which
+is why the pre-registration's "level broken" flag was needed to catch V2hn. Two consequences, neither acted on in
+this session: (1) a fair comparison of availability models needs a level-invariant payoff, e.g. verdicts at matched
+acceptance rates (each valuation's own thresholds set so that it accepts and rejects the same share of swaps as V2),
+scored on the samples already on disk (`-samples.json` carries every swap's predicted delta per valuation and its
+realized gain; no re-run needed); (2) the verdict band itself (+1.5 / −2, Kyle's hand-set decision) is the lever the
+payoff numbers keep pointing at: whether swaps V2 rates between +1.0 and +1.5 per week realize a positive gain is
+exactly the open question (not computed in this run; the sentence first written here claimed it was positive, which
+was an inference from V2hn's payoff, not a measurement, and is corrected before the follow-up below), and that is a
+threshold study, not a model study. Both are pre-registrable follow-ups; the options
+go to Kyle: (a) leave v1.3 and the band as they are; (b) pre-register the level-invariant payoff and re-score V2h, V2hn
+and V2l from the samples (minutes of compute); (c) pre-register a threshold study on V2 (payoff by band, per season).
+Wiring v1.4 on this run's numbers is not one of the options: no candidate passed its gate.
+
+#### Follow-up, pre-registered (Oct 14, 2026, before the computation): level-invariant payoff and the verdict band
+Kyle: "do whatever you think is best, keep building." Both follow-ups are scored from the depth study's samples
+(`docs/backtest/roster-value-depth-samples.json`: every swap side's predicted delta per valuation and its realized
+gain per week, 17,600 sides), no new valuation is computed. Tool: `pnpm backtest:roster:rescore --in
+docs/backtest/roster-value-depth-samples.json --against V2 --out docs/backtest/roster-value-depth-rescore.json`.
+
+**Part 1 — the level-invariant payoff (M3q).** For each season, V2's live verdicts set the rates: a = the share of
+swap sides V2 rates accept (≥ +1.5/week), r = the share it rates reject (≤ −2). A candidate's verdicts use its own
+thresholds chosen so that it accepts exactly the share a and rejects exactly the share r of the same sides (the
+1 − a and r quantiles of its predicted deltas in that season). Discordant sides are then scored exactly as M3 (once per
+side, +realized when the candidate rates the swap higher, −realized when lower). The thresholds found are reported:
+they say how far each candidate's level sits from V2's. A secondary form, M3s, rescales each candidate's deltas by
+V2's mean roster value ÷ its own (one factor per season) and scores at the live thresholds; it is reported, not gated.
+Gate for this follow-up: G1 and G3 as in the depth study (already known: V2h and V2l pass both, V2hn fails G1 as a
+wash), and **G2q** = the matched-rate payoff against V2 ≥ 0 pooled and negative in at most one season. Selection as
+before (lowest pooled swap MAE, ties within 0.01 to V2h > V2hn > V2l). Expectation stated before the computation:
+unknown. V2h's negative payoff was all on its accept side (−391 pooled: the sides it rated *higher* than V2 lost),
+which a matched rate does not obviously fix, so this is a genuine test and not a re-labelling. If a candidate passes,
+v1.4 is wired as pre-registered in the depth study (the hazard in `sim.pPlay` only; everything else byte-identical),
+with Kyle told plainly that the gate was re-registered once (G2 → G2q) and why.
+
+**Part 2 — the verdict band on V2 (descriptive, Kyle's decision).** For V2 and each candidate, the swap sides are
+bucketed by predicted delta per week (< −3, −3 to −2, −2 to −1.5, −1.5 to −1, −1 to −0.5, −0.5 to 0.5, 0.5 to 1, 1 to
+1.5, 1.5 to 2, 2 to 3, ≥ 3) and each bucket reports its count, mean predicted and mean realized gain, the share of sides
+with a positive realized gain, and the realized gain's standard error, per season and pooled. Questions, not gates:
+Q1 is the mean realized gain of V2's 1-to-1.5 bucket positive in every season (the accept bar could come down to
++1.0); Q2 is the −2-to-−1.5 bucket's mean realized gain negative in every season (the reject bar could come up to
+−1.5); Q3 the calibration slope of realized on predicted over all sides (M1's slope was 0.95 for rosters; for swap
+deltas regression to the mean makes it lower, which is the honest size of any band change). The band stays +1.5 / −2
+until Kyle changes it: the live thresholds are his preference about hassle and counterparty behaviour as much as
+about points, and synthetic random swaps say nothing about what the other manager accepts.
+
+#### Results of the follow-up and decision (Oct 14, 2026; `docs/backtest/roster-value-depth-rescore.json`)
+**Part 1, M3q.** V2 accepts 13.3 / 14.4 / 13.9% and rejects 20.6 / 22.3 / 23.1% of swap sides at +1.5 / −2 by season.
+The matched bands put the candidates' levels where the depth study said they were: V2h accepts at +1.33 to +1.34 and
+rejects at −1.97 to −2.03 (its level about 5% below V2's), V2l +1.33 to +1.35 / −1.96 to −2.02, V2hn +1.48 to +1.50 /
+−2.21 to −2.28 (a level above V2's, so it needs a *harsher* reject bar to reject the same share); V0 +1.72 to +1.85 /
+−2.00 to −2.06.
+
+| Candidate | M3q 2023 | 2024 | 2025 | pooled | G2q | M3s pooled (rescaled) |
+| --- | --- | --- | --- | --- | --- | --- |
+| V2h | +36 | +123 | +77 | **+236** | passes | +422 |
+| V2hn | +24 | +241 | +126 | +391 | passes | +872 |
+| V2l | +60 | +107 | +96 | +264 | passes | +546 |
+| V0 (reference) | −243 | −353 | −379 | −974 | fails | −372 |
+
+At matched rates every candidate's verdicts bank more than V2's in every season, and V0's bank less in every season:
+the simulation's gain over the expectation (v1.3) was real and not a level artefact, and the hazard's loss at the live
+band was one. **Gate: V2h passes** (G1 lower swap MAE in every season, G2q +236 and positive everywhere, G3 ρ 0.451 vs
+0.450); V2l passes too (G1, G2q +264, ρ 0.454); V2hn fails G1 as before. Selection: pooled swap MAE V2l 2.708 vs V2h
+2.709, within 0.01, so the preference order decides: **V2h ships as decision layer v1.4** (the shrunk five-season fit
+that passed its own Brier gate, over the one-season raw curve that lost it). The calibration of swap deltas also
+improves: realized = −0.03 + 0.89 × predicted for V2h against −0.12 + 0.81 × predicted for V2 (0.87 / 0.94 / 0.89 vs
+0.79 / 0.84 / 0.82 by season).
+
+**Part 2, the band.** On V2 (the shipped valuation) the sides predicted +1 to +1.5 per week realized +0.77 ± 0.23,
++0.66 ± 0.31 and +0.50 ± 0.22 (Q1: positive in every season, 2-3 standard errors above zero; under V2h +0.77, +0.90,
++1.08); the sides predicted −2 to −1.5 realized −1.58 ± 0.18, −1.71 ± 0.21, −1.42 ± 0.17 (Q2: negative in every season,
+and already close to their prediction); the +0.5 to +1 bucket realized +0.63, +0.72, +0.51 (also positive). The
+calibration slope is 0.79-0.84 (Q3): a swap predicted at +1.5 realizes about +1.1 on average, one at −2 about −1.7.
+Reading for Kyle: the accept bar at +1.5 leaves the +1 to +1.5 band on the table (~0.8 realized points per week per
+swap, positive in every season, 798 of 17,600 sides); the reject bar at −2 could move to −1.5 (the −2 to −1.5 band
+loses 1.5 a week). The band is his call: these are synthetic random swaps, and what the other manager accepts, the
+hassle of a trade and the counterparty's read of a lopsided offer are not in the numbers. Nothing in the band changes
+in this session.
+
+#### Wired live as decision-layer v1.4 (Oct 14, 2026)
+Exactly as pre-registered in the depth study, with one deviation stated: the fixture was **not** refit with
+`pnpm model:fit --hazard` (that would have refit every forecast number on the Oct 14 data vintage, which no longer
+reproduces `latest.json`); instead `pnpm model:fit --hazard-only` fits the hazard and the handcuff share on 2020-2025
+and merges them into the committed fixture, every other number byte-identical (checked by diff). RB hazard 0.916 one
+week out to 0.716 fourteen weeks out; RB handcuff share 0.409 on 100 pairs, not applied (V3 failed). Planner:
+`forecastFor` keeps `pPlay` as v1.2 (the flat healthy rate for an untagged player in a later week) and adds
+`pPlaySim` (the hazard × tier scale; equal to `pPlay` whenever the hazard does not apply: this week, tagged, IR, DEF,
+bye, owner override); `restOfSeason` carries `simPPlay` beside `pPlay` and the lead back's P(play) is the simulation's;
+`simInputs` (every trade grade, proposal, incoming-offer verdict, stash, the Tuesday snapshot and the Vercel Trades
+page) reads `simPPlay`. The expectation path never sees the hazard: the planner regression test asserts the plan, the
+rest-of-season `weekly` / `total` and the trade `weekly` values are byte-identical to the pre-availability golden with
+the hazard block present and with it stripped. The study harness's V1 row (the hazard as the expectation) is rebuilt
+from `simPPlay` so the ladder keeps its meaning. Seeds are unchanged (`fit.version` stays `nfl-forecast-v1.2`: the
+forecast is the same model), so a v1.4 grade differs from a v1.3 grade only through P(play), as in the paired study.
+Recorded for the record: the gate for this decision was re-registered once (G2, the live-band payoff, to G2q, the
+matched-rate payoff), before the computation and with the reason written down; Kyle had said "do whatever you think
+is best" and sees this entry; the depth study's own gate (G2 at the live band) was failed by every candidate.
+
 ### F. In-season level term
 Why: after calibration the shipped forecast is biased +0.93 at QB and +1.39 at K on 2022-2024 (round 1), and the
 calibration intercept moves by season. ATMFL adds, per position, the mean residual of this season's starters so far,

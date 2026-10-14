@@ -4,7 +4,7 @@ import type { EcrRow, TeamGameView } from "@fa/ingest";
 import type { PlayerWeekFact } from "@fa/models";
 import { PlayerIndex } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { type BlockResult, type Loaded, type SeasonData, ROSTER_SHAPE, TEAMS, atmflTable, computeMetrics, dealLeague, evaluateGate, lastSeasonCurve, planInputAt, studyPool, teamAt } from "../src/index";
+import { type BlockResult, type Loaded, type SeasonData, ROSTER_SHAPE, TEAMS, atmflTable, computeMetrics, curveTable, dealLeague, evaluateGate, lastSeasonCurve, levelHeldTable, planInputAt, selectCandidate, studyPool, teamAt } from "../src/index";
 import type { LiveFit } from "../src/run";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -109,6 +109,48 @@ describe("planInputAt", () => {
   });
 });
 
+describe("the depth study's tables", () => {
+  const weeks4 = { weekly: [10, 10, 0, 10], total: 30, availability: 1, meanIfPlays: [10, 10, 10, 10], pPlay: [0.95, 0.993, 0, 0.993] };
+  it("curveTable changes only the untagged, non-IR players' later-week P(play), scaled by the tier as forecastFor does", () => {
+    const curve = { horizon: 2, byPosition: { RB: [0.9, 0.8] } } as never;
+    const base = new Map([
+      ["healthy", { name: "h", position: "RB" as const, ...weeks4 }],
+      ["deep", { name: "d", position: "RB" as const, ...weeks4, pPlay: [0.9, 0.9, 0, 0.9] }],
+      ["q", { name: "q", position: "RB" as const, ...weeks4, pPlay: [0.6, 0.8, 0, 0.993] }],
+      ["wr", { name: "w", position: "WR" as const, ...weeks4 }],
+    ]);
+    const status = (id: string) => ({ reported: id === "q" ? "Q" : "", onIr: false, position: (id === "wr" ? "WR" : "RB") as never });
+    const out = curveTable(base, status, curve, 0.993);
+    expect(out.get("healthy")!.pPlay[0]).toBe(0.95); // this week untouched
+    expect(out.get("healthy")!.pPlay[1]).toBeCloseTo(0.9, 9); // k = 1
+    expect(out.get("healthy")!.pPlay[2]).toBe(0); // bye stays a bye
+    expect(out.get("healthy")!.pPlay[3]).toBeCloseTo(0.8, 9); // k = 3 clamps to the horizon
+    expect(out.get("healthy")!.weekly[1]).toBeCloseTo(9, 9);
+    expect(out.get("deep")!.pPlay[1]).toBeCloseTo((0.9 * 0.9) / 0.993, 9); // the tier scaling
+    expect(out.get("q")).toBe(base.get("q")); // tagged: the fitted persistence stays
+    expect(out.get("wr")).toBe(base.get("wr")); // no curve for the position
+  });
+  it("levelHeldTable scales later-week means per position so the pool's expected points equal the base's, this week untouched", () => {
+    const base = new Map([
+      ["a", { name: "a", position: "RB" as const, ...weeks4 }],
+      ["b", { name: "b", position: "RB" as const, ...weeks4, meanIfPlays: [20, 20, 20, 20] }],
+      ["w", { name: "w", position: "WR" as const, ...weeks4 }],
+    ]);
+    const hazard = new Map([...base].map(([id, v]) => [id, { ...v, pPlay: [0.95, 0.8, 0, 0.5] }]));
+    const { table, factors } = levelHeldTable(base, hazard, [{ id: "a", position: "RB" }, { id: "b", position: "RB" }, { id: "w", position: "WR" }]);
+    expect(factors.RB![1]).toBeCloseTo(0.993 / 0.8, 9);
+    expect(factors.RB![3]).toBeCloseTo(0.993 / 0.5, 9);
+    expect(factors.RB![0]).toBe(1);
+    expect(factors.RB![2]).toBe(1); // a bye week: both sums are 0
+    const pool = (t: Map<string, { meanIfPlays: number[]; pPlay: number[] }>, pos: string[], i: number) => pos.reduce((acc, id) => acc + t.get(id)!.meanIfPlays[i]! * t.get(id)!.pPlay[i]!, 0);
+    for (const i of [1, 3]) expect(pool(table, ["a", "b"], i)).toBeCloseTo(pool(base, ["a", "b"], i), 9);
+    expect(table.get("a")!.meanIfPlays[0]).toBe(10);
+    expect(table.get("a")!.pPlay).toEqual([0.95, 0.8, 0, 0.5]); // availability is the hazard's
+    expect(table.get("b")!.meanIfPlays[1]! / table.get("a")!.meanIfPlays[1]!).toBeCloseTo(2, 9); // ranking within the position unchanged
+    expect(table.get("w")!.meanIfPlays[1]).toBeCloseTo(10 * (0.993 / 0.8), 9);
+  });
+});
+
 describe("metrics and the gate", () => {
   const block = (season: number, scale: number): BlockResult => {
     const rosters = Array.from({ length: 6 }, (_, i) => ({ season, W0: 6, deal: 0, team: i, pred: { V0: 100 + 10 * i, V1: 95 + 9.5 * i * scale }, T: 90 + 9 * i, hindsight: 100 + 10 * i }));
@@ -141,5 +183,79 @@ describe("metrics and the gate", () => {
     const gate = evaluateGate(pooled, perSeason, ["V0", "V1"]);
     expect(gate[0]!.G1.pass).toBe(false);
     expect(gate[0]!.pass).toBe(false);
+  });
+  it("the depth study judges every candidate against the baseline, ignores the level with bias-rule none, and selects by pooled swap MAE with the preference order on ties", () => {
+    // V2 = the baseline (off by a constant), V2h exact, V2hn exact but with a broken level, V2l worse in one season.
+    const mk = (season: number, lWorse: number): BlockResult => {
+      const b = block(season, 1);
+      const re = (x: Partial<Record<string, number>>, f: (v: number) => Record<string, number>) => ({ ...x, ...f(x.V0!) }) as never;
+      return {
+        ...b,
+        rosters: b.rosters.map((r) => ({ ...r, pred: { V2: r.T * 1.05, V2h: r.T, V2hn: r.T * 1.5, V2l: r.T } })),
+        swaps: b.swaps.map((s, i) => ({ ...s, pred: { V2: s.realized + 1, V2h: s.realized, V2hn: s.realized, V2l: s.realized + (i % 2 ? lWorse : 0) } })),
+        marginals: b.marginals.map((m) => ({ ...m, players: m.players.map((p) => ({ ...p, pred: re(p.pred, () => ({ V2: p.realized, V2h: p.realized, V2hn: p.realized, V2l: p.realized })) })) })),
+        depth: b.depth.map((d) => ({ ...d, pred: { V2: 15, V2h: 25, V2hn: 25, V2l: 25 }, realizedBy: { absence: 15, bye: 5, forecast: 5, absenceWeeks: 1, weeks: 3 } })),
+      };
+    };
+    const blocks = [mk(2023, 0), mk(2024, 0), mk(2025, 3)];
+    const vals = ["V2", "V2h", "V2hn", "V2l"] as const;
+    const pooled = computeMetrics(blocks, [...vals]);
+    const perSeason = Object.fromEntries(blocks.map((b) => [String(b.season), computeMetrics([b], [...vals])]));
+    const gate = evaluateGate(pooled, perSeason, [...vals], "none", { against: "V2" });
+    expect(gate.map((g) => `${g.step}>${g.against}`)).toEqual(["V2h>V2", "V2hn>V2", "V2l>V2"]);
+    expect(gate[0]!.G1.pass).toBe(true);
+    expect(gate[0]!.G3.pass).toBe(true);
+    expect(gate[1]!.G3.pass).toBe(true); // |bias| 0.5 vs 0.05: reported, not gated
+    expect(gate[1]!.G3.bias[0]).toBeCloseTo(0.5, 9);
+    expect(gate[2]!.G1.pass).toBe(false); // worse in 2025
+    const perSeasonRule = evaluateGate(pooled, perSeason, [...vals], "per-season", { against: "V2" });
+    expect(perSeasonRule[1]!.G3.pass).toBe(false);
+    // Selection: V2h and V2hn tie on MAE (both 0) → the earlier in the preference order.
+    const passing = gate.map((g) => ({ ...g, pass: g.step !== "V2l" }));
+    expect(selectCandidate(passing, pooled)).toBe("V2h");
+    expect(selectCandidate(passing.filter((g) => g.step !== "V2h"), pooled)).toBe("V2hn");
+    expect(selectCandidate(gate.map((g) => ({ ...g, pass: false })), pooled)).toBeUndefined();
+    // D1: shares of the realized depth value.
+    expect(pooled.M7!.absence).toBeCloseTo(0.6, 9);
+    expect(pooled.M7!.bye).toBeCloseTo(0.2, 9);
+    expect(pooled.M7!.forecast).toBeCloseTo(0.2, 9);
+    expect(pooled.M7!.absenceWeekShare).toBeCloseTo(1 / 3, 9);
+  });
+});
+
+describe("re-scoring the swap samples (level-invariant payoff, verdict band)", () => {
+  it("matchedBand reproduces the baseline's accept and reject shares on the candidate's own scale", async () => {
+    const { matchedBand, verdictAt, quantile } = await import("../src/rescore");
+    const base = Array.from({ length: 200 }, (_, i) => (i - 100) / 20); // −5 .. +4.95
+    const accept = base.filter((x) => x >= 1.5).length / base.length;
+    const reject = base.filter((x) => x <= -2).length / base.length;
+    const cand = base.map((x) => 0.9 * x - 0.4); // a lower level: fewer accepts, more rejects at the live band
+    const band = matchedBand(cand, { accept, reject });
+    expect(cand.filter((x) => verdictAt(x, band) === "accept").length / cand.length).toBeCloseTo(accept, 9);
+    expect(cand.filter((x) => verdictAt(x, band) === "reject").length / cand.length).toBeCloseTo(reject, 9);
+    expect(band.accept).toBeLessThan(1.5); // the lower level needs a lower bar to accept the same share
+    expect(quantile([1, 2, 3, 4], 0.5)).toBe(2.5);
+    expect(matchedBand([1, 2, 3], { accept: 0, reject: 0 })).toEqual({ accept: Number.POSITIVE_INFINITY, reject: Number.NEGATIVE_INFINITY });
+  });
+  it("rescore: a candidate that is the baseline scaled down has zero matched-rate payoff and a positive live-band payoff deficit", async () => {
+    const { rescore } = await import("../src/rescore");
+    const mk = (season: number): BlockResult => {
+      const swaps = Array.from({ length: 40 }, (_, i) => {
+        const realized = (i - 20) / 5 + (i % 3) - 1;
+        const v2 = (i - 20) / 5;
+        return { season, W0: 6, deal: 0, kind: "starter" as const, side: "A" as const, rb2: false, pred: { V2: v2, V2h: 0.8 * v2 }, realized };
+      });
+      const rosters = [{ season, W0: 6, deal: 0, team: 0, pred: { V2: 100, V2h: 80 }, T: 100, hindsight: 110 }];
+      return { season, W0: 6, weeks: [6, 7], poolSize: 50, rosters, swaps, marginals: [], depth: [], m6: [], notes: [], seconds: 0 };
+    };
+    const r = rescore([mk(2023), mk(2024), mk(2025)], "V2", ["V2h"]);
+    for (const s of r.seasons) {
+      expect(s.candidates.V2h!.M3q.discordant).toBe(0); // same ordering, matched rates: identical verdicts
+      expect(s.candidates.V2h!.scale).toBeCloseTo(1.25, 9);
+      expect(s.candidates.V2h!.M3s.discordant).toBe(0); // rescaled by the level, the live band agrees too
+    }
+    expect(r.pooled.V2h!.G2q.pass).toBe(true);
+    expect(r.bands.pooled!.V2!.reduce((a, b) => a + b.n, 0)).toBe(120);
+    expect(r.calibration.pooled!.V2!.slope).toBeCloseTo(1, 1);
   });
 });

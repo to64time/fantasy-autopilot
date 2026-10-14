@@ -1,6 +1,6 @@
 /**
  * Trade grading on top of the rest-of-season forecast, through the last regular-season week by default
- * (the playoff weeks weighted by my chance of playing them when odds are given). Decision layer v1.3
+ * (the playoff weeks weighted by my chance of playing them when odds are given). Decision layer v1.3 (the simulation), v1.4 (the healthy-player hazard in its P(play))
  * (docs/MODEL.md → A-ii follow-up): a roster is worth its best lineup over 200 availability draws per
  * week with common random numbers, seeded by league, season, week and fit version, so the same offer
  * grades identically here, in the Tuesday snapshot and on the site; `valuation: "expected"` is the
@@ -53,7 +53,7 @@ function noteFinder(input: PlanInput, ctx: TradeContext): (trade: { team: number
   };
 }
 
-/** How a trade context values a roster (decision layer v1.3, docs/MODEL.md → A-ii follow-up): the simulation and its seed. */
+/** How a trade context values a roster (decision layer v1.3/v1.4, docs/MODEL.md → A-ii follow-up and the depth study): the simulation and its seed. */
 export interface TradeValuation {
   kind: Valuation;
   /** Availability draws per week (`SIMULATED_DRAWS` live; 0 = the expectation path exactly). */
@@ -88,7 +88,7 @@ export interface TradeValueOptions {
   throughWeek?: number;
   /** With playoff odds, the values run through the last playoff week with those weeks weighted by my chance of playing them. */
   playoffs?: PlayoffOdds;
-  /** Default "simulated" (v1.3); "expected" is the v1.2 sum-of-expectations path, kept for comparisons. */
+  /** Default "simulated" (v1.3, hazard inside since v1.4); "expected" is the v1.2 sum-of-expectations path, kept for comparisons. */
   valuation?: Valuation;
   /** Draws per week under the simulation (default `SIMULATED_DRAWS`). */
   draws?: number;
@@ -137,8 +137,8 @@ function gradeOpts(input: PlanInput, ctx: TradeContext): { protectedIds: readonl
 }
 
 /** A rest-of-season player's inputs to the simulation, as the trade context carries them. */
-export function simInputs(v: Pick<RestOfSeasonPlayer, "meanIfPlays" | "pPlay" | "lead">): NonNullable<TradePlayer["sim"]> {
-  return { meanIfPlays: v.meanIfPlays, pPlay: v.pPlay, ...(v.lead ? { lead: v.lead } : {}) };
+export function simInputs(v: Pick<RestOfSeasonPlayer, "meanIfPlays" | "pPlay" | "simPPlay" | "lead">): NonNullable<TradePlayer["sim"]> {
+  return { meanIfPlays: v.meanIfPlays, pPlay: v.simPPlay ?? v.pPlay, ...(v.lead ? { lead: v.lead } : {}) };
 }
 
 /**
@@ -252,7 +252,7 @@ export interface TradeIdeasSnapshot {
   /** The market the ideas were priced on, when a snapshot was given: every rostered offensive player's market value and ours. */
   market?: { version: string; source: string; fetchedAt: string; week: number; players: Record<string, MarketPlayerView> };
   /**
-   * The valuation the values and ideas were graded under (v1.3): with `teams[].sim`, `weights` and this seed the
+   * The valuation the values and ideas were graded under (v1.3/v1.4): with `teams[].sim`, `weights` and this seed the
    * site grades any offer identically with no live data. Absent in snapshots before v1.3 (graded on the expectation).
    */
   valuation?: TradeValuation;

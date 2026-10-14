@@ -178,15 +178,16 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
   // players they moved are not manual overrides.
   const confirmed = mine && myRead ? await confirmFromReadback(db, { leagueId: input.leagueId, periodKey: pk, roster: mine, url: myRead.url, fetchedAt: myRead.fetchedAt }) : [];
   const movedByLedger = new Set(input.ledgerMoved ?? []);
-  if (confirmed.length) {
-    const ids = new Set(confirmed.map((c) => c.actionId));
-    for (const a of await db.select().from(actions).where(inArray(actions.id, [...ids]))) {
-      const payload = (a.payload ?? {}) as { lineup?: Array<{ playerId: string }>; add?: string | null; drop?: string | null };
-      for (const w of payload.lineup ?? []) movedByLedger.add(w.playerId);
-      if (payload.add) movedByLedger.add(payload.add);
-      if (payload.drop) movedByLedger.add(payload.drop);
-    }
-  }
+  // ...and so are the players of every move the ledger made or saw made this period: the executor's own confirmed
+  // writes (submitted -> confirmed), moves Kyle reported done, and approved moves about to run.
+  const addPayload = (a: { payload: unknown }) => {
+    const payload = (a.payload ?? {}) as { lineup?: Array<{ playerId: string }>; add?: string | null; drop?: string | null };
+    for (const w of payload.lineup ?? []) movedByLedger.add(w.playerId);
+    if (payload.add) movedByLedger.add(payload.add);
+    if (payload.drop) movedByLedger.add(payload.drop);
+  };
+  if (confirmed.length) for (const a of await db.select().from(actions).where(inArray(actions.id, confirmed.map((c) => c.actionId)))) addPayload(a);
+  for (const a of await db.select().from(actions).where(and(eq(actions.leagueId, input.leagueId), eq(actions.periodKey, pk), inArray(actions.status, ["confirmed", "reported_done", "submitted"])))) addPayload(a);
   const before = previous?.periodKey === pk ? previous.rosters[String(input.ref.team)] : undefined;
   if (mine && before) {
     const prevSlot = new Map(before.map((p) => [p.id, p.slot]));

@@ -2,6 +2,7 @@
  * Owner preferences from leagues/leagues.json, written into `leagues.settings` without touching the
  * automation ladder or anything else the settings already hold.
  */
+import { ACTION_TYPES, AUTOMATION_LEVELS } from "@fa/core";
 import { eq } from "drizzle-orm";
 import type { Db } from "./client";
 import { type InjuryOverride, type LeagueSettings, type TradeNote, leagues } from "./schema";
@@ -124,6 +125,23 @@ export async function applyPreferences(db: Db, leagueId: string, resolved: Resol
     breakouts: resolved.breakouts,
     injuryOverrides: resolved.injuryOverrides,
   };
+  await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
+  return next;
+}
+
+/**
+ * The ramp-up ladder from `leagues/leagues.json` → `automation` (action type → level), written by `pnpm db:seed`
+ * when the file carries the block; action types the file leaves out keep their stored level. This is the one
+ * deliberate way the ladder moves (Kyle edits the file, commits, re-seeds); the preferences never touch it.
+ */
+export async function applyAutomation(db: Db, leagueId: string, automation: NonNullable<LeagueSettings["automation"]>): Promise<LeagueSettings> {
+  for (const [type, level] of Object.entries(automation)) {
+    if (!(ACTION_TYPES as readonly string[]).includes(type)) throw new Error(`automation: unknown action type "${type}" (nothing written)`);
+    if (!(AUTOMATION_LEVELS as readonly string[]).includes(level as string)) throw new Error(`automation: unknown level "${level}" for ${type} (nothing written)`);
+  }
+  const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId));
+  if (!row) throw new Error(`League ${leagueId} is not in the database`);
+  const next: LeagueSettings = { ...row.settings, automation: { ...row.settings.automation, ...automation } };
   await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
   return next;
 }

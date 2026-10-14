@@ -34,10 +34,16 @@ export const LAST_WEEK = 14;
 export const TEAMS = 12;
 /** Roster shape per team: 15 players. */
 export const ROSTER_SHAPE: Record<FantasyPosition, number> = { QB: 2, RB: 4, WR: 5, TE: 2, K: 1, DEF: 1 };
-export const VALUATIONS = ["V0", "V1", "V2", "V3", "A0"] as const;
+export const VALUATIONS = ["V0", "V1", "V2", "V3", "A0", "V2h", "V2hn", "V2l"] as const;
 export type ValuationName = (typeof VALUATIONS)[number];
 /** The ladder the gate walks, step by step. */
 export const LADDER: ValuationName[] = ["V0", "V1", "V2", "V3"];
+/**
+ * The depth study's candidates (docs/MODEL.md → A → "Depth study"): the shipped simulation with the untagged, non-IR
+ * players' later-week P(play) from the A-i hazard (V2h), the same with the pool's level held at V0's (V2hn), or from
+ * the last training season's raw curve (V2l). Judged each against V2 on V0's inputs, in this order of preference.
+ */
+export const CANDIDATES: ValuationName[] = ["V2h", "V2hn", "V2l"];
 const SKILL = new Set<FantasyPosition>(["QB", "RB", "WR", "TE"]);
 /** The live verdict thresholds (gradeTrade's defaults), per week. */
 const ACCEPT_AT = 1.5;
@@ -59,8 +65,13 @@ export interface RosterStudyOptions {
   handcuffShare?: number;
   /** Fit the healthy-player hazard and the handcuff share on the training seasons (default true; false = V0-only fits). */
   hazard?: boolean;
-  /** G3's bias clause: "pooled" (A-ii) or "per-season" (the re-registered follow-up). */
-  biasRule?: "pooled" | "per-season";
+  /** G3's bias clause: "pooled" (A-ii), "per-season" (the re-registered follow-up) or "none" (the depth study: level reported, G2 is the guard). */
+  biasRule?: "pooled" | "per-season" | "none";
+  /** V2's inputs: "ladder" = the hazard table when one is fitted (A-ii's convention), "shipped" = V0's inputs always (the depth study's baseline, v1.3 as wired). */
+  v2Inputs?: "ladder" | "shipped";
+  /** Depth study: judge each of `candidates` (default CANDIDATES) against this valuation instead of walking the ladder. */
+  against?: ValuationName;
+  candidates?: ValuationName[];
   log?: (s: string) => void;
 }
 
@@ -270,6 +281,62 @@ export function atmflTable(base: ValueTable, statusOf: (id: string) => { reporte
   return out;
 }
 
+/**
+ * The depth study's V2l (and the shape V2h takes in the live code): the untagged, non-IR players' later-week P(play)
+ * from `curve`, scaled by the tier as `forecastFor` does (P = curve(k) × healthy / flat, `healthy` being V0's own
+ * later-week P(play) for the player, which is his tier's healthy rate); this week, tagged players, IR, DEF and byes
+ * are V0's. `weekly` follows so the table stays consistent; the simulation reads only `meanIfPlays` and `pPlay`.
+ */
+export function curveTable(base: ValueTable, statusOf: (id: string) => { reported: string; onIr: boolean; position: FantasyPosition }, curve: HazardLike, flat: number): ValueTable {
+  const out: ValueTable = new Map();
+  for (const [id, v] of base) {
+    const st = statusOf(id);
+    const c = curve.byPosition[st.position];
+    if (st.position === "DEF" || st.onIr || st.reported !== "" || !c?.length) {
+      out.set(id, v);
+      continue;
+    }
+    const pPlay = v.pPlay.map((p, i) => (i === 0 || p === 0 ? p : p * ((c[Math.min(i, curve.horizon) - 1] ?? flat) / flat)));
+    out.set(id, { ...v, pPlay, weekly: v.meanIfPlays.map((m, i) => m * pPlay[i]!) });
+  }
+  return out;
+}
+
+/**
+ * The depth study's V2hn: `hazard`'s availability with the pool's level held at `base`'s. Per position and later week,
+ * every player's `meanIfPlays` is multiplied by Σ_pool(base pPlay × mean) / Σ_pool(hazard pPlay × mean), the sums over
+ * `pool` (the W0 pool, forecasts only: no outcome enters). This week (index 0) is untouched, as are the rankings within a
+ * position. A lead back's means (the handcuff block, share 0 here) take the RB factor.
+ */
+export function levelHeldTable(base: ValueTable, hazard: ValueTable, pool: ReadonlyArray<{ id: string; position: FantasyPosition }>): { table: ValueTable; factors: Record<string, number[]> } {
+  const num = new Map<string, number[]>();
+  const den = new Map<string, number[]>();
+  for (const p of pool) {
+    const b = base.get(p.id);
+    const h = hazard.get(p.id);
+    if (!b || !h) continue;
+    const n = num.get(p.position) ?? Array.from({ length: b.pPlay.length }, () => 0);
+    const d = den.get(p.position) ?? Array.from({ length: b.pPlay.length }, () => 0);
+    for (let i = 1; i < b.pPlay.length; i++) {
+      n[i]! += b.pPlay[i]! * b.meanIfPlays[i]!;
+      d[i]! += h.pPlay[i]! * h.meanIfPlays[i]!;
+    }
+    num.set(p.position, n);
+    den.set(p.position, d);
+  }
+  const factors: Record<string, number[]> = {};
+  for (const [pos, n] of num) factors[pos] = n.map((x, i) => (i === 0 || !(den.get(pos)![i]! > 0) ? 1 : x / den.get(pos)![i]!));
+  const positionOf = new Map(pool.map((p) => [p.id, p.position]));
+  const scale = (means: readonly number[], f: number[] | undefined) => means.map((m, i) => m * (f?.[i] ?? 1));
+  const table: ValueTable = new Map();
+  for (const [id, v] of hazard) {
+    const f = factors[positionOf.get(id) ?? v.position];
+    const meanIfPlays = scale(v.meanIfPlays, f);
+    table.set(id, { ...v, meanIfPlays, weekly: meanIfPlays.map((m, i) => m * v.pPlay[i]!), ...(v.lead ? { lead: { ...v.lead, meanIfPlays: scale(v.lead.meanIfPlays, factors.RB) } } : {}) });
+  }
+  return { table, factors };
+}
+
 /** The `TradePlayer` rows `seasonValue` grades: the live shape, from a valuation's table. */
 function tradePlayers(table: ValueTable, roster: readonly ImportedPlayer[], weeks: number): TradePlayer[] {
   return roster.map((p) => {
@@ -292,8 +359,16 @@ export interface SwapSample {
   pred: Partial<Record<ValuationName, number>>; realized: number;
 }
 export interface MarginalSample { season: number; W0: number; deal: number; team: number; players: Array<{ id: string; position: FantasyPosition; pred: Partial<Record<ValuationName, number>>; realized: number }> }
-export interface DepthSample { season: number; W0: number; deal: number; team: number; pred: Partial<Record<ValuationName, number>>; realized: number }
-export interface M6Sample { season: number; W0: number; deal: number; weeks: number; d200: number; d500: number; d1000: number; se200: number }
+export interface DepthSample {
+  season: number; W0: number; deal: number; team: number; pred: Partial<Record<ValuationName, number>>; realized: number;
+  /**
+   * D1 (the depth study): the realized depth value split by week into weeks where a W0 starter missed a game his team
+   * played (absence), weeks where one was on a bye and none was absent (bye), and weeks where every W0 starter played
+   * (forecast: the weekly rule preferred a bench player on forecast alone); `absenceWeeks` counts the first kind.
+   */
+  realizedBy?: { absence: number; bye: number; forecast: number; absenceWeeks: number; weeks: number };
+}
+export interface M6Sample { season: number; W0: number; deal: number; weeks: number; d200: number; d500: number; d1000: number; se200: number; valuation?: ValuationName }
 
 export interface BlockResult {
   season: number;
@@ -342,8 +417,14 @@ export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit,
   tables.set("V0", rosV0.players);
   let hazardTable: ValueTable | undefined;
   if (hazard) {
+    // The live planner (v1.4) keeps the hazard out of the expectation and puts it in `simPPlay`; the study's V1 is
+    // the hazard *as* the expectation, so the table is rebuilt with pPlay = simPPlay and weekly = mean × pPlay.
     const inputV1 = planInputAt(data, season, W0, fit, asRosters(poolRoster));
-    hazardTable = restOfSeason(inputV1).players;
+    hazardTable = new Map([...restOfSeason(inputV1).players].map(([id, v]) => {
+      const pPlay = v.simPPlay ?? v.pPlay;
+      const weekly = v.meanIfPlays.map((m, i) => m * pPlay[i]!);
+      return [id, { ...v, pPlay, simPPlay: pPlay, weekly, total: weekly.reduce((a, b) => a + b, 0) }];
+    }));
   } else if (wants.has("V1") || wants.has("V3")) {
     notes.push("V1 and V3 skipped: the fit carries no persistence.hazard block (run the A-i study and pnpm model:fit first).");
     wants.delete("V1");
@@ -352,10 +433,46 @@ export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit,
   if (hazardTable) tables.set("V1", hazardTable);
   const seedKey = `${season}|${fit.version}`;
   const cache = uniformCache();
+  const shippedV2 = opts.v2Inputs === "shipped";
   if (wants.has("V2")) {
-    tables.set("V2", hazardTable ?? rosV0.players);
+    tables.set("V2", shippedV2 ? rosV0.players : (hazardTable ?? rosV0.players));
     if (!hazardTable) notes.push("V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level.");
+    else if (shippedV2) notes.push("V2 ran on V0's inputs (--v2 shipped): the simulation as wired live (v1.3), not V1's level.");
     simOf.set("V2", { valuation: "simulated", draws: opts.draws, seedKey, firstWeek: W0, cache });
+  }
+  // The depth study's candidates: the same draws (seedKey) as V2, different P(play) for the untagged in later weeks.
+  const needHazard = (["V2h", "V2hn"] as ValuationName[]).filter((v) => wants.has(v));
+  if (needHazard.length && !hazardTable) {
+    notes.push(`${needHazard.join(", ")} skipped: the fit carries no persistence.hazard block.`);
+    for (const v of needHazard) wants.delete(v);
+  }
+  if (wants.has("V2h") && hazardTable) {
+    tables.set("V2h", hazardTable);
+    simOf.set("V2h", { valuation: "simulated", draws: opts.draws, seedKey, firstWeek: W0, cache });
+  }
+  if (wants.has("V2hn") && hazardTable) {
+    const held = levelHeldTable(rosV0.players, hazardTable, poolRoster);
+    tables.set("V2hn", held.table);
+    simOf.set("V2hn", { valuation: "simulated", draws: opts.draws, seedKey, firstWeek: W0, cache });
+    const f = Object.entries(held.factors).map(([pos, xs]) => `${pos} ${xs.slice(1).map((x) => x.toFixed(3)).join("/")}`).join("; ");
+    notes.push(`${season} w${W0} V2hn level factors by position and later week: ${f}`);
+  }
+  let statusAtW0: Map<string, { reported: string; onIr: boolean; position: FantasyPosition }> | undefined;
+  const statusMap = () => {
+    if (!statusAtW0) {
+      const fc = makeForecaster(inputV0);
+      statusAtW0 = new Map(poolRoster.map((p) => [p.id, { reported: fc.forecastOne(p).status as string, onIr: IR_STATUS.test(p.status ?? ""), position: p.position }]));
+    }
+    return statusAtW0;
+  };
+  if (wants.has("V2l")) {
+    const prev = data.seasons.get(season - 1);
+    if (!prev) notes.push(`V2l skipped: no season ${season - 1} loaded for the last-season curve.`);
+    else {
+      const st = statusMap();
+      tables.set("V2l", curveTable(rosV0.players, (id) => st.get(id) ?? { reported: "", onIr: false, position: "WR" }, lastSeasonCurve(prev), fitV0.playRates.start[""]!));
+      simOf.set("V2l", { valuation: "simulated", draws: opts.draws, seedKey, firstWeek: W0, cache });
+    }
   }
   if (wants.has("V3") && hazardTable) {
     tables.set("V3", hazardTable);
@@ -364,8 +481,7 @@ export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit,
   if (wants.has("A0")) {
     const prev = data.seasons.get(season - 1);
     const curve = prev ? lastSeasonCurve(prev) : { horizon: LAST_WEEK, byPosition: {} };
-    const fc = makeForecaster(inputV0);
-    const st = new Map(poolRoster.map((p) => [p.id, { reported: fc.forecastOne(p).status as string, onIr: IR_STATUS.test(p.status ?? ""), position: p.position }]));
+    const st = statusMap();
     tables.set("A0", atmflTable(rosV0.players, (id) => st.get(id) ?? { reported: "", onIr: false, position: "WR" }, curve, weeks));
     simOf.set("A0", { valuation: "simulated", draws: 200, seedKey: `${seedKey}|A0`, firstWeek: W0, cache, handcuffShare: 0.3 });
   }
@@ -387,23 +503,33 @@ export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit,
     expectedAt.set(w, exp);
     actualAt.set(w, act);
   }
-  const tCache = new Map<string, { T: number; hindsight: number }>();
-  const realized = (roster: readonly ImportedPlayer[]): { T: number; hindsight: number } => {
+  const tCache = new Map<string, { T: number; hindsight: number; weekly: number[] }>();
+  const realized = (roster: readonly ImportedPlayer[]): { T: number; hindsight: number; weekly: number[] } => {
     const key = roster.map((p) => p.id).sort().join(",");
     const hit = tCache.get(key);
     if (hit) return hit;
     let T = 0;
     let hindsight = 0;
+    const weekly: number[] = [];
     for (const w of weeks) {
       const exp = expectedAt.get(w)!;
       const act = actualAt.get(w)!;
       const chosen = bestLineup(compiled, roster.map((p) => ({ id: p.id, positions: p.positions, value: exp.get(p.id) ?? 0 })));
-      for (const id of chosen.starters) T += act.get(id) ?? 0;
+      let tw = 0;
+      for (const id of chosen.starters) tw += act.get(id) ?? 0;
+      T += tw;
+      weekly.push(tw);
       hindsight += bestLineup(compiled, roster.map((p) => ({ id: p.id, positions: p.positions, value: act.get(p.id) ?? 0 }))).total;
     }
-    const out = { T, hindsight };
+    const out = { T, hindsight, weekly };
     tCache.set(key, out);
     return out;
+  };
+  // D1: did a W0 starter miss a game his team played in week w (absence), or sit on a bye?
+  const playedAt = (p: ImportedPlayer, w: number): "played" | "absent" | "bye" => {
+    if (s.byWeek.get(w)?.get(p.id)?.played) return "played";
+    const team = p.team ?? teamAt(s, data.seasons.get(season - 1), p.id, w);
+    return team && s.teamGames.has(`${season}|${w}|${team}`) ? "absent" : "bye";
   };
   const vCache = new Map<string, number>();
   const value = (v: ValuationName, roster: readonly ImportedPlayer[]): number => {
@@ -431,6 +557,8 @@ export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit,
   const m6: M6Sample[] = [];
   const m6Deals = opts.m6Deals ?? 2;
   const simForM6 = valuations.find((v) => v === "V2" || v === "V3");
+  // M6 runs on the candidates when the study names them (the hazard adds variance to more players), else on V2 / V3 as in A-ii.
+  const m6On: ValuationName[] = opts.candidates?.length ? valuations.filter((v) => opts.candidates!.includes(v) && simOf.has(v)) : simForM6 ? [simForM6] : [];
   for (let d = 0; d < opts.deals; d++) {
     const league = dealLeague(`${season}|${W0}|${d}`, pool, statusOf);
     const rand = rng(`${season}|${W0}|${d}|decisions`);
@@ -465,7 +593,7 @@ export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit,
       const rb2 = hasLead(pa.id) || hasLead(pb.id);
       swaps.push({ season, W0, deal: d, kind, side: "A", rb2, pred: diff(predAll(A2), base[a]!.pred, W), realized: (realized(A2).T - base[a]!.T) / W });
       swaps.push({ season, W0, deal: d, kind, side: "B", rb2, pred: diff(predAll(B2), base[b]!.pred, W), realized: (realized(B2).T - base[b]!.T) / W });
-      if (d < m6Deals && simForM6) m6Pairs.push([A, A2]);
+      if (d < m6Deals && m6On.length) m6Pairs.push([A, A2]);
     }
     if (got.depth < want.depth || got.starter < want.starter) notes.push(`${season} w${W0} deal ${d}: only ${got.depth} depth and ${got.starter} starter swaps found.`);
 
@@ -504,21 +632,33 @@ export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit,
       });
       marginals.push({ season, W0, deal: d, team: i, players });
       const core = r.filter((p) => base[i]!.starters.has(p.id));
-      depth.push({ season, W0, deal: d, team: i, pred: diff(base[i]!.pred, predAll(core)), realized: base[i]!.T - realized(core).T });
+      const full = realized(r);
+      const coreR = realized(core);
+      const by = { absence: 0, bye: 0, forecast: 0, absenceWeeks: 0, weeks: weeks.length };
+      weeks.forEach((w, k) => {
+        const dw = full.weekly[k]! - coreR.weekly[k]!;
+        const states = core.map((p) => playedAt(p, w));
+        if (states.includes("absent")) {
+          by.absence += dw;
+          by.absenceWeeks++;
+        } else if (states.includes("bye")) by.bye += dw;
+        else by.forecast += dw;
+      });
+      depth.push({ season, W0, deal: d, team: i, pred: diff(base[i]!.pred, predAll(core)), realized: full.T - coreR.T, realizedBy: by });
     });
 
     // M6: the draw-count error of a one-for-one delta, on the simulated valuation's inputs.
-    if (simForM6 && m6Pairs.length) {
-      const table = tables.get(simForM6)!;
+    for (const m6v of m6Pairs.length ? m6On : []) {
+      const table = tables.get(m6v)!;
       // The 200- and 500-draw valuations use their own streams (not the first draws of the 1,000-draw reference), so the
       // difference measures the error of an independent valuation at that draw count.
-      const at = (roster: ImportedPlayer[], draws: number) => rosterValue(rs, tradePlayers(table, roster, W).map((p) => ({ id: p.id, positions: p.positions, status: p.status, meanIfPlays: p.sim!.meanIfPlays, pPlay: p.sim!.pPlay, lead: p.sim!.lead })), { weeks, draws, seedKey: draws === 1000 ? seedKey : `${seedKey}|m6-${draws}`, cache: draws === 1000 ? cache : undefined, handcuffShare: simOf.get(simForM6)?.handcuffShare });
+      const at = (roster: ImportedPlayer[], draws: number) => rosterValue(rs, tradePlayers(table, roster, W).map((p) => ({ id: p.id, positions: p.positions, status: p.status, meanIfPlays: p.sim!.meanIfPlays, pPlay: p.sim!.pPlay, lead: p.sim!.lead })), { weeks, draws, seedKey: draws === 1000 ? seedKey : `${seedKey}|m6-${draws}`, cache: draws === 1000 ? cache : undefined, handcuffShare: simOf.get(m6v)?.handcuffShare });
       for (const [A, A2] of m6Pairs) {
         const v = (draws: number) => ({ a: at(A, draws), b: at(A2, draws) });
         const r200 = v(200);
         const r500 = v(500);
         const r1000 = v(1000);
-        m6.push({ season, W0, deal: d, weeks: W, d200: (r200.b.total - r200.a.total) / W, d500: (r500.b.total - r500.a.total) / W, d1000: (r1000.b.total - r1000.a.total) / W, se200: Math.sqrt(r200.a.se ** 2 + r200.b.se ** 2) / W });
+        m6.push({ season, W0, deal: d, weeks: W, d200: (r200.b.total - r200.a.total) / W, d500: (r500.b.total - r500.a.total) / W, d1000: (r1000.b.total - r1000.a.total) / W, se200: Math.sqrt(r200.a.se ** 2 + r200.b.se ** 2) / W, ...(opts.candidates?.length ? { valuation: m6v } : {}) });
       }
     }
     log(`  ${season} w${W0} deal ${d}: ${swaps.filter((x) => x.deal === d).length / 2} swaps, ${(Date.now() - t0) / 1000}s`);
@@ -550,11 +690,18 @@ export interface ValuationMetrics {
   M5: DepthMetric;
 }
 
+/** D1 (the depth study): where the realized depth value came from, as shares of its sum. */
+export interface DepthSplitMetric { n: number; meanRealized: number; absence: number; bye: number; forecast: number; absenceWeekShare: number }
+
 export interface MetricSet {
   valuations: Partial<Record<ValuationName, ValuationMetrics>>;
   /** M3: candidate vs previous step, keyed "V1|V0", "V2|V1", "V3|V2", "V2|V0", "A0|V0". */
   M3: Record<string, PayoffMetric>;
+  /** M6 on the ladder's simulated valuation (A-ii), or on the first candidate when the samples are tagged. */
   M6?: M6Metric;
+  /** M6 per candidate (the depth study). */
+  M6by?: Partial<Record<ValuationName, M6Metric>>;
+  M7?: DepthSplitMetric;
 }
 
 function mean(xs: number[]): number {
@@ -645,15 +792,26 @@ export function computeMetrics(blocks: BlockResult[], valuations: ValuationName[
     }
   }
   const m6 = blocks.flatMap((b) => b.m6);
+  const m6Metric = (rows: M6Sample[]): M6Metric => ({
+    n: rows.length,
+    within025At200: mean(rows.map((x) => (Math.abs(x.d200 - x.d1000) <= 0.25 ? 1 : 0))),
+    within025At500: mean(rows.map((x) => (Math.abs(x.d500 - x.d1000) <= 0.25 ? 1 : 0))),
+    meanSe200: mean(rows.map((x) => x.se200)),
+    meanAbs200: mean(rows.map((x) => Math.abs(x.d200 - x.d1000))),
+    meanAbs500: mean(rows.map((x) => Math.abs(x.d500 - x.d1000))),
+  });
   if (m6.length) {
-    out.M6 = {
-      n: m6.length,
-      within025At200: mean(m6.map((x) => (Math.abs(x.d200 - x.d1000) <= 0.25 ? 1 : 0))),
-      within025At500: mean(m6.map((x) => (Math.abs(x.d500 - x.d1000) <= 0.25 ? 1 : 0))),
-      meanSe200: mean(m6.map((x) => x.se200)),
-      meanAbs200: mean(m6.map((x) => Math.abs(x.d200 - x.d1000))),
-      meanAbs500: mean(m6.map((x) => Math.abs(x.d500 - x.d1000))),
-    };
+    const tagged = [...new Set(m6.map((x) => x.valuation).filter((v): v is ValuationName => !!v))];
+    if (tagged.length) {
+      out.M6by = {};
+      for (const v of VALUATIONS) if (tagged.includes(v)) out.M6by[v] = m6Metric(m6.filter((x) => x.valuation === v));
+      out.M6 = out.M6by[VALUATIONS.find((v) => tagged.includes(v))!];
+    } else out.M6 = m6Metric(m6);
+  }
+  const split = depth.filter((x) => x.realizedBy);
+  if (split.length) {
+    const sum = split.reduce((a, x) => ({ r: a.r + x.realized, absence: a.absence + x.realizedBy!.absence, bye: a.bye + x.realizedBy!.bye, forecast: a.forecast + x.realizedBy!.forecast, aw: a.aw + x.realizedBy!.absenceWeeks, w: a.w + x.realizedBy!.weeks }), { r: 0, absence: 0, bye: 0, forecast: 0, aw: 0, w: 0 });
+    out.M7 = { n: split.length, meanRealized: sum.r / split.length, absence: sum.r ? sum.absence / sum.r : NaN, bye: sum.r ? sum.bye / sum.r : NaN, forecast: sum.r ? sum.forecast / sum.r : NaN, absenceWeekShare: sum.w ? sum.aw / sum.w : NaN };
   }
   return out;
 }
@@ -666,7 +824,7 @@ export interface GateStep {
   against: ValuationName;
   G1: { pass: boolean; bySeason: Record<string, [number, number]> };
   G2: { pass: boolean; pooled: number; bySeason: Record<string, number> };
-  G3: { pass: boolean; spearman: [number, number]; bias: [number, number]; biasRule: "pooled" | "per-season"; biasBySeason?: Record<string, [number, number]> };
+  G3: { pass: boolean; spearman: [number, number]; bias: [number, number]; biasRule: "pooled" | "per-season" | "none"; biasBySeason?: Record<string, [number, number]> };
   tie?: { applies: boolean; pass: boolean };
   pass: boolean;
   note?: string;
@@ -677,10 +835,17 @@ export interface GateStep {
  * "per-season" = its |bias| not worse in at least two of the three seasons (re-registered Oct 14, 2026 for the
  * V2-alone follow-up after the pooled clause was seen to reward cancellation between seasons).
  */
-export function evaluateGate(pooled: MetricSet, perSeason: Record<string, MetricSet>, valuations: ValuationName[], biasRule: "pooled" | "per-season" = "pooled"): GateStep[] {
+export interface GateMode {
+  /** Judge each candidate against this valuation, independently (the depth study), instead of walking the ladder. */
+  against: ValuationName;
+  candidates?: ValuationName[];
+}
+
+export function evaluateGate(pooled: MetricSet, perSeason: Record<string, MetricSet>, valuations: ValuationName[], biasRule: "pooled" | "per-season" | "none" = "pooled", mode?: GateMode): GateStep[] {
   const steps: GateStep[] = [];
-  let last: ValuationName | undefined = valuations.includes("V0") ? "V0" : undefined;
-  for (const step of LADDER.slice(1)) {
+  let last: ValuationName | undefined = mode ? mode.against : valuations.includes("V0") ? "V0" : undefined;
+  const order: ValuationName[] = mode ? (mode.candidates ?? CANDIDATES).filter((v) => v !== mode.against) : LADDER.slice(1);
+  for (const step of order) {
     if (!valuations.includes(step) || !last || !pooled.valuations[step] || !pooled.valuations[last]) continue;
     const prev: ValuationName = last;
     const seasons = Object.keys(perSeason);
@@ -712,7 +877,7 @@ export function evaluateGate(pooled: MetricSet, perSeason: Record<string, Metric
       biasBySeason[s] = [a, b];
       if (a <= b) notWorse++;
     }
-    const biasOk = biasRule === "pooled" ? bias[0] <= bias[1] : notWorse >= Math.min(2, seasons.length);
+    const biasOk = biasRule === "none" ? true : biasRule === "pooled" ? bias[0] <= bias[1] : notWorse >= Math.min(2, seasons.length);
     const g3 = sp[0] >= sp[1] - 0.02 && biasOk;
     let pass = g1 && g2 && g3;
     let tie: GateStep["tie"];
@@ -728,13 +893,26 @@ export function evaluateGate(pooled: MetricSet, perSeason: Record<string, Metric
       tie = { applies: wash, pass: wash && positives >= 2 && depthBetter };
       pass = tie.pass && g3;
     }
-    const note = step === "V1" ? "V1 also needs A1 (the hazard's own gate, backtest:availability)." : step === "V3" ? "V3 also needs A10 and the share inside [0.15, 0.45]." : undefined;
+    const note = mode ? undefined : step === "V1" ? "V1 also needs A1 (the hazard's own gate, backtest:availability)." : step === "V3" ? "V3 also needs A10 and the share inside [0.15, 0.45]." : undefined;
     steps.push({ step, against: last, G1: { pass: g1, bySeason: G1by }, G2: { pass: g2, pooled: payoff, bySeason: G2by }, G3: { pass: g3, spearman: sp, bias, biasRule, biasBySeason }, tie, pass, note });
+    if (mode) continue; // every candidate is judged against the same baseline
     if (pass) last = step;
     // Pre-registered: "If V1 fails, nothing ships." The later steps are still reported, but judged as study rows only.
     else if (step === "V1") last = undefined;
   }
   return steps;
+}
+
+/**
+ * The depth study's selection rule, written before the run: among the candidates that pass, the lowest pooled
+ * swap-gain MAE; within 0.01 of each other, the earlier in CANDIDATES (V2h before V2hn before V2l).
+ */
+export function selectCandidate(steps: GateStep[], pooled: MetricSet, order: ValuationName[] = CANDIDATES): ValuationName | undefined {
+  const passed = steps.filter((g) => g.pass && pooled.valuations[g.step]).map((g) => g.step);
+  if (!passed.length) return undefined;
+  const mae = (v: ValuationName) => pooled.valuations[v]!.M2.all.mae;
+  const best = Math.min(...passed.map(mae));
+  return order.find((v) => passed.includes(v) && mae(v) <= best + 0.01) ?? passed[0];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -749,6 +927,8 @@ export interface RosterStudyReport {
   pooled: MetricSet;
   perSeason: Record<string, MetricSet>;
   gate: GateStep[];
+  /** The depth study: the candidate the selection rule picks among those that pass (undefined = none passes). */
+  selected?: ValuationName;
   timing: { seconds: number; oneValuation200Ms?: number };
   notes: string[];
 }
@@ -768,7 +948,7 @@ export function runRosterStudy(data: Loaded, opts: RosterStudyOptions): RosterSt
     const fit = fitForLive(data, train, S - 1, { hazard: opts.hazard ?? true });
     const fittedShare = fit.handcuff?.RB?.share;
     // Each test season's blocks use that season's own fitted share (the caller's value, when given, wins); `opts` is never mutated.
-    const seasonOpts: RosterStudyOptions = { ...opts, handcuffShare: opts.handcuffShare ?? fittedShare };
+    const seasonOpts: RosterStudyOptions = { ...opts, handcuffShare: opts.handcuffShare ?? fittedShare, ...(opts.against ? { candidates: opts.candidates ?? CANDIDATES } : {}) };
     fitVersions[String(S)] = `${fit.version} (train ${train.join(",")}${fittedShare !== undefined ? `, RB handcuff share ${fittedShare.toFixed(3)}` : ""})`;
     if ((fit.persistence as { hazard?: unknown }).hazard) hazardPresent = true;
     log(`season ${S}: fit on ${train.join(",")}${(fit.persistence as { hazard?: unknown }).hazard ? " with hazard" : " (no hazard block)"}`);
@@ -800,7 +980,8 @@ export function runRosterStudy(data: Loaded, opts: RosterStudyOptions): RosterSt
     const mine = blocks.filter((b) => b.season === S);
     if (mine.length) perSeason[String(S)] = computeMetrics(mine, valuations);
   }
-  const gate = evaluateGate(pooled, perSeason, valuations, opts.biasRule ?? "pooled");
+  const mode: GateMode | undefined = opts.against ? { against: opts.against, candidates: opts.candidates ?? CANDIDATES } : undefined;
+  const gate = evaluateGate(pooled, perSeason, valuations, opts.biasRule ?? "pooled", mode);
   for (const b of blocks) notes.push(...b.notes.filter((n) => !notes.includes(n)));
   const { log: _l, ...options } = opts;
   return {
@@ -812,6 +993,7 @@ export function runRosterStudy(data: Loaded, opts: RosterStudyOptions): RosterSt
     pooled,
     perSeason,
     gate,
+    ...(mode ? { selected: selectCandidate(gate, pooled, mode.candidates) } : {}),
     timing: { seconds: (Date.now() - t0) / 1000, oneValuation200Ms },
     notes,
     raw: blocks,
@@ -840,11 +1022,14 @@ export function describeRosterStudy(r: RosterStudyReport): string {
       lines.push(`${v.padEnd(10)} ${f2(x.M1.bias, 3, 8)} ${f2(x.M1.slope, 2)} | ${f2(x.M2.all.mae)} ${f2(x.M2.depth.mae)} ${f2(x.M2.starter.mae)} ${f2(x.M2["two-for-one"].mae)} ${f2(x.M2.rb2.mae)} | ${f2(x.M2.all.signAgreement, 2, 5)} ${f2(x.M2.all.spearman, 2, 5)} | ${f2(x.M4.spearman, 3)} ${f2(x.M4.dropRegret)} | ${f2(x.M5.mae)} ${f2(x.M5.ratio, 2)}`);
     }
     for (const [k, p] of Object.entries(m.M3)) lines.push(`  M3 ${k.padEnd(6)} payoff ${f2(p.payoff)} (accept side ${f2(p.acceptSide)}, reject side ${f2(p.rejectSide)}; ${p.discordant} discordant of ${p.n})`);
-    if (m.M6) lines.push(`  M6 within 0.25/wk of 1,000 draws: 200 → ${(100 * m.M6.within025At200).toFixed(0)}%, 500 → ${(100 * m.M6.within025At500).toFixed(0)}% (mean |Δ| ${f2(m.M6.meanAbs200, 3)} / ${f2(m.M6.meanAbs500, 3)}, mean SE at 200 ${f2(m.M6.meanSe200, 3)}; n=${m.M6.n})`);
+    const m6Line = (x: M6Metric, who: string) => `  M6${who} within 0.25/wk of 1,000 draws: 200 → ${(100 * x.within025At200).toFixed(0)}%, 500 → ${(100 * x.within025At500).toFixed(0)}% (mean |Δ| ${f2(x.meanAbs200, 3)} / ${f2(x.meanAbs500, 3)}, mean SE at 200 ${f2(x.meanSe200, 3)}; n=${x.n})`;
+    if (m.M6by) for (const [v, x] of Object.entries(m.M6by)) lines.push(m6Line(x!, ` ${v}`));
+    else if (m.M6) lines.push(m6Line(m.M6, ""));
+    if (m.M7) lines.push(`  D1 realized depth ${f2(m.M7.meanRealized, 1)} per roster: ${(100 * m.M7.absence).toFixed(0)}% in weeks with a W0 starter absent (${(100 * m.M7.absenceWeekShare).toFixed(0)}% of roster-weeks), ${(100 * m.M7.bye).toFixed(0)}% bye weeks, ${(100 * m.M7.forecast).toFixed(0)}% on forecast alone`);
   }
   if (r.timing.oneValuation200Ms !== undefined) lines.push(`\nOne 15-player valuation at 200 draws: ${r.timing.oneValuation200Ms.toFixed(1)} ms`);
   lines.push("");
-  lines.push("Gate (each step against the last that passed):");
+  lines.push(r.options.against ? `Gate (each candidate against ${r.options.against}; level clause: ${r.options.biasRule ?? "pooled"}):` : "Gate (each step against the last that passed):");
   lines.push(`${"step".padEnd(8)} ${"G1 swap MAE per season".padEnd(40)} ${"G2 payoff pooled/seasons".padEnd(34)} ${"G3 rho / |bias|".padEnd(30)} result`);
   for (const g of r.gate) {
     const g1 = Object.entries(g.G1.bySeason).map(([s, [a, b]]) => `${s}: ${f2(a, 2, 5)} vs ${f2(b, 2, 5)}`).join(", ");
@@ -853,6 +1038,7 @@ export function describeRosterStudy(r: RosterStudyReport): string {
     lines.push(`${`${g.step}>${g.against}`.padEnd(8)} ${(g1 + (g.G1.pass ? " ok" : " FAIL")).padEnd(40)} ${(g2 + (g.G2.pass ? " ok" : " FAIL")).padEnd(34)} ${(g3 + (g.G3.pass ? " ok" : " FAIL")).padEnd(30)} ${g.pass ? "SHIPS" : "does not ship"}${g.tie?.applies ? ` (tie rule ${g.tie.pass ? "passed" : "failed"})` : ""}${g.note ? ` — ${g.note}` : ""}`);
   }
   if (!r.gate.length) lines.push("  (no ladder step could be judged: V0 and at least one of V1-V3 are needed)");
+  if (r.options.against) lines.push(`Selected: ${r.selected ?? "none (no candidate passes; v1.3 stays)"}`);
   for (const n of r.notes) lines.push(`Note: ${n}`);
   return lines.join("\n");
 }

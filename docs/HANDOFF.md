@@ -4,6 +4,79 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2p — Wednesday Oct 14, 2026 — PR #1 merged; depth study run; decision layer v1.4 (hazard inside the simulation); Week 7 go-live prepared
+- Kyle: "merge 1 then start the study", then "model a" (the bench-depth item). PR #1 merged into `main` (merge commit
+  `88b80c7`); this session's branch `claude/youthful-archimedes-6jjffu` was reset onto it. **PR #2 opened at the end of
+  the session with everything below; Kyle's PC clone needs it merged before the Week 7 go-live (the Approve-mode alert fix
+  is in it).**
+- Data: `data/raw` rebuilt in the container (nflverse 2020-2025 stats / team stats / injuries / weekly rosters, `games.csv`,
+  DynastyProcess `db_fpecr.parquet` → `fp_ecr_weekly_2019_2024.csv` + `_2025.csv` + `_2026.csv` with pyarrow, `fp_latest_weekly.csv`).
+  **`pnpm backtest` no longer reproduces `docs/backtest/latest.json` byte for byte** on this vintage (406 fields move; a
+  few revised rows upstream since Oct 11; QB bias +0.87 vs +0.96, every RMSE within 0.02). Recorded in the study's
+  pre-registration; the committed fixture was not refit. When the next model item ships, refit and re-run `pnpm backtest`
+  on one vintage and commit both.
+- **Depth study pre-registered** (`docs/MODEL.md` → A → "Depth study, pre-registered (Oct 14, 2026, before the run)",
+  commit `35fc57e`, before any number): the shipped simulation prices depth at two thirds of realized because its
+  availability inputs are V0's flat 0.993. Candidates, each against the shipped V2 on V0's inputs: **V2h** (the A-i hazard
+  in the simulation's P(play) only), **V2hn** (V2h with the pool's level held at V0's per position and week: separates the
+  hazard's redistribution from its level drop), **V2l** (the last training season's raw curve, ATMFL's design). Gate G1
+  (swap MAE lower every season), G2 (payoff ≥ 0 pooled, negative in ≤ 1 season), G3 (ρ ≥ V2's − 0.02); **the level
+  clause is dropped from the gate and reported** (reason written before the run: the level is set by the forecast's
+  calibration, G2 measures the consequence; with the re-registered clause V2h would be dead on arrival from A-ii's
+  published numbers). Selection: lowest pooled swap MAE, ties within 0.01 to V2h > V2hn > V2l. **Nothing is wired before
+  Kyle sees the result** because the level-clause decision is this session's, not his.
+- Harness: `CANDIDATES`, `curveTable`, `levelHeldTable`, `evaluateGate(..., mode)` + `selectCandidate`, the D1 split of
+  the realized depth value (absence / bye / forecast weeks), M6 per candidate; flags `--v2 shipped --against V2
+  --candidates --bias-rule none` on `pnpm backtest:roster` and `--against` / `--bias-rule none` on the merge. 3 new tests.
+- **Depth study result (`docs/backtest/roster-value-depth.json`; MODEL.md → "Results and decision of the depth study"):
+  nothing ships, by the rule.** The hazard inside the simulation closes the depth gap (depth priced at 0.87-0.99 of
+  realized vs 0.66-0.72) and lowers swap error in every season (V2h, V2l), but its verdict payoff against V2 is
+  negative in two seasons (−124 / +68 / −39). V2hn (same draws, means scaled up 5-26% to hold the pool's level) has the
+  largest payoff ever seen (+351 / +444 / +406, +1,201 pooled) but is a wash on swap error, fails the tie rule's 20%
+  depth clause (17% in 2024) and trips the level flag in 2025 (+0.154). Finding: G2 (discordant payoff) rewards a
+  higher level as mechanically as it punishes a lower one, so it cannot compare availability models with different
+  levels; and the +1.5 / −2 band is the lever the payoffs point at. D1: 96% of realized depth value is availability
+  (70% absences, 26% byes), 4% forecast drift. Follow-ups for Kyle to choose: level-invariant payoff re-scored from the
+  samples (`-samples.json`, gitignored, in this container's `docs/backtest/`; re-run the three processes, 2 h, if gone),
+  or a threshold study on V2. v1.3 stays live.
+- **Follow-up (Kyle: "do whatever you think is best, keep building"), pre-registered then re-scored from the samples in
+  minutes (`pnpm backtest:roster:rescore`, `docs/backtest/roster-value-depth-rescore.json`): at matched accept / reject
+  rates (the level-invariant payoff M3q) every candidate beats V2 in every season (V2h +36 / +123 / +77, V2l +60 / +107
+  / +96, V2hn +24 / +241 / +126) and V0 loses in every season (−974 pooled: v1.3's gain was real). V2h passes G1, G2q,
+  G3; V2l too; selection by preference order → **V2h shipped as decision layer v1.4**: `pnpm model:fit --hazard-only`
+  put the hazard (2020-2025) and the handcuff share into the fixture with every forecast number byte-identical; the
+  planner's `pPlaySim` / `simPPlay` carry it into the simulation inputs only; regression test asserts the expectation
+  path is unchanged with the block present. 428 tests green, 6 skipped page captures. Band finding for Kyle: V2's +1 to +1.5 swaps realize
+  +0.5 to +0.8 per week in every season; −2 to −1.5 realize −1.4 to −1.7; calibration slope 0.8. The band (+1.5 / −2)
+  is unchanged pending his call.
+- **Review of the whole branch (code-review, high) before Kyle's Week 7 go-live; fixed:** (1) alerts were always
+  Done/Skip, so no move could ever reach the executor: `plan-and-alert` now splits alerted moves by the ladder
+  (`apps/worker/src/lib/alerts.ts` `splitByPolicy`): executable types get Approve/Reject and wait in
+  `awaiting_approval`, the rest Done/Skip in `alerted`; rows move before the send (no 409 on a fast tap); a failed
+  send raises an `alert-failed` exception. (2) An approved move from a past week could run against the next week's
+  page: `submitted → expired` is now allowed, `expireOpen` (Tuesday) expires submitted rows too, and `executeSubmitted`
+  expires any submitted row whose week is before `currentWeek` (the executor passes it). (3) The executor's own
+  confirmed moves were counted as manual overrides on the loop's re-import: `importRosters` exempts the players of
+  every confirmed / reported_done / submitted row of the period. (4) `read --market-psv` now labels the snapshot
+  `atmfl-psv`, not `yahoo-page`. (5) `parseMarketPage` reports a missing "Fan Pts" column in `skipped`. (6) `sameSet`
+  tidy. 5 new tests. **Deferred, recorded:** `respondTrade` reads an accepted trade pending league review as "still
+  pending" (YAHOO-CONNECTOR item 5; trades are off the ladder); `finishPlan` values each free agent with its own
+  `restOfSeason` call (28 s for a local Week 6 plan, within Trigger.dev's 300 s; one `extra` call would be faster);
+  `gradeIncomingOffers` builds a trade context per offer. `pnpm yahoo:rehearse` passes in the container with
+  `CHROME_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome` (the repo's Playwright wants a newer headless shell).
+- The run that produced the depth study: `pnpm backtest:roster --train 2020 --test <S> --origins 4,6,8,10 --deals 10
+  --draws 1000 --valuations V0,V2,V2h,V2hn,V2l --v2 shipped --against V2 --bias-rule none --out
+  docs/backtest/roster-value-depth-<S>.json`, one process per season; merge with `pnpm backtest:roster:merge --in
+  <the three> --against V2 --bias-rule none --out docs/backtest/roster-value-depth.json`. Results written; no candidate passed, nothing wired.
+- **Kyle (Oct 14): "set up waivers this week, running by Monday" Oct 19.** Done from the cloud: the ladder is now
+  config (`leagues.json` → `automation`, applied by `pnpm db:seed` through `@fa/db` `applyAutomation`, unknown types or
+  levels refused; `mode` set to `recommend`; lineups and the four pickup types at `recommend`, trades absent = never),
+  2 tests; `docs/RUNBOOK-WEEK7.md` is his day-by-day list (SETUP §1-4, seed, executor login, `read --week 7`, the
+  three page captures, a watched first save, the Sunday loop, the Tuesday waiver alert). The add/drop parsers stay
+  unverified until the captures exist; the executor refuses to act on a page it cannot parse.
+- Next steps after the study: Kyle's machine list unchanged (SETUP §1-4, `login`, `read --week N --market-psv`, page
+  captures); the live studies E and C need nothing; second model candidate: the vacated-volume breakout re-run with 2025.
+
 ## Session 2o — Tuesday Oct 13, 2026 — "use what ATMFL does and make it better": five pre-registered studies, four builds
 - Same branch (`claude/jolly-galileo-igjwmz`, now 23 + 20 commits ahead of `main`; still no PR). Kyle: "can we use what
   they are doing and make it better?" Done as a design panel (three independent designs + three judges for the

@@ -39,7 +39,7 @@ export default async function Trades({ searchParams }: { searchParams: Promise<R
   let gradeError: string | undefined;
   if (give.length || get.length) {
     try {
-      // The snapshot's valuation (v1.3: the seeded availability simulation) so the page grades exactly as the worker did.
+      // The snapshot's valuation (v1.3/v1.4: the seeded availability simulation) so the page grades exactly as the worker did.
       const v = snap.valuation;
       graded = gradeTrade(requireRuleset(snap.ruleset), mine, theirs, { give, get }, { protectedIds, weeksEquivalent: snap.weeksEquivalent, ...(v ? { valuation: v.kind, draws: v.draws, seedKey: v.seedKey, firstWeek: v.firstWeek, weights: snap.weights } : {}) });
     } catch (e) {

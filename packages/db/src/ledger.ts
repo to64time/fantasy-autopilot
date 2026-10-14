@@ -190,7 +190,9 @@ export async function applyDecision(db: Db, input: { actionIds: readonly string[
  * ledger does not carry moves nobody can act on any more.
  */
 export async function expireOpen(db: Db, leagueId: string, period: string, note = "period over"): Promise<string[]> {
-  const open: ActionStatus[] = ["proposed", "alerted", "awaiting_approval"];
+  // `submitted` too: an approved move the executor never ran before its week was graded must not run against a
+  // later week's roster (the executor also expires a submitted row from an earlier week on its own).
+  const open: ActionStatus[] = ["proposed", "alerted", "awaiting_approval", "submitted"];
   const rows = await db.select({ id: actions.id, status: actions.status }).from(actions).where(and(eq(actions.leagueId, leagueId), eq(actions.periodKey, period)));
   const expired: string[] = [];
   for (const r of rows) {

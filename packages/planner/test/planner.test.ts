@@ -243,8 +243,11 @@ describe("trades", () => {
   it("proposes both shapes in one list, the snapshot carries `shape`, and a declined two-for-one is never proposed again", () => {
     // Their tight end is gone and a bench receiver added: one of my tight ends fills the hole (one-for-one), my depth pairs
     // fill it and more (two-for-one), and their top receiver upgrades my lineup either way.
+    // The shapes are mechanics of proposeTrades, tested on the v1.3 valuation (no hazard block): under v1.4 the hazard
+    // makes my two bench players worth more to me, and on this synthetic roster no two-for-one clears the bar.
     const bench = mk("owr4", "DK Metcalf", "WR", "SEA", "BN");
-    const holes = { ...base, now, rosters: new Map([[6, mine], [4, [...theirs.filter((p) => p.id !== "ote"), bench]]]), ecr: [...ecrRows, ecr("40", "DK Metcalf", "WR", "SEA", 25)] };
+    const v13 = { ...base.fit, persistence: { ...base.fit.persistence!, hazard: undefined } };
+    const holes = { ...base, now, fit: v13, rosters: new Map([[6, mine], [4, [...theirs.filter((p) => p.id !== "ote"), bench]]]), ecr: [...ecrRows, ecr("40", "DK Metcalf", "WR", "SEA", 25)] };
     const r = tradeIdeas(holes, { limit: 50 });
     const pairs = r.ideas.filter((i) => i.shape === "2-for-1");
     expect(pairs.length).toBeGreaterThan(0);
