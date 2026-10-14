@@ -542,7 +542,15 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
 
   // Phase 4: valuable players (their drop always needs Kyle's approval) and playoff stashes, on the
   // weighted rest-of-season values (playoff weeks × my chance of playing them).
-  const ros = restOfSeason(input, { playoffs });
+  // The free agents on the rank page are valued in the same call as the rosters (one forecaster, one pass),
+  // not one `restOfSeason` call each: the per-player numbers are identical, the plan is seconds faster.
+  const freeAgentPool: Array<{ id: string; name: string; position: FantasyPosition; team?: string }> = [];
+  for (const [id, r] of ecrById) {
+    if (rostered.has(id) || r.position === "K" || r.position === "DEF") continue;
+    const rec = index.get(id);
+    freeAgentPool.push({ id, name: rec?.name ?? r.name, position: r.position, team: rec?.team ?? r.team });
+  }
+  const ros = restOfSeason(input, { playoffs, extra: freeAgentPool });
   const playoffWeekSet = new Set(playoffs?.playoffWeeks ?? []);
   // Every rest-of-season row read for a value, rostered or free agent, so the stash simulation finds its inputs here.
   const rosRows = new Map<string, RestOfSeasonPlayer>(ros.players);
@@ -563,13 +571,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   const starterIds = new Set(myStarters.map((a) => a.playerId));
   const recentRank = recentBestRank(input, index);
   const myValued: ValuedRosterPlayer[] = mine.map((p) => ({ id: p.id, name: p.name, position: p.position, ...rosValue(p), starter: starterIds.has(p.id), protected: protectedIds.has(p.id), ...(recentRank.get(p.id) ? { recentRank: recentRank.get(p.id) } : {}) }));
-  const freeAgents: ValuedRosterPlayer[] = [];
-  for (const [id, r] of ecrById) {
-    if (rostered.has(id) || r.position === "K" || r.position === "DEF") continue;
-    const rec = index.get(id);
-    const p = { id, name: rec?.name ?? r.name, position: r.position, team: rec?.team ?? r.team };
-    freeAgents.push({ id, name: p.name, position: p.position, ...rosValue(p), starter: false, protected: false });
-  }
+  const freeAgents: ValuedRosterPlayer[] = freeAgentPool.map((p) => ({ id: p.id, name: p.name, position: p.position, ...rosValue(p), starter: false, protected: false }));
   const replacement = new Map<FantasyPosition, { name: string; value: number }>();
   for (const fa of freeAgents) if ((replacement.get(fa.position)?.value ?? -1) < fa.value) replacement.set(fa.position, { name: fa.name, value: fa.value });
   const valuable = valuablePlayers(myValued, replacement, { margin: input.preferences?.valuableMargin });

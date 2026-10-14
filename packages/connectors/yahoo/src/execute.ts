@@ -215,7 +215,7 @@ async function runTrade(db: Db, browser: YahooBrowser, input: ExecuteInput, a: A
   if (result.outcome === "confirmed") {
     const note = result.what === "proposed"
       ? `proposal to team ${sides.team} sent (give ${sides.give.join(", ")}; get ${sides.get.join(", ")}); the re-read lists it as pending`
-      : `offer from team ${sides.team} ${result.what}${result.rosterChanged ? "; the re-read already shows the new players" : "; the re-read no longer lists it (a league review period may follow)"}`;
+      : `offer from team ${sides.team} ${result.what}${result.rosterChanged ? "; the re-read already shows the new players" : result.note ? `; ${result.note}` : "; the re-read no longer lists it (a league review period may follow)"}`;
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
     if (r.ok) return { outcome: "confirmed", note };
     return { outcome: "skipped", note: `Yahoo shows the trade answer, but the ledger row was no longer submitted (${r.reason})` };

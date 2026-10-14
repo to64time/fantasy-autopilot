@@ -120,7 +120,7 @@ export interface RespondInput extends TradeReadInput, TradeSides {
 }
 
 export type TradeResult =
-  | { outcome: "confirmed"; posted: boolean; url: string; verifiedAt: Date; what: "accepted" | "rejected" | "proposed"; rosterChanged: boolean }
+  | { outcome: "confirmed"; posted: boolean; url: string; verifiedAt: Date; what: "accepted" | "rejected" | "proposed"; rosterChanged: boolean; note?: string }
   | { outcome: "failed"; posted: boolean; url: string; reason: string; detail?: unknown };
 
 function fail(url: string, posted: boolean, reason: string, detail?: unknown): TradeResult {
@@ -201,9 +201,16 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
   const afterRows = parseTeamPage(check.html).rows;
   const afterRoster = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: afterRows, ruleset: input.ruleset, index: input.index });
   const after = offersFromTeamPage(check.html, { ref: input.ref, index: input.index, rows: afterRows, mine: afterRoster.players });
-  if (matchOffer(after.offers, input)) return fail(url, true, "the offer is still pending after the post", { pending: after.offers.length });
+  // Still pending = the same offer is listed with a review link, as it was before the post (the post was refused
+  // without one). A matching block with no review link is the answered trade: Yahoo lists an accepted trade under
+  // league review / approval with the same players until it processes, and nothing on it can be answered again.
+  const still = matchOffer(after.offers, input);
+  if (still?.reviewUrl) return fail(url, true, "the offer is still pending after the post", { pending: after.offers.length });
   const rosterChanged = input.get.length > 0 && input.get.every((id) => afterRoster.players.some((p) => p.id === id));
-  return { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, what: input.decision === "accept" ? "accepted" : "rejected", rosterChanged };
+  const what = input.decision === "accept" ? "accepted" : "rejected";
+  return still
+    ? { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, what, rosterChanged, note: `the trade is still listed without a review link (${what}, awaiting Yahoo's league review or processing); the roster change shows in the next import` }
+    : { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, what, rosterChanged };
 }
 
 export interface ProposeInput extends TradeReadInput, TradeSides {

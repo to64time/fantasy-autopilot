@@ -4,6 +4,24 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2q — Wednesday Oct 14, 2026 — the two deferred review items, from the cloud
+- Branch `claude/exciting-lovelace-sytlp1` from `main` at `d2e5c18` (PR #2 merged). Kyle opened the session with the
+  2p summary; his three decisions (verdict band, ladder rule for Week 7, approval level after a clean week) are still
+  open, so this session took the cloud items that need none of them.
+- **Planner speed**: `finishPlan` valued each free agent with its own `restOfSeason` call (28 s on a local Week 6
+  plan). The free-agent pool is now valued in the same call as the rosters (`extra`), the per-player fallback stays
+  for anything not on the rank page. `gradeIncomingOffers` builds one trade context for every offer (`gradeOffer`
+  takes an optional context). Proof: the full plan, the rest-of-season numbers and two graded offers from the
+  regression input are byte-identical before and after; the regression test still passes.
+- **`respondTrade` after an accept** (YAHOO-CONNECTOR item 5): a still-matching block on the re-read fails the row only
+  when it carries a review link; a match without one is the answered trade awaiting league review, `confirmed` with a
+  note that the executor writes into the ledger row. Synthetic markup only; the real capture decides whether the rule
+  holds. 1 new test. 433 tests green, 6 skipped page captures.
+- Next: Kyle's machine list in `docs/RUNBOOK-WEEK7.md` unchanged. Cloud, when wanted: a pre-registered threshold study if
+  he leans to changing the band; the vacated-volume breakout re-run with 2025 (needs `data/raw` rebuilt, ~2 h).
+
+---
+
 ## Session 2p — Wednesday Oct 14, 2026 — PR #1 merged; depth study run; decision layer v1.4 (hazard inside the simulation); Week 7 go-live prepared
 - Kyle: "merge 1 then start the study", then "model a" (the bench-depth item). PR #1 merged into `main` (merge commit
   `88b80c7`); this session's branch `claude/youthful-archimedes-6jjffu` was reset onto it. **PR #2 opened at the end of

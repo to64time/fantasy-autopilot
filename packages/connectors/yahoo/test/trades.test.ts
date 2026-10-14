@@ -123,6 +123,14 @@ describe("respondTrade", () => {
     });
     expect(await respondTrade(browser, { ...base(), ...sides, decision: "accept" })).toMatchObject({ outcome: "confirmed", what: "accepted", rosterChanged: true });
   });
+  it("accepts an offer that Yahoo then lists for league review (same players, no review link): confirmed with a note", async () => {
+    const browser = new RecordedBrowser(pages(), (_u, _b, p) => {
+      p.set(teamUrl, renderTeamPage(team6, index, { tradeOffers: [{ ...offer, noLink: true }] }));
+    });
+    const r = await respondTrade(browser, { ...base(), ...sides, decision: "accept" });
+    expect(r).toMatchObject({ outcome: "confirmed", what: "accepted", rosterChanged: false, note: expect.stringMatching(/league review/) });
+    expect(browser.posts).toHaveLength(1);
+  });
   it("refuses before posting: a protected player given away, no matching offer, no review link, players missing or extra on the review page, no button", async () => {
     const protectedGive = await respondTrade(new RecordedBrowser(pages()), { ...base(), ...sides, decision: "accept", protectedPlayerIds: [myWr.id] });
     expect(protectedGive).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/protected player/) });
