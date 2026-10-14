@@ -4,6 +4,37 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2p — Wednesday Oct 14, 2026 — PR #1 merged; the depth study (availability inside the simulation) pre-registered and running
+- Kyle: "merge 1 then start the study", then "model a" (the bench-depth item). PR #1 merged into `main` (merge commit
+  `88b80c7`); this session's branch `claude/youthful-archimedes-6jjffu` was reset onto it.
+- Data: `data/raw` rebuilt in the container (nflverse 2020-2025 stats / team stats / injuries / weekly rosters, `games.csv`,
+  DynastyProcess `db_fpecr.parquet` → `fp_ecr_weekly_2019_2024.csv` + `_2025.csv` + `_2026.csv` with pyarrow, `fp_latest_weekly.csv`).
+  **`pnpm backtest` no longer reproduces `docs/backtest/latest.json` byte for byte** on this vintage (406 fields move; a
+  few revised rows upstream since Oct 11; QB bias +0.87 vs +0.96, every RMSE within 0.02). Recorded in the study's
+  pre-registration; the committed fixture was not refit. When the next model item ships, refit and re-run `pnpm backtest`
+  on one vintage and commit both.
+- **Depth study pre-registered** (`docs/MODEL.md` → A → "Depth study, pre-registered (Oct 14, 2026, before the run)",
+  commit `35fc57e`, before any number): the shipped simulation prices depth at two thirds of realized because its
+  availability inputs are V0's flat 0.993. Candidates, each against the shipped V2 on V0's inputs: **V2h** (the A-i hazard
+  in the simulation's P(play) only), **V2hn** (V2h with the pool's level held at V0's per position and week: separates the
+  hazard's redistribution from its level drop), **V2l** (the last training season's raw curve, ATMFL's design). Gate G1
+  (swap MAE lower every season), G2 (payoff ≥ 0 pooled, negative in ≤ 1 season), G3 (ρ ≥ V2's − 0.02); **the level
+  clause is dropped from the gate and reported** (reason written before the run: the level is set by the forecast's
+  calibration, G2 measures the consequence; with the re-registered clause V2h would be dead on arrival from A-ii's
+  published numbers). Selection: lowest pooled swap MAE, ties within 0.01 to V2h > V2hn > V2l. **Nothing is wired before
+  Kyle sees the result** because the level-clause decision is this session's, not his.
+- Harness: `CANDIDATES`, `curveTable`, `levelHeldTable`, `evaluateGate(..., mode)` + `selectCandidate`, the D1 split of
+  the realized depth value (absence / bye / forecast weeks), M6 per candidate; flags `--v2 shipped --against V2
+  --candidates --bias-rule none` on `pnpm backtest:roster` and `--against` / `--bias-rule none` on the merge. 3 new tests.
+- Run in progress when this entry was written: `pnpm backtest:roster --train 2020 --test <S> --origins 4,6,8,10 --deals 10
+  --draws 1000 --valuations V0,V2,V2h,V2hn,V2l --v2 shipped --against V2 --bias-rule none --out
+  docs/backtest/roster-value-depth-<S>.json`, one process per season; merge with `pnpm backtest:roster:merge --in
+  <the three> --against V2 --bias-rule none --out docs/backtest/roster-value-depth.json`. Write the results table and the
+  decision under the pre-registration; if a candidate passes, ask Kyle (multiple choice) whether the level-clause
+  decision stands before wiring v1.4 as pre-registered.
+- Next steps after the study: Kyle's machine list unchanged (SETUP §1-4, `login`, `read --week N --market-psv`, page
+  captures); the live studies E and C need nothing; second model candidate: the vacated-volume breakout re-run with 2025.
+
 ## Session 2o — Tuesday Oct 13, 2026 — "use what ATMFL does and make it better": five pre-registered studies, four builds
 - Same branch (`claude/jolly-galileo-igjwmz`, now 23 + 20 commits ahead of `main`; still no PR). Kyle: "can we use what
   they are doing and make it better?" Done as a design panel (three independent designs + three judges for the
