@@ -186,7 +186,7 @@ describe("the Week 5 market view (real pipeline, fixtures/hypeseason/market-view
   });
 });
 
-/** The pre-market algorithm, kept here verbatim as the reference for B4. */
+/** The pre-market algorithm, kept here verbatim as the reference for B4 (plus the `shape` key every idea carries since the two-for-one build, Oct 14 2026). */
 function proposeTradesBefore(mine: readonly TradePlayer[], others: ReadonlyMap<number, readonly TradePlayer[]>, opts: { protectedIds?: readonly string[]; limit?: number; minTheirPerWeek?: number; acceptPerWeek?: number }) {
   const ideas: ReturnType<typeof proposeTrades> = [];
   const minTheirs = opts.minTheirPerWeek ?? 0;
@@ -201,7 +201,7 @@ function proposeTradesBefore(mine: readonly TradePlayer[], others: ReadonlyMap<n
         if (g.positions[0] === t.positions[0] && Math.abs(sum(g.weekly) - sum(t.weekly)) < 1e-9) continue;
         const grade = gradeTrade(rs, mine, theirs, { give: [g.id], get: [t.id] }, opts);
         if (grade.mine.perWeek < acceptAt || grade.theirs.perWeek < minTheirs || grade.issues.length) continue;
-        ideas.push({ team, offer: { give: [g.id], get: [t.id] }, giveNames: [g.name], getNames: [t.name], grade });
+        ideas.push({ team, shape: "1-for-1", offer: { give: [g.id], get: [t.id] }, giveNames: [g.name], getNames: [t.name], grade });
       }
     }
   }
@@ -221,24 +221,25 @@ describe("B4: without a market, proposeTrades is byte-identical to before", () =
     p("oqb2", "QB", 10), p("owr5", "WR", 9), p("orb3", "RB", 4), p("ote2", "TE", 3), p("owr6", "WR", 8), p("orb4", "RB", 2),
   ];
   const others = new Map([[3, theirs], [4, theirs.map((x) => ({ ...x, id: `t4-${x.id}`, name: `t4-${x.name}` }))]]);
-  it("same JSON bytes, no acceptance or tags keys", () => {
+  it("same JSON bytes, no acceptance or tags keys (one-for-one shape only: `shapes: [\"1-for-1\"]` or `maxPairsPerTeam: 0`)", () => {
     for (const opts of [{}, { protectedIds: ["rb1"], limit: 3 }, { minTheirPerWeek: 1, acceptPerWeek: 1 }]) {
-      const now = proposeTrades(rs, mine, others, opts);
+      const now = proposeTrades(rs, mine, others, { ...opts, shapes: ["1-for-1"] });
       expect(now.length).toBeGreaterThan(0);
       expect(JSON.stringify(now)).toBe(JSON.stringify(proposeTradesBefore(mine, others, opts)));
+      expect(JSON.stringify(proposeTrades(rs, mine, others, { ...opts, maxPairsPerTeam: 0 }))).toBe(JSON.stringify(now));
       for (const i of now) {
         expect("acceptance" in i).toBe(false);
         expect("tags" in i).toBe(false);
       }
     }
   });
-  it("with a market: ordered by gain × P(accept), veto-risk ideas dropped, the parity band tagged", () => {
+  it("with a market: ordered by gain × P(accept), veto-risk ideas dropped, the parity band tagged (one-for-one shape)", () => {
     const players = new Map<string, MarketPlayerView>();
     for (const x of [...mine, ...others.get(3)!, ...others.get(4)!]) players.set(x.id, { position: x.positions[0]!, market: x.weekly[0]! * 10, ownValue: x.weekly[0]! * 10 });
     players.set("owr2", { position: "WR", market: 400, ownValue: 140 }); // they would lose > 35% giving owr2 for any of mine
     const market: MarketView = { params: P, players };
-    const ideas = proposeTrades(rs, mine, others, { market, limit: 1000 });
-    const plain = proposeTrades(rs, mine, others, { limit: 1000 });
+    const ideas = proposeTrades(rs, mine, others, { market, limit: 1000, shapes: ["1-for-1"] });
+    const plain = proposeTrades(rs, mine, others, { limit: 1000, shapes: ["1-for-1"] });
     expect(ideas.every((i) => i.acceptance && i.tags)).toBe(true);
     expect(ideas.some((i) => i.offer.get.includes("owr2"))).toBe(false);
     expect(plain.some((i) => i.offer.get.includes("owr2"))).toBe(true);

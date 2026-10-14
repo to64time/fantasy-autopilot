@@ -63,8 +63,8 @@ if (cmd === "grade") {
   const r = tradeIdeas(input, { throughWeek, playoffs, limit: Number(values.limit) });
   if (values.json) console.log(JSON.stringify(r, null, 1));
   else {
-    console.log(`Trade ideas, weeks ${r.weeks[0]}-${r.weeks[r.weeks.length - 1]} (one-for-one, helps me by 1.5+/week, does not hurt them):`);
-    for (const i of r.ideas) console.log(`  team ${i.team}: give ${i.giveNames.join(", ")} for ${i.getNames.join(", ")}  me ${i.grade.mine.perWeek >= 0 ? "+" : ""}${i.grade.mine.perWeek.toFixed(1)}/wk, them ${i.grade.theirs.perWeek >= 0 ? "+" : ""}${i.grade.theirs.perWeek.toFixed(1)}/wk${i.acceptance ? `  market ${i.acceptance.marketGive.toFixed(1)} for ${i.acceptance.marketGet.toFixed(1)}, P(accept) ${(100 * i.acceptance.pAccept).toFixed(0)}%, ev ${i.acceptance.ev.toFixed(2)}${i.tags?.length ? ` [${i.tags.join(", ")}]` : ""}` : ""}`);
+    console.log(`Trade ideas, weeks ${r.weeks[0]}-${r.weeks[r.weeks.length - 1]} (one-for-one and two-for-one, helps me by 1.5+/week, does not hurt them):`);
+    for (const i of r.ideas) console.log(`  team ${i.team}: give ${i.giveNames.join(" + ")} for ${i.getNames.join(" + ")}${i.shape === "2-for-1" ? " (2-for-1)" : ""}  me ${i.grade.mine.perWeek >= 0 ? "+" : ""}${i.grade.mine.perWeek.toFixed(1)}/wk, them ${i.grade.theirs.perWeek >= 0 ? "+" : ""}${i.grade.theirs.perWeek.toFixed(1)}/wk${i.acceptance ? `  market ${i.acceptance.marketGive.toFixed(1)} for ${i.acceptance.marketGet.toFixed(1)}, P(accept) ${(100 * i.acceptance.pAccept).toFixed(0)}%, ev ${i.acceptance.ev.toFixed(2)}${i.tags?.length ? ` [${i.tags.join(", ")}]` : ""}` : ""}`);
     if (!r.ideas.length) console.log("  none clear the bar");
     for (const n of r.notes) console.log(`  ${n}`);
   }

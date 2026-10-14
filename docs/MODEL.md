@@ -1435,3 +1435,21 @@ it Hubbard → Shough (team 11, me +2.8, them +2.6); with it Egbuka → Kyler Mu
 8.6 for 0.0, P(accept) 0.83, buy-low + sell-high), with Hubbard → Burrow and Kyren → Burrow (team 4, P(accept) 0.90-0.93)
 next. `parseMarketPage` stays out of the executor until a sanitized capture of the players list passes a real-page
 test (docs/YAHOO-CONNECTOR.md → "What is still needed" 6).
+
+#### Two-for-one proposals (built Oct 14, 2026)
+Kyle's decision (Oct 14): the planner proposes both shapes, one of mine for one of theirs and two of mine for one of
+theirs (ATMFL's "2-for-1 upgrade"), mixed in one ranking by expected value: my gain per week × P(accept) when a market
+view exists, else my gain + their gain as before. `TradeIdea.shape` says which; `describeIdeas`, the trade-ideas
+snapshot and the Trades page carry it (give names joined by " + "); `shapes: ["1-for-1"]` or `maxPairsPerTeam: 0`
+gives the earlier one-for-one output byte for byte. The pair is valued as-is by `gradeTrade` (my roster one short
+afterwards, no free agent filled in; a starter slot I could no longer fill is still a blocker; the other side's "1 over
+the roster limit" is theirs to solve and is not). Enumeration bound: per other team, their top 12 skill players by
+rest-of-season total are the "get" (`topGets`), my pairs come from the offerable non-K/DEF players outside my own top
+two at the position or worth less than the get (depth for a star), the pairs carrying the most value my lineup does
+not use are tried first (surplus = a player's points minus what my best lineup loses without him), at most `maxPairsPerTeam` (default 150) candidates are graded per team spread evenly over the gets (12 per
+get), and a pair that does no better for either side than one of its halves alone is dropped as a throw-in. The market
+delta of a pair is give1 + give2 − get with the same parity / veto bands; P(accept) keeps its form, although ATMFL's
+four two-for-ones went 0/4 and the prior carries no roster-spot term (the B7 refit candidate). Cost on the Week 5
+12-team fixture (10 weeks, expectation path): the one-for-one search alone is about 33 s (2,400 grades), both shapes
+about 55 s (+1,650 grades); the bound keeps the pairs cheaper than the singles, not under a second, which the
+existing grader's cost per trade does not allow either way.

@@ -4,6 +4,7 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
+import type { TradeIdea } from "@fa/decisions";
 import { describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, localInstant, makeForecaster, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -211,6 +212,41 @@ describe("trades", () => {
       expect(i.grade.mine.perWeek).toBeGreaterThanOrEqual(1.5);
       expect(i.grade.theirs.perWeek).toBeGreaterThanOrEqual(0);
     }
+  });
+  it("proposes both shapes in one list, the snapshot carries `shape`, and a declined two-for-one is never proposed again", () => {
+    // Their tight end is gone and a bench receiver added: one of my tight ends fills the hole (one-for-one), my depth pairs
+    // fill it and more (two-for-one), and their top receiver upgrades my lineup either way.
+    const bench = mk("owr4", "DK Metcalf", "WR", "SEA", "BN");
+    const holes = { ...base, now, rosters: new Map([[6, mine], [4, [...theirs.filter((p) => p.id !== "ote"), bench]]]), ecr: [...ecrRows, ecr("40", "DK Metcalf", "WR", "SEA", 25)] };
+    const r = tradeIdeas(holes, { limit: 50 });
+    const pairs = r.ideas.filter((i) => i.shape === "2-for-1");
+    expect(pairs.length).toBeGreaterThan(0);
+    expect(r.ideas.some((i) => i.shape === "1-for-1")).toBe(true);
+    for (const i of pairs) {
+      expect(i.offer.give).toHaveLength(2);
+      expect(i.giveNames).toHaveLength(2);
+      expect(i.grade.mine.perWeek).toBeGreaterThanOrEqual(1.5);
+      expect(i.grade.theirs.perWeek).toBeGreaterThanOrEqual(0);
+    }
+    const scores = r.ideas.map((i) => i.grade.mine.perWeek + i.grade.theirs.perWeek);
+    expect([...scores].sort((a, b) => b - a)).toEqual(scores);
+    const snap = tradeIdeasSnapshot(holes, { now, limit: 50 });
+    expect(snap.ideas.map((i) => i.shape)).toEqual(r.ideas.map((i) => i.shape));
+    expect(JSON.parse(JSON.stringify(snap)).ideas.every((i: { shape?: string }) => i.shape === "1-for-1" || i.shape === "2-for-1")).toBe(true);
+    const text = describeIdeas(snap, 50);
+    const first = pairs[0]!;
+    expect(text).toContain(`${first.giveNames.join(" + ")} for ${first.getNames.join(" + ")} (2-for-1)`);
+    // Declined by name, in the other order: never proposed again; the other ideas stay.
+    const prefs = { declinedTrades: [{ team: 4, give: [...first.giveNames].reverse(), get: first.getNames, date: "2026-10-14" }] };
+    const again = tradeIdeas({ ...holes, preferences: prefs }, { limit: 50 });
+    const same = (i: TradeIdea) => i.offer.get[0] === first.offer.get[0] && i.offer.give.length === 2 && first.offer.give.every((g) => i.offer.give.includes(g));
+    expect(r.ideas.some(same)).toBe(true);
+    expect(again.ideas.some(same)).toBe(false);
+    expect(again.ideas.length).toBe(r.ideas.length - 1);
+    expect(again.notes.at(-1)).toMatch(/1 trade idea\(s\) left out/);
+    expect(tradeIdeasSnapshot({ ...holes, preferences: prefs }, { now, limit: 50 }).ideas.some(same)).toBe(false);
+    // The halves are different trades: declining the pair leaves a one-for-one of either player alone.
+    expect(matchesNote(prefs.declinedTrades[0]!, { team: 4, give: [first.offer.give[0]!], get: first.offer.get }, (id) => [...mine, ...theirs].find((p) => p.id === id)?.name)).toBe(false);
   });
 });
 
@@ -490,7 +526,7 @@ describe("market view (PlanInput.market)", () => {
     for (const i of withMarket.ideas) {
       expect(i.acceptance!.pAccept).toBeGreaterThan(0);
       expect(i.acceptance!.pAccept).toBeLessThan(1);
-      expect(i.acceptance!.marketGive).toBeCloseTo(withMarket.market!.players[i.offer.give[0]!]!.market, 9);
+      expect(i.acceptance!.marketGive).toBeCloseTo(i.offer.give.reduce((a, id) => a + withMarket.market!.players[id]!.market, 0), 9);
       expect(i.tags).not.toContain("veto-risk");
     }
     for (let k = 1; k < withMarket.ideas.length; k++) expect(withMarket.ideas[k - 1]!.acceptance!.ev).toBeGreaterThanOrEqual(withMarket.ideas[k]!.acceptance!.ev);
