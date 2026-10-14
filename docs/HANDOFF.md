@@ -26,12 +26,21 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - Harness: `CANDIDATES`, `curveTable`, `levelHeldTable`, `evaluateGate(..., mode)` + `selectCandidate`, the D1 split of
   the realized depth value (absence / bye / forecast weeks), M6 per candidate; flags `--v2 shipped --against V2
   --candidates --bias-rule none` on `pnpm backtest:roster` and `--against` / `--bias-rule none` on the merge. 3 new tests.
-- Run in progress when this entry was written: `pnpm backtest:roster --train 2020 --test <S> --origins 4,6,8,10 --deals 10
+- **Depth study result (`docs/backtest/roster-value-depth.json`; MODEL.md → "Results and decision of the depth study"):
+  nothing ships, by the rule.** The hazard inside the simulation closes the depth gap (depth priced at 0.87-0.99 of
+  realized vs 0.66-0.72) and lowers swap error in every season (V2h, V2l), but its verdict payoff against V2 is
+  negative in two seasons (−124 / +68 / −39). V2hn (same draws, means scaled up 5-26% to hold the pool's level) has the
+  largest payoff ever seen (+351 / +444 / +406, +1,201 pooled) but is a wash on swap error, fails the tie rule's 20%
+  depth clause (17% in 2024) and trips the level flag in 2025 (+0.154). Finding: G2 (discordant payoff) rewards a
+  higher level as mechanically as it punishes a lower one, so it cannot compare availability models with different
+  levels; and the +1.5 / −2 band is the lever the payoffs point at. D1: 96% of realized depth value is availability
+  (70% absences, 26% byes), 4% forecast drift. Follow-ups for Kyle to choose: level-invariant payoff re-scored from the
+  samples (`-samples.json`, gitignored, in this container's `docs/backtest/`; re-run the three processes, 2 h, if gone),
+  or a threshold study on V2. v1.3 stays live.
+- The run that produced it: `pnpm backtest:roster --train 2020 --test <S> --origins 4,6,8,10 --deals 10
   --draws 1000 --valuations V0,V2,V2h,V2hn,V2l --v2 shipped --against V2 --bias-rule none --out
   docs/backtest/roster-value-depth-<S>.json`, one process per season; merge with `pnpm backtest:roster:merge --in
-  <the three> --against V2 --bias-rule none --out docs/backtest/roster-value-depth.json`. Write the results table and the
-  decision under the pre-registration; if a candidate passes, ask Kyle (multiple choice) whether the level-clause
-  decision stands before wiring v1.4 as pre-registered.
+  <the three> --against V2 --bias-rule none --out docs/backtest/roster-value-depth.json`. Results written; no candidate passed, nothing wired.
 - **Kyle (Oct 14): "set up waivers this week, running by Monday" Oct 19.** Done from the cloud: the ladder is now
   config (`leagues.json` → `automation`, applied by `pnpm db:seed` through `@fa/db` `applyAutomation`, unknown types or
   levels refused; `mode` set to `recommend`; lineups and the four pickup types at `recommend`, trades absent = never),
