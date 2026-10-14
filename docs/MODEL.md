@@ -1049,6 +1049,21 @@ re-run uses the same seeds, blocks and decision sets (`pnpm backtest:roster --va
 above to the printed precision; what can change is only the gate line. The pooled-|bias| numbers stay in the report
 for the record. If G1-G3 pass under the re-registered clause, the simulation ships as pre-registered in the follow-up
 (200 draws, trades, proposals, the Trades page and stashes; the forecast, the guardrail and `playoffOdds` unchanged).
+#### Result of the re-run under the re-registered clause (Oct 14, 2026; `docs/backtest/roster-value-v2b.json`)
+Every metric reproduces the first follow-up run to the printed precision (same seeds: the pooled and per-season
+tables above are the re-run's). Gate under the re-registered G3: G1 passes in every season (2.64 vs 2.68, 2.94 vs
+3.01, 2.65 vs 2.71), G2 passes (+487 pooled, +25 / +169 / +293 by season), G3 passes (ρ 0.450 vs 0.448; |bias| per
+season 0.029 vs 0.049, 0.003 vs 0.017, 0.106 vs 0.085: not worse in two of three). **The simulation ships as the
+decision layer's v1.3**, exactly as the follow-up pre-registered: `tradeContext` values both sides by the 200-draw
+common-random-number simulation (seed `${leagueId}|${season}|${week}|${fit.version}`), `gradeTrade` and
+`proposeTrades` (screened on the expectation, top 50 simulated) and the playoff stashes use it, the trade-ideas
+snapshot carries the sim inputs and the seed so the Vercel Trades page grades identically with no live data; the
+forecast, this week's lineup, the valuable-player guardrail (per-player sum, Kyle's decision) and `playoffOdds` are
+unchanged; the verdict band stays +1.5 / −2 (Kyle's decision). Recorded for the record: the first follow-up run failed
+the pooled-|bias| clause and nothing was changed until Kyle chose the re-registration; the hazard (A-i) is still not
+in the live forecast (A-ii's V1 step failed), and the depth value under the shipped simulation is two thirds of what
+rosters realize (S4), which is where the next gain lies.
+
 #### Owner injury overrides (built Oct 14, 2026)
 Kyle's answer to the last question above: yes, a hand-kept timeline beats the fitted average when a return date is
 public, so the planner accepts a per-player override (`leagues/leagues.json` → `preferences.injuryOverrides`:
