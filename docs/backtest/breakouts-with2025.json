@@ -1,0 +1,757 @@
+{
+ "thresholds": {
+  "version": "breakouts-v0",
+  "priorWeeks": 3,
+  "minPriorGames": 2,
+  "target": 0.1,
+  "carry": 0.2,
+  "snap": 0.2,
+  "expectedTd": 0.2,
+  "minLooks": 3,
+  "minExpectedTd": 0.4,
+  "minSnapShare": 0.35,
+  "persistenceWeeks": 1,
+  "transfer": 0.3
+ },
+ "trainFrom": 2020,
+ "seasons": [
+  2021,
+  2022,
+  2023,
+  2024,
+  2025
+ ],
+ "weeks": [
+  4,
+  16
+ ],
+ "rankWindow": 10,
+ "samples": 24344,
+ "rules": {
+  "target": {
+   "rule": "target",
+   "alerts": 986,
+   "pairs": 986,
+   "alertedResidual": 0.507887643429242,
+   "controlResidual": 0.42423821265748535,
+   "lift": 0.12601434121534227,
+   "ci90": [
+    -0.019826538883626448,
+    0.266827687291333
+   ],
+   "liftByGame": [
+    0.3067124931700608,
+    0.09078549678557958,
+    -0.061663753493446646
+   ],
+   "firstGameShare": 0.9132853648308389,
+   "hitRate": 0.45334685598377283,
+   "controlHitRate": 0.42526256941061147,
+   "medianRankGain": 0.32,
+   "controlMedianRankGain": 0.05,
+   "perSeason": {
+    "2021": {
+     "alerts": 192,
+     "pairs": 192,
+     "lift": 0.44413805559142666
+    },
+    "2022": {
+     "alerts": 211,
+     "pairs": 211,
+     "lift": 0.03147546407811453
+    },
+    "2023": {
+     "alerts": 180,
+     "pairs": 180,
+     "lift": 0.23639301317191383
+    },
+    "2024": {
+     "alerts": 216,
+     "pairs": 216,
+     "lift": -0.05000453682502434
+    },
+    "2025": {
+     "alerts": 187,
+     "pairs": 187,
+     "lift": 0.003125927420065418
+    }
+   }
+  },
+  "carry": {
+   "rule": "carry",
+   "alerts": 367,
+   "pairs": 367,
+   "alertedResidual": 0.23874425031413668,
+   "controlResidual": 0.32809608394524997,
+   "lift": -0.06248665446627897,
+   "ci90": [
+    -0.35139266539426556,
+    0.22164172956271544
+   ],
+   "liftByGame": [
+    0.006547876548350473,
+    -0.317196124567974,
+    -0.07678429749800977
+   ],
+   "firstGameShare": -0.016900687936791975,
+   "hitRate": 0.41689373297002724,
+   "controlHitRate": 0.42610813103709455,
+   "medianRankGain": -0.99,
+   "controlMedianRankGain": -0.03,
+   "perSeason": {
+    "2021": {
+     "alerts": 99,
+     "pairs": 99,
+     "lift": 0.1449876622094684
+    },
+    "2022": {
+     "alerts": 62,
+     "pairs": 62,
+     "lift": 0.47952172687536665
+    },
+    "2023": {
+     "alerts": 66,
+     "pairs": 66,
+     "lift": -0.2902482862324587
+    },
+    "2024": {
+     "alerts": 74,
+     "pairs": 74,
+     "lift": -0.4566491886774864
+    },
+    "2025": {
+     "alerts": 66,
+     "pairs": 66,
+     "lift": -0.2131560751614882
+    }
+   }
+  },
+  "snap": {
+   "rule": "snap",
+   "alerts": 1119,
+   "pairs": 1117,
+   "alertedResidual": 0.5454527935987545,
+   "controlResidual": 0.4307366698122155,
+   "lift": 0.11388322617524599,
+   "ci90": [
+    -0.02387668449924149,
+    0.2534731746967833
+   ],
+   "liftByGame": [
+    0.255465301073884,
+    -0.023832803287953626,
+    0.0938626252513592
+   ],
+   "firstGameShare": 0.784851394054888,
+   "hitRate": 0.4333034914950761,
+   "controlHitRate": 0.3980675507405273,
+   "medianRankGain": -0.14,
+   "controlMedianRankGain": -0.2,
+   "perSeason": {
+    "2021": {
+     "alerts": 264,
+     "pairs": 262,
+     "lift": 0.1592337067300046
+    },
+    "2022": {
+     "alerts": 232,
+     "pairs": 232,
+     "lift": 0.08371870957941907
+    },
+    "2023": {
+     "alerts": 207,
+     "pairs": 207,
+     "lift": 0.5049011142481368
+    },
+    "2024": {
+     "alerts": 212,
+     "pairs": 212,
+     "lift": -0.09203243820238712
+    },
+    "2025": {
+     "alerts": 204,
+     "pairs": 204,
+     "lift": -0.09283363675683612
+    }
+   }
+  },
+  "expectedTd": {
+   "rule": "expectedTd",
+   "alerts": 972,
+   "pairs": 972,
+   "alertedResidual": 0.24900809573810845,
+   "controlResidual": 0.3915652197892944,
+   "lift": -0.09132135431968691,
+   "ci90": [
+    -0.27476652317469885,
+    0.10085394476985617
+   ],
+   "liftByGame": [
+    -0.07520547829825806,
+    -0.36967691432644484,
+    0.1472287792098309
+   ],
+   "firstGameShare": 0.25266106275496836,
+   "hitRate": 0.4104938271604938,
+   "controlHitRate": 0.42262180542890754,
+   "medianRankGain": 0.02,
+   "controlMedianRankGain": -0.25,
+   "perSeason": {
+    "2021": {
+     "alerts": 204,
+     "pairs": 204,
+     "lift": 0.007071763806744582
+    },
+    "2022": {
+     "alerts": 211,
+     "pairs": 211,
+     "lift": 0.032348627231504355
+    },
+    "2023": {
+     "alerts": 184,
+     "pairs": 184,
+     "lift": -0.3038891404265696
+    },
+    "2024": {
+     "alerts": 191,
+     "pairs": 191,
+     "lift": -0.03292826236107185
+    },
+    "2025": {
+     "alerts": 182,
+     "pairs": 182,
+     "lift": -0.19136075061376578
+    }
+   }
+  },
+  "vacated": {
+   "rule": "vacated",
+   "alerts": 109,
+   "pairs": 109,
+   "alertedResidual": 0.7118528317296966,
+   "controlResidual": 0.2234373331052311,
+   "lift": 0.5111954741285045,
+   "ci90": [
+    -0.008650966880079663,
+    1.0402677764824035
+   ],
+   "liftByGame": [
+    1.5017887880895446,
+    -0.02248811416754075,
+    -0.05765890353600567
+   ],
+   "firstGameShare": 1.0563763807261974,
+   "hitRate": 0.48623853211009177,
+   "controlHitRate": 0.39252421607485305,
+   "medianRankGain": 0.55,
+   "controlMedianRankGain": -0.38,
+   "perSeason": {
+    "2021": {
+     "alerts": 27,
+     "pairs": 27,
+     "lift": 0.8715633745575836
+    },
+    "2022": {
+     "alerts": 19,
+     "pairs": 19,
+     "lift": 1.0982199426718442
+    },
+    "2023": {
+     "alerts": 23,
+     "pairs": 23,
+     "lift": -0.05725465128341969
+    },
+    "2024": {
+     "alerts": 20,
+     "pairs": 20,
+     "lift": 0.255959960436093
+    },
+    "2025": {
+     "alerts": 20,
+     "pairs": 20,
+     "lift": 0.37597872134919885
+    }
+   }
+  },
+  "expectedTd-alone": {
+   "rule": "expectedTd-alone",
+   "alerts": 601,
+   "pairs": 601,
+   "alertedResidual": 0.1523070730942167,
+   "controlResidual": 0.384848145832525,
+   "lift": -0.18220403845338942,
+   "ci90": [
+    -0.4273746667830352,
+    0.06525517652242524
+   ],
+   "liftByGame": [
+    -0.40951486756408706,
+    -0.33298815961137707,
+    0.20363616617191124
+   ],
+   "firstGameShare": 0.7599555608252314,
+   "hitRate": 0.3793677204658902,
+   "controlHitRate": 0.4248304940001786,
+   "medianRankGain": 0.02,
+   "controlMedianRankGain": -0.29,
+   "perSeason": {
+    "2021": {
+     "alerts": 121,
+     "pairs": 121,
+     "lift": -0.05831103542856376
+    },
+    "2022": {
+     "alerts": 125,
+     "pairs": 125,
+     "lift": -0.35266850204157746
+    },
+    "2023": {
+     "alerts": 122,
+     "pairs": 122,
+     "lift": -0.36477753868060364
+    },
+    "2024": {
+     "alerts": 110,
+     "pairs": 110,
+     "lift": 0.1592710329638029
+    },
+    "2025": {
+     "alerts": 123,
+     "pairs": 123,
+     "lift": -0.25514132500339926
+    }
+   }
+  },
+  "any-usage": {
+   "rule": "any-usage",
+   "alerts": 2661,
+   "pairs": 2659,
+   "alertedResidual": 0.4148214226322612,
+   "controlResidual": 0.4032220913442786,
+   "lift": 0.04185614130865016,
+   "ci90": [
+    -0.06198220402032964,
+    0.14449822581530175
+   ],
+   "liftByGame": [
+    0.05759181108577833,
+    -0.041337269750538745,
+    0.07635753631575651
+   ],
+   "firstGameShare": 0.6218606962129728,
+   "hitRate": 0.4242196314403911,
+   "controlHitRate": 0.41678514160733915,
+   "medianRankGain": 0.06,
+   "controlMedianRankGain": -0.1,
+   "perSeason": {
+    "2021": {
+     "alerts": 572,
+     "pairs": 570,
+     "lift": 0.19785589246244906
+    },
+    "2022": {
+     "alerts": 544,
+     "pairs": 544,
+     "lift": 0.017953013284758387
+    },
+    "2023": {
+     "alerts": 506,
+     "pairs": 506,
+     "lift": 0.11717667604797893
+    },
+    "2024": {
+     "alerts": 526,
+     "pairs": 526,
+     "lift": -0.04778974729709553
+    },
+    "2025": {
+     "alerts": 513,
+     "pairs": 513,
+     "lift": -0.08850450135050386
+    }
+   }
+  },
+  "target-or-carry": {
+   "rule": "target-or-carry",
+   "alerts": 1353,
+   "pairs": 1353,
+   "alertedResidual": 0.4348827467010494,
+   "controlResidual": 0.39817012738543084,
+   "lift": 0.07488362028765909,
+   "ci90": [
+    -0.06620397717499063,
+    0.20413523839549264
+   ],
+   "liftByGame": [
+    0.22529311822536952,
+    -0.02124224350412558,
+    -0.06565919135833127
+   ],
+   "firstGameShare": 1.627938274546239,
+   "hitRate": 0.4434589800443459,
+   "controlHitRate": 0.425491927220603,
+   "medianRankGain": 0.07,
+   "controlMedianRankGain": 0.03,
+   "perSeason": {
+    "2021": {
+     "alerts": 291,
+     "pairs": 291,
+     "lift": 0.3423652413480801
+    },
+    "2022": {
+     "alerts": 273,
+     "pairs": 273,
+     "lift": 0.13322956039104347
+    },
+    "2023": {
+     "alerts": 246,
+     "pairs": 246,
+     "lift": 0.09509900601464322
+    },
+    "2024": {
+     "alerts": 290,
+     "pairs": 290,
+     "lift": -0.15376903419427335
+    },
+    "2025": {
+     "alerts": 253,
+     "pairs": 253,
+     "lift": -0.053295464557731
+    }
+   }
+  },
+  "any": {
+   "rule": "any",
+   "alerts": 2728,
+   "pairs": 2726,
+   "alertedResidual": 0.43271498176530565,
+   "controlResidual": 0.3957473498681406,
+   "lift": 0.06680943741011086,
+   "ci90": [
+    -0.03896544664499944,
+    0.16652639018911136
+   ],
+   "liftByGame": [
+    0.10640402567345539,
+    -0.025429830648830906,
+    0.08080197698629227
+   ],
+   "firstGameShare": 0.6577237200684608,
+   "hitRate": 0.42626559060895086,
+   "controlHitRate": 0.416154799629339,
+   "medianRankGain": 0.09,
+   "controlMedianRankGain": -0.11,
+   "perSeason": {
+    "2021": {
+     "alerts": 589,
+     "pairs": 587,
+     "lift": 0.2398913202884885
+    },
+    "2022": {
+     "alerts": 554,
+     "pairs": 554,
+     "lift": 0.03910187169700013
+    },
+    "2023": {
+     "alerts": 519,
+     "pairs": 519,
+     "lift": 0.11966925473113192
+    },
+    "2024": {
+     "alerts": 540,
+     "pairs": 540,
+     "lift": -0.027562323118169665
+    },
+    "2025": {
+     "alerts": 526,
+     "pairs": 526,
+     "lift": -0.05243498910867678
+    }
+   }
+  },
+  "target-2wk": {
+   "rule": "target-2wk",
+   "alerts": 205,
+   "pairs": 205,
+   "alertedResidual": 0.320749567467218,
+   "controlResidual": 0.35047965591640173,
+   "lift": 0.03589533464520658,
+   "ci90": [
+    -0.2737417638493739,
+    0.3798467368831322
+   ],
+   "liftByGame": [
+    -0.03599264956136896,
+    -0.24278233737329166,
+    0.5638911477743224
+   ],
+   "firstGameShare": -0.12623854591536054,
+   "hitRate": 0.40487804878048783,
+   "controlHitRate": 0.4293040236435847,
+   "medianRankGain": 0.17,
+   "controlMedianRankGain": -0.16,
+   "perSeason": {
+    "2021": {
+     "alerts": 46,
+     "pairs": 46,
+     "lift": 0.7205106996392387
+    },
+    "2022": {
+     "alerts": 45,
+     "pairs": 45,
+     "lift": -0.4333043936058928
+    },
+    "2023": {
+     "alerts": 27,
+     "pairs": 27,
+     "lift": 0.25363581418546943
+    },
+    "2024": {
+     "alerts": 49,
+     "pairs": 49,
+     "lift": -0.03185111639867237
+    },
+    "2025": {
+     "alerts": 38,
+     "pairs": 38,
+     "lift": -0.3045713986406635
+    }
+   }
+  },
+  "carry-2wk": {
+   "rule": "carry-2wk",
+   "alerts": 99,
+   "pairs": 99,
+   "alertedResidual": -0.2712022830312379,
+   "controlResidual": 0.25627794818071215,
+   "lift": -0.5081728616836343,
+   "ci90": [
+    -1.0086804570649104,
+    0.004156599027860924
+   ],
+   "liftByGame": [
+    -0.23376380612194872,
+    -1.2316856565348788,
+    -0.07116752336535845
+   ],
+   "firstGameShare": 0.15212887027045632,
+   "hitRate": 0.43434343434343436,
+   "controlHitRate": 0.4312025664966841,
+   "medianRankGain": -1.95,
+   "controlMedianRankGain": -0.25,
+   "perSeason": {
+    "2021": {
+     "alerts": 29,
+     "pairs": 29,
+     "lift": 0.14616152510256963
+    },
+    "2022": {
+     "alerts": 17,
+     "pairs": 17,
+     "lift": -0.16158995182352118
+    },
+    "2023": {
+     "alerts": 16,
+     "pairs": 16,
+     "lift": -0.748796561347867
+    },
+    "2024": {
+     "alerts": 18,
+     "pairs": 18,
+     "lift": -0.22890713902814586
+    },
+    "2025": {
+     "alerts": 19,
+     "pairs": 19,
+     "lift": -1.8789313089253663
+    }
+   }
+  },
+  "snap-nofloor": {
+   "rule": "snap-nofloor",
+   "alerts": 1136,
+   "pairs": 1134,
+   "alertedResidual": 0.5337753098372915,
+   "controlResidual": 0.4232686040451208,
+   "lift": 0.10762652672385296,
+   "ci90": [
+    -0.03135797618439951,
+    0.2462909146023009
+   ],
+   "liftByGame": [
+    0.26096318489394116,
+    -0.03254338192722688,
+    0.07647798777792969
+   ],
+   "firstGameShare": 0.8559038235619797,
+   "hitRate": 0.4329805996472663,
+   "controlHitRate": 0.3960988396345536,
+   "medianRankGain": -0.2,
+   "controlMedianRankGain": -0.22,
+   "perSeason": {
+    "2021": {
+     "alerts": 267,
+     "pairs": 265,
+     "lift": 0.14089684214810158
+    },
+    "2022": {
+     "alerts": 237,
+     "pairs": 237,
+     "lift": 0.0882840586224244
+    },
+    "2023": {
+     "alerts": 211,
+     "pairs": 211,
+     "lift": 0.4804129058351867
+    },
+    "2024": {
+     "alerts": 215,
+     "pairs": 215,
+     "lift": -0.09540062937567838
+    },
+    "2025": {
+     "alerts": 206,
+     "pairs": 206,
+     "lift": -0.08285675521051179
+    }
+   }
+  }
+ },
+ "volume": {
+  "RB/WR/TE": {
+   "beforeFloor": 44.86153846153846,
+   "afterFloor": 42.61538461538461,
+   "afterRoster": 10.953846153846154,
+   "shown": 5.892307692307693,
+   "weeks": 65,
+   "perSeason": {
+    "2021": {
+     "beforeFloor": 48.38461538461539,
+     "afterFloor": 46.07692307692308,
+     "afterRoster": 13.461538461538462
+    },
+    "2022": {
+     "beforeFloor": 45.30769230769231,
+     "afterFloor": 43.30769230769231,
+     "afterRoster": 10.923076923076923
+    },
+    "2023": {
+     "beforeFloor": 43.46153846153846,
+     "afterFloor": 40.69230769230769,
+     "afterRoster": 10.23076923076923
+    },
+    "2024": {
+     "beforeFloor": 44.07692307692308,
+     "afterFloor": 42,
+     "afterRoster": 10
+    },
+    "2025": {
+     "beforeFloor": 43.07692307692308,
+     "afterFloor": 41,
+     "afterRoster": 10.153846153846153
+    }
+   }
+  }
+ },
+ "d6": {
+  "pairs": 109,
+  "metBound": 0.41284403669724773,
+  "meanGain": 2.0046636085626917,
+  "meanBound": 2.0347859327217126,
+  "liftWeekW": 1.5017887880895446,
+  "ci90WeekW": [
+   0.6830752338326375,
+   2.2211282125277276
+  ],
+  "perSeason": {
+   "2021": {
+    "pairs": 27,
+    "metBound": 0.5185185185185185,
+    "liftWeekW": 3.19407551673539
+   },
+   "2022": {
+    "pairs": 19,
+    "metBound": 0.3684210526315789,
+    "liftWeekW": 1.0684968627372544
+   },
+   "2023": {
+    "pairs": 23,
+    "metBound": 0.30434782608695654,
+    "liftWeekW": 0.781167538600577
+   },
+   "2024": {
+    "pairs": 20,
+    "metBound": 0.45,
+    "liftWeekW": 1.0646212614585804
+   },
+   "2025": {
+    "pairs": 20,
+    "metBound": 0.4,
+    "liftWeekW": 0.8947109970456084
+   }
+  }
+ },
+ "d7": {
+  "target": {
+   "alerts": 986,
+   "alertsPersist": 205,
+   "lift": 0.12601434121534227,
+   "liftPersist": 0.03589533464520658,
+   "ci90Persist": [
+    -0.2737417638493739,
+    0.3798467368831322
+   ]
+  },
+  "carry": {
+   "alerts": 367,
+   "alertsPersist": 99,
+   "lift": -0.06248665446627897,
+   "liftPersist": -0.5081728616836343,
+   "ci90Persist": [
+    -1.0086804570649104,
+    0.004156599027860924
+   ]
+  }
+ },
+ "d8": {
+  "alertsNoFloor": 1136,
+  "alertsFloor": 1119,
+  "removedShare": 0.014964788732394374,
+  "liftNoFloor": 0.10762652672385296,
+  "liftFloor": 0.11388322617524599
+ },
+ "verdicts": {
+  "D1": {
+   "pass": true,
+   "detail": "11.0 alerts a week after the floor and the roster filter (range 2-25; 44.9 before the floor, 42.6 after it; shown 5.9); bound 4-12"
+  },
+  "D2": {
+   "pass": false,
+   "detail": "target lift +0.13 [-0.02, +0.27] over 986 pairs; bound ≥ +1.0 with the interval above zero"
+  },
+  "D3": {
+   "pass": false,
+   "detail": "carry lift -0.06 [-0.35, +0.22] over 367 pairs; bound ≥ +1.5 with the interval above zero"
+  },
+  "D4": {
+   "pass": true,
+   "detail": "expected-TD-alone lift -0.18 [-0.43, +0.07] over 601 pairs (within ±0.5 of controls = the expected failure); the rule's own gate (≥ +1.0, interval above zero) fails: expectedTd lift -0.09 [-0.27, +0.10] over 972 pairs"
+  },
+  "D5": {
+   "pass": false,
+   "detail": "target-or-carry alerts: median rank gain W→W+1 0.1 (controls 0.0); lift by game +0.23 / -0.02 / -0.07, first-game share 163%; bounds ≥ 5 (controls ≤ 1) and ≥ 60%"
+  },
+  "D6": {
+   "pass": false,
+   "detail": "109 lead-out pairs; 41% scored ≥ 0.25 × the lead's prior average above their own (mean gain +2.00 vs mean bound +2.03); week-W lift vs control +1.50 [+0.68, +2.22]; bounds ≥ 100 pairs, ≥ +2.0 with the interval above zero"
+  },
+  "D7": {
+   "pass": false,
+   "detail": "two games running: target 986 → 205 alerts, lift +0.13 → +0.04 [-0.27, +0.38]; carry 367 → 99, lift -0.06 → -0.51 [-1.01, +0.00]; bounds volume cut ≥ 50% and lift up ≥ +0.5"
+  },
+  "D8": {
+   "pass": false,
+   "detail": "snap lift +0.11 [-0.02, +0.25] over 1117 pairs (bound ≥ +1.0, interval above zero); the floor removes 1% of snap alerts (1136 → 1119) and moves the lift +0.11 → +0.11 (bounds ≥ 30% removed, lift lower by < 0.2)"
+  }
+ }
+}

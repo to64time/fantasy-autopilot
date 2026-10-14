@@ -4,6 +4,29 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2q — Wednesday Oct 14, 2026 — PR #2 merged; Kyle's four decisions; planner 4× faster; vacated-volume re-run
+- Cloud session on `claude/dreamy-albattani-50crtt`, reset onto `main` after the merge. Kyle answered the four questions
+  from session 2p: **(1) merge PR #2** → merged (merge commit `d2e5c18`; his PC clone must `git pull` main before the
+  Week 7 runbook, the Approve-mode alert fix is in it); **(2) verdict band stays +1.5 / −2** (recorded in MODEL.md →
+  A → follow-up → "Part 2, the band"; no threshold study); **(3) waivers open in Week 7** as configured in
+  `leagues.json`; **(4) the ladder stays at `recommend` after a clean week** (runbook and `automationNote` updated;
+  nothing moves to `auto` without his word).
+- Deferred review item done: `finishPlan` valued every ranked free agent with its own `restOfSeason` call; they now ride
+  on the rostered players' call as `extra`, and `gradeIncomingOffers` builds one `tradeContext` for all offers
+  (`gradeOffer(..., shared?)`). Local Week 6 dry-run 35 s → 8 s, output byte-identical (diffed), 432 tests unchanged.
+- Deferred review item left as is, on purpose: `respondTrade` reading an accepted trade pending league review as "still
+  pending" (`docs/YAHOO-CONNECTOR.md` item 5). It needs the real trade-page markup; trades are off the ladder, so there
+  is no live effect. Fix it from the captures when Kyle saves them.
+- Data in this container: `data/raw` rebuilt (nflverse 2020-2026 stats / team stats / injuries / weekly rosters / snap
+  counts, `games.csv`, ffopportunity `ep_weekly_2021-2025.csv`, DynastyProcess parquet → `fp_ecr_weekly_2019_2024.csv`,
+  `_2025.csv`, `_2026.csv`, and `fp_latest_weekly.csv` from the same clone; the raw-URL route to it was 403 this time).
+  Script: the fetch is a 30-line curl loop over the release assets + `pip install pyarrow` + a 10-line pyarrow filter
+  on `ecr_type == "wp"` by scrape year; `pnpm plan:week --week 6` runs from it.
+- **Vacated-volume follow-up pre-registered** (MODEL.md → D → "Vacated-volume follow-up, pre-registered"), commit
+  `22fbe2b` before the run: 2025 as a fifth test season, the same gate with the code's 50%-met-bound clause written
+  into the text, no threshold changed after reading. Expected from the published 2025 second look: pairs ≥ 100 pass,
+  the 50% and +2.0 clauses fail. Results below once the run finishes (`docs/backtest/breakouts-with2025.json`).
+
 ## Session 2p — Wednesday Oct 14, 2026 — PR #1 merged; depth study run; decision layer v1.4 (hazard inside the simulation); Week 7 go-live prepared
 - Kyle: "merge 1 then start the study", then "model a" (the bench-depth item). PR #1 merged into `main` (merge commit
   `88b80c7`); this session's branch `claude/youthful-archimedes-6jjffu` was reset onto it. **PR #2 opened at the end of

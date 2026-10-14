@@ -64,7 +64,9 @@ Estimated time: 60-90 minutes of Kyle's attention in total, spread over the week
   not, the next import marks the roster difference as a manual override, not a failure.
 
 ## Decisions still open for Kyle (answer in any session)
-- Keep `recommend` (a tap on every move) through Week 8, or move lineups to `auto` once two weeks are clean?
+- ~~Keep `recommend` (a tap on every move) through Week 8, or move lineups to `auto` once two weeks are clean?~~ Answered
+  Oct 14 (session 2q): stay at `recommend` after a clean week; nothing moves to `auto` until Kyle says so.
 - Yahoo's waiver processing time: the file says Tuesday 18:00 alert for an overnight process; confirm on the settings
   page.
-- The depth study's level-clause decision (docs/MODEL.md → "Depth study"): confirm before any v1.4 wiring.
+- ~~The depth study's level-clause decision (docs/MODEL.md → "Depth study"): confirm before any v1.4 wiring.~~ Kyle merged
+  PR #2 (v1.4 wired) on Oct 14 and kept the verdict band at +1.5 / −2; the waiver rung opens in Week 7 as configured.

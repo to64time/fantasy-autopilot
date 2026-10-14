@@ -1319,7 +1319,8 @@ Reading for Kyle: the accept bar at +1.5 leaves the +1 to +1.5 band on the table
 swap, positive in every season, 798 of 17,600 sides); the reject bar at −2 could move to −1.5 (the −2 to −1.5 band
 loses 1.5 a week). The band is his call: these are synthetic random swaps, and what the other manager accepts, the
 hassle of a trade and the counterparty's read of a lopsided offer are not in the numbers. Nothing in the band changes
-in this session.
+in this session. **Kyle's decision (Oct 14, 2026, session 2q, after reading this): keep +1.5 / −2.** No threshold study
+is run; the band is closed as a question until he reopens it.
 
 #### Wired live as decision-layer v1.4 (Oct 14, 2026)
 Exactly as pre-registered in the depth study, with one deviation stated: the fixture was **not** refit with
