@@ -174,12 +174,18 @@ importers:
         specifier: 0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(postgres@3.4.7)
     devDependencies:
+      '@trigger.dev/build':
+        specifier: 4.7.3
+        version: 4.7.3(magicast@0.3.5)(typescript@5.9.3)(zod@4.6.5)
       trigger.dev:
         specifier: 4.7.3
         version: 4.7.3(typescript@5.9.3)
 
   packages/backtest:
     dependencies:
+      '@fa/connector-manual':
+        specifier: workspace:*
+        version: link:../connectors/manual
       '@fa/core':
         specifier: workspace:*
         version: link:../core
@@ -192,6 +198,9 @@ importers:
       '@fa/models':
         specifier: workspace:*
         version: link:../models
+      '@fa/planner':
+        specifier: workspace:*
+        version: link:../planner
       '@fa/players':
         specifier: workspace:*
         version: link:../players
@@ -355,10 +364,19 @@ importers:
       '@fa/scoring':
         specifier: workspace:*
         version: link:../scoring
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(postgres@3.4.7)
     devDependencies:
       '@electric-sql/pglite':
         specifier: 0.5.8
         version: 0.5.8
+      '@fa/connector-yahoo':
+        specifier: workspace:*
+        version: link:../connectors/yahoo
+      fast-check:
+        specifier: 4.10.2
+        version: 4.10.2
 
   packages/players:
     dependencies:
@@ -3936,6 +3954,23 @@ snapshots:
     dependencies:
       '@prisma/config': 6.19.3(magicast@0.3.5)
       '@trigger.dev/core': 4.7.3(supports-color@10.2.2)(zod@4.5.4)
+      mlly: 1.8.2
+      pkg-types: 1.3.1
+      tinyglobby: 0.2.17
+      tsconfck: 3.1.3(typescript@5.9.3)
+    optionalDependencies:
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - bufferutil
+      - magicast
+      - supports-color
+      - utf-8-validate
+      - zod
+
+  '@trigger.dev/build@4.7.3(magicast@0.3.5)(typescript@5.9.3)(zod@4.6.5)':
+    dependencies:
+      '@prisma/config': 6.19.3(magicast@0.3.5)
+      '@trigger.dev/core': 4.7.3(zod@4.6.5)
       mlly: 1.8.2
       pkg-types: 1.3.1
       tinyglobby: 0.2.17

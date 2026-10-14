@@ -30,7 +30,8 @@ export async function recordPlan(db: Db, plan: Plan, opts: { actor?: string; mod
       type: intent.type,
       payload: intent.payload,
       actor: opts.actor ?? "planner",
-      explanation: { summary: intent.summary, winProbability: plan.winProbability, myTotal: plan.myTotal },
+      // `expected` lives here, never in the payload: the idempotency key must not change when a forecast does.
+      explanation: { summary: intent.summary, winProbability: plan.winProbability, myTotal: plan.myTotal, ...(intent.expected ? { expected: intent.expected } : {}), ...(intent.approval ? { approval: intent.approval } : {}) },
       provenance: { snapshotIds: [snapshotId], modelVersion: plan.modelVersion, seed: plan.seed },
       note: `${opts.mode} mode`,
     });

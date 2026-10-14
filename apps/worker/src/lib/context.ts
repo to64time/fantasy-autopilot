@@ -2,16 +2,17 @@
  * Assemble a league's planning context from live sources (fetched and snapshotted) and the latest
  * roster import in the database. One place that knows where everything comes from.
  */
-import { readFileSync } from "node:fs";
-import { and, desc, eq } from "drizzle-orm";
+import { existsSync, readFileSync } from "node:fs";
+import { and, desc, eq, lt } from "drizzle-orm";
 import { type Db, leagues, snapshots } from "@fa/db";
-import { SOURCES, type InputAge, fetchText, parseCsv, parseGames, parseInjuries, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
-import { defenseFacts, playerFacts } from "@fa/models";
-import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
+import { type EcrRow, SOURCES, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseSnapCounts, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
+import { type MarketSnapshot, sha256Hex } from "@fa/core";
+import { type PlayerWeekFact, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
+import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import type { ImportedPlayer } from "@fa/connector-manual";
 import type { LiveFit, PlanInput } from "@fa/planner";
-import { env } from "./env";
+import { env, repoFile } from "./env";
 
 export interface LeagueConfig {
   id: string;
@@ -31,8 +32,8 @@ async function pull(db: Db, leagueId: string | undefined, key: keyof typeof SOUR
   return f;
 }
 
-/** The latest roster import for every team in the league (the manual connector writes these snapshots). */
-export async function latestRosters(db: Db, leagueId: string): Promise<Map<number, ImportedPlayer[]>> {
+/** The latest roster import for every team in the league, with when it was read and for which week (the source log needs both). */
+export async function latestRosterImport(db: Db, leagueId: string): Promise<{ rosters: Map<number, ImportedPlayer[]>; fetchedAt: Date; periodKey: string }> {
   const rows = await db
     .select()
     .from(snapshots)
@@ -42,13 +43,32 @@ export async function latestRosters(db: Db, leagueId: string): Promise<Map<numbe
   const latest = rows[0];
   if (!latest) throw new Error(`No roster import for ${leagueId}; paste the Yahoo page or run the scrape import first.`);
   const payload = latest.payload as { rosters: Record<string, ImportedPlayer[]> };
-  return new Map(Object.entries(payload.rosters).map(([t, ps]) => [Number(t), ps]));
+  return { rosters: new Map(Object.entries(payload.rosters).map(([t, ps]) => [Number(t), ps])), fetchedAt: new Date(latest.fetchedAt), periodKey: latest.periodKey ?? "" };
+}
+
+/** The latest roster import for every team in the league (the manual connector writes these snapshots). */
+export async function latestRosters(db: Db, leagueId: string): Promise<Map<number, ImportedPlayer[]>> {
+  return (await latestRosterImport(db, leagueId)).rosters;
 }
 
 /** My team's waiver priority from the latest Yahoo page import, when the header showed it. */
 export async function latestWaiverPriority(db: Db, leagueId: string, team: number): Promise<number | undefined> {
   const rows = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
   return (rows[0]?.payload as { standings?: Record<string, { waiverPriority?: number }> } | undefined)?.standings?.[String(team)]?.waiverPriority;
+}
+
+/** Trade offers pending on our team page at the latest Yahoo import, when the connector read any. */
+export async function latestTradeOffers(db: Db, leagueId: string): Promise<PlanInput["tradeOffers"]> {
+  const rows = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  const offers = (rows[0]?.payload as { tradeOffers?: PlanInput["tradeOffers"] } | undefined)?.tradeOffers;
+  return offers?.length ? offers : undefined;
+}
+
+/** Yahoo's market (preseason / current ranks) from the latest `market` snapshot this season, when the executor stored one. */
+export async function latestMarket(db: Db, leagueId: string, season: number): Promise<MarketSnapshot | undefined> {
+  const rows = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "market"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  const market = rows[0]?.payload as MarketSnapshot | undefined;
+  return market && market.season === season && market.rows?.length ? market : undefined;
 }
 
 /** Records from the latest Yahoo page import (each team page shows its own record), when present. */
@@ -66,13 +86,39 @@ export async function latestStandings(db: Db, leagueId: string): Promise<PlanInp
   return Object.keys(out).length ? out : undefined;
 }
 
+/** The fields of a consensus row worth keeping week to week (what the later-week forecast needs). */
+const compactEcr = (r: EcrRow): EcrRow => ({ scrapeDate: r.scrapeDate, fantasyprosId: r.fantasyprosId, name: r.name, position: r.position, team: r.team, ecr: r.ecr });
+
+/**
+ * This week's consensus rows are kept as an "ecr-weekly" snapshot (once per distinct file), and the earlier
+ * weeks' rows come back as `priorEcr`: the stored snapshots of earlier periods, plus the committed seed
+ * (`fixtures/ingest/fp-ecr-weekly-<season>-seed.csv`, the season's scrapes before the system went live) for the
+ * weeks no snapshot covers. Players on bye or inactive are missing from the weekly page; this is what values
+ * them for the rest of the season.
+ */
+export async function rememberEcr(db: Db, leagueId: string, season: number, periodKey: string, rows: EcrRow[]): Promise<EcrRow[]> {
+  const compact = rows.map(compactEcr);
+  const scrape = compact.reduce((m, r) => (r.scrapeDate > m ? r.scrapeDate : m), "");
+  const sha256 = sha256Hex(JSON.stringify(compact));
+  const same = await db.select({ id: snapshots.id }).from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "ecr-weekly"), eq(snapshots.sha256, sha256))).limit(1);
+  if (!same[0]) await saveSnapshot(db, { leagueId, source: "fantasypros", kind: "ecr-weekly", periodKey, fetchedAt: new Date(), sha256, payload: { scrapeDate: scrape, rows: compact } });
+  const earlier = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "ecr-weekly"), lt(snapshots.periodKey, periodKey))).orderBy(desc(snapshots.periodKey)).limit(6);
+  const prior: EcrRow[] = earlier.flatMap((s) => (s.payload as { rows: EcrRow[] }).rows);
+  const seedPath = repoFile(`fixtures/ingest/fp-ecr-weekly-${season}-seed.csv`);
+  if (existsSync(seedPath)) {
+    const covered = new Set(prior.map((r) => r.scrapeDate));
+    for (const r of parseEcrHistoryWeekly(parseCsv(readFileSync(seedPath, "utf8")))) if (r.scrapeDate < scrape && !covered.has(r.scrapeDate)) prior.push(compactEcr(r));
+  }
+  return prior;
+}
+
 export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, now: Date): Promise<PlanInput & { inputAges: InputAge[] }> {
   const season = env.season();
   const [league] = await db.select().from(leagues).where(eq(leagues.id, cfg.id));
   if (!league) throw new Error(`League ${cfg.id} is not in the database`);
-  const ruleset = requireRuleset(JSON.parse(readFileSync(cfg.rulesetPath, "utf8")));
-  const fit = JSON.parse(readFileSync(cfg.fitPath, "utf8")) as LiveFit;
-  const index = indexFromCrosswalkFile(fixtureCrosswalkPath(season));
+  const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile(cfg.rulesetPath), "utf8")));
+  const fit = JSON.parse(readFileSync(repoFile(cfg.fitPath), "utf8")) as LiveFit;
+  const index = indexFromCrosswalkFile(repoFile(crosswalkRelativePath(season)));
   const [games, thisStats, thisTeams, lastStats, lastTeams, injuries, ecr] = await Promise.all([
     pull(db, undefined, "nflverseSchedule", { season }),
     pull(db, undefined, "nflversePlayerWeek", { season }),
@@ -83,8 +129,30 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     pull(db, undefined, "fantasyprosWeekly", { season, week }),
   ]);
   const allGames = parseGames(parseCsv(games.text));
+  const ecrRows = parseWeeklyEcr(parseCsv(ecr.text));
+  const periodKeyNow = `${season}-w${String(week).padStart(2, "0")}`;
+  const priorEcr = await rememberEcr(db, cfg.id, season, periodKeyNow, ecrRows);
   const thisRows = parseCsv(thisStats.text);
   const lastRows = parseCsv(lastStats.text);
+  const factsThisSeason = [...playerFacts(thisRows, season), ...defenseFacts(parseCsv(thisTeams.text), thisRows, allGames, season)];
+  // Breakout-alert inputs (item D): snap counts and expected points for the season. Optional: a failure here never blocks a plan.
+  let snapRows: SnapRow[] | undefined;
+  let expectedFacts: PlayerWeekFact[] | undefined;
+  const rules = fit.breakouts as { target?: number | null; carry?: number | null; snap?: number | null; expectedTd?: number | null; transfer?: number | null } | undefined;
+  const alertsOn = !!rules && [rules.target, rules.carry, rules.snap, rules.expectedTd, rules.transfer].some((t) => t !== null && t !== undefined);
+  // Two large downloads nothing reads while every rule's threshold is null (the item-D study): skipped until one is enabled.
+  if (alertsOn) {
+    try {
+      snapRows = parseSnapCounts(parseCsv((await pull(db, undefined, "nflverseSnapCounts", { season })).text));
+    } catch (e) {
+      console.warn(`snap counts unavailable for ${season}: ${(e as Error).message}`);
+    }
+    try {
+      expectedFacts = expectedUsageFacts(parseExpectedPoints(parseCsv((await pull(db, undefined, "ffopportunity", { season })).text)), factsThisSeason);
+    } catch (e) {
+      console.warn(`expected points unavailable for ${season}: ${(e as Error).message}`);
+    }
+  }
   const pair = (cfg.schedule[String(week)] ?? []).find(([a, b]) => a === cfg.myTeam || b === cfg.myTeam);
   const opponentTeam = pair ? (pair[0] === cfg.myTeam ? pair[1] : pair[0]) : undefined;
   const inputAges: InputAge[] = [
@@ -92,6 +160,7 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     { source: "nflverseInjuries", fetchedAt: injuries.fetchedAt },
     { source: "fantasyprosWeekly", fetchedAt: ecr.fetchedAt },
   ];
+  const rosterImport = await latestRosterImport(db, cfg.id);
   return {
     inputAges,
     leagueId: cfg.id,
@@ -100,15 +169,21 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     index,
     period: { season, week },
     now,
-    rosters: await latestRosters(db, cfg.id),
-    preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions },
+    rosters: rosterImport.rosters,
+    rosterImport: { fetchedAt: rosterImport.fetchedAt, periodKey: rosterImport.periodKey },
+    preferences: { protectedPlayerIds: league.settings?.protectedPlayerIds, hiddenPickupPositions: league.settings?.hiddenPickupPositions, declinedTrades: league.settings?.declinedTrades, pendingTrades: league.settings?.pendingTrades, valuableMargin: league.settings?.valuableMargin, stashMargin: league.settings?.stashMargin, breakouts: league.settings?.breakouts, injuryOverrides: league.settings?.injuryOverrides },
     schedule: cfg.schedule,
     standings: await latestStandings(db, cfg.id),
+    tradeOffers: await latestTradeOffers(db, cfg.id),
+    market: await latestMarket(db, cfg.id, season),
     myTeam: cfg.myTeam,
     opponentTeam,
-    factsThisSeason: [...playerFacts(thisRows, season), ...defenseFacts(parseCsv(thisTeams.text), thisRows, allGames, season)],
+    factsThisSeason,
+    snapRows,
+    expectedFacts,
     factsLastSeason: [...playerFacts(lastRows, season - 1), ...defenseFacts(parseCsv(lastTeams.text), lastRows, allGames, season - 1)],
-    ecr: parseWeeklyEcr(parseCsv(ecr.text)),
+    ecr: ecrRows,
+    priorEcr,
     injuries: parseInjuries(parseCsv(injuries.text)),
     teamGames: teamGames(allGames.filter((g) => g.season === season)),
     streamingThreshold: (league.settings as { streamingThreshold?: number }).streamingThreshold ?? 1.5,

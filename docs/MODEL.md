@@ -119,3 +119,1422 @@ the current v1 has a 90% interval above zero, or it is a wash on regret and clea
 4. Replace the Normal spread with the simulated stat-line distribution once Sleeper stat lines are in (needed for
    TD-bonus leagues; HypeSeason has none, so low priority here).
 5. Game-day props from The Odds API for the Sunday snapshot (needs the key and network access).
+
+## Injury persistence — deep dive (Oct 11, 2026; `pnpm backtest:injuries`, `docs/backtest/injuries.json`)
+Why: the rest-of-season values (trades, playoff odds) assumed every player healthy from next week on. A player listed
+Out this week is not a coin flip next week, and a player who has already missed four games is a different case from one
+who missed none. The study: given the final report status this week (Q / D / O) and the games already missed in a row,
+what is P(play) 1 to 8 weeks ahead, and does using it beat the assumption?
+
+Data: nflverse injury reports (final `report_status` per week), box scores (played = appeared), schedule (team had a
+game). Fantasy positions only (QB, RB, WR, TE, K). One sample per report row × weeks ahead where the team plays; a player
+cut after the report counts as not playing (that is what a roster gets). Fit on 2021-2023, score on 2024. Metric: Brier
+score of P(play), lower is better.
+
+### Hypotheses (written before running)
+P1. "Healthy from next week" (the current assumption, P ≈ 0.99) is badly calibrated for Out and Doubtful players at
+    1-3 weeks ahead: their actual play rate next week is well under 0.6.
+P2. The miss carries beyond one week: P(play k ahead | Out) rises with k but stays below the no-tag rate through k = 8.
+P3. Games already missed in a row matter: an Out player who has missed 4+ games returns far slower than one who has
+    missed none (season-ending injuries and IR stints sit in that bucket). The split beats pooling on the test season.
+P4. Questionable is close to healthy from next week on (P ≥ 0.85 at every k): most Q tags are one-week issues.
+P5. The naive "this week's rate forever" overshoots in the other direction for D/O (it says they never return) and
+    scores worse than the fitted curves at k ≥ 2.
+Promotion rule for this layer: the candidate (status × missed games × weeks ahead) must beat both the current assumption
+and the pooled (status × weeks ahead) fit on the 2024 Brier score overall and for the O status; then it ships into the
+rest-of-season forecast only (this week's forecast keeps the tiered play rates, which the weekly backtest validated).
+
+### Results (2024 held out; `docs/backtest/injuries.json`)
+Startable tier = best consensus rank within the startable range over the week and the 4 before it (an injured starter
+drops off the page the week he is out). 4,838 training samples, 1,271 test samples. Brier score of P(play):
+
+| Model | Overall | Q | D | O | 1 wk | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| healthy from next week (was live) | 0.240 | 0.176 | 0.243 | 0.345 | 0.385 | 0.230 | 0.191 | 0.182 | 0.179 | 0.221 | 0.247 | 0.242 |
+| this week's rate forever (naive) | 0.357 | 0.147 | 0.687 | 0.650 | 0.243 | 0.334 | 0.367 | 0.409 | 0.398 | 0.387 | 0.394 | 0.388 |
+| **status × weeks ahead (ships)** | **0.173** | 0.148 | 0.171 | 0.214 | 0.193 | 0.175 | 0.161 | 0.159 | 0.153 | 0.172 | 0.184 | 0.185 |
+| status × missed games × weeks ahead | 0.173 | 0.150 | 0.169 | 0.211 | 0.192 | 0.171 | 0.157 | 0.160 | 0.154 | 0.178 | 0.188 | 0.185 |
+
+Fitted curves (train 2021-2023, shrunk toward the prior with 10 pseudo-observations; n in brackets), P(play) 1..8 weeks ahead:
+
+| Status | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Q | 0.80 (509) | 0.82 (460) | 0.80 (427) | 0.77 (384) | 0.76 (365) | 0.76 (320) | 0.78 (297) | 0.77 (269) |
+| D | 0.42 (49) | 0.63 (48) | 0.66 (42) | 0.72 (41) | 0.82 (38) | 0.80 (33) | 0.91 (26) | 0.87 (22) |
+| O | 0.34 (240) | 0.49 (230) | 0.59 (217) | 0.65 (200) | 0.70 (177) | 0.70 (163) | 0.69 (149) | 0.70 (132) |
+
+- **P1 confirmed.** An Out starter plays the next week 21% of the time in 2024 (34% fitted), a Doubtful one 33%. The
+  "healthy" assumption's Brier for Out players is 0.345, the fitted curve's 0.214.
+- **P2 confirmed.** Out players climb to about 0.70 by week 5 and stay there through week 8: well below the 0.99 no-tag
+  rate. Part of that gap is players who were cut or moved to IR after the report (they count as not playing, which is
+  what a roster gets).
+- **P3 rejected.** Splitting by games already missed ties the pooled curve (0.173 vs 0.173; O 0.211 vs 0.214). The
+  reason is in the data: a starter who misses several games goes on injured reserve and leaves the weekly report, so
+  the "4+" bucket is almost empty (one 2024 player) and the "2-3" bucket is dominated by players about to return (0.80
+  next week). The split does not ship. Long absences are handled by an explicit IR rule instead (below).
+- **P4 partly confirmed.** Questionable is 0.77-0.88 from week 2 on, but only 0.77 next week in 2024 (0.80 fitted),
+  near this week's Q play rate: a Q tag is not fully a one-week issue.
+- **P5 confirmed.** The naive carry-forward is the worst model from 2 weeks ahead on (0.33-0.41).
+- Deep tier (`--tier deep`, 2,173 test samples): the same ordering, smaller gaps (healthy 0.250, fitted 0.235); the
+  curves are fitted on the startable tier only and scaled by the tier's healthy rate when applied to a deep player.
+
+### Decision
+Forecast **v1.1** = v1 + the status × weeks-ahead curves in the rest-of-season forecast (`fit.persistence`,
+`playProbabilityAhead`). This week's forecast is unchanged (tiered play rates); the weekly backtest is unaffected and
+`fixtures/models/nfl-v1.json` differs from v1 only by the new block, the version and the date. Rules in the live forecast:
+- a player whose final report says Q / D / O gets the curve's P(play) for each later week, times his tier's healthy
+  rate over the startable one (1 for a startable player);
+- a player whose Yahoo status is IR / IR-R / PUP / NFI gets 0 for the next 4 weeks (the NFL minimum stay) and 0.5
+  after that. **The 0.5 is an assumption**: those players are not on the weekly report, so the data has nothing on
+  them; revisit with nflverse roster status (`weekly_rosters` has `status`) in a later round;
+- no tag: the healthy rate, as before.
+Where it shows: trade values (`pnpm trade ros`, the Trades page snapshot), playoff odds, trade-offer verdicts. Not the
+lineup, not the waiver alerts.
+
+### Round 2 backlog update
+6. IR return timing from nflverse weekly roster status (replaces the 0.5 assumption above).
+7. Injury type (`report_primary_injury`) as a dimension of the return curve: hamstring vs concussion vs ACL plainly
+   differ, and the field is in the data; needs grouping and a sample-size check.
+
+## IR return timing — deep dive (Oct 11, 2026; `pnpm backtest:ir`, `docs/backtest/ir.json`)
+Why: v1.1 gives a player on injured reserve 0 for 4 weeks and then a flat 0.5, and the 0.5 was an assumption: IR
+players leave the weekly injury report, so the persistence study had no data on them. nflverse's weekly rosters
+(`roster_weekly_<season>.csv`, one row per player per team game week) carry the roster `status` (ACT / INA / RES / ...)
+and the NFL's `status_description_abbr` (R01 Reserve/Injured, R48 Reserve/Injured designated for return, R04
+Reserve/PUP, R05 Reserve/NFI; the meanings are the league's codes and are checked against the data below). The study:
+given a fantasy-position player on reserve in week N, what is P(play) 1 to 8 weeks ahead, and does the answer depend on
+what the live forecast can know: how many games he has already missed in a row (the box score says, so the planner can
+count it) and whether he is designated for return (Yahoo shows `IR-R`)?
+
+Data: weekly rosters 2021-2024 (status, code), box scores (played = appeared), schedule (team had a game), consensus
+ranks for the tier. A sample is one (player on reserve R01 / R48 / R04 / R05 in week N, weeks ahead k) where the team
+plays in week N+k; the tier is the player's best consensus rank over the 4 weeks before the stint began and the stint
+itself (a player on IR for two months is off every page; what matters is what he was before). Startable tier only,
+like the persistence curves. Fit on 2021-2023, score on 2024, Brier of P(play).
+
+### Hypotheses (written before running)
+I1. The live rule's first half is right: P(play) at 1-3 weeks ahead is under 0.05 for a player in his first reserve
+    week (the NFL minimum is 4 games; a return 4 weeks ahead is possible when the placement predates week N).
+I2. The live rule's second half (0.5 after the minimum) is too high on average: pooled over everyone on reserve, P(play)
+    at 5-8 weeks ahead is under 0.40, because season-ending injuries dominate the reserve list.
+I3. Games already missed separate the cases: a player 1-3 games into a stint returns at a rising rate (0.3-0.5 by
+    6 weeks ahead); one 6+ games in who is still on reserve is mostly done for the season (under 0.25 at every
+    horizon). The split beats the pooled curve on the test season.
+I4. Designated for return (R48) is the strongest signal in the data: such a player plays within 3 weeks over 70% of the
+    time; a model that uses the flag beats one that does not, on the R48 subset and overall.
+I5. The fitted rule (missed bucket × designated × weeks ahead) beats the live rule (0 for 4 weeks, then 0.5) on the
+    2024 Brier overall and at every horizon from 5 weeks on.
+Promotion rule: the candidate ships into the rest-of-season forecast only if it beats the live rule on the overall
+2024 Brier and is not worse at horizons 1-4 (where the live rule's zeros are hard to beat). If I3 fails the shipped
+curve is pooled by weeks ahead; if I4 fails the flag is dropped. This week's forecast is unaffected either way.
+
+### Results (`docs/backtest/ir.json`; second and third holdouts in `ir-holdout-2023.json`, `ir-holdout-2025.json`)
+Codes checked against the data first: R04 rows are Nick Chubb, Jonathan Taylor, Kyler Murray (PUP), R05 Cam Akers,
+Jameson Williams, Jonathon Brooks (NFI), R48 Adam Thielen and Brandin Cooks in the weeks before they were activated
+(designated for return); R40 is suspensions and R27 personal absences, both left out. nflverse does not record every
+designation: Christian McCaffrey's 2024 return shows R01 straight to ACT, so the designated samples are a subset of the
+real ones and the not-designated curves include some players who were in fact designated.
+
+Startable tier, Brier of P(play), 2024 held out (fit 2021-2023, 2,744 training samples, 1,098 test, 22 designated):
+
+| Model | Overall | Designated | Not designated | 1 wk | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| live v1.1 (0 for 4 weeks, then 0.5) | 0.172 | 0.466 | 0.166 | 0.050 | 0.095 | 0.158 | 0.229 | 0.250 | 0.250 | 0.250 | 0.250 |
+| pooled (weeks ahead only) | 0.153 | 0.354 | 0.148 | 0.047 | 0.087 | 0.137 | 0.183 | 0.212 | 0.224 | 0.231 | 0.244 |
+| games missed × weeks ahead | 0.159 | 0.487 | 0.152 | 0.046 | 0.082 | 0.139 | 0.194 | 0.233 | 0.244 | 0.242 | 0.248 |
+| **games missed × designated × weeks ahead (ships)** | **0.153** | 0.227 | 0.152 | 0.044 | 0.073 | 0.132 | 0.183 | 0.220 | 0.242 | 0.247 | 0.248 |
+| pooled × designated | 0.150 | 0.227 | 0.148 | 0.046 | 0.081 | 0.133 | 0.177 | 0.207 | 0.226 | 0.235 | 0.244 |
+
+The same on the two other seasons the data allows (the 2025 history was in the DynastyProcess file; its ranks are now
+`fp_ecr_weekly_2025.csv`), overall / not designated:
+
+| Holdout | live | pooled | missed | missed × designated | pooled × designated | designated n |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2023 (fit 2021-2022) | 0.195 / 0.188 | 0.172 / 0.166 | 0.157 / 0.146 | **0.148** / 0.146 | 0.168 / 0.166 | 41 |
+| 2024 (fit 2021-2023) | 0.172 / 0.166 | 0.153 / 0.148 | 0.159 / 0.152 | 0.153 / 0.152 | **0.150** / 0.148 | 22 |
+| 2025 (fit 2021-2024) | 0.161 / 0.137 | 0.140 / 0.122 | 0.135 / 0.109 | **0.129** / 0.109 | 0.140 / 0.122 | 167 |
+
+Empirical P(play) in 2024 by games already missed (not designated), weeks ahead 1..8, n in brackets:
+missed 0-1: 0.00 (60) 0.00 (53) 0.12 (50) 0.24 (42) 0.32 (38) 0.29 (38) 0.31 (35) 0.41 (32);
+missed 2-3: 0.12 (57) 0.22 (50) 0.26 (42) 0.25 (44) 0.27 (41) 0.40 (35) 0.47 (32) 0.55 (29);
+missed 4-5: 0.04 (27) 0.03 (30) 0.03 (30) 0.17 (24) 0.30 (20) 0.35 (17) 0.35 (17) 0.33 (15);
+missed 6+: 0.00 (50) 0.05 (41) 0.15 (33) 0.18 (28) 0.23 (22) 0.22 (18) 0.21 (14) 0.25 (12);
+designated: 0.29 (7) 0.60 (5) 0.67 (3) 1.00 (2) 1.00 (2) 0.50 (2) 0.00 (1). In 2025 (167 designated samples) the
+designated rate is 0.24, 0.36, 0.44, 0.52, 0.50 at 1-5 weeks ahead.
+
+Fitted curves that ship (fit 2021-2024, shrunk toward the prior with 10 pseudo-observations), P(play) 1..8 weeks ahead:
+
+| Who | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| missed 0-1 (n 215..118) | 0.00 | 0.02 | 0.11 | 0.28 | 0.39 | 0.42 | 0.46 | 0.50 |
+| missed 2-3 (n 202..98) | 0.10 | 0.24 | 0.35 | 0.39 | 0.42 | 0.48 | 0.47 | 0.48 |
+| missed 4-5 (n 98..43) | 0.08 | 0.11 | 0.15 | 0.22 | 0.28 | 0.21 | 0.22 | 0.21 |
+| missed 6+ (n 161..28) | 0.01 | 0.05 | 0.09 | 0.10 | 0.11 | 0.11 | 0.12 | 0.18 |
+| designated for return (n 31..7) | 0.39 | 0.54 | 0.64 | 0.71 | 0.72 | 0.75 | 0.70 | 0.76 |
+
+- **I1 confirmed.** A player in his first reserve week (missed 0-1) plays 0% of the time 1-2 weeks ahead and 11-12% at
+  3 (placements that predate the roster snapshot); the climb starts at 4 weeks ahead.
+- **I2 confirmed.** Pooled over everyone on reserve, P(play) 5-8 weeks ahead is 0.35-0.42 fitted and 0.28-0.38 in
+  2024: the 0.5 was too high, and worse, it was flat where the truth rises with time.
+- **I3 confirmed on two of three seasons, not on the pre-registered one.** The long stint is the clearest signal in the
+  data: a player 6+ games in who is still on reserve plays under 0.25 at every horizon (fitted 0.01-0.18). The 1-3
+  games cohort climbs to 0.4-0.5. But in 2024 the split ties the pooled curve (0.152 vs 0.148 not designated: that
+  season's week-1 PUP cohort, Chubb among them, came back more than the fit expected), while in 2023 (0.146 vs 0.166)
+  and 2025 (0.109 vs 0.122) it wins clearly.
+- **I4 confirmed, on thin samples.** A designated player's fitted return is 0.64 by 3 weeks ahead (over 70% was the
+  hypothesis: 0.64-0.71 at 3-4). The flag beats every model without it on the designated subset in 2023 and 2024 and
+  ties the pooled curve in 2025, where the fitted curve runs above the season's actual 0.24-0.52.
+- **I5 confirmed.** The shipped rule beats the live one overall on all three holdouts and at every horizon from 5 on
+  (2024: 0.220-0.248 vs 0.250; 1-4 weeks: 0.044-0.183 vs 0.050-0.229).
+- Deep tier (`--tier deep`, 3,289 test samples): every fitted variant scores 0.097-0.099 against the live rule's 0.143;
+  the dimensions add nothing there, and the curves are applied to a deep player scaled by his tier's healthy rate.
+
+### Decision
+Forecast **v1.2** = v1.1 + the IR return curves in the rest-of-season forecast (`fit.persistence.ir`,
+`irPlayProbabilityAhead`): a player whose Yahoo status is IR / PUP / NFI gets the designated-for-return curve when the
+tag ends in `-R`, else the curve for the games he has already missed in a row, counted from this season's box scores
+(`consecutiveMissed`). The 0.5 assumption is gone. This week's forecast, the lineup and the waiver alerts are unchanged.
+**Deviation from the pre-registered rule, stated plainly:** the rule said to drop the games-missed split if it did not
+beat pooling on 2024, and on 2024 alone it did not (a 0.004 tie the other way). It ships because the two other
+holdouts, one before and one after, favour it by 0.013-0.020 and the long-stint curve is the part a trade or a playoff
+projection most needs right. The pooled-with-flag variant is one argument away (`IrVariant`) if a later season says
+otherwise. Known thinness: 31 designated training samples (nflverse under-records the designation), no NFI player in the
+startable tier ever returned in the data (15 samples), and the 2024 week-1 PUP cohort is the one place the fit was
+clearly too low.
+
+### Round 2 backlog update
+7. Injury type (`report_primary_injury`) as a dimension of the Q/D/O return curves (unchanged).
+8. The fit's own calendar: the IR curves say nothing about the playoffs and the season's end; a player placed on
+   reserve in week 12 has at most 6 horizons, and the late-season samples are the thinnest.
+9. The designated-for-return curve from a fuller source (the NFL transaction wire records every designation; nflverse
+   rosters miss some): would firm up the thinnest curve that ships.
+
+## Injury type in the return curves — deep dive (Oct 11, 2026; `pnpm backtest:injuries`, `docs/backtest/injuries.json`)
+Why: the persistence curves (v1.1) treat every Out player alike, and a concussion is not a hamstring. The report
+carries `report_primary_injury` (79 distinct strings on Q/D/O rows 2021-2024, "left"/"right" prefixes included), so
+the question is whether grouping it beats the pooled status curve on the held-out season. Groups, fixed before the
+run from the strings' counts: **soft tissue** (hamstring, groin, calf, quadricep, thigh, oblique, pectoral), **knee**,
+**ankle/foot** (ankle, foot, toe, heel, achilles, shin), **concussion**, **upper body** (shoulder, ribs, chest, back,
+neck, abdomen, wrist, hand, thumb, finger, forearm, elbow), **not injury** (illness, personal matter, resting,
+coach's decision), **other** (everything else, and a missing field). Same samples, tier and metric as the
+persistence study; the group curves are shrunk toward the fitted status curve (10 pseudo-observations), so a thin
+group simply stays at the pooled curve.
+
+### Hypotheses (written before running)
+T1. Concussion resolves fast: an Out concussion plays the next week over 0.55 of the time (pooled O: 0.34) and is at
+    the Questionable level (≥ 0.75) from 2 weeks ahead.
+T2. Soft tissue is slow and recurs: an Out soft-tissue player is under 0.30 next week, and a Questionable one sits
+    below the pooled Q curve at 2-4 weeks ahead (re-aggravation).
+T3. Knee is the slowest Out group: under 0.50 through 4 weeks ahead.
+T4. Not-injury (illness, personal) is near healthy from next week: ≥ 0.85 at every horizon for Q and O alike.
+T5. The group × status × weeks-ahead fit beats the status × weeks-ahead curve on the 2024 Brier overall and for O.
+Promotion rule: T5 on 2024 is the gate (overall and O both better); then confirm on 2023 (fit 2021-2022) and 2025
+(fit 2021-2024) that it is not worse overall on either. If it fails the gate, nothing ships and the finding is
+recorded. If it passes, v1.3 = the group curves in the rest-of-season forecast only.
+
+### Results (`docs/backtest/injuries.json`, holdouts in `injuries-holdout-2023.json`, `injuries-holdout-2025.json`)
+Startable tier, Brier of P(play), the status curve (ships) vs the same with the injury group:
+
+| Holdout | status × ahead | + injury group | O only: status / grouped |
+| --- | --- | --- | --- |
+| 2023 (fit 2021-2022) | 0.169 | 0.170 | 0.213 / 0.212 |
+| **2024 (fit 2021-2023, the gate)** | **0.173** | 0.177 | 0.214 / 0.221 |
+| 2025 (fit 2021-2024) | 0.208 | 0.206 | 0.231 / 0.224 |
+
+By group on 2024 the grouped curve is worse or equal everywhere (ankle/foot 0.137 vs 0.127, concussion 0.265 vs
+0.255, soft tissue 0.179 vs 0.177). Fitted Out curves (2021-2023; n in brackets), P(play) 1..4 weeks ahead:
+soft tissue 0.33 (57), 0.56, 0.62, 0.61; knee 0.28 (30), 0.39, 0.54, 0.61; ankle/foot 0.26 (69), 0.37, 0.48, 0.58;
+concussion 0.51 (26), 0.78, 0.76, 0.81; upper body 0.36 (47), 0.48, 0.62, 0.70. Pooled O: 0.34, 0.49, 0.59, 0.65.
+
+- **T1 partly.** An Out concussion is the fastest group (0.51 next week fitted, 0.78 at 2 weeks; 0.40 and 0.71 in
+  2024, 0.78 and 0.75 in 2025), but not over 0.55 next week on the fit, and 26 training samples carry it.
+- **T2 rejected.** Out soft tissue is 0.33 next week, the pooled rate; Questionable soft tissue sits 0.02-0.05 under
+  the pooled Q curve at 2-4 weeks, within noise.
+- **T3 partly.** Out knee is the slowest group at 1-2 weeks (0.28, 0.39) but passes 0.5 at 3 weeks on the fit; in 2025
+  it stayed under 0.5 through 3 weeks (23 samples).
+- **T4 rejected on no evidence**: 33 Questionable not-injury samples next week at 0.84, then 18 or fewer.
+- **T5 rejected.** The grouped fit loses on the gate season, ties the one before and wins the one after by 0.002.
+  The groups are directionally sensible (concussion fast, knee and ankle slow) but with 25-70 Out samples per group
+  the shrunk curves move too little to help and the between-season noise swamps them.
+
+### Decision
+Nothing ships. `fitPersistence(samples, { byInjury: true })` and `injuryGroup` stay in `@fa/models` for the study
+(`pnpm backtest:injuries` reports the variant); the live fit does not set the block and the planner does not pass the
+injury. Revisit when two more seasons are in, or with the deep tier pooled in for sample size (not tried: the deep
+tier's healthy rate differs, so pooling would need the tier as a factor).
+
+## Injury type in the return curves, with 2020 added — deep dive (Oct 11, 2026; `pnpm backtest:injuries --train 2020,…`)
+Why: the injury-type study above ended "revisit when two more seasons are in". nflverse carries injury reports, box
+scores and weekly rosters back to 2019, but the FantasyPros history (DynastyProcess `db_fpecr`) has a single 2019
+weekly scrape (Dec 27: 518 rows), so 2019 gives no tier and is unusable; 2020 has a full season of weekly scrapes
+(14,129 rows). So this is "one more season", not two, and it is the COVID season: players on the reserve/COVID list are
+off the injury report, and "illness" rows may be protocol-related, which touches the **not injury** group most. Same
+samples, groups, tier, shrinkage and metric as the first study; only the training window changes.
+
+### Hypotheses (written before running)
+U1. The pooled status × weeks-ahead curve is stable: fitted on 2020-2023 it scores within 0.002 of the 2021-2023 fit on
+    2024 (0.173), and its Out curve moves by under 0.03 at every horizon.
+U2. One more season does not rescue the grouped fit: on 2024 the grouped curve stays within ±0.003 of the pooled one
+    overall and is not better on O by more than 0.005. The first study's per-group losses were noise, and noise does
+    not shrink much with a third more data.
+U3. The ordering of the Out groups holds on the 2020-2023 fit: concussion fastest next week (≥ 0.45), knee and
+    ankle/foot slowest (≤ 0.30), soft tissue at the pooled rate (0.30-0.38).
+U4. The not-injury group is where 2020 shows: its 2020-2023 Out curve at 1 week ahead is lower than the 2021-2023 one
+    (COVID-protocol absences lasting a second week), by at least 0.05 where there are 15+ samples; if the samples stay
+    under 15 the hypothesis is unresolved, not confirmed.
+Promotion rule, unchanged from the first study: the grouped fit must beat the pooled one on 2024 (fit 2020-2023)
+overall **and** for O; then it must not be worse overall on 2023 (fit 2020-2022) nor on 2025 (fit 2020-2024). If it
+passes, v1.3 = the group curves in the rest-of-season forecast only, and the planner passes the report's injury. If
+it fails, nothing ships and the finding is recorded; the next revisit is with the deep tier pooled in as a factor, or
+when 2026 is complete.
+
+### Results (`docs/backtest/injuries-from2020.json`, holdouts in `injuries-from2020-holdout-2023.json`, `-2025.json`)
+Startable tier, Brier of P(play), the status curve vs the same with the injury group, training window starting 2020:
+
+| Holdout | status × ahead | + injury group | O only: status / grouped | train / test samples |
+| --- | --- | --- | --- | --- |
+| 2023 (fit 2020-2022) | 0.170 | 0.170 | 0.215 / 0.213 | 5000 / 1370 |
+| **2024 (fit 2020-2023, the gate)** | **0.173** | 0.178 | 0.216 / 0.225 | 6370 / 1271 |
+| 2025 (fit 2020-2024) | 0.207 | 0.206 | 0.230 / 0.225 | 7641 / 1426 |
+
+Beside the first study (training from 2021): 2023 0.169 / 0.170, 2024 0.173 / 0.177, 2025 0.208 / 0.206. The extra
+season added about a third more Out samples per group (soft tissue 57 → 83, ankle/foot 69 → 96, knee 30 → 42,
+concussion 26 → 29) and moved nothing that matters. By group on 2024 the grouped curve still loses where it has the
+most data (ankle/foot 0.141 vs 0.130, concussion 0.265 vs 0.253, upper body 0.171 vs 0.167) and wins only on soft
+tissue (0.176 vs 0.178).
+
+- **U1 confirmed.** The pooled curve fitted on 2020-2023 scores 0.173 on 2024, the same as the 2021-2023 fit; its Out
+  curve is 0.33 0.49 0.59 0.63 0.67 0.68 0.66 0.68 against 0.34 0.49 0.59 0.65 0.70 0.70 0.69 0.70, within 0.03 at
+  1-4 weeks and 0.032 at 5. The baseline is stable; one more season is not going to change what ships.
+- **U2 confirmed in direction, the bound missed on the worse side.** Grouped is 0.004 worse than pooled overall on
+  2024 (0.1775 vs 0.1734; predicted within ±0.003) and 0.009 worse on O (predicted not better by more than 0.005: it is
+  not better, it is worse).
+- **U3 confirmed, one edge.** Out next week on the 2020-2023 fit: concussion 0.49 (≥ 0.45), ankle/foot 0.23 (≤ 0.30),
+  knee 0.31 (0.01 over the bound), soft tissue 0.34 (in the 0.30-0.38 band). The ordering is the same as before.
+- **U4 unresolved.** The Out not-injury group has 8 training samples at 1 week ahead (5 before 2020 was added), under
+  the 15 the hypothesis required; its fitted 0.51 vs 0.49 is the prior speaking. Questionable not-injury has 41 samples
+  at 1 week and reads 0.86 (0.84 before). Whatever 2020's protocols did, it does not reach the startable tier's report
+  rows in numbers that can be measured.
+- **Gate failed** again: worse on 2024 overall and for O. The holdouts repeat the first study: a tie on 2023, a gain of
+  0.002 on 2025.
+
+### Decision
+Nothing ships; the injury-type variant stays a study. With training from 2020 the per-group Out curves have 30-100
+samples per horizon and still do not beat the pooled curve on two of three held-out seasons, so the thin-sample
+explanation only goes so far: between-season noise in who gets hurt how is the larger term, and a group curve built
+on three or four seasons chases it. The two revisits left: the deep tier pooled in with the tier as a factor (more
+samples, different healthy rate), and the end of 2026 as a fourth holdout. `pnpm backtest:injuries --train 2020,…`
+reproduces the three files; the 2019 FantasyPros scrape is a single date and stays out of every fit.
+
+## The season's end in the IR curves — deep dive (Oct 11, 2026; `pnpm backtest:ir`, `docs/backtest/ir.json`)
+Why: the IR return curves (v1.2) are indexed by weeks ahead only. A player on reserve in week 3 and one on reserve in
+week 13 get the same P(play 4 weeks ahead), yet the second has a team that may be out of contention and a season that
+ends in 5 weeks; and the long-horizon samples (7-8 weeks ahead) can only come from early-season stints, so if early
+stints return more, the tail of the pooled curve is lifted by them. The live forecast knows the current week, so the
+candidate dimension is the week of the season the player is on reserve in: **early** (weeks 1-6), **mid** (7-12),
+**late** (13+). Same samples, tier and metric as the IR study.
+
+### Hypotheses (written before running)
+C1. Late-season stints return less: P(play) at 3-4 weeks ahead for a player on reserve in week 13+ is at least 0.10
+    below the early-season rate (shutdowns, and the roster snapshot's lag matters less than the calendar).
+C2. The pooled curve's tail is lifted by early stints: the early bucket's 7-8 weeks-ahead rate is above the pooled
+    curve's, and the mid bucket's rate at the horizons it has is below it.
+C3. A week-of-season factor on top of the shipped curves (games missed × designated), fitted as the bucket's curve over
+    the pooled curve per horizon and clipped to [0, 1] after multiplying, beats the shipped curves on the 2024 Brier
+    overall and at 3-6 weeks ahead, and is not worse on 2023 or 2025.
+Promotion rule: C3 on 2024 is the gate; confirm on 2023 and 2025 (not worse overall on either). If the gate fails,
+nothing ships and the finding is recorded; if it passes, v1.3 = the factor in the rest-of-season forecast only.
+
+### Results (`docs/backtest/ir.json`, holdouts in `ir-holdout-2023.json`, `ir-holdout-2025.json`)
+Brier of P(play), startable tier, the shipped v1.2 curves vs the same times the week-of-season factor:
+
+| Holdout | shipped (missed × designated) | + week-of-season factor |
+| --- | --- | --- |
+| 2023 (fit 2021-2022) | 0.148 | 0.152 |
+| **2024 (fit 2021-2023, the gate)** | **0.153** | 0.154 |
+| 2025 (fit 2021-2024) | 0.129 | 0.135 |
+
+Fitted bucket curves (2021-2023, shrunk toward the pooled curve; n in brackets), P(play) 1..5 weeks ahead: early
+0.04 (76), 0.09, 0.20, 0.35, 0.41; mid 0.08 (188), 0.17, 0.26, 0.34, 0.37; late 0.05 (242), 0.11, 0.17, 0.22, 0.25 (36);
+pooled 0.06, 0.13, 0.22, 0.31, 0.37. 2024 empirical at 4 weeks ahead: early 0.21 (39), mid 0.26 (66), late 0.20 (35).
+
+- **C1 partly.** On the fit a late-season stint is 0.13 under an early one at 4 weeks ahead (0.22 vs 0.35), but in
+  2024 the gap is 0.01 and the mid bucket is the highest; in 2025 the three buckets are within 0.08 of each other.
+- **C2 confirmed, and it does not matter.** The early bucket's tail (0.45, 0.44 at 7-8 weeks) sits above the pooled
+  curve (0.40, 0.42) and the mid bucket's below (0.38, 0.41): a lift of 0.02-0.05, inside the curves' noise.
+- **C3 rejected.** The factor is worse on every holdout; it adds a second thin split on top of the games-missed one,
+  and the late bucket has no data past 5 weeks ahead (the season ends), so the factor there is the pooled curve anyway.
+
+### Decision
+Nothing ships. `seasonBucket` and the `byWeek` block stay in `@fa/models` for the study (`fitIrReturn` fits them when
+the samples carry a week; `irPlayProbabilityAhead(..., "missed+designated+week")` applies the factor); the live
+variant is unchanged and the planner does not pass the week. The regular season's end is handled where it already
+was: the rest-of-season forecast stops at the last regular-season week, so a late stint's horizons are simply fewer.
+
+## A fuller designated-for-return source — checked (Oct 11, 2026)
+The IR study's thinnest curve is the designated-for-return one (31 training samples), because nflverse's weekly roster
+snapshot records the R48 code for only part of the designations. Measured on fantasy-position returns from a reserve
+list (RES → ACT / INA the next roster week): 2021 28 of 79 returns had an R48 row in the stint, 2022 21 of 53, 2023
+22 of 59, 2024 17 of 54, 2025 23 of 42; when it is recorded it is always in the week before the activation. Sources
+tried from the cloud container: nfl.com transactions, Pro-Football-Reference and ESPN's site API are all refused by
+the network policy; Sleeper too. The nflverse depth charts (reachable) were checked as a proxy: none of the 2023 or
+2024 returning players is listed on a depth chart in the week before activation, so they carry no signal.
+Conclusion: no fuller source from here. The live forecast reads the designation from Yahoo (`IR-R`), which carries the
+official tag, so the curve is applied to the right players; it is just fitted on about 40% of them, and nothing says
+the recorded 40% return differently from the rest. Revisit if a transaction feed becomes reachable, or on Kyle's
+machine where the network is open.
+
+## Expected points as the usage signal — deep dive (Oct 11, 2026; `pnpm backtest`, `docs/backtest/latest.json`)
+Why: round 1 found that trailing box-score usage is a weaker signal than the consensus rank and adds nothing to it
+(H1, H2). One reason is noise: a player's actual yards and touchdowns in a game swing far more than the opportunity
+behind them. ffopportunity (ffverse, free, reachable from the cloud) models the expected yards, touchdowns and
+receptions of every play from its situation, so a player-week has an *expected* stat line beside the actual one. The
+study swaps the usage layer's input: the trailing average of expected stat lines (with actual attempts, carries and
+targets as the volume) instead of actual ones, scored under the league's rules, everything else unchanged. Same
+walk-forward harness, test seasons 2022-2024, baselines and the shipped M3 as the comparison.
+
+### Hypotheses (written before running)
+X1. Expected usage alone beats actual usage alone (M1x vs M1): lower regret and lower RMSE at every position with
+    expected stats (QB, RB, WR, TE); K and DEF have no expected line and are unchanged.
+X2. Blended into the rank projection at 75/25 with the market term (M3x), expected usage beats the shipped M3 on
+    paired weekly regret, and the 90% block-bootstrap interval vs M3 excludes zero.
+X3. The gain is largest at RB and WR, where touchdowns drive the noise: RMSE at least 0.05 better than M3 there, and
+    smaller at QB and TE.
+X4. The signal deserves more weight than box-score usage did: 50/50 with expected usage (M2x) is at least as good as
+    75/25 (M3x) on regret, where 50/50 with actual usage was worse than 75/25.
+Promotion rule (unchanged from round 1): a change ships only if its paired weekly regret vs the current version
+(M3, v1.2's forecast) has a 90% interval above zero, or it is a wash on regret and clearly better on RMSE. If it
+ships, the live planner needs the expected-points file for the current season in its inputs (the source and parser
+exist in `@fa/ingest`), and the fit's usage priors are refit on expected lines.
+
+### Results (`docs/backtest/latest.json`, now with M1x / M2x / M3x and a paired comparison against the shipped M3)
+Walk-forward on 2022-2024, 46 test weeks, the same 552 synthetic team-weeks. Regret = points left on the bench vs the
+hindsight-best lineup; "vs M3" is the paired weekly difference against the shipped forecast, positive = better.
+
+| Model | Regret | vs B0 | vs M3 | Better weeks vs M3 |
+| --- | --- | --- | --- | --- |
+| M1 actual usage only | 21.69 | −2.07 | −2.49 [−3.09, −1.85] | 7/46 |
+| M1x expected usage only | 21.53 | −1.91 | −2.33 [−2.95, −1.68] | 8/46 |
+| **M3 rank + actual usage 75/25 + market (ships)** | **19.20** | +0.41 | — | — |
+| M3x rank + expected usage 75/25 + market | 19.42 | +0.19 | −0.22 [−0.48, +0.05] | 18/46 |
+| M2x rank + expected usage 50/50 + market | 19.61 | 0.00 | −0.41 [−0.73, −0.08] | 14/46 |
+
+RMSE on every ranked player-week, actual usage → expected usage, usage-only and blended:
+
+| Pos | M1 → M1x | M3 → M3x | ρ M3 → M3x |
+| --- | --- | --- | --- |
+| QB | 8.08 → 8.13 | 7.688 → 7.690 | 0.448 → 0.448 |
+| RB | 4.11 → 4.14 | 3.833 → 3.837 | 0.643 → 0.641 |
+| WR | 4.02 → 4.01 | 3.831 → 3.829 | 0.569 → 0.571 |
+| TE | 3.19 → 3.18 | 2.976 → 2.977 | 0.535 → 0.536 |
+
+- **X1 rejected.** Expected usage alone is 0.16 points of regret a week better than actual usage alone, but RMSE is a
+  wash (worse at QB and RB, better at WR and TE by 0.01-0.02) and both are 2+ points behind the rank. The
+  touchdown noise the expected line removes is not what makes trailing usage weak; the experts' rank already carries
+  the role, the matchup and the news that trailing games cannot.
+- **X2 rejected.** M3x is 0.22 points a week worse than M3, interval [−0.48, +0.05], better in 18 of 46 weeks.
+- **X3 rejected.** RB and WR RMSE move by 0.004 and 0.002, in opposite directions.
+- **X4 rejected.** More weight on expected usage is worse (50/50: −0.41 vs M3, interval entirely below zero).
+- Pattern across both usage sources: in this blend the usage layer's value is in the 25% weight that regularises the
+  rank toward the player's own recent volume, not in the stat line's precision. Round 1's conclusion stands: the next
+  gain in projections is a second *projection* (Sleeper), not a better usage input.
+
+### Decision
+Nothing ships; v1.2's forecast is unchanged. `expectedUsageFacts` stays in `@fa/models` and the three models in the
+backtest's list (`pnpm backtest` reports them and the paired comparison vs the shipped model, `regretVsCurrent`), so
+the question is a one-line change to re-ask once Sleeper is in: expected usage might matter more as the regulariser
+of a two-source mean than of a single rank. Raw input: `ep_weekly_<season>.csv` from ffopportunity's `latest-data`
+release, seasons 2021-2025, in the download list.
+
+## Rest-of-season rank for players unranked this week — correctness fix (Oct 11, 2026)
+Found in a Week 6 dry run on the real 2026 files: the stash logic proposed dropping Ja'Marr Chase, and he was not on
+the valuable list. The FantasyPros weekly page lists only players with a game this week, so a player on bye (or
+inactive) has no rank, and the forecaster treats "no rank" as "below the page's depth" (the cap meant for players the
+experts left off). The rest-of-season layer applied that cap to every later week too, so the four bye teams' players
+were worth ~3 points a week for the rest of the year. This is the layer trade grades, playoff odds, stashes and the
+valuable-player guardrail are built on; this week's lineup was never affected (a bye player scores 0 this week anyway).
+Fix: `PlanInput.priorEcr` carries earlier scrapes; for a later week, a player with no rank this week uses his most
+recent earlier rank (`PlayerForecast.priorRank` says so). The worker keeps each week's rows as an `ecr-weekly`
+snapshot and seeds the season's earlier scrapes from `fixtures/ingest/fp-ecr-weekly-2026-seed.csv`; the dry run reads
+`fp_ecr_weekly_<season>.csv`. In the Week 6 dry run 45 players gained a rank this way (Chuba Hubbard 2 → 10 a week).
+Not a tuned change and not backtested: the rest-of-season layer has no backtest yet (the walk-forward backtest scores
+one week at a time), and "most recent rank" is the only defensible choice without one.
+
+**Open, needs its own deep dive (round 2 backlog, item 10): the later-week rank itself.** The weekly rank is
+conditioned on this week's status: Chase's last rank before the bye was 49th (sd 27, taken while his status was in
+doubt), so he is still valued as a WR49 for the rest of the season, and any ranked player who is Questionable this
+week carries that discount into every later week. A rest-of-season rank (median of the last 4 weekly ranks, or
+FantasyPros' ROS page if a free source exists) would fix both; it needs a point-in-time evaluation of later-week
+forecasts before it ships.
+
+## ESPN weekly projections as a second source — deep dive (Oct 13, 2026; `pnpm backtest --models espn --test 2025`)
+Why: round 1 ended "the next gain in projections is a second *projection*, not a better usage input", and round 2's
+item 1 (Sleeper) has waited since on network access. Kyle's ATMFL repo (`to64time/atmfl`, read in full this session)
+runs a different base: the mean of Sleeper's and ESPN's weekly *stat-line* projections, rescored under the league's
+rules, calibrated per position, with Yahoo's number as a third voice in the current week. Its studies (2024 → 2025)
+are the evidence table at the top of this file. The piece of it we can use offline today is ESPN: ATMFL committed its
+cached ESPN projections for every week of 2024 and 2025 (and 2026 to date) in `data/sources/espn_<season>_w<WW>.json`
+(public `lm-api-reads.fantasy.espn.com` kona endpoint, QB/RB/WR/TE only, ~300 players a week, stat lines in ESPN's
+stat ids mapped to Sleeper-style keys). ESPN and Sleeper are both refused by the cloud network policy, so the live
+planner cannot fetch them from here yet; this study answers whether it is worth wiring up on Kyle's machine or from
+Trigger.dev. Data: the ESPN files copied into `data/raw/espn/` (gitignored, from the ATMFL clone), names matched to
+nflverse ids by exact normalised name and position (the crosswalk's `espn_id` is of no use: the cached rows carry
+names only). The rest of the harness is unchanged (`pnpm backtest`, synthetic 12-team rosters, regret vs the
+hindsight-best lineup, paired weekly comparison with a 90% block bootstrap over weeks).
+
+Test design: ESPN exists for 2024 and 2025 only, and the harness fits each model's calibration on the most recent
+training season, so the one clean holdout is **2025** (rank curves, priors and play rates fit on 2021-2024; the
+ESPN-blend calibration on 2024). That is 16 test weeks, a single season: weaker than the three-season round-1 test,
+and stated as such. The shipped M3 is run on the same 2025 weeks so every comparison is paired.
+
+Models (names as `packages/backtest` prints them):
+- `B0 consensus rank`, `B0c rank, calibrated`, `M3 blend 75/25 + market` (ships): the comparators, unchanged.
+- `S1 ESPN only, calibrated`: the ESPN stat line scored under the league's rules as the projection; a ranked player
+  with no ESPN line keeps the rank projection (so every lineup is set from a full set of players; coverage is reported).
+- `S2 rank + ESPN 50/50`: the plain mean of the rank projection and the ESPN projection, calibrated, no usage, no market.
+- `S2m rank + ESPN 50/50 + market`: S2 with the implied-total term.
+- `S3 M3 on the rank+ESPN mean`: M3 exactly, with its rank part replaced by the 50/50 mean (then usage 75/25, market,
+  calibration). The candidate.
+
+### Hypotheses (written before running)
+E1. A projection source is not a usage source: S1 alone is within 0.5 points of regret a week of B0c on 2025
+    (usage alone was 2.1 worse than the rank in round 1), and its RMSE is within 0.1 of B0c at every position.
+E2. Averaging two projections helps, as in ATMFL's Sleeper+ESPN test: S2 beats B0c on RMSE at each of QB, RB, WR and
+    TE, by at least 0.02, and its paired weekly regret vs B0c is positive on the mean.
+E3. **The gate.** S3 beats M3 on paired weekly regret with the 90% interval above zero, or it ties on regret (interval
+    containing zero, mean within ±0.15) and is clearly better on RMSE (at least 0.03 better at two of QB/RB/WR/TE and
+    not worse by 0.02 at any).
+E4. With two projections averaged, the usage layer's 25% is a wash: S2m and S3 are within ±0.10 of each other on
+    mean regret.
+E5. The shipped model holds on a fourth season: M3 vs B0 on 2025 is positive on the mean, with the interval not
+    entirely below zero.
+Promotion rule, unchanged: E3 is the gate. If it passes, **v1.3** = the rank+ESPN mean as the consensus part of the
+forecast (`ForecastInputs.source`, `ForecastParams.sourceWeight` 0.5 for QB/RB/WR/TE, 0 for K/DEF), and shipping it
+live needs an ESPN fetch in the worker (or from Kyle's machine) plus a freshness rule: with no ESPN line the forecast
+is M3, so a stale or missing source degrades to the current model rather than failing. If it fails, nothing ships, the
+code stays as a study variant with `sourceWeight` 0, and the finding is recorded here.
+
+### Results (`docs/backtest/espn-2025.json`; a second, shorter holdout in `espn-2026.json`)
+Run as pre-registered: `pnpm backtest --models espn --train 2021 --test 2025` (the CLI gained `--train`; without it the
+harness trained on 2024 alone, which a first run did before the flag existed and is not reported). Rank curves, priors
+and play rates fit on 2021-2024, every model's calibration on 2024, 16 test weeks (2025 weeks 2-17), 192 synthetic
+team-weeks. ESPN coverage of the ranked player-weeks: QB 51%, RB 69%, WR 76%, TE 68%, K and DEF none (ATMFL's cache
+takes ESPN's top 600 by percent owned, so the deep end of each rank list has no line and keeps the rank projection).
+
+| Model | Regret | Points | vs B0 | vs M3 (ships) | Better weeks vs M3 |
+| --- | --- | --- | --- | --- | --- |
+| B0 consensus rank | 21.64 | 89.2 | — | −0.15 [−0.84, +0.50] | 8/16 |
+| B0c rank, calibrated | 21.71 | 89.1 | −0.07 | −0.22 [−0.89, +0.41] | 8/16 |
+| **M3 blend 75/25 + market (ships)** | **21.48** | 89.3 | +0.15 [−0.50, +0.84] | — | — |
+| S1 ESPN only, calibrated | 21.57 | 89.2 | +0.07 | −0.09 [−0.74, +0.61] | 6/16 |
+| S2 rank + ESPN 50/50 | 21.60 | 89.2 | +0.04 | −0.11 [−0.62, +0.41] | 6/16 |
+| S2m rank + ESPN 50/50 + market | 21.09 | 89.7 | +0.55 [−0.34, +1.48] | +0.40 [−0.22, +1.07] | 8/16 |
+| S3 M3 on the rank+ESPN mean (the candidate) | 21.52 | 89.3 | +0.11 | −0.04 [−0.60, +0.49] | 7/16 |
+
+RMSE / bias / within-week Spearman on every ranked player-week, 2025:
+
+| Pos | n | B0c | M3 | S1 | S2 | S2m | S3 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| QB | 948 | 6.98 / +0.52 / .437 | 7.10 / −0.14 / .441 | 6.76 / +0.66 / .434 | 6.85 / +0.77 / .439 | 6.93 / +0.07 / .449 | 6.97 / +0.01 / .437 |
+| RB | 1,792 | 4.05 / +0.36 / .664 | 4.03 / +0.30 / .665 | 4.04 / +0.45 / .667 | 4.02 / +0.37 / .672 | 4.01 / +0.36 / .671 | 4.01 / +0.32 / .670 |
+| WR | 2,670 | 3.66 / +0.09 / .556 | 3.65 / −0.00 / .552 | 3.63 / +0.19 / .565 | 3.63 / +0.10 / .565 | 3.63 / +0.05 / .566 | 3.63 / +0.08 / .565 |
+| TE | 1,615 | 3.17 / +0.21 / .555 | 3.18 / +0.29 / .553 | 3.16 / +0.29 / .539 | 3.15 / +0.21 / .550 | 3.16 / +0.17 / .551 | 3.16 / +0.28 / .552 |
+
+The 2026 check (`--train 2021 --test 2026`: weeks 1-5 of the live season, 5 test weeks, 60 team-weeks, calibration on
+2025) runs the other way: S3 vs M3 −0.31 [−1.53, +1.01]; S1 alone −2.05; RMSE S3 vs M3 QB 6.45 vs 6.51 (better), RB
+3.83 vs 3.77 and WR 3.84 vs 3.80 (worse), TE 3.12 vs 3.15 (better). Five weeks say little, and they say the opposite.
+
+- **E1 confirmed.** ESPN alone is 0.14 points of regret a week *better* than the calibrated rank on 2025 (usage alone
+  was 2.1 worse in round 1) and its RMSE is better at every position, by 0.22 at QB. A stat-line projection carries
+  what the rank carries; in 2026's five weeks it did not (−1.3 vs the rank), so "carries" is not "replaces".
+- **E2 confirmed at three positions, the fourth on the line.** S2 vs B0c RMSE: QB +0.13, RB +0.03, WR +0.03, TE +0.019
+  (the bound was 0.02); paired regret +0.11 in S2's favour. The same size of gain ATMFL measured for Sleeper+ESPN over
+  Sleeper alone (+0.02 to +0.13), so the "averaging two projections" result replicates for rank+ESPN.
+- **E3, the gate: failed.** S3 ties M3 on regret (−0.04, interval well around zero) and is better on RMSE at every
+  position, but by 0.03 or more only at QB (0.13); RB 0.021, WR 0.020, TE 0.015. The rule asked for two positions at
+  0.03. The 2026 weeks, had they been the gate, would have failed it outright.
+- **E4 rejected, in the surprising direction.** With the two projections averaged, dropping the usage layer *helps* on
+  2025: S2m is 0.43 better than S3 on regret and the best model in the table (+0.40 vs M3, interval [−0.22, +1.07]).
+  In 2026 it is the reverse (S3 0.18 better than S2m). Noise of this size is why the gate is a gate.
+- **E5 confirmed.** M3 beats the rank baseline on a fourth season (+0.15 on 2025, 8/16 weeks; +0.79 on 2026's five),
+  with the usual interval around zero.
+- **A caveat the data cannot resolve from here.** The ESPN lines for 2024 and 2025 were fetched by ATMFL in
+  September 2026, long after those games. ESPN serves a "projected" line for past weeks, and ATMFL's study treats it
+  as the pre-game projection, but nothing proves it was not revised up to kickoff (inactives, late news), which would
+  flatter ESPN against the Friday FantasyPros scrape. The 2026 files were fetched at the time, and in those five weeks
+  ESPN is weaker. Until the worker stores ESPN's line at the Friday scrape time for a season, every ESPN number here
+  is an upper bound on what the live system would get.
+
+### Decision
+Nothing ships; the forecast stays v1.2 (M3). The study's code stays: `ForecastInputs.source` and
+`ForecastParams.sourceWeight` in `@fa/models` (absent from the live fit, so the forecast is unchanged byte for byte),
+`parseEspnProjections` and the `espnProjections` source in `@fa/ingest` (URL, terms, cadence), the ESPN loader and
+`ESPN_MODELS` in `@fa/backtest`, `pnpm backtest --models espn --train 2021 --test 2025` to reproduce. What the study
+settles: a second *projection* source is worth 0.02-0.13 RMSE per position, the same as ATMFL measured for
+Sleeper+ESPN, and on lineup regret that is a wash inside one season's noise; so the expected gain from the Sleeper
+item (round 2, item 1) is of this size too, not larger. The next useful step is cheap and already in the code: have
+the live system store ESPN's (and Sleeper's) line at scrape time every week from a machine that can reach them, and
+re-run this study on 2026 when it has 12+ weeks of point-in-time lines. If it then passes the gate, **v1.3** is one
+parameter (`sourceWeight` 0.5 at QB/RB/WR/TE) plus the fetch; S2m (no usage) is the variant to carry alongside it.
+
+## Taking ATMFL's ideas further — five pre-registered studies (Oct 13, 2026)
+Kyle: "can we use what they are doing and make it better?" The answer is the take-list in `docs/ATMFL-MODEL-REVIEW.md`.
+Each item below was designed by independent agents and judged (the roster-value study by a three-design panel and three
+judges; their flaws list shaped what follows) before this section was written. Everything here is committed before any
+number is computed; results tables and decisions are appended after the runs, deviations stated plainly. Shared rules:
+walk-forward only (a week-W number may use nothing dated after week W's Friday final report); the per-season table
+carries each decision because seasons are the only independent unit (a bootstrap over 10-12 season × origin blocks is
+indicative, over roster samples it is wrong); nothing ships without passing its gate; `pnpm backtest` must reproduce
+`docs/backtest/latest.json` byte for byte after every build (this week's forecast is untouched by all five).
+
+### A. Healthy-player availability ahead, and the availability-simulated roster value
+Why: the rest-of-season layer (trade grades, proposals, stashes, the valuable-player guardrail, playoff odds) sums
+each player's expected points and takes the best lineup of those expectations (`restOfSeason` → `seasonValue`). Two
+things are wrong with that, and ATMFL fixes both in its own way. (1) A player with no tag on this week's report gets
+the flat startable-tier healthy rate (0.993) in every later week, yet ATMFL measured on 2025 that a healthy starter is
+unavailable 6-11% of the time one week out and 20-35% fourteen weeks out. (2) The best lineup of expectations gives
+bench depth no value beyond filling a slot; ATMFL draws availability per player-week with common random numbers and
+takes the best lineup in each draw, so depth is worth the starts it makes, and a backup running back inherits 30% of
+his lead's points when the lead sits. Ours will be better where ATMFL's is weakest: the hazard is fitted by position on
+three to five seasons and conditioned on what the Friday plan can know (no tag on the final report), not on "played
+this week" (ATMFL's construct, which is only known after the week), with three Brier holdouts; the injured keep our
+fitted Q/D/O and IR curves instead of a hand-kept file and a 0.6 geometric guess; the handcuff share is fitted per
+training window with a prior and per-season estimates; the draw count is chosen by a measured Monte Carlo error; and the
+whole valuation is gated on held-out roster outcomes before it touches a verdict. Where ATMFL is better: its ×3 playoff
+weight answers the title-odds objective where ours (my simulated chance of playing the week) answers "points in weeks I
+play"; not under test here (question for Kyle below).
+
+**A-i. The hazard** (`pnpm backtest:availability`, `packages/backtest/src/availability.ts`, fit in `@fa/models`
+`hazard.ts`). Sample: one row per (player in the startable tier by the week's consensus page, QB/RB/WR/TE/K, status ""
+on the final report, team has a game in W, weeks ahead k = 1..14 where the team plays in W+k); outcome = appeared in the
+box score in W+k (cut, traded, benched, rested count as not playing: that is what a roster gets). Fit: empirical P(play |
+position, k) shrunk toward the pooled-position curve with 10 pseudo-observations, forced non-increasing in k. Holdouts:
+2023 (fit 2020-2022), 2024 (fit 2020-2023), 2025 (fit 2020-2024). Comparators: the flat live rate (`playRates.start[""]`),
+the last-training-season-only curve (ATMFL's one-season design), the pooled-position curve, the by-position curve, a
+pre-registered rank-band variant (top-12 of the tier vs the rest), and ATMFL's `availability_2025.json` printed as a
+reference row only (its sample is "projection ≥ 7 and played", a different construct, in-sample on 2025). Metric: Brier
+of P(play) overall, by position, by k. The deep tier is reported (`--tier deep`) and the curve is applied to a deep
+player scaled by his tier's healthy rate, as the persistence curves are.
+- A1. The by-position curve beats the flat rate on Brier overall and at every k ≥ 2 on all three holdouts (the only
+  shipping condition for the hazard; descriptive rates are reported, never gated).
+- A2. The by-position curve beats the last-season-only curve overall on at least two of three holdouts (more seasons
+  with shrinkage beat one recent season).
+- A3. By position beats pooled by less than 0.005 overall on every holdout: position matters little once the tier is
+  fixed; the rank-band split beats the plain curve on all three holdouts or does not ship.
+- A4. Handcuff (`packages/backtest/src/handcuff.ts`, fit in `@fa/models` `handcuff.ts`): pairs = the two best-ranked RBs
+  of an NFL team on the **previous** week's page with the lead in the startable tier and active in W-1 (so the pair is
+  fixed before the lead sits); observation in W = lead out (did not appear, team played) or in; share =
+  Σ(backup points in lead-out weeks − backup lead-in mean) / Σ(lead mean when he played), pairs with ≥ 2 lead-in and ≥ 1
+  lead-out weeks, lead mean > 5, pooled with a 0.20 prior and 10 pseudo-pairs; per-season estimates and the per-pair
+  distribution printed beside ATMFL's (mean 0.375, median 0.22, 33 pairs). Hypothesis: the pooled 2020-2024 share is in
+  [0.15, 0.45] with the same sign in every training season; QB's is below 0.15 and never ships.
+
+**A-ii. The roster-value study** (`pnpm backtest:roster`, `packages/backtest/src/roster-value.ts`). Blocks: season S in
+{2023, 2024, 2025} × origin week W0 in {4, 6, 8, 10} (2024's ranks start at week 4). Per block 10 seeded deals of a
+12-team league, each roster 15 players (QB 2, RB 4, WR 5, TE 2, K 1, DEF 1: the league's capacity), dealt round-robin
+after a seeded shuffle from the union of the W0 and W0−1 pages (so bye-week players are in), identical across
+valuations; rosters held fixed through week 14 (no waivers: stated limitation, the same for every valuation). 1,440
+roster samples, 12 blocks, 3 seasons. At W0 every valuation runs through the live code path (`makeForecaster` /
+`restOfSeason` → `seasonValue`) on a point-in-time `PlanInput` built from `SeasonData`: the W0 page with `priorEcr`
+from the earlier scrapes (the live rule for unranked players), the W0 final report, reserve status from `roster_weekly`
+at W0, games missed from box scores through W0−1, byes from the schedule, market lines for W0 only (later weeks'
+closing lines in `games.csv` are stripped and `leagueImplied` is undefined for them, asserted by a test), each player's
+team from his last fact ≤ W0−1 (never the 2026 crosswalk). Horizon W0..14, weights 1 (no standings: playoff weighting is
+not exercised here and is unchanged). Realized target T per roster = Σ over weeks w = W0..14 of the actual points of
+the lineup `makeForecaster` sets at week w with week-w inputs (the autopilot's own weekly rule; a player off the page
+is valued as the planner values him); the hindsight-best lineup is reported beside it, never gated (it rewards depth
+for noise). Decision sets per deal, seeded: 30 depth one-for-one swaps (the incoming player sits on the receiving
+roster's bench under V0's W0 lineup), 30 starter one-for-one swaps, 20 two-for-one depth-for-star swaps valued as-is
+(no free-agent fill: the live `gradeTrade` fills nothing), no K/DEF, each side a sample; every non-K/DEF player's
+marginal value (V(roster) − V(roster without him)) for the drop ordering; depth value = V(roster) − V(roster minus its
+six W0 bench players). Realized counterparts use T the same way. Valuations, a ladder: V0 = as shipped (flat 0.993 for
+untagged players, Q/D/O and IR curves, best lineup on expectations); V1 = V0 with the hazard in P(play) for untagged
+players in later weeks; V2 = V1 as a Monte Carlo over availability, 1,000 draws in the study, common random numbers
+keyed (season | week | player id | fit version) so a player's draws are identical on every roster and on the Vercel
+page, the best legal lineup per draw by an exact flex enumerator property-tested against `optimizeLineup` (a
+multi-position player falls back to `optimizeLineup`); V3 = V2 + the handcuff share for weeks after W0 when the lead's
+W0 status is "" or Q; A0 = an ATMFL replica (last-training-season-only curve, Q 0.85 / D 0.25 flat this week, O then
+0.7 and geometric 0.6, IR 0 for 3 weeks then 0.6, 200 draws, share 0.30), a reference row. Metrics: M1 level = mean
+(predicted − T)/T and the slope of T on predicted; M2 swap gain per week, predicted vs realized: MAE, sign agreement,
+Spearman, by stratum; M3 discordant-verdict policy payoff at the live thresholds (+1.5 accept, −2 reject per week):
+realized gain per week of swaps the candidate accepts and the previous step does not, minus the reverse, with the
+reject side scored too (an automatic reject that would have gained is a loss); M4 drop ordering = within-roster
+Spearman of predicted vs realized marginal value, and drop regret (realized marginal of the player each valuation would
+drop first minus the realized minimum); M5 depth value MAE; M6 Monte Carlo standard error of a one-for-one delta at
+200, 500 and 1,000 draws, and the run time of one 15-player valuation. Every metric is reported pooled and per season.
+- A5. V0 over-predicts T by ≥ 6% on average; V1 is within ±4% (the hazard is the level).
+- A6. V0's depth value is under half the realized one on average; V2's is within ±25%, and V2's depth MAE is lower than
+  V0's in all three seasons.
+- A7. On depth swaps V2's per-week swap-gain MAE is at least 0.15 lower than V0's in all three seasons; on starter
+  swaps V2 and V0 are within ±0.05 (the weekly projection dominates there).
+- A8. V2's drop-ordering Spearman is higher than V0's by ≥ 0.10 (V0 ties every pure bench player near zero), and its
+  drop regret is not worse.
+- A9. The discordant-verdict payoff of V1 vs V0, and of V2 vs V1, is positive pooled and in at least two of three
+  seasons; the reject side alone is not negative.
+- A10. V3 vs V2: on swaps moving the second-ranked RB of his team, V3's swap-gain MAE ≤ V2's; elsewhere equal within
+  0.02; the share is applied to too few pairs on synthetic rosters to decide, in which case it stays a study variant.
+- A11. A0 beats V0 on depth MAE (it simulates) but is worse than V2 on M1 level in at least two seasons.
+- A12. 200 common-random-number draws put a one-for-one delta within 0.25 pts/week of 1,000 draws on 95% of swaps, and
+  one 15-player, 11-week valuation at 200 draws runs under 1 s; the live draw count is the smallest of {200, 500,
+  1,000} that meets 0.25.
+- A13. Regression: with the hazard and handcuff blocks absent from the fit, every live number is byte-identical (this
+  week's forecast, lineup, win probability, `docs/backtest/latest.json`).
+Gate, a ladder judged step by step against the last step that passed (V0 → V1 → V2 → V3): a step ships only if (G1)
+its swap-gain MAE over all swaps is lower than the previous step's in each of the three seasons, (G2) its
+discordant-verdict payoff against the previous step is ≥ 0 pooled and negative in at most one season, (G3) its
+drop-ordering Spearman is ≥ the previous step's − 0.02 and its |M1 level bias| ≤ the previous step's. Tie rule, written
+now: if G1 is a wash (within 0.02 pts/week pooled, mixed by season) the step still ships when G2 is positive in two of
+three seasons and M5 depth MAE is better by ≥ 20% in every season. V1 additionally needs A1 (the hazard's own gate). V3
+additionally needs A10 and the share inside [0.15, 0.45]; otherwise the share ships as 0. If V1 passes and V2 does not,
+only the hazard ships (as an expectation; the simulation stays a study variant behind `draws: 0`). If V1 fails, nothing
+ships. Where a promoted valuation applies: trade verdicts, proposals, the Trades page and the playoff stashes; the
+valuable-player guardrail keeps its gross rule unless Kyle says otherwise (below). Live wiring if it passes:
+`pnpm model:fit` writes fixture v1.3 with `persistence.hazard` and `handcuff`; `forecastFor` applies the hazard for
+w > week and status ""; `tradeContext` hands per-week meanIfPlays / pPlay / lead to `gradeTrade`, which values both
+sides by the simulation; `proposeTrades` screens on the expectation and simulates the top 50 (ATMFL's two-stage idea);
+the trade-ideas snapshot carries the sim inputs and the seed so the Vercel page grades identically with no live data.
+Clarifications written after the harness review and before the run (Oct 13, 2026, no result seen): M3 scores each
+discordant swap once, +realized when the candidate rates the swap higher (accept over consider or reject, consider over
+reject) and −realized when lower, so an accept-to-reject flip counts once, not twice; M6 compares an independent
+200- or 500-draw valuation (its own random stream) with the 1,000-draw reference, not the first draws of the same
+stream; the "second-ranked RB" stratum and the live handcuff link mean exactly the team's second-best RB on the page
+(a third back carries no lead); each test season's V3 uses that season's own fitted share; the gate code enforces "if
+V1 fails, nothing ships" (later steps are reported as study rows only). A first full run was started before these fixes
+and stopped unread; no number from it was kept.
+Questions for Kyle (asked after the result): the playoff weeks' weight (keep P(playing) / ATMFL's ×3 / a title-leverage
+study from `playoffOdds`); whether the guardrail should move to marginal value (a handcuff to my own lead becomes
+protected); the verdict band (+1.5 / −2 was set on expectations; the study prints the realized-gain curve by predicted
+delta so a re-derived band would be evidence); hand-kept injury timelines as an owner override (ATMFL's `injuries.json`
+beats a fitted average when a return date is public).
+
+#### Results (A-i) — Oct 13, 2026; `pnpm backtest:availability`, `docs/backtest/availability.json` (2024 held out), `availability-holdout-2023.json`, `availability-holdout-2025.json`, `availability-deep-2025.json`
+Built: `@fa/models` `hazard.ts` (`HealthyHazard`, `fitHealthyHazard`, `hazardPlayAhead`, `defaultHealthyHazard`; the
+pooled QB/RB/WR/TE curve shrinks toward the written prior with 10 pseudo-observations, each position toward the
+fitted pooled curve, K toward its own prior, every curve made non-increasing in k by weighted pool-adjacent-violators)
+and `handcuff.ts` (`HandcuffShare`, `fitHandcuff`: ratio of sums over eligible pairs, shrunk toward 0.20 with 10
+pseudo-pairs, per-season estimates, a seeded 90% bootstrap over pairs); `@fa/backtest` `availability.ts`
+(`healthySamples`, `evaluateAvailability`) and `handcuff.ts` (`handcuffPairs`, `evaluateHandcuff`); the optional
+`persistence.hazard` and `handcuff` blocks on the fit types, written only by `pnpm model:fit --hazard` (off by default;
+`fixtures/models/nfl-v1.json` unchanged, asserted by a test). Nothing reads them yet: the planner, `restOfSeason` and
+`gradeTrade` are untouched, and `pnpm backtest` reproduces `docs/backtest/latest.json` byte for byte. ATMFL's
+`availability_2025.json` is copied to `fixtures/models/atmfl-availability-2025.json` for the reference row.
+
+Samples (startable tier by the week's own page, no tag on the final report, team plays in W and W+k): 41,284 /
+54,954 / 65,539 training rows for the three fits, 13,670 (2023), 10,585 (2024: its pages start at week 4) and 13,867
+(2025) held-out rows, 214-223 player-seasons each.
+
+**Brier of P(play), overall, per holdout** (lower is better; the flat row is the live 0.9934 in every later week):
+
+| holdout (fit on) | flat | last-season | pooled | by-position | rank-band | ATMFL 2025 (ref) |
+|---|---|---|---|---|---|---|
+| 2023 (2020-2022) | 0.1291 | 0.1118 | **0.1115** | 0.1130 | 0.1131 | 0.1142 |
+| 2024 (2020-2023) | 0.1486 | 0.1282 | **0.1269** | 0.1272 | 0.1273 | 0.1313 |
+| 2025 (2020-2024) | 0.1386 | 0.1188 | **0.1186** | 0.1193 | 0.1193 | 0.1231 |
+| deep tier, 2025 (2020-2024; flat = 0.6383) | 0.2521 | 0.2440 | **0.2429** | 0.2431 | 0.2431 | 0.3145 |
+
+By weeks ahead (k = 1, 2, 4, 6, 8, 10, 12, 14), flat vs by-position: 2023 0.059/0.056, 0.086/0.080, 0.119/0.108,
+0.140/0.123, 0.148/0.129, 0.170/0.145, 0.186/0.155, 0.222/0.174; 2024 0.075/0.071, 0.105/0.096, 0.145/0.127,
+0.149/0.130, 0.184/0.154, 0.218/0.175, 0.235/0.189, 0.289/0.211; 2025 0.058/0.056, 0.092/0.085, 0.120/0.108,
+0.139/0.124, 0.171/0.145, 0.187/0.154, 0.209/0.169, 0.267/0.196. The by-position curve is better than flat at every k
+on every holdout; its worst margin at k ≥ 2 is −0.0059 (2023), −0.0093 (2024), −0.0066 (2025). By position it wins
+everywhere too (QB 0.195→0.159, 0.114→0.099, 0.176→0.143; RB 0.128→0.118, 0.153→0.130, 0.122→0.110; WR 0.119→0.105,
+0.153→0.130, 0.137→0.118; TE 0.169→0.138, 0.165→0.138, 0.173→0.141; K 0.060→0.057, 0.143→0.133, 0.116→0.105).
+
+**Empirical P(play | untagged startable, k weeks ahead) on the held-out seasons** (k = 1, 2, 4, 6, 8, 10, 12, 14;
+n in the files):
+
+| | 2023 | 2024 | 2025 |
+|---|---|---|---|
+| QB | .93 .89 .80 .80 .77 .73 .67 .56 | .95 .93 .91 .90 .83 .81 .76 .50 | .92 .88 .87 .82 .80 .73 .70 .56 |
+| RB | .94 .90 .87 .85 .87 .86 .84 .80 | .92 .89 .86 .84 .82 .77 .76 .68 | .95 .92 .89 .88 .85 .83 .83 .76 |
+| WR | .94 .92 .90 .88 .86 .83 .82 .78 | .92 .89 .84 .85 .82 .78 .74 .73 | .94 .91 .87 .85 .85 .82 .80 .74 |
+| TE | .95 .91 .87 .80 .79 .75 .73 .70 | .91 .89 .79 .83 .76 .78 .91 .85 | .93 .88 .86 .83 .75 .78 .68 .62 |
+| K | .96 .95 .94 .93 .93 .91 .94 .98 | .92 .90 .87 .85 .81 .79 .71 .77 | .96 .92 .91 .88 .82 .85 .82 .88 |
+| pooled QB-TE | .94 .91 .85 .85 .84 .82 .79 .75 | .92 .89 .85 .85 .81 .78 .77 .70 | .94 .90 .87 .86 .83 .81 .78 .71 |
+
+So a healthy startable player is unavailable 5-8% of the time one week out, ~10% at two, ~15% at six and 20-30% at
+fourteen, the same picture ATMFL drew on 2025 (its construct gives 6-11% at one week). By season (pooled, k = 1 / 4 /
+8 / 14): 2020 .92/.85/.84/.77, 2021 .91/.83/.81/.72, 2022 .94/.86/.81/.74, 2023 .94/.87/.84/.75, 2024 .92/.85/.81/.70,
+2025 .94/.87/.83/.71: the two COVID-list seasons sit 2-3 points lower at one week out, which is why the 2020-2024
+fit (RB 0.91 at k = 1) undershoots 2025 (0.95) and the last-season-only curve keeps up. The fitted 2020-2024 curves
+(`availability-holdout-2025.json` → `fitted`): QB .95 .92 .90 .88 .88 .86 .85 .83 .83 .81 .79 .78 .76 .72; RB .91 .87
+.84 .82 .81 .80 .80 .80 .79 .78 .77 .75 .73 .71; WR .93 .91 .90 .88 .87 .86 .85 .85 .83 .81 .80 .80 .78 .77; TE .92
+.88 .85 .83 .81 .81 .80 .79 .79 .79 .79 .79 .76 .74; K .96 .96 .95 .94 .94 .93 .93 .93 .92 .91 .91 .91 .91 .91;
+pooled .93 .89 .87 .85 .84 .83 .83 .82 .81 .80 .79 .78 .76 .74. The deep tier (2025: flat 0.252 → 0.243) is the same
+shape at a far lower level (pooled .58 at k = 1, .54 at k = 14): a deep player is a coin flip to appear in any later
+week, and the hazard adds little there; applying the startable curve scaled by the tier's healthy rate, as the
+persistence curves are, is still the plan for him.
+
+**Hypotheses.**
+- A1 **passed** on all three holdouts: the by-position curve beats the flat rate overall and at every k ≥ 2 (and at
+  k = 1). This is the hazard's own gate; it may ship as an expectation if V1 passes the roster-value gate (A-ii).
+- A2 **not supported**: by-position beats last-season-only on 2024 only (0.1272 vs 0.1282; 2023 0.1130 vs 0.1118,
+  2025 0.1193 vs 0.1188). One recent season is as good as five with shrinkage. The pooled multi-season curve does
+  beat last-season on all three, but by 0.0003 / 0.0013 / 0.0002, which is nothing.
+- A3 **supported**: |by-position − pooled| = 0.0015 / 0.0003 / 0.0007, all under 0.005, and pooled is in fact the
+  best row on every holdout. Position matters little once the tier is fixed (K's own curve is the one real
+  difference: it is 3-5 points flatter and the position fit keeps it). The rank-band split beats the plain curve on
+  2025 only, by 0.00003, and does not ship. The `HealthyHazard` carries both the position and the pooled curves;
+  `hazardPlayAhead` reads the position one as pre-registered, and a 0.001 Brier is not a reason to change that
+  post hoc, but A-ii may use `pooled` through the same interface if it wants the marginally better row (noted for
+  the roster-value builder; a choice for Kyle, not a gate).
+- A4 **passed** for RB: pooled 2020-2024 share 0.395 (raw 0.418 on 87 eligible pairs of 511 candidates, 90% bootstrap
+  0.295-0.506), inside [0.15, 0.45], and positive in every training season (raw 0.35 / 0.53 / 0.32 / 0.33 / 0.53 on
+  19 / 22 / 14 / 20 / 12 pairs; shrunk 0.30 / 0.43 / 0.27 / 0.29 / 0.38). Checked on 2025: 0.386 (raw 0.529 on 13
+  pairs of 94 candidates, 0.14-0.63), so the fit predicts the held-out season within its interval. The per-pair
+  distribution is as skewed as ATMFL's: training mean 0.425, median 0.250, p10 −0.27, p90 1.45 (2025: 0.505 / 0.340);
+  ATMFL's 2025 construct mean 0.375, median 0.217 on 33 pairs. The share that would ship is 0.395, well above ATMFL's
+  hand-set 0.30 and the 0.20 prior. QB **not as hypothesised**: only 6 eligible QB pairs in five training seasons (a
+  backup QB is rarely on the page), fit 0.234 (raw 0.289, mostly the prior), and the 9 pairs of 2025 give raw 0.93 (a
+  backup QB takes the whole job when the starter sits); "QB below 0.15" is not supported, and QB never ships anyway.
+
+| handcuff | share | raw | pairs | ci90 | per-pair mean / median |
+|---|---|---|---|---|---|
+| RB fit 2020-2024 | **0.395** | 0.418 | 87 | 0.295-0.506 | 0.425 / 0.250 |
+| RB 2025 (check) | 0.386 | 0.529 | 13 | 0.141-0.626 | 0.505 / 0.340 |
+| RB ATMFL 2025 (ref) | — | — | 33 | — | 0.375 / 0.217 |
+| QB fit 2020-2024 (report only) | 0.234 | 0.289 | 6 | 0.163-0.330 | 0.335 / 0.154 |
+| QB 2025 (report only) | 0.545 | 0.929 | 9 | 0.387-0.811 | 1.378 / 1.130 |
+
+**Decision (A-i).** A1 passed, so the hazard is a shipping candidate; A4 passed, so the RB share (0.395) is the V3
+input. Nothing ships from this item on its own: the roster-value study (A-ii) decides V1 (hazard) and V3 (share)
+against held-out roster outcomes, and `tools/fit-model.ts --hazard` is the only writer of the blocks until then.
+Deviation from the pre-registration: none in the construct; the ATMFL reference row uses the flat rate where its
+table has no cell (K, TE beyond five weeks), stated in the file's notes.
+
+#### Results (A-ii) — `docs/backtest/roster-value.json` (merged from the three per-season runs, `roster-value-<season>.json`)
+Run as pre-registered after the harness fixes above: `pnpm backtest:roster --train 2020 --test <season> --origins
+4,6,8,10 --deals 10 --draws 1000 --m6-deals 2`, one process per test season, merged by `pnpm backtest:roster:merge`
+(the pooled numbers, the per-season table and the gate are recomputed from the raw blocks by the same functions). 11
+blocks (2024's week-4 origin has no week-3 page and was skipped), 1,320 rosters, 17,600 swap sides, 1,320 draw-count
+pairs, 90 minutes of compute. Fits: hazard and handcuff on 2020-2022 / 2020-2023 / 2020-2024 (RB share 0.388 / 0.376 /
+0.395). Pooled and per season (M1 bias = mean (predicted − T)/T; M2 = swap-gain MAE per week, all / depth / starter /
+two-for-one strata, sign agreement, Spearman; M4 = drop-ordering Spearman, drop regret; M5 = depth-value MAE and
+predicted / realized depth):
+
+| Valuation | M1 bias / slope | M2 MAE all / depth / starter / 2-for-1 | sign / ρ | M4 ρ / regret | M5 MAE / pred÷real |
+| --- | --- | --- | --- | --- | --- |
+| V0 as shipped | +0.009 / 0.96 | 2.78 / 2.18 / 3.08 / 3.22 | 0.62 / 0.40 | 0.448 / 14.7 | 42.1 / 0.51 |
+| V1 hazard as expectation | −0.077 / 1.11 | 2.76 / 2.16 / 3.06 / 3.19 | 0.62 / 0.39 | 0.446 / 14.8 | 44.9 / 0.46 |
+| V2 simulation (1,000 draws) | −0.020 / 1.03 | 2.71 / 2.17 / 3.02 / 3.05 | 0.64 / 0.42 | 0.451 / 14.1 | 29.6 / 0.94 |
+| V3 + handcuff share | −0.017 / 1.03 | 2.71 / 2.17 / 3.02 / 3.05 | 0.64 / 0.42 | 0.450 / 14.0 | 29.4 / 0.96 |
+| A0 ATMFL replica | +0.004 / 1.01 | 2.68 / 2.13 / 2.99 / 3.03 | 0.64 / 0.43 | 0.462 / 14.6 | 29.9 / 1.02 |
+
+Per season, swap-gain MAE (all) V0 / V1 / V2 / A0: 2023 2.68 / 2.65 / 2.63 / 2.61; 2024 3.01 / 2.98 / 2.91 / 2.88; 2025
+2.71 / 2.69 / 2.64 / 2.59. Depth value predicted ÷ realized, V0 / V2: 2023 0.48 / 0.95, 2024 0.50 / 0.87, 2025 0.55 /
+0.99. M3 discordant-verdict payoff (realized points per week banked by the candidate's verdicts where they differ from
+the previous step's, scored once per swap), pooled and by season:
+
+| Pair | Pooled | 2023 | 2024 | 2025 | Discordant |
+| --- | --- | --- | --- | --- | --- |
+| V1 vs V0 | −1,175 | −413 | −360 | −402 | 990 of 17,600 |
+| V2 vs V1 | +1,568 | +314 | +597 | +657 | 1,916 |
+| V2 vs V0 (not a ladder step) | +397 | −99 | +237 | +259 | 2,183 |
+| V3 vs V2 | −130 | −15 | −103 | −12 | 209 |
+| A0 vs V0 | −699 | −697 | +60 | −62 | 3,085 |
+
+M6: 200 draws put a one-for-one delta within 0.25 pts/week of the 1,000-draw reference on 99% of pairs (mean |Δ| 0.065,
+mean standard error 0.235), 500 draws on 100%; one 15-player, 11-week valuation at 200 draws takes 15-22 ms.
+
+- **A5 rejected.** V0 does not over-predict the realized target: its bias is +0.9% pooled (−4.9%, −1.7%, +8.5% by
+  season). The hazard moves it to −7.7% (under-prediction in every season). The realized target T is the lineup the
+  weekly rule sets with that week's page, which replaces a missing starter with the best available bench player; the
+  flat 0.993 overstates each player's own availability, but the roster-level sum is close to right because the
+  expectation already lets the bench fill the hole at full value. The hazard fixes the player and breaks the roster.
+- **A6 confirmed.** V0's predicted depth value is half the realized one (0.48-0.55 by season); V2's is within ±25% in
+  2023 and 2025 (0.95, 0.99) and at 0.87 in 2024; V2's depth MAE is 30% lower than V0's in every season.
+- **A7 rejected on size.** V2's swap-gain MAE on depth swaps is not 0.15 lower than V0's: it is equal (2.17 vs 2.18
+  pooled; 2.09 / 2.37 / 2.12 vs 2.09 / 2.40 / 2.11 by season). The gain is on starter and two-for-one swaps instead
+  (3.02 vs 3.08, 3.05 vs 3.22), the opposite of the hypothesis: the simulation's gain comes from valuing the whole
+  roster's availability, not from pricing the bench player in the swap.
+- **A8 rejected.** Drop-ordering Spearman V2 0.451 vs V0 0.448, not +0.10; drop regret 14.1 vs 14.7. V0 does not tie
+  the bench at zero in practice: the expectation path still ranks bench players by their own weekly expectation.
+- **A9 rejected for V1, confirmed for V2 over V1.** V1's payoff against V0 is negative in every season (−413, −360,
+  −402): the hazard lowers far-week values 5-10%, moves swaps from accept to consider and from consider to reject, and
+  the swaps it stops accepting realized gains. V2 over V1 is positive in every season (+314, +597, +657).
+- **A10 inconclusive, as foreseen.** 209 swaps of 17,600 separate V3 from V2; V3's second-back MAE is 2.05 / 2.22 /
+  2.13 vs V2's 2.05 / 2.24 / 2.15 (better in two seasons by 0.01-0.02); the payoff is −130 pooled, −103 of it in 2024.
+  The share is applied to too few pairs on synthetic rosters to decide.
+- **A11 half.** A0 beats V0 on depth MAE (29.9 vs 42.1, it simulates) and is not worse than V2 on level bias (+0.4% vs
+  −2.0%); the second clause is rejected. A0 is in fact the best row on swap-gain MAE (2.68) and sign agreement (0.64),
+  because its untagged curve is the last season's raw empirical rate (no shrinkage) and the shipped persistence curves
+  are replaced by flat rules; its discordant-verdict payoff against V0 is negative pooled (−699) and in two seasons.
+- **A12 confirmed.** 200 draws suffice (99% within 0.25); the live draw count would be 200.
+- **A13 holds.** With the blocks absent from the fit every live number is byte-identical (`pnpm backtest` reproduces
+  `latest.json`; the planner's regression test pins the plan, rest-of-season and trade values to the pre-change code).
+
+#### Decision (A-ii)
+**Nothing ships.** The ladder's first step, V1 (the hazard as an expectation), passes G1 (lower swap-gain MAE in all
+three seasons) but fails G2 (payoff −1,175, negative in every season) and G3 (|bias| 0.077 vs 0.009), and the
+pre-registered rule says that when V1 fails nothing ships. So the hazard that passed its own Brier gate (A-i) stays
+out of the live forecast: a better P(play) per player makes a worse roster value, because the layer it feeds assumes
+the roster absorbs the absence at full bench value. The simulation (V2) is the real finding of the study, and it is
+not shippable from this run: it was pre-registered as the step after V1, and judged against V1 it passes every clause
+(+1,568 payoff, lower MAE, higher ρ, lower |bias|) while judged against V0, the comparison the live system would face,
+it passes G1 in two of three seasons (2023 −99 payoff) and fails G3's bias clause in 2024 (0.042 vs 0.017). A clean
+answer needs a new pre-registered study with V2-on-V0's-availability as the single candidate against V0, with G2 and
+G3 as written and the 2023 season as the one to beat. That study is a one-line change to the harness
+(`--valuations V0,V2 --hazard false`) and is the next item in the model backlog. Also recorded: the ATMFL replica
+scores better than our ladder on swap error because it uses one unshrunk recent season for the healthy curve, which
+argues for testing the last-season-only curve (A2's loser on Brier) as the simulation's availability input in that
+study, and that the handcuff share decides nothing on synthetic rosters (209 discordant swaps). The simulation code,
+the hazard and the handcuff fit stay in the repo as study variants; the live fixture is unchanged (v1.2).
+
+#### Follow-up study, pre-registered (Oct 14, 2026, before the run): the simulation alone against the shipped valuation
+Kyle's decisions on the A-ii result: run V2 alone against V0 (yes); the playoff weeks keep the P(playing) weights (no ×3,
+no title-leverage study for now); the valuable-player guardrail keeps the per-player sum whatever ships. Design: the
+same harness, same blocks, deals, decision sets, draws and metrics as A-ii, `pnpm backtest:roster --valuations V0,V2
+--hazard false`: no hazard is fitted or applied, so V2 is the Monte Carlo over the **shipped** availability (flat
+0.993 for untagged players, the Q/D/O and IR curves for the rest) on exactly V0's per-week inputs; the only difference
+between the rows is the best lineup of expectations (V0) versus the mean over 1,000 common-random-number draws of the
+best lineup per draw (V2). Single candidate, single comparison. Evidence already in hand from A-ii and stated as such:
+V2 (then on V1's inputs) beat V0 on swap-gain MAE in all three seasons, on depth value everywhere, on the discordant
+payoff in 2024 and 2025 but not 2023 (−99), and had a larger |level bias| in 2024 (0.042 vs 0.017). So the expectation
+written before this run is that G1 passes, G2 turns on 2023, and G3's bias clause is the risk.
+- S1. G1: V2's swap-gain MAE (all swaps) is below V0's in each of 2023, 2024 and 2025.
+- S2. G2: V2's discordant-verdict payoff against V0 is ≥ 0 pooled and negative in at most one season (2023 is the one
+  to beat: it was −99 with the hazard in the inputs).
+- S3. G3: V2's drop-ordering Spearman ≥ V0's − 0.02 and its pooled |level bias| ≤ V0's.
+- S4. Depth value: V2's predicted ÷ realized is within ±25% in every season (V0 ≈ 0.5).
+- S5. M6: 200 draws within 0.25 pts/week of 1,000 on ≥ 95% of pairs, so the live draw count is 200.
+Gate: the ladder's G1, G2 and G3 as written for A-ii, judged V2 against V0, with the tie rule as written (a wash on
+G1 within 0.02 pooled ships only with G2 positive in two of three seasons and depth MAE better by ≥ 20% everywhere).
+If it passes, **v1.3 of the decision layer** (the forecast is untouched): `tradeContext` passes `valuation:
+"simulated"`, 200 draws, the seed `${leagueId}|${season}|${week}|${fit.version}`; `gradeTrade` and `proposeTrades`
+value both sides by the simulation (proposals screened on the expectation, top 50 simulated); the trade-ideas snapshot
+carries the sim inputs so the Vercel Trades page grades identically; the playoff stashes use the same valuation; the
+valuable-player guardrail and `playoffOdds` are unchanged. If it fails, the expectation stays and the simulation
+remains a study variant.
+
+#### Results and decision of the follow-up (Oct 14, 2026; `docs/backtest/roster-value-v2.json`, merged from `roster-value-v2-<season>.json`)
+Run as pre-registered: `--valuations V0,V2 --hazard false`, same blocks, deals, draws and decision sets, 11 blocks,
+1,320 rosters, 17,600 swap sides, 42 minutes of compute (three processes). V2 is the 1,000-draw simulation on exactly
+V0's per-week inputs.
+
+| Season | M2 swap MAE V0 / V2 | M3 payoff V2 vs V0 (discordant) | M1 bias V0 / V2 | M4 ρ V0 / V2 | M5 depth pred÷real V0 / V2 |
+| --- | --- | --- | --- | --- | --- |
+| 2023 | 2.68 / 2.64 | +25 (522) | −0.049 / −0.029 | 0.468 / 0.469 | 0.48 / 0.67 |
+| 2024 | 3.01 / 2.94 | +169 (419) | −0.017 / +0.003 | 0.441 / 0.438 | 0.50 / 0.66 |
+| 2025 | 2.71 / 2.65 | +293 (577) | +0.085 / +0.106 | 0.432 / 0.440 | 0.55 / 0.72 |
+| pooled | 2.78 / 2.73 | +487 | +0.009 / +0.029 | 0.448 / 0.450 | 0.51 / 0.69 |
+
+- **S1 confirmed.** Lower swap-gain MAE in every season, on every stratum (starter 3.04 vs 3.08, two-for-one 3.09 vs
+  3.22 pooled; depth 2.17 vs 2.18).
+- **S2 confirmed.** The discordant-verdict payoff is positive in all three seasons, 2023 included (+25 on 522 swaps),
+  +487 pooled: where the simulation's verdict differs from the expectation's, following it banked points.
+- **S3 fails on the bias clause.** ρ passes (0.450 vs 0.448). Pooled |bias| is 0.029 for V2 against 0.009 for V0,
+  because the pooled number is the absolute value of a mean of signed season biases and V0's seasons cancel (−4.9%,
+  −1.7%, +8.5%) where V2's do not (−2.9%, +0.3%, +10.6%). Per season V2's |bias| is smaller in 2023 and 2024 and
+  larger in 2025 (the season both over-predict). The clause was written as "pooled" and the rule is the rule.
+- **S4 rejected.** Depth value predicted ÷ realized is 0.66-0.72, not within ±25% of 1: without the hazard the
+  simulation prices depth at two thirds of what it realizes (with the hazard in A-ii it reached 0.87-0.99). Still far
+  above V0's 0.48-0.55.
+- **S5 confirmed.** 200 draws within 0.25 pts/week of 1,000 on 99% of pairs (mean |Δ| 0.040); 16 ms per valuation.
+
+**Decision: nothing ships, by the rule as written.** G1 and G2 pass everywhere; G3's pooled-|bias| clause fails. The
+finding is recorded without spin: the simulation is a better trade grader than the expectation on the two metrics
+that are the decision (swap error, realized payoff of its verdicts) in all three seasons, and the clause that stops
+it measures something the decision does not use (a pooled signed level that rewards cancellation between seasons).
+Changing the clause after seeing the result is exactly what the rule forbids, so the options go to Kyle: (a) leave
+the expectation in place; (b) re-register G3 as per-season |bias| not worse in at least two of three seasons, and
+run the study once more (the samples are on disk; a third run is a 40-minute re-run with the same seeds, which would
+reproduce these numbers, so the re-registration is the only thing that changes); (c) ship on G1 + G2 alone by his
+decision, recorded as a deviation. Until he decides, the expectation stays and the simulation remains a study variant.
+
+#### Re-registration of G3 (Oct 14, 2026, Kyle's decision, written before the re-run)
+Kyle chose option (b): G3's bias clause becomes "the candidate's |level bias| is not worse than the previous step's in
+at least two of the three seasons" (the Spearman clause is unchanged); G1, G2 and the tie rule are unchanged. The
+re-run uses the same seeds, blocks and decision sets (`pnpm backtest:roster --valuations V0,V2 --hazard false
+--bias-rule per-season`, merged with `--bias-rule per-season`), so every metric is expected to reproduce the table
+above to the printed precision; what can change is only the gate line. The pooled-|bias| numbers stay in the report
+for the record. If G1-G3 pass under the re-registered clause, the simulation ships as pre-registered in the follow-up
+(200 draws, trades, proposals, the Trades page and stashes; the forecast, the guardrail and `playoffOdds` unchanged).
+#### Result of the re-run under the re-registered clause (Oct 14, 2026; `docs/backtest/roster-value-v2b.json`)
+Every metric reproduces the first follow-up run to the printed precision (same seeds: the pooled and per-season
+tables above are the re-run's). Gate under the re-registered G3: G1 passes in every season (2.64 vs 2.68, 2.94 vs
+3.01, 2.65 vs 2.71), G2 passes (+487 pooled, +25 / +169 / +293 by season), G3 passes (ρ 0.450 vs 0.448; |bias| per
+season 0.029 vs 0.049, 0.003 vs 0.017, 0.106 vs 0.085: not worse in two of three). **The simulation ships as the
+decision layer's v1.3**, exactly as the follow-up pre-registered: `tradeContext` values both sides by the 200-draw
+common-random-number simulation (seed `${leagueId}|${season}|${week}|${fit.version}`), `gradeTrade` and
+`proposeTrades` (screened on the expectation, top 50 simulated) and the playoff stashes use it, the trade-ideas
+snapshot carries the sim inputs and the seed so the Vercel Trades page grades identically with no live data; the
+forecast, this week's lineup, the valuable-player guardrail (per-player sum, Kyle's decision) and `playoffOdds` are
+unchanged; the verdict band stays +1.5 / −2 (Kyle's decision). Recorded for the record: the first follow-up run failed
+the pooled-|bias| clause and nothing was changed until Kyle chose the re-registration; the hazard (A-i) is still not
+in the live forecast (A-ii's V1 step failed), and the depth value under the shipped simulation is two thirds of what
+rosters realize (S4), which is where the next gain lies.
+
+#### Wired live as decision-layer v1.3 (Oct 14, 2026)
+`tradeContext` (and so `gradeOffer`, `tradeIdeas`, `tradeIdeasSnapshot`, `gradeIncomingOffers`, the Tuesday snapshot
+and the Vercel Trades page) values every roster by `seasonValue(..., { valuation: "simulated", draws: 200 })` with
+the seed `${leagueId}|${season}|${week}|${fit.version}` and `firstWeek` = the current week, the playoff weights
+applied inside the draws, one uniform cache per context (a player's draws are identical on every roster of a grade);
+`proposeTrades` screens on the expectation and simulates the top 50 as the study did. The snapshot carries every
+player's `sim` inputs, the weights and a `valuation` block, and the site grades from them with the same call (test:
+the snapshot's grade equals the live grade to the last digit). The playoff stashes value a player by his simulated
+marginal value to my roster (what the roster loses without him, gains with him), candidates screened on the
+per-player sum first (the best thirty worth at least half the stash margin over my weakest droppable). Unchanged:
+the forecast, this week's lineup, `playoffOdds`, the valuable-player guardrail (per-player sum) and the verdict band.
+`valuation: "expected"` on the trade options is the v1.2 path, kept for comparisons; no handcuff share is applied
+(V3 failed its step).
+
+#### Owner injury overrides (built Oct 14, 2026)
+Kyle's answer to the last question above: yes, a hand-kept timeline beats the fitted average when a return date is
+public, so the planner accepts a per-player override (`leagues/leagues.json` → `preferences.injuryOverrides`:
+`player`, `outThrough`, `pReturn`; `pnpm db:seed` resolves the player to a canonical id and refuses to write an
+unknown name). The rule is ATMFL's: P(play) = 0 for every week through `outThrough` (this week included: the
+override beats the injury report, so the lineup benches him), `pReturn` in the first week after, then
+1 − (1 − pReturn) × 0.4^k for k further weeks (he returns with probability 0.6 each later week if not yet back), scaled
+by the player's tier as the fitted curves are, never above his healthy rate, with byes still zeroing the week. An
+override whose `outThrough` is more than a week in the past is stale and ignored with a note. No fitted number
+changes: a player without an override gets the same forecast as before (the planner regression test holds), and the
+override is logged on the plan (`PlayerForecast.override`, a "Injury overrides from leagues.json" note). Not a model:
+no backtest, no gate; it is owner knowledge entered by hand and shown wherever it was used.
+
+### F. In-season level term
+Why: after calibration the shipped forecast is biased +0.93 at QB and +1.39 at K on 2022-2024 (round 1), and the
+calibration intercept moves by season. ATMFL adds, per position, the mean residual of this season's starters so far,
+shrunk toward 0 with a prior worth 200 starter-weeks, to every projection. Two flaws in that recipe: the prior strength
+is a hand-picked constant, and an additive term fitted on starters shifts a deep-ranked player by the same points.
+Design (`pnpm backtest --models level --train 2020 --test 2022,2023,2024,2025`, in `packages/backtest/src/run.ts`):
+`forecastSeason` already walks weeks in order, so the per-position residual store (actual − calibrated mean-if-plays,
+played, rawIfPlays ≥ 2) is filled only after week w's rows are forecast: leakage is impossible by construction and a
+test perturbs week W's actuals and asserts the week-W level does not move. Forms: additive on startable-tier residuals
+(ATMFL's shape, cleaned) and multiplicative (a shrunk ratio of actual to projected, tier-aware by construction). Prior
+strength in weeks-equivalent k ∈ {0, 2, 4, 8, 16} (n0 = k × the position's startable rank count, so every position
+shrinks on the same time scale), plus an empirical-Bayes row (n0 = σ²_resid / τ²_level from the training seasons) and
+an ATMFL replica row (additive, all ranked players, n0 = 200 player-weeks). Selection by leave-one-season-out across the
+four test seasons on the mean over positions of (RMSE_M3 − RMSE_model)/RMSE_M3, applied mechanically; the chosen model
+of each fold is what enters that fold's held-out numbers. M3 is re-run in the same configuration (train from 2020) so
+every comparison is paired; 62 test weeks (2022 and 2023: 16 each, 2024: 14, 2025: 16), 2026 weeks 1-5 reported as a
+sniff test, not gated. New reported metrics: accuracy by season, by tier (start / deep), by week band (1-4, 5-8, 9+),
+lineup-total bias per season, the candidate's week-by-week level at QB and K.
+- L1. A season level exists at QB and K: between-season SD of the season-mean residual ≥ 0.5 points after removing
+  within-season sampling variance; ≥ 0.2 at RB/WR/TE. Where L1 fails the selected prior is the largest on the grid.
+- L2. The selected candidate halves the mean absolute per-position-season bias at QB and K and leaves RB/WR/TE within
+  ±0.20 in every season.
+- L3. RMSE on all ranked player-weeks improves vs M3 by ≥ 0.03 at QB and ≥ 0.05 at K, not worse by 0.02 anywhere; on
+  the deep tier the multiplicative form is not worse than M3 by 0.02 at any position while the additive form is worse by
+  ≥ 0.02 at QB.
+- L4. Lineup regret is a wash (mean within ±0.15, interval containing zero: a per-position level cannot reorder a
+  single-position slot), while the lineup-total bias per season falls by at least half in 3 of 4 seasons.
+- L5. The leave-one-season-out selection picks a finite non-zero prior (k in 2-16) in every fold and the same form in
+  at least 3 of 4 folds; the empirical-Bayes n0 is within one grid step at QB and K. If k = 0 ever wins a fold, the level
+  is a weekly-noise fit and L5 fails.
+- L6. In weeks 1-4 the candidate equals M3 within 0.1 RMSE everywhere; from week 8 the QB bias per season is within
+  ±0.4; the ATMFL replica row is not better than the selected candidate at any position.
+Gate: the standing rule vs M3 on the pooled 62 held-out weeks with the leave-one-season-out candidate: (a) paired weekly
+regret interval above zero, or (b) a wash on regret and RMSE better by ≥ 0.03 at QB and ≥ 0.05 at K, not worse by 0.02
+anywhere, the QB and K bias at least halved, the deep tier not worse by 0.02 anywhere. Either branch needs L5's
+stability. If it passes: v1.3 = M3 + the level (`Fitted.level = { form, priorWeeks }` written by `pnpm model:fit`), and
+the planner computes the same term from `factsThisSeason` and `priorEcr` (the worker's `rememberEcr` must then return
+every earlier week's snapshot, not six). If it fails, nothing ships. Question for Kyle if it passes: apply the level to
+every week (trade values move with it) or this week only.
+
+#### Results (Oct 13, 2026; `pnpm backtest --models level --train 2020 --test 2022,2023,2024,2025` → `docs/backtest/level.json`; sniff `--test 2026` → `level-2026.json`)
+Built as designed: `packages/models/src/level.ts` (`SeasonLevelSpec`, `fitSeasonLevel`, `applyLevel`, `ebPriorWeeks`),
+`ForecastInputs.level` / `Fitted.level` in `forecast.ts` (inert unless both are set: `pnpm backtest` reproduces
+`docs/backtest/latest.json` byte for byte), the `level` model set in `packages/backtest/src/run.ts` + `level.ts`. All
+candidates re-forecast M3's cached rows, walking each test season week by week; the residual store is filled only after
+a week's rows are re-forecast, and `packages/backtest/test/level.test.ts` perturbs week W's actuals and asserts the
+week-W level and forecasts do not move (weeks > W do). 14 rows: M3 (trained from 2020, so every comparison is paired),
+additive k ∈ {0, 2, 4, 8, 16} on startable-tier residuals (`LA*`), multiplicative k ∈ {0, 2, 4, 8, 16} on the same
+samples (`LM*`, level = (n·R + n0)/(n + n0), R = Σactual/Σprojected), an EB row per form (`LAeb`, `LMeb`: n0 =
+σ²/τ² per position from the training seasons, forecast with the fold's own fit, so the calibration season is in-sample
+and τ² is if anything understated; the per-position n0 is JSON `null` where τ² ≤ 0, i.e. no level) and the ATMFL
+replica (`LR`: additive, all ranked players, n0 = 200 player-weeks). Sample = played, raw projection ≥ 2. 62 held-out
+weeks, 744 synthetic team-weeks; 2024 ranks start at week 4 as before. Deviation from the design: none in the recipe;
+one addition, the composite `L*` is the leave-one-season-out choice applied to each held-out season, and it is what the
+gate line reads.
+
+Leave-one-season-out selection (score = mean over positions of (RMSE_M3 − RMSE)/RMSE_M3 on the three other seasons,
+in %; the chosen row per fold in bold):
+
+| Held out | LA0 | LA2 | LA4 | LA8 | LA16 | LAeb | LM0 | LM2 | LM4 | LM8 | LM16 | LMeb | LR replica |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2022 | −0.46 | −0.13 | −0.05 | −0.00 | +0.02 | −0.02 | −0.25 | −0.05 | −0.01 | +0.02 | +0.02 | −0.02 | **+0.12** |
+| 2023 | −0.63 | −0.25 | −0.16 | −0.09 | −0.04 | −0.02 | −0.42 | −0.17 | −0.11 | −0.06 | −0.03 | −0.03 | **+0.07** |
+| 2024 | −0.60 | −0.27 | −0.18 | −0.10 | −0.05 | −0.04 | −0.39 | −0.19 | −0.13 | −0.07 | −0.04 | −0.04 | **+0.02** |
+| 2025 | −0.21 | +0.01 | +0.04 | +0.06 | +0.05 | +0.03 | −0.08 | +0.05 | +0.06 | +0.06 | +0.05 | +0.02 | **+0.10** |
+
+The replica wins every fold, by a tenth of a percent of RMSE; every grid row with k ≤ 8 loses in three folds, and k = 0
+(the raw running mean) loses everywhere by half a percent: the level is mostly weekly noise. `L*` = the replica in all
+four seasons.
+
+Pooled gate line, `L*` vs M3 (positive Δ = better than M3):
+
+| | QB | RB | WR | TE | K | DEF |
+| --- | --- | --- | --- | --- | --- | --- |
+| n (ranked player-weeks) | 2,860 | 7,074 | 10,419 | 6,218 | 1,945 | 1,854 |
+| M3 RMSE / bias | 7.47 / +0.59 | 3.88 / +0.12 | 3.77 / +0.25 | 3.02 / +0.24 | 4.96 / +1.33 | 6.39 / −0.06 |
+| L* RMSE / bias | 7.46 / +0.58 | 3.88 / +0.14 | 3.77 / +0.24 | 3.03 / +0.24 | 4.95 / +1.24 | 6.39 / −0.04 |
+| ΔRMSE, all ranked | +0.006 | −0.001 | +0.002 | −0.002 | +0.014 | +0.008 |
+| ΔRMSE, deep tier | +0.006 | +0.001 | +0.000 | −0.002 | +0.027 | +0.018 |
+| ΔRMSE, startable tier | +0.006 | −0.002 | +0.005 | −0.001 | −0.006 | −0.004 |
+
+Paired weekly lineup regret `L*` vs M3: +0.061 [−0.039, +0.161], better in 17/62 weeks (M3 19.97, `L*` 19.91 points
+per team-week). Among all rows the best regret is LM8's +0.07 [−0.01, +0.16]; none clears zero.
+
+By season (RMSE / bias, M3 → `L*`):
+
+| Season | QB | RB | WR | TE | K | DEF |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2022 | 7.08 / +0.29 → 7.08 / +0.43 | 3.87 / −0.10 → 3.87 / +0.06 | 3.76 / +0.13 → 3.76 / +0.17 | 3.05 / +0.11 → 3.05 / +0.17 | 4.76 / +1.30 → 4.75 / +1.25 | 6.20 / +0.20 → 6.20 / +0.11 |
+| 2023 | 7.59 / +0.92 → 7.59 / +0.85 | 3.80 / +0.07 → 3.80 / +0.13 | 3.74 / +0.37 → 3.73 / +0.24 | 2.89 / +0.26 → 2.89 / +0.27 | 5.02 / +1.42 → 5.00 / +1.30 | 6.75 / +0.46 → 6.74 / +0.28 |
+| 2024 | 8.40 / +1.81 → 8.37 / +1.63 | 3.81 / +0.25 → 3.81 / +0.16 | 3.97 / +0.48 → 3.97 / +0.46 | 2.97 / +0.31 → 2.97 / +0.25 | 4.90 / +1.32 → 4.88 / +1.22 | 6.04 / −0.92 → 6.00 / −0.52 |
+| 2025 | 7.08 / −0.12 → 7.08 / −0.09 | 4.03 / +0.30 → 4.02 / +0.23 | 3.65 / +0.03 → 3.64 / +0.12 | 3.17 / +0.31 → 3.17 / +0.29 | 5.16 / +1.27 → 5.15 / +1.20 | 6.51 / −0.08 → 6.52 / −0.08 |
+
+By week band (RMSE / bias, M3 → `L*`): weeks 1-4 QB 7.13 / +0.70 → 7.12 / +0.64, K 5.21 / +1.92 → 5.20 / +1.86;
+weeks 5-8 QB 7.50 / +0.57 → 7.51 / +0.56, K 4.98 / +1.24 → 4.95 / +1.11; weeks 9+ QB 7.56 / +0.56 → 7.55 / +0.57, K
+4.88 / +1.19 → 4.87 / +1.12. QB bias from week 8 per season, M3 → `L*`: 2022 +0.39 → +0.61, 2023 +1.21 → +1.21, 2024
++2.15 → +1.91, 2025 −0.41 → −0.35. Lineup-total bias per season (mean predicted − actual total of the lineup the model
+chose; negative = the chosen lineup scores more than its forecast, the P(play) discount on players who then play), M3 →
+`L*`: 2022 −1.66 → −2.40, 2023 −5.61 → −4.98, 2024 −7.05 → −6.68, 2025 −0.27 → −0.39.
+
+Where the bias lives (M3, pooled 2022-2025): the startable tier is nearly unbiased at QB (+0.03) and K (+0.04); the
+deep tier carries it (QB +0.82, K +2.28, with 2.5× and 1.4× as many player-weeks as the startable tier). Per season the
+played startable-tier mean residual at QB is −0.05, −0.39, +1.35, −1.13: two seasons with a level of about ±1.2
+points, two without. The between-season SD after removing sampling variance (L1, startable tier): QB 0.83, RB 0.00, WR
+0.40, TE 0.24, K 0.47, DEF 0.73; on all ranked players QB 0.58, RB 0.18, WR 0.27, TE 0.09, K 0.00, DEF 0.52. Against a
+per-starter-week residual SD of 8.8 at QB (14 starters a week), the running mean needs ~9 weeks (σ/√n ≈ τ) to be as
+precise as the prior is wide, which is exactly the EB answer: n0 at QB = 94-152 player-weeks ≈ 7-11 weeks in every
+fold; at K the EB prior is infinite in 3 of 4 folds, at RB in all four. The week-by-week level the replica applies at QB
+(`L*`, additive points) stays inside ±0.5 in every season: 2022 drifts from +0.18 (week 3) to −0.40 (week 17); 2023
++0.40 → +0.03; 2024 −0.11 → +0.52; 2025 +0.13 → −0.24; at K inside ±0.3 everywhere. The unshrunk running mean (LA0)
+swings by more than a point within a season (2022 QB +0.92 at week 3, −0.83 at week 8; 2025 K −1.48 at week 8, −0.48 at
+week 17), which is the noise the shrinkage is paying for.
+
+2026 sniff test (weeks 1-5, 407 QB player-weeks, not gated): no row beats M3 on the selection score (best LAeb/LMeb at
+−0.03%, replica −0.08%, k = 0 rows −1.0 to −1.5%); QB RMSE 6.50 → 6.50 (replica 6.52), K 5.14 → 5.15, biases unmoved
+(QB −0.39 → −0.39, K +1.57 → +1.60). Consistent with the held-out seasons.
+
+Verdicts on the pre-registered hypotheses:
+- L1 **partly**: a season level exists at QB (τ 0.83 ≥ 0.5) and DEF (0.73), not at K (0.47) or RB (0.00); WR (0.40)
+  and TE (0.24) clear 0.2. Where it fails the EB prior is infinite (K in 3 of 4 folds, RB in 4 of 4), as predicted.
+- L2 **fails**: mean |bias| per season at QB 0.79 → 0.75, at K 1.33 → 1.24 (needed halving). RB/WR/TE are not within
+  ±0.20 in every season either (RB 2025 +0.23, WR 2024 +0.46, TE 2025 +0.29), inherited from M3 and unchanged.
+- L3 **fails**: ΔRMSE QB +0.006 (needed ≥ 0.03), K +0.014 (needed ≥ 0.05); nothing worse by 0.02 (holds). Deep tier:
+  the multiplicative form is never worse than M3 by 0.02 (holds); the additive form is not worse by 0.02 at QB either
+  (LA16 +0.002, LA2 −0.001, LA0 −0.009): after shrinkage the level is too small to hurt anyone, so the tier argument
+  against ATMFL's shape is moot at these magnitudes.
+- L4 **half**: regret is a wash (+0.06, interval contains zero, within ±0.15) as predicted; the lineup-total bias falls
+  in 0 of 4 seasons by half (it is a P(play) effect, not a level).
+- L5 **passes vacuously**: the same form (additive) in all four folds and a finite non-zero prior (the replica's 200
+  player-weeks) in every fold; k = 0 never wins. But no grid row wins a fold, and the EB n0 at K is infinite, not within
+  a grid step of anything; at QB it is 7-11 weeks, one step from 8.
+- L6 **mostly**: weeks 1-4 within 0.1 RMSE everywhere (max Δ 0.01, holds); QB bias from week 8 within ±0.4 only in
+  2025 (2022 +0.61, 2023 +1.21, 2024 +1.91: fails); the replica is not better than the selected candidate at any
+  position only because it is the selected candidate.
+
+#### Decision
+**Gate: FAILED. Nothing ships.** Branch (a) fails (regret +0.061 [−0.039, +0.161]); branch (b) fails on RMSE (QB +0.006
+< 0.03, K +0.014 < 0.05) and on bias (QB +0.59 → +0.58, K +1.33 → +1.24, neither halved). `fixtures/models/nfl-v1.json`
+stays at v1.2, the live planner is unchanged, and `rememberEcr` keeps returning six snapshots. `Fitted.level` and
+`ForecastInputs.level` remain in `@fa/models` as the inert hook (absent → byte-identical forecasts) and the `level`
+model set stays runnable for a later season.
+
+Why it fails, in one line: the bias this term was meant to remove is not a season level. M3's +0.6 at QB and +1.3 at K
+sit in the deep tier (ranked below the startable range, where actual = 0 when he does not play), while the startable
+tier is unbiased within ±0.05 pooled, and a level fitted on starters (or shrunk to nothing on the whole page) cannot
+reach it. The season-to-season signal that does exist at QB (±1.2 in 2024 and 2025) is the size of the sampling noise
+of a half-season of starter-weeks, so by the time the running mean knows it the season is mostly over, and the
+unshrunk version is worse than no level at all in every fold. The two follow-ups this points at, for the backlog, not
+for this item: (1) the deep-tier bias is a play-probability or rank-curve problem below the startable range (the
+unconditional rank curve divided by 0.93, then × P(play), overstates deep players who sit; a tier-specific divisor or a
+deep-tier calibration is the test); (2) the lineup-total bias (−1.7 to −7.1 points per lineup per season) is the P(play)
+discount on starters who then play; a conditional lineup total (sum of mean-if-plays for those who play) is what the
+matchup simulation already draws, so the site should show that, not the unconditional sum. Kyle's question (apply to
+every week or this week only) is moot.
+
+### D. Breakout and vacated-volume alerts
+Why: ATMFL's `breakouts.py` flags usage-share jumps (snap +20 pp, target +10 pp, carry +20 pp, red-zone +20 pp with ≥ 2
+looks, min 35% snaps) against the player's own prior three weeks, and a backup whose lead is out. Those thresholds are
+constants nobody tested. Here they are versioned data in the fit (`breakouts` block), validated before they ship in a
+walk-forward study, and every alert is logged and graded. The forecast is untouched (usage adds nothing to it, round 1):
+alerts appear in the plan's notes, the Tuesday scorecard message, and a "Role changes" section on the Home and Team
+pages. Data: box scores (targets, carries) and ffopportunity expected lines (2021-2025) are in hand; nflverse snap
+counts 2020-2026 were downloaded this session (PFR ids, joined by normalised name + team + position, ambiguous names
+skipped); **there is no red-zone target or carry column in nflverse's weekly stats or in ep_weekly**, so ATMFL's
+red-zone rule is replaced by an expected-touchdown share from ffopportunity, tested rather than assumed. Study
+(`pnpm backtest:breakouts --train 2020 --test 2021,2022,2023,2024`): samples = every RB/WR/TE ranked on the weekly page
+at test week W (weeks 4-16); an alert for W reads facts ≤ W−1, injuries and roster status at W; outcome = residual
+(actual − the shipped M3 expected, fitted on seasons < S as `runBacktest` does) per game over games W..W+2; controls =
+same position, rank within 10 spots at W, no alert at W or the two weeks before; lift = alerted mean residual − control
+mean, 90% block bootstrap over weeks; also hit rate P(actual > forecast) in W, median rank change W → W+1, alerts per
+week before and after filters. Volume note: ATMFL's thresholds fire on about 34 RB/WR/TE player-weeks a week in 2024
+before filters, a count taken while designing (outcomes not looked at).
+- D1. After the 35% snap floor and the mine-or-unrostered filter on the harness's synthetic rosters, 4-12 alerts a week;
+  the plan shows at most six, mine first, then by rest-of-season value.
+- D2. Target-share jump (WR/TE, +10 pp vs the prior-3-week mean, ≥ 2 prior games, ≥ 3 looks): lift ≥ +1.0 pt/game,
+  interval above zero. D3. Carry-share jump (RB, +20 pp): lift ≥ +1.5. D4. Expected-TD share jump alone (+20 pp of the
+  team's expected rush + receiving TDs, ≥ 0.4 expected TD last week): within ±0.5 of controls (expected to fail; a
+  failing rule's threshold is null in the fit). D5. Timing: alerted players' rank at W+1 improves by a median ≥ 5
+  spots (controls ≤ 1) and ≥ 60% of the three-game lift is in the first game, so the Tuesday message is the primary
+  delivery. D6. Vacated volume: the #2 back by prior-3-week carry share with the lead Out or on reserve scores ≥ 0.25 ×
+  the lead's prior average above his own, and beats his control by ≥ +2.0 in week W (≥ 100 pairs on 2021-2024 vs
+  ATMFL's 33). D7. Requiring the jump in two consecutive weeks cuts volume ≥ 50% and raises the D2/D3 lift by ≥ +0.5; if
+  so it is the "breakout" label and a single week is "watch". D8. Snap-share jump (+20 pp): lift ≥ +1.0; the 35% floor
+  removes ≥ 30% of alerts while lowering the lift by < 0.2.
+Gate: a rule ships enabled only if its lift meets its bound with the interval above zero; otherwise its threshold is
+null and the finding recorded. Build acceptance: `breakoutAlerts` pure and deterministic, property-tested (raising any
+threshold never adds an alert), every alert logged with the forecast at alert time so item C grades it. Alerts never
+drive a move. Delivery: Tuesday scorecard + the plan note + the web; other managers' players excluded as ATMFL does.
+
+#### Results (Oct 13, 2026; `pnpm backtest:breakouts --train 2020 --test 2021,2022,2023,2024`, `docs/backtest/breakouts.json`)
+Built as pre-registered: `attachSnaps` (nflverse snap counts joined by normalised name + team + position, ambiguous keys set
+nothing: 90% of 2021-2024 box-score rows get a snap share), `usageShares` (target, carry, snap and expected-TD shares with
+the team's denominators that week), `breakoutAlerts` (pure, deterministic, one alert per player and kind listing every rule
+that fired, property-tested: raising any threshold never adds an alert), the shipped M3 forecast refitted on the seasons
+before each test season as `runBacktest` does (`currentModelRows`), controls = same position, rank within 10 spots at W, no
+alert at W or the two weeks before, 90% block bootstrap over the 52 season-weeks. 19,514 ranked RB/WR/TE player-weeks.
+Deviations: the `valueOf` callback is named `valueFor` (TypeScript treats `valueOf` as `Object.prototype.valueOf`); one
+usage-spike alert carries every rule that fired for the player, so "expected-TD share jump alone" is the set with no other
+rule; the two-games-running variant (D7) keeps the single-week controls. Lift = alerted residual minus the matched controls'
+mean residual (actual − M3 expected), per game over W..W+2; "by game" is the same per offset W / W+1 / W+2.
+
+| Rule (v0 threshold) | Alerts | Lift | 90% interval | By game W / W+1 / W+2 | Hit W (alert / control) | Median rank gain W→W+1 (alert / control) | Per season 2021 / 2022 / 2023 / 2024 |
+|---|---|---|---|---|---|---|---|
+| target +10 pp (WR/TE, ≥ 3 looks) | 799 | **+0.15** | [−0.01, +0.31] | +0.36 / +0.14 / −0.08 | 46% / 42% | 0.4 / 0.0 | +0.44 / +0.03 / +0.24 / −0.05 |
+| carry +20 pp (RB, ≥ 3 looks) | 301 | **−0.03** | [−0.33, +0.29] | +0.09 / −0.34 / −0.05 | 41% / 40% | −1.5 / −0.1 | +0.14 / +0.48 / −0.29 / −0.46 |
+| snap +20 pp (with the 35% floor) | 915 | **+0.16** | [+0.01, +0.31] | +0.36 / −0.06 / +0.09 | 45% / 39% | −0.1 / −0.3 | +0.16 / +0.08 / +0.50 / −0.09 |
+| snap +20 pp, no floor | 930 | +0.15 | [+0.01, +0.30] | +0.36 / −0.07 / +0.07 | 45% / 39% | −0.2 / −0.3 | +0.14 / +0.09 / +0.48 / −0.10 |
+| expected-TD share +20 pp (≥ 0.4 exp. TD) | 790 | −0.07 | [−0.28, +0.15] | +0.17 / −0.51 / +0.03 | 42% / 42% | 0.1 / −0.3 | +0.01 / +0.03 / −0.30 / −0.03 |
+| expected-TD alone (no other rule) | 478 | **−0.16** | [−0.42, +0.11] | −0.11 / −0.62 / +0.13 | 39% / 42% | 0.2 / −0.3 | −0.06 / −0.35 / −0.36 / +0.16 |
+| vacated volume (lead ≥ 30% of carries Out/reserve) | 89 | **+0.54** | [+0.07, +1.01] | **+1.64** / −0.26 / −0.05 | 51% / 39% | 0.2 / −0.5 | +0.87 / +1.10 / −0.06 / +0.26 |
+| target, two games running (D7) | 167 | +0.11 | [−0.19, +0.43] | +0.13 / −0.17 / +0.54 | 42% / 43% | 0.4 / −0.3 | +0.72 / −0.43 / +0.25 / −0.03 |
+| carry, two games running (D7) | 80 | −0.18 | [−0.67, +0.36] | +0.33 / −0.84 / −0.31 | 48% / 41% | −2.0 / −0.3 | +0.15 / −0.16 / −0.75 / −0.23 |
+| any usage rule | 2148 | +0.07 | [−0.03, +0.18] | +0.18 / −0.08 / +0.03 | 43% / 41% | 0.2 / −0.2 | +0.20 / +0.02 / +0.12 / −0.05 |
+
+Volume per week (ranked RB/WR/TE): 45.3 alerts before the snap floor, 43.0 after it, 11.2 after the mine-or-unrostered filter
+on the harness's synthetic rosters (range 5-25; per season 13.5 / 10.9 / 10.2 / 10.0), 5.9 shown at the limit of six. The
+design-time count of "about 34 a week in 2024" was ATMFL's red-zone rule; the expected-TD rule that replaced it fires more.
+
+- **D1 pass.** 11.2 a week after the filters, inside 4-12 (2021 is the high season at 13.5); the plan shows at most six.
+- **D2 fail.** Target-share jump: +0.15 [−0.01, +0.31], bound ≥ +1.0. The first game carries +0.36, then nothing: the
+  experts' rank already moves with the targets, so a player flagged on Tuesday is priced in by the Friday ranks.
+- **D3 fail.** Carry-share jump: −0.03 [−0.33, +0.29], bound ≥ +1.5. Alerted backs drop a median 1.5 rank spots the next
+  week (controls −0.1): a carry spike is as often the end of a role (a game script) as the start of one.
+- **D4 pass (the expected failure).** Expected-TD share alone: −0.16 [−0.42, +0.11], within ±0.5 of the controls, below them if
+  anything; the rule's own gate fails as well (−0.07). Threshold null.
+- **D5 fail.** Target-or-carry alerts gain a median 0.1 rank spots at W+1 (controls 0.0), bound ≥ 5; the three-game lift is
+  +0.10 with +0.29 in the first game (the first-game share is above 100% because the later games are negative), so there is
+  no decay to time a delivery around: the Tuesday message is the right slot but there is nothing worth sending from these rules.
+- **D6 fail, the one near miss.** 89 lead-out pairs (bound ≥ 100: the lead must be Out on the Friday report or on reserve at W,
+  which drops the midweek-injury cases ATMFL counted); 42% of backups scored at least 0.25 × the lead's prior average above
+  their own (mean gain +1.95 against a mean bound +2.04); week-W lift vs matched controls **+1.64 [+0.80, +2.50]**, positive in
+  every season (+3.19 / +1.07 / +0.78 / +1.06), bound ≥ +2.0. The interval clears zero, the point estimate does not clear the
+  bound, and the effect is a one-week effect (W+1 −0.26, W+2 −0.05: the lead comes back or the ranks catch up). Under the
+  pre-registered gate this does not ship.
+- **D7 fail.** Two games running cuts the volume by 79% (target) and 73% (carry), as required, but the lift does not rise
+  (+0.15 → +0.11 target, −0.03 → −0.18 carry; both intervals around zero). Persistence does not separate a real role change
+  from noise any better than a single week; the "breakout" vs "watch" labels are not adopted.
+- **D8 fail.** Snap-share jump: +0.16 [+0.01, +0.31], bound ≥ +1.0; the 35% floor removes only 2% of snap alerts (a +20 pp jump
+  rarely ends under 35%), bound ≥ 30%, and moves the lift by +0.01. The floor is kept as structural data (it costs nothing);
+  the rule is null.
+- Second look, not gated, run after the results above were read (`--test 2025`, same thresholds, M3 fitted on 2020-2024;
+  `docs/backtest/breakouts-holdout-2025.json`; 4,830 player-weeks): target +0.00 [−0.33, +0.32] on 187 alerts, carry −0.21
+  on 66, snap −0.09 on 204, expected-TD alone −0.26 on 123, any usage rule −0.09 [−0.37, +0.20] on 513; vacated volume
+  +0.89 in week W [−1.48, +2.47] on 20 pairs (40% met the 0.25 × lead bound); two games running made carry worse (−1.88
+  [−3.21, −0.52] on 19). Volume 10.2 a week after the filters. Nothing in 2025 contradicts the verdicts above.
+
+#### Decision
+- **Nothing is enabled. `breakouts-v1` ships with every rule threshold null** (`target`, `carry`, `snap`, `expectedTd`,
+  `transfer`); the structural numbers (prior 3 games, ≥ 2 prior games, ≥ 3 looks, ≥ 0.4 expected TD, 35% snap floor,
+  persistence 1) stay in the block so the next study starts from the same shape. `fixtures/models/nfl-v1.json` carries the
+  block; no forecast number changed (`pnpm backtest` reproduces `docs/backtest/latest.json` byte for byte; the planner tests
+  pass unchanged). With every rule null the plan's note reads "Role changes: none flagged", the Tuesday job stores an empty
+  `breakouts` snapshot and the site's "Role changes" section shows none: the pipe is live, the taps are closed.
+- ATMFL's thresholds, taken as given, add about +0.1 point per game over rank-matched controls across 2,200 alerts: the
+  consensus ranks already carry the usage information these rules read, which is round 1's finding (usage adds nothing to
+  the forecast) seen from the other side. The finding is recorded; the thresholds were never a free lunch.
+- The vacated-volume rule is the only candidate for a follow-up: +1.64 in week W, positive in each of four seasons, on 89
+  pairs. A re-run with 2025 added as a fifth test season (the data is in hand) would decide it against the same +2.0 bound
+  with ≥ 100 pairs; if the bound is not met there either, the finding stands at "worth +1.5 for one week, below the bar".
+  Nothing changes until that study is pre-registered and run.
+- The grader (`gradeBreakouts`: games W..W+2, actual, stored expected, residual, hit, counterfactual vs my worst droppable
+  bench player) is built and tested so item C can score any alert the day a rule is enabled.
+
+### E. Yahoo's projection scored live beside ours
+Why: ATMFL found Yahoo ≈ Sleeper on 2026 weeks 1-2 (r .53 vs .51) and blends Yahoo 1:2 in the current week. Yahoo has no
+history, so the only test is live. Build: every plan-and-alert run writes a point-in-time `sourceLog` into the plan
+(for every player on all imported rosters: ours, FantasyPros' r2p_pts, Yahoo's projected points from the roster import
+with the import's time, kickoff, lock state); on Tuesday `gradeSources` picks per player the latest run before his
+kickoff whose import also precedes it and scores ours / Yahoo / FantasyPros (walk-forward linear map from week 2) / a
+50/50 blend (and 2:1 for information) on MAE, bias, RMSE, within-position Spearman, split my starters / my roster / all
+rosters / by status / by Yahoo age at kickoff, and the decision metric: each imported roster's best lineup under each
+source vs the hindsight-best lineup (12 team-weeks a week). A week counts toward the rule only when Yahoo coverage ≥ 90%
+of non-bye rostered player-weeks, same-week import, median Yahoo age at kickoff ≤ 48 h, all rosters present.
+Evidence in hand, never counted: ATMFL's `lineups_2026.csv` holds Yahoo's number for weeks 1, 2, 4 (after-the-fact
+scrapes) and 5 (pre-kickoff), seeded by `pnpm sources:seed` with provenance flags.
+- Y1. Over the first 8 counted weeks Yahoo's pooled MAE is within ±0.30 of ours, per position within ±0.50.
+- Y2. Yahoo discounts Questionable players harder: its bias on status-Q player-weeks ≥ +0.5 while ours is within ±0.5.
+- Y3. The 50/50 blend's pooled MAE is ≥ 0.05 below the better parent (the averaging result, a third time).
+- Y4. FantasyPros' r2p_pts after the map is within ±0.20 MAE of ours and within ±0.02 Spearman: it is our rank's
+  information, not new information.
+- Y5 (the gate, evaluated at 8 counted weeks, again at season end if undecided): the blend ships for the current week
+  only if its paired weekly all-roster lineup regret vs ours is below zero with the 90% interval entirely below zero,
+  or a tie on regret (|mean| ≤ 0.15) with pooled MAE better by ≥ 0.10 (interval entirely below zero) and no position
+  worse by > 0.05. Kill rule: Yahoo alone ≥ 0.50 MAE worse than ours with the interval above zero closes the item.
+- Y6. Yahoo's MAE on imports ≥ 48 h old at kickoff is ≥ 0.20 worse than on imports < 24 h old; if so the fix is the
+  re-import cadence (`run --loop` re-imports rosters every 6 h on game days), not the model.
+Power, stated now: 8 weeks resolve only a ≈ 1 point/team-week regret effect; the MAE arm (≈ 1,500 paired player-weeks,
+SE ≈ 0.08) is the realistic route.
+
+#### Build (Oct 13, 2026)
+`packages/planner/src/sources.ts`: `buildSourceLog` (called from `finishPlan` after the forecasts; `Plan.sourceLog` holds,
+for every player on every imported roster, ours, FantasyPros' r2p_pts, Yahoo's projected points off the roster import,
+the import's time and week, kickoff and lock state), `gradeSources` (per player the latest run before his kickoff whose
+import also precedes it; the counting rule; MAE / bias / RMSE / within-position Spearman per source for all rosters, my
+roster, my starters, by status and by Yahoo's age at kickoff; the walk-forward linear map for FantasyPros from the earlier
+counted weeks, per position with ≥ 20 rows else pooled, identity on the first counted week; the 12-roster lineup regret
+per source through `optimizeLineup`, a player no run preceded worth his actual points to every source), and
+`summarizeSourceGrades` (counted weeks pooled, seeded block bootstrap over weeks, the verdict adopt / keep / undecided /
+kill as Y5 states it). `gradePlan(..., { weekPlans, priorGrades })` stores the grade in `Grade.sources` with the running
+tally; `grade-week` passes every run of the period and the season's earlier grades; the scorecard shows a Sources table
+and the tally line; `apps/pc-executor run --loop` re-imports rosters when the latest import is older than
+`--reimport-hours` (default 6) or from another week. A played row keeps its pre-game projection and a bye row projects 0
+on the real Week 5 page (pinned in the connector's test).
+
+#### Evidence in hand (seed, never counted)
+`pnpm sources:seed --atmfl ../atmfl --nflverse ./data/raw` (`docs/backtest/sources-seed.json`): ATMFL's `lineups_2026.csv`
+gives Yahoo's number for all 12 rosters (192 players a week); ours is rebuilt point in time with the live fit from the
+week's FantasyPros scrape, the box scores before the week and the week's injury report and lines. **Caveat: weeks 1, 2
+and 4 were scraped after the games.** Yahoo keeps the pre-game projection on a played row (the Week 5 page shows it), but
+nothing proves those numbers never moved before kickoff, so they are provenance `atmfl-retro` and the import-before-
+kickoff rule is waived for them; week 5 was scraped Saturday Oct 10 before kickoff (`atmfl-pretime`, the Thursday
+players left out, the Monday BUF-LA game not yet in the box scores and left out). FantasyPros' r2p_pts exists only for
+week 5 (the committed fixture) and is unmapped there (its own scoring scale), so its MAE is not comparable yet. Players
+Yahoo marks Out project 0 on both sides (n = 12-21 a week) and score 0 in weeks 4 and 5; in the retro weeks 1 and 2
+some "Out" players scored (the status is post-game, the retro artefact above): they count as rostered player-weeks, as
+the rule says, and flatter both sources equally. Nothing here counts toward Y1-Y6; the live log starts with the first
+`plan-and-alert` run after a Yahoo page import.
+
+| week | provenance | scored | Yahoo cov. | MAE ours | MAE Yahoo | MAE FP | MAE blend | bias ours | bias Yahoo | ρ ours | ρ Yahoo | bench left ours | Yahoo | blend |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-w01 | atmfl-retro | 192 | 100% | 5.05 | 4.79 | — | 4.88 | 1.23 | 0.29 | 0.24 | 0.30 | 21.3 | 17.9 | 22.0 |
+| 2026-w02 | atmfl-retro | 192 | 100% | 4.36 | 4.38 | — | 4.27 | 0.59 | -0.22 | 0.38 | 0.32 | 7.9 | 8.9 | 7.7 |
+| 2026-w04 | atmfl-retro | 192 | 100% | 3.83 | 3.59 | — | 3.64 | 0.62 | 0.13 | 0.31 | 0.37 | 12.0 | 12.3 | 13.8 |
+| 2026-w05 | atmfl-pretime | 156 | 100% | 4.16 | 4.13 | 6.34 | 4.09 | 0.96 | 0.42 | 0.38 | 0.48 | 7.6 | 4.1 | 4.9 |
+
+Per position, MAE ours / Yahoo / blend (n): QB w1 11.08 / 8.47 / 9.78 (20), w2 8.52 / 8.88 / 8.27 (22), w4 3.97 / 3.36 /
+3.40 (22), w5 6.61 / 6.44 / 6.25 (18); RB w1 4.37 / 4.66 / 4.51 (54), w2 2.86 / 3.05 / 2.86 (54), w4 3.87 / 4.00 / 3.93 (51),
+w5 3.52 / 3.65 / 3.58 (43); WR w1 4.21 / 4.22 / 4.13 (68), w2 4.04 / 3.99 / 3.97 (69), w4 3.92 / 3.58 / 3.70 (68), w5 3.45 /
+3.39 / 3.41 (54); TE w1 4.24 / 4.04 / 4.11 (23), w2 3.53 / 3.97 / 3.73 (21), w4 3.51 / 3.46 / 3.42 (22), w5 5.06 / 4.54 / 4.72
+(18); K w1 3.98 / 3.30 / 3.59, w2 4.19 / 3.59 / 3.83, w4 4.44 / 4.38 / 4.28 (12 each), w5 5.77 / 5.72 / 5.66 (10); DEF w1 5.45 /
+5.22 / 5.27 (15), w2 6.57 / 5.65 / 6.05 (14), w4 3.13 / 2.33 / 2.71 (17), w5 3.39 / 3.83 / 3.56 (13).
+Bias by status, ours / Yahoo (n): healthy w1 +0.61 / +0.17 (153), w2 +0.92 / +0.42 (152), w4 +0.76 / +0.16 (160), w5 +1.20 /
++0.84 (122); Questionable w1 +1.49 / −0.26 (24), w2 −2.18 / −2.80 (21), w4 −0.22 / −0.04 (12), w5 +0.27 / −2.85 (13).
+My starters / my roster, MAE ours / Yahoo: w1 7.79 / 6.75 · 6.28 / 5.98; w2 2.66 / 3.76 · 2.99 / 3.57; w4 6.70 / 5.70 · 5.35 /
+4.62; w5 5.92 / 5.08 · 4.77 / 4.30.
+Pooled over the 4 seed weeks (732 paired player-weeks; the bootstrap over 4 weeks is indicative only): MAE ours 4.36 ·
+Yahoo 4.23 (−0.13 [−0.24, −0.01]) · blend 4.23 (−0.13 [−0.18, −0.09]) · 2:1 4.25; ρ ours 0.33 · Yahoo 0.36; bench left per
+team-week ours 12.2 · Yahoo 10.8 · blend 12.1 (−0.10 [−1.44, +1.24]); Questionable bias ours −0.13 · Yahoo −1.47 (70).
+What the seed suggests, to be tested live and not believed yet: Yahoo is within Y1's ±0.30 pooled (−0.13) and within
+±0.50 at every position; the blend's MAE is below the better parent in 3 of 4 weeks but by less than Y3's 0.05 pooled
+(4.23 vs 4.23); Y2 reads the other way round (Yahoo *over*-projects Questionable players, bias −1.47 against our −0.13, so
+Yahoo discounts them less, not more); regret is a wash with a wide interval, as the power statement said. The pretime
+week (5) is the only one that would have counted had the live system run: there Yahoo and the blend both beat ours by a
+hair on MAE and clearly on bench points left (4.1 / 4.9 vs 7.6 over 12 rosters), which is one week.
+
+### C. Live scorecard: counterfactual value of recommendations (build; claims for the season)
+### C. Live scorecard: counterfactual value of recommendations (built Oct 13, 2026; claims for the season)
+Built as designed below: `packages/planner/src/counterfactual.ts` (`collectRecommendations`, `gradeRecommendations`,
+`summarize`, `describeRecommendations`, `recordRecommendationGrades`), wired into `grade-week` and the Scorecard page;
+`Plan.intents[].expected` carries the planner's expectation into the ledger row's `explanation` (see HANDOFF, session 2o).
+
+ATMFL's grader records added-minus-dropped points for every logged idea from the week it was made, without knowing
+whether Kyle took it, counting repeats twice. Ours: every recommendation (ledger rows of type add / add_drop / drop /
+waiver_claim / trade_respond / trade_propose with actor "planner", any status; the top three ideas of each trade-ideas
+snapshot; held incoming offers) gets an outcome from the ledger and the later roster imports (taken_confirmed,
+taken_reported, taken_by_hand, declined, ignored, observed, failed, pending), repeats collapse to one record whose
+clock starts at the first week, each pickup carries the gain the planner expected, and ideas never sent are listed but
+kept out of the headline. Rebuilt from scratch every Tuesday (`recommendations` snapshot), shown on the Scorecard.
+Build acceptance: tests on the in-memory db through the real ledger functions, the planner rehearsal, and a test that a
+re-recorded plan creates no new ledger rows (the `expected` field lives in `explanation`, not the payload). Claims for
+the 2026 record, written before Week 7: C1 the planner's pickups realize a positive mean per-week delta over weeks
+6-17 (interval not entirely below zero); C2 realized gain of streaming pickups is ≥ 0.5 below the expected gain (the
+best-of-many pick is optimistic), in which case the streaming threshold rises to where realized gain is positive; C3
+moves Kyle declined do not realize more than moves he took (if they do, his vetoes carry information and the alert
+shows his history beside the number); C4 ≥ 80% of alerted pickups are classified within one Tuesday of the next import.
+
+### B. Market value for proposals (build; live claims)
+Findings from ATMFL's `market_w3..5.psv` while designing: Yahoo's "current rank" is exactly the season-to-date fantasy
+points rank (Spearman 1.000), so it needs no page capture and is rebuilt from nflverse under the league's rules; only
+the preseason rank and percent rostered come from the page, and the preseason rank is fixed for the season; ATMFL maps
+an offense-only preseason rank and an all-player current rank onto one overall value curve, which prices tight ends
+near zero and fires its "30-spot move" tag on two thirds of rostered players; its four 2-for-1 proposals were 0/4
+accepted at P(accept) 0.33-0.85. Build: market value = Yahoo's ranks within position mapped onto our per-position
+value-over-replacement curve (replacement = best free agent, as `valuable.ts` defines it), blended toward the current
+rank as the season goes (min(0.7, weeks/6)), discounted by our availability; proposals ranked by my gain × P(accept)
+with P(accept) a pre-registered prior (logit 0.25 intercept, 1/8 per market point, 1/2 per lineup point/week) that only
+orders ideas and never removes one until it is refit from logged outcomes; ideas where the other side loses > 35% of
+market value are dropped (the league votes), 15-35% tagged; buy-low / sell-high tags on positional moves (≥ 8 spots at
+RB/WR, ≥ 4 at QB/TE, and our value ≥ market + 8). Fixtures: ATMFL's three files. Offline claims: B1 the rebuilt
+points rank agrees with the file's current rank with ≤ 2% discordant pairs; B2 ≥ 97% of rows resolve to canonical ids,
+the rest named; B3 the positional tag fires on ≤ 20% of rostered players (ATMFL's overall-rank tag: 67%); B4 with no
+market snapshot every trade output is byte-identical. Live claims: B5 after 20 logged outcomes ATMFL's formula
+overstates the accept rate by > 0.15 and the prior is within ±0.15; B6 among completed league trades from import diffs
+the market gap is ≤ 35% in ≥ 80% (below 60% the parity band is removed); B7 the 3-parameter refit, shrunk toward the
+prior, beats the constant accept rate by ≥ 0.02 log loss leave-one-out before P(accept) may filter anything. The HTML
+market page parser ships to the executor only after a sanitized capture passes the real-page test; until then the psv
+from ATMFL's `scripts/yahoo_market.js` is the input (`read --week N --market-psv`).
+
+#### Results
+Built Oct 13 2026 (branch `build/B-market`): `@fa/connector-yahoo` `market.ts` (`parseMarketPsv`, `marketUrl`,
+`parseMarketPage` unverified, `resolveMarket` → `MarketSnapshot` in `@fa/core`, `saveMarketSnapshot`), `@fa/decisions`
+`market.ts` (pure: `positionalRanks`, `marketCurve`, `marketValue`, `pAccept`, `assessMarket` tags), `proposeTrades`
+`opts.market` (`TradeIdea.acceptance` = pAccept, theirMarketDelta, marketGive, marketGet, ev; `tags`), the planner's
+`marketView` (`PlanInput.market`, `tradeContext`, the trade-ideas snapshot's `market` block, `describeIdeas`),
+`pnpm trade … --market <psv>`, the executor's `read --week N --market-psv <file>` (kind `market`), the worker context's
+`latestMarket`, the Trades page's market columns, and the parameters in `fixtures/models/market-v1.json` exactly as
+pre-registered above (wCur = min(0.7, weeks/6); logit = 0.25 + market/8 + lineup/2; veto 35%, parity 15%; ≥ 8 spots at
+RB/WR, ≥ 4 at QB/TE with ≥ 8 points between our value and the market's; the availability floor 0.8 and the 80% for a
+player Yahoo does not rank follow ATMFL's convention, the pre-registration did not fix them). Fixtures: ATMFL's three
+psv captures (`fixtures/hypeseason/yahoo/market-w03..05.psv`) and `fixtures/hypeseason/market-view-2026-w05.json`, the
+Week 5 market view from the real pipeline (Week 5 scrape, the Oct 2 FantasyPros page, nflverse through week 4,
+nfl-v1, weeks 5-14 unweighted), which the decisions tests re-derive. ATMFL's declined pairs (Herbert → McBride,
+Caleb → McBride, 2026-09-24) are in `leagues/leagues.json` → `preferences.declinedTrades`; `teamNames` holds Yahoo's
+team names by number for the owner column.
+
+| Claim | Pre-registered | Measured (tests: `connectors/yahoo/test/market.test.ts`, `decisions/test/market.test.ts`) | Result |
+| --- | --- | --- | --- |
+| B1 rebuilt points rank vs Yahoo's current rank | ≤ 2% discordant pairs | Through week w−1 alone: 2.05% / 2.30% / 1.54% (w3/w4/w5). Each file was captured mid-week after the Thursday game (w3: ATL-GB, w5: DAL-TB; w4 after all but the Monday game), and Yahoo's posted points say which week-w games it had counted. With those games in: 165/165, 164/164, 165/165 rows rebuild to the posted points exactly (± 0.01) and 1, 2 and 0 of 13,530 / 13,366 / 13,530 pairs are discordant (0.01%, 0.01%, 0.00%; ties broken by Yahoo's order). The test uses the full nflverse file when `data/raw` is there, else the committed subset (141-152 rows), and asserts ≤ 0.1%. | **passes** |
+| B2 rows resolved to canonical ids | ≥ 97%, the rest named | 165/165, 164/164, 165/165 (100%): 134-135 by Yahoo id, 30-31 by exact name within QB/RB/WR/TE; the unresolved list is empty on all three and the test asserts that exact list. Owner column vs the Week 5 scrape through `teamNames`: w5 162/162 and w4 156/156 agree; w3 144/149 (five players changed hands since). | **passes** |
+| B3 positional buy-low / sell-high tag on rostered players | ≤ 20% (ATMFL's 30-spot overall rule: 67%) | Week 5 view, 165 rostered offensive players (162 ranked): buy-low 11, sell-high 10 → 21 (12.7%). The rank part alone (≥ 8 / 4 spots within position, either direction) fires on 79 (47.9%); ATMFL's rule on these files 76% / 73% / 74%. The value condition is what keeps the tag rare. | **passes** |
+| B4 no market snapshot → every trade output byte-identical | identical | `proposeTrades` without `opts.market` has the same code path, sort and keys as before (the pre-market algorithm is kept verbatim in the test as the reference: equal JSON for three option sets, no `acceptance`/`tags` keys); `tradeIdeas` / `tradeIdeasSnapshot` without `PlanInput.market` have no `market` key and equal ideas. | **passes** |
+
+Other findings. Replacement = the best free agent on this week's page: on Oct 2 that is QB 77.8, RB 22.7, WR 58.3,
+TE 50.9 rest-of-season points, so about half the rostered QBs and a third of the WRs sit at 0 on the curve (the QB
+replacement is a starter-level free agent in a 12-team one-QB league), and Yahoo's positional rank maps a healthy
+QB24 to 0 while our forecast still carries him: buy-low fires on Kyler Murray (QB20 → QB24, ours 43.8 over the
+market's 0). ATMFL's proposals re-scored with the prior on the Week 5 view (the Achane one cannot be: he was no
+longer on any roster by Week 5): Egbuka + Kyren → Cook (team 7, Sep 29) market 77.2 for 67.1, their lineup
++3.35/week, P(accept) 0.96 (ATMFL 0.33); Egbuka + Kyren → Puka (team 4, Oct 1) 77.2 for 13.5 (Puka WR3 → WR36 and
+discounted by availability), +3.49/week, 1.00 (ATMFL 0.75); Kyren + Evans → Cook (team 7, Oct 1) 72.7 for 67.1,
++0.80/week, 0.79. All three were turned down. The prior over-states two-for-ones at least as much as ATMFL's formula
+did: it carries no term for the roster spot the other side has to clear (every one of these needed a drop on their
+side, `gradeTrade` flags it as "1 over the roster limit") and the intercept is +0.25 against ATMFL's −0.5. Our
+proposals are one-for-one, so this does not bite yet; B5 (after 20 logged outcomes) decides the intercept, and a
+roster-spot term is the first candidate for the B7 refit. On the Week 5 view the market changes the top idea: without
+it Hubbard → Shough (team 11, me +2.8, them +2.6); with it Egbuka → Kyler Murray (team 7, me +4.1, them +0.5, market
+8.6 for 0.0, P(accept) 0.83, buy-low + sell-high), with Hubbard → Burrow and Kyren → Burrow (team 4, P(accept) 0.90-0.93)
+next. `parseMarketPage` stays out of the executor until a sanitized capture of the players list passes a real-page
+test (docs/YAHOO-CONNECTOR.md → "What is still needed" 6).
+
+#### Two-for-one proposals (built Oct 14, 2026)
+Kyle's decision (Oct 14): the planner proposes both shapes, one of mine for one of theirs and two of mine for one of
+theirs (ATMFL's "2-for-1 upgrade"), mixed in one ranking by expected value: my gain per week × P(accept) when a market
+view exists, else my gain + their gain as before. `TradeIdea.shape` says which; `describeIdeas`, the trade-ideas
+snapshot and the Trades page carry it (give names joined by " + "); `shapes: ["1-for-1"]` or `maxPairsPerTeam: 0`
+gives the earlier one-for-one output byte for byte. The pair is valued as-is by `gradeTrade` (my roster one short
+afterwards, no free agent filled in; a starter slot I could no longer fill is still a blocker; the other side's "1 over
+the roster limit" is theirs to solve and is not). Enumeration bound: per other team, their top 12 skill players by
+rest-of-season total are the "get" (`topGets`), my pairs come from the offerable non-K/DEF players outside my own top
+two at the position or worth less than the get (depth for a star), the pairs carrying the most value my lineup does
+not use are tried first (surplus = a player's points minus what my best lineup loses without him), at most `maxPairsPerTeam` (default 150) candidates are graded per team spread evenly over the gets (12 per
+get), and a pair that does no better for either side than one of its halves alone is dropped as a throw-in. The market
+delta of a pair is give1 + give2 − get with the same parity / veto bands; P(accept) keeps its form, although ATMFL's
+four two-for-ones went 0/4 and the prior carries no roster-spot term (the B7 refit candidate). Cost on the Week 5
+12-team fixture (10 weeks, expectation path): the one-for-one search alone is about 33 s (2,400 grades), both shapes
+about 55 s (+1,650 grades); the bound keeps the pairs cheaper than the singles, not under a second, which the
+existing grader's cost per trade does not allow either way.

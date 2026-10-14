@@ -7,7 +7,7 @@
       "fitPath": "fixtures/models/nfl-v1.json",
       "mode": "observe",
       "preferences": {
-        "source": "ATMFL repo, data/yahoo/league.json (owner preferences). Ported Oct 10 2026 from the Session 2b notes; the declined/pending trade lists still have to be copied from that file on Kyle's machine.",
+        "source": "ATMFL repo, data/yahoo/league.json (owner preferences). Ported Oct 10 2026 from the Session 2b notes; the declined trades copied from that file (declined.trade, note dated 2026-09-24) on Oct 13 2026.",
         "protectedPlayers": [
           {
             "name": "Caleb Williams",
@@ -19,9 +19,57 @@
           "QB"
         ],
         "hiddenPickupNote": "Kyle likes his QBs: no QB add/drop or waiver suggestions",
-        "declinedTrades": [],
-        "pendingTrades": []
+        "declinedTrades": [
+          {
+            "give": [
+              "Justin Herbert"
+            ],
+            "get": [
+              "Trey McBride"
+            ],
+            "date": "2026-09-24",
+            "note": "owner declined Herbert -> McBride ('likes my QBs'); re-surface only on material change"
+          },
+          {
+            "give": [
+              "Caleb Williams"
+            ],
+            "get": [
+              "Trey McBride"
+            ],
+            "date": "2026-09-24",
+            "note": "owner declined Caleb -> McBride ('likes my QBs'); Caleb is protected anyway; re-surface only on material change"
+          }
+        ],
+        "pendingTrades": [],
+        "valuableMargin": 10,
+        "valuableNote": "A player is 'valuable' (his drop always needs Kyle's approval) when he is protected, starts in this week's best lineup, was ranked in the startable tier on an earlier FantasyPros weekly page within the last month (a bye or an injury this week does not make a starter droppable), or is worth this many points more over the rest of the season than the best free agent at his position. K and DEF stream and are never valuable. Default 10; the plan lists who qualifies and why.",
+        "stashMargin": 8,
+        "stashNote": "A free agent is suggested as a playoff stash when his rest-of-season value (playoff weeks weighted by the odds of playing them) beats my weakest droppable bench player's by this many points. Default 8, at most two a week, only when playoff odds are 25%+.",
+        "breakouts": {
+          "limit": 6,
+          "includeOtherTeams": false
+        },
+        "breakoutsNote": "Role-change alerts (usage spikes, vacated volume; thresholds are the fit's breakouts block): at most this many on the plan, mine first then by rest-of-season value; other managers' players are left out as ATMFL does. Alerts never drive a move.",
+        "declinedTradesNote": "From ATMFL league.json -> declined.trade ([give, get] pairs by name); the team is not recorded there, so a note matches the same players with any team. Ideas matching a note are never proposed and a matching incoming offer is rejected again without grading.",
+        "injuryOverrides": [],
+        "injuryOverridesNote": "Hand-kept injury timelines (Kyle's decision, Oct 14 2026; ATMFL's injuries.json beat the fitted averages whenever a return date was public). Each entry: player (name or canonical id), position?, team?, outThrough (the last week he is out), pReturn (P(play) in the first week after outThrough, 0-1), note?, date?. The planner sets P(play) = 0 for every week through outThrough (this week included: the override beats the injury report), pReturn the week after, then 1 - (1 - pReturn) * 0.4^k for k further weeks (he returns with probability 0.6 each later week if not yet back), scaled by his tier like the fitted curves and never above his healthy rate; byes still zero the week. An override whose outThrough is more than a week in the past is stale and ignored with a note. pnpm db:seed refuses to write when a player is not found in the crosswalk."
       },
+      "teamNames": {
+        "1": "Pocket Rockets",
+        "2": "DaeJoon Love",
+        "3": "Bezerkum",
+        "4": "BootySlap",
+        "5": "Chaotic Boundry",
+        "6": "HypeSeason",
+        "7": "MoneyLine Mafia",
+        "8": "Pigskin Pimp",
+        "9": "MIKE HAS A GIRLFRIEND",
+        "10": "Sunday Funday",
+        "11": "No lights No problems",
+        "12": "Troll Tide"
+      },
+      "teamNamesNote": "Yahoo team display names by team number (ATMFL league.json -> teams, Oct 13 2026): the market snapshot's `owner` column is matched to rosters through these; a renamed team shows up as an owner/roster mismatch in the market test.",
       "waivers": {
         "alert": {
           "day": "Tue",

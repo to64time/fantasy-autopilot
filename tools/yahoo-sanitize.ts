@@ -1,9 +1,12 @@
 /**
  * Turn a saved Yahoo page into a fixture and report what the parsers make of it.
- *   pnpm yahoo:sanitize path/to/saved.html [--kind team|players|add|drop] [--week 5] [--out <file>] [--keep-scripts]
+ *   pnpm yahoo:sanitize path/to/saved.html [--kind team|players|add|drop|trades|review|propose] [--week 5] [--out <file>] [--keep-scripts]
  * `--kind` is guessed from the page when omitted: a page with #roster-edit-form is a team page, one with an
  * addplayer / dropplayer form is a confirmation page, one listing players with FA / W availability is the
- * available-players list. Output defaults: team-6-wNN.html, players-wNN.html, add-wNN.html, drop-wNN.html.
+ * available-players list, one with a propose-trade form is `propose`, one with accept / reject buttons is
+ * `review`; `trades` is a team page saved while an offer is pending (pass --kind trades to report the offers).
+ * Output defaults: team-6-wNN.html, players-wNN.html, add-wNN.html, drop-wNN.html, trades-wNN.html,
+ * review-wNN.html, propose-wNN.html.
  * Blanks the crumb and other token-like values (see packages/connectors/yahoo/src/sanitize.ts), writes
  * the result, then runs parseTeamPage / parseRosterForm / rosterFromTeamPage on it and prints the rows,
  * the form's field and control names, and anything the parsers could not read. Exits 1 if a token-like
@@ -13,7 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
-import { buildLineupBody, buildTransactionBody, parsePendingClaims, parsePlayersPage, parseRosterForm, parseTeamPage, parseTransactionForm, residualTokens, rosterFromTeamPage, sanitizeYahooPage, signedInIdentity } from "@fa/connector-yahoo";
+import { buildLineupBody, buildProposeBody, buildTransactionBody, decisionControl, parsePendingClaims, parsePlayersPage, parseProposeForm, parseRosterForm, parseTeamPage, parseTradeOffers, parseTradeReviewPage, parseTransactionForm, residualTokens, rosterFromTeamPage, sanitizeYahooPage, signedInIdentity } from "@fa/connector-yahoo";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 
@@ -35,7 +38,7 @@ if (!input || !existsSync(input)) throw new Error("usage: pnpm yahoo:sanitize <s
 const raw = readFileSync(input, "utf8");
 const weekGuess = values.week ?? raw.match(/roster for week (\d{1,2})/)?.[1] ?? raw.match(/stat1=S_PW_(\d{1,2})/)?.[1] ?? "unknown";
 const kind = values.kind ?? guessKind(raw);
-if (!["team", "players", "add", "drop"].includes(kind)) throw new Error(`--kind must be team, players, add or drop (got ${kind})`);
+if (!["team", "players", "add", "drop", "trades", "review", "propose"].includes(kind)) throw new Error(`--kind must be team, players, add, drop, trades, review or propose (got ${kind})`);
 const wk = String(weekGuess).padStart(2, "0");
 values.out ??= kind === "team" ? `fixtures/hypeseason/yahoo/team-6-w${wk}.html` : `fixtures/hypeseason/yahoo/${kind}-w${wk}.html`;
 console.log(`page kind: ${kind}${values.kind ? "" : " (guessed; pass --kind to override)"}`);
@@ -44,6 +47,8 @@ function guessKind(html: string): string {
   if (/id="roster-edit-form"|action="[^"]*editroster/.test(html)) return "team";
   if (/<form[^>]*action="[^"]*addplayer/.test(html)) return "add";
   if (/<form[^>]*action="[^"]*dropplayer/.test(html)) return "drop";
+  if (/<form[^>]*action="[^"]*proposetrade/.test(html)) return "propose";
+  if (/<form[^>]*action="[^"]*trade/.test(html) && /value="[^"]*(Accept|Reject)/i.test(html)) return "review";
   if (/addplayer\?apid=|>\s*FA\s*<|>\s*W\s*\(/.test(html)) return "players";
   return "team";
 }
@@ -87,6 +92,38 @@ if (kind === "add" || kind === "drop") {
   process.exit(0);
 }
 
+if (kind === "review") {
+  const review = parseTradeReviewPage(html, { leagueId: values.league === "hypeseason" ? "751011" : values.league!, myTeam: 6 });
+  if (!review) {
+    console.log("\nparseTradeReviewPage: no trade form with accept / reject buttons found");
+    process.exit(1);
+  }
+  console.log(`\nparseTradeReviewPage: action=${review.action ?? "?"} method=${review.method}`);
+  for (const f of review.fields) console.log(`  field ${f.name} = ${f.value === "" ? '""' : f.name.toLowerCase().includes("crumb") ? "<non-empty!>" : JSON.stringify(f.value)}`);
+  console.log(`  players: ${review.players.map((k) => `${k} (${review.names[k] ?? "?"})`).join(", ") || "none"}`);
+  console.log(`  other teams linked: ${review.otherTeams.map((t) => `${t.team} ${t.name}`).join(", ") || "none"}`);
+  for (const b of review.submits) console.log(`  button ${b.name}=${JSON.stringify(b.value)} label=${JSON.stringify(b.label)}`);
+  console.log(`  accept control: ${JSON.stringify(decisionControl(review, "accept")?.label ?? "NOT FOUND")}, reject control: ${JSON.stringify(decisionControl(review, "reject")?.label ?? "NOT FOUND")}`);
+  if (residual.length) process.exit(1);
+  process.exit(0);
+}
+if (kind === "propose") {
+  const form = parseProposeForm(html);
+  if (!form) {
+    console.log("\nparseProposeForm: no propose-trade form found");
+    process.exit(1);
+  }
+  console.log(`\nparseProposeForm: action=${form.action ?? "?"} method=${form.method} note field=${form.noteField ?? "none"}`);
+  for (const f of form.fields) console.log(`  field ${f.name} = ${f.value === "" ? '""' : f.name.toLowerCase().includes("crumb") ? "<non-empty!>" : JSON.stringify(f.value)}`);
+  console.log(`  ${form.choices.length} player choices`);
+  for (const c of form.choices) console.log(`  choice ${c.control.name}=${c.control.value} key=${c.key} ${c.name}${c.checked ? " (checked)" : ""}`);
+  for (const b of form.submits) console.log(`  button ${b.name}=${JSON.stringify(b.value)} label=${JSON.stringify(b.label)}`);
+  const none = buildProposeBody(form, { players: [] });
+  console.log(`  empty body: ok=${none.ok}${none.problems.length ? ` problems=${JSON.stringify(none.problems)}` : ""}`);
+  if (residual.length || !form.choices.length) process.exit(1);
+  process.exit(0);
+}
+
 const page = parseTeamPage(html);
 console.log(`\nparseTeamPage: ${page.rows.length} rows, ${page.skipped.length} skipped, week ${page.week ?? "?"}, title ${JSON.stringify(page.teamName ?? "")}, login ${page.loginRequired}`);
 for (const r of page.rows) console.log(`  ${r.slot.padEnd(4)} ${r.key.padEnd(12)} ${r.name.padEnd(24)} ${(r.teamLabel ?? "").padEnd(4)} ${(r.position ?? "").padEnd(6)} ${(r.status || "-").padEnd(4)} opp=${r.opponent ?? "?"} pts=${r.points ?? "-"} proj=${r.projected ?? "-"}${r.bye ? " bye" : ""}${r.locked ? " LOCKED" : ""}`);
@@ -94,6 +131,10 @@ for (const s of page.skipped) console.log(`  skipped: ${s.slice(0, 120)}`);
 
 const claims = parsePendingClaims(html);
 console.log(`parsePendingClaims: ${claims.length ? claims.join(", ") : "none"}`);
+const offers = parseTradeOffers(html, { leagueId: values.league === "hypeseason" ? "751011" : values.league!, myTeam: 6, myKeys: page.rows.map((r) => r.key) });
+console.log(`parseTradeOffers: ${offers.offers.length} offer(s), ${offers.skipped.length} block(s) without players`);
+for (const o of offers.offers) console.log(`  offer key=${o.key ?? "-"} team=${o.otherTeam ?? "?"} ${o.otherTeamName ?? ""} give=${o.give.join(",") || "-"} get=${o.get.join(",") || "-"} review=${o.reviewUrl ? o.reviewUrl.replace(/^https?:\/\/[^/]+/, "") : "NONE"}\n    ${o.text.slice(0, 160)}`);
+if (kind === "trades" && !offers.offers.length) console.error("  no trade offer found on this page: is one pending? (the block's markup may differ; see parseTradeOffers)");
 
 const form = parseRosterForm(html);
 if (!form) console.log("\nparseRosterForm: no #roster-edit-form / editroster form found");
@@ -121,4 +162,4 @@ if (week) {
   for (const v of snap.violations) console.log(`  ${v.severity}: ${JSON.stringify(v)}`);
 } else console.log("\nweek unknown: pass --week N to validate the roster against the ruleset");
 
-if (residual.length || !page.rows.length) process.exit(1);
+if (residual.length || !page.rows.length || (kind === "trades" && !offers.offers.length)) process.exit(1);

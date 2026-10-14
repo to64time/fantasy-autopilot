@@ -59,6 +59,8 @@ export interface ExpectedPointsRow {
   expRecTd: number;
   expRushTd: number;
   expReceptions: number;
+  expPassCompletions: number;
+  expPassInt: number;
   /** ffopportunity's own fantasy-point totals (its default scoring), actual and expected. */
   fantasyPoints: number;
   expFantasyPoints: number;
@@ -88,6 +90,8 @@ export function parseExpectedPoints(rows: Iterable<Row>): ExpectedPointsRow[] {
       expRecTd: num(r, "rec_touchdown_exp") ?? 0,
       expRushTd: num(r, "rush_touchdown_exp") ?? 0,
       expReceptions: num(r, "receptions_exp") ?? 0,
+      expPassCompletions: num(r, "pass_completions_exp") ?? 0,
+      expPassInt: num(r, "pass_interception_exp") ?? 0,
       fantasyPoints: num(r, "total_fantasy_points") ?? 0,
       expFantasyPoints: num(r, "total_fantasy_points_exp") ?? 0,
     });

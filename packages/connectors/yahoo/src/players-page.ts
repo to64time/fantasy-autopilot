@@ -141,7 +141,8 @@ export function parsePlayersPage(html: string): PlayersPage {
 /**
  * Player keys named in a "pending transactions" / "pending claims" block of a page (the team page
  * lists waiver claims there while they wait). UNVERIFIED markup: the reader looks for an element
- * whose id, class or heading says "pending" and collects the player links inside it.
+ * whose id, class or heading says "pending" and collects the player links inside it. A block that
+ * says "trade" is an offer, not a claim (`parseTradeOffers` reads those).
  */
 export function parsePendingClaims(html: string): string[] {
   const root = parse(html);
@@ -153,9 +154,10 @@ export function parsePendingClaims(html: string): string[] {
     }
     for (const a of el.querySelectorAll('a[href*="/nfl/teams/"]')) keys.add(`DEF:${text(a)}`);
   };
-  for (const el of root.querySelectorAll("[id*=pending i], [class*=pending i]")) collect(el);
+  const isTrade = (el: HTMLElement) => /trade/i.test(`${el.getAttribute("id") ?? ""} ${el.getAttribute("class") ?? ""}`);
+  for (const el of root.querySelectorAll("[id*=pending i], [class*=pending i]")) if (!isTrade(el)) collect(el);
   for (const h of root.querySelectorAll("h1, h2, h3, h4, caption, th")) {
-    if (!/pending (transactions?|claims?|waivers?)|waiver claims?/i.test(text(h))) continue;
+    if (!/pending (transactions?|claims?|waivers?)|waiver claims?/i.test(text(h)) || /trade/i.test(text(h))) continue;
     const scope = h.closest("section, div, table") ?? h.parentNode;
     if (scope instanceof HTMLElement) collect(scope);
   }

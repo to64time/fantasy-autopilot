@@ -1,0 +1,3 @@
+[{"name":"Justin Jefferson","pos":"WR","stats":{"rush_att":0.119,"rush_yd":0.677,"rush_td":0.005,"rec":6.03,"rec_yd":78.4,"rec_td":0.503,"rec_tgt":9.48,"rush_2pt":0.0003,"rec_2pt":0.0189}},
+ {"name":"Josh Allen","pos":"QB","stats":{"pass_yd":256.1,"pass_td":1.9,"pass_int":0.7,"rush_yd":38.5,"rush_td":0.45}},
+ {"name":"Bad Row","pos":"XX","stats":{}}]

@@ -7,5 +7,8 @@ export * from "./lineup";
 export * from "./players-page";
 export * from "./transaction-form";
 export * from "./transactions";
+export * from "./trade-page";
+export * from "./trades";
 export * from "./execute";
 export * from "./sanitize";
+export * from "./market";

@@ -1,0 +1,9 @@
+{"players":[
+ {"player":{"fullName":"Justin Jefferson","defaultPositionId":3,"stats":[
+   {"statSourceId":0,"scoringPeriodId":5,"stats":{"53":4,"42":61}},
+   {"statSourceId":1,"scoringPeriodId":5,"stats":{"23":0.12,"24":0.68,"25":0.005,"53":6.03,"42":78.4,"43":0.5,"58":9.48,"44":0.019}}]}},
+ {"player":{"fullName":"Josh Allen","defaultPositionId":1,"stats":[
+   {"statSourceId":1,"scoringPeriodId":5,"stats":{"3":256.1,"4":1.9,"20":0.7,"19":0.05,"23":7.2,"24":38.5,"25":0.45}}]}},
+ {"player":{"fullName":"Some Kicker","defaultPositionId":5,"stats":[{"statSourceId":1,"scoringPeriodId":5,"stats":{"3":1}}]}},
+ {"player":{"fullName":"No Projection","defaultPositionId":2,"stats":[{"statSourceId":0,"scoringPeriodId":5,"stats":{"24":10}}]}}
+]}

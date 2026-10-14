@@ -6,7 +6,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { RecordedBrowser, addPlayerUrl, executeSubmitted, importRosters, playersUrl, teamPageUrl } from "../src/index";
-import { renderConfirmPage, renderPlayersPage, renderTeamPage } from "./synthetic";
+import { renderConfirmPage, renderPlayersPage, renderTeamPage, renderTradeReviewPage, type SyntheticOffer } from "./synthetic";
 
 const root = new URL("../../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -31,7 +31,7 @@ async function league(level: "observe" | "recommend" | "auto") {
   return { db, close };
 }
 
-async function submitted(db: Awaited<ReturnType<typeof league>>["db"], type: "set_lineup" | "add_drop" | "trade_propose", payload: unknown, expires?: Date) {
+async function submitted(db: Awaited<ReturnType<typeof league>>["db"], type: "set_lineup" | "add_drop" | "move_to_ir", payload: unknown, expires?: Date) {
   const r = await recordIntent(db, { leagueId: "hypeseason", period, type, payload, actor: "planner", approvalExpiresAt: expires });
   await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
   return r.action.id;
@@ -81,8 +81,8 @@ describe("executeSubmitted", () => {
   });
   it("leaves an unsupported type in the queue with an exception, and fails an expired approval without posting", async () => {
     const { db, close } = await league("auto");
-    await db.update(leagues).set({ settings: { automation: { set_lineup: "auto", trade_propose: "auto" } } });
-    const addDrop = await submitted(db, "trade_propose", { to: 3, give: ["x"], get: ["y"] });
+    await db.update(leagues).set({ settings: { automation: { set_lineup: "auto", move_to_ir: "auto" } } });
+    const addDrop = await submitted(db, "move_to_ir", { playerId: "x" });
     const expired = await submitted(db, "set_lineup", { lineup: swapped }, new Date("2026-10-01T00:00:00Z"));
     const browser = browserThatSaves();
     const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, now: new Date("2026-10-18T17:00:00Z") });
@@ -114,6 +114,26 @@ describe("executeSubmitted", () => {
     expect(report.results).toEqual([{ actionId: id, type: "add_drop", outcome: "confirmed", note: `added ${fa.id}, dropped ${bench.id}; re-read shows it` }]);
     expect((await db.select().from(actions))[0]).toMatchObject({ status: "confirmed", platformRef: expect.stringContaining(url) });
     expect(browser.posts).toHaveLength(1);
+    await close();
+  });
+  it("does not drop a player the latest plan marked valuable unless Kyle himself approved the row", async () => {
+    const { db, close } = await league("auto");
+    await db.update(leagues).set({ settings: { automation: { add_drop: "auto" } } });
+    const bench = current.players.find((p) => p.slot === "BN" && p.position === "WR")!;
+    await db.insert(snapshots).values({ id: "plan-1", leagueId: "hypeseason", source: "planner", kind: "plan", periodKey: "2026-w05", fetchedAt: new Date(), sha256: "x", payload: { valuable: [{ id: bench.id, name: bench.name, reason: "40 pts over the best free agent at WR" }] } });
+    const planned = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "x", drop: bench.id, position: "WR" }, actor: "planner" });
+    await transition(db, { actionId: planned.action.id, from: "proposed", to: "submitted", actor: "planner:auto" });
+    const browser = new RecordedBrowser({});
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results[0]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/valuable/) });
+    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["approval-required"]);
+    expect(browser.posts).toEqual([]);
+    // Kyle's own approval clears the guard: the executor goes on to read Yahoo (and fails here, since no page is recorded).
+    await transition(db, { actionId: planned.action.id, from: "submitted", to: "cancelled", actor: "kyle:link", note: "test" });
+    await submitted(db, "add_drop", { add: "x", drop: bench.id, position: "WR" });
+    const again = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(again.results.find((r) => r.outcome !== "skipped" || !/valuable/.test(r.note))).toBeDefined();
+    expect(again.results.some((r) => /valuable/.test(r.note))).toBe(false);
     await close();
   });
   it("never drops a protected player: the row stays submitted with a protected-player exception and nothing is read or posted", async () => {
@@ -155,6 +175,21 @@ describe("importRosters", () => {
     const rosters = (snap!.payload as { rosters: Record<string, unknown[]> }).rosters;
     expect(Object.keys(rosters)).toHaveLength(12);
     expect(rosters["6"]).toHaveLength(16);
+    expect((snap!.payload as { tradeOffers: unknown[] }).tradeOffers).toEqual([]);
+    expect(r.tradeOffers).toEqual([]);
+    await close();
+  });
+  it("stores the trade offers pending on our own team page beside the rosters", async () => {
+    const { db, close } = await league("observe");
+    const other = scrape.find((r) => r.team === 3 && !r.yahooId.startsWith("DEF:"))!;
+    const offer: SyntheticOffer = { key: "k1", otherTeam: 3, otherName: "Three", players: [{ key: other.yahooId, name: other.name }, { key: brissett.yahooId!, name: brissett.name }] };
+    const p = { ...pages(scrape), [teamPageUrl(ref, 6, 5)]: renderTeamPage(team6, index, { tradeOffers: [offer] }), [teamPageUrl(ref, 3, 5)]: renderTeamPage(scrape.filter((r) => r.team === 3), index, { tradeOffers: [offer] }) };
+    const r = await importRosters(db, new RecordedBrowser(p), { ref, teams, leagueId: "hypeseason", period, ruleset, index });
+    expect(r.tradeOffers).toHaveLength(1);
+    expect(r.tradeOffers[0]).toMatchObject({ id: "k1", otherTeam: 3, give: [brissett.id], unresolved: [] });
+    expect(r.tradeOffers[0]!.get).toHaveLength(1);
+    const [snap] = await db.select().from(snapshots);
+    expect((snap!.payload as { tradeOffers: unknown[] }).tradeOffers).toHaveLength(1);
     await close();
   });
   it("records a slot change the ledger did not make as a detected manual override, once", async () => {
@@ -183,12 +218,118 @@ describe("importRosters", () => {
     expect(await db.select().from(manualOverrides)).toHaveLength(0);
     await close();
   });
+  it("confirms from the page the moves the ledger was waiting on, and does not count them as overrides", async () => {
+    const { db, close } = await league("recommend");
+    const input = { ref, teams, leagueId: "hypeseason", period, ruleset, index };
+    await importRosters(db, new RecordedBrowser(pages(scrape)), input);
+    const alerted = async (type: "set_lineup" | "add_drop", payload: unknown, then?: "reported_done") => {
+      const r = await recordIntent(db, { leagueId: "hypeseason", period, type, payload, actor: "planner" });
+      await transition(db, { actionId: r.action.id, from: "proposed", to: "alerted", actor: "notifier" });
+      if (then) await transition(db, { actionId: r.action.id, from: "alerted", to: then, actor: "kyle:link" });
+      return r.action.id;
+    };
+    const lineupDone = await alerted("set_lineup", { lineup: swapped }, "reported_done"); // Kyle tapped Done
+    const other = current.players.find((p) => p.position === "WR" && p.slot === "BN")!;
+    const lineupNotMade = await alerted("set_lineup", { lineup: swapped.map((a) => (a.playerId === other.id ? { ...a, slot: "WR" } : a)) }); // the swap plus one more move
+    const pickupNotMade = await alerted("add_drop", { add: "00-0000001", drop: brissett.id, position: "QB" });
+    // Yahoo now shows the swap Kyle made (and nothing else).
+    const r = await importRosters(db, new RecordedBrowser(pages(withSlots(scrape, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }))), input);
+    expect(r.confirmed).toEqual([{ actionId: lineupDone, type: "set_lineup" }]);
+    expect(r.detectedOverrides).toEqual([]);
+    expect(await db.select().from(manualOverrides)).toHaveLength(0);
+    const status = Object.fromEntries((await db.select({ id: actions.id, status: actions.status, platformRef: actions.platformRef }).from(actions)).map((a) => [a.id, a]));
+    expect(status[lineupDone]).toMatchObject({ status: "confirmed", platformRef: expect.stringContaining(url) });
+    expect(status[lineupNotMade]!.status).toBe("alerted");
+    expect(status[pickupNotMade]!.status).toBe("alerted");
+    expect((await history(db, lineupDone)).map((e) => `${e.toStatus}:${e.actor}`)).toEqual(["proposed:planner", "alerted:notifier", "reported_done:kyle:link", "confirmed:verifier:yahoo-page"]);
+    // A move still only alerted is confirmed too once the page shows it; a second read changes nothing.
+    const again = await importRosters(db, new RecordedBrowser(pages(withSlots(scrape, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB", [scrape.find((x) => x.team === 6 && x.name === other.name)!.yahooId]: "WR" }))), input);
+    expect(again.confirmed).toEqual([{ actionId: lineupNotMade, type: "set_lineup" }]);
+    expect(again.detectedOverrides).toEqual([]);
+    expect((await importRosters(db, new RecordedBrowser(pages(scrape)), input)).confirmed).toEqual([]);
+    await close();
+  });
   it("stops at a login page instead of saving a half import", async () => {
     const { db, close } = await league("observe");
     const p = pages(scrape);
     p[teamPageUrl(ref, 3, 5)] = renderTeamPage([], index, { login: true });
     await expect(importRosters(db, new RecordedBrowser(p), { ref, teams, leagueId: "hypeseason", period, ruleset, index })).rejects.toThrow(/login/);
     expect(await db.select().from(snapshots)).toHaveLength(0);
+    await close();
+  });
+});
+
+describe("executeSubmitted: trades", () => {
+  const other = scrape.find((r) => r.team === 3 && !r.yahooId.startsWith("DEF:") && index.byId("yahoo", r.yahooId))!;
+  const otherId = index.byId("yahoo", other.yahooId)!.id;
+  const offer: SyntheticOffer = { key: "k1", otherTeam: 3, otherName: "Three", players: [{ key: other.yahooId, name: other.name }, { key: brissett.yahooId!, name: brissett.name }] };
+  const reviewUrl = "https://football.fantasysports.yahoo.com/f1/751011/6/tradereview?transaction_key=k1";
+  const sides = { team: 3, give: [brissett.id], get: [otherId] };
+  async function tradeLeague(protectedPlayerIds: string[] = []) {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", platformLeagueId: "751011", platformTeamId: "6", settings: { automation: { trade_respond: "approve", trade_propose: "approve" }, protectedPlayerIds } });
+    return { db, close };
+  }
+  async function queued(db: Awaited<ReturnType<typeof tradeLeague>>["db"], type: "trade_respond" | "trade_propose", payload: unknown, approver = "kyle:link") {
+    const r = await recordIntent(db, { leagueId: "hypeseason", period, type, payload, actor: "planner" });
+    await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: approver });
+    return r.action.id;
+  }
+  const pages = () => ({ [url]: renderTeamPage(team6, index, { tradeOffers: [offer] }), [reviewUrl]: renderTradeReviewPage({ key: "k1", otherTeam: 3, otherName: "Three", theirs: [{ key: other.yahooId, name: other.name }], mine: [{ key: brissett.yahooId!, name: brissett.name }] }) });
+
+  it("rejects an offer Kyle approved rejecting, confirmed from the re-read", async () => {
+    const { db, close } = await tradeLeague();
+    const id = await queued(db, "trade_respond", { ...sides, decision: "reject" });
+    const browser = new RecordedBrowser(pages(), (_u, body, p) => {
+      expect(body.get("reject")).toBe("Reject Trade");
+      p.set(url, renderTeamPage(team6, index));
+    });
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([{ actionId: id, type: "trade_respond", outcome: "confirmed", note: expect.stringMatching(/offer from team 3 rejected/) }]);
+    expect((await db.select().from(actions))[0]!.status).toBe("confirmed");
+    expect(browser.posts).toHaveLength(1);
+    await close();
+  });
+  it("never sends a trade the planner queued by itself: an accept or a proposal without Kyle's approval raises approval-required and touches nothing", async () => {
+    const { db, close } = await tradeLeague();
+    await queued(db, "trade_respond", { ...sides, decision: "accept" }, "planner");
+    await queued(db, "trade_propose", { ...sides, note: "hi" }, "planner");
+    const rejectId = await queued(db, "trade_respond", { team: 3, give: [brissett.id], get: [], decision: "reject" }, "planner");
+    const browser = new RecordedBrowser(pages());
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results.filter((r) => r.outcome === "skipped").map((r) => r.note)).toEqual(["a trade is only sent after Kyle's own approval", "a trade is only sent after Kyle's own approval"]);
+    // A rejection is not a send: it runs (and fails here only because no such offer is pending).
+    expect(report.results.find((r) => r.actionId === rejectId)).toMatchObject({ outcome: "failed", note: expect.stringMatching(/no pending offer matches/) });
+    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["approval-required", "approval-required"]);
+    expect(browser.posts).toEqual([]);
+    await close();
+  });
+  it("never trades away a protected player, even with Kyle's approval, and fails a malformed payload", async () => {
+    const { db, close } = await tradeLeague([brissett.id]);
+    await queued(db, "trade_propose", sides);
+    const badId = await queued(db, "trade_respond", { team: 3, give: [brissett.id], get: [otherId] });
+    const browser = new RecordedBrowser(pages());
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results[0]).toMatchObject({ type: "trade_propose", outcome: "skipped", note: "would trade away a protected player" });
+    expect(report.results[1]).toMatchObject({ actionId: badId, outcome: "failed", note: "payload needs a decision of accept or reject" });
+    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["protected-player"]);
+    expect(browser.posts).toEqual([]);
+    await close();
+  });
+  it("accepts an offer Kyle approved, and marks an accept that the re-read still lists as failed with an unverified-write exception", async () => {
+    const { db, close } = await tradeLeague();
+    const okId = await queued(db, "trade_respond", { ...sides, decision: "accept" });
+    const browser = new RecordedBrowser(pages(), (_u, body, p) => {
+      expect(body.get("accept")).toBe("Accept Trade");
+      p.set(url, renderTeamPage(team6, index));
+    });
+    const first = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(first.results).toEqual([{ actionId: okId, type: "trade_respond", outcome: "confirmed", note: expect.stringMatching(/accepted; the re-read no longer lists it/) }]);
+    const stuckId = await queued(db, "trade_respond", { team: 3, give: [brissett.id], get: [otherId], decision: "accept", note: "again" });
+    const stuck = new RecordedBrowser(pages(), () => "<html>ok</html>");
+    const second = await executeSubmitted(db, stuck, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(second.results).toEqual([{ actionId: stuckId, type: "trade_respond", outcome: "failed", note: expect.stringMatching(/posted, the offer is still pending/) }]);
+    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["unverified-write"]);
     await close();
   });
 });

@@ -1,0 +1,1019 @@
+{
+ "options": {
+  "trainFrom": 2020,
+  "testSeasons": [
+   2023,
+   2024,
+   2025
+  ],
+  "origins": [
+   4,
+   6,
+   8,
+   10
+  ],
+  "deals": 10,
+  "swaps": {
+   "depth": 30,
+   "starter": 30,
+   "twoForOne": 20
+  },
+  "draws": 1000,
+  "valuations": [
+   "V0",
+   "V2"
+  ],
+  "m6Deals": 2,
+  "hazard": false,
+  "biasRule": "per-season"
+ },
+ "fitVersions": {
+  "2023": "nfl-forecast-v1.2 (train 2020,2021,2022)",
+  "2024": "nfl-forecast-v1.2 (train 2020,2021,2022,2023)",
+  "2025": "nfl-forecast-v1.2 (train 2020,2021,2022,2023,2024)"
+ },
+ "hazardPresent": false,
+ "valuations": [
+  "V0",
+  "V2"
+ ],
+ "blocks": [
+  {
+   "season": 2023,
+   "W0": 4,
+   "weeks": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "poolSize": 535,
+   "notes": [
+    "V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level."
+   ],
+   "seconds": 433.486,
+   "samples": {
+    "rosters": 120,
+    "swaps": 1600,
+    "marginals": 120,
+    "depth": 120,
+    "m6": 120
+   }
+  },
+  {
+   "season": 2023,
+   "W0": 6,
+   "weeks": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "poolSize": 547,
+   "notes": [
+    "V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level."
+   ],
+   "seconds": 441.02,
+   "samples": {
+    "rosters": 120,
+    "swaps": 1600,
+    "marginals": 120,
+    "depth": 120,
+    "m6": 120
+   }
+  },
+  {
+   "season": 2023,
+   "W0": 8,
+   "weeks": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "poolSize": 524,
+   "notes": [
+    "V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level."
+   ],
+   "seconds": 210.201,
+   "samples": {
+    "rosters": 120,
+    "swaps": 1600,
+    "marginals": 120,
+    "depth": 120,
+    "m6": 120
+   }
+  },
+  {
+   "season": 2023,
+   "W0": 10,
+   "weeks": [
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "poolSize": 520,
+   "notes": [
+    "V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level."
+   ],
+   "seconds": 143.579,
+   "samples": {
+    "rosters": 120,
+    "swaps": 1600,
+    "marginals": 120,
+    "depth": 120,
+    "m6": 120
+   }
+  },
+  {
+   "season": 2024,
+   "W0": 6,
+   "weeks": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "poolSize": 539,
+   "notes": [
+    "V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level."
+   ],
+   "seconds": 343.735,
+   "samples": {
+    "rosters": 120,
+    "swaps": 1600,
+    "marginals": 120,
+    "depth": 120,
+    "m6": 120
+   }
+  },
+  {
+   "season": 2024,
+   "W0": 8,
+   "weeks": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "poolSize": 545,
+   "notes": [
+    "V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level."
+   ],
+   "seconds": 316.271,
+   "samples": {
+    "rosters": 120,
+    "swaps": 1600,
+    "marginals": 120,
+    "depth": 120,
+    "m6": 120
+   }
+  },
+  {
+   "season": 2024,
+   "W0": 10,
+   "weeks": [
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "poolSize": 534,
+   "notes": [
+    "V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level."
+   ],
+   "seconds": 220.664,
+   "samples": {
+    "rosters": 120,
+    "swaps": 1600,
+    "marginals": 120,
+    "depth": 120,
+    "m6": 120
+   }
+  },
+  {
+   "season": 2025,
+   "W0": 4,
+   "weeks": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "poolSize": 539,
+   "notes": [
+    "V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level."
+   ],
+   "seconds": 400.682,
+   "samples": {
+    "rosters": 120,
+    "swaps": 1600,
+    "marginals": 120,
+    "depth": 120,
+    "m6": 120
+   }
+  },
+  {
+   "season": 2025,
+   "W0": 6,
+   "weeks": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "poolSize": 544,
+   "notes": [
+    "V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level."
+   ],
+   "seconds": 368.592,
+   "samples": {
+    "rosters": 120,
+    "swaps": 1600,
+    "marginals": 120,
+    "depth": 120,
+    "m6": 120
+   }
+  },
+  {
+   "season": 2025,
+   "W0": 8,
+   "weeks": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "poolSize": 544,
+   "notes": [
+    "V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level."
+   ],
+   "seconds": 230.44,
+   "samples": {
+    "rosters": 120,
+    "swaps": 1600,
+    "marginals": 120,
+    "depth": 120,
+    "m6": 120
+   }
+  },
+  {
+   "season": 2025,
+   "W0": 10,
+   "weeks": [
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "poolSize": 565,
+   "notes": [
+    "V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level."
+   ],
+   "seconds": 148.134,
+   "samples": {
+    "rosters": 120,
+    "swaps": 1600,
+    "marginals": 120,
+    "depth": 120,
+    "m6": 120
+   }
+  }
+ ],
+ "pooled": {
+  "valuations": {
+   "V0": {
+    "M1": {
+     "n": 1320,
+     "bias": 0.008607933221078803,
+     "slope": 0.9629819040106107,
+     "meanPred": 643.3986965920972,
+     "meanT": 645.2225378787881,
+     "meanHindsight": 703.7807121212121
+    },
+    "M2": {
+     "all": {
+      "n": 17600,
+      "mae": 2.7779984061041243,
+      "signAgreement": 0.6202272727272727,
+      "spearman": 0.3975890180879647,
+      "meanPred": -0.5154700914392477,
+      "meanRealized": -0.6247835371572843
+     },
+     "depth": {
+      "n": 6600,
+      "mae": 2.1816001189380834,
+      "signAgreement": 0.5795454545454546,
+      "spearman": 0.3410235160581691,
+      "meanPred": -0.6667469692011068,
+      "meanRealized": -0.7368701451746916
+     },
+     "starter": {
+      "n": 6600,
+      "mae": 3.0780353304966552,
+      "signAgreement": 0.6474242424242425,
+      "spearman": 0.43910486218992634,
+      "meanPred": -0.4092080245491045,
+      "meanRealized": -0.4747877445450168
+     },
+     "two-for-one": {
+      "n": 4400,
+      "mae": 3.222540450264407,
+      "signAgreement": 0.6404545454545455,
+      "spearman": 0.40327084246248707,
+      "meanPred": -0.44794787513168177,
+      "meanRealized": -0.6816473140495858
+     },
+     "rb2": {
+      "n": 2398,
+      "mae": 2.157811705385939,
+      "signAgreement": 0.567556296914095,
+      "spearman": 0.3613566203213913,
+      "meanPred": -0.4878871546664427,
+      "meanRealized": -0.5859765978623352
+     }
+    },
+    "M4": {
+     "n": 1320,
+     "spearman": 0.4476668740269554,
+     "dropRegret": 14.686803030303025
+    },
+    "M5": {
+     "n": 1320,
+     "mae": 42.108021340618535,
+     "meanPred": 39.29487017497635,
+     "meanRealized": 76.50976515151496,
+     "ratio": 0.5135928740228042
+    }
+   },
+   "V2": {
+    "M1": {
+     "n": 1320,
+     "bias": 0.029005709310383578,
+     "slope": 0.9504708426239593,
+     "meanPred": 656.5902529041745,
+     "meanT": 645.2225378787881,
+     "meanHindsight": 703.7807121212121
+    },
+    "M2": {
+     "all": {
+      "n": 17600,
+      "mae": 2.7257062307707565,
+      "signAgreement": 0.6302840909090909,
+      "spearman": 0.41180123029763976,
+      "meanPred": -0.6207999157542577,
+      "meanRealized": -0.6247835371572843
+     },
+     "depth": {
+      "n": 6600,
+      "mae": 2.1714100832873,
+      "signAgreement": 0.5975757575757575,
+      "spearman": 0.34569401242614634,
+      "meanPred": -0.7802012812148812,
+      "meanRealized": -0.7368701451746916
+     },
+     "starter": {
+      "n": 6600,
+      "mae": 3.0363053195441494,
+      "signAgreement": 0.6484848484848484,
+      "spearman": 0.4460834420184784,
+      "meanPred": -0.490108319312188,
+      "meanRealized": -0.4747877445450168
+     },
+     "two-for-one": {
+      "n": 4400,
+      "mae": 3.0912518188359033,
+      "signAgreement": 0.6520454545454546,
+      "spearman": 0.431873263132172,
+      "meanPred": -0.5777352622264355,
+      "meanRealized": -0.6816473140495858
+     },
+     "rb2": {
+      "n": 2398,
+      "mae": 2.148331824941686,
+      "signAgreement": 0.5988323603002502,
+      "spearman": 0.36645719957353917,
+      "meanPred": -0.580826875199053,
+      "meanRealized": -0.5859765978623352
+     }
+    },
+    "M4": {
+     "n": 1320,
+     "spearman": 0.4498733440633218,
+     "dropRegret": 14.613439393939423
+    },
+    "M5": {
+     "n": 1320,
+     "mae": 34.41455625731526,
+     "meanPred": 52.48702145518332,
+     "meanRealized": 76.50976515151496,
+     "ratio": 0.6860172861757116
+    }
+   }
+  },
+  "M3": {
+   "V0|V2": {
+    "payoff": -486.5544473304488,
+    "acceptSide": -909.2741558441573,
+    "rejectSide": 422.71970851370855,
+    "discordant": 1518,
+    "n": 17600
+   },
+   "V2|V0": {
+    "payoff": 486.5544473304488,
+    "acceptSide": -422.71970851370855,
+    "rejectSide": 909.2741558441573,
+    "discordant": 1518,
+    "n": 17600
+   }
+  },
+  "M6": {
+   "n": 1320,
+   "within025At200": 0.9939393939393939,
+   "within025At500": 0.9984848484848485,
+   "meanSe200": 0.12166789751589568,
+   "meanAbs200": 0.039775127916010566,
+   "meanAbs500": 0.027077446252801816
+  }
+ },
+ "perSeason": {
+  "2023": {
+   "valuations": {
+    "V0": {
+     "M1": {
+      "n": 480,
+      "bias": -0.04867661893842701,
+      "slope": 1.0421669214798313,
+      "meanPred": 639.2098586187618,
+      "meanT": 677.5442916666675,
+      "meanHindsight": 737.1190208333335
+     },
+     "M2": {
+      "all": {
+       "n": 6400,
+       "mae": 2.677243452926195,
+       "signAgreement": 0.62296875,
+       "spearman": 0.4024029980411526,
+       "meanPred": -0.49101541513270186,
+       "meanRealized": -0.5932108157467514
+      },
+      "depth": {
+       "n": 2400,
+       "mae": 2.092328225902733,
+       "signAgreement": 0.5808333333333333,
+       "spearman": 0.3219389321441786,
+       "meanPred": -0.646104053526858,
+       "meanRealized": -0.699976397306397
+      },
+      "starter": {
+       "n": 2400,
+       "mae": 3.023176850932825,
+       "signAgreement": 0.6520833333333333,
+       "spearman": 0.4486327671691383,
+       "meanPred": -0.3719863714926022,
+       "meanRealized": -0.46087856301106306
+      },
+      "two-for-one": {
+       "n": 1600,
+       "mae": 3.035716196451477,
+       "signAgreement": 0.6425,
+       "spearman": 0.4162280236669474,
+       "meanPred": -0.43692602300161637,
+       "meanRealized": -0.631560822510823
+      },
+      "rb2": {
+       "n": 874,
+       "mae": 2.047427359697241,
+       "signAgreement": 0.5663615560640732,
+       "spearman": 0.3949296281001233,
+       "meanPred": -0.538072504741919,
+       "meanRealized": -0.6412080233521874
+      }
+     },
+     "M4": {
+      "n": 480,
+      "spearman": 0.46838736996092833,
+      "dropRegret": 14.933270833333351
+     },
+     "M5": {
+      "n": 480,
+      "mae": 41.42986589131843,
+      "meanPred": 34.45570336621427,
+      "meanRealized": 71.86187499999997,
+      "ratio": 0.47947125462860923
+     }
+    },
+    "V2": {
+     "M1": {
+      "n": 480,
+      "bias": -0.028867466682926668,
+      "slope": 1.027295546357241,
+      "meanPred": 652.6422021143903,
+      "meanT": 677.5442916666675,
+      "meanHindsight": 737.1190208333335
+     },
+     "M2": {
+      "all": {
+       "n": 6400,
+       "mae": 2.6408199975469624,
+       "signAgreement": 0.63,
+       "spearman": 0.4079224505480227,
+       "meanPred": -0.589062470556838,
+       "meanRealized": -0.5932108157467514
+      },
+      "depth": {
+       "n": 2400,
+       "mae": 2.0854030334486438,
+       "signAgreement": 0.5933333333333334,
+       "spearman": 0.3187229164390806,
+       "meanPred": -0.7509761306110144,
+       "meanRealized": -0.699976397306397
+      },
+      "starter": {
+       "n": 2400,
+       "mae": 2.994932923517097,
+       "signAgreement": 0.65375,
+       "spearman": 0.45278127255988,
+       "meanPred": -0.4504654874731559,
+       "meanRealized": -0.46087856301106306
+      },
+      "two-for-one": {
+       "n": 1600,
+       "mae": 2.9427760547391837,
+       "signAgreement": 0.649375,
+       "spearman": 0.4238703391252402,
+       "meanPred": -0.55408745510111,
+       "meanRealized": -0.631560822510823
+      },
+      "rb2": {
+       "n": 874,
+       "mae": 2.0500323360056276,
+       "signAgreement": 0.602974828375286,
+       "spearman": 0.4075012478242652,
+       "meanPred": -0.6372782825713302,
+       "meanRealized": -0.6412080233521874
+      }
+     },
+     "M4": {
+      "n": 480,
+      "spearman": 0.46892686180051374,
+      "dropRegret": 14.391041666666691
+     },
+     "M5": {
+      "n": 480,
+      "mae": 33.59179790946647,
+      "meanPred": 47.880585983279566,
+      "meanRealized": 71.86187499999997,
+      "ratio": 0.6662863442302276
+     }
+    }
+   },
+   "M3": {
+    "V0|V2": {
+     "payoff": -24.799258297258177,
+     "acceptSide": -238.2644761904761,
+     "rejectSide": 213.46521789321793,
+     "discordant": 522,
+     "n": 6400
+    },
+    "V2|V0": {
+     "payoff": 24.799258297258177,
+     "acceptSide": -213.46521789321793,
+     "rejectSide": 238.2644761904761,
+     "discordant": 522,
+     "n": 6400
+    }
+   },
+   "M6": {
+    "n": 480,
+    "within025At200": 0.9958333333333333,
+    "within025At500": 0.9979166666666667,
+    "meanSe200": 0.11807009637710865,
+    "meanAbs200": 0.038106092629563236,
+    "meanAbs500": 0.026308083294403085
+   }
+  },
+  "2024": {
+   "valuations": {
+    "V0": {
+     "M1": {
+      "n": 360,
+      "bias": -0.017261977269847635,
+      "slope": 0.9312276888249145,
+      "meanPred": 580.3086004713875,
+      "meanT": 595.3542499999994,
+      "meanHindsight": 647.9921111111112
+     },
+     "M2": {
+      "all": {
+       "n": 4800,
+       "mae": 3.0068337524501327,
+       "signAgreement": 0.6191666666666666,
+       "spearman": 0.3757162594588769,
+       "meanPred": -0.5174061434040717,
+       "meanRealized": -0.6542409060846559
+      },
+      "depth": {
+       "n": 1800,
+       "mae": 2.3961817699426224,
+       "signAgreement": 0.5788888888888889,
+       "spearman": 0.3243202831074647,
+       "meanPred": -0.653330899489785,
+       "meanRealized": -0.7460717283950629
+      },
+      "starter": {
+       "n": 1800,
+       "mae": 3.3012880239259585,
+       "signAgreement": 0.6455555555555555,
+       "spearman": 0.41925166626626037,
+       "meanPred": -0.4334250364099224,
+       "meanRealized": -0.5652635626102294
+      },
+      "two-for-one": {
+       "n": 1200,
+       "mae": 3.481130318997669,
+       "signAgreement": 0.64,
+       "spearman": 0.3893329656941064,
+       "meanPred": -0.4394906697667236,
+       "meanRealized": -0.6499606878306872
+      },
+      "rb2": {
+       "n": 724,
+       "mae": 2.2762680792637817,
+       "signAgreement": 0.5897790055248618,
+       "spearman": 0.37228626011760996,
+       "meanPred": -0.49845208311765926,
+       "meanRealized": -0.5171507498026836
+      }
+     },
+     "M4": {
+      "n": 360,
+      "spearman": 0.4409208647045745,
+      "dropRegret": 14.996361111111126
+     },
+     "M5": {
+      "n": 360,
+      "mae": 42.92067304615052,
+      "meanPred": 38.25779106493418,
+      "meanRealized": 76.5613055555555,
+      "ratio": 0.49970139337779473
+     }
+    },
+    "V2": {
+     "M1": {
+      "n": 360,
+      "bias": 0.0033771346973892804,
+      "slope": 0.9251435850500356,
+      "meanPred": 592.4648996173255,
+      "meanT": 595.3542499999994,
+      "meanHindsight": 647.9921111111112
+     },
+     "M2": {
+      "all": {
+       "n": 4800,
+       "mae": 2.944173483824631,
+       "signAgreement": 0.6341666666666667,
+       "spearman": 0.3988263800878584,
+       "meanPred": -0.6182940343469981,
+       "meanRealized": -0.6542409060846559
+      },
+      "depth": {
+       "n": 1800,
+       "mae": 2.378550320055901,
+       "signAgreement": 0.6105555555555555,
+       "spearman": 0.3500806572751587,
+       "meanPred": -0.7629146775027051,
+       "meanRealized": -0.7460717283950629
+      },
+      "starter": {
+       "n": 1800,
+       "mae": 3.259680857478852,
+       "signAgreement": 0.645,
+       "spearman": 0.42405515388300796,
+       "meanPred": -0.5117496542783114,
+       "meanRealized": -0.5652635626102294
+      },
+      "two-for-one": {
+       "n": 1200,
+       "mae": 3.3193471689963734,
+       "signAgreement": 0.6533333333333333,
+       "spearman": 0.43529403388474347,
+       "meanPred": -0.5611796397164597,
+       "meanRealized": -0.6499606878306872
+      },
+      "rb2": {
+       "n": 724,
+       "mae": 2.2604427676146273,
+       "signAgreement": 0.611878453038674,
+       "spearman": 0.38686341338949404,
+       "meanPred": -0.5692845941565391,
+       "meanRealized": -0.5171507498026836
+      }
+     },
+     "M4": {
+      "n": 360,
+      "spearman": 0.43775971635950056,
+      "dropRegret": 14.35102777777779
+     },
+     "M5": {
+      "n": 360,
+      "mae": 35.15993462333337,
+      "meanPred": 50.48106536467668,
+      "meanRealized": 76.5613055555555,
+      "ratio": 0.6593548137452527
+     }
+    }
+   },
+   "M3": {
+    "V0|V2": {
+     "payoff": -168.82784126984177,
+     "acceptSide": -258.3558095238098,
+     "rejectSide": 89.52796825396803,
+     "discordant": 419,
+     "n": 4800
+    },
+    "V2|V0": {
+     "payoff": 168.82784126984177,
+     "acceptSide": -89.52796825396803,
+     "rejectSide": 258.3558095238098,
+     "discordant": 419,
+     "n": 4800
+    }
+   },
+   "M6": {
+    "n": 360,
+    "within025At200": 0.9916666666666667,
+    "within025At500": 1,
+    "meanSe200": 0.1342872926441001,
+    "meanAbs200": 0.044370730576337954,
+    "meanAbs500": 0.030629638062576087
+   }
+  },
+  "2025": {
+   "valuations": {
+    "V0": {
+     "M1": {
+      "n": 480,
+      "bias": 0.08529491824877945,
+      "slope": 0.989175366050818,
+      "meanPred": 694.9051066559655,
+      "meanT": 650.3019999999999,
+      "meanHindsight": 712.2838541666673
+     },
+     "M2": {
+      "all": {
+       "n": 6400,
+       "mae": 2.7071268495225604,
+       "signAgreement": 0.61828125,
+       "spearman": 0.4097769428078706,
+       "meanPred": -0.5384727287721818,
+       "meanRealized": -0.6342632318722944
+      },
+      "depth": {
+       "n": 2400,
+       "mae": 2.1099357737200255,
+       "signAgreement": 0.57875,
+       "spearman": 0.3712932563887382,
+       "meanPred": -0.6974519371588473,
+       "meanRealized": -0.7668627056277069
+      },
+      "starter": {
+       "n": 2400,
+       "mae": 2.9654542899885286,
+       "signAgreement": 0.6441666666666667,
+       "spearman": 0.4444721162285548,
+       "meanPred": -0.42826691870999317,
+       "meanRealized": -0.4208400625300633
+      },
+      "two-for-one": {
+       "n": 1600,
+       "mae": 3.2154223025273883,
+       "signAgreement": 0.63875,
+       "spearman": 0.40203531141271254,
+       "meanPred": -0.46531263128546385,
+       "meanRealized": -0.7554987752525288
+      },
+      "rb2": {
+       "n": 800,
+       "mae": 2.171203584691379,
+       "signAgreement": 0.54875,
+       "spearman": 0.31313083049678203,
+       "meanPred": -0.4234983994606326,
+       "meanRealized": -0.5879236580086588
+      }
+     },
+     "M4": {
+      "n": 480,
+      "spearman": 0.432005885084768,
+      "dropRegret": 14.208166666666678
+     },
+     "M5": {
+      "n": 480,
+      "mae": 42.17668801076975,
+      "meanPred": 44.911846316270044,
+      "meanRealized": 81.119,
+      "ratio": 0.5536538457854515
+     }
+    },
+    "V2": {
+     "M1": {
+      "n": 480,
+      "bias": 0.1061003162634396,
+      "slope": 0.9734746916247311,
+      "meanPred": 708.6323186590972,
+      "meanT": 650.3019999999999,
+      "meanHindsight": 712.2838541666673
+     },
+     "M2": {
+      "all": {
+       "n": 6400,
+       "mae": 2.6467420242042015,
+       "signAgreement": 0.62765625,
+       "spearman": 0.4254763208269005,
+       "meanPred": -0.6544167720071219,
+       "meanRealized": -0.6342632318722944
+      },
+      "depth": {
+       "n": 2400,
+       "mae": 2.102061955549486,
+       "signAgreement": 0.5920833333333333,
+       "spearman": 0.3641986529399182,
+       "meanPred": -0.8223913846028675,
+       "meanRealized": -0.7668627056277069
+      },
+      "starter": {
+       "n": 2400,
+       "mae": 2.910146062120183,
+       "signAgreement": 0.6458333333333334,
+       "spearman": 0.455910401650456,
+       "meanPred": -0.5135201499266283,
+       "meanRealized": -0.4208400625300633
+      },
+      "two-for-one": {
+       "n": 1600,
+       "mae": 3.0686560703122847,
+       "signAgreement": 0.65375,
+       "spearman": 0.4385985940763793,
+       "meanPred": -0.6137997862342401,
+       "meanRealized": -0.7554987752525288
+      },
+      "rb2": {
+       "n": 800,
+       "mae": 2.1542636134853343,
+       "signAgreement": 0.5825,
+       "spearman": 0.30172202175783713,
+       "meanPred": -0.529599476988317,
+       "meanRealized": -0.5879236580086588
+      }
+     },
+     "M4": {
+      "n": 480,
+      "spearman": 0.4399050471039964,
+      "dropRegret": 15.032645833333337
+     },
+     "M5": {
+      "n": 480,
+      "mae": 34.6782808306504,
+      "meanPred": 58.597923994967154,
+      "meanRealized": 81.119,
+      "ratio": 0.7223699009475851
+     }
+    }
+   },
+   "M3": {
+    "V0|V2": {
+     "payoff": -292.92734776334817,
+     "acceptSide": -412.65387012987054,
+     "rejectSide": 119.72652236652237,
+     "discordant": 577,
+     "n": 6400
+    },
+    "V2|V0": {
+     "payoff": 292.92734776334817,
+     "acceptSide": -119.72652236652237,
+     "rejectSide": 412.65387012987054,
+     "discordant": 577,
+     "n": 6400
+    }
+   },
+   "M6": {
+    "n": 480,
+    "within025At200": 0.99375,
+    "within025At500": 0.9979166666666667,
+    "meanSe200": 0.11580115230852879,
+    "meanAbs200": 0.03799746120721239,
+    "meanAbs500": 0.02518266535386977
+   }
+  }
+ },
+ "gate": [
+  {
+   "step": "V2",
+   "against": "V0",
+   "G1": {
+    "pass": true,
+    "bySeason": {
+     "2023": [
+      2.6408199975469624,
+      2.677243452926195
+     ],
+     "2024": [
+      2.944173483824631,
+      3.0068337524501327
+     ],
+     "2025": [
+      2.6467420242042015,
+      2.7071268495225604
+     ]
+    }
+   },
+   "G2": {
+    "pass": true,
+    "pooled": 486.5544473304488,
+    "bySeason": {
+     "2023": 24.799258297258177,
+     "2024": 168.82784126984177,
+     "2025": 292.92734776334817
+    }
+   },
+   "G3": {
+    "pass": true,
+    "spearman": [
+     0.4498733440633218,
+     0.4476668740269554
+    ],
+    "bias": [
+     0.029005709310383578,
+     0.008607933221078803
+    ],
+    "biasRule": "per-season",
+    "biasBySeason": {
+     "2023": [
+      0.028867466682926668,
+      0.04867661893842701
+     ],
+     "2024": [
+      0.0033771346973892804,
+      0.017261977269847635
+     ],
+     "2025": [
+      0.1061003162634396,
+      0.08529491824877945
+     ]
+    }
+   },
+   "pass": true
+  }
+ ],
+ "timing": {
+  "seconds": 3261.721,
+  "oneValuation200Ms": 20.152309500001138
+ },
+ "notes": [
+  "V2 ran on V0's inputs (no hazard block): the simulation alone, not V1's level.",
+  "2024 w4 skipped: no consensus page for week 4 or 3.",
+  "Merged from 3 per-season runs by tools/backtest-roster-merge.ts."
+ ]
+}

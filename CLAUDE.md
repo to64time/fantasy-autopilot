@@ -51,47 +51,100 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (canonical = nflverse: LA, LV, WAS, JAX...), Yahoo defense labels. Fixture `fixtures/players/crosswalk-2026.csv` is built by
   `pnpm crosswalk:build` from nflverse weekly rosters + DynastyProcess db_playerids (both in gitignored `data/raw/`).
 - `packages/connectors/manual` — HypeSeason roster import: ATMFL scrape dumps and pasted Yahoo "My Team" pages ->
-  validated roster snapshot in canonical ids (`rosterFromScrape`, `rosterFromPaste`, shared `rosterFromRows`).
+  validated roster snapshot in canonical ids (`rosterFromScrape`, `rosterFromPaste`, shared `rosterFromRows`);
+  `roster-check.ts` (`moveShowsOnRoster`: does an imported roster carry out a lineup, pickup or trade; `normalizeSlot`).
 - `packages/connectors/yahoo` — the Yahoo browser connector (`docs/YAHOO-CONNECTOR.md`): `parseTeamPage`, `importRosters`
   (all teams -> roster-import snapshot + detected manual overrides), `parseRosterForm`/`buildLineupBody`, `setLineup`
   (post, re-read, confirm only from the re-read), `addDrop` (add / drop / add_drop / waiver_claim through the players
   list and the confirmation page, confirmed from the re-read; a claim only from a pending-claims block), `executeSubmitted`
-  (runs ledger rows in status `submitted`: set_lineup and the four transaction types; never drops a protected player).
+  (runs ledger rows in status `submitted`: set_lineup and the four transaction types; never drops a protected player;
+  a drop of a player the latest plan marked valuable, or any trade send, only with Kyle's own approval).
   `YahooBrowser` interface; `RecordedBrowser` for tests. Team-page parsers verified on Kyle's real Week 5 page
   (`fixtures/hypeseason/yahoo/team-6-w05.html`, sanitized by `pnpm yahoo:sanitize`); the players list and the add/drop
   confirmation pages are unverified until he saves them (`docs/YAHOO-CONNECTOR.md`); the first real save is still pending.
 - `apps/pc-executor` — runs on Kyle's PC: Playwright with a persistent profile he signed in to once; `login`, `read --week N`,
-  `run [--loop s]`. `pnpm yahoo:rehearse` drives it against a local stand-in server.
+  `run [--loop s --reimport-hours 6]` (re-imports rosters when the latest import is stale, so Yahoo's projections are
+  fresh for the source log), `read --week N --market-psv <file>` (Yahoo's market ranks from ATMFL's `yahoo_market.js`
+  psv until the market page is captured). `pnpm yahoo:rehearse` drives it against a local stand-in server.
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age per source), cached fetch with sha256, parsers for the
   nflverse schedule (kickoff instants, implied totals), injuries, snap counts, ffopportunity expected points, FantasyPros
   weekly ECR (current + 2021-2024 history), Sleeper projections and The Odds API, and `saveSnapshot`. Offline fixtures in
   `fixtures/ingest/`. Sleeper and The Odds API are blocked from the cloud sandbox: verify those two from Trigger.dev.
-- `packages/models` — NFL forecast v1 (`docs/MODEL.md` has the evidence): box-score facts, usage projection, rank curve,
-  calibration, tiered play rates, `forecastPlayer`. `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
+- `packages/models` — NFL forecast v1.2 (`docs/MODEL.md` has the evidence): box-score facts, usage projection, rank curve,
+  calibration, tiered play rates, `forecastPlayer`, injury persistence (`fitPersistence` / `playProbabilityAhead`: P(play k
+  weeks ahead | Q/D/O this week) and, for a player on IR, the fitted return curve by games already missed and the
+  designated-for-return tag (`IrReturn`, `irPlayProbabilityAhead`), used by the rest-of-season forecast only; injury-type
+  groups (`injuryGroup`, `byInjury`) and expected-usage facts (`expectedUsageFacts`, ffopportunity) were tested and did
+  not ship, MODEL.md has the numbers). Studied Oct 13 from Kyle's ATMFL model (`docs/ATMFL-MODEL-REVIEW.md`, MODEL.md →
+  "Taking ATMFL's ideas further"): the healthy-player hazard (`hazard.ts`: P(play k ahead | untagged startable), passed
+  its Brier gate, in `persistence.hazard` only when fit with `pnpm model:fit --hazard`), the RB handcuff share
+  (`handcuff.ts`), the in-season level term (`level.ts`, failed its gate, inert hook `Fitted.level`); the live fixture
+  carries none of them. `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
   streaming, late-scratch swaps, trade grading (`gradeTrade`: each side's best-lineup value over the remaining weeks;
   verdict accept / consider / reject, clearly losing offers rejected, protected players never offered; `proposeTrades`:
-  one-for-one ideas that help me and do not hurt them).
-- `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline; raw inputs in `data/raw/`
-  (see `docs/MODEL.md` for the download list). Any model change must be re-run here before it ships.
+  one-for-one ideas that help me and do not hurt them; with a market view, ideas the league would veto are dropped and
+  the rest ordered by my gain × P(accept)), the availability-simulated roster value (`rosterValue.ts` + the exact flex
+  enumerator `lineupValue.ts`: common random numbers per player-week, `seasonValue(..., { valuation: "simulated" })`;
+  **decision layer v1.3**: every trade grade, proposal and stash runs on it, 200 draws, seed
+  `${leagueId}|${season}|${week}|${fit.version}`, MODEL.md → A-ii follow-up; `valuation: "expected"` is the v1.2 path), market value (`market.ts`: Yahoo's ranks within position on our
+  value-over-replacement curve, `pAccept` prior, buy-low / sell-high / veto tags; params `fixtures/models/market-v1.json`).
+- `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline (`--models espn --train 2021
+  --test 2025` the ESPN second-source study, `docs/ATMFL-MODEL-REVIEW.md` the comparison with Kyle's ATMFL model); `pnpm backtest:injuries`
+  the injury-persistence study, `pnpm backtest:ir` the IR return-timing study (both: Brier of P(play) ahead on a held-out
+  season; `--train`, `--test`, `--tier deep`), `pnpm backtest:availability` the healthy hazard + handcuff study,
+  `pnpm backtest --models level` the level-term study, `pnpm backtest:breakouts` the alert-rule study,
+  `pnpm backtest:roster` the roster-value ladder (V0 → V1 hazard → V2 simulation → V3 handcuff, A0 ATMFL replica, on
+  synthetic leagues dealt at origin weeks, scored against the lineup the weekly rule would have set). Raw inputs in `data/raw/`: nflverse `games.csv`,
+  `stats_player_week_<season>.csv`, `stats_team_week_<season>.csv`, `injuries_<season>.csv`, `roster_weekly_<season>.csv`
+  (GitHub release assets `.../nflverse-data/releases/download/<kind>/<file>`, reachable from the cloud; seasons 2021-2025),
+  ffopportunity `ep_weekly_<season>.csv` (`.../ffverse/ffopportunity/releases/download/latest-data/`, optional: the expected-usage
+  models in the backtest's list)
+  and the FantasyPros history `fp_ecr_weekly_2019_2024.csv` + `fp_ecr_weekly_2025.csv` = DynastyProcess
+  `files/db_fpecr.parquet` filtered to `ecr_type == "wp"` by scrape year (pyarrow; the parquet is a real file on the
+  repo's master branch, cloned with `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/dynastyprocess/data`;
+  the loader reads every `fp_ecr_weekly_*.csv`). Any model change must be re-run here before it ships.
 - `packages/planner` — `planWeek` (forecasts, optimized lineup under locks, 10k-draw simulation, win probability, K/DEF
   streaming, late-scratch swaps, intents), `recordPlan` (observation log into the ledger), `gradeOffer` / `tradeIdeas`
-  `restOfSeason` (per-week forecasts for every rostered player through the last regular-season week: this week's
-  injury report and lines, later weeks healthy with byes and lines from the schedule; trade values are built on it) and
+  (`trades.ts`: `tradeContext` carries the v1.3 valuation and seed; the `trade-ideas` snapshot stores every player's
+  `sim` inputs, the weights and the `valuation` block so the Trades page grades identically), `restOfSeason` (per-week forecasts for every rostered player through the last regular-season week: this week's
+  injury report and lines, later weeks through the injury-persistence and IR return curves, byes and lines from the
+  schedule; trade values are built on it),
   `playoffOdds` (simulated seasons from the league schedule, the standings in the latest import and every team's
-  forecasts; in `plan.playoffs` whenever a schedule is given).
+  forecasts, then the bracket: P(playing) per playoff week and P(champion); in `plan.playoffs` whenever a schedule is
+  given; `playoffWeights` turns it into week weights for the rest-of-season values, so trades, pickups and stashes count
+  the playoff weeks by the odds of being there), `valuablePlayers` / `playoffStashes` (`valuable.ts`: a protected
+  player, this week's starter or one clearly above the best free agent is "valuable" and his drop always needs Kyle's
+  approval, flagged on the intent and enforced by the executor from the latest plan snapshot; stashes are one-for-one
+  bench upgrades best first, distinct drops, from 25% playoff odds) and `gradeIncomingOffers` (the offers pending on Yahoo in
+  the latest import, graded with `gradeOffer`: a clearly losing one becomes a `trade_respond` reject intent, a clearly
+  winning one an accept intent that still needs Kyle's approval, the rest are listed as his call; an offer matching a
+  `declinedTrades` note is rejected again without grading; ideas matching a declined or pending note are never proposed;
+  in `plan.tradeOffers`, shown on the site's Trades page). `counterfactual.ts` (MODEL.md → C): `collectRecommendations`
+  (the planner's pickup and trade rows, the top three trade ideas, held offers; outcomes from the ledger events and later
+  roster imports; repeats collapsed), `gradeRecommendations` (added minus dropped actual points per week from the first
+  week recommended), `summarize` / `describeRecommendations`, `recordRecommendationGrades` (`recommendations` snapshot,
+  once per period; built by `grade-week`, shown on the Scorecard). Intents carry `expected` gains, copied into the
+  ledger row's `explanation`, never its payload. `sources.ts` (MODEL.md → E): every plan logs ours / FantasyPros /
+  Yahoo per rostered player point in time; `gradeSources` scores them on Tuesday with the pre-registered adoption rule
+  (`pnpm sources:seed` builds the ATMFL-era evidence, never counted). `breakouts.ts` (MODEL.md → D): usage-spike and
+  vacated-volume alerts with thresholds as data in the fit's `breakouts` block; every rule failed its study, so all
+  thresholds are null and nothing fires. `market.ts`: the market view for proposals from `PlanInput.market`.
   `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.
 - `apps/worker` — Trigger.dev jobs (`daily-planner`: books the T-90, Sunday and waiver-evening runs; `plan-and-alert`:
   the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; `grade-week`: Tuesday scorecard plus a
-  `trade-ideas` snapshot with every team's rest-of-season values); `apps/web` — Next.js site (login, Home/Team/Matchup/Trades/Exceptions/
+  `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
+  sources tally); `apps/web` — Next.js site (login, Home/Team/Matchup/Trades/Exceptions/
   Scorecard/Activity/System, approval links, Slack endpoint; the Trades page grades any offer from the latest snapshot
   with `gradeTrade`, no live data on Vercel). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), action ledger (`src/ledger.ts`: idempotent
-  `recordIntent`, guarded `transition`, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /
+  `recordIntent`, guarded `transition`, `applyDecision` for alert taps via `@fa/core` `APPROVAL_TRANSITIONS`, `expireOpen`
+  after a week is graded, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /
   `applyPreferences` write `leagues/leagues.json` → `preferences` into `leagues.settings` on `pnpm db:seed`: protected
-  players by canonical id, hidden pickup positions, declined/pending trade notes), PGlite in-memory db for tests,
+  players by canonical id, hidden pickup positions, declined/pending trade notes, the valuable and stash margins), PGlite
+  in-memory db for tests,
   postgres-js for Supabase.
 - `leagues/hypeseason/ruleset.v1.json` — HypeSeason's rules, each citing its source.
 - `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).

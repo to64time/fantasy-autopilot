@@ -3,6 +3,8 @@
  * Each player's points are Normal(mean, sd) given he plays (ATMFL's shape study found Normal as good
  * as empirical shapes for win probability), times a Bernoulli(pPlay). Same seed = same numbers.
  */
+import { seedFromString, seededRandom } from "@fa/core";
+
 export interface SimPlayer {
   id: string;
   meanIfPlays: number;
@@ -10,26 +12,9 @@ export interface SimPlayer {
   pPlay: number;
 }
 
-/** mulberry32: small, fast, deterministic. */
-export function seededRandom(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export function seedFromString(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
+// seededRandom / seedFromString moved to @fa/core (random.ts) so @fa/decisions and the web bundle can draw
+// the same common random numbers without this package; re-exported here unchanged.
+export { seedFromString, seededRandom };
 
 function normal(rand: () => number): number {
   // Box-Muller

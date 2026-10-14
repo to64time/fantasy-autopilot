@@ -4,15 +4,16 @@
  */
 import type { Period } from "@fa/core";
 import { periodKey } from "@fa/core";
-import { type ImportedPlayer, type RosterSnapshot, rosterFromRows } from "@fa/connector-manual";
-import { type Db, manualOverrides, snapshots } from "@fa/db";
+import { type ImportedPlayer, type RosterSnapshot, moveShowsOnRoster, rosterFromRows } from "@fa/connector-manual";
+import { type Db, type Action, actions, manualOverrides, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { type FetchedPage, LoginRequiredError, type YahooBrowser, looksLikeLogin } from "./browser";
 import { parseTeamPage, type TeamOverview, type YahooRosterRow } from "./team-page";
+import { type IncomingOffer, offersFromTeamPage } from "./trades";
 import { type YahooLeagueRef, teamPageUrl } from "./urls";
 
 /** Yahoo's team abbreviations as shown on the page -> our canonical codes (nflverse). */
@@ -58,6 +59,8 @@ export interface TeamRead {
   rows: YahooRosterRow[];
   /** Record, rank, points for and waiver priority from the page header. */
   overview: TeamOverview;
+  /** Trade offers pending on the page (read for our own team only), in canonical ids. */
+  tradeOffers: IncomingOffer[];
 }
 
 export async function fetchTeamPage(browser: YahooBrowser, url: string): Promise<FetchedPage> {
@@ -69,7 +72,7 @@ export async function fetchTeamPage(browser: YahooBrowser, url: string): Promise
 
 /** One team's roster for a week, straight from its Yahoo page. */
 export async function readTeam(browser: YahooBrowser, input: {
-  ref: Pick<YahooLeagueRef, "leagueId">;
+  ref: Pick<YahooLeagueRef, "leagueId"> & Partial<Pick<YahooLeagueRef, "team">>;
   team: number;
   leagueId: string;
   period: Period;
@@ -81,12 +84,13 @@ export async function readTeam(browser: YahooBrowser, input: {
   const parsed = parseTeamPage(page.html);
   if (!parsed.rows.length) throw new Error(`No roster rows found at ${url}; is this a Yahoo team page?`);
   const snapshot = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
-  return { team: input.team, url, fetchedAt: page.fetchedAt, snapshot, rows: parsed.rows, overview: { record: parsed.record, rank: parsed.rank, pointsFor: parsed.pointsFor, waiverPriority: parsed.waiverPriority } };
+  const tradeOffers = input.ref.team === input.team ? offersFromTeamPage(page.html, { ref: { leagueId: input.ref.leagueId, team: input.team }, index: input.index, rows: parsed.rows, mine: snapshot.players }).offers : [];
+  return { team: input.team, url, fetchedAt: page.fetchedAt, snapshot, rows: parsed.rows, overview: { record: parsed.record, rank: parsed.rank, pointsFor: parsed.pointsFor, waiverPriority: parsed.waiverPriority }, tradeOffers };
 }
 
 /** Every team's roster, one page each, read one after another (no need to hurry Yahoo). */
 export async function readLeagueRosters(browser: YahooBrowser, input: {
-  ref: Pick<YahooLeagueRef, "leagueId">;
+  ref: Pick<YahooLeagueRef, "leagueId"> & Partial<Pick<YahooLeagueRef, "team">>;
   teams: number[];
   leagueId: string;
   period: Period;
@@ -104,6 +108,32 @@ export interface ImportResult {
   problems: Array<{ team: number; unresolved: RosterSnapshot["unresolved"]; violations: RosterSnapshot["violations"] }>;
   /** Players on our team whose slot differs from the previous import without a confirmed move of ours. */
   detectedOverrides: Array<{ playerId: string; from: string; to: string }>;
+  /** Trade offers pending on our team page at import time (stored in the snapshot as `tradeOffers`). */
+  tradeOffers: IncomingOffer[];
+  /** Moves of ours the ledger had as alerted or reported done that this read of the team page shows: now confirmed. */
+  confirmed: Array<{ actionId: string; type: Action["type"] }>;
+}
+
+/** The roster check lives with the import shapes (`@fa/connector-manual`); re-exported here for the executor and the tests. */
+export { moveShowsOnRoster } from "@fa/connector-manual";
+
+/**
+ * Rule 3: a move is confirmed only from the platform. The alert's Done tap records what Kyle said
+ * (`reported_done`); a move still `alerted` may have been made without the tap. Either way, when the
+ * team page shows the move, the ledger says `confirmed`, with the page and the read time as the ref.
+ */
+export async function confirmFromReadback(db: Db, input: { leagueId: string; periodKey: string; roster: readonly ImportedPlayer[]; url: string; fetchedAt: Date }): Promise<ImportResult["confirmed"]> {
+  const rows = await db
+    .select()
+    .from(actions)
+    .where(and(eq(actions.leagueId, input.leagueId), eq(actions.periodKey, input.periodKey), inArray(actions.status, ["alerted", "reported_done"])));
+  const out: ImportResult["confirmed"] = [];
+  for (const a of rows) {
+    if (!moveShowsOnRoster(a, input.roster)) continue;
+    const r = await transition(db, { actionId: a.id, from: a.status, to: "confirmed", actor: "verifier:yahoo-page", note: "the team page re-read shows the move", platformRef: `${input.url} @ ${input.fetchedAt.toISOString()}` });
+    if (r.ok) out.push({ actionId: a.id, type: a.type });
+  }
+  return out;
 }
 
 /**
@@ -126,6 +156,7 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
   const rosters: Record<string, ImportedPlayer[]> = {};
   const standings: Record<string, TeamOverview> = {};
   const problems: ImportResult["problems"] = [];
+  const tradeOffers = reads.find((r) => r.team === input.ref.team)?.tradeOffers ?? [];
   for (const r of reads) {
     rosters[String(r.team)] = r.snapshot.players;
     standings[String(r.team)] = r.overview;
@@ -138,16 +169,30 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
     kind: "roster-import",
     periodKey: pk,
     fetchedAt: reads[reads.length - 1]?.fetchedAt ?? new Date(),
-    payload: { rosters, standings, urls: reads.map((r) => r.url) },
+    payload: { rosters, standings, tradeOffers, urls: reads.map((r) => r.url) },
   });
   const detectedOverrides: ImportResult["detectedOverrides"] = [];
   const mine = rosters[String(input.ref.team)];
+  const myRead = reads.find((r) => r.team === input.ref.team);
+  // Moves the ledger was waiting on (alerted / reported done) that this page shows are confirmed now, and the
+  // players they moved are not manual overrides.
+  const confirmed = mine && myRead ? await confirmFromReadback(db, { leagueId: input.leagueId, periodKey: pk, roster: mine, url: myRead.url, fetchedAt: myRead.fetchedAt }) : [];
+  const movedByLedger = new Set(input.ledgerMoved ?? []);
+  if (confirmed.length) {
+    const ids = new Set(confirmed.map((c) => c.actionId));
+    for (const a of await db.select().from(actions).where(inArray(actions.id, [...ids]))) {
+      const payload = (a.payload ?? {}) as { lineup?: Array<{ playerId: string }>; add?: string | null; drop?: string | null };
+      for (const w of payload.lineup ?? []) movedByLedger.add(w.playerId);
+      if (payload.add) movedByLedger.add(payload.add);
+      if (payload.drop) movedByLedger.add(payload.drop);
+    }
+  }
   const before = previous?.periodKey === pk ? previous.rosters[String(input.ref.team)] : undefined;
   if (mine && before) {
     const prevSlot = new Map(before.map((p) => [p.id, p.slot]));
     for (const p of mine) {
       const was = prevSlot.get(p.id);
-      if (was === undefined || was === p.slot || input.ledgerMoved?.has(p.id)) continue;
+      if (was === undefined || was === p.slot || movedByLedger.has(p.id)) continue;
       detectedOverrides.push({ playerId: p.id, from: was, to: p.slot });
       await db
         .insert(manualOverrides)
@@ -155,10 +200,11 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
         .onConflictDoNothing();
     }
   }
-  return { snapshotId, teams: reads.length, problems, detectedOverrides };
+  return { snapshotId, teams: reads.length, problems, detectedOverrides, tradeOffers, confirmed };
 }
 
-async function latestImport(db: Db, leagueId: string): Promise<{ periodKey: string | null; rosters: Record<string, ImportedPlayer[]> } | undefined> {
+/** The latest roster import: when it was read, for which week, and the rosters (the executor's re-import check reads the first two). */
+export async function latestImport(db: Db, leagueId: string): Promise<{ periodKey: string | null; fetchedAt: Date; rosters: Record<string, ImportedPlayer[]> } | undefined> {
   const rows = await db
     .select()
     .from(snapshots)
@@ -167,5 +213,5 @@ async function latestImport(db: Db, leagueId: string): Promise<{ periodKey: stri
     .limit(1);
   const latest = rows[0];
   if (!latest) return undefined;
-  return { periodKey: latest.periodKey, rosters: (latest.payload as { rosters: Record<string, ImportedPlayer[]> }).rosters };
+  return { periodKey: latest.periodKey, fetchedAt: new Date(latest.fetchedAt), rosters: (latest.payload as { rosters: Record<string, ImportedPlayer[]> }).rosters };
 }

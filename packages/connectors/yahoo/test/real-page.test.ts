@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { buildLineupBody, isLoginPage, parsePlayersPage, parseRosterForm, parseTeamPage, parseTransactionForm, residualTokens, rosterFromTeamPage } from "../src/index";
+import { buildLineupBody, buildProposeBody, decisionControl, isLoginPage, parsePendingClaims, parsePlayersPage, parseProposeForm, parseRosterForm, parseTeamPage, parseTradeOffers, parseTradeReviewPage, parseTransactionForm, residualTokens, rosterFromTeamPage } from "../src/index";
 
 const root = new URL("../../../../", import.meta.url).pathname;
 export const REAL_PAGE = `${root}fixtures/hypeseason/yahoo/team-6-w05.html`;
@@ -47,6 +47,16 @@ describe.skipIf(!existsSync(REAL_PAGE))("the real HypeSeason team 6 page (Week 5
     expect(brissett).toMatchObject({ locked: false, played: false, opponent: "Det", teamLabel: "Ari", position: "QB" });
     expect(page.rows.filter((r) => r.bye).map((r) => r.name).sort()).toEqual(["Chuba Hubbard", "Rashee Rice", "Xavier Worthy"]);
     expect(page.rows.find((r) => r.key === "DEF:Bengals")).toMatchObject({ slot: "DEF", position: "DEF", locked: false });
+  });
+  it("keeps the pre-game projection on the played row and projects 0 on a bye (item E reads these as Yahoo's number)", () => {
+    const egbuka = page.rows.find((r) => r.name === "Emeka Egbuka")!;
+    expect(egbuka.played).toBe(true);
+    expect(egbuka.projected).toBe(6.47);
+    for (const r of page.rows.filter((r) => r.bye)) expect(r.projected, r.name).toBe(0);
+    for (const r of page.rows.filter((r) => !r.bye)) expect(r.projected, r.name).toBeGreaterThan(0);
+    const snap = rosterFromTeamPage({ leagueId: "hypeseason", period: { season: 2026, week: WEEK }, rows: page.rows, ruleset, index });
+    expect(snap.players.find((p) => p.name === "Emeka Egbuka")).toMatchObject({ yahooProjected: 6.47, yahooPoints: 11.6 });
+    expect(snap.players.filter((p) => p.bye).map((p) => p.yahooProjected)).toEqual([0, 0, 0]);
   });
   it("reads the header: record 2-2-0, 4th place, waiver priority 9", () => {
     expect(page.record).toEqual({ wins: 2, losses: 2, ties: 0 });
@@ -166,3 +176,56 @@ for (const [label, file, kind] of [["add", REAL_ADD, "addplayer"], ["drop", REAL
     });
   });
 }
+
+/**
+ * The trade pages (docs/YAHOO-CONNECTOR.md → "What is still needed" item 5): a team page saved while an offer is
+ * pending, that offer's review page, and the propose form. Each suite is skipped until its file exists.
+ */
+const REAL_TRADES = `${root}fixtures/hypeseason/yahoo/trades-w06.html`;
+const REAL_REVIEW = `${root}fixtures/hypeseason/yahoo/review-w06.html`;
+const REAL_PROPOSE = `${root}fixtures/hypeseason/yahoo/propose-w06.html`;
+
+describe.skipIf(!existsSync(REAL_TRADES))("the real team page with a pending trade offer", () => {
+  const html = existsSync(REAL_TRADES) ? readFileSync(REAL_TRADES, "utf8") : "";
+  it("carries no token and lists at least one offer with a team, both sides and a review link", () => {
+    expect(residualTokens(html)).toEqual([]);
+    const page = parseTeamPage(html);
+    expect(page.rows.length).toBeGreaterThan(0);
+    const offers = parseTradeOffers(html, { leagueId: "751011", myTeam: 6, myKeys: page.rows.map((r) => r.key) });
+    expect(offers.offers.length).toBeGreaterThan(0);
+    for (const o of offers.offers) {
+      expect(o.otherTeam, o.text).toBeDefined();
+      expect(o.give.length + o.get.length, o.text).toBeGreaterThan(0);
+      expect(o.reviewUrl, o.text).toBeDefined();
+    }
+    expect(parsePendingClaims(html).filter((k) => offers.offers.some((o) => o.give.includes(k) || o.get.includes(k)))).toEqual([]);
+  });
+});
+
+describe.skipIf(!existsSync(REAL_REVIEW))("the real trade review page", () => {
+  const html = existsSync(REAL_REVIEW) ? readFileSync(REAL_REVIEW, "utf8") : "";
+  it("carries no token and has a form with exactly one accept and one reject control that names the players", () => {
+    expect(residualTokens(html)).toEqual([]);
+    const page = parseTradeReviewPage(html, { leagueId: "751011", myTeam: 6 });
+    expect(page).toBeDefined();
+    expect(page!.method).toBe("post");
+    expect(page!.players.length).toBeGreaterThan(0);
+    expect(decisionControl(page!, "accept")).toBeDefined();
+    expect(decisionControl(page!, "reject")).toBeDefined();
+    expect(page!.fields.find((f) => f.name === "crumb")).toEqual({ name: "crumb", value: "" });
+  });
+});
+
+describe.skipIf(!existsSync(REAL_PROPOSE))("the real propose-trade form", () => {
+  const html = existsSync(REAL_PROPOSE) ? readFileSync(REAL_PROPOSE, "utf8") : "";
+  it("carries no token, offers every player of both rosters as a choice, and builds an empty body cleanly", () => {
+    expect(residualTokens(html)).toEqual([]);
+    const form = parseProposeForm(html);
+    expect(form).toBeDefined();
+    expect(form!.method).toBe("post");
+    expect(form!.choices.length).toBeGreaterThanOrEqual(20);
+    expect(form!.choices.filter((c) => c.checked)).toEqual([]);
+    expect(buildProposeBody(form!, { players: [] }).ok).toBe(true);
+    expect(form!.fields.find((f) => f.name === "crumb")).toEqual({ name: "crumb", value: "" });
+  });
+});

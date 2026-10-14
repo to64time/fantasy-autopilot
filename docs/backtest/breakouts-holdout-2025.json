@@ -1,0 +1,473 @@
+{
+ "thresholds": {
+  "version": "breakouts-v0",
+  "priorWeeks": 3,
+  "minPriorGames": 2,
+  "target": 0.1,
+  "carry": 0.2,
+  "snap": 0.2,
+  "expectedTd": 0.2,
+  "minLooks": 3,
+  "minExpectedTd": 0.4,
+  "minSnapShare": 0.35,
+  "persistenceWeeks": 1,
+  "transfer": 0.3
+ },
+ "trainFrom": 2020,
+ "seasons": [
+  2025
+ ],
+ "weeks": [
+  4,
+  16
+ ],
+ "rankWindow": 10,
+ "samples": 4830,
+ "rules": {
+  "target": {
+   "rule": "target",
+   "alerts": 187,
+   "pairs": 187,
+   "alertedResidual": 0.24078212197453702,
+   "controlResidual": 0.2866285150105151,
+   "lift": 0.003125927420065418,
+   "ci90": [
+    -0.3254927758525241,
+    0.3205819337616134
+   ],
+   "liftByGame": [
+    0.07722550812960932,
+    -0.11273533590457875,
+    0.028130620501244322
+   ],
+   "firstGameShare": -10.465285126843309,
+   "hitRate": 0.42245989304812837,
+   "controlHitRate": 0.4278369789778954,
+   "medianRankGain": -0.02,
+   "controlMedianRankGain": 0.15,
+   "perSeason": {
+    "2025": {
+     "alerts": 187,
+     "pairs": 187,
+     "lift": 0.003125927420065418
+    }
+   }
+  },
+  "carry": {
+   "rule": "carry",
+   "alerts": 66,
+   "pairs": 66,
+   "alertedResidual": 0.26513822623473843,
+   "controlResidual": 0.5373592068264291,
+   "lift": -0.2131560751614882,
+   "ci90": [
+    -1.082187725434341,
+    0.6830022659240449
+   ],
+   "liftByGame": [
+    -0.3603124380365833,
+    -0.18930072646167667,
+    -0.2129673954164038
+   ],
+   "firstGameShare": 0.4724909825617688,
+   "hitRate": 0.45454545454545453,
+   "controlHitRate": 0.5241878207453073,
+   "medianRankGain": 0.09,
+   "controlMedianRankGain": 0.26,
+   "perSeason": {
+    "2025": {
+     "alerts": 66,
+     "pairs": 66,
+     "lift": -0.2131560751614882
+    }
+   }
+  },
+  "snap": {
+   "rule": "snap",
+   "alerts": 204,
+   "pairs": 204,
+   "alertedResidual": 0.33660555365178324,
+   "controlResidual": 0.42691940863891453,
+   "lift": -0.09283363675683612,
+   "ci90": [
+    -0.4908351630234893,
+    0.33248066006551785
+   ],
+   "liftByGame": [
+    -0.21681601275304818,
+    0.14779280446062842,
+    0.11885501023513785
+   ],
+   "firstGameShare": -4.3509567043607875,
+   "hitRate": 0.37745098039215685,
+   "controlHitRate": 0.42126039550932937,
+   "medianRankGain": -0.75,
+   "controlMedianRankGain": 0.35,
+   "perSeason": {
+    "2025": {
+     "alerts": 204,
+     "pairs": 204,
+     "lift": -0.09283363675683612
+    }
+   }
+  },
+  "expectedTd": {
+   "rule": "expectedTd",
+   "alerts": 182,
+   "pairs": 182,
+   "alertedResidual": 0.12634519097491562,
+   "controlResidual": 0.38372803191926214,
+   "lift": -0.19136075061376578,
+   "ci90": [
+    -0.5914177191898025,
+    0.2399411672894428
+   ],
+   "liftByGame": [
+    -1.1522012420338612,
+    0.24111380951595293,
+    0.6519555932381597
+   ],
+   "firstGameShare": 4.446390089447827,
+   "hitRate": 0.3516483516483517,
+   "controlHitRate": 0.44684691590523745,
+   "medianRankGain": -0.59,
+   "controlMedianRankGain": 0.13,
+   "perSeason": {
+    "2025": {
+     "alerts": 182,
+     "pairs": 182,
+     "lift": -0.19136075061376578
+    }
+   }
+  },
+  "vacated": {
+   "rule": "vacated",
+   "alerts": 20,
+   "pairs": 20,
+   "alertedResidual": 0.5800452408361039,
+   "controlResidual": 0.18561524485546216,
+   "lift": 0.37597872134919885,
+   "ci90": [
+    -1.638861672983004,
+    2.1533099032450282
+   ],
+   "liftByGame": [
+    0.8947109970456084,
+    1.1586145007629485,
+    -0.08646424610551869
+   ],
+   "firstGameShare": 0.4548927873132426,
+   "hitRate": 0.4,
+   "controlHitRate": 0.41800865800865805,
+   "medianRankGain": 1.6,
+   "controlMedianRankGain": 0.52,
+   "perSeason": {
+    "2025": {
+     "alerts": 20,
+     "pairs": 20,
+     "lift": 0.37597872134919885
+    }
+   }
+  },
+  "expectedTd-alone": {
+   "rule": "expectedTd-alone",
+   "alerts": 123,
+   "pairs": 123,
+   "alertedResidual": 0.044157983141556854,
+   "controlResidual": 0.3675977406307734,
+   "lift": -0.25514132500339926,
+   "ci90": [
+    -0.7990016240170442,
+    0.3183388388611593
+   ],
+   "liftByGame": [
+    -1.5625341312933914,
+    0.7455216723842354,
+    0.4812199985534321
+   ],
+   "firstGameShare": 4.6532734226316785,
+   "hitRate": 0.3252032520325203,
+   "controlHitRate": 0.4448300713324375,
+   "medianRankGain": -0.67,
+   "controlMedianRankGain": 0.03,
+   "perSeason": {
+    "2025": {
+     "alerts": 123,
+     "pairs": 123,
+     "lift": -0.25514132500339926
+    }
+   }
+  },
+  "any-usage": {
+   "rule": "any-usage",
+   "alerts": 513,
+   "pairs": 513,
+   "alertedResidual": 0.235586024752264,
+   "controlResidual": 0.3682365694845699,
+   "lift": -0.08850450135050386,
+   "ci90": [
+    -0.3686973144436374,
+    0.20333157429573512
+   ],
+   "liftByGame": [
+    -0.4618348891168728,
+    0.11922043764555647,
+    0.27228508137506685
+   ],
+   "firstGameShare": 6.566742862687765,
+   "hitRate": 0.38791423001949316,
+   "controlHitRate": 0.4371428865033129,
+   "medianRankGain": -0.23,
+   "controlMedianRankGain": 0.1,
+   "perSeason": {
+    "2025": {
+     "alerts": 513,
+     "pairs": 513,
+     "lift": -0.08850450135050386
+    }
+   }
+  },
+  "target-or-carry": {
+   "rule": "target-or-carry",
+   "alerts": 253,
+   "pairs": 253,
+   "alertedResidual": 0.24713588830328517,
+   "controlResidual": 0.3478694178308319,
+   "lift": -0.053295464557731,
+   "ci90": [
+    -0.4003129537569849,
+    0.2756589072097065
+   ],
+   "liftByGame": [
+    -0.03691482565287602,
+    -0.1323848609148075,
+    -0.030582367831032593
+   ],
+   "firstGameShare": 0.18468304102598385,
+   "hitRate": 0.4308300395256917,
+   "controlHitRate": 0.45297198117808973,
+   "medianRankGain": -0.01,
+   "controlMedianRankGain": 0.21,
+   "perSeason": {
+    "2025": {
+     "alerts": 253,
+     "pairs": 253,
+     "lift": -0.053295464557731
+    }
+   }
+  },
+  "any": {
+   "rule": "any",
+   "alerts": 526,
+   "pairs": 526,
+   "alertedResidual": 0.2624963665344701,
+   "controlResidual": 0.35934497160341783,
+   "lift": -0.05243498910867678,
+   "ci90": [
+    -0.3367914592112264,
+    0.23255711129762147
+   ],
+   "liftByGame": [
+    -0.42232078773164083,
+    0.17608791274855928,
+    0.2995971255641813
+   ],
+   "firstGameShare": -7.913927079137437,
+   "hitRate": 0.38783269961977185,
+   "controlHitRate": 0.4359922018608309,
+   "medianRankGain": -0.23,
+   "controlMedianRankGain": 0.1,
+   "perSeason": {
+    "2025": {
+     "alerts": 526,
+     "pairs": 526,
+     "lift": -0.05243498910867678
+    }
+   }
+  },
+  "target-2wk": {
+   "rule": "target-2wk",
+   "alerts": 38,
+   "pairs": 38,
+   "alertedResidual": -0.43969781328703195,
+   "controlResidual": -0.10850670576458213,
+   "lift": -0.3045713986406635,
+   "ci90": [
+    -1.463767385153809,
+    0.7912278461646504
+   ],
+   "liftByGame": [
+    -0.7574053384021344,
+    -0.5460476970525363,
+    0.6514676918197161
+   ],
+   "firstGameShare": 1.1616907431989825,
+   "hitRate": 0.34210526315789475,
+   "controlHitRate": 0.4339959335096634,
+   "medianRankGain": -0.28,
+   "controlMedianRankGain": 0.19,
+   "perSeason": {
+    "2025": {
+     "alerts": 38,
+     "pairs": 38,
+     "lift": -0.3045713986406635
+    }
+   }
+  },
+  "carry-2wk": {
+   "rule": "carry-2wk",
+   "alerts": 19,
+   "pairs": 19,
+   "alertedResidual": -1.6405678269815258,
+   "controlResidual": 0.3402618453170826,
+   "lift": -1.8789313089253663,
+   "ci90": [
+    -3.211564587105891,
+    -0.5222816149860234
+   ],
+   "liftByGame": [
+    -2.6124574758517225,
+    -2.9803765734195578,
+    1.1460325310676853
+   ],
+   "firstGameShare": 0.5874913609607418,
+   "hitRate": 0.2631578947368421,
+   "controlHitRate": 0.5312296578550448,
+   "medianRankGain": -1.02,
+   "controlMedianRankGain": 0.21,
+   "perSeason": {
+    "2025": {
+     "alerts": 19,
+     "pairs": 19,
+     "lift": -1.8789313089253663
+    }
+   }
+  },
+  "snap-nofloor": {
+   "rule": "snap-nofloor",
+   "alerts": 206,
+   "pairs": 206,
+   "alertedResidual": 0.3451677689855553,
+   "controlResidual": 0.42521665619746457,
+   "lift": -0.08285675521051179,
+   "ci90": [
+    -0.4953201106659493,
+    0.3626126490639527
+   ],
+   "liftByGame": [
+    -0.19839197529987213,
+    0.14213993302745337,
+    0.11885501023513785
+   ],
+   "firstGameShare": -3.1690506337977014,
+   "hitRate": 0.3786407766990291,
+   "controlHitRate": 0.41990107128108345,
+   "medianRankGain": -0.75,
+   "controlMedianRankGain": 0.35,
+   "perSeason": {
+    "2025": {
+     "alerts": 206,
+     "pairs": 206,
+     "lift": -0.08285675521051179
+    }
+   }
+  }
+ },
+ "volume": {
+  "RB/WR/TE": {
+   "beforeFloor": 43.07692307692308,
+   "afterFloor": 41,
+   "afterRoster": 10.153846153846153,
+   "shown": 5.6923076923076925,
+   "weeks": 13,
+   "perSeason": {
+    "2025": {
+     "beforeFloor": 43.07692307692308,
+     "afterFloor": 41,
+     "afterRoster": 10.153846153846153
+    }
+   }
+  }
+ },
+ "d6": {
+  "pairs": 20,
+  "metBound": 0.4,
+  "meanGain": 2.2325000000000004,
+  "meanBound": 2.0316666666666667,
+  "liftWeekW": 0.8947109970456084,
+  "ci90WeekW": [
+   -1.4780038597396539,
+   2.4684163981430056
+  ],
+  "perSeason": {
+   "2025": {
+    "pairs": 20,
+    "metBound": 0.4,
+    "liftWeekW": 0.8947109970456084
+   }
+  }
+ },
+ "d7": {
+  "target": {
+   "alerts": 187,
+   "alertsPersist": 38,
+   "lift": 0.003125927420065418,
+   "liftPersist": -0.3045713986406635,
+   "ci90Persist": [
+    -1.463767385153809,
+    0.7912278461646504
+   ]
+  },
+  "carry": {
+   "alerts": 66,
+   "alertsPersist": 19,
+   "lift": -0.2131560751614882,
+   "liftPersist": -1.8789313089253663,
+   "ci90Persist": [
+    -3.211564587105891,
+    -0.5222816149860234
+   ]
+  }
+ },
+ "d8": {
+  "alertsNoFloor": 206,
+  "alertsFloor": 204,
+  "removedShare": 0.009708737864077666,
+  "liftNoFloor": -0.08285675521051179,
+  "liftFloor": -0.09283363675683612
+ },
+ "verdicts": {
+  "D1": {
+   "pass": true,
+   "detail": "10.2 alerts a week after the floor and the roster filter (range 2-17; 43.1 before the floor, 41.0 after it; shown 5.7); bound 4-12"
+  },
+  "D2": {
+   "pass": false,
+   "detail": "target lift +0.00 [-0.33, +0.32] over 187 pairs; bound ≥ +1.0 with the interval above zero"
+  },
+  "D3": {
+   "pass": false,
+   "detail": "carry lift -0.21 [-1.08, +0.68] over 66 pairs; bound ≥ +1.5 with the interval above zero"
+  },
+  "D4": {
+   "pass": true,
+   "detail": "expected-TD-alone lift -0.26 [-0.80, +0.32] over 123 pairs (within ±0.5 of controls = the expected failure); the rule's own gate (≥ +1.0, interval above zero) fails: expectedTd lift -0.19 [-0.59, +0.24] over 182 pairs"
+  },
+  "D5": {
+   "pass": false,
+   "detail": "target-or-carry alerts: median rank gain W→W+1 -0.0 (controls 0.2); lift by game -0.04 / -0.13 / -0.03, first-game share 18%; bounds ≥ 5 (controls ≤ 1) and ≥ 60%"
+  },
+  "D6": {
+   "pass": false,
+   "detail": "20 lead-out pairs; 40% scored ≥ 0.25 × the lead's prior average above their own (mean gain +2.23 vs mean bound +2.03); week-W lift vs control +0.89 [-1.48, +2.47]; bounds ≥ 100 pairs, ≥ +2.0 with the interval above zero"
+  },
+  "D7": {
+   "pass": false,
+   "detail": "two games running: target 187 → 38 alerts, lift +0.00 → -0.30 [-1.46, +0.79]; carry 66 → 19, lift -0.21 → -1.88 [-3.21, -0.52]; bounds volume cut ≥ 50% and lift up ≥ +0.5"
+  },
+  "D8": {
+   "pass": false,
+   "detail": "snap lift -0.09 [-0.49, +0.33] over 204 pairs (bound ≥ +1.0, interval above zero); the floor removes 1% of snap alerts (206 → 204) and moves the lift -0.08 → -0.09 (bounds ≥ 30% removed, lift lower by < 0.2)"
+  }
+ }
+}

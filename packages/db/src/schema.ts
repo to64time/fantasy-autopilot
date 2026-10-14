@@ -63,6 +63,18 @@ export interface TradeNote {
   note?: string;
 }
 
+/** A hand-kept injury timeline (leagues.json → preferences.injuryOverrides, resolved to a canonical id by `pnpm db:seed`). */
+export interface InjuryOverride {
+  playerId: string;
+  name: string;
+  /** The last week he is out; the planner sets P(play) = 0 through it. */
+  outThrough: number;
+  /** P(play) in the first week after `outThrough`, 0-1; later weeks rise geometrically (0.6 a week). */
+  pReturn: number;
+  note?: string;
+  date?: string;
+}
+
 /** Owner preferences the planner and the executor honour (seeded from leagues/leagues.json → preferences). */
 export interface LeagueSettings {
   strategy?: "compete" | "rebuild";
@@ -76,6 +88,14 @@ export interface LeagueSettings {
   /** Trades Kyle already declined or has pending on the platform, so the system does not re-propose them. */
   declinedTrades?: TradeNote[];
   pendingTrades?: TradeNote[];
+  /** Points of weighted rest-of-season value over the best free agent that make a player "valuable" (his drop needs Kyle's approval); default 10. */
+  valuableMargin?: number;
+  /** Weighted rest-of-season gain a playoff stash must clear before it is suggested; default 8. */
+  stashMargin?: number;
+  /** Breakout alerts shown on the plan (default 6) and whether other managers' players are included (default false). */
+  breakouts?: { limit?: number; includeOtherTeams?: boolean };
+  /** Owner injury timelines that beat the fitted injury curves for the players listed. */
+  injuryOverrides?: InjuryOverride[];
   approvalExpiryMinutes?: number;
 }
 

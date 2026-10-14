@@ -8,6 +8,7 @@ import type { FantasyPosition } from "@fa/players";
 import { type Ruleset } from "@fa/rules";
 import { scoreStatLine } from "@fa/scoring";
 import { type Calibration, applyCalibration } from "./calibrate";
+import { type SeasonLevelSpec, applyLevel } from "./level";
 import { type RankCurve, rankPoints } from "./rankcurve";
 
 export const MODEL_VERSION = "nfl-forecast-v1";
@@ -21,8 +22,12 @@ export interface ForecastInputs {
   /** Market: this team's implied total and the league-average implied total. */
   impliedTotal?: number;
   leagueImpliedTotal?: number;
+  /** A second projection source's points if he plays (ESPN / Sleeper stat line under league rules), averaged with the rank. */
+  source?: number;
   /** Probability the player plays. */
   pPlay: number;
+  /** This season's level at the position so far (`fitSeasonLevel`), applied after calibration when `fit.level` is set. */
+  level?: number;
 }
 
 export interface ForecastParams {
@@ -30,6 +35,8 @@ export interface ForecastParams {
   rankWeight: Record<FantasyPosition, number>;
   /** Elasticity of points to implied-total ratio, per position. 0 = ignore market. */
   marketElasticity: Record<FantasyPosition, number>;
+  /** Share of the consensus part given to `source` when both it and the rank exist (0 = rank only; absent in v1 fits). */
+  sourceWeight?: Record<FantasyPosition, number>;
 }
 
 export const DEFAULT_PARAMS: ForecastParams = {
@@ -46,7 +53,7 @@ export interface Forecast {
   pPlay: number;
   /** Unconditional mean = meanIfPlays × pPlay. */
   mean: number;
-  parts: { rank?: number; usage?: number; market: number };
+  parts: { rank?: number; usage?: number; source?: number; market: number; level?: number };
 }
 
 export interface Fitted {
@@ -55,6 +62,8 @@ export interface Fitted {
   params: ForecastParams;
   /** True when `curves` were fit on players who played (so the forecast multiplies by P(play)). */
   rankConditional?: boolean;
+  /** In-season level term (v1.3): how `ForecastInputs.level` is applied after calibration; absent = never. */
+  level?: SeasonLevelSpec;
 }
 
 export function forecastPlayer(rs: Ruleset, fit: Fitted, inp: ForecastInputs): Forecast {
@@ -67,18 +76,29 @@ export function forecastPlayer(rs: Ruleset, fit: Fitted, inp: ForecastInputs): F
   // An unconditional rank curve already carries DNP risk; divide by a typical play rate to get "if plays".
   if (inp.rank !== undefined) parts.rank = fit.rankConditional ? rankPoints(fit.curves[pos], inp.rank) : rankPoints(fit.curves[pos], inp.rank) / 0.93;
   if (inp.usage) parts.usage = scoreStatLine(rs, pos, projectedStats(inp.usage.stats, pos)).total;
+  if (inp.source !== undefined) parts.source = inp.source;
+  // The consensus part: the rank projection, averaged with a second projection source when one is given.
+  const wSource = fit.params.sourceWeight?.[pos] ?? 0;
+  let consensus: number | undefined;
+  if (parts.rank !== undefined && parts.source !== undefined && wSource > 0) consensus = (1 - wSource) * parts.rank + wSource * parts.source;
+  else consensus = parts.rank ?? (wSource > 0 ? parts.source : undefined);
   let raw: number;
-  if (parts.rank !== undefined && parts.usage !== undefined) {
+  if (consensus !== undefined && parts.usage !== undefined) {
     // Usage counts for less when it is mostly prior (few games of the player's own history).
     const wRank = fit.params.rankWeight[pos];
     const wUsage = (1 - wRank) * inp.usage!.weight;
-    raw = (wRank * parts.rank + wUsage * parts.usage) / (wRank + wUsage);
+    raw = (wRank * consensus + wUsage * parts.usage) / (wRank + wUsage);
   } else {
-    raw = parts.rank ?? parts.usage ?? 0;
+    raw = consensus ?? parts.usage ?? 0;
   }
   raw *= parts.market;
-  const { mean, sd } = applyCalibration(fit.calibration[pos], raw);
-  return { rawIfPlays: raw, meanIfPlays: mean, sdIfPlays: sd, pPlay: inp.pPlay, mean: mean * inp.pPlay, parts };
+  const cal = applyCalibration(fit.calibration[pos], raw);
+  let mean = cal.mean;
+  if (fit.level && inp.level !== undefined) {
+    mean = applyLevel(fit.level, inp.level, mean);
+    parts.level = inp.level;
+  }
+  return { rawIfPlays: raw, meanIfPlays: mean, sdIfPlays: cal.sd, pPlay: inp.pPlay, mean: mean * inp.pPlay, parts };
 }
 
 /**

@@ -4,7 +4,9 @@ import type { ImportedPlayer } from "@fa/connector-manual";
 import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
-import { describeIdeas, describeOffer, describePickups, describePlan, describePlayoffs, localInstant, nextWaiverAlert, gradeOffer, planWeek, playoffOdds, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
+import type { TradeIdea } from "@fa/decisions";
+import { SIMULATED_DRAWS, describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, localInstant, makeForecaster, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, valuationOptions, type LiveFit } from "../src/index";
+import { gradeTrade } from "@fa/decisions";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -136,6 +138,38 @@ describe("restOfSeason", () => {
     expect(restOfSeason({ ...base, now }, { throughWeek: 17 }).weeks).toHaveLength(12);
     expect(restOfSeason({ ...base, now }, { extra: [{ id: "fa-k", name: "Jason Myers", position: "K", team: "SEA" }] }).players.get("fa-k")!.total).toBeGreaterThan(0);
   });
+  it("a player unranked this week keeps his most recent earlier rank for later weeks, and this week's forecast is unchanged", () => {
+    // Tee Higgins (CIN, bye this week) is on no weekly page; two earlier scrapes rank him, the newer one counts.
+    const prior: EcrRow[] = [
+      { scrapeDate: "2026-09-25", fantasyprosId: "40", name: "Tee Higgins", position: "WR", team: "CIN" as never, ecr: 30 },
+      { scrapeDate: "2026-10-02", fantasyprosId: "40", name: "Tee Higgins", position: "WR", team: "CIN" as never, ecr: 8 },
+      { scrapeDate: "2026-10-02", fantasyprosId: "11", name: "Amon-Ra St. Brown", position: "WR", team: "DET" as never, ecr: 40 }, // ranked this week (3): the prior row is ignored
+    ];
+    const without = restOfSeason({ ...base, now });
+    const withPrior = restOfSeason({ ...base, now, priorEcr: prior });
+    const h0 = without.players.get("wr5")!;
+    const h1 = withPrior.players.get("wr5")!;
+    expect(h0.weekly[0]).toBe(0); // bye
+    expect(h1.weekly[0]).toBe(0);
+    expect(h1.weekly[1]).toBeGreaterThan(h0.weekly[1]! * 2); // capped at the page's depth before, a WR8 now
+    expect(withPrior.players.get("wr1")!.total).toBeCloseTo(without.players.get("wr1")!.total, 6);
+    expect(withPrior.notes.some((n) => /Unranked this week .*Tee Higgins/.test(n))).toBe(true);
+    const fc = makeForecaster({ ...base, now, priorEcr: prior });
+    expect(fc.forecastFor(mine.find((p) => p.id === "wr5")!, 7).priorRank).toEqual({ ecr: 8, scrapeDate: "2026-10-02" });
+    expect(fc.forecastFor(mine.find((p) => p.id === "wr5")!, 6).priorRank).toBeUndefined();
+    expect(fc.forecastFor(mine.find((p) => p.id === "wr5")!, 6).rank).toBeUndefined();
+    // The plan itself (this week) does not change, but Higgins is now valuable: a WR8 a fortnight ago.
+    const a = planWeek({ ...base, now });
+    const b = planWeek({ ...base, now, priorEcr: prior });
+    expect(b.lineup).toEqual(a.lineup);
+    expect(b.myTotal).toEqual(a.myTotal);
+    expect(a.valuable?.find((v) => v.id === "wr5")?.reason ?? "").not.toMatch(/ranked WR/);
+    expect(b.valuable?.find((v) => v.id === "wr5")?.reason).toBe("ranked WR8 on the 2026-10-02 weekly page: startable within the last month");
+    expect(b.valuable?.some((v) => v.id === "wr4" && /ranked/.test(v.reason))).toBe(false); // ranked this week only: the margin rule decides
+    // An old scrape says nothing: outside the month it does not count.
+    const stale = prior.map((r) => ({ ...r, scrapeDate: "2026-08-20" }));
+    expect(planWeek({ ...base, now, priorEcr: stale }).valuable?.find((v) => v.id === "wr5")?.reason ?? "").not.toMatch(/ranked WR/);
+  });
 });
 
 describe("trades", () => {
@@ -171,6 +205,32 @@ describe("trades", () => {
     expect(snap.ideas.every((i) => i.offer.give[0] !== "qb1")).toBe(true);
     expect(describeIdeas(snap)).toMatch(snap.ideas.length ? /^Trade ideas \(weeks 6-14\):\n  team 4:/ : /none clear the bar/);
   });
+  it("v1.3: values by the seeded availability simulation, reproducibly, and the snapshot grades an offer exactly as the live path did", () => {
+    const ctx = tradeContext({ ...base, now });
+    expect(ctx.valuation).toEqual({ kind: "simulated", draws: SIMULATED_DRAWS, seedKey: `hypeseason|2026|6|${base.fit.version}`, firstWeek: 6 });
+    expect(ctx.notes.some((n) => /availability draws per week \(common random numbers, seed hypeseason\|2026\|6\|/.test(n))).toBe(true);
+    expect(tradeContext({ ...base, now }, { valuation: "expected" }).valuation).toMatchObject({ kind: "expected", draws: 0 });
+    const offer = { team: 4, give: ["wr2"], get: ["owr1"] };
+    const a = gradeOffer({ ...base, now }, offer), b = gradeOffer({ ...base, now }, offer);
+    expect(a.grade).toEqual(b.grade);
+    // The simulation and the expectation agree on the sign of a clear upgrade but not on the number.
+    const e = gradeOffer({ ...base, now }, offer, { valuation: "expected" });
+    expect(e.grade.mine.delta).toBeGreaterThan(0);
+    expect(a.grade.mine.delta).toBeGreaterThan(0);
+    expect(a.grade.mine.before).not.toBeCloseTo(e.grade.mine.before, 6);
+    // What the Trades page does: grade from the stored teams, weights and valuation with no live data.
+    const snap = tradeIdeasSnapshot({ ...base, now }, { now, limit: 3 });
+    expect(snap.valuation).toEqual(ctx.valuation);
+    expect(snap.teams["6"]!.every((p) => p.sim && p.sim.pPlay.length === 9)).toBe(true);
+    const fromSnapshot = gradeTrade(snap.ruleset, snap.teams["6"]!, snap.teams["4"]!, { give: offer.give, get: offer.get }, { protectedIds: snap.protectedPlayerIds, weeksEquivalent: snap.weeksEquivalent, ...valuationOptions(snap.valuation, snap.weights) });
+    expect(fromSnapshot).toEqual(a.grade);
+    // Every idea the snapshot lists was graded under the same valuation: re-grading one reproduces its numbers.
+    for (const idea of snap.ideas) {
+      const again = gradeTrade(snap.ruleset, snap.teams["6"]!, snap.teams[String(idea.team)]!, idea.offer, { protectedIds: snap.protectedPlayerIds, weeksEquivalent: snap.weeksEquivalent, ...valuationOptions(snap.valuation, snap.weights) });
+      expect(again.mine.delta).toBeCloseTo(idea.grade.mine.delta, 9);
+      expect(again.theirs.delta).toBeCloseTo(idea.grade.theirs.delta, 9);
+    }
+  });
   it("lists one-for-one ideas against every other roster that clear the bar for me and do not hurt them", () => {
     const r = tradeIdeas({ ...base, now }, { limit: 5 });
     expect(r.weeks[0]).toBe(6);
@@ -179,6 +239,41 @@ describe("trades", () => {
       expect(i.grade.mine.perWeek).toBeGreaterThanOrEqual(1.5);
       expect(i.grade.theirs.perWeek).toBeGreaterThanOrEqual(0);
     }
+  });
+  it("proposes both shapes in one list, the snapshot carries `shape`, and a declined two-for-one is never proposed again", () => {
+    // Their tight end is gone and a bench receiver added: one of my tight ends fills the hole (one-for-one), my depth pairs
+    // fill it and more (two-for-one), and their top receiver upgrades my lineup either way.
+    const bench = mk("owr4", "DK Metcalf", "WR", "SEA", "BN");
+    const holes = { ...base, now, rosters: new Map([[6, mine], [4, [...theirs.filter((p) => p.id !== "ote"), bench]]]), ecr: [...ecrRows, ecr("40", "DK Metcalf", "WR", "SEA", 25)] };
+    const r = tradeIdeas(holes, { limit: 50 });
+    const pairs = r.ideas.filter((i) => i.shape === "2-for-1");
+    expect(pairs.length).toBeGreaterThan(0);
+    expect(r.ideas.some((i) => i.shape === "1-for-1")).toBe(true);
+    for (const i of pairs) {
+      expect(i.offer.give).toHaveLength(2);
+      expect(i.giveNames).toHaveLength(2);
+      expect(i.grade.mine.perWeek).toBeGreaterThanOrEqual(1.5);
+      expect(i.grade.theirs.perWeek).toBeGreaterThanOrEqual(0);
+    }
+    const scores = r.ideas.map((i) => i.grade.mine.perWeek + i.grade.theirs.perWeek);
+    expect([...scores].sort((a, b) => b - a)).toEqual(scores);
+    const snap = tradeIdeasSnapshot(holes, { now, limit: 50 });
+    expect(snap.ideas.map((i) => i.shape)).toEqual(r.ideas.map((i) => i.shape));
+    expect(JSON.parse(JSON.stringify(snap)).ideas.every((i: { shape?: string }) => i.shape === "1-for-1" || i.shape === "2-for-1")).toBe(true);
+    const text = describeIdeas(snap, 50);
+    const first = pairs[0]!;
+    expect(text).toContain(`${first.giveNames.join(" + ")} for ${first.getNames.join(" + ")} (2-for-1)`);
+    // Declined by name, in the other order: never proposed again; the other ideas stay.
+    const prefs = { declinedTrades: [{ team: 4, give: [...first.giveNames].reverse(), get: first.getNames, date: "2026-10-14" }] };
+    const again = tradeIdeas({ ...holes, preferences: prefs }, { limit: 50 });
+    const same = (i: TradeIdea) => i.offer.get[0] === first.offer.get[0] && i.offer.give.length === 2 && first.offer.give.every((g) => i.offer.give.includes(g));
+    expect(r.ideas.some(same)).toBe(true);
+    expect(again.ideas.some(same)).toBe(false);
+    expect(again.ideas.length).toBe(r.ideas.length - 1);
+    expect(again.notes.at(-1)).toMatch(/1 trade idea\(s\) left out/);
+    expect(tradeIdeasSnapshot({ ...holes, preferences: prefs }, { now, limit: 50 }).ideas.some(same)).toBe(false);
+    // The halves are different trades: declining the pair leaves a one-for-one of either player alone.
+    expect(matchesNote(prefs.declinedTrades[0]!, { team: 4, give: [first.offer.give[0]!], get: first.offer.get }, (id) => [...mine, ...theirs].find((p) => p.id === id)?.name)).toBe(false);
   });
 });
 
@@ -205,6 +300,74 @@ describe("playoffOdds", () => {
     expect(tight.mine.ifWinThisWeek!).toBeGreaterThan(tight.mine.ifLoseThisWeek!);
     expect(tight.notes.some((n) => /No imported roster for team\(s\) 1, 2/.test(n))).toBe(true);
     expect(describePlayoffs(tight)).toMatch(/^Playoff odds \(weeks 6-14, 2 spots\): me \d+%/);
+  });
+  it("plays the bracket out: a chance of a game in each playoff week, the top seeds off in the first round, one champion", () => {
+    const tight = playoffOdds({ ...base, now, ruleset: { ...base.ruleset, playoffs: { teams: 3, weeks: [15, 16], source: base.ruleset.playoffs!.source } } }, { schedule, standings, draws: 1500 });
+    expect(tight.playoffWeeks).toEqual([15, 16]);
+    // 3 spots in a 4-slot bracket: the top seed sits out week 15, so at most two teams play it and everyone alive plays week 16.
+    const playing15 = tight.teams.reduce((a, t) => a + t.playing[0]!, 0);
+    const playing16 = tight.teams.reduce((a, t) => a + t.playing[1]!, 0);
+    expect(playing15).toBeCloseTo(2, 6);
+    expect(playing16).toBeCloseTo(2, 6);
+    expect(tight.teams.reduce((a, t) => a + t.champion, 0)).toBeCloseTo(1, 6);
+    const me = tight.teams.find((t) => t.team === 6)!;
+    expect(me.playing[1]!).toBeLessThanOrEqual(me.playoff + 1e-9);
+    expect(me.champion).toBeLessThanOrEqual(me.playing[1]! + 1e-9);
+    expect(tight.mine.playing).toEqual(me.playing);
+    expect(tight.notes.some((n) => /top 1 seed off in week 15/.test(n))).toBe(true);
+    expect(describePlayoffs(tight)).toMatch(/playing in wk15 \d+%, wk16 \d+%; title \d+%/);
+    const weights = playoffWeights(tight);
+    for (let w = 6; w <= 14; w++) expect(weights[w]).toBe(1);
+    expect(weights[15]).toBe(me.playing[0]);
+    expect(weights[16]).toBe(me.playing[1]);
+    expect(playoffHorizon(tight)).toBe(16);
+  });
+  it("weights the playoff weeks in the rest-of-season values by my chance of playing them", () => {
+    const odds = playoffOdds({ ...base, now }, { schedule, standings, draws: 1000 });
+    const plain = restOfSeason({ ...base, now }, { throughWeek: 17 });
+    const weighted = restOfSeason({ ...base, now }, { playoffs: odds });
+    expect(weighted.weeks).toEqual(plain.weeks);
+    expect(weighted.weights.slice(0, 9)).toEqual(Array(9).fill(1));
+    expect(weighted.weights.slice(9)).toEqual(odds.mine.playing);
+    expect(weighted.weeksEquivalent).toBeCloseTo(9 + odds.mine.playing.reduce((a, b) => a + b, 0), 9);
+    const id = mine[0]!.id;
+    const a = plain.players.get(id)!, b = weighted.players.get(id)!;
+    for (let i = 0; i < 9; i++) expect(b.weekly[i]).toBeCloseTo(a.weekly[i]!, 9);
+    for (let i = 9; i < 12; i++) expect(b.weekly[i]).toBeCloseTo(a.weekly[i]! * odds.mine.playing[i - 9]!, 9);
+    expect(weighted.notes.some((n) => /Playoff weeks weighted by my chance of playing them: wk15/.test(n))).toBe(true);
+    const ctx = tradeContext({ ...base, now }, { playoffs: odds });
+    expect(ctx.weeksEquivalent).toBeCloseTo(weighted.weeksEquivalent, 9);
+    const snap = tradeIdeasSnapshot({ ...base, now }, { now, playoffs: odds, limit: 2 });
+    expect(snap.weights).toEqual(weighted.weights);
+    expect(snap.weeksEquivalent).toBeCloseTo(weighted.weeksEquivalent, 9);
+  });
+  it("marks valuable players, flags a move that drops one, never counts K/DEF as valuable, and suggests playoff stashes with distinct drops", () => {
+    const plan = planWeek({ ...base, now, schedule, standings, draws: 1000 });
+    expect(plan.valuable).toBeDefined();
+    expect(plan.valuable!.length).toBeGreaterThan(0);
+    const starters = new Set(plan.lineup.filter((a) => a.slot !== "BN" && a.slot !== "IR").map((a) => a.playerId));
+    for (const v of plan.valuable!) {
+      expect(["K", "DEF"]).not.toContain(v.position);
+      if (starters.has(v.id)) expect(v.reason).toMatch(/starts in this week's best lineup|protected|pts over/);
+    }
+    for (const i of plan.intents) {
+      const drop = (i.payload as { drop?: string }).drop;
+      const hit = plan.valuable!.find((v) => v.id === drop);
+      if (hit) expect(i.approval).toMatch(new RegExp(`drops a valuable player: ${hit.name}`));
+      else expect(i.approval).toBeUndefined();
+    }
+    const drops = (plan.stashes ?? []).map((s) => s.drop.id);
+    expect(new Set(drops).size).toBe(drops.length);
+    for (const st of plan.stashes ?? []) {
+      expect(st.gain).toBeGreaterThanOrEqual(8);
+      expect(plan.intents.some((i) => (i.payload as { add?: string }).add === st.add.id)).toBe(true);
+      expect(plan.valuable!.some((v) => v.id === st.drop.id)).toBe(false);
+    }
+    const text = describePlan(plan);
+    expect(text).toMatch(/Valuable \(a drop always needs your approval\)/);
+    const margins = planWeek({ ...base, now, schedule, standings, draws: 1000, preferences: { valuableMargin: 1000, stashMargin: 1000 } });
+    expect(margins.valuable!.every((v) => /starts|protected/.test(v.reason))).toBe(true);
+    expect(margins.stashes ?? []).toEqual([]);
   });
   it("rides along in the plan when a schedule is given, and starts everyone 0-0-0 without standings", () => {
     const plan = planWeek({ ...base, now, schedule, draws: 1000 });
@@ -237,5 +400,169 @@ describe("waivers", () => {
     expect(text).toMatch(/A player on waivers becomes a claim/);
     const none = describePickups({ ...plan, intents: plan.intents.filter((i) => i.type === "set_lineup") });
     expect(none).toMatch(/^No pickups recommended this week\./);
+  });
+});
+
+describe("incoming trade offers", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  const offers = [
+    { id: "lose", otherTeam: 4, give: ["wr1"], get: ["ok"] },
+    { id: "gain", otherTeam: 4, give: ["wr2"], get: ["owr1"] },
+    { id: "noteam", give: ["wr2"], get: ["owr1"] },
+    { id: "unresolved", otherTeam: 4, give: ["wr2"], get: [], unresolved: ["424242"] },
+  ];
+  it("rejects a clearly losing offer, follows the grade on the rest, and holds what cannot be graded", () => {
+    const r = gradeIncomingOffers({ ...base, now, tradeOffers: offers });
+    expect(r.offers.map((o) => o.offer.id)).toEqual(["lose", "gain", "noteam", "unresolved"]);
+    expect(r.offers[0]).toMatchObject({ decision: "reject" });
+    expect(r.offers[0]!.graded!.grade.verdict).toBe("reject");
+    const gain = gradeOffer({ ...base, now }, { team: 4, give: ["wr2"], get: ["owr1"] }).grade.verdict;
+    expect(r.offers[1]!.decision).toBe(gain === "accept" ? "accept" : undefined);
+    expect(r.offers[2]).toMatchObject({ hold: expect.stringMatching(/which team sent it/) });
+    expect(r.offers[2]!.graded).toBeUndefined();
+    expect(r.offers[3]).toMatchObject({ hold: expect.stringMatching(/did not resolve/) });
+    expect(r.offers[3]!.graded).toBeUndefined();
+    const intents = r.intents.filter((i) => i.type === "trade_respond");
+    expect(intents[0]).toMatchObject({ payload: { team: 4, give: ["wr1"], get: ["ok"], decision: "reject" }, summary: expect.stringMatching(/^Reject offer from team 4: give Amon-Ra St. Brown; get Harrison Butker/) });
+    expect(intents).toHaveLength(gain === "accept" ? 2 : 1);
+    expect(r.notes[0]).toMatch(/4 trade offer\(s\) pending/);
+    const text = describeIncoming(r.offers);
+    expect(text).toMatch(/^Trade offers pending \(4\):\n  team 4: give Amon-Ra St. Brown; get Harrison Butker → REJECT/);
+    expect(text).toMatch(/team \?: HOLD/);
+  });
+  it("rides along in the plan and its alert text, and is absent without offers", () => {
+    const plan = planWeek({ ...base, now, tradeOffers: offers.slice(0, 1) });
+    expect(plan.tradeOffers).toHaveLength(1);
+    expect(plan.intents.some((i) => i.type === "trade_respond")).toBe(true);
+    expect(describePlan(plan)).toMatch(/Trade offers pending \(1\)/);
+    expect(planWeek({ ...base, now }).tradeOffers).toBeUndefined();
+  });
+});
+
+describe("owner trade notes", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  const names: Record<string, string> = { wr2: "Garrett Wilson", owr1: "Tyreek Hill" };
+  const nameOf = (id: string) => names[id];
+  it("matches a note by team and players, by name or id, in any order, and nothing looser", () => {
+    const trade = { team: 4, give: ["wr2"], get: ["owr1"] };
+    expect(matchesNote({ team: 4, give: ["garrett wilson"], get: ["Tyreek Hill"] }, trade, nameOf)).toBe(true);
+    expect(matchesNote({ give: ["wr2"], get: ["owr1"] }, trade, nameOf)).toBe(true);
+    expect(matchesNote({ team: 5, give: ["wr2"], get: ["owr1"] }, trade, nameOf)).toBe(false);
+    expect(matchesNote({ team: 4, give: ["wr2"], get: ["owr1", "ok"] }, trade, nameOf)).toBe(false);
+    expect(matchesNote({ team: 4, give: ["Someone Else"], get: ["owr1"] }, trade, nameOf)).toBe(false);
+    expect(matchesNote({ team: 4, give: ["wr2", "wr2"], get: ["owr1"] }, { ...trade, give: ["wr2", "wr3"] }, nameOf)).toBe(false);
+  });
+  it("rejects an offer that was declined before without grading it, and marks one that is already pending", () => {
+    const prefs = { declinedTrades: [{ team: 4, give: ["Garrett Wilson"], get: ["Tyreek Hill"], date: "2026-10-01", note: "no thanks" }], pendingTrades: [{ team: 4, give: ["Amon-Ra St. Brown"], get: ["Harrison Butker"] }] };
+    const offers = [
+      { id: "again", otherTeam: 4, give: ["wr2"], get: ["owr1"], names },
+      { id: "sent", otherTeam: 4, give: ["wr1"], get: ["ok"], names: { wr1: "Amon-Ra St. Brown", ok: "Harrison Butker" } },
+    ];
+    const r = gradeIncomingOffers({ ...base, now, preferences: prefs, tradeOffers: offers });
+    expect(r.offers[0]).toMatchObject({ decision: "reject", matched: { kind: "declined" }, hold: expect.stringMatching(/declined before on 2026-10-01/) });
+    expect(r.offers[0]!.graded).toBeUndefined();
+    expect(r.intents[0]).toMatchObject({ type: "trade_respond", payload: { team: 4, give: ["wr2"], get: ["owr1"], decision: "reject" }, summary: expect.stringMatching(/declined before on 2026-10-01: no thanks/) });
+    expect(r.offers[1]).toMatchObject({ decision: "reject", matched: { kind: "pending" } });
+    expect(r.offers[1]!.graded).toBeDefined();
+    expect(describeIncoming(r.offers)).toMatch(/team 4: REJECT — offer from team 4/);
+  });
+  it("leaves declined and pending ideas out of the proposals and says so", () => {
+    const all = tradeIdeas({ ...base, now }, { limit: 5 });
+    if (!all.ideas.length) return;
+    const first = all.ideas[0]!;
+    const prefs = { declinedTrades: [{ team: first.team, give: first.giveNames, get: first.getNames }] };
+    const r = tradeIdeas({ ...base, now, preferences: prefs }, { limit: 5 });
+    expect(r.ideas.some((i) => i.offer.give[0] === first.offer.give[0] && i.offer.get[0] === first.offer.get[0])).toBe(false);
+    expect(r.notes.at(-1)).toMatch(/1 trade idea\(s\) left out/);
+    const snap = tradeIdeasSnapshot({ ...base, now, preferences: prefs }, { now, limit: 3 });
+    expect(snap.ideas.some((i) => i.offer.give[0] === first.offer.give[0] && i.offer.get[0] === first.offer.get[0])).toBe(false);
+  });
+});
+
+describe("injury persistence in the rest-of-season forecast", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  it("carries an Out status into the next weeks instead of assuming health, and gives an IR player nothing for the minimum stay", () => {
+    expect(fit.persistence).toBeDefined();
+    const ros = restOfSeason({ ...base, now });
+    const wilson = ros.players.get("wr2")!; // listed O this week
+    const healthy = restOfSeason({ ...base, now, rosters: new Map([[6, mine.map((p) => (p.id === "wr2" ? { ...p, status: undefined } : p))], [4, theirs]]) }).players.get("wr2")!;
+    expect(wilson.weekly[0]).toBe(0);
+    expect(wilson.weekly[1]).toBeGreaterThan(0);
+    expect(wilson.weekly[1]).toBeLessThan(healthy.weekly[1]! * 0.7);
+    expect(wilson.weekly[6]).toBeLessThan(healthy.weekly[6]!);
+    expect(wilson.weekly[6]).toBeGreaterThan(wilson.weekly[1]!);
+    expect(ros.notes.some((n) => /return curves/.test(n))).toBe(true);
+  });
+  it("gives an IR player the fitted return curve for the games he has missed, and the designated-for-return curve on an IR-R tag", () => {
+    const ir = fit.persistence!.ir!;
+    const scale = 1 / fit.playRates.start[""];
+    const healthy = restOfSeason({ ...base, now, rosters: new Map([[6, mine.map((p) => (p.id === "wr2" ? { ...p, status: undefined } : p))], [4, theirs]]) }).players.get("wr2")!;
+    const withStatus = (status: string) => restOfSeason({ ...base, now, rosters: new Map([[6, mine.map((p) => (p.id === "wr2" ? { ...p, status, slot: "IR" } : p))], [4, theirs]]) }).players.get("wr2")!;
+    // No box scores and no earlier games in the test schedule: zero games missed so far -> the "0-1" curve.
+    const onIr = withStatus("IR");
+    expect(onIr.weekly[0]).toBe(0);
+    for (let k = 1; k <= 6; k++) expect(onIr.weekly[k]).toBeCloseTo(healthy.weekly[k]! * ir.byMissed["0-1"][k - 1]! * scale, 6);
+    expect(onIr.weekly[1]).toBeLessThan(onIr.weekly[5]!);
+    const designated = withStatus("IR-R");
+    for (let k = 1; k <= 3; k++) expect(designated.weekly[k]).toBeCloseTo(healthy.weekly[k]! * ir.designated[k - 1]! * scale, 6);
+    expect(designated.weekly[1]).toBeGreaterThan(onIr.weekly[1]!);
+    expect(restOfSeason({ ...base, now }).notes.some((n) => /IR through the fitted return curve/.test(n))).toBe(true);
+  });
+});
+
+describe("market view (PlanInput.market)", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  const row = (id: string, name: string, position: string, preRank: number, curRank: number) => ({ id, name, position, yahooId: id, owner: "x", fanPts: 0, preRank, curRank, pctRostered: 100, via: "test" });
+  const market = {
+    season: 2026, week: 6, fetchedAt: "2026-10-13T00:00:00.000Z", source: "atmfl-psv", unresolved: [],
+    rows: [
+      row("qb1", "Josh Allen", "QB", 5, 1), row("oqb", "Jared Goff", "QB", 30, 40), row("qb2", "Matthew Stafford", "QB", 60, 70),
+      row("rb1", "Jahmyr Gibbs", "RB", 2, 3), row("rb2", "Breece Hall", "RB", 12, 20), row("rb3", "Kenneth Walker", "RB", 25, 24), row("rb4", "Zach Charbonnet", "RB", 90, 95),
+      row("orb1", "Isiah Pacheco", "RB", 15, 50), row("orb2", "De'Von Achane", "RB", 8, 6), row("orb3", "Kyren Williams", "RB", 9, 10),
+      row("wr1", "Amon-Ra St. Brown", "WR", 4, 5), row("wr2", "Garrett Wilson", "WR", 14, 120), row("wr3", "Puka Nacua", "WR", 6, 7), row("wr4", "Marvin Harrison", "WR", 22, 30), row("wr5", "Tee Higgins", "WR", 20, 35),
+      row("owr1", "Tyreek Hill", "WR", 3, 4), row("owr2", "Rashee Rice", "WR", 18, 15), row("owr3", "Jaylen Waddle", "WR", 24, 26),
+      row("te1", "Sam LaPorta", "TE", 40, 45), row("te2", "Trey McBride", "TE", 35, 33),
+    ],
+  };
+  it("prices every rostered offensive player, carries the market into the ideas and the snapshot, and changes nothing without one", () => {
+    const ctx = tradeContext({ ...base, now, market });
+    expect(ctx.market).toBeDefined();
+    const m = ctx.market!;
+    expect(m.params.version).toBe("market-v1");
+    expect(m.source).toMatchObject({ source: "atmfl-psv", week: 6, ranked: 20, unranked: 1 }); // Travis Kelce is rostered but not on the market list
+    expect(m.replacement.get("K")).toBeUndefined();
+    expect(m.replacement.get("QB")).toBeUndefined(); // no free-agent QB on this page: replacement 0 at QB
+    for (const p of [...mine, ...theirs]) {
+      const v = m.players.get(p.id);
+      if (p.position === "K" || p.position === "DEF") expect(v).toBeUndefined();
+      else {
+        expect(v).toBeDefined();
+        expect(v!.market).toBeGreaterThanOrEqual(0);
+        expect(v!.ownValue).toBeGreaterThanOrEqual(0);
+      }
+    }
+    expect(m.players.get("ote")!.prePosRank).toBeUndefined();
+    expect(m.players.get("ote")!.market).toBeCloseTo(0.8 * m.players.get("ote")!.ownValue, 9);
+    expect(m.players.get("qb1")!.curPosRank).toBe(1);
+    expect(m.notes.join(" ")).toMatch(/current rank weight 0\.70 after 5 week/);
+    const withMarket = tradeIdeas({ ...base, now, market }, { limit: 5 });
+    const plain = tradeIdeas({ ...base, now }, { limit: 5 });
+    expect("market" in plain).toBe(false);
+    expect(plain.ideas.every((i) => !("acceptance" in i) && !("tags" in i))).toBe(true);
+    expect(withMarket.market?.players["rb1"]).toBeDefined();
+    for (const i of withMarket.ideas) {
+      expect(i.acceptance!.pAccept).toBeGreaterThan(0);
+      expect(i.acceptance!.pAccept).toBeLessThan(1);
+      expect(i.acceptance!.marketGive).toBeCloseTo(i.offer.give.reduce((a, id) => a + withMarket.market!.players[id]!.market, 0), 9);
+      expect(i.tags).not.toContain("veto-risk");
+    }
+    for (let k = 1; k < withMarket.ideas.length; k++) expect(withMarket.ideas[k - 1]!.acceptance!.ev).toBeGreaterThanOrEqual(withMarket.ideas[k]!.acceptance!.ev);
+    const snap = tradeIdeasSnapshot({ ...base, now, market }, { now, limit: 3 });
+    expect(snap.market).toMatchObject({ version: "market-v1", source: "atmfl-psv", week: 6 });
+    expect(Object.keys(snap.market!.players).length).toBe(21);
+    expect(describeIdeas(snap)).toMatch(snap.ideas.length ? /P\(accept\) \d+%/ : /none clear the bar/);
+    const plainSnap = tradeIdeasSnapshot({ ...base, now }, { now, limit: 3 });
+    expect("market" in plainSnap).toBe(false);
+    expect(JSON.stringify(plainSnap.ideas)).toBe(JSON.stringify(tradeIdeasSnapshot({ ...base, now, market: undefined }, { now, limit: 3 }).ideas));
   });
 });

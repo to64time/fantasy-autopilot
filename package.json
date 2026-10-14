@@ -13,6 +13,12 @@
     "golden:build": "tsx tools/build-golden.ts",
     "crosswalk:build": "tsx tools/build-crosswalk.ts",
     "backtest": "tsx tools/backtest.ts",
+    "backtest:injuries": "tsx tools/backtest-injuries.ts",
+    "backtest:ir": "tsx tools/backtest-ir.ts",
+    "backtest:availability": "tsx tools/backtest-availability.ts",
+    "backtest:breakouts": "tsx tools/backtest-breakouts.ts",
+    "backtest:roster": "tsx tools/backtest-roster.ts",
+    "backtest:roster:merge": "tsx tools/backtest-roster-merge.ts",
     "model:fit": "tsx tools/fit-model.ts",
     "plan:week": "tsx tools/plan-week.ts",
     "trade": "tsx tools/trade.ts",
@@ -20,7 +26,8 @@
     "roster:import": "tsx tools/import-roster.ts",
     "typecheck:web": "tsc -p apps/web/tsconfig.json",
     "yahoo:rehearse": "tsx tools/yahoo-rehearse.ts",
-    "yahoo:sanitize": "tsx tools/yahoo-sanitize.ts"
+    "yahoo:sanitize": "tsx tools/yahoo-sanitize.ts",
+    "sources:seed": "tsx tools/source-seed.ts"
   },
   "dependencies": {
     "@fa/backtest": "workspace:*",

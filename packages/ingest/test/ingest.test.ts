@@ -10,6 +10,9 @@ import {
   oddsApiUrl,
   parseCsv,
   parseEcrHistoryWeekly,
+  parseEspnProjections,
+  parseWeeklyRosters,
+  reserveKind,
   parseExpectedPoints,
   parseGames,
   parseInjuries,
@@ -66,6 +69,30 @@ describe("injuries", () => {
   });
 });
 
+describe("weekly roster status", () => {
+  const csv = [
+    "season,team,position,status,full_name,gsis_id,week,game_type,status_description_abbr",
+    "2024,SF,RB,RES,Christian McCaffrey,00-0033280,6,REG,R01",
+    "2024,CAR,WR,RES,Adam Thielen,00-0030035,8,REG,R48",
+    "2024,CLE,RB,RES,Nick Chubb,00-0034816,2,REG,R04",
+    "2024,CAR,RB,RES,Jonathon Brooks,00-0039893,2,REG,R05",
+    "2024,NO,WR,RES,Someone Suspended,00-0000001,2,REG,R40",
+    "2024,SF,RB,ACT,Christian McCaffrey,00-0033280,10,REG,A01",
+    "2024,SF,RB,ACT,Christian McCaffrey,00-0033280,19,WC,A01",
+    "2024,SF,RB,ACT,,,19,WC,A01",
+  ].join("\n");
+  const rows = parseWeeklyRosters(parseCsv(csv));
+  it("keeps one status row per player-week with the league's code", () => {
+    expect(rows).toHaveLength(7);
+    expect(rows[0]).toMatchObject({ season: 2024, week: 6, gsisId: "00-0033280", team: "SF", position: "RB", status: "RES", code: "R01", gameType: "REG" });
+    expect(rows[6]).toMatchObject({ week: 19, gameType: "WC" });
+  });
+  it("names the reserve list a row is on, and nothing for active, suspended or unknown rows", () => {
+    expect(rows.map(reserveKind)).toEqual(["ir", "ir-return", "pup", "nfi", undefined, undefined, undefined]);
+    expect(reserveKind({ status: "RES", code: "" })).toBeUndefined();
+  });
+});
+
 describe("usage inputs", () => {
   it("parses snap counts with normalized teams and name keys", () => {
     const rows = parseSnapCounts(parseCsv(fx("snap-counts-2026-w04.csv")));
@@ -79,6 +106,8 @@ describe("usage inputs", () => {
     const qb = rows.find((r) => r.position === "QB" && r.passAttempts > 20)!;
     expect(qb.gsisId).toMatch(/^00-/);
     expect(qb.expPassYards).toBeGreaterThan(100);
+    expect(qb.expPassCompletions).toBeGreaterThan(10);
+    expect(qb.expPassInt).toBeGreaterThanOrEqual(0);
     expect(rows.every((r) => Number.isFinite(r.expFantasyPoints))).toBe(true);
   });
 });
@@ -112,6 +141,25 @@ describe("Sleeper projections", () => {
   });
   it("ignores unknown keys and nulls", () => {
     expect(sleeperStatsToCanonical({ foo: 3, pass_yd: null, rec: 2 })).toEqual({ rec: 2 });
+  });
+});
+
+describe("ESPN projections", () => {
+  it("reads the kona payload: the statSourceId 1 line for the week, QB/RB/WR/TE only", () => {
+    const rows = parseEspnProjections(JSON.parse(fx("espn-kona-sample.json")), 5);
+    expect(rows.map((r) => r.name)).toEqual(["Justin Jefferson", "Josh Allen"]); // kicker and actual-only rows dropped
+    expect(rows[0]!.position).toBe("WR");
+    expect(rows[0]!.stats).toMatchObject({ rec: 6.03, rec_yd: 78.4, rec_td: 0.5, targets: 9.48, rush_yd: 0.68, rec_2pt: 0.019 });
+    expect(rows[1]!.stats).toMatchObject({ pass_yd: 256.1, pass_td: 1.9, pass_int: 0.7, pass_2pt: 0.05, rush_td: 0.45 });
+    expect(rows[1]!.stats).toMatchObject({ rush_att: 7.2 });
+  });
+  it("reads the ATMFL cached rows (Sleeper-style keys) and drops rows without a fantasy position", () => {
+    const rows = parseEspnProjections(JSON.parse(fx("espn-cached-sample.json")));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.stats).toMatchObject({ rec: 6.03, targets: 9.48, rec_td: 0.503 });
+  });
+  it("rejects a payload of neither shape", () => {
+    expect(() => parseEspnProjections({ foo: 1 })).toThrow();
   });
 });
 

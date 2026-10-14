@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { composeAlert, ntfyRequest, signApproval, verifyApproval, verifySlackSignature } from "../src/index";
+import { composeAlert, ntfyRequest, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
 
 describe("approval tokens", () => {
   const secret = "s3cret";
@@ -15,6 +15,33 @@ describe("approval tokens", () => {
     expect(verifyApproval(secret, forged).ok).toBe(false);
     expect(verifyApproval(secret, `${body}`).ok).toBe(false);
     expect(verifyApproval(secret, "nonsense.x").ok).toBe(false);
+  });
+});
+
+describe("approval tokens covering several moves", () => {
+  const exp = new Date("2026-10-18T16:00:00Z").getTime();
+  it("carry every action id, the first one first, without duplicates, and verify back to the same list", () => {
+    const tok = signApproval("k", { actionId: "a1", actionIds: ["a2", "a1", "a3"], decision: "done", expiresAt: exp });
+    const v = verifyApproval("k", tok, new Date(exp - 1000));
+    expect(v.ok && tokenActionIds(v.token)).toEqual(["a1", "a2", "a3"]);
+    expect(v.ok && v.token.actionIds).toEqual(["a1", "a2", "a3"]);
+    const single = verifyApproval("k", signApproval("k", { actionId: "a1", decision: "reject", expiresAt: exp }), new Date(exp - 1000));
+    expect(single.ok && tokenActionIds(single.token)).toEqual(["a1"]);
+    expect(single.ok && single.token.actionIds).toBeUndefined();
+    // A single-action token is byte-identical to what the one-id format produced: old links keep working.
+    expect(signApproval("k", { actionId: "a1", actionIds: ["a1"], decision: "reject", expiresAt: exp })).toBe(signApproval("k", { actionId: "a1", decision: "reject", expiresAt: exp }));
+  });
+  it("refuses a sibling list that is not a list of strings", () => {
+    const body = Buffer.from(JSON.stringify({ a: "a1", d: "done", e: exp, s: [1] })).toString("base64url");
+    const mac = createHmac("sha256", "k").update(body).digest("base64url");
+    expect(verifyApproval("k", `${body}.${mac}`, new Date(exp - 1000))).toEqual({ ok: false, reason: "malformed" });
+  });
+  it("composeAlert signs every button with the full list", () => {
+    const a = composeAlert({ title: "t", body: "b", actionId: "a1", actionIds: ["a1", "a2"], mode: "manual", approvalBaseUrl: "https://fa.example", secret: "k", expiresAt: new Date(exp), ntfyTopic: "x" });
+    for (const btn of a.ntfy.actions!.filter((x) => x.kind === "http")) {
+      const v = verifyApproval("k", btn.url.split("/a/")[1]!, new Date(exp - 1000));
+      expect(v.ok && tokenActionIds(v.token)).toEqual(["a1", "a2"]);
+    }
   });
 });
 

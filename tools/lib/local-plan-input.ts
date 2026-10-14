@@ -2,10 +2,11 @@
  * A PlanInput from local files, for dry runs: data/raw (nflverse stats, injuries, games.csv,
  * fp_latest_weekly.csv), the model fit, a roster scrape and leagues/leagues.json (schedule, preferences).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { parseScrape, rosterFromScrape } from "@fa/connector-manual";
+import { parseMarketPsv, resolveMarket } from "@fa/connector-yahoo";
 import { type LeaguePreferences, resolvePreferences } from "@fa/db";
-import { parseCsv, parseGames, parseInjuries, parseWeeklyEcr, teamGames } from "@fa/ingest";
+import { parseCsv, parseEcrHistoryWeekly, parseGames, parseInjuries, parseWeeklyEcr, teamGames } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normalizeTeam } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
@@ -22,6 +23,8 @@ export interface LocalOptions {
   league?: string;
   /** A JSON file { "6": { "wins": 2, "losses": 2, "ties": 0, "pointsFor": 414.6 }, ... } for playoff odds. */
   standings?: string;
+  /** ATMFL's market psv (`yid|name|owner|fanpts|pre_rank|cur_rank|pct_ros`): prices trade proposals. */
+  market?: string;
 }
 
 export function localPlanInput(o: LocalOptions): PlanInput {
@@ -44,21 +47,29 @@ export function localPlanInput(o: LocalOptions): PlanInput {
   const lastPlayers = read(`stats_player_week_${o.season - 1}.csv`);
   const pair = (cfg.schedule[String(o.week)] ?? []).find(([a, b]) => a === o.team || b === o.team);
   const opponentTeam = o.opponent ?? (pair ? (pair[0] === o.team ? pair[1] : pair[0]) : undefined);
+  const ecr = parseWeeklyEcr(read("fp_latest_weekly.csv"));
+  // Earlier scrapes (fp_ecr_weekly_<season>.csv, the DynastyProcess history) give bye / inactive players a rank for later weeks.
+  const latestScrape = ecr.reduce((m, r) => (r.scrapeDate > m ? r.scrapeDate : m), "");
+  const priorEcr = existsSync(`${o.raw}/fp_ecr_weekly_${o.season}.csv`) ? parseEcrHistoryWeekly(read(`fp_ecr_weekly_${o.season}.csv`)).filter((r) => r.scrapeDate < latestScrape) : [];
   const prefs = resolvePreferences(cfg.preferences ?? {}, (p) => {
     const pos = normalizePosition(p.position);
     return pos ? index.byExactName(p.name, pos, normalizeTeam(p.team)) : undefined;
-  });
+  }, (id) => index.get(id));
   if (prefs.unresolved.length) console.error("protected players not in the crosswalk:", prefs.unresolved);
+  if (prefs.unresolvedOverrides.length) console.error("injury-override players not in the crosswalk (override skipped):", prefs.unresolvedOverrides);
+  const market = o.market ? resolveMarket(parseMarketPsv(readFileSync(o.market, "utf8")), index, { season: o.season, week: o.week, fetchedAt: o.now ?? new Date(), source: "atmfl-psv" }) : undefined;
+  if (market?.unresolved.length) console.error("market rows not in the crosswalk:", market.unresolved);
   return {
     leagueId, ruleset, fit, index, period: { season: o.season, week: o.week }, now: o.now ?? new Date(),
     rosters, myTeam: o.team, opponentTeam,
     factsThisSeason: [...playerFacts(thisPlayers, o.season), ...defenseFacts(read(`stats_team_week_${o.season}.csv`), thisPlayers, games, o.season)],
     factsLastSeason: [...playerFacts(lastPlayers, o.season - 1), ...defenseFacts(read(`stats_team_week_${o.season - 1}.csv`), lastPlayers, games, o.season - 1)],
-    ecr: parseWeeklyEcr(read("fp_latest_weekly.csv")), injuries: parseInjuries(read(`injuries_${o.season}.csv`)),
+    ecr, priorEcr, injuries: parseInjuries(read(`injuries_${o.season}.csv`)),
     teamGames: teamGames(games.filter((g) => g.season === o.season)),
     preferences: prefs,
     schedule: cfg.schedule,
     standings: o.standings ? (JSON.parse(readFileSync(o.standings, "utf8")) as PlanInput["standings"]) : undefined,
+    ...(market ? { market } : {}),
   };
 }
 

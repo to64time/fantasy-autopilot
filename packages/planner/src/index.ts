@@ -3,22 +3,74 @@
  * the locks in force right now, the matchup odds, K/DEF streaming calls and late-scratch swaps.
  * Pure: given the same inputs and seed it returns the same plan, so every alert can be replayed.
  */
-import { type ActionType, type Period, periodKey } from "@fa/core";
+import { type ActionType, type MarketSnapshot, type Period, periodKey } from "@fa/core";
 import type { ImportedPlayer } from "@fa/connector-manual";
-import { lateScratchSwaps, optimizeLineup, streamingDecision, type Candidate, type ScratchSwap, type StreamDecision, type ValuedPlayer } from "@fa/decisions";
-import { type EcrRow, type GameStatus, type InjuryRow, type TeamGameView, injuriesByPlayer } from "@fa/ingest";
+import { lateScratchSwaps, optimizeLineup, streamingDecision, type Candidate, type MarketParams, type ScratchSwap, type StreamDecision, type ValuedPlayer } from "@fa/decisions";
+import { type EcrRow, type GameStatus, type InjuryRow, type SnapRow, type TeamGameView, injuriesByPlayer } from "@fa/ingest";
 import {
-  DEFAULT_USAGE, type Distribution, type Fitted, type PlayRates, type PlayerWeekFact, type SimPlayer,
-  forecastPlayer, lineupTotal, playProbability, positionPriors, rankPoints, seedFromString, usageProjection, winProbability,
+  DEFAULT_USAGE, type Distribution, type Fitted, type HandcuffShare, IR_MINIMUM_WEEKS, type InjuryPersistence, type PlayRates, type PlayerWeekFact, type SimPlayer,
+  consecutiveMissed, forecastPlayer, lineupTotal, playProbability, playProbabilityAhead, positionPriors, rankPoints, seedFromString, usageProjection, winProbability,
 } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, normalizeName } from "@fa/players";
 import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment } from "@fa/rules";
-import { type PlayoffOdds, describePlayoffs, playoffOdds } from "./playoffs";
+import { type PlayoffOdds, describePlayoffs, playoffHorizon, playoffOdds, playoffWeights } from "./playoffs";
+import { type StashIdea, type ValuablePlayer, type ValuedRosterPlayer, playoffStashes, valuablePlayers } from "./valuable";
+import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIncoming, gradeIncomingOffers, simInputs, simulatedMarginals, tradeValuation } from "./trades";
+import { type SourceLog, buildSourceLog } from "./sources";
+import { type BreakoutAlert, type BreakoutsFit, describeBreakouts, planBreakouts } from "./breakouts";
 
 export interface LiveFit extends Fitted {
   version: string;
   playRates: PlayRates;
+  /** P(play k weeks ahead | this week's status), for the rest-of-season forecast; absent in fits before v1.1. */
+  persistence?: InjuryPersistence;
   priors: ReturnType<typeof positionPriors>;
+  /** The RB handcuff share (study A-i); present only in fits made with `--hazard`, not read by the planner yet. */
+  handcuff?: HandcuffShare;
+  /** Breakout-alert thresholds (versioned data; absent in fits before the item-D study): alerts only, never a forecast input. */
+  breakouts?: BreakoutsFit;
+}
+
+/**
+ * The healthy-player hazard (docs/MODEL.md → "A." → A-i, `@fa/models` hazard.ts once fitted): P(play k weeks
+ * ahead | startable tier, no tag on this week's final report), per position, index k-1. Declared
+ * structurally here so the planner reads it off `fit.persistence.hazard` whatever fit version wrote it;
+ * without the block every later-week number is the flat healthy rate, as before.
+ */
+export interface HazardLike {
+  horizon: number;
+  byPosition: Partial<Record<FantasyPosition, number[]>>;
+}
+
+/** P(play `ahead` weeks on) from the hazard, `ahead` clamped to [1, horizon]; no curve for the position = undefined. */
+export function hazardAhead(h: HazardLike, position: FantasyPosition, ahead: number): number | undefined {
+  if (position === "DEF") return 1;
+  const curve = h.byPosition[position];
+  if (!curve?.length) return undefined;
+  const k = Math.min(Math.max(1, Math.round(ahead)), Math.max(1, Math.min(h.horizon, curve.length)));
+  return curve[k - 1];
+}
+
+/** Yahoo roster statuses that mean injured reserve (the nflverse report does not list these players); "-R" = designated for return. */
+const IR_STATUS = /^(IR|IR-R|PUP|PUP-R|NFI|NFI-R)$/i;
+const IR_DESIGNATED = /-R$/i;
+
+/**
+ * An owner injury timeline (leagues.json → preferences.injuryOverrides, resolved by `@fa/db` to a canonical id):
+ * out through week `outThrough`, P(play) `pReturn` the week after, then rising geometrically (0.6 a week).
+ */
+export interface InjuryOverrideInput {
+  playerId: string;
+  name: string;
+  outThrough: number;
+  pReturn: number;
+}
+
+/** P(play) in week `w` under an override, before the tier scale: 0 through `outThrough`, `pReturn` the week after, then 1 − (1 − pReturn) × 0.4^k (ATMFL's rule). */
+export function overridePlayAhead(o: { outThrough: number; pReturn: number }, w: number): number {
+  if (w <= o.outThrough) return 0;
+  const k = w - o.outThrough - 1;
+  return k === 0 ? o.pReturn : 1 - (1 - o.pReturn) * Math.pow(0.4, k);
 }
 
 export interface PlanInput {
@@ -36,15 +88,32 @@ export interface PlanInput {
   factsThisSeason: PlayerWeekFact[];
   factsLastSeason: PlayerWeekFact[];
   ecr: EcrRow[];
+  /**
+   * Weekly consensus rows from earlier scrapes (any weeks, any order). The weekly page lists only players with a
+   * game this week, so a player on bye or inactive now has no `ecr` row; for later weeks his most recent earlier
+   * rank stands in, instead of the "below the page" cap meant for players the experts left off.
+   */
+  priorEcr?: EcrRow[];
   injuries: InjuryRow[];
   teamGames: Map<string, TeamGameView>;
   streamingThreshold?: number;
   draws?: number;
   /** Owner preferences (league settings): protected players are never proposed as drops, hidden positions never get pickup suggestions. */
-  preferences?: { protectedPlayerIds?: readonly string[]; hiddenPickupPositions?: readonly string[] };
+  preferences?: { protectedPlayerIds?: readonly string[]; hiddenPickupPositions?: readonly string[]; declinedTrades?: readonly TradeNote[]; pendingTrades?: readonly TradeNote[]; valuableMargin?: number; stashMargin?: number; breakouts?: { limit?: number; includeOtherTeams?: boolean }; injuryOverrides?: readonly InjuryOverrideInput[] };
   /** With a schedule the plan also carries playoff odds; standings come from the latest roster import. */
   schedule?: Record<string, Array<[number, number]>>;
   standings?: Record<string, { wins: number; losses: number; ties: number; pointsFor?: number }>;
+  /** Trade offers pending on Yahoo at the latest import (the Yahoo connector reads them off the team page). */
+  tradeOffers?: PendingOffer[];
+  /** When the rosters (and Yahoo's projections on them) were read, and for which week: the source log's import time. */
+  rosterImport?: { fetchedAt: Date; periodKey: string };
+  /** This season's nflverse snap counts and ffopportunity expected facts, for the breakout alerts only (optional: alerts never block a plan). */
+  snapRows?: SnapRow[];
+  expectedFacts?: PlayerWeekFact[];
+  /** Yahoo's market (preseason and current ranks) from the latest `market` snapshot: prices proposals (`market.ts`). */
+  market?: MarketSnapshot;
+  /** Pricing parameters (default fixtures/models/market-v1.json = `MARKET_V1`). */
+  marketParams?: MarketParams;
 }
 
 export interface PlayerForecast {
@@ -63,8 +132,32 @@ export interface PlayerForecast {
   expected: number;
   /** The mean when he plays, before this week's bye zeroes it: what a future week is worth. */
   baseMean: number;
+  /** Set on a later-week forecast when the player has no rank this week and an earlier scrape's rank was used (with its date). */
+  priorRank?: { ecr: number; scrapeDate: string };
+  /** Set when an owner injury override (leagues.json) decided this week's P(play) instead of the report and the fitted curves. */
+  override?: { outThrough: number; pReturn: number };
   parts: { rank?: number; usage?: number; market: number };
   ecrProjected?: number;
+}
+
+/** What the planner expected a move to gain, kept with the ledger row's explanation (never in the payload) for the counterfactual grade. */
+export interface ExpectedGain {
+  /** Points this week (a streaming pickup). */
+  gainThisWeek?: number;
+  /** Weighted rest-of-season points (a stash, a trade). */
+  gainRos?: number;
+  /** The same per week-equivalent. */
+  perWeek?: number;
+}
+
+export interface PlanIntent {
+  type: ActionType;
+  payload: unknown;
+  summary: string;
+  /** Set when the move needs Kyle's own approval whatever the ladder says (it drops a valuable player). */
+  approval?: string;
+  /** The gain the planner expected (streaming, stash and trade_respond intents); graded against what happened. */
+  expected?: ExpectedGain;
 }
 
 export interface Plan {
@@ -83,9 +176,19 @@ export interface Plan {
   winProbability?: number;
   streaming: StreamDecision[];
   scratches: ScratchSwap[];
-  intents: Array<{ type: ActionType; payload: unknown; summary: string }>;
+  intents: PlanIntent[];
   notes: string[];
   playoffs?: PlayoffOdds;
+  /** Incoming offers graded on the rest-of-season values, when the import carried any. */
+  tradeOffers?: GradedIncomingOffer[];
+  /** My players whose drop always needs Kyle's approval, with the reason (phase 4 guardrail). */
+  valuable?: ValuablePlayer[];
+  /** Free agents worth stashing for the playoff weeks (also present as pickup intents). */
+  stashes?: StashIdea[];
+  /** Point-in-time numbers from every source for every rostered player (item E: graded on Tuesday by `gradeSources`). */
+  sourceLog?: SourceLog;
+  /** Role-change alerts (usage spikes, vacated volume) for this week, when the fit carries thresholds. Never a move. */
+  breakouts?: BreakoutAlert[];
 }
 
 /** The forecasting machinery a plan is built on, shared with the trade grader. */
@@ -95,6 +198,10 @@ export interface Forecaster {
   /** The same player's forecast for another week (not cached). */
   forecastFor: (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }, week: number) => PlayerForecast;
   ecrById: Map<string, EcrRow>;
+  /** Most recent earlier rank for players without a row this week (from `PlanInput.priorEcr`). */
+  priorById: Map<string, EcrRow>;
+  /** Players whose later-week forecasts used an earlier rank (filled as forecasts are made). */
+  priorUsed: Set<string>;
   notes: string[];
   season: number;
   week: number;
@@ -113,6 +220,10 @@ export function makeForecaster(input: PlanInput): Forecaster {
   const week = period.week!;
   const inj = injuriesByPlayer(input.injuries, season, week);
   const ecrById = mapEcr(input.ecr, index, input.rosters);
+  // Most recent earlier rank per player (newest scrape first; mapEcr keeps the first row it resolves per id).
+  const priorById = mapEcr([...(input.priorEcr ?? [])].sort((a, b) => (a.scrapeDate < b.scrapeDate ? 1 : a.scrapeDate > b.scrapeDate ? -1 : 0)), index, input.rosters);
+  for (const id of ecrById.keys()) priorById.delete(id);
+  const priorUsed = new Set<string>();
   const byPlayerThis = groupByPlayer(input.factsThisSeason);
   const byPlayerLast = groupByPlayer(input.factsLastSeason);
   const leagueImpliedFor = (w: number): number | undefined => {
@@ -133,25 +244,61 @@ export function makeForecaster(input: PlanInput): Forecaster {
   const pageDepth = new Map<FantasyPosition, number>();
   for (const r of ecrById.values()) pageDepth.set(r.position, Math.max(pageDepth.get(r.position) ?? 0, r.ecr));
 
+  const hazard = (fit.persistence as { hazard?: HazardLike } | undefined)?.hazard;
+  // Owner injury overrides: the owner's timeline beats the report and the fitted curves for the players listed.
+  // One whose return week is already behind us (outThrough before last week) is stale and ignored.
+  const overrides = new Map<string, InjuryOverrideInput>();
+  const stale: string[] = [];
+  for (const o of input.preferences?.injuryOverrides ?? []) {
+    if (overrides.has(o.playerId)) continue;
+    if (o.outThrough < week - 1) stale.push(`${o.name} (out through week ${o.outThrough})`);
+    else overrides.set(o.playerId, o);
+  }
+  if (overrides.size) notes.push(`Injury overrides from leagues.json: ${[...overrides.values()].map((o) => `${o.name} out through week ${o.outThrough}, P(return) ${o.pReturn}`).join("; ")}.`);
+  if (stale.length) notes.push(`Stale injury overrides ignored (return week already past; remove them from leagues.json): ${stale.join("; ")}.`);
   const forecasts: Record<string, PlayerForecast> = {};
   /**
-   * The forecast for any week. This week uses the injury report and the market lines; a later week
-   * assumes the player is healthy (the deep dive on injury persistence is still to come), takes that
-   * week's game from the schedule (none = bye, or an unknown week = treated as a game), and uses the
-   * market only where lines exist for it.
+   * The forecast for any week. This week uses the injury report and the market lines. A later week
+   * carries this week's status through the injury-persistence curves (Q / D / O: P(play) by weeks
+   * ahead, fitted on the startable tier; a player on IR gets the fitted return curve for the games he
+   * has already missed in a row, counted from this season's box scores, and whether Yahoo shows him
+   * designated for return), else assumes the player is healthy; takes that week's game from the schedule
+   * (none = bye, or an unknown week = treated as a game), and uses the market only where lines exist.
    */
   const forecastFor = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }, w: number): PlayerForecast => {
-    const ecr = ecrById.get(p.id);
+    const thisWeek = ecrById.get(p.id);
+    // A later week: a player unranked this week (bye, inactive) keeps his most recent earlier rank.
+    const prior = !thisWeek && w > week ? priorById.get(p.id) : undefined;
+    const ecr = thisWeek ?? prior;
+    if (prior) priorUsed.add(p.id);
     const team = p.team ?? index.get(p.id)?.team;
     const game = team ? input.teamGames.get(`${season}|${w}|${team}`) : undefined;
     const onBye = !!team && !game && (w === week || scheduledWeeks.has(w));
-    const status = p.position === "DEF" || w !== week ? "" : normalizeStatus(inj.get(p.id)?.status ?? p.status ?? "");
+    const reported = p.position === "DEF" ? "" : normalizeStatus(inj.get(p.id)?.status ?? p.status ?? "");
+    const status = w === week ? reported : "";
     const past: PlayerWeekFact[] = [
       ...(byPlayerThis.get(p.id) ?? []).filter((f) => f.week < week).reverse(),
       ...(byPlayerLast.get(p.id) ?? []).slice().reverse(),
     ];
     const usage = usageProjection(p.position, past, fit.priors[p.position], DEFAULT_USAGE);
-    const pPlay = onBye ? 0 : p.position === "DEF" ? 1 : playProbability(fit.playRates, p.position, ecr?.ecr, status);
+    const healthy = p.position === "DEF" ? 1 : playProbability(fit.playRates, p.position, ecr?.ecr, "");
+    let pPlay = onBye ? 0 : p.position === "DEF" ? 1 : playProbability(fit.playRates, p.position, ecr?.ecr, status);
+    if (!onBye && w > week && p.position !== "DEF" && fit.persistence) {
+      const yahooStatus = (p.status ?? "").trim();
+      const onIr = IR_STATUS.test(yahooStatus);
+      const missed = onIr && team
+        ? consecutiveMissed(week - 1, (v) => input.teamGames.has(`${season}|${v}|${team}`), new Map((byPlayerThis.get(p.id) ?? []).map((f) => [f.week, f.played])))
+        : 0;
+      let ahead = playProbabilityAhead(fit.persistence, reported, w - week, { onIr, missed, designated: IR_DESIGNATED.test(yahooStatus) });
+      // No tag and not on reserve: the healthy-player hazard when the fit carries one (A-i), else the flat rate.
+      if (ahead === undefined && reported === "" && !onIr && hazard) ahead = hazardAhead(hazard, p.position, w - week);
+      // The curves are the startable tier's; a deeper-ranked player keeps his tier's healthy-scratch risk on top.
+      if (ahead !== undefined) pPlay = ahead * (healthy / fit.playRates.start[""]);
+    }
+    // An owner override replaces all of the above for its player (this week included); the tier scale is applied
+    // as for the fitted curves and the result never exceeds the healthy rate; a bye still zeroes the week.
+    const override = p.position === "DEF" ? undefined : overrides.get(p.id);
+    if (override && !onBye) pPlay = Math.min(healthy, overridePlayAhead(override, w) * (healthy / fit.playRates.start[""]));
     const fc = forecastPlayer(ruleset, fit, {
       position: p.position,
       rank: ecr?.ecr,
@@ -170,42 +317,120 @@ export function makeForecaster(input: PlanInput): Forecaster {
       id: p.id, name: p.name, position: p.position, team, rank: ecr?.ecr, status, onBye, kickoff,
       locked: !!kickoff && kickoff.getTime() <= now.getTime(),
       pPlay, meanIfPlays: onBye ? 0 : meanIfPlays, sdIfPlays: onBye ? 0 : fc.sdIfPlays, expected: onBye ? 0 : meanIfPlays * pPlay, baseMean: meanIfPlays,
-      parts: fc.parts, ecrProjected: ecr?.projectedPoints,
+      parts: fc.parts, ecrProjected: ecr?.projectedPoints, ...(prior ? { priorRank: { ecr: prior.ecr, scrapeDate: prior.scrapeDate } } : {}),
+      ...(override ? { override: { outThrough: override.outThrough, pReturn: override.pReturn } } : {}),
     };
   };
   const forecastOne: Forecaster["forecastOne"] = (p) => (forecasts[p.id] ??= forecastFor(p, week));
-  return { forecasts, forecastOne, forecastFor, ecrById, notes, season, week };
+  return { forecasts, forecastOne, forecastFor, ecrById, priorById, priorUsed, notes, season, week };
 }
 
 export interface RestOfSeason {
   /** The weeks valued, first = the current week. */
   weeks: number[];
-  /** Per player: expected points in each of those weeks (0 on a bye) and the sum. */
-  players: Map<string, { name: string; position: FantasyPosition; weekly: number[]; total: number }>;
+  /** Weight applied to each week's value (1 unless playoff weights were given). */
+  weights: number[];
+  /** Sum of the weights: the divisor for per-week numbers. */
+  weeksEquivalent: number;
+  /**
+   * Per player: expected points in each of those weeks (0 on a bye), weighted, and the sum; beside them the
+   * unweighted mean when he plays and P(play) per week (0 on a bye), and for a running back his lead (the
+   * better-ranked RB of his NFL team on this week's page, whose status this week is "" or Q, with the lead's own
+   * means and P(play)): the inputs of the availability-simulated valuation (`TradePlayer.sim`); availability = the sum
+   * over the healthy expectation (1 when nothing is known), the market's injury discount.
+   */
+  players: Map<string, RestOfSeasonPlayer>;
   notes: string[];
+}
+
+export interface RestOfSeasonPlayer {
+  name: string;
+  position: FantasyPosition;
+  weekly: number[];
+  total: number;
+  /** The weighted sum over the healthy expectation (1 when nothing is known): the market's injury discount. */
+  availability: number;
+  meanIfPlays: number[];
+  pPlay: number[];
+  lead?: { id: string; meanIfPlays: number[]; pPlay: number[] };
+}
+
+export interface RestOfSeasonOptions {
+  throughWeek?: number;
+  extra?: Array<{ id: string; name: string; position: FantasyPosition; team?: string; status?: string }>;
+  /** With playoff odds: value through the last playoff week, each playoff week weighted by my chance of playing it. */
+  playoffs?: PlayoffOdds;
+  /** Explicit week -> weight (overrides `playoffs`). */
+  weights?: Record<number, number>;
 }
 
 /**
  * Rest-of-season values for every rostered player (and any extra ids given): the per-week forecast
- * through the last regular-season week by default, `throughWeek: 17` to include the playoffs.
+ * through the last regular-season week by default, `throughWeek: 17` to include the playoffs, or with
+ * `playoffs` the playoff weeks weighted by the odds of playing them (`playoffWeights`).
  */
-export function restOfSeason(input: PlanInput, opts: { throughWeek?: number; extra?: Array<{ id: string; name: string; position: FantasyPosition; team?: string; status?: string }> } = {}): RestOfSeason {
+export function restOfSeason(input: PlanInput, opts: RestOfSeasonOptions = {}): RestOfSeason {
   const fc = makeForecaster(input);
   const first = input.period.week!;
   const playoffStart = input.ruleset.playoffs?.weeks.length ? Math.min(...input.ruleset.playoffs.weeks) : 18;
-  const last = opts.throughWeek ?? playoffStart - 1;
+  const weightsByWeek = opts.weights ?? (opts.playoffs ? playoffWeights(opts.playoffs) : undefined);
+  const last = opts.throughWeek ?? (opts.playoffs && !opts.weights ? playoffHorizon(opts.playoffs) : playoffStart - 1);
   const weeks: number[] = [];
   for (let w = first; w <= last; w++) weeks.push(w);
+  const weights = weeks.map((w) => weightsByWeek?.[w] ?? 1);
+  const weeksEquivalent = weights.reduce((a, b) => a + b, 0);
   const players: RestOfSeason["players"] = new Map();
+  const rostered = new Map<string, ImportedPlayer>();
+  for (const roster of input.rosters.values()) for (const p of roster) rostered.set(p.id, p);
+  const leadOf = (p: { id: string; position: FantasyPosition; team?: string }): RestOfSeasonPlayer["lead"] => {
+    if (p.position !== "RB") return undefined;
+    const mine = fc.ecrById.get(p.id);
+    const team = p.team ?? input.index.get(p.id)?.team;
+    if (!mine || !team) return undefined;
+    let best: { id: string; ecr: number } | undefined;
+    let betterRanked = 0;
+    for (const [id, r] of fc.ecrById) {
+      if (id === p.id || r.position !== "RB" || r.ecr >= mine.ecr) continue;
+      const t = r.team ?? rostered.get(id)?.team ?? input.index.get(id)?.team;
+      if (t !== team) continue;
+      betterRanked++;
+      if (!best || r.ecr < best.ecr) best = { id, ecr: r.ecr };
+    }
+    // Only the team's second-ranked back is a handcuff (the share was fitted on #1/#2 pairs); a third back carries none.
+    if (!best || betterRanked !== 1) return undefined;
+    const onRoster = rostered.get(best.id);
+    const lead = { id: best.id, name: onRoster?.name ?? input.index.get(best.id)?.name ?? best.id, position: "RB" as const, team, status: onRoster?.status };
+    const thisWeek = fc.forecastFor(lead, first);
+    if (thisWeek.status !== "" && thisWeek.status !== "Q") return undefined;
+    const fcs = weeks.map((w) => fc.forecastFor(lead, w));
+    return { id: best.id, meanIfPlays: fcs.map((f) => f.meanIfPlays), pPlay: fcs.map((f) => f.pPlay) };
+  };
   const value = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }) => {
     if (players.has(p.id)) return;
-    const weekly = weeks.map((w) => fc.forecastFor(p, w).expected);
-    players.set(p.id, { name: p.name, position: p.position, weekly, total: weekly.reduce((a, b) => a + b, 0) });
+    const fcs = weeks.map((w) => fc.forecastFor(p, w));
+    const weekly = fcs.map((f, i) => f.expected * weights[i]!);
+    const total = weekly.reduce((a, b) => a + b, 0);
+    const healthy = fcs.reduce((h, f, i) => h + (f.onBye ? 0 : f.meanIfPlays * weights[i]!), 0);
+    const lead = leadOf(p);
+    players.set(p.id, { name: p.name, position: p.position, weekly, total, availability: healthy > 0 ? Math.max(0, Math.min(1, total / healthy)) : 1, meanIfPlays: fcs.map((f) => f.meanIfPlays), pPlay: fcs.map((f) => f.pPlay), ...(lead ? { lead } : {}) });
   };
   for (const roster of input.rosters.values()) for (const p of roster) value(p);
   for (const p of opts.extra ?? []) value(p);
-  const notes = [...fc.notes, `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks healthy, byes from the schedule, lines where posted).`];
-  return { weeks, players, notes };
+  const notes = [...fc.notes, input.fit.persistence
+    ? `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks carry a Q/D/O status through the fitted return curves, ${input.fit.persistence.ir ? "IR through the fitted return curve for games already missed and a designated-for-return tag" : `IR = 0 for ${IR_MINIMUM_WEEKS} weeks then ${input.fit.persistence.afterIr}`}; byes from the schedule, lines where posted).`
+    : `Rest of season: per-week forecasts for weeks ${first}-${last} (this week's injury report and lines; later weeks healthy, byes from the schedule, lines where posted).`];
+  if (fc.priorUsed.size) {
+    const names = [...fc.priorUsed].map((id) => players.get(id)?.name ?? id);
+    notes.push(`Unranked this week (bye or inactive), valued for later weeks from their most recent earlier rank: ${names.slice(0, 8).join(", ")}${names.length > 8 ? ` and ${names.length - 8} more` : ""}.`);
+  } else if (!input.priorEcr?.length) {
+    const missing = [...input.rosters.values()].flat().filter((p) => !fc.ecrById.has(p.id) && p.position !== "DEF").length;
+    if (missing) notes.push(`${missing} rostered players have no rank this week and no earlier rank was given (priorEcr): their later weeks are capped at the page's depth.`);
+  }
+  if (weightsByWeek) {
+    const weighted = weeks.filter((w, i) => weights[i] !== 1);
+    if (weighted.length) notes.push(`Playoff weeks weighted by my chance of playing them: ${weighted.map((w) => `wk${w} ×${(weightsByWeek[w] ?? 1).toFixed(2)}`).join(", ")} (${weeksEquivalent.toFixed(1)} week-equivalents).`);
+  }
+  return { weeks, weights, weeksEquivalent, players, notes };
 }
 
 function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; fit: LiveFit; index: PlayerIndex; period: Period; now: Date } & Forecaster): Plan {
@@ -270,7 +495,8 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     starters: myStarters.map((a) => {
       const f = forecasts[a.playerId]!;
       const spec = ruleset.roster.starters.find((s) => s.slot === a.slot)!;
-      return { ...toCandidate(f), slot: a.slot, eligible: spec.eligible, ruledOut: !f.locked && (f.status === "O" || f.status === "D" || f.onBye) };
+      // An owner override that keeps him out this week is as good as an Out tag.
+      return { ...toCandidate(f), slot: a.slot, eligible: spec.eligible, ruledOut: !f.locked && (f.status === "O" || f.status === "D" || f.onBye || (!!f.override && f.pPlay === 0)) };
     }),
     bench: lineup.filter((a) => a.slot === BENCH).map((a) => ({ ...toCandidate(forecasts[a.playerId]!), positions: forecasts[a.playerId]!.position === "DEF" ? ["DEF"] : [forecasts[a.playerId]!.position] })),
     slotEligibility: (slot, positions) => !!ruleset.roster.starters.find((s) => s.slot === slot)?.eligible.some((e) => positions.includes(e)),
@@ -286,7 +512,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
       continue;
     }
     if (s.recommend && s.best) {
-      intents.push({ type: s.current ? "add_drop" : "add", payload: { add: s.best.id, drop: s.current?.id ?? null, position: s.position }, summary: `${s.position}: add ${s.best.name}${s.current ? `, drop ${s.current.name}` : ""} (+${s.gain.toFixed(1)})` });
+      intents.push({ type: s.current ? "add_drop" : "add", payload: { add: s.best.id, drop: s.current?.id ?? null, position: s.position }, summary: `${s.position}: add ${s.best.name}${s.current ? `, drop ${s.current.name}` : ""} (+${s.gain.toFixed(1)})`, expected: { gainThisWeek: s.gain } });
     }
   }
 
@@ -296,10 +522,78 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     notes.push(...playoffs.notes.filter((n) => !notes.includes(n)));
   }
 
+  // Phase 4: valuable players (their drop always needs Kyle's approval) and playoff stashes, on the
+  // weighted rest-of-season values (playoff weeks × my chance of playing them).
+  const ros = restOfSeason(input, { playoffs });
+  const playoffWeekSet = new Set(playoffs?.playoffWeeks ?? []);
+  // Every rest-of-season row read for a value, rostered or free agent, so the stash simulation finds its inputs here.
+  const rosRows = new Map<string, RestOfSeasonPlayer>(ros.players);
+  const rosPlayer = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }): RestOfSeasonPlayer | undefined => {
+    let v = rosRows.get(p.id);
+    if (!v) {
+      v = restOfSeason(input, { playoffs, extra: [p] }).players.get(p.id);
+      if (v) rosRows.set(p.id, v);
+    }
+    return v;
+  };
+  const rosValue = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }): { value: number; playoffValue: number } => {
+    const v = rosPlayer(p);
+    if (!v) return { value: 0, playoffValue: 0 };
+    const playoffValue = v.weekly.reduce((a, x, i) => a + (playoffWeekSet.has(ros.weeks[i]!) ? x : 0), 0);
+    return { value: v.total, playoffValue };
+  };
+  const starterIds = new Set(myStarters.map((a) => a.playerId));
+  const recentRank = recentBestRank(input, index);
+  const myValued: ValuedRosterPlayer[] = mine.map((p) => ({ id: p.id, name: p.name, position: p.position, ...rosValue(p), starter: starterIds.has(p.id), protected: protectedIds.has(p.id), ...(recentRank.get(p.id) ? { recentRank: recentRank.get(p.id) } : {}) }));
+  const freeAgents: ValuedRosterPlayer[] = [];
+  for (const [id, r] of ecrById) {
+    if (rostered.has(id) || r.position === "K" || r.position === "DEF") continue;
+    const rec = index.get(id);
+    const p = { id, name: rec?.name ?? r.name, position: r.position, team: rec?.team ?? r.team };
+    freeAgents.push({ id, name: p.name, position: p.position, ...rosValue(p), starter: false, protected: false });
+  }
+  const replacement = new Map<FantasyPosition, { name: string; value: number }>();
+  for (const fa of freeAgents) if ((replacement.get(fa.position)?.value ?? -1) < fa.value) replacement.set(fa.position, { name: fa.name, value: fa.value });
+  const valuable = valuablePlayers(myValued, replacement, { margin: input.preferences?.valuableMargin });
+  const valuableIds = new Set(valuable.map((v) => v.id));
+  for (const i of intents) {
+    const drop = (i.payload as { drop?: unknown }).drop;
+    const hit = typeof drop === "string" ? valuable.find((v) => v.id === drop) : undefined;
+    if (hit) i.approval = `drops a valuable player: ${hit.name}, ${hit.reason}`;
+  }
+  // Stashes (v1.3) read each player's marginal value to my roster under the availability simulation
+  // (docs/MODEL.md → A-ii follow-up): the candidates are screened on the per-player sum first (the
+  // best thirty worth at least half the margin over my weakest droppable), then simulated. The
+  // valuable-player guardrail above stays on the per-player sum (Kyle's decision).
+  const stashes = playoffs && playoffs.mine.playoff >= 0.25
+    ? playoffStashes(...simulatedForStashes(input, ros, rosRows, playoffWeekSet, myValued, freeAgents, valuableIds, mine), valuableIds, { margin: input.preferences?.stashMargin, hiddenPositions: input.preferences?.hiddenPickupPositions })
+    : [];
+  for (const st of stashes) {
+    if (intents.some((i) => (i.payload as { add?: unknown }).add === st.add.id)) continue;
+    intents.push({ type: "add_drop", payload: { add: st.add.id, drop: st.drop.id, position: st.add.position }, summary: st.summary, expected: { gainRos: st.gain, perWeek: ros.weeksEquivalent > 0 ? st.gain / ros.weeksEquivalent : undefined } });
+  }
+  if (playoffs && playoffs.mine.playoff < 0.25) notes.push(`No playoff stashes: playoff odds ${(100 * playoffs.mine.playoff).toFixed(0)}% (stashes are suggested from 25%).`);
+  notes.push(...ros.notes.filter((n) => !notes.includes(n)));
+
+  let tradeOffers: GradedIncomingOffer[] | undefined;
+  if (input.tradeOffers?.length) {
+    const graded = gradeIncomingOffers(input, { playoffs });
+    tradeOffers = graded.offers;
+    intents.push(...graded.intents);
+    notes.push(...graded.notes.filter((n) => !notes.includes(n)));
+  }
+
+  // Item E: every source's number for every rostered player, as of this run (graded on Tuesday).
+  const sourceLog = buildSourceLog(input, ctx);
+  // --- item D: breakout alerts (notes only; never an intent) ---
+  const breakouts = planBreakouts(input, ctx, (p) => rosValue(p).value);
+  if (breakouts?.length) notes.push(describeBreakouts(breakouts, { week }));
+  // --- end item D ---
+
   return {
     leagueId: input.leagueId, period, periodKey: periodKey(period), modelVersion: fit.version, seed,
     generatedAt: now.toISOString(), forecasts, lineup, previousLineup, changes,
-    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs,
+    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs, tradeOffers, valuable, stashes, sourceLog, breakouts,
   };
 }
 
@@ -327,6 +621,25 @@ function groupByPlayer(facts: PlayerWeekFact[]): Map<string, PlayerWeekFact[]> {
 }
 
 /** ECR rows -> canonical ids: FantasyPros id via the crosswalk, else exact name + position (rosters first, then the index). */
+/** Days back a weekly page still says something about a player's standing (the valuable-player rule). */
+export const RECENT_RANK_DAYS = 31;
+
+/**
+ * Each player's best (lowest) rank on the earlier weekly consensus pages of the last `RECENT_RANK_DAYS`
+ * days, with the date it was seen. This week's page is left out on purpose: this week's standing is
+ * what the rest-of-season value (and so the margin rule) already reads; the earlier pages are the
+ * shield for a player whose bye or injury this week hides what he is.
+ */
+export function recentBestRank(input: PlanInput, index: PlayerIndex): Map<string, { ecr: number; scrapeDate: string }> {
+  const since = new Date(input.now.getTime() - RECENT_RANK_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const recent = (input.priorEcr ?? []).filter((r) => r.scrapeDate >= since);
+  // Best rank first: mapEcr keeps the first row it resolves per player.
+  const best = mapEcr(recent.sort((a, b) => a.ecr - b.ecr), index, input.rosters);
+  const out = new Map<string, { ecr: number; scrapeDate: string }>();
+  for (const [id, r] of best) out.set(id, { ecr: r.ecr, scrapeDate: r.scrapeDate });
+  return out;
+}
+
 export function mapEcr(rows: EcrRow[], index: PlayerIndex, rosters: Map<number, ImportedPlayer[]>): Map<string, EcrRow> {
   const byName = new Map<string, string>();
   for (const list of rosters.values()) for (const p of list) byName.set(`${normalizeName(p.name)}|${p.position}`, p.id);
@@ -352,7 +665,7 @@ export function describePlan(plan: Plan): string {
   const sorted = [...plan.lineup].sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
   for (const a of sorted) {
     const p = f[a.playerId]!;
-    const tag = p.onBye ? " BYE" : p.status ? ` ${p.status}` : "";
+    const tag = `${p.onBye ? " BYE" : p.status ? ` ${p.status}` : ""}${p.override ? ` (override: out through wk${p.override.outThrough})` : ""}`;
     lines.push(`  ${a.slot.padEnd(4)} ${p.name.padEnd(22)} ${p.expected.toFixed(1).padStart(5)}${p.rank ? `  #${p.rank.toFixed(0)}` : ""}${tag}${p.locked ? " (locked)" : ""}`);
   }
   if (plan.changes.length) lines.push(`Changes: ${plan.changes.map((c) => `${c.name} ${c.from}→${c.to}`).join("; ")}`);
@@ -360,11 +673,50 @@ export function describePlan(plan: Plan): string {
   for (const s of plan.streaming) lines.push(`${s.position} stream: ${s.reason}${s.recommend ? "  → RECOMMEND" : ""}`);
   if (plan.playoffs) lines.push(describePlayoffs(plan.playoffs).split("\n")[0]!);
   for (const s of plan.scratches) lines.push(`Scratch: ${s.reason}`);
+  if (plan.tradeOffers?.length) lines.push(...describeIncoming(plan.tradeOffers).split("\n"));
+  for (const st of plan.stashes ?? []) lines.push(`Playoff stash: ${st.summary}`);
+  for (const i of plan.intents) if (i.approval) lines.push(`Needs your approval: ${i.summary} (${i.approval})`);
+  if (plan.valuable?.length) lines.push(`Valuable (a drop always needs your approval): ${plan.valuable.map((v) => v.name).join(", ")}`);
   for (const n of plan.notes) lines.push(`Note: ${n}`);
   return lines.join("\n");
 }
+/**
+ * My roster and the screened free agents revalued by their simulated marginal value (total and in the
+ * playoff weeks), in the shape `playoffStashes` reads. Players the simulation cannot value (no
+ * rest-of-season row) keep their per-player sum.
+ */
+function simulatedForStashes(input: PlanInput, ros: RestOfSeason, rosRows: ReadonlyMap<string, RestOfSeasonPlayer>, playoffWeekSet: ReadonlySet<number>, myValued: readonly ValuedRosterPlayer[], freeAgents: readonly ValuedRosterPlayer[], valuableIds: ReadonlySet<string>, mine: readonly ImportedPlayer[]): [ValuedRosterPlayer[], ValuedRosterPlayer[]] {
+  const v = tradeValuation(input, ros.weeks[0] ?? input.period.week ?? 0);
+  if (v.kind !== "simulated" || v.draws <= 0) return [[...myValued], [...freeAgents]];
+  const hidden = new Set(input.preferences?.hiddenPickupPositions ?? []);
+  const margin = input.preferences?.stashMargin ?? 8;
+  const droppable = myValued.filter((p) => !p.starter && !p.protected && !valuableIds.has(p.id) && !hidden.has(p.position) && p.position !== "K" && p.position !== "DEF");
+  const floor = droppable.length ? Math.min(...droppable.map((p) => p.value)) + margin / 2 : Number.POSITIVE_INFINITY;
+  const screened = freeAgents.filter((fa) => !hidden.has(fa.position) && fa.position !== "K" && fa.position !== "DEF" && fa.value >= floor).sort((a, b) => b.value - a.value).slice(0, 30);
+  const byId = new Map(mine.map((p) => [p.id, p]));
+  const simOf = (p: { id: string }) => {
+    const r = rosRows.get(p.id);
+    return r ? simInputs(r) : undefined;
+  };
+  const rostered = myValued.flatMap((p) => { const sim = simOf(p); const ip = byId.get(p.id); return sim && ip ? [{ id: p.id, positions: ip.positions, status: ip.status, sim }] : []; });
+  const candidates = screened.flatMap((p) => { const sim = simOf(p); return sim ? [{ id: p.id, positions: [p.position], sim }] : []; });
+  const marginals = simulatedMarginals(input.ruleset, ros.weeks, ros.weights, rostered, candidates, v);
+  const revalue = (p: ValuedRosterPlayer): ValuedRosterPlayer => {
+    const m = marginals.get(p.id);
+    if (!m) return p;
+    return { ...p, value: m.total, playoffValue: m.perWeek.reduce((a, x, i) => a + (playoffWeekSet.has(ros.weeks[i]!) ? x : 0), 0) };
+  };
+  return [myValued.map(revalue), screened.map(revalue)];
+}
+
 export * from "./record";
 export * from "./grade";
 export * from "./trades";
 export * from "./playoffs";
 export * from "./waivers";
+export * from "./valuable";
+export * from "./counterfactual";
+export * from "./sources";
+export * from "./breakouts";
+export * from "./breakout-grade";
+export * from "./market";

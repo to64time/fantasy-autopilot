@@ -4,7 +4,21 @@
  */
 import { eq } from "drizzle-orm";
 import type { Db } from "./client";
-import { type LeagueSettings, type TradeNote, leagues } from "./schema";
+import { type InjuryOverride, type LeagueSettings, type TradeNote, leagues } from "./schema";
+
+/** The positions an override's name is tried at when the entry gives none (DEF is never injured). */
+const OVERRIDE_POSITIONS = ["QB", "RB", "WR", "TE", "K"] as const;
+
+/** An injury timeline as written in leagues.json: the player by name (with position / team when the name is shared) or by canonical id. */
+export interface InjuryOverrideEntry {
+  player: string;
+  position?: string;
+  team?: string;
+  outThrough: number;
+  pReturn: number;
+  note?: string;
+  date?: string;
+}
 
 export interface LeaguePreferences {
   source?: string;
@@ -12,6 +26,12 @@ export interface LeaguePreferences {
   hiddenPickupPositions?: string[];
   declinedTrades?: TradeNote[];
   pendingTrades?: TradeNote[];
+  valuableMargin?: number;
+  stashMargin?: number;
+  /** Breakout alerts: how many the plan shows (default 6) and whether other managers' players are included (default false). */
+  breakouts?: { limit?: number; includeOtherTeams?: boolean };
+  /** Hand-kept injury timelines that beat the fitted injury curves for the players listed. */
+  injuryOverrides?: InjuryOverrideEntry[];
 }
 
 export interface ResolvedPreferences {
@@ -20,18 +40,33 @@ export interface ResolvedPreferences {
   hiddenPickupPositions: string[];
   declinedTrades: TradeNote[];
   pendingTrades: TradeNote[];
+  valuableMargin?: number;
+  stashMargin?: number;
+  breakouts?: { limit?: number; includeOtherTeams?: boolean };
+  /** Injury overrides by canonical id (one per player, the first entry wins). */
+  injuryOverrides: InjuryOverride[];
   /** Protected names that did not resolve to exactly one player: nothing is guessed, the caller decides. */
   unresolved: Array<{ name: string; position: string; team?: string }>;
+  /** Injury-override players that did not resolve (not a canonical id, and no exact-name match at the position or at any one position). */
+  unresolvedOverrides: Array<{ player: string; position?: string; team?: string }>;
 }
 
-/** Resolve the names to canonical ids with the given lookup (the player index's exact-name match). */
+/**
+ * Resolve the names to canonical ids with the given lookup (the player index's exact-name match). An injury
+ * override's `player` is tried as a canonical id first (`byId`, the index's `get`), then as a name at its
+ * position, or at every position when none is given (taken only when exactly one position matches).
+ * A malformed override (outThrough not a positive integer, pReturn outside 0-1) is a configuration error and throws.
+ */
 export function resolvePreferences(
   prefs: LeaguePreferences,
   lookup: (p: { name: string; position: string; team?: string }) => { id: string; name: string } | undefined,
+  byId?: (id: string) => { id: string; name: string } | undefined,
 ): ResolvedPreferences {
   const out: ResolvedPreferences = {
     protectedPlayerIds: [], protectedPlayers: [], hiddenPickupPositions: [...(prefs.hiddenPickupPositions ?? [])],
     declinedTrades: [...(prefs.declinedTrades ?? [])], pendingTrades: [...(prefs.pendingTrades ?? [])], unresolved: [],
+    valuableMargin: prefs.valuableMargin, stashMargin: prefs.stashMargin, breakouts: prefs.breakouts,
+    injuryOverrides: [], unresolvedOverrides: [],
   };
   for (const p of prefs.protectedPlayers ?? []) {
     const rec = lookup(p);
@@ -43,7 +78,34 @@ export function resolvePreferences(
     out.protectedPlayerIds.push(rec.id);
     out.protectedPlayers.push({ id: rec.id, name: rec.name, note: p.note });
   }
+  for (const o of prefs.injuryOverrides ?? []) {
+    if (!Number.isInteger(o.outThrough) || o.outThrough < 1) throw new Error(`injury override for ${JSON.stringify(o.player)}: outThrough must be a positive week number, got ${JSON.stringify(o.outThrough)}`);
+    if (typeof o.pReturn !== "number" || !(o.pReturn >= 0 && o.pReturn <= 1)) throw new Error(`injury override for ${JSON.stringify(o.player)}: pReturn must be between 0 and 1, got ${JSON.stringify(o.pReturn)}`);
+    const rec = resolveOverridePlayer(o, lookup, byId);
+    if (!rec) {
+      out.unresolvedOverrides.push({ player: o.player, position: o.position, team: o.team });
+      continue;
+    }
+    if (out.injuryOverrides.some((x) => x.playerId === rec.id)) continue;
+    out.injuryOverrides.push({ playerId: rec.id, name: rec.name, outThrough: o.outThrough, pReturn: o.pReturn, ...(o.note !== undefined ? { note: o.note } : {}), ...(o.date !== undefined ? { date: o.date } : {}) });
+  }
   return out;
+}
+
+function resolveOverridePlayer(
+  o: InjuryOverrideEntry,
+  lookup: (p: { name: string; position: string; team?: string }) => { id: string; name: string } | undefined,
+  byId?: (id: string) => { id: string; name: string } | undefined,
+): { id: string; name: string } | undefined {
+  const asId = byId?.(o.player);
+  if (asId) return asId;
+  if (o.position) return lookup({ name: o.player, position: o.position, team: o.team });
+  const hits: Array<{ id: string; name: string }> = [];
+  for (const position of OVERRIDE_POSITIONS) {
+    const rec = lookup({ name: o.player, position, team: o.team });
+    if (rec && !hits.some((h) => h.id === rec.id)) hits.push(rec);
+  }
+  return hits.length === 1 ? hits[0] : undefined;
 }
 
 /** Merge resolved preferences into the league's settings, keeping every other field as it is. */
@@ -57,6 +119,10 @@ export async function applyPreferences(db: Db, leagueId: string, resolved: Resol
     hiddenPickupPositions: resolved.hiddenPickupPositions,
     declinedTrades: resolved.declinedTrades,
     pendingTrades: resolved.pendingTrades,
+    valuableMargin: resolved.valuableMargin,
+    stashMargin: resolved.stashMargin,
+    breakouts: resolved.breakouts,
+    injuryOverrides: resolved.injuryOverrides,
   };
   await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
   return next;

@@ -1,4 +1,5 @@
 import { defineConfig } from "@trigger.dev/sdk";
+import { additionalFiles } from "@trigger.dev/build/extensions/core";
 
 /** Trigger.dev free plan: $5 credit/month, 10 schedules, 20 concurrent runs. Keep runs short and few. */
 export default defineConfig({
@@ -6,4 +7,9 @@ export default defineConfig({
   dirs: ["./src/trigger"],
   maxDuration: 300,
   retries: { enabledInDev: false, default: { maxAttempts: 2, minTimeoutInMs: 5_000, maxTimeoutInMs: 30_000, factor: 2 } },
+  build: {
+    // The jobs read these at run time (lib/env.ts → repoFile). The leading "../.." is dropped on copy, so they land
+    // beside the bundle as leagues/… and fixtures/…, which is where the container's working directory resolves them.
+    extensions: [additionalFiles({ files: ["../../leagues/**/*.json", "../../fixtures/models/*.json", "../../fixtures/players/crosswalk-*.csv", "../../fixtures/ingest/fp-ecr-weekly-*-seed.csv"] })],
+  },
 });
