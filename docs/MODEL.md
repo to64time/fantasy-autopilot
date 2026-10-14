@@ -1603,6 +1603,32 @@ design-time count of "about 34 a week in 2024" was ATMFL's red-zone rule; the ex
 - The grader (`gradeBreakouts`: games W..W+2, actual, stored expected, residual, hit, counterfactual vs my worst droppable
   bench player) is built and tested so item C can score any alert the day a rule is enabled.
 
+#### Vacated-volume follow-up, pre-registered (Oct 14, 2026, before the run): 2025 added as a fifth test season
+Kyle (Oct 14): keep building from the queue; the vacated-volume re-run is the one breakout item left. Written before
+`pnpm backtest:breakouts --train 2020 --test 2021,2022,2023,2024,2025 --out docs/backtest/breakouts-with2025.json`
+is run (M3 refitted on the seasons before each test season as before; same thresholds `breakouts-v0`; 2020-2025 data
+downloaded fresh in this container, so the 2021-2024 numbers may move at the margin against the Oct 13 table from
+upstream revisions, which is reported, not a finding).
+- **Question.** Does the vacated-volume rule (D6: the #2 back by prior-3-week carry share when the lead, ≥ 30% of the
+  team's carries, is Out on the Friday report or on reserve at W) meet its bound once 2025 is pooled with 2021-2024?
+- **Gate, the same as the Oct 13 study's code and now written out in full** (the code's `metBound ≥ 0.5` clause was in
+  `verdicts.D6` but not in the D6 text; it is part of the gate here): pooled lead-out pairs ≥ 100, at least 50% of the
+  backups scoring ≥ 0.25 × the lead's prior-3-week average above their own, week-W lift vs matched controls ≥ +2.0 with
+  the 90% block-bootstrap interval above zero. Pass = the rule ships enabled at `transfer: 0.30` in the fit's
+  `breakouts` block, the plan note and Tuesday message carry it, and item C grades every alert; fail = `transfer` stays
+  null and the finding is recorded as "worth about +1.5 for one week, below the bar".
+- **What is already known, stated so the run cannot be read as a surprise.** The Oct 13 second look on 2025 alone
+  (`breakouts-holdout-2025.json`, not gated) found 20 pairs, 40% at the bound, week-W lift +0.89 [−1.48, +2.47]. Pooled
+  with 2021-2024 (89 pairs, 42%, +1.64) the arithmetic expectation is about 109 pairs, 41-42% at the bound and a lift
+  near +1.5: the pairs clause should pass and the other two should fail. The run is confirmatory; it is still run
+  because the pooled interval and the per-season table are the record, and because the 50% clause has to be applied as
+  written once rather than argued about. **No threshold is changed after reading the result**: not the 30% lead share,
+  not the 0.25 bound, not the +2.0 lift, not the 50% clause. A different rule (for example a lower lead-share or a
+  midweek-injury case) is a new pre-registration, not a re-run.
+- Reported beside the verdict: the per-season pairs / met-bound / week-W lift for 2021-2025, the W+1 and W+2 lifts
+  (expected ≈ 0: the effect was one week long), and the usage rules' pooled rows for completeness (no gate on them;
+  they failed on Oct 13 and 2025 did not contradict that).
+
 ### E. Yahoo's projection scored live beside ours
 Why: ATMFL found Yahoo ≈ Sleeper on 2026 weeks 1-2 (r .53 vs .51) and blends Yahoo 1:2 in the current week. Yahoo has no
 history, so the only test is live. Build: every plan-and-alert run writes a point-in-time `sourceLog` into the plan
