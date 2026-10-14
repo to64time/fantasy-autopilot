@@ -1247,11 +1247,45 @@ this session: (1) a fair comparison of availability models needs a level-invaria
 acceptance rates (each valuation's own thresholds set so that it accepts and rejects the same share of swaps as V2),
 scored on the samples already on disk (`-samples.json` carries every swap's predicted delta per valuation and its
 realized gain; no re-run needed); (2) the verdict band itself (+1.5 / −2, Kyle's hand-set decision) is the lever the
-payoff numbers keep pointing at: on these three seasons the realized gain of swaps V2 rates between +1.0 and +1.5 per
-week is positive, and that is a threshold study, not a model study. Both are pre-registrable follow-ups; the options
+payoff numbers keep pointing at: whether swaps V2 rates between +1.0 and +1.5 per week realize a positive gain is
+exactly the open question (not computed in this run; the sentence first written here claimed it was positive, which
+was an inference from V2hn's payoff, not a measurement, and is corrected before the follow-up below), and that is a
+threshold study, not a model study. Both are pre-registrable follow-ups; the options
 go to Kyle: (a) leave v1.3 and the band as they are; (b) pre-register the level-invariant payoff and re-score V2h, V2hn
 and V2l from the samples (minutes of compute); (c) pre-register a threshold study on V2 (payoff by band, per season).
 Wiring v1.4 on this run's numbers is not one of the options: no candidate passed its gate.
+
+#### Follow-up, pre-registered (Oct 14, 2026, before the computation): level-invariant payoff and the verdict band
+Kyle: "do whatever you think is best, keep building." Both follow-ups are scored from the depth study's samples
+(`docs/backtest/roster-value-depth-samples.json`: every swap side's predicted delta per valuation and its realized
+gain per week, 17,600 sides), no new valuation is computed. Tool: `pnpm backtest:roster:rescore --in
+docs/backtest/roster-value-depth-samples.json --against V2 --out docs/backtest/roster-value-depth-rescore.json`.
+
+**Part 1 — the level-invariant payoff (M3q).** For each season, V2's live verdicts set the rates: a = the share of
+swap sides V2 rates accept (≥ +1.5/week), r = the share it rates reject (≤ −2). A candidate's verdicts use its own
+thresholds chosen so that it accepts exactly the share a and rejects exactly the share r of the same sides (the
+1 − a and r quantiles of its predicted deltas in that season). Discordant sides are then scored exactly as M3 (once per
+side, +realized when the candidate rates the swap higher, −realized when lower). The thresholds found are reported:
+they say how far each candidate's level sits from V2's. A secondary form, M3s, rescales each candidate's deltas by
+V2's mean roster value ÷ its own (one factor per season) and scores at the live thresholds; it is reported, not gated.
+Gate for this follow-up: G1 and G3 as in the depth study (already known: V2h and V2l pass both, V2hn fails G1 as a
+wash), and **G2q** = the matched-rate payoff against V2 ≥ 0 pooled and negative in at most one season. Selection as
+before (lowest pooled swap MAE, ties within 0.01 to V2h > V2hn > V2l). Expectation stated before the computation:
+unknown. V2h's negative payoff was all on its accept side (−391 pooled: the sides it rated *higher* than V2 lost),
+which a matched rate does not obviously fix, so this is a genuine test and not a re-labelling. If a candidate passes,
+v1.4 is wired as pre-registered in the depth study (the hazard in `sim.pPlay` only; everything else byte-identical),
+with Kyle told plainly that the gate was re-registered once (G2 → G2q) and why.
+
+**Part 2 — the verdict band on V2 (descriptive, Kyle's decision).** For V2 and each candidate, the swap sides are
+bucketed by predicted delta per week (< −3, −3 to −2, −2 to −1.5, −1.5 to −1, −1 to −0.5, −0.5 to 0.5, 0.5 to 1, 1 to
+1.5, 1.5 to 2, 2 to 3, ≥ 3) and each bucket reports its count, mean predicted and mean realized gain, the share of sides
+with a positive realized gain, and the realized gain's standard error, per season and pooled. Questions, not gates:
+Q1 is the mean realized gain of V2's 1-to-1.5 bucket positive in every season (the accept bar could come down to
++1.0); Q2 is the −2-to-−1.5 bucket's mean realized gain negative in every season (the reject bar could come up to
+−1.5); Q3 the calibration slope of realized on predicted over all sides (M1's slope was 0.95 for rosters; for swap
+deltas regression to the mean makes it lower, which is the honest size of any band change). The band stays +1.5 / −2
+until Kyle changes it: the live thresholds are his preference about hassle and counterparty behaviour as much as
+about points, and synthetic random swaps say nothing about what the other manager accepts.
 
 ### F. In-season level term
 Why: after calibration the shipped forecast is biased +0.93 at QB and +1.39 at K on 2022-2024 (round 1), and the
