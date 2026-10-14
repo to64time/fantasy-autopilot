@@ -222,3 +222,40 @@ describe("metrics and the gate", () => {
     expect(pooled.M7!.absenceWeekShare).toBeCloseTo(1 / 3, 9);
   });
 });
+
+describe("re-scoring the swap samples (level-invariant payoff, verdict band)", () => {
+  it("matchedBand reproduces the baseline's accept and reject shares on the candidate's own scale", async () => {
+    const { matchedBand, verdictAt, quantile } = await import("../src/rescore");
+    const base = Array.from({ length: 200 }, (_, i) => (i - 100) / 20); // −5 .. +4.95
+    const accept = base.filter((x) => x >= 1.5).length / base.length;
+    const reject = base.filter((x) => x <= -2).length / base.length;
+    const cand = base.map((x) => 0.9 * x - 0.4); // a lower level: fewer accepts, more rejects at the live band
+    const band = matchedBand(cand, { accept, reject });
+    expect(cand.filter((x) => verdictAt(x, band) === "accept").length / cand.length).toBeCloseTo(accept, 9);
+    expect(cand.filter((x) => verdictAt(x, band) === "reject").length / cand.length).toBeCloseTo(reject, 9);
+    expect(band.accept).toBeLessThan(1.5); // the lower level needs a lower bar to accept the same share
+    expect(quantile([1, 2, 3, 4], 0.5)).toBe(2.5);
+    expect(matchedBand([1, 2, 3], { accept: 0, reject: 0 })).toEqual({ accept: Number.POSITIVE_INFINITY, reject: Number.NEGATIVE_INFINITY });
+  });
+  it("rescore: a candidate that is the baseline scaled down has zero matched-rate payoff and a positive live-band payoff deficit", async () => {
+    const { rescore } = await import("../src/rescore");
+    const mk = (season: number): BlockResult => {
+      const swaps = Array.from({ length: 40 }, (_, i) => {
+        const realized = (i - 20) / 5 + (i % 3) - 1;
+        const v2 = (i - 20) / 5;
+        return { season, W0: 6, deal: 0, kind: "starter" as const, side: "A" as const, rb2: false, pred: { V2: v2, V2h: 0.8 * v2 }, realized };
+      });
+      const rosters = [{ season, W0: 6, deal: 0, team: 0, pred: { V2: 100, V2h: 80 }, T: 100, hindsight: 110 }];
+      return { season, W0: 6, weeks: [6, 7], poolSize: 50, rosters, swaps, marginals: [], depth: [], m6: [], notes: [], seconds: 0 };
+    };
+    const r = rescore([mk(2023), mk(2024), mk(2025)], "V2", ["V2h"]);
+    for (const s of r.seasons) {
+      expect(s.candidates.V2h!.M3q.discordant).toBe(0); // same ordering, matched rates: identical verdicts
+      expect(s.candidates.V2h!.scale).toBeCloseTo(1.25, 9);
+      expect(s.candidates.V2h!.M3s.discordant).toBe(0); // rescaled by the level, the live band agrees too
+    }
+    expect(r.pooled.V2h!.G2q.pass).toBe(true);
+    expect(r.bands.pooled!.V2!.reduce((a, b) => a + b.n, 0)).toBe(120);
+    expect(r.calibration.pooled!.V2!.slope).toBeCloseTo(1, 1);
+  });
+});
