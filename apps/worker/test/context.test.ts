@@ -57,7 +57,7 @@ beforeAll(async () => {
   const rows = parseScrape(readFileSync(`${root}fixtures/hypeseason/scrape-2026-w05.txt`, "utf8")).rows;
   for (const t of new Set(rows.map((r) => r.team))) teams.set(t, rosterFromScrape({ leagueId: cfg.id, season, team: t, rows, ruleset, index }).players);
   const caleb = index.byExactName("Caleb Williams", "QB")!.id;
-  await db.insert(leagues).values({ id: cfg.id, name: "HypeSeason", sport: "nfl", platform: "yahoo", settings: { automation: { set_lineup: "observe" }, protectedPlayerIds: [caleb], hiddenPickupPositions: ["QB"], valuableMargin: 10, stashMargin: 8 } });
+  await db.insert(leagues).values({ id: cfg.id, name: "HypeSeason", sport: "nfl", platform: "yahoo", settings: { automation: { set_lineup: "observe" }, protectedPlayerIds: [caleb], hiddenPickupPositions: ["QB"], valuableMargin: 10, stashMargin: 8, injuryOverrides: [{ playerId: caleb, name: "Caleb Williams", outThrough: 2, pReturn: 1 }] } });
   await saveSnapshot(db, {
     leagueId: cfg.id, source: "yahoo-browser", kind: "roster-import", periodKey: "2026-w05", fetchedAt: new Date("2026-10-14T20:00:00Z"),
     payload: { rosters: Object.fromEntries([...teams].map(([t, ps]) => [String(t), ps])), standings: { "6": { record: { wins: 2, losses: 2, ties: 0 }, pointsFor: 414.6, waiverPriority: 9 }, "4": { record: { wins: 3, losses: 1, ties: 0 }, pointsFor: 450.2 } } },
@@ -77,7 +77,7 @@ describe("buildPlanInput", () => {
     expect(input.rosters.size).toBe(teams.size);
     expect(input.rosters.get(6)!.map((p) => p.name)).toContain("Jacoby Brissett");
     expect(input.rosters.get(1)!.map((p) => p.name)).toContain("Josh Allen");
-    expect(input.preferences).toMatchObject({ hiddenPickupPositions: ["QB"], valuableMargin: 10, stashMargin: 8 });
+    expect(input.preferences).toMatchObject({ hiddenPickupPositions: ["QB"], valuableMargin: 10, stashMargin: 8, injuryOverrides: [{ playerId: input.preferences!.protectedPlayerIds![0], name: "Caleb Williams", outThrough: 2, pReturn: 1 }] });
     expect(input.preferences!.protectedPlayerIds).toHaveLength(1);
     expect(input.standings).toEqual({ "6": { wins: 2, losses: 2, ties: 0, pointsFor: 414.6 }, "4": { wins: 3, losses: 1, ties: 0, pointsFor: 450.2 } });
     expect(input.tradeOffers).toBeUndefined();

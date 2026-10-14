@@ -55,6 +55,24 @@ export function hazardAhead(h: HazardLike, position: FantasyPosition, ahead: num
 const IR_STATUS = /^(IR|IR-R|PUP|PUP-R|NFI|NFI-R)$/i;
 const IR_DESIGNATED = /-R$/i;
 
+/**
+ * An owner injury timeline (leagues.json → preferences.injuryOverrides, resolved by `@fa/db` to a canonical id):
+ * out through week `outThrough`, P(play) `pReturn` the week after, then rising geometrically (0.6 a week).
+ */
+export interface InjuryOverrideInput {
+  playerId: string;
+  name: string;
+  outThrough: number;
+  pReturn: number;
+}
+
+/** P(play) in week `w` under an override, before the tier scale: 0 through `outThrough`, `pReturn` the week after, then 1 − (1 − pReturn) × 0.4^k (ATMFL's rule). */
+export function overridePlayAhead(o: { outThrough: number; pReturn: number }, w: number): number {
+  if (w <= o.outThrough) return 0;
+  const k = w - o.outThrough - 1;
+  return k === 0 ? o.pReturn : 1 - (1 - o.pReturn) * Math.pow(0.4, k);
+}
+
 export interface PlanInput {
   leagueId: string;
   ruleset: Ruleset;
@@ -81,7 +99,7 @@ export interface PlanInput {
   streamingThreshold?: number;
   draws?: number;
   /** Owner preferences (league settings): protected players are never proposed as drops, hidden positions never get pickup suggestions. */
-  preferences?: { protectedPlayerIds?: readonly string[]; hiddenPickupPositions?: readonly string[]; declinedTrades?: readonly TradeNote[]; pendingTrades?: readonly TradeNote[]; valuableMargin?: number; stashMargin?: number; breakouts?: { limit?: number; includeOtherTeams?: boolean } };
+  preferences?: { protectedPlayerIds?: readonly string[]; hiddenPickupPositions?: readonly string[]; declinedTrades?: readonly TradeNote[]; pendingTrades?: readonly TradeNote[]; valuableMargin?: number; stashMargin?: number; breakouts?: { limit?: number; includeOtherTeams?: boolean }; injuryOverrides?: readonly InjuryOverrideInput[] };
   /** With a schedule the plan also carries playoff odds; standings come from the latest roster import. */
   schedule?: Record<string, Array<[number, number]>>;
   standings?: Record<string, { wins: number; losses: number; ties: number; pointsFor?: number }>;
@@ -116,6 +134,8 @@ export interface PlayerForecast {
   baseMean: number;
   /** Set on a later-week forecast when the player has no rank this week and an earlier scrape's rank was used (with its date). */
   priorRank?: { ecr: number; scrapeDate: string };
+  /** Set when an owner injury override (leagues.json) decided this week's P(play) instead of the report and the fitted curves. */
+  override?: { outThrough: number; pReturn: number };
   parts: { rank?: number; usage?: number; market: number };
   ecrProjected?: number;
 }
@@ -225,6 +245,17 @@ export function makeForecaster(input: PlanInput): Forecaster {
   for (const r of ecrById.values()) pageDepth.set(r.position, Math.max(pageDepth.get(r.position) ?? 0, r.ecr));
 
   const hazard = (fit.persistence as { hazard?: HazardLike } | undefined)?.hazard;
+  // Owner injury overrides: the owner's timeline beats the report and the fitted curves for the players listed.
+  // One whose return week is already behind us (outThrough before last week) is stale and ignored.
+  const overrides = new Map<string, InjuryOverrideInput>();
+  const stale: string[] = [];
+  for (const o of input.preferences?.injuryOverrides ?? []) {
+    if (overrides.has(o.playerId)) continue;
+    if (o.outThrough < week - 1) stale.push(`${o.name} (out through week ${o.outThrough})`);
+    else overrides.set(o.playerId, o);
+  }
+  if (overrides.size) notes.push(`Injury overrides from leagues.json: ${[...overrides.values()].map((o) => `${o.name} out through week ${o.outThrough}, P(return) ${o.pReturn}`).join("; ")}.`);
+  if (stale.length) notes.push(`Stale injury overrides ignored (return week already past; remove them from leagues.json): ${stale.join("; ")}.`);
   const forecasts: Record<string, PlayerForecast> = {};
   /**
    * The forecast for any week. This week uses the injury report and the market lines. A later week
@@ -264,6 +295,10 @@ export function makeForecaster(input: PlanInput): Forecaster {
       // The curves are the startable tier's; a deeper-ranked player keeps his tier's healthy-scratch risk on top.
       if (ahead !== undefined) pPlay = ahead * (healthy / fit.playRates.start[""]);
     }
+    // An owner override replaces all of the above for its player (this week included); the tier scale is applied
+    // as for the fitted curves and the result never exceeds the healthy rate; a bye still zeroes the week.
+    const override = p.position === "DEF" ? undefined : overrides.get(p.id);
+    if (override && !onBye) pPlay = Math.min(healthy, overridePlayAhead(override, w) * (healthy / fit.playRates.start[""]));
     const fc = forecastPlayer(ruleset, fit, {
       position: p.position,
       rank: ecr?.ecr,
@@ -283,6 +318,7 @@ export function makeForecaster(input: PlanInput): Forecaster {
       locked: !!kickoff && kickoff.getTime() <= now.getTime(),
       pPlay, meanIfPlays: onBye ? 0 : meanIfPlays, sdIfPlays: onBye ? 0 : fc.sdIfPlays, expected: onBye ? 0 : meanIfPlays * pPlay, baseMean: meanIfPlays,
       parts: fc.parts, ecrProjected: ecr?.projectedPoints, ...(prior ? { priorRank: { ecr: prior.ecr, scrapeDate: prior.scrapeDate } } : {}),
+      ...(override ? { override: { outThrough: override.outThrough, pReturn: override.pReturn } } : {}),
     };
   };
   const forecastOne: Forecaster["forecastOne"] = (p) => (forecasts[p.id] ??= forecastFor(p, week));
@@ -459,7 +495,8 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     starters: myStarters.map((a) => {
       const f = forecasts[a.playerId]!;
       const spec = ruleset.roster.starters.find((s) => s.slot === a.slot)!;
-      return { ...toCandidate(f), slot: a.slot, eligible: spec.eligible, ruledOut: !f.locked && (f.status === "O" || f.status === "D" || f.onBye) };
+      // An owner override that keeps him out this week is as good as an Out tag.
+      return { ...toCandidate(f), slot: a.slot, eligible: spec.eligible, ruledOut: !f.locked && (f.status === "O" || f.status === "D" || f.onBye || (!!f.override && f.pPlay === 0)) };
     }),
     bench: lineup.filter((a) => a.slot === BENCH).map((a) => ({ ...toCandidate(forecasts[a.playerId]!), positions: forecasts[a.playerId]!.position === "DEF" ? ["DEF"] : [forecasts[a.playerId]!.position] })),
     slotEligibility: (slot, positions) => !!ruleset.roster.starters.find((s) => s.slot === slot)?.eligible.some((e) => positions.includes(e)),
@@ -618,7 +655,7 @@ export function describePlan(plan: Plan): string {
   const sorted = [...plan.lineup].sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
   for (const a of sorted) {
     const p = f[a.playerId]!;
-    const tag = p.onBye ? " BYE" : p.status ? ` ${p.status}` : "";
+    const tag = `${p.onBye ? " BYE" : p.status ? ` ${p.status}` : ""}${p.override ? ` (override: out through wk${p.override.outThrough})` : ""}`;
     lines.push(`  ${a.slot.padEnd(4)} ${p.name.padEnd(22)} ${p.expected.toFixed(1).padStart(5)}${p.rank ? `  #${p.rank.toFixed(0)}` : ""}${tag}${p.locked ? " (locked)" : ""}`);
   }
   if (plan.changes.length) lines.push(`Changes: ${plan.changes.map((c) => `${c.name} ${c.from}→${c.to}`).join("; ")}`);

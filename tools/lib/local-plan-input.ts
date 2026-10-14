@@ -54,8 +54,9 @@ export function localPlanInput(o: LocalOptions): PlanInput {
   const prefs = resolvePreferences(cfg.preferences ?? {}, (p) => {
     const pos = normalizePosition(p.position);
     return pos ? index.byExactName(p.name, pos, normalizeTeam(p.team)) : undefined;
-  });
+  }, (id) => index.get(id));
   if (prefs.unresolved.length) console.error("protected players not in the crosswalk:", prefs.unresolved);
+  if (prefs.unresolvedOverrides.length) console.error("injury-override players not in the crosswalk (override skipped):", prefs.unresolvedOverrides);
   const market = o.market ? resolveMarket(parseMarketPsv(readFileSync(o.market, "utf8")), index, { season: o.season, week: o.week, fetchedAt: o.now ?? new Date(), source: "atmfl-psv" }) : undefined;
   if (market?.unresolved.length) console.error("market rows not in the crosswalk:", market.unresolved);
   return {

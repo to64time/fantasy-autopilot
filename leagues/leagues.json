@@ -51,7 +51,9 @@
           "includeOtherTeams": false
         },
         "breakoutsNote": "Role-change alerts (usage spikes, vacated volume; thresholds are the fit's breakouts block): at most this many on the plan, mine first then by rest-of-season value; other managers' players are left out as ATMFL does. Alerts never drive a move.",
-        "declinedTradesNote": "From ATMFL league.json -> declined.trade ([give, get] pairs by name); the team is not recorded there, so a note matches the same players with any team. Ideas matching a note are never proposed and a matching incoming offer is rejected again without grading."
+        "declinedTradesNote": "From ATMFL league.json -> declined.trade ([give, get] pairs by name); the team is not recorded there, so a note matches the same players with any team. Ideas matching a note are never proposed and a matching incoming offer is rejected again without grading.",
+        "injuryOverrides": [],
+        "injuryOverridesNote": "Hand-kept injury timelines (Kyle's decision, Oct 14 2026; ATMFL's injuries.json beat the fitted averages whenever a return date was public). Each entry: player (name or canonical id), position?, team?, outThrough (the last week he is out), pReturn (P(play) in the first week after outThrough, 0-1), note?, date?. The planner sets P(play) = 0 for every week through outThrough (this week included: the override beats the injury report), pReturn the week after, then 1 - (1 - pReturn) * 0.4^k for k further weeks (he returns with probability 0.6 each later week if not yet back), scaled by his tier like the fitted curves and never above his healthy rate; byes still zero the week. An override whose outThrough is more than a week in the past is stale and ignored with a note. pnpm db:seed refuses to write when a player is not found in the crosswalk."
       },
       "teamNames": {
         "1": "Pocket Rockets",

@@ -70,8 +70,7 @@ export function regressionInput(): PlanInput {
 }
 
 /** The numbers under test, rounded to 9 decimals so the JSON is stable across platforms. */
-export function regressionNumbers(): Record<string, unknown> {
-  const input = regressionInput();
+export function regressionNumbers(input: PlanInput = regressionInput()): Record<string, unknown> {
   const plan = planWeek(input);
   const ros = restOfSeason(input);
   const ctx = tradeContext(input);
