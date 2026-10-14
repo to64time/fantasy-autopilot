@@ -85,7 +85,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   one-for-one ideas that help me and do not hurt them; with a market view, ideas the league would veto are dropped and
   the rest ordered by my gain × P(accept)), the availability-simulated roster value (`rosterValue.ts` + the exact flex
   enumerator `lineupValue.ts`: common random numbers per player-week, `seasonValue(..., { valuation: "simulated" })`;
-  study variant until the roster-value gate passes), market value (`market.ts`: Yahoo's ranks within position on our
+  **decision layer v1.3**: every trade grade, proposal and stash runs on it, 200 draws, seed
+  `${leagueId}|${season}|${week}|${fit.version}`, MODEL.md → A-ii follow-up; `valuation: "expected"` is the v1.2 path), market value (`market.ts`: Yahoo's ranks within position on our
   value-over-replacement curve, `pAccept` prior, buy-low / sell-high / veto tags; params `fixtures/models/market-v1.json`).
 - `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline (`--models espn --train 2021
   --test 2025` the ESPN second-source study, `docs/ATMFL-MODEL-REVIEW.md` the comparison with Kyle's ATMFL model); `pnpm backtest:injuries`
@@ -104,7 +105,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   the loader reads every `fp_ecr_weekly_*.csv`). Any model change must be re-run here before it ships.
 - `packages/planner` — `planWeek` (forecasts, optimized lineup under locks, 10k-draw simulation, win probability, K/DEF
   streaming, late-scratch swaps, intents), `recordPlan` (observation log into the ledger), `gradeOffer` / `tradeIdeas`
-  `restOfSeason` (per-week forecasts for every rostered player through the last regular-season week: this week's
+  (`trades.ts`: `tradeContext` carries the v1.3 valuation and seed; the `trade-ideas` snapshot stores every player's
+  `sim` inputs, the weights and the `valuation` block so the Trades page grades identically), `restOfSeason` (per-week forecasts for every rostered player through the last regular-season week: this week's
   injury report and lines, later weeks through the injury-persistence and IR return curves, byes and lines from the
   schedule; trade values are built on it),
   `playoffOdds` (simulated seasons from the league schedule, the standings in the latest import and every team's

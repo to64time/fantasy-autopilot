@@ -1,11 +1,15 @@
 /**
- * Trade grading on top of the rest-of-season forecast: a player is worth his per-week forecast in
- * every remaining week (0 on a bye), through the last regular-season week by default.
+ * Trade grading on top of the rest-of-season forecast, through the last regular-season week by default
+ * (the playoff weeks weighted by my chance of playing them when odds are given). Decision layer v1.3
+ * (docs/MODEL.md → A-ii follow-up): a roster is worth its best lineup over 200 availability draws per
+ * week with common random numbers, seeded by league, season, week and fit version, so the same offer
+ * grades identically here, in the Tuesday snapshot and on the site; `valuation: "expected"` is the
+ * v1.2 sum of expectations, kept for comparisons.
  */
-import { gradeTrade, proposeTrades, type MarketPlayerView, type MarketView, type TradeGrade, type TradeIdea, type TradeOffer, type TradePlayer } from "@fa/decisions";
+import { gradeTrade, proposeTrades, rosterValue, uniformCache, type MarketPlayerView, type MarketView, type RosterSimPlayer, type TradeGrade, type TradeIdea, type TradeOffer, type TradePlayer, type Valuation, type ValuationOptions } from "@fa/decisions";
 import { normalizeName } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
-import { type PlanInput, type PlanIntent, restOfSeason } from "./index";
+import { type PlanInput, type PlanIntent, type RestOfSeasonPlayer, restOfSeason } from "./index";
 import { type MarketViewResult, freeAgentCandidates, marketView } from "./market";
 import type { PlayoffOdds } from "./playoffs";
 
@@ -49,6 +53,20 @@ function noteFinder(input: PlanInput, ctx: TradeContext): (trade: { team: number
   };
 }
 
+/** How a trade context values a roster (decision layer v1.3, docs/MODEL.md → A-ii follow-up): the simulation and its seed. */
+export interface TradeValuation {
+  kind: Valuation;
+  /** Availability draws per week (`SIMULATED_DRAWS` live; 0 = the expectation path exactly). */
+  draws: number;
+  /** Common-random-number key: `${leagueId}|${season}|${week}|${fit.version}`; the same seed grades the same offer identically anywhere. */
+  seedKey: string;
+  /** The week `weekly[0]` is, the seed's week part. */
+  firstWeek: number;
+}
+
+/** Draws per week of the shipped valuation (the roster-value follow-up study's setting). */
+export const SIMULATED_DRAWS = 200;
+
 export interface TradeContext {
   /** The weeks valued, first = the current week. */
   weeks: number[];
@@ -59,6 +77,10 @@ export interface TradeContext {
   players: Map<number, TradePlayer[]>;
   /** Yahoo's ranks on our value curve, when the input carries a market snapshot. */
   market?: MarketViewResult;
+  /** The valuation every grade in this context runs under. */
+  valuation: TradeValuation;
+  /** Uniform draws shared by every grade of the context (one player's draws are identical on every roster). */
+  cache: Map<string, Float64Array>;
   notes: string[];
 }
 
@@ -66,6 +88,22 @@ export interface TradeValueOptions {
   throughWeek?: number;
   /** With playoff odds, the values run through the last playoff week with those weeks weighted by my chance of playing them. */
   playoffs?: PlayoffOdds;
+  /** Default "simulated" (v1.3); "expected" is the v1.2 sum-of-expectations path, kept for comparisons. */
+  valuation?: Valuation;
+  /** Draws per week under the simulation (default `SIMULATED_DRAWS`). */
+  draws?: number;
+}
+
+/** The seed and settings of the shipped valuation for a plan input: the fit version is part of the key, so a refit redraws. */
+export function tradeValuation(input: Pick<PlanInput, "leagueId" | "period" | "fit">, firstWeek: number, opts: Pick<TradeValueOptions, "valuation" | "draws"> = {}): TradeValuation {
+  const kind = opts.valuation ?? "simulated";
+  return { kind, draws: kind === "simulated" ? (opts.draws ?? SIMULATED_DRAWS) : 0, seedKey: `${input.leagueId}|${input.period.season}|${input.period.week ?? firstWeek}|${input.fit.version}`, firstWeek };
+}
+
+/** `gradeTrade` / `proposeTrades` options from a valuation (the snapshot's or a context's) and the week weights. */
+export function valuationOptions(v: TradeValuation | undefined, weights: readonly number[] | undefined, cache?: Map<string, Float64Array>): ValuationOptions {
+  if (!v) return {};
+  return { valuation: v.kind, draws: v.draws, seedKey: v.seedKey, firstWeek: v.firstWeek, weights, cache };
 }
 
 export function tradeContext(input: PlanInput, opts: TradeValueOptions = {}): TradeContext {
@@ -76,17 +114,55 @@ export function tradeContext(input: PlanInput, opts: TradeValueOptions = {}): Tr
     players.set(team, roster.map((p) => {
       const v = ros.players.get(p.id);
       const zero = ros.weeks.map(() => 0);
-      return { id: p.id, name: p.name, positions: p.positions, status: p.status, weekly: v?.weekly ?? zero, sim: { meanIfPlays: v?.meanIfPlays ?? zero, pPlay: v?.pPlay ?? zero, ...(v?.lead ? { lead: v.lead } : {}) } };
+      return { id: p.id, name: p.name, positions: p.positions, status: p.status, weekly: v?.weekly ?? zero, sim: v ? simInputs(v) : { meanIfPlays: zero, pPlay: zero } };
     }));
   }
-  if (!input.market) return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, players, notes: ros.notes };
+  const valuation = tradeValuation(input, ros.weeks[0] ?? input.period.week ?? 0, opts);
+  const cache = uniformCache();
+  const notes = [...ros.notes];
+  if (valuation.kind === "simulated") notes.push(`Trade values: the best lineup over ${valuation.draws} availability draws per week (common random numbers, seed ${valuation.seedKey}); the per-week numbers divide by ${ros.weeksEquivalent.toFixed(1)} week-equivalents.`);
+  if (!input.market) return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, players, valuation, cache, notes };
   const market = marketView(input, input.market, ros, freeAgents);
-  return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, players, market, notes: [...ros.notes, ...market.notes] };
+  return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, players, market, valuation, cache, notes: [...notes, ...market.notes] };
 }
 
 /** `proposeTrades` options from the context: the market only when there is one (without it the output is byte-identical to before). */
 function marketOpts(ctx: TradeContext): { market?: MarketView } {
   return ctx.market ? { market: { params: ctx.market.params, players: ctx.market.players } } : {};
+}
+
+/** The grading options every call in a context shares: the protected ids, the divisor and the valuation. */
+function gradeOpts(input: PlanInput, ctx: TradeContext): { protectedIds: readonly string[] | undefined; weeksEquivalent: number } & ValuationOptions {
+  return { protectedIds: input.preferences?.protectedPlayerIds, weeksEquivalent: ctx.weeksEquivalent, ...valuationOptions(ctx.valuation, ctx.weights, ctx.cache) };
+}
+
+/** A rest-of-season player's inputs to the simulation, as the trade context carries them. */
+export function simInputs(v: Pick<RestOfSeasonPlayer, "meanIfPlays" | "pPlay" | "lead">): NonNullable<TradePlayer["sim"]> {
+  return { meanIfPlays: v.meanIfPlays, pPlay: v.pPlay, ...(v.lead ? { lead: v.lead } : {}) };
+}
+
+/**
+ * Marginal value of each player to my roster under the simulation: a rostered player's is what the
+ * roster loses without him, a candidate's what it gains with him (the playoff stashes read these,
+ * v1.3). `perWeek` is weighted like the roster value; byes and the week weights are inside the draws.
+ */
+export function simulatedMarginals(rs: Ruleset, weeks: readonly number[], weights: readonly number[], mine: ReadonlyArray<{ id: string; positions: readonly string[]; status?: string; sim: NonNullable<TradePlayer["sim"]> }>, candidates: ReadonlyArray<{ id: string; positions: readonly string[]; status?: string; sim: NonNullable<TradePlayer["sim"]> }>, v: TradeValuation, cache = uniformCache()): Map<string, { total: number; perWeek: number[] }> {
+  const toSim = (p: { id: string; positions: readonly string[]; status?: string; sim: NonNullable<TradePlayer["sim"]> }): RosterSimPlayer => ({ id: p.id, positions: p.positions, status: p.status, meanIfPlays: p.sim.meanIfPlays, pPlay: p.sim.pPlay, lead: p.sim.lead });
+  const value = (roster: readonly RosterSimPlayer[]) => rosterValue(rs, roster, { weeks, weights, draws: v.draws, seedKey: v.seedKey, cache });
+  const roster = mine.map(toSim);
+  const base = value(roster);
+  const out = new Map<string, { total: number; perWeek: number[] }>();
+  const diff = (a: number[], b: number[]) => a.map((x, i) => x - (b[i] ?? 0));
+  for (const p of roster) {
+    const without = value(roster.filter((q) => q.id !== p.id));
+    out.set(p.id, { total: base.total - without.total, perWeek: diff(base.perWeek, without.perWeek) });
+  }
+  for (const c of candidates) {
+    if (out.has(c.id)) continue;
+    const withHim = value([...roster, toSim(c)]);
+    out.set(c.id, { total: withHim.total - base.total, perWeek: diff(withHim.perWeek, base.perWeek) });
+  }
+  return out;
 }
 
 export interface OfferInput {
@@ -113,7 +189,7 @@ export function gradeOffer(input: PlanInput, offer: OfferInput, opts: TradeValue
   const ctx = tradeContext(input, opts);
   const mine = ctx.players.get(input.myTeam) ?? [];
   const theirs = ctx.players.get(offer.team) ?? [];
-  const grade = gradeTrade(input.ruleset, mine, theirs, { give: offer.give, get: offer.get } satisfies TradeOffer, { protectedIds: input.preferences?.protectedPlayerIds, weeksEquivalent: ctx.weeksEquivalent });
+  const grade = gradeTrade(input.ruleset, mine, theirs, { give: offer.give, get: offer.get } satisfies TradeOffer, gradeOpts(input, ctx));
   if (!theirs.length) grade.issues.push(`team ${offer.team} has no imported roster`);
   return { offer, giveNames: names(offer.give, mine), getNames: names(offer.get, theirs), grade, weeks: ctx.weeks, notes: ctx.notes };
 }
@@ -134,7 +210,7 @@ export function tradeIdeas(input: PlanInput, opts: TradeValueOptions & { limit?:
   const ctx = tradeContext(input, opts);
   const mine = ctx.players.get(input.myTeam) ?? [];
   const others = new Map([...ctx.players].filter(([t]) => t !== input.myTeam));
-  const raw = proposeTrades(input.ruleset, mine, others, { protectedIds: input.preferences?.protectedPlayerIds, weeksEquivalent: ctx.weeksEquivalent, limit: opts.limit === undefined ? undefined : opts.limit + (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0), ...marketOpts(ctx) });
+  const raw = proposeTrades(input.ruleset, mine, others, { ...gradeOpts(input, ctx), limit: opts.limit === undefined ? undefined : opts.limit + (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0), ...marketOpts(ctx) });
   const filtered = withoutNoted(input, ctx, raw);
   const out: ReturnType<typeof tradeIdeas> = { ideas: opts.limit === undefined ? filtered.ideas : filtered.ideas.slice(0, opts.limit), weeks: ctx.weeks, notes: [...ctx.notes, ...filtered.notes] };
   if (ctx.market) out.market = marketBlock(ctx.market);
@@ -175,6 +251,11 @@ export interface TradeIdeasSnapshot {
   ruleset: Ruleset;
   /** The market the ideas were priced on, when a snapshot was given: every rostered offensive player's market value and ours. */
   market?: { version: string; source: string; fetchedAt: string; week: number; players: Record<string, MarketPlayerView> };
+  /**
+   * The valuation the values and ideas were graded under (v1.3): with `teams[].sim`, `weights` and this seed the
+   * site grades any offer identically with no live data. Absent in snapshots before v1.3 (graded on the expectation).
+   */
+  valuation?: TradeValuation;
   notes: string[];
 }
 
@@ -184,13 +265,13 @@ export function tradeIdeasSnapshot(input: PlanInput, opts: TradeValueOptions & {
   const others = new Map([...ctx.players].filter(([t]) => t !== input.myTeam));
   const protectedPlayerIds = [...(input.preferences?.protectedPlayerIds ?? [])];
   const noted = (input.preferences?.declinedTrades?.length ?? 0) + (input.preferences?.pendingTrades?.length ?? 0);
-  const raw = proposeTrades(input.ruleset, mine, others, { protectedIds: protectedPlayerIds, weeksEquivalent: ctx.weeksEquivalent, limit: opts.limit === undefined ? undefined : opts.limit + noted, ...marketOpts(ctx) });
+  const raw = proposeTrades(input.ruleset, mine, others, { ...gradeOpts(input, ctx), protectedIds: protectedPlayerIds, limit: opts.limit === undefined ? undefined : opts.limit + noted, ...marketOpts(ctx) });
   const filtered = withoutNoted(input, ctx, raw);
   const ideas = opts.limit === undefined ? filtered.ideas : filtered.ideas.slice(0, opts.limit);
   const snapshot: TradeIdeasSnapshot = {
     leagueId: input.leagueId, periodKey: `${input.period.season}-w${String(input.period.week).padStart(2, "0")}`,
     generatedAt: (opts.now ?? new Date()).toISOString(), myTeam: input.myTeam, weeks: ctx.weeks, weights: ctx.weights, weeksEquivalent: ctx.weeksEquivalent, ideas,
-    teams: Object.fromEntries([...ctx.players].map(([t, ps]) => [String(t), ps])), protectedPlayerIds, ruleset: input.ruleset, notes: [...ctx.notes, ...filtered.notes],
+    teams: Object.fromEntries([...ctx.players].map(([t, ps]) => [String(t), ps])), protectedPlayerIds, ruleset: input.ruleset, valuation: ctx.valuation, notes: [...ctx.notes, ...filtered.notes],
   };
   if (ctx.market) snapshot.market = marketBlock(ctx.market);
   return snapshot;

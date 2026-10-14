@@ -15,7 +15,7 @@ import { type FantasyPosition, PlayerIndex, normalizeName } from "@fa/players";
 import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment } from "@fa/rules";
 import { type PlayoffOdds, describePlayoffs, playoffHorizon, playoffOdds, playoffWeights } from "./playoffs";
 import { type StashIdea, type ValuablePlayer, type ValuedRosterPlayer, playoffStashes, valuablePlayers } from "./valuable";
-import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIncoming, gradeIncomingOffers } from "./trades";
+import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIncoming, gradeIncomingOffers, simInputs, simulatedMarginals, tradeValuation } from "./trades";
 import { type SourceLog, buildSourceLog } from "./sources";
 import { type BreakoutAlert, type BreakoutsFit, describeBreakouts, planBreakouts } from "./breakouts";
 
@@ -526,12 +526,18 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   // weighted rest-of-season values (playoff weeks × my chance of playing them).
   const ros = restOfSeason(input, { playoffs });
   const playoffWeekSet = new Set(playoffs?.playoffWeeks ?? []);
-  const rosValue = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }): { value: number; playoffValue: number } => {
-    let v = ros.players.get(p.id);
+  // Every rest-of-season row read for a value, rostered or free agent, so the stash simulation finds its inputs here.
+  const rosRows = new Map<string, RestOfSeasonPlayer>(ros.players);
+  const rosPlayer = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }): RestOfSeasonPlayer | undefined => {
+    let v = rosRows.get(p.id);
     if (!v) {
-      const extra = restOfSeason(input, { playoffs, extra: [p] }).players.get(p.id);
-      v = extra;
+      v = restOfSeason(input, { playoffs, extra: [p] }).players.get(p.id);
+      if (v) rosRows.set(p.id, v);
     }
+    return v;
+  };
+  const rosValue = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }): { value: number; playoffValue: number } => {
+    const v = rosPlayer(p);
     if (!v) return { value: 0, playoffValue: 0 };
     const playoffValue = v.weekly.reduce((a, x, i) => a + (playoffWeekSet.has(ros.weeks[i]!) ? x : 0), 0);
     return { value: v.total, playoffValue };
@@ -555,8 +561,12 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     const hit = typeof drop === "string" ? valuable.find((v) => v.id === drop) : undefined;
     if (hit) i.approval = `drops a valuable player: ${hit.name}, ${hit.reason}`;
   }
+  // Stashes (v1.3) read each player's marginal value to my roster under the availability simulation
+  // (docs/MODEL.md → A-ii follow-up): the candidates are screened on the per-player sum first (the
+  // best thirty worth at least half the margin over my weakest droppable), then simulated. The
+  // valuable-player guardrail above stays on the per-player sum (Kyle's decision).
   const stashes = playoffs && playoffs.mine.playoff >= 0.25
-    ? playoffStashes(myValued, freeAgents, valuableIds, { margin: input.preferences?.stashMargin, hiddenPositions: input.preferences?.hiddenPickupPositions })
+    ? playoffStashes(...simulatedForStashes(input, ros, rosRows, playoffWeekSet, myValued, freeAgents, valuableIds, mine), valuableIds, { margin: input.preferences?.stashMargin, hiddenPositions: input.preferences?.hiddenPickupPositions })
     : [];
   for (const st of stashes) {
     if (intents.some((i) => (i.payload as { add?: unknown }).add === st.add.id)) continue;
@@ -670,6 +680,35 @@ export function describePlan(plan: Plan): string {
   for (const n of plan.notes) lines.push(`Note: ${n}`);
   return lines.join("\n");
 }
+/**
+ * My roster and the screened free agents revalued by their simulated marginal value (total and in the
+ * playoff weeks), in the shape `playoffStashes` reads. Players the simulation cannot value (no
+ * rest-of-season row) keep their per-player sum.
+ */
+function simulatedForStashes(input: PlanInput, ros: RestOfSeason, rosRows: ReadonlyMap<string, RestOfSeasonPlayer>, playoffWeekSet: ReadonlySet<number>, myValued: readonly ValuedRosterPlayer[], freeAgents: readonly ValuedRosterPlayer[], valuableIds: ReadonlySet<string>, mine: readonly ImportedPlayer[]): [ValuedRosterPlayer[], ValuedRosterPlayer[]] {
+  const v = tradeValuation(input, ros.weeks[0] ?? input.period.week ?? 0);
+  if (v.kind !== "simulated" || v.draws <= 0) return [[...myValued], [...freeAgents]];
+  const hidden = new Set(input.preferences?.hiddenPickupPositions ?? []);
+  const margin = input.preferences?.stashMargin ?? 8;
+  const droppable = myValued.filter((p) => !p.starter && !p.protected && !valuableIds.has(p.id) && !hidden.has(p.position) && p.position !== "K" && p.position !== "DEF");
+  const floor = droppable.length ? Math.min(...droppable.map((p) => p.value)) + margin / 2 : Number.POSITIVE_INFINITY;
+  const screened = freeAgents.filter((fa) => !hidden.has(fa.position) && fa.position !== "K" && fa.position !== "DEF" && fa.value >= floor).sort((a, b) => b.value - a.value).slice(0, 30);
+  const byId = new Map(mine.map((p) => [p.id, p]));
+  const simOf = (p: { id: string }) => {
+    const r = rosRows.get(p.id);
+    return r ? simInputs(r) : undefined;
+  };
+  const rostered = myValued.flatMap((p) => { const sim = simOf(p); const ip = byId.get(p.id); return sim && ip ? [{ id: p.id, positions: ip.positions, status: ip.status, sim }] : []; });
+  const candidates = screened.flatMap((p) => { const sim = simOf(p); return sim ? [{ id: p.id, positions: [p.position], sim }] : []; });
+  const marginals = simulatedMarginals(input.ruleset, ros.weeks, ros.weights, rostered, candidates, v);
+  const revalue = (p: ValuedRosterPlayer): ValuedRosterPlayer => {
+    const m = marginals.get(p.id);
+    if (!m) return p;
+    return { ...p, value: m.total, playoffValue: m.perWeek.reduce((a, x, i) => a + (playoffWeekSet.has(ros.weeks[i]!) ? x : 0), 0) };
+  };
+  return [myValued.map(revalue), screened.map(revalue)];
+}
+
 export * from "./record";
 export * from "./grade";
 export * from "./trades";

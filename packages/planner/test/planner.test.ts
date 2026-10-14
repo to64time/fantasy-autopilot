@@ -5,7 +5,8 @@ import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
 import type { TradeIdea } from "@fa/decisions";
-import { describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, localInstant, makeForecaster, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, type LiveFit } from "../src/index";
+import { SIMULATED_DRAWS, describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, localInstant, makeForecaster, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, valuationOptions, type LiveFit } from "../src/index";
+import { gradeTrade } from "@fa/decisions";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -203,6 +204,32 @@ describe("trades", () => {
     expect(snap.ideas.length).toBeLessThanOrEqual(3);
     expect(snap.ideas.every((i) => i.offer.give[0] !== "qb1")).toBe(true);
     expect(describeIdeas(snap)).toMatch(snap.ideas.length ? /^Trade ideas \(weeks 6-14\):\n  team 4:/ : /none clear the bar/);
+  });
+  it("v1.3: values by the seeded availability simulation, reproducibly, and the snapshot grades an offer exactly as the live path did", () => {
+    const ctx = tradeContext({ ...base, now });
+    expect(ctx.valuation).toEqual({ kind: "simulated", draws: SIMULATED_DRAWS, seedKey: `hypeseason|2026|6|${base.fit.version}`, firstWeek: 6 });
+    expect(ctx.notes.some((n) => /availability draws per week \(common random numbers, seed hypeseason\|2026\|6\|/.test(n))).toBe(true);
+    expect(tradeContext({ ...base, now }, { valuation: "expected" }).valuation).toMatchObject({ kind: "expected", draws: 0 });
+    const offer = { team: 4, give: ["wr2"], get: ["owr1"] };
+    const a = gradeOffer({ ...base, now }, offer), b = gradeOffer({ ...base, now }, offer);
+    expect(a.grade).toEqual(b.grade);
+    // The simulation and the expectation agree on the sign of a clear upgrade but not on the number.
+    const e = gradeOffer({ ...base, now }, offer, { valuation: "expected" });
+    expect(e.grade.mine.delta).toBeGreaterThan(0);
+    expect(a.grade.mine.delta).toBeGreaterThan(0);
+    expect(a.grade.mine.before).not.toBeCloseTo(e.grade.mine.before, 6);
+    // What the Trades page does: grade from the stored teams, weights and valuation with no live data.
+    const snap = tradeIdeasSnapshot({ ...base, now }, { now, limit: 3 });
+    expect(snap.valuation).toEqual(ctx.valuation);
+    expect(snap.teams["6"]!.every((p) => p.sim && p.sim.pPlay.length === 9)).toBe(true);
+    const fromSnapshot = gradeTrade(snap.ruleset, snap.teams["6"]!, snap.teams["4"]!, { give: offer.give, get: offer.get }, { protectedIds: snap.protectedPlayerIds, weeksEquivalent: snap.weeksEquivalent, ...valuationOptions(snap.valuation, snap.weights) });
+    expect(fromSnapshot).toEqual(a.grade);
+    // Every idea the snapshot lists was graded under the same valuation: re-grading one reproduces its numbers.
+    for (const idea of snap.ideas) {
+      const again = gradeTrade(snap.ruleset, snap.teams["6"]!, snap.teams[String(idea.team)]!, idea.offer, { protectedIds: snap.protectedPlayerIds, weeksEquivalent: snap.weeksEquivalent, ...valuationOptions(snap.valuation, snap.weights) });
+      expect(again.mine.delta).toBeCloseTo(idea.grade.mine.delta, 9);
+      expect(again.theirs.delta).toBeCloseTo(idea.grade.theirs.delta, 9);
+    }
   });
   it("lists one-for-one ideas against every other roster that clear the bar for me and do not hurt them", () => {
     const r = tradeIdeas({ ...base, now }, { limit: 5 });

@@ -1064,6 +1064,20 @@ the pooled-|bias| clause and nothing was changed until Kyle chose the re-registr
 in the live forecast (A-ii's V1 step failed), and the depth value under the shipped simulation is two thirds of what
 rosters realize (S4), which is where the next gain lies.
 
+#### Wired live as decision-layer v1.3 (Oct 14, 2026)
+`tradeContext` (and so `gradeOffer`, `tradeIdeas`, `tradeIdeasSnapshot`, `gradeIncomingOffers`, the Tuesday snapshot
+and the Vercel Trades page) values every roster by `seasonValue(..., { valuation: "simulated", draws: 200 })` with
+the seed `${leagueId}|${season}|${week}|${fit.version}` and `firstWeek` = the current week, the playoff weights
+applied inside the draws, one uniform cache per context (a player's draws are identical on every roster of a grade);
+`proposeTrades` screens on the expectation and simulates the top 50 as the study did. The snapshot carries every
+player's `sim` inputs, the weights and a `valuation` block, and the site grades from them with the same call (test:
+the snapshot's grade equals the live grade to the last digit). The playoff stashes value a player by his simulated
+marginal value to my roster (what the roster loses without him, gains with him), candidates screened on the
+per-player sum first (the best thirty worth at least half the stash margin over my weakest droppable). Unchanged:
+the forecast, this week's lineup, `playoffOdds`, the valuable-player guardrail (per-player sum) and the verdict band.
+`valuation: "expected"` on the trade options is the v1.2 path, kept for comparisons; no handcuff share is applied
+(V3 failed its step).
+
 #### Owner injury overrides (built Oct 14, 2026)
 Kyle's answer to the last question above: yes, a hand-kept timeline beats the fitted average when a return date is
 public, so the planner accepts a per-player override (`leagues/leagues.json` → `preferences.injuryOverrides`:
