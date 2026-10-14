@@ -185,8 +185,9 @@ function names(ids: readonly string[], roster: readonly TradePlayer[] | undefine
   return ids.map((id) => roster?.find((p) => p.id === id)?.name ?? id);
 }
 
-export function gradeOffer(input: PlanInput, offer: OfferInput, opts: TradeValueOptions = {}): GradedOffer {
-  const ctx = tradeContext(input, opts);
+export function gradeOffer(input: PlanInput, offer: OfferInput, opts: TradeValueOptions = {}, shared?: TradeContext): GradedOffer {
+  // `shared`: a context built once for several offers of the same run (gradeIncomingOffers); the result is the same.
+  const ctx = shared ?? tradeContext(input, opts);
   const mine = ctx.players.get(input.myTeam) ?? [];
   const theirs = ctx.players.get(offer.team) ?? [];
   const grade = gradeTrade(input.ruleset, mine, theirs, { give: offer.give, get: offer.get } satisfies TradeOffer, gradeOpts(input, ctx));
@@ -318,6 +319,7 @@ export function gradeIncomingOffers(input: PlanInput, opts: TradeValueOptions = 
   const offers: GradedIncomingOffer[] = [];
   const intents: PlanIntent[] = [];
   const notes: string[] = [];
+  let ctx: TradeContext | undefined;
   let find: ReturnType<typeof noteFinder> | undefined;
   const nameIn = (offer: PendingOffer, id: string) => offer.names?.[id];
   for (const offer of input.tradeOffers ?? []) {
@@ -342,8 +344,9 @@ export function gradeIncomingOffers(input: PlanInput, opts: TradeValueOptions = 
       offers.push({ offer, decision: "reject", matched: { kind: "declined", note: declined }, hold: `${label}: the same offer was declined before${declined.date ? ` on ${declined.date}` : ""}` });
       continue;
     }
-    find ??= noteFinder(input, tradeContext(input, opts));
-    const graded = gradeOffer(input, { team: offer.otherTeam, give: offer.give, get: offer.get }, opts);
+    ctx ??= tradeContext(input, opts);
+    find ??= noteFinder(input, ctx);
+    const graded = gradeOffer(input, { team: offer.otherTeam, give: offer.give, get: offer.get }, opts, ctx);
     const pendingNote = find(trade);
     const matched = pendingNote ? { kind: pendingNote.kind, note: pendingNote.note } : undefined;
     const g = graded.grade;
