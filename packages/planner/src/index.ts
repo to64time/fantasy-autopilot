@@ -127,6 +127,12 @@ export interface PlayerForecast {
   kickoff?: Date;
   locked: boolean;
   pPlay: number;
+  /**
+   * P(play) for the availability simulation (decision layer v1.4, docs/MODEL.md → A → "Depth study"): for an
+   * untagged, non-IR player in a later week the healthy-player hazard when the fit carries one, else `pPlay`. The
+   * expectation (`expected`, lineups, playoff odds, the guardrail) never reads it.
+   */
+  pPlaySim: number;
   meanIfPlays: number;
   sdIfPlays: number;
   expected: number;
@@ -283,22 +289,31 @@ export function makeForecaster(input: PlanInput): Forecaster {
     const usage = usageProjection(p.position, past, fit.priors[p.position], DEFAULT_USAGE);
     const healthy = p.position === "DEF" ? 1 : playProbability(fit.playRates, p.position, ecr?.ecr, "");
     let pPlay = onBye ? 0 : p.position === "DEF" ? 1 : playProbability(fit.playRates, p.position, ecr?.ecr, status);
+    let pPlaySim: number | undefined;
     if (!onBye && w > week && p.position !== "DEF" && fit.persistence) {
       const yahooStatus = (p.status ?? "").trim();
       const onIr = IR_STATUS.test(yahooStatus);
       const missed = onIr && team
         ? consecutiveMissed(week - 1, (v) => input.teamGames.has(`${season}|${v}|${team}`), new Map((byPlayerThis.get(p.id) ?? []).map((f) => [f.week, f.played])))
         : 0;
-      let ahead = playProbabilityAhead(fit.persistence, reported, w - week, { onIr, missed, designated: IR_DESIGNATED.test(yahooStatus) });
-      // No tag and not on reserve: the healthy-player hazard when the fit carries one (A-i), else the flat rate.
-      if (ahead === undefined && reported === "" && !onIr && hazard) ahead = hazardAhead(hazard, p.position, w - week);
+      const ahead = playProbabilityAhead(fit.persistence, reported, w - week, { onIr, missed, designated: IR_DESIGNATED.test(yahooStatus) });
       // The curves are the startable tier's; a deeper-ranked player keeps his tier's healthy-scratch risk on top.
       if (ahead !== undefined) pPlay = ahead * (healthy / fit.playRates.start[""]);
+      // No tag and not on reserve: the expectation keeps the flat healthy rate (v1.2); the simulation's P(play) takes
+      // the healthy-player hazard when the fit carries one (A-i inside the simulation only, v1.4; as an expectation
+      // it failed A-ii).
+      else if (reported === "" && !onIr && hazard) {
+        const h = hazardAhead(hazard, p.position, w - week);
+        if (h !== undefined) pPlaySim = h * (healthy / fit.playRates.start[""]);
+      }
     }
     // An owner override replaces all of the above for its player (this week included); the tier scale is applied
     // as for the fitted curves and the result never exceeds the healthy rate; a bye still zeroes the week.
     const override = p.position === "DEF" ? undefined : overrides.get(p.id);
-    if (override && !onBye) pPlay = Math.min(healthy, overridePlayAhead(override, w) * (healthy / fit.playRates.start[""]));
+    if (override && !onBye) {
+      pPlay = Math.min(healthy, overridePlayAhead(override, w) * (healthy / fit.playRates.start[""]));
+      pPlaySim = undefined;
+    }
     const fc = forecastPlayer(ruleset, fit, {
       position: p.position,
       rank: ecr?.ecr,
@@ -316,7 +331,7 @@ export function makeForecaster(input: PlanInput): Forecaster {
     return {
       id: p.id, name: p.name, position: p.position, team, rank: ecr?.ecr, status, onBye, kickoff,
       locked: !!kickoff && kickoff.getTime() <= now.getTime(),
-      pPlay, meanIfPlays: onBye ? 0 : meanIfPlays, sdIfPlays: onBye ? 0 : fc.sdIfPlays, expected: onBye ? 0 : meanIfPlays * pPlay, baseMean: meanIfPlays,
+      pPlay, pPlaySim: pPlaySim ?? pPlay, meanIfPlays: onBye ? 0 : meanIfPlays, sdIfPlays: onBye ? 0 : fc.sdIfPlays, expected: onBye ? 0 : meanIfPlays * pPlay, baseMean: meanIfPlays,
       parts: fc.parts, ecrProjected: ecr?.projectedPoints, ...(prior ? { priorRank: { ecr: prior.ecr, scrapeDate: prior.scrapeDate } } : {}),
       ...(override ? { override: { outThrough: override.outThrough, pReturn: override.pReturn } } : {}),
     };
@@ -352,6 +367,9 @@ export interface RestOfSeasonPlayer {
   availability: number;
   meanIfPlays: number[];
   pPlay: number[];
+  /** P(play) per week for the availability simulation (v1.4: the hazard for the untagged in later weeks); absent = `pPlay`. */
+  simPPlay?: number[];
+  /** The lead back's inputs are the simulation's (`pPlay` here is his `pPlaySim`). */
   lead?: { id: string; meanIfPlays: number[]; pPlay: number[] };
 }
 
@@ -403,7 +421,7 @@ export function restOfSeason(input: PlanInput, opts: RestOfSeasonOptions = {}): 
     const thisWeek = fc.forecastFor(lead, first);
     if (thisWeek.status !== "" && thisWeek.status !== "Q") return undefined;
     const fcs = weeks.map((w) => fc.forecastFor(lead, w));
-    return { id: best.id, meanIfPlays: fcs.map((f) => f.meanIfPlays), pPlay: fcs.map((f) => f.pPlay) };
+    return { id: best.id, meanIfPlays: fcs.map((f) => f.meanIfPlays), pPlay: fcs.map((f) => f.pPlaySim) };
   };
   const value = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }) => {
     if (players.has(p.id)) return;
@@ -412,7 +430,7 @@ export function restOfSeason(input: PlanInput, opts: RestOfSeasonOptions = {}): 
     const total = weekly.reduce((a, b) => a + b, 0);
     const healthy = fcs.reduce((h, f, i) => h + (f.onBye ? 0 : f.meanIfPlays * weights[i]!), 0);
     const lead = leadOf(p);
-    players.set(p.id, { name: p.name, position: p.position, weekly, total, availability: healthy > 0 ? Math.max(0, Math.min(1, total / healthy)) : 1, meanIfPlays: fcs.map((f) => f.meanIfPlays), pPlay: fcs.map((f) => f.pPlay), ...(lead ? { lead } : {}) });
+    players.set(p.id, { name: p.name, position: p.position, weekly, total, availability: healthy > 0 ? Math.max(0, Math.min(1, total / healthy)) : 1, meanIfPlays: fcs.map((f) => f.meanIfPlays), pPlay: fcs.map((f) => f.pPlay), simPPlay: fcs.map((f) => f.pPlaySim), ...(lead ? { lead } : {}) });
   };
   for (const roster of input.rosters.values()) for (const p of roster) value(p);
   for (const p of opts.extra ?? []) value(p);

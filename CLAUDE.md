@@ -77,16 +77,20 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   groups (`injuryGroup`, `byInjury`) and expected-usage facts (`expectedUsageFacts`, ffopportunity) were tested and did
   not ship, MODEL.md has the numbers). Studied Oct 13 from Kyle's ATMFL model (`docs/ATMFL-MODEL-REVIEW.md`, MODEL.md →
   "Taking ATMFL's ideas further"): the healthy-player hazard (`hazard.ts`: P(play k ahead | untagged startable), passed
-  its Brier gate, in `persistence.hazard` only when fit with `pnpm model:fit --hazard`), the RB handcuff share
-  (`handcuff.ts`), the in-season level term (`level.ts`, failed its gate, inert hook `Fitted.level`); the live fixture
-  carries none of them. `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
+  its Brier gate; **in the live fixture since decision layer v1.4** (Oct 14, `pnpm model:fit --hazard-only` fits it on
+  2020-2025 without touching a forecast number) and read by the planner into `PlayerForecast.pPlaySim` /
+  `RestOfSeasonPlayer.simPPlay` only: the availability simulation's P(play), never the expectation, the lineup, playoff
+  odds or the guardrail, MODEL.md → A → "Depth study"), the RB handcuff share (`handcuff.ts`, in the fixture, applied at
+  share 0), the in-season level term (`level.ts`, failed its gate, inert hook `Fitted.level`). `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
   streaming, late-scratch swaps, trade grading (`gradeTrade`: each side's best-lineup value over the remaining weeks;
   verdict accept / consider / reject, clearly losing offers rejected, protected players never offered; `proposeTrades`:
   one-for-one ideas that help me and do not hurt them; with a market view, ideas the league would veto are dropped and
   the rest ordered by my gain × P(accept)), the availability-simulated roster value (`rosterValue.ts` + the exact flex
   enumerator `lineupValue.ts`: common random numbers per player-week, `seasonValue(..., { valuation: "simulated" })`;
   **decision layer v1.3**: every trade grade, proposal and stash runs on it, 200 draws, seed
-  `${leagueId}|${season}|${week}|${fit.version}`, MODEL.md → A-ii follow-up; `valuation: "expected"` is the v1.2 path), market value (`market.ts`: Yahoo's ranks within position on our
+  `${leagueId}|${season}|${week}|${fit.version}`, MODEL.md → A-ii follow-up; **v1.4**: its P(play) for untagged players
+  in later weeks is the healthy-player hazard, MODEL.md → A → "Depth study" and its follow-up; `valuation: "expected"`
+  is the v1.2 path), market value (`market.ts`: Yahoo's ranks within position on our
   value-over-replacement curve, `pAccept` prior, buy-low / sell-high / veto tags; params `fixtures/models/market-v1.json`).
 - `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline (`--models espn --train 2021
   --test 2025` the ESPN second-source study, `docs/ATMFL-MODEL-REVIEW.md` the comparison with Kyle's ATMFL model); `pnpm backtest:injuries`
@@ -94,7 +98,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   season; `--train`, `--test`, `--tier deep`), `pnpm backtest:availability` the healthy hazard + handcuff study,
   `pnpm backtest --models level` the level-term study, `pnpm backtest:breakouts` the alert-rule study,
   `pnpm backtest:roster` the roster-value ladder (V0 → V1 hazard → V2 simulation → V3 handcuff, A0 ATMFL replica, on
-  synthetic leagues dealt at origin weeks, scored against the lineup the weekly rule would have set). Raw inputs in `data/raw/`: nflverse `games.csv`,
+  synthetic leagues dealt at origin weeks, scored against the lineup the weekly rule would have set; `--v2 shipped
+  --against V2 --candidates V2h,V2hn,V2l --bias-rule none` the depth study), `pnpm backtest:roster:merge` (per-season runs
+  into one report), `pnpm backtest:roster:rescore` (matched-rate payoff, realized gain by predicted-delta bucket, from the
+  `-samples.json`). Raw inputs in `data/raw/`: nflverse `games.csv`,
   `stats_player_week_<season>.csv`, `stats_team_week_<season>.csv`, `injuries_<season>.csv`, `roster_weekly_<season>.csv`
   (GitHub release assets `.../nflverse-data/releases/download/<kind>/<file>`, reachable from the cloud; seasons 2021-2025),
   ffopportunity `ep_weekly_<season>.csv` (`.../ffverse/ffopportunity/releases/download/latest-data/`, optional: the expected-usage

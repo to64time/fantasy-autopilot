@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { requireRuleset } from "@fa/rules";
 import { expectedUsageFacts } from "../src/facts";
 import { DEFAULT_PARAMS, type Fitted, forecastPlayer } from "../src/forecast";
-import { HAZARD_HORIZON, defaultHealthyHazard, fitHealthyHazard, hazardPlayAhead, monotoneNonIncreasing } from "../src/hazard";
+import { HAZARD_HORIZON, type HealthyHazard, defaultHealthyHazard, fitHealthyHazard, hazardPlayAhead, monotoneNonIncreasing } from "../src/hazard";
 import { type HandcuffPair, eligiblePair, fitHandcuff, pairShare } from "../src/handcuff";
 import { IR_MINIMUM_WEEKS, PERSISTENCE_HORIZON, consecutiveMissed, defaultIrReturn, defaultPersistence, fitIrReturn, fitPersistence, injuryGroup, irMissedBucket, irPlayProbabilityAhead, playProbabilityAhead, seasonBucket } from "../src/persistence";
 import {
@@ -326,7 +326,7 @@ describe("expected-usage facts (studied, not shipped)", () => {
 });
 
 
-describe("healthy-player hazard (study A-i, not wired into the planner)", () => {
+describe("healthy-player hazard (study A-i; in the simulation's P(play) since decision layer v1.4)", () => {
   it("writes the prior as stated: P(unavailable) 0.06 at k=1 rising to 0.22 at k=14, K 0.03 flat, DEF 1", () => {
     const h = defaultHealthyHazard();
     expect(h.horizon).toBe(HAZARD_HORIZON);
@@ -383,10 +383,20 @@ describe("healthy-player hazard (study A-i, not wired into the planner)", () => 
     expect(hazardPlayAhead(h, "K", 14)).toBeCloseTo(0.97, 12);
     expect(hazardPlayAhead(h, "DEF", 7)).toBe(1);
   });
-  it("is absent from the shipped fit and from a default persistence fit", () => {
-    const live = JSON.parse(readFileSync(new URL("../../../fixtures/models/nfl-v1.json", import.meta.url), "utf8")) as { persistence: { hazard?: unknown }; handcuff?: unknown };
-    expect(live.persistence.hazard).toBeUndefined();
-    expect(live.handcuff).toBeUndefined();
+  it("is in the shipped fit (v1.4: fitted 2020-2025, non-increasing, DEF 1) with the handcuff share beside it; a default persistence fit has none", () => {
+    const live = JSON.parse(readFileSync(new URL("../../../fixtures/models/nfl-v1.json", import.meta.url), "utf8")) as { persistence: { hazard?: HealthyHazard }; handcuff?: { RB?: { share: number } } };
+    const h = live.persistence.hazard!;
+    expect(h.fitSeasons).toEqual([2020, 2021, 2022, 2023, 2024, 2025]);
+    for (const pos of ["QB", "RB", "WR", "TE", "K"] as const) {
+      const c = h.byPosition[pos];
+      expect(c).toHaveLength(h.horizon);
+      expect(c[0]).toBeGreaterThan(0.85);
+      expect(c[0]).toBeLessThan(0.993);
+      for (let i = 1; i < c.length; i++) expect(c[i]).toBeLessThanOrEqual(c[i - 1]! + 1e-12);
+    }
+    expect(h.byPosition.DEF.every((x) => x === 1)).toBe(true);
+    expect(live.handcuff!.RB!.share).toBeGreaterThan(0.15);
+    expect(live.handcuff!.RB!.share).toBeLessThan(0.45);
     expect(fitPersistence([]).hazard).toBeUndefined();
   });
 });

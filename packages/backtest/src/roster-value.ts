@@ -417,8 +417,14 @@ export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit,
   tables.set("V0", rosV0.players);
   let hazardTable: ValueTable | undefined;
   if (hazard) {
+    // The live planner (v1.4) keeps the hazard out of the expectation and puts it in `simPPlay`; the study's V1 is
+    // the hazard *as* the expectation, so the table is rebuilt with pPlay = simPPlay and weekly = mean × pPlay.
     const inputV1 = planInputAt(data, season, W0, fit, asRosters(poolRoster));
-    hazardTable = restOfSeason(inputV1).players;
+    hazardTable = new Map([...restOfSeason(inputV1).players].map(([id, v]) => {
+      const pPlay = v.simPPlay ?? v.pPlay;
+      const weekly = v.meanIfPlays.map((m, i) => m * pPlay[i]!);
+      return [id, { ...v, pPlay, simPPlay: pPlay, weekly, total: weekly.reduce((a, b) => a + b, 0) }];
+    }));
   } else if (wants.has("V1") || wants.has("V3")) {
     notes.push("V1 and V3 skipped: the fit carries no persistence.hazard block (run the A-i study and pnpm model:fit first).");
     wants.delete("V1");

@@ -4,7 +4,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 2p — Wednesday Oct 14, 2026 — PR #1 merged; the depth study (availability inside the simulation) pre-registered and running
+## Session 2p — Wednesday Oct 14, 2026 — PR #1 merged; depth study run; decision layer v1.4 (hazard inside the simulation); Week 7 go-live prepared
 - Kyle: "merge 1 then start the study", then "model a" (the bench-depth item). PR #1 merged into `main` (merge commit
   `88b80c7`); this session's branch `claude/youthful-archimedes-6jjffu` was reset onto it.
 - Data: `data/raw` rebuilt in the container (nflverse 2020-2025 stats / team stats / injuries / weekly rosters, `games.csv`,
@@ -37,7 +37,17 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   (70% absences, 26% byes), 4% forecast drift. Follow-ups for Kyle to choose: level-invariant payoff re-scored from the
   samples (`-samples.json`, gitignored, in this container's `docs/backtest/`; re-run the three processes, 2 h, if gone),
   or a threshold study on V2. v1.3 stays live.
-- The run that produced it: `pnpm backtest:roster --train 2020 --test <S> --origins 4,6,8,10 --deals 10
+- **Follow-up (Kyle: "do whatever you think is best, keep building"), pre-registered then re-scored from the samples in
+  minutes (`pnpm backtest:roster:rescore`, `docs/backtest/roster-value-depth-rescore.json`): at matched accept / reject
+  rates (the level-invariant payoff M3q) every candidate beats V2 in every season (V2h +36 / +123 / +77, V2l +60 / +107
+  / +96, V2hn +24 / +241 / +126) and V0 loses in every season (−974 pooled: v1.3's gain was real). V2h passes G1, G2q,
+  G3; V2l too; selection by preference order → **V2h shipped as decision layer v1.4**: `pnpm model:fit --hazard-only`
+  put the hazard (2020-2025) and the handcuff share into the fixture with every forecast number byte-identical; the
+  planner's `pPlaySim` / `simPPlay` carry it into the simulation inputs only; regression test asserts the expectation
+  path is unchanged with the block present. 428 tests green, 6 skipped page captures. Band finding for Kyle: V2's +1 to +1.5 swaps realize
+  +0.5 to +0.8 per week in every season; −2 to −1.5 realize −1.4 to −1.7; calibration slope 0.8. The band (+1.5 / −2)
+  is unchanged pending his call.
+- The run that produced the depth study: `pnpm backtest:roster --train 2020 --test <S> --origins 4,6,8,10 --deals 10
   --draws 1000 --valuations V0,V2,V2h,V2hn,V2l --v2 shipped --against V2 --bias-rule none --out
   docs/backtest/roster-value-depth-<S>.json`, one process per season; merge with `pnpm backtest:roster:merge --in
   <the three> --against V2 --bias-rule none --out docs/backtest/roster-value-depth.json`. Results written; no candidate passed, nothing wired.

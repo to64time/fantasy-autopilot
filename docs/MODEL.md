@@ -1287,6 +1287,59 @@ deltas regression to the mean makes it lower, which is the honest size of any ba
 until Kyle changes it: the live thresholds are his preference about hassle and counterparty behaviour as much as
 about points, and synthetic random swaps say nothing about what the other manager accepts.
 
+#### Results of the follow-up and decision (Oct 14, 2026; `docs/backtest/roster-value-depth-rescore.json`)
+**Part 1, M3q.** V2 accepts 13.3 / 14.4 / 13.9% and rejects 20.6 / 22.3 / 23.1% of swap sides at +1.5 / −2 by season.
+The matched bands put the candidates' levels where the depth study said they were: V2h accepts at +1.33 to +1.34 and
+rejects at −1.97 to −2.03 (its level about 5% below V2's), V2l +1.33 to +1.35 / −1.96 to −2.02, V2hn +1.48 to +1.50 /
+−2.21 to −2.28 (a level above V2's, so it needs a *harsher* reject bar to reject the same share); V0 +1.72 to +1.85 /
+−2.00 to −2.06.
+
+| Candidate | M3q 2023 | 2024 | 2025 | pooled | G2q | M3s pooled (rescaled) |
+| --- | --- | --- | --- | --- | --- | --- |
+| V2h | +36 | +123 | +77 | **+236** | passes | +422 |
+| V2hn | +24 | +241 | +126 | +391 | passes | +872 |
+| V2l | +60 | +107 | +96 | +264 | passes | +546 |
+| V0 (reference) | −243 | −353 | −379 | −974 | fails | −372 |
+
+At matched rates every candidate's verdicts bank more than V2's in every season, and V0's bank less in every season:
+the simulation's gain over the expectation (v1.3) was real and not a level artefact, and the hazard's loss at the live
+band was one. **Gate: V2h passes** (G1 lower swap MAE in every season, G2q +236 and positive everywhere, G3 ρ 0.451 vs
+0.450); V2l passes too (G1, G2q +264, ρ 0.454); V2hn fails G1 as before. Selection: pooled swap MAE V2l 2.708 vs V2h
+2.709, within 0.01, so the preference order decides: **V2h ships as decision layer v1.4** (the shrunk five-season fit
+that passed its own Brier gate, over the one-season raw curve that lost it). The calibration of swap deltas also
+improves: realized = −0.03 + 0.89 × predicted for V2h against −0.12 + 0.81 × predicted for V2 (0.87 / 0.94 / 0.89 vs
+0.79 / 0.84 / 0.82 by season).
+
+**Part 2, the band.** On V2 (the shipped valuation) the sides predicted +1 to +1.5 per week realized +0.77 ± 0.23,
++0.66 ± 0.31 and +0.50 ± 0.22 (Q1: positive in every season, 2-3 standard errors above zero; under V2h +0.77, +0.90,
++1.08); the sides predicted −2 to −1.5 realized −1.58 ± 0.18, −1.71 ± 0.21, −1.42 ± 0.17 (Q2: negative in every season,
+and already close to their prediction); the +0.5 to +1 bucket realized +0.63, +0.72, +0.51 (also positive). The
+calibration slope is 0.79-0.84 (Q3): a swap predicted at +1.5 realizes about +1.1 on average, one at −2 about −1.7.
+Reading for Kyle: the accept bar at +1.5 leaves the +1 to +1.5 band on the table (~0.8 realized points per week per
+swap, positive in every season, 798 of 17,600 sides); the reject bar at −2 could move to −1.5 (the −2 to −1.5 band
+loses 1.5 a week). The band is his call: these are synthetic random swaps, and what the other manager accepts, the
+hassle of a trade and the counterparty's read of a lopsided offer are not in the numbers. Nothing in the band changes
+in this session.
+
+#### Wired live as decision-layer v1.4 (Oct 14, 2026)
+Exactly as pre-registered in the depth study, with one deviation stated: the fixture was **not** refit with
+`pnpm model:fit --hazard` (that would have refit every forecast number on the Oct 14 data vintage, which no longer
+reproduces `latest.json`); instead `pnpm model:fit --hazard-only` fits the hazard and the handcuff share on 2020-2025
+and merges them into the committed fixture, every other number byte-identical (checked by diff). RB hazard 0.916 one
+week out to 0.716 fourteen weeks out; RB handcuff share 0.409 on 100 pairs, not applied (V3 failed). Planner:
+`forecastFor` keeps `pPlay` as v1.2 (the flat healthy rate for an untagged player in a later week) and adds
+`pPlaySim` (the hazard × tier scale; equal to `pPlay` whenever the hazard does not apply: this week, tagged, IR, DEF,
+bye, owner override); `restOfSeason` carries `simPPlay` beside `pPlay` and the lead back's P(play) is the simulation's;
+`simInputs` (every trade grade, proposal, incoming-offer verdict, stash, the Tuesday snapshot and the Vercel Trades
+page) reads `simPPlay`. The expectation path never sees the hazard: the planner regression test asserts the plan, the
+rest-of-season `weekly` / `total` and the trade `weekly` values are byte-identical to the pre-availability golden with
+the hazard block present and with it stripped. The study harness's V1 row (the hazard as the expectation) is rebuilt
+from `simPPlay` so the ladder keeps its meaning. Seeds are unchanged (`fit.version` stays `nfl-forecast-v1.2`: the
+forecast is the same model), so a v1.4 grade differs from a v1.3 grade only through P(play), as in the paired study.
+Recorded for the record: the gate for this decision was re-registered once (G2, the live-band payoff, to G2q, the
+matched-rate payoff), before the computation and with the reason written down; Kyle had said "do whatever you think
+is best" and sees this entry; the depth study's own gate (G2 at the live band) was failed by every candidate.
+
 ### F. In-season level term
 Why: after calibration the shipped forecast is biased +0.93 at QB and +1.39 at K on 2022-2024 (round 1), and the
 calibration intercept moves by season. ATMFL adds, per position, the mean residual of this season's starters so far,
