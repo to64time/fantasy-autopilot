@@ -13,7 +13,8 @@ import { type BlockResult, CANDIDATES, VALUATIONS, type ValuationName, describeR
 const { values } = parseArgs({ options: { in: { type: "string" }, against: { type: "string", default: "V2" }, candidates: { type: "string" }, out: { type: "string", default: "docs/backtest/roster-value-depth-rescore.json" } } });
 if (!values.in) throw new Error("--in <samples.json> is required");
 const asValuations = (list: string | undefined) => list?.split(",").map((v) => v.trim()).filter((v): v is ValuationName => (VALUATIONS as readonly string[]).includes(v));
-const blocks = JSON.parse(readFileSync(values.in, "utf8")) as BlockResult[];
+// One samples file, or several (per-season runs) joined with commas.
+const blocks = values.in.split(",").flatMap((f) => JSON.parse(readFileSync(f.trim(), "utf8")) as BlockResult[]);
 const against = asValuations(values.against)?.[0] ?? "V2";
 const candidates = asValuations(values.candidates) ?? [...CANDIDATES, "V0"];
 const report = rescore(blocks, against, candidates);

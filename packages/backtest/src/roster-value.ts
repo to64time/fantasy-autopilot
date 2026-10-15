@@ -35,7 +35,7 @@ export const LAST_WEEK = 14;
 export const TEAMS = 12;
 /** Roster shape per team: 15 players. */
 export const ROSTER_SHAPE: Record<FantasyPosition, number> = { QB: 2, RB: 4, WR: 5, TE: 2, K: 1, DEF: 1 };
-export const VALUATIONS = ["V0", "V1", "V2", "V3", "A0", "V2h", "V2hn", "V2l", "V2hM4", "V2hR1", "V2hR1o"] as const;
+export const VALUATIONS = ["V0", "V1", "V2", "V3", "A0", "V2h", "V2hn", "V2l", "V2hMED", "V2hR1", "V2hR1o"] as const;
 export type ValuationName = (typeof VALUATIONS)[number];
 /** The ladder the gate walks, step by step. */
 export const LADDER: ValuationName[] = ["V0", "V1", "V2", "V3"];
@@ -50,8 +50,8 @@ export const CANDIDATES: ValuationName[] = ["V2h", "V2hn", "V2l"];
  * later weeks' mean from the median of the last 4 weekly ranks, FantasyPros' rest-of-season rank, or that rank's order
  * on the weekly scale. Judged each against V2h, in the selection rule's order of preference.
  */
-export const LATER_RANK_CANDIDATES: ValuationName[] = ["V2hM4", "V2hR1o", "V2hR1"];
-const LATER_RANK_RULE: Partial<Record<ValuationName, LaterRankRule>> = { V2hM4: "median4", V2hR1: "ros", V2hR1o: "ros-order" };
+export const LATER_RANK_CANDIDATES: ValuationName[] = ["V2hMED", "V2hR1o", "V2hR1"];
+const LATER_RANK_RULE: Partial<Record<ValuationName, LaterRankRule>> = { V2hMED: "median4", V2hR1: "ros", V2hR1o: "ros-order" };
 const SKILL = new Set<FantasyPosition>(["QB", "RB", "WR", "TE"]);
 /** The live verdict thresholds (gradeTrade's defaults), per week. */
 const ACCEPT_AT = 1.5;
@@ -475,7 +475,13 @@ export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit,
     const rule = LATER_RANK_RULE[name]!;
     if (rule !== "median4" && !s.ros.has(W0)) notes.push(`${season} w${W0} ${name}: no rest-of-season page; every player keeps the live rule.`);
     const input = { ...planInputAt(data, season, W0, fit, asRosters(poolRoster)), laterRank: laterRankAt(s, W0, rule) };
-    tables.set(name, hazardAsExpectation(restOfSeason(input).players));
+    const table = hazardAsExpectation(restOfSeason(input).players);
+    // Only the later weeks' mean may move: week W0 and P(play) (= simPPlay) must be V2h's, player for player.
+    for (const [id, v] of hazardTable) {
+      const c = table.get(id);
+      if (!c || c.weekly[0] !== v.weekly[0] || c.pPlay.some((x, i) => x !== v.pPlay[i])) throw new Error(`${name} ${season} w${W0}: ${id}'s week-${W0} value or P(play) differs from V2h's`);
+    }
+    tables.set(name, table);
     simOf.set(name, { valuation: "simulated", draws: opts.draws, seedKey, firstWeek: W0, cache });
   }
   if (wants.has("V2hn") && hazardTable) {
