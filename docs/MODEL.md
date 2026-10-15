@@ -2161,3 +2161,124 @@ Code before the run, none of it changing a live number:
 - the per-player harness (`pnpm backtest:later-rank`: arms, two-way intervals, the P1 clauses, R-a to R-f);
 - the candidate valuations in the roster harness, with the week-W assertion;
 - G1s in the rescore.
+
+#### Results: P1, the later-week forecast (Oct 15, 2026; `docs/backtest/later-rank.json`)
+Run: `pnpm backtest:later-rank --train 2020 --test 2021,2022,2023,2024,2025 --origins 4-13`.
+
+Data and code:
+- 68,812 played rows through week 14, from 2,420 player-seasons (183,878 rows in all). 2024 week 4 is skipped (no
+  week-3 page).
+- Four dual-listed player-seasons are excluded: 2021 Cordarrelle Patterson and Demetric Felton, and 2022 Jeff Driskel (QB
+  and TE pages) and Felton.
+- Before any result was read, a code-fidelity check against this text found three gated mismatches, all fixed to match
+  the text:
+  - MED took a rank from another position's page (2025 Zavier Scott, WR page in week 3);
+  - the lagged ROS page could list a player at another position;
+  - the selection compared a later arm only with the incumbent.
+- The first report, written before the fixes, was never read. It was replaced by this run.
+
+Pooled RMSE / bias (actual − mean) on played weeks W+1..14, then P1:
+
+| Arm | 2021 | 2022 | 2023 | 2024 | 2025 | Pooled | Bias | P1 |
+|---|---|---|---|---|---|---|---|---|
+| L0 (live) | 5.216 | 4.848 | 4.796 | 5.155 | 5.263 | 5.054 | −0.01 | — |
+| MED | 5.177 | 4.840 | 4.762 | 5.179 | 5.261 | 5.042 | +0.12 | **fail** (a, c) |
+| R1 | 5.164 | 4.830 | 4.754 | 5.159 | 5.227 | 5.024 | +0.33 | **pass** |
+| R1o | 5.185 | 4.824 | 4.750 | 5.100 | 5.216 | **5.014** | −0.05 | **pass** |
+| R1L (lagged) | 5.176 | 4.844 | 4.769 | 5.193 | 5.248 | 5.043 | +0.36 | **fail** (a) |
+| R1oL (lagged) | 5.198 | 4.832 | 4.764 | 5.128 | 5.237 | 5.031 | −0.06 | **fail** (a) |
+
+- **R1o passes every clause.**
+  - (a) pooled MSE difference −0.403 [−0.630, −0.169] (season|target-week-only interval [−0.545, −0.253]).
+  - (b) below L0 in all five seasons.
+  - (c) within-stratum Spearman 0.492 vs L0's 0.482, above L0 in every season.
+  - (d) no position worse: RB −0.68, WR −0.33, TE −0.30, QB −0.18 [−1.55, +1.27].
+  - (e) free-agent band −0.540 [−0.922, −0.176].
+  - (f) weeks 15-17 −0.663 [−0.971, −0.377].
+- **R1 passes** at −0.304 [−0.568, −0.020], with QB worse (+0.45 [−1.23, +2.31]) and runs 0.33 low.
+- **MED fails** (a) at −0.130 [−0.306, +0.050]: the season|target-week-only interval [−0.221, −0.033] would have
+  passed, the two-way one does not. It also fails (c): it orders players worse than L0 in 2024 and 2025.
+- **The lagged arms fail (a):** R1oL −0.238 [−0.484, +0.019], R1L −0.112 [−0.404, +0.199]. A ROS page from before last
+  week's games keeps most of its order advantage but not enough to clear the bound. So by the lag rule, R1 and R1o may
+  not drive the Tuesday waiver run or the Tuesday trade-ideas snapshot. MED does not ship, so those runs keep L0.
+- **Where the gain is (R-a):** of R1o's gain, 80% comes from the 18% of rows Q, D/O, reserve or bye at W (H4 holds for
+  every arm).
+
+  | Group at W | L0 RMSE / bias | R1o RMSE / bias |
+  |---|---|---|
+  | Q on the page | 5.297 / +0.44 | 5.097 / −0.09 |
+  | D/O | 5.220 / +0.93 | 4.856 / −0.52 |
+  | Reserve | 5.282 / +1.49 | 4.862 / +0.46 |
+  | Untagged | 5.039 | 5.030 |
+
+  - Untagged rows are a wash (MSE ratio 0.996).
+  - Bye-at-W rows are no better and run lower (−0.22 vs −0.04).
+  - By weeks ahead the gain is 0.01 at k = 1 and 0.04-0.05 from k = 2 on.
+- **The hypotheses:**
+  - **H1 (a) holds for L0:** a Q player on the page is under-forecast in later weeks, +0.44 [+0.06, +0.80]. Every arm
+    shrinks |bias|, but no arm's gap interval clears zero, so the arm half is not confirmed.
+  - **H1 (b) is wrong:** L0 is not biased for players on bye at W (−0.04 [−0.28, +0.19]). The Chase case was the
+    status-discounted pre-bye rank, which "Q on the page" carries, not the bye itself.
+  - **H2 holds:** R1 runs 0.46 / 0.41 / 0.25 below R1o at RB / WR / TE, more beyond starting depth.
+  - **H3 fails** (k ≥ 7 vs k = 1 within origins 4-7: every interval includes zero).
+  - **H4 holds.**
+- **Guardrail (R-e) and influence (R-d):**
+  - R1o is worse than L0 on false-droppable in 2022 only (36.3% vs 33.5%), not flagged. MED (2022, 2024, 2025) and R1
+    (2021, 2022) are flagged.
+  - Without its most influential player-season, R1o's difference stays negative in every season; the top 10
+    player-seasons carry 10% of its gain.
+  - R-c (expected rest-of-season total vs realized, Spearman): L0 0.718, R1o 0.723.
+- **Coverage (R-b):** inside the dealt depth R1o ranks every player in every season. Below it, in 2025, R1o ranks 64-80%
+  of rows at RB, WR and TE; the rest keep L0.
+
+#### Results: P2, the decision layer, and the decision (Oct 15, 2026)
+Files:
+- per season: `docs/backtest/later-rank-roster-<S>.json`;
+- merged: `later-rank-roster.json`;
+- rescored: `later-rank-roster-rescore.json`;
+- decision: `later-rank-decision.json`.
+
+These are 11 blocks (2024 week 4 skipped), 17,600 swap sides and 10,613 s of compute. The commands are the ones written
+above. The 2025 run was restarted on the fixed harness, which changed one player's MED rank at two origins. The 2023 and
+2024 runs read inputs identical under the fixed code, checked map by map before any result was read.
+
+| Valuation | G1s (scale-matched MAE) 2023 / 2024 / 2025 / pooled | G2q (M3q) 2023 / 2024 / 2025 / pooled | G3 drop ρ | P2 |
+|---|---|---|---|---|
+| V2h (live v1.4) | 2.627 / 2.915 / 2.637 / 2.709 | — | 0.451 | — |
+| V2hMED | 2.585 / **2.951** / 2.634 / 2.703 | +210.5 / −111.7 / +14.9 / +113.7 | 0.458 | **fail** (G1s: 2024 +0.036) |
+| V2hR1o | 2.588 / 2.907 / 2.624 / **2.688** | +250.3 / +89.1 / +105.5 / **+444.9** | 0.472 | **pass** |
+| V2hR1 | 2.587 / 2.894 / 2.613 / 2.680 | +242.5 / +126.6 / +118.4 / +487.6 | 0.474 | **pass** |
+
+Reported for R1o:
+- the raw swap MAE is 2.695 vs 2.709, and the swap Spearman 0.436 vs 0.420;
+- its depth value MAE is 29.25 vs 29.55, with the ratio to realized at 0.95 vs 0.94;
+- the level bias M1 is −0.026 vs −0.020 (no season near the 0.15 flag);
+- the live-band payoff against V2h is +916.8, which is level-confounded, as the depth study showed;
+- at +1.5 / −2 it accepts 12.8 / 14.1 / 13.6% of sides (V2h 11.9 / 12.9 / 12.3%) and rejects 21.4 / 22.6 / 24.9%
+  (V2h 20.2 / 22.2 / 23.5%), so it is slightly more decisive at the fixed band.
+
+**Decision, by the rule.**
+- R1o and R1 pass P1 and P2; MED fails both.
+- The order puts R1o first. R1 does not beat it (per-row difference R1 − R1o +0.099 [−0.078, +0.276]).
+- **R1o is selected:** FantasyPros' rest-of-season rank, put in order on the weekly scale, behind the later weeks' mean
+  for QB, RB, WR and TE.
+- Its lagged arm fails P1, so **runs whose newest ROS page predates the last completed week's games keep L0.** The ROS
+  file is scraped on Fridays, so that means:
+  - the Tuesday waiver-claim run and the Tuesday trade-ideas snapshot keep L0;
+  - so do the Thursday T-90 run and anything before the Friday scrape;
+  - R1o drives the runs from the Friday scrape through Monday.
+- R-e does not flag R1o, so the guardrail needs no extra protection from this study.
+
+**Not live yet.** The pass branch wires it, and three things stand between this result and the live system.
+1. The wiring is not built:
+   - the fixture field;
+   - the optional `db_fpecr_latest.csv` source with its content-date rule;
+   - live MED pages are not needed, since MED does not ship;
+   - the `mapEcr` resolution share for 2026 ROS rows.
+2. The dry run on the real 2026 week has to be shown to Kyle.
+3. Kyle's multiple-choice answer on the guardrail.
+
+One consequence of the lag rule, written down for that decision: the rest-of-season values move between the weekend
+runs (R1o) and the Tuesday-Thursday runs (L0) every week. A trade grade or a valuable flag can differ between Sunday's
+plan and Tuesday's waiver alert for that reason alone. Week 7 is the first live week, so the timing of the switch is
+Kyle's call as well.
