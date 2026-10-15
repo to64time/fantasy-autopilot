@@ -53,6 +53,9 @@ export interface LaterRow {
   l0Rank?: number;
   byeTeamsAtW: number;
   byeAhead: boolean;
+  /** His team (at W) has no game at W; he is on W's weekly page. */
+  byeAtW: boolean;
+  onPage: boolean;
   played: boolean;
   actual: number;
   /** Mean if he plays (calibrated, as live), mean × P(play) (P(play) is the live rule's in every arm), and the rank behind the mean, per arm. */
@@ -114,7 +117,7 @@ export function originRows(data: Loaded, season: number, W0: number, fit: LiveFi
         rank[arm] = f.laterRank ?? f.rank;
         ruled[arm] = f.laterRank !== undefined;
       }
-      rows.push({ season, origin: W0, week: w, k: w - W0, id: p.id, position: p.position, group, l0Rank, byeTeamsAtW, byeAhead, played, actual: played ? scoreStatLine(data.ruleset, p.position, fact!.stats).total : 0, mean, expected, rank, ruled });
+      rows.push({ season, origin: W0, week: w, k: w - W0, id: p.id, position: p.position, group, l0Rank, byeTeamsAtW, byeAhead, byeAtW, onPage: onPage.has(p.id), played, actual: played ? scoreStatLine(data.ruleset, p.position, fact!.stats).total : 0, mean, expected, rank, ruled });
     }
   }
   return { rows, notes };
@@ -232,7 +235,7 @@ export interface LaterRankReport {
   discrimination: Record<LaterArm, { pooled: { mean: number; strata: number }; perSeason: Record<string, { mean: number; strata: number }> }>;
   verdicts: Record<string, ArmVerdict>;
   /** The selection rule's pairwise comparisons: later arm − earlier arm in the preference order, per-row squared error. */
-  pairwise: Record<string, { mean: number; ci90: [number, number]; rmseGap: number }>;
+  pairwise: Record<string, { mean: number; ci90: [number, number]; ci90Weeks: [number, number]; rmseGap: number }>;
   hypotheses: Record<string, unknown>;
   /** R-a */
   byGroup: Record<string, Record<LaterArm, ErrorStats>>;
@@ -250,7 +253,9 @@ export interface LaterRankReport {
   /** R-d */
   influence: Record<string, { perSeasonWithoutTop: Record<string, { mean: number; removed: string }>; top10Share: number }>;
   /** R-e */
-  guardrail: Record<string, Record<LaterArm, { benchPlayers: number; falseDroppable: number; falseValuable: number }>>;
+  guardrail: Record<string, Record<LaterArm, { benchPlayers: number; notValuable: number; valuable: number; falseDroppable: number; falseValuable: number }>>;
+  /** R-e's flag: worse than L0 on false-droppable in at least 2 of the 5 seasons (the guardrail would then keep L0's flag too). */
+  guardrailFlag: Record<string, { worseSeasons: string[]; flagged: boolean }>;
   notes: string[];
   timing: { seconds: number };
 }
@@ -323,31 +328,45 @@ export function evaluateLaterRank(data: Loaded, opts: { trainFrom: number; testS
   for (let i = 0; i < ARM_PREFERENCE.length; i++) for (let j = i + 1; j < ARM_PREFERENCE.length; j++) {
     const early = ARM_PREFERENCE[i]!, late = ARM_PREFERENCE[j]!;
     const d = primary.map((r) => (r.actual - r.mean[late]) ** 2 - (r.actual - r.mean[early]) ** 2);
-    pairwise[`${late}-${early}`] = { mean: mean(d), ci90: twoWayInterval(primary, weightedMean(d)), rmseGap: pooled[late].rmse - pooled[early].rmse };
+    pairwise[`${late}-${early}`] = { mean: mean(d), ci90: twoWayInterval(primary, weightedMean(d)), ci90Weeks: blockBootstrap(d, primary.map((r) => `${r.season}|${r.week}`)), rmseGap: pooled[late].rmse - pooled[early].rmse };
   }
 
   // Hypotheses (read, never gated).
   const decidable = (rows: readonly LaterRow[]) => rows.length >= DECIDABLE.rows && new Set(rows.map((r) => `${r.season}|${r.id}`)).size >= DECIDABLE.playerSeasons;
   const residual = (rows: readonly LaterRow[], arm: LaterArm) => rows.map((r) => r.actual - r.mean[arm]);
   const h1: Record<string, unknown> = {};
-  for (const [name, sel] of [["Q at W, on the page", (r: LaterRow) => r.group === "Q-on-page"], ["team on bye at W", (r: LaterRow) => r.group === "bye"]] as const) {
+  // (a) Q at W on the page; (b) his team on bye at W (whatever his status). Reported apart: the other groups below.
+  for (const [name, sel] of [["Q at W, on the page", (r: LaterRow) => r.group === "Q-on-page"], ["team on bye at W", (r: LaterRow) => r.byeAtW]] as const) {
     const rows = primary.filter(sel);
     const l0Bias = errorStats(rows, "L0").bias;
+    const l0Ci = twoWayInterval(rows, weightedMean(residual(rows, "L0")));
     const arms: Record<string, unknown> = {};
     for (const arm of CANDIDATE_ARMS) {
       const bySeason = seasons.map((S) => rows.filter((r) => String(r.season) === S)).filter(decidable);
       const better = bySeason.filter((rs) => Math.abs(errorStats(rs, arm).bias) < Math.abs(errorStats(rs, "L0").bias)).length;
-      arms[arm] = { bias: errorStats(rows, arm).bias, belowPooled: Math.abs(errorStats(rows, arm).bias) < Math.abs(l0Bias), belowInSeasons: better, decidableSeasons: bySeason.length, holds: Math.abs(errorStats(rows, arm).bias) < Math.abs(l0Bias) && better >= 4 };
+      const ra = residual(rows, arm), r0 = residual(rows, "L0");
+      // |arm bias| − |L0 bias| under the bootstrap weights.
+      const absGap = (w: Float64Array) => Math.abs(weightedMean(ra)(w)) - Math.abs(weightedMean(r0)(w));
+      const gapCi = twoWayInterval(rows, absGap);
+      const below = Math.abs(errorStats(rows, arm).bias) < Math.abs(l0Bias);
+      arms[arm] = { bias: errorStats(rows, arm).bias, absBiasGap: Math.abs(errorStats(rows, arm).bias) - Math.abs(l0Bias), absBiasGapCi90: gapCi, belowPooled: below, belowInSeasons: better, decidableSeasons: bySeason.length, holds: decidable(rows) && below && gapCi[1] < 0 && better >= 4 };
     }
-    h1[name] = { n: rows.length, decidable: decidable(rows), l0Bias, l0BiasCi90: twoWayInterval(rows, weightedMean(residual(rows, "L0"))), l0Holds: twoWayInterval(rows, weightedMean(residual(rows, "L0")))[0] > 0, arms };
+    h1[name] = { n: rows.length, playerSeasons: new Set(rows.map((r) => `${r.season}|${r.id}`)).size, decidable: decidable(rows), l0Bias, l0BiasCi90: l0Ci, l0Holds: decidable(rows) && l0Ci[0] > 0, arms };
+  }
+  for (const [name, sel] of [["D/O on the page", (r: LaterRow) => r.group === "D/O" && r.onPage], ["D/O off the page", (r: LaterRow) => r.group === "D/O" && !r.onPage]] as const) {
+    const rows = primary.filter(sel);
+    h1[name] = { reported: true, ...byArm(rows) };
   }
   const h2: Record<string, unknown> = {};
   for (const p of ["RB", "WR", "TE"] as const) {
-    const rows = primary.filter((r) => r.position === p);
-    const beyond = rows.filter((r) => (r.rank.R1o ?? 0) > STARTING[p]!);
-    const within = rows.filter((r) => (r.rank.R1o ?? Infinity) <= STARTING[p]!);
+    // Rows R1o itself ranked (a player off the ROS page has no R1 − R1o gap); the gap is R1's bias minus R1o's.
+    const rows = primary.filter((r) => r.position === p && r.ruled.R1o);
+    const beyond = rows.filter((r) => r.rank.R1o! > STARTING[p]!);
+    const within = rows.filter((r) => r.rank.R1o! <= STARTING[p]!);
     const gap = (rs: LaterRow[]) => errorStats(rs, "R1").bias - errorStats(rs, "R1o").bias;
-    h2[p] = { pooledGap: gap(rows), beyondGap: gap(beyond), withinGap: gap(within), holds: gap(rows) > 0 && gap(beyond) > gap(within) };
+    const ci = (rs: LaterRow[]) => twoWayInterval(rs, weightedMean(rs.map((r) => r.mean.R1o - r.mean.R1)));
+    const pooledCi = ci(rows);
+    h2[p] = { n: rows.length, pooledGap: gap(rows), pooledGapCi90: pooledCi, beyondGap: gap(beyond), beyondCi90: ci(beyond), withinGap: gap(within), withinCi90: ci(within), holds: gap(rows) > 0 && pooledCi[0] > 0 && gap(beyond) > gap(within) };
   }
   const h3: Record<string, unknown> = {};
   const early = primary.filter((r) => r.origin >= 4 && r.origin <= 7);
@@ -457,12 +476,13 @@ export function evaluateLaterRank(data: Loaded, opts: { trainFrom: number; testS
   }
   // R-e: the guardrail's question, per season × origin × position.
   const guardrail: LaterRankReport["guardrail"] = {};
-  const tot = new Map<string, Map<string, { exp: Record<LaterArm, number>; act: number; rank?: number; onPage: boolean }>>();
+  // Expected and realized totals over W+1..17, weeks 15-17 at 0.5 on both (one scale for the 10-point threshold).
+  const tot = new Map<string, Map<string, { exp: Record<LaterArm, number>; act: number; rank?: number }>>();
   for (const r of all) {
     const key = `${r.season}|${r.origin}|${r.position}`;
     if (!tot.has(key)) tot.set(key, new Map());
     const m = tot.get(key)!;
-    if (!m.has(r.id)) m.set(r.id, { exp: Object.fromEntries(LATER_ARMS.map((a) => [a, 0])) as Record<LaterArm, number>, act: 0, rank: r.l0Rank, onPage: r.group !== "bye" && r.group !== "off-page" && r.group !== "Q-off-page" });
+    if (!m.has(r.id)) m.set(r.id, { exp: Object.fromEntries(LATER_ARMS.map((a) => [a, 0])) as Record<LaterArm, number>, act: 0, rank: r.l0Rank });
     const t = m.get(r.id)!;
     const wt = r.week > PRIMARY_LAST ? 0.5 : 1;
     for (const a of LATER_ARMS) t.exp[a] += wt * r.expected[a];
@@ -470,31 +490,36 @@ export function evaluateLaterRank(data: Loaded, opts: { trainFrom: number; testS
   }
   for (const S of seasons) {
     guardrail[S] = Object.fromEntries(LATER_ARMS.map((arm) => {
-      let bench = 0, fd = 0, fv = 0;
+      let bench = 0, nv = 0, v = 0, fd = 0, fv = 0;
       for (const [key, m] of tot) {
         if (!key.startsWith(`${S}|`)) continue;
         const pos = key.split("|")[2]!;
         const players = [...m.values()];
-        const fas = players.filter((p) => p.onPage && p.rank !== undefined && p.rank > DEALT[pos]!);
+        const fas = players.filter((p) => p.rank !== undefined && p.rank > DEALT[pos]!);
         if (!fas.length) continue;
         const bestFa = fas.reduce((a, b) => (b.exp[arm] > a.exp[arm] ? b : a));
         for (const b of players.filter((p) => p.rank !== undefined && p.rank >= BENCH_FROM[pos]! && p.rank <= DEALT[pos]!)) {
           bench++;
           const over = b.exp[arm] - bestFa.exp[arm];
           const real = b.act - bestFa.act;
-          if (over < 10 && real >= 10) fd++;
-          if (over >= 10 && real < 10) fv++;
+          if (over < 10) { nv++; if (real >= 10) fd++; }
+          else { v++; if (real < 10) fv++; }
         }
       }
-      return [arm, { benchPlayers: bench, falseDroppable: bench ? fd / bench : NaN, falseValuable: bench ? fv / bench : NaN }];
-    })) as Record<LaterArm, { benchPlayers: number; falseDroppable: number; falseValuable: number }>;
+      return [arm, { benchPlayers: bench, notValuable: nv, valuable: v, falseDroppable: nv ? fd / nv : NaN, falseValuable: v ? fv / v : NaN }];
+    })) as LaterRankReport["guardrail"][string];
+  }
+  const guardrailFlag: LaterRankReport["guardrailFlag"] = {};
+  for (const arm of CANDIDATE_ARMS) {
+    const worseSeasons = seasons.filter((S) => guardrail[S]![arm].falseDroppable > guardrail[S]!.L0.falseDroppable);
+    guardrailFlag[arm] = { worseSeasons, flagged: worseSeasons.length >= 2 };
   }
   const playerSeasons = new Set(primary.map((r) => `${r.season}|${r.id}`)).size;
   return {
     trainFrom: opts.trainFrom, seasons: opts.testSeasons, origins: opts.origins, fitVersions, excluded,
     rows: { primary: primary.length, all: all.length, playerSeasons },
     pooled, perSeason, diff, discrimination: disc, verdicts, pairwise, hypotheses: { H1: h1, H2: h2, H3: h3, H4: h4 },
-    byGroup, byK, byOriginBand, byTargetBand, byByeTeams, byByeAhead, byPosition, calibration, coverage, rosSpearman, influence, guardrail,
+    byGroup, byK, byOriginBand, byTargetBand, byByeTeams, byByeAhead, byPosition, calibration, coverage, rosSpearman, influence, guardrail, guardrailFlag,
     notes, timing: { seconds: (Date.now() - t0) / 1000 }, raw: all,
   };
 }
@@ -564,13 +589,16 @@ export function decideLaterRank(p1: Pick<LaterRankReport, "verdicts" | "pairwise
     out.reasons.push("No arm passes both P1 and P2: L0 stays.");
     return out;
   }
+  // A later arm wins only if it beats every earlier passing arm: its pooled MSE lower with the interval of the per-row
+  // difference entirely below zero, and against MED also an RMSE lower by more than 0.05.
+  const beats = (late: LaterArm, early: LaterArm) => {
+    const pw = p1.pairwise[`${late}-${early}`];
+    const ok = !!pw && pw.mean < 0 && pw.ci90[1] < 0 && (early !== "MED" || pw.rmseGap < -0.05);
+    out.reasons.push(`${late} over ${early}: per-row difference ${pw ? `${pw.mean.toFixed(3)} [${pw.ci90[0].toFixed(3)}, ${pw.ci90[1].toFixed(3)}], RMSE gap ${pw.rmseGap.toFixed(3)}` : "missing"} → ${ok ? "beats it" : "does not"}`);
+    return ok;
+  };
   let chosen = passing[0]!;
-  for (const later of passing.slice(1)) {
-    const pw = p1.pairwise[`${later}-${chosen}`];
-    const clearlyBetter = !!pw && pw.ci90[1] < 0 && (chosen !== "MED" || pw.rmseGap < -0.05);
-    out.reasons.push(`${later} over ${chosen}: per-row difference ${pw ? `${pw.mean.toFixed(3)} [${pw.ci90[0].toFixed(3)}, ${pw.ci90[1].toFixed(3)}], RMSE gap ${pw.rmseGap.toFixed(3)}` : "missing"} → ${clearlyBetter ? "wins" : "does not win"}`);
-    if (clearlyBetter) chosen = later;
-  }
+  for (const later of passing.slice(1)) if (passing.slice(0, passing.indexOf(later)).every((e) => beats(later, e))) chosen = later;
   out.selected = chosen;
   if (chosen !== "MED") {
     const lagOk = !!out.arms[chosen]!.lagP1;

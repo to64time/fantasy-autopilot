@@ -35,8 +35,8 @@ const median = (xs: readonly number[]) => {
 
 /**
  * The later-week rank per player under a rule; a player the rule cannot rank is absent (he keeps the live rule).
- * - median4: the median of his ranks on the last pages (this week's included) where he is ranked, at most 4 ranks,
- *   looking back at most 6 pages.
+ * - median4: the median of his ranks at his own position (the most recent page's) on the last pages (this week's
+ *   included) where he is ranked, at most 4 ranks, looking back at most 6 pages.
  * - ros: his rest-of-season positional rank this week.
  * - ros-order: his rest-of-season order on the weekly scale: 1 + the number of other players of his position who are on
  *   both this week's ROS page and this week's weekly page with a better ROS rank.
@@ -48,10 +48,15 @@ export function laterRanks(rule: LaterRankRule, pages: LaterRankPages): Map<stri
     const ids = new Set<string>();
     for (const page of window) for (const id of page.keys()) ids.add(id);
     for (const id of ids) {
+      // His position is the one on the most recent page that lists him; a rank from another position's page is skipped.
       const ranks: number[] = [];
+      let position: FantasyPosition | undefined;
       for (const page of window) {
         const r = page.get(id);
-        if (r) ranks.push(r.ecr);
+        if (!r) continue;
+        position ??= r.position;
+        if (r.position !== position) continue;
+        ranks.push(r.ecr);
         if (ranks.length === MEDIAN_RANKS) break;
       }
       if (ranks.length) out.set(id, median(ranks));

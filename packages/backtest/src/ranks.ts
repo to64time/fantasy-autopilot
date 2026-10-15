@@ -22,8 +22,18 @@ function rankPage(rows: Map<string, { position: FantasyPosition; ecr: number }> 
 /** The later-week rank map an arm gives at origin W0 (empty when the ROS page it reads is missing). */
 export function laterRankAt(s: SeasonData, W0: number, arm: RankArm | LaterRankRule): Map<string, number> {
   const { rule, rosLag = 0 } = typeof arm === "string" ? { rule: arm } : arm;
-  const earlier = [...s.ecr.keys()].filter((w) => w < W0).sort((a, b) => b - a).map((w) => rankPage(s.ecr.get(w)));
-  const ros = s.ros.get(W0 - rosLag);
-  if (rule !== "median4" && !ros) return new Map();
-  return laterRanks(rule, { thisWeek: rankPage(s.ecr.get(W0)), earlier, ...(ros ? { ros: rankPage(ros) } : {}) });
+  // The pages W, W−1, …, W−5 that exist this season.
+  const earlier = [...s.ecr.keys()].filter((w) => w < W0 && w >= W0 - 5).sort((a, b) => b - a).map((w) => rankPage(s.ecr.get(w)));
+  const thisWeek = rankPage(s.ecr.get(W0));
+  const rosRows = s.ros.get(W0 - rosLag);
+  if (rule !== "median4" && !rosRows) return new Map();
+  // A ROS row counts only at the player's position at W (this week's page, else his most recent earlier page): a lagged
+  // page can list him at another position.
+  let ros: RankPage | undefined;
+  if (rosRows) {
+    const all = rankPage(rosRows);
+    const positionAt = (id: string) => thisWeek.get(id)?.position ?? earlier.map((p) => p.get(id)?.position).find((x) => x !== undefined);
+    ros = new Map([...all].filter(([id, r]) => { const at = positionAt(id); return at === undefined || at === r.position; }));
+  }
+  return laterRanks(rule, { thisWeek, earlier, ...(ros ? { ros } : {}) });
 }

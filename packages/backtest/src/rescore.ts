@@ -67,7 +67,7 @@ export interface RescoreSeason {
   season: string;
   rates: { accept: number; reject: number };
   /** Per candidate: the matched thresholds, M3q, the level factor and M3s, and the scale-matched swap MAE (G1s). */
-  candidates: Record<string, { band: Band; M3q: PayoffMetric; scale: number; M3s: PayoffMetric; G1s: ScaledMae }>;
+  candidates: Record<string, { band: Band; M3q: PayoffMetric; scale: number; M3s: PayoffMetric; G1s: ScaledMae; liveRates: { accept: number; reject: number } }>;
 }
 
 /**
@@ -154,6 +154,7 @@ export function rescore(blocks: BlockResult[], against: ValuationName, candidate
         scale,
         M3s: payoff(sides, (s) => verdictAt(s.pred[c]! * scale, LIVE_BAND), live(against)),
         G1s: scaledMae(sides, c, against),
+        liveRates: { accept: mean(sides.map((s) => (s.pred[c]! >= LIVE_BAND.accept ? 1 : 0))), reject: mean(sides.map((s) => (s.pred[c]! <= LIVE_BAND.reject ? 1 : 0))) },
       };
     }
     out.seasons.push(row);

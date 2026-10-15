@@ -26,6 +26,10 @@ describe("laterRanks", () => {
     expect(m.get("c")).toBe(32); // off this week's page (a bye): 30, 34
     expect(m.has("d")).toBe(false); // the seventh page is past the window
   });
+  it("median4 keeps the ranks at his own position (the most recent page's): a WR-page rank of a back is skipped", () => {
+    const m = laterRanks("median4", { thisWeek: page([["z", "RB", 40]]), earlier: [page([["z", "RB", 44]]), page([["z", "WR", 160]])] });
+    expect(m.get("z")).toBe(42);
+  });
 
   it("ros: the rest-of-season positional rank as it is; ros-order: that order on the weekly scale", () => {
     const thisWeek = page([["a", "RB", 1], ["b", "RB", 2], ["c", "RB", 3], ["q", "QB", 1]]);

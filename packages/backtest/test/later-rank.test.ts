@@ -121,7 +121,7 @@ describe("originRows", () => {
 
 describe("twoWayInterval", () => {
   it("is deterministic, brackets the point estimate, and widens when player-seasons differ", () => {
-    const mk = (id: string, week: number, v: number) => ({ season: 2023, origin: 4, week, k: 1, id, position: "WR" as const, group: "untagged" as const, byeTeamsAtW: 0, byeAhead: false, played: true, actual: v, mean: {} as never, expected: {} as never, rank: {} as never, ruled: {} as never });
+    const mk = (id: string, week: number, v: number) => ({ season: 2023, origin: 4, week, k: 1, id, position: "WR" as const, group: "untagged" as const, byeTeamsAtW: 0, byeAhead: false, byeAtW: false, onPage: true, played: true, actual: v, mean: {} as never, expected: {} as never, rank: {} as never, ruled: {} as never });
     const same = Array.from({ length: 200 }, (_, i) => mk(`p${i % 20}`, 5 + (i % 10), 1));
     const spread = Array.from({ length: 200 }, (_, i) => mk(`p${i % 20}`, 5 + (i % 10), i % 20 < 10 ? 0 : 2));
     const avg = (rows: typeof same) => (w: Float64Array) => { let n = 0, d = 0; rows.forEach((r, i) => { n += w[i]! * r.actual; d += w[i]!; }); return n / d; };
@@ -137,13 +137,17 @@ describe("decideLaterRank", () => {
   const verdict = (pass: boolean) => ({ pass, clauses: {} as never });
   const p2ok = { rho: { V2h: 0.5, V2hMED: 0.49, V2hR1o: 0.5, V2hR1: 0.5 }, g1s: { V2hMED: { pass: true, mae: 1, baselineMae: 1 }, V2hR1o: { pass: true, mae: 1, baselineMae: 1 }, V2hR1: { pass: true, mae: 1, baselineMae: 1 } }, g2q: { V2hMED: { pass: true, bySeason: { "2025": -1 } }, V2hR1o: { pass: true, bySeason: { "2025": 3 } }, V2hR1: { pass: true, bySeason: { "2025": -2 } } } };
   it("keeps the preference order unless a later arm is clearly better, and checks the lagged arm for an R pick", () => {
-    const p1 = { pooled: {} as never, verdicts: { MED: verdict(true), R1o: verdict(true), R1: verdict(true), R1L: verdict(false), R1oL: verdict(false) }, pairwise: { "R1o-MED": { mean: -0.2, ci90: [-0.3, -0.1] as [number, number], rmseGap: -0.03 }, "R1-MED": { mean: -0.5, ci90: [-0.6, -0.4] as [number, number], rmseGap: -0.1 }, "R1-R1o": { mean: -0.3, ci90: [-0.4, -0.2] as [number, number], rmseGap: -0.07 } } };
+    const p1 = { pooled: {} as never, verdicts: { MED: verdict(true), R1o: verdict(true), R1: verdict(true), R1L: verdict(false), R1oL: verdict(false) }, pairwise: { "R1o-MED": { mean: -0.2, ci90: [-0.3, -0.1] as [number, number], ci90Weeks: [-0.3, -0.1] as [number, number], rmseGap: -0.03 }, "R1-MED": { mean: -0.5, ci90: [-0.6, -0.4] as [number, number], ci90Weeks: [-0.6, -0.4] as [number, number], rmseGap: -0.1 }, "R1-R1o": { mean: -0.3, ci90: [-0.4, -0.2] as [number, number], ci90Weeks: [-0.4, -0.2] as [number, number], rmseGap: -0.07 } } };
     const d = decideLaterRank(p1, p2ok);
     expect(d.arms.R1!.p2).toBe(false); // an R arm needs 2025's matched-rate payoff ≥ 0
     expect(d.selected).toBe("MED"); // R1o is better but by less than 0.05 RMSE over MED
-    const d2 = decideLaterRank({ ...p1, pairwise: { ...p1.pairwise, "R1o-MED": { mean: -0.5, ci90: [-0.6, -0.4], rmseGap: -0.08 } } }, p2ok);
+    const d2 = decideLaterRank({ ...p1, pairwise: { ...p1.pairwise, "R1o-MED": { mean: -0.5, ci90: [-0.6, -0.4], ci90Weeks: [-0.6, -0.4], rmseGap: -0.08 } } }, p2ok);
     expect(d2.selected).toBe("R1o");
     expect(d2.laggedRunsUse).toBe("MED"); // its lagged arm fails P1
     expect(decideLaterRank({ ...p1, verdicts: { ...p1.verdicts, MED: verdict(false), R1o: verdict(false) } }, p2ok).selected).toBeUndefined();
+    // A later arm must beat every earlier passing arm: R1 beats MED but not R1o, so MED stays when R1o does not beat it.
+    const p2all = { ...p2ok, g2q: { ...p2ok.g2q, V2hR1: { pass: true, bySeason: { "2025": 1 } } } };
+    const p1b = { ...p1, pairwise: { ...p1.pairwise, "R1-R1o": { mean: -0.01, ci90: [-0.05, 0.03] as [number, number], ci90Weeks: [-0.05, 0.03] as [number, number], rmseGap: -0.01 } } };
+    expect(decideLaterRank(p1b, p2all).selected).toBe("MED");
   });
 });
