@@ -26,13 +26,25 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - **Result (`docs/backtest/breakouts-2021-2025.json`):** both vintage checks reproduce the committed breakout reports in
   every field to 1e-9. The five-season run matches the prediction exactly: 109 alerts, 41% meeting the 0.25 × lead bound
   (G-b needs 50%), week-W lift +1.50 [+0.68, +2.22] (G-c needs +2.0), positive in every season but above +2.0 only in 2021.
-  Lead-share subsets show no dose-response (≥ 0.40: +1.83; ≥ 0.50: +1.42). **Fails; `transfer` stays null; nothing
-  ships; no fixture changed.** The follow-up is closed and reopens only on games after Oct 15, 2026 (about 20 alerts a
-  season).
+  Lead-share subsets do not rise in order (≥ 0.40: +1.83; ≥ 0.50: +1.42); neither clears +2.0. **Fails; `transfer` stays null; nothing
+  ships; no fixture changed.** The follow-up is closed and reopens only on games after Oct 15, 2026 (about 22 alerts a
+  season, so about 2030 to reach 100). Two checkers then verified the write-up against the report; their wording fixes
+  (52 bootstrap blocks, not 65; no mechanism claimed for the one-week decay) went in after the merge.
 - Harness: `d6ByLeadShare` in the breakout report (reported, never gated), and the D6 detail string states the 50% bound.
-- A review of 2q's code commit `af3e9a5` (planner free-agent pool in one call, shared trade context, `respondTrade`
-  confirming an accept listed for league review) was still running when Kyle asked for the merge. Its findings, if
-  any, go in a follow-up branch.
+- **Review of 2q's code commit `af3e9a5`, finished after the merge.** Three lenses found five findings; three skeptics
+  per finding tried to refute each, and a finding survived on two votes. Two survived, both in `respondTrade`, both
+  unreachable at Week 7 because trades are off the ladder. Fixed on this branch after the merge:
+  - (1) The new no-link exception also confirmed a *reject* that Yahoo still listed. It is now accept-only.
+  - (2) Pre-existing: a re-read with no roster rows (a 200 error page) could never match the offer, so any answer read
+    as confirmed. Now the re-read must show a whole roster and my side of the trade intact, else the row fails as an
+    unverified write.
+  - 3 new tests.
+
+  Refuted: the planner equivalence. Three skeptics ran d2e5c18 and af3e9a5 on real inputs with 61-170 free agents,
+  stashes, playoffs and offers, and every plan was byte-identical. One real gap came out of it: the regression golden's
+  free-agent pool is empty, and zeroing every pooled free agent's value passed all 125 planner and worker tests. Now
+  `packages/planner/test/free-agent-pool.test.ts` checks each pooled free agent's value against the value he gets on a
+  roster, on the Week 5 page with its 170-player pool, and that mutation fails it.
 - Next: Kyle's machine list in `docs/RUNBOOK-WEEK7.md`, unchanged: pull main on the PC, SETUP §1-4 and seed, executor
   login, `read --week 7 --market-psv`, the three page captures, a watched first save, the Sunday loop, the Tuesday waiver
   alert. Cloud queue: empty. The live studies (E, C) start with the first real plan.

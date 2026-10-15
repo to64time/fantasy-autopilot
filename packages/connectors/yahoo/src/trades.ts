@@ -199,14 +199,24 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
     return fail(url, true, `posted, but the re-read failed: ${(e as Error).message}`);
   }
   const afterRows = parseTeamPage(check.html).rows;
+  // A re-read that is not a whole roster proves nothing: a 200 error or maintenance page, or one read before the tables
+  // render, sides no offer (so none could match) and would read as "answered".
+  if (!afterRows.length) return fail(url, true, "posted, but the re-read shows no roster rows; check the trade on Yahoo");
   const afterRoster = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: afterRows, ruleset: input.ruleset, index: input.index });
+  const onRoster = (id: string) => afterRoster.players.some((p) => p.id === id);
+  // My side after the post: a reject leaves every player I would give; an accept leaves them (until Yahoo processes the
+  // trade) or shows every player I get. Anything else is a partial or foreign roster.
+  const sideIntact = input.give.every(onRoster) || (input.decision === "accept" && input.get.length > 0 && input.get.every(onRoster));
+  if (!sideIntact) return fail(url, true, "posted, but the re-read roster shows neither side of the trade whole; check the trade on Yahoo", { give: input.give.filter((id) => !onRoster(id)) });
   const after = offersFromTeamPage(check.html, { ref: input.ref, index: input.index, rows: afterRows, mine: afterRoster.players });
   // Still pending = the same offer is listed with a review link, as it was before the post (the post was refused
-  // without one). A matching block with no review link is the answered trade: Yahoo lists an accepted trade under
-  // league review / approval with the same players until it processes, and nothing on it can be answered again.
+  // without one). After an accept, a matching block with no review link is the answered trade: Yahoo lists an accepted
+  // trade under league review / approval with the same players until it processes. A rejected trade is never
+  // reviewed, so after a reject any matching block means the reject did not take.
   const still = matchOffer(after.offers, input);
   if (still?.reviewUrl) return fail(url, true, "the offer is still pending after the post", { pending: after.offers.length });
-  const rosterChanged = input.get.length > 0 && input.get.every((id) => afterRoster.players.some((p) => p.id === id));
+  if (still && input.decision === "reject") return fail(url, true, "the offer is still listed after the reject", { pending: after.offers.length });
+  const rosterChanged = input.get.length > 0 && input.get.every(onRoster);
   const what = input.decision === "accept" ? "accepted" : "rejected";
   return still
     ? { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, what, rosterChanged, note: `the trade is still listed without a review link (${what}, awaiting Yahoo's league review or processing); the roster change shows in the next import` }
