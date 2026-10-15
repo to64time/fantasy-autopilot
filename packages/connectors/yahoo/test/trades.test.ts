@@ -148,6 +148,25 @@ describe("respondTrade", () => {
     const none = await respondTrade(new RecordedBrowser({ [teamUrl]: renderTeamPage(team6, index) }), { ...base(), ...sides, decision: "reject" });
     expect(none).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/no pending trade offer/) });
   });
+  it("fails after a reject that the re-read still lists, with or without a review link (a rejected trade is never reviewed)", async () => {
+    const browser = new RecordedBrowser(pages(), (_u, _b, p) => {
+      p.set(teamUrl, renderTeamPage(team6, index, { tradeOffers: [{ ...offer, noLink: true }] }));
+    });
+    expect(await respondTrade(browser, { ...base(), ...sides, decision: "reject" })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/still listed after the reject/) });
+  });
+  it("fails after posting when the re-read is not a whole roster: an error page, or my side of the trade missing", async () => {
+    for (const decision of ["accept", "reject"] as const) {
+      const errorPage = new RecordedBrowser(pages(), (_u, _b, p) => {
+        p.set(teamUrl, "<html><body><div class='error'>Something went wrong. Please try again later.</div></body></html>");
+      });
+      expect(await respondTrade(errorPage, { ...base(), ...sides, decision })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/no roster rows/) });
+      expect(errorPage.posts).toHaveLength(1);
+    }
+    const partial = new RecordedBrowser(pages(), (_u, _b, p) => {
+      p.set(teamUrl, renderTeamPage(team6.filter((r) => r.yahooId !== myWr.yahooId), index, { tradeOffers: [offer] }));
+    });
+    expect(await respondTrade(partial, { ...base(), ...sides, decision: "accept" })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/neither side/) });
+  });
   it("fails after posting when the offer is still pending, and stops at a login page on the review", async () => {
     const stuck = new RecordedBrowser(pages(), () => "<html>ok</html>");
     expect(await respondTrade(stuck, { ...base(), ...sides, decision: "reject" })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/still pending/) });
