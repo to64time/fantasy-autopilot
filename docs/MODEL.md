@@ -2199,7 +2199,9 @@ Pooled RMSE / bias (actual − mean) on played weeks W+1..14, then P1:
 - **MED fails** (a) at −0.130 [−0.306, +0.050]: the season|target-week-only interval [−0.221, −0.033] would have
   passed, the two-way one does not. It also fails (c): it orders players worse than L0 in 2024 and 2025.
 - **The lagged arms fail (a):** R1oL −0.238 [−0.484, +0.019], R1L −0.112 [−0.404, +0.199]. A ROS page from before last
-  week's games keeps most of its order advantage but not enough to clear the bound. So by the lag rule, R1 and R1o may
+  week's games keeps about half of the gain: R1oL's MSE difference is −0.238 against R1o's −0.403, and its ordering edge
+  over L0 is +0.005 against +0.010 (R1L −0.112 vs −0.304; +0.004 vs +0.009). On untagged rows and on R-c both lagged arms
+  are worse than L0. So by the lag rule, R1 and R1o may
   not drive the Tuesday waiver run or the Tuesday trade-ideas snapshot. MED does not ship, so those runs keep L0.
 - **Where the gain is (R-a):** of R1o's gain, 80% comes from the 18% of rows Q, D/O, reserve or bye at W (H4 holds for
   every arm).
@@ -2212,24 +2214,37 @@ Pooled RMSE / bias (actual − mean) on played weeks W+1..14, then P1:
   | Untagged | 5.039 | 5.030 |
 
   - Untagged rows are a wash (MSE ratio 0.996).
-  - Bye-at-W rows are no better and run lower (−0.22 vs −0.04).
-  - By weeks ahead the gain is 0.01 at k = 1 and 0.04-0.05 from k = 2 on.
+  - Bye-at-W rows (9% of rows) gain too: RMSE 4.960 vs 5.031, −0.71 MSE a row, 16% of R1o's Σd. R1o over-forecasts them,
+    though (bias −0.22 vs L0's −0.04).
+  - By weeks ahead, R1o's RMSE gain is 0.01 at k = 1 and 0.04-0.05 from k = 2 on (in MSE, d = −0.08, then −0.44 to
+    −0.51).
 - **The hypotheses:**
   - **H1 (a) holds for L0:** a Q player on the page is under-forecast in later weeks, +0.44 [+0.06, +0.80]. Every arm
     shrinks |bias|, but no arm's gap interval clears zero, so the arm half is not confirmed.
-  - **H1 (b) is wrong:** L0 is not biased for players on bye at W (−0.04 [−0.28, +0.19]). The Chase case was the
-    status-discounted pre-bye rank, which "Q on the page" carries, not the bye itself.
+  - **H1 (b) fails.** Over all players on bye at W, L0 is unbiased (−0.04 [−0.28, +0.19]), and every arm's |bias|
+    there is larger than L0's (R1o −0.22). The Chase case (on bye at W, carrying a rank taken at W−1 while his status
+    was in doubt) is one kind of row in this group. The study did not isolate it, so all the group result shows is that
+    such rows do not bias bye-week players as a whole. The same mechanism within one week shows in "Q on the page".
   - **H2 holds:** R1 runs 0.46 / 0.41 / 0.25 below R1o at RB / WR / TE, more beyond starting depth.
   - **H3 fails** (k ≥ 7 vs k = 1 within origins 4-7: every interval includes zero).
   - **H4 holds.**
 - **Guardrail (R-e) and influence (R-d):**
-  - R1o is worse than L0 on false-droppable in 2022 only (36.3% vs 33.5%), not flagged. MED (2022, 2024, 2025) and R1
-    (2021, 2022) are flagged.
+  - R1o is worse than L0 on the registered false-droppable share in 2022 only (36.3% vs 33.5%), so it is not flagged.
+    MED (2022, 2024, 2025) and R1 (2021, 2022) are flagged.
+  - The registered share is diluted, though:
+    - R1o calls 25-48% fewer bench players valuable (118-168 a season vs 212-264);
+    - the realized-valuable players it leaves unprotected are a larger share of all bench players in 4 of 5 seasons
+      (2022: 29.5% vs 25.1%);
+    - it protects a smaller fraction of the realized-valuable ones in every season (21-31% vs 35-44%; approximate,
+      because each arm picks its own best free agent);
+    - the reverse (called valuable, realized < 10) is 43-56% vs 38-51%.
+
+    This goes with the guardrail question to Kyle.
   - Without its most influential player-season, R1o's difference stays negative in every season; the top 10
     player-seasons carry 10% of its gain.
   - R-c (expected rest-of-season total vs realized, Spearman): L0 0.718, R1o 0.723.
-- **Coverage (R-b):** inside the dealt depth R1o ranks every player in every season. Below it, in 2025, R1o ranks 64-80%
-  of rows at RB, WR and TE; the rest keep L0.
+- **Coverage (R-b):** inside the dealt depth R1o ranks 99.6% or more of rows in every season and position. Below it,
+  coverage is lowest in 2021 (QB 65%, WR 67%, TE 69%) and 2025 (RB 80%, WR 68%, TE 64%); the rest keep L0.
 
 #### Results: P2, the decision layer, and the decision (Oct 15, 2026)
 Files:
@@ -2245,7 +2260,7 @@ above. The 2025 run was restarted on the fixed harness, which changed one player
 | Valuation | G1s (scale-matched MAE) 2023 / 2024 / 2025 / pooled | G2q (M3q) 2023 / 2024 / 2025 / pooled | G3 drop ρ | P2 |
 |---|---|---|---|---|
 | V2h (live v1.4) | 2.627 / 2.915 / 2.637 / 2.709 | — | 0.451 | — |
-| V2hMED | 2.585 / **2.951** / 2.634 / 2.703 | +210.5 / −111.7 / +14.9 / +113.7 | 0.458 | **fail** (G1s: 2024 +0.036) |
+| V2hMED | 2.585 / **2.951** / 2.634 / 2.703 | +210.5 / −111.7 / +14.9 / +113.7 | 0.458 | **fail** (G1s: 2024 +0.037, bound +0.02) |
 | V2hR1o | 2.588 / 2.907 / 2.624 / **2.688** | +250.3 / +89.1 / +105.5 / **+444.9** | 0.472 | **pass** |
 | V2hR1 | 2.587 / 2.894 / 2.613 / 2.680 | +242.5 / +126.6 / +118.4 / +487.6 | 0.474 | **pass** |
 
@@ -2255,24 +2270,36 @@ Reported for R1o:
 - the level bias M1 is −0.026 vs −0.020 (no season near the 0.15 flag);
 - the live-band payoff against V2h is +916.8, which is level-confounded, as the depth study showed;
 - at +1.5 / −2 it accepts 12.8 / 14.1 / 13.6% of sides (V2h 11.9 / 12.9 / 12.3%) and rejects 21.4 / 22.6 / 24.9%
-  (V2h 20.2 / 22.2 / 23.5%), so it is slightly more decisive at the fixed band.
+  (V2h 20.2 / 22.2 / 23.5%). So it decides 2-3 points more of sides at the fixed band. That follows from its predicted
+  deltas running 4-5% larger (G1s factors 0.955 / 0.965 / 0.951): a scale difference, not evidence of better verdicts.
+  M3q is the quality read;
+- R1 and MED: raw MAE 2.690 / 2.705, Spearman 0.438 / 0.424, M1 −0.049 / −0.037 (no season above 0.10). R1 accepts
+  13.3-14.8% and rejects 21.3-24.9%; MED accepts 12.3-13.5% and rejects 20.8-23.8%.
 
 **Decision, by the rule.**
 - R1o and R1 pass P1 and P2; MED fails both.
 - The order puts R1o first. R1 does not beat it (per-row difference R1 − R1o +0.099 [−0.078, +0.276]).
 - **R1o is selected:** FantasyPros' rest-of-season rank, put in order on the weekly scale, behind the later weeks' mean
   for QB, RB, WR and TE.
-- Its lagged arm fails P1, so **runs whose newest ROS page predates the last completed week's games keep L0.** The ROS
-  file is scraped on Fridays, so that means:
-  - the Tuesday waiver-claim run and the Tuesday trade-ideas snapshot keep L0;
-  - so do the Thursday T-90 run and anything before the Friday scrape;
-  - R1o drives the runs from the Friday scrape through Monday.
+- Its lagged arm fails P1, so **runs whose newest ROS page predates the last completed week's games keep L0, with a plan
+  note saying why** (as registered). The rule follows the file's content date, not the weekday. In a normal week
+  (DynastyProcess scrapes on Friday around noon ET):
+  - L0: the Tuesday waiver-claim run, the Tuesday trade-ideas snapshot, and any T-90 run before the scrape (Thursday,
+    and a Friday slot);
+  - R1o: the Sunday 08:30 plan, and the T-90 runs from the scrape until Monday night's game ends, Saturday slots
+    included.
+
+  A scrape on another day moves the switch with it (2024's Thanksgiving week had a Wednesday scrape).
+- What that leaves for R1o: the trade-ideas snapshot, and with it the site's Trades page, stays on L0 every week. So do
+  the waiver-claim alert and the valuable flags the executor reads when those claims run. R1o reaches the Sunday plan
+  and the weekend T-90 runs: incoming-offer grades, the Sunday stash list, and valuable flags on weekend drops.
 - R-e does not flag R1o, so the guardrail needs no extra protection from this study.
 
 **Not live yet.** The pass branch wires it, and three things stand between this result and the live system.
 1. The wiring is not built:
    - the fixture field;
-   - the optional `db_fpecr_latest.csv` source with its content-date rule;
+   - the optional `db_fpecr_latest.csv` source with its content-date rule, and the lagged-run fallback with its plan
+     note;
    - live MED pages are not needed, since MED does not ship;
    - the `mapEcr` resolution share for 2026 ROS rows.
 2. The dry run on the real 2026 week has to be shown to Kyle.

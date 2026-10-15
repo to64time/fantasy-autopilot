@@ -33,7 +33,12 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - **R1o is selected.**
   - MED fails both P1 and P2. R1 passes but does not beat R1o.
   - Both lagged arms fail, so the runs whose newest ROS page predates last week's games (the Tuesday waiver alert,
-    the Tuesday trade snapshot, Thursday's runs) keep L0. Only the Friday-Monday runs would use R1o.
+    the Tuesday trade-ideas snapshot and so the Trades page, the T-90s before Friday's scrape) keep L0. R1o would
+    reach only the Sunday plan and the weekend T-90 runs: incoming-offer grades, the Sunday stash list, and valuable
+    flags on weekend drops.
+  - Guardrail caution: R1o calls 25-48% fewer bench players valuable. The registered flag does not fire (its share is
+    diluted), but more realized-valuable players go unprotected in 4 of 5 seasons. That is the reason to answer the
+    guardrail question with "protected under either rule".
   - Of the gain, 80% comes from players tagged Q, D/O or reserve at W.
 - **Dry run on Week 6:**
   - this week's lineup and win probability are identical;
