@@ -1599,7 +1599,8 @@ design-time count of "about 34 a week in 2024" was ATMFL's red-zone rule; the ex
 - The vacated-volume rule is the only candidate for a follow-up: +1.64 in week W, positive in each of four seasons, on 89
   pairs. A re-run with 2025 added as a fifth test season (the data is in hand) would decide it against the same +2.0 bound
   with ≥ 100 pairs; if the bound is not met there either, the finding stands at "worth +1.5 for one week, below the bar".
-  Nothing changes until that study is pre-registered and run.
+  Nothing changes until that study is pre-registered and run. (Run Oct 15, 2026: failed again, closed. See the follow-up
+  below.)
 - The grader (`gradeBreakouts`: games W..W+2, actual, stored expected, residual, hit, counterfactual vs my worst droppable
   bench player) is built and tested so item C can score any alert the day a rule is enabled.
 
@@ -1698,6 +1699,43 @@ Code changes, all made before the run:
   `blockBootstrap` in `d6ByLeadShare`;
 - the D6 verdict's printed detail states the 50% bound;
 - the D6 block's fields and the gate are unchanged.
+
+#### Results and decision of the follow-up (Oct 15, 2026; `docs/backtest/breakouts-2021-2025.json`)
+- **R3 first: both vintage checks reproduce.** The 2021-2024 and 2025 runs on the Oct 15 download match the committed
+  `breakouts.json` and `breakouts-holdout-2025.json` in every numeric field to 1e-9: the D6 block, `rules.vacated`, and
+  every other rule, volume and D7/D8 field. Only the new `d6ByLeadShare` field and the verdict text differ. The breakout
+  inputs did not drift the way `latest.json`'s did on Oct 14. The two check files were not kept; the commands above
+  re-create them.
+- **The five-season run matches the prediction exactly**: 109 alerts, 45 meeting the bound (41.3%), week-W lift +1.502.
+  Its own interval over 65 season-weeks is [+0.68, +2.22]. Mean gain +2.00 vs mean bound +2.03. W+1 −0.02, W+2 −0.06;
+  the three-game lift is +0.51 [−0.01, +1.04]. Hit rate in week W is 49% vs the controls' 39%. Median rank change W→W+1
+  is +0.55 (controls −0.38).
+- Gate: G-a holds (109, known in advance). **G-b fails** (41% < 50%). **G-c fails** (+1.50 < +2.0, although the interval
+  is above zero). **D6 fails; nothing ships.**
+- R1, per season (alerts, share meeting the bound, week-W lift):
+
+  | Season | Alerts | Met the bound | Week-W lift |
+  |---|---|---|---|
+  | 2021 | 27 | 52% | +3.19 |
+  | 2022 | 19 | 37% | +1.07 |
+  | 2023 | 23 | 30% | +0.78 |
+  | 2024 | 20 | 45% | +1.06 |
+  | 2025 | 20 | 40% | +0.89 |
+
+  The lift is positive in all five seasons. Only 2021 clears +2.0, and the last four sit between +0.8 and +1.1.
+- R2 (hypotheses only): lead share ≥ 0.40 gives 91 alerts, 43% met, +1.83 [+0.90, +2.70]. Lead share ≥ 0.50 gives 54
+  alerts, 43% met, +1.42 [+0.12, +2.69]. The lift does not rise with the lead's share, so there is no dose-response to
+  build a narrower rule on.
+- The other rules' rows in the same file pool the published 2021-2024 and 2025 runs: target +0.13, carry −0.06, snap
+  +0.11, expected-TD alone −0.18, any usage +0.04. Volume is 11.0 alerts a week after the filters. Every verdict is
+  unchanged: D1 and D4 pass, the rest fail. Nothing new is decided on them.
+
+**Decision.** `transfer` stays null and `breakouts-v1` is unchanged: no rule is enabled and no fixture changes. The
+finding replaces the Oct 13 "+1.5": vacated volume is **worth +1.50 [+0.68, +2.22] in week W (W+1 −0.02, W+2 −0.06),
+below the +2.0 bar**. It is a real but one-week effect, and the consensus ranks absorb it by the next week. Fewer than
+half of the backups gain a quarter of the lead's production. The follow-up is closed. Vacated volume reopens only on games
+played after Oct 15, 2026, in a slot-matched design, as in the pre-registration's delivery-slot condition. At about 20
+alerts a season, that needs five more seasons to reach 100.
 
 ### E. Yahoo's projection scored live beside ours
 Why: ATMFL found Yahoo ≈ Sleeper on 2026 weeks 1-2 (r .53 vs .51) and blends Yahoo 1:2 in the current week. Yahoo has no
