@@ -302,7 +302,7 @@ export function makeForecaster(input: PlanInput): Forecaster {
     // A later week: a player unranked this week (bye, inactive) keeps his most recent earlier rank.
     const prior = !thisWeek && w > week ? priorById.get(p.id) : undefined;
     const ecr = thisWeek ?? prior;
-    if (prior) priorUsed.add(p.id);
+    if (prior && !laterMap?.has(p.id)) priorUsed.add(p.id);
     const team = p.team ?? index.get(p.id)?.team;
     const game = team ? input.teamGames.get(`${season}|${w}|${team}`) : undefined;
     const onBye = !!team && !game && (w === week || scheduledWeeks.has(w));
@@ -647,11 +647,14 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   // While a later-week rank is on, a player valuable under this week's rank stays valuable too (Kyle, Oct 15: protected
   // under either rule for the rest of 2026; the new rank calls fewer bench players valuable).
   if (_fc.laterRankActive) {
+    // The whole valuation on this week's rank, its playoff odds and weights included (the later-week rank moves those too).
     const asLive = { ...input, laterRank: new Map<string, number>() };
-    const live = restOfSeason(asLive, { playoffs, extra: freeAgentPool }).players;
+    const playoffs0 = playoffs ? playoffOdds(asLive, { schedule: input.schedule!, standings: input.standings, draws: Math.min(draws, 5000) }) : undefined;
+    const ros0 = restOfSeason(asLive, { playoffs: playoffs0, extra: freeAgentPool });
+    const playoffWeeks0 = new Set(playoffs0?.playoffWeeks ?? []);
     const liveValue = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }) => {
-      const v = live.get(p.id) ?? restOfSeason(asLive, { playoffs, extra: [p] }).players.get(p.id);
-      return { value: v?.total ?? 0, playoffValue: v ? v.weekly.reduce((a, x, i) => a + (playoffWeekSet.has(ros.weeks[i]!) ? x : 0), 0) : 0 };
+      const v = ros0.players.get(p.id) ?? restOfSeason(asLive, { playoffs: playoffs0, extra: [p] }).players.get(p.id);
+      return { value: v?.total ?? 0, playoffValue: v ? v.weekly.reduce((a, x, i) => a + (playoffWeeks0.has(ros0.weeks[i]!) ? x : 0), 0) : 0 };
     };
     const mine0 = mine.map((p) => ({ id: p.id, name: p.name, position: p.position, ...liveValue(p), starter: starterIds.has(p.id), protected: protectedIds.has(p.id), ...(recentRank.get(p.id) ? { recentRank: recentRank.get(p.id) } : {}) }));
     const rep0 = new Map<FantasyPosition, { name: string; value: number }>();

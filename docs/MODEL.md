@@ -2282,12 +2282,12 @@ Reported for R1o:
 - **R1o is selected:** FantasyPros' rest-of-season rank, put in order on the weekly scale, behind the later weeks' mean
   for QB, RB, WR and TE.
 - Its lagged arm fails P1, so **runs whose newest ROS page predates the last completed week's games keep L0, with a plan
-  note saying why** (as registered). The rule follows the file's content date, not the weekday. In a normal week
-  (DynastyProcess scrapes on Friday around noon ET):
-  - L0: the Tuesday waiver-claim run, the Tuesday trade-ideas snapshot, and any T-90 run before the scrape (Thursday,
-    and a Friday slot);
-  - R1o: the Sunday 08:30 plan, and the T-90 runs from the scrape until Monday night's game ends, Saturday slots
-    included.
+  note saying why** (as registered). The rule follows the file's content date, not the weekday. DynastyProcess's job
+  runs Fri 00:03 UTC, which is Thursday evening ET, just before Thursday night's kickoff, and stamps Friday's date. The
+  rule reads the date as 16:00Z, so a page counts from Friday noon ET. In a normal week:
+  - L0: the Tuesday waiver-claim run, the Tuesday trade-ideas snapshot, and the Wednesday and Thursday T-90 runs;
+  - R1o: every Friday, Saturday, Sunday and Monday run, the Sunday 08:30 plan included. In 2026 that includes Black
+    Friday (week 12) and the Christmas Friday games (week 16).
 
   A scrape on another day moves the switch with it (2024's Thanksgiving week had a Wednesday scrape).
 - What that leaves for R1o: the trade-ideas snapshot, and with it the site's Trades page, stays on L0 every week. So do
@@ -2351,6 +2351,8 @@ fixture does not carry it, so every live number is unchanged until the switch-on
   page, for QB, RB, WR and TE. `fit.version` is unchanged, so every seed stays as it is.
   - The page counts only when current: its scrape (16:00Z on its date) comes after the last kickoff of the latest week
     whose games have all kicked off.
+  - The guardrail's this-week-rank leg is valued on this week's rank throughout, with playoff odds and weights
+    recomputed on it (fixed after the wiring review: it first borrowed R1o's odds).
   - Otherwise the later weeks keep this week's rank, with a plan note saying why. With no page, they keep it too, with
     a note.
   - `PlanInput.laterRank` stays the harness's override.

@@ -144,7 +144,7 @@ function mapEcrToWeeks(rows: EcrRow[], games: Game[], index: PlayerIndex, facts:
   const dates = [...new Set(rows.map((r) => r.scrapeDate))].sort();
   const dateToWeek = new Map<string, number>();
   for (const d of dates) {
-    const at = new Date(`${d}T16:00:00Z`); // scrapes land Friday around noon ET
+    const at = new Date(`${d}T16:00:00Z`); // the scrape's date read as noon ET (DynastyProcess's job runs Fri 00:03 UTC and stamps Friday)
     // The week being ranked: the first week whose last game is after the scrape.
     const w = weeks.find((wk) => weekEnd.get(wk)! > at);
     if (w !== undefined) dateToWeek.set(d, w);

@@ -132,3 +132,34 @@ describe("the live rule (fit.laterRank) on the plan's inputs", () => {
     expect(live!.reason).not.toMatch(/either rule/);
   });
 });
+
+describe("the either-rule guardrail on this week's rank throughout (wiring review, Oct 15)", () => {
+  const base0 = regressionInput();
+  // A tight league: 2 playoff spots, my week-6-14 schedule, even standings.
+  const schedule: Record<string, Array<[number, number]>> = {};
+  for (let w = 6; w <= 14; w++) schedule[String(w)] = w % 2 === 0 ? [[6, 4], [1, 2]] : [[6, 1], [4, 2]];
+  const standings = { "6": { wins: 3, losses: 2, ties: 0, pointsFor: 480 }, "4": { wins: 3, losses: 2, ties: 0, pointsFor: 480 }, "1": { wins: 3, losses: 2, ties: 0, pointsFor: 470 }, "2": { wins: 2, losses: 3, ties: 0, pointsFor: 450 } };
+  const ruleset = { ...base0.ruleset, playoffs: { teams: 2, weeks: [15, 16, 17], source: base0.ruleset.playoffs!.source } };
+  const base = { ...base0, schedule, standings, ruleset, draws: 1000 } as typeof base0;
+  // The later-week rank sinks three of my starters, which lowers my playoff odds and so every playoff-weighted total.
+  const sink = new Map([["rb1", 12], ["wr1", 12], ["te1", 12]]);
+
+  it("protects every player the plan without the rule protects, at a margin where the playoff odds decide", () => {
+    for (const margin of [10, 60, 120, 134, 135, 140]) {
+      const strict = { ...base, preferences: { valuableMargin: margin } };
+      const off = new Set((planWeek(strict).valuable ?? []).map((v) => v.id));
+      const on = new Set((planWeek({ ...strict, laterRank: sink }).valuable ?? []).map((v) => v.id));
+      for (const id of off) expect(on.has(id), `margin ${margin}: ${id}`).toBe(true);
+    }
+  });
+
+  it("does not say 'valued from an earlier rank' for a player whose later weeks take the later-week rank", () => {
+    const higgins = base0.rosters.get(6)!.find((p) => p.id === "wr5")!; // Tee Higgins: off this week's page, an earlier rank on file
+    const fc = makeForecaster({ ...base0, laterRank: new Map([["wr5", 6]]) });
+    fc.forecastFor(higgins, base0.period.week! + 1);
+    expect(fc.priorUsed.has("wr5")).toBe(false);
+    const live = makeForecaster(base0);
+    live.forecastFor(higgins, base0.period.week! + 1);
+    expect(live.priorUsed.has("wr5")).toBe(true);
+  });
+});
