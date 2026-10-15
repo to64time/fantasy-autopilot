@@ -20,6 +20,8 @@ const POOL: Record<FantasyPosition, number> = { QB: 24, RB: 60, WR: 72, TE: 24, 
 const TEAMS = 12;
 const RANK_WINDOW = 10;
 const HORIZON = 3;
+/** Lead-share subsets reported beside D6 (R2). */
+const LEAD_SHARE_STEPS = [0.4, 0.5];
 
 interface Sample {
   season: number;
@@ -42,7 +44,7 @@ interface Sample {
   /** Rules that fired at W under the two-games-running variant (D7). */
   rulesPersist: Set<BreakoutRule>;
   /** Vacated-volume details when that rule fired (D6). */
-  vacated?: { leadPriorAvg: number; ownPriorAvg: number; gainW: number; bound: number };
+  vacated?: { leadPriorAvg: number; ownPriorAvg: number; gainW: number; bound: number; leadShare: number };
 }
 
 interface Pair {
@@ -90,6 +92,8 @@ export interface BreakoutStudyReport {
   /** Alerts per week: all ranked RB/WR/TE before the snap floor; after it; after the mine-or-unrostered filter; shown (limit 6). */
   volume: Record<string, { beforeFloor: number; afterFloor: number; afterRoster: number; shown: number; weeks: number; perSeason: Record<string, { beforeFloor: number; afterFloor: number; afterRoster: number }> }>;
   d6: { pairs: number; metBound: number; meanGain: number; meanBound: number; liftWeekW: number; ci90WeekW: [number, number]; perSeason: Record<string, { pairs: number; metBound: number; liftWeekW: number }> };
+  /** D6 restricted to leads with a prior carry share of at least the key (reported, never gated: MODEL.md → D → the Oct 15 follow-up's R2). */
+  d6ByLeadShare: Record<string, { alerts: number; withControl: number; metBound: number; liftWeekW: number; ci90WeekW: [number, number] }>;
   d7: { target: { alerts: number; alertsPersist: number; lift: number; liftPersist: number; ci90Persist: [number, number] }; carry: { alerts: number; alertsPersist: number; lift: number; liftPersist: number; ci90Persist: [number, number] } };
   d8: { alertsNoFloor: number; alertsFloor: number; removedShare: number; liftNoFloor: number; liftFloor: number };
   verdicts: Record<string, { pass: boolean; detail: string }>;
@@ -237,7 +241,7 @@ export function evaluateBreakouts(data: Loaded, testSeasons: number[], threshold
         if (v?.lead) {
           const leadPriorAvg = pointsOf(v.lead.id, w - thresholds.priorWeeks, w - 1);
           const ownPriorAvg = pointsOf(r.id, w - thresholds.priorWeeks, w - 1);
-          sample.vacated = { leadPriorAvg, ownPriorAvg, gainW: r.actual - ownPriorAvg, bound: 0.25 * leadPriorAvg };
+          sample.vacated = { leadPriorAvg, ownPriorAvg, gainW: r.actual - ownPriorAvg, bound: 0.25 * leadPriorAvg, leadShare: v.lead.share };
         }
         samples.push(sample);
         n++;
@@ -336,6 +340,18 @@ export function evaluateBreakouts(data: Loaded, testSeasons: number[], threshold
     d6.perSeason[S] = { pairs: vs.length, metBound: mean(vs.map((x) => (x.vacated!.gainW >= x.vacated!.bound ? 1 : 0))), liftWeekW: mean(ps.map((p) => p.diff0!)) };
   }
 
+  // R2: the same alerts and controls, leads with a larger prior share only.
+  const d6ByLeadShare: BreakoutStudyReport["d6ByLeadShare"] = {};
+  for (const min of LEAD_SHARE_STEPS) {
+    const flag = (x: Sample) => !!x.vacated && x.vacated.leadShare >= min;
+    const vs = samples.filter(flag);
+    const ps = pairsFor(flag).filter((p) => p.diff0 !== undefined);
+    d6ByLeadShare[min.toFixed(2)] = {
+      alerts: vs.length, withControl: ps.length, metBound: mean(vs.map((x) => (x.vacated!.gainW >= x.vacated!.bound ? 1 : 0))),
+      liftWeekW: mean(ps.map((p) => p.diff0!)), ci90WeekW: blockBootstrap(ps.map((p) => p.diff0!), ps.map((p) => `${p.season}|${p.week}`)),
+    };
+  }
+
   const d7: BreakoutStudyReport["d7"] = {
     target: { alerts: rules.target!.alerts, alertsPersist: persistTarget.alerts, lift: rules.target!.lift, liftPersist: persistTarget.lift, ci90Persist: persistTarget.ci90 },
     carry: { alerts: rules.carry!.alerts, alertsPersist: persistCarry.alerts, lift: rules.carry!.lift, liftPersist: persistCarry.lift, ci90Persist: persistCarry.ci90 },
@@ -353,11 +369,11 @@ export function evaluateBreakouts(data: Loaded, testSeasons: number[], threshold
     D3: { pass: gate(rules.carry!, 1.5), detail: `carry lift ${f(rules.carry!.lift)} ${ci(rules.carry!.ci90)} over ${rules.carry!.pairs} pairs; bound ≥ +1.5 with the interval above zero` },
     D4: { pass: Math.abs(rules["expectedTd-alone"]!.lift) <= 0.5, detail: `expected-TD-alone lift ${f(rules["expectedTd-alone"]!.lift)} ${ci(rules["expectedTd-alone"]!.ci90)} over ${rules["expectedTd-alone"]!.pairs} pairs (within ±0.5 of controls = the expected failure); the rule's own gate (≥ +1.0, interval above zero) ${gate(rules.expectedTd!, 1.0) ? "passes" : "fails"}: expectedTd lift ${f(rules.expectedTd!.lift)} ${ci(rules.expectedTd!.ci90)} over ${rules.expectedTd!.pairs} pairs` },
     D5: { pass: rules["target-or-carry"]!.medianRankGain >= 5 && rules["target-or-carry"]!.controlMedianRankGain <= 1 && rules["target-or-carry"]!.firstGameShare >= 0.6, detail: `target-or-carry alerts: median rank gain W→W+1 ${rules["target-or-carry"]!.medianRankGain.toFixed(1)} (controls ${rules["target-or-carry"]!.controlMedianRankGain.toFixed(1)}); lift by game ${rules["target-or-carry"]!.liftByGame.map(f).join(" / ")}, first-game share ${(100 * rules["target-or-carry"]!.firstGameShare).toFixed(0)}%; bounds ≥ 5 (controls ≤ 1) and ≥ 60%` },
-    D6: { pass: d6.pairs >= 100 && d6.metBound >= 0.5 && d6.liftWeekW >= 2.0 && d6.ci90WeekW[0] > 0, detail: `${d6.pairs} lead-out pairs; ${(100 * d6.metBound).toFixed(0)}% scored ≥ 0.25 × the lead's prior average above their own (mean gain ${f(d6.meanGain)} vs mean bound ${f(d6.meanBound)}); week-W lift vs control ${f(d6.liftWeekW)} ${ci(d6.ci90WeekW)}; bounds ≥ 100 pairs, ≥ +2.0 with the interval above zero` },
+    D6: { pass: d6.pairs >= 100 && d6.metBound >= 0.5 && d6.liftWeekW >= 2.0 && d6.ci90WeekW[0] > 0, detail: `${d6.pairs} lead-out pairs; ${(100 * d6.metBound).toFixed(0)}% scored ≥ 0.25 × the lead's prior average above their own (mean gain ${f(d6.meanGain)} vs mean bound ${f(d6.meanBound)}); week-W lift vs control ${f(d6.liftWeekW)} ${ci(d6.ci90WeekW)}; bounds ≥ 100 pairs, ≥ 50% meeting the 0.25 × lead bound, ≥ +2.0 with the interval above zero` },
     D7: { pass: ["target", "carry"].every((r) => { const d = d7[r as "target" | "carry"]; return d.alerts > 0 && d.alertsPersist / d.alerts <= 0.5 && d.liftPersist - d.lift >= 0.5; }), detail: `two games running: target ${d7.target.alerts} → ${d7.target.alertsPersist} alerts, lift ${f(d7.target.lift)} → ${f(d7.target.liftPersist)} ${ci(d7.target.ci90Persist)}; carry ${d7.carry.alerts} → ${d7.carry.alertsPersist}, lift ${f(d7.carry.lift)} → ${f(d7.carry.liftPersist)} ${ci(d7.carry.ci90Persist)}; bounds volume cut ≥ 50% and lift up ≥ +0.5` },
     D8: { pass: gate(rules.snap!, 1.0) && d8.removedShare >= 0.3 && d8.liftNoFloor - d8.liftFloor < 0.2, detail: `snap lift ${f(rules.snap!.lift)} ${ci(rules.snap!.ci90)} over ${rules.snap!.pairs} pairs (bound ≥ +1.0, interval above zero); the floor removes ${(100 * d8.removedShare).toFixed(0)}% of snap alerts (${d8.alertsNoFloor} → ${d8.alertsFloor}) and moves the lift ${f(d8.liftNoFloor)} → ${f(d8.liftFloor)} (bounds ≥ 30% removed, lift lower by < 0.2)` },
   };
-  return { thresholds, trainFrom: Math.min(...[...data.seasons.keys()]), seasons: testSeasons, weeks: [wFrom, wTo], rankWindow: RANK_WINDOW, samples: samples.length, rules, volume, d6, d7, d8, verdicts };
+  return { thresholds, trainFrom: Math.min(...[...data.seasons.keys()]), seasons: testSeasons, weeks: [wFrom, wTo], rankWindow: RANK_WINDOW, samples: samples.length, rules, volume, d6, d6ByLeadShare, d7, d8, verdicts };
 }
 
 function statusMap(s: SeasonData, w: number): Map<string, { status: string }> {
@@ -388,6 +404,8 @@ export function describeBreakoutStudy(r: BreakoutStudyReport): string {
   }
   const v = r.volume["RB/WR/TE"]!;
   lines.push(`Volume per week: ${v.beforeFloor.toFixed(1)} before the snap floor, ${v.afterFloor.toFixed(1)} after it, ${v.afterRoster.toFixed(1)} after the roster filter, ${v.shown.toFixed(1)} shown · ${Object.entries(v.perSeason).map(([s, x]) => `${s}: ${x.beforeFloor.toFixed(1)}/${x.afterFloor.toFixed(1)}/${x.afterRoster.toFixed(1)}`).join(" · ")}`);
+  lines.push(`D6 per season: ${Object.entries(r.d6.perSeason).map(([s, x]) => `${s}: ${x.pairs} alerts, ${(100 * x.metBound).toFixed(0)}% met, ${f(x.liftWeekW)}`).join(" · ")}`);
+  for (const [k, x] of Object.entries(r.d6ByLeadShare ?? {})) lines.push(`D6 lead share ≥ ${k} (reported, not gated): ${x.alerts} alerts (${x.withControl} with a control), ${(100 * x.metBound).toFixed(0)}% met the bound, week-W lift ${f(x.liftWeekW)} [${f(x.ci90WeekW[0])}, ${f(x.ci90WeekW[1])}]`);
   for (const [k, x] of Object.entries(r.verdicts)) lines.push(`${k} ${x.pass ? "PASS" : "FAIL"}: ${x.detail}`);
   return lines.join("\n");
 }

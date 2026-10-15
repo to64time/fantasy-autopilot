@@ -134,8 +134,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   ledger row's `explanation`, never its payload. `sources.ts` (MODEL.md → E): every plan logs ours / FantasyPros /
   Yahoo per rostered player point in time; `gradeSources` scores them on Tuesday with the pre-registered adoption rule
   (`pnpm sources:seed` builds the ATMFL-era evidence, never counted). `breakouts.ts` (MODEL.md → D): usage-spike and
-  vacated-volume alerts with thresholds as data in the fit's `breakouts` block; every rule failed its study, so all
-  thresholds are null and nothing fires. `market.ts`: the market view for proposals from `PlanInput.market`.
+  vacated-volume alerts with thresholds as data in the fit's `breakouts` block; every rule failed its study (vacated volume
+  again on Oct 15 with 2025 added, `docs/backtest/breakouts-2021-2025.json`), so all thresholds are null and nothing fires. `market.ts`: the market view for proposals from `PlanInput.market`.
   `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.

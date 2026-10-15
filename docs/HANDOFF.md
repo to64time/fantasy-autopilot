@@ -4,6 +4,62 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2r — Thursday Oct 15, 2026 — vacated-volume follow-up run and closed; merged into main
+- Branch `claude/wonderful-volta-miyuue`, fast-forwarded onto `claude/exciting-lovelace-sytlp1` (session 2q's two
+  commits). Kyle opened with the 2q summary, and the one queued cloud item was the vacated-volume breakout re-run with 2025.
+  At the end he said "merge into main": merged through a PR with 2q's work and this session's.
+- Data: `data/raw` rebuilt in the container (nflverse 2020-2026 stats / team stats / injuries / weekly rosters / snap
+  counts, `games.csv`, ffopportunity `ep_weekly_2021..2025`, DynastyProcess `db_fpecr.parquet` (clone at `7caac4e`) →
+  `fp_ecr_weekly_2019_2024.csv`, `_2025.csv`, `_2026.csv` with pyarrow). `fp_latest_weekly.csv` was not fetched, since
+  only `plan:week` needs it.
+- **Pre-registered before any run** (MODEL.md → D → "Follow-up, pre-registered (Oct 15, 2026, before the run)"):
+  - First version `dcd407f`. Two independent auditors then checked it against the code before anything ran, and their
+    fixes went in as `5adf0b2`:
+    - the vintage-check commands would have overwritten the committed reports;
+    - more of 2025 had already been seen than the draft disclosed;
+    - a pass was arithmetically impossible on unchanged inputs, so a pass now cannot ship;
+    - G-a is known to hold;
+    - G-b's 50%-of-backups reading, in the code since Oct 13, is now in the text, and the printed D6 verdict states it.
+  - Delivery-slot condition found while writing: the tested trigger reads game-week injury status, and no live slot reads
+    the same thing. The Tuesday snapshot has no Out statuses yet, the live code falls back to Yahoo statuses, and there
+    is no per-slot gate. Any future vacated-volume test must be slot-matched.
+- **Result (`docs/backtest/breakouts-2021-2025.json`):** both vintage checks reproduce the committed breakout reports in
+  every field to 1e-9. The five-season run matches the prediction exactly: 109 alerts, 41% meeting the 0.25 × lead bound
+  (G-b needs 50%), week-W lift +1.50 [+0.68, +2.22] (G-c needs +2.0), positive in every season but above +2.0 only in 2021.
+  Lead-share subsets show no dose-response (≥ 0.40: +1.83; ≥ 0.50: +1.42). **Fails; `transfer` stays null; nothing
+  ships; no fixture changed.** The follow-up is closed and reopens only on games after Oct 15, 2026 (about 20 alerts a
+  season).
+- Harness: `d6ByLeadShare` in the breakout report (reported, never gated), and the D6 detail string states the 50% bound.
+- A review of 2q's code commit `af3e9a5` (planner free-agent pool in one call, shared trade context, `respondTrade`
+  confirming an accept listed for league review) was still running when Kyle asked for the merge. Its findings, if
+  any, go in a follow-up branch.
+- Next: Kyle's machine list in `docs/RUNBOOK-WEEK7.md`, unchanged: pull main on the PC, SETUP §1-4 and seed, executor
+  login, `read --week 7 --market-psv`, the three page captures, a watched first save, the Sunday loop, the Tuesday waiver
+  alert. Cloud queue: empty. The live studies (E, C) start with the first real plan.
+
+---
+
+## Session 2q — Wednesday Oct 14, 2026 — the two deferred review items, from the cloud
+- Branch `claude/exciting-lovelace-sytlp1` from `main` at `d2e5c18` (PR #2 merged). Kyle opened the session with the
+  2p summary; his three decisions (verdict band, ladder rule for Week 7, approval level after a clean week) are still
+  open, so this session took the cloud items that need none of them.
+- **Planner speed**: `finishPlan` valued each free agent with its own `restOfSeason` call (28 s on a local Week 6
+  plan). The free-agent pool is now valued in the same call as the rosters (`extra`), the per-player fallback stays
+  for anything not on the rank page. `gradeIncomingOffers` builds one trade context for every offer (`gradeOffer`
+  takes an optional context). Proof: the full plan, the rest-of-season numbers and two graded offers from the
+  regression input are byte-identical before and after; the regression test still passes.
+- **`respondTrade` after an accept** (YAHOO-CONNECTOR item 5): a still-matching block on the re-read fails the row only
+  when it carries a review link; a match without one is the answered trade awaiting league review, `confirmed` with a
+  note that the executor writes into the ledger row. Synthetic markup only; the real capture decides whether the rule
+  holds. 1 new test. 433 tests green, 6 skipped page captures.
+- **Kyle's decisions (Oct 15):** (1) verdict band stays +1.5 / −2 (recorded in MODEL.md, no threshold study);
+  (2) waivers open in Week 7 as configured (`leagues.json` → `automation` unchanged); (3) after a clean week the
+  approval level stays at `recommend` (no auto level for waiver claims yet; revisit after Week 7's results).
+- Next: Kyle's machine list in `docs/RUNBOOK-WEEK7.md` unchanged. Cloud, when wanted: the vacated-volume breakout
+  re-run with 2025 (needs `data/raw` rebuilt, ~2 h); nothing else is queued.
+
+---
+
 ## Session 2p — Wednesday Oct 14, 2026 — PR #1 merged; depth study run; decision layer v1.4 (hazard inside the simulation); Week 7 go-live prepared
 - Kyle: "merge 1 then start the study", then "model a" (the bench-depth item). PR #1 merged into `main` (merge commit
   `88b80c7`); this session's branch `claude/youthful-archimedes-6jjffu` was reset onto it. **PR #2 opened at the end of
