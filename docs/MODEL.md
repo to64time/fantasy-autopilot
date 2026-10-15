@@ -2344,3 +2344,32 @@ later-week rank is a separate question for a later study.
 - **Merge:** the study branch (the study, its reports and the inert hook) goes into main now.
 
 The wiring is built behind the fixture field and stays off until the switch-on.
+
+**Wired, off (Oct 15, 2026).** The pass branch's wiring is built behind the fit's new `laterRank` field. The shipped
+fixture does not carry it, so every live number is unchanged until the switch-on.
+- **`fit.laterRank: { rule: "ros-order" }`.** `makeForecaster` builds R1o from `PlanInput.rosEcr` and this week's
+  page, for QB, RB, WR and TE. `fit.version` is unchanged, so every seed stays as it is.
+  - The page counts only when current: its scrape (16:00Z on its date) comes after the last kickoff of the latest week
+    whose games have all kicked off.
+  - Otherwise the later weeks keep this week's rank, with a plan note saying why. With no page, they keep it too, with
+    a note.
+  - `PlanInput.laterRank` stays the harness's override.
+- **The guardrail (Kyle's rule).** While a later-week rank is active, `finishPlan` also computes the valuable list on
+  this week's rank and keeps the union. The added players' reason says "protected under either rule".
+- **Source.** `SOURCES.fantasyprosRos` is `db_fpecr_latest.csv`, Friday scrapes, maxAge 8 days, never in `inputAges`.
+  The worker fetches it only when the fit's field is set. A failure is a warning and leaves the later weeks on this
+  week's rank. Each distinct file is kept as an `ecr-ros` snapshot.
+  - `parseRosPositional` and `isRosPositionalRow` live in `@fa/ingest`, shared by the study loader and the worker.
+  - `tools/lib/local-plan-input.ts` reads `data/raw/db_fpecr_latest.csv` when the field is set.
+- **Tests:**
+  - off by default;
+  - a current page moves only the later weeks, at skill positions;
+  - a lagged page or none keeps this week's rank, with a note;
+  - this week's lineup, totals, win probability and forecasts equal the golden with the rule on;
+  - the union protects a player valuable only on this week's rank.
+
+**Switch-on, after Week 7 settles (Kyle):**
+1. Add `"laterRank": { "rule": "ros-order" }` to `fixtures/models/nfl-v1.json`.
+2. Run `pnpm later-rank:dry-run --week <N>` on a Friday-or-later page, and `pnpm plan:week --week <N>` with
+   `data/raw/db_fpecr_latest.csv` present.
+3. Merge. The worker reads the fixture on its next deploy.

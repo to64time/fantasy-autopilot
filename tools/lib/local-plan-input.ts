@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { parseScrape, rosterFromScrape } from "@fa/connector-manual";
 import { parseMarketPsv, resolveMarket } from "@fa/connector-yahoo";
 import { type LeaguePreferences, resolvePreferences } from "@fa/db";
-import { parseCsv, parseEcrHistoryWeekly, parseGames, parseInjuries, parseWeeklyEcr, teamGames } from "@fa/ingest";
+import { parseCsv, parseEcrHistoryWeekly, parseGames, parseInjuries, parseRosPositional, parseWeeklyEcr, teamGames } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normalizeTeam } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
@@ -65,6 +65,8 @@ export function localPlanInput(o: LocalOptions): PlanInput {
     factsThisSeason: [...playerFacts(thisPlayers, o.season), ...defenseFacts(read(`stats_team_week_${o.season}.csv`), thisPlayers, games, o.season)],
     factsLastSeason: [...playerFacts(lastPlayers, o.season - 1), ...defenseFacts(read(`stats_team_week_${o.season - 1}.csv`), lastPlayers, games, o.season - 1)],
     ecr, priorEcr, injuries: parseInjuries(read(`injuries_${o.season}.csv`)),
+    // The later-week rank's rest-of-season page (DynastyProcess db_fpecr_latest.csv), read only when the fit's rule is on.
+    ...(fit.laterRank && existsSync(`${o.raw}/db_fpecr_latest.csv`) ? { rosEcr: parseRosPositional(read("db_fpecr_latest.csv")) } : {}),
     teamGames: teamGames(games.filter((g) => g.season === o.season)),
     preferences: prefs,
     schedule: cfg.schedule,

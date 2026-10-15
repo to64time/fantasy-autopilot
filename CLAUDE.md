@@ -136,6 +136,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (`pnpm sources:seed` builds the ATMFL-era evidence, never counted). `breakouts.ts` (MODEL.md → D): usage-spike and
   vacated-volume alerts with thresholds as data in the fit's `breakouts` block; every rule failed its study (vacated volume
   again on Oct 15 with 2025 added, `docs/backtest/breakouts-2021-2025.json`), so all thresholds are null and nothing fires. `market.ts`: the market view for proposals from `PlanInput.market`.
+  `later-rank.ts` (MODEL.md → "The later-week rank"): `laterRanks` (median of 4, ROS, ROS order on the weekly scale);
+  the fit's `laterRank: { rule: "ros-order" }` field (absent in the fixture until Kyle's switch-on after Week 7) puts
+  FantasyPros' rest-of-season order behind the later weeks' mean when `PlanInput.rosEcr` is current, and the guardrail
+  then protects a player valuable under either rule; `pnpm backtest:later-rank` / `:decide` and `pnpm later-rank:dry-run`.
   `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.

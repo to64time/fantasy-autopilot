@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { and, desc, eq, lt } from "drizzle-orm";
 import { type Db, leagues, snapshots } from "@fa/db";
-import { type EcrRow, SOURCES, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseSnapCounts, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
+import { type EcrRow, SOURCES, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseRosPositional, parseSnapCounts, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
 import { type MarketSnapshot, sha256Hex } from "@fa/core";
 import { type PlayerWeekFact, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
@@ -89,6 +89,15 @@ export async function latestStandings(db: Db, leagueId: string): Promise<PlanInp
 /** The fields of a consensus row worth keeping week to week (what the later-week forecast needs). */
 const compactEcr = (r: EcrRow): EcrRow => ({ scrapeDate: r.scrapeDate, fantasyprosId: r.fantasyprosId, name: r.name, position: r.position, team: r.team, ecr: r.ecr });
 
+/** The rest-of-season rows the later-week rank read, kept as an "ecr-ros" snapshot once per distinct file (recorded inputs). */
+export async function rememberRos(db: Db, leagueId: string, periodKey: string, rows: EcrRow[]): Promise<void> {
+  if (!rows.length) return;
+  const compact = rows.map(compactEcr);
+  const sha256 = sha256Hex(JSON.stringify(compact));
+  const same = await db.select({ id: snapshots.id }).from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "ecr-ros"), eq(snapshots.sha256, sha256))).limit(1);
+  if (!same[0]) await saveSnapshot(db, { leagueId, source: "fantasypros", kind: "ecr-ros", periodKey, fetchedAt: new Date(), sha256, payload: { scrapeDate: compact.reduce((m, r) => (r.scrapeDate > m ? r.scrapeDate : m), ""), rows: compact } });
+}
+
 /**
  * This week's consensus rows are kept as an "ecr-weekly" snapshot (once per distinct file), and the earlier
  * weeks' rows come back as `priorEcr`: the stored snapshots of earlier periods, plus the committed seed
@@ -153,6 +162,18 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
       console.warn(`expected points unavailable for ${season}: ${(e as Error).message}`);
     }
   }
+  // The later-week rank (docs/MODEL.md → "The later-week rank"): the rest-of-season page, only when the fit's rule is
+  // on. Optional: never an input age, so a missing or failed file never holds a plan (the planner notes it and keeps
+  // this week's rank for the later weeks).
+  let rosEcr: EcrRow[] | undefined;
+  if (fit.laterRank) {
+    try {
+      rosEcr = parseRosPositional(parseCsv((await pull(db, undefined, "fantasyprosRos", { season, week })).text));
+      await rememberRos(db, cfg.id, periodKeyNow, rosEcr);
+    } catch (e) {
+      console.warn(`rest-of-season page unavailable: ${(e as Error).message}`);
+    }
+  }
   const pair = (cfg.schedule[String(week)] ?? []).find(([a, b]) => a === cfg.myTeam || b === cfg.myTeam);
   const opponentTeam = pair ? (pair[0] === cfg.myTeam ? pair[1] : pair[0]) : undefined;
   const inputAges: InputAge[] = [
@@ -184,6 +205,7 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     factsLastSeason: [...playerFacts(lastRows, season - 1), ...defenseFacts(parseCsv(lastTeams.text), lastRows, allGames, season - 1)],
     ecr: ecrRows,
     priorEcr,
+    rosEcr,
     injuries: parseInjuries(parseCsv(injuries.text)),
     teamGames: teamGames(allGames.filter((g) => g.season === season)),
     streamingThreshold: (league.settings as { streamingThreshold?: number }).streamingThreshold ?? 1.5,

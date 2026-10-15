@@ -18,6 +18,7 @@ import { type StashIdea, type ValuablePlayer, type ValuedRosterPlayer, playoffSt
 import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIncoming, gradeIncomingOffers, simInputs, simulatedMarginals, tradeValuation } from "./trades";
 import { type SourceLog, buildSourceLog } from "./sources";
 import { type BreakoutAlert, type BreakoutsFit, describeBreakouts, planBreakouts } from "./breakouts";
+import { type RankPage, laterRanks } from "./later-rank";
 
 export interface LiveFit extends Fitted {
   version: string;
@@ -29,6 +30,14 @@ export interface LiveFit extends Fitted {
   handcuff?: HandcuffShare;
   /** Breakout-alert thresholds (versioned data; absent in fits before the item-D study): alerts only, never a forecast input. */
   breakouts?: BreakoutsFit;
+  /**
+   * The later-week rank rule (docs/MODEL.md → "The later-week rank"). With `ros-order`, the mean of every week after
+   * this one takes FantasyPros' rest-of-season order on the weekly scale (from `PlanInput.rosEcr`), for QB, RB, WR and
+   * TE, whenever that page is current: scraped after the last completed week's games. Otherwise the later weeks keep
+   * this week's rank, with a plan note. This week, P(play), the tiers and the cap never read it. While it is on, the
+   * valuable-player guardrail protects a player valuable under either rule (Kyle, Oct 15). Absent = this week's rank.
+   */
+  laterRank?: { rule: "ros-order" };
 }
 
 /**
@@ -100,6 +109,11 @@ export interface PlanInput {
    * earlier one). This week's forecast, P(play), the tier and the unranked cap never read it. Absent = the live rule.
    */
   laterRank?: ReadonlyMap<string, number>;
+  /**
+   * This week's FantasyPros rest-of-season positional rows (`parseRosPositional` of DynastyProcess `db_fpecr_latest.csv`),
+   * read by the fit's `laterRank` rule; absent or empty = the later weeks keep this week's rank.
+   */
+  rosEcr?: EcrRow[];
   injuries: InjuryRow[];
   teamGames: Map<string, TeamGameView>;
   streamingThreshold?: number;
@@ -216,6 +230,8 @@ export interface Forecaster {
   priorById: Map<string, EcrRow>;
   /** Players whose later-week forecasts used an earlier rank (filled as forecasts are made). */
   priorUsed: Set<string>;
+  /** Whether a later-week rank (the fit's rule on a current page, or `PlanInput.laterRank`) moves the later weeks' mean. */
+  laterRankActive: boolean;
   notes: string[];
   season: number;
   week: number;
@@ -259,6 +275,8 @@ export function makeForecaster(input: PlanInput): Forecaster {
   for (const r of ecrById.values()) pageDepth.set(r.position, Math.max(pageDepth.get(r.position) ?? 0, r.ecr));
 
   const hazard = (fit.persistence as { hazard?: HazardLike } | undefined)?.hazard;
+  // The later weeks' rank: the study harness's override, else the fit's rule on a current rest-of-season page.
+  const laterMap = input.laterRank ?? liveLaterRank(input, ecrById, notes);
   // Owner injury overrides: the owner's timeline beats the report and the fitted curves for the players listed.
   // One whose return week is already behind us (outThrough before last week) is stale and ignored.
   const overrides = new Map<string, InjuryOverrideInput>();
@@ -322,7 +340,7 @@ export function makeForecaster(input: PlanInput): Forecaster {
       pPlay = Math.min(healthy, overridePlayAhead(override, w) * (healthy / fit.playRates.start[""]));
       pPlaySim = undefined;
     }
-    const later = w > week ? input.laterRank?.get(p.id) : undefined;
+    const later = w > week ? laterMap?.get(p.id) : undefined;
     const fc = forecastPlayer(ruleset, fit, {
       position: p.position,
       rank: later ?? ecr?.ecr,
@@ -347,7 +365,48 @@ export function makeForecaster(input: PlanInput): Forecaster {
     };
   };
   const forecastOne: Forecaster["forecastOne"] = (p) => (forecasts[p.id] ??= forecastFor(p, week));
-  return { forecasts, forecastOne, forecastFor, ecrById, priorById, priorUsed, notes, season, week };
+  return { forecasts, forecastOne, forecastFor, ecrById, priorById, priorUsed, laterRankActive: !!laterMap?.size, notes, season, week };
+}
+
+const LATER_SKILL = new Set<FantasyPosition>(["QB", "RB", "WR", "TE"]);
+
+/** The end (last kickoff) of the latest week whose last game has kicked off by `now`, from the schedule. */
+export function lastCompletedWeek(teamGames: ReadonlyMap<string, TeamGameView>, season: number, now: Date): { week: number; end: Date } | undefined {
+  const lastKick = new Map<number, number>();
+  for (const [key, g] of teamGames) {
+    const [s, w] = key.split("|");
+    if (Number(s) !== season) continue;
+    lastKick.set(Number(w), Math.max(lastKick.get(Number(w)) ?? 0, g.kickoff.getTime()));
+  }
+  let best: { week: number; end: Date } | undefined;
+  for (const [w, t] of lastKick) if (t <= now.getTime() && (!best || w > best.week)) best = { week: w, end: new Date(t) };
+  return best;
+}
+
+/**
+ * The fit's later-week rank rule on this run's inputs (docs/MODEL.md → "The later-week rank"): R1o from the
+ * rest-of-season page when it is current, else undefined (the later weeks keep this week's rank) with a note saying why.
+ * A page is current when its scrape (taken as 16:00Z on its date, the loader's rule) comes after the last completed
+ * week's last kickoff: the lagged page (from before last week's games) failed its test.
+ */
+function liveLaterRank(input: PlanInput, ecrById: Map<string, EcrRow>, notes: string[]): ReadonlyMap<string, number> | undefined {
+  const rule = input.fit.laterRank?.rule;
+  if (!rule) return undefined;
+  const rows = input.rosEcr ?? [];
+  if (!rows.length) {
+    notes.push("Later weeks keep this week's rank: no FantasyPros rest-of-season page in this run's inputs.");
+    return undefined;
+  }
+  const scrape = rows.reduce((m, r) => (r.scrapeDate > m ? r.scrapeDate : m), "");
+  const done = lastCompletedWeek(input.teamGames, input.period.season, input.now);
+  if (done && new Date(`${scrape}T16:00:00Z`).getTime() < done.end.getTime()) {
+    notes.push(`Later weeks keep this week's rank: the newest FantasyPros rest-of-season page (scraped ${scrape}) predates week ${done.week}'s games, and the lagged page failed its test (docs/MODEL.md → "The later-week rank").`);
+    return undefined;
+  }
+  const page = (m: Map<string, EcrRow>): RankPage => new Map([...m].filter(([, r]) => LATER_SKILL.has(r.position)).map(([id, r]) => [id, { position: r.position, ecr: r.ecr }]));
+  const out = laterRanks(rule, { thisWeek: page(ecrById), earlier: [], ros: page(mapEcr(rows, input.index, input.rosters)) });
+  notes.push(`Later weeks use FantasyPros' rest-of-season order on the weekly scale (scraped ${scrape}, ${out.size} players) behind their mean; this week, P(play) and the tiers keep this week's rank (docs/MODEL.md → "The later-week rank").`);
+  return out;
 }
 
 export interface RestOfSeason {
@@ -585,6 +644,25 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   const replacement = new Map<FantasyPosition, { name: string; value: number }>();
   for (const fa of freeAgents) if ((replacement.get(fa.position)?.value ?? -1) < fa.value) replacement.set(fa.position, { name: fa.name, value: fa.value });
   const valuable = valuablePlayers(myValued, replacement, { margin: input.preferences?.valuableMargin });
+  // While a later-week rank is on, a player valuable under this week's rank stays valuable too (Kyle, Oct 15: protected
+  // under either rule for the rest of 2026; the new rank calls fewer bench players valuable).
+  if (_fc.laterRankActive) {
+    const asLive = { ...input, laterRank: new Map<string, number>() };
+    const live = restOfSeason(asLive, { playoffs, extra: freeAgentPool }).players;
+    const liveValue = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }) => {
+      const v = live.get(p.id) ?? restOfSeason(asLive, { playoffs, extra: [p] }).players.get(p.id);
+      return { value: v?.total ?? 0, playoffValue: v ? v.weekly.reduce((a, x, i) => a + (playoffWeekSet.has(ros.weeks[i]!) ? x : 0), 0) : 0 };
+    };
+    const mine0 = mine.map((p) => ({ id: p.id, name: p.name, position: p.position, ...liveValue(p), starter: starterIds.has(p.id), protected: protectedIds.has(p.id), ...(recentRank.get(p.id) ? { recentRank: recentRank.get(p.id) } : {}) }));
+    const rep0 = new Map<FantasyPosition, { name: string; value: number }>();
+    for (const p of freeAgentPool) {
+      const v = liveValue(p).value;
+      if ((rep0.get(p.position)?.value ?? -1) < v) rep0.set(p.position, { name: p.name, value: v });
+    }
+    for (const v of valuablePlayers(mine0, rep0, { margin: input.preferences?.valuableMargin })) {
+      if (!valuable.some((x) => x.id === v.id)) valuable.push({ ...v, reason: `${v.reason} (on this week's rank; protected under either rule)` });
+    }
+  }
   const valuableIds = new Set(valuable.map((v) => v.id));
   for (const i of intents) {
     const drop = (i.payload as { drop?: unknown }).drop;
