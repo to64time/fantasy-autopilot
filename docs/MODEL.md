@@ -2282,3 +2282,30 @@ One consequence of the lag rule, written down for that decision: the rest-of-sea
 runs (R1o) and the Tuesday-Thursday runs (L0) every week. A trade grade or a valuable flag can differ between Sunday's
 plan and Tuesday's waiver alert for that reason alone. Week 7 is the first live week, so the timing of the switch is
 Kyle's call as well.
+
+**Dry run on the real Week 6 (Oct 15, `pnpm later-rank:dry-run --week 6`).** Inputs:
+- the week 5 roster scrape;
+- the Oct 15 weekly page;
+- the Oct 9 ROS page, the newest that exists: it ranked week 5, so this is the lagged case, which the rule leaves on L0.
+  It is applied here anyway to show the size of the change.
+
+The planner's `mapEcr` resolves 380 of 381 ROS skill rows (99.7%). What moves:
+- **This week:** the lineup and win probability are identical, as designed.
+- **Valuable list:** 14 players under both rules, none gained or lost.
+- **Stashes:** none under either rule.
+- **My playoff odds:** 68.2% → 78.8%, title 8.9% → 16.4%.
+- **My roster's rest-of-season points through week 14** (rank in brackets):
+
+  | Player | Live (weekly rank) | R1o (R1o rank) |
+  |---|---|---|
+  | Ja'Marr Chase | 25.3 (WR49) | 47.0 (WR2) |
+  | Rashee Rice | 59.2 (WR40) | 74.1 (WR18) |
+  | Caleb Williams | 115.4 | 124.5 |
+  | Kyren Williams | 91.7 (RB4) | 84.9 (RB9) |
+  | Mike Evans | 57.3 (WR11) | 52.4 (WR21) |
+
+  The rest are within ±7.
+
+Chase's value under R1o is still held down by his P(play): the tier that sets it reads L0's rank (WR49 = "deep",
+healthy 0.638 against 0.993 for a startable WR), as this study kept it on purpose. Whether the tier should follow the
+later-week rank is a separate question for a later study.
