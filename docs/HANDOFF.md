@@ -51,8 +51,19 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - a player stays protected if either rule calls him valuable, for the rest of 2026;
   - merge the study branch now.
 
-  The wiring (fixture field `laterRank`, the optional `db_fpecr_latest.csv` source with the content-date rule, never in
-  `inputAges`, the union guardrail) is built behind the fixture field and off until the switch-on.
+  The wiring is **built and off** (commit `26a80e8`):
+  - `fit.laterRank { rule: "ros-order" }`;
+  - `PlanInput.rosEcr`;
+  - the content-date lag rule with plan notes;
+  - the union guardrail;
+  - `SOURCES.fantasyprosRos`, fetched only when the field is set, never an input age, kept as an `ecr-ros` snapshot.
+
+  PR #5 (the study) is merged into main as `47c15a5`. The wiring goes in its own PR after its review.
+- **Switch-on (after Week 7 settles, Kyle's call):**
+  1. Add `"laterRank": { "rule": "ros-order" }` to `fixtures/models/nfl-v1.json`, with `fit.version` unchanged.
+  2. Dry-run on a Friday-or-later page: `pnpm later-rank:dry-run --week N`, and `pnpm plan:week --week N` with
+     `data/raw/db_fpecr_latest.csv` present.
+  3. Merge; Trigger.dev picks the fixture up on its next deploy.
 - New code:
   - the `PlanInput.laterRank` hook (inert by default; the regression golden is unchanged) and `laterRanks` in
     `@fa/planner`;
