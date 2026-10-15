@@ -40,13 +40,16 @@ const laterRank = laterRanks("ros-order", { thisWeek: page(fc.ecrById as never),
 console.log(`weekly page ${[...fc.ecrById.values()].filter((r) => SKILL.has(r.position)).length} skill rows (scraped ${[...new Set([...fc.ecrById.values()].map((r) => r.scrapeDate))].join(", ")}); R1o ranks ${laterRank.size} players`);
 console.log(`Note: the newest ROS page ranks the week its scrape falls in; a page from before the last completed week's games is the lagged case, which the rule leaves on L0. This dry run applies it anyway to show the size of the change.`);
 
-const base = planWeek(input);
+// The baseline is this week's rank explicitly (an empty override), so the comparison holds once the fixture's field is on.
+const live = { ...input, laterRank: new Map<string, number>() };
+const base = planWeek(live);
 const withRule = planWeek({ ...input, laterRank });
 const names = (p: typeof base) => new Map((p.valuable ?? []).map((v) => [v.name, v.reason]));
 const v0 = names(base), v1 = names(withRule);
-console.log(`\nValuable players (drop needs Kyle's approval): live ${v0.size}, R1o ${v1.size}`);
+console.log(`\nValuable players (drop needs Kyle's approval): live ${v0.size}, R1o with the either-rule guardrail ${v1.size}`);
 for (const [n, why] of v0) if (!v1.has(n)) console.log(`  loses the flag under R1o: ${n} (${why})`);
 for (const [n, why] of v1) if (!v0.has(n)) console.log(`  gains the flag under R1o: ${n} (${why})`);
+for (const [n, why] of v1) if (/either rule/.test(why)) console.log(`  kept by the either-rule guardrail (R1o alone would not flag him): ${n}`);
 const po = (p: typeof base) => p.playoffs ? `${(100 * p.playoffs.mine.playoff).toFixed(1)}% playoffs, ${(100 * (p.playoffs.mine.champion ?? 0)).toFixed(1)}% title` : "no playoff odds";
 console.log(`\nMy playoff odds: live ${po(base)} · R1o ${po(withRule)}`);
 const st = (p: typeof base) => (p.stashes ?? []).map((s) => s.summary);
@@ -54,7 +57,7 @@ console.log(`\nStashes (waiver suggestions), live:\n${st(base).map((s) => `  ${s
 const same = JSON.stringify(base.lineup) === JSON.stringify(withRule.lineup) && base.winProbability === withRule.winProbability;
 console.log(`\nThis week's lineup and win probability identical: ${same ? "yes" : "NO"}`);
 const mine = input.rosters.get(input.myTeam) ?? [];
-const r0 = restOfSeason(input).players, r1 = restOfSeason({ ...input, laterRank }).players;
+const r0 = restOfSeason(live).players, r1 = restOfSeason({ ...input, laterRank }).players;
 const moves = mine.filter((p) => SKILL.has(p.position)).map((p) => ({ name: p.name, pos: p.position, live: r0.get(p.id)?.total ?? 0, r1o: r1.get(p.id)?.total ?? 0, rank: fc.forecastFor(p, week + 1).rank, later: laterRank.get(p.id) })).sort((a, b) => Math.abs(b.r1o - b.live) - Math.abs(a.r1o - a.live));
 console.log(`\nMy roster, rest-of-season points through week 14 (live → R1o; weekly rank → R1o rank):`);
 for (const m of moves) console.log(`  ${m.name.padEnd(24)} ${m.pos}  ${m.live.toFixed(1).padStart(6)} → ${m.r1o.toFixed(1).padStart(6)}  (${m.rank?.toFixed(1) ?? "-"} → ${m.later?.toFixed(0) ?? "live"})`);

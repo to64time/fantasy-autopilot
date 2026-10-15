@@ -40,7 +40,9 @@ Last synced: 2026-10-10.
 ## Data sources
 NFL (in use or planned): nflverse releases (stats, snaps, injuries, schedules with lines; CC-BY-4.0, credit FTN data),
 ffopportunity expected points, Sleeper projections (undocumented endpoint, non-commercial), FantasyPros consensus via
-DynastyProcess CSV (personal use), The Odds API free key (500 credits/month). Not used: ESPN (Disney terms ban scrapers
+DynastyProcess CSV (personal use): the weekly ranks (`fp_latest_weekly.csv`, daily) and, for the later-week rank
+(MODEL.md → "The later-week rank"), the rest-of-season ranks (`db_fpecr_latest.csv`, Friday scrapes; same terms, Kyle's
+choice), The Odds API free key (500 credits/month). Not used: ESPN (Disney terms ban scrapers
 and AI use), NFL.com (terms ban systematic retrieval), Yahoo projections.
 NBA (decide in NBA phase): official injury-report PDFs and cdn.nba.com (NBA.com terms bar fantasy use), DARKO, Hashtag
 Basketball; Basketball-Reference only for manual checks; not Spotrac/RealGM/ESPN.

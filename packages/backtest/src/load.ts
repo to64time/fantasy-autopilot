@@ -5,10 +5,13 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { StatLine } from "@fa/core";
-import { type EcrRow, type Game, type InjuryRow, type RosterStatusRow, parseCsv, parseEcrHistoryWeekly, parseEspnProjections, parseExpectedPoints, parseGames, parseInjuries, parseSnapCounts, parseWeeklyEcr, parseWeeklyRosters, teamGames, type TeamGameView } from "@fa/ingest";
+import { type EcrRow, type Game, type InjuryRow, type RosterStatusRow, isRosPositionalRow, parseCsv, parseEcrHistoryWeekly, parseEspnProjections, parseExpectedPoints, parseGames, parseInjuries, parseSnapCounts, parseWeeklyEcr, parseWeeklyRosters, teamGames, type TeamGameView } from "@fa/ingest";
 import { type PlayerWeekFact, attachSnaps, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, fixtureCrosswalkPath, indexFromCrosswalkFile, normalizeName, defenseTeam } from "@fa/players";
 import { requireRuleset, type Ruleset } from "@fa/rules";
+
+/** Shared with the live worker (`@fa/ingest`); re-exported for the study tools. */
+export { isRosPositionalRow };
 
 export interface SeasonData {
   season: number;
@@ -125,17 +128,6 @@ function dualListedIds(rows: ReadonlyArray<Readonly<Record<string, string | unde
   return out;
 }
 
-/** The rest-of-season positional pages and the position each one ranks (the overall `ro` page and the preseason cheatsheets are left out). */
-const ROS_PAGES: Record<string, string> = { "ros-qb": "QB", "ros-ppr-rb": "RB", "ros-ppr-wr": "WR", "ros-ppr-te": "TE", "ros-k": "K", "ros-dst": "DST" };
-
-/** A row of a positional ROS page for a player of that page's own position (a back listed on the WR page as well keeps his RB-page row only). */
-export function isRosPositionalRow(r: Readonly<Record<string, string | undefined>>): boolean {
-  if (r.ecr_type !== "rp") return false;
-  const page = /(?:^|\/)(ros-[a-z-]+?)(?:\.php)?$/.exec(r.fp_page ?? "")?.[1];
-  const pos = page ? ROS_PAGES[page] : undefined;
-  return !!pos && (r.pos ?? "").trim().toUpperCase() === pos;
-}
-
 /**
  * Assign each FantasyPros scrape to the week it ranks: the week whose games start after the scrape
  * date and before the next scrape. Multiple scrapes in one week: the latest one before the week's
@@ -152,7 +144,7 @@ function mapEcrToWeeks(rows: EcrRow[], games: Game[], index: PlayerIndex, facts:
   const dates = [...new Set(rows.map((r) => r.scrapeDate))].sort();
   const dateToWeek = new Map<string, number>();
   for (const d of dates) {
-    const at = new Date(`${d}T16:00:00Z`); // scrapes land Friday around noon ET
+    const at = new Date(`${d}T16:00:00Z`); // the scrape's date read as noon ET (DynastyProcess's job runs Fri 00:03 UTC and stamps Friday)
     // The week being ranked: the first week whose last game is after the scrape.
     const w = weeks.find((wk) => weekEnd.get(wk)! > at);
     if (w !== undefined) dateToWeek.set(d, w);

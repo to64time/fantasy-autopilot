@@ -58,6 +58,13 @@ const SOURCES_DEF = {
     id: "fantasypros", kind: "weekly-ecr", url: () => `${DP}/fp_latest_weekly.csv`,
     terms: "FantasyPros terms restrict copying; included for Kyle's personal use by his choice", maxAgeMs: 3 * 24 * H, cadence: "daily",
   },
+  // The later-week rank (docs/MODEL.md → "The later-week rank"): the rest-of-season positional pages (`rp` ros-*) in
+  // DynastyProcess's latest file. Optional: never an input age, so a missing or failed file never holds a plan.
+  fantasyprosRos: {
+    id: "fantasypros", kind: "ros-ecr", url: () => `${DP}/db_fpecr_latest.csv`,
+    terms: "FantasyPros content redistributed by DynastyProcess; FantasyPros terms restrict copying; kept for Kyle's personal use by his choice",
+    maxAgeMs: 8 * 24 * H, cadence: "weekly (Friday scrapes)",
+  },
   sleeperProjections: {
     id: "sleeper", kind: "projections",
     url: ({ season, week }) => `https://api.sleeper.com/projections/nfl/${season}/${week}?season_type=regular&position[]=QB&position[]=RB&position[]=WR&position[]=TE&position[]=K&position[]=DEF`,

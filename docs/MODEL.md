@@ -2282,12 +2282,12 @@ Reported for R1o:
 - **R1o is selected:** FantasyPros' rest-of-season rank, put in order on the weekly scale, behind the later weeks' mean
   for QB, RB, WR and TE.
 - Its lagged arm fails P1, so **runs whose newest ROS page predates the last completed week's games keep L0, with a plan
-  note saying why** (as registered). The rule follows the file's content date, not the weekday. In a normal week
-  (DynastyProcess scrapes on Friday around noon ET):
-  - L0: the Tuesday waiver-claim run, the Tuesday trade-ideas snapshot, and any T-90 run before the scrape (Thursday,
-    and a Friday slot);
-  - R1o: the Sunday 08:30 plan, and the T-90 runs from the scrape until Monday night's game ends, Saturday slots
-    included.
+  note saying why** (as registered). The rule follows the file's content date, not the weekday. DynastyProcess's job
+  runs Fri 00:03 UTC, which is Thursday evening ET, just before Thursday night's kickoff, and stamps Friday's date. The
+  rule reads the date as 16:00Z, so a page counts from Friday noon ET. In a normal week:
+  - L0: the Tuesday waiver-claim run, the Tuesday trade-ideas snapshot, and the Wednesday and Thursday T-90 runs;
+  - R1o: every Friday, Saturday, Sunday and Monday run, the Sunday 08:30 plan included. In 2026 that includes Black
+    Friday (week 12) and the Christmas Friday games (week 16).
 
   A scrape on another day moves the switch with it (2024's Thanksgiving week had a Wednesday scrape).
 - What that leaves for R1o: the trade-ideas snapshot, and with it the site's Trades page, stays on L0 every week. So do
@@ -2344,3 +2344,34 @@ later-week rank is a separate question for a later study.
 - **Merge:** the study branch (the study, its reports and the inert hook) goes into main now.
 
 The wiring is built behind the fixture field and stays off until the switch-on.
+
+**Wired, off (Oct 15, 2026).** The pass branch's wiring is built behind the fit's new `laterRank` field. The shipped
+fixture does not carry it, so every live number is unchanged until the switch-on.
+- **`fit.laterRank: { rule: "ros-order" }`.** `makeForecaster` builds R1o from `PlanInput.rosEcr` and this week's
+  page, for QB, RB, WR and TE. `fit.version` is unchanged, so every seed stays as it is.
+  - The page counts only when current: its scrape (16:00Z on its date) comes after the last kickoff of the latest week
+    whose games have all kicked off.
+  - The guardrail's this-week-rank leg is valued on this week's rank throughout, with playoff odds and weights
+    recomputed on it (fixed after the wiring review: it first borrowed R1o's odds).
+  - Otherwise the later weeks keep this week's rank, with a plan note saying why. With no page, they keep it too, with
+    a note.
+  - `PlanInput.laterRank` stays the harness's override.
+- **The guardrail (Kyle's rule).** While a later-week rank is active, `finishPlan` also computes the valuable list on
+  this week's rank and keeps the union. The added players' reason says "protected under either rule".
+- **Source.** `SOURCES.fantasyprosRos` is `db_fpecr_latest.csv`, Friday scrapes, maxAge 8 days, never in `inputAges`.
+  The worker fetches it only when the fit's field is set. A failure is a warning and leaves the later weeks on this
+  week's rank. Each distinct file is kept as an `ecr-ros` snapshot.
+  - `parseRosPositional` and `isRosPositionalRow` live in `@fa/ingest`, shared by the study loader and the worker.
+  - `tools/lib/local-plan-input.ts` reads `data/raw/db_fpecr_latest.csv` when the field is set.
+- **Tests:**
+  - off by default;
+  - a current page moves only the later weeks, at skill positions;
+  - a lagged page or none keeps this week's rank, with a note;
+  - this week's lineup, totals, win probability and forecasts equal the golden with the rule on;
+  - the union protects a player valuable only on this week's rank.
+
+**Switch-on, after Week 7 settles (Kyle):**
+1. Add `"laterRank": { "rule": "ros-order" }` to `fixtures/models/nfl-v1.json`.
+2. Run `pnpm later-rank:dry-run --week <N>` on a Friday-or-later page, and `pnpm plan:week --week <N>` with
+   `data/raw/db_fpecr_latest.csv` present.
+3. Merge. The worker reads the fixture on its next deploy.

@@ -32,10 +32,12 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     (+445 pooled), drop ordering 0.472 vs 0.451.
   - **R1o is selected.**
   - MED fails both P1 and P2. R1 passes but does not beat R1o.
-  - Both lagged arms fail, so the runs whose newest ROS page predates last week's games (the Tuesday waiver alert,
-    the Tuesday trade-ideas snapshot and so the Trades page, the T-90s before Friday's scrape) keep L0. R1o would
-    reach only the Sunday plan and the weekend T-90 runs: incoming-offer grades, the Sunday stash list, and valuable
-    flags on weekend drops.
+  - Both lagged arms fail, so the runs whose newest ROS page predates last week's games keep L0: the Tuesday
+    waiver alert, the Tuesday trade-ideas snapshot (and so the Trades page), and the Wednesday and Thursday T-90s
+    (Thursday night's T-90 included). DynastyProcess's job runs Fri 00:03 UTC and stamps Friday, so R1o reaches every
+    Friday, Saturday, Sunday and Monday run: incoming-offer grades, the Sunday stash list, valuable flags on weekend
+    drops, and the Friday T-90s on Black Friday (week 12) and the Christmas Friday games (week 16). (Corrected by the
+    wiring review: the earlier text had the scrape at Friday noon and left the Friday runs out.)
   - Guardrail caution: R1o calls 25-48% fewer bench players valuable. The registered flag does not fire (its share is
     diluted), but more realized-valuable players go unprotected in 4 of 5 seasons. That is the reason to answer the
     guardrail question with "protected under either rule".
@@ -51,8 +53,29 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - a player stays protected if either rule calls him valuable, for the rest of 2026;
   - merge the study branch now.
 
-  The wiring (fixture field `laterRank`, the optional `db_fpecr_latest.csv` source with the content-date rule, never in
-  `inputAges`, the union guardrail) is built behind the fixture field and off until the switch-on.
+  The wiring is **built and off** (commit `26a80e8`):
+  - `fit.laterRank { rule: "ros-order" }`;
+  - `PlanInput.rosEcr`;
+  - the content-date lag rule with plan notes;
+  - the union guardrail;
+  - `SOURCES.fantasyprosRos`, fetched only when the field is set, never an input age, kept as an `ecr-ros` snapshot.
+
+  PR #5 (the study) is merged into main as `47c15a5`. The wiring goes in its own PR after its review.
+- **Wiring review (Oct 15, a 3-reader workflow, each finding verified by skeptics):** four findings survived and are
+  fixed (commit after `3652a1d`):
+  - the union guardrail's this-week-rank leg reused the later-week rank's playoff odds; it now recomputes its own
+    (`playoffs0`), so its playoff-weighted values are the plan-without-the-rule's exactly (new test: a 2-spot league
+    with three starters sunk, margins 10-140, the rule-on valuable set is a superset of the rule-off one);
+  - `pnpm later-rank:dry-run` compared R1o with R1o once the fixture field is set; its baseline is now
+    `laterRank: new Map()` (this week's rank throughout), and it prints the players kept by the either-rule guardrail;
+  - the "valued from an earlier rank" plan note fired for players whose later weeks take the later-week rank;
+  - the timing text (above, and MODEL.md → "Wired, off").
+  Refuted: a Week-1 age bound, NA scrape dates, a lost weekday flag.
+- **Switch-on (after Week 7 settles, Kyle's call):**
+  1. Add `"laterRank": { "rule": "ros-order" }` to `fixtures/models/nfl-v1.json`, with `fit.version` unchanged.
+  2. Dry-run on a Friday-or-later page: `pnpm later-rank:dry-run --week N`, and `pnpm plan:week --week N` with
+     `data/raw/db_fpecr_latest.csv` present.
+  3. Merge; Trigger.dev picks the fixture up on its next deploy.
 - New code:
   - the `PlanInput.laterRank` hook (inert by default; the regression golden is unchanged) and `laterRanks` in
     `@fa/planner`;
@@ -61,9 +84,10 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - the roster-study candidates V2hMED / V2hR1o / V2hR1 with a week-W assertion;
   - G1s in the rescore.
 
-  449 tests pass, 6 skipped page captures.
+  456 tests pass, 6 skipped page captures; typecheck and the web typecheck are clean.
 - Next:
-  - Kyle's answers, then the wiring (about 1-2 h) and a second dry run on a Friday ROS page.
+  - Kyle: merge the wiring PR now (inert until the fixture field) or hold it until the switch-on.
+  - After Week 7 settles: the switch-on steps above, with the dry run on the Friday Oct 23 ROS page.
   - The P(play)-tier follow-up (should the tier follow the later-week rank?).
   - Kyle's Week 7 machine list unchanged (`docs/RUNBOOK-WEEK7.md`).
 

@@ -48,6 +48,27 @@ export function parseWeeklyEcr(rows: Iterable<Row>): EcrRow[] {
   return out;
 }
 
+/** The rest-of-season positional pages and the position each one ranks (the overall `ro` page and the preseason cheatsheets are left out). */
+const ROS_PAGES: Record<string, string> = { "ros-qb": "QB", "ros-ppr-rb": "RB", "ros-ppr-wr": "WR", "ros-ppr-te": "TE", "ros-k": "K", "ros-dst": "DST" };
+
+/** A row of a positional ROS page for a player of that page's own position (a back listed on the WR page as well keeps his RB-page row only). */
+export function isRosPositionalRow(r: Readonly<Record<string, string | undefined>>): boolean {
+  if (r.ecr_type !== "rp") return false;
+  const page = /(?:^|\/)(ros-[a-z-]+?)(?:\.php)?$/.exec(r.fp_page ?? "")?.[1];
+  const pos = page ? ROS_PAGES[page] : undefined;
+  return !!pos && (r.pos ?? "").trim().toUpperCase() === pos;
+}
+
+/**
+ * FantasyPros rest-of-season positional ranks from a DynastyProcess `db_fpecr` file (the live `db_fpecr_latest.csv`
+ * or the history): the `rp` ros-* pages only, each player's row from his own position's page.
+ */
+export function parseRosPositional(rows: Iterable<Row>): EcrRow[] {
+  const keep: Row[] = [];
+  for (const r of rows) if (isRosPositionalRow(r)) keep.push(r);
+  return parseWeeklyEcr(keep);
+}
+
 /** Historical weekly ranks only (db_fpecr.csv has every FantasyPros page type). */
 export function parseEcrHistoryWeekly(rows: Iterable<Row>): EcrRow[] {
   const weekly: Row[] = [];
