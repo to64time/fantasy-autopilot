@@ -1603,6 +1603,58 @@ design-time count of "about 34 a week in 2024" was ATMFL's red-zone rule; the ex
 - The grader (`gradeBreakouts`: games W..W+2, actual, stored expected, residual, hit, counterfactual vs my worst droppable
   bench player) is built and tested so item C can score any alert the day a rule is enabled.
 
+#### Follow-up, pre-registered (Oct 15, 2026, before the run): vacated volume with 2025 as a fifth test season
+The Oct 13 decision asked for one thing: the vacated-volume rule (D6) re-run with 2025 added, against the same +2.0 bound
+with ≥ 100 pairs. This is written before any number from this run, or from the data-vintage check below, is read.
+
+**2025 is not a fresh holdout.** Its D6 numbers were read on Oct 13 in the "second look" (20 pairs, 40% met the 0.25 × lead
+bound, week-W lift +0.89 [−1.48, +2.47]). Weighting the published 2021-2024 numbers (89 pairs, 42%, +1.64) and 2025's by
+pairs predicts about 109 pairs, 41% meeting the bound and a pooled week-W lift near +1.50. That fails two of the three
+clauses below. So this run confirms the result on today's data vintage and formally closes the follow-up. It is not a new
+test. A pass would mean the vintage moved the numbers, and the reproduction check (R3) would be investigated before
+anything ships.
+
+Rule (breakouts-v0, `transfer` 0.30, unchanged): for each team and test week W (weeks 4-16), the lead back is the RB with
+the highest mean carry share over the games he has rows for in W−3..W−1, if that share is at least 0.30. If he is Out on
+the week-W injury report or on a reserve list in nflverse's week-W roster status, the next back by share with a positive
+share who is not Out or on reserve himself gets the alert. Universe: backs ranked on the weekly FantasyPros page at W.
+Outcome: the backup's week-W residual (actual − the shipped M3 mean; M3 is refitted on the seasons before each test season,
+training from 2020, as `runBacktest` does) minus the mean week-W residual of his controls (same position, rank within 10
+spots at W, no alert of any rule at W, W−1 or W−2). Interval: block bootstrap over season-weeks, 2,000 resamples, seed
+12345. W+1 and W+2 are reported. All of this is the Oct 13 code, unchanged.
+
+Gate: all three clauses must hold. This is the code's D6 as it ran on Oct 13. Clause G-b was in the code but not in the
+text, and is written here before the run so the two agree:
+- G-a: ≥ 100 lead-out alerts over 2021-2025 (the code's `d6.pairs` counts alerts; the lift is over those with a control);
+- G-b: ≥ 50% of the backups score at least 0.25 × the lead's prior points-per-game above their own prior average in week W
+  (the text's "scores ≥ 0.25 × the lead's prior average above his own", read for the median backup);
+- G-c: pooled week-W lift ≥ +2.0 with the 90% interval above zero.
+
+Pass: `transfer` 0.30 goes into the fit and the rule is enabled in the delivery slot whose information matches the test
+(next paragraph). Fail: `transfer` stays null, and the finding is recorded as the Oct 13 decision worded it, "worth about
++1.5 for one week, below the bar".
+
+**Delivery-slot condition, found while writing this (before the run).** The tested trigger reads the week-W injury report
+and the week-W roster status, which is game-week information. The live `planBreakouts` reads the injury rows of the plan's
+own week (`injuriesByPlayer(..., week)`, exact week). Those rows exist for the Sunday plan. They do not exist for the
+Tuesday `breakouts` snapshot of the coming week, because that week's report starts mid-week. On Tuesday, only the statuses
+on Yahoo's roster pages can trigger the rule: IR placements, and whatever designation Yahoo still shows. So a pass would
+enable the rule in the Sunday plan note only. A Tuesday or waiver-claim alert would need its own pre-registered study on
+week W−1 information. That study is not run here.
+
+Reported, never gated; nothing ships from these:
+- R1: per season 2021-2025, the alerts, the share meeting the bound and the week-W lift.
+- R2: lead-share dose-response, the same alerts restricted to leads with a prior share ≥ 0.40 and ≥ 0.50 (subsets of the
+  0.30 alerts, with the same controls), each with its week-W lift and interval.
+- R3: data-vintage check, run first. `pnpm backtest:breakouts --train 2020 --test 2021,2022,2023,2024` and `--test 2025`
+  on today's download (nflverse release assets and DynastyProcess `db_fpecr.parquet`, both fetched Oct 15, 2026), against
+  the committed `breakouts.json` and `breakouts-holdout-2025.json`. Every D6 field that moves is listed. If both
+  reproduce, the five-season D6 block is their union. If not, today's vintage is the one decided on, and both are reported.
+
+Command: `pnpm backtest:breakouts --train 2020 --test 2021,2022,2023,2024,2025 --out docs/backtest/breakouts-2021-2025.json`.
+The only code change is to report R2: the lead's share is kept on each vacated sample. The D6 block's fields and the gate
+stay as they are.
+
 ### E. Yahoo's projection scored live beside ours
 Why: ATMFL found Yahoo ≈ Sleeper on 2026 weeks 1-2 (r .53 vs .51) and blends Yahoo 1:2 in the current week. Yahoo has no
 history, so the only test is live. Build: every plan-and-alert run writes a point-in-time `sourceLog` into the plan
