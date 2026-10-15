@@ -9,7 +9,7 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { type BlockResult, CANDIDATES, type MetricSet, type RosterStudyReport, VALUATIONS, type ValuationName, computeMetrics, describeRosterStudy, evaluateGate, selectCandidate } from "@fa/backtest";
 
-const { values } = parseArgs({ options: { in: { type: "string" }, out: { type: "string", default: "docs/backtest/roster-value.json" }, "bias-rule": { type: "string", default: "pooled" }, against: { type: "string" } } });
+const { values } = parseArgs({ options: { in: { type: "string" }, out: { type: "string", default: "docs/backtest/roster-value.json" }, "bias-rule": { type: "string", default: "pooled" }, against: { type: "string" }, candidates: { type: "string" } } });
 if (!values.in) throw new Error("--in <report.json,...> is required");
 const parts = values.in.split(",").map((f) => f.trim());
 const reports = parts.map((f) => JSON.parse(readFileSync(f, "utf8")) as RosterStudyReport);
@@ -22,7 +22,8 @@ for (const S of [...new Set(blocks.map((b) => b.season))].sort()) perSeason[Stri
 const biasRule = values["bias-rule"] === "per-season" ? "per-season" : values["bias-rule"] === "none" ? "none" : "pooled";
 const against = (VALUATIONS as readonly string[]).includes(values.against ?? "") ? (values.against as ValuationName) : undefined;
 const first = reports[0]!;
-const candidates = first.options.candidates ?? CANDIDATES;
+const listed = values.candidates?.split(",").map((v) => v.trim()).filter((v): v is ValuationName => (VALUATIONS as readonly string[]).includes(v));
+const candidates = listed?.length ? listed : first.options.candidates ?? CANDIDATES;
 const gate = evaluateGate(pooled, perSeason, valuations, biasRule, against ? { against, candidates } : undefined);
 const notes = [...new Set(reports.flatMap((r) => r.notes))];
 const out: RosterStudyReport = {

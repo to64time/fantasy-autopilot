@@ -23,10 +23,11 @@ import { type TradePlayer, type ValuationOptions, bestLineup, compileSlots, rost
 import { type EcrRow, type InjuryRow, type TeamGameView, injuriesByPlayer, reserveKind } from "@fa/ingest";
 import { tierOf } from "@fa/models";
 import type { FantasyPosition } from "@fa/players";
-import { type HazardLike, type LiveFit as PlannerFit, type PlanInput, type RestOfSeasonPlayer, makeForecaster, restOfSeason } from "@fa/planner";
+import { type HazardLike, type LaterRankRule, type LiveFit as PlannerFit, type PlanInput, type RestOfSeasonPlayer, makeForecaster, restOfSeason } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { scoreStatLine } from "@fa/scoring";
 import type { Loaded, SeasonData } from "./load";
+import { laterRankAt } from "./ranks";
 import { type LiveFit, fitForLive, spearman } from "./run";
 
 /** The last regular-season week the study values through (the HypeSeason playoffs start at 15). */
@@ -34,7 +35,7 @@ export const LAST_WEEK = 14;
 export const TEAMS = 12;
 /** Roster shape per team: 15 players. */
 export const ROSTER_SHAPE: Record<FantasyPosition, number> = { QB: 2, RB: 4, WR: 5, TE: 2, K: 1, DEF: 1 };
-export const VALUATIONS = ["V0", "V1", "V2", "V3", "A0", "V2h", "V2hn", "V2l"] as const;
+export const VALUATIONS = ["V0", "V1", "V2", "V3", "A0", "V2h", "V2hn", "V2l", "V2hMED", "V2hR1", "V2hR1o"] as const;
 export type ValuationName = (typeof VALUATIONS)[number];
 /** The ladder the gate walks, step by step. */
 export const LADDER: ValuationName[] = ["V0", "V1", "V2", "V3"];
@@ -44,6 +45,13 @@ export const LADDER: ValuationName[] = ["V0", "V1", "V2", "V3"];
  * the last training season's raw curve (V2l). Judged each against V2 on V0's inputs, in this order of preference.
  */
 export const CANDIDATES: ValuationName[] = ["V2h", "V2hn", "V2l"];
+/**
+ * The later-week rank study's candidates (docs/MODEL.md → "The later-week rank"): V2h's inputs with the rank behind the
+ * later weeks' mean from the median of the last 4 weekly ranks, FantasyPros' rest-of-season rank, or that rank's order
+ * on the weekly scale. Judged each against V2h, in the selection rule's order of preference.
+ */
+export const LATER_RANK_CANDIDATES: ValuationName[] = ["V2hMED", "V2hR1o", "V2hR1"];
+const LATER_RANK_RULE: Partial<Record<ValuationName, LaterRankRule>> = { V2hMED: "median4", V2hR1: "ros", V2hR1o: "ros-order" };
 const SKILL = new Set<FantasyPosition>(["QB", "RB", "WR", "TE"]);
 /** The live verdict thresholds (gradeTrade's defaults), per week. */
 const ACCEPT_AT = 1.5;
@@ -390,6 +398,15 @@ function withoutHazard(fit: LiveFit): LiveFit {
   return { ...fit, persistence: rest };
 }
 
+/** The live v1.4 inputs as the study's V1 / V2h table: the hazard's P(play) (`simPPlay`) as P(play), weekly = mean × P(play). */
+function hazardAsExpectation(players: ValueTable): ValueTable {
+  return new Map([...players].map(([id, v]) => {
+    const pPlay = v.simPPlay ?? v.pPlay;
+    const weekly = v.meanIfPlays.map((m, i) => m * pPlay[i]!);
+    return [id, { ...v, pPlay, simPPlay: pPlay, weekly, total: weekly.reduce((a, b) => a + b, 0) }];
+  }));
+}
+
 export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit, opts: RosterStudyOptions): BlockResult {
   const t0 = Date.now();
   const log = opts.log ?? (() => {});
@@ -420,11 +437,7 @@ export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit,
     // The live planner (v1.4) keeps the hazard out of the expectation and puts it in `simPPlay`; the study's V1 is
     // the hazard *as* the expectation, so the table is rebuilt with pPlay = simPPlay and weekly = mean × pPlay.
     const inputV1 = planInputAt(data, season, W0, fit, asRosters(poolRoster));
-    hazardTable = new Map([...restOfSeason(inputV1).players].map(([id, v]) => {
-      const pPlay = v.simPPlay ?? v.pPlay;
-      const weekly = v.meanIfPlays.map((m, i) => m * pPlay[i]!);
-      return [id, { ...v, pPlay, simPPlay: pPlay, weekly, total: weekly.reduce((a, b) => a + b, 0) }];
-    }));
+    hazardTable = hazardAsExpectation(restOfSeason(inputV1).players);
   } else if (wants.has("V1") || wants.has("V3")) {
     notes.push("V1 and V3 skipped: the fit carries no persistence.hazard block (run the A-i study and pnpm model:fit first).");
     wants.delete("V1");
@@ -449,6 +462,27 @@ export function runBlock(data: Loaded, season: number, W0: number, fit: LiveFit,
   if (wants.has("V2h") && hazardTable) {
     tables.set("V2h", hazardTable);
     simOf.set("V2h", { valuation: "simulated", draws: opts.draws, seedKey, firstWeek: W0, cache });
+  }
+  // The later-week rank study's candidates: V2h's inputs with each rule's rank behind the later weeks' mean; week W0,
+  // P(play) and the draws (seedKey) are V2h's.
+  for (const name of LATER_RANK_CANDIDATES) {
+    if (!wants.has(name)) continue;
+    if (!hazardTable) {
+      notes.push(`${name} skipped: the fit carries no persistence.hazard block.`);
+      wants.delete(name);
+      continue;
+    }
+    const rule = LATER_RANK_RULE[name]!;
+    if (rule !== "median4" && !s.ros.has(W0)) notes.push(`${season} w${W0} ${name}: no rest-of-season page; every player keeps the live rule.`);
+    const input = { ...planInputAt(data, season, W0, fit, asRosters(poolRoster)), laterRank: laterRankAt(s, W0, rule) };
+    const table = hazardAsExpectation(restOfSeason(input).players);
+    // Only the later weeks' mean may move: week W0 and P(play) (= simPPlay) must be V2h's, player for player.
+    for (const [id, v] of hazardTable) {
+      const c = table.get(id);
+      if (!c || c.weekly[0] !== v.weekly[0] || c.pPlay.some((x, i) => x !== v.pPlay[i])) throw new Error(`${name} ${season} w${W0}: ${id}'s week-${W0} value or P(play) differs from V2h's`);
+    }
+    tables.set(name, table);
+    simOf.set(name, { valuation: "simulated", draws: opts.draws, seedKey, firstWeek: W0, cache });
   }
   if (wants.has("V2hn") && hazardTable) {
     const held = levelHeldTable(rosV0.players, hazardTable, poolRoster);

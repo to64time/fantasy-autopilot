@@ -135,7 +135,7 @@ function syntheticRosters(season: number, week: number, rows: CurrentModelRow[])
 }
 
 /** 90% block-bootstrap interval of the mean of `values` grouped by `block` (season-week), 2000 resamples. */
-function blockBootstrap(values: readonly number[], blocks: readonly string[], seed = 12345): [number, number] {
+export function blockBootstrap(values: readonly number[], blocks: readonly string[], seed = 12345): [number, number] {
   const byBlock = new Map<string, number[]>();
   values.forEach((v, i) => {
     const k = blocks[i]!;

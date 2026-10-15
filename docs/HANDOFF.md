@@ -4,6 +4,71 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2r, continued — Oct 15, 2026 (evening) — the later-week rank study: R1o passes, not yet live
+- Kyle: "keep building". After PRs #3 and #4 were merged, the next model item was round 2 item 10: the rank behind
+  the rest-of-season layer's later weeks. That layer drives the stashes (waiver suggestions), the valuable-player
+  guardrail, trades and playoff odds.
+- **New data source found, free:** FantasyPros' rest-of-season positional ranks, every Friday since 2021, are in the
+  DynastyProcess parquet (`ecr_type` `rp`, the `ros-*` pages), and live in `db_fpecr_latest.csv`. They are in
+  `data/raw/fp_ecr_ros_<year>.csv` here (gitignored; rebuild from the parquet filtered on `fp_page` ros-*).
+- **How the study was set up:**
+  - Mapped first by five readers.
+  - Pre-registered (`60e7baf`), then critiqued by three independent critics (statistics, code fidelity, decision
+    relevance and live wiring) before anything was built or run.
+  - Amended (`5cb6387`): a two-way cluster bootstrap,
+    P1 clauses (a)-(f), lagged arms for the Tuesday runs, P2 as do-no-harm with a scale-matched swap MAE (G1s), exact
+    commands, and a fail-is-final clause.
+  - A code-fidelity check found three gated mismatches before any result was read; all were fixed to the text.
+- **Arms:**
+  - L0, the live rule;
+  - MED, the median of the last 4 weekly ranks;
+  - R1, the ROS rank as it is;
+  - R1o, the ROS order on the weekly scale;
+  - R1L and R1oL, lagged ROS pages.
+- **Result (`docs/backtest/later-rank*.json`; MODEL.md → "The later-week rank" → Results):**
+  - **R1o passes P1:** later-week MSE lower in all 5 seasons, −0.403 [−0.630, −0.169], better ordering, no position,
+    free-agent band or playoff-week harm.
+  - **R1o passes P2:** scale-matched swap MAE 2.688 vs V2h's 2.709, matched-rate payoff positive in every season
+    (+445 pooled), drop ordering 0.472 vs 0.451.
+  - **R1o is selected.**
+  - MED fails both P1 and P2. R1 passes but does not beat R1o.
+  - Both lagged arms fail, so the runs whose newest ROS page predates last week's games (the Tuesday waiver alert,
+    the Tuesday trade-ideas snapshot and so the Trades page, the T-90s before Friday's scrape) keep L0. R1o would
+    reach only the Sunday plan and the weekend T-90 runs: incoming-offer grades, the Sunday stash list, and valuable
+    flags on weekend drops.
+  - Guardrail caution: R1o calls 25-48% fewer bench players valuable. The registered flag does not fire (its share is
+    diluted), but more realized-valuable players go unprotected in 4 of 5 seasons. That is the reason to answer the
+    guardrail question with "protected under either rule".
+  - Of the gain, 80% comes from players tagged Q, D/O or reserve at W.
+- **Dry run on Week 6:**
+  - this week's lineup and win probability are identical;
+  - the valuable list is unchanged (14);
+  - no stashes either way;
+  - playoff odds 68% → 79%;
+  - Chase WR49 → WR2 for later weeks (his P(play) tier still reads WR49: a follow-up).
+- **Not live.** **Kyle's answers (Oct 15):**
+  - switch R1o on after Week 7's first live week settles;
+  - a player stays protected if either rule calls him valuable, for the rest of 2026;
+  - merge the study branch now.
+
+  The wiring (fixture field `laterRank`, the optional `db_fpecr_latest.csv` source with the content-date rule, never in
+  `inputAges`, the union guardrail) is built behind the fixture field and off until the switch-on.
+- New code:
+  - the `PlanInput.laterRank` hook (inert by default; the regression golden is unchanged) and `laterRanks` in
+    `@fa/planner`;
+  - the ROS loader and `dualListed` in `@fa/backtest`;
+  - `pnpm backtest:later-rank`, `:decide`, `later-rank:dry-run`;
+  - the roster-study candidates V2hMED / V2hR1o / V2hR1 with a week-W assertion;
+  - G1s in the rescore.
+
+  449 tests pass, 6 skipped page captures.
+- Next:
+  - Kyle's answers, then the wiring (about 1-2 h) and a second dry run on a Friday ROS page.
+  - The P(play)-tier follow-up (should the tier follow the later-week rank?).
+  - Kyle's Week 7 machine list unchanged (`docs/RUNBOOK-WEEK7.md`).
+
+---
+
 ## Session 2r — Thursday Oct 15, 2026 — vacated-volume follow-up run and closed; merged into main
 - Branch `claude/wonderful-volta-miyuue`, fast-forwarded onto `claude/exciting-lovelace-sytlp1` (session 2q's two
   commits). Kyle opened with the 2q summary, and the one queued cloud item was the vacated-volume breakout re-run with 2025.

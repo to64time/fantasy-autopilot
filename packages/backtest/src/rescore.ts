@@ -66,8 +66,25 @@ export function payoff(sides: readonly SwapSample[], candidate: (s: SwapSample) 
 export interface RescoreSeason {
   season: string;
   rates: { accept: number; reject: number };
-  /** Per candidate: the matched thresholds, M3q, the level factor and M3s. */
-  candidates: Record<string, { band: Band; M3q: PayoffMetric; scale: number; M3s: PayoffMetric }>;
+  /** Per candidate: the matched thresholds, M3q, the level factor and M3s, and the scale-matched swap MAE (G1s). */
+  candidates: Record<string, { band: Band; M3q: PayoffMetric; scale: number; M3s: PayoffMetric; G1s: ScaledMae; liveRates: { accept: number; reject: number } }>;
+}
+
+/**
+ * The later-week rank study's G1s (docs/MODEL.md → "The later-week rank"): the swap-gain MAE over every side after one
+ * factor that makes the candidate's mean |predicted delta| equal the baseline's (predictions only, as M3s), beside the
+ * baseline's own MAE.
+ */
+export interface ScaledMae { factor: number; mae: number; baselineMae: number; n: number }
+export function scaledMae(sides: readonly SwapSample[], candidate: ValuationName, baseline: ValuationName): ScaledMae {
+  const absMean = (v: ValuationName) => mean(sides.map((s) => Math.abs(s.pred[v]!)));
+  const factor = absMean(baseline) / absMean(candidate);
+  return {
+    factor,
+    mae: mean(sides.map((s) => Math.abs(factor * s.pred[candidate]! - s.realized))),
+    baselineMae: mean(sides.map((s) => Math.abs(s.pred[baseline]! - s.realized))),
+    n: sides.length,
+  };
 }
 
 export interface BucketRow { bucket: string; n: number; meanPred: number; meanRealized: number; sePositive: number; se: number }
@@ -77,7 +94,7 @@ export interface RescoreReport {
   against: ValuationName;
   candidates: ValuationName[];
   seasons: RescoreSeason[];
-  pooled: Record<string, { M3q: PayoffMetric; M3s: PayoffMetric; G2q: { pass: boolean; bySeason: Record<string, number> } }>;
+  pooled: Record<string, { M3q: PayoffMetric; M3s: PayoffMetric; G2q: { pass: boolean; bySeason: Record<string, number> }; G1s: { mae: number; baselineMae: number; pass: boolean; bySeason: Record<string, { mae: number; baselineMae: number; factor: number }> } }>;
   bands: Record<string, Record<string, BucketRow[]>>;
   calibration: Record<string, Record<string, Calibration>>;
 }
@@ -136,6 +153,8 @@ export function rescore(blocks: BlockResult[], against: ValuationName, candidate
         M3q: payoff(sides, (s) => verdictAt(s.pred[c]!, band), live(against)),
         scale,
         M3s: payoff(sides, (s) => verdictAt(s.pred[c]! * scale, LIVE_BAND), live(against)),
+        G1s: scaledMae(sides, c, against),
+        liveRates: { accept: mean(sides.map((s) => (s.pred[c]! >= LIVE_BAND.accept ? 1 : 0))), reject: mean(sides.map((s) => (s.pred[c]! <= LIVE_BAND.reject ? 1 : 0))) },
       };
     }
     out.seasons.push(row);
@@ -153,7 +172,13 @@ export function rescore(blocks: BlockResult[], against: ValuationName, candidate
     const bySeason = Object.fromEntries(out.seasons.map((s) => [s.season, s.candidates[c]!.M3q.payoff]));
     const negatives = Object.values(bySeason).filter((p) => p < 0).length;
     const M3q = sum("M3q");
-    out.pooled[c] = { M3q, M3s: sum("M3s"), G2q: { pass: M3q.payoff >= 0 && negatives <= 1, bySeason } };
+    // G1s pooled: every side with its own season's factor; at most the baseline + 0.01 pooled and + 0.02 in every season.
+    const g1 = out.seasons.map((s) => ({ season: s.season, ...s.candidates[c]!.G1s }));
+    const n = g1.reduce((a, x) => a + x.n, 0);
+    const pooledMae = g1.reduce((a, x) => a + x.mae * x.n, 0) / n;
+    const pooledBase = g1.reduce((a, x) => a + x.baselineMae * x.n, 0) / n;
+    const g1Pass = pooledMae <= pooledBase + 0.01 && g1.every((x) => x.mae <= x.baselineMae + 0.02);
+    out.pooled[c] = { M3q, M3s: sum("M3s"), G2q: { pass: M3q.payoff >= 0 && negatives <= 1, bySeason }, G1s: { mae: pooledMae, baselineMae: pooledBase, pass: g1Pass, bySeason: Object.fromEntries(g1.map((x) => [x.season, { mae: x.mae, baselineMae: x.baselineMae, factor: x.factor }])) } };
   }
   return out;
 }
@@ -171,7 +196,7 @@ export function describeRescore(r: RescoreReport): string {
   }
   lines.push("== pooled");
   for (const [c, x] of Object.entries(r.pooled)) {
-    lines.push(`  ${c.padEnd(5)} M3q ${f(x.M3q.payoff, 1)} by season ${Object.values(x.G2q.bySeason).map((p) => f(p, 1, 7)).join(" ")}  → G2q ${x.G2q.pass ? "ok" : "FAIL"}   | M3s ${f(x.M3s.payoff, 1)}`);
+    lines.push(`  ${c.padEnd(5)} M3q ${f(x.M3q.payoff, 1)} by season ${Object.values(x.G2q.bySeason).map((p) => f(p, 1, 7)).join(" ")}  → G2q ${x.G2q.pass ? "ok" : "FAIL"}   | M3s ${f(x.M3s.payoff, 1)}   | G1s ${f(x.G1s.mae, 3, 6)} vs ${r.against} ${f(x.G1s.baselineMae, 3, 6)} (${Object.entries(x.G1s.bySeason).map(([s, g]) => `${s} ${g.mae.toFixed(3)}/${g.baselineMae.toFixed(3)} ×${g.factor.toFixed(3)}`).join(", ")}) → ${x.G1s.pass ? "ok" : "FAIL"}`);
   }
   lines.push("");
   lines.push("Realized gain per week by predicted-delta bucket (n, mean predicted, mean realized ± se, share positive)");

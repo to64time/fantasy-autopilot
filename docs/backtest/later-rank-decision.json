@@ -1,0 +1,110 @@
+{
+ "arms": {
+  "MED": {
+   "p1": false,
+   "p2": false,
+   "p2Clauses": {
+    "G1s": {
+     "pass": false,
+     "detail": "scale-matched MAE 2.703 vs V2h 2.709"
+    },
+    "G2q": {
+     "pass": true,
+     "detail": "matched-rate payoff by season 2023 210.5, 2024 -111.7, 2025 14.9"
+    },
+    "G3": {
+     "pass": true,
+     "detail": "drop-ordering ρ 0.458 vs V2h 0.451 − 0.02"
+    }
+   }
+  },
+  "R1o": {
+   "p1": true,
+   "p2": true,
+   "p2Clauses": {
+    "G1s": {
+     "pass": true,
+     "detail": "scale-matched MAE 2.688 vs V2h 2.709"
+    },
+    "G2q": {
+     "pass": true,
+     "detail": "matched-rate payoff by season 2023 250.3, 2024 89.1, 2025 105.5 (2025 must be ≥ 0)"
+    },
+    "G3": {
+     "pass": true,
+     "detail": "drop-ordering ρ 0.472 vs V2h 0.451 − 0.02"
+    }
+   },
+   "lagP1": false
+  },
+  "R1": {
+   "p1": true,
+   "p2": true,
+   "p2Clauses": {
+    "G1s": {
+     "pass": true,
+     "detail": "scale-matched MAE 2.680 vs V2h 2.709"
+    },
+    "G2q": {
+     "pass": true,
+     "detail": "matched-rate payoff by season 2023 242.5, 2024 126.6, 2025 118.4 (2025 must be ≥ 0)"
+    },
+    "G3": {
+     "pass": true,
+     "detail": "drop-ordering ρ 0.474 vs V2h 0.451 − 0.02"
+    }
+   },
+   "lagP1": false
+  }
+ },
+ "reasons": [
+  "R1 over R1o: per-row difference 0.099 [-0.078, 0.276], RMSE gap 0.010 → does not",
+  "R1o's lagged arm fails P1: the runs whose newest ROS page predates last week's games use L0."
+ ],
+ "selected": "R1o",
+ "laggedRunsUse": "L0",
+ "levelBroken": {
+  "V0": [],
+  "V2h": [],
+  "V2hMED": [],
+  "V2hR1": [],
+  "V2hR1o": []
+ },
+ "guardrailFlag": {
+  "MED": {
+   "worseSeasons": [
+    "2022",
+    "2024",
+    "2025"
+   ],
+   "flagged": true
+  },
+  "R1": {
+   "worseSeasons": [
+    "2021",
+    "2022"
+   ],
+   "flagged": true
+  },
+  "R1o": {
+   "worseSeasons": [
+    "2022"
+   ],
+   "flagged": false
+  },
+  "R1L": {
+   "worseSeasons": [
+    "2021",
+    "2022"
+   ],
+   "flagged": true
+  },
+  "R1oL": {
+   "worseSeasons": [
+    "2021",
+    "2022"
+   ],
+   "flagged": true
+  }
+ }
+}
