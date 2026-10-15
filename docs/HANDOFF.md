@@ -17,8 +17,11 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   when it carries a review link; a match without one is the answered trade awaiting league review, `confirmed` with a
   note that the executor writes into the ledger row. Synthetic markup only; the real capture decides whether the rule
   holds. 1 new test. 433 tests green, 6 skipped page captures.
-- Next: Kyle's machine list in `docs/RUNBOOK-WEEK7.md` unchanged. Cloud, when wanted: a pre-registered threshold study if
-  he leans to changing the band; the vacated-volume breakout re-run with 2025 (needs `data/raw` rebuilt, ~2 h).
+- **Kyle's decisions (Oct 15):** (1) verdict band stays +1.5 / −2 (recorded in MODEL.md, no threshold study);
+  (2) waivers open in Week 7 as configured (`leagues.json` → `automation` unchanged); (3) after a clean week the
+  approval level stays at `recommend` (no auto level for waiver claims yet; revisit after Week 7's results).
+- Next: Kyle's machine list in `docs/RUNBOOK-WEEK7.md` unchanged. Cloud, when wanted: the vacated-volume breakout
+  re-run with 2025 (needs `data/raw` rebuilt, ~2 h); nothing else is queued.
 
 ---
 
