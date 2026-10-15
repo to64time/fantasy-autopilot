@@ -1926,3 +1926,112 @@ four two-for-ones went 0/4 and the prior carries no roster-spot term (the B7 ref
 12-team fixture (10 weeks, expectation path): the one-for-one search alone is about 33 s (2,400 grades), both shapes
 about 55 s (+1,650 grades); the bound keeps the pairs cheaper than the singles, not under a second, which the
 existing grader's cost per trade does not allow either way.
+
+## The later-week rank — deep dive (round 2 item 10), pre-registered (Oct 15, 2026, before any run)
+Why: every later week of the rest-of-season layer is forecast from **this week's** FantasyPros weekly positional rank
+(`makeForecaster.forecastFor`: the rank at W, or for a player off this week's page his most recent earlier rank). That
+rank prices this week only: the matchup, and this week's injury status. A player who is Questionable now carries
+the tag's discount into every later week, and a player on bye carries his last pre-bye rank (Chase as WR49 for the rest
+of the season, "Rest-of-season rank for players unranked this week" above). The layer drives:
+- the playoff stashes, which are the waiver-claim suggestions from Week 7;
+- the valuable-player guardrail on drops;
+- every trade grade and proposal;
+- the playoff odds.
+
+It has never been scored week by week. The weekly backtest scores one week at a time, and the roster-value study scores
+roster sums with the live rank rule fixed.
+
+What is already known, stated so the result is read for what it is:
+- Round 1 measured the weekly rank's **same-week** accuracy.
+- The roster-value studies (A-ii, the follow-ups, the depth study) read V0, V2 and V2h's roster-level metrics on
+  2023-2025, so the baseline side of the decision gate is known.
+- No later-week, per-player accuracy has been computed for any rank.
+- FantasyPros' rest-of-season ranks have never been read against outcomes. The history was located today in
+  DynastyProcess `db_fpecr.parquet` (`ecr_type` `rp`, pages `ros-qb`, `ros-ppr-rb`, `ros-ppr-wr`, `ros-ppr-te`, `ros-k`,
+  `ros-dst`). These are Friday scrapes on the weekly pages' dates: 2021 weeks 1-17, 2022/2023/2025 weeks 2-17, 2024
+  weeks 4-17. 99.4% or more of their skill rows resolve to a gsis id by the loader's rule. The live copy is in
+  DynastyProcess `db_fpecr_latest.csv`, under the same terms as the weekly file (personal use, Kyle's choice).
+- Only data structure (dates, depths, id coverage) was looked at before this was written.
+
+**Arms.** The rank that feeds the rank curve's mean for weeks w > W changes. Nothing else does: week W, the tier that sets
+P(play) and the curves scaled by it, the unranked cap and the lead-back link all keep the live rule. All arms use the
+same fit, calibration and data.
+- **L0** (baseline, live): this week's weekly positional rank; off this week's page, the most recent earlier page this
+  season; neither, no rank (the cap applies).
+- **M4**: the median of the player's weekly positional ranks on the last pages up to and including W where he is ranked,
+  at most 4 of them, looking back at most 6 pages of this season. A player ranked on none of them falls back to L0.
+- **R1**: the FantasyPros rest-of-season positional rank (`ecr` on the `rp` page of his position) from the scrape mapped
+  to week W. A player not on that page falls back to L0.
+- **R1o**: R1's order on the weekly scale. Per position, a player on the week-W ROS page gets rank 1 + the number of
+  other players who are on both the week-W ROS page and the week-W weekly page and have a better ROS rank. So the k-th
+  best by ROS among the weekly page's players carries weekly rank k. This undoes the ROS page's extra bye-week, injured
+  and deeper players, which push an active player's ROS number past his weekly one, and it fits no parameter. A player
+  not on the ROS page falls back to L0.
+
+Rows for ROS pages: positional `rp` pages only (never the overall `ro` page, never the preseason cheatsheets). Week
+mapping and id resolution are the weekly loader's, shared code. A player listed on two positional pages keeps the row
+from the page of his own position.
+
+**Population.** Test seasons 2021-2025. M3's fit comes from `fitForLive` on 2020..S−1 with priors from S−1 and the
+hazard, as the roster study does. Origins W = 4..13, where W and W−1 both have a weekly page. Players: QB, RB, WR, TE
+in the roster study's pool at W (the W and W−1 weekly pages), with team point-in-time (`teamAt`). The PlanInput is the
+roster study's `planInputAt` (lines for W only, facts before W, W's injury report and roster status). Targets: every week
+w = W+1..14 where the player's team has a game; the actual points are the league's score of his line, counted only when
+he played. 15-17 are reported separately.
+
+**Primary metric P1 (forecast accuracy).** The squared error of the forecast's mean-if-plays (calibrated, as live)
+against actual points, on played target weeks.
+- P1 passes for an arm when its MSE is below L0's in every test season, and the pooled 90% block-bootstrap interval of the
+  per-row difference (arm − L0), blocks = season|target week, 2,000 resamples, seed 12345, lies below zero.
+- RMSE is reported beside it.
+
+**Decision metric P2 (the roster-value harness, the A studies' gate).**
+- Setup: `pnpm backtest:roster --train 2020 --test 2023,2024,2025 --origins 4,6,8,10 --deals 10 --draws 1000`, with V0
+  and V2h plus one candidate per arm. A candidate is V2h's simulation with that arm's later-week rank; the same draws,
+  deals and realized target. Every candidate is judged against V2h (`--against V2h`).
+- G1: swap-gain MAE (all strata) below V2h's in every season.
+- G2q: matched-rate payoff (M3q, from the samples) ≥ 0 pooled, and negative in at most one season.
+- G3: within-roster ρ (M4) ≥ V2h's − 0.02.
+- Level bias M1 is reported per season with the 0.15 flag, not gated (the depth study's reason).
+- An arm passes P2 when G1, G2q and G3 hold.
+
+**Selection.**
+- An arm ships only if it passes P1 and P2.
+- Among those, the lowest pooled P1 RMSE wins.
+- Ties within 0.01 go to M4 > R1o > R1. M4 needs no new source; R1 has the known scale mismatch.
+- If none passes, nothing ships and L0 stays.
+
+Reported, never gated, nothing ships from them:
+- **R-a, subgroups at W:** P1 RMSE and bias (actual − pred) by:
+  - status at W: untagged; Q; D or O; on IR, PUP or NFI; off this week's page (bye or inactive);
+  - k = 1, 2-3, 4-6, 7+;
+  - position.
+- **R-b, coverage:** fallbacks per arm (rows whose rank fell back to L0), and players left with no rank.
+- **R-c, the guardrail's reading:** Spearman, within position and origin, of each player's expected rest-of-season total
+  (Σ mean × P(play) over W+1..14) against his realized total, by arm.
+- **R-d:** P1 over weeks 15-17.
+
+Hypotheses (directions written now):
+- **H1.** L0 under-forecasts later weeks of players Q, D or O at W (bias > 0), and of players off this week's page. M4,
+  R1 and R1o reduce both biases.
+- **H2.** R1 runs low against R1o (the scale mismatch), most at RB, WR and TE depth.
+- **H3.** The gain over L0 grows with k (at k = 1 this week's rank is close to the target week).
+- **H4.** On players untagged at W the arms are within ±0.05 RMSE of L0. The gain lives in the minority H1 names.
+
+Pass: the arm's rule goes live for later weeks only:
+- PlanInput gains the rule (and, for R1 or R1o, the ROS rows: `db_fpecr_latest.csv` → a new `SOURCES` entry, kept as
+  a snapshot like the weekly rows).
+- The fixture records the rule.
+- The regression golden must show this week's lineup, forecasts and win probability unchanged.
+
+Fail: L0 stays, and the finding is recorded.
+
+Code before the run, none of it changing a live number:
+- a later-week rank hook in `makeForecaster` (default: L0, so the planner's output is unchanged and the regression test
+  proves it);
+- a ROS loader sharing `mapEcrToWeeks`;
+- the per-player harness (`pnpm backtest:later-rank`);
+- the candidate valuations in the roster harness.
+
+The roster study's own sanity checks apply. The P2 candidate tables keep week W from V2h's table. The arms' tables are
+paired in one process per season.
