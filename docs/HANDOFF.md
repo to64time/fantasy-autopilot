@@ -60,7 +60,10 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - the union guardrail;
   - `SOURCES.fantasyprosRos`, fetched only when the field is set, never an input age, kept as an `ecr-ros` snapshot.
 
-  PR #5 (the study) is merged into main as `47c15a5`. The wiring goes in its own PR after its review.
+  PR #5 (the study) is merged into main as `47c15a5`. The wiring is merged into main as PR #6 (`0bb1223`, Kyle: "merge
+  now"), after a second check that it is inert while the fixture lacks the field: the planner and the worker's full
+  production path (buildPlanInput → planWeek → recordPlan, grade-week's playoff odds and trade-ideas snapshot) give
+  byte-identical output on main and the branch, with no new fetch, snapshot or note.
 - **Wiring review (Oct 15, a 3-reader workflow, each finding verified by skeptics):** four findings survived and are
   fixed (commit after `3652a1d`):
   - the union guardrail's this-week-rank leg reused the later-week rank's playoff odds; it now recomputes its own
@@ -86,8 +89,8 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
   456 tests pass, 6 skipped page captures; typecheck and the web typecheck are clean.
 - Next:
-  - Kyle: merge the wiring PR now (inert until the fixture field) or hold it until the switch-on.
-  - After Week 7 settles: the switch-on steps above, with the dry run on the Friday Oct 23 ROS page.
+  - After Week 7 settles: the switch-on steps above (a one-line fixture change in its own PR), with the dry run on the
+    Friday Oct 23 ROS page.
   - The P(play)-tier follow-up (should the tier follow the later-week rank?).
   - Kyle's Week 7 machine list unchanged (`docs/RUNBOOK-WEEK7.md`).
 
