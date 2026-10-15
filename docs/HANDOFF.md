@@ -26,9 +26,10 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - **Result (`docs/backtest/breakouts-2021-2025.json`):** both vintage checks reproduce the committed breakout reports in
   every field to 1e-9. The five-season run matches the prediction exactly: 109 alerts, 41% meeting the 0.25 × lead bound
   (G-b needs 50%), week-W lift +1.50 [+0.68, +2.22] (G-c needs +2.0), positive in every season but above +2.0 only in 2021.
-  Lead-share subsets show no dose-response (≥ 0.40: +1.83; ≥ 0.50: +1.42). **Fails; `transfer` stays null; nothing
-  ships; no fixture changed.** The follow-up is closed and reopens only on games after Oct 15, 2026 (about 20 alerts a
-  season).
+  Lead-share subsets do not rise in order (≥ 0.40: +1.83; ≥ 0.50: +1.42); neither clears +2.0. **Fails; `transfer` stays null; nothing
+  ships; no fixture changed.** The follow-up is closed and reopens only on games after Oct 15, 2026 (about 22 alerts a
+  season, so about 2030 to reach 100). Two checkers then verified the write-up against the report; their wording fixes
+  (52 bootstrap blocks, not 65; no mechanism claimed for the one-week decay) went in after the merge.
 - Harness: `d6ByLeadShare` in the breakout report (reported, never gated), and the D6 detail string states the 50% bound.
 - A review of 2q's code commit `af3e9a5` (planner free-agent pool in one call, shared trade context, `respondTrade`
   confirming an accept listed for league review) was still running when Kyle asked for the merge. Its findings, if
