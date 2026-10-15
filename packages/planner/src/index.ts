@@ -94,6 +94,12 @@ export interface PlanInput {
    * rank stands in, instead of the "below the page" cap meant for players the experts left off.
    */
   priorEcr?: EcrRow[];
+  /**
+   * The rank fed to the rank curve's mean for the weeks after this one, by player id (docs/MODEL.md → "The later-week
+   * rank": `laterRanks` builds it). A player not in it keeps the live rule (this week's rank, else his most recent
+   * earlier one). This week's forecast, P(play), the tier and the unranked cap never read it. Absent = the live rule.
+   */
+  laterRank?: ReadonlyMap<string, number>;
   injuries: InjuryRow[];
   teamGames: Map<string, TeamGameView>;
   streamingThreshold?: number;
@@ -140,6 +146,8 @@ export interface PlayerForecast {
   baseMean: number;
   /** Set on a later-week forecast when the player has no rank this week and an earlier scrape's rank was used (with its date). */
   priorRank?: { ecr: number; scrapeDate: string };
+  /** Set on a later-week forecast when `PlanInput.laterRank` supplied the rank of the mean (P(play) kept the live rule's rank). */
+  laterRank?: number;
   /** Set when an owner injury override (leagues.json) decided this week's P(play) instead of the report and the fitted curves. */
   override?: { outThrough: number; pReturn: number };
   parts: { rank?: number; usage?: number; market: number };
@@ -314,9 +322,10 @@ export function makeForecaster(input: PlanInput): Forecaster {
       pPlay = Math.min(healthy, overridePlayAhead(override, w) * (healthy / fit.playRates.start[""]));
       pPlaySim = undefined;
     }
+    const later = w > week ? input.laterRank?.get(p.id) : undefined;
     const fc = forecastPlayer(ruleset, fit, {
       position: p.position,
-      rank: ecr?.ecr,
+      rank: later ?? ecr?.ecr,
       usage: { stats: usage.stats, weight: usage.weight },
       impliedTotal: game?.impliedTotal,
       leagueImpliedTotal: w === week ? leagueImplied : leagueImpliedFor(w),
@@ -333,6 +342,7 @@ export function makeForecaster(input: PlanInput): Forecaster {
       locked: !!kickoff && kickoff.getTime() <= now.getTime(),
       pPlay, pPlaySim: pPlaySim ?? pPlay, meanIfPlays: onBye ? 0 : meanIfPlays, sdIfPlays: onBye ? 0 : fc.sdIfPlays, expected: onBye ? 0 : meanIfPlays * pPlay, baseMean: meanIfPlays,
       parts: fc.parts, ecrProjected: ecr?.projectedPoints, ...(prior ? { priorRank: { ecr: prior.ecr, scrapeDate: prior.scrapeDate } } : {}),
+      ...(later !== undefined ? { laterRank: later } : {}),
       ...(override ? { override: { outThrough: override.outThrough, pReturn: override.pReturn } } : {}),
     };
   };
@@ -734,6 +744,7 @@ export * from "./grade";
 export * from "./trades";
 export * from "./playoffs";
 export * from "./waivers";
+export * from "./later-rank";
 export * from "./valuable";
 export * from "./counterfactual";
 export * from "./sources";

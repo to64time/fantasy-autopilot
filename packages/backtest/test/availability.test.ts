@@ -44,7 +44,7 @@ function season(): SeasonData {
   return {
     season: 2024, facts, byWeek, byPlayer, expected: [], expectedByPlayer: new Map(),
     injuries: [{ season: 2024, week: 1, gsisId: "wr1", team: "BUF", position: "WR", name: "wr1", status: "Q", practice: "limited" }],
-    rosters: new Map(), ecr: new Map([[1, page()], [2, page()], [3, page()], [4, page()]]), espn: new Map(), teamGames: teamGames(games), weeks: [1, 2, 3, 4],
+    rosters: new Map(), ecr: new Map([[1, page()], [2, page()], [3, page()], [4, page()]]), ros: new Map(), espn: new Map(), teamGames: teamGames(games), weeks: [1, 2, 3, 4],
   };
 }
 

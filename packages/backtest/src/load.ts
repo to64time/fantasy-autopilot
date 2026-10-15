@@ -25,6 +25,11 @@ export interface SeasonData {
   rosters: Map<number, Map<string, RosterStatusRow>>;
   /** week -> player id -> ECR row */
   ecr: Map<number, Map<string, EcrRow & { id: string }>>;
+  /**
+   * FantasyPros rest-of-season positional ranks (`fp_ecr_ros_<year>.csv`, the `rp` ros-* pages only), mapped to weeks and
+   * ids exactly as the weekly pages are: week -> player id -> row. Empty when the files are absent.
+   */
+  ros: Map<number, Map<string, EcrRow & { id: string }>>;
   /** ESPN weekly stat-line projections (`espn/espn_<season>_w<WW>.json`), week -> player id -> canonical stats; empty when absent. */
   espn: Map<number, Map<string, StatLine>>;
   teamGames: Map<string, TeamGameView>;
@@ -47,6 +52,7 @@ export function loadAll(raw: string, seasons: number[], root: string): Loaded {
   // FantasyPros weekly history: every fp_ecr_weekly_*.csv in the raw folder (2019-2024 in one file, later seasons one each).
   const ecrFiles = readdirSync(raw).filter((f) => /^fp_ecr_weekly_.*\.csv$/.test(f)).sort();
   const ecrAll = parseEcrHistoryWeekly(ecrFiles.flatMap((f) => read(raw, f)).map((r) => ({ ...r, ecr_type: "wp" })));
+  const rosAll = parseWeeklyEcr(readdirSync(raw).filter((f) => /^fp_ecr_ros_\d{4}\.csv$/.test(f)).sort().flatMap((f) => read(raw, f)).filter(isRosPositionalRow));
   const out = new Map<number, SeasonData>();
   for (const season of seasons) {
     const players = read(raw, `stats_player_week_${season}.csv`);
@@ -84,10 +90,22 @@ export function loadAll(raw: string, seasons: number[], root: string): Loaded {
     const seasonGames = games.filter((g) => g.season === season && g.gameType === "REG");
     const weeks = [...new Set(seasonGames.map((g) => g.week))].sort((a, b) => a - b);
     const ecr = mapEcrToWeeks(ecrAll.filter((r) => r.scrapeDate.startsWith(String(season))), seasonGames, index, facts);
+    const ros = mapEcrToWeeks(rosAll.filter((r) => r.scrapeDate.startsWith(String(season))), seasonGames, index, facts);
     const espn = loadEspn(raw, season, weeks, index, facts);
-    out.set(season, { season, facts, byWeek, byPlayer, expected, expectedByPlayer, injuries, rosters, ecr, espn, teamGames: teamGames(seasonGames), weeks });
+    out.set(season, { season, facts, byWeek, byPlayer, expected, expectedByPlayer, injuries, rosters, ecr, ros, espn, teamGames: teamGames(seasonGames), weeks });
   }
   return { ruleset, index, games, seasons: out };
+}
+
+/** The rest-of-season positional pages and the position each one ranks (the overall `ro` page and the preseason cheatsheets are left out). */
+const ROS_PAGES: Record<string, string> = { "ros-qb": "QB", "ros-ppr-rb": "RB", "ros-ppr-wr": "WR", "ros-ppr-te": "TE", "ros-k": "K", "ros-dst": "DST" };
+
+/** A row of a positional ROS page for a player of that page's own position (a back listed on the WR page as well keeps his RB-page row only). */
+export function isRosPositionalRow(r: Readonly<Record<string, string | undefined>>): boolean {
+  if (r.ecr_type !== "rp") return false;
+  const page = /(?:^|\/)(ros-[a-z-]+?)(?:\.php)?$/.exec(r.fp_page ?? "")?.[1];
+  const pos = page ? ROS_PAGES[page] : undefined;
+  return !!pos && (r.pos ?? "").trim().toUpperCase() === pos;
 }
 
 /**

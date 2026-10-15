@@ -49,7 +49,7 @@ function season(year: number): SeasonData {
     if (!byPlayer.has(f.id)) byPlayer.set(f.id, []);
     byPlayer.get(f.id)!.push(f);
   }
-  return { season: year, facts, byWeek, byPlayer, expected: [], expectedByPlayer: new Map(), injuries: [], rosters: new Map(), ecr, espn: new Map(), teamGames, weeks };
+  return { season: year, facts, byWeek, byPlayer, expected: [], expectedByPlayer: new Map(), injuries: [], rosters: new Map(), ecr, ros: new Map(), espn: new Map(), teamGames, weeks };
 }
 const data: Loaded = { ruleset, index: new PlayerIndex([]), games: [], seasons: new Map([[2022, season(2022)], [2023, season(2023)]]) };
 
