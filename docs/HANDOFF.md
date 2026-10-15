@@ -46,9 +46,13 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - no stashes either way;
   - playoff odds 68% → 79%;
   - Chase WR49 → WR2 for later weeks (his P(play) tier still reads WR49: a follow-up).
-- **Not live.** Three things wait: the wiring (fixture field, optional `db_fpecr_latest.csv` source with the
-  content-date rule, never in `inputAges`), and **Kyle's two answers**: when to switch, and the guardrail question.
-  The wiring is not built yet.
+- **Not live.** **Kyle's answers (Oct 15):**
+  - switch R1o on after Week 7's first live week settles;
+  - a player stays protected if either rule calls him valuable, for the rest of 2026;
+  - merge the study branch now.
+
+  The wiring (fixture field `laterRank`, the optional `db_fpecr_latest.csv` source with the content-date rule, never in
+  `inputAges`, the union guardrail) is built behind the fixture field and off until the switch-on.
 - New code:
   - the `PlanInput.laterRank` hook (inert by default; the regression golden is unchanged) and `laterRanks` in
     `@fa/planner`;

@@ -2336,3 +2336,11 @@ The planner's `mapEcr` resolves 380 of 381 ROS skill rows (99.7%). What moves:
 Chase's value under R1o is still held down by his P(play): the tier that sets it reads L0's rank (WR49 = "deep",
 healthy 0.638 against 0.993 for a startable WR), as this study kept it on purpose. Whether the tier should follow the
 later-week rank is a separate question for a later study.
+
+**Kyle's decisions (Oct 15, 2026, after the results and the dry run).**
+- **When:** R1o is switched on after Week 7's first live week settles, not before. Week 7 runs on L0 throughout.
+- **Guardrail:** from the switch-on and for the rest of 2026, a player is valuable if either rule calls him valuable,
+  L0's rest-of-season totals or R1o's. That answers the dilution in R-e.
+- **Merge:** the study branch (the study, its reports and the inert hook) goes into main now.
+
+The wiring is built behind the fixture field and stays off until the switch-on.
