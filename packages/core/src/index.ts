@@ -131,6 +131,15 @@ export function idempotencyKey(input: {
  */
 export type ExecutionPolicy = "never" | "after-approval" | "auto";
 
+/**
+ * The note an executor writes when a pickup is confirmed as a waiver claim placed: the platform shows the claim
+ * pending, not the player on the roster. Whether the claim won is read later from the roster imports.
+ */
+export const WAIVER_CLAIM_NOTE = "waiver claim placed";
+export function isWaiverClaimNote(note: string | null | undefined): boolean {
+  return !!note && note.startsWith(WAIVER_CLAIM_NOTE);
+}
+
 export function executionPolicy(level: AutomationLevel | undefined): ExecutionPolicy {
   switch (level) {
     case "auto":

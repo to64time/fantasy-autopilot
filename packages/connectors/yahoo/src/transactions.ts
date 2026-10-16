@@ -4,8 +4,10 @@
  * added player on the roster and the dropped one gone; a waiver claim is `confirmed` as a claim
  * only when a pending-claims block names the player (the claim itself resolves when Yahoo runs
  * waivers; the next roster import shows the outcome). An approved add or add_drop whose player
- * the list shows on waivers is filed as that claim, as the waiver alert says ("a player on waivers
- * becomes a claim"): the planner cannot see waiver status, only this page can. A post Yahoo
+ * the list shows on waivers is filed as that claim when the caller says so (`claimIfOnWaivers`: a
+ * rest-of-season pickup, as the waiver alert says, "a player on waivers becomes a claim"); a move for
+ * this week only is refused instead. The planner cannot see waiver status, only this page can. A
+ * claim already pending for the player is never filed again. A post Yahoo
  * accepted but the re-read does not show is a failure with the difference, never a success.
  *
  * The pages behind this (available players, addplayer / dropplayer confirmation) are UNVERIFIED
@@ -39,6 +41,12 @@ export interface TransactionInput {
   drop?: string;
   /** Canonical ids that must never be dropped (league settings). */
   protectedPlayerIds?: readonly string[];
+  /**
+   * File an add / add_drop whose player is on waivers as a waiver claim (true: a pickup for the rest of the season).
+   * Not set or false: refuse it before posting. A move for this week only (a K/DEF stream) must never become a claim
+   * that clears after the week's games and then drops a player who may still play this week.
+   */
+  claimIfOnWaivers?: boolean;
 }
 
 export type TransactionResult =
@@ -114,12 +122,23 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
     if (addRow.availability === "owned") return fail(listUrl, false, `${addRow.name} is owned by ${addRow.owner ?? "another team"}`);
     if (addRow.availability === "unknown") return fail(listUrl, false, `${addRow.name}: the page does not say whether he is a free agent or on waivers`);
     if (input.kind === "waiver_claim" && addRow.availability !== "W") return fail(listUrl, false, `${addRow.name} is a free agent, not on waivers; record an add instead`);
-    if (input.kind !== "waiver_claim" && addRow.availability === "W") claim = true;
+    if (input.kind !== "waiver_claim" && addRow.availability === "W") {
+      if (!input.claimIfOnWaivers) {
+        return fail(listUrl, false, `${addRow.name} is on waivers (${addRow.waiverNote}); not filed as a claim: ${input.claimIfOnWaivers === false ? "a move for this week only would clear after the week's games" : "this needs a waiver_claim"}`);
+      }
+      claim = true;
+    }
     if (!wantsDrop && parsed.rows.length >= rosterCapacity(input.ruleset)) return fail(url, false, `the roster is full (${parsed.rows.length}); a drop is needed to add ${addRow.name}`);
   }
 
   // 3. The confirmation page and its form.
   const addId = addRow?.addId ?? addRow?.yahooId;
+  // A claim already pending for this player (an earlier move, perhaps another week's) is never filed again: the
+  // earlier claim stands, a second post could leave two claims with different drops, and the verification below
+  // would pass on the first one's strength.
+  if (claim && parsePendingClaims(page.html).some((k) => rowIs({ key: k, yahooId: k }, input.add!, addYahooId) || k === addId)) {
+    return fail(url, false, `a waiver claim for ${addRow!.name} is already pending on Yahoo (an earlier move); nothing posted`);
+  }
   if (wantsAdd && !addId) return fail(url, false, `${addRow!.name}: the players page gives no add link or id for this row`);
   const confirmUrl = wantsAdd
     ? addRow!.addUrl && !/#$/.test(addRow!.addUrl)

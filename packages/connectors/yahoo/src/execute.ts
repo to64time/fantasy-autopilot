@@ -4,7 +4,7 @@
  * re-read showed, or `failed` with the reason; nothing is retried blindly and nothing is ever
  * marked done without the platform showing it.
  */
-import { type ActionType, executionPolicy } from "@fa/core";
+import { type ActionType, WAIVER_CLAIM_NOTE, executionPolicy } from "@fa/core";
 import { type Action, type Db, type LeagueSettings, actions, history, isPaused, leagues, openExceptions, raiseException, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
@@ -176,13 +176,17 @@ async function runOne(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Act
 async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, settings: LeagueSettings): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
   const payload = a.payload as { add?: string | null; drop?: string | null };
   const kind = a.type as TransactionKind;
+  // The planner's expected gain says what the move is for: a stream (this week only) is never filed as a claim.
+  const expected = (a.explanation as { expected?: { gainThisWeek?: number; gainRos?: number } } | null)?.expected;
+  const thisWeekOnly = expected?.gainThisWeek !== undefined && expected.gainRos === undefined;
   const result = await addDrop(browser, {
     ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index,
     kind, add: payload.add ?? undefined, drop: payload.drop ?? undefined, protectedPlayerIds: settings.protectedPlayerIds,
+    claimIfOnWaivers: !thisWeekOnly,
   });
   if (result.outcome === "confirmed") {
     const note = result.claim
-      ? `waiver claim placed for ${result.added}${result.dropped ? ` (dropping ${result.dropped})` : ""}; pending until Yahoo runs waivers`
+      ? `${WAIVER_CLAIM_NOTE} for ${result.added}${result.dropped ? ` (dropping ${result.dropped})` : ""}; pending until Yahoo runs waivers`
       : `${result.added ? `added ${result.added}` : ""}${result.added && result.dropped ? ", " : ""}${result.dropped ? `dropped ${result.dropped}` : ""}; re-read shows it`;
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
     if (r.ok) return { outcome: "confirmed", note };
