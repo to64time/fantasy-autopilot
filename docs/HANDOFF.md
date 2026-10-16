@@ -4,25 +4,36 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 2s — Thursday Oct 15, 2026 (late) — runbook refresh, a fourth settings-page check
+## Session 2s — Thursday Oct 15, 2026 (late) — runbook refresh, settings-page checks, go-live week check
 - A cloud session on branch `claude/modest-fermi-7f4nxv`, started from main `0bb1223`. Kyle opened with session 2r's
   summary. The Week 7 steps need his PC, so this session only did cloud-side cleanup:
   - Cherry-picked 2r's handoff commit `c415614` (PR #6 merged), which had stayed on `claude/wonderful-volta-miyuue`.
-  - `docs/RUNBOOK-WEEK7.md`: the stale "Decisions still open" list is gone. Approval level and the later-week rank are
-    now under "decided later", and the depth-study item is marked settled on Oct 14. A new list covers what to read
-    on Yahoo's settings page.
-- **Settings-page checks, now four.** The ATMFL repo (`to64time/atmfl`, cloned read-only) records none of them:
-  `data/yahoo/league.json` has only the summary lines, and `atmfl/model.py` uses the same points-for guess.
-  1. Waiver processing time (`leagues.json` → `waivers.alert`, Tue 18:00).
+  - `docs/RUNBOOK-WEEK7.md`: the stale "Decisions still open" list is gone. Approval level (all types, waiver claims
+    included) and the later-week rank are now under "decided later", and the depth-study item is marked settled on
+    Oct 14. A new list covers what to read on Yahoo's settings page.
+  - Kyle chose (Oct 15, "a") to merge this branch into main through its own PR now, so the runbook he pulls on the PC
+    is current. The switch-on after Week 7 stays a separate one-line fixture PR.
+- **Settings-page checks, now four.** None is a setting in the ATMFL repo (`to64time/atmfl`, cloned read-only).
+  `atmfl/model.py` makes the same points-for guess and uses a fixed bracket.
+  1. Waiver processing time (`leagues.json` → `waivers.alert`, Tue 18:00). ATMFL's move log
+     (`data/yahoo/league.json` → `moves`) has two observations: a Mon Sep 28 claim "processes 2026-09-30", and a claim
+     "processed 2:01am" on Tue Oct 6. Both fit a nightly run at about 2 am, which would clear Sunday drops before a
+     Tuesday-evening alert. If the settings page confirms that, the alert moves to Monday evening.
   2. The playoff tiebreaker (wins, then points for).
   3. **New: playoff reseeding.** `packages/planner/src/playoffs.ts` reseeds after week 15. ATMFL's `season_sim` uses
      a fixed bracket: wk16 is 1 v the 4/5 winner and 2 v the 3/6 winner, with no reseed. P(playing) in weeks 15-16 is
-     the same under both rules. Week 17 and P(champion) differ. If Yahoo does not reseed, `playoffs.ts` needs a
-     `reseed` option sourced in the ruleset, plus a test. That is a change to playoff weights, so dry-run it first.
-  4. Lineup lock (`lock-timing` provision, `lineup.lock` = `player-game-start`). The T-90 swaps depend on it.
+     the same under both rules. Week 17 (`playoffWeights` gives it a weight) and P(champion) differ. If Yahoo does not
+     reseed, `playoffs.ts` needs a `reseed` option sourced in the ruleset, plus a test. That is a change to playoff
+     weights, so dry-run it first.
+  4. Lineup lock. The per-player kickoff lock is hard-coded (`packages/planner/src/index.ts`, `locked` from the
+     player's own kickoff). `lineup.lock` in the ruleset is declared but read by nothing. If the league locks at the
+     week's first game, the planner keeps proposing T-90 swaps, and the executor fails them against Yahoo's locked
+     rows (`packages/connectors/yahoo/src/lineup.ts`, "a wanted move touches a locked row"). The fix is to make the
+     planner read `lineup.lock`, with a test.
+- **Review of the doc claims (a workflow: 3 lenses, 2 skeptics per finding).** Seven findings survived, all fixed in
+  the docs: the lock field, the ATMFL waiver observations, what a "differs" answer costs, the approval-level scope,
+  the merge plan, and the switch-on date. The switch-on date depends on what "Week 7" means (below).
 - No code changed. Tests were not re-run (only docs changed; main's CI is green).
-- Next: unchanged. Kyle's machine list is in `docs/RUNBOOK-WEEK7.md`, plus the four settings answers when he has them.
-  This branch rides in with the switch-on PR after Week 7, or merges sooner if Kyle asks.
 
 ---
 

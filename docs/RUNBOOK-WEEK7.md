@@ -65,22 +65,32 @@ Estimated time: 60-90 minutes of Kyle's attention in total, spread over the week
 
 ## Four things to read on Yahoo's league settings page (5 minutes, any day this week)
 Each is an assumption in the code today, not a sourced rule. Read them off
-`https://football.fantasysports.yahoo.com/f1/751011/settings` and tell any session; it updates the file named and the
-ruleset's source. The ATMFL repo does not record any of them (checked Oct 15: `data/yahoo/league.json` has only the
-summary lines, and `atmfl/model.py` assumes the same points-for tiebreak).
+`https://football.fantasysports.yahoo.com/f1/751011/settings` and tell any session. An answer that matches the
+assumption is recorded with its source (item 1 in `leagues/leagues.json`, items 2-4 as ruleset provisions). An answer
+that differs is a one-line config change for item 1, and a code change for items 2-4: a ruleset field, the code that
+reads it, a test, and a dry run. The ATMFL repo has none of the four settings (checked Oct 15). `atmfl/model.py`
+makes the same points-for guess and a fixed bracket. Its move log in `data/yahoo/league.json` has two waiver
+observations, under item 1.
 1. **Waiver processing time.** `leagues/leagues.json` → `waivers.alert` sends "Waiver claims tonight" on **Tue 18:00**,
-   assuming claims process overnight. If Yahoo processes at another time, the alert moves.
+   assuming claims process overnight Tuesday. ATMFL's move log suggests otherwise: a claim filed Mon Sep 28 "processes
+   2026-09-30", and a claim was "processed 2:01am" on Tue Oct 6. That looks like a nightly run about 2 am, as each
+   player's two days end. If so, players dropped on Sunday clear early Tuesday, before a Tuesday-evening alert, and the
+   alert should move to Monday evening. The settings page decides.
 2. **Playoff tiebreaker.** The playoff odds seed by wins, then points for (`packages/planner/src/playoffs.ts`).
 3. **Playoff reseeding.** The two models disagree here. Our playoff odds reseed after week 15 (the 1 seed plays the
    lowest seed left). ATMFL's model uses a fixed bracket (1 plays the 4/5 winner, 2 plays the 3/6 winner). Week 15 and
    16 odds come out the same either way; week 17 and the title odds differ.
-4. **Lineup lock.** The ruleset assumes each player locks at his own game's kickoff (Yahoo's default; the
-   `lock-timing` provision). The T-90 late-scratch swaps depend on it: if the league locks every lineup at the week's
-   first game, those swaps are not legal, and a session changes the ruleset's `lineup.lock` and checks that they stop.
+4. **Lineup lock.** The planner assumes each player locks at his own game's kickoff (Yahoo's default). That rule is
+   in the code (`packages/planner/src/index.ts`), not read from the ruleset: nothing reads `lineup.lock` today. The
+   T-90 late-scratch swaps depend on it. If the league locks every lineup at the week's first game, the planner would
+   keep proposing swaps the league forbids. The executor would then fail each one against Yahoo's locked rows ("a
+   wanted move touches a locked row"): safe, but an alert you can't use. The fix is to make the planner read
+   `lineup.lock`, with a test.
 
 ## Decided, or decided later
-- Approval level: stays at `recommend` (a tap on every move) through Week 7. After Week 7 a session asks, as a
-  multiple-choice question, whether lineups move to `auto`.
+- Approval level: stays at `recommend` (a tap on every move) through Week 7, and there is no auto level for waiver
+  claims yet (Kyle, Oct 15). After Week 7's results, a session asks as a multiple-choice question whether any type
+  moves to `auto`: lineups, the pickup types, waiver claims.
 - The later-week rank: switch on after Week 7 settles (Friday Oct 23 or later). Say "switch on the later-week rank" in a
   session: it dry-runs on that Friday's page, shows what changes, and opens a one-line PR for you to merge.
 - The depth study's level clause: settled Oct 14, when decision layer v1.4 shipped.
