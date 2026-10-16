@@ -178,6 +178,18 @@ describe("addDrop", () => {
     expect(await addDrop(protectedDrop, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id, protectedPlayerIds: [benchWr.id], claimIfOnWaivers: true })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/protected player/) });
     expect(protectedDrop.posts).toEqual([]);
   });
+  it("refuses to drop a player who is the drop in a claim Yahoo still shows pending, and drops him once the claim is gone", async () => {
+    const committed = [{ add: fa2.id, drop: benchWr.id }];
+    const pendingPage = { ...pages([faRow(fa)]), [teamUrl]: renderTeamPage(team6, index, { pendingClaims: [fa2.yahooId!] }) };
+    const blocked = new RecordedBrowser(pendingPage);
+    expect(await addDrop(blocked, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id, pendingClaimDrops: committed })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/drop in a waiver claim still pending/) });
+    expect(blocked.posts).toEqual([]);
+    // The claim has been processed (no pending block names it): the drop goes ahead as usual.
+    const browser = new RecordedBrowser(pages([faRow(fa)]), (_u, _b, p) => {
+      p.set(teamUrl, renderTeamPage(afterAddDrop(team6, fa, benchRow.yahooId), index));
+    });
+    expect(await addDrop(browser, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id, pendingClaimDrops: committed })).toMatchObject({ outcome: "confirmed", posted: true });
+  });
   it("stops at a login page on the players list or the confirmation page", async () => {
     const login = renderTeamPage([], index, { login: true });
     const onList = new RecordedBrowser({ ...pages([faRow(fa)]), [listUrl("WR")]: login });

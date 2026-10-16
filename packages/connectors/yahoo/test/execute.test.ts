@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { WAIVER_CLAIM_NOTE } from "@fa/core";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
 import { actions, exceptions, history, leagues, manualOverrides, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
@@ -154,6 +155,21 @@ describe("executeSubmitted", () => {
     expect(report.results.find((r) => r.actionId === id)).toEqual({ actionId: id, type: "add_drop", outcome: "confirmed", note: `waiver claim placed for ${fa.id} (dropping ${bench.id}); pending until Yahoo runs waivers` });
     expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual([]);
     expect(browser.posts).toHaveLength(1);
+    await close();
+  });
+  it("will not drop the player a claim it placed is still waiting to drop", async () => {
+    const { db, close } = await league("recommend");
+    await db.update(leagues).set({ settings: { automation: { add_drop: "recommend" } } });
+    const rostered = new Set(scrape.map((r) => r.yahooId));
+    const [claimed, other] = index.all().filter((p) => p.yahooId && p.team && p.position === "WR" && !rostered.has(p.yahooId)).sort((a, b) => a.yahooId!.localeCompare(b.yahooId!));
+    const bench = current.players.find((p) => p.slot === "BN" && p.position === "WR")!;
+    const earlier = await submitted(db, "add_drop", { add: claimed!.id, drop: bench.id, position: "WR" }, undefined, { expected: { gainRos: 20 } });
+    await transition(db, { actionId: earlier, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: `${WAIVER_CLAIM_NOTE} for ${claimed!.id} (dropping ${bench.id}); pending until Yahoo runs waivers` });
+    const id = await submitted(db, "add_drop", { add: other!.id, drop: bench.id, position: "WR" }, undefined, { expected: { gainRos: 12 } });
+    const browser = new RecordedBrowser({ [url]: renderTeamPage(team6, index, { pendingClaims: [claimed!.yahooId!] }) });
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([{ actionId: id, type: "add_drop", outcome: "failed", note: expect.stringMatching(/drop in a waiver claim still pending/) }]);
+    expect(browser.posts).toEqual([]);
     await close();
   });
   it("does not drop a player the latest plan marked valuable unless Kyle himself approved the row", async () => {

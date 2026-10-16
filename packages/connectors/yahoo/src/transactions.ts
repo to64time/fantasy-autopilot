@@ -5,7 +5,7 @@
  * only when a pending-claims block names the player (the claim itself resolves when Yahoo runs
  * waivers; the next roster import shows the outcome). An approved add or add_drop whose player
  * the list shows on waivers is filed as that claim when the caller says so (`claimIfOnWaivers`: a
- * rest-of-season pickup, as the waiver alert says, "a player on waivers becomes a claim"); a move for
+ * rest-of-season pickup, as the waiver alert says); a move for
  * this week only is refused instead. The planner cannot see waiver status, only this page can. A
  * claim already pending for the player is never filed again. A post Yahoo
  * accepted but the re-read does not show is a failure with the difference, never a success.
@@ -47,6 +47,11 @@ export interface TransactionInput {
    * that clears after the week's games and then drops a player who may still play this week.
    */
   claimIfOnWaivers?: boolean;
+  /**
+   * Claims this system placed lately ({ add, drop } in canonical ids). Dropping a player who is the drop in a claim
+   * Yahoo still shows pending would void that claim, so it is refused.
+   */
+  pendingClaimDrops?: ReadonlyArray<{ add: string; drop: string }>;
 }
 
 export type TransactionResult =
@@ -96,6 +101,13 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
     dropRow = parsed.rows.find((r) => r.key === key);
     if (!dropRow) return fail(url, false, `no page row for ${p.name}`);
     if (dropRow.locked) return fail(url, false, `${p.name} is locked (game started); Yahoo will not drop him this week`, { key });
+    const committed = input.pendingClaimDrops?.find((c) => c.drop === input.drop);
+    if (committed) {
+      const claimYahooId = committed.add.startsWith("DEF:") ? undefined : input.index.get(committed.add)?.yahooId;
+      if (parsePendingClaims(page.html).some((k) => rowIs({ key: k, yahooId: k }, committed.add, claimYahooId))) {
+        return fail(url, false, `${p.name} is the drop in a waiver claim still pending on Yahoo (for ${committed.add}); dropping him now would void that claim, nothing posted`);
+      }
+    }
   }
 
   // 2. The player to add must be listed as available, with the right availability for the kind.

@@ -62,7 +62,10 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
    - Approve / Reject / Done buttons, through the same `applyDecision` path as the alert links, with actor `kyle`;
    - the preferences editor;
    - the automation level per move type;
-   - pause and unpause.
+   - pause and unpause;
+   - the Activity history shows each move's events. A waiver claim shows as pending, won or lost (the scorecard's
+     reading of the imports), not as a bare "confirmed". A failed move shows its reason, for example a this-week swap
+     refused because its player was on waivers.
 4. **Trade center:**
    - every idea, with filters (shape, team, win-win);
    - both sides' weekly change, P(accept) and market tags;

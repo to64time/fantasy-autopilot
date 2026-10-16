@@ -95,7 +95,10 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
     - a free agent is added at once;
     - a player on waivers is filed as a waiver claim (fixed Oct 16: before, it was refused) and confirmed from Yahoo's
       pending-claims list. The claim itself resolves when Yahoo runs waivers, and the next roster import shows the
-      result;
+      result. The Scorecard counts it as won, lost or pending from the imports. A claim already pending for the player
+      is never filed twice, and the system won't drop a player a pending claim is waiting to drop;
+    - a this-week K/DEF swap whose player is on waivers is refused without posting (Activity: failed, "not filed as a
+      claim"). Make it by hand if you still want it;
     - a suggested player another team already took is refused ("owned by …");
     - a claim that would drop Caleb Williams is refused whatever the alert says.
 13. The waiver run records the Week 7 lineup without alerting it. Thursday Oct 22's late-scratch check (NE@CHI, Caleb

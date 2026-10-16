@@ -8,7 +8,7 @@
  *
  * Nothing here changes a forecast; the `expected` numbers come from the plan that made the intent.
  */
-import { type ActionStatus, type ActionType, isWaiverClaimNote } from "@fa/core";
+import { type ActionStatus, type ActionType, WAIVER_CLAIM_SETTLE_MS, isWaiverClaimNote } from "@fa/core";
 import { type ImportedPlayer, moveShowsOnRoster } from "@fa/connector-manual";
 import { type Db, actionEvents, actions, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
@@ -107,7 +107,7 @@ export interface RosterImport {
 
 /** The first import after `after` whose roster shows the move, if any. */
 /** A claim placed while the player is on waivers has resolved after the league's 2-day waiver period, plus a day. */
-export const CLAIM_SETTLED_MS = 3 * 86_400_000;
+export const CLAIM_SETTLED_MS = WAIVER_CLAIM_SETTLE_MS;
 
 export function shownByImport(a: { type: ActionType; payload: unknown }, imports: readonly RosterImport[], after: Date): RosterImport | undefined {
   return imports.find((i) => i.fetchedAt.getTime() > after.getTime() && moveShowsOnRoster(a, i.roster));

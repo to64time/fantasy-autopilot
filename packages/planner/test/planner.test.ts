@@ -400,7 +400,7 @@ describe("waivers", () => {
     const text = describePickups(plan, { waiverPriority: 9, clearDays: 2 });
     expect(text).toMatch(/^• K: add Jason Myers/m);
     expect(text).toContain("(waiver priority 9th; dropped players clear after 2 days)");
-    expect(text).toMatch(/A player on waivers becomes a claim/);
+    expect(text).toMatch(/A pickup for the rest of the season becomes a claim when the player is on waivers/);
     const none = describePickups({ ...plan, intents: plan.intents.filter((i) => i.type === "set_lineup") });
     expect(none).toMatch(/^No pickups recommended this week\./);
   });
