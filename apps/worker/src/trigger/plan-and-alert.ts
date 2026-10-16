@@ -1,6 +1,6 @@
 /**
  * The core job: build the plan for a league and week, record it, and alert Kyle.
- * Observation mode (Week 6): record only. Recommend mode (Week 7+): record + one-tap alert.
+ * Observe mode: record only. Recommend mode (live since Kyle's Oct 14 decision): record + one-tap alert.
  */
 import { task, logger } from "@trigger.dev/sdk";
 import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";

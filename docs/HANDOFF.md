@@ -67,7 +67,27 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - The site shows no plan until Sunday 08:30.
   - **Waiver claims cannot be filed** (verified): the planner writes only `add_drop`, and the executor refuses a
     waiver-list player without `waiver_claim` (`transactions.ts:113`), although the alert says "a player on waivers
-    becomes a claim". Free agents work. The runbook fix and Kyle's call on this are next.
+    becomes a claim". Free agents work.
+- **Kyle's answers on the go-live (Oct 16), all as recommended:**
+  - fix the waiver claims now;
+  - Sunday's Week 6 pickup runs on Approve only after the three page captures pass, otherwise by hand;
+  - the watched first save is Sunday morning (re-read at about 07:30, approve the 08:30 alert, `run` once before the
+    10:00 kickoffs);
+  - the later-week rank switches on after NFL Week 7 is graded (Tue Oct 27), first R1o run on the Fri Oct 30 page.
+    This replaces the "Friday Oct 23" in the 2r entry below; MODEL.md has the clarification.
+- **Waiver-claim fix (uncommitted until its review passes):** `addDrop` files an approved add / add_drop whose player
+  the list shows on waivers as a claim, confirmed only from a pending-claims block, as a `waiver_claim` row already
+  was. Two new tests: the connector, and the executor through the ledger.
+- **Runbook rewritten for the real calendar:**
+  - `read --week 6` today and again Sunday at about 07:30;
+  - captures with `--week 6`;
+  - Friday and Saturday are empty;
+  - Sunday's sequence;
+  - Monday is still Week 6;
+  - Tuesday 18:00 is the first Week 7 run;
+  - the expiry text and the Monday-move note are corrected.
+
+  SETUP.md (`read --week <N>`, mode) and the plan-and-alert header were fixed with it.
 - No code changed. Tests were not re-run (only docs changed; main's CI is green).
 
 ---
