@@ -33,6 +33,41 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - **Review of the doc claims (a workflow: 3 lenses, 2 skeptics per finding).** Seven findings survived, all fixed in
   the docs: the lock field, the ATMFL waiver observations, what a "differs" answer costs, the approval-level scope,
   the merge plan, and the switch-on date. The switch-on date depends on what "Week 7" means (below).
+- **Dashboard (Kyle, Oct 16): questions asked, decisions recorded in `docs/DASHBOARD.md`, mockup published.**
+  - Kyle's answers:
+    - leagues: HypeSeason plus a Hawks card;
+    - he changes everything from the site: approve/reject, his own moves, preferences, automation;
+    - trades: like queues a proposal, dislike blocks it;
+    - scans: fully custom;
+    - look: a new design, mockup first;
+    - sign-in: a password, short is fine, so a lockout is needed;
+    - ATMFL: read-only, side by side for a week;
+    - **a cloud browser on Yahoo is allowed**, recorded in CLAUDE.md.
+  - Before asking, the current site was run locally on the Week 5 scrape plus a Week 6 plan, and screenshots were sent.
+    - A first pass without `fp_ecr_weekly_2026.csv` gave artifacts (a "drop Chase" pickup and WR-for-DEF trade ideas).
+      They vanish with the prior-rank seed the live worker loads.
+    - The scratch loader and screenshot driver are in the session scratchpad, not the repo.
+  - **Mockup (Design canvas, private): https://claude.ai/artifact/BhjFxpu6oeE3UyccRs67dX**
+    - The look is "Box Score": paper ground, ink, green good, burnt-orange "needs you", Archivo plus Source Sans 3.
+    - Six interactive pages: All leagues, HypeSeason this week, Lineup (keep-my-choice), Trades (like/dislike,
+      filters, graded examples), Scans (custom, on/off, new-scan form), Settings (automation per type, protected,
+      hidden positions, pause, Yahoo connection, sign-in).
+    - All numbers come from the corrected Week 6 plan. The two trade cards are real `gradeTrade` grades of
+      hypotheticals (Rice + Sutton for Kincaid; Rice for Warren), because no idea clears the bar this week.
+    - Kyle's first reaction: "looks great".
+  - **Security fix (`1442115`):** the middleware let any `fa_session` cookie through, reproduced with
+    `fa_session=anything`. It now checks the HMAC with Web Crypto, and login redirects only within the site. Tests are
+    in `apps/web/test`, now in the vitest include. 460 pass, 6 skipped.
+- **Go-live week check (a workflow: 3 tracers, a synthesis, 2 skeptics).** The runbook's week numbers are wrong for
+  this weekend. Every run through Mon Oct 19 is NFL Week 6, and the first Week 7 run is the Tue Oct 20 18:00 waiver
+  run.
+  - Today's read should be `--week 6`, and again Sunday before 08:30.
+  - The captures need `--week 6`, or their tests skip silently.
+  - Friday and Saturday have no alert.
+  - The site shows no plan until Sunday 08:30.
+  - **Waiver claims cannot be filed** (verified): the planner writes only `add_drop`, and the executor refuses a
+    waiver-list player without `waiver_claim` (`transactions.ts:113`), although the alert says "a player on waivers
+    becomes a claim". Free agents work. The runbook fix and Kyle's call on this are next.
 - No code changed. Tests were not re-run (only docs changed; main's CI is green).
 
 ---
