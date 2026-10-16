@@ -112,11 +112,11 @@ describe("addDrop", () => {
     const r = await addDrop(browser, { ...base(), kind: "drop", drop: benchWr.id });
     expect(r).toMatchObject({ outcome: "confirmed", posted: true, dropped: benchWr.id, added: undefined });
   });
-  it("refuses before posting: a full roster with no drop, a player on waivers, a free agent claimed as a waiver, an owned player", async () => {
+  it("refuses before posting: a full roster with no drop (also for a player on waivers), a free agent claimed as a waiver, an owned player", async () => {
     const full = await addDrop(new RecordedBrowser(pages([faRow(fa)])), { ...base(), kind: "add", add: fa.id });
     expect(full).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/roster is full/) });
-    const waived = await addDrop(new RecordedBrowser(pages([faRow(fa, "W (Wed)")])), { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id });
-    expect(waived).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/on waivers \(W \(Wed\)\); this needs a waiver_claim/) });
+    const fullWaived = await addDrop(new RecordedBrowser(pages([faRow(fa, "W (Wed)")])), { ...base(), kind: "add", add: fa.id });
+    expect(fullWaived).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/roster is full/) });
     const notWaived = await addDrop(new RecordedBrowser(pages([faRow(fa)])), { ...base(), kind: "waiver_claim", add: fa.id, drop: benchWr.id });
     expect(notWaived).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/free agent, not on waivers/) });
     const owned = await addDrop(new RecordedBrowser(pages([faRow(fa, "Team Three")])), { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id });
@@ -151,6 +151,20 @@ describe("addDrop", () => {
     expect(await addDrop(claimed, { ...base(), kind: "waiver_claim", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "confirmed", posted: true, claim: true, added: fa.id, dropped: benchWr.id });
     const silent = new RecordedBrowser(pages([faRow(fa, "W (Wed)")]), () => "<html>ok</html>");
     expect(await addDrop(silent, { ...base(), kind: "waiver_claim", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/no pending claim/) });
+  });
+  it("files an approved add_drop of a player on waivers as a claim, confirmed only from a pending-claims block", async () => {
+    const claimed = new RecordedBrowser(pages([faRow(fa, "W (Wed)")]), (_u, _b, p) => {
+      p.set(teamUrl, renderTeamPage(team6, index, { pendingClaims: [fa.yahooId!] }));
+    });
+    expect(await addDrop(claimed, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "confirmed", posted: true, claim: true, added: fa.id, dropped: benchWr.id });
+    expect(claimed.posts).toHaveLength(1);
+    // The claim does not move anyone yet: a re-read that still shows the old roster and no claim is a failed write, not a success.
+    const silent = new RecordedBrowser(pages([faRow(fa, "W (Wed)")]), () => "<html>ok</html>");
+    expect(await addDrop(silent, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/no pending claim/) });
+    // The guards still hold before anything is posted: a protected or locked drop is refused as for a free agent.
+    const protectedDrop = new RecordedBrowser(pages([faRow(fa, "W (Wed)")]));
+    expect(await addDrop(protectedDrop, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id, protectedPlayerIds: [benchWr.id] })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/protected player/) });
+    expect(protectedDrop.posts).toEqual([]);
   });
   it("stops at a login page on the players list or the confirmation page", async () => {
     const login = renderTeamPage([], index, { login: true });

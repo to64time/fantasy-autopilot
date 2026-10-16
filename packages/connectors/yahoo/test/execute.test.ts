@@ -130,6 +130,28 @@ describe("executeSubmitted", () => {
     expect(browser.posts).toHaveLength(1);
     await close();
   });
+  it("files an approved add_drop of a player on waivers as a claim and records it as a claim, not an add", async () => {
+    const { db, close } = await league("recommend");
+    await db.update(leagues).set({ settings: { automation: { add_drop: "recommend" } } });
+    const rostered = new Set(scrape.map((r) => r.yahooId));
+    const fa = index.all().filter((p) => p.yahooId && p.team && p.position === "WR" && !rostered.has(p.yahooId)).sort((a, b) => a.yahooId!.localeCompare(b.yahooId!))[0]!;
+    const bench = current.players.find((p) => p.slot === "BN" && p.position === "WR")!;
+    const id = await submitted(db, "add_drop", { add: fa.id, drop: bench.id, position: "WR" });
+    const browser = new RecordedBrowser(
+      {
+        [url]: renderTeamPage(team6, index),
+        [playersUrl(ref, { status: "A", pos: "WR", week: 5 })]: renderPlayersPage([{ yahooId: fa.yahooId!, name: fa.name, team: fa.team!, position: "WR", availability: "W (Wed)" }]),
+        [addPlayerUrl(ref, fa.yahooId!, bench.yahooId)]: renderConfirmPage({ apid: fa.yahooId, dropChoices: team6.map((r) => ({ yahooId: r.yahooId, name: r.name })) }),
+      },
+      (_u, _b, pages) => {
+        pages.set(url, renderTeamPage(team6, index, { pendingClaims: [fa.yahooId!] }));
+      },
+    );
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([{ actionId: id, type: "add_drop", outcome: "confirmed", note: `waiver claim placed for ${fa.id} (dropping ${bench.id}); pending until Yahoo runs waivers` }]);
+    expect(browser.posts).toHaveLength(1);
+    await close();
+  });
   it("does not drop a player the latest plan marked valuable unless Kyle himself approved the row", async () => {
     const { db, close } = await league("auto");
     await db.update(leagues).set({ settings: { automation: { add_drop: "auto" } } });

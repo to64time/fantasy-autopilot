@@ -3,8 +3,10 @@
  * waivers, and verify by re-reading the team page. `confirmed` only when the re-read shows the
  * added player on the roster and the dropped one gone; a waiver claim is `confirmed` as a claim
  * only when a pending-claims block names the player (the claim itself resolves when Yahoo runs
- * waivers; the next roster import shows the outcome). A post Yahoo accepted but the re-read does
- * not show is a failure with the difference, never a success.
+ * waivers; the next roster import shows the outcome). An approved add or add_drop whose player
+ * the list shows on waivers is filed as that claim, as the waiver alert says ("a player on waivers
+ * becomes a claim"): the planner cannot see waiver status, only this page can. A post Yahoo
+ * accepted but the re-read does not show is a failure with the difference, never a success.
  *
  * The pages behind this (available players, addplayer / dropplayer confirmation) are UNVERIFIED
  * until Kyle saves them; see docs/YAHOO-CONNECTOR.md. Every step refuses rather than guesses.
@@ -63,6 +65,8 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   if (input.kind === "drop" && input.add) return fail(url, false, "drop must not name a player to add");
   if (input.kind === "add" && input.drop) return fail(url, false, "add must not name a player to drop; use add_drop");
   if (input.drop && input.protectedPlayerIds?.includes(input.drop)) return fail(url, false, `${input.drop} is a protected player and is never dropped by the system`);
+  // Filed and verified as a waiver claim: a waiver_claim row, or an add / add_drop whose player is on waivers (step 2).
+  let claim = input.kind === "waiver_claim";
 
   // 1. The roster as Yahoo shows it now.
   let page;
@@ -110,7 +114,7 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
     if (addRow.availability === "owned") return fail(listUrl, false, `${addRow.name} is owned by ${addRow.owner ?? "another team"}`);
     if (addRow.availability === "unknown") return fail(listUrl, false, `${addRow.name}: the page does not say whether he is a free agent or on waivers`);
     if (input.kind === "waiver_claim" && addRow.availability !== "W") return fail(listUrl, false, `${addRow.name} is a free agent, not on waivers; record an add instead`);
-    if (input.kind !== "waiver_claim" && addRow.availability === "W") return fail(listUrl, false, `${addRow.name} is on waivers (${addRow.waiverNote}); this needs a waiver_claim`);
+    if (input.kind !== "waiver_claim" && addRow.availability === "W") claim = true;
     if (!wantsDrop && parsed.rows.length >= rosterCapacity(input.ruleset)) return fail(url, false, `the roster is full (${parsed.rows.length}); a drop is needed to add ${addRow.name}`);
   }
 
@@ -152,7 +156,7 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   }
   const after = parseTeamPage(check.html).rows;
   const stillThere = dropRow ? after.some((r) => r.key === dropRow!.key) : false;
-  if (input.kind === "waiver_claim") {
+  if (claim) {
     const claims = new Set([...parsePendingClaims(check.html), ...parsePendingClaims(resp.html)]);
     const named = [...claims].some((k) => rowIs({ key: k, yahooId: k }, input.add!, addYahooId) || k === addId);
     if (!named) return fail(url, true, "no pending claim names the player after the post", { claims: [...claims] });
