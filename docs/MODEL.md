@@ -2339,6 +2339,8 @@ later-week rank is a separate question for a later study.
 
 **Kyle's decisions (Oct 15, 2026, after the results and the dry run).**
 - **When:** R1o is switched on after Week 7's first live week settles, not before. Week 7 runs on L0 throughout.
+  Kyle clarified on Oct 16: after **NFL Week 7** (Thu Oct 22 to Mon Oct 26) is graded on Tue Oct 27. The first R1o run
+  uses the Friday Oct 30 page.
 - **Guardrail:** from the switch-on and for the rest of 2026, a player is valuable if either rule calls him valuable,
   L0's rest-of-season totals or R1o's. That answers the dilution in R-e.
 - **Merge:** the study branch (the study, its reports and the inert hook) goes into main now.

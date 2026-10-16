@@ -25,8 +25,11 @@ Secrets go into each platform's encrypted environment settings, never into chat,
    crosswalk) through `additionalFiles` in `apps/worker/trigger.config.ts`; the build log lists each copy. At run time
    the jobs find them from the working directory (`/app` in the container, the repo root locally); set `FA_ROOT` only
    if they are somewhere else.
-5. The `daily-planner` schedule (4 AM Pacific) books that day's alert runs. Release 1 modes are in
-   `leagues/leagues.json` (`"mode": "observe"` for Week 6; switch to `"recommend"` for Week 7).
+5. The `daily-planner` schedule (4 AM Pacific) books that day's alert runs. The mode is in `leagues/leagues.json`:
+   `"recommend"` since Kyle's Oct 14 decision (`"observe"` records only).
+   - Lineups and pickups alert with Approve.
+   - A late-scratch check alerts only when it finds a new move.
+   - Trade responses always come as "(by hand)".
 
 ## 3. Vercel (website and approval links)
 1. Import the GitHub repo. Root directory: `apps/web`. Framework: Next.js. Install command: `pnpm install` (run from the
@@ -66,7 +69,9 @@ Yahoo moves are made by a browser on your PC, signed in as you (your decision, O
    is gitignored and stays on the PC; the executor reads it on start (a shell variable of the same name wins).
 3. `pnpm --filter @fa/pc-executor start login` — a browser window opens on the league page; sign in to Yahoo once.
    The session lives in `.yahoo-profile/` (gitignored). Never share that folder.
-4. `pnpm --filter @fa/pc-executor start read --week 7` — imports all 12 rosters into the database (replaces the paste).
+4. `pnpm --filter @fa/pc-executor start read --week <N>` — imports all 12 rosters into the database (replaces the paste).
+   N is Yahoo's current week: the week of the next game not yet kicked off (6 until Monday Oct 19's game, 7 from
+   Tuesday Oct 20). Never pass `--week` to `run`; the loop takes its week from the latest plan.
 5. `pnpm --filter @fa/pc-executor start run --loop 300` — executes moves you approved, every 5 minutes, and stops
    touching Yahoo as soon as an exception is open or the league is paused. Leave it running on game days (Task
    Scheduler or a terminal), or run it once after tapping Approve.

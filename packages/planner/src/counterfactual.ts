@@ -8,7 +8,7 @@
  *
  * Nothing here changes a forecast; the `expected` numbers come from the plan that made the intent.
  */
-import type { ActionStatus, ActionType } from "@fa/core";
+import { type ActionStatus, type ActionType, WAIVER_CLAIM_SETTLE_MS, isWaiverClaimNote } from "@fa/core";
 import { type ImportedPlayer, moveShowsOnRoster } from "@fa/connector-manual";
 import { type Db, actionEvents, actions, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
@@ -106,6 +106,9 @@ export interface RosterImport {
 }
 
 /** The first import after `after` whose roster shows the move, if any. */
+/** A claim placed while the player is on waivers has resolved after the league's 2-day waiver period, plus a day. */
+export const CLAIM_SETTLED_MS = WAIVER_CLAIM_SETTLE_MS;
+
 export function shownByImport(a: { type: ActionType; payload: unknown }, imports: readonly RosterImport[], after: Date): RosterImport | undefined {
   return imports.find((i) => i.fetchedAt.getTime() > after.getTime() && moveShowsOnRoster(a, i.roster));
 }
@@ -187,7 +190,23 @@ export async function collectRecommendations(db: Db, league: { id: string; myTea
     const { add, drop } = movedPlayers(a.type, a.payload);
     const explanation = (a.explanation ?? {}) as { summary?: string; expected?: ExpectedGain; approval?: string };
     let { outcome, evidence } = outcomeFromLedger(a.status, evs);
-    if (!TAKEN_OUTCOMES.has(outcome)) {
+    const claimEv = a.status === "confirmed" ? evs.find((e) => e.toStatus === "confirmed" && isWaiverClaimNote(e.note)) : undefined;
+    if (claimEv) {
+      // Confirmed as a claim placed: it is taken only once an import shows the player, and lost once an import from
+      // after the waiver period still does not.
+      const won = shownByImport(a, imports, claimEv.at);
+      const settled = imports.find((i) => i.fetchedAt.getTime() >= claimEv.at.getTime() + CLAIM_SETTLED_MS);
+      if (won) {
+        evidence = `waiver claim won: the ${won.periodKey ?? ""} import of ${won.fetchedAt.toISOString()} shows the move`;
+      } else if (settled) {
+        outcome = "failed";
+        evidence = `waiver claim lost: the ${settled.periodKey ?? ""} import of ${settled.fetchedAt.toISOString()} does not show the move`;
+      } else {
+        outcome = "pending";
+        evidence = "waiver claim placed; Yahoo has not run waivers yet";
+      }
+    }
+    if (!TAKEN_OUTCOMES.has(outcome) && !claimEv) {
       const shown = shownByImport(a, imports, a.createdAt);
       if (shown) {
         outcome = "taken_by_hand";

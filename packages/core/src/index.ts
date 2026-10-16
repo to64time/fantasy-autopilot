@@ -131,6 +131,17 @@ export function idempotencyKey(input: {
  */
 export type ExecutionPolicy = "never" | "after-approval" | "auto";
 
+/**
+ * The note an executor writes when a pickup is confirmed as a waiver claim placed: the platform shows the claim
+ * pending, not the player on the roster. Whether the claim won is read later from the roster imports.
+ */
+export const WAIVER_CLAIM_NOTE = "waiver claim placed";
+export function isWaiverClaimNote(note: string | null | undefined): boolean {
+  return !!note && note.startsWith(WAIVER_CLAIM_NOTE);
+}
+/** A claim placed while the player is on waivers has resolved after the league's 2-day waiver period, plus a day. */
+export const WAIVER_CLAIM_SETTLE_MS = 3 * 86_400_000;
+
 export function executionPolicy(level: AutomationLevel | undefined): ExecutionPolicy {
   switch (level) {
     case "auto":

@@ -66,7 +66,7 @@ export function describePickups(plan: Plan, ctx: { waiverPriority?: number; clea
   if (ctx.waiverPriority !== undefined) tail.push(`waiver priority ${ordinal(ctx.waiverPriority)}`);
   if (ctx.clearDays !== undefined) tail.push(`dropped players clear after ${ctx.clearDays} day${ctx.clearDays === 1 ? "" : "s"}`);
   if (tail.length) lines.push(`(${tail.join("; ")})`);
-  lines.push("A player on waivers becomes a claim; a free agent is added at once.");
+  lines.push("A pickup for the rest of the season becomes a claim when the player is on waivers; a free agent is added at once. A K/DEF swap for this week only is made with free agents: one whose player is on waivers fails without posting.");
   return lines.join("\n");
 }
 

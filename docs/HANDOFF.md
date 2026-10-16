@@ -4,6 +4,104 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2s — Thursday Oct 15, 2026 (late) — runbook refresh, settings-page checks, go-live week check
+- A cloud session on branch `claude/modest-fermi-7f4nxv`, started from main `0bb1223`. Kyle opened with session 2r's
+  summary. The Week 7 steps need his PC, so this session only did cloud-side cleanup:
+  - Cherry-picked 2r's handoff commit `c415614` (PR #6 merged), which had stayed on `claude/wonderful-volta-miyuue`.
+  - `docs/RUNBOOK-WEEK7.md`: the stale "Decisions still open" list is gone. Approval level (all types, waiver claims
+    included) and the later-week rank are now under "decided later", and the depth-study item is marked settled on
+    Oct 14. A new list covers what to read on Yahoo's settings page.
+  - Kyle chose (Oct 15, "a") to merge this branch into main through its own PR now, so the runbook he pulls on the PC
+    is current. The switch-on after Week 7 stays a separate one-line fixture PR.
+- **Settings-page checks, now four.** None is a setting in the ATMFL repo (`to64time/atmfl`, cloned read-only).
+  `atmfl/model.py` makes the same points-for guess and uses a fixed bracket.
+  1. Waiver processing time (`leagues.json` → `waivers.alert`, Tue 18:00). ATMFL's move log
+     (`data/yahoo/league.json` → `moves`) has two observations: a Mon Sep 28 claim "processes 2026-09-30", and a claim
+     "processed 2:01am" on Tue Oct 6. Both fit a nightly run at about 2 am, which would clear Sunday drops before a
+     Tuesday-evening alert. If the settings page confirms that, the alert moves to Monday evening.
+  2. The playoff tiebreaker (wins, then points for).
+  3. **New: playoff reseeding.** `packages/planner/src/playoffs.ts` reseeds after week 15. ATMFL's `season_sim` uses
+     a fixed bracket: wk16 is 1 v the 4/5 winner and 2 v the 3/6 winner, with no reseed. P(playing) in weeks 15-16 is
+     the same under both rules. Week 17 (`playoffWeights` gives it a weight) and P(champion) differ. If Yahoo does not
+     reseed, `playoffs.ts` needs a `reseed` option sourced in the ruleset, plus a test. That is a change to playoff
+     weights, so dry-run it first.
+  4. Lineup lock. The per-player kickoff lock is hard-coded (`packages/planner/src/index.ts`, `locked` from the
+     player's own kickoff). `lineup.lock` in the ruleset is declared but read by nothing. If the league locks at the
+     week's first game, the planner keeps proposing T-90 swaps, and the executor fails them against Yahoo's locked
+     rows (`packages/connectors/yahoo/src/lineup.ts`, "a wanted move touches a locked row"). The fix is to make the
+     planner read `lineup.lock`, with a test.
+- **Review of the doc claims (a workflow: 3 lenses, 2 skeptics per finding).** Seven findings survived, all fixed in
+  the docs: the lock field, the ATMFL waiver observations, what a "differs" answer costs, the approval-level scope,
+  the merge plan, and the switch-on date. The switch-on date depends on what "Week 7" means (below).
+- **Dashboard (Kyle, Oct 16): questions asked, decisions recorded in `docs/DASHBOARD.md`, mockup published.**
+  - Kyle's answers:
+    - leagues: HypeSeason plus a Hawks card;
+    - he changes everything from the site: approve/reject, his own moves, preferences, automation;
+    - trades: like queues a proposal, dislike blocks it;
+    - scans: fully custom;
+    - look: a new design, mockup first;
+    - sign-in: a password, short is fine, so a lockout is needed;
+    - ATMFL: read-only, side by side for a week;
+    - **a cloud browser on Yahoo is allowed**, recorded in CLAUDE.md.
+  - Before asking, the current site was run locally on the Week 5 scrape plus a Week 6 plan, and screenshots were sent.
+    - A first pass without `fp_ecr_weekly_2026.csv` gave artifacts (a "drop Chase" pickup and WR-for-DEF trade ideas).
+      They vanish with the prior-rank seed the live worker loads.
+    - The scratch loader and screenshot driver are in the session scratchpad, not the repo.
+  - **Mockup (Design canvas, private): https://claude.ai/artifact/BhjFxpu6oeE3UyccRs67dX**
+    - The look is "Box Score": paper ground, ink, green good, burnt-orange "needs you", Archivo plus Source Sans 3.
+    - Six interactive pages: All leagues, HypeSeason this week, Lineup (keep-my-choice), Trades (like/dislike,
+      filters, graded examples), Scans (custom, on/off, new-scan form), Settings (automation per type, protected,
+      hidden positions, pause, Yahoo connection, sign-in).
+    - All numbers come from the corrected Week 6 plan. The two trade cards are real `gradeTrade` grades of
+      hypotheticals (Rice + Sutton for Kincaid; Rice for Warren), because no idea clears the bar this week.
+    - Kyle's first reaction: "looks great".
+  - **Security fix (`1442115`):** the middleware let any `fa_session` cookie through, reproduced with
+    `fa_session=anything`. It now checks the HMAC with Web Crypto, and login redirects only within the site. Tests are
+    in `apps/web/test`, now in the vitest include. 460 pass, 6 skipped.
+- **Go-live week check (a workflow: 3 tracers, a synthesis, 2 skeptics).** The runbook's week numbers are wrong for
+  this weekend. Every run through Mon Oct 19 is NFL Week 6, and the first Week 7 run is the Tue Oct 20 18:00 waiver
+  run.
+  - Today's read should be `--week 6`, and again Sunday before 08:30.
+  - The captures need `--week 6`, or their tests skip silently.
+  - Friday and Saturday have no alert.
+  - The site shows no plan until Sunday 08:30.
+  - **Waiver claims cannot be filed** (verified): the planner writes only `add_drop`, and the executor refuses a
+    waiver-list player without `waiver_claim` (`transactions.ts:113`), although the alert says "a player on waivers
+    becomes a claim". Free agents work.
+- **Kyle's answers on the go-live (Oct 16), all as recommended:**
+  - fix the waiver claims now;
+  - Sunday's Week 6 pickup runs on Approve only after the three page captures pass, otherwise by hand;
+  - the watched first save is Sunday morning (re-read at about 07:30, approve the 08:30 alert, `run` once before the
+    10:00 kickoffs);
+  - the later-week rank switches on after NFL Week 7 is graded (Tue Oct 27), first R1o run on the Fri Oct 30 page.
+    This replaces the "Friday Oct 23" in the 2r entry below; MODEL.md has the clarification.
+- **Waiver-claim fix (`85dd6b5`, then `157e1ae` after the review):** `addDrop` files an approved add / add_drop
+  whose player the list shows on waivers as a claim, confirmed only from a pending-claims block.
+  - The executor asks for a claim (`claimIfOnWaivers`) only for a rest-of-season pickup: the row's expected gain is
+    `gainRos`. A this-week K/DEF stream (`gainThisWeek` only) whose player is on waivers is refused before posting.
+    A claim would clear after the week's games and then drop a player who may still play.
+  - A claim already pending for the player is never filed again.
+  - The scorecard reads a claim's result from later imports: won when an import shows it, lost (`failed`) when an
+    import 3 days later does not, `pending` until then. The note marker is `WAIVER_CLAIM_NOTE` in `@fa/core`.
+  - The review was a workflow of 3 lenses with 2 skeptics per finding. Kyle: "fix both". The stream case was its
+    third finding.
+- **The executor re-reads the rosters after any confirmed move (`97fddfd`).** Before, nothing re-imported until the
+  6-hour age, so the 11:35/11:55 T-90 plans on Sunday would have started from the pre-save roster (the skeptics on
+  the week trace found it).
+- **Runbook rewritten for the real calendar:**
+  - `read --week 6` today and again Sunday at about 07:30;
+  - captures with `--week 6`;
+  - Friday and Saturday are empty;
+  - Sunday's sequence;
+  - Monday is still Week 6;
+  - Tuesday 18:00 is the first Week 7 run;
+  - the expiry text and the Monday-move note are corrected.
+
+  SETUP.md (`read --week <N>`, mode) and the plan-and-alert header were fixed with it.
+- No code changed. Tests were not re-run (only docs changed; main's CI is green).
+
+---
+
 ## Session 2r, continued — Oct 15, 2026 (evening) — the later-week rank study: R1o passes, not yet live
 - Kyle: "keep building". After PRs #3 and #4 were merged, the next model item was round 2 item 10: the rank behind
   the rest-of-season layer's later weeks. That layer drives the stashes (waiver suggestions), the valuable-player
@@ -60,7 +158,10 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - the union guardrail;
   - `SOURCES.fantasyprosRos`, fetched only when the field is set, never an input age, kept as an `ecr-ros` snapshot.
 
-  PR #5 (the study) is merged into main as `47c15a5`. The wiring goes in its own PR after its review.
+  PR #5 (the study) is merged into main as `47c15a5`. The wiring is merged into main as PR #6 (`0bb1223`, Kyle: "merge
+  now"), after a second check that it is inert while the fixture lacks the field: the planner and the worker's full
+  production path (buildPlanInput → planWeek → recordPlan, grade-week's playoff odds and trade-ideas snapshot) give
+  byte-identical output on main and the branch, with no new fetch, snapshot or note.
 - **Wiring review (Oct 15, a 3-reader workflow, each finding verified by skeptics):** four findings survived and are
   fixed (commit after `3652a1d`):
   - the union guardrail's this-week-rank leg reused the later-week rank's playoff odds; it now recomputes its own
@@ -86,8 +187,8 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
   456 tests pass, 6 skipped page captures; typecheck and the web typecheck are clean.
 - Next:
-  - Kyle: merge the wiring PR now (inert until the fixture field) or hold it until the switch-on.
-  - After Week 7 settles: the switch-on steps above, with the dry run on the Friday Oct 23 ROS page.
+  - After Week 7 settles: the switch-on steps above (a one-line fixture change in its own PR), with the dry run on the
+    Friday Oct 23 ROS page.
   - The P(play)-tier follow-up (should the tier follow the later-week rank?).
   - Kyle's Week 7 machine list unchanged (`docs/RUNBOOK-WEEK7.md`).
 

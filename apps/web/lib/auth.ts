@@ -7,7 +7,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
-export const SESSION_COOKIE = "fa_session";
+export { SESSION_COOKIE } from "./session";
+import { SESSION_COOKIE } from "./session";
 
 function expected(): string {
   const s = process.env.SITE_SECRET;
