@@ -75,9 +75,19 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     10:00 kickoffs);
   - the later-week rank switches on after NFL Week 7 is graded (Tue Oct 27), first R1o run on the Fri Oct 30 page.
     This replaces the "Friday Oct 23" in the 2r entry below; MODEL.md has the clarification.
-- **Waiver-claim fix (uncommitted until its review passes):** `addDrop` files an approved add / add_drop whose player
-  the list shows on waivers as a claim, confirmed only from a pending-claims block, as a `waiver_claim` row already
-  was. Two new tests: the connector, and the executor through the ledger.
+- **Waiver-claim fix (`85dd6b5`, then `157e1ae` after the review):** `addDrop` files an approved add / add_drop
+  whose player the list shows on waivers as a claim, confirmed only from a pending-claims block.
+  - The executor asks for a claim (`claimIfOnWaivers`) only for a rest-of-season pickup: the row's expected gain is
+    `gainRos`. A this-week K/DEF stream (`gainThisWeek` only) whose player is on waivers is refused before posting.
+    A claim would clear after the week's games and then drop a player who may still play.
+  - A claim already pending for the player is never filed again.
+  - The scorecard reads a claim's result from later imports: won when an import shows it, lost (`failed`) when an
+    import 3 days later does not, `pending` until then. The note marker is `WAIVER_CLAIM_NOTE` in `@fa/core`.
+  - The review was a workflow of 3 lenses with 2 skeptics per finding. Kyle: "fix both". The stream case was its
+    third finding.
+- **The executor re-reads the rosters after any confirmed move (`97fddfd`).** Before, nothing re-imported until the
+  6-hour age, so the 11:35/11:55 T-90 plans on Sunday would have started from the pre-save roster (the skeptics on
+  the week trace found it).
 - **Runbook rewritten for the real calendar:**
   - `read --week 6` today and again Sunday at about 07:30;
   - captures with `--week 6`;
