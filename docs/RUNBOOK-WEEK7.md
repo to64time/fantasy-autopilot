@@ -27,7 +27,8 @@ Estimated time: 60-90 minutes of Kyle's attention in total, spread over the week
    - Week 6 is Yahoo's current week until Monday night's game. Use `--week 7` only from Tuesday Oct 20, and never pass
      `--week` to `run`: the loop takes its week from the latest plan.
    - This writes all 12 rosters, the standings and the market snapshot.
-   - Check the site's **System** page: Data freshness lists the roster import and the market with today's time.
+   - Check the site's **System** page: Data freshness lists the roster import and the market with today's time
+     (shown in UTC, 7 hours ahead of Pacific).
    - Home, Team and Matchup say "No plan recorded yet" until the first booked run: Sunday at 8:30 AM PT, a Week 6 plan
      against BootySlap.
 5. **Three read-only page captures, before Sunday** (`docs/YAHOO-CONNECTOR.md` → "What is still needed" item 4).
@@ -40,8 +41,13 @@ Estimated time: 60-90 minutes of Kyle's attention in total, spread over the week
    A Claude session fixes whatever the real-page suites report.
    - **Use `--week 6`.** The tests look for the `-w06` files. With `--week 7` they skip silently and check nothing.
    - **Sunday's pickup depends on this** (Kyle, Oct 16). Sunday's Week 6 plan may offer a pickup with Approve, likely
-     "add the Kansas City Chiefs defense, drop CIN D/ST" (Cincinnati is on bye). Approve it only once the captures pass
-     the tests. Otherwise make that pickup by hand on Yahoo.
+     "add the Kansas City Chiefs defense, drop CIN D/ST" (Cincinnati is on bye). One Approve covers every move in an
+     alert, the lineup and the pickup together, so the fallback has to be set up in advance.
+     - If the captures don't pass the tests by Saturday night, set `add`, `drop`, `add_drop` and `waiver_claim` to
+       `observe` in `leagues/leagues.json` → `automation`, then re-run `pnpm db:seed` before Sunday 4:00 AM PT.
+     - Sunday's pickup then arrives as a separate "(by hand)" alert. Make it on Yahoo and tap Done; the lineup alert
+       still runs on Approve.
+     - Set them back to `recommend` and re-seed once the captures pass.
    - Until the captures exist, the add/drop parsers have only been run on synthetic pages. The executor never acts on a
      page it cannot read.
 
@@ -67,6 +73,8 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
 8. **Then run once, with the browser window visible:** `pnpm --filter @fa/pc-executor start run`.
    - This is the watched first save, before the 10:00 AM kickoffs.
    - The row must read `confirmed` on the site's Activity page (re-read from Yahoo).
+   - After a confirmed move, the executor re-reads all 12 rosters (added Oct 16). The later checks then plan from the
+     saved lineup, not the 7:30 import.
    - If it reads `failed` or an exception is open, stop and bring the Activity page to a Claude session.
 9. **Leave the loop running:** `pnpm --filter @fa/pc-executor start run --loop 300 --reimport-hours 6` in a terminal
    left open (or Task Scheduler).
@@ -77,7 +85,8 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
 
 ## Monday Oct 19 — still Week 6
 10. There is a late-scratch check at 3:45 PM PT for WAS@SF (Mike Evans). Don't approve Week 6 moves after that game
-    ends. Between the end of Monday's game and Tuesday 6:00 AM, a late-approved Week 6 move still runs.
+    ends. Until Tuesday 6:00 AM a late-approved Week 6 move still runs. By then every played player is locked, so only
+    a pure add, or a drop of an unlocked or bye-week player, would go through.
 
 ## Tuesday Oct 20 — the first Week 7 run
 11. **6:00 AM PT:** the `grade-week` job posts the Week 6 scorecard and the trade-ideas snapshot. Nothing to do.

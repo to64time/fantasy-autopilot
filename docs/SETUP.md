@@ -26,7 +26,10 @@ Secrets go into each platform's encrypted environment settings, never into chat,
    the jobs find them from the working directory (`/app` in the container, the repo root locally); set `FA_ROOT` only
    if they are somewhere else.
 5. The `daily-planner` schedule (4 AM Pacific) books that day's alert runs. The mode is in `leagues/leagues.json`:
-   `"recommend"` since Kyle's Oct 14 decision, so every booked run alerts with Approve (`"observe"` records only).
+   `"recommend"` since Kyle's Oct 14 decision (`"observe"` records only).
+   - Lineups and pickups alert with Approve.
+   - A late-scratch check alerts only when it finds a new move.
+   - Trade responses always come as "(by hand)".
 
 ## 3. Vercel (website and approval links)
 1. Import the GitHub repo. Root directory: `apps/web`. Framework: Next.js. Install command: `pnpm install` (run from the

@@ -136,9 +136,20 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
           console.error(`${new Date().toISOString()} roster re-import failed, continuing: ${(e as Error).message}`);
         }
       }
-      const report = await executeSubmitted(db, browser, { leagueId: leagueCfg!.id, ref, season, ruleset, index, currentWeek: values.week ? Number(values.week) : await currentWeek(db) });
+      const week = values.week ? Number(values.week) : await currentWeek(db);
+      const report = await executeSubmitted(db, browser, { leagueId: leagueCfg!.id, ref, season, ruleset, index, currentWeek: week });
       console.log(`${new Date().toISOString()} considered ${report.considered} approved move(s)`);
       for (const r of report.results) console.log(`  ${r.outcome.padEnd(9)} ${r.type} ${r.actionId}: ${r.note}`);
+      // A confirmed write changed the roster: re-read it now, so the next plan (a T-90 an hour later) starts from what
+      // Yahoo shows, not from the import taken before the save.
+      if (week && report.results.some((r) => r.outcome === "confirmed")) {
+        try {
+          await readRosters(db, week);
+        } catch (e) {
+          if (e instanceof LoginRequiredError) throw e;
+          console.error(`${new Date().toISOString()} roster re-read after the save failed, continuing: ${(e as Error).message}`);
+        }
+      }
     }
   } catch (e) {
     if (e instanceof LoginRequiredError) {
