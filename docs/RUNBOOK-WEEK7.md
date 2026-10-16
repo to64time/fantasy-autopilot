@@ -27,6 +27,12 @@ Estimated time: 60-90 minutes of Kyle's attention in total, spread over the week
    fixtures exist the add/drop parsers have only been run on synthetic pages, and the executor's first claim may stop
    with a parse exception instead of acting (it never acts on a page it cannot read).
 
+**Before the first save: ATMFL goes read-only** (Kyle, Oct 16). ATMFL's scheduled scans on this PC (the daily scan,
+`yahoo-ff-gameday-check` and the other game-day checks) still set the HypeSeason lineup on Yahoo. Two systems writing the
+same lineup can undo each other's moves. For a one-week side-by-side comparison, keep ATMFL's scans and War Room
+running, but turn off their Yahoo writes: in each scheduled task's prompt, change "set the lineup" / "execute" to
+"report only". After Week 7, decide whether to retire them.
+
 ## Friday / Saturday — the first real lineup save (10 minutes, watched)
 6. Tap Approve on the Friday or Saturday lineup alert (or a bench-to-bench swap you make deliberately through the
    plan), then `pnpm --filter @fa/pc-executor start run` once with the window visible. The ledger row must read

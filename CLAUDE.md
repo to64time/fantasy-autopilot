@@ -12,8 +12,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   claims, trade responses/proposals) through the same connector pattern as FODS: every move goes through the ledger,
   the ramp-up ladder (observe → lineups/IR → waivers → trades), the always-approve guardrails (dropping a valuable player,
   sending a trade), and verify-by-re-read before anything is Confirmed. Default executor: Kyle's own machine (Claude in
-  Chrome or `apps/pc-executor`); a cloud browser on Yahoo needs his explicit OK. Never attempt to get past a CAPTCHA or
-  2FA. Yahoo's API is read-only; the API application stays skipped for now.
+  Chrome or `apps/pc-executor`). **A cloud browser on Yahoo is allowed** (Kyle, Oct 16 2026, for the dashboard: scans and
+  moves keep running when his PC is off), under the same ledger, ladder, guardrails and re-read. No Yahoo password is
+  ever stored; a cloud session reuses a signed-in session, stored encrypted, and stops and alerts Kyle when Yahoo asks
+  him to sign in again. Never attempt to get past a CAPTCHA or 2FA. Yahoo's API is read-only; the API application
+  stays skipped for now.
 - **Atlanta Hawks** — 30-team NBA dynasty on Front Office Dynasty Sports (FODS), head-to-head categories, real-NBA-style
   cap/CBA. All moves happen on FODS through a browser logged in as Kyle (cloud browser first, his PC as fallback).
   Irreversible cap moves (renounce, releases with dead cap, extensions) always need Kyle's approval.

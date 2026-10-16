@@ -1,0 +1,97 @@
+# Dashboard — Kyle's one-stop site for every league
+
+Kyle, Oct 16 2026: "a dashboard that shows all the leagues I'm in; I click a league and it pulls it up and I can make
+changes … like ATMFL's dashboard but much more in depth … a place that shows me trades and I can say if I like them … a
+one-stop shop for all my leagues and future leagues … set up daily scans so I can see what I need to do." He asked to
+work through it together, with questions before building. This file records the answers and the plan. It is updated
+as decisions land.
+
+## Kyle's answers (Oct 16, 2026)
+| Question | Answer |
+|---|---|
+| Leagues at launch | **HypeSeason + an Atlanta Hawks card.** The Hawks card fills in when the FODS/NBA work is built (no connector, ruleset or NBA model exists yet). Shivnen (Sleeper) stays out of scope. |
+| What he can change from the site | **All four:** approve/reject queued moves; make his own moves (lineup, add/drop, trades); edit preferences (protected players, hidden pickup positions, "keep my choice", injury timelines); automation settings per move type and pausing a league. |
+| Trade likes | **Like queues, dislike blocks.** A thumbs-up queues the trade as a proposal that still waits for his Approve before anything is sent. A thumbs-down adds a declined note, so it is never suggested again. |
+| Daily scans | **Fully custom:** any scan, any time or frequency, per league. |
+| Look | **A new design.** Show a mockup before building. |
+| Sign-in | **A password, which doesn't have to be long.** |
+| ATMFL's War Room and scans | **Side by side for a week, ATMFL read-only.** Its scans stop writing to Yahoo before Fantasy Autopilot's first real save (runbook step). |
+| When his PC is off | **Allow a cloud browser on Yahoo.** Recorded in CLAUDE.md. |
+
+## What holds whatever the design
+- **$0 a month.** Vercel Hobby for the site, Supabase free for the database, Trigger.dev free for jobs and the cloud
+  browser. Nothing paid without Kyle's OK.
+- **The ledger.** Every change made on the site becomes a ledger row or a settings write.
+  - Moves keep their idempotency keys and the ladder.
+  - Guardrails stay on: protected players, Kyle's own approval to drop a valuable player or send a trade.
+  - A move is never shown as done until a re-read from the platform confirms it.
+  - "Editing" a queued move means cancelling it and recording a new one, because payloads are immutable.
+- **Vercel never touches Yahoo.** The site writes decisions. The executor carries them out: Kyle's PC, or the cloud
+  browser on Trigger.dev.
+- **A short password needs a lockout.** The site will be on the public internet, so failed sign-ins are rate-limited
+  and locked out after a few tries, stored in the database. The cookie check was fixed on Oct 16 (`1442115`). Before
+  that, any made-up cookie got in.
+
+## Plan (proposed, for Kyle's review with the mockup)
+Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The existing data paths are reused: the ledger,
+`applyDecision`, `gradeTrade` on the seeded snapshot, and the plan and trade-ideas snapshots.
+
+0. **Go-live safety (done, in the runbook PR):**
+   - the sign-in fix;
+   - the runbook refresh;
+   - ATMFL read-only before the first save.
+1. **Mockup review (now).** Screens:
+   - all leagues;
+   - a league's to-do;
+   - lineup;
+   - matchup;
+   - trades with like/dislike;
+   - scans;
+   - settings;
+   - the Hawks card.
+
+   Built on real Week 6 numbers. Kyle marks what to change.
+2. **Foundation:**
+   - a league registry in the database, from `leagues.json` → db (mode, my team, team names, schedule, waivers),
+     editable on the site;
+   - per-league routes `/l/<league>/...`, with every query filtered by league;
+   - the design system, phone first;
+   - a "data as of / executor online" banner;
+   - the sign-in lockout.
+3. **Act from the site:**
+   - Approve / Reject / Done buttons, through the same `applyDecision` path as the alert links, with actor `kyle`;
+   - the preferences editor;
+   - the automation level per move type;
+   - pause and unpause.
+4. **Trade center:**
+   - every idea, with filters (shape, team, win-win);
+   - both sides' weekly change, P(accept) and market tags;
+   - like → a `trade_propose` intent awaiting approval; dislike → a declined note;
+   - incoming offers with Accept / Reject (accept still needs his Approve);
+   - a history of proposals.
+5. **His own moves:**
+   - a lineup editor, checked by `@fa/rules` before it is queued;
+   - an add/drop picker from the free-agent list;
+   - a trade builder, graded as he builds it.
+6. **Custom scans:**
+   - a `scans` table: league, kind, times or interval, channels, on/off;
+   - one Trigger.dev dispatcher schedule that runs whatever is due, so any number of scans fits the free plan's
+     schedule cap;
+   - results on the league's to-do page and as ntfy pushes.
+
+   Run cost is checked against the free plan's $5 monthly credit before it ships.
+7. **Cloud browser on Yahoo:** a Trigger.dev Playwright run using Kyle's signed-in session, exported once from his PC
+   and stored encrypted.
+   - CAPTCHA, 2FA or a sign-in page → stop and alert.
+   - His PC stays the fallback.
+   - Two things to verify first: Playwright on Trigger.dev's free plan, and how long a Yahoo session lasts from a
+     cloud IP.
+8. **The Hawks:** the card fills in with the FODS phase (survey, connector, ruleset, NBA model). Category matchups and
+   a cap sheet need their own screens.
+
+## Open questions (to settle on the mockup)
+- Which screen opens first on the phone: all leagues, or the to-do list across leagues?
+- How many trade ideas to show by default, and which filters matter?
+- Which channels scan results go to: ntfy push, Slack, email digest, site only?
+- Which ATMFL War Room panels to keep: the projection breakdown per player, the schedule strip, the league table with
+  power ratings, the scorecard.
