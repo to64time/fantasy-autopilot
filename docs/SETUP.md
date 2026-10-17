@@ -99,5 +99,8 @@ Yahoo moves are made by a browser on your PC, signed in as you (your decision, O
 5. `pnpm --filter @fa/pc-executor start run --loop 300` — executes moves you approved, every 5 minutes, and stops
    touching Yahoo as soon as an exception is open or the league is paused. Leave it running on game days (Task
    Scheduler or a terminal), or run it once after tapping Approve.
-If Yahoo shows a login or verification prompt, the executor stops and raises a `login-challenge` exception; run `login`
-again yourself. `pnpm yahoo:rehearse` exercises the same browser code against a local stand-in, no Yahoo involved.
+If Yahoo shows a login or verification prompt while reading rosters, the executor raises a `login-challenge` exception
+and stops touching Yahoo; a move that meets one before its save fails with nothing posted. Stop the loop (Ctrl+C: the
+profile opens in one process only), run `login` and sign in, resolve the exception on the site's Exceptions page, then
+start the loop again. Leave the executor's window open while the loop runs: if it is closed, every move fails until the
+loop is restarted. `pnpm yahoo:rehearse` exercises the same browser code against a local stand-in, no Yahoo involved.

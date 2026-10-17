@@ -82,6 +82,10 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
    left open (or Task Scheduler).
    - It runs approved moves every 5 minutes and re-imports the plan's week every 6 hours.
    - It stops touching Yahoo as soon as an exception is open or the league is paused.
+   - **Leave its Chromium window open** (minimize it, don't close it). If it gets closed, press Ctrl+C in the loop's
+     terminal and start the loop again: until then every approved move fails with nothing posted.
+   - One command at a time: the profile opens in one process only, so stop the loop (Ctrl+C) before `read` or `login`,
+     and start it again after.
    - The later late-scratch checks (90 minutes before each kickoff with your players) arrive as ntfy alerts with
      Approve / Reject.
 
@@ -115,8 +119,13 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
 - A plan with both kinds sends two alerts, labelled "(approve to run)" and "(by hand)".
 
 ## What to watch the first week
-- **Exceptions** on the site (`login-challenge`, `ladder`, `protected-player`, parse errors): each one pauses
-  execution for that move; the loop keeps running the others. Clear them from the site or bring them to a session.
+- **Exceptions** on the site (`login-challenge`, `ladder`, `protected-player`, parse errors): any open exception stops
+  every approved move, not only its own; the loop keeps running but touches nothing on Yahoo until you resolve it on
+  the site's Exceptions page. Resolve it there, or bring it to a session.
+- **Yahoo asks you to sign in again** (a `login-challenge`, or a move that fails with "Yahoo asked for a login" before
+  its save, so nothing was posted): Ctrl+C the loop, run `login` and sign in in its window, resolve the exception on the
+  Exceptions page if there is one, then start the loop again. A failed move is never retried (the ledger keeps one row
+  per move): make it on Yahoo yourself if you still want it; the next import records it.
 - **Approval links** expire 6 hours after the alert. An expired tap does nothing, and the move stays
   `awaiting_approval` (`alerted` for a by-hand move). The Sunday 8:30 plan re-alerts it if it is still wanted. A
   late-scratch check re-alerts only when it finds a new move.
