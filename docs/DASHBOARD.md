@@ -90,8 +90,9 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
      chose Browserless's free plan (Oct 17) over his PC only, an Oracle free server or a spare device at home.
    - CAPTCHA, 2FA or a sign-in page → stop, mark the session, push to Kyle; no cloud pass runs until he exports
      again. His PC executor and the alerts keep running.
-   - To build with the dashboard: show the cloud's state (the session's last check and when, the export's age) on the
-     System page. Today the one push per change is Kyle's only sign of it.
+   - The System page shows the cloud's state (its last check and when, what to do about it, the export's age) and
+     which executor holds the lease; the Activity page shows each move's latest note (a hold, a failure's reason).
+     The dashboard can build on both.
    - His PC stays the fallback; the executor lease keeps the two from acting at once.
    - Still to learn on the first probe: whether Yahoo accepts the session from Browserless's address, and how long
      it lasts there.

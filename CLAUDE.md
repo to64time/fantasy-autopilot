@@ -165,7 +165,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
   sources tally); `apps/web` — Next.js site (login, Home/Team/Matchup/Trades/Exceptions/
   Scorecard/Activity/System, approval links, Slack endpoint; the Trades page grades any offer from the latest snapshot
-  with `gradeTrade`, no live data on Vercel). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
+  with `gradeTrade`, no live data on Vercel; Activity shows each move's latest ledger note, System the executor lease
+  and the cloud browser's last check, worded in `lib/executor-state.ts`). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), executor lease (`src/leases.ts`: one
   executor per league at a time, database clock) and the sealed browser session (`src/browser-sessions.ts`), action ledger (`src/ledger.ts`: idempotent

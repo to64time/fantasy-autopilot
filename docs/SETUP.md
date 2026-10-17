@@ -157,6 +157,10 @@ does. A sign-in page, CAPTCHA or 2FA stops it and pushes to your phone.
 
    The PC loop can keep running as the backup: whichever executor holds the lease acts, the other waits.
 
+The site's **System** page shows the cloud browser's last check (and what to do about it), when you last exported the
+session, and which executor is working on Yahoo right now; the **Activity** page shows each move's latest note (why it
+failed, or that it is held).
+
 **When something goes wrong** you get one push, not one per pass (a push the phone service refuses or does not answer
 within 10 seconds is tried three times, then written to the run's log on Trigger.dev):
 - **Yahoo asks the cloud to sign in** (on any page of a pass, even the re-read after a save): cloud passes stop until
