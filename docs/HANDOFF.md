@@ -67,9 +67,20 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - Mutation checks:
     - round five's seven fixes: 7 of 7 caught;
     - the reviewer's list: 9 of 10 caught, and the tenth is the backstop above.
-  - Full suite: 561 pass, 6 skipped. Typecheck is clean.
+  - Full suite: 562 pass, 6 skipped (with `98823e9`). Typecheck is clean.
   - Once, under the load of a parallel mutation run, a full run had one unidentified failure. It did not reproduce
-    in two or three runs at once.
+    in two or three runs at once. It was most likely the bug below: an unseeded property test fails on a rare draw,
+    load or not.
+- **#11's first CI run failed on a real optimizer bug, not on its docs.** The unseeded `lineupValue` property test
+  (seed 1067759697) found that `optimizeLineup` kept the first lineup it searched when a later one only tied it.
+  - Example: with a WR and a TE on bye (value 0), it started the WR at W/T, benched the TE and left W/R empty. That
+    is only an `empty-starter-slot` warning, so the plan keeps it.
+  - Expected points are the same either way. A filled slot is never worse, though: the 0-value player may play
+    after all.
+  - Fixed on this branch in `98823e9`: equal totals are ranked by slots filled. It has a regression test, and CI's
+    seed fails without the fix and passes with it.
+  - It is not in #11, which was approved as docs only. The PR has a comment with the patch, and the job was re-run
+    once.
 - Next: merge #11 before Sunday 4:00 AM PT (docs only); the rest is unchanged from 2u above.
 
 ---
