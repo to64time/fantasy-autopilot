@@ -9,7 +9,7 @@ Two GitHub Actions do the steps that used to need a terminal. Make up the secret
 (letters and digits only) and keep them there.
 1. **Supabase:** create the project. Use the "Generate a password" button for the database password and save it.
    Then Connect (top of the project) → **Session pooler** → copy the URI and put the password in place of
-   `[YOUR-PASSWORD]`. That URI is `DATABASE_URL` everywhere below.
+   `[YOUR-PASSWORD]`. That URI is `DATABASE_URL` everywhere below. The project's API keys are not used anywhere (§1.4).
 2. **GitHub:** this repo → Settings → Secrets and variables → Actions → New repository secret: `DATABASE_URL`. Then
    Actions → **Set up database** → Run workflow. A green run means the tables, the league and your preferences exist.
 3. **Vercel:** §3 below. Note the site's address (`https://<name>.vercel.app`).
@@ -31,6 +31,13 @@ After that, plans, alerts, approvals and every page work with the PC off, on the
    after editing those; the automation ladder is left as it is.
 3. Import the latest rosters: `DATABASE_URL='<uri>' pnpm roster:import --file <scrape.txt>` (all 12 teams, from the
    ATMFL scrape) or `--paste my-team.txt --team 6 --week 6` (your own team from a copied Yahoo page).
+4. **Row-level security is on; the API keys are unused.** Supabase also serves the `public` tables through its Data
+   API to anyone holding the project's anon (publishable) key, which it treats as public. Every table has row-level
+   security on with no policies (migration `0003_enable_row_level_security`), so that key reads and writes nothing.
+   The site, the jobs and the PC executor connect only with `DATABASE_URL`, as the tables' owner, which RLS does not
+   restrict. Nothing here uses the anon key or the service_role (secret) key: don't copy either into Vercel,
+   Trigger.dev or `.env`. The Security Advisor's "RLS enabled, no policy" notes are expected; don't add policies.
+   A database set up before Oct 17, 2026 gets RLS the next time Set up database runs.
 
 ## 2. Trigger.dev (background jobs)
 1. Create a project (free plan: $5 credit/month, 10 schedules). Note the **project ref** (`proj_...`).
@@ -122,8 +129,8 @@ Browserless (free plan) and the Trigger.dev job only drives it. Same ledger, lad
 the two never act at once (the executor lease). Your Yahoo cookies travel to Browserless for each pass; no password
 does. A sign-in page, CAPTCHA or 2FA stops it and pushes to your phone.
 1. **Database:** run GitHub → Actions → **Set up database** once after this change is merged (it adds the lease and
-   session tables). Do it before the PC executor's next run: the new executor stops with "the database is missing the
-   executor tables" until then.
+   session tables and turns on row-level security, §1.4). Do it before the PC executor's next run: the new executor
+   stops with "the database is missing the executor tables" until then.
 2. **Browserless:** sign up for the free plan at browserless.io (re-check that it needs no card) and copy the API token.
 3. **A session key:** 32+ letters and digits from your password manager. The same value goes in two places: the PC's
    `.env` as `YAHOO_SESSION_KEY=...`, and Trigger.dev's environment.

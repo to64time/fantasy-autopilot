@@ -4,6 +4,10 @@
  * The action ledger is the heart of it: `actions.idempotency_key` is UNIQUE, so the same move can
  * never be recorded twice, and `action_events` is append-only (a trigger refuses UPDATE and DELETE),
  * so the history of every move is permanent.
+ *
+ * Every table has row-level security on with no policies (migration 0003), so Supabase's Data API gives the anon key
+ * nothing; the app connects as the tables' owner, which RLS does not restrict. A new table's migration needs the same
+ * `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` (test/rls.test.ts checks every table).
  */
 import { ACTION_STATUSES, ACTION_TYPES, AUTOMATION_LEVELS } from "@fa/core";
 import { sql } from "drizzle-orm";
