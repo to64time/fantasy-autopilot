@@ -27,6 +27,13 @@
       "title": "Kyle's answers during planning",
       "kind": "user-statement",
       "capturedAt": "2026-10-10"
+    },
+    {
+      "id": "yahoo-team-page-w05",
+      "title": "Kyle's saved Yahoo My Team page, team 6, Week 5 (Saturday Oct 10, after Thursday night's game)",
+      "kind": "derived-data",
+      "capturedAt": "2026-10-10",
+      "note": "fixtures/hypeseason/yahoo/team-6-w05.html, read by parseTeamPage; packages/connectors/yahoo/test/real-page.test.ts pins the lock pattern."
     }
   ],
   "scoring": {
@@ -101,7 +108,7 @@
   "lineup": {
     "cadence": "weekly",
     "lock": "player-game-start",
-    "source": { "source": "yahoo-settings", "locator": "Roster lock: Yahoo default (each player locks at his game's kickoff); not in the ATMFL scrape, confirm on the settings page" }
+    "source": { "source": "yahoo-team-page-w05", "locator": "Roster edit form", "quote": "Egbuka (Thursday game, Final W 24-16 @ Dal) has no slot control; every Sunday and Monday player still has one" }
   },
   "waivers": {
     "type": "rolling",
@@ -134,9 +141,9 @@
     },
     {
       "id": "lock-timing",
-      "summary": "Each player locks at his own game's kickoff (Yahoo default). Confirm on the league settings page.",
+      "summary": "Each player locks at his own game's kickoff. Kyle's saved Week 5 page shows it: only the Thursday-night player was locked on Saturday. A league that locked at the week's first game would have locked every row.",
       "status": "encoded",
-      "source": { "source": "yahoo-settings", "locator": "not in the ATMFL scrape" }
+      "source": { "source": "yahoo-team-page-w05", "locator": "Roster edit form" }
     }
   ]
 }

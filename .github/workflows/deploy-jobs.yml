@@ -1,0 +1,33 @@
+name: Deploy jobs
+
+# Run by hand (Actions → Deploy jobs → Run workflow), so no PC is needed: deploys apps/worker to Trigger.dev, the same as
+# `pnpm run deploy` there (docs/SETUP.md §2). Needs the repository secrets TRIGGER_ACCESS_TOKEN (Trigger.dev → your
+# profile → Personal Access Tokens) and TRIGGER_PROJECT_REF (proj_...). The jobs' own settings (DATABASE_URL and the
+# rest) stay in Trigger.dev's environment variables. Re-run after a change to the jobs, the models or leagues.json.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TRIGGER_ACCESS_TOKEN: ${{ secrets.TRIGGER_ACCESS_TOKEN }}
+      TRIGGER_PROJECT_REF: ${{ secrets.TRIGGER_PROJECT_REF }}
+    steps:
+      - name: Check the secrets
+        run: |
+          test -n "$TRIGGER_ACCESS_TOKEN" || { echo "::error::Add the repository secret TRIGGER_ACCESS_TOKEN first (Settings → Secrets and variables → Actions)."; exit 1; }
+          test -n "$TRIGGER_PROJECT_REF" || { echo "::error::Add the repository secret TRIGGER_PROJECT_REF first (proj_..., Trigger.dev → Project settings)."; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec trigger deploy --skip-update-check
+        working-directory: apps/worker

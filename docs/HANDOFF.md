@@ -4,6 +4,42 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2t — Saturday Oct 17, 2026 — lineup lock settled; the website set up from a browser
+- A cloud session on branch `claude/charming-allen-3s7ql3`, started from main `6e600c8` (PR #7 merged). Kyle opened
+  with 2s's summary. Nothing new had arrived: no Yahoo page saves and no comments on the mockup.
+- **Lineup lock settled without the settings page.** Kyle's saved Week 5 page (Sat Oct 10) shows only Egbuka, whose
+  Thursday game was final, without a slot control. Every Sunday and Monday player still has one.
+  `real-page.test.ts` has pinned this since Oct 10, but nobody had linked it to the open question.
+  - A first-game lock would have locked every row, so the planner's per-player kickoff lock is right.
+  - The ruleset now cites the page: a new source `yahoo-team-page-w05`, used by `lineup.source` and the `lock-timing`
+    provision. No rule value changed.
+  - The runbook's settings-page list is down to three: waiver time, tiebreaker, reseeding.
+- **Kyle (Oct 17): "i want to set up so i can use the website whenever i want."** The site already runs on Vercel and
+  the jobs on Trigger.dev, both independent of his PC. The steps that needed a terminal now run as hand-started
+  GitHub Actions:
+  - `.github/workflows/setup-db.yml` ("Set up database", secret `DATABASE_URL`, runs `pnpm db:seed`);
+  - `.github/workflows/deploy-jobs.yml` ("Deploy jobs", secrets `TRIGGER_ACCESS_TOKEN` and `TRIGGER_PROJECT_REF`,
+    runs `trigger deploy` in `apps/worker`).
+
+  SETUP.md has a new "The website from a browser only" section at the top, in the order the secrets depend on each
+  other: Supabase, then GitHub secret and seed, then Vercel, then Trigger.dev with the Vercel address, then ntfy.
+- **Bug fixed in SETUP §2.3:** `pnpm deploy` is pnpm's own command and fails (`ERR_PNPM_NOTHING_TO_DEPLOY`, reproduced).
+  It is now `pnpm run deploy`.
+- Checked here: `next build` of `apps/web` succeeds as Vercel will run it; the pages show "No plan recorded yet"
+  before the first plan; the sign-in cookie lasts 90 days. A plan needs one roster import
+  (`buildPlanInput` throws without one). The import's age is not a freshness gate, so with the PC off the plans run
+  on the last read.
+- Not checked: the deploy workflow past the CLI's login (no token here), and Supabase from a GitHub runner. Both are
+  first checked on Kyle's first runs. The workflow files only reach the Actions tab once they are on main.
+- 466 tests pass, 6 skipped page captures.
+- Next:
+  - Merge this branch so the two workflows appear under Actions (Kyle's call).
+  - Kyle does the browser-only setup; a session watches the first runs and fixes what they show.
+  - The PC is still needed for Yahoo reads and moves until the cloud browser (DASHBOARD step 7) is built.
+  - The rest is unchanged from 2s.
+
+---
+
 ## Session 2s — Oct 15-17, 2026 — go-live fixes (PR #7 merged), dashboard decisions and mockup
 **State at the end (Oct 17):**
 - Main is `6e600c8`: PR #7, merged by Claude on Kyle's "watch it and merge when green". CI was green, 466 tests pass,
