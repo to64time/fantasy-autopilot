@@ -45,7 +45,14 @@ export function openSession(sealed: string, secret: string | undefined): Session
   return state;
 }
 
+const isYahoo = (host: string) => /(^|\.)yahoo\.com$/i.test(host.replace(/^\./, ""));
+
 /** Yahoo's cookies in a session (what makes it signed in), for the export's sanity check. */
 export function yahooCookieCount(state: SessionState): number {
-  return state.cookies.filter((c) => /(^|\.)yahoo\.com$/i.test(c.domain.replace(/^\./, ""))).length;
+  return state.cookies.filter((c) => isYahoo(c.domain)).length;
+}
+
+/** Only Yahoo's cookies and storage: nothing else the PC's browser profile holds leaves it. */
+export function yahooOnly(state: SessionState): SessionState {
+  return { cookies: state.cookies.filter((c) => isYahoo(c.domain)), origins: state.origins.filter((o) => isYahoo(new URL(o.origin).hostname)) };
 }

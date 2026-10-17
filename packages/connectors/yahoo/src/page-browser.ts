@@ -18,8 +18,12 @@ export interface BrowserTab {
 
 export class TabYahooBrowser implements YahooBrowser {
   private lastLoad = 0;
-  /** `tab` opens the browser on first use; `politeDelayMs` spaces page loads so the connector never hammers Yahoo. */
-  constructor(private readonly tab: () => Promise<BrowserTab>, private readonly politeDelayMs = 1500) {}
+  /**
+   * `tab` opens the browser on first use. It is told what the tab is for: a page load may get a new connection (the
+   * cloud browser reconnects inside its provider's session cap), a form save always gets the tab the form page is on.
+   * `politeDelayMs` spaces page loads so the connector never hammers Yahoo.
+   */
+  constructor(private readonly tab: (purpose: "get" | "post") => Promise<BrowserTab>, private readonly politeDelayMs = 1500) {}
 
   private async polite(): Promise<void> {
     const wait = this.politeDelayMs - (Date.now() - this.lastLoad);
@@ -28,14 +32,14 @@ export class TabYahooBrowser implements YahooBrowser {
   }
 
   async get(url: string): Promise<FetchedPage> {
-    const page = await this.tab();
+    const page = await this.tab("get");
     await this.polite();
     const resp = await page.goto(url, { waitUntil: "domcontentloaded" });
     return { html: await page.content(), finalUrl: page.url(), status: resp?.status() ?? 0, fetchedAt: new Date() };
   }
 
   async post(url: string, body: URLSearchParams): Promise<FetchedPage> {
-    const page = await this.tab();
+    const page = await this.tab("post");
     await this.polite();
     const result = await page.evaluate(
       async ([u, b]) => {

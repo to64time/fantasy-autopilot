@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { dailyBookings } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -71,5 +71,24 @@ describe("dailyBookings", () => {
     const dec = [game(14, "A", "B", "2026-12-13T18:00:00Z")];
     const b = dailyBookings({ games: dec, now: new Date("2026-12-13T12:00:00Z"), league: { id: "x" }, tz });
     expect(b.map((x) => [x.reason, at(x)])).toEqual([["T-90 A@B", "2026-12-13T16:30:00.000Z"], ["Sunday 8:30 plan", "2026-12-13T16:30:00.000Z"]]);
+  });
+});
+
+describe("cloudReadBookings", () => {
+  it("books one cloud read 15 minutes before each plan run, shared by runs at the same moment", () => {
+    const now = new Date("2026-10-18T11:00:00Z"); // Sun Oct 18, 04:00 PDT: 8:30 plan + T-90 at 8:30, 11:55, 15:50
+    const reads = cloudReadBookings(dailyBookings({ games, now, league, tz }), now);
+    expect(reads.map((r) => [at(r), r.week])).toEqual([
+      ["2026-10-18T15:15:00.000Z", 6],
+      ["2026-10-18T18:40:00.000Z", 6],
+      ["2026-10-18T22:35:00.000Z", 6],
+    ]);
+    expect(reads[0]!.reason).toMatch(/^Yahoo read before /);
+    expect(reads[0]!.idempotencyKey).toMatch(/\|yahoo-read$/);
+  });
+  it("reads at once when the plan run is less than 15 minutes away", () => {
+    const now = new Date("2026-10-18T15:25:00Z");
+    const reads = cloudReadBookings([{ at: new Date("2026-10-18T15:30:00Z"), reason: "Sunday 8:30 plan", week: 6, idempotencyKey: "k" }], now);
+    expect(reads.map(at)).toEqual(["2026-10-18T15:25:00.000Z"]);
   });
 });

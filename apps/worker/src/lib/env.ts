@@ -44,4 +44,9 @@ export const env = {
   timezone: () => process.env.TZ_LOCAL ?? "America/Los_Angeles",
   root: () => process.env.FA_ROOT ?? findRepoRoot(process.cwd()) ?? process.cwd(),
   leaguesFile: () => process.env.LEAGUES_FILE ?? repoFile("leagues/leagues.json"),
+  /** The cloud browser (docs/SETUP.md §8): Browserless's region endpoint and Kyle's token there. */
+  browserlessUrl: () => process.env.BROWSERLESS_URL ?? "wss://production-sfo.browserless.io",
+  browserlessToken: () => req("BROWSERLESS_TOKEN"),
+  /** Teams in the Yahoo league, imported 1..N. */
+  yahooTeams: () => Number(process.env.YAHOO_TEAMS ?? "12"),
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type SessionState, openSession, sealSession, yahooCookieCount } from "../src/index";
+import { type SessionState, openSession, sealSession, yahooCookieCount, yahooOnly } from "../src/index";
 
 const key = "k".repeat(16) + "0123456789abcdef";
 const state: SessionState = {
@@ -28,7 +28,14 @@ describe("sealed browser session", () => {
     expect(() => sealSession(state, "short")).toThrow(/32\+ random characters/);
     expect(() => openSession(sealed, undefined)).toThrow(/YAHOO_SESSION_KEY/);
   });
-  it("counts the Yahoo cookies", () => {
+  it("counts the Yahoo cookies, and an export keeps only Yahoo's cookies and storage", () => {
     expect(yahooCookieCount(state)).toBe(2);
+    const mixed: SessionState = {
+      cookies: [...state.cookies, { ...state.cookies[2]!, domain: ".notyahoo.com" }],
+      origins: [{ origin: "https://football.fantasysports.yahoo.com", localStorage: [{ name: "a", value: "1" }] }, { origin: "https://mail.example.com", localStorage: [] }],
+    };
+    const only = yahooOnly(mixed);
+    expect(only.cookies.map((c) => c.domain)).toEqual([".yahoo.com", ".football.fantasysports.yahoo.com"]);
+    expect(only.origins.map((o) => o.origin)).toEqual(["https://football.fantasysports.yahoo.com"]);
   });
 });

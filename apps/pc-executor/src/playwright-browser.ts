@@ -1,11 +1,11 @@
 /**
  * YahooBrowser on Playwright with a persistent Chromium profile: Kyle signs in to Yahoo once in that
- * profile window, and later runs reuse the cookies. Pages are fetched by navigating a real tab;
- * form saves run as a same-origin fetch inside the page, so Yahoo sees an ordinary browser request.
+ * profile window, and later runs reuse the cookies. Page loads and form saves are the shared
+ * `TabYahooBrowser` (the cloud browser runs the same code on a Browserless tab).
  * Headful by default so a login or verification prompt is visible; the executor stops at either.
  */
 import { chromium, type BrowserContext, type Page } from "playwright";
-import type { FetchedPage, YahooBrowser } from "@fa/connector-yahoo";
+import { type FetchedPage, type SessionState, TabYahooBrowser, type YahooBrowser, looksLikeLogin, yahooOnly } from "@fa/connector-yahoo";
 
 export interface PlaywrightOptions {
   /** Directory for the persistent profile (cookies live here, nowhere else). */
@@ -20,8 +20,13 @@ export interface PlaywrightOptions {
 export class PlaywrightYahooBrowser implements YahooBrowser {
   private context?: BrowserContext;
   private page?: Page;
-  private lastLoad = 0;
-  constructor(private readonly opts: PlaywrightOptions) {}
+  private readonly tabs: TabYahooBrowser;
+  constructor(private readonly opts: PlaywrightOptions) {
+    this.tabs = new TabYahooBrowser(async () => {
+      await this.open();
+      return this.page!;
+    }, opts.politeDelayMs);
+  }
 
   async open(): Promise<void> {
     if (this.context) return;
@@ -39,30 +44,12 @@ export class PlaywrightYahooBrowser implements YahooBrowser {
     this.page = undefined;
   }
 
-  private async polite(): Promise<void> {
-    const wait = (this.opts.politeDelayMs ?? 1500) - (Date.now() - this.lastLoad);
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    this.lastLoad = Date.now();
+  get(url: string): Promise<FetchedPage> {
+    return this.tabs.get(url);
   }
 
-  async get(url: string): Promise<FetchedPage> {
-    await this.open();
-    await this.polite();
-    const resp = await this.page!.goto(url, { waitUntil: "domcontentloaded" });
-    return { html: await this.page!.content(), finalUrl: this.page!.url(), status: resp?.status() ?? 0, fetchedAt: new Date() };
-  }
-
-  async post(url: string, body: URLSearchParams): Promise<FetchedPage> {
-    await this.open();
-    await this.polite();
-    const result = await this.page!.evaluate(
-      async ([u, b]) => {
-        const r = await fetch(u, { method: "POST", body: new URLSearchParams(b), credentials: "same-origin", headers: { "content-type": "application/x-www-form-urlencoded" } });
-        return { status: r.status, url: r.url, html: await r.text() };
-      },
-      [url, body.toString()] as const,
-    );
-    return { html: result.html, finalUrl: result.url, status: result.status, fetchedAt: new Date() };
+  post(url: string, body: URLSearchParams): Promise<FetchedPage> {
+    return this.tabs.post(url, body);
   }
 
   /** Open the league page in the window so Kyle can sign in; returns once a team page loads signed-in. */
@@ -75,5 +62,15 @@ export class PlaywrightYahooBrowser implements YahooBrowser {
       await new Promise((r) => setTimeout(r, 2000));
     }
     return false;
+  }
+
+  /**
+   * The signed-in session for the cloud browser: the profile's Yahoo cookies and storage, and this browser's user agent.
+   * Only after `url` (my team page) loads signed in; undefined when Yahoo shows a sign-in page instead.
+   */
+  async exportSession(url: string): Promise<{ state: SessionState; userAgent: string } | undefined> {
+    const page = await this.get(url);
+    if (looksLikeLogin(page) || !/statTable/.test(page.html)) return undefined;
+    return { state: yahooOnly(await this.context!.storageState()), userAgent: await this.page!.evaluate(() => navigator.userAgent) };
   }
 }

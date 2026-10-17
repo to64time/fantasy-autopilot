@@ -56,3 +56,19 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
+
+/** How long before each booked plan run the cloud browser re-reads the rosters (YAHOO_CLOUD read or run). */
+export const CLOUD_READ_LEAD_MINUTES = 15;
+
+/**
+ * One cloud roster read per booked plan run, CLOUD_READ_LEAD_MINUTES before it (at once when that is past), so the plan
+ * starts from Yahoo's rosters and projections as they are. Runs booked for the same moment share one read.
+ */
+export function cloudReadBookings(bookings: readonly Booking[], now: Date): Booking[] {
+  const out = new Map<number, Booking>();
+  for (const b of bookings) {
+    const at = new Date(Math.max(now.getTime(), b.at.getTime() - CLOUD_READ_LEAD_MINUTES * 60_000));
+    if (!out.has(at.getTime())) out.set(at.getTime(), { at, reason: `Yahoo read before ${b.reason}`, week: b.week, idempotencyKey: `${b.idempotencyKey}|yahoo-read` });
+  }
+  return [...out.values()].sort((a, b) => a.at.getTime() - b.at.getTime());
+}
