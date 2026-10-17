@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISPATCH_BACKOFF_MS, MAX_PAGE_ERROR_BACKOFF_MS, dispatchBackoffMs, dispatchDecision } from "../src/lib/dispatch";
+import { dispatchDecision } from "../src/lib/dispatch";
 
 const now = new Date("2026-10-18T16:00:00Z");
 const ago = (min: number) => new Date(now.getTime() - min * 60_000);
@@ -27,17 +27,13 @@ describe("dispatchDecision", () => {
     }
   });
 
-  it("after page errors, waits longer the longer Yahoo has been failing, up to 3 hours", () => {
-    expect(dispatchBackoffMs("page-error", ago(60), now)).toBe(DISPATCH_BACKOFF_MS);
-    expect(dispatchBackoffMs("page-error", ago(6 * 60), now)).toBe(90 * 60_000);
-    expect(dispatchBackoffMs("page-error", ago(48 * 60), now)).toBe(MAX_PAGE_ERROR_BACKOFF_MS);
-    expect(dispatchBackoffMs("page-error", undefined, now)).toBe(MAX_PAGE_ERROR_BACKOFF_MS);
-    // Sunday morning: the 8:15 read worked, a move's page failed at 9:00, the retry comes 30 minutes later.
-    const sunday = { session: { lastCheck: "page-error", lastCheckedAt: ago(31) }, waiting, openExceptions: 0, lastImportAt: ago(45), now };
-    expect(dispatchDecision(sunday)).toEqual({ start: true });
-    // A blocked weekend with the PC off: one try every 3 hours, not every 40 minutes.
-    expect(dispatchDecision({ ...sunday, session: { lastCheck: "page-error", lastCheckedAt: ago(170) }, lastImportAt: ago(30 * 60) })).toMatchObject({ start: false, reason: /backing off 180 min/ });
-    expect(dispatchDecision({ ...sunday, session: { lastCheck: "page-error", lastCheckedAt: ago(181) }, lastImportAt: ago(30 * 60) })).toEqual({ start: true });
+  it("after page errors, waits for nothing but each move's own retry: a move never tried starts at once", () => {
+    // Page errors are paced per move (execute.ts: 10 minutes between tries, failed after the hold limit). A lineup
+    // approved after a stuck pickup is not kept waiting behind it.
+    const afterError = { session: { lastCheck: "page-error", lastCheckedAt: ago(1) }, openExceptions: 0, now };
+    expect(dispatchDecision({ ...afterError, waiting: [{ paused: false }] })).toEqual({ start: true });
+    expect(dispatchDecision({ ...afterError, waiting: [{ paused: false, retryAt: new Date(now.getTime() + 9 * 60_000) }] })).toMatchObject({ start: false });
+    expect(dispatchDecision({ ...afterError, waiting: [{ paused: false, retryAt: new Date(now.getTime() + 9 * 60_000) }, { paused: false }] })).toEqual({ start: true });
   });
   it("does not start a run for moves that are only held before their next try", () => {
     const base = { session: { lastCheck: "signed-in", lastCheckedAt: ago(1) }, openExceptions: 0, now };

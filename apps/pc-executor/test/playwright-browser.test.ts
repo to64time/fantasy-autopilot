@@ -193,7 +193,10 @@ describe("PlaywrightYahooBrowser", () => {
     const dir = mkdtempSync(join(tmpdir(), "profile-"));
     expect(profileInUse(dir, "linux")).toBe(false);
     symlinkSync(`${hostname()}-${process.pid}`, join(dir, "SingletonLock"));
-    expect(profileInUse(dir, "linux")).toBe(true);
+    expect(profileInUse(dir, "linux", () => true)).toBe(true);
+    // The pid is running but is not a Chromium (reused after a reboot): not in use, the launch goes ahead.
+    expect(profileInUse(dir, "linux", () => false)).toBe(false);
+    expect(profileInUse(dir, "linux")).toBe(false); // this test's own pid is node, not Chromium
     const stale = mkdtempSync(join(tmpdir(), "profile-"));
     symlinkSync(`${hostname()}-999999`, join(stale, "SingletonLock"));
     expect(profileInUse(stale, "linux")).toBe(false);

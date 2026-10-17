@@ -4,7 +4,7 @@
  * `TabYahooBrowser` (the cloud browser runs the same code on a Browserless tab).
  * Headful by default so a login or verification prompt is visible; the executor stops at either.
  */
-import { openSync, closeSync, readlinkSync } from "node:fs";
+import { openSync, closeSync, readFileSync, readlinkSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { chromium, type BrowserContext, type Page } from "playwright";
@@ -20,12 +20,22 @@ const CLOSED = /has been closed|Target closed|Browser closed|browser has disconn
 const PROFILE_IN_USE = /ProcessSingleton|SingletonLock|profile (directory )?is already in use|Opening in existing browser session|exitCode=(0|21)\b/i;
 const IN_USE_MESSAGE = "the Yahoo profile is open in another executor command or login window; stop it (Ctrl+C) and run one command at a time";
 
+/** Whether `pid` is a running Chromium (Linux: /proc/<pid>/comm). Unknown (no /proc, e.g. macOS) counts as no. */
+function isChromium(pid: number): boolean {
+  try {
+    return /chrom/i.test(readFileSync(`/proc/${pid}/comm`, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Whether another Chromium has this profile open, checked before launching (a launch on Windows would only open a blank
  * window in that browser). Windows: its `lockfile` cannot be opened for writing while Chromium holds it. Elsewhere:
- * the `SingletonLock` link names "<host>-<pid>" of a process that is still running.
+ * the `SingletonLock` link names "<host>-<pid>" of a running Chromium. A stale link whose pid now belongs to another
+ * process (after a reboot) is not "in use": the launch goes ahead and Chromium sorts out its own lock.
  */
-export function profileInUse(dir: string, platform: NodeJS.Platform = process.platform): boolean {
+export function profileInUse(dir: string, platform: NodeJS.Platform = process.platform, chromium: (pid: number) => boolean = isChromium): boolean {
   if (platform === "win32") {
     try {
       closeSync(openSync(join(dir, "lockfile"), "r+"));
@@ -45,10 +55,10 @@ export function profileInUse(dir: string, platform: NodeJS.Platform = process.pl
   if (!m || m[1] !== hostname()) return false;
   try {
     process.kill(Number(m[2]), 0);
-    return true;
   } catch (e) {
-    return (e as NodeJS.ErrnoException).code === "EPERM";
+    if ((e as NodeJS.ErrnoException).code !== "EPERM") return false;
   }
+  return chromium(Number(m[2]));
 }
 
 export interface PlaywrightOptions {

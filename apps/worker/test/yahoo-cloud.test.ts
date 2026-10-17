@@ -391,11 +391,15 @@ describe("cloudPass", () => {
     expect(order.slice(pushAt + 1)).toContain("load team6"); // the roster re-read came after
     // A push service that never answers: given up after its timeout, the pass's result stands.
     const errors: string[] = [];
-    const hung = input(db, connect, { notify: () => new Promise(() => undefined), pushTimeoutMs: 20, error: (l) => void errors.push(l) });
+    const signals: AbortSignal[] = [];
+    const hung = input(db, connect, { notify: (_t, _b, signal) => (signal && signals.push(signal), new Promise(() => undefined)), pushTimeoutMs: 20, error: (l) => void errors.push(l) });
     await saveExportedSession(db, { platform: "yahoo", sealed: sealSession(cookieState(0), KEY), now: new Date("2026-10-17T22:00:00Z") });
     const blocked = fakeRemote(new Map([[weekUrl, renderTeamPage([], index, { login: true })]]));
     expect(await cloudPass({ ...hung.i, connect: blocked.connect })).toMatchObject({ outcome: "login-page" });
     expect(errors).toContainEqual(expect.stringMatching(/failed after 3 tries: no answer in time/));
+    // Each attempt that timed out was cancelled, so a slow push cannot still land after its retry.
+    expect(signals).toHaveLength(3);
+    expect(signals.every((sg) => sg.aborted)).toBe(true);
     await close();
   });
 

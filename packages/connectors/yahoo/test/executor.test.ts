@@ -153,7 +153,7 @@ describe("executor pass (PC and cloud)", () => {
     await close();
   });
 
-  it("a held move is tried again no sooner than 10 minutes later, and fails, nothing sent, an hour after its first hold", async () => {
+  it("a held move is tried again no sooner than 10 minutes later, and fails, nothing sent, after three tries over an hour", async () => {
     const { db, close } = await setup();
     const t0 = Date.now();
     const at = (min: number) => new Date(t0 + min * 60_000);
@@ -166,13 +166,91 @@ describe("executor pass (PC and cloud)", () => {
     quiet.get = async (u) => (loads++, get(u));
     expect(await runPass(ctx(db, quiet, "pc:host:1"), { week: 5, now: at(5) })).toMatchObject({ report: { results: [{ outcome: "skipped", note: expect.stringMatching(/^held .*next try after/) }] } });
     expect(loads).toBe(0);
-    // An hour after the first hold: failed with what happened, nothing posted, no exception.
+    // Tried again after the wait: held twice more.
+    for (const min of [11, 22]) expect(await runPass(ctx(db, errorPage(), "pc:host:1"), { week: 5, now: at(min) })).toMatchObject({ report: { results: [{ outcome: "held" }] } });
+    // An hour after the first hold, with three tries: failed with what happened, nothing posted, no exception.
     const late = errorPage();
     const r = await runPass(ctx(db, late, "pc:host:1"), { week: 5, now: at(61) });
-    expect(r).toMatchObject({ report: { results: [{ outcome: "failed", note: expect.stringMatching(/^held for over an hour: Yahoo would not show a page this move needs \(1 tries; last: held: not a team page/) }] } });
+    expect(r).toMatchObject({ report: { results: [{ outcome: "failed", note: expect.stringMatching(/^held for over an hour: Yahoo would not show a page this move needs \(3 tries; last: held: not a team page/) }] } });
     expect(late.posts).toEqual([]);
     expect((await db.select().from(actions))[0]!.status).toBe("failed");
     expect(await db.select().from(exceptions)).toEqual([]);
+    await close();
+  });
+
+  it("a move held once and then left alone for hours (blocked, paused) is tried again, not failed untried", async () => {
+    const { db, close } = await setup();
+    const t0 = Date.now();
+    const errorPage = () => new RecordedBrowser({ [url]: "<html><body>Something went wrong.</body></html>" });
+    await runPass(ctx(db, errorPage(), "pc:host:1"), { week: 5, now: new Date(t0) });
+    const later = browserThatSaves();
+    expect(await runPass(ctx(db, later, "pc:host:1"), { week: 5, now: new Date(t0 + 3 * 3_600_000) })).toMatchObject({ report: { results: [{ outcome: "confirmed" }] } });
+    await close();
+  });
+
+  it("a lineup approved after two stuck pickups goes first on the next pass, instead of waiting out their hour", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", platformLeagueId: "751011", platformTeamId: "6", settings: { automation: { set_lineup: "recommend", add: "recommend" } } });
+    const fa = index.all().filter((p) => p.position === "WR" && p.yahooId && p.team && !scrape.some((r) => r.yahooId === p.yahooId));
+    for (const p of fa.slice(0, 2)) {
+      const pick = await recordIntent(db, { leagueId: "hypeseason", period, type: "add", payload: { add: p.id, drop: null }, actor: "planner" });
+      await transition(db, { actionId: pick.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    const lineup = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup: swapped }, actor: "planner" });
+    await transition(db, { actionId: lineup.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+    // The players list answers 503 (the pickups are held); the team page is fine.
+    const playersDown = () => {
+      const b = browserThatSaves();
+      const get = b.get.bind(b);
+      b.get = async (u) => (/\/players\?/.test(u) ? { html: "<html>503</html>", finalUrl: u, status: 503, fetchedAt: new Date() } : get(u));
+      return b;
+    };
+    const t0 = Date.now();
+    // The pickups were approved first: on the first pass both are held and the lineup is not tried.
+    expect(await runPass(ctx(db, playersDown(), "cloud:run_1"), { week: 5, now: new Date(t0) })).toMatchObject({ report: { results: [{ outcome: "held" }, { outcome: "held" }, { type: "set_lineup", outcome: "skipped" }] } });
+    // The next pass, inside the pickups' retry wait: the lineup, never held, runs.
+    expect(await runPass(ctx(db, playersDown(), "cloud:run_1"), { week: 5, now: new Date(t0 + 60_000) })).toMatchObject({ report: { results: [{ type: "set_lineup", outcome: "confirmed" }, { outcome: "skipped" }, { outcome: "skipped" }] } });
+    await close();
+  });
+
+  it("an unexpected error before anything was saved holds that move; the moves behind it still run", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", platformLeagueId: "751011", platformTeamId: "6", settings: { automation: { set_lineup: "recommend", add: "recommend" } } });
+    const fa = index.all().find((p) => p.position === "WR" && p.yahooId && p.team && !scrape.some((r) => r.yahooId === p.yahooId))!;
+    const pick = await recordIntent(db, { leagueId: "hypeseason", period, type: "add", payload: { add: fa.id, drop: null }, actor: "planner" });
+    await transition(db, { actionId: pick.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+    await new Promise((r) => setTimeout(r, 5));
+    const lineup = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup: swapped }, actor: "planner" });
+    await transition(db, { actionId: lineup.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+    const browser = browserThatSaves();
+    const get = browser.get.bind(browser);
+    // The players list is a page no parser expected: reading it throws.
+    browser.get = async (u) => {
+      if (!/\/players\?/.test(u)) return get(u);
+      return { finalUrl: u, status: 200, fetchedAt: new Date(), get html(): string { throw new TypeError("Cannot read properties of undefined (reading 'rows')"); } };
+    };
+    const r = await runPass(ctx(db, browser, "pc:host:1"), { week: 5 });
+    expect(r).toMatchObject({ outcome: "done", report: { results: [{ type: "add", outcome: "held", note: expect.stringMatching(/unexpected error before anything was saved: Cannot read properties/) }, { type: "set_lineup", outcome: "confirmed" }] } });
+    expect(new Map((await db.select().from(actions)).map((a) => [a.id, a.status])).get(pick.action.id)).toBe("submitted");
+    expect(browser.posts).toHaveLength(1);
+    await close();
+  });
+
+  it("a lease lost before a move is failed for its hour: the failure is not written, the move stays as it is", async () => {
+    const { db, close } = await setup();
+    const t0 = Date.now();
+    const errorPage = () => new RecordedBrowser({ [url]: "<html><body>Something went wrong.</body></html>" });
+    for (const min of [0, 11, 22]) await runPass(ctx(db, errorPage(), "pc:host:1"), { week: 5, now: new Date(t0 + min * 60_000) });
+    // The re-import's page load stands in for a pass that stalled while the cloud took the lease over.
+    const stalls = errorPage();
+    const get = stalls.get.bind(stalls);
+    stalls.get = async (u) => {
+      await db.update(executorLeases).set({ holder: "cloud:run_9", expiresAt: new Date(Date.now() + 600_000) });
+      return get(u);
+    };
+    expect(await runPass(ctx(db, stalls, "pc:host:1"), { week: 5, reimportHours: 6, now: new Date(t0 + 61 * 60_000) })).toMatchObject({ outcome: "busy", holder: "cloud:run_9" });
+    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
     await close();
   });
 
@@ -240,6 +318,117 @@ describe("executor pass (PC and cloud)", () => {
     }
     expect(browser.posts).toEqual([]);
     expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    await close();
+  });
+
+  it("a lease lost while the move's pages loaded (a sleeping PC): the save is not sent, the move stays approved", async () => {
+    const { db, close } = await setup();
+    const browser = browserThatSaves();
+    const get = browser.get.bind(browser);
+    browser.get = async (u) => {
+      const page = await get(u);
+      // The cloud took the lease after it ran out, between this load and the save.
+      await db.update(executorLeases).set({ holder: "cloud:run_9", expiresAt: new Date(Date.now() + 600_000) });
+      return page;
+    };
+    expect(await runPass(ctx(db, browser, "pc:host:1"), { week: 5 })).toMatchObject({ outcome: "busy", holder: "cloud:run_9" });
+    expect(browser.posts).toEqual([]);
+    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    await close();
+  });
+
+  it("a move already finished elsewhere when its turn comes costs no fresh connection", async () => {
+    const { db, close } = await setup();
+    // A second approved lineup (the current one) is queued behind the swap; the other executor finishes it while the
+    // swap runs, after this pass read the queue.
+    const second = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup: current.lineup }, actor: "planner" });
+    await transition(db, { actionId: second.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+    let ready = 0;
+    const browser = browserThatSaves();
+    const get = browser.get.bind(browser);
+    browser.get = async (u) => {
+      await transition(db, { actionId: second.action.id, from: "submitted", to: "failed", actor: "executor:yahoo-cloud" });
+      return get(u);
+    };
+    const r = await runPass({ ...ctx(db, browser, "cloud:run_1"), ready: async () => void ready++ }, { week: 5 });
+    expect(r).toMatchObject({ outcome: "done", report: { results: [{ outcome: "confirmed" }, { outcome: "skipped", note: expect.stringMatching(/no longer approved \(now failed\)/) }] } });
+    expect(ready).toBe(1);
+    await close();
+  });
+
+  it("a move finished or blocked elsewhere while its pages loaded is not sent", async () => {
+    for (const meanwhile of ["finished", "blocked"] as const) {
+      const { db, close } = await setup();
+      const [row] = await db.select().from(actions);
+      const browser = browserThatSaves();
+      const get = browser.get.bind(browser);
+      browser.get = async (u) => {
+        const page = await get(u);
+        if (meanwhile === "finished") await transition(db, { actionId: row!.id, from: "submitted", to: "confirmed", actor: "executor:yahoo-cloud" });
+        else await raiseException(db, { leagueId: "hypeseason", kind: "unverified-write", message: "another save could not be confirmed" });
+        return page;
+      };
+      const r = await runPass(ctx(db, browser, "pc:host:1"), { week: 5 });
+      expect(r).toMatchObject({ outcome: "done", report: { results: [{ outcome: "skipped", note: meanwhile === "finished" ? expect.stringMatching(/now confirmed/) : expect.stringMatching(/unverified-write/) }] } });
+      expect(browser.posts).toEqual([]);
+      await close();
+    }
+  });
+
+  it("a move held on a page Yahoo will not show does not hold the moves behind it", async () => {
+    // An approved pickup whose players list answers 503, queued before the lineup.
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", platformLeagueId: "751011", platformTeamId: "6", settings: { automation: { set_lineup: "recommend", add_drop: "recommend" } } });
+    const fa = index.all().find((p) => p.position === "WR" && p.yahooId && p.team && !scrape.some((r) => r.yahooId === p.yahooId))!;
+    const benchWr = current.players.find((p) => p.slot === "BN" && p.position === "WR")!;
+    const pick = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: fa.id, drop: benchWr.id }, actor: "planner" });
+    await transition(db, { actionId: pick.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+    await new Promise((r) => setTimeout(r, 5));
+    const lineup = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup: swapped }, actor: "planner" });
+    await transition(db, { actionId: lineup.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+    const lineupRow = lineup.action;
+    const browser = browserThatSaves();
+    const get = browser.get.bind(browser);
+    browser.get = async (u) => (/\/players\?/.test(u) ? { html: "<html>Service unavailable</html>", finalUrl: u, status: 503, fetchedAt: new Date() } : get(u));
+    const r = await runPass(ctx(db, browser, "pc:host:1"), { week: 5 });
+    expect(r).toMatchObject({ outcome: "done", report: { results: [{ type: "add_drop", outcome: "held" }, { type: "set_lineup", outcome: "confirmed" }] } });
+    const rows = new Map((await db.select().from(actions)).map((a) => [a.id, a.status]));
+    expect(rows.get(pick.action.id)).toBe("submitted");
+    expect(rows.get(lineupRow!.id)).toBe("confirmed");
+    expect(browser.posts).toHaveLength(1);
+    await close();
+  });
+
+  it("a pass that stops early still hands back the moves it ran", async () => {
+    const { db, close } = await setup();
+    // The save goes through, then Yahoo signs the session out: the re-read after the confirmed move meets the sign-in page.
+    let posted = false;
+    const browser = new RecordedBrowser({ [url]: renderTeamPage(team6, index) }, (_u, _b, pages) => {
+      posted = true;
+      pages.set(url, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
+    });
+    const get = browser.get.bind(browser);
+    let reads = 0;
+    browser.get = async (u) => (posted && ++reads > 1 ? { html: renderTeamPage([], index, { login: true }), finalUrl: u, status: 200, fetchedAt: new Date() } : get(u));
+    const report = { considered: 0, results: [] };
+    const r = await runPass({ ...ctx(db, browser, "cloud:run_1"), loginBlocks: false }, { week: 5, report });
+    expect(r).toMatchObject({ outcome: "login-required" });
+    expect(report).toMatchObject({ considered: 1, results: [{ outcome: "confirmed" }] });
+    await close();
+  });
+
+  it("a stale re-import that meets a page Yahoo will not show does not stop the moves", async () => {
+    const { db, close } = await setup();
+    const browser = browserThatSaves();
+    const lines: string[] = [];
+    // Team 7's page answers 999 during the re-import (no import yet, so it is stale).
+    const team7 = teamPageUrl(ref, 7, 5);
+    const get = browser.get.bind(browser);
+    browser.get = async (u) => (u === team7 ? { html: "<html>error 999</html>", finalUrl: u, status: 999, fetchedAt: new Date() } : get(u));
+    const r = await runPass({ ...ctx(db, browser, "cloud:run_1", lines), teams: [6, 7] }, { week: 5, reimportHours: 6 });
+    expect(r).toMatchObject({ outcome: "done", report: { results: [{ outcome: "confirmed" }] } });
+    expect(lines.join("\n")).toMatch(/roster re-import failed, continuing: Yahoo returned 999/);
+    expect((await db.select().from(actions))[0]!.status).toBe("confirmed");
     await close();
   });
 });

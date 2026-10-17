@@ -12,7 +12,7 @@ import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { LoginRequiredError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser } from "./browser";
-import { executeSubmitted, type ExecuteReport } from "./execute";
+import { OutOfTimeError, executeSubmitted, type ExecuteReport } from "./execute";
 import { saveMarketSnapshot } from "./market";
 import { importRosters, latestImport } from "./roster";
 import type { YahooLeagueRef } from "./urls";
@@ -47,14 +47,6 @@ export interface PassContext {
   deadline?: Date;
   log: (line: string) => void;
   error: (line: string) => void;
-}
-
-/** The pass reached its `deadline` before a move: the moves not yet run stay approved for the next pass. */
-export class OutOfTimeError extends Error {
-  constructor() {
-    super("the pass ran out of time before its next move; the moves not yet run stay approved");
-    this.name = "OutOfTimeError";
-  }
 }
 
 const pastDeadline = (ctx: PassContext) => !!ctx.deadline && Date.now() >= ctx.deadline.getTime();
@@ -183,7 +175,7 @@ export async function runPass(
       if (ctx.deadline && Date.now() > ctx.deadline.getTime() + SAVE_GRACE_MS) throw new OutOfTimeError();
       await renew();
     };
-    const report = await executeSubmitted(ctx.db, ctx.browser, { leagueId: ctx.leagueId, ref: ctx.ref, season: ctx.season, ruleset: ctx.ruleset, index: ctx.index, currentWeek: week, actor: ctx.actor, beforeMove, beforePost, report: opts.report, now: opts.now });
+    const report = await executeSubmitted(ctx.db, ctx.browser, { leagueId: ctx.leagueId, ref: ctx.ref, season: ctx.season, ruleset: ctx.ruleset, index: ctx.index, currentWeek: week, actor: ctx.actor, beforeMove, beforePost, beforeWrite: renew, report: opts.report, now: opts.now });
     ctx.log(`${new Date().toISOString()} considered ${report.considered} approved move(s)`);
     for (const r of report.results) ctx.log(`  ${r.outcome.padEnd(9)} ${r.type} ${r.actionId}: ${r.note}`);
     // Before the roster re-read, which can take a while: the cloud pushes what Kyle must hear about now.

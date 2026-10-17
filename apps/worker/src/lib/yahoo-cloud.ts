@@ -40,8 +40,8 @@ export interface CloudPassInput {
   teams: number[];
   /** No move starts after this (the task's platform time limit, with room for a move to finish). */
   deadline?: Date;
-  /** A push to Kyle's phone. */
-  notify: (title: string, body: string) => Promise<void>;
+  /** A push to Kyle's phone; `signal` aborts an attempt that took too long, so it never lands twice. */
+  notify: (title: string, body: string, signal?: AbortSignal) => Promise<void>;
   /** Waits between push attempts (tests pass 0). */
   pushRetryMs?: number;
   /** How long one push attempt may take (default 10 s). */
@@ -92,10 +92,11 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
   const push = async (title: string, body: string): Promise<void> => {
     for (let attempt = 1; ; attempt++) {
       try {
+        const abort = new AbortController();
         let timer: ReturnType<typeof setTimeout> | undefined;
-        const timeout = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("no answer in time")), input.pushTimeoutMs ?? 10_000)));
+        const timeout = new Promise<never>((_, reject) => (timer = setTimeout(() => (abort.abort(), reject(new Error("no answer in time"))), input.pushTimeoutMs ?? 10_000)));
         try {
-          return await Promise.race([input.notify(title, body), timeout]);
+          return await Promise.race([input.notify(title, body, abort.signal), timeout]);
         } finally {
           clearTimeout(timer);
         }

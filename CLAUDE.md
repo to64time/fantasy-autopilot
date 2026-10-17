@@ -64,8 +64,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   list and the confirmation page, confirmed from the re-read; a claim only from a pending-claims block), `executeSubmitted`
   (runs ledger rows in status `submitted`: set_lineup and the four transaction types; never drops a protected player;
   a drop of a player the latest plan marked valuable, or any trade send, only with Kyle's own approval; a move whose
-  page Yahoo will not show is `held`, still approved, retried after 10 minutes and failed an hour after its first hold
-  (`holdState`); the lease, the row and the cloud's deadline are re-checked right before each save).
+  page Yahoo will not show, or an unexpected error before a save, holds it (`held`, still approved; moves never held go
+  first; retried after 10 minutes, failed after three tries over an hour, `holdState`); the lease, the row and the
+  cloud's deadline are re-checked right before each save).
   Errors (`browser.ts`): `LoginRequiredError` / `ProviderUnavailableError` stop a pass, `PageUnavailableError` holds one
   move, `NotPostedError` is a save that never left; all leave the move approved.
   `YahooBrowser` interface; `RecordedBrowser` for tests; `TabYahooBrowser` (page loads and form saves on a Playwright-like
@@ -160,7 +161,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `apps/worker` — Trigger.dev jobs (`daily-planner`: books the T-90, Sunday and waiver-evening runs, and with
   `YAHOO_CLOUD` on a cloud roster read 15 minutes before each, keyed on each run's instant; `yahoo-cloud` /
   `yahoo-cloud-dispatch`: the cloud browser over Browserless, probe / read / run, `docs/SETUP.md` §8, the dispatcher's
-  decision and its wait after failures in `lib/dispatch.ts`; `plan-and-alert`:
+  decision in `lib/dispatch.ts` (held moves paced by their own retry time); `plan-and-alert`:
   the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; `grade-week`: Tuesday scorecard plus a
   `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
   sources tally); `apps/web` — Next.js site (login, Home/Team/Matchup/Trades/Exceptions/

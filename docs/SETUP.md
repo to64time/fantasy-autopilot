@@ -107,9 +107,10 @@ If Yahoo shows a login or verification prompt, the executor stops and raises a `
 pauses every move and the plan alerts. Ctrl+C the loop, run `login` and sign in: once your team page loads signed in,
 `login` clears that exception (as `export-session` does). Start the loop again; a move that met the prompt before
 anything was saved runs on its first pass. If Yahoo shows an error page instead of a page a move needs (a 5xx, a
-block or rate-limit page, "Something went wrong"), that move waits, still approved (the loop prints `held`), and is
-tried again 10 minutes later at the earliest; your other approved moves go ahead. A move still held an hour after its
-first try fails, with nothing posted, and shows on the site's Activity page: make it by hand if you still want it. Any
+block or rate-limit page, "Something went wrong"), or something unexpected goes wrong before anything is saved, that
+move waits, still approved (the loop prints `held`), and is tried again 10 minutes later at the earliest; your other
+approved moves go ahead, the ones never tried first. A move held three times over an hour fails, with nothing posted,
+and shows on the site's Activity page: make it by hand if you still want it. Any
 other error status (a 404, a 400) means the address or request is wrong, and that move fails at once. A loop pass that
 fails outright (the database or the network gone for a moment) is logged and tried again on the next interval.
 Stopping the executor mid-pass is fine: the next start on this PC takes over the lease the stopped run left behind.
@@ -170,16 +171,17 @@ within 10 seconds is tried three times, then written to the run's log on Trigger
 - **Browserless unreachable, or a key that does not open the session:** the pass stops before its next move. Approved
   moves not saved yet stay approved (nothing was posted), so the PC can run them.
 - **A page Yahoo will not show** (a block, rate-limit or server error page, an error page instead of the team page, a
-  load over 15 seconds): the move that needed it waits, still approved, and is tried again 10 minutes later at the
-  earliest; the other approved moves go ahead, unless two moves in a row met such a page (then the rest wait for the
-  next pass). A move still held an hour after its first try fails with nothing posted. Any other error status (a 404,
-  a 400) means the address or request is wrong: that move fails at once.
-- **An approved move that fails with nothing sent** (a held move's hour is up, a wrong address, the lineup no longer
+  load over 15 seconds), or an unexpected error before anything was saved: the move that needed it waits, still
+  approved, and is tried again 10 minutes later at the earliest; the other approved moves go ahead (moves never tried
+  go first), unless two moves in a row met such a page (then the rest wait for the next pass). A move held three times
+  over an hour fails with nothing posted. Any other error status (a 404, a 400) means the address or request is wrong:
+  that move fails at once.
+- **An approved move that fails with nothing sent** (a held move ran out of tries, a wrong address, the lineup no longer
   legal, the player gone): one push, "an approved move was not made". Make it by hand if you still want it.
 - **A connection that drops just before a save:** the save is never sent; the move stays approved.
-- **After any of these** the 10-minute check waits 30 minutes before trying again. After page errors it waits longer
-  the longer Yahoo has been refusing pages (up to 3 hours once no roster read has worked for half a day); a booked read
-  that works ends the wait. Booked reads try again on their own schedule.
+- **After Browserless was unreachable or the key did not open the session,** the 10-minute check waits 30 minutes
+  before trying again. Page errors are paced per move instead: a held move is retried no sooner than 10 minutes later,
+  and a move never tried starts at the next check. Booked reads try again on their own schedule.
 - **A save the re-read cannot confirm** (Yahoo took the post, then showed an error or sign-in page, or anything
   unexpected stopped the move after the save): the move is marked failed with an `unverified-write` exception, never
   retried, and you get a push at once (before the pass re-reads the rosters), however the pass ended. That exception pauses every move and the alerts, the PC's included, until you check the team page on Yahoo
@@ -190,7 +192,7 @@ within 10 seconds is tried three times, then written to the run's log on Trigger
 Cost: a pass opens a Browserless connection for each 20 seconds of reading (about 13 seconds inside a move, so a save
 always has 30 seconds left before the provider's 60-second limit) and a fresh one for each move; most connections cost
 one of the free plan's 1,000 monthly units. A normal week (reads before each plan run, a few moves and the re-read
-after each) comes to roughly 40-70 units, so about 150-300 a month. A move Yahoo keeps refusing pages to is tried for
-an hour at most, a few units. If Yahoo refuses the cloud every page, the waits grow to 3 hours, at most about 10 units
-a day, so set `YAHOO_CLOUD=off` if it lasts. If the units run out, cloud passes report `browser-unavailable` (one push) and the PC
+after each) comes to roughly 40-70 units, so about 150-300 a month. A move Yahoo keeps refusing pages to costs a
+handful of tries (about a unit each) before it fails after an hour; if Yahoo refuses the cloud every page, each
+approved move costs that much and then fails, so set `YAHOO_CLOUD=off` if it lasts. If the units run out, cloud passes report `browser-unavailable` (one push) and the PC
 loop carries on. The Trigger.dev side is under $0.50 a month.

@@ -88,7 +88,7 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
      leaves your approvals as they are.
    - A move whose page Yahoo would not show (an error, block or rate-limit page) prints `held`: nothing was saved, it
      stays approved, and it is tried again 10 minutes later at the earliest (the site's Activity page shows the
-     `held:` note). Still held an hour after its first try, it fails (Activity: "held for over an hour"); make it by
+     `held:` note). Held three times over an hour, it fails (Activity: "held for over an hour"); make it by
      hand if you still want it.
    - A pass that fails outright (Wi-Fi or the database gone for a moment) is logged and tried again 5 minutes later;
      the loop keeps running.

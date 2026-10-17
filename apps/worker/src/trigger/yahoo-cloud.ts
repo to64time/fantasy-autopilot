@@ -2,20 +2,20 @@
  * The cloud browser on Yahoo (lib/yahoo-cloud.ts has the pass, lib/cloud-browser.ts the Browserless connection).
  *   yahoo-cloud           one pass: probe / read / run. Booked by the daily planner (a read before each plan run) and
  *                         by the dispatcher (a run when approved moves wait); Kyle can start a probe from the dashboard.
- *   yahoo-cloud-dispatch  every 10 minutes: when YAHOO_CLOUD=run, an approved move is waiting (not paused, no open
- *                         exception) and the session is usable, starts a run; after a failed pass it waits 30 minutes,
- *                         up to 3 hours while Yahoo keeps refusing pages (lib/dispatch.ts).
+ *   yahoo-cloud-dispatch  every 10 minutes: when YAHOO_CLOUD=run, an approved move is due (not paused, not a held move
+ *                         before its next try, no open exception) and the session is usable, starts a run; after
+ *                         Browserless or the session failed it waits 30 minutes (lib/dispatch.ts).
  * One run at a time (queue limit 1), never retried by the platform: a write is never blind-retried (CLAUDE.md rule 4);
  * the next dispatch re-reads Yahoo first.
  */
 import { logger, schedules, task } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { holdState } from "@fa/connector-yahoo";
-import { actions, isPaused, leagues, loadBrowserSession, openExceptions, openPostgres, snapshots } from "@fa/db";
+import { actions, isPaused, leagues, loadBrowserSession, openExceptions, openPostgres } from "@fa/db";
 import { sendNtfy } from "@fa/notify";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { browserlessEndpoint, cloudMode, type RemoteBrowser } from "../lib/cloud-browser";
 import { dispatchDecision } from "../lib/dispatch";
 import { env, repoFile } from "../lib/env";
@@ -65,7 +65,7 @@ export const yahooCloud = task({
         ruleset: requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8"))),
         index: indexFromCrosswalkFile(repoFile(crosswalkRelativePath(env.season()))),
         teams: Array.from({ length: env.yahooTeams() }, (_, i) => i + 1),
-        notify: (title, body) => sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title, body, priority: 4, tags: ["warning"] }),
+        notify: (title, body, signal) => sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title, body, priority: 4, tags: ["warning"] }, (url, init) => fetch(url, { ...init, signal })),
         log: (line) => logger.info(line),
         error: (line) => logger.error(line),
       });
@@ -94,9 +94,8 @@ export const yahooCloudDispatch = schedules.task({
         const waiting = await db.select({ id: actions.id, type: actions.type }).from(actions).where(and(eq(actions.leagueId, l.id), eq(actions.status, "submitted")));
         const decision = dispatchDecision({
           session,
-          waiting: await Promise.all(waiting.map(async (w) => ({ paused: await isPaused(db, l.id, w.type), retryAt: (await holdState(db, w.id, now)).retryAt }))),
+          waiting: await Promise.all(waiting.map(async (w) => ({ paused: await isPaused(db, l.id, w.type), retryAt: (await holdState(db, w.id)).retryAt }))),
           openExceptions: (await openExceptions(db, l.id)).length,
-          lastImportAt: session?.lastCheck === "page-error" ? (await db.select({ at: snapshots.fetchedAt }).from(snapshots).where(and(eq(snapshots.leagueId, l.id), eq(snapshots.kind, "roster-import"))).orderBy(desc(snapshots.fetchedAt)).limit(1))[0]?.at : undefined,
           now,
         });
         if (!decision.start) {

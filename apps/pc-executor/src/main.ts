@@ -188,11 +188,12 @@ try {
     await exportSession();
   } else if (command === "read" || command === "run") {
     const every = values.loop ? Number(values.loop) : 0;
-    await once({ loop: every > 0 });
-    while (every > 0) {
-      await new Promise((r) => setTimeout(r, every * 1000));
-      // In the loop a pass that throws (the database or the network gone for a moment) is logged and tried again on the
-      // next interval: the game-day loop must not end on one bad pass. A one-shot command still fails loudly.
+    if (every <= 0) await once();
+    // In the loop a pass that throws (the database or the network gone for a moment), the first one included, is logged
+    // and tried again on the next interval: the game-day loop must not end on one bad pass. A one-shot command still
+    // fails loudly.
+    for (let first = true; every > 0; first = false) {
+      if (!first) await new Promise((r) => setTimeout(r, every * 1000));
       try {
         await once({ loop: true });
       } catch (e) {
