@@ -69,18 +69,30 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - the Windows profile-lock check (taken from Chromium's and Playwright's source; there is no Windows machine here).
 - Also found, pre-existing and outside this branch: no table has row-level security, so Supabase's anon key could
   reach the ledger through its REST API. Queued as a separate suggested task; it needs a custom migration.
-- **Two fixes Kyle may want on main before Sunday** (both are on this branch only):
-  1. The loose sign-in check. Sunday's possible K/DEF pickup, or Tuesday's claims, could fail before posting with a
-     false "Yahoo asked for a login". Nothing is posted, but the pickup doesn't happen; the runbook's by-hand
-     fallback covers it.
-  2. `run --loop` exits on a thrown error, such as a database or Wi-Fi blip. The game-day loop would stop with no
-     push.
+- **Verification:**
+  - Mutation check of round four: reverting any one of 20 fixes on its own makes a test fail.
+  - The full suite was run on `2058259` minus the last two tests added: 541 pass, 6 skipped. Those two tests then
+    passed on their own.
+  - Typecheck and web typecheck are clean. `pnpm yahoo:rehearse` with real Chromium still confirms the lineup with
+    exactly 1 post.
+- **Two problems were also on main, and are now ported** (Kyle, Oct 17: "Yes, small PR to main"):
+  [to64time/fantasy-autopilot#10](https://github.com/to64time/fantasy-autopilot/pull/10), branch
+  `claude/sunday-main-fixes`.
+  1. The players, confirmation, review and propose pages get the strict sign-in test. Before, Sunday's possible K/DEF
+     pickup or Tuesday's claims could fail with a false "Yahoo asked for a login".
+  2. A `run --loop` pass that throws is logged and retried. Before, a database or Wi-Fi blip ended the game-day loop.
+
+  467 tests pass and the rehearsal is clean. Both changes are already on this branch in fuller form: when this branch
+  merges, keep its version of those lines.
+- **Merge timing** (Kyle, Oct 17): merge this branch after Sunday's first live save. Then run Actions → Set up
+  database (migration 0002) before the PC executor's next start.
 - Next:
-  - Kyle's calls: port those two fixes to main before Sunday (a small separate PR), and merge timing for this branch
-    (still recommended after Sunday's first live save; then Actions → Set up database before the PC executor's next
-    start).
+  - #10: merge before Sunday 4:00 AM PT once CI is green (Kyle's merge, or Claude's on his word). Sunday then runs as
+    in RUNBOOK-WEEK7 on main.
+  - After Sunday's first save: merge this branch (resolve #10's lines in this branch's favour), then Set up database.
   - Then SETUP §8: the Browserless token, the session key and `YAHOO_CLOUD=read` (step 4), `export-session`, the
     probe, then later `run`.
+  - The suggested task to enable row-level security on the Supabase tables is waiting for Kyle to start it.
   - The rest is unchanged from 2s.
 
 ---
