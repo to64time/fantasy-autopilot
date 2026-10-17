@@ -44,6 +44,8 @@ export interface CloudPassInput {
   notify: (title: string, body: string) => Promise<void>;
   /** Waits between push attempts (tests pass 0). */
   pushRetryMs?: number;
+  /** How long one push attempt may take (default 10 s). */
+  pushTimeoutMs?: number;
   log: (line: string) => void;
   error: (line: string) => void;
   politeDelayMs?: number;
@@ -90,7 +92,13 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
   const push = async (title: string, body: string): Promise<void> => {
     for (let attempt = 1; ; attempt++) {
       try {
-        return await input.notify(title, body);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("no answer in time")), input.pushTimeoutMs ?? 10_000)));
+        try {
+          return await Promise.race([input.notify(title, body), timeout]);
+        } finally {
+          clearTimeout(timer);
+        }
       } catch (e) {
         if (attempt === 3) return input.error(`push "${title}" failed after 3 tries: ${(e as Error).message}`);
         await new Promise((r) => setTimeout(r, (input.pushRetryMs ?? 5_000) * attempt));
@@ -136,6 +144,27 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
   const signIn: { seen?: string } = {};
   // Filled as the moves run, so a save the re-read could not confirm is known however the pass ends.
   const report: ExecuteReport = { considered: 0, results: [] };
+  /**
+   * What Kyle must hear about the moves, once per pass, as soon as they are done (before the roster re-read) and again
+   * at the end for a pass that stopped early: a save the re-read could not confirm (an unverified-write pauses every
+   * move and the alerts), and an approved move that failed without anything sent (it will not be tried again).
+   */
+  const told = new Set<string>();
+  const tellAboutMoves = async (): Promise<void> => {
+    const fresh = report.results.filter((r) => !told.has(r.actionId));
+    const unconfirmed = fresh.filter((r) => r.outcome !== "confirmed" && r.note.startsWith("posted"));
+    const notRun = fresh.filter((r) => r.outcome === "failed" && !r.note.startsWith("posted"));
+    for (const r of [...unconfirmed, ...notRun]) told.add(r.actionId);
+    if (unconfirmed.length) {
+      await push(
+        "Cloud browser: a save could not be confirmed",
+        `${unconfirmed.map((r) => `${r.type}: ${r.note}`).join("; ")}. Check your team page on Yahoo, then resolve the unverified-write on the site's Exceptions page; moves and alerts are paused until then.`,
+      );
+    }
+    if (notRun.length) {
+      await push("Cloud browser: an approved move was not made", `${notRun.map((r) => `${r.type}: ${r.note}`).join("; ")}. Nothing was posted for it; make it on Yahoo by hand if you still want it.`);
+    }
+  };
   try {
     if (input.mode === "probe") {
       try {
@@ -159,7 +188,7 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
         if (!week) return { outcome: "skipped", reason: "no week given and no plan recorded yet" };
         pass = await readPass(ctx, week);
       } else {
-        pass = await runPass(ctx, { week: input.week, reimportHours: 6, report });
+        pass = await runPass(ctx, { week: input.week, reimportHours: 6, report, onMovesDone: tellAboutMoves });
       }
       const held = report.results.find((r) => r.outcome === "held");
       // Out of time: the moves it reached ran as usual, the rest wait for the next dispatch.
@@ -184,16 +213,9 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
       await saveRefreshedSession(db, { platform: "yahoo", sealed: sealSession(latest, input.sessionKey), savedBy: input.holder, exportedAt: stored.exportedAt });
     }
   }
-  // A save the re-read could not confirm opened an unverified-write exception, which pauses every move and the alerts
-  // until Kyle checks the team page. Nobody is watching the cloud, so say so at once, however the pass ended (its note
-  // starts with "posted" exactly when something was sent).
-  const unconfirmed = report.results.filter((r) => r.outcome !== "confirmed" && r.note.startsWith("posted"));
-  if (unconfirmed.length) {
-    await push(
-      "Cloud browser: a save could not be confirmed",
-      `${unconfirmed.map((r) => `${r.type}: ${r.note}`).join("; ")}. Check your team page on Yahoo, then resolve the unverified-write on the site's Exceptions page; moves and alerts are paused until then.`,
-    );
-  }
+  // Nobody is watching the cloud: whatever the moves need Kyle to know goes out however the pass ended (a note starts
+  // with "posted" exactly when something was sent). Usually already sent before the roster re-read.
+  await tellAboutMoves();
   if (!check) return { outcome: "busy", connections: session.connections, pass };
   // A pass that loaded no Yahoo page (its only move was finished elsewhere or expired) learned nothing about the session:
   // an earlier failure mark, and the dispatcher's wait after it, stay as they are.

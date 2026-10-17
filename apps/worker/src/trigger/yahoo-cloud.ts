@@ -10,6 +10,7 @@
  */
 import { logger, schedules, task } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
+import { holdState } from "@fa/connector-yahoo";
 import { actions, isPaused, leagues, loadBrowserSession, openExceptions, openPostgres, snapshots } from "@fa/db";
 import { sendNtfy } from "@fa/notify";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
@@ -90,10 +91,10 @@ export const yahooCloudDispatch = schedules.task({
       const session = await loadBrowserSession(db, "yahoo");
       const now = new Date();
       for (const l of await db.select({ id: leagues.id }).from(leagues).where(eq(leagues.platform, "yahoo"))) {
-        const waiting = await db.select({ type: actions.type }).from(actions).where(and(eq(actions.leagueId, l.id), eq(actions.status, "submitted")));
+        const waiting = await db.select({ id: actions.id, type: actions.type }).from(actions).where(and(eq(actions.leagueId, l.id), eq(actions.status, "submitted")));
         const decision = dispatchDecision({
           session,
-          waiting: await Promise.all(waiting.map(async (w) => ({ paused: await isPaused(db, l.id, w.type) }))),
+          waiting: await Promise.all(waiting.map(async (w) => ({ paused: await isPaused(db, l.id, w.type), retryAt: (await holdState(db, w.id, now)).retryAt }))),
           openExceptions: (await openExceptions(db, l.id)).length,
           lastImportAt: session?.lastCheck === "page-error" ? (await db.select({ at: snapshots.fetchedAt }).from(snapshots).where(and(eq(snapshots.leagueId, l.id), eq(snapshots.kind, "roster-import"))).orderBy(desc(snapshots.fetchedAt)).limit(1))[0]?.at : undefined,
           now,

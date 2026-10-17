@@ -67,7 +67,7 @@ export interface TeamRead {
  * A team page, or why not: a sure sign-in page throws LoginRequiredError (a signed-in error page also carries the top
  * bar's login.yahoo.com links, so only the strict test counts); an error status or a page without the roster tables
  * (Yahoo's "Something went wrong", maintenance or consent page) is a PageUnavailableError, which holds a move with its
- * approval kept; a 404 / 410 is a plain error (the address is wrong).
+ * approval kept; any other error status (a 404, a 400) is a plain error (the address or request is wrong).
  */
 export async function fetchTeamPage(browser: YahooBrowser, url: string): Promise<FetchedPage> {
   const page = await browser.get(url);

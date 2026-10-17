@@ -4,6 +4,87 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2u — Saturday Oct 17, 2026 — review rounds three and four on the cloud browser
+- A cloud session on branch `claude/inspiring-allen-2jgplk`. That branch was moved onto `221951a` (the tip of 2t's
+  `claude/charming-allen-3s7ql3`), so it carries all of 2t's cloud work plus this session's. Kyle opened with 2t's
+  summary; nothing new had arrived from him (no page saves, no mockup notes).
+- **Round three** (the round 2t left to re-run), on `f6d8365`:
+  - The two finders 2t planned (code and Sunday safety; docs and tests).
+  - A workflow with four more lenses (crashes and the lease; the sealed session and the connection; PC behaviour
+    against main; secrets and leaks). Every finding went to three skeptics (the code path, a reproduction in a
+    worktree, the impact), plus two completeness critics.
+  - 36 findings were checked and 31 held. The two "the Browserless token leaks" findings were refuted.
+- **Fixed in `caac95d`:**
+  - A page Yahoo will not show before a save now holds only that move. In the cloud, one bad page of any team used to
+    stop every move, and a status-200 error page failed a move for good with no push.
+  - The loose sign-in test is gone from the players, confirmation, review and propose pages. Every signed-in Yahoo
+    page carries login.yahoo.com links in its top bar, so a real pickup would have failed. **This is also on main.**
+  - A save that never left (`NotPostedError`) keeps the move approved. Right before each save the lease is renewed,
+    and the row and open exceptions are re-checked.
+  - Cloud:
+    - a sign-in page anywhere in a pass is a `login-page`, and its cookies are not sealed;
+    - the unconfirmed-save push goes out however the pass ended;
+    - a pass that loaded no page records nothing;
+    - pushes are retried;
+    - no move starts in the last 3 minutes of the 10-minute run;
+    - loads inside a move reconnect early, so a save keeps 30 s under the 60 s cap;
+    - the dispatcher's wait after page errors grows (`lib/dispatch.ts`).
+  - Bookings are keyed on each run's instant: an evening re-run of the planner booked the next day twice.
+  - PC: a second command meeting the open profile keeps the moves approved; a closed tab is replaced; a save never
+    goes out from a new tab; no more spurious "released the lease" line. The `apps/pc-executor` tests now run in CI.
+  - The export leaves out Yahoo Mail's own cookies and storage. The flaky session test is fixed.
+  - Mutation check: reverting any one of 30 fixes on its own makes a test fail
+    (`.claude/worktrees/mut`, script in the session's scratchpad).
+- **Round four, on `caac95d`:**
+  - Three lenses produced 18 findings. Kyle's usage limit stopped the workflow after the finders, so only one finding
+    went through all three skeptics (it held 3/3). I checked the other 17 against the code myself and fixed them all
+    in the next commit:
+    - **Held moves had no bound.** A move Yahoo kept refusing was retried every pass all week (every 5 minutes on the
+      PC, about 30 times a day in the cloud) and could run hours after Kyle changed his mind. Now every hold writes a
+      `held:` ledger note. A held move is tried again 10 minutes later at the earliest, and fails, with nothing posted,
+      an hour after its first hold (`holdState`, `HOLD_RETRY_MS`, `HOLD_LIMIT_MS`). After two holds in a row the
+      rest of the pass waits, and the dispatcher skips moves still waiting for their retry.
+    - "Not now" statuses are only 403, 408, 425, 429, 5xx and 999; any other error status fails the move.
+    - The cloud's deadline is also checked right before a save (`SAVE_GRACE_MS`).
+    - A move that failed with nothing sent gets one push ("an approved move was not made"). The unconfirmed-save push
+      goes out before the roster re-read, and each push gives up after 10 s.
+    - Backstop: an unexpected error after a save went out fails the move with an `unverified-write`; it never stays
+      approved.
+    - The stale-form check runs after the polite wait. The move budget resets after a save.
+    - PC: a crashed tab counts as closed; a replacement tab is always new, never one of Kyle's. The profile lock is
+      checked before launching (Windows `lockfile`, `SingletonLock` elsewhere), plus `exitCode=21|0` in the launch
+      call log. Closing the `login` window ends `login`. A `run --loop` pass that throws is logged and retried, where
+      the loop used to die. **That last one is also on main.** An export from a headless browser stores a plain Chrome
+      user agent.
+    - Docs: SETUP §7-8, RUNBOOK, YAHOO-CONNECTOR, CLAUDE.md. Exported sign-in cookies open every Yahoo service,
+      Mail included, and SETUP now says so.
+- **Corrections to 2t's notes:**
+  - The probe needs `YAHOO_CLOUD=read` first (SETUP §8 step 4 has the right order).
+  - The connection budget is 20 s, not 30 s.
+  - Guardrail exceptions raised within a pass do not stop that pass.
+- **Not verified from here:**
+  - the Trigger.dev deploy with `playwright-core` external;
+  - Browserless's real behaviour;
+  - whether Yahoo accepts the session from Browserless's address;
+  - the Windows profile-lock check (taken from Chromium's and Playwright's source; there is no Windows machine here).
+- Also found, pre-existing and outside this branch: no table has row-level security, so Supabase's anon key could
+  reach the ledger through its REST API. Queued as a separate suggested task; it needs a custom migration.
+- **Two fixes Kyle may want on main before Sunday** (both are on this branch only):
+  1. The loose sign-in check. Sunday's possible K/DEF pickup, or Tuesday's claims, could fail before posting with a
+     false "Yahoo asked for a login". Nothing is posted, but the pickup doesn't happen; the runbook's by-hand
+     fallback covers it.
+  2. `run --loop` exits on a thrown error, such as a database or Wi-Fi blip. The game-day loop would stop with no
+     push.
+- Next:
+  - Kyle's calls: port those two fixes to main before Sunday (a small separate PR), and merge timing for this branch
+    (still recommended after Sunday's first live save; then Actions → Set up database before the PC executor's next
+    start).
+  - Then SETUP §8: the Browserless token, the session key and `YAHOO_CLOUD=read` (step 4), `export-session`, the
+    probe, then later `run`.
+  - The rest is unchanged from 2s.
+
+---
+
 ## Session 2t — Saturday Oct 17, 2026 — lineup lock settled; the website set up from a browser; the cloud browser
 - A cloud session on branch `claude/charming-allen-3s7ql3`, started from main `6e600c8` (PR #7 merged). Kyle opened
   with 2s's summary. Nothing new had arrived: no Yahoo page saves and no comments on the mockup.

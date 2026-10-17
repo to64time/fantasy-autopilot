@@ -6,11 +6,11 @@
  * without the platform showing it.
  */
 import { type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPolicy, isWaiverClaimNote } from "@fa/core";
-import { type Action, type Db, type LeagueSettings, actionEvents, actions, history, isPaused, leagues, openExceptions, raiseException, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type LeagueSettings, actionEvents, actions, history, isPaused, leagues, openExceptions, raiseException, recordNote, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
-import { PageUnavailableError, type YahooBrowser } from "./browser";
+import { NotPostedError, PageUnavailableError, type YahooBrowser } from "./browser";
 import { setLineup } from "./lineup";
 import { proposeTrade, respondTrade } from "./trades";
 import { addDrop, type TransactionKind } from "./transactions";
@@ -81,6 +81,23 @@ export interface ExecuteReport {
   results: Array<{ actionId: string; type: ActionType; outcome: ExecuteOutcome; note: string }>;
 }
 
+/** A held move is tried again no sooner than this after its last hold (on either executor). */
+export const HOLD_RETRY_MS = 10 * 60_000;
+/**
+ * A held move fails, with nothing posted, once its first hold is this old: Yahoo has refused the pages it needs for an
+ * hour, so it is no longer the move Kyle approved for that moment (and the retries cost Browserless units).
+ */
+export const HOLD_LIMIT_MS = 60 * 60_000;
+
+/** Where a held move stands (its `held` ledger notes): how many holds, when it may be tried again, whether it is over the limit. */
+export async function holdState(db: Db, actionId: string, now = new Date()): Promise<{ holds: number; lastNote?: string; retryAt?: Date; overLimit: boolean }> {
+  const holds = (await history(db, actionId)).filter((e) => (e.data as { held?: unknown } | null)?.held === true);
+  if (!holds.length) return { holds: 0, overLimit: false };
+  const last = holds[holds.length - 1]!;
+  const retryAt = new Date(last.at.getTime() + HOLD_RETRY_MS);
+  return { holds: holds.length, lastNote: last.note ?? undefined, retryAt: retryAt > now ? retryAt : undefined, overLimit: now.getTime() - holds[0]!.at.getTime() >= HOLD_LIMIT_MS };
+}
+
 function weekOf(periodKey: string): number | undefined {
   const m = periodKey.match(/-w(\d{2})$/);
   return m ? Number(m[1]) : undefined;
@@ -98,6 +115,8 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
   const valuable = await valuablePlayerIds(db, input.leagueId);
   const blocking = await openExceptions(db, input.leagueId);
   const queue = await db.select().from(actions).where(and(eq(actions.leagueId, input.leagueId), eq(actions.status, "submitted"))).orderBy(actions.createdAt);
+  /** Moves held in a row this pass: after two, Yahoo is refusing pages generally and the rest wait for the next pass. */
+  let heldInARow = 0;
   for (const a of queue) {
     report.considered++;
     const skip = (note: string) => report.results.push({ actionId: a.id, type: a.type, outcome: "skipped", note });
@@ -158,6 +177,21 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       skip(`period ${a.periodKey} has no week`);
       continue;
     }
+    const held = await holdState(db, a.id, input.now ?? new Date());
+    if (held.overLimit) {
+      const note = `held for over an hour: Yahoo would not show a page this move needs (${held.holds} tries; last: ${held.lastNote ?? "?"}). Nothing was posted; make it on Yahoo by hand if you still want it.`.slice(0, 2000);
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
+      report.results.push({ actionId: a.id, type: a.type, outcome: r.ok ? "failed" : "skipped", note });
+      continue;
+    }
+    if (held.retryAt) {
+      skip(`held (Yahoo would not show a page it needs); next try after ${held.retryAt.toISOString()}`);
+      continue;
+    }
+    if (heldInARow >= 2) {
+      skip("not tried: Yahoo would not show pages to the last two moves; the next pass tries again");
+      continue;
+    }
     // Just before the platform is touched: the row must still be approved and nothing may have blocked automation since
     // the queue was read (another executor's result, or this pass's own unverified write; not a guardrail raised for
     // another row, which only stops that row in this pass, as before). Checked before the hook (so a move finished
@@ -183,23 +217,52 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       const why = await whyNot();
       if (why) throw new NotRunError(why);
     };
+    // Whether this move sent anything: every error from a save counts, except a NotPostedError (it never left).
+    const sent = { any: false };
+    const moveBrowser: YahooBrowser = {
+      get: (u) => browser.get(u),
+      post: async (u, b) => {
+        try {
+          const r = await browser.post(u, b);
+          sent.any = true;
+          return r;
+        } catch (e) {
+          if (!(e instanceof NotPostedError)) sent.any = true;
+          throw e;
+        }
+      },
+    };
     let outcome: { outcome: ExecuteOutcome; note: string };
     try {
       outcome = a.type === "set_lineup"
-        ? await runOne(db, browser, input, a, week, actor, beforePost)
+        ? await runOne(db, moveBrowser, input, a, week, actor, beforePost)
         : a.type === "trade_propose" || a.type === "trade_respond"
-          ? await runTrade(db, browser, input, a, week, actor, settings, beforePost)
-          : await runTransaction(db, browser, input, a, week, actor, settings, beforePost);
+          ? await runTrade(db, moveBrowser, input, a, week, actor, settings, beforePost)
+          : await runTransaction(db, moveBrowser, input, a, week, actor, settings, beforePost);
     } catch (e) {
-      // Thrown only before a post (the connectors catch everything after one): this move waits for the next pass,
-      // and the moves behind it still run. A sign-in page or a browser that is gone still stops the whole pass.
+      if (sent.any) {
+        // The connectors catch what can go wrong after a save; this backs them up: a move that sent something is never
+        // left approved for a second try. Failed, with an unverified-write, as any save the re-read could not confirm.
+        const message = (e as Error).message;
+        const note = `posted, then stopped on an unexpected error before the re-read confirmed it: ${message}`.slice(0, 2000);
+        const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
+        await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unverified-write", message: `A ${a.type} was posted to Yahoo but stopped on an unexpected error before it was confirmed: ${message}. Check the team page before anything else runs.`.slice(0, 2000) });
+        report.results.push({ actionId: a.id, type: a.type, outcome: r.ok ? "failed" : "skipped", note });
+        heldInARow = 0;
+        continue;
+      }
+      // Thrown only before a post: this move waits for the next pass, and the moves behind it still run. A sign-in page
+      // or a browser that is gone still stops the whole pass.
       if (e instanceof NotRunError) {
         skip(e.message);
         continue;
       }
       if (!(e instanceof PageUnavailableError)) throw e;
-      outcome = { outcome: "held", note: `nothing posted, still approved: ${e.message}` };
+      const note = `nothing posted, still approved: ${e.message}`.slice(0, 2000);
+      await recordNote(db, { actionId: a.id, status: "submitted", actor, note: `held: ${e.message}`.slice(0, 2000), data: { held: true } });
+      outcome = { outcome: "held", note };
     }
+    heldInARow = outcome.outcome === "held" ? heldInARow + 1 : 0;
     report.results.push({ actionId: a.id, type: a.type, ...outcome });
   }
   return report;

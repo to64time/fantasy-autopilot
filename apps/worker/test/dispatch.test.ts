@@ -39,4 +39,10 @@ describe("dispatchDecision", () => {
     expect(dispatchDecision({ ...sunday, session: { lastCheck: "page-error", lastCheckedAt: ago(170) }, lastImportAt: ago(30 * 60) })).toMatchObject({ start: false, reason: /backing off 180 min/ });
     expect(dispatchDecision({ ...sunday, session: { lastCheck: "page-error", lastCheckedAt: ago(181) }, lastImportAt: ago(30 * 60) })).toEqual({ start: true });
   });
+  it("does not start a run for moves that are only held before their next try", () => {
+    const base = { session: { lastCheck: "signed-in", lastCheckedAt: ago(1) }, openExceptions: 0, now };
+    expect(dispatchDecision({ ...base, waiting: [{ paused: false, retryAt: new Date(now.getTime() + 60_000) }] })).toMatchObject({ start: false, reason: /held/ });
+    expect(dispatchDecision({ ...base, waiting: [{ paused: false, retryAt: new Date(now.getTime() + 60_000) }, { paused: false }] })).toEqual({ start: true });
+    expect(dispatchDecision({ ...base, waiting: [{ paused: false, retryAt: ago(1) }] })).toEqual({ start: true });
+  });
 });

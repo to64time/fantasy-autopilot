@@ -23,8 +23,8 @@ export function dispatchBackoffMs(lastCheck: string, lastImportAt: Date | undefi
 export interface DispatchState {
   /** The stored session's last check (a SessionCheck; text in the database). */
   session?: { lastCheck: string | null; lastCheckedAt: Date | null };
-  /** The league's approved (submitted) moves, each with whether its type is paused. */
-  waiting: ReadonlyArray<{ paused: boolean }>;
+  /** The league's approved (submitted) moves: whether its type is paused, and for a held move when it may be tried again. */
+  waiting: ReadonlyArray<{ paused: boolean; retryAt?: Date }>;
   openExceptions: number;
   /** When the league's latest roster import was taken (by either executor); read only after a page error. */
   lastImportAt?: Date;
@@ -38,7 +38,7 @@ export function dispatchDecision(s: DispatchState): { start: true } | { start: f
     const wait = dispatchBackoffMs(s.session.lastCheck, s.lastImportAt, s.now);
     if (s.now.getTime() - s.session.lastCheckedAt.getTime() < wait) return { start: false, reason: `backing off ${Math.round(wait / 60_000)} min after ${s.session.lastCheck}` };
   }
-  if (!s.waiting.some((w) => !w.paused)) return { start: false, reason: "no approved move waiting" };
+  if (!s.waiting.some((w) => !w.paused && !(w.retryAt && w.retryAt > s.now))) return { start: false, reason: "no approved move waiting (or only held ones before their next try)" };
   if (s.openExceptions) return { start: false, reason: "an open exception blocks automation" };
   return { start: true };
 }

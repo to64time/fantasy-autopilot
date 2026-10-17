@@ -58,6 +58,11 @@ export class OutOfTimeError extends Error {
 }
 
 const pastDeadline = (ctx: PassContext) => !!ctx.deadline && Date.now() >= ctx.deadline.getTime();
+/**
+ * A save may still go out this long past the deadline (the move's page loads took a while), and no later: from the save
+ * to its ledger write is at most about a minute and a half, inside the room the deadline leaves.
+ */
+export const SAVE_GRACE_MS = 45_000;
 
 export type PassResult =
   | { outcome: "done"; report?: ExecuteReport; imported: number }
@@ -152,7 +157,10 @@ export async function readPass(ctx: PassContext, week: number, market?: MarketSn
  * re-read, so the next plan (a T-90 an hour later) starts from what Yahoo shows, not from the import taken before the
  * save. `report` is filled as the moves run, so a caller still has their results when the pass stops early.
  */
-export async function runPass(ctx: PassContext, opts: { week?: number; reimportHours?: number; report?: ExecuteReport } = {}): Promise<PassResult> {
+export async function runPass(
+  ctx: PassContext,
+  opts: { week?: number; reimportHours?: number; report?: ExecuteReport; now?: Date; onMovesDone?: (report: ExecuteReport) => Promise<void> } = {},
+): Promise<PassResult> {
   return leased(ctx, async (renew) => {
     let imported = 0;
     if (opts.reimportHours !== undefined) {
@@ -169,11 +177,17 @@ export async function runPass(ctx: PassContext, opts: { week?: number; reimportH
       await renew();
       await ctx.ready?.();
     };
-    // The lease is renewed again right before each save: a pass that stalled after its page loads (a sleeping PC) and
-    // lost the lease meanwhile stops there, with nothing sent.
-    const report = await executeSubmitted(ctx.db, ctx.browser, { leagueId: ctx.leagueId, ref: ctx.ref, season: ctx.season, ruleset: ctx.ruleset, index: ctx.index, currentWeek: week, actor: ctx.actor, beforeMove, beforePost: renew, report: opts.report });
+    // Right before each save: not too close to the platform's time limit, and the lease renewed again, so a pass that
+    // stalled after its page loads (a sleeping PC) and lost the lease meanwhile stops there, with nothing sent.
+    const beforePost = async () => {
+      if (ctx.deadline && Date.now() > ctx.deadline.getTime() + SAVE_GRACE_MS) throw new OutOfTimeError();
+      await renew();
+    };
+    const report = await executeSubmitted(ctx.db, ctx.browser, { leagueId: ctx.leagueId, ref: ctx.ref, season: ctx.season, ruleset: ctx.ruleset, index: ctx.index, currentWeek: week, actor: ctx.actor, beforeMove, beforePost, report: opts.report, now: opts.now });
     ctx.log(`${new Date().toISOString()} considered ${report.considered} approved move(s)`);
     for (const r of report.results) ctx.log(`  ${r.outcome.padEnd(9)} ${r.type} ${r.actionId}: ${r.note}`);
+    // Before the roster re-read, which can take a while: the cloud pushes what Kyle must hear about now.
+    await opts.onMovesDone?.(report);
     if (week && report.results.some((r) => r.outcome === "confirmed") && !pastDeadline(ctx)) {
       try {
         await renew();

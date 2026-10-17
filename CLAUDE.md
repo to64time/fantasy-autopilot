@@ -64,7 +64,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   list and the confirmation page, confirmed from the re-read; a claim only from a pending-claims block), `executeSubmitted`
   (runs ledger rows in status `submitted`: set_lineup and the four transaction types; never drops a protected player;
   a drop of a player the latest plan marked valuable, or any trade send, only with Kyle's own approval; a move whose
-  page Yahoo will not show is `held`, still approved; the lease and the row are re-checked right before each save).
+  page Yahoo will not show is `held`, still approved, retried after 10 minutes and failed an hour after its first hold
+  (`holdState`); the lease, the row and the cloud's deadline are re-checked right before each save).
   Errors (`browser.ts`): `LoginRequiredError` / `ProviderUnavailableError` stop a pass, `PageUnavailableError` holds one
   move, `NotPostedError` is a save that never left; all leave the move approved.
   `YahooBrowser` interface; `RecordedBrowser` for tests; `TabYahooBrowser` (page loads and form saves on a Playwright-like

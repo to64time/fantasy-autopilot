@@ -49,7 +49,7 @@ export class CloudSession {
   private context?: RemoteContext;
   private page?: BrowserTab;
   private openedAt = 0;
-  /** Set by `fresh()`: from the first move on, loads use the tighter MOVE_BUDGET_MS. */
+  /** Set by `fresh()` before a move, cleared by its save: a move's form-page loads use the tighter MOVE_BUDGET_MS. */
   private inMove = false;
   /** Connections opened so far (each is billed by Browserless in 30-second units). */
   connections = 0;
@@ -73,6 +73,8 @@ export class CloudSession {
       // a dropped connection never leaves.
       if (!this.page) throw new NotPostedError("no Yahoo page is open to save from; nothing was sent");
       if (this.browser?.isConnected?.() === false) throw new NotPostedError("the Browserless connection dropped before the save; nothing was sent");
+      // The move's form pages are loaded: from here (its re-read, the rosters after it) the read budget applies again.
+      this.inMove = false;
       return this.page;
     }
     const budget = this.inMove ? Math.min(this.budgetMs, MOVE_BUDGET_MS) : this.budgetMs;

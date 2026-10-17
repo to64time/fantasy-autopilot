@@ -4,13 +4,52 @@
  * `TabYahooBrowser` (the cloud browser runs the same code on a Browserless tab).
  * Headful by default so a login or verification prompt is visible; the executor stops at either.
  */
+import { openSync, closeSync, readlinkSync } from "node:fs";
+import { hostname } from "node:os";
+import { join } from "node:path";
 import { chromium, type BrowserContext, type Page } from "playwright";
 import { type FetchedPage, NotPostedError, ProviderUnavailableError, type SessionState, TabYahooBrowser, type YahooBrowser, looksLikeLogin, yahooOnly } from "@fa/connector-yahoo";
 
-/** Playwright's error when the window was closed under it. */
-const CLOSED = /has been closed|Target closed|Browser closed|browser has disconnected/i;
-/** Chromium's refusal to open a profile another process has open (Linux/macOS, Windows). */
-const PROFILE_IN_USE = /ProcessSingleton|SingletonLock|profile (directory )?is already in use|Opening in existing browser session/i;
+/** Playwright's error when the window was closed under it, or its tab crashed. */
+const CLOSED = /has been closed|Target closed|Browser closed|browser has disconnected|Page crashed|Target crashed/i;
+/**
+ * Chromium's refusal to open a profile another process has open: its own messages on Linux and macOS, or (Windows,
+ * where chrome.exe hands the command line to the running browser and exits silently) the exit code in Playwright's
+ * call log: 21 is Chromium's "profile in use", 0 the hand-over.
+ */
+const PROFILE_IN_USE = /ProcessSingleton|SingletonLock|profile (directory )?is already in use|Opening in existing browser session|exitCode=(0|21)\b/i;
+const IN_USE_MESSAGE = "the Yahoo profile is open in another executor command or login window; stop it (Ctrl+C) and run one command at a time";
+
+/**
+ * Whether another Chromium has this profile open, checked before launching (a launch on Windows would only open a blank
+ * window in that browser). Windows: its `lockfile` cannot be opened for writing while Chromium holds it. Elsewhere:
+ * the `SingletonLock` link names "<host>-<pid>" of a process that is still running.
+ */
+export function profileInUse(dir: string, platform: NodeJS.Platform = process.platform): boolean {
+  if (platform === "win32") {
+    try {
+      closeSync(openSync(join(dir, "lockfile"), "r+"));
+      return false;
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      return code === "EBUSY" || code === "EPERM" || code === "EACCES";
+    }
+  }
+  let target: string;
+  try {
+    target = readlinkSync(join(dir, "SingletonLock"));
+  } catch {
+    return false;
+  }
+  const m = target.match(/^(.*)-(\d+)$/);
+  if (!m || m[1] !== hostname()) return false;
+  try {
+    process.kill(Number(m[2]), 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
 
 export interface PlaywrightOptions {
   /** Directory for the persistent profile (cookies live here, nowhere else). */
@@ -22,6 +61,8 @@ export interface PlaywrightOptions {
   politeDelayMs?: number;
   /** Opens the persistent context (tests pass a fake). */
   launch?: (profileDir: string, options: Parameters<typeof chromium.launchPersistentContext>[1]) => Promise<BrowserContext>;
+  /** Whether the profile is already open elsewhere (tests pass a fake). */
+  inUse?: (profileDir: string) => boolean;
 }
 
 export class PlaywrightYahooBrowser implements YahooBrowser {
@@ -45,6 +86,7 @@ export class PlaywrightYahooBrowser implements YahooBrowser {
    */
   async open(): Promise<void> {
     if (this.context) return;
+    if ((this.opts.inUse ?? profileInUse)(this.opts.profileDir)) throw new ProviderUnavailableError(IN_USE_MESSAGE);
     let context: BrowserContext;
     try {
       context = await (this.opts.launch ?? ((dir, o) => chromium.launchPersistentContext(dir, o)))(this.opts.profileDir, {
@@ -54,14 +96,10 @@ export class PlaywrightYahooBrowser implements YahooBrowser {
       });
     } catch (e) {
       const message = (e as Error).message;
-      throw new ProviderUnavailableError(
-        PROFILE_IN_USE.test(message)
-          ? "the Yahoo profile is open in another executor command or login window; stop it (Ctrl+C) and run one command at a time"
-          : `could not open the browser: ${message.split("\n")[0]}`,
-      );
+      throw new ProviderUnavailableError(PROFILE_IN_USE.test(message) ? IN_USE_MESSAGE : `could not open the browser: ${message.split("\n")[0]}`);
     }
     this.context = context;
-    this.page = context.pages()[0] ?? (await context.newPage());
+    this.adopt(context.pages()[0] ?? (await context.newPage()));
     // Kyle may close the window: forget it, so the next pass opens a new one instead of failing every move. Only this
     // context's own close counts, never an older one's.
     context.on("close", () => {
@@ -71,11 +109,24 @@ export class PlaywrightYahooBrowser implements YahooBrowser {
     });
   }
 
-  /** The tab for a page load: the window is opened if needed, and a closed executor tab is replaced (another open one, or a new one). */
+  /** Make `page` the executor's tab. A crash ('Aw, Snap!') leaves it open but dead: it is closed and replaced. */
+  private adopt(page: Page): void {
+    this.page = page;
+    page.on("crash", () => {
+      if (this.page !== page) return;
+      this.page = undefined;
+      page.close().catch(() => undefined);
+    });
+  }
+
+  /**
+   * The tab for a page load: the window is opened if needed, and a closed or crashed executor tab is replaced by a new
+   * tab (never by one of Kyle's own tabs in the window, which the executor would navigate away).
+   */
   private async openTab(): Promise<Page> {
     await this.open();
-    if (!this.page || this.page.isClosed()) this.page = this.context!.pages().find((p) => !p.isClosed()) ?? (await this.context!.newPage());
-    return this.page;
+    if (!this.page || this.page.isClosed()) this.adopt(await this.context!.newPage());
+    return this.page!;
   }
 
   async close(): Promise<void> {
@@ -99,13 +150,22 @@ export class PlaywrightYahooBrowser implements YahooBrowser {
     return this.tabs.post(url, body);
   }
 
-  /** Open the league page in the window so Kyle can sign in; returns once a team page loads signed-in. */
+  /**
+   * Open the league page in the window so Kyle can sign in; true once a team page loads signed-in, false on a timeout
+   * or when he closes the window or the tab (never reopened behind his back).
+   */
   async waitForLogin(url: string, timeoutMs = 10 * 60_000): Promise<boolean> {
-    await (await this.openTab()).goto(url, { waitUntil: "domcontentloaded" });
+    const page = await this.openTab();
+    await page.goto(url, { waitUntil: "domcontentloaded" });
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
-      const page = await this.openTab();
-      if (!/login\.yahoo\.com/.test(page.url()) && (await page.$("table[id^=statTable]"))) return true;
+      if (page.isClosed() || this.page !== page) return false;
+      try {
+        if (!/login\.yahoo\.com/.test(page.url()) && (await page.$("table[id^=statTable]"))) return true;
+      } catch (e) {
+        if (page.isClosed() || CLOSED.test((e as Error).message)) return false;
+        // The page was navigating (Kyle signing in): look again.
+      }
       await new Promise((r) => setTimeout(r, 2000));
     }
     return false;
@@ -118,6 +178,8 @@ export class PlaywrightYahooBrowser implements YahooBrowser {
   async exportSession(url: string): Promise<{ state: SessionState; userAgent: string } | undefined> {
     const page = await this.get(url);
     if (looksLikeLogin(page) || !/statTable/.test(page.html)) return undefined;
-    return { state: yahooOnly(await this.context!.storageState()), userAgent: await this.page!.evaluate(() => navigator.userAgent) };
+    // A headless browser says so in its user agent; the cloud presents this one to Yahoo, so it reads as plain Chrome.
+    const userAgent = (await this.page!.evaluate(() => navigator.userAgent)).replace(/HeadlessChrome/g, "Chrome");
+    return { state: yahooOnly(await this.context!.storageState()), userAgent };
   }
 }

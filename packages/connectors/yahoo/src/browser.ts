@@ -48,11 +48,11 @@ export class NotPostedError extends ProviderUnavailableError {
 }
 
 /**
- * Yahoo would not show a page for now: a load that failed or timed out, a status >= 400 other than 404 / 410 (an error,
- * rate-limit or block page), or a team page without its roster tables (a signed-in error, maintenance or consent page).
- * Met before a move posts, it holds that move: nothing posted, still approved, and the pass goes on to the next move.
- * A 404 or 410 is not this: the address is wrong or the thing is gone, so the move fails. After a post the connectors
- * treat any failed re-read as an unverified write, as always.
+ * Yahoo would not show a page for now: a load that failed or timed out, a "not now" status (`isTransientStatus`: a block,
+ * rate-limit or server error page), or a team page without its roster tables (a signed-in error, maintenance or consent
+ * page). Met before a move posts, it holds that move: nothing posted, still approved, tried again on a later pass (for
+ * an hour at most) while the pass goes on to the next move. Any other error status fails the move. After a post the
+ * connectors treat any failed re-read as an unverified write, as always.
  */
 export class PageUnavailableError extends Error {
   constructor(message: string) {
@@ -61,9 +61,13 @@ export class PageUnavailableError extends Error {
   }
 }
 
-/** A status that means "not now" rather than "not here": every error status except 404 and 410. */
+/**
+ * A status that means "not now" rather than "wrong request": 403 (Yahoo's and its CDN's block page), 408, 425, 429,
+ * any 5xx, and Yahoo's own 999 rate-limit answer. Every other error status (400, 401, 404, 405, 410, 422...) fails the
+ * move: the address or the request is wrong, and trying again would not help.
+ */
 export function isTransientStatus(status: number): boolean {
-  return status >= 400 && status !== 404 && status !== 410;
+  return status === 403 || status === 408 || status === 425 || status === 429 || (status >= 500 && status < 600) || status === 999;
 }
 
 /**

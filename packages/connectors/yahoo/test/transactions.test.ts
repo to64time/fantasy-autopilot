@@ -229,8 +229,13 @@ describe("addDrop", () => {
         expect(b.posts).toEqual([]);
       }
     }
-    const gone = statusOf(confirmUrl, 404);
-    expect(await addDrop(gone, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/404/) });
+    for (const status of [404, 400, 405, 422]) {
+      const wrong = statusOf(confirmUrl, status);
+      expect(await addDrop(wrong, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(String(status)) });
+    }
+    for (const status of [403, 429, 503]) {
+      await expect(addDrop(statusOf(listUrl("WR"), status), { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).rejects.toBeInstanceOf(PageUnavailableError);
+    }
     // A 200 page that is not the team page (Yahoo's "Something went wrong") is not proof of anything either: held.
     const errorPage = new RecordedBrowser({ ...pages([faRow(fa)]), [teamUrl]: "<html><body>Something went wrong.</body></html>" });
     await expect(addDrop(errorPage, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).rejects.toBeInstanceOf(PageUnavailableError);

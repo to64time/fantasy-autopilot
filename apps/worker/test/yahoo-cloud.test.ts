@@ -177,6 +177,11 @@ describe("CloudSession", () => {
     t += 3_001; // inside a move: too old to load a form page whose save must still fit
     await s.tab("get");
     expect(log.connects).toBe(3);
+    // After the save the read budget applies again: the move's re-read at 15 s keeps the save's connection.
+    await s.tab("post");
+    t += 15_000;
+    await s.tab("get");
+    expect(log.connects).toBe(3);
   });
   it("refuses a save it cannot send, so the move stays approved", async () => {
     const { connect, log } = fakeRemote(new Map());
@@ -346,12 +351,51 @@ describe("cloudPass", () => {
     await close();
   });
 
-  it("a move refused before anything was sent is not pushed as a save that could not be confirmed", async () => {
+  it("a move refused before anything was sent: Kyle hears it was not made, not that a save could not be confirmed", async () => {
     const { db, close } = await setup({ extra: [{}] });
     const { connect } = fakeRemote(new Map([[weekUrl, renderTeamPage(team6, index)]]));
     const { i, pushes } = input(db, connect, { mode: "run", week: 5 });
     expect(await cloudPass(i)).toMatchObject({ outcome: "signed-in", pass: { report: { results: [{ outcome: "failed", note: "payload has no lineup" }] } } });
-    expect(pushes).toEqual([]);
+    expect(pushes.map((p) => p.title)).toEqual(["Cloud browser: an approved move was not made"]);
+    expect(pushes[0]!.body).toMatch(/^set_lineup: payload has no lineup\. Nothing was posted/);
+    // Told once: a later pass does not repeat it (the move is failed and never runs again).
+    const again = input(db, connect, { mode: "run", week: 5 });
+    await cloudPass(again.i);
+    expect(again.pushes).toEqual([]);
+    await close();
+  });
+
+  it("the push about a save that could not be confirmed goes out before the roster re-read, and a push that hangs gives up", async () => {
+    // Two moves: the first confirms (so the rosters are re-read after), the second posts but its re-read fails.
+    const { db, close } = await setup({ submitted: true, extra: [{ lineup: current.lineup }] });
+    let saves = 0;
+    let restore = false;
+    const order: string[] = [];
+    const pages = new Map([[weekUrl, renderTeamPage(team6, index)]]);
+    const { connect } = fakeRemote(pages, (p) => {
+      saves++;
+      // The second save's re-read gets one error page; every load after it shows the team page again.
+      p.set(weekUrl, saves === 1 ? renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index) : "<html>error</html>");
+    }, {
+      onLoad: async (u) => void order.push(`load ${u === weekUrl ? "team6" : u}`),
+      onContent: (u) => {
+        if (u !== weekUrl) return;
+        if (restore) (restore = false), pages.set(weekUrl, renderTeamPage(team6, index));
+        else if (pages.get(weekUrl) === "<html>error</html>") restore = true;
+      },
+    });
+    const { i } = input(db, connect, { mode: "run", week: 5, teams: [6], notify: async (title) => void order.push(`push ${title}`) });
+    await cloudPass(i);
+    const pushAt = order.indexOf("push Cloud browser: a save could not be confirmed");
+    expect(pushAt).toBeGreaterThan(-1);
+    expect(order.slice(pushAt + 1)).toContain("load team6"); // the roster re-read came after
+    // A push service that never answers: given up after its timeout, the pass's result stands.
+    const errors: string[] = [];
+    const hung = input(db, connect, { notify: () => new Promise(() => undefined), pushTimeoutMs: 20, error: (l) => void errors.push(l) });
+    await saveExportedSession(db, { platform: "yahoo", sealed: sealSession(cookieState(0), KEY), now: new Date("2026-10-17T22:00:00Z") });
+    const blocked = fakeRemote(new Map([[weekUrl, renderTeamPage([], index, { login: true })]]));
+    expect(await cloudPass({ ...hung.i, connect: blocked.connect })).toMatchObject({ outcome: "login-page" });
+    expect(errors).toContainEqual(expect.stringMatching(/failed after 3 tries: no answer in time/));
     await close();
   });
 

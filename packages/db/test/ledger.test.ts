@@ -16,6 +16,7 @@ import {
   pause,
   pauses,
   recordIntent,
+  recordNote,
   transition,
 } from "../src/index";
 import { openMemoryDb } from "../src/testing";
@@ -280,5 +281,17 @@ describe("applyDecision and expireOpen", () => {
     expect(await status(other)).toBe("proposed");
     expect((await history(db, al)).at(-1)).toMatchObject({ toStatus: "expired", actor: "policy", note: "week graded" });
     expect(await expireOpen(db, "hypeseason", "2026-w11")).toEqual([]);
+  });
+});
+
+describe("recordNote", () => {
+  it("adds an event that changes nothing, only while the row is still in the status it names", async () => {
+    const r = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 9 }, type: "drop", payload: { add: null, drop: "p-note" }, actor: "planner" });
+    await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+    expect(await recordNote(db, { actionId: r.action.id, status: "submitted", actor: "executor:yahoo", note: "held: Yahoo returned 503", data: { held: true } })).toBe(true);
+    expect(await recordNote(db, { actionId: r.action.id, status: "proposed", actor: "executor:yahoo", note: "stale" })).toBe(false);
+    const events = await history(db, r.action.id);
+    expect(events.map((e) => [e.fromStatus, e.toStatus, e.note])).toEqual([[null, "proposed", null], ["proposed", "submitted", null], ["submitted", "submitted", "held: Yahoo returned 503"]]);
+    expect((await db.select().from(actions).where(sql`${actions.id} = ${r.action.id}`))[0]!.status).toBe("submitted");
   });
 });

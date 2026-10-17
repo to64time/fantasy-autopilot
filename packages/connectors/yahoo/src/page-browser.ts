@@ -63,11 +63,12 @@ export class TabYahooBrowser implements YahooBrowser {
   }
 
   async post(url: string, body: URLSearchParams): Promise<FetchedPage> {
+    await this.polite();
+    // After the wait, right before the send: a computer that slept, or a tab or connection that went away meanwhile,
+    // throws here with nothing sent.
     if (this.lastDone && this.clock() - this.lastDone > STALE_FORM_MS) {
       throw new NotPostedError(`the form page was loaded ${Math.round((this.clock() - this.lastDone) / 1000)} s ago (was this computer asleep?); nothing was sent`);
     }
-    await this.polite();
-    // After the wait: a tab or connection that went away meanwhile throws here, before anything is sent.
     const page = await this.tab("post");
     const result = await page.evaluate(
       async ([u, b]) => {

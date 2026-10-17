@@ -86,8 +86,11 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
    - Only one executor command can open the browser profile. Stop the loop with Ctrl+C before running `read`, `run`,
      `login` or `export-session`, then start it again. A command started while the loop runs stops before any move and
      leaves your approvals as they are.
-   - A move whose page Yahoo would not show (an error or rate-limit page) prints `held`: nothing was saved, it stays
-     approved, and the next pass tries it again.
+   - A move whose page Yahoo would not show (an error, block or rate-limit page) prints `held`: nothing was saved, it
+     stays approved, and it is tried again 10 minutes later at the earliest. Still held an hour after its first try, it
+     fails (Activity: "held for over an hour"); make it by hand if you still want it.
+   - A pass that fails outright (Wi-Fi or the database gone for a moment) is logged and tried again 5 minutes later;
+     the loop keeps running.
    - The later late-scratch checks (90 minutes before each kickoff with your players) arrive as ntfy alerts with
      Approve / Reject.
 
