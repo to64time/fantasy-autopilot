@@ -12,10 +12,11 @@
 import { type BrowserTab, ProviderUnavailableError, type SessionState, yahooOnly } from "@fa/connector-yahoo";
 
 /**
- * Reconnect before a page load past this age. Browserless's free plan cuts a connection at 60 s; a load started at 30 s
- * plus the polite wait and PAGE_TIMEOUT_MS ends by about 47 s, with room for a save on the same tab.
+ * Reconnect before a page load once the connection is this old (timed from before the connect). A typical connection
+ * then lasts under 30 s, one Browserless unit; the worst case (a load started at 20 s plus the polite wait and
+ * PAGE_TIMEOUT_MS) ends by about 37 s, well inside the free plan's 60 s cap, with room for a save on the same tab.
  */
-export const CONNECTION_BUDGET_MS = 30_000;
+export const CONNECTION_BUDGET_MS = 20_000;
 /** Playwright's timeout for a page load on the cloud tab (its default is 30 s). */
 export const PAGE_TIMEOUT_MS = 15_000;
 /** Before a move, a connection younger than this is kept; an older one is replaced, so the move starts with a full budget. */
@@ -68,6 +69,7 @@ export class CloudSession {
 
   private async reopen(): Promise<void> {
     await this.saveAndClose();
+    this.openedAt = this.clock();
     try {
       this.browser = await this.connect();
       this.connections++;
@@ -78,7 +80,6 @@ export class CloudSession {
       await this.saveAndClose();
       throw new ProviderUnavailableError(`could not open a Browserless browser: ${(e as Error).message}`);
     }
-    this.openedAt = this.clock();
   }
 
   private async saveAndClose(): Promise<void> {

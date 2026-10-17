@@ -229,15 +229,49 @@ describe("cloudPass", () => {
     await close();
   });
 
-  it("a block page on the probe is not 'signed-in'; a read that fails is recorded, pushed once and thrown", async () => {
+  it("a block page on the probe is not 'signed-in'; a read that meets one is recorded, and Kyle is pushed once", async () => {
     const { db, close } = await setup();
     const probeUrl = teamPageUrl(ref, 6);
     const blocked = fakeRemote(new Map([[probeUrl, "<html>Sorry, Unable to process request at this time -- error 999.</html>"], [weekUrl, "<html>error 999</html>"]]), undefined, { status: new Map([[probeUrl, 999], [weekUrl, 999]]) });
     const { i, pushes } = input(db, blocked.connect, { mode: "probe", setting: "read" });
     expect(await cloudPass(i)).toMatchObject({ outcome: "page-error", detail: /^999 / });
     expect((await loadBrowserSession(db, "yahoo"))!.lastCheck).toBe("page-error");
-    await expect(cloudPass({ ...i, mode: "read" })).rejects.toThrow(/Yahoo returned 999/);
+    expect(await cloudPass({ ...i, mode: "read" })).toMatchObject({ outcome: "page-error", pass: { outcome: "page-unavailable" }, detail: /Yahoo returned 999/ });
     expect(pushes.map((p) => p.title)).toEqual(["Cloud browser: a pass failed"]);
+    await close();
+  });
+
+  it("a page Yahoo will not show before a cloud save: the move stays approved for the PC, nothing posted, no exception", async () => {
+    const { db, close } = await setup({ submitted: true });
+    const blocked = fakeRemote(new Map([[weekUrl, "<html>error 999</html>"]]), undefined, { status: new Map([[weekUrl, 999]]) });
+    const { i, pushes } = input(db, blocked.connect, { mode: "run", week: 5 });
+    expect(await cloudPass(i)).toMatchObject({ outcome: "page-error", pass: { outcome: "page-unavailable" } });
+    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    expect(blocked.log.posts).toEqual([]);
+    expect(await db.select().from(exceptions)).toEqual([]);
+    expect(pushes).toHaveLength(1);
+    await close();
+  });
+
+  it("a cloud save the re-read cannot confirm: failed, unverified-write, and Kyle is pushed at once", async () => {
+    const { db, close } = await setup({ submitted: true });
+    const pages = new Map([[weekUrl, renderTeamPage(team6, index)]]);
+    // The save "goes through" but the re-read shows Yahoo's error page.
+    const { connect } = fakeRemote(pages, (p) => p.set(weekUrl, "<html>error</html>"), { status: new Map() });
+    const { i, pushes } = input(db, connect, { mode: "run", week: 5 });
+    const r = await cloudPass(i);
+    expect(r).toMatchObject({ outcome: "signed-in", pass: { outcome: "done", report: { results: [{ outcome: "failed", note: expect.stringMatching(/^posted/) }] } } });
+    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["unverified-write"]);
+    expect(pushes.map((p) => p.title)).toEqual(["Cloud browser: a save could not be confirmed"]);
+    expect(pushes[0]!.body).toMatch(/Exceptions page/);
+    await close();
+  });
+
+  it("a probe while Browserless is down says browser-unavailable", async () => {
+    const { db, close } = await setup();
+    const { connect } = fakeRemote(new Map(), undefined, { down: true });
+    expect(await cloudPass(input(db, connect, { mode: "probe", setting: "read" }).i)).toMatchObject({ outcome: "browser-unavailable", connections: 0 });
+    expect((await loadBrowserSession(db, "yahoo"))!.lastCheck).toBe("browser-unavailable");
     await close();
   });
 

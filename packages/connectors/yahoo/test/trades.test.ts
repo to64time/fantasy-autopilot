@@ -160,7 +160,7 @@ describe("respondTrade", () => {
       const errorPage = new RecordedBrowser(pages(), (_u, _b, p) => {
         p.set(teamUrl, "<html><body><div class='error'>Something went wrong. Please try again later.</div></body></html>");
       });
-      expect(await respondTrade(errorPage, { ...base(), ...sides, decision })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/no roster rows/) });
+      expect(await respondTrade(errorPage, { ...base(), ...sides, decision })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/not a team page/) });
       expect(errorPage.posts).toHaveLength(1);
     }
     const partial = new RecordedBrowser(pages(), (_u, _b, p) => {

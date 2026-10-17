@@ -11,7 +11,7 @@ import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { type FetchedPage, LoginRequiredError, type YahooBrowser, looksLikeLogin } from "./browser";
+import { type FetchedPage, LoginRequiredError, type YahooBrowser, isSignInPage } from "./browser";
 import { parseTeamPage, type TeamOverview, type YahooRosterRow } from "./team-page";
 import { type IncomingOffer, offersFromTeamPage } from "./trades";
 import { type YahooLeagueRef, teamPageUrl } from "./urls";
@@ -65,8 +65,10 @@ export interface TeamRead {
 
 export async function fetchTeamPage(browser: YahooBrowser, url: string): Promise<FetchedPage> {
   const page = await browser.get(url);
-  if (looksLikeLogin(page)) throw new LoginRequiredError(url);
+  // Only a sure sign-in page stops the pass: a signed-in error page also carries the top bar's login.yahoo.com links.
+  if (isSignInPage(page)) throw new LoginRequiredError(url);
   if (page.status >= 400 || !page.html) throw new Error(`Yahoo returned ${page.status} for ${url}`);
+  if (!/statTable/.test(page.html)) throw new Error(`not a team page (no roster tables): ${url}`);
   return page;
 }
 

@@ -36,6 +36,18 @@ export class ProviderUnavailableError extends Error {
 }
 
 /**
+ * Yahoo would not show a page (an error or block page, a status >= 400, a load that timed out). Thrown by the cloud
+ * browser only, and only for page loads: before a move posts it stops the pass with the move still approved, so Kyle's
+ * PC can run it. After a post the connectors treat any failed re-read as an unverified write, as always.
+ */
+export class PageUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PageUnavailableError";
+  }
+}
+
+/**
  * Yahoo's sign-in page for sure: the browser landed on login.yahoo.com, or the page carries the username/password
  * form. A stricter test than `looksLikeLogin` (which also counts a non-team page with a login link), used where a
  * sign-in stops the whole pass instead of failing one move.
@@ -45,11 +57,12 @@ export function isSignInPage(page: FetchedPage): boolean {
 }
 
 /**
- * A failure that stops the whole pass instead of failing one move: Yahoo wants a sign-in, or the browser is gone. Only
- * thrown before a move has posted anything, so the move stays approved and nothing is sent twice.
+ * A failure that stops the whole pass instead of failing one move: Yahoo wants a sign-in, the browser is gone, or (cloud
+ * only) Yahoo would not show a page. Only thrown before a move has posted anything, so the move stays approved and
+ * nothing is sent twice.
  */
 export function stopsThePass(e: unknown): boolean {
-  return e instanceof LoginRequiredError || e instanceof ProviderUnavailableError;
+  return e instanceof LoginRequiredError || e instanceof ProviderUnavailableError || e instanceof PageUnavailableError;
 }
 
 export function looksLikeLogin(page: FetchedPage): boolean {

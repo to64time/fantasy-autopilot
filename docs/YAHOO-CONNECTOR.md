@@ -85,8 +85,11 @@ Approve tap; `auto` → the planner may queue the move itself. The executor enfo
 See `docs/SETUP.md` → "PC executor". Commands: `login` (sign in once into the persistent profile), `read --week N`
 (import all rosters; `--market-psv <file>` also stores Yahoo's ranks from ATMFL's psv as a `market` snapshot for the trade proposals), `run [--loop seconds]` (execute approved moves), `export-session` (seal the signed-in session for the cloud browser). It never logs in by itself, never answers a
 CAPTCHA or 2FA prompt, and raises a `login-challenge` exception when Yahoo asks for one. A sign-in page met before a
-move posts (strict test: login.yahoo.com or the username/password form) stops the pass with the move still approved; one
-met after a post leaves the move failed with an `unverified-write` exception, never retried.
+move posts (strict test: landed on login.yahoo.com, or the username/password form) stops the pass with the move still
+approved; one met after a post leaves the move failed with an `unverified-write` exception, never retried. A page that
+only carries the top bar's login.yahoo.com links is not a sign-in: on the team page it fails as "not a team page", on
+the players, confirmation, review and propose pages it fails that one move. In the cloud, a page Yahoo will not show
+before a move posts (a status >= 400, a load that timed out) also stops the pass with the move still approved.
 
 ## The cloud browser
 `apps/worker` `yahoo-cloud` runs the same passes (`readPass` / `runPass` in `src/executor.ts`) on a Browserless

@@ -10,7 +10,7 @@ import { type Db, LeaseLostError, raiseException, snapshots, withLease } from "@
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
-import { LoginRequiredError, ProviderUnavailableError, type YahooBrowser, stopsThePass } from "./browser";
+import { LoginRequiredError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser, stopsThePass } from "./browser";
 import { executeSubmitted, type ExecuteReport } from "./execute";
 import { saveMarketSnapshot } from "./market";
 import { importRosters, latestImport } from "./roster";
@@ -47,7 +47,8 @@ export type PassResult =
   | { outcome: "done"; report?: ExecuteReport; imported: number }
   | { outcome: "busy"; holder: string; expiresAt?: Date }
   | { outcome: "login-required"; message: string }
-  | { outcome: "unavailable"; message: string };
+  | { outcome: "unavailable"; message: string }
+  | { outcome: "page-unavailable"; message: string };
 
 /** Import every team's roster for `week` (the roster-import snapshot the planner reads), logging what was found. */
 export async function readRosters(ctx: PassContext, week: number): Promise<void> {
@@ -99,6 +100,10 @@ async function leased(ctx: PassContext, fn: (renew: () => Promise<void>) => Prom
     if (e instanceof ProviderUnavailableError) {
       ctx.error(`${new Date().toISOString()} the browser is unavailable: ${e.message}`);
       return { outcome: "unavailable", message: e.message };
+    }
+    if (e instanceof PageUnavailableError) {
+      ctx.error(`${new Date().toISOString()} Yahoo did not show a page: ${e.message}`);
+      return { outcome: "page-unavailable", message: e.message };
     }
     if (!(e instanceof LoginRequiredError)) throw e;
     if (ctx.loginBlocks !== false) await raiseException(ctx.db, { leagueId: ctx.leagueId, kind: "login-challenge", message: e.message });

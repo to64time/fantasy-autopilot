@@ -146,20 +146,26 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       skip(`period ${a.periodKey} has no week`);
       continue;
     }
-    await input.beforeMove?.();
     // Just before the platform is touched: the row must still be approved and nothing may have blocked automation since
     // the queue was read (another executor's result, or this pass's own unverified write; not a guardrail raised for
-    // another row, which only stops that row in this pass, as before).
-    const [fresh] = await db.select({ status: actions.status }).from(actions).where(eq(actions.id, a.id));
-    if (fresh?.status !== "submitted") {
-      skip(`no longer approved (now ${fresh?.status ?? "missing"}); not run`);
-      continue;
-    }
-    const blockedNow = (await openExceptions(db, input.leagueId)).filter((e) => !guardrails.has(e.id));
-    if (blockedNow.length) {
-      skip(`open exception(s) block automation: ${blockedNow.map((e) => e.kind).join(", ")}`);
-      continue;
-    }
+    // another row, which only stops that row in this pass, as before). Checked before the hook (so a move finished
+    // elsewhere costs no fresh connection) and again after it (the hook can wait on the network).
+    const stillToRun = async (): Promise<boolean> => {
+      const [fresh] = await db.select({ status: actions.status }).from(actions).where(eq(actions.id, a.id));
+      if (fresh?.status !== "submitted") {
+        skip(`no longer approved (now ${fresh?.status ?? "missing"}); not run`);
+        return false;
+      }
+      const blockedNow = (await openExceptions(db, input.leagueId)).filter((e) => !guardrails.has(e.id));
+      if (blockedNow.length) {
+        skip(`open exception(s) block automation: ${blockedNow.map((e) => e.kind).join(", ")}`);
+        return false;
+      }
+      return true;
+    };
+    if (!(await stillToRun())) continue;
+    await input.beforeMove?.();
+    if (!(await stillToRun())) continue;
     const outcome = a.type === "set_lineup"
       ? await runOne(db, browser, input, a, week, actor)
       : a.type === "trade_propose" || a.type === "trade_respond"

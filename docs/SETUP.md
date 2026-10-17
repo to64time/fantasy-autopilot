@@ -99,9 +99,11 @@ Yahoo moves are made by a browser on your PC, signed in as you (your decision, O
    touching Yahoo as soon as an exception is open or the league is paused. Leave it running on game days (Task
    Scheduler or a terminal), or run it once after tapping Approve.
 If Yahoo shows a login or verification prompt, the executor stops and raises a `login-challenge` exception; run `login`
-again yourself (and `export-session`, which clears that exception once your team page loads signed in). A move that met
-the prompt before anything was saved stays approved and runs after you sign in. Stopping the executor mid-pass is fine:
-the next start on this PC takes over the lease the stopped run left behind. `pnpm yahoo:rehearse` exercises the same browser code against a local stand-in, no Yahoo involved.
+again yourself. Once your team page loads signed in, `login` clears that exception (as `export-session` does), and a move
+that met the prompt before anything was saved runs on the next pass. Stopping the executor mid-pass is fine: the next
+start on this PC takes over the lease the stopped run left behind; closing the browser window is fine too, the next
+pass opens a new one. After pulling code that adds a database migration, re-run the seed (§1.2) before the executor:
+it stops with "the database is missing the executor tables" until then. `pnpm yahoo:rehearse` exercises the same browser code against a local stand-in, no Yahoo involved.
 
 ## 8. Cloud browser on Yahoo (works with the PC off; off until you switch it on)
 Your decision, Oct 17: the Yahoo browser runs on Trigger.dev through Browserless. Trigger.dev's terms forbid browsing
@@ -142,10 +144,14 @@ does. A sign-in page, CAPTCHA or 2FA stops it and pushes to your phone.
 - **Yahoo asks the cloud to sign in:** cloud passes stop until you export again. Your PC executor and the alerts keep
   working; this does not open the sign-in exception that stops them. To restart the cloud: Ctrl+C the PC loop,
   `export-session` (run `login` first if it says you are signed out), start the loop again.
-- **Browserless unreachable, a failed page, or a key that does not open the session:** an approved move that was
-  waiting stays approved (nothing was posted), so the PC can run it. The 10-minute check waits 30 minutes before
-  trying again; booked reads try again on their own schedule.
+- **Browserless unreachable, a page Yahoo will not show, or a key that does not open the session:** an approved move
+  that had not been saved yet stays approved (nothing was posted), so the PC can run it. The 10-minute check waits 30
+  minutes before trying again; booked reads try again on their own schedule.
+- **A save the re-read cannot confirm** (Yahoo took the post, then showed an error or sign-in page): the move is
+  marked failed with an `unverified-write` exception, never retried, and you get a push at once. That exception pauses
+  every move and the alerts, the PC's included, until you check the team page on Yahoo and resolve it on the site.
 
-Cost: a pass opens a Browserless connection for each 30 seconds of work and a fresh one for each move (each costs 1-2
-of the free plan's 1,000 monthly units: about 130-300 in a normal week's reads and moves), and the Trigger.dev side is
-under $0.50 a month.
+Cost: a pass opens a Browserless connection for each 20 seconds of work and a fresh one for each move; most
+connections cost one of the free plan's 1,000 monthly units. A normal week (reads before each plan run, a few moves
+and the re-read after each) comes to roughly 40-70 units, so about 150-300 a month. If the units run out, cloud passes
+report `browser-unavailable` (one push) and the PC loop carries on. The Trigger.dev side is under $0.50 a month.

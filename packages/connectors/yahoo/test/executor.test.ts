@@ -136,4 +136,15 @@ describe("executor pass (PC and cloud)", () => {
     expect(browser.posts).toEqual([]);
     await close();
   });
+
+  it("a signed-in Yahoo error page (top bar with login.yahoo.com links, no roster) fails that move without a sign-in exception", async () => {
+    const { db, close } = await setup();
+    const topBarOnly = `<html><body><div id="ybar"><a href="https://login.yahoo.com/account/personalinfo">Account</a><a href="https://login.yahoo.com/?logout=1">Sign out</a></div><div class="error">Something went wrong.</div></body></html>`;
+    const browser = new RecordedBrowser({ [url]: topBarOnly });
+    const r = await runPass(ctx(db, browser, "pc:host:1"), { week: 5 });
+    expect(r).toMatchObject({ outcome: "done", report: { results: [{ outcome: "failed", note: expect.stringMatching(/not a team page/) }] } });
+    expect(browser.posts).toEqual([]);
+    expect(await db.select().from(exceptions)).toEqual([]);
+    await close();
+  });
 });

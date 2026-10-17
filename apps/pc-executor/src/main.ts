@@ -128,6 +128,30 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
   }
 }
 
+/**
+ * After a signed-in team page loaded in this profile: resolve the league's open login-challenge exceptions, so the
+ * moves they held run on the next pass.
+ */
+async function resolveSignInExceptions(db: Db, resolution: string): Promise<void> {
+  const open = await db.select().from(exceptions).where(and(eq(exceptions.leagueId, leagueCfg!.id), eq(exceptions.kind, "login-challenge"), eq(exceptions.status, "open")));
+  for (const e of open) await resolveException(db, e.id, resolution);
+  if (open.length) console.log(`Resolved ${open.length} sign-in exception(s); waiting moves run on the next pass.`);
+}
+
+/** `login`: the same, opening the database itself, and saying so if it cannot. */
+async function resolveAfterLogin(): Promise<void> {
+  try {
+    const { db, close } = await requireDb();
+    try {
+      await resolveSignInExceptions(db, "signed in again on the PC (login)");
+    } finally {
+      await close();
+    }
+  } catch (e) {
+    console.error(`Could not clear the sign-in exception (${(e as Error).message}); resolve it on the site's Exceptions page.`);
+  }
+}
+
 /** Seal this profile's signed-in Yahoo session into the database for the cloud browser (docs/SETUP.md §8). */
 async function exportSession(): Promise<void> {
   const key = process.env.YAHOO_SESSION_KEY;
@@ -143,9 +167,7 @@ async function exportSession(): Promise<void> {
     await saveExportedSession(db, { platform: "yahoo", sealed: sealSession(exported.state, key), userAgent: exported.userAgent });
     console.log(`Exported: ${yahooCookieCount(exported.state)} Yahoo cookies, sealed; user agent ${exported.userAgent}.`);
     // A signed-in page just loaded: the sign-in a login-challenge exception was waiting for has happened.
-    const open = await db.select().from(exceptions).where(and(eq(exceptions.leagueId, leagueCfg!.id), eq(exceptions.kind, "login-challenge"), eq(exceptions.status, "open")));
-    for (const e of open) await resolveException(db, e.id, "signed in again on the PC; fresh session exported");
-    if (open.length) console.log(`Resolved ${open.length} sign-in exception(s).`);
+    await resolveSignInExceptions(db, "signed in again on the PC; fresh session exported");
   } finally {
     await close();
   }
@@ -155,6 +177,7 @@ try {
   if (command === "login") {
     const ok = await browser.waitForLogin(`${leagueUrl(ref)}/${ref.team}`);
     console.log(ok ? "Signed in: the profile now holds your Yahoo session." : "Timed out waiting for a signed-in team page.");
+    if (ok) await resolveAfterLogin();
   } else if (command === "export-session") {
     await exportSession();
   } else if (command === "read" || command === "run") {

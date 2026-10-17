@@ -5,7 +5,10 @@
  * Headful by default so a login or verification prompt is visible; the executor stops at either.
  */
 import { chromium, type BrowserContext, type Page } from "playwright";
-import { type FetchedPage, type SessionState, TabYahooBrowser, type YahooBrowser, looksLikeLogin, yahooOnly } from "@fa/connector-yahoo";
+import { type FetchedPage, ProviderUnavailableError, type SessionState, TabYahooBrowser, type YahooBrowser, looksLikeLogin, yahooOnly } from "@fa/connector-yahoo";
+
+/** Playwright's error when the window was closed under it. */
+const CLOSED = /has been closed|Target closed|Browser closed|browser has disconnected/i;
 
 export interface PlaywrightOptions {
   /** Directory for the persistent profile (cookies live here, nowhere else). */
@@ -36,6 +39,11 @@ export class PlaywrightYahooBrowser implements YahooBrowser {
       viewport: { width: 1280, height: 900 },
     });
     this.page = this.context.pages()[0] ?? (await this.context.newPage());
+    // Kyle may close the window: forget it, so the next pass opens a new one instead of failing every move.
+    this.context.on("close", () => {
+      this.context = undefined;
+      this.page = undefined;
+    });
   }
 
   async close(): Promise<void> {
@@ -44,8 +52,14 @@ export class PlaywrightYahooBrowser implements YahooBrowser {
     this.page = undefined;
   }
 
-  get(url: string): Promise<FetchedPage> {
-    return this.tabs.get(url);
+  /** A load cut off by a closed window stops the pass with the moves still approved (the next pass reopens it). */
+  async get(url: string): Promise<FetchedPage> {
+    try {
+      return await this.tabs.get(url);
+    } catch (e) {
+      if (CLOSED.test((e as Error).message)) throw new ProviderUnavailableError(`the browser window was closed: ${(e as Error).message}`);
+      throw e;
+    }
   }
 
   post(url: string, body: URLSearchParams): Promise<FetchedPage> {

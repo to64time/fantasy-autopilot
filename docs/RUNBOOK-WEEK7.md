@@ -22,7 +22,8 @@ Estimated time: 60-90 minutes of Kyle's attention in total, spread over the week
 2. `pnpm install`, then `DATABASE_URL=... pnpm db:seed` (or GitHub → Actions → Set up database). The seed writes the automation ladder from
    `leagues/leagues.json` → `automation` (`set_lineup`, `add`, `drop`, `add_drop`, `waiver_claim` = `recommend`) and
    the preferences (Caleb Williams protected, no QB pickups, declined trades). Check the printed "automation ladder"
-   line.
+   line. Re-run it (or the Action) whenever you pull code that adds a migration: the executor stops with "the database
+   is missing the executor tables" until the newest one is applied.
 3. **Executor login**: `pnpm --filter @fa/pc-executor start login`. A window opens on the league page; sign in to
    Yahoo once. If a CAPTCHA or 2FA appears, do it yourself in that window; the code never tries.
 4. **First import**: `pnpm --filter @fa/pc-executor start read --week 6 --market-psv <ATMFL psv file>`.
@@ -115,8 +116,10 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
 - A plan with both kinds sends two alerts, labelled "(approve to run)" and "(by hand)".
 
 ## What to watch the first week
-- **Exceptions** on the site (`login-challenge`, `ladder`, `protected-player`, parse errors): each one pauses
-  execution for that move; the loop keeps running the others. Clear them from the site or bring them to a session.
+- **Exceptions** on the site (`login-challenge`, `unverified-write`, `ladder`, `protected-player`, parse errors): any
+  open exception stops every move and the plan alerts until it is resolved (a guardrail raised for one move only skips
+  that move in the pass that raised it). Resolve them promptly from the site, or bring them to a session. After a
+  sign-in prompt, `login` on the PC clears the `login-challenge` itself.
 - **Approval links** expire 6 hours after the alert. An expired tap does nothing, and the move stays
   `awaiting_approval` (`alerted` for a by-hand move). The Sunday 8:30 plan re-alerts it if it is still wanted. A
   late-scratch check re-alerts only when it finds a new move.
