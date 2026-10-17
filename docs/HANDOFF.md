@@ -84,12 +84,21 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
   467 tests pass and the rehearsal is clean. Both changes are already on this branch in fuller form: when this branch
   merges, keep its version of those lines.
+- **#10 merged** (Kyle: "merge it"; main `9edc233`, CI green). Main was then merged into this branch: the
+  conflicting lines kept this branch's versions, and the duplicate top-bar test was dropped. The suite passes (541, 6
+  skipped).
 - **Merge timing** (Kyle, Oct 17): merge this branch after Sunday's first live save. Then run Actions → Set up
-  database (migration 0002) before the PC executor's next start.
+  database (migration 0002) before the PC executor's next start. Kyle asked about trying the cloud browser now.
+  Recommended waiting, and he took that path:
+  - Sunday's own setup isn't done yet: no Set up database or Deploy jobs run shows in Actions.
+  - Trying it means merging this branch under Sunday's first save.
+  - The first probe could make Yahoo ask for a sign-in again, which might also sign out the PC's profile the night
+    before game day.
 - Next:
-  - #10: merge before Sunday 4:00 AM PT once CI is green (Kyle's merge, or Claude's on his word). Sunday then runs as
-    in RUNBOOK-WEEK7 on main.
-  - After Sunday's first save: merge this branch (resolve #10's lines in this branch's favour), then Set up database.
+  - Before Sunday 4:00 AM PT: Kyle's Sunday setup (RUNBOOK-WEEK7, steps 1-5) on main, which now has #10's fixes.
+  - After Sunday's first save (Monday): merge this branch (it already contains main), then Set up database. Then the
+    cloud trial: SETUP §8 with `YAHOO_CLOUD=read`, `export-session`, the probe; moves stay on the PC until the probe
+    and a few reads look good.
   - Then SETUP §8: the Browserless token, the session key and `YAHOO_CLOUD=read` (step 4), `export-session`, the
     probe, then later `run`.
   - The suggested task to enable row-level security on the Supabase tables is waiting for Kyle to start it.
