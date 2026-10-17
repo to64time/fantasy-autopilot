@@ -60,6 +60,8 @@ export interface ExecuteInput {
   actor?: string;
   /** The week the executor is running in: a submitted row from an earlier week is expired, never posted. */
   currentWeek?: number;
+  /** Called before each move touches the platform (the executor renews its lease here); a throw stops the run first. */
+  beforeMove?: () => Promise<void>;
 }
 
 export interface ExecuteReport {
@@ -142,6 +144,7 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       skip(`period ${a.periodKey} has no week`);
       continue;
     }
+    await input.beforeMove?.();
     const outcome = a.type === "set_lineup"
       ? await runOne(db, browser, input, a, week, actor)
       : a.type === "trade_propose" || a.type === "trade_respond"

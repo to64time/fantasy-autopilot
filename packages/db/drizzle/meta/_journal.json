@@ -15,6 +15,13 @@
       "when": 1791653278297,
       "tag": "0001_append_only_events",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792208187396,
+      "tag": "0002_executor_lease_browser_session",
+      "breakpoints": true
     }
   ]
 }

@@ -286,6 +286,41 @@ export const manualOverrides = pgTable(
   (t) => [uniqueIndex("manual_overrides_unique").on(t.leagueId, t.periodKey, t.playerId, t.kind)],
 );
 
+/**
+ * One executor at a time per league: Kyle's PC or the cloud browser on Trigger.dev. An executor takes the lease before
+ * it reads the platform or runs a move and gives it back after, so two executors never post the same ledger row. A
+ * crashed holder's lease runs out at `expires_at`.
+ */
+export const executorLeases = pgTable("executor_leases", {
+  leagueId: text("league_id")
+    .primaryKey()
+    .references(() => leagues.id),
+  /** "pc:<host>:<pid>" or "cloud:<run id>", unique per process. */
+  holder: text("holder").notNull(),
+  acquiredAt: timestamp("acquired_at", { withTimezone: true, mode: "date" }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+});
+
+/**
+ * Kyle's signed-in platform session for the cloud browser: the browser's cookies and storage, exported from his PC and
+ * sealed (AES-256-GCM) with a key that lives only in the executors' environments. Never a password.
+ */
+export const browserSessions = pgTable("browser_sessions", {
+  platform: platformEnum("platform").primaryKey(),
+  /** `v1.` + base64(iv | tag | ciphertext); see @fa/connector-yahoo `sealSession`. */
+  sealed: text("sealed").notNull(),
+  /** The user agent of the browser the session came from, so the cloud browser presents the same one. */
+  userAgent: text("user_agent"),
+  /** Who wrote this version: "pc:export" when Kyle exported it, "cloud:<run id>" when a cloud run saved refreshed cookies. */
+  savedBy: text("saved_by").notNull(),
+  savedAt: timestamp("saved_at", { withTimezone: true, mode: "date" }).notNull(),
+  /** When Kyle last exported it from his PC (a cloud refresh keeps this). */
+  exportedAt: timestamp("exported_at", { withTimezone: true, mode: "date" }).notNull(),
+  /** The last cloud check: "signed-in" or "login-page", and when. */
+  lastCheck: text("last_check"),
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true, mode: "date" }),
+});
+
 export type League = typeof leagues.$inferSelect;
 export type Action = typeof actions.$inferSelect;
 export type ActionEvent = typeof actionEvents.$inferSelect;
@@ -294,3 +329,4 @@ export type Pause = typeof pauses.$inferSelect;
 export type ManualOverride = typeof manualOverrides.$inferSelect;
 export type Snapshot = typeof snapshots.$inferSelect;
 export type RulesetVersion = typeof rulesetVersions.$inferSelect;
+export type BrowserSession = typeof browserSessions.$inferSelect;
