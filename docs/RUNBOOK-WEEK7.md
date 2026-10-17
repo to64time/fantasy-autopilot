@@ -17,7 +17,9 @@ Estimated time: 60-90 minutes of Kyle's attention in total, spread over the week
 1. **SETUP §1-4** in `docs/SETUP.md`: Supabase (database), Trigger.dev (jobs), Vercel (site + approval links), ntfy
    (phone push). Slack (§5) is optional. Put the secrets in each platform's environment, never in the repo.
    **Trigger.dev must be deployed before Sunday 4:00 AM PT**, when the daily planner books Sunday's runs.
-2. `pnpm install`, then `DATABASE_URL=... pnpm db:seed`. The seed writes the automation ladder from
+   Steps 1-2 can be done from any browser, phone included: "The website from a browser only" at the top of SETUP
+   (two GitHub Actions run the seed and the Trigger.dev deploy).
+2. `pnpm install`, then `DATABASE_URL=... pnpm db:seed` (or GitHub → Actions → Set up database). The seed writes the automation ladder from
    `leagues/leagues.json` → `automation` (`set_lineup`, `add`, `drop`, `add_drop`, `waiver_claim` = `recommend`) and
    the preferences (Caleb Williams protected, no QB pickups, declined trades). Check the printed "automation ladder"
    line.
@@ -121,12 +123,12 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
 - **Never two submissions**: the ledger's idempotency key refuses a duplicate; if Yahoo shows a move the ledger does
   not, the next import marks the roster difference as a manual override, not a failure.
 
-## Four things to read on Yahoo's league settings page (5 minutes, any day this week)
+## Three things to read on Yahoo's league settings page (5 minutes, any day this week)
 Each is an assumption in the code today, not a sourced rule. Read them off
 `https://football.fantasysports.yahoo.com/f1/751011/settings` and tell any session. An answer that matches the
-assumption is recorded with its source (item 1 in `leagues/leagues.json`, items 2-4 as ruleset provisions). An answer
-that differs is a config change for item 1 if the alert stays on Tuesday or later, and a code change for items 2-4: a
-ruleset field, the code that reads it, a test, and a dry run. The ATMFL repo has none of the four settings (checked Oct 15). `atmfl/model.py`
+assumption is recorded with its source (item 1 in `leagues/leagues.json`, items 2-3 as ruleset provisions). An answer
+that differs is a config change for item 1 if the alert stays on Tuesday or later, and a code change for items 2-3: a
+ruleset field, the code that reads it, a test, and a dry run. The ATMFL repo has none of the three settings (checked Oct 15). `atmfl/model.py`
 makes the same points-for guess and a fixed bracket. Its move log in `data/yahoo/league.json` has two waiver
 observations, under item 1.
 1. **Waiver processing time.** `leagues/leagues.json` → `waivers.alert` sends "Waiver claims tonight" on **Tue 18:00**,
@@ -140,12 +142,11 @@ observations, under item 1.
 3. **Playoff reseeding.** The two models disagree here. Our playoff odds reseed after week 15 (the 1 seed plays the
    lowest seed left). ATMFL's model uses a fixed bracket (1 plays the 4/5 winner, 2 plays the 3/6 winner). Week 15 and
    16 odds come out the same either way; week 17 and the title odds differ.
-4. **Lineup lock.** The planner assumes each player locks at his own game's kickoff (Yahoo's default). That rule is
-   in the code (`packages/planner/src/index.ts`), not read from the ruleset: nothing reads `lineup.lock` today. The
-   T-90 late-scratch swaps depend on it. If the league locks every lineup at the week's first game, the planner would
-   keep proposing swaps the league forbids. The executor would then fail each one against Yahoo's locked rows ("a
-   wanted move touches a locked row"): safe, but an alert you can't use. The fix is to make the planner read
-   `lineup.lock`, with a test.
+
+Settled without the settings page (Oct 17): **lineup lock.** Each player locks at his own game's kickoff, as the
+planner assumes. Your saved Week 5 page (Saturday Oct 10) shows it: only Egbuka, whose Thursday game was final, had
+lost his slot control; every Sunday and Monday player still had one. A league that locks at the week's first game would
+have locked every row. The ruleset now cites that page (`yahoo-team-page-w05`), and the T-90 late-scratch swaps stand.
 
 ## Decided, or decided later
 - Approval level: stays at `recommend` (a tap on every move) through NFL Week 7 (Monday Oct 26), and there is no auto

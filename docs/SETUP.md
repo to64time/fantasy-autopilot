@@ -3,9 +3,31 @@
 Everything is on a free plan. Nothing here needs a credit card as of Oct 10, 2026 (re-check each sign-up page).
 Secrets go into each platform's encrypted environment settings, never into chat, the repo or the database.
 
+## The website from a browser only (no PC, about 30 minutes)
+The site runs on Vercel and the jobs on Trigger.dev, so once this is done the site is up whether your PC is on or not.
+Two GitHub Actions do the steps that used to need a terminal. Make up the secrets with a password manager's generator
+(letters and digits only) and keep them there.
+1. **Supabase:** create the project. Use the "Generate a password" button for the database password and save it.
+   Then Connect (top of the project) → **Session pooler** → copy the URI and put the password in place of
+   `[YOUR-PASSWORD]`. That URI is `DATABASE_URL` everywhere below.
+2. **GitHub:** this repo → Settings → Secrets and variables → Actions → New repository secret: `DATABASE_URL`. Then
+   Actions → **Set up database** → Run workflow. A green run means the tables, the league and your preferences exist.
+3. **Vercel:** §3 below. Note the site's address (`https://<name>.vercel.app`).
+4. **Trigger.dev:** §2.1-2.2 below, with `APPROVAL_BASE_URL` = the Vercel address and the same `APPROVAL_SECRET` as
+   on Vercel. Then add two more GitHub repo secrets, `TRIGGER_PROJECT_REF` (`proj_...`) and `TRIGGER_ACCESS_TOKEN`
+   (Trigger.dev → your profile → Personal Access Tokens → create), and run Actions → **Deploy jobs**.
+5. **ntfy:** §4 on the phone.
+
+Sign in on each device once; the sign-in lasts 90 days. On a phone, Share → Add to Home Screen gives it an app icon.
+What still needs the PC until the cloud browser is built (`docs/DASHBOARD.md` step 7): reading Yahoo
+(`read --week N`) and carrying out the moves you approve (`run`). The first plan needs one read (until then the
+pages say "No plan recorded yet"). After that, plans, alerts, approvals and every page work with the PC off, on the
+rosters as of the last read.
+
 ## 1. Supabase (database)
 1. Create a project (free plan). Copy the **connection string** (Settings → Database → URI, "session" mode).
-2. Locally, once: `DATABASE_URL='<uri>' pnpm db:seed` — applies the migrations, creates the HypeSeason league row and writes
+2. Once: GitHub → Actions → **Set up database** → Run workflow (repo secret `DATABASE_URL`), or on a PC
+   `DATABASE_URL='<uri>' pnpm db:seed`. Either applies the migrations, creates the HypeSeason league row and writes
    the owner preferences from `leagues/leagues.json` (protected players, hidden pickup positions, trade notes). Re-run it
    after editing those; the automation ladder is left as it is.
 3. Import the latest rosters: `DATABASE_URL='<uri>' pnpm roster:import --file <scrape.txt>` (all 12 teams, from the
@@ -20,7 +42,9 @@ Secrets go into each platform's encrypted environment settings, never into chat,
    - `NTFY_TOPIC` — a long random topic name (`openssl rand -hex 16`), the same one you subscribe to on your phone
    - `SLACK_BOT_TOKEN`, `SLACK_CHANNEL` — optional, from step 5
    - `SEASON=2026`, `TZ_LOCAL=America/Los_Angeles`
-3. Deploy: `cd apps/worker && TRIGGER_PROJECT_REF=proj_... pnpm deploy` (log in with `pnpm exec trigger login` first).
+3. Deploy: GitHub → Actions → **Deploy jobs** → Run workflow (repo secrets `TRIGGER_ACCESS_TOKEN` and
+   `TRIGGER_PROJECT_REF`), or on a PC `cd apps/worker && TRIGGER_PROJECT_REF=proj_... pnpm run deploy` (log in with
+   `pnpm exec trigger login` first). Plain `pnpm deploy` is pnpm's own command and fails.
 4. The deploy bundles the repo files the jobs read (`leagues/**/*.json`, `fixtures/models/*.json`, the player
    crosswalk) through `additionalFiles` in `apps/worker/trigger.config.ts`; the build log lists each copy. At run time
    the jobs find them from the working directory (`/app` in the container, the repo root locally); set `FA_ROOT` only

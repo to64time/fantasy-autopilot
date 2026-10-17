@@ -1,0 +1,28 @@
+name: Set up database
+
+# Run by hand (Actions → Set up database → Run workflow), so no PC is needed: applies the migrations and writes the
+# league rows, preferences and automation ladder from leagues/leagues.json, the same as `pnpm db:seed` (docs/SETUP.md §1).
+# Needs the repository secret DATABASE_URL (the Supabase session-pooler URI). Safe to re-run after editing leagues.json.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - name: Check the secret
+        run: test -n "$DATABASE_URL" || { echo "::error::Add the repository secret DATABASE_URL first (Settings → Secrets and variables → Actions)."; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:seed
