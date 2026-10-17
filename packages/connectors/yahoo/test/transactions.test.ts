@@ -190,6 +190,18 @@ describe("addDrop", () => {
     });
     expect(await addDrop(browser, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id, pendingClaimDrops: committed })).toMatchObject({ outcome: "confirmed", posted: true });
   });
+  it("goes through signed-in pages that carry Yahoo's top bar (its login.yahoo.com links, as on Kyle's real Week 5 page)", async () => {
+    // The links in the real page's #ybar: sign in, account, sign out. A signed-in confirmation page has no roster
+    // tables, so the loose team-page test read it as a sign-in and failed every pickup before posting.
+    const topBar = `<div id="ybar"><a href="https://login.yahoo.com/?.crumb=&amp;as=1&amp;login=&amp;src=sports&amp;.done=">Sign in</a><a href="https://login.yahoo.com/myaccount/overview/?src=sports">Account</a><a href="https://login.yahoo.com/account/logout?logout_all=1&amp;src=sports">Sign out</a></div>`;
+    const withBar = (html: string) => html.replace("<body>", `<body>${topBar}`);
+    const p = pages([faRow(fa)]);
+    const browser = new RecordedBrowser({ ...p, [listUrl("WR")]: withBar(p[listUrl("WR")]!), [confirmUrl]: withBar(p[confirmUrl]!) }, (_u, _b, pg) => {
+      pg.set(teamUrl, renderTeamPage(afterAddDrop(team6, fa, benchRow.yahooId), index));
+    });
+    expect(await addDrop(browser, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "confirmed", posted: true });
+    expect(browser.posts).toHaveLength(1);
+  });
   it("stops at a login page on the players list or the confirmation page", async () => {
     const login = renderTeamPage([], index, { login: true });
     const onList = new RecordedBrowser({ ...pages([faRow(fa)]), [listUrl("WR")]: login });

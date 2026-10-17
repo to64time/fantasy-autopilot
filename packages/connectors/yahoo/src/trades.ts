@@ -15,7 +15,7 @@ import type { PlayerIndex } from "@fa/players";
 import { defenseTeam } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import type { YahooBrowser } from "./browser";
-import { LoginRequiredError, looksLikeLogin } from "./browser";
+import { LoginRequiredError, isSignInPage } from "./browser";
 import { rowKeyFor } from "./lineup";
 import { fetchTeamPage, rosterFromTeamPage } from "./roster";
 import { parseTeamPage, type YahooRosterRow } from "./team-page";
@@ -168,7 +168,7 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
   } catch (e) {
     return fail(reviewUrl, false, `could not open the review page: ${(e as Error).message}`);
   }
-  if (looksLikeLogin(review)) return fail(reviewUrl, false, new LoginRequiredError(reviewUrl).message);
+  if (isSignInPage(review)) return fail(reviewUrl, false, new LoginRequiredError(reviewUrl).message);
   if (review.status >= 400 || !review.html) return fail(reviewUrl, false, `Yahoo returned ${review.status} for the review page`);
   const form = parseTradeReviewPage(review.html, { leagueId: input.ref.leagueId, myTeam: input.ref.team });
   if (!form) return fail(reviewUrl, false, "no trade form with accept / reject buttons on the review page (capture it so the parser can be checked)");
@@ -258,7 +258,7 @@ export async function proposeTrade(browser: YahooBrowser, input: ProposeInput): 
   } catch (e) {
     return fail(formUrl, false, `could not open the propose page: ${(e as Error).message}`);
   }
-  if (looksLikeLogin(proposePage)) return fail(formUrl, false, new LoginRequiredError(formUrl).message);
+  if (isSignInPage(proposePage)) return fail(formUrl, false, new LoginRequiredError(formUrl).message);
   if (proposePage.status >= 400 || !proposePage.html) return fail(formUrl, false, `Yahoo returned ${proposePage.status} for the propose page`);
   const form = parseProposeForm(proposePage.html);
   if (!form) return fail(formUrl, false, "no propose form on the page (capture it so the parser can be checked)");

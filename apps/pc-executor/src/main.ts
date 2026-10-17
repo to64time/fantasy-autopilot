@@ -170,7 +170,13 @@ try {
     await once({ loop: every > 0 });
     while (every > 0) {
       await new Promise((r) => setTimeout(r, every * 1000));
-      await once({ loop: true });
+      // In the loop a pass that throws (the database or the network gone for a moment) is logged and tried again on the
+      // next interval: the game-day loop must not end on one bad pass. A one-shot command still fails loudly.
+      try {
+        await once({ loop: true });
+      } catch (e) {
+        console.error(`${new Date().toISOString()} the pass failed, trying again in ${every} s: ${(e as Error).message}`);
+      }
     }
   } else {
     throw new Error(`unknown command ${command}; use login, read or run`);

@@ -24,6 +24,16 @@ export class LoginRequiredError extends Error {
   }
 }
 
+/**
+ * Yahoo's sign-in page for sure: the browser landed on login.yahoo.com, or the page carries the username/password form.
+ * Used on every page that is not a team page: a signed-in Yahoo page carries login.yahoo.com links in its top bar (Kyle's
+ * real Week 5 page has five), so the looser test below would read a real players list or confirmation page as a sign-in.
+ */
+export function isSignInPage(page: FetchedPage): boolean {
+  return /login\.yahoo\.com/i.test(page.finalUrl) || /name="(username|passwd)"/i.test(page.html);
+}
+
+/** A loose test for team pages only (no roster tables and a login link anywhere): never use it on other Yahoo pages. */
 export function looksLikeLogin(page: FetchedPage): boolean {
   return /login\.yahoo\.com/i.test(page.finalUrl) || (!/statTable/.test(page.html) && /login\.yahoo\.com|name="(username|passwd)"/i.test(page.html));
 }
