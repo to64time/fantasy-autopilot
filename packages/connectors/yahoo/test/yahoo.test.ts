@@ -4,7 +4,7 @@ import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-man
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import {
-  RecordedBrowser, buildLineupBody, isLoginPage, looksLikeLogin, parseRosterForm, parseTeamPage, rosterFromTeamPage, setLineup, teamPageUrl,
+  RecordedBrowser, buildLineupBody, isLoginPage, isSignInPage, looksLikeLogin, parseRosterForm, parseTeamPage, rosterFromTeamPage, setLineup, teamPageUrl,
 } from "../src/index";
 import { renderTeamPage } from "./synthetic";
 
@@ -57,6 +57,12 @@ describe("parseTeamPage on the synthetic HypeSeason Week 5 page", () => {
     expect(parseTeamPage(login)).toMatchObject({ loginRequired: true, rows: [] });
     expect(isLoginPage(html)).toBe(false);
     expect(looksLikeLogin({ html: "", finalUrl: "https://login.yahoo.com/?done=x", status: 200, fetchedAt: new Date() })).toBe(true);
+    // A signed-in page with Yahoo's top bar (login.yahoo.com links) and no roster tables is not a sign-in page.
+    const topBar = { html: '<div id="ybar"><a href="https://login.yahoo.com/account/logout">Sign out</a></div><form><input name="apid"></form>', finalUrl: "https://football.fantasysports.yahoo.com/f1/751011/6/addplayer", status: 200, fetchedAt: new Date() };
+    expect(looksLikeLogin(topBar)).toBe(true);
+    expect(isSignInPage(topBar)).toBe(false);
+    expect(isSignInPage({ ...topBar, html: '<form><input name="username"></form>' })).toBe(true);
+    expect(isSignInPage({ ...topBar, finalUrl: "https://login.yahoo.com/?done=x" })).toBe(true);
   });
 });
 
