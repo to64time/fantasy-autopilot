@@ -100,16 +100,28 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
      - PC: `login` clears login-challenge itself, with no session key needed.
      - Docs: the runbook wrongly said an exception pauses only its own move; the migration step on the PC-only
        path; the cloud cost per month.
-  5. A third, focused round on `f6d8365` is below.
+  5. A third, focused round on `f6d8365` was started, then stopped unfinished when Kyle asked for a pausing spot.
+     **Re-run it before merging.** It had two finders, each finding then checked by two refuters.
+     - Code and Sunday-safety lens: every caller of `fetchTeamPage` and its new errors; that real and synthetic team
+       pages contain `statTable`; the PC close listener (an old context's close must not reset a new one); a window
+       closed mid-POST; `resolveAfterLogin` without DATABASE_URL; the before/after re-check; `cloudPages` against any
+       connector that expects a status >= 400 back instead of a throw; the "posted" push.
+     - Docs and tests lens: RUNBOOK, SETUP §7-8 and YAHOO-CONNECTOR against the code. Would any new test still pass
+       with its fix reverted?
 - 500 tests pass, 6 skipped; typecheck, web typecheck and the rehearsal are clean.
 - **Not verified from here:**
   - the Trigger.dev deploy with `playwright-core` external;
   - Browserless's real behaviour (CDP, `storageState`, the session cap);
   - whether Yahoo accepts Kyle's session from Browserless's address. SETUP §8.6 has the probe and what each answer
     means.
+- **Paused here (Oct 17, Kyle: "find a good pausing spot").**
+  - Everything is pushed on `claude/charming-allen-3s7ql3`. **Main has only PR #9**, so Sunday's PC run from main is
+    exactly what was planned: `read --week 6`, approve the 08:30 alert, `run`, then the loop.
+  - The cloud browser and the PC executor changes are on the branch only, not merged.
 - Next:
-  - Kyle's call: when to merge this branch. Merging before his first seed means one setup covers the new tables. Its
-    PC changes are rehearsed but are new code for Sunday.
+  - Re-run the third review round (item 5 above) and fix what holds.
+  - Then Kyle's call on merging. Recommended after Sunday's first live save, so that save runs on the code already
+    rehearsed. Then run Actions → Set up database (migration 0002) before the PC executor's next start.
   - Then SETUP §8: the Browserless token, the session key, `export-session`, the probe, then `YAHOO_CLOUD=read`, then
     `run`.
   - The rest is unchanged from 2s.
