@@ -4,7 +4,37 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 2s — Thursday Oct 15, 2026 (late) — runbook refresh, settings-page checks, go-live week check
+## Session 2s — Oct 15-17, 2026 — go-live fixes (PR #7 merged), dashboard decisions and mockup
+**State at the end (Oct 17):**
+- Main is `6e600c8`: PR #7, merged by Claude on Kyle's "watch it and merge when green". CI was green, 466 tests pass,
+  6 skipped.
+- Nothing is deployed yet. Kyle's PC steps are next.
+- Last commit in PR #7 (`da564f0`), from the claim-fix review:
+  - the executor refuses to drop a player a claim it placed is still waiting to drop (`pendingClaimDrops`);
+  - the waiver alert text says only rest-of-season pickups become claims.
+
+**Next (Kyle, on his PC):**
+- **How to start:** install Node ≥22 and Git if missing (`winget install OpenJS.NodeJS.LTS`, `winget install Git.Git`),
+  then run `corepack enable` (admin), and install Claude Code. Clone this repo next to `atmfl` and run
+  `claude remote-control` in it. He then drives that session from the website and says "Do the Thursday/Friday steps
+  in docs/RUNBOOK-WEEK7.md with me, step by step."
+- **Order:**
+  1. SETUP §1-4 (Supabase, Trigger.dev, Vercel, ntfy). **Trigger.dev deployed before Sun Oct 18 04:00 PT.**
+  2. Seed, then executor `login`.
+  3. `read --week 6 --market-psv <psv>`.
+  4. The three page captures with `--week 6`. If they don't pass by Saturday night, use the observe fallback.
+  5. ATMFL's scans to report-only.
+  6. Sunday about 07:30 `read --week 6`, approve the 08:30 alert, `run` once with the window visible, then the loop.
+  7. Tuesday 18:00 is the first Week 7 run (waiver claims).
+- **Kyle, any time:** the four settings-page answers (waiver time, tiebreaker, reseeding, lock), and marks on the
+  dashboard mockup.
+
+**Next (cloud sessions):**
+- Fix whatever the page captures reveal.
+- Dashboard phase 2 (foundation) once Kyle has marked up the mockup.
+- After NFL Week 7 is graded (Tue Oct 27): the later-week rank switch-on (dry run on the Oct 30 page) and the
+  approval-level question.
+
 - A cloud session on branch `claude/modest-fermi-7f4nxv`, started from main `0bb1223`. Kyle opened with session 2r's
   summary. The Week 7 steps need his PC, so this session only did cloud-side cleanup:
   - Cherry-picked 2r's handoff commit `c415614` (PR #6 merged), which had stayed on `claude/wonderful-volta-miyuue`.
@@ -98,7 +128,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - the expiry text and the Monday-move note are corrected.
 
   SETUP.md (`read --week <N>`, mode) and the plan-and-alert header were fixed with it.
-- No code changed. Tests were not re-run (only docs changed; main's CI is green).
+- Code changed: the site sign-in, the waiver-claim fixes and the post-save re-import, all below. Tests are in each package.
 
 ---
 
