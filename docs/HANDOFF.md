@@ -59,9 +59,10 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     - nothing said to leave the executor's window open: on main a closed window makes every later move fail, with
       nothing posted, until the loop restarts.
 
-    The docs-only fix is committed locally on `claude/sunday-runbook-notes` (`9b63c54`, from main `9edc233`). It is
-    **not pushed**: it waits on Kyle's OK. It lives only in this container, so a new session rewrites it from the three
-    points above.
+    Kyle (Oct 17): "Yes, PR to main". The docs-only fix is
+    [to64time/fantasy-autopilot#11](https://github.com/to64time/fantasy-autopilot/pull/11), branch
+    `claude/sunday-runbook-notes`. This branch already handles the window and the sign-in in code: when it merges,
+    keep its version of those RUNBOOK and SETUP lines.
 - **Verification:**
   - Mutation checks:
     - round five's seven fixes: 7 of 7 caught;
@@ -69,7 +70,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - Full suite: 561 pass, 6 skipped. Typecheck is clean.
   - Once, under the load of a parallel mutation run, a full run had one unidentified failure. It did not reproduce
     in two or three runs at once.
-- Next: unchanged from 2u above, plus Kyle's call on pushing the main docs fix before Sunday.
+- Next: merge #11 before Sunday 4:00 AM PT (docs only); the rest is unchanged from 2u above.
 
 ---
 
