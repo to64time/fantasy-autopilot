@@ -22,8 +22,8 @@ Estimated time: 60-90 minutes of Kyle's attention in total, spread over the week
 2. `pnpm install`, then `DATABASE_URL=... pnpm db:seed` (or GitHub → Actions → Set up database). The seed writes the automation ladder from
    `leagues/leagues.json` → `automation` (`set_lineup`, `add`, `drop`, `add_drop`, `waiver_claim` = `recommend`) and
    the preferences (Caleb Williams protected, no QB pickups, declined trades). Check the printed "automation ladder"
-   line. Re-run it (or the Action) whenever you pull code that adds a migration: the executor stops with "the database
-   is missing the executor tables" until the newest one is applied.
+   line. Re-run it (or the Action) whenever you pull code that adds a migration. The executor checks for the executor
+   tables (migration 0002) and stops with "the database is missing the executor tables" until they exist.
 3. **Executor login**: `pnpm --filter @fa/pc-executor start login`. A window opens on the league page; sign in to
    Yahoo once. If a CAPTCHA or 2FA appears, do it yourself in that window; the code never tries.
 4. **First import**: `pnpm --filter @fa/pc-executor start read --week 6 --market-psv <ATMFL psv file>`.
@@ -83,6 +83,11 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
    left open (or Task Scheduler).
    - It runs approved moves every 5 minutes and re-imports the plan's week every 6 hours.
    - It stops touching Yahoo as soon as an exception is open or the league is paused.
+   - Only one executor command can open the browser profile. Stop the loop with Ctrl+C before running `read`, `run`,
+     `login` or `export-session`, then start it again. A command started while the loop runs stops before any move and
+     leaves your approvals as they are.
+   - A move whose page Yahoo would not show (an error or rate-limit page) prints `held`: nothing was saved, it stays
+     approved, and the next pass tries it again.
    - The later late-scratch checks (90 minutes before each kickoff with your players) arrive as ntfy alerts with
      Approve / Reject.
 
@@ -103,7 +108,10 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
     - a this-week K/DEF swap whose player is on waivers is refused without posting (Activity: failed, "not filed as a
       claim"). Make it by hand if you still want it;
     - a suggested player another team already took is refused ("owned by …");
-    - a claim that would drop Caleb Williams is refused whatever the alert says.
+    - a claim that would drop Caleb Williams is refused whatever the alert says;
+    - a claim Yahoo took but the re-read could not confirm reads `failed` with an `unverified-write` exception, and the
+      claims after it wait (that exception stops every move). Check Yahoo's pending claims and resolve the exception on
+      the site before Yahoo runs waivers overnight; the loop then files the rest.
 13. The waiver run records the Week 7 lineup without alerting it. Thursday Oct 22's late-scratch check (NE@CHI, Caleb
     Williams) alerts only if it finds a new move. Check Thursday's lineup on Yahoo yourself before 5:15 PM PT that day.
 
@@ -119,7 +127,8 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
 - **Exceptions** on the site (`login-challenge`, `unverified-write`, `ladder`, `protected-player`, parse errors): any
   open exception stops every move and the plan alerts until it is resolved (a guardrail raised for one move only skips
   that move in the pass that raised it). Resolve them promptly from the site, or bring them to a session. After a
-  sign-in prompt, `login` on the PC clears the `login-challenge` itself.
+  sign-in prompt: Ctrl+C the loop, run `login` and sign in (it clears the `login-challenge` itself), then start the loop
+  again.
 - **Approval links** expire 6 hours after the alert. An expired tap does nothing, and the move stays
   `awaiting_approval` (`alerted` for a by-hand move). The Sunday 8:30 plan re-alerts it if it is still wanted. A
   late-scratch check re-alerts only when it finds a new move.

@@ -13,7 +13,11 @@
  *                                                        (default 6) or from another week (item E: Yahoo's projection
  *                                                        scored beside ours needs a fresh number before every kickoff)
  *   pnpm --filter @fa/pc-executor start export-session   seal this profile's Yahoo session for the cloud browser
- *                                                        (needs YAHOO_SESSION_KEY; stop a running loop first)
+ *                                                        (needs YAHOO_SESSION_KEY)
+ *
+ * One command at a time: the profile can only be open in one process, so stop a running loop (Ctrl+C) before `login`,
+ * `read`, `run` or `export-session`. A second command meets the open profile, stops before any move and leaves the
+ * approved moves as they are.
  *
  * Environment: DATABASE_URL (Supabase), YAHOO_PROFILE_DIR (default ./.yahoo-profile, gitignored),
  * SEASON (2026), optional CHROME_PATH, HEADLESS=1, YAHOO_SESSION_KEY (export-session). No Yahoo password anywhere.
@@ -23,8 +27,8 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { and, eq, sql } from "drizzle-orm";
-import { currentLease, exceptions, leagues, openPostgres, releaseLease, resolveException, saveExportedSession } from "@fa/db";
+import { eq, sql } from "drizzle-orm";
+import { currentLease, leagues, openPostgres, ownStoppedLease, releaseLease, resolveOpenExceptions, saveExportedSession } from "@fa/db";
 import { type PassContext, leagueUrl, parseMarketPsv, readPass, resolveMarket, runPass, sealSession, teamPageUrl, yahooCookieCount } from "@fa/connector-yahoo";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
@@ -91,14 +95,15 @@ type Db = Awaited<ReturnType<typeof requireDb>>["db"];
  */
 async function releaseOwnStoppedLease(db: Db): Promise<void> {
   const lease = await currentLease(db, leagueCfg!.id);
-  const m = lease?.holder.match(/^pc:(.+):(\d+)$/);
-  if (!lease || !m || m[1] !== hostname() || Number(m[2]) === process.pid) return;
-  try {
-    process.kill(Number(m[2]), 0);
-    return; // still running
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ESRCH") return;
-  }
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code !== "ESRCH";
+    }
+  };
+  if (!lease || !ownStoppedLease(lease, { host: hostname(), pid: process.pid }, alive)) return;
   await releaseLease(db, leagueCfg!.id, lease.holder);
   console.log(`released the lease left by a stopped run on this PC (${lease.holder})`);
 }
@@ -118,10 +123,12 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
       const week = Number(values.week);
       // Yahoo's market (preseason / current ranks) from the psv ATMFL's browser script writes; the HTML parser waits for a capture.
       const market = values["market-psv"] ? resolveMarket(parseMarketPsv(readFileSync(values["market-psv"], "utf8")), index, { season, week, fetchedAt: new Date(), source: "atmfl-psv" }) : undefined;
-      await readPass(ctx, week, market);
+      const r = await readPass(ctx, week, market);
+      if (r.outcome !== "done" && !opts.loop) process.exitCode = 1;
     } else {
       // In the loop a bad Yahoo page (maintenance, rate limit) must not stop the moves: runPass logs a failed re-import and goes on.
-      await runPass(ctx, { week: values.week ? Number(values.week) : undefined, reimportHours: opts.loop ? Number(values["reimport-hours"]) : undefined });
+      const r = await runPass(ctx, { week: values.week ? Number(values.week) : undefined, reimportHours: opts.loop ? Number(values["reimport-hours"]) : undefined });
+      if (r.outcome !== "done" && !opts.loop) process.exitCode = 1;
     }
   } finally {
     await close();
@@ -133,9 +140,8 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
  * moves they held run on the next pass.
  */
 async function resolveSignInExceptions(db: Db, resolution: string): Promise<void> {
-  const open = await db.select().from(exceptions).where(and(eq(exceptions.leagueId, leagueCfg!.id), eq(exceptions.kind, "login-challenge"), eq(exceptions.status, "open")));
-  for (const e of open) await resolveException(db, e.id, resolution);
-  if (open.length) console.log(`Resolved ${open.length} sign-in exception(s); waiting moves run on the next pass.`);
+  const n = await resolveOpenExceptions(db, leagueCfg!.id, "login-challenge", resolution);
+  if (n) console.log(`Resolved ${n} sign-in exception(s); waiting moves run on the next pass.`);
 }
 
 /** `login`: the same, opening the database itself, and saying so if it cannot. */
@@ -148,7 +154,7 @@ async function resolveAfterLogin(): Promise<void> {
       await close();
     }
   } catch (e) {
-    console.error(`Could not clear the sign-in exception (${(e as Error).message}); resolve it on the site's Exceptions page.`);
+    console.error(`Could not check for a sign-in exception (${(e as Error).message}); if one is open, resolve it on the site's Exceptions page.`);
   }
 }
 

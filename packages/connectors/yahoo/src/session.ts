@@ -52,7 +52,29 @@ export function yahooCookieCount(state: SessionState): number {
   return state.cookies.filter((c) => isYahoo(c.domain)).length;
 }
 
-/** Only Yahoo's cookies and storage: nothing else the PC's browser profile holds leaves it. */
+/** Yahoo Mail's own hosts: Kyle's main email; nothing of them leaves the PC. */
+const isMail = (host: string) => /(^|\.)mail\.yahoo\.com$/i.test(host.replace(/^\./, ""));
+/** The hosts whose page storage the fantasy pages and the sign-in can use. */
+const isFantasyStorage = (host: string) => /(^|\.)(fantasysports|sports|login|www|guce)\.yahoo\.com$/i.test(host);
+
+/**
+ * Only what the fantasy pages need: Yahoo's cookies (those for all of .yahoo.com carry the sign-in) except Mail's own,
+ * and page storage of the fantasy, sports and sign-in hosts only. Nothing else the PC's browser profile holds leaves it.
+ */
 export function yahooOnly(state: SessionState): SessionState {
-  return { cookies: state.cookies.filter((c) => isYahoo(c.domain)), origins: state.origins.filter((o) => isYahoo(new URL(o.origin).hostname)) };
+  return {
+    cookies: state.cookies.filter((c) => isYahoo(c.domain) && !isMail(c.domain)),
+    origins: state.origins.filter((o) => isFantasyStorage(new URL(o.origin).hostname)),
+  };
+}
+
+/** Yahoo's sign-in cookies: a jar that held them before a pass and not after was signed out during it. */
+const SIGN_IN_COOKIES = ["T", "Y"];
+
+/** True when `after` lost a Yahoo sign-in cookie `before` had: such a jar is never sealed over the stored session. */
+export function lostSignInCookies(before: SessionState, after: SessionState): boolean {
+  const names = (s: SessionState) => new Set(s.cookies.filter((c) => isYahoo(c.domain)).map((c) => c.name));
+  const had = names(before);
+  const has = names(after);
+  return SIGN_IN_COOKIES.some((n) => had.has(n) && !has.has(n));
 }

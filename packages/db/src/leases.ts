@@ -66,6 +66,17 @@ export async function releaseLease(db: Db, leagueId: string, holder: string): Pr
   await db.update(executorLeases).set({ expiresAt: new Date(0) }).where(and(eq(executorLeases.leagueId, leagueId), eq(executorLeases.holder, holder)));
 }
 
+/**
+ * Whether `lease` is one an earlier run of this PC executor left behind when it was stopped mid-pass (Ctrl+C, a closed
+ * window): a "pc:<host>:<pid>" holder on this host, still unexpired, from another pid that is no longer running. A
+ * released or expired lease, another machine's, the cloud's, or a live process's is never one.
+ */
+export function ownStoppedLease(lease: { holder: string; expiresAt: Date } | undefined, me: { host: string; pid: number }, isAlive: (pid: number) => boolean, now = new Date()): boolean {
+  const m = lease?.holder.match(/^pc:(.+):(\d+)$/);
+  if (!lease || !m || lease.expiresAt.getTime() <= now.getTime()) return false;
+  return m[1] === me.host && Number(m[2]) !== me.pid && !isAlive(Number(m[2]));
+}
+
 /** The league's lease row, if any. */
 export async function currentLease(db: Db, leagueId: string): Promise<{ holder: string; expiresAt: Date } | undefined> {
   const [row] = await db.select().from(executorLeases).where(eq(executorLeases.leagueId, leagueId));

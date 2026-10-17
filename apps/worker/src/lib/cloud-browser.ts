@@ -5,20 +5,32 @@
  * the job opens it, presents his PC's user agent, and seals the refreshed cookies back after each pass.
  *
  * Browserless's free plan caps a connection at 60 s, so `CloudSession` reconnects before a page load once a connection
- * is CONNECTION_BUDGET_MS old (or dropped), carrying the cookies over, and opens a fresh one before each move. A form save
- * always runs on the tab its form page is on and never triggers a reconnect. A connection that cannot be opened is a
- * ProviderUnavailableError: the pass stops with every approved move still queued.
+ * is CONNECTION_BUDGET_MS old (MOVE_BUDGET_MS inside a move) or dropped, carrying the cookies over, and opens a fresh one
+ * before each move. A form save always runs on the tab its form page is on and never triggers a reconnect; on a dropped
+ * connection it is refused unsent (NotPostedError). A connection that cannot be opened is a ProviderUnavailableError: the
+ * pass stops with every approved move still queued.
  */
-import { type BrowserTab, ProviderUnavailableError, type SessionState, yahooOnly } from "@fa/connector-yahoo";
+import { type BrowserTab, NotPostedError, ProviderUnavailableError, type SessionState, yahooOnly } from "@fa/connector-yahoo";
 
-/**
- * Reconnect before a page load once the connection is this old (timed from before the connect). A typical connection
- * then lasts under 30 s, one Browserless unit; the worst case (a load started at 20 s plus the polite wait and
- * PAGE_TIMEOUT_MS) ends by about 37 s, well inside the free plan's 60 s cap, with room for a save on the same tab.
- */
-export const CONNECTION_BUDGET_MS = 20_000;
+/** Browserless's free plan closes a connection after this long. */
+export const PROVIDER_CAP_MS = 60_000;
 /** Playwright's timeout for a page load on the cloud tab (its default is 30 s). */
 export const PAGE_TIMEOUT_MS = 15_000;
+/** The longest wait between page loads (TabYahooBrowser's polite delay). */
+export const POLITE_MS = 1_500;
+/** What a save is guaranteed on the connection its form page loaded on (Yahoo usually answers in 1-5 s). */
+export const SAVE_ROOM_MS = 30_000;
+/**
+ * Reconnect before a page load once the connection is this old (timed from before the connect). A typical read then
+ * lasts under 30 s per connection, one Browserless unit; the worst case (a load started at 20 s plus the polite wait and
+ * PAGE_TIMEOUT_MS) ends by about 37 s, inside the 60 s cap.
+ */
+export const CONNECTION_BUDGET_MS = 20_000;
+/**
+ * The same inside a move (after `fresh()`), where a save may follow the load on the same connection: a load started
+ * at this age plus the polite wait and PAGE_TIMEOUT_MS still leaves SAVE_ROOM_MS before the cap.
+ */
+export const MOVE_BUDGET_MS = PROVIDER_CAP_MS - SAVE_ROOM_MS - PAGE_TIMEOUT_MS - POLITE_MS;
 /** Before a move, a connection younger than this is kept; an older one is replaced, so the move starts with a full budget. */
 export const FRESH_FOR_MOVE_MS = 5_000;
 
@@ -37,6 +49,8 @@ export class CloudSession {
   private context?: RemoteContext;
   private page?: BrowserTab;
   private openedAt = 0;
+  /** Set by `fresh()`: from the first move on, loads use the tighter MOVE_BUDGET_MS. */
+  private inMove = false;
   /** Connections opened so far (each is billed by Browserless in 30-second units). */
   connections = 0;
 
@@ -55,15 +69,20 @@ export class CloudSession {
    */
   async tab(purpose: "get" | "post"): Promise<BrowserTab> {
     if (purpose === "post") {
-      if (!this.page) throw new Error("no Yahoo page is open to save from");
+      // Refused unsent, so the move stays approved: a save on a fresh tab would go out without Yahoo's cookies, and one on
+      // a dropped connection never leaves.
+      if (!this.page) throw new NotPostedError("no Yahoo page is open to save from; nothing was sent");
+      if (this.browser?.isConnected?.() === false) throw new NotPostedError("the Browserless connection dropped before the save; nothing was sent");
       return this.page;
     }
-    if (!this.page || this.clock() - this.openedAt > this.budgetMs || this.browser?.isConnected?.() === false) await this.reopen();
+    const budget = this.inMove ? Math.min(this.budgetMs, MOVE_BUDGET_MS) : this.budgetMs;
+    if (!this.page || this.clock() - this.openedAt > budget || this.browser?.isConnected?.() === false) await this.reopen();
     return this.page!;
   }
 
   /** Before a move: a connection with its whole budget ahead, so the move's reads and save never straddle a reconnect. */
   async fresh(): Promise<void> {
+    this.inMove = true;
     if (!this.page || this.clock() - this.openedAt > FRESH_FOR_MOVE_MS || this.browser?.isConnected?.() === false) await this.reopen();
   }
 

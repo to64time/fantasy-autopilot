@@ -88,7 +88,10 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
    - Why Browserless: Trigger.dev's terms forbid browsing third-party sites from its servers without a proxy
      ("prohibited and will result in account suspension"), and GitHub's terms forbid it on hosted runners. Kyle
      chose Browserless's free plan (Oct 17) over his PC only, an Oracle free server or a spare device at home.
-   - CAPTCHA, 2FA or a sign-in page → stop, mark the session, push to Kyle; nothing runs until he exports again.
+   - CAPTCHA, 2FA or a sign-in page → stop, mark the session, push to Kyle; no cloud pass runs until he exports
+     again. His PC executor and the alerts keep running.
+   - To build with the dashboard: show the cloud's state (the session's last check and when, the export's age) on the
+     System page. Today the one push per change is Kyle's only sign of it.
    - His PC stays the fallback; the executor lease keeps the two from acting at once.
    - Still to learn on the first probe: whether Yahoo accepts the session from Browserless's address, and how long
      it lasts there.

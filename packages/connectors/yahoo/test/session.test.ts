@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type SessionState, openSession, sealSession, yahooCookieCount, yahooOnly } from "../src/index";
+import { type SessionState, lostSignInCookies, openSession, sealSession, yahooCookieCount, yahooOnly } from "../src/index";
 
 const key = "k".repeat(16) + "0123456789abcdef";
 const state: SessionState = {
@@ -15,7 +15,9 @@ describe("sealed browser session", () => {
   it("round-trips with the key, and the sealed text shows none of the cookie values", () => {
     const sealed = sealSession(state, key);
     expect(sealed.startsWith("v1.")).toBe(true);
-    expect(sealed).not.toMatch(/abc|xyz|yahoo/);
+    // The values must not survive in the bytes (the base64 text itself is random and can spell anything).
+    const bytes = Buffer.from(sealed.slice(3), "base64").toString("latin1");
+    for (const plain of ["z=abc", "d=xyz", "yahoo.com", '"cookies"']) expect(bytes).not.toContain(plain);
     expect(openSession(sealed, key)).toEqual(state);
     expect(sealSession(state, key)).not.toBe(sealed);
   });
@@ -37,5 +39,21 @@ describe("sealed browser session", () => {
     const only = yahooOnly(mixed);
     expect(only.cookies.map((c) => c.domain)).toEqual([".yahoo.com", ".football.fantasysports.yahoo.com"]);
     expect(only.origins.map((o) => o.origin)).toEqual(["https://football.fantasysports.yahoo.com"]);
+  });
+  it("keeps nothing of Yahoo Mail (Kyle's main email), only the fantasy, sports and sign-in hosts' storage", () => {
+    const withMail: SessionState = {
+      cookies: [...state.cookies, { ...state.cookies[0]!, name: "mailpref", domain: "mail.yahoo.com" }, { ...state.cookies[0]!, name: "m", domain: ".mail.yahoo.com" }],
+      origins: ["https://mail.yahoo.com", "https://login.yahoo.com", "https://www.yahoo.com", "https://news.yahoo.com", "https://basketball.fantasysports.yahoo.com"].map((origin) => ({ origin, localStorage: [{ name: "x", value: "1" }] })),
+    };
+    const only = yahooOnly(withMail);
+    expect(only.cookies.map((c) => c.name)).toEqual(["T", "A1"]);
+    expect(only.origins.map((o) => o.origin)).toEqual(["https://login.yahoo.com", "https://www.yahoo.com", "https://basketball.fantasysports.yahoo.com"]);
+  });
+  it("tells when a pass signed the jar out: a sign-in cookie it had is gone", () => {
+    const signedOut: SessionState = { ...state, cookies: state.cookies.filter((c) => c.name !== "T") };
+    expect(lostSignInCookies(state, signedOut)).toBe(true);
+    expect(lostSignInCookies(state, state)).toBe(false);
+    expect(lostSignInCookies(signedOut, signedOut)).toBe(false); // nothing to lose
+    expect(lostSignInCookies(state, { ...state, cookies: [...state.cookies.filter((c) => c.name !== "T"), { ...state.cookies[0]!, domain: "example.com" }] })).toBe(true);
   });
 });

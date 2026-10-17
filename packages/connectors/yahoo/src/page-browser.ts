@@ -4,7 +4,7 @@
  * inside the page, so Yahoo sees an ordinary browser request. The tab is typed structurally (the few Playwright `Page`
  * methods used), so this package needs no browser dependency.
  */
-import type { FetchedPage, YahooBrowser } from "./browser";
+import { type FetchedPage, NotPostedError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser } from "./browser";
 
 type PostResult = { status: number; url: string; html: string };
 
@@ -18,31 +18,57 @@ export interface BrowserTab {
   setDefaultTimeout?(ms: number): void;
 }
 
+/**
+ * A save more than this long after the tab's last page load or save is refused unsent: in between, the computer slept
+ * or the pass stalled, so the form and the executor lease may both be stale. A pass normally saves within seconds.
+ */
+export const STALE_FORM_MS = 60_000;
+
 export class TabYahooBrowser implements YahooBrowser {
   private lastLoad = 0;
+  private lastDone = 0;
   /**
    * `tab` opens the browser on first use. It is told what the tab is for: a page load may get a new connection (the
-   * cloud browser reconnects inside its provider's session cap), a form save always gets the tab the form page is on.
-   * `politeDelayMs` spaces page loads so the connector never hammers Yahoo.
+   * cloud browser reconnects inside its provider's session cap), a form save always gets the tab the form page is on,
+   * and throws NotPostedError when that tab is gone. `politeDelayMs` spaces page loads so the connector never hammers
+   * Yahoo; `clock` is for tests.
    */
-  constructor(private readonly tab: (purpose: "get" | "post") => Promise<BrowserTab>, private readonly politeDelayMs = 1500) {}
+  constructor(
+    private readonly tab: (purpose: "get" | "post") => Promise<BrowserTab>,
+    private readonly politeDelayMs = 1500,
+    private readonly clock: () => number = Date.now,
+  ) {}
 
   private async polite(): Promise<void> {
-    const wait = this.politeDelayMs - (Date.now() - this.lastLoad);
+    const wait = this.politeDelayMs - (this.clock() - this.lastLoad);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    this.lastLoad = Date.now();
+    this.lastLoad = this.clock();
   }
 
+  /** A load that fails or times out is a PageUnavailableError; a browser that cannot be opened stays a ProviderUnavailableError. */
   async get(url: string): Promise<FetchedPage> {
     const page = await this.tab("get");
     await this.polite();
-    const resp = await page.goto(url, { waitUntil: "domcontentloaded" });
-    return { html: await page.content(), finalUrl: page.url(), status: resp?.status() ?? 0, fetchedAt: new Date() };
+    let resp;
+    let html;
+    try {
+      resp = await page.goto(url, { waitUntil: "domcontentloaded" });
+      html = await page.content();
+    } catch (e) {
+      if (e instanceof ProviderUnavailableError) throw e;
+      throw new PageUnavailableError(`${url}: ${(e as Error).message}`);
+    }
+    this.lastDone = this.clock();
+    return { html, finalUrl: page.url(), status: resp?.status() ?? 0, fetchedAt: new Date() };
   }
 
   async post(url: string, body: URLSearchParams): Promise<FetchedPage> {
-    const page = await this.tab("post");
+    if (this.lastDone && this.clock() - this.lastDone > STALE_FORM_MS) {
+      throw new NotPostedError(`the form page was loaded ${Math.round((this.clock() - this.lastDone) / 1000)} s ago (was this computer asleep?); nothing was sent`);
+    }
     await this.polite();
+    // After the wait: a tab or connection that went away meanwhile throws here, before anything is sent.
+    const page = await this.tab("post");
     const result = await page.evaluate(
       async ([u, b]) => {
         // A save that hangs must not hold the executor lease forever; a timeout reads as a failed post (never retried).
@@ -51,6 +77,7 @@ export class TabYahooBrowser implements YahooBrowser {
       },
       [url, body.toString()] as const,
     );
+    this.lastDone = this.clock();
     return { html: result.html, finalUrl: result.url, status: result.status, fetchedAt: new Date() };
   }
 }

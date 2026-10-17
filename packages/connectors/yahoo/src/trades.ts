@@ -15,7 +15,7 @@ import type { PlayerIndex } from "@fa/players";
 import { defenseTeam } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import type { YahooBrowser } from "./browser";
-import { LoginRequiredError, isSignInPage, looksLikeLogin, stopsThePass } from "./browser";
+import { LoginRequiredError, NotPostedError, PageUnavailableError, isSignInPage, isTransientStatus, leavesMoveApproved } from "./browser";
 import { rowKeyFor } from "./lineup";
 import { fetchTeamPage, rosterFromTeamPage } from "./roster";
 import { parseTeamPage, type YahooRosterRow } from "./team-page";
@@ -30,6 +30,11 @@ export interface TradeReadInput {
   period: Period;
   ruleset: Ruleset;
   index: PlayerIndex;
+  /**
+   * Called right before the save is sent, outside the save's own error handling: a throw here means nothing was sent
+   * (the executor renews its lease and re-checks the move is still approved).
+   */
+  beforePost?: () => Promise<void>;
 }
 
 /** An offer pending on Yahoo, in canonical ids. */
@@ -148,7 +153,7 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
   try {
     page = await fetchTeamPage(browser, url);
   } catch (e) {
-    if (stopsThePass(e)) throw e;
+    if (leavesMoveApproved(e)) throw e;
     return fail(url, false, (e as Error).message);
   }
   const parsed = parseTeamPage(page.html);
@@ -167,11 +172,11 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
   try {
     review = await browser.get(reviewUrl);
   } catch (e) {
-    if (stopsThePass(e)) throw e;
+    if (leavesMoveApproved(e)) throw e;
     return fail(reviewUrl, false, `could not open the review page: ${(e as Error).message}`);
   }
   if (isSignInPage(review)) throw new LoginRequiredError(reviewUrl);
-  if (looksLikeLogin(review)) return fail(reviewUrl, false, new LoginRequiredError(reviewUrl).message);
+  if (isTransientStatus(review.status)) throw new PageUnavailableError(`Yahoo returned ${review.status} for ${reviewUrl}`);
   if (review.status >= 400 || !review.html) return fail(reviewUrl, false, `Yahoo returned ${review.status} for the review page`);
   const form = parseTradeReviewPage(review.html, { leagueId: input.ref.leagueId, myTeam: input.ref.team });
   if (!form) return fail(reviewUrl, false, "no trade form with accept / reject buttons on the review page (capture it so the parser can be checked)");
@@ -188,10 +193,12 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
   for (const f of form.fields) body.append(f.name, f.value);
   if (control.name) body.append(control.name, control.value);
   const postUrl = resolveUrl(reviewUrl, form.action);
+  await input.beforePost?.();
   try {
     const resp = await browser.post(postUrl, body);
     if (resp.status >= 400) return fail(postUrl, true, `Yahoo answered ${resp.status} to the ${input.decision}`);
   } catch (e) {
+    if (e instanceof NotPostedError) throw e;
     return fail(postUrl, true, `${input.decision} request failed: ${(e as Error).message}`);
   }
 
@@ -243,7 +250,7 @@ export async function proposeTrade(browser: YahooBrowser, input: ProposeInput): 
   try {
     page = await fetchTeamPage(browser, url);
   } catch (e) {
-    if (stopsThePass(e)) throw e;
+    if (leavesMoveApproved(e)) throw e;
     return fail(url, false, (e as Error).message);
   }
   const parsed = parseTeamPage(page.html);
@@ -260,11 +267,11 @@ export async function proposeTrade(browser: YahooBrowser, input: ProposeInput): 
   try {
     proposePage = await browser.get(formUrl);
   } catch (e) {
-    if (stopsThePass(e)) throw e;
+    if (leavesMoveApproved(e)) throw e;
     return fail(formUrl, false, `could not open the propose page: ${(e as Error).message}`);
   }
   if (isSignInPage(proposePage)) throw new LoginRequiredError(formUrl);
-  if (looksLikeLogin(proposePage)) return fail(formUrl, false, new LoginRequiredError(formUrl).message);
+  if (isTransientStatus(proposePage.status)) throw new PageUnavailableError(`Yahoo returned ${proposePage.status} for ${formUrl}`);
   if (proposePage.status >= 400 || !proposePage.html) return fail(formUrl, false, `Yahoo returned ${proposePage.status} for the propose page`);
   const form = parseProposeForm(proposePage.html);
   if (!form) return fail(formUrl, false, "no propose form on the page (capture it so the parser can be checked)");
@@ -276,11 +283,14 @@ export async function proposeTrade(browser: YahooBrowser, input: ProposeInput): 
   if (!built.ok) return fail(formUrl, false, "could not build the proposal", built.problems);
 
   const postUrl = resolveUrl(formUrl, form.action);
+  await input.beforePost?.();
   let resp;
   try {
     resp = await browser.post(postUrl, built.body);
     if (resp.status >= 400) return fail(postUrl, true, `Yahoo answered ${resp.status} to the proposal`);
   } catch (e) {
+    // Only the first post: once the proposal has gone out, a later step that never left still counts as posted.
+    if (e instanceof NotPostedError) throw e;
     return fail(postUrl, true, `proposal request failed: ${(e as Error).message}`);
   }
   // A "review and send" step: one more post, only when the response is a trade form with no player choices left.

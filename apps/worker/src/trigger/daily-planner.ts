@@ -51,7 +51,7 @@ export const dailyPlanner = schedules.task({
         }
         // The cloud browser re-reads Yahoo before each plan run (YAHOO_CLOUD read or run; the PC loop does it otherwise).
         if (cloudPermits(cloudMode(process.env.YAHOO_CLOUD), "read")) {
-          for (const r of cloudReadBookings(bookings, now)) {
+          for (const r of cloudReadBookings(bookings, now, league.id)) {
             const idempotencyKey = await idempotencyKeys.create(r.idempotencyKey, { scope: "global" });
             // By id, with the type only: the planner never loads the cloud job's code.
             await tasks.trigger<typeof yahooCloud>("yahoo-cloud", { leagueId: league.id, mode: "read", week: r.week, reason: r.reason }, { delay: r.at, idempotencyKey });

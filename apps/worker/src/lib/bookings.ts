@@ -6,8 +6,8 @@
  *     (`myNflTeams`; every slot when it is not given), the late-scratch check;
  *   - the Sunday 08:30 full plan when today is Sunday in the league's time zone;
  *   - the waiver run on the league's configured evening (leagues.json → waivers.alert) when it falls in the window.
- * Idempotency keys carry the league, the week, the reason and the local date, so a re-run of the daily
- * planner on the same day books nothing twice.
+ * Idempotency keys carry the league, the week, the kind of run and the instant it fires, so a re-run of the daily
+ * planner (the same day, or an evening run whose 24 hours overlap the next 4 AM run's) books nothing twice.
  */
 import type { Game } from "@fa/ingest";
 import { localInstant, localParts, nextWaiverAlert, type WaiverAlertSpec } from "@fa/planner";
@@ -32,7 +32,9 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
   const week = upcoming[0]?.week;
   if (!week) return [];
   const today = localParts(now, tz);
-  const key = (reason: string) => `${league.id}|${week}|${reason}|${today.date}`;
+  // The event's own instant, not the planning day: the game list stays out (it is in `reason`), so a change to my
+  // rostered teams does not book the same slot twice either.
+  const key = (kind: string, at: Date) => `${league.id}|${week}|${kind}|${at.toISOString()}`;
   const out: Booking[] = [];
   const seen = new Set<number>();
   for (const g of upcoming) {
@@ -43,16 +45,16 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
     const slot = upcoming.filter((o) => o.week === week && o.kickoff.getTime() === g.kickoff.getTime() && involvesMe(o));
     if (!slot.length) continue;
     const reason = `T-90 ${slot.map((o) => `${o.away}@${o.home}`).join(" ")}`;
-    out.push({ at, reason, week, idempotencyKey: key(reason) });
+    out.push({ at, reason, week, idempotencyKey: key("T-90", at) });
   }
   if (today.weekday === "Sun") {
     const at = localInstant(today.date, SUNDAY_PLAN_TIME, tz);
-    if (at > now) out.push({ at, reason: "Sunday 8:30 plan", week, idempotencyKey: key("Sunday 8:30 plan") });
+    if (at > now) out.push({ at, reason: "Sunday 8:30 plan", week, idempotencyKey: key("Sunday 8:30 plan", at) });
   }
   const spec = league.waivers?.alert;
   if (spec) {
     const at = nextWaiverAlert(now, spec, tz);
-    if (at > now && at < dayEnd) out.push({ at, reason: "Waiver run", week, focus: "waivers", idempotencyKey: key("Waiver run") });
+    if (at > now && at < dayEnd) out.push({ at, reason: "Waiver run", week, focus: "waivers", idempotencyKey: key("Waiver run", at) });
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
@@ -62,13 +64,14 @@ export const CLOUD_READ_LEAD_MINUTES = 15;
 
 /**
  * One cloud roster read per booked plan run, CLOUD_READ_LEAD_MINUTES before it (at once when that is past), so the plan
- * starts from Yahoo's rosters and projections as they are. Runs booked for the same moment share one read.
+ * starts from Yahoo's rosters and projections as they are. Runs booked for the same moment share one read; its key is
+ * the plan run's instant (a read moved to "at once" by a late re-run keeps the key of the read already booked).
  */
-export function cloudReadBookings(bookings: readonly Booking[], now: Date): Booking[] {
+export function cloudReadBookings(bookings: readonly Booking[], now: Date, leagueId: string): Booking[] {
   const out = new Map<number, Booking>();
   for (const b of bookings) {
     const at = new Date(Math.max(now.getTime(), b.at.getTime() - CLOUD_READ_LEAD_MINUTES * 60_000));
-    if (!out.has(at.getTime())) out.set(at.getTime(), { at, reason: `Yahoo read before ${b.reason}`, week: b.week, idempotencyKey: `${b.idempotencyKey}|yahoo-read` });
+    if (!out.has(at.getTime())) out.set(at.getTime(), { at, reason: `Yahoo read before ${b.reason}`, week: b.week, idempotencyKey: `${leagueId}|yahoo-read|${b.at.toISOString()}` });
   }
   return [...out.values()].sort((a, b) => a.at.getTime() - b.at.getTime());
 }

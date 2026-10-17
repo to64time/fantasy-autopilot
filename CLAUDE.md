@@ -63,14 +63,18 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (post, re-read, confirm only from the re-read), `addDrop` (add / drop / add_drop / waiver_claim through the players
   list and the confirmation page, confirmed from the re-read; a claim only from a pending-claims block), `executeSubmitted`
   (runs ledger rows in status `submitted`: set_lineup and the four transaction types; never drops a protected player;
-  a drop of a player the latest plan marked valuable, or any trade send, only with Kyle's own approval).
+  a drop of a player the latest plan marked valuable, or any trade send, only with Kyle's own approval; a move whose
+  page Yahoo will not show is `held`, still approved; the lease and the row are re-checked right before each save).
+  Errors (`browser.ts`): `LoginRequiredError` / `ProviderUnavailableError` stop a pass, `PageUnavailableError` holds one
+  move, `NotPostedError` is a save that never left; all leave the move approved.
   `YahooBrowser` interface; `RecordedBrowser` for tests; `TabYahooBrowser` (page loads and form saves on a Playwright-like
   tab, shared by the PC and the cloud); `readPass` / `runPass` (`executor.ts`: one executor pass under the league's
   executor lease, `@fa/db` `withLease`); `sealSession` / `openSession` / `yahooOnly` (`session.ts`, the cloud browser's
   sealed Yahoo session). Team-page parsers verified on Kyle's real Week 5 page
   (`fixtures/hypeseason/yahoo/team-6-w05.html`, sanitized by `pnpm yahoo:sanitize`); the players list and the add/drop
   confirmation pages are unverified until he saves them (`docs/YAHOO-CONNECTOR.md`); the first real save is still pending.
-- `apps/pc-executor` — runs on Kyle's PC: Playwright with a persistent profile he signed in to once; `login`,
+- `apps/pc-executor` — runs on Kyle's PC (one command at a time: the profile opens in one process only): Playwright
+  with a persistent profile he signed in to once (tests in `test/` with a fake browser); `login`,
   `export-session` (seals the signed-in session for the cloud browser, `YAHOO_SESSION_KEY`), `read --week N`,
   `run [--loop s --reimport-hours 6]` (re-imports rosters when the latest import is stale, so Yahoo's projections are
   fresh for the source log), `read --week N --market-psv <file>` (Yahoo's market ranks from ATMFL's `yahoo_market.js`
@@ -153,8 +157,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.
 - `apps/worker` — Trigger.dev jobs (`daily-planner`: books the T-90, Sunday and waiver-evening runs, and with
-  `YAHOO_CLOUD` on a cloud roster read 15 minutes before each; `yahoo-cloud` / `yahoo-cloud-dispatch`: the cloud browser
-  over Browserless, probe / read / run, `docs/SETUP.md` §8; `plan-and-alert`:
+  `YAHOO_CLOUD` on a cloud roster read 15 minutes before each, keyed on each run's instant; `yahoo-cloud` /
+  `yahoo-cloud-dispatch`: the cloud browser over Browserless, probe / read / run, `docs/SETUP.md` §8, the dispatcher's
+  decision and its wait after failures in `lib/dispatch.ts`; `plan-and-alert`:
   the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; `grade-week`: Tuesday scorecard plus a
   `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
   sources tally); `apps/web` — Next.js site (login, Home/Team/Matchup/Trades/Exceptions/

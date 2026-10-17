@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { LeaseLostError, acquireLease, executorLeases, leagues, releaseLease, renewLease, withLease } from "../src/index";
+import { LeaseLostError, acquireLease, currentLease, executorLeases, leagues, ownStoppedLease, releaseLease, renewLease, withLease } from "../src/index";
 import { openMemoryDb } from "../src/testing";
 
 async function setup() {
@@ -76,6 +76,24 @@ describe("executor lease", () => {
     }, { onReleaseError: (e) => errors.push(e) });
     expect(r).toEqual({ ran: true, value: "done" });
     expect(errors).toHaveLength(1);
+    await close();
+  });
+  it("a lease this PC's stopped run left behind is its own to release; a finished, live, foreign or expired one is not", async () => {
+    const { db, close } = await setup();
+    const now = new Date("2026-10-18T15:00:00Z");
+    const me = { host: "kyle-pc", pid: 200 };
+    const dead = () => false;
+    const lease = (holder: string, minutes: number) => ({ holder, expiresAt: new Date(now.getTime() + minutes * 60_000) });
+    expect(ownStoppedLease(lease("pc:kyle-pc:100", 10), me, dead, now)).toBe(true);
+    expect(ownStoppedLease(lease("pc:kyle-pc:100", 10), me, () => true, now)).toBe(false); // still running
+    expect(ownStoppedLease(lease("pc:kyle-pc:200", 10), me, dead, now)).toBe(false); // this very process
+    expect(ownStoppedLease(lease("pc:other-pc:100", 10), me, dead, now)).toBe(false);
+    expect(ownStoppedLease(lease("cloud:run_1", 10), me, dead, now)).toBe(false);
+    expect(ownStoppedLease(lease("pc:kyle-pc:100", -1), me, dead, now)).toBe(false); // already ran out
+    expect(ownStoppedLease(undefined, me, dead, now)).toBe(false);
+    // A run that finished cleanly gave its lease back: the next start has nothing to release (and says nothing).
+    await withLease(db, "hypeseason", "pc:kyle-pc:100", async () => undefined);
+    expect(ownStoppedLease(await currentLease(db, "hypeseason"), me, dead)).toBe(false);
     await close();
   });
 });

@@ -1,15 +1,16 @@
 /**
  * Run the ledger's approved moves on Yahoo. Only rows in status `submitted` are touched (Kyle's
  * Approve tap, or the planner in auto mode, put them there). Each one ends `confirmed` with what the
- * re-read showed, or `failed` with the reason; nothing is retried blindly and nothing is ever
- * marked done without the platform showing it.
+ * re-read showed, or `failed` with the reason, or stays approved (`held`) when Yahoo would not show a
+ * page it needs before anything was posted; nothing is retried blindly and nothing is ever marked done
+ * without the platform showing it.
  */
 import { type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPolicy, isWaiverClaimNote } from "@fa/core";
 import { type Action, type Db, type LeagueSettings, actionEvents, actions, history, isPaused, leagues, openExceptions, raiseException, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
-import type { YahooBrowser } from "./browser";
+import { PageUnavailableError, type YahooBrowser } from "./browser";
 import { setLineup } from "./lineup";
 import { proposeTrade, respondTrade } from "./trades";
 import { addDrop, type TransactionKind } from "./transactions";
@@ -62,11 +63,22 @@ export interface ExecuteInput {
   currentWeek?: number;
   /** Called before each move touches the platform (the executor renews its lease here); a throw stops the run first. */
   beforeMove?: () => Promise<void>;
+  /** Called again right before each save is sent (the executor renews its lease); a throw stops the run, nothing sent. */
+  beforePost?: () => Promise<void>;
+  /** Filled as the moves run (a fresh one when absent), so a caller still has the results when the run stops early. */
+  report?: ExecuteReport;
 }
+
+/**
+ * confirmed: the re-read shows it. failed: refused before posting, or posted and not confirmed (the note then starts
+ * with "posted"). skipped: not run (blocked, paused, finished elsewhere). held: Yahoo would not show a page the move
+ * needs; nothing posted, still approved for the next pass.
+ */
+export type ExecuteOutcome = "confirmed" | "failed" | "skipped" | "held";
 
 export interface ExecuteReport {
   considered: number;
-  results: Array<{ actionId: string; type: ActionType; outcome: "confirmed" | "failed" | "skipped"; note: string }>;
+  results: Array<{ actionId: string; type: ActionType; outcome: ExecuteOutcome; note: string }>;
 }
 
 function weekOf(periodKey: string): number | undefined {
@@ -77,7 +89,7 @@ function weekOf(periodKey: string): number | undefined {
 export async function executeSubmitted(db: Db, browser: YahooBrowser, input: ExecuteInput): Promise<ExecuteReport> {
   const now = input.now ?? new Date();
   const actor = input.actor ?? "executor:yahoo";
-  const report: ExecuteReport = { considered: 0, results: [] };
+  const report: ExecuteReport = input.report ?? { considered: 0, results: [] };
   /** Exceptions this pass raised about one row (a guardrail): they stop that row, not the rest of this pass. */
   const guardrails = new Set<string>();
   const [league] = await db.select().from(leagues).where(eq(leagues.id, input.leagueId));
@@ -149,47 +161,67 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
     // Just before the platform is touched: the row must still be approved and nothing may have blocked automation since
     // the queue was read (another executor's result, or this pass's own unverified write; not a guardrail raised for
     // another row, which only stops that row in this pass, as before). Checked before the hook (so a move finished
-    // elsewhere costs no fresh connection) and again after it (the hook can wait on the network).
-    const stillToRun = async (): Promise<boolean> => {
+    // elsewhere costs no fresh connection), again after it (the hook can wait on the network), and once more right
+    // before the save is sent (the move's page loads can take a while).
+    const whyNot = async (): Promise<string | undefined> => {
       const [fresh] = await db.select({ status: actions.status }).from(actions).where(eq(actions.id, a.id));
-      if (fresh?.status !== "submitted") {
-        skip(`no longer approved (now ${fresh?.status ?? "missing"}); not run`);
-        return false;
-      }
+      if (fresh?.status !== "submitted") return `no longer approved (now ${fresh?.status ?? "missing"}); not run`;
       const blockedNow = (await openExceptions(db, input.leagueId)).filter((e) => !guardrails.has(e.id));
-      if (blockedNow.length) {
-        skip(`open exception(s) block automation: ${blockedNow.map((e) => e.kind).join(", ")}`);
-        return false;
-      }
-      return true;
+      if (blockedNow.length) return `open exception(s) block automation: ${blockedNow.map((e) => e.kind).join(", ")}`;
+      return undefined;
+    };
+    const stillToRun = async (): Promise<boolean> => {
+      const why = await whyNot();
+      if (why) skip(why);
+      return !why;
     };
     if (!(await stillToRun())) continue;
     await input.beforeMove?.();
     if (!(await stillToRun())) continue;
-    const outcome = a.type === "set_lineup"
-      ? await runOne(db, browser, input, a, week, actor)
-      : a.type === "trade_propose" || a.type === "trade_respond"
-        ? await runTrade(db, browser, input, a, week, actor, settings)
-        : await runTransaction(db, browser, input, a, week, actor, settings);
+    const beforePost = async () => {
+      await input.beforePost?.();
+      const why = await whyNot();
+      if (why) throw new NotRunError(why);
+    };
+    let outcome: { outcome: ExecuteOutcome; note: string };
+    try {
+      outcome = a.type === "set_lineup"
+        ? await runOne(db, browser, input, a, week, actor, beforePost)
+        : a.type === "trade_propose" || a.type === "trade_respond"
+          ? await runTrade(db, browser, input, a, week, actor, settings, beforePost)
+          : await runTransaction(db, browser, input, a, week, actor, settings, beforePost);
+    } catch (e) {
+      // Thrown only before a post (the connectors catch everything after one): this move waits for the next pass,
+      // and the moves behind it still run. A sign-in page or a browser that is gone still stops the whole pass.
+      if (e instanceof NotRunError) {
+        skip(e.message);
+        continue;
+      }
+      if (!(e instanceof PageUnavailableError)) throw e;
+      outcome = { outcome: "held", note: `nothing posted, still approved: ${e.message}` };
+    }
     report.results.push({ actionId: a.id, type: a.type, ...outcome });
   }
   return report;
 }
 
-async function runOne(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
+/** Thrown by a move's `beforePost` check when the row was finished elsewhere or automation was blocked meanwhile. */
+class NotRunError extends Error {}
+
+async function runOne(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, beforePost: () => Promise<void>): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
   const payload = a.payload as { lineup?: SlotAssignment[] };
   if (!Array.isArray(payload.lineup)) {
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: "payload has no lineup" });
     return { outcome: r.ok ? "failed" : "skipped", note: "payload has no lineup" };
   }
-  const result = await setLineup(browser, { ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index, lineup: payload.lineup });
+  const result = await setLineup(browser, { ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index, lineup: payload.lineup, beforePost });
   if (result.outcome === "confirmed") {
     const note = result.posted ? `saved and re-read: ${result.moves.map((m) => `${m.key} ${m.from}->${m.to}`).join(", ")}` : "already set on Yahoo (re-read matched, nothing posted)";
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
     if (r.ok) return { outcome: "confirmed", note };
     return { outcome: "skipped", note: `Yahoo shows the lineup, but the ledger row was no longer submitted (${r.reason})` };
   }
-  const note = `${result.posted ? "posted, " : ""}${result.reason}${result.detail ? ` ${JSON.stringify(result.detail)}` : ""}`.slice(0, 2000);
+  const note = failureNote(result);
   const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
   if (result.posted) {
     await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unverified-write", message: `A lineup save was posted to Yahoo but the re-read did not confirm it: ${result.reason}. Check the team page before anything else runs.` });
@@ -197,7 +229,7 @@ async function runOne(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Act
   return { outcome: r.ok ? "failed" : "skipped", note };
 }
 
-async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, settings: LeagueSettings): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
+async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, settings: LeagueSettings, beforePost: () => Promise<void>): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
   const payload = a.payload as { add?: string | null; drop?: string | null };
   const kind = a.type as TransactionKind;
   // The planner's expected gain says what the move is for: a stream (this week only) is never filed as a claim.
@@ -206,7 +238,7 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
   const result = await addDrop(browser, {
     ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index,
     kind, add: payload.add ?? undefined, drop: payload.drop ?? undefined, protectedPlayerIds: settings.protectedPlayerIds,
-    claimIfOnWaivers: !thisWeekOnly, pendingClaimDrops: await recentClaimDrops(db, input.leagueId, a.id),
+    claimIfOnWaivers: !thisWeekOnly, pendingClaimDrops: await recentClaimDrops(db, input.leagueId, a.id), beforePost,
   });
   if (result.outcome === "confirmed") {
     const note = result.claim
@@ -216,12 +248,18 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
     if (r.ok) return { outcome: "confirmed", note };
     return { outcome: "skipped", note: `Yahoo shows the transaction, but the ledger row was no longer submitted (${r.reason})` };
   }
-  const note = `${result.posted ? "posted, " : ""}${result.reason}${result.detail ? ` ${JSON.stringify(result.detail)}` : ""}`.slice(0, 2000);
+  const note = failureNote(result);
   const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
   if (result.posted) {
     await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unverified-write", message: `A ${a.type} was posted to Yahoo but the re-read did not confirm it: ${result.reason}. Check the team page before anything else runs.` });
   }
   return { outcome: r.ok ? "failed" : "skipped", note };
+}
+
+/** A failed move's ledger note; it starts with "posted" exactly when something was sent to Yahoo. */
+function failureNote(result: { posted: boolean; reason: string; detail?: unknown }): string {
+  const reason = result.posted && /^posted\b/.test(result.reason) ? result.reason : `${result.posted ? "posted, " : ""}${result.reason}`;
+  return `${reason}${result.detail ? ` ${JSON.stringify(result.detail)}` : ""}`.slice(0, 2000);
 }
 
 /** The claims this system placed within the waiver period (other rows than `except`): { add, drop } of each. */
@@ -238,7 +276,7 @@ async function recentClaimDrops(db: Db, leagueId: string, except: string): Promi
     .filter((p): p is { add: string; drop: string } => !!p.add && !!p.drop);
 }
 
-async function runTrade(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, settings: LeagueSettings): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
+async function runTrade(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, settings: LeagueSettings, beforePost: () => Promise<void>): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
   const payload = a.payload as Partial<TradePayload>;
   const bad = typeof payload.team !== "number" || !Array.isArray(payload.give) || !Array.isArray(payload.get)
     ? "payload needs team, give and get"
@@ -250,7 +288,7 @@ async function runTrade(db: Db, browser: YahooBrowser, input: ExecuteInput, a: A
     return { outcome: r.ok ? "failed" : "skipped", note: bad };
   }
   const sides = { team: payload.team!, give: payload.give!, get: payload.get! };
-  const common = { ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index, protectedPlayerIds: settings.protectedPlayerIds };
+  const common = { ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index, protectedPlayerIds: settings.protectedPlayerIds, beforePost };
   const result = a.type === "trade_propose"
     ? await proposeTrade(browser, { ...common, ...sides, note: payload.note })
     : await respondTrade(browser, { ...common, ...sides, decision: payload.decision! });
@@ -262,7 +300,7 @@ async function runTrade(db: Db, browser: YahooBrowser, input: ExecuteInput, a: A
     if (r.ok) return { outcome: "confirmed", note };
     return { outcome: "skipped", note: `Yahoo shows the trade answer, but the ledger row was no longer submitted (${r.reason})` };
   }
-  const note = `${result.posted ? "posted, " : ""}${result.reason}${result.detail ? ` ${JSON.stringify(result.detail)}` : ""}`.slice(0, 2000);
+  const note = failureNote(result);
   const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
   if (result.posted) {
     await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unverified-write", message: `A ${a.type} was posted to Yahoo but the re-read did not confirm it: ${result.reason}. Check the team page before anything else runs.` });

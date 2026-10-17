@@ -3,14 +3,15 @@
  * read the rosters, or run the approved moves and re-read after a confirmed one. Every pass holds the league's executor
  * lease (`@fa/db` withLease), so the PC and the cloud never act at the same time; the lease is renewed before each move.
  * A Yahoo sign-in page met before a move posts, a lost lease, or a browser that cannot be reached stops the pass with the
- * remaining moves still approved. On the PC a sign-in page opens a `login-challenge` exception; nothing ever tries to sign in.
+ * remaining moves still approved; a page Yahoo will not show holds only the move that needed it. On the PC a sign-in page
+ * opens a `login-challenge` exception; nothing ever tries to sign in.
  */
 import type { MarketSnapshot } from "@fa/core";
 import { type Db, LeaseLostError, raiseException, snapshots, withLease } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
-import { LoginRequiredError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser, stopsThePass } from "./browser";
+import { LoginRequiredError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser } from "./browser";
 import { executeSubmitted, type ExecuteReport } from "./execute";
 import { saveMarketSnapshot } from "./market";
 import { importRosters, latestImport } from "./roster";
@@ -39,12 +40,28 @@ export interface PassContext {
   loginBlocks?: boolean;
   /** Called before each move, after the lease is renewed (the cloud opens a fresh connection here). */
   ready?: () => Promise<void>;
+  /**
+   * No move (and no re-read after a save) starts after this time: the cloud's run is killed at its platform's time limit,
+   * and a kill between a save and its ledger write would leave the move looking unsent. The moves not run stay approved.
+   */
+  deadline?: Date;
   log: (line: string) => void;
   error: (line: string) => void;
 }
 
+/** The pass reached its `deadline` before a move: the moves not yet run stay approved for the next pass. */
+export class OutOfTimeError extends Error {
+  constructor() {
+    super("the pass ran out of time before its next move; the moves not yet run stay approved");
+    this.name = "OutOfTimeError";
+  }
+}
+
+const pastDeadline = (ctx: PassContext) => !!ctx.deadline && Date.now() >= ctx.deadline.getTime();
+
 export type PassResult =
   | { outcome: "done"; report?: ExecuteReport; imported: number }
+  | { outcome: "out-of-time"; message: string }
   | { outcome: "busy"; holder: string; expiresAt?: Date }
   | { outcome: "login-required"; message: string }
   | { outcome: "unavailable"; message: string }
@@ -97,6 +114,10 @@ async function leased(ctx: PassContext, fn: (renew: () => Promise<void>) => Prom
       ctx.log(`${new Date().toISOString()} ${e.message}`);
       return { outcome: "busy", holder: e.holder };
     }
+    if (e instanceof OutOfTimeError) {
+      ctx.log(`${new Date().toISOString()} ${e.message}`);
+      return { outcome: "out-of-time", message: e.message };
+    }
     if (e instanceof ProviderUnavailableError) {
       ctx.error(`${new Date().toISOString()} the browser is unavailable: ${e.message}`);
       return { outcome: "unavailable", message: e.message };
@@ -127,29 +148,33 @@ export async function readPass(ctx: PassContext, week: number, market?: MarketSn
 
 /**
  * `run`: execute the approved (submitted) moves. With `reimportHours`, first re-import stale rosters (a bad Yahoo page
- * must not stop the moves). After any confirmed move the rosters are re-read, so the next plan (a T-90 an hour later)
- * starts from what Yahoo shows, not from the import taken before the save.
+ * must not stop the moves; a sign-in page or a browser that is gone does). After any confirmed move the rosters are
+ * re-read, so the next plan (a T-90 an hour later) starts from what Yahoo shows, not from the import taken before the
+ * save. `report` is filled as the moves run, so a caller still has their results when the pass stops early.
  */
-export async function runPass(ctx: PassContext, opts: { week?: number; reimportHours?: number } = {}): Promise<PassResult> {
+export async function runPass(ctx: PassContext, opts: { week?: number; reimportHours?: number; report?: ExecuteReport } = {}): Promise<PassResult> {
   return leased(ctx, async (renew) => {
     let imported = 0;
     if (opts.reimportHours !== undefined) {
       try {
         if (await reimportIfStale(ctx, opts.week ?? (await planWeek(ctx.db, ctx.leagueId, ctx.season)), opts.reimportHours)) imported++;
       } catch (e) {
-        if (stopsThePass(e)) throw e;
+        if (e instanceof LoginRequiredError || e instanceof ProviderUnavailableError) throw e;
         ctx.error(`${new Date().toISOString()} roster re-import failed, continuing: ${(e as Error).message}`);
       }
     }
     const week = opts.week ?? (await planWeek(ctx.db, ctx.leagueId, ctx.season));
     const beforeMove = async () => {
+      if (pastDeadline(ctx)) throw new OutOfTimeError();
       await renew();
       await ctx.ready?.();
     };
-    const report = await executeSubmitted(ctx.db, ctx.browser, { leagueId: ctx.leagueId, ref: ctx.ref, season: ctx.season, ruleset: ctx.ruleset, index: ctx.index, currentWeek: week, actor: ctx.actor, beforeMove });
+    // The lease is renewed again right before each save: a pass that stalled after its page loads (a sleeping PC) and
+    // lost the lease meanwhile stops there, with nothing sent.
+    const report = await executeSubmitted(ctx.db, ctx.browser, { leagueId: ctx.leagueId, ref: ctx.ref, season: ctx.season, ruleset: ctx.ruleset, index: ctx.index, currentWeek: week, actor: ctx.actor, beforeMove, beforePost: renew, report: opts.report });
     ctx.log(`${new Date().toISOString()} considered ${report.considered} approved move(s)`);
     for (const r of report.results) ctx.log(`  ${r.outcome.padEnd(9)} ${r.type} ${r.actionId}: ${r.note}`);
-    if (week && report.results.some((r) => r.outcome === "confirmed")) {
+    if (week && report.results.some((r) => r.outcome === "confirmed") && !pastDeadline(ctx)) {
       try {
         await renew();
         await readRosters(ctx, week);

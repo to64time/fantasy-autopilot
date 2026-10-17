@@ -5,14 +5,17 @@
  *   run    the approved moves (`runPass`: re-import when stale, run, re-read after a confirmed move).
  * The same ledger, ladder, guardrails and re-read as the PC (the passes are shared). What a pass finds is recorded on the
  * session row (`SessionCheck`), and Kyle gets one push when it changes for the worse, not one per pass:
- *   - a sign-in page stops cloud passes until he exports a fresh session from his PC. It does NOT open the league's
+ *   - a sign-in page anywhere in the pass (even on the re-read after a save) stops cloud passes until he exports a fresh
+ *     session from his PC, and the cookies of that pass are never sealed back. It does NOT open the league's
  *     login-challenge exception: the PC's own session may be fine, and that exception would stop the PC and the alerts;
- *   - a failed pass (a page Yahoo would not show, anything unexpected), an unreadable session or an unreachable
- *     Browserless is recorded and pushed once; the dispatcher waits before trying again.
+ *   - a page Yahoo would not show (a move held with its approval kept, or a read that could not finish), anything
+ *     unexpected, an unreadable session or an unreachable Browserless is recorded and pushed once; the dispatcher waits
+ *     before trying again.
+ * A save the re-read could not confirm is pushed at once, however the pass ended.
  * Nothing here ever types a password or answers a CAPTCHA or 2FA prompt.
  */
 import { type Db, type SessionCheck, leagues, loadBrowserSession, recordSessionCheck, saveRefreshedSession } from "@fa/db";
-import { type PassContext, type PassResult, PageUnavailableError, ProviderUnavailableError, TabYahooBrowser, type YahooBrowser, isSignInPage, openSession, planWeek, readPass, runPass, sealSession, teamPageUrl } from "@fa/connector-yahoo";
+import { type ExecuteReport, type PassContext, type PassResult, PageUnavailableError, ProviderUnavailableError, TabYahooBrowser, type YahooBrowser, isSignInPage, lostSignInCookies, openSession, planWeek, readPass, runPass, sealSession, teamPageUrl } from "@fa/connector-yahoo";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
@@ -35,8 +38,12 @@ export interface CloudPassInput {
   ruleset: Ruleset;
   index: PlayerIndex;
   teams: number[];
+  /** No move starts after this (the task's platform time limit, with room for a move to finish). */
+  deadline?: Date;
   /** A push to Kyle's phone. */
   notify: (title: string, body: string) => Promise<void>;
+  /** Waits between push attempts (tests pass 0). */
+  pushRetryMs?: number;
   log: (line: string) => void;
   error: (line: string) => void;
   politeDelayMs?: number;
@@ -47,20 +54,16 @@ export type CloudPassResult =
   | { outcome: SessionCheck | "busy"; connections: number; pass?: PassResult; detail?: string };
 
 /**
- * The cloud's page loads: a load that fails or a status >= 400 is a PageUnavailableError, so a move whose page Yahoo
- * would not show from Browserless stops the pass before it posts and stays approved for the PC. Saves pass through.
+ * The cloud's page loads, watched for Yahoo's sign-in page: any one seen, even on a re-read the connectors catch after a
+ * save, makes the pass a `login-page` (cloud passes stop, its cookies are not sealed back). Everything else passes
+ * through: a load that fails or times out is already a PageUnavailableError (TabYahooBrowser), and the connectors turn
+ * an error status into one.
  */
-function cloudPages(browser: TabYahooBrowser): YahooBrowser {
+function cloudPages(browser: TabYahooBrowser, signIn: { seen?: string }): YahooBrowser {
   return {
     get: async (url) => {
-      let page;
-      try {
-        page = await browser.get(url);
-      } catch (e) {
-        if (e instanceof ProviderUnavailableError) throw e;
-        throw new PageUnavailableError(`${url}: ${(e as Error).message}`);
-      }
-      if (page.status >= 400) throw new PageUnavailableError(`Yahoo returned ${page.status} for ${url}`);
+      const page = await browser.get(url);
+      if (isSignInPage(page)) signIn.seen ??= url;
       return page;
     },
     post: (url, body) => browser.post(url, body),
@@ -68,7 +71,7 @@ function cloudPages(browser: TabYahooBrowser): YahooBrowser {
 }
 
 export const SIGN_IN_AGAIN =
-  "Yahoo asked the cloud browser to sign in, so cloud passes have stopped. Your PC executor and the alerts are not affected. To restart the cloud: on your PC stop a running `run --loop` (Ctrl+C), run `pnpm --filter @fa/pc-executor start export-session` (run `login` first if it says you are signed out), then start the loop again.";
+  "Yahoo asked the cloud browser to sign in, so cloud passes have stopped. This prompt does not stop your PC executor or the alerts. To restart the cloud: on your PC stop a running `run --loop` (Ctrl+C), run `pnpm --filter @fa/pc-executor start export-session` (run `login` first if it says you are signed out), then start the loop again.";
 
 /** The push for a check that got worse; none for signed-in. */
 const PUSH: Record<Exclude<SessionCheck, "signed-in">, string> = {
@@ -80,6 +83,20 @@ const PUSH: Record<Exclude<SessionCheck, "signed-in">, string> = {
 
 export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult> {
   const { db } = input;
+  /**
+   * A push, tried three times: a push service that refuses one (ntfy rate-limits by address, and Trigger.dev's are
+   * shared) must not hide the pass's own result. A push that still fails is logged on the run.
+   */
+  const push = async (title: string, body: string): Promise<void> => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await input.notify(title, body);
+      } catch (e) {
+        if (attempt === 3) return input.error(`push "${title}" failed after 3 tries: ${(e as Error).message}`);
+        await new Promise((r) => setTimeout(r, (input.pushRetryMs ?? 5_000) * attempt));
+      }
+    }
+  };
   if (!cloudPermits(input.setting, input.mode)) return { outcome: "skipped", reason: `YAHOO_CLOUD is ${input.setting}; a ${input.mode} pass is not allowed` };
   const [league] = await db.select().from(leagues).where(eq(leagues.id, input.leagueId));
   if (!league || league.platform !== "yahoo" || !league.platformLeagueId || !league.platformTeamId) return { outcome: "skipped", reason: `${input.leagueId} is not a Yahoo league in the database` };
@@ -97,7 +114,7 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
       input.log("a newer export-session replaced the session during this pass; its result is not recorded");
       return;
     }
-    if (check !== "signed-in" && stored.lastCheck !== check) await input.notify(PUSH[check], body);
+    if (check !== "signed-in" && stored.lastCheck !== check) await push(PUSH[check], body);
   };
 
   let state;
@@ -116,6 +133,9 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
   let detail: string | undefined;
   let pass: PassResult | undefined;
   let failure: unknown;
+  const signIn: { seen?: string } = {};
+  // Filled as the moves run, so a save the re-read could not confirm is known however the pass ends.
+  const report: ExecuteReport = { considered: 0, results: [] };
   try {
     if (input.mode === "probe") {
       try {
@@ -124,53 +144,61 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
         check = isSignInPage(page) ? "login-page" : page.status < 400 && /statTable/.test(page.html) ? "signed-in" : "page-error";
         detail = `${page.status} ${page.finalUrl}`;
       } catch (e) {
-        if (!(e instanceof ProviderUnavailableError)) throw e;
-        check = "browser-unavailable";
-        detail = e.message;
+        if (e instanceof PageUnavailableError) (check = "page-error"), (detail = e.message);
+        else if (e instanceof ProviderUnavailableError) (check = "browser-unavailable"), (detail = e.message);
+        else throw e;
       }
       input.log(`probe: ${check} (${detail})`);
     } else {
       const ctx: PassContext = {
-        db, browser: cloudPages(browser), leagueId: input.leagueId, ref, season: input.season, ruleset: input.ruleset, index: input.index, teams: input.teams, holder: input.holder,
-        actor: "executor:yahoo-cloud", loginBlocks: false, ready: () => session.fresh(), log: input.log, error: input.error,
+        db, browser: cloudPages(browser, signIn), leagueId: input.leagueId, ref, season: input.season, ruleset: input.ruleset, index: input.index, teams: input.teams, holder: input.holder,
+        actor: "executor:yahoo-cloud", loginBlocks: false, ready: () => session.fresh(), deadline: input.deadline, log: input.log, error: input.error,
       };
       if (input.mode === "read") {
         const week = input.week ?? (await planWeek(db, input.leagueId, input.season));
         if (!week) return { outcome: "skipped", reason: "no week given and no plan recorded yet" };
         pass = await readPass(ctx, week);
       } else {
-        pass = await runPass(ctx, { week: input.week, reimportHours: 6 });
+        pass = await runPass(ctx, { week: input.week, reimportHours: 6, report });
       }
-      if (pass.outcome === "done") check = "signed-in";
+      const held = report.results.find((r) => r.outcome === "held");
+      // Out of time: the moves it reached ran as usual, the rest wait for the next dispatch.
+      if (pass.outcome === "done" || pass.outcome === "out-of-time") (check = held ? "page-error" : "signed-in"), (detail = held && `${held.type} ${held.note}`);
       else if (pass.outcome === "login-required") (check = "login-page"), (detail = pass.message);
       else if (pass.outcome === "unavailable") (check = "browser-unavailable"), (detail = pass.message);
       else if (pass.outcome === "page-unavailable") (check = "page-error"), (detail = pass.message);
     }
   } catch (e) {
-    // A page Yahoo would not show (a block page, a 999, a 5xx) or anything else unexpected: recorded and pushed once,
-    // then thrown so the run shows as failed on Trigger.dev.
+    // Anything unexpected: recorded as a failed pass and pushed once, then thrown so the run shows as failed on Trigger.dev.
     failure = e;
     check = "page-error";
     detail = (e as Error).message;
     input.error(`cloud ${input.mode} failed: ${detail}`);
   } finally {
+    // A sign-in page anywhere in the pass, even on a re-read the connectors caught after a save, is a sign-in.
+    if (signIn.seen && check !== "browser-unavailable" && check !== "login-page") (check = "login-page"), (detail = `Yahoo showed its sign-in page at ${signIn.seen}`);
     const latest = await session.close();
-    // Yahoo refreshes its cookies as pages load: keep the newest, unless they are the ones it just refused.
-    if (session.connections > 0 && check !== "login-page" && check !== "browser-unavailable") {
+    // Yahoo refreshes its cookies as pages load: keep the newest, unless they are the ones it just refused or the jar
+    // lost the sign-in cookies it started with.
+    if (session.connections > 0 && check !== "login-page" && check !== "browser-unavailable" && !lostSignInCookies(state, latest)) {
       await saveRefreshedSession(db, { platform: "yahoo", sealed: sealSession(latest, input.sessionKey), savedBy: input.holder, exportedAt: stored.exportedAt });
     }
   }
   // A save the re-read could not confirm opened an unverified-write exception, which pauses every move and the alerts
-  // until Kyle checks the team page. Nobody is watching the cloud, so say so at once.
-  const unconfirmed = pass?.outcome === "done" ? (pass.report?.results ?? []).filter((r) => r.outcome === "failed" && r.note.startsWith("posted")) : [];
+  // until Kyle checks the team page. Nobody is watching the cloud, so say so at once, however the pass ended (its note
+  // starts with "posted" exactly when something was sent).
+  const unconfirmed = report.results.filter((r) => r.outcome !== "confirmed" && r.note.startsWith("posted"));
   if (unconfirmed.length) {
-    await input.notify(
+    await push(
       "Cloud browser: a save could not be confirmed",
       `${unconfirmed.map((r) => `${r.type}: ${r.note}`).join("; ")}. Check your team page on Yahoo, then resolve the unverified-write on the site's Exceptions page; moves and alerts are paused until then.`,
     );
   }
   if (!check) return { outcome: "busy", connections: session.connections, pass };
-  await record(check, check === "login-page" ? SIGN_IN_AGAIN : `The cloud ${input.mode} stopped: ${detail}. Approved moves not yet run stay queued; your PC executor can run them.`);
+  // A pass that loaded no Yahoo page (its only move was finished elsewhere or expired) learned nothing about the session:
+  // an earlier failure mark, and the dispatcher's wait after it, stay as they are.
+  if (check === "signed-in" && session.connections === 0) return { outcome: check, connections: 0, pass, detail };
+  await record(check, check === "login-page" ? SIGN_IN_AGAIN : `The cloud ${input.mode} could not finish: ${detail}. Approved moves not yet saved stay approved; your PC executor can run them.`);
   if (failure) throw failure;
   return { outcome: check, connections: session.connections, pass, detail };
 }
