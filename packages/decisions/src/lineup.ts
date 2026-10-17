@@ -40,7 +40,10 @@ export function optimizeLineup(rs: Ruleset, roster: readonly ValuedPlayer[], opt
 
   // Order slots most-constrained first so the search prunes well.
   remainingSlots.sort((a, b) => eligible.get(a)!.size - eligible.get(b)!.size);
-  let best: { total: number; assign: Map<string, string> } = { total: -Infinity, assign: new Map() };
+  // The best lineup has the highest total and, among equal totals, fills the most slots: a player worth 0 (on a bye,
+  // ruled out) still beats an empty slot, in case he plays after all.
+  let best: { total: number; filled: number; assign: Map<string, string> } = { total: -Infinity, filled: -1, assign: new Map() };
+  const beats = (total: number, filled: number) => total > best.total || (total === best.total && filled > best.filled);
   const used = new Set<string>();
   const assign = new Map<string, string>();
   const candidates = remainingSlots.map((slot) =>
@@ -50,10 +53,11 @@ export function optimizeLineup(rs: Ruleset, roster: readonly ValuedPlayer[], opt
   const bound: number[] = new Array(remainingSlots.length + 1).fill(0);
   for (let i = remainingSlots.length - 1; i >= 0; i--) bound[i] = bound[i + 1]! + (candidates[i]![0]?.value ?? 0);
 
-  const dfs = (i: number, total: number) => {
-    if (total + bound[i]! <= best.total) return;
+  const dfs = (i: number, total: number, filled: number) => {
+    // Prune when even every remaining slot filled by its top candidate cannot beat the best found.
+    if (!beats(total + bound[i]!, filled + remainingSlots.length - i)) return;
     if (i === remainingSlots.length) {
-      best = { total, assign: new Map(assign) };
+      best = { total, filled, assign: new Map(assign) };
       return;
     }
     let tried = false;
@@ -62,13 +66,13 @@ export function optimizeLineup(rs: Ruleset, roster: readonly ValuedPlayer[], opt
       tried = true;
       used.add(p.id);
       assign.set(p.id, remainingSlots[i]!);
-      dfs(i + 1, total + p.value);
+      dfs(i + 1, total + p.value, filled + 1);
       used.delete(p.id);
       assign.delete(p.id);
     }
-    if (!tried) dfs(i + 1, total); // slot left empty (short roster)
+    if (!tried) dfs(i + 1, total, filled); // slot left empty (short roster)
   };
-  dfs(0, 0);
+  dfs(0, 0, 0);
 
   const lineup: SlotAssignment[] = [];
   for (const p of roster) {

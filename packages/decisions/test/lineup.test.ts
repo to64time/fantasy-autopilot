@@ -30,6 +30,16 @@ describe("optimizeLineup", () => {
     expect(r.total).toBeCloseTo(18 + 14 + 12 + 13 + 10 + 7 + 9 + 11 + 8 + 7);
   });
 
+  it("starts a player worth 0 (a bye) rather than leave a slot empty at the same total", () => {
+    // Found by the lineupValue property test: the first lineup searched benched te2 and left W/R empty, and an equal
+    // total never replaced it.
+    const byes = [P("qb", "QB", 18), P("rb1", "RB", 12), P("rb2", "RB", 9), P("wr1", "WR", 14), P("wr2", "WR", 11), P("wr3", "WR", 0), P("te1", "TE", 7), P("te2", "TE", 0), P("k", "K", 8), P("def", "DEF", 6)];
+    const r = optimizeLineup(rs, byes);
+    expect(r.violations).toEqual([]);
+    expect(r.lineup.filter((a) => a.slot === "BN")).toEqual([]);
+    expect(r.total).toBe(18 + 12 + 9 + 14 + 11 + 7 + 8 + 6);
+  });
+
   it("keeps locked players where they were", () => {
     const previous = optimizeLineup(rs, roster).lineup;
     const locked = roster.map((p) => (p.id === "qb2" || p.id === "qb1" ? { ...p, locked: true } : p));
