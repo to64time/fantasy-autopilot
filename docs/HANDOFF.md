@@ -46,6 +46,11 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
       release is immediate.
     - `browser_sessions`: sealed text plus `last_check`. Writes are guarded by `exported_at`, so a fresh export wins.
     - Migration `0002_executor_lease_browser_session`.
+  - Behaviour changes on the PC (all rehearsed or tested):
+    - a sign-in page before a save keeps the move approved and raises login-challenge;
+    - a team page without roster tables fails that move instead of raising login-challenge;
+    - any new exception stops the rest of the pass;
+    - closing the window relaunches the browser.
   - `@fa/connector-yahoo`:
     - `session.ts`: AES-256-GCM, HKDF key from `YAHOO_SESSION_KEY`, `yahooOnly`.
     - `page-browser.ts`: `TabYahooBrowser`, the PC's get/post shared with the cloud; 90 s timeout on the in-page save.
@@ -79,8 +84,24 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   3. Both critics independently found a high-severity bug. A cloud sign-in page opened the league-wide
      login-challenge exception, which stops the PC executor and every plan alert. Fixed: the cloud marks its session
      instead. A test shows the PC still confirms the move after a cloud sign-in prompt.
-  4. A second workflow then checked the fix commit (`01be235`). Its results are below.
-- 496 tests pass, 6 skipped; typecheck, web typecheck and the rehearsal are clean.
+  4. A second workflow checked the fix commit (`01be235`): 3 lenses, 2 refuters per finding. All 14 of its findings
+     held, and were fixed in `f6d8365`:
+     - `fetchTeamPage` now uses the strict sign-in test. A signed-in Yahoo error page keeps the top bar's
+       login.yahoo.com links, so it would have stopped the PC pass and opened the league-wide exception. A page
+       with no roster tables now fails as "not a team page".
+     - Cloud: a page Yahoo will not show before a save stops the pass with the move still approved for the PC
+       (`PageUnavailableError`, `page-error`, one push).
+     - Cloud: a save the re-read cannot confirm pushes Kyle at once.
+     - Cloud: a probe during an outage reports `browser-unavailable`.
+     - Cloud: the connection budget is 20 s from before the connect, so most connections cost one unit.
+     - Each move re-checks its row before and after the fresh connection.
+     - PC, pre-existing: closing the browser window failed every later move for good. Now the next pass relaunches
+       the browser; checked with real Chromium.
+     - PC: `login` clears login-challenge itself, with no session key needed.
+     - Docs: the runbook wrongly said an exception pauses only its own move; the migration step on the PC-only
+       path; the cloud cost per month.
+  5. A third, focused round on `f6d8365` is below.
+- 500 tests pass, 6 skipped; typecheck, web typecheck and the rehearsal are clean.
 - **Not verified from here:**
   - the Trigger.dev deploy with `playwright-core` external;
   - Browserless's real behaviour (CDP, `storageState`, the session cap);
