@@ -84,14 +84,19 @@ Approve tap; `auto` → the planner may queue the move itself. The executor enfo
 ## Running the PC executor
 See `docs/SETUP.md` → "PC executor". Commands: `login` (sign in once into the persistent profile), `read --week N`
 (import all rosters; `--market-psv <file>` also stores Yahoo's ranks from ATMFL's psv as a `market` snapshot for the trade proposals), `run [--loop seconds]` (execute approved moves), `export-session` (seal the signed-in session for the cloud browser). It never logs in by itself, never answers a
-CAPTCHA or 2FA prompt, and raises a `login-challenge` exception when Yahoo asks for one.
+CAPTCHA or 2FA prompt, and raises a `login-challenge` exception when Yahoo asks for one. A sign-in page met before a
+move posts (strict test: login.yahoo.com or the username/password form) stops the pass with the move still approved; one
+met after a post leaves the move failed with an `unverified-write` exception, never retried.
 
 ## The cloud browser
 `apps/worker` `yahoo-cloud` runs the same passes (`readPass` / `runPass` in `src/executor.ts`) on a Browserless
 browser, with the session `export-session` sealed on the PC (`src/session.ts`; only Yahoo's cookies, AES-256-GCM, key
 `YAHOO_SESSION_KEY`). `TabYahooBrowser` (`src/page-browser.ts`) is the PC's and the cloud's page loads and form saves.
 Every pass holds the league's executor lease (`@fa/db` `withLease`, renewed before each move), so the two never act
-at once. Setup and the ramp (`YAHOO_CLOUD` off / read / run): `docs/SETUP.md` §8.
+at once; renewing never takes a lease back from an executor that took it meanwhile, and each move re-checks its row and
+open exceptions just before it runs. A sign-in page seen by the cloud marks the session (`browser_sessions.last_check`)
+instead of opening the league's `login-challenge` exception, so it never stops the PC or the alerts. Setup and the ramp
+(`YAHOO_CLOUD` off / read / run): `docs/SETUP.md` §8.
 
 ## Design notes
 - Reads happen one page at a time with a polite delay; nothing is fetched in parallel.

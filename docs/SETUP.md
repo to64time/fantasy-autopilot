@@ -99,7 +99,9 @@ Yahoo moves are made by a browser on your PC, signed in as you (your decision, O
    touching Yahoo as soon as an exception is open or the league is paused. Leave it running on game days (Task
    Scheduler or a terminal), or run it once after tapping Approve.
 If Yahoo shows a login or verification prompt, the executor stops and raises a `login-challenge` exception; run `login`
-again yourself. `pnpm yahoo:rehearse` exercises the same browser code against a local stand-in, no Yahoo involved.
+again yourself (and `export-session`, which clears that exception once your team page loads signed in). A move that met
+the prompt before anything was saved stays approved and runs after you sign in. Stopping the executor mid-pass is fine:
+the next start on this PC takes over the lease the stopped run left behind. `pnpm yahoo:rehearse` exercises the same browser code against a local stand-in, no Yahoo involved.
 
 ## 8. Cloud browser on Yahoo (works with the PC off; off until you switch it on)
 Your decision, Oct 17: the Yahoo browser runs on Trigger.dev through Browserless. Trigger.dev's terms forbid browsing
@@ -108,28 +110,42 @@ Browserless (free plan) and the Trigger.dev job only drives it. Same ledger, lad
 the two never act at once (the executor lease). Your Yahoo cookies travel to Browserless for each pass; no password
 does. A sign-in page, CAPTCHA or 2FA stops it and pushes to your phone.
 1. **Database:** run GitHub → Actions → **Set up database** once after this change is merged (it adds the lease and
-   session tables). Do it before the PC executor's next run: the new executor needs the lease table.
+   session tables). Do it before the PC executor's next run: the new executor stops with "the database is missing the
+   executor tables" until then.
 2. **Browserless:** sign up for the free plan at browserless.io (re-check that it needs no card) and copy the API token.
 3. **A session key:** 32+ letters and digits from your password manager. The same value goes in two places: the PC's
    `.env` as `YAHOO_SESSION_KEY=...`, and Trigger.dev's environment.
 4. **Trigger.dev environment variables:** `BROWSERLESS_TOKEN`, `YAHOO_SESSION_KEY`, `YAHOO_CLOUD=read`. Optional:
    `BROWSERLESS_URL` (default `wss://production-sfo.browserless.io`, the US West region). Then Actions → **Deploy jobs**.
-5. **On the PC** (stop a running `run --loop` first; the profile can't be open twice):
+5. **On the PC** (stop a running `run --loop` first with Ctrl+C; the profile can't be open twice):
    `pnpm --filter @fa/pc-executor start export-session`. It checks that your team page loads signed in, keeps only
    Yahoo's cookies, seals them with the key and stores them. It prints how many cookies it exported.
 6. **Probe:** Trigger.dev → Tasks → `yahoo-cloud` → Test, payload
-   `{"leagueId":"hypeseason","mode":"probe","reason":"first check"}`. "signed-in" means the cloud browser can see
-   your team page. A sign-in page means Yahoo did not accept the session from Browserless's address. Then step 5 again
-   later, or stay on the PC.
+   `{"leagueId":"hypeseason","mode":"probe","reason":"first check"}`. The run's result says:
+   - `signed-in`: Yahoo showed your team page to the cloud browser. Go on to step 7.
+   - `login-page`: Yahoo did not accept the session from Browserless's address. Cloud passes stop by themselves; set
+     `YAHOO_CLOUD=off` and stay on the PC, or try step 5 again another day.
+   - `page-error`: Yahoo answered with something else (a block or error page); the detail shows its status. Same as
+     above.
+   - `bad-key` or `browser-unavailable`: the key differs from the PC's, or the Browserless token or service is the
+     problem.
 7. **The ramp:**
    - `YAHOO_CLOUD=read`: the daily planner books a roster read 15 minutes before each plan run. The PC still makes
      the moves.
    - `YAHOO_CLOUD=run`: also the moves you approve. A check every 10 minutes starts a run when an approved move is
-     waiting.
+     waiting (not paused, no open exception).
    - `YAHOO_CLOUD=off` (or unset) stops it all.
 
    The PC loop can keep running as the backup: whichever executor holds the lease acts, the other waits.
 
-Cost: a pass opens one Browserless connection per 40 seconds of work (each costs 1-2 of the free plan's 1,000 monthly
-units), and the Trigger.dev side is cents a month. If Yahoo asks for a sign-in, cloud passes stop until you run `login`
-and `export-session` on the PC again; export-session also clears the sign-in exception.
+**When something goes wrong** you get one push, not one per pass:
+- **Yahoo asks the cloud to sign in:** cloud passes stop until you export again. Your PC executor and the alerts keep
+  working; this does not open the sign-in exception that stops them. To restart the cloud: Ctrl+C the PC loop,
+  `export-session` (run `login` first if it says you are signed out), start the loop again.
+- **Browserless unreachable, a failed page, or a key that does not open the session:** an approved move that was
+  waiting stays approved (nothing was posted), so the PC can run it. The 10-minute check waits 30 minutes before
+  trying again; booked reads try again on their own schedule.
+
+Cost: a pass opens a Browserless connection for each 30 seconds of work and a fresh one for each move (each costs 1-2
+of the free plan's 1,000 monthly units: about 130-300 in a normal week's reads and moves), and the Trigger.dev side is
+under $0.50 a month.

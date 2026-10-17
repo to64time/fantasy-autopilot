@@ -4,7 +4,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 2t — Saturday Oct 17, 2026 — lineup lock settled; the website set up from a browser
+## Session 2t — Saturday Oct 17, 2026 — lineup lock settled; the website set up from a browser; the cloud browser
 - A cloud session on branch `claude/charming-allen-3s7ql3`, started from main `6e600c8` (PR #7 merged). Kyle opened
   with 2s's summary. Nothing new had arrived: no Yahoo page saves and no comments on the mockup.
 - **Lineup lock settled without the settings page.** Kyle's saved Week 5 page (Sat Oct 10) shows only Egbuka, whose
@@ -31,11 +31,66 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   on the last read.
 - Not checked: the deploy workflow past the CLI's login (no token here), and Supabase from a GitHub runner. Both are
   first checked on Kyle's first runs. The workflow files only reach the Actions tab once they are on main.
-- 466 tests pass, 6 skipped page captures.
+- 466 tests pass, 6 skipped page captures. **Merged as PR #9 (`036e136`)** on Kyle's "merge now".
+
+**Continued: the cloud browser on Yahoo (Kyle: "start now", then "Trigger.dev + Browserless").**
+- **Terms finding (verified at the source):** Trigger.dev's docs say "Direct scraping of third-party websites without
+  the site owner's permission using Trigger.dev Cloud is prohibited and will result in account suspension" (a proxy is
+  required). GitHub's Actions terms forbid any use of hosted runners unrelated to building, testing, deploying or
+  publishing the repo's software. So neither may run a browser against Yahoo directly. Kyle chose Browserless's free
+  plan (about 1,000 thirty-second units a month, 60 s sessions) driven from Trigger.dev over CDP. The other options
+  were PC only, an Oracle free server, or a spare home device. Recorded in CLAUDE.md and DASHBOARD step 7.
+- **Built (branch `claude/charming-allen-3s7ql3`, after `036e136`; off until Kyle switches it on):**
+  - `@fa/db`:
+    - `executor_leases`: one executor per league; database clock; renewal never takes over (`LeaseLostError`);
+      release is immediate.
+    - `browser_sessions`: sealed text plus `last_check`. Writes are guarded by `exported_at`, so a fresh export wins.
+    - Migration `0002_executor_lease_browser_session`.
+  - `@fa/connector-yahoo`:
+    - `session.ts`: AES-256-GCM, HKDF key from `YAHOO_SESSION_KEY`, `yahooOnly`.
+    - `page-browser.ts`: `TabYahooBrowser`, the PC's get/post shared with the cloud; 90 s timeout on the in-page save.
+    - `executor.ts`: `readPass` / `runPass` under the lease; options `loginBlocks` and `ready`; results
+      `busy` / `unavailable` / `login-required`.
+    - `ProviderUnavailableError`, `isSignInPage`, `stopsThePass`.
+    - A sign-in page before a move posts now throws, so the move stays approved. This holds on the PC too, where it
+      raises login-challenge as reads always did.
+    - `executeSubmitted` re-checks the row and any new exceptions right before each move.
+  - `apps/worker`:
+    - `yahoo-cloud` (probe / read / run; `concurrency: { total: 1 }`; no platform retry).
+    - `yahoo-cloud-dispatch`: every 10 min; skips without a usable session; 30 min backoff after a failure; ignores
+      paused moves.
+    - `CloudSession`: 30 s connection budget, 15 s page timeout, a fresh connection before each move, never a save
+      from a blank tab.
+    - `cloudPass`: records a `SessionCheck` and pushes only when it changes.
+    - The daily planner books a cloud read 15 min before each plan run when `YAHOO_CLOUD` is read or run.
+  - `apps/pc-executor`:
+    - Runs the shared pass.
+    - `export-session`: checks a signed-in team page, keeps only Yahoo cookies, resolves login-challenge.
+    - Releases the lease of its own stopped run (same host, dead pid).
+    - A clear error when migration 0002 is missing.
+    - `pnpm yahoo:rehearse` still confirms the save with 1 post.
+  - **Also fixed, pre-existing:** in SDK 4.7.3 a plain string `idempotencyKey` is scoped to the parent run, so a
+    same-day re-run of the daily planner booked every plan run twice. Both booking sites now use
+    `idempotencyKeys.create(key, { scope: "global" })`.
+- **Review:**
+  1. Two reviewers (the PC and lease; the cloud and session) reported 14 findings.
+  2. A workflow checked them: 20 adversarial agents plus 2 completeness critics. 11 findings held; B4, B5, B8 and
+     M1 were refuted.
+  3. Both critics independently found a high-severity bug. A cloud sign-in page opened the league-wide
+     login-challenge exception, which stops the PC executor and every plan alert. Fixed: the cloud marks its session
+     instead. A test shows the PC still confirms the move after a cloud sign-in prompt.
+  4. A second workflow then checked the fix commit (`01be235`). Its results are below.
+- 496 tests pass, 6 skipped; typecheck, web typecheck and the rehearsal are clean.
+- **Not verified from here:**
+  - the Trigger.dev deploy with `playwright-core` external;
+  - Browserless's real behaviour (CDP, `storageState`, the session cap);
+  - whether Yahoo accepts Kyle's session from Browserless's address. SETUP §8.6 has the probe and what each answer
+    means.
 - Next:
-  - Merge this branch so the two workflows appear under Actions (Kyle's call).
-  - Kyle does the browser-only setup; a session watches the first runs and fixes what they show.
-  - The PC is still needed for Yahoo reads and moves until the cloud browser (DASHBOARD step 7) is built.
+  - Kyle's call: when to merge this branch. Merging before his first seed means one setup covers the new tables. Its
+    PC changes are rehearsed but are new code for Sunday.
+  - Then SETUP §8: the Browserless token, the session key, `export-session`, the probe, then `YAHOO_CLOUD=read`, then
+    `run`.
   - The rest is unchanged from 2s.
 
 ---
