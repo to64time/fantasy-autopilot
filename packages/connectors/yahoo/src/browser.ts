@@ -24,6 +24,34 @@ export class LoginRequiredError extends Error {
   }
 }
 
+/**
+ * The browser itself could not be reached (the cloud browser's provider is down, out of units, or refused the token).
+ * Nothing reached Yahoo: a pass stops before its next move and leaves every approved move queued.
+ */
+export class ProviderUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ProviderUnavailableError";
+  }
+}
+
+/**
+ * Yahoo's sign-in page for sure: the browser landed on login.yahoo.com, or the page carries the username/password
+ * form. A stricter test than `looksLikeLogin` (which also counts a non-team page with a login link), used where a
+ * sign-in stops the whole pass instead of failing one move.
+ */
+export function isSignInPage(page: FetchedPage): boolean {
+  return /login\.yahoo\.com/i.test(page.finalUrl) || /name="(username|passwd)"/i.test(page.html);
+}
+
+/**
+ * A failure that stops the whole pass instead of failing one move: Yahoo wants a sign-in, or the browser is gone. Only
+ * thrown before a move has posted anything, so the move stays approved and nothing is sent twice.
+ */
+export function stopsThePass(e: unknown): boolean {
+  return e instanceof LoginRequiredError || e instanceof ProviderUnavailableError;
+}
+
 export function looksLikeLogin(page: FetchedPage): boolean {
   return /login\.yahoo\.com/i.test(page.finalUrl) || (!/statTable/.test(page.html) && /login\.yahoo\.com|name="(username|passwd)"/i.test(page.html));
 }

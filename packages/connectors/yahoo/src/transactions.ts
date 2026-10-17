@@ -18,7 +18,7 @@ import type { PlayerIndex } from "@fa/players";
 import { defenseTeam } from "@fa/players";
 import { type Ruleset, rosterCapacity } from "@fa/rules";
 import type { YahooBrowser } from "./browser";
-import { LoginRequiredError, looksLikeLogin } from "./browser";
+import { LoginRequiredError, isSignInPage, looksLikeLogin, stopsThePass } from "./browser";
 import { rowKeyFor } from "./lineup";
 import { parsePendingClaims, parsePlayersPage, type YahooPlayerListRow } from "./players-page";
 import { fetchTeamPage, rosterFromTeamPage } from "./roster";
@@ -86,6 +86,7 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   try {
     page = await fetchTeamPage(browser, url);
   } catch (e) {
+    if (stopsThePass(e)) throw e;
     return fail(url, false, (e as Error).message);
   }
   const parsed = parseTeamPage(page.html);
@@ -124,8 +125,10 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
     try {
       list = await browser.get(listUrl);
     } catch (e) {
+      if (stopsThePass(e)) throw e;
       return fail(listUrl, false, `could not read the available players: ${(e as Error).message}`);
     }
+    if (isSignInPage(list)) throw new LoginRequiredError(listUrl);
     if (looksLikeLogin(list)) return fail(listUrl, false, new LoginRequiredError(listUrl).message);
     const players = parsePlayersPage(list.html);
     if (!players.rows.length) return fail(listUrl, false, "no player rows on the available-players page (capture it so the parser can be checked)");
@@ -161,8 +164,10 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   try {
     confirm = await browser.get(confirmUrl);
   } catch (e) {
+    if (stopsThePass(e)) throw e;
     return fail(confirmUrl, false, `could not open the confirmation page: ${(e as Error).message}`);
   }
+  if (isSignInPage(confirm)) throw new LoginRequiredError(confirmUrl);
   if (looksLikeLogin(confirm)) return fail(confirmUrl, false, new LoginRequiredError(confirmUrl).message);
   if (confirm.status >= 400 || !confirm.html) return fail(confirmUrl, false, `Yahoo returned ${confirm.status} for the confirmation page`);
   const form = parseTransactionForm(confirm.html);

@@ -14,6 +14,8 @@ export interface BrowserTab {
   content(): Promise<string>;
   url(): string;
   evaluate(fn: (arg: readonly [string, string]) => Promise<PostResult>, arg: readonly [string, string]): Promise<PostResult>;
+  /** Playwright's per-page timeout for loads (the cloud sets it under its provider's connection cap). */
+  setDefaultTimeout?(ms: number): void;
 }
 
 export class TabYahooBrowser implements YahooBrowser {
@@ -43,7 +45,8 @@ export class TabYahooBrowser implements YahooBrowser {
     await this.polite();
     const result = await page.evaluate(
       async ([u, b]) => {
-        const r = await fetch(u, { method: "POST", body: new URLSearchParams(b), credentials: "same-origin", headers: { "content-type": "application/x-www-form-urlencoded" } });
+        // A save that hangs must not hold the executor lease forever; a timeout reads as a failed post (never retried).
+        const r = await fetch(u, { method: "POST", body: new URLSearchParams(b), credentials: "same-origin", headers: { "content-type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(90_000) });
         return { status: r.status, url: r.url, html: await r.text() };
       },
       [url, body.toString()] as const,

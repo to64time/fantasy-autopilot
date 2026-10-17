@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
-import { type BrowserTab, type SessionState, openSession, sealSession, teamPageUrl } from "@fa/connector-yahoo";
+import { type BrowserTab, ProviderUnavailableError, RecordedBrowser, type SessionState, openSession, runPass, sealSession, teamPageUrl } from "@fa/connector-yahoo";
 import { acquireLease, actions, browserSessions, exceptions, leagues, loadBrowserSession, recordIntent, saveExportedSession, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
@@ -35,12 +35,15 @@ const cookieState = (n: number): SessionState => ({ cookies: [{ name: "T", value
 const loadsIn = (s: SessionState) => Number(s.cookies[0]!.value.split("=")[1]);
 
 /** A fake Browserless: pages by URL, posts kept, `onPost` swaps pages; each load bumps the cookie. */
-function fakeRemote(pages: Map<string, string>, onPost?: (pages: Map<string, string>) => void) {
-  const log = { connects: 0, contexts: [] as SessionState[], posts: [] as string[], userAgents: [] as Array<string | undefined> };
+function fakeRemote(pages: Map<string, string>, onPost?: (pages: Map<string, string>) => void, opts: { status?: Map<string, number>; down?: boolean; onLoad?: (url: string) => Promise<void> } = {}) {
+  const log = { connects: 0, contexts: [] as SessionState[], posts: [] as string[], userAgents: [] as Array<string | undefined>, timeouts: [] as number[], connected: true };
   const connect = async (): Promise<RemoteBrowser> => {
+    if (opts.down) throw new Error("connect ECONNREFUSED production-sfo.browserless.io");
     log.connects++;
+    log.connected = true;
     return {
       close: async () => undefined,
+      isConnected: () => log.connected,
       newContext: async ({ storageState, userAgent }) => {
         log.contexts.push(storageState);
         log.userAgents.push(userAgent);
@@ -50,7 +53,8 @@ function fakeRemote(pages: Map<string, string>, onPost?: (pages: Map<string, str
           goto: async (url) => {
             at = url;
             loads++;
-            return { status: () => (pages.has(url) ? 200 : 404) };
+            await opts.onLoad?.(url);
+            return { status: () => opts.status?.get(url) ?? (pages.has(url) ? 200 : 404) };
           },
           content: async () => pages.get(at) ?? "",
           url: () => at,
@@ -59,8 +63,11 @@ function fakeRemote(pages: Map<string, string>, onPost?: (pages: Map<string, str
             onPost?.(pages);
             return { status: 200, url: u, html: "<html>saved</html>" };
           },
+          setDefaultTimeout: (ms) => void log.timeouts.push(ms),
         };
-        return { newPage: async () => tab, storageState: async () => cookieState(loads) };
+        // Third-party cookies pile up in a real browser; only Yahoo's may be sealed back.
+        const withAds = (n: number): SessionState => ({ ...cookieState(n), cookies: [...cookieState(n).cookies, { name: "ad", value: "1", domain: ".doubleclick.net", path: "/", expires: -1, httpOnly: false, secure: true, sameSite: "None" }] });
+        return { newPage: async () => tab, storageState: async () => withAds(loads) };
       },
     };
   };
@@ -104,8 +111,32 @@ describe("CloudSession", () => {
     expect(log.contexts.map(loadsIn)).toEqual([0, 1]);
     expect(log.userAgents).toEqual(["UA", "UA"]);
     await tab2.goto("https://y/a", { waitUntil: "domcontentloaded" });
-    expect(loadsIn(await s.close())).toBe(2);
+    const saved = await s.close();
+    expect(loadsIn(saved)).toBe(2);
+    expect(saved.cookies.map((c) => c.domain)).toEqual([".yahoo.com"]);
     expect(s.connections).toBe(2);
+    expect(log.timeouts).toEqual([15_000, 15_000]);
+  });
+  it("never saves from a blank tab, reconnects a dropped connection, and gives each move a fresh one", async () => {
+    let t = 0;
+    const { connect, log } = fakeRemote(new Map());
+    const s = new CloudSession(connect, cookieState(0), "UA", 30_000, () => t);
+    await expect(s.tab("post")).rejects.toThrow(/no Yahoo page is open/);
+    expect(log.connects).toBe(0);
+    const tab1 = await s.tab("get");
+    log.connected = false;
+    expect(await s.tab("get")).not.toBe(tab1);
+    expect(log.connects).toBe(2);
+    t = 3_000;
+    await s.fresh();
+    expect(log.connects).toBe(2);
+    t = 6_000;
+    await s.fresh();
+    expect(log.connects).toBe(3);
+  });
+  it("turns a Browserless that cannot be reached into ProviderUnavailableError", async () => {
+    const { connect } = fakeRemote(new Map(), undefined, { down: true });
+    await expect(new CloudSession(connect, cookieState(0), "UA").tab("get")).rejects.toBeInstanceOf(ProviderUnavailableError);
   });
   it("reads YAHOO_CLOUD strictly and keeps the token out of the base URL", () => {
     expect(["read", "run", "on", undefined, "RUN"].map(cloudMode)).toEqual(["read", "run", "off", "off", "off"]);
@@ -157,37 +188,97 @@ describe("cloudPass", () => {
     await acquireLease(db, "hypeseason", "pc:host:1");
     const { connect, log } = fakeRemote(new Map([[weekUrl, renderTeamPage(team6, index)]]));
     const r = await cloudPass(input(db, connect, { mode: "run", week: 5 }).i);
-    expect(r).toMatchObject({ outcome: "signed-in", connections: 0, pass: { outcome: "busy", holder: "pc:host:1" } });
+    expect(r).toMatchObject({ outcome: "busy", connections: 0, pass: { outcome: "busy", holder: "pc:host:1" } });
     expect(log.connects).toBe(0);
     expect((await db.select().from(actions))[0]!.status).toBe("submitted");
     await close();
   });
 
-  it("a sign-in page: exception, push to Kyle, the refused cookies not saved, and no further pass until a fresh export", async () => {
+  it("a sign-in page: marked and pushed once, refused cookies not saved, no league exception, no pass until a fresh export", async () => {
     const { db, close } = await setup();
     const before = (await loadBrowserSession(db, "yahoo"))!.sealed;
     const { connect, log } = fakeRemote(new Map([[weekUrl, renderTeamPage([], index, { login: true })]]));
     const { i, pushes } = input(db, connect);
-    expect(await cloudPass(i)).toMatchObject({ outcome: "login-required" });
-    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["login-challenge"]);
-    expect(pushes.map((p) => p.title)).toEqual(["Yahoo wants you to sign in again"]);
+    expect(await cloudPass(i)).toMatchObject({ outcome: "login-page" });
+    // The PC's own session may be fine: no login-challenge, which would stop the PC executor and the alerts.
+    expect(await db.select().from(exceptions)).toEqual([]);
+    expect(pushes.map((p) => p.title)).toEqual(["Yahoo wants the cloud browser to sign in again"]);
     expect(pushes[0]!.body).toMatch(/export-session/);
+    expect(pushes[0]!.body).toMatch(/PC executor and the alerts are not affected/);
     const row = (await loadBrowserSession(db, "yahoo"))!;
     expect(row).toMatchObject({ sealed: before, lastCheck: "login-page" });
     expect(await cloudPass(i)).toMatchObject({ outcome: "skipped", reason: /waiting for a fresh export-session/ });
     expect(log.connects).toBe(1);
-    // Kyle exports again: the next pass runs.
+    expect(pushes).toHaveLength(1);
+    // Kyle exports again: the mark is cleared.
     await saveExportedSession(db, { platform: "yahoo", sealed: sealSession(cookieState(5), KEY) });
     expect((await db.select().from(browserSessions))[0]!.lastCheck).toBeNull();
     await close();
   });
 
-  it("a session sealed with another key is never used, and Kyle is told why", async () => {
+  it("after a cloud sign-in prompt, the PC executor still runs Kyle's approved move", async () => {
+    const { db, close } = await setup({ submitted: true });
+    const { connect } = fakeRemote(new Map([[weekUrl, renderTeamPage([], index, { login: true })]]));
+    expect(await cloudPass(input(db, connect, { mode: "run", week: 5 }).i)).toMatchObject({ outcome: "login-page", pass: { outcome: "login-required" } });
+    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    const pc = new RecordedBrowser({ [weekUrl]: renderTeamPage(team6, index) }, (_u, _b, pages) => {
+      pages.set(weekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
+    });
+    const r = await runPass({ db, browser: pc, leagueId: "hypeseason", ref, season: 2026, ruleset, index, teams: [6], holder: "pc:host:1", log: () => undefined, error: () => undefined }, { week: 5 });
+    expect(r).toMatchObject({ outcome: "done", report: { results: [{ outcome: "confirmed" }] } });
+    await close();
+  });
+
+  it("a block page on the probe is not 'signed-in'; a read that fails is recorded, pushed once and thrown", async () => {
+    const { db, close } = await setup();
+    const probeUrl = teamPageUrl(ref, 6);
+    const blocked = fakeRemote(new Map([[probeUrl, "<html>Sorry, Unable to process request at this time -- error 999.</html>"], [weekUrl, "<html>error 999</html>"]]), undefined, { status: new Map([[probeUrl, 999], [weekUrl, 999]]) });
+    const { i, pushes } = input(db, blocked.connect, { mode: "probe", setting: "read" });
+    expect(await cloudPass(i)).toMatchObject({ outcome: "page-error", detail: /^999 / });
+    expect((await loadBrowserSession(db, "yahoo"))!.lastCheck).toBe("page-error");
+    await expect(cloudPass({ ...i, mode: "read" })).rejects.toThrow(/Yahoo returned 999/);
+    expect(pushes.map((p) => p.title)).toEqual(["Cloud browser: a pass failed"]);
+    await close();
+  });
+
+  it("Browserless down: the approved move stays queued, nothing posted, the session untouched, one push", async () => {
+    const { db, close } = await setup({ submitted: true });
+    const before = (await loadBrowserSession(db, "yahoo"))!.sealed;
+    const { connect } = fakeRemote(new Map(), undefined, { down: true });
+    const { i, pushes } = input(db, connect, { mode: "run", week: 5 });
+    expect(await cloudPass(i)).toMatchObject({ outcome: "browser-unavailable", connections: 0 });
+    expect(await cloudPass(i)).toMatchObject({ outcome: "browser-unavailable" });
+    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    expect(await db.select().from(exceptions)).toEqual([]);
+    expect(pushes.map((p) => p.title)).toEqual(["Cloud browser: Browserless is unavailable"]);
+    expect((await loadBrowserSession(db, "yahoo"))!).toMatchObject({ sealed: before, lastCheck: "browser-unavailable" });
+    await close();
+  });
+
+  it("a fresh export during a pass wins: the pass's cookies and result are not written over it", async () => {
+    const { db, close } = await setup();
+    const fresh = sealSession(cookieState(50), KEY);
+    let exported = false;
+    const { connect } = fakeRemote(new Map([[weekUrl, renderTeamPage(team6, index)]]), undefined, {
+      onLoad: async () => {
+        if (exported) return;
+        exported = true;
+        await saveExportedSession(db, { platform: "yahoo", sealed: fresh, now: new Date("2026-10-17T21:00:00Z") });
+      },
+    });
+    expect(await cloudPass(input(db, connect).i)).toMatchObject({ outcome: "signed-in" });
+    expect((await loadBrowserSession(db, "yahoo"))!).toMatchObject({ sealed: fresh, savedBy: "pc:export", lastCheck: null });
+    await close();
+  });
+
+  it("a session sealed with another key is never used, and Kyle is told once", async () => {
     const { db, close } = await setup();
     const { connect, log } = fakeRemote(new Map());
     const { i, pushes } = input(db, connect, { sessionKey: "y".repeat(40) });
-    expect(await cloudPass(i)).toMatchObject({ outcome: "skipped", reason: /YAHOO_SESSION_KEY on Trigger.dev must match/ });
+    expect(await cloudPass(i)).toMatchObject({ outcome: "bad-key", detail: /YAHOO_SESSION_KEY on Trigger.dev must match/ });
+    expect(await cloudPass(i)).toMatchObject({ outcome: "bad-key" });
     expect(pushes).toHaveLength(1);
+    expect((await loadBrowserSession(db, "yahoo"))!.lastCheck).toBe("bad-key");
     expect(log.connects).toBe(0);
     await close();
   });

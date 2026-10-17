@@ -2,14 +2,15 @@
  * One executor pass, the same on Kyle's PC (`apps/pc-executor`) and in the cloud browser (`apps/worker` yahoo-cloud):
  * read the rosters, or run the approved moves and re-read after a confirmed one. Every pass holds the league's executor
  * lease (`@fa/db` withLease), so the PC and the cloud never act at the same time; the lease is renewed before each move.
- * A Yahoo sign-in page stops the pass and opens a `login-challenge` exception; nothing ever tries to sign in.
+ * A Yahoo sign-in page met before a move posts, a lost lease, or a browser that cannot be reached stops the pass with the
+ * remaining moves still approved. On the PC a sign-in page opens a `login-challenge` exception; nothing ever tries to sign in.
  */
 import type { MarketSnapshot } from "@fa/core";
-import { type Db, raiseException, snapshots, withLease } from "@fa/db";
+import { type Db, LeaseLostError, raiseException, snapshots, withLease } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
-import { LoginRequiredError, type YahooBrowser } from "./browser";
+import { LoginRequiredError, ProviderUnavailableError, type YahooBrowser, stopsThePass } from "./browser";
 import { executeSubmitted, type ExecuteReport } from "./execute";
 import { saveMarketSnapshot } from "./market";
 import { importRosters, latestImport } from "./roster";
@@ -30,14 +31,23 @@ export interface PassContext {
   holder: string;
   /** Ledger actor for the moves this executor runs. */
   actor?: string;
+  /**
+   * Whether a Yahoo sign-in page opens the league's `login-challenge` exception, which stops every executor and the plan
+   * alerts until Kyle signs in (default true: the PC's own session is the one that failed). The cloud passes false: its
+   * session is marked instead, so a sign-in prompt seen only from the cloud never blocks the PC or the alerts.
+   */
+  loginBlocks?: boolean;
+  /** Called before each move, after the lease is renewed (the cloud opens a fresh connection here). */
+  ready?: () => Promise<void>;
   log: (line: string) => void;
   error: (line: string) => void;
 }
 
 export type PassResult =
   | { outcome: "done"; report?: ExecuteReport; imported: number }
-  | { outcome: "busy"; holder: string; expiresAt: Date }
-  | { outcome: "login-required"; message: string };
+  | { outcome: "busy"; holder: string; expiresAt?: Date }
+  | { outcome: "login-required"; message: string }
+  | { outcome: "unavailable"; message: string };
 
 /** Import every team's roster for `week` (the roster-import snapshot the planner reads), logging what was found. */
 export async function readRosters(ctx: PassContext, week: number): Promise<void> {
@@ -81,8 +91,17 @@ async function leased(ctx: PassContext, fn: (renew: () => Promise<void>) => Prom
     }
     return r.value;
   } catch (e) {
+    // Each of these stops the pass before its next move: the moves not yet run stay approved for the next pass.
+    if (e instanceof LeaseLostError) {
+      ctx.log(`${new Date().toISOString()} ${e.message}`);
+      return { outcome: "busy", holder: e.holder };
+    }
+    if (e instanceof ProviderUnavailableError) {
+      ctx.error(`${new Date().toISOString()} the browser is unavailable: ${e.message}`);
+      return { outcome: "unavailable", message: e.message };
+    }
     if (!(e instanceof LoginRequiredError)) throw e;
-    await raiseException(ctx.db, { leagueId: ctx.leagueId, kind: "login-challenge", message: e.message });
+    if (ctx.loginBlocks !== false) await raiseException(ctx.db, { leagueId: ctx.leagueId, kind: "login-challenge", message: e.message });
     ctx.error(e.message);
     return { outcome: "login-required", message: e.message };
   }
@@ -113,12 +132,16 @@ export async function runPass(ctx: PassContext, opts: { week?: number; reimportH
       try {
         if (await reimportIfStale(ctx, opts.week ?? (await planWeek(ctx.db, ctx.leagueId, ctx.season)), opts.reimportHours)) imported++;
       } catch (e) {
-        if (e instanceof LoginRequiredError) throw e;
+        if (stopsThePass(e)) throw e;
         ctx.error(`${new Date().toISOString()} roster re-import failed, continuing: ${(e as Error).message}`);
       }
     }
     const week = opts.week ?? (await planWeek(ctx.db, ctx.leagueId, ctx.season));
-    const report = await executeSubmitted(ctx.db, ctx.browser, { leagueId: ctx.leagueId, ref: ctx.ref, season: ctx.season, ruleset: ctx.ruleset, index: ctx.index, currentWeek: week, actor: ctx.actor, beforeMove: renew });
+    const beforeMove = async () => {
+      await renew();
+      await ctx.ready?.();
+    };
+    const report = await executeSubmitted(ctx.db, ctx.browser, { leagueId: ctx.leagueId, ref: ctx.ref, season: ctx.season, ruleset: ctx.ruleset, index: ctx.index, currentWeek: week, actor: ctx.actor, beforeMove });
     ctx.log(`${new Date().toISOString()} considered ${report.considered} approved move(s)`);
     for (const r of report.results) ctx.log(`  ${r.outcome.padEnd(9)} ${r.type} ${r.actionId}: ${r.note}`);
     if (week && report.results.some((r) => r.outcome === "confirmed")) {

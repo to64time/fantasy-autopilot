@@ -78,6 +78,8 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
   const now = input.now ?? new Date();
   const actor = input.actor ?? "executor:yahoo";
   const report: ExecuteReport = { considered: 0, results: [] };
+  /** Exceptions this pass raised about one row (a guardrail): they stop that row, not the rest of this pass. */
+  const guardrails = new Set<string>();
   const [league] = await db.select().from(leagues).where(eq(leagues.id, input.leagueId));
   if (!league) throw new Error(`League ${input.leagueId} is not in the database`);
   const settings = (league.settings ?? {}) as LeagueSettings;
@@ -96,7 +98,7 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       continue;
     }
     if (executionPolicy(settings.automation?.[a.type]) === "never") {
-      await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "ladder", message: `${a.type} is approved in the ledger but the league's automation level for it is ${settings.automation?.[a.type] ?? "unset"}; raise the level or cancel the move.` });
+      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "ladder", message: `${a.type} is approved in the ledger but the league's automation level for it is ${settings.automation?.[a.type] ?? "unset"}; raise the level or cancel the move.` })).id);
       skip("ladder forbids execution at this automation level");
       continue;
     }
@@ -113,29 +115,29 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
     }
     const drop = (a.payload as { drop?: unknown }).drop;
     if (typeof drop === "string" && settings.protectedPlayerIds?.includes(drop)) {
-      await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "protected-player", message: `${a.type} would drop protected player ${drop}; the system never drops a protected player. Cancel the move or remove the protection.` });
+      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "protected-player", message: `${a.type} would drop protected player ${drop}; the system never drops a protected player. Cancel the move or remove the protection.` })).id);
       skip("would drop a protected player");
       continue;
     }
     if (typeof drop === "string" && valuable.has(drop) && !(await approvedByKyle(db, a.id))) {
-      await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "approval-required", message: `${a.type} would drop a valuable player (${valuable.get(drop)}) without Kyle's own approval; dropping a valuable player always needs it. Approve it from the alert or cancel it.` });
+      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "approval-required", message: `${a.type} would drop a valuable player (${valuable.get(drop)}) without Kyle's own approval; dropping a valuable player always needs it. Approve it from the alert or cancel it.` })).id);
       skip("dropping a valuable player needs Kyle's own approval");
       continue;
     }
     const give = (a.payload as { give?: unknown }).give;
     const protectedGive = Array.isArray(give) ? give.filter((id): id is string => typeof id === "string" && !!settings.protectedPlayerIds?.includes(id)) : [];
     if (protectedGive.length && sendsATrade(a)) {
-      await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "protected-player", message: `${a.type} would trade away protected player ${protectedGive.join(", ")}; the system never offers a protected player. Cancel the move or remove the protection.` });
+      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "protected-player", message: `${a.type} would trade away protected player ${protectedGive.join(", ")}; the system never offers a protected player. Cancel the move or remove the protection.` })).id);
       skip("would trade away a protected player");
       continue;
     }
     if (sendsATrade(a) && !(await approvedByKyle(db, a.id))) {
-      await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "approval-required", message: `${a.type} reached the queue without Kyle's own approval; sending a trade always needs it. Approve it from the alert or cancel it.` });
+      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "approval-required", message: `${a.type} reached the queue without Kyle's own approval; sending a trade always needs it. Approve it from the alert or cancel it.` })).id);
       skip("a trade is only sent after Kyle's own approval");
       continue;
     }
     if (!EXECUTABLE_TYPES.has(a.type)) {
-      await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unsupported-action", message: `The Yahoo executor cannot run ${a.type} yet; do it on Yahoo and mark it done, or cancel it.` });
+      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unsupported-action", message: `The Yahoo executor cannot run ${a.type} yet; do it on Yahoo and mark it done, or cancel it.` })).id);
       skip(`${a.type} is not executable yet`);
       continue;
     }
@@ -145,6 +147,19 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       continue;
     }
     await input.beforeMove?.();
+    // Just before the platform is touched: the row must still be approved and nothing may have blocked automation since
+    // the queue was read (another executor's result, or this pass's own unverified write; not a guardrail raised for
+    // another row, which only stops that row in this pass, as before).
+    const [fresh] = await db.select({ status: actions.status }).from(actions).where(eq(actions.id, a.id));
+    if (fresh?.status !== "submitted") {
+      skip(`no longer approved (now ${fresh?.status ?? "missing"}); not run`);
+      continue;
+    }
+    const blockedNow = (await openExceptions(db, input.leagueId)).filter((e) => !guardrails.has(e.id));
+    if (blockedNow.length) {
+      skip(`open exception(s) block automation: ${blockedNow.map((e) => e.kind).join(", ")}`);
+      continue;
+    }
     const outcome = a.type === "set_lineup"
       ? await runOne(db, browser, input, a, week, actor)
       : a.type === "trade_propose" || a.type === "trade_respond"

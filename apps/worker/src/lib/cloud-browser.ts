@@ -4,14 +4,22 @@
  * Browserless (free plan) and this job only drives it over CDP. Kyle's signed-in session comes from his PC, sealed;
  * the job opens it, presents his PC's user agent, and seals the refreshed cookies back after each pass.
  *
- * Browserless's free plan caps a connection at a minute or two (its pages disagree), so `CloudSession` reconnects
- * before a page load once a connection is CONNECTION_BUDGET_MS old, carrying the cookies over. A form save always runs
- * on the tab its form page is on and never triggers a reconnect.
+ * Browserless's free plan caps a connection at 60 s, so `CloudSession` reconnects before a page load once a connection
+ * is CONNECTION_BUDGET_MS old (or dropped), carrying the cookies over, and opens a fresh one before each move. A form save
+ * always runs on the tab its form page is on and never triggers a reconnect. A connection that cannot be opened is a
+ * ProviderUnavailableError: the pass stops with every approved move still queued.
  */
-import type { BrowserTab, SessionState } from "@fa/connector-yahoo";
+import { type BrowserTab, ProviderUnavailableError, type SessionState, yahooOnly } from "@fa/connector-yahoo";
 
-/** Reconnect before a page load past this age: well inside a one-minute cap, with room for the load and a save. */
-export const CONNECTION_BUDGET_MS = 40_000;
+/**
+ * Reconnect before a page load past this age. Browserless's free plan cuts a connection at 60 s; a load started at 30 s
+ * plus the polite wait and PAGE_TIMEOUT_MS ends by about 47 s, with room for a save on the same tab.
+ */
+export const CONNECTION_BUDGET_MS = 30_000;
+/** Playwright's timeout for a page load on the cloud tab (its default is 30 s). */
+export const PAGE_TIMEOUT_MS = 15_000;
+/** Before a move, a connection younger than this is kept; an older one is replaced, so the move starts with a full budget. */
+export const FRESH_FOR_MOVE_MS = 5_000;
 
 export interface RemoteContext {
   newPage(): Promise<BrowserTab>;
@@ -20,6 +28,7 @@ export interface RemoteContext {
 export interface RemoteBrowser {
   newContext(options: { storageState: SessionState; userAgent?: string; viewport: { width: number; height: number } }): Promise<RemoteContext>;
   close(): Promise<void>;
+  isConnected?(): boolean;
 }
 
 export class CloudSession {
@@ -38,25 +47,45 @@ export class CloudSession {
     private readonly clock: () => number = Date.now,
   ) {}
 
-  /** The tab for `TabYahooBrowser`: a page load may reconnect, a form save never does. */
+  /**
+   * The tab for `TabYahooBrowser`. A page load may reconnect (old or dropped connection); a form save always runs on the
+   * tab its form page was loaded in, and never on a fresh blank tab, where the same-origin save would go out without
+   * Yahoo's cookies.
+   */
   async tab(purpose: "get" | "post"): Promise<BrowserTab> {
-    if (!this.page || (purpose === "get" && this.clock() - this.openedAt > this.budgetMs)) await this.reopen();
+    if (purpose === "post") {
+      if (!this.page) throw new Error("no Yahoo page is open to save from");
+      return this.page;
+    }
+    if (!this.page || this.clock() - this.openedAt > this.budgetMs || this.browser?.isConnected?.() === false) await this.reopen();
     return this.page!;
+  }
+
+  /** Before a move: a connection with its whole budget ahead, so the move's reads and save never straddle a reconnect. */
+  async fresh(): Promise<void> {
+    if (!this.page || this.clock() - this.openedAt > FRESH_FOR_MOVE_MS || this.browser?.isConnected?.() === false) await this.reopen();
   }
 
   private async reopen(): Promise<void> {
     await this.saveAndClose();
-    this.browser = await this.connect();
-    this.connections++;
-    this.context = await this.browser.newContext({ storageState: this.state, userAgent: this.userAgent, viewport: { width: 1280, height: 900 } });
-    this.page = await this.context.newPage();
+    try {
+      this.browser = await this.connect();
+      this.connections++;
+      this.context = await this.browser.newContext({ storageState: this.state, userAgent: this.userAgent, viewport: { width: 1280, height: 900 } });
+      this.page = await this.context.newPage();
+      this.page.setDefaultTimeout?.(PAGE_TIMEOUT_MS);
+    } catch (e) {
+      await this.saveAndClose();
+      throw new ProviderUnavailableError(`could not open a Browserless browser: ${(e as Error).message}`);
+    }
     this.openedAt = this.clock();
   }
 
   private async saveAndClose(): Promise<void> {
     if (this.context) {
       try {
-        this.state = await this.context.storageState();
+        // Only Yahoo's cookies and storage are kept, as on the PC's export.
+        this.state = yahooOnly(await this.context.storageState());
       } catch {
         // The provider closed the connection first: keep the cookies we had.
       }

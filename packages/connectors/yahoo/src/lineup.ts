@@ -7,7 +7,7 @@ import type { Period } from "@fa/core";
 import type { PlayerIndex } from "@fa/players";
 import { defenseTeam } from "@fa/players";
 import { type Ruleset, type SlotAssignment, validateLineup } from "@fa/rules";
-import type { YahooBrowser } from "./browser";
+import { type YahooBrowser, stopsThePass } from "./browser";
 import { fetchTeamPage, rosterFromTeamPage } from "./roster";
 import { buildLineupBody, normalizeSlot, parseRosterForm } from "./roster-form";
 import { parseTeamPage, type YahooRosterRow } from "./team-page";
@@ -33,6 +33,7 @@ export async function setLineup(browser: YahooBrowser, input: SetLineupInput): P
   try {
     page = await fetchTeamPage(browser, url);
   } catch (e) {
+    if (stopsThePass(e)) throw e;
     return { outcome: "failed", posted: false, url, reason: (e as Error).message };
   }
   const parsed = parseTeamPage(page.html);

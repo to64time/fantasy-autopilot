@@ -1,5 +1,6 @@
+import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { acquireLease, executorLeases, leagues, releaseLease, withLease } from "../src/index";
+import { LeaseLostError, acquireLease, executorLeases, leagues, releaseLease, renewLease, withLease } from "../src/index";
 import { openMemoryDb } from "../src/testing";
 
 async function setup() {
@@ -50,6 +51,31 @@ describe("executor lease", () => {
     ).rejects.toThrow(/lost to cloud:run_2/);
     expect((await db.select().from(executorLeases))[0]!.holder).toBe("cloud:run_2");
     expect((await acquireLease(db, "hypeseason", "pc:host:1")).ok).toBe(false);
+    await close();
+  });
+
+  it("a renewal never takes the lease back from an executor that took it meanwhile, even after that one released it", async () => {
+    const { db, close } = await setup();
+    await acquireLease(db, "hypeseason", "pc:host:1", { now: new Date("2026-10-18T15:00:00Z"), ttlMs: 60_000 });
+    // The PC sleeps past its lease; the cloud takes it, runs and gives it back.
+    expect((await acquireLease(db, "hypeseason", "cloud:run_1", { now: new Date("2026-10-18T15:16:00Z") })).ok).toBe(true);
+    await releaseLease(db, "hypeseason", "cloud:run_1");
+    await expect(renewLease(db, "hypeseason", "pc:host:1")).rejects.toBeInstanceOf(LeaseLostError);
+    // An expired lease nobody else took is still this holder's to renew.
+    await acquireLease(db, "hypeseason", "pc:host:2", { now: new Date("2026-10-18T15:20:00Z"), ttlMs: 1 });
+    await expect(renewLease(db, "hypeseason", "pc:host:2")).resolves.toBeUndefined();
+    await close();
+  });
+
+  it("a failed release is reported, not thrown over the pass's own result", async () => {
+    const { db, close } = await setup();
+    const errors: unknown[] = [];
+    const r = await withLease(db, "hypeseason", "pc:host:1", async () => {
+      await db.execute(sql`alter table executor_leases rename to executor_leases_gone`);
+      return "done";
+    }, { onReleaseError: (e) => errors.push(e) });
+    expect(r).toEqual({ ran: true, value: "done" });
+    expect(errors).toHaveLength(1);
     await close();
   });
 });

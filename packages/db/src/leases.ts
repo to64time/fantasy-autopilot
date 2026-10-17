@@ -12,25 +12,53 @@ export const EXECUTOR_LEASE_MS = 15 * 60_000;
 
 export type LeaseResult = { ok: true; expiresAt: Date } | { ok: false; holder: string; expiresAt: Date };
 
+/** The lease went to another executor during a pass: stop before the next move. */
+export class LeaseLostError extends Error {
+  constructor(public readonly leagueId: string, public readonly holder: string) {
+    super(`executor lease for ${leagueId} lost to ${holder}; stopping before the next move`);
+    this.name = "LeaseLostError";
+  }
+}
+
 /**
  * Take the league's lease for `holder`, or extend it if `holder` already has it. Fails while another holder's lease
  * runs. Times are the database's clock (`now()`), so a PC clock that runs fast cannot take a lease early; `now` is for tests.
  */
 export async function acquireLease(db: Db, leagueId: string, holder: string, opts: { now?: Date; ttlMs?: number } = {}): Promise<LeaseResult> {
-  const now = opts.now ? sql`${opts.now.toISOString()}::timestamptz` : sql`now()`;
-  const expiresAt = sql`${now} + ${opts.ttlMs ?? EXECUTOR_LEASE_MS} * interval '1 millisecond'`;
-  const taken = await db
-    .insert(executorLeases)
-    .values({ leagueId, holder, acquiredAt: now, expiresAt })
-    .onConflictDoUpdate({
-      target: executorLeases.leagueId,
-      set: { holder, expiresAt, acquiredAt: sql`case when ${executorLeases.holder} = ${holder} then ${executorLeases.acquiredAt} else ${now} end` },
-      setWhere: or(eq(executorLeases.holder, holder), sql`${executorLeases.expiresAt} <= ${now}`),
-    })
+  for (let attempt = 0; ; attempt++) {
+    const now = opts.now ? sql`${opts.now.toISOString()}::timestamptz` : sql`now()`;
+    const expiresAt = sql`${now} + ${opts.ttlMs ?? EXECUTOR_LEASE_MS} * interval '1 millisecond'`;
+    const taken = await db
+      .insert(executorLeases)
+      .values({ leagueId, holder, acquiredAt: now, expiresAt })
+      .onConflictDoUpdate({
+        target: executorLeases.leagueId,
+        set: { holder, expiresAt, acquiredAt: sql`case when ${executorLeases.holder} = ${holder} then ${executorLeases.acquiredAt} else ${now} end` },
+        setWhere: or(eq(executorLeases.holder, holder), sql`${executorLeases.expiresAt} <= ${now}`),
+      })
+      .returning();
+    if (taken[0]) return { ok: true, expiresAt: taken[0].expiresAt };
+    const [other] = await db.select().from(executorLeases).where(eq(executorLeases.leagueId, leagueId));
+    // Released between the two statements: try once more rather than report a lease that ended in 1970.
+    if (attempt === 0 && (!other || other.expiresAt.getTime() <= (opts.now ?? new Date()).getTime())) continue;
+    return { ok: false, holder: other?.holder ?? "unknown", expiresAt: other?.expiresAt ?? new Date() };
+  }
+}
+
+/**
+ * Extend `holder`'s lease. Never takes one over: every acquire writes its own holder, so a row still naming `holder` proves
+ * no other executor took the lease in between (even if it ran out while this one slept). Throws LeaseLostError otherwise.
+ */
+export async function renewLease(db: Db, leagueId: string, holder: string, opts: { ttlMs?: number } = {}): Promise<void> {
+  const renewed = await db
+    .update(executorLeases)
+    .set({ expiresAt: sql`now() + ${opts.ttlMs ?? EXECUTOR_LEASE_MS} * interval '1 millisecond'` })
+    .where(and(eq(executorLeases.leagueId, leagueId), eq(executorLeases.holder, holder)))
     .returning();
-  if (taken[0]) return { ok: true, expiresAt: taken[0].expiresAt };
-  const [other] = await db.select().from(executorLeases).where(eq(executorLeases.leagueId, leagueId));
-  return { ok: false, holder: other?.holder ?? "unknown", expiresAt: other?.expiresAt ?? new Date(0) };
+  if (!renewed[0]) {
+    const [other] = await db.select().from(executorLeases).where(eq(executorLeases.leagueId, leagueId));
+    throw new LeaseLostError(leagueId, other?.holder ?? "nobody");
+  }
 }
 
 /** Give the lease back (only `holder`'s own); the next executor can take it at once. */
@@ -38,26 +66,30 @@ export async function releaseLease(db: Db, leagueId: string, holder: string): Pr
   await db.update(executorLeases).set({ expiresAt: new Date(0) }).where(and(eq(executorLeases.leagueId, leagueId), eq(executorLeases.holder, holder)));
 }
 
+/** The league's lease row, if any. */
+export async function currentLease(db: Db, leagueId: string): Promise<{ holder: string; expiresAt: Date } | undefined> {
+  const [row] = await db.select().from(executorLeases).where(eq(executorLeases.leagueId, leagueId));
+  return row ? { holder: row.holder, expiresAt: row.expiresAt } : undefined;
+}
+
 /**
  * Run `fn` holding the league's lease. Returns `{ ran: false }` without calling it when another holder has the lease.
- * `renew` extends the lease (call it between moves); it throws if the lease was lost, so no move runs without it.
+ * `renew` extends the lease (call it between moves); it throws LeaseLostError if another executor took it, so no move
+ * runs without it. A failed release is logged, not thrown: the lease runs out on its own, and the pass's own result
+ * (or error) is what the caller needs.
  */
 export async function withLease<T>(
   db: Db,
   leagueId: string,
   holder: string,
   fn: (renew: () => Promise<void>) => Promise<T>,
-  opts: { ttlMs?: number } = {},
+  opts: { ttlMs?: number; onReleaseError?: (e: unknown) => void } = {},
 ): Promise<{ ran: true; value: T } | { ran: false; holder: string; expiresAt: Date }> {
   const first = await acquireLease(db, leagueId, holder, opts);
   if (!first.ok) return { ran: false, holder: first.holder, expiresAt: first.expiresAt };
-  const renew = async () => {
-    const r = await acquireLease(db, leagueId, holder, opts);
-    if (!r.ok) throw new Error(`executor lease for ${leagueId} lost to ${r.holder}; stopping before the next move`);
-  };
   try {
-    return { ran: true, value: await fn(renew) };
+    return { ran: true, value: await fn(() => renewLease(db, leagueId, holder, opts)) };
   } finally {
-    await releaseLease(db, leagueId, holder);
+    await releaseLease(db, leagueId, holder).catch((e) => (opts.onReleaseError ?? ((err) => console.error(`executor lease release failed (it runs out on its own): ${(err as Error).message}`)))(e));
   }
 }

@@ -4,6 +4,7 @@ import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-man
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import {
+  LoginRequiredError,
   RecordedBrowser, addDrop, addPlayerUrl, buildTransactionBody, dropPlayerUrl, parsePendingClaims, parsePlayersPage, parseTransactionForm, playersUrl, teamPageUrl,
 } from "../src/index";
 import { renderConfirmPage, renderPlayersPage, renderTeamPage, type FreeAgentRow } from "./synthetic";
@@ -191,10 +192,15 @@ describe("addDrop", () => {
     expect(await addDrop(browser, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id, pendingClaimDrops: committed })).toMatchObject({ outcome: "confirmed", posted: true });
   });
   it("stops at a login page on the players list or the confirmation page", async () => {
+    // Yahoo's sign-in form stops the whole pass before anything is posted (the move keeps its approval).
     const login = renderTeamPage([], index, { login: true });
     const onList = new RecordedBrowser({ ...pages([faRow(fa)]), [listUrl("WR")]: login });
-    expect(await addDrop(onList, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/login/) });
+    await expect(addDrop(onList, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).rejects.toBeInstanceOf(LoginRequiredError);
     const onConfirm = new RecordedBrowser({ ...pages([faRow(fa)]), [confirmUrl]: login });
-    expect(await addDrop(onConfirm, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/login/) });
+    await expect(addDrop(onConfirm, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).rejects.toBeInstanceOf(LoginRequiredError);
+    expect([...onList.posts, ...onConfirm.posts]).toEqual([]);
+    // A page that only links to login.yahoo.com is not proof of a sign-in: that move fails, the pass goes on.
+    const linkOnly = new RecordedBrowser({ ...pages([faRow(fa)]), [listUrl("WR")]: `<html><body><a href="https://login.yahoo.com/">Sign in</a></body></html>` });
+    expect(await addDrop(linkOnly, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/login/) });
   });
 });

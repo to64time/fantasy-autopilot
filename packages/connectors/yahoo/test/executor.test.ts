@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
 import { acquireLease, actions, exceptions, executorLeases, leagues, recordIntent, snapshots, transition } from "@fa/db";
+import { ProviderUnavailableError } from "../src/index";
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
@@ -83,7 +84,9 @@ describe("executor pass (PC and cloud)", () => {
       },
       post: (u, b) => browser.post(u, b),
     };
-    await expect(runPass(ctx(db, stealing, "cloud:run_1"), { week: 5, reimportHours: 6 })).rejects.toThrow(/lease for hypeseason lost to pc:host:1/);
+    const lines: string[] = [];
+    expect(await runPass(ctx(db, stealing, "cloud:run_1", lines), { week: 5, reimportHours: 6 })).toMatchObject({ outcome: "busy", holder: "pc:host:1" });
+    expect(lines.join("\n")).toMatch(/lease for hypeseason lost to pc:host:1/);
     expect(browser.posts).toEqual([]);
     expect((await db.select().from(actions))[0]!.status).toBe("submitted");
     await close();
@@ -96,6 +99,41 @@ describe("executor pass (PC and cloud)", () => {
     expect(r).toMatchObject({ outcome: "login-required", message: expect.stringMatching(/login/) });
     expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["login-challenge"]);
     expect((await acquireLease(db, "hypeseason", "pc:host:1")).ok).toBe(true);
+    await close();
+  });
+
+  it("a sign-in page before the save: nothing posted, the move stays approved, and only the PC opens the league exception", async () => {
+    for (const loginBlocks of [true, false]) {
+      const { db, close } = await setup();
+      const browser = new RecordedBrowser({ [url]: renderTeamPage([], index, { login: true }) });
+      const r = await runPass({ ...ctx(db, browser, "pc:host:1"), loginBlocks }, { week: 5 });
+      expect(r).toMatchObject({ outcome: "login-required" });
+      expect(browser.posts).toEqual([]);
+      expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+      expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(loginBlocks ? ["login-challenge"] : []);
+      await close();
+    }
+  });
+
+  it("a browser that cannot be reached stops the pass before the move: approval kept, nothing posted, no exception", async () => {
+    const { db, close } = await setup();
+    const browser = browserThatSaves();
+    const r = await runPass({ ...ctx(db, browser, "cloud:run_1"), ready: async () => { throw new ProviderUnavailableError("Browserless said 429"); } }, { week: 5 });
+    expect(r).toMatchObject({ outcome: "unavailable", message: "Browserless said 429" });
+    expect(browser.posts).toEqual([]);
+    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    expect(await db.select().from(exceptions)).toEqual([]);
+    expect((await acquireLease(db, "hypeseason", "pc:host:1")).ok).toBe(true);
+    await close();
+  });
+
+  it("a move another executor finished after the queue was read is not run", async () => {
+    const { db, close } = await setup();
+    const browser = browserThatSaves();
+    const [row] = await db.select().from(actions);
+    const r = await runPass({ ...ctx(db, browser, "pc:host:1"), ready: async () => void (await transition(db, { actionId: row!.id, from: "submitted", to: "failed", actor: "executor:yahoo-cloud" })) }, { week: 5 });
+    expect(r).toMatchObject({ outcome: "done", report: { results: [{ outcome: "skipped", note: expect.stringMatching(/no longer approved \(now failed\)/) }] } });
+    expect(browser.posts).toEqual([]);
     await close();
   });
 });

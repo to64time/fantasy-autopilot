@@ -4,6 +4,7 @@ import { parseScrape, rosterFromScrape } from "@fa/connector-manual";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import {
+  LoginRequiredError,
   RecordedBrowser, buildProposeBody, confirmationStep, decisionControl, parsePendingClaims, parseProposeForm, parseTradeOffers, parseTradeReviewPage, proposeTrade, proposeTradeUrl, readTradeOffers, respondTrade, teamPageUrl,
 } from "../src/index";
 import { renderProposePage, renderTeamPage, renderTradeReviewPage, type SyntheticOffer } from "./synthetic";
@@ -171,7 +172,7 @@ describe("respondTrade", () => {
     const stuck = new RecordedBrowser(pages(), () => "<html>ok</html>");
     expect(await respondTrade(stuck, { ...base(), ...sides, decision: "reject" })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/still pending/) });
     const login = new RecordedBrowser(pages(renderTeamPage([], index, { login: true })));
-    expect(await respondTrade(login, { ...base(), ...sides, decision: "reject" })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/login/) });
+    await expect(respondTrade(login, { ...base(), ...sides, decision: "reject" })).rejects.toBeInstanceOf(LoginRequiredError);
     expect(login.posts).toEqual([]);
   });
 });

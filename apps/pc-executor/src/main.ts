@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { and, eq, sql } from "drizzle-orm";
-import { exceptions, leagues, openPostgres, resolveException, saveExportedSession } from "@fa/db";
+import { currentLease, exceptions, leagues, openPostgres, releaseLease, resolveException, saveExportedSession } from "@fa/db";
 import { type PassContext, leagueUrl, parseMarketPsv, readPass, resolveMarket, runPass, sealSession, teamPageUrl, yahooCookieCount } from "@fa/connector-yahoo";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
@@ -72,6 +72,9 @@ async function requireDb() {
     await handle.db.execute(sql`select 1`);
     const row = await handle.db.select({ id: leagues.id }).from(leagues).where(eq(leagues.id, leagueCfg!.id)).limit(1);
     if (row.length === 0) throw new Error(`league ${leagueCfg!.id} is not in the database yet: run \`pnpm db:seed\` first (docs/SETUP.md §1)`);
+    // The lease and session tables came with migration 0002: say so plainly instead of failing on a missing relation.
+    const [tables] = (await handle.db.execute(sql`select to_regclass('public.executor_leases') is not null as leases, to_regclass('public.browser_sessions') is not null as sessions`)) as unknown as Array<{ leases: boolean; sessions: boolean }>;
+    if (!tables?.leases || !tables?.sessions) throw new Error("the database is missing the executor tables: run GitHub → Actions → Set up database (or `pnpm db:seed`) first (docs/SETUP.md §8)");
   } catch (e) {
     await handle.close().catch(() => undefined);
     throw e;
@@ -81,6 +84,25 @@ async function requireDb() {
 
 type Db = Awaited<ReturnType<typeof requireDb>>["db"];
 
+/**
+ * A lease left by an earlier run of this executor on this PC that was stopped mid-pass (Ctrl+C, a closed window, Task
+ * Scheduler): released now instead of waiting up to 15 minutes. Only this machine's own holders, and only when that
+ * process is gone; a live one (or a reused pid) is left alone, and the cloud's lease is never touched.
+ */
+async function releaseOwnStoppedLease(db: Db): Promise<void> {
+  const lease = await currentLease(db, leagueCfg!.id);
+  const m = lease?.holder.match(/^pc:(.+):(\d+)$/);
+  if (!lease || !m || m[1] !== hostname() || Number(m[2]) === process.pid) return;
+  try {
+    process.kill(Number(m[2]), 0);
+    return; // still running
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ESRCH") return;
+  }
+  await releaseLease(db, leagueCfg!.id, lease.holder);
+  console.log(`released the lease left by a stopped run on this PC (${lease.holder})`);
+}
+
 function passContext(db: Db): PassContext {
   const teams = Array.from({ length: Number(values.teams) }, (_, i) => i + 1);
   return { db, browser, leagueId: leagueCfg!.id, ref, season, ruleset, index, teams, holder, log: (l) => console.log(l), error: (l) => console.error(l) };
@@ -89,6 +111,7 @@ function passContext(db: Db): PassContext {
 async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
   const { db, close } = await requireDb();
   try {
+    await releaseOwnStoppedLease(db);
     const ctx = passContext(db);
     if (command === "read") {
       if (!values.week) throw new Error("--week is required for read");

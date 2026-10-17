@@ -15,7 +15,7 @@ import type { PlayerIndex } from "@fa/players";
 import { defenseTeam } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import type { YahooBrowser } from "./browser";
-import { LoginRequiredError, looksLikeLogin } from "./browser";
+import { LoginRequiredError, isSignInPage, looksLikeLogin, stopsThePass } from "./browser";
 import { rowKeyFor } from "./lineup";
 import { fetchTeamPage, rosterFromTeamPage } from "./roster";
 import { parseTeamPage, type YahooRosterRow } from "./team-page";
@@ -148,6 +148,7 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
   try {
     page = await fetchTeamPage(browser, url);
   } catch (e) {
+    if (stopsThePass(e)) throw e;
     return fail(url, false, (e as Error).message);
   }
   const parsed = parseTeamPage(page.html);
@@ -166,8 +167,10 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
   try {
     review = await browser.get(reviewUrl);
   } catch (e) {
+    if (stopsThePass(e)) throw e;
     return fail(reviewUrl, false, `could not open the review page: ${(e as Error).message}`);
   }
+  if (isSignInPage(review)) throw new LoginRequiredError(reviewUrl);
   if (looksLikeLogin(review)) return fail(reviewUrl, false, new LoginRequiredError(reviewUrl).message);
   if (review.status >= 400 || !review.html) return fail(reviewUrl, false, `Yahoo returned ${review.status} for the review page`);
   const form = parseTradeReviewPage(review.html, { leagueId: input.ref.leagueId, myTeam: input.ref.team });
@@ -240,6 +243,7 @@ export async function proposeTrade(browser: YahooBrowser, input: ProposeInput): 
   try {
     page = await fetchTeamPage(browser, url);
   } catch (e) {
+    if (stopsThePass(e)) throw e;
     return fail(url, false, (e as Error).message);
   }
   const parsed = parseTeamPage(page.html);
@@ -256,8 +260,10 @@ export async function proposeTrade(browser: YahooBrowser, input: ProposeInput): 
   try {
     proposePage = await browser.get(formUrl);
   } catch (e) {
+    if (stopsThePass(e)) throw e;
     return fail(formUrl, false, `could not open the propose page: ${(e as Error).message}`);
   }
+  if (isSignInPage(proposePage)) throw new LoginRequiredError(formUrl);
   if (looksLikeLogin(proposePage)) return fail(formUrl, false, new LoginRequiredError(formUrl).message);
   if (proposePage.status >= 400 || !proposePage.html) return fail(formUrl, false, `Yahoo returned ${proposePage.status} for the propose page`);
   const form = parseProposeForm(proposePage.html);
