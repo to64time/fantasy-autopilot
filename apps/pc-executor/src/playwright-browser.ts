@@ -29,16 +29,25 @@ function isChromium(pid: number): boolean {
   }
 }
 
+/** The two system calls the lock check makes, replaceable in tests (a held Windows lock cannot be made on Linux). */
+export interface LockProbe {
+  /** Open `path` for writing and close it; on Windows this throws EBUSY while Chromium holds the file. */
+  touch(path: string): void;
+  /** `process.kill(pid, 0)`: throws ESRCH for no such process, EPERM for one running as another user. */
+  signal(pid: number): void;
+}
+const SYSTEM_LOCKS: LockProbe = { touch: (path) => closeSync(openSync(path, "r+")), signal: (pid) => process.kill(pid, 0) };
+
 /**
  * Whether another Chromium has this profile open, checked before launching (a launch on Windows would only open a blank
  * window in that browser). Windows: its `lockfile` cannot be opened for writing while Chromium holds it. Elsewhere:
  * the `SingletonLock` link names "<host>-<pid>" of a running Chromium. A stale link whose pid now belongs to another
  * process (after a reboot) is not "in use": the launch goes ahead and Chromium sorts out its own lock.
  */
-export function profileInUse(dir: string, platform: NodeJS.Platform = process.platform, chromium: (pid: number) => boolean = isChromium): boolean {
+export function profileInUse(dir: string, platform: NodeJS.Platform = process.platform, chromium: (pid: number) => boolean = isChromium, sys: LockProbe = SYSTEM_LOCKS): boolean {
   if (platform === "win32") {
     try {
-      closeSync(openSync(join(dir, "lockfile"), "r+"));
+      sys.touch(join(dir, "lockfile"));
       return false;
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
@@ -54,7 +63,7 @@ export function profileInUse(dir: string, platform: NodeJS.Platform = process.pl
   const m = target.match(/^(.*)-(\d+)$/);
   if (!m || m[1] !== hostname()) return false;
   try {
-    process.kill(Number(m[2]), 0);
+    sys.signal(Number(m[2]));
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "EPERM") return false;
   }
@@ -161,24 +170,24 @@ export class PlaywrightYahooBrowser implements YahooBrowser {
   }
 
   /**
-   * Open the league page in the window so Kyle can sign in; true once a team page loads signed-in, false on a timeout
-   * or when he closes the window or the tab (never reopened behind his back).
+   * Open the league page in the window so Kyle can sign in: "signed-in" once a team page loads signed-in, "closed" when
+   * he closes the window or the tab (never reopened behind his back), "timed-out" otherwise.
    */
-  async waitForLogin(url: string, timeoutMs = 10 * 60_000): Promise<boolean> {
+  async waitForLogin(url: string, timeoutMs = 10 * 60_000): Promise<"signed-in" | "closed" | "timed-out"> {
     const page = await this.openTab();
     await page.goto(url, { waitUntil: "domcontentloaded" });
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
-      if (page.isClosed() || this.page !== page) return false;
+      if (page.isClosed() || this.page !== page) return "closed";
       try {
-        if (!/login\.yahoo\.com/.test(page.url()) && (await page.$("table[id^=statTable]"))) return true;
+        if (!/login\.yahoo\.com/.test(page.url()) && (await page.$("table[id^=statTable]"))) return "signed-in";
       } catch (e) {
-        if (page.isClosed() || CLOSED.test((e as Error).message)) return false;
+        if (page.isClosed() || CLOSED.test((e as Error).message)) return "closed";
         // The page was navigating (Kyle signing in): look again.
       }
       await new Promise((r) => setTimeout(r, 2000));
     }
-    return false;
+    return "timed-out";
   }
 
   /**

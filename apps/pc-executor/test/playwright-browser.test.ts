@@ -35,6 +35,10 @@ class FakePage {
   }
   async $(selector: string) {
     if (this.closed) throw new Error("page.$: Target page, context or browser has been closed");
+    if (this.ctx.navigations > 0) {
+      this.ctx.navigations--;
+      throw new Error("page.$: Execution context was destroyed, most likely because of a navigation");
+    }
     return selector.startsWith("table") && this.at.includes("/team") ? {} : null;
   }
   async content() {
@@ -57,6 +61,8 @@ class FakePage {
 
 class FakeContext {
   closed = false;
+  /** How many of the next page.$ calls meet a page in the middle of a navigation (Yahoo's sign-in redirects). */
+  navigations = 0;
   readonly tabs: FakePage[] = [];
   private onClose: Array<() => void> = [];
   constructor(open = 1) {
@@ -146,11 +152,19 @@ describe("PlaywrightYahooBrowser", () => {
     const waiting = b.waitForLogin("https://y/league", 60_000);
     await new Promise((r) => setTimeout(r, 10));
     await ctx.close();
-    expect(await waiting).toBe(false);
+    expect(await waiting).toBe("closed");
     expect(launches()).toBe(1);
     // A sign-in that works ends the wait at once.
     const ok = browserWith([new FakeContext()]);
-    expect(await ok.b.waitForLogin("https://y/team", 60_000)).toBe(true);
+    expect(await ok.b.waitForLogin("https://y/team", 60_000)).toBe("signed-in");
+  });
+
+  it("login keeps waiting through the sign-in's own redirects", async () => {
+    const ctx = new FakeContext();
+    ctx.navigations = 1;
+    const { b } = browserWith([ctx]);
+    expect(await b.waitForLogin("https://y/team", 60_000)).toBe("signed-in");
+    expect(ctx.navigations).toBe(0);
   });
 
   it("export-session: the user agent the cloud will present never says HeadlessChrome", async () => {
@@ -208,6 +222,21 @@ describe("PlaywrightYahooBrowser", () => {
     expect(profileInUse(win, "win32")).toBe(false);
     writeFileSync(join(win, "lockfile"), "");
     expect(profileInUse(win, "win32")).toBe(false);
+  });
+
+  it("a profile held open by Chromium is in use: a locked Windows lockfile, or a live Chromium of another user", () => {
+    const fail = (code: string) => () => {
+      throw Object.assign(new Error(code), { code });
+    };
+    const ok = () => undefined;
+    for (const code of ["EBUSY", "EPERM", "EACCES"]) expect(profileInUse("/p", "win32", () => true, { touch: fail(code), signal: ok })).toBe(true);
+    expect(profileInUse("/p", "win32", () => true, { touch: fail("ENOENT"), signal: ok })).toBe(false);
+    const dir = mkdtempSync(join(tmpdir(), "profile-"));
+    symlinkSync(`${hostname()}-4242`, join(dir, "SingletonLock"));
+    // kill(pid, 0) answers EPERM for a process of another user: it is running, so it counts if it is a Chromium.
+    expect(profileInUse(dir, "linux", () => true, { touch: ok, signal: fail("EPERM") })).toBe(true);
+    expect(profileInUse(dir, "linux", () => false, { touch: ok, signal: fail("EPERM") })).toBe(false);
+    expect(profileInUse(dir, "linux", () => true, { touch: ok, signal: fail("ESRCH") })).toBe(false);
   });
 
   it("an older window's close never resets the window opened after it", async () => {

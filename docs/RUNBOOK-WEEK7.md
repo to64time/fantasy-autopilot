@@ -91,7 +91,7 @@ So no alert arrives. The watched first save moves to Sunday morning (Kyle, Oct 1
      `held:` note). Held three times over an hour, it fails (Activity: "held for over an hour"); make it by
      hand if you still want it.
    - A pass that fails outright (Wi-Fi or the database gone for a moment) is logged and tried again 5 minutes later;
-     the loop keeps running.
+     the loop keeps running. Only a setup problem (a migration not run, `DATABASE_URL` missing) stops it, with what to do.
    - The later late-scratch checks (90 minutes before each kickoff with your players) arrive as ntfy alerts with
      Approve / Reject.
 

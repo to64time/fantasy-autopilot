@@ -112,7 +112,8 @@ move waits, still approved (the loop prints `held`), and is tried again 10 minut
 approved moves go ahead, the ones never tried first. A move held three times over an hour fails, with nothing posted,
 and shows on the site's Activity page: make it by hand if you still want it. Any
 other error status (a 404, a 400) means the address or request is wrong, and that move fails at once. A loop pass that
-fails outright (the database or the network gone for a moment) is logged and tried again on the next interval.
+fails outright (the database or the network gone for a moment), the first one included, is logged and tried again on
+the next interval; a setup problem (no `DATABASE_URL`, the league not seeded, a migration not run) stops the loop.
 Stopping the executor mid-pass is fine: the next start on this PC takes over the lease the stopped run left behind.
 Closing the browser window or the executor's tab between moves is fine too, and so is a tab that crashed ("Aw, Snap!"):
 the next pass opens a new one (never one of your own tabs). Closing it in the middle of a save leaves an

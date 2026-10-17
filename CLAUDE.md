@@ -79,7 +79,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   with a persistent profile he signed in to once (tests in `test/` with a fake browser); `login`,
   `export-session` (seals the signed-in session for the cloud browser, `YAHOO_SESSION_KEY`), `read --week N`,
   `run [--loop s --reimport-hours 6]` (re-imports rosters when the latest import is stale, so Yahoo's projections are
-  fresh for the source log), `read --week N --market-psv <file>` (Yahoo's market ranks from ATMFL's `yahoo_market.js`
+  fresh for the source log; `loop.ts`: a failed pass is logged and retried, a `SetupError` ends the loop), `read --week N --market-psv <file>` (Yahoo's market ranks from ATMFL's `yahoo_market.js`
   psv until the market page is captured). `pnpm yahoo:rehearse` drives it against a local stand-in server.
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age per source), cached fetch with sha256, parsers for the
   nflverse schedule (kickoff instants, implied totals), injuries, snap counts, ffopportunity expected points, FantasyPros

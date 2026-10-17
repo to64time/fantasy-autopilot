@@ -4,6 +4,75 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2u, continued — Saturday Oct 17, 2026 (evening) — review round five
+- Kyle: "ok keep going". Round four's fixes had only been checked by me, so round five sent two independent reviewers
+  over commit `2058259`: one on code and Sunday safety, one on docs and tests.
+- **Safety reviewer: eight findings, all held, fixed in `f0c0ed1`:**
+  - Moves never held now run before held ones. Two stuck pickups used to keep a later lineup waiting about 80
+    minutes in the cloud.
+  - An unexpected error before a save (a parser meeting a page it does not know) holds that one move. It used to
+    abort the whole queue on every pass. On main the connectors catch their page errors, so no Sunday path hits this
+    there.
+  - A hold fails only after three tries over an hour, timed on the database clock.
+  - Cloud page errors are paced per move: the dispatcher's own 30-minute wait is only for Browserless or a bad key.
+  - The lease is renewed before every ledger write that ends a move.
+  - A push that times out is aborted.
+  - A stale `SingletonLock` no longer blocks the PC.
+  - The loop's first pass gets the same retry as the later ones.
+- **Correction to 2u above:** `2058259` deleted six round-three executor tests by an editing slip. Without them,
+  three fixes had no test:
+  - the lease renewed before a save;
+  - the row re-checked before a save;
+  - no fresh connection for a move finished elsewhere.
+
+  `f0c0ed1` restored all six unchanged, and they pass. A mutation check confirms each of those three fixes is caught
+  again.
+- **`5b68f0c`, the site:**
+  - System shows who holds the executor lease, the cloud browser's last check in plain words with what to do, and the
+    export's age (never the sealed text).
+  - Activity shows each move's newest ledger note, so a held move or a failure's reason is visible.
+- **Docs-and-tests reviewer: ten findings.** It reviewed `4a9352d`, before `f0c0ed1`. Checked against the current code:
+  - Already fixed by `f0c0ed1` or `5b68f0c`:
+    - the deleted tests;
+    - the hold clock;
+    - SETUP's held-move pacing;
+    - the RUNBOOK's "Activity: held for over an hour";
+    - the loop's first pass.
+  - Fixed in this commit:
+    - New tests, each confirmed by reverting its fix:
+      - the hour counts from the first hold and the next try from the last (hold notes with set times; the old test
+        could not tell them apart, because the database stamps notes with the real time);
+      - two holds with a move that ran between them are not "in a row";
+      - the stale-form check runs after the polite wait;
+      - `login` keeps waiting through Yahoo's own redirects;
+      - the profile counts as in use on a locked Windows `lockfile` and on a live Chromium of another user (the lock
+        probe is now injectable).
+    - The loop moved to `apps/pc-executor/src/loop.ts`, with tests. A setup problem (`SetupError`: no `DATABASE_URL`,
+      the league not seeded, migration 0002 not run) ends the loop. Since the first pass is also retried, it used to
+      just log every 5 minutes.
+    - `login` says when its window was closed, instead of "Timed out".
+  - Left as is: a save that throws a non-`NotPostedError` counts as sent. That is a backstop behind the connectors,
+    which already catch those errors themselves, so no test can reach it today.
+  - **Main's docs were wrong in three places** (Sunday runs on main):
+    - the RUNBOOK said an exception pauses only its own move, but any open exception stops every move;
+    - the sign-in steps did not say to stop the loop first and resolve the exception on the site;
+    - nothing said to leave the executor's window open: on main a closed window makes every later move fail, with
+      nothing posted, until the loop restarts.
+
+    The docs-only fix is committed locally on `claude/sunday-runbook-notes` (`9b63c54`, from main `9edc233`). It is
+    **not pushed**: it waits on Kyle's OK. It lives only in this container, so a new session rewrites it from the three
+    points above.
+- **Verification:**
+  - Mutation checks:
+    - round five's seven fixes: 7 of 7 caught;
+    - the reviewer's list: 9 of 10 caught, and the tenth is the backstop above.
+  - Full suite: 561 pass, 6 skipped. Typecheck is clean.
+  - Once, under the load of a parallel mutation run, a full run had one unidentified failure. It did not reproduce
+    in two or three runs at once.
+- Next: unchanged from 2u above, plus Kyle's call on pushing the main docs fix before Sunday.
+
+---
+
 ## Session 2u — Saturday Oct 17, 2026 — review rounds three and four on the cloud browser
 - A cloud session on branch `claude/inspiring-allen-2jgplk`. That branch was moved onto `221951a` (the tip of 2t's
   `claude/charming-allen-3s7ql3`), so it carries all of 2t's cloud work plus this session's. Kyle opened with 2t's

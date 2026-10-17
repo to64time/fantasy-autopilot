@@ -1,12 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
-import { acquireLease, actions, exceptions, executorLeases, history, leagues, raiseException, recordIntent, snapshots, transition } from "@fa/db";
+import { acquireLease, actionEvents, actions, exceptions, executorLeases, history, leagues, raiseException, recordIntent, snapshots, transition } from "@fa/db";
 import { ProviderUnavailableError } from "../src/index";
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { HOLD_RETRY_MS, type PassContext, RecordedBrowser, SAVE_GRACE_MS, readPass, runPass, teamPageUrl } from "../src/index";
+import { HOLD_RETRY_MS, type PassContext, holdState, RecordedBrowser, SAVE_GRACE_MS, readPass, runPass, teamPageUrl } from "../src/index";
 import { renderTeamPage } from "./synthetic";
 
 const root = new URL("../../../../", import.meta.url).pathname;
@@ -178,6 +179,21 @@ describe("executor pass (PC and cloud)", () => {
     await close();
   });
 
+  it("the hold limit counts from the first hold, the next try from the last", async () => {
+    const { db, close } = await setup();
+    const [a] = await db.select().from(actions);
+    const t0 = Date.UTC(2026, 9, 18, 16, 0);
+    const at = (min: number) => new Date(t0 + min * 60_000);
+    // Holds written by passes at :00, :11 and :22 (the database stamps each note; here the stamps are set).
+    for (const min of [0, 11, 22]) {
+      await db.insert(actionEvents).values({ id: randomUUID(), actionId: a!.id, fromStatus: "submitted", toStatus: "submitted", actor: "executor:yahoo", note: `held: try at :${min}`, data: { held: true }, at: at(min) });
+    }
+    expect(await holdState(db, a!.id, at(30))).toMatchObject({ holds: 3, retryAt: at(32), overLimit: false });
+    // 61 minutes after the first hold, 39 after the last: over the limit.
+    expect(await holdState(db, a!.id, at(61))).toEqual({ holds: 3, lastNote: "held: try at :22", retryAt: undefined, overLimit: true });
+    await close();
+  });
+
   it("a move held once and then left alone for hours (blocked, paused) is tried again, not failed untried", async () => {
     const { db, close } = await setup();
     const t0 = Date.now();
@@ -268,6 +284,30 @@ describe("executor pass (PC and cloud)", () => {
     const r = await runPass(ctx(db, blocked, "cloud:run_1"), { week: 5 });
     expect(r).toMatchObject({ report: { results: [{ outcome: "held" }, { outcome: "held" }, { outcome: "skipped", note: expect.stringMatching(/^not tried: Yahoo would not show pages to the last two moves/) }] } });
     expect(loads).toBe(2);
+    await close();
+  });
+
+  it("two holds with a move that ran between them are not 'in a row': the moves after them still run", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", platformLeagueId: "751011", platformTeamId: "6", settings: { automation: { set_lineup: "recommend", add: "recommend" } } });
+    const fa = index.all().filter((p) => p.position === "WR" && p.yahooId && p.team && !scrape.some((r) => r.yahooId === p.yahooId));
+    // Approved in this order: a pickup, the lineup, another pickup, the same lineup again (a later plan's copy).
+    const moves = [
+      { type: "add" as const, payload: { add: fa[0]!.id, drop: null } },
+      { type: "set_lineup" as const, payload: { lineup: swapped } },
+      { type: "add" as const, payload: { add: fa[1]!.id, drop: null } },
+      { type: "set_lineup" as const, payload: { lineup: swapped, plan: "later" } },
+    ];
+    for (const m of moves) {
+      const r = await recordIntent(db, { leagueId: "hypeseason", period, actor: "planner", ...m });
+      await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    const b = browserThatSaves();
+    const get = b.get.bind(b);
+    b.get = async (u) => (/\/players\?/.test(u) ? { html: "<html>503</html>", finalUrl: u, status: 503, fetchedAt: new Date() } : get(u));
+    const r = await runPass(ctx(db, b, "pc:host:1"), { week: 5 });
+    expect(r).toMatchObject({ report: { results: [{ outcome: "held" }, { type: "set_lineup", outcome: "confirmed" }, { outcome: "held" }, { type: "set_lineup", outcome: "confirmed" }] } });
     await close();
   });
 

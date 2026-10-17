@@ -42,4 +42,15 @@ describe("TabYahooBrowser", () => {
     await expect(b.post("https://y/late", new URLSearchParams("c=1"))).rejects.toBeInstanceOf(NotPostedError);
     expect(posts).toEqual(["https://y/save", "https://y/step"]);
   });
+
+  it("checks the form's age after the polite wait, so a computer that sleeps during that wait sends nothing", async () => {
+    let t = 1_000_000;
+    const { tab, posts } = fakeTab();
+    const b = new TabYahooBrowser(async () => tab, 20, () => t);
+    await b.get("https://y/form");
+    // The save waits 20 ms to be polite; the computer sleeps for a minute in the middle of it.
+    setTimeout(() => (t += STALE_FORM_MS + 1), 1);
+    await expect(b.post("https://y/save", new URLSearchParams("a=1"))).rejects.toBeInstanceOf(NotPostedError);
+    expect(posts).toEqual([]);
+  });
 });

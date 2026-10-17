@@ -33,6 +33,7 @@ import { type PassContext, leagueUrl, parseMarketPsv, readPass, resolveMarket, r
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { PlaywrightYahooBrowser } from "./playwright-browser";
+import { SetupError, loopEvery } from "./loop";
 
 // Relative paths (leagues/, fixtures/, .yahoo-profile/, .env) are the repo root's, whichever directory
 // `pnpm --filter @fa/pc-executor start` is launched from.
@@ -70,15 +71,15 @@ const holder = `pc:${hostname()}:${process.pid}`;
 /** Open the ledger and prove it answers before any browser opens: a bad connection string must never cost a Yahoo page load. */
 async function requireDb() {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set (see docs/SETUP.md)");
+  if (!url) throw new SetupError("DATABASE_URL is not set (see docs/SETUP.md)");
   const handle = openPostgres(url);
   try {
     await handle.db.execute(sql`select 1`);
     const row = await handle.db.select({ id: leagues.id }).from(leagues).where(eq(leagues.id, leagueCfg!.id)).limit(1);
-    if (row.length === 0) throw new Error(`league ${leagueCfg!.id} is not in the database yet: run \`pnpm db:seed\` first (docs/SETUP.md §1)`);
+    if (row.length === 0) throw new SetupError(`league ${leagueCfg!.id} is not in the database yet: run \`pnpm db:seed\` first (docs/SETUP.md §1)`);
     // The lease and session tables came with migration 0002: say so plainly instead of failing on a missing relation.
     const [tables] = (await handle.db.execute(sql`select to_regclass('public.executor_leases') is not null as leases, to_regclass('public.browser_sessions') is not null as sessions`)) as unknown as Array<{ leases: boolean; sessions: boolean }>;
-    if (!tables?.leases || !tables?.sessions) throw new Error("the database is missing the executor tables: run GitHub → Actions → Set up database (or `pnpm db:seed`) first (docs/SETUP.md §8)");
+    if (!tables?.leases || !tables?.sessions) throw new SetupError("the database is missing the executor tables: run GitHub → Actions → Set up database (or `pnpm db:seed`) first (docs/SETUP.md §8)");
   } catch (e) {
     await handle.close().catch(() => undefined);
     throw e;
@@ -181,25 +182,22 @@ async function exportSession(): Promise<void> {
 
 try {
   if (command === "login") {
-    const ok = await browser.waitForLogin(`${leagueUrl(ref)}/${ref.team}`);
-    console.log(ok ? "Signed in: the profile now holds your Yahoo session." : "Timed out waiting for a signed-in team page.");
-    if (ok) await resolveAfterLogin();
+    const outcome = await browser.waitForLogin(`${leagueUrl(ref)}/${ref.team}`);
+    console.log(
+      outcome === "signed-in"
+        ? "Signed in: the profile now holds your Yahoo session."
+        : outcome === "closed"
+          ? "The window was closed before a signed-in team page loaded; run login again to sign in."
+          : "Timed out waiting for a signed-in team page.",
+    );
+    if (outcome === "signed-in") await resolveAfterLogin();
   } else if (command === "export-session") {
     await exportSession();
   } else if (command === "read" || command === "run") {
     const every = values.loop ? Number(values.loop) : 0;
-    if (every <= 0) await once();
-    // In the loop a pass that throws (the database or the network gone for a moment), the first one included, is logged
-    // and tried again on the next interval: the game-day loop must not end on one bad pass. A one-shot command still
-    // fails loudly.
-    for (let first = true; every > 0; first = false) {
-      if (!first) await new Promise((r) => setTimeout(r, every * 1000));
-      try {
-        await once({ loop: true });
-      } catch (e) {
-        console.error(`${new Date().toISOString()} the pass failed, trying again in ${every} s: ${(e as Error).message}`);
-      }
-    }
+    // A one-shot command fails loudly; the loop logs a pass that throws and tries again (loop.ts).
+    if (every > 0) await loopEvery(every, () => once({ loop: true }));
+    else await once();
   } else {
     throw new Error(`unknown command ${command}; use login, read, run or export-session`);
   }
