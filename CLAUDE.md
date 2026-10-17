@@ -16,7 +16,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   moves keep running when his PC is off), under the same ledger, ladder, guardrails and re-read. No Yahoo password is
   ever stored; a cloud session reuses a signed-in session, stored encrypted, and stops and alerts Kyle when Yahoo asks
   him to sign in again. Never attempt to get past a CAPTCHA or 2FA. Yahoo's API is read-only; the API application
-  stays skipped for now.
+  stays skipped for now. **The cloud browser runs at Browserless, driven from Trigger.dev** (Kyle, Oct 17 2026):
+  Trigger.dev's terms forbid browsing third-party sites from its own servers without a proxy, and GitHub's forbid it
+  on hosted runners, so never run a browser against Yahoo directly on either (account suspension).
 - **Atlanta Hawks** — 30-team NBA dynasty on Front Office Dynasty Sports (FODS), head-to-head categories, real-NBA-style
   cap/CBA. All moves happen on FODS through a browser logged in as Kyle (cloud browser first, his PC as fallback).
   Irreversible cap moves (renounce, releases with dead cap, extensions) always need Kyle's approval.
@@ -62,10 +64,14 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   list and the confirmation page, confirmed from the re-read; a claim only from a pending-claims block), `executeSubmitted`
   (runs ledger rows in status `submitted`: set_lineup and the four transaction types; never drops a protected player;
   a drop of a player the latest plan marked valuable, or any trade send, only with Kyle's own approval).
-  `YahooBrowser` interface; `RecordedBrowser` for tests. Team-page parsers verified on Kyle's real Week 5 page
+  `YahooBrowser` interface; `RecordedBrowser` for tests; `TabYahooBrowser` (page loads and form saves on a Playwright-like
+  tab, shared by the PC and the cloud); `readPass` / `runPass` (`executor.ts`: one executor pass under the league's
+  executor lease, `@fa/db` `withLease`); `sealSession` / `openSession` / `yahooOnly` (`session.ts`, the cloud browser's
+  sealed Yahoo session). Team-page parsers verified on Kyle's real Week 5 page
   (`fixtures/hypeseason/yahoo/team-6-w05.html`, sanitized by `pnpm yahoo:sanitize`); the players list and the add/drop
   confirmation pages are unverified until he saves them (`docs/YAHOO-CONNECTOR.md`); the first real save is still pending.
-- `apps/pc-executor` — runs on Kyle's PC: Playwright with a persistent profile he signed in to once; `login`, `read --week N`,
+- `apps/pc-executor` — runs on Kyle's PC: Playwright with a persistent profile he signed in to once; `login`,
+  `export-session` (seals the signed-in session for the cloud browser, `YAHOO_SESSION_KEY`), `read --week N`,
   `run [--loop s --reimport-hours 6]` (re-imports rosters when the latest import is stale, so Yahoo's projections are
   fresh for the source log), `read --week N --market-psv <file>` (Yahoo's market ranks from ATMFL's `yahoo_market.js`
   psv until the market page is captured). `pnpm yahoo:rehearse` drives it against a local stand-in server.
@@ -146,14 +152,17 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.
-- `apps/worker` — Trigger.dev jobs (`daily-planner`: books the T-90, Sunday and waiver-evening runs; `plan-and-alert`:
+- `apps/worker` — Trigger.dev jobs (`daily-planner`: books the T-90, Sunday and waiver-evening runs, and with
+  `YAHOO_CLOUD` on a cloud roster read 15 minutes before each; `yahoo-cloud` / `yahoo-cloud-dispatch`: the cloud browser
+  over Browserless, probe / read / run, `docs/SETUP.md` §8; `plan-and-alert`:
   the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; `grade-week`: Tuesday scorecard plus a
   `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
   sources tally); `apps/web` — Next.js site (login, Home/Team/Matchup/Trades/Exceptions/
   Scorecard/Activity/System, approval links, Slack endpoint; the Trades page grades any offer from the latest snapshot
   with `gradeTrade`, no live data on Vercel). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
-- `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), action ledger (`src/ledger.ts`: idempotent
+- `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), executor lease (`src/leases.ts`: one
+  executor per league at a time, database clock) and the sealed browser session (`src/browser-sessions.ts`), action ledger (`src/ledger.ts`: idempotent
   `recordIntent`, guarded `transition`, `applyDecision` for alert taps via `@fa/core` `APPROVAL_TRANSITIONS`, `expireOpen`
   after a week is graded, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /
   `applyPreferences` write `leagues/leagues.json` → `preferences` into `leagues.settings` on `pnpm db:seed`: protected
