@@ -187,6 +187,46 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2u, a parallel session — Saturday Oct 17, 2026 — row-level security on every table
+- A cloud session on branch `claude/cool-thompson-z6qjar`, from a pre-existing gap found in the cloud-browser review:
+  no table enabled Postgres row-level security. Supabase serves the `public` schema through its Data API to anyone
+  holding the anon key, which Supabase treats as public. Without RLS that key could read and write every table. For
+  example, it could insert an `actions` row as `submitted` (the executor would run it), hold `executor_leases`, or
+  replace or delete the sealed `browser_sessions` row. Nothing in the repo uses that key: the site, the jobs and the
+  PC executor connect with `DATABASE_URL` as the tables' owner.
+- **Built on the cloud-browser branch, not main.** The base is `claude/inspiring-allen-2jgplk` at `caac95d`. Drizzle's
+  migrator only applies a migration whose journal time is later than the last applied one (`created_at <
+  folderMillis` in drizzle-orm's `pg-core/dialect.js`). An RLS migration merged to main and applied first would make
+  the cloud branch's older `0002` be skipped silently, so the lease and session tables would never be created. So this
+  one is `0003`, after `0002`.
+- **Migration `0003_enable_row_level_security`** (`generate:custom`): `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` for
+  all 11 tables in `schema.ts`. It adds no policies and no FORCE. The owner bypasses RLS, so the app is unchanged.
+  `drizzle-kit generate` still reports no schema changes.
+- **`packages/db/test/rls.test.ts`:**
+  1. Every table in `public` has `relrowsecurity` and none has `relforcerowsecurity`. There are no policies, and the
+     table list equals `schema.ts`. A future table without RLS fails this test.
+  2. A Supabase-like PGlite database: a non-superuser owner without BYPASSRLS runs the migrations, and anon and
+     authenticated get every table through default privileges, as on Supabase.
+     - The owner runs the ledger (`recordIntent`, `transition`, `history`, `openActions`), the lease, the browser
+       session and exceptions.
+     - Both roles read 0 rows from every table. Their inserts into `actions` and `executor_leases` are refused, and
+       their updates and deletes touch nothing.
+
+  Mutation check: with the `browser_sessions` line removed, both tests fail, and anon reads the sealed session.
+- Docs: SETUP §1.4 (RLS is on, the anon and service_role keys are unused, "RLS enabled, no policy" advisor notes are
+  expected), the browser-only step 1, and §8.1. Also CLAUDE.md → Commands (a new table needs the same line) and the
+  `schema.ts` header.
+- `pnpm check`: 539 pass, 6 skipped page captures. Not checked against a real Supabase project (none from here).
+- Next:
+  - **Kyle: after merging, run GitHub → Actions → Set up database once.** It applies `0002` and `0003`.
+  - Merge order: this branch contains the whole cloud-browser branch plus one commit. Merge it after (or instead of)
+    `claude/inspiring-allen-2jgplk`.
+  - If the cloud branch gets more commits first, merge them in here. If it adds its own migration, keep this one last
+    (renumber it while it is still unapplied).
+  - Rest unchanged from 2t.
+
+---
+
 ## Session 2t — Saturday Oct 17, 2026 — lineup lock settled; the website set up from a browser; the cloud browser
 - A cloud session on branch `claude/charming-allen-3s7ql3`, started from main `6e600c8` (PR #7 merged). Kyle opened
   with 2s's summary. Nothing new had arrived: no Yahoo page saves and no comments on the mockup.

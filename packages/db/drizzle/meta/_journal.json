@@ -22,6 +22,13 @@
       "when": 1792208187396,
       "tag": "0002_executor_lease_browser_session",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792256551371,
+      "tag": "0003_enable_row_level_security",
+      "breakpoints": true
     }
   ]
 }

@@ -183,7 +183,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 ## Commands
 - `pnpm install` · `pnpm typecheck` · `pnpm test` · `pnpm check` (both) · `pnpm yahoo:rehearse` (PC executor against a local stand-in)
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
-  Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration.
+  Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration. Every table has
+  row-level security on with no policies (migration 0003; Supabase's anon key reaches nothing, the app connects as the
+  owner): a new table's migration needs `ALTER TABLE "<t>" ENABLE ROW LEVEL SECURITY;` (no FORCE, no policies), and
+  `packages/db/test/rls.test.ts` fails until it has it.
 - Rebuild the golden fixture: download nflverse `stats_player_week_2026.csv`, `stats_team_week_2026.csv`, `games.csv`
   and DynastyProcess `db_playerids.csv` into `data/raw/` (gitignored), clone `to64time/atmfl` next to this repo, then
   `pnpm golden:build --atmfl ../atmfl --nflverse ./data/raw`.
