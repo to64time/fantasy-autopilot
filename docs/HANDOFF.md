@@ -4,6 +4,36 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2v — Monday Oct 19, 2026 — merge candidate: cloud browser + row-level security
+- A cloud session on branch `claude/eager-sagan-ld7z1n`. Kyle opened with 2u's summary and hasn't checked Sunday's
+  save yet.
+- **Nothing on GitHub changed after Saturday 22:13 UTC.** No push to any branch, PR #11 still open and green.
+  "Set up database" and "Deploy jobs" have never run from Actions. So the database and the Trigger.dev jobs were
+  set up from the PC (`pnpm db:seed`, `pnpm run deploy`), or not yet. Nothing here can tell which.
+- **2u's summary had the row-level security task as "waiting on Kyle". It was done on Saturday** (branch
+  `claude/cool-thompson-z6qjar`, `ab49d87`, the entry "Session 2u, a parallel session" below) but no PR was opened.
+  Kyle (Oct 19): ship it with the cloud branch.
+- **This branch is the merge candidate:**
+  - the cloud branch's tip `e250687`, fast-forwarded from main (main `9edc233` is already in it);
+  - the security branch merged in `e627eb3`.
+  - Only HANDOFF conflicted; both 2u entries are kept. The cloud branch has no schema change after the security
+    branch's base `caac95d`, so migration 0003's table list still matches `schema.ts`.
+  - `pnpm check`: 565 pass, 6 skipped (562 + the RLS tests). `pnpm yahoo:rehearse` (`CHROME_PATH=/opt/pw-browsers/chromium`
+    in the cloud): 1 post, confirmed.
+- PR #11 is superseded by this branch: the RUNBOOK and SETUP lines it fixes are already here in their newer form.
+- Next:
+  - **Kyle:** check Sunday's save on the Activity page. If it's `confirmed`, say "merge it". A session then opens
+    the PR from this branch to main, gets it green, and closes PR #11.
+  - **Right after the merge, before the PC loop restarts:** GitHub → Actions → Set up database. It applies `0002`
+    (executor lease, browser session) and `0003` (row-level security). If it's skipped, the loop stops with "the
+    database is missing the executor tables".
+  - If Sunday's save failed: bring the Activity note or the PC window's last lines. The fix goes on this branch
+    before the merge.
+  - The rest is unchanged from 2u (cloud browser read-only first, SETUP §8; the decisions after Week 7 is graded on
+    Tue Oct 27).
+
+---
+
 ## Session 2u, continued — Saturday Oct 17, 2026 (evening) — review round five
 - Kyle: "ok keep going". Round four's fixes had only been checked by me, so round five sent two independent reviewers
   over commit `2058259`: one on code and Sunday safety, one on docs and tests.
@@ -182,7 +212,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     and a few reads look good.
   - Then SETUP §8: the Browserless token, the session key and `YAHOO_CLOUD=read` (step 4), `export-session`, the
     probe, then later `run`.
-  - The suggested task to enable row-level security on the Supabase tables is waiting for Kyle to start it.
+  - The suggested task to enable row-level security on the Supabase tables is waiting for Kyle to start it. (2v: it's done, branch `claude/cool-thompson-z6qjar`, merged into the candidate.)
   - The rest is unchanged from 2s.
 
 ---
