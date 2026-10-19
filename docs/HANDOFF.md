@@ -38,7 +38,13 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - Kyle pasted the database password into the chat. He was told it is exposed and how to reset it, and chose to
     keep it. If it's ever reset, update `DATABASE_URL` everywhere it's stored (GitHub, Vercel, Trigger.dev, the PC's
     `.env`).
-  - Next in the browser-only setup: Vercel (SETUP §3), then Trigger.dev, then ntfy.
+  - **The site is live: https://fantasy-autopilot-nine.vercel.app** (Vercel Hobby, team "to64time-4543's projects",
+    project `fantasy-autopilot`, root `apps/web`, deployed from main `9edc233`). Env: `DATABASE_URL`, `APPROVAL_SECRET`,
+    `SITE_SECRET`, both secrets kept in Kyle's Dashlane (fantasy-autopilot-approval, fantasy-autopilot-site). The repo
+    is now linked in Vercel: a push to main deploys, and other branches get preview deployments with the same env
+    (the same database).
+  - Next in the browser-only setup: Trigger.dev (SETUP §2.1-2.2, `APPROVAL_BASE_URL` = the address above, the same
+    `APPROVAL_SECRET`), the `TRIGGER_PROJECT_REF` / `TRIGGER_ACCESS_TOKEN` repo secrets and Deploy jobs, then ntfy.
 - PR #11 is superseded by this branch: the RUNBOOK and SETUP lines it fixes are already here in their newer form.
 - Next:
   - **Kyle:** check Sunday's save on the Activity page. If it's `confirmed`, say "merge it". A session then opens
