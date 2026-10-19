@@ -20,6 +20,12 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     branch's base `caac95d`, so migration 0003's table list still matches `schema.ts`.
   - `pnpm check`: 565 pass, 6 skipped (562 + the RLS tests). `pnpm yahoo:rehearse` (`CHROME_PATH=/opt/pw-browsers/chromium`
     in the cloud): 1 post, confirmed.
+- **Kyle asked for the site's address; nothing here has it.** The repo has only SETUP's example, Vercel isn't linked
+  to the repo (no deployment statuses on any commit), and the cloud proxy blocks `vercel.app`. Kyle then said "set up
+  database". Set up database (on main) was run from here and failed at its first step: the repository secret
+  `DATABASE_URL` doesn't exist. Nothing was written. So the browser-only setup (SETUP, top section) hasn't started, and
+  Sunday's save didn't go through the system unless the PC used a database of its own. Kyle does SETUP's
+  browser-only steps 1-2 (Supabase, then the secret). Then a session runs Set up database again from main.
 - PR #11 is superseded by this branch: the RUNBOOK and SETUP lines it fixes are already here in their newer form.
 - Next:
   - **Kyle:** check Sunday's save on the Activity page. If it's `confirmed`, say "merge it". A session then opens
