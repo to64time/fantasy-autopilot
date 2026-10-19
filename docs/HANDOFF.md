@@ -26,6 +26,19 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   `DATABASE_URL` doesn't exist. Nothing was written. So the browser-only setup (SETUP, top section) hasn't started, and
   Sunday's save didn't go through the system unless the PC used a database of its own. Kyle does SETUP's
   browser-only steps 1-2 (Supabase, then the secret). Then a session runs Set up database again from main.
+- **The database is set up (Oct 19, 22:24 UTC).** Kyle's two free Supabase projects were in use, so he paused one
+  (Neon was the alternative, but the PC loop's 5-minute checks would use up its ~100 free compute hours a month) and
+  created `fantasy-autopilot` (East US, North Virginia, nano). The first secret was not a URI
+  (`ERR_INVALID_URL`). The direct connection is IPv6-only, so the secret is the **session pooler** URI
+  (`aws-0-us-east-1.pooler.supabase.com:5432`). Set up database (main, run 3) is green:
+  - `league hypeseason ready`;
+  - automation all `recommend` (set_lineup, add, drop, add_drop, waiver_claim);
+  - protected Caleb Williams; QB pickups hidden; 2 declined trades.
+  Main's migrations only (0000-0001). Run it again after the merge for 0002 and 0003.
+  - Kyle pasted the database password into the chat. He was told it is exposed and how to reset it, and chose to
+    keep it. If it's ever reset, update `DATABASE_URL` everywhere it's stored (GitHub, Vercel, Trigger.dev, the PC's
+    `.env`).
+  - Next in the browser-only setup: Vercel (SETUP §3), then Trigger.dev, then ntfy.
 - PR #11 is superseded by this branch: the RUNBOOK and SETUP lines it fixes are already here in their newer form.
 - Next:
   - **Kyle:** check Sunday's save on the Activity page. If it's `confirmed`, say "merge it". A session then opens
