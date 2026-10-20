@@ -1,0 +1,96 @@
+# The FODS connector — `packages/connectors/fods`
+
+The Hawks' league runs on Front Office Dynasty Sports (FODS), a site built by someone else, with no API, behind
+Kyle's login. The connector reads and writes it the way the Yahoo one does: a `FodsBrowser` (Playwright on
+Kyle's PC, Claude in Chrome, a cloud browser, or `RecordedBrowser` in tests) that carries his session cookie,
+parsers over the pages, and writes that are confirmed only from a re-read. Survey of the site: `docs/fods-survey.md`.
+
+## What it reads
+
+- **Lineup page** `/nba/lineup[?team=<uuid>&date=YYYY-MM-DD]` (`parseLineupPage`). FODS embeds the day's roster as
+  a JSON literal in the page's save script: `{ id, name, position, slot, locked, on_il }` per player, plus the
+  team uuid, the date and `SLOT_CAPS = { G: 2, F: 2, C: 1, FLX: 1, BENCH: 9, IR: -1, MINORS: 10 }`. The parser reads
+  the literals by bracket matching; it never runs the script. `importRoster` / `snapshotFromPage` turn it into a
+  `FodsRosterSnapshot`: the main-roster players as `@fa/rules` `RosterPlayer`s (positions from the Fantrax-style
+  string, `"G,F"` -> `["G","F"]`; `status: "IL"` when `on_il`; `locked`), the lineup as ruleset slots
+  (`BENCH` -> `BN`, the rest as-is), the G-League unit (`MINORS`) set aside, and the validator's verdict.
+  Verified on Kyle's real page of Oct 20 2026: `fixtures/hawks/fods/lineup-2026-10-20.html`,
+  `packages/connectors/fods/test/real-page.test.ts`.
+- **Tonight's games** `/nba/home/tonight-games` (`parseTonightGames`, `teamsPlaying`): FODS's own JSON of the day's
+  NBA games (`away_abbr`, `home_abbr`, `tipoff`, `status`, scores) with `your_players` per game. The cheapest
+  "who plays today" there is, from the site that scores the league. Fixture: `tonight-games-2026-10-20.json`.
+- **My Team** `/nba/my-team`: captured (`my-team-2026-10-20.html`, scripts emptied) but not parsed yet. It carries
+  the cap sheet, the 15-man and G-League units with salaries, the picks and the billing flag; a later slice reads it.
+
+Eligibility is the page's own rule (`eligibleForSlot`): tokens PG/SG/G fill G, SF/PF/F fill F, C fills C, anyone
+fills FLX, BENCH, IR or MINORS. The Hawks ruleset (`leagues/hawks/ruleset.v1.json`) encodes the same slots, so
+`validateLineup` and the page agree.
+
+## What it writes
+
+- **`setLineup`** posts `{ team_id, date, slots: { [playerUuid]: "G"|"F"|"C"|"FLX"|"BENCH"|"IR"|"MINORS" } }` as JSON
+  to `/nba/lineup/submit`, exactly as the page's Save Lineup button does (read from the page script on Oct 20; no CSRF
+  token, the session cookie signs it in). Before posting it re-reads the page, refuses a lineup that is illegal for
+  the roster as shown, that moves a locked player, or that touches the G-League unit, and posts nothing when the page
+  already shows the wanted slots. After posting it re-reads the page and says `confirmed` only when every wanted slot
+  shows; FODS's own `{ error }` reply, or a re-read that disagrees, is `failed` with `posted: true`.
+- **The write gate.** Every POST goes through `assertAllowedWrite`: only `/nba/lineup/submit` passes. `/admin/...`,
+  the player-page `contract`, `injury`, `acquisition` and award forms, and the calendar are listed as forbidden so a
+  later slice cannot add them by accident; the trade machine, G-League bids and the player `drop`/`active`/`two-way`
+  forms are simply not allowed until Kyle's decision adds them (each is a cap move he approves). Kyle is not the
+  commissioner; commissioner-only controls are never used (CLAUDE.md).
+
+## Status, Oct 20 2026
+
+- Season opener is tonight (PHI@NYK, OKC@SAS; Topic plays). No game logs yet, so the scoring weights in the ruleset
+  are 0 placeholders behind the `scoring-weights` provision, and the ruleset is a `draft`: nothing can drive an
+  automatic move until it is accepted.
+- The first real save is still to do: Kyle approves one lineup, the PC executor (or a session in his browser) runs
+  `setLineup`, and the re-read confirms it. The save body is known, so no watched manual save is needed.
+- Lock timing: Kyle's working assumption is each player's tip-off (`lineup.lock: player-game-start`), to be
+  checked against the `locked` flags on the first game days (`lineup-lock` provision, ask-commissioner).
+
+## Fitting the scoring
+
+Once a few games have been played, collect the last-10 game logs of every rostered player, read-only, from Kyle's
+signed-in Chrome (Claude in Chrome `javascript_tool` on any FODS page):
+
+```js
+const page = await fetch('/nba/lineup').then(r => r.text());
+const ids = [...page.matchAll(/"id":"([0-9a-f-]{36})"/g)].map(m => m[1]);
+const rows = [];
+for (const id of ids) {
+  const html = await fetch('/nba/player/' + id).then(r => r.text());
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const t = [...doc.querySelectorAll('table')].find(t => /\bFP\b/.test(t.textContent));
+  if (!t) continue;
+  const head = [...t.querySelectorAll('thead th')].map(x => x.textContent.trim().toLowerCase());
+  for (const tr of t.querySelectorAll('tbody tr')) {
+    const cells = [...tr.children].map(td => td.textContent.trim());
+    const row = { player: id };
+    head.forEach((h, i) => (row[h] = cells[i]));
+    rows.push(row);
+  }
+}
+const a = document.createElement('a');
+a.href = URL.createObjectURL(new Blob([JSON.stringify(rows)], { type: 'application/json' }));
+a.download = 'fods-gamelogs.json'; a.click();
+```
+
+Then `pnpm fods:fit-scoring ~/Downloads/fods-gamelogs.json`. It solves FP = sum(weight × stat) by least squares over
+PTS REB AST STL BLK TO FG(made) 3P(made), prints the weights and the largest residual (an exact fit is below 0.01), and
+prints the `rules` block for `leagues/hawks/ruleset.v1.json`. If the fit is not exact, re-run with
+`--features pts,reb,ast,stl,blk,tov,fgm,fga,fg3m,fg3a` (missed shots) or `min`; if still not, the log hides a stat
+(free throws?) and the commissioner is the source. Record the fit as a `derived-data` source in the ruleset, set the
+`scoring-weights` provision to `encoded`, and keep `status: draft` until Kyle accepts the ruleset.
+
+## Next slices
+
+1. Scoring fit (above), then Kyle accepts the ruleset.
+2. `@fa/ingest` NBA sources (`docs/NBA-DATA-SOURCES.md`): sportsdataverse schedule / injuries / depth charts / box
+   scores, Sleeper `players/nba`, ESPN fantasy projections (Kyle, Oct 20: include them; needs an ESPN league id).
+   A FODS-name -> ESPN/Sleeper id crosswalk from the roster names.
+3. Daily planner for the Hawks: among players with a game (tonight-games ∩ ruleset eligibility), the best six by
+   projected points, bench the rest, IR and minors untouched; an Approve alert; the executor runs `setLineup`.
+4. My Team parser (cap sheet, billing flag) and the activity feed for verify-by-re-read of roster moves, when a later
+   rung of the ladder opens them.

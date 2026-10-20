@@ -11,6 +11,9 @@ importers:
       '@fa/backtest':
         specifier: workspace:*
         version: link:packages/backtest
+      '@fa/connector-fods':
+        specifier: workspace:*
+        version: link:packages/connectors/fods
       '@fa/connector-manual':
         specifier: workspace:*
         version: link:packages/connectors/manual
@@ -213,6 +216,15 @@ importers:
       csv-parse:
         specifier: 7.0.3
         version: 7.0.3
+
+  packages/connectors/fods:
+    dependencies:
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:../../rules
 
   packages/connectors/manual:
     dependencies:

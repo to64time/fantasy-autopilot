@@ -1,0 +1,11 @@
+/**
+ * The FODS browser connector for the Hawks (docs/FODS-CONNECTOR.md, docs/fods-survey.md).
+ * Reads: the Lineup page (roster, slots, locks, IL flags) and the tonight-games feed.
+ * Writes: the daily lineup, through the one allowed path, confirmed only from a re-read.
+ */
+export * from "./browser";
+export * from "./lineup-page";
+export * from "./roster";
+export * from "./lineup";
+export * from "./tonight";
+export * from "./urls";

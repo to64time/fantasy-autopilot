@@ -69,6 +69,17 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `YahooBrowser` interface; `RecordedBrowser` for tests. Team-page parsers verified on Kyle's real Week 5 page
   (`fixtures/hypeseason/yahoo/team-6-w05.html`, sanitized by `pnpm yahoo:sanitize`); the players list and the add/drop
   confirmation pages are unverified until he saves them (`docs/YAHOO-CONNECTOR.md`); the first real save is still pending.
+- `packages/connectors/fods` — the FODS browser connector for the Hawks (`docs/FODS-CONNECTOR.md`): `parseLineupPage`
+  (the Lineup page's embedded roster JSON: uuid, name, Fantrax-style position, slot G/F/C/FLX/BENCH/IR/MINORS, locked,
+  on_il), `importRoster` / `snapshotFromPage` (main roster as `@fa/rules` players, G-League unit set aside, validator
+  verdict), `parseTonightGames` (`/nba/home/tonight-games`, the day's games with my players flagged), `setLineup`
+  (JSON POST `{ team_id, date, slots }` to `/nba/lineup/submit`, legal and unlocked only, confirmed from the re-read),
+  `assertAllowedWrite` / `guarded` (the write gate: only the lineup submit path; `/admin`, contract, injury,
+  acquisition, award and calendar forms are forbidden by name; every other POST is simply not allowed until Kyle
+  decides). `FodsBrowser` interface; `RecordedBrowser` for tests. Verified on Kyle's real page of Oct 20 2026
+  (`fixtures/hawks/fods/`). `pnpm fods:fit-scoring` fits the points per stat from FODS game logs.
+- `leagues/hawks/ruleset.v1.json` — the Hawks' rules from the CBA (page-cited) and the Lineup page; a `draft` with
+  0-point scoring placeholders until the fit (provision `scoring-weights`). NBA data sources: `docs/NBA-DATA-SOURCES.md`.
 - `apps/pc-executor` — runs on Kyle's PC: Playwright with a persistent profile he signed in to once; `login`, `read --week N`,
   `run [--loop s --reimport-hours 6]` (re-imports rosters when the latest import is stale, so Yahoo's projections are
   fresh for the source log), `read --week N --market-psv <file>` (Yahoo's market ranks from ATMFL's `yahoo_market.js`

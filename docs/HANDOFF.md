@@ -4,6 +4,48 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2v — Tuesday Oct 20, 2026 (afternoon) — NBA: ruleset, FODS connector, data sources
+Branch `claude/nba-fods-connector`. Kyle: "i want to get to work on the nba side". Cloud session with his PC linked;
+reads from his signed-in Chrome were GET-only and nothing was saved on FODS.
+- **Kyle's answers (multiple choice):**
+  - Points per stat: **fit from FODS game logs** (not Fantrax). Opening night is tonight (PHI@NYK, OKC@SAS; Topic
+    plays), so every game log was empty; the fit waits for games. `pnpm fods:fit-scoring` and the Chrome capture
+    snippet are ready (`docs/FODS-CONNECTOR.md` → "Fitting the scoring").
+  - NBA data source: research first, then **sportsdataverse + Sleeper, plus ESPN's fantasy projections** (Kyle accepts
+    the grey Disney-terms position for ESPN; he needs to create a free ESPN fantasy league for its id). NBA.com is
+    confirmed off-limits (terms §9(v) bans fantasy use). Full report: `docs/NBA-DATA-SOURCES.md`.
+  - Page captures: via Claude in Chrome, saved as one file to Downloads (`fods-capture-2026-10-20.json`, Kyle OK'd the
+    download), sanitized into `fixtures/hawks/fods/` (styles stripped, user id blanked, non-lineup scripts emptied).
+  - Order: scoring + ruleset first. Lock timing: **each player's tip-off** until observed (provision `lineup-lock`).
+- **Found on the Lineup page script:** the save body is `{ team_id, date, slots: { [playerUuid]: G|F|C|FLX|BENCH|IR|
+  MINORS } }`, caps G2 F2 C1 FLX1 BENCH9 IR∞ MINORS10, eligibility by position token. The roster is a JSON literal in
+  the same script (`id, name, position, slot, locked, on_il`). **No watched first save is needed.** Also found
+  `GET /nba/home/tonight-games`: the day's games with my players flagged.
+- **Built (all tests green, typecheck clean):**
+  - `leagues/hawks/ruleset.v1.json` (draft): slots, roster limits (bench 9, IR unlimited → 15 as a ceiling), daily
+    cadence, trade deadline Jan 15, playoffs 6+4 per conference, 10 provisions (scoring-weights disputed; lineup-lock,
+    schedule, ir-eligibility ask-commissioner; tiebreakers, G-League, free agency, billing manual-only;
+    commissioner-controls encoded by the write gate). Scoring rules are 0 placeholders. `SourceRef` gained `note`.
+  - `packages/connectors/fods` (`docs/FODS-CONNECTOR.md`): `parseLineupPage`, `importRoster`, `parseTonightGames`,
+    `setLineup` (legal + unlocked only, confirmed from the re-read), `assertAllowedWrite` / `guarded` (only
+    `/nba/lineup/submit`; admin, contract, injury, acquisition, award, calendar forbidden by name). 18 tests on the
+    real page and recorded saves.
+  - `tools/fods-fit-scoring.ts` (`pnpm fods:fit-scoring`): least-squares fit of FP against the log's stats, prints the
+    ruleset block; checked on synthetic rows.
+- **Kyle's PC:** the clone at `C:\Users\Stack\fantasy-autopilot` is at PR #10 and cannot fetch from the PC's shell (no
+  git credentials there); its 42 "modified" files are CRLF churn, not edits. He should `git pull` from a terminal
+  (GitHub Desktop or a signed-in shell) before the next PC session. `cba-tmp.pdf` was copied into that folder to
+  stage it and should be deleted (gitignored? no — do not commit it).
+- **Next (NBA):**
+  1. After 2-3 game days: run the capture snippet + `pnpm fods:fit-scoring`, put the weights in the ruleset, record the
+     fit as a source, set `scoring-weights` to encoded; Kyle accepts the ruleset (`status: accepted`).
+  2. Watch the `locked` flags on a game day to settle `lineup-lock`.
+  3. `@fa/ingest` NBA sources (sportsdataverse CSV/parquet from GitHub releases — reachable from the cloud; Sleeper
+     `players/nba` from Trigger.dev; ESPN fantasy once Kyle has a league id) and a name crosswalk FODS → ESPN/Sleeper.
+  4. Daily Hawks planner + Approve alert + executor path for `setLineup` (PC executor needs a FODS profile: `login`
+     for FODS like Yahoo's). Add a `hawks` entry to `leagues/leagues.json` when the seed tool handles NBA.
+  5. My Team parser (cap sheet, billing flag "NEED BILLING: YES" on Oct 20).
+
 ## Session 2u, continued — Tuesday Oct 20, 2026 (midday) — NBA side started: the FODS survey
 - Kyle (Oct 20): "start the NBA side". The FODS survey (session 1, step 3) was done read-only from his signed-in Chrome
   and is in **`docs/fods-survey.md`**. League rules come from `Dynasty Association CBA.pdf` (his Downloads), cited by
