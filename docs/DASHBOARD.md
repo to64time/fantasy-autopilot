@@ -89,7 +89,7 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
    - His PC stays the fallback.
    - Two things to verify first: Playwright on Trigger.dev's free plan, and how long a Yahoo session lasts from a
      cloud IP.
-8. **The Hawks:** the card fills in with the FODS phase (survey, connector, ruleset, NBA model). Category matchups and
+8. **The Hawks:** the card fills in with the FODS phase (survey, connector, ruleset, NBA model). Points matchups (two-day) and
    a cap sheet need their own screens.
 
 ## Open questions (to settle on the mockup)

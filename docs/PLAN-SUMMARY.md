@@ -6,7 +6,7 @@ Last synced: 2026-10-10.
 ## Decisions (Kyle, Oct 10 2026)
 | Topic | Decision |
 | --- | --- |
-| Leagues | HypeSeason (Yahoo NFL, ATMFL2013, id 751011, team 6) and Atlanta Hawks (FODS NBA dynasty, 30 teams, H2H categories). Shivnen (Sleeper) out of scope |
+| Leagues | HypeSeason (Yahoo NFL, ATMFL2013, id 751011, team 6) and Atlanta Hawks (FODS NBA dynasty, 30 teams, H2H points: Kyle, Oct 20 2026, was categories). Shivnen (Sleeper) out of scope |
 | First release | HypeSeason (NFL) |
 | Yahoo | Browser automation, reads and writes, on Kyle's team (revised Oct 10, night). Same ladder, guardrails and verify-by-re-read as FODS. Executor on Kyle's machine by default. API application skipped for now |
 | Yahoo account | Also Kyle's main email — Kyle accepted the suspension risk; prefer his own machine's browser over a cloud IP |
@@ -52,7 +52,8 @@ Basketball; Basketball-Reference only for manual checks; not Spotrac/RealGM/ESPN
   help) + usage layer (snaps, routes, xFP) + market layer (implied totals, props) + calibration slopes (RB 0.91, WR 0.75,
   TE 0.72; QB bias fix) + availability from status/practice, set at inactives. Ignore gaps < 1 pt, SOS/FPA, kicker averages.
 - NBA: P(plays) × minutes × per-minute rates × pace; DARKO priors; usage redistribution; back-to-back rest policy;
-  H2H categories via G-scores + simulated weekly category win odds; dynasty value with aging curve and contract surplus.
+  H2H points (Oct 20 2026: the league scores points, so G-scores and category odds are dropped; win odds come from simulated
+  matchup point totals over each two-day matchup); dynasty value with aging curve and contract surplus.
 - Evaluate point-in-time against baselines (single source, consensus-rank lineup, Kyle's actual lineup).
 
 ## Roadmap
