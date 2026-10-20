@@ -4,6 +4,55 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2u — Monday Oct 19, 2026 (evening) — the PC executor set up on Kyle's Windows PC
+- A cloud session linked to Kyle's PC, from main `9edc233` (PR #10 merged). Kyle asked for SETUP §7 steps 1-3 (tools,
+  clone and install, `.env`, Chromium, `login`) and to stop there.
+- Computer use can only view and click terminals, so Kyle pasted one PowerShell block that ran the steps in order and
+  stopped on the first failure. What it showed:
+  - Node v24.14.0 and Git 2.53.0 were already installed. pnpm was not: `corepack enable` failed with EPERM on
+    `C:\Program Files\nodejs` (no admin), so the shims went to `%APPDATA%\npm` (`corepack enable --install-directory`).
+  - Repo cloned to `C:\Users\Stack\fantasy-autopilot`; `pnpm install` used the pinned pnpm 10.28.0 (400 packages). Its
+    one warning, an ignored build script for `@depot/cli` (the Trigger.dev CLI's), does not affect the executor.
+  - `.env` created from `.env.example` and opened in Notepad. **`DATABASE_URL` is not filled in yet**: Kyle pastes it.
+  - `pnpm exec playwright install chromium` from the root fails (`Command "playwright" not found`); the
+    `--filter @fa/pc-executor` form worked (Chrome for Testing 156.0.8078.4, chromium v1248). SETUP §7.1 now says so,
+    with the non-admin corepack line.
+  - `login`: Kyle signed in; the executor printed "Signed in: the profile now holds your Yahoo session." The session is in
+    `.yahoo-profile/` in the repo root on his PC.
+- Monday evening stopped there. `pnpm -v` works in a fresh PowerShell window (10.28.0), so `%APPDATA%\npm` is on the PATH.
+
+### Continued Tuesday Oct 20 (morning): the missing database password, the first import, grading re-run
+- **The `DATABASE_URL` Kyle copied from Trigger.dev has no password** (`postgres.<ref>:@aws-0-...`). Trigger.dev's Prod
+  value is the same, so `grade-week` at 6:00 AM failed: `password authentication failed for user "postgres"`. The
+  4:00 AM `daily-planner` completed and booked the 6:00 PM waiver `plan-and-alert`. The GitHub secret must be right
+  (the "Set up database" run on Oct 19 succeeded), but it cannot be read back.
+- **Fix without editing the URL:** postgres.js 3.4.7 falls back to `env.PGPASSWORD` when the URL's password is empty
+  (`pass: o.pass || o.password || url.password || env.PGPASSWORD`, `src/index.js:470`), and `@fa/db` passes only the URL.
+  - PC: `.env` now has `PGPASSWORD=` (Kyle typed the value himself); the URL line is unchanged.
+  - Trigger.dev Prod: Kyle added `PGPASSWORD` (Oct 20, 9:13 AM).
+- **`grade-week` then ran out of memory.** The 9:14 AM replay got past the database, then was killed after 5 minutes
+  with `TASK_PROCESS_OOM_KILLED` on the default small-1x (0.5 GB). A replay on small-2x (1 GB) at 10:11 AM completed
+  in 58 s: `graded: []` (no Week 6 plan was ever recorded), a `2026-w07` trade-ideas snapshot (1 idea), 0 breakouts.
+  Kyle (Oct 20) chose to make the bigger machine permanent: `apps/worker/trigger.config.ts` now sets
+  `machine: "small-2x"` for every task. That is about $0.02 a 5-minute run, inside the free plan's $5 monthly credit.
+  **It needs a merge and a "Deploy jobs" run before the 6:00 PM waiver `plan-and-alert`**, or that run may hit the
+  same limit.
+  - **Vercel is unchecked.** If its `DATABASE_URL` also lacks the password, the site's pages fail; add `PGPASSWORD`
+    there and redeploy.
+- **First import:** `read --week 7` at 9:04 AM: "imported 12 rosters", 0 manual overrides, 0 pending offers, without
+  `--market-psv`. One problem: team 1's bench RB "J. Croskey-Merritt" (Yahoo 42010) is unmatched. The crosswalk row
+  `00-0040242 Jacory Croskey-Merritt` has no `yahoo_id`, and the exact-name fallback misses the abbreviated first name.
+  Fix: fill `yahoo_id` 42010 (crosswalk build or a small override).
+- **Rotate the database password:** Kyle pasted it in the chat. In Supabase, reset it, then update the GitHub secret
+  `DATABASE_URL`, Vercel, Trigger.dev `PGPASSWORD` and the PC's `.env` `PGPASSWORD`.
+- Next:
+  - Watch the 6:00 PM PT waiver `plan-and-alert` (the first Week 7 plan) and its alert; Kyle approves on his phone.
+  - `pnpm --filter @fa/pc-executor start run --loop 300` on the PC to execute approved moves. ATMFL's Yahoo writes
+    should be off first (RUNBOOK-WEEK7 "Before the first save").
+  - The rest is unchanged from 2t.
+
+---
+
 ## Session 2t — Saturday Oct 17, 2026 — lineup lock settled; the website set up from a browser
 - A cloud session on branch `claude/charming-allen-3s7ql3`, started from main `6e600c8` (PR #7 merged). Kyle opened
   with 2s's summary. Nothing new had arrived: no Yahoo page saves and no comments on the mockup.
