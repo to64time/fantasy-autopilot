@@ -19,12 +19,36 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     with the non-admin corepack line.
   - `login`: Kyle signed in; the executor printed "Signed in: the profile now holds your Yahoo session." The session is in
     `.yahoo-profile/` in the repo root on his PC.
-- Not run: `read`, `run` (Kyle's stop).
+- Monday evening stopped there. `pnpm -v` works in a fresh PowerShell window (10.28.0), so `%APPDATA%\npm` is on the PATH.
+
+### Continued Tuesday Oct 20 (morning): the missing database password, the first import, grading re-run
+- **The `DATABASE_URL` Kyle copied from Trigger.dev has no password** (`postgres.<ref>:@aws-0-...`). Trigger.dev's Prod
+  value is the same, so `grade-week` at 6:00 AM failed: `password authentication failed for user "postgres"`. The
+  4:00 AM `daily-planner` completed and booked the 6:00 PM waiver `plan-and-alert`. The GitHub secret must be right
+  (the "Set up database" run on Oct 19 succeeded), but it cannot be read back.
+- **Fix without editing the URL:** postgres.js 3.4.7 falls back to `env.PGPASSWORD` when the URL's password is empty
+  (`pass: o.pass || o.password || url.password || env.PGPASSWORD`, `src/index.js:470`), and `@fa/db` passes only the URL.
+  - PC: `.env` now has `PGPASSWORD=` (Kyle typed the value himself); the URL line is unchanged.
+  - Trigger.dev Prod: Kyle added `PGPASSWORD` (Oct 20, 9:13 AM).
+- **`grade-week` then ran out of memory.** The 9:14 AM replay got past the database, then was killed after 5 minutes
+  with `TASK_PROCESS_OOM_KILLED` on the default small-1x (0.5 GB). A replay on small-2x (1 GB) at 10:11 AM completed
+  in 58 s: `graded: []` (no Week 6 plan was ever recorded), a `2026-w07` trade-ideas snapshot (1 idea), 0 breakouts.
+  Kyle (Oct 20) chose to make the bigger machine permanent: `apps/worker/trigger.config.ts` now sets
+  `machine: "small-2x"` for every task. That is about $0.02 a 5-minute run, inside the free plan's $5 monthly credit.
+  **It needs a merge and a "Deploy jobs" run before the 6:00 PM waiver `plan-and-alert`**, or that run may hit the
+  same limit.
+  - **Vercel is unchecked.** If its `DATABASE_URL` also lacks the password, the site's pages fail; add `PGPASSWORD`
+    there and redeploy.
+- **First import:** `read --week 7` at 9:04 AM: "imported 12 rosters", 0 manual overrides, 0 pending offers, without
+  `--market-psv`. One problem: team 1's bench RB "J. Croskey-Merritt" (Yahoo 42010) is unmatched. The crosswalk row
+  `00-0040242 Jacory Croskey-Merritt` has no `yahoo_id`, and the exact-name fallback misses the abbreviated first name.
+  Fix: fill `yahoo_id` 42010 (crosswalk build or a small override).
+- **Rotate the database password:** Kyle pasted it in the chat. In Supabase, reset it, then update the GitHub secret
+  `DATABASE_URL`, Vercel, Trigger.dev `PGPASSWORD` and the PC's `.env` `PGPASSWORD`.
 - Next:
-  - Kyle puts `DATABASE_URL` (Supabase, session mode) in `.env` and saves.
-  - If the database is not seeded yet, seed it (SETUP §1, or the "Set up database" workflow once on main).
-  - `pnpm --filter @fa/pc-executor start read --week 7` (Yahoo's week from Tue Oct 20), then `run --loop 300` on game days.
-  - Check that `pnpm -v` works in a fresh PowerShell window (`%APPDATA%\npm` must be on his user PATH).
+  - Watch the 6:00 PM PT waiver `plan-and-alert` (the first Week 7 plan) and its alert; Kyle approves on his phone.
+  - `pnpm --filter @fa/pc-executor start run --loop 300` on the PC to execute approved moves. ATMFL's Yahoo writes
+    should be off first (RUNBOOK-WEEK7 "Before the first save").
   - The rest is unchanged from 2t.
 
 ---
