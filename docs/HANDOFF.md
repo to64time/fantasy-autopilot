@@ -50,10 +50,13 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     `20261020.2` from main `9edc233`. No job has run yet, so the env vars and the bundled files are first checked on
     the first run.
   - **Still needed before any plan:** one roster import. `buildPlanInput` throws "No roster import" without one, so
-    every planner run fails until it exists. Today's 18:00 PT waiver run (the first Week 7 run) needs it before then.
-    Today that means the PC: `read --week 7` with the executor (SETUP §1.3, `login` first), or
-    `pnpm roster:import --paste` of his Yahoo team page.
-  - Then ntfy on the phone (SETUP §4: subscribe to the `NTFY_TOPIC` value).
+    every planner run fails until it exists. Tuesday Oct 20's 18:00 PT waiver run (the first Week 7 run) needs it
+    before then. That means the PC: `read --week 7` with the executor (SETUP §7: `login` first), or
+    `pnpm roster:import --paste` of his Yahoo team page. Week 7 starts Tuesday, so read with `--week 7` on Tuesday.
+    The PC isn't set up yet (no clone, no `.env`). Kyle has the Claude desktop app with Claude in Chrome connected
+    and computer use on, so a local Code session on his PC can do the installs.
+  - **ntfy is set up.** The first `NTFY_TOPIC` had symbols, so the app refused it. Kyle made a new letters-and-digits
+    topic and updated it in Dashlane, the app and Trigger.dev. Deploy jobs run 4 is green.
 - PR #11 is superseded by this branch: the RUNBOOK and SETUP lines it fixes are already here in their newer form.
 - Next:
   - **Kyle:** check Sunday's save on the Activity page. If it's `confirmed`, say "merge it". A session then opens
