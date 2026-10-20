@@ -26,6 +26,11 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     fit them from FODS game logs once games exist.
   - The NBA data source (who plays, injuries, minutes, projections).
   - Lock timing.
+- **Flaky property test (pre-existing, not fixed):** CI on this PR failed once in `packages/decisions/test/
+  lineupValue.test.ts` (fast-check seed `1973514670`). The counterexample is a 10-player roster, every value `0`,
+  exactly filling the 10 HypeSeason starter slots. `canFillAll` says fillable; `optimizeLineup` reports
+  `empty-starter-slot`, apparently leaving a zero-value player out. It can't change a real lineup's points, but the
+  oracle and the optimizer should agree (or the test should exclude all-zero rosters). A rerun passed.
 - Next: `docs/fods-survey.md` → "Next" (scoring, ruleset draft, data source, read connector, watched first save,
   daily planner).
 
