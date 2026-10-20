@@ -4,6 +4,33 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2u, continued — Tuesday Oct 20, 2026 (midday) — NBA side started: the FODS survey
+- Kyle (Oct 20): "start the NBA side". The FODS survey (session 1, step 3) was done read-only from his signed-in Chrome
+  and is in **`docs/fods-survey.md`**. League rules come from `Dynasty Association CBA.pdf` (his Downloads), cited by
+  page.
+- **Kyle's answers (multiple choice):**
+  - FODS was built by someone else, and Kyle is not the commissioner. The Hawks connect through the website as him.
+  - **The league scores head-to-head points, not categories.** CLAUDE.md, PLAN-SUMMARY and DASHBOARD are corrected.
+  - The first NBA job is **daily lineups** behind Approve.
+  - **Commissioner-only controls are never used.** His account's player pages show contract, injury, acquisition and
+    award forms, and the site links `/admin/nba`; none were opened.
+- Found:
+  - Lineups are daily (2 G, 2 F, C, FLEX, plus bench, IR, minors), saved by `POST /nba/lineup/submit` with JSON
+    `{ team_id, date, slots }` and no CSRF token. The `slots` shape is still unknown.
+  - Matchups are two days long, toward an 82-game season.
+  - On Oct 20 there's no schedule yet (the commissioner generates it) and the calendar is empty.
+  - The Waiver Wire module isn't deployed ("Slice 4"). Free agency runs through agents.
+  - Hawks team uuid `11111111-1111-1111-1111-aaaaaaaa0011`. Player pages carry `NBA-<id>`.
+- **Open:**
+  - The points per stat. The CBA defers to the league's old Fantrax glossary, which needs a sign-in; alternatively,
+    fit them from FODS game logs once games exist.
+  - The NBA data source (who plays, injuries, minutes, projections).
+  - Lock timing.
+- Next: `docs/fods-survey.md` → "Next" (scoring, ruleset draft, data source, read connector, watched first save,
+  daily planner).
+
+---
+
 ## Session 2u — Monday Oct 19, 2026 (evening) — the PC executor set up on Kyle's Windows PC
 - A cloud session linked to Kyle's PC, from main `9edc233` (PR #10 merged). Kyle asked for SETUP §7 steps 1-3 (tools,
   clone and install, `.env`, Chromium, `login`) and to stop there.

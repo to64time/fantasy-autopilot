@@ -17,9 +17,13 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   ever stored; a cloud session reuses a signed-in session, stored encrypted, and stops and alerts Kyle when Yahoo asks
   him to sign in again. Never attempt to get past a CAPTCHA or 2FA. Yahoo's API is read-only; the API application
   stays skipped for now.
-- **Atlanta Hawks** — 30-team NBA dynasty on Front Office Dynasty Sports (FODS), head-to-head categories, real-NBA-style
-  cap/CBA. All moves happen on FODS through a browser logged in as Kyle (cloud browser first, his PC as fallback).
-  Irreversible cap moves (renounce, releases with dead cap, extensions) always need Kyle's approval.
+- **Atlanta Hawks** — 30-team NBA dynasty on Front Office Dynasty Sports (FODS), head-to-head **points** (Kyle,
+  Oct 20 2026; categories until then), daily lineups of 2 G, 2 F, C, FLEX, two-day matchups, real-NBA-style cap/CBA.
+  All moves happen on FODS through a browser logged in as Kyle (cloud browser first, his PC as fallback).
+  Irreversible cap moves (renounce, releases with dead cap, extensions) always need Kyle's approval. FODS was built by
+  someone else and Kyle is not its commissioner; **commissioner-only controls are never used**, even though his
+  account shows them (contract edits, injuries, acquisitions, awards, `/admin`). Survey and next steps:
+  `docs/fods-survey.md`. First NBA job (Kyle, Oct 20): daily lineups behind Approve.
 - Out of scope: the Shivnen Invitational (Sleeper).
 
 ## Where sessions run
