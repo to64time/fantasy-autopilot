@@ -4,6 +4,31 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2u — Monday Oct 19, 2026 (evening) — the PC executor set up on Kyle's Windows PC
+- A cloud session linked to Kyle's PC, from main `9edc233` (PR #10 merged). Kyle asked for SETUP §7 steps 1-3 (tools,
+  clone and install, `.env`, Chromium, `login`) and to stop there.
+- Computer use can only view and click terminals, so Kyle pasted one PowerShell block that ran the steps in order and
+  stopped on the first failure. What it showed:
+  - Node v24.14.0 and Git 2.53.0 were already installed. pnpm was not: `corepack enable` failed with EPERM on
+    `C:\Program Files\nodejs` (no admin), so the shims went to `%APPDATA%\npm` (`corepack enable --install-directory`).
+  - Repo cloned to `C:\Users\Stack\fantasy-autopilot`; `pnpm install` used the pinned pnpm 10.28.0 (400 packages). Its
+    one warning, an ignored build script for `@depot/cli` (the Trigger.dev CLI's), does not affect the executor.
+  - `.env` created from `.env.example` and opened in Notepad. **`DATABASE_URL` is not filled in yet**: Kyle pastes it.
+  - `pnpm exec playwright install chromium` from the root fails (`Command "playwright" not found`); the
+    `--filter @fa/pc-executor` form worked (Chrome for Testing 156.0.8078.4, chromium v1248). SETUP §7.1 now says so,
+    with the non-admin corepack line.
+  - `login`: Kyle signed in; the executor printed "Signed in: the profile now holds your Yahoo session." The session is in
+    `.yahoo-profile/` in the repo root on his PC.
+- Not run: `read`, `run` (Kyle's stop).
+- Next:
+  - Kyle puts `DATABASE_URL` (Supabase, session mode) in `.env` and saves.
+  - If the database is not seeded yet, seed it (SETUP §1, or the "Set up database" workflow once on main).
+  - `pnpm --filter @fa/pc-executor start read --week 7` (Yahoo's week from Tue Oct 20), then `run --loop 300` on game days.
+  - Check that `pnpm -v` works in a fresh PowerShell window (`%APPDATA%\npm` must be on his user PATH).
+  - The rest is unchanged from 2t.
+
+---
+
 ## Session 2t — Saturday Oct 17, 2026 — lineup lock settled; the website set up from a browser
 - A cloud session on branch `claude/charming-allen-3s7ql3`, started from main `6e600c8` (PR #7 merged). Kyle opened
   with 2s's summary. Nothing new had arrived: no Yahoo page saves and no comments on the mockup.
