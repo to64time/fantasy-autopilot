@@ -43,8 +43,17 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     `SITE_SECRET`, both secrets kept in Kyle's Dashlane (fantasy-autopilot-approval, fantasy-autopilot-site). The repo
     is now linked in Vercel: a push to main deploys, and other branches get preview deployments with the same env
     (the same database).
-  - Next in the browser-only setup: Trigger.dev (SETUP §2.1-2.2, `APPROVAL_BASE_URL` = the address above, the same
-    `APPROVAL_SECRET`), the `TRIGGER_PROJECT_REF` / `TRIGGER_ACCESS_TOKEN` repo secrets and Deploy jobs, then ntfy.
+  - **Trigger.dev is set up and deployed (Oct 20, 01:32 UTC).** Kyle made the project and the env vars
+    (`APPROVAL_BASE_URL`, `APPROVAL_SECRET`, `DATABASE_URL`, `NTFY_TOPIC` from Dashlane "fantasy-autopilot-ntfy",
+    `SEASON`, `TZ_LOCAL`) and the two repo secrets, through a Claude in Chrome chat (this cloud session can't drive his
+    browser). Deploy jobs run 1 failed because the secrets were missing; run 3 is green and deployed version
+    `20261020.2` from main `9edc233`. No job has run yet, so the env vars and the bundled files are first checked on
+    the first run.
+  - **Still needed before any plan:** one roster import. `buildPlanInput` throws "No roster import" without one, so
+    every planner run fails until it exists. Today's 18:00 PT waiver run (the first Week 7 run) needs it before then.
+    Today that means the PC: `read --week 7` with the executor (SETUP §1.3, `login` first), or
+    `pnpm roster:import --paste` of his Yahoo team page.
+  - Then ntfy on the phone (SETUP §4: subscribe to the `NTFY_TOPIC` value).
 - PR #11 is superseded by this branch: the RUNBOOK and SETUP lines it fixes are already here in their newer form.
 - Next:
   - **Kyle:** check Sunday's save on the Activity page. If it's `confirmed`, say "merge it". A session then opens
