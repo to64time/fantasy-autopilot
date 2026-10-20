@@ -4,6 +4,17 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2u — Tuesday Oct 20, 2026 — PC executor setup asked for from a cloud session
+- Kyle asked for SETUP §7 steps 1-5 on his Windows PC (Node/Git/pnpm, clone, `pnpm install`, `.env`, Chromium,
+  `pc-executor login`). The session opened in a cloud container, which cannot run anything on his PC, so nothing was
+  installed; he got the PowerShell steps to run himself.
+- **Bug fixed in SETUP §7.1:** `pnpm exec playwright install chromium` in the repo root finds no `playwright` (only
+  `apps/pc-executor` depends on it; in the container it fell through to a global 1.56.1, a different browser build than
+  the pinned 1.64.0). It is now `pnpm --filter @fa/pc-executor exec playwright install chromium` (dry run checked).
+- Next: on the PC, `login`, `read --week 7` (Yahoo's Week 7 from today), then `run --loop 300`; the rest as in 2t.
+
+---
+
 ## Session 2t — Saturday Oct 17, 2026 — lineup lock settled; the website set up from a browser
 - A cloud session on branch `claude/charming-allen-3s7ql3`, started from main `6e600c8` (PR #7 merged). Kyle opened
   with 2s's summary. Nothing new had arrived: no Yahoo page saves and no comments on the mockup.

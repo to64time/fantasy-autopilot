@@ -87,8 +87,9 @@ they are exercised from Trigger.dev only.
 
 ## 7. PC executor (Yahoo moves from your own machine)
 Yahoo moves are made by a browser on your PC, signed in as you (your decision, Oct 10). Nothing here is paid.
-1. Install Node 22 and pnpm, clone this repo, run `pnpm install`. Playwright downloads its own Chromium on first run
-   (`pnpm exec playwright install chromium`), or set `CHROME_PATH` to your installed Chrome.
+1. Install Node 22 and pnpm, clone this repo, run `pnpm install`. Then download Playwright's Chromium
+   (`pnpm --filter @fa/pc-executor exec playwright install chromium`: Playwright is the executor's dependency, so a bare
+   `pnpm exec playwright` in the repo root finds no `playwright`), or set `CHROME_PATH` to your installed Chrome.
 2. Copy `.env.example` to `.env` in the repo root and put `DATABASE_URL` (the Supabase connection string) in it. The file
    is gitignored and stays on the PC; the executor reads it on start (a shell variable of the same name wins).
 3. `pnpm --filter @fa/pc-executor start login` — a browser window opens on the league page; sign in to Yahoo once.
