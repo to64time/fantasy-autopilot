@@ -12,6 +12,8 @@ export const SourceRef = z.object({
   source: z.string().min(1),
   locator: z.string().optional(),
   quote: z.string().optional(),
+  /** The reader's own note on the citation (why a number was chosen, what is still unverified); never a rule. */
+  note: z.string().optional(),
 });
 export type SourceRef = z.infer<typeof SourceRef>;
 

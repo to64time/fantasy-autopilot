@@ -1,0 +1,165 @@
+{
+  "schema": "fantasy-autopilot/ruleset@1",
+  "leagueId": "hawks",
+  "version": 1,
+  "status": "draft",
+  "sport": "nba",
+  "platform": "fods",
+  "effective": { "season": 2027, "fromDate": "2026-10-20" },
+  "sources": [
+    {
+      "id": "cba-2026-27",
+      "title": "The Dynasty Association CBA, 2026-27 edition (Dynasty Association CBA.pdf)",
+      "kind": "cba",
+      "capturedAt": "2026-10-20",
+      "note": "Kyle's Downloads. Locators are the page labels printed on the document (\"Pg. N\"), which match docs/fods-survey.md."
+    },
+    {
+      "id": "fods-lineup-page",
+      "title": "FODS Lineup page for the Hawks, Tue Oct 20 2026, read from Kyle's signed-in Chrome",
+      "kind": "platform-settings",
+      "url": "https://frontofficedynastysports.com/nba/lineup",
+      "capturedAt": "2026-10-20",
+      "note": "fixtures/hawks/fods/lineup-2026-10-20.html. The page's own save script carries the slot caps (SLOT_CAPS), the position-token eligibility rules and the POST body; packages/connectors/fods reads it."
+    },
+    {
+      "id": "kyle-2026-10-20",
+      "title": "Kyle's answers during the NBA kickoff session",
+      "kind": "user-statement",
+      "capturedAt": "2026-10-20"
+    }
+  ],
+  "scoring": {
+    "kind": "points",
+    "decimals": 2,
+    "rules": [
+      { "id": "pts", "stat": "pts", "points": 0, "appliesTo": ["PG", "SG", "G", "SF", "PF", "F", "C"], "source": { "source": "cba-2026-27", "locator": "Pg. 4, Scoring Settings", "quote": "The scoring follows Fantrax's H2H system outlined in the link below", "note": "PLACEHOLDER 0: the points per stat are not recorded yet (provision scoring-weights). To be fitted from FODS game logs by pnpm fods:fit-scoring." } },
+      { "id": "reb", "stat": "reb", "points": 0, "appliesTo": ["PG", "SG", "G", "SF", "PF", "F", "C"], "source": { "source": "cba-2026-27", "locator": "Pg. 4, Scoring Settings", "note": "PLACEHOLDER 0, see provision scoring-weights." } },
+      { "id": "ast", "stat": "ast", "points": 0, "appliesTo": ["PG", "SG", "G", "SF", "PF", "F", "C"], "source": { "source": "cba-2026-27", "locator": "Pg. 4, Scoring Settings", "note": "PLACEHOLDER 0, see provision scoring-weights." } },
+      { "id": "stl", "stat": "stl", "points": 0, "appliesTo": ["PG", "SG", "G", "SF", "PF", "F", "C"], "source": { "source": "cba-2026-27", "locator": "Pg. 4, Scoring Settings", "note": "PLACEHOLDER 0, see provision scoring-weights." } },
+      { "id": "blk", "stat": "blk", "points": 0, "appliesTo": ["PG", "SG", "G", "SF", "PF", "F", "C"], "source": { "source": "cba-2026-27", "locator": "Pg. 4, Scoring Settings", "note": "PLACEHOLDER 0, see provision scoring-weights." } },
+      { "id": "tov", "stat": "tov", "points": 0, "appliesTo": ["PG", "SG", "G", "SF", "PF", "F", "C"], "source": { "source": "cba-2026-27", "locator": "Pg. 4, Scoring Settings", "note": "PLACEHOLDER 0, see provision scoring-weights." } },
+      { "id": "fgm", "stat": "fgm", "points": 0, "appliesTo": ["PG", "SG", "G", "SF", "PF", "F", "C"], "source": { "source": "cba-2026-27", "locator": "Pg. 4, Scoring Settings", "note": "PLACEHOLDER 0, see provision scoring-weights. The FODS game log shows FG, 3P and FP columns." } },
+      { "id": "fg3m", "stat": "fg3m", "points": 0, "appliesTo": ["PG", "SG", "G", "SF", "PF", "F", "C"], "source": { "source": "cba-2026-27", "locator": "Pg. 4, Scoring Settings", "note": "PLACEHOLDER 0, see provision scoring-weights." } }
+    ],
+    "brackets": [],
+    "bonuses": []
+  },
+  "roster": {
+    "starters": [
+      { "slot": "G", "count": 2, "eligible": ["PG", "SG", "G"] },
+      { "slot": "F", "count": 2, "eligible": ["SF", "PF", "F"] },
+      { "slot": "C", "count": 1, "eligible": ["C"] },
+      { "slot": "FLX", "count": 1, "eligible": ["PG", "SG", "G", "SF", "PF", "F", "C"] }
+    ],
+    "bench": 9,
+    "ir": { "count": 15, "eligibleStatuses": ["IL"] },
+    "source": {
+      "source": "cba-2026-27",
+      "locator": "Pg. 2 Rosters; Pg. 4 Starting Lineups",
+      "quote": "Maximum: 15 players (includes two-ways) Minimum: 10 players Injured Reserve: Unlimited (does not count towards roster constraints) ... G (2) F (2) C (1) FLEX (1) Total: 6",
+      "note": "Bench 9 = 15 active minus 6 starters, and the Lineup page's SLOT_CAPS says BENCH: 9 (fods-lineup-page). IR is unlimited in the CBA (SLOT_CAPS IR: -1); the schema needs a number, so 15 is a ceiling nobody reaches, not a rule. Eligibility tokens (PG/SG/G -> G, SF/PF/F -> F, C -> C, FLX any) are the Lineup page's own eligibleForActive(); FODS lists positions as Fantrax does (\"G,F\", \"F,C\"). The G-League unit (MINORS, up to 10, at most 3 two-ways; Pg. 2-3) is outside this lineup and is handled by the connector, never by the lineup validator (provision g-league-roster)."
+    }
+  },
+  "lineup": {
+    "cadence": "daily",
+    "lock": "player-game-start",
+    "source": {
+      "source": "kyle-2026-10-20",
+      "locator": "lock timing",
+      "quote": "Lock at each player's tip-off, verified from the first game days",
+      "note": "The Lineup page shows a per-player `locked` flag and a date picker (daily cadence, fods-lineup-page). Neither the CBA nor the site states when a slot locks; Kyle's working assumption until observed (provision lineup-lock)."
+    }
+  },
+  "waivers": {
+    "type": "none",
+    "source": {
+      "source": "cba-2026-27",
+      "locator": "Pg. 3 G-League free agency; Pg. 8-9 free agency, waivers",
+      "note": "There is no fantasy-style waiver wire for pickups: NBA-style free agency through agents (UFA/RFA, offer sheets, 48-hour match), G-League free agency by $1k bids over 24 hours, and NBA-style waivers for releases. The FODS Waiver Wire page says \"MODULE PENDING DEPLOYMENT\" (docs/fods-survey.md). Every signing is a cap move and needs Kyle's approval (provision free-agency)."
+    }
+  },
+  "trades": {
+    "deadline": "2027-01-15",
+    "review": "commissioner",
+    "source": {
+      "source": "cba-2026-27",
+      "locator": "Pg. 10 Trade Deadline; Pg. 5 trades",
+      "quote": "The trade deadline occurs on January 15th of every season.",
+      "note": "Salary matching 125% + $100k (110% in apron 1, Pg. 5-7), Stepien rule, G-League cash as considerations. Trades go through the FODS trade machine; the commissioner's office has the final say on disputes (Pg. 1). Every trade send is Kyle's own decision (CLAUDE.md)."
+    }
+  },
+  "playoffs": {
+    "teams": 20,
+    "weeks": [],
+    "source": {
+      "source": "cba-2026-27",
+      "locator": "Pg. 4 Playoffs",
+      "quote": "Each conference will have six automatic qualifiers seeded 1-6. Teams seeded 7-10 will have a two-day play in game.",
+      "note": "6 seeds plus a 7-10 play-in per conference = 20 teams in the postseason picture; 7-game series as 3 two-day matchups and 1 single day. `weeks` stays empty: the 82-game schedule and its dates are the commissioner's to announce and were not on the site on Oct 20 (provision schedule)."
+    }
+  },
+  "provisions": [
+    {
+      "id": "scoring-weights",
+      "summary": "The points per stat (PTS REB AST STL BLK TO FG 3P, and whether MIN or anything else counts) are not recorded: the CBA defers to the league's old Fantrax glossary, which needs a Fantrax sign-in. Kyle (Oct 20): fit them exactly from FODS game logs (the FP column against the stat columns) once games exist; the rules above are 0 until then.",
+      "status": "disputed",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 4, Scoring Settings", "quote": "https://www.fantrax.com/newui/fantasy/scoringCategoryGlossary.go?leagueId=vwi287f5lghx5nni" }
+    },
+    {
+      "id": "lineup-lock",
+      "summary": "When a lineup slot locks (at the player's tip-off, at the day's first tip-off, or at a fixed time) is stated nowhere. Working assumption: each player's tip-off; confirm from the `locked` flags on the first game days, and from the commissioner if they disagree.",
+      "status": "ask-commissioner",
+      "source": { "source": "kyle-2026-10-20", "locator": "lock timing" }
+    },
+    {
+      "id": "matchup-tiebreakers",
+      "summary": "Matchup ties: bench fantasy points, then actual NBA points scored, then actual NBA assists, then a coin flip. Bench points matter, so a full bench of players with games has value on a tied day.",
+      "status": "manual-only",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 4, Matchup Tiebreakers", "quote": "1. Bench Fantasy Points 2. NBA Game Points Scored 3. NBA Game Assists Recorded 4. Coin Flip" }
+    },
+    {
+      "id": "schedule",
+      "summary": "82 matchups, each two days long (one-day matchups and doubleheaders where the NBA calendar needs them), announced by the commissioner once the NBA schedule is out. On Oct 20 the site showed no schedule and an empty calendar: the planner cannot know matchup boundaries until it appears.",
+      "status": "ask-commissioner",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 4, Regular Season Schedule", "quote": "The league will utilize an 82-game schedule. Matchups are two days long" }
+    },
+    {
+      "id": "seeding-tiebreakers",
+      "summary": "Playoff seeding ties: division winner, head-to-head, fantasy points scored, coin flip. Encoded nowhere yet (no standings model for the NBA side).",
+      "status": "manual-only",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 4, Playoffs, Tiebreakers" }
+    },
+    {
+      "id": "g-league-roster",
+      "summary": "G-League unit: at most 10 players, at most 3 on two-way contracts; two-ways and league-drafted players under two full NBA years are the only ones who may move between the G-League and the main roster in season; two-ways must be declared by January 1; rosters lock when the regular season ends. The connector reads the MINORS slot; moving anyone across is a roster move, never part of a daily lineup.",
+      "status": "manual-only",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 2 Rosters; Pg. 3 G-League Rosters" }
+    },
+    {
+      "id": "ir-eligibility",
+      "summary": "IR is unlimited and does not count against the 15. Which injury designations qualify a player for IR is not written; FODS exposes an `on_il` flag per player and a SET INJURY form that looks commissioner-only and is never used. Until the rule is known, the system never moves a player onto or off IR on its own.",
+      "status": "ask-commissioner",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 2 Rosters", "quote": "Injured Reserve: Unlimited (does not count towards roster constraints)" }
+    },
+    {
+      "id": "free-agency",
+      "summary": "Signings go through NBA-style agents (UFA/RFA, qualifying offers, 48-hour match windows), cap exceptions (MLE, BAE, minimum), aprons and bird rights (Pg. 5-9); G-League free agency by $1k bids (Pg. 3). Every signing, release, renouncement or extension is an irreversible cap move and always needs Kyle's approval (CLAUDE.md).",
+      "status": "manual-only",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 3, Pg. 5-9" }
+    },
+    {
+      "id": "billing",
+      "summary": "An unpaid roster scores no points. My Team showed \"NEED BILLING: YES\" for 2026-27 on Oct 20; the planner should flag it until it clears.",
+      "status": "manual-only",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 3 Billing", "quote": "if left unpaid, your roster will not accrue points" }
+    },
+    {
+      "id": "commissioner-controls",
+      "summary": "Kyle is not the commissioner (Memphis is; Brooklyn, Minnesota, Washington assist). His FODS account still shows contract, injury, acquisition and award forms and the /admin/nba link. The system never posts to them; the connector's write guard allows only the lineup submit path.",
+      "status": "encoded",
+      "encodedBy": ["@fa/connector-fods assertAllowedWrite"],
+      "source": { "source": "kyle-2026-10-20", "locator": "commissioner controls", "quote": "Commissioner-only controls are never used." }
+    }
+  ]
+}

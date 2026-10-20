@@ -1,0 +1,416 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NBA / Lineup - Front Office Dynasty</title>
+    <style>/* stripped by fods:sanitize */</style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+</head>
+<body class="nba-mode">
+    <div class="tc-skyline" aria-hidden="true"></div>
+    <header>
+        <a href="/nba/home" class="logo">Front Office Dynasty <span style="font-size: 0.7em; color: var(--fod-orange-accent);">NBA</span></a>
+        <nav>
+            
+                
+                <a href="/nba/home">Home</a>
+                
+                    <a href="/nba/my-team">My Team</a>
+                    <a href="/nba/lineup">Lineup</a>
+                    <a href="/nba/scoreboard">Scoreboard</a>
+                    <a href="/nba/matchups">Matchups</a>
+                    <a href="/nba/standings">Standings</a>
+                    <div class="nav-dropdown">
+                        <span class="nav-dropdown-label">League &#9662;</span>
+                        <div class="nav-dropdown-menu">
+                            <a href="/nba/league/rosters">Rosters</a>
+                            <a href="/nba/standings">Standings</a>
+                            <a href="/nba/draft-room">Draft Room</a>
+                            <a href="/nba/activity">Activity</a>
+                            <a href="/nba/key-dates">Calendar</a>
+                            <a href="/nba/trophy-room">Trophy Room</a>
+                            <a href="/nba/history">History</a>
+                        </div>
+                    </div>
+                    <div class="nav-dropdown">
+                        <span class="nav-dropdown-label">Free Agency &#9662;</span>
+                        <div class="nav-dropdown-menu">
+                            <a href="/nba/free-agents">Browse FAs</a>
+                            <a href="/nba/gleague-fa">G-League FA</a>
+                            <a href="/nba/player-agents">Agent Directory</a>
+                            <a href="/nba/my-offers">My Offers</a>
+                            <a href="/nba/match-pending">Match Windows</a>
+                            <a href="/nba/agent">Agent Desk</a>
+                        </div>
+                    </div>
+                    <div class="nav-dropdown">
+                        <span class="nav-dropdown-label">Trades &#9662;</span>
+                        <div class="nav-dropdown-menu">
+                            <a href="/nba/trades">Trade Center</a>
+                            <a href="/nba/trade-block">Trade Block</a>
+                            <a href="/nba/trade-machine">Trade Machine</a>
+                            <a href="/nba/waivers">Waiver Wire</a>
+                        </div>
+                    </div>
+                    <a href="/bug-report">Report Bug</a>
+                    <a href="/admin/nba" style="color: #d9534f;">Commissioner</a>
+                    
+                    <a href="/baseball" style="margin-left: 20px; color: var(--fod-orange-accent);" title="Switch to Baseball">&#9776; Baseball</a>
+                    <a href="/football/home" style="margin-left: 14px; color: var(--fod-orange-accent);" title="Switch to Football">&#127944; NFL</a>
+                    <span style="margin-left: 20px; color: #888;">Hello, to64time</span>
+                    <button id="theme-toggle-btn" onclick="toggleTheme()" title="Toggle dark mode" style="background: none; border: none; cursor: pointer; font-size: 1.2rem; margin-left: 10px; color: #888; vertical-align: middle; padding: 2px 6px;">&#9790;</button>
+                    <a href="/profile">My Profile</a>
+                    <a href="/logout">Logout</a>
+                
+            
+        </nav>
+    </header>
+    
+    
+    
+    
+    <div id="nba-ticker" style="display: none; position: relative; overflow: hidden; background: #0a0a0a; border-top: 1px solid var(--tc-line); border-bottom: 1px solid var(--tc-line); height: 38px; line-height: 38px;">
+        <div id="nba-ticker-track" style="display: inline-block; white-space: nowrap;"></div>
+    </div>
+    <style>/* stripped by fods:sanitize */</style>
+    <script></script>
+    
+    
+    <style>/* stripped by fods:sanitize */</style>
+    <main>
+        
+
+<style>/* stripped by fods:sanitize */</style>
+
+<header class="tc-page-header">
+    <div class="tc-page-header__id">MOD/LU<br><strong>LINEUP</strong></div>
+    <div>
+        <h1 class="tc-page-header__title">Set <em>Lineup</em></h1>
+        <p style="font-family: var(--tc-mono); font-size: 0.78rem; color: var(--tc-text-dim); letter-spacing: 0.16em; text-transform: uppercase; margin: 0.25rem 0 0;">
+            Atlanta Hawks &middot; Tue, Oct 20 2026
+        </p>
+    </div>
+    <div class="tc-page-header__meta">
+        <div style="font-family: var(--tc-mono); font-size: 0.7rem; color: var(--tc-text-dim);">
+            2 G &middot; 2 F &middot; 1 C &middot; 1 FLX
+        </div>
+    </div>
+</header>
+
+
+
+
+
+
+<div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+    <a id="date-prev" class="tc-btn" style="padding: 6px 12px;">&lsaquo; Prev day</a>
+    <a id="date-today" class="tc-btn" style="padding: 6px 12px;">Today</a>
+    <input id="date-input" type="date" value="2026-10-20"
+           style="padding: 6px 12px; background: var(--tc-bg-elev); border: 1px solid var(--tc-line); color: var(--tc-text); font-family: var(--tc-mono);" />
+    <a id="date-next" class="tc-btn" style="padding: 6px 12px;">Next day &rsaquo;</a>
+    <span style="margin-left: auto; font-family: var(--tc-mono); font-size: 0.72rem; color: var(--tc-text-dim);">
+        Tue, Oct 20 2026
+    </span>
+</div>
+<script>
+(function() {
+    const teamID = "11111111-1111-1111-1111-aaaaaaaa0011";
+    const dateStr = "2026-10-20";
+    function fmt(d) {
+        return d.getFullYear() + '-' +
+               String(d.getMonth()+1).padStart(2,'0') + '-' +
+               String(d.getDate()).padStart(2,'0');
+    }
+    function go(dateString) {
+        window.location.href = '/nba/lineup?team=' + encodeURIComponent(teamID) +
+                               '&date=' + encodeURIComponent(dateString);
+    }
+    const cur = new Date(dateStr + 'T00:00:00');
+    const prev = new Date(cur); prev.setDate(prev.getDate() - 1);
+    const next = new Date(cur); next.setDate(next.getDate() + 1);
+    document.getElementById('date-prev').href  = '/nba/lineup?team=' + encodeURIComponent(teamID) + '&date=' + fmt(prev);
+    document.getElementById('date-next').href  = '/nba/lineup?team=' + encodeURIComponent(teamID) + '&date=' + fmt(next);
+    document.getElementById('date-today').href = '/nba/lineup?team=' + encodeURIComponent(teamID) + '&date=' + fmt(new Date());
+    document.getElementById('date-input').addEventListener('change', e => go(e.target.value));
+})();
+</script>
+
+
+<div class="tc-section-header">
+    <span class="tc-section-header__id" style="background: rgba(70, 220, 100, 0.08); color: var(--tc-success); border-color: rgba(70, 220, 100, 0.3);">ACTIVE</span>
+    <span class="tc-section-header__title">Starting Lineup</span>
+    <span class="tc-section-header__rule"></span>
+    <span class="tc-section-header__count" id="active-count">0/6</span>
+</div>
+
+<div id="active-grid" style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; background: var(--tc-line); border: 1px solid var(--tc-line); margin-bottom: 1.5rem;"></div>
+
+
+<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 2rem;">
+    <div>
+        <div class="tc-section-header" style="margin-bottom: 0.5rem;">
+            <span class="tc-section-header__id">BENCH</span>
+            <span class="tc-section-header__rule"></span>
+            <span class="tc-section-header__count" id="bench-count">0</span>
+        </div>
+        <div id="bench-list" class="tc-panel" style="padding: 0.5rem; min-height: 240px;"></div>
+    </div>
+    <div>
+        <div class="tc-section-header" style="margin-bottom: 0.5rem;">
+            <span class="tc-section-header__id" style="color: #FF6E40; border-color: rgba(255, 110, 64, 0.3); background: rgba(255, 110, 64, 0.06);">IR</span>
+            <span class="tc-section-header__rule"></span>
+            <span class="tc-section-header__count" id="ir-count">0</span>
+        </div>
+        <div id="ir-list" class="tc-panel" style="padding: 0.5rem; min-height: 240px;"></div>
+    </div>
+    <div>
+        <div class="tc-section-header" style="margin-bottom: 0.5rem;">
+            <span class="tc-section-header__id" style="color: var(--tc-cyan-soft); border-color: rgba(0, 200, 220, 0.3); background: rgba(0, 200, 220, 0.06);">MINORS</span>
+            <span class="tc-section-header__rule"></span>
+            <span class="tc-section-header__count" id="minors-count">0</span>
+        </div>
+        <div id="minors-list" class="tc-panel" style="padding: 0.5rem; min-height: 240px;"></div>
+    </div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 1rem; margin-top: 1.5rem;">
+    <button id="save-btn" class="tc-btn tc-btn--primary" style="font-size: 0.85rem;">SAVE LINEUP &rsaquo;</button>
+    <span id="save-msg" style="font-family: var(--tc-mono); font-size: 0.78rem;"></span>
+</div>
+
+<script>
+(function() {
+    "use strict";
+
+    const roster = [{"id":"78357d86-e8f5-4cce-86f1-bf99f9d76b2f","name":"Isaiah Jackson","position":"C","slot":"C","locked":false,"on_il":false},{"id":"586f57e9-96f6-4e47-8bd1-810e05981887","name":"Narcisse Ngoy","position":"C","slot":"MINORS","locked":false,"on_il":false},{"id":"906977fc-50a7-471f-aff5-a2787f0103c3","name":"Zuby Ejiofor","position":"F","slot":"BENCH","locked":false,"on_il":false},{"id":"292f0729-4140-445b-a9d2-a2cd792aae9c","name":"Noa Essengue","position":"F","slot":"MINORS","locked":false,"on_il":false},{"id":"256d72fa-c7be-431e-aa63-8129f0994c10","name":"Kyle Kuzma","position":"F","slot":"F","locked":false,"on_il":false},{"id":"e77545f2-2a88-41e9-b83a-ba03b89aebbc","name":"Malique Lewis","position":"F","slot":"MINORS","locked":false,"on_il":false},{"id":"bdd9a134-e5ca-48d3-b9e2-6402207df3fe","name":"Grant Williams","position":"F","slot":"BENCH","locked":false,"on_il":false},{"id":"07eb0ae0-0098-491a-afea-0b92dd8f7772","name":"Precious Achiuwa","position":"F,C","slot":"BENCH","locked":false,"on_il":false},{"id":"a5a0c0e2-a669-49fb-8d31-c6cb2a0806f4","name":"Cole Anthony","position":"G","slot":"BENCH","locked":false,"on_il":false},{"id":"9e8ad09d-8ca3-4c70-92dc-ea8b18c165b7","name":"Vsevolod Ishchenko","position":"G","slot":"MINORS","locked":false,"on_il":false},{"id":"5182e738-ccff-47b3-b09d-7d7a8534f836","name":"Darryn Peterson","position":"G","slot":"G","locked":false,"on_il":false},{"id":"3f2422fb-deb2-4cd9-aebf-a37d5740c385","name":"Jordan Poole","position":"G","slot":"FLX","locked":false,"on_il":false},{"id":"901077e6-d6cc-42c9-bf4b-e6dcf2166f42","name":"Nikola Topic","position":"G","slot":"G","locked":false,"on_il":false},{"id":"b507035e-b97c-4243-88ac-5a4fc196def1","name":"Bogdan Bogdanovic","position":"G,F","slot":"F","locked":false,"on_il":false},{"id":"b47ebfac-2e2c-4721-a25e-965202486248","name":"Cameron Thomas","position":"G,F","slot":"BENCH","locked":false,"on_il":false},{"id":"08d73594-f2dd-4d9f-b2a6-6a6cf367162e","name":"Matisse Thybulle","position":"G,F","slot":"BENCH","locked":false,"on_il":false},{"id":"a6854eaa-18c4-477b-9393-789c9385a09d","name":"Gary Trent","position":"G,F","slot":"BENCH","locked":false,"on_il":false}];
+    const teamID = "11111111-1111-1111-1111-aaaaaaaa0011";
+    const dateStr = "2026-10-20";
+
+    
+    const SLOT_CAPS = { G: 2, F: 2, C: 1, FLX: 1, BENCH: 9, IR: -1, MINORS: 10 };
+
+    
+    function tokenize(pos) {
+        return (pos || '').toUpperCase().split(/[,\/\-\s]+/).filter(Boolean);
+    }
+    function eligibleForActive(player, slot) {
+        if (slot === 'FLX') return true;
+        if (slot === 'BENCH' || slot === 'IR' || slot === 'MINORS') return true;
+        const ts = tokenize(player.position);
+        if (slot === 'G') return ts.some(t => t === 'PG' || t === 'SG' || t === 'G');
+        if (slot === 'F') return ts.some(t => t === 'SF' || t === 'PF' || t === 'F');
+        if (slot === 'C') return ts.some(t => t === 'C');
+        return false;
+    }
+
+    
+    
+    const assignments = {};
+    roster.forEach(p => { assignments[p.id] = p.slot || 'BENCH'; });
+    const playerByID = {};
+    roster.forEach(p => { playerByID[p.id] = p; });
+
+    
+    function escapeHtml(s) { const d = document.createElement('div'); d.textContent = String(s == null ? '' : s); return d.innerHTML; }
+
+    
+    function playerCardEl(p) {
+        const card = document.createElement('div');
+        card.className = 'lineup-card';
+        card.draggable = !p.locked;
+        card.dataset.playerId = p.id;
+        const lockTag = p.locked ? '<span style="color: var(--tc-error); font-size: 0.55rem; margin-left: 4px;">🔒</span>' : '';
+        card.innerHTML =
+            '<div style="font-family: var(--tc-mono); font-size: 0.82rem; color: var(--tc-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + escapeHtml(p.name) + lockTag + '</div>' +
+            '<div style="font-family: var(--tc-mono); font-size: 0.62rem; color: var(--tc-text-dim);">' + escapeHtml(p.position || '—') + '</div>';
+        bindDragHandlers(card);
+        return card;
+    }
+
+    
+    function playerChipEl(p) {
+        const chip = document.createElement('div');
+        chip.className = 'lineup-chip';
+        chip.draggable = !p.locked;
+        chip.dataset.playerId = p.id;
+        const lockTag = p.locked ? ' 🔒' : '';
+        chip.innerHTML =
+            '<div style="font-family: var(--tc-display); font-size: 0.95rem; color: var(--tc-text);">' + escapeHtml(p.name) + lockTag + '</div>' +
+            '<div style="font-family: var(--tc-mono); font-size: 0.62rem; color: var(--tc-text-dim);">' + escapeHtml(p.position || '—') + '</div>';
+        bindDragHandlers(chip);
+        return chip;
+    }
+
+    function bindDragHandlers(el) {
+        el.addEventListener('dragstart', ev => {
+            if (!el.draggable) { ev.preventDefault(); return; }
+            ev.dataTransfer.setData('text/plain', el.dataset.playerId);
+            ev.dataTransfer.effectAllowed = 'move';
+            el.classList.add('lineup-dragging');
+        });
+        el.addEventListener('dragend', () => el.classList.remove('lineup-dragging'));
+    }
+
+    function bindDropZone(el, slot, opts) {
+        
+        el.addEventListener('dragover', ev => {
+            const pid = ev.dataTransfer.types.includes('text/plain') ? null : null; 
+            
+            ev.preventDefault();
+            ev.dataTransfer.dropEffect = 'move';
+            el.classList.add('lineup-drop-active');
+        });
+        el.addEventListener('dragleave', () => el.classList.remove('lineup-drop-active'));
+        el.addEventListener('drop', ev => {
+            ev.preventDefault();
+            el.classList.remove('lineup-drop-active');
+            const pid = ev.dataTransfer.getData('text/plain');
+            if (!pid) return;
+            tryAssign(pid, slot);
+        });
+    }
+
+    function tryAssign(playerID, newSlot) {
+        const p = playerByID[playerID];
+        if (!p) return;
+        if (p.locked) { flash('Locked — game already started'); return; }
+        const oldSlot = assignments[playerID];
+        if (oldSlot === newSlot) return;
+        
+        if (!eligibleForActive(p, newSlot)) {
+            flash(p.name + ' not eligible for ' + newSlot + ' (position: ' + (p.position || '—') + ')');
+            return;
+        }
+        
+        const cap = SLOT_CAPS[newSlot];
+        const inSlot = roster.filter(x => assignments[x.id] === newSlot && x.id !== playerID).length;
+        if (cap > 0 && inSlot >= cap) {
+            
+            if (cap === 1 && inSlot === 1) {
+                const occupant = roster.find(x => assignments[x.id] === newSlot && x.id !== playerID);
+                if (occupant && !occupant.locked) {
+                    assignments[occupant.id] = 'BENCH';
+                    assignments[playerID] = newSlot;
+                    render();
+                    return;
+                }
+            }
+            flash(newSlot + ' is full (max ' + cap + '). Drag someone else out first.');
+            return;
+        }
+        assignments[playerID] = newSlot;
+        render();
+    }
+
+    function flash(msg) {
+        const el = document.getElementById('save-msg');
+        el.style.color = '#FF6E40';
+        el.textContent = '⚠ ' + msg;
+        setTimeout(() => { if (el.textContent === '⚠ ' + msg) el.textContent = ''; }, 3500);
+    }
+
+    function activeSlotEl(label, slot, occupiedPlayer) {
+        const wrap = document.createElement('div');
+        wrap.className = 'tc-panel lineup-slot';
+        wrap.style.cssText = 'border: none; padding: 0.7rem 0.85rem; min-height: 90px;';
+        wrap.innerHTML = '<div style="font-family: var(--tc-mono); font-size: 0.7rem; color: var(--tc-text-dim); letter-spacing: 0.18em; margin-bottom: 0.4rem;">' + label + '</div>';
+        if (occupiedPlayer) {
+            wrap.appendChild(playerChipEl(occupiedPlayer));
+        } else {
+            const empty = document.createElement('div');
+            empty.style.cssText = 'font-family: var(--tc-mono); font-size: 0.7rem; color: var(--tc-text-faint); font-style: italic;';
+            empty.textContent = 'drop here';
+            wrap.appendChild(empty);
+        }
+        bindDropZone(wrap, slot);
+        return wrap;
+    }
+
+    function listEl(targetID, slot, players, emptyLabel) {
+        const el = document.getElementById(targetID);
+        el.innerHTML = '';
+        if (players.length === 0) {
+            el.innerHTML = '<p style="color: var(--tc-text-faint); font-size: 0.78rem; font-style: italic; padding: 0.5rem;">' + emptyLabel + '</p>';
+        } else {
+            players.forEach(p => el.appendChild(playerCardEl(p)));
+        }
+        bindDropZone(el, slot);
+    }
+
+    function render() {
+        const bySlot = { G: [], F: [], C: [], FLX: [], BENCH: [], IR: [], MINORS: [] };
+        roster.forEach(p => { (bySlot[assignments[p.id]] || bySlot.BENCH).push(p); });
+
+        
+        const grid = document.getElementById('active-grid');
+        grid.innerHTML = '';
+        const gCells = bySlot.G.slice(0, 2);
+        const fCells = bySlot.F.slice(0, 2);
+        grid.appendChild(activeSlotEl('G1', 'G', gCells[0]));
+        grid.appendChild(activeSlotEl('G2', 'G', gCells[1]));
+        grid.appendChild(activeSlotEl('F1', 'F', fCells[0]));
+        grid.appendChild(activeSlotEl('F2', 'F', fCells[1]));
+        grid.appendChild(activeSlotEl('C',  'C', bySlot.C[0]));
+        grid.appendChild(activeSlotEl('FLX', 'FLX', bySlot.FLX[0]));
+
+        
+        listEl('bench-list',  'BENCH',  bySlot.BENCH,  'Drag players here.');
+        listEl('ir-list',     'IR',     bySlot.IR,     'Drag injured players here.');
+        listEl('minors-list', 'MINORS', bySlot.MINORS, 'Drag minor-leaguers here.');
+
+        
+        const activeCount = bySlot.G.length + bySlot.F.length + bySlot.C.length + bySlot.FLX.length;
+        document.getElementById('active-count').textContent = activeCount + '/6';
+        document.getElementById('bench-count').textContent = bySlot.BENCH.length;
+        document.getElementById('ir-count').textContent = bySlot.IR.length;
+        document.getElementById('minors-count').textContent = bySlot.MINORS.length;
+    }
+    render();
+
+    
+    document.getElementById('save-btn').addEventListener('click', async () => {
+        const msg = document.getElementById('save-msg');
+        const btn = document.getElementById('save-btn');
+        btn.disabled = true;
+        msg.textContent = 'Saving…';
+        msg.style.color = 'var(--tc-text-mid)';
+        try {
+            const resp = await fetch('/nba/lineup/submit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ team_id: teamID, date: dateStr, slots: assignments }),
+            });
+            const data = await resp.json();
+            if (!resp.ok || data.error) {
+                msg.style.color = 'var(--tc-error)';
+                msg.textContent = '✗ ' + (data.error || 'save failed');
+            } else {
+                msg.style.color = 'var(--tc-success)';
+                msg.textContent = '✓ Lineup saved';
+            }
+        } catch (e) {
+            msg.style.color = 'var(--tc-error)';
+            msg.textContent = '✗ ' + e.message;
+        } finally {
+            btn.disabled = false;
+        }
+    });
+})();
+</script>
+
+
+
+    </main>
+<script></script>
+
+<style>/* stripped by fods:sanitize */</style>
+
+<script></script>
+</body>
+</html>

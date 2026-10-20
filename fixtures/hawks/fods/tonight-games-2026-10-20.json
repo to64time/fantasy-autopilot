@@ -1,0 +1,38 @@
+{
+  "games": [
+    {
+      "away_abbr": "BOS",
+      "away_score": 104,
+      "home_abbr": "DET",
+      "home_score": 114,
+      "matchup": "BOS @ DET",
+      "period": 4,
+      "status": "in_progress",
+      "tipoff": "2026-10-20T00:00:00Z"
+    },
+    {
+      "away_abbr": "PHI",
+      "away_score": 0,
+      "home_abbr": "NYK",
+      "home_score": 0,
+      "matchup": "PHI @ NYK",
+      "period": 0,
+      "status": "scheduled",
+      "tipoff": "2026-10-20T23:00:00Z"
+    },
+    {
+      "away_abbr": "OKC",
+      "away_score": 0,
+      "home_abbr": "SAS",
+      "home_score": 0,
+      "matchup": "OKC @ SAS",
+      "period": 0,
+      "status": "scheduled",
+      "tipoff": "2026-10-21T01:30:00Z",
+      "your_players": [
+        "Nikola Topic"
+      ]
+    }
+  ],
+  "refreshed": "2026-10-20T21:26:21Z"
+}
