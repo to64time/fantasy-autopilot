@@ -45,10 +45,31 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   Fix: fill `yahoo_id` 42010 (crosswalk build or a small override).
 - **Rotate the database password:** Kyle pasted it in the chat. In Supabase, reset it, then update the GitHub secret
   `DATABASE_URL`, Vercel, Trigger.dev `PGPASSWORD` and the PC's `.env` `PGPASSWORD`.
+- **Deployed:** PR #12 merged (`0a64146`, Kyle: "push all to main"); "Deploy jobs" on it succeeded at 10:31 AM.
+- **Pickups by hand tonight** (Kyle, Oct 20): the transaction pages were never checked on real markup, so PR #13
+  (`a383932`) set `add`, `drop`, `add_drop` and `waiver_claim` to `observe` (RUNBOOK-WEEK7 step 5 fallback).
+  "Set up database" re-seeded it at about 11:50 AM (succeeded; its log could not be read from the cloud). Tonight's
+  pickups arrive as "(by hand)" alerts. `set_lineup` stays on `recommend`.
+- **Transaction page captures, 1 of 3 done.** Saving from a script in Chrome produced no file, so Kyle pressed Ctrl+S
+  himself.
+  - `players-w06.html`: the available RBs for Week 7, saved as `--week 6` so `real-page.test.ts` finds it. It reads
+    cleanly: 25 rows, FA and W (with the waiver date), and every add link is `/f1/751011/addplayer?apid=<id>`. That
+    link has **no team segment**, unlike `addPlayerUrl`'s fallback `/f1/<league>/<team>/addplayer`, so the row's own
+    link must keep winning. Projections read as empty.
+  - **Fixed:** `parsePlayersPage` set `loginRequired: true` on this signed-in page. The page has no `statTable`, so the
+    team-page test fell through to its login.yahoo.com links. It now uses the strict test (the username/password
+    form). The executor was never affected: `addDrop` already checks `isSignInPage`.
+  - Still to capture: the add page (open in Kyle's Chrome on `addplayer?apid=33538`, a POST form with `stage`,
+    `crumb`, `stat1`, `stat2`, `apid` and 14 `dpid` checkboxes) and the drop page (`/f1/751011/6/dropplayer`, the
+    same fields without `apid`). Both were seen read-only; nothing was submitted. Save each with Ctrl+S, then
+    `pnpm yahoo:sanitize <file> --kind add|drop --week 6`. When all three pass, set the four types back to `recommend`
+    and re-seed.
 - Next:
-  - Watch the 6:00 PM PT waiver `plan-and-alert` (the first Week 7 plan) and its alert; Kyle approves on his phone.
-  - `pnpm --filter @fa/pc-executor start run --loop 300` on the PC to execute approved moves. ATMFL's Yahoo writes
+  - Watch the 6:00 PM PT waiver `plan-and-alert` (the first Week 7 plan). Its pickups come as "(by hand)" alerts.
+  - `pnpm --filter @fa/pc-executor start run --loop 300` on the PC for approved lineup moves. ATMFL's Yahoo writes
     should be off first (RUNBOOK-WEEK7 "Before the first save").
+  - **NBA side started (Kyle, Oct 20):** the FODS survey (session 1, step 3) and a Hawks ruleset draft from
+    `Dynasty Association CBA.pdf` (in Kyle's Downloads).
   - The rest is unchanged from 2t.
 
 ---
