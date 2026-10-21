@@ -137,7 +137,7 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     if (!m.athleteId) unmatched.push(p.name);
     const platformSaysGame = p.opponent.trim() !== "";
     if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
-    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked, currentSlot: current.currentSlot, expected: e.expected, note, tipoff });
+    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked, currentSlot: current.currentSlot, expected: e.expected, note, tipoff, athleteId: m.athleteId });
   }
   const plan = planDailyLineup(ruleset, players);
   const model = input.fit ? `projection ${input.fit.version}` : "availability baseline v0";

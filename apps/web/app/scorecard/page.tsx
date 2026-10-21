@@ -16,6 +16,7 @@ const SOURCE_COLS: Array<[SourceName, string]> = [["ours", "Ours"], ["yahoo", "Y
 type GradedRec = { key: string; kind: string; week: number; summary: string; outcome: string; evidence: string; weeks: number[]; cumulative: number; perWeek: number; winWeeks: number; noBoxScore: number; expectedPerWeek?: number; realizedMinusExpected?: number; repeats: Array<{ week: number }> };
 type RecSnapshot = { periodKey: string; throughWeek: number; generatedAt: string; records: GradedRec[]; headline: string; summary: { rows: Array<{ kind: string; outcome: string; count: number; meanPerWeek: number; meanCumulative: number; winRate: number; expectedCount: number; meanExpectedPerWeek?: number; meanRealizedMinusExpected?: number }> } };
 const signed = (x: number | undefined) => (x === undefined ? "—" : `${x >= 0 ? "+" : ""}${x.toFixed(1)}`);
+type HawksGrade = { date: string; model: string; recommended: number; atPlanTime: number; oracle: number; projectedRecommended: number; starterMae: number; starterBias: number; recommendedDnp: string[] };
 
 export default async function Scorecard() {
   const rows = await db().select().from(snapshots).where(eq(snapshots.kind, "grade")).orderBy(desc(snapshots.fetchedAt)).limit(30);
@@ -24,9 +25,28 @@ export default async function Scorecard() {
   const recRows = await db().select().from(snapshots).where(eq(snapshots.kind, "recommendations")).orderBy(desc(snapshots.fetchedAt)).limit(1);
   const recs = recRows[0]?.payload as RecSnapshot | undefined;
   const outcomeLabel = (o: string) => o.replace(/_/g, " ");
+  const hawksRows = await db().select().from(snapshots).where(eq(snapshots.kind, "hawks-grade")).orderBy(desc(snapshots.periodKey)).limit(30);
+  const hawks = hawksRows.map((r) => r.payload as HawksGrade);
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
   return (
     <div>
       <h1>Scorecard</h1>
+      <h2>Hawks · daily lineups</h2>
+      {hawks.length === 0 ? <p>No graded days yet. The hawks-grade job scores each day at 6 AM Pacific once the box scores are in.</p> : (
+        <>
+          <p>
+            Over {hawks.length} days: recommended {sum(hawks.map((h) => h.recommended)).toFixed(0)} · lineup at plan time {sum(hawks.map((h) => h.atPlanTime)).toFixed(0)} ({signed(sum(hawks.map((h) => h.recommended - h.atPlanTime)))} from the alerts) · hindsight best {sum(hawks.map((h) => h.oracle)).toFixed(0)} · starter MAE {avg(hawks.map((h) => h.starterMae))?.toFixed(1)} · bias {signed(avg(hawks.map((h) => h.starterBias)))}
+          </p>
+          <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 14, marginBottom: 24 }}>
+            <thead><tr><th align="left">Day</th><th align="right">Projected</th><th align="right">Recommended</th><th align="right">At plan time</th><th align="right">Best</th><th align="right">MAE</th><th align="left">Did not play</th></tr></thead>
+            <tbody>{hawks.map((h) => (
+              <tr key={h.date} style={{ borderTop: "1px solid #2a2d35" }}>
+                <td>{h.date}</td><td align="right">{h.projectedRecommended.toFixed(1)}</td><td align="right">{h.recommended.toFixed(1)}</td><td align="right">{h.atPlanTime.toFixed(1)}</td><td align="right">{h.oracle.toFixed(1)}</td><td align="right">{h.starterMae.toFixed(1)}</td><td>{h.recommendedDnp.join(", ")}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </>
+      )}
       <h2>Recommendations</h2>
       {!recs ? <p>No recommendation grades yet. They are rebuilt every Tuesday with the week grade.</p> : (
         <>

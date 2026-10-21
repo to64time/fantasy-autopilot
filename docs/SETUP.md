@@ -102,10 +102,11 @@ environment. When Fantrax asks for a login (the cookie expired or you signed out
    `NBA_SEASON` = `2027` (2026-27). `FANTRAX_LEAGUE_ID` is optional (defaults to `42tulb4qmo1jpsta`).
 3. **Database**: `pnpm db:seed` once more (with `DATABASE_URL` set, or the site's "Set up database" button) applies
    migration `0002` (the `fantrax` platform) and creates the `hawks` league row with `set_lineup: recommend`.
-4. **Deploy the worker** (`pnpm --filter @fa/worker deploy`, or the GitHub Action that deploys on merge) so the two
-   new schedules exist. Trigger.dev's free plan allows 10 schedules; with these the project uses 4.
-5. **Accept the ruleset** when you are happy with `leagues/hawks/ruleset.v1.json`: set `"status": "accepted"`. Until
-   then the loader warns and nothing can run without your Approve anyway.
+4. **Deploy the worker** (`pnpm --filter @fa/worker deploy`, or the GitHub Action that deploys on merge) so the three
+   Hawks schedules exist (`hawks-daily` 9 AM / 3 PM PT, `hawks-execute` every 15 min 9 AM-7 PM PT, `hawks-grade` 6 AM
+   PT). Trigger.dev's free plan allows 10 schedules; with these the project uses 5.
+5. The ruleset is accepted (Oct 21 2026). The projection it runs on is `fixtures/models/nba-v1.json`
+   (`docs/NBA-MODEL.md`); the Home page shows each day's plan (Hawks card) and the Scorecard page the graded days.
 
 What arrives: at 9 AM and 3 PM a push "Hawks YYYY-MM-DD: N moves (+X.X)" with the lineup and Approve / Reject. Approve
 runs it within 15 minutes and the row shows `confirmed` on the Activity page only after Fantrax's roster re-read shows

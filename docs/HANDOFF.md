@@ -29,6 +29,12 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
   (crosswalk first, names for the rest) in the worker and `hawks:today`; `hawks-daily` now passes the fit (it did not
   after the first commit) and records a `hawks-plan` snapshot every run; `apps/web/lib/hawks.tsx` shows it as the
   Hawks card on Home (lineup, moves, model, the day's ledger status).
+- **Hawks scorecard** (Kyle: "keep building"): `hawks-grade` job (6 AM PT; `runHawksGrade`): for each day's latest
+  `hawks-plan` snapshot without a grade, once the box file has rows for every team that played, `gradeHawksDay` scores
+  the recommended six, the lineup Fantrax showed at plan time and the hindsight-best legal lineup on actual points
+  (+ starter MAE / bias, who did not play), saved as a `hawks-grade` snapshot; the Scorecard page lists the days and
+  the running total "from the alerts". Plan snapshots now carry `athleteId`, `positions` and `currentSlot` per
+  player for this. Worker schedules are now 5 of the free plan's 10.
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. Watch the first real alerts for the known limit: an untagged player back from a long absence starts at P(plays)
