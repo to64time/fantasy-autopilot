@@ -15,7 +15,7 @@
  */
 import type { StatLine } from "@fa/core";
 import type { NbaInjuryRow, NbaPlayerGame } from "@fa/ingest";
-import { type NbaContext, type NbaFit, type NbaProjection, appearanceRate, projectNba } from "@fa/models";
+import { type NbaContext, type NbaFit, type NbaProjection, appearanceRate, projectNba, returnRun } from "@fa/models";
 import type { Ruleset } from "@fa/rules";
 import { scoreStatLine } from "@fa/scoring";
 
@@ -92,7 +92,9 @@ export function dailyExpectation(input: ExpectationInput): Expectation {
 /** The fitted path (docs/NBA-MODEL.md → Decision). */
 function fittedExpectation(input: ExpectationInput, fit: NbaFit): Expectation {
   const played = input.history.filter((g) => !g.dnp && (g.stats.min ?? 0) > 0);
-  const projection = projectNba({ ruleset: input.ruleset, position: input.position, history: input.history, fit, context: input.context });
+  const ramp = fit.params.returnRamp;
+  const context: NbaContext = { ...input.context, returnRun: ramp && input.appearances ? returnRun(input.appearances, ramp.absence, ramp.factors.length - 1) : undefined };
+  const projection = projectNba({ ruleset: input.ruleset, position: input.position, history: input.history, fit, context });
   let perGame = projection?.expected ?? 0;
   let prior = "";
   if (!projection && input.depthRank !== undefined) {
@@ -117,6 +119,7 @@ function fittedExpectation(input: ExpectationInput, fit: NbaFit): Expectation {
   }
   const parts = projection?.minutes !== undefined ? `${projection.minutes.toFixed(1)} min × ${projection.rate!.toFixed(2)}/min` : `${perGame.toFixed(1)} pts/g`;
   const ctx = projection && projection.base > 0 && Math.abs(projection.expected / projection.base - 1) > 0.005 ? `, context ×${(projection.expected / projection.base).toFixed(2)}` : "";
-  const note = `${why}; ${perGame.toFixed(1)} proj (${parts}${ctx}) over ${played.length}${prior}`;
+  const back = context.returnRun !== undefined ? `, game ${context.returnRun + 1} back from a ${ramp!.absence}+ game absence` : "";
+  const note = `${why}; ${perGame.toFixed(1)} proj (${parts}${ctx}${back}) over ${played.length}${prior}`;
   return { ...base, expected: Math.round(availability * perGame * 100) / 100, availability, note };
 }

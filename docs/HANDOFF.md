@@ -35,6 +35,11 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
   (+ starter MAE / bias, who did not play), saved as a `hawks-grade` snapshot; the Scorecard page lists the days and
   the running total "from the alerts". Plan snapshots now carry `athleteId`, `positions` and `currentSlot` per
   player for this. Worker schedules are now 5 of the free plan's 10.
+- **Model round 2** (pre-registered, `docs/NBA-MODEL.md` → Round 2; `pnpm backtest:nba:round2`,
+  `docs/backtest/nba-v1.1.json`): start-aware minutes *hurt* (−0.08 lineup pts), blowout weighting is a wash, the
+  return ramp (first game back × 0.948, then 1.023, 1.052) passes the rule by the narrowest margin (+0.012 ± 0.006)
+  and ships as **`nba-daily-v1.1`**; negligible in size, documented as such. `NbaPlayerGame.margin` added to the
+  box-score rows; `returnRun` in `@fa/models`; the planner passes it in the context.
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. Watch the first real alerts for the known limit: an untagged player back from a long absence starts at P(plays)

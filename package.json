@@ -21,6 +21,7 @@
     "backtest:later-rank:decide": "tsx tools/backtest-later-rank-decide.ts",
     "later-rank:dry-run": "tsx tools/later-rank-dry-run.ts",
     "backtest:nba": "tsx tools/backtest-nba.ts",
+    "backtest:nba:round2": "tsx tools/backtest-nba-round2.ts",
     "backtest:roster": "tsx tools/backtest-roster.ts",
     "backtest:roster:merge": "tsx tools/backtest-roster-merge.ts",
     "backtest:roster:rescore": "tsx tools/backtest-roster-rescore.ts",

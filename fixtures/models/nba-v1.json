@@ -1,5 +1,5 @@
 {
-  "version": "nba-daily-v1",
+  "version": "nba-daily-v1.1",
   "fittedAt": "2026-10-21",
   "method": "minutes-rate",
   "params": {
@@ -31,7 +31,15 @@
     "appearance": {
       "games": 3,
       "shrinkGames": 1
+    },
+    "returnRamp": {
+      "absence": 5,
+      "factors": [
+        0.948,
+        1.023,
+        1.0517
+      ]
     }
   },
-  "evidence": "docs/NBA-MODEL.md; docs/backtest/nba-v1.json"
+  "evidence": "docs/NBA-MODEL.md (Round 2); docs/backtest/nba-v1.json, nba-v1.1.json"
 }

@@ -35,6 +35,14 @@ export interface NbaFitParams {
   context?: { home: number; away: number; backToBack: number; opponentExponent: number };
   /** A1: P(plays) from the played share of the team's last `games` games, `shrinkGames` pseudo-games toward the league rate. */
   appearance?: { games: number; shrinkGames: number };
+  /**
+   * Round 2 minutes signals (docs/NBA-MODEL.md → Round 2). `byStart`: predict from the EW minutes of games with the same
+   * start status as his last game. `blowoutMargin` / `blowoutWeight`: a game decided by that margin or more enters the
+   * EW minutes with that weight.
+   */
+  minutesModel?: { byStart?: boolean; blowoutMargin?: number; blowoutWeight?: number };
+  /** Round 2: minutes × factors[run] when an absence of `absence`+ team games is followed by `run` (0, 1, 2) games played. */
+  returnRamp?: { absence: number; factors: number[] };
   league: NbaLeaguePriors;
 }
 
@@ -71,6 +79,12 @@ export interface NbaPlayerState {
   previous: SeasonTotals;
   /** Games played in the fold (any season). */
   played: number;
+  /** Round 2: EW minutes split by start status, and whether his last game played was a start. */
+  ewMinStart: number;
+  wMinStart: number;
+  ewMinBench: number;
+  wMinBench: number;
+  lastStarted?: boolean;
 }
 
 export function emptyState(): NbaPlayerState {
@@ -85,6 +99,10 @@ export function emptyState(): NbaPlayerState {
     current: { games: 0, points: 0, minutes: 0 },
     previous: { games: 0, points: 0, minutes: 0 },
     played: 0,
+    ewMinStart: 0,
+    wMinStart: 0,
+    ewMinBench: 0,
+    wMinBench: 0,
   };
 }
 
@@ -105,6 +123,10 @@ export function stepState(state: NbaPlayerState, game: NbaPlayerGame, points: nu
       s.wMinutes *= c;
       s.ewRatePoints *= c;
       s.ewRateMinutes *= c;
+      s.ewMinStart *= c;
+      s.wMinStart *= c;
+      s.ewMinBench *= c;
+      s.wMinBench *= c;
     }
     s.season = game.season;
   }
@@ -115,8 +137,19 @@ export function stepState(state: NbaPlayerState, game: NbaPlayerGame, points: nu
   const dr = decay(params.rate.halfLife);
   s.ewPoints = s.ewPoints * dp + points;
   s.wPoints = s.wPoints * dp + 1;
-  s.ewMinutes = s.ewMinutes * dm + min;
-  s.wMinutes = s.wMinutes * dm + 1;
+  const mm = params.minutesModel;
+  const blowout = mm?.blowoutMargin !== undefined && mm.blowoutWeight !== undefined && game.margin !== undefined && Math.abs(game.margin) >= mm.blowoutMargin;
+  const wGame = blowout ? mm!.blowoutWeight! : 1;
+  s.ewMinutes = s.ewMinutes * dm + wGame * min;
+  s.wMinutes = s.wMinutes * dm + wGame;
+  if (game.starter) {
+    s.ewMinStart = s.ewMinStart * dm + wGame * min;
+    s.wMinStart = s.wMinStart * dm + wGame;
+  } else {
+    s.ewMinBench = s.ewMinBench * dm + wGame * min;
+    s.wMinBench = s.wMinBench * dm + wGame;
+  }
+  s.lastStarted = game.starter;
   s.ewRatePoints = s.ewRatePoints * dr + points;
   s.ewRateMinutes = s.ewRateMinutes * dr + min;
   s.current.games += 1;
@@ -152,6 +185,8 @@ export interface NbaContext {
   backToBack?: boolean;
   /** Opponent's allowed points per game ÷ the league average (1 = average defense); from `foldTeamAllowed`. */
   opponentAllowed?: number;
+  /** Round 2: games played in a row since an absence of `returnRamp.absence`+ team games (0 = first game back); undefined otherwise. From `returnRun`. */
+  returnRun?: number;
 }
 
 /** E[points | plays] from a folded state; undefined when there is nothing to project from (no game played, no prior). */
@@ -171,7 +206,18 @@ export function projectFromState(state: NbaPlayerState, params: NbaFitParams, me
     const kr = params.rate.shrinkMinutes;
     if (state.wMinutes + km <= 0 || state.ewRateMinutes + kr <= 0) return undefined;
     if (state.wMinutes === 0 && !hasPrior) return undefined;
-    minutes = (state.ewMinutes + km * prior.minutes) / (state.wMinutes + km);
+    let ewMin = state.ewMinutes;
+    let wMin = state.wMinutes;
+    if (params.minutesModel?.byStart && state.lastStarted !== undefined) {
+      const [ew, w] = state.lastStarted ? [state.ewMinStart, state.wMinStart] : [state.ewMinBench, state.wMinBench];
+      if (w >= 2) {
+        ewMin = ew;
+        wMin = w;
+      }
+    }
+    minutes = (ewMin + km * prior.minutes) / (wMin + km);
+    const ramp = params.returnRamp;
+    if (ramp && ctx.returnRun !== undefined && ctx.returnRun < ramp.factors.length) minutes *= ramp.factors[ctx.returnRun]!;
     rate = (state.ewRatePoints + kr * prior.rate) / (state.ewRateMinutes + kr);
     base = minutes * rate;
   }
@@ -197,6 +243,27 @@ export function projectNba(input: { ruleset: Ruleset; position: string; history:
   const sorted = [...input.history].sort((a, b) => a.gameDate.localeCompare(b.gameDate) || a.gameId.localeCompare(b.gameId));
   for (const g of sorted) state = stepState(state, g, pointsOf(input.ruleset, input.position, g), input.fit.params);
   return projectFromState(state, input.fit.params, input.fit.method, input.context);
+}
+
+/**
+ * Round 2: from the appearance flags (newest last), the number of games played in a row at the end when they follow an
+ * absence of at least `absence` team games; undefined when there is no such absence or the run exceeds `maxRun`.
+ * [.., F, F, F, F, F] → 0 (tonight would be his first game back); [.., F×5, T] → 1; [.., F×5, T, T, T] → undefined at maxRun 2.
+ */
+export function returnRun(appearances: readonly boolean[], absence: number, maxRun = 2): number | undefined {
+  let run = 0;
+  let i = appearances.length - 1;
+  while (i >= 0 && appearances[i]) {
+    run += 1;
+    i -= 1;
+  }
+  if (run > maxRun) return undefined;
+  let gap = 0;
+  while (i >= 0 && !appearances[i]) {
+    gap += 1;
+    i -= 1;
+  }
+  return gap >= absence ? run : undefined;
 }
 
 /** A1: P(plays | game) for an untagged player from whether he played in each of the team's last games (newest last). */

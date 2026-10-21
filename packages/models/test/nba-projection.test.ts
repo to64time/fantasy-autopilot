@@ -13,6 +13,7 @@ import {
   pointsOf,
   projectFromState,
   projectNba,
+  returnRun,
   stepState,
   stepTeamAllowed,
 } from "../src";
@@ -123,5 +124,42 @@ describe("NBA projection", () => {
     expect(p.minutes).toBeCloseTo(32, 6);
     expect(p.expected).toBeGreaterThan(20);
     expect(p.expected).toBeLessThan(24.5); // the rate is shrunk toward the league's 0.72/min with 100 pseudo-minutes
+  });
+});
+
+describe("NBA projection round 2 minutes signals", () => {
+  const params: NbaFitParams = { ...base, minutes: { halfLife: 0, shrinkGames: 0 } };
+  it("returnRun: the trailing run of games played after an absence of at least `absence` team games", () => {
+    expect(returnRun([true, true, false, false, false, false, false], 5)).toBe(0);
+    expect(returnRun([false, false, false, false, false, true], 5)).toBe(1);
+    expect(returnRun([false, false, false, false, false, true, true], 5)).toBe(2);
+    expect(returnRun([false, false, false, false, false, true, true, true], 5)).toBeUndefined();
+    expect(returnRun([true, false, false, true], 5)).toBeUndefined();
+    expect(returnRun([], 5)).toBeUndefined();
+    expect(returnRun([false, false, false, false, false], 6)).toBeUndefined();
+  });
+  it("byStart: predicts from the minutes of games with his last game's start status when that bucket has 2+ games", () => {
+    const history = [game(2026, 34, 20, { starter: true }), game(2026, 12, 6, { starter: false }), game(2026, 32, 18, { starter: true }), game(2026, 14, 7, { starter: false }), game(2026, 10, 5, { starter: false })];
+    const plain = projectNba({ ruleset, position: "G", history, fit: { version: "t", fittedAt: "t", method: "minutes-rate", params } })!;
+    expect(plain.minutes).toBeCloseTo((34 + 12 + 32 + 14 + 10) / 5, 6);
+    const byStart = projectNba({ ruleset, position: "G", history, fit: { version: "t", fittedAt: "t", method: "minutes-rate", params: { ...params, minutesModel: { byStart: true } } } })!;
+    expect(byStart.minutes).toBeCloseTo((12 + 14 + 10) / 3, 6);
+    // One bench game only: the pooled minutes stand.
+    const one = [game(2026, 34, 20, { starter: true }), game(2026, 30, 20, { starter: true }), game(2026, 12, 6, { starter: false })];
+    expect(projectNba({ ruleset, position: "G", history: one, fit: { version: "t", fittedAt: "t", method: "minutes-rate", params: { ...params, minutesModel: { byStart: true } } } })!.minutes).toBeCloseTo((34 + 30 + 12) / 3, 6);
+  });
+  it("blowout weight: a game decided by the margin or more counts less in the minutes, not in the rate", () => {
+    const history = [game(2026, 20, 10, { margin: -25 }), game(2026, 30, 20, { margin: 3 })];
+    const p = projectNba({ ruleset, position: "G", history, fit: { version: "t", fittedAt: "t", method: "minutes-rate", params: { ...params, minutesModel: { blowoutMargin: 20, blowoutWeight: 0.5 } } } })!;
+    expect(p.minutes).toBeCloseTo((0.5 * 20 + 30) / 1.5, 6);
+    expect(p.rate).toBeCloseTo(30 / 50, 6);
+  });
+  it("return ramp: the minutes are scaled by the run's factor only when the context says he is coming back", () => {
+    const history = [game(2026, 30, 20), game(2026, 30, 20)];
+    const fit: NbaFit = { version: "t", fittedAt: "t", method: "minutes-rate", params: { ...params, returnRamp: { absence: 5, factors: [0.7, 0.85, 0.95] } } };
+    expect(projectNba({ ruleset, position: "G", history, fit })!.minutes).toBeCloseTo(30, 6);
+    expect(projectNba({ ruleset, position: "G", history, fit, context: { returnRun: 0 } })!.minutes).toBeCloseTo(21, 6);
+    expect(projectNba({ ruleset, position: "G", history, fit, context: { returnRun: 2 } })!.minutes).toBeCloseTo(28.5, 6);
+    expect(projectNba({ ruleset, position: "G", history, fit, context: { returnRun: 3 } })!.minutes).toBeCloseTo(30, 6);
   });
 });

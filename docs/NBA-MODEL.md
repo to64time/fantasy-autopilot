@@ -195,3 +195,36 @@ Hypotheses:
 Promotion rule: a change ships only if, on the 2026 test season, it beats the live fit (M3 + A1) on band RMSE **and**
 on lineup points by at least twice the paired standard error. Changes that pass ship together as `nba-daily-v1.1`;
 a change that fails stays documented and off (parameters absent from the fixture).
+
+### Results and decision of round 2 (Oct 21, 2026; `pnpm backtest:nba:round2`, `docs/backtest/nba-v1.1.json`)
+Training grid for R2 (band RMSE): live 9.905; margin 15 × weight 0.5 9.898 (best), 20 × 0.5 9.899, 15 × 0.25 9.913,
+20 × 0.25 9.906. Return-ramp factors on the training seasons (n in brackets): first game back **0.948** (1,329),
+second 1.023 (757), third 1.052 (542).
+
+Test season 2026, every variant = live fit + one change; lineup differences are paired against the live fit:
+
+| Variant | RMSE | band RMSE | band MAE | band bias | Lineup pts | vs live | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| live M3 + A1 (nba-daily-v1) | 8.686 | 9.743 | 7.709 | +0.15 | 126.66 | — | |
+| R1 start-aware minutes | 8.722 | 9.784 | 7.761 | +0.33 | 126.58 | −0.080 ± 0.026 | fails |
+| R2 blowout m15 w0.5 | 8.701 | 9.747 | 7.714 | +0.48 | 126.66 | +0.004 ± 0.019 | fails |
+| **R3 return ramp** | 8.684 | **9.742** | 7.706 | +0.15 | 126.67 | **+0.012 ± 0.006** | passes |
+| R4 all three | 8.731 | 9.788 | 7.756 | +0.62 | 126.60 | −0.053 ± 0.029 | fails |
+
+- **N7 rejected.** Predicting from the start-status bucket is *worse* (band RMSE +0.4%, lineup −0.08): the bucket is a
+  smaller sample of the same recent games, and a player who just moved into the starting five has one or two starts
+  to go on. The pooled 3-game mean already carries the role change.
+- **N8 confirmed.** Blowout weighting is a wash (+0.004 ± 0.019) and adds bias (+0.48): the 3-game half-life forgets
+  a blowout fast enough on its own. Off.
+- **N9 rejected in size, confirmed in sign.** The first game back costs 5% of the projected minutes, not 20%: NBA
+  teams restrict minutes less than assumed, or the 3-game mean before the absence already sits below full minutes
+  (the games before a long absence are often short ones). Games two and three run slightly *above* projection
+  (1.02, 1.05), the EW mean having decayed toward the pre-absence games.
+- **N10 rejected.** The combination is worse than the live fit because R1 drags it down.
+
+**Decision: `nba-daily-v1.1` = v1 + the return ramp**, exactly as the rule says: it lowers band RMSE (9.742 vs 9.743)
+and gains 0.012 ± 0.006 lineup points per roster-day, twice its standard error. The gain is real and negligible: about
+two points over a season of 164 days. It ships because the rule was written before the run and it passed; it would not
+have been worth building for its own sake. R1 and R2 stay off (no `byStart`, no blowout parameters in the fixture).
+Where it shows: a player untagged by ESPN whose team-game history has 5+ missed games then 0-2 played gets his minutes
+× 0.95 / 1.02 / 1.05 and the note says "game N back from a 5+ game absence".

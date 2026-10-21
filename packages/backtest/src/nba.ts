@@ -22,6 +22,7 @@ import {
   emptyTeamAllowed,
   pointsOf,
   projectFromState,
+  returnRun,
   stepState,
   stepTeamAllowed,
 } from "@fa/models";
@@ -47,6 +48,7 @@ export interface NbaSample {
   played: boolean;
   /** Points on the day; 0 when he did not play. */
   points: number;
+  minutes: number;
 }
 
 export interface NbaDay {
@@ -108,6 +110,7 @@ export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset):
           appearances: p.flags.slice(-APPEARANCE_HISTORY),
           played,
           points: played ? pointsOf(ruleset, "G", row!) : 0,
+          minutes: played ? row!.stats.min ?? 0 : 0,
         });
         p.flags.push(played);
         if (p.flags.length > APPEARANCE_HISTORY) p.flags.splice(0, p.flags.length - APPEARANCE_HISTORY);
@@ -224,6 +227,8 @@ export interface PassOptions {
   detail?: boolean;
   /** Collect ratio facts for the context fit (actual / predicted by home, away, back-to-back, opponent factor) for this variant index. */
   contextFacts?: number;
+  /** Round 2: the absence length that defines a return (default 5 team games). */
+  rampAbsence?: number;
   opponentHalfLife?: number;
 }
 
@@ -249,6 +254,10 @@ export interface ContextFact {
   home: boolean;
   backToBack: boolean;
   opponentAllowed: number;
+  /** Round 2: projected and actual minutes, and the return run when the sample follows a long absence. */
+  minutesPredicted?: number;
+  minutesActual: number;
+  returnRun?: number;
 }
 
 export interface PassResult {
@@ -281,7 +290,7 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
     if (scored) {
       for (const s of day.samples) {
         const ctxAllowed = allowedFactor(allowed, s.opponent);
-        const ctx: NbaContext = { ...s.context, opponentAllowed: ctxAllowed };
+        const ctx: NbaContext = { ...s.context, opponentAllowed: ctxAllowed, returnRun: returnRun(s.appearances, opts.rampAbsence ?? 5) };
         const st = states.get(s.athleteId);
         const expected: (number | undefined)[] = [];
         const pPlay: number[] = [];
@@ -291,17 +300,17 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
             const hist = v0.get(s.athleteId);
             e = hist && hist.length ? hist.reduce((a, b) => a + b, 0) / hist.length : undefined;
           } else if (st) {
-            const p = projectFromState(st[i]!, v.params!, v.method!, v.useContext ? ctx : {});
+            const p = projectFromState(st[i]!, v.params!, v.method!, v.useContext ? ctx : { returnRun: ctx.returnRun });
             e = p?.expected;
+            if (opts.contextFacts === i && e !== undefined && s.played) {
+              facts.push({ predicted: e, actual: s.points, home: !!s.context.home, backToBack: !!s.context.backToBack, opponentAllowed: ctxAllowed, minutesPredicted: p?.minutes, minutesActual: s.minutes, returnRun: ctx.returnRun });
+            }
           }
           expected.push(e);
           const pp = v.useAppearance ? appearanceRate(s.appearances, v.params!) : 1;
           pPlay.push(pp);
           if (e !== undefined && s.played) addError(errors[i]!, e, s.points);
           brierSum[i]! += (pp - (s.played ? 1 : 0)) ** 2;
-          if (opts.contextFacts === i && e !== undefined && s.played) {
-            facts.push({ predicted: e, actual: s.points, home: !!s.context.home, backToBack: !!s.context.backToBack, opponentAllowed: ctxAllowed });
-          }
         });
         brierN += 1;
         if (anyAppearance >= 0) {
@@ -531,4 +540,17 @@ function spearman(pairs: readonly [number, number][]): number {
     db += (b[i]! - mb) ** 2;
   }
   return da && db ? num / Math.sqrt(da * db) : 0;
+}
+
+/** Round 2: the return-ramp factors by run length (0, 1, 2), mean actual/projected minutes shrunk toward 1 with `pseudo` games. */
+export function fitReturnRamp(facts: readonly ContextFact[], pseudo = 20): { factors: number[]; n: number[] } {
+  const factors: number[] = [];
+  const n: number[] = [];
+  for (let run = 0; run <= 2; run++) {
+    const rows = facts.filter((f) => f.returnRun === run && f.minutesPredicted !== undefined && f.minutesPredicted > 0);
+    const ratio = rows.length ? rows.reduce((s, f) => s + f.minutesActual, 0) / rows.reduce((s, f) => s + f.minutesPredicted!, 0) : 1;
+    factors.push(Math.round(((ratio * rows.length + pseudo) / (rows.length + pseudo)) * 1e4) / 1e4);
+    n.push(rows.length);
+  }
+  return { factors, n };
 }

@@ -65,6 +65,18 @@ describe("dailyExpectation with the fit", () => {
   });
 });
 
+describe("dailyExpectation with a return ramp in the fit", () => {
+  it("scales the minutes for a player coming back from a long absence and says so in the note", () => {
+    const history = ["2026-10-22", "2026-10-24"].map((d) => row(d, "x", "ATL", 30, 24));
+    const ramped: NbaFit = { ...fit, params: { ...fit.params, returnRamp: { absence: 5, factors: [0.7, 0.85, 0.95] } } };
+    const back = dailyExpectation({ ruleset, position: "G", history, tipoff: new Date(), fit: ramped, appearances: [true, true, false, false, false, false, false] });
+    expect(back.projection?.minutes).toBeCloseTo(21, 6);
+    expect(back.note).toMatch(/game 1 back from a 5\+ game absence/);
+    const regular = dailyExpectation({ ruleset, position: "G", history, tipoff: new Date(), fit: ramped, appearances: [true, true, true] });
+    expect(regular.projection?.minutes).toBeCloseTo(30, 6);
+  });
+});
+
 describe("day context helpers", () => {
   const schedule = [sched("2026-10-22", "ATL", "BOS"), sched("2026-10-24", "BOS", "ATL"), sched("2026-10-25", "ATL", "MIA"), sched("2026-10-26", "MIA", "ATL", false)];
   const box = [
