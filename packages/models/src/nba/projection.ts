@@ -43,6 +43,10 @@ export interface NbaFitParams {
   minutesModel?: { byStart?: boolean; blowoutMargin?: number; blowoutWeight?: number };
   /** Round 2: minutes × factors[run] when an absence of `absence`+ team games is followed by `run` (0, 1, 2) games played. */
   returnRamp?: { absence: number; factors: number[] };
+  /** Round 3 B: P(plays) over the rest of the season for an untagged player = Σ weights[i] × played share of the last games[i] team games. */
+  rosPlay?: { games: number[]; shrinkGames: number; weights: number[] };
+  /** Round 3 A: the matchup draw's spread rule (multiplier on each player's own sd, or a flat ratio) and the shared team shock. */
+  matchup?: { sdScale?: number; flatRatio?: number; shock?: number };
   league: NbaLeaguePriors;
 }
 
@@ -274,6 +278,17 @@ export function appearanceRate(played: readonly boolean[], params: NbaFitParams)
   const n = recent.length;
   const hits = recent.filter(Boolean).length;
   return (hits + a.shrinkGames * params.league.playRate) / (n + a.shrinkGames);
+}
+
+/** Round 3 B: the rest-of-season P(plays) for an untagged player (falls back to the daily appearance rate without the block). */
+export function rosPlayRate(played: readonly boolean[], params: NbaFitParams): number {
+  const r = params.rosPlay;
+  if (!r) return appearanceRate(played, params);
+  let total = 0;
+  r.games.forEach((games, i) => {
+    total += (r.weights[i] ?? 0) * appearanceRate(played, { ...params, appearance: { games, shrinkGames: r.shrinkGames } });
+  });
+  return total;
 }
 
 /**

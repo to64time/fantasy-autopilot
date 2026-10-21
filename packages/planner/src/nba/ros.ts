@@ -7,11 +7,11 @@
  *   OUT  — misses the next `OUT.missGames` team games, then the untagged rate;
  *   GTD  — misses `GTD.missGames` of the next games (half a game: the same 0.5 as today), then the untagged rate;
  *   OFS  — 0 for the season;
- *   none — the appearance rate when the fit has one and history exists, else 1.
+ *   none — `rosPlayRate` (round 3 B: half the 3-game and half the 20-game played share) when history exists, else 1.
  * Also returned: the value over the next `horizonDays` (the current and next matchup).
  */
 import type { NbaGame, NbaInjuryRow, NbaPlayerGame, NbaTeam } from "@fa/ingest";
-import { type NbaFit, appearanceRate, projectNba } from "@fa/models";
+import { type NbaFit, projectNba, rosPlayRate } from "@fa/models";
 import type { Ruleset } from "@fa/rules";
 
 export const ROS_INJURY_ASSUMPTIONS = {
@@ -93,7 +93,7 @@ export function nbaRestOfSeason(input: RosInput): RosPlayerValue[] {
       perGame = p.priorMinutes * input.fit.params.league.pointsPerMinute;
       note = `${perGame.toFixed(1)}/g (depth prior)`;
     }
-    const healthy = input.fit.params.appearance && p.appearances?.length ? appearanceRate(p.appearances, input.fit.params) : 1;
+    const healthy = input.fit.params.appearance && p.appearances?.length ? rosPlayRate(p.appearances, input.fit.params) : 1;
     const status = p.injury?.fantasyStatus;
     // P(plays) per remaining game, in order.
     const pByGame = dates.map((_, i) => {

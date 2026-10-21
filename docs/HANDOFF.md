@@ -66,6 +66,12 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
   of the period from 10k seeded draws, both lineups set on expectation, each player's own spread (`nbaPointsSd`).
   Needs the opponent's roster capture (`periodOppnentTeamIds` in the Hawks' response names him). Unvalidated: check
   the p10-p90 coverage against the graded days after a couple of weeks (NBA-MODEL.md → Matchup odds).
+- **Round 3 (pre-registered, `pnpm backtest:nba:layers`, `docs/backtest/nba-layers.json`)**: Study A validated the
+  matchup odds as shipped (Brier 0.178, flat calibration, p10-p90 coverage 79.2% on 4,000 backtested two-day matchups;
+  inflated spreads and a team shock over-cover, so S1 stays). Study B: for P(plays) over the next 20 team games the
+  half-3-game / half-20-game blend beats the live 3-game rate (MSE 0.063 vs 0.079) and ships as **`nba-daily-v1.2`**
+  (`fit.params.rosPlay`, `rosPlayRate`, rest-of-season layer only; tonight's P(plays) stays A1). The "appearance rate
+  held for the season" caveat is resolved by data.
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. Watch the first real alerts for the known limit: an untagged player back from a long absence starts at P(plays)

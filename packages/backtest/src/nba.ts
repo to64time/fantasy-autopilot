@@ -445,7 +445,7 @@ export function lineupStudy(ruleset: Ruleset, details: readonly DayDetail[], var
       const picked = drawRoster(pool, weights, rnd);
       if (!picked) continue;
       const realizedOf = (expectedOf: (p: DayDetail["players"][number]) => number) => {
-        const players: DailyPlayer[] = picked.map((p) => ({ id: p.athleteId, name: p.athleteId, positions: tokens(p.position), currentSlot: "BN", expected: expectedOf(p), note: "" }));
+        const players: DailyPlayer[] = picked.map((p) => ({ id: p.athleteId, name: p.athleteId, positions: positionTokensOf(p.position), currentSlot: "BN", expected: expectedOf(p), note: "" }));
         const plan = planDailyLineup(ruleset, players);
         return plan.starters.reduce((s, st) => s + (picked.find((p) => p.athleteId === st.player.id)?.points ?? 0), 0);
       };
@@ -479,7 +479,7 @@ export function lineupStudy(ruleset: Ruleset, details: readonly DayDetail[], var
   };
 }
 
-function tokens(position: string): string[] {
+export function positionTokensOf(position: string): string[] {
   const t = position.toUpperCase().split(/[\/,\s-]+/).filter(Boolean);
   return t.length ? t : ["F"];
 }
@@ -488,7 +488,7 @@ const G = new Set(["PG", "SG", "G"]);
 const F = new Set(["SF", "PF", "F"]);
 
 /** 13 players drawn without replacement, weighted; redrawn until the roster can fill 2 G, 2 F and a C (20 tries). */
-function drawRoster<T extends { position: string }>(pool: readonly T[], weights: readonly number[], rnd: () => number): T[] | undefined {
+export function drawRoster<T extends { position: string }>(pool: readonly T[], weights: readonly number[], rnd: () => number): T[] | undefined {
   for (let attempt = 0; attempt < 20; attempt++) {
     const taken = new Set<number>();
     const picked: T[] = [];
@@ -507,7 +507,7 @@ function drawRoster<T extends { position: string }>(pool: readonly T[], weights:
       total -= w[i]!;
       picked.push(pool[i]!);
     }
-    const has = (set: Set<string>) => picked.filter((p) => tokens(p.position).some((t) => set.has(t))).length;
+    const has = (set: Set<string>) => picked.filter((p) => positionTokensOf(p.position).some((t) => set.has(t))).length;
     if (has(G) >= 2 && has(F) >= 2 && has(new Set(["C"])) >= 1) return picked;
   }
   return undefined;

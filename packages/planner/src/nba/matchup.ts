@@ -51,13 +51,19 @@ export const DEFAULT_SD_RATIO = 0.45;
 
 export interface MatchupInput {
   ruleset: Ruleset;
-  schedule: readonly NbaGame[];
+  /** The schedule (regular season) or, instead, each team's game dates. */
+  schedule?: readonly NbaGame[];
+  teamGames?: ReadonlyMap<NbaTeam, readonly string[]>;
   /** Period days, Eastern, inclusive. */
   dates: string[];
   me: readonly MatchupPlayer[];
   them: readonly MatchupPlayer[];
   draws?: number;
   seed?: number;
+  /** Multiplier on every player's spread (1 = as given). */
+  sdScale?: number;
+  /** A shared shock per side and draw: one Normal × `shock` × the side's expected total, added to it (S5 in NBA-MODEL.md → Round 3). */
+  shock?: number;
 }
 
 export interface MatchupSide {
@@ -79,8 +85,10 @@ export interface MatchupOdds {
 export function matchupOdds(input: MatchupInput): MatchupOdds {
   const draws = input.draws ?? 10_000;
   const seed = input.seed ?? 20261021;
-  const games = remainingGames(input.schedule, input.dates[0] ?? "0000-00-00");
+  const games = input.teamGames ?? remainingGames(input.schedule ?? [], input.dates[0] ?? "0000-00-00");
   const plays = (p: MatchupPlayer, date: string) => !!p.team && (games.get(p.team) ?? []).includes(date);
+  const sdScale = input.sdScale ?? 1;
+  const shock = input.shock ?? 0;
   // Each side's starters per day on expectation.
   const side = (players: readonly MatchupPlayer[]) => {
     const days = input.dates.map((date) => {
@@ -100,24 +108,28 @@ export function matchupOdds(input: MatchupInput): MatchupOdds {
     const v = rnd();
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
   };
-  const simulate = (days: MatchupSide["days"]) => {
+  const expectedOf = (days: MatchupSide["days"]) => days.reduce((s, d) => s + d.starters.reduce((t, x) => t + x.expected, 0), 0);
+  const simulate = (days: MatchupSide["days"], expected: number) => {
     let total = 0;
     for (const d of days) {
       for (const s of d.starters) {
         const p = byId.get(s.id)!;
         if (rnd() > p.pPlay) continue;
-        const sd = p.sd ?? DEFAULT_SD_RATIO * p.perGame;
+        const sd = (p.sd ?? DEFAULT_SD_RATIO * p.perGame) * sdScale;
         total += Math.max(0, p.perGame + sd * normal());
       }
     }
+    if (shock > 0) total = Math.max(0, total + shock * expected * normal());
     return total;
   };
+  const myExpected = expectedOf(myDays);
+  const theirExpected = expectedOf(theirDays);
   const mine: number[] = [];
   const theirs: number[] = [];
   let wins = 0;
   for (let i = 0; i < draws; i++) {
-    const a = simulate(myDays);
-    const b = simulate(theirDays);
+    const a = simulate(myDays, myExpected);
+    const b = simulate(theirDays, theirExpected);
     mine.push(a);
     theirs.push(b);
     if (a > b) wins += 1;
@@ -126,7 +138,7 @@ export function matchupOdds(input: MatchupInput): MatchupOdds {
   const summary = (days: MatchupSide["days"], totals: number[]): MatchupSide => {
     const sorted = [...totals].sort((x, y) => x - y);
     const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] ?? 0;
-    return { expected: days.reduce((s, d) => s + d.starters.reduce((t, x) => t + x.expected, 0), 0), days, p10: q(0.1), p90: q(0.9) };
+    return { expected: expectedOf(days), days, p10: q(0.1), p90: q(0.9) };
   };
   return { pWin: wins / draws, me: summary(myDays, mine), them: summary(theirDays, theirs), draws, seed };
 }

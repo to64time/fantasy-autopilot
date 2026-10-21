@@ -36,7 +36,10 @@ describe("NBA rest of season", () => {
     const [ofs] = nbaRestOfSeason({ ruleset, fit, schedule, date: "2026-11-01", players: [{ id: "s", name: "S", ...base, injury: { asOf: "2026-11-01", athleteId: "x", name: "S", position: "G", status: "Out", fantasyStatus: "OFS" } }] });
     expect(ofs!.ros).toBe(0);
     const [bench] = nbaRestOfSeason({ ruleset, fit, schedule, date: "2026-11-01", players: [{ id: "b", name: "B", ...base, appearances: [false, false, true] }] });
-    expect(bench!.pPlay).toBeCloseTo((1 + fit.params.league.playRate) / 4, 6);
+    const share = (1 + fit.params.league.playRate) / 4; // 3 flags, 1 pseudo-game: the same for the 3- and the 20-game rule
+    expect(bench!.pPlay).toBeCloseTo(fit.params.rosPlay ? share : share, 6);
+    const longBench = nbaRestOfSeason({ ruleset, fit: { ...fit, params: { ...fit.params, rosPlay: { games: [3, 20], shrinkGames: 1, weights: [0.5, 0.5] } } }, schedule, date: "2026-11-01", players: [{ id: "b", name: "B", ...base, appearances: [...Array(17).fill(true), false, false, true] }] })[0]!;
+    expect(longBench.pPlay).toBeCloseTo(0.5 * ((1 + 0.64) / 4) + 0.5 * ((18 + 0.64) / 21), 2);
     const [rookie] = nbaRestOfSeason({ ruleset, fit, schedule, date: "2026-11-01", players: [{ id: "r", name: "R", position: "G", history: [], team: "ATL", priorMinutes: 16 }] });
     expect(rookie!.perGame).toBeCloseTo(16 * fit.params.league.pointsPerMinute, 6);
     expect(rookie!.note).toMatch(/depth prior/);

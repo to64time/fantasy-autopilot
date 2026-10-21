@@ -281,3 +281,40 @@ rate above 0.8 (the ones a roster relies on).
   every rule lands within 0.01 MSE of each other: the question only matters for the bench.
 - Promotion: the best candidate on overall MSE becomes the rest-of-season P(plays) for untagged players (`ros.ts`),
   with the daily lineup's P(plays) unchanged (A1 won its own study for tonight).
+
+### Results and decision of round 3 (Oct 21, 2026; `pnpm backtest:nba:layers`, `docs/backtest/nba-layers.json`)
+**Study A** (4,000 two-day matchups on the test season, 50 pairs on every other game day, 1,000 draws each):
+
+| Spread | Brier of P(win) | p10-p90 coverage | MAE of my total |
+| --- | --- | --- | --- |
+| **S1 live (own sd, ships)** | 0.1778 | **79.2%** | 28.0 |
+| S2 own sd × 1.25 | 0.1781 | 84.8% | 28.0 |
+| S3 own sd × 1.5 | 0.1792 | 88.9% | 28.0 |
+| S4 flat 0.45 × projection | 0.1778 | 82.1% | 28.0 |
+| S5 own sd + 10% team shock | 0.1776 | 83.5% | 28.0 |
+
+S1 calibration (predicted → actual win rate, n): 0.05 → 0.06 (325), 0.15 → 0.18 (372), 0.25 → 0.27 (382), 0.35 → 0.34
+(379), 0.45 → 0.44 (436), 0.55 → 0.54 (488), 0.65 → 0.69 (463), 0.75 → 0.73 (393), 0.85 → 0.85 (399), 0.95 → 0.92 (363).
+- **N11 rejected.** The live band covers 79.2% of realized totals, as close to 80% as the study can tell; the sum of
+  independent player draws is not too narrow at the two-day horizon.
+- **N12 half right.** Brier 0.178 (better than the 0.20 guessed) and the calibration is flat across every decile; the
+  ends are not overconfident (0.05 → 0.06, 0.95 → 0.92).
+- **N13 rejected.** The shock and the inflations all widen the band past 80% with no Brier gain worth the name.
+- **Decision: the live spread rule stays.** No `matchup` block in the fixture (the field exists, empty).
+
+**Study B** (33,273 pool samples on the test season with 10+ team games ahead; target = played share over the next 20):
+
+| Rule | MSE | bias | MSE, A1 > 0.8 (n 17,849) |
+| --- | --- | --- | --- |
+| P1 live A1 (3 games) | 0.0790 | +0.008 | 0.0587 |
+| P2 10-game share | 0.0751 | +0.015 | 0.0604 |
+| P3 20-game share | 0.0705 | +0.017 | 0.0607 |
+| P4 league rate | 0.0899 | −0.032 | 0.0765 |
+| **P5 half P1 + half P3 (ships)** | **0.0633** | +0.012 | **0.0520** |
+
+- **N14 confirmed.** The 3-game rate is too reactive for a 20-game horizon; the 20-game share beats it, and the blend
+  beats both (recent form and the longer role each carry something the other misses).
+- **N15 confirmed in spirit.** Among players A1 rates above 0.8 the rules sit within 0.009 MSE of each other, except the
+  league rate; the blend still wins there.
+- **Decision: `nba-daily-v1.2`** = v1.1 + `rosPlay: { games: [3, 20], shrinkGames: 1, weights: [0.5, 0.5] }`, read by
+  `rosPlayRate` in the rest-of-season layer only. Tonight's P(plays) stays A1, as pre-registered.
