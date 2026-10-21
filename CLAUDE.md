@@ -197,8 +197,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `apps/worker` — Trigger.dev jobs (`daily-planner`: books the T-90, Sunday and waiver-evening runs; `plan-and-alert`:
   the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; `grade-week`: Tuesday scorecard plus a
   `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
-  sources tally); `apps/web` — Next.js site (login, Home/Team/Matchup/Trades/Exceptions/
-  Scorecard/Activity/System, approval links, Slack endpoint; the Trades page grades any offer from the latest snapshot
+  sources tally); `apps/web` — Next.js site (login, Home/Team/Hawks/Matchup/Trades/Exceptions/
+  Scorecard/Activity/System; the Hawks page: the latest daily plan's roster with each player's projection parts, his
+  record over the graded days, the graded days and the lineup ledger, approval links, Slack endpoint; the Trades page grades any offer from the latest snapshot
   with `gradeTrade`, no live data on Vercel). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), action ledger (`src/ledger.ts`: idempotent

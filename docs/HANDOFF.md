@@ -40,6 +40,10 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
   return ramp (first game back × 0.948, then 1.023, 1.052) passes the rule by the narrowest margin (+0.012 ± 0.006)
   and ships as **`nba-daily-v1.1`**; negligible in size, documented as such. `NbaPlayerGame.margin` added to the
   box-score rows; `returnRun` in `@fa/models`; the planner passes it in the context.
+- **Hawks team page** (`apps/web/app/hawks/page.tsx`, `lib/hawks-team.ts`, nav link; Kyle: "build the hawks team
+  page"): the latest plan's roster (recommended slot ← plan-time slot, projection and its parts, per-player record over
+  the graded days: games played / projected, average projected vs actual, last 10 actuals), the graded days with the
+  running "from the alerts" total, and the Hawks lineup ledger. All from snapshots and the ledger; no live data on Vercel.
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. Watch the first real alerts for the known limit: an untagged player back from a long absence starts at P(plays)

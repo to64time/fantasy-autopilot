@@ -52,7 +52,7 @@ export function HawksCard({ hawks }: { hawks: HawksView | undefined }) {
   const gain = p.expected - p.currentExpected;
   return (
     <section>
-      <h2>Hawks · {p.date}</h2>
+      <h2><a href="/hawks" style={{ color: "inherit" }}>Hawks</a> · {p.date}</h2>
       <p>
         {p.games} NBA games · best lineup {p.expected.toFixed(1)} vs current {p.currentExpected.toFixed(1)} ({gain >= 0 ? "+" : ""}
         {gain.toFixed(1)}) · {p.model}
