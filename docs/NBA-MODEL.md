@@ -164,3 +164,34 @@ Known limits, in order of what to check first on real game days:
    a floor. Kyle's call; nothing changes until a case appears.
 2. The GTD factor stays 0.5; a season of ESPN snapshots lets it be fitted next summer.
 3. Rookies and new signings run on the depth prior; ESPN's depth charts have history only from Sep 2026 too.
+
+## Round 2 — minutes signals in the box scores, pre-registered (Oct 21, 2026, before the run)
+Why: v1's minutes are a 3-game weighted mean. Three things the box scores say about tonight's minutes that a mean
+over recent games does not: whether the coach started him last time, whether those recent minutes came in a blowout,
+and whether he just came back from a long absence (teams restrict minutes for the first games back).
+
+Same samples, same training/test split, same metrics and lineup study as round 1. Every candidate is M3 + A1 (the
+live fit) with one change to the minutes part; parameters chosen on the training seasons.
+- **R1 start-aware minutes**: two EW minute averages, one over games he started and one over games he did not, and
+  tonight's prediction takes the average of the bucket of his *last* game (pooled when that bucket has under 2 games).
+- **R2 blowout-weighted minutes**: a game decided by `blowoutMargin` or more points enters the EW minutes with weight
+  `blowoutWeight` instead of 1 (grid: margin {15, 20} × weight {0.25, 0.5}). The rate part is untouched.
+- **R3 return ramp**: when his team-game history shows an absence of `absence` ≥ 5 games followed by a run of 0, 1 or 2
+  games played, minutes are multiplied by a fitted factor for that run length (mean actual/projected minutes on the
+  training seasons, shrunk toward 1 with 20 pseudo-games). Tonight's run length is read from the appearance flags that
+  A1 already uses.
+- **R4 = all three**, with each parameter at its round value.
+
+Hypotheses:
+- N7. R1 lowers band RMSE: a change in starting role is the clearest minutes signal and a 3-game mean lags it by a
+  game. Expected gain small (under 1% of band RMSE) but positive on the test season.
+- N8. R2 is at most a wash: blowouts cut starters' minutes and inflate the bench's, but the 3-game half-life already
+  forgets a game in a week. If it helps, the fitted weight is 0.5, not 0.25.
+- N9. R3's factors come out below 1 for the first game back (≈ 0.8) and near 1 by the third; it lowers band RMSE
+  mostly through the bias on returning players, and lineup points by a little (returning players are rarely the
+  marginal starter).
+- N10. R4 beats M3 + A1 on both band RMSE and lineup points, but by less than the sum of the parts.
+
+Promotion rule: a change ships only if, on the 2026 test season, it beats the live fit (M3 + A1) on band RMSE **and**
+on lineup points by at least twice the paired standard error. Changes that pass ship together as `nba-daily-v1.1`;
+a change that fails stays documented and off (parameters absent from the fixture).
