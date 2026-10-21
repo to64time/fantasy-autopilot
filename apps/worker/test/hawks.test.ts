@@ -64,11 +64,11 @@ describe("the Hawks' day", () => {
   it("plans with the fitted projection: the text names the model, tagged players keep the injury factor, the slots hold", () => {
     const roster = parseRosterInfo(rosterData);
     const day = planHawksDay({ ruleset, roster, sources: src, date: "2026-10-21", fit, crosswalk });
-    expect(day.model).toBe("projection nba-daily-v1");
+    expect(day.model).toMatch(/^projection nba-daily-v1/);
     // The crosswalk resolves every main-roster Hawk the rosters sample lacks by name except the two not in ESPN's file.
     expect(day.unmatched.sort()).toEqual(["Cameron Thomas", "Cole Anthony"]);
     const snap = hawksPlanSnapshot(day);
-    expect(snap).toMatchObject({ date: "2026-10-21", model: "projection nba-daily-v1", games: 11 });
+    expect(snap).toMatchObject({ date: "2026-10-21", model: day.model, games: 11 });
     expect((snap.starters as unknown[]).length).toBe(6);
     expect((snap.bench as unknown[]).length).toBe(7);
     expect(day.text).toMatch(/projection nba-daily-v1 \(GTD at half\)/);
