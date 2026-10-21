@@ -36,6 +36,7 @@
     "fods:fit-scoring": "tsx tools/fods-fit-scoring.ts",
     "hawks:today": "tsx tools/hawks-today.ts",
     "hawks:trade": "tsx tools/hawks-trade.ts",
+    "hawks:matchup": "tsx tools/hawks-matchup.ts",
     "hawks:crosswalk": "tsx tools/hawks-crosswalk.ts",
     "sources:seed": "tsx tools/source-seed.ts"
   },

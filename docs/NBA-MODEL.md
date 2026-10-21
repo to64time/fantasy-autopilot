@@ -239,3 +239,12 @@ a team's value is its top 6 players by ROS in full plus the rest at 0.3 (`NBA_TR
 lineup-weighted ROS, reject at −40, consider between, with the other side's delta named (a trade they lose 40+ on is
 flagged as unlikely). Heuristic weights, documented so a study can replace them once graded days exist; the cap, the
 CBA's trade rules, contracts, picks and age are outside the number.
+
+## Matchup odds (Oct 21, 2026; a decision layer, not a fitted forecast)
+`matchupOdds` (`packages/planner/src/nba/matchup.ts`, `pnpm hawks:matchup --their <opponent capture> [--days 2]`): for
+each day of the period both sides' best legal lineup on expectation (the opponent is assumed to set his), each starter
+plays with his P(plays) and scores Normal(projection, spread) truncated at 0, independent across players; 10,000 seeded
+draws give P(win), the expected totals and their p10/p90. The spread is the player's own EW standard deviation of points
+over his games played (`nbaPointsSd`, half-life 15), scaled to the projection; 0.45 × projection when he has under 3
+games. Not validated against outcomes yet: the graded days will show whether the p10-p90 band covers the Hawks' actual
+totals about 80% of the time, and that check belongs in the first review after go-live.

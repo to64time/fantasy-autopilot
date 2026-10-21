@@ -62,6 +62,10 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
 - `pnpm hawks:crosswalk [--roster <capture>] [--write]` rebuilds `espn-ids.json` after roster changes (`mergeCrosswalk`
   tested). `pnpm typecheck` now also runs the web app's own `tsc` (the root tsconfig cannot include Next's JSX
   config), so a missing page file fails the check; `apps/web/tsconfig.tsbuildinfo` is untracked.
+- **Matchup odds** (`matchup.ts`, `pnpm hawks:matchup --their <opponent getTeamRosterInfo capture> [--days 2]`): P(win)
+  of the period from 10k seeded draws, both lineups set on expectation, each player's own spread (`nbaPointsSd`).
+  Needs the opponent's roster capture (`periodOppnentTeamIds` in the Hawks' response names him). Unvalidated: check
+  the p10-p90 coverage against the graded days after a couple of weeks (NBA-MODEL.md → Matchup odds).
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. Watch the first real alerts for the known limit: an untagged player back from a long absence starts at P(plays)

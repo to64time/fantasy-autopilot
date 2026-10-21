@@ -5,3 +5,4 @@ export * from "./context";
 export * from "./ids";
 export * from "./ros";
 export * from "./trade";
+export * from "./matchup";
