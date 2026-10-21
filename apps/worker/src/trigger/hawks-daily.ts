@@ -8,13 +8,13 @@
 import { logger, schedules } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { LoginRequiredError } from "@fa/connector-fantrax";
-import { easternDay } from "@fa/ingest";
+import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { eq } from "drizzle-orm";
 import { splitByPolicy } from "../lib/alerts";
 import { env } from "../lib/env";
-import { fantraxClient, hawksConfig, loadHawksRoster, loadHawksSources, planHawksDay } from "../lib/hawks";
+import { type HawksDayPlan, fantraxClient, hawksConfig, loadHawksRoster, loadHawksSources, planHawksDay } from "../lib/hawks";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -36,7 +36,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     const now = new Date();
     const date = opts.date ?? easternDay(now);
     const season = Number(process.env.NBA_SEASON ?? "2027");
-    const { ruleset, aliases } = hawksConfig();
+    const { ruleset, aliases, fit, crosswalk } = hawksConfig();
     let roster;
     try {
       roster = await loadHawksRoster(fantraxClient());
@@ -49,8 +49,10 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       throw e;
     }
     const sources = await loadHawksSources(season);
-    const day = planHawksDay({ ruleset, roster, sources, date, aliases });
+    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk });
     logger.info("hawks plan", { date, text: day.text, moves: day.plan.moves.length });
+    // The day's plan for the site (Home → Hawks card), moves or not; one row per run.
+    await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "planner:hawks", kind: "hawks-plan", periodKey: date, fetchedAt: now, payload: hawksPlanSnapshot(day) });
 
     const errors = day.plan.violations.filter((v) => v.severity === "error");
     if (errors.length) {
@@ -113,6 +115,25 @@ async function notify(a: { title: string; body: string; mode: "approve" | "manua
   const token = env.slackBotToken();
   const channel = env.slackChannel();
   if (token && channel) await postSlackMessage(token, channel, alert.slack.text, alert.slack.blocks);
+}
+
+/** What the site shows for the day: the lineup, the moves, the model, the sources' freshness. */
+export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
+  return {
+    date: day.date,
+    fantraxPeriod: day.fantraxPeriod,
+    model: day.model,
+    games: day.games.length,
+    expected: day.plan.expected,
+    currentExpected: day.plan.currentExpected,
+    moves: day.plan.moves,
+    starters: day.plan.starters.map((s) => ({ slot: s.slot, id: s.player.id, name: s.player.name, expected: s.player.expected, note: s.player.note })),
+    bench: day.players.filter((p) => !day.plan.starters.some((s) => s.player.id === p.id)).map((p) => ({ id: p.id, name: p.name, slot: p.currentSlot, expected: p.expected, note: p.note })),
+    emptyValueSlots: day.plan.emptyValueSlots,
+    unmatched: day.unmatched,
+    sourcesAsOf: day.sourcesAsOf,
+    text: day.text,
+  };
 }
 
 export const hawksDaily = schedules.task({

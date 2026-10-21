@@ -12,7 +12,6 @@ import {
   gamesOn,
   latestNbaDepth,
   latestNbaInjuries,
-  matchNbaNames,
   type NbaGame,
   type NbaInjuryRow,
   type NbaPlayerGame,
@@ -26,7 +25,7 @@ import {
   parseParquet,
 } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
-import { type DailyPlan, type DailyPlayer, dailyExpectation, nbaAppearances, nbaDayContexts, planDailyLineup } from "@fa/planner";
+import { type DailyPlan, type DailyPlayer, type NbaIdCrosswalk, dailyExpectation, nbaAppearances, nbaDayContexts, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { env, repoFile } from "./env";
 
@@ -48,6 +47,8 @@ export interface HawksPlanInput {
   aliases?: Record<string, string>;
   /** The projection (`fixtures/models/nba-v1.json`); absent = the v0 availability baseline. */
   fit?: NbaFit;
+  /** Fantrax scorerId -> ESPN id (`leagues/hawks/espn-ids.json`); players not in it are matched by name. */
+  crosswalk?: NbaIdCrosswalk;
 }
 
 export interface HawksDayPlan {
@@ -65,11 +66,12 @@ export interface HawksDayPlan {
   sourcesAsOf: { injuries?: string; depth?: string; fetchedAt: string };
 }
 
-export function hawksConfig(): { ruleset: Ruleset; aliases: Record<string, string>; fit: NbaFit } {
+export function hawksConfig(): { ruleset: Ruleset; aliases: Record<string, string>; fit: NbaFit; crosswalk: NbaIdCrosswalk } {
   const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile("leagues/hawks/ruleset.v1.json"), "utf8")));
   const aliases = (JSON.parse(readFileSync(repoFile("leagues/hawks/name-aliases.json"), "utf8")) as { aliases?: Record<string, string> }).aliases ?? {};
   const fit = JSON.parse(readFileSync(repoFile("fixtures/models/nba-v1.json"), "utf8")) as NbaFit;
-  return { ruleset, aliases, fit };
+  const crosswalk = JSON.parse(readFileSync(repoFile("leagues/hawks/espn-ids.json"), "utf8")) as NbaIdCrosswalk;
+  return { ruleset, aliases, fit, crosswalk };
 }
 
 export function fantraxClient(opts: { allowWrites?: boolean } = {}): FantraxClient {
@@ -109,15 +111,14 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const { ruleset, roster, sources, date } = input;
   const day = gamesOn(sources.schedule, date, { regularSeasonOnly: true });
   const rules = toRulesRoster(roster);
-  const names = roster.players.map((p) => p.name);
-  const matches = new Map(matchNbaNames(names, sources.espnRosters, { aliases: input.aliases }).map((m) => [m.name, m]));
+  const resolved = resolveNbaIds(roster.players.map((p) => ({ id: p.scorerId, name: p.name })), sources.espnRosters, { crosswalk: input.crosswalk, aliases: input.aliases });
   const players: DailyPlayer[] = [];
   const unmatched: string[] = [];
   const contexts = input.fit ? nbaDayContexts(sources.schedule, date, flatten(sources.history), ruleset) : undefined;
   for (const p of roster.players) {
     if (p.status === "minors") continue;
     const current = rules.players.find((x) => x.id === p.scorerId)!;
-    const m = matches.get(p.name)!;
+    const m = resolved.get(p.scorerId)!;
     const espn = m.athleteId ? sources.espnRosters.find((r) => r.athleteId === m.athleteId) : undefined;
     const tipoff = espn?.team ? day.teams.get(espn.team) : undefined;
     const e = dailyExpectation({
@@ -132,8 +133,8 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
       context: espn?.team ? contexts?.get(espn.team) : undefined,
       appearances: input.fit && m.athleteId ? nbaAppearances(sources.history.get(m.athleteId) ?? [], espn?.team, sources.schedule, date) : undefined,
     });
-    let note = m.via === "unique" ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
-    if (m.via !== "unique") unmatched.push(p.name);
+    let note = m.athleteId ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
+    if (!m.athleteId) unmatched.push(p.name);
     const platformSaysGame = p.opponent.trim() !== "";
     if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
     players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked, currentSlot: current.currentSlot, expected: e.expected, note, tipoff });

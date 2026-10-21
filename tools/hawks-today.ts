@@ -22,7 +22,6 @@ import {
   gamesOn,
   latestNbaDepth,
   latestNbaInjuries,
-  matchNbaNames,
   type NbaPlayerGame,
   parseCsv,
   parseNbaDepthCharts,
@@ -33,7 +32,7 @@ import {
   parseParquet,
 } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
-import { type DailyPlayer, dailyExpectation, nbaAppearances, nbaDayContexts, planDailyLineup } from "@fa/planner";
+import { type DailyPlayer, type NbaIdCrosswalk, dailyExpectation, nbaAppearances, nbaDayContexts, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
 
 function arg(name: string, fallback: string): string {
@@ -51,6 +50,7 @@ async function main(): Promise<void> {
   const ruleset = requireRuleset(JSON.parse(readFileSync(join(root, "leagues/hawks/ruleset.v1.json"), "utf8")));
   const fit = process.argv.includes("--baseline") ? undefined : (JSON.parse(readFileSync(join(root, "fixtures/models/nba-v1.json"), "utf8")) as NbaFit);
   const aliases = JSON.parse(readFileSync(join(root, "leagues/hawks/name-aliases.json"), "utf8")).aliases as Record<string, string>;
+  const crosswalk = JSON.parse(readFileSync(join(root, "leagues/hawks/espn-ids.json"), "utf8")) as NbaIdCrosswalk;
   // One roster shape for both platforms: id, name, position string, ruleset slot, locked, on IL, and the platform's own
   // "has a game today" hint (Fantrax's opponent cell), used as a cross-check against the ESPN schedule.
   interface RosterRow { id: string; name: string; position: string; slot: string; locked: boolean; onIl: boolean; minors: boolean; platformOpponent?: string }
@@ -92,13 +92,14 @@ async function main(): Promise<void> {
   }
   for (const list of history.values()) list.sort((a, b) => a.gameDate.localeCompare(b.gameDate));
 
-  const matches = new Map(matchNbaNames(rows.map((p) => p.name), rosters, { aliases }).map((m) => [m.name, m]));
+  // Fantrax ids resolve through the crosswalk; FODS uuids (and anyone not in it) by name.
+  const resolved = resolveNbaIds(rows.map((p) => ({ id: p.id, name: p.name })), rosters, { crosswalk, aliases });
   const contexts = fit ? nbaDayContexts(schedule, date, [...boxLast, ...boxThis], ruleset) : undefined;
   const players: DailyPlayer[] = [];
   const skipped: string[] = [];
   for (const p of rows) {
     if (p.minors) continue;
-    const m = matches.get(p.name)!;
+    const m = resolved.get(p.id)!;
     const espn = m.athleteId ? rosters.find((r) => r.athleteId === m.athleteId) : undefined;
     const tipoff = espn?.team ? day.teams.get(espn.team) : undefined;
     const e = dailyExpectation({
@@ -113,8 +114,8 @@ async function main(): Promise<void> {
       context: espn?.team ? contexts?.get(espn.team) : undefined,
       appearances: fit && m.athleteId ? nbaAppearances(history.get(m.athleteId) ?? [], espn?.team, schedule, date) : undefined,
     });
-    let note = m.via === "unique" ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
-    if (m.via !== "unique") skipped.push(p.name);
+    let note = m.athleteId ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
+    if (!m.athleteId) skipped.push(p.name);
     // Cross-check: the platform's own opponent cell says whether he plays in this period.
     if (p.platformOpponent !== undefined) {
       const platformSaysGame = p.platformOpponent.trim() !== "";

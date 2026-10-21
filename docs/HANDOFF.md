@@ -24,6 +24,11 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
   `packages/backtest/src/nba.ts` + `pnpm backtest:nba [--write-fit]`. Tests: models 8, backtest 2, planner 4, worker +1.
 - Today's dry run with the fit (Oct 21 roster): Achiuwa 22.3, Peterson 20.1 (depth prior), Kuzma 17.7, Jackson 15.8,
   Poole 14.6, Trent 10.5; Bogdanovic benched at P(plays) 0.41 (HOU's last 3 games), Thybulle 0.66.
+- **Follow-up in the same session** (Kyle: "ok lets keep going"): `leagues/hawks/espn-ids.json` (12 Fantrax ids →
+  ESPN ids, unique matches of Oct 21; Cole Anthony and Cameron Thomas are not in ESPN's file) and `resolveNbaIds`
+  (crosswalk first, names for the rest) in the worker and `hawks:today`; `hawks-daily` now passes the fit (it did not
+  after the first commit) and records a `hawks-plan` snapshot every run; `apps/web/lib/hawks.tsx` shows it as the
+  Hawks card on Home (lineup, moves, model, the day's ledger status).
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. Watch the first real alerts for the known limit: an untagged player back from a long absence starts at P(plays)

@@ -12,7 +12,9 @@ import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseN
 import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
+import type { NbaIdCrosswalk } from "@fa/planner";
 import { type HawksSources, planHawksDay } from "../src/lib/hawks";
+import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted } from "../src/trigger/hawks-execute";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -20,6 +22,7 @@ const fx = (p: string) => readFileSync(root + p, "utf8");
 const ruleset = requireRuleset(JSON.parse(fx("leagues/hawks/ruleset.v1.json")));
 const rosterData = JSON.parse(fx("fixtures/hawks/fantrax/team-roster-2026-10-21.json")).responses[0].data;
 const fit = JSON.parse(fx("fixtures/models/nba-v1.json")) as NbaFit;
+const crosswalk = JSON.parse(fx("leagues/hawks/espn-ids.json")) as NbaIdCrosswalk;
 
 async function sources(): Promise<HawksSources> {
   const box = parseNbaPlayerBox(parseCsv(fx("fixtures/ingest/nba/player-box-2027-2026-10-20.csv")));
@@ -60,8 +63,14 @@ describe("the Hawks' day", () => {
 
   it("plans with the fitted projection: the text names the model, tagged players keep the injury factor, the slots hold", () => {
     const roster = parseRosterInfo(rosterData);
-    const day = planHawksDay({ ruleset, roster, sources: src, date: "2026-10-21", fit });
+    const day = planHawksDay({ ruleset, roster, sources: src, date: "2026-10-21", fit, crosswalk });
     expect(day.model).toBe("projection nba-daily-v1");
+    // The crosswalk resolves every main-roster Hawk the rosters sample lacks by name except the two not in ESPN's file.
+    expect(day.unmatched.sort()).toEqual(["Cameron Thomas", "Cole Anthony"]);
+    const snap = hawksPlanSnapshot(day);
+    expect(snap).toMatchObject({ date: "2026-10-21", model: "projection nba-daily-v1", games: 11 });
+    expect((snap.starters as unknown[]).length).toBe(6);
+    expect((snap.bench as unknown[]).length).toBe(7);
     expect(day.text).toMatch(/projection nba-daily-v1 \(GTD at half\)/);
     expect(day.plan.violations.filter((v) => v.severity === "error")).toEqual([]);
     expect(day.plan.starters.map((s) => s.slot).sort()).toEqual(["C", "F", "F", "FLX", "G", "G"]);
