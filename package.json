@@ -35,6 +35,7 @@
     "yahoo:sanitize": "tsx tools/yahoo-sanitize.ts",
     "fods:fit-scoring": "tsx tools/fods-fit-scoring.ts",
     "hawks:today": "tsx tools/hawks-today.ts",
+    "hawks:trade": "tsx tools/hawks-trade.ts",
     "sources:seed": "tsx tools/source-seed.ts"
   },
   "dependencies": {

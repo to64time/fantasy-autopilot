@@ -49,7 +49,12 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
   untagged players and the documented assumptions for tags (OUT misses the next 5 team games, GTD half of today,
   OFS 0; `ROS_INJURY_ASSUMPTIONS`, to be replaced when a season of ESPN snapshots exists); plus the next-7-days value
   (this and the next two-day matchup). In `HawksDayPlan.ros` → the `hawks-plan` snapshot → two columns on the Hawks
-  page; `pnpm hawks:today` prints the table. First step toward NBA trade grading; no CBA/cap logic yet.
+  page; `pnpm hawks:today` prints the table.
+- **NBA trade grader** (`packages/planner/src/nba/trade.ts`, `pnpm hawks:trade --give <ids> --get <ids> --their <their
+  getTeamRosterInfo capture>`): lineup-weighted ROS (top 6 in full, rest × 0.3), both sides' deltas and the next-7-days
+  delta, accept / consider / reject at ±40; heuristic weights in `NBA_TRADE_WEIGHTS`, documented in NBA-MODEL.md. No
+  cap/CBA logic: Kyle checks salary matching himself (docs/CBA-DIGEST.md). Needs a capture of the other team's roster
+  (Fantrax shows any team's roster page; `fantasyTeams` in the response lists all 30 ids).
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. Watch the first real alerts for the known limit: an untagged player back from a long absence starts at P(plays)

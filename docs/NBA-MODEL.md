@@ -228,3 +228,14 @@ two points over a season of 164 days. It ships because the rule was written befo
 have been worth building for its own sake. R1 and R2 stay off (no `byStart`, no blowout parameters in the fixture).
 Where it shows: a player untagged by ESPN whose team-game history has 5+ missed games then 0-2 played gets his minutes
 × 0.95 / 1.02 / 1.05 and the note says "game N back from a 5+ game absence".
+
+## Rest-of-season values and trade grading (Oct 21, 2026; a decision layer, not a fitted forecast)
+`nbaRestOfSeason` (`packages/planner/src/nba/ros.ts`): today's projection without the day's context, summed over the
+team's remaining regular-season games, times P(plays) per game. P(plays): the appearance rate for an untagged player
+(held for the season, a strong assumption for a deep-bench player), and for tags the **assumptions** in
+`ROS_INJURY_ASSUMPTIONS`: OUT misses the next 5 team games, GTD half of today, OFS the season. They are not fitted
+(ESPN's snapshots begin Sep 2026) and are flagged in every note. `gradeNbaTrade` (`trade.ts`, `pnpm hawks:trade`):
+a team's value is its top 6 players by ROS in full plus the rest at 0.3 (`NBA_TRADE_WEIGHTS`); accept at +40 points of
+lineup-weighted ROS, reject at −40, consider between, with the other side's delta named (a trade they lose 40+ on is
+flagged as unlikely). Heuristic weights, documented so a study can replace them once graded days exist; the cap, the
+CBA's trade rules, contracts, picks and age are outside the number.
