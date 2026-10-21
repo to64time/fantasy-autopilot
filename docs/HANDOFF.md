@@ -44,6 +44,12 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
   page"): the latest plan's roster (recommended slot ← plan-time slot, projection and its parts, per-player record over
   the graded days: games played / projected, average projected vs actual, last 10 actuals), the graded days with the
   running "from the alerts" total, and the Hawks lineup ledger. All from snapshots and the ledger; no live data on Vercel.
+- **Rest-of-season values** (Kyle: "keep building"): `nbaRestOfSeason` in `packages/planner/src/nba/ros.ts`: the
+  fitted projection (no day context) × the team's remaining regular-season games, P(plays) = appearance rate for
+  untagged players and the documented assumptions for tags (OUT misses the next 5 team games, GTD half of today,
+  OFS 0; `ROS_INJURY_ASSUMPTIONS`, to be replaced when a season of ESPN snapshots exists); plus the next-7-days value
+  (this and the next two-day matchup). In `HawksDayPlan.ros` → the `hawks-plan` snapshot → two columns on the Hawks
+  page; `pnpm hawks:today` prints the table. First step toward NBA trade grading; no CBA/cap logic yet.
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. Watch the first real alerts for the known limit: an untagged player back from a long absence starts at P(plays)

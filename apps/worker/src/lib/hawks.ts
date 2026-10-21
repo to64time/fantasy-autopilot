@@ -25,7 +25,7 @@ import {
   parseParquet,
 } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
-import { type DailyPlan, type DailyPlayer, type NbaIdCrosswalk, dailyExpectation, nbaAppearances, nbaDayContexts, planDailyLineup, resolveNbaIds } from "@fa/planner";
+import { DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, nbaAppearances, nbaDayContexts, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { env, repoFile } from "./env";
 
@@ -61,6 +61,8 @@ export interface HawksDayPlan {
   unmatched: string[];
   /** Which expectation produced the numbers ("projection nba-daily-v1" or "availability baseline v0"). */
   model: string;
+  /** Rest-of-season values per main-roster player (with a fit only), best first. */
+  ros: RosPlayerValue[];
   /** Human text for the alert and the ledger explanation. */
   text: string;
   sourcesAsOf: { injuries?: string; depth?: string; fetchedAt: string };
@@ -115,6 +117,7 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const players: DailyPlayer[] = [];
   const unmatched: string[] = [];
   const contexts = input.fit ? nbaDayContexts(sources.schedule, date, flatten(sources.history), ruleset) : undefined;
+  const rosInputs: RosPlayerInput[] = [];
   for (const p of roster.players) {
     if (p.status === "minors") continue;
     const current = rules.players.find((x) => x.id === p.scorerId)!;
@@ -138,11 +141,24 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     const platformSaysGame = p.opponent.trim() !== "";
     if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
     players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked, currentSlot: current.currentSlot, expected: e.expected, note, tipoff, athleteId: m.athleteId });
+    const depthRank = m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined;
+    rosInputs.push({
+      id: p.scorerId,
+      name: p.name,
+      team: espn?.team,
+      position: p.positions[0] ?? "G",
+      history: m.athleteId ? (sources.history.get(m.athleteId) ?? []) : [],
+      injury: m.athleteId ? sources.injuries.byAthlete.get(m.athleteId) : undefined,
+      onIl: p.status === "ir",
+      appearances: input.fit && m.athleteId ? nbaAppearances(sources.history.get(m.athleteId) ?? [], espn?.team, sources.schedule, date) : undefined,
+      priorMinutes: depthRank !== undefined ? DEPTH_RANK_MINUTES[depthRank] ?? 2 : undefined,
+    });
   }
+  const ros = input.fit ? nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: rosInputs }) : [];
   const plan = planDailyLineup(ruleset, players);
   const model = input.fit ? `projection ${input.fit.version}` : "availability baseline v0";
-  const text = describeHawksPlan({ date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, sourcesAsOf: { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString() }, text: "" });
-  return { date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, text, sourcesAsOf: { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString() } };
+  const text = describeHawksPlan({ date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, ros, sourcesAsOf: { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString() }, text: "" });
+  return { date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, ros, text, sourcesAsOf: { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString() } };
 }
 
 function* flatten(history: Map<string, NbaPlayerGame[]>): Iterable<NbaPlayerGame> {

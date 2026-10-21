@@ -32,7 +32,7 @@ import {
   parseParquet,
 } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
-import { type DailyPlayer, type NbaIdCrosswalk, dailyExpectation, nbaAppearances, nbaDayContexts, planDailyLineup, resolveNbaIds } from "@fa/planner";
+import { DEPTH_RANK_MINUTES, type DailyPlayer, type NbaIdCrosswalk, type RosPlayerInput, dailyExpectation, nbaAppearances, nbaDayContexts, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
 
 function arg(name: string, fallback: string): string {
@@ -97,6 +97,7 @@ async function main(): Promise<void> {
   const contexts = fit ? nbaDayContexts(schedule, date, [...boxLast, ...boxThis], ruleset) : undefined;
   const players: DailyPlayer[] = [];
   const skipped: string[] = [];
+  const rosInputs: RosPlayerInput[] = [];
   for (const p of rows) {
     if (p.minors) continue;
     const m = resolved.get(p.id)!;
@@ -122,6 +123,8 @@ async function main(): Promise<void> {
       if (platformSaysGame !== !!tipoff) note += ` [platform ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.platformOpponent.replace(/<br\/?>/g, " ") || "-"}]`;
     }
     players.push({ id: p.id, name: p.name, positions: positionTokens(p.position), status: p.onIl ? "IL" : undefined, locked: p.locked, currentSlot: p.slot, expected: e.expected, note, tipoff });
+    const depthRank = m.athleteId ? depth.byAthlete.get(m.athleteId)?.rank : undefined;
+    rosInputs.push({ id: p.id, name: p.name, team: espn?.team, position: positionTokens(p.position)[0] ?? "G", history: m.athleteId ? history.get(m.athleteId) ?? [] : [], injury: m.athleteId ? injuries.byAthlete.get(m.athleteId) : undefined, onIl: p.onIl, appearances: fit && m.athleteId ? nbaAppearances(history.get(m.athleteId) ?? [], espn?.team, schedule, date) : undefined, priorMinutes: depthRank !== undefined ? DEPTH_RANK_MINUTES[depthRank] ?? 2 : undefined });
   }
   const plan = planDailyLineup(ruleset, players);
   console.log(`\nbest lineup: ${plan.expected.toFixed(1)} expected (current ${plan.currentExpected.toFixed(1)}); ${plan.moves.length} moves; empty-value slots: ${plan.emptyValueSlots.join(", ") || "none"}`);
@@ -130,6 +133,10 @@ async function main(): Promise<void> {
   for (const p of players.filter((x) => !plan.starters.some((s) => s.player.id === x.id))) console.log(`  ${(p.currentSlot === "IR" ? "IR" : "BN").padEnd(4)} ${p.name.padEnd(20)} ${String(p.expected).padStart(6)}  ${p.note}`);
   if (plan.moves.length) console.log("moves: " + plan.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join("; "));
   if (skipped.length) console.log(`unmatched (not on an ESPN roster): ${skipped.join(", ")}`);
+  if (fit) {
+    console.log("\nrest of season (projection × remaining games; injury rules are assumptions, docs/NBA-MODEL.md):");
+    for (const r of nbaRestOfSeason({ ruleset, fit, schedule, date, players: rosInputs })) console.log(`  ${r.name.padEnd(20)} ${String(r.ros).padStart(7)}  next 7d ${String(r.horizon).padStart(5)} (${r.horizonGames}g)  ${r.note}`);
+  }
   const errors = plan.violations.filter((v) => v.severity === "error");
   if (errors.length) console.log("VIOLATIONS: " + errors.map((v) => v.message).join("; "));
   const unitHint = players.some((p) => /minutes stand in/.test(p.note)) ? "\nunits are minutes per game until the scoring weights are fitted (pnpm fods:fit-scoring)." : "";

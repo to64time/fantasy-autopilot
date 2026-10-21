@@ -15,6 +15,8 @@ export interface HawksPlanPayload {
   bench: Array<{ name: string; slot: string; expected: number; note: string }>;
   emptyValueSlots: string[];
   unmatched: string[];
+  /** Rest-of-season values (plans made with a fit). */
+  ros?: Array<{ id: string; name: string; gamesRemaining: number; perGame: number; pPlay: number; ros: number; horizonGames: number; horizon: number; note: string }>;
   sourcesAsOf: { injuries?: string; depth?: string; fetchedAt: string };
 }
 

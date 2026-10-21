@@ -130,6 +130,7 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
     starters: day.plan.starters.map((s) => ({ slot: s.slot, id: s.player.id, athleteId: s.player.athleteId, name: s.player.name, positions: s.player.positions, currentSlot: s.player.currentSlot, expected: s.player.expected, note: s.player.note })),
     bench: day.players.filter((p) => !day.plan.starters.some((s) => s.player.id === p.id)).map((p) => ({ id: p.id, athleteId: p.athleteId, name: p.name, positions: p.positions, slot: p.currentSlot, expected: p.expected, note: p.note })),
     emptyValueSlots: day.plan.emptyValueSlots,
+    ros: day.ros,
     unmatched: day.unmatched,
     sourcesAsOf: day.sourcesAsOf,
     text: day.text,

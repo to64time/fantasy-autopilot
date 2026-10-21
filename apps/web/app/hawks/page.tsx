@@ -24,6 +24,7 @@ export default async function Hawks() {
   const plan: HawksPlanPayload = latest.plan;
   const records = playerRecords(grades);
   const rows = rosterRows(plan, records);
+  const ros = new Map((plan.ros ?? []).map((r) => [r.id, r]));
   const gain = plan.expected - plan.currentExpected;
   const fromAlerts = grades.reduce((s, g) => s + g.recommended - g.atPlanTime, 0);
   return (
@@ -37,7 +38,7 @@ export default async function Hawks() {
       <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 14 }}>
         <thead>
           <tr>
-            <th align="left">Slot</th><th align="left">Player</th><th align="left">Pos</th><th align="right">Proj</th><th align="left">Why</th><th align="right">Days</th><th align="right">Avg proj</th><th align="right">Avg actual</th><th align="left">Last games</th>
+            <th align="left">Slot</th><th align="left">Player</th><th align="left">Pos</th><th align="right">Proj</th><th align="left">Why</th><th align="right">Days</th><th align="right">Avg proj</th><th align="right">Avg actual</th><th align="left">Last games</th><th align="right">Next 7d</th><th align="right">ROS</th>
           </tr>
         </thead>
         <tbody>
@@ -52,13 +53,15 @@ export default async function Hawks() {
               <td align="right">{r.record ? r.record.meanExpected.toFixed(1) : "—"}</td>
               <td align="right">{r.record ? r.record.meanActual.toFixed(1) : "—"}</td>
               <td style={{ fontFamily: "ui-monospace, monospace", fontSize: 12 }}>{r.record ? r.record.recent.map((x) => x.toFixed(0)).join(" ") : ""}</td>
+              <td align="right" title={ros.get(r.id)?.note}>{ros.has(r.id) ? `${ros.get(r.id)!.horizon.toFixed(0)} (${ros.get(r.id)!.horizonGames}g)` : "—"}</td>
+              <td align="right" title={ros.get(r.id)?.note}>{ros.has(r.id) ? `${ros.get(r.id)!.ros.toFixed(0)} (${ros.get(r.id)!.gamesRemaining}g)` : "—"}</td>
             </tr>
           ))}
         </tbody>
       </table>
       {plan.unmatched.length > 0 && <p style={{ opacity: 0.8 }}>No ESPN data (treated as no game): {plan.unmatched.join(", ")}</p>}
       <p style={{ opacity: 0.7 }}>
-        Injuries as of {plan.sourcesAsOf.injuries ?? "?"}, depth charts {plan.sourcesAsOf.depth ?? "?"} · planned {latest.fetchedAt.toISOString().slice(0, 16).replace("T", " ")} UTC · "Days" = games played / graded days with a projection; "Last games" = actual points, oldest first.
+        Injuries as of {plan.sourcesAsOf.injuries ?? "?"}, depth charts {plan.sourcesAsOf.depth ?? "?"} · planned {latest.fetchedAt.toISOString().slice(0, 16).replace("T", " ")} UTC · "Days" = games played / graded days with a projection; "Last games" = actual points, oldest first; "ROS" = projection × remaining regular-season games (injury rules are assumptions: OUT misses 5, GTD half a game, OFS 0).
       </p>
 
       <h2>Graded days</h2>
