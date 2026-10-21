@@ -9,6 +9,7 @@ import { FantraxClient, parseRosterInfo, RecordedTransport } from "@fa/connector
 import { actions, applyDecision, leagues, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
+import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import { type HawksSources, planHawksDay } from "../src/lib/hawks";
@@ -18,6 +19,7 @@ const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
 const ruleset = requireRuleset(JSON.parse(fx("leagues/hawks/ruleset.v1.json")));
 const rosterData = JSON.parse(fx("fixtures/hawks/fantrax/team-roster-2026-10-21.json")).responses[0].data;
+const fit = JSON.parse(fx("fixtures/models/nba-v1.json")) as NbaFit;
 
 async function sources(): Promise<HawksSources> {
   const box = parseNbaPlayerBox(parseCsv(fx("fixtures/ingest/nba/player-box-2027-2026-10-20.csv")));
@@ -54,6 +56,20 @@ describe("the Hawks' day", () => {
     expect(day.text).toMatch(/Hawks 2026-10-21: 11 NBA games/);
     // The roster sample covers 11 NBA teams, so some Hawks have no ESPN data in this test; the live file covers all.
     expect(day.unmatched.length).toBeLessThan(13);
+  });
+
+  it("plans with the fitted projection: the text names the model, tagged players keep the injury factor, the slots hold", () => {
+    const roster = parseRosterInfo(rosterData);
+    const day = planHawksDay({ ruleset, roster, sources: src, date: "2026-10-21", fit });
+    expect(day.model).toBe("projection nba-daily-v1");
+    expect(day.text).toMatch(/projection nba-daily-v1 \(GTD at half\)/);
+    expect(day.plan.violations.filter((v) => v.severity === "error")).toEqual([]);
+    expect(day.plan.starters.map((s) => s.slot).sort()).toEqual(["C", "F", "F", "FLX", "G", "G"]);
+    const topic = day.players.find((p) => p.name === "Nikola Topic")!;
+    expect(topic.expected).toBe(0);
+    const withGame = day.players.filter((p) => p.tipoff && p.expected > 0);
+    expect(withGame.length).toBeGreaterThan(0);
+    for (const p of withGame) expect(p.note).toMatch(/proj \(/);
   });
 
   it("records the intent, takes the Approve, and the executor confirms it from Fantrax's re-read", async () => {

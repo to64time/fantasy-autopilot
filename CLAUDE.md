@@ -96,10 +96,18 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (schedule with Eastern game day and tip-off, injuries and depth charts as daily parquet snapshots, player box scores
   in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, rosters), NBA
   team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed).
-  `packages/planner/src/nba` — `dailyExpectation` (availability baseline v0: game × injury factor × recent per-game
-  points under the ruleset; depth-rank prior without history) and `planDailyLineup` (exact slot search, locks and IR
-  respected). `pnpm hawks:today` dry-runs the day from a saved Fantrax roster (or a FODS page) and the live sources;
-  nothing is posted.
+  `packages/planner/src/nba` — `dailyExpectation` (with the fit `fixtures/models/nba-v1.json`: **NBA daily projection
+  v1**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games) × EW points per minute (half-life 15, shrunk toward last
+  season) × home/away, back-to-back and opponent factors, P(plays) = the injury factor when ESPN lists him, else the
+  appearance rate over his team's last 3 games; without a fit the v0 availability baseline: game × injury factor ×
+  mean of the last 15 games; depth-rank prior without history), `nbaDayContexts` / `nbaAppearances` (the day's context
+  from the schedule and box scores) and `planDailyLineup` (exact slot search, locks and IR respected).
+  `packages/models/src/nba` — the projection itself (`projectNba`, the running state `stepState` /
+  `projectFromState` shared with the backtest, `appearanceRate`, team allowed points). `pnpm backtest:nba` reproduces
+  the study from `data/raw/nba/player_box_<season>.csv` (seasons 2024-2026; `--write-fit` rewrites the fixture);
+  `docs/backtest/nba-v1.json` holds the numbers. GTD at half and OUT at 0 are Kyle's choices, untestable until a
+  season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
+  (or a FODS page) and the live sources; nothing is posted.
 - `leagues/hawks/ruleset.v1.json` — the Hawks' rules: the CBA (Oct 9 2026 edition, page-cited) and Fantrax's rules
   page (scoring, lock at each game's start, roster limits); a `draft` until Kyle accepts it. NBA data sources:
   `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta

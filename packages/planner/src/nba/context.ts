@@ -1,0 +1,70 @@
+/**
+ * The day's context for the NBA projection (docs/NBA-MODEL.md → M3 and A1), built from the free sources the planner
+ * already holds: the schedule and every player's box-score history.
+ *   `nbaDayContexts`  — per team playing on `date`: home/away, back-to-back (played the day before), and the opponent's
+ *                       allowed points relative to the league (EW over its games before `date`).
+ *   `nbaAppearances`  — for one player: played / not in each of his team's recent games before `date` (newest last),
+ *                       the input of the appearance rate that stands in for P(plays) when ESPN lists no tag.
+ */
+import type { NbaGame, NbaPlayerGame, NbaTeam } from "@fa/ingest";
+import { type NbaContext, allowedFactor, allowedOnDay, emptyTeamAllowed, pointsOf, stepTeamAllowed } from "@fa/models";
+import type { Ruleset } from "@fa/rules";
+
+/** Team games the backtest's appearance history keeps (packages/backtest/src/nba.ts → APPEARANCE_HISTORY). */
+export const APPEARANCE_GAMES = 20;
+
+function dayBefore(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+export function nbaDayContexts(schedule: readonly NbaGame[], date: string, box: Iterable<NbaPlayerGame>, ruleset: Ruleset, halfLife = 20): Map<NbaTeam, NbaContext> {
+  // Fold every regular-season game day before `date` into the teams' allowed points.
+  const byDay = new Map<string, NbaPlayerGame[]>();
+  for (const g of box) {
+    if (g.seasonType !== 2 || g.gameDate >= date) continue;
+    const list = byDay.get(g.gameDate);
+    if (list) list.push(g);
+    else byDay.set(g.gameDate, [g]);
+  }
+  const allowed = emptyTeamAllowed(halfLife);
+  for (const day of [...byDay.keys()].sort()) stepTeamAllowed(allowed, allowedOnDay(byDay.get(day)!, (g) => pointsOf(ruleset, "G", g)));
+  const yesterday = dayBefore(date);
+  const playedYesterday = new Set<NbaTeam>();
+  for (const g of schedule) if (g.seasonType === 2 && g.gameDate === yesterday) playedYesterday.add(g.home).add(g.away);
+  const out = new Map<NbaTeam, NbaContext>();
+  for (const g of schedule) {
+    if (g.seasonType !== 2 || g.gameDate !== date) continue;
+    out.set(g.home, { home: true, backToBack: playedYesterday.has(g.home), opponentAllowed: allowedFactor(allowed, g.away) });
+    out.set(g.away, { home: false, backToBack: playedYesterday.has(g.away), opponentAllowed: allowedFactor(allowed, g.home) });
+  }
+  return out;
+}
+
+/**
+ * Played / not for each of `team`'s completed regular-season games before `date`, from the player's first box row with
+ * that team on (a player who just changed teams, with no row for the new one yet, falls back to his own last rows).
+ * Newest last; at most APPEARANCE_GAMES entries. Empty when nothing is known.
+ */
+export function nbaAppearances(history: readonly NbaPlayerGame[], team: NbaTeam | undefined, schedule: readonly NbaGame[], date: string): boolean[] {
+  const played = (g: NbaPlayerGame) => !g.dnp && (g.stats.min ?? 0) > 0;
+  const withTeam = team ? history.filter((g) => g.team === team && g.gameDate < date).sort((a, b) => a.gameDate.localeCompare(b.gameDate)) : [];
+  if (!team || !withTeam.length) {
+    return history
+      .filter((g) => g.gameDate < date)
+      .sort((a, b) => a.gameDate.localeCompare(b.gameDate))
+      .slice(-APPEARANCE_GAMES)
+      .map(played);
+  }
+  const first = withTeam[0]!.gameDate;
+  const rowByDate = new Map(withTeam.map((g) => [g.gameDate, g]));
+  const teamDates = schedule
+    .filter((g) => g.seasonType === 2 && g.completed && g.gameDate >= first && g.gameDate < date && (g.home === team || g.away === team))
+    .map((g) => g.gameDate)
+    .sort();
+  return teamDates.slice(-APPEARANCE_GAMES).map((d) => {
+    const row = rowByDate.get(d);
+    return !!row && played(row);
+  });
+}

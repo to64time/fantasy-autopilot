@@ -90,3 +90,77 @@ it beats M1 on both as well (otherwise the simpler M1 ships and N2 is rejected).
 A1 ships only if it wins both its Brier and the lineup comparison, and then only for players with no ESPN tag; the
 injury factors stay as they are. Parameters become data in `fixtures/models/nba-v1.json` with the version and the
 fitting date; `pnpm backtest:nba` reproduces every number below from `data/raw/nba/`.
+
+## Results (Oct 21, 2026; `pnpm backtest:nba`, `docs/backtest/nba-v1.json`)
+Data: 105,128 regular-season rows over 490 game days; 80,593 training samples (2024-2025), 40,283 test samples (2026).
+League priors from the training seasons: 16.24 points and 22.6 minutes per game played, 0.718 points per minute,
+64.1% of the pool plays on a given night.
+
+**Grid (training seasons, RMSE in the decision band; 1,152 variants).** Best M1: half-life 10 games, 1 pseudo-game,
+season carry 0.5 (9.985). Best M2: minutes half-life **3** games with no shrinkage, rate half-life **15** games shrunk
+with 100 pseudo-minutes toward last season, season carry 0.25 (9.926). Both interior points after the grid was widened
+once (the first grid's best M2 sat on its edges at 3 and 15; the wider grid confirmed them). Context factors on the
+best M2: home 1.0105, away 0.9895, back-to-back 1.0168, opponent exponent 0.96 (the opponent factor's 5th-95th
+percentile range in 2026 is 0.91-1.11, so under 10% for nine games in ten). Appearance: played share of the last **3**
+team games with 1 pseudo-game (training Brier 0.139; 5 games 0.143, 10 games 0.155, 20 games 0.164).
+
+**Test season 2026 (parameters frozen).** Played games only for the error columns; the lineup column is the mean
+realized points of six starters over 49,200 roster-days (300 synthetic 13-man rosters × 164 days), paired against V0.
+
+| Variant | RMSE | MAE | band n | band RMSE | band MAE | band bias | Brier P(plays) | Lineup pts | vs V0 | Spearman |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 live (mean of last 15) | 8.972 | 6.970 | 13,002 | 9.919 | 7.858 | +0.56 | 0.350 | 117.58 | — | 0.658 |
+| M1 weighted points (h10, k1, carry 0.5) | 8.823 | 6.889 | 12,762 | 9.804 | 7.747 | +0.10 | 0.350 | 117.97 | +0.39 ± 0.04 | 0.668 |
+| M2 minutes × rate (hm3, hr15, kr100, carry 0.25) | 8.737 | 6.781 | 13,139 | 9.789 | 7.744 | +0.09 | 0.350 | 119.10 | +1.52 ± 0.05 | 0.679 |
+| M3 = M2 + context | 8.686 | 6.742 | 13,174 | 9.743 | 7.709 | +0.15 | 0.350 | 119.26 | +1.68 ± 0.05 | 0.683 |
+| M2 + A1 | 8.737 | 6.781 | 13,139 | 9.789 | 7.744 | +0.09 | **0.143** | 126.52 | +8.94 ± 0.09 | 0.629 |
+| **M3 + A1 (ships)** | **8.686** | **6.742** | 13,174 | **9.743** | **7.709** | +0.15 | **0.143** | **126.66** | **+9.08 ± 0.09** | 0.633 |
+| M2 without previous-season shrinkage | 8.767 | 6.788 | 13,055 | 9.797 | 7.755 | +0.26 | 0.350 | 119.06 | +1.48 ± 0.05 | 0.678 |
+
+Hindsight-best lineup: 147.05 per roster-day. By month (V0 / M1 / M2 / M3 / M2+A1 / M3+A1 / M2 no shrink):
+Oct 121.6 / 123.2 / 123.2 / 123.4 / 124.2 / 124.2 / 123.0 · Nov 119.9 / 120.7 / 122.1 / 122.1 / 130.2 / 130.3 / 122.0 ·
+Dec 125.9 / 126.0 / 126.9 / 127.2 / 133.5 / 133.7 / 126.9 · Jan 119.6 / 119.9 / 120.9 / 120.8 / 127.5 / 127.5 / 120.9 ·
+Feb 107.9 / 108.4 / 109.1 / 109.4 / 119.2 / 119.3 / 109.1 · Mar 114.8 / 115.0 / 116.7 / 116.9 / 124.3 / 124.6 / 116.6 ·
+Apr 107.0 / 106.3 / 108.4 / 108.9 / 118.7 / 119.1 / 108.1.
+
+A1 calibration on the test season (predicted → actual play rate): 0.16 → 0.15 (n 7,853), 0.41 → 0.46 (5,147),
+0.66 → 0.64 (6,786), 0.85 → 0.80 (414), 0.91 → 0.90 (19,808). Slightly under-confident in the middle, otherwise flat.
+
+- **N1 confirmed.** M1 beats V0 on band RMSE (9.804 vs 9.919) and lineup points (+0.39 ± 0.04). V0's +0.56 bias in
+  the band (it over-rates players whose role has shrunk) is gone with recency weighting.
+- **N2 confirmed.** M2 beats M1 on band RMSE (9.789 vs 9.804, a small gap) and clearly on lineup points (+1.13 over
+  M1, paired). The fitted half-lives are 3 games for minutes and 15 for the rate, as predicted: the minutes react
+  within a week to a role change while the rate barely moves.
+- **N3 rejected.** The fitted shrinkage is light (none on minutes, 100 pseudo-minutes on the rate) and switching it
+  off changes October by 0.2 points (123.2 vs 123.0) and the season by 0.04; its real effect is the band bias (+0.09
+  vs +0.26). It stays because it is in the fitted parameters, not because it earned its keep.
+- **N4 confirmed.** Home 1.01 and away 0.99, back-to-back 1.02 (a small *rise*: the players who travel and play the
+  second night are the ones a coach relies on; the sample conditions on playing). Band RMSE falls 0.5%, lineup points
+  +0.16 ± 0.03 over M2. Small and real on the test season, so the factors ship.
+- **N5 confirmed, with the pre-registered caveat.** Brier 0.143 vs 0.350 and +7.4 lineup points over the same
+  expectation with A0. The number is an upper bound: history cannot separate a coach's-decision DNP from an injury
+  ESPN would have listed, so part of A1's gain in this study is information that production gets from the tag
+  instead. The direction is not in doubt (the league's play rate is 64%, and V0 says 100% for everyone), and the
+  calibration is flat.
+- **N6 confirmed for the expectation.** M3 gains 1.68 points per roster-day over V0, inside the predicted 1-3. V0's
+  regret to the oracle is 29.5, most of it nightly variance no projection removes.
+
+### Decision
+**NBA daily projection v1 ships** (`fixtures/models/nba-v1.json`, version `nba-daily-v1`, `method: "minutes-rate"`,
+with the context and appearance blocks), read by `dailyExpectation` in `packages/planner/src/nba/expected.ts` when a
+fit is passed; `apps/worker` (`hawks-daily`) and `pnpm hawks:today` pass it, `--baseline` or no fit gives v0 back.
+Live rules:
+- `E[points | plays]` = EW minutes (half-life 3) × EW points per minute (half-life 15, 100 pseudo-minutes toward last
+  season's rate when he played 10+ games and 200+ minutes, else the league's 0.718) × home/away × back-to-back ×
+  (opponent's allowed points ÷ league)^0.96. Last season's games enter the EW sums at a quarter weight.
+- `P(plays | game)`: ESPN tag → the injury factor as before (OUT/OFS 0, GTD 0.5, Kyle's choice, still untestable);
+  no tag → the appearance rate over his team's last 3 completed games (1 pseudo-game at 64%), from the schedule and
+  his box rows (`nbaAppearances`); a player with no games on either count → 1.
+- No games on record → the depth-rank prior in points (28 / 16 / 6 / 2 minutes × 0.718).
+Known limits, in order of what to check first on real game days:
+1. A player returning untagged from a long absence has an appearance rate near 0.16 for his first game back and
+   about 0.6 after one game played; the alert's note shows "P(plays) 0.16 from 3 team games" so Kyle can see it.
+   Options if it bites: trust the tag's removal (P = 1 when ESPN listed him in the last 7 days and no longer does), or
+   a floor. Kyle's call; nothing changes until a case appears.
+2. The GTD factor stays 0.5; a season of ESPN snapshots lets it be fitted next summer.
+3. Rookies and new signings run on the depth prior; ESPN's depth charts have history only from Sep 2026 too.

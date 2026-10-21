@@ -4,6 +4,33 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2w — Wednesday Oct 21, 2026 (afternoon) — NBA daily projection v1 (minutes × rate), backtested and live
+Branch `claude/amazing-maxwell-4x4w59` from `main` (PR #16 merged). Kyle picked "the minutes × rates model" from the
+multiple-choice list of next builds. Cloud only, no browser; the box-score history came from sportsdataverse's
+GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
+- **Pre-registered first** (`docs/NBA-MODEL.md`: sources, samples, candidates V0/M1/M2/M3/A1, metrics, hypotheses
+  N1-N6, promotion rule), then built and run. Train 2023-24 and 2024-25, test 2025-26 once.
+- **Result**: minutes × rate (M2) beats the live v0 baseline and the weighted-points control on error and on the
+  realized points of the lineups it picks (+1.52 per roster-day over v0, +1.13 over M1); context factors add +0.16
+  (M3); the appearance rate for untagged players (A1) is the big one (+7.4 more; Brier 0.143 vs 0.350) with the
+  pre-registered caveat that history cannot separate coach's-decision DNPs from injuries ESPN would have tagged.
+  N1, N2, N4, N5, N6 confirmed; N3 (previous-season shrinkage matters in October) rejected. Numbers in
+  `docs/backtest/nba-v1.json`, the write-up in `docs/NBA-MODEL.md` → Results / Decision.
+- **Shipped**: `packages/models/src/nba/projection.ts` (`projectNba`, `stepState` / `projectFromState` shared with
+  the backtest, `appearanceRate`, team allowed points), `fixtures/models/nba-v1.json` (`nba-daily-v1`),
+  `packages/planner/src/nba/context.ts` (`nbaDayContexts`, `nbaAppearances`), `dailyExpectation({ fit, context,
+  appearances })` (v0 stays when no fit is passed), `apps/worker/src/lib/hawks.ts` (`hawksConfig` loads the fit;
+  `planHawksDay` takes `fit`; the alert text names the model), `pnpm hawks:today [--baseline]`,
+  `packages/backtest/src/nba.ts` + `pnpm backtest:nba [--write-fit]`. Tests: models 8, backtest 2, planner 4, worker +1.
+- Today's dry run with the fit (Oct 21 roster): Achiuwa 22.3, Peterson 20.1 (depth prior), Kuzma 17.7, Jackson 15.8,
+  Poole 14.6, Trent 10.5; Bogdanovic benched at P(plays) 0.41 (HOU's last 3 games), Thybulle 0.66.
+- **Next (NBA), in order:**
+  1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
+  2. Watch the first real alerts for the known limit: an untagged player back from a long absence starts at P(plays)
+     ≈ 0.16 (the note says so). Kyle's call when a case appears: trust the tag's removal, a floor, or leave it.
+  3. Confirm the lock heuristic on a game day; Sleeper `players/nba` from Trigger.dev; ESPN projections once Kyle has
+     a league id; the GTD factor from ESPN snapshots next summer; FODS nothing until the league moves.
+
 ## Session 2v, continued — Wednesday Oct 21, 2026 (7:30-8:30 AM) — the pivot to Fantrax; the CBA saved
 Same branch (`claude/nba-fods-connector`, PR #16 open). Kyle (7:30 AM): "you set the lineup daily on fantrax for now",
 then: **Fantrax is live, FODS is not yet; build Fantrax automation; same terms decision as Yahoo.** He also shared the

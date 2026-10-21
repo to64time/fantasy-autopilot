@@ -25,7 +25,8 @@ import {
   parseNbaSchedule,
   parseParquet,
 } from "@fa/ingest";
-import { type DailyPlan, type DailyPlayer, dailyExpectation, planDailyLineup } from "@fa/planner";
+import type { NbaFit } from "@fa/models";
+import { type DailyPlan, type DailyPlayer, dailyExpectation, nbaAppearances, nbaDayContexts, planDailyLineup } from "@fa/planner";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { env, repoFile } from "./env";
 
@@ -45,6 +46,8 @@ export interface HawksPlanInput {
   /** Eastern calendar day being planned (YYYY-MM-DD). */
   date: string;
   aliases?: Record<string, string>;
+  /** The projection (`fixtures/models/nba-v1.json`); absent = the v0 availability baseline. */
+  fit?: NbaFit;
 }
 
 export interface HawksDayPlan {
@@ -55,15 +58,18 @@ export interface HawksDayPlan {
   plan: DailyPlan;
   games: NbaGame[];
   unmatched: string[];
+  /** Which expectation produced the numbers ("projection nba-daily-v1" or "availability baseline v0"). */
+  model: string;
   /** Human text for the alert and the ledger explanation. */
   text: string;
   sourcesAsOf: { injuries?: string; depth?: string; fetchedAt: string };
 }
 
-export function hawksConfig(): { ruleset: Ruleset; aliases: Record<string, string> } {
+export function hawksConfig(): { ruleset: Ruleset; aliases: Record<string, string>; fit: NbaFit } {
   const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile("leagues/hawks/ruleset.v1.json"), "utf8")));
   const aliases = (JSON.parse(readFileSync(repoFile("leagues/hawks/name-aliases.json"), "utf8")) as { aliases?: Record<string, string> }).aliases ?? {};
-  return { ruleset, aliases };
+  const fit = JSON.parse(readFileSync(repoFile("fixtures/models/nba-v1.json"), "utf8")) as NbaFit;
+  return { ruleset, aliases, fit };
 }
 
 export function fantraxClient(opts: { allowWrites?: boolean } = {}): FantraxClient {
@@ -107,6 +113,7 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const matches = new Map(matchNbaNames(names, sources.espnRosters, { aliases: input.aliases }).map((m) => [m.name, m]));
   const players: DailyPlayer[] = [];
   const unmatched: string[] = [];
+  const contexts = input.fit ? nbaDayContexts(sources.schedule, date, flatten(sources.history), ruleset) : undefined;
   for (const p of roster.players) {
     if (p.status === "minors") continue;
     const current = rules.players.find((x) => x.id === p.scorerId)!;
@@ -121,6 +128,9 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
       injury: m.athleteId ? sources.injuries.byAthlete.get(m.athleteId) : undefined,
       onIl: p.status === "ir",
       depthRank: m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined,
+      fit: input.fit,
+      context: espn?.team ? contexts?.get(espn.team) : undefined,
+      appearances: input.fit && m.athleteId ? nbaAppearances(sources.history.get(m.athleteId) ?? [], espn?.team, sources.schedule, date) : undefined,
     });
     let note = m.via === "unique" ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
     if (m.via !== "unique") unmatched.push(p.name);
@@ -129,8 +139,13 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked, currentSlot: current.currentSlot, expected: e.expected, note, tipoff });
   }
   const plan = planDailyLineup(ruleset, players);
-  const text = describeHawksPlan({ date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, sourcesAsOf: { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString() }, text: "" });
-  return { date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, text, sourcesAsOf: { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString() } };
+  const model = input.fit ? `projection ${input.fit.version}` : "availability baseline v0";
+  const text = describeHawksPlan({ date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, sourcesAsOf: { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString() }, text: "" });
+  return { date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, text, sourcesAsOf: { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString() } };
+}
+
+function* flatten(history: Map<string, NbaPlayerGame[]>): Iterable<NbaPlayerGame> {
+  for (const list of history.values()) yield* list;
 }
 
 export function describeHawksPlan(p: HawksDayPlan): string {
@@ -146,6 +161,6 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   if (p.unmatched.length) lines.push(`Not on an ESPN roster (no data): ${p.unmatched.join(", ")}`);
   const errors = p.plan.violations.filter((v) => v.severity === "error");
   if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
-  lines.push(`Injuries as of ${p.sourcesAsOf.injuries ?? "?"}; availability baseline v0 (GTD at half).`);
+  lines.push(`Injuries as of ${p.sourcesAsOf.injuries ?? "?"}; ${p.model} (GTD at half).`);
   return lines.join("\n");
 }

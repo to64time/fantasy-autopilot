@@ -1,0 +1,263 @@
+/**
+ * NBA daily projection (docs/NBA-MODEL.md): E[points | plays] for one player on one day, from his box-score history.
+ *
+ * Two candidate forms share one running state so the backtest and production compute identical numbers:
+ *   "points"        — exponentially weighted mean of his points per game played (M1);
+ *   "minutes-rate"  — exponentially weighted minutes × exponentially weighted points per minute (M2), each with its own
+ *                     half-life, each shrunk toward the previous season (then the league) with pseudo-observations.
+ * Optional context factors (M3): home/away, back-to-back, the opponent's allowed points relative to the league.
+ * Optional appearance rate (A1): P(plays | game) for an untagged player from his played share of the team's recent games.
+ * The parameters are data (`fixtures/models/nba-v1.json`); nothing here is fitted at run time.
+ */
+import type { StatLine } from "@fa/core";
+import type { NbaPlayerGame, NbaTeam } from "@fa/ingest";
+import type { Ruleset } from "@fa/rules";
+import { scoreStatLine } from "@fa/scoring";
+
+export interface NbaLeaguePriors {
+  /** Mean points per game played, mean minutes per game played, points per minute, played share of active-list players. */
+  pointsPerGame: number;
+  minutesPerGame: number;
+  pointsPerMinute: number;
+  playRate: number;
+}
+
+export interface NbaFitParams {
+  /** M1: EW points per game. `shrinkGames` pseudo-games toward the previous season's mean (or the league's). */
+  points: { halfLife: number; shrinkGames: number };
+  /** M2: EW minutes per game played, shrunk with pseudo-games toward the previous season's minutes (or the league's). */
+  minutes: { halfLife: number; shrinkGames: number };
+  /** M2: EW points per minute, shrunk with pseudo-minutes toward the previous season's rate (or the league's). */
+  rate: { halfLife: number; shrinkMinutes: number };
+  /** Multiplier on every EW weight when a new season starts (1 = last season's games count like this season's). */
+  seasonCarry: number;
+  /** M3 factors; absent = 1. `opponentExponent` applies to (opponent's allowed points / league average). */
+  context?: { home: number; away: number; backToBack: number; opponentExponent: number };
+  /** A1: P(plays) from the played share of the team's last `games` games, `shrinkGames` pseudo-games toward the league rate. */
+  appearance?: { games: number; shrinkGames: number };
+  league: NbaLeaguePriors;
+}
+
+export interface NbaFit {
+  version: string;
+  fittedAt: string;
+  /** Which expectation ships. */
+  method: "points" | "minutes-rate";
+  params: NbaFitParams;
+  /** Only in the live fixture: where the evidence is. */
+  evidence?: string;
+}
+
+/** Minimum games / minutes for a previous season to serve as a prior; below it the league prior is used. */
+export const PRIOR_MIN_GAMES = 10;
+export const PRIOR_MIN_MINUTES = 200;
+
+interface SeasonTotals {
+  games: number;
+  points: number;
+  minutes: number;
+}
+
+export interface NbaPlayerState {
+  season: number;
+  /** EW sums over games played: points (M1), minutes and the rate numerator/denominator (M2). */
+  ewPoints: number;
+  wPoints: number;
+  ewMinutes: number;
+  wMinutes: number;
+  ewRatePoints: number;
+  ewRateMinutes: number;
+  current: SeasonTotals;
+  previous: SeasonTotals;
+  /** Games played in the fold (any season). */
+  played: number;
+}
+
+export function emptyState(): NbaPlayerState {
+  return {
+    season: 0,
+    ewPoints: 0,
+    wPoints: 0,
+    ewMinutes: 0,
+    wMinutes: 0,
+    ewRatePoints: 0,
+    ewRateMinutes: 0,
+    current: { games: 0, points: 0, minutes: 0 },
+    previous: { games: 0, points: 0, minutes: 0 },
+    played: 0,
+  };
+}
+
+/** Weight multiplier per game; a half-life of 0 means no decay (a flat mean). */
+const decay = (halfLife: number) => (halfLife > 0 ? Math.pow(0.5, 1 / halfLife) : 1);
+
+/** Fold one game into the state. Only games played (minutes > 0) move the expectation; a DNP or absence is P(plays)'s business. */
+export function stepState(state: NbaPlayerState, game: NbaPlayerGame, points: number, params: NbaFitParams): NbaPlayerState {
+  const s = { ...state, current: { ...state.current }, previous: { ...state.previous } };
+  if (game.season !== s.season) {
+    if (s.season !== 0) {
+      s.previous = s.current;
+      s.current = { games: 0, points: 0, minutes: 0 };
+      const c = params.seasonCarry;
+      s.ewPoints *= c;
+      s.wPoints *= c;
+      s.ewMinutes *= c;
+      s.wMinutes *= c;
+      s.ewRatePoints *= c;
+      s.ewRateMinutes *= c;
+    }
+    s.season = game.season;
+  }
+  const min = game.stats.min ?? 0;
+  if (game.dnp || min <= 0) return s;
+  const dp = decay(params.points.halfLife);
+  const dm = decay(params.minutes.halfLife);
+  const dr = decay(params.rate.halfLife);
+  s.ewPoints = s.ewPoints * dp + points;
+  s.wPoints = s.wPoints * dp + 1;
+  s.ewMinutes = s.ewMinutes * dm + min;
+  s.wMinutes = s.wMinutes * dm + 1;
+  s.ewRatePoints = s.ewRatePoints * dr + points;
+  s.ewRateMinutes = s.ewRateMinutes * dr + min;
+  s.current.games += 1;
+  s.current.points += points;
+  s.current.minutes += min;
+  s.played += 1;
+  return s;
+}
+
+export interface NbaProjection {
+  /** E[points | plays] before context. */
+  base: number;
+  /** E[points | plays] with the context factors applied (= base without context). */
+  expected: number;
+  /** M2's parts (M1 reports the EW points as `minutes` = undefined). */
+  minutes?: number;
+  rate?: number;
+  /** The prior each part was shrunk toward: previous season or league. */
+  prior: "previous-season" | "league";
+  games: number;
+}
+
+function seasonPrior(prev: SeasonTotals, league: NbaLeaguePriors): { points: number; minutes: number; rate: number; from: "previous-season" | "league" } {
+  if (prev.games >= PRIOR_MIN_GAMES && prev.minutes >= PRIOR_MIN_MINUTES) {
+    return { points: prev.points / prev.games, minutes: prev.minutes / prev.games, rate: prev.points / prev.minutes, from: "previous-season" };
+  }
+  return { points: league.pointsPerGame, minutes: league.minutesPerGame, rate: league.pointsPerMinute, from: "league" };
+}
+
+export interface NbaContext {
+  home?: boolean;
+  /** The team played the day before. */
+  backToBack?: boolean;
+  /** Opponent's allowed points per game ÷ the league average (1 = average defense); from `foldTeamAllowed`. */
+  opponentAllowed?: number;
+}
+
+/** E[points | plays] from a folded state; undefined when there is nothing to project from (no game played, no prior). */
+export function projectFromState(state: NbaPlayerState, params: NbaFitParams, method: NbaFit["method"], ctx: NbaContext = {}): NbaProjection | undefined {
+  const prior = seasonPrior(state.previous, params.league);
+  const hasPrior = prior.from === "previous-season";
+  let base: number;
+  let minutes: number | undefined;
+  let rate: number | undefined;
+  if (method === "points") {
+    const k = params.points.shrinkGames;
+    if (state.wPoints + k <= 0) return undefined;
+    if (state.wPoints === 0 && !hasPrior) return undefined;
+    base = (state.ewPoints + k * prior.points) / (state.wPoints + k);
+  } else {
+    const km = params.minutes.shrinkGames;
+    const kr = params.rate.shrinkMinutes;
+    if (state.wMinutes + km <= 0 || state.ewRateMinutes + kr <= 0) return undefined;
+    if (state.wMinutes === 0 && !hasPrior) return undefined;
+    minutes = (state.ewMinutes + km * prior.minutes) / (state.wMinutes + km);
+    rate = (state.ewRatePoints + kr * prior.rate) / (state.ewRateMinutes + kr);
+    base = minutes * rate;
+  }
+  let expected = base;
+  const c = params.context;
+  if (c) {
+    if (ctx.home === true) expected *= c.home;
+    if (ctx.home === false) expected *= c.away;
+    if (ctx.backToBack) expected *= c.backToBack;
+    if (ctx.opponentAllowed !== undefined && ctx.opponentAllowed > 0) expected *= Math.pow(ctx.opponentAllowed, c.opponentExponent);
+  }
+  return { base, expected, minutes, rate, prior: prior.from, games: state.played };
+}
+
+/** Points of a box line under the ruleset (the Hawks score every position alike; `position` is any eligible token). */
+export function pointsOf(ruleset: Ruleset, position: string, game: NbaPlayerGame): number {
+  return scoreStatLine(ruleset, position, game.stats as StatLine).total;
+}
+
+/** Production entry: fold the whole history (oldest first) and project. */
+export function projectNba(input: { ruleset: Ruleset; position: string; history: readonly NbaPlayerGame[]; fit: NbaFit; context?: NbaContext }): NbaProjection | undefined {
+  let state = emptyState();
+  const sorted = [...input.history].sort((a, b) => a.gameDate.localeCompare(b.gameDate) || a.gameId.localeCompare(b.gameId));
+  for (const g of sorted) state = stepState(state, g, pointsOf(input.ruleset, input.position, g), input.fit.params);
+  return projectFromState(state, input.fit.params, input.fit.method, input.context);
+}
+
+/** A1: P(plays | game) for an untagged player from whether he played in each of the team's last games (newest last). */
+export function appearanceRate(played: readonly boolean[], params: NbaFitParams): number {
+  const a = params.appearance;
+  if (!a) return 1;
+  const recent = played.slice(-a.games);
+  const n = recent.length;
+  const hits = recent.filter(Boolean).length;
+  return (hits + a.shrinkGames * params.league.playRate) / (n + a.shrinkGames);
+}
+
+/**
+ * Team defense for the opponent factor: each team's EW points allowed per game (the points its opponents' players
+ * scored under the ruleset), relative to the league average at that time. Fold games oldest first; `allowedFactor`
+ * reads the current value.
+ */
+export interface TeamAllowedState {
+  /** team -> { ew sum, weight, games folded } */
+  teams: Map<NbaTeam, { ew: number; w: number; n: number }>;
+  halfLife: number;
+}
+
+export function emptyTeamAllowed(halfLife = 20): TeamAllowedState {
+  return { teams: new Map(), halfLife };
+}
+
+/** Fold one game day's totals: `allowedBy[team]` = points scored against that team on the day. */
+export function stepTeamAllowed(state: TeamAllowedState, allowedBy: ReadonlyMap<NbaTeam, number>): void {
+  const d = decay(state.halfLife);
+  for (const [team, pts] of allowedBy) {
+    const t = state.teams.get(team) ?? { ew: 0, w: 0, n: 0 };
+    t.ew = t.ew * d + pts;
+    t.w = t.w * d + 1;
+    t.n += 1;
+    state.teams.set(team, t);
+  }
+}
+
+/** Opponent's allowed points per game ÷ the mean over teams with the same evidence; 1 when unknown or before 5 games. */
+export function allowedFactor(state: TeamAllowedState, opponent: NbaTeam | undefined): number {
+  if (!opponent) return 1;
+  const t = state.teams.get(opponent);
+  if (!t || t.n < 5) return 1;
+  let sum = 0;
+  let teams = 0;
+  for (const x of state.teams.values()) {
+    if (x.n < 5 || x.w <= 0) continue;
+    sum += x.ew / x.w;
+    teams += 1;
+  }
+  const league = teams ? sum / teams : 0;
+  return league > 0 ? t.ew / t.w / league : 1;
+}
+
+/** The points scored against each team on one game day, from every player's box line that day. */
+export function allowedOnDay(games: readonly NbaPlayerGame[], points: (g: NbaPlayerGame) => number): Map<NbaTeam, number> {
+  const out = new Map<NbaTeam, number>();
+  for (const g of games) {
+    if (!g.opponent || g.dnp) continue;
+    out.set(g.opponent, (out.get(g.opponent) ?? 0) + points(g));
+  }
+  return out;
+}

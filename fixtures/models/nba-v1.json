@@ -1,0 +1,37 @@
+{
+  "version": "nba-daily-v1",
+  "fittedAt": "2026-10-21",
+  "method": "minutes-rate",
+  "params": {
+    "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+    },
+    "minutes": {
+      "halfLife": 3,
+      "shrinkGames": 0
+    },
+    "rate": {
+      "halfLife": 15,
+      "shrinkMinutes": 100
+    },
+    "seasonCarry": 0.25,
+    "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+    },
+    "context": {
+      "home": 1.0105,
+      "away": 0.9895,
+      "backToBack": 1.0168,
+      "opponentExponent": 0.9617
+    },
+    "appearance": {
+      "games": 3,
+      "shrinkGames": 1
+    }
+  },
+  "evidence": "docs/NBA-MODEL.md; docs/backtest/nba-v1.json"
+}

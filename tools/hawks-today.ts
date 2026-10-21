@@ -2,7 +2,7 @@
  * Dry-run the Hawks' daily lineup from local files and the free sources (nothing is posted anywhere).
  *
  *   pnpm hawks:today [--roster fixtures/hawks/fantrax/team-roster-2026-10-21.json | --page <fods lineup html>]
- *                    [--date YYYY-MM-DD] [--season 2027]
+ *                    [--date YYYY-MM-DD] [--season 2027] [--baseline]   (--baseline: the v0 availability baseline instead of the fit)
  *
  * Reads the roster from a saved Fantrax getTeamRosterInfo capture (the live platform; the fixture by default) or a
  * saved FODS Lineup page, matches the roster names to ESPN ids,
@@ -32,7 +32,8 @@ import {
   parseNbaSchedule,
   parseParquet,
 } from "@fa/ingest";
-import { type DailyPlayer, dailyExpectation, planDailyLineup } from "@fa/planner";
+import type { NbaFit } from "@fa/models";
+import { type DailyPlayer, dailyExpectation, nbaAppearances, nbaDayContexts, planDailyLineup } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
 
 function arg(name: string, fallback: string): string {
@@ -48,6 +49,7 @@ async function main(): Promise<void> {
   const season = Number(arg("season", "2027"));
   const date = arg("date", easternDay(new Date()));
   const ruleset = requireRuleset(JSON.parse(readFileSync(join(root, "leagues/hawks/ruleset.v1.json"), "utf8")));
+  const fit = process.argv.includes("--baseline") ? undefined : (JSON.parse(readFileSync(join(root, "fixtures/models/nba-v1.json"), "utf8")) as NbaFit);
   const aliases = JSON.parse(readFileSync(join(root, "leagues/hawks/name-aliases.json"), "utf8")).aliases as Record<string, string>;
   // One roster shape for both platforms: id, name, position string, ruleset slot, locked, on IL, and the platform's own
   // "has a game today" hint (Fantrax's opponent cell), used as a cross-check against the ESPN schedule.
@@ -67,7 +69,7 @@ async function main(): Promise<void> {
     shown = `Fantrax lineup period ${roster.period}, team ${roster.teamId}`;
     rows = roster.players.map((p) => ({ id: p.scorerId, name: p.name, position: p.position, slot: rules.players.find((x) => x.id === p.scorerId)?.currentSlot ?? "", locked: p.locked, onIl: p.status === "ir", minors: p.status === "minors", platformOpponent: p.opponent }));
   }
-  console.log(`Hawks lineup dry run for ${date} (${shown}; ${rows.length} players; ruleset ${ruleset.status})`);
+  console.log(`Hawks lineup dry run for ${date} (${shown}; ${rows.length} players; ruleset ${ruleset.status}; ${fit ? `projection ${fit.version}` : "availability baseline v0"})`);
 
   const text = async (key: keyof typeof SOURCES, name: string) =>
     (await fetchText(SOURCES[key].url({ season }), { cacheDir, cacheName: name, maxAgeMs: DAY })).text;
@@ -91,6 +93,7 @@ async function main(): Promise<void> {
   for (const list of history.values()) list.sort((a, b) => a.gameDate.localeCompare(b.gameDate));
 
   const matches = new Map(matchNbaNames(rows.map((p) => p.name), rosters, { aliases }).map((m) => [m.name, m]));
+  const contexts = fit ? nbaDayContexts(schedule, date, [...boxLast, ...boxThis], ruleset) : undefined;
   const players: DailyPlayer[] = [];
   const skipped: string[] = [];
   for (const p of rows) {
@@ -106,6 +109,9 @@ async function main(): Promise<void> {
       injury: m.athleteId ? injuries.byAthlete.get(m.athleteId) : undefined,
       onIl: p.onIl,
       depthRank: m.athleteId ? depth.byAthlete.get(m.athleteId)?.rank : undefined,
+      fit,
+      context: espn?.team ? contexts?.get(espn.team) : undefined,
+      appearances: fit && m.athleteId ? nbaAppearances(history.get(m.athleteId) ?? [], espn?.team, schedule, date) : undefined,
     });
     let note = m.via === "unique" ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
     if (m.via !== "unique") skipped.push(p.name);
