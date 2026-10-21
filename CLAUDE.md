@@ -78,6 +78,13 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   acquisition, award and calendar forms are forbidden by name; every other POST is simply not allowed until Kyle
   decides). `FodsBrowser` interface; `RecordedBrowser` for tests. Verified on Kyle's real page of Oct 20 2026
   (`fixtures/hawks/fods/`). `pnpm fods:fit-scoring` fits the points per stat from FODS game logs.
+- `packages/ingest/src/nba` — the NBA sources (`docs/NBA-DATA-SOURCES.md`): sportsdataverse's ESPN-derived releases
+  (schedule with Eastern game day and tip-off, injuries and depth charts as daily parquet snapshots, player box scores
+  in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, rosters), NBA
+  team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed).
+  `packages/planner/src/nba` — `dailyExpectation` (availability baseline v0, minutes until the scoring is fitted,
+  depth-rank prior without history) and `planDailyLineup` (exact slot search, locks and IR respected). `pnpm hawks:today`
+  dry-runs the day from a saved Lineup page and the live sources; nothing is posted.
 - `leagues/hawks/ruleset.v1.json` — the Hawks' rules from the CBA (page-cited) and the Lineup page; a `draft` with
   0-point scoring placeholders until the fit (provision `scoring-weights`). NBA data sources: `docs/NBA-DATA-SOURCES.md`.
 - `apps/pc-executor` — runs on Kyle's PC: Playwright with a persistent profile he signed in to once; `login`, `read --week N`,

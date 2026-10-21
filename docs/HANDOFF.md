@@ -4,6 +4,35 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2v, continued — Wednesday Oct 21, 2026 (morning) — NBA: data sources wired, daily-lineup kernel
+Same branch (`claude/nba-fods-connector`, PR #16 still open). Kyle: "ok keep building". Cloud only; no browser reads.
+- **`@fa/ingest` NBA** (`packages/ingest/src/nba`, 9 tests on the real files of Oct 20-21 in `fixtures/ingest/nba`):
+  sportsdataverse schedule (Eastern game day + tip-off instant; `gamesOn`), injuries and depth charts (parquet via
+  hyparquet + zstd; daily snapshots, `latest*`), player box scores (canonical keys `min pts reb oreb dreb ast stl blk
+  tov fgm fga fg3m fg3a ftm fta pf plus_minus`), rosters, team codes (ESPN ids/spellings → canonical), and
+  `matchNbaNames` with an `aliases` hook (`leagues/hawks/name-aliases.json`, empty). All five releases are reachable
+  from the cloud. 12 of 17 Hawks resolve to ESPN ids; Cameron Thomas and Cole Anthony are on no ESPN roster (unsigned)
+  and the G-League unit never will be. FODS's tonight-games `tipoff` was wrong for BOS@DET (00:00Z); the schedule
+  file is the tip-off source, FODS only the "my players" tie-breaker.
+- **`@fa/planner` NBA** (`packages/planner/src/nba`, 5 tests incl. a 200-run brute-force property): `dailyExpectation`
+  (availability baseline v0: game × availability factor {OUT/OFS 0, GTD 0.5, no status 1} × mean of last 15 games
+  scored under the ruleset; while the weights are 0 placeholders, minutes stand in; no history → depth-rank prior
+  {1: 28, 2: 16, 3: 6, else 2} minutes) and `planDailyLineup` (exact search over G2 F2 C1 FLX1, locked starters fixed,
+  locked bench and IR untouched, moves and expected gain). This is a baseline, not a model: the minutes × rates
+  model with its backtest is still owed (CLAUDE.md models rule).
+- **`pnpm hawks:today [--page <lineup html>] [--date]`** (`tools/hawks-today.ts`): the dry run on live sources. Oct 21
+  output: 11 games; bench Topic (no game), halve Grant Williams (GTD hamstring), start Peterson on the depth prior;
+  five moves from the Oct 20 page. Nothing is posted.
+- **Next (NBA), in order:**
+  1. Scoring fit after 2-3 game days (snippet + `pnpm fods:fit-scoring`), then Kyle accepts the ruleset.
+  2. The executor path: a `FodsBrowser` on the PC executor (persistent profile, `login` like Yahoo's) or a cloud
+     browser; the `daily-planner`-style Trigger.dev job for the Hawks (plan at ~noon ET, Approve alert, `setLineup`
+     on tap, confirm from the re-read, ledger rows with `period.date`); a `hawks` entry in `leagues/leagues.json`
+     once the seed handles NBA.
+  3. Sleeper `players/nba` from Trigger.dev (second injury source + ids); ESPN fantasy projections once Kyle has a
+     league id; then the minutes × rates model and its backtest on the box-score history.
+  4. My Team parser (cap sheet, billing flag).
+
 ## Session 2v — Tuesday Oct 20, 2026 (afternoon) — NBA: ruleset, FODS connector, data sources
 Branch `claude/nba-fods-connector`. Kyle: "i want to get to work on the nba side". Cloud session with his PC linked;
 reads from his signed-in Chrome were GET-only and nothing was saved on FODS.
