@@ -1,0 +1,72 @@
+/**
+ * sportsdataverse espn_nba_rosters/rosters_<season>.csv -> the ESPN player universe (id, name, team, position),
+ * and the name match from FODS's roster (names only, uuids of its own) to ESPN athlete ids.
+ * A name that matches zero or several ESPN players is reported, never guessed.
+ */
+import type { Row } from "../csv";
+import { ESPN_TEAM_IDS, type NbaTeam, normalizeNbaTeam } from "./teams";
+
+export interface NbaRosterPlayer {
+  athleteId: string;
+  name: string;
+  team?: NbaTeam;
+  /** G, F, C, PG, SG, SF, PF. */
+  position: string;
+  status: string;
+}
+
+export function parseNbaRosters(rows: Iterable<Row>): NbaRosterPlayer[] {
+  const out: NbaRosterPlayer[] = [];
+  for (const r of rows) {
+    if (!r.athlete_id) continue;
+    const teamId = Number(r.team_id);
+    out.push({
+      athleteId: r.athlete_id,
+      name: r.full_name ?? r.display_name ?? "",
+      team: ESPN_TEAM_IDS[teamId] ?? normalizeNbaTeam(r.team_abbreviation),
+      position: (r.position_abbreviation ?? "").toUpperCase(),
+      status: r.status_name ?? "",
+    });
+  }
+  return out;
+}
+
+/** Lower-case, accents and punctuation gone, suffixes dropped: "Bogdan Bogdanović" and "Gary Trent Jr." match FODS's spellings. */
+export function normalizeNbaName(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[.'’]/g, "")
+    .replace(/-/g, " ")
+    .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface NameMatch {
+  name: string;
+  athleteId?: string;
+  candidates: NbaRosterPlayer[];
+  /** "unique" when exactly one ESPN player carries the name; "none" / "ambiguous" otherwise. */
+  via: "unique" | "none" | "ambiguous";
+}
+
+/**
+ * Match FODS names (or any names) to ESPN ids by normalized full name. `aliases` maps a source spelling to ESPN's
+ * ("Cameron Thomas" -> "Cam Thomas"; leagues/hawks/name-aliases.json), applied before normalizing.
+ */
+export function matchNbaNames(names: readonly string[], roster: readonly NbaRosterPlayer[], opts: { aliases?: Record<string, string> } = {}): NameMatch[] {
+  const index = new Map<string, NbaRosterPlayer[]>();
+  for (const p of roster) {
+    const k = normalizeNbaName(p.name);
+    const list = index.get(k);
+    if (list) list.push(p);
+    else index.set(k, [p]);
+  }
+  return names.map((name) => {
+    const candidates = index.get(normalizeNbaName(opts.aliases?.[name] ?? name)) ?? [];
+    if (candidates.length === 1) return { name, athleteId: candidates[0]!.athleteId, candidates, via: "unique" };
+    return { name, candidates, via: candidates.length ? "ambiguous" : "none" };
+  });
+}

@@ -7,9 +7,12 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@fa/connector-fods": "workspace:*",
     "@fa/core": "workspace:*",
     "@fa/db": "workspace:*",
     "@fa/players": "workspace:*",
-    "csv-parse": "7.0.3"
+    "csv-parse": "7.0.3",
+    "hyparquet": "1.14.0",
+    "hyparquet-compressors": "1.1.1"
   }
 }

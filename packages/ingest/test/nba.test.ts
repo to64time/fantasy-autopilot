@@ -1,0 +1,128 @@
+/**
+ * The NBA readers on sportsdataverse's real files of Oct 20-21 2026 (fixtures/ingest/nba), and the name match
+ * from the Hawks' real FODS roster (fixtures/hawks/fods) to ESPN ids.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parseLineupPage } from "@fa/connector-fods";
+import {
+  easternDay,
+  gamesOn,
+  latestNbaDepth,
+  latestNbaInjuries,
+  matchNbaNames,
+  normalizeNbaName,
+  normalizeNbaTeam,
+  parseCsv,
+  parseNbaDepthCharts,
+  parseNbaInjuries,
+  parseNbaPlayerBox,
+  parseNbaRosters,
+  parseNbaSchedule,
+  parseParquet,
+  SOURCES,
+} from "../src/index";
+
+const fx = (name: string) => readFileSync(new URL(`../../../fixtures/ingest/nba/${name}`, import.meta.url), "utf8");
+const fxBytes = (name: string) => new Uint8Array(readFileSync(new URL(`../../../fixtures/ingest/nba/${name}`, import.meta.url)));
+
+describe("team codes", () => {
+  it("folds every source's spelling to the canonical code", () => {
+    expect(normalizeNbaTeam("GS")).toBe("GSW");
+    expect(normalizeNbaTeam("UTAH")).toBe("UTA");
+    expect(normalizeNbaTeam("WSH")).toBe("WAS");
+    expect(normalizeNbaTeam("NY")).toBe("NYK");
+    expect(normalizeNbaTeam("SA")).toBe("SAS");
+    expect(normalizeNbaTeam("NO")).toBe("NOP");
+    expect(normalizeNbaTeam("sas")).toBe("SAS");
+    expect(normalizeNbaTeam("TBD")).toBeUndefined();
+  });
+});
+
+describe("schedule", () => {
+  const games = parseNbaSchedule(parseCsv(fx("schedule-2027-oct20-nov02.csv")));
+  it("reads the opening fortnight with Eastern days and tip-off instants, skipping TBD rows", () => {
+    expect(games.length).toBe(107);
+    expect(games.every((g) => g.seasonType === 2)).toBe(true);
+    const opener = games.find((g) => g.gameDate === "2026-10-20" && g.home === "NYK");
+    // The file was refreshed the morning after opening night, so the opener is already final.
+    expect(opener).toMatchObject({ away: "PHI", completed: true, homeScore: 100, awayScore: 106 });
+    expect(games.filter((g) => g.gameDate === "2026-10-20").map((g) => `${g.away}@${g.home}`)).toEqual(["BOS@DET", "PHI@NYK", "OKC@SAS"]);
+    expect(opener!.tipoff.toISOString()).toBe("2026-10-20T23:00:00.000Z"); // 7 PM EDT
+    expect(games.some((g) => g.home === "GSW" || g.away === "GSW")).toBe(true);
+  });
+  it("lists who plays on a day", () => {
+    const day = gamesOn(games, "2026-10-21");
+    expect(day.games.length).toBeGreaterThan(5);
+    expect(day.teams.get("LAL")).toBeInstanceOf(Date);
+    expect(day.teams.has("NYK")).toBe(false);
+    expect(easternDay(new Date("2026-10-21T01:30:00Z"))).toBe("2026-10-20"); // 9:30 PM EDT the night before
+  });
+});
+
+describe("player box scores", () => {
+  const lines = parseNbaPlayerBox(parseCsv(fx("player-box-2027-2026-10-20.csv")));
+  it("reads opening night with canonical stat keys", () => {
+    expect(lines.length).toBeGreaterThan(50);
+    const pg = lines.find((l) => l.name === "Paul George");
+    expect(pg).toMatchObject({ team: "BOS", opponent: "DET", home: false, starter: true, dnp: false, gameDate: "2026-10-20" });
+    expect(pg!.stats).toMatchObject({ min: 31, pts: 38, reb: 5, ast: 3, stl: 5, blk: 0, tov: 3, fgm: 12, fga: 21, fg3m: 7, fg3a: 12, ftm: 7, fta: 8, plus_minus: 9 });
+    const dnp = lines.filter((l) => l.dnp);
+    expect(dnp.every((l) => l.reason && l.stats.min === 0)).toBe(true);
+  });
+});
+
+describe("injuries and depth charts (parquet)", () => {
+  it("reads the daily injury snapshots and picks the newest", async () => {
+    const rows = parseNbaInjuries(await parseParquet(fxBytes("injuries-2027-2026-10-20.parquet")));
+    expect(rows.length).toBe(3631);
+    const latest = latestNbaInjuries(rows);
+    expect(latest.asOf).toBe("2026-10-20");
+    expect(latest.byAthlete.size).toBeGreaterThan(40);
+    const kon = latest.byAthlete.get("5061575");
+    expect(kon).toMatchObject({ name: "Kon Knueppel", team: "CHA", status: "Day-To-Day", fantasyStatus: "GTD", returnDate: "2026-10-21", injury: "Left Hamstring" });
+    expect(new Set(rows.map((r) => r.fantasyStatus))).toEqual(new Set(["OUT", "GTD", "OFS", "unknown"])); // a few rows carry no fantasy status
+  });
+  it("reads the depth charts and each player's best rank", async () => {
+    const rows = parseNbaDepthCharts(await parseParquet(fxBytes("depthcharts-2027-2026-10-20.parquet")));
+    expect(rows.length).toBe(41990);
+    const latest = latestNbaDepth(rows);
+    expect(latest.asOf).toBe("2026-10-20");
+    const hawks = [...latest.byAthlete.values()].filter((d) => d.team === "ATL");
+    expect(hawks.length).toBeGreaterThan(10);
+    expect(hawks.filter((d) => d.rank === 1).length).toBe(5);
+  });
+});
+
+describe("rosters and the FODS name match", () => {
+  const roster = parseNbaRosters(parseCsv(fx("rosters-2027-sample.csv")));
+  it("reads ESPN's player universe", () => {
+    expect(roster.length).toBe(193);
+    expect(roster.find((p) => p.name === "Dyson Daniels")).toMatchObject({ athleteId: "4869342", team: "ATL", position: "G", status: "Active" });
+    expect(normalizeNbaName("Bogdan Bogdanović")).toBe("bogdan bogdanovic");
+    expect(normalizeNbaName("Gary Trent Jr.")).toBe("gary trent");
+  });
+  it("matches the Hawks' FODS roster names to ESPN ids where the sample covers them", () => {
+    const html = readFileSync(new URL("../../../fixtures/hawks/fods/lineup-2026-10-20.html", import.meta.url), "utf8");
+    const names = parseLineupPage(html).roster.map((p) => p.name);
+    const matches = matchNbaNames(names, roster);
+    const unique = matches.filter((m) => m.via === "unique");
+    expect(unique.length).toBeGreaterThanOrEqual(3); // the sample holds 11 teams; the full file covers the league
+    expect(matches.find((m) => m.name === "Nikola Topic")).toMatchObject({ via: "unique" }); // OKC, spelled Topić by ESPN
+    expect(matches.every((m) => m.via !== "ambiguous")).toBe(true);
+    expect(matches.find((m) => m.name === "Cameron Thomas")!.via).toBe("none"); // unsigned on Oct 21: on no ESPN roster
+    const aliases = JSON.parse(readFileSync(new URL("../../../leagues/hawks/name-aliases.json", import.meta.url), "utf8")).aliases as Record<string, string>;
+    expect(aliases).toEqual({});
+    const withAlias = matchNbaNames(["D. Daniels (FODS spelling)"], roster, { aliases: { "D. Daniels (FODS spelling)": "Dyson Daniels" } });
+    expect(withAlias[0]).toMatchObject({ via: "unique", athleteId: "4869342" });
+  });
+});
+
+describe("sources", () => {
+  it("names the NBA sources with their terms and season-keyed urls", () => {
+    expect(SOURCES.sdvNbaSchedule.url({ season: 2027 })).toMatch(/nba_schedule_2027\.csv$/);
+    expect(SOURCES.sdvNbaInjuries.url({ season: 2027 })).toMatch(/injuries_2027\.parquet$/);
+    expect(SOURCES.sdvNbaPlayerBox.terms).toMatch(/CC-BY-4\.0/);
+    expect(SOURCES.sleeperNbaPlayers.url({ season: 2027 })).toBe("https://api.sleeper.app/v1/players/nba");
+  });
+});

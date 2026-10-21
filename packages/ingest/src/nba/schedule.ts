@@ -1,0 +1,72 @@
+/**
+ * sportsdataverse espn_nba_schedules/nba_schedule_<season>.csv -> one row per game with its tip-off instant.
+ * `game_date` is the Eastern calendar day (the NBA's and FODS's day), `date` the UTC instant.
+ */
+import { type Row, num } from "../csv";
+import { ESPN_TEAM_IDS, type NbaTeam, normalizeNbaTeam } from "./teams";
+
+export interface NbaGame {
+  /** ESPN event id. */
+  id: string;
+  season: number;
+  /** 1 preseason, 2 regular season, 3 postseason. */
+  seasonType: number;
+  /** Eastern calendar day, YYYY-MM-DD. */
+  gameDate: string;
+  tipoff: Date;
+  home: NbaTeam;
+  away: NbaTeam;
+  completed: boolean;
+  homeScore?: number;
+  awayScore?: number;
+}
+
+function teamOf(r: Row, side: "home" | "away"): NbaTeam | undefined {
+  const id = num(r, `${side}_id`);
+  return (id !== undefined && ESPN_TEAM_IDS[id]) || normalizeNbaTeam(r[`${side}_abbreviation`]);
+}
+
+export function parseNbaSchedule(rows: Iterable<Row>): NbaGame[] {
+  const out: NbaGame[] = [];
+  for (const r of rows) {
+    const id = r.id ?? r.game_id;
+    const home = teamOf(r, "home");
+    const away = teamOf(r, "away");
+    const when = r.date ?? r.start_date;
+    if (!id || !home || !away || !when) continue; // TBD placeholders (playoffs) have no teams
+    const tipoff = new Date(when);
+    if (Number.isNaN(tipoff.getTime())) continue;
+    const gameDate = r.game_date && /^\d{4}-\d{2}-\d{2}/.test(r.game_date) ? r.game_date.slice(0, 10) : easternDay(tipoff);
+    const completed = (r.status_type_completed ?? "").toLowerCase() === "true";
+    out.push({
+      id,
+      season: num(r, "season") ?? Number(gameDate.slice(0, 4)) + (Number(gameDate.slice(5, 7)) >= 7 ? 1 : 0),
+      seasonType: num(r, "season_type") ?? 2,
+      gameDate,
+      tipoff,
+      home,
+      away,
+      completed,
+      homeScore: completed ? num(r, "home_score") : undefined,
+      awayScore: completed ? num(r, "away_score") : undefined,
+    });
+  }
+  out.sort((a, b) => a.tipoff.getTime() - b.tipoff.getTime() || a.id.localeCompare(b.id));
+  return out;
+}
+
+/** The Eastern calendar day of an instant (the NBA schedules by it). */
+export function easternDay(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+/** The games on one Eastern day; `teams` is each team's tip-off that day (a doubleheader is impossible in the NBA). */
+export function gamesOn(games: readonly NbaGame[], gameDate: string, opts: { regularSeasonOnly?: boolean } = {}): { games: NbaGame[]; teams: Map<NbaTeam, Date> } {
+  const day = games.filter((g) => g.gameDate === gameDate && (!opts.regularSeasonOnly || g.seasonType === 2));
+  const teams = new Map<NbaTeam, Date>();
+  for (const g of day) {
+    teams.set(g.home, g.tipoff);
+    teams.set(g.away, g.tipoff);
+  }
+  return { games: day, teams };
+}

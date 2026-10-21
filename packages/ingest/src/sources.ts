@@ -14,6 +14,9 @@ export interface SourceSpec {
 }
 
 const H = 3_600_000;
+/** sportsdataverse's NBA releases (ESPN-derived, CC BY 4.0): docs/NBA-DATA-SOURCES.md. Season key = end year (2027 = 2026-27). */
+const SDV = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download";
+const SDV_TERMS = "CC-BY-4.0 (sportsdataverse-data; upstream ESPN, consumed only through these releases)";
 const NFLVERSE = "https://github.com/nflverse/nflverse-data/releases/download";
 const DP = "https://raw.githubusercontent.com/dynastyprocess/data/master/files";
 
@@ -84,6 +87,36 @@ const SOURCES_DEF = {
     id: "odds-api", kind: "lines",
     url: () => "https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds?regions=us&markets=spreads,totals&oddsFormat=american",
     terms: "The Odds API free key: 500 credits/month; storing and modeling allowed", maxAgeMs: 48 * H, cadence: "Tue, Fri, Sun",
+  },
+  // --- NBA (the Hawks on FODS). Kyle, Oct 20 2026: sportsdataverse + Sleeper players/nba + ESPN fantasy projections.
+  sdvNbaSchedule: {
+    id: "sportsdataverse", kind: "nba-schedule", url: ({ season }) => `${SDV}/espn_nba_schedules/nba_schedule_${season}.csv`,
+    terms: SDV_TERMS, maxAgeMs: 36 * H, cadence: "daily after 07:00 UTC (11:30 UTC seen)",
+  },
+  sdvNbaInjuries: {
+    id: "sportsdataverse", kind: "nba-injuries", url: ({ season }) => `${SDV}/espn_nba_injuries/injuries_${season}.parquet`,
+    terms: SDV_TERMS, maxAgeMs: 36 * H, cadence: "daily snapshot (parquet only; timestamp.json beside it)",
+  },
+  sdvNbaDepthCharts: {
+    id: "sportsdataverse", kind: "nba-depth-charts", url: ({ season }) => `${SDV}/espn_nba_depthcharts/depthcharts_${season}.parquet`,
+    terms: SDV_TERMS, maxAgeMs: 3 * 24 * H, cadence: "daily snapshot (parquet only)",
+  },
+  sdvNbaPlayerBox: {
+    id: "sportsdataverse", kind: "nba-player-box", url: ({ season }) => `${SDV}/espn_nba_player_boxscores/player_box_${season}.csv`,
+    terms: SDV_TERMS, maxAgeMs: 7 * 24 * H, cadence: "daily after 07:00 UTC; seasons 2003-present",
+  },
+  sdvNbaRosters: {
+    id: "sportsdataverse", kind: "nba-rosters", url: ({ season }) => `${SDV}/espn_nba_rosters/rosters_${season}.csv`,
+    terms: SDV_TERMS, maxAgeMs: 7 * 24 * H, cadence: "daily",
+  },
+  sleeperNbaPlayers: {
+    id: "sleeper", kind: "nba-players", url: () => "https://api.sleeper.app/v1/players/nba",
+    terms: "Sleeper API docs: free for non-commercial use; players endpoint at most once a day; ~5 MB", maxAgeMs: 36 * H, cadence: "once a day",
+  },
+  espnNbaProjections: {
+    id: "espn", kind: "nba-projections",
+    url: ({ season }) => `https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/${season}/segments/0/leaguedefaults/3?view=kona_player_info`,
+    terms: "ESPN public fantasy API, undocumented; Disney terms bar automated access; Kyle accepted that (Oct 20 2026) for his personal use; needs an ESPN league id for the league-scoped form", maxAgeMs: 36 * H, cadence: "daily",
   },
 } satisfies Record<string, SourceSpec>;
 
