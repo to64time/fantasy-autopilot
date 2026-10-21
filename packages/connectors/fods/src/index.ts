@@ -4,6 +4,7 @@
  * Writes: the daily lineup, through the one allowed path, confirmed only from a re-read.
  */
 export * from "./browser";
+export * from "./cookie-browser";
 export * from "./lineup-page";
 export * from "./roster";
 export * from "./lineup";
