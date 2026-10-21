@@ -213,7 +213,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).
 
 ## Commands
-- `pnpm install` · `pnpm typecheck` · `pnpm test` · `pnpm check` (both) · `pnpm yahoo:rehearse` (PC executor against a local stand-in)
+- `pnpm install` · `pnpm typecheck` (the root project, then `apps/web` under its own Next config) · `pnpm test` · `pnpm check` (both) ·
+  `pnpm yahoo:rehearse` (PC executor against a local stand-in) · `pnpm hawks:crosswalk [--write]` (rebuild
+  `leagues/hawks/espn-ids.json` from a roster capture: unique name matches only, conflicts reported, never guessed)
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration.
 - Rebuild the golden fixture: download nflverse `stats_player_week_2026.csv`, `stats_team_week_2026.csv`, `games.csv`

@@ -59,6 +59,9 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
   they miss (the plan text gets a STALE SOURCES line; `hawks-daily` raises a non-blocking `stale-sources` exception at
   2+ missing days). `gradeHawksDays(db, deps)` is the injectable grading pass (`runHawksGrade` wraps it) with an
   in-memory test: grades yesterday, waits for a team's missing rows, never writes a day twice.
+- `pnpm hawks:crosswalk [--roster <capture>] [--write]` rebuilds `espn-ids.json` after roster changes (`mergeCrosswalk`
+  tested). `pnpm typecheck` now also runs the web app's own `tsc` (the root tsconfig cannot include Next's JSX
+  config), so a missing page file fails the check; `apps/web/tsconfig.tsbuildinfo` is untracked.
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. Watch the first real alerts for the known limit: an untagged player back from a long absence starts at P(plays)
