@@ -248,3 +248,36 @@ draws give P(win), the expected totals and their p10/p90. The spread is the play
 over his games played (`nbaPointsSd`, half-life 15), scaled to the projection; 0.45 × projection when he has under 3
 games. Not validated against outcomes yet: the graded days will show whether the p10-p90 band covers the Hawks' actual
 totals about 80% of the time, and that check belongs in the first review after go-live.
+
+## Round 3 — validating the decision layers, pre-registered (Oct 21, 2026, before the run)
+Two layers shipped above on assumptions that the box-score history can check. Same data and split as rounds 1-2; the
+projection is the live fit (M3 + A1 for the day, no day context where production uses none). `pnpm backtest:nba:layers`.
+
+**Study A — the matchup band and P(win).** On every other game day D of the test season, 100 pairs of synthetic
+13-man rosters (drawn as in the lineup study) play a two-day matchup (D, D+1) as production would compute it on D:
+both lineups set on D's expectation for both days (today's values held), each starter's P(plays) = A1, spread = his
+own EW sd of points scaled to the projection (`nbaPointsSd`, 0.45 × projection under 3 games), 2,000 draws. Realized:
+the same lineups' actual points over the two days (0 for a starter who did not play).
+- Metrics: Brier of P(win) and its calibration by decile; coverage of the p10-p90 band for my total (target 0.80);
+  mean absolute error of the expected total.
+- Variants of the spread: **S1** the live rule; **S2** live × 1.25; **S3** live × 1.5; **S4** a flat 0.45 × projection
+  for everyone; **S5** S1 plus a shared team-level shock (every starter's draw shifts by one common Normal with sd 10%
+  of the lineup's expectation: players on one fantasy roster are not independent when a game is a blowout or the
+  schedule is thin).
+- Hypotheses: N11 — S1's band is too narrow (coverage under 0.75): the sum of independent player draws understates
+  the two-day total's spread, mostly because P(plays) and the number of games are the big uncertainties. N12 — P(win)
+  is well calibrated in the middle deciles and overconfident at the ends (Brier near 0.20). N13 — S5 beats S1 on
+  coverage without hurting the Brier; S3 reaches 0.80 coverage but by inflating every player alike.
+- Promotion: the variant with coverage closest to 0.80 among those within 0.005 of the best Brier replaces the live
+  spread rule (`DEFAULT_SD_RATIO` / the scaling, and the shock if S5), as parameters in the fit's `matchup` block.
+
+**Study B — P(plays) for the rest of the season.** The rest-of-season value holds the 3-game appearance rate for the
+whole season. For every pool sample on D in the test season, the realized played share over his team's next 20 games
+(from the box scores: absent = did not play) is the target. Candidates: **P1** the live A1 rate (3 games, 1 pseudo);
+**P2** the 10-game share (1 pseudo); **P3** the 20-game share (1 pseudo); **P4** the league rate 0.64 for everyone;
+**P5** half P1 + half P3. Metric: mean squared error against the realized share, overall and for players with an A1
+rate above 0.8 (the ones a roster relies on).
+- Hypotheses: N14 — P1 is too reactive for a 20-game horizon: P3 or P5 beats it on MSE. N15 — for players above 0.8,
+  every rule lands within 0.01 MSE of each other: the question only matters for the bench.
+- Promotion: the best candidate on overall MSE becomes the rest-of-season P(plays) for untagged players (`ros.ts`),
+  with the daily lineup's P(plays) unchanged (A1 won its own study for tonight).
