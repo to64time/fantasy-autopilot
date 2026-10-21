@@ -1,5 +1,9 @@
 # The FODS connector — `packages/connectors/fods`
 
+> **Oct 21 2026: FODS is not live yet.** The league scores and locks lineups on Fantrax this season (Kyle); the
+> Fantrax connector (`docs/fantrax-survey.md`, `packages/connectors/fantrax`) is the one in use. This connector is
+> kept, tested and ready for the day the league moves.
+
 The Hawks' league runs on Front Office Dynasty Sports (FODS), a site built by someone else, with no API, behind
 Kyle's login. The connector reads and writes it the way the Yahoo one does: a `FodsBrowser` (Playwright on
 Kyle's PC, Claude in Chrome, a cloud browser, or `RecordedBrowser` in tests) that carries his session cookie,

@@ -4,7 +4,37 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 2v, continued — Wednesday Oct 21, 2026 (morning) — NBA: data sources wired, daily-lineup kernel
+## Session 2v, continued — Wednesday Oct 21, 2026 (7:30-8:30 AM) — the pivot to Fantrax; the CBA saved
+Same branch (`claude/nba-fods-connector`, PR #16 open). Kyle (7:30 AM): "you set the lineup daily on fantrax for now",
+then: **Fantrax is live, FODS is not yet; build Fantrax automation; same terms decision as Yahoo.** He also shared the
+CBA from Drive: "save this and learn it inside and out".
+- **The CBA**: the Oct 9 2026 edition (newer than the July copy in his Downloads) is in `leagues/hawks/cba/` (PDF +
+  text) and read end to end in `docs/CBA-DIGEST.md` (salary bands table included; what changed from July listed).
+- **Fantrax survey** (`docs/fantrax-survey.md`), from his signed-in Chrome, read-only except one lineup change *he*
+  made while a page hook recorded it: the JSON API (`/fxpa/req`, `getTeamRosterInfo`, `getLeagueRulesOld`...), the
+  roster table's ids (positions 300-307, statuses 1/2/3/9), his team id `ey8ec4urmo1jpsti`, the lineup period (daily;
+  Oct 21 = 2), and the write: `confirmOrExecuteTeamRosterChanges` preview (`confirm: true`) then execute, `fieldMap`
+  of every player `{ posId, stId }`, `adminMode: false`, `applyToFuturePeriods: true`.
+- **Scoring is no longer a fit**: Fantrax's rules page gives the live values (PTS 1, AST 1, DREB 1, OREB 1.5, STL 1.5,
+  BLK 1.5, 3PTM 0.5, FTM 0.5, FG miss −0.75, FT miss −0.5, TO −1). Lock: 0:01 before each game. Both encoded in the
+  ruleset (platform `fantrax`; still a `draft` until Kyle accepts). Golden: Paul George's opening night = 50.25.
+- **`@fa/connector-fantrax`** (12 tests on the real capture): client with a method allow list, cookie transport,
+  roster reader, `setLineup` with preview/execute/re-read. `pnpm hawks:today` now plans from Fantrax's roster by
+  default. DB platform enum gains `fantrax` (migration `0002`, not yet applied to Supabase).
+- Kyle's answers (7:30 AM, before the pivot, still standing): executor **cloud first**; alerts **9 AM and 3 PM
+  Pacific**; GTD at **half** value.
+- **Next (NBA), in order:**
+  1. Kyle: accept the ruleset (`status: accepted`), confirm the lock heuristic on tonight's game day (a locked row's
+     shape), and put `FANTRAX_COOKIE` into Trigger.dev (how: `docs/SETUP.md` §Fantrax, to write).
+  2. The cloud jobs: `hawks-daily` (9 AM / 3 PM PT: live roster via the cookie, plan, ledger `set_lineup` intent with
+     `period.date`, Approve alert) and `hawks-execute` (runs `submitted` rows through `setLineup`, confirms from the
+     re-read); `hawks` in `leagues/leagues.json` and the seed (sport nba, platform fantrax, team `ey8ec4urmo1jpsti`);
+     `pnpm db:seed` on Supabase applies migration 0002.
+  3. Sleeper `players/nba` from Trigger.dev; ESPN fantasy projections once Kyle has a league id; the minutes × rates
+     model with its backtest.
+  4. FODS: nothing until the league moves.
+
+## Session 2v, continued — Wednesday Oct 21, 2026 (early morning) — NBA: data sources wired, daily-lineup kernel
 Same branch (`claude/nba-fods-connector`, PR #16 still open). Kyle: "ok keep building". Cloud only; no browser reads.
 - **`@fa/ingest` NBA** (`packages/ingest/src/nba`, 9 tests on the real files of Oct 20-21 in `fixtures/ingest/nba`):
   sportsdataverse schedule (Eastern game day + tip-off instant; `gamesOn`), injuries and depth charts (parquet via

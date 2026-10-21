@@ -1,0 +1,170 @@
+/**
+ * Read part: `getTeamRosterInfo` -> the Hawks' roster as Fantrax holds it for the displayed lineup period.
+ * Verified on Kyle's real capture of Oct 21 2026 (fixtures/hawks/fantrax/team-roster-2026-10-21.json).
+ *
+ * Fantrax ids: positions 300 PG, 301 SG, 302 G, 303 SF, 304 PF, 305 C, 306 F, 307 Flex; statuses 1 Active, 2 Reserve,
+ * 3 Injured Reserve, 9 Minors. A row's `posId` is the slot a starter fills (or the position a bench player is listed
+ * at), `statusId` which unit he is in, `eligiblePosIds` / `eligibleStatusIds` what Fantrax would accept.
+ */
+import type { SlotAssignment } from "@fa/rules";
+import type { FantraxClient } from "./api";
+
+export const POSITION_IDS: Record<string, string> = { "300": "PG", "301": "SG", "302": "G", "303": "SF", "304": "PF", "305": "C", "306": "F", "307": "FLX" };
+export const POSITION_CODES: Record<string, string> = Object.fromEntries(Object.entries(POSITION_IDS).map(([id, code]) => [code, id]));
+export const STATUS_IDS = { ACTIVE: "1", RESERVE: "2", IR: "3", MINORS: "9" } as const;
+export type FantraxStatus = "active" | "reserve" | "ir" | "minors";
+const STATUS_NAMES: Record<string, FantraxStatus> = { "1": "active", "2": "reserve", "3": "ir", "9": "minors" };
+
+export interface FantraxPlayer {
+  /** Fantrax scorer id ("03e6u"). */
+  scorerId: string;
+  name: string;
+  /** NBA team code as Fantrax shows it ("HOU", "NO", "GS"), or undefined for a free agent ("(N/A)"). */
+  nbaTeam?: string;
+  /** Fantrax's position string, e.g. "G,F". */
+  position: string;
+  /** Position tokens, e.g. ["G", "F"]. */
+  positions: string[];
+  status: FantraxStatus;
+  statusId: string;
+  /** The slot code for a starter (G, F, C, FLX); for others the position Fantrax lists him at. */
+  posId: string;
+  posCode: string;
+  eligiblePosIds: string[];
+  eligibleStatusIds: string[];
+  /** Today's opponent cell, e.g. "@WAS<br/>Wed 4:00PM"; empty when no game. */
+  opponent: string;
+  eventId?: string;
+  /** True when Fantrax lists him as minors-eligible. */
+  minorsEligible: boolean;
+  /**
+   * Heuristic, unverified until a game day: a row without `actions` (the swap control) is taken as locked. Before any
+   * game on Oct 21 every row carried `[{ typeId: "4" }]`. Fantrax's preview call is the real check: a locked move
+   * comes back as an error and nothing is executed.
+   */
+  locked: boolean;
+}
+
+export interface FantraxRoster {
+  teamId: string;
+  /** The displayed lineup period (daily; Oct 21 2026 = 2). */
+  period: number;
+  /** Period start, ms since epoch, as Fantrax reports it. */
+  periodStartMs?: number;
+  periodEndMs?: number;
+  players: FantraxPlayer[];
+  /** Active 6/6, Reserve 7/9 ... from the table's statusTotals. */
+  statusTotals: Array<{ id: string; name: string; total: number; max: number | "Unlimited" }>;
+  /** Fantrax's lineup-change system ("EASY_CLICK") and whether a confirm window is shown. */
+  lineupChangeSystem?: string;
+  applyToFuturePeriods?: boolean;
+  /** The opponent team ids for the period. */
+  opponentTeamIds: string[];
+}
+
+export class RosterParseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RosterParseError";
+  }
+}
+
+type Raw = Record<string, unknown>;
+const str = (o: Raw | undefined, k: string): string => (typeof o?.[k] === "string" ? (o[k] as string) : "");
+const arr = (o: Raw | undefined, k: string): string[] => (Array.isArray(o?.[k]) ? (o![k] as unknown[]).map(String) : []);
+
+export function positionTokens(position: string): string[] {
+  return position
+    .toUpperCase()
+    .split(/[,/\-\s]+/)
+    .filter(Boolean);
+}
+
+/** The data of a getTeamRosterInfo response -> roster. */
+export function parseRosterInfo(data: unknown): FantraxRoster {
+  const d = data as Raw;
+  const tables = d.tables as Raw[] | undefined;
+  const table = tables?.[0];
+  if (!table || !Array.isArray(table.rows)) throw new RosterParseError("no roster table in getTeamRosterInfo");
+  const sel = (d.displayedSelections ?? {}) as Raw;
+  const misc = (d.miscData ?? {}) as Raw;
+  const teamId = str(sel, "displayedFantasyTeamId") || (Array.isArray(d.myTeamIds) ? String((d.myTeamIds as unknown[])[0] ?? "") : "");
+  if (!teamId) throw new RosterParseError("no team id in getTeamRosterInfo");
+  const period = Number(sel.displayedPeriod);
+  if (!Number.isInteger(period)) throw new RosterParseError("no displayedPeriod in getTeamRosterInfo");
+  const players: FantraxPlayer[] = [];
+  for (const row of table.rows as Raw[]) {
+    const scorer = row.scorer as Raw | undefined;
+    if (!scorer) continue; // empty-slot rows ("Reserve spot(s) available")
+    const statusId = str(row, "statusId");
+    const status = STATUS_NAMES[statusId];
+    if (!status) throw new RosterParseError(`unknown statusId "${statusId}" for ${str(scorer, "name")}`);
+    const posId = str(row, "posId");
+    const cells = (row.cells as Raw[] | undefined) ?? [];
+    const oppCell = cells[1];
+    const team = str(scorer, "teamShortName");
+    players.push({
+      scorerId: str(scorer, "scorerId"),
+      name: str(scorer, "name"),
+      nbaTeam: team && team !== "(N/A)" ? team : undefined,
+      position: str(scorer, "posShortNames"),
+      positions: positionTokens(str(scorer, "posShortNames")),
+      status,
+      statusId,
+      posId,
+      posCode: POSITION_IDS[posId] ?? posId,
+      eligiblePosIds: arr(row, "eligiblePosIds"),
+      eligibleStatusIds: arr(row, "eligibleStatusIds"),
+      opponent: str(oppCell, "content"),
+      eventId: str(oppCell, "eventId") || undefined,
+      minorsEligible: scorer.minorsEligible === true,
+      locked: !Array.isArray(row.actions) || (row.actions as unknown[]).length === 0,
+    });
+  }
+  const totals = (Array.isArray(misc.statusTotals) ? (misc.statusTotals as Raw[]) : (table.statusTotals as Raw[] | undefined) ?? []).map((t) => ({
+    id: str(t, "id"),
+    name: str(t, "name"),
+    total: Number(t.total ?? 0),
+    max: t.max === "Unlimited" ? ("Unlimited" as const) : Number(t.max ?? 0),
+  }));
+  return {
+    teamId,
+    period,
+    periodStartMs: typeof sel.displayedStartDate === "number" ? sel.displayedStartDate : undefined,
+    periodEndMs: typeof sel.displayedEndDate === "number" ? sel.displayedEndDate : undefined,
+    players,
+    statusTotals: totals,
+    lineupChangeSystem: str(sel, "lineupChangeSystem") || undefined,
+    applyToFuturePeriods: typeof misc.applyToFuturePeriods === "boolean" ? misc.applyToFuturePeriods : undefined,
+    opponentTeamIds: Array.isArray(d.periodOppnentTeamIds) ? (d.periodOppnentTeamIds as unknown[]).map(String) : [],
+  };
+}
+
+/** Ruleset slot of a player as Fantrax holds him: starters by posId, reserve "BN", IR "IR"; minors have none. */
+export function rulesSlot(p: FantraxPlayer): string | undefined {
+  if (p.status === "active") return POSITION_IDS[p.posId] ?? p.posId;
+  if (p.status === "reserve") return "BN";
+  if (p.status === "ir") return "IR";
+  return undefined;
+}
+
+/** The main roster as @fa/rules players (minors set aside), and the current lineup. */
+export function toRulesRoster(roster: FantraxRoster): { players: Array<{ id: string; name: string; positions: string[]; status?: string; locked?: boolean; currentSlot: string }>; lineup: SlotAssignment[]; minors: FantraxPlayer[] } {
+  const players = [];
+  const lineup: SlotAssignment[] = [];
+  for (const p of roster.players) {
+    const slot = rulesSlot(p);
+    if (!slot) continue;
+    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked, currentSlot: slot });
+    lineup.push({ slot, playerId: p.scorerId });
+  }
+  return { players, lineup, minors: roster.players.filter((p) => p.status === "minors") };
+}
+
+/**
+ * The roster as Fantrax shows it now. Only `{ leagueId }` is sent, as the web app does: it answers with Kyle's own team
+ * and the current lineup period. Other parameters (another team, another period) are unverified and not sent.
+ */
+export async function fetchRoster(client: FantraxClient): Promise<FantraxRoster> {
+  return parseRosterInfo(await client.call("getTeamRosterInfo"));
+}

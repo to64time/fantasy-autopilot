@@ -17,13 +17,19 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   ever stored; a cloud session reuses a signed-in session, stored encrypted, and stops and alerts Kyle when Yahoo asks
   him to sign in again. Never attempt to get past a CAPTCHA or 2FA. Yahoo's API is read-only; the API application
   stays skipped for now.
-- **Atlanta Hawks** — 30-team NBA dynasty on Front Office Dynasty Sports (FODS), head-to-head **points** (Kyle,
-  Oct 20 2026; categories until then), daily lineups of 2 G, 2 F, C, FLEX, two-day matchups, real-NBA-style cap/CBA.
-  All moves happen on FODS through a browser logged in as Kyle (cloud browser first, his PC as fallback).
-  Irreversible cap moves (renounce, releases with dead cap, extensions) always need Kyle's approval. FODS was built by
-  someone else and Kyle is not its commissioner; **commissioner-only controls are never used**, even though his
-  account shows them (contract edits, injuries, acquisitions, awards, `/admin`). Survey and next steps:
-  `docs/fods-survey.md`. First NBA job (Kyle, Oct 20): daily lineups behind Approve.
+- **Atlanta Hawks** — 30-team NBA dynasty, The Dynasty Association: head-to-head **points** on **Fantrax** (league
+  `42tulb4qmo1jpsta`, team `ey8ec4urmo1jpsti`), daily lineups of 2 G, 2 F, C, FLEX, two-day matchups, real-NBA-style
+  cap/CBA (`docs/CBA-DIGEST.md`, the CBA itself in `leagues/hawks/cba/`). **Fantrax is where the lineup counts this
+  season (Kyle, Oct 21 2026); FODS (frontofficedynastysports.com) is the league's new site, not yet live** — its
+  connector stays for the move. **Fantrax browser/API automation is allowed, reads and lineup writes** (Kyle, Oct 21
+  2026, the same terms-and-risk decision as Yahoo): a session signed in as Kyle (a cookie-signed fetch in the cloud
+  first, his PC as fallback) reads his roster and sets his lineup through the ledger, the ramp-up ladder, Approve and
+  verify-by-re-read. No Fantrax password is ever stored; a login prompt or CAPTCHA stops the connector and alerts Kyle.
+  Every other move (signings, waivers, two-way declarations, up/down moves, trades, renouncements, extensions) is a cap
+  move posted on WordPress and made by Kyle himself; the system may grade and remind, never act. Kyle is not the
+  commissioner (Memphis is); commissioner-only controls are never used on either site (`adminMode: false` on Fantrax;
+  the FODS write gate). Surveys: `docs/fantrax-survey.md`, `docs/fods-survey.md`. First NBA job (Kyle, Oct 20): daily
+  lineups behind Approve, alerts at 9 AM and 3 PM Pacific.
 - Out of scope: the Shivnen Invitational (Sleeper).
 
 ## Where sessions run
@@ -69,7 +75,15 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `YahooBrowser` interface; `RecordedBrowser` for tests. Team-page parsers verified on Kyle's real Week 5 page
   (`fixtures/hypeseason/yahoo/team-6-w05.html`, sanitized by `pnpm yahoo:sanitize`); the players list and the add/drop
   confirmation pages are unverified until he saves them (`docs/YAHOO-CONNECTOR.md`); the first real save is still pending.
-- `packages/connectors/fods` — the FODS browser connector for the Hawks (`docs/FODS-CONNECTOR.md`): `parseLineupPage`
+- `packages/connectors/fantrax` — the Fantrax connector for the Hawks (`docs/fantrax-survey.md`): `FantraxClient` over a
+  `FantraxTransport` (`CookieFantraxTransport` for the cloud, `RecordedTransport` for tests) with an allow list of
+  methods (reads + `confirmOrExecuteTeamRosterChanges`; writes only on a client opened with `allowWrites`),
+  `parseRosterInfo` / `fetchRoster` / `toRulesRoster` (the roster table: scorer ids, Fantrax positions 300-307 and
+  statuses 1/2/3/9, eligibility, opponent cell; minors set aside), `buildFieldMap` and `setLineup` (preview with
+  `confirm: true`, the listed moves must equal the wanted ones, execute, confirm only from the re-read; never a minors or
+  IR move; `adminMode` always false). Verified on Kyle's real capture and his own recorded change of Oct 21 2026
+  (`fixtures/hawks/fantrax/`).
+- `packages/connectors/fods` — the FODS browser connector for the Hawks (FODS is not live yet) (`docs/FODS-CONNECTOR.md`): `parseLineupPage`
   (the Lineup page's embedded roster JSON: uuid, name, Fantrax-style position, slot G/F/C/FLX/BENCH/IR/MINORS, locked,
   on_il), `importRoster` / `snapshotFromPage` (main roster as `@fa/rules` players, G-League unit set aside, validator
   verdict), `parseTonightGames` (`/nba/home/tonight-games`, the day's games with my players flagged), `setLineup`
@@ -82,11 +96,14 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (schedule with Eastern game day and tip-off, injuries and depth charts as daily parquet snapshots, player box scores
   in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, rosters), NBA
   team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed).
-  `packages/planner/src/nba` — `dailyExpectation` (availability baseline v0, minutes until the scoring is fitted,
-  depth-rank prior without history) and `planDailyLineup` (exact slot search, locks and IR respected). `pnpm hawks:today`
-  dry-runs the day from a saved Lineup page and the live sources; nothing is posted.
-- `leagues/hawks/ruleset.v1.json` — the Hawks' rules from the CBA (page-cited) and the Lineup page; a `draft` with
-  0-point scoring placeholders until the fit (provision `scoring-weights`). NBA data sources: `docs/NBA-DATA-SOURCES.md`.
+  `packages/planner/src/nba` — `dailyExpectation` (availability baseline v0: game × injury factor × recent per-game
+  points under the ruleset; depth-rank prior without history) and `planDailyLineup` (exact slot search, locks and IR
+  respected). `pnpm hawks:today` dry-runs the day from a saved Fantrax roster (or a FODS page) and the live sources;
+  nothing is posted.
+- `leagues/hawks/ruleset.v1.json` — the Hawks' rules: the CBA (Oct 9 2026 edition, page-cited) and Fantrax's rules
+  page (scoring, lock at each game's start, roster limits); a `draft` until Kyle accepts it. NBA data sources:
+  `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta
+  ft_miss pf plus_minus`.
 - `apps/pc-executor` — runs on Kyle's PC: Playwright with a persistent profile he signed in to once; `login`, `read --week N`,
   `run [--loop s --reimport-hours 6]` (re-imports rosters when the latest import is stale, so Yahoo's projections are
   fresh for the source log), `read --week N --market-psv <file>` (Yahoo's market ranks from ATMFL's `yahoo_market.js`

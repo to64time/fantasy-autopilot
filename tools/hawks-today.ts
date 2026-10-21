@@ -1,15 +1,18 @@
 /**
  * Dry-run the Hawks' daily lineup from local files and the free sources (nothing is posted anywhere).
  *
- *   pnpm hawks:today [--page fixtures/hawks/fods/lineup-2026-10-20.html] [--date YYYY-MM-DD] [--season 2027]
+ *   pnpm hawks:today [--roster fixtures/hawks/fantrax/team-roster-2026-10-21.json | --page <fods lineup html>]
+ *                    [--date YYYY-MM-DD] [--season 2027]
  *
- * Reads the FODS Lineup page (a saved capture; the fixture by default), matches the roster names to ESPN ids,
+ * Reads the roster from a saved Fantrax getTeamRosterInfo capture (the live platform; the fixture by default) or a
+ * saved FODS Lineup page, matches the roster names to ESPN ids,
  * pulls sportsdataverse's schedule, injuries, depth charts, this and last season's box scores (cached in
  * data/raw/nba for a day), builds each player's availability-baseline expectation and prints the best legal
  * lineup with the moves from the page's current one. docs/FODS-CONNECTOR.md → "Next slices".
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseRosterInfo, toRulesRoster } from "@fa/connector-fantrax";
 import { parseLineupPage, positionTokens } from "@fa/connector-fods";
 import {
   SOURCES,
@@ -44,11 +47,27 @@ const DAY = 24 * 3_600_000;
 async function main(): Promise<void> {
   const season = Number(arg("season", "2027"));
   const date = arg("date", easternDay(new Date()));
-  const pagePath = arg("page", "fixtures/hawks/fods/lineup-2026-10-20.html");
   const ruleset = requireRuleset(JSON.parse(readFileSync(join(root, "leagues/hawks/ruleset.v1.json"), "utf8")));
   const aliases = JSON.parse(readFileSync(join(root, "leagues/hawks/name-aliases.json"), "utf8")).aliases as Record<string, string>;
-  const page = parseLineupPage(readFileSync(join(root, pagePath), "utf8"));
-  console.log(`Hawks lineup dry run for ${date} (page shows ${page.date}; ${page.roster.length} players; scoring ${ruleset.status})`);
+  // One roster shape for both platforms: id, name, position string, ruleset slot, locked, on IL, and the platform's own
+  // "has a game today" hint (Fantrax's opponent cell), used as a cross-check against the ESPN schedule.
+  interface RosterRow { id: string; name: string; position: string; slot: string; locked: boolean; onIl: boolean; minors: boolean; platformOpponent?: string }
+  let rows: RosterRow[];
+  let shown: string;
+  const pagePath = arg("page", "");
+  if (pagePath) {
+    const page = parseLineupPage(readFileSync(join(root, pagePath), "utf8"));
+    shown = `FODS page of ${page.date}`;
+    rows = page.roster.map((p) => ({ id: p.id, name: p.name, position: p.position, slot: p.slot === "BENCH" ? "BN" : p.slot, locked: p.locked, onIl: p.onIl, minors: p.slot === "MINORS" }));
+  } else {
+    const rosterPath = arg("roster", "fixtures/hawks/fantrax/team-roster-2026-10-21.json");
+    const captured = JSON.parse(readFileSync(join(root, rosterPath), "utf8")) as { responses?: Array<{ data: unknown }> };
+    const roster = parseRosterInfo(captured.responses ? captured.responses[0]!.data : captured);
+    const rules = toRulesRoster(roster);
+    shown = `Fantrax lineup period ${roster.period}, team ${roster.teamId}`;
+    rows = roster.players.map((p) => ({ id: p.scorerId, name: p.name, position: p.position, slot: rules.players.find((x) => x.id === p.scorerId)?.currentSlot ?? "", locked: p.locked, onIl: p.status === "ir", minors: p.status === "minors", platformOpponent: p.opponent }));
+  }
+  console.log(`Hawks lineup dry run for ${date} (${shown}; ${rows.length} players; ruleset ${ruleset.status})`);
 
   const text = async (key: keyof typeof SOURCES, name: string) =>
     (await fetchText(SOURCES[key].url({ season }), { cacheDir, cacheName: name, maxAgeMs: DAY })).text;
@@ -71,11 +90,11 @@ async function main(): Promise<void> {
   }
   for (const list of history.values()) list.sort((a, b) => a.gameDate.localeCompare(b.gameDate));
 
-  const matches = new Map(matchNbaNames(page.roster.map((p) => p.name), rosters, { aliases }).map((m) => [m.name, m]));
+  const matches = new Map(matchNbaNames(rows.map((p) => p.name), rosters, { aliases }).map((m) => [m.name, m]));
   const players: DailyPlayer[] = [];
   const skipped: string[] = [];
-  for (const p of page.roster) {
-    if (p.slot === "MINORS") continue;
+  for (const p of rows) {
+    if (p.minors) continue;
     const m = matches.get(p.name)!;
     const espn = m.athleteId ? rosters.find((r) => r.athleteId === m.athleteId) : undefined;
     const tipoff = espn?.team ? day.teams.get(espn.team) : undefined;
@@ -88,9 +107,14 @@ async function main(): Promise<void> {
       onIl: p.onIl,
       depthRank: m.athleteId ? depth.byAthlete.get(m.athleteId)?.rank : undefined,
     });
-    const note = m.via === "unique" ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
+    let note = m.via === "unique" ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
     if (m.via !== "unique") skipped.push(p.name);
-    players.push({ id: p.id, name: p.name, positions: positionTokens(p.position), status: p.onIl ? "IL" : undefined, locked: p.locked, currentSlot: p.slot === "BENCH" ? "BN" : p.slot, expected: e.expected, note, tipoff });
+    // Cross-check: the platform's own opponent cell says whether he plays in this period.
+    if (p.platformOpponent !== undefined) {
+      const platformSaysGame = p.platformOpponent.trim() !== "";
+      if (platformSaysGame !== !!tipoff) note += ` [platform ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.platformOpponent.replace(/<br\/?>/g, " ") || "-"}]`;
+    }
+    players.push({ id: p.id, name: p.name, positions: positionTokens(p.position), status: p.onIl ? "IL" : undefined, locked: p.locked, currentSlot: p.slot, expected: e.expected, note, tipoff });
   }
   const plan = planDailyLineup(ruleset, players);
   console.log(`\nbest lineup: ${plan.expected.toFixed(1)} expected (current ${plan.currentExpected.toFixed(1)}); ${plan.moves.length} moves; empty-value slots: ${plan.emptyValueSlots.join(", ") || "none"}`);
