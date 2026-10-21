@@ -156,7 +156,7 @@ export const Ruleset = z.object({
   version: z.number().int().min(1),
   status: z.enum(["draft", "accepted"]),
   sport: z.enum(["nfl", "nba"]),
-  platform: z.enum(["yahoo", "fods", "manual"]),
+  platform: z.enum(["yahoo", "fods", "fantrax", "manual"]),
   effective: z.object({
     season: z.number().int(),
     fromWeek: z.number().int().min(0).optional(),

@@ -11,6 +11,9 @@ importers:
       '@fa/backtest':
         specifier: workspace:*
         version: link:packages/backtest
+      '@fa/connector-fantrax':
+        specifier: workspace:*
+        version: link:packages/connectors/fantrax
       '@fa/connector-fods':
         specifier: workspace:*
         version: link:packages/connectors/fods
@@ -217,6 +220,15 @@ importers:
         specifier: 7.0.3
         version: 7.0.3
 
+  packages/connectors/fantrax:
+    dependencies:
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:../../rules
+
   packages/connectors/fods:
     dependencies:
       '@fa/core':
@@ -319,6 +331,12 @@ importers:
       '@fa/players':
         specifier: workspace:*
         version: link:../players
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:../rules
+      '@fa/scoring':
+        specifier: workspace:*
+        version: link:../scoring
       csv-parse:
         specifier: 7.0.3
         version: 7.0.3

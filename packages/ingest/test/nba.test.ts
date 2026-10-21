@@ -5,6 +5,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseLineupPage } from "@fa/connector-fods";
+import { requireRuleset } from "@fa/rules";
+import { scoreStatLine } from "@fa/scoring";
 import {
   easternDay,
   gamesOn,
@@ -69,6 +71,13 @@ describe("player box scores", () => {
     expect(pg!.stats).toMatchObject({ min: 31, pts: 38, reb: 5, ast: 3, stl: 5, blk: 0, tov: 3, fgm: 12, fga: 21, fg3m: 7, fg3a: 12, ftm: 7, fta: 8, plus_minus: 9 });
     const dnp = lines.filter((l) => l.dnp);
     expect(dnp.every((l) => l.reason && l.stats.min === 0)).toBe(true);
+    expect(pg!.stats).toMatchObject({ fg_miss: 9, ft_miss: 1 });
+  });
+  it("scores a line under the Hawks ruleset (Fantrax's live values)", () => {
+    const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
+    const pg = lines.find((l) => l.name === "Paul George")!;
+    // 38 pts + 3 ast + 5 dreb + 0 oreb + 5 stl x 1.5 + 0 blk + 7 3PM x 0.5 + 7 FTM x 0.5 - 9 FG missed x 0.75 - 1 FT missed x 0.5 - 3 TO
+    expect(scoreStatLine(ruleset, "F", pg.stats).total).toBe(50.25);
   });
 });
 

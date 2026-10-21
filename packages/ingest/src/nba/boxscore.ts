@@ -1,7 +1,8 @@
 /**
  * sportsdataverse espn_nba_player_boxscores/player_box_<season>.csv -> one canonical stat line per player-game.
  *
- * Canonical NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`.
+ * Canonical NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta ft_miss pf plus_minus`
+ * (`fg_miss` = fga - fgm and `ft_miss` = fta - ftm, which the Hawks' Fantrax scoring charges).
  * The Hawks' scoring (leagues/hawks/ruleset.v1.json) is a linear function of a subset of these; `@fa/scoring`
  * scores a line against the ruleset. `dnp` marks a player on the roster who did not play (reason given).
  */
@@ -9,7 +10,7 @@ import type { StatLine } from "@fa/core";
 import { type Row, num, num0 } from "../csv";
 import { ESPN_TEAM_IDS, type NbaTeam, normalizeNbaTeam } from "./teams";
 
-export const NBA_STAT_KEYS = ["min", "pts", "reb", "oreb", "dreb", "ast", "stl", "blk", "tov", "fgm", "fga", "fg3m", "fg3a", "ftm", "fta", "pf", "plus_minus"] as const;
+export const NBA_STAT_KEYS = ["min", "pts", "reb", "oreb", "dreb", "ast", "stl", "blk", "tov", "fgm", "fga", "fg_miss", "fg3m", "fg3a", "ftm", "fta", "ft_miss", "pf", "plus_minus"] as const;
 
 export interface NbaPlayerGame {
   gameId: string;
@@ -59,6 +60,8 @@ export function parseNbaPlayerBox(rows: Iterable<Row>): NbaPlayerGame[] {
       pf: num0(r, "fouls"),
       plus_minus: Number((r.plus_minus ?? "0").replace("+", "")) || 0,
     };
+    stats.fg_miss = stats.fga! - stats.fgm!;
+    stats.ft_miss = stats.fta! - stats.ftm!;
     out.push({
       gameId: r.game_id,
       season: num(r, "season") ?? 0,

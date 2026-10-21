@@ -1,0 +1,3948 @@
+{
+ "data": {
+  "sDate": 1792593566216
+ },
+ "roles": [
+  "02"
+ ],
+ "responses": [
+  {
+   "data": {
+    "settings": {
+     "logoUploaded": false,
+     "logoUrl": "/assets/images/badges/nba/gameIcon_NBA_COMMISSIONER.svg"
+    },
+    "scoringCategoryTypes": [
+     {
+      "value": "Tracked",
+      "key": "5"
+     },
+     {
+      "value": "Tracked (Per-Game)",
+      "key": "7"
+     },
+     {
+      "value": "Standard",
+      "key": "1"
+     },
+     {
+      "value": "Extra",
+      "key": "2"
+     }
+    ],
+    "teamHeadingInfo": {
+     "h2hRecord": {
+      "name": "Record",
+      "shortName": "Rec",
+      "value": "0-0-0"
+     },
+     "rank": {
+      "name": "Rank",
+      "shortName": "Rk",
+      "value": "24th"
+     },
+     "owners": {
+      "owners": "Owner(s)",
+      "shortName": "Own",
+      "value": "Kyle"
+     }
+    },
+    "periodOppnentTeamIds": [
+     "z76sg6tsmo1jpsti"
+    ],
+    "tabs": [
+     {
+      "viewType": "8",
+      "text": "Simple",
+      "code": "SIMPLE"
+     },
+     {
+      "viewType": "1",
+      "text": "Stats",
+      "code": "STATS"
+     },
+     {
+      "viewType": "3",
+      "text": "Fantasy Points",
+      "code": "FPTS"
+     },
+     {
+      "viewType": "2",
+      "text": "Trends",
+      "code": "OVERVIEW"
+     },
+     {
+      "viewType": "5",
+      "text": "Schedule - Week",
+      "code": "SCHEDULE_PERIOD"
+     },
+     {
+      "viewType": "6",
+      "text": "Schedule - Full",
+      "code": "SCHEDULE_FULL"
+     },
+     {
+      "viewType": "7",
+      "text": "Min/Max",
+      "code": "GAMES_PER_POS"
+     }
+    ],
+    "miscData": {
+     "maxActions": 1,
+     "autoSubOrderMap": {},
+     "displayedMaxDate": 1807502399000,
+     "statusTotals": [
+      {
+       "total": 6,
+       "max": 6,
+       "name": "Active",
+       "id": "1"
+      },
+      {
+       "total": 7,
+       "max": 9,
+       "name": "Reserve",
+       "id": "2"
+      },
+      {
+       "total": 0,
+       "max": "Unlimited",
+       "name": "Inj Res",
+       "id": "3"
+      },
+      {
+       "total": 4,
+       "max": 10,
+       "name": "Minors",
+       "id": "9"
+      }
+     ],
+     "showConfirmWindow": true,
+     "periodName": "Period",
+     "transactionSalaryBudgetInfo": [],
+     "activateScheduledScorersDescription": "Swap out players in active slots who are not scheduled to play with those from the bench (or injury slot if not injured) who are.",
+     "autoSubsOrderingType": "NONE",
+     "displayedMinDate": 1792468800000,
+     "alwaysShowPosition": false,
+     "autoSubmitLineupChanges": false,
+     "draftPickTradingAllowed": true,
+     "applyToFuturePeriods": true,
+     "tradesAllowed": true,
+     "showPendingTransactions": true,
+     "claimsDropsAllowed": false,
+     "alwaysShowPositionIds": [],
+     "autoSubOrderMax": 10,
+     "showActivateUnscheduleButton": true
+    },
+    "myTeamIds": [
+     "ey8ec4urmo1jpsti"
+    ],
+    "goBackDays": [
+     1,
+     7,
+     14,
+     30,
+     60
+    ],
+    "rosterDisplayMap": [],
+    "hideRowsLineupChange": false,
+    "tables": [
+     {
+      "scGroup": "3010",
+      "statusTotals": [
+       {
+        "total": 6,
+        "name": "Active",
+        "id": "1"
+       },
+       {
+        "total": 7,
+        "name": "Reserve",
+        "id": "2"
+       },
+       {
+        "total": 4,
+        "name": "Minors",
+        "id": "9"
+       }
+      ],
+      "scGroupScorerHeader": "Player",
+      "header": {
+       "cells": [
+        {
+         "sortDirection": 1,
+         "sortKey": "AGE",
+         "sortType": "AGE",
+         "name": "Age",
+         "width": 3,
+         "shortName": "Age",
+         "key": "age"
+        },
+        {
+         "eventStr": true,
+         "sortDirection": 1,
+         "name": "Opponent",
+         "shortName": "Opp",
+         "key": "opponent"
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORE",
+         "sortType": "SCORE",
+         "name": "Fantasy Points",
+         "shortName": "FPts",
+         "key": "fpts"
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "FPTS_PER_GAME",
+         "sortType": "FPTS_PER_GAME",
+         "name": "Average Fantasy Points per Game",
+         "shortName": "FP/G",
+         "key": "fptsPerGame"
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1350#-1",
+         "scipId": "3010#1350#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Games Played",
+         "width": 3,
+         "shortName": "GP",
+         "key": "3010#1350#-1",
+         "maxWidth": 3
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1560#-1",
+         "scipId": "3010#1560#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Minutes Played Per Game",
+         "width": 4,
+         "shortName": "MIN",
+         "key": "3010#1560#-1",
+         "maxWidth": 4
+        },
+        {
+         "sortDirection": -1,
+         "sortKey": "SCORING_CATEGORY_3010#1505#-1",
+         "scipId": "3010#1505#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Field Goals Missed Per Game",
+         "width": 3,
+         "shortName": "FG-",
+         "key": "3010#1505#-1",
+         "maxWidth": 3
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1520#-1",
+         "scipId": "3010#1520#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Field Goal %",
+         "width": 3.8,
+         "shortName": "FG%",
+         "key": "3010#1520#-1",
+         "maxWidth": 3.8
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1620#-1",
+         "scipId": "3010#1620#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Three Pointers Made Per Game",
+         "width": 4,
+         "shortName": "3PTM",
+         "key": "3010#1620#-1",
+         "maxWidth": 4
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1640#-1",
+         "scipId": "3010#1640#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Three Point %",
+         "width": 4.2,
+         "shortName": "3PT%",
+         "key": "3010#1640#-1",
+         "maxWidth": 4.2
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1530#-1",
+         "scipId": "3010#1530#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Free Throws Made Per Game",
+         "width": 3,
+         "shortName": "FTM",
+         "key": "3010#1530#-1",
+         "maxWidth": 3
+        },
+        {
+         "sortDirection": -1,
+         "sortKey": "SCORING_CATEGORY_3010#1535#-1",
+         "scipId": "3010#1535#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Free Throws Missed Per Game",
+         "width": 3,
+         "shortName": "FT-",
+         "key": "3010#1535#-1",
+         "maxWidth": 3
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1550#-1",
+         "scipId": "3010#1550#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Free Throw %",
+         "width": 4,
+         "shortName": "FT%",
+         "key": "3010#1550#-1",
+         "maxWidth": 4
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1590#-1",
+         "scipId": "3010#1590#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Points Per Game",
+         "width": 3,
+         "shortName": "PTS",
+         "key": "3010#1590#-1",
+         "maxWidth": 3
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1570#-1",
+         "scipId": "3010#1570#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Offensive Rebounds Per Game",
+         "width": 4,
+         "shortName": "OREB",
+         "key": "3010#1570#-1",
+         "maxWidth": 4
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1490#-1",
+         "scipId": "3010#1490#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Defensive Rebounds Per Game",
+         "width": 4,
+         "shortName": "DREB",
+         "key": "3010#1490#-1",
+         "maxWidth": 4
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1470#-1",
+         "scipId": "3010#1470#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Assists Per Game",
+         "width": 3,
+         "shortName": "AST",
+         "key": "3010#1470#-1",
+         "maxWidth": 3
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1610#-1",
+         "scipId": "3010#1610#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Steals Per Game",
+         "width": 3,
+         "shortName": "ST",
+         "key": "3010#1610#-1",
+         "maxWidth": 3
+        },
+        {
+         "sortDirection": 1,
+         "sortKey": "SCORING_CATEGORY_3010#1480#-1",
+         "scipId": "3010#1480#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Blocks Per Game -- The number of an opponent's shots the player blocked, per game. This is the usual blocks stat.",
+         "width": 3,
+         "shortName": "BLK",
+         "key": "3010#1480#-1",
+         "maxWidth": 3
+        },
+        {
+         "sortDirection": -1,
+         "sortKey": "SCORING_CATEGORY_3010#1650#-1",
+         "scipId": "3010#1650#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Turnovers Per Game",
+         "width": 3,
+         "shortName": "TO",
+         "key": "3010#1650#-1",
+         "maxWidth": 3
+        },
+        {
+         "sortDirection": -1,
+         "sortKey": "SCORING_CATEGORY_3010#1580#-1",
+         "scipId": "3010#1580#-1",
+         "sortType": "SCORING_CATEGORY",
+         "name": "Personal Fouls Per Game",
+         "width": 3,
+         "shortName": "PF",
+         "key": "3010#1580#-1",
+         "maxWidth": 3
+        }
+       ]
+      },
+      "rows": [
+       {
+        "scorer": {
+         "teamName": "Houston Rockets",
+         "urlName": "bogdan-bogdanovic",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs03e6u_96_9.png",
+         "scorerId": "03e6u",
+         "posIdsNoFlex": [
+          "302",
+          "306"
+         ],
+         "defaultPosId": "301",
+         "posShortNames": "G,F",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Oct 15, 11:21 PM: Bogdanovic recorded 15 points (5-9 FG,...",
+           "typeId": "9"
+          }
+         ],
+         "rookie": false,
+         "minorsEligible": true,
+         "posIds": [
+          "302",
+          "306",
+          "307"
+         ],
+         "teamId": "40160",
+         "name": "Bogdan Bogdanovic",
+         "teamShortName": "HOU",
+         "shortName": "B. Bogdanovic"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "302",
+        "cells": [
+         {
+          "content": "34"
+         },
+         {
+          "content": "DAL<br/>Wed 5:30PM",
+          "eventId": "06p1z"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "1",
+        "eligiblePosIds": [
+         "302",
+         "306",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Utah Jazz",
+         "urlName": "darryn-peterson",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs076t9_96_1.png",
+         "scorerId": "076t9",
+         "posIdsNoFlex": [
+          "302"
+         ],
+         "defaultPosId": "301",
+         "posShortNames": "G",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Oct 17, 7:14 AM: Peterson recorded 13 points (4-12 FG,...",
+           "typeId": "9"
+          }
+         ],
+         "rookie": true,
+         "minorsEligible": true,
+         "posIds": [
+          "302",
+          "307"
+         ],
+         "teamId": "40240",
+         "name": "Darryn Peterson",
+         "teamShortName": "UTA",
+         "shortName": "D. Peterson"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "302",
+        "cells": [
+         {
+          "content": "19"
+         },
+         {
+          "content": "@MEM<br/>Wed 5:00PM",
+          "eventId": "06p1x"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "1",
+        "eligiblePosIds": [
+         "302",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Milwaukee Bucks",
+         "urlName": "kyle-kuzma",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs04ewr_96_9.png",
+         "scorerId": "04ewr",
+         "posIdsNoFlex": [
+          "306"
+         ],
+         "defaultPosId": "304",
+         "posShortNames": "F",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Oct 16, 4:00 PM: Kuzma (rest) will play in Friday's...",
+           "typeId": "9"
+          },
+          {
+           "tooltip": "On this team's trade block",
+           "typeId": "35"
+          }
+         ],
+         "rookie": false,
+         "minorsEligible": true,
+         "posIds": [
+          "306",
+          "307"
+         ],
+         "teamId": "40090",
+         "name": "Kyle Kuzma",
+         "teamShortName": "MIL",
+         "shortName": "K. Kuzma"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "306",
+        "cells": [
+         {
+          "content": "31"
+         },
+         {
+          "content": "@WAS<br/>Wed 4:00PM",
+          "eventId": "06p1u"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "1",
+        "eligiblePosIds": [
+         "306",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Los Angeles Lakers",
+         "urlName": "matisse-thybulle",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs051p0_96_8.png",
+         "scorerId": "051p0",
+         "posIdsNoFlex": [
+          "302",
+          "306"
+         ],
+         "defaultPosId": "301",
+         "posShortNames": "G,F",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Oct 13, 6:34 PM: Thybulle will start Tuesday's preseason...",
+           "typeId": "8"
+          }
+         ],
+         "rookie": false,
+         "minorsEligible": true,
+         "posIds": [
+          "302",
+          "306",
+          "307"
+         ],
+         "teamId": "40270",
+         "name": "Matisse Thybulle",
+         "teamShortName": "LAL",
+         "shortName": "M. Thybulle"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "306",
+        "cells": [
+         {
+          "content": "29"
+         },
+         {
+          "content": "GS<br/>Wed 7:00PM",
+          "eventId": "06oor"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "1",
+        "eligiblePosIds": [
+         "302",
+         "306",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Sacramento Kings",
+         "urlName": "precious-achiuwa",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs05qtm_96_7.png",
+         "scorerId": "05qtm",
+         "posIdsNoFlex": [
+          "306",
+          "305"
+         ],
+         "defaultPosId": "305",
+         "posShortNames": "F,C",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Oct 16, 4:52 PM: Achiuwa is not in the starting lineup...",
+           "typeId": "9"
+          }
+         ],
+         "rookie": false,
+         "minorsEligible": true,
+         "posIds": [
+          "306",
+          "305",
+          "307"
+         ],
+         "teamId": "40290",
+         "name": "Precious Achiuwa",
+         "teamShortName": "SAC",
+         "shortName": "P. Achiuwa"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "305",
+        "cells": [
+         {
+          "content": "27"
+         },
+         {
+          "content": "@LAC<br/>Wed 7:30PM",
+          "eventId": "06p21"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "1",
+        "eligiblePosIds": [
+         "305",
+         "306",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Atlanta Hawks",
+         "urlName": "zuby-ejiofor",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs076td_96_1.png",
+         "scorerId": "076td",
+         "posIdsNoFlex": [
+          "306"
+         ],
+         "defaultPosId": "304",
+         "posShortNames": "F",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Oct 13, 10:13 AM: Ejiofor finished with 15 points (5-9...",
+           "typeId": "8"
+          }
+         ],
+         "rookie": true,
+         "minorsEligible": true,
+         "posIds": [
+          "306",
+          "307"
+         ],
+         "teamId": "40100",
+         "name": "Zuby Ejiofor",
+         "teamShortName": "ATL",
+         "shortName": "Z. Ejiofor"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "307",
+        "cells": [
+         {
+          "content": "22"
+         },
+         {
+          "content": "@ORL<br/>Wed 4:00PM",
+          "eventId": "06p1t"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "1",
+        "eligiblePosIds": [
+         "306",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Not on a team",
+         "urlName": "cole-anthony",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs05qtl_96_7.png",
+         "scorerId": "05qtl",
+         "posIdsNoFlex": [
+          "302"
+         ],
+         "defaultPosId": "300",
+         "posShortNames": "G",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Inactive",
+           "typeId": "7"
+          }
+         ],
+         "rookie": false,
+         "minorsEligible": true,
+         "posIds": [
+          "302",
+          "307"
+         ],
+         "name": "Cole Anthony",
+         "teamShortName": "(N/A)",
+         "shortName": "C. Anthony"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "302",
+        "cells": [
+         {
+          "content": "26"
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "2",
+        "eligiblePosIds": [
+         "302",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "New Orleans Pelicans",
+         "urlName": "jordan-poole",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs051p8_96_8.png",
+         "scorerId": "051p8",
+         "posIdsNoFlex": [
+          "302"
+         ],
+         "defaultPosId": "301",
+         "posShortNames": "G",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Oct 9, 9:00 AM: Poole finished with 14 points (4-5 FG,...",
+           "typeId": "8"
+          }
+         ],
+         "rookie": false,
+         "minorsEligible": true,
+         "posIds": [
+          "302",
+          "307"
+         ],
+         "teamId": "40180",
+         "name": "Jordan Poole",
+         "teamShortName": "NO",
+         "shortName": "J. Poole"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "302",
+        "cells": [
+         {
+          "content": "27"
+         },
+         {
+          "content": "IND<br/>Wed 5:00PM",
+          "eventId": "06p1y"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "2",
+        "eligiblePosIds": [
+         "302",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Not on a team",
+         "urlName": "cameron-thomas",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs05uj1_96_5.png",
+         "scorerId": "05uj1",
+         "posIdsNoFlex": [
+          "302",
+          "306"
+         ],
+         "defaultPosId": "301",
+         "posShortNames": "G,F",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Inactive",
+           "typeId": "7"
+          }
+         ],
+         "rookie": false,
+         "minorsEligible": true,
+         "posIds": [
+          "302",
+          "306",
+          "307"
+         ],
+         "name": "Cameron Thomas",
+         "teamShortName": "(N/A)",
+         "shortName": "C. Thomas"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "306",
+        "cells": [
+         {
+          "content": "25"
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "2",
+        "eligiblePosIds": [
+         "302",
+         "306",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Oklahoma City Thunder",
+         "urlName": "nikola-topic",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs06mk4_96_3.png",
+         "scorerId": "06mk4",
+         "posIdsNoFlex": [
+          "302"
+         ],
+         "defaultPosId": "300",
+         "posShortNames": "G",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Back - Game-time decision - Expected return Oct 22",
+           "typeId": "1"
+          },
+          {
+           "tooltip": "Oct 19, 3:09 PM: Topic (back) won't play in Tuesday's...",
+           "typeId": "9"
+          }
+         ],
+         "rookie": false,
+         "minorsEligible": true,
+         "posIds": [
+          "302",
+          "307"
+         ],
+         "teamId": "40230",
+         "name": "Nikola Topic",
+         "teamShortName": "OKC",
+         "shortName": "N. Topic"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "3",
+         "9"
+        ],
+        "posId": "307",
+        "cells": [
+         {
+          "content": "21"
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "2",
+        "eligiblePosIds": [
+         "302",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Milwaukee Bucks",
+         "urlName": "gary-trent",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs04qse_96_9.png",
+         "scorerId": "04qse",
+         "posIdsNoFlex": [
+          "302",
+          "306"
+         ],
+         "defaultPosId": "301",
+         "posShortNames": "G,F",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Oct 16, 7:06 PM: Trent was active for Friday's 128-127...",
+           "typeId": "9"
+          }
+         ],
+         "rookie": false,
+         "minorsEligible": true,
+         "posIds": [
+          "302",
+          "306",
+          "307"
+         ],
+         "teamId": "40090",
+         "name": "Gary Trent",
+         "teamShortName": "MIL",
+         "shortName": "G. Trent"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "302",
+        "cells": [
+         {
+          "content": "27"
+         },
+         {
+          "content": "@WAS<br/>Wed 4:00PM",
+          "eventId": "06p1u"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "2",
+        "eligiblePosIds": [
+         "302",
+         "306",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Charlotte Hornets",
+         "urlName": "grant-williams",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs051p2_96_8.png",
+         "scorerId": "051p2",
+         "posIdsNoFlex": [
+          "306"
+         ],
+         "defaultPosId": "304",
+         "posShortNames": "F",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Hamstring - Out Indefinitely - Expected return Oct 23",
+           "typeId": "30"
+          },
+          {
+           "tooltip": "Oct 20, 1:30 PM: Williams (hamstring) is out for...",
+           "typeId": "14"
+          }
+         ],
+         "rookie": false,
+         "minorsEligible": true,
+         "posIds": [
+          "306",
+          "307"
+         ],
+         "teamId": "40110",
+         "name": "Grant Williams",
+         "teamShortName": "CHA",
+         "shortName": "G. Williams"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "3",
+         "9"
+        ],
+        "posId": "306",
+        "cells": [
+         {
+          "content": "27"
+         },
+         {
+          "content": "@BKN<br/>Wed 4:30PM",
+          "eventId": "06p1w"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "2",
+        "eligiblePosIds": [
+         "306",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Los Angeles Clippers",
+         "urlName": "isaiah-jackson",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs05uiw_96_6.png",
+         "scorerId": "05uiw",
+         "posIdsNoFlex": [
+          "305"
+         ],
+         "defaultPosId": "305",
+         "posShortNames": "C",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Oct 17, 11:50 AM: Head coach Ty Lue said Saturday that...",
+           "typeId": "9"
+          }
+         ],
+         "rookie": false,
+         "minorsEligible": true,
+         "posIds": [
+          "305",
+          "307"
+         ],
+         "teamId": "40260",
+         "name": "Isaiah Jackson",
+         "teamShortName": "LAC",
+         "shortName": "I. Jackson"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "305",
+        "cells": [
+         {
+          "content": "24"
+         },
+         {
+          "content": "SAC<br/>Wed 7:30PM",
+          "eventId": "06p21"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "2",
+        "eligiblePosIds": [
+         "305",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "numSpotsAvailableText": "Reserve spot(s) available",
+        "description": "Reserve spot(s) available Limited by Max Players on Team",
+        "numSpotsAvailableDescription": "Limited by Max Players on Team",
+        "numSpotsAvailableIcon": "LIMITED_BY_MAX",
+        "cells": [
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         }
+        ],
+        "statusId": "2"
+       },
+       {
+        "numSpotsAvailableText": "Inj Res spot(s) available",
+        "description": "Inj Res spot(s) available Unlimited",
+        "numSpotsAvailableDescription": "Unlimited",
+        "numSpotsAvailableIcon": "UNLIMITED",
+        "cells": [
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         }
+        ],
+        "statusId": "3"
+       },
+       {
+        "scorer": {
+         "teamName": "Not on a team",
+         "urlName": "vsevolod-ishchenko",
+         "scorerId": "076uc",
+         "posIdsNoFlex": [
+          "302"
+         ],
+         "defaultPosId": "301",
+         "posShortNames": "G",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Free Agent",
+           "typeId": "3"
+          },
+          {
+           "tooltip": "Sep 29, 4:54 PM: Ishchenko will play for Lokomotiv Kuban...",
+           "typeId": "8"
+          }
+         ],
+         "rookie": true,
+         "minorsEligible": true,
+         "posIds": [
+          "302",
+          "307"
+         ],
+         "name": "Vsevolod Ishchenko",
+         "teamShortName": "(N/A)",
+         "shortName": "V. Ishchenko"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "302",
+        "cells": [
+         {
+          "content": "21"
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "9",
+        "eligiblePosIds": [
+         "302",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Chicago Bulls",
+         "urlName": "noa-essengue",
+         "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs06v5u_96_2.png",
+         "scorerId": "06v5u",
+         "posIdsNoFlex": [
+          "306"
+         ],
+         "defaultPosId": "304",
+         "posShortNames": "F",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Oct 20, 11:47 AM: The Bulls exercised Essengue's team...",
+           "typeId": "14"
+          }
+         ],
+         "rookie": false,
+         "minorsEligible": true,
+         "posIds": [
+          "306",
+          "307"
+         ],
+         "teamId": "40050",
+         "name": "Noa Essengue",
+         "teamShortName": "CHI",
+         "shortName": "N. Essengue"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "306",
+        "cells": [
+         {
+          "content": "19"
+         },
+         {
+          "content": "@TOR<br/>Wed 4:30PM",
+          "eventId": "06p1v"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "9",
+        "eligiblePosIds": [
+         "306",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Not on a team",
+         "urlName": "malique-lewis",
+         "scorerId": "076ug",
+         "posIdsNoFlex": [
+          "306"
+         ],
+         "defaultPosId": "304",
+         "posShortNames": "F",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Free Agent",
+           "typeId": "3"
+          }
+         ],
+         "rookie": true,
+         "minorsEligible": true,
+         "posIds": [
+          "306",
+          "307"
+         ],
+         "name": "Malique Lewis",
+         "teamShortName": "(N/A)",
+         "shortName": "M. Lewis"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "306",
+        "cells": [
+         {
+          "content": "21"
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "9",
+        "eligiblePosIds": [
+         "306",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "scorer": {
+         "teamName": "Los Angeles Clippers",
+         "urlName": "narcisse-ngoy",
+         "scorerId": "076tx",
+         "posIdsNoFlex": [
+          "305"
+         ],
+         "defaultPosId": "305",
+         "posShortNames": "C",
+         "team": false,
+         "icons": [
+          {
+           "tooltip": "Inactive",
+           "typeId": "7"
+          }
+         ],
+         "rookie": true,
+         "minorsEligible": true,
+         "posIds": [
+          "305",
+          "307"
+         ],
+         "teamId": "40260",
+         "name": "Narcisse Ngoy",
+         "teamShortName": "LAC",
+         "shortName": "N. Ngoy"
+        },
+        "eligibleStatusIds": [
+         "1",
+         "2",
+         "9"
+        ],
+        "posId": "305",
+        "cells": [
+         {
+          "content": "22"
+         },
+         {
+          "content": "SAC<br/>Wed 7:30PM",
+          "eventId": "06p21"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0"
+         }
+        ],
+        "statusId": "9",
+        "eligiblePosIds": [
+         "305",
+         "307"
+        ],
+        "actions": [
+         {
+          "typeId": "4"
+         }
+        ]
+       },
+       {
+        "numSpotsAvailableText": "Minors spot(s) available",
+        "description": "Minors spot(s) available",
+        "cells": [
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         },
+         {
+          "content": ""
+         }
+        ],
+        "statusId": "9",
+        "numSpotsAvailable": 6
+       }
+      ]
+     }
+    ],
+    "displayedSelections": {
+     "displayedStatsType": "1",
+     "displayedPeriod": 2,
+     "adminMode": false,
+     "displayedView": "STATS",
+     "lineupChangeSystem": "EASY_CLICK",
+     "displayedStartDate": 1792468800000,
+     "displayedScoringCategoryType": "7",
+     "displayedFantasyTeamId": "ey8ec4urmo1jpsti",
+     "displayedSeasonOrProjection": {
+      "code": "SEASON_41n_YEAR_TO_DATE",
+      "endDate": 1807502399000,
+      "name": "2026-27 Reg Season - YTD",
+      "showGoBackDays": true,
+      "shortName": "2026-27 Reg - YTD",
+      "timeframeTypeCode": "YEAR_TO_DATE",
+      "startDate": 1792468800000
+     },
+     "displayedEndDate": 1792555200000
+    },
+    "fantasyTeams": [
+     {
+      "logoUrl256": "https://fantraximg.com/logos/hvd/tmLogo_hvdonzdqkt7yb29r_256.jpg",
+      "name": "Atlanta Hawks",
+      "id": "ey8ec4urmo1jpsti",
+      "logoUrl128": "https://fantraximg.com/logos/hvd/tmLogo_hvdonzdqkt7yb29r_128.jpg",
+      "shortName": "ATL",
+      "commissioner": false,
+      "logoId": "hvdonzdqkt7yb29r"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/eax/tmLogo_eaxqfyjdlkvthz17_256.jpg",
+      "name": "Boston Celtics",
+      "id": "n506h542mo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/eax/tmLogo_eaxqfyjdlkvthz17_128.jpg",
+      "shortName": "BOS",
+      "commissioner": false,
+      "logoId": "eaxqfyjdlkvthz17"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/zik/tmLogo_zikloaxrlweym3k1_256.jpg",
+      "name": "Brooklyn Nets",
+      "id": "swa0oyyamo1jpsti",
+      "logoUrl128": "https://fantraximg.com/logos/zik/tmLogo_zikloaxrlweym3k1_128.jpg",
+      "shortName": "BKN",
+      "commissioner": true,
+      "logoId": "zikloaxrlweym3k1"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/twe/tmLogo_tweaov1akwl7p7xj_256.jpg",
+      "name": "Charlotte Hornets",
+      "id": "xrzweflomo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/twe/tmLogo_tweaov1akwl7p7xj_128.jpg",
+      "shortName": "CHA",
+      "commissioner": false,
+      "logoId": "tweaov1akwl7p7xj"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/p9b/tmLogo_p9b6u2tbksz1eqbi_256.jpg",
+      "name": "Chicago Bulls",
+      "id": "4cdfwzztmo1jpsti",
+      "logoUrl128": "https://fantraximg.com/logos/p9b/tmLogo_p9b6u2tbksz1eqbi_128.jpg",
+      "shortName": "CHI",
+      "commissioner": false,
+      "logoId": "p9b6u2tbksz1eqbi"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/wxz/tmLogo_wxzetdq0lld3dmaw_256.jpg",
+      "name": "Cleveland Cavaliers",
+      "id": "z76sg6tsmo1jpsti",
+      "logoUrl128": "https://fantraximg.com/logos/wxz/tmLogo_wxzetdq0lld3dmaw_128.jpg",
+      "shortName": "CLE",
+      "commissioner": false,
+      "logoId": "wxzetdq0lld3dmaw"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/m82/tmLogo_m8225n94l4t015gr_256.jpg",
+      "name": "Dallas Mavericks",
+      "id": "xi63kixomo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/m82/tmLogo_m8225n94l4t015gr_128.jpg",
+      "shortName": "DAL",
+      "commissioner": false,
+      "logoId": "m8225n94l4t015gr"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/9pt/tmLogo_9ptjf8fjksvxkzgu_256.jpg",
+      "name": "Denver Nuggets",
+      "id": "n8oc3tr2mo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/9pt/tmLogo_9ptjf8fjksvxkzgu_128.jpg",
+      "shortName": "DEN",
+      "commissioner": false,
+      "logoId": "9ptjf8fjksvxkzgu"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/gd6/tmLogo_gd69l8ajlyg3p4h4_256.jpg",
+      "name": "Detroit Pistons",
+      "id": "vahjirtkmo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/gd6/tmLogo_gd69l8ajlyg3p4h4_128.jpg",
+      "shortName": "DET",
+      "commissioner": false,
+      "logoId": "gd69l8ajlyg3p4h4"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/h7l/tmLogo_h7lozrosl2evjuqm_256.jpg",
+      "name": "Golden State Warriors",
+      "id": "o7bgp8f3mo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/h7l/tmLogo_h7lozrosl2evjuqm_128.jpg",
+      "shortName": "GS",
+      "commissioner": false,
+      "logoId": "h7lozrosl2evjuqm"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/12v/tmLogo_12vbm559lyg3olgo_256.jpg",
+      "name": "Houston Rockets",
+      "id": "chbdztyimo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/12v/tmLogo_12vbm559lyg3olgo_128.jpg",
+      "shortName": "HOU",
+      "commissioner": false,
+      "logoId": "12vbm559lyg3olgo"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/dir/tmLogo_dirjtcw2mo8s269n_256.webp",
+      "name": "Indiana Pacers",
+      "id": "81imbx1nmo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/dir/tmLogo_dirjtcw2mo8s269n_128.webp",
+      "shortName": "IND",
+      "commissioner": false,
+      "logoId": "dirjtcw2mo8s269n"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/wv4/tmLogo_wv4fl82skxgu7v8r_256.jpg",
+      "name": "Los Angeles Clippers",
+      "id": "83t7atzdmo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/wv4/tmLogo_wv4fl82skxgu7v8r_128.jpg",
+      "shortName": "LAC",
+      "commissioner": false,
+      "logoId": "wv4fl82skxgu7v8r"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/jay/tmLogo_jaydl5ixmh0u6qx1_256.webp",
+      "name": "Los Angeles Lakers",
+      "id": "moll1pqfmo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/jay/tmLogo_jaydl5ixmh0u6qx1_128.webp",
+      "shortName": "LAL",
+      "commissioner": false,
+      "logoId": "jaydl5ixmh0u6qx1"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/vcb/tmLogo_vcbd6pi2m8xlz1z6_256.webp",
+      "name": "Memphis Grizzlies",
+      "id": "w5swaj3gmo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/vcb/tmLogo_vcbd6pi2m8xlz1z6_128.webp",
+      "shortName": "MEM",
+      "commissioner": true,
+      "logoId": "vcbd6pi2m8xlz1z6"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/u6p/tmLogo_u6plvngfmcch9ilw_256.webp",
+      "name": "Miami Heat",
+      "id": "5plpm1skmo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/u6p/tmLogo_u6plvngfmcch9ilw_128.webp",
+      "shortName": "MIA",
+      "commissioner": false,
+      "logoId": "u6plvngfmcch9ilw"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/d9s/tmLogo_d9s2ob0uktdbk6s0_256.jpg",
+      "name": "Milwaukee Bucks",
+      "id": "arndseb2mo1jpsti",
+      "logoUrl128": "https://fantraximg.com/logos/d9s/tmLogo_d9s2ob0uktdbk6s0_128.jpg",
+      "shortName": "MIL",
+      "commissioner": false,
+      "logoId": "d9s2ob0uktdbk6s0"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/bbk/tmLogo_bbkti4gomd2gj4y6_256.webp",
+      "name": "Minnesota Timberwolves",
+      "id": "el70y9qdmo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/bbk/tmLogo_bbkti4gomd2gj4y6_128.webp",
+      "shortName": "MIN",
+      "commissioner": true,
+      "logoId": "bbkti4gomd2gj4y6"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/d7v/tmLogo_d7vuc8pjlyg3qx5x_256.jpg",
+      "name": "New Orleans Pelicans",
+      "id": "r0rf6p3bmo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/d7v/tmLogo_d7vuc8pjlyg3qx5x_128.jpg",
+      "shortName": "NO",
+      "commissioner": false,
+      "logoId": "d7vuc8pjlyg3qx5x"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/ord/tmLogo_ordlqu1pl6cf69an_256.jpg",
+      "name": "New York Knicks",
+      "id": "ntqrpbj7mo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/ord/tmLogo_ordlqu1pl6cf69an_128.jpg",
+      "shortName": "NY",
+      "commissioner": false,
+      "logoId": "ordlqu1pl6cf69an"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/ylj/tmLogo_yljgrhlakx5ix0gk_256.jpg",
+      "name": "Oklahoma City Thunder",
+      "id": "7mrroyt3mo1jpsti",
+      "logoUrl128": "https://fantraximg.com/logos/ylj/tmLogo_yljgrhlakx5ix0gk_128.jpg",
+      "shortName": "OKC",
+      "commissioner": false,
+      "logoId": "yljgrhlakx5ix0gk"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/108/tmLogo_108qebggksvuwk4q_256.jpg",
+      "name": "Orlando Magic",
+      "id": "nc9617e5mo1jpsti",
+      "logoUrl128": "https://fantraximg.com/logos/108/tmLogo_108qebggksvuwk4q_128.jpg",
+      "shortName": "ORL",
+      "commissioner": false,
+      "logoId": "108qebggksvuwk4q"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/7kt/tmLogo_7ktcflxhkt5w9fwb_256.jpg",
+      "name": "Philadelphia 76ers",
+      "id": "jm9endj9mo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/7kt/tmLogo_7ktcflxhkt5w9fwb_128.jpg",
+      "shortName": "PHI",
+      "commissioner": false,
+      "logoId": "7ktcflxhkt5w9fwb"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/83h/tmLogo_83h6h46mkquiuv9c_256.jpg",
+      "name": "Phoenix Suns",
+      "id": "zq9qshezmo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/83h/tmLogo_83h6h46mkquiuv9c_128.jpg",
+      "shortName": "PHX",
+      "commissioner": false,
+      "logoId": "83h6h46mkquiuv9c"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/tob/tmLogo_tob9pfvol6083v6f_256.jpg",
+      "name": "Portland Trail Blazers",
+      "id": "o2w0x90tmo1jpsti",
+      "logoUrl128": "https://fantraximg.com/logos/tob/tmLogo_tob9pfvol6083v6f_128.jpg",
+      "shortName": "POR",
+      "commissioner": false,
+      "logoId": "tob9pfvol6083v6f"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/6ob/tmLogo_6obszs20llawgtit_256.jpg",
+      "name": "Sacramento Kings",
+      "id": "n4w6rz9kmo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/6ob/tmLogo_6obszs20llawgtit_128.jpg",
+      "shortName": "SAC",
+      "commissioner": false,
+      "logoId": "6obszs20llawgtit"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/v6u/tmLogo_v6ur5vjxmvh1waro_256.webp",
+      "name": "San Antonio Spurs",
+      "id": "pfs3odd6mo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/v6u/tmLogo_v6ur5vjxmvh1waro_128.webp",
+      "shortName": "SA",
+      "commissioner": false,
+      "logoId": "v6ur5vjxmvh1waro"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/hol/tmLogo_holgeo01kt9cbz4o_256.jpg",
+      "name": "Toronto Raptors",
+      "id": "ajywxgydmo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/hol/tmLogo_holgeo01kt9cbz4o_128.jpg",
+      "shortName": "TOR",
+      "commissioner": false,
+      "logoId": "holgeo01kt9cbz4o"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/n7x/tmLogo_n7xumq5kkteblkdq_256.jpg",
+      "name": "Utah Jazz",
+      "id": "qdkzaiycmo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/n7x/tmLogo_n7xumq5kkteblkdq_128.jpg",
+      "shortName": "UTA",
+      "commissioner": false,
+      "logoId": "n7xumq5kkteblkdq"
+     },
+     {
+      "logoUrl256": "https://fantraximg.com/logos/cki/tmLogo_cki4vefclpa40s3q_256.jpg",
+      "name": "Washington Wizards",
+      "id": "wl5cs2g9mo1jpstj",
+      "logoUrl128": "https://fantraximg.com/logos/cki/tmLogo_cki4vefclpa40s3q_128.jpg",
+      "shortName": "WSH",
+      "commissioner": true,
+      "logoId": "cki4vefclpa40s3q"
+     }
+    ],
+    "displayedLists": {
+     "statsTypes": [
+      {
+       "code": "REAL",
+       "name": "NBA",
+       "id": "1"
+      },
+      {
+       "code": "FANTASY",
+       "name": "Fantasy Team",
+       "id": "2"
+      },
+      {
+       "code": "FANTASY_FULL",
+       "name": "Full Fantasy Team",
+       "id": "3"
+      }
+     ],
+     "goBackDays": [
+      1,
+      7,
+      14,
+      30,
+      60
+     ],
+     "scoringCategoryTypes": [
+      {
+       "value": "Tracked",
+       "key": "5"
+      },
+      {
+       "value": "Tracked (Per-Game)",
+       "key": "7"
+      },
+      {
+       "value": "Standard",
+       "key": "1"
+      },
+      {
+       "value": "Extra",
+       "key": "2"
+      }
+     ],
+     "seasonOrProjections": [
+      {
+       "code": "PROJECTION_0_41n_SEASON",
+       "endDate": 1807502399000,
+       "name": "Projected - Season",
+       "shortName": "Proj - Season",
+       "timeframeTypeCode": "PROJECTED_SEASON",
+       "startDate": 1792468800000
+      },
+      {
+       "code": "PROJECTION_0_41n_EVENT_PROJECTED_WEEKLY",
+       "endDate": 1807502399000,
+       "name": "Projected - Per Game",
+       "shortName": "Proj - Per Game",
+       "timeframeTypeCode": "PROJECTED_WEEKLY",
+       "startDate": 1792468800000
+      },
+      {
+       "code": "SEASON_41n_YEAR_TO_DATE",
+       "endDate": 1807502399000,
+       "name": "2026-27 Reg Season - YTD",
+       "showGoBackDays": true,
+       "shortName": "2026-27 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1792468800000
+      },
+      {
+       "code": "SEASON_41n_BY_PERIOD",
+       "endDate": 1807502399000,
+       "name": "2026-27 Reg Season - Period",
+       "showGoBackDays": true,
+       "shortName": "2026-27 Reg - Period",
+       "timeframeTypeCode": "BY_PERIOD",
+       "startDate": 1792468800000
+      },
+      {
+       "code": "SEASON_41n_BY_DATE",
+       "endDate": 1807502399000,
+       "name": "2026-27 Reg Season - Dates",
+       "showGoBackDays": true,
+       "shortName": "2026-27 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1792468800000
+      },
+      {
+       "code": "SEASON_41l_YEAR_TO_DATE",
+       "endDate": 1776052799000,
+       "name": "2025-26 Reg Season - YTD",
+       "shortName": "2025-26 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1761019200000
+      },
+      {
+       "code": "SEASON_41l_BY_DATE",
+       "endDate": 1776052799000,
+       "name": "2025-26 Reg Season - Dates",
+       "shortName": "2025-26 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1761019200000
+      },
+      {
+       "code": "SEASON_41j_YEAR_TO_DATE",
+       "endDate": 1744603199000,
+       "name": "2024-25 Reg Season - YTD",
+       "shortName": "2024-25 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1729569600000
+      },
+      {
+       "code": "SEASON_41j_BY_DATE",
+       "endDate": 1744603199000,
+       "name": "2024-25 Reg Season - Dates",
+       "shortName": "2024-25 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1729569600000
+      },
+      {
+       "code": "SEASON_41h_YEAR_TO_DATE",
+       "endDate": 1713153599000,
+       "name": "2023-24 Reg Season - YTD",
+       "shortName": "2023-24 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1698120000000
+      },
+      {
+       "code": "SEASON_41h_BY_DATE",
+       "endDate": 1713153599000,
+       "name": "2023-24 Reg Season - Dates",
+       "shortName": "2023-24 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1698120000000
+      },
+      {
+       "code": "SEASON_41f_YEAR_TO_DATE",
+       "endDate": 1681099199000,
+       "name": "2022-23 Reg Season - YTD",
+       "shortName": "2022-23 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1666065600000
+      },
+      {
+       "code": "SEASON_41f_BY_DATE",
+       "endDate": 1681099199000,
+       "name": "2022-23 Reg Season - Dates",
+       "shortName": "2022-23 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1666065600000
+      },
+      {
+       "code": "SEASON_41d_YEAR_TO_DATE",
+       "endDate": 1649649599000,
+       "name": "2021-22 Reg Season - YTD",
+       "shortName": "2021-22 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1634616000000
+      },
+      {
+       "code": "SEASON_41d_BY_DATE",
+       "endDate": 1649649599000,
+       "name": "2021-22 Reg Season - Dates",
+       "shortName": "2021-22 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1634616000000
+      },
+      {
+       "code": "SEASON_41b_YEAR_TO_DATE",
+       "endDate": 1621223999000,
+       "name": "2020-21 Reg Season - YTD",
+       "shortName": "2020-21 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1608613200000
+      },
+      {
+       "code": "SEASON_41b_BY_DATE",
+       "endDate": 1621223999000,
+       "name": "2020-21 Reg Season - Dates",
+       "shortName": "2020-21 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1608613200000
+      },
+      {
+       "code": "SEASON_40z_YEAR_TO_DATE",
+       "endDate": 1597463999000,
+       "name": "2019-20 Reg Season - YTD",
+       "shortName": "2019-20 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1571716800000
+      },
+      {
+       "code": "SEASON_40z_BY_DATE",
+       "endDate": 1597463999000,
+       "name": "2019-20 Reg Season - Dates",
+       "shortName": "2019-20 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1571716800000
+      },
+      {
+       "code": "SEASON_40x_YEAR_TO_DATE",
+       "endDate": 1554955199000,
+       "name": "2018-19 Reg Season - YTD",
+       "shortName": "2018-19 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1539662400000
+      },
+      {
+       "code": "SEASON_40x_BY_DATE",
+       "endDate": 1554955199000,
+       "name": "2018-19 Reg Season - Dates",
+       "shortName": "2018-19 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1539662400000
+      },
+      {
+       "code": "SEASON_40v_YEAR_TO_DATE",
+       "endDate": 1523505599000,
+       "name": "2017-18 Reg Season - YTD",
+       "shortName": "2017-18 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1508212800000
+      },
+      {
+       "code": "SEASON_40v_BY_DATE",
+       "endDate": 1523505599000,
+       "name": "2017-18 Reg Season - Dates",
+       "shortName": "2017-18 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1508212800000
+      },
+      {
+       "code": "SEASON_40t_YEAR_TO_DATE",
+       "endDate": 1492055999000,
+       "name": "2016-17 Reg Season - YTD",
+       "shortName": "2016-17 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1477368000000
+      },
+      {
+       "code": "SEASON_40t_BY_DATE",
+       "endDate": 1492055999000,
+       "name": "2016-17 Reg Season - Dates",
+       "shortName": "2016-17 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1477368000000
+      },
+      {
+       "code": "SEASON_40r_YEAR_TO_DATE",
+       "endDate": 1460606399000,
+       "name": "2015-16 Reg Season - YTD",
+       "shortName": "2015-16 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1445918400000
+      },
+      {
+       "code": "SEASON_40r_BY_DATE",
+       "endDate": 1460606399000,
+       "name": "2015-16 Reg Season - Dates",
+       "shortName": "2015-16 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1445918400000
+      },
+      {
+       "code": "SEASON_40p_YEAR_TO_DATE",
+       "endDate": 1429156799000,
+       "name": "2014-15 Reg Season - YTD",
+       "shortName": "2014-15 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1414468800000
+      },
+      {
+       "code": "SEASON_40p_BY_DATE",
+       "endDate": 1429156799000,
+       "name": "2014-15 Reg Season - Dates",
+       "shortName": "2014-15 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1414468800000
+      },
+      {
+       "code": "SEASON_40n_YEAR_TO_DATE",
+       "endDate": 1397707199000,
+       "name": "2013-14 Reg Season - YTD",
+       "shortName": "2013-14 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1383019200000
+      },
+      {
+       "code": "SEASON_40n_BY_DATE",
+       "endDate": 1397707199000,
+       "name": "2013-14 Reg Season - Dates",
+       "shortName": "2013-14 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1383019200000
+      },
+      {
+       "code": "SEASON_40l_YEAR_TO_DATE",
+       "endDate": 1366257599000,
+       "name": "2012-13 Reg Season - YTD",
+       "shortName": "2012-13 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1351569600000
+      },
+      {
+       "code": "SEASON_40l_BY_DATE",
+       "endDate": 1366257599000,
+       "name": "2012-13 Reg Season - Dates",
+       "shortName": "2012-13 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1351569600000
+      },
+      {
+       "code": "SEASON_40j_YEAR_TO_DATE",
+       "endDate": 1335499199000,
+       "name": "2011-12 Reg Season - YTD",
+       "shortName": "2011-12 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1324789200000
+      },
+      {
+       "code": "SEASON_40j_BY_DATE",
+       "endDate": 1335499199000,
+       "name": "2011-12 Reg Season - Dates",
+       "shortName": "2011-12 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1324789200000
+      },
+      {
+       "code": "SEASON_40h_YEAR_TO_DATE",
+       "endDate": 1302753599000,
+       "name": "2010-11 Reg Season - YTD",
+       "shortName": "2010-11 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1288065600000
+      },
+      {
+       "code": "SEASON_40h_BY_DATE",
+       "endDate": 1302753599000,
+       "name": "2010-11 Reg Season - Dates",
+       "shortName": "2010-11 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1288065600000
+      },
+      {
+       "code": "SEASON_40f_YEAR_TO_DATE",
+       "endDate": 1271303999000,
+       "name": "2009-10 Reg Season - YTD",
+       "shortName": "2009-10 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1256616000000
+      },
+      {
+       "code": "SEASON_40f_BY_DATE",
+       "endDate": 1271303999000,
+       "name": "2009-10 Reg Season - Dates",
+       "shortName": "2009-10 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1256616000000
+      },
+      {
+       "code": "SEASON_40c_YEAR_TO_DATE",
+       "endDate": 1239854399000,
+       "name": "2008-09 Reg Season - YTD",
+       "shortName": "2008-09 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1225166400000
+      },
+      {
+       "code": "SEASON_40c_BY_DATE",
+       "endDate": 1239854399000,
+       "name": "2008-09 Reg Season - Dates",
+       "shortName": "2008-09 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1225166400000
+      },
+      {
+       "code": "SEASON_409_YEAR_TO_DATE",
+       "endDate": 1208404799000,
+       "name": "2007-08 Reg Season - YTD",
+       "shortName": "2007-08 Reg - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1194148800000
+      },
+      {
+       "code": "SEASON_409_BY_DATE",
+       "endDate": 1208404799000,
+       "name": "2007-08 Reg Season - Dates",
+       "shortName": "2007-08 Reg - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1194148800000
+      },
+      {
+       "code": "SEASON_41m_YEAR_TO_DATE",
+       "endDate": 1782100799000,
+       "name": "2025-26 Playoffs - YTD",
+       "shortName": "2025-26 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1776139200000
+      },
+      {
+       "code": "SEASON_41m_BY_DATE",
+       "endDate": 1782100799000,
+       "name": "2025-26 Playoffs - Dates",
+       "shortName": "2025-26 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1776139200000
+      },
+      {
+       "code": "SEASON_41k_YEAR_TO_DATE",
+       "endDate": 1750651199000,
+       "name": "2024-25 Playoffs - YTD",
+       "shortName": "2024-25 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1745035200000
+      },
+      {
+       "code": "SEASON_41k_BY_DATE",
+       "endDate": 1750651199000,
+       "name": "2024-25 Playoffs - Dates",
+       "shortName": "2024-25 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1745035200000
+      },
+      {
+       "code": "SEASON_41i_YEAR_TO_DATE",
+       "endDate": 1719201599000,
+       "name": "2023-24 Playoffs - YTD",
+       "shortName": "2023-24 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1713585600000
+      },
+      {
+       "code": "SEASON_41i_BY_DATE",
+       "endDate": 1719201599000,
+       "name": "2023-24 Playoffs - Dates",
+       "shortName": "2023-24 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1713585600000
+      },
+      {
+       "code": "SEASON_41g_YEAR_TO_DATE",
+       "endDate": 1687147199000,
+       "name": "2022-23 Playoffs - YTD",
+       "shortName": "2022-23 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1681531200000
+      },
+      {
+       "code": "SEASON_41g_BY_DATE",
+       "endDate": 1687147199000,
+       "name": "2022-23 Playoffs - Dates",
+       "shortName": "2022-23 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1681531200000
+      },
+      {
+       "code": "SEASON_41e_YEAR_TO_DATE",
+       "endDate": 1655697599000,
+       "name": "2021-22 Playoffs - YTD",
+       "shortName": "2021-22 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1650081600000
+      },
+      {
+       "code": "SEASON_41e_BY_DATE",
+       "endDate": 1655697599000,
+       "name": "2021-22 Playoffs - Dates",
+       "shortName": "2021-22 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1650081600000
+      },
+      {
+       "code": "SEASON_41c_YEAR_TO_DATE",
+       "endDate": 1627012799000,
+       "name": "2020-21 Playoffs - YTD",
+       "shortName": "2020-21 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1621310400000
+      },
+      {
+       "code": "SEASON_41c_BY_DATE",
+       "endDate": 1627012799000,
+       "name": "2020-21 Playoffs - Dates",
+       "shortName": "2020-21 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1621310400000
+      },
+      {
+       "code": "SEASON_41a_YEAR_TO_DATE",
+       "endDate": 1602647999000,
+       "name": "2019-20 Playoffs - YTD",
+       "shortName": "2019-20 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1597636800000
+      },
+      {
+       "code": "SEASON_41a_BY_DATE",
+       "endDate": 1602647999000,
+       "name": "2019-20 Playoffs - Dates",
+       "shortName": "2019-20 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1597636800000
+      },
+      {
+       "code": "SEASON_40y_YEAR_TO_DATE",
+       "endDate": 1560743999000,
+       "name": "2018-19 Playoffs - YTD",
+       "shortName": "2018-19 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1555128000000
+      },
+      {
+       "code": "SEASON_40y_BY_DATE",
+       "endDate": 1560743999000,
+       "name": "2018-19 Playoffs - Dates",
+       "shortName": "2018-19 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1555128000000
+      },
+      {
+       "code": "SEASON_40w_YEAR_TO_DATE",
+       "endDate": 1529294399000,
+       "name": "2017-18 Playoffs - YTD",
+       "shortName": "2017-18 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1523678400000
+      },
+      {
+       "code": "SEASON_40w_BY_DATE",
+       "endDate": 1529294399000,
+       "name": "2017-18 Playoffs - Dates",
+       "shortName": "2017-18 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1523678400000
+      },
+      {
+       "code": "SEASON_40u_YEAR_TO_DATE",
+       "endDate": 1497844799000,
+       "name": "2016-17 Playoffs - YTD",
+       "shortName": "2016-17 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1492228800000
+      },
+      {
+       "code": "SEASON_40u_BY_DATE",
+       "endDate": 1497844799000,
+       "name": "2016-17 Playoffs - Dates",
+       "shortName": "2016-17 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1492228800000
+      },
+      {
+       "code": "SEASON_40s_YEAR_TO_DATE",
+       "endDate": 1466395199000,
+       "name": "2015-16 Playoffs - YTD",
+       "shortName": "2015-16 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1460779200000
+      },
+      {
+       "code": "SEASON_40s_BY_DATE",
+       "endDate": 1466395199000,
+       "name": "2015-16 Playoffs - Dates",
+       "shortName": "2015-16 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1460779200000
+      },
+      {
+       "code": "SEASON_40q_YEAR_TO_DATE",
+       "endDate": 1434686399000,
+       "name": "2014-15 Playoffs - YTD",
+       "shortName": "2014-15 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1429329600000
+      },
+      {
+       "code": "SEASON_40q_BY_DATE",
+       "endDate": 1434686399000,
+       "name": "2014-15 Playoffs - Dates",
+       "shortName": "2014-15 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1429329600000
+      },
+      {
+       "code": "SEASON_40o_YEAR_TO_DATE",
+       "endDate": 1403063999000,
+       "name": "2013-14 Playoffs - YTD",
+       "shortName": "2013-14 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1397880000000
+      },
+      {
+       "code": "SEASON_40o_BY_DATE",
+       "endDate": 1403063999000,
+       "name": "2013-14 Playoffs - Dates",
+       "shortName": "2013-14 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1397880000000
+      },
+      {
+       "code": "SEASON_40m_YEAR_TO_DATE",
+       "endDate": 1371787199000,
+       "name": "2012-13 Playoffs - YTD",
+       "shortName": "2012-13 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1366430400000
+      },
+      {
+       "code": "SEASON_40m_BY_DATE",
+       "endDate": 1371787199000,
+       "name": "2012-13 Playoffs - Dates",
+       "shortName": "2012-13 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1366430400000
+      },
+      {
+       "code": "SEASON_40k_YEAR_TO_DATE",
+       "endDate": 1340769599000,
+       "name": "2011-12 Playoffs - YTD",
+       "shortName": "2011-12 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1335585600000
+      },
+      {
+       "code": "SEASON_40k_BY_DATE",
+       "endDate": 1340769599000,
+       "name": "2011-12 Playoffs - Dates",
+       "shortName": "2011-12 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1335585600000
+      },
+      {
+       "code": "SEASON_40i_YEAR_TO_DATE",
+       "endDate": 1308283199000,
+       "name": "2010-11 Playoffs - YTD",
+       "shortName": "2010-11 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1302926400000
+      },
+      {
+       "code": "SEASON_40i_BY_DATE",
+       "endDate": 1308283199000,
+       "name": "2010-11 Playoffs - Dates",
+       "shortName": "2010-11 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1302926400000
+      },
+      {
+       "code": "SEASON_40g_YEAR_TO_DATE",
+       "endDate": 1277956799000,
+       "name": "2009-10 Playoffs - YTD",
+       "shortName": "2009-10 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1271476800000
+      },
+      {
+       "code": "SEASON_40g_BY_DATE",
+       "endDate": 1277956799000,
+       "name": "2009-10 Playoffs - Dates",
+       "shortName": "2009-10 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1271476800000
+      },
+      {
+       "code": "SEASON_40d_YEAR_TO_DATE",
+       "endDate": 1245643199000,
+       "name": "2008-09 Playoffs - YTD",
+       "shortName": "2008-09 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1239940800000
+      },
+      {
+       "code": "SEASON_40d_BY_DATE",
+       "endDate": 1245643199000,
+       "name": "2008-09 Playoffs - Dates",
+       "shortName": "2008-09 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1239940800000
+      },
+      {
+       "code": "SEASON_40a_YEAR_TO_DATE",
+       "endDate": 1213761599000,
+       "name": "2007-08 Playoffs - YTD",
+       "shortName": "2007-08 Plyff - YTD",
+       "timeframeTypeCode": "YEAR_TO_DATE",
+       "startDate": 1208577600000
+      },
+      {
+       "code": "SEASON_40a_BY_DATE",
+       "endDate": 1213761599000,
+       "name": "2007-08 Playoffs - Dates",
+       "shortName": "2007-08 Plyff - Dates",
+       "timeframeTypeCode": "BY_DATE",
+       "startDate": 1208577600000
+      }
+     ],
+     "periodList": [
+      "1 (Tue Oct 20)",
+      "2 (Wed Oct 21)",
+      "3 (Thu Oct 22)",
+      "4 (Fri Oct 23)",
+      "5 (Sat Oct 24)",
+      "6 (Sun Oct 25)",
+      "7 (Mon Oct 26)",
+      "8 (Tue Oct 27)",
+      "9 (Wed Oct 28)",
+      "10 (Thu Oct 29)",
+      "11 (Fri Oct 30)",
+      "12 (Sat Oct 31)",
+      "13 (Sun Nov 1)",
+      "14 (Mon Nov 2)",
+      "15 (Tue Nov 3)",
+      "16 (Wed Nov 4)",
+      "17 (Thu Nov 5)",
+      "18 (Fri Nov 6)",
+      "19 (Sat Nov 7)",
+      "20 (Sun Nov 8)",
+      "21 (Mon Nov 9)",
+      "22 (Tue Nov 10)",
+      "23 (Wed Nov 11)",
+      "24 (Thu Nov 12)",
+      "25 (Fri Nov 13)",
+      "26 (Sat Nov 14)",
+      "27 (Sun Nov 15)",
+      "28 (Mon Nov 16)",
+      "29 (Tue Nov 17)",
+      "30 (Wed Nov 18)",
+      "31 (Thu Nov 19)",
+      "32 (Fri Nov 20)",
+      "33 (Sat Nov 21)",
+      "34 (Sun Nov 22)",
+      "35 (Mon Nov 23)",
+      "36 (Tue Nov 24)",
+      "37 (Wed Nov 25)",
+      "38 (Thu Nov 26)",
+      "39 (Fri Nov 27)",
+      "40 (Sat Nov 28)",
+      "41 (Sun Nov 29)",
+      "42 (Mon Nov 30)",
+      "43 (Tue Dec 1)",
+      "44 (Wed Dec 2)",
+      "45 (Thu Dec 3)",
+      "46 (Fri Dec 4)",
+      "47 (Sat Dec 5)",
+      "48 (Sun Dec 6)",
+      "49 (Mon Dec 7)",
+      "50 (Tue Dec 8)",
+      "51 (Wed Dec 9)",
+      "52 (Thu Dec 10)",
+      "53 (Fri Dec 11)",
+      "54 (Sat Dec 12)",
+      "55 (Sun Dec 13)",
+      "56 (Mon Dec 14)",
+      "57 (Tue Dec 15)",
+      "58 (Wed Dec 16)",
+      "59 (Thu Dec 17)",
+      "60 (Fri Dec 18)",
+      "61 (Sat Dec 19)",
+      "62 (Sun Dec 20)",
+      "63 (Mon Dec 21)",
+      "64 (Tue Dec 22)",
+      "65 (Wed Dec 23)",
+      "66 (Thu Dec 24)",
+      "67 (Fri Dec 25)",
+      "68 (Sat Dec 26)",
+      "69 (Sun Dec 27)",
+      "70 (Mon Dec 28)",
+      "71 (Tue Dec 29)",
+      "72 (Wed Dec 30)",
+      "73 (Thu Dec 31)",
+      "74 (Fri Jan 1)",
+      "75 (Sat Jan 2)",
+      "76 (Sun Jan 3)",
+      "77 (Mon Jan 4)",
+      "78 (Tue Jan 5)",
+      "79 (Wed Jan 6)",
+      "80 (Thu Jan 7)",
+      "81 (Fri Jan 8)",
+      "82 (Sat Jan 9)",
+      "83 (Sun Jan 10)",
+      "84 (Mon Jan 11)",
+      "85 (Tue Jan 12)",
+      "86 (Wed Jan 13)",
+      "87 (Thu Jan 14)",
+      "88 (Fri Jan 15)",
+      "89 (Sat Jan 16)",
+      "90 (Sun Jan 17)",
+      "91 (Mon Jan 18)",
+      "92 (Tue Jan 19)",
+      "93 (Wed Jan 20)",
+      "94 (Thu Jan 21)",
+      "95 (Fri Jan 22)",
+      "96 (Sat Jan 23)",
+      "97 (Sun Jan 24)",
+      "98 (Mon Jan 25)",
+      "99 (Tue Jan 26)",
+      "100 (Wed Jan 27)",
+      "101 (Thu Jan 28)",
+      "102 (Fri Jan 29)",
+      "103 (Sat Jan 30)",
+      "104 (Sun Jan 31)",
+      "105 (Mon Feb 1)",
+      "106 (Tue Feb 2)",
+      "107 (Wed Feb 3)",
+      "108 (Thu Feb 4)",
+      "109 (Fri Feb 5)",
+      "110 (Sat Feb 6)",
+      "111 (Sun Feb 7)",
+      "112 (Mon Feb 8)",
+      "113 (Tue Feb 9)",
+      "114 (Wed Feb 10)",
+      "115 (Thu Feb 11)",
+      "116 (Fri Feb 12)",
+      "117 (Sat Feb 13)",
+      "118 (Sun Feb 14)",
+      "119 (Mon Feb 15)",
+      "120 (Tue Feb 16)",
+      "121 (Wed Feb 17)",
+      "122 (Thu Feb 18)",
+      "123 (Fri Feb 19)",
+      "124 (Sat Feb 20)",
+      "125 (Sun Feb 21)",
+      "126 (Mon Feb 22)",
+      "127 (Tue Feb 23)",
+      "128 (Wed Feb 24)",
+      "129 (Thu Feb 25)",
+      "130 (Fri Feb 26)",
+      "131 (Sat Feb 27)",
+      "132 (Sun Feb 28)",
+      "133 (Mon Mar 1)",
+      "134 (Tue Mar 2)",
+      "135 (Wed Mar 3)",
+      "136 (Thu Mar 4)",
+      "137 (Fri Mar 5)",
+      "138 (Sat Mar 6)",
+      "139 (Sun Mar 7)",
+      "140 (Mon Mar 8)",
+      "141 (Tue Mar 9)",
+      "142 (Wed Mar 10)",
+      "143 (Thu Mar 11)",
+      "144 (Fri Mar 12)",
+      "145 (Sat Mar 13)",
+      "146 (Sun Mar 14)",
+      "147 (Mon Mar 15)",
+      "148 (Tue Mar 16)",
+      "149 (Wed Mar 17)",
+      "150 (Thu Mar 18)",
+      "151 (Fri Mar 19)",
+      "152 (Sat Mar 20)",
+      "153 (Sun Mar 21)",
+      "154 (Mon Mar 22)",
+      "155 (Tue Mar 23)",
+      "156 (Wed Mar 24)",
+      "157 (Thu Mar 25)",
+      "158 (Fri Mar 26)",
+      "159 (Sat Mar 27)",
+      "160 (Sun Mar 28)",
+      "161 (Mon Mar 29)",
+      "162 (Tue Mar 30)",
+      "163 (Wed Mar 31)",
+      "164 (Thu Apr 1)",
+      "165 (Fri Apr 2)",
+      "166 (Sat Apr 3)",
+      "167 (Sun Apr 4)",
+      "168 (Mon Apr 5)",
+      "169 (Tue Apr 6)",
+      "170 (Wed Apr 7)",
+      "171 (Thu Apr 8)",
+      "172 (Fri Apr 9)",
+      "173 (Sat Apr 10)",
+      "174 (Sun Apr 11)"
+     ]
+    },
+    "availableActiveViewType": "ALL_ROWS",
+    "leagueNotices": [],
+    "draftPicksData": {
+     "tableData": [
+      [
+       "2027",
+       "1, 1(CLE), 1(MIA), 1(LAC), 2, 2(WSH), 2(NO), 2(IND), 2(MIA)"
+      ],
+      [
+       "2028",
+       "1, 1(WSH), 1(MIA), 1(MIN), 2, 2(MIA), 2(MIN)"
+      ],
+      [
+       "2029",
+       "1, 1(LAC), 2, 2(WSH), 2(MIA)"
+      ],
+      [
+       "2030",
+       "1, 2, 2(NO)"
+      ],
+      [
+       "2031",
+       "1, 1(LAL), 2, 2(WSH)"
+      ],
+      [
+       "2032",
+       "1, 2, 2(HOU)"
+      ],
+      [
+       "2033",
+       "1, 2(LAL)"
+      ]
+     ],
+     "draftPicksPerYear": [
+      {
+       "year": 2027,
+       "draftPickList": [
+        {
+         "round": 1,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 1,
+         "origOwnerTeamId": "z76sg6tsmo1jpsti"
+        },
+        {
+         "round": 1,
+         "origOwnerTeamId": "5plpm1skmo1jpstj"
+        },
+        {
+         "round": 1,
+         "origOwnerTeamId": "83t7atzdmo1jpstj"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "wl5cs2g9mo1jpstj"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "r0rf6p3bmo1jpstj"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "81imbx1nmo1jpstj"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "5plpm1skmo1jpstj"
+        }
+       ],
+       "actions": [
+        {
+         "typeId": "4"
+        }
+       ]
+      },
+      {
+       "year": 2028,
+       "draftPickList": [
+        {
+         "round": 1,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 1,
+         "origOwnerTeamId": "wl5cs2g9mo1jpstj"
+        },
+        {
+         "round": 1,
+         "origOwnerTeamId": "5plpm1skmo1jpstj"
+        },
+        {
+         "round": 1,
+         "origOwnerTeamId": "el70y9qdmo1jpstj"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "5plpm1skmo1jpstj"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "el70y9qdmo1jpstj"
+        }
+       ],
+       "actions": [
+        {
+         "typeId": "4"
+        }
+       ]
+      },
+      {
+       "year": 2029,
+       "draftPickList": [
+        {
+         "round": 1,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 1,
+         "origOwnerTeamId": "83t7atzdmo1jpstj"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "wl5cs2g9mo1jpstj"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "5plpm1skmo1jpstj"
+        }
+       ],
+       "actions": [
+        {
+         "typeId": "4"
+        }
+       ]
+      },
+      {
+       "year": 2030,
+       "draftPickList": [
+        {
+         "round": 1,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "r0rf6p3bmo1jpstj"
+        }
+       ],
+       "actions": [
+        {
+         "typeId": "4"
+        }
+       ]
+      },
+      {
+       "year": 2031,
+       "draftPickList": [
+        {
+         "round": 1,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 1,
+         "origOwnerTeamId": "moll1pqfmo1jpstj"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "wl5cs2g9mo1jpstj"
+        }
+       ],
+       "actions": [
+        {
+         "typeId": "4"
+        }
+       ]
+      },
+      {
+       "year": 2032,
+       "draftPickList": [
+        {
+         "round": 1,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "chbdztyimo1jpstj"
+        }
+       ],
+       "actions": [
+        {
+         "typeId": "4"
+        }
+       ]
+      },
+      {
+       "year": 2033,
+       "draftPickList": [
+        {
+         "round": 1,
+         "origOwnerTeamId": "ey8ec4urmo1jpsti"
+        },
+        {
+         "round": 2,
+         "origOwnerTeamId": "moll1pqfmo1jpstj"
+        }
+       ],
+       "actions": [
+        {
+         "typeId": "4"
+        }
+       ]
+      }
+     ],
+     "tableTitle": "Draft Picks",
+     "tableHeader": [
+      "Year",
+      "Draft Picks"
+     ]
+    }
+   }
+  }
+ ]
+}

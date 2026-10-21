@@ -133,23 +133,25 @@ describe("dailyExpectation (availability baseline v0)", () => {
     reason: dnp ? "COACH'S DECISION" : undefined,
     stats: { min, pts, reb: 0, ast: 0, stl: 0, blk: 0, tov: 0, fgm: 0, fga: 0, fg3m: 0, fg3a: 0, ftm: 0, fta: 0, pf: 0, plus_minus: 0 },
   });
+  /** A ruleset whose scoring is all 0 placeholders, as the Hawks' was before Fantrax's values were read on Oct 21. */
+  const placeholder = { ...ruleset, scoring: { ...ruleset.scoring, rules: ruleset.scoring.kind === "points" ? ruleset.scoring.rules.map((r) => ({ ...r, points: 0 })) : [] } } as typeof ruleset;
   it("is 0 without a game, falls back to minutes while the scoring is a placeholder, and halves a GTD", () => {
     const history = [game(30, 20), game(34, 25), game(0, 0, true)];
-    expect(dailyExpectation({ ruleset, position: "G", history })).toMatchObject({ expected: 0, note: "no game today", games: 2 });
-    const healthy = dailyExpectation({ ruleset, position: "G", history, tipoff: new Date() });
+    expect(dailyExpectation({ ruleset: placeholder, position: "G", history })).toMatchObject({ expected: 0, note: "no game today", games: 2 });
+    const healthy = dailyExpectation({ ruleset: placeholder, position: "G", history, tipoff: new Date() });
     expect(healthy).toMatchObject({ expected: 32, perGame: 32, availability: 1, minutesFallback: true });
-    const gtd = dailyExpectation({ ruleset, position: "G", history, tipoff: new Date(), injury: { asOf: "2026-10-20", athleteId: "x", name: "x", position: "G", status: "Day-To-Day", fantasyStatus: "GTD", injury: "Left Hamstring" } });
+    const gtd = dailyExpectation({ ruleset: placeholder, position: "G", history, tipoff: new Date(), injury: { asOf: "2026-10-20", athleteId: "x", name: "x", position: "G", status: "Day-To-Day", fantasyStatus: "GTD", injury: "Left Hamstring" } });
     expect(gtd).toMatchObject({ expected: 16, availability: 0.5 });
     expect(gtd.note).toMatch(/GTD \(Left Hamstring\)/);
-    expect(dailyExpectation({ ruleset, position: "G", history, tipoff: new Date(), onIl: true }).expected).toBe(0);
-    const rookie = dailyExpectation({ ruleset, position: "G", history: [], tipoff: new Date(), depthRank: 2 });
+    expect(dailyExpectation({ ruleset: placeholder, position: "G", history, tipoff: new Date(), onIl: true }).expected).toBe(0);
+    const rookie = dailyExpectation({ ruleset: placeholder, position: "G", history: [], tipoff: new Date(), depthRank: 2 });
     expect(rookie).toMatchObject({ expected: 16, games: 0 });
     expect(rookie.note).toMatch(/depth rank 2 prior/);
-    expect(dailyExpectation({ ruleset, position: "G", history: [], tipoff: new Date() }).expected).toBe(0);
+    expect(dailyExpectation({ ruleset: placeholder, position: "G", history: [], tipoff: new Date() }).expected).toBe(0);
   });
-  it("scores games under the ruleset once it has weights", () => {
-    const fitted = { ...ruleset, scoring: { ...ruleset.scoring, rules: ruleset.scoring.kind === "points" ? ruleset.scoring.rules.map((r) => (r.stat === "pts" ? { ...r, points: 1 } : r)) : [] } };
-    const e = dailyExpectation({ ruleset: fitted as typeof ruleset, position: "G", history: [game(30, 20), game(34, 26)], tipoff: new Date() });
+  it("scores games under the real ruleset", () => {
+    const e = dailyExpectation({ ruleset, position: "G", history: [game(30, 20), game(34, 26)], tipoff: new Date() });
     expect(e).toMatchObject({ expected: 23, minutesFallback: false });
+    expect(e.note).toMatch(/pts\/g/);
   });
 });

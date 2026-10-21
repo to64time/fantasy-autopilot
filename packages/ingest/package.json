@@ -11,6 +11,8 @@
     "@fa/core": "workspace:*",
     "@fa/db": "workspace:*",
     "@fa/players": "workspace:*",
+    "@fa/rules": "workspace:*",
+    "@fa/scoring": "workspace:*",
     "csv-parse": "7.0.3",
     "hyparquet": "1.14.0",
     "hyparquet-compressors": "1.1.1"
