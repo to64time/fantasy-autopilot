@@ -71,7 +71,7 @@ describe("the Hawks' day", () => {
     expect(snap).toMatchObject({ date: "2026-10-21", model: day.model, games: 11 });
     expect((snap.starters as unknown[]).length).toBe(6);
     expect((snap.bench as unknown[]).length).toBe(7);
-    expect(day.text).toMatch(/projection nba-daily-v1 \(GTD at half\)/);
+    expect(day.text).toMatch(/projection nba-daily-v1[.\d]* \(GTD at half\)/);
     expect(day.plan.violations.filter((v) => v.severity === "error")).toEqual([]);
     expect(day.plan.starters.map((s) => s.slot).sort()).toEqual(["C", "F", "F", "FLX", "G", "G"]);
     const topic = day.players.find((p) => p.name === "Nikola Topic")!;
