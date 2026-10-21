@@ -1,0 +1,109 @@
+/**
+ * Runs the Hawks' approved lineups on Fantrax. Every 15 minutes, 9 AM - 7 PM Pacific: each `submitted` set_lineup row
+ * for the Hawks goes through `setLineup` (preview, execute, re-read) with Kyle's cookie; it ends `confirmed` with what
+ * the re-read showed, or `failed` with the reason. A row whose day is over, or whose approval expired, is not run.
+ * Nothing is retried blindly: a failed row stays failed and the next plan proposes afresh.
+ */
+import { logger, schedules } from "@trigger.dev/sdk";
+import { LoginRequiredError, setLineup } from "@fa/connector-fantrax";
+import { executionPolicy } from "@fa/core";
+import { type Db, type LeagueSettings, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
+import { easternDay } from "@fa/ingest";
+import type { SlotAssignment } from "@fa/rules";
+import { and, eq } from "drizzle-orm";
+import { env } from "../lib/env";
+import { fantraxClient, hawksConfig } from "../lib/hawks";
+import { HAWKS_LEAGUE_ID } from "./hawks-daily";
+
+export interface HawksExecuteReport {
+  considered: number;
+  results: Array<{ actionId: string; outcome: "confirmed" | "failed" | "skipped"; note: string }>;
+}
+
+export async function executeHawksSubmitted(db: Db, deps: { client: () => ReturnType<typeof fantraxClient>; now?: Date }): Promise<HawksExecuteReport> {
+  const now = deps.now ?? new Date();
+  const today = easternDay(now);
+  const actor = "executor:fantrax";
+  const report: HawksExecuteReport = { considered: 0, results: [] };
+  const [league] = await db.select().from(leagues).where(eq(leagues.id, HAWKS_LEAGUE_ID));
+  if (!league) return report;
+  const settings = (league.settings ?? {}) as LeagueSettings;
+  const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
+  const queue = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.status, "submitted"), eq(actions.type, "set_lineup"))).orderBy(actions.createdAt);
+  const { ruleset } = hawksConfig();
+  let client: ReturnType<typeof fantraxClient> | undefined;
+  for (const a of queue) {
+    report.considered++;
+    const skip = (note: string) => report.results.push({ actionId: a.id, outcome: "skipped", note });
+    if (blocking.length) {
+      skip(`open exception(s) block automation: ${blocking.map((e) => e.kind).join(", ")}`);
+      continue;
+    }
+    if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) {
+      skip("paused");
+      continue;
+    }
+    if (executionPolicy(settings.automation?.set_lineup) === "never") {
+      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "ladder", message: `set_lineup is approved in the ledger but the Hawks' automation level for it is ${settings.automation?.set_lineup ?? "unset"}; raise the level or cancel the move.` });
+      skip("ladder forbids execution at this automation level");
+      continue;
+    }
+    const rowDay = a.periodKey.slice(-10);
+    if (rowDay < today) {
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor, note: `approved for ${rowDay}; it is ${today}: not run` });
+      skip(r.ok ? `expired: ${rowDay} is over` : `stale day ${rowDay}, could not expire (${r.reason})`);
+      continue;
+    }
+    if (a.approvalExpiresAt && a.approvalExpiresAt < now) {
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: `approval expired at ${a.approvalExpiresAt.toISOString()} before execution` });
+      report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: "approval expired before execution" });
+      continue;
+    }
+    const payload = a.payload as { lineup?: SlotAssignment[]; fantraxPeriod?: number };
+    if (!Array.isArray(payload.lineup) || !payload.lineup.length) {
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: "payload has no lineup" });
+      report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: "payload has no lineup" });
+      continue;
+    }
+    client ??= deps.client();
+    let result;
+    try {
+      result = await setLineup(client, { ruleset, lineup: payload.lineup.filter((x) => x.slot !== "IR"), period: payload.fantraxPeriod });
+    } catch (e) {
+      if (e instanceof LoginRequiredError) {
+        await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "login-required", message: `Fantrax asked for a login while executing: refresh FANTRAX_COOKIE on Trigger.dev. ${e.message}` });
+        skip("login required");
+        break;
+      }
+      throw e;
+    }
+    if (result.outcome === "confirmed") {
+      const note = result.posted ? `confirmed from the re-read: ${result.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}` : "already in place on Fantrax (nothing posted)";
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `fantrax period ${result.period} @ ${result.verifiedAt.toISOString()}` });
+      report.results.push({ actionId: a.id, outcome: r.ok ? "confirmed" : "skipped", note });
+      continue;
+    }
+    const note = `${result.reason}${result.detail ? ` ${JSON.stringify(result.detail).slice(0, 300)}` : ""}`;
+    const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
+    if (result.posted) {
+      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "unverified-write", message: `A lineup was posted to Fantrax but could not be confirmed: ${note}. Check the roster page before anything else runs.` });
+    }
+    report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note });
+  }
+  return report;
+}
+
+export const hawksExecute = schedules.task({
+  id: "hawks-execute",
+  cron: { pattern: "*/15 9-19 * * *", timezone: "America/Los_Angeles" },
+  run: async () => {
+    const { db, close } = openPostgres(env.databaseUrl());
+    try {
+      const report = await executeHawksSubmitted(db, { client: () => fantraxClient({ allowWrites: true }) });
+      if (report.considered) logger.info("hawks execute", { ...report });
+      return report;
+    } finally {
+      await close();
+    }
+  },
+});

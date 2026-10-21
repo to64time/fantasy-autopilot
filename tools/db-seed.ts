@@ -12,7 +12,9 @@ import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normal
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is required");
-const cfg = JSON.parse(readFileSync("leagues/leagues.json", "utf8")) as { leagues: Array<{ id: string; myTeam: number; preferences?: LeaguePreferences; automation?: LeagueSettings["automation"] }> };
+const cfg = JSON.parse(readFileSync("leagues/leagues.json", "utf8")) as {
+  leagues: Array<{ id: string; myTeam: number; sport?: "nfl" | "nba"; platform?: "yahoo" | "fods" | "fantrax" | "manual"; platformLeagueId?: string; platformTeamId?: string; preferences?: LeaguePreferences; automation?: LeagueSettings["automation"] }>;
+};
 const index = indexFromCrosswalkFile(fixtureCrosswalkPath(Number(process.env.SEASON ?? "2026")));
 const { db, close } = openPostgres(url);
 try {
@@ -20,14 +22,22 @@ try {
   for (const l of cfg.leagues) {
     await db
       .insert(leagues)
-      .values({ id: l.id, name: l.id === "hypeseason" ? "HypeSeason" : l.id, sport: "nfl", platform: l.id === "hypeseason" ? "yahoo" : "manual", platformLeagueId: l.id === "hypeseason" ? "751011" : null, platformTeamId: String(l.myTeam), settings: { strategy: "compete", automation: { set_lineup: "observe" } } })
+      .values({
+        id: l.id,
+        name: l.id === "hypeseason" ? "HypeSeason" : l.id === "hawks" ? "Atlanta Hawks (The Dynasty Association)" : l.id,
+        sport: l.sport ?? "nfl",
+        platform: l.platform ?? (l.id === "hypeseason" ? "yahoo" : "manual"),
+        platformLeagueId: l.platformLeagueId ?? (l.id === "hypeseason" ? "751011" : null),
+        platformTeamId: l.platformTeamId ?? String(l.myTeam),
+        settings: { strategy: "compete", automation: { set_lineup: "observe" } },
+      })
       .onConflictDoNothing();
     console.log(`league ${l.id} ready`);
     if (l.automation) {
       const settings = await applyAutomation(db, l.id, l.automation);
       console.log(`  automation ladder: ${Object.entries(settings.automation ?? {}).map(([t, lv]) => `${t}=${lv}`).join(", ")}`);
     }
-    if (!l.preferences) continue;
+    if (!l.preferences || (l.sport ?? "nfl") !== "nfl") continue; // NBA preferences resolve against an NBA crosswalk later
     const resolved = resolvePreferences(l.preferences, (p) => {
       const pos = normalizePosition(p.position);
       return pos ? index.byExactName(p.name, pos, normalizeTeam(p.team)) : undefined;

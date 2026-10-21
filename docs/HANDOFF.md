@@ -23,13 +23,18 @@ CBA from Drive: "save this and learn it inside and out".
   default. DB platform enum gains `fantrax` (migration `0002`, not yet applied to Supabase).
 - Kyle's answers (7:30 AM, before the pivot, still standing): executor **cloud first**; alerts **9 AM and 3 PM
   Pacific**; GTD at **half** value.
+- **The cloud jobs (built, 8:30-9 AM):** `apps/worker/src/trigger/hawks-daily.ts` (9 AM / 3 PM PT: live roster via
+  `FANTRAX_COOKIE`, plan, one ledger `set_lineup` row per day keyed `2027-YYYY-MM-DD`, Approve alert; observe mode
+  records only; login bounce → exception + info alert) and `hawks-execute.ts` (every 15 min 9 AM-7 PM PT: runs
+  `submitted` rows through `setLineup`, `confirmed` only from the re-read, expires yesterday's rows, `unverified-write`
+  exception when a post could not be confirmed). `lib/hawks.ts` holds the pure `planHawksDay`. `hawks` is in
+  `leagues/leagues.json` (sport nba, platform fantrax, team `ey8ec4urmo1jpsti`, `set_lineup: recommend`); the seed
+  writes sport/platform from the file; the NFL jobs skip non-NFL leagues. 3 worker tests (plan from fixtures, ledger
+  round trip with a recorded Fantrax, expiry). `docs/SETUP.md` §8 tells Kyle how to copy the cookie.
 - **Next (NBA), in order:**
-  1. Kyle: accept the ruleset (`status: accepted`), confirm the lock heuristic on tonight's game day (a locked row's
-     shape), and put `FANTRAX_COOKIE` into Trigger.dev (how: `docs/SETUP.md` §Fantrax, to write).
-  2. The cloud jobs: `hawks-daily` (9 AM / 3 PM PT: live roster via the cookie, plan, ledger `set_lineup` intent with
-     `period.date`, Approve alert) and `hawks-execute` (runs `submitted` rows through `setLineup`, confirms from the
-     re-read); `hawks` in `leagues/leagues.json` and the seed (sport nba, platform fantrax, team `ey8ec4urmo1jpsti`);
-     `pnpm db:seed` on Supabase applies migration 0002.
+  1. Kyle: `docs/SETUP.md` §8 — put `FANTRAX_COOKIE` and `NBA_SEASON=2027` into Trigger.dev, re-run `pnpm db:seed`
+     (migration 0002 + the hawks row), deploy the worker, accept the ruleset. Then the first Approve is the first real
+     save. Confirm the lock heuristic on a game day (what a locked row looks like).
   3. Sleeper `players/nba` from Trigger.dev; ESPN fantasy projections once Kyle has a league id; the minutes × rates
      model with its backtest.
   4. FODS: nothing until the league moves.

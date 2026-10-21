@@ -146,6 +146,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@fa/connector-fantrax':
+        specifier: workspace:*
+        version: link:../../packages/connectors/fantrax
       '@fa/connector-manual':
         specifier: workspace:*
         version: link:../../packages/connectors/manual
