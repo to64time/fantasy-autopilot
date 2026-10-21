@@ -31,6 +31,7 @@ CBA from Drive: "save this and learn it inside and out".
   `leagues/leagues.json` (sport nba, platform fantrax, team `ey8ec4urmo1jpsti`, `set_lineup: recommend`); the seed
   writes sport/platform from the file; the NFL jobs skip non-NFL leagues. 3 worker tests (plan from fixtures, ledger
   round trip with a recorded Fantrax, expiry). `docs/SETUP.md` §8 tells Kyle how to copy the cookie.
+- Kyle (9 AM): **ruleset accepted**; go-live (`docs/SETUP.md` §8) later this week; PR #16 merged.
 - **Next (NBA), in order:**
   1. Kyle: `docs/SETUP.md` §8 — put `FANTRAX_COOKIE` and `NBA_SEASON=2027` into Trigger.dev, re-run `pnpm db:seed`
      (migration 0002 + the hawks row), deploy the worker, accept the ruleset. Then the first Approve is the first real

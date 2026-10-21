@@ -2,7 +2,7 @@
   "schema": "fantasy-autopilot/ruleset@1",
   "leagueId": "hawks",
   "version": 1,
-  "status": "draft",
+  "status": "accepted",
   "sport": "nba",
   "platform": "fantrax",
   "effective": {
@@ -45,7 +45,8 @@
       "id": "kyle-2026-10-20",
       "title": "Kyle's answers during the NBA kickoff session (Oct 20) and the Fantrax pivot (Oct 21)",
       "kind": "user-statement",
-      "capturedAt": "2026-10-21"
+      "capturedAt": "2026-10-21",
+      "note": "Oct 21 2026, 9 AM: Kyle accepted this ruleset (status accepted). Provisions still ask-commissioner / manual-only stay flagged."
     }
   ],
   "scoring": {
