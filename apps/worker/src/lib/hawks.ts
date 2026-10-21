@@ -65,7 +65,26 @@ export interface HawksDayPlan {
   ros: RosPlayerValue[];
   /** Human text for the alert and the ledger explanation. */
   text: string;
-  sourcesAsOf: { injuries?: string; depth?: string; fetchedAt: string };
+  sourcesAsOf: HawksSourcesAsOf;
+}
+
+export interface HawksSourcesAsOf {
+  injuries?: string;
+  depth?: string;
+  fetchedAt: string;
+  /** Latest game day with box-score rows this season. */
+  boxThrough?: string;
+  /** Completed regular-season game days after `boxThrough` and before the planned day: the projection has not seen them. */
+  staleGameDays: string[];
+}
+
+/** How far the box scores reach, and which completed game days they are missing (sportsdataverse updates at 07:00 UTC). */
+export function sourcesAsOf(sources: HawksSources, date: string): HawksSourcesAsOf {
+  let boxThrough: string | undefined;
+  for (const list of sources.history.values()) for (const g of list) if (g.gameDate < date && (!boxThrough || g.gameDate > boxThrough)) boxThrough = g.gameDate;
+  const stale = new Set<string>();
+  for (const g of sources.schedule) if (g.seasonType === 2 && g.completed && g.gameDate < date && (!boxThrough || g.gameDate > boxThrough)) stale.add(g.gameDate);
+  return { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString(), boxThrough, staleGameDays: [...stale].sort() };
 }
 
 export function hawksConfig(): { ruleset: Ruleset; aliases: Record<string, string>; fit: NbaFit; crosswalk: NbaIdCrosswalk } {
@@ -157,8 +176,9 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const ros = input.fit ? nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: rosInputs }) : [];
   const plan = planDailyLineup(ruleset, players);
   const model = input.fit ? `projection ${input.fit.version}` : "availability baseline v0";
-  const text = describeHawksPlan({ date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, ros, sourcesAsOf: { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString() }, text: "" });
-  return { date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, ros, text, sourcesAsOf: { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString() } };
+  const asOf = sourcesAsOf(sources, date);
+  const text = describeHawksPlan({ date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, ros, sourcesAsOf: asOf, text: "" });
+  return { date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, ros, text, sourcesAsOf: asOf };
 }
 
 function* flatten(history: Map<string, NbaPlayerGame[]>): Iterable<NbaPlayerGame> {
@@ -178,6 +198,7 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   if (p.unmatched.length) lines.push(`Not on an ESPN roster (no data): ${p.unmatched.join(", ")}`);
   const errors = p.plan.violations.filter((v) => v.severity === "error");
   if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
-  lines.push(`Injuries as of ${p.sourcesAsOf.injuries ?? "?"}; ${p.model} (GTD at half).`);
+  lines.push(`Injuries as of ${p.sourcesAsOf.injuries ?? "?"}; box scores through ${p.sourcesAsOf.boxThrough ?? "?"}; ${p.model} (GTD at half).`);
+  if (p.sourcesAsOf.staleGameDays.length) lines.push(`STALE SOURCES: the box scores are missing ${p.sourcesAsOf.staleGameDays.length} completed game day(s) (${p.sourcesAsOf.staleGameDays.join(", ")}); the projections have not seen them.`);
   return lines.join("\n");
 }

@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs";
-import type { NbaPlayerGame } from "@fa/ingest";
+import { leagues, snapshots } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { type NbaGame, type NbaPlayerGame, saveSnapshot } from "@fa/ingest";
 import { requireRuleset } from "@fa/rules";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { type HawksPlanForGrade, boxOfDay, gradeHawksDay } from "../src/lib/hawks-grade";
+import { gradeHawksDays } from "../src/trigger/hawks-grade";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(root + "leagues/hawks/ruleset.v1.json", "utf8")));
@@ -43,5 +47,39 @@ describe("gradeHawksDay", () => {
     expect(g.starterBias).toBeCloseTo((20 - 22 + 18 - 0 + 16 - 10 + 15 - 20 + 14 - 15 + 12 - 9) / 6, 6);
     expect(g.players.find((p) => p.id === "u1")).toMatchObject({ actual: 0, played: false });
     expect(g.players.find((p) => p.id === "c2")).toMatchObject({ planTimeSlot: "IR", actual: 40 });
+  });
+});
+
+describe("gradeHawksDays (the job on an in-memory database)", () => {
+  const plan = (date: string): HawksPlanForGrade => ({
+    date, model: "m", expected: 30, currentExpected: 30,
+    starters: [{ ...entry("g1", ["G"], 20, "a1"), slot: "G", currentSlot: "G" }],
+    bench: [{ ...entry("b1", ["F"], 10, "a2"), slot: "BN" }],
+  });
+  const sched = (gameDate: string, home: "ATL" | "BOS", away: "ATL" | "BOS"): NbaGame => ({ id: `${gameDate}-${home}`, season: 2027, seasonType: 2, gameDate, tipoff: new Date(`${gameDate}T23:00:00Z`), home, away, completed: true });
+  it("grades yesterday once its teams have rows, waits on a day with a team missing, skips today and graded days", async () => {
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      const now = new Date("2026-10-23T13:00:00Z"); // Eastern Oct 23
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: {} });
+      await saveSnapshot(db, { leagueId: "hawks", source: "t", kind: "hawks-plan", periodKey: "2026-10-21", fetchedAt: new Date("2026-10-21T16:00:00Z"), payload: plan("2026-10-21") });
+      await saveSnapshot(db, { leagueId: "hawks", source: "t", kind: "hawks-plan", periodKey: "2026-10-22", fetchedAt: new Date("2026-10-22T16:00:00Z"), payload: plan("2026-10-22") });
+      await saveSnapshot(db, { leagueId: "hawks", source: "t", kind: "hawks-plan", periodKey: "2026-10-23", fetchedAt: new Date("2026-10-23T16:00:00Z"), payload: plan("2026-10-23") });
+      const schedule = [sched("2026-10-21", "ATL", "BOS"), sched("2026-10-22", "BOS", "ATL"), sched("2026-10-23", "ATL", "BOS")];
+      const box = [row("a1", 30, 25, "2026-10-21"), { ...row("a2", 30, 12, "2026-10-21"), team: "BOS" as const }, row("a1", 30, 18, "2026-10-22") /* BOS rows for Oct 22 not in yet */];
+      const r1 = await gradeHawksDays(db, { ruleset, now, sources: async () => ({ schedule, box }) });
+      expect(r1.graded).toEqual(["2026-10-21"]);
+      expect(r1.waiting).toEqual(["2026-10-22 (no box rows yet for BOS)"]);
+      const saved = await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-grade"));
+      expect(saved).toHaveLength(1);
+      expect(saved[0]!.payload).toMatchObject({ date: "2026-10-21", recommended: 25, atPlanTime: 25, oracle: 37 }); // the bench F scored 12 that night
+      // Second run: Oct 21 is done, Oct 22 still waits, nothing is written twice.
+      const r2 = await gradeHawksDays(db, { ruleset, now, sources: async () => ({ schedule, box }) });
+      expect(r2.graded).toEqual([]);
+      expect((await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-grade"))).length).toBe(1);
+    } finally {
+      await handle.close();
+    }
   });
 });

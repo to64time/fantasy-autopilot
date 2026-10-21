@@ -54,6 +54,10 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     // The day's plan for the site (Home → Hawks card), moves or not; one row per run.
     await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "planner:hawks", kind: "hawks-plan", periodKey: date, fetchedAt: now, payload: hawksPlanSnapshot(day) });
 
+    if (day.sourcesAsOf.staleGameDays.length >= 2) {
+      // Informational: the plan still goes out (Kyle sees the STALE line), but the gap is on record for the System page.
+      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "stale-sources", message: `sportsdataverse box scores stop at ${day.sourcesAsOf.boxThrough ?? "?"}; ${day.sourcesAsOf.staleGameDays.length} completed game days are missing (${day.sourcesAsOf.staleGameDays.join(", ")}). The projections for ${date} have not seen them.`, blocks: false });
+    }
     const errors = day.plan.violations.filter((v) => v.severity === "error");
     if (errors.length) {
       await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "illegal-plan", message: `The Hawks plan for ${date} breaks the rules: ${errors.map((v) => v.message).join("; ")}` });
