@@ -85,6 +85,35 @@ they are exercised from Trigger.dev only.
 - `pnpm backtest` — the model evaluation; `pnpm model:fit` — rebuild the fit artifact.
 - `pnpm check` — typecheck + tests, what CI runs.
 
+## 8. Fantrax (the Hawks' daily lineup from the cloud)
+
+The Hawks' league scores on Fantrax. The cloud jobs (`hawks-daily` at 9 AM and 3 PM Pacific, `hawks-execute` every
+15 minutes 9 AM-7 PM) read your roster and set your lineup through Fantrax's own JSON API with **your session cookie**:
+no browser runs in the cloud, no password is stored anywhere, and the cookie lives only in Trigger.dev's encrypted
+environment. When Fantrax asks for a login (the cookie expired or you signed out), the jobs stop, raise a
+`login-required` exception on the site and send an info alert; you refresh the cookie and they resume.
+
+1. **Copy the cookie** (about a minute, Chrome on your PC):
+   - Open https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster signed in.
+   - Press F12 → **Network** tab → reload the page → click any request to `fxpa/req` → **Headers** → **Request
+     Headers** → copy the whole value of the `Cookie:` line (one long `name=value; name=value; ...` string).
+   - Do not paste it into a chat. Put it straight into Trigger.dev.
+2. **Trigger.dev → your project → Environment variables → Production**: add `FANTRAX_COOKIE` = that string, and
+   `NBA_SEASON` = `2027` (2026-27). `FANTRAX_LEAGUE_ID` is optional (defaults to `42tulb4qmo1jpsta`).
+3. **Database**: `pnpm db:seed` once more (with `DATABASE_URL` set, or the site's "Set up database" button) applies
+   migration `0002` (the `fantrax` platform) and creates the `hawks` league row with `set_lineup: recommend`.
+4. **Deploy the worker** (`pnpm --filter @fa/worker deploy`, or the GitHub Action that deploys on merge) so the two
+   new schedules exist. Trigger.dev's free plan allows 10 schedules; with these the project uses 4.
+5. **Accept the ruleset** when you are happy with `leagues/hawks/ruleset.v1.json`: set `"status": "accepted"`. Until
+   then the loader warns and nothing can run without your Approve anyway.
+
+What arrives: at 9 AM and 3 PM a push "Hawks YYYY-MM-DD: N moves (+X.X)" with the lineup and Approve / Reject. Approve
+runs it within 15 minutes and the row shows `confirmed` on the Activity page only after Fantrax's roster re-read shows
+the new slots. Reject cancels it; the next run proposes afresh. The same lineup is one row per day, so the 3 PM run
+does not re-alert what the 9 AM run already proposed unless something changed.
+
+Dry run without any of this: `pnpm hawks:today` (a saved roster + the free sources; nothing is posted).
+
 ## 7. PC executor (Yahoo moves from your own machine)
 Yahoo moves are made by a browser on your PC, signed in as you (your decision, Oct 10). Nothing here is paid.
 1. Install Node 22 and pnpm, clone this repo, run `pnpm install`. Without admin rights `corepack enable` fails with

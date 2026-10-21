@@ -1,0 +1,669 @@
+Pg. 0                                         Key:
+        The Dynasty Association   New to 2026-27: .
+                EST. 2021
+Pg. 1                                                                                                                     Key:
+                                                 The Dynasty Association                                      New to 2026-27: .
+                                                            EST. 2021
+
+
+
+League Overview
+Welcome to The Dynasty Association. This league was founded in 2021 and began play during the 2021-2022 season. The
+league comprises thirty teams based on real life NBA franchises. The league consists of 2 conferences with fifteen teams each
+(East, West) and each conference has 3 divisions of 5 teams each (Southwest, Southeast, Pacific, Central, Atlantic, Northwest).
+
+The Dynasty Association strives to follow the real NBA framework, while providing a fun product for hardcore NBA fans.
+
+League Interface
+Fantrax – Fantasy App
+Slack – Communication
+WordPress – Communication & League Transactions
+
+Leadership
+Memphis Grizzlies – Commissioner
+Brooklyn Nets – Assistant Commissioner
+Minnesota Timberwolves – Assistant Commissioner
+Washington Wizards – Assistant Commissioner
+
+The commissioner’s office is responsible for running the league. They are the final say on rules interpretations, disputes, and
+anything the rules may not cover initially. The commissioner is responsible for fees collection, replacing owners, updating r ules,
+WordPress, Fantrax, and Google Sheets.
+
+League Communication
+League communication will be conducted via Slack and the WordPress Website created by Brooklyn.
+
+Buy-in
+The 2026-27 season buy-in will be $75. This initial fee allows your team’s salary to reach the soft cap at no additional charge.
+Further cap maneuvering will be covered in a later section.
+
+Additional Salary Fees
+Following the real NBA CBA, teams that exceed the soft cap will be billed a tax based on our “Salary Calculator,” which is
+available through Google Sheets. Below is an overview of how the tax is calculated for 2026-27:
+
+
+
+
+To summarize, every $1M over a certain cap tier, teams will be charged corresponding amounts in the “$ per $1M” column. For
+example, a team with a $165.961M payroll will owe $0.28 in additional fees prior to the season. These are based on real NBA
+cap figures and will change annually. Teams within the Tax Apron #1 and #2 will be subject to further stipulations that will be
+outlined in a later section.
+Pg. 2                                                                                                                     Key:
+                                                    The Dynasty Association                                   New to 2026-27: .
+                                                            EST. 2021
+
+
+
+Billing
+Each team will be billed the initial fee prior to the Rookie Draft. Once the offseason is complete, teams will be billed based on
+any additional tax accumulated throughout the summer. This date will be established in Slack and on Google Sheets. If your
+team’s salary increases at any point after the offseason end date is set via free agency or trades, you must pay the difference;
+or the transaction will be undone.
+
+Once a payment is made, it is non-refundable, barring unforeseen circumstances. Discuss these with the commissioner if
+situations arise. You will only be charged to increase your payroll. You will not be issued a refund for decreasing your salary
+during the season.
+
+Prize Pool
+The initial prize pool will be established on opening night, as the additional charges for each team will be unknown until after
+the offseason. These are subject to change based on additional charges accumulated throughout the season via free agency or
+trades. Payouts are based on a percentage of the total pool which is outlined below:
+
+
+                                Total Prize Pool:                30 teams x $75 + additional salary fees.
+
+                                NBA Champion                                 40% of prize pool
+
+                               Division Winners                              25% of prize pool
+
+
+                          NBA Champion Runner-Up                             18% of prize pool
+
+
+                       In-Season Tournament Champion                          5% of prize pool
+
+                                    Agents                                    5% of prize pool
+
+                            Team & Player Awards                             4.5% of prize pool
+
+                                Agent Champion                               2.5% of prize pool
+
+
+Team & Player Awards
+Beginning in 2026-27, select team and player awards will play a role in payouts earned throughout the season. Awards are
+determined by regular season fantasy points only and do not include playoff performance. Season awards draw from 4.5% of
+the total prize pool. All award definitions and payouts are as follows:
+
+(A) MVP — player with the most total fantasy points. Pays 25% of the awards pool.
+(B) DPOY — player with the most combined steals and blocks. Pays 12.5% of the awards pool.
+(C) ROY — rookie with the most total fantasy points. Pays 12.5% of the awards pool.
+(G) Executive of the Year — manager with the largest swing in wins from the prior season. Pays 12.5% of the awards pool.
+(H) Coach of the Year — manager with the largest swing in total fantasy points from the prior season. Pays 12.5% of the awards
+pool.
+(I) 1st Team All-NBA — Earned by being in the top five in total fantasy points during the regular season. Pays 25% of the awards
+pool split evenly across 5 players.
+
+Rosters
+Maximum: 15 players (includes two-ways)
+Minimum: 10 players
+Injured Reserve: Unlimited (does not count towards roster constraints)
+G-League Maximum: 3 two-way contracts, 10 players in totality at one time.
+
+You can have no more than 15 players active at once on the main roster.
+Pg. 3                                                                                                                     Key:
+                                                 The Dynasty Association                                      New to 2026-27: .
+                                                            EST. 2021
+
+
+
+Rosters must be locked when the regular season ends, this means two-way contracts cannot be moved between the main
+roster and the G-League roster once the regular season is complete. Two-way contracts must be announced by January 1 st of
+each season. After that deadline, you can no longer establish a player as a two-way player.
+
+G-League Rosters
+Starting in 2024-25, teams will be required to establish which of their G-League players are signed to two-way contracts. These
+contracts do not affect your payroll. Two-way & drafted (in this league) players (who have played less than two full years of
+their NBA career) are the only individuals eligible to be swapped between the G-League roster and the main roster during the
+season. The up/down process requires approval from commissioners on WordPress. As long as two-way contracts are signed
+prior to the player exceeding 82 games played, they can bounce between rosters even after that mark is surpassed.
+
+Two-way contracts are structured as the following:
+
+Year 1: $1.50M
+Year 2: $2.00M
+Year 3: $2.00M Cap Hold
+
+Please note, these salary figures are placeholders. However, the cap hold year does count towards the cap. Two-way contracts
+can be traded; however, their salary figures do not count towards salary matching. Think of these players as strictly assets, like
+draft picks.
+
+Two-way & G-League Eligible Players (any of the following):
+
+(A) Undrafted (in our league) players
+(B) Overseas league (rookies that were undrafted in our league but remain overseas)
+(C) NBA player with less than 82 games played
+
+Any player unsigned, within the criteria above, can be claimed via G-League free agency, where each team starts with a $100k
+budget prior to the season. This is the only feature not connected to an Agent initially. Players are won after a 24-hour period
+has been passed with no response on WordPress. If a team wants to surpass the G-League bid with a real NBA contract, that
+team must offer a contract to that player’s agent within the 24-hour period AND eventually be agreed upon by the agent.
+Bidding is completed in $1k increments. The G-League free agency period opens at some point in August after the NBA draft
+and NBA free agency period is complete.
+
+If won, the only way to utilize that player on your main roster is to sign them to a two-way contract, or a traditional NBA
+contract, which an Agent will then be assigned to determine figures. Until signed to a proper contract, you will hold their rights
+for two seasons. If a player on a G-League contract surpasses the 82-game maximum and is not signed on a two-way, the only
+way to utilize that player is signing them to a traditional NBA contract. Once two-way or G-League contracts expire, the process
+restarts. If they are still below the 82-game policy, they can be won in G-League free agency and established as a two-way on
+WordPress.
+
+If a given G-League contracted player is above the 82-game maximum before a two-way is established, they must be signed
+using our normal free agency process. At the end of a player’s two-way contract, these players become free agents. If they end
+their two-way tenure over the 82-game limit, they must be signed using our normal free agency rules. Holding these players
+through their two-way contract results in bird rights for the holding team, which allows teams at any cap level to retain them at
+a salary up to limits established yearly on the “league office” tab of the Google Sheet. However, you are allowed to extend
+these players during the final season of their contract, if an agent agrees to do so. This is the only route to earn bird rights
+through the G-League free agency process. Bird rights are further explained later in this document. If they end their two-way
+tenure under the 82-game limit, these players can be signed via G-League free agency and the cycle restarts.
+
+Each offseason, a sweep will be conducted on all G-League contracts in which a player has surpassed the 82-games maximum. If
+a player has broken that limit, they will be automatically released from your roster. For the 2025-26 season, there will be a
+deadline in which teams can attempt to retain these players. In future seasons, these players will be automatically released
+once the season ends.
+Pg. 4                                                                                                                       Key:
+                                                  The Dynasty Association                                       New to 2026-27: .
+                                                             EST. 2021
+
+
+
+You will be billed for all salaried players (ignoring two-ways) prior to the season beginning, and if left unpaid, your roster will
+not accrue points.
+
+Example:
+
+Let’s say the draft occurs, and there is a player who went undrafted that I want on my G-League roster. I bid $1k on him, and
+nobody outbids me within 24 hours. I have that player’s rights for three seasons. I now want them to contribute to my team’s
+scoring. I can either – (A) Sign them to one of my 3 two-way contracts or (B) Sign them to a traditional NBA contract once
+assigned to an Agent.
+
+Regular Season Schedule
+The league will utilize an 82-game schedule. Matchups are two days long, with the one-day matchup being the day where most
+NBA games are played on average using a full season sample size. This will be determined and announced once the real NBA
+schedule is released in August. If needed, doubleheaders will be utilized during the heaviest part of the NBA schedule to reach
+82 games, with enough time left for a full-length playoff.
+
+Playoffs
+We will follow the NBA playoff format. Each conference will have six automatic qualifiers seeded 1 -6. Teams seeded 7-10 will
+have a two-day play in game.
+
+Play-in matchups are as follows:
+
+7 v 8 - winner plays 2 seed, loser plays winner of 9 v 10
+9 v 10 - winner plays loser of 7 v 8, loser goes home
+2 remaining teams – winner plays 1 seed, loser goes home
+
+Each playoff series will be a 7-game series. The format of 3 two-day matchups and 1 single day matchup will be followed.
+
+Tiebreakers:
+1. Division winner gets tie (if non-division-winner/division winner are tied for top 6 seed)
+2. H2H
+4. Fantasy Points Scored
+5. Coin Flip
+
+Starting Lineups
+G (2)
+F (2)
+C (1)
+FLEX (1)
+Total: 6
+
+Positions are tied to Fantrax, and they determine each player’s positional eligibility as.
+
+Scoring Settings
+The scoring follows Fantrax’s H2H system outlined in the link below:
+
+https://www.fantrax.com/newui/fantasy/scoringCategoryGlossary.go?leagueId=vwi287f5lghx5nni
+
+Matchup Tiebreakers
+This is effective for regular season and playoff matchups.
+
+1. Bench Fantasy Points
+2. NBA Game Points Scored (Actual NBA Points Scored)
+Pg. 5                                                                                                                    Key:
+                                                  The Dynasty Association                                    New to 2026-27: .
+                                                            EST. 2021
+
+
+
+3. NBA Game Assists Recorded (Actual NBA Assists Recorded)
+4. Coin Flip
+
+Trades
+Trades are based on the current season’s salary figure. Draft picks can be traded up to seven years out, but limitations begin
+once a team’s payroll is within the tax apron #2 threshold. Following the Stepien Rule, you must have a 1st round draft pick in
+every other season. This allows teams to trade every other season’s 1st round draft picks (ex: 2023, 2025, 2027) but leaving the
+option to trade pick swaps for the other seasons (ex: 2024, 2026, 2028).
+
+A team can accept up to 125% + $100k of its outgoing salary. If a team’s payroll is within the tax apron #1 threshold, incoming
+salary must not exceed 110% of outgoing salary. If a team’s payroll is within the tax apron #2 threshold, incoming salary must
+equal outgoing salary AND you cannot aggregate player salaries in any trade. This means you cannot aggregate smaller salaries
+into a larger salaried player. For example, you cannot trade three players making $10M annually for a $30M player when over
+the apron #2. You can also never accept the larger salary in any given trade. A team can withhold up to 50% of a player’s salary
+(year 1) to be cap compliant.
+
+To simplify the convoluted sign-and-trade (S&T) process that the real NBA uses, S&Ts are based on the newly signed contract
+and follow the incoming vs outgoing salary distribution that traditional trades use. These can be conducted on UFA’s and RFA’s.
+This allows teams to sign a player using their bird rights on players and subsequently trade them in the same transaction. This
+must be subsequently completed and organized using the player’s agent, a trade partner, and one of the three commissioners.
+If a third party signs and agrees to a contract with your RFA, you can only work out a trade with that team, not reroute them
+elsewhere (known as the Deni Avdija Rule).
+
+Sign-and-trades while your team is within one of the two aprons has its own limitations. Those limitations can be seen below:
+
+First Apron
+
+(A) Receiving team: A team cannot acquire a player via sign-and-trade if doing so would leave them over the first apron. The
+team must land below the first apron to complete the acquisition.
+
+(B) Sending team: No extra restriction applies.
+
+Second Apron
+
+(A) Receiving team: The same restriction as the first apron applies, but in stricter form. Since the team already sits above the
+tougher threshold, it must drop below the first apron, not just below the second, in order to legally acquire the player.
+
+(B) Sending team: A team above the second apron may send its own free agent out via sign-and-trade, but cannot take back any
+salary in return.
+
+You are now allowed to trade from your G-League budget as a form of “cash considerations,” similar to how it functions in the
+real NBA. If you have cap space available to absorb a player’s contract but prefer not to send an asset in return, you can now
+include a minimum of $1k in G-League cash to complete the deal.
+
+Traditional Trade Example:
+
+I am currently at $190M in payroll, and the team I want to trade with has $195M in payroll. In this scenario, either team can
+accept up to 125% + $100k of its outgoing salary. If I trade player A ($10M in salary), I can accept up to $12.6M from the
+opposing team.
+
+Let’s say the player I want makes $20M. I must send out at least $15.92M in salary to make this trade legal.
+
+S&T Example:
+
+Use the same payroll situation as the above example.
+Pg. 6                                                                                                                        Key:
+                                                   The Dynasty Association                                       New to 2026-27: .
+                                                              EST. 2021
+
+
+
+I have an RFA that I would be willing to trade. I sign that player to a traditional rookie scale extension in which the agent agrees
+to, let’s use $35M per season as an example. If a contract (via the player’s agent) and a trade (via trade partner) are agreed
+upon at the same time, I can trade the right to sign this player to a $35M per season salary to an opposing team that has a
+player who makes 125% + $100k of $35M. The difference between this scenario and the Deni Avdija Rule, is the RFA decided to
+sign elsewhere, therefore I can only work out a trade with that team. In this scenario, I signed this player to a contract and
+subsequently traded them to another team of my choice.
+
+Trades will be posted on WordPress, with each team providing acceptance and reasoning to the league. Owners are responsible
+for proposing and accepting trades on Fantrax. When accepting a trade, please post the full trade, not just the word “accept .”
+All aspects of a trade must be discussed.
+
+If a trade is deemed lopsided, or detrimental to the integrity of the league, it will be reversed no later than 48 hours afte r it was
+posted and accepted by both teams. Once a deal is posted on WordPress and accepted on WordPress, it is final. Once a deal is
+proposed on Fantrax and accepted on Fantrax, it is final.
+
+The reversal of trades happens if:
+
+     (A) The trade puts a team over the roster limits (teams must post corresponding moves in the trade thread)
+     (B) The trade is illegal by salary limitations and payment is not made within 48 hours for any increases in salary.
+     (C) The trade is deemed lopsided or detrimental to the integrity of the league.
+
+Players signed or extended in the offseason prior may not be traded until November 15th of that given year.
+
+Trade Aggregation
+Teams over the second apron cannot combine multiple player salaries to acquire a single larger contract. Each player sent out
+must individually cover the incoming salary, and a second apron team can only take back equal to or less than what they send
+out. The one exception is if the trade itself moves the team below the second apron, in which case aggregation is permitted
+since apron restrictions are determined by a team's salary position upon conclusion of the transaction.
+
+Legal example: a second apron team sends out a single $30M player to acquire a $28M player. Equal or lesser salary coming
+back, no aggregation needed.
+
+Illegal example: a second apron team sends out a $16M player and a $14M player combined to acquire a $30M player.
+Aggregating two smaller salaries to match one larger incoming contract is not permitted while over the second apron.
+
+Legal example: A second apron team, currently $1M over the second apron, sends out a $40M player and a $20M player to
+acquire a $42M player and a $16M player. Although the team aggregates outgoing salaries to acquire a larger individual
+contract, the net result reduces their total payroll by $2M and moves them below the second apron upon completion of the
+trade. Because the trade itself drops the team out of the second apron, aggregation is permitted.
+
+Illegal example: a second apron team sends out a $42M player, a $5M player, and a $3M player to acquire a $40M player, a
+$6M player, and a $4M player. Although the total outgoing and incoming salaries are equal, second apron teams cannot take
+back more salary than they send out in any slot. While the $42M outgoing salary can cover the $40M incoming salary, the $5M
+and $3M outgoing salaries are each insufficient to independently acquire the $6M and $4M incoming salaries. Because the
+team would need to rely on surplus salary from the $42M contract to offset those deficits, the structure effectively shifts salary
+between slots, which constitutes aggregation. Aggregating salaries in this manner is not permitted while over the second apron.
+
+Salary Restrictions
+In this section I will attempt to lay out different options teams have when their financial status is at certain points. It is
+important to note that specifying how each player is signed is essential to optimizing your payroll. This will be explained below.
+
+Under the Soft Cap:
+The initial fee allows you to reach the soft cap at no additional cost. Teams can use their available cap space to sign any player if
+their new payroll (after the transaction) is still under the soft cap.
+Pg. 7                                                                                                                     Key:
+                                                 The Dynasty Association                                      New to 2026-27: .
+                                                            EST. 2021
+
+
+
+In addition, a team in this cap situation can net new salary up to the soft cap OR 125% + 100k of outgoing salary; whichever is
+greater.
+
+Over the Soft Cap:
+Once the soft cap is exceeded, additional fees are at play. This is calculated using our “Salary Calculator” Google sheet.
+
+To cross over the soft cap line, one of the following methods may be used.
+
+Ways to Exceed Soft Cap:
+
+(A) Bird rights on a player, extensions
+(B) Matching your own RFA’s (restricted free agents)
+(C) Mid-level tax exception (MLE)
+(D) Bi-annual tax exception (can use once every two seasons)
+(E) Minimum player exception
+(F) Drafted players
+(G) Two-way contracts
+(H) 125% + $100k via trades
+(I) Waivers and Retirements
+
+Example:
+
+Let’s say the soft cap is $141M and your current payroll is at $130M.
+
+You can sign free agents or take on an additional $11M via a trade and still be cap compliant. If you want to sign a player using
+the MLE, yet you have $11M under the soft cap to use, the method of signing MUST be established with Agents and on
+WordPress.
+
+If an MLE is used prior to the $11M in free space, the $11M remains available as long as the MLE usage is articulated.
+
+Luxury Tax Threshold
+Once a team’s payroll is within the luxury tax threshold, adding additional salary follows most of the same methods as the ways
+to exceed the soft cap.
+
+The only difference is the downgrading of the MLE to a taxpayer’s mid-level exception (TPMLE), which is less salary and only up
+to 2 years to offer free agents. This threshold accrues additional fees at a higher multiple than prior thresholds.
+
+Ways to Add Salary in Luxury Tax Threshold:
+
+(A) Bird rights on a player, extensions
+(B) Matching your own RFA’s (restricted free agents)
+(C) Taxpayer’s Mid-level tax exception (TPMLE)
+(D) Bi-annual tax exception (can use once every two seasons)
+(E) Minimum player exception
+(F) Drafted players
+(G) Two-way contracts
+(H) 125% + $100k via trades
+(I) Waivers and Retirements
+
+Tax Apron #1 Threshold
+Once a team’s payroll falls within the tax apron #1 threshold, a number of limitations begin affecting your roster construction.
+
+Tax Apron #1 Limitations:
+
+(A) Lose access to bi-annual tax exception
+(B) Limitations to sign-and-trades (further explained in “Trades”)
+Pg. 8                                                                                                                      Key:
+                                                  The Dynasty Association                                      New to 2026-27: .
+                                                            EST. 2021
+
+
+
+(C) Cannot sign waived players during the season that made more than the minimum player exception
+
+Ways to Add Salary in Tax Apron #1 Threshold:
+
+(A) Bird rights on a player, extensions
+(B) Matching your own RFA’s (restricted free agents)
+(C) Taxpayer’s Mid-level tax exception (TPMLE)
+(D) Minimum player exception
+(E) Drafted players
+(F) Two-way contracts
+(G) 110% via trades
+(H) Waivers and Retirements
+
+Tax Apron #2 Threshold
+Once a team’s payroll falls within the tax apron #2 threshold, there are added limitations from the ones described in tax apron
+#1.
+
+Tax Apron #2 Limitations (in addition to tax apron #1):
+
+(A) Lose access to all mid-level exceptions
+(B) Cannot aggregate multiple lesser salaries into a greater salaried player (defined in “Trade Aggregation”
+(C) Draft Picks 7 years out are frozen
+(D) Must take back even salary (or less) in any trade
+
+Ways to Add Salary in Tax Apron #2 Threshold:
+
+(A) Bird rights on a player, extensions
+(B) Matching your own RFA’s (restricted free agents)
+(C) Minimum player exception
+(D) Drafted players
+(E) Two-way contracts
+(F) Waivers and Retirements
+
+Qualifying Offer
+Teams must extend a qualifying offer to a pending RFA before a date later announced via Slack. If no offer is extended, the
+rights are rescinded, and the player becomes an RFA. By extending this contract, it allows the team to match any offer from
+other teams on the open market or offer a bird rights extension.
+
+If the qualifying offer is extended to a player and the corresponding Agent does not find a better offer (on the open market or
+in extension talks), the Agent can elect to take the qualifying offer for the upcoming season allowing that player to become a
+UFA during the next offseason.
+
+Cap Holds
+On all UFA’s, a player’s last year of salary remains on the books as a cap hold. This prevents teams from holding the rights to a
+player and using the space created by their free agency. This space can be opened if a team formally announces the
+renouncement of that player on WordPress. Once renounced, bird rights are lost on that player.
+
+Example:
+
+I have a player that is an UFA this offseason. I hold the right to extend that player at a higher salary than other competing teams
+due to bird rights. Their salary of $15M (past season) remains on my payroll as a cap hold until a new deal is announced, or I
+renounce that player. If I renounce that player, I then open $15M of space on my payroll and lose bird rights on that player.
+
+Unrestricted Free Agency (UFA)
+Teams can negotiate straight with our NBA Agent team. We have two agencies in our league.
+Pg. 9                                                                                                                      Key:
+                                                  The Dynasty Association                                      New to 2026-27: .
+                                                             EST. 2021
+
+
+
+Restricted Free Agency (RFA)
+Teams can negotiate with the player's Agent. Teams who hold the right of first refusal have 48 hours to either match the offer
+sheet or let the player walk. No compensation is offered if the player signs with the new team. Please note, competing teams
+with cap space can only go up to four seasons on RFA’s, as they do not have bird rights on the player. They can only offer an
+annual salary that matches what the team holding bird rights can offer, with up to a 5% increase in each subsequent year.
+
+Mid-Level Exception (Tax and Non-Tax) & Bi-Annual Exception (MLE, TPMLE, BAE)
+
+Mid-level (non-tax and taxpayers) exception players can sign up to four seasons at a 5% bump per season. Mid-level exceptions
+can be split up into multiple players. You can use this exception every year but are subject to limitations at different sala ry
+levels. Bi-annual exception players can sign up to two seasons at a 5% bump per season.
+
+Bi-annual exceptions can be split into multiple players. You can only use this exception every other season.
+
+The full mid-level exception (available to those under the luxury tax line) can be used as a trade exception. This cannot be
+aggregated with other tools or players in a salary matching maneuver, but you can acquire multiple players in one transaction
+using this exception as long as their salaries collectively fall under the value of the full mid-level exception. This tool is only
+available to the full mid-level and not the tax-payers mid-level exception (TPMLE). If it is used as a trade exception, it cannot be
+used to sign a free agent. It can be sliced up to be used as both methods.
+
+For example, if I want to acquire a player or players whose salaries total less than the value of the full mid-level exception, I do
+not need to send players back in order to salary match. I can simply send a portion of the G-League budget or draft picks and
+utilize this exception to make it a legal transaction. I cannot use this exception and a player’s salary to reach a higher va lued
+player. If I send out a player in a deal using the mid-level as a trade exception, the incoming player (not the net of incoming
+minus outgoing) will be used as the value that uses this exception.
+
+Simultaneous Trades
+Another leg of the mid-level exception (as a trade) tool is the idea of a simultaneous trade. To simplify, let’s use an example
+below. Assume both teams are below the luxury tax, and that the value of the mid-level is $14.1M:
+
+Team A trades:
+Player A – $20M
+Player B – $14M
+
+Team B trades:
+Player C - $20M
+
+Team B can acquire Player B using the mid-level exception. This is not an aggregation of tools but rather parsing the trade in
+two parts. Player A matches with Player C, and Player B matches with the mid-level exception.
+
+Bird Rights
+Bird rights are an exception that allow teams to go above cap restrictions to keep their own players. They allow teams to sign
+their UFA’s or RFA’s up to a 5th season, and up to a 25%, 30%, or 35% max (as a percent of the soft cap) depending on that
+specific player’s NBA tenure.
+
+That is outlined on the “league office” tab of the Google Sheets. If you use a max contract on your free agent, you can go up to
+5 years with each year elevating up to 8%. If the max contract is not selected, up to 4 years can be offered with up to 5% bumps
+per season.
+
+Bird rights are allowed on all owned players who are UFA’s of that season, or on RFA’s with a qualifying offer extended. Bird
+rights are also still held on a player after a player option is declined by an agent or a team option is declined by a team. If a
+team wishes to get rid of the cap hold that stays after a player option or a team option is declined, they can renounce and bird
+rights are extinguished.
+Pg. 10                                                                                                                      Key:
+                                                  The Dynasty Association                                       New to 2026-27: .
+                                                             EST. 2021
+
+
+
+NBA Minimum Salary
+The minimum salary amount is dependent on NBA tenure, and that is outlined on the “league office” tab of the Google Sheets.
+
+Age 38 Rule
+Any given free agent at or over the age of 38 can be signed to a maximum of two seasons.
+
+Waivers/Buyouts/Retirements/etc.
+Teams can place a player on waivers at any time, and they become available immediately on the open market. Teams above the
+1st apron cannot sign players who have been waived within the same active season.
+
+You are allowed to negotiate a “waive and stretch” provision with a player’s Agent. This allows teams to stretch agreed upon
+salary up to five years. This becomes dead money, and the player is removed from your roster. One-year buyouts may be
+negotiated with the respective player’s Agent if requested. Agents can negotiate part-buyout/part-waive & stretch, but that is
+up to the agent’s discretion. Whatever remaining salary exists post buyout can be spread evenly for up to five years. A team at
+any payroll status can conduct a buyout or waive and stretch provision.
+
+If a player signs as a free agent and subsequently retires within 60 days of the contract's official signing date, half of ye ar 1 is
+voided, along with any remaining years on the deal. For agent pool purposes, the entire contract still counts toward the ag ent's
+pool as originally signed. If a player retires outside of the 60-day period, you can stretch the outstanding salary over five years
+or complete a one-year buyout. If a player passes away on an active contract, that contract is removed from a given team’s
+books.
+
+Disabled Player Exception
+Teams can apply for a Disabled Player Exception (DPE) when a player on their roster is out for the season. This DPE can be us ed
+as a trade or signing exception for ONE transaction and is worth 50% of the injured player’s salary. For trades, it can only be
+used to acquire an expiring contract. For signing, it can only be used on a 1-year deal. Whatever route you decide, the salary
+must be less than the DPE, and it can only be used on one player. The DPE expires at the trade deadline each year. This
+exception cannot be aggregated with any other tools (or other DPE’s) and is available to all teams if approved by the
+Commissioner. There is no maximum number of DPE’s that can be applied for.
+
+Trade Deadline
+The trade deadline occurs on January 15th of every season.
+
+Draft Lottery and Rookie Draft
+The Dynasty Association follows the real NBA's 3-2-1 relegation lottery system. Each season, a lottery will be held for all 16 non-
+playoff teams via commissioner livestream, with the date announced each offseason via Slack. To incentivize winning, the 3
+worst records receive only 2 lottery balls rather than 3, while the remaining 7 non-Play-In teams receive 3 balls, the 9th and
+10th Play-In seeds receive 2 balls, and the 2 losers of the 7 vs. 8 Play-In games receive 1 ball. Full odds charts are available
+online and will be distributed to the league prior to the 2027 draft lottery.
+
+(A) Relegated teams (the 3 worst records) cannot receive a pick lower than 12th overall. All other lottery teams can pick as low
+as 16th.
+(B) No team can receive the 1st overall pick in two consecutive drafts, and no team can receive a top 5 pick in three consecutive
+drafts, looking back from 2027 onward.
+(C) Teams cannot attach top 12 through top 15 protections on newly traded picks.
+(D) Second round picks are awarded in inverse of 1st round order for lottery teams, with non-lottery teams following in inverse
+order of regular season record.
+(E) This lottery format applies to the 2027, 2028, and 2029 drafts, after which a league vote will determine whether to conti nue
+or transition to a new system.
+(F) The commissioner team reserves expanded disciplinary authority to address tanking, including the ability to reduce lotter y
+odds, modify draft positions, and impose significant fines.
+
+The Rookie Draft is two rounds long. Each pick has a set hour selection limit for those in different time zones. The only players
+available to be selected in the Rookie Draft are those eligible for that year's draft.
+Pg. 11                                                                                                                     Key:
+                                                  The Dynasty Association                                      New to 2026-27: .
+                                                             EST. 2021
+
+
+
+Rookie Draft Pay Scale
+We follow the real rookie salary scale for rookies selected in the 1st round of our Rookie Draft. For example, pick #2 in our draft
+receives the #2 rookie salary at 120% the rookie scale as listed via SpoTrac.
+
+For 2nd round draft picks, they are automatically signed to the contract outlined below:
+
+Year 1: $2.00M
+Year 2: $2.25M
+Year 3: $2.75M (TO)
+Year 4: $3.50M (RFA)
+
+Contract Extensions
+Teams may negotiate with the player's Agent for contract extensions. There are no limits to the number of players you can
+extend.
+
+Rookie scale contracts can only be extended during the offseason. A rookie scale contract is a contract on a player drafted i n
+the 1st round of the rookie draft. Rookie scale contracts consist of two guaranteed years, two team option years, and a 5 th year
+qualifying offer. There are two methods to extending these players. The first method is in the offseason after their 3rd season.
+You can prematurely accept their team option for this season and the qualifying offer for the following season and then execute
+an extension at or below the max with an agent. If a max contract is selected, percentages will be used as placeholders as these
+figures are a percentage of the cap for the following season (unknown until the following year). The team option is still their
+salary for the upcoming season, and the first year of this new contract replaces the qualifying offer in the 5 th season. The other
+method is waiting until the offseason after their 4 th season, accepting the qualifying offer, then executing an extension that
+replaces the qualifying offer for that upcoming season. Either path is acceptable, however this can only be done from when the
+offseason begins to the start of the NBA season.
+
+Players on a standard NBA contract or 2nd round rookie contract can only be extended on the last year of their deal. For
+example, it is the offseason before the 2024-25 season. If I have a player who will become a free agent on a standard (or 2 nd
+round rookie) contract in 2025-26, I can only extend that player from the start of the 2024 offseason to January 1st of 2025. If
+no extension is reached, that player becomes a UFA but bird rights are still obtained.
+
+Agent Rules
+Players in this league are represented by one of the two Sports Agencies. The Agent Directory tab on the league spreadsheet
+should be kept up to date showing which agency represents which players. Upon setting up the agencies in 2023 a ‘draft’ was
+conducted for the current UFA and RFA’s. Players under contract will also be assigned to agencies via a separate draft. Each
+year before the league conducts their Rookie Draft the agencies will conduct their own draft, however there are no
+negotiations on rookie contracts (see above for rookie contracts). Any type of negotiations with players will be between the
+GM’s and the agency for that player. If any team has an interest in a player not represented by an agency they should reach out
+to any Agent. The agencies will have a ‘waiver wire’ type system to add these players to an agency as they come up.
+
+GMs are responsible for making offers for contracts that they will be allowed to sign under the CBA. They should also specify
+how they would sign the player (cap space, bird rights, MLE, etc..). If you are over the soft cap and do not have bird rights for a
+player, do not make offers higher than what one of the exceptions would allow.
+
+Agents should specify by what means the team is signing the player. They may also use the Agent channel in Slack to announce
+deals or call attention to certain players. The job of the Agent is to get the best deal for the player(s) they represent, which
+could mean different things for different players.
+Agents may need to make decisions on where players will sign when 2 or more teams have the exact same offer. They should
+try to do this in a responsible way and may consider team fit, title contention, or favoring the team to offer first. The Agent
+should give a reason their player signed with a certain team in these cases.
+
+The agencies will compete against each other and be scored on the number of contracts signed, total value for the current year,
+total value overall (guaranteed), and players who win a championship with the team they signed with that year. Agents may not
+talk to each other about any of their negotiations or collude in any way.
+Pg. 12                                                                                                                     Key:
+                                                  The Dynasty Association                                      New to 2026-27: .
+                                                             EST. 2021
+
+
+
+Collusion
+Collusion is unacceptable. It is extremely detrimental to a league’s integrity and will be dealt with swiftly. Collusion is grounds
+for immediate removal from the league, and there is no refund of league fees. Any winnings from a team who colludes will be
+redistributed throughout the league.
+
+Other Policies + Votes
+Any manager wishing to propose a league rule change may submit it via the #league-feedback channel in the league Slack. The
+commissioner team will review the proposal for league integrity and, if deemed viable, advance it to a league -wide vote. Any
+proposal receiving 70% participation (21 teams) will have its results implemented.
+

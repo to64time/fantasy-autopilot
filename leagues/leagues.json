@@ -452,6 +452,29 @@
           ]
         ]
       }
+    },
+    {
+      "id": "hawks",
+      "sport": "nba",
+      "platform": "fantrax",
+      "platformLeagueId": "42tulb4qmo1jpsta",
+      "platformTeamId": "ey8ec4urmo1jpsti",
+      "myTeam": 0,
+      "rulesetPath": "leagues/hawks/ruleset.v1.json",
+      "fitPath": null,
+      "mode": "recommend",
+      "modeNote": "Hawks (The Dynasty Association on Fantrax). recommend = the daily plan (9 AM and 3 PM Pacific, apps/worker hawks-daily) alerts Kyle with Approve; hawks-execute runs the approved lineup on Fantrax and confirms it from a re-read. Kyle, Oct 21 2026: cloud first, two alerts, GTD at half value.",
+      "automation": {
+        "set_lineup": "recommend"
+      },
+      "automationNote": "Only set_lineup exists for the Hawks: every other move (signings, waivers, two-way declarations, up/down, trades) is a cap move Kyle posts on WordPress and makes on Fantrax himself (docs/CBA-DIGEST.md). The ruleset is a draft until Kyle accepts it; the loader warns, the planner still runs behind Approve.",
+      "preferences": {
+        "source": "none yet (Oct 21 2026)",
+        "protectedPlayers": [],
+        "hiddenPickupPositions": [],
+        "declinedTrades": [],
+        "pendingTrades": []
+      }
     }
   ]
 }

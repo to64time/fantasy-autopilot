@@ -1,0 +1,139 @@
+/**
+ * The Hawks' cloud path without the network or Trigger.dev: the plan from the fixtures (Fantrax roster of Oct 21,
+ * sportsdataverse files of Oct 20-21), the ledger round trip (intent → awaiting_approval → Approve → submitted) in an
+ * in-memory database, and the executor running the approved lineup through a recorded Fantrax transport.
+ */
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { FantraxClient, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
+import { actions, applyDecision, leagues, recordIntent, transition } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
+import { requireRuleset } from "@fa/rules";
+import { eq } from "drizzle-orm";
+import { type HawksSources, planHawksDay } from "../src/lib/hawks";
+import { executeHawksSubmitted } from "../src/trigger/hawks-execute";
+
+const root = new URL("../../../", import.meta.url).pathname;
+const fx = (p: string) => readFileSync(root + p, "utf8");
+const ruleset = requireRuleset(JSON.parse(fx("leagues/hawks/ruleset.v1.json")));
+const rosterData = JSON.parse(fx("fixtures/hawks/fantrax/team-roster-2026-10-21.json")).responses[0].data;
+
+async function sources(): Promise<HawksSources> {
+  const box = parseNbaPlayerBox(parseCsv(fx("fixtures/ingest/nba/player-box-2027-2026-10-20.csv")));
+  const history = new Map<string, NbaPlayerGame[]>();
+  for (const g of box) history.set(g.athleteId, [...(history.get(g.athleteId) ?? []), g]);
+  return {
+    schedule: parseNbaSchedule(parseCsv(fx("fixtures/ingest/nba/schedule-2027-oct20-nov02.csv"))),
+    espnRosters: parseNbaRosters(parseCsv(fx("fixtures/ingest/nba/rosters-2027-sample.csv"))),
+    history,
+    injuries: latestNbaInjuries(parseNbaInjuries(await parseParquet(new Uint8Array(readFileSync(root + "fixtures/ingest/nba/injuries-2027-2026-10-20.parquet"))))),
+    depth: latestNbaDepth(parseNbaDepthCharts(await parseParquet(new Uint8Array(readFileSync(root + "fixtures/ingest/nba/depthcharts-2027-2026-10-20.parquet"))))),
+    fetchedAt: new Date("2026-10-21T14:00:00Z"),
+  };
+}
+
+describe("the Hawks' day", () => {
+  let src: HawksSources;
+  beforeAll(async () => {
+    src = await sources();
+  });
+
+  it("plans Oct 21 from the Fantrax roster: benches the players without a game, respects the slots", () => {
+    const roster = parseRosterInfo(rosterData);
+    const day = planHawksDay({ ruleset, roster, sources: src, date: "2026-10-21" });
+    expect(day.fantraxPeriod).toBe(2);
+    expect(day.games.length).toBe(11);
+    expect(day.players).toHaveLength(13);
+    expect(day.plan.violations.filter((v) => v.severity === "error")).toEqual([]);
+    const topic = day.players.find((p) => p.name === "Nikola Topic")!;
+    expect(topic.expected).toBe(0);
+    expect(topic.note).toMatch(/no game today/);
+    expect(day.plan.lineup.find((a) => a.playerId === topic.id)?.slot).toBe("BN");
+    expect(day.plan.starters.map((s) => s.slot).sort()).toEqual(["C", "F", "F", "FLX", "G", "G"]);
+    expect(day.text).toMatch(/Hawks 2026-10-21: 11 NBA games/);
+    // The roster sample covers 11 NBA teams, so some Hawks have no ESPN data in this test; the live file covers all.
+    expect(day.unmatched.length).toBeLessThan(13);
+  });
+
+  it("records the intent, takes the Approve, and the executor confirms it from Fantrax's re-read", async () => {
+    const roster = parseRosterInfo(rosterData);
+    const day = planHawksDay({ ruleset, roster, sources: src, date: "2026-10-21" });
+    expect(day.plan.moves.length).toBeGreaterThan(0);
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { set_lineup: "recommend" } } });
+      const recorded = await recordIntent(db, {
+        leagueId: "hawks",
+        period: { season: 2027, date: "2026-10-21" },
+        type: "set_lineup",
+        payload: { lineup: day.plan.lineup, fantraxPeriod: day.fantraxPeriod, teamId: day.teamId },
+        actor: "planner:hawks",
+        explanation: { moves: day.plan.moves },
+        approvalExpiresAt: new Date("2026-10-21T23:00:00Z"),
+      });
+      expect(recorded.created).toBe(true);
+      expect(recorded.action.periodKey).toBe("2027-2026-10-21");
+      // The same lineup again on the same day is the same row (the 3 PM run after the 9 AM one).
+      const again = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-21" }, type: "set_lineup", payload: { lineup: day.plan.lineup, fantraxPeriod: day.fantraxPeriod, teamId: day.teamId }, actor: "planner:hawks" });
+      expect(again.created).toBe(false);
+      expect(again.action.id).toBe(recorded.action.id);
+
+      await transition(db, { actionId: recorded.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      const decided = await applyDecision(db, { actionIds: [recorded.action.id], decision: "approve", actor: "kyle" });
+      expect(decided.applied).toBe(1);
+
+      // Fantrax, recorded: the preview lists exactly the planned moves; the execute applies the fieldMap.
+      let current = JSON.parse(JSON.stringify(rosterData));
+      const wantedIds = new Set(day.plan.moves.map((m) => m.playerId));
+      const transport = new RecordedTransport({
+        getTeamRosterInfo: () => current,
+        confirmOrExecuteTeamRosterChanges: (data: Record<string, unknown>) => {
+          if (data.confirm === true) return { fantasyResponse: { msgType: "CONFIRM", lineupChanges: [...wantedIds].map((scorerId) => ({ scorerId, text: "moved" })) } };
+          const fm = data.fieldMap as Record<string, { posId: string; stId: string }>;
+          current = JSON.parse(JSON.stringify(rosterData));
+          for (const row of current.tables[0].rows) {
+            const f = row.scorer && fm[row.scorer.scorerId];
+            if (f) Object.assign(row, { posId: f.posId, statusId: f.stId });
+          }
+          return { fantasyResponse: { msgType: "CONFIRM", lineupChanges: [] } };
+        },
+      });
+      const client = new FantraxClient(transport, "42tulb4qmo1jpsta", { allowWrites: true });
+      const report = await executeHawksSubmitted(db, { client: () => client, now: new Date("2026-10-21T18:00:00Z") });
+      expect(report.considered).toBe(1);
+      expect(report.results[0]).toMatchObject({ actionId: recorded.action.id, outcome: "confirmed" });
+      const [row] = await db.select().from(actions).where(eq(actions.id, recorded.action.id));
+      expect(row!.status).toBe("confirmed");
+      expect(row!.platformRef).toMatch(/fantrax period 2/);
+      expect(client.calls.filter((c) => c.write)).toHaveLength(2);
+
+      // Nothing left to run; a second pass is a no-op.
+      const again2 = await executeHawksSubmitted(db, { client: () => client, now: new Date("2026-10-21T18:10:00Z") });
+      expect(again2.considered).toBe(0);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it("expires a submitted row whose day is over instead of running it", async () => {
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { set_lineup: "recommend" } } });
+      const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-20" }, type: "set_lineup", payload: { lineup: [{ slot: "G", playerId: "03e6u" }], fantraxPeriod: 1 }, actor: "planner:hawks" });
+      await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      await applyDecision(db, { actionIds: [rec.action.id], decision: "approve", actor: "kyle" });
+      const transport = new RecordedTransport({});
+      const report = await executeHawksSubmitted(db, { client: () => new FantraxClient(transport, "x", { allowWrites: true }), now: new Date("2026-10-21T18:00:00Z") });
+      expect(report.results[0]).toMatchObject({ outcome: "skipped" });
+      expect(report.results[0]!.note).toMatch(/expired/);
+      expect(transport.posts).toEqual([]);
+      const [row] = await db.select().from(actions).where(eq(actions.id, rec.action.id));
+      expect(row!.status).toBe("expired");
+    } finally {
+      await handle.close();
+    }
+  });
+});

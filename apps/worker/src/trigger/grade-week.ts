@@ -37,6 +37,7 @@ export const gradeWeek = schedules.task({
       /** The scorecard text per league, sent once the coming week's role changes are known (they are appended). */
       const scorecard = new Map<string, { periodKey: string; text: string }>();
       for (const league of config.leagues) {
+        if ((league as { sport?: string }).sport && (league as { sport?: string }).sport !== "nfl") continue; // the Hawks have their own jobs (hawks-daily, hawks-execute)
         const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8")));
         // The most recent plan whose week has fully played (last game final).
         const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"))).orderBy(desc(snapshots.fetchedAt)).limit(20);
@@ -86,6 +87,7 @@ export const gradeWeek = schedules.task({
       const breakoutsOut: Array<{ league: string; periodKey: string; alerts: number }> = [];
       if (week) {
         for (const league of config.leagues) {
+          if ((league as { sport?: string }).sport && (league as { sport?: string }).sport !== "nfl") continue;
           try {
             const input = await buildPlanInput(db, league, week, now);
             const playoffs = input.schedule && Object.keys(input.schedule).length ? playoffOdds(input, { schedule: input.schedule, standings: input.standings, draws: 3000 }) : undefined;

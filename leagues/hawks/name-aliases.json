@@ -1,0 +1,4 @@
+{
+  "note": "FODS roster spelling -> ESPN spelling, for matchNbaNames. Add a line only after checking the ESPN player page; never guess a match. Oct 21 2026: no aliases needed; the unmatched Hawks (Cameron Thomas, Cole Anthony, and the G-League unit) are simply not on an NBA roster in ESPN's file.",
+  "aliases": {}
+}

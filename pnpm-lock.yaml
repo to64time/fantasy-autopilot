@@ -11,6 +11,12 @@ importers:
       '@fa/backtest':
         specifier: workspace:*
         version: link:packages/backtest
+      '@fa/connector-fantrax':
+        specifier: workspace:*
+        version: link:packages/connectors/fantrax
+      '@fa/connector-fods':
+        specifier: workspace:*
+        version: link:packages/connectors/fods
       '@fa/connector-manual':
         specifier: workspace:*
         version: link:packages/connectors/manual
@@ -140,6 +146,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@fa/connector-fantrax':
+        specifier: workspace:*
+        version: link:../../packages/connectors/fantrax
       '@fa/connector-manual':
         specifier: workspace:*
         version: link:../../packages/connectors/manual
@@ -213,6 +222,24 @@ importers:
       csv-parse:
         specifier: 7.0.3
         version: 7.0.3
+
+  packages/connectors/fantrax:
+    dependencies:
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:../../rules
+
+  packages/connectors/fods:
+    dependencies:
+      '@fa/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:../../rules
 
   packages/connectors/manual:
     dependencies:
@@ -295,6 +322,9 @@ importers:
 
   packages/ingest:
     dependencies:
+      '@fa/connector-fods':
+        specifier: workspace:*
+        version: link:../connectors/fods
       '@fa/core':
         specifier: workspace:*
         version: link:../core
@@ -304,9 +334,21 @@ importers:
       '@fa/players':
         specifier: workspace:*
         version: link:../players
+      '@fa/rules':
+        specifier: workspace:*
+        version: link:../rules
+      '@fa/scoring':
+        specifier: workspace:*
+        version: link:../scoring
       csv-parse:
         specifier: 7.0.3
         version: 7.0.3
+      hyparquet:
+        specifier: 1.14.0
+        version: 1.14.0
+      hyparquet-compressors:
+        specifier: 1.1.1
+        version: 1.1.1
 
   packages/models:
     dependencies:
@@ -2278,6 +2320,9 @@ packages:
   function-bind@1.1.2:
     resolution: {integrity: sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==}
 
+  fzstd@0.1.1:
+    resolution: {integrity: sha512-dkuVSOKKwh3eas5VkJy1AW1vFpet8TA/fGmVA5krThl8YcOVE/8ZIoEA1+U1vEn5ckxxhLirSdY837azmbaNHA==}
+
   get-intrinsic@1.3.0:
     resolution: {integrity: sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==}
     engines: {node: '>= 0.4'}
@@ -2337,6 +2382,15 @@ packages:
 
   humanize-duration@3.35.0:
     resolution: {integrity: sha512-+KYh+R85n1yadHHwy/QXF0JgPq5NPPBNrvigA5aAKrlKFd0bJpMx7wE3Xd6rM0kEaBQMCFrdMihkaDSgWERNvQ==}
+
+  hyparquet-compressors@1.1.1:
+    resolution: {integrity: sha512-yx7aA3Rhj0YycbdV71+XznQSLAefa4cT0urpgNXy4aM6eSeCknaVDNne8y45Uz74Fb15yyXUzOStlceOJBan7A==}
+
+  hyparquet@1.14.0:
+    resolution: {integrity: sha512-qhDmkQwDrpd+7UESp0gkDoCgJ3m2uyy754Xm49xzZnn49FEvNC2Sm2/oKhbSkmfs0rNepcMh5E2KUiRKE64N0w==}
+
+  hysnappy@1.0.0:
+    resolution: {integrity: sha512-MNrC4NfwDGPb889O6gIfEtbvEZCSWUsSEhsz4Oq2FRcpGtXHfeVz3KciSPp5Pnnz1NjFMgDQNfxdJozymJEDDA==}
 
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
@@ -4724,6 +4778,8 @@ snapshots:
 
   function-bind@1.1.2: {}
 
+  fzstd@0.1.1: {}
+
   get-intrinsic@1.3.0:
     dependencies:
       call-bind-apply-helpers: 1.0.2
@@ -4798,6 +4854,15 @@ snapshots:
       toidentifier: 1.0.1
 
   humanize-duration@3.35.0: {}
+
+  hyparquet-compressors@1.1.1:
+    dependencies:
+      fzstd: 0.1.1
+      hysnappy: 1.0.0
+
+  hyparquet@1.14.0: {}
+
+  hysnappy@1.0.0: {}
 
   iconv-lite@0.7.3:
     dependencies:

@@ -31,10 +31,14 @@
     "typecheck:web": "tsc -p apps/web/tsconfig.json",
     "yahoo:rehearse": "tsx tools/yahoo-rehearse.ts",
     "yahoo:sanitize": "tsx tools/yahoo-sanitize.ts",
+    "fods:fit-scoring": "tsx tools/fods-fit-scoring.ts",
+    "hawks:today": "tsx tools/hawks-today.ts",
     "sources:seed": "tsx tools/source-seed.ts"
   },
   "dependencies": {
     "@fa/backtest": "workspace:*",
+    "@fa/connector-fantrax": "workspace:*",
+    "@fa/connector-fods": "workspace:*",
     "@fa/connector-manual": "workspace:*",
     "@fa/connector-yahoo": "workspace:*",
     "@fa/core": "workspace:*",

@@ -64,7 +64,13 @@ NBA ids. The player page shows `NBA-<id>` in its bio line (Jordan Poole: `NBA-66
 ## How changes are sent
 - **Lineup:** the Save Lineup button runs page script that sends `POST /nba/lineup/submit` with a JSON body
   `{ team_id, date, slots }` (Content-Type `application/json`). There's no CSRF token in the request; the session
-  cookie signs it in. The exact `slots` shape is still to read from a watched first save (see Next).
+  cookie signs it in. **Read from the page script on Oct 20 (evening):** `slots` is `{ [playerUuid]: slot }` for every
+  rostered player, slot ∈ `G F C FLX BENCH IR MINORS`; the page's `SLOT_CAPS` are G 2, F 2, C 1, FLX 1, BENCH 9,
+  IR -1 (unlimited), MINORS 10, and eligibility is by position token (PG/SG/G → G, SF/PF/F → F, C → C, FLX any).
+  The roster itself is a JSON literal in the same script (`id, name, position, slot, locked, on_il`). No watched
+  save needed; `packages/connectors/fods` implements it (docs/FODS-CONNECTOR.md).
+- **Tonight's games:** `GET /nba/home/tonight-games` returns JSON `{ games: [{ away_abbr, home_abbr, matchup, tipoff,
+  status, away_score, home_score, period, your_players? }], refreshed }`: the day's NBA games with my players flagged.
 - **G-League FA:** `POST /nba/gleague-fa/bid`, `/nba/gleague-fa/exclude`.
 - **Trade machine:** `POST /nba/trade-machine/submit`.
 - **Player page forms** (all POST under `/nba/player/<uuid>/`): `two-way`, `g-league`, `active` (main roster on or
@@ -83,11 +89,9 @@ them from a non-commissioner is the site's business; Kyle may want to tell the l
 1. **Points per stat:** Kyle reads them off Fantrax (signed in) or FODS, or a session fits them exactly from FODS game
    logs (FP against MIN PTS REB AST STL BLK TO FG 3P) once games exist. Then `leagues/hawks/ruleset.v1.json`: lineup
    slots, roster limits, scoring, tiebreakers, each citing the CBA page; unclear items `ask-commissioner`.
-2. **NBA data source** (still open since session 1): who plays each day, injuries, minutes and projections. Free sources
-   with terms that allow this use only.
-3. **FODS read connector:** parse Lineup and My Team (roster, slots, positions, eligibility), and save a sanitized
-   fixture like the Yahoo ones.
-4. **Watched first save:** Kyle saves one lineup by hand while the network log records the `slots` body (or a
-   recorded run), then `setLineup` for FODS posts it and confirms from a re-read.
+2. ~~NBA data source~~ — researched and decided Oct 20 (evening): `docs/NBA-DATA-SOURCES.md`. Wiring is next.
+3. ~~FODS read connector~~ — done Oct 20 (evening): `packages/connectors/fods`, fixtures in `fixtures/hawks/fods/`.
+4. ~~Watched first save~~ — the body is known (above); `setLineup` is built. The first real save is Kyle's first
+   Approve.
 5. **Daily planner job** for the Hawks: the best 6 by projected points among players with a game, positions
    respected, as an Approve alert. Then the executor runs it, from the PC or a cloud browser.

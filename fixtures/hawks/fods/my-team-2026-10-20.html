@@ -1,0 +1,2047 @@
+<html lang="en"><head><script src="chrome-extension://lgblnfidahcdcjddiepkckcfdhpknnjh/content/popups-script.js"></script><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style><style>/* stripped by fods:sanitize */</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NBA / MY TEAM - Front Office Dynasty</title>
+    <style>/* stripped by fods:sanitize */</style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+
+    <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&amp;family=IBM+Plex+Mono:wght@400;500;600;700&amp;family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+
+<style>/* stripped by fods:sanitize */</style></head>
+<body class="nba-mode" data-new-gr-c-s-check-loaded="14.1339.0" data-gr-ext-installed="">
+    <div class="tc-skyline" aria-hidden="true"></div>
+    <header>
+        <a href="/nba/home" class="logo">Front Office Dynasty <span style="font-size: 0.7em; color: var(--fod-orange-accent);">NBA</span></a>
+        <nav>
+            
+                
+                <a href="/nba/home">Home</a>
+                
+                    <a href="/nba/my-team">My Team</a>
+                    <a href="/nba/lineup">Lineup</a>
+                    <a href="/nba/scoreboard">Scoreboard</a>
+                    <a href="/nba/matchups">Matchups</a>
+                    <a href="/nba/standings">Standings</a>
+                    <div class="nav-dropdown">
+                        <span class="nav-dropdown-label">League ▾</span>
+                        <div class="nav-dropdown-menu">
+                            <a href="/nba/league/rosters">Rosters</a>
+                            <a href="/nba/standings">Standings</a>
+                            <a href="/nba/draft-room">Draft Room</a>
+                            <a href="/nba/activity">Activity</a>
+                            <a href="/nba/key-dates">Calendar</a>
+                            <a href="/nba/trophy-room">Trophy Room</a>
+                            <a href="/nba/history">History</a>
+                        </div>
+                    </div>
+                    <div class="nav-dropdown">
+                        <span class="nav-dropdown-label">Free Agency ▾</span>
+                        <div class="nav-dropdown-menu">
+                            <a href="/nba/free-agents">Browse FAs</a>
+                            <a href="/nba/gleague-fa">G-League FA</a>
+                            <a href="/nba/player-agents">Agent Directory</a>
+                            <a href="/nba/my-offers">My Offers</a>
+                            <a href="/nba/match-pending">Match Windows</a>
+                            <a href="/nba/agent">Agent Desk</a>
+                        </div>
+                    </div>
+                    <div class="nav-dropdown">
+                        <span class="nav-dropdown-label">Trades ▾</span>
+                        <div class="nav-dropdown-menu">
+                            <a href="/nba/trades">Trade Center</a>
+                            <a href="/nba/trade-block">Trade Block</a>
+                            <a href="/nba/trade-machine">Trade Machine</a>
+                            <a href="/nba/waivers">Waiver Wire</a>
+                        </div>
+                    </div>
+                    <a href="/bug-report">Report Bug</a>
+                    <a href="/admin/nba" style="color: #d9534f;">Commissioner</a>
+                    
+                    <a href="/baseball" style="margin-left: 20px; color: var(--fod-orange-accent);" title="Switch to Baseball">☰ Baseball</a>
+                    <a href="/football/home" style="margin-left: 14px; color: var(--fod-orange-accent);" title="Switch to Football">🏈 NFL</a>
+                    <span style="margin-left: 20px; color: #888;">Hello, to64time</span>
+                    <button id="theme-toggle-btn" onclick="toggleTheme()" title="Toggle dark mode" style="background: none; border: none; cursor: pointer; font-size: 1.2rem; margin-left: 10px; color: #888; vertical-align: middle; padding: 2px 6px;">☾</button>
+                    <a href="/profile">My Profile</a>
+                    <a href="/logout">Logout</a>
+                
+            
+        </nav>
+    </header>
+    
+    
+    
+    
+    <div id="nba-ticker" style="position: relative; overflow: hidden; background: rgb(10, 10, 10); border-top: 1px solid var(--tc-line); border-bottom: 1px solid var(--tc-line); height: 38px; line-height: 38px;">
+        <div id="nba-ticker-track" style="display: inline-block; white-space: nowrap; animation: 20s linear 0s infinite normal none running nba-ticker-scroll; --copy-w: 1543px;"><span class="nba-ticker-game live"><span class="badge">LIVE Q4</span> <span class="matchup">BOS @ DET</span> <span class="score">103–114</span></span><span class="nba-ticker-game"><span class="badge">4:00 PM</span> <span class="matchup">PHI @ NYK</span></span><span class="nba-ticker-game"><span class="badge">6:30 PM</span> <span class="matchup">OKC @ SAS</span> <span class="your">★ Nikola Topic</span></span><span class="nba-ticker-game live"><span class="badge">LIVE Q4</span> <span class="matchup">BOS @ DET</span> <span class="score">103–114</span></span><span class="nba-ticker-game"><span class="badge">4:00 PM</span> <span class="matchup">PHI @ NYK</span></span><span class="nba-ticker-game"><span class="badge">6:30 PM</span> <span class="matchup">OKC @ SAS</span> <span class="your">★ Nikola Topic</span></span></div>
+    </div>
+    <style>/* stripped by fods:sanitize */</style>
+    <script></script>
+    
+    
+    <style>/* stripped by fods:sanitize */</style>
+    <main>
+        
+
+
+    <header class="tc-page-header">
+        <div class="tc-page-header__id">MOD/MT<br><strong>MY TEAM</strong></div>
+        <div>
+            <h1 class="tc-page-header__title">Atlanta Hawks</h1>
+            
+
+
+            <p style="font-family: var(--tc-mono); font-size: 0.78rem; color: var(--tc-text-dim); letter-spacing: 0.16em; text-transform: uppercase; margin: 0.25rem 0 0;">
+                East CONF · Southeast DIV
+                · <span style="color: var(--tc-text-mid);">GM to64time</span>
+            </p>
+        </div>
+        <div class="tc-page-header__meta">
+            <div><span class="tc-status" style="color: var(--tc-success);"><span class="tc-pulse-dot"></span>YOU MANAGE THIS UNIT</span></div>
+            
+        </div>
+    </header>
+
+    
+
+    
+    <div class="tc-stagger" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1px; background: var(--tc-line); border: 1px solid var(--tc-line); margin-bottom: 1px;">
+        <div class="tc-panel" style="--i: 0; border: none; padding: 1rem 1.25rem;">
+            <span class="tc-stat__label">Soft Cap Space</span>
+            <p class="tc-stat__value" style="margin-top: 0.4rem; color: #EF4444;">$-34,485,757</p>
+        </div>
+        <div class="tc-panel" style="--i: 1; border: none; padding: 1rem 1.25rem;">
+            <span class="tc-stat__label">Lux Tax Space</span>
+            <p class="tc-stat__value" style="margin-top: 0.4rem; color: var(--tc-success);">$981,243</p>
+        </div>
+        <div class="tc-panel" style="--i: 2; border: none; padding: 1rem 1.25rem;">
+            <span class="tc-stat__label">Apron #1 Space</span>
+            <p class="tc-stat__value" style="margin-top: 0.4rem; color: var(--tc-success);">$9,568,243</p>
+        </div>
+        <div class="tc-panel" style="--i: 3; border: none; padding: 1rem 1.25rem;">
+            <span class="tc-stat__label">Apron #2 Space</span>
+            <p class="tc-stat__value" style="margin-top: 0.4rem; color: var(--tc-success);">$22,239,243</p>
+        </div>
+        <div class="tc-panel" style="--i: 4; border: none; padding: 1rem 1.25rem;">
+            <span class="tc-stat__label">G-League Budget</span>
+            <p class="tc-stat__value tc-stat__value--amber" style="margin-top: 0.4rem;">$100,000</p>
+        </div>
+    </div>
+
+    
+<section class="tc-panel" style="margin-bottom: 2rem; border-top: 0;">
+    <div class="tc-panel__head"><span>FINANCIAL STATUS · 2026-27</span><strong>Above Soft Cap</strong></div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1.25rem 1.5rem; margin-bottom: 1.25rem;">
+        <div class="tc-stat">
+            <span class="tc-stat__label">Cap Level</span>
+            <span class="tc-stat__value tc-stat__value--cyan" style="font-size: 1.15rem;">Above Soft Cap</span>
+        </div>
+        <div class="tc-stat">
+            <span class="tc-stat__label">Paid Up To</span>
+            <span class="tc-stat__value" style="font-size: 1.4rem;">$164,961,000</span>
+        </div>
+        <div class="tc-stat">
+            <span class="tc-stat__label">Need Billing</span>
+            <span class="tc-stat__value" style="font-size: 1.4rem; color: var(--tc-amber);">YES</span>
+        </div>
+        <div class="tc-stat">
+            <span class="tc-stat__label">Free Cap Space</span>
+            <span class="tc-stat__value" style="font-size: 1.4rem; color: var(--tc-text-mid);">NO</span>
+        </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+        <div style="background: var(--tc-bg-elev); border: 1px solid var(--tc-line); padding: 0.85rem 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.6rem;">
+                <span class="tc-stat__label">Mid-Level Exception</span>
+                <span class="tc-tag tc-tag--cyan">MLE</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                <div>
+                    <span class="tc-stat__label" style="font-size: 0.6rem;">Used</span>
+                    <p style="font-family: var(--tc-mono); font-size: 1.05rem; color: var(--tc-text); margin: 0.2rem 0 0; font-variant-numeric: tabular-nums;">$15,044,000</p>
+                </div>
+                <div>
+                    <span class="tc-stat__label" style="font-size: 0.6rem;">Remaining</span>
+                    <p style="font-family: var(--tc-mono); font-size: 1.05rem; color: var(--tc-cyan); margin: 0.2rem 0 0; font-variant-numeric: tabular-nums;">$0</p>
+                </div>
+            </div>
+        </div>
+        <div style="background: var(--tc-bg-elev); border: 1px solid var(--tc-line); padding: 0.85rem 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.6rem;">
+                <span class="tc-stat__label">Bi-Annual Exception</span>
+                <span class="tc-tag tc-tag--success">ELIGIBLE · 2026-27</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                <div>
+                    <span class="tc-stat__label" style="font-size: 0.6rem;">Used</span>
+                    <p style="font-family: var(--tc-mono); font-size: 1.05rem; color: var(--tc-text); margin: 0.2rem 0 0; font-variant-numeric: tabular-nums;">$0</p>
+                </div>
+                <div>
+                    <span class="tc-stat__label" style="font-size: 0.6rem;">Remaining</span>
+                    <p style="font-family: var(--tc-mono); font-size: 1.05rem; color: var(--tc-amber); margin: 0.2rem 0 0; font-variant-numeric: tabular-nums;">$5,477,000</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+        <div style="display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.75rem 1rem; border-left: 3px solid var(--tc-amber); background: rgba(255, 128, 36, 0.04);">
+            <span class="tc-stat__label" style="white-space: nowrap; padding-top: 2px;">Trade Restrictions</span>
+            
+            <ul style="margin: 0; padding-left: 1.1rem; font-family: var(--tc-mono); font-size: 0.85rem; color: var(--tc-text); line-height: 1.6;">
+                <li>Can take back up to 125% + $100k of outgoing salary</li>
+            </ul>
+            
+        </div>
+    
+</section>
+
+
+    
+    <div class="tc-section-header">
+        <span class="tc-section-header__id">MOD/MT.A</span>
+        <span class="tc-section-header__title">Roster Capacity</span>
+        <span class="tc-section-header__rule"></span>
+        <span class="tc-section-header__count">17 TOTAL</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+        <div class="tc-panel">
+            <p style="font-family: var(--tc-mono); font-size: 0.65rem; color: var(--tc-text-dim); letter-spacing: 0.2em; text-transform: uppercase; margin: 0 0 0.5rem;">15-MAN ROSTER</p>
+            <div class="tc-meter">
+                <div class="tc-meter__bar"><div class="tc-meter__fill" style="width: 86%;"></div></div>
+                <span class="tc-meter__count">13/15</span>
+            </div>
+        </div>
+        <div class="tc-panel">
+            <p style="font-family: var(--tc-mono); font-size: 0.65rem; color: var(--tc-text-dim); letter-spacing: 0.2em; text-transform: uppercase; margin: 0 0 0.5rem;">TWO-WAY UNIT</p>
+            <div class="tc-meter">
+                <div class="tc-meter__bar"><div class="tc-meter__fill" style="width: 0%;"></div></div>
+                <span class="tc-meter__count">0/3</span>
+            </div>
+        </div>
+        <div class="tc-panel">
+            <p style="font-family: var(--tc-mono); font-size: 0.65rem; color: var(--tc-text-dim); letter-spacing: 0.2em; text-transform: uppercase; margin: 0 0 0.5rem;">G-LEAGUE</p>
+            <div class="tc-meter">
+                <div class="tc-meter__bar"><div class="tc-meter__fill" style="width: 40%;"></div></div>
+                <span class="tc-meter__count">4/10</span>
+            </div>
+        </div>
+        <div class="tc-panel">
+            <p style="font-family: var(--tc-mono); font-size: 0.65rem; color: var(--tc-text-dim); letter-spacing: 0.2em; text-transform: uppercase; margin: 0 0 0.5rem;">INJURED RESERVE</p>
+            <div class="tc-meter">
+                <div class="tc-meter__bar"><div class="tc-meter__fill" style="width: 0%;"></div></div>
+                <span class="tc-meter__count">0/3</span>
+            </div>
+        </div>
+        
+    </div>
+
+    
+    <div style="display: flex; flex-wrap: wrap; gap: 0.85rem; padding: 0.7rem 1rem; background: var(--tc-bg-elev); border: 1px solid var(--tc-line); margin-bottom: 1rem; font-family: var(--tc-mono); font-size: 0.7rem; color: var(--tc-text-mid); letter-spacing: 0.04em; align-items: center;">
+        <strong style="color: var(--tc-text); letter-spacing: 0.16em; text-transform: uppercase;">Color Key</strong>
+        <span><span style="display: inline-block; width: 11px; height: 11px; background: #E23B3B2B; border: 1px solid #E23B3B; margin-right: 5px; vertical-align: middle;"></span>Team Option</span>
+        <span><span style="display: inline-block; width: 11px; height: 11px; background: #F2851F2B; border: 1px solid #F2851F; margin-right: 5px; vertical-align: middle;"></span>Player Option</span>
+        <span><span style="display: inline-block; width: 11px; height: 11px; background: #E83E8C2B; border: 1px solid #E83E8C; margin-right: 5px; vertical-align: middle;"></span>Qualifying Offer / RFA</span>
+        <span><span style="display: inline-block; width: 11px; height: 11px; background: #F4C20D2B; border: 1px solid #F4C20D; margin-right: 5px; vertical-align: middle;"></span>QO Extended</span>
+        <span><span style="display: inline-block; width: 11px; height: 11px; background: #17A2B82B; border: 1px solid #17A2B8; margin-right: 5px; vertical-align: middle;"></span>Cap Hold (acc. QO / RFA)</span>
+        <span><span style="display: inline-block; width: 11px; height: 11px; background: #3FA34D2B; border: 1px solid #3FA34D; margin-right: 5px; vertical-align: middle;"></span>UFA Year</span>
+        <span><span style="display: inline-block; width: 11px; height: 11px; background: #9333EA2B; border: 1px solid #9333EA; margin-right: 5px; vertical-align: middle;"></span>Delayed (cap-deferred ext.)</span>
+    </div>
+
+    
+
+    
+    
+
+    
+    
+
+<section class="tc-unit">
+    <div class="tc-unit__head">
+        <span class="tc-unit__id">ACTIVE-15</span>
+        <span class="tc-unit__title">Active Roster</span>
+        <span style="font-family: var(--tc-mono); font-size: 0.7rem; color: var(--tc-text-dim); letter-spacing: 0.16em;">13 ENTRIES</span>
+        
+        <span style="margin-left: auto; font-family: var(--tc-mono); font-size: 0.62rem; letter-spacing: 0.08em;">
+            <span style="color: var(--tc-text-dim);">VIEW:</span>
+            <button type="button" class="tc-btn tc-btn--ghost roster-view-btn tc-btn--primary" data-view="position" style="font-size: 0.6rem; padding: 2px 7px;">POSITION</button>
+            <button type="button" class="tc-btn tc-btn--ghost roster-view-btn" data-view="salary" style="font-size: 0.6rem; padding: 2px 7px;">SALARY ↓</button>
+        </span>
+        
+    </div>
+    <table class="tc-table" data-roster="active">
+        <thead>
+            
+            
+            <tr>
+                <th></th>
+                <th style="text-align: right; color: var(--tc-amber); font-weight: 700; letter-spacing: 0.06em;">Total</th>
+                <th></th>
+                
+                    
+                    <th style="text-align: right; color: var(--tc-amber); font-variant-numeric: tabular-nums; font-weight: 700;">$199,446,757</th>
+                
+                    
+                    <th style="text-align: right; color: var(--tc-amber); font-variant-numeric: tabular-nums; font-weight: 700;">$206,235,374</th>
+                
+                    
+                    <th style="text-align: right; color: var(--tc-amber); font-variant-numeric: tabular-nums; font-weight: 700;">$112,494,027</th>
+                
+                    
+                    <th style="text-align: right; color: var(--tc-amber); font-variant-numeric: tabular-nums; font-weight: 700;">$93,186,435</th>
+                
+                    
+                    <th style="text-align: right; color: var(--tc-amber); font-variant-numeric: tabular-nums; font-weight: 700;">$70,655,361</th>
+                
+                <th></th>
+            </tr>
+            
+            <tr>
+                <th style="width: 36px;">#</th>
+                <th>Player</th>
+                <th>Pos</th>
+                <th style="text-align: right;">'26-'27</th>
+                <th style="text-align: right;">'27-'28</th>
+                <th style="text-align: right;">'28-'29</th>
+                <th style="text-align: right;">'29-'30</th>
+                <th style="text-align: right;">'30-'31</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            
+                
+                
+            
+                
+                
+            
+                
+                
+            
+                
+                
+            
+                
+                
+            
+                
+                
+            
+                
+                
+            
+                
+                
+            
+                
+                
+            
+                
+                
+            
+                
+                
+            
+                
+                
+            
+                
+                
+            
+        <tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">01</td>
+                    <td>
+                        <a href="/nba/player/78357d86-e8f5-4cce-86f1-bf99f9d76b2f" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Isaiah Jackson</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">IND</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">C</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums;  font-weight: 600;">$15,250,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$16,012,500</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$16,775,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$17,537,500</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #17A2B82B !important; border: 1px solid #17A2B8 !important; color: #17A2B8 !important; font-weight: 600; font-weight: 600;">$17,537,500</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                
+                                    
+                                    <a href="/nba/player/78357d86-e8f5-4cce-86f1-bf99f9d76b2f#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                <a href="/nba/waive?player=78357d86-e8f5-4cce-86f1-bf99f9d76b2f" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/78357d86-e8f5-4cce-86f1-bf99f9d76b2f#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                            
+                            
+                            
+                            
+                            
+                        
+                        
+                    </td>
+                </tr><tr style="border-top: 2px solid var(--tc-cyan-soft, #2a6);">
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">02</td>
+                    <td>
+                        <a href="/nba/player/906977fc-50a7-471f-aff5-a2787f0103c3" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Zuby Ejiofor</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span class="tc-tag" title="Within 2-year rookie window (draft 2026) — eligible for G-League up-and-down" style="background: rgba(139,92,246,0.18); color: #B79FFF; font-size: 0.55rem; letter-spacing: 0.10em; margin-left: 4px; padding: 2px 6px; font-family: var(--tc-mono);">UP/DOWN ELIG</span>
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">ATL</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">F</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$2,000,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$2,250,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E23B3B2B !important; border: 1px solid #E23B3B !important; color: #E23B3B !important; font-weight: 600; font-weight: 600;">$2,750,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E83E8C2B !important; border: 1px solid #E83E8C !important; color: #E83E8C !important; font-weight: 600; font-weight: 600;">$3,500,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                    <form method="POST" action="/nba/player/906977fc-50a7-471f-aff5-a2787f0103c3/g-league" onsubmit="return confirm('Request sending Zuby Ejiofor down to the G-League? A commissioner must approve it.');">
+                                        <input type="hidden" name="value" value="true">
+                                        <button type="submit" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; width: 100%;">SEND DOWN (request)</button>
+                                    </form>
+                                
+                                
+                                    
+                                    <a href="/nba/player/906977fc-50a7-471f-aff5-a2787f0103c3#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                <a href="/nba/waive?player=906977fc-50a7-471f-aff5-a2787f0103c3" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/906977fc-50a7-471f-aff5-a2787f0103c3#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr><tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">03</td>
+                    <td>
+                        <a href="/nba/player/256d72fa-c7be-431e-aa63-8129f0994c10" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Kyle Kuzma</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">MIL</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">F</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$35,000,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #17A2B82B !important; border: 1px solid #17A2B8 !important; color: #17A2B8 !important; font-weight: 600; font-weight: 600;">$35,000,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                
+                                    
+                                    <a href="/nba/player/256d72fa-c7be-431e-aa63-8129f0994c10#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                    <a href="/nba/extension/new?player=256d72fa-c7be-431e-aa63-8129f0994c10" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;">OFFER EXTENSION</a>
+                                
+                                <a href="/nba/waive?player=256d72fa-c7be-431e-aa63-8129f0994c10" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/256d72fa-c7be-431e-aa63-8129f0994c10#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr><tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">04</td>
+                    <td>
+                        <a href="/nba/player/bdd9a134-e5ca-48d3-b9e2-6402207df3fe" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Grant Williams</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">CHA</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">F</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$12,000,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #17A2B82B !important; border: 1px solid #17A2B8 !important; color: #17A2B8 !important; font-weight: 600; font-weight: 600;">$12,000,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                
+                                    
+                                    <a href="/nba/player/bdd9a134-e5ca-48d3-b9e2-6402207df3fe#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                    <a href="/nba/extension/new?player=bdd9a134-e5ca-48d3-b9e2-6402207df3fe" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;">OFFER EXTENSION</a>
+                                
+                                <a href="/nba/waive?player=bdd9a134-e5ca-48d3-b9e2-6402207df3fe" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/bdd9a134-e5ca-48d3-b9e2-6402207df3fe#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr><tr style="border-top: 2px solid var(--tc-cyan-soft, #2a6);">
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">05</td>
+                    <td>
+                        <a href="/nba/player/07eb0ae0-0098-491a-afea-0b92dd8f7772" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Precious Achiuwa</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">MIA</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">F,C</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$15,044,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$15,796,200</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$16,548,400</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$17,300,600</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #17A2B82B !important; border: 1px solid #17A2B8 !important; color: #17A2B8 !important; font-weight: 600; font-weight: 600;">$17,300,600</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                
+                                    
+                                    <a href="/nba/player/07eb0ae0-0098-491a-afea-0b92dd8f7772#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                <a href="/nba/waive?player=07eb0ae0-0098-491a-afea-0b92dd8f7772" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/07eb0ae0-0098-491a-afea-0b92dd8f7772#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr><tr style="border-top: 2px solid var(--tc-cyan-soft, #2a6);">
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">06</td>
+                    <td>
+                        <a href="/nba/player/a5a0c0e2-a669-49fb-8d31-c6cb2a0806f4" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Cole Anthony</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">MIL</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">G</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$4,309,200</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #17A2B82B !important; border: 1px solid #17A2B8 !important; color: #17A2B8 !important; font-weight: 600; font-weight: 600;">$4,309,200</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                
+                                    
+                                    <a href="/nba/player/a5a0c0e2-a669-49fb-8d31-c6cb2a0806f4#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                    <a href="/nba/extension/new?player=a5a0c0e2-a669-49fb-8d31-c6cb2a0806f4" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;">OFFER EXTENSION</a>
+                                
+                                <a href="/nba/waive?player=a5a0c0e2-a669-49fb-8d31-c6cb2a0806f4" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/a5a0c0e2-a669-49fb-8d31-c6cb2a0806f4#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr><tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">07</td>
+                    <td>
+                        <a href="/nba/player/5182e738-ccff-47b3-b09d-7d7a8534f836" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Darryn Peterson</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span class="tc-tag" title="Within 2-year rookie window (draft 2026) — eligible for G-League up-and-down" style="background: rgba(139,92,246,0.18); color: #B79FFF; font-size: 0.55rem; letter-spacing: 0.10em; margin-left: 4px; padding: 2px 6px; font-family: var(--tc-mono);">UP/DOWN ELIG</span>
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">UTA</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">G</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$13,195,320</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$13,855,320</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E23B3B2B !important; border: 1px solid #E23B3B !important; color: #E23B3B !important; font-weight: 600; font-weight: 600;">$14,515,320</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E23B3B2B !important; border: 1px solid #E23B3B !important; color: #E23B3B !important; font-weight: 600; font-weight: 600;">$18,318,335</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E83E8C2B !important; border: 1px solid #E83E8C !important; color: #E83E8C !important; font-weight: 600; font-weight: 600;">$25,737,261</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                    <form method="POST" action="/nba/player/5182e738-ccff-47b3-b09d-7d7a8534f836/g-league" onsubmit="return confirm('Request sending Darryn Peterson down to the G-League? A commissioner must approve it.');">
+                                        <input type="hidden" name="value" value="true">
+                                        <button type="submit" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; width: 100%;">SEND DOWN (request)</button>
+                                    </form>
+                                
+                                
+                                    
+                                    <a href="/nba/player/5182e738-ccff-47b3-b09d-7d7a8534f836#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                <a href="/nba/waive?player=5182e738-ccff-47b3-b09d-7d7a8534f836" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/5182e738-ccff-47b3-b09d-7d7a8534f836#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr><tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">08</td>
+                    <td>
+                        <a href="/nba/player/3f2422fb-deb2-4cd9-aebf-a37d5740c385" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Jordan Poole</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">NO</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">G</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$30,235,957</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #17A2B82B !important; border: 1px solid #17A2B8 !important; color: #17A2B8 !important; font-weight: 600; font-weight: 600;">$30,235,957</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                
+                                    
+                                    <a href="/nba/player/3f2422fb-deb2-4cd9-aebf-a37d5740c385#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                    <a href="/nba/extension/new?player=3f2422fb-deb2-4cd9-aebf-a37d5740c385" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;">OFFER EXTENSION</a>
+                                
+                                <a href="/nba/waive?player=3f2422fb-deb2-4cd9-aebf-a37d5740c385" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/3f2422fb-deb2-4cd9-aebf-a37d5740c385#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr><tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">09</td>
+                    <td>
+                        <a href="/nba/player/901077e6-d6cc-42c9-bf4b-e6dcf2166f42" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Nikola Topic</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">OKC</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">G</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$5,158,080</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E23B3B2B !important; border: 1px solid #E23B3B !important; color: #E23B3B !important; font-weight: 600; font-weight: 600;">$7,370,897</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E83E8C2B !important; border: 1px solid #E83E8C !important; color: #E83E8C !important; font-weight: 600; font-weight: 600;">$10,990,007</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                
+                                    
+                                    <a href="/nba/player/901077e6-d6cc-42c9-bf4b-e6dcf2166f42#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                <a href="/nba/waive?player=901077e6-d6cc-42c9-bf4b-e6dcf2166f42" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/901077e6-d6cc-42c9-bf4b-e6dcf2166f42#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr><tr style="border-top: 2px solid var(--tc-cyan-soft, #2a6);">
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">10</td>
+                    <td>
+                        <a href="/nba/player/b507035e-b97c-4243-88ac-5a4fc196def1" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Bogdan Bogdanovic</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">LAC</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">G,F</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$20,000,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #17A2B82B !important; border: 1px solid #17A2B8 !important; color: #17A2B8 !important; font-weight: 600; font-weight: 600;">$20,000,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                
+                                    
+                                    <a href="/nba/player/b507035e-b97c-4243-88ac-5a4fc196def1#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                    <a href="/nba/extension/new?player=b507035e-b97c-4243-88ac-5a4fc196def1" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;">OFFER EXTENSION</a>
+                                
+                                <a href="/nba/waive?player=b507035e-b97c-4243-88ac-5a4fc196def1" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/b507035e-b97c-4243-88ac-5a4fc196def1#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr><tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">11</td>
+                    <td>
+                        <a href="/nba/player/b47ebfac-2e2c-4721-a25e-965202486248" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Cameron Thomas</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">BKN</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">G,F</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$24,150,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$25,300,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$26,450,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #17A2B82B !important; border: 1px solid #17A2B8 !important; color: #17A2B8 !important; font-weight: 600; font-weight: 600;">$26,450,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                
+                                    
+                                    <a href="/nba/player/b47ebfac-2e2c-4721-a25e-965202486248#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                <a href="/nba/waive?player=b47ebfac-2e2c-4721-a25e-965202486248" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/b47ebfac-2e2c-4721-a25e-965202486248#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr><tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">12</td>
+                    <td>
+                        <a href="/nba/player/08d73594-f2dd-4d9f-b2a6-6a6cf367162e" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Matisse Thybulle</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">POR</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">G,F</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$9,000,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$9,360,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$9,720,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$10,080,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #17A2B82B !important; border: 1px solid #17A2B8 !important; color: #17A2B8 !important; font-weight: 600; font-weight: 600;">$10,080,000</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                
+                                    
+                                    <a href="/nba/player/08d73594-f2dd-4d9f-b2a6-6a6cf367162e#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                <a href="/nba/waive?player=08d73594-f2dd-4d9f-b2a6-6a6cf367162e" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/08d73594-f2dd-4d9f-b2a6-6a6cf367162e#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr><tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">13</td>
+                    <td>
+                        <a href="/nba/player/a6854eaa-18c4-477b-9393-789c9385a09d" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Gary Trent</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">MIL</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">G,F</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$14,104,200</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$14,745,300</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #17A2B82B !important; border: 1px solid #17A2B8 !important; color: #17A2B8 !important; font-weight: 600; font-weight: 600;">$14,745,300</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                
+                                    
+                                    <a href="/nba/player/a6854eaa-18c4-477b-9393-789c9385a09d#manage" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="IR requires an injury status — set it on the player page first">SET INJURY → FOR IR</a>
+                                    
+                                
+                                
+                                <a href="/nba/waive?player=a6854eaa-18c4-477b-9393-789c9385a09d" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/a6854eaa-18c4-477b-9393-789c9385a09d#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr></tbody>
+    </table>
+</section>
+
+
+    
+
+<section class="tc-unit">
+    <div class="tc-unit__head">
+        <span class="tc-unit__id">GL</span>
+        <span class="tc-unit__title">G-League Unit</span>
+        <span style="font-family: var(--tc-mono); font-size: 0.7rem; color: var(--tc-text-dim); letter-spacing: 0.16em;">4 ENTRIES</span>
+        
+    </div>
+    <table class="tc-table">
+        <thead>
+            
+            
+            <tr>
+                <th style="width: 36px;">#</th>
+                <th>Player</th>
+                <th>Pos</th>
+                <th style="text-align: right;">'26-'27</th>
+                <th style="text-align: right;">'27-'28</th>
+                <th style="text-align: right;">'28-'29</th>
+                <th style="text-align: right;">'29-'30</th>
+                <th style="text-align: right;">'30-'31</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            
+                
+                <tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">01</td>
+                    <td>
+                        <a href="/nba/player/586f57e9-96f6-4e47-8bd1-810e05981887" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Narcisse Ngoy</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span class="tc-tag" title="Within 2-year rookie window (draft 2026) — eligible for G-League up-and-down" style="background: rgba(139,92,246,0.18); color: #B79FFF; font-size: 0.55rem; letter-spacing: 0.10em; margin-left: 4px; padding: 2px 6px; font-family: var(--tc-mono);">UP/DOWN ELIG</span>
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">LAC</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">C</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$2,000,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$2,250,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E23B3B2B !important; border: 1px solid #E23B3B !important; color: #E23B3B !important; font-weight: 600; font-weight: 600;">$2,750,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E83E8C2B !important; border: 1px solid #E83E8C !important; color: #E83E8C !important; font-weight: 600; font-weight: 600;">$3,500,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                    
+                                    <form method="POST" action="/nba/player/586f57e9-96f6-4e47-8bd1-810e05981887/g-league" onsubmit="return confirm('Request calling up Narcisse Ngoy from the G-League? A commissioner must approve it.');">
+                                        <input type="hidden" name="value" value="false">
+                                        <button type="submit" class="tc-btn" style="font-size: 0.6rem; padding: 3px 8px; width: 100%;">CALL UP (request)</button>
+                                    </form>
+                                    
+                                
+                                
+                                
+                                <a href="/nba/waive?player=586f57e9-96f6-4e47-8bd1-810e05981887" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/586f57e9-96f6-4e47-8bd1-810e05981887#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr>
+            
+                
+                <tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">02</td>
+                    <td>
+                        <a href="/nba/player/292f0729-4140-445b-a9d2-a2cd792aae9c" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Noa Essengue</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span class="tc-tag" title="Within 2-year rookie window (draft 2025) — eligible for G-League up-and-down" style="background: rgba(139,92,246,0.18); color: #B79FFF; font-size: 0.55rem; letter-spacing: 0.10em; margin-left: 4px; padding: 2px 6px; font-family: var(--tc-mono);">UP/DOWN ELIG</span>
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">CHI</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">F</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$6,001,080</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E23B3B2B !important; border: 1px solid #E23B3B !important; color: #E23B3B !important; font-weight: 600; font-weight: 600;">$6,286,920</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E23B3B2B !important; border: 1px solid #E23B3B !important; color: #E23B3B !important; font-weight: 600; font-weight: 600;">$8,342,743</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E83E8C2B !important; border: 1px solid #E83E8C !important; color: #E83E8C !important; font-weight: 600; font-weight: 600;">$12,255,489</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                    
+                                    <form method="POST" action="/nba/player/292f0729-4140-445b-a9d2-a2cd792aae9c/g-league" onsubmit="return confirm('Request calling up Noa Essengue from the G-League? A commissioner must approve it.');">
+                                        <input type="hidden" name="value" value="false">
+                                        <button type="submit" class="tc-btn" style="font-size: 0.6rem; padding: 3px 8px; width: 100%;">CALL UP (request)</button>
+                                    </form>
+                                    
+                                
+                                
+                                
+                                <a href="/nba/waive?player=292f0729-4140-445b-a9d2-a2cd792aae9c" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/292f0729-4140-445b-a9d2-a2cd792aae9c#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr>
+            
+                
+                <tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">03</td>
+                    <td>
+                        <a href="/nba/player/e77545f2-2a88-41e9-b83a-ba03b89aebbc" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Malique Lewis</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span class="tc-tag" title="Within 2-year rookie window (draft 2026) — eligible for G-League up-and-down" style="background: rgba(139,92,246,0.18); color: #B79FFF; font-size: 0.55rem; letter-spacing: 0.10em; margin-left: 4px; padding: 2px 6px; font-family: var(--tc-mono);">UP/DOWN ELIG</span>
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">MIL</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">F</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$2,000,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$2,250,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E23B3B2B !important; border: 1px solid #E23B3B !important; color: #E23B3B !important; font-weight: 600; font-weight: 600;">$2,750,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E83E8C2B !important; border: 1px solid #E83E8C !important; color: #E83E8C !important; font-weight: 600; font-weight: 600;">$3,500,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                    
+                                    <form method="POST" action="/nba/player/e77545f2-2a88-41e9-b83a-ba03b89aebbc/g-league" onsubmit="return confirm('Request calling up Malique Lewis from the G-League? A commissioner must approve it.');">
+                                        <input type="hidden" name="value" value="false">
+                                        <button type="submit" class="tc-btn" style="font-size: 0.6rem; padding: 3px 8px; width: 100%;">CALL UP (request)</button>
+                                    </form>
+                                    
+                                
+                                
+                                
+                                <a href="/nba/waive?player=e77545f2-2a88-41e9-b83a-ba03b89aebbc" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/e77545f2-2a88-41e9-b83a-ba03b89aebbc#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr>
+            
+                
+                <tr>
+                    <td style="color: var(--tc-text-dim); font-size: 0.7rem;">04</td>
+                    <td>
+                        <a href="/nba/player/9e8ad09d-8ca3-4c70-92dc-ea8b18c165b7" style="font-family: var(--tc-sans); font-size: 0.95rem; font-weight: 500;">Vsevolod Ishchenko</a>
+                        
+                        
+                        
+                        
+                        
+                        
+                        <span class="tc-tag" title="Within 2-year rookie window (draft 2026) — eligible for G-League up-and-down" style="background: rgba(139,92,246,0.18); color: #B79FFF; font-size: 0.55rem; letter-spacing: 0.10em; margin-left: 4px; padding: 2px 6px; font-family: var(--tc-mono);">UP/DOWN ELIG</span>
+                        <span style="color: var(--tc-text-faint); font-size: 0.7rem; letter-spacing: 0.12em; margin-left: 6px;">LAL</span>
+                    </td>
+                    <td><span class="tc-tag tc-tag--cyan">G</span></td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$2,000,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">$2,250,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E23B3B2B !important; border: 1px solid #E23B3B !important; color: #E23B3B !important; font-weight: 600; font-weight: 600;">$2,750,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; background: #E83E8C2B !important; border: 1px solid #E83E8C !important; color: #E83E8C !important; font-weight: 600; font-weight: 600;">$3,500,000</td>
+                    
+                        
+                        
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; ">—</td>
+                    
+                    <td>
+                        
+                        <details class="tc-actions">
+                            <summary class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 2px 8px; list-style: none; cursor: pointer; display: inline-block;">ACTIONS ▾</summary>
+                            <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 170px;">
+                                
+                                    
+                                    <form method="POST" action="/nba/player/9e8ad09d-8ca3-4c70-92dc-ea8b18c165b7/g-league" onsubmit="return confirm('Request calling up Vsevolod Ishchenko from the G-League? A commissioner must approve it.');">
+                                        <input type="hidden" name="value" value="false">
+                                        <button type="submit" class="tc-btn" style="font-size: 0.6rem; padding: 3px 8px; width: 100%;">CALL UP (request)</button>
+                                    </form>
+                                    
+                                
+                                
+                                
+                                <a href="/nba/waive?player=9e8ad09d-8ca3-4c70-92dc-ea8b18c165b7" class="tc-btn tc-btn--ghost" style="font-size: 0.6rem; padding: 3px 8px; text-align: center;" title="Waive the player — the form also lets you stretch the guaranteed money over more years">WAIVE / WAIVE &amp; STRETCH</a>
+                                <a href="/nba/player/9e8ad09d-8ca3-4c70-92dc-ea8b18c165b7#manage" style="font-size: 0.6rem; text-align: center; color: var(--tc-text-dim); font-family: var(--tc-mono);">all options →</a>
+                            </div>
+                        </details>
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                        
+                    </td>
+                </tr>
+            
+        </tbody>
+    </table>
+</section>
+
+
+    
+    
+
+    <script></script>
+
+    
+    
+    <div class="tc-section-header">
+        <span class="tc-section-header__id">DRAFT</span>
+        <span class="tc-section-header__title">Draft Picks Owned</span>
+        <span class="tc-section-header__rule"></span>
+        <span class="tc-section-header__count">33 ASSETS</span>
+    </div>
+    <div class="tc-panel" style="margin-bottom: 2rem; padding: 0;">
+        <table class="tc-table" style="font-size: 0.82rem;">
+            <thead>
+                <tr>
+                    <th style="width: 90px;">Draft</th>
+                    <th style="width: 90px;">Round</th>
+                    <th style="width: 130px;">Originating</th>
+                    <th style="width: 150px;">Stepien</th>
+                    <th>Note</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2027</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2027</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">CLE</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2027</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">LAC</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2027</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">MIA</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2027</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2027</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">IND</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2027</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">MIA</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2027</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">NO</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2027</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">WSH</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2028</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2028</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">MIA</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2028</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">MIN</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2028</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">WSH</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2028</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2028</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">MIA</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2028</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">MIN</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2029</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2029</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">LAC</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2029</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2029</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">MIA</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2029</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">WSH</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2030</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2030</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2030</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">NO</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2031</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2031</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">LAL</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2031</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2031</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">WSH</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2032</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2032</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2032</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">HOU</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2033</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-amber);">1st</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">ATL</td>
+                        <td>
+                            <span class="tc-tag tc-tag--success" style="font-size: 0.65rem;" title="Trading this 1st wouldn't violate the Stepien rule (no consecutive future seasons would be missing your own 1st).">✓ TRADEABLE</span>
+                            
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+                    <tr>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text); letter-spacing: 0.08em;">2033</td>
+                        <td style="font-family: var(--tc-mono); color: var(--tc-text-mid);">2nd</td>
+                        <td style="font-family: var(--tc-mono); font-weight: 600;">LAL</td>
+                        <td>
+                            <span style="color: var(--tc-text-faint); font-family: var(--tc-mono); font-size: 0.7rem;">—</span>
+                        </td>
+                        <td style="color: var(--tc-text-mid); font-style: italic;"></td>
+                    </tr>
+                
+            </tbody>
+        </table>
+        <p style="font-size: 0.7rem; color: var(--tc-text-dim); margin: 0.7rem 1rem 0.85rem; line-height: 1.5; font-family: var(--tc-mono);">
+            <strong style="color: var(--tc-text);">Stepien rule:</strong> a team must own at least one 1st-round pick in any two consecutive future drafts. Acquired picks count toward the rule the same as your own. A pick is locked if trading it would leave a two-year gap with no 1st on the books.
+        </p>
+    </div>
+    
+
+    
+    <div class="tc-section-header">
+        <span class="tc-section-header__id">MOD/MT.B</span>
+        <span class="tc-section-header__title">Cap Outlook</span>
+        <span class="tc-section-header__rule"></span>
+        <span class="tc-section-header__count"><a href="/nba/team/11111111-1111-1111-1111-aaaaaaaa0011/cap-table" class="tc-btn" style="font-size: 0.7rem; padding: 4px 10px;">FULL CAP TABLE ›</a></span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+
+        
+        <div class="tc-panel">
+            <div class="tc-panel__head">
+                <span>EXPIRING AFTER 2026-27</span>
+                <strong>0</strong>
+            </div>
+            
+                <p style="color: var(--tc-text-dim); font-style: italic; margin: 0; padding: 0.5rem 0;">No contracts expire after this season.</p>
+            
+        </div>
+
+        
+        <div class="tc-panel">
+            <div class="tc-panel__head">
+                <span>EXTENSION ELIGIBLE</span>
+                <strong>5</strong>
+            </div>
+            
+                <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                    
+                        
+                        
+                        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--tc-line);">
+                            <a href="/nba/player/256d72fa-c7be-431e-aa63-8129f0994c10" style="font-size: 0.9rem;">Kyle Kuzma</a>
+                            <span style="display: flex; align-items: baseline; gap: 0.6rem;">
+                                <span style="font-family: var(--tc-mono); font-size: 0.78rem; color: var(--tc-text-mid);">
+                                    $35,000,000 → $35,000,000
+                                </span>
+                                <a href="/nba/extension/new?player=256d72fa-c7be-431e-aa63-8129f0994c10" class="tc-btn tc-btn--primary" style="font-size: 0.58rem; padding: 2px 8px; letter-spacing: 0.1em;">EXTEND</a>
+                            </span>
+                        </div>
+                    
+                        
+                        
+                        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--tc-line);">
+                            <a href="/nba/player/bdd9a134-e5ca-48d3-b9e2-6402207df3fe" style="font-size: 0.9rem;">Grant Williams</a>
+                            <span style="display: flex; align-items: baseline; gap: 0.6rem;">
+                                <span style="font-family: var(--tc-mono); font-size: 0.78rem; color: var(--tc-text-mid);">
+                                    $12,000,000 → $12,000,000
+                                </span>
+                                <a href="/nba/extension/new?player=bdd9a134-e5ca-48d3-b9e2-6402207df3fe" class="tc-btn tc-btn--primary" style="font-size: 0.58rem; padding: 2px 8px; letter-spacing: 0.1em;">EXTEND</a>
+                            </span>
+                        </div>
+                    
+                        
+                        
+                        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--tc-line);">
+                            <a href="/nba/player/a5a0c0e2-a669-49fb-8d31-c6cb2a0806f4" style="font-size: 0.9rem;">Cole Anthony</a>
+                            <span style="display: flex; align-items: baseline; gap: 0.6rem;">
+                                <span style="font-family: var(--tc-mono); font-size: 0.78rem; color: var(--tc-text-mid);">
+                                    $4,309,200 → $4,309,200
+                                </span>
+                                <a href="/nba/extension/new?player=a5a0c0e2-a669-49fb-8d31-c6cb2a0806f4" class="tc-btn tc-btn--primary" style="font-size: 0.58rem; padding: 2px 8px; letter-spacing: 0.1em;">EXTEND</a>
+                            </span>
+                        </div>
+                    
+                        
+                        
+                        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--tc-line);">
+                            <a href="/nba/player/3f2422fb-deb2-4cd9-aebf-a37d5740c385" style="font-size: 0.9rem;">Jordan Poole</a>
+                            <span style="display: flex; align-items: baseline; gap: 0.6rem;">
+                                <span style="font-family: var(--tc-mono); font-size: 0.78rem; color: var(--tc-text-mid);">
+                                    $30,235,957 → $30,235,957
+                                </span>
+                                <a href="/nba/extension/new?player=3f2422fb-deb2-4cd9-aebf-a37d5740c385" class="tc-btn tc-btn--primary" style="font-size: 0.58rem; padding: 2px 8px; letter-spacing: 0.1em;">EXTEND</a>
+                            </span>
+                        </div>
+                    
+                        
+                        
+                        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--tc-line);">
+                            <a href="/nba/player/b507035e-b97c-4243-88ac-5a4fc196def1" style="font-size: 0.9rem;">Bogdan Bogdanovic</a>
+                            <span style="display: flex; align-items: baseline; gap: 0.6rem;">
+                                <span style="font-family: var(--tc-mono); font-size: 0.78rem; color: var(--tc-text-mid);">
+                                    $20,000,000 → $20,000,000
+                                </span>
+                                <a href="/nba/extension/new?player=b507035e-b97c-4243-88ac-5a4fc196def1" class="tc-btn tc-btn--primary" style="font-size: 0.58rem; padding: 2px 8px; letter-spacing: 0.1em;">EXTEND</a>
+                            </span>
+                        </div>
+                    
+                </div>
+            
+        </div>
+
+        
+        <div class="tc-panel">
+            <div class="tc-panel__head">
+                <span>TOTAL EXPIRING SALARY · BY YEAR</span>
+                <strong>5YR</strong>
+            </div>
+            <table class="tc-table" style="font-size: 0.85rem; margin: 0;">
+                <thead>
+                    <tr>
+                        <th style="text-align: left;">Season</th>
+                        <th style="text-align: right;">Expiring $</th>
+                        <th style="text-align: right;">Players</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    
+                    <tr>
+                        <td style="font-family: var(--tc-mono); letter-spacing: 0.06em;">2026-27</td>
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; color: var(--tc-text-faint);">
+                            —
+                        </td>
+                        <td style="text-align: right; color: var(--tc-text-mid);">0</td>
+                    </tr>
+                    
+                    <tr>
+                        <td style="font-family: var(--tc-mono); letter-spacing: 0.06em;">2027-28</td>
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; color: var(--tc-amber);">
+                            $101,545,157
+                        </td>
+                        <td style="text-align: right; color: var(--tc-text-mid);">5</td>
+                    </tr>
+                    
+                    <tr>
+                        <td style="font-family: var(--tc-mono); letter-spacing: 0.06em;">2028-29</td>
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; color: var(--tc-amber);">
+                            $25,735,307
+                        </td>
+                        <td style="text-align: right; color: var(--tc-text-mid);">2</td>
+                    </tr>
+                    
+                    <tr>
+                        <td style="font-family: var(--tc-mono); letter-spacing: 0.06em;">2029-30</td>
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; color: var(--tc-amber);">
+                            $52,705,489
+                        </td>
+                        <td style="text-align: right; color: var(--tc-text-mid);">6</td>
+                    </tr>
+                    
+                    <tr>
+                        <td style="font-family: var(--tc-mono); letter-spacing: 0.06em;">2030-31</td>
+                        <td style="text-align: right; font-variant-numeric: tabular-nums; color: var(--tc-amber);">
+                            $70,655,361
+                        </td>
+                        <td style="text-align: right; color: var(--tc-text-mid);">4</td>
+                    </tr>
+                    
+                </tbody>
+            </table>
+            <p style="font-size: 0.7rem; color: var(--tc-text-dim); margin: 0.65rem 0 0; line-height: 1.4;">Helps gauge trade-partner room — teams with big numbers here are headed for cap flexibility.</p>
+        </div>
+    </div>
+
+    <div style="margin-top: 2rem;">
+        <a href="/nba/team/11111111-1111-1111-1111-aaaaaaaa0011/cap-table" class="tc-btn">CAP TABLE ›</a>
+        <a href="/nba/league/rosters" class="tc-btn tc-btn--ghost">« LEAGUE INDEX</a>
+        <a href="/nba/free-agents" class="tc-btn tc-btn--ghost">FREE AGENT SCAN</a>
+    </div>
+
+
+
+    </main>
+<script></script>
+
+<style>/* stripped by fods:sanitize */</style>
+
+<script></script>
+
+
+<div id="global-toast-container" class="toast-container"></div><div id="claude-agent-glow-border" style="position: fixed; inset: 0px; pointer-events: none; z-index: 2147483646; opacity: 1; transition: opacity 0.3s ease-in-out;"><div id="claude-agent-glow-border-inner" style="position: absolute; inset: 0px; will-change: opacity; box-shadow: rgba(217, 119, 87, 0.7) 0px 0px 15px inset, rgba(217, 119, 87, 0.5) 0px 0px 25px inset, rgba(217, 119, 87, 0.2) 0px 0px 35px inset;"></div></div><div id="claude-phantom-cursor" aria-hidden="true" style="position: fixed; top: 0px; left: 0px; pointer-events: none; z-index: 2147483646; transform: translate3d(640px, 316px, 0px); transition: transform 180ms cubic-bezier(0.2, 0, 0, 1); will-change: transform;"><svg id="claude-phantom-cursor-plain" width="20" height="26" viewBox="0 0 20 26" style="position: absolute; top: 0px; left: 0px; overflow: visible;"><path d="M0 0 L0 18 L4.5 14 L7.5 21.5 L11 20 L8 13 L14 13 Z" stroke="white" stroke-width="3" stroke-linejoin="round" fill="white"></path><path d="M0 0 L0 18 L4.5 14 L7.5 21.5 L11 20 L8 13 L14 13 Z" fill="#111"></path></svg><svg id="claude-phantom-cursor-styled" width="20" height="26" viewBox="0 0 20 26" style="position: absolute; top: 0px; left: 0px; overflow: visible; filter: drop-shadow(rgba(217, 119, 87, 0.9) 0px 0px 4px) drop-shadow(rgba(217, 119, 87, 0.45) 0px 0px 10px);"><path d="M0 0 L0 18 L4.5 14 L7.5 21.5 L11 20 L8 13 L14 13 Z" stroke="#D97757" stroke-width="3" stroke-linejoin="round" fill="#D97757"></path><path d="M0 0 L0 18 L4.5 14 L7.5 21.5 L11 20 L8 13 L14 13 Z" fill="#FAF9F5"></path></svg></div></body><grammarly-desktop-integration data-grammarly-shadow-root="true" style="visibility: visible !important;"></grammarly-desktop-integration></html>
