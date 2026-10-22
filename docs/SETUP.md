@@ -94,10 +94,16 @@ they are exercised from Trigger.dev only.
 ## 8. Fantrax (the Hawks' daily lineup from the cloud)
 
 The Hawks' league scores on Fantrax. The cloud jobs (`hawks-daily` at 9 AM and 3 PM Pacific, `hawks-execute` every
-15 minutes 9 AM-7 PM) read your roster and set your lineup through Fantrax's own JSON API with **your session cookie**:
-no browser runs in the cloud, no password is stored anywhere, and the cookie lives only in Trigger.dev's encrypted
-environment. When Fantrax asks for a login (the cookie expired or you signed out), or `FANTRAX_COOKIE` is not set yet,
-the jobs stop, raise a `login-required` exception on the site and send an info alert. Refresh (or add) the cookie, then
+15 minutes 9 AM-7 PM) read your roster and set your lineup through Fantrax's own JSON API with **your session cookie**,
+and every one of those requests is made by a **Browserless** browser, never by Trigger.dev itself: Trigger.dev's docs
+prohibit direct scraping of other companies' sites from its cloud (accounts are suspended) and require a proxy, the
+same rule that put the Yahoo browser there (§9). No password is stored anywhere; the cookie lives in Trigger.dev's
+encrypted environment and travels to Browserless for each run. `hawks-daily` makes all its Fantrax reads in one short
+connection; `hawks-execute` opens one only when a lineup you approved is waiting, so the free plan's units go a long
+way. When Fantrax asks for a login (the cookie expired or you signed out), or `FANTRAX_COOKIE` is not set yet, the
+jobs stop, raise a `login-required` exception on the site and send an info alert (no `BROWSERLESS_TOKEN`:
+`setup-required`, same handling). If Browserless itself is down, the plan run is skipped with a non-blocking
+`browser-unavailable` note and an approved lineup simply waits for the next 15-minute run; nothing was sent either way. Refresh (or add) the cookie, then
 resolve the exception on the site's Exceptions page: the jobs hold while it is open, and the next run after that reads
 Fantrax again. An informational exception (`stale-sources`, box scores a few days behind) holds nothing.
 
@@ -107,7 +113,10 @@ Fantrax again. An informational exception (`stale-sources`, box scores a few day
      Headers** → copy the whole value of the `Cookie:` line (one long `name=value; name=value; ...` string).
    - Do not paste it into a chat. Put it straight into Trigger.dev.
 2. **Trigger.dev → your project → Environment variables → Production**: add `FANTRAX_COOKIE` = that string, and
-   `NBA_SEASON` = `2027` (2026-27). `FANTRAX_LEAGUE_ID` is optional (defaults to `42tulb4qmo1jpsta`).
+   `NBA_SEASON` = `2027` (2026-27; set Oct 22). `FANTRAX_LEAGUE_ID` is optional (defaults to `42tulb4qmo1jpsta`).
+   **Also `BROWSERLESS_TOKEN`**: sign up for Browserless's free plan (§9 step 2; one token serves the Hawks and Yahoo)
+   and paste its API token. Optional: `FANTRAX_USER_AGENT` = your Chrome's user agent (chrome://version → User Agent;
+   not a secret), so Fantrax sees the same browser the cookie came from; `BROWSERLESS_URL` as in §9.
 3. **Database**: `pnpm db:seed` once more (with `DATABASE_URL` set, or the site's "Set up database" button) applies
    migration `0002` (the `fantrax` platform) and creates the `hawks` league row with `set_lineup: recommend`.
 4. **Deploy the worker** (`pnpm --filter @fa/worker deploy`, or the GitHub Action that deploys on merge) so the three

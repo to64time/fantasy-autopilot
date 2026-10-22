@@ -1,0 +1,151 @@
+# Build queue — what to build next (Kyle, Oct 22 2026)
+
+Kyle picked all four groups on Oct 22: **Dashboard 1-3, Hawks cap + trades, Trade center + my moves, NFL quick wins**,
+and asked for a written brief rather than builds in that chat. One item per new chat: open a chat on this repo and say
+"build BUILD-QUEUE item N". Each item says what exists, what to build, what to ask Kyle first (as a multiple-choice
+question), and when it is done.
+
+**Before any of these:** PRs #25 (Yahoo cloud browser + migrations 0003/0004) and #26 (Fantrax through Browserless)
+should be merged, so new work starts from main. If they are still open, branch from `claude/fantrax-via-browserless`
+(the top of the stack) and say so in the PR. The next migration number is **0005**.
+
+**Every item keeps the standing rules** (CLAUDE.md): $0 a month; every move through the ledger with its idempotency
+key and the ladder; guardrails on (protected players, Kyle's approval to drop a valuable player or send a trade);
+nothing shown as done until a re-read from the platform confirms it; Vercel never talks to Yahoo or Fantrax (the site
+writes decisions, the executors carry them out); a new table's migration enables row-level security
+(`packages/db/test/rls.test.ts` fails otherwise); Hawks cap moves are graded and reminded, never made; `pnpm check`
+green; HANDOFF updated and committed at each milestone.
+
+Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
+
+| # | Item | Size | Ask Kyle first |
+|---|---|---|---|
+| 1 | Sign-in lockout | small | the limits |
+| 2 | NFL quick wins (before Tue Oct 27) | small | the Week 7 decisions, on Tuesday |
+| 3 | Dashboard foundation | large (2-3 PRs) | which screen opens first |
+| 4 | Act from the site | medium-large | automation levels allowed from the site |
+| 5 | Hawks cap sheet + CBA checker | medium | where salaries come from |
+| 6 | Hawks trades on the site | medium | how the other team's roster is read |
+| 7 | Trade center | medium | default count and filters |
+| 8 | Your own moves | large | none beyond 3-4 |
+
+---
+
+## 1. Sign-in lockout (security, small)
+**Why:** the site is on the public internet behind a short password (Kyle's choice), and nothing limits wrong guesses.
+DASHBOARD.md made the lockout a condition of the short password.
+**Exists:** `apps/web/lib/auth.ts` (constant-time compare of `SITE_SECRET`, HMAC session cookie), `apps/web/app/login`.
+Approval links (`/a/<token>`) are signed on their own and must keep working without sign-in.
+**Build:**
+- A `login_attempts` table (migration 0005, RLS on): time, client address (Vercel's `x-forwarded-for`), success.
+- Before checking the password: refuse while locked. Suggested limits: 5 failures from one address in 15 minutes →
+  that address waits 15 minutes; 20 failures from all addresses in an hour → every new sign-in waits an hour
+  (stops spread-out guessing). A success clears that address's count.
+- One generic message for a wrong password; a lockout says "try again in N minutes" and nothing more.
+- The System page lists recent failed attempts (time, address, count).
+**Ask first:** the limits (5 / 15 min / 20 an hour recommended; or stricter; or looser).
+**Done when:** tests on PGlite (lock, expiry, success reset, the global cap, approval links unaffected); `pnpm check`.
+
+## 2. NFL quick wins (small; before Tuesday Oct 27)
+**a. Croskey-Merritt's Yahoo id.** Team 1's bench RB "J. Croskey-Merritt" (Yahoo 42010) does not match: the crosswalk
+row `00-0040242 Jacory Croskey-Merritt` has a blank `yahoo_id`, and the exact-name fallback misses "J.". The file is
+rebuilt by `pnpm crosswalk:build`, so a hand edit would be lost.
+- Build: a small overrides file read by the build (e.g. `fixtures/players/crosswalk-overrides.csv`: gsis id, column,
+  value, source note), apply it, regenerate. Test that the Yahoo row now matches.
+
+**b. Week 7 decision prep.** After Week 7 is graded (Tuesday Oct 27, `grade-week`), three decisions are due
+(RUNBOOK-WEEK7 → "Decided, or decided later"; MODEL.md → the later-week rank):
+- The later-week rank switch-on: a one-line fixture change (`"laterRank": { "rule": "ros-order" }` in
+  `fixtures/models/nfl-v1.json`), dry-run with `pnpm later-rank:dry-run` on the **Friday Oct 30** page, then a PR for
+  Kyle to merge.
+- Whether any move type goes from `recommend` to `auto`: lineups, the pickup types, waiver claims.
+- Whether to retire ATMFL's report-only scans.
+- Build now: a short Week 7 review (from the scorecard, ledger and recommendations snapshots: what was recommended,
+  what Kyle approved, what confirmed or failed and why, points gained or lost against his own lineup), so Tuesday's
+  questions can be answered from numbers. Then ask the three decisions as multiple-choice questions on Tuesday.
+
+## 3. Dashboard foundation (DASHBOARD.md step 2; large, 2-3 PRs)
+**Exists:** the site (`apps/web`: Home, Team, Hawks, Matchup, Trades, Exceptions, Scorecard, Activity, System); the
+`leagues` table (id, name, sport, platform, settings); `leagues/leagues.json` as the seed. Mockup (Kyle: "looks
+great"): https://claude.ai/artifact/BhjFxpu6oeE3UyccRs67dX.
+**Build:**
+- **League registry in the database:** mode, my team, team names, schedule, waivers, preferences move from
+  `leagues.json` into the database (the file stays the seed), editable on the site; the jobs read the database.
+- **Per-league pages** `/l/<league>/...` (to-do, lineup, matchup, trades, activity, settings), every query filtered by
+  league; the home page lists all leagues (HypeSeason, Hawks).
+- **The new design**, phone first, from the mockup.
+- **A banner on every page:** how fresh the data is (latest snapshot and import times) and whether an executor is
+  online (the lease and the cloud browser's last check).
+**Ask first:** which screen opens first on the phone: all leagues, or one to-do list across leagues (DASHBOARD.md open
+question).
+**Done when:** every existing page works under the new routes; jobs read the registry; `pnpm check`.
+
+## 4. Act from the site (DASHBOARD.md step 3; medium-large)
+**Exists:** `applyDecision` (the alert links' path), `leagues.settings` preferences (`applyPreferences`), the
+`pauses` table, the action events.
+**Build:**
+- Approve / Reject / Done on every queued move, through `applyDecision` with actor `kyle`.
+- A preferences editor: protected players, hidden pickup positions, declined and pending trade notes, the valuable and
+  stash margins.
+- Automation level per move type (the ladder's levels) and pause / unpause per league or move type.
+- Activity history per move: every event and note. A waiver claim shows pending, won or lost (from the imports), not a
+  bare "confirmed"; a failure shows its reason.
+- Payloads stay immutable: "edit" = cancel + a new intent.
+**Ask first:** which automation levels the site may set (all of them, or `auto` only by a chat decision).
+**Done when:** server actions tested on PGlite; alert links unchanged; `pnpm check`.
+
+## 5. Hawks cap sheet + CBA checker (medium)
+**Exists:** `docs/CBA-DIGEST.md` (the bands, trade matching, cap mechanics, page-cited), `leagues/hawks/ruleset.v1.json`.
+**Build:**
+- **Cap sheet:** payroll against the bands (floor 148,465,000; cap 164,961,000; tax 200,428,000; apron #1 209,015,000;
+  apron #2 221,686,000), the tax bill by tier, room under each line, roster count, the "need billing" flag (unpaid
+  roster = no points).
+- **Trade salary check:** 125% + $100k of outgoing; 110% within apron #1; within apron #2 equal or less with no
+  aggregation (each outgoing contract covers one incoming; the exception: a trade that itself drops the team below
+  apron #2); up to 50% of year-1 salary withheld; offseason signings not tradeable until Nov 15; deadline Jan 15;
+  Stepien rule on picks. Each verdict cites its CBA page.
+- The rules go in the ruleset as data with sources (hard rule 2); anything ambiguous is flagged `ask-commissioner`,
+  never guessed. Grade and remind only: Kyle posts cap moves on WordPress himself.
+- A Cap page under Hawks.
+**Ask first:** where the salaries come from: Fantrax's roster (if the league uses its salary column; the survey did not
+see one), a sheet Kyle keeps, the WordPress posts, or FODS once it is live.
+**Done when:** the matching rules tested on worked examples (each band, the apron #2 no-aggregation case); `pnpm check`.
+
+## 6. Hawks trades on the site (medium; with 5)
+**Exists:** `gradeNbaTrade` (`packages/planner/src/nba/trade.ts`: lineup-weighted rest-of-season value, top 6 in full,
+bench × 0.3, accept / consider / reject at ±40, the next-7-days delta) and `pnpm hawks:trade`, which needs a capture of
+the other team's roster.
+**Build:**
+- A Hawks Trades page: pick their team (Fantrax lists all 30), give / get players, the grade from the latest snapshots
+  (no live data on Vercel), plus item 5's salary check (legal or not, with the rule).
+- The other team's roster: the `fantrax-roster` snapshots already archive the opponent each day; for any other team, a
+  "read team X" request from the site, run by a Trigger.dev task through Browserless (the same allow-listed read).
+- Dynasty value (aging curve, contract surplus) stays a later, separate item.
+**Ask first:** how the other team's roster is read: on demand through Browserless (recommended), only teams already
+archived, or a capture Kyle saves.
+**Done when:** a graded example matches `pnpm hawks:trade` on the same inputs; `pnpm check`.
+
+## 7. Trade center (DASHBOARD.md step 4; medium)
+**Exists:** the `trade-ideas` snapshot (every team's values, `sim` inputs, weights), `gradeTrade`, `plan.tradeOffers`,
+the Trades page (grades any offer), declined-trade notes.
+**Build:**
+- Every idea with filters (shape, team, win-win), both sides' weekly change, P(accept), the market tags.
+- 👍 queues a `trade_propose` intent that still waits for Kyle's Approve; 👎 adds a declined note, so it never comes back.
+- Incoming offers with Accept / Reject (an accept still needs Approve).
+- A history of proposals and how they ended.
+**Ask first:** how many ideas show by default, and which filters matter (DASHBOARD.md open question).
+**Done when:** like / dislike / accept round trips tested on PGlite; nothing is sent without Approve; `pnpm check`.
+
+## 8. Your own moves (DASHBOARD.md step 5; large)
+**Build:**
+- A lineup editor, checked by `@fa/rules` (`validateLineup`) before it is queued as a `set_lineup` intent.
+- An add / drop picker from the free-agent list in the latest import; the valuable-player guardrail applies.
+- A trade builder graded as it is built (`gradeTrade` for HypeSeason; `gradeNbaTrade` + item 5's check for the Hawks).
+- Everything goes through the ledger and an executor; the row shows confirmed only after the platform's re-read.
+**Done when:** an illegal lineup is refused before it is queued; a drop of a valuable player needs Approve; `pnpm check`.
+
+---
+
+**Also on the list, not picked yet:** custom scans (DASHBOARD step 6), the Hawks opponent fallback (if Fantrax ignores
+`teamId`), Hawks free-agent suggestions, dynasty value, NBA model round 5 (the second night back), the offseason
+planner (2027), new leagues.

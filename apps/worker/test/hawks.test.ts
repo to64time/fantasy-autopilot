@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FantraxClient, LoginRequiredError, matchupPeriodFor, parseMatchupPeriods, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
+import { BrowserFantraxTransport, FantraxBrowserUnavailableError, FantraxClient, type FantraxRemoteBrowser, LoginRequiredError, matchupPeriodFor, parseMatchupPeriods, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
 import { actions, applyDecision, leagues, openExceptions, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
@@ -13,7 +13,7 @@ import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { NbaIdCrosswalk } from "@fa/planner";
-import { type HawksSources, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, describeLockCheck, fantraxClient, fantraxSignInStop, hawksLockCheck, hawksMatchup, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
+import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted } from "../src/trigger/hawks-execute";
 
@@ -345,12 +345,12 @@ describe("the Hawks' day", () => {
     const before = process.env.FANTRAX_COOKIE;
     delete process.env.FANTRAX_COOKIE;
     try {
-      expect(() => fantraxClient()).toThrow(MissingFantraxCookieError);
+      expect(() => openFantrax()).toThrow(MissingFantraxCookieError);
     } finally {
       if (before !== undefined) process.env.FANTRAX_COOKIE = before;
     }
     const noCookie = fantraxSignInStop(new MissingFantraxCookieError(), "planner")!;
-    expect(noCookie.skipped).toBe("no-cookie");
+    expect(noCookie).toMatchObject({ kind: "login-required", skipped: "no-cookie" });
     expect(noCookie.message).toMatch(/FANTRAX_COOKIE is not set on Trigger.dev/);
     expect(noCookie.body).toMatch(/Exceptions page/);
     expect(fantraxSignInStop(new LoginRequiredError("redirected to /login"), "planner")).toMatchObject({ skipped: "login-required", title: "Fantrax: sign in needed" });
@@ -368,6 +368,62 @@ describe("the Hawks' day", () => {
       const open = await openExceptions(db, "hawks");
       expect(open.map((e) => [e.kind, e.actionId])).toEqual([["login-required", rec.action.id]]);
       expect(open[0]!.message).toMatch(/Hawks executor cannot read Fantrax/);
+      const [row] = await db.select().from(actions).where(eq(actions.id, rec.action.id));
+      expect(row!.status).toBe("submitted");
+    } finally {
+      await handle.close();
+    }
+  });
+  it("the cloud reaches Fantrax only through Browserless: no token stops the jobs like a missing cookie, and the session opens nothing until a call", async () => {
+    const saved = { cookie: process.env.FANTRAX_COOKIE, token: process.env.BROWSERLESS_TOKEN };
+    process.env.FANTRAX_COOKIE = "JSESSIONID=abc";
+    delete process.env.BROWSERLESS_TOKEN;
+    try {
+      expect(() => openFantrax()).toThrow(MissingBrowserlessTokenError);
+      const stop = fantraxSignInStop(new MissingBrowserlessTokenError(), "executor")!;
+      expect(stop).toMatchObject({ kind: "setup-required", skipped: "no-browser", title: "Fantrax: Browserless token needed" });
+      expect(stop.message).toMatch(/BROWSERLESS_TOKEN is not set/);
+      let connects = 0;
+      const connect = async (): Promise<FantraxRemoteBrowser> => {
+        connects++;
+        throw new Error("no network in tests");
+      };
+      const session = openFantrax({ connect });
+      expect(connects).toBe(0);
+      await expect(session.client.call("getStandings")).rejects.toBeInstanceOf(FantraxBrowserUnavailableError);
+      expect(connects).toBe(1);
+      expect(session.connections()).toBe(0);
+      await session.close();
+    } finally {
+      for (const [k, v] of [["FANTRAX_COOKIE", saved.cookie], ["BROWSERLESS_TOKEN", saved.token]] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
+  it("the executor opens no browser without an approved row, and a Browserless outage leaves the approved row for the next run", async () => {
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { set_lineup: "recommend" } } });
+      let opened = 0;
+      const unavailable = () => {
+        opened++;
+        return new FantraxClient(new BrowserFantraxTransport({ connect: async () => { throw new Error("ECONNREFUSED"); }, cookie: "a=1" }), "x", { allowWrites: true });
+      };
+      expect(await executeHawksSubmitted(db, { client: unavailable, now: new Date("2026-10-21T18:00:00Z") })).toEqual({ considered: 0, results: [] });
+      expect(opened).toBe(0);
+
+      const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-21" }, type: "set_lineup", payload: { lineup: [{ slot: "G", playerId: "03e6u" }], fantraxPeriod: 2 }, actor: "planner:hawks" });
+      await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      await applyDecision(db, { actionIds: [rec.action.id], decision: "approve", actor: "kyle" });
+      const report = await executeHawksSubmitted(db, { client: unavailable, now: new Date("2026-10-21T18:00:00Z") });
+      expect(opened).toBe(1);
+      expect(report.results).toHaveLength(1);
+      expect(report.results[0]).toMatchObject({ actionId: rec.action.id, outcome: "skipped" });
+      expect(report.results[0]!.note).toMatch(/^Browserless unavailable, nothing sent; the move stays approved/);
+      expect(await openExceptions(db, "hawks")).toEqual([]);
       const [row] = await db.select().from(actions).where(eq(actions.id, rec.action.id));
       expect(row!.status).toBe("submitted");
     } finally {

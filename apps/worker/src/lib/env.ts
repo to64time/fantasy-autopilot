@@ -47,6 +47,8 @@ export const env = {
   /** The cloud browser (docs/SETUP.md §9): Browserless's region endpoint and Kyle's token there. */
   browserlessUrl: () => process.env.BROWSERLESS_URL ?? "wss://production-sfo.browserless.io",
   browserlessToken: () => req("BROWSERLESS_TOKEN"),
+  /** Optional: the user agent the Fantrax browser presents (Kyle's Chrome's, from chrome://version; not a secret). */
+  fantraxUserAgent: () => process.env.FANTRAX_USER_AGENT || undefined,
   /** Teams in the Yahoo league, imported 1..N. */
   yahooTeams: () => Number(process.env.YAHOO_TEAMS ?? "12"),
 };

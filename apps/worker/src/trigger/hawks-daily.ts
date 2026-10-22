@@ -1,20 +1,21 @@
 /**
- * The Hawks' daily plan on Fantrax: 9 AM and 3 PM Pacific (Kyle, Oct 21 2026). Reads the live roster with Kyle's
- * session cookie, builds the availability-baseline plan, records a `set_lineup` intent for the day in the ledger
+ * The Hawks' daily plan on Fantrax: 9 AM and 3 PM Pacific (Kyle, Oct 21 2026). Reads the live roster through a
+ * Browserless browser holding Kyle's session cookie (never directly from Trigger.dev: lib/browserless.ts), all of its
+ * Fantrax reads in one connection before the slow source downloads, builds the availability-baseline plan, records a `set_lineup` intent for the day in the ledger
  * (idempotent: the same wanted lineup on the same day is one row), and in recommend mode alerts Kyle with Approve /
  * Reject. Approve puts the row in `submitted`; `hawks-execute` runs it through Fantrax and confirms from a re-read.
  * Observe mode records only. A login bounce raises an exception and an informational alert: Kyle refreshes the cookie.
  */
 import { logger, schedules } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
-import { type FantraxClient, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
+import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { eq } from "drizzle-orm";
 import { splitByPolicy } from "../lib/alerts";
 import { env } from "../lib/env";
-import { type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxClient, fantraxSignInStop, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
+import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -37,41 +38,67 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     const date = opts.date ?? easternDay(now);
     const season = Number(process.env.NBA_SEASON ?? "2027");
     const { ruleset, aliases, fit, crosswalk } = hawksConfig();
-    let roster;
-    let client: FantraxClient;
+    // Every Fantrax read of the run in one Browserless connection, closed before the source downloads (billed by the 30 s).
+    let roster: FantraxRoster;
+    let opponent: { roster: FantraxRoster } | { error: unknown } | undefined;
+    let periods: MatchupPeriod[] | { error: unknown } | undefined;
+    let fx: FantraxSession | undefined;
     try {
-      client = fantraxClient();
-      const read = await loadHawksRosterInfo(client);
+      fx = openFantrax();
+      const read = await loadHawksRosterInfo(fx.client);
       roster = read.roster;
       // The raw response on record: the lock heuristic and the parser's blind spots are checked from it, not from a capture.
       await archiveFantraxRoster(db, { data: read.data, date, now, teamId: roster.teamId, read: "plan" });
+      // The matchup odds: the opponent's roster through the unverified teamId parameter, trusted only when the response names him.
+      const opponentId = roster.opponentTeamIds[0];
+      if (opponentId) {
+        try {
+          const theirs = await fetchTeamRosterInfo(fx.client, opponentId);
+          await archiveFantraxRoster(db, { data: theirs.data, date, now, teamId: theirs.roster.teamId, read: "opponent" });
+          opponent = { roster: theirs.roster };
+          // Fantrax's own matchup window (getStandings lists the periods); without it the odds assume today + tomorrow.
+          try {
+            periods = await fetchMatchupPeriods(fx.client, season - 1);
+          } catch (e) {
+            periods = { error: e };
+          }
+        } catch (e) {
+          opponent = { error: e };
+        }
+      }
     } catch (e) {
+      if (e instanceof FantraxBrowserUnavailableError) {
+        // Nothing was sent; informational, so it holds nothing and the next run simply tries again.
+        logger.warn("hawks plan skipped: Browserless unavailable", { error: e.message });
+        const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "browser-unavailable", message: "Browserless could not open a browser for the Hawks planner, so the run was skipped; the next scheduled run tries again. If it keeps happening, check the Browserless account (docs/SETUP.md §8).", blocks: false });
+        if (raised.created) await notify({ title: "Hawks: Browserless unavailable", body: `The ${date} plan was skipped: Browserless could not open a browser. The next scheduled run tries again.`, mode: "info" });
+        return { skipped: "browser-unavailable" };
+      }
       const stop = fantraxSignInStop(e, "planner");
       if (!stop) throw e;
-      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "login-required", message: stop.message });
+      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: stop.kind, message: stop.message });
       await notify({ title: stop.title, body: stop.body, mode: "info" });
       return { skipped: stop.skipped };
+    } finally {
+      await fx?.close();
     }
+    if (fx) logger.info("fantrax reads", { connections: fx.connections() });
     const sources = await loadHawksSources(season);
     sources.ruleset = ruleset;
     const archived = await archiveNbaSnapshots(db, sources, now);
     if (archived.injuries || archived.depth) logger.info("archived ESPN snapshots", archived);
     const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now });
-    // The matchup odds: the opponent's roster through the unverified teamId parameter, trusted only when the response names him.
     const opponentId = roster.opponentTeamIds[0];
-    if (opponentId) {
+    if (opponent) {
       try {
-        const theirs = await fetchTeamRosterInfo(client, opponentId);
-        await archiveFantraxRoster(db, { data: theirs.data, date, now, teamId: theirs.roster.teamId, read: "opponent" });
-        // Fantrax's own matchup window (getStandings lists the periods); without it the odds assume today + tomorrow.
+        if ("error" in opponent) throw opponent.error;
         let matchupPeriod: MatchupPeriod | undefined;
-        try {
-          matchupPeriod = matchupPeriodFor(await fetchMatchupPeriods(client, season - 1), date);
+        if (periods && "error" in periods) logger.warn("matchup periods not read; today + tomorrow assumed", { error: (periods.error as Error).message });
+        else if (periods) {
+          matchupPeriod = matchupPeriodFor(periods, date);
           if (!matchupPeriod) logger.warn("no Fantrax matchup period covers today", { date });
-        } catch (e) {
-          logger.warn("matchup periods not read; today + tomorrow assumed", { error: (e as Error).message });
         }
-        day.matchup = hawksMatchup(roster, theirs.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod });
+        day.matchup = hawksMatchup(roster, opponent.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod });
       } catch (e) {
         day.matchupNote = e instanceof TeamRosterUnsupportedError ? "Fantrax does not answer a teamId on getTeamRosterInfo; the opponent's roster needs another route (docs/fantrax-survey.md)" : `could not read the opponent's roster: ${(e as Error).message}`;
         logger.warn("hawks matchup skipped", { opponentId, note: day.matchupNote });

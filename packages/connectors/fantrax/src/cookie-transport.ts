@@ -1,7 +1,8 @@
 /**
- * The cloud transport for Fantrax: fetch carrying Kyle's session cookie (FANTRAX_COOKIE in the hosting platform's
- * encrypted environment; never in the repo or the database; never a password). Fantrax's API is cookie-signed JSON,
- * so no browser has to run. Redirects are kept visible (`finalUrl`) so a bounce to the login page is seen as one.
+ * A plain fetch carrying Kyle's session cookie, for his own machine only (a local dry run or a capture). Never from
+ * Trigger.dev Cloud: its terms prohibit direct requests to third-party sites from there, so the cloud jobs use
+ * BrowserFantraxTransport (Browserless). Fantrax's API is cookie-signed JSON. Redirects are kept visible (`finalUrl`)
+ * so a bounce to the login page is seen as one.
  */
 import { FANTRAX_ORIGIN, type FantraxTransport } from "./api";
 

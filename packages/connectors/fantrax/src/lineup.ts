@@ -11,7 +11,8 @@
  * the wanted ones, an error reply, or a re-read that disagrees is `failed`; nothing is retried blindly.
  */
 import { type Ruleset, type SlotAssignment, validateLineup } from "@fa/rules";
-import { FantraxApiError, type FantraxClient } from "./api";
+import { FantraxApiError, type FantraxClient, LoginRequiredError } from "./api";
+import { FantraxBrowserUnavailableError } from "./browser-transport";
 import { type FantraxPlayer, type FantraxRoster, fetchRosterInfo, POSITION_CODES, rulesSlot, STATUS_IDS, toRulesRoster } from "./roster";
 
 export interface SetLineupInput {
@@ -90,6 +91,8 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
     input.onRead?.("before", read.data);
     before = read.roster;
   } catch (e) {
+    // Nothing sent yet: a browser that cannot open or a login stop goes to the caller, which keeps the move approved.
+    if (e instanceof FantraxBrowserUnavailableError || e instanceof LoginRequiredError) throw e;
     return { outcome: "failed", posted: false, reason: (e as Error).message };
   }
   if (input.period !== undefined && before.period !== input.period) {
@@ -134,6 +137,8 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   try {
     preview = await client.call<FantasyResponse>("confirmOrExecuteTeamRosterChanges", { ...body, confirm: true });
   } catch (e) {
+    // A preview changes nothing on Fantrax, so these two still mean nothing was done.
+    if (e instanceof FantraxBrowserUnavailableError || e instanceof LoginRequiredError) throw e;
     return { outcome: "failed", posted: false, period: before.period, reason: `preview failed: ${(e as Error).message}` };
   }
   const previewErrors = responseErrors(preview);
@@ -153,6 +158,8 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   try {
     exec = await client.call<FantasyResponse>("confirmOrExecuteTeamRosterChanges", body);
   } catch (e) {
+    // The browser transport throws this before the request leaves, so the execute was never sent.
+    if (e instanceof FantraxBrowserUnavailableError) throw e;
     const detail = e instanceof FantraxApiError ? { code: e.code } : undefined;
     return { outcome: "failed", posted: true, period: before.period, reason: `execute failed: ${(e as Error).message}`, detail };
   }

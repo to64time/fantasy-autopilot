@@ -1,10 +1,11 @@
 /**
- * The Hawks' daily plan for the cloud jobs: the live Fantrax roster (cookie-signed fetch) + the free NBA sources
+ * The Hawks' daily plan for the cloud jobs: the live Fantrax roster (read from a Browserless browser holding Kyle's
+ * cookie; never a direct request from Trigger.dev, whose terms prohibit it) + the free NBA sources
  * (sportsdataverse, cached in DATA_RAW_DIR) → the availability baseline per player → the best legal lineup.
  * `planHawksDay` is pure given its inputs so a test can run it on the fixtures; `loadHawksInputs` does the fetching.
  */
 import { readFileSync } from "node:fs";
-import { CookieFantraxTransport, FantraxClient, type FantraxRoster, LoginRequiredError, type MatchupPeriod, addDays, fetchRosterInfo, toRulesRoster, trimRosterInfo } from "@fa/connector-fantrax";
+import { BrowserFantraxTransport, FantraxClient, type FantraxRoster, LoginRequiredError, type MatchupPeriod, addDays, fetchRosterInfo, toRulesRoster, trimRosterInfo } from "@fa/connector-fantrax";
 import {
   SOURCES,
   fetchBytes,
@@ -31,6 +32,7 @@ import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlay
 import { type Db, actions, snapshots, transition } from "@fa/db";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { and, eq, inArray } from "drizzle-orm";
+import { connectBrowserless } from "./browserless";
 import { env, repoFile } from "./env";
 
 export interface HawksSources {
@@ -153,22 +155,56 @@ export class MissingFantraxCookieError extends Error {
   }
 }
 
-export function fantraxClient(opts: { allowWrites?: boolean } = {}): FantraxClient {
-  const cookie = process.env.FANTRAX_COOKIE;
-  if (!cookie) throw new MissingFantraxCookieError();
-  const leagueId = process.env.FANTRAX_LEAGUE_ID ?? "42tulb4qmo1jpsta";
-  return new FantraxClient(new CookieFantraxTransport({ cookie }), leagueId, opts);
+/** No BROWSERLESS_TOKEN on Trigger.dev: the Hawks jobs cannot reach Fantrax at all, so they stop the same way. */
+export class MissingBrowserlessTokenError extends Error {
+  constructor() {
+    super("Missing environment variable BROWSERLESS_TOKEN (the Hawks reach Fantrax only through Browserless; docs/SETUP.md §8)");
+    this.name = "MissingBrowserlessTokenError";
+  }
+}
+
+export interface FantraxSession {
+  client: FantraxClient;
+  /** Close the Browserless connection (Browserless bills each started 30 s; a later call reopens one). */
+  close(): Promise<void>;
+  /** Connections opened so far. */
+  connections(): number;
 }
 
 /**
- * A Fantrax job that cannot sign in, as the `login-required` exception it raises and the info push the planner sends:
- * no FANTRAX_COOKIE at all, or a login bounce (the cookie went stale). Undefined for any other error, which is rethrown.
- * The open exception holds the Hawks jobs until Kyle resolves it on the site's Exceptions page.
+ * Kyle's Fantrax session for a cloud job: the calls run inside a Browserless browser holding FANTRAX_COOKIE (lib/
+ * browserless.ts says why). Nothing connects until the first call. The job closes it once its Fantrax calls are done.
  */
-export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { skipped: "no-cookie" | "login-required"; message: string; title: string; body: string } | undefined {
+export function openFantrax(opts: { allowWrites?: boolean; connect?: BrowserFantraxTransportOptions["connect"] } = {}): FantraxSession {
+  const cookie = process.env.FANTRAX_COOKIE;
+  if (!cookie) throw new MissingFantraxCookieError();
+  if (!opts.connect && !process.env.BROWSERLESS_TOKEN) throw new MissingBrowserlessTokenError();
+  const leagueId = process.env.FANTRAX_LEAGUE_ID ?? "42tulb4qmo1jpsta";
+  const transport = new BrowserFantraxTransport({ connect: opts.connect ?? connectBrowserless, cookie, userAgent: env.fantraxUserAgent() });
+  return { client: new FantraxClient(transport, leagueId, { allowWrites: opts.allowWrites }), close: () => transport.close(), connections: () => transport.connections };
+}
+type BrowserFantraxTransportOptions = ConstructorParameters<typeof BrowserFantraxTransport>[0];
+
+/**
+ * A Fantrax job that cannot sign in, as the exception it raises and the info push the planner sends: no FANTRAX_COOKIE
+ * at all or a login bounce (the cookie went stale): `login-required`; no BROWSERLESS_TOKEN: `setup-required`.
+ * Undefined for any other error, which is rethrown. The open exception holds the Hawks jobs until Kyle resolves it on
+ * the site's Exceptions page.
+ */
+export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { kind: "login-required" | "setup-required"; skipped: "no-cookie" | "no-browser" | "login-required"; message: string; title: string; body: string } | undefined {
   const resume = "then resolve this exception on the site's Exceptions page so the Hawks jobs resume";
+  if (e instanceof MissingBrowserlessTokenError) {
+    return {
+      kind: "setup-required",
+      skipped: "no-browser",
+      message: `BROWSERLESS_TOKEN is not set on Trigger.dev (Production), so the Hawks ${job} cannot reach Fantrax (the cloud jobs go through Browserless only): add it (docs/SETUP.md §8), ${resume}.`,
+      title: "Fantrax: Browserless token needed",
+      body: `The Hawks ${job} reaches Fantrax only through Browserless, and BROWSERLESS_TOKEN is not set. Add it on Trigger.dev (Production), ${resume}.`,
+    };
+  }
   if (e instanceof MissingFantraxCookieError) {
     return {
+      kind: "login-required",
       skipped: "no-cookie",
       message: `FANTRAX_COOKIE is not set on Trigger.dev (Production), so the Hawks ${job} cannot read Fantrax: add Kyle's Fantrax session cookie (docs/SETUP.md §8), ${resume}.`,
       title: "Fantrax: cookie needed",
@@ -177,6 +213,7 @@ export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { sk
   }
   if (e instanceof LoginRequiredError) {
     return {
+      kind: "login-required",
       skipped: "login-required",
       message: `Fantrax asked the Hawks ${job} for a login: refresh FANTRAX_COOKIE on Trigger.dev (docs/SETUP.md §8), ${resume}. ${e.message}`,
       title: "Fantrax: sign in needed",

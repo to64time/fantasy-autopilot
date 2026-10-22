@@ -1,18 +1,20 @@
 /**
  * Runs the Hawks' approved lineups on Fantrax. Every 15 minutes, 9 AM - 7 PM Pacific: each `submitted` set_lineup row
- * for the Hawks goes through `setLineup` (preview, execute, re-read) with Kyle's cookie; it ends `confirmed` with what
- * the re-read showed, or `failed` with the reason. A row whose day is over, or whose approval expired, is not run.
- * Nothing is retried blindly: a failed row stays failed and the next plan proposes afresh.
+ * for the Hawks goes through `setLineup` (preview, execute, re-read) in a Browserless browser holding Kyle's cookie
+ * (never directly from Trigger.dev: lib/browserless.ts); it ends `confirmed` with what the re-read showed, or `failed`
+ * with the reason. A row whose day is over, or whose approval expired, is not run. A browser opens only for a row that
+ * passed every check, so a run with nothing approved costs no Browserless time. Nothing is retried blindly: a failed row
+ * stays failed and the next plan proposes afresh.
  */
 import { logger, schedules } from "@trigger.dev/sdk";
-import { setLineup } from "@fa/connector-fantrax";
+import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
 import { executionPolicy } from "@fa/core";
 import { type Db, type LeagueSettings, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
 import { env } from "../lib/env";
-import { archiveFantraxRoster, fantraxClient, fantraxSignInStop, hawksConfig } from "../lib/hawks";
+import { type FantraxSession, archiveFantraxRoster, fantraxSignInStop, hawksConfig, openFantrax } from "../lib/hawks";
 import { HAWKS_LEAGUE_ID } from "./hawks-daily";
 
 export interface HawksExecuteReport {
@@ -20,7 +22,7 @@ export interface HawksExecuteReport {
   results: Array<{ actionId: string; outcome: "confirmed" | "failed" | "skipped"; note: string }>;
 }
 
-export async function executeHawksSubmitted(db: Db, deps: { client: () => ReturnType<typeof fantraxClient>; now?: Date }): Promise<HawksExecuteReport> {
+export async function executeHawksSubmitted(db: Db, deps: { client: () => FantraxClient; now?: Date }): Promise<HawksExecuteReport> {
   const now = deps.now ?? new Date();
   const today = easternDay(now);
   const actor = "executor:fantrax";
@@ -31,7 +33,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Return
   const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
   const queue = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.status, "submitted"), eq(actions.type, "set_lineup"))).orderBy(actions.createdAt);
   const { ruleset } = hawksConfig();
-  let client: ReturnType<typeof fantraxClient> | undefined;
+  let client: FantraxClient | undefined;
   for (const a of queue) {
     report.considered++;
     const skip = (note: string) => report.results.push({ actionId: a.id, outcome: "skipped", note });
@@ -81,10 +83,15 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Return
       // Both reads on record: the roster as Fantrax showed it before the change and after (a game-day read may hold the first locked rows).
       for (const r of reads) await archiveFantraxRoster(db, { data: r.data, date: rowDay, now: new Date(), teamId: payload.teamId ?? "", read: r.phase === "before" ? "execute-before" : "execute-after", actionId: a.id });
     } catch (e) {
+      if (e instanceof FantraxBrowserUnavailableError) {
+        // Thrown before any request: nothing reached Fantrax, so the row stays approved for the next run.
+        skip(`Browserless unavailable, nothing sent; the move stays approved for the next run (${e.message})`);
+        break;
+      }
       const stop = fantraxSignInStop(e, "executor");
       if (!stop) throw e;
-      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "login-required", message: stop.message });
-      skip(stop.skipped === "no-cookie" ? "no Fantrax cookie" : "login required");
+      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: stop.kind, message: stop.message });
+      skip(stop.skipped === "no-cookie" ? "no Fantrax cookie" : stop.skipped === "no-browser" ? "no Browserless token" : "login required");
       break;
     }
     if (result.outcome === "confirmed") {
@@ -108,11 +115,13 @@ export const hawksExecute = schedules.task({
   cron: { pattern: "*/15 9-19 * * *", timezone: "America/Los_Angeles" },
   run: async () => {
     const { db, close } = openPostgres(env.databaseUrl());
+    let fx: FantraxSession | undefined;
     try {
-      const report = await executeHawksSubmitted(db, { client: () => fantraxClient({ allowWrites: true }) });
-      if (report.considered) logger.info("hawks execute", { ...report });
+      const report = await executeHawksSubmitted(db, { client: () => (fx ??= openFantrax({ allowWrites: true })).client });
+      if (report.considered) logger.info("hawks execute", { ...report, browserlessConnections: fx?.connections() ?? 0 });
       return report;
     } finally {
+      await fx?.close();
       await close();
     }
   },
