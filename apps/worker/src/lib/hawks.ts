@@ -4,7 +4,7 @@
  * `planHawksDay` is pure given its inputs so a test can run it on the fixtures; `loadHawksInputs` does the fetching.
  */
 import { readFileSync } from "node:fs";
-import { CookieFantraxTransport, FantraxClient, type FantraxRoster, type MatchupPeriod, addDays, fetchRosterInfo, toRulesRoster, trimRosterInfo } from "@fa/connector-fantrax";
+import { CookieFantraxTransport, FantraxClient, type FantraxRoster, LoginRequiredError, type MatchupPeriod, addDays, fetchRosterInfo, toRulesRoster, trimRosterInfo } from "@fa/connector-fantrax";
 import {
   SOURCES,
   fetchBytes,
@@ -145,11 +145,45 @@ export function hawksConfig(): { ruleset: Ruleset; aliases: Record<string, strin
   return { ruleset, aliases, fit, crosswalk };
 }
 
+/** No FANTRAX_COOKIE on Trigger.dev: the Hawks jobs stop the way a login bounce stops them (`fantraxSignInStop`). */
+export class MissingFantraxCookieError extends Error {
+  constructor() {
+    super("Missing environment variable FANTRAX_COOKIE (Kyle's Fantrax session cookie; docs/SETUP.md §8)");
+    this.name = "MissingFantraxCookieError";
+  }
+}
+
 export function fantraxClient(opts: { allowWrites?: boolean } = {}): FantraxClient {
   const cookie = process.env.FANTRAX_COOKIE;
-  if (!cookie) throw new Error("Missing environment variable FANTRAX_COOKIE (Kyle's Fantrax session cookie; docs/SETUP.md)");
+  if (!cookie) throw new MissingFantraxCookieError();
   const leagueId = process.env.FANTRAX_LEAGUE_ID ?? "42tulb4qmo1jpsta";
   return new FantraxClient(new CookieFantraxTransport({ cookie }), leagueId, opts);
+}
+
+/**
+ * A Fantrax job that cannot sign in, as the `login-required` exception it raises and the info push the planner sends:
+ * no FANTRAX_COOKIE at all, or a login bounce (the cookie went stale). Undefined for any other error, which is rethrown.
+ * The open exception holds the Hawks jobs until Kyle resolves it on the site's Exceptions page.
+ */
+export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { skipped: "no-cookie" | "login-required"; message: string; title: string; body: string } | undefined {
+  const resume = "then resolve this exception on the site's Exceptions page so the Hawks jobs resume";
+  if (e instanceof MissingFantraxCookieError) {
+    return {
+      skipped: "no-cookie",
+      message: `FANTRAX_COOKIE is not set on Trigger.dev (Production), so the Hawks ${job} cannot read Fantrax: add Kyle's Fantrax session cookie (docs/SETUP.md §8), ${resume}.`,
+      title: "Fantrax: cookie needed",
+      body: `The Hawks ${job} has no Fantrax session cookie. Add FANTRAX_COOKIE on Trigger.dev (Production), ${resume}.`,
+    };
+  }
+  if (e instanceof LoginRequiredError) {
+    return {
+      skipped: "login-required",
+      message: `Fantrax asked the Hawks ${job} for a login: refresh FANTRAX_COOKIE on Trigger.dev (docs/SETUP.md §8), ${resume}. ${e.message}`,
+      title: "Fantrax: sign in needed",
+      body: `The Hawks ${job} could not read your roster: the Fantrax session cookie is stale. Refresh FANTRAX_COOKIE, ${resume}.`,
+    };
+  }
+  return undefined;
 }
 
 const DAY = 24 * 3_600_000;

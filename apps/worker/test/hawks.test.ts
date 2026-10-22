@@ -5,15 +5,15 @@
  */
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FantraxClient, matchupPeriodFor, parseMatchupPeriods, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
-import { actions, applyDecision, leagues, recordIntent, snapshots, transition } from "@fa/db";
+import { FantraxClient, LoginRequiredError, matchupPeriodFor, parseMatchupPeriods, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
+import { actions, applyDecision, leagues, openExceptions, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { NbaIdCrosswalk } from "@fa/planner";
-import { type HawksSources, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, describeLockCheck, hawksLockCheck, hawksMatchup, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
+import { type HawksSources, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, describeLockCheck, fantraxClient, fantraxSignInStop, hawksLockCheck, hawksMatchup, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted } from "../src/trigger/hawks-execute";
 
@@ -336,6 +336,40 @@ describe("the Hawks' day", () => {
       expect(transport.posts).toEqual([]);
       const [row] = await db.select().from(actions).where(eq(actions.id, rec.action.id));
       expect(row!.status).toBe("expired");
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it("no FANTRAX_COOKIE stops the jobs like a login bounce: one login-required exception, the approved row left alone", async () => {
+    const before = process.env.FANTRAX_COOKIE;
+    delete process.env.FANTRAX_COOKIE;
+    try {
+      expect(() => fantraxClient()).toThrow(MissingFantraxCookieError);
+    } finally {
+      if (before !== undefined) process.env.FANTRAX_COOKIE = before;
+    }
+    const noCookie = fantraxSignInStop(new MissingFantraxCookieError(), "planner")!;
+    expect(noCookie.skipped).toBe("no-cookie");
+    expect(noCookie.message).toMatch(/FANTRAX_COOKIE is not set on Trigger.dev/);
+    expect(noCookie.body).toMatch(/Exceptions page/);
+    expect(fantraxSignInStop(new LoginRequiredError("redirected to /login"), "planner")).toMatchObject({ skipped: "login-required", title: "Fantrax: sign in needed" });
+    expect(fantraxSignInStop(new Error("socket hang up"), "planner")).toBeUndefined();
+
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { set_lineup: "recommend" } } });
+      const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-21" }, type: "set_lineup", payload: { lineup: [{ slot: "G", playerId: "03e6u" }], fantraxPeriod: 2 }, actor: "planner:hawks" });
+      await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      await applyDecision(db, { actionIds: [rec.action.id], decision: "approve", actor: "kyle" });
+      const report = await executeHawksSubmitted(db, { client: () => { throw new MissingFantraxCookieError(); }, now: new Date("2026-10-21T18:00:00Z") });
+      expect(report.results).toEqual([{ actionId: rec.action.id, outcome: "skipped", note: "no Fantrax cookie" }]);
+      const open = await openExceptions(db, "hawks");
+      expect(open.map((e) => [e.kind, e.actionId])).toEqual([["login-required", rec.action.id]]);
+      expect(open[0]!.message).toMatch(/Hawks executor cannot read Fantrax/);
+      const [row] = await db.select().from(actions).where(eq(actions.id, rec.action.id));
+      expect(row!.status).toBe("submitted");
     } finally {
       await handle.close();
     }

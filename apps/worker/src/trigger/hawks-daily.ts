@@ -7,14 +7,14 @@
  */
 import { logger, schedules } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
-import { LoginRequiredError, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
+import { type FantraxClient, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { eq } from "drizzle-orm";
 import { splitByPolicy } from "../lib/alerts";
 import { env } from "../lib/env";
-import { type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxClient, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
+import { type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxClient, fantraxSignInStop, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -38,19 +38,19 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     const season = Number(process.env.NBA_SEASON ?? "2027");
     const { ruleset, aliases, fit, crosswalk } = hawksConfig();
     let roster;
-    const client = fantraxClient();
+    let client: FantraxClient;
     try {
+      client = fantraxClient();
       const read = await loadHawksRosterInfo(client);
       roster = read.roster;
       // The raw response on record: the lock heuristic and the parser's blind spots are checked from it, not from a capture.
       await archiveFantraxRoster(db, { data: read.data, date, now, teamId: roster.teamId, read: "plan" });
     } catch (e) {
-      if (e instanceof LoginRequiredError) {
-        await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "login-required", message: `Fantrax asked for a login: refresh FANTRAX_COOKIE on Trigger.dev (docs/SETUP.md). ${e.message}` });
-        await notify({ title: "Fantrax: sign in needed", body: "The Hawks planner could not read your roster: the Fantrax session cookie is stale. Refresh FANTRAX_COOKIE.", mode: "info" });
-        return { skipped: "login-required" };
-      }
-      throw e;
+      const stop = fantraxSignInStop(e, "planner");
+      if (!stop) throw e;
+      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "login-required", message: stop.message });
+      await notify({ title: stop.title, body: stop.body, mode: "info" });
+      return { skipped: stop.skipped };
     }
     const sources = await loadHawksSources(season);
     sources.ruleset = ruleset;

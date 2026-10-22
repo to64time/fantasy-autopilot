@@ -16,4 +16,14 @@ describe("exceptions", () => {
     expect((await openExceptions(db, "hypeseason")).map((e) => e.id)).toEqual([g.id]);
     await close();
   });
+
+  it("leaves an informational exception (blocks: false) out of what blocks a league", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hawks", name: "A", sport: "nba", platform: "fantrax" });
+    await raiseException(db, { leagueId: "hawks", kind: "stale-sources", message: "box scores 2 days behind", blocks: false });
+    expect(await openExceptions(db, "hawks")).toEqual([]);
+    const login = await raiseException(db, { leagueId: "hawks", kind: "login-required", message: "Fantrax asked for a login" });
+    expect((await openExceptions(db, "hawks")).map((e) => e.id)).toEqual([login.id]);
+    await close();
+  });
 });
