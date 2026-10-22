@@ -28,9 +28,10 @@ as decisions land.
   - "Editing" a queued move means cancelling it and recording a new one, because payloads are immutable.
 - **Vercel never touches Yahoo.** The site writes decisions. The executor carries them out: Kyle's PC, or the cloud
   browser on Trigger.dev.
-- **A short password needs a lockout.** The site will be on the public internet, so failed sign-ins are rate-limited
-  and locked out after a few tries, stored in the database. The cookie check was fixed on Oct 16 (`1442115`). Before
-  that, any made-up cookie got in.
+- **No sign-in lockout (Kyle, Oct 22 2026).** The plan was to rate-limit failed sign-ins because the password is short.
+  Kyle dropped it ("no one is going to try to break in"); the condition is a password that is not a common word or
+  anything league-related, since automated guessing is the realistic risk. The cookie check was fixed on Oct 16
+  (`1442115`). Before that, any made-up cookie got in.
 
 ## Plan (proposed, for Kyle's review with the mockup)
 Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The existing data paths are reused: the ledger,
@@ -56,8 +57,7 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
      editable on the site;
    - per-league routes `/l/<league>/...`, with every query filtered by league;
    - the design system, phone first;
-   - a "data as of / executor online" banner;
-   - the sign-in lockout.
+   - a "data as of / executor online" banner.
 3. **Act from the site:**
    - Approve / Reject / Done buttons, through the same `applyDecision` path as the alert links, with actor `kyle`;
    - the preferences editor;

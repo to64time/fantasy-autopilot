@@ -8,6 +8,7 @@
  */
 export * from "./teams";
 export * from "./load";
+export * from "./overrides";
 import { normalizeTeam, type NflTeam } from "./teams";
 
 export const FANTASY_POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;

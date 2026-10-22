@@ -1,7 +1,8 @@
 /**
  * Tuesday 6 AM Pacific: grade last week's recorded plan against the box scores and store the grade
  * as a snapshot (the scorecard), then store this week's trade ideas with the rest-of-season values the
- * Trades page grades offers from, and this week's role-change alerts (`breakouts` snapshot, item D).
+ * Trades page grades offers from, and this week's role-change alerts (`breakouts` snapshot, item D), and the week in
+ * review (`week-review` snapshot: what was recommended, decided and confirmed; the lineup against Kyle's saved one).
  * Posts a short summary to ntfy in recommend mode (the scorecard with the alerts appended). Nothing is
  * sent to any platform.
  */
@@ -12,7 +13,7 @@ import { expireOpen, openPostgres, snapshots } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
 import { sendNtfy } from "@fa/notify";
-import { breakoutsSnapshot, collectRecommendations, describeBreakouts, describeGrade, describeIdeas, describeRecommendations, gradePlan, gradeRecommendations, playoffOdds, recordRecommendationGrades, summarize, tradeIdeasSnapshot, type Grade, type Plan } from "@fa/planner";
+import { breakoutsSnapshot, collectRecommendations, collectWeekReview, describeBreakouts, describeGrade, describeIdeas, describeRecommendations, describeWeekReview, gradePlan, gradeRecommendations, playoffOdds, recordRecommendationGrades, summarize, tradeIdeasSnapshot, type Grade, type Plan } from "@fa/planner";
 import { type LeagueConfig, buildPlanInput } from "../lib/context";
 import { requireRuleset } from "@fa/rules";
 import { env, repoFile } from "../lib/env";
@@ -73,6 +74,17 @@ export const gradeWeek = schedules.task({
           logger.error("recommendation grade failed", { league: league.id, error: (e as Error).message });
         }
         const expired = await expireOpen(db, league.id, plan.periodKey, "week graded");
+        // The week in review (docs/BUILD-QUEUE.md 2b): every move's path and the lineup against the one Kyle saved,
+        // built after the expiry so an unanswered move reads as one. It never costs the week its scorecard.
+        try {
+          const review = await collectWeekReview(db, { id: league.id, myTeam: league.myTeam }, { periodKey: plan.periodKey, season, week: plan.period.week!, grade, plannedLineup: plan.lineup, ruleset, facts, recommendations });
+          const lines = describeWeekReview(review);
+          await saveSnapshot(db, { leagueId: league.id, source: "grader", kind: "week-review", periodKey: plan.periodKey, fetchedAt: new Date(), payload: { ...review, text: lines } });
+          const brief = lines.filter((l) => l.startsWith("Moves:") || l.startsWith("Lineup:"));
+          if (brief.length) text += `\n${brief.join("\n")}`;
+        } catch (e) {
+          logger.error("week review failed", { league: league.id, error: (e as Error).message });
+        }
         logger.info("graded", { league: league.id, text, expired: expired.length });
         // Sent now, before the trade-ideas phase: a failure there must not lose the scorecard.
         if (league.mode === "recommend") await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Graded ${plan.periodKey}`, body: text, priority: 2, tags: ["bar_chart"] });

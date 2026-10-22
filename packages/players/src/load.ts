@@ -113,14 +113,18 @@ export function crosswalkCsv(records: PlayerRecord[]): string {
   return `${lines.join("\n")}\n`;
 }
 
-export function indexFromCrosswalkCsv(csv: string): PlayerIndex {
+export function recordsFromCrosswalkCsv(csv: string): PlayerRecord[] {
   const rows: CrosswalkRow[] = parse(csv, { columns: true, skip_empty_lines: true });
   const recs: PlayerRecord[] = [];
   for (const r of rows) {
     const rec = recordFromRow(r);
     if (rec) recs.push(rec);
   }
-  return new PlayerIndex(recs);
+  return recs;
+}
+
+export function indexFromCrosswalkCsv(csv: string): PlayerIndex {
+  return new PlayerIndex(recordsFromCrosswalkCsv(csv));
 }
 
 export function indexFromCrosswalkFile(path: string): PlayerIndex {
