@@ -4,6 +4,35 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3d — Thursday Oct 22, 2026 (2:10 PM PT on) — the Yahoo cloud browser line brought up to date with main
+Same chat as 3c. Kyle: "can we keep building other things", then picked "Ship the Yahoo cloud branch" from the list.
+Branch `claude/yahoo-cloud-on-main` = `claude/eager-sagan-ld7z1n` (27 commits, Oct 17-19) + main (`faf463f`) + 3c.
+- **Migrations regenerated** after main's applied `0002_needy_warhawk` (the `fantrax` platform value):
+  `0003_executor_lease_browser_session` (drizzle-kit from the merged schema; the SQL is identical to the branch's old
+  0002) and the custom `0004_enable_row_level_security` (the branch's old 0003, eleven tables). Snapshot chain
+  0002 → 0003 → 0004 checked; `generate` reports no further changes. Comments citing the numbers updated.
+- **SETUP's cloud browser section is now §9** (main's §8 is Fantrax); its references in CLAUDE.md, DASHBOARD,
+  YAHOO-CONNECTOR, the System page, `executor-state.ts`, `env.ts` and the PC executor moved with it. Older handoff
+  entries keep the §8 they were written with.
+- Conflicts: CLAUDE.md (the Browserless rule kept beside main's Fantrax paragraph and layout lines), DASHBOARD step 7
+  (the branch's built version), HANDOFF (main's entries first, then the branch's with a note), the exceptions test
+  (both tests). `apps/web/tsconfig.tsbuildinfo` stays untracked, as on main.
+- `pnpm check`: 675 pass, 5 skipped. The worker has 6 schedules of the free plan's 10 (`yahoo-cloud-dispatch` every
+  10 minutes on the micro machine returns at once while `YAHOO_CLOUD` is not `run`).
+- **Found: main's Fantrax cloud jobs conflict with Trigger.dev's terms.** The Oct 17 finding that sent the Yahoo
+  browser to Browserless (Trigger.dev's docs: direct scraping of third-party sites from Trigger.dev Cloud without the
+  owner's permission is prohibited, results in account suspension, and any tool must go through a proxy) lived only on
+  this branch, so main's Fantrax line (Oct 21) never saw it. `hawks-daily` and `hawks-execute` fetch fantrax.com's
+  JSON API directly from Trigger.dev Cloud. Nothing has reached Fantrax yet (no cookie, so `fantraxClient()` throws
+  before any request). **Kyle's call before the cookie goes in**: route the Fantrax calls through Browserless (the same
+  route as Yahoo; its free units are the constraint), run them from his PC, or accept the risk to the whole
+  Trigger.dev account.
+- **After this PR merges**: GitHub → Actions → **Set up database** (applies 0003 and 0004; the PC executor stops with
+  "the database is missing the executor tables" until then), then **Deploy jobs**. Kyle's PC checkout is still at
+  `9edc233` with uncommitted edits in `packages/players` and `packages/rules`: stash or commit them before pulling.
+  `YAHOO_CLOUD` stays unset (off) until he does SETUP §9.
+- PR #11 is superseded by this branch (Session 2v below says so); close it with this PR's merge.
+
 ## Session 3c — Thursday Oct 22, 2026 (about 2 PM PT) — `NBA_SEASON` set; the cookie still waits for Kyle
 Branch `claude/hawks-nba-season-env` from `main` (`faf463f`, PR #23 merged). A cloud session driving Kyle's Chrome
 through Claude in Chrome. Kyle: "take over my computer and do SETUP.md §8 steps 1-2 for the Hawks, plus the
