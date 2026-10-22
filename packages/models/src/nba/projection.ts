@@ -47,6 +47,8 @@ export interface NbaFitParams {
   rosPlay?: { games: number[]; shrinkGames: number; weights: number[] };
   /** Round 3 D: tonight's P(plays) for an untagged player `run` (1, 2) games into a return from an `absence`+ game gap = max(A1, rates[run]). */
   returnedPlay?: { absence: number; rates: number[] };
+  /** Round 4: minutes × (1 + beta × vacated / present) for rotation minutes vacated by absent teammates, capped at `cap`. */
+  vacated?: { beta: number; cap: number };
   /** Round 3 A: the matchup draw's spread rule (multiplier on each player's own sd, or a flat ratio) and the shared team shock. */
   matchup?: { sdScale?: number; flatRatio?: number; shock?: number };
   league: NbaLeaguePriors;
@@ -193,6 +195,9 @@ export interface NbaContext {
   opponentAllowed?: number;
   /** Round 2: games played in a row since an absence of `returnRamp.absence`+ team games (0 = first game back); undefined otherwise. From `returnRun`. */
   returnRun?: number;
+  /** Round 4: projected minutes of his team's absent rotation players tonight, and of the present ones (himself included). */
+  vacatedMinutes?: number;
+  presentMinutes?: number;
 }
 
 /** E[points | plays] from a folded state; undefined when there is nothing to project from (no game played, no prior). */
@@ -224,6 +229,8 @@ export function projectFromState(state: NbaPlayerState, params: NbaFitParams, me
     minutes = (ewMin + km * prior.minutes) / (wMin + km);
     const ramp = params.returnRamp;
     if (ramp && ctx.returnRun !== undefined && ctx.returnRun < ramp.factors.length) minutes *= ramp.factors[ctx.returnRun]!;
+    const v = params.vacated;
+    if (v && ctx.vacatedMinutes && ctx.presentMinutes && ctx.presentMinutes > 0) minutes = Math.min(v.cap, minutes * (1 + v.beta * (ctx.vacatedMinutes / ctx.presentMinutes)));
     rate = (state.ewRatePoints + kr * prior.rate) / (state.ewRateMinutes + kr);
     base = minutes * rate;
   }
@@ -241,6 +248,11 @@ export function projectFromState(state: NbaPlayerState, params: NbaFitParams, me
 /** Points of a box line under the ruleset (the Hawks score every position alike; `position` is any eligible token). */
 export function pointsOf(ruleset: Ruleset, position: string, game: NbaPlayerGame): number {
   return scoreStatLine(ruleset, position, game.stats as StatLine).total;
+}
+
+/** Round 4: the minutes the model would project for a state tonight, before context (for the team-level vacated / present sums). */
+export function projectedMinutes(state: NbaPlayerState, params: NbaFitParams): number | undefined {
+  return projectFromState(state, params, "minutes-rate")?.minutes;
 }
 
 /** The games the projection learns from: regular season only, as the backtest was run (playoff and play-in minutes are a different regime). */

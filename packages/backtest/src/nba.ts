@@ -22,6 +22,7 @@ import {
   emptyTeamAllowed,
   pointsOf,
   projectFromState,
+  projectedMinutes,
   returnRun,
   stepState,
   stepTeamAllowed,
@@ -153,6 +154,8 @@ export interface NbaVariant {
   useContext?: boolean;
   /** P(plays) through `tonightPlayRate` (needs `params.returnedPlay`) instead of plain A1. */
   useReturned?: boolean;
+  /** Round 4: pass the team's vacated / present rotation minutes in the context (needs `params.vacated`). */
+  useVacated?: boolean;
 }
 
 interface ErrorAcc {
@@ -296,9 +299,32 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
     const scored = opts.score.includes(day.season);
     const detail: DayDetail | undefined = scored && opts.detail ? { gameDate: day.gameDate, season: day.season, players: [] } : undefined;
     if (scored) {
+      // Round 4: per team tonight, the rotation players (projected minutes ≥ 20 under the live fit = variant 0's params) split
+      // into absent (missed the previous team game too) and present.
+      const ROTATION = 20;
+      const teamVacated = new Map<NbaTeam, { vacated: number; present: number }>();
+      const anyVacated = variants.some((v) => v.useVacated);
+      if (anyVacated) {
+        const refParams = variants.find((v) => v.useVacated)!.params!;
+        const refIndex = variants.findIndex((v) => v.useVacated);
+        for (const s of day.samples) {
+          const st = states.get(s.athleteId);
+          const min = st ? projectedMinutes(st[refIndex]!, refParams) : undefined;
+          if (min === undefined || min < ROTATION) continue;
+          const t = teamVacated.get(s.team) ?? { vacated: 0, present: 0 };
+          const missedLast = s.appearances.length > 0 && s.appearances[s.appearances.length - 1] === false;
+          if (missedLast) t.vacated += min;
+          else t.present += min;
+          teamVacated.set(s.team, t);
+        }
+      }
       for (const s of day.samples) {
         const ctxAllowed = allowedFactor(allowed, s.opponent);
+        const tv = teamVacated.get(s.team);
+        const missedLastSelf = s.appearances.length > 0 && s.appearances[s.appearances.length - 1] === false;
         const ctx: NbaContext = { ...s.context, opponentAllowed: ctxAllowed, returnRun: returnRun(s.appearances, opts.rampAbsence ?? 5) };
+        // A player counted as absent gets no vacated boost (he is the vacancy).
+        const vacatedCtx: NbaContext = tv && !missedLastSelf ? { vacatedMinutes: tv.vacated, presentMinutes: tv.present } : {};
         const st = states.get(s.athleteId);
         const expected: (number | undefined)[] = [];
         const pPlay: number[] = [];
@@ -311,7 +337,8 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
             const hist = v0.get(s.athleteId);
             e = hist && hist.length ? hist.reduce((a, b) => a + b, 0) / hist.length : undefined;
           } else if (st) {
-            const p = projectFromState(st[i]!, v.params!, v.method!, v.useContext ? ctx : { returnRun: ctx.returnRun });
+            const base: NbaContext = v.useContext ? ctx : { returnRun: ctx.returnRun };
+            const p = projectFromState(st[i]!, v.params!, v.method!, v.useVacated ? { ...base, ...vacatedCtx } : base);
             e = p?.expected;
             if (opts.contextFacts === i && e !== undefined && s.played) {
               facts.push({ predicted: e, actual: s.points, home: !!s.context.home, backToBack: !!s.context.backToBack, opponentAllowed: ctxAllowed, minutesPredicted: p?.minutes, minutesActual: s.minutes, returnRun: ctx.returnRun });
