@@ -4,6 +4,21 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3b — Thursday Oct 22, 2026 (1:30-2 PM PT) — the takeover: PRs merged, worker redeployed
+Branch `claude/trusting-edison-ruqx1p` (Session 2z's), cloud only, no computer attached. Kyle: "take it over and do
+it", then "take over my computer and do the cookie and the trigger.dev".
+- **Done from the cloud**: PR #20 merged (`2966f2e`); PR #21 (Session 3a's fold of the night's three branches plus
+  the missing-cookie alert and the non-blocking informational exceptions) had been merged by Kyle's other session a
+  minute later, so this branch's own PR #22 was closed as superseded and the branch reset to main (`b1cb9eb`).
+  **Deploy jobs run 7 (run 39851506736, 1:45 PM PT) succeeded on `b1cb9eb`**: the live worker now carries the
+  matchup periods, the Fantrax read archive, the lock check and the cookie alert. Supabase at 1:35 PM PT still had no
+  Hawks snapshot, plan or exception (the 9 AM run crashed silently before the fix, as 3a found).
+- **Not done**: the cookie and `NBA_SEASON=2027` on Trigger.dev. This session had no link to Kyle's PC, so per the
+  standing instruction it said so in one line. The 3 PM PT run today will raise `login-required` ("Fantrax: cookie
+  needed") and push; after the cookie is in, that exception must be resolved on the site's Exceptions page.
+- **Next:** unchanged from Session 3a (1. the cookie from a chat with Kyle's computer attached, then resolve the
+  exception; 2. watch the first run with the cookie; 3. `claude/eager-sagan-ld7z1n`; 4. the NFL items).
+
 ## Session 3a — Thursday Oct 22, 2026 (11 AM PT) — the night's three branches in one PR; a missing cookie now alerts
 Branch `claude/cool-hamilton-7eylrt` from `main` (`b5c53b1`, PR #19). Kyle: "get up to date", then "a" (fold the Hawks
 branches into one PR). Cloud only, no computer attached.
