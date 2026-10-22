@@ -17,6 +17,8 @@ apps/web/next-env.d.ts
 # Yahoo browser profile (cookies) for apps/pc-executor
 .yahoo-profile/
 .yahoo-profile-rehearsal/
+# Fantrax browser profile (cookies) for pnpm fantrax:cookie
+.fantrax-profile/
 
 # Workflow tool worktrees
 .claude/worktrees/

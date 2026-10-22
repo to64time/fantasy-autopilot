@@ -137,6 +137,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `run [--loop s --reimport-hours 6]` (re-imports rosters when the latest import is stale, so Yahoo's projections are
   fresh for the source log), `read --week N --market-psv <file>` (Yahoo's market ranks from ATMFL's `yahoo_market.js`
   psv until the market page is captured). `pnpm yahoo:rehearse` drives it against a local stand-in server.
+  `pnpm fantrax:cookie` (`src/fantrax-cookie.ts`, `src/fantrax-session.ts`; Kyle, Oct 22 2026): the Hawks jobs'
+  Fantrax session without DevTools: a window with its own profile (`.fantrax-profile/`) where he signs in once, the
+  cookie proven by a server-side roster read (the Hawks in `myTeamIds`), written to Trigger.dev Production as
+  `FANTRAX_COOKIE` with `TRIGGER_SECRET_KEY` (tr_prod_) and `TRIGGER_PROJECT_REF` from `.env`, then the Hawks'
+  `login-required` exceptions resolved; the value is never printed.
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age per source), cached fetch with sha256, parsers for the
   nflverse schedule (kickoff instants, implied totals), injuries, snap counts, ffopportunity expected points, FantasyPros
   weekly ECR (current + 2021-2024 history), Sleeper projections and The Odds API, and `saveSnapshot`. Offline fixtures in

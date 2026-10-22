@@ -78,6 +78,9 @@ importers:
 
   apps/pc-executor:
     dependencies:
+      '@fa/connector-fantrax':
+        specifier: workspace:*
+        version: link:../../packages/connectors/fantrax
       '@fa/connector-manual':
         specifier: workspace:*
         version: link:../../packages/connectors/manual
@@ -96,6 +99,9 @@ importers:
       '@fa/rules':
         specifier: workspace:*
         version: link:../../packages/rules
+      '@trigger.dev/sdk':
+        specifier: 4.7.3
+        version: 4.7.3(react@19.3.0)(zod@4.6.5)
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(postgres@3.4.7)
@@ -1474,12 +1480,14 @@ packages:
   '@opentelemetry/sdk-trace-base@2.8.0':
     resolution: {integrity: sha512-mhU4jp+vW0mGbFRd+GeXHvmfA4aDqWjBjLC3pE5XMpLs0IE2ryYb019Ts2AQrOq67gaTF25D91+fgvEHDZEnuQ==}
     engines: {node: ^18.19.0 || >=20.6.0}
+    deprecated: Use @opentelemetry/sdk-trace package
     peerDependencies:
       '@opentelemetry/api': '>=1.3.0 <1.10.0'
 
   '@opentelemetry/sdk-trace-node@2.8.0':
     resolution: {integrity: sha512-nZt9OGufioAc3AfoLTqA9bsAeaMJAictYDdI2VcNQ+PmT+3rfKjAZDZvgPfd8VPX0O5Bw1hdQF6kDK8VSpZiWg==}
     engines: {node: ^18.19.0 || >=20.6.0}
+    deprecated: Use @opentelemetry/sdk-trace package
     peerDependencies:
       '@opentelemetry/api': '>=1.0.0 <1.10.0'
 

@@ -4,6 +4,31 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3a, continued — Thursday Oct 22, 2026 (1:30-2 PM PT) — PR #21 merged; `pnpm fantrax:cookie`
+Same branch, restarted from `main` after PR #21 merged (Kyle: "watch it and merge when green"; CI was already green, so
+it was merged at once; PR #20 closed as merged with it). Kyle then asked for the cookie step by step; with no computer
+attached he does SETUP §8 steps 1-2 by hand today ("a"), and asked for the one-command tool ("c").
+- **`pnpm fantrax:cookie`** (`apps/pc-executor/src/fantrax-cookie.ts` + `fantrax-session.ts`, 5 tests in
+  `apps/pc-executor/test/`, now in the vitest include and the root tsconfig): opens Chromium on the Fantrax roster with
+  its own profile `.fantrax-profile/` (gitignored), waits up to 10 minutes for Kyle to sign in there (never types,
+  never answers a CAPTCHA), builds the Cookie header from the profile's cookies for `fxpa/req`, proves it with one
+  server-side `getTeamRosterInfo` (signed in only when `myTeamIds` holds `ey8ec4urmo1jpsti`; a signed-out answer's shape
+  is not verified, so any failed check means "not yet" and its reason is shown), writes `FANTRAX_COOKIE` to Trigger.dev
+  Production through the SDK's `envvars.update` (create on a 404), then with `DATABASE_URL` resolves the Hawks' open
+  `login-required` exceptions. The value is never printed. Needs `TRIGGER_SECRET_KEY` (Production secret key,
+  `tr_prod_...`; a `tr_pat_` token as `TRIGGER_ACCESS_TOKEN` also works) and `TRIGGER_PROJECT_REF` in the PC's `.env`;
+  Kyle OK'd the new key by choosing "c".
+  - No redeploy after a new value: @trigger.dev/core 4.7.3 hands a run its environment when the attempt starts
+    (`envVars` in `WorkerApiRunAttemptStartResponseBody`). trigger.dev's docs are blocked from the cloud, so this is from
+    the runtime's wire schema, not the docs; the first refresh confirms it.
+  - Not run against Fantrax or Trigger.dev from here (both blocked by the cloud proxy). Under Xvfb the browser half
+    launched, made the profile and failed only at the blocked navigation, with a one-line message. First real run is on
+    Kyle's PC: his checkout there is at `9edc233` (PR #10) with uncommitted edits in `packages/players` and
+    `packages/rules` (stash them), then pull and `pnpm install`.
+- **Next:** Kyle's "done" on the cookie → run Deploy jobs on main (PR #21's worker) → read the 3 PM run in Supabase
+  (`hawks-plan`, `fantrax-roster` snapshots, `matchupNote`, `lockCheck`). Then this PR, then `pnpm fantrax:cookie` once
+  on the PC to prove it.
+
 ## Session 3a — Thursday Oct 22, 2026 (11 AM PT) — the night's three branches in one PR; a missing cookie now alerts
 Branch `claude/cool-hamilton-7eylrt` from `main` (`b5c53b1`, PR #19). Kyle: "get up to date", then "a" (fold the Hawks
 branches into one PR). Cloud only, no computer attached.

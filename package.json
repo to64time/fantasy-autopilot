@@ -35,6 +35,7 @@
     "roster:import": "tsx tools/import-roster.ts",
     "typecheck:web": "tsc -p apps/web/tsconfig.json",
     "yahoo:rehearse": "tsx tools/yahoo-rehearse.ts",
+    "fantrax:cookie": "pnpm --filter @fa/pc-executor run fantrax-cookie",
     "yahoo:sanitize": "tsx tools/yahoo-sanitize.ts",
     "fods:fit-scoring": "tsx tools/fods-fit-scoring.ts",
     "hawks:today": "tsx tools/hawks-today.ts",

@@ -4,15 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tsx src/main.ts"
+    "start": "tsx src/main.ts",
+    "fantrax-cookie": "tsx src/fantrax-cookie.ts"
   },
   "dependencies": {
+    "@fa/connector-fantrax": "workspace:*",
     "@fa/connector-manual": "workspace:*",
     "@fa/connector-yahoo": "workspace:*",
     "@fa/core": "workspace:*",
     "@fa/db": "workspace:*",
     "@fa/players": "workspace:*",
     "@fa/rules": "workspace:*",
+    "@trigger.dev/sdk": "4.7.3",
     "drizzle-orm": "0.45.4",
     "playwright": "1.64.0"
   },

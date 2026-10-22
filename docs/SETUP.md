@@ -102,6 +102,15 @@ Fantrax again. An informational exception (`stale-sources`, box scores a few day
    - Do not paste it into a chat. Put it straight into Trigger.dev.
 2. **Trigger.dev → your project → Environment variables → Production**: add `FANTRAX_COOKIE` = that string, and
    `NBA_SEASON` = `2027` (2026-27). `FANTRAX_LEAGUE_ID` is optional (defaults to `42tulb4qmo1jpsta`).
+
+   **Or one command on your PC, no DevTools** (`pnpm fantrax:cookie`; the way to refresh it from then on): put two
+   lines in the PC's `.env`, `TRIGGER_SECRET_KEY` = the Production secret key (Trigger.dev → project → API keys,
+   `tr_prod_...`; a personal access token `tr_pat_...` as `TRIGGER_ACCESS_TOKEN` also works) and `TRIGGER_PROJECT_REF`
+   (`proj_...`). Then `pnpm fantrax:cookie` opens a window on your Fantrax roster with its own profile
+   (`.fantrax-profile/`, gitignored); sign in there the first time. It proves the cookie with one roster read (the Hawks
+   must be your team in Fantrax's answer), writes `FANTRAX_COOKIE` to Production (the next run uses it, no redeploy)
+   and, with `DATABASE_URL` in `.env`, resolves the Fantrax sign-in exception. The value is never printed. While that
+   profile stays signed in, a refresh needs no typing at all.
 3. **Database**: `pnpm db:seed` once more (with `DATABASE_URL` set, or the site's "Set up database" button) applies
    migration `0002` (the `fantrax` platform) and creates the `hawks` league row with `set_lineup: recommend`.
 4. **Deploy the worker** (`pnpm --filter @fa/worker deploy`, or the GitHub Action that deploys on merge) so the three
