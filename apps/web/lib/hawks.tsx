@@ -19,7 +19,7 @@ export interface HawksPlanPayload {
   unmatched: string[];
   /** Rest-of-season values (plans made with a fit). */
   ros?: Array<{ id: string; name: string; gamesRemaining: number; perGame: number; pPlay: number; ros: number; horizonGames: number; horizon: number; note: string }>;
-  matchup?: { opponentTeamId: string; opponentName?: string; dates: string[]; pWin: number; expected: number; theirExpected: number; p10: number; p90: number };
+  matchup?: { opponentTeamId: string; opponentName?: string; dates: string[]; window?: "fantrax" | "assumed"; period?: number; periodLabel?: string; daysPlayed?: number; pWin: number; expected: number; theirExpected: number; p10: number; p90: number };
   matchupNote?: string;
   sourcesAsOf: { injuries?: string; depth?: string; fetchedAt: string };
 }
@@ -65,7 +65,7 @@ export function HawksCard({ hawks }: { hawks: HawksView | undefined }) {
         {hawks.action ? ` · ledger: ${hawks.action.status}` : p.moves.length ? "" : " · no moves needed"}
       </p>
       {p.moves.length > 0 && <p>Moves: {p.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join("; ")}</p>}
-      {p.matchup && <p>Matchup vs {p.matchup.opponentName ?? p.matchup.opponentTeamId} ({p.matchup.dates.join(" + ")}): <b>P(win) {(100 * p.matchup.pWin).toFixed(0)}%</b> · {p.matchup.expected.toFixed(0)} vs {p.matchup.theirExpected.toFixed(0)} expected · my p10-p90 {p.matchup.p10.toFixed(0)}-{p.matchup.p90.toFixed(0)}</p>}
+      {p.matchup && <p>Matchup vs {p.matchup.opponentName ?? p.matchup.opponentTeamId} ({p.matchup.window === "fantrax" ? `period ${p.matchup.period}: ` : ""}{p.matchup.dates.join(" + ")}{p.matchup.daysPlayed ? `, ${p.matchup.daysPlayed} day${p.matchup.daysPlayed === 1 ? "" : "s"} already played` : ""}{p.matchup.window === "assumed" ? ", today + tomorrow assumed" : ""}): <b>P(win) {(100 * p.matchup.pWin).toFixed(0)}%</b> · {p.matchup.expected.toFixed(0)} vs {p.matchup.theirExpected.toFixed(0)} expected · my p10-p90 {p.matchup.p10.toFixed(0)}-{p.matchup.p90.toFixed(0)}</p>}
       <table>
         <tbody>
           {p.starters.map((s) => (

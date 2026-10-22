@@ -7,7 +7,7 @@
  */
 import { logger, schedules } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
-import { LoginRequiredError, TeamRosterUnsupportedError, fetchTeamRoster } from "@fa/connector-fantrax";
+import { LoginRequiredError, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRoster, matchupPeriodFor } from "@fa/connector-fantrax";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
@@ -59,7 +59,15 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     if (opponentId) {
       try {
         const theirs = await fetchTeamRoster(client, opponentId);
-        day.matchup = hawksMatchup(roster, theirs, sources, fit, date, { crosswalk, aliases });
+        // Fantrax's own matchup window (getStandings lists the periods); without it the odds assume today + tomorrow.
+        let matchupPeriod: MatchupPeriod | undefined;
+        try {
+          matchupPeriod = matchupPeriodFor(await fetchMatchupPeriods(client, season - 1), date);
+          if (!matchupPeriod) logger.warn("no Fantrax matchup period covers today", { date });
+        } catch (e) {
+          logger.warn("matchup periods not read; today + tomorrow assumed", { error: (e as Error).message });
+        }
+        day.matchup = hawksMatchup(roster, theirs, sources, fit, date, { crosswalk, aliases, period: matchupPeriod });
       } catch (e) {
         day.matchupNote = e instanceof TeamRosterUnsupportedError ? "Fantrax does not answer a teamId on getTeamRosterInfo; the opponent's roster needs another route (docs/fantrax-survey.md)" : `could not read the opponent's roster: ${(e as Error).message}`;
         logger.warn("hawks matchup skipped", { opponentId, note: day.matchupNote });

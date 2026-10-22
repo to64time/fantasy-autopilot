@@ -1,12 +1,15 @@
 /**
  * Matchup odds for the Hawks' current head-to-head period (nothing is posted).
  *   pnpm hawks:matchup --their <getTeamRosterInfo capture of the opponent> [--date YYYY-MM-DD] [--days 2]
+ *                      [--standings fixtures/hawks/fantrax/standings-2026-10-21.json]
  *                      [--roster fixtures/hawks/fantrax/team-roster-2026-10-21.json] [--season 2027] [--draws 10000]
+ * With --standings (a getStandings capture) the window is the rest of Fantrax's matchup period from --date; --days is
+ * the fallback (today + tomorrow by default).
  * Both lineups are set on expectation each day; points are drawn from each player's own spread (docs/NBA-MODEL.md).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type FantraxRoster, parseRosterInfo } from "@fa/connector-fantrax";
+import { type FantraxRoster, matchupPeriodFor, parseMatchupPeriods, parseRosterInfo } from "@fa/connector-fantrax";
 import { SOURCES, easternDay, fetchBytes, fetchText, latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
 import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type MatchupPlayer, type NbaIdCrosswalk, matchupOdds, nbaAppearances, nbaPointsSd, resolveNbaIds } from "@fa/planner";
@@ -69,9 +72,19 @@ async function main(): Promise<void> {
         return { id: p.scorerId, name: p.name, positions: p.positions, team: espn?.team, perGame, pPlay, sd, onIr: p.status === "ir" };
       });
   };
-  const dates = Array.from({ length: days }, (_, i) => addDays(date, i));
+  let dates = Array.from({ length: days }, (_, i) => addDays(date, i));
+  let span = `${dates.join(" + ")} (period boundaries not read; --days ${days})`;
+  const standingsPath = arg("standings");
+  if (standingsPath) {
+    const captured = JSON.parse(readFileSync(join(root, standingsPath), "utf8")) as { responses?: Array<{ data: unknown }> };
+    const period = matchupPeriodFor(parseMatchupPeriods(captured.responses ? captured.responses[0]!.data : captured, season - 1), date);
+    if (!period) throw new Error(`no Fantrax matchup period covers ${date} in ${standingsPath}`);
+    dates = period.dates.filter((d) => d >= date);
+    const played = period.dates.length - dates.length;
+    span = `period ${period.period} ${dates.join(" + ")}${played ? ` (${played} day${played === 1 ? "" : "s"} already played, not counted)` : ""}`;
+  }
   const odds = matchupOdds({ ruleset, schedule, dates, me: players(mine), them: players(theirs), draws: Number(arg("draws", "10000")) });
-  console.log(`Hawks (${mine.teamId}) vs ${theirs.teamId}, ${dates.join(" + ")}, ${fit.version}: P(win) ${(100 * odds.pWin).toFixed(0)}%`);
+  console.log(`Hawks (${mine.teamId}) vs ${theirs.teamId}, ${span}, ${fit.version}: P(win) ${(100 * odds.pWin).toFixed(0)}%`);
   for (const [label, s] of [["Hawks", odds.me], ["Them", odds.them]] as const) {
     console.log(`\n${label}: expected ${s.expected.toFixed(1)} (p10 ${s.p10.toFixed(0)}, p90 ${s.p90.toFixed(0)})`);
     for (const d of s.days) console.log(`  ${d.date}: ${d.starters.map((x) => `${x.name} ${x.expected.toFixed(1)}`).join(", ") || "no games"}`);

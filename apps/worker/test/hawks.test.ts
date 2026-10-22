@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FantraxClient, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
+import { FantraxClient, matchupPeriodFor, parseMatchupPeriods, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
 import { actions, applyDecision, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
@@ -13,7 +13,7 @@ import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { NbaIdCrosswalk } from "@fa/planner";
-import { type HawksSources, archiveNbaSnapshots, hawksMatchup, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
+import { type HawksSources, archiveNbaSnapshots, describeHawksPlan, hawksMatchup, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted } from "../src/trigger/hawks-execute";
 
@@ -21,6 +21,7 @@ const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
 const ruleset = requireRuleset(JSON.parse(fx("leagues/hawks/ruleset.v1.json")));
 const rosterData = JSON.parse(fx("fixtures/hawks/fantrax/team-roster-2026-10-21.json")).responses[0].data;
+const standingsData = JSON.parse(fx("fixtures/hawks/fantrax/standings-2026-10-21.json")).responses[0].data;
 const fit = JSON.parse(fx("fixtures/models/nba-v1.json")) as NbaFit;
 const crosswalk = JSON.parse(fx("leagues/hawks/espn-ids.json")) as NbaIdCrosswalk;
 
@@ -110,10 +111,35 @@ describe("the Hawks' day", () => {
     expect(mine.record).toBe("0-0-0");
     expect(mine.rank).toBe("24th");
     expect(m.dates).toEqual(["2026-10-21", "2026-10-22"]);
+    expect(m.window).toBe("assumed");
+    expect(m.period).toBeUndefined();
     expect(m.pWin).toBeGreaterThan(0.4);
     expect(m.pWin).toBeLessThan(0.6);
     expect(m.expected).toBeCloseTo(m.theirExpected, 6);
     expect(m.theirStarters[0]!.names.length).toBeGreaterThan(0);
+  });
+
+  it("matchup odds follow Fantrax's own period: both days on day 1, the rest on day 2, one day on a one-day period", () => {
+    const mine = parseRosterInfo(rosterData);
+    const theirsData = JSON.parse(JSON.stringify(rosterData));
+    theirsData.displayedSelections.displayedFantasyTeamId = "opp-team";
+    const theirs = parseRosterInfo(theirsData);
+    const periods = parseMatchupPeriods(standingsData, 2026);
+    // Period 1 (Oct 20 - Oct 21): on Oct 21 only the second day is left.
+    const day2 = hawksMatchup(mine, theirs, { ...src, ruleset }, fit, "2026-10-21", { crosswalk, period: matchupPeriodFor(periods, "2026-10-21") });
+    expect(day2).toMatchObject({ window: "fantrax", period: 1, periodLabel: "1 (Oct 20 - Oct 21)", dates: ["2026-10-21"], daysPlayed: 1 });
+    expect(day2.theirStarters.map((d) => d.date)).toEqual(["2026-10-21"]);
+    // Period 2 (Oct 22 - Oct 23): on its first day both days count.
+    const day1 = hawksMatchup(mine, theirs, { ...src, ruleset }, fit, "2026-10-22", { crosswalk, period: matchupPeriodFor(periods, "2026-10-22") });
+    expect(day1).toMatchObject({ window: "fantrax", period: 2, dates: ["2026-10-22", "2026-10-23"], daysPlayed: 0 });
+    // Period 5 is the one-day Wednesday Oct 28.
+    const one = hawksMatchup(mine, theirs, { ...src, ruleset }, fit, "2026-10-28", { crosswalk, period: matchupPeriodFor(periods, "2026-10-28") });
+    expect(one).toMatchObject({ window: "fantrax", period: 5, dates: ["2026-10-28"], daysPlayed: 0 });
+    // A period that does not cover the day is ignored, never silently used.
+    const wrong = hawksMatchup(mine, theirs, { ...src, ruleset }, fit, "2026-10-28", { crosswalk, period: matchupPeriodFor(periods, "2026-10-22") });
+    expect(wrong).toMatchObject({ window: "assumed", dates: ["2026-10-28", "2026-10-29"] });
+    const text = describeHawksPlan({ ...planHawksDay({ ruleset, roster: mine, sources: src, date: "2026-10-21" }), matchup: day2 });
+    expect(text).toContain("period 1 2026-10-21 (1 day already played, not counted)");
   });
 
   it("records the intent, takes the Approve, and the executor confirms it from Fantrax's re-read", async () => {

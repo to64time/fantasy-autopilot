@@ -4,6 +4,26 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2y — Wednesday Oct 21, 2026 (evening) — SETUP §8 go-live steps; the matchup window from Fantrax's periods
+A cloud session linked to Kyle's PC ("take over my computer and do SETUP.md §8"), then "keep building". Kyle's PC
+checkout (`C:\Users\Stack\fantasy-autopilot`) is still at `9edc233` (PR #10) with uncommitted edits in
+`packages/players` and `packages/rules`; it was not touched (stash or commit before pulling).
+- **SETUP §8 status** (the go-live): step 3 (`Set up database`, run 39715055409, 8:06 PM PT, main after PR #19: migration
+  0002 + the `hawks` row in `recommend`) and **step 4 (`Deploy jobs`, run 39723734730, 9:41 PM PT: the worker with
+  `hawks-daily`, `hawks-execute`, `hawks-grade`; 5 of 10 schedules)** are done. **Steps 1-2 are Kyle's**: `FANTRAX_COOKIE`
+  and `NBA_SEASON=2027` in Trigger.dev's Production env; Claude does not handle the cookie. Until it is set, the 9 AM
+  run stops with a `login-required` exception and a "Fantrax: sign in needed" info push, nothing else.
+- **Matchup window = Fantrax's own period** (`packages/connectors/fantrax/src/periods.ts`, 5 tests on the standings
+  capture): `getStandings` → `displayedLists.periods` lists the 92 head-to-head periods ("2 (Oct 22 - Oct 23)",
+  "5 (Wed Oct 28)"; the year counted from the season's first calendar year, rolled at January). `hawks-daily` reads
+  them (a read already on the allow list) and `hawksMatchup` covers the rest of the period from today: both days on a
+  period's first day, one day on its second or on a one-day Wednesday (`daysPlayed` says how many are not counted;
+  their points live on Fantrax, not here). `window: "fantrax" | "assumed"` on the plan snapshot; the alert text, the
+  Hawks card and page say which, and `pnpm hawks:matchup --standings <capture>` does the same offline. Before this
+  the odds always took today + tomorrow, wrong on every second day and every one-day period.
+- **Next (NBA)**: Kyle's cookie, then watch the first 9 AM run (the `teamId` question and the lock heuristic); the
+  rest unchanged from Session 2w below.
+
 ## Session 2x — Thursday Oct 22, 2026 — after PR #17
 Branch `claude/amazing-maxwell-4x4w59` restarted from `main` (PR #17 merged by Kyle's "merge it"). Kyle: "keep building".
 - **Regular season only**: the live projection folded every box row, including last season's playoff and play-in
