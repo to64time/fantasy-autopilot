@@ -13,7 +13,7 @@ import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { NbaIdCrosswalk } from "@fa/planner";
-import { type HawksSources, planHawksDay } from "../src/lib/hawks";
+import { type HawksSources, hawksMatchup, planHawksDay } from "../src/lib/hawks";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted } from "../src/trigger/hawks-execute";
 
@@ -79,6 +79,20 @@ describe("the Hawks' day", () => {
     const withGame = day.players.filter((p) => p.tipoff && p.expected > 0);
     expect(withGame.length).toBeGreaterThan(0);
     for (const p of withGame) expect(p.note).toMatch(/proj \(/);
+  });
+
+  it("matchup odds from two rosters: a coin flip against a copy of itself, with both days' starters listed", () => {
+    const mine = parseRosterInfo(rosterData);
+    const theirsData = JSON.parse(JSON.stringify(rosterData));
+    theirsData.displayedSelections.displayedFantasyTeamId = "opp-team";
+    const theirs = parseRosterInfo(theirsData);
+    const m = hawksMatchup(mine, theirs, { ...src, ruleset }, fit, "2026-10-21", { crosswalk });
+    expect(m.opponentTeamId).toBe("opp-team");
+    expect(m.dates).toEqual(["2026-10-21", "2026-10-22"]);
+    expect(m.pWin).toBeGreaterThan(0.4);
+    expect(m.pWin).toBeLessThan(0.6);
+    expect(m.expected).toBeCloseTo(m.theirExpected, 6);
+    expect(m.theirStarters[0]!.names.length).toBeGreaterThan(0);
   });
 
   it("records the intent, takes the Approve, and the executor confirms it from Fantrax's re-read", async () => {

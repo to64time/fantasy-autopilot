@@ -78,7 +78,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `packages/connectors/fantrax` — the Fantrax connector for the Hawks (`docs/fantrax-survey.md`): `FantraxClient` over a
   `FantraxTransport` (`CookieFantraxTransport` for the cloud, `RecordedTransport` for tests) with an allow list of
   methods (reads + `confirmOrExecuteTeamRosterChanges`; writes only on a client opened with `allowWrites`),
-  `parseRosterInfo` / `fetchRoster` / `toRulesRoster` (the roster table: scorer ids, Fantrax positions 300-307 and
+  `parseRosterInfo` / `fetchRoster` / `fetchTeamRoster` (another team's roster through an **unverified** `teamId`
+  parameter, trusted only when the response's own `displayedFantasyTeamId` is that team, else
+  `TeamRosterUnsupportedError`) / `toRulesRoster` (the roster table: scorer ids, Fantrax positions 300-307 and
   statuses 1/2/3/9, eligibility, opponent cell; minors set aside), `buildFieldMap` and `setLineup` (preview with
   `confirm: true`, the listed moves must equal the wanted ones, execute, confirm only from the re-read; never a minors or
   IR move; `adminMode` always false). Verified on Kyle's real capture and his own recorded change of Oct 21 2026

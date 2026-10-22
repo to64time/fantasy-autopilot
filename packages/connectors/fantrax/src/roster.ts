@@ -163,8 +163,26 @@ export function toRulesRoster(roster: FantraxRoster): { players: Array<{ id: str
 
 /**
  * The roster as Fantrax shows it now. Only `{ leagueId }` is sent, as the web app does: it answers with Kyle's own team
- * and the current lineup period. Other parameters (another team, another period) are unverified and not sent.
+ * and the current lineup period. Another period is unverified and not sent; another team goes through `fetchTeamRoster`.
  */
 export async function fetchRoster(client: FantraxClient): Promise<FantraxRoster> {
   return parseRosterInfo(await client.call("getTeamRosterInfo"));
+}
+
+export class TeamRosterUnsupportedError extends Error {
+  constructor(public readonly requested: string, public readonly got: string) {
+    super(`Fantrax getTeamRosterInfo ignored teamId ${requested} and answered with team ${got}: reading another team's roster is not supported by this parameter (docs/fantrax-survey.md).`);
+    this.name = "TeamRosterUnsupportedError";
+  }
+}
+
+/**
+ * Another team's roster (an opponent, a trade partner). The `teamId` parameter is **unverified** against Fantrax (the
+ * survey saw no such request): the call sends it and trusts nothing until the response's own `displayedFantasyTeamId`
+ * equals the team asked for; otherwise `TeamRosterUnsupportedError`. A read only; the allow list is unchanged.
+ */
+export async function fetchTeamRoster(client: FantraxClient, teamId: string): Promise<FantraxRoster> {
+  const roster = parseRosterInfo(await client.call("getTeamRosterInfo", { teamId }));
+  if (roster.teamId !== teamId) throw new TeamRosterUnsupportedError(teamId, roster.teamId);
+  return roster;
 }

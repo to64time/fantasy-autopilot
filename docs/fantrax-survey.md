@@ -21,7 +21,7 @@ browser's cookie; an unknown method answers `ERROR_INVALID_REQUEST "Unable to fi
 | Method | Data | Returns |
 | --- | --- | --- |
 | `getFantasyLeagueInfo` | — | `fantasySettings` (league name, season `41n` "2026-27 Reg Season" Oct 20 2026 - Apr 11 2027, `headToHead: true`, `myDefaultTeamId` **`ey8ec4urmo1jpsti`** (Atlanta Hawks), `commissioner: false`), `positionMap` |
-| `getTeamRosterInfo` | optional `view: "STATS" \| "FPTS" \| ...`, `reload: "1"` | the roster table (below), `displayedSelections` (**`displayedPeriod` = the lineup period, daily: Oct 21 = 2**, `lineupChangeSystem: "EASY_CLICK"`), `miscData.statusTotals`, `applyToFuturePeriods: true`, `periodOppnentTeamIds`, `fantasyTeams` (all 30), `leagueNotices`, `draftPicksData` |
+| `getTeamRosterInfo` | optional `view: "STATS" \| "FPTS" \| ...`, `reload: "1"`; `teamId` **unverified** (sent by `fetchTeamRoster`, trusted only if the response's `displayedFantasyTeamId` matches) | the roster table (below), `displayedSelections` (**`displayedPeriod` = the lineup period, daily: Oct 21 = 2**, `lineupChangeSystem: "EASY_CLICK"`), `miscData.statusTotals`, `applyToFuturePeriods: true`, `periodOppnentTeamIds`, `fantasyTeams` (all 30), `leagueNotices`, `draftPicksData` |
 | `getStandings` | — | standings tables |
 | `getFantasyTeams` | — | the 30 teams |
 | `getLeagueRulesOld` | — | `content`: the League Rules Summary as HTML (scoring table, roster limits, lineup lock, 92 custom periods) |

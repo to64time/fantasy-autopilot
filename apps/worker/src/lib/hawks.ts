@@ -25,11 +25,14 @@ import {
   parseParquet,
 } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
-import { DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, nbaAppearances, nbaDayContexts, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
+import { appearanceRate, projectNba } from "@fa/models";
+import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type MatchupOdds, type MatchupPlayer, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, matchupOdds, nbaAppearances, nbaDayContexts, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { env, repoFile } from "./env";
 
 export interface HawksSources {
+  /** The ruleset the plan runs under (set by `loadHawksSources` callers; the matchup helpers need it). */
+  ruleset?: Ruleset;
   schedule: NbaGame[];
   espnRosters: NbaRosterPlayer[];
   history: Map<string, NbaPlayerGame[]>;
@@ -63,6 +66,9 @@ export interface HawksDayPlan {
   model: string;
   /** Rest-of-season values per main-roster player (with a fit only), best first. */
   ros: RosPlayerValue[];
+  /** The two-day matchup odds when the opponent's roster could be read; else why not. */
+  matchup?: HawksMatchup;
+  matchupNote?: string;
   /** Human text for the alert and the ledger explanation. */
   text: string;
   sourcesAsOf: HawksSourcesAsOf;
@@ -195,10 +201,59 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   const bench = p.players.filter((x) => !p.plan.starters.some((s) => s.player.id === x.id));
   if (bench.length) lines.push("Bench: " + bench.map((b) => `${b.name} ${b.expected.toFixed(1)}${b.expected === 0 ? ` (${b.note.split(";")[0]})` : ""}`).join(", "));
   if (p.plan.emptyValueSlots.length) lines.push(`Slots with nobody worth starting: ${p.plan.emptyValueSlots.join(", ")}`);
+  if (p.matchup) lines.push(`Matchup vs ${p.matchup.opponentTeamId}, ${p.matchup.dates.join(" + ")}: P(win) ${(100 * p.matchup.pWin).toFixed(0)}% (${p.matchup.expected.toFixed(0)} vs ${p.matchup.theirExpected.toFixed(0)} expected; my p10-p90 ${p.matchup.p10.toFixed(0)}-${p.matchup.p90.toFixed(0)}).`);
+  else if (p.matchupNote) lines.push(`Matchup odds: ${p.matchupNote}`);
   if (p.unmatched.length) lines.push(`Not on an ESPN roster (no data): ${p.unmatched.join(", ")}`);
   const errors = p.plan.violations.filter((v) => v.severity === "error");
   if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
   lines.push(`Injuries as of ${p.sourcesAsOf.injuries ?? "?"}; box scores through ${p.sourcesAsOf.boxThrough ?? "?"}; ${p.model} (GTD at half).`);
   if (p.sourcesAsOf.staleGameDays.length) lines.push(`STALE SOURCES: the box scores are missing ${p.sourcesAsOf.staleGameDays.length} completed game day(s) (${p.sourcesAsOf.staleGameDays.join(", ")}); the projections have not seen them.`);
   return lines.join("\n");
+}
+
+/** A Fantrax roster as matchup players: today's projection and P(plays), each player's own spread (`pnpm hawks:matchup` does the same). */
+export function matchupPlayers(roster: FantraxRoster, sources: HawksSources, fit: NbaFit, date: string, opts: { crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string> } = {}): MatchupPlayer[] {
+  const resolved = resolveNbaIds(roster.players.map((p) => ({ id: p.scorerId, name: p.name })), sources.espnRosters, opts);
+  return roster.players
+    .filter((p) => p.status !== "minors")
+    .map((p) => {
+      const m = resolved.get(p.scorerId)!;
+      const espn = m.athleteId ? sources.espnRosters.find((x) => x.athleteId === m.athleteId) : undefined;
+      const hist = m.athleteId ? sources.history.get(m.athleteId) ?? [] : [];
+      const position = p.positions[0] ?? "G";
+      const proj = projectNba({ ruleset: hawksRuleset(sources), position, history: hist, fit });
+      const rank = m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined;
+      const perGame = proj?.expected ?? (rank !== undefined ? (DEPTH_RANK_MINUTES[rank] ?? 2) * fit.params.league.pointsPerMinute : 0);
+      const status = m.athleteId ? sources.injuries.byAthlete.get(m.athleteId)?.fantasyStatus : undefined;
+      const appearances = m.athleteId ? nbaAppearances(hist, espn?.team, sources.schedule, date) : [];
+      const pPlay = status ? AVAILABILITY_FACTOR[status] ?? 0.5 : appearances.length ? appearanceRate(appearances, fit.params) : 1;
+      const spread = nbaPointsSd(hist, hawksRuleset(sources), position);
+      const sd = spread && proj ? (spread.sd / Math.max(spread.mean, 1)) * proj.expected : undefined;
+      return { id: p.scorerId, name: p.name, positions: p.positions, team: espn?.team, perGame, pPlay, sd, onIr: p.status === "ir" };
+    });
+}
+
+/** The ruleset the sources were loaded for (kept on the sources so the pure helpers need no extra argument). */
+function hawksRuleset(sources: HawksSources): Ruleset {
+  if (!sources.ruleset) throw new Error("HawksSources.ruleset is missing: set it when loading the sources");
+  return sources.ruleset;
+}
+
+export interface HawksMatchup {
+  opponentTeamId: string;
+  /** The two days the odds cover (today and tomorrow; Fantrax's two-day period boundaries are not read). */
+  dates: string[];
+  pWin: number;
+  expected: number;
+  theirExpected: number;
+  p10: number;
+  p90: number;
+  theirStarters: Array<{ date: string; names: string[] }>;
+}
+
+export function hawksMatchup(mine: FantraxRoster, theirs: FantraxRoster, sources: HawksSources, fit: NbaFit, date: string, opts: { crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string> } = {}): HawksMatchup {
+  const next = new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const dates = [date, next];
+  const odds: MatchupOdds = matchupOdds({ ruleset: hawksRuleset(sources), schedule: sources.schedule, dates, me: matchupPlayers(mine, sources, fit, date, opts), them: matchupPlayers(theirs, sources, fit, date, opts), draws: 10_000, seed: Number(date.replace(/-/g, "")) });
+  return { opponentTeamId: theirs.teamId, dates, pWin: odds.pWin, expected: odds.me.expected, theirExpected: odds.them.expected, p10: odds.me.p10, p90: odds.me.p90, theirStarters: odds.them.days.map((d) => ({ date: d.date, names: d.starters.map((s) => s.name) })) };
 }

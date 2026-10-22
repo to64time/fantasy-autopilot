@@ -72,6 +72,13 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
   half-3-game / half-20-game blend beats the live 3-game rate (MSE 0.063 vs 0.079) and ships as **`nba-daily-v1.2`**
   (`fit.params.rosPlay`, `rosPlayRate`, rest-of-season layer only; tonight's P(plays) stays A1). The "appearance rate
   held for the season" caveat is resolved by data.
+- **Live matchup odds (Oct 22)**: `fetchTeamRoster(client, teamId)` sends a `teamId` on `getTeamRosterInfo`, which the
+  survey never saw: the result is trusted only when the response names that team (`TeamRosterUnsupportedError`
+  otherwise). `hawks-daily` tries it on the period's opponent and puts P(win) for today + tomorrow in the alert text,
+  the `hawks-plan` snapshot and the Hawks card/page; if Fantrax ignores the parameter the plan carries a
+  `matchupNote` and nothing else changes. **First live run tells us which**; if unsupported, the route is a capture of
+  the opponent's page or `getFantasyTeams` + another read to find. The two-day window is today + tomorrow, not
+  Fantrax's own period boundaries (not read yet).
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. Watch the first real alerts for the known limit: an untagged player back from a long absence starts at P(plays)
