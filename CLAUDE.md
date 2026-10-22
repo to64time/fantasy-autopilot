@@ -37,8 +37,16 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   opened on this repo, or `claude remote-control` run in this repo's folder. Never start one from another repo: a session
   that opens in another checkout has the wrong working directory and branch, and nothing in this plan applies there.
   Kyle's other projects are unrelated to this one and are never read, mentioned or built on here.
-- Anything that needs Kyle's signed-in browser, secrets or platform consoles (Yahoo reads/writes, SETUP.md §1-4,
-  `apps/pc-executor`) needs a session on Kyle's machine, not a cloud container.
+- Anything that needs Kyle's signed-in browser, secrets or platform consoles (Yahoo reads/writes, SETUP.md §1-4 and
+  §8, `apps/pc-executor`) needs a session on Kyle's machine, not a cloud container.
+- **Kyle's standing instruction (Oct 21 2026): take over his computer and do these steps for him.** Never hand him a
+  click-by-click list for a browser or console task (DevTools, Trigger.dev, Vercel, Supabase, Fantrax, Yahoo pages).
+  In a session with computer-use or browser tools, do it: open the apps, navigate, click, fill the forms. In a cloud
+  session without them, say in one line that the chat needs his computer attached (Claude desktop app with Computer
+  use on, or + → Devices on claude.ai) and that he should start the chat there with the task named; do not explain
+  the steps again. The one exception is a secret's value (a session cookie, a password, an API key): he presses
+  Ctrl+C and Ctrl+V himself at the moment named, so the value never enters a chat transcript; everything around it
+  is done for him. Never read a secret off his screen into the chat.
 
 ## Hard rules
 1. **$0 per month.** Free plans only (Trigger.dev free, Vercel Hobby, Supabase free, GitHub Actions, ntfy, Slack app).

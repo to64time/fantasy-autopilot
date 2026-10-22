@@ -4,6 +4,24 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2y — Wednesday Oct 21, 2026 (evening) — go-live started; "take over my computer" recorded
+Branch `claude/gallant-gauss-55ad88` from `main` (PR #19 merged). Kyle: "should we do the set up?", then "take over
+the computer and start this". Cloud session, no computer or browser tools attached.
+- **Go-live step 3 done**: the "Set up database" workflow ran on `main` (`b5c53b1`, run 5, green): migration `0002`
+  applied, the `hawks` league row exists on platform `fantrax` (checked in Supabase: 3 migrations, `hypeseason:yahoo,
+  hawks:fantrax`).
+- **Steps 1-2 (the cookie) are still Kyle's**: `FANTRAX_COOKIE` into Trigger.dev Production. `NBA_SEASON` is optional
+  (the jobs default to 2027). **Step 4 (the "Deploy jobs" workflow) waits until the cookie is in**, otherwise every
+  Hawks run fails on the missing cookie.
+- **Standing instruction recorded** (CLAUDE.md → Where sessions run; PLAN-SUMMARY.md → Decisions; the build plan doc's
+  Decisions table): Kyle wants sessions to take over his computer and do browser and console tasks for him, never a
+  click list. A cloud session without his computer attached says so in one line and names the task to start in the
+  desktop app. Only a secret's value stays his two keystrokes, so it never enters a chat.
+- **Next**: a desktop-app chat on this repo with Computer use on: "put my Fantrax cookie into Trigger.dev, SETUP.md §8".
+  Then run "Deploy jobs" (Actions → Run workflow on `main`), then the first 9 AM PT run answers the opponent-read and
+  lock-row questions (Session 2w). A later build: a PC command that logs in to Fantrax once and pushes the cookie to
+  Trigger.dev itself (needs a Trigger.dev API key in `.env`), so a refresh is one command.
+
 ## Session 2x — Thursday Oct 22, 2026 — after PR #17
 Branch `claude/amazing-maxwell-4x4w59` restarted from `main` (PR #17 merged by Kyle's "merge it"). Kyle: "keep building".
 - **Regular season only**: the live projection folded every box row, including last season's playoff and play-in
