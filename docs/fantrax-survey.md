@@ -22,7 +22,7 @@ browser's cookie; an unknown method answers `ERROR_INVALID_REQUEST "Unable to fi
 | --- | --- | --- |
 | `getFantasyLeagueInfo` | — | `fantasySettings` (league name, season `41n` "2026-27 Reg Season" Oct 20 2026 - Apr 11 2027, `headToHead: true`, `myDefaultTeamId` **`ey8ec4urmo1jpsti`** (Atlanta Hawks), `commissioner: false`), `positionMap` |
 | `getTeamRosterInfo` | optional `view: "STATS" \| "FPTS" \| ...`, `reload: "1"`; `teamId` **unverified** (sent by `fetchTeamRoster`, trusted only if the response's `displayedFantasyTeamId` matches) | the roster table (below), `displayedSelections` (**`displayedPeriod` = the lineup period, daily: Oct 21 = 2**, `lineupChangeSystem: "EASY_CLICK"`), `miscData.statusTotals`, `applyToFuturePeriods: true`, `periodOppnentTeamIds`, `fantasyTeams` (all 30), `leagueNotices`, `draftPicksData` |
-| `getStandings` | — | standings tables |
+| `getStandings` | — | standings tables; `displayedLists.periods` = the 92 matchup periods as `{ object1: n, object2: "2 (Oct 22 - Oct 23)" \| "5 (Wed Oct 28)" }` (no year printed; `parseMatchupPeriods` counts it from the season's first calendar year) — read by `hawks-daily` for the matchup window |
 | `getFantasyTeams` | — | the 30 teams |
 | `getLeagueRulesOld` | — | `content`: the League Rules Summary as HTML (scoring table, roster limits, lineup lock, 92 custom periods) |
 | `getPlayerProfile` | `playerId`, `teamId` | profile, game logs |
