@@ -37,7 +37,16 @@ then "why is this not working" (the Hawks alerts), and picked "add a log reader"
   `proposed`, never alerted as a separate approve), Week 6 had no plan, the last Yahoo import is Tue Oct 20 9 AM, and
   an approved NFL move runs only while Kyle's PC loop is on (YAHOO_CLOUD off). Tonight's NE@CHI T-90 check is booked
   for 3:45 PM PT exactly.
+- **4:04 PM PT: Kyle approved the 3:45 NE@CHI alert's lineup** (`09a5bb4b…`, `set_lineup` now `submitted`, actor
+  `kyle:link`): Kyren Williams RB→W/R, Mike Evans WR→BN, Juwan Johnson TE→BN, Chuba Hubbard W/R→RB, Xavier Worthy
+  BN→WR, Tyler Higbee BN→TE (none plays NE@CHI). Nothing carries it out until his PC loop runs (YAHOO_CLOUD off), so he
+  asked "why is this not working"; he chose to run it from his PC in a chat with his computer attached. The same alert's
+  `add_drop` (DEF: add Denver, drop KC D/ST, `alerted`) is a by-hand move: he makes it on Yahoo and taps Done.
+  PR #29 merged; Deploy jobs run 10 succeeded.
 - **Next:**
+  0. On Kyle's PC: stash or commit the checkout's local edits (it was at `9edc233`), pull main, then
+     `pnpm --filter @fa/pc-executor start run` once with the window visible (the move must read `confirmed` on
+     Activity), then leave `run --loop 300 --reimport-hours 6` running.
   1. Tue Oct 27 after `grade-week` (about 6:25 AM PT): read the `2026-w07` `grade` and `week-review` snapshots, then ask
      Kyle the three decisions as multiple choice (later-week rank switch-on with the Fri Oct 30 dry run; any type to
      `auto`; retire ATMFL's report-only scans).
