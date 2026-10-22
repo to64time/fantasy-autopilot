@@ -45,6 +45,8 @@ export interface NbaFitParams {
   returnRamp?: { absence: number; factors: number[] };
   /** Round 3 B: P(plays) over the rest of the season for an untagged player = Σ weights[i] × played share of the last games[i] team games. */
   rosPlay?: { games: number[]; shrinkGames: number; weights: number[] };
+  /** Round 3 D: tonight's P(plays) for an untagged player `run` (1, 2) games into a return from an `absence`+ game gap = max(A1, rates[run]). */
+  returnedPlay?: { absence: number; rates: number[] };
   /** Round 3 A: the matchup draw's spread rule (multiplier on each player's own sd, or a flat ratio) and the shared team shock. */
   matchup?: { sdScale?: number; flatRatio?: number; shock?: number };
   league: NbaLeaguePriors;
@@ -278,6 +280,16 @@ export function appearanceRate(played: readonly boolean[], params: NbaFitParams)
   const n = recent.length;
   const hits = recent.filter(Boolean).length;
   return (hits + a.shrinkGames * params.league.playRate) / (n + a.shrinkGames);
+}
+
+/** Tonight's P(plays) for an untagged player: A1, lifted to the returned rate when he is 1-2 games into a return (round 3 D). */
+export function tonightPlayRate(played: readonly boolean[], params: NbaFitParams): number {
+  const a1 = appearanceRate(played, params);
+  const r = params.returnedPlay;
+  if (!r) return a1;
+  const run = returnRun(played, r.absence, r.rates.length - 1);
+  if (run === undefined || run < 1) return a1;
+  return Math.max(a1, r.rates[run] ?? 0);
 }
 
 /** Round 3 B: the rest-of-season P(plays) for an untagged player (falls back to the daily appearance rate without the block). */

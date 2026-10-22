@@ -357,3 +357,17 @@ for the untagged subset's true rate, not an estimate of it.
   players are rarely the marginal starter.
 - **Decision: no change.** The returning-player caveat is closed by data for the first night (A1 stands); the second
   night is the open follow-up.
+
+## Round 3 D — the "returned" rule, pre-registered (Oct 22, 2026, before the run)
+From C: a player who has played one game after an absence of 5+ team games plays the next at 0.62 while A1 says 0.41
+(the absence still sits in its 3-game window). Candidate: for an untagged player whose flags show an absence of 5+
+followed by `run` = 1 or 2 games played, tonight's P(plays) = max(A1, rate[run]) with rate[run] fitted on the training
+seasons (realized play rate in that bucket, 10 pseudo-games toward A1's mean). Everyone else unchanged.
+- Metrics (test season): Brier of P(plays) on the returned samples (run 1 and 2) and overall; the lineup study's
+  realized points (300 rosters a day) for live A1 vs A1 + returned.
+- N18. The fitted rates come out near 0.60 (run 1) and 0.70 (run 2) and the rule lowers the returned-sample Brier by
+  at least 0.02 without moving the overall Brier by more than 0.001.
+- N19. Lineup points do not change measurably (within 2 SE of zero): the returned players are rarely the marginal
+  starter, so the rule is about the number being right, not about the lineup.
+- Promotion: ships as `fit.params.returnedPlay` if the returned-sample Brier improves by ≥ 0.02 and lineup points are
+  not worse by more than 2 SE. Tonight's lineup only; the rest-of-season rule (`rosPlay`) is unchanged.

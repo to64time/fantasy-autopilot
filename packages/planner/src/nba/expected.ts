@@ -15,7 +15,7 @@
  */
 import type { StatLine } from "@fa/core";
 import type { NbaInjuryRow, NbaPlayerGame } from "@fa/ingest";
-import { type NbaContext, type NbaFit, type NbaProjection, appearanceRate, projectNba, returnRun } from "@fa/models";
+import { type NbaContext, type NbaFit, type NbaProjection, projectNba, returnRun, tonightPlayRate } from "@fa/models";
 import type { Ruleset } from "@fa/rules";
 import { scoreStatLine } from "@fa/scoring";
 
@@ -111,7 +111,7 @@ function fittedExpectation(input: ExpectationInput, fit: NbaFit): Expectation {
     availability = AVAILABILITY_FACTOR[status] ?? 0.5;
     why = `${status}${input.injury?.injury ? ` (${input.injury.injury})` : ""}`;
   } else if (fit.params.appearance && input.appearances?.length) {
-    availability = appearanceRate(input.appearances, fit.params);
+    availability = tonightPlayRate(input.appearances, fit.params);
     why = `P(plays) ${availability.toFixed(2)} from ${Math.min(input.appearances.length, fit.params.appearance.games)} team games`;
   } else {
     availability = 1;

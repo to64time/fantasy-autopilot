@@ -25,6 +25,7 @@ import {
   returnRun,
   stepState,
   stepTeamAllowed,
+  tonightPlayRate,
 } from "@fa/models";
 import { type DailyPlayer, planDailyLineup } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
@@ -150,6 +151,8 @@ export interface NbaVariant {
   useAppearance?: boolean;
   /** Apply the context factors (needs `params.context`). */
   useContext?: boolean;
+  /** P(plays) through `tonightPlayRate` (needs `params.returnedPlay`) instead of plain A1. */
+  useReturned?: boolean;
 }
 
 interface ErrorAcc {
@@ -264,6 +267,9 @@ export interface PassResult {
   errors: ErrorSummary[];
   /** Brier of P(plays) per variant (1 for those without appearance), over every scored sample. */
   brier: number[];
+  /** Brier on the "returned" samples only (1-2 games into a return from a 5+ game absence), and their count. */
+  returnedBrier: number[];
+  returnedN: number;
   calibration?: Array<{ lo: number; hi: number; n: number; predicted: number; actual: number }>;
   details?: DayDetail[];
   contextFacts?: ContextFact[];
@@ -280,6 +286,8 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
   const errors = variants.map(acc);
   const brierSum = variants.map(() => 0);
   let brierN = 0;
+  const returnedSum = variants.map(() => 0);
+  let returnedN = 0;
   const calib = Array.from({ length: 10 }, (_, i) => ({ lo: i / 10, hi: (i + 1) / 10, n: 0, predicted: 0, actual: 0 }));
   const details: DayDetail[] = [];
   const facts: ContextFact[] = [];
@@ -294,6 +302,9 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
         const st = states.get(s.athleteId);
         const expected: (number | undefined)[] = [];
         const pPlay: number[] = [];
+        const run = returnRun(s.appearances, opts.rampAbsence ?? 5, 2);
+        const returnedSample = run === 1 || run === 2;
+        if (returnedSample) returnedN += 1;
         variants.forEach((v, i) => {
           let e: number | undefined;
           if (v.kind === "v0") {
@@ -307,10 +318,11 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
             }
           }
           expected.push(e);
-          const pp = v.useAppearance ? appearanceRate(s.appearances, v.params!) : 1;
+          const pp = v.useAppearance ? (v.useReturned ? tonightPlayRate(s.appearances, v.params!) : appearanceRate(s.appearances, v.params!)) : 1;
           pPlay.push(pp);
           if (e !== undefined && s.played) addError(errors[i]!, e, s.points);
           brierSum[i]! += (pp - (s.played ? 1 : 0)) ** 2;
+          if (returnedSample) returnedSum[i]! += (pp - (s.played ? 1 : 0)) ** 2;
         });
         brierN += 1;
         if (anyAppearance >= 0) {
@@ -352,6 +364,8 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
   return {
     errors: errors.map(summarize),
     brier: brierSum.map((s) => (brierN ? s / brierN : NaN)),
+    returnedBrier: returnedSum.map((s) => (returnedN ? s / returnedN : NaN)),
+    returnedN,
     calibration: anyAppearance >= 0 ? calib.map((b) => ({ ...b, predicted: b.n ? b.predicted / b.n : NaN, actual: b.n ? b.actual / b.n : NaN })) : undefined,
     details: opts.detail ? details : undefined,
     contextFacts: opts.contextFacts !== undefined ? facts : undefined,
