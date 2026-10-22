@@ -4,6 +4,22 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3c — Thursday Oct 22, 2026 (about 2 PM PT) — `NBA_SEASON` set; the cookie still waits for Kyle
+Branch `claude/hawks-nba-season-env` from `main` (`faf463f`, PR #23 merged). A cloud session driving Kyle's Chrome
+through Claude in Chrome. Kyle: "take over my computer and do SETUP.md §8 steps 1-2 for the Hawks, plus the
+follow-ups", then "I'm going to have to do it later" and "keep building other things".
+- **Done**: `NBA_SEASON=2027` added to Trigger.dev Production (just before 2 PM PT; the list now has 8 variables,
+  values masked).
+- **Not done: `FANTRAX_COOKIE`.** Claude does not copy or paste a cookie value (the secret-value exception above in
+  CLAUDE.md; the Chrome extension also cannot open DevTools). Kyle stepped away before pasting; the prepared form was
+  closed unsaved, nothing else changed.
+- **State at 2 PM PT (Supabase, read-only)**: no Hawks exception and no Hawks snapshot of any kind. The 3 PM PT
+  `hawks-daily` will raise `login-required` ("Fantrax: cookie needed") and push; later runs hold on it.
+- **Next:** 1. Kyle: the cookie (SETUP §8 step 1 into Trigger.dev → Environment variables → Production →
+  `FANTRAX_COOKIE`); then a session resolves the `login-required` exception on the site's Exceptions page, runs
+  `hawks-daily` once with Test, and reads the plan text, the matchup line (`teamId` answered or `matchupNote`) and the
+  `fantrax-roster` snapshot. 2-4 unchanged from Session 3a.
+
 ## Session 3b — Thursday Oct 22, 2026 (1:30-2 PM PT) — the takeover: PRs merged, worker redeployed
 Branch `claude/trusting-edison-ruqx1p` (Session 2z's), cloud only, no computer attached. Kyle: "take it over and do
 it", then "take over my computer and do the cookie and the trigger.dev".
