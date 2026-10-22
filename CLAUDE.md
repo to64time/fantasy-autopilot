@@ -76,7 +76,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `packages/data-nflverse` — nflverse box-score rows → canonical stat lines (player, team defense).
 - `packages/players` — player id crosswalk (gsis, Sleeper, Yahoo, FantasyPros, ESPN ids; exact-name fallback), team codes
   (canonical = nflverse: LA, LV, WAS, JAX...), Yahoo defense labels. Fixture `fixtures/players/crosswalk-2026.csv` is built by
-  `pnpm crosswalk:build` from nflverse weekly rosters + DynastyProcess db_playerids (both in gitignored `data/raw/`).
+  `pnpm crosswalk:build` from nflverse weekly rosters + DynastyProcess db_playerids (both in gitignored `data/raw/`), then
+  the hand corrections in `fixtures/players/crosswalk-overrides.csv` (gsis id, column, value, source; `applyOverrides`;
+  `--from-fixture` re-applies them without the downloads). Never hand-edit the crosswalk itself.
 - `packages/connectors/manual` — HypeSeason roster import: ATMFL scrape dumps and pasted Yahoo "My Team" pages ->
   validated roster snapshot in canonical ids (`rosterFromScrape`, `rosterFromPaste`, shared `rosterFromRows`);
   `roster-check.ts` (`moveShowsOnRoster`: does an imported roster carry out a lineup, pickup or trade; `normalizeSlot`).
@@ -219,7 +221,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (the planner's pickup and trade rows, the top three trade ideas, held offers; outcomes from the ledger events and later
   roster imports; repeats collapsed), `gradeRecommendations` (added minus dropped actual points per week from the first
   week recommended), `summarize` / `describeRecommendations`, `recordRecommendationGrades` (`recommendations` snapshot,
-  once per period; built by `grade-week`, shown on the Scorecard). Intents carry `expected` gains, copied into the
+  once per period; built by `grade-week`, shown on the Scorecard). `week-review.ts`: `collectWeekReview` /
+  `describeWeekReview` (the period's plans, every ledger move with Kyle's decision and the platform's answer, the
+  graded lineup against the one saved on Yahoo at the last import; `week-review` snapshot from `grade-week`, its Moves
+  and Lineup lines in the Tuesday push, the Scorecard's "Week in review"). Intents carry `expected` gains, copied into the
   ledger row's `explanation`, never its payload. `sources.ts` (MODEL.md → E): every plan logs ours / FantasyPros /
   Yahoo per rostered player point in time; `gradeSources` scores them on Tuesday with the pre-registered adoption rule
   (`pnpm sources:seed` builds the ATMFL-era evidence, never counted). `breakouts.ts` (MODEL.md → D): usage-spike and
@@ -258,7 +263,12 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 ## Commands
 - `pnpm install` · `pnpm typecheck` (the root project, then `apps/web` under its own Next config) · `pnpm test` · `pnpm check` (both) ·
   `pnpm yahoo:rehearse` (PC executor against a local stand-in) · `pnpm hawks:crosswalk [--write]` (rebuild
-  `leagues/hawks/espn-ids.json` from a roster capture: unique name matches only, conflicts reported, never guessed)
+  `leagues/hawks/espn-ids.json` from a roster capture: unique name matches only, conflicts reported, never guessed) ·
+  `pnpm trigger:runs [--hours N --task id]` or Actions → **Trigger.dev runs** (from the cloud: Trigger.dev's production
+  schedules with each next run's assigned time, the runs with every failure's error, env var names only; read-only)
+- **Trigger.dev free plan: every schedule fires at a fixed minute up to an hour after its cron time** (a one-hour
+  window, Oct 22 2026). Anything that must run at a set time is a delayed run booked by `daily-planner` (the NFL T-90
+  and waiver runs, the Hawks' 9:00 / 15:00 plans: `lib/bookings.ts`), never a cron of its own.
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration. Every table has
   row-level security on with no policies (migration 0004; Supabase's anon key reaches nothing, the app connects as the

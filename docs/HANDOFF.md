@@ -4,6 +4,47 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3f — Thursday Oct 22, 2026 (2:45-4 PM PT) — PRs merged, why the Hawks alerts never came, item 2 built
+Branch `claude/magical-fermat-72zakg`, cloud only. Kyle: merge #25/#26 then build item 1; then "no lock out", item 2;
+then "why is this not working" (the Hawks alerts), and picked "add a log reader".
+- **Merged and live:** PR #25 (Yahoo cloud browser + RLS) and PR #26 (Fantrax through Browserless) merged; PR #24
+  closed (its commit came in with #25). **Set up database** run 6 applied 0003/0004 (Supabase: `executor_leases` and
+  `browser_sessions` exist, RLS on all 11 tables); **Deploy jobs** run 8 put #26 live.
+- **Item 1 (sign-in lockout) dropped** (Kyle: "no one is going to try to break in"); he confirmed the password is not a
+  common word or anything league-related. BUILD-QUEUE and DASHBOARD say so.
+- **Why no Hawks alert arrived (found with the new reader):**
+  - PR #27, `pnpm trigger:runs` + Actions → **Trigger.dev runs**: the PAT already in GitHub fetches the production key
+    (as the CLI does, masked), then lists schedules with each next run's assigned time, runs with every failure's
+    error, and env var names only. Any cloud chat can now read Trigger.dev without the dashboard.
+  - Its first output: every schedule carries a **one-hour window** (the free plan's floor). `hawks-daily` "9 AM" ran
+    at **9:51** and failed (`Missing environment variable FANTRAX_COOKIE`, the code before #21's alert, 2 attempts);
+    the 3 PM run was **never created** (the day's redeploys); "3 PM" would have been 3:51, nine minutes before the
+    first tip-offs. `hawks-execute` runs at :10/:25/:40/:55, `daily-planner` 4:12, `hawks-grade` 6:29, `grade-week`
+    Tue 6:24. Prod env vars: APPROVAL_BASE_URL, APPROVAL_SECRET, DATABASE_URL, NBA_SEASON, NTFY_TOPIC, PGPASSWORD,
+    SEASON, TZ_LOCAL; **no FANTRAX_COOKIE, no BROWSERLESS_TOKEN**.
+  - PR #28 (merged, Deploy jobs run 9): `hawks-daily` is a plain task; `daily-planner` books it at exactly 9:00 and
+    15:00 PT as delayed runs (`hawksPlanBookings`), before the NFL fetch, failure-isolated. First booked runs: Fri Oct 23.
+    Without the cookie they raise "Fantrax: cookie needed" and push once; later runs hold on that exception.
+- **Item 2 built (this PR):**
+  - 2a: `fixtures/players/crosswalk-overrides.csv` + `applyOverrides` in `@fa/players`, applied by
+    `pnpm crosswalk:build` (`--from-fixture` re-applies to the committed file). Croskey-Merritt now has Yahoo 42010
+    (sources: the W05 ATMFL scrape and Yahoo market lists). The Oct 20 import had no unmatched player besides him.
+  - 2b: `week-review.ts` in `@fa/planner`; `grade-week` saves a `week-review` snapshot after the grade and expiry, adds
+    its Moves / Lineup lines to the Tuesday push; the Scorecard shows "Week in review". Tests: players +4, planner +4,
+    worker +3 (bookings, in #28). `pnpm check`: 695 pass, 5 skipped. **It must be merged and deployed before Tue Oct 27
+    6 AM PT** for Week 7's review to be written.
+- **Worth knowing for Tuesday:** the whole season's ledger holds one NFL move (the Week 7 waiver plan's lineup,
+  `proposed`, never alerted as a separate approve), Week 6 had no plan, the last Yahoo import is Tue Oct 20 9 AM, and
+  an approved NFL move runs only while Kyle's PC loop is on (YAHOO_CLOUD off). Tonight's NE@CHI T-90 check is booked
+  for 3:45 PM PT exactly.
+- **Next:**
+  1. Tue Oct 27 after `grade-week` (about 6:25 AM PT): read the `2026-w07` `grade` and `week-review` snapshots, then ask
+     Kyle the three decisions as multiple choice (later-week rank switch-on with the Fri Oct 30 dry run; any type to
+     `auto`; retire ATMFL's report-only scans).
+  2. Saturday (Kyle, SETUP §8): Browserless account → `BROWSERLESS_TOKEN`, `FANTRAX_COOKIE`; resolve the open
+     `login-required` exception (Friday's 9:00 run raises it) on the site.
+  3. BUILD-QUEUE item 3 (dashboard foundation): ask first which screen opens first on the phone.
+
 ## Session 3e — Thursday Oct 22, 2026 (2:25 PM PT on) — the Hawks reach Fantrax through Browserless only
 Same chat. Kyle: the cookie and Trigger.dev on Saturday, "keep building"; picked "Fantrax via Browserless" (the
 compliant route for 3d's finding). Branch `claude/fantrax-via-browserless` on top of `claude/yahoo-cloud-on-main`

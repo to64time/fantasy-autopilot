@@ -17,11 +17,13 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
+**Status (Oct 22, Session 3f):** item 1 dropped by Kyle; item 2's builds done (2a, the 2b review), its three decisions
+wait for Tuesday Oct 27; next is item 3.
 
 | # | Item | Size | Ask Kyle first |
 |---|---|---|---|
-| 1 | Sign-in lockout | small | the limits |
-| 2 | NFL quick wins (before Tue Oct 27) | small | the Week 7 decisions, on Tuesday |
+| 1 | ~~Sign-in lockout~~ dropped (Kyle, Oct 22) | — | — |
+| 2 | NFL quick wins (before Tue Oct 27): built Oct 22 | small | the Week 7 decisions, on Tuesday |
 | 3 | Dashboard foundation | large (2-3 PRs) | which screen opens first |
 | 4 | Act from the site | medium-large | automation levels allowed from the site |
 | 5 | Hawks cap sheet + CBA checker | medium | where salaries come from |
@@ -31,27 +33,22 @@ Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together,
 
 ---
 
-## 1. Sign-in lockout (security, small)
-**Why:** the site is on the public internet behind a short password (Kyle's choice), and nothing limits wrong guesses.
-DASHBOARD.md made the lockout a condition of the short password.
-**Exists:** `apps/web/lib/auth.ts` (constant-time compare of `SITE_SECRET`, HMAC session cookie), `apps/web/app/login`.
-Approval links (`/a/<token>`) are signed on their own and must keep working without sign-in.
-**Build:**
-- A `login_attempts` table (migration 0005, RLS on): time, client address (Vercel's `x-forwarded-for`), success.
-- Before checking the password: refuse while locked. Suggested limits: 5 failures from one address in 15 minutes →
-  that address waits 15 minutes; 20 failures from all addresses in an hour → every new sign-in waits an hour
-  (stops spread-out guessing). A success clears that address's count.
-- One generic message for a wrong password; a lockout says "try again in N minutes" and nothing more.
-- The System page lists recent failed attempts (time, address, count).
-**Ask first:** the limits (5 / 15 min / 20 an hour recommended; or stricter; or looser).
-**Done when:** tests on PGlite (lock, expiry, success reset, the global cap, approval links unaffected); `pnpm check`.
+## 1. Sign-in lockout — dropped (Kyle, Oct 22 2026)
+Kyle: "no lock out, no one is going to try to break in." Agreed with one condition, which he confirmed: the site's
+password is not a common word or anything league-related, since what stops automated guessing is the password itself.
+Nothing was built; `apps/web/lib/auth.ts` is unchanged. Revisit only if the password gets short or guessable, or the
+site starts doing more than approving queued moves.
 
-## 2. NFL quick wins (small; before Tuesday Oct 27)
+## 2. NFL quick wins (small; before Tuesday Oct 27) — builds done Oct 22, decisions on Tuesday
 **a. Croskey-Merritt's Yahoo id.** Team 1's bench RB "J. Croskey-Merritt" (Yahoo 42010) does not match: the crosswalk
 row `00-0040242 Jacory Croskey-Merritt` has a blank `yahoo_id`, and the exact-name fallback misses "J.". The file is
 rebuilt by `pnpm crosswalk:build`, so a hand edit would be lost.
 - Build: a small overrides file read by the build (e.g. `fixtures/players/crosswalk-overrides.csv`: gsis id, column,
   value, source note), apply it, regenerate. Test that the Yahoo row now matches.
+- **Done (Oct 22):** `fixtures/players/crosswalk-overrides.csv` (gsis id, column, value, source), applied by
+  `pnpm crosswalk:build` after the merge (`applyOverrides` in `@fa/players`: an unknown player, an id another player
+  holds or a row without a source stops the build; a row the sources now carry is reported); `--from-fixture`
+  re-applies it to the committed file without the downloads. 42010 is in the crosswalk; the next import matches him.
 
 **b. Week 7 decision prep.** After Week 7 is graded (Tuesday Oct 27, `grade-week`), three decisions are due
 (RUNBOOK-WEEK7 → "Decided, or decided later"; MODEL.md → the later-week rank):
@@ -63,6 +60,12 @@ rebuilt by `pnpm crosswalk:build`, so a hand edit would be lost.
 - Build now: a short Week 7 review (from the scorecard, ledger and recommendations snapshots: what was recommended,
   what Kyle approved, what confirmed or failed and why, points gained or lost against his own lineup), so Tuesday's
   questions can be answered from numbers. Then ask the three decisions as multiple-choice questions on Tuesday.
+- **Done (Oct 22):** `@fa/planner` `week-review.ts` (`collectWeekReview` / `describeWeekReview`). `grade-week` builds it
+  after the grade and the expiry, saves a `week-review` snapshot (with its text), appends the Moves and Lineup lines to
+  the Tuesday push, and the Scorecard shows it under "Week in review". **On Tuesday:** read the `2026-w07` week-review
+  and grade snapshots (Supabase), then ask the three questions. Known before Tuesday: all season the ledger holds one
+  NFL move (the Week 7 waiver plan's lineup, `proposed`), Week 6 had no plan, and Kyle's PC executor has not imported
+  since Tue Oct 20 9 AM, so an approved NFL move only runs while his PC loop is on (YAHOO_CLOUD is off).
 
 ## 3. Dashboard foundation (DASHBOARD.md step 2; large, 2-3 PRs)
 **Exists:** the site (`apps/web`: Home, Team, Hawks, Matchup, Trades, Exceptions, Scorecard, Activity, System); the

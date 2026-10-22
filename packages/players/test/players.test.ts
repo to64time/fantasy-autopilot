@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  CrosswalkOverrideError,
   PlayerIndex,
+  applyOverrides,
   canonicalId,
   defenseTeam,
   fixtureCrosswalkPath,
@@ -9,7 +11,13 @@ import {
   normalizeName,
   normalizePosition,
   normalizeTeam,
+  overridesFromFile,
+  fixtureOverridesPath,
+  parseOverrides,
+  recordsFromCrosswalkCsv,
+  crosswalkCsv,
 } from "../src/index";
+import { readFileSync } from "node:fs";
 
 const index = indexFromCrosswalkFile(fixtureCrosswalkPath(2026));
 
@@ -91,5 +99,51 @@ describe("merging sources", () => {
     expect(canonicalId({ sleeperId: "2", name: "x", position: "QB" })).toBe("sleeper:2");
     expect(canonicalId({ yahooId: "3", name: "x", position: "QB" })).toBe("yahoo:3");
     expect(canonicalId({ name: "Some Rookie", position: "WR" })).toBe("name:some rookie|WR");
+  });
+});
+
+describe("crosswalk overrides", () => {
+  const header = "gsis_id,column,value,source\n";
+  it("Croskey-Merritt's Yahoo id is in the committed crosswalk, from the overrides file", () => {
+    const overrides = overridesFromFile(fixtureOverridesPath());
+    expect(overrides).toContainEqual(expect.objectContaining({ gsisId: "00-0040242", column: "yahoo_id", value: "42010" }));
+    expect(index.byId("yahoo", "42010")?.id).toBe("00-0040242");
+    // Yahoo's team page abbreviates him, so only the id finds him.
+    expect(index.resolve({ kind: "yahoo", id: "42010", name: "J. Croskey-Merritt", position: "RB" })).toMatchObject({ via: "yahoo", player: { name: "Jacory Croskey-Merritt" } });
+    expect(index.byExactName("J. Croskey-Merritt", "RB")).toBeUndefined();
+  });
+  it("the committed crosswalk already carries every override, so a --from-fixture rebuild changes nothing", () => {
+    const csv = readFileSync(fixtureCrosswalkPath(2026), "utf8");
+    const records = recordsFromCrosswalkCsv(csv);
+    const report = applyOverrides(records, overridesFromFile(fixtureOverridesPath()));
+    expect(report.applied).toEqual([]);
+    expect(report.replaced).toEqual([]);
+    expect(crosswalkCsv(records)).toBe(csv);
+  });
+  it("fills a blank, reports a redundant row and a replaced source value", () => {
+    const records = [
+      { id: "00-0000001", name: "A", position: "RB" as const, gsisId: "00-0000001" },
+      { id: "00-0000002", name: "B", position: "WR" as const, gsisId: "00-0000002", yahooId: "7" },
+      { id: "00-0000003", name: "C", position: "TE" as const, gsisId: "00-0000003", yahooId: "8" },
+    ];
+    const report = applyOverrides(
+      records,
+      parseOverrides(`${header}00-0000001,yahoo_id,5,page\n00-0000002,yahoo_id,7,page\n00-0000003,yahoo_id,9,page\n`),
+    );
+    expect(report.applied.map((o) => o.gsisId)).toEqual(["00-0000001"]);
+    expect(report.redundant.map((o) => o.gsisId)).toEqual(["00-0000002"]);
+    expect(report.replaced).toEqual([expect.objectContaining({ gsisId: "00-0000003", was: "8", value: "9" })]);
+    expect(records.map((r) => r.yahooId)).toEqual(["5", "7", "9"]);
+  });
+  it("stops on an unknown player, an id another player holds, or a row without a source", () => {
+    const records = () => [
+      { id: "00-0000001", name: "A", position: "RB" as const, gsisId: "00-0000001" },
+      { id: "00-0000002", name: "B", position: "WR" as const, gsisId: "00-0000002", yahooId: "7" },
+    ];
+    expect(() => applyOverrides(records(), parseOverrides(`${header}00-0000009,yahoo_id,5,page\n`))).toThrow(/no player with gsis id 00-0000009/);
+    expect(() => applyOverrides(records(), parseOverrides(`${header}00-0000001,yahoo_id,7,page\n`))).toThrow(/already B's/);
+    expect(() => parseOverrides(`${header}00-0000001,yahoo_id,5,\n`)).toThrow(CrosswalkOverrideError);
+    expect(() => parseOverrides(`${header}00-0000001,team,KC,page\n`)).toThrow(/column "team"/);
+    expect(() => parseOverrides(`${header}Jacory,yahoo_id,5,page\n`)).toThrow(/not a gsis id/);
   });
 });

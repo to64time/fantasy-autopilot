@@ -1,26 +1,51 @@
 /**
- * Builds fixtures/players/crosswalk-<season>.csv from nflverse weekly rosters and DynastyProcess ids.
+ * Builds fixtures/players/crosswalk-<season>.csv from nflverse weekly rosters and DynastyProcess ids, then applies the
+ * hand corrections in fixtures/players/crosswalk-overrides.csv (each cites its source).
  *   pnpm crosswalk:build --raw ./data/raw --season 2026
+ *   pnpm crosswalk:build --from-fixture   (re-apply the overrides to the committed file, no downloads)
  * Inputs (gitignored, downloaded to data/raw): roster_weekly_<season>.csv (nflverse), db_playerids.csv (DynastyProcess).
  */
 import { parse } from "csv-parse/sync";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { crosswalkCsv, mergeRecords, recordsFromDynastyProcess, recordsFromNflverseRosters } from "@fa/players";
+import {
+  CROSSWALK_OVERRIDES_PATH,
+  applyOverrides,
+  crosswalkCsv,
+  crosswalkRelativePath,
+  describeOverrideReport,
+  mergeRecords,
+  overridesFromFile,
+  recordsFromCrosswalkCsv,
+  recordsFromDynastyProcess,
+  recordsFromNflverseRosters,
+} from "@fa/players";
 
 const { values } = parseArgs({
   options: {
     raw: { type: "string", default: "./data/raw" },
     season: { type: "string", default: "2026" },
     out: { type: "string" },
+    overrides: { type: "string", default: CROSSWALK_OVERRIDES_PATH },
+    "from-fixture": { type: "boolean", default: false },
   },
 });
 const season = Number(values.season);
+const out = values.out ?? crosswalkRelativePath(season);
 const read = (f: string): Record<string, string | undefined>[] => parse(readFileSync(join(values.raw!, f), "utf8"), { columns: true, skip_empty_lines: true });
-const rosters = recordsFromNflverseRosters(read(`roster_weekly_${season}.csv`));
-const dp = recordsFromDynastyProcess(read("db_playerids.csv"));
-const merged = mergeRecords(rosters, dp);
-const out = values.out ?? `fixtures/players/crosswalk-${season}.csv`;
+
+let merged;
+if (values["from-fixture"]) {
+  merged = recordsFromCrosswalkCsv(readFileSync(crosswalkRelativePath(season), "utf8"));
+  console.log(`from the committed crosswalk: ${merged.length} players`);
+} else {
+  const rosters = recordsFromNflverseRosters(read(`roster_weekly_${season}.csv`));
+  const dp = recordsFromDynastyProcess(read("db_playerids.csv"));
+  merged = mergeRecords(rosters, dp);
+  console.log(`nflverse rosters: ${rosters.length}, dynastyprocess: ${dp.length}, merged: ${merged.length}`);
+}
+const report = applyOverrides(merged, overridesFromFile(values.overrides!));
+for (const line of describeOverrideReport(report)) console.log(line);
 writeFileSync(out, crosswalkCsv(merged));
-console.log(`nflverse rosters: ${rosters.length}, dynastyprocess: ${dp.length}, merged: ${merged.length} -> ${out}`);
+console.log(`-> ${out}`);

@@ -25,6 +25,8 @@ export default async function Scorecard() {
   const recRows = await db().select().from(snapshots).where(eq(snapshots.kind, "recommendations")).orderBy(desc(snapshots.fetchedAt)).limit(1);
   const recs = recRows[0]?.payload as RecSnapshot | undefined;
   const outcomeLabel = (o: string) => o.replace(/_/g, " ");
+  const reviewRows = await db().select().from(snapshots).where(eq(snapshots.kind, "week-review")).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  const review = reviewRows[0]?.payload as { periodKey: string; text?: string[] } | undefined;
   const hawksRows = await db().select().from(snapshots).where(eq(snapshots.kind, "hawks-grade")).orderBy(desc(snapshots.periodKey)).limit(30);
   const hawks = hawksRows.map((r) => r.payload as HawksGrade);
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -46,6 +48,10 @@ export default async function Scorecard() {
             ))}</tbody>
           </table>
         </>
+      )}
+      <h2>Week in review</h2>
+      {!review?.text ? <p>No week reviewed yet. The Tuesday grader writes one with the week grade: every recommended move, what you decided, what Yahoo confirmed, and the lineup against the one you saved.</p> : (
+        <div style={{ whiteSpace: "pre-wrap", fontSize: 14, marginBottom: 24 }}>{review.text.join("\n")}</div>
       )}
       <h2>Recommendations</h2>
       {!recs ? <p>No recommendation grades yet. They are rebuilt every Tuesday with the week grade.</p> : (
