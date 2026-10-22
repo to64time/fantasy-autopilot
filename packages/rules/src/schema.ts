@@ -12,6 +12,8 @@ export const SourceRef = z.object({
   source: z.string().min(1),
   locator: z.string().optional(),
   quote: z.string().optional(),
+  /** The reader's own note on the citation (why a number was chosen, what is still unverified); never a rule. */
+  note: z.string().optional(),
 });
 export type SourceRef = z.infer<typeof SourceRef>;
 
@@ -154,7 +156,7 @@ export const Ruleset = z.object({
   version: z.number().int().min(1),
   status: z.enum(["draft", "accepted"]),
   sport: z.enum(["nfl", "nba"]),
-  platform: z.enum(["yahoo", "fods", "manual"]),
+  platform: z.enum(["yahoo", "fods", "fantrax", "manual"]),
   effective: z.object({
     season: z.number().int(),
     fromWeek: z.number().int().min(0).optional(),

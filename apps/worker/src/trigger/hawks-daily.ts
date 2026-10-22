@@ -1,0 +1,191 @@
+/**
+ * The Hawks' daily plan on Fantrax: 9 AM and 3 PM Pacific (Kyle, Oct 21 2026). Reads the live roster with Kyle's
+ * session cookie, builds the availability-baseline plan, records a `set_lineup` intent for the day in the ledger
+ * (idempotent: the same wanted lineup on the same day is one row), and in recommend mode alerts Kyle with Approve /
+ * Reject. Approve puts the row in `submitted`; `hawks-execute` runs it through Fantrax and confirms from a re-read.
+ * Observe mode records only. A login bounce raises an exception and an informational alert: Kyle refreshes the cookie.
+ */
+import { logger, schedules } from "@trigger.dev/sdk";
+import { readFileSync } from "node:fs";
+import { type FantraxClient, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
+import { easternDay, saveSnapshot } from "@fa/ingest";
+import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
+import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
+import { eq } from "drizzle-orm";
+import { splitByPolicy } from "../lib/alerts";
+import { env } from "../lib/env";
+import { type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxClient, fantraxSignInStop, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
+
+export const HAWKS_LEAGUE_ID = "hawks";
+export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
+
+interface HawksLeagueFile {
+  leagues: Array<{ id: string; sport?: string; mode: "observe" | "recommend" }>;
+}
+
+export async function runHawksDaily(opts: { reason: string; date?: string } = { reason: "scheduled" }) {
+  const config = JSON.parse(readFileSync(env.leaguesFile(), "utf8")) as HawksLeagueFile;
+  const league = config.leagues.find((l) => l.id === HAWKS_LEAGUE_ID);
+  if (!league) return { skipped: "no hawks league in leagues.json" };
+  const { db, close } = openPostgres(env.databaseUrl());
+  try {
+    if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) return { skipped: "paused" };
+    const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
+    if (blocking.length && league.mode !== "observe") return { skipped: "exceptions", kinds: blocking.map((e) => e.kind) };
+
+    const now = new Date();
+    const date = opts.date ?? easternDay(now);
+    const season = Number(process.env.NBA_SEASON ?? "2027");
+    const { ruleset, aliases, fit, crosswalk } = hawksConfig();
+    let roster;
+    let client: FantraxClient;
+    try {
+      client = fantraxClient();
+      const read = await loadHawksRosterInfo(client);
+      roster = read.roster;
+      // The raw response on record: the lock heuristic and the parser's blind spots are checked from it, not from a capture.
+      await archiveFantraxRoster(db, { data: read.data, date, now, teamId: roster.teamId, read: "plan" });
+    } catch (e) {
+      const stop = fantraxSignInStop(e, "planner");
+      if (!stop) throw e;
+      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "login-required", message: stop.message });
+      await notify({ title: stop.title, body: stop.body, mode: "info" });
+      return { skipped: stop.skipped };
+    }
+    const sources = await loadHawksSources(season);
+    sources.ruleset = ruleset;
+    const archived = await archiveNbaSnapshots(db, sources, now);
+    if (archived.injuries || archived.depth) logger.info("archived ESPN snapshots", archived);
+    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now });
+    // The matchup odds: the opponent's roster through the unverified teamId parameter, trusted only when the response names him.
+    const opponentId = roster.opponentTeamIds[0];
+    if (opponentId) {
+      try {
+        const theirs = await fetchTeamRosterInfo(client, opponentId);
+        await archiveFantraxRoster(db, { data: theirs.data, date, now, teamId: theirs.roster.teamId, read: "opponent" });
+        // Fantrax's own matchup window (getStandings lists the periods); without it the odds assume today + tomorrow.
+        let matchupPeriod: MatchupPeriod | undefined;
+        try {
+          matchupPeriod = matchupPeriodFor(await fetchMatchupPeriods(client, season - 1), date);
+          if (!matchupPeriod) logger.warn("no Fantrax matchup period covers today", { date });
+        } catch (e) {
+          logger.warn("matchup periods not read; today + tomorrow assumed", { error: (e as Error).message });
+        }
+        day.matchup = hawksMatchup(roster, theirs.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod });
+      } catch (e) {
+        day.matchupNote = e instanceof TeamRosterUnsupportedError ? "Fantrax does not answer a teamId on getTeamRosterInfo; the opponent's roster needs another route (docs/fantrax-survey.md)" : `could not read the opponent's roster: ${(e as Error).message}`;
+        logger.warn("hawks matchup skipped", { opponentId, note: day.matchupNote });
+      }
+      day.text = describeHawksPlan(day);
+    }
+    logger.info("hawks plan", { date, text: day.text, moves: day.plan.moves.length, lockCheck: day.lockCheck.verdict });
+    // The day's plan for the site (Home → Hawks card), moves or not; one row per run.
+    await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "planner:hawks", kind: "hawks-plan", periodKey: date, fetchedAt: now, payload: hawksPlanSnapshot(day) });
+
+    if (day.sourcesAsOf.staleGameDays.length >= 2) {
+      // Informational: the plan still goes out (Kyle sees the STALE line), but the gap is on record for the System page.
+      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "stale-sources", message: `sportsdataverse box scores stop at ${day.sourcesAsOf.boxThrough ?? "?"}; ${day.sourcesAsOf.staleGameDays.length} completed game days are missing (${day.sourcesAsOf.staleGameDays.join(", ")}). The projections for ${date} have not seen them.`, blocks: false });
+    }
+    const errors = day.plan.violations.filter((v) => v.severity === "error");
+    if (errors.length) {
+      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "illegal-plan", message: `The Hawks plan for ${date} breaks the rules: ${errors.map((v) => v.message).join("; ")}` });
+      return { skipped: "illegal-plan", errors };
+    }
+    if (!day.plan.moves.length) return { date, moves: 0, text: day.text };
+
+    // The ledger row: the full wanted lineup (main roster), keyed by the day.
+    const period = { season, date };
+    const earliestTip = day.plan.moves.map((m) => day.players.find((p) => p.id === m.playerId)?.tipoff).filter((t): t is Date => !!t).sort((a, b) => a.getTime() - b.getTime())[0];
+    const recorded = await recordIntent(db, {
+      leagueId: HAWKS_LEAGUE_ID,
+      period,
+      type: "set_lineup",
+      payload: {
+        lineup: day.plan.lineup,
+        fantraxPeriod: day.fantraxPeriod,
+        teamId: day.teamId,
+        // The moved players and their tip-offs: the executor refuses a move once the game has started (docs/fantrax-survey.md: lock at tip-off).
+        moves: day.plan.moves.map((m) => ({ playerId: m.playerId, name: m.name, tipoff: day.players.find((p) => p.id === m.playerId)?.tipoff?.toISOString() })),
+      },
+      actor: "planner:hawks",
+      explanation: { moves: day.plan.moves, expected: day.plan.expected, currentExpected: day.plan.currentExpected, text: day.text, sourcesAsOf: day.sourcesAsOf, reason: opts.reason },
+      approvalExpiresAt: earliestTip ?? new Date(now.getTime() + 10 * 3_600_000),
+    });
+    const action = recorded.action;
+    // A new lineup for a day that already has an open row (the 3 PM re-check after injury news) supersedes the older
+    // rows, so Kyle cannot approve a stale one. Only open statuses; a confirmed morning lineup stays on record.
+    const superseded = recorded.created ? await supersedeOpenLineups(db, action.periodKey, action.id, `superseded by ${action.id}: the ${date} plan changed (${opts.reason ?? "re-check"})`) : [];
+    if (league.mode !== "recommend") return { date, moves: day.plan.moves.length, actionId: action.id, created: recorded.created, alerted: false, superseded };
+    if (!recorded.created && action.status !== "proposed") {
+      // The 3 PM run found the same lineup the 9 AM run already alerted (or Kyle already decided): nothing to send.
+      return { date, moves: day.plan.moves.length, actionId: action.id, created: false, status: action.status, alerted: false };
+    }
+    const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, HAWKS_LEAGUE_ID));
+    const settings = (row?.settings ?? {}) as LeagueSettings;
+    const [group] = splitByPolicy([{ ...action, type: "set_lineup" }], settings);
+    const mode = group?.mode ?? "manual";
+    await transition(db, { actionId: action.id, from: "proposed", to: mode === "approve" ? "awaiting_approval" : "alerted", actor: "notifier", note: opts.reason });
+    const gain = day.plan.expected - day.plan.currentExpected;
+    await notify({
+      title: `Hawks ${date}: ${day.plan.moves.length} move${day.plan.moves.length > 1 ? "s" : ""} (+${gain.toFixed(1)})${mode === "approve" ? "" : " (by hand)"}`,
+      body: day.text,
+      mode,
+      actionId: action.id,
+      expiresAt: action.approvalExpiresAt ?? new Date(now.getTime() + 10 * 3_600_000),
+    });
+    return { date, moves: day.plan.moves.length, actionId: action.id, created: recorded.created, alerted: true, mode, superseded };
+  } finally {
+    await close();
+  }
+}
+
+async function notify(a: { title: string; body: string; mode: "approve" | "manual" | "info"; actionId?: string; expiresAt?: Date }) {
+  const alert = composeAlert({
+    title: a.title,
+    body: a.body,
+    actionId: a.actionId,
+    mode: a.mode,
+    platformUrl: FANTRAX_ROSTER_URL,
+    approvalBaseUrl: env.approvalBaseUrl(),
+    secret: env.approvalSecret(),
+    expiresAt: a.expiresAt ?? new Date(Date.now() + 6 * 3_600_000),
+    ntfyTopic: env.ntfyTopic(),
+  });
+  alert.ntfy.tags = ["basketball"];
+  await sendNtfy(env.ntfyServer(), alert.ntfy);
+  const token = env.slackBotToken();
+  const channel = env.slackChannel();
+  if (token && channel) await postSlackMessage(token, channel, alert.slack.text, alert.slack.blocks);
+}
+
+/** What the site shows for the day: the lineup, the moves, the model, the sources' freshness. */
+export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
+  return {
+    date: day.date,
+    fantraxPeriod: day.fantraxPeriod,
+    record: day.record,
+    rank: day.rank,
+    model: day.model,
+    games: day.games.length,
+    expected: day.plan.expected,
+    currentExpected: day.plan.currentExpected,
+    moves: day.plan.moves,
+    starters: day.plan.starters.map((s) => ({ slot: s.slot, id: s.player.id, athleteId: s.player.athleteId, name: s.player.name, positions: s.player.positions, currentSlot: s.player.currentSlot, expected: s.player.expected, note: s.player.note })),
+    bench: day.players.filter((p) => !day.plan.starters.some((s) => s.player.id === p.id)).map((p) => ({ id: p.id, athleteId: p.athleteId, name: p.name, positions: p.positions, slot: p.currentSlot, expected: p.expected, note: p.note })),
+    emptyValueSlots: day.plan.emptyValueSlots,
+    ros: day.ros,
+    matchup: day.matchup,
+    matchupNote: day.matchupNote,
+    lockCheck: day.lockCheck,
+    unmatched: day.unmatched,
+    sourcesAsOf: day.sourcesAsOf,
+    text: day.text,
+  };
+}
+
+export const hawksDaily = schedules.task({
+  id: "hawks-daily",
+  // 9 AM and 3 PM Pacific (Kyle, Oct 21 2026): the morning plan and the afternoon re-check before the 4 PM PT tip-offs.
+  cron: { pattern: "0 9,15 * * *", timezone: "America/Los_Angeles" },
+  run: async (payload) => runHawksDaily({ reason: `scheduled ${payload.timestamp.toISOString()}` }),
+});

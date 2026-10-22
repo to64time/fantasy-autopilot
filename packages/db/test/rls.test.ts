@@ -35,7 +35,7 @@ const PUBLIC_TABLES_SQL = `
   where n.nspname = 'public' and c.relkind in ('r', 'p')
   order by c.relname`;
 
-describe("row-level security (migration 0003)", () => {
+describe("row-level security (migration 0004)", () => {
   it("is on, without FORCE and without policies, for every table in the public schema", async () => {
     const { db, close } = await openMemoryDb();
     const { rows } = await db.execute<{ name: string; rls: boolean; force: boolean }>(sql.raw(PUBLIC_TABLES_SQL));

@@ -5,7 +5,7 @@
  * never be recorded twice, and `action_events` is append-only (a trigger refuses UPDATE and DELETE),
  * so the history of every move is permanent.
  *
- * Every table has row-level security on with no policies (migration 0003), so Supabase's Data API gives the anon key
+ * Every table has row-level security on with no policies (migration 0004), so Supabase's Data API gives the anon key
  * nothing; the app connects as the tables' owner, which RLS does not restrict. A new table's migration needs the same
  * `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` (test/rls.test.ts checks every table).
  */
@@ -25,7 +25,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const sportEnum = pgEnum("sport", ["nfl", "nba"]);
-export const platformEnum = pgEnum("platform", ["yahoo", "fods", "manual"]);
+export const platformEnum = pgEnum("platform", ["yahoo", "fods", "fantrax", "manual"]);
 export const actionTypeEnum = pgEnum("action_type", ACTION_TYPES);
 export const actionStatusEnum = pgEnum("action_status", ACTION_STATUSES);
 export const automationLevelEnum = pgEnum("automation_level", AUTOMATION_LEVELS);

@@ -1,0 +1,2510 @@
+{
+ "data": {
+  "sDate": 1792593566728
+ },
+ "roles": [
+  "02"
+ ],
+ "responses": [
+  {
+   "data": {
+    "goBackDays": [
+     1,
+     7,
+     14,
+     30,
+     60
+    ],
+    "fantasyTeamInfo": {
+     "4cdfwzztmo1jpsti": {
+      "name": "Chicago Bulls",
+      "logoUrl512": "https://fantraximg.com/logos/p9b/tmLogo_p9b6u2tbksz1eqbi_512.jpg",
+      "shortName": "CHI"
+     },
+     "83t7atzdmo1jpstj": {
+      "name": "Los Angeles Clippers",
+      "logoUrl512": "https://fantraximg.com/logos/wv4/tmLogo_wv4fl82skxgu7v8r_512.jpg",
+      "shortName": "LAC"
+     },
+     "n8oc3tr2mo1jpstj": {
+      "name": "Denver Nuggets",
+      "logoUrl512": "https://fantraximg.com/logos/9pt/tmLogo_9ptjf8fjksvxkzgu_512.jpg",
+      "shortName": "DEN"
+     },
+     "ajywxgydmo1jpstj": {
+      "name": "Toronto Raptors",
+      "logoUrl512": "https://fantraximg.com/logos/hol/tmLogo_holgeo01kt9cbz4o_512.jpg",
+      "shortName": "TOR"
+     },
+     "swa0oyyamo1jpsti": {
+      "name": "Brooklyn Nets",
+      "logoUrl512": "https://fantraximg.com/logos/zik/tmLogo_zikloaxrlweym3k1_512.jpg",
+      "shortName": "BKN"
+     },
+     "qdkzaiycmo1jpstj": {
+      "name": "Utah Jazz",
+      "logoUrl512": "https://fantraximg.com/logos/n7x/tmLogo_n7xumq5kkteblkdq_512.jpg",
+      "shortName": "UTA"
+     },
+     "ntqrpbj7mo1jpstj": {
+      "name": "New York Knicks",
+      "logoUrl512": "https://fantraximg.com/logos/ord/tmLogo_ordlqu1pl6cf69an_512.jpg",
+      "shortName": "NY"
+     },
+     "n4w6rz9kmo1jpstj": {
+      "name": "Sacramento Kings",
+      "logoUrl512": "https://fantraximg.com/logos/6ob/tmLogo_6obszs20llawgtit_512.jpg",
+      "shortName": "SAC"
+     },
+     "jm9endj9mo1jpstj": {
+      "name": "Philadelphia 76ers",
+      "logoUrl512": "https://fantraximg.com/logos/7kt/tmLogo_7ktcflxhkt5w9fwb_512.jpg",
+      "shortName": "PHI"
+     },
+     "el70y9qdmo1jpstj": {
+      "name": "Minnesota Timberwolves",
+      "logoUrl512": "https://fantraximg.com/logos/bbk/tmLogo_bbkti4gomd2gj4y6_512.webp",
+      "shortName": "MIN"
+     },
+     "pfs3odd6mo1jpstj": {
+      "name": "San Antonio Spurs",
+      "logoUrl512": "https://fantraximg.com/logos/v6u/tmLogo_v6ur5vjxmvh1waro_512.webp",
+      "shortName": "SA"
+     },
+     "ey8ec4urmo1jpsti": {
+      "name": "Atlanta Hawks",
+      "logoUrl512": "https://fantraximg.com/logos/hvd/tmLogo_hvdonzdqkt7yb29r_512.jpg",
+      "shortName": "ATL"
+     },
+     "xrzweflomo1jpstj": {
+      "name": "Charlotte Hornets",
+      "logoUrl512": "https://fantraximg.com/logos/twe/tmLogo_tweaov1akwl7p7xj_512.jpg",
+      "shortName": "CHA"
+     },
+     "r0rf6p3bmo1jpstj": {
+      "name": "New Orleans Pelicans",
+      "logoUrl512": "https://fantraximg.com/logos/d7v/tmLogo_d7vuc8pjlyg3qx5x_512.jpg",
+      "shortName": "NO"
+     },
+     "arndseb2mo1jpsti": {
+      "name": "Milwaukee Bucks",
+      "logoUrl512": "https://fantraximg.com/logos/d9s/tmLogo_d9s2ob0uktdbk6s0_512.jpg",
+      "shortName": "MIL"
+     },
+     "chbdztyimo1jpstj": {
+      "name": "Houston Rockets",
+      "logoUrl512": "https://fantraximg.com/logos/12v/tmLogo_12vbm559lyg3olgo_512.jpg",
+      "shortName": "HOU"
+     },
+     "vahjirtkmo1jpstj": {
+      "name": "Detroit Pistons",
+      "logoUrl512": "https://fantraximg.com/logos/gd6/tmLogo_gd69l8ajlyg3p4h4_512.jpg",
+      "shortName": "DET"
+     },
+     "nc9617e5mo1jpsti": {
+      "name": "Orlando Magic",
+      "logoUrl512": "https://fantraximg.com/logos/108/tmLogo_108qebggksvuwk4q_512.jpg",
+      "shortName": "ORL"
+     },
+     "o2w0x90tmo1jpsti": {
+      "name": "Portland Trail Blazers",
+      "logoUrl512": "https://fantraximg.com/logos/tob/tmLogo_tob9pfvol6083v6f_512.jpg",
+      "shortName": "POR"
+     },
+     "zq9qshezmo1jpstj": {
+      "name": "Phoenix Suns",
+      "logoUrl512": "https://fantraximg.com/logos/83h/tmLogo_83h6h46mkquiuv9c_512.jpg",
+      "shortName": "PHX"
+     },
+     "n506h542mo1jpstj": {
+      "name": "Boston Celtics",
+      "logoUrl512": "https://fantraximg.com/logos/eax/tmLogo_eaxqfyjdlkvthz17_512.jpg",
+      "shortName": "BOS"
+     },
+     "7mrroyt3mo1jpsti": {
+      "name": "Oklahoma City Thunder",
+      "logoUrl512": "https://fantraximg.com/logos/ylj/tmLogo_yljgrhlakx5ix0gk_512.jpg",
+      "shortName": "OKC"
+     },
+     "o7bgp8f3mo1jpstj": {
+      "name": "Golden State Warriors",
+      "logoUrl512": "https://fantraximg.com/logos/h7l/tmLogo_h7lozrosl2evjuqm_512.jpg",
+      "shortName": "GS"
+     },
+     "81imbx1nmo1jpstj": {
+      "name": "Indiana Pacers",
+      "logoUrl512": "https://fantraximg.com/logos/dir/tmLogo_dirjtcw2mo8s269n_512.webp",
+      "shortName": "IND"
+     },
+     "xi63kixomo1jpstj": {
+      "name": "Dallas Mavericks",
+      "logoUrl512": "https://fantraximg.com/logos/m82/tmLogo_m8225n94l4t015gr_512.jpg",
+      "shortName": "DAL"
+     },
+     "moll1pqfmo1jpstj": {
+      "name": "Los Angeles Lakers",
+      "logoUrl512": "https://fantraximg.com/logos/jay/tmLogo_jaydl5ixmh0u6qx1_512.webp",
+      "shortName": "LAL"
+     },
+     "wl5cs2g9mo1jpstj": {
+      "name": "Washington Wizards",
+      "logoUrl512": "https://fantraximg.com/logos/cki/tmLogo_cki4vefclpa40s3q_512.jpg",
+      "shortName": "WSH"
+     },
+     "5plpm1skmo1jpstj": {
+      "name": "Miami Heat",
+      "logoUrl512": "https://fantraximg.com/logos/u6p/tmLogo_u6plvngfmcch9ilw_512.webp",
+      "shortName": "MIA"
+     },
+     "w5swaj3gmo1jpstj": {
+      "name": "Memphis Grizzlies",
+      "logoUrl512": "https://fantraximg.com/logos/vcb/tmLogo_vcbd6pi2m8xlz1z6_512.webp",
+      "shortName": "MEM"
+     },
+     "z76sg6tsmo1jpsti": {
+      "name": "Cleveland Cavaliers",
+      "logoUrl512": "https://fantraximg.com/logos/wxz/tmLogo_wxzetdq0lld3dmaw_512.jpg",
+      "shortName": "CLE"
+     }
+    },
+    "displayedSelections": {
+     "projectionsAvailable": true,
+     "period": 1,
+     "timeStartType": "PERIOD_ONLY",
+     "view": "COMBINED",
+     "optimal": false,
+     "showTabs": true,
+     "hideGoBackDays": true,
+     "timeframeType": "YEAR_TO_DATE",
+     "proj": false,
+     "displayedStartDate": 1792468800000,
+     "showOptimal": true,
+     "displayedEndDate": 1792555200000
+    },
+    "miscData": {
+     "displayedMinDate": 1792468800000,
+     "showLogos": true,
+     "heading": "2026 The Dynasty Association",
+     "displayedMaxDate": 1807502399000
+    },
+    "tableList": [
+     {
+      "fixedRows": true,
+      "tableType": "H2hPointsBased1",
+      "fixedHeader": {
+       "cells": [
+        {
+         "sortDirection": 1,
+         "name": "Rank",
+         "shortName": "Rk",
+         "key": "rank"
+        },
+        {
+         "align": "LEFT",
+         "sortDirection": 1,
+         "name": "Team",
+         "shortName": "Team",
+         "key": "team"
+        }
+       ]
+      },
+      "caption": "Standings",
+      "subCaption": "COMBINED",
+      "header": {
+       "cells": [
+        {
+         "sortDirection": 1,
+         "name": "Win",
+         "shortName": "W",
+         "key": "win"
+        },
+        {
+         "sortDirection": 1,
+         "name": "Loss",
+         "shortName": "L",
+         "key": "loss"
+        },
+        {
+         "sortDirection": 1,
+         "name": "Tie",
+         "shortName": "T",
+         "key": "tie"
+        },
+        {
+         "sortDirection": 1,
+         "name": "Win Percentage",
+         "shortName": "Win%",
+         "key": "winpc"
+        },
+        {
+         "sortDirection": 1,
+         "name": "Division Record (W-L-T)",
+         "shortName": "Div",
+         "key": "div"
+        },
+        {
+         "sortDirection": 1,
+         "name": "Games Back",
+         "shortName": "GB",
+         "key": "gamesback"
+        },
+        {
+         "sortDirection": 1,
+         "name": "Total season fantasy points for",
+         "shortName": "FPtsF",
+         "key": "pointsFor"
+        },
+        {
+         "sortDirection": 1,
+         "name": "Total season fantasy points against",
+         "shortName": "FPtsA",
+         "key": "pointsAgainst"
+        },
+        {
+         "sortDirection": 1,
+         "name": "Chance of making the playoffs, from simulating the rest of the regular season. Each team's expected weekly score blends its finished weekly scores with its Fantrax projected points for the current period, weighted as 3 games",
+         "shortName": "% Playoffs",
+         "key": "playoffOdds"
+        }
+       ]
+      },
+      "rows": [
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "75.75",
+          "toolTip": "75.75"
+         },
+         {
+          "content": "57.5",
+          "toolTip": "57.5"
+         },
+         {
+          "content": "100%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "1"
+         },
+         {
+          "content": "Milwaukee Bucks",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "arndseb2mo1jpsti"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "71.5",
+          "toolTip": "71.5"
+         },
+         {
+          "content": "30.5",
+          "toolTip": "30.5"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "2"
+         },
+         {
+          "content": "Houston Rockets",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "chbdztyimo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "58.25",
+          "toolTip": "58.25"
+         },
+         {
+          "content": "37.25",
+          "toolTip": "37.25"
+         },
+         {
+          "content": "66%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "3"
+         },
+         {
+          "content": "Memphis Grizzlies",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "w5swaj3gmo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "57.5",
+          "toolTip": "57.5"
+         },
+         {
+          "content": "75.75",
+          "toolTip": "75.75"
+         },
+         {
+          "content": "82%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "4"
+         },
+         {
+          "content": "Sacramento Kings",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "n4w6rz9kmo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "52",
+          "toolTip": "52"
+         },
+         {
+          "content": "46",
+          "toolTip": "46"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "5"
+         },
+         {
+          "content": "San Antonio Spurs",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "pfs3odd6mo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "48.25",
+          "toolTip": "48.25"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "6"
+         },
+         {
+          "content": "New York Knicks",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "ntqrpbj7mo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "46.75",
+          "toolTip": "46.75"
+         },
+         {
+          "content": "23.25",
+          "toolTip": "23.25"
+         },
+         {
+          "content": "85%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "7"
+         },
+         {
+          "content": "Orlando Magic",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "nc9617e5mo1jpsti"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "46.75",
+          "toolTip": "46.75"
+         },
+         {
+          "content": "31",
+          "toolTip": "31"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "7"
+         },
+         {
+          "content": "Phoenix Suns",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "zq9qshezmo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "46",
+          "toolTip": "46"
+         },
+         {
+          "content": "52",
+          "toolTip": "52"
+         },
+         {
+          "content": "100%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "9"
+         },
+         {
+          "content": "Philadelphia 76ers",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "jm9endj9mo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "44.75",
+          "toolTip": "44.75"
+         },
+         {
+          "content": "24.25",
+          "toolTip": "24.25"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "10"
+         },
+         {
+          "content": "Miami Heat",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "5plpm1skmo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "37.25",
+          "toolTip": "37.25"
+         },
+         {
+          "content": "58.25",
+          "toolTip": "58.25"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "11"
+         },
+         {
+          "content": "Los Angeles Clippers",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "83t7atzdmo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "37.25",
+          "toolTip": "37.25"
+         },
+         {
+          "content": "36",
+          "toolTip": "36"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "11"
+         },
+         {
+          "content": "Los Angeles Lakers",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "moll1pqfmo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "36",
+          "toolTip": "36"
+         },
+         {
+          "content": "37.25",
+          "toolTip": "37.25"
+         },
+         {
+          "content": "18%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "13"
+         },
+         {
+          "content": "Golden State Warriors",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "o7bgp8f3mo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "35.5",
+          "toolTip": "35.5"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "14"
+         },
+         {
+          "content": "Toronto Raptors",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "ajywxgydmo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "34.5",
+          "toolTip": "34.5"
+         },
+         {
+          "content": "22",
+          "toolTip": "22"
+         },
+         {
+          "content": "34%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "15"
+         },
+         {
+          "content": "New Orleans Pelicans",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "r0rf6p3bmo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "31.75",
+          "toolTip": "31.75"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "16"
+         },
+         {
+          "content": "Dallas Mavericks",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "xi63kixomo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "31",
+          "toolTip": "31"
+         },
+         {
+          "content": "46.75",
+          "toolTip": "46.75"
+         },
+         {
+          "content": "33%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "17"
+         },
+         {
+          "content": "Oklahoma City Thunder",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "7mrroyt3mo1jpsti"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "30.5",
+          "toolTip": "30.5"
+         },
+         {
+          "content": "71.5",
+          "toolTip": "71.5"
+         },
+         {
+          "content": "39%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "18"
+         },
+         {
+          "content": "Portland Trail Blazers",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "o2w0x90tmo1jpsti"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "24.25",
+          "toolTip": "24.25"
+         },
+         {
+          "content": "44.75",
+          "toolTip": "44.75"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "19"
+         },
+         {
+          "content": "Boston Celtics",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "n506h542mo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "23.25",
+          "toolTip": "23.25"
+         },
+         {
+          "content": "46.75",
+          "toolTip": "46.75"
+         },
+         {
+          "content": "28%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "20"
+         },
+         {
+          "content": "Denver Nuggets",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "n8oc3tr2mo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "22",
+          "toolTip": "22"
+         },
+         {
+          "content": "34.5",
+          "toolTip": "34.5"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "21"
+         },
+         {
+          "content": "Chicago Bulls",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "4cdfwzztmo1jpsti"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "20.75",
+          "toolTip": "20.75"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "22"
+         },
+         {
+          "content": "Brooklyn Nets",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "swa0oyyamo1jpsti"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "20.25",
+          "toolTip": "20.25"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "15%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "23"
+         },
+         {
+          "content": "Charlotte Hornets",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "xrzweflomo1jpstj"
+         }
+        ]
+       },
+       {
+        "highlight": true,
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "24"
+         },
+         {
+          "content": "Atlanta Hawks",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "ey8ec4urmo1jpsti"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "24"
+         },
+         {
+          "content": "Cleveland Cavaliers",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "z76sg6tsmo1jpsti"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "48.25",
+          "toolTip": "48.25"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "24"
+         },
+         {
+          "content": "Detroit Pistons",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "vahjirtkmo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "20.25",
+          "toolTip": "20.25"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "24"
+         },
+         {
+          "content": "Indiana Pacers",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "81imbx1nmo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "20.75",
+          "toolTip": "20.75"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "24"
+         },
+         {
+          "content": "Minnesota Timberwolves",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "el70y9qdmo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "31.75",
+          "toolTip": "31.75"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "24"
+         },
+         {
+          "content": "Utah Jazz",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "qdkzaiycmo1jpstj"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "-"
+         },
+         {
+          "content": "0-0-0"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "0",
+          "toolTip": "0"
+         },
+         {
+          "content": "35.5",
+          "toolTip": "35.5"
+         },
+         {
+          "content": "0%"
+         }
+        ],
+        "fixedCells": [
+         {
+          "content": "24"
+         },
+         {
+          "content": "Washington Wizards",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "wl5cs2g9mo1jpstj"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "fixedRows": false,
+      "tableType": "H2hPointsBased2",
+      "caption": "Scoring Period 1",
+      "subCaption": "(Tue Oct 20, 2026 - Wed Oct 21, 2026)",
+      "header": {
+       "cells": [
+        {
+         "align": "LEFT",
+         "sortDirection": 1,
+         "name": "Away",
+         "shortName": "Away",
+         "key": "away"
+        },
+        {
+         "sortDirection": 1,
+         "name": "FPts",
+         "shortName": "FPts",
+         "key": "fpts"
+        },
+        {
+         "align": "LEFT",
+         "sortDirection": 1,
+         "name": "Home",
+         "shortName": "Home",
+         "key": "home"
+        },
+        {
+         "sortDirection": 1,
+         "name": "FPts",
+         "shortName": "FPts",
+         "key": "fpts"
+        }
+       ]
+      },
+      "rows": [
+       {
+        "cells": [
+         {
+          "content": "Toronto Raptors",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "ajywxgydmo1jpstj"
+         },
+         {
+          "content": "35.5"
+         },
+         {
+          "content": "Washington Wizards",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "wl5cs2g9mo1jpstj"
+         },
+         {
+          "content": "0"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "Minnesota Timberwolves",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "el70y9qdmo1jpstj"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "Brooklyn Nets",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "swa0oyyamo1jpsti"
+         },
+         {
+          "content": "20.75"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "Boston Celtics",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "n506h542mo1jpstj"
+         },
+         {
+          "content": "24.25"
+         },
+         {
+          "content": "Miami Heat",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "5plpm1skmo1jpstj"
+         },
+         {
+          "content": "44.75"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "Indiana Pacers",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "81imbx1nmo1jpstj"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "Charlotte Hornets",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "xrzweflomo1jpstj"
+         },
+         {
+          "content": "20.25"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "Milwaukee Bucks",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "arndseb2mo1jpsti"
+         },
+         {
+          "content": "75.75"
+         },
+         {
+          "content": "Sacramento Kings",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "n4w6rz9kmo1jpstj"
+         },
+         {
+          "content": "57.5"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "Denver Nuggets",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "n8oc3tr2mo1jpstj"
+         },
+         {
+          "content": "23.25"
+         },
+         {
+          "content": "Orlando Magic",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "nc9617e5mo1jpsti"
+         },
+         {
+          "content": "46.75"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "Philadelphia 76ers",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "jm9endj9mo1jpstj"
+         },
+         {
+          "content": "46"
+         },
+         {
+          "content": "San Antonio Spurs",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "pfs3odd6mo1jpstj"
+         },
+         {
+          "content": "52"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "Dallas Mavericks",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "xi63kixomo1jpstj"
+         },
+         {
+          "content": "31.75"
+         },
+         {
+          "content": "Utah Jazz",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "qdkzaiycmo1jpstj"
+         },
+         {
+          "content": "0"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "New York Knicks",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "ntqrpbj7mo1jpstj"
+         },
+         {
+          "content": "48.25"
+         },
+         {
+          "content": "Detroit Pistons",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "vahjirtkmo1jpstj"
+         },
+         {
+          "content": "0"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "Portland Trail Blazers",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "o2w0x90tmo1jpsti"
+         },
+         {
+          "content": "30.5"
+         },
+         {
+          "content": "Houston Rockets",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "chbdztyimo1jpstj"
+         },
+         {
+          "content": "71.5"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "Cleveland Cavaliers",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "z76sg6tsmo1jpsti"
+         },
+         {
+          "content": "0"
+         },
+         {
+          "content": "Atlanta Hawks",
+          "highlight": true,
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "ey8ec4urmo1jpsti"
+         },
+         {
+          "content": "0",
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "Memphis Grizzlies",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "w5swaj3gmo1jpstj"
+         },
+         {
+          "content": "58.25"
+         },
+         {
+          "content": "Los Angeles Clippers",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "83t7atzdmo1jpstj"
+         },
+         {
+          "content": "37.25"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "Oklahoma City Thunder",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "7mrroyt3mo1jpsti"
+         },
+         {
+          "content": "31"
+         },
+         {
+          "content": "Phoenix Suns",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "zq9qshezmo1jpstj"
+         },
+         {
+          "content": "46.75"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "New Orleans Pelicans",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "r0rf6p3bmo1jpstj"
+         },
+         {
+          "content": "34.5"
+         },
+         {
+          "content": "Chicago Bulls",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "4cdfwzztmo1jpsti"
+         },
+         {
+          "content": "22"
+         }
+        ]
+       },
+       {
+        "cells": [
+         {
+          "content": "Los Angeles Lakers",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "moll1pqfmo1jpstj"
+         },
+         {
+          "content": "37.25"
+         },
+         {
+          "content": "Golden State Warriors",
+          "leagueId": "42tulb4qmo1jpsta",
+          "id": "42tulb4qmo1jpsta",
+          "teamId": "o7bgp8f3mo1jpstj"
+         },
+         {
+          "content": "36"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "displayedLists": {
+     "goBackDays": [
+      1,
+      7,
+      14,
+      30,
+      60
+     ],
+     "pagination": {
+      "startPageNum": 0,
+      "numTeamsPerPage": 25,
+      "endPageNum": 0,
+      "pageNum": 1
+     },
+     "tabs": [
+      {
+       "name": "Eastern - Atlantic",
+       "id": "_safhlrwnmo1jpsta"
+      },
+      {
+       "name": "Eastern - Central",
+       "id": "_lu7yr3b2mo1jpsta"
+      },
+      {
+       "name": "Eastern - Southeast",
+       "id": "_nz3oz4bomo1jpsta"
+      },
+      {
+       "name": "Western - Northwest",
+       "id": "_hpd7df6hmo1jpsta"
+      },
+      {
+       "name": "Western - Pacific",
+       "id": "_uhrkuwr5mo1jpsta"
+      },
+      {
+       "name": "Western - Southwest",
+       "id": "_irw1tevrmo1jpsta"
+      },
+      {
+       "name": "All",
+       "id": "ALL"
+      },
+      {
+       "name": "Combined",
+       "id": "COMBINED"
+      },
+      {
+       "name": "Results",
+       "id": "SCHEDULE"
+      },
+      {
+       "name": "Season Stats",
+       "id": "SEASON_STATS"
+      },
+      {
+       "name": "Playoffs",
+       "id": "PLAYOFFS"
+      }
+     ],
+     "periods": [
+      {
+       "object2": "1 (Oct 20 - Oct 21)",
+       "object1": 1
+      },
+      {
+       "object2": "2 (Oct 22 - Oct 23)",
+       "object1": 2
+      },
+      {
+       "object2": "3 (Oct 24 - Oct 25)",
+       "object1": 3
+      },
+      {
+       "object2": "4 (Oct 26 - Oct 27)",
+       "object1": 4
+      },
+      {
+       "object2": "5 (Wed Oct 28)",
+       "object1": 5
+      },
+      {
+       "object2": "6 (Oct 29 - Oct 30)",
+       "object1": 6
+      },
+      {
+       "object2": "7 (Oct 31 - Nov 1)",
+       "object1": 7
+      },
+      {
+       "object2": "8 (Nov 2 - Nov 3)",
+       "object1": 8
+      },
+      {
+       "object2": "9 (Wed Nov 4)",
+       "object1": 9
+      },
+      {
+       "object2": "10 (Nov 5 - Nov 6)",
+       "object1": 10
+      },
+      {
+       "object2": "11 (Nov 7 - Nov 8)",
+       "object1": 11
+      },
+      {
+       "object2": "12 (Nov 9 - Nov 10)",
+       "object1": 12
+      },
+      {
+       "object2": "13 (Wed Nov 11)",
+       "object1": 13
+      },
+      {
+       "object2": "14 (Nov 12 - Nov 13)",
+       "object1": 14
+      },
+      {
+       "object2": "15 (Nov 14 - Nov 15)",
+       "object1": 15
+      },
+      {
+       "object2": "16 (Nov 16 - Nov 17)",
+       "object1": 16
+      },
+      {
+       "object2": "17 (Wed Nov 18)",
+       "object1": 17
+      },
+      {
+       "object2": "18 (Nov 19 - Nov 20)",
+       "object1": 18
+      },
+      {
+       "object2": "19 (Nov 21 - Nov 22)",
+       "object1": 19
+      },
+      {
+       "object2": "20 (Nov 23 - Nov 24)",
+       "object1": 20
+      },
+      {
+       "object2": "21 (Wed Nov 25)",
+       "object1": 21
+      },
+      {
+       "object2": "22 (Nov 26 - Nov 27)",
+       "object1": 22
+      },
+      {
+       "object2": "23 (Nov 28 - Nov 29)",
+       "object1": 23
+      },
+      {
+       "object2": "24 (Nov 30 - Dec 1)",
+       "object1": 24
+      },
+      {
+       "object2": "25 (Wed Dec 2)",
+       "object1": 25
+      },
+      {
+       "object2": "26 (Dec 3 - Dec 6)",
+       "object1": 26
+      },
+      {
+       "object2": "27 (Dec 7 - Dec 10)",
+       "object1": 27
+      },
+      {
+       "object2": "28 (Dec 11 - Dec 13)",
+       "object1": 28
+      },
+      {
+       "object2": "29 (Dec 14 - Dec 15)",
+       "object1": 29
+      },
+      {
+       "object2": "30 (Wed Dec 16)",
+       "object1": 30
+      },
+      {
+       "object2": "31 (Dec 17 - Dec 18)",
+       "object1": 31
+      },
+      {
+       "object2": "32 (Dec 19 - Dec 20)",
+       "object1": 32
+      },
+      {
+       "object2": "33 (Dec 21 - Dec 22)",
+       "object1": 33
+      },
+      {
+       "object2": "34 (Wed Dec 23)",
+       "object1": 34
+      },
+      {
+       "object2": "35 (Dec 24 - Dec 25)",
+       "object1": 35
+      },
+      {
+       "object2": "36 (Dec 26 - Dec 27)",
+       "object1": 36
+      },
+      {
+       "object2": "37 (Dec 28 - Dec 29)",
+       "object1": 37
+      },
+      {
+       "object2": "38 (Wed Dec 30)",
+       "object1": 38
+      },
+      {
+       "object2": "39 (Dec 31 - Jan 1)",
+       "object1": 39
+      },
+      {
+       "object2": "40 (Jan 2 - Jan 3)",
+       "object1": 40
+      },
+      {
+       "object2": "41 (Jan 4 - Jan 5)",
+       "object1": 41
+      },
+      {
+       "object2": "42 (Wed Jan 6)",
+       "object1": 42
+      },
+      {
+       "object2": "43 (Jan 7 - Jan 8)",
+       "object1": 43
+      },
+      {
+       "object2": "44 (Jan 9 - Jan 10)",
+       "object1": 44
+      },
+      {
+       "object2": "45 (Jan 11 - Jan 12)",
+       "object1": 45
+      },
+      {
+       "object2": "46 (Wed Jan 13)",
+       "object1": 46
+      },
+      {
+       "object2": "47 (Jan 14 - Jan 15)",
+       "object1": 47
+      },
+      {
+       "object2": "48 (Jan 16 - Jan 17)",
+       "object1": 48
+      },
+      {
+       "object2": "49 (Jan 18 - Jan 19)",
+       "object1": 49
+      },
+      {
+       "object2": "50 (Wed Jan 20)",
+       "object1": 50
+      },
+      {
+       "object2": "51 (Jan 21 - Jan 22)",
+       "object1": 51
+      },
+      {
+       "object2": "52 (Jan 23 - Jan 24)",
+       "object1": 52
+      },
+      {
+       "object2": "53 (Jan 25 - Jan 26)",
+       "object1": 53
+      },
+      {
+       "object2": "54 (Wed Jan 27)",
+       "object1": 54
+      },
+      {
+       "object2": "55 (Jan 28 - Jan 29)",
+       "object1": 55
+      },
+      {
+       "object2": "56 (Jan 30 - Jan 31)",
+       "object1": 56
+      },
+      {
+       "object2": "57 (Feb 1 - Feb 2)",
+       "object1": 57
+      },
+      {
+       "object2": "58 (Wed Feb 3)",
+       "object1": 58
+      },
+      {
+       "object2": "59 (Feb 4 - Feb 5)",
+       "object1": 59
+      },
+      {
+       "object2": "60 (Feb 6 - Feb 7)",
+       "object1": 60
+      },
+      {
+       "object2": "61 (Feb 8 - Feb 9)",
+       "object1": 61
+      },
+      {
+       "object2": "62 (Wed Feb 10)",
+       "object1": 62
+      },
+      {
+       "object2": "63 (Feb 11 - Feb 12)",
+       "object1": 63
+      },
+      {
+       "object2": "64 (Feb 13 - Feb 14)",
+       "object1": 64
+      },
+      {
+       "object2": "65 (Feb 15 - Feb 16)",
+       "object1": 65
+      },
+      {
+       "object2": "66 (Wed Feb 17)",
+       "object1": 66
+      },
+      {
+       "object2": "67 (Feb 18 - Feb 26)",
+       "object1": 67
+      },
+      {
+       "object2": "68 (Feb 27 - Feb 28)",
+       "object1": 68
+      },
+      {
+       "object2": "69 (Mar 1 - Mar 2)",
+       "object1": 69
+      },
+      {
+       "object2": "70 (Wed Mar 3)",
+       "object1": 70
+      },
+      {
+       "object2": "71 (Mar 4 - Mar 5)",
+       "object1": 71
+      },
+      {
+       "object2": "72 (Mar 6 - Mar 7)",
+       "object1": 72
+      },
+      {
+       "object2": "73 (Mar 8 - Mar 9)",
+       "object1": 73
+      },
+      {
+       "object2": "74 (Wed Mar 10)",
+       "object1": 74
+      },
+      {
+       "object2": "75 (Mar 11 - Mar 12)",
+       "object1": 75
+      },
+      {
+       "object2": "76 (Mar 13 - Mar 14)",
+       "object1": 76
+      },
+      {
+       "object2": "77 (Mar 15 - Mar 16)",
+       "object1": 77
+      },
+      {
+       "object2": "78 (Wed Mar 17)",
+       "object1": 78
+      },
+      {
+       "object2": "79 (Mar 18 - Mar 19)",
+       "object1": 79
+      },
+      {
+       "object2": "80 (Mar 20 - Mar 21)",
+       "object1": 80
+      },
+      {
+       "object2": "81 (Mar 22 - Mar 23)",
+       "object1": 81
+      },
+      {
+       "object2": "82 (Wed Mar 24)",
+       "object1": 82
+      },
+      {
+       "object2": "83 (Mar 25 - Mar 26)",
+       "object1": 83
+      },
+      {
+       "object2": "84 (Mar 27 - Mar 28)",
+       "object1": 84
+      },
+      {
+       "object2": "85 (Mar 29 - Mar 30)",
+       "object1": 85
+      },
+      {
+       "object2": "86 (Wed Mar 31)",
+       "object1": 86
+      },
+      {
+       "object2": "87 (Apr 1 - Apr 2)",
+       "object1": 87
+      },
+      {
+       "object2": "88 (Apr 3 - Apr 4)",
+       "object1": 88
+      },
+      {
+       "object2": "89 (Apr 5 - Apr 6)",
+       "object1": 89
+      },
+      {
+       "object2": "90 (Wed Apr 7)",
+       "object1": 90
+      },
+      {
+       "object2": "91 (Apr 8 - Apr 9)",
+       "object1": 91
+      },
+      {
+       "object2": "92 (Apr 10 - Apr 11)",
+       "object1": 92
+      }
+     ],
+     "timeframeTypes": [
+      {
+       "name": "YTD",
+       "id": "YEAR_TO_DATE"
+      },
+      {
+       "name": "By Period",
+       "id": "BY_PERIOD"
+      }
+     ],
+     "timeStartTypes": [
+      {
+       "object2": "Period Only",
+       "object1": "PERIOD_ONLY"
+      },
+      {
+       "object2": "From Start Of Season",
+       "object1": "FROM_SEASON_START"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

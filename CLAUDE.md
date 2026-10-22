@@ -19,9 +19,19 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   stays skipped for now. **The cloud browser runs at Browserless, driven from Trigger.dev** (Kyle, Oct 17 2026):
   Trigger.dev's terms forbid browsing third-party sites from its own servers without a proxy, and GitHub's forbid it
   on hosted runners, so never run a browser against Yahoo directly on either (account suspension).
-- **Atlanta Hawks** — 30-team NBA dynasty on Front Office Dynasty Sports (FODS), head-to-head categories, real-NBA-style
-  cap/CBA. All moves happen on FODS through a browser logged in as Kyle (cloud browser first, his PC as fallback).
-  Irreversible cap moves (renounce, releases with dead cap, extensions) always need Kyle's approval.
+- **Atlanta Hawks** — 30-team NBA dynasty, The Dynasty Association: head-to-head **points** on **Fantrax** (league
+  `42tulb4qmo1jpsta`, team `ey8ec4urmo1jpsti`), daily lineups of 2 G, 2 F, C, FLEX, two-day matchups, real-NBA-style
+  cap/CBA (`docs/CBA-DIGEST.md`, the CBA itself in `leagues/hawks/cba/`). **Fantrax is where the lineup counts this
+  season (Kyle, Oct 21 2026); FODS (frontofficedynastysports.com) is the league's new site, not yet live** — its
+  connector stays for the move. **Fantrax browser/API automation is allowed, reads and lineup writes** (Kyle, Oct 21
+  2026, the same terms-and-risk decision as Yahoo): a session signed in as Kyle (a cookie-signed fetch in the cloud
+  first, his PC as fallback) reads his roster and sets his lineup through the ledger, the ramp-up ladder, Approve and
+  verify-by-re-read. No Fantrax password is ever stored; a login prompt or CAPTCHA stops the connector and alerts Kyle.
+  Every other move (signings, waivers, two-way declarations, up/down moves, trades, renouncements, extensions) is a cap
+  move posted on WordPress and made by Kyle himself; the system may grade and remind, never act. Kyle is not the
+  commissioner (Memphis is); commissioner-only controls are never used on either site (`adminMode: false` on Fantrax;
+  the FODS write gate). Surveys: `docs/fantrax-survey.md`, `docs/fods-survey.md`. First NBA job (Kyle, Oct 20): daily
+  lineups behind Approve, alerts at 9 AM and 3 PM Pacific.
 - Out of scope: the Shivnen Invitational (Sleeper).
 
 ## Where sessions run
@@ -29,8 +39,16 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   opened on this repo, or `claude remote-control` run in this repo's folder. Never start one from another repo: a session
   that opens in another checkout has the wrong working directory and branch, and nothing in this plan applies there.
   Kyle's other projects are unrelated to this one and are never read, mentioned or built on here.
-- Anything that needs Kyle's signed-in browser, secrets or platform consoles (Yahoo reads/writes, SETUP.md §1-4,
-  `apps/pc-executor`) needs a session on Kyle's machine, not a cloud container.
+- Anything that needs Kyle's signed-in browser, secrets or platform consoles (Yahoo reads/writes, SETUP.md §1-4, §8
+  and §9, `apps/pc-executor`) needs a session on Kyle's machine, not a cloud container.
+- **Kyle's standing instruction (Oct 21 2026): take over his computer and do these steps for him.** Never hand him a
+  click-by-click list for a browser or console task (DevTools, Trigger.dev, Vercel, Supabase, Fantrax, Yahoo pages).
+  In a session with computer-use or browser tools, do it: open the apps, navigate, click, fill the forms. In a cloud
+  session without them, say in one line that the chat needs his computer attached (Claude desktop app with Computer
+  use on, or + → Devices on claude.ai) and that he should start the chat there with the task named; do not explain
+  the steps again. The one exception is a secret's value (a session cookie, a password, an API key): he presses
+  Ctrl+C and Ctrl+V himself at the moment named, so the value never enters a chat transcript; everything around it
+  is done for him. Never read a secret off his screen into the chat.
 
 ## Hard rules
 1. **$0 per month.** Free plans only (Trigger.dev free, Vercel Hobby, Supabase free, GitHub Actions, ntfy, Slack app).
@@ -75,6 +93,56 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   sealed Yahoo session). Team-page parsers verified on Kyle's real Week 5 page
   (`fixtures/hypeseason/yahoo/team-6-w05.html`, sanitized by `pnpm yahoo:sanitize`); the players list and the add/drop
   confirmation pages are unverified until he saves them (`docs/YAHOO-CONNECTOR.md`); the first real save is still pending.
+- `packages/connectors/fantrax` — the Fantrax connector for the Hawks (`docs/fantrax-survey.md`): `FantraxClient` over a
+  `FantraxTransport` (`CookieFantraxTransport` for the cloud, `RecordedTransport` for tests) with an allow list of
+  methods (reads + `confirmOrExecuteTeamRosterChanges`; writes only on a client opened with `allowWrites`),
+  `parseRosterInfo` / `fetchRoster` / `fetchTeamRoster` (another team's roster through an **unverified** `teamId`
+  parameter, trusted only when the response's own `displayedFantasyTeamId` is that team, else
+  `TeamRosterUnsupportedError`) / `toRulesRoster` (the roster table: scorer ids, Fantrax positions 300-307 and
+  statuses 1/2/3/9, eligibility, opponent cell; minors set aside), `buildFieldMap` and `setLineup` (preview with
+  `confirm: true`, the listed moves must equal the wanted ones, execute, confirm only from the re-read; never a minors or
+  IR move; `adminMode` always false; `onRead` hands both raw roster reads to the caller), `parseMatchupPeriods` /
+  `fetchMatchupPeriods` / `matchupPeriodFor` (the 92 head-to-head periods from `getStandings`, two-day and one-day,
+  year counted from the season's first calendar year; the matchup odds' window), `fetchRosterInfo` /
+  `fetchTeamRosterInfo` (the roster with the raw response) and `trimRosterInfo` (the archived shape: every raw row, no
+  team list / period lists / draft picks). The worker archives every read as a `fantrax-roster` snapshot and each plan
+  carries a `lockCheck` of Fantrax's row flag against the schedule (`hawksLockCheck`). Verified on Kyle's real capture
+  and his own recorded change of Oct 21 2026
+  (`fixtures/hawks/fantrax/`).
+- `packages/connectors/fods` — the FODS browser connector for the Hawks (FODS is not live yet) (`docs/FODS-CONNECTOR.md`): `parseLineupPage`
+  (the Lineup page's embedded roster JSON: uuid, name, Fantrax-style position, slot G/F/C/FLX/BENCH/IR/MINORS, locked,
+  on_il), `importRoster` / `snapshotFromPage` (main roster as `@fa/rules` players, G-League unit set aside, validator
+  verdict), `parseTonightGames` (`/nba/home/tonight-games`, the day's games with my players flagged), `setLineup`
+  (JSON POST `{ team_id, date, slots }` to `/nba/lineup/submit`, legal and unlocked only, confirmed from the re-read),
+  `assertAllowedWrite` / `guarded` (the write gate: only the lineup submit path; `/admin`, contract, injury,
+  acquisition, award and calendar forms are forbidden by name; every other POST is simply not allowed until Kyle
+  decides). `FodsBrowser` interface; `RecordedBrowser` for tests. Verified on Kyle's real page of Oct 20 2026
+  (`fixtures/hawks/fods/`). `pnpm fods:fit-scoring` fits the points per stat from FODS game logs.
+- `packages/ingest/src/nba` — the NBA sources (`docs/NBA-DATA-SOURCES.md`): sportsdataverse's ESPN-derived releases
+  (schedule with Eastern game day and tip-off, injuries and depth charts as daily parquet snapshots, player box scores
+  in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, rosters), NBA
+  team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed).
+  `packages/planner/src/nba` — `dailyExpectation` (with the fit `fixtures/models/nba-v1.json`: **NBA daily projection
+  v1.3**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games; × 0.95 for the first game back from a 5+ game absence,
+  round 2) × EW points per minute (half-life 15, shrunk toward last season) × home/away, back-to-back and opponent factors, P(plays) = the injury factor when ESPN lists him, else the
+  appearance rate over his team's last 3 games, lifted to 0.55 / 0.72 for a player one / two games into a return from
+  a 5+ game absence (`tonightPlayRate`, round 3 D); without a fit the v0 availability baseline: game × injury factor ×
+  mean of the last 15 games; depth-rank prior without history), `nbaDayContexts` / `nbaAppearances` (the day's context
+  from the schedule and box scores) and `planDailyLineup` (exact slot search, locks and IR respected).
+  `packages/models/src/nba` — the projection itself (`projectNba`, the running state `stepState` /
+  `projectFromState` shared with the backtest, `appearanceRate`, team allowed points). `pnpm backtest:nba` reproduces
+  the study from `data/raw/nba/player_box_<season>.csv` (seasons 2024-2026; `--write-fit` rewrites the fixture) and
+  `pnpm backtest:nba:round2` the minutes-signal round (start-aware and blowout minutes failed, the return ramp
+  shipped), `pnpm backtest:nba:layers` round 3 (the matchup band and P(win) calibration; the rest-of-season P(plays)
+  rule; the first night back, where A1's low number held and no floor shipped), `pnpm backtest:nba:returned` round 3 D
+  (the returned rule, shipped as v1.3), `pnpm backtest:nba:vacated` round 4 (vacated minutes, rejected: the 3-game
+  mean already carries them); `docs/backtest/nba-v1.json`, `nba-v1.1.json` and `nba-layers.json` hold the numbers. GTD at half and OUT at 0 are Kyle's choices, untestable until a
+  season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
+  (or a FODS page) and the live sources; nothing is posted.
+- `leagues/hawks/ruleset.v1.json` — the Hawks' rules: the CBA (Oct 9 2026 edition, page-cited) and Fantrax's rules
+  page (scoring, lock at each game's start, roster limits); a `draft` until Kyle accepts it. NBA data sources:
+  `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta
+  ft_miss pf plus_minus`.
 - `apps/pc-executor` — runs on Kyle's PC (one command at a time: the profile opens in one process only): Playwright
   with a persistent profile he signed in to once (tests in `test/` with a fake browser); `login`,
   `export-session` (seals the signed-in session for the cloud browser, `YAHOO_SESSION_KEY`), `read --week N`,
@@ -160,12 +228,13 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.
 - `apps/worker` — Trigger.dev jobs (`daily-planner`: books the T-90, Sunday and waiver-evening runs, and with
   `YAHOO_CLOUD` on a cloud roster read 15 minutes before each, keyed on each run's instant; `yahoo-cloud` /
-  `yahoo-cloud-dispatch`: the cloud browser over Browserless, probe / read / run, `docs/SETUP.md` §8, the dispatcher's
+  `yahoo-cloud-dispatch`: the cloud browser over Browserless, probe / read / run, `docs/SETUP.md` §9, the dispatcher's
   decision in `lib/dispatch.ts` (held moves paced by their own retry time); `plan-and-alert`:
   the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; `grade-week`: Tuesday scorecard plus a
   `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
-  sources tally); `apps/web` — Next.js site (login, Home/Team/Matchup/Trades/Exceptions/
-  Scorecard/Activity/System, approval links, Slack endpoint; the Trades page grades any offer from the latest snapshot
+  sources tally); `apps/web` — Next.js site (login, Home/Team/Hawks/Matchup/Trades/Exceptions/
+  Scorecard/Activity/System; the Hawks page: the latest daily plan's roster with each player's projection parts, his
+  record over the graded days, the graded days and the lineup ledger, approval links, Slack endpoint; the Trades page grades any offer from the latest snapshot
   with `gradeTrade`, no live data on Vercel; Activity shows each move's latest ledger note, System the executor lease
   and the cloud browser's last check, worded in `lib/executor-state.ts`). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
@@ -181,10 +250,12 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).
 
 ## Commands
-- `pnpm install` · `pnpm typecheck` · `pnpm test` · `pnpm check` (both) · `pnpm yahoo:rehearse` (PC executor against a local stand-in)
+- `pnpm install` · `pnpm typecheck` (the root project, then `apps/web` under its own Next config) · `pnpm test` · `pnpm check` (both) ·
+  `pnpm yahoo:rehearse` (PC executor against a local stand-in) · `pnpm hawks:crosswalk [--write]` (rebuild
+  `leagues/hawks/espn-ids.json` from a roster capture: unique name matches only, conflicts reported, never guessed)
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration. Every table has
-  row-level security on with no policies (migration 0003; Supabase's anon key reaches nothing, the app connects as the
+  row-level security on with no policies (migration 0004; Supabase's anon key reaches nothing, the app connects as the
   owner): a new table's migration needs `ALTER TABLE "<t>" ENABLE ROW LEVEL SECURITY;` (no FORCE, no policies), and
   `packages/db/test/rls.test.ts` fails until it has it.
 - Rebuild the golden fixture: download nflverse `stats_player_week_2026.csv`, `stats_team_week_2026.csv`, `games.csv`

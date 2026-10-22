@@ -1,5 +1,5 @@
 {
-  "id": "499e7318-b5ca-48f6-8716-95e9cd7f755f",
+  "id": "20667a41-37a4-4fc2-b9d8-41acbca7742a",
   "prevId": "4483ab4f-b9fa-4b56-a4e5-3780c4e9c959",
   "version": "7",
   "dialect": "postgresql",
@@ -278,68 +278,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.browser_sessions": {
-      "name": "browser_sessions",
-      "schema": "",
-      "columns": {
-        "platform": {
-          "name": "platform",
-          "type": "platform",
-          "typeSchema": "public",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "sealed": {
-          "name": "sealed",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_agent": {
-          "name": "user_agent",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "saved_by": {
-          "name": "saved_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "saved_at": {
-          "name": "saved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "exported_at": {
-          "name": "exported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_check": {
-          "name": "last_check",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_checked_at": {
-          "name": "last_checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.documents": {
       "name": "documents",
       "schema": "",
@@ -534,57 +472,6 @@
           "tableTo": "actions",
           "columnsFrom": [
             "action_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.executor_leases": {
-      "name": "executor_leases",
-      "schema": "",
-      "columns": {
-        "league_id": {
-          "name": "league_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "holder": {
-          "name": "holder",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "acquired_at": {
-          "name": "acquired_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "executor_leases_league_id_leagues_id_fk": {
-          "name": "executor_leases_league_id_leagues_id_fk",
-          "tableFrom": "executor_leases",
-          "tableTo": "leagues",
-          "columnsFrom": [
-            "league_id"
           ],
           "columnsTo": [
             "id"
@@ -1217,6 +1104,7 @@
       "values": [
         "yahoo",
         "fods",
+        "fantrax",
         "manual"
       ]
     },

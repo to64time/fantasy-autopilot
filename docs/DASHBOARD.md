@@ -83,7 +83,7 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
    - results on the league's to-do page and as ntfy pushes.
 
    Run cost is checked against the free plan's $5 monthly credit before it ships.
-7. **Cloud browser on Yahoo (built Oct 17, off until Kyle switches it on; SETUP §8):** a Trigger.dev job driving a
+7. **Cloud browser on Yahoo (built Oct 17, off until Kyle switches it on; SETUP §9):** a Trigger.dev job driving a
    Browserless browser with Kyle's signed-in session, exported once from his PC and stored sealed.
    - Why Browserless: Trigger.dev's terms forbid browsing third-party sites from its servers without a proxy
      ("prohibited and will result in account suspension"), and GitHub's terms forbid it on hosted runners. Kyle
@@ -96,7 +96,7 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
    - His PC stays the fallback; the executor lease keeps the two from acting at once.
    - Still to learn on the first probe: whether Yahoo accepts the session from Browserless's address, and how long
      it lasts there.
-8. **The Hawks:** the card fills in with the FODS phase (survey, connector, ruleset, NBA model). Category matchups and
+8. **The Hawks:** the card fills in with the FODS phase (survey, connector, ruleset, NBA model). Points matchups (two-day) and
    a cap sheet need their own screens.
 
 ## Open questions (to settle on the mockup)

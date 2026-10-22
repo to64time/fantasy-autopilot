@@ -111,7 +111,7 @@ or the alerts, and that pass's cookies are not sealed back. A cloud run starts n
 Trigger.dev's 10-minute limit and sends no save in the last 2¼ (`PassContext.deadline`, `SAVE_GRACE_MS`). Kyle is
 pushed about a save the re-read could not confirm, and about an approved move that failed with nothing sent, as soon
 as the moves are done. The dispatcher (`apps/worker/src/lib/dispatch.ts`) starts a run when a move is due: held
-moves are paced by their own retry time; after Browserless or the session failed it waits 30 minutes. Setup and the ramp (`YAHOO_CLOUD` off / read / run): `docs/SETUP.md` §8.
+moves are paced by their own retry time; after Browserless or the session failed it waits 30 minutes. Setup and the ramp (`YAHOO_CLOUD` off / read / run): `docs/SETUP.md` §9.
 
 ## Design notes
 - Reads happen one page at a time with a polite delay; nothing is fetched in parallel.

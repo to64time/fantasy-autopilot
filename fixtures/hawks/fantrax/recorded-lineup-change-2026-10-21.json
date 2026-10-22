@@ -1,0 +1,192 @@
+{
+ "note": "One lineup change Kyle made himself on Oct 21 2026, recorded by a page hook (request bodies in full, responses truncated at 1500 chars). The first call carries confirm:true (preview), the second executes.",
+ "exchanges": [
+  {
+   "request": {
+    "msgs": [
+     {
+      "method": "confirmOrExecuteTeamRosterChanges",
+      "data": {
+       "rosterLimitPeriod": 2,
+       "fantasyTeamId": "ey8ec4urmo1jpsti",
+       "daily": false,
+       "adminMode": false,
+       "confirm": true,
+       "applyToFuturePeriods": true,
+       "fieldMap": {
+        "03e6u": {
+         "posId": "302",
+         "stId": "1"
+        },
+        "076t9": {
+         "posId": "302",
+         "stId": "1"
+        },
+        "04ewr": {
+         "posId": "306",
+         "stId": "1"
+        },
+        "051p0": {
+         "posId": "306",
+         "stId": "1"
+        },
+        "05qtm": {
+         "posId": "305",
+         "stId": "1"
+        },
+        "076td": {
+         "posId": "307",
+         "stId": "1"
+        },
+        "05qtl": {
+         "posId": "302",
+         "stId": "2"
+        },
+        "05uj1": {
+         "posId": "306",
+         "stId": "2"
+        },
+        "06mk4": {
+         "posId": "307",
+         "stId": "2"
+        },
+        "04qse": {
+         "posId": "302",
+         "stId": "2"
+        },
+        "051p8": {
+         "posId": "306",
+         "stId": "2"
+        },
+        "051p2": {
+         "posId": "306",
+         "stId": "2"
+        },
+        "05uiw": {
+         "posId": "305",
+         "stId": "2"
+        },
+        "076uc": {
+         "posId": "302",
+         "stId": "9"
+        },
+        "06v5u": {
+         "posId": "306",
+         "stId": "9"
+        },
+        "076ug": {
+         "posId": "306",
+         "stId": "9"
+        },
+        "076tx": {
+         "posId": "305",
+         "stId": "9"
+        }
+       }
+      }
+     }
+    ],
+    "uiv": 3,
+    "refUrl": "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster;reload=1",
+    "dt": 0,
+    "at": 0,
+    "tz": "America/Los_Angeles",
+    "v": "187.3.6"
+   },
+   "responseHead": "{\"data\":{\"sDate\":1792593494553},\"roles\":[\"02\"],\"responses\":[{\"data\":{\"fantasyResponse\":{\"mainMsg\":\"Your changes will take effect in Period \\u003cb\\u003e2 (Oct 21, 2026)\\u003c/b\\u003e. Please confirm that the following changes are correct:\",\"msgType\":\"CONFIRM\",\"lineupChanges\":[{\"scorerId\":\"076td\",\"text\":\"Reserve to Active\"},{\"scorerId\":\"04qse\",\"text\":\"Active to Reserve\"},{\"scorerId\":\"051p8\",\"text\":\"Active to Reserve\"},{\"scorerId\":\"076t9\",\"text\":\"Flex to Guard\"},{\"scorerId\":\"051p0\",\"text\":\"Reserve to Active\"}],\"showConfirmWindow\":false,\"navItems\":[{\"routerLink\":\"MAKE_MORE_CHANGES\",\"requiresLogin\":false,\"icon\":\"refresh\",\"text\":\"Make More Changes\"},{\"routerLink\":\"FINALIZE_CHANGES\",\"requiresLogin\":false,\"icon\":\"done\",\"text\":\"Finalize Changes\"}],\"scorerMap\":{\"076td\":{\"teamName\":\"Atlanta Hawks\",\"urlName\":\"zuby-ejiofor\",\"headshotUrl\":\"https://fantraximg.com/si/headshots/NBA/hs076td_96_1.png\",\"scorerId\":\"076td\",\"posIdsNoFlex\":[\"306\"],\"defaultPosId\":\"304\",\"posShortNames\":\"F\",\"team\":false,\"icons\":[{\"tooltip\":\"Oct 13, 10:13 AM: Ejiofor finished with 15 points (5-9...\",\"typeId\":\"8\"}],\"rookie\":true,\"minorsEligible\":true,\"posIds\":[\"306\",\"307\"],\"teamId\":\"40100\",\"name\":\"Zuby Ejiofor\",\"teamShortName\":\"ATL\",\"shortName\":\"Z. Ejiofor\"},\"051p0\":{\"teamName\":\"Los Angeles Lakers\",\"urlName\":\"matisse-thybulle\",\"headshotUrl\":\"https://fantraximg.com/si/headshots/NBA/hs051p0_96_8.png\",\"scorerId\":\"051p0\",\"posIdsNoFlex\":[\"302\",\"306\"],\"defaultPosId\":\"301\",\"posShortNames\":\"G,F\",\"team\":false,\"icons\":[{\"tooltip\""
+  },
+  {
+   "request": {
+    "msgs": [
+     {
+      "method": "confirmOrExecuteTeamRosterChanges",
+      "data": {
+       "rosterLimitPeriod": 2,
+       "fantasyTeamId": "ey8ec4urmo1jpsti",
+       "daily": false,
+       "adminMode": false,
+       "applyToFuturePeriods": true,
+       "fieldMap": {
+        "03e6u": {
+         "posId": "302",
+         "stId": "1"
+        },
+        "076t9": {
+         "posId": "302",
+         "stId": "1"
+        },
+        "04ewr": {
+         "posId": "306",
+         "stId": "1"
+        },
+        "051p0": {
+         "posId": "306",
+         "stId": "1"
+        },
+        "05qtm": {
+         "posId": "305",
+         "stId": "1"
+        },
+        "076td": {
+         "posId": "307",
+         "stId": "1"
+        },
+        "05qtl": {
+         "posId": "302",
+         "stId": "2"
+        },
+        "05uj1": {
+         "posId": "306",
+         "stId": "2"
+        },
+        "06mk4": {
+         "posId": "307",
+         "stId": "2"
+        },
+        "04qse": {
+         "posId": "302",
+         "stId": "2"
+        },
+        "051p8": {
+         "posId": "306",
+         "stId": "2"
+        },
+        "051p2": {
+         "posId": "306",
+         "stId": "2"
+        },
+        "05uiw": {
+         "posId": "305",
+         "stId": "2"
+        },
+        "076uc": {
+         "posId": "302",
+         "stId": "9"
+        },
+        "06v5u": {
+         "posId": "306",
+         "stId": "9"
+        },
+        "076ug": {
+         "posId": "306",
+         "stId": "9"
+        },
+        "076tx": {
+         "posId": "305",
+         "stId": "9"
+        }
+       }
+      }
+     }
+    ],
+    "uiv": 3,
+    "refUrl": "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster;reload=1",
+    "dt": 0,
+    "at": 0,
+    "tz": "America/Los_Angeles",
+    "v": "187.3.6"
+   },
+   "responseHead": "{\"data\":{\"sDate\":1792593494692},\"roles\":[\"02\"],\"responses\":[{\"data\":{\"fantasyResponse\":{\"msgType\":\"CONFIRM\",\"lineupChanges\":[],\"showConfirmWindow\":false,\"showApplyToFuturePeriods\":false,\"removeSubmitButton\":false,\"applyToFuturePeriods\":true,\"resourceMap\":{\"applyToFuturePeriods\":\"Apply to future periods\"}},\"textArray\":{\"data\":[],\"model\":{\"rosterLimitPeriodDisplay\":\"(Oct 21, 2026)\",\"rosterAdjustmentInfo\":{\"lineupChanges\":[\"Reserve to Active\",\"Active to Reserve\",\"Active to Reserve\",\"Flex to Guard\",\"Reserve to Active\"],\"totalFee\":0.0,\"totalClaimFee\":0.0,\"totalLineupChangeFee\":0.0,\"rosterLimitPeriod\":2,\"totalDropFee\":0.0},\"firstIllegalRosterPeriod\":0,\"numIllegalRosterMsgs\":0,\"playerPickDeadlinePassed\":true,\"illegalRosterMsgs\":[],\"illegalBefore\":false,\"changeAllowed\":true}}}}]}"
+  }
+ ]
+}

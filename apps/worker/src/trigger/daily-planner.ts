@@ -34,6 +34,7 @@ export const dailyPlanner = schedules.task({
       const now = new Date();
       const booked: Array<{ league: string; at: string; reason: string }> = [];
       for (const league of config.leagues) {
+        if ((league as { sport?: string }).sport && (league as { sport?: string }).sport !== "nfl") continue; // the Hawks have their own jobs (hawks-daily, hawks-execute)
         // T-90 runs only before kickoffs that involve one of my rostered players; every kickoff when no import exists yet.
         let myNflTeams: ReadonlySet<string> | undefined;
         try {

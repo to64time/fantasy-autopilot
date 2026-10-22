@@ -8,6 +8,7 @@
     "deploy": "trigger deploy"
   },
   "dependencies": {
+    "@fa/connector-fantrax": "workspace:*",
     "@fa/connector-manual": "workspace:*",
     "@fa/connector-yahoo": "workspace:*",
     "@fa/core": "workspace:*",

@@ -77,9 +77,9 @@ async function requireDb() {
     await handle.db.execute(sql`select 1`);
     const row = await handle.db.select({ id: leagues.id }).from(leagues).where(eq(leagues.id, leagueCfg!.id)).limit(1);
     if (row.length === 0) throw new SetupError(`league ${leagueCfg!.id} is not in the database yet: run \`pnpm db:seed\` first (docs/SETUP.md §1)`);
-    // The lease and session tables came with migration 0002: say so plainly instead of failing on a missing relation.
+    // The lease and session tables came with migration 0003: say so plainly instead of failing on a missing relation.
     const [tables] = (await handle.db.execute(sql`select to_regclass('public.executor_leases') is not null as leases, to_regclass('public.browser_sessions') is not null as sessions`)) as unknown as Array<{ leases: boolean; sessions: boolean }>;
-    if (!tables?.leases || !tables?.sessions) throw new SetupError("the database is missing the executor tables: run GitHub → Actions → Set up database (or `pnpm db:seed`) first (docs/SETUP.md §8)");
+    if (!tables?.leases || !tables?.sessions) throw new SetupError("the database is missing the executor tables: run GitHub → Actions → Set up database (or `pnpm db:seed`) first (docs/SETUP.md §9)");
   } catch (e) {
     await handle.close().catch(() => undefined);
     throw e;
@@ -159,7 +159,7 @@ async function resolveAfterLogin(): Promise<void> {
   }
 }
 
-/** Seal this profile's signed-in Yahoo session into the database for the cloud browser (docs/SETUP.md §8). */
+/** Seal this profile's signed-in Yahoo session into the database for the cloud browser (docs/SETUP.md §9). */
 async function exportSession(): Promise<void> {
   const key = process.env.YAHOO_SESSION_KEY;
   sealSession({ cookies: [], origins: [] }, key); // fails now, before any page load, when the key is missing or short

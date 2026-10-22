@@ -4,6 +4,455 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3b — Thursday Oct 22, 2026 (1:30-2 PM PT) — the takeover: PRs merged, worker redeployed
+Branch `claude/trusting-edison-ruqx1p` (Session 2z's), cloud only, no computer attached. Kyle: "take it over and do
+it", then "take over my computer and do the cookie and the trigger.dev".
+- **Done from the cloud**: PR #20 merged (`2966f2e`); PR #21 (Session 3a's fold of the night's three branches plus
+  the missing-cookie alert and the non-blocking informational exceptions) had been merged by Kyle's other session a
+  minute later, so this branch's own PR #22 was closed as superseded and the branch reset to main (`b1cb9eb`).
+  **Deploy jobs run 7 (run 39851506736, 1:45 PM PT) succeeded on `b1cb9eb`**: the live worker now carries the
+  matchup periods, the Fantrax read archive, the lock check and the cookie alert. Supabase at 1:35 PM PT still had no
+  Hawks snapshot, plan or exception (the 9 AM run crashed silently before the fix, as 3a found).
+- **Not done**: the cookie and `NBA_SEASON=2027` on Trigger.dev. This session had no link to Kyle's PC, so per the
+  standing instruction it said so in one line. The 3 PM PT run today will raise `login-required` ("Fantrax: cookie
+  needed") and push; after the cookie is in, that exception must be resolved on the site's Exceptions page.
+- **Next:** unchanged from Session 3a (1. the cookie from a chat with Kyle's computer attached, then resolve the
+  exception; 2. watch the first run with the cookie; 3. `claude/eager-sagan-ld7z1n`; 4. the NFL items).
+
+## Session 3a — Thursday Oct 22, 2026 (11 AM PT) — the night's three branches in one PR; a missing cookie now alerts
+Branch `claude/cool-hamilton-7eylrt` from `main` (`b5c53b1`, PR #19). Kyle: "get up to date", then "a" (fold the Hawks
+branches into one PR). Cloud only, no computer attached.
+- **State found at 11 AM** (GitHub + Supabase, read-only): main green; "Set up database" (8:06 PM) and "Deploy jobs"
+  (9:41 PM) ran last night on main. The database has nothing after Tue Oct 20 18:00 PT (the Week 7 waiver plan, one
+  `set_lineup` row `proposed`): **no Hawks snapshot, plan or exception at all.** Cause: `FANTRAX_COOKIE` is unset, and
+  `fantraxClient()` threw a plain `Error` before any write, so the 9 AM `hawks-daily` failed silently (no
+  `login-required` exception, no push; 2y's note that it would raise one was wrong). Trigger.dev's run log was not
+  readable from here.
+- **Merged here** (one PR, supersedes PR #20): `claude/fantrax-matchup-periods` (PR #20, the matchup window from
+  Fantrax's periods, 2y), `claude/trusting-edison-ruqx1p` (archive every Fantrax read + the lock check, 2z; it had no
+  PR) and `claude/gallant-gauss-55ad88` (Kyle's "take over my computer" instruction in CLAUDE.md and PLAN-SUMMARY, the
+  parallel 2y; no PR). Conflicts were additive (imports, the opponent read now archives and uses the period, the
+  CLAUDE.md connector line, both handoff entries kept).
+- **Missing cookie = sign-in stop**: `MissingFantraxCookieError` from `fantraxClient()`; `fantraxSignInStop(e, job)`
+  (`apps/worker/src/lib/hawks.ts`) turns it or a `LoginRequiredError` into the `login-required` exception and the info
+  push; `hawks-daily` raises + pushes once ("Fantrax: cookie needed"), later runs hold on the open exception;
+  `hawks-execute` creates its client inside the try, so the same stop covers it. Test: worker +1.
+- **Bug fixed: informational exceptions blocked everything.** `stale-sources` is raised with `blocks: false`, but
+  nothing read `blocks`, and every job's `openExceptions` check stopped on it: one lagging sportsdataverse day would
+  have held every Hawks plan and move until Kyle resolved it by hand. `openExceptions` now leaves `blocks: false` out
+  (all callers use it as "what blocks this league"). Test: db +1.
+- SETUP §8: the cookie-missing case, and that the jobs resume only after the exception is resolved on the site (it
+  said "you refresh the cookie and they resume").
+- **Found, not on main, not in any handoff on main: the Yahoo cloud browser + row-level security.** Branch
+  `claude/eager-sagan-ld7z1n` (27 commits, Oct 17-20, ~6,900 lines: `apps/worker/src/lib/yahoo-cloud.ts`, executor
+  rework, review rounds 3-5, the optimizer zero-value tie fix, RLS migration; 565 tests on that branch) was the
+  "merge candidate" Kyle said to ship on Oct 19; no PR was opened. It conflicts with main: main's migration `0002` is
+  the Fantrax enum, the branch has its own `0002` and `0003`, so they must be regenerated as `0003`/`0004`. Its
+  handoff (Session 2v there) also holds the site URL (https://fantasy-autopilot-nine.vercel.app) and the setup history.
+  PR #11 (Oct 17) is superseded by it (its handoff says so). The older `claude/cool-thompson-z6qjar`,
+  `claude/charming-allen-3s7ql3` and `claude/inspiring-allen-2jgplk` are all contained in it.
+- `pnpm check`: 577 pass, 5 skipped.
+- **Next:**
+  1. Kyle: merge this PR, re-run Actions → Deploy jobs; then (a chat with his computer attached) `FANTRAX_COOKIE` into
+     Trigger.dev Production, and resolve the `login-required` exception on the site if a run raised it first.
+  2. Watch the first run with the cookie: `matchupNote` (does `teamId` work), the `fantrax-roster` snapshots, the lock
+     verdict after a tip-off.
+  3. Bring `claude/eager-sagan-ld7z1n` up to date with main as its own PR (migrations renumbered), Kyle's call.
+  4. NFL open items unchanged: Croskey-Merritt's `yahoo_id` 42010 (still blank in the crosswalk), the add / drop page
+     saves, ATMFL writes off before the first save, the later-week rank after Week 7 is graded (Tue Oct 27).
+
+## Session 2z — Thursday Oct 22, 2026 (early morning) — go-live observability
+Branch `claude/trusting-edison-ruqx1p` from `main` (PR #19 merged; PR #20, the matchup periods, still open with CI
+green). Kyle: "keep building". Nothing had moved since Session 2y: the first `hawks-daily` run is at 9 AM PT, the
+cookie and `NBA_SEASON` are still his to enter, PR #20 is his to merge (then re-run Actions → Deploy jobs).
+- **The open questions the first runs must answer** (does Fantrax honour `teamId`? what does a locked row look like?)
+  now answer themselves from our own database, without a page capture on Kyle's PC:
+  - `@fa/connector-fantrax`: `fetchRosterInfo` / `fetchTeamRosterInfo` return the raw response beside the parsed
+    roster; `trimRosterInfo` keeps the table (every row with its `actions`), `displayedSelections`, `miscData`, the
+    heading, and drops the 30-team list, the period lists, the draft picks and the tabs (about 25 KB a read instead
+    of 90); `setLineup({ onRead })` hands over the read before the change and the re-read after it.
+  - Worker: `archiveFantraxRoster` saves each read as a `fantrax-roster` snapshot keyed by the day (`payload.read`:
+    `plan`, `opponent`, `execute-before`, `execute-after`; the execute reads carry the `actionId`). `hawks-daily`
+    archives its plan read and, when it succeeds, the opponent read; `hawks-execute` both of its reads.
+  - `hawksLockCheck` on every plan (`HawksDayPlan.lockCheck`, in the `hawks-plan` snapshot): the players whose ESPN
+    tip-off had passed at plan time and whether Fantrax's row showed them locked; verdict "no started games" / "rows
+    agree" / "rows disagree". `describeLockCheck` adds a line to the alert text, `lockCheckLine` one to the Hawks card
+    and page, only when a started game was seen. On the Oct 21 fixture after the tip-offs the verdict is "rows
+    disagree" (every row still carries the swap control: the capture was made before the games), which is the test.
+  - Tests: connector +2 (raw reads and the trim; `onRead`), worker +2 and two assertions (lock check verdicts and
+    text; the archive per read; the executor's two reads on record). `pnpm check` green.
+- **Next (NBA), in order:** unchanged from Session 2y/2w: (1) Kyle: cookie + `NBA_SEASON=2027` on Trigger.dev, merge
+  PR #20, re-run Deploy jobs (this branch's PR too, once merged: the live worker predates both); (2) watch the first
+  9 AM run: `matchupNote` says whether `teamId` works, the `fantrax-roster` snapshots show the rows; the lock verdict
+  needs a read after a tip-off (a weekend matinee at the 3 PM PT run, or an execute read after 4 PM PT); (3) the rest
+  of Session 2w's list.
+
+## Session 2y — Wednesday Oct 21, 2026 (evening) — SETUP §8 go-live steps; the matchup window from Fantrax's periods
+A cloud session linked to Kyle's PC ("take over my computer and do SETUP.md §8"), then "keep building". Kyle's PC
+checkout (`C:\Users\Stack\fantasy-autopilot`) is still at `9edc233` (PR #10) with uncommitted edits in
+`packages/players` and `packages/rules`; it was not touched (stash or commit before pulling).
+- **SETUP §8 status** (the go-live): step 3 (`Set up database`, run 39715055409, 8:06 PM PT, main after PR #19: migration
+  0002 + the `hawks` row in `recommend`) and **step 4 (`Deploy jobs`, run 39723734730, 9:41 PM PT: the worker with
+  `hawks-daily`, `hawks-execute`, `hawks-grade`; 5 of 10 schedules)** are done. **Steps 1-2 are Kyle's**: `FANTRAX_COOKIE`
+  and `NBA_SEASON=2027` in Trigger.dev's Production env; Claude does not handle the cookie. Until it is set, the 9 AM
+  run stops with a `login-required` exception and a "Fantrax: sign in needed" info push, nothing else.
+- **Matchup window = Fantrax's own period** (`packages/connectors/fantrax/src/periods.ts`, 5 tests on the standings
+  capture): `getStandings` → `displayedLists.periods` lists the 92 head-to-head periods ("2 (Oct 22 - Oct 23)",
+  "5 (Wed Oct 28)"; the year counted from the season's first calendar year, rolled at January). `hawks-daily` reads
+  them (a read already on the allow list) and `hawksMatchup` covers the rest of the period from today: both days on a
+  period's first day, one day on its second or on a one-day Wednesday (`daysPlayed` says how many are not counted;
+  their points live on Fantrax, not here). `window: "fantrax" | "assumed"` on the plan snapshot; the alert text, the
+  Hawks card and page say which, and `pnpm hawks:matchup --standings <capture>` does the same offline. Before this
+  the odds always took today + tomorrow, wrong on every second day and every one-day period.
+- **Next (NBA)**: Kyle's cookie, then watch the first 9 AM run (the `teamId` question and the lock heuristic); the
+  rest unchanged from Session 2w below.
+
+## Session 2y, parallel — Wednesday Oct 21, 2026 (about 8 PM) — go-live started; "take over my computer" recorded
+(An earlier, parallel session than the 2y entry above: its "Deploy jobs waits" was overtaken by the 9:41 PM deploy.)
+Branch `claude/gallant-gauss-55ad88` from `main` (PR #19 merged). Kyle: "should we do the set up?", then "take over
+the computer and start this". Cloud session, no computer or browser tools attached.
+- **Go-live step 3 done**: the "Set up database" workflow ran on `main` (`b5c53b1`, run 5, green): migration `0002`
+  applied, the `hawks` league row exists on platform `fantrax` (checked in Supabase: 3 migrations, `hypeseason:yahoo,
+  hawks:fantrax`).
+- **Steps 1-2 (the cookie) are still Kyle's**: `FANTRAX_COOKIE` into Trigger.dev Production. `NBA_SEASON` is optional
+  (the jobs default to 2027). **Step 4 (the "Deploy jobs" workflow) waits until the cookie is in**, otherwise every
+  Hawks run fails on the missing cookie.
+- **Standing instruction recorded** (CLAUDE.md → Where sessions run; PLAN-SUMMARY.md → Decisions; the build plan doc's
+  Decisions table): Kyle wants sessions to take over his computer and do browser and console tasks for him, never a
+  click list. A cloud session without his computer attached says so in one line and names the task to start in the
+  desktop app. Only a secret's value stays his two keystrokes, so it never enters a chat.
+- **Next**: a desktop-app chat on this repo with Computer use on: "put my Fantrax cookie into Trigger.dev, SETUP.md §8".
+  Then run "Deploy jobs" (Actions → Run workflow on `main`), then the first 9 AM PT run answers the opponent-read and
+  lock-row questions (Session 2w). A later build: a PC command that logs in to Fantrax once and pushes the cookie to
+  Trigger.dev itself (needs a Trigger.dev API key in `.env`), so a refresh is one command.
+
+## Session 2x — Thursday Oct 22, 2026 — after PR #17
+Branch `claude/amazing-maxwell-4x4w59` restarted from `main` (PR #17 merged by Kyle's "merge it"). Kyle: "keep building".
+- **Regular season only**: the live projection folded every box row, including last season's playoff and play-in
+  games (season types 3 and 5, 2,589 rows in 2025-26), while every backtest used regular-season rows only.
+  `regularSeasonOnly` in `@fa/models` now filters at `projectNba`, `nbaPointsSd`, the fitted path's game count and
+  `nbaAppearances`, so production matches what was tested. No preseason rows exist in the files.
+- **Fantrax roster parse** now carries the league's 30 team names, the Hawks' record and rank; the matchup line names
+  the opponent.
+- **Round 4, vacated minutes** (pre-registered, `pnpm backtest:nba:vacated`, `docs/backtest/nba-vacated.json`):
+  rejected. Every β makes the band RMSE worse (train 9.956+ vs 9.905; test 9.830 vs 9.742, bias +1.48) because the
+  3-game minutes mean already holds the redistribution from the game the teammate first missed. Fixture unchanged at
+  v1.3; the `vacated` param exists but is unset. The testable variant left is the first-night absence from ESPN's OUT
+  tag, which needs a season of snapshots.
+- **Archiving for the future studies**: `archiveNbaSnapshots` saves each day's ESPN injury list and depth charts as
+  `nba-injuries` / `nba-depth` snapshots (one per source per day) from `hawks-daily`, so the GTD factor and the depth
+  prior can be fitted next summer whatever upstream retains. `docs/NBA-MODEL.md` opens with a "where it stands" table.
+  The Hawks' record and rank ride the plan snapshot onto the page header.
+- **Next (NBA)**: unchanged from Session 2w below (go-live first).
+
+## Session 2w — Wed Oct 21 (afternoon) to Thu Oct 22, 2026 — NBA daily projection v1 → v1.3, scorecard, team page, ROS, trades, matchups, hardening
+Branch `claude/amazing-maxwell-4x4w59` from `main` (PR #16 merged). Kyle picked "the minutes × rates model" from the
+multiple-choice list of next builds. Cloud only, no browser; the box-score history came from sportsdataverse's
+GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
+- **Pre-registered first** (`docs/NBA-MODEL.md`: sources, samples, candidates V0/M1/M2/M3/A1, metrics, hypotheses
+  N1-N6, promotion rule), then built and run. Train 2023-24 and 2024-25, test 2025-26 once.
+- **Result**: minutes × rate (M2) beats the live v0 baseline and the weighted-points control on error and on the
+  realized points of the lineups it picks (+1.52 per roster-day over v0, +1.13 over M1); context factors add +0.16
+  (M3); the appearance rate for untagged players (A1) is the big one (+7.4 more; Brier 0.143 vs 0.350) with the
+  pre-registered caveat that history cannot separate coach's-decision DNPs from injuries ESPN would have tagged.
+  N1, N2, N4, N5, N6 confirmed; N3 (previous-season shrinkage matters in October) rejected. Numbers in
+  `docs/backtest/nba-v1.json`, the write-up in `docs/NBA-MODEL.md` → Results / Decision.
+- **Shipped**: `packages/models/src/nba/projection.ts` (`projectNba`, `stepState` / `projectFromState` shared with
+  the backtest, `appearanceRate`, team allowed points), `fixtures/models/nba-v1.json` (`nba-daily-v1`),
+  `packages/planner/src/nba/context.ts` (`nbaDayContexts`, `nbaAppearances`), `dailyExpectation({ fit, context,
+  appearances })` (v0 stays when no fit is passed), `apps/worker/src/lib/hawks.ts` (`hawksConfig` loads the fit;
+  `planHawksDay` takes `fit`; the alert text names the model), `pnpm hawks:today [--baseline]`,
+  `packages/backtest/src/nba.ts` + `pnpm backtest:nba [--write-fit]`. Tests: models 8, backtest 2, planner 4, worker +1.
+- Today's dry run with the fit (Oct 21 roster): Achiuwa 22.3, Peterson 20.1 (depth prior), Kuzma 17.7, Jackson 15.8,
+  Poole 14.6, Trent 10.5; Bogdanovic benched at P(plays) 0.41 (HOU's last 3 games), Thybulle 0.66.
+- **Follow-up in the same session** (Kyle: "ok lets keep going"): `leagues/hawks/espn-ids.json` (12 Fantrax ids →
+  ESPN ids, unique matches of Oct 21; Cole Anthony and Cameron Thomas are not in ESPN's file) and `resolveNbaIds`
+  (crosswalk first, names for the rest) in the worker and `hawks:today`; `hawks-daily` now passes the fit (it did not
+  after the first commit) and records a `hawks-plan` snapshot every run; `apps/web/lib/hawks.tsx` shows it as the
+  Hawks card on Home (lineup, moves, model, the day's ledger status).
+- **Hawks scorecard** (Kyle: "keep building"): `hawks-grade` job (6 AM PT; `runHawksGrade`): for each day's latest
+  `hawks-plan` snapshot without a grade, once the box file has rows for every team that played, `gradeHawksDay` scores
+  the recommended six, the lineup Fantrax showed at plan time and the hindsight-best legal lineup on actual points
+  (+ starter MAE / bias, who did not play), saved as a `hawks-grade` snapshot; the Scorecard page lists the days and
+  the running total "from the alerts". Plan snapshots now carry `athleteId`, `positions` and `currentSlot` per
+  player for this. Worker schedules are now 5 of the free plan's 10.
+- **Model round 2** (pre-registered, `docs/NBA-MODEL.md` → Round 2; `pnpm backtest:nba:round2`,
+  `docs/backtest/nba-v1.1.json`): start-aware minutes *hurt* (−0.08 lineup pts), blowout weighting is a wash, the
+  return ramp (first game back × 0.948, then 1.023, 1.052) passes the rule by the narrowest margin (+0.012 ± 0.006)
+  and ships as **`nba-daily-v1.1`**; negligible in size, documented as such. `NbaPlayerGame.margin` added to the
+  box-score rows; `returnRun` in `@fa/models`; the planner passes it in the context.
+- **Hawks team page** (`apps/web/app/hawks/page.tsx`, `lib/hawks-team.ts`, nav link; Kyle: "build the hawks team
+  page"): the latest plan's roster (recommended slot ← plan-time slot, projection and its parts, per-player record over
+  the graded days: games played / projected, average projected vs actual, last 10 actuals), the graded days with the
+  running "from the alerts" total, and the Hawks lineup ledger. All from snapshots and the ledger; no live data on Vercel.
+- **Rest-of-season values** (Kyle: "keep building"): `nbaRestOfSeason` in `packages/planner/src/nba/ros.ts`: the
+  fitted projection (no day context) × the team's remaining regular-season games, P(plays) = appearance rate for
+  untagged players and the documented assumptions for tags (OUT misses the next 5 team games, GTD half of today,
+  OFS 0; `ROS_INJURY_ASSUMPTIONS`, to be replaced when a season of ESPN snapshots exists); plus the next-7-days value
+  (this and the next two-day matchup). In `HawksDayPlan.ros` → the `hawks-plan` snapshot → two columns on the Hawks
+  page; `pnpm hawks:today` prints the table.
+- **NBA trade grader** (`packages/planner/src/nba/trade.ts`, `pnpm hawks:trade --give <ids> --get <ids> --their <their
+  getTeamRosterInfo capture>`): lineup-weighted ROS (top 6 in full, rest × 0.3), both sides' deltas and the next-7-days
+  delta, accept / consider / reject at ±40; heuristic weights in `NBA_TRADE_WEIGHTS`, documented in NBA-MODEL.md. No
+  cap/CBA logic: Kyle checks salary matching himself (docs/CBA-DIGEST.md). Needs a capture of the other team's roster
+  (Fantrax shows any team's roster page; `fantasyTeams` in the response lists all 30 ids).
+- **Operational hardening**: `sourcesAsOf` now reports how far the box scores reach and which completed game days
+  they miss (the plan text gets a STALE SOURCES line; `hawks-daily` raises a non-blocking `stale-sources` exception at
+  2+ missing days). `gradeHawksDays(db, deps)` is the injectable grading pass (`runHawksGrade` wraps it) with an
+  in-memory test: grades yesterday, waits for a team's missing rows, never writes a day twice.
+- `pnpm hawks:crosswalk [--roster <capture>] [--write]` rebuilds `espn-ids.json` after roster changes (`mergeCrosswalk`
+  tested). `pnpm typecheck` now also runs the web app's own `tsc` (the root tsconfig cannot include Next's JSX
+  config), so a missing page file fails the check; `apps/web/tsconfig.tsbuildinfo` is untracked.
+- **Matchup odds** (`matchup.ts`, `pnpm hawks:matchup --their <opponent getTeamRosterInfo capture> [--days 2]`): P(win)
+  of the period from 10k seeded draws, both lineups set on expectation, each player's own spread (`nbaPointsSd`).
+  Needs the opponent's roster capture (`periodOppnentTeamIds` in the Hawks' response names him). Unvalidated: check
+  the p10-p90 coverage against the graded days after a couple of weeks (NBA-MODEL.md → Matchup odds).
+- **Round 3 (pre-registered, `pnpm backtest:nba:layers`, `docs/backtest/nba-layers.json`)**: Study A validated the
+  matchup odds as shipped (Brier 0.178, flat calibration, p10-p90 coverage 79.2% on 4,000 backtested two-day matchups;
+  inflated spreads and a team shock over-cover, so S1 stays). Study B: for P(plays) over the next 20 team games the
+  half-3-game / half-20-game blend beats the live 3-game rate (MSE 0.063 vs 0.079) and ships as **`nba-daily-v1.2`**
+  (`fit.params.rosPlay`, `rosPlayRate`, rest-of-season layer only; tonight's P(plays) stays A1). The "appearance rate
+  held for the season" caveat is resolved by data.
+- **Live matchup odds (Oct 22)**: `fetchTeamRoster(client, teamId)` sends a `teamId` on `getTeamRosterInfo`, which the
+  survey never saw: the result is trusted only when the response names that team (`TeamRosterUnsupportedError`
+  otherwise). `hawks-daily` tries it on the period's opponent and puts P(win) for today + tomorrow in the alert text,
+  the `hawks-plan` snapshot and the Hawks card/page; if Fantrax ignores the parameter the plan carries a
+  `matchupNote` and nothing else changes. **First live run tells us which**; if unsupported, the route is a capture of
+  the opponent's page or `getFantasyTeams` + another read to find. The two-day window is today + tomorrow, not
+  Fantrax's own period boundaries (not read yet).
+- **Round 3 C (Oct 22)**: the first-night-back question answered from history: realized 0.127 vs A1 0.16 (n 5,354), so
+  A1 stays and **no floor ships**; Kyle's call on a returning player is moot for the first night. Open follow-up: the
+  second night back plays at 0.62 vs A1's 0.41 (n 676), a candidate "returned" rule for a future pre-registered round.
+- **Round 3 D (Oct 22)**: the "returned" rule (pre-registered, `pnpm backtest:nba:returned`,
+  `docs/backtest/nba-returned.json`): one / two games into a return from a 5+ game absence, tonight's P(plays) =
+  max(A1, 0.552 / 0.723). Returned-sample Brier 0.252 → 0.228, lineup +0.12 ± 0.01 per roster-day. Ships as
+  **`nba-daily-v1.3`** (`fit.params.returnedPlay`, `tonightPlayRate` in `dailyExpectation`).
+- **Schedule locks (Oct 22)**: `planHawksDay({ now })` locks any player whose ESPN tip-off has passed, whatever
+  Fantrax's row says (the "no actions" heuristic is still unverified); the ledger payload carries each moved player's
+  tip-off and `hawks-execute` fails a row, without posting, once one of them has started. The next plan proposes afresh.
+- **Re-check supersedes (Oct 22)**: the idempotency key includes the payload, so a changed 3 PM lineup is a new row;
+  `supersedeOpenLineups` now cancels the day's older open rows (proposed / awaiting_approval / alerted) with a note, so
+  a stale morning alert cannot be approved after injury news changed the plan. Confirmed rows and other days untouched.
+- **Next (NBA), in order:**
+  1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
+  2. (Closed by round 3 C: an untagged player back from a long absence really does play his first night back about
+     13% of the time; A1's 0.16 stands. The second night back is the open follow-up.)
+  3. Confirm the lock heuristic on a game day; Sleeper `players/nba` from Trigger.dev; ESPN projections once Kyle has
+     a league id; the GTD factor from ESPN snapshots next summer; FODS nothing until the league moves.
+
+## Session 2v, continued — Wednesday Oct 21, 2026 (7:30-8:30 AM) — the pivot to Fantrax; the CBA saved
+Same branch (`claude/nba-fods-connector`, PR #16 open). Kyle (7:30 AM): "you set the lineup daily on fantrax for now",
+then: **Fantrax is live, FODS is not yet; build Fantrax automation; same terms decision as Yahoo.** He also shared the
+CBA from Drive: "save this and learn it inside and out".
+- **The CBA**: the Oct 9 2026 edition (newer than the July copy in his Downloads) is in `leagues/hawks/cba/` (PDF +
+  text) and read end to end in `docs/CBA-DIGEST.md` (salary bands table included; what changed from July listed).
+- **Fantrax survey** (`docs/fantrax-survey.md`), from his signed-in Chrome, read-only except one lineup change *he*
+  made while a page hook recorded it: the JSON API (`/fxpa/req`, `getTeamRosterInfo`, `getLeagueRulesOld`...), the
+  roster table's ids (positions 300-307, statuses 1/2/3/9), his team id `ey8ec4urmo1jpsti`, the lineup period (daily;
+  Oct 21 = 2), and the write: `confirmOrExecuteTeamRosterChanges` preview (`confirm: true`) then execute, `fieldMap`
+  of every player `{ posId, stId }`, `adminMode: false`, `applyToFuturePeriods: true`.
+- **Scoring is no longer a fit**: Fantrax's rules page gives the live values (PTS 1, AST 1, DREB 1, OREB 1.5, STL 1.5,
+  BLK 1.5, 3PTM 0.5, FTM 0.5, FG miss −0.75, FT miss −0.5, TO −1). Lock: 0:01 before each game. Both encoded in the
+  ruleset (platform `fantrax`; still a `draft` until Kyle accepts). Golden: Paul George's opening night = 50.25.
+- **`@fa/connector-fantrax`** (12 tests on the real capture): client with a method allow list, cookie transport,
+  roster reader, `setLineup` with preview/execute/re-read. `pnpm hawks:today` now plans from Fantrax's roster by
+  default. DB platform enum gains `fantrax` (migration `0002`, not yet applied to Supabase).
+- Kyle's answers (7:30 AM, before the pivot, still standing): executor **cloud first**; alerts **9 AM and 3 PM
+  Pacific**; GTD at **half** value.
+- **The cloud jobs (built, 8:30-9 AM):** `apps/worker/src/trigger/hawks-daily.ts` (9 AM / 3 PM PT: live roster via
+  `FANTRAX_COOKIE`, plan, one ledger `set_lineup` row per day keyed `2027-YYYY-MM-DD`, Approve alert; observe mode
+  records only; login bounce → exception + info alert) and `hawks-execute.ts` (every 15 min 9 AM-7 PM PT: runs
+  `submitted` rows through `setLineup`, `confirmed` only from the re-read, expires yesterday's rows, `unverified-write`
+  exception when a post could not be confirmed). `lib/hawks.ts` holds the pure `planHawksDay`. `hawks` is in
+  `leagues/leagues.json` (sport nba, platform fantrax, team `ey8ec4urmo1jpsti`, `set_lineup: recommend`); the seed
+  writes sport/platform from the file; the NFL jobs skip non-NFL leagues. 3 worker tests (plan from fixtures, ledger
+  round trip with a recorded Fantrax, expiry). `docs/SETUP.md` §8 tells Kyle how to copy the cookie.
+- Kyle (9 AM): **ruleset accepted**; go-live (`docs/SETUP.md` §8) later this week; PR #16 merged.
+- **Next (NBA), in order:**
+  1. Kyle: `docs/SETUP.md` §8 — put `FANTRAX_COOKIE` and `NBA_SEASON=2027` into Trigger.dev, re-run `pnpm db:seed`
+     (migration 0002 + the hawks row), deploy the worker, accept the ruleset. Then the first Approve is the first real
+     save. Confirm the lock heuristic on a game day (what a locked row looks like).
+  3. Sleeper `players/nba` from Trigger.dev; ESPN fantasy projections once Kyle has a league id; the minutes × rates
+     model with its backtest.
+  4. FODS: nothing until the league moves.
+
+## Session 2v, continued — Wednesday Oct 21, 2026 (early morning) — NBA: data sources wired, daily-lineup kernel
+Same branch (`claude/nba-fods-connector`, PR #16 still open). Kyle: "ok keep building". Cloud only; no browser reads.
+- **`@fa/ingest` NBA** (`packages/ingest/src/nba`, 9 tests on the real files of Oct 20-21 in `fixtures/ingest/nba`):
+  sportsdataverse schedule (Eastern game day + tip-off instant; `gamesOn`), injuries and depth charts (parquet via
+  hyparquet + zstd; daily snapshots, `latest*`), player box scores (canonical keys `min pts reb oreb dreb ast stl blk
+  tov fgm fga fg3m fg3a ftm fta pf plus_minus`), rosters, team codes (ESPN ids/spellings → canonical), and
+  `matchNbaNames` with an `aliases` hook (`leagues/hawks/name-aliases.json`, empty). All five releases are reachable
+  from the cloud. 12 of 17 Hawks resolve to ESPN ids; Cameron Thomas and Cole Anthony are on no ESPN roster (unsigned)
+  and the G-League unit never will be. FODS's tonight-games `tipoff` was wrong for BOS@DET (00:00Z); the schedule
+  file is the tip-off source, FODS only the "my players" tie-breaker.
+- **`@fa/planner` NBA** (`packages/planner/src/nba`, 5 tests incl. a 200-run brute-force property): `dailyExpectation`
+  (availability baseline v0: game × availability factor {OUT/OFS 0, GTD 0.5, no status 1} × mean of last 15 games
+  scored under the ruleset; while the weights are 0 placeholders, minutes stand in; no history → depth-rank prior
+  {1: 28, 2: 16, 3: 6, else 2} minutes) and `planDailyLineup` (exact search over G2 F2 C1 FLX1, locked starters fixed,
+  locked bench and IR untouched, moves and expected gain). This is a baseline, not a model: the minutes × rates
+  model with its backtest is still owed (CLAUDE.md models rule).
+- **`pnpm hawks:today [--page <lineup html>] [--date]`** (`tools/hawks-today.ts`): the dry run on live sources. Oct 21
+  output: 11 games; bench Topic (no game), halve Grant Williams (GTD hamstring), start Peterson on the depth prior;
+  five moves from the Oct 20 page. Nothing is posted.
+- **Next (NBA), in order:**
+  1. Scoring fit after 2-3 game days (snippet + `pnpm fods:fit-scoring`), then Kyle accepts the ruleset.
+  2. The executor path: a `FodsBrowser` on the PC executor (persistent profile, `login` like Yahoo's) or a cloud
+     browser; the `daily-planner`-style Trigger.dev job for the Hawks (plan at ~noon ET, Approve alert, `setLineup`
+     on tap, confirm from the re-read, ledger rows with `period.date`); a `hawks` entry in `leagues/leagues.json`
+     once the seed handles NBA.
+  3. Sleeper `players/nba` from Trigger.dev (second injury source + ids); ESPN fantasy projections once Kyle has a
+     league id; then the minutes × rates model and its backtest on the box-score history.
+  4. My Team parser (cap sheet, billing flag).
+
+## Session 2v — Tuesday Oct 20, 2026 (afternoon) — NBA: ruleset, FODS connector, data sources
+Branch `claude/nba-fods-connector`. Kyle: "i want to get to work on the nba side". Cloud session with his PC linked;
+reads from his signed-in Chrome were GET-only and nothing was saved on FODS.
+- **Kyle's answers (multiple choice):**
+  - Points per stat: **fit from FODS game logs** (not Fantrax). Opening night is tonight (PHI@NYK, OKC@SAS; Topic
+    plays), so every game log was empty; the fit waits for games. `pnpm fods:fit-scoring` and the Chrome capture
+    snippet are ready (`docs/FODS-CONNECTOR.md` → "Fitting the scoring").
+  - NBA data source: research first, then **sportsdataverse + Sleeper, plus ESPN's fantasy projections** (Kyle accepts
+    the grey Disney-terms position for ESPN; he needs to create a free ESPN fantasy league for its id). NBA.com is
+    confirmed off-limits (terms §9(v) bans fantasy use). Full report: `docs/NBA-DATA-SOURCES.md`.
+  - Page captures: via Claude in Chrome, saved as one file to Downloads (`fods-capture-2026-10-20.json`, Kyle OK'd the
+    download), sanitized into `fixtures/hawks/fods/` (styles stripped, user id blanked, non-lineup scripts emptied).
+  - Order: scoring + ruleset first. Lock timing: **each player's tip-off** until observed (provision `lineup-lock`).
+- **Found on the Lineup page script:** the save body is `{ team_id, date, slots: { [playerUuid]: G|F|C|FLX|BENCH|IR|
+  MINORS } }`, caps G2 F2 C1 FLX1 BENCH9 IR∞ MINORS10, eligibility by position token. The roster is a JSON literal in
+  the same script (`id, name, position, slot, locked, on_il`). **No watched first save is needed.** Also found
+  `GET /nba/home/tonight-games`: the day's games with my players flagged.
+- **Built (all tests green, typecheck clean):**
+  - `leagues/hawks/ruleset.v1.json` (draft): slots, roster limits (bench 9, IR unlimited → 15 as a ceiling), daily
+    cadence, trade deadline Jan 15, playoffs 6+4 per conference, 10 provisions (scoring-weights disputed; lineup-lock,
+    schedule, ir-eligibility ask-commissioner; tiebreakers, G-League, free agency, billing manual-only;
+    commissioner-controls encoded by the write gate). Scoring rules are 0 placeholders. `SourceRef` gained `note`.
+  - `packages/connectors/fods` (`docs/FODS-CONNECTOR.md`): `parseLineupPage`, `importRoster`, `parseTonightGames`,
+    `setLineup` (legal + unlocked only, confirmed from the re-read), `assertAllowedWrite` / `guarded` (only
+    `/nba/lineup/submit`; admin, contract, injury, acquisition, award, calendar forbidden by name). 18 tests on the
+    real page and recorded saves.
+  - `tools/fods-fit-scoring.ts` (`pnpm fods:fit-scoring`): least-squares fit of FP against the log's stats, prints the
+    ruleset block; checked on synthetic rows.
+- **Kyle's PC:** the clone at `C:\Users\Stack\fantasy-autopilot` is at PR #10 and cannot fetch from the PC's shell (no
+  git credentials there); its 42 "modified" files are CRLF churn, not edits. He should `git pull` from a terminal
+  (GitHub Desktop or a signed-in shell) before the next PC session. `cba-tmp.pdf` was copied into that folder to
+  stage it and should be deleted (gitignored? no — do not commit it).
+- **Next (NBA):**
+  1. After 2-3 game days: run the capture snippet + `pnpm fods:fit-scoring`, put the weights in the ruleset, record the
+     fit as a source, set `scoring-weights` to encoded; Kyle accepts the ruleset (`status: accepted`).
+  2. Watch the `locked` flags on a game day to settle `lineup-lock`.
+  3. `@fa/ingest` NBA sources (sportsdataverse CSV/parquet from GitHub releases — reachable from the cloud; Sleeper
+     `players/nba` from Trigger.dev; ESPN fantasy once Kyle has a league id) and a name crosswalk FODS → ESPN/Sleeper.
+  4. Daily Hawks planner + Approve alert + executor path for `setLineup` (PC executor needs a FODS profile: `login`
+     for FODS like Yahoo's). Add a `hawks` entry to `leagues/leagues.json` when the seed tool handles NBA.
+  5. My Team parser (cap sheet, billing flag "NEED BILLING: YES" on Oct 20).
+
+## Session 2u, continued — Tuesday Oct 20, 2026 (midday) — NBA side started: the FODS survey
+- Kyle (Oct 20): "start the NBA side". The FODS survey (session 1, step 3) was done read-only from his signed-in Chrome
+  and is in **`docs/fods-survey.md`**. League rules come from `Dynasty Association CBA.pdf` (his Downloads), cited by
+  page.
+- **Kyle's answers (multiple choice):**
+  - FODS was built by someone else, and Kyle is not the commissioner. The Hawks connect through the website as him.
+  - **The league scores head-to-head points, not categories.** CLAUDE.md, PLAN-SUMMARY and DASHBOARD are corrected.
+  - The first NBA job is **daily lineups** behind Approve.
+  - **Commissioner-only controls are never used.** His account's player pages show contract, injury, acquisition and
+    award forms, and the site links `/admin/nba`; none were opened.
+- Found:
+  - Lineups are daily (2 G, 2 F, C, FLEX, plus bench, IR, minors), saved by `POST /nba/lineup/submit` with JSON
+    `{ team_id, date, slots }` and no CSRF token. The `slots` shape is still unknown.
+  - Matchups are two days long, toward an 82-game season.
+  - On Oct 20 there's no schedule yet (the commissioner generates it) and the calendar is empty.
+  - The Waiver Wire module isn't deployed ("Slice 4"). Free agency runs through agents.
+  - Hawks team uuid `11111111-1111-1111-1111-aaaaaaaa0011`. Player pages carry `NBA-<id>`.
+- **Open:**
+  - The points per stat. The CBA defers to the league's old Fantrax glossary, which needs a sign-in; alternatively,
+    fit them from FODS game logs once games exist.
+  - The NBA data source (who plays, injuries, minutes, projections).
+  - Lock timing.
+- **Flaky property test (pre-existing, not fixed):** CI on this PR failed once in `packages/decisions/test/
+  lineupValue.test.ts` (fast-check seed `1973514670`). The counterexample is a 10-player roster, every value `0`,
+  exactly filling the 10 HypeSeason starter slots. `canFillAll` says fillable; `optimizeLineup` reports
+  `empty-starter-slot`, apparently leaving a zero-value player out. It can't change a real lineup's points, but the
+  oracle and the optimizer should agree (or the test should exclude all-zero rosters). A rerun passed.
+- Next: `docs/fods-survey.md` → "Next" (scoring, ruleset draft, data source, read connector, watched first save,
+  daily planner).
+
+---
+
+## Session 2u — Monday Oct 19, 2026 (evening) — the PC executor set up on Kyle's Windows PC
+- A cloud session linked to Kyle's PC, from main `9edc233` (PR #10 merged). Kyle asked for SETUP §7 steps 1-3 (tools,
+  clone and install, `.env`, Chromium, `login`) and to stop there.
+- Computer use can only view and click terminals, so Kyle pasted one PowerShell block that ran the steps in order and
+  stopped on the first failure. What it showed:
+  - Node v24.14.0 and Git 2.53.0 were already installed. pnpm was not: `corepack enable` failed with EPERM on
+    `C:\Program Files\nodejs` (no admin), so the shims went to `%APPDATA%\npm` (`corepack enable --install-directory`).
+  - Repo cloned to `C:\Users\Stack\fantasy-autopilot`; `pnpm install` used the pinned pnpm 10.28.0 (400 packages). Its
+    one warning, an ignored build script for `@depot/cli` (the Trigger.dev CLI's), does not affect the executor.
+  - `.env` created from `.env.example` and opened in Notepad. **`DATABASE_URL` is not filled in yet**: Kyle pastes it.
+  - `pnpm exec playwright install chromium` from the root fails (`Command "playwright" not found`); the
+    `--filter @fa/pc-executor` form worked (Chrome for Testing 156.0.8078.4, chromium v1248). SETUP §7.1 now says so,
+    with the non-admin corepack line.
+  - `login`: Kyle signed in; the executor printed "Signed in: the profile now holds your Yahoo session." The session is in
+    `.yahoo-profile/` in the repo root on his PC.
+- Monday evening stopped there. `pnpm -v` works in a fresh PowerShell window (10.28.0), so `%APPDATA%\npm` is on the PATH.
+
+### Continued Tuesday Oct 20 (morning): the missing database password, the first import, grading re-run
+- **The `DATABASE_URL` Kyle copied from Trigger.dev has no password** (`postgres.<ref>:@aws-0-...`). Trigger.dev's Prod
+  value is the same, so `grade-week` at 6:00 AM failed: `password authentication failed for user "postgres"`. The
+  4:00 AM `daily-planner` completed and booked the 6:00 PM waiver `plan-and-alert`. The GitHub secret must be right
+  (the "Set up database" run on Oct 19 succeeded), but it cannot be read back.
+- **Fix without editing the URL:** postgres.js 3.4.7 falls back to `env.PGPASSWORD` when the URL's password is empty
+  (`pass: o.pass || o.password || url.password || env.PGPASSWORD`, `src/index.js:470`), and `@fa/db` passes only the URL.
+  - PC: `.env` now has `PGPASSWORD=` (Kyle typed the value himself); the URL line is unchanged.
+  - Trigger.dev Prod: Kyle added `PGPASSWORD` (Oct 20, 9:13 AM).
+- **`grade-week` then ran out of memory.** The 9:14 AM replay got past the database, then was killed after 5 minutes
+  with `TASK_PROCESS_OOM_KILLED` on the default small-1x (0.5 GB). A replay on small-2x (1 GB) at 10:11 AM completed
+  in 58 s: `graded: []` (no Week 6 plan was ever recorded), a `2026-w07` trade-ideas snapshot (1 idea), 0 breakouts.
+  Kyle (Oct 20) chose to make the bigger machine permanent: `apps/worker/trigger.config.ts` now sets
+  `machine: "small-2x"` for every task. That is about $0.02 a 5-minute run, inside the free plan's $5 monthly credit.
+  **It needs a merge and a "Deploy jobs" run before the 6:00 PM waiver `plan-and-alert`**, or that run may hit the
+  same limit.
+  - **Vercel is unchecked.** If its `DATABASE_URL` also lacks the password, the site's pages fail; add `PGPASSWORD`
+    there and redeploy.
+- **First import:** `read --week 7` at 9:04 AM: "imported 12 rosters", 0 manual overrides, 0 pending offers, without
+  `--market-psv`. One problem: team 1's bench RB "J. Croskey-Merritt" (Yahoo 42010) is unmatched. The crosswalk row
+  `00-0040242 Jacory Croskey-Merritt` has no `yahoo_id`, and the exact-name fallback misses the abbreviated first name.
+  Fix: fill `yahoo_id` 42010 (crosswalk build or a small override).
+- **Rotate the database password:** Kyle pasted it in the chat. In Supabase, reset it, then update the GitHub secret
+  `DATABASE_URL`, Vercel, Trigger.dev `PGPASSWORD` and the PC's `.env` `PGPASSWORD`.
+- **Deployed:** PR #12 merged (`0a64146`, Kyle: "push all to main"); "Deploy jobs" on it succeeded at 10:31 AM.
+- **Pickups by hand tonight** (Kyle, Oct 20): the transaction pages were never checked on real markup, so PR #13
+  (`a383932`) set `add`, `drop`, `add_drop` and `waiver_claim` to `observe` (RUNBOOK-WEEK7 step 5 fallback).
+  "Set up database" re-seeded it at about 11:50 AM (succeeded; its log could not be read from the cloud). Tonight's
+  pickups arrive as "(by hand)" alerts. `set_lineup` stays on `recommend`.
+- **Transaction page captures, 1 of 3 done.** Saving from a script in Chrome produced no file, so Kyle pressed Ctrl+S
+  himself.
+  - `players-w06.html`: the available RBs for Week 7, saved as `--week 6` so `real-page.test.ts` finds it. It reads
+    cleanly: 25 rows, FA and W (with the waiver date), and every add link is `/f1/751011/addplayer?apid=<id>`. That
+    link has **no team segment**, unlike `addPlayerUrl`'s fallback `/f1/<league>/<team>/addplayer`, so the row's own
+    link must keep winning. Projections read as empty.
+  - **Fixed:** `parsePlayersPage` set `loginRequired: true` on this signed-in page. The page has no `statTable`, so the
+    team-page test fell through to its login.yahoo.com links. It now uses the strict test (the username/password
+    form). The executor was never affected: `addDrop` already checks `isSignInPage`.
+  - Still to capture: the add page (open in Kyle's Chrome on `addplayer?apid=33538`, a POST form with `stage`,
+    `crumb`, `stat1`, `stat2`, `apid` and 14 `dpid` checkboxes) and the drop page (`/f1/751011/6/dropplayer`, the
+    same fields without `apid`). Both were seen read-only; nothing was submitted. Save each with Ctrl+S, then
+    `pnpm yahoo:sanitize <file> --kind add|drop --week 6`. When all three pass, set the four types back to `recommend`
+    and re-seed.
+- Next:
+  - Watch the 6:00 PM PT waiver `plan-and-alert` (the first Week 7 plan). Its pickups come as "(by hand)" alerts.
+  - `pnpm --filter @fa/pc-executor start run --loop 300` on the PC for approved lineup moves. ATMFL's Yahoo writes
+    should be off first (RUNBOOK-WEEK7 "Before the first save").
+  - **NBA side started (Kyle, Oct 20):** the FODS survey (session 1, step 3) and a Hawks ruleset draft from
+    `Dynasty Association CBA.pdf` (in Kyle's Downloads).
+  - The rest is unchanged from 2t.
+
+---
+
+*(The entries from here down to Session 2t, Oct 17-19, are the `claude/eager-sagan-ld7z1n` line: the Yahoo cloud
+browser and row-level security. That branch was merged with main on Oct 22 in Session 3c; main's own entries for
+the same days are above.)*
+
 ## Session 2v — Monday Oct 19, 2026 — merge candidate: cloud browser + row-level security
 - A cloud session on branch `claude/eager-sagan-ld7z1n`. Kyle opened with 2u's summary and hasn't checked Sunday's
   save yet.

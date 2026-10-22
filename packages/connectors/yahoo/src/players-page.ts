@@ -9,7 +9,7 @@
  * Anything it cannot read lands in `skipped`.
  */
 import { HTMLElement, parse } from "node-html-parser";
-import { isLoginPage, spacedText, text } from "./team-page";
+import { spacedText, text } from "./team-page";
 
 export type Availability = "FA" | "W" | "owned" | "unknown";
 
@@ -64,7 +64,10 @@ function num(raw: string): number | undefined {
 
 export function parsePlayersPage(html: string): PlayersPage {
   const root = parse(html);
-  const page: PlayersPage = { rows: [], skipped: [], loginRequired: isLoginPage(html) };
+  // The strict sign-in test (the username/password form), as `isSignInPage` in browser.ts: the real players list
+  // (captured Oct 20, 2026) has no statTable and carries login.yahoo.com links in its top bar, so the team-page test
+  // read it as a sign-in.
+  const page: PlayersPage = { rows: [], skipped: [], loginRequired: /name="(username|passwd)"/i.test(html) };
   let tables = root.querySelectorAll("table[id^=statTable]");
   if (!tables.length) tables = root.querySelectorAll("table").filter((t) => !!t.querySelector('a[href*="/nfl/players/"], a[href*="/nfl/teams/"]'));
   for (const table of tables) {

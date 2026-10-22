@@ -31,7 +31,7 @@ export default async function System() {
       {leases.length === 0 ? <p>No executor has worked on Yahoo yet.</p> : <ul>{leases.map((l) => <li key={l.leagueId}>{l.leagueId}: {describeLease(l, now)}</li>)}</ul>}
       <h2>Cloud browser</h2>
       {!cloud || !check ? (
-        <p>Not set up: no Yahoo session exported yet (SETUP §8).</p>
+        <p>Not set up: no Yahoo session exported yet (SETUP §9).</p>
       ) : (
         <ul>
           <li>Last check: {check.label} ({when(cloud.lastCheckedAt)})</li>

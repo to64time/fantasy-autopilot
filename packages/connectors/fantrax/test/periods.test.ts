@@ -1,0 +1,46 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { FantraxClient, PeriodParseError, RecordedTransport, fetchMatchupPeriods, matchupPeriodFor, parseMatchupPeriods } from "../src";
+
+const captured = JSON.parse(readFileSync(new URL("../../../../fixtures/hawks/fantrax/standings-2026-10-21.json", import.meta.url), "utf8"));
+const data = captured.responses[0].data;
+
+describe("matchup periods from getStandings", () => {
+  const periods = parseMatchupPeriods(data, 2026);
+  it("reads every period of Kyle's capture, two-day and one-day alike, with the year rolled over at January", () => {
+    expect(periods).toHaveLength(92);
+    expect(periods[0]).toMatchObject({ period: 1, start: "2026-10-20", end: "2026-10-21", dates: ["2026-10-20", "2026-10-21"] });
+    expect(periods[1]).toMatchObject({ period: 2, start: "2026-10-22", end: "2026-10-23" });
+    expect(periods[4]).toMatchObject({ period: 5, start: "2026-10-28", end: "2026-10-28", dates: ["2026-10-28"], label: "5 (Wed Oct 28)" });
+    const march = periods.find((p) => p.label === "70 (Wed Mar 3)");
+    expect(march).toMatchObject({ start: "2027-03-03", end: "2027-03-03" });
+    expect(periods.at(-1)).toMatchObject({ period: 92, start: "2027-04-10", end: "2027-04-11" });
+    // Contiguous, in order, no overlaps: every period starts the day after the previous one ends.
+    for (let i = 1; i < periods.length; i++) expect(periods[i]!.start > periods[i - 1]!.end).toBe(true);
+  });
+  it("finds the period a day falls in, on either day of it", () => {
+    expect(matchupPeriodFor(periods, "2026-10-22")?.period).toBe(2);
+    expect(matchupPeriodFor(periods, "2026-10-23")?.period).toBe(2);
+    expect(matchupPeriodFor(periods, "2026-10-28")?.period).toBe(5);
+    expect(matchupPeriodFor(periods, "2026-10-19")).toBeUndefined();
+    expect(matchupPeriodFor(periods, "2027-04-12")).toBeUndefined();
+  });
+  it("crosses the new year once: Dec 31 and Jan 1 sit in consecutive periods of different years", () => {
+    const dec = periods.filter((p) => p.start.startsWith("2026-12"));
+    const jan = periods.filter((p) => p.start.startsWith("2027-01"));
+    expect(dec.length).toBeGreaterThan(0);
+    expect(jan.length).toBeGreaterThan(0);
+    expect(periods.every((p) => p.start.startsWith("2026-") || p.start.startsWith("2027-"))).toBe(true);
+  });
+  it("refuses a response without periods or with a label it cannot read", () => {
+    expect(() => parseMatchupPeriods({ displayedLists: {} }, 2026)).toThrow(PeriodParseError);
+    expect(() => parseMatchupPeriods({ displayedLists: { periods: [{ object1: 1, object2: "1 (sometime)" }] } }, 2026)).toThrow(PeriodParseError);
+  });
+  it("fetches them through getStandings, a read on the allow list", async () => {
+    const transport = new RecordedTransport({ getStandings: data });
+    const client = new FantraxClient(transport, "42tulb4qmo1jpsta");
+    const got = await fetchMatchupPeriods(client, 2026);
+    expect(got).toHaveLength(92);
+    expect(client.calls).toEqual([{ method: "getStandings", write: false }]);
+  });
+});

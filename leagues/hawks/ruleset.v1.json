@@ -1,0 +1,477 @@
+{
+  "schema": "fantasy-autopilot/ruleset@1",
+  "leagueId": "hawks",
+  "version": 1,
+  "status": "accepted",
+  "sport": "nba",
+  "platform": "fantrax",
+  "effective": {
+    "season": 2027,
+    "fromDate": "2026-10-20"
+  },
+  "sources": [
+    {
+      "id": "cba-2026-27",
+      "title": "The Dynasty Association CBA, 2026-27 edition dated Oct 9 2026 (Kyle's Google Drive copy)",
+      "kind": "cba",
+      "capturedAt": "2026-10-21",
+      "note": "leagues/hawks/cba/Dynasty-Association-CBA-2026-27-2026-10-09.pdf (+ .txt). Locators are the page labels printed on the document (\"Pg. N\"). Digest: docs/CBA-DIGEST.md. Supersedes the July 1 2026 copy read on Oct 20."
+    },
+    {
+      "id": "fantrax-rules",
+      "title": "Fantrax League Rules Summary for The Dynasty Association (league 42tulb4qmo1jpsta), read Oct 21 2026",
+      "kind": "platform-settings",
+      "url": "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/rules",
+      "capturedAt": "2026-10-21",
+      "note": "fixtures/hawks/fantrax/rules-2026-10-21.html (the getLeagueRulesOld content). Scoring table, roster limits, lineup lock, the 92 custom periods."
+    },
+    {
+      "id": "fantrax-roster",
+      "title": "Kyle's Fantrax team roster (Atlanta Hawks, team ey8ec4urmo1jpsti), API capture of Oct 21 2026",
+      "kind": "platform-settings",
+      "url": "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster",
+      "capturedAt": "2026-10-21",
+      "note": "fixtures/hawks/fantrax/team-roster-2026-10-21.json: position ids 300 PG, 301 SG, 302 G, 303 SF, 304 PF, 305 C, 306 F, 307 Flex; status ids 1 Active, 2 Reserve, 3 Injured Reserve, 9 Minors; statusTotals Active 6, Reserve 9, IR unlimited, Minors 10. packages/connectors/fantrax reads it."
+    },
+    {
+      "id": "fods-lineup-page",
+      "title": "FODS Lineup page for the Hawks, Tue Oct 20 2026 (FODS is the league's new site, not yet live; Fantrax scores the league)",
+      "kind": "platform-settings",
+      "url": "https://frontofficedynastysports.com/nba/lineup",
+      "capturedAt": "2026-10-20",
+      "note": "fixtures/hawks/fods/lineup-2026-10-20.html; packages/connectors/fods. Kept for when the league moves; its slots agree with Fantrax's."
+    },
+    {
+      "id": "kyle-2026-10-20",
+      "title": "Kyle's answers during the NBA kickoff session (Oct 20) and the Fantrax pivot (Oct 21)",
+      "kind": "user-statement",
+      "capturedAt": "2026-10-21",
+      "note": "Oct 21 2026, 9 AM: Kyle accepted this ruleset (status accepted). Provisions still ask-commissioner / manual-only stay flagged."
+    }
+  ],
+  "scoring": {
+    "kind": "points",
+    "decimals": 2,
+    "rules": [
+      {
+        "id": "pts",
+        "stat": "pts",
+        "points": 1,
+        "appliesTo": [
+          "PG",
+          "SG",
+          "G",
+          "SF",
+          "PF",
+          "F",
+          "C"
+        ],
+        "source": {
+          "source": "fantrax-rules",
+          "locator": "Scoring: Points (PTS) 1",
+          "note": "The CBA (Pg. 4) defers to Fantrax's H2H points; these are the league's live values on Fantrax's rules page. Personal fouls, FG%, FT%, 3PT% and MIN are tracked at 0 and are not listed. fg_miss = fga - fgm, ft_miss = fta - ftm in @fa/ingest's NBA box scores."
+        }
+      },
+      {
+        "id": "ast",
+        "stat": "ast",
+        "points": 1,
+        "appliesTo": [
+          "PG",
+          "SG",
+          "G",
+          "SF",
+          "PF",
+          "F",
+          "C"
+        ],
+        "source": {
+          "source": "fantrax-rules",
+          "locator": "Scoring: Assists (AST) 1"
+        }
+      },
+      {
+        "id": "dreb",
+        "stat": "dreb",
+        "points": 1,
+        "appliesTo": [
+          "PG",
+          "SG",
+          "G",
+          "SF",
+          "PF",
+          "F",
+          "C"
+        ],
+        "source": {
+          "source": "fantrax-rules",
+          "locator": "Scoring: Defensive Rebounds (DREB) 1"
+        }
+      },
+      {
+        "id": "oreb",
+        "stat": "oreb",
+        "points": 1.5,
+        "appliesTo": [
+          "PG",
+          "SG",
+          "G",
+          "SF",
+          "PF",
+          "F",
+          "C"
+        ],
+        "source": {
+          "source": "fantrax-rules",
+          "locator": "Scoring: Offensive Rebounds (OREB) 1.5"
+        }
+      },
+      {
+        "id": "stl",
+        "stat": "stl",
+        "points": 1.5,
+        "appliesTo": [
+          "PG",
+          "SG",
+          "G",
+          "SF",
+          "PF",
+          "F",
+          "C"
+        ],
+        "source": {
+          "source": "fantrax-rules",
+          "locator": "Scoring: Steals (ST) 1.5"
+        }
+      },
+      {
+        "id": "blk",
+        "stat": "blk",
+        "points": 1.5,
+        "appliesTo": [
+          "PG",
+          "SG",
+          "G",
+          "SF",
+          "PF",
+          "F",
+          "C"
+        ],
+        "source": {
+          "source": "fantrax-rules",
+          "locator": "Scoring: Blocks (BLK) 1.5"
+        }
+      },
+      {
+        "id": "fg3m",
+        "stat": "fg3m",
+        "points": 0.5,
+        "appliesTo": [
+          "PG",
+          "SG",
+          "G",
+          "SF",
+          "PF",
+          "F",
+          "C"
+        ],
+        "source": {
+          "source": "fantrax-rules",
+          "locator": "Scoring: Three Pointers Made (3PTM) 0.5"
+        }
+      },
+      {
+        "id": "ftm",
+        "stat": "ftm",
+        "points": 0.5,
+        "appliesTo": [
+          "PG",
+          "SG",
+          "G",
+          "SF",
+          "PF",
+          "F",
+          "C"
+        ],
+        "source": {
+          "source": "fantrax-rules",
+          "locator": "Scoring: Free Throws Made (FTM) 0.5"
+        }
+      },
+      {
+        "id": "fg-miss",
+        "stat": "fg_miss",
+        "points": -0.75,
+        "appliesTo": [
+          "PG",
+          "SG",
+          "G",
+          "SF",
+          "PF",
+          "F",
+          "C"
+        ],
+        "source": {
+          "source": "fantrax-rules",
+          "locator": "Scoring: Field Goals Missed (FG-) -0.75"
+        }
+      },
+      {
+        "id": "ft-miss",
+        "stat": "ft_miss",
+        "points": -0.5,
+        "appliesTo": [
+          "PG",
+          "SG",
+          "G",
+          "SF",
+          "PF",
+          "F",
+          "C"
+        ],
+        "source": {
+          "source": "fantrax-rules",
+          "locator": "Scoring: Free Throws Missed (FT-) -0.5"
+        }
+      },
+      {
+        "id": "tov",
+        "stat": "tov",
+        "points": -1,
+        "appliesTo": [
+          "PG",
+          "SG",
+          "G",
+          "SF",
+          "PF",
+          "F",
+          "C"
+        ],
+        "source": {
+          "source": "fantrax-rules",
+          "locator": "Scoring: Turnovers (TO) -1"
+        }
+      }
+    ],
+    "brackets": [],
+    "bonuses": []
+  },
+  "roster": {
+    "starters": [
+      {
+        "slot": "G",
+        "count": 2,
+        "eligible": [
+          "PG",
+          "SG",
+          "G"
+        ]
+      },
+      {
+        "slot": "F",
+        "count": 2,
+        "eligible": [
+          "SF",
+          "PF",
+          "F"
+        ]
+      },
+      {
+        "slot": "C",
+        "count": 1,
+        "eligible": [
+          "C"
+        ]
+      },
+      {
+        "slot": "FLX",
+        "count": 1,
+        "eligible": [
+          "PG",
+          "SG",
+          "G",
+          "SF",
+          "PF",
+          "F",
+          "C"
+        ]
+      }
+    ],
+    "bench": 9,
+    "ir": {
+      "count": 15,
+      "eligibleStatuses": [
+        "IL"
+      ]
+    },
+    "source": {
+      "source": "cba-2026-27",
+      "locator": "Pg. 2 Rosters; Pg. 4 Starting Lineups",
+      "quote": "Maximum: 15 players (includes two-ways) Minimum: 10 players Injured Reserve: Unlimited (does not count towards roster constraints) ... G (2) F (2) C (1) FLEX (1) Total: 6",
+      "note": "Fantrax's rules page agrees: Max Active 6, Max Reserve 9, IR unlimited, Minors 10; G 0-2, F 0-2, C 0-1, Flx 0-1 (fantrax-rules). IR is unlimited; the schema needs a number, so 15 is a ceiling nobody reaches, not a rule. Eligibility tokens follow Fantrax's position strings (\"G,F\", \"F,C\"; fantrax-roster eligiblePosIds). The G-League unit (Minors, status 9) is outside this lineup: an up/down move needs commissioner approval on WordPress (Pg. 3) and is never made by the system (provision g-league-roster)."
+    }
+  },
+  "lineup": {
+    "cadence": "daily",
+    "lock": "player-game-start",
+    "source": {
+      "source": "fantrax-rules",
+      "locator": "Lineups",
+      "quote": "Lineup Change System: Managers enter lineup changes. Lineup changes are executed: According to custom periods (see above). Lineups will become locked 0:01 (hours:minutes) before scheduled start-time of game",
+      "note": "Lineup periods on Fantrax are daily (Oct 21 2026 = period 2); scoring periods are the 92 custom periods (two-day matchups, one-day on heavy days), Oct 20 2026 - Apr 11 2027. A change made in a period applies to future periods (applyToFuturePeriods) unless changed again."
+    }
+  },
+  "waivers": {
+    "type": "none",
+    "source": {
+      "source": "cba-2026-27",
+      "locator": "Pg. 3 G-League free agency; Pg. 8-10 free agency, waivers, retirements",
+      "note": "There is no fantasy-style waiver wire for pickups: NBA-style free agency through two agencies (UFA/RFA, qualifying offers, 48-hour match), G-League free agency by $1k bids over 24 hours on WordPress, NBA-style waivers for releases (immediate free agency; apron-1+ teams cannot sign in-season waived players). Every signing is a cap move posted on WordPress and executed on Fantrax by Kyle (provision free-agency)."
+    }
+  },
+  "trades": {
+    "deadline": "2027-01-15",
+    "review": "commissioner",
+    "source": {
+      "source": "cba-2026-27",
+      "locator": "Pg. 10 Trade Deadline; Pg. 5-7 Trades",
+      "quote": "The trade deadline occurs on January 15th of every season.",
+      "note": "Salary matching 125% + $100k (110% within apron #1; equal-or-less and no aggregation within apron #2), Stepien rule, Deni Avdija rule, sign-and-trade apron limits, G-League cash as considerations, no trading offseason signings before Nov 15, 48-hour reversal of lopsided or illegal trades. Trades are posted on WordPress and executed on Fantrax; the commissioner's office has the final say (Pg. 1). Every trade send is Kyle's own decision (CLAUDE.md)."
+    }
+  },
+  "playoffs": {
+    "teams": 20,
+    "weeks": [],
+    "source": {
+      "source": "cba-2026-27",
+      "locator": "Pg. 4 Playoffs",
+      "quote": "Each conference will have six automatic qualifiers seeded 1-6. Teams seeded 7-10 will have a two-day play in game.",
+      "note": "6 seeds plus a 7-10 play-in per conference = 20 teams in the postseason picture; 7-game series as 3 two-day matchups and 1 single day. `weeks` stays empty: Fantrax's 92 regular-season periods run to Apr 11 2027 and the playoff periods are not on the rules page yet (provision schedule)."
+    }
+  },
+  "provisions": [
+    {
+      "id": "scoring-weights",
+      "summary": "The points per stat are Fantrax's live values for this league (rules page, Oct 21 2026), encoded above; the CBA (Pg. 4) defers to Fantrax. The fit from game logs (pnpm fods:fit-scoring) is a check, not the source.",
+      "status": "encoded",
+      "encodedBy": [
+        "scoring.rules"
+      ],
+      "source": {
+        "source": "fantrax-rules",
+        "locator": "Scoring"
+      }
+    },
+    {
+      "id": "lineup-lock",
+      "summary": "Lineups lock 0:01 before each game's scheduled start (Fantrax rules page); encoded as lock: player-game-start. Kyle's Oct 20 assumption confirmed Oct 21.",
+      "status": "encoded",
+      "encodedBy": [
+        "lineup.lock"
+      ],
+      "source": {
+        "source": "fantrax-rules",
+        "locator": "Lineups"
+      }
+    },
+    {
+      "id": "matchup-tiebreakers",
+      "summary": "Matchup ties: bench fantasy points, then actual NBA points scored, then actual NBA assists, then a coin flip. Bench points matter, so a full bench of players with games has value on a tied day.",
+      "status": "manual-only",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 4, Matchup Tiebreakers",
+        "quote": "1. Bench Fantasy Points 2. NBA Game Points Scored 3. NBA Game Assists Recorded 4. Coin Flip"
+      }
+    },
+    {
+      "id": "schedule",
+      "summary": "82 matchups per the CBA; Fantrax's calendar has 92 scoring periods from Oct 20 2026 to Apr 11 2027 (two-day, with one-day periods on heavy days), read from the rules page. Playoff periods are not published yet; the head-to-head schedule is on Fantrax's Matchups page (not parsed).",
+      "status": "manual-only",
+      "source": {
+        "source": "fantrax-rules",
+        "locator": "Schedule: Custom Periods Used (92 rows)"
+      }
+    },
+    {
+      "id": "seeding-tiebreakers",
+      "summary": "Playoff seeding ties: division winner, head-to-head, fantasy points scored, coin flip. Encoded nowhere yet (no standings model for the NBA side).",
+      "status": "manual-only",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 4, Playoffs, Tiebreakers"
+      }
+    },
+    {
+      "id": "g-league-roster",
+      "summary": "G-League unit (Minors, Fantrax status 9): at most 10 players, at most 3 on two-way contracts; two-ways declared by Jan 1; only two-ways and league-drafted players under two full NBA years may move between the G-League and the main roster in season, and each up/down move needs commissioner approval on WordPress (new in 2026-27). The connector reads Minors; the system never moves anyone in or out.",
+      "status": "manual-only",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 2 Rosters; Pg. 3 G-League Rosters",
+        "quote": "The up/down process requires approval from commissioners on WordPress."
+      }
+    },
+    {
+      "id": "ir-eligibility",
+      "summary": "IR is unlimited and does not count against the 15. Which injury designations qualify a player for IR is not written; FODS exposes an `on_il` flag per player and a SET INJURY form that looks commissioner-only and is never used. Until the rule is known, the system never moves a player onto or off IR on its own.",
+      "status": "ask-commissioner",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 2 Rosters",
+        "quote": "Injured Reserve: Unlimited (does not count towards roster constraints)"
+      }
+    },
+    {
+      "id": "free-agency",
+      "summary": "Signings go through NBA-style agents (UFA/RFA, qualifying offers, 48-hour match windows), cap exceptions (MLE, BAE, minimum), aprons and bird rights (Pg. 5-9); G-League free agency by $1k bids (Pg. 3). Every signing, release, renouncement or extension is an irreversible cap move and always needs Kyle's approval (CLAUDE.md).",
+      "status": "manual-only",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 3, Pg. 5-9"
+      }
+    },
+    {
+      "id": "billing",
+      "summary": "An unpaid roster scores no points (Pg. 4). FODS's My Team showed \"NEED BILLING: YES\" for 2026-27 on Oct 20; the planner should flag it until Kyle says it is paid.",
+      "status": "manual-only",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 3 Billing",
+        "quote": "if left unpaid, your roster will not accrue points"
+      }
+    },
+    {
+      "id": "commissioner-controls",
+      "summary": "Kyle is not the commissioner (Memphis is; Brooklyn, Minnesota, Washington assist). On Fantrax the connector may call only the read methods and confirmOrExecuteTeamRosterChanges (the lineup save); adminMode is always false. On FODS the write gate allows only the lineup submit path.",
+      "status": "encoded",
+      "encodedBy": [
+        "@fa/connector-fantrax ALLOWED_METHODS",
+        "@fa/connector-fods assertAllowedWrite"
+      ],
+      "source": {
+        "source": "kyle-2026-10-20",
+        "locator": "commissioner controls",
+        "quote": "Commissioner-only controls are never used."
+      }
+    },
+    {
+      "id": "trade-restrictions",
+      "summary": "Trades: 125% + $100k matching (110% within apron #1; equal-or-less, no aggregation within apron #2), Stepien rule, Deni Avdija rule, sign-and-trade apron limits, offseason signings untradeable before Nov 15, deadline Jan 15, 48-hour reversal. The system may grade an offer against these; it never sends or accepts one.",
+      "status": "manual-only",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 5-7, Pg. 10"
+      }
+    },
+    {
+      "id": "salary-bands",
+      "summary": "2026-27 bands: floor 148.465M, soft cap 164.961M, tiers at 174.961M / 184.961M, luxury tax 200.428M, apron #1 209.015M, apron #2 221.686M; tax of $0.28 / 1.10 / 1.93 / 3.30 / 4.40 / 5.50 per $1M by tier (Pg. 1 table). Needed only for cap-move grading, which is a later slice.",
+      "status": "manual-only",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 1 Additional Salary Fees (Salary Bands table)"
+      }
+    }
+  ]
+}

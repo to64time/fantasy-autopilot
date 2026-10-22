@@ -1,6 +1,6 @@
 {
-  "id": "1399be97-c430-4c41-8c34-2729b5691e46",
-  "prevId": "499e7318-b5ca-48f6-8716-95e9cd7f755f",
+  "id": "c9369661-685b-4ae1-bc2b-19f67c10c1c7",
+  "prevId": "20667a41-37a4-4fc2-b9d8-41acbca7742a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -78,24 +78,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "action_events_action_id_actions_id_fk": {
           "name": "action_events_action_id_actions_id_fk",
           "tableFrom": "action_events",
+          "tableTo": "actions",
           "columnsFrom": [
             "action_id"
           ],
-          "tableTo": "actions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -210,9 +210,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "actions_league_status": {
           "name": "actions_league_status",
@@ -231,9 +231,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "actions_league_period": {
           "name": "actions_league_period",
@@ -252,24 +252,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "actions_league_id_leagues_id_fk": {
           "name": "actions_league_id_leagues_id_fk",
           "tableFrom": "actions",
+          "tableTo": "leagues",
           "columnsFrom": [
             "league_id"
           ],
-          "tableTo": "leagues",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -406,15 +406,15 @@
         "documents_league_id_leagues_id_fk": {
           "name": "documents_league_id_leagues_id_fk",
           "tableFrom": "documents",
+          "tableTo": "leagues",
           "columnsFrom": [
             "league_id"
           ],
-          "tableTo": "leagues",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -509,37 +509,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "exceptions_league_id_leagues_id_fk": {
           "name": "exceptions_league_id_leagues_id_fk",
           "tableFrom": "exceptions",
+          "tableTo": "leagues",
           "columnsFrom": [
             "league_id"
           ],
-          "tableTo": "leagues",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "exceptions_action_id_actions_id_fk": {
           "name": "exceptions_action_id_actions_id_fk",
           "tableFrom": "exceptions",
+          "tableTo": "actions",
           "columnsFrom": [
             "action_id"
           ],
-          "tableTo": "actions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -582,15 +582,15 @@
         "executor_leases_league_id_leagues_id_fk": {
           "name": "executor_leases_league_id_leagues_id_fk",
           "tableFrom": "executor_leases",
+          "tableTo": "leagues",
           "columnsFrom": [
             "league_id"
           ],
-          "tableTo": "leagues",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -769,37 +769,37 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "manual_overrides_league_id_leagues_id_fk": {
           "name": "manual_overrides_league_id_leagues_id_fk",
           "tableFrom": "manual_overrides",
+          "tableTo": "leagues",
           "columnsFrom": [
             "league_id"
           ],
-          "tableTo": "leagues",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "manual_overrides_snapshot_id_snapshots_id_fk": {
           "name": "manual_overrides_snapshot_id_snapshots_id_fk",
           "tableFrom": "manual_overrides",
+          "tableTo": "snapshots",
           "columnsFrom": [
             "snapshot_id"
           ],
-          "tableTo": "snapshots",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -881,24 +881,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "pauses_league_id_leagues_id_fk": {
           "name": "pauses_league_id_leagues_id_fk",
           "tableFrom": "pauses",
+          "tableTo": "leagues",
           "columnsFrom": [
             "league_id"
           ],
-          "tableTo": "leagues",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1003,24 +1003,24 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "ruleset_versions_league_id_leagues_id_fk": {
           "name": "ruleset_versions_league_id_leagues_id_fk",
           "tableFrom": "ruleset_versions",
+          "tableTo": "leagues",
           "columnsFrom": [
             "league_id"
           ],
-          "tableTo": "leagues",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1113,24 +1113,24 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "snapshots_league_id_leagues_id_fk": {
           "name": "snapshots_league_id_leagues_id_fk",
           "tableFrom": "snapshots",
+          "tableTo": "leagues",
           "columnsFrom": [
             "league_id"
           ],
-          "tableTo": "leagues",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1217,6 +1217,7 @@
       "values": [
         "yahoo",
         "fods",
+        "fantrax",
         "manual"
       ]
     },
@@ -1239,10 +1240,10 @@
     }
   },
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

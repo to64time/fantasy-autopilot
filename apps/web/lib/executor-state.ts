@@ -8,7 +8,7 @@
 export function describeCloudCheck(lastCheck: string | null): { label: string; tone: "ok" | "warn" | "bad" | "none"; todo?: string } {
   switch (lastCheck) {
     case null:
-      return { label: "not checked yet", tone: "none", todo: "Run the probe (SETUP §8 step 6)." };
+      return { label: "not checked yet", tone: "none", todo: "Run the probe (SETUP §9 step 6)." };
     case "signed-in":
       return { label: "signed in: Yahoo showed your team page", tone: "ok" };
     case "login-page":

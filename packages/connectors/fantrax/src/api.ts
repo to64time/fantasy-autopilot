@@ -1,0 +1,105 @@
+/**
+ * Fantrax's own JSON API, as its web app uses it: one POST to `/fxpa/req?leagueId=<id>` carrying
+ * `{ msgs: [{ method, data }] }`, answered with `{ responses: [{ data } | { pageError }] }`. The session is a cookie
+ * (Kyle's own sign-in; the connector never logs in and never sees a password). Read methods are `get*`; the one
+ * write the daily-lineup slice uses is `confirmOrExecuteTeamRosterChanges`, learned from a change Kyle made himself
+ * on Oct 21 2026 (fixtures/hawks/fantrax/recorded-lineup-change-2026-10-21.json, docs/fantrax-survey.md).
+ *
+ * Fantrax's terms bar automated access, like Yahoo's. Kyle's decision (Oct 21 2026): same as Yahoo — reads and
+ * lineup writes from a browser or cookie signed in as him, behind the ledger, the re-read and Approve.
+ */
+export const FANTRAX_ORIGIN = "https://www.fantrax.com";
+
+export interface FantraxTransport {
+  /** POST a JSON body to a Fantrax url and return the response text and status. */
+  post(url: string, body: unknown): Promise<{ status: number; text: string; finalUrl: string }>;
+}
+
+/** Methods the connector may call. Anything else is refused before it leaves. */
+export const ALLOWED_METHODS = new Set(["getFantasyLeagueInfo", "getTeamRosterInfo", "getStandings", "getFantasyTeams", "getLeagueRulesOld", "getPlayerProfile", "confirmOrExecuteTeamRosterChanges"]);
+/** The write methods among them: every call is logged and only setLineup may issue one. */
+export const WRITE_METHODS = new Set(["confirmOrExecuteTeamRosterChanges"]);
+
+export class ForbiddenMethodError extends Error {
+  constructor(public readonly method: string) {
+    super(`Refusing to call Fantrax method "${method}": not in the connector's allow list.`);
+    this.name = "ForbiddenMethodError";
+  }
+}
+
+export class LoginRequiredError extends Error {
+  constructor(public readonly detail: string) {
+    super(`Fantrax asked for a login (${detail}). Sign in on your own machine or refresh the cookie; the connector never logs in, and never answers a CAPTCHA or 2FA prompt.`);
+    this.name = "LoginRequiredError";
+  }
+}
+
+export class FantraxApiError extends Error {
+  constructor(public readonly method: string, public readonly code: string, text: string) {
+    super(`Fantrax ${method}: ${code} ${text}`);
+    this.name = "FantraxApiError";
+  }
+}
+
+export interface ApiResponse<T = unknown> {
+  data?: T;
+  pageError?: { code?: string; text?: string };
+  [k: string]: unknown;
+}
+
+export function requestUrl(leagueId: string): string {
+  return `${FANTRAX_ORIGIN}/fxpa/req?leagueId=${encodeURIComponent(leagueId)}`;
+}
+
+export class FantraxClient {
+  readonly calls: Array<{ method: string; write: boolean }> = [];
+  constructor(
+    private readonly transport: FantraxTransport,
+    readonly leagueId: string,
+    private readonly opts: { allowWrites?: boolean } = {},
+  ) {}
+
+  async call<T = unknown>(method: string, data: Record<string, unknown> = {}): Promise<T> {
+    if (!ALLOWED_METHODS.has(method)) throw new ForbiddenMethodError(method);
+    const write = WRITE_METHODS.has(method);
+    if (write && !this.opts.allowWrites) throw new ForbiddenMethodError(`${method} (writes are off for this client)`);
+    this.calls.push({ method, write });
+    const body = { msgs: [{ method, data: { leagueId: this.leagueId, ...data } }] };
+    const res = await this.transport.post(requestUrl(this.leagueId), body);
+    if (/\/login|signin/i.test(res.finalUrl)) throw new LoginRequiredError(`redirected to ${res.finalUrl}`);
+    if (res.status === 401 || res.status === 403) throw new LoginRequiredError(`status ${res.status}`);
+    if (res.status >= 400) throw new FantraxApiError(method, `HTTP ${res.status}`, res.text.slice(0, 200));
+    let json: { responses?: ApiResponse<T>[]; pageError?: { code?: string; text?: string } };
+    try {
+      json = JSON.parse(res.text);
+    } catch {
+      if (/<input[^>]*type=["']?password/i.test(res.text)) throw new LoginRequiredError("sign-in page instead of JSON");
+      throw new FantraxApiError(method, "not-json", res.text.slice(0, 200));
+    }
+    const first = json.responses?.[0];
+    const err = first?.pageError ?? json.pageError;
+    if (err) {
+      if (/login|sign in|not logged/i.test(`${err.code} ${err.text}`)) throw new LoginRequiredError(err.text ?? err.code ?? "pageError");
+      throw new FantraxApiError(method, err.code ?? "pageError", err.text ?? "");
+    }
+    if (!first || first.data === undefined) throw new FantraxApiError(method, "empty", "no response data");
+    return first.data;
+  }
+}
+
+/** Recorded responses for tests: method -> response data (or a function of the request data). */
+export class RecordedTransport implements FantraxTransport {
+  readonly posts: Array<{ url: string; body: unknown }> = [];
+  constructor(private readonly responses: Record<string, unknown | ((data: Record<string, unknown>, n: number) => unknown)>) {}
+  private counts = new Map<string, number>();
+  async post(url: string, body: unknown): Promise<{ status: number; text: string; finalUrl: string }> {
+    this.posts.push({ url, body });
+    const msg = (body as { msgs: Array<{ method: string; data: Record<string, unknown> }> }).msgs[0]!;
+    const n = (this.counts.get(msg.method) ?? 0) + 1;
+    this.counts.set(msg.method, n);
+    const r = this.responses[msg.method];
+    if (r === undefined) return { status: 200, text: JSON.stringify({ responses: [{ pageError: { code: "ERROR_INVALID_REQUEST", text: `Unable to find API method '${msg.method}'` } }] }), finalUrl: url };
+    const data = typeof r === "function" ? (r as (d: Record<string, unknown>, n: number) => unknown)(msg.data, n) : r;
+    return { status: 200, text: JSON.stringify({ responses: [{ data }] }), finalUrl: url };
+  }
+}

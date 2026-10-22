@@ -32,12 +32,16 @@ export async function resolveException(db: Db, id: string, resolution: string, s
   await db.update(exceptions).set({ status, resolvedAt: new Date(), resolution }).where(eq(exceptions.id, id));
 }
 
-/** Open exceptions that block this league (its own, or global ones with no league). */
+/**
+ * Open exceptions that block this league (its own, or global ones with no league). One raised with `blocks: false` is
+ * informational (on the site, never in automation's path) and is left out.
+ */
 export async function openExceptions(db: Db, leagueId: string) {
-  return db
+  const open = await db
     .select()
     .from(exceptions)
     .where(and(eq(exceptions.status, "open"), or(eq(exceptions.leagueId, leagueId), isNull(exceptions.leagueId))));
+  return open.filter((e) => e.blocks !== false);
 }
 
 /** Resolve every open exception of `kind` for the league (e.g. login-challenge once Kyle has signed in); returns how many. */

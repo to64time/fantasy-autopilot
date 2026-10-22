@@ -19,7 +19,7 @@ Two GitHub Actions do the steps that used to need a terminal. Make up the secret
 5. **ntfy:** §4 on the phone.
 
 Sign in on each device once; the sign-in lasts 90 days. On a phone, Share → Add to Home Screen gives it an app icon.
-What still needs the PC until the cloud browser is switched on (§8): reading Yahoo (`read --week N`) and carrying
+What still needs the PC until the cloud browser is switched on (§9): reading Yahoo (`read --week N`) and carrying
 out the moves you approve (`run`). The first plan needs one read (until then the pages say "No plan recorded yet").
 After that, plans, alerts, approvals and every page work with the PC off, on the rosters as of the last read.
 
@@ -91,10 +91,45 @@ they are exercised from Trigger.dev only.
 - `pnpm backtest` — the model evaluation; `pnpm model:fit` — rebuild the fit artifact.
 - `pnpm check` — typecheck + tests, what CI runs.
 
+## 8. Fantrax (the Hawks' daily lineup from the cloud)
+
+The Hawks' league scores on Fantrax. The cloud jobs (`hawks-daily` at 9 AM and 3 PM Pacific, `hawks-execute` every
+15 minutes 9 AM-7 PM) read your roster and set your lineup through Fantrax's own JSON API with **your session cookie**:
+no browser runs in the cloud, no password is stored anywhere, and the cookie lives only in Trigger.dev's encrypted
+environment. When Fantrax asks for a login (the cookie expired or you signed out), or `FANTRAX_COOKIE` is not set yet,
+the jobs stop, raise a `login-required` exception on the site and send an info alert. Refresh (or add) the cookie, then
+resolve the exception on the site's Exceptions page: the jobs hold while it is open, and the next run after that reads
+Fantrax again. An informational exception (`stale-sources`, box scores a few days behind) holds nothing.
+
+1. **Copy the cookie** (about a minute, Chrome on your PC):
+   - Open https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster signed in.
+   - Press F12 → **Network** tab → reload the page → click any request to `fxpa/req` → **Headers** → **Request
+     Headers** → copy the whole value of the `Cookie:` line (one long `name=value; name=value; ...` string).
+   - Do not paste it into a chat. Put it straight into Trigger.dev.
+2. **Trigger.dev → your project → Environment variables → Production**: add `FANTRAX_COOKIE` = that string, and
+   `NBA_SEASON` = `2027` (2026-27). `FANTRAX_LEAGUE_ID` is optional (defaults to `42tulb4qmo1jpsta`).
+3. **Database**: `pnpm db:seed` once more (with `DATABASE_URL` set, or the site's "Set up database" button) applies
+   migration `0002` (the `fantrax` platform) and creates the `hawks` league row with `set_lineup: recommend`.
+4. **Deploy the worker** (`pnpm --filter @fa/worker deploy`, or the GitHub Action that deploys on merge) so the three
+   Hawks schedules exist (`hawks-daily` 9 AM / 3 PM PT, `hawks-execute` every 15 min 9 AM-7 PM PT, `hawks-grade` 6 AM
+   PT). Trigger.dev's free plan allows 10 schedules; with these the project uses 5.
+5. The ruleset is accepted (Oct 21 2026). The projection it runs on is `fixtures/models/nba-v1.json`
+   (`docs/NBA-MODEL.md`); the Home page shows each day's plan (Hawks card) and the Scorecard page the graded days.
+
+What arrives: at 9 AM and 3 PM a push "Hawks YYYY-MM-DD: N moves (+X.X)" with the lineup and Approve / Reject. Approve
+runs it within 15 minutes and the row shows `confirmed` on the Activity page only after Fantrax's roster re-read shows
+the new slots. Reject cancels it; the next run proposes afresh. The same lineup is one row per day, so the 3 PM run
+does not re-alert what the 9 AM run already proposed unless something changed.
+
+Dry run without any of this: `pnpm hawks:today` (a saved roster + the free sources; nothing is posted).
+
 ## 7. PC executor (Yahoo moves from your own machine)
 Yahoo moves are made by a browser on your PC, signed in as you (your decision, Oct 10). Nothing here is paid.
-1. Install Node 22 and pnpm, clone this repo, run `pnpm install`. Playwright downloads its own Chromium on first run
-   (`pnpm exec playwright install chromium`), or set `CHROME_PATH` to your installed Chrome.
+1. Install Node 22 and pnpm, clone this repo, run `pnpm install`. Without admin rights `corepack enable` fails with
+   EPERM on `C:\Program Files\nodejs`; `corepack enable --install-directory "$env:APPDATA\npm"` works instead. Download
+   Playwright's Chromium with `pnpm --filter @fa/pc-executor exec playwright install chromium` (only the executor
+   depends on Playwright, so `pnpm exec playwright ...` from the root says "Command not found"), or set `CHROME_PATH`
+   to your installed Chrome.
 2. Copy `.env.example` to `.env` in the repo root and put `DATABASE_URL` (the Supabase connection string) in it. The file
    is gitignored and stays on the PC; the executor reads it on start (a shell variable of the same name wins).
 3. `pnpm --filter @fa/pc-executor start login` — a browser window opens on the league page; sign in to Yahoo once.
@@ -129,7 +164,7 @@ the next pass opens a new one (never one of your own tabs). Closing it in the mi
 executor: it stops with "the database is missing the executor tables" until then. `pnpm yahoo:rehearse` exercises the
 same browser code against a local stand-in, no Yahoo involved.
 
-## 8. Cloud browser on Yahoo (works with the PC off; off until you switch it on)
+## 9. Cloud browser on Yahoo (works with the PC off; off until you switch it on)
 Your decision, Oct 17: the Yahoo browser runs on Trigger.dev through Browserless. Trigger.dev's terms forbid browsing
 other companies' sites from its own servers without a proxy (accounts are suspended), so the browser itself runs at
 Browserless (free plan) and the Trigger.dev job only drives it. Same ledger, ladder, guardrails and re-read as the PC;
