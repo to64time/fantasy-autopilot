@@ -1,0 +1,40 @@
+name: Trigger.dev runs
+
+# Run by hand (Actions → Trigger.dev runs → Run workflow) to see what the jobs did without the Trigger.dev dashboard:
+# the production schedules with each next run's assigned time, the last hours' runs with every failure's error, and the
+# names (never the values) of the environment variables. Same secrets as Deploy jobs. Read-only: it starts nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "How many hours back"
+        default: "24"
+      task:
+        description: "Only this task (e.g. hawks-daily); empty for all"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  runs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TRIGGER_ACCESS_TOKEN: ${{ secrets.TRIGGER_ACCESS_TOKEN }}
+      TRIGGER_PROJECT_REF: ${{ secrets.TRIGGER_PROJECT_REF }}
+      HOURS: ${{ inputs.hours }}
+      TASK: ${{ inputs.task }}
+    steps:
+      - name: Check the secrets
+        run: |
+          test -n "$TRIGGER_ACCESS_TOKEN" || { echo "::error::Add the repository secret TRIGGER_ACCESS_TOKEN first."; exit 1; }
+          test -n "$TRIGGER_PROJECT_REF" || { echo "::error::Add the repository secret TRIGGER_PROJECT_REF first."; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm trigger:runs --hours "${HOURS:-24}" ${TASK:+--task "$TASK"}
