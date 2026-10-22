@@ -37,6 +37,9 @@ compliant route for 3d's finding). Branch `claude/fantrax-via-browserless` on to
   an approved row and keeps the row on an outage).
 - **Saturday for Kyle** (SETUP §8): Browserless free account → `BROWSERLESS_TOKEN`, `FANTRAX_COOKIE`, then resolve any
   `login-required` / `setup-required` exception; merge PR #25 and this PR first, then Set up database and Deploy jobs.
+- **Build queue (Kyle, Oct 22): `docs/BUILD-QUEUE.md`**, eight items in order (sign-in lockout; NFL quick wins before
+  Tue Oct 27; dashboard foundation; act from the site; Hawks cap sheet + CBA checker; Hawks trades on the site; trade
+  center; his own moves). Kyle asked for the brief, not the builds, in this chat: one item per new chat.
 
 ## Session 3d — Thursday Oct 22, 2026 (2:10 PM PT on) — the Yahoo cloud browser line brought up to date with main
 Same chat as 3c. Kyle: "can we keep building other things", then picked "Ship the Yahoo cloud branch" from the list.
