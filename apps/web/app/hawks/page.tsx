@@ -36,7 +36,7 @@ export default async function Hawks() {
       </p>
       {plan.moves.length > 0 && <p>Moves: {plan.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join("; ")}</p>}
       {plan.matchup ? (
-        <p>Matchup vs {plan.matchup.opponentTeamId} ({plan.matchup.dates.join(" + ")}): <b>P(win) {(100 * plan.matchup.pWin).toFixed(0)}%</b> · {plan.matchup.expected.toFixed(0)} vs {plan.matchup.theirExpected.toFixed(0)} expected · my p10-p90 {plan.matchup.p10.toFixed(0)}-{plan.matchup.p90.toFixed(0)}</p>
+        <p>Matchup vs {plan.matchup.opponentName ?? plan.matchup.opponentTeamId} ({plan.matchup.dates.join(" + ")}): <b>P(win) {(100 * plan.matchup.pWin).toFixed(0)}%</b> · {plan.matchup.expected.toFixed(0)} vs {plan.matchup.theirExpected.toFixed(0)} expected · my p10-p90 {plan.matchup.p10.toFixed(0)}-{plan.matchup.p90.toFixed(0)}</p>
       ) : plan.matchupNote ? <p style={{ opacity: 0.7 }}>Matchup odds: {plan.matchupNote}</p> : null}
       <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 14 }}>
         <thead>

@@ -207,7 +207,7 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   const bench = p.players.filter((x) => !p.plan.starters.some((s) => s.player.id === x.id));
   if (bench.length) lines.push("Bench: " + bench.map((b) => `${b.name} ${b.expected.toFixed(1)}${b.expected === 0 ? ` (${b.note.split(";")[0]})` : ""}`).join(", "));
   if (p.plan.emptyValueSlots.length) lines.push(`Slots with nobody worth starting: ${p.plan.emptyValueSlots.join(", ")}`);
-  if (p.matchup) lines.push(`Matchup vs ${p.matchup.opponentTeamId}, ${p.matchup.dates.join(" + ")}: P(win) ${(100 * p.matchup.pWin).toFixed(0)}% (${p.matchup.expected.toFixed(0)} vs ${p.matchup.theirExpected.toFixed(0)} expected; my p10-p90 ${p.matchup.p10.toFixed(0)}-${p.matchup.p90.toFixed(0)}).`);
+  if (p.matchup) lines.push(`Matchup vs ${p.matchup.opponentName}, ${p.matchup.dates.join(" + ")}: P(win) ${(100 * p.matchup.pWin).toFixed(0)}% (${p.matchup.expected.toFixed(0)} vs ${p.matchup.theirExpected.toFixed(0)} expected; my p10-p90 ${p.matchup.p10.toFixed(0)}-${p.matchup.p90.toFixed(0)}).`);
   else if (p.matchupNote) lines.push(`Matchup odds: ${p.matchupNote}`);
   if (p.unmatched.length) lines.push(`Not on an ESPN roster (no data): ${p.unmatched.join(", ")}`);
   const errors = p.plan.violations.filter((v) => v.severity === "error");
@@ -247,6 +247,7 @@ function hawksRuleset(sources: HawksSources): Ruleset {
 
 export interface HawksMatchup {
   opponentTeamId: string;
+  opponentName: string;
   /** The two days the odds cover (today and tomorrow; Fantrax's two-day period boundaries are not read). */
   dates: string[];
   pWin: number;
@@ -261,7 +262,8 @@ export function hawksMatchup(mine: FantraxRoster, theirs: FantraxRoster, sources
   const next = new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   const dates = [date, next];
   const odds: MatchupOdds = matchupOdds({ ruleset: hawksRuleset(sources), schedule: sources.schedule, dates, me: matchupPlayers(mine, sources, fit, date, opts), them: matchupPlayers(theirs, sources, fit, date, opts), draws: 10_000, seed: Number(date.replace(/-/g, "")) });
-  return { opponentTeamId: theirs.teamId, dates, pWin: odds.pWin, expected: odds.me.expected, theirExpected: odds.them.expected, p10: odds.me.p10, p90: odds.me.p90, theirStarters: odds.them.days.map((d) => ({ date: d.date, names: d.starters.map((s) => s.name) })) };
+  const opponentName = mine.teams.find((t) => t.id === theirs.teamId)?.name ?? theirs.teams.find((t) => t.id === theirs.teamId)?.name ?? theirs.teamId;
+  return { opponentTeamId: theirs.teamId, opponentName, dates, pWin: odds.pWin, expected: odds.me.expected, theirExpected: odds.them.expected, p10: odds.me.p10, p90: odds.me.p90, theirStarters: odds.them.days.map((d) => ({ date: d.date, names: d.starters.map((s) => s.name) })) };
 }
 
 /** Cancel every other open set_lineup row of the day (proposed / awaiting_approval / alerted); returns the ids cancelled. */

@@ -60,6 +60,11 @@ export interface FantraxRoster {
   applyToFuturePeriods?: boolean;
   /** The opponent team ids for the period. */
   opponentTeamIds: string[];
+  /** Every team in the league (`fantasyTeams`), for names. */
+  teams: Array<{ id: string; name: string; shortName: string }>;
+  /** The displayed team's H2H record and rank as the heading shows them ("0-0-0", "24th"). */
+  record?: string;
+  rank?: string;
 }
 
 export class RosterParseError extends Error {
@@ -78,6 +83,12 @@ export function positionTokens(position: string): string[] {
     .toUpperCase()
     .split(/[,/\-\s]+/)
     .filter(Boolean);
+}
+
+function headingValue(d: Record<string, unknown>, key: string): string | undefined {
+  const heading = d.teamHeadingInfo as Record<string, { value?: unknown }> | undefined;
+  const v = heading?.[key]?.value;
+  return typeof v === "string" ? v : undefined;
 }
 
 /** The data of a getTeamRosterInfo response -> roster. */
@@ -137,6 +148,9 @@ export function parseRosterInfo(data: unknown): FantraxRoster {
     lineupChangeSystem: str(sel, "lineupChangeSystem") || undefined,
     applyToFuturePeriods: typeof misc.applyToFuturePeriods === "boolean" ? misc.applyToFuturePeriods : undefined,
     opponentTeamIds: Array.isArray(d.periodOppnentTeamIds) ? (d.periodOppnentTeamIds as unknown[]).map(String) : [],
+    teams: Array.isArray(d.fantasyTeams) ? (d.fantasyTeams as Array<Record<string, unknown>>).map((t) => ({ id: str(t, "id"), name: str(t, "name"), shortName: str(t, "shortName") })).filter((t) => t.id) : [],
+    record: headingValue(d, "h2hRecord"),
+    rank: headingValue(d, "rank"),
   };
 }
 
