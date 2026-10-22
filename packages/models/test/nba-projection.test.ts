@@ -14,6 +14,7 @@ import {
   projectFromState,
   projectNba,
   returnRun,
+  tonightPlayRate,
   stepState,
   stepTeamAllowed,
 } from "../src";
@@ -161,5 +162,21 @@ describe("NBA projection round 2 minutes signals", () => {
     expect(projectNba({ ruleset, position: "G", history, fit, context: { returnRun: 0 } })!.minutes).toBeCloseTo(21, 6);
     expect(projectNba({ ruleset, position: "G", history, fit, context: { returnRun: 2 } })!.minutes).toBeCloseTo(28.5, 6);
     expect(projectNba({ ruleset, position: "G", history, fit, context: { returnRun: 3 } })!.minutes).toBeCloseTo(30, 6);
+  });
+});
+
+describe("tonightPlayRate (round 3 D)", () => {
+  const params: NbaFitParams = { ...base, appearance: { games: 3, shrinkGames: 1 }, returnedPlay: { absence: 5, rates: [0, 0.55, 0.72] } };
+  it("lifts A1 to the returned rate one or two games into a return, and leaves everyone else on A1", () => {
+    const oneBack = [false, false, false, false, false, true];
+    expect(appearanceRate(oneBack, params)).toBeCloseTo((1 + 0.64) / 4, 6);
+    expect(tonightPlayRate(oneBack, params)).toBe(0.55);
+    expect(tonightPlayRate([false, false, false, false, false, true, true], params)).toBe(0.72);
+    // Three games back: A1 (2.64/4 = 0.66... no: 3 trues -> (3 + 0.64)/4 = 0.91) stands, above any rate.
+    expect(tonightPlayRate([false, false, false, false, false, true, true, true], params)).toBeCloseTo((3 + 0.64) / 4, 6);
+    // First night back and a short gap: A1 as is.
+    expect(tonightPlayRate([true, false, false, false, false, false], params)).toBeCloseTo(0.64 / 4, 6);
+    expect(tonightPlayRate([true, false, true], params)).toBeCloseTo((2 + 0.64) / 4, 6);
+    expect(tonightPlayRate(oneBack, base)).toBe(1);
   });
 });

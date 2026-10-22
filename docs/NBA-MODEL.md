@@ -371,3 +371,20 @@ seasons (realized play rate in that bucket, 10 pseudo-games toward A1's mean). E
   starter, so the rule is about the number being right, not about the lineup.
 - Promotion: ships as `fit.params.returnedPlay` if the returned-sample Brier improves by ≥ 0.02 and lineup points are
   not worse by more than 2 SE. Tonight's lineup only; the rest-of-season rule (`rosPlay`) is unchanged.
+
+### Results and decision of round 3 D (Oct 22, 2026; `pnpm backtest:nba:returned`, `docs/backtest/nba-returned.json`)
+Training rates (realized, 10 pseudo-games toward A1's mean): second game back **0.552** (n 1,368), third **0.723**
+(n 749). Test season, 1,090 returned samples:
+
+| Variant | Brier, all | Brier, returned | Lineup pts | vs live |
+| --- | --- | --- | --- | --- |
+| live M3 + A1 | 0.1427 | 0.2523 | 126.67 | — |
+| **M3 + A1 + returned (ships)** | 0.1420 | **0.2279** | 126.79 | **+0.118 ± 0.012** |
+
+- **N18 confirmed.** Rates 0.55 / 0.72 against the guessed 0.60 / 0.70; the returned Brier falls by 0.024 (the 0.02
+  bar) and the overall Brier by 0.0007.
+- **N19 rejected, pleasantly.** Lineup points rise by 0.12 per roster-day, ten standard errors: a player one game into
+  a return is more often the marginal starter than assumed, and A1 was benching him.
+- **Decision: `nba-daily-v1.3`** = v1.2 + `returnedPlay: { absence: 5, rates: [0, 0.552, 0.723] }`, read by
+  `tonightPlayRate` for untagged players in tonight's lineup (`dailyExpectation`), and by the backtest's returned
+  variant. The rest-of-season rule and the first-night-back number are unchanged.

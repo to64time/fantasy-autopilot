@@ -1,0 +1,78 @@
+{
+ "ranAt": "2026-10-22",
+ "train": [
+  2024,
+  2025
+ ],
+ "test": [
+  2026
+ ],
+ "fit": "nba-daily-v1.2",
+ "rates": [
+  0,
+  0.552,
+  0.723
+ ],
+ "trainRows": [
+  {
+   "bucket": "first game back, all",
+   "n": 11330,
+   "realized": 0.12224183583406885,
+   "a1": 0.16014418125639196
+  },
+  {
+   "bucket": "first game back, absent 5-9",
+   "n": 6698,
+   "realized": 0.12197670946551209,
+   "a1": 0.1601441812564362
+  },
+  {
+   "bucket": "first game back, absent 10-19",
+   "n": 3404,
+   "realized": 0.14336075205640422,
+   "a1": 0.160144181256441
+  },
+  {
+   "bucket": "first game back, absent 20+",
+   "n": 1228,
+   "realized": 0.06514657980456026,
+   "a1": 0.1601441812564398
+  },
+  {
+   "bucket": "second game back",
+   "n": 1368,
+   "realized": 0.5533625730994152,
+   "a1": 0.41014418125644103
+  },
+  {
+   "bucket": "third game back",
+   "n": 749,
+   "realized": 0.7236315086782377,
+   "a1": 0.6601441812564409
+  }
+ ],
+ "returnedN": 1090,
+ "variants": [
+  {
+   "name": "live M3 + A1",
+   "brier": 0.14268134469766028,
+   "returnedBrier": 0.2523378792336093,
+   "lineup": 126.66916666666667,
+   "vsLive": {
+    "mean": 0,
+    "se": 0
+   }
+  },
+  {
+   "name": "M3 + A1 + returned",
+   "brier": 0.14202100216198119,
+   "returnedBrier": 0.22793367889908148,
+   "lineup": 126.78667174796747,
+   "vsLive": {
+    "mean": 0.11750508130081301,
+    "se": 0.012130736645987796
+   }
+  }
+ ],
+ "passes": true
+}

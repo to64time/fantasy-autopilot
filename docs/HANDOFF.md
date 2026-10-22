@@ -82,6 +82,10 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
 - **Round 3 C (Oct 22)**: the first-night-back question answered from history: realized 0.127 vs A1 0.16 (n 5,354), so
   A1 stays and **no floor ships**; Kyle's call on a returning player is moot for the first night. Open follow-up: the
   second night back plays at 0.62 vs A1's 0.41 (n 676), a candidate "returned" rule for a future pre-registered round.
+- **Round 3 D (Oct 22)**: the "returned" rule (pre-registered, `pnpm backtest:nba:returned`,
+  `docs/backtest/nba-returned.json`): one / two games into a return from a 5+ game absence, tonight's P(plays) =
+  max(A1, 0.552 / 0.723). Returned-sample Brier 0.252 → 0.228, lineup +0.12 ± 0.01 per roster-day. Ships as
+  **`nba-daily-v1.3`** (`fit.params.returnedPlay`, `tonightPlayRate` in `dailyExpectation`).
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. (Closed by round 3 C: an untagged player back from a long absence really does play his first night back about

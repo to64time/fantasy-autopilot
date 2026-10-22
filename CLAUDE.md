@@ -99,9 +99,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, rosters), NBA
   team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed).
   `packages/planner/src/nba` — `dailyExpectation` (with the fit `fixtures/models/nba-v1.json`: **NBA daily projection
-  v1.2**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games; × 0.95 for the first game back from a 5+ game absence,
+  v1.3**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games; × 0.95 for the first game back from a 5+ game absence,
   round 2) × EW points per minute (half-life 15, shrunk toward last season) × home/away, back-to-back and opponent factors, P(plays) = the injury factor when ESPN lists him, else the
-  appearance rate over his team's last 3 games; without a fit the v0 availability baseline: game × injury factor ×
+  appearance rate over his team's last 3 games, lifted to 0.55 / 0.72 for a player one / two games into a return from
+  a 5+ game absence (`tonightPlayRate`, round 3 D); without a fit the v0 availability baseline: game × injury factor ×
   mean of the last 15 games; depth-rank prior without history), `nbaDayContexts` / `nbaAppearances` (the day's context
   from the schedule and box scores) and `planDailyLineup` (exact slot search, locks and IR respected).
   `packages/models/src/nba` — the projection itself (`projectNba`, the running state `stepState` /
@@ -109,7 +110,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   the study from `data/raw/nba/player_box_<season>.csv` (seasons 2024-2026; `--write-fit` rewrites the fixture) and
   `pnpm backtest:nba:round2` the minutes-signal round (start-aware and blowout minutes failed, the return ramp
   shipped), `pnpm backtest:nba:layers` round 3 (the matchup band and P(win) calibration; the rest-of-season P(plays)
-  rule; the first night back, where A1's low number held and no floor shipped); `docs/backtest/nba-v1.json`, `nba-v1.1.json` and `nba-layers.json` hold the numbers. GTD at half and OUT at 0 are Kyle's choices, untestable until a
+  rule; the first night back, where A1's low number held and no floor shipped), `pnpm backtest:nba:returned` round 3 D
+  (the returned rule, shipped as v1.3); `docs/backtest/nba-v1.json`, `nba-v1.1.json` and `nba-layers.json` hold the numbers. GTD at half and OUT at 0 are Kyle's choices, untestable until a
   season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
   (or a FODS page) and the live sources; nothing is posted.
 - `leagues/hawks/ruleset.v1.json` — the Hawks' rules: the CBA (Oct 9 2026 edition, page-cited) and Fantrax's rules
