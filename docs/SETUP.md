@@ -90,8 +90,10 @@ they are exercised from Trigger.dev only.
 The Hawks' league scores on Fantrax. The cloud jobs (`hawks-daily` at 9 AM and 3 PM Pacific, `hawks-execute` every
 15 minutes 9 AM-7 PM) read your roster and set your lineup through Fantrax's own JSON API with **your session cookie**:
 no browser runs in the cloud, no password is stored anywhere, and the cookie lives only in Trigger.dev's encrypted
-environment. When Fantrax asks for a login (the cookie expired or you signed out), the jobs stop, raise a
-`login-required` exception on the site and send an info alert; you refresh the cookie and they resume.
+environment. When Fantrax asks for a login (the cookie expired or you signed out), or `FANTRAX_COOKIE` is not set yet,
+the jobs stop, raise a `login-required` exception on the site and send an info alert. Refresh (or add) the cookie, then
+resolve the exception on the site's Exceptions page: the jobs hold while it is open, and the next run after that reads
+Fantrax again. An informational exception (`stale-sources`, box scores a few days behind) holds nothing.
 
 1. **Copy the cookie** (about a minute, Chrome on your PC):
    - Open https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster signed in.

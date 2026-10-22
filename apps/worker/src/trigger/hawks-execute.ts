@@ -5,14 +5,14 @@
  * Nothing is retried blindly: a failed row stays failed and the next plan proposes afresh.
  */
 import { logger, schedules } from "@trigger.dev/sdk";
-import { LoginRequiredError, setLineup } from "@fa/connector-fantrax";
+import { setLineup } from "@fa/connector-fantrax";
 import { executionPolicy } from "@fa/core";
 import { type Db, type LeagueSettings, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
 import { env } from "../lib/env";
-import { fantraxClient, hawksConfig } from "../lib/hawks";
+import { archiveFantraxRoster, fantraxClient, fantraxSignInStop, hawksConfig } from "../lib/hawks";
 import { HAWKS_LEAGUE_ID } from "./hawks-daily";
 
 export interface HawksExecuteReport {
@@ -59,7 +59,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Return
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: "approval expired before execution" });
       continue;
     }
-    const payload = a.payload as { lineup?: SlotAssignment[]; fantraxPeriod?: number; moves?: Array<{ playerId: string; name: string; tipoff?: string }> };
+    const payload = a.payload as { lineup?: SlotAssignment[]; fantraxPeriod?: number; teamId?: string; moves?: Array<{ playerId: string; name: string; tipoff?: string }> };
     const started = (payload.moves ?? []).filter((m) => m.tipoff && Date.parse(m.tipoff) <= now.getTime());
     if (started.length) {
       // Fantrax locks a player at his game's tip-off; a move for him now would be refused or, worse, applied to tomorrow.
@@ -73,17 +73,19 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Return
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: "payload has no lineup" });
       continue;
     }
-    client ??= deps.client();
     let result;
     try {
-      result = await setLineup(client, { ruleset, lineup: payload.lineup.filter((x) => x.slot !== "IR"), period: payload.fantraxPeriod });
+      client ??= deps.client();
+      const reads: Array<{ phase: "before" | "after"; data: unknown }> = [];
+      result = await setLineup(client, { ruleset, lineup: payload.lineup.filter((x) => x.slot !== "IR"), period: payload.fantraxPeriod, onRead: (phase, data) => reads.push({ phase, data }) });
+      // Both reads on record: the roster as Fantrax showed it before the change and after (a game-day read may hold the first locked rows).
+      for (const r of reads) await archiveFantraxRoster(db, { data: r.data, date: rowDay, now: new Date(), teamId: payload.teamId ?? "", read: r.phase === "before" ? "execute-before" : "execute-after", actionId: a.id });
     } catch (e) {
-      if (e instanceof LoginRequiredError) {
-        await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "login-required", message: `Fantrax asked for a login while executing: refresh FANTRAX_COOKIE on Trigger.dev. ${e.message}` });
-        skip("login required");
-        break;
-      }
-      throw e;
+      const stop = fantraxSignInStop(e, "executor");
+      if (!stop) throw e;
+      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "login-required", message: stop.message });
+      skip(stop.skipped === "no-cookie" ? "no Fantrax cookie" : "login required");
+      break;
     }
     if (result.outcome === "confirmed") {
       const note = result.posted ? `confirmed from the re-read: ${result.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}` : "already in place on Fantrax (nothing posted)";

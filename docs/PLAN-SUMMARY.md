@@ -22,6 +22,7 @@ Last synced: 2026-10-10.
 | Alerts | Phone push (ntfy, with Approve/Reject buttons) + Slack DM |
 | NBA data | Decide at the start of the NBA phase (NBA.com terms bar fantasy use) |
 | Budget | $0/month for now; nothing paid without Kyle's OK |
+| Who clicks | Kyle (Oct 21 2026): sessions take over his computer and do browser and console tasks for him (Trigger.dev, Vercel, Supabase, DevTools, Fantrax and Yahoo pages), never hand him a click list. Needs a chat with his computer attached (Claude desktop app, Computer use on). Secret values only: he presses Ctrl+C / Ctrl+V himself at the moment named, so no secret ever enters a chat |
 
 ## Capability table (verified Oct 10, 2026)
 | Action | Yahoo read | Yahoo execute | FODS read | FODS execute |

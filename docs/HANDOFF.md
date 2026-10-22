@@ -4,6 +4,74 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3a — Thursday Oct 22, 2026 (11 AM PT) — the night's three branches in one PR; a missing cookie now alerts
+Branch `claude/cool-hamilton-7eylrt` from `main` (`b5c53b1`, PR #19). Kyle: "get up to date", then "a" (fold the Hawks
+branches into one PR). Cloud only, no computer attached.
+- **State found at 11 AM** (GitHub + Supabase, read-only): main green; "Set up database" (8:06 PM) and "Deploy jobs"
+  (9:41 PM) ran last night on main. The database has nothing after Tue Oct 20 18:00 PT (the Week 7 waiver plan, one
+  `set_lineup` row `proposed`): **no Hawks snapshot, plan or exception at all.** Cause: `FANTRAX_COOKIE` is unset, and
+  `fantraxClient()` threw a plain `Error` before any write, so the 9 AM `hawks-daily` failed silently (no
+  `login-required` exception, no push; 2y's note that it would raise one was wrong). Trigger.dev's run log was not
+  readable from here.
+- **Merged here** (one PR, supersedes PR #20): `claude/fantrax-matchup-periods` (PR #20, the matchup window from
+  Fantrax's periods, 2y), `claude/trusting-edison-ruqx1p` (archive every Fantrax read + the lock check, 2z; it had no
+  PR) and `claude/gallant-gauss-55ad88` (Kyle's "take over my computer" instruction in CLAUDE.md and PLAN-SUMMARY, the
+  parallel 2y; no PR). Conflicts were additive (imports, the opponent read now archives and uses the period, the
+  CLAUDE.md connector line, both handoff entries kept).
+- **Missing cookie = sign-in stop**: `MissingFantraxCookieError` from `fantraxClient()`; `fantraxSignInStop(e, job)`
+  (`apps/worker/src/lib/hawks.ts`) turns it or a `LoginRequiredError` into the `login-required` exception and the info
+  push; `hawks-daily` raises + pushes once ("Fantrax: cookie needed"), later runs hold on the open exception;
+  `hawks-execute` creates its client inside the try, so the same stop covers it. Test: worker +1.
+- **Bug fixed: informational exceptions blocked everything.** `stale-sources` is raised with `blocks: false`, but
+  nothing read `blocks`, and every job's `openExceptions` check stopped on it: one lagging sportsdataverse day would
+  have held every Hawks plan and move until Kyle resolved it by hand. `openExceptions` now leaves `blocks: false` out
+  (all callers use it as "what blocks this league"). Test: db +1.
+- SETUP §8: the cookie-missing case, and that the jobs resume only after the exception is resolved on the site (it
+  said "you refresh the cookie and they resume").
+- **Found, not on main, not in any handoff on main: the Yahoo cloud browser + row-level security.** Branch
+  `claude/eager-sagan-ld7z1n` (27 commits, Oct 17-20, ~6,900 lines: `apps/worker/src/lib/yahoo-cloud.ts`, executor
+  rework, review rounds 3-5, the optimizer zero-value tie fix, RLS migration; 565 tests on that branch) was the
+  "merge candidate" Kyle said to ship on Oct 19; no PR was opened. It conflicts with main: main's migration `0002` is
+  the Fantrax enum, the branch has its own `0002` and `0003`, so they must be regenerated as `0003`/`0004`. Its
+  handoff (Session 2v there) also holds the site URL (https://fantasy-autopilot-nine.vercel.app) and the setup history.
+  PR #11 (Oct 17) is superseded by it (its handoff says so). The older `claude/cool-thompson-z6qjar`,
+  `claude/charming-allen-3s7ql3` and `claude/inspiring-allen-2jgplk` are all contained in it.
+- `pnpm check`: 577 pass, 5 skipped.
+- **Next:**
+  1. Kyle: merge this PR, re-run Actions → Deploy jobs; then (a chat with his computer attached) `FANTRAX_COOKIE` into
+     Trigger.dev Production, and resolve the `login-required` exception on the site if a run raised it first.
+  2. Watch the first run with the cookie: `matchupNote` (does `teamId` work), the `fantrax-roster` snapshots, the lock
+     verdict after a tip-off.
+  3. Bring `claude/eager-sagan-ld7z1n` up to date with main as its own PR (migrations renumbered), Kyle's call.
+  4. NFL open items unchanged: Croskey-Merritt's `yahoo_id` 42010 (still blank in the crosswalk), the add / drop page
+     saves, ATMFL writes off before the first save, the later-week rank after Week 7 is graded (Tue Oct 27).
+
+## Session 2z — Thursday Oct 22, 2026 (early morning) — go-live observability
+Branch `claude/trusting-edison-ruqx1p` from `main` (PR #19 merged; PR #20, the matchup periods, still open with CI
+green). Kyle: "keep building". Nothing had moved since Session 2y: the first `hawks-daily` run is at 9 AM PT, the
+cookie and `NBA_SEASON` are still his to enter, PR #20 is his to merge (then re-run Actions → Deploy jobs).
+- **The open questions the first runs must answer** (does Fantrax honour `teamId`? what does a locked row look like?)
+  now answer themselves from our own database, without a page capture on Kyle's PC:
+  - `@fa/connector-fantrax`: `fetchRosterInfo` / `fetchTeamRosterInfo` return the raw response beside the parsed
+    roster; `trimRosterInfo` keeps the table (every row with its `actions`), `displayedSelections`, `miscData`, the
+    heading, and drops the 30-team list, the period lists, the draft picks and the tabs (about 25 KB a read instead
+    of 90); `setLineup({ onRead })` hands over the read before the change and the re-read after it.
+  - Worker: `archiveFantraxRoster` saves each read as a `fantrax-roster` snapshot keyed by the day (`payload.read`:
+    `plan`, `opponent`, `execute-before`, `execute-after`; the execute reads carry the `actionId`). `hawks-daily`
+    archives its plan read and, when it succeeds, the opponent read; `hawks-execute` both of its reads.
+  - `hawksLockCheck` on every plan (`HawksDayPlan.lockCheck`, in the `hawks-plan` snapshot): the players whose ESPN
+    tip-off had passed at plan time and whether Fantrax's row showed them locked; verdict "no started games" / "rows
+    agree" / "rows disagree". `describeLockCheck` adds a line to the alert text, `lockCheckLine` one to the Hawks card
+    and page, only when a started game was seen. On the Oct 21 fixture after the tip-offs the verdict is "rows
+    disagree" (every row still carries the swap control: the capture was made before the games), which is the test.
+  - Tests: connector +2 (raw reads and the trim; `onRead`), worker +2 and two assertions (lock check verdicts and
+    text; the archive per read; the executor's two reads on record). `pnpm check` green.
+- **Next (NBA), in order:** unchanged from Session 2y/2w: (1) Kyle: cookie + `NBA_SEASON=2027` on Trigger.dev, merge
+  PR #20, re-run Deploy jobs (this branch's PR too, once merged: the live worker predates both); (2) watch the first
+  9 AM run: `matchupNote` says whether `teamId` works, the `fantrax-roster` snapshots show the rows; the lock verdict
+  needs a read after a tip-off (a weekend matinee at the 3 PM PT run, or an execute read after 4 PM PT); (3) the rest
+  of Session 2w's list.
+
 ## Session 2y — Wednesday Oct 21, 2026 (evening) — SETUP §8 go-live steps; the matchup window from Fantrax's periods
 A cloud session linked to Kyle's PC ("take over my computer and do SETUP.md §8"), then "keep building". Kyle's PC
 checkout (`C:\Users\Stack\fantasy-autopilot`) is still at `9edc233` (PR #10) with uncommitted edits in
@@ -23,6 +91,25 @@ checkout (`C:\Users\Stack\fantasy-autopilot`) is still at `9edc233` (PR #10) wit
   the odds always took today + tomorrow, wrong on every second day and every one-day period.
 - **Next (NBA)**: Kyle's cookie, then watch the first 9 AM run (the `teamId` question and the lock heuristic); the
   rest unchanged from Session 2w below.
+
+## Session 2y, parallel — Wednesday Oct 21, 2026 (about 8 PM) — go-live started; "take over my computer" recorded
+(An earlier, parallel session than the 2y entry above: its "Deploy jobs waits" was overtaken by the 9:41 PM deploy.)
+Branch `claude/gallant-gauss-55ad88` from `main` (PR #19 merged). Kyle: "should we do the set up?", then "take over
+the computer and start this". Cloud session, no computer or browser tools attached.
+- **Go-live step 3 done**: the "Set up database" workflow ran on `main` (`b5c53b1`, run 5, green): migration `0002`
+  applied, the `hawks` league row exists on platform `fantrax` (checked in Supabase: 3 migrations, `hypeseason:yahoo,
+  hawks:fantrax`).
+- **Steps 1-2 (the cookie) are still Kyle's**: `FANTRAX_COOKIE` into Trigger.dev Production. `NBA_SEASON` is optional
+  (the jobs default to 2027). **Step 4 (the "Deploy jobs" workflow) waits until the cookie is in**, otherwise every
+  Hawks run fails on the missing cookie.
+- **Standing instruction recorded** (CLAUDE.md → Where sessions run; PLAN-SUMMARY.md → Decisions; the build plan doc's
+  Decisions table): Kyle wants sessions to take over his computer and do browser and console tasks for him, never a
+  click list. A cloud session without his computer attached says so in one line and names the task to start in the
+  desktop app. Only a secret's value stays his two keystrokes, so it never enters a chat.
+- **Next**: a desktop-app chat on this repo with Computer use on: "put my Fantrax cookie into Trigger.dev, SETUP.md §8".
+  Then run "Deploy jobs" (Actions → Run workflow on `main`), then the first 9 AM PT run answers the opponent-read and
+  lock-row questions (Session 2w). A later build: a PC command that logs in to Fantrax once and pushes the cookie to
+  Trigger.dev itself (needs a Trigger.dev API key in `.env`), so a refresh is one command.
 
 ## Session 2x — Thursday Oct 22, 2026 — after PR #17
 Branch `claude/amazing-maxwell-4x4w59` restarted from `main` (PR #17 merged by Kyle's "merge it"). Kyle: "keep building".

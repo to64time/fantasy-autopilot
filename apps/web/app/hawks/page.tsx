@@ -1,7 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { actions, snapshots } from "@fa/db";
 import { db } from "@/lib/db";
-import { type HawksPlanPayload, latestHawksPlan } from "@/lib/hawks";
+import { type HawksPlanPayload, latestHawksPlan, lockCheckLine } from "@/lib/hawks";
 import { type HawksGradePayload, playerRecords, rosterRows } from "@/lib/hawks-team";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +63,7 @@ export default async function Hawks() {
         </tbody>
       </table>
       {plan.unmatched.length > 0 && <p style={{ opacity: 0.8 }}>No ESPN data (treated as no game): {plan.unmatched.join(", ")}</p>}
+      {lockCheckLine(plan.lockCheck) && <p style={{ opacity: 0.8 }}>{lockCheckLine(plan.lockCheck)}</p>}
       <p style={{ opacity: 0.7 }}>
         Injuries as of {plan.sourcesAsOf.injuries ?? "?"}, depth charts {plan.sourcesAsOf.depth ?? "?"} · planned {latest.fetchedAt.toISOString().slice(0, 16).replace("T", " ")} UTC · "Days" = games played / graded days with a projection; "Last games" = actual points, oldest first; "ROS" = projection × remaining regular-season games (injury rules are assumptions: OUT misses 5, GTD half a game, OFS 0).
       </p>

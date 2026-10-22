@@ -7,14 +7,14 @@
  */
 import { logger, schedules } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
-import { LoginRequiredError, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRoster, matchupPeriodFor } from "@fa/connector-fantrax";
+import { type FantraxClient, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { eq } from "drizzle-orm";
 import { splitByPolicy } from "../lib/alerts";
 import { env } from "../lib/env";
-import { type HawksDayPlan, archiveNbaSnapshots, describeHawksPlan, fantraxClient, hawksConfig, hawksMatchup, loadHawksRoster, loadHawksSources, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
+import { type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxClient, fantraxSignInStop, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -38,16 +38,19 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     const season = Number(process.env.NBA_SEASON ?? "2027");
     const { ruleset, aliases, fit, crosswalk } = hawksConfig();
     let roster;
-    const client = fantraxClient();
+    let client: FantraxClient;
     try {
-      roster = await loadHawksRoster(client);
+      client = fantraxClient();
+      const read = await loadHawksRosterInfo(client);
+      roster = read.roster;
+      // The raw response on record: the lock heuristic and the parser's blind spots are checked from it, not from a capture.
+      await archiveFantraxRoster(db, { data: read.data, date, now, teamId: roster.teamId, read: "plan" });
     } catch (e) {
-      if (e instanceof LoginRequiredError) {
-        await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "login-required", message: `Fantrax asked for a login: refresh FANTRAX_COOKIE on Trigger.dev (docs/SETUP.md). ${e.message}` });
-        await notify({ title: "Fantrax: sign in needed", body: "The Hawks planner could not read your roster: the Fantrax session cookie is stale. Refresh FANTRAX_COOKIE.", mode: "info" });
-        return { skipped: "login-required" };
-      }
-      throw e;
+      const stop = fantraxSignInStop(e, "planner");
+      if (!stop) throw e;
+      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "login-required", message: stop.message });
+      await notify({ title: stop.title, body: stop.body, mode: "info" });
+      return { skipped: stop.skipped };
     }
     const sources = await loadHawksSources(season);
     sources.ruleset = ruleset;
@@ -58,7 +61,8 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     const opponentId = roster.opponentTeamIds[0];
     if (opponentId) {
       try {
-        const theirs = await fetchTeamRoster(client, opponentId);
+        const theirs = await fetchTeamRosterInfo(client, opponentId);
+        await archiveFantraxRoster(db, { data: theirs.data, date, now, teamId: theirs.roster.teamId, read: "opponent" });
         // Fantrax's own matchup window (getStandings lists the periods); without it the odds assume today + tomorrow.
         let matchupPeriod: MatchupPeriod | undefined;
         try {
@@ -67,14 +71,14 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         } catch (e) {
           logger.warn("matchup periods not read; today + tomorrow assumed", { error: (e as Error).message });
         }
-        day.matchup = hawksMatchup(roster, theirs, sources, fit, date, { crosswalk, aliases, period: matchupPeriod });
+        day.matchup = hawksMatchup(roster, theirs.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod });
       } catch (e) {
         day.matchupNote = e instanceof TeamRosterUnsupportedError ? "Fantrax does not answer a teamId on getTeamRosterInfo; the opponent's roster needs another route (docs/fantrax-survey.md)" : `could not read the opponent's roster: ${(e as Error).message}`;
         logger.warn("hawks matchup skipped", { opponentId, note: day.matchupNote });
       }
       day.text = describeHawksPlan(day);
     }
-    logger.info("hawks plan", { date, text: day.text, moves: day.plan.moves.length });
+    logger.info("hawks plan", { date, text: day.text, moves: day.plan.moves.length, lockCheck: day.lockCheck.verdict });
     // The day's plan for the site (Home → Hawks card), moves or not; one row per run.
     await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "planner:hawks", kind: "hawks-plan", periodKey: date, fetchedAt: now, payload: hawksPlanSnapshot(day) });
 
@@ -172,6 +176,7 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
     ros: day.ros,
     matchup: day.matchup,
     matchupNote: day.matchupNote,
+    lockCheck: day.lockCheck,
     unmatched: day.unmatched,
     sourcesAsOf: day.sourcesAsOf,
     text: day.text,
