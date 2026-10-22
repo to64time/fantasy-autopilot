@@ -2,19 +2,21 @@
  * 4 AM Pacific every day: compute today's alert times for each league and book one delayed run per
  * event (see lib/bookings.ts: T-90 before each kickoff slot of the current week, the Sunday 8:30 full
  * plan, and the waiver run on the league's configured evening); with YAHOO_CLOUD on, also a cloud
- * roster read 15 minutes before each. Delayed runs cost nothing while they wait. The schedule comes
+ * roster read 15 minutes before each; for the Hawks, `hawks-daily` at 9:00 and 15:00 (`hawksPlanBookings`: a
+ * free-plan schedule would fire up to an hour late). Delayed runs cost nothing while they wait. The schedule comes
  * through the same cached fetch as the planner's inputs, so a fresh container at 4 AM fetches it
  * instead of expecting a file an earlier run left behind.
  */
-import { idempotencyKeys, schedules, tasks } from "@trigger.dev/sdk";
+import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { openPostgres } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings } from "../lib/bookings";
+import { cloudReadBookings, dailyBookings, hawksPlanBookings } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
 import { env } from "../lib/env";
 import { planAndAlert, type PlanJobPayload } from "./plan-and-alert";
+import type { hawksDaily } from "./hawks-daily";
 import type { yahooCloud } from "./yahoo-cloud";
 
 export interface LeagueFile {
@@ -26,13 +28,28 @@ export const dailyPlanner = schedules.task({
   cron: { pattern: "0 4 * * *", timezone: "America/Los_Angeles" },
   run: async () => {
     const config = JSON.parse(readFileSync(env.leaguesFile(), "utf8")) as LeagueFile;
+    const now = new Date();
+    const booked: Array<{ league: string; at: string; reason: string }> = [];
+    // The Hawks first: they need no NFL source, so an nflverse outage cannot cost them their plan runs (nor a failure
+    // here the NFL bookings; a retry of the planner books nothing twice).
+    for (const league of config.leagues) {
+      if ((league as { sport?: string }).sport !== "nba") continue;
+      try {
+        for (const b of hawksPlanBookings(now, env.timezone(), league.id)) {
+          const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });
+          // By id, with the type only: the planner never loads the Hawks' code.
+          await tasks.trigger<typeof hawksDaily>("hawks-daily", { reason: b.reason }, { delay: b.at, idempotencyKey });
+          booked.push({ league: league.id, at: b.at.toISOString(), reason: b.reason });
+        }
+      } catch (e) {
+        logger.error("hawks plan runs not booked", { league: league.id, error: (e as Error).message });
+      }
+    }
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       const season = env.season();
       const schedule = await fetchText(SOURCES.nflverseSchedule.url({ season }), { cacheDir: env.rawDir(), cacheName: `nflverseSchedule-${season}.csv`, maxAgeMs: 6 * 3_600_000 });
       const games = parseGames(parseCsv(schedule.text), season);
-      const now = new Date();
-      const booked: Array<{ league: string; at: string; reason: string }> = [];
       for (const league of config.leagues) {
         if ((league as { sport?: string }).sport && (league as { sport?: string }).sport !== "nfl") continue; // the Hawks have their own jobs (hawks-daily, hawks-execute)
         // T-90 runs only before kickoffs that involve one of my rostered players; every kickoff when no import exists yet.

@@ -75,3 +75,19 @@ export function cloudReadBookings(bookings: readonly Booking[], now: Date, leagu
   }
   return [...out.values()].sort((a, b) => a.at.getTime() - b.at.getTime());
 }
+
+/**
+ * The Hawks' plan runs at the times Kyle set (9 AM and 3 PM Pacific, Oct 21 2026), booked by the daily planner as
+ * delayed runs. A schedule cannot hold them: Trigger.dev's free plan gives every schedule a one-hour window, so a cron
+ * "0 9,15" fires at a fixed minute somewhere in the hour after (Oct 22: 9:51 AM, and the 3 PM run due at 3:51, nine
+ * minutes before the first tip-offs); a delayed run fires at its instant. Times already past are skipped. The key is
+ * the instant, so a re-run of the planner books nothing twice.
+ */
+export const HAWKS_PLAN_TIMES = ["09:00", "15:00"] as const;
+
+export function hawksPlanBookings(now: Date, tz: string, leagueId: string): Array<{ at: Date; reason: string; idempotencyKey: string }> {
+  const today = localParts(now, tz).date;
+  return HAWKS_PLAN_TIMES.map((t) => ({ at: localInstant(today, t, tz), t }))
+    .filter(({ at }) => at > now)
+    .map(({ at, t }) => ({ at, reason: `${t} plan`, idempotencyKey: `${leagueId}|plan|${at.toISOString()}` }));
+}
