@@ -406,3 +406,15 @@ Grid on the training seasons: β ∈ {0.25, 0.5, 0.75, 1.0}; the rate part untou
 - Promotion: ships (as `fit.params.vacated`, `nba-daily-v1.4`) if band RMSE improves and lineup points gain at least
   twice their standard error on the test season. Caveat on the record: the study counts only absences that are already
   one game old; production's tag-based superset is untested until a season of snapshots exists.
+
+### Results and decision of round 4 (Oct 22, 2026; `pnpm backtest:nba:vacated`, `docs/backtest/nba-vacated.json`)
+Training band RMSE: live 9.905; β = 0.25 → 9.956, 0.5 → 10.214, 0.75 → 10.513, 1.0 → 10.803. Every β is worse, and
+monotonically so. Test season with the least-bad β = 0.25: band RMSE 9.830 vs 9.742, band bias +1.48 vs +0.15, lineup
+126.79 vs 126.74 (+0.04 ± 0.03).
+- **N20 rejected.** No β helps; the bias says why: the 3-game minutes mean already carries the redistribution. A
+  teammate who missed the previous game left his minutes to the others *in that game*, and that game is the heaviest
+  in the EW window, so the boost counts the same minutes twice.
+- **N21 rejected.** Lineup points do not move.
+- **Decision: no change.** `fit.params.vacated` stays absent; the model code accepts the block but nothing sets it. A
+  version of this idea that could still work is the *first* absence (the teammate out tonight for the first time,
+  known only from ESPN's OUT tag), which the 3-game mean cannot have seen; it needs a season of snapshots to test.

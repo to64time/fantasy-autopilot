@@ -189,3 +189,16 @@ describe("tonightPlayRate (round 3 D)", () => {
     expect(tonightPlayRate(oneBack, base)).toBe(1);
   });
 });
+
+describe("vacated minutes (round 4)", () => {
+  it("raises the minutes by beta × vacated / present, capped, only when both sums are given", () => {
+    const params: NbaFitParams = { ...base, minutes: { halfLife: 0, shrinkGames: 0 }, vacated: { beta: 0.5, cap: 42 } };
+    const history = [game(2026, 30, 20), game(2026, 30, 20)];
+    const fit: NbaFit = { version: "t", fittedAt: "t", method: "minutes-rate", params };
+    expect(projectNba({ ruleset, position: "G", history, fit })!.minutes).toBeCloseTo(30, 6);
+    expect(projectNba({ ruleset, position: "G", history, fit, context: { vacatedMinutes: 30, presentMinutes: 150 } })!.minutes).toBeCloseTo(30 * (1 + 0.5 * 0.2), 6);
+    expect(projectNba({ ruleset, position: "G", history, fit, context: { vacatedMinutes: 200, presentMinutes: 100 } })!.minutes).toBe(42);
+    expect(projectNba({ ruleset, position: "G", history, fit, context: { vacatedMinutes: 30 } })!.minutes).toBeCloseTo(30, 6);
+    expect(projectNba({ ruleset, position: "G", history, fit: { ...fit, params: base }, context: { vacatedMinutes: 30, presentMinutes: 150 } })!.minutes).toBeCloseTo(30, 6);
+  });
+});
