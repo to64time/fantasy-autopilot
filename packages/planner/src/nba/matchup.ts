@@ -8,7 +8,7 @@
 import { seededRandom } from "@fa/core";
 import type { NbaGame, NbaPlayerGame, NbaTeam } from "@fa/ingest";
 import type { Ruleset } from "@fa/rules";
-import { pointsOf } from "@fa/models";
+import { pointsOf, regularSeasonOnly } from "@fa/models";
 import { type DailyPlayer, planDailyLineup } from "./daily";
 import { remainingGames } from "./ros";
 
@@ -19,7 +19,7 @@ export function nbaPointsSd(history: readonly NbaPlayerGame[], ruleset: Ruleset,
   let s1 = 0;
   let s2 = 0;
   let games = 0;
-  for (const g of [...history].sort((a, b) => a.gameDate.localeCompare(b.gameDate))) {
+  for (const g of regularSeasonOnly(history).sort((a, b) => a.gameDate.localeCompare(b.gameDate))) {
     if (g.dnp || (g.stats.min ?? 0) <= 0) continue;
     const x = pointsOf(ruleset, position, g);
     w = w * d + 1;

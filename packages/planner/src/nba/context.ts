@@ -49,9 +49,10 @@ export function nbaDayContexts(schedule: readonly NbaGame[], date: string, box: 
  */
 export function nbaAppearances(history: readonly NbaPlayerGame[], team: NbaTeam | undefined, schedule: readonly NbaGame[], date: string): boolean[] {
   const played = (g: NbaPlayerGame) => !g.dnp && (g.stats.min ?? 0) > 0;
-  const withTeam = team ? history.filter((g) => g.team === team && g.gameDate < date).sort((a, b) => a.gameDate.localeCompare(b.gameDate)) : [];
+  const regular = history.filter((g) => g.seasonType === 2);
+  const withTeam = team ? regular.filter((g) => g.team === team && g.gameDate < date).sort((a, b) => a.gameDate.localeCompare(b.gameDate)) : [];
   if (!team || !withTeam.length) {
-    return history
+    return regular
       .filter((g) => g.gameDate < date)
       .sort((a, b) => a.gameDate.localeCompare(b.gameDate))
       .slice(-APPEARANCE_GAMES)

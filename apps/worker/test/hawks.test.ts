@@ -104,6 +104,11 @@ describe("the Hawks' day", () => {
     const theirs = parseRosterInfo(theirsData);
     const m = hawksMatchup(mine, theirs, { ...src, ruleset }, fit, "2026-10-21", { crosswalk });
     expect(m.opponentTeamId).toBe("opp-team");
+    expect(m.opponentName).toBe("opp-team"); // not in the league's team list
+    expect(mine.teams).toHaveLength(30);
+    expect(mine.teams.find((t) => t.id === mine.opponentTeamIds[0])?.name).toBeTruthy();
+    expect(mine.record).toBe("0-0-0");
+    expect(mine.rank).toBe("24th");
     expect(m.dates).toEqual(["2026-10-21", "2026-10-22"]);
     expect(m.pWin).toBeGreaterThan(0.4);
     expect(m.pWin).toBeLessThan(0.6);

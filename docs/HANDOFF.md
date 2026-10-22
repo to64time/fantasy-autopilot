@@ -4,6 +4,21 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2x — Thursday Oct 22, 2026 — after PR #17
+Branch `claude/amazing-maxwell-4x4w59` restarted from `main` (PR #17 merged by Kyle's "merge it"). Kyle: "keep building".
+- **Regular season only**: the live projection folded every box row, including last season's playoff and play-in
+  games (season types 3 and 5, 2,589 rows in 2025-26), while every backtest used regular-season rows only.
+  `regularSeasonOnly` in `@fa/models` now filters at `projectNba`, `nbaPointsSd`, the fitted path's game count and
+  `nbaAppearances`, so production matches what was tested. No preseason rows exist in the files.
+- **Fantrax roster parse** now carries the league's 30 team names, the Hawks' record and rank; the matchup line names
+  the opponent.
+- **Round 4, vacated minutes** (pre-registered, `pnpm backtest:nba:vacated`, `docs/backtest/nba-vacated.json`):
+  rejected. Every β makes the band RMSE worse (train 9.956+ vs 9.905; test 9.830 vs 9.742, bias +1.48) because the
+  3-game minutes mean already holds the redistribution from the game the teammate first missed. Fixture unchanged at
+  v1.3; the `vacated` param exists but is unset. The testable variant left is the first-night absence from ESPN's OUT
+  tag, which needs a season of snapshots.
+- **Next (NBA)**: unchanged from Session 2w below (go-live first).
+
 ## Session 2w — Wed Oct 21 (afternoon) to Thu Oct 22, 2026 — NBA daily projection v1 → v1.3, scorecard, team page, ROS, trades, matchups, hardening
 Branch `claude/amazing-maxwell-4x4w59` from `main` (PR #16 merged). Kyle picked "the minutes × rates model" from the
 multiple-choice list of next builds. Cloud only, no browser; the box-score history came from sportsdataverse's

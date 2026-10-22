@@ -128,6 +128,15 @@ describe("NBA projection", () => {
   });
 });
 
+describe("NBA projection learns from regular-season games only", () => {
+  it("ignores playoff and play-in rows, as the backtest did", () => {
+    const history = [game(2026, 30, 20), game(2026, 40, 40, { seasonType: 3 }), game(2026, 5, 2, { seasonType: 5 })];
+    const p = projectNba({ ruleset, position: "G", history, fit: { version: "t", fittedAt: "t", method: "minutes-rate", params: base } })!;
+    expect(p.minutes).toBeCloseTo(30, 6);
+    expect(p.games).toBe(1);
+  });
+});
+
 describe("NBA projection round 2 minutes signals", () => {
   const params: NbaFitParams = { ...base, minutes: { halfLife: 0, shrinkGames: 0 } };
   it("returnRun: the trailing run of games played after an absence of at least `absence` team games", () => {
@@ -178,5 +187,18 @@ describe("tonightPlayRate (round 3 D)", () => {
     expect(tonightPlayRate([true, false, false, false, false, false], params)).toBeCloseTo(0.64 / 4, 6);
     expect(tonightPlayRate([true, false, true], params)).toBeCloseTo((2 + 0.64) / 4, 6);
     expect(tonightPlayRate(oneBack, base)).toBe(1);
+  });
+});
+
+describe("vacated minutes (round 4)", () => {
+  it("raises the minutes by beta × vacated / present, capped, only when both sums are given", () => {
+    const params: NbaFitParams = { ...base, minutes: { halfLife: 0, shrinkGames: 0 }, vacated: { beta: 0.5, cap: 42 } };
+    const history = [game(2026, 30, 20), game(2026, 30, 20)];
+    const fit: NbaFit = { version: "t", fittedAt: "t", method: "minutes-rate", params };
+    expect(projectNba({ ruleset, position: "G", history, fit })!.minutes).toBeCloseTo(30, 6);
+    expect(projectNba({ ruleset, position: "G", history, fit, context: { vacatedMinutes: 30, presentMinutes: 150 } })!.minutes).toBeCloseTo(30 * (1 + 0.5 * 0.2), 6);
+    expect(projectNba({ ruleset, position: "G", history, fit, context: { vacatedMinutes: 200, presentMinutes: 100 } })!.minutes).toBe(42);
+    expect(projectNba({ ruleset, position: "G", history, fit, context: { vacatedMinutes: 30 } })!.minutes).toBeCloseTo(30, 6);
+    expect(projectNba({ ruleset, position: "G", history, fit: { ...fit, params: base }, context: { vacatedMinutes: 30, presentMinutes: 150 } })!.minutes).toBeCloseTo(30, 6);
   });
 });

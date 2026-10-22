@@ -388,3 +388,33 @@ Training rates (realized, 10 pseudo-games toward A1's mean): second game back **
 - **Decision: `nba-daily-v1.3`** = v1.2 + `returnedPlay: { absence: 5, rates: [0, 0.552, 0.723] }`, read by
   `tonightPlayRate` for untagged players in tonight's lineup (`dailyExpectation`), and by the backtest's returned
   variant. The rest-of-season rule and the first-night-back number are unchanged.
+
+## Round 4 — vacated minutes, pre-registered (Oct 22, 2026, before the run)
+When a rotation teammate is out, the others play more. v1.3's minutes know nothing about tonight's teammates. Candidate
+**V**: minutes' = minutes × (1 + β × vacated / present), capped at 42, where for the player's team tonight
+- a rotation player is one whose projected minutes (the same EW minutes the model uses) are 20 or more,
+- `vacated` = the projected minutes of rotation teammates who **missed the team's previous game too** (their last
+  appearance flag is false): known before tip-off from the box scores alone, so no hindsight. A teammate out for the
+  first time tonight is not counted, even though production would often see his OUT tag; production adds the
+  ESPN-tagged OUT rotation players on top (a superset, documented),
+- `present` = the projected minutes of the rotation players not counted as vacated (himself included).
+Grid on the training seasons: β ∈ {0.25, 0.5, 0.75, 1.0}; the rate part untouched; everything else = the live fit.
+- N20. β fits between 0.5 and 1.0 (vacated minutes are mostly redistributed, not lost to deeper bench players) and the
+  variant lowers band RMSE by at least 0.5%.
+- N21. Lineup points rise by 0.2 or more per roster-day: the marginal starter is exactly the player whose minutes jump
+  when a teammate sits.
+- Promotion: ships (as `fit.params.vacated`, `nba-daily-v1.4`) if band RMSE improves and lineup points gain at least
+  twice their standard error on the test season. Caveat on the record: the study counts only absences that are already
+  one game old; production's tag-based superset is untested until a season of snapshots exists.
+
+### Results and decision of round 4 (Oct 22, 2026; `pnpm backtest:nba:vacated`, `docs/backtest/nba-vacated.json`)
+Training band RMSE: live 9.905; β = 0.25 → 9.956, 0.5 → 10.214, 0.75 → 10.513, 1.0 → 10.803. Every β is worse, and
+monotonically so. Test season with the least-bad β = 0.25: band RMSE 9.830 vs 9.742, band bias +1.48 vs +0.15, lineup
+126.79 vs 126.74 (+0.04 ± 0.03).
+- **N20 rejected.** No β helps; the bias says why: the 3-game minutes mean already carries the redistribution. A
+  teammate who missed the previous game left his minutes to the others *in that game*, and that game is the heaviest
+  in the EW window, so the boost counts the same minutes twice.
+- **N21 rejected.** Lineup points do not move.
+- **Decision: no change.** `fit.params.vacated` stays absent; the model code accepts the block but nothing sets it. A
+  version of this idea that could still work is the *first* absence (the teammate out tonight for the first time,
+  known only from ESPN's OUT tag), which the 3-game mean cannot have seen; it needs a season of snapshots to test.
