@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { dailyBookings } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -25,7 +25,7 @@ describe("dailyBookings", () => {
     const now = new Date("2026-10-15T11:00:00Z"); // Thu Oct 15, 04:00 PDT
     const b = dailyBookings({ games, now, league, tz });
     expect(b.map((x) => [x.reason, at(x), x.week])).toEqual([["T-90 BUF@LA", "2026-10-15T22:45:00.000Z", 6]]);
-    expect(b[0]!.idempotencyKey).toBe("hypeseason|6|T-90 BUF@LA|2026-10-15");
+    expect(b[0]!.idempotencyKey).toBe("hypeseason|6|T-90|2026-10-15T22:45:00.000Z");
     expect(b[0]!.focus).toBeUndefined();
   });
   it("on Sunday books the 8:30 plan and one T-90 per kickoff slot, naming every game in the slot", () => {
@@ -53,7 +53,7 @@ describe("dailyBookings", () => {
   it("on Tuesday the week has rolled to 7, no kickoff is near, and the waiver run is booked for 18:00 local", () => {
     const now = new Date("2026-10-20T11:00:00Z"); // Tue Oct 20, 04:00 PDT
     const b = dailyBookings({ games, now, league, tz });
-    expect(b).toEqual([expect.objectContaining({ reason: "Waiver run", focus: "waivers", week: 7, idempotencyKey: "hypeseason|7|Waiver run|2026-10-20" })]);
+    expect(b).toEqual([expect.objectContaining({ reason: "Waiver run", focus: "waivers", week: 7, idempotencyKey: "hypeseason|7|Waiver run|2026-10-21T01:00:00.000Z" })]);
     expect(at(b[0]!)).toBe("2026-10-21T01:00:00.000Z");
     expect(dailyBookings({ games, now, league: { id: "hypeseason" }, tz })).toEqual([]);
   });
@@ -64,6 +64,19 @@ describe("dailyBookings", () => {
     expect(b.map((x) => x.reason)).toEqual(["T-90 DET@KC", "Sunday 8:30 plan", "T-90 GB@DAL"]);
     expect(dailyBookings({ games, now, league: { id: "x" }, tz, myNflTeams: new Set(["CIN"]) }).map((x) => x.reason)).toEqual(["Sunday 8:30 plan"]);
   });
+  it("keys each run on its own instant: an evening re-run and the next 4 AM run book the same runs once", () => {
+    const evening = dailyBookings({ games, now: new Date("2026-10-18T04:00:00Z"), league, tz }); // Sat Oct 17, 21:00 PDT
+    const morning = dailyBookings({ games, now: new Date("2026-10-18T11:00:00Z"), league, tz }); // Sun Oct 18, 04:00 PDT
+    const shared = morning.filter((m) => evening.some((e) => e.at.getTime() === m.at.getTime() && e.reason === m.reason));
+    expect(shared.map((x) => x.reason)).toEqual(["T-90 DET@KC NYJ@MIA", "T-90 SEA@ARI", "T-90 GB@DAL"]);
+    for (const m of shared) expect(evening.find((e) => e.at.getTime() === m.at.getTime() && e.reason === m.reason)!.idempotencyKey).toBe(m.idempotencyKey);
+    expect(cloudReadBookings(evening, new Date("2026-10-18T04:00:00Z"), "hypeseason").map((r) => r.idempotencyKey)).toEqual(
+      cloudReadBookings(shared, new Date("2026-10-18T11:00:00Z"), "hypeseason").map((r) => r.idempotencyKey),
+    );
+    // A slot's game list changing with my rostered teams does not book that slot twice.
+    const narrower = dailyBookings({ games, now: new Date("2026-10-18T11:00:00Z"), league, tz, myNflTeams: new Set(["KC"]) });
+    expect(narrower.find((x) => x.reason === "T-90 DET@KC")!.idempotencyKey).toBe(morning.find((x) => x.reason === "T-90 DET@KC NYJ@MIA")!.idempotencyKey);
+  });
   it("books nothing once the schedule has no game left", () => {
     expect(dailyBookings({ games, now: new Date("2026-10-24T11:00:00Z"), league, tz })).toEqual([]);
   });
@@ -71,5 +84,24 @@ describe("dailyBookings", () => {
     const dec = [game(14, "A", "B", "2026-12-13T18:00:00Z")];
     const b = dailyBookings({ games: dec, now: new Date("2026-12-13T12:00:00Z"), league: { id: "x" }, tz });
     expect(b.map((x) => [x.reason, at(x)])).toEqual([["T-90 A@B", "2026-12-13T16:30:00.000Z"], ["Sunday 8:30 plan", "2026-12-13T16:30:00.000Z"]]);
+  });
+});
+
+describe("cloudReadBookings", () => {
+  it("books one cloud read 15 minutes before each plan run, shared by runs at the same moment", () => {
+    const now = new Date("2026-10-18T11:00:00Z"); // Sun Oct 18, 04:00 PDT: 8:30 plan + T-90 at 8:30, 11:55, 15:50
+    const reads = cloudReadBookings(dailyBookings({ games, now, league, tz }), now, "hypeseason");
+    expect(reads.map((r) => [at(r), r.week])).toEqual([
+      ["2026-10-18T15:15:00.000Z", 6],
+      ["2026-10-18T18:40:00.000Z", 6],
+      ["2026-10-18T22:35:00.000Z", 6],
+    ]);
+    expect(reads[0]!.reason).toMatch(/^Yahoo read before /);
+    expect(reads.map((r) => r.idempotencyKey)).toEqual(["hypeseason|yahoo-read|2026-10-18T15:30:00.000Z", "hypeseason|yahoo-read|2026-10-18T18:55:00.000Z", "hypeseason|yahoo-read|2026-10-18T22:50:00.000Z"]);
+  });
+  it("reads at once when the plan run is less than 15 minutes away", () => {
+    const now = new Date("2026-10-18T15:25:00Z");
+    const reads = cloudReadBookings([{ at: new Date("2026-10-18T15:30:00Z"), reason: "Sunday 8:30 plan", week: 6, idempotencyKey: "k" }], now, "hypeseason");
+    expect(reads.map(at)).toEqual(["2026-10-18T15:25:00.000Z"]);
   });
 });

@@ -152,6 +152,9 @@ importers:
       '@fa/connector-manual':
         specifier: workspace:*
         version: link:../../packages/connectors/manual
+      '@fa/connector-yahoo':
+        specifier: workspace:*
+        version: link:../../packages/connectors/yahoo
       '@fa/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -182,6 +185,9 @@ importers:
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(postgres@3.4.7)
+      playwright-core:
+        specifier: 1.64.0
+        version: 1.64.0
     devDependencies:
       '@trigger.dev/build':
         specifier: 4.7.3

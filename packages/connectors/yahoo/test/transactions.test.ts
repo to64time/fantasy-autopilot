@@ -4,6 +4,7 @@ import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-man
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import {
+  LoginRequiredError, PageUnavailableError,
   RecordedBrowser, addDrop, addPlayerUrl, buildTransactionBody, dropPlayerUrl, parsePendingClaims, parsePlayersPage, parseTransactionForm, playersUrl, teamPageUrl,
 } from "../src/index";
 import { renderConfirmPage, renderPlayersPage, renderTeamPage, type FreeAgentRow } from "./synthetic";
@@ -190,9 +191,21 @@ describe("addDrop", () => {
     });
     expect(await addDrop(browser, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id, pendingClaimDrops: committed })).toMatchObject({ outcome: "confirmed", posted: true });
   });
+  it("stops at a login page on the players list or the confirmation page", async () => {
+    // Yahoo's sign-in form stops the whole pass before anything is posted (the move keeps its approval).
+    const login = renderTeamPage([], index, { login: true });
+    const onList = new RecordedBrowser({ ...pages([faRow(fa)]), [listUrl("WR")]: login });
+    await expect(addDrop(onList, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).rejects.toBeInstanceOf(LoginRequiredError);
+    const onConfirm = new RecordedBrowser({ ...pages([faRow(fa)]), [confirmUrl]: login });
+    await expect(addDrop(onConfirm, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).rejects.toBeInstanceOf(LoginRequiredError);
+    expect([...onList.posts, ...onConfirm.posts]).toEqual([]);
+    // A page that only links to login.yahoo.com is not proof of a sign-in: that move fails on its content, the pass goes on.
+    const linkOnly = new RecordedBrowser({ ...pages([faRow(fa)]), [listUrl("WR")]: `<html><body><a href="https://login.yahoo.com/">Sign in</a></body></html>` });
+    expect(await addDrop(linkOnly, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/no player rows/) });
+  });
   it("goes through signed-in pages that carry Yahoo's top bar (its login.yahoo.com links, as on Kyle's real Week 5 page)", async () => {
-    // The links in the real page's #ybar: sign in, account, sign out. A signed-in confirmation page has no roster
-    // tables, so the loose team-page test read it as a sign-in and failed every pickup before posting.
+    // The links in the real page's #ybar: account, add account, sign out. A signed-in players list or confirmation page
+    // has no roster tables, so the loose team-page test would have read them as a sign-in and failed every pickup.
     const topBar = `<div id="ybar"><a href="https://login.yahoo.com/?.crumb=&amp;as=1&amp;login=&amp;src=sports&amp;.done=">Sign in</a><a href="https://login.yahoo.com/myaccount/overview/?src=sports">Account</a><a href="https://login.yahoo.com/account/logout?logout_all=1&amp;src=sports">Sign out</a></div>`;
     const withBar = (html: string) => html.replace("<body>", `<body>${topBar}`);
     const p = pages([faRow(fa)]);
@@ -202,11 +215,29 @@ describe("addDrop", () => {
     expect(await addDrop(browser, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "confirmed", posted: true });
     expect(browser.posts).toHaveLength(1);
   });
-  it("stops at a login page on the players list or the confirmation page", async () => {
-    const login = renderTeamPage([], index, { login: true });
-    const onList = new RecordedBrowser({ ...pages([faRow(fa)]), [listUrl("WR")]: login });
-    expect(await addDrop(onList, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/login/) });
-    const onConfirm = new RecordedBrowser({ ...pages([faRow(fa)]), [confirmUrl]: login });
-    expect(await addDrop(onConfirm, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/login/) });
+  it("holds the move (approval kept, nothing posted) when Yahoo will not show a page for now, and fails it on a 404", async () => {
+    const statusOf = (url: string, status: number) => {
+      const b = new RecordedBrowser(pages([faRow(fa)]));
+      const get = b.get.bind(b);
+      b.get = async (u) => ({ ...(await get(u)), ...(u === url ? { status, html: "<html>error</html>" } : {}) });
+      return b;
+    };
+    for (const url of [teamUrl, listUrl("WR"), confirmUrl]) {
+      for (const status of [500, 999]) {
+        const b = statusOf(url, status);
+        await expect(addDrop(b, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).rejects.toBeInstanceOf(PageUnavailableError);
+        expect(b.posts).toEqual([]);
+      }
+    }
+    for (const status of [404, 400, 405, 422]) {
+      const wrong = statusOf(confirmUrl, status);
+      expect(await addDrop(wrong, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(String(status)) });
+    }
+    for (const status of [403, 429, 503]) {
+      await expect(addDrop(statusOf(listUrl("WR"), status), { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).rejects.toBeInstanceOf(PageUnavailableError);
+    }
+    // A 200 page that is not the team page (Yahoo's "Something went wrong") is not proof of anything either: held.
+    const errorPage = new RecordedBrowser({ ...pages([faRow(fa)]), [teamUrl]: "<html><body>Something went wrong.</body></html>" });
+    await expect(addDrop(errorPage, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).rejects.toBeInstanceOf(PageUnavailableError);
   });
 });

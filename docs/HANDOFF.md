@@ -4,6 +4,51 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3d — Thursday Oct 22, 2026 (2:10 PM PT on) — the Yahoo cloud browser line brought up to date with main
+Same chat as 3c. Kyle: "can we keep building other things", then picked "Ship the Yahoo cloud branch" from the list.
+Branch `claude/yahoo-cloud-on-main` = `claude/eager-sagan-ld7z1n` (27 commits, Oct 17-19) + main (`faf463f`) + 3c.
+- **Migrations regenerated** after main's applied `0002_needy_warhawk` (the `fantrax` platform value):
+  `0003_executor_lease_browser_session` (drizzle-kit from the merged schema; the SQL is identical to the branch's old
+  0002) and the custom `0004_enable_row_level_security` (the branch's old 0003, eleven tables). Snapshot chain
+  0002 → 0003 → 0004 checked; `generate` reports no further changes. Comments citing the numbers updated.
+- **SETUP's cloud browser section is now §9** (main's §8 is Fantrax); its references in CLAUDE.md, DASHBOARD,
+  YAHOO-CONNECTOR, the System page, `executor-state.ts`, `env.ts` and the PC executor moved with it. Older handoff
+  entries keep the §8 they were written with.
+- Conflicts: CLAUDE.md (the Browserless rule kept beside main's Fantrax paragraph and layout lines), DASHBOARD step 7
+  (the branch's built version), HANDOFF (main's entries first, then the branch's with a note), the exceptions test
+  (both tests). `apps/web/tsconfig.tsbuildinfo` stays untracked, as on main.
+- `pnpm check`: 675 pass, 5 skipped. The worker has 6 schedules of the free plan's 10 (`yahoo-cloud-dispatch` every
+  10 minutes on the micro machine returns at once while `YAHOO_CLOUD` is not `run`).
+- **Found: main's Fantrax cloud jobs conflict with Trigger.dev's terms.** The Oct 17 finding that sent the Yahoo
+  browser to Browserless (Trigger.dev's docs: direct scraping of third-party sites from Trigger.dev Cloud without the
+  owner's permission is prohibited, results in account suspension, and any tool must go through a proxy) lived only on
+  this branch, so main's Fantrax line (Oct 21) never saw it. `hawks-daily` and `hawks-execute` fetch fantrax.com's
+  JSON API directly from Trigger.dev Cloud. Nothing has reached Fantrax yet (no cookie, so `fantraxClient()` throws
+  before any request). **Kyle's call before the cookie goes in**: route the Fantrax calls through Browserless (the same
+  route as Yahoo; its free units are the constraint), run them from his PC, or accept the risk to the whole
+  Trigger.dev account.
+- **After this PR merges**: GitHub → Actions → **Set up database** (applies 0003 and 0004; the PC executor stops with
+  "the database is missing the executor tables" until then), then **Deploy jobs**. Kyle's PC checkout is still at
+  `9edc233` with uncommitted edits in `packages/players` and `packages/rules`: stash or commit them before pulling.
+  `YAHOO_CLOUD` stays unset (off) until he does SETUP §9.
+- PR #11 is superseded by this branch (Session 2v below says so); close it with this PR's merge.
+
+## Session 3c — Thursday Oct 22, 2026 (about 2 PM PT) — `NBA_SEASON` set; the cookie still waits for Kyle
+Branch `claude/hawks-nba-season-env` from `main` (`faf463f`, PR #23 merged). A cloud session driving Kyle's Chrome
+through Claude in Chrome. Kyle: "take over my computer and do SETUP.md §8 steps 1-2 for the Hawks, plus the
+follow-ups", then "I'm going to have to do it later" and "keep building other things".
+- **Done**: `NBA_SEASON=2027` added to Trigger.dev Production (just before 2 PM PT; the list now has 8 variables,
+  values masked).
+- **Not done: `FANTRAX_COOKIE`.** Claude does not copy or paste a cookie value (the secret-value exception above in
+  CLAUDE.md; the Chrome extension also cannot open DevTools). Kyle stepped away before pasting; the prepared form was
+  closed unsaved, nothing else changed.
+- **State at 2 PM PT (Supabase, read-only)**: no Hawks exception and no Hawks snapshot of any kind. The 3 PM PT
+  `hawks-daily` will raise `login-required` ("Fantrax: cookie needed") and push; later runs hold on it.
+- **Next:** 1. Kyle: the cookie (SETUP §8 step 1 into Trigger.dev → Environment variables → Production →
+  `FANTRAX_COOKIE`); then a session resolves the `login-required` exception on the site's Exceptions page, runs
+  `hawks-daily` once with Test, and reads the plan text, the matchup line (`teamId` answered or `matchupNote`) and the
+  `fantrax-roster` snapshot. 2-4 unchanged from Session 3a.
+
 ## Session 3b — Thursday Oct 22, 2026 (1:30-2 PM PT) — the takeover: PRs merged, worker redeployed
 Branch `claude/trusting-edison-ruqx1p` (Session 2z's), cloud only, no computer attached. Kyle: "take it over and do
 it", then "take over my computer and do the cookie and the trigger.dev".
@@ -449,7 +494,301 @@ reads from his signed-in Chrome were GET-only and nothing was saved on FODS.
 
 ---
 
-## Session 2t — Saturday Oct 17, 2026 — lineup lock settled; the website set up from a browser
+*(The entries from here down to Session 2t, Oct 17-19, are the `claude/eager-sagan-ld7z1n` line: the Yahoo cloud
+browser and row-level security. That branch was merged with main on Oct 22 in Session 3c; main's own entries for
+the same days are above.)*
+
+## Session 2v — Monday Oct 19, 2026 — merge candidate: cloud browser + row-level security
+- A cloud session on branch `claude/eager-sagan-ld7z1n`. Kyle opened with 2u's summary and hasn't checked Sunday's
+  save yet.
+- **Nothing on GitHub changed after Saturday 22:13 UTC.** No push to any branch, PR #11 still open and green.
+  "Set up database" and "Deploy jobs" have never run from Actions. So the database and the Trigger.dev jobs were
+  set up from the PC (`pnpm db:seed`, `pnpm run deploy`), or not yet. Nothing here can tell which.
+- **2u's summary had the row-level security task as "waiting on Kyle". It was done on Saturday** (branch
+  `claude/cool-thompson-z6qjar`, `ab49d87`, the entry "Session 2u, a parallel session" below) but no PR was opened.
+  Kyle (Oct 19): ship it with the cloud branch.
+- **This branch is the merge candidate:**
+  - the cloud branch's tip `e250687`, fast-forwarded from main (main `9edc233` is already in it);
+  - the security branch merged in `e627eb3`.
+  - Only HANDOFF conflicted; both 2u entries are kept. The cloud branch has no schema change after the security
+    branch's base `caac95d`, so migration 0003's table list still matches `schema.ts`.
+  - `pnpm check`: 565 pass, 6 skipped (562 + the RLS tests). `pnpm yahoo:rehearse` (`CHROME_PATH=/opt/pw-browsers/chromium`
+    in the cloud): 1 post, confirmed.
+- **Kyle asked for the site's address; nothing here has it.** The repo has only SETUP's example, Vercel isn't linked
+  to the repo (no deployment statuses on any commit), and the cloud proxy blocks `vercel.app`. Kyle then said "set up
+  database". Set up database (on main) was run from here and failed at its first step: the repository secret
+  `DATABASE_URL` doesn't exist. Nothing was written. So the browser-only setup (SETUP, top section) hasn't started, and
+  Sunday's save didn't go through the system unless the PC used a database of its own. Kyle does SETUP's
+  browser-only steps 1-2 (Supabase, then the secret). Then a session runs Set up database again from main.
+- **The database is set up (Oct 19, 22:24 UTC).** Kyle's two free Supabase projects were in use, so he paused one
+  (Neon was the alternative, but the PC loop's 5-minute checks would use up its ~100 free compute hours a month) and
+  created `fantasy-autopilot` (East US, North Virginia, nano). The first secret was not a URI
+  (`ERR_INVALID_URL`). The direct connection is IPv6-only, so the secret is the **session pooler** URI
+  (`aws-0-us-east-1.pooler.supabase.com:5432`). Set up database (main, run 3) is green:
+  - `league hypeseason ready`;
+  - automation all `recommend` (set_lineup, add, drop, add_drop, waiver_claim);
+  - protected Caleb Williams; QB pickups hidden; 2 declined trades.
+  Main's migrations only (0000-0001). Run it again after the merge for 0002 and 0003.
+  - Kyle pasted the database password into the chat. He was told it is exposed and how to reset it, and chose to
+    keep it. If it's ever reset, update `DATABASE_URL` everywhere it's stored (GitHub, Vercel, Trigger.dev, the PC's
+    `.env`).
+  - **The site is live: https://fantasy-autopilot-nine.vercel.app** (Vercel Hobby, team "to64time-4543's projects",
+    project `fantasy-autopilot`, root `apps/web`, deployed from main `9edc233`). Env: `DATABASE_URL`, `APPROVAL_SECRET`,
+    `SITE_SECRET`, both secrets kept in Kyle's Dashlane (fantasy-autopilot-approval, fantasy-autopilot-site). The repo
+    is now linked in Vercel: a push to main deploys, and other branches get preview deployments with the same env
+    (the same database).
+  - **Trigger.dev is set up and deployed (Oct 20, 01:32 UTC).** Kyle made the project and the env vars
+    (`APPROVAL_BASE_URL`, `APPROVAL_SECRET`, `DATABASE_URL`, `NTFY_TOPIC` from Dashlane "fantasy-autopilot-ntfy",
+    `SEASON`, `TZ_LOCAL`) and the two repo secrets, through a Claude in Chrome chat (this cloud session can't drive his
+    browser). Deploy jobs run 1 failed because the secrets were missing; run 3 is green and deployed version
+    `20261020.2` from main `9edc233`. No job has run yet, so the env vars and the bundled files are first checked on
+    the first run.
+  - **Still needed before any plan:** one roster import. `buildPlanInput` throws "No roster import" without one, so
+    every planner run fails until it exists. Tuesday Oct 20's 18:00 PT waiver run (the first Week 7 run) needs it
+    before then. That means the PC: `read --week 7` with the executor (SETUP §7: `login` first), or
+    `pnpm roster:import --paste` of his Yahoo team page. Week 7 starts Tuesday, so read with `--week 7` on Tuesday.
+    The PC isn't set up yet (no clone, no `.env`). Kyle has the Claude desktop app with Claude in Chrome connected
+    and computer use on, so a local Code session on his PC can do the installs.
+  - **ntfy is set up.** The first `NTFY_TOPIC` had symbols, so the app refused it. Kyle made a new letters-and-digits
+    topic and updated it in Dashlane, the app and Trigger.dev. Deploy jobs run 4 is green.
+- PR #11 is superseded by this branch: the RUNBOOK and SETUP lines it fixes are already here in their newer form.
+- Next:
+  - **Kyle:** check Sunday's save on the Activity page. If it's `confirmed`, say "merge it". A session then opens
+    the PR from this branch to main, gets it green, and closes PR #11.
+  - **Right after the merge, before the PC loop restarts:** GitHub → Actions → Set up database. It applies `0002`
+    (executor lease, browser session) and `0003` (row-level security). If it's skipped, the loop stops with "the
+    database is missing the executor tables".
+  - If Sunday's save failed: bring the Activity note or the PC window's last lines. The fix goes on this branch
+    before the merge.
+  - The rest is unchanged from 2u (cloud browser read-only first, SETUP §8; the decisions after Week 7 is graded on
+    Tue Oct 27).
+
+---
+
+## Session 2u, continued — Saturday Oct 17, 2026 (evening) — review round five
+- Kyle: "ok keep going". Round four's fixes had only been checked by me, so round five sent two independent reviewers
+  over commit `2058259`: one on code and Sunday safety, one on docs and tests.
+- **Safety reviewer: eight findings, all held, fixed in `f0c0ed1`:**
+  - Moves never held now run before held ones. Two stuck pickups used to keep a later lineup waiting about 80
+    minutes in the cloud.
+  - An unexpected error before a save (a parser meeting a page it does not know) holds that one move. It used to
+    abort the whole queue on every pass. On main the connectors catch their page errors, so no Sunday path hits this
+    there.
+  - A hold fails only after three tries over an hour, timed on the database clock.
+  - Cloud page errors are paced per move: the dispatcher's own 30-minute wait is only for Browserless or a bad key.
+  - The lease is renewed before every ledger write that ends a move.
+  - A push that times out is aborted.
+  - A stale `SingletonLock` no longer blocks the PC.
+  - The loop's first pass gets the same retry as the later ones.
+- **Correction to 2u above:** `2058259` deleted six round-three executor tests by an editing slip. Without them,
+  three fixes had no test:
+  - the lease renewed before a save;
+  - the row re-checked before a save;
+  - no fresh connection for a move finished elsewhere.
+
+  `f0c0ed1` restored all six unchanged, and they pass. A mutation check confirms each of those three fixes is caught
+  again.
+- **`5b68f0c`, the site:**
+  - System shows who holds the executor lease, the cloud browser's last check in plain words with what to do, and the
+    export's age (never the sealed text).
+  - Activity shows each move's newest ledger note, so a held move or a failure's reason is visible.
+- **Docs-and-tests reviewer: ten findings.** It reviewed `4a9352d`, before `f0c0ed1`. Checked against the current code:
+  - Already fixed by `f0c0ed1` or `5b68f0c`:
+    - the deleted tests;
+    - the hold clock;
+    - SETUP's held-move pacing;
+    - the RUNBOOK's "Activity: held for over an hour";
+    - the loop's first pass.
+  - Fixed in this commit:
+    - New tests, each confirmed by reverting its fix:
+      - the hour counts from the first hold and the next try from the last (hold notes with set times; the old test
+        could not tell them apart, because the database stamps notes with the real time);
+      - two holds with a move that ran between them are not "in a row";
+      - the stale-form check runs after the polite wait;
+      - `login` keeps waiting through Yahoo's own redirects;
+      - the profile counts as in use on a locked Windows `lockfile` and on a live Chromium of another user (the lock
+        probe is now injectable).
+    - The loop moved to `apps/pc-executor/src/loop.ts`, with tests. A setup problem (`SetupError`: no `DATABASE_URL`,
+      the league not seeded, migration 0002 not run) ends the loop. Since the first pass is also retried, it used to
+      just log every 5 minutes.
+    - `login` says when its window was closed, instead of "Timed out".
+  - Left as is: a save that throws a non-`NotPostedError` counts as sent. That is a backstop behind the connectors,
+    which already catch those errors themselves, so no test can reach it today.
+  - **Main's docs were wrong in three places** (Sunday runs on main):
+    - the RUNBOOK said an exception pauses only its own move, but any open exception stops every move;
+    - the sign-in steps did not say to stop the loop first and resolve the exception on the site;
+    - nothing said to leave the executor's window open: on main a closed window makes every later move fail, with
+      nothing posted, until the loop restarts.
+
+    Kyle (Oct 17): "Yes, PR to main". The docs-only fix is
+    [to64time/fantasy-autopilot#11](https://github.com/to64time/fantasy-autopilot/pull/11), branch
+    `claude/sunday-runbook-notes`. This branch already handles the window and the sign-in in code: when it merges,
+    keep its version of those RUNBOOK and SETUP lines.
+- **Verification:**
+  - Mutation checks:
+    - round five's seven fixes: 7 of 7 caught;
+    - the reviewer's list: 9 of 10 caught, and the tenth is the backstop above.
+  - Full suite: 562 pass, 6 skipped (with `98823e9`). Typecheck is clean.
+  - Once, under the load of a parallel mutation run, a full run had one unidentified failure. It did not reproduce
+    in two or three runs at once. It was most likely the bug below: an unseeded property test fails on a rare draw,
+    load or not.
+- **#11's first CI run failed on a real optimizer bug, not on its docs.** The unseeded `lineupValue` property test
+  (seed 1067759697) found that `optimizeLineup` kept the first lineup it searched when a later one only tied it.
+  - Example: with a WR and a TE on bye (value 0), it started the WR at W/T, benched the TE and left W/R empty. That
+    is only an `empty-starter-slot` warning, so the plan keeps it.
+  - Expected points are the same either way. A filled slot is never worse, though: the 0-value player may play
+    after all.
+  - Fixed on this branch in `98823e9`: equal totals are ranked by slots filled. It has a regression test, and CI's
+    seed fails without the fix and passes with it.
+  - It is not in #11, which was approved as docs only. The PR has a comment with the patch, and the job was re-run
+    once.
+- Next: merge #11 before Sunday 4:00 AM PT (docs only); the rest is unchanged from 2u above.
+
+---
+
+## Session 2u — Saturday Oct 17, 2026 — review rounds three and four on the cloud browser
+- A cloud session on branch `claude/inspiring-allen-2jgplk`. That branch was moved onto `221951a` (the tip of 2t's
+  `claude/charming-allen-3s7ql3`), so it carries all of 2t's cloud work plus this session's. Kyle opened with 2t's
+  summary; nothing new had arrived from him (no page saves, no mockup notes).
+- **Round three** (the round 2t left to re-run), on `f6d8365`:
+  - The two finders 2t planned (code and Sunday safety; docs and tests).
+  - A workflow with four more lenses (crashes and the lease; the sealed session and the connection; PC behaviour
+    against main; secrets and leaks). Every finding went to three skeptics (the code path, a reproduction in a
+    worktree, the impact), plus two completeness critics.
+  - 36 findings were checked and 31 held. The two "the Browserless token leaks" findings were refuted.
+- **Fixed in `caac95d`:**
+  - A page Yahoo will not show before a save now holds only that move. In the cloud, one bad page of any team used to
+    stop every move, and a status-200 error page failed a move for good with no push.
+  - The loose sign-in test is gone from the players, confirmation, review and propose pages. Every signed-in Yahoo
+    page carries login.yahoo.com links in its top bar, so a real pickup would have failed. **This is also on main.**
+  - A save that never left (`NotPostedError`) keeps the move approved. Right before each save the lease is renewed,
+    and the row and open exceptions are re-checked.
+  - Cloud:
+    - a sign-in page anywhere in a pass is a `login-page`, and its cookies are not sealed;
+    - the unconfirmed-save push goes out however the pass ended;
+    - a pass that loaded no page records nothing;
+    - pushes are retried;
+    - no move starts in the last 3 minutes of the 10-minute run;
+    - loads inside a move reconnect early, so a save keeps 30 s under the 60 s cap;
+    - the dispatcher's wait after page errors grows (`lib/dispatch.ts`).
+  - Bookings are keyed on each run's instant: an evening re-run of the planner booked the next day twice.
+  - PC: a second command meeting the open profile keeps the moves approved; a closed tab is replaced; a save never
+    goes out from a new tab; no more spurious "released the lease" line. The `apps/pc-executor` tests now run in CI.
+  - The export leaves out Yahoo Mail's own cookies and storage. The flaky session test is fixed.
+  - Mutation check: reverting any one of 30 fixes on its own makes a test fail
+    (`.claude/worktrees/mut`, script in the session's scratchpad).
+- **Round four, on `caac95d`:**
+  - Three lenses produced 18 findings. Kyle's usage limit stopped the workflow after the finders, so only one finding
+    went through all three skeptics (it held 3/3). I checked the other 17 against the code myself and fixed them all
+    in the next commit:
+    - **Held moves had no bound.** A move Yahoo kept refusing was retried every pass all week (every 5 minutes on the
+      PC, about 30 times a day in the cloud) and could run hours after Kyle changed his mind. Now every hold writes a
+      `held:` ledger note. A held move is tried again 10 minutes later at the earliest, and fails, with nothing posted,
+      an hour after its first hold (`holdState`, `HOLD_RETRY_MS`, `HOLD_LIMIT_MS`). After two holds in a row the
+      rest of the pass waits, and the dispatcher skips moves still waiting for their retry.
+    - "Not now" statuses are only 403, 408, 425, 429, 5xx and 999; any other error status fails the move.
+    - The cloud's deadline is also checked right before a save (`SAVE_GRACE_MS`).
+    - A move that failed with nothing sent gets one push ("an approved move was not made"). The unconfirmed-save push
+      goes out before the roster re-read, and each push gives up after 10 s.
+    - Backstop: an unexpected error after a save went out fails the move with an `unverified-write`; it never stays
+      approved.
+    - The stale-form check runs after the polite wait. The move budget resets after a save.
+    - PC: a crashed tab counts as closed; a replacement tab is always new, never one of Kyle's. The profile lock is
+      checked before launching (Windows `lockfile`, `SingletonLock` elsewhere), plus `exitCode=21|0` in the launch
+      call log. Closing the `login` window ends `login`. A `run --loop` pass that throws is logged and retried, where
+      the loop used to die. **That last one is also on main.** An export from a headless browser stores a plain Chrome
+      user agent.
+    - Docs: SETUP §7-8, RUNBOOK, YAHOO-CONNECTOR, CLAUDE.md. Exported sign-in cookies open every Yahoo service,
+      Mail included, and SETUP now says so.
+- **Corrections to 2t's notes:**
+  - The probe needs `YAHOO_CLOUD=read` first (SETUP §8 step 4 has the right order).
+  - The connection budget is 20 s, not 30 s.
+  - Guardrail exceptions raised within a pass do not stop that pass.
+- **Not verified from here:**
+  - the Trigger.dev deploy with `playwright-core` external;
+  - Browserless's real behaviour;
+  - whether Yahoo accepts the session from Browserless's address;
+  - the Windows profile-lock check (taken from Chromium's and Playwright's source; there is no Windows machine here).
+- Also found, pre-existing and outside this branch: no table has row-level security, so Supabase's anon key could
+  reach the ledger through its REST API. Queued as a separate suggested task; it needs a custom migration.
+- **Verification:**
+  - Mutation check of round four: reverting any one of 20 fixes on its own makes a test fail.
+  - The full suite was run on `2058259` minus the last two tests added: 541 pass, 6 skipped. Those two tests then
+    passed on their own.
+  - Typecheck and web typecheck are clean. `pnpm yahoo:rehearse` with real Chromium still confirms the lineup with
+    exactly 1 post.
+- **Two problems were also on main, and are now ported** (Kyle, Oct 17: "Yes, small PR to main"):
+  [to64time/fantasy-autopilot#10](https://github.com/to64time/fantasy-autopilot/pull/10), branch
+  `claude/sunday-main-fixes`.
+  1. The players, confirmation, review and propose pages get the strict sign-in test. Before, Sunday's possible K/DEF
+     pickup or Tuesday's claims could fail with a false "Yahoo asked for a login".
+  2. A `run --loop` pass that throws is logged and retried. Before, a database or Wi-Fi blip ended the game-day loop.
+
+  467 tests pass and the rehearsal is clean. Both changes are already on this branch in fuller form: when this branch
+  merges, keep its version of those lines.
+- **#10 merged** (Kyle: "merge it"; main `9edc233`, CI green). Main was then merged into this branch: the
+  conflicting lines kept this branch's versions, and the duplicate top-bar test was dropped. The suite passes (541, 6
+  skipped).
+- **Merge timing** (Kyle, Oct 17): merge this branch after Sunday's first live save. Then run Actions → Set up
+  database (migration 0002) before the PC executor's next start. Kyle asked about trying the cloud browser now.
+  Recommended waiting, and he took that path:
+  - Sunday's own setup isn't done yet: no Set up database or Deploy jobs run shows in Actions.
+  - Trying it means merging this branch under Sunday's first save.
+  - The first probe could make Yahoo ask for a sign-in again, which might also sign out the PC's profile the night
+    before game day.
+- Next:
+  - Before Sunday 4:00 AM PT: Kyle's Sunday setup (RUNBOOK-WEEK7, steps 1-5) on main, which now has #10's fixes.
+  - After Sunday's first save (Monday): merge this branch (it already contains main), then Set up database. Then the
+    cloud trial: SETUP §8 with `YAHOO_CLOUD=read`, `export-session`, the probe; moves stay on the PC until the probe
+    and a few reads look good.
+  - Then SETUP §8: the Browserless token, the session key and `YAHOO_CLOUD=read` (step 4), `export-session`, the
+    probe, then later `run`.
+  - The suggested task to enable row-level security on the Supabase tables is waiting for Kyle to start it. (2v: it's done, branch `claude/cool-thompson-z6qjar`, merged into the candidate.)
+  - The rest is unchanged from 2s.
+
+---
+
+## Session 2u, a parallel session — Saturday Oct 17, 2026 — row-level security on every table
+- A cloud session on branch `claude/cool-thompson-z6qjar`, from a pre-existing gap found in the cloud-browser review:
+  no table enabled Postgres row-level security. Supabase serves the `public` schema through its Data API to anyone
+  holding the anon key, which Supabase treats as public. Without RLS that key could read and write every table. For
+  example, it could insert an `actions` row as `submitted` (the executor would run it), hold `executor_leases`, or
+  replace or delete the sealed `browser_sessions` row. Nothing in the repo uses that key: the site, the jobs and the
+  PC executor connect with `DATABASE_URL` as the tables' owner.
+- **Built on the cloud-browser branch, not main.** The base is `claude/inspiring-allen-2jgplk` at `caac95d`. Drizzle's
+  migrator only applies a migration whose journal time is later than the last applied one (`created_at <
+  folderMillis` in drizzle-orm's `pg-core/dialect.js`). An RLS migration merged to main and applied first would make
+  the cloud branch's older `0002` be skipped silently, so the lease and session tables would never be created. So this
+  one is `0003`, after `0002`.
+- **Migration `0003_enable_row_level_security`** (`generate:custom`): `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` for
+  all 11 tables in `schema.ts`. It adds no policies and no FORCE. The owner bypasses RLS, so the app is unchanged.
+  `drizzle-kit generate` still reports no schema changes.
+- **`packages/db/test/rls.test.ts`:**
+  1. Every table in `public` has `relrowsecurity` and none has `relforcerowsecurity`. There are no policies, and the
+     table list equals `schema.ts`. A future table without RLS fails this test.
+  2. A Supabase-like PGlite database: a non-superuser owner without BYPASSRLS runs the migrations, and anon and
+     authenticated get every table through default privileges, as on Supabase.
+     - The owner runs the ledger (`recordIntent`, `transition`, `history`, `openActions`), the lease, the browser
+       session and exceptions.
+     - Both roles read 0 rows from every table. Their inserts into `actions` and `executor_leases` are refused, and
+       their updates and deletes touch nothing.
+
+  Mutation check: with the `browser_sessions` line removed, both tests fail, and anon reads the sealed session.
+- Docs: SETUP §1.4 (RLS is on, the anon and service_role keys are unused, "RLS enabled, no policy" advisor notes are
+  expected), the browser-only step 1, and §8.1. Also CLAUDE.md → Commands (a new table needs the same line) and the
+  `schema.ts` header.
+- `pnpm check`: 539 pass, 6 skipped page captures. Not checked against a real Supabase project (none from here).
+- Next:
+  - **Kyle: after merging, run GitHub → Actions → Set up database once.** It applies `0002` and `0003`.
+  - Merge order: this branch contains the whole cloud-browser branch plus one commit. Merge it after (or instead of)
+    `claude/inspiring-allen-2jgplk`.
+  - If the cloud branch gets more commits first, merge them in here. If it adds its own migration, keep this one last
+    (renumber it while it is still unapplied).
+  - Rest unchanged from 2t.
+
+---
+
+## Session 2t — Saturday Oct 17, 2026 — lineup lock settled; the website set up from a browser; the cloud browser
 - A cloud session on branch `claude/charming-allen-3s7ql3`, started from main `6e600c8` (PR #7 merged). Kyle opened
   with 2s's summary. Nothing new had arrived: no Yahoo page saves and no comments on the mockup.
 - **Lineup lock settled without the settings page.** Kyle's saved Week 5 page (Sat Oct 10) shows only Egbuka, whose
@@ -476,11 +815,99 @@ reads from his signed-in Chrome were GET-only and nothing was saved on FODS.
   on the last read.
 - Not checked: the deploy workflow past the CLI's login (no token here), and Supabase from a GitHub runner. Both are
   first checked on Kyle's first runs. The workflow files only reach the Actions tab once they are on main.
-- 466 tests pass, 6 skipped page captures.
+- 466 tests pass, 6 skipped page captures. **Merged as PR #9 (`036e136`)** on Kyle's "merge now".
+
+**Continued: the cloud browser on Yahoo (Kyle: "start now", then "Trigger.dev + Browserless").**
+- **Terms finding (verified at the source):** Trigger.dev's docs say "Direct scraping of third-party websites without
+  the site owner's permission using Trigger.dev Cloud is prohibited and will result in account suspension" (a proxy is
+  required). GitHub's Actions terms forbid any use of hosted runners unrelated to building, testing, deploying or
+  publishing the repo's software. So neither may run a browser against Yahoo directly. Kyle chose Browserless's free
+  plan (about 1,000 thirty-second units a month, 60 s sessions) driven from Trigger.dev over CDP. The other options
+  were PC only, an Oracle free server, or a spare home device. Recorded in CLAUDE.md and DASHBOARD step 7.
+- **Built (branch `claude/charming-allen-3s7ql3`, after `036e136`; off until Kyle switches it on):**
+  - `@fa/db`:
+    - `executor_leases`: one executor per league; database clock; renewal never takes over (`LeaseLostError`);
+      release is immediate.
+    - `browser_sessions`: sealed text plus `last_check`. Writes are guarded by `exported_at`, so a fresh export wins.
+    - Migration `0002_executor_lease_browser_session`.
+  - Behaviour changes on the PC (all rehearsed or tested):
+    - a sign-in page before a save keeps the move approved and raises login-challenge;
+    - a team page without roster tables fails that move instead of raising login-challenge;
+    - any new exception stops the rest of the pass;
+    - closing the window relaunches the browser.
+  - `@fa/connector-yahoo`:
+    - `session.ts`: AES-256-GCM, HKDF key from `YAHOO_SESSION_KEY`, `yahooOnly`.
+    - `page-browser.ts`: `TabYahooBrowser`, the PC's get/post shared with the cloud; 90 s timeout on the in-page save.
+    - `executor.ts`: `readPass` / `runPass` under the lease; options `loginBlocks` and `ready`; results
+      `busy` / `unavailable` / `login-required`.
+    - `ProviderUnavailableError`, `isSignInPage`, `stopsThePass`.
+    - A sign-in page before a move posts now throws, so the move stays approved. This holds on the PC too, where it
+      raises login-challenge as reads always did.
+    - `executeSubmitted` re-checks the row and any new exceptions right before each move.
+  - `apps/worker`:
+    - `yahoo-cloud` (probe / read / run; `concurrency: { total: 1 }`; no platform retry).
+    - `yahoo-cloud-dispatch`: every 10 min; skips without a usable session; 30 min backoff after a failure; ignores
+      paused moves.
+    - `CloudSession`: 30 s connection budget, 15 s page timeout, a fresh connection before each move, never a save
+      from a blank tab.
+    - `cloudPass`: records a `SessionCheck` and pushes only when it changes.
+    - The daily planner books a cloud read 15 min before each plan run when `YAHOO_CLOUD` is read or run.
+  - `apps/pc-executor`:
+    - Runs the shared pass.
+    - `export-session`: checks a signed-in team page, keeps only Yahoo cookies, resolves login-challenge.
+    - Releases the lease of its own stopped run (same host, dead pid).
+    - A clear error when migration 0002 is missing.
+    - `pnpm yahoo:rehearse` still confirms the save with 1 post.
+  - **Also fixed, pre-existing:** in SDK 4.7.3 a plain string `idempotencyKey` is scoped to the parent run, so a
+    same-day re-run of the daily planner booked every plan run twice. Both booking sites now use
+    `idempotencyKeys.create(key, { scope: "global" })`.
+- **Review:**
+  1. Two reviewers (the PC and lease; the cloud and session) reported 14 findings.
+  2. A workflow checked them: 20 adversarial agents plus 2 completeness critics. 11 findings held; B4, B5, B8 and
+     M1 were refuted.
+  3. Both critics independently found a high-severity bug. A cloud sign-in page opened the league-wide
+     login-challenge exception, which stops the PC executor and every plan alert. Fixed: the cloud marks its session
+     instead. A test shows the PC still confirms the move after a cloud sign-in prompt.
+  4. A second workflow checked the fix commit (`01be235`): 3 lenses, 2 refuters per finding. All 14 of its findings
+     held, and were fixed in `f6d8365`:
+     - `fetchTeamPage` now uses the strict sign-in test. A signed-in Yahoo error page keeps the top bar's
+       login.yahoo.com links, so it would have stopped the PC pass and opened the league-wide exception. A page
+       with no roster tables now fails as "not a team page".
+     - Cloud: a page Yahoo will not show before a save stops the pass with the move still approved for the PC
+       (`PageUnavailableError`, `page-error`, one push).
+     - Cloud: a save the re-read cannot confirm pushes Kyle at once.
+     - Cloud: a probe during an outage reports `browser-unavailable`.
+     - Cloud: the connection budget is 20 s from before the connect, so most connections cost one unit.
+     - Each move re-checks its row before and after the fresh connection.
+     - PC, pre-existing: closing the browser window failed every later move for good. Now the next pass relaunches
+       the browser; checked with real Chromium.
+     - PC: `login` clears login-challenge itself, with no session key needed.
+     - Docs: the runbook wrongly said an exception pauses only its own move; the migration step on the PC-only
+       path; the cloud cost per month.
+  5. A third, focused round on `f6d8365` was started, then stopped unfinished when Kyle asked for a pausing spot.
+     **Re-run it before merging.** It had two finders, each finding then checked by two refuters.
+     - Code and Sunday-safety lens: every caller of `fetchTeamPage` and its new errors; that real and synthetic team
+       pages contain `statTable`; the PC close listener (an old context's close must not reset a new one); a window
+       closed mid-POST; `resolveAfterLogin` without DATABASE_URL; the before/after re-check; `cloudPages` against any
+       connector that expects a status >= 400 back instead of a throw; the "posted" push.
+     - Docs and tests lens: RUNBOOK, SETUP §7-8 and YAHOO-CONNECTOR against the code. Would any new test still pass
+       with its fix reverted?
+- 500 tests pass, 6 skipped; typecheck, web typecheck and the rehearsal are clean.
+- **Not verified from here:**
+  - the Trigger.dev deploy with `playwright-core` external;
+  - Browserless's real behaviour (CDP, `storageState`, the session cap);
+  - whether Yahoo accepts Kyle's session from Browserless's address. SETUP §8.6 has the probe and what each answer
+    means.
+- **Paused here (Oct 17, Kyle: "find a good pausing spot").**
+  - Everything is pushed on `claude/charming-allen-3s7ql3`. **Main has only PR #9**, so Sunday's PC run from main is
+    exactly what was planned: `read --week 6`, approve the 08:30 alert, `run`, then the loop.
+  - The cloud browser and the PC executor changes are on the branch only, not merged.
 - Next:
-  - Merge this branch so the two workflows appear under Actions (Kyle's call).
-  - Kyle does the browser-only setup; a session watches the first runs and fixes what they show.
-  - The PC is still needed for Yahoo reads and moves until the cloud browser (DASHBOARD step 7) is built.
+  - Re-run the third review round (item 5 above) and fix what holds.
+  - Then Kyle's call on merging. Recommended after Sunday's first live save, so that save runs on the code already
+    rehearsed. Then run Actions → Set up database (migration 0002) before the PC executor's next start.
+  - Then SETUP §8: the Browserless token, the session key, `export-session`, the probe, then `YAHOO_CLOUD=read`, then
+    `run`.
   - The rest is unchanged from 2s.
 
 ---

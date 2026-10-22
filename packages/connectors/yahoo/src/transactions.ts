@@ -18,7 +18,7 @@ import type { PlayerIndex } from "@fa/players";
 import { defenseTeam } from "@fa/players";
 import { type Ruleset, rosterCapacity } from "@fa/rules";
 import type { YahooBrowser } from "./browser";
-import { LoginRequiredError, isSignInPage } from "./browser";
+import { LoginRequiredError, NotPostedError, PageUnavailableError, isSignInPage, isTransientStatus, leavesMoveApproved } from "./browser";
 import { rowKeyFor } from "./lineup";
 import { parsePendingClaims, parsePlayersPage, type YahooPlayerListRow } from "./players-page";
 import { fetchTeamPage, rosterFromTeamPage } from "./roster";
@@ -52,6 +52,11 @@ export interface TransactionInput {
    * Yahoo still shows pending would void that claim, so it is refused.
    */
   pendingClaimDrops?: ReadonlyArray<{ add: string; drop: string }>;
+  /**
+   * Called right before the save is sent, outside the save's own error handling: a throw here means nothing was sent
+   * (the executor renews its lease and re-checks the move is still approved).
+   */
+  beforePost?: () => Promise<void>;
 }
 
 export type TransactionResult =
@@ -86,6 +91,7 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   try {
     page = await fetchTeamPage(browser, url);
   } catch (e) {
+    if (leavesMoveApproved(e)) throw e;
     return fail(url, false, (e as Error).message);
   }
   const parsed = parseTeamPage(page.html);
@@ -124,9 +130,13 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
     try {
       list = await browser.get(listUrl);
     } catch (e) {
+      if (leavesMoveApproved(e)) throw e;
       return fail(listUrl, false, `could not read the available players: ${(e as Error).message}`);
     }
-    if (isSignInPage(list)) return fail(listUrl, false, new LoginRequiredError(listUrl).message);
+    // Only a sure sign-in page counts: every signed-in Yahoo page carries login.yahoo.com links in its top bar.
+    if (isSignInPage(list)) throw new LoginRequiredError(listUrl);
+    if (isTransientStatus(list.status)) throw new PageUnavailableError(`Yahoo returned ${list.status} for ${listUrl}`);
+    if (list.status >= 400) return fail(listUrl, false, `Yahoo returned ${list.status} for the available-players page`);
     const players = parsePlayersPage(list.html);
     if (!players.rows.length) return fail(listUrl, false, "no player rows on the available-players page (capture it so the parser can be checked)");
     addRow = players.rows.find((r) => rowIs(r, input.add!, addYahooId));
@@ -161,9 +171,11 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   try {
     confirm = await browser.get(confirmUrl);
   } catch (e) {
+    if (leavesMoveApproved(e)) throw e;
     return fail(confirmUrl, false, `could not open the confirmation page: ${(e as Error).message}`);
   }
-  if (isSignInPage(confirm)) return fail(confirmUrl, false, new LoginRequiredError(confirmUrl).message);
+  if (isSignInPage(confirm)) throw new LoginRequiredError(confirmUrl);
+  if (isTransientStatus(confirm.status)) throw new PageUnavailableError(`Yahoo returned ${confirm.status} for ${confirmUrl}`);
   if (confirm.status >= 400 || !confirm.html) return fail(confirmUrl, false, `Yahoo returned ${confirm.status} for the confirmation page`);
   const form = parseTransactionForm(confirm.html);
   if (!form) return fail(confirmUrl, false, "no transaction form on the confirmation page (capture it so the parser can be checked)");
@@ -172,11 +184,13 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
 
   // 4. Post once, then verify from a fresh read; the post's own response is not trusted.
   const postUrl = resolveUrl(confirmUrl, form.action);
+  await input.beforePost?.();
   let resp;
   try {
     resp = await browser.post(postUrl, built.body);
     if (resp.status >= 400) return fail(postUrl, true, `Yahoo answered ${resp.status} to the transaction`);
   } catch (e) {
+    if (e instanceof NotPostedError) throw e;
     return fail(postUrl, true, `transaction request failed: ${(e as Error).message}`);
   }
   let check;

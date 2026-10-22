@@ -25,12 +25,66 @@ export class LoginRequiredError extends Error {
 }
 
 /**
- * Yahoo's sign-in page for sure: the browser landed on login.yahoo.com, or the page carries the username/password form.
- * Used on every page that is not a team page: a signed-in Yahoo page carries login.yahoo.com links in its top bar (Kyle's
- * real Week 5 page has five), so the looser test below would read a real players list or confirmation page as a sign-in.
+ * The browser itself could not be reached (the cloud browser's provider is down, out of units, or refused the token).
+ * Nothing reached Yahoo: a pass stops before its next move and leaves every approved move queued.
+ */
+export class ProviderUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ProviderUnavailableError";
+  }
+}
+
+/**
+ * A save that never left the browser: the connection was already gone, or the form page is too old to post (the
+ * computer slept after loading it). Thrown by `post` before anything is sent, so the move stays approved; every other
+ * error from a post counts as posted.
+ */
+export class NotPostedError extends ProviderUnavailableError {
+  constructor(message: string) {
+    super(message);
+    this.name = "NotPostedError";
+  }
+}
+
+/**
+ * Yahoo would not show a page for now: a load that failed or timed out, a "not now" status (`isTransientStatus`: a block,
+ * rate-limit or server error page), or a team page without its roster tables (a signed-in error, maintenance or consent
+ * page). Met before a move posts, it holds that move: nothing posted, still approved, tried again on a later pass (for
+ * an hour at most) while the pass goes on to the next move. Any other error status fails the move. After a post the
+ * connectors treat any failed re-read as an unverified write, as always.
+ */
+export class PageUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PageUnavailableError";
+  }
+}
+
+/**
+ * A status that means "not now" rather than "wrong request": 403 (Yahoo's and its CDN's block page), 408, 425, 429,
+ * any 5xx, and Yahoo's own 999 rate-limit answer. Every other error status (400, 401, 404, 405, 410, 422...) fails the
+ * move: the address or the request is wrong, and trying again would not help.
+ */
+export function isTransientStatus(status: number): boolean {
+  return status === 403 || status === 408 || status === 425 || status === 429 || (status >= 500 && status < 600) || status === 999;
+}
+
+/**
+ * Yahoo's sign-in page for sure: the browser landed on login.yahoo.com, or the page carries the username/password
+ * form. A stricter test than `looksLikeLogin`: every signed-in Yahoo page carries login.yahoo.com links in its top bar.
  */
 export function isSignInPage(page: FetchedPage): boolean {
   return /login\.yahoo\.com/i.test(page.finalUrl) || /name="(username|passwd)"/i.test(page.html);
+}
+
+/**
+ * A failure met before a move posts that leaves the move approved, so the connectors rethrow it instead of failing the
+ * move: Yahoo wants a sign-in or the browser is gone (both stop the pass), or Yahoo would not show a page (holds that
+ * move). Never thrown after a post, so nothing is sent twice.
+ */
+export function leavesMoveApproved(e: unknown): boolean {
+  return e instanceof LoginRequiredError || e instanceof ProviderUnavailableError || e instanceof PageUnavailableError;
 }
 
 /** A loose test for team pages only (no roster tables and a login link anywhere): never use it on other Yahoo pages. */

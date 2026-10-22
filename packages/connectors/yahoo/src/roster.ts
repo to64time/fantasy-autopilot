@@ -11,7 +11,7 @@ import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { type FetchedPage, LoginRequiredError, type YahooBrowser, looksLikeLogin } from "./browser";
+import { type FetchedPage, LoginRequiredError, PageUnavailableError, type YahooBrowser, isSignInPage, isTransientStatus } from "./browser";
 import { parseTeamPage, type TeamOverview, type YahooRosterRow } from "./team-page";
 import { type IncomingOffer, offersFromTeamPage } from "./trades";
 import { type YahooLeagueRef, teamPageUrl } from "./urls";
@@ -63,10 +63,18 @@ export interface TeamRead {
   tradeOffers: IncomingOffer[];
 }
 
+/**
+ * A team page, or why not: a sure sign-in page throws LoginRequiredError (a signed-in error page also carries the top
+ * bar's login.yahoo.com links, so only the strict test counts); an error status or a page without the roster tables
+ * (Yahoo's "Something went wrong", maintenance or consent page) is a PageUnavailableError, which holds a move with its
+ * approval kept; any other error status (a 404, a 400) is a plain error (the address or request is wrong).
+ */
 export async function fetchTeamPage(browser: YahooBrowser, url: string): Promise<FetchedPage> {
   const page = await browser.get(url);
-  if (looksLikeLogin(page)) throw new LoginRequiredError(url);
-  if (page.status >= 400 || !page.html) throw new Error(`Yahoo returned ${page.status} for ${url}`);
+  if (isSignInPage(page)) throw new LoginRequiredError(url);
+  if (isTransientStatus(page.status)) throw new PageUnavailableError(`Yahoo returned ${page.status} for ${url}`);
+  if (page.status >= 400) throw new Error(`Yahoo returned ${page.status} for ${url}`);
+  if (!/statTable/.test(page.html)) throw new PageUnavailableError(`not a team page (no roster tables): ${url}`);
   return page;
 }
 

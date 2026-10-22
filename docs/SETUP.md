@@ -9,7 +9,7 @@ Two GitHub Actions do the steps that used to need a terminal. Make up the secret
 (letters and digits only) and keep them there.
 1. **Supabase:** create the project. Use the "Generate a password" button for the database password and save it.
    Then Connect (top of the project) → **Session pooler** → copy the URI and put the password in place of
-   `[YOUR-PASSWORD]`. That URI is `DATABASE_URL` everywhere below.
+   `[YOUR-PASSWORD]`. That URI is `DATABASE_URL` everywhere below. The project's API keys are not used anywhere (§1.4).
 2. **GitHub:** this repo → Settings → Secrets and variables → Actions → New repository secret: `DATABASE_URL`. Then
    Actions → **Set up database** → Run workflow. A green run means the tables, the league and your preferences exist.
 3. **Vercel:** §3 below. Note the site's address (`https://<name>.vercel.app`).
@@ -19,10 +19,9 @@ Two GitHub Actions do the steps that used to need a terminal. Make up the secret
 5. **ntfy:** §4 on the phone.
 
 Sign in on each device once; the sign-in lasts 90 days. On a phone, Share → Add to Home Screen gives it an app icon.
-What still needs the PC until the cloud browser is built (`docs/DASHBOARD.md` step 7): reading Yahoo
-(`read --week N`) and carrying out the moves you approve (`run`). The first plan needs one read (until then the
-pages say "No plan recorded yet"). After that, plans, alerts, approvals and every page work with the PC off, on the
-rosters as of the last read.
+What still needs the PC until the cloud browser is switched on (§9): reading Yahoo (`read --week N`) and carrying
+out the moves you approve (`run`). The first plan needs one read (until then the pages say "No plan recorded yet").
+After that, plans, alerts, approvals and every page work with the PC off, on the rosters as of the last read.
 
 ## 1. Supabase (database)
 1. Create a project (free plan). Copy the **connection string** (Settings → Database → URI, "session" mode).
@@ -32,6 +31,13 @@ rosters as of the last read.
    after editing those; the automation ladder is left as it is.
 3. Import the latest rosters: `DATABASE_URL='<uri>' pnpm roster:import --file <scrape.txt>` (all 12 teams, from the
    ATMFL scrape) or `--paste my-team.txt --team 6 --week 6` (your own team from a copied Yahoo page).
+4. **Row-level security is on; the API keys are unused.** Supabase also serves the `public` tables through its Data
+   API to anyone holding the project's anon (publishable) key, which it treats as public. Every table has row-level
+   security on with no policies (migration `0003_enable_row_level_security`), so that key reads and writes nothing.
+   The site, the jobs and the PC executor connect only with `DATABASE_URL`, as the tables' owner, which RLS does not
+   restrict. Nothing here uses the anon key or the service_role (secret) key: don't copy either into Vercel,
+   Trigger.dev or `.env`. The Security Advisor's "RLS enabled, no policy" notes are expected; don't add policies.
+   A database set up before Oct 17, 2026 gets RLS the next time Set up database runs.
 
 ## 2. Trigger.dev (background jobs)
 1. Create a project (free plan: $5 credit/month, 10 schedules). Note the **project ref** (`proj_...`).
@@ -134,5 +140,102 @@ Yahoo moves are made by a browser on your PC, signed in as you (your decision, O
 5. `pnpm --filter @fa/pc-executor start run --loop 300` — executes moves you approved, every 5 minutes, and stops
    touching Yahoo as soon as an exception is open or the league is paused. Leave it running on game days (Task
    Scheduler or a terminal), or run it once after tapping Approve.
-If Yahoo shows a login or verification prompt, the executor stops and raises a `login-challenge` exception; run `login`
-again yourself. `pnpm yahoo:rehearse` exercises the same browser code against a local stand-in, no Yahoo involved.
+**One command at a time.** The browser profile can be open in only one process, so stop a running loop (Ctrl+C) before
+`login`, `read`, `run` or `export-session`, and start it again after. A second command that meets the open profile stops
+before any move ("the Yahoo profile is open in another executor command or login window") and leaves your approved
+moves approved.
+
+If Yahoo shows a login or verification prompt, the executor stops and raises a `login-challenge` exception, which
+pauses every move and the plan alerts. Ctrl+C the loop, run `login` and sign in: once your team page loads signed in,
+`login` clears that exception (as `export-session` does). Start the loop again; a move that met the prompt before
+anything was saved runs on its first pass. If Yahoo shows an error page instead of a page a move needs (a 5xx, a
+block or rate-limit page, "Something went wrong"), or something unexpected goes wrong before anything is saved, that
+move waits, still approved (the loop prints `held`), and is tried again 10 minutes later at the earliest; your other
+approved moves go ahead, the ones never tried first. A move held three times over an hour fails, with nothing posted,
+and shows on the site's Activity page: make it by hand if you still want it. Any
+other error status (a 404, a 400) means the address or request is wrong, and that move fails at once. A loop pass that
+fails outright (the database or the network gone for a moment), the first one included, is logged and tried again on
+the next interval; a setup problem (no `DATABASE_URL`, the league not seeded, a migration not run) stops the loop.
+Stopping the executor mid-pass is fine: the next start on this PC takes over the lease the stopped run left behind.
+Closing the browser window or the executor's tab between moves is fine too, and so is a tab that crashed ("Aw, Snap!"):
+the next pass opens a new one (never one of your own tabs). Closing it in the middle of a save leaves an
+`unverified-write` exception (check the team page, then resolve it on the site). Closing the `login` window ends
+`login`. After pulling code that adds a database migration, re-run the seed (§1.2) before the
+executor: it stops with "the database is missing the executor tables" until then. `pnpm yahoo:rehearse` exercises the
+same browser code against a local stand-in, no Yahoo involved.
+
+## 9. Cloud browser on Yahoo (works with the PC off; off until you switch it on)
+Your decision, Oct 17: the Yahoo browser runs on Trigger.dev through Browserless. Trigger.dev's terms forbid browsing
+other companies' sites from its own servers without a proxy (accounts are suspended), so the browser itself runs at
+Browserless (free plan) and the Trigger.dev job only drives it. Same ledger, ladder, guardrails and re-read as the PC;
+the two never act at once (the executor lease). Your Yahoo cookies travel to Browserless for each pass; no password
+does. A sign-in page, CAPTCHA or 2FA stops it and pushes to your phone.
+1. **Database:** run GitHub → Actions → **Set up database** once after this change is merged (it adds the lease and
+   session tables and turns on row-level security, §1.4). Do it before the PC executor's next run: the new executor
+   stops with "the database is missing the executor tables" until then.
+2. **Browserless:** sign up for the free plan at browserless.io (re-check that it needs no card) and copy the API token.
+3. **A session key:** 32+ letters and digits from your password manager. The same value goes in two places: the PC's
+   `.env` as `YAHOO_SESSION_KEY=...`, and Trigger.dev's environment.
+4. **Trigger.dev environment variables:** `BROWSERLESS_TOKEN`, `YAHOO_SESSION_KEY`, `YAHOO_CLOUD=read`. Optional:
+   `BROWSERLESS_URL` (default `wss://production-sfo.browserless.io`, the US West region). Then Actions → **Deploy jobs**.
+5. **On the PC** (stop a running `run --loop` first with Ctrl+C; the profile can't be open twice):
+   `pnpm --filter @fa/pc-executor start export-session`. It checks that your team page loads signed in, keeps Yahoo's
+   cookies and the fantasy pages' storage (Yahoo Mail's own cookies and storage stay on the PC), seals them with the key
+   and stores them. It prints how many cookies it exported. The exported sign-in cookies are your Yahoo account's, so
+   they open every Yahoo service, Mail included: keep the session key as safe as a password.
+6. **Probe:** Trigger.dev → Tasks → `yahoo-cloud` → Test, payload
+   `{"leagueId":"hypeseason","mode":"probe","reason":"first check"}`. The run's result says:
+   - `signed-in`: Yahoo showed your team page to the cloud browser. Go on to step 7.
+   - `login-page`: Yahoo did not accept the session from Browserless's address. Cloud passes stop by themselves; set
+     `YAHOO_CLOUD=off` and stay on the PC, or try step 5 again another day.
+   - `page-error`: Yahoo answered with something else (a block or error page); the detail shows its status. Same as
+     above.
+   - `bad-key` or `browser-unavailable`: the key differs from the PC's, or the Browserless token or service is the
+     problem.
+7. **The ramp:**
+   - `YAHOO_CLOUD=read`: the daily planner books a roster read 15 minutes before each plan run. The PC still makes
+     the moves.
+   - `YAHOO_CLOUD=run`: also the moves you approve. A check every 10 minutes starts a run when an approved move is
+     waiting (not paused, no open exception).
+   - `YAHOO_CLOUD=off` (or unset) stops it all.
+
+   The PC loop can keep running as the backup: whichever executor holds the lease acts, the other waits.
+
+The site's **System** page shows the cloud browser's last check (and what to do about it), when you last exported the
+session, and which executor is working on Yahoo right now; the **Activity** page shows each move's latest note (why it
+failed, or that it is held).
+
+**When something goes wrong** you get one push, not one per pass (a push the phone service refuses or does not answer
+within 10 seconds is tried three times, then written to the run's log on Trigger.dev):
+- **Yahoo asks the cloud to sign in** (on any page of a pass, even the re-read after a save): cloud passes stop until
+  you export again, and that pass's cookies are not kept. This prompt does not stop your PC executor or the alerts; it
+  does not open the sign-in exception that stops them. To restart the cloud: Ctrl+C the PC loop, `export-session` (run
+  `login` first if it says you are signed out), start the loop again.
+- **Browserless unreachable, or a key that does not open the session:** the pass stops before its next move. Approved
+  moves not saved yet stay approved (nothing was posted), so the PC can run them.
+- **A page Yahoo will not show** (a block, rate-limit or server error page, an error page instead of the team page, a
+  load over 15 seconds), or an unexpected error before anything was saved: the move that needed it waits, still
+  approved, and is tried again 10 minutes later at the earliest; the other approved moves go ahead (moves never tried
+  go first), unless two moves in a row met such a page (then the rest wait for the next pass). A move held three times
+  over an hour fails with nothing posted. Any other error status (a 404, a 400) means the address or request is wrong:
+  that move fails at once.
+- **An approved move that fails with nothing sent** (a held move ran out of tries, a wrong address, the lineup no longer
+  legal, the player gone): one push, "an approved move was not made". Make it by hand if you still want it.
+- **A connection that drops just before a save:** the save is never sent; the move stays approved.
+- **After Browserless was unreachable or the key did not open the session,** the 10-minute check waits 30 minutes
+  before trying again. Page errors are paced per move instead: a held move is retried no sooner than 10 minutes later,
+  and a move never tried starts at the next check. Booked reads try again on their own schedule.
+- **A save the re-read cannot confirm** (Yahoo took the post, then showed an error or sign-in page, or anything
+  unexpected stopped the move after the save): the move is marked failed with an `unverified-write` exception, never
+  retried, and you get a push at once (before the pass re-reads the rosters), however the pass ended. That exception pauses every move and the alerts, the PC's included, until you check the team page on Yahoo
+  and resolve it on the site.
+- **A long run:** a cloud run starts no move in the last 3 of its 10 minutes, and sends no save in the last 2¼
+  (Trigger.dev stops it at 10); the moves left wait, still approved, for the next check.
+
+Cost: a pass opens a Browserless connection for each 20 seconds of reading (about 13 seconds inside a move, so a save
+always has 30 seconds left before the provider's 60-second limit) and a fresh one for each move; most connections cost
+one of the free plan's 1,000 monthly units. A normal week (reads before each plan run, a few moves and the re-read
+after each) comes to roughly 40-70 units, so about 150-300 a month. A move Yahoo keeps refusing pages to costs a
+handful of tries (about a unit each) before it fails after an hour; if Yahoo refuses the cloud every page, each
+approved move costs that much and then fails, so set `YAHOO_CLOUD=off` if it lasts. If the units run out, cloud passes report `browser-unavailable` (one push) and the PC
+loop carries on. The Trigger.dev side is under $0.50 a month.

@@ -83,12 +83,19 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
    - results on the league's to-do page and as ntfy pushes.
 
    Run cost is checked against the free plan's $5 monthly credit before it ships.
-7. **Cloud browser on Yahoo:** a Trigger.dev Playwright run using Kyle's signed-in session, exported once from his PC
-   and stored encrypted.
-   - CAPTCHA, 2FA or a sign-in page → stop and alert.
-   - His PC stays the fallback.
-   - Two things to verify first: Playwright on Trigger.dev's free plan, and how long a Yahoo session lasts from a
-     cloud IP.
+7. **Cloud browser on Yahoo (built Oct 17, off until Kyle switches it on; SETUP §9):** a Trigger.dev job driving a
+   Browserless browser with Kyle's signed-in session, exported once from his PC and stored sealed.
+   - Why Browserless: Trigger.dev's terms forbid browsing third-party sites from its servers without a proxy
+     ("prohibited and will result in account suspension"), and GitHub's terms forbid it on hosted runners. Kyle
+     chose Browserless's free plan (Oct 17) over his PC only, an Oracle free server or a spare device at home.
+   - CAPTCHA, 2FA or a sign-in page → stop, mark the session, push to Kyle; no cloud pass runs until he exports
+     again. His PC executor and the alerts keep running.
+   - The System page shows the cloud's state (its last check and when, what to do about it, the export's age) and
+     which executor holds the lease; the Activity page shows each move's latest note (a hold, a failure's reason).
+     The dashboard can build on both.
+   - His PC stays the fallback; the executor lease keeps the two from acting at once.
+   - Still to learn on the first probe: whether Yahoo accepts the session from Browserless's address, and how long
+     it lasts there.
 8. **The Hawks:** the card fills in with the FODS phase (survey, connector, ruleset, NBA model). Points matchups (two-day) and
    a cap sheet need their own screens.
 

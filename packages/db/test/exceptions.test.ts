@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leagues, openExceptions, raiseException, resolveException } from "../src/index";
+import { leagues, openExceptions, raiseException, resolveException, resolveOpenExceptions } from "../src/index";
 import { openMemoryDb } from "../src/testing";
 
 describe("exceptions", () => {
@@ -14,6 +14,19 @@ describe("exceptions", () => {
     expect((await openExceptions(db, "hypeseason")).map((e) => e.kind).sort()).toEqual(["free-plan-limit", "stale-data"]);
     await resolveException(db, a.id, "re-fetched");
     expect((await openExceptions(db, "hypeseason")).map((e) => e.id)).toEqual([g.id]);
+    await close();
+  });
+  it("resolves every open exception of one kind for one league, and says how many", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values([{ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo" }, { id: "hawks", name: "A", sport: "nba", platform: "fods" }]);
+    await raiseException(db, { leagueId: "hypeseason", kind: "login-challenge", message: "Yahoo asked for a login at a" });
+    await raiseException(db, { leagueId: "hypeseason", kind: "login-challenge", message: "Yahoo asked for a login at b" });
+    await raiseException(db, { leagueId: "hypeseason", kind: "unverified-write", message: "check the page" });
+    await raiseException(db, { leagueId: "hawks", kind: "login-challenge", message: "FODS login" });
+    expect(await resolveOpenExceptions(db, "hypeseason", "login-challenge", "signed in again on the PC (login)")).toBe(2);
+    expect(await resolveOpenExceptions(db, "hypeseason", "login-challenge", "again")).toBe(0);
+    expect((await openExceptions(db, "hypeseason")).map((e) => e.kind)).toEqual(["unverified-write"]);
+    expect((await openExceptions(db, "hawks")).map((e) => e.kind)).toEqual(["login-challenge"]);
     await close();
   });
 

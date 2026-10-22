@@ -43,3 +43,13 @@ export async function openExceptions(db: Db, leagueId: string) {
     .where(and(eq(exceptions.status, "open"), or(eq(exceptions.leagueId, leagueId), isNull(exceptions.leagueId))));
   return open.filter((e) => e.blocks !== false);
 }
+
+/** Resolve every open exception of `kind` for the league (e.g. login-challenge once Kyle has signed in); returns how many. */
+export async function resolveOpenExceptions(db: Db, leagueId: string, kind: string, resolution: string): Promise<number> {
+  const resolved = await db
+    .update(exceptions)
+    .set({ status: "resolved", resolvedAt: new Date(), resolution })
+    .where(and(eq(exceptions.leagueId, leagueId), eq(exceptions.kind, kind), eq(exceptions.status, "open")))
+    .returning();
+  return resolved.length;
+}

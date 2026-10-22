@@ -7,7 +7,7 @@ import type { Period } from "@fa/core";
 import type { PlayerIndex } from "@fa/players";
 import { defenseTeam } from "@fa/players";
 import { type Ruleset, type SlotAssignment, validateLineup } from "@fa/rules";
-import type { YahooBrowser } from "./browser";
+import { NotPostedError, type YahooBrowser, leavesMoveApproved } from "./browser";
 import { fetchTeamPage, rosterFromTeamPage } from "./roster";
 import { buildLineupBody, normalizeSlot, parseRosterForm } from "./roster-form";
 import { parseTeamPage, type YahooRosterRow } from "./team-page";
@@ -20,7 +20,11 @@ export interface SetLineupInput {
   ruleset: Ruleset;
   index: PlayerIndex;
   /** The wanted lineup in canonical player ids (the planner's set_lineup payload). */
-  lineup: SlotAssignment[];
+  lineup: SlotAssignment[];  /**
+   * Called right before the save is sent, outside the save's own error handling: a throw here means nothing was sent
+   * (the executor renews its lease and re-checks the move is still approved).
+   */
+  beforePost?: () => Promise<void>;
 }
 
 export type SetLineupResult =
@@ -33,6 +37,7 @@ export async function setLineup(browser: YahooBrowser, input: SetLineupInput): P
   try {
     page = await fetchTeamPage(browser, url);
   } catch (e) {
+    if (leavesMoveApproved(e)) throw e;
     return { outcome: "failed", posted: false, url, reason: (e as Error).message };
   }
   const parsed = parseTeamPage(page.html);
@@ -66,10 +71,13 @@ export async function setLineup(browser: YahooBrowser, input: SetLineupInput): P
   if (!built.ok) return { outcome: "failed", posted: false, url, reason: "could not build the save request", detail: built.problems };
 
   const postUrl = resolveUrl(url, form.action);
+  await input.beforePost?.();
   try {
     const resp = await browser.post(postUrl, built.body);
     if (resp.status >= 400) return { outcome: "failed", posted: true, url, reason: `Yahoo answered ${resp.status} to the save`, detail: { postUrl } };
   } catch (e) {
+    // Only a save the browser says never left keeps the move approved; any other error may have reached Yahoo.
+    if (e instanceof NotPostedError) throw e;
     return { outcome: "failed", posted: true, url, reason: `save request failed: ${(e as Error).message}` };
   }
 

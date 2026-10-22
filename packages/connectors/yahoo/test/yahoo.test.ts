@@ -4,6 +4,7 @@ import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-man
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import {
+  LoginRequiredError,
   RecordedBrowser, buildLineupBody, isLoginPage, isSignInPage, looksLikeLogin, parseRosterForm, parseTeamPage, rosterFromTeamPage, setLineup, teamPageUrl,
 } from "../src/index";
 import { renderTeamPage } from "./synthetic";
@@ -160,9 +161,9 @@ describe("setLineup", () => {
     expect((r as { detail: unknown[] }).detail).toHaveLength(2);
   });
   it("stops before posting on a login page, a locked row, or an illegal lineup", async () => {
+    // A sign-in page stops the whole pass (the move keeps its approval); nothing is posted.
     const login = new RecordedBrowser({ [url]: renderTeamPage(team6, index, { login: true }) });
-    const r1 = await setLineup(login, { ref, leagueId: "hypeseason", period, ruleset, index, lineup: swapped });
-    expect(r1).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/login/) });
+    await expect(setLineup(login, { ref, leagueId: "hypeseason", period, ruleset, index, lineup: swapped })).rejects.toBeInstanceOf(LoginRequiredError);
     expect(login.posts).toEqual([]);
 
     const locked = new RecordedBrowser({ [url]: renderTeamPage(team6, index, { locked: new Set([brissett.yahooId!]) }) });

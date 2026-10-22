@@ -10,6 +10,7 @@
   "dependencies": {
     "@fa/connector-fantrax": "workspace:*",
     "@fa/connector-manual": "workspace:*",
+    "@fa/connector-yahoo": "workspace:*",
     "@fa/core": "workspace:*",
     "@fa/db": "workspace:*",
     "@fa/ingest": "workspace:*",
@@ -19,7 +20,8 @@
     "@fa/players": "workspace:*",
     "@fa/rules": "workspace:*",
     "@trigger.dev/sdk": "4.7.3",
-    "drizzle-orm": "0.45.4"
+    "drizzle-orm": "0.45.4",
+    "playwright-core": "1.64.0"
   },
   "devDependencies": {
     "@trigger.dev/build": "4.7.3",

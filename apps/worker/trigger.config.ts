@@ -11,6 +11,8 @@ export default defineConfig({
   machine: "small-2x",
   retries: { enabledInDev: false, default: { maxAttempts: 2, minTimeoutInMs: 5_000, maxTimeoutInMs: 30_000, factor: 2 } },
   build: {
+    // The cloud browser's client (the browser itself runs at Browserless): installed in the image, not bundled.
+    external: ["playwright-core"],
     // The jobs read these at run time (lib/env.ts → repoFile). The leading "../.." is dropped on copy, so they land
     // beside the bundle as leagues/… and fixtures/…, which is where the container's working directory resolves them.
     extensions: [additionalFiles({ files: ["../../leagues/**/*.json", "../../fixtures/models/*.json", "../../fixtures/players/crosswalk-*.csv", "../../fixtures/ingest/fp-ecr-weekly-*-seed.csv"] })],

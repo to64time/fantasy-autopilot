@@ -1,18 +1,21 @@
 /**
  * 4 AM Pacific every day: compute today's alert times for each league and book one delayed run per
  * event (see lib/bookings.ts: T-90 before each kickoff slot of the current week, the Sunday 8:30 full
- * plan, and the waiver run on the league's configured evening). Delayed runs cost nothing while they
- * wait. The schedule comes through the same cached fetch as the planner's inputs, so a fresh container
- * at 4 AM fetches it instead of expecting a file an earlier run left behind.
+ * plan, and the waiver run on the league's configured evening); with YAHOO_CLOUD on, also a cloud
+ * roster read 15 minutes before each. Delayed runs cost nothing while they wait. The schedule comes
+ * through the same cached fetch as the planner's inputs, so a fresh container at 4 AM fetches it
+ * instead of expecting a file an earlier run left behind.
  */
-import { schedules } from "@trigger.dev/sdk";
+import { idempotencyKeys, schedules, tasks } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { openPostgres } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames } from "@fa/ingest";
-import { dailyBookings } from "../lib/bookings";
+import { cloudReadBookings, dailyBookings } from "../lib/bookings";
+import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
 import { env } from "../lib/env";
 import { planAndAlert, type PlanJobPayload } from "./plan-and-alert";
+import type { yahooCloud } from "./yahoo-cloud";
 
 export interface LeagueFile {
   leagues: Array<PlanJobPayload["league"] & { mode: "observe" | "recommend" }>;
@@ -40,9 +43,21 @@ export const dailyPlanner = schedules.task({
         } catch {
           myNflTeams = undefined;
         }
-        for (const b of dailyBookings({ games, now, league, tz: env.timezone(), myNflTeams })) {
-          await planAndAlert.trigger({ league, week: b.week, mode: league.mode, reason: b.reason, ...(b.focus ? { focus: b.focus } : {}) }, { delay: b.at, idempotencyKey: b.idempotencyKey });
+        const bookings = dailyBookings({ games, now, league, tz: env.timezone(), myNflTeams });
+        for (const b of bookings) {
+          // Global keys: a plain string key is scoped to this run, so a re-run of the planner the same day would book twice.
+          const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });
+          await planAndAlert.trigger({ league, week: b.week, mode: league.mode, reason: b.reason, ...(b.focus ? { focus: b.focus } : {}) }, { delay: b.at, idempotencyKey });
           booked.push({ league: league.id, at: b.at.toISOString(), reason: b.reason });
+        }
+        // The cloud browser re-reads Yahoo before each plan run (YAHOO_CLOUD read or run; the PC loop does it otherwise).
+        if (cloudPermits(cloudMode(process.env.YAHOO_CLOUD), "read")) {
+          for (const r of cloudReadBookings(bookings, now, league.id)) {
+            const idempotencyKey = await idempotencyKeys.create(r.idempotencyKey, { scope: "global" });
+            // By id, with the type only: the planner never loads the cloud job's code.
+            await tasks.trigger<typeof yahooCloud>("yahoo-cloud", { leagueId: league.id, mode: "read", week: r.week, reason: r.reason }, { delay: r.at, idempotencyKey });
+            booked.push({ league: league.id, at: r.at.toISOString(), reason: r.reason });
+          }
         }
       }
       return { booked };

@@ -17,7 +17,7 @@ import {
   idempotencyKey,
   periodKey,
 } from "@fa/core";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
 import { type Action, type ActionProvenance, actionEvents, actions, pauses } from "./schema";
@@ -141,6 +141,27 @@ export async function transition(db: Db, input: TransitionInput): Promise<Transi
     });
     return { ok: true as const, action: row };
   });
+}
+
+/**
+ * An event that changes nothing: the row stays in `status` (a move the executor held for a later pass, with why).
+ * Written only while the row is still in that status; returns whether it was written.
+ */
+export async function recordNote(db: Db, input: { actionId: string; status: ActionStatus; actor: string; note: string; data?: unknown }): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select({ status: actions.status }).from(actions).where(eq(actions.id, input.actionId));
+    if (row?.status !== input.status) return false;
+    await tx.insert(actionEvents).values({ id: randomUUID(), actionId: input.actionId, fromStatus: input.status, toStatus: input.status, actor: input.actor, note: input.note, data: input.data ?? null });
+    return true;
+  });
+}
+
+/** The database's clock, which stamps every ledger event: compare event times with this, not with a PC's own clock. */
+export async function databaseNow(db: Db): Promise<Date> {
+  // postgres-js answers with the rows themselves, PGlite (tests) with { rows }.
+  const res = (await db.execute(sql`select now() as now`)) as unknown as Array<{ now: Date | string }> | { rows: Array<{ now: Date | string }> };
+  const row = Array.isArray(res) ? res[0] : res.rows[0];
+  return new Date(row!.now);
 }
 
 /** Full history of one action, oldest first. */
