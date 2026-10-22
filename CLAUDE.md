@@ -83,7 +83,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `TeamRosterUnsupportedError`) / `toRulesRoster` (the roster table: scorer ids, Fantrax positions 300-307 and
   statuses 1/2/3/9, eligibility, opponent cell; minors set aside), `buildFieldMap` and `setLineup` (preview with
   `confirm: true`, the listed moves must equal the wanted ones, execute, confirm only from the re-read; never a minors or
-  IR move; `adminMode` always false). Verified on Kyle's real capture and his own recorded change of Oct 21 2026
+  IR move; `adminMode` always false), `parseMatchupPeriods` / `fetchMatchupPeriods` / `matchupPeriodFor` (the 92
+  head-to-head periods from `getStandings`, two-day and one-day, year counted from the season's first calendar year;
+  the matchup odds' window). Verified on Kyle's real capture and his own recorded change of Oct 21 2026
   (`fixtures/hawks/fantrax/`).
 - `packages/connectors/fods` — the FODS browser connector for the Hawks (FODS is not live yet) (`docs/FODS-CONNECTOR.md`): `parseLineupPage`
   (the Lineup page's embedded roster JSON: uuid, name, Fantrax-style position, slot G/F/C/FLX/BENCH/IR/MINORS, locked,
