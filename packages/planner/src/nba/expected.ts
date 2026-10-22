@@ -15,7 +15,7 @@
  */
 import type { StatLine } from "@fa/core";
 import type { NbaInjuryRow, NbaPlayerGame } from "@fa/ingest";
-import { type NbaContext, type NbaFit, type NbaProjection, projectNba, returnRun, tonightPlayRate } from "@fa/models";
+import { type NbaContext, type NbaFit, type NbaProjection, projectNba, regularSeasonOnly, returnRun, tonightPlayRate } from "@fa/models";
 import type { Ruleset } from "@fa/rules";
 import { scoreStatLine } from "@fa/scoring";
 
@@ -91,7 +91,7 @@ export function dailyExpectation(input: ExpectationInput): Expectation {
 
 /** The fitted path (docs/NBA-MODEL.md → Decision). */
 function fittedExpectation(input: ExpectationInput, fit: NbaFit): Expectation {
-  const played = input.history.filter((g) => !g.dnp && (g.stats.min ?? 0) > 0);
+  const played = regularSeasonOnly(input.history).filter((g) => !g.dnp && (g.stats.min ?? 0) > 0);
   const ramp = fit.params.returnRamp;
   const context: NbaContext = { ...input.context, returnRun: ramp && input.appearances ? returnRun(input.appearances, ramp.absence, ramp.factors.length - 1) : undefined };
   const projection = projectNba({ ruleset: input.ruleset, position: input.position, history: input.history, fit, context });

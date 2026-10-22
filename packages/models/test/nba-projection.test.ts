@@ -128,6 +128,15 @@ describe("NBA projection", () => {
   });
 });
 
+describe("NBA projection learns from regular-season games only", () => {
+  it("ignores playoff and play-in rows, as the backtest did", () => {
+    const history = [game(2026, 30, 20), game(2026, 40, 40, { seasonType: 3 }), game(2026, 5, 2, { seasonType: 5 })];
+    const p = projectNba({ ruleset, position: "G", history, fit: { version: "t", fittedAt: "t", method: "minutes-rate", params: base } })!;
+    expect(p.minutes).toBeCloseTo(30, 6);
+    expect(p.games).toBe(1);
+  });
+});
+
 describe("NBA projection round 2 minutes signals", () => {
   const params: NbaFitParams = { ...base, minutes: { halfLife: 0, shrinkGames: 0 } };
   it("returnRun: the trailing run of games played after an absence of at least `absence` team games", () => {

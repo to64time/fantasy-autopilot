@@ -4,6 +4,14 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2x — Thursday Oct 22, 2026 — after PR #17
+Branch `claude/amazing-maxwell-4x4w59` restarted from `main` (PR #17 merged by Kyle's "merge it"). Kyle: "keep building".
+- **Regular season only**: the live projection folded every box row, including last season's playoff and play-in
+  games (season types 3 and 5, 2,589 rows in 2025-26), while every backtest used regular-season rows only.
+  `regularSeasonOnly` in `@fa/models` now filters at `projectNba`, `nbaPointsSd`, the fitted path's game count and
+  `nbaAppearances`, so production matches what was tested. No preseason rows exist in the files.
+- **Next (NBA)**: unchanged from Session 2w below (go-live first).
+
 ## Session 2w — Wed Oct 21 (afternoon) to Thu Oct 22, 2026 — NBA daily projection v1 → v1.3, scorecard, team page, ROS, trades, matchups, hardening
 Branch `claude/amazing-maxwell-4x4w59` from `main` (PR #16 merged). Kyle picked "the minutes × rates model" from the
 multiple-choice list of next builds. Cloud only, no browser; the box-score history came from sportsdataverse's

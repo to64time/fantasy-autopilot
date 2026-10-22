@@ -243,10 +243,15 @@ export function pointsOf(ruleset: Ruleset, position: string, game: NbaPlayerGame
   return scoreStatLine(ruleset, position, game.stats as StatLine).total;
 }
 
-/** Production entry: fold the whole history (oldest first) and project. */
+/** The games the projection learns from: regular season only, as the backtest was run (playoff and play-in minutes are a different regime). */
+export function regularSeasonOnly(history: readonly NbaPlayerGame[]): NbaPlayerGame[] {
+  return history.filter((g) => g.seasonType === 2);
+}
+
+/** Production entry: fold the regular-season history (oldest first) and project. */
 export function projectNba(input: { ruleset: Ruleset; position: string; history: readonly NbaPlayerGame[]; fit: NbaFit; context?: NbaContext }): NbaProjection | undefined {
   let state = emptyState();
-  const sorted = [...input.history].sort((a, b) => a.gameDate.localeCompare(b.gameDate) || a.gameId.localeCompare(b.gameId));
+  const sorted = regularSeasonOnly(input.history).sort((a, b) => a.gameDate.localeCompare(b.gameDate) || a.gameId.localeCompare(b.gameId));
   for (const g of sorted) state = stepState(state, g, pointsOf(input.ruleset, input.position, g), input.fit.params);
   return projectFromState(state, input.fit.params, input.fit.method, input.context);
 }
