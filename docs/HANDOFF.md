@@ -4,7 +4,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 2w — Wednesday Oct 21, 2026 (afternoon) — NBA daily projection v1 (minutes × rate), backtested and live
+## Session 2w — Wed Oct 21 (afternoon) to Thu Oct 22, 2026 — NBA daily projection v1 → v1.3, scorecard, team page, ROS, trades, matchups, hardening
 Branch `claude/amazing-maxwell-4x4w59` from `main` (PR #16 merged). Kyle picked "the minutes × rates model" from the
 multiple-choice list of next builds. Cloud only, no browser; the box-score history came from sportsdataverse's
 GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
