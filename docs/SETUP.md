@@ -93,8 +93,9 @@ they are exercised from Trigger.dev only.
 
 ## 8. Fantrax (the Hawks' daily lineup from the cloud)
 
-The Hawks' league scores on Fantrax. The cloud jobs (`hawks-daily` at 9 AM and 3 PM Pacific, `hawks-execute` every
-15 minutes 9 AM-7 PM) read your roster and set your lineup through Fantrax's own JSON API with **your session cookie**,
+The Hawks' league scores on Fantrax. The cloud jobs (`hawks-daily` at 9 AM and 3 PM Pacific, booked each morning by
+`daily-planner` as delayed runs because a free-plan schedule fires up to an hour after its time; `hawks-execute` every
+15 minutes 9 AM-7 PM, at a fixed offset Trigger.dev picks, :10/:25/:40/:55 since Oct 22) read your roster and set your lineup through Fantrax's own JSON API with **your session cookie**,
 and every one of those requests is made by a **Browserless** browser, never by Trigger.dev itself: Trigger.dev's docs
 prohibit direct scraping of other companies' sites from its cloud (accounts are suspended) and require a proxy, the
 same rule that put the Yahoo browser there (§9). No password is stored anywhere; the cookie lives in Trigger.dev's

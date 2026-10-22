@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings, hawksPlanBookings } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -103,5 +103,24 @@ describe("cloudReadBookings", () => {
     const now = new Date("2026-10-18T15:25:00Z");
     const reads = cloudReadBookings([{ at: new Date("2026-10-18T15:30:00Z"), reason: "Sunday 8:30 plan", week: 6, idempotencyKey: "k" }], now, "hypeseason");
     expect(reads.map(at)).toEqual(["2026-10-18T15:25:00.000Z"]);
+  });
+});
+
+describe("hawksPlanBookings", () => {
+  it("books 9:00 and 15:00 Pacific from the 4 AM run, keyed by the instant", () => {
+    const b = hawksPlanBookings(new Date("2026-10-23T11:12:58Z"), tz, "hawks"); // Fri Oct 23, 04:12 PDT
+    expect(b.map((x) => [x.reason, at(x)])).toEqual([
+      ["09:00 plan", "2026-10-23T16:00:00.000Z"],
+      ["15:00 plan", "2026-10-23T22:00:00.000Z"],
+    ]);
+    expect(b[0]!.idempotencyKey).toBe("hawks|plan|2026-10-23T16:00:00.000Z");
+  });
+  it("skips the times already past (a planner run late in the day)", () => {
+    expect(hawksPlanBookings(new Date("2026-10-23T17:00:00Z"), tz, "hawks").map(at)).toEqual(["2026-10-23T22:00:00.000Z"]);
+    expect(hawksPlanBookings(new Date("2026-10-23T22:00:00Z"), tz, "hawks")).toEqual([]);
+  });
+  it("keeps Pacific wall-clock times across the switch to standard time", () => {
+    // Sun Nov 1 2026: PDT ends at 2 AM; 9:00 PST is 17:00 UTC.
+    expect(hawksPlanBookings(new Date("2026-11-01T12:30:00Z"), tz, "hawks").map(at)).toEqual(["2026-11-01T17:00:00.000Z", "2026-11-01T23:00:00.000Z"]);
   });
 });

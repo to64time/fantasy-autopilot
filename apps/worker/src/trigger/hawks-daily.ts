@@ -1,12 +1,13 @@
 /**
- * The Hawks' daily plan on Fantrax: 9 AM and 3 PM Pacific (Kyle, Oct 21 2026). Reads the live roster through a
+ * The Hawks' daily plan on Fantrax: 9 AM and 3 PM Pacific (Kyle, Oct 21 2026), booked each morning by
+ * `daily-planner` as delayed runs (a free-plan schedule fires up to an hour late: lib/bookings.ts). Reads the live roster through a
  * Browserless browser holding Kyle's session cookie (never directly from Trigger.dev: lib/browserless.ts), all of its
  * Fantrax reads in one connection before the slow source downloads, builds the availability-baseline plan, records a `set_lineup` intent for the day in the ledger
  * (idempotent: the same wanted lineup on the same day is one row), and in recommend mode alerts Kyle with Approve /
  * Reject. Approve puts the row in `submitted`; `hawks-execute` runs it through Fantrax and confirms from a re-read.
  * Observe mode records only. A login bounce raises an exception and an informational alert: Kyle refreshes the cookie.
  */
-import { logger, schedules } from "@trigger.dev/sdk";
+import { logger, task } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -210,9 +211,9 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
   };
 }
 
-export const hawksDaily = schedules.task({
+export const hawksDaily = task({
   id: "hawks-daily",
-  // 9 AM and 3 PM Pacific (Kyle, Oct 21 2026): the morning plan and the afternoon re-check before the 4 PM PT tip-offs.
-  cron: { pattern: "0 9,15 * * *", timezone: "America/Los_Angeles" },
-  run: async (payload) => runHawksDaily({ reason: `scheduled ${payload.timestamp.toISOString()}` }),
+  // 9 AM and 3 PM Pacific (Kyle, Oct 21 2026), the morning plan and the afternoon re-check before the 4 PM PT
+  // tip-offs: booked by daily-planner (hawksPlanBookings). A run started by hand plans today.
+  run: async (payload: { reason: string; date?: string }) => runHawksDaily(payload),
 });
