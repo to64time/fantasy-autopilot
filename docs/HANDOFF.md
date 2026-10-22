@@ -4,6 +4,32 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2z — Thursday Oct 22, 2026 (early morning) — go-live observability
+Branch `claude/trusting-edison-ruqx1p` from `main` (PR #19 merged; PR #20, the matchup periods, still open with CI
+green). Kyle: "keep building". Nothing had moved since Session 2y: the first `hawks-daily` run is at 9 AM PT, the
+cookie and `NBA_SEASON` are still his to enter, PR #20 is his to merge (then re-run Actions → Deploy jobs).
+- **The open questions the first runs must answer** (does Fantrax honour `teamId`? what does a locked row look like?)
+  now answer themselves from our own database, without a page capture on Kyle's PC:
+  - `@fa/connector-fantrax`: `fetchRosterInfo` / `fetchTeamRosterInfo` return the raw response beside the parsed
+    roster; `trimRosterInfo` keeps the table (every row with its `actions`), `displayedSelections`, `miscData`, the
+    heading, and drops the 30-team list, the period lists, the draft picks and the tabs (about 25 KB a read instead
+    of 90); `setLineup({ onRead })` hands over the read before the change and the re-read after it.
+  - Worker: `archiveFantraxRoster` saves each read as a `fantrax-roster` snapshot keyed by the day (`payload.read`:
+    `plan`, `opponent`, `execute-before`, `execute-after`; the execute reads carry the `actionId`). `hawks-daily`
+    archives its plan read and, when it succeeds, the opponent read; `hawks-execute` both of its reads.
+  - `hawksLockCheck` on every plan (`HawksDayPlan.lockCheck`, in the `hawks-plan` snapshot): the players whose ESPN
+    tip-off had passed at plan time and whether Fantrax's row showed them locked; verdict "no started games" / "rows
+    agree" / "rows disagree". `describeLockCheck` adds a line to the alert text, `lockCheckLine` one to the Hawks card
+    and page, only when a started game was seen. On the Oct 21 fixture after the tip-offs the verdict is "rows
+    disagree" (every row still carries the swap control: the capture was made before the games), which is the test.
+  - Tests: connector +2 (raw reads and the trim; `onRead`), worker +2 and two assertions (lock check verdicts and
+    text; the archive per read; the executor's two reads on record). `pnpm check` green.
+- **Next (NBA), in order:** unchanged from Session 2y/2w: (1) Kyle: cookie + `NBA_SEASON=2027` on Trigger.dev, merge
+  PR #20, re-run Deploy jobs (this branch's PR too, once merged: the live worker predates both); (2) watch the first
+  9 AM run: `matchupNote` says whether `teamId` works, the `fantrax-roster` snapshots show the rows; the lock verdict
+  needs a read after a tip-off (a weekend matinee at the 3 PM PT run, or an execute read after 4 PM PT); (3) the rest
+  of Session 2w's list.
+
 ## Session 2x — Thursday Oct 22, 2026 — after PR #17
 Branch `claude/amazing-maxwell-4x4w59` restarted from `main` (PR #17 merged by Kyle's "merge it"). Kyle: "keep building".
 - **Regular season only**: the live projection folded every box row, including last season's playoff and play-in

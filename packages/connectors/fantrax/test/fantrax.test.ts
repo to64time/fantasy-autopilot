@@ -127,6 +127,14 @@ describe("setLineup", () => {
     expect(bodies[2]!.confirm).toBeUndefined();
     expect(res.after.find((a) => a.playerId === TRENT)?.slot).toBe("G");
   });
+  it("hands both roster reads to onRead, before the change and after it", async () => {
+    const t = playback({ previewChanges: [{ scorerId: TRENT, text: "Reserve to Active" }, { scorerId: PETERSON, text: "Active to Reserve" }] });
+    const client = new FantraxClient(t, LEAGUE, { allowWrites: true });
+    const reads: string[] = [];
+    const res = await setLineup(client, { ruleset, lineup: swap, period: 2, onRead: (phase, data) => reads.push(`${phase}:${(data as { tables: unknown[] }).tables.length}`) });
+    expect(res.outcome).toBe("confirmed");
+    expect(reads).toEqual(["before:1", "after:1"]);
+  });
   it("does nothing when the lineup already matches, and never for the wrong period", async () => {
     const t = playback();
     const client = new FantraxClient(t, LEAGUE, { allowWrites: true });

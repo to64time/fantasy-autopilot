@@ -12,7 +12,7 @@
  */
 import { type Ruleset, type SlotAssignment, validateLineup } from "@fa/rules";
 import { FantraxApiError, type FantraxClient } from "./api";
-import { type FantraxPlayer, type FantraxRoster, fetchRoster, POSITION_CODES, rulesSlot, STATUS_IDS, toRulesRoster } from "./roster";
+import { type FantraxPlayer, type FantraxRoster, fetchRosterInfo, POSITION_CODES, rulesSlot, STATUS_IDS, toRulesRoster } from "./roster";
 
 export interface SetLineupInput {
   ruleset: Ruleset;
@@ -21,6 +21,8 @@ export interface SetLineupInput {
   /** Refuse to act unless the roster read shows this lineup period (the planner's day). */
   period?: number;
   applyToFuturePeriods?: boolean;
+  /** Called with the raw getTeamRosterInfo response of the read before the change and of the re-read after it (the archive). */
+  onRead?: (phase: "before" | "after", data: unknown) => void;
 }
 
 export interface FieldEntry {
@@ -84,7 +86,9 @@ function responseErrors(r: FantasyResponse): string[] {
 export async function setLineup(client: FantraxClient, input: SetLineupInput): Promise<SetLineupResult> {
   let before: FantraxRoster;
   try {
-    before = await fetchRoster(client);
+    const read = await fetchRosterInfo(client);
+    input.onRead?.("before", read.data);
+    before = read.roster;
   } catch (e) {
     return { outcome: "failed", posted: false, reason: (e as Error).message };
   }
@@ -158,7 +162,9 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   // 3. Confirm only from the re-read.
   let after: FantraxRoster;
   try {
-    after = await fetchRoster(client);
+    const read = await fetchRosterInfo(client);
+    input.onRead?.("after", read.data);
+    after = read.roster;
   } catch (e) {
     return { outcome: "failed", posted: true, period: before.period, reason: `posted, but the re-read failed: ${(e as Error).message}` };
   }

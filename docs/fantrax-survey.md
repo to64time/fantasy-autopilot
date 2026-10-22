@@ -72,6 +72,14 @@ ones → execute → re-read, and confirms only from the re-read (`docs/FODS-CON
 ## Lock timing and the first real save
 - Not yet observed on a game day: what a locked row looks like (no `actions`? a flag?). The preview call is the
   safety: Fantrax refuses a locked move before anything executes.
+- **The answer comes from the archive (Oct 22 2026)**: every roster read the jobs make (`hawks-daily`'s plan read and
+  opponent read, `hawks-execute`'s read before and after a change) is saved as a `fantrax-roster` snapshot (`payload.read`
+  says which; `response` = `trimRosterInfo` of the raw response: the table with every row's `actions`, the displayed
+  selections, the heading; the 30-team list, the period lists and the draft picks are dropped). Each plan also carries a
+  `lockCheck`: the players whose ESPN tip-off had passed at plan time and whether Fantrax's row showed them locked
+  (`verdict`: "no started games" / "rows agree" / "rows disagree"; the alert text and the Hawks page print it when there
+  is something to say). The 9 AM and 3 PM PT runs happen before most tip-offs, so the first evidence will come from a
+  weekend matinee or an execute read after 4 PM PT; the schedule lock wins either way.
 - The first real save is Kyle's first Approve: the planner's moves go through `setLineup` with the cookie transport.
 
 ## Terms
