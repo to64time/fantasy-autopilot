@@ -27,7 +27,9 @@ import {
 import type { NbaFit } from "@fa/models";
 import { appearanceRate, projectNba } from "@fa/models";
 import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type MatchupOdds, type MatchupPlayer, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, matchupOdds, nbaAppearances, nbaDayContexts, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
+import { type Db, actions, transition } from "@fa/db";
 import { type Ruleset, requireRuleset } from "@fa/rules";
+import { and, eq, inArray } from "drizzle-orm";
 import { env, repoFile } from "./env";
 
 export interface HawksSources {
@@ -260,4 +262,19 @@ export function hawksMatchup(mine: FantraxRoster, theirs: FantraxRoster, sources
   const dates = [date, next];
   const odds: MatchupOdds = matchupOdds({ ruleset: hawksRuleset(sources), schedule: sources.schedule, dates, me: matchupPlayers(mine, sources, fit, date, opts), them: matchupPlayers(theirs, sources, fit, date, opts), draws: 10_000, seed: Number(date.replace(/-/g, "")) });
   return { opponentTeamId: theirs.teamId, dates, pWin: odds.pWin, expected: odds.me.expected, theirExpected: odds.them.expected, p10: odds.me.p10, p90: odds.me.p90, theirStarters: odds.them.days.map((d) => ({ date: d.date, names: d.starters.map((s) => s.name) })) };
+}
+
+/** Cancel every other open set_lineup row of the day (proposed / awaiting_approval / alerted); returns the ids cancelled. */
+export async function supersedeOpenLineups(db: Db, periodKey: string, keepId: string, note: string): Promise<string[]> {
+  const open = await db
+    .select({ id: actions.id, status: actions.status })
+    .from(actions)
+    .where(and(eq(actions.leagueId, "hawks"), eq(actions.type, "set_lineup"), eq(actions.periodKey, periodKey), inArray(actions.status, ["proposed", "awaiting_approval", "alerted"])));
+  const done: string[] = [];
+  for (const o of open) {
+    if (o.id === keepId) continue;
+    const r = await transition(db, { actionId: o.id, from: o.status, to: "cancelled", actor: "planner:hawks", note });
+    if (r.ok) done.push(o.id);
+  }
+  return done;
 }

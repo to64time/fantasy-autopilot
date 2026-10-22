@@ -14,7 +14,7 @@ import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { eq } from "drizzle-orm";
 import { splitByPolicy } from "../lib/alerts";
 import { env } from "../lib/env";
-import { type HawksDayPlan, describeHawksPlan, fantraxClient, hawksConfig, hawksMatchup, loadHawksRoster, loadHawksSources, planHawksDay } from "../lib/hawks";
+import { type HawksDayPlan, describeHawksPlan, fantraxClient, hawksConfig, hawksMatchup, loadHawksRoster, loadHawksSources, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -98,7 +98,10 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       approvalExpiresAt: earliestTip ?? new Date(now.getTime() + 10 * 3_600_000),
     });
     const action = recorded.action;
-    if (league.mode !== "recommend") return { date, moves: day.plan.moves.length, actionId: action.id, created: recorded.created, alerted: false };
+    // A new lineup for a day that already has an open row (the 3 PM re-check after injury news) supersedes the older
+    // rows, so Kyle cannot approve a stale one. Only open statuses; a confirmed morning lineup stays on record.
+    const superseded = recorded.created ? await supersedeOpenLineups(db, action.periodKey, action.id, `superseded by ${action.id}: the ${date} plan changed (${opts.reason ?? "re-check"})`) : [];
+    if (league.mode !== "recommend") return { date, moves: day.plan.moves.length, actionId: action.id, created: recorded.created, alerted: false, superseded };
     if (!recorded.created && action.status !== "proposed") {
       // The 3 PM run found the same lineup the 9 AM run already alerted (or Kyle already decided): nothing to send.
       return { date, moves: day.plan.moves.length, actionId: action.id, created: false, status: action.status, alerted: false };
@@ -116,7 +119,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       actionId: action.id,
       expiresAt: action.approvalExpiresAt ?? new Date(now.getTime() + 10 * 3_600_000),
     });
-    return { date, moves: day.plan.moves.length, actionId: action.id, created: recorded.created, alerted: true, mode };
+    return { date, moves: day.plan.moves.length, actionId: action.id, created: recorded.created, alerted: true, mode, superseded };
   } finally {
     await close();
   }

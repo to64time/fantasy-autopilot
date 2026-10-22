@@ -89,6 +89,9 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
 - **Schedule locks (Oct 22)**: `planHawksDay({ now })` locks any player whose ESPN tip-off has passed, whatever
   Fantrax's row says (the "no actions" heuristic is still unverified); the ledger payload carries each moved player's
   tip-off and `hawks-execute` fails a row, without posting, once one of them has started. The next plan proposes afresh.
+- **Re-check supersedes (Oct 22)**: the idempotency key includes the payload, so a changed 3 PM lineup is a new row;
+  `supersedeOpenLineups` now cancels the day's older open rows (proposed / awaiting_approval / alerted) with a note, so
+  a stale morning alert cannot be approved after injury news changed the plan. Confirmed rows and other days untouched.
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. (Closed by round 3 C: an untagged player back from a long absence really does play his first night back about

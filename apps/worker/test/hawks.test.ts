@@ -13,7 +13,7 @@ import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { NbaIdCrosswalk } from "@fa/planner";
-import { type HawksSources, hawksMatchup, planHawksDay } from "../src/lib/hawks";
+import { type HawksSources, hawksMatchup, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted } from "../src/trigger/hawks-execute";
 
@@ -193,6 +193,32 @@ describe("the Hawks' day", () => {
       expect(report.results[0]).toMatchObject({ outcome: "failed" });
       expect(report.results[0]!.note).toMatch(/game already started for Jordan Poole/);
       expect(transport.posts).toEqual([]);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it("a changed afternoon lineup supersedes the morning's open row; a confirmed or other-day row is untouched", async () => {
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: {} });
+      const mk = async (date: string, lineup: Array<{ slot: string; playerId: string }>) =>
+        (await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date }, type: "set_lineup", payload: { lineup }, actor: "planner:hawks", explanation: {} })).action;
+      const morning = await mk("2026-10-21", [{ slot: "G", playerId: "a" }]);
+      await transition(db, { actionId: morning.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      const other = await mk("2026-10-22", [{ slot: "G", playerId: "a" }]);
+      const confirmed = await mk("2026-10-21", [{ slot: "G", playerId: "c" }]);
+      await transition(db, { actionId: confirmed.id, from: "proposed", to: "alerted", actor: "notifier" });
+      await transition(db, { actionId: confirmed.id, from: "alerted", to: "confirmed", actor: "executor" });
+      const afternoon = await mk("2026-10-21", [{ slot: "G", playerId: "b" }]);
+      const cancelled = await supersedeOpenLineups(db, afternoon.periodKey, afternoon.id, "superseded");
+      expect(cancelled).toEqual([morning.id]);
+      const status = async (id: string) => (await db.select().from(actions).where(eq(actions.id, id)))[0]!.status;
+      expect(await status(morning.id)).toBe("cancelled");
+      expect(await status(afternoon.id)).toBe("proposed");
+      expect(await status(other.id)).toBe("proposed");
+      expect(await status(confirmed.id)).toBe("confirmed");
     } finally {
       await handle.close();
     }
