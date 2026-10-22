@@ -4,6 +4,40 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3e — Thursday Oct 22, 2026 (2:25 PM PT on) — the Hawks reach Fantrax through Browserless only
+Same chat. Kyle: the cookie and Trigger.dev on Saturday, "keep building"; picked "Fantrax via Browserless" (the
+compliant route for 3d's finding). Branch `claude/fantrax-via-browserless` on top of `claude/yahoo-cloud-on-main`
+(PR #25), which has the Browserless client.
+- **`BrowserFantraxTransport`** (`@fa/connector-fantrax`): each `/fxpa/req` call is a same-origin `fetch` run inside a
+  Browserless page that holds Kyle's cookie (`parseCookieHeader` turns the DevTools string into browser cookies; a
+  leading `Cookie:` is fine) after loading `www.fantrax.com/robots.txt` for the origin. Playwright's request API is not
+  used: over CDP it would send from Trigger.dev. A connection is reopened before a request once 20 s old or dropped
+  (requests and the origin load time out at 15 s, so nothing straddles the 60 s cap); a connect that fails is
+  `FantraxBrowserUnavailableError`, thrown before anything is sent; a sign-in page or a bot check (HTTP 403/429/503,
+  a challenge title) on the origin load is a `LoginRequiredError`. Never answers a CAPTCHA.
+- **`setLineup`** now passes those two errors to its caller when nothing was done yet (the first read, the preview; and
+  the unavailable browser before the execute, which never left). Before, a login on the first read failed the row;
+  now the executor raises `login-required` and the approved row waits. After the execute went out, a failure is still
+  an unverified post (`unverified-write`), as before.
+- **Worker**: `openFantrax()` replaces `fantraxClient()` (needs `FANTRAX_COOKIE` and `BROWSERLESS_TOKEN`; optional
+  `FANTRAX_USER_AGENT`); `lib/browserless.ts` holds the one `connectBrowserless` (the Yahoo job uses it too).
+  `hawks-daily` makes all its Fantrax reads (roster, opponent, periods) in one connection and closes it before the
+  source downloads; Browserless down → non-blocking `browser-unavailable` exception, one info push, run skipped.
+  `hawks-execute` opens a browser only for a row that passed every check; Browserless down → the row stays
+  `submitted` for the next run. No `BROWSERLESS_TOKEN` → `setup-required` exception (blocks until resolved, like the
+  cookie). Expected use: about one 30 s unit per plan run and per executed lineup, so roughly 100-150 of the free
+  plan's units a month (the plan's ~1,000 units / 60 s sessions as recorded on Oct 17, not re-checked).
+- CLAUDE.md hard rule 7 (no direct request from Trigger.dev or a runner to a site we act on as Kyle); SETUP §8 (why,
+  `BROWSERLESS_TOKEN`, `FANTRAX_USER_AGENT`, the new exception kinds). `CookieFantraxTransport` stays for Kyle's own
+  machine only. Not in scope, worth a look: the ESPN fantasy API sources (`lm-api-reads.fantasy.espn.com`) if they
+  are ever fetched from Trigger.dev.
+- Tests: connector +7 (the transport: in-page fetch, cookies, one connection per burst, reconnect at the budget and on
+  a drop, unavailable before sending, login / bot check on the origin load, robots.txt body not a false alarm;
+  `setLineup` stop pass-through), worker +2 (`openFantrax` lazy and the token stop; the executor opens nothing without
+  an approved row and keeps the row on an outage).
+- **Saturday for Kyle** (SETUP §8): Browserless free account → `BROWSERLESS_TOKEN`, `FANTRAX_COOKIE`, then resolve any
+  `login-required` / `setup-required` exception; merge PR #25 and this PR first, then Set up database and Deploy jobs.
+
 ## Session 3d — Thursday Oct 22, 2026 (2:10 PM PT on) — the Yahoo cloud browser line brought up to date with main
 Same chat as 3c. Kyle: "can we keep building other things", then picked "Ship the Yahoo cloud branch" from the list.
 Branch `claude/yahoo-cloud-on-main` = `claude/eager-sagan-ld7z1n` (27 commits, Oct 17-19) + main (`faf463f`) + 3c.

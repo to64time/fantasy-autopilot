@@ -16,7 +16,8 @@ import { sendNtfy } from "@fa/notify";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
-import { browserlessEndpoint, cloudMode, type RemoteBrowser } from "../lib/cloud-browser";
+import { connectBrowserless } from "../lib/browserless";
+import { cloudMode, type RemoteBrowser } from "../lib/cloud-browser";
 import { dispatchDecision } from "../lib/dispatch";
 import { env, repoFile } from "../lib/env";
 import { cloudPass } from "../lib/yahoo-cloud";
@@ -34,11 +35,8 @@ export interface YahooCloudPayload {
 const MAX_DURATION_S = 600;
 const MOVE_ROOM_MS = 180_000;
 
-/** The Browserless browser, over CDP. playwright-core is loaded here only, so no other job (the 4 AM planner) loads it. */
-async function connectBrowserless(): Promise<RemoteBrowser> {
-  const { chromium } = await import("playwright-core");
-  return chromium.connectOverCDP(browserlessEndpoint(env.browserlessUrl(), env.browserlessToken()));
-}
+/** The Browserless browser, over CDP (lib/browserless.ts; shared with the Hawks' Fantrax calls). */
+const connectYahooBrowser = (): Promise<RemoteBrowser> => connectBrowserless();
 
 export const yahooCloud = task({
   id: "yahoo-cloud",
@@ -58,7 +56,7 @@ export const yahooCloud = task({
         week: payload.week,
         setting: cloudMode(process.env.YAHOO_CLOUD),
         sessionKey: process.env.YAHOO_SESSION_KEY,
-        connect: connectBrowserless,
+        connect: connectYahooBrowser,
         holder: `cloud:${ctx.run.id}`,
         deadline: new Date(Date.now() + MAX_DURATION_S * 1000 - MOVE_ROOM_MS),
         season: env.season(),

@@ -24,8 +24,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   cap/CBA (`docs/CBA-DIGEST.md`, the CBA itself in `leagues/hawks/cba/`). **Fantrax is where the lineup counts this
   season (Kyle, Oct 21 2026); FODS (frontofficedynastysports.com) is the league's new site, not yet live** — its
   connector stays for the move. **Fantrax browser/API automation is allowed, reads and lineup writes** (Kyle, Oct 21
-  2026, the same terms-and-risk decision as Yahoo): a session signed in as Kyle (a cookie-signed fetch in the cloud
-  first, his PC as fallback) reads his roster and sets his lineup through the ledger, the ramp-up ladder, Approve and
+  2026, the same terms-and-risk decision as Yahoo): a session signed in as Kyle (in the cloud, his cookie in a
+  Browserless browser, never a request straight from Trigger.dev; his PC as fallback) reads his roster and sets his lineup through the ledger, the ramp-up ladder, Approve and
   verify-by-re-read. No Fantrax password is ever stored; a login prompt or CAPTCHA stops the connector and alerts Kyle.
   Every other move (signings, waivers, two-way declarations, up/down moves, trades, renouncements, extensions) is a cap
   move posted on WordPress and made by Kyle himself; the system may grade and remind, never act. Kyle is not the
@@ -64,6 +64,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 5. **Numbers are reproducible.** Seeded randomness, recorded inputs, versioned models. Data sources must be free and
    their terms checked (see `docs/PLAN-SUMMARY.md` → Data sources).
 6. Don't attempt to get past CAPTCHAs or 2FA. Stop and alert Kyle.
+7. **No request from Trigger.dev Cloud or a GitHub runner goes straight to a site we act on as Kyle** (Yahoo,
+   Fantrax): it runs in a Browserless browser (`apps/worker/src/lib/browserless.ts`). Trigger.dev's docs prohibit direct
+   scraping of third-party sites from its cloud (account suspension) and require a proxy for any tool; GitHub's terms
+   forbid it on hosted runners.
 
 ## Repo layout
 - `packages/core` — shared types, action statuses and allowed transitions, idempotency keys.
@@ -94,7 +98,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (`fixtures/hypeseason/yahoo/team-6-w05.html`, sanitized by `pnpm yahoo:sanitize`); the players list and the add/drop
   confirmation pages are unverified until he saves them (`docs/YAHOO-CONNECTOR.md`); the first real save is still pending.
 - `packages/connectors/fantrax` — the Fantrax connector for the Hawks (`docs/fantrax-survey.md`): `FantraxClient` over a
-  `FantraxTransport` (`CookieFantraxTransport` for the cloud, `RecordedTransport` for tests) with an allow list of
+  `FantraxTransport` (`BrowserFantraxTransport` for the cloud: each call a same-origin fetch inside a Browserless page
+  holding the cookie, reconnecting inside the 60 s cap, `FantraxBrowserUnavailableError` before anything is sent;
+  `CookieFantraxTransport` for Kyle's own machine only; `RecordedTransport` for tests) with an allow list of
   methods (reads + `confirmOrExecuteTeamRosterChanges`; writes only on a client opened with `allowWrites`),
   `parseRosterInfo` / `fetchRoster` / `fetchTeamRoster` (another team's roster through an **unverified** `teamId`
   parameter, trusted only when the response's own `displayedFantasyTeamId` is that team, else

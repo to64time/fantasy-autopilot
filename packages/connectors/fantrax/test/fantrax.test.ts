@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { requireRuleset, validateLineup } from "@fa/rules";
 import { describe, expect, it } from "vitest";
-import { buildFieldMap, CookieFantraxTransport, FantraxClient, ForbiddenMethodError, LoginRequiredError, parseRosterInfo, RecordedTransport, rulesSlot, setLineup, toRulesRoster } from "../src";
+import { buildFieldMap, CookieFantraxTransport, FantraxBrowserUnavailableError, FantraxClient, ForbiddenMethodError, LoginRequiredError, parseRosterInfo, RecordedTransport, rulesSlot, setLineup, toRulesRoster } from "../src";
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
 const fx = (name: string) => JSON.parse(readFileSync(join(root, "fixtures/hawks/fantrax", name), "utf8"));
@@ -166,6 +166,28 @@ describe("setLineup", () => {
     const execFail = playback({ previewChanges: [{ scorerId: TRENT, text: "Reserve to Active" }, { scorerId: PETERSON, text: "Active to Reserve" }], execError: "Too late" });
     const r3 = await setLineup(new FantraxClient(execFail, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap });
     expect(r3).toMatchObject({ outcome: "failed", posted: true });
+  });
+  it("a browser that cannot open, or a login, before anything is executed goes to the caller (nothing was done)", async () => {
+    const changes = [{ scorerId: TRENT, text: "Reserve to Active" }, { scorerId: PETERSON, text: "Active to Reserve" }];
+    // Fail the n-th post the way the browser transport does: before the request leaves.
+    const failing = (n: number, err: Error) => {
+      const inner = playback({ previewChanges: changes });
+      let k = 0;
+      return { posts: inner.posts, post: async (url: string, body: unknown) => (++k === n ? Promise.reject(err) : inner.post(url, body)) };
+    };
+    for (const [n, err] of [
+      [1, new FantraxBrowserUnavailableError("ECONNREFUSED")],
+      [1, new LoginRequiredError("redirected to /login")],
+      [2, new FantraxBrowserUnavailableError("ECONNREFUSED")],
+      [2, new LoginRequiredError("status 401")],
+      [3, new FantraxBrowserUnavailableError("ECONNREFUSED")],
+    ] as const) {
+      const t = failing(n, err);
+      await expect(setLineup(new FantraxClient(t, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).rejects.toBe(err);
+    }
+    // After the execute went out, an unavailable browser on the re-read is an unverified post, as before.
+    const reRead = failing(4, new FantraxBrowserUnavailableError("ECONNREFUSED"));
+    expect(await setLineup(new FantraxClient(reRead, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true });
   });
   it("reports a save that Fantrax accepted but did not apply", async () => {
     const t = playback({ previewChanges: [{ scorerId: TRENT, text: "Reserve to Active" }, { scorerId: PETERSON, text: "Active to Reserve" }], apply: false });
