@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 export interface HawksPlanPayload {
   date: string;
   fantraxPeriod?: number;
+  record?: string;
+  rank?: string;
   model: string;
   games: number;
   expected: number;

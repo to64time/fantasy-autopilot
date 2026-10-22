@@ -17,6 +17,10 @@ Branch `claude/amazing-maxwell-4x4w59` restarted from `main` (PR #17 merged by K
   3-game minutes mean already holds the redistribution from the game the teammate first missed. Fixture unchanged at
   v1.3; the `vacated` param exists but is unset. The testable variant left is the first-night absence from ESPN's OUT
   tag, which needs a season of snapshots.
+- **Archiving for the future studies**: `archiveNbaSnapshots` saves each day's ESPN injury list and depth charts as
+  `nba-injuries` / `nba-depth` snapshots (one per source per day) from `hawks-daily`, so the GTD factor and the depth
+  prior can be fitted next summer whatever upstream retains. `docs/NBA-MODEL.md` opens with a "where it stands" table.
+  The Hawks' record and rank ride the plan snapshot onto the page header.
 - **Next (NBA)**: unchanged from Session 2w below (go-live first).
 
 ## Session 2w — Wed Oct 21 (afternoon) to Thu Oct 22, 2026 — NBA daily projection v1 → v1.3, scorecard, team page, ROS, trades, matchups, hardening

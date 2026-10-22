@@ -14,7 +14,7 @@ import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { eq } from "drizzle-orm";
 import { splitByPolicy } from "../lib/alerts";
 import { env } from "../lib/env";
-import { type HawksDayPlan, describeHawksPlan, fantraxClient, hawksConfig, hawksMatchup, loadHawksRoster, loadHawksSources, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
+import { type HawksDayPlan, archiveNbaSnapshots, describeHawksPlan, fantraxClient, hawksConfig, hawksMatchup, loadHawksRoster, loadHawksSources, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -51,6 +51,8 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     }
     const sources = await loadHawksSources(season);
     sources.ruleset = ruleset;
+    const archived = await archiveNbaSnapshots(db, sources, now);
+    if (archived.injuries || archived.depth) logger.info("archived ESPN snapshots", archived);
     const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now });
     // The matchup odds: the opponent's roster through the unverified teamId parameter, trusted only when the response names him.
     const opponentId = roster.opponentTeamIds[0];
@@ -149,6 +151,8 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
   return {
     date: day.date,
     fantraxPeriod: day.fantraxPeriod,
+    record: day.record,
+    rank: day.rank,
     model: day.model,
     games: day.games.length,
     expected: day.plan.expected,

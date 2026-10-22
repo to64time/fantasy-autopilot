@@ -29,7 +29,7 @@ export default async function Hawks() {
   const fromAlerts = grades.reduce((s, g) => s + g.recommended - g.atPlanTime, 0);
   return (
     <div>
-      <h1>Hawks · {plan.date}</h1>
+      <h1>Hawks · {plan.date}{plan.record ? <span style={{ opacity: 0.7, fontSize: 18 }}> · {plan.record}{plan.rank ? `, ${plan.rank}` : ""}</span> : null}</h1>
       <p>
         Fantrax period {plan.fantraxPeriod ?? "?"} · {plan.games} NBA games · best lineup {plan.expected.toFixed(1)} vs current {plan.currentExpected.toFixed(1)} ({signed(gain)}) · {plan.model}
         {latest.action ? ` · today's ledger row: ${latest.action.status}` : plan.moves.length ? "" : " · no moves needed"}

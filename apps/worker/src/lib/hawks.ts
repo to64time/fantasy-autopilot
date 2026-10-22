@@ -23,11 +23,12 @@ import {
   parseNbaRosters,
   parseNbaSchedule,
   parseParquet,
+  saveSnapshot,
 } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
 import { appearanceRate, projectNba } from "@fa/models";
 import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type MatchupOdds, type MatchupPlayer, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, matchupOdds, nbaAppearances, nbaDayContexts, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
-import { type Db, actions, transition } from "@fa/db";
+import { type Db, actions, snapshots, transition } from "@fa/db";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { and, eq, inArray } from "drizzle-orm";
 import { env, repoFile } from "./env";
@@ -66,6 +67,9 @@ export interface HawksDayPlan {
   plan: DailyPlan;
   games: NbaGame[];
   unmatched: string[];
+  /** The Hawks' H2H record and rank as Fantrax's heading shows them. */
+  record?: string;
+  rank?: string;
   /** Which expectation produced the numbers ("projection nba-daily-v1" or "availability baseline v0"). */
   model: string;
   /** Rest-of-season values per main-roster player (with a fit only), best first. */
@@ -189,8 +193,8 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const plan = planDailyLineup(ruleset, players);
   const model = input.fit ? `projection ${input.fit.version}` : "availability baseline v0";
   const asOf = sourcesAsOf(sources, date);
-  const text = describeHawksPlan({ date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, ros, sourcesAsOf: asOf, text: "" });
-  return { date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, ros, text, sourcesAsOf: asOf };
+  const text = describeHawksPlan({ date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, players, plan, games: day.games, unmatched, model, ros, sourcesAsOf: asOf, text: "" });
+  return { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, players, plan, games: day.games, unmatched, model, ros, text, sourcesAsOf: asOf };
 }
 
 function* flatten(history: Map<string, NbaPlayerGame[]>): Iterable<NbaPlayerGame> {
@@ -279,4 +283,25 @@ export async function supersedeOpenLineups(db: Db, periodKey: string, keepId: st
     if (r.ok) done.push(o.id);
   }
   return done;
+}
+
+/**
+ * Keep each day's ESPN injury list and depth charts in our own database (`nba-injuries` / `nba-depth` snapshots keyed
+ * by the snapshot day): the GTD factor and the depth-rank prior can only be fitted on a season of these, and the
+ * upstream file's retention is not ours to count on. One row per source per day; a day already archived is skipped.
+ */
+export async function archiveNbaSnapshots(db: Db, sources: HawksSources, now: Date): Promise<{ injuries?: string; depth?: string }> {
+  const out: { injuries?: string; depth?: string } = {};
+  const have = async (kind: string, day: string) =>
+    (await db.select({ id: snapshots.id }).from(snapshots).where(and(eq(snapshots.leagueId, "hawks"), eq(snapshots.kind, kind), eq(snapshots.periodKey, day))).limit(1)).length > 0;
+  if (sources.injuries.asOf && !(await have("nba-injuries", sources.injuries.asOf))) {
+    await saveSnapshot(db, { leagueId: "hawks", source: "sportsdataverse", kind: "nba-injuries", periodKey: sources.injuries.asOf, fetchedAt: now, payload: { asOf: sources.injuries.asOf, rows: [...sources.injuries.byAthlete.values()] } });
+    out.injuries = sources.injuries.asOf;
+  }
+  if (sources.depth.asOf && !(await have("nba-depth", sources.depth.asOf))) {
+    const rows = [...sources.depth.byAthlete.entries()].map(([athleteId, d]) => ({ athleteId, ...d }));
+    await saveSnapshot(db, { leagueId: "hawks", source: "sportsdataverse", kind: "nba-depth", periodKey: sources.depth.asOf, fetchedAt: now, payload: { asOf: sources.depth.asOf, rows } });
+    out.depth = sources.depth.asOf;
+  }
+  return out;
 }

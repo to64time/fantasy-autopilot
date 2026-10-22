@@ -7,9 +7,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && pnpm --filter @fa/web exec tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && pnpm typecheck:web",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm typecheck:web && pnpm test",
+    "check": "pnpm typecheck && pnpm test",
     "golden:build": "tsx tools/build-golden.ts",
     "crosswalk:build": "tsx tools/build-crosswalk.ts",
     "backtest": "tsx tools/backtest.ts",
