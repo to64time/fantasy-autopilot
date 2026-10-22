@@ -4,7 +4,7 @@
  * `planHawksDay` is pure given its inputs so a test can run it on the fixtures; `loadHawksInputs` does the fetching.
  */
 import { readFileSync } from "node:fs";
-import { CookieFantraxTransport, FantraxClient, type FantraxRoster, type MatchupPeriod, addDays, fetchRoster, toRulesRoster } from "@fa/connector-fantrax";
+import { CookieFantraxTransport, FantraxClient, type FantraxRoster, type MatchupPeriod, addDays, fetchRosterInfo, toRulesRoster, trimRosterInfo } from "@fa/connector-fantrax";
 import {
   SOURCES,
   fetchBytes,
@@ -77,9 +77,45 @@ export interface HawksDayPlan {
   /** The two-day matchup odds when the opponent's roster could be read; else why not. */
   matchup?: HawksMatchup;
   matchupNote?: string;
+  /** The lock heuristic against the schedule: what Fantrax's rows showed for the players whose games had tipped off. */
+  lockCheck: HawksLockCheck;
   /** Human text for the alert and the ledger explanation. */
   text: string;
   sourcesAsOf: HawksSourcesAsOf;
+}
+
+/**
+ * The unverified lock heuristic (`FantraxPlayer.locked` = a row without `actions`) checked against ESPN's tip-offs at
+ * the planning instant. Until a run happens after a tip-off, `started` is empty and nothing is learned; the first run
+ * that sees started games says whether the rows agree. Kept on every plan snapshot so the answer is on record.
+ */
+export interface HawksLockCheck {
+  at: string;
+  /** Players whose game had tipped off by `at`, with what Fantrax's row showed. */
+  started: Array<{ id: string; name: string; tipoff: string; fantraxLocked: boolean }>;
+  /** Players with a game still to come whose row Fantrax nevertheless showed without the swap control. */
+  lockedBeforeTipoff: Array<{ id: string; name: string; tipoff: string }>;
+  verdict: "no started games" | "rows agree" | "rows disagree";
+}
+
+export function hawksLockCheck(players: Array<{ id: string; name: string; tipoff?: Date; fantraxLocked: boolean }>, now: Date): HawksLockCheck {
+  const started = players.filter((p) => p.tipoff && p.tipoff.getTime() <= now.getTime()).map((p) => ({ id: p.id, name: p.name, tipoff: p.tipoff!.toISOString(), fantraxLocked: p.fantraxLocked }));
+  const lockedBeforeTipoff = players.filter((p) => p.tipoff && p.tipoff.getTime() > now.getTime() && p.fantraxLocked).map((p) => ({ id: p.id, name: p.name, tipoff: p.tipoff!.toISOString() }));
+  const verdict = !started.length ? "no started games" : started.every((p) => p.fantraxLocked) && !lockedBeforeTipoff.length ? "rows agree" : "rows disagree";
+  return { at: now.toISOString(), started, lockedBeforeTipoff, verdict };
+}
+
+export function describeLockCheck(c: HawksLockCheck): string | undefined {
+  if (c.verdict === "no started games") return undefined;
+  const stillOpen = c.started.filter((p) => !p.fantraxLocked);
+  const parts = [`${c.started.length} player(s) had tipped off by ${c.at.slice(11, 16)} UTC`];
+  if (c.verdict === "rows agree") parts.push("Fantrax's rows showed every one of them locked: the lock heuristic holds");
+  else {
+    if (stillOpen.length) parts.push(`Fantrax's rows still showed the swap control for ${stillOpen.map((p) => p.name).join(", ")}`);
+    if (c.lockedBeforeTipoff.length) parts.push(`rows without it before tip-off: ${c.lockedBeforeTipoff.map((p) => p.name).join(", ")}`);
+    parts.push("the lock heuristic does not match the schedule (the schedule wins; docs/fantrax-survey.md)");
+  }
+  return `Lock check: ${parts.join("; ")}.`;
 }
 
 export interface HawksSourcesAsOf {
@@ -138,7 +174,28 @@ export async function loadHawksSources(season: number): Promise<HawksSources> {
 }
 
 export async function loadHawksRoster(client: FantraxClient): Promise<FantraxRoster> {
-  return fetchRoster(client);
+  return (await fetchRosterInfo(client)).roster;
+}
+
+/** The roster with the raw response, for `archiveFantraxRoster`. */
+export async function loadHawksRosterInfo(client: FantraxClient): Promise<{ data: unknown; roster: FantraxRoster }> {
+  return fetchRosterInfo(client);
+}
+
+/**
+ * Keep the raw getTeamRosterInfo response of every read on record (`fantrax-roster` snapshots keyed by the planned
+ * day, trimmed by `trimRosterInfo`): the lock heuristic, the opponent read and any field the parser does not use yet
+ * can be checked from our own database instead of a page capture on Kyle's PC. One row per read; `fetchedAt` orders them.
+ */
+export async function archiveFantraxRoster(db: Db, input: { data: unknown; date: string; now: Date; teamId: string; read: "plan" | "opponent" | "execute-before" | "execute-after"; actionId?: string }): Promise<string> {
+  return saveSnapshot(db, {
+    leagueId: "hawks",
+    source: "fantrax",
+    kind: "fantrax-roster",
+    periodKey: input.date,
+    fetchedAt: input.now,
+    payload: { read: input.read, teamId: input.teamId, actionId: input.actionId, response: trimRosterInfo(input.data) },
+  });
 }
 
 /** Pure: the day's plan from a roster and the sources. */
@@ -193,8 +250,11 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const plan = planDailyLineup(ruleset, players);
   const model = input.fit ? `projection ${input.fit.version}` : "availability baseline v0";
   const asOf = sourcesAsOf(sources, date);
-  const text = describeHawksPlan({ date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, players, plan, games: day.games, unmatched, model, ros, sourcesAsOf: asOf, text: "" });
-  return { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, players, plan, games: day.games, unmatched, model, ros, text, sourcesAsOf: asOf };
+  const fantraxLocked = new Map(roster.players.map((p) => [p.scorerId, p.locked]));
+  const lockCheck = hawksLockCheck(players.map((p) => ({ id: p.id, name: p.name, tipoff: p.tipoff, fantraxLocked: fantraxLocked.get(p.id) ?? false })), input.now ?? new Date(0));
+  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, players, plan, games: day.games, unmatched, model, ros, lockCheck, text: "", sourcesAsOf: asOf };
+  out.text = describeHawksPlan(out);
+  return out;
 }
 
 function* flatten(history: Map<string, NbaPlayerGame[]>): Iterable<NbaPlayerGame> {
@@ -218,6 +278,8 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   }
   else if (p.matchupNote) lines.push(`Matchup odds: ${p.matchupNote}`);
   if (p.unmatched.length) lines.push(`Not on an ESPN roster (no data): ${p.unmatched.join(", ")}`);
+  const lock = p.lockCheck ? describeLockCheck(p.lockCheck) : undefined;
+  if (lock) lines.push(lock);
   const errors = p.plan.violations.filter((v) => v.severity === "error");
   if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
   lines.push(`Injuries as of ${p.sourcesAsOf.injuries ?? "?"}; box scores through ${p.sourcesAsOf.boxThrough ?? "?"}; ${p.model} (GTD at half).`);

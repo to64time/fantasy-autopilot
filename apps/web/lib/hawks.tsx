@@ -21,7 +21,17 @@ export interface HawksPlanPayload {
   ros?: Array<{ id: string; name: string; gamesRemaining: number; perGame: number; pPlay: number; ros: number; horizonGames: number; horizon: number; note: string }>;
   matchup?: { opponentTeamId: string; opponentName?: string; dates: string[]; window?: "fantrax" | "assumed"; period?: number; periodLabel?: string; daysPlayed?: number; pWin: number; expected: number; theirExpected: number; p10: number; p90: number };
   matchupNote?: string;
+  /** The lock heuristic against the schedule at plan time (plans since Oct 22 2026). */
+  lockCheck?: { at: string; started: Array<{ name: string; fantraxLocked: boolean }>; lockedBeforeTipoff: Array<{ name: string }>; verdict: string };
   sourcesAsOf: { injuries?: string; depth?: string; fetchedAt: string };
+}
+
+/** One line for the lock check, or nothing while no run has seen a started game. */
+export function lockCheckLine(c: HawksPlanPayload["lockCheck"]): string | undefined {
+  if (!c || c.verdict === "no started games") return undefined;
+  const open = c.started.filter((p) => !p.fantraxLocked).map((p) => p.name);
+  if (c.verdict === "rows agree") return `Lock check at ${c.at.slice(11, 16)} UTC: ${c.started.length} started game(s), Fantrax's rows locked for all of them.`;
+  return `Lock check at ${c.at.slice(11, 16)} UTC: rows disagree with the schedule${open.length ? ` (still open: ${open.join(", ")})` : ""}${c.lockedBeforeTipoff.length ? ` (locked before tip-off: ${c.lockedBeforeTipoff.map((p) => p.name).join(", ")})` : ""}; the schedule wins.`;
 }
 
 export interface HawksView {
@@ -81,6 +91,7 @@ export function HawksCard({ hawks }: { hawks: HawksView | undefined }) {
       {p.bench.length > 0 && <p style={{ opacity: 0.8 }}>Bench: {p.bench.map((b) => `${b.name} ${b.expected.toFixed(1)}`).join(", ")}</p>}
       {p.emptyValueSlots.length > 0 && <p>Slots with nobody worth starting: {p.emptyValueSlots.join(", ")}</p>}
       {p.unmatched.length > 0 && <p>No ESPN data: {p.unmatched.join(", ")}</p>}
+      {lockCheckLine(p.lockCheck) && <p style={{ opacity: 0.8 }}>{lockCheckLine(p.lockCheck)}</p>}
       <p style={{ opacity: 0.7 }}>
         Injuries as of {p.sourcesAsOf.injuries ?? "?"} · planned {hawks.fetchedAt.toISOString().slice(0, 16).replace("T", " ")} UTC
       </p>

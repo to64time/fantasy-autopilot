@@ -175,12 +175,34 @@ export function toRulesRoster(roster: FantraxRoster): { players: Array<{ id: str
   return { players, lineup, minors: roster.players.filter((p) => p.status === "minors") };
 }
 
+/** The parts of a getTeamRosterInfo response worth keeping on record, and their rough size on Oct 21 2026 (bytes). */
+const ARCHIVED_ROSTER_KEYS = ["tables", "displayedSelections", "miscData", "periodOppnentTeamIds", "myTeamIds", "teamHeadingInfo", "settings", "scoringCategoryTypes", "goBackDays", "rosterDisplayMap", "hideRowsLineupChange", "availableActiveViewType", "leagueNotices"];
+
 /**
- * The roster as Fantrax shows it now. Only `{ leagueId }` is sent, as the web app does: it answers with Kyle's own team
- * and the current lineup period. Another period is unverified and not sent; another team goes through `fetchTeamRoster`.
+ * A getTeamRosterInfo response trimmed for the archive: the roster table with every raw row (ids, cells, `actions`),
+ * the displayed period and the team heading stay; the 30-team list, the period lists, the draft picks and the tab
+ * definitions (two thirds of the bytes, the same every day) go. The lock heuristic (`locked` = no `actions`) and
+ * anything else the parser does not read yet can be checked against these rows after the fact.
  */
+export function trimRosterInfo(data: unknown): Record<string, unknown> {
+  const d = (data ?? {}) as Raw;
+  const out: Record<string, unknown> = {};
+  for (const k of ARCHIVED_ROSTER_KEYS) if (k in d) out[k] = d[k];
+  return out;
+}
+
+/**
+ * The roster as Fantrax shows it now, with the raw response for the archive. Only `{ leagueId }` is sent, as the web
+ * app does: it answers with Kyle's own team and the current lineup period. Another period is unverified and not sent;
+ * another team goes through `fetchTeamRoster` (its `teamId` is sent here and checked there).
+ */
+export async function fetchRosterInfo(client: FantraxClient, opts: { teamId?: string } = {}): Promise<{ data: unknown; roster: FantraxRoster }> {
+  const data = await client.call("getTeamRosterInfo", opts.teamId ? { teamId: opts.teamId } : {});
+  return { data, roster: parseRosterInfo(data) };
+}
+
 export async function fetchRoster(client: FantraxClient): Promise<FantraxRoster> {
-  return parseRosterInfo(await client.call("getTeamRosterInfo"));
+  return (await fetchRosterInfo(client)).roster;
 }
 
 export class TeamRosterUnsupportedError extends Error {
@@ -196,7 +218,12 @@ export class TeamRosterUnsupportedError extends Error {
  * equals the team asked for; otherwise `TeamRosterUnsupportedError`. A read only; the allow list is unchanged.
  */
 export async function fetchTeamRoster(client: FantraxClient, teamId: string): Promise<FantraxRoster> {
-  const roster = parseRosterInfo(await client.call("getTeamRosterInfo", { teamId }));
-  if (roster.teamId !== teamId) throw new TeamRosterUnsupportedError(teamId, roster.teamId);
-  return roster;
+  return (await fetchTeamRosterInfo(client, teamId)).roster;
+}
+
+/** `fetchTeamRoster` with the raw response, for the archive. */
+export async function fetchTeamRosterInfo(client: FantraxClient, teamId: string): Promise<{ data: unknown; roster: FantraxRoster }> {
+  const read = await fetchRosterInfo(client, { teamId });
+  if (read.roster.teamId !== teamId) throw new TeamRosterUnsupportedError(teamId, read.roster.teamId);
+  return read;
 }
