@@ -19,6 +19,8 @@ export interface DailyPlayer extends RosterPlayer {
   note: string;
   /** Tip-off of his game today, if any. */
   tipoff?: Date;
+  /** ESPN athlete id when resolved (for grading the day against the box scores). */
+  athleteId?: string;
 }
 
 export interface DailyMove {

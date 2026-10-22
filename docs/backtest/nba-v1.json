@@ -1,0 +1,986 @@
+{
+ "ranAt": "2026-10-21",
+ "train": [
+  2024,
+  2025
+ ],
+ "test": [
+  2026
+ ],
+ "samples": {
+  "train": 80593,
+  "test": 40283
+ },
+ "league": {
+  "pointsPerGame": 16.24019318614389,
+  "minutesPerGame": 22.62466692044157,
+  "pointsPerMinute": 0.7178091612686127,
+  "playRate": 0.6405767250257467
+ },
+ "grid": {
+  "count": 1152,
+  "top": [
+   {
+    "name": "M2 hm3 km0 hr15 kr100 c0.25",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 3,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 15,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 0.25,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25638,
+     "rmse": 9.926005172923718,
+     "mae": 7.886354724527099,
+     "bias": 0.028327421648947484
+    },
+    "rmse": 8.766330807654946
+   },
+   {
+    "name": "M2 hm3 km0 hr15 kr100 c0.5",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 3,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 15,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 0.5,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25658,
+     "rmse": 9.930449840214731,
+     "mae": 7.891345632783269,
+     "bias": 0.03820457700926805
+    },
+    "rmse": 8.768524801618527
+   },
+   {
+    "name": "M2 hm5 km0 hr10 kr100 c0.5",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 5,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 10,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 0.5,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25435,
+     "rmse": 9.930756278182669,
+     "mae": 7.885076195309837,
+     "bias": -0.06744738162674796
+    },
+    "rmse": 8.782762381373841
+   },
+   {
+    "name": "M2 hm3 km0 hr10 kr100 c0.25",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 3,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 10,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 0.25,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25765,
+     "rmse": 9.93175206554633,
+     "mae": 7.89105349255945,
+     "bias": 0.026159415729564386
+    },
+    "rmse": 8.774858878499044
+   },
+   {
+    "name": "M2 hm5 km0 hr10 kr100 c0.25",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 5,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 10,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 0.25,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25402,
+     "rmse": 9.932742084464609,
+     "mae": 7.885773770325749,
+     "bias": -0.08519843547376217
+    },
+    "rmse": 8.779424385979699
+   },
+   {
+    "name": "M2 hm5 km0 hr10 kr100 c1",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 5,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 10,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 1,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25509,
+     "rmse": 9.93297068733043,
+     "mae": 7.888165840065271,
+     "bias": -0.03639007665406243
+    },
+    "rmse": 8.791355473734066
+   },
+   {
+    "name": "M2 hm3 km0 hr10 kr100 c0.5",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 3,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 10,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 0.5,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25793,
+     "rmse": 9.933073023069765,
+     "mae": 7.893179368217568,
+     "bias": 0.0347720004941114
+    },
+    "rmse": 8.77678812719163
+   },
+   {
+    "name": "M2 hm5 km0 hr15 kr100 c0.25",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 5,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 15,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 0.25,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25254,
+     "rmse": 9.93358986241252,
+     "mae": 7.8873003366562555,
+     "bias": -0.08247515769721324
+    },
+    "rmse": 8.772341213944111
+   },
+   {
+    "name": "M2 hm3 km0 hr15 kr100 c1",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 3,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 15,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 1,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25695,
+     "rmse": 9.93393500256779,
+     "mae": 7.893623738836384,
+     "bias": 0.051826341561043404
+    },
+    "rmse": 8.77553854573857
+   },
+   {
+    "name": "M2 hm3 km0 hr10 kr100 c1",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 3,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 10,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 1,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25829,
+     "rmse": 9.934228822883888,
+     "mae": 7.893685641670605,
+     "bias": 0.053498205860527996
+    },
+    "rmse": 8.782937457977635
+   },
+   {
+    "name": "M2 hm5 km0 hr15 kr100 c1",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 5,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 15,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 1,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25360,
+     "rmse": 9.934850103995412,
+     "mae": 7.889337629353976,
+     "bias": -0.03244717167776698
+    },
+    "rmse": 8.785698377142488
+   },
+   {
+    "name": "M2 hm3 km0 hr30 kr100 c0.25",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 3,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 30,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 0.25,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25522,
+     "rmse": 9.934976271851406,
+     "mae": 7.893950826510451,
+     "bias": 0.012483224787756977
+    },
+    "rmse": 8.763298264722316
+   },
+   {
+    "name": "M2 hm5 km0 hr15 kr100 c0.5",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 5,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 15,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 0.5,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25284,
+     "rmse": 9.935683665569153,
+     "mae": 7.890025544232937,
+     "bias": -0.06592853545572915
+    },
+    "rmse": 8.776066219631586
+   },
+   {
+    "name": "M2 hm3 km0 hr30 kr100 c0.5",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 3,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 30,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 0.5,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25551,
+     "rmse": 9.937526415461425,
+     "mae": 7.895854768578524,
+     "bias": 0.01660076744504735
+    },
+    "rmse": 8.766766488333
+   },
+   {
+    "name": "M2 hm2 km0 hr15 kr100 c0.25",
+    "method": "minutes-rate",
+    "params": {
+     "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+     },
+     "minutes": {
+      "halfLife": 2,
+      "shrinkGames": 0
+     },
+     "rate": {
+      "halfLife": 15,
+      "shrinkMinutes": 100
+     },
+     "seasonCarry": 0.25,
+     "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+     }
+    },
+    "band": {
+     "n": 25917,
+     "rmse": 9.941014025601133,
+     "mae": 7.9003809259079985,
+     "bias": 0.12392151804169012
+    },
+    "rmse": 8.780074043166675
+   }
+  ],
+  "bestM1": {
+   "name": "M1 h10 k1 c0.5",
+   "method": "points",
+   "params": {
+    "points": {
+     "halfLife": 10,
+     "shrinkGames": 1
+    },
+    "minutes": {
+     "halfLife": 0,
+     "shrinkGames": 0
+    },
+    "rate": {
+     "halfLife": 0,
+     "shrinkMinutes": 0
+    },
+    "seasonCarry": 0.5,
+    "league": {
+     "pointsPerGame": 16.24019318614389,
+     "minutesPerGame": 22.62466692044157,
+     "pointsPerMinute": 0.7178091612686127,
+     "playRate": 0.6405767250257467
+    }
+   },
+   "band": {
+    "n": 24522,
+    "rmse": 9.985193379967344,
+    "mae": 7.91558188311895,
+    "bias": -0.2506250443973883
+   },
+   "rmse": 8.829367306906258
+  },
+  "bestM2": {
+   "name": "M2 hm3 km0 hr15 kr100 c0.25",
+   "method": "minutes-rate",
+   "params": {
+    "points": {
+     "halfLife": 0,
+     "shrinkGames": 0
+    },
+    "minutes": {
+     "halfLife": 3,
+     "shrinkGames": 0
+    },
+    "rate": {
+     "halfLife": 15,
+     "shrinkMinutes": 100
+    },
+    "seasonCarry": 0.25,
+    "league": {
+     "pointsPerGame": 16.24019318614389,
+     "minutesPerGame": 22.62466692044157,
+     "pointsPerMinute": 0.7178091612686127,
+     "playRate": 0.6405767250257467
+    }
+   },
+   "band": {
+    "n": 25638,
+    "rmse": 9.926005172923718,
+    "mae": 7.886354724527099,
+    "bias": 0.028327421648947484
+   },
+   "rmse": 8.766330807654946
+  }
+ },
+ "context": {
+  "home": 1.0105,
+  "away": 0.9895,
+  "backToBack": 1.0168,
+  "opponentExponent": 0.9617
+ },
+ "appearance": {
+  "chosen": {
+   "games": 3,
+   "shrinkGames": 1
+  },
+  "trainBrier": [
+   {
+    "name": "A1 n3 k0.5",
+    "brier": 0.1412504331651875
+   },
+   {
+    "name": "A1 n3 k1",
+    "brier": 0.13927335801848997
+   },
+   {
+    "name": "A1 n3 k3",
+    "brier": 0.14946860110075644
+   },
+   {
+    "name": "A1 n3 k8",
+    "brier": 0.17627248642308463
+   },
+   {
+    "name": "A1 n5 k0.5",
+    "brier": 0.14527801945093044
+   },
+   {
+    "name": "A1 n5 k1",
+    "brier": 0.14335608998344881
+   },
+   {
+    "name": "A1 n5 k3",
+    "brier": 0.1470277130420631
+   },
+   {
+    "name": "A1 n5 k8",
+    "brier": 0.16640999341567805
+   },
+   {
+    "name": "A1 n10 k0.5",
+    "brier": 0.1560240431167954
+   },
+   {
+    "name": "A1 n10 k1",
+    "brier": 0.15473579657990788
+   },
+   {
+    "name": "A1 n10 k3",
+    "brier": 0.1545746113338418
+   },
+   {
+    "name": "A1 n10 k8",
+    "brier": 0.1631334978924604
+   },
+   {
+    "name": "A1 n20 k0.5",
+    "brier": 0.16421674818664875
+   },
+   {
+    "name": "A1 n20 k1",
+    "brier": 0.16352343515280507
+   },
+   {
+    "name": "A1 n20 k3",
+    "brier": 0.1633283636004073
+   },
+   {
+    "name": "A1 n20 k8",
+    "brier": 0.16707498580193472
+   }
+  ]
+ },
+ "testVariants": [
+  {
+   "name": "V0 live (mean of last 15)",
+   "useContext": false,
+   "useAppearance": false,
+   "errors": {
+    "n": 26141,
+    "rmse": 8.971914072941367,
+    "mae": 6.96997086738587,
+    "band": {
+     "n": 13002,
+     "rmse": 9.918543814786632,
+     "mae": 7.858413510627097,
+     "bias": 0.5581922353164789
+    }
+   },
+   "brier": 0.3501228806196162,
+   "lineupRealized": 117.58153963414634,
+   "vsV0": {
+    "mean": 0,
+    "se": 0
+   },
+   "spearman": 0.6578691588024478
+  },
+  {
+   "name": "M1 M1 h10 k1 c0.5",
+   "method": "points",
+   "useContext": false,
+   "useAppearance": false,
+   "errors": {
+    "n": 26141,
+    "rmse": 8.823406559516503,
+    "mae": 6.889202695911453,
+    "band": {
+     "n": 12762,
+     "rmse": 9.803834185283966,
+     "mae": 7.747488668970778,
+     "bias": 0.09720510249610569
+    }
+   },
+   "brier": 0.3501228806196162,
+   "lineupRealized": 117.9679268292683,
+   "vsV0": {
+    "mean": 0.38638719512195124,
+    "se": 0.04249961537084464
+   },
+   "spearman": 0.6683037235225103
+  },
+  {
+   "name": "M2 M2 hm3 km0 hr15 kr100 c0.25",
+   "method": "minutes-rate",
+   "useContext": false,
+   "useAppearance": false,
+   "errors": {
+    "n": 26141,
+    "rmse": 8.737383448758342,
+    "mae": 6.780776916211104,
+    "band": {
+     "n": 13139,
+     "rmse": 9.789153319456684,
+     "mae": 7.744182861041185,
+     "bias": 0.08630067283079144
+    }
+   },
+   "brier": 0.3501228806196162,
+   "lineupRealized": 119.09655487804878,
+   "vsV0": {
+    "mean": 1.5150152439024391,
+    "se": 0.0488514003699856
+   },
+   "spearman": 0.6785731545061501
+  },
+  {
+   "name": "M3 = M2 + context",
+   "method": "minutes-rate",
+   "useContext": true,
+   "useAppearance": false,
+   "errors": {
+    "n": 26141,
+    "rmse": 8.686445785961826,
+    "mae": 6.741542018717454,
+    "band": {
+     "n": 13174,
+     "rmse": 9.742844022395063,
+     "mae": 7.7093852575619755,
+     "bias": 0.15398231822372946
+    }
+   },
+   "brier": 0.3501228806196162,
+   "lineupRealized": 119.25918699186992,
+   "vsV0": {
+    "mean": 1.6776473577235773,
+    "se": 0.05195790797678603
+   },
+   "spearman": 0.6832281634964686
+  },
+  {
+   "name": "M2 + A1",
+   "method": "minutes-rate",
+   "useContext": false,
+   "useAppearance": true,
+   "errors": {
+    "n": 26141,
+    "rmse": 8.737383448758342,
+    "mae": 6.780776916211104,
+    "band": {
+     "n": 13139,
+     "rmse": 9.789153319456684,
+     "mae": 7.744182861041185,
+     "bias": 0.08630067283079144
+    }
+   },
+   "brier": 0.14268134469766028,
+   "lineupRealized": 126.51751524390244,
+   "vsV0": {
+    "mean": 8.935975609756097,
+    "se": 0.08834314505417147
+   },
+   "spearman": 0.6288440147855842
+  },
+  {
+   "name": "M3 + A1",
+   "method": "minutes-rate",
+   "useContext": true,
+   "useAppearance": true,
+   "errors": {
+    "n": 26141,
+    "rmse": 8.686445785961826,
+    "mae": 6.741542018717454,
+    "band": {
+     "n": 13174,
+     "rmse": 9.742844022395063,
+     "mae": 7.7093852575619755,
+     "bias": 0.15398231822372946
+    }
+   },
+   "brier": 0.14268134469766028,
+   "lineupRealized": 126.65714430894309,
+   "vsV0": {
+    "mean": 9.075604674796748,
+    "se": 0.08864604376996242
+   },
+   "spearman": 0.6325174768581889
+  },
+  {
+   "name": "M2, no previous-season shrinkage",
+   "method": "minutes-rate",
+   "useContext": false,
+   "useAppearance": false,
+   "errors": {
+    "n": 26141,
+    "rmse": 8.767464788282044,
+    "mae": 6.787794428449223,
+    "band": {
+     "n": 13055,
+     "rmse": 9.796968112247399,
+     "mae": 7.755206689207551,
+     "bias": 0.26028335903034117
+    }
+   },
+   "brier": 0.3501228806196162,
+   "lineupRealized": 119.05856707317074,
+   "vsV0": {
+    "mean": 1.4770274390243903,
+    "se": 0.047478315285392876
+   },
+   "spearman": 0.6782625231282652
+  }
+ ],
+ "lineup": {
+  "rosters": 300,
+  "rosterDays": 49200,
+  "oracle": 147.05296239837398,
+  "byMonth": [
+   {
+    "month": "2025-10",
+    "rosterDays": 3300,
+    "realized": [
+     121.55416666666666,
+     123.16613636363637,
+     123.20977272727272,
+     123.40106060606061,
+     124.24136363636363,
+     124.23674242424242,
+     123.00325757575757
+    ]
+   },
+   {
+    "month": "2025-11",
+    "rosterDays": 8700,
+    "realized": [
+     119.91942528735632,
+     120.73301724137932,
+     122.0646551724138,
+     122.0655459770115,
+     130.24385057471264,
+     130.32922413793102,
+     122.01841954022989
+    ]
+   },
+   {
+    "month": "2025-12",
+    "rosterDays": 8700,
+    "realized": [
+     125.85264367816092,
+     125.95390804597702,
+     126.9173275862069,
+     127.23778735632185,
+     133.52655172413793,
+     133.70959770114942,
+     126.93097701149425
+    ]
+   },
+   {
+    "month": "2026-01",
+    "rosterDays": 9300,
+    "realized": [
+     119.61602150537634,
+     119.94825268817205,
+     120.87733870967742,
+     120.79790322580645,
+     127.50913978494624,
+     127.52166666666666,
+     120.89481182795699
+    ]
+   },
+   {
+    "month": "2026-02",
+    "rosterDays": 6600,
+    "realized": [
+     107.90564393939394,
+     108.41962121212121,
+     109.10943181818182,
+     109.35526515151516,
+     119.15534090909091,
+     119.25056818181818,
+     109.1158712121212
+    ]
+   },
+   {
+    "month": "2026-03",
+    "rosterDays": 9300,
+    "realized": [
+     114.8403494623656,
+     114.98556451612903,
+     116.66115591397849,
+     116.8844623655914,
+     124.29747311827957,
+     124.5758870967742,
+     116.62185483870968
+    ]
+   },
+   {
+    "month": "2026-04",
+    "rosterDays": 3300,
+    "realized": [
+     106.98318181818182,
+     106.34651515151515,
+     108.35901515151515,
+     108.84810606060606,
+     118.67757575757575,
+     119.04590909090909,
+     108.13371212121213
+    ]
+   }
+  ]
+ },
+ "calibration": [
+  {
+   "lo": 0,
+   "hi": 0.1,
+   "n": 0,
+   "predicted": null,
+   "actual": null
+  },
+  {
+   "lo": 0.1,
+   "hi": 0.2,
+   "n": 7853,
+   "predicted": 0.1601441812564203,
+   "actual": 0.15178912517509233
+  },
+  {
+   "lo": 0.2,
+   "hi": 0.3,
+   "n": 78,
+   "predicted": 0.21352557500858196,
+   "actual": 0.24358974358974358
+  },
+  {
+   "lo": 0.3,
+   "hi": 0.4,
+   "n": 114,
+   "predicted": 0.32028836251287335,
+   "actual": 0.3157894736842105
+  },
+  {
+   "lo": 0.4,
+   "hi": 0.5,
+   "n": 5147,
+   "predicted": 0.41014418125638297,
+   "actual": 0.4557994948513697
+  },
+  {
+   "lo": 0.5,
+   "hi": 0.6,
+   "n": 83,
+   "predicted": 0.5468589083419156,
+   "actual": 0.4578313253012048
+  },
+  {
+   "lo": 0.6,
+   "hi": 0.7,
+   "n": 6786,
+   "predicted": 0.660144181256354,
+   "actual": 0.6423519009725907
+  },
+  {
+   "lo": 0.7,
+   "hi": 0.8,
+   "n": 0,
+   "predicted": null,
+   "actual": null
+  },
+  {
+   "lo": 0.8,
+   "hi": 0.9,
+   "n": 414,
+   "predicted": 0.8467676134469725,
+   "actual": 0.8019323671497585
+  },
+  {
+   "lo": 0.9,
+   "hi": 1,
+   "n": 19808,
+   "predicted": 0.9101441812563347,
+   "actual": 0.9015044426494345
+  }
+ ]
+}

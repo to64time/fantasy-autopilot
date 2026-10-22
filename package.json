@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && pnpm --filter @fa/web exec tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm typecheck:web && pnpm test",
     "golden:build": "tsx tools/build-golden.ts",
@@ -20,6 +20,10 @@
     "backtest:later-rank": "tsx tools/backtest-later-rank.ts",
     "backtest:later-rank:decide": "tsx tools/backtest-later-rank-decide.ts",
     "later-rank:dry-run": "tsx tools/later-rank-dry-run.ts",
+    "backtest:nba": "tsx tools/backtest-nba.ts",
+    "backtest:nba:round2": "tsx tools/backtest-nba-round2.ts",
+    "backtest:nba:layers": "tsx tools/backtest-nba-layers.ts",
+    "backtest:nba:returned": "tsx tools/backtest-nba-returned.ts",
     "backtest:roster": "tsx tools/backtest-roster.ts",
     "backtest:roster:merge": "tsx tools/backtest-roster-merge.ts",
     "backtest:roster:rescore": "tsx tools/backtest-roster-rescore.ts",
@@ -33,6 +37,9 @@
     "yahoo:sanitize": "tsx tools/yahoo-sanitize.ts",
     "fods:fit-scoring": "tsx tools/fods-fit-scoring.ts",
     "hawks:today": "tsx tools/hawks-today.ts",
+    "hawks:trade": "tsx tools/hawks-trade.ts",
+    "hawks:matchup": "tsx tools/hawks-matchup.ts",
+    "hawks:crosswalk": "tsx tools/hawks-crosswalk.ts",
     "sources:seed": "tsx tools/source-seed.ts"
   },
   "dependencies": {

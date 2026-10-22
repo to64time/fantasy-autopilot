@@ -1,6 +1,11 @@
 /**
- * Expected points for one player on one day — the availability baseline (v0), not a forecast model.
+ * Expected points for one player on one day.
  *
+ * With a `fit` (`fixtures/models/nba-v1.json`, docs/NBA-MODEL.md): the minutes × rate projection with its context
+ * factors for E[points | plays], and for P(plays) the injury factor when ESPN lists him, else the appearance rate
+ * from his team's recent games. Without a fit: the availability baseline (v0) below.
+ *
+ * v0 — the availability baseline, not a forecast model:
  * expected = (has a game today) × (availability factor from ESPN's injury list) × (recent per-game points)
  * where recent per-game points = the mean of his last `window` games scored under the ruleset (last season
  * included at the start of a season). While the ruleset's scoring weights are still 0 placeholders, every
@@ -10,6 +15,7 @@
  */
 import type { StatLine } from "@fa/core";
 import type { NbaInjuryRow, NbaPlayerGame } from "@fa/ingest";
+import { type NbaContext, type NbaFit, type NbaProjection, projectNba, returnRun, tonightPlayRate } from "@fa/models";
 import type { Ruleset } from "@fa/rules";
 import { scoreStatLine } from "@fa/scoring";
 
@@ -31,6 +37,12 @@ export interface ExpectationInput {
   /** His best rank on ESPN's latest depth chart (1 = starter), used only when he has no games yet. */
   depthRank?: number;
   window?: number;
+  /** The fitted projection; absent = the v0 baseline. */
+  fit?: NbaFit;
+  /** The day's context for his team (`nbaDayContexts`); only read with a fit that carries context factors. */
+  context?: NbaContext;
+  /** Played / not in his team's recent games, newest last (`nbaAppearances`); P(plays) for an untagged player with a fit. */
+  appearances?: readonly boolean[];
 }
 
 /** Minutes a player with no game history is given by depth rank (v0 prior; rookies and new signings). */
@@ -44,6 +56,8 @@ export interface Expectation {
   note: string;
   /** True when the ruleset scored every game 0 and minutes stood in for points. */
   minutesFallback: boolean;
+  /** The fitted projection's parts when a fit was used. */
+  projection?: NbaProjection;
 }
 
 function scoringIsPlaceholder(rs: Ruleset): boolean {
@@ -51,6 +65,7 @@ function scoringIsPlaceholder(rs: Ruleset): boolean {
 }
 
 export function dailyExpectation(input: ExpectationInput): Expectation {
+  if (input.fit) return fittedExpectation(input, input.fit);
   const window = input.window ?? 15;
   const played = input.history.filter((g) => !g.dnp && (g.stats.min ?? 0) > 0).slice(-window);
   const placeholder = scoringIsPlaceholder(input.ruleset);
@@ -72,4 +87,39 @@ export function dailyExpectation(input: ExpectationInput): Expectation {
   const unit = placeholder ? "min" : "pts";
   const note = `${why}; ${perGame.toFixed(1)} ${unit}/g over ${played.length}${prior}${placeholder ? "; minutes stand in for points until the scoring is fitted" : ""}`;
   return { expected: Math.round(availability * perGame * 100) / 100, perGame, availability, games: played.length, note, minutesFallback: placeholder };
+}
+
+/** The fitted path (docs/NBA-MODEL.md → Decision). */
+function fittedExpectation(input: ExpectationInput, fit: NbaFit): Expectation {
+  const played = input.history.filter((g) => !g.dnp && (g.stats.min ?? 0) > 0);
+  const ramp = fit.params.returnRamp;
+  const context: NbaContext = { ...input.context, returnRun: ramp && input.appearances ? returnRun(input.appearances, ramp.absence, ramp.factors.length - 1) : undefined };
+  const projection = projectNba({ ruleset: input.ruleset, position: input.position, history: input.history, fit, context });
+  let perGame = projection?.expected ?? 0;
+  let prior = "";
+  if (!projection && input.depthRank !== undefined) {
+    perGame = (DEPTH_RANK_MINUTES[input.depthRank] ?? 2) * fit.params.league.pointsPerMinute;
+    prior = `; no games on record, depth rank ${input.depthRank} prior`;
+  }
+  const base = { perGame, games: played.length, minutesFallback: false, projection };
+  if (!input.tipoff) return { ...base, expected: 0, availability: 0, note: "no game today" };
+  if (input.onIl) return { ...base, expected: 0, availability: 0, note: "on IL" };
+  const status = input.injury?.fantasyStatus;
+  let availability: number;
+  let why: string;
+  if (status) {
+    availability = AVAILABILITY_FACTOR[status] ?? 0.5;
+    why = `${status}${input.injury?.injury ? ` (${input.injury.injury})` : ""}`;
+  } else if (fit.params.appearance && input.appearances?.length) {
+    availability = tonightPlayRate(input.appearances, fit.params);
+    why = `P(plays) ${availability.toFixed(2)} from ${Math.min(input.appearances.length, fit.params.appearance.games)} team games`;
+  } else {
+    availability = 1;
+    why = "healthy";
+  }
+  const parts = projection?.minutes !== undefined ? `${projection.minutes.toFixed(1)} min × ${projection.rate!.toFixed(2)}/min` : `${perGame.toFixed(1)} pts/g`;
+  const ctx = projection && projection.base > 0 && Math.abs(projection.expected / projection.base - 1) > 0.005 ? `, context ×${(projection.expected / projection.base).toFixed(2)}` : "";
+  const back = context.returnRun !== undefined ? `, game ${context.returnRun + 1} back from a ${ramp!.absence}+ game absence` : "";
+  const note = `${why}; ${perGame.toFixed(1)} proj (${parts}${ctx}${back}) over ${played.length}${prior}`;
+  return { ...base, expected: Math.round(availability * perGame * 100) / 100, availability, note };
 }

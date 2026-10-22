@@ -27,6 +27,8 @@ export interface NbaPlayerGame {
   starter: boolean;
   dnp: boolean;
   reason?: string;
+  /** Final margin from his team's side (team score − opponent score), when the file has both scores. */
+  margin?: number;
   stats: StatLine;
 }
 
@@ -62,7 +64,10 @@ export function parseNbaPlayerBox(rows: Iterable<Row>): NbaPlayerGame[] {
     };
     stats.fg_miss = stats.fga! - stats.fgm!;
     stats.ft_miss = stats.fta! - stats.ftm!;
+    const teamScore = num(r, "team_score");
+    const oppScore = num(r, "opponent_team_score");
     out.push({
+      margin: teamScore !== undefined && oppScore !== undefined ? teamScore - oppScore : undefined,
       gameId: r.game_id,
       season: num(r, "season") ?? 0,
       seasonType: num(r, "season_type") ?? 2,

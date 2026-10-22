@@ -7,14 +7,14 @@
  */
 import { logger, schedules } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
-import { LoginRequiredError } from "@fa/connector-fantrax";
-import { easternDay } from "@fa/ingest";
+import { LoginRequiredError, TeamRosterUnsupportedError, fetchTeamRoster } from "@fa/connector-fantrax";
+import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { eq } from "drizzle-orm";
 import { splitByPolicy } from "../lib/alerts";
 import { env } from "../lib/env";
-import { fantraxClient, hawksConfig, loadHawksRoster, loadHawksSources, planHawksDay } from "../lib/hawks";
+import { type HawksDayPlan, describeHawksPlan, fantraxClient, hawksConfig, hawksMatchup, loadHawksRoster, loadHawksSources, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -36,10 +36,11 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     const now = new Date();
     const date = opts.date ?? easternDay(now);
     const season = Number(process.env.NBA_SEASON ?? "2027");
-    const { ruleset, aliases } = hawksConfig();
+    const { ruleset, aliases, fit, crosswalk } = hawksConfig();
     let roster;
+    const client = fantraxClient();
     try {
-      roster = await loadHawksRoster(fantraxClient());
+      roster = await loadHawksRoster(client);
     } catch (e) {
       if (e instanceof LoginRequiredError) {
         await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "login-required", message: `Fantrax asked for a login: refresh FANTRAX_COOKIE on Trigger.dev (docs/SETUP.md). ${e.message}` });
@@ -49,9 +50,28 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       throw e;
     }
     const sources = await loadHawksSources(season);
-    const day = planHawksDay({ ruleset, roster, sources, date, aliases });
+    sources.ruleset = ruleset;
+    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now });
+    // The matchup odds: the opponent's roster through the unverified teamId parameter, trusted only when the response names him.
+    const opponentId = roster.opponentTeamIds[0];
+    if (opponentId) {
+      try {
+        const theirs = await fetchTeamRoster(client, opponentId);
+        day.matchup = hawksMatchup(roster, theirs, sources, fit, date, { crosswalk, aliases });
+      } catch (e) {
+        day.matchupNote = e instanceof TeamRosterUnsupportedError ? "Fantrax does not answer a teamId on getTeamRosterInfo; the opponent's roster needs another route (docs/fantrax-survey.md)" : `could not read the opponent's roster: ${(e as Error).message}`;
+        logger.warn("hawks matchup skipped", { opponentId, note: day.matchupNote });
+      }
+      day.text = describeHawksPlan(day);
+    }
     logger.info("hawks plan", { date, text: day.text, moves: day.plan.moves.length });
+    // The day's plan for the site (Home → Hawks card), moves or not; one row per run.
+    await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "planner:hawks", kind: "hawks-plan", periodKey: date, fetchedAt: now, payload: hawksPlanSnapshot(day) });
 
+    if (day.sourcesAsOf.staleGameDays.length >= 2) {
+      // Informational: the plan still goes out (Kyle sees the STALE line), but the gap is on record for the System page.
+      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "stale-sources", message: `sportsdataverse box scores stop at ${day.sourcesAsOf.boxThrough ?? "?"}; ${day.sourcesAsOf.staleGameDays.length} completed game days are missing (${day.sourcesAsOf.staleGameDays.join(", ")}). The projections for ${date} have not seen them.`, blocks: false });
+    }
     const errors = day.plan.violations.filter((v) => v.severity === "error");
     if (errors.length) {
       await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "illegal-plan", message: `The Hawks plan for ${date} breaks the rules: ${errors.map((v) => v.message).join("; ")}` });
@@ -66,13 +86,22 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       leagueId: HAWKS_LEAGUE_ID,
       period,
       type: "set_lineup",
-      payload: { lineup: day.plan.lineup, fantraxPeriod: day.fantraxPeriod, teamId: day.teamId },
+      payload: {
+        lineup: day.plan.lineup,
+        fantraxPeriod: day.fantraxPeriod,
+        teamId: day.teamId,
+        // The moved players and their tip-offs: the executor refuses a move once the game has started (docs/fantrax-survey.md: lock at tip-off).
+        moves: day.plan.moves.map((m) => ({ playerId: m.playerId, name: m.name, tipoff: day.players.find((p) => p.id === m.playerId)?.tipoff?.toISOString() })),
+      },
       actor: "planner:hawks",
       explanation: { moves: day.plan.moves, expected: day.plan.expected, currentExpected: day.plan.currentExpected, text: day.text, sourcesAsOf: day.sourcesAsOf, reason: opts.reason },
       approvalExpiresAt: earliestTip ?? new Date(now.getTime() + 10 * 3_600_000),
     });
     const action = recorded.action;
-    if (league.mode !== "recommend") return { date, moves: day.plan.moves.length, actionId: action.id, created: recorded.created, alerted: false };
+    // A new lineup for a day that already has an open row (the 3 PM re-check after injury news) supersedes the older
+    // rows, so Kyle cannot approve a stale one. Only open statuses; a confirmed morning lineup stays on record.
+    const superseded = recorded.created ? await supersedeOpenLineups(db, action.periodKey, action.id, `superseded by ${action.id}: the ${date} plan changed (${opts.reason ?? "re-check"})`) : [];
+    if (league.mode !== "recommend") return { date, moves: day.plan.moves.length, actionId: action.id, created: recorded.created, alerted: false, superseded };
     if (!recorded.created && action.status !== "proposed") {
       // The 3 PM run found the same lineup the 9 AM run already alerted (or Kyle already decided): nothing to send.
       return { date, moves: day.plan.moves.length, actionId: action.id, created: false, status: action.status, alerted: false };
@@ -90,7 +119,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       actionId: action.id,
       expiresAt: action.approvalExpiresAt ?? new Date(now.getTime() + 10 * 3_600_000),
     });
-    return { date, moves: day.plan.moves.length, actionId: action.id, created: recorded.created, alerted: true, mode };
+    return { date, moves: day.plan.moves.length, actionId: action.id, created: recorded.created, alerted: true, mode, superseded };
   } finally {
     await close();
   }
@@ -113,6 +142,28 @@ async function notify(a: { title: string; body: string; mode: "approve" | "manua
   const token = env.slackBotToken();
   const channel = env.slackChannel();
   if (token && channel) await postSlackMessage(token, channel, alert.slack.text, alert.slack.blocks);
+}
+
+/** What the site shows for the day: the lineup, the moves, the model, the sources' freshness. */
+export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
+  return {
+    date: day.date,
+    fantraxPeriod: day.fantraxPeriod,
+    model: day.model,
+    games: day.games.length,
+    expected: day.plan.expected,
+    currentExpected: day.plan.currentExpected,
+    moves: day.plan.moves,
+    starters: day.plan.starters.map((s) => ({ slot: s.slot, id: s.player.id, athleteId: s.player.athleteId, name: s.player.name, positions: s.player.positions, currentSlot: s.player.currentSlot, expected: s.player.expected, note: s.player.note })),
+    bench: day.players.filter((p) => !day.plan.starters.some((s) => s.player.id === p.id)).map((p) => ({ id: p.id, athleteId: p.athleteId, name: p.name, positions: p.positions, slot: p.currentSlot, expected: p.expected, note: p.note })),
+    emptyValueSlots: day.plan.emptyValueSlots,
+    ros: day.ros,
+    matchup: day.matchup,
+    matchupNote: day.matchupNote,
+    unmatched: day.unmatched,
+    sourcesAsOf: day.sourcesAsOf,
+    text: day.text,
+  };
 }
 
 export const hawksDaily = schedules.task({

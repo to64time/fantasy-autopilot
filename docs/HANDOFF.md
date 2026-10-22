@@ -4,6 +4,101 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 2w — Wed Oct 21 (afternoon) to Thu Oct 22, 2026 — NBA daily projection v1 → v1.3, scorecard, team page, ROS, trades, matchups, hardening
+Branch `claude/amazing-maxwell-4x4w59` from `main` (PR #16 merged). Kyle picked "the minutes × rates model" from the
+multiple-choice list of next builds. Cloud only, no browser; the box-score history came from sportsdataverse's
+GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
+- **Pre-registered first** (`docs/NBA-MODEL.md`: sources, samples, candidates V0/M1/M2/M3/A1, metrics, hypotheses
+  N1-N6, promotion rule), then built and run. Train 2023-24 and 2024-25, test 2025-26 once.
+- **Result**: minutes × rate (M2) beats the live v0 baseline and the weighted-points control on error and on the
+  realized points of the lineups it picks (+1.52 per roster-day over v0, +1.13 over M1); context factors add +0.16
+  (M3); the appearance rate for untagged players (A1) is the big one (+7.4 more; Brier 0.143 vs 0.350) with the
+  pre-registered caveat that history cannot separate coach's-decision DNPs from injuries ESPN would have tagged.
+  N1, N2, N4, N5, N6 confirmed; N3 (previous-season shrinkage matters in October) rejected. Numbers in
+  `docs/backtest/nba-v1.json`, the write-up in `docs/NBA-MODEL.md` → Results / Decision.
+- **Shipped**: `packages/models/src/nba/projection.ts` (`projectNba`, `stepState` / `projectFromState` shared with
+  the backtest, `appearanceRate`, team allowed points), `fixtures/models/nba-v1.json` (`nba-daily-v1`),
+  `packages/planner/src/nba/context.ts` (`nbaDayContexts`, `nbaAppearances`), `dailyExpectation({ fit, context,
+  appearances })` (v0 stays when no fit is passed), `apps/worker/src/lib/hawks.ts` (`hawksConfig` loads the fit;
+  `planHawksDay` takes `fit`; the alert text names the model), `pnpm hawks:today [--baseline]`,
+  `packages/backtest/src/nba.ts` + `pnpm backtest:nba [--write-fit]`. Tests: models 8, backtest 2, planner 4, worker +1.
+- Today's dry run with the fit (Oct 21 roster): Achiuwa 22.3, Peterson 20.1 (depth prior), Kuzma 17.7, Jackson 15.8,
+  Poole 14.6, Trent 10.5; Bogdanovic benched at P(plays) 0.41 (HOU's last 3 games), Thybulle 0.66.
+- **Follow-up in the same session** (Kyle: "ok lets keep going"): `leagues/hawks/espn-ids.json` (12 Fantrax ids →
+  ESPN ids, unique matches of Oct 21; Cole Anthony and Cameron Thomas are not in ESPN's file) and `resolveNbaIds`
+  (crosswalk first, names for the rest) in the worker and `hawks:today`; `hawks-daily` now passes the fit (it did not
+  after the first commit) and records a `hawks-plan` snapshot every run; `apps/web/lib/hawks.tsx` shows it as the
+  Hawks card on Home (lineup, moves, model, the day's ledger status).
+- **Hawks scorecard** (Kyle: "keep building"): `hawks-grade` job (6 AM PT; `runHawksGrade`): for each day's latest
+  `hawks-plan` snapshot without a grade, once the box file has rows for every team that played, `gradeHawksDay` scores
+  the recommended six, the lineup Fantrax showed at plan time and the hindsight-best legal lineup on actual points
+  (+ starter MAE / bias, who did not play), saved as a `hawks-grade` snapshot; the Scorecard page lists the days and
+  the running total "from the alerts". Plan snapshots now carry `athleteId`, `positions` and `currentSlot` per
+  player for this. Worker schedules are now 5 of the free plan's 10.
+- **Model round 2** (pre-registered, `docs/NBA-MODEL.md` → Round 2; `pnpm backtest:nba:round2`,
+  `docs/backtest/nba-v1.1.json`): start-aware minutes *hurt* (−0.08 lineup pts), blowout weighting is a wash, the
+  return ramp (first game back × 0.948, then 1.023, 1.052) passes the rule by the narrowest margin (+0.012 ± 0.006)
+  and ships as **`nba-daily-v1.1`**; negligible in size, documented as such. `NbaPlayerGame.margin` added to the
+  box-score rows; `returnRun` in `@fa/models`; the planner passes it in the context.
+- **Hawks team page** (`apps/web/app/hawks/page.tsx`, `lib/hawks-team.ts`, nav link; Kyle: "build the hawks team
+  page"): the latest plan's roster (recommended slot ← plan-time slot, projection and its parts, per-player record over
+  the graded days: games played / projected, average projected vs actual, last 10 actuals), the graded days with the
+  running "from the alerts" total, and the Hawks lineup ledger. All from snapshots and the ledger; no live data on Vercel.
+- **Rest-of-season values** (Kyle: "keep building"): `nbaRestOfSeason` in `packages/planner/src/nba/ros.ts`: the
+  fitted projection (no day context) × the team's remaining regular-season games, P(plays) = appearance rate for
+  untagged players and the documented assumptions for tags (OUT misses the next 5 team games, GTD half of today,
+  OFS 0; `ROS_INJURY_ASSUMPTIONS`, to be replaced when a season of ESPN snapshots exists); plus the next-7-days value
+  (this and the next two-day matchup). In `HawksDayPlan.ros` → the `hawks-plan` snapshot → two columns on the Hawks
+  page; `pnpm hawks:today` prints the table.
+- **NBA trade grader** (`packages/planner/src/nba/trade.ts`, `pnpm hawks:trade --give <ids> --get <ids> --their <their
+  getTeamRosterInfo capture>`): lineup-weighted ROS (top 6 in full, rest × 0.3), both sides' deltas and the next-7-days
+  delta, accept / consider / reject at ±40; heuristic weights in `NBA_TRADE_WEIGHTS`, documented in NBA-MODEL.md. No
+  cap/CBA logic: Kyle checks salary matching himself (docs/CBA-DIGEST.md). Needs a capture of the other team's roster
+  (Fantrax shows any team's roster page; `fantasyTeams` in the response lists all 30 ids).
+- **Operational hardening**: `sourcesAsOf` now reports how far the box scores reach and which completed game days
+  they miss (the plan text gets a STALE SOURCES line; `hawks-daily` raises a non-blocking `stale-sources` exception at
+  2+ missing days). `gradeHawksDays(db, deps)` is the injectable grading pass (`runHawksGrade` wraps it) with an
+  in-memory test: grades yesterday, waits for a team's missing rows, never writes a day twice.
+- `pnpm hawks:crosswalk [--roster <capture>] [--write]` rebuilds `espn-ids.json` after roster changes (`mergeCrosswalk`
+  tested). `pnpm typecheck` now also runs the web app's own `tsc` (the root tsconfig cannot include Next's JSX
+  config), so a missing page file fails the check; `apps/web/tsconfig.tsbuildinfo` is untracked.
+- **Matchup odds** (`matchup.ts`, `pnpm hawks:matchup --their <opponent getTeamRosterInfo capture> [--days 2]`): P(win)
+  of the period from 10k seeded draws, both lineups set on expectation, each player's own spread (`nbaPointsSd`).
+  Needs the opponent's roster capture (`periodOppnentTeamIds` in the Hawks' response names him). Unvalidated: check
+  the p10-p90 coverage against the graded days after a couple of weeks (NBA-MODEL.md → Matchup odds).
+- **Round 3 (pre-registered, `pnpm backtest:nba:layers`, `docs/backtest/nba-layers.json`)**: Study A validated the
+  matchup odds as shipped (Brier 0.178, flat calibration, p10-p90 coverage 79.2% on 4,000 backtested two-day matchups;
+  inflated spreads and a team shock over-cover, so S1 stays). Study B: for P(plays) over the next 20 team games the
+  half-3-game / half-20-game blend beats the live 3-game rate (MSE 0.063 vs 0.079) and ships as **`nba-daily-v1.2`**
+  (`fit.params.rosPlay`, `rosPlayRate`, rest-of-season layer only; tonight's P(plays) stays A1). The "appearance rate
+  held for the season" caveat is resolved by data.
+- **Live matchup odds (Oct 22)**: `fetchTeamRoster(client, teamId)` sends a `teamId` on `getTeamRosterInfo`, which the
+  survey never saw: the result is trusted only when the response names that team (`TeamRosterUnsupportedError`
+  otherwise). `hawks-daily` tries it on the period's opponent and puts P(win) for today + tomorrow in the alert text,
+  the `hawks-plan` snapshot and the Hawks card/page; if Fantrax ignores the parameter the plan carries a
+  `matchupNote` and nothing else changes. **First live run tells us which**; if unsupported, the route is a capture of
+  the opponent's page or `getFantasyTeams` + another read to find. The two-day window is today + tomorrow, not
+  Fantrax's own period boundaries (not read yet).
+- **Round 3 C (Oct 22)**: the first-night-back question answered from history: realized 0.127 vs A1 0.16 (n 5,354), so
+  A1 stays and **no floor ships**; Kyle's call on a returning player is moot for the first night. Open follow-up: the
+  second night back plays at 0.62 vs A1's 0.41 (n 676), a candidate "returned" rule for a future pre-registered round.
+- **Round 3 D (Oct 22)**: the "returned" rule (pre-registered, `pnpm backtest:nba:returned`,
+  `docs/backtest/nba-returned.json`): one / two games into a return from a 5+ game absence, tonight's P(plays) =
+  max(A1, 0.552 / 0.723). Returned-sample Brier 0.252 → 0.228, lineup +0.12 ± 0.01 per roster-day. Ships as
+  **`nba-daily-v1.3`** (`fit.params.returnedPlay`, `tonightPlayRate` in `dailyExpectation`).
+- **Schedule locks (Oct 22)**: `planHawksDay({ now })` locks any player whose ESPN tip-off has passed, whatever
+  Fantrax's row says (the "no actions" heuristic is still unverified); the ledger payload carries each moved player's
+  tip-off and `hawks-execute` fails a row, without posting, once one of them has started. The next plan proposes afresh.
+- **Re-check supersedes (Oct 22)**: the idempotency key includes the payload, so a changed 3 PM lineup is a new row;
+  `supersedeOpenLineups` now cancels the day's older open rows (proposed / awaiting_approval / alerted) with a note, so
+  a stale morning alert cannot be approved after injury news changed the plan. Confirmed rows and other days untouched.
+- **Next (NBA), in order:**
+  1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
+  2. (Closed by round 3 C: an untagged player back from a long absence really does play his first night back about
+     13% of the time; A1's 0.16 stands. The second night back is the open follow-up.)
+  3. Confirm the lock heuristic on a game day; Sleeper `players/nba` from Trigger.dev; ESPN projections once Kyle has
+     a league id; the GTD factor from ESPN snapshots next summer; FODS nothing until the league moves.
+
 ## Session 2v, continued — Wednesday Oct 21, 2026 (7:30-8:30 AM) — the pivot to Fantrax; the CBA saved
 Same branch (`claude/nba-fods-connector`, PR #16 open). Kyle (7:30 AM): "you set the lineup daily on fantrax for now",
 then: **Fantrax is live, FODS is not yet; build Fantrax automation; same terms decision as Yahoo.** He also shared the

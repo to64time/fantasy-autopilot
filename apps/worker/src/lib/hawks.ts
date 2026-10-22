@@ -12,7 +12,6 @@ import {
   gamesOn,
   latestNbaDepth,
   latestNbaInjuries,
-  matchNbaNames,
   type NbaGame,
   type NbaInjuryRow,
   type NbaPlayerGame,
@@ -25,11 +24,17 @@ import {
   parseNbaSchedule,
   parseParquet,
 } from "@fa/ingest";
-import { type DailyPlan, type DailyPlayer, dailyExpectation, planDailyLineup } from "@fa/planner";
+import type { NbaFit } from "@fa/models";
+import { appearanceRate, projectNba } from "@fa/models";
+import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type MatchupOdds, type MatchupPlayer, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, matchupOdds, nbaAppearances, nbaDayContexts, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
+import { type Db, actions, transition } from "@fa/db";
 import { type Ruleset, requireRuleset } from "@fa/rules";
+import { and, eq, inArray } from "drizzle-orm";
 import { env, repoFile } from "./env";
 
 export interface HawksSources {
+  /** The ruleset the plan runs under (set by `loadHawksSources` callers; the matchup helpers need it). */
+  ruleset?: Ruleset;
   schedule: NbaGame[];
   espnRosters: NbaRosterPlayer[];
   history: Map<string, NbaPlayerGame[]>;
@@ -45,6 +50,12 @@ export interface HawksPlanInput {
   /** Eastern calendar day being planned (YYYY-MM-DD). */
   date: string;
   aliases?: Record<string, string>;
+  /** The projection (`fixtures/models/nba-v1.json`); absent = the v0 availability baseline. */
+  fit?: NbaFit;
+  /** Fantrax scorerId -> ESPN id (`leagues/hawks/espn-ids.json`); players not in it are matched by name. */
+  crosswalk?: NbaIdCrosswalk;
+  /** The planning instant: a player whose game has tipped off by then is locked, whatever Fantrax's row says. */
+  now?: Date;
 }
 
 export interface HawksDayPlan {
@@ -55,15 +66,43 @@ export interface HawksDayPlan {
   plan: DailyPlan;
   games: NbaGame[];
   unmatched: string[];
+  /** Which expectation produced the numbers ("projection nba-daily-v1" or "availability baseline v0"). */
+  model: string;
+  /** Rest-of-season values per main-roster player (with a fit only), best first. */
+  ros: RosPlayerValue[];
+  /** The two-day matchup odds when the opponent's roster could be read; else why not. */
+  matchup?: HawksMatchup;
+  matchupNote?: string;
   /** Human text for the alert and the ledger explanation. */
   text: string;
-  sourcesAsOf: { injuries?: string; depth?: string; fetchedAt: string };
+  sourcesAsOf: HawksSourcesAsOf;
 }
 
-export function hawksConfig(): { ruleset: Ruleset; aliases: Record<string, string> } {
+export interface HawksSourcesAsOf {
+  injuries?: string;
+  depth?: string;
+  fetchedAt: string;
+  /** Latest game day with box-score rows this season. */
+  boxThrough?: string;
+  /** Completed regular-season game days after `boxThrough` and before the planned day: the projection has not seen them. */
+  staleGameDays: string[];
+}
+
+/** How far the box scores reach, and which completed game days they are missing (sportsdataverse updates at 07:00 UTC). */
+export function sourcesAsOf(sources: HawksSources, date: string): HawksSourcesAsOf {
+  let boxThrough: string | undefined;
+  for (const list of sources.history.values()) for (const g of list) if (g.gameDate < date && (!boxThrough || g.gameDate > boxThrough)) boxThrough = g.gameDate;
+  const stale = new Set<string>();
+  for (const g of sources.schedule) if (g.seasonType === 2 && g.completed && g.gameDate < date && (!boxThrough || g.gameDate > boxThrough)) stale.add(g.gameDate);
+  return { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString(), boxThrough, staleGameDays: [...stale].sort() };
+}
+
+export function hawksConfig(): { ruleset: Ruleset; aliases: Record<string, string>; fit: NbaFit; crosswalk: NbaIdCrosswalk } {
   const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile("leagues/hawks/ruleset.v1.json"), "utf8")));
   const aliases = (JSON.parse(readFileSync(repoFile("leagues/hawks/name-aliases.json"), "utf8")) as { aliases?: Record<string, string> }).aliases ?? {};
-  return { ruleset, aliases };
+  const fit = JSON.parse(readFileSync(repoFile("fixtures/models/nba-v1.json"), "utf8")) as NbaFit;
+  const crosswalk = JSON.parse(readFileSync(repoFile("leagues/hawks/espn-ids.json"), "utf8")) as NbaIdCrosswalk;
+  return { ruleset, aliases, fit, crosswalk };
 }
 
 export function fantraxClient(opts: { allowWrites?: boolean } = {}): FantraxClient {
@@ -103,14 +142,15 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const { ruleset, roster, sources, date } = input;
   const day = gamesOn(sources.schedule, date, { regularSeasonOnly: true });
   const rules = toRulesRoster(roster);
-  const names = roster.players.map((p) => p.name);
-  const matches = new Map(matchNbaNames(names, sources.espnRosters, { aliases: input.aliases }).map((m) => [m.name, m]));
+  const resolved = resolveNbaIds(roster.players.map((p) => ({ id: p.scorerId, name: p.name })), sources.espnRosters, { crosswalk: input.crosswalk, aliases: input.aliases });
   const players: DailyPlayer[] = [];
   const unmatched: string[] = [];
+  const contexts = input.fit ? nbaDayContexts(sources.schedule, date, flatten(sources.history), ruleset) : undefined;
+  const rosInputs: RosPlayerInput[] = [];
   for (const p of roster.players) {
     if (p.status === "minors") continue;
     const current = rules.players.find((x) => x.id === p.scorerId)!;
-    const m = matches.get(p.name)!;
+    const m = resolved.get(p.scorerId)!;
     const espn = m.athleteId ? sources.espnRosters.find((r) => r.athleteId === m.athleteId) : undefined;
     const tipoff = espn?.team ? day.teams.get(espn.team) : undefined;
     const e = dailyExpectation({
@@ -121,16 +161,40 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
       injury: m.athleteId ? sources.injuries.byAthlete.get(m.athleteId) : undefined,
       onIl: p.status === "ir",
       depthRank: m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined,
+      fit: input.fit,
+      context: espn?.team ? contexts?.get(espn.team) : undefined,
+      appearances: input.fit && m.athleteId ? nbaAppearances(sources.history.get(m.athleteId) ?? [], espn?.team, sources.schedule, date) : undefined,
     });
-    let note = m.via === "unique" ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
-    if (m.via !== "unique") unmatched.push(p.name);
+    let note = m.athleteId ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
+    if (!m.athleteId) unmatched.push(p.name);
     const platformSaysGame = p.opponent.trim() !== "";
     if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
-    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked, currentSlot: current.currentSlot, expected: e.expected, note, tipoff });
+    const started = !!tipoff && !!input.now && tipoff.getTime() <= input.now.getTime();
+    if (started && !p.locked) note += " [game started: locked by the schedule]";
+    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked || started, currentSlot: current.currentSlot, expected: e.expected, note, tipoff, athleteId: m.athleteId });
+    const depthRank = m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined;
+    rosInputs.push({
+      id: p.scorerId,
+      name: p.name,
+      team: espn?.team,
+      position: p.positions[0] ?? "G",
+      history: m.athleteId ? (sources.history.get(m.athleteId) ?? []) : [],
+      injury: m.athleteId ? sources.injuries.byAthlete.get(m.athleteId) : undefined,
+      onIl: p.status === "ir",
+      appearances: input.fit && m.athleteId ? nbaAppearances(sources.history.get(m.athleteId) ?? [], espn?.team, sources.schedule, date) : undefined,
+      priorMinutes: depthRank !== undefined ? DEPTH_RANK_MINUTES[depthRank] ?? 2 : undefined,
+    });
   }
+  const ros = input.fit ? nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: rosInputs }) : [];
   const plan = planDailyLineup(ruleset, players);
-  const text = describeHawksPlan({ date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, sourcesAsOf: { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString() }, text: "" });
-  return { date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, text, sourcesAsOf: { injuries: sources.injuries.asOf, depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString() } };
+  const model = input.fit ? `projection ${input.fit.version}` : "availability baseline v0";
+  const asOf = sourcesAsOf(sources, date);
+  const text = describeHawksPlan({ date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, ros, sourcesAsOf: asOf, text: "" });
+  return { date, fantraxPeriod: roster.period, teamId: roster.teamId, players, plan, games: day.games, unmatched, model, ros, text, sourcesAsOf: asOf };
+}
+
+function* flatten(history: Map<string, NbaPlayerGame[]>): Iterable<NbaPlayerGame> {
+  for (const list of history.values()) yield* list;
 }
 
 export function describeHawksPlan(p: HawksDayPlan): string {
@@ -143,9 +207,74 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   const bench = p.players.filter((x) => !p.plan.starters.some((s) => s.player.id === x.id));
   if (bench.length) lines.push("Bench: " + bench.map((b) => `${b.name} ${b.expected.toFixed(1)}${b.expected === 0 ? ` (${b.note.split(";")[0]})` : ""}`).join(", "));
   if (p.plan.emptyValueSlots.length) lines.push(`Slots with nobody worth starting: ${p.plan.emptyValueSlots.join(", ")}`);
+  if (p.matchup) lines.push(`Matchup vs ${p.matchup.opponentTeamId}, ${p.matchup.dates.join(" + ")}: P(win) ${(100 * p.matchup.pWin).toFixed(0)}% (${p.matchup.expected.toFixed(0)} vs ${p.matchup.theirExpected.toFixed(0)} expected; my p10-p90 ${p.matchup.p10.toFixed(0)}-${p.matchup.p90.toFixed(0)}).`);
+  else if (p.matchupNote) lines.push(`Matchup odds: ${p.matchupNote}`);
   if (p.unmatched.length) lines.push(`Not on an ESPN roster (no data): ${p.unmatched.join(", ")}`);
   const errors = p.plan.violations.filter((v) => v.severity === "error");
   if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
-  lines.push(`Injuries as of ${p.sourcesAsOf.injuries ?? "?"}; availability baseline v0 (GTD at half).`);
+  lines.push(`Injuries as of ${p.sourcesAsOf.injuries ?? "?"}; box scores through ${p.sourcesAsOf.boxThrough ?? "?"}; ${p.model} (GTD at half).`);
+  if (p.sourcesAsOf.staleGameDays.length) lines.push(`STALE SOURCES: the box scores are missing ${p.sourcesAsOf.staleGameDays.length} completed game day(s) (${p.sourcesAsOf.staleGameDays.join(", ")}); the projections have not seen them.`);
   return lines.join("\n");
+}
+
+/** A Fantrax roster as matchup players: today's projection and P(plays), each player's own spread (`pnpm hawks:matchup` does the same). */
+export function matchupPlayers(roster: FantraxRoster, sources: HawksSources, fit: NbaFit, date: string, opts: { crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string> } = {}): MatchupPlayer[] {
+  const resolved = resolveNbaIds(roster.players.map((p) => ({ id: p.scorerId, name: p.name })), sources.espnRosters, opts);
+  return roster.players
+    .filter((p) => p.status !== "minors")
+    .map((p) => {
+      const m = resolved.get(p.scorerId)!;
+      const espn = m.athleteId ? sources.espnRosters.find((x) => x.athleteId === m.athleteId) : undefined;
+      const hist = m.athleteId ? sources.history.get(m.athleteId) ?? [] : [];
+      const position = p.positions[0] ?? "G";
+      const proj = projectNba({ ruleset: hawksRuleset(sources), position, history: hist, fit });
+      const rank = m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined;
+      const perGame = proj?.expected ?? (rank !== undefined ? (DEPTH_RANK_MINUTES[rank] ?? 2) * fit.params.league.pointsPerMinute : 0);
+      const status = m.athleteId ? sources.injuries.byAthlete.get(m.athleteId)?.fantasyStatus : undefined;
+      const appearances = m.athleteId ? nbaAppearances(hist, espn?.team, sources.schedule, date) : [];
+      const pPlay = status ? AVAILABILITY_FACTOR[status] ?? 0.5 : appearances.length ? appearanceRate(appearances, fit.params) : 1;
+      const spread = nbaPointsSd(hist, hawksRuleset(sources), position);
+      const sd = spread && proj ? (spread.sd / Math.max(spread.mean, 1)) * proj.expected : undefined;
+      return { id: p.scorerId, name: p.name, positions: p.positions, team: espn?.team, perGame, pPlay, sd, onIr: p.status === "ir" };
+    });
+}
+
+/** The ruleset the sources were loaded for (kept on the sources so the pure helpers need no extra argument). */
+function hawksRuleset(sources: HawksSources): Ruleset {
+  if (!sources.ruleset) throw new Error("HawksSources.ruleset is missing: set it when loading the sources");
+  return sources.ruleset;
+}
+
+export interface HawksMatchup {
+  opponentTeamId: string;
+  /** The two days the odds cover (today and tomorrow; Fantrax's two-day period boundaries are not read). */
+  dates: string[];
+  pWin: number;
+  expected: number;
+  theirExpected: number;
+  p10: number;
+  p90: number;
+  theirStarters: Array<{ date: string; names: string[] }>;
+}
+
+export function hawksMatchup(mine: FantraxRoster, theirs: FantraxRoster, sources: HawksSources, fit: NbaFit, date: string, opts: { crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string> } = {}): HawksMatchup {
+  const next = new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const dates = [date, next];
+  const odds: MatchupOdds = matchupOdds({ ruleset: hawksRuleset(sources), schedule: sources.schedule, dates, me: matchupPlayers(mine, sources, fit, date, opts), them: matchupPlayers(theirs, sources, fit, date, opts), draws: 10_000, seed: Number(date.replace(/-/g, "")) });
+  return { opponentTeamId: theirs.teamId, dates, pWin: odds.pWin, expected: odds.me.expected, theirExpected: odds.them.expected, p10: odds.me.p10, p90: odds.me.p90, theirStarters: odds.them.days.map((d) => ({ date: d.date, names: d.starters.map((s) => s.name) })) };
+}
+
+/** Cancel every other open set_lineup row of the day (proposed / awaiting_approval / alerted); returns the ids cancelled. */
+export async function supersedeOpenLineups(db: Db, periodKey: string, keepId: string, note: string): Promise<string[]> {
+  const open = await db
+    .select({ id: actions.id, status: actions.status })
+    .from(actions)
+    .where(and(eq(actions.leagueId, "hawks"), eq(actions.type, "set_lineup"), eq(actions.periodKey, periodKey), inArray(actions.status, ["proposed", "awaiting_approval", "alerted"])));
+  const done: string[] = [];
+  for (const o of open) {
+    if (o.id === keepId) continue;
+    const r = await transition(db, { actionId: o.id, from: o.status, to: "cancelled", actor: "planner:hawks", note });
+    if (r.ok) done.push(o.id);
+  }
+  return done;
 }

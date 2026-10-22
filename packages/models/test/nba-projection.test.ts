@@ -1,0 +1,182 @@
+import { readFileSync } from "node:fs";
+import type { NbaPlayerGame } from "@fa/ingest";
+import { requireRuleset } from "@fa/rules";
+import { describe, expect, it } from "vitest";
+import {
+  type NbaFit,
+  type NbaFitParams,
+  allowedFactor,
+  allowedOnDay,
+  appearanceRate,
+  emptyState,
+  emptyTeamAllowed,
+  pointsOf,
+  projectFromState,
+  projectNba,
+  returnRun,
+  tonightPlayRate,
+  stepState,
+  stepTeamAllowed,
+} from "../src";
+
+const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
+const fixture = JSON.parse(readFileSync(new URL("../../../fixtures/models/nba-v1.json", import.meta.url), "utf8")) as NbaFit;
+
+const league = { pointsPerGame: 16, minutesPerGame: 22, pointsPerMinute: 0.72, playRate: 0.64 };
+const base: NbaFitParams = { points: { halfLife: 0, shrinkGames: 0 }, minutes: { halfLife: 0, shrinkGames: 0 }, rate: { halfLife: 0, shrinkMinutes: 0 }, seasonCarry: 1, league };
+
+let n = 0;
+function game(season: number, min: number, pts: number, extra: Partial<NbaPlayerGame> = {}): NbaPlayerGame {
+  n += 1;
+  return {
+    gameId: `g${n}`,
+    season,
+    seasonType: 2,
+    gameDate: `${season - 1}-11-${String(10 + (n % 19)).padStart(2, "0")}`,
+    athleteId: "x",
+    name: "x",
+    team: "ATL",
+    opponent: "BOS",
+    home: true,
+    position: "G",
+    starter: true,
+    dnp: false,
+    stats: { min, pts, reb: 0, oreb: 0, dreb: 0, ast: 0, stl: 0, blk: 0, tov: 0, fgm: 0, fga: 0, fg_miss: 0, fg3m: 0, fg3a: 0, ftm: 0, fta: 0, ft_miss: 0, pf: 0, plus_minus: 0 },
+    ...extra,
+  };
+}
+
+describe("NBA projection", () => {
+  it("a zero half-life is a flat mean; the points form and the minutes × rate form agree on it", () => {
+    const history = [game(2026, 30, 20), game(2026, 20, 10), game(2026, 40, 30)];
+    const fit: NbaFit = { version: "t", fittedAt: "t", method: "points", params: base };
+    expect(projectNba({ ruleset, position: "G", history, fit })?.expected).toBeCloseTo(20, 6);
+    const mr = projectNba({ ruleset, position: "G", history, fit: { ...fit, method: "minutes-rate" } })!;
+    expect(mr.minutes).toBeCloseTo(30, 6);
+    expect(mr.rate).toBeCloseTo(60 / 90, 6);
+    expect(mr.expected).toBeCloseTo(20, 6);
+  });
+  it("weights recent games more with a short half-life and ignores DNPs and zero-minute rows", () => {
+    const params: NbaFitParams = { ...base, points: { halfLife: 1, shrinkGames: 0 } };
+    const history = [game(2026, 30, 10), game(2026, 30, 30), game(2026, 0, 0, { dnp: true, reason: "COACH'S DECISION" })];
+    const p = projectNba({ ruleset, position: "G", history, fit: { version: "t", fittedAt: "t", method: "points", params } })!;
+    // weights 0.5 and 1: (5 + 30) / 1.5
+    expect(p.expected).toBeCloseTo(35 / 1.5, 6);
+    expect(p.games).toBe(2);
+  });
+  it("shrinks toward the previous season when it had enough games, else toward the league", () => {
+    const params: NbaFitParams = { ...base, minutes: { halfLife: 0, shrinkGames: 2 }, rate: { halfLife: 0, shrinkMinutes: 100 } };
+    const prev = Array.from({ length: 12 }, () => game(2025, 30, 30)); // 360 minutes, 1 pt/min
+    const thisSeason = [game(2026, 20, 10)];
+    const p = projectNba({ ruleset, position: "G", history: [...prev, ...thisSeason], fit: { version: "t", fittedAt: "t", method: "minutes-rate", params } })!;
+    expect(p.prior).toBe("previous-season");
+    // seasonCarry 1: last season's 12 games stay in the EW sums. minutes: (12·30 + 20 + 2·30) / (13 + 2);
+    // rate: (360 + 10 + 100·1) / (360 + 20 + 100)
+    expect(p.minutes).toBeCloseTo(440 / 15, 6);
+    expect(p.rate).toBeCloseTo(470 / 480, 6);
+    const rookie = projectNba({ ruleset, position: "G", history: thisSeason, fit: { version: "t", fittedAt: "t", method: "minutes-rate", params } })!;
+    expect(rookie.prior).toBe("league");
+    expect(rookie.minutes).toBeCloseTo((20 + 2 * 22) / 3, 6);
+    expect(projectNba({ ruleset, position: "G", history: [], fit: { version: "t", fittedAt: "t", method: "minutes-rate", params } })).toBeUndefined();
+  });
+  it("seasonCarry scales last season's weights at the season turn; the fold is the same incrementally", () => {
+    const params: NbaFitParams = { ...base, seasonCarry: 0.25 };
+    const history = [game(2025, 30, 30), game(2026, 30, 10)];
+    const p = projectNba({ ruleset, position: "G", history, fit: { version: "t", fittedAt: "t", method: "points", params } })!;
+    expect(p.expected).toBeCloseTo((0.25 * 30 + 10) / 1.25, 6);
+    let state = emptyState();
+    for (const g of history) state = stepState(state, g, pointsOf(ruleset, "G", g), params);
+    expect(projectFromState(state, params, "points")?.expected).toBeCloseTo(p.expected, 9);
+  });
+  it("applies the context factors multiplicatively", () => {
+    const params: NbaFitParams = { ...base, context: { home: 1.02, away: 0.98, backToBack: 0.95, opponentExponent: 1 } };
+    const history = [game(2026, 30, 20)];
+    const fit: NbaFit = { version: "t", fittedAt: "t", method: "points", params };
+    expect(projectNba({ ruleset, position: "G", history, fit })?.expected).toBeCloseTo(20, 6);
+    const p = projectNba({ ruleset, position: "G", history, fit, context: { home: false, backToBack: true, opponentAllowed: 1.1 } })!;
+    expect(p.base).toBeCloseTo(20, 6);
+    expect(p.expected).toBeCloseTo(20 * 0.98 * 0.95 * 1.1, 6);
+  });
+  it("appearance rate: played share of the last n team games, shrunk toward the league rate", () => {
+    const params: NbaFitParams = { ...base, appearance: { games: 3, shrinkGames: 1 } };
+    expect(appearanceRate([], params)).toBeCloseTo(0.64, 6);
+    expect(appearanceRate([false, false, true, true, true], params)).toBeCloseTo((3 + 0.64) / 4, 6);
+    expect(appearanceRate([true, true, false], params)).toBeCloseTo((2 + 0.64) / 4, 6);
+    expect(appearanceRate([true], base)).toBe(1);
+  });
+  it("team allowed: the opponent factor is relative to the league and 1 before five games", () => {
+    const state = emptyTeamAllowed(20);
+    const day = [game(2026, 30, 20, { team: "ATL", opponent: "BOS" }), game(2026, 30, 40, { team: "BOS", opponent: "ATL" })];
+    const allowed = allowedOnDay(day, (g) => g.stats.pts!);
+    expect(allowed.get("BOS")).toBe(20);
+    expect(allowed.get("ATL")).toBe(40);
+    for (let i = 0; i < 5; i++) stepTeamAllowed(state, allowed);
+    expect(allowedFactor(state, "ATL")).toBeCloseTo(40 / 30, 6);
+    expect(allowedFactor(state, "BOS")).toBeCloseTo(20 / 30, 6);
+    expect(allowedFactor(state, "MIA")).toBe(1);
+    expect(allowedFactor(emptyTeamAllowed(), "ATL")).toBe(1);
+  });
+  it("the live fixture is the minutes × rate form with context and appearance, and projects a real line", () => {
+    expect(fixture.method).toBe("minutes-rate");
+    expect(fixture.params.context).toBeDefined();
+    expect(fixture.params.appearance).toBeDefined();
+    const history = Array.from({ length: 20 }, () => game(2027, 32, 24));
+    const p = projectNba({ ruleset, position: "G", history, fit: fixture })!;
+    expect(p.minutes).toBeCloseTo(32, 6);
+    expect(p.expected).toBeGreaterThan(20);
+    expect(p.expected).toBeLessThan(24.5); // the rate is shrunk toward the league's 0.72/min with 100 pseudo-minutes
+  });
+});
+
+describe("NBA projection round 2 minutes signals", () => {
+  const params: NbaFitParams = { ...base, minutes: { halfLife: 0, shrinkGames: 0 } };
+  it("returnRun: the trailing run of games played after an absence of at least `absence` team games", () => {
+    expect(returnRun([true, true, false, false, false, false, false], 5)).toBe(0);
+    expect(returnRun([false, false, false, false, false, true], 5)).toBe(1);
+    expect(returnRun([false, false, false, false, false, true, true], 5)).toBe(2);
+    expect(returnRun([false, false, false, false, false, true, true, true], 5)).toBeUndefined();
+    expect(returnRun([true, false, false, true], 5)).toBeUndefined();
+    expect(returnRun([], 5)).toBeUndefined();
+    expect(returnRun([false, false, false, false, false], 6)).toBeUndefined();
+  });
+  it("byStart: predicts from the minutes of games with his last game's start status when that bucket has 2+ games", () => {
+    const history = [game(2026, 34, 20, { starter: true }), game(2026, 12, 6, { starter: false }), game(2026, 32, 18, { starter: true }), game(2026, 14, 7, { starter: false }), game(2026, 10, 5, { starter: false })];
+    const plain = projectNba({ ruleset, position: "G", history, fit: { version: "t", fittedAt: "t", method: "minutes-rate", params } })!;
+    expect(plain.minutes).toBeCloseTo((34 + 12 + 32 + 14 + 10) / 5, 6);
+    const byStart = projectNba({ ruleset, position: "G", history, fit: { version: "t", fittedAt: "t", method: "minutes-rate", params: { ...params, minutesModel: { byStart: true } } } })!;
+    expect(byStart.minutes).toBeCloseTo((12 + 14 + 10) / 3, 6);
+    // One bench game only: the pooled minutes stand.
+    const one = [game(2026, 34, 20, { starter: true }), game(2026, 30, 20, { starter: true }), game(2026, 12, 6, { starter: false })];
+    expect(projectNba({ ruleset, position: "G", history: one, fit: { version: "t", fittedAt: "t", method: "minutes-rate", params: { ...params, minutesModel: { byStart: true } } } })!.minutes).toBeCloseTo((34 + 30 + 12) / 3, 6);
+  });
+  it("blowout weight: a game decided by the margin or more counts less in the minutes, not in the rate", () => {
+    const history = [game(2026, 20, 10, { margin: -25 }), game(2026, 30, 20, { margin: 3 })];
+    const p = projectNba({ ruleset, position: "G", history, fit: { version: "t", fittedAt: "t", method: "minutes-rate", params: { ...params, minutesModel: { blowoutMargin: 20, blowoutWeight: 0.5 } } } })!;
+    expect(p.minutes).toBeCloseTo((0.5 * 20 + 30) / 1.5, 6);
+    expect(p.rate).toBeCloseTo(30 / 50, 6);
+  });
+  it("return ramp: the minutes are scaled by the run's factor only when the context says he is coming back", () => {
+    const history = [game(2026, 30, 20), game(2026, 30, 20)];
+    const fit: NbaFit = { version: "t", fittedAt: "t", method: "minutes-rate", params: { ...params, returnRamp: { absence: 5, factors: [0.7, 0.85, 0.95] } } };
+    expect(projectNba({ ruleset, position: "G", history, fit })!.minutes).toBeCloseTo(30, 6);
+    expect(projectNba({ ruleset, position: "G", history, fit, context: { returnRun: 0 } })!.minutes).toBeCloseTo(21, 6);
+    expect(projectNba({ ruleset, position: "G", history, fit, context: { returnRun: 2 } })!.minutes).toBeCloseTo(28.5, 6);
+    expect(projectNba({ ruleset, position: "G", history, fit, context: { returnRun: 3 } })!.minutes).toBeCloseTo(30, 6);
+  });
+});
+
+describe("tonightPlayRate (round 3 D)", () => {
+  const params: NbaFitParams = { ...base, appearance: { games: 3, shrinkGames: 1 }, returnedPlay: { absence: 5, rates: [0, 0.55, 0.72] } };
+  it("lifts A1 to the returned rate one or two games into a return, and leaves everyone else on A1", () => {
+    const oneBack = [false, false, false, false, false, true];
+    expect(appearanceRate(oneBack, params)).toBeCloseTo((1 + 0.64) / 4, 6);
+    expect(tonightPlayRate(oneBack, params)).toBe(0.55);
+    expect(tonightPlayRate([false, false, false, false, false, true, true], params)).toBe(0.72);
+    // Three games back: A1 (2.64/4 = 0.66... no: 3 trues -> (3 + 0.64)/4 = 0.91) stands, above any rate.
+    expect(tonightPlayRate([false, false, false, false, false, true, true, true], params)).toBeCloseTo((3 + 0.64) / 4, 6);
+    // First night back and a short gap: A1 as is.
+    expect(tonightPlayRate([true, false, false, false, false, false], params)).toBeCloseTo(0.64 / 4, 6);
+    expect(tonightPlayRate([true, false, true], params)).toBeCloseTo((2 + 0.64) / 4, 6);
+    expect(tonightPlayRate(oneBack, base)).toBe(1);
+  });
+});

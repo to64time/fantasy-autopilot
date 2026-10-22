@@ -1,0 +1,64 @@
+{
+  "version": "nba-daily-v1.3",
+  "fittedAt": "2026-10-22",
+  "method": "minutes-rate",
+  "params": {
+    "points": {
+      "halfLife": 0,
+      "shrinkGames": 0
+    },
+    "minutes": {
+      "halfLife": 3,
+      "shrinkGames": 0
+    },
+    "rate": {
+      "halfLife": 15,
+      "shrinkMinutes": 100
+    },
+    "seasonCarry": 0.25,
+    "league": {
+      "pointsPerGame": 16.24019318614389,
+      "minutesPerGame": 22.62466692044157,
+      "pointsPerMinute": 0.7178091612686127,
+      "playRate": 0.6405767250257467
+    },
+    "context": {
+      "home": 1.0105,
+      "away": 0.9895,
+      "backToBack": 1.0168,
+      "opponentExponent": 0.9617
+    },
+    "appearance": {
+      "games": 3,
+      "shrinkGames": 1
+    },
+    "returnRamp": {
+      "absence": 5,
+      "factors": [
+        0.948,
+        1.023,
+        1.0517
+      ]
+    },
+    "rosPlay": {
+      "games": [
+        3,
+        20
+      ],
+      "shrinkGames": 1,
+      "weights": [
+        0.5,
+        0.5
+      ]
+    },
+    "returnedPlay": {
+      "absence": 5,
+      "rates": [
+        0,
+        0.552,
+        0.723
+      ]
+    }
+  },
+  "evidence": "docs/NBA-MODEL.md (rounds 1-3); docs/backtest/nba-v1.json, nba-v1.1.json, nba-layers.json, nba-returned.json"
+}

@@ -1,0 +1,17 @@
+{
+  "note": "Fantrax scorerId -> ESPN athlete id for the Hawks' roster, so the planner never matches names at run time for these players. Each line was a unique full-name match against sportsdataverse's rosters_2027.csv (Oct 21 2026) checked against the ESPN team; a player not here falls back to matchNbaNames (and name-aliases.json). Never add a guessed id. Not on an NBA roster in ESPN's file on Oct 21: Cole Anthony (05qtl), Cameron Thomas (05uj1), and the G-League unit except Essengue.",
+  "ids": {
+    "03e6u": { "name": "Bogdan Bogdanovic", "espnId": "3037789" },
+    "076t9": { "name": "Darryn Peterson", "espnId": "5041955" },
+    "04ewr": { "name": "Kyle Kuzma", "espnId": "3134907" },
+    "051p0": { "name": "Matisse Thybulle", "espnId": "3907498" },
+    "05qtm": { "name": "Precious Achiuwa", "espnId": "4431679" },
+    "076td": { "name": "Zuby Ejiofor", "espnId": "5106262" },
+    "051p8": { "name": "Jordan Poole", "espnId": "4277956" },
+    "06mk4": { "name": "Nikola Topic", "espnId": "5159925" },
+    "04qse": { "name": "Gary Trent", "espnId": "4277843" },
+    "051p2": { "name": "Grant Williams", "espnId": "4066218" },
+    "05uiw": { "name": "Isaiah Jackson", "espnId": "4432170" },
+    "06v5u": { "name": "Noa Essengue", "espnId": "5242496" }
+  }
+}

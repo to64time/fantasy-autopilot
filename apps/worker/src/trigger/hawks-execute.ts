@@ -59,7 +59,15 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Return
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: "approval expired before execution" });
       continue;
     }
-    const payload = a.payload as { lineup?: SlotAssignment[]; fantraxPeriod?: number };
+    const payload = a.payload as { lineup?: SlotAssignment[]; fantraxPeriod?: number; moves?: Array<{ playerId: string; name: string; tipoff?: string }> };
+    const started = (payload.moves ?? []).filter((m) => m.tipoff && Date.parse(m.tipoff) <= now.getTime());
+    if (started.length) {
+      // Fantrax locks a player at his game's tip-off; a move for him now would be refused or, worse, applied to tomorrow.
+      const note = `game already started for ${started.map((m) => m.name).join(", ")}: the lineup is locked by the schedule; the next plan proposes afresh`;
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
+      report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note });
+      continue;
+    }
     if (!Array.isArray(payload.lineup) || !payload.lineup.length) {
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: "payload has no lineup" });
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: "payload has no lineup" });

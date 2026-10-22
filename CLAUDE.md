@@ -78,7 +78,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `packages/connectors/fantrax` — the Fantrax connector for the Hawks (`docs/fantrax-survey.md`): `FantraxClient` over a
   `FantraxTransport` (`CookieFantraxTransport` for the cloud, `RecordedTransport` for tests) with an allow list of
   methods (reads + `confirmOrExecuteTeamRosterChanges`; writes only on a client opened with `allowWrites`),
-  `parseRosterInfo` / `fetchRoster` / `toRulesRoster` (the roster table: scorer ids, Fantrax positions 300-307 and
+  `parseRosterInfo` / `fetchRoster` / `fetchTeamRoster` (another team's roster through an **unverified** `teamId`
+  parameter, trusted only when the response's own `displayedFantasyTeamId` is that team, else
+  `TeamRosterUnsupportedError`) / `toRulesRoster` (the roster table: scorer ids, Fantrax positions 300-307 and
   statuses 1/2/3/9, eligibility, opponent cell; minors set aside), `buildFieldMap` and `setLineup` (preview with
   `confirm: true`, the listed moves must equal the wanted ones, execute, confirm only from the re-read; never a minors or
   IR move; `adminMode` always false). Verified on Kyle's real capture and his own recorded change of Oct 21 2026
@@ -96,10 +98,22 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (schedule with Eastern game day and tip-off, injuries and depth charts as daily parquet snapshots, player box scores
   in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, rosters), NBA
   team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed).
-  `packages/planner/src/nba` — `dailyExpectation` (availability baseline v0: game × injury factor × recent per-game
-  points under the ruleset; depth-rank prior without history) and `planDailyLineup` (exact slot search, locks and IR
-  respected). `pnpm hawks:today` dry-runs the day from a saved Fantrax roster (or a FODS page) and the live sources;
-  nothing is posted.
+  `packages/planner/src/nba` — `dailyExpectation` (with the fit `fixtures/models/nba-v1.json`: **NBA daily projection
+  v1.3**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games; × 0.95 for the first game back from a 5+ game absence,
+  round 2) × EW points per minute (half-life 15, shrunk toward last season) × home/away, back-to-back and opponent factors, P(plays) = the injury factor when ESPN lists him, else the
+  appearance rate over his team's last 3 games, lifted to 0.55 / 0.72 for a player one / two games into a return from
+  a 5+ game absence (`tonightPlayRate`, round 3 D); without a fit the v0 availability baseline: game × injury factor ×
+  mean of the last 15 games; depth-rank prior without history), `nbaDayContexts` / `nbaAppearances` (the day's context
+  from the schedule and box scores) and `planDailyLineup` (exact slot search, locks and IR respected).
+  `packages/models/src/nba` — the projection itself (`projectNba`, the running state `stepState` /
+  `projectFromState` shared with the backtest, `appearanceRate`, team allowed points). `pnpm backtest:nba` reproduces
+  the study from `data/raw/nba/player_box_<season>.csv` (seasons 2024-2026; `--write-fit` rewrites the fixture) and
+  `pnpm backtest:nba:round2` the minutes-signal round (start-aware and blowout minutes failed, the return ramp
+  shipped), `pnpm backtest:nba:layers` round 3 (the matchup band and P(win) calibration; the rest-of-season P(plays)
+  rule; the first night back, where A1's low number held and no floor shipped), `pnpm backtest:nba:returned` round 3 D
+  (the returned rule, shipped as v1.3); `docs/backtest/nba-v1.json`, `nba-v1.1.json` and `nba-layers.json` hold the numbers. GTD at half and OUT at 0 are Kyle's choices, untestable until a
+  season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
+  (or a FODS page) and the live sources; nothing is posted.
 - `leagues/hawks/ruleset.v1.json` — the Hawks' rules: the CBA (Oct 9 2026 edition, page-cited) and Fantrax's rules
   page (scoring, lock at each game's start, roster limits); a `draft` until Kyle accepts it. NBA data sources:
   `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta
@@ -188,8 +202,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `apps/worker` — Trigger.dev jobs (`daily-planner`: books the T-90, Sunday and waiver-evening runs; `plan-and-alert`:
   the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; `grade-week`: Tuesday scorecard plus a
   `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
-  sources tally); `apps/web` — Next.js site (login, Home/Team/Matchup/Trades/Exceptions/
-  Scorecard/Activity/System, approval links, Slack endpoint; the Trades page grades any offer from the latest snapshot
+  sources tally); `apps/web` — Next.js site (login, Home/Team/Hawks/Matchup/Trades/Exceptions/
+  Scorecard/Activity/System; the Hawks page: the latest daily plan's roster with each player's projection parts, his
+  record over the graded days, the graded days and the lineup ledger, approval links, Slack endpoint; the Trades page grades any offer from the latest snapshot
   with `gradeTrade`, no live data on Vercel). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), action ledger (`src/ledger.ts`: idempotent
@@ -203,7 +218,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).
 
 ## Commands
-- `pnpm install` · `pnpm typecheck` · `pnpm test` · `pnpm check` (both) · `pnpm yahoo:rehearse` (PC executor against a local stand-in)
+- `pnpm install` · `pnpm typecheck` (the root project, then `apps/web` under its own Next config) · `pnpm test` · `pnpm check` (both) ·
+  `pnpm yahoo:rehearse` (PC executor against a local stand-in) · `pnpm hawks:crosswalk [--write]` (rebuild
+  `leagues/hawks/espn-ids.json` from a roster capture: unique name matches only, conflicts reported, never guessed)
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration.
 - Rebuild the golden fixture: download nflverse `stats_player_week_2026.csv`, `stats_team_week_2026.csv`, `games.csv`
