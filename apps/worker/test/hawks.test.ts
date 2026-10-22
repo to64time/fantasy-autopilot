@@ -6,14 +6,14 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FantraxClient, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
-import { actions, applyDecision, leagues, recordIntent, transition } from "@fa/db";
+import { actions, applyDecision, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { NbaIdCrosswalk } from "@fa/planner";
-import { type HawksSources, hawksMatchup, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
+import { type HawksSources, archiveNbaSnapshots, hawksMatchup, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted } from "../src/trigger/hawks-execute";
 
@@ -224,6 +224,24 @@ describe("the Hawks' day", () => {
       expect(await status(afternoon.id)).toBe("proposed");
       expect(await status(other.id)).toBe("proposed");
       expect(await status(confirmed.id)).toBe("confirmed");
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it("archives the day's ESPN injury list and depth charts once", async () => {
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: {} });
+      const first = await archiveNbaSnapshots(db, src, new Date("2026-10-21T16:00:00Z"));
+      expect(first).toEqual({ injuries: "2026-10-20", depth: "2026-10-20" });
+      const again = await archiveNbaSnapshots(db, src, new Date("2026-10-21T22:00:00Z"));
+      expect(again).toEqual({});
+      const rows = await db.select().from(snapshots).where(eq(snapshots.leagueId, "hawks"));
+      expect(rows.map((r) => r.kind).sort()).toEqual(["nba-depth", "nba-injuries"]);
+      const inj = rows.find((r) => r.kind === "nba-injuries")!.payload as { rows: unknown[] };
+      expect(inj.rows.length).toBe(src.injuries.byAthlete.size);
     } finally {
       await handle.close();
     }

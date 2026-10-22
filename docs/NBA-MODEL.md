@@ -3,6 +3,28 @@
 The NFL model's evidence is in `docs/MODEL.md`; this is the NBA counterpart. Same rule (CLAUDE.md → Models): a layer
 ships only after its sources, hypotheses, baselines and backtest are written down, and only if it beats what is live.
 
+## Where it stands (Oct 22, 2026) — read this first
+Live: **`fixtures/models/nba-v1.json` = `nba-daily-v1.3`**. Tonight's expectation = EW minutes (half-life 3; × 0.95 on
+the first game back from a 5+ game absence) × EW points per minute (half-life 15, 100 pseudo-minutes toward last
+season) × home/away × back-to-back × (opponent allowed ÷ league)^0.96, regular-season rows only. P(plays) tonight:
+the injury factor (OUT/OFS 0, GTD 0.5, Kyle's choices) when ESPN lists him, else the 3-game appearance rate lifted to
+0.55 / 0.72 one / two games into a return. Rest of season: half 3-game + half 20-game share. Matchup odds: each
+player's own spread, independent draws.
+
+| Round | Question | Result | Shipped |
+| --- | --- | --- | --- |
+| 1 | minutes × rate vs the baseline | +1.7 lineup pts/roster-day; A1 +7.4 more | v1 |
+| 2 | start-aware / blowout / return-ramp minutes | first two worse, ramp +0.01 | v1.1 (ramp) |
+| 3 A | matchup band and P(win) | Brier 0.178, coverage 79% | no change |
+| 3 B | rest-of-season P(plays) | half 3-game + half 20-game best | v1.2 |
+| 3 C | first night back | plays 13% vs A1's 16% | no floor |
+| 3 D | second / third night back | 0.55 / 0.72, +0.12 lineup pts | v1.3 |
+| 4 | vacated minutes | worse at every β | no change |
+
+Untestable until a season of ESPN snapshots exists (archived daily by `hawks-daily` as `nba-injuries` / `nba-depth`
+snapshots): the GTD factor, the depth-rank prior for players without games, a teammate's first-night absence from
+his OUT tag. Everything below is the record, newest round last.
+
 ## What we are forecasting
 One number per rostered player per day: his expected Fantrax points today, which `planDailyLineup` turns into the best
 legal 2 G / 2 F / C / FLX lineup. The number factors as
