@@ -86,6 +86,9 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
   `docs/backtest/nba-returned.json`): one / two games into a return from a 5+ game absence, tonight's P(plays) =
   max(A1, 0.552 / 0.723). Returned-sample Brier 0.252 → 0.228, lineup +0.12 ± 0.01 per roster-day. Ships as
   **`nba-daily-v1.3`** (`fit.params.returnedPlay`, `tonightPlayRate` in `dailyExpectation`).
+- **Schedule locks (Oct 22)**: `planHawksDay({ now })` locks any player whose ESPN tip-off has passed, whatever
+  Fantrax's row says (the "no actions" heuristic is still unverified); the ledger payload carries each moved player's
+  tip-off and `hawks-execute` fails a row, without posting, once one of them has started. The next plan proposes afresh.
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
   2. (Closed by round 3 C: an untagged player back from a long absence really does play his first night back about

@@ -52,6 +52,8 @@ export interface HawksPlanInput {
   fit?: NbaFit;
   /** Fantrax scorerId -> ESPN id (`leagues/hawks/espn-ids.json`); players not in it are matched by name. */
   crosswalk?: NbaIdCrosswalk;
+  /** The planning instant: a player whose game has tipped off by then is locked, whatever Fantrax's row says. */
+  now?: Date;
 }
 
 export interface HawksDayPlan {
@@ -165,7 +167,9 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     if (!m.athleteId) unmatched.push(p.name);
     const platformSaysGame = p.opponent.trim() !== "";
     if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
-    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked, currentSlot: current.currentSlot, expected: e.expected, note, tipoff, athleteId: m.athleteId });
+    const started = !!tipoff && !!input.now && tipoff.getTime() <= input.now.getTime();
+    if (started && !p.locked) note += " [game started: locked by the schedule]";
+    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked || started, currentSlot: current.currentSlot, expected: e.expected, note, tipoff, athleteId: m.athleteId });
     const depthRank = m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined;
     rosInputs.push({
       id: p.scorerId,

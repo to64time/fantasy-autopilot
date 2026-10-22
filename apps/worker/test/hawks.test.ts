@@ -81,6 +81,22 @@ describe("the Hawks' day", () => {
     for (const p of withGame) expect(p.note).toMatch(/proj \(/);
   });
 
+  it("locks a player whose game has tipped off by the planning instant, whatever Fantrax's row says", () => {
+    const roster = parseRosterInfo(rosterData);
+    const early = planHawksDay({ ruleset, roster, sources: src, date: "2026-10-21", fit, crosswalk, now: new Date("2026-10-21T16:00:00Z") });
+    const withGame = early.players.filter((p) => p.tipoff);
+    expect(withGame.length).toBeGreaterThan(0);
+    const latest = withGame.map((p) => p.tipoff!.getTime()).sort((a, b) => b - a)[0]!;
+    const late = planHawksDay({ ruleset, roster, sources: src, date: "2026-10-21", fit, crosswalk, now: new Date(latest + 60_000) });
+    for (const p of late.players.filter((p) => p.tipoff)) {
+      expect(p.locked).toBe(true);
+      expect(p.note).toMatch(/game started: locked by the schedule|locked/);
+    }
+    // Locked players keep their slots: no move may touch them.
+    const movedIds = new Set(late.plan.moves.map((m) => m.playerId));
+    for (const p of late.players.filter((p) => p.tipoff)) expect(movedIds.has(p.id)).toBe(false);
+  });
+
   it("matchup odds from two rosters: a coin flip against a copy of itself, with both days' starters listed", () => {
     const mine = parseRosterInfo(rosterData);
     const theirsData = JSON.parse(JSON.stringify(rosterData));
@@ -151,6 +167,32 @@ describe("the Hawks' day", () => {
       // Nothing left to run; a second pass is a no-op.
       const again2 = await executeHawksSubmitted(db, { client: () => client, now: new Date("2026-10-21T18:10:00Z") });
       expect(again2.considered).toBe(0);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it("fails a submitted row once a moved player's game has started, without posting", async () => {
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { set_lineup: "recommend" } } });
+      const rec = await recordIntent(db, {
+        leagueId: "hawks",
+        period: { season: 2027, date: "2026-10-21" },
+        type: "set_lineup",
+        payload: { lineup: [{ slot: "G", playerId: "051p8" }], fantraxPeriod: 2, teamId: "ey8ec4urmo1jpsti", moves: [{ playerId: "051p8", name: "Jordan Poole", tipoff: "2026-10-21T23:00:00Z" }] },
+        actor: "planner:hawks",
+        explanation: {},
+        approvalExpiresAt: new Date("2026-10-22T03:00:00Z"),
+      });
+      await transition(db, { actionId: rec.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      await applyDecision(db, { actionIds: [rec.action.id], decision: "approve", actor: "kyle" });
+      const transport = new RecordedTransport({});
+      const report = await executeHawksSubmitted(db, { client: () => new FantraxClient(transport, "x", { allowWrites: true }), now: new Date("2026-10-21T23:30:00Z") });
+      expect(report.results[0]).toMatchObject({ outcome: "failed" });
+      expect(report.results[0]!.note).toMatch(/game already started for Jordan Poole/);
+      expect(transport.posts).toEqual([]);
     } finally {
       await handle.close();
     }

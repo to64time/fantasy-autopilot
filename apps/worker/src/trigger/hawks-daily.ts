@@ -51,7 +51,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     }
     const sources = await loadHawksSources(season);
     sources.ruleset = ruleset;
-    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk });
+    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now });
     // The matchup odds: the opponent's roster through the unverified teamId parameter, trusted only when the response names him.
     const opponentId = roster.opponentTeamIds[0];
     if (opponentId) {
@@ -86,7 +86,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       leagueId: HAWKS_LEAGUE_ID,
       period,
       type: "set_lineup",
-      payload: { lineup: day.plan.lineup, fantraxPeriod: day.fantraxPeriod, teamId: day.teamId },
+      payload: {
+        lineup: day.plan.lineup,
+        fantraxPeriod: day.fantraxPeriod,
+        teamId: day.teamId,
+        // The moved players and their tip-offs: the executor refuses a move once the game has started (docs/fantrax-survey.md: lock at tip-off).
+        moves: day.plan.moves.map((m) => ({ playerId: m.playerId, name: m.name, tipoff: day.players.find((p) => p.id === m.playerId)?.tipoff?.toISOString() })),
+      },
       actor: "planner:hawks",
       explanation: { moves: day.plan.moves, expected: day.plan.expected, currentExpected: day.plan.currentExpected, text: day.text, sourcesAsOf: day.sourcesAsOf, reason: opts.reason },
       approvalExpiresAt: earliestTip ?? new Date(now.getTime() + 10 * 3_600_000),
