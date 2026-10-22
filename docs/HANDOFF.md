@@ -79,10 +79,13 @@ GitHub releases (`data/raw/nba/player_box_2024..2027.csv`, gitignored).
   `matchupNote` and nothing else changes. **First live run tells us which**; if unsupported, the route is a capture of
   the opponent's page or `getFantasyTeams` + another read to find. The two-day window is today + tomorrow, not
   Fantrax's own period boundaries (not read yet).
+- **Round 3 C (Oct 22)**: the first-night-back question answered from history: realized 0.127 vs A1 0.16 (n 5,354), so
+  A1 stays and **no floor ships**; Kyle's call on a returning player is moot for the first night. Open follow-up: the
+  second night back plays at 0.62 vs A1's 0.41 (n 676), a candidate "returned" rule for a future pre-registered round.
 - **Next (NBA), in order:**
   1. Kyle: go-live per `docs/SETUP.md` §8 (cookie, `NBA_SEASON=2027`, `pnpm db:seed`, deploy). Unchanged.
-  2. Watch the first real alerts for the known limit: an untagged player back from a long absence starts at P(plays)
-     ≈ 0.16 (the note says so). Kyle's call when a case appears: trust the tag's removal, a floor, or leave it.
+  2. (Closed by round 3 C: an untagged player back from a long absence really does play his first night back about
+     13% of the time; A1's 0.16 stands. The second night back is the open follow-up.)
   3. Confirm the lock heuristic on a game day; Sleeper `players/nba` from Trigger.dev; ESPN projections once Kyle has
      a league id; the GTD factor from ESPN snapshots next summer; FODS nothing until the league moves.
 

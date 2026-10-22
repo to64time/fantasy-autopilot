@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-10-21",
+ "ranAt": "2026-10-22",
  "train": [
   2024,
   2025
@@ -7,7 +7,7 @@
  "test": [
   2026
  ],
- "fit": "nba-daily-v1.1",
+ "fit": "nba-daily-v1.2",
  "studyB": [
   {
    "name": "P1 live A1 (3 games)",
@@ -50,6 +50,47 @@
    "reliableMse": 0.05196409014729147
   }
  ],
+ "studyC": {
+  "rows": [
+   {
+    "bucket": "first game back, all",
+    "n": 5354,
+    "realized": 0.12663429211804259,
+    "a1": 0.16014418125644125
+   },
+   {
+    "bucket": "first game back, absent 5-9",
+    "n": 3402,
+    "realized": 0.11199294532627865,
+    "a1": 0.160144181256441
+   },
+   {
+    "bucket": "first game back, absent 10-19",
+    "n": 1403,
+    "realized": 0.1796151104775481,
+    "a1": 0.16014418125644006
+   },
+   {
+    "bucket": "first game back, absent 20+",
+    "n": 549,
+    "realized": 0.08196721311475409,
+    "a1": 0.1601441812564375
+   },
+   {
+    "bucket": "second game back",
+    "n": 676,
+    "realized": 0.6153846153846154,
+    "a1": 0.41014418125644037
+   },
+   {
+    "bucket": "third game back",
+    "n": 414,
+    "realized": 0.7077294685990339,
+    "a1": 0.6601441812564404
+   }
+  ],
+  "floorPasses": false
+ },
  "studyA": {
   "pairsPerDay": 50,
   "draws": 1000,

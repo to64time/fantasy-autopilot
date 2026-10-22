@@ -318,3 +318,42 @@ S1 calibration (predicted → actual win rate, n): 0.05 → 0.06 (325), 0.15 →
   league rate; the blend still wins there.
 - **Decision: `nba-daily-v1.2`** = v1.1 + `rosPlay: { games: [3, 20], shrinkGames: 1, weights: [0.5, 0.5] }`, read by
   `rosPlayRate` in the rest-of-season layer only. Tonight's P(plays) stays A1, as pre-registered.
+
+## Round 3 C — the first game back, pre-registered (Oct 22, 2026, before the run)
+The known limit of A1: a player back from a long absence starts near P(plays) 0.16 for his first game. Study C asks
+what history says. Samples: pool samples on the test season whose appearance flags end in an absence of 5+ team games
+(`returnRun(flags, 5) === 0`: he is still on the team's recent active list and the team plays tonight), split by the
+absence length (5-9, 10-19, 20+ games), and separately the samples with a run of 1 and 2 games back. Metric: realized
+play rate against A1's mean prediction in each bucket. Caveat as for A1: history cannot separate the players ESPN
+would have tagged OUT (production never asks A1 about them) from the untagged, so the realized rate here is a floor
+for the untagged subset's true rate, not an estimate of it.
+- N16. The realized first-game-back rate is well above A1's prediction (≥ 0.25 against ≈ 0.16): some of the players
+  who resurface after a long absence are starters returning, and A1 cannot tell them from the deep bench.
+- N17. The gap matters: 5-9 games (rest, minor injuries) return at a higher rate than 20+ (serious injuries, often
+  still tagged in production).
+- Promotion: if N16 holds (realized ≥ 0.25 and A1 under by ≥ 0.08), the untagged first-game-back P(plays) becomes
+  `max(A1, floor)` with the floor = the realized rate rounded down to 0.05, as `fit.params.returnFloor`; it applies to
+  tonight's lineup only and only to players ESPN does not list.
+
+### Results and decision of round 3 C (Oct 22, 2026; `pnpm backtest:nba:layers --skip-matchups`, `docs/backtest/nba-layers.json` → studyC)
+
+| Bucket (test season 2026) | n | realized play rate | A1's mean |
+| --- | --- | --- | --- |
+| first game back, all | 5,354 | **0.127** | 0.160 |
+| first game back, absent 5-9 | 3,402 | 0.112 | 0.160 |
+| first game back, absent 10-19 | 1,403 | 0.180 | 0.160 |
+| first game back, absent 20+ | 549 | 0.082 | 0.160 |
+| second game back | 676 | **0.615** | 0.410 |
+| third game back | 414 | 0.708 | 0.660 |
+
+- **N16 rejected.** A player who resurfaces on the active list after 5+ missed team games plays that night 12.7% of
+  the time, *below* A1's 16%. The pool is mostly deep-bench players who were inactive and stay inactive; the returning
+  starters are too few to lift the rate. No floor ships; A1's low first-night number is right on history.
+- **N17 rejected in shape.** 10-19 games out return at the highest rate (0.18); 5-9 (0.11) and 20+ (0.08) lower. A
+  short gap is more often a rotation player who fell out of it than a resting starter.
+- **Not pre-registered, worth a study**: once he has played one game back, he plays the next at 0.62 against A1's 0.41
+  (A1 still carries the absence in its 3-game window). A "returned" rule (one game played after a long gap → P(plays)
+  from that game on) would be the candidate; it needs its own pre-registration and a lineup-points check, since those
+  players are rarely the marginal starter.
+- **Decision: no change.** The returning-player caveat is closed by data for the first night (A1 stands); the second
+  night is the open follow-up.

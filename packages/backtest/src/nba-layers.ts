@@ -7,7 +7,7 @@
  */
 import { seededRandom } from "@fa/core";
 import type { NbaTeam } from "@fa/ingest";
-import { type NbaFit, type NbaFitParams, type NbaPlayerState, appearanceRate, emptyState, projectFromState, stepState } from "@fa/models";
+import { type NbaFit, type NbaFitParams, type NbaPlayerState, appearanceRate, emptyState, projectFromState, returnRun, stepState } from "@fa/models";
 import { type MatchupPlayer, matchupOdds } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { type NbaDay, drawRoster, positionTokensOf } from "./nba";
@@ -192,4 +192,39 @@ export function playShareStudy(days: readonly NbaDay[], fit: NbaFit, test: reado
     }
   }
   return candidates.map((c, i) => ({ name: c.name, n: acc[i]!.n, mse: acc[i]!.se / acc[i]!.n, bias: acc[i]!.bias / acc[i]!.n, reliableN: acc[i]!.rn, reliableMse: acc[i]!.rn ? acc[i]!.rse / acc[i]!.rn : NaN }));
+}
+
+export interface ReturnStudyRow {
+  bucket: string;
+  n: number;
+  realized: number;
+  a1: number;
+}
+
+/** Study C: realized play rate on the first (second, third) game back after an absence of `absence`+ team games, by absence length. */
+export function returnStudy(days: readonly NbaDay[], fit: NbaFit, test: readonly number[], absence = 5): ReturnStudyRow[] {
+  const acc = new Map<string, { n: number; played: number; a1: number }>();
+  const add = (bucket: string, played: boolean, a1: number) => {
+    const a = acc.get(bucket) ?? { n: 0, played: 0, a1: 0 };
+    a.n += 1;
+    a.played += played ? 1 : 0;
+    a.a1 += a1;
+    acc.set(bucket, a);
+  };
+  for (const d of days) {
+    if (!test.includes(d.season)) continue;
+    for (const s of d.samples) {
+      const run = returnRun(s.appearances, absence, 2);
+      if (run === undefined) continue;
+      const a1 = appearanceRate(s.appearances, fit.params);
+      if (run === 0) {
+        let gap = 0;
+        for (let i = s.appearances.length - 1; i >= 0 && !s.appearances[i]; i--) gap += 1;
+        add(gap >= 20 ? "first game back, absent 20+" : gap >= 10 ? "first game back, absent 10-19" : "first game back, absent 5-9", s.played, a1);
+        add("first game back, all", s.played, a1);
+      } else add(run === 1 ? "second game back" : "third game back", s.played, a1);
+    }
+  }
+  const order = ["first game back, all", "first game back, absent 5-9", "first game back, absent 10-19", "first game back, absent 20+", "second game back", "third game back"];
+  return order.filter((b) => acc.has(b)).map((b) => ({ bucket: b, n: acc.get(b)!.n, realized: acc.get(b)!.played / acc.get(b)!.n, a1: acc.get(b)!.a1 / acc.get(b)!.n }));
 }
