@@ -59,9 +59,19 @@ A cloud chat linked to Kyle's PC. Kyle: "start the executor loop", then "keep bu
     sign-in → Settings save → Home flow with Playwright. Tests: `apps/web/test/dashboard.test.ts` (+11); `pnpm check` 716 passed, 5 skipped.
 - **Next.js 16.4.0 has two critical advisories** (`pnpm audit`: GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr, RCE,
   patched in 16.4.1). The site uses neither feature (no image optimization, no `use cache`), but the bump is in its own
-  PR (16.4.2) so it can merge first. `next build` / `next dev` in an agent session also stop once with a notice asking
+  PR (#32, 16.4.2) so it can merge first. `next build` / `next dev` in an agent session also stop once with a notice asking
   the agent to run an upgrade command and to ask the user; retrying continues. Nothing was run from that notice; a
   generated `apps/web/AGENTS.md` was deleted (it is not ours).
+- **PRs: #31 (registry), #33 (site, base `claude/league-registry`), #32 (Next.js 16.4.2, independent).** None merged.
+- **Next:**
+  1. Kyle's call on the order. Suggested: #32; then Actions → Set up database **on the `claude/league-registry`
+     branch** (0005 is additive, so main's code is unaffected), then merge #31, retarget #33 to main and merge it, then
+     Deploy jobs. Merging #31 before the seed errors the site's Home / Trades / System until the seed runs.
+  2. On the PC, after the seed: Ctrl+C the loop, `git pull`, start it again (the strip then shows "online").
+  3. Tue Oct 27 after about 6:25 AM PT: read the `2026-w07` grade and week-review snapshots, then the three Week 7
+     decisions as multiple choice (later-week rank switch-on; any type to `auto`; retire ATMFL's scans).
+  4. Saturday: Browserless account → `BROWSERLESS_TOKEN`, `FANTRAX_COOKIE` (SETUP §8).
+  5. BUILD-QUEUE item 4 (act from the site): ask first which automation levels the site may set.
 
 ## Session 3f — Thursday Oct 22, 2026 (2:45-4 PM PT) — PRs merged, why the Hawks alerts never came, item 2 built
 Branch `claude/magical-fermat-72zakg`, cloud only. Kyle: merge #25/#26 then build item 1; then "no lock out", item 2;
