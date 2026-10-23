@@ -30,10 +30,10 @@ export async function acquireLease(db: Db, leagueId: string, holder: string, opt
     const expiresAt = sql`${now} + ${opts.ttlMs ?? EXECUTOR_LEASE_MS} * interval '1 millisecond'`;
     const taken = await db
       .insert(executorLeases)
-      .values({ leagueId, holder, acquiredAt: now, expiresAt })
+      .values({ leagueId, holder, acquiredAt: now, expiresAt, lastPassAt: now })
       .onConflictDoUpdate({
         target: executorLeases.leagueId,
-        set: { holder, expiresAt, acquiredAt: sql`case when ${executorLeases.holder} = ${holder} then ${executorLeases.acquiredAt} else ${now} end` },
+        set: { holder, expiresAt, lastPassAt: now, acquiredAt: sql`case when ${executorLeases.holder} = ${holder} then ${executorLeases.acquiredAt} else ${now} end` },
         setWhere: or(eq(executorLeases.holder, holder), sql`${executorLeases.expiresAt} <= ${now}`),
       })
       .returning();

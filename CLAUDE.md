@@ -237,7 +237,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.
-- `apps/worker` — Trigger.dev jobs (`daily-planner`: books the T-90, Sunday and waiver-evening runs, and with
+- `apps/worker` — Trigger.dev jobs; every job takes its leagues from the registry (`lib/registry.ts` `loadJobLeagues`:
+  leagues.json only for a league the seed has not written yet, or when the database read fails), never from the file
+  directly (`apps/pc-executor` still reads `leagues/leagues.json` for its team number and ruleset). (`daily-planner`: books the T-90, Sunday and waiver-evening runs, and with
   `YAHOO_CLOUD` on a cloud roster read 15 minutes before each, keyed on each run's instant; `yahoo-cloud` /
   `yahoo-cloud-dispatch`: the cloud browser over Browserless, probe / read / run, `docs/SETUP.md` §9, the dispatcher's
   decision in `lib/dispatch.ts` (held moves paced by their own retry time); `plan-and-alert`:
@@ -249,8 +251,12 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   with `gradeTrade`, no live data on Vercel; Activity shows each move's latest ledger note, System the executor lease
   and the cloud browser's last check, worded in `lib/executor-state.ts`). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
-- `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), executor lease (`src/leases.ts`: one
-  executor per league at a time, database clock) and the sealed browser session (`src/browser-sessions.ts`), action ledger (`src/ledger.ts`: idempotent
+- `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
+  the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`
+  writes it from `leagues/leagues.json` on `pnpm db:seed`, the file winning for every key the site cannot edit and the
+  site's team names / waiver alert kept unless `--registry-from-file`; `readRegistry`, `updateRegistry` for the site),
+  executor lease (`src/leases.ts`: one executor per league at a time, database clock; `last_pass_at` = the latest
+  pass's start, the site's "executor last seen") and the sealed browser session (`src/browser-sessions.ts`), action ledger (`src/ledger.ts`: idempotent
   `recordIntent`, guarded `transition`, `applyDecision` for alert taps via `@fa/core` `APPROVAL_TRANSITIONS`, `expireOpen`
   after a week is graded, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /
   `applyPreferences` write `leagues/leagues.json` → `preferences` into `leagues.settings` on `pnpm db:seed`: protected
