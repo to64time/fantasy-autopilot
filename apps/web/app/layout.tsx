@@ -1,23 +1,38 @@
 import type { ReactNode } from "react";
+import { NavLinks } from "@/components/NavLinks";
+import "./globals.css";
 
 export const metadata = { title: "Fantasy Autopilot" };
+export const viewport = { width: "device-width", initialScale: 1, themeColor: "#15181c" };
+
+const NAV = [
+  { href: "/", label: "Home" },
+  { href: "/activity", label: "Activity" },
+  { href: "/exceptions", label: "Exceptions" },
+  { href: "/system", label: "System" },
+];
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body style={{ fontFamily: "system-ui, sans-serif", margin: 0, background: "#0f1115", color: "#e8e8e8" }}>
-        <nav style={{ display: "flex", gap: 16, padding: "12px 16px", borderBottom: "1px solid #2a2d35", fontSize: 14 }}>
-          <a href="/" style={{ color: "#fff", fontWeight: 600 }}>Home</a>
-          <a href="/team" style={{ color: "#ccc" }}>Team</a>
-          <a href="/hawks" style={{ color: "#ccc" }}>Hawks</a>
-          <a href="/matchup" style={{ color: "#ccc" }}>Matchup</a>
-          <a href="/trades" style={{ color: "#ccc" }}>Trades</a>
-          <a href="/exceptions" style={{ color: "#ccc" }}>Exceptions</a>
-          <a href="/scorecard" style={{ color: "#ccc" }}>Scorecard</a>
-          <a href="/activity" style={{ color: "#ccc" }}>Activity</a>
-          <a href="/system" style={{ color: "#ccc" }}>System</a>
-        </nav>
-        <main style={{ padding: 16, maxWidth: 900, margin: "0 auto" }}>{children}</main>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Source+Sans+3:wght@400;600;700&display=swap" />
+      </head>
+      <body>
+        <header className="topbar">
+          <div className="wrap">
+            <a className="brand" href="/">
+              <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="2" y="2" width="22" height="22" rx="4" /><path d="M7 17l4-5 3 3 5-7" /></svg>
+              <span>Fantasy Autopilot</span>
+            </a>
+            <nav aria-label="Main" className="topnav">
+              <NavLinks className="navlink" links={NAV} />
+            </nav>
+          </div>
+        </header>
+        {children}
       </body>
     </html>
   );

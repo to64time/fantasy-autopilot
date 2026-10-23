@@ -1,7 +1,10 @@
 import { desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { exceptions, resolveException } from "@fa/db";
+import { allLeagues } from "@/lib/data";
 import { db } from "@/lib/db";
+import { when } from "@/lib/format";
+import { exceptionTitle } from "@/lib/todo";
 
 export const dynamic = "force-dynamic";
 
@@ -11,26 +14,35 @@ async function resolve(formData: FormData) {
   const how = String(formData.get("how")) === "override" ? "overridden" : "resolved";
   await resolveException(db(), id, `${how} by Kyle on the site`, how);
   revalidatePath("/exceptions");
+  revalidatePath("/");
 }
 
 export default async function Exceptions() {
   const rows = await db().select().from(exceptions).where(eq(exceptions.status, "open")).orderBy(desc(exceptions.createdAt));
+  const names = new Map((await allLeagues()).map((l) => [l.id, l.name]));
   return (
-    <div>
-      <h1>Exceptions</h1>
-      {rows.length === 0 ? <p>Nothing is blocked.</p> : null}
-      {rows.map((e) => (
-        <div key={e.id} style={{ border: "1px solid #2a2d35", padding: 12, marginBottom: 12 }}>
-          <div><b>{e.kind}</b> · {e.leagueId ?? "global"} · {e.createdAt.toISOString().slice(0, 16).replace("T", " ")}</div>
-          <div style={{ margin: "8px 0" }}>{e.message}</div>
-          {e.blocks ? <div style={{ color: "#999", fontSize: 13 }}>Blocks: {JSON.stringify(e.blocks)}</div> : null}
-          <form action={resolve} style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <input type="hidden" name="id" value={e.id} />
-            <button name="how" value="resolve">Resolved</button>
-            <button name="how" value="override">Override (proceed anyway)</button>
-          </form>
-        </div>
-      ))}
-    </div>
+    <main className="wrap stack">
+      <div>
+        <h1 className="disp" style={{ fontSize: 34 }}>Exceptions</h1>
+        <p className="muted" style={{ marginTop: 4 }}>Anything here stops the moves it blocks until you resolve it.</p>
+      </div>
+      {rows.length === 0 ? <p className="empty">Nothing is blocked.</p> : (
+        <ul className="cards-list">
+          {rows.map((e) => (
+            <li key={e.id} className="card stack-sm">
+              <div className="ctx muted" style={{ fontSize: 13, fontWeight: 600 }}>{e.leagueId ? (names.get(e.leagueId) ?? e.leagueId) : "All leagues"} · {e.kind} · {when(e.createdAt)}</div>
+              <div style={{ fontSize: 18, fontWeight: 700 }}>{exceptionTitle(e.kind)}</div>
+              <p className="ink2" style={{ overflowWrap: "anywhere" }}>{e.message}</p>
+              {e.blocks ? <p className="notes mono">Blocks: {JSON.stringify(e.blocks)}</p> : null}
+              <form action={resolve} className="row">
+                <input type="hidden" name="id" value={e.id} />
+                <button className="btn go" name="how" value="resolve">Resolved</button>
+                <button className="btn" name="how" value="override">Override (proceed anyway)</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
   );
 }

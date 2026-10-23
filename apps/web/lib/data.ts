@@ -1,0 +1,79 @@
+/**
+ * The site's reads, all through the one connection pool and every one filtered by league where the data has one.
+ * Pages call these; the shaping lives in pure modules (todo.ts, freshness.ts) so it is tested without a database.
+ */
+import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { type RegisteredLeague, actionEvents, actions, browserSessions, exceptions, executorLeases, readRegistry, snapshots } from "@fa/db";
+import { db } from "./db";
+import { latestNotes } from "./executor-state";
+import { type Chip, describeFreshness } from "./freshness";
+import { type TodoItem, buildTodo } from "./todo";
+
+/** Every league, HypeSeason first (one query per request). */
+export const allLeagues = cache(async (): Promise<RegisteredLeague[]> => readRegistry(db()));
+
+/** The league a `/l/<league>/...` page is about, or the 404 page. */
+export async function leagueOr404(id: string): Promise<RegisteredLeague> {
+  const l = (await allLeagues()).find((x) => x.id === id);
+  if (!l) notFound();
+  return l;
+}
+
+/** A team's display name from the registry ("Team 7" when the registry has none). */
+export function teamName(l: RegisteredLeague | undefined, team: number | string | undefined): string {
+  if (team === undefined) return "?";
+  return l?.registry?.teamNames[String(team)] ?? `Team ${team}`;
+}
+
+/** The newest snapshot of a kind for a league. */
+export async function latestSnapshot<T>(leagueId: string, kind: string): Promise<{ payload: T; fetchedAt: Date; periodKey: string | null } | undefined> {
+  const [row] = await db().select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  return row ? { payload: row.payload as T, fetchedAt: row.fetchedAt, periodKey: row.periodKey } : undefined;
+}
+
+/** Snapshots of a kind for a league, newest first (by period, then fetch time). */
+export async function snapshotsOf<T>(leagueId: string, kind: string, limit: number): Promise<T[]> {
+  const rows = await db().select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind))).orderBy(desc(snapshots.periodKey), desc(snapshots.fetchedAt)).limit(limit);
+  return rows.map((r) => r.payload as T);
+}
+
+const TODO_STATUSES = ["awaiting_approval", "alerted", "submitted", "failed"] as const;
+
+/** The to-do list for one league, or for every league when `leagueId` is left out. */
+export async function todo(leagueId?: string, now: Date = new Date()): Promise<{ needsYou: TodoItem[]; fyi: TodoItem[] }> {
+  const d = db();
+  const leagueRows = await allLeagues();
+  const since = new Date(now.getTime() - 48 * 3_600_000);
+  const rows = await d
+    .select()
+    .from(actions)
+    .where(and(inArray(actions.status, [...TODO_STATUSES]), leagueId ? eq(actions.leagueId, leagueId) : undefined, or(inArray(actions.status, ["awaiting_approval", "alerted", "submitted"]), gte(actions.updatedAt, since))))
+    .orderBy(desc(actions.updatedAt))
+    .limit(50);
+  const events = rows.length ? await d.select({ actionId: actionEvents.actionId, note: actionEvents.note, at: actionEvents.at }).from(actionEvents).where(inArray(actionEvents.actionId, rows.map((r) => r.id))) : [];
+  const open = await d
+    .select()
+    .from(exceptions)
+    .where(and(eq(exceptions.status, "open"), leagueId ? or(eq(exceptions.leagueId, leagueId), isNull(exceptions.leagueId)) : undefined))
+    .orderBy(desc(exceptions.createdAt))
+    .limit(20);
+  return buildTodo({ leagues: leagueRows, actions: rows, notes: latestNotes(events), exceptions: open, now });
+}
+
+/** The freshness strip for one league (plus the cloud browser), or for every league. */
+export async function freshness(leagueId?: string, now: Date = new Date()): Promise<Chip[]> {
+  const d = db();
+  const leagueRows = (await allLeagues()).filter((l) => !leagueId || l.id === leagueId);
+  const latest = await d
+    .select({ leagueId: snapshots.leagueId, kind: snapshots.kind, at: sql<string>`max(${snapshots.fetchedAt})` })
+    .from(snapshots)
+    .where(inArray(snapshots.kind, ["roster-import", "fantrax-roster", "plan", "hawks-plan"]))
+    .groupBy(snapshots.leagueId, snapshots.kind);
+  const at = (kinds: string[]) => new Map(latest.filter((r) => r.leagueId && kinds.includes(r.kind)).map((r) => [r.leagueId!, new Date(r.at)]));
+  const leases = await d.select().from(executorLeases);
+  const yahoo = leagueRows.some((l) => l.platform === "yahoo");
+  const [cloud] = yahoo ? await d.select({ lastCheck: browserSessions.lastCheck, lastCheckedAt: browserSessions.lastCheckedAt }).from(browserSessions).where(eq(browserSessions.platform, "yahoo")) : [];
+  return describeFreshness({ leagues: leagueRows, rosterReads: at(["roster-import", "fantrax-roster"]), plans: at(["plan", "hawks-plan"]), leases, cloud, now });
+}

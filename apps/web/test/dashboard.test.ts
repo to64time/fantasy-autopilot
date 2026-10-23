@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import { describeFreshness, executorChip } from "../lib/freshness";
+import { actionLabel, ago, pct, periodLabel, signed, statusLabel, when } from "../lib/format";
+import { nextOpponents, opponentOf, ordinal, playoffTable, recordText, sortLineup, swingPlayers } from "../lib/nfl";
+import { isEmptyEdit, parseSettingsForm } from "../lib/settings-form";
+import { buildTodo, headline, moveGain, moveTitle, readableNote } from "../lib/todo";
+
+const now = new Date("2026-10-23T03:40:00Z"); // Thu Oct 22, 8:40 PM Pacific
+const leagues = [{ id: "hypeseason", name: "HypeSeason", platform: "yahoo" }, { id: "hawks", name: "Atlanta Hawks", platform: "fantrax" }];
+
+describe("format", () => {
+  it("reads times in Pacific, short within the week", () => {
+    expect(when(new Date("2026-10-23T03:33:00Z"), now)).toBe("Thu 8:33 PM");
+    expect(when(new Date("2026-10-10T19:00:00Z"), now)).toBe("Oct 10, 12:00 PM");
+    expect(when(null, now)).toBe("never");
+    expect(ago(new Date("2026-10-23T03:33:00Z"), now)).toBe("7 min ago");
+    expect(ago(new Date("2026-10-23T03:39:40Z"), now)).toBe("just now");
+    expect(ago(new Date("2026-10-22T20:40:00Z"), now)).toBe("7 h ago");
+    expect(ago(new Date("2026-10-23T03:50:00Z"), now)).toBe("in 10 min");
+  });
+  it("labels periods, moves and statuses in plain words", () => {
+    expect(periodLabel("2026-w07")).toBe("Week 7");
+    expect(periodLabel("2027-2026-10-23")).toBe("Oct 23");
+    expect(actionLabel("add_drop")).toBe("add/drop");
+    expect(statusLabel("submitted")).toBe("approved, waiting to run");
+    expect(signed(2.26)).toBe("+2.3");
+    expect(signed(-0.04)).toBe("-0.0");
+    expect(pct(0.0004)).toBe("<1%");
+    expect(pct(0.8354)).toBe("84%");
+  });
+});
+
+describe("the to-do list", () => {
+  const base = { leagueId: "hypeseason", periodKey: "2026-w07", createdAt: new Date("2026-10-22T22:45:00Z"), updatedAt: new Date("2026-10-22T22:45:00Z"), approvalExpiresAt: null };
+  const lineup = { ...base, id: "a1", type: "set_lineup", status: "awaiting_approval", explanation: { summary: "Set lineup: Kyren Williams RB→W/R" } };
+  const pickup = { ...base, id: "a2", type: "add_drop", status: "alerted", explanation: { summary: "DEF: add Denver Broncos, drop KC D/ST (+2.3)", expected: { gainThisWeek: 2.27 } } };
+  const failed = { ...base, id: "a3", type: "set_lineup", status: "failed", updatedAt: new Date("2026-10-23T03:33:17Z"), explanation: null };
+  const oldFail = { ...failed, id: "a4", updatedAt: new Date("2026-10-19T03:33:17Z") };
+  const waiting = { ...base, id: "a5", type: "set_lineup", status: "submitted", periodKey: "2027-2026-10-23", leagueId: "hawks", explanation: { moves: [{ name: "Trae Young", from: "BN", to: "G" }], expected: 210.4, currentExpected: 198.1 } };
+  const expired = { ...base, id: "a6", status: "awaiting_approval", type: "set_lineup", explanation: null, approvalExpiresAt: new Date("2026-10-23T03:00:00Z") };
+  const notes = new Map([["a3", { note: 'wanted lineup is not legal for the current roster [{"severity":"error","code":"unknown-player","message":"Player 00-0033110 is not on the roster.","playerId":"00-0033110"},{"severity":"error","code":"unassigned-player","message":"Player DEF:DEN has no slot.","playerId":"DEF:DEN"}]', at: now }]]);
+
+  it("puts exceptions first, then approvals and by-hand moves; waiting and recent failures go below", () => {
+    const t = buildTodo({ leagues, actions: [lineup, pickup, failed, oldFail, waiting, expired], notes, exceptions: [{ id: "x1", leagueId: "hawks", kind: "login-required", message: "Fantrax: cookie needed", createdAt: new Date("2026-10-23T16:00:00Z") }], now });
+    expect(t.needsYou.map((i) => [i.kind, i.leagueId])).toEqual([["exception", "hawks"], ["approve", "hypeseason"], ["by-hand", "hypeseason"]]);
+    expect(t.needsYou[0]).toMatchObject({ title: "Sign in again: the session ran out", detail: "Fantrax: cookie needed", href: "/exceptions", context: "Atlanta Hawks · blocked" });
+    expect(t.needsYou[1]).toMatchObject({ context: "HypeSeason · Week 7 · lineup", title: "Set lineup: Kyren Williams RB→W/R", href: "/l/hypeseason" });
+    expect(t.needsYou[2]!.detail).toMatch(/^\+2\.3 pts this week · Make it on the site yourself/);
+    expect(t.fyi.map((i) => [i.kind, i.key])).toEqual([["failed", "a:a3"], ["waiting", "a:a5"]]);
+    expect(t.fyi[0]!.detail).toBe("wanted lineup is not legal for the current roster: Player 00-0033110 is not on the roster. Player DEF:DEN has no slot.");
+    expect(t.fyi[1]).toMatchObject({ title: "Lineup: Trae Young BN→G", context: "Atlanta Hawks · Oct 23 · lineup" });
+    expect(moveGain(waiting)).toBe("+12.3 pts projected");
+  });
+
+  it("names a move without an explanation by its type and week, and says how much needs you", () => {
+    expect(moveTitle({ type: "waiver_claim", periodKey: "2026-w08", explanation: null })).toBe("Waiver claim for Week 8");
+    expect([0, 1, 3].map(headline)).toEqual(["Nothing needs you", "1 thing needs you", "3 things need you"]);
+    expect(readableNote("held: page unavailable")).toBe("held: page unavailable");
+    expect(readableNote("x".repeat(300), 20)).toHaveLength(20);
+    expect(readableNote("bad [{not json")).toBe("bad [{not json");
+  });
+});
+
+describe("the freshness strip", () => {
+  it("says whether the PC loop is running from its last pass", () => {
+    const lease = (lastPassAt: Date | null, expiresAt = new Date(0)) => ({ leagueId: "hypeseason", holder: "pc:DESKTOP-L652VNE:37156", expiresAt, lastPassAt });
+    expect(executorChip("hypeseason", lease(new Date("2026-10-23T03:37:00Z")), now)).toMatchObject({ tone: "ok", text: "Your PC online · pass 3 min ago" });
+    expect(executorChip("hypeseason", lease(new Date("2026-10-23T02:40:00Z")), now)).toMatchObject({ tone: "warn", text: "Your PC last seen 1 h ago" });
+    expect(executorChip("hypeseason", lease(new Date("2026-10-22T03:40:00Z")), now)).toMatchObject({ tone: "bad", text: "Your PC last seen 24 h ago" });
+    expect(executorChip("hypeseason", lease(null), now)).toMatchObject({ tone: "none", text: "Last executor: your PC" });
+    expect(executorChip("hypeseason", lease(null, new Date("2026-10-23T03:50:00Z")), now)).toMatchObject({ tone: "ok", text: "Your PC is working now" });
+    expect(executorChip("hypeseason", undefined, now).tone).toBe("warn");
+  });
+  it("shows each league's data age and the cloud browser only when it exists", () => {
+    const chips = describeFreshness({ leagues, rosterReads: new Map([["hypeseason", new Date("2026-10-23T03:33:00Z")]]), plans: new Map([["hypeseason", new Date("2026-10-22T22:45:00Z")]]), leases: [], now });
+    expect(chips.map((c) => [c.key, c.tone, c.text])).toEqual([
+      ["exec:hypeseason", "warn", "No executor has run yet"],
+      ["read:hypeseason", "ok", "HypeSeason rosters Thu 8:33 PM"],
+      ["plan:hawks", "warn", "Atlanta Hawks: no plan yet"],
+    ]);
+    const withCloud = describeFreshness({ leagues: [], rosterReads: new Map(), plans: new Map(), leases: [], cloud: { lastCheck: "login-page", lastCheckedAt: now }, now });
+    expect(withCloud).toEqual([expect.objectContaining({ key: "cloud", tone: "bad", text: "Cloud browser: Yahoo asked the cloud to sign in; cloud passes have stopped" })]);
+  });
+});
+
+describe("NFL plan helpers", () => {
+  const registry = { myTeam: 6, schedule: { 7: [[6, 2], [1, 3]] as Array<[number, number]>, 8: [[4, 6]] as Array<[number, number]>, 9: [[1, 2]] as Array<[number, number]>, 10: [[6, 9]] as Array<[number, number]> } };
+  it("finds my opponents from the registry schedule", () => {
+    expect(opponentOf(registry, 7)).toBe(2);
+    expect(opponentOf(registry, 8)).toBe(4);
+    expect(opponentOf(registry, 9)).toBeUndefined();
+    expect(opponentOf(undefined, 7)).toBeUndefined();
+    expect(nextOpponents(registry, 7)).toEqual([{ week: 8, team: 4 }, { week: 10, team: 9 }]);
+  });
+  it("orders the lineup by slot and finds the swing players", () => {
+    const f = (name: string, expected: number, sd: number, pPlay = 1) => ({ name, position: "X", expected, rank: 1, status: "", onBye: false, locked: false, meanIfPlays: expected, sdIfPlays: sd, pPlay });
+    const plan = { lineup: [{ slot: "BN", playerId: "b" }, { slot: "K", playerId: "k" }, { slot: "QB", playerId: "q" }, { slot: "BN", playerId: "b2" }, { slot: "RB", playerId: "r" }], forecasts: { b: f("Bench", 3, 9), b2: f("Bench2", 5, 1), k: f("Kicker", 8, 4), q: f("QB", 18, 9.4), r: f("RB", 11, 6.5, 0.5) } };
+    expect(sortLineup(plan).map((x) => x.playerId)).toEqual(["q", "r", "k", "b2", "b"]);
+    expect(swingPlayers(plan, 2).map((s) => s.name)).toEqual(["QB", "Kicker"]);
+  });
+  it("ranks the playoff table and words records and places", () => {
+    const team = (t: number, playoff: number) => ({ team: t, playoff, expectedWins: 5, weeklyMean: 90, record: { wins: 0, losses: 0, ties: 0 } });
+    expect(playoffTable({ weeks: [], spots: 6, mine: { playoff: 0.8, expectedWins: 5 }, teams: [team(1, 0.4), team(6, 0.8), team(3, 0.9)], notes: [] }, 6)).toMatchObject({ myRank: 2 });
+    expect(recordText({ wins: 0, losses: 0, ties: 0 })).toBeUndefined();
+    expect(recordText({ wins: 4, losses: 1, ties: 1 })).toBe("4-1-1");
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
+  });
+});
+
+describe("the Settings form", () => {
+  const form = (fields: Record<string, string>) => ({ get: (k: string) => fields[k] ?? null });
+  const current = { name: "HypeSeason", teamNames: { 1: "Pocket Rockets", 6: "HypeSeason" }, waiverAlert: { day: "Tue", time: "18:00" } };
+  it("sends only what changed", () => {
+    expect(isEmptyEdit(parseSettingsForm(form({ name: "HypeSeason", "team-1": "Pocket Rockets", "team-6": "HypeSeason", "waiver-day": "Tue", "waiver-time": "18:00" }), current, { waivers: true }))).toBe(true);
+    expect(parseSettingsForm(form({ name: " Hype ", "team-1": "Rockets", "team-6": "HypeSeason", "waiver-day": "Wed", "waiver-time": "19:30" }), current, { waivers: true })).toEqual({ name: "Hype", teamNames: { 1: "Rockets" }, waiverAlert: { day: "Wed", time: "19:30" } });
+  });
+  it("removes the waiver alert only when one is set, and ignores it for a league without one", () => {
+    expect(parseSettingsForm(form({ "waiver-off": "on", "waiver-day": "Tue", "waiver-time": "18:00" }), current, { waivers: true })).toEqual({ waiverAlert: null });
+    expect(parseSettingsForm(form({ "waiver-off": "on" }), { ...current, waiverAlert: undefined }, { waivers: true })).toEqual({});
+    expect(parseSettingsForm(form({ "waiver-day": "Wed", "waiver-time": "19:30" }), current, { waivers: false })).toEqual({});
+  });
+});

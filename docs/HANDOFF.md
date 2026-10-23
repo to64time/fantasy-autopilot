@@ -37,6 +37,31 @@ A cloud chat linked to Kyle's PC. Kyle: "start the executor loop", then "keep bu
     jobs simply keep using leagues.json until the seed runs. **The PC must not pull this before Set up database has
     run**: the Yahoo executor's lease write names `last_pass_at`, so on a database without 0005 every pass would fail
     (the cloud browser too, but YAHOO_CLOUD is off). Nothing on the PC needs this PR; pull it whenever, after the seed.
+- **Item 3, PR B (`claude/dashboard-foundation`, stacked on PR #31): the new site.** Kyle picked "to-do on top,
+  leagues below" for the phone's first screen.
+  - Look: `app/globals.css` from the Oct 16 mockup (Archivo + Source Sans 3 from Google Fonts, paper ground, ink, green
+    go, rust needs-you), light and dark, 44 px targets, wide tables scroll in a box, the Activity ledger stacks into
+    blocks under 640 px.
+  - Home: `lib/todo.ts` `buildTodo` (needs you: open exceptions, `awaiting_approval` not expired, `alerted`; also
+    happening: `submitted`, `failed` in the last 48 h with the ledger note made readable: the validators' JSON list →
+    their messages), then `components/LeagueCards.tsx` (NFL: the week's opponent from the registry schedule, projected
+    totals, P(win), playoff / title odds; Hawks: the latest `hawks-plan`, or what it needs).
+  - `/l/<league>/` with tabs This week / Lineup / Matchup / Trades / Scorecard / Activity / Settings, NFL and NBA
+    variants; every query filtered by league (`lib/data.ts`). Team names come from the registry everywhere ("Team 7"
+    is gone). Old `/team`, `/hawks`, `/matchup`, `/trades` (query kept), `/scorecard` redirect.
+  - The strip (`lib/freshness.ts`): rosters read / plan per league; for Yahoo the executor from `last_pass_at`
+    (≤ 12 min online, ≤ 6 h late, else not seen; "Last executor: your PC" until the PC runs the updated code).
+  - Settings: name, team names, waiver alert (day + time, or none) saved through `updateRegistry` as `kyle:site`;
+    mode, ladder, preferences shown read-only (item 4 makes them editable).
+  - Login keeps `next` after a wrong password.
+  - Checked: `next build` and a local Postgres 16 seeded by `pnpm db:seed` plus tonight's real Week 7 plan, the
+    failed lineup and made-up Hawks rows; every page at 390 px and 1280 px (no sideways scroll), dark mode, and the
+    sign-in → Settings save → Home flow with Playwright. Tests: `apps/web/test/dashboard.test.ts` (+11); `pnpm check` 716 passed, 5 skipped.
+- **Next.js 16.4.0 has two critical advisories** (`pnpm audit`: GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr, RCE,
+  patched in 16.4.1). The site uses neither feature (no image optimization, no `use cache`), but the bump is in its own
+  PR (16.4.2) so it can merge first. `next build` / `next dev` in an agent session also stop once with a notice asking
+  the agent to run an upgrade command and to ask the user; retrying continues. Nothing was run from that notice; a
+  generated `apps/web/AGENTS.md` was deleted (it is not ours).
 
 ## Session 3f — Thursday Oct 22, 2026 (2:45-4 PM PT) — PRs merged, why the Hawks alerts never came, item 2 built
 Branch `claude/magical-fermat-72zakg`, cloud only. Kyle: merge #25/#26 then build item 1; then "no lock out", item 2;
