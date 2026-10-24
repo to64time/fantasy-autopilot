@@ -358,6 +358,25 @@ export const browserSessions = pgTable("browser_sessions", {
   lastCheckedAt: timestamp("last_checked_at", { withTimezone: true, mode: "date" }),
 });
 
+/**
+ * How an Approve tap starts the cloud executor at once instead of at its next scheduled pass: the job that sends the
+ * alert stores a Trigger.dev token that may trigger one task, once, until the approval expires (a public trigger
+ * token: it can start that task and nothing else); the approval endpoint takes it and triggers the task. A move with
+ * no row here, or a trigger that fails, still runs at the next scheduled pass.
+ */
+export const executorWakeups = pgTable("executor_wakeups", {
+  actionId: text("action_id")
+    .primaryKey()
+    .references(() => actions.id),
+  /** The Trigger.dev task the token may trigger, e.g. "hawks-execute-now". */
+  taskId: text("task_id").notNull(),
+  token: text("token").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+  /** Set when the approval endpoint took the token (it is single use either way). */
+  usedAt: timestamp("used_at", { withTimezone: true, mode: "date" }),
+  createdAt: createdAt(),
+});
+
 export type League = typeof leagues.$inferSelect;
 export type Action = typeof actions.$inferSelect;
 export type ActionEvent = typeof actionEvents.$inferSelect;
@@ -367,3 +386,4 @@ export type ManualOverride = typeof manualOverrides.$inferSelect;
 export type Snapshot = typeof snapshots.$inferSelect;
 export type RulesetVersion = typeof rulesetVersions.$inferSelect;
 export type BrowserSession = typeof browserSessions.$inferSelect;
+export type ExecutorWakeup = typeof executorWakeups.$inferSelect;

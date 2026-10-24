@@ -43,6 +43,13 @@
       "when": 1792729572958,
       "tag": "0005_league_registry",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792805393107,
+      "tag": "0006_executor_wakeups",
+      "breakpoints": true
     }
   ]
 }

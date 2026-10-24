@@ -4,7 +4,9 @@
  * Browserless browser holding Kyle's session cookie (never directly from Trigger.dev: lib/browserless.ts), all of its
  * Fantrax reads in one connection before the slow source downloads, builds the availability-baseline plan, records a `set_lineup` intent for the day in the ledger
  * (idempotent: the same wanted lineup on the same day is one row), and in recommend mode alerts Kyle with Approve /
- * Reject. Approve puts the row in `submitted`; `hawks-execute` runs it through Fantrax and confirms from a re-read.
+ * Reject. Approve puts the row in `submitted` and starts `hawks-execute-now` at once (the wake token stored with the
+ * alert, lib/wake.ts; the quarter-hour `hawks-execute` pass is the fallback), which runs it through Fantrax and
+ * confirms from a re-read.
  * Observe mode records only. A login bounce raises an exception and an informational alert: Kyle refreshes the cookie.
  */
 import { logger, task } from "@trigger.dev/sdk";
@@ -16,10 +18,13 @@ import { eq } from "drizzle-orm";
 import { splitByPolicy } from "../lib/alerts";
 import { env } from "../lib/env";
 import { loadJobLeagues } from "../lib/registry";
+import { armWakeup } from "../lib/wake";
 import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
+/** The task an Approve tap starts (hawks-execute.ts); its id lives here so the alert and the executor agree on it. */
+export const HAWKS_EXECUTE_NOW = "hawks-execute-now";
 
 export async function runHawksDaily(opts: { reason: string; date?: string } = { reason: "scheduled" }) {
   const { db, close } = openPostgres(env.databaseUrl());
@@ -67,13 +72,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         // Nothing was sent; informational, so it holds nothing and the next run simply tries again.
         logger.warn("hawks plan skipped: Browserless unavailable", { error: e.message });
         const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "browser-unavailable", message: "Browserless could not open a browser for the Hawks planner, so the run was skipped; the next scheduled run tries again. If it keeps happening, check the Browserless account (docs/SETUP.md §8).", blocks: false });
-        if (raised.created) await notify({ title: "Hawks: Browserless unavailable", body: `The ${date} plan was skipped: Browserless could not open a browser. The next scheduled run tries again.`, mode: "info" });
+        if (raised.created) await notifyHawks({ title: "Hawks: Browserless unavailable", body: `The ${date} plan was skipped: Browserless could not open a browser. The next scheduled run tries again.`, mode: "info" });
         return { skipped: "browser-unavailable" };
       }
       const stop = fantraxSignInStop(e, "planner");
       if (!stop) throw e;
       await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: stop.kind, message: stop.message });
-      await notify({ title: stop.title, body: stop.body, mode: "info" });
+      await notifyHawks({ title: stop.title, body: stop.body, mode: "info" });
       return { skipped: stop.skipped };
     } finally {
       await fx?.close();
@@ -148,8 +153,10 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     const [group] = splitByPolicy([{ ...action, type: "set_lineup" }], settings);
     const mode = group?.mode ?? "manual";
     await transition(db, { actionId: action.id, from: "proposed", to: mode === "approve" ? "awaiting_approval" : "alerted", actor: "notifier", note: opts.reason });
+    // Stored before the alert goes out, so a tap the moment it arrives already finds it: Approve starts the executor now.
+    if (mode === "approve") await armWakeup(db, { actionId: action.id, taskId: HAWKS_EXECUTE_NOW, expiresAt: action.approvalExpiresAt ?? new Date(now.getTime() + 10 * 3_600_000), warn: (m, d) => logger.warn(m, d) });
     const gain = day.plan.expected - day.plan.currentExpected;
-    await notify({
+    await notifyHawks({
       title: `Hawks ${date}: ${day.plan.moves.length} move${day.plan.moves.length > 1 ? "s" : ""} (+${gain.toFixed(1)})${mode === "approve" ? "" : " (by hand)"}`,
       body: day.text,
       mode,
@@ -162,7 +169,8 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
   }
 }
 
-async function notify(a: { title: string; body: string; mode: "approve" | "manual" | "info"; actionId?: string; expiresAt?: Date }) {
+/** One Hawks push (ntfy, and Slack when set up). */
+export async function notifyHawks(a: { title: string; body: string; mode: "approve" | "manual" | "info"; actionId?: string; expiresAt?: Date; priority?: 1 | 2 | 3 | 4 | 5 }) {
   const alert = composeAlert({
     title: a.title,
     body: a.body,
@@ -173,6 +181,7 @@ async function notify(a: { title: string; body: string; mode: "approve" | "manua
     secret: env.approvalSecret(),
     expiresAt: a.expiresAt ?? new Date(Date.now() + 6 * 3_600_000),
     ntfyTopic: env.ntfyTopic(),
+    priority: a.priority,
   });
   alert.ntfy.tags = ["basketball"];
   await sendNtfy(env.ntfyServer(), alert.ntfy);

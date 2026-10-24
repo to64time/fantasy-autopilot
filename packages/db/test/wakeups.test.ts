@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { acquireLease, applyDecision, approvedSinceLastPass, leagues, recordIntent, recordNote, saveWakeup, takeWakeups, transition } from "../src/index";
+import { openMemoryDb } from "../src/testing";
+
+async function setup() {
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values([
+    { id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" },
+    { id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo" },
+  ]);
+  return h;
+}
+
+async function alerted(db: Awaited<ReturnType<typeof setup>>["db"], leagueId: string, n: number) {
+  const r = await recordIntent(db, { leagueId, period: { season: 2027, date: "2026-10-24" }, type: "set_lineup", payload: { n }, actor: "planner" });
+  await transition(db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+  return r.action.id;
+}
+
+describe("executor wakeups", () => {
+  it("a token is taken once, only while unexpired, and only for the moves asked", async () => {
+    const { db, close } = await setup();
+    const a = await alerted(db, "hawks", 1);
+    const b = await alerted(db, "hawks", 2);
+    const now = new Date("2026-10-24T16:00:00Z");
+    await saveWakeup(db, { actionId: a, taskId: "hawks-execute-now", token: "tok-a", expiresAt: new Date("2026-10-24T23:00:00Z") });
+    await saveWakeup(db, { actionId: b, taskId: "hawks-execute-now", token: "tok-b", expiresAt: new Date("2026-10-24T15:00:00Z") });
+    expect(await takeWakeups(db, [], { now })).toEqual([]);
+    // b's expired; a's is handed out once (a second tap, e.g. Slack after ntfy, gets nothing).
+    expect(await takeWakeups(db, [a, b], { now })).toEqual([{ actionId: a, taskId: "hawks-execute-now", token: "tok-a" }]);
+    expect(await takeWakeups(db, [a], { now })).toEqual([]);
+    // A re-alert replaces the token and makes it usable again.
+    await saveWakeup(db, { actionId: a, taskId: "hawks-execute-now", token: "tok-a2", expiresAt: new Date("2026-10-24T23:00:00Z") });
+    expect(await takeWakeups(db, [a], { now })).toEqual([{ actionId: a, taskId: "hawks-execute-now", token: "tok-a2" }]);
+    await close();
+  });
+
+  it("approvedSinceLastPass sees a tap after the latest pass started, not a held move's note or another league's tap", async () => {
+    const { db, close } = await setup();
+    const nfl = await alerted(db, "hypeseason", 1);
+    const nba = await alerted(db, "hawks", 1);
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
+    // No pass yet: an approval counts.
+    await applyDecision(db, { actionIds: [nfl], decision: "approve", actor: "kyle:link" });
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(true);
+    // A pass starts (the lease's last_pass_at): the tap is now behind it.
+    await acquireLease(db, "hypeseason", "pc:host:1");
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
+    // The pass held the move: a note, still submitted, does not wake the PC again.
+    await recordNote(db, { actionId: nfl, status: "submitted", actor: "executor:yahoo", note: "held: page unavailable" });
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
+    // The Hawks' tap is the Hawks' business.
+    await applyDecision(db, { actionIds: [nba], decision: "approve", actor: "kyle:link" });
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
+    // A new NFL tap after the pass wakes it; once the move leaves `submitted` it no longer does.
+    const nfl2 = await alerted(db, "hypeseason", 2);
+    await applyDecision(db, { actionIds: [nfl2], decision: "approve", actor: "kyle:slack" });
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(true);
+    await transition(db, { actionId: nfl2, from: "submitted", to: "confirmed", actor: "executor:yahoo" });
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
+    await close();
+  });
+});

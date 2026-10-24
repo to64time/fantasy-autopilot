@@ -1,8 +1,9 @@
-/** Slack button clicks. The button value is the same signed approval link path; Slack's own signature is checked first. */
+/** Slack button clicks. The button value is the same signed approval link path; Slack's own signature is checked first. An approved move's executor starts at once, as from the link (lib/wake.ts). */
 import { NextResponse } from "next/server";
 import { applyDecision } from "@fa/db";
 import { tokenActionIds, verifyApproval, verifySlackSignature } from "@fa/notify";
 import { db } from "@/lib/db";
+import { wakeExecutors, wakeLine } from "@/lib/wake";
 
 export async function POST(req: Request) {
   const raw = await req.text();
@@ -16,8 +17,10 @@ export async function POST(req: Request) {
   const v = verifyApproval(process.env.APPROVAL_SECRET ?? "", token);
   if (!v.ok) return NextResponse.json({ text: `Link ${v.reason}` });
   const r = await applyDecision(db(), { actionIds: tokenActionIds(v.token), decision: v.token.decision, actor: "kyle:slack" });
+  const approved = r.outcomes.filter((o) => o.ok && o.status === "submitted").map((o) => o.actionId);
+  const wake = await wakeExecutors(db(), approved);
   const text = r.applied
-    ? `Recorded ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""}${r.outcomes.length > r.applied ? ` (${r.outcomes.length - r.applied} already handled)` : ""}.`
+    ? `Recorded ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""}${r.outcomes.length > r.applied ? ` (${r.outcomes.length - r.applied} already handled)` : ""}.${wakeLine(approved.length, wake.woken.length)}`
     : `Already handled (${r.outcomes.map((o) => o.reason ?? "ok").join(", ")}).`;
   return NextResponse.json({ replace_original: false, text });
 }
