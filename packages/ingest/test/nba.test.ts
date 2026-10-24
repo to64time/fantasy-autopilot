@@ -17,6 +17,7 @@ import {
   normalizeNbaTeam,
   parseCsv,
   parseNbaDepthCharts,
+  parseEspnLiveInjuries,
   parseNbaInjuries,
   parseNbaPlayerBox,
   parseNbaRosters,
@@ -135,3 +136,35 @@ describe("sources", () => {
     expect(SOURCES.sleeperNbaPlayers.url({ season: 2027 })).toBe("https://api.sleeper.app/v1/players/nba");
   });
 });
+
+describe("ESPN's live injury list", () => {
+  const fetchedAt = new Date("2026-10-24T22:00:00Z");
+  const doc = {
+    timestamp: "2026-10-24T22:00:00Z",
+    injuries: [
+      {
+        id: "1",
+        displayName: "Atlanta Hawks",
+        injuries: [
+          { date: "2026-10-24T21:12Z", status: "Out", athlete: { id: "4431680", displayName: "A Player", position: { abbreviation: "C" } }, details: { fantasyStatus: { abbreviation: "OUT" }, type: "Knee", side: "Left", returnDate: "2026-10-30" }, shortComment: "Ruled out" },
+          // No id field: the id from the athlete's link.
+          { date: "2026-10-24T18:00Z", status: "Day-To-Day", athlete: { displayName: "B Player", links: [{ href: "https://www.espn.com/nba/player/_/id/3146557/b-player" }] }, details: { type: "Ankle" } },
+          { date: "2026-10-24T18:00Z", status: "Out", athlete: { displayName: "No Id" } },
+        ],
+      },
+    ],
+  };
+  it("reads each player with ESPN's update time; the id from athlete.id or the link; the status from fantasyStatus or the label", () => {
+    const rows = parseEspnLiveInjuries(doc, fetchedAt)!;
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ athleteId: "4431680", fantasyStatus: "OUT", injury: "Left Knee", returnDate: "2026-10-30", asOf: "2026-10-24", team: "ATL" });
+    expect(rows[0]!.updatedAt).toEqual(new Date("2026-10-24T21:12:00Z"));
+    expect(rows[1]).toMatchObject({ athleteId: "3146557", fantasyStatus: "GTD", status: "Day-To-Day" });
+  });
+  it("an answer in another shape, or with nobody on it, is not used (the daily file stands)", () => {
+    expect(parseEspnLiveInjuries({ items: [] }, fetchedAt)).toBeUndefined();
+    expect(parseEspnLiveInjuries({ injuries: [{ id: "1", injuries: [] }] }, fetchedAt)).toBeUndefined();
+    expect(parseEspnLiveInjuries("<html>", fetchedAt)).toBeUndefined();
+  });
+});
+

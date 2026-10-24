@@ -113,6 +113,10 @@ const SOURCES_DEF = {
     id: "sleeper", kind: "nba-players", url: () => "https://api.sleeper.app/v1/players/nba",
     terms: "Sleeper API docs: free for non-commercial use; players endpoint at most once a day; ~5 MB", maxAgeMs: 36 * H, cadence: "once a day",
   },
+  espnNbaInjuriesLive: {
+    id: "espn", kind: "nba-injuries-live", url: () => "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries",
+    terms: "ESPN site API, undocumented; Disney terms bar automated access; Kyle accepted that (Oct 20 and Oct 24 2026) for his personal use. Read only through the Browserless browser from Trigger.dev (its terms bar direct requests)", maxAgeMs: 3 * H, cadence: "live; read at each Hawks plan run",
+  },
   espnNbaProjections: {
     id: "espn", kind: "nba-projections",
     url: ({ season }) => `https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/${season}/segments/0/leaguedefaults/3?view=kona_player_info`,

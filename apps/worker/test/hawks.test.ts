@@ -62,6 +62,27 @@ describe("the Hawks' day", () => {
     expect(day.unmatched.length).toBeLessThan(13);
   });
 
+  it("late injury news: a Fantrax tag benches a starter ESPN's file had healthy; ESPN's newer live entry beats an older tag", () => {
+    const base = planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: src, date: "2026-10-21" });
+    const star = base.plan.starters.find((x) => x.player.expected > 0 && x.player.athleteId)!.player;
+    // Fantrax shows him Out; ESPN's daily file does not list him.
+    const tagged = parseRosterInfo(rosterData);
+    tagged.players.find((p) => p.scorerId === star.id)!.tag = { status: "OUT", label: "Knee - Out - Expected return Oct 30" };
+    const day = planHawksDay({ ruleset, roster: tagged, sources: src, date: "2026-10-21", fantraxTagSince: new Map([[star.id, new Date("2026-10-21T20:00:00Z")]]) });
+    const p = day.players.find((x) => x.id === star.id)!;
+    expect(p.expected).toBe(0);
+    expect(p.note).toMatch(/\[Fantrax: Knee - Out - Expected return Oct 30\]/);
+    expect(day.plan.starters.some((s) => s.player.id === star.id)).toBe(false);
+    expect(day.text).toMatch(/Injuries as of .+ \(ESPN daily; the live list was not read\) and Fantrax's tags/);
+    // ESPN's live list has him GTD, updated after the tag first showed: ESPN wins, half value.
+    const live = { fetchedAt: new Date("2026-10-21T22:00:00Z"), byAthlete: new Map([[star.athleteId!, { asOf: "2026-10-21", athleteId: star.athleteId!, name: star.name, position: "", status: "Day-To-Day", fantasyStatus: "GTD" as const, updatedAt: new Date("2026-10-21T21:30:00Z") }]]) };
+    const day2 = planHawksDay({ ruleset, roster: tagged, sources: { ...src, liveInjuries: live }, date: "2026-10-21", fantraxTagSince: new Map([[star.id, new Date("2026-10-21T20:00:00Z")]]) });
+    const p2 = day2.players.find((x) => x.id === star.id)!;
+    expect(p2.expected).toBeCloseTo(star.expected / 2, 1);
+    expect(p2.note).toMatch(/\[ESPN newer than Fantrax's Knee - Out/);
+    expect(day2.text).toMatch(/Injuries: ESPN live at 3:00 PM PT and Fantrax's tags, newest wins/);
+  });
+
   it("plans with the fitted projection: the text names the model, tagged players keep the injury factor, the slots hold", () => {
     const roster = parseRosterInfo(rosterData);
     const day = planHawksDay({ ruleset, roster, sources: src, date: "2026-10-21", fit, crosswalk });

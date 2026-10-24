@@ -3,7 +3,10 @@
 **Kyle's decision (Oct 20 2026):** the recommended stack in section 3 (sportsdataverse CC BY releases + Sleeper
 `players/nba`, projections from our own model), **plus ESPN's fantasy projections** as a second projection source
 (section 2.4; needs a free ESPN fantasy league of Kyle's for the league id; grey under Disney's terms, Kyle accepted
-that). FODS's own `/nba/home/tonight-games` feed (docs/FODS-CONNECTOR.md) is the tie-breaker for who plays today.
+that). **Oct 24 2026: ESPN's live injury list too** (`site.api.espn.com/.../nba/injuries`, the same grey terms,
+Kyle accepted), read at every Hawks plan run through the Browserless browser (Trigger.dev's terms bar a direct
+request), with Fantrax's own injury tags; the newer report wins (`newestInjury`). The daily sportsdataverse file
+stays the fallback and the history. FODS's own `/nba/home/tonight-games` feed (docs/FODS-CONNECTOR.md) is the tie-breaker for who plays today.
 
 Researched 2026-10-20 for a one-user, non-commercial, $0 automation running on Trigger.dev (Node 22, plain HTTPS
 fetch, no browser). Needs, daily: (1) schedule — which teams play on each date, (2) injury status / expected

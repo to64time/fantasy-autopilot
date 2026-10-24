@@ -25,7 +25,7 @@ import { env } from "../lib/env";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
-import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
+import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -112,7 +112,20 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     sources.ruleset = ruleset;
     const archived = await archiveNbaSnapshots(db, sources, now);
     if (archived.injuries || archived.depth) logger.info("archived ESPN snapshots", archived);
-    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now });
+    // Late injury news (Kyle, Oct 24 2026: both, newest wins): ESPN's live list, read through Browserless after the
+    // Fantrax session closed (the free plan's two browsers), and since when Fantrax has shown each tag. Either one
+    // failing leaves the daily file / no tag history: the plan still goes out.
+    const live = await loadEspnLiveInjuries({ now });
+    if (live.live) sources.liveInjuries = live.live;
+    else logger.warn("ESPN live injuries not used; the daily file stands", { error: live.error });
+    await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "espn", kind: "nba-injuries-live", periodKey: date, fetchedAt: now, payload: live.record });
+    let tagSince: Map<string, Date> | undefined;
+    try {
+      tagSince = await fantraxTagSince(db, roster.teamId, now);
+    } catch (e) {
+      logger.warn("Fantrax tag history not read", { error: (e as Error).message });
+    }
+    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now, fantraxTagSince: tagSince });
     const opponentId = roster.opponentTeamIds[0];
     if (opponent) {
       try {
