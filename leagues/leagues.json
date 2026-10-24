@@ -463,11 +463,11 @@
       "rulesetPath": "leagues/hawks/ruleset.v1.json",
       "fitPath": null,
       "mode": "recommend",
-      "modeNote": "Hawks (The Dynasty Association on Fantrax). recommend = the daily plan (9 AM and 3 PM Pacific, apps/worker hawks-daily) alerts Kyle with Approve; hawks-execute runs the approved lineup on Fantrax and confirms it from a re-read. Kyle, Oct 21 2026: cloud first, two alerts, GTD at half value.",
+      "modeNote": "Hawks (The Dynasty Association on Fantrax). recommend = the daily plan (9 AM and 3 PM Pacific, apps/worker hawks-daily) runs the lineup through the automation level below; hawks-execute-now / hawks-execute run it on Fantrax and confirm it from a re-read. Kyle, Oct 21 2026: cloud first, two runs, GTD at half value.",
       "automation": {
-        "set_lineup": "recommend"
+        "set_lineup": "auto"
       },
-      "automationNote": "Only set_lineup exists for the Hawks: every other move (signings, waivers, two-way declarations, up/down, trades) is a cap move Kyle posts on WordPress and makes on Fantrax himself (docs/CBA-DIGEST.md). The ruleset is a draft until Kyle accepts it; the loader warns, the planner still runs behind Approve.",
+      "automationNote": "set_lineup auto (Kyle, Oct 24 2026): no Approve; each run saves the best lineup itself, even over his own edits that day, and the push after the save lists what changed (from Oct 21 to 24 it was recommend, behind Approve). Only set_lineup exists for the Hawks: every other move (signings, waivers, two-way declarations, up/down, trades) is a cap move Kyle posts on WordPress and makes on Fantrax himself (docs/CBA-DIGEST.md). The ruleset is a draft until Kyle accepts it; the loader warns, the planner still runs behind Approve.",
       "preferences": {
         "source": "none yet (Oct 21 2026)",
         "protectedPlayers": [],

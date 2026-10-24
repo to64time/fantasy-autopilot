@@ -14,8 +14,8 @@ import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { NbaIdCrosswalk } from "@fa/planner";
 import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
-import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
-import { executeHawksSubmitted } from "../src/trigger/hawks-execute";
+import { autoSubmit, hawksPlanSnapshot } from "../src/trigger/hawks-daily";
+import { executeHawksSubmitted, outcomePushes } from "../src/trigger/hawks-execute";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -246,6 +246,59 @@ describe("the Hawks' day", () => {
       // Nothing left to run; a second pass is a no-op.
       const again2 = await executeHawksSubmitted(db, { client: () => client, now: new Date("2026-10-21T18:10:00Z") });
       expect(again2.considered).toBe(0);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it("at level auto the run submits the lineup itself, and the executor's push lists the changes with the gain and the plan", async () => {
+    const roster = parseRosterInfo(rosterData);
+    const day = planHawksDay({ ruleset, roster, sources: src, date: "2026-10-21" });
+    expect(day.plan.moves.length).toBeGreaterThan(0);
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { set_lineup: "auto" } } });
+      const recorded = await recordIntent(db, {
+        leagueId: "hawks",
+        period: { season: 2027, date: "2026-10-21" },
+        type: "set_lineup",
+        payload: { lineup: day.plan.lineup, fantraxPeriod: day.fantraxPeriod, teamId: day.teamId },
+        actor: "planner:hawks",
+        explanation: { moves: day.plan.moves, expected: 90.4, currentExpected: 84.2, text: "Hawks 2026-10-21: the plan's own text" },
+        approvalExpiresAt: new Date("2026-10-21T23:00:00Z"),
+      });
+      const started: string[] = [];
+      expect(await autoSubmit(db, recorded.action.id, { start: async (id) => void started.push(id), reason: "09:00 plan" })).toEqual({ submitted: true, started: true });
+      expect(started).toEqual([recorded.action.id]);
+      // A second submit of the same row does nothing (it is no longer proposed); a start that fails still leaves it submitted.
+      expect(await autoSubmit(db, recorded.action.id, { start: async () => undefined })).toEqual({ submitted: false, started: false });
+      const other = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-22" }, type: "set_lineup", payload: { n: 2 }, actor: "planner:hawks" });
+      expect(await autoSubmit(db, other.action.id, { start: async () => { throw new Error("trigger down"); } })).toEqual({ submitted: true, started: false });
+
+      let current = JSON.parse(JSON.stringify(rosterData));
+      const wantedIds = new Set(day.plan.moves.map((m) => m.playerId));
+      const transport = new RecordedTransport({
+        getTeamRosterInfo: () => current,
+        confirmOrExecuteTeamRosterChanges: (data: Record<string, unknown>) => {
+          if (data.confirm === true) return { fantasyResponse: { msgType: "CONFIRM", lineupChanges: [...wantedIds].map((scorerId) => ({ scorerId, text: "moved" })) } };
+          const fm = data.fieldMap as Record<string, { posId: string; stId: string }>;
+          current = JSON.parse(JSON.stringify(rosterData));
+          for (const row of current.tables[0].rows) {
+            const f = row.scorer && fm[row.scorer.scorerId];
+            if (f) Object.assign(row, { posId: f.posId, statusId: f.stId });
+          }
+          return { fantasyResponse: { msgType: "CONFIRM", lineupChanges: [] } };
+        },
+      });
+      const client = new FantraxClient(transport, "42tulb4qmo1jpsta", { allowWrites: true });
+      const report = await executeHawksSubmitted(db, { client: () => client, now: new Date("2026-10-21T18:00:00Z") });
+      const mine = report.results.find((r) => r.actionId === recorded.action.id);
+      expect(mine).toMatchObject({ outcome: "confirmed", auto: true, date: "2026-10-21", planText: "Hawks 2026-10-21: the plan's own text" });
+      expect(mine!.gain).toBeCloseTo(6.2, 5);
+      const [push] = outcomePushes({ considered: 1, results: [mine!] });
+      expect(push!.title).toBe("Hawks 2026-10-21: lineup changed (+6.2)");
+      expect(push!.body).toMatch(/^Fantrax confirmed it on a re-read: .+→.+\.\n\nHawks 2026-10-21: the plan's own text$/s);
     } finally {
       await handle.close();
     }
