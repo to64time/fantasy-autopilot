@@ -13,8 +13,8 @@ when i push approve it makes all the changes for me" (with a screenshot of the 3
   `a4b1f7e`. The site's Vercel deploy follows main (not reachable from this sandbox to look at).
 - **The 3 PM Hawks alert (`7485b7a6…`) was never tapped** and expired at 6:30 PM; Kyle's own lineup stood. Found in its
   reads: between the 9:10 confirmed save and 3 PM, Poole (FLX→G), Bogdanovic (BN→FLX) and Thybulle (G→BN) went back to
-  where they were (Achiuwa and Jackson kept theirs), so the 3 PM plan re-proposed those three. 3g put that down to
-  Kyle's own edits; not asked again here.
+  where they were (Achiuwa and Jackson kept theirs), so the 3 PM plan re-proposed those three. **Kyle confirmed he
+  moved them himself** (asked here): not a Fantrax or executor problem.
 - **Approve saves right away (this PR):**
   - Hawks: `hawks-daily` stores a single-use Trigger.dev public trigger token for `hawks-execute-now` with each
     Approve alert, valid until the approval expires (`apps/worker/src/lib/wake.ts` → `@fa/db` `executor_wakeups`,
@@ -30,11 +30,25 @@ when i push approve it makes all the changes for me" (with a screenshot of the 3
     latest pass started (`approvedSinceLastPass`: database clock, the lease's `last_pass_at`; held-move notes don't
     count) and runs a pass at once (`--wake-seconds`, 0 = off). **Kyle's PC needs `git pull` and a restart of the loop**
     to get it (and 3g's `last_pass_at` write). With `YAHOO_CLOUD` on, the cloud would still wait for its dispatcher.
-  - Not done, Kyle's call: NFL pickups (add / drop / waiver claims) are still `observe` on the ladder, so their alerts
-    stay "by hand" (Done / Skip); Approve can only make them once they move up (asked this session).
+  - NFL pickups (add / drop / waiver claims) are still `observe` on the ladder, so their alerts stay "by hand" (Done /
+    Skip). **Kyle's call (multiple choice): move them behind Approve after the first Yahoo lineup save is confirmed**
+    (Sunday Oct 25's T-90 lineup, run by his PC). Then: `leagues/leagues.json` hypeseason `automation` add / drop /
+    add_drop / waiver_claim → `recommend`, Set up database, and the first approved pickup is the first test of the
+    players-list and confirmation-page parsers (unverified on his account; a page that doesn't parse fails the move).
   - Tests: db +2 (`wakeups.test.ts`), worker +2 (`wake.test.ts`), web +2 (`wake.test.ts`), pc-executor +1 (loop wake).
-- **After this PR merges:** Set up database (applies 0006), then Deploy jobs. The first real test is Saturday's 9:00 AM
-  Hawks alert: a tap should read "Saving it now", then the "lineup saved" push within about a minute.
+- **PR #34 merged and live:** Set up database run 8 (on the branch, before the merge) created `executor_wakeups` (RLS
+  on, checked in Supabase); Deploy jobs run 12 succeeded on `8168af2`.
+- **Next:**
+  1. Sat Oct 24 9:00 AM PT, the first real test: the Hawks alert's Approve should answer "Saving it now", then a
+     "Hawks: lineup saved" push within about a minute. If it says "It runs at the executor's next pass", check the
+     `hawks-daily` run log (Actions → Trigger.dev runs) for "wake token not stored", or the Vercel function log for
+     "wake:" lines.
+  2. Kyle's PC: Ctrl+C the loop, `git pull`, start `run --loop 300 --reimport-hours 6` again (brings 3g's
+     `last_pass_at` and the 15 s wake). Needs his computer attached.
+  3. Sun Oct 25: the Week 7 T-90 lineup through the PC; once it reads `confirmed`, move NFL pickups behind Approve
+     (above).
+  4. Tue Oct 27 after about 6:25 AM PT: the `2026-w07` grade and week-review snapshots, then the three Week 7
+     decisions as multiple choice.
 
 ## Session 3g, continued — Friday Oct 23, 2026 (8:30 AM-6 PM PT) — the Hawks run in the cloud
 Same chat, still linked to Kyle's PC.
