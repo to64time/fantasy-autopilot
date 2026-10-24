@@ -31,7 +31,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   move posted on WordPress and made by Kyle himself; the system may grade and remind, never act. Kyle is not the
   commissioner (Memphis is); commissioner-only controls are never used on either site (`adminMode: false` on Fantrax;
   the FODS write gate). Surveys: `docs/fantrax-survey.md`, `docs/fods-survey.md`. First NBA job (Kyle, Oct 20): daily
-  lineups at 9 AM and 3 PM Pacific, behind Approve until **Oct 24, when Kyle put them on `auto`**: each run saves the
+  lineups at 9 AM and 3 PM Pacific and (Oct 24) 30 minutes before his first tip-off, behind Approve until **Oct 24,
+  when Kyle put them on `auto`**: each run saves the
   best lineup itself (even over his own edits that day) and the push after the save lists what changed.
 - Out of scope: the Shivnen Invitational (Sleeper).
 
@@ -287,7 +288,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   schedules with each next run's assigned time, the runs with every failure's error, env var names only; read-only)
 - **Trigger.dev free plan: every schedule fires at a fixed minute up to an hour after its cron time** (a one-hour
   window, Oct 22 2026). Anything that must run at a set time is a delayed run booked by `daily-planner` (the NFL T-90
-  and waiver runs, the Hawks' 9:00 / 15:00 plans: `lib/bookings.ts`), never a cron of its own.
+  and waiver runs, the Hawks' 9:00 / 15:00 plans: `lib/bookings.ts`; the Hawks' pre-tip run is booked by `hawks-daily`
+  itself, `hawksPreTipBooking`), never a cron of its own. **Browserless free plan: 1,000 units a month** (a unit = up
+  to 30 s of one connection; 2-minute sessions): a Hawks plan run is about 1 unit, a lineup save about 1, so three runs
+  a day with their saves come to about 180 a month; the rest is the room for Yahoo in the cloud.
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration. Every table has
   row-level security on with no policies (migration 0004; Supabase's anon key reaches nothing, the app connects as the

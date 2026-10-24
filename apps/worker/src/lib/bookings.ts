@@ -91,3 +91,22 @@ export function hawksPlanBookings(now: Date, tz: string, leagueId: string): Arra
     .filter(({ at }) => at > now)
     .map(({ at, t }) => ({ at, reason: `${t} plan`, idempotencyKey: `${leagueId}|plan|${at.toISOString()}` }));
 }
+
+/**
+ * One more Hawks plan run 30 minutes before the day's first tip-off among my players (Kyle, Oct 24 2026: late injury
+ * news), booked by `hawks-daily` itself from the tip-offs its plan already holds. None when that instant is past, or
+ * within 15 minutes of the 9:00 / 15:00 runs (that run already covers it). Keyed by the instant like the others, so
+ * the 9:00 and 15:00 runs booking the same tip-off book one run. About one Browserless unit a day, two with a save.
+ */
+export const HAWKS_PRE_TIP_MINUTES = 30;
+
+export function hawksPreTipBooking(tipoffs: ReadonlyArray<Date | undefined>, now: Date, tz: string, leagueId: string): { at: Date; reason: string; idempotencyKey: string } | undefined {
+  const first = tipoffs.filter((t): t is Date => !!t && t > now).sort((a, b) => a.getTime() - b.getTime())[0];
+  if (!first) return undefined;
+  const at = new Date(first.getTime() - HAWKS_PRE_TIP_MINUTES * 60_000);
+  if (at <= now) return undefined;
+  const local = localParts(at, tz);
+  if (HAWKS_PLAN_TIMES.some((t) => Math.abs(localInstant(local.date, t, tz).getTime() - at.getTime()) < 15 * 60_000)) return undefined;
+  const hhmm = `${String(local.hour).padStart(2, "0")}:${String(local.minute).padStart(2, "0")}`;
+  return { at, reason: `${hhmm} pre-tip plan`, idempotencyKey: `${leagueId}|plan|${at.toISOString()}` };
+}

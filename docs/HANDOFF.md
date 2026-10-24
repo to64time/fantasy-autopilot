@@ -52,6 +52,13 @@ when i push approve it makes all the changes for me" (with a screenshot of the 3
      moves Fantrax confirmed, then the plan's text. `leagues.json` hawks `set_lineup: "auto"`; Set up database writes
      it. NFL lineups stay on Approve; after Sunday's first confirmed Yahoo save, ask about NFL auto and pickups.
      Tests: worker +1. First auto run: Sat 3:00 PM PT (only if the plan moves anyone).
+     **Live:** PR #36 merged, Set up database run 9 (hawks `set_lineup` = `auto` in Supabase, checked), Deploy jobs
+     run 13 on `bc86922`.
+  1c. **A third Hawks run, 30 minutes before Kyle's first tip-off** (Kyle, Sat Oct 24, multiple choice after asking
+     how many checks the free plan allows: Browserless free = 1,000 units a month, a unit = up to 30 s of one
+     connection; a plan run ≈ 1 unit, a save ≈ 1; 9:00 + 15:00 with saves ≈ 120 a month, with this run ≈ 180).
+     `hawks-daily` books it itself from its plan's tip-offs (`hawksPreTipBooking`, key `hawks|plan|<instant>` so the
+     9:00 and 15:00 runs book one run; none within 15 minutes of 9:00 / 15:00). Tests: worker +2.
   2. Kyle's PC: Ctrl+C the loop, `git pull`, start `run --loop 300 --reimport-hours 6` again (brings 3g's
      `last_pass_at` and the 15 s wake). Needs his computer attached.
   3. Sun Oct 25: the Week 7 T-90 lineup through the PC; once it reads `confirmed`, move NFL pickups behind Approve
