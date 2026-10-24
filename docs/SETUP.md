@@ -129,7 +129,8 @@ Fantrax again. An informational exception (`stale-sources`, box scores a few day
 5. The ruleset is accepted (Oct 21 2026). The projection it runs on is `fixtures/models/nba-v1.json`
    (`docs/NBA-MODEL.md`); the Home page shows each day's plan (Hawks card) and the Scorecard page the graded days.
 
-What arrives (since Oct 24 the Hawks' `set_lineup` is `auto`, Kyle's choice): at 9 AM and 3 PM, when the plan moves
+What arrives (since Oct 24 the Hawks' `set_lineup` is `auto`, Kyle's choice): at 9 AM, 3 PM and 30 minutes before
+his first tip-off (unless that is within 15 minutes of 9 or 3), when the plan moves
 anyone, the lineup is saved with no alert first, and one push "Hawks YYYY-MM-DD: lineup changed (+X.X)" lists the moves
 Fantrax confirmed, then the plan's text. The best lineup wins even over changes made by hand that day. Set the level
 back to `recommend` in `leagues/leagues.json` (then Set up database) to get the Approve alert below again.

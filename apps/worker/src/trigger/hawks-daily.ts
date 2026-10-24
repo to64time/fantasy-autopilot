@@ -1,6 +1,7 @@
 /**
  * The Hawks' daily plan on Fantrax: 9 AM and 3 PM Pacific (Kyle, Oct 21 2026), booked each morning by
- * `daily-planner` as delayed runs (a free-plan schedule fires up to an hour late: lib/bookings.ts). Reads the live roster through a
+ * `daily-planner` as delayed runs (a free-plan schedule fires up to an hour late: lib/bookings.ts), and 30 minutes
+ * before my first tip-off (Kyle, Oct 24), booked by these runs themselves (`hawksPreTipBooking`). Reads the live roster through a
  * Browserless browser holding Kyle's session cookie (never directly from Trigger.dev: lib/browserless.ts), all of its
  * Fantrax reads in one connection before the slow source downloads, builds the availability-baseline plan, records a `set_lineup` intent for the day in the ledger
  * (idempotent: the same wanted lineup on the same day is one row), and in recommend mode alerts Kyle with Approve /
@@ -11,7 +12,7 @@
  * edits that day (his choice).
  * Observe mode records only. A login bounce raises an exception and an informational alert: Kyle refreshes the cookie.
  */
-import { logger, task, tasks } from "@trigger.dev/sdk";
+import { idempotencyKeys, logger, task, tasks } from "@trigger.dev/sdk";
 import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
 import { executionPolicy } from "@fa/core";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -19,6 +20,7 @@ import { type Db, type LeagueSettings, leagues, openPostgres, isPaused, openExce
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { eq } from "drizzle-orm";
 import { splitByPolicy } from "../lib/alerts";
+import { hawksPreTipBooking } from "../lib/bookings";
 import { env } from "../lib/env";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
@@ -131,6 +133,16 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     logger.info("hawks plan", { date, text: day.text, moves: day.plan.moves.length, lockCheck: day.lockCheck.verdict });
     // The day's plan for the site (Home → Hawks card), moves or not; one row per run.
     await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "planner:hawks", kind: "hawks-plan", periodKey: date, fetchedAt: now, payload: hawksPlanSnapshot(day) });
+    // One more run 30 minutes before my first tip-off (late injury news), from the tip-offs this plan holds.
+    const preTip = hawksPreTipBooking(day.players.map((p) => p.tipoff), now, env.timezone(), HAWKS_LEAGUE_ID);
+    if (preTip) {
+      try {
+        const idempotencyKey = await idempotencyKeys.create(preTip.idempotencyKey, { scope: "global" });
+        await tasks.trigger<typeof hawksDaily>("hawks-daily", { reason: preTip.reason }, { delay: preTip.at, idempotencyKey });
+      } catch (e) {
+        logger.warn("hawks pre-tip run not booked", { at: preTip.at.toISOString(), error: (e as Error).message });
+      }
+    }
 
     if (day.sourcesAsOf.staleGameDays.length >= 2) {
       // Informational: the plan still goes out (Kyle sees the STALE line), but the gap is on record for the System page.

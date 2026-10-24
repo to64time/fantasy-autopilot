@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, hawksPlanBookings } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings, hawksPlanBookings, hawksPreTipBooking } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -122,5 +122,22 @@ describe("hawksPlanBookings", () => {
   it("keeps Pacific wall-clock times across the switch to standard time", () => {
     // Sun Nov 1 2026: PDT ends at 2 AM; 9:00 PST is 17:00 UTC.
     expect(hawksPlanBookings(new Date("2026-11-01T12:30:00Z"), tz, "hawks").map(at)).toEqual(["2026-11-01T17:00:00.000Z", "2026-11-01T23:00:00.000Z"]);
+  });
+});
+
+describe("hawksPreTipBooking", () => {
+  const nine = new Date("2026-10-24T16:00:00Z"); // Sat Oct 24, 09:00 PDT
+  it("books 30 minutes before my first tip-off still ahead, keyed like the other plan runs", () => {
+    const b = hawksPreTipBooking([undefined, new Date("2026-10-25T02:30:00Z"), new Date("2026-10-24T23:00:00Z"), new Date("2026-10-24T15:00:00Z")], nine, tz, "hawks");
+    expect(b).toEqual({ at: new Date("2026-10-24T22:30:00Z"), reason: "15:30 pre-tip plan", idempotencyKey: "hawks|plan|2026-10-24T22:30:00.000Z" });
+    // The 15:00 run sees the same first tip-off: the same key, so one run.
+    expect(hawksPreTipBooking([new Date("2026-10-24T23:00:00Z")], new Date("2026-10-24T22:00:00Z"), tz, "hawks")!.idempotencyKey).toBe(b!.idempotencyKey);
+  });
+  it("none without a game ahead, when the instant is past, or within 15 minutes of the 9:00 / 15:00 runs", () => {
+    expect(hawksPreTipBooking([], nine, tz, "hawks")).toBeUndefined();
+    expect(hawksPreTipBooking([new Date("2026-10-24T16:20:00Z")], nine, tz, "hawks")).toBeUndefined(); // 09:20 tip: 08:50 is past
+    expect(hawksPreTipBooking([new Date("2026-10-24T22:30:00Z")], nine, tz, "hawks")).toBeUndefined(); // 15:30 tip: 15:00 runs anyway
+    expect(hawksPreTipBooking([new Date("2026-10-24T22:40:00Z")], nine, tz, "hawks")).toBeUndefined(); // 15:10: within 15 min of 15:00
+    expect(hawksPreTipBooking([new Date("2026-10-24T20:00:00Z")], nine, tz, "hawks")!.reason).toBe("12:30 pre-tip plan"); // a weekend 13:00 tip
   });
 });
