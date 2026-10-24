@@ -245,11 +245,18 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   decision in `lib/dispatch.ts` (held moves paced by their own retry time); `plan-and-alert`:
   the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; `grade-week`: Tuesday scorecard plus a
   `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
-  sources tally); `apps/web` — Next.js site (login, Home/Team/Hawks/Matchup/Trades/Exceptions/
-  Scorecard/Activity/System; the Hawks page: the latest daily plan's roster with each player's projection parts, his
-  record over the graded days, the graded days and the lineup ledger, approval links, Slack endpoint; the Trades page grades any offer from the latest snapshot
-  with `gradeTrade`, no live data on Vercel; Activity shows each move's latest ledger note, System the executor lease
-  and the cloud browser's last check, worded in `lib/executor-state.ts`). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
+  sources tally); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
+  (`app/globals.css`: paper ground, ink, green for go, rust for needs-you; light and dark). Home = the to-do across
+  leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves;
+  below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page
+  of a league lives under `/l/<league>/` (This week, Lineup, Matchup, Trades, Scorecard, Activity, Settings), every
+  query filtered by league (`lib/data.ts`); NFL and NBA variants per page. The strip on every page
+  (`lib/freshness.ts`): each league's latest roster read / plan and, for Yahoo leagues, the executor from the lease's
+  `last_pass_at` (online within 12 min, late, not seen). Settings edits the registry's site-editable keys (name, team
+  names, waiver alert; `updateRegistry`, actor `kyle:site`); mode, ladder and preferences are shown read-only until
+  item 4. Global pages: Activity (every league), Exceptions, System; the old `/team`, `/hawks`, `/matchup`, `/trades`
+  (query kept), `/scorecard` redirect to the league pages. Approval links (`/a/<token>`), Slack endpoint; the Trades
+  page grades any offer from the latest snapshot with `gradeTrade`, no live data on Vercel. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
   the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`

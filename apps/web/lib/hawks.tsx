@@ -1,7 +1,8 @@
-/** The Hawks card on Home: the latest `hawks-plan` snapshot (one per hawks-daily run) and the day's ledger row. */
+/** The Hawks' daily plan: the latest `hawks-plan` snapshot (one per hawks-daily run) and the day's ledger row. */
 import { and, desc, eq } from "drizzle-orm";
 import { actions, snapshots } from "@fa/db";
 import { db } from "@/lib/db";
+import { statusLabel } from "@/lib/format";
 
 export interface HawksPlanPayload {
   date: string;
@@ -40,61 +41,63 @@ export interface HawksView {
   action?: { status: string; updatedAt: Date | null };
 }
 
-export async function latestHawksPlan(): Promise<HawksView | undefined> {
+export async function latestHawksPlan(leagueId = "hawks"): Promise<HawksView | undefined> {
   const d = db();
-  const rows = await d.select().from(snapshots).where(and(eq(snapshots.leagueId, "hawks"), eq(snapshots.kind, "hawks-plan"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  const rows = await d.select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "hawks-plan"))).orderBy(desc(snapshots.fetchedAt)).limit(1);
   const snap = rows[0];
   if (!snap) return undefined;
   const plan = snap.payload as HawksPlanPayload;
   const acts = await d
     .select({ status: actions.status, updatedAt: actions.updatedAt })
     .from(actions)
-    .where(and(eq(actions.leagueId, "hawks"), eq(actions.type, "set_lineup"), eq(actions.periodKey, `2027-${plan.date}`)))
+    .where(and(eq(actions.leagueId, leagueId), eq(actions.type, "set_lineup"), eq(actions.periodKey, `2027-${plan.date}`)))
     .orderBy(desc(actions.createdAt))
     .limit(1);
   return { plan, fetchedAt: snap.fetchedAt, action: acts[0] };
 }
 
-export function HawksCard({ hawks }: { hawks: HawksView | undefined }) {
+/** The matchup line: opponent, window, P(win) and the expected totals. */
+export function matchupLine(m: NonNullable<HawksPlanPayload["matchup"]>): string {
+  const window = `${m.window === "fantrax" ? `period ${m.period}: ` : ""}${m.dates.join(" + ")}${m.daysPlayed ? `, ${m.daysPlayed} day${m.daysPlayed === 1 ? "" : "s"} already played` : ""}${m.window === "assumed" ? ", today + tomorrow assumed" : ""}`;
+  return `vs ${m.opponentName ?? m.opponentTeamId} (${window}) · ${m.expected.toFixed(0)} vs ${m.theirExpected.toFixed(0)} expected · my p10-p90 ${m.p10.toFixed(0)}-${m.p90.toFixed(0)}`;
+}
+
+/** Today's plan on the Hawks' This week page: the six starters, the bench, what the day needs. */
+export function HawksToday({ hawks }: { hawks: HawksView | undefined }) {
   if (!hawks) {
     return (
-      <section>
-        <h2>Hawks</h2>
-        <p>No daily plan recorded yet (the hawks-daily job writes one at 9 AM and 3 PM Pacific).</p>
+      <section className="card stack-sm">
+        <h2 className="eyebrow">Today</h2>
+        <p className="ink2">No daily plan recorded yet. The hawks-daily job writes one at 9 AM and 3 PM Pacific once the Fantrax cookie and the Browserless token are on Trigger.dev (docs/SETUP.md §8).</p>
       </section>
     );
   }
   const p = hawks.plan;
   const gain = p.expected - p.currentExpected;
   return (
-    <section>
-      <h2><a href="/hawks" style={{ color: "inherit" }}>Hawks</a> · {p.date}</h2>
+    <section className="card stack-sm" aria-labelledby="hawks-today">
+      <h2 id="hawks-today" className="eyebrow">Today · {p.date}</h2>
       <p>
-        {p.games} NBA games · best lineup {p.expected.toFixed(1)} vs current {p.currentExpected.toFixed(1)} ({gain >= 0 ? "+" : ""}
-        {gain.toFixed(1)}) · {p.model}
-        {hawks.action ? ` · ledger: ${hawks.action.status}` : p.moves.length ? "" : " · no moves needed"}
+        {p.games} NBA games · best lineup <b className="num">{p.expected.toFixed(1)}</b> vs current {p.currentExpected.toFixed(1)} (<span className={gain > 0 ? "good" : ""}>{gain >= 0 ? "+" : ""}{gain.toFixed(1)}</span>) · {p.model}
+        {hawks.action ? ` · today's lineup: ${statusLabel(hawks.action.status)}` : p.moves.length ? "" : " · no moves needed"}
       </p>
-      {p.moves.length > 0 && <p>Moves: {p.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join("; ")}</p>}
-      {p.matchup && <p>Matchup vs {p.matchup.opponentName ?? p.matchup.opponentTeamId} ({p.matchup.window === "fantrax" ? `period ${p.matchup.period}: ` : ""}{p.matchup.dates.join(" + ")}{p.matchup.daysPlayed ? `, ${p.matchup.daysPlayed} day${p.matchup.daysPlayed === 1 ? "" : "s"} already played` : ""}{p.matchup.window === "assumed" ? ", today + tomorrow assumed" : ""}): <b>P(win) {(100 * p.matchup.pWin).toFixed(0)}%</b> · {p.matchup.expected.toFixed(0)} vs {p.matchup.theirExpected.toFixed(0)} expected · my p10-p90 {p.matchup.p10.toFixed(0)}-{p.matchup.p90.toFixed(0)}</p>}
-      <table>
-        <tbody>
-          {p.starters.map((s) => (
-            <tr key={`${s.slot}-${s.name}`}>
-              <td>{s.slot}</td>
-              <td>{s.name}</td>
-              <td style={{ textAlign: "right" }}>{s.expected.toFixed(1)}</td>
-              <td style={{ opacity: 0.7 }}>{s.note}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {p.bench.length > 0 && <p style={{ opacity: 0.8 }}>Bench: {p.bench.map((b) => `${b.name} ${b.expected.toFixed(1)}`).join(", ")}</p>}
+      {p.moves.length > 0 && <p><b>Moves:</b> {p.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join("; ")}</p>}
+      {p.matchup ? <p>{matchupLine(p.matchup)} · <b className="good">P(win) {(100 * p.matchup.pWin).toFixed(0)}%</b></p> : p.matchupNote ? <p className="muted">Matchup odds: {p.matchupNote}</p> : null}
+      <div className="scroll">
+        <table>
+          <thead><tr><th scope="col">Slot</th><th scope="col">Player</th><th scope="col" className="r">Proj</th><th scope="col">Why</th></tr></thead>
+          <tbody>
+            {p.starters.map((s) => (
+              <tr key={`${s.slot}-${s.name}`}><td>{s.slot}</td><td>{s.name}</td><td className="r">{s.expected.toFixed(1)}</td><td className="muted wrap-text">{s.note}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {p.bench.length > 0 && <p className="muted">Bench: {p.bench.map((b) => `${b.name} ${b.expected.toFixed(1)}`).join(", ")}</p>}
       {p.emptyValueSlots.length > 0 && <p>Slots with nobody worth starting: {p.emptyValueSlots.join(", ")}</p>}
-      {p.unmatched.length > 0 && <p>No ESPN data: {p.unmatched.join(", ")}</p>}
-      {lockCheckLine(p.lockCheck) && <p style={{ opacity: 0.8 }}>{lockCheckLine(p.lockCheck)}</p>}
-      <p style={{ opacity: 0.7 }}>
-        Injuries as of {p.sourcesAsOf.injuries ?? "?"} · planned {hawks.fetchedAt.toISOString().slice(0, 16).replace("T", " ")} UTC
-      </p>
+      {p.unmatched.length > 0 && <p className="muted">No ESPN data: {p.unmatched.join(", ")}</p>}
+      {lockCheckLine(p.lockCheck) && <p className="muted">{lockCheckLine(p.lockCheck)}</p>}
+      <p className="notes">Injuries as of {p.sourcesAsOf.injuries ?? "?"} · planned {hawks.fetchedAt.toISOString().slice(0, 16).replace("T", " ")} UTC</p>
     </section>
   );
 }

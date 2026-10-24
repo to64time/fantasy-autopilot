@@ -4,6 +4,35 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3g, continued — Friday Oct 23, 2026 (8:30 AM-6 PM PT) — the Hawks run in the cloud
+Same chat, still linked to Kyle's PC.
+- **Trigger.dev Production now has the Hawks' cloud secrets** (SETUP §8, done for Kyle on his PC; he pasted only the
+  values): `BROWSERLESS_TOKEN` (8:34 AM, his new free Browserless account, no card) and `FANTRAX_COOKIE` (8:45 AM,
+  copied from Chrome DevTools → Network on fantrax.com; Fantrax's service worker `fx-sw.js` showed only "Provisional
+  headers" until Application → Service workers → **Bypass for network** was ticked), both Secret. `FANTRAX_USER_AGENT`
+  (8:35 AM, Kyle) was checked on his screen: it matches his Chrome 155 user agent exactly.
+- **First full Hawks day, end to end:** the 9:00 AM `hawks-daily` read Fantrax through Browserless and alerted; Kyle
+  tapped Approve at 9:02; `hawks-execute` saved it and **confirmed it from the re-read at 9:10** (`4607acfb…`: Poole
+  G→FLX, Bogdanovic F→BN, Achiuwa C→F, Jackson FLX→C, …). So the alert's Approve already makes the change; the wait is
+  the executor's next quarter-hour pass.
+- The 3:00 PM plan (`7485b7a6…`: Poole G→FLX, Bogdanovic FLX→BN, Thybulle BN→G, 83.6 vs 78.5) re-proposed part of the
+  morning's change because **Kyle changed some of the lineup himself in between** (not a bug). Still
+  `awaiting_approval` at 5:56 PM; it expires at 6:30 PM PT (Poole @UTA tip-off).
+- The merge order below was not run: this session's permission check refused merging PRs and dispatching workflows on
+  Kyle's "do all merges" ("merge without review", "production deploy"). They wait for Kyle, or for a session where he
+  allows them.
+- **Next (supersedes 3g's list):**
+  1. Merges, in order: #32; Actions → Set up database **on `claude/league-registry`**; merge #31; retarget #33 to main
+     and merge; Deploy jobs. Then on the PC: Ctrl+C the loop, `git pull`, start it again.
+  2. Sunday Oct 25: the Week 7 T-90 NFL plan proposes a fresh lineup (the NE@CHI one failed on the Higbee drop). Yahoo
+     moves need the PC on with the loop running (`YAHOO_CLOUD` is off).
+  3. Tue Oct 27 after about 6:25 AM PT: the `2026-w07` grade and week-review snapshots, then the three Week 7
+     decisions as multiple choice.
+  4. Options to offer Kyle: run the executor right after an Approve tap instead of at the next pass (he asked "if I
+     push approve it changes it for me" at 5:55 PM, then asked for a summary instead); the Yahoo cloud browser (SETUP
+     §9) now that Browserless exists, watching the free plan's 1k units a month; BUILD-QUEUE item 4 (act from the
+     site), asking first which automation levels the site may set.
+
 ## Session 3g — Thursday Oct 22, 2026 (4:30 PM-) — the PC loop running; BUILD-QUEUE item 3 (dashboard foundation)
 A cloud chat linked to Kyle's PC. Kyle: "start the executor loop", then "keep building".
 - **The PC executor loop is running** (Kyle's PC, `run --loop 300 --reimport-hours 6`, started 8:32 PM PT). Getting
@@ -37,6 +66,41 @@ A cloud chat linked to Kyle's PC. Kyle: "start the executor loop", then "keep bu
     jobs simply keep using leagues.json until the seed runs. **The PC must not pull this before Set up database has
     run**: the Yahoo executor's lease write names `last_pass_at`, so on a database without 0005 every pass would fail
     (the cloud browser too, but YAHOO_CLOUD is off). Nothing on the PC needs this PR; pull it whenever, after the seed.
+- **Item 3, PR B (`claude/dashboard-foundation`, stacked on PR #31): the new site.** Kyle picked "to-do on top,
+  leagues below" for the phone's first screen.
+  - Look: `app/globals.css` from the Oct 16 mockup (Archivo + Source Sans 3 from Google Fonts, paper ground, ink, green
+    go, rust needs-you), light and dark, 44 px targets, wide tables scroll in a box, the Activity ledger stacks into
+    blocks under 640 px.
+  - Home: `lib/todo.ts` `buildTodo` (needs you: open exceptions, `awaiting_approval` not expired, `alerted`; also
+    happening: `submitted`, `failed` in the last 48 h with the ledger note made readable: the validators' JSON list →
+    their messages), then `components/LeagueCards.tsx` (NFL: the week's opponent from the registry schedule, projected
+    totals, P(win), playoff / title odds; Hawks: the latest `hawks-plan`, or what it needs).
+  - `/l/<league>/` with tabs This week / Lineup / Matchup / Trades / Scorecard / Activity / Settings, NFL and NBA
+    variants; every query filtered by league (`lib/data.ts`). Team names come from the registry everywhere ("Team 7"
+    is gone). Old `/team`, `/hawks`, `/matchup`, `/trades` (query kept), `/scorecard` redirect.
+  - The strip (`lib/freshness.ts`): rosters read / plan per league; for Yahoo the executor from `last_pass_at`
+    (≤ 12 min online, ≤ 6 h late, else not seen; "Last executor: your PC" until the PC runs the updated code).
+  - Settings: name, team names, waiver alert (day + time, or none) saved through `updateRegistry` as `kyle:site`;
+    mode, ladder, preferences shown read-only (item 4 makes them editable).
+  - Login keeps `next` after a wrong password.
+  - Checked: `next build` and a local Postgres 16 seeded by `pnpm db:seed` plus tonight's real Week 7 plan, the
+    failed lineup and made-up Hawks rows; every page at 390 px and 1280 px (no sideways scroll), dark mode, and the
+    sign-in → Settings save → Home flow with Playwright. Tests: `apps/web/test/dashboard.test.ts` (+11); `pnpm check` 716 passed, 5 skipped.
+- **Next.js 16.4.0 has two critical advisories** (`pnpm audit`: GHSA-2464-fhr4-w9xw, GHSA-673q-mjm6-r5xr, RCE,
+  patched in 16.4.1). The site uses neither feature (no image optimization, no `use cache`), but the bump is in its own
+  PR (#32, 16.4.2) so it can merge first. `next build` / `next dev` in an agent session also stop once with a notice asking
+  the agent to run an upgrade command and to ask the user; retrying continues. Nothing was run from that notice; a
+  generated `apps/web/AGENTS.md` was deleted (it is not ours).
+- **PRs: #31 (registry), #33 (site, base `claude/league-registry`), #32 (Next.js 16.4.2, independent).** None merged.
+- **Next:**
+  1. Kyle's call on the order. Suggested: #32; then Actions → Set up database **on the `claude/league-registry`
+     branch** (0005 is additive, so main's code is unaffected), then merge #31, retarget #33 to main and merge it, then
+     Deploy jobs. Merging #31 before the seed errors the site's Home / Trades / System until the seed runs.
+  2. On the PC, after the seed: Ctrl+C the loop, `git pull`, start it again (the strip then shows "online").
+  3. Tue Oct 27 after about 6:25 AM PT: read the `2026-w07` grade and week-review snapshots, then the three Week 7
+     decisions as multiple choice (later-week rank switch-on; any type to `auto`; retire ATMFL's scans).
+  4. Saturday: Browserless account → `BROWSERLESS_TOKEN`, `FANTRAX_COOKIE` (SETUP §8).
+  5. BUILD-QUEUE item 4 (act from the site): ask first which automation levels the site may set.
 
 ## Session 3f — Thursday Oct 22, 2026 (2:45-4 PM PT) — PRs merged, why the Hawks alerts never came, item 2 built
 Branch `claude/magical-fermat-72zakg`, cloud only. Kyle: merge #25/#26 then build item 1; then "no lock out", item 2;

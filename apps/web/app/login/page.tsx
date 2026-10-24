@@ -6,7 +6,8 @@ import { safeNext } from "@/lib/session";
 async function signIn(formData: FormData) {
   "use server";
   const value = sessionValueFor(String(formData.get("secret") ?? ""));
-  if (!value) redirect("/login?error=1");
+  // A wrong password keeps where you were going.
+  if (!value) redirect(`/login?error=1&next=${encodeURIComponent(safeNext(String(formData.get("next") ?? "")))}`);
   (await cookies()).set(SESSION_COOKIE, value, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 90 });
   redirect(safeNext(String(formData.get("next") ?? "")));
 }
@@ -14,12 +15,14 @@ async function signIn(formData: FormData) {
 export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const sp = await searchParams;
   return (
-    <form action={signIn} style={{ display: "grid", gap: 12, maxWidth: 360 }}>
-      <h1>Sign in</h1>
-      {sp.error && <p style={{ color: "#f66" }}>That secret did not match.</p>}
-      <input type="hidden" name="next" value={sp.next ?? "/"} />
-      <input name="secret" type="password" placeholder="Site secret" autoFocus style={{ padding: 10, fontSize: 16 }} />
-      <button type="submit" style={{ padding: 10, fontSize: 16 }}>Enter</button>
-    </form>
+    <main className="wrap">
+      <form action={signIn} className="card stack-sm" style={{ maxWidth: 400, margin: "24px auto" }}>
+        <h1 className="disp" style={{ fontSize: 28 }}>Sign in</h1>
+        {sp.error && <p className="flash bad" role="alert">That password did not match.</p>}
+        <input type="hidden" name="next" value={sp.next ?? "/"} />
+        <label className="field">Site password<input name="secret" type="password" autoComplete="current-password" autoFocus required /></label>
+        <button type="submit" className="btn go">Sign in</button>
+      </form>
+    </main>
   );
 }

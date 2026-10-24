@@ -17,14 +17,15 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
-**Status (Oct 22, Session 3f):** item 1 dropped by Kyle; item 2's builds done (2a, the 2b review), its three decisions
-wait for Tuesday Oct 27; next is item 3.
+**Status (Oct 22, Session 3g):** item 1 dropped by Kyle; item 2's builds done (2a, the 2b review), its three decisions
+wait for Tuesday Oct 27; item 3 built (PR #31 the registry, then the site PR stacked on it); next is item 4 (ask
+first which automation levels the site may set).
 
 | # | Item | Size | Ask Kyle first |
 |---|---|---|---|
 | 1 | ~~Sign-in lockout~~ dropped (Kyle, Oct 22) | — | — |
 | 2 | NFL quick wins (before Tue Oct 27): built Oct 22 | small | the Week 7 decisions, on Tuesday |
-| 3 | Dashboard foundation | large (2-3 PRs) | which screen opens first |
+| 3 | Dashboard foundation: built Oct 22 | large (2 PRs) | answered: to-do on top, leagues below |
 | 4 | Act from the site | medium-large | automation levels allowed from the site |
 | 5 | Hawks cap sheet + CBA checker | medium | where salaries come from |
 | 6 | Hawks trades on the site | medium | how the other team's roster is read |
@@ -67,7 +68,7 @@ rebuilt by `pnpm crosswalk:build`, so a hand edit would be lost.
   NFL move (the Week 7 waiver plan's lineup, `proposed`), Week 6 had no plan, and Kyle's PC executor has not imported
   since Tue Oct 20 9 AM, so an approved NFL move only runs while his PC loop is on (YAHOO_CLOUD is off).
 
-## 3. Dashboard foundation (DASHBOARD.md step 2; large, 2-3 PRs)
+## 3. Dashboard foundation (DASHBOARD.md step 2; large, 2-3 PRs) — built Oct 22 (Session 3g)
 **Exists:** the site (`apps/web`: Home, Team, Hawks, Matchup, Trades, Exceptions, Scorecard, Activity, System); the
 `leagues` table (id, name, sport, platform, settings); `leagues/leagues.json` as the seed. Mockup (Kyle: "looks
 great"): https://claude.ai/artifact/BhjFxpu6oeE3UyccRs67dX.

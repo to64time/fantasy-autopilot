@@ -1,16 +1,19 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { browserSessions, executorLeases, pauses, snapshots } from "@fa/db";
+import { Strip } from "@/components/Strip";
+import { allLeagues } from "@/lib/data";
 import { db } from "@/lib/db";
 import { describeCloudCheck, describeLease } from "@/lib/executor-state";
+import { ago, when } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 export default async function System() {
   const d = db();
   const freshness = await d
-    .select({ source: snapshots.source, kind: snapshots.kind, latest: sql<string>`max(${snapshots.fetchedAt})` })
+    .select({ leagueId: snapshots.leagueId, source: snapshots.source, kind: snapshots.kind, latest: sql<string>`max(${snapshots.fetchedAt})` })
     .from(snapshots)
-    .groupBy(snapshots.source, snapshots.kind)
+    .groupBy(snapshots.leagueId, snapshots.source, snapshots.kind)
     .orderBy(desc(sql`max(${snapshots.fetchedAt})`));
   const active = await d.select().from(pauses).where(sql`${pauses.clearedAt} is null`);
   const now = new Date();
@@ -21,29 +24,45 @@ export default async function System() {
     .from(browserSessions)
     .where(eq(browserSessions.platform, "yahoo"));
   const check = cloud ? describeCloudCheck(cloud.lastCheck) : undefined;
-  const when = (t: Date | null | undefined) => (t ? `${t.toISOString().slice(0, 16).replace("T", " ")} UTC` : "never");
+  const names = new Map((await allLeagues()).map((l) => [l.id, l.name]));
+  const league = (id: string | null) => (id ? (names.get(id) ?? id) : "all leagues");
   return (
-    <div>
-      <h1>System</h1>
-      <h2>Pauses</h2>
-      {active.length === 0 ? <p>None.</p> : <ul>{active.map((p) => <li key={p.id}>{p.leagueId ?? "global"} {p.actionType ?? ""}: {p.reason}</li>)}</ul>}
-      <h2>Executors</h2>
-      {leases.length === 0 ? <p>No executor has worked on Yahoo yet.</p> : <ul>{leases.map((l) => <li key={l.leagueId}>{l.leagueId}: {describeLease(l, now)}</li>)}</ul>}
-      <h2>Cloud browser</h2>
-      {!cloud || !check ? (
-        <p>Not set up: no Yahoo session exported yet (SETUP §9).</p>
-      ) : (
-        <ul>
-          <li>Last check: {check.label} ({when(cloud.lastCheckedAt)})</li>
-          {check.todo ? <li>To do: {check.todo}</li> : null}
-          <li>Session exported from the PC {when(cloud.exportedAt)}; last saved by {cloud.savedBy} {when(cloud.savedAt)}</li>
-        </ul>
-      )}
-      <h2>Data freshness</h2>
-      <table style={{ borderCollapse: "collapse" }}>
-        <thead><tr><th align="left">Source</th><th align="left">Kind</th><th align="left">Latest</th></tr></thead>
-        <tbody>{freshness.map((f) => <tr key={`${f.source}|${f.kind}`} style={{ borderTop: "1px solid #2a2d35" }}><td>{f.source}</td><td>{f.kind}</td><td>{String(f.latest).slice(0, 16)}</td></tr>)}</tbody>
-      </table>
-    </div>
+    <main className="wrap stack">
+      <div className="stack-sm">
+        <h1 className="disp" style={{ fontSize: 34 }}>System</h1>
+        <Strip />
+      </div>
+      <section className="card stack-sm" aria-labelledby="pauses">
+        <h2 id="pauses" className="eyebrow">Pauses</h2>
+        {active.length === 0 ? <p className="empty">None.</p> : <ul className="plain">{active.map((p) => <li key={p.id}>{league(p.leagueId)} {p.actionType ?? ""}: {p.reason}</li>)}</ul>}
+      </section>
+      <section className="card stack-sm" aria-labelledby="executors">
+        <h2 id="executors" className="eyebrow">Executors</h2>
+        {leases.length === 0 ? <p className="empty">No executor has worked on Yahoo yet.</p> : (
+          <ul className="plain">{leases.map((l) => <li key={l.leagueId}><b>{league(l.leagueId)}</b>: {describeLease(l, now)}{l.lastPassAt ? ` · last pass ${when(l.lastPassAt, now)} (${ago(l.lastPassAt, now)})` : ""} · last holder {l.holder}</li>)}</ul>
+        )}
+      </section>
+      <section className="card stack-sm" aria-labelledby="cloud">
+        <h2 id="cloud" className="eyebrow">Cloud browser</h2>
+        {!cloud || !check ? (
+          <p className="empty">Not set up: no Yahoo session exported yet (SETUP §9).</p>
+        ) : (
+          <ul className="plain">
+            <li>Last check: {check.label} ({when(cloud.lastCheckedAt, now)})</li>
+            {check.todo ? <li>To do: {check.todo}</li> : null}
+            <li>Session exported from the PC {when(cloud.exportedAt, now)}; last saved by {cloud.savedBy} {when(cloud.savedAt, now)}</li>
+          </ul>
+        )}
+      </section>
+      <section className="card tight" aria-labelledby="fresh">
+        <h2 id="fresh" className="eyebrow" style={{ margin: "0 8px 8px" }}>Data freshness</h2>
+        <div className="scroll">
+          <table style={{ fontSize: 14 }}>
+            <thead><tr><th scope="col">League</th><th scope="col">Source</th><th scope="col">Kind</th><th scope="col">Latest</th><th scope="col" className="r">Age</th></tr></thead>
+            <tbody>{freshness.map((f) => <tr key={`${f.leagueId}|${f.source}|${f.kind}`}><td>{f.leagueId ? league(f.leagueId) : "shared"}</td><td>{f.source}</td><td>{f.kind}</td><td>{when(new Date(f.latest), now)}</td><td className="r">{ago(new Date(f.latest), now)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </section>
+    </main>
   );
 }

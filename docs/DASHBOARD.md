@@ -52,7 +52,7 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
    - the Hawks card.
 
    Built on real Week 6 numbers. Kyle marks what to change.
-2. **Foundation:**
+2. **Foundation (built Oct 22 2026, PRs #31 and the dashboard PR):**
    - a league registry in the database, from `leagues.json` → db (mode, my team, team names, schedule, waivers),
      editable on the site;
    - per-league routes `/l/<league>/...`, with every query filtered by league;
@@ -100,7 +100,7 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
    a cap sheet need their own screens.
 
 ## Open questions (to settle on the mockup)
-- Which screen opens first on the phone: all leagues, or the to-do list across leagues?
+- ~~Which screen opens first on the phone~~ — **the to-do across leagues on top, the leagues below** (Kyle, Oct 22).
 - How many trade ideas to show by default, and which filters matter?
 - Which channels scan results go to: ntfy push, Slack, email digest, site only?
 - Which ATMFL War Room panels to keep: the projection breakdown per player, the schedule strip, the league table with
