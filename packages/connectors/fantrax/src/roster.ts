@@ -43,6 +43,43 @@ export interface FantraxPlayer {
    * comes back as an error and nothing is executed.
    */
   locked: boolean;
+  /**
+   * Fantrax's injury / availability tag on the player, as of this read (`scorer.icons`): `OUT` for "Out", "Out
+   * Indefinitely", "Inactive", "Suspended"; `GTD` for "Game-time decision", "Day-to-Day", "Questionable", "Doubtful".
+   * Absent when Fantrax shows none. Read every run, so it is fresher than ESPN's daily injury file.
+   */
+  tag?: FantraxTag;
+}
+
+export interface FantraxTag {
+  status: "OUT" | "GTD";
+  /** Fantrax's own words, e.g. "Hamstring - Game-time decision - Expected return Oct 24", "Inactive". */
+  label: string;
+}
+
+/**
+ * The icon types seen on Kyle's roster reads (Oct 22-24 2026): 1 "Hamstring - Game-time decision - Expected return
+ * Oct 24", 30 "Back - Out Indefinitely - Expected return Oct 26", 7 "Inactive". The others there were news (8, 9, 14:
+ * "Oct 22, 10:18 AM: ..."), 3 "Free Agent" and 35 "On this team's trade block". An icon of another type counts only
+ * when its tooltip names a status in Fantrax's "<injury> - <status>" form.
+ */
+const TAG_ICON_TYPES: Record<string, FantraxTag["status"]> = { "1": "GTD", "7": "OUT", "30": "OUT" };
+
+export function fantraxTag(icons: unknown): FantraxTag | undefined {
+  if (!Array.isArray(icons)) return undefined;
+  let tag: FantraxTag | undefined;
+  for (const icon of icons as Raw[]) {
+    const typeId = str(icon, "typeId");
+    const label = str(icon, "tooltip").trim();
+    let status = TAG_ICON_TYPES[typeId];
+    if (!status) {
+      const word = label.match(/^[^:]*?-\s*(Out|Game-time decision|Day-to-Day|Questionable|Doubtful|Suspended)\b/i)?.[1]?.toLowerCase();
+      status = word === "out" || word === "suspended" ? "OUT" : word ? "GTD" : undefined;
+    }
+    // Two tags at once: the stricter one (OUT) wins.
+    if (status && (!tag || (status === "OUT" && tag.status !== "OUT"))) tag = { status, label: label || (status === "OUT" ? "Out" : "Game-time decision") };
+  }
+  return tag;
 }
 
 export interface FantraxRoster {
@@ -130,6 +167,7 @@ export function parseRosterInfo(data: unknown): FantraxRoster {
       eventId: str(oppCell, "eventId") || undefined,
       minorsEligible: scorer.minorsEligible === true,
       locked: !Array.isArray(row.actions) || (row.actions as unknown[]).length === 0,
+      tag: fantraxTag(scorer.icons),
     });
   }
   const totals = (Array.isArray(misc.statusTotals) ? (misc.statusTotals as Raw[]) : (table.statusTotals as Raw[] | undefined) ?? []).map((t) => ({

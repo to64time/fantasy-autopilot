@@ -115,7 +115,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `fetchMatchupPeriods` / `matchupPeriodFor` (the 92 head-to-head periods from `getStandings`, two-day and one-day,
   year counted from the season's first calendar year; the matchup odds' window), `fetchRosterInfo` /
   `fetchTeamRosterInfo` (the roster with the raw response) and `trimRosterInfo` (the archived shape: every raw row, no
-  team list / period lists / draft picks). The worker archives every read as a `fantrax-roster` snapshot and each plan
+  team list / period lists / draft picks); each player's injury tag (`fantraxTag`: icon types 1 GTD, 30 Out
+  Indefinitely, 7 Inactive, or a tooltip naming a status). The worker archives every read as a `fantrax-roster` snapshot and each plan
   carries a `lockCheck` of Fantrax's row flag against the schedule (`hawksLockCheck`). Verified on Kyle's real capture
   and his own recorded change of Oct 21 2026
   (`fixtures/hawks/fantrax/`).
@@ -135,7 +136,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `packages/planner/src/nba` — `dailyExpectation` (with the fit `fixtures/models/nba-v1.json`: **NBA daily projection
   v1.3**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games; × 0.95 for the first game back from a 5+ game absence,
   round 2) × EW points per minute (half-life 15, shrunk toward last season) × home/away, back-to-back and opponent factors, P(plays) = the injury factor when ESPN lists him, else the
-  appearance rate over his team's last 3 games, lifted to 0.55 / 0.72 for a player one / two games into a return from
+  appearance rate over his team's last 3 games (the injury report per player is `newestInjury` in
+  `apps/worker/src/lib/hawks.ts`, Kyle Oct 24: ESPN's live list, read through Browserless at each run, `nba-injuries-live`
+  snapshots, the daily file when it fails, against Fantrax's tag; a report beats silence, the newer wins when they
+  disagree, ESPN's update time against the first archived read showing the tag), lifted to 0.55 / 0.72 for a player one / two games into a return from
   a 5+ game absence (`tonightPlayRate`, round 3 D); without a fit the v0 availability baseline: game × injury factor ×
   mean of the last 15 games; depth-rank prior without history), `nbaDayContexts` / `nbaAppearances` (the day's context
   from the schedule and box scores) and `planDailyLineup` (exact slot search, locks and IR respected).
@@ -291,7 +295,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   and waiver runs, the Hawks' 9:00 / 15:00 plans: `lib/bookings.ts`; the Hawks' pre-tip run is booked by `hawks-daily`
   itself, `hawksPreTipBooking`), never a cron of its own. **Browserless free plan: 1,000 units a month** (a unit = up
   to 30 s of one connection; 2-minute sessions): a Hawks plan run is about 1 unit, a lineup save about 1, so three runs
-  a day with their saves come to about 180 a month; the rest is the room for Yahoo in the cloud.
+  a day with their saves come to about 180 a month, and ESPN's live injury list read at each run about 90 more (≈270);
+  the rest is the room for Yahoo in the cloud.
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration. Every table has
   row-level security on with no policies (migration 0004; Supabase's anon key reaches nothing, the app connects as the

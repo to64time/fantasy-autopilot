@@ -59,6 +59,25 @@ when i push approve it makes all the changes for me" (with a screenshot of the 3
      connection; a plan run ≈ 1 unit, a save ≈ 1; 9:00 + 15:00 with saves ≈ 120 a month, with this run ≈ 180).
      `hawks-daily` books it itself from its plan's tip-offs (`hawksPreTipBooking`, key `hawks|plan|<instant>` so the
      9:00 and 15:00 runs book one run; none within 15 minutes of 9:00 / 15:00). Tests: worker +2.
+     **Live:** PR #37 merged, Deploy jobs run 14 on `11b8b11`.
+  1d. **Late injury news (Kyle, Sat Oct 24, after "so now the best lineup is always going to happen"):** the injury
+     list was ESPN's once-a-day sportsdataverse file (refreshed late morning PT), so the 3 PM and pre-tip runs saw
+     the morning's news only (said plainly to Kyle: the pre-tip run had been oversold). He asked "can we check ESPN
+     each time we do the run?", then chose **both, newest wins** (multiple choice):
+     - Fantrax's tag on each roster row (`fantraxTag` in `@fa/connector-fantrax`: icon types 1 GTD, 30 Out
+       Indefinitely, 7 Inactive, seen on his reads Oct 22-24; another type only when its tooltip names a status).
+     - ESPN's live list (`site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries`; Disney terms grey, the same
+       acceptance as the Oct 20 projections) read in a fresh Browserless context after the Fantrax session closes
+       (`fetchJsonInBrowser`, `loadEspnLiveInjuries`; about 1 unit a run). **Its shape is unverified** (ESPN is
+       blocked from the cloud sandbox): `parseEspnLiveInjuries` expects `{ injuries: [ { injuries: [ { date, status,
+       athlete { id | links /id/<n>/ }, details { fantasyStatus } } ] } ] }` and returns nothing otherwise, so the run
+       keeps the daily file. Every answer is archived as an `nba-injuries-live` snapshot (rows + a sample, or the raw
+       answer when unrecognized): **check the first one** (Sat 3 PM run) and fix the parser if it says
+       "unrecognized answer".
+     - `newestInjury`: a report beats silence; when they disagree the newer wins (ESPN's `date` against the first
+       archived read showing the same Fantrax tag, `fantraxTagSince`); no time on either side: OUT. Plan notes say
+       which source decided; the text's last line says whether the live list was read.
+     Tests: fantrax +3, ingest +2, worker +6.
   2. Kyle's PC: Ctrl+C the loop, `git pull`, start `run --loop 300 --reimport-hours 6` again (brings 3g's
      `last_pass_at` and the 15 s wake). Needs his computer attached.
   3. Sun Oct 25: the Week 7 T-90 lineup through the PC; once it reads `confirmed`, move NFL pickups behind Approve

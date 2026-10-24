@@ -1,0 +1,90 @@
+/** Late injury news for the Hawks (Kyle, Oct 24 2026: ESPN live + Fantrax tags, newest wins). */
+import { describe, expect, it } from "vitest";
+import type { NbaLiveInjury } from "@fa/ingest";
+import { loadEspnLiveInjuries, newestInjury, tagSinceFromReads, tagsInArchivedRead } from "../src/lib/hawks";
+import type { JsonBrowser } from "../src/lib/browserless";
+
+const espn = (fantasyStatus: NbaLiveInjury["fantasyStatus"], updatedAt?: string): NbaLiveInjury => ({ asOf: "2026-10-24", athleteId: "1", name: "P", position: "G", status: "x", fantasyStatus, injury: "Knee", updatedAt: updatedAt ? new Date(updatedAt) : undefined });
+const out = { status: "OUT" as const, label: "Hamstring - Out - Expected return Oct 30" };
+const gtd = { status: "GTD" as const, label: "Hamstring - Game-time decision" };
+const t = (iso: string) => new Date(iso);
+
+describe("newestInjury", () => {
+  it("one report beats silence; agreeing reports keep ESPN's row", () => {
+    expect(newestInjury(undefined, undefined, undefined)).toEqual({});
+    expect(newestInjury(espn("GTD"), undefined, undefined)).toMatchObject({ source: "ESPN", injury: { fantasyStatus: "GTD" } });
+    expect(newestInjury(undefined, out, t("2026-10-24T20:00:00Z"))).toMatchObject({ source: "Fantrax", injury: { fantasyStatus: "OUT", injury: "Hamstring" } });
+    expect(newestInjury(espn("OFS"), out, undefined)).toMatchObject({ source: "ESPN", injury: { fantasyStatus: "OFS" } });
+  });
+  it("disagreeing reports: the newer one; a side with a time beats one without; neither: OUT", () => {
+    expect(newestInjury(espn("GTD", "2026-10-24T21:00:00Z"), out, t("2026-10-24T22:00:00Z"))).toMatchObject({ source: "Fantrax", overrode: true, injury: { fantasyStatus: "OUT" } });
+    expect(newestInjury(espn("OUT", "2026-10-24T22:30:00Z"), gtd, t("2026-10-24T22:00:00Z"))).toMatchObject({ source: "ESPN", overrode: true, injury: { fantasyStatus: "OUT" } });
+    // The daily file has no time; the tag's first sighting is one.
+    expect(newestInjury(espn("OUT"), gtd, t("2026-10-24T22:00:00Z"))).toMatchObject({ source: "Fantrax", injury: { fantasyStatus: "GTD" } });
+    expect(newestInjury(espn("GTD", "2026-10-24T22:00:00Z"), out, undefined)).toMatchObject({ source: "ESPN" });
+    expect(newestInjury(espn("GTD"), out, undefined)).toMatchObject({ source: "Fantrax", injury: { fantasyStatus: "OUT" } });
+    expect(newestInjury(espn("OUT"), gtd, undefined)).toMatchObject({ source: "ESPN", injury: { fantasyStatus: "OUT" } });
+  });
+});
+
+describe("since when Fantrax shows a tag", () => {
+  const read = (at: string, tags: Record<string, "OUT" | "GTD" | undefined>) => ({ at: t(at), tags: new Map(Object.entries(tags)) });
+  it("the earliest read of the unbroken run with the same tag; a new or changed tag dates from its first read", () => {
+    const since = tagSinceFromReads([
+      read("2026-10-24T22:00:00Z", { a: "OUT", b: "GTD", c: "OUT", d: undefined }),
+      read("2026-10-24T16:00:00Z", { a: "OUT", b: "OUT", d: "GTD" }),
+      read("2026-10-23T22:00:00Z", { a: "OUT", b: "OUT" }),
+      read("2026-10-23T16:00:00Z", { b: "OUT" }),
+    ]);
+    expect(since.get("a")).toEqual(t("2026-10-23T22:00:00Z"));
+    expect(since.get("b")).toEqual(t("2026-10-24T22:00:00Z"));
+    expect(since.get("c")).toEqual(t("2026-10-24T22:00:00Z"));
+    expect(since.has("d")).toBe(false);
+    expect(tagSinceFromReads([]).size).toBe(0);
+  });
+  it("reads the tags from an archived fantrax-roster payload", () => {
+    const payload = { read: "plan", teamId: "x", response: { tables: [{ rows: [{ scorer: { scorerId: "a", icons: [{ typeId: "30", tooltip: "Back - Out Indefinitely" }] } }, { scorer: { scorerId: "b", icons: [{ typeId: "9", tooltip: "Oct 22, 1:00 PM: news" }] } }, { cells: [] }] }] } };
+    expect([...tagsInArchivedRead(payload)]).toEqual([["a", "OUT"], ["b", undefined]]);
+  });
+});
+
+describe("loadEspnLiveInjuries", () => {
+  const browser = (answer: { status: number; body: string } | Error): { connect: () => Promise<JsonBrowser>; urls: string[]; closed: () => boolean } => {
+    const urls: string[] = [];
+    let closed = false;
+    const b: JsonBrowser = {
+      newContext: async () => ({
+        newPage: async () => ({
+          goto: async (url: string) => {
+            urls.push(url);
+            if (answer instanceof Error) throw answer;
+            return { status: () => answer.status, text: async () => answer.body };
+          },
+        }),
+      }),
+      close: async () => void (closed = true),
+    };
+    return { connect: async () => b, urls, closed: () => closed };
+  };
+  const now = t("2026-10-24T22:00:00Z");
+  it("reads ESPN's list in the browser and keeps a trimmed record", async () => {
+    const doc = { injuries: [{ id: "1", injuries: [{ date: "2026-10-24T21:12Z", status: "Out", athlete: { id: "9", displayName: "P" }, details: { fantasyStatus: { abbreviation: "OUT" } } }] }] };
+    const b = browser({ status: 200, body: JSON.stringify(doc) });
+    const r = await loadEspnLiveInjuries({ connect: b.connect, now });
+    expect(b.urls).toEqual(["https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries"]);
+    expect(b.closed()).toBe(true);
+    expect(r.error).toBeUndefined();
+    expect(r.live?.byAthlete.get("9")?.fantasyStatus).toBe("OUT");
+    expect(r.record).toMatchObject({ players: 1, fetchedAt: now.toISOString() });
+  });
+  it("an HTTP error, a failed browser or an unrecognized answer: no live list, the reason on record, never a throw", async () => {
+    const http = await loadEspnLiveInjuries({ connect: browser({ status: 403, body: "denied" }).connect, now });
+    expect(http.live).toBeUndefined();
+    expect(http.error).toMatch(/HTTP 403/);
+    const down = await loadEspnLiveInjuries({ connect: async () => { throw new Error("browserless down"); }, now });
+    expect(down.error).toMatch(/browserless down/);
+    const odd = await loadEspnLiveInjuries({ connect: browser({ status: 200, body: JSON.stringify({ items: [] }) }).connect, now });
+    expect(odd.error).toMatch(/expected shape/);
+    expect(odd.record).toMatchObject({ error: "unrecognized answer", raw: '{"items":[]}' });
+  });
+});

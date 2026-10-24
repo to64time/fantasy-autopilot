@@ -64,3 +64,54 @@ export function latestNbaInjuries(rows: readonly NbaInjuryRow[]): { asOf: string
   if (asOf) for (const r of rows) if (r.asOf === asOf) byAthlete.set(r.athleteId, r);
   return { asOf, byAthlete };
 }
+
+/** One player on ESPN's live injury list, with the time ESPN last updated his entry. */
+export interface NbaLiveInjury extends NbaInjuryRow {
+  updatedAt?: Date;
+}
+
+const LIVE_STATUS: Record<string, NbaInjuryStatus> = { out: "OUT", "day-to-day": "GTD", "out for season": "OFS", suspension: "OUT", suspended: "OUT" };
+
+/**
+ * ESPN's live league-wide list (`site.api.espn.com/.../basketball/nba/injuries`), the same data the daily
+ * sportsdataverse file snapshots, but current: `{ injuries: [ { injuries: [ { date, status, athlete, details:
+ * { fantasyStatus, type, side, returnDate }, shortComment } ] } ] }` per team. The athlete id is `athlete.id` or the
+ * `/id/<n>/` in the athlete's links. Undefined when the answer is not in that shape or yields no player at all (an
+ * empty NBA injury list in season is not believable): the caller keeps the daily file. Unverified until the first
+ * live read (Kyle, Oct 24 2026); every raw answer is archived (`nba-injuries-live` snapshots) so the shape can be checked.
+ */
+export function parseEspnLiveInjuries(json: unknown, fetchedAt: Date): NbaLiveInjury[] | undefined {
+  const teams = (json as { injuries?: unknown })?.injuries;
+  if (!Array.isArray(teams)) return undefined;
+  const out: NbaLiveInjury[] = [];
+  for (const team of teams as Array<Record<string, unknown>>) {
+    const entries = team?.injuries;
+    if (!Array.isArray(entries)) continue;
+    const teamId = Number(team.id);
+    for (const e of entries as Array<Record<string, any>>) {
+      const athlete = (e?.athlete ?? {}) as Record<string, any>;
+      const links = Array.isArray(athlete.links) ? (athlete.links as Array<{ href?: string }>) : [];
+      const athleteId = (athlete.id !== undefined ? String(athlete.id) : undefined) ?? links.map((l) => l?.href?.match(/\/id\/(\d+)/)?.[1]).find(Boolean);
+      if (!athleteId) continue;
+      const details = (e.details ?? {}) as Record<string, any>;
+      const fantasy = String(details.fantasyStatus?.abbreviation ?? details.fantasyStatus?.description ?? "").toUpperCase();
+      const status = String(e.status ?? "");
+      const updatedAt = typeof e.date === "string" && !Number.isNaN(Date.parse(e.date)) ? new Date(e.date) : undefined;
+      out.push({
+        asOf: day(typeof e.date === "string" ? e.date : undefined) ?? fetchedAt.toISOString().slice(0, 10),
+        athleteId,
+        name: String(athlete.displayName ?? ""),
+        team: Number.isFinite(teamId) ? ESPN_TEAM_IDS[teamId] : undefined,
+        position: String(athlete.position?.abbreviation ?? ""),
+        status,
+        fantasyStatus: FANTASY[fantasy] ?? LIVE_STATUS[status.toLowerCase()] ?? "unknown",
+        returnDate: day(details.returnDate),
+        injury: [details.side, details.type].filter((x) => typeof x === "string" && x).join(" ") || undefined,
+        comment: typeof e.shortComment === "string" ? e.shortComment : undefined,
+        updatedAt,
+      });
+    }
+  }
+  return out.length ? out : undefined;
+}
+
