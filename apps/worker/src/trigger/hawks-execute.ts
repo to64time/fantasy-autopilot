@@ -1,12 +1,14 @@
 /**
- * Runs the Hawks' approved lineups on Fantrax. Every 15 minutes, 9 AM - 7 PM Pacific: each `submitted` set_lineup row
+ * Runs the Hawks' approved lineups on Fantrax. `hawks-execute-now` the moment Kyle taps Approve (the alert's wake token,
+ * lib/wake.ts), and every 15 minutes, 9 AM - 7 PM Pacific, as the fallback; one run at a time across both (a shared
+ * concurrency limit), so two never post the same row. Each `submitted` set_lineup row
  * for the Hawks goes through `setLineup` (preview, execute, re-read) in a Browserless browser holding Kyle's cookie
  * (never directly from Trigger.dev: lib/browserless.ts); it ends `confirmed` with what the re-read showed, or `failed`
  * with the reason. A row whose day is over, or whose approval expired, is not run. A browser opens only for a row that
  * passed every check, so a run with nothing approved costs no Browserless time. Nothing is retried blindly: a failed row
- * stays failed and the next plan proposes afresh.
+ * stays failed and the next plan proposes afresh. Every move a run settles (confirmed or failed) is one push to Kyle.
  */
-import { logger, schedules } from "@trigger.dev/sdk";
+import { concurrencyLimit, logger, schedules, task } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
 import { executionPolicy } from "@fa/core";
 import { type Db, type LeagueSettings, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
@@ -15,11 +17,12 @@ import type { SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
 import { env } from "../lib/env";
 import { type FantraxSession, archiveFantraxRoster, fantraxSignInStop, hawksConfig, openFantrax } from "../lib/hawks";
-import { HAWKS_LEAGUE_ID } from "./hawks-daily";
+import { HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
 
 export interface HawksExecuteReport {
   considered: number;
-  results: Array<{ actionId: string; outcome: "confirmed" | "failed" | "skipped"; note: string }>;
+  /** `posted`: a failed row whose lineup was sent to Fantrax but not seen on the re-read. */
+  results: Array<{ actionId: string; outcome: "confirmed" | "failed" | "skipped"; note: string; posted?: boolean }>;
 }
 
 export async function executeHawksSubmitted(db: Db, deps: { client: () => FantraxClient; now?: Date }): Promise<HawksExecuteReport> {
@@ -105,24 +108,55 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     if (result.posted) {
       await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "unverified-write", message: `A lineup was posted to Fantrax but could not be confirmed: ${note}. Check the roster page before anything else runs.` });
     }
-    report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note });
+    report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note, posted: result.posted });
   }
   return report;
+}
+
+/** What Kyle hears after a run: one push per move it confirmed or failed (a skipped row stays approved and says nothing). */
+export function outcomePushes(report: HawksExecuteReport): Array<{ title: string; body: string }> {
+  return report.results.flatMap((r) => {
+    if (r.outcome === "confirmed") return [{ title: "Hawks: lineup saved", body: `Fantrax ${r.note.startsWith("already") ? "already had it" : "confirmed it on a re-read"}: ${r.note.replace(/^confirmed from the re-read: /, "")}.` }];
+    if (r.outcome === "failed" && r.posted) return [{ title: "Hawks: lineup not confirmed", body: `It was sent to Fantrax, but the re-read did not show it (${r.note}). Check the roster page; nothing else runs until the exception on the site is resolved.` }];
+    if (r.outcome === "failed") return [{ title: "Hawks: lineup not saved", body: `Nothing was changed on Fantrax: ${r.note}.` }];
+    return [];
+  });
+}
+
+/** One executor at a time for the Hawks, shared by the scheduled pass and the runs an Approve tap starts. */
+export const hawksExecutorLimit = concurrencyLimit({ name: "hawks-executor", total: 1 });
+
+async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
+  const { db, close } = openPostgres(env.databaseUrl());
+  let fx: FantraxSession | undefined;
+  try {
+    const report = await executeHawksSubmitted(db, { client: () => (fx ??= openFantrax({ allowWrites: true })).client });
+    if (report.considered) logger.info("hawks execute", { reason, ...report, browserlessConnections: fx?.connections() ?? 0 });
+    for (const p of outcomePushes(report)) {
+      try {
+        await notifyHawks({ ...p, mode: "info", priority: 3 });
+      } catch (e) {
+        logger.warn("hawks execute: push failed", { title: p.title, error: (e as Error).message });
+      }
+    }
+    return report;
+  } finally {
+    await fx?.close();
+    await close();
+  }
 }
 
 export const hawksExecute = schedules.task({
   id: "hawks-execute",
   cron: { pattern: "*/15 9-19 * * *", timezone: "America/Los_Angeles" },
-  run: async () => {
-    const { db, close } = openPostgres(env.databaseUrl());
-    let fx: FantraxSession | undefined;
-    try {
-      const report = await executeHawksSubmitted(db, { client: () => (fx ??= openFantrax({ allowWrites: true })).client });
-      if (report.considered) logger.info("hawks execute", { ...report, browserlessConnections: fx?.connections() ?? 0 });
-      return report;
-    } finally {
-      await fx?.close();
-      await close();
-    }
-  },
+  concurrency: hawksExecutorLimit,
+  run: async () => runHawksExecute("scheduled"),
+});
+
+/** Started by the approval endpoint with the move's wake token: the same pass, now. Never retried by the platform (rule 4). */
+export const hawksExecuteNow = task({
+  id: HAWKS_EXECUTE_NOW,
+  concurrency: hawksExecutorLimit,
+  retry: { maxAttempts: 1 },
+  run: async (payload: { actionIds?: string[] }) => runHawksExecute(`approved ${(payload?.actionIds ?? []).join(", ")}`.trim()),
 });

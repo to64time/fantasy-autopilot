@@ -8,7 +8,9 @@
  *   pnpm --filter @fa/pc-executor start read --week 7    import all 12 rosters as a roster-import snapshot
  *   ... read --week 7 --market-psv market_w7.psv       also store Yahoo's ranks (ATMFL's scripts/yahoo_market.js psv) as a market snapshot
  *   pnpm --filter @fa/pc-executor start run              execute approved (submitted) moves once
- *   pnpm --filter @fa/pc-executor start run --loop 300   ...then every 5 minutes until stopped; in the loop the rosters are
+ *   pnpm --filter @fa/pc-executor start run --loop 300   ...then every 5 minutes until stopped, and at once when a move is
+ *                                                        approved (the ledger is checked every --wake-seconds, default 15;
+ *                                                        0 turns it off); in the loop the rosters are
  *                                                        re-imported when the latest import is older than --reimport-hours
  *                                                        (default 6) or from another week (item E: Yahoo's projection
  *                                                        scored beside ours needs a fresh number before every kickoff)
@@ -28,12 +30,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { eq, sql } from "drizzle-orm";
-import { currentLease, leagues, openPostgres, ownStoppedLease, releaseLease, resolveOpenExceptions, saveExportedSession } from "@fa/db";
+import { approvedSinceLastPass, currentLease, leagues, openPostgres, ownStoppedLease, releaseLease, resolveOpenExceptions, saveExportedSession } from "@fa/db";
 import { type PassContext, leagueUrl, parseMarketPsv, readPass, resolveMarket, runPass, sealSession, teamPageUrl, yahooCookieCount } from "@fa/connector-yahoo";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { PlaywrightYahooBrowser } from "./playwright-browser";
-import { SetupError, loopEvery } from "./loop";
+import { SetupError, type Wake, loopEvery } from "./loop";
 
 // Relative paths (leagues/, fixtures/, .yahoo-profile/, .env) are the repo root's, whichever directory
 // `pnpm --filter @fa/pc-executor start` is launched from.
@@ -51,6 +53,7 @@ const { positionals, values } = parseArgs({
     season: { type: "string", default: process.env.SEASON ?? "2026" },
     teams: { type: "string", default: "12" },
     "reimport-hours": { type: "string", default: "6" },
+    "wake-seconds": { type: "string", default: "15" },
     "market-psv": { type: "string" },
   },
 });
@@ -137,6 +140,19 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
 }
 
 /**
+ * `run --loop`: between passes, ask the ledger whether Kyle approved a move since the latest pass started, so his
+ * Approve is carried out within seconds instead of at the next interval. One connection for the loop's life
+ * (postgres-js reconnects after an idle drop); without DATABASE_URL the first pass already stopped the loop.
+ */
+let wakeHandle: ReturnType<typeof openPostgres> | undefined;
+function approvalWake(): Wake | undefined {
+  const every = Number(values["wake-seconds"]);
+  const url = process.env.DATABASE_URL;
+  if (command !== "run" || !(every > 0) || !url) return undefined;
+  return { everySeconds: every, check: () => approvedSinceLastPass((wakeHandle ??= openPostgres(url)).db, leagueCfg!.id) };
+}
+
+/**
  * After a signed-in team page loaded in this profile: resolve the league's open login-challenge exceptions, so the
  * moves they held run on the next pass.
  */
@@ -196,11 +212,12 @@ try {
   } else if (command === "read" || command === "run") {
     const every = values.loop ? Number(values.loop) : 0;
     // A one-shot command fails loudly; the loop logs a pass that throws and tries again (loop.ts).
-    if (every > 0) await loopEvery(every, () => once({ loop: true }));
+    if (every > 0) await loopEvery(every, () => once({ loop: true }), { wake: approvalWake() });
     else await once();
   } else {
     throw new Error(`unknown command ${command}; use login, read, run or export-session`);
   }
 } finally {
+  await wakeHandle?.close().catch(() => undefined);
   await browser.close();
 }

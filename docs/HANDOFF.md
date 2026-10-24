@@ -4,6 +4,38 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3h — Friday Oct 23, 2026 (6 PM PT on) — the new site live; Approve saves right away
+Branch `claude/happy-ritchie-v4sxyf`, cloud only (no computer attached). Kyle pasted 3g's summary, then: "i want it
+when i push approve it makes all the changes for me" (with a screenshot of the 3 PM Hawks alert).
+- **Merged and live, in 3g's order:** PR #32 (Next.js 16.4.2); **Set up database run 7 on `claude/league-registry`**
+  (0005 applied; both leagues' `registry` seeded; `executor_leases.last_pass_at` exists); PR #31; PR #33 retargeted to
+  main and merged (the merged tree passed `pnpm check`, 716 tests, before the merge); **Deploy jobs run 11** succeeded on
+  `a4b1f7e`. The site's Vercel deploy follows main (not reachable from this sandbox to look at).
+- **The 3 PM Hawks alert (`7485b7a6…`) was never tapped** and expired at 6:30 PM; Kyle's own lineup stood. Found in its
+  reads: between the 9:10 confirmed save and 3 PM, Poole (FLX→G), Bogdanovic (BN→FLX) and Thybulle (G→BN) went back to
+  where they were (Achiuwa and Jackson kept theirs), so the 3 PM plan re-proposed those three. 3g put that down to
+  Kyle's own edits; not asked again here.
+- **Approve saves right away (this PR):**
+  - Hawks: `hawks-daily` stores a single-use Trigger.dev public trigger token for `hawks-execute-now` with each
+    Approve alert, valid until the approval expires (`apps/worker/src/lib/wake.ts` → `@fa/db` `executor_wakeups`,
+    migration 0006, RLS on). The site's approval link and Slack routes take it (`takeWakeups`, one UPDATE, so a second
+    tap gets nothing) and trigger the task (`apps/web/lib/wake.ts`, the SDK's request shape, 5 s timeout). No new
+    secret anywhere: the token is minted inside the run with the environment's own key and can start only that task.
+    `hawks-execute` and `hawks-execute-now` share the `hawks-executor` concurrency limit (total 1), so a tap during a
+    scheduled pass waits for it instead of posting the same row twice. Any failure (no token, Trigger.dev down) falls
+    back to the quarter-hour pass, and the tap's answer says which.
+  - Every move a Hawks executor run settles is a push: "Hawks: lineup saved" (the re-read's moves), "lineup not saved"
+    (why), or "lineup not confirmed" (posted but not seen on the re-read; the `unverified-write` exception holds the rest).
+  - NFL: the PC loop (`run --loop 300`) now asks the ledger every 15 s between passes for a move approved since the
+    latest pass started (`approvedSinceLastPass`: database clock, the lease's `last_pass_at`; held-move notes don't
+    count) and runs a pass at once (`--wake-seconds`, 0 = off). **Kyle's PC needs `git pull` and a restart of the loop**
+    to get it (and 3g's `last_pass_at` write). With `YAHOO_CLOUD` on, the cloud would still wait for its dispatcher.
+  - Not done, Kyle's call: NFL pickups (add / drop / waiver claims) are still `observe` on the ladder, so their alerts
+    stay "by hand" (Done / Skip); Approve can only make them once they move up (asked this session).
+  - Tests: db +2 (`wakeups.test.ts`), worker +2 (`wake.test.ts`), web +2 (`wake.test.ts`), pc-executor +1 (loop wake).
+- **After this PR merges:** Set up database (applies 0006), then Deploy jobs. The first real test is Saturday's 9:00 AM
+  Hawks alert: a tap should read "Saving it now", then the "lineup saved" push within about a minute.
+
 ## Session 3g, continued — Friday Oct 23, 2026 (8:30 AM-6 PM PT) — the Hawks run in the cloud
 Same chat, still linked to Kyle's PC.
 - **Trigger.dev Production now has the Hawks' cloud secrets** (SETUP §8, done for Kyle on his PC; he pasted only the

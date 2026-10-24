@@ -154,7 +154,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `apps/pc-executor` — runs on Kyle's PC (one command at a time: the profile opens in one process only): Playwright
   with a persistent profile he signed in to once (tests in `test/` with a fake browser); `login`,
   `export-session` (seals the signed-in session for the cloud browser, `YAHOO_SESSION_KEY`), `read --week N`,
-  `run [--loop s --reimport-hours 6]` (re-imports rosters when the latest import is stale, so Yahoo's projections are
+  `run [--loop s --reimport-hours 6 --wake-seconds 15]` (between passes it asks the ledger every 15 s for a move approved
+  since the latest pass, `@fa/db` `approvedSinceLastPass`, and runs a pass at once; re-imports rosters when the latest import is stale, so Yahoo's projections are
   fresh for the source log; `loop.ts`: a failed pass is logged and retried, a `SetupError` ends the loop), `read --week N --market-psv <file>` (Yahoo's market ranks from ATMFL's `yahoo_market.js`
   psv until the market page is captured). `pnpm yahoo:rehearse` drives it against a local stand-in server.
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age per source), cached fetch with sha256, parsers for the
@@ -245,7 +246,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   decision in `lib/dispatch.ts` (held moves paced by their own retry time); `plan-and-alert`:
   the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; `grade-week`: Tuesday scorecard plus a
   `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
-  sources tally); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
+  sources tally; `hawks-execute` every 15 min and `hawks-execute-now`, started by an Approve tap, one at a time under the
+  shared `hawks-executor` limit, a push per settled move: Approve saves right away (Kyle, Oct 23): `hawks-daily` stores a
+  single-use Trigger.dev public trigger token per alerted move, `lib/wake.ts` → `@fa/db` `executor_wakeups`, and the
+  site's approval routes take it, `apps/web/lib/wake.ts`); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
   (`app/globals.css`: paper ground, ink, green for go, rust for needs-you; light and dark). Home = the to-do across
   leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves;
   below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page

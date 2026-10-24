@@ -130,8 +130,10 @@ Fantrax again. An informational exception (`stale-sources`, box scores a few day
    (`docs/NBA-MODEL.md`); the Home page shows each day's plan (Hawks card) and the Scorecard page the graded days.
 
 What arrives: at 9 AM and 3 PM a push "Hawks YYYY-MM-DD: N moves (+X.X)" with the lineup and Approve / Reject. Approve
-runs it within 15 minutes and the row shows `confirmed` on the Activity page only after Fantrax's roster re-read shows
-the new slots. Reject cancels it; the next run proposes afresh. The same lineup is one row per day, so the 3 PM run
+starts `hawks-execute-now` at once (the alert stored a single-use Trigger.dev trigger token for it, `executor_wakeups`;
+nothing to set up), so the lineup is saved within about a minute, and a second push says "Hawks: lineup saved" (or why
+not). Without the token the quarter-hour `hawks-execute` pass runs it. The row shows `confirmed` on the Activity page only
+after Fantrax's roster re-read shows the new slots. Reject cancels it; the next run proposes afresh. The same lineup is one row per day, so the 3 PM run
 does not re-alert what the 9 AM run already proposed unless something changed.
 
 Dry run without any of this: `pnpm hawks:today` (a saved roster + the free sources; nothing is posted).
