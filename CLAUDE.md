@@ -31,7 +31,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   move posted on WordPress and made by Kyle himself; the system may grade and remind, never act. Kyle is not the
   commissioner (Memphis is); commissioner-only controls are never used on either site (`adminMode: false` on Fantrax;
   the FODS write gate). Surveys: `docs/fantrax-survey.md`, `docs/fods-survey.md`. First NBA job (Kyle, Oct 20): daily
-  lineups behind Approve, alerts at 9 AM and 3 PM Pacific.
+  lineups at 9 AM and 3 PM Pacific, behind Approve until **Oct 24, when Kyle put them on `auto`**: each run saves the
+  best lineup itself (even over his own edits that day) and the push after the save lists what changed.
 - Out of scope: the Shivnen Invitational (Sleeper).
 
 ## Where sessions run
@@ -246,7 +247,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   decision in `lib/dispatch.ts` (held moves paced by their own retry time); `plan-and-alert`:
   the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; `grade-week`: Tuesday scorecard plus a
   `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
-  sources tally; `hawks-execute` every 15 min and `hawks-execute-now`, started by an Approve tap, one at a time under the
+  sources tally; `hawks-daily` at level `auto` submits the lineup itself (`autoSubmit`, actor `policy:auto`) and starts
+  `hawks-execute-now`; `hawks-execute` every 15 min and `hawks-execute-now`, started by an Approve tap, one at a time under the
   shared `hawks-executor` limit, a push per settled move: Approve saves right away (Kyle, Oct 23): `hawks-daily` stores a
   single-use Trigger.dev public trigger token per alerted move, `lib/wake.ts` → `@fa/db` `executor_wakeups`, and the
   site's approval routes take it, `apps/web/lib/wake.ts`); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look

@@ -129,7 +129,12 @@ Fantrax again. An informational exception (`stale-sources`, box scores a few day
 5. The ruleset is accepted (Oct 21 2026). The projection it runs on is `fixtures/models/nba-v1.json`
    (`docs/NBA-MODEL.md`); the Home page shows each day's plan (Hawks card) and the Scorecard page the graded days.
 
-What arrives: at 9 AM and 3 PM a push "Hawks YYYY-MM-DD: N moves (+X.X)" with the lineup and Approve / Reject. Approve
+What arrives (since Oct 24 the Hawks' `set_lineup` is `auto`, Kyle's choice): at 9 AM and 3 PM, when the plan moves
+anyone, the lineup is saved with no alert first, and one push "Hawks YYYY-MM-DD: lineup changed (+X.X)" lists the moves
+Fantrax confirmed, then the plan's text. The best lineup wins even over changes made by hand that day. Set the level
+back to `recommend` in `leagues/leagues.json` (then Set up database) to get the Approve alert below again.
+
+At `recommend`: at 9 AM and 3 PM a push "Hawks YYYY-MM-DD: N moves (+X.X)" with the lineup and Approve / Reject. Approve
 starts `hawks-execute-now` at once (the alert stored a single-use Trigger.dev trigger token for it, `executor_wakeups`;
 nothing to set up), so the lineup is saved within about a minute, and a second push says "Hawks: lineup saved" (or why
 not). Without the token the quarter-hour `hawks-execute` pass runs it. The row shows `confirmed` on the Activity page only

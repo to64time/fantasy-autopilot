@@ -39,10 +39,19 @@ when i push approve it makes all the changes for me" (with a screenshot of the 3
 - **PR #34 merged and live:** Set up database run 8 (on the branch, before the merge) created `executor_wakeups` (RLS
   on, checked in Supabase); Deploy jobs run 12 succeeded on `8168af2`.
 - **Next:**
-  1. Sat Oct 24 9:00 AM PT, the first real test: the Hawks alert's Approve should answer "Saving it now", then a
-     "Hawks: lineup saved" push within about a minute. If it says "It runs at the executor's next pass", check the
-     `hawks-daily` run log (Actions → Trigger.dev runs) for "wake token not stored", or the Vercel function log for
-     "wake:" lines.
+  1. ~~Sat Oct 24 9:00 AM PT, the first real test~~ **Passed:** the 9:00 alert's wake token was stored at 9:00:15;
+     Kyle tapped Approve at 9:22:42, the token was taken the same second, and `hawks-execute-now` confirmed the lineup
+     from Fantrax's re-read at 9:22:49 (`27c807e3…`: Peterson G→BN, Achiuwa F→BN, Bogdanovic FLX→G, Trent BN→FLX,
+     Ejiofor BN→F); Kyle got the "Hawks: lineup saved" push. **The ntfy button itself shows nothing on his iPhone** (an
+     http action's reply is not displayed; the "Saving it now" text appears only on the browser link and in Slack), so
+     the "lineup saved" push a few seconds later is the confirmation. Kyle was told; nothing to change.
+  1b. **Hawks lineups on `auto` (Kyle, Sat Oct 24 ~11 AM, multiple choice: "Hawks now, NFL later"; "Always auto" over
+     his own edits).** `hawks-daily` at level `auto` submits the row itself (`autoSubmit`, actor `policy:auto`, no alert)
+     and starts `hawks-execute-now` (`tasks.trigger`, idempotency key `auto-<id>`; a failed start is only logged, the
+     quarter-hour pass runs it). The executor's push for such a row: "Hawks YYYY-MM-DD: lineup changed (+gain)", the
+     moves Fantrax confirmed, then the plan's text. `leagues.json` hawks `set_lineup: "auto"`; Set up database writes
+     it. NFL lineups stay on Approve; after Sunday's first confirmed Yahoo save, ask about NFL auto and pickups.
+     Tests: worker +1. First auto run: Sat 3:00 PM PT (only if the plan moves anyone).
   2. Kyle's PC: Ctrl+C the loop, `git pull`, start `run --loop 300 --reimport-hours 6` again (brings 3g's
      `last_pass_at` and the 15 s wake). Needs his computer attached.
   3. Sun Oct 25: the Week 7 T-90 lineup through the PC; once it reads `confirmed`, move NFL pickups behind Approve

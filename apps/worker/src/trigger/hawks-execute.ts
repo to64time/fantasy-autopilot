@@ -6,23 +6,27 @@
  * (never directly from Trigger.dev: lib/browserless.ts); it ends `confirmed` with what the re-read showed, or `failed`
  * with the reason. A row whose day is over, or whose approval expired, is not run. A browser opens only for a row that
  * passed every check, so a run with nothing approved costs no Browserless time. Nothing is retried blindly: a failed row
- * stays failed and the next plan proposes afresh. Every move a run settles (confirmed or failed) is one push to Kyle.
+ * stays failed and the next plan proposes afresh. Every move a run settles (confirmed or failed) is one push to Kyle;
+ * for a lineup the `auto` level submitted, the confirmed push is "lineup changed" with the gain and the plan's text.
  */
 import { concurrencyLimit, logger, schedules, task } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
 import { executionPolicy } from "@fa/core";
-import { type Db, type LeagueSettings, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
+import { type Db, type LeagueSettings, actions, history, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
 import { env } from "../lib/env";
 import { type FantraxSession, archiveFantraxRoster, fantraxSignInStop, hawksConfig, openFantrax } from "../lib/hawks";
-import { HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
+import { AUTO_ACTOR, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
 
 export interface HawksExecuteReport {
   considered: number;
-  /** `posted`: a failed row whose lineup was sent to Fantrax but not seen on the re-read. */
-  results: Array<{ actionId: string; outcome: "confirmed" | "failed" | "skipped"; note: string; posted?: boolean }>;
+  /**
+   * `posted`: a failed row whose lineup was sent to Fantrax but not seen on the re-read. `auto`: the row was submitted
+   * by the `auto` level, not by Kyle's Approve; then `date`, `gain` and `planText` (the plan's own text) go in the push.
+   */
+  results: Array<{ actionId: string; outcome: "confirmed" | "failed" | "skipped"; note: string; posted?: boolean; auto?: boolean; date?: string; gain?: number; planText?: string }>;
 }
 
 export async function executeHawksSubmitted(db: Db, deps: { client: () => FantraxClient; now?: Date }): Promise<HawksExecuteReport> {
@@ -97,10 +101,14 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       skip(stop.skipped === "no-cookie" ? "no Fantrax cookie" : stop.skipped === "no-browser" ? "no Browserless token" : "login required");
       break;
     }
+    // Who submitted it: the `auto` level's push says what changed and why (Kyle saw no alert before it).
+    const auto = (await history(db, a.id)).some((e) => e.toStatus === "submitted" && e.actor === AUTO_ACTOR);
+    const explanation = (a.explanation ?? {}) as { expected?: number; currentExpected?: number; text?: string };
+    const about = auto ? { auto, date: rowDay, gain: (explanation.expected ?? 0) - (explanation.currentExpected ?? 0), planText: explanation.text } : {};
     if (result.outcome === "confirmed") {
       const note = result.posted ? `confirmed from the re-read: ${result.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}` : "already in place on Fantrax (nothing posted)";
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `fantrax period ${result.period} @ ${result.verifiedAt.toISOString()}` });
-      report.results.push({ actionId: a.id, outcome: r.ok ? "confirmed" : "skipped", note });
+      report.results.push({ actionId: a.id, outcome: r.ok ? "confirmed" : "skipped", note, ...about });
       continue;
     }
     const note = `${result.reason}${result.detail ? ` ${JSON.stringify(result.detail).slice(0, 300)}` : ""}`;
@@ -108,7 +116,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     if (result.posted) {
       await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "unverified-write", message: `A lineup was posted to Fantrax but could not be confirmed: ${note}. Check the roster page before anything else runs.` });
     }
-    report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note, posted: result.posted });
+    report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note, posted: result.posted, ...about });
   }
   return report;
 }
@@ -116,7 +124,9 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
 /** What Kyle hears after a run: one push per move it confirmed or failed (a skipped row stays approved and says nothing). */
 export function outcomePushes(report: HawksExecuteReport): Array<{ title: string; body: string }> {
   return report.results.flatMap((r) => {
-    if (r.outcome === "confirmed") return [{ title: "Hawks: lineup saved", body: `Fantrax ${r.note.startsWith("already") ? "already had it" : "confirmed it on a re-read"}: ${r.note.replace(/^confirmed from the re-read: /, "")}.` }];
+    const changes = `Fantrax ${r.note.startsWith("already") ? "already had it" : "confirmed it on a re-read"}: ${r.note.replace(/^confirmed from the re-read: /, "")}.`;
+    if (r.outcome === "confirmed" && r.auto) return [{ title: `Hawks ${r.date}: lineup changed (+${(r.gain ?? 0).toFixed(1)})`, body: r.planText ? `${changes}\n\n${r.planText}` : changes }];
+    if (r.outcome === "confirmed") return [{ title: "Hawks: lineup saved", body: changes }];
     if (r.outcome === "failed" && r.posted) return [{ title: "Hawks: lineup not confirmed", body: `It was sent to Fantrax, but the re-read did not show it (${r.note}). Check the roster page; nothing else runs until the exception on the site is resolved.` }];
     if (r.outcome === "failed") return [{ title: "Hawks: lineup not saved", body: `Nothing was changed on Fantrax: ${r.note}.` }];
     return [];

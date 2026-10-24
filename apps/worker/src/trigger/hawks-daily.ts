@@ -6,25 +6,47 @@
  * (idempotent: the same wanted lineup on the same day is one row), and in recommend mode alerts Kyle with Approve /
  * Reject. Approve puts the row in `submitted` and starts `hawks-execute-now` at once (the wake token stored with the
  * alert, lib/wake.ts; the quarter-hour `hawks-execute` pass is the fallback), which runs it through Fantrax and
- * confirms from a re-read.
+ * confirms from a re-read. At automation level `auto` (Kyle, Oct 24 2026) there is no Approve: the run submits the
+ * row itself and starts `hawks-execute-now`, whose push lists what changed; the best lineup wins even over Kyle's own
+ * edits that day (his choice).
  * Observe mode records only. A login bounce raises an exception and an informational alert: Kyle refreshes the cookie.
  */
-import { logger, task } from "@trigger.dev/sdk";
+import { logger, task, tasks } from "@trigger.dev/sdk";
 import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
+import { executionPolicy } from "@fa/core";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
+import { type Db, type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { eq } from "drizzle-orm";
 import { splitByPolicy } from "../lib/alerts";
 import { env } from "../lib/env";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
+import type { hawksExecuteNow } from "./hawks-execute";
 import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
 /** The task an Approve tap starts (hawks-execute.ts); its id lives here so the alert and the executor agree on it. */
 export const HAWKS_EXECUTE_NOW = "hawks-execute-now";
+/** Who submits a lineup at automation level `auto`: the executor's push says "lineup changed" for these. */
+export const AUTO_ACTOR = "policy:auto";
+
+/**
+ * Automation level `auto`: the row goes straight to `submitted` (no alert, no Approve) and the executor starts now. A
+ * failed start is only logged: the quarter-hour `hawks-execute` pass runs every `submitted` row.
+ */
+export async function autoSubmit(db: Db, actionId: string, deps: { start: (actionId: string) => Promise<unknown>; reason?: string; warn?: (message: string, data: Record<string, unknown>) => void }): Promise<{ submitted: boolean; started: boolean }> {
+  const t = await transition(db, { actionId, from: "proposed", to: "submitted", actor: AUTO_ACTOR, note: deps.reason });
+  if (!t.ok) return { submitted: false, started: false };
+  try {
+    await deps.start(actionId);
+    return { submitted: true, started: true };
+  } catch (e) {
+    deps.warn?.("auto lineup: the executor did not start; the quarter-hour pass runs it", { actionId, error: (e as Error).message });
+    return { submitted: true, started: false };
+  }
+}
 
 export async function runHawksDaily(opts: { reason: string; date?: string } = { reason: "scheduled" }) {
   const { db, close } = openPostgres(env.databaseUrl());
@@ -150,6 +172,14 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     }
     const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, HAWKS_LEAGUE_ID));
     const settings = (row?.settings ?? {}) as LeagueSettings;
+    if (executionPolicy(settings.automation?.set_lineup) === "auto") {
+      const auto = await autoSubmit(db, action.id, {
+        start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),
+        reason: opts.reason,
+        warn: (m, d) => logger.warn(m, d),
+      });
+      return { date, moves: day.plan.moves.length, actionId: action.id, created: recorded.created, alerted: false, mode: "auto", ...auto, superseded };
+    }
     const [group] = splitByPolicy([{ ...action, type: "set_lineup" }], settings);
     const mode = group?.mode ?? "manual";
     await transition(db, { actionId: action.id, from: "proposed", to: mode === "approve" ? "awaiting_approval" : "alerted", actor: "notifier", note: opts.reason });
