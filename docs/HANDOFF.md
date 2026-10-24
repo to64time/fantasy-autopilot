@@ -4,6 +4,35 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3g, continued — Friday Oct 23, 2026 (8:30 AM-6 PM PT) — the Hawks run in the cloud
+Same chat, still linked to Kyle's PC.
+- **Trigger.dev Production now has the Hawks' cloud secrets** (SETUP §8, done for Kyle on his PC; he pasted only the
+  values): `BROWSERLESS_TOKEN` (8:34 AM, his new free Browserless account, no card) and `FANTRAX_COOKIE` (8:45 AM,
+  copied from Chrome DevTools → Network on fantrax.com; Fantrax's service worker `fx-sw.js` showed only "Provisional
+  headers" until Application → Service workers → **Bypass for network** was ticked), both Secret. `FANTRAX_USER_AGENT`
+  (8:35 AM, Kyle) was checked on his screen: it matches his Chrome 155 user agent exactly.
+- **First full Hawks day, end to end:** the 9:00 AM `hawks-daily` read Fantrax through Browserless and alerted; Kyle
+  tapped Approve at 9:02; `hawks-execute` saved it and **confirmed it from the re-read at 9:10** (`4607acfb…`: Poole
+  G→FLX, Bogdanovic F→BN, Achiuwa C→F, Jackson FLX→C, …). So the alert's Approve already makes the change; the wait is
+  the executor's next quarter-hour pass.
+- The 3:00 PM plan (`7485b7a6…`: Poole G→FLX, Bogdanovic FLX→BN, Thybulle BN→G, 83.6 vs 78.5) re-proposed part of the
+  morning's change because **Kyle changed some of the lineup himself in between** (not a bug). Still
+  `awaiting_approval` at 5:56 PM; it expires at 6:30 PM PT (Poole @UTA tip-off).
+- The merge order below was not run: this session's permission check refused merging PRs and dispatching workflows on
+  Kyle's "do all merges" ("merge without review", "production deploy"). They wait for Kyle, or for a session where he
+  allows them.
+- **Next (supersedes 3g's list):**
+  1. Merges, in order: #32; Actions → Set up database **on `claude/league-registry`**; merge #31; retarget #33 to main
+     and merge; Deploy jobs. Then on the PC: Ctrl+C the loop, `git pull`, start it again.
+  2. Sunday Oct 25: the Week 7 T-90 NFL plan proposes a fresh lineup (the NE@CHI one failed on the Higbee drop). Yahoo
+     moves need the PC on with the loop running (`YAHOO_CLOUD` is off).
+  3. Tue Oct 27 after about 6:25 AM PT: the `2026-w07` grade and week-review snapshots, then the three Week 7
+     decisions as multiple choice.
+  4. Options to offer Kyle: run the executor right after an Approve tap instead of at the next pass (he asked "if I
+     push approve it changes it for me" at 5:55 PM, then asked for a summary instead); the Yahoo cloud browser (SETUP
+     §9) now that Browserless exists, watching the free plan's 1k units a month; BUILD-QUEUE item 4 (act from the
+     site), asking first which automation levels the site may set.
+
 ## Session 3g — Thursday Oct 22, 2026 (4:30 PM-) — the PC loop running; BUILD-QUEUE item 3 (dashboard foundation)
 A cloud chat linked to Kyle's PC. Kyle: "start the executor loop", then "keep building".
 - **The PC executor loop is running** (Kyle's PC, `run --loop 300 --reimport-hours 6`, started 8:32 PM PT). Getting
