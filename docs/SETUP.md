@@ -28,7 +28,10 @@ After that, plans, alerts, approvals and every page work with the PC off, on the
 2. Once: GitHub → Actions → **Set up database** → Run workflow (repo secret `DATABASE_URL`), or on a PC
    `DATABASE_URL='<uri>' pnpm db:seed`. Either applies the migrations, creates the HypeSeason league row and writes
    the owner preferences from `leagues/leagues.json` (protected players, hidden pickup positions, trade notes). Re-run it
-   after editing those; the automation ladder is left as it is.
+   after editing those; the automation ladder is left as it is. It also writes the **league registry** the jobs and the
+   site read (mode, team number, ruleset, team names, schedule, waiver alert): the file wins for everything the site
+   cannot edit, while team names and the waiver alert changed on the site are kept, unless you tick
+   `registry_from_file` (`pnpm db:seed --registry-from-file`). Until it has run once, the jobs fall back to the file.
 3. Import the latest rosters: `DATABASE_URL='<uri>' pnpm roster:import --file <scrape.txt>` (all 12 teams, from the
    ATMFL scrape) or `--paste my-team.txt --team 6 --week 6` (your own team from a copied Yahoo page).
 4. **Row-level security is on; the API keys are unused.** Supabase also serves the `public` tables through its Data

@@ -55,8 +55,39 @@ export const leagues = pgTable("leagues", {
   timezone: text("timezone").notNull().default("America/Los_Angeles"),
   /** Strategy and per-action automation levels; validated by application code. */
   settings: jsonb("settings").$type<LeagueSettings>().notNull().default({}),
+  /**
+   * The league registry (registry.ts): mode, my team, ruleset and fit, team names, schedule, waiver alert. Seeded from
+   * leagues/leagues.json by `pnpm db:seed`, then the jobs and the site read it here; null until the first seed.
+   */
+  registry: jsonb("registry").$type<LeagueRegistry>(),
   createdAt: createdAt(),
 });
+
+export const LEAGUE_MODES = ["observe", "recommend"] as const;
+export type LeagueMode = (typeof LEAGUE_MODES)[number];
+export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+/** One league's registry entry (the `registry` column); every field is checked by `parseRegistry` before it is written. */
+export interface LeagueRegistry {
+  /** observe = record only; recommend = alert Kyle with one-tap Approve for every move the ladder allows. */
+  mode: LeagueMode;
+  /** Our team's number in the league (Yahoo team 6); null where the platform uses its own id (Fantrax: platformTeamId). */
+  myTeam: number | null;
+  /** Repo paths the jobs read at run time. */
+  rulesetPath: string;
+  fitPath: string | null;
+  /** Display names by team number. */
+  teamNames: Record<string, string>;
+  /** week -> [[a, b], ...] head-to-head pairs for the regular season. */
+  schedule: Record<string, Array<[number, number]>>;
+  /** When to send the "file your claims tonight" alert, league local time. */
+  waivers?: { alert?: { day: Weekday; time: string } };
+  /** When the registry was first written from leagues.json, and the last change from the site. */
+  seededAt?: string;
+  editedAt?: string;
+  editedBy?: string;
+}
 
 export interface TradeNote {
   /** The other team's number, when known. */
@@ -303,6 +334,8 @@ export const executorLeases = pgTable("executor_leases", {
   holder: text("holder").notNull(),
   acquiredAt: timestamp("acquired_at", { withTimezone: true, mode: "date" }).notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+  /** The start of the latest pass by any holder (every acquire writes it): the site's "executor last seen". */
+  lastPassAt: timestamp("last_pass_at", { withTimezone: true, mode: "date" }),
 });
 
 /**

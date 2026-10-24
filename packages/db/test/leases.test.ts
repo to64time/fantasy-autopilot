@@ -21,13 +21,15 @@ describe("executor lease", () => {
     expect(await acquireLease(db, "hypeseason", "pc:host:1", { now: new Date("2026-10-18T15:00:40Z"), ttlMs: 60_000 })).toEqual({ ok: true, expiresAt: new Date("2026-10-18T15:01:40Z") });
     const [row] = await db.select().from(executorLeases);
     expect(row!.acquiredAt).toEqual(t0);
+    // ...while the last pass moves with every acquire: the site's "executor last seen".
+    expect(row!.lastPassAt).toEqual(new Date("2026-10-18T15:00:40Z"));
     // Another holder cannot release it.
     await releaseLease(db, "hypeseason", "cloud:run_1");
     expect((await acquireLease(db, "hypeseason", "cloud:run_1", { now: new Date("2026-10-18T15:00:55Z") })).ok).toBe(false);
     // Expired: the next holder takes it.
     const later = await acquireLease(db, "hypeseason", "cloud:run_1", { now: new Date("2026-10-18T15:02:00Z"), ttlMs: 60_000 });
     expect(later.ok).toBe(true);
-    expect((await db.select().from(executorLeases))[0]).toMatchObject({ holder: "cloud:run_1", acquiredAt: new Date("2026-10-18T15:02:00Z") });
+    expect((await db.select().from(executorLeases))[0]).toMatchObject({ holder: "cloud:run_1", acquiredAt: new Date("2026-10-18T15:02:00Z"), lastPassAt: new Date("2026-10-18T15:02:00Z") });
     await close();
   });
 

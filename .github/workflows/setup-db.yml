@@ -1,10 +1,16 @@
 name: Set up database
 
 # Run by hand (Actions → Set up database → Run workflow), so no PC is needed: applies the migrations and writes the
-# league rows, preferences and automation ladder from leagues/leagues.json, the same as `pnpm db:seed` (docs/SETUP.md §1).
+# league rows, preferences, automation ladder and league registry from leagues/leagues.json, the same as `pnpm db:seed`
+# (docs/SETUP.md §1). Team names and the waiver alert edited on the site are kept unless registry_from_file is ticked.
 # Needs the repository secret DATABASE_URL (the Supabase session-pooler URI). Safe to re-run after editing leagues.json.
 on:
   workflow_dispatch:
+    inputs:
+      registry_from_file:
+        description: "Put leagues.json's team names and waiver alert back over edits made on the site"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,6 +21,7 @@ jobs:
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      REGISTRY_FROM_FILE: ${{ inputs.registry_from_file }}
     steps:
       - name: Check the secret
         run: test -n "$DATABASE_URL" || { echo "::error::Add the repository secret DATABASE_URL first (Settings → Secrets and variables → Actions)."; exit 1; }

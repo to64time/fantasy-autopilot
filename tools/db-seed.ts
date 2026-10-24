@@ -3,18 +3,22 @@
  * preferences: protected players, hidden pickup positions, trade notes) on a real Postgres (Supabase).
  * Re-running it refreshes the preferences; the automation ladder is written only from the file's `automation` block
  * (action type → off | observe | recommend | approve | auto), and only for the action types the block names.
- *   DATABASE_URL=postgres://... pnpm db:seed
+ * The league registry (`leagues.registry`: mode, my team, ruleset and fit, team names, schedule, waiver alert) follows
+ * the file for every key the site cannot edit; team names and the waiver alert are written only while the database has
+ * none, so edits made on the site survive. `--registry-from-file` puts the file's values back over them.
+ *   DATABASE_URL=postgres://... pnpm db:seed [--registry-from-file]
  */
 import { readFileSync } from "node:fs";
-import { type LeaguePreferences, type LeagueSettings, applyAutomation, applyPreferences, leagues, openPostgres, resolvePreferences } from "@fa/db";
+import { type LeaguePreferences, type LeagueSettings, type RegistryFileEntry, applyAutomation, applyPreferences, leagues, openPostgres, resolvePreferences, seedRegistry } from "@fa/db";
 import { migratePostgresDb } from "@fa/db/migrate";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normalizeTeam } from "@fa/players";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is required");
 const cfg = JSON.parse(readFileSync("leagues/leagues.json", "utf8")) as {
-  leagues: Array<{ id: string; myTeam: number; sport?: "nfl" | "nba"; platform?: "yahoo" | "fods" | "fantrax" | "manual"; platformLeagueId?: string; platformTeamId?: string; preferences?: LeaguePreferences; automation?: LeagueSettings["automation"] }>;
+  leagues: Array<RegistryFileEntry & { id: string; myTeam: number; sport?: "nfl" | "nba"; platform?: "yahoo" | "fods" | "fantrax" | "manual"; platformLeagueId?: string; platformTeamId?: string; preferences?: LeaguePreferences; automation?: LeagueSettings["automation"] }>;
 };
+const registryFromFile = process.argv.includes("--registry-from-file") || process.env.REGISTRY_FROM_FILE === "true";
 const index = indexFromCrosswalkFile(fixtureCrosswalkPath(Number(process.env.SEASON ?? "2026")));
 const { db, close } = openPostgres(url);
 try {
@@ -33,6 +37,8 @@ try {
       })
       .onConflictDoNothing();
     console.log(`league ${l.id} ready`);
+    const reg = await seedRegistry(db, l, { overwrite: registryFromFile });
+    console.log(`  registry: ${reg.changed.length ? `wrote ${reg.changed.join(", ")}` : "unchanged"}${reg.kept.length ? `; kept the site's ${reg.kept.join(", ")} (--registry-from-file puts the file's back)` : ""}`);
     if (l.automation) {
       const settings = await applyAutomation(db, l.id, l.automation);
       console.log(`  automation ladder: ${Object.entries(settings.automation ?? {}).map(([t, lv]) => `${t}=${lv}`).join(", ")}`);

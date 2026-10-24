@@ -14,17 +14,19 @@ import { SOURCES, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/inge
 import { defenseFacts, playerFacts } from "@fa/models";
 import { sendNtfy } from "@fa/notify";
 import { breakoutsSnapshot, collectRecommendations, collectWeekReview, describeBreakouts, describeGrade, describeIdeas, describeRecommendations, describeWeekReview, gradePlan, gradeRecommendations, playoffOdds, recordRecommendationGrades, summarize, tradeIdeasSnapshot, type Grade, type Plan } from "@fa/planner";
-import { type LeagueConfig, buildPlanInput } from "../lib/context";
+import { buildPlanInput } from "../lib/context";
 import { requireRuleset } from "@fa/rules";
 import { env, repoFile } from "../lib/env";
+import { loadJobLeagues, planLeague } from "../lib/registry";
 
 export const gradeWeek = schedules.task({
   id: "grade-week",
   cron: { pattern: "0 6 * * 2", timezone: "America/Los_Angeles" },
   run: async () => {
-    const config = JSON.parse(readFileSync(env.leaguesFile(), "utf8")) as { leagues: Array<LeagueConfig & { mode: string }> };
     const { db, close } = openPostgres(env.databaseUrl());
     try {
+      // The league registry (lib/registry.ts): NFL leagues with their planner config and mode.
+      const nflLeagues = (await loadJobLeagues(db, { warn: (m, d) => logger.warn(m, d) })).filter((l) => l.sport === "nfl").map((l) => ({ ...planLeague(l), mode: l.mode }));
       const season = env.season();
       const [stats, teams, games] = await Promise.all([
         fetchText(SOURCES.nflversePlayerWeek.url({ season }), { cacheDir: env.rawDir(), cacheName: `nflversePlayerWeek-${season}.csv`, maxAgeMs: 0 }),
@@ -37,8 +39,7 @@ export const gradeWeek = schedules.task({
       const out: Array<{ league: string; periodKey: string; benchPointsLeft: number; recommendations?: string }> = [];
       /** The scorecard text per league, sent once the coming week's role changes are known (they are appended). */
       const scorecard = new Map<string, { periodKey: string; text: string }>();
-      for (const league of config.leagues) {
-        if ((league as { sport?: string }).sport && (league as { sport?: string }).sport !== "nfl") continue; // the Hawks have their own jobs (hawks-daily, hawks-execute)
+      for (const league of nflLeagues) {
         const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8")));
         // The most recent plan whose week has fully played (last game final).
         const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"))).orderBy(desc(snapshots.fetchedAt)).limit(20);
@@ -98,8 +99,7 @@ export const gradeWeek = schedules.task({
       const ideasOut: Array<{ league: string; periodKey: string; ideas: number }> = [];
       const breakoutsOut: Array<{ league: string; periodKey: string; alerts: number }> = [];
       if (week) {
-        for (const league of config.leagues) {
-          if ((league as { sport?: string }).sport && (league as { sport?: string }).sport !== "nfl") continue;
+        for (const league of nflLeagues) {
           try {
             const input = await buildPlanInput(db, league, week, now);
             const playoffs = input.schedule && Object.keys(input.schedule).length ? playoffOdds(input, { schedule: input.schedule, standings: input.standings, draws: 3000 }) : undefined;

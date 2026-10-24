@@ -36,6 +36,13 @@
       "when": 1792703394361,
       "tag": "0004_enable_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792729572958,
+      "tag": "0005_league_registry",
+      "breakpoints": true
     }
   ]
 }

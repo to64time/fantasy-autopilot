@@ -21,7 +21,7 @@ import { cloudMode, type RemoteBrowser } from "../lib/cloud-browser";
 import { dispatchDecision } from "../lib/dispatch";
 import { env, repoFile } from "../lib/env";
 import { cloudPass } from "../lib/yahoo-cloud";
-import type { LeagueFile } from "./daily-planner";
+import { loadJobLeagues } from "../lib/registry";
 
 export interface YahooCloudPayload {
   leagueId: string;
@@ -44,11 +44,10 @@ export const yahooCloud = task({
   retry: { maxAttempts: 1 },
   maxDuration: MAX_DURATION_S,
   run: async (payload: YahooCloudPayload, { ctx }) => {
-    const config = JSON.parse(readFileSync(env.leaguesFile(), "utf8")) as LeagueFile;
-    const league = config.leagues.find((l) => l.id === payload.leagueId);
-    if (!league) throw new Error(`league ${payload.leagueId} is not in leagues.json`);
     const { db, close } = openPostgres(env.databaseUrl());
     try {
+      const league = (await loadJobLeagues(db, { warn: (m, d) => logger.warn(m, d) })).find((l) => l.id === payload.leagueId);
+      if (!league) throw new Error(`league ${payload.leagueId} is not in the league registry`);
       const result = await cloudPass({
         db,
         leagueId: league.id,

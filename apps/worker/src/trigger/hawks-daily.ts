@@ -8,7 +8,6 @@
  * Observe mode records only. A login bounce raises an exception and an informational alert: Kyle refreshes the cookie.
  */
 import { logger, task } from "@trigger.dev/sdk";
-import { readFileSync } from "node:fs";
 import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
@@ -16,21 +15,17 @@ import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { eq } from "drizzle-orm";
 import { splitByPolicy } from "../lib/alerts";
 import { env } from "../lib/env";
+import { loadJobLeagues } from "../lib/registry";
 import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
 
-interface HawksLeagueFile {
-  leagues: Array<{ id: string; sport?: string; mode: "observe" | "recommend" }>;
-}
-
 export async function runHawksDaily(opts: { reason: string; date?: string } = { reason: "scheduled" }) {
-  const config = JSON.parse(readFileSync(env.leaguesFile(), "utf8")) as HawksLeagueFile;
-  const league = config.leagues.find((l) => l.id === HAWKS_LEAGUE_ID);
-  if (!league) return { skipped: "no hawks league in leagues.json" };
   const { db, close } = openPostgres(env.databaseUrl());
   try {
+    const league = (await loadJobLeagues(db, { warn: (m, d) => logger.warn(m, d) })).find((l) => l.id === HAWKS_LEAGUE_ID);
+    if (!league) return { skipped: "no hawks league in the league registry" };
     if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) return { skipped: "paused" };
     const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
     if (blocking.length && league.mode !== "observe") return { skipped: "exceptions", kinds: blocking.map((e) => e.kind) };

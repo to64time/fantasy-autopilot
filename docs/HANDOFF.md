@@ -4,6 +4,40 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3g — Thursday Oct 22, 2026 (4:30 PM-) — the PC loop running; BUILD-QUEUE item 3 (dashboard foundation)
+A cloud chat linked to Kyle's PC. Kyle: "start the executor loop", then "keep building".
+- **The PC executor loop is running** (Kyle's PC, `run --loop 300 --reimport-hours 6`, started 8:32 PM PT). Getting
+  there:
+  - The checkout was pulled to main `ec82b43` (from `9edc233`; no local edits were left to stash), `pnpm install` ran.
+  - Every pass failed with `Failed query: select 1`: Supabase's pooler logged `password authentication failed`. The
+    PC's `.env` had lost its `PGPASSWORD=` line (the file was last saved Oct 20 11:55 AM, after the line was added that
+    morning; the URL in it has no password). Kyle added the password back with a one-line PowerShell prompt
+    (`Read-Host -AsSecureString` → `Add-Content`), so it never showed on screen or in a chat. `.env` now has
+    `DATABASE_URL` (no password), a stray line of pasted URLs (no `=`, ignored by Node) and `PGPASSWORD="…"`.
+  - Computer use grants terminals click-only access (no typing, no clipboard while one is in front), so Kyle pastes
+    commands himself; everything else was done for him.
+- **The approved NE@CHI lineup (`09a5bb4b…`) failed, correctly, at 8:33 PM** before any save: the first pass
+  re-imported all 12 rosters and the wanted lineup was no longer legal (`unknown-player` 00-0033110 Tyler Higbee,
+  `unassigned-player` DEF:DEN). Kyle had made the alert's DEF pickup by hand but **dropped Higbee, not KC D/ST** (KC
+  is on his bench). Yahoo's saved lineup already starts the same players except Higbee (Juwan Johnson at TE, DEN at
+  DEF). Kyle was told; Sunday's T-90 plan proposes a fresh lineup from the 8:33 PM import.
+- **Item 3, PR A (`claude/league-registry`): the league registry in the database.**
+  - Migration `0005_league_registry`: `leagues.registry` (jsonb, null until seeded) and `executor_leases.last_pass_at`
+    (every acquire writes it: the site's "executor last seen"; the PC writes it once Kyle pulls this).
+  - `@fa/db` `registry.ts`: `parseRegistry` (mode, myTeam, repo paths without `..`, team names 1-60 chars, schedule
+    pairs, waiver alert day + HH:MM), `seedRegistry` (the file wins for mode / myTeam / rulesetPath / fitPath /
+    schedule on every seed; team names and the waiver alert are written only while the database has none, so site
+    edits survive; `overwrite` puts the file's back), `readRegistry` (HypeSeason first), `updateRegistry` (name, known
+    teams' names, waiver alert or none; actor and time recorded).
+  - `pnpm db:seed [--registry-from-file]` and the Set up database workflow's `registry_from_file` input.
+  - Worker: `lib/registry.ts` `loadJobLeagues` (the registry; leagues.json for a league not seeded yet, or when the
+    database read fails, with a warning) and `planLeague`; `daily-planner`, `grade-week`, `yahoo-cloud` and
+    `hawks-daily` read it. `apps/pc-executor` still reads leagues.json (team number and ruleset only).
+  - **After merging: Set up database (applies 0005 and seeds the registry), then Deploy jobs.** In the other order the
+    jobs simply keep using leagues.json until the seed runs. **The PC must not pull this before Set up database has
+    run**: the Yahoo executor's lease write names `last_pass_at`, so on a database without 0005 every pass would fail
+    (the cloud browser too, but YAHOO_CLOUD is off). Nothing on the PC needs this PR; pull it whenever, after the seed.
+
 ## Session 3f — Thursday Oct 22, 2026 (2:45-4 PM PT) — PRs merged, why the Hawks alerts never came, item 2 built
 Branch `claude/magical-fermat-72zakg`, cloud only. Kyle: merge #25/#26 then build item 1; then "no lock out", item 2;
 then "why is this not working" (the Hawks alerts), and picked "add a log reader".
