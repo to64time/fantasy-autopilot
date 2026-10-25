@@ -24,6 +24,8 @@ Branch `claude/admiring-noether-tensom`, cloud only. Kyle pasted 3h's summary; t
   there (that page's origin and referer, like ESPN's front end; one connection, still about one unit). A refusal's
   error now carries the `server` header and the start of the page (`refusal`), so the snapshot says who refused
   (e.g. AkamaiGHost "Access Denied" = the CDN's bot rule or the Browserless address itself). Tests: worker +2.
+  **Live:** PR #39 merged (CI green, `pnpm check` 740 passed), Deploy jobs run 16 on `159181b`. A check-in is armed for
+  Sun 9:12 AM PT in this chat (`trig_014rAV9z…`) to read the first `nba-injuries-live` snapshot with it.
 - **Next:**
   1. Sun Oct 25 9:00 AM PT run: read the `nba-injuries-live` snapshot. Rows → check the parser against the daily file
      and that the plan's last line says the live list was read. "unrecognized answer" → fix `parseEspnLiveInjuries`
