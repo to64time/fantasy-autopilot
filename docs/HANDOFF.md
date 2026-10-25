@@ -4,6 +4,34 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3i — Saturday Oct 24, 2026 (1:30 PM PT on) — the first live ESPN reads: refused (HTTP 403)
+Branch `claude/admiring-noether-tensom`, cloud only. Kyle pasted 3h's summary; this chat took over 3h's 3:12 PM check
+(3h's own reminder, `trig_01QK1V7b…` in session `…GHbq`, was switched off so the two chats would not both act).
+- **Before 3 PM:** Deploy jobs run 15 (PR #38) finished at 1:26 PM; no Hawks run had read since 9 AM. Actions →
+  Trigger.dev runs showed the 3 PM `hawks-daily` booked (`run_06gmr79uv5…`, DELAYED until 3:00 PM, created 4:13 AM).
+- **The 3 PM and 4 PM runs both ran the newest code**, though booked at 4:13 AM before the day's three deploys: so a
+  delayed run takes the version live when it starts, not when booked. The 3 PM run booked the pre-tip run itself
+  (4:00 PM, 30 minutes before the first tip-off of the players still to play), and it ran.
+- **Both found the lineup already best** (36.8 vs 36.8; Poole, Bogdanovic G; Kuzma, Ejiofor F; Jackson C (no game);
+  Trent FLX): no ledger row, no push, as designed.
+- **ESPN's live list was refused both times: `HTTP 403 from https://site.api.espn.com/…/nba/injuries`** (the
+  `nba-injuries-live` snapshots of 3:00 and 4:00 PM). The plans used the daily file and Fantrax's tags, and said so
+  ("the live list was not read"). Cause, most likely: `fetchJsonInBrowser` navigated straight to the API address with
+  headless Chrome's own user agent ("HeadlessChrome", which CDNs refuse), while the Fantrax context sends Kyle's real
+  Chrome user agent. Not verifiable from here (ESPN is blocked from the sandbox; GitHub runners are off limits).
+- **Fix (this PR):** the ESPN context sends the real Chrome user agent (`FANTRAX_USER_AGENT`); when the API address is
+  still refused, the same browser opens ESPN's own injuries page (`ESPN_INJURIES_PAGE`) and fetches the list from
+  there (that page's origin and referer, like ESPN's front end; one connection, still about one unit). A refusal's
+  error now carries the `server` header and the start of the page (`refusal`), so the snapshot says who refused
+  (e.g. AkamaiGHost "Access Denied" = the CDN's bot rule or the Browserless address itself). Tests: worker +2.
+- **Next:**
+  1. Sun Oct 25 9:00 AM PT run: read the `nba-injuries-live` snapshot. Rows → check the parser against the daily file
+     and that the plan's last line says the live list was read. "unrecognized answer" → fix `parseEspnLiveInjuries`
+     from `raw`. Still 403 on both routes → the error now names the server; if it is ESPN's CDN refusing Browserless's
+     address, the options for Kyle are Browserless's residential proxy (check the free plan's unit cost first) or
+     living with the daily file + Fantrax tags.
+  2. Unchanged from 3h: the PC loop restart (needs his computer), Sunday's T-90 Yahoo save, Tuesday's Week 7 questions.
+
 ## Session 3h — Friday Oct 23, 2026 (6 PM PT on) — the new site live; Approve saves right away
 Branch `claude/happy-ritchie-v4sxyf`, cloud only (no computer attached). Kyle pasted 3g's summary, then: "i want it
 when i push approve it makes all the changes for me" (with a screenshot of the 3 PM Hawks alert).

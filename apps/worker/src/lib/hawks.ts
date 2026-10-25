@@ -136,16 +136,20 @@ export async function fantraxTagSince(db: Db, teamId: string, now: Date): Promis
   return tagSinceFromReads(mine.map((r) => ({ at: r.fetchedAt, tags: tagsInArchivedRead(r.payload) })));
 }
 
+/** ESPN's own injuries page, the one that shows the live list: the second route when the API address is refused. */
+export const ESPN_INJURIES_PAGE = "https://www.espn.com/nba/injuries";
+
 /**
  * ESPN's live injury list for this run, read in a Browserless browser (Trigger.dev's terms bar a direct request), with
  * a trimmed record for the archive. Never throws: any failure (Browserless, ESPN, an unrecognized answer) returns
- * `error` and the plan keeps the daily file.
+ * `error` and the plan keeps the daily file. The browser shows a real Chrome's user agent (the one Fantrax sees; the
+ * first reads, Oct 24 3 and 4 PM, went out as headless Chrome and got HTTP 403) and falls back to ESPN's own page.
  */
-export async function loadEspnLiveInjuries(deps: { connect?: () => Promise<JsonBrowser>; now?: Date } = {}): Promise<{ live?: NonNullable<HawksSources["liveInjuries"]>; record: Record<string, unknown>; error?: string }> {
+export async function loadEspnLiveInjuries(deps: { connect?: () => Promise<JsonBrowser>; now?: Date; userAgent?: string } = {}): Promise<{ live?: NonNullable<HawksSources["liveInjuries"]>; record: Record<string, unknown>; error?: string }> {
   const fetchedAt = deps.now ?? new Date();
   let json: unknown;
   try {
-    json = await fetchJsonInBrowser(SOURCES.espnNbaInjuriesLive.url({ season: 0 }), { connect: deps.connect });
+    json = await fetchJsonInBrowser(SOURCES.espnNbaInjuriesLive.url({ season: 0 }), { connect: deps.connect, userAgent: "userAgent" in deps ? deps.userAgent : env.fantraxUserAgent(), via: ESPN_INJURIES_PAGE });
   } catch (e) {
     return { record: { fetchedAt: fetchedAt.toISOString(), error: (e as Error).message }, error: (e as Error).message };
   }
