@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./nba-trade": "./src/nba/trade.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",

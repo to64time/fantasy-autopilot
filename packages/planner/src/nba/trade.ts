@@ -7,6 +7,9 @@
  */
 import type { RosPlayerValue } from "./ros";
 
+// The site imports this file alone (`@fa/planner/nba-trade`): types only from the rest of the package.
+export type { RosPlayerValue } from "./ros";
+
 export interface NbaTradeWeights {
   /** Players counted in full, best ROS first (6 starters on Fantrax). */
   starters: number;

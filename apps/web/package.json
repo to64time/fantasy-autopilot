@@ -9,11 +9,13 @@
     "start": "next start"
   },
   "dependencies": {
+    "@fa/connector-fods": "workspace:*",
     "@fa/connector-manual": "workspace:*",
     "@fa/core": "workspace:*",
     "@fa/db": "workspace:*",
     "@fa/decisions": "workspace:*",
     "@fa/notify": "workspace:*",
+    "@fa/planner": "workspace:*",
     "@fa/rules": "workspace:*",
     "drizzle-orm": "0.45.4",
     "next": "16.4.2",

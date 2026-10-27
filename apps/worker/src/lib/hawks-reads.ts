@@ -63,7 +63,8 @@ async function rawRostersKeptSince(db: Db, since: Date): Promise<boolean> {
 export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date; franchises?: readonly string[] }): Promise<string> {
   const read = await readLeagueCap(deps.fods, { franchises: deps.franchises });
   const date = easternDay(deps.now);
-  await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: "fods-my-team", periodKey: date, fetchedAt: read.myTeamAt, payload: { page: read.myTeam } });
+  // The ruleset rides along so the site checks salaries under the rules the read was made with (no file reads on Vercel).
+  await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: "fods-my-team", periodKey: date, fetchedAt: read.myTeamAt, payload: { page: read.myTeam, ruleset: hawksConfig().ruleset } });
   const teams = read.rosters?.teams.length ?? 0;
   const keepRaw = !!read.rostersHtml && (teams < 30 || !(await rawRostersKeptSince(db, new Date(deps.now.getTime() - 7 * 86_400_000))));
   await saveSnapshot(db, {

@@ -235,10 +235,12 @@ export async function notifyHawks(a: { title: string; body: string; mode: "appro
 export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
   return {
     date: day.date,
+    teamId: day.teamId,
     fantraxPeriod: day.fantraxPeriod,
     record: day.record,
     rank: day.rank,
     teams: day.teams,
+    roster: day.roster,
     model: day.model,
     games: day.games.length,
     expected: day.plan.expected,

@@ -177,6 +177,8 @@ export interface HawksDayPlan {
   rank?: string;
   /** Every team in the league (Fantrax's `fantasyTeams`): the site's trade partner list. */
   teams: FantraxRoster["teams"];
+  /** Everyone on the roster with Fantrax's status (the G-League unit too): the site's trade form. */
+  roster: Array<{ id: string; name: string; positions: string[]; status: FantraxRoster["players"][number]["status"] }>;
   /** Which expectation produced the numbers ("projection nba-daily-v1" or "availability baseline v0"). */
   model: string;
   /** Rest-of-season values per main-roster player (with a fit only), best first. */
@@ -475,7 +477,7 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const asOf = sourcesAsOf(sources, date);
   const fantraxLocked = new Map(roster.players.map((p) => [p.scorerId, p.locked]));
   const lockCheck = hawksLockCheck(players.map((p) => ({ id: p.id, name: p.name, tipoff: p.tipoff, fantraxLocked: fantraxLocked.get(p.id) ?? false })), input.now ?? new Date(0));
-  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, players, plan, games: day.games, unmatched, model, ros, lockCheck, text: "", sourcesAsOf: asOf };
+  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, roster: roster.players.map((p) => ({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status })), players, plan, games: day.games, unmatched, model, ros, lockCheck, text: "", sourcesAsOf: asOf };
   out.text = describeHawksPlan(out);
   return out;
 }

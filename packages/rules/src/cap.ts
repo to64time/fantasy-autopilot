@@ -219,6 +219,8 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
   const base = { team: side.team, matchOut: sum(out), matchIn: sum(inc) };
   const twoWays = [...side.gives, ...incoming].filter((c) => c.twoWay);
   if (twoWays.length && !cap.twoWaysInMatching.value) findings.push({ level: "note", team: side.team, text: `${names(twoWays)}: two-way contract${twoWays.length > 1 ? "s" : ""}, left out of salary matching`, cite: cite(cap.twoWaysInMatching) });
+  const gLeague = side.gives.filter((c) => c.gLeague && !c.twoWay);
+  if (gLeague.length) findings.push({ level: "note", team: side.team, text: `${names(gLeague)} ${gLeague.length > 1 ? "are" : "is"} in the G-League unit, which FODS leaves out of payroll; whether those salaries count is not written (provision g-league-salaries)` });
   const unknown = [...out, ...inc].filter((c) => c.salary === undefined);
   if (unknown.length) {
     const text = `salary not known for ${names(unknown)}`;
@@ -230,8 +232,6 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
     findings.push({ level: "unknown", team: side.team, text });
     return { ...base, verdict: "unknown", rule: text };
   }
-  const gLeague = side.gives.filter((c) => c.gLeague && !c.twoWay);
-  if (gLeague.length) findings.push({ level: "note", team: side.team, text: `${names(gLeague)} ${gLeague.length > 1 ? "are" : "is"} in the G-League unit, which FODS leaves out of payroll; whether those salaries count is not written (provision g-league-salaries)` });
   const payrollAfter = side.payroll - sum(side.gives.filter((c) => !c.twoWay && !c.gLeague)) + sum(incoming.filter((c) => !c.twoWay));
   const bandBefore = capBand(cap, side.payroll);
   const band = capBand(cap, cap.bandAfterTrade.value ? payrollAfter : side.payroll);

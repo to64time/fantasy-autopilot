@@ -2,6 +2,8 @@ import { eq } from "drizzle-orm";
 import { gradeTrade, type TradeGrade, type TradeIdea, type TradePlayer } from "@fa/decisions";
 import { type RegisteredLeague, leagues } from "@fa/db";
 import { requireRuleset } from "@fa/rules";
+import { Flash } from "@/components/Flash";
+import { HawksTrades } from "@/components/HawksTrades";
 import { latestSnapshot, leagueOr404, teamName } from "@/lib/data";
 import { db } from "@/lib/db";
 import { signed, when } from "@/lib/format";
@@ -25,15 +27,8 @@ const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 export default async function Trades({ params, searchParams }: { params: Promise<{ league: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { league } = await params;
   const l = await leagueOr404(league);
-  if (l.sport === "nba") {
-    return (
-      <section className="card stack-sm">
-        <h2 className="eyebrow">Trades</h2>
-        <p className="ink2">Hawks trades come with build items 5 and 6: the cap sheet with the CBA&apos;s salary matching, then a trade grader for any of the 30 teams. Until then <code>pnpm hawks:trade</code> grades one from a saved roster.</p>
-      </section>
-    );
-  }
   const q = await searchParams;
+  if (l.sport === "nba") return <><Flash sp={q as { flash?: string; tone?: string }} /><HawksTrades l={l} q={q} /></>;
   const snap = (await latestSnapshot<Snapshot>(l.id, "trade-ideas"))?.payload;
   const plan = (await latestSnapshot<PlanSnap>(l.id, "plan"))?.payload;
   const incoming = <IncomingOffers plan={plan} l={l} />;
