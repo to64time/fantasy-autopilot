@@ -569,3 +569,59 @@ describe("market view (PlanInput.market)", () => {
     expect(JSON.stringify(plainSnap.ideas)).toBe(JSON.stringify(tradeIdeasSnapshot({ ...base, now, market: undefined }, { now, limit: 3 }).ideas));
   });
 });
+
+describe("Kyle's own lineup holds for the week (Oct 27 2026)", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  const best = planWeek({ ...base, now });
+  // Kyle's lineup: his own picks at W/R (Charbonnet) and WR (Harrison), plus the Out receiver and the bye defense.
+  const kyle = best.lineup.map((a) => ({ ...a }));
+  const put = (id: string, slot: string) => {
+    const there = kyle.find((a) => a.slot === slot && a.playerId !== id && slot !== "BN");
+    const me = kyle.find((a) => a.playerId === id)!;
+    if (there) there.slot = me.slot;
+    me.slot = slot;
+  };
+  put("rb4", best.lineup.find((a) => a.playerId === "rb3")?.slot ?? "W/R");
+  put("wr2", "WR");
+  put("DEF:CIN", "DEF");
+  const held = { actionId: "a-kyle", lineup: kyle, at: new Date("2026-10-13T20:00:00Z") };
+  const plan = planWeek({ ...base, now, heldLineup: held });
+  const slot = Object.fromEntries(plan.lineup.map((a) => [a.playerId, a.slot]));
+
+  it("keeps his choices and swaps only the starters ruled out (out, bye), in one lineup move", () => {
+    expect(slot.rb4).toBe(kyle.find((a) => a.playerId === "rb4")!.slot);
+    expect(slot.wr2).toBe("BN");
+    expect(slot["DEF:CIN"]).toBe("BN");
+    expect(slot["DEF:NYJ"]).toBe("DEF");
+    expect(plan.held?.swaps.map((w) => [w.outName, w.slot, w.inName])).toEqual(expect.arrayContaining([["Garrett Wilson", "WR", expect.any(String)], ["CIN D/ST", "DEF", "NYJ D/ST"]]));
+    const lineups = plan.intents.filter((i) => i.type === "set_lineup");
+    expect(lineups).toHaveLength(1);
+    expect(lineups[0]!.summary).toMatch(/^Keep your lineup; /);
+    const roster = mine.map((p) => ({ id: p.id, positions: p.positions, status: p.status }));
+    expect(hasErrors(validateLineup(ruleset, roster, plan.lineup))).toBe(false);
+  });
+
+  it("says when the plan's own best would project more, and never moves anyone else", () => {
+    expect(plan.held!.bestExpected).toBeGreaterThanOrEqual(plan.held!.heldExpected);
+    expect(plan.notes.some((n) => n.startsWith("Your lineup (set on the site 2026-10-13) holds for week 6"))).toBe(true);
+    const moved = plan.lineup.filter((a) => kyle.find((k) => k.playerId === a.playerId)!.slot !== a.slot).map((a) => a.playerId);
+    const swapped = plan.held!.swaps.flatMap((w) => [w.out, w.in]).filter(Boolean);
+    expect(moved.every((id) => swapped.includes(id))).toBe(true);
+  });
+
+  it("with nobody ruled out, the plan adds no lineup move of its own", () => {
+    const fine = best.lineup.map((a) => ({ ...a }));
+    const p = planWeek({ ...base, now, heldLineup: { ...held, lineup: fine } });
+    expect(p.held?.swaps).toEqual([]);
+    expect(p.intents.filter((i) => i.type === "set_lineup")).toEqual([]);
+  });
+
+  it("lists free agents for the site's picker: offense by rest of season, K / DEF by this week, nobody rostered", () => {
+    const fa = best.freeAgents ?? [];
+    const rostered = new Set([...rosters.values()].flat().map((p) => p.id));
+    expect(fa.length).toBeGreaterThan(0);
+    expect(fa.some((f) => rostered.has(f.id))).toBe(false);
+    expect(fa.some((f) => f.position === "K" && f.name === "Jason Myers")).toBe(true);
+    for (const f of fa.filter((x) => x.position === "K" || x.position === "DEF")) expect(f.ros).toBe(0);
+  });
+});
