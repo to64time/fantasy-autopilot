@@ -249,6 +249,9 @@ importers:
       '@fa/rules':
         specifier: workspace:*
         version: link:../../rules
+      node-html-parser:
+        specifier: 7.0.1
+        version: 7.0.1
 
   packages/connectors/manual:
     dependencies:

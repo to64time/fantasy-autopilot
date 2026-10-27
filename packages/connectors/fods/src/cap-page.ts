@@ -1,0 +1,347 @@
+/**
+ * Read part: salaries. FODS renders every cap page on the server: the summary stats (space to each line, billing, the
+ * MLE and BAE), each roster unit as a table (`<section class="tc-unit">`: ACTIVE-15, GL, ...) with one column per
+ * season and each year's cell colour-coded by contract type, and the draft picks with their Stepien status.
+ *
+ * `parseMyTeamPage` is verified on Kyle's real My Team page of Oct 20 2026 (fixtures/hawks/fods/my-team-2026-10-20.html).
+ * `parseRostersPage` (all 30 franchises, `/nba/league/rosters`) and `parseCapTablePage` (`/nba/team/<uuid>/cap-table`)
+ * are **unverified**: no capture of either exists yet. They reuse the same unit and row reading and say what they
+ * found; the worker archives the raw page until a real one has been checked (docs/HANDOFF.md, Session 3k).
+ */
+import { type HTMLElement, parse } from "node-html-parser";
+
+export type FodsUnit = "active" | "g-league" | "two-way" | "ir" | "other";
+export type FodsYearKind = "team-option" | "player-option" | "qualifying-offer" | "qo-extended" | "cap-hold" | "ufa-year" | "delayed";
+
+/** The colour key on FODS's cap tables (the border colour of a year's cell). */
+export const FODS_YEAR_COLOURS: Record<string, FodsYearKind> = {
+  E23B3B: "team-option",
+  F2851F: "player-option",
+  E83E8C: "qualifying-offer",
+  F4C20D: "qo-extended",
+  "17A2B8": "cap-hold",
+  "3FA34D": "ufa-year",
+  "9333EA": "delayed",
+};
+
+export interface FodsContractYear {
+  /** "2026-27". */
+  season: string;
+  /** Dollars; null where the contract has ended ("—"). */
+  salary: number | null;
+  kind?: FodsYearKind;
+}
+
+export interface FodsContract {
+  /** FODS player uuid. */
+  id: string;
+  name: string;
+  /** The real NBA team's code as FODS shows it ("IND"). */
+  nbaTeam?: string;
+  /** "G", "F,C"... */
+  position?: string;
+  /** Tags beside the name ("UP/DOWN ELIG"). */
+  tags: string[];
+  unit: FodsUnit;
+  /** This season's salary (the first season column); null when none. */
+  salary: number | null;
+  years: FodsContractYear[];
+}
+
+export interface FodsUnitTable {
+  /** The unit's code and title as FODS shows them ("ACTIVE-15", "Active Roster"). */
+  code: string;
+  title: string;
+  unit: FodsUnit;
+  /** The table's total row by season, when it has one (the active unit does). */
+  totals?: number[];
+  contracts: FodsContract[];
+}
+
+export interface FodsPick {
+  year: number;
+  round: 1 | 2;
+  /** The originating team's code. */
+  from: string;
+  /** FODS's Stepien column ("✓ TRADEABLE", or the lock text; blank for 2nds). */
+  stepien?: string;
+  tradeable?: boolean;
+  note?: string;
+}
+
+export interface FodsCapPage {
+  team?: string;
+  /** "2026-27", from the financial status header. */
+  season?: string;
+  /** The seasons of the salary columns, in order. */
+  seasons: string[];
+  /** Payroll as FODS counts it: the active unit's total for the first season. */
+  payroll?: number;
+  /** Space to each line as FODS shows it (negative = over). */
+  space: { softCap?: number; luxuryTax?: number; apron1?: number; apron2?: number };
+  gLeagueBudget?: number;
+  capLevel?: string;
+  paidUpTo?: number;
+  needBilling?: boolean;
+  freeCapSpace?: boolean;
+  mle?: { used?: number; remaining?: number; status?: string };
+  bae?: { used?: number; remaining?: number; status?: string };
+  tradeRestrictions: string[];
+  /** Roster capacity meters: "15-MAN ROSTER" → 13 of 15. */
+  capacity: Record<string, { used: number; max: number }>;
+  units: FodsUnitTable[];
+  picks: FodsPick[];
+}
+
+export class FodsCapPageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "FodsCapPageError";
+  }
+}
+
+const clean = (s: string | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+const txt = (el: HTMLElement | null | undefined) => clean(el?.text);
+
+/** "$-34,485,757" / "-$1,000" / "$100,000" → dollars; "—" and blanks → null. */
+export function dollars(raw: string | undefined): number | null {
+  const s = clean(raw).replace(/[,\s]/g, "");
+  const m = s.match(/^(-)?\$(-)?(\d+(?:\.\d+)?)$/);
+  if (!m) return null;
+  const v = Number(m[3]);
+  return m[1] || m[2] ? -v : v;
+}
+
+/** "'26-'27" → "2026-27". */
+function seasonOf(header: string): string | undefined {
+  const m = clean(header).match(/^'?(\d{2})\s*-\s*'?(\d{2})$/);
+  return m ? `20${m[1]}-${m[2]}` : undefined;
+}
+
+function unitOf(code: string, title: string): FodsUnit {
+  const s = `${code} ${title}`.toUpperCase();
+  if (/TWO[- ]?WAY|\bTW\b/.test(s)) return "two-way";
+  if (/G-?LEAGUE|\bGL\b/.test(s)) return "g-league";
+  if (/INJUR|\bIR\b/.test(s)) return "ir";
+  if (/ACTIVE|15-MAN/.test(s)) return "active";
+  return "other";
+}
+
+function yearKind(cell: HTMLElement): FodsYearKind | undefined {
+  const style = cell.getAttribute("style") ?? "";
+  const m = style.match(/border:\s*1px solid #([0-9A-Fa-f]{6})/);
+  return m ? FODS_YEAR_COLOURS[m[1]!.toUpperCase()] : undefined;
+}
+
+/** One player row: the player link's cell, the position tag, then a cell per season. */
+function contractRow(tr: HTMLElement, seasons: readonly string[], unit: FodsUnit): FodsContract | undefined {
+  const link = tr.querySelector('a[href^="/nba/player/"]');
+  const id = link?.getAttribute("href")?.match(/^\/nba\/player\/([0-9a-f-]{36})/i)?.[1];
+  if (!link || !id) return undefined;
+  const cells = tr.childNodes.filter((n): n is HTMLElement => (n as HTMLElement).tagName === "TD");
+  const nameCell = cells.find((td) => td.querySelector('a[href^="/nba/player/"]'));
+  const tags = (nameCell?.querySelectorAll("span.tc-tag") ?? []).map(txt).filter(Boolean);
+  // The faint span after the name: the NBA team's code.
+  const team = (nameCell?.querySelectorAll("span") ?? []).map(txt).find((t) => /^[A-Z]{2,4}$/.test(t));
+  const idx = nameCell ? cells.indexOf(nameCell) : -1;
+  const position = idx >= 0 ? txt(cells[idx + 1]?.querySelector("span.tc-tag")) || undefined : undefined;
+  const moneyCells = cells.slice(idx + 2).filter((td) => /^(-?\$-?[\d,]+|—|-|)$/.test(txt(td)) && !td.querySelector("details"));
+  const years: FodsContractYear[] = seasons.map((season, k) => {
+    const cell = moneyCells[k];
+    const kind = cell ? yearKind(cell) : undefined;
+    return { season, salary: cell ? dollars(txt(cell)) : null, ...(kind ? { kind } : {}) };
+  });
+  return { id, name: txt(link), ...(team ? { nbaTeam: team } : {}), ...(position ? { position } : {}), tags, unit, salary: years[0]?.salary ?? null, years };
+}
+
+function seasonsOf(table: HTMLElement): string[] {
+  return table.querySelectorAll("thead th").map((th) => seasonOf(txt(th))).filter((s): s is string => !!s);
+}
+
+function unitTable(section: HTMLElement): FodsUnitTable | undefined {
+  const table = section.querySelector("table.tc-table");
+  if (!table) return undefined;
+  const code = txt(section.querySelector(".tc-unit__id"));
+  const title = txt(section.querySelector(".tc-unit__title"));
+  const unit = table.getAttribute("data-roster") === "active" ? "active" : unitOf(code, title);
+  const seasons = seasonsOf(table);
+  const totalRow = table.querySelectorAll("thead tr").find((tr) => /\bTotal\b/i.test(txt(tr)));
+  const totals = totalRow ? totalRow.querySelectorAll("th").map((th) => dollars(txt(th))).filter((v): v is number => v !== null) : undefined;
+  const contracts = table.querySelectorAll("tbody tr").map((tr) => contractRow(tr, seasons, unit)).filter((c): c is FodsContract => !!c);
+  return { code, title, unit, ...(totals?.length ? { totals } : {}), contracts };
+}
+
+/** The value element right after a `.tc-stat__label` with this text. */
+function stat(root: HTMLElement, label: string): string | undefined {
+  const el = root.querySelectorAll(".tc-stat__label").find((l) => txt(l).toLowerCase() === label.toLowerCase());
+  if (!el) return undefined;
+  let next = el.nextElementSibling;
+  while (next && !txt(next)) next = next.nextElementSibling;
+  return next ? txt(next) : undefined;
+}
+
+/** The MLE / BAE box: its tag (status) and the Used / Remaining amounts. */
+function exception(root: HTMLElement, label: string): FodsCapPage["mle"] {
+  const el = root.querySelectorAll(".tc-stat__label").find((l) => txt(l) === label);
+  const box = el?.parentNode?.parentNode as HTMLElement | undefined;
+  if (!box) return undefined;
+  const amount = (name: string) => {
+    const l = box.querySelectorAll(".tc-stat__label").find((x) => txt(x) === name);
+    const v = l?.nextElementSibling;
+    return v ? dollars(txt(v)) ?? undefined : undefined;
+  };
+  const status = txt(box.querySelector(".tc-tag")) || undefined;
+  return { used: amount("Used"), remaining: amount("Remaining"), ...(status ? { status } : {}) };
+}
+
+function picksOf(root: HTMLElement): FodsPick[] {
+  const table = root.querySelectorAll("table.tc-table").find((t) => /^Draft\b/.test(txt(t.querySelector("thead th"))));
+  if (!table) return [];
+  const out: FodsPick[] = [];
+  for (const tr of table.querySelectorAll("tbody tr")) {
+    const [year, round, from, stepien, note] = tr.querySelectorAll("td").map(txt);
+    const r = round === "1st" ? 1 : round === "2nd" ? 2 : undefined;
+    if (!year || !/^\d{4}$/.test(year) || !r || !from) continue;
+    const s = stepien && stepien !== "—" ? stepien : undefined;
+    out.push({ year: Number(year), round: r, from, ...(s ? { stepien: s, tradeable: /TRADEABLE/i.test(s) && !/NOT|LOCK/i.test(s) } : {}), ...(note ? { note } : {}) });
+  }
+  return out;
+}
+
+function capacityOf(root: HTMLElement): FodsCapPage["capacity"] {
+  const out: FodsCapPage["capacity"] = {};
+  for (const meter of root.querySelectorAll(".tc-meter")) {
+    const label = txt(meter.parentNode?.querySelector("p") as HTMLElement | undefined);
+    const m = txt(meter.querySelector(".tc-meter__count")).match(/^(\d+)\s*\/\s*(\d+)$/);
+    if (label && m) out[label] = { used: Number(m[1]), max: Number(m[2]) };
+  }
+  return out;
+}
+
+const yesNo = (v: string | undefined) => (v === undefined ? undefined : /^YES$/i.test(v) ? true : /^NO$/i.test(v) ? false : undefined);
+const money = (v: string | undefined) => dollars(v) ?? undefined;
+
+/** Every cap-page section `parseMyTeamPage` and the cap table share. */
+function capPage(html: string): FodsCapPage {
+  const root = parse(html);
+  const units = root.querySelectorAll("section.tc-unit").map(unitTable).filter((u): u is FodsUnitTable => !!u);
+  const head = root.querySelectorAll(".tc-panel__head span").map(txt).find((t) => /^FINANCIAL STATUS/i.test(t));
+  const active = units.find((u) => u.unit === "active");
+  const seasons = active ? active.contracts[0]?.years.map((y) => y.season) ?? [] : [];
+  return {
+    team: txt(root.querySelector("h1.tc-page-header__title")) || undefined,
+    season: head?.match(/(\d{4}-\d{2})/)?.[1],
+    seasons,
+    payroll: active?.totals?.[0],
+    space: { softCap: money(stat(root, "Soft Cap Space")), luxuryTax: money(stat(root, "Lux Tax Space")), apron1: money(stat(root, "Apron #1 Space")), apron2: money(stat(root, "Apron #2 Space")) },
+    gLeagueBudget: money(stat(root, "G-League Budget")),
+    capLevel: stat(root, "Cap Level"),
+    paidUpTo: money(stat(root, "Paid Up To")),
+    needBilling: yesNo(stat(root, "Need Billing")),
+    freeCapSpace: yesNo(stat(root, "Free Cap Space")),
+    mle: exception(root, "Mid-Level Exception"),
+    bae: exception(root, "Bi-Annual Exception"),
+    tradeRestrictions: root.querySelectorAll("li").map(txt).filter((t) => /take back|salary|aggregat|apron/i.test(t)),
+    capacity: capacityOf(root),
+    units,
+    picks: picksOf(root),
+  };
+}
+
+/** Kyle's My Team page (`/nba/my-team`). Throws when the page has no active roster unit (not My Team, or signed out). */
+export function parseMyTeamPage(html: string): FodsCapPage {
+  const page = capPage(html);
+  if (!page.units.some((u) => u.unit === "active")) throw new FodsCapPageError("no active roster unit on the page (not My Team, or FODS changed its layout)");
+  return page;
+}
+
+/** One team's cap table (`/nba/team/<uuid>/cap-table`). Unverified: the same unit reading as My Team; may find nothing. */
+export function parseCapTablePage(html: string): FodsCapPage {
+  return capPage(html);
+}
+
+export interface FodsRostersTeam {
+  name: string;
+  /** The franchise's FODS uuid, when the block links to its cap table or team page. */
+  teamId?: string;
+  contracts: FodsContract[];
+  /** A total shown in the block for the first season, when there is one. */
+  payroll?: number;
+}
+
+export interface FodsRostersPage {
+  teams: FodsRostersTeam[];
+  /** Player rows seen that could not be put under a franchise. */
+  unassigned: number;
+  /** Always false until a real page has been checked against this parser. */
+  verified: false;
+}
+
+/** The 30 franchises, as FODS and Fantrax name them. */
+export const NBA_FRANCHISES = [
+  "Atlanta Hawks", "Boston Celtics", "Brooklyn Nets", "Charlotte Hornets", "Chicago Bulls", "Cleveland Cavaliers", "Dallas Mavericks", "Denver Nuggets", "Detroit Pistons", "Golden State Warriors",
+  "Houston Rockets", "Indiana Pacers", "LA Clippers", "Los Angeles Lakers", "Memphis Grizzlies", "Miami Heat", "Milwaukee Bucks", "Minnesota Timberwolves", "New Orleans Pelicans", "New York Knicks",
+  "Oklahoma City Thunder", "Orlando Magic", "Philadelphia 76ers", "Phoenix Suns", "Portland Trail Blazers", "Sacramento Kings", "San Antonio Spurs", "Toronto Raptors", "Utah Jazz", "Washington Wizards",
+] as const;
+
+const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippers$/, "la clippers").replace(/[^a-z0-9]/g, "");
+
+/**
+ * The league's Rosters page (`/nba/league/rosters`): every franchise with its players and salaries. **Unverified.**
+ * Reads the page in document order: a heading-like element naming a franchise (or a link to a team's page) starts its
+ * block; every player row after it belongs to it. Each row is read like a My Team row (first money cell = this
+ * season). A unit section inside a block sets the unit (G-League, two-way); otherwise rows count as active.
+ */
+export function parseRostersPage(html: string, franchises: readonly string[] = NBA_FRANCHISES): FodsRostersPage {
+  const root = parse(html);
+  const byKey = new Map(franchises.map((f) => [franchiseKey(f), f]));
+  const teams = new Map<string, FodsRostersTeam>();
+  let current: FodsRostersTeam | undefined;
+  let unit: FodsUnit = "active";
+  let seasons: string[] = [];
+  let unassigned = 0;
+  const visit = (el: HTMLElement) => {
+    const tag = el.tagName?.toLowerCase();
+    if (!tag) {
+      for (const child of el.childNodes) if (child.nodeType === 1) visit(child as HTMLElement);
+      return;
+    }
+    const own = clean(el.childNodes.filter((n) => n.nodeType === 3).map((n) => n.rawText).join(" "));
+    const named = byKey.get(franchiseKey(tag === "a" || /^h[1-6]$/.test(tag) || el.classList?.contains("tc-unit__title") || el.classList?.contains("tc-panel__head") ? txt(el) : own));
+    if (named && tag !== "td" && tag !== "tr") {
+      current = teams.get(named) ?? { name: named, contracts: [] };
+      teams.set(named, current);
+      unit = "active";
+      const href = el.getAttribute?.("href") ?? el.querySelector?.('a[href^="/nba/team/"]')?.getAttribute("href");
+      const id = href?.match(/\/nba\/team\/([0-9a-f-]{36})/i)?.[1];
+      if (id) current.teamId = id;
+      if (tag === "a" || /^h[1-6]$/.test(tag)) return;
+    }
+    if (tag === "a" && current && !current.teamId) {
+      const id = el.getAttribute("href")?.match(/^\/nba\/team\/([0-9a-f-]{36})/i)?.[1];
+      if (id) current.teamId = id;
+    }
+    if (el.classList?.contains("tc-unit__title") || el.classList?.contains("tc-unit__id")) {
+      const u = unitOf(txt(el), "");
+      if (u !== "other") unit = u;
+    }
+    if (tag === "table") {
+      const s = seasonsOf(el);
+      if (s.length) seasons = s;
+      const totalRow = el.querySelectorAll("thead tr").find((tr) => /\bTotal\b/i.test(txt(tr)));
+      const total = totalRow?.querySelectorAll("th").map((th) => dollars(txt(th))).find((v) => v !== null);
+      if (current && total !== undefined && total !== null && unit === "active" && current.payroll === undefined) current.payroll = total;
+    }
+    if (tag === "tr") {
+      const c = contractRow(el, seasons.length ? seasons : ["current"], unit);
+      if (c) {
+        if (current) current.contracts.push(c);
+        else unassigned++;
+        return;
+      }
+    }
+    for (const child of el.childNodes) if (child.nodeType === 1) visit(child as HTMLElement);
+  };
+  visit(root as unknown as HTMLElement);
+  return { teams: [...teams.values()].filter((t) => t.contracts.length), unassigned, verified: false };
+}

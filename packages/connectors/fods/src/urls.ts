@@ -17,3 +17,8 @@ export const MY_TEAM_URL = `${FODS_ORIGIN}/nba/my-team`;
 export function playerUrl(playerId: string): string {
   return `${FODS_ORIGIN}/nba/player/${playerId}`;
 }
+/** Every franchise with its salaries (unverified page: no capture yet). */
+export const ROSTERS_URL = `${FODS_ORIGIN}/nba/league/rosters`;
+export function capTableUrl(teamId: string): string {
+  return `${FODS_ORIGIN}/nba/team/${teamId}/cap-table`;
+}
