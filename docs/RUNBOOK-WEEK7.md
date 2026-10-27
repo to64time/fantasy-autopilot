@@ -172,3 +172,13 @@ have locked every row. The ruleset now cites that page (`yahoo-team-page-w05`), 
   the current rule, and the first run on the new rank uses the Friday Oct 30 page. Say "switch on the later-week rank"
   in a session: it dry-runs on that Friday's page, shows what changes, and opens a one-line PR for you to merge.
 - The depth study's level clause: settled Oct 14, when decision layer v1.4 shipped.
+- **Decided Tue Oct 27, after Week 7 was graded (Kyle, multiple choice, the recommended option each time):**
+  - Later-week rank: **switch on.** Dry run on the Friday Oct 30 page, shown to Kyle, then the one-line PR
+    (`"laterRank": { "rule": "ros-order" }` in `fixtures/models/nfl-v1.json`) for him to merge; first live use: the
+    Week 8 weekend runs.
+  - NFL automation: **lineups to `auto` after the first confirmed Yahoo save.** Until a `set_lineup` reads `confirmed`
+    on Yahoo, lineups stay on Approve; from then on they save themselves like the Hawks'. Pickups (add, drop, add_drop)
+    go behind Approve (`recommend`) at the same moment (Kyle's Oct 24 choice). Waiver claims stay on Approve. The NFL
+    jobs have no auto path yet (`plan-and-alert` alerts every executable move with Approve): it has to be built first.
+  - ATMFL's report-only scans: **retire them** (one system visiting Yahoo, the account being Kyle's main email). Done
+    on his PC, so it needs a chat with his computer attached.

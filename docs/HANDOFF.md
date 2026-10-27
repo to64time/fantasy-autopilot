@@ -21,10 +21,22 @@ Branch `claude/happy-pascal-43dq2w`, cloud only. Kyle asked where the build plan
   D/ST), 2 unanswered, 0 confirmed; Kyle's saved lineup was the plan's (78.2, hindsight 80.0). Sources this week
   (regret): ours 5.67, FantasyPros 5.81, Yahoo 9.02.
 - Open PRs: only the stale #11 (Oct 17 runbook notes).
-- **Next:** the three Week 7 decisions as multiple choice (BUILD-QUEUE item 2b: later-week rank switch-on with the
-  Fri Oct 30 dry run; any move type to `auto`; retire ATMFL's report-only scans); the PC loop restart (needs his
-  computer) or the Yahoo cloud browser (SETUP §9) before the Week 8 T-90; then BUILD-QUEUE item 4 (ask first which
-  automation levels the site may set).
+- **The three Week 7 decisions, answered (Kyle, multiple choice; RUNBOOK-WEEK7 → "Decided"):**
+  1. Later-week rank: **switch on** after the Fri Oct 30 dry run (a reminder into this session is set for Fri 8 AM PT);
+     the one-line fixture PR for Kyle to merge, then Deploy jobs, before the Week 8 Sunday runs.
+  2. NFL: **lineups to `auto` after the first confirmed Yahoo save**, pickups behind Approve at the same moment, waiver
+     claims on Approve. Not built: `plan-and-alert` has no auto path (a `set_lineup` at `auto` still gets an Approve
+     alert; only `hawks-daily` has `autoSubmit`), and the Yahoo executor sends no push of its own.
+  3. ATMFL's report-only scans: **retire** (on his PC).
+- **Next:**
+  1. Fri Oct 30: the later-rank dry run and PR (above).
+  2. Build the NFL auto path with the first-save gate (e.g. an `automationAfterFirstSave` map in `leagues.json`,
+     applied once the ledger has a confirmed `set_lineup` for the league; read by `splitByPolicy`, the Yahoo
+     executor's ladder check and the site's Settings page; auto rows submitted by `policy:auto`, older open lineups of
+     the week superseded, a push when the row is submitted).
+  3. With Kyle's computer attached: retire ATMFL's scheduled scans, `git pull` and restart the PC loop, before the
+     Week 8 T-90 (Thu Oct 29). Or the Yahoo cloud browser (SETUP §9).
+  4. BUILD-QUEUE item 4 (ask first which automation levels the site may set).
 
 ## Session 3i — Saturday Oct 24, 2026 (1:30 PM PT on) — the first live ESPN reads: refused (HTTP 403)
 Branch `claude/admiring-noether-tensom`, cloud only. Kyle pasted 3h's summary; this chat took over 3h's 3:12 PM check
