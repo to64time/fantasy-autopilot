@@ -27,6 +27,7 @@ import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
 import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
+import { armReadToken } from "../lib/hawks-reads";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -45,6 +46,8 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     const now = new Date();
     const date = opts.date ?? easternDay(now);
     const season = Number(process.env.NBA_SEASON ?? "2027");
+    // The site's start token for reads (trade partners, salaries), refreshed here and nightly by hawks-cap.
+    await armReadToken(db, { now, warn: (m, d) => logger.warn(m, d) });
     const { ruleset, aliases, fit, crosswalk } = hawksConfig();
     // Every Fantrax read of the run in one Browserless connection, closed before the source downloads (billed by the 30 s).
     let roster: FantraxRoster;
@@ -235,6 +238,7 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
     fantraxPeriod: day.fantraxPeriod,
     record: day.record,
     rank: day.rank,
+    teams: day.teams,
     model: day.model,
     games: day.games.length,
     expected: day.plan.expected,

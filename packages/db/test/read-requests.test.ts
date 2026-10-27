@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { claimReadRequest, failStuckReads, finishReadRequest, leagues, recentReadRequests, requestRead, saveTaskToken, stalePendingReads, validTaskToken } from "../src/index";
+import { openMemoryDb } from "../src/testing";
+
+async function setup() {
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+  return h;
+}
+
+const t0 = new Date("2026-10-27T20:00:00Z");
+const at = (min: number) => new Date(t0.getTime() + min * 60_000);
+
+describe("read requests", () => {
+  it("dedupes an open request for the same read, claims once, and closes with the outcome", async () => {
+    const { db, close } = await setup();
+    const a = await requestRead(db, { leagueId: "hawks", kind: "fantrax-team", target: "n506h542mo1jpstj", by: "kyle:site", now: t0 });
+    expect(a.created).toBe(true);
+    const again = await requestRead(db, { leagueId: "hawks", kind: "fantrax-team", target: "n506h542mo1jpstj", by: "kyle:site", now: at(1) });
+    expect(again).toMatchObject({ created: false, request: { id: a.request.id } });
+    // another team, or the salaries, are separate reads
+    expect((await requestRead(db, { leagueId: "hawks", kind: "fantrax-team", target: "swa0oyyamo1jpsti", by: "kyle:site", now: at(1) })).created).toBe(true);
+    expect((await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now: at(1) })).created).toBe(true);
+
+    expect(await claimReadRequest(db, a.request.id, at(2))).toMatchObject({ status: "running" });
+    expect(await claimReadRequest(db, a.request.id, at(2))).toBeUndefined();
+    await finishReadRequest(db, a.request.id, { ok: true, note: "Boston Celtics: 15 players", now: at(3) });
+    const [latest] = await recentReadRequests(db, "hawks", { kind: "fantrax-team", limit: 1 });
+    expect(latest).toMatchObject({ target: "swa0oyyamo1jpsti", status: "pending" });
+    const done = (await recentReadRequests(db, "hawks")).find((r) => r.id === a.request.id)!;
+    expect(done).toMatchObject({ status: "done", note: "Boston Celtics: 15 players" });
+    // once closed, the same read can be asked again
+    expect((await requestRead(db, { leagueId: "hawks", kind: "fantrax-team", target: "n506h542mo1jpstj", by: "kyle:site", now: at(4) })).created).toBe(true);
+    await close();
+  });
+
+  it("finds requests nobody started and fails ones whose task died", async () => {
+    const { db, close } = await setup();
+    const a = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now: t0 });
+    expect(await stalePendingReads(db, { now: at(1) })).toEqual([]);
+    expect((await stalePendingReads(db, { now: at(3) })).map((r) => r.id)).toEqual([a.request.id]);
+    await claimReadRequest(db, a.request.id, at(3));
+    expect(await failStuckReads(db, { now: at(10) })).toBe(0);
+    expect(await failStuckReads(db, { now: at(20) })).toBe(1);
+    expect((await recentReadRequests(db, "hawks"))[0]).toMatchObject({ status: "failed" });
+    await close();
+  });
+});
+
+describe("task tokens", () => {
+  it("hands out the newest token while it has time left", async () => {
+    const { db, close } = await setup();
+    expect(await validTaskToken(db, "hawks-read", { now: t0 })).toBeUndefined();
+    await saveTaskToken(db, { taskId: "hawks-read", token: "tok-1", expiresAt: at(30) });
+    expect(await validTaskToken(db, "hawks-read", { now: t0 })).toBe("tok-1");
+    expect(await validTaskToken(db, "hawks-read", { now: at(29.5) })).toBeUndefined();
+    await saveTaskToken(db, { taskId: "hawks-read", token: "tok-2", expiresAt: at(24 * 60) });
+    expect(await validTaskToken(db, "hawks-read", { now: at(29.5) })).toBe("tok-2");
+    await close();
+  });
+});

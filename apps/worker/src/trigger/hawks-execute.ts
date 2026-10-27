@@ -9,16 +9,18 @@
  * stays failed and the next plan proposes afresh. Every move a run settles (confirmed or failed) is one push to Kyle;
  * for a lineup the `auto` level submitted, the confirmed push is "lineup changed" with the gain and the plan's text.
  */
-import { concurrencyLimit, logger, schedules, task } from "@trigger.dev/sdk";
+import { concurrencyLimit, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
 import { executionPolicy } from "@fa/core";
-import { type Db, type LeagueSettings, actions, history, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
+import { type Db, type LeagueSettings, actions, failStuckReads, history, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
 import { easternDay } from "@fa/ingest";
 import type { SlotAssignment } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
 import { env } from "../lib/env";
 import { type FantraxSession, archiveFantraxRoster, fantraxSignInStop, hawksConfig, openFantrax } from "../lib/hawks";
 import { AUTO_ACTOR } from "../lib/auto";
+import { HAWKS_READ, startStaleReads } from "../lib/hawks-reads";
+import type { hawksRead } from "./hawks-read";
 import { HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
 
 export interface HawksExecuteReport {
@@ -149,6 +151,14 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       } catch (e) {
         logger.warn("hawks execute: push failed", { title: p.title, error: (e as Error).message });
       }
+    }
+    // Reads the site asked for but could not start (no token, or the start failed): started from here.
+    try {
+      await failStuckReads(db);
+      const started = await startStaleReads(db, (id) => tasks.trigger<typeof hawksRead>(HAWKS_READ, { requestId: id }, { idempotencyKey: `read-${id}` }));
+      if (started.length) logger.info("started waiting reads", { started });
+    } catch (e) {
+      logger.warn("hawks execute: waiting reads not started", { error: (e as Error).message });
     }
     return report;
   } finally {

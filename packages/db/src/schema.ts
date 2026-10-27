@@ -398,6 +398,46 @@ export const executorWakeups = pgTable("executor_wakeups", {
   createdAt: createdAt(),
 });
 
+/**
+ * Reads Kyle asks for from the site (Kyle, Oct 27 2026): another team's roster from Fantrax for a trade grade, or the
+ * salaries from FODS. The site writes a row and starts the worker's `hawks-read` task with the token in `task_tokens`;
+ * the task claims the row (pending → running), reads through Browserless, archives snapshots and closes it (done or
+ * failed with the reason). A row nobody started is picked up by the next quarter-hour executor pass.
+ */
+export const readRequests = pgTable(
+  "read_requests",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => leagues.id),
+    /** "fantrax-team" (target = the Fantrax team id) or "fods-cap". */
+    kind: text("kind").notNull(),
+    target: text("target"),
+    /** pending → running → done | failed. */
+    status: text("status").notNull().default("pending"),
+    requestedBy: text("requested_by").notNull(),
+    requestedAt: timestamp("requested_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }),
+    finishedAt: timestamp("finished_at", { withTimezone: true, mode: "date" }),
+    /** What the read found, or why it failed. */
+    note: text("note"),
+  },
+  (t) => [index("read_requests_lookup").on(t.leagueId, t.kind, t.requestedAt), check("read_requests_status", sql`${t.status} in ('pending', 'running', 'done', 'failed')`)],
+);
+
+/**
+ * A Trigger.dev public trigger token per task the site may start without a secret key of its own: minted inside a
+ * worker run (scope `trigger:tasks:<taskId>`, multi-use, a day or so), refreshed by the runs that mint it. It can start
+ * that one task and nothing else.
+ */
+export const taskTokens = pgTable("task_tokens", {
+  taskId: text("task_id").primaryKey(),
+  token: text("token").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+  createdAt: createdAt(),
+});
+
 export type League = typeof leagues.$inferSelect;
 export type Action = typeof actions.$inferSelect;
 export type ActionEvent = typeof actionEvents.$inferSelect;
@@ -408,3 +448,4 @@ export type Snapshot = typeof snapshots.$inferSelect;
 export type RulesetVersion = typeof rulesetVersions.$inferSelect;
 export type BrowserSession = typeof browserSessions.$inferSelect;
 export type ExecutorWakeup = typeof executorWakeups.$inferSelect;
+export type ReadRequest = typeof readRequests.$inferSelect;

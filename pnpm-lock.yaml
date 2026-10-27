@@ -152,6 +152,9 @@ importers:
       '@fa/connector-fantrax':
         specifier: workspace:*
         version: link:../../packages/connectors/fantrax
+      '@fa/connector-fods':
+        specifier: workspace:*
+        version: link:../../packages/connectors/fods
       '@fa/connector-manual':
         specifier: workspace:*
         version: link:../../packages/connectors/manual

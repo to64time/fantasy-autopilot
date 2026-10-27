@@ -1,0 +1,185 @@
+/**
+ * Reads for the Hawks' cap sheet and trades (Kyle, Oct 27 2026): the salaries from FODS (My Team and the league's
+ * Rosters page, nightly and on request) and another team's roster from Fantrax (on request, for a trade grade). Both
+ * go through Browserless with Kyle's cookie, never straight from Trigger.dev (CLAUDE.md hard rule 7), and both only
+ * read. The site asks with a `read_requests` row and starts `hawks-read` with the token in `task_tokens`; the
+ * quarter-hour executor pass starts any request the site could not.
+ */
+import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsRemoteBrowser, LoginRequiredError as FodsLoginRequiredError, readLeagueCap } from "@fa/connector-fods";
+import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
+import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
+import { easternDay, saveSnapshot } from "@fa/ingest";
+import { auth } from "@trigger.dev/sdk";
+import { and, eq, gte, sql } from "drizzle-orm";
+import { connectBrowserless } from "./browserless";
+import { env } from "./env";
+import { type FantraxSession, type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, hawksConfig, hawksTeamValues } from "./hawks";
+
+export const HAWKS_LEAGUE = "hawks";
+/** The task the site starts for a read. */
+export const HAWKS_READ = "hawks-read";
+/** How long a minted start token lives: past the next nightly mint, so one missed run leaves no gap. */
+export const READ_TOKEN_TTL_MS = 26 * 3_600_000;
+
+export class MissingFodsCookieError extends Error {
+  constructor() {
+    super("Missing environment variable FODS_COOKIE (Kyle's FODS session cookie; docs/SETUP.md §10)");
+    this.name = "MissingFodsCookieError";
+  }
+}
+
+/** Kyle's FODS session for a cloud read: page loads in a Browserless browser holding FODS_COOKIE; GETs only. */
+export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser> } = {}): BrowserFodsBrowser {
+  const cookie = process.env.FODS_COOKIE;
+  if (!cookie) throw new MissingFodsCookieError();
+  if (!opts.connect && !process.env.BROWSERLESS_TOKEN) throw new MissingBrowserlessTokenError();
+  return new BrowserFodsBrowser({ connect: opts.connect ?? (connectBrowserless as unknown as () => Promise<FodsRemoteBrowser>), cookie, userAgent: env.fantraxUserAgent() });
+}
+
+/** The page without its scripts, styles and runs of blank space: what is kept to check an unverified parser. */
+export function slimHtml(html: string): string {
+  return html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "<script></script>")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "<style></style>")
+    .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, "<svg></svg>")
+    .replace(/\s+/g, " ");
+}
+
+/** Whether a raw Rosters page was kept in the last week (it is kept until the parser has been checked on one). */
+async function rawRostersKeptSince(db: Db, since: Date): Promise<boolean> {
+  const rows = await db
+    .select({ id: snapshots.id })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, HAWKS_LEAGUE), eq(snapshots.kind, "fods-rosters"), gte(snapshots.fetchedAt, since), sql`${snapshots.payload} ? 'html'`))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/**
+ * The salary read: My Team (`fods-my-team` snapshot) and the Rosters page (`fods-rosters`: the parsed franchises, and
+ * the slimmed page itself while the parser is unverified, when it found fewer than 30 franchises or none was kept this
+ * week). Returns the line the request is closed with.
+ */
+export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date; franchises?: readonly string[] }): Promise<string> {
+  const read = await readLeagueCap(deps.fods, { franchises: deps.franchises });
+  const date = easternDay(deps.now);
+  await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: "fods-my-team", periodKey: date, fetchedAt: read.myTeamAt, payload: { page: read.myTeam } });
+  const teams = read.rosters?.teams.length ?? 0;
+  const keepRaw = !!read.rostersHtml && (teams < 30 || !(await rawRostersKeptSince(db, new Date(deps.now.getTime() - 7 * 86_400_000))));
+  await saveSnapshot(db, {
+    leagueId: HAWKS_LEAGUE,
+    source: "fods",
+    kind: "fods-rosters",
+    periodKey: date,
+    fetchedAt: read.rostersAt ?? read.myTeamAt,
+    payload: { verified: false, ...(read.rosters ? { page: read.rosters } : {}), ...(read.rostersError ? { error: read.rostersError } : {}), ...(keepRaw ? { html: slimHtml(read.rostersHtml!) } : {}) },
+  });
+  const payroll = read.myTeam.payroll !== undefined ? `$${(read.myTeam.payroll / 1e6).toFixed(3)}M` : "not shown";
+  return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises`}`;
+}
+
+/**
+ * Another team's roster from Fantrax (archived as a `fantrax-roster` read "trade"), then its rest-of-season values
+ * (`hawks-team-values`), computed like the Hawks' own. The Fantrax connection closes before the sources load.
+ */
+export async function readHawksTeam(db: Db, deps: { teamId: string; now: Date; openFantrax: () => FantraxSession; sources: () => Promise<HawksSources> }): Promise<string> {
+  const date = easternDay(deps.now);
+  const fx = deps.openFantrax();
+  let read: Awaited<ReturnType<typeof fetchTeamRosterInfo>>;
+  try {
+    read = await fetchTeamRosterInfo(fx.client, deps.teamId);
+  } finally {
+    await fx.close();
+  }
+  await archiveFantraxRoster(db, { data: read.data, date, now: deps.now, teamId: read.roster.teamId, read: "trade" });
+  const { ruleset, fit, crosswalk, aliases } = hawksConfig();
+  const sources = await deps.sources();
+  sources.ruleset = ruleset;
+  const values = hawksTeamValues({ roster: read.roster, sources, fit, date, crosswalk, aliases });
+  await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fantrax", kind: "hawks-team-values", periodKey: date, fetchedAt: deps.now, payload: { ...values, generatedAt: deps.now.toISOString(), teams: read.roster.teams } });
+  return `${values.teamName}: ${values.ros.length} players valued${values.unmatched.length ? `; no ESPN match for ${values.unmatched.join(", ")}` : ""}`;
+}
+
+/** A failed read in one line for the site, and whether it is FODS asking for a sign-in (an exception for Kyle). */
+export function readFailure(e: unknown): { note: string; fodsSignIn?: boolean } {
+  if (e instanceof MissingFodsCookieError) return { note: "FODS_COOKIE is not set on Trigger.dev (Production): add Kyle's FODS cookie (docs/SETUP.md §10)", fodsSignIn: true };
+  if (e instanceof FodsLoginRequiredError) return { note: `FODS asked for a sign-in, so nothing was read: refresh FODS_COOKIE on Trigger.dev (docs/SETUP.md §10). ${e.message}`, fodsSignIn: true };
+  if (e instanceof FodsBrowserUnavailableError || e instanceof FantraxBrowserUnavailableError) return { note: `Browserless could not open a browser, so nothing was read; ask again later. ${e.message}` };
+  if (e instanceof MissingFantraxCookieError || e instanceof FantraxLoginRequiredError) return { note: `Fantrax asked for a sign-in, so nothing was read: refresh FANTRAX_COOKIE (docs/SETUP.md §8); the Hawks plan run raises it too. ${(e as Error).message}` };
+  if (e instanceof MissingBrowserlessTokenError) return { note: e.message };
+  if (e instanceof TeamRosterUnsupportedError) return { note: e.message };
+  return { note: (e as Error).message ?? String(e) };
+}
+
+export interface ReadDeps {
+  now?: () => Date;
+  openFods: () => FodsBrowser & { close(): Promise<void> };
+  openFantrax: () => FantraxSession;
+  sources: () => Promise<HawksSources>;
+  /** One push to Kyle (the FODS sign-in exception's first time). */
+  notify?: (title: string, body: string) => Promise<void>;
+}
+
+const FANTRAX_TEAM_ID = /^[a-z0-9]{16}$/;
+
+/** Run one request: claim it (once), read, close it with what was found or why not. Never throws for a failed read. */
+export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promise<{ status: "done" | "failed" | "skipped"; note: string; request?: ReadRequest }> {
+  const now = deps.now ?? (() => new Date());
+  const req = await claimReadRequest(db, id, now());
+  if (!req) return { status: "skipped", note: "not pending (already started, finished, or unknown)" };
+  try {
+    let note: string;
+    if (req.kind === "fods-cap") {
+      const fods = deps.openFods();
+      try {
+        note = await readHawksCap(db, { fods, now: now() });
+      } finally {
+        await fods.close();
+      }
+    } else if (req.kind === "fantrax-team") {
+      if (!req.target || !FANTRAX_TEAM_ID.test(req.target)) throw new Error(`not a Fantrax team id: ${req.target ?? "(none)"}`);
+      note = await readHawksTeam(db, { teamId: req.target, now: now(), openFantrax: deps.openFantrax, sources: deps.sources });
+    } else throw new Error(`unknown read kind ${req.kind}`);
+    await finishReadRequest(db, id, { ok: true, note, now: now() });
+    return { status: "done", note, request: req };
+  } catch (e) {
+    const f = readFailure(e);
+    await finishReadRequest(db, id, { ok: false, note: f.note, now: now() });
+    if (f.fodsSignIn) {
+      // Not blocking: a stale FODS cookie stops the salary reads, never the lineups.
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE, kind: "fods-login-required", message: f.note, blocks: false });
+      if (raised.created) await deps.notify?.("Hawks: FODS needs a sign-in", "The salary read could not sign in to FODS. Refresh FODS_COOKIE on Trigger.dev (docs/SETUP.md §10); lineups are not affected.").catch(() => undefined);
+    }
+    return { status: "failed", note: f.note, request: req };
+  }
+}
+
+export type MintTaskToken = (taskId: string, expiresAt: Date) => Promise<string>;
+/** A multi-use token that may start `taskId` and nothing else, signed inside the run with the environment's key. */
+export const mintReadToken: MintTaskToken = (taskId, expiresAt) => auth.createTriggerPublicToken(taskId, { expirationTime: expiresAt, multipleUse: true });
+
+/** Store a fresh start token for `hawks-read`. Never throws: without one, requests wait for the quarter-hour pass. */
+export async function armReadToken(db: Db, opts: { now?: Date; mint?: MintTaskToken; warn?: (message: string, data: Record<string, unknown>) => void } = {}): Promise<boolean> {
+  try {
+    const expiresAt = new Date((opts.now ?? new Date()).getTime() + READ_TOKEN_TTL_MS);
+    await saveTaskToken(db, { taskId: HAWKS_READ, token: await (opts.mint ?? mintReadToken)(HAWKS_READ, expiresAt), expiresAt });
+    return true;
+  } catch (e) {
+    opts.warn?.("read token not stored; requests wait for the quarter-hour pass", { error: (e as Error).message });
+    return false;
+  }
+}
+
+/** Start the requests nobody started (the site's start failed, or there was no token). */
+export async function startStaleReads(db: Db, start: (requestId: string) => Promise<unknown>, opts: { now?: Date } = {}): Promise<string[]> {
+  const started: string[] = [];
+  for (const r of await stalePendingReads(db, { now: opts.now })) {
+    try {
+      await start(r.id);
+      started.push(r.id);
+    } catch {
+      // the next pass tries again
+    }
+  }
+  return started;
+}
