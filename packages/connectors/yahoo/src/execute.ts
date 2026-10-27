@@ -5,8 +5,8 @@
  * page it needs before anything was posted; nothing is retried blindly and nothing is ever marked done
  * without the platform showing it.
  */
-import { type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPolicy, isWaiverClaimNote } from "@fa/core";
-import { type Action, type Db, type LeagueSettings, LeaseLostError, actionEvents, actions, databaseNow, history, isPaused, leagues, openExceptions, raiseException, recordNote, snapshots, transition } from "@fa/db";
+import { AUTO_ACTOR, type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPolicy, isWaiverClaimNote } from "@fa/core";
+import { type Action, type Db, type LeagueSettings, LeaseLostError, actionEvents, actions, databaseNow, history, isPaused, leagues, openExceptions, raiseException, recordNote, settingsInForce, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
@@ -134,7 +134,8 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
   const guardrails = new Set<string>();
   const [league] = await db.select().from(leagues).where(eq(leagues.id, input.leagueId));
   if (!league) throw new Error(`League ${input.leagueId} is not in the database`);
-  const settings = (league.settings ?? {}) as LeagueSettings;
+  // The levels in force: after the league's first confirmed lineup save, its after-first-save block applies.
+  const { settings } = await settingsInForce(db, input.leagueId, (league.settings ?? {}) as LeagueSettings);
   const valuable = await valuablePlayerIds(db, input.leagueId);
   const blocking = await openExceptions(db, input.leagueId);
   const rows = await db.select().from(actions).where(and(eq(actions.leagueId, input.leagueId), eq(actions.status, "submitted"))).orderBy(actions.createdAt);
@@ -143,6 +144,10 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
   const clock = input.now ?? (await databaseNow(db));
   const holds = new Map(await Promise.all(rows.map(async (a) => [a.id, await holdState(db, a.id, clock)] as const)));
   const queue = [...rows.filter((a) => !holds.get(a.id)!.holds), ...rows.filter((a) => holds.get(a.id)!.holds)];
+  /** Lineups the planner submitted itself (level auto): a newer one closes an older approved lineup of its week unsent. */
+  const autoSubmitted = new Set(
+    (await Promise.all(rows.filter((a) => a.type === "set_lineup").map(async (a) => ((await history(db, a.id)).some((e) => e.toStatus === "submitted" && e.actor === AUTO_ACTOR) ? a.id : undefined)))).filter((id): id is string => !!id),
+  );
   /** Moves held in a row this pass: after two, Yahoo is refusing pages generally and the rest wait for the next pass. */
   let heldInARow = 0;
   for (const a of queue) {
@@ -166,6 +171,16 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       await input.beforeWrite?.();
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor, note: `approved for week ${rowWeek}, the executor is in week ${input.currentWeek}: not run` });
       report.results.push({ actionId: a.id, type: a.type, outcome: "skipped", note: r.ok ? `expired: week ${rowWeek} is over` : `stale week ${rowWeek}, could not expire (${r.reason})` });
+      continue;
+    }
+    // An approved lineup with a newer one for the same week that the planner submitted itself (level auto: the Sunday
+    // plan, then a T-90 run, while no executor was on): the newer one is the lineup wanted now, so the older one is
+    // closed unsent and never posts a lineup about to be replaced. Lineups Kyle approved himself all run, in order.
+    const newer = a.type === "set_lineup" ? rows.filter((b) => b.type === "set_lineup" && b.periodKey === a.periodKey && b.createdAt > a.createdAt && autoSubmitted.has(b.id)).at(-1) : undefined;
+    if (newer) {
+      await input.beforeWrite?.();
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor, note: `superseded by a newer approved lineup for the week (${newer.id}): not run` });
+      report.results.push({ actionId: a.id, type: a.type, outcome: "skipped", note: r.ok ? `superseded by ${newer.id}` : `superseded by ${newer.id}, could not expire (${r.reason})` });
       continue;
     }
     if (a.approvalExpiresAt && a.approvalExpiresAt < now) {

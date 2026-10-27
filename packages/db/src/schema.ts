@@ -114,6 +114,11 @@ export interface InjuryOverride {
 export interface LeagueSettings {
   strategy?: "compete" | "rebuild";
   automation?: Partial<Record<(typeof ACTION_TYPES)[number], (typeof AUTOMATION_LEVELS)[number]>>;
+  /**
+   * Levels that take over from `automation` once the platform has confirmed the league's first lineup save made by an
+   * executor (`firstLineupSave`; derived from the ledger by `settingsInForce`, never written when it happens).
+   */
+  automationAfterFirstSave?: Partial<Record<(typeof ACTION_TYPES)[number], (typeof AUTOMATION_LEVELS)[number]>>;
   /** Canonical ids never dropped or offered by the system. */
   protectedPlayerIds?: string[];
   /** Names beside the ids, for pages and alerts. */

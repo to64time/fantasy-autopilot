@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { WEEKDAYS, leagues } from "@fa/db";
+import { type LeagueSettings, WEEKDAYS, leagues, settingsInForce } from "@fa/db";
 import { leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
 import { actionLabel, when } from "@/lib/format";
@@ -14,7 +14,10 @@ export default async function Settings({ params, searchParams }: { params: Promi
   const sp = await searchParams;
   const l = await leagueOr404(league);
   const [row] = await db().select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, l.id));
-  const s = row?.settings ?? {};
+  const stored = (row?.settings ?? {}) as LeagueSettings;
+  // The levels in force: the after-first-save block applies once a lineup the executor saved reads confirmed.
+  const { settings: s, firstSave } = await settingsInForce(db(), l.id, stored);
+  const after = Object.entries(stored.automationAfterFirstSave ?? {});
   const r = l.registry;
   const teams = Object.entries(r?.teamNames ?? {}).sort((a, b) => Number(a[0]) - Number(b[0]));
   const alert = r?.waivers?.alert;
@@ -79,7 +82,13 @@ export default async function Settings({ params, searchParams }: { params: Promi
         {Object.keys(s.automation ?? {}).length === 0 ? <p className="empty">Nothing set: every move type is off.</p> : (
           <ul className="plain">{Object.entries(s.automation ?? {}).map(([type, level]) => <li key={type} className="row" style={{ justifyContent: "space-between" }}><span>{actionLabel(type)}</span><span className="muted">{LEVELS[level as string] ?? level}</span></li>)}</ul>
         )}
-        <p className="notes">Set in <code>leagues/leagues.json</code> (automation) and written by Set up database. Trades are never on the ladder: every send is yours.</p>
+        {after.length ? (
+          <>
+            <p className="ink2">{firstSave ? <>In force since the first confirmed lineup save, {when(firstSave.at)}:</> : <>Waiting for the first lineup the executor saves and confirms on the platform; then:</>}</p>
+            <ul className="plain">{after.map(([type, level]) => <li key={type} className="row" style={{ justifyContent: "space-between" }}><span>{actionLabel(type)}</span><span className="muted">{LEVELS[level as string] ?? level}</span></li>)}</ul>
+          </>
+        ) : null}
+        <p className="notes">Set in <code>leagues/leagues.json</code> (automation{after.length ? ", automationAfterFirstSave" : ""}) and written by Set up database. Trades are never on the ladder: every send is yours.</p>
       </section>
 
       <section className="card stack-sm" aria-labelledby="prefs">

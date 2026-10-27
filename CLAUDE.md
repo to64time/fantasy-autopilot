@@ -16,7 +16,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   moves keep running when his PC is off), under the same ledger, ladder, guardrails and re-read. No Yahoo password is
   ever stored; a cloud session reuses a signed-in session, stored encrypted, and stops and alerts Kyle when Yahoo asks
   him to sign in again. Never attempt to get past a CAPTCHA or 2FA. Yahoo's API is read-only; the API application
-  stays skipped for now. **The cloud browser runs at Browserless, driven from Trigger.dev** (Kyle, Oct 17 2026):
+  stays skipped for now. **Week 7 decisions (Kyle, Oct 27 2026):** once the first lineup an executor saves on Yahoo
+  reads `confirmed`, lineups go to `auto` and pickups / waiver claims behind Approve (`automationAfterFirstSave` in
+  `leagues/leagues.json`, applied from the ledger by `@fa/db` `settingsInForce`); the later-week rank goes on after the
+  Fri Oct 30 dry run; ATMFL's report-only scans are retired (on his PC). **The cloud browser runs at Browserless, driven from Trigger.dev** (Kyle, Oct 17 2026):
   Trigger.dev's terms forbid browsing third-party sites from its own servers without a proxy, and GitHub's forbid it
   on hosted runners, so never run a browser against Yahoo directly on either (account suspension).
 - **Atlanta Hawks** — 30-team NBA dynasty, The Dynasty Association: head-to-head **points** on **Fantrax** (league
@@ -88,7 +91,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (all teams -> roster-import snapshot + detected manual overrides), `parseRosterForm`/`buildLineupBody`, `setLineup`
   (post, re-read, confirm only from the re-read), `addDrop` (add / drop / add_drop / waiver_claim through the players
   list and the confirmation page, confirmed from the re-read; a claim only from a pending-claims block), `executeSubmitted`
-  (runs ledger rows in status `submitted`: set_lineup and the four transaction types; never drops a protected player;
+  (runs ledger rows in status `submitted`: set_lineup and the four transaction types; the ladder in force, `settingsInForce`;
+  an older approved lineup expired unsent once a newer one of its week was submitted at `auto`; never drops a protected player;
   a drop of a player the latest plan marked valuable, or any trade send, only with Kyle's own approval; a move whose
   page Yahoo will not show, or an unexpected error before a save, holds it (`held`, still approved; moves never held go
   first; retried after 10 minutes, failed after three tries over an hour, `holdState`); the lease, the row and the
@@ -250,7 +254,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `YAHOO_CLOUD` on a cloud roster read 15 minutes before each, keyed on each run's instant; `yahoo-cloud` /
   `yahoo-cloud-dispatch`: the cloud browser over Browserless, probe / read / run, `docs/SETUP.md` §9, the dispatcher's
   decision in `lib/dispatch.ts` (held moves paced by their own retry time); `plan-and-alert`:
-  the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; `grade-week`: Tuesday scorecard plus a
+  the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; a move whose level in force is `auto` is
+  submitted by the planner (`lib/auto.ts` `submitAutoMoves`, actor `policy:auto`, the week's older lineups waiting on
+  Kyle cancelled) with an information push that warns when the executor has not passed in 20 minutes; `grade-week`: Tuesday scorecard plus a
   `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
   sources tally; `hawks-daily` at level `auto` submits the lineup itself (`autoSubmit`, actor `policy:auto`) and starts
   `hawks-execute-now`; `hawks-execute` every 15 min and `hawks-execute-now`, started by an Approve tap, one at a time under the
@@ -274,7 +280,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   writes it from `leagues/leagues.json` on `pnpm db:seed`, the file winning for every key the site cannot edit and the
   site's team names / waiver alert kept unless `--registry-from-file`; `readRegistry`, `updateRegistry` for the site),
   executor lease (`src/leases.ts`: one executor per league at a time, database clock; `last_pass_at` = the latest
-  pass's start, the site's "executor last seen") and the sealed browser session (`src/browser-sessions.ts`), action ledger (`src/ledger.ts`: idempotent
+  pass's start, the site's "executor last seen") and the sealed browser session (`src/browser-sessions.ts`), the ladder in
+  force (`src/automation.ts`: a league's `automationAfterFirstSave` levels on top of `automation` once `firstLineupSave`,
+  an executor's `submitted` → `confirmed` lineup, exists; `settingsInForce`, read by the alerts, the Yahoo executor and
+  the site's Settings page; nothing is written when it opens), action ledger (`src/ledger.ts`: idempotent
   `recordIntent`, guarded `transition`, `applyDecision` for alert taps via `@fa/core` `APPROVAL_TRANSITIONS`, `expireOpen`
   after a week is graded, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /
   `applyPreferences` write `leagues/leagues.json` → `preferences` into `leagues.settings` on `pnpm db:seed`: protected

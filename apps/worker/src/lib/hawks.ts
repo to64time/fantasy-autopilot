@@ -31,9 +31,10 @@ import {
 import type { NbaFit } from "@fa/models";
 import { appearanceRate, projectNba } from "@fa/models";
 import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type MatchupOdds, type MatchupPlayer, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, matchupOdds, nbaAppearances, nbaDayContexts, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
-import { type Db, actions, snapshots, transition } from "@fa/db";
+import { type Db, snapshots } from "@fa/db";
 import { type Ruleset, requireRuleset } from "@fa/rules";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte } from "drizzle-orm";
+import { cancelOpenLineups } from "./auto";
 import { type JsonBrowser, connectBrowserless, fetchJsonInBrowser } from "./browserless";
 import { env, repoFile } from "./env";
 
@@ -527,18 +528,8 @@ export function hawksMatchup(mine: FantraxRoster, theirs: FantraxRoster, sources
 }
 
 /** Cancel every other open set_lineup row of the day (proposed / awaiting_approval / alerted); returns the ids cancelled. */
-export async function supersedeOpenLineups(db: Db, periodKey: string, keepId: string, note: string): Promise<string[]> {
-  const open = await db
-    .select({ id: actions.id, status: actions.status })
-    .from(actions)
-    .where(and(eq(actions.leagueId, "hawks"), eq(actions.type, "set_lineup"), eq(actions.periodKey, periodKey), inArray(actions.status, ["proposed", "awaiting_approval", "alerted"])));
-  const done: string[] = [];
-  for (const o of open) {
-    if (o.id === keepId) continue;
-    const r = await transition(db, { actionId: o.id, from: o.status, to: "cancelled", actor: "planner:hawks", note });
-    if (r.ok) done.push(o.id);
-  }
-  return done;
+export function supersedeOpenLineups(db: Db, periodKey: string, keepId: string, note: string): Promise<string[]> {
+  return cancelOpenLineups(db, { leagueId: "hawks", periodKey, keepId, note, actor: "planner:hawks" });
 }
 
 /**

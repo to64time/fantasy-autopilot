@@ -17,8 +17,10 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
-**Status (Oct 22, Session 3g):** item 1 dropped by Kyle; item 2's builds done (2a, the 2b review), its three decisions
-wait for Tuesday Oct 27; item 3 built (PR #31 the registry, then the site PR stacked on it); next is item 4 (ask
+**Status (Oct 27, Session 3j):** item 2's three decisions answered (RUNBOOK-WEEK7 → "Decided"): later-week rank on
+after the Fri Oct 30 dry run; NFL lineups to `auto` after the first confirmed Yahoo save (needs the NFL auto path
+built); ATMFL's scans retired (on Kyle's PC). **Status (Oct 22, Session 3g):** item 1 dropped by Kyle; item 2's builds
+done (2a, the 2b review), its three decisions wait for Tuesday Oct 27; item 3 built (PR #31 the registry, then the site PR stacked on it); next is item 4 (ask
 first which automation levels the site may set).
 
 | # | Item | Size | Ask Kyle first |

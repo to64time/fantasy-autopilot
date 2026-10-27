@@ -131,6 +131,9 @@ export function idempotencyKey(input: {
  */
 export type ExecutionPolicy = "never" | "after-approval" | "auto";
 
+/** Who submits a move at automation level `auto` (the planner itself, no Approve), as the ledger event's actor. */
+export const AUTO_ACTOR = "policy:auto";
+
 /**
  * The note an executor writes when a pickup is confirmed as a waiver claim placed: the platform shows the claim
  * pending, not the player on the roster. Whether the claim won is read later from the roster imports.
