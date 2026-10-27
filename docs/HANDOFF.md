@@ -4,6 +4,20 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3k — Tuesday Oct 27, 2026 (evening) — BUILD-QUEUE items 5 and 6 (Hawks cap sheet, Hawks trades)
+Branch `claude/eloquent-lamport-2hei6f`, cloud only (no computer attached). Kyle pasted 3j's summary; this chat took the
+next build. Asked first (multiple choice):
+- **Salaries come from FODS, read in the cloud** (Kyle): a Browserless read of FODS's My Team and Rosters pages with his
+  FODS cookie (`FODS_COOKIE`, pasted once like Fantrax's), read only, about one unit a day. Fantrax has no salary data
+  (`miscData.transactionSalaryBudgetInfo` is empty in the Oct 21 capture). FODS's My Team page of Oct 20 has the
+  5-year salaries, MLE/BAE, the billing flag and the picks with their Stepien status; the Rosters page lists all 30
+  teams with salaries (not captured yet, so its parser is unverified).
+- **The other team's roster is read from Fantrax on demand** (Kyle): a site button starts a Trigger.dev task that reads
+  the team through Browserless (`fetchTeamRosterInfo`). Already working in production: `hawks-daily`'s opponent reads
+  since Oct 23 (three teams, each answer naming that team, `fantrax-roster` snapshots with `read: "opponent"`).
+- **PR #11 closed** (Kyle): its runbook notes described main as of Oct 17.
+- Build in progress; this section is completed at the end of the session.
+
 ## Session 3j, continued — Tuesday Oct 27, 2026 — BUILD-QUEUE item 4 (act from the site)
 Same chat and branch (`claude/happy-pascal-43dq2w`, restarted from main after PR #40 merged). Kyle: "build BUILD-QUEUE
 item 4". Asked first (multiple choice): **the site sets levels up to Approve** (an `auto` level may be lowered, never

@@ -17,7 +17,8 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
-**Status (Oct 27, Session 3j, later):** item 4 built (Kyle: levels up to Approve from the site, `auto` only from a
+**Status (Oct 27, Session 3k):** items 5 and 6 in progress (Kyle: salaries from FODS read in the cloud; the other
+team's roster read from Fantrax on demand). **Status (Oct 27, Session 3j, later):** item 4 built (Kyle: levels up to Approve from the site, `auto` only from a
 chat; the site's edits survive Set up database unless registry_from_file). Next: items 5 and 6 together.
 **Status (Oct 27, Session 3j):** item 2's three decisions answered (RUNBOOK-WEEK7 → "Decided"): later-week rank on
 after the Fri Oct 30 dry run; NFL lineups to `auto` after the first confirmed Yahoo save (needs the NFL auto path
@@ -31,8 +32,8 @@ first which automation levels the site may set).
 | 2 | NFL quick wins (before Tue Oct 27): built Oct 22 | small | the Week 7 decisions, on Tuesday |
 | 3 | Dashboard foundation: built Oct 22 | large (2 PRs) | answered: to-do on top, leagues below |
 | 4 | Act from the site: built Oct 27 | medium-large | answered: up to Approve; site edits kept |
-| 5 | Hawks cap sheet + CBA checker | medium | where salaries come from |
-| 6 | Hawks trades on the site | medium | how the other team's roster is read |
+| 5 | Hawks cap sheet + CBA checker | medium | answered: FODS, read in the cloud |
+| 6 | Hawks trades on the site | medium | answered: Fantrax, on demand |
 | 7 | Trade center | medium | default count and filters |
 | 8 | Your own moves | large | none beyond 3-4 |
 
