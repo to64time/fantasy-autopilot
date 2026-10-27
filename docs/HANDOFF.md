@@ -30,8 +30,9 @@ set; `auto` stays a chat decision) and **a site edit survives Set up database** 
   site edits. `pnpm db:seed` logs what it kept.
 - Tests: db +6 (`site-settings.test.ts`), connector-manual +1, web +9 (`act.test.ts`: `decideFromSite` on PGlite,
   flash, forms, claims); `next build` passes locally (CI only typechecks the site; Vercel builds it).
-- **To go live:** merge, Set up database is not needed (no schema or file change), Vercel deploys the site from main;
-  Deploy jobs not needed (the worker is unchanged). Kyle's PC: nothing.
+- **Live:** PR #41 merged after CI passed (Kyle: "open the PR and merge it"), main at `24cd363`; Vercel deploys the
+  site from main (not reachable from the cloud sandbox to look at). Set up database and Deploy jobs not needed (no
+  schema, file or worker change). Kyle's PC: nothing.
 - **Next:** unchanged from 3j below (Fri Oct 30 later-rank dry run; the PC loop restart and ATMFL scans with his
   computer attached; then BUILD-QUEUE items 5 and 6, asking first where the salaries come from and how the other
   team's roster is read).
