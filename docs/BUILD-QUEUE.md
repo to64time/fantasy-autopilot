@@ -17,6 +17,8 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
+**Status (Oct 27, Session 3k, later):** item 7 in progress (Kyle: all ideas shown; filters team, position, shape, they
+gain +1/week; a thumbs-up and Accept / Reject are by-hand moves (Done / Skip) until trades join the ladder).
 **Status (Oct 27, Session 3k):** items 5 and 6 built (Kyle: salaries from FODS read in the cloud; the other team's
 roster read from Fantrax on demand); live once merged with Set up database (migration 0007), Deploy jobs and
 `FODS_COOKIE` on Trigger.dev (SETUP §10). Next: items 7 and 8. **Status (Oct 27, Session 3j, later):** item 4 built (Kyle: levels up to Approve from the site, `auto` only from a
@@ -35,7 +37,7 @@ first which automation levels the site may set).
 | 4 | Act from the site: built Oct 27 | medium-large | answered: up to Approve; site edits kept |
 | 5 | Hawks cap sheet + CBA checker: built Oct 27 | medium | answered: FODS, read in the cloud |
 | 6 | Hawks trades on the site: built Oct 27 | medium | answered: Fantrax, on demand |
-| 7 | Trade center | medium | default count and filters |
+| 7 | Trade center | medium | answered: all ideas; team, position, shape, they gain +1/wk |
 | 8 | Your own moves | large | none beyond 3-4 |
 
 ---
@@ -173,6 +175,13 @@ the Trades page (grades any offer), declined-trade notes.
 **Done when:** an illegal lineup is refused before it is queued; a drop of a valuable player needs Approve; `pnpm check`.
 
 ---
+
+**Slack (Kyle, Oct 27 2026): "the chat I use to talk to other teams and player agents is Slack. At some point you
+will have to connect to that and stay up to date"; it is the Hawks league's (NBA) workspace (the CBA names Slack for
+league communication).** Not built, nothing read yet. Ask first: which workspace and channels (trade talk, the agents'
+offers, commissioner announcements), read-only or also drafting replies for Kyle to send, and how (the Slack connector
+in a chat, or a bot the commissioner would have to allow; Kyle is not an admin). Every message there stays Kyle's
+own to send.
 
 **Also on the list, not picked yet:** custom scans (DASHBOARD step 6), the Hawks opponent fallback (if Fantrax ignores
 `teamId`), Hawks free-agent suggestions, dynasty value, NBA model round 5 (the second night back), the offseason

@@ -101,7 +101,10 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
 
 ## Open questions (to settle on the mockup)
 - ~~Which screen opens first on the phone~~ — **the to-do across leagues on top, the leagues below** (Kyle, Oct 22).
-- How many trade ideas to show by default, and which filters matter?
+- ~~How many trade ideas to show by default, and which filters matter?~~ — **all of them** (the weekly list is short:
+  1-10 so far), with filters for **team, position, shape and "they gain +1/week or more"** (Kyle, Oct 27). A thumbs-up
+  is a by-hand "propose this on Yahoo" (Done / Skip) until Yahoo's trade pages are captured and trades join the
+  ladder; then the same button queues it for Approve. Accept / Reject on pending offers work the same way.
 - Which channels scan results go to: ntfy push, Slack, email digest, site only?
 - Which ATMFL War Room panels to keep: the projection breakdown per player, the schedule strip, the league table with
   power ratings, the scorecard.
