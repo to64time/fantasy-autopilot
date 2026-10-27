@@ -1,4 +1,5 @@
 import type { RegisteredLeague } from "@fa/db";
+import { Flash } from "@/components/Flash";
 import { TodoList } from "@/components/TodoList";
 import { latestSnapshot, leagueOr404, teamName, todo } from "@/lib/data";
 import { periodLabel, pct, pts, when } from "@/lib/format";
@@ -7,11 +8,16 @@ import { type NflPlan, nextOpponents, opponentOf, playoffTable, recordText, swin
 
 export const dynamic = "force-dynamic";
 
-export default async function ThisWeek({ params }: { params: Promise<{ league: string }> }) {
+export default async function ThisWeek({ params, searchParams }: { params: Promise<{ league: string }>; searchParams: Promise<{ flash?: string; tone?: string }> }) {
   const { league } = await params;
   const l = await leagueOr404(league);
   const items = await todo(l.id);
-  const list = <TodoList needsYou={items.needsYou} fyi={items.fyi} emptyText={`Nothing is waiting on you in ${l.name}.`} />;
+  const list = (
+    <>
+      <Flash sp={await searchParams} />
+      <TodoList needsYou={items.needsYou} fyi={items.fyi} emptyText={`Nothing is waiting on you in ${l.name}.`} back={`/l/${l.id}`} />
+    </>
+  );
   if (l.sport === "nba") {
     const hawks = await latestHawksPlan(l.id);
     return (

@@ -44,8 +44,8 @@ describe("the to-do list", () => {
     const t = buildTodo({ leagues, actions: [lineup, pickup, failed, oldFail, waiting, expired], notes, exceptions: [{ id: "x1", leagueId: "hawks", kind: "login-required", message: "Fantrax: cookie needed", createdAt: new Date("2026-10-23T16:00:00Z") }], now });
     expect(t.needsYou.map((i) => [i.kind, i.leagueId])).toEqual([["exception", "hawks"], ["approve", "hypeseason"], ["by-hand", "hypeseason"]]);
     expect(t.needsYou[0]).toMatchObject({ title: "Sign in again: the session ran out", detail: "Fantrax: cookie needed", href: "/exceptions", context: "Atlanta Hawks · blocked" });
-    expect(t.needsYou[1]).toMatchObject({ context: "HypeSeason · Week 7 · lineup", title: "Set lineup: Kyren Williams RB→W/R", href: "/l/hypeseason" });
-    expect(t.needsYou[2]!.detail).toMatch(/^\+2\.3 pts this week · Make it on the site yourself/);
+    expect(t.needsYou[1]).toMatchObject({ context: "HypeSeason · Week 7 · lineup", title: "Set lineup: Kyren Williams RB→W/R", href: "/l/hypeseason/activity/a1", actionId: "a1", status: "awaiting_approval" });
+    expect(t.needsYou[2]!.detail).toMatch(/^\+2\.3 pts this week · Make it on the platform yourself, then tap Done here/);
     expect(t.fyi.map((i) => [i.kind, i.key])).toEqual([["failed", "a:a3"], ["waiting", "a:a5"]]);
     expect(t.fyi[0]!.detail).toBe("wanted lineup is not legal for the current roster: Player 00-0033110 is not on the roster. Player DEF:DEN has no slot.");
     expect(t.fyi[1]).toMatchObject({ title: "Lineup: Trae Young BN→G", context: "Atlanta Hawks · Oct 23 · lineup" });

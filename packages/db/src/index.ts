@@ -9,3 +9,4 @@ export * from "./browser-sessions";
 export * from "./registry";
 export * from "./wakeups";
 export * from "./automation";
+export * from "./site-settings";

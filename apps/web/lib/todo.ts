@@ -19,6 +19,9 @@ export interface TodoItem {
   detail?: string;
   href: string;
   at: Date;
+  /** A move's ledger id and status: the site shows its Approve / Reject or Done / Skip buttons. */
+  actionId?: string;
+  status?: string;
 }
 
 export interface TodoInput {
@@ -84,6 +87,11 @@ export function readableNote(note: string, max = 240): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+/** A move's history page: every ledger step with its note. */
+export function movePath(a: { id: string; leagueId: string }): string {
+  return `/l/${encodeURIComponent(a.leagueId)}/activity/${encodeURIComponent(a.id)}`;
+}
+
 export function buildTodo(input: TodoInput): { needsYou: TodoItem[]; fyi: TodoItem[] } {
   const name = new Map(input.leagues.map((l) => [l.id, l.name]));
   const ctx = (leagueId: string | null, ...parts: string[]) => [leagueId ? (name.get(leagueId) ?? leagueId) : "All leagues", ...parts.filter(Boolean)].join(" · ");
@@ -100,15 +108,15 @@ export function buildTodo(input: TodoInput): { needsYou: TodoItem[]; fyi: TodoIt
   const moves: TodoItem[] = [];
   const fyi: TodoItem[] = [];
   for (const a of input.actions) {
-    const base = { leagueId: a.leagueId, context: ctx(a.leagueId, periodLabel(a.periodKey), actionLabel(a.type)), title: moveTitle(a), href: `/l/${a.leagueId}` };
+    const base = { leagueId: a.leagueId, context: ctx(a.leagueId, periodLabel(a.periodKey), actionLabel(a.type)), title: moveTitle(a), href: movePath(a), actionId: a.id, status: a.status };
     const gain = moveGain(a);
     const raw = input.notes.get(a.id)?.note;
     const note = raw ? readableNote(raw) : undefined;
     if (a.status === "awaiting_approval") {
       if (a.approvalExpiresAt && a.approvalExpiresAt.getTime() <= input.now.getTime()) continue;
-      moves.push({ ...base, key: `a:${a.id}`, kind: "approve", detail: [gain, "Approve or reject from the alert on your phone."].filter(Boolean).join(" · "), at: a.createdAt });
+      moves.push({ ...base, key: `a:${a.id}`, kind: "approve", detail: [gain, "Approve or reject here or from the alert on your phone."].filter(Boolean).join(" · "), at: a.createdAt });
     } else if (a.status === "alerted") {
-      moves.push({ ...base, key: `a:${a.id}`, kind: "by-hand", detail: [gain, "Make it on the site yourself, then tap Done on the alert."].filter(Boolean).join(" · "), at: a.createdAt });
+      moves.push({ ...base, key: `a:${a.id}`, kind: "by-hand", detail: [gain, "Make it on the platform yourself, then tap Done here or on the alert."].filter(Boolean).join(" · "), at: a.createdAt });
     } else if (a.status === "submitted") {
       fyi.push({ ...base, key: `a:${a.id}`, kind: "waiting", detail: note ?? "Approved. The next executor pass makes it and checks it on the site.", at: a.updatedAt });
     } else if (a.status === "failed" && input.now.getTime() - a.updatedAt.getTime() <= FAILED_WINDOW_MS) {

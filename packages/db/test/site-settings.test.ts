@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import { SettingsError, activePauses, applyAutomation, applyPreferences, clearPause, isPaused, leagues, pause, resolvePreferences, settingsInForce, updateLadder, updatePreferences } from "../src/index";
+import { openMemoryDb } from "../src/testing";
+
+const now = new Date("2026-10-27T18:00:00Z");
+
+async function setup() {
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values([
+    {
+      id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo",
+      settings: {
+        automation: { set_lineup: "recommend", add: "observe", waiver_claim: "observe" },
+        automationAfterFirstSave: { set_lineup: "auto", add: "recommend", waiver_claim: "recommend" },
+        protectedPlayerIds: ["00-caleb"], protectedPlayers: [{ id: "00-caleb", name: "Caleb Williams", note: "untouchable" }], hiddenPickupPositions: ["QB"],
+      },
+    },
+    { id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { set_lineup: "auto" } } },
+  ]);
+  return h;
+}
+const stored = async (db: Awaited<ReturnType<typeof setup>>["db"], id: string) => (await db.select().from(leagues)).find((l) => l.id === id)!.settings;
+
+describe("the ladder from the site", () => {
+  it("sets levels up to Approve, drops the type from the after-first-save block and remembers the edit", async () => {
+    const { db, close } = await setup();
+    const s = await updateLadder(db, "hypeseason", { add: "recommend", set_lineup: "observe" }, "kyle:site", now);
+    expect(s.automation).toEqual({ set_lineup: "observe", add: "recommend", waiver_claim: "observe" });
+    // Kyle's newest choice wins over a level still waiting on the first save; the untouched type keeps its own.
+    expect(s.automationAfterFirstSave).toEqual({ waiver_claim: "recommend" });
+    expect(s.siteEdits).toEqual({ automation: ["add", "set_lineup"], at: now.toISOString(), by: "kyle:site" });
+    expect((await settingsInForce(db, "hypeseason")).settings.automation?.set_lineup).toBe("observe");
+    // Lowering an automatic level is allowed; the last type leaving the block removes it.
+    expect((await updateLadder(db, "hawks", { set_lineup: "recommend" }, "kyle:site", now)).automation).toEqual({ set_lineup: "recommend" });
+    expect((await updateLadder(db, "hypeseason", { waiver_claim: "off" }, "kyle:site", now)).automationAfterFirstSave).toBeUndefined();
+    await close();
+  });
+
+  it("never sets auto, a trade type or an unknown level, and writes nothing when one value is refused", async () => {
+    const { db, close } = await setup();
+    const before = await stored(db, "hypeseason");
+    await expect(updateLadder(db, "hypeseason", { add: "recommend", set_lineup: "auto" }, "kyle:site")).rejects.toThrow(/set in a chat/);
+    await expect(updateLadder(db, "hypeseason", { trade_propose: "recommend" }, "kyle:site")).rejects.toThrow(/not on the ladder/);
+    await expect(updateLadder(db, "hypeseason", { add: "always" }, "kyle:site")).rejects.toBeInstanceOf(SettingsError);
+    await expect(updateLadder(db, "nope", { add: "off" }, "kyle:site")).rejects.toThrow(/not in the database/);
+    expect(await stored(db, "hypeseason")).toEqual(before);
+    await close();
+  });
+
+  it("Set up database keeps the site's levels and leaves them out of the file's after-first-save block, unless overwriting", async () => {
+    const { db, close } = await setup();
+    await updateLadder(db, "hypeseason", { set_lineup: "observe" }, "kyle:site", now);
+    const file = { set_lineup: "recommend", add: "observe", waiver_claim: "observe" } as const;
+    const fileAfter = { set_lineup: "auto", add: "recommend", waiver_claim: "recommend" } as const;
+    const kept = await applyAutomation(db, "hypeseason", file, { afterFirstSave: fileAfter });
+    expect(kept.automation?.set_lineup).toBe("observe");
+    expect(kept.automationAfterFirstSave).toEqual({ add: "recommend", waiver_claim: "recommend" });
+    const back = await applyAutomation(db, "hypeseason", file, { afterFirstSave: fileAfter, overwrite: true });
+    expect(back.automation?.set_lineup).toBe("recommend");
+    expect(back.automationAfterFirstSave).toEqual(fileAfter);
+    expect(back.siteEdits?.automation).toEqual([]);
+    await close();
+  });
+});
+
+describe("the preferences from the site", () => {
+  it("replaces what it is given, checks every value and remembers which keys the site set", async () => {
+    const { db, close } = await setup();
+    const s = await updatePreferences(db, "hypeseason", {
+      protectedPlayers: [{ id: "00-caleb", name: "Caleb Williams", note: "untouchable" }, { id: "00-jeanty", name: "Ashton Jeanty" }, { id: "00-jeanty", name: "Ashton Jeanty" }],
+      hiddenPickupPositions: ["K", "QB"],
+      declinedTrades: [{ team: 3, give: [" Emeka Egbuka "], get: ["Matthew Stafford"], date: "2026-10-27", note: "no" }],
+      valuableMargin: 12,
+      stashMargin: null,
+    }, "kyle:site", now);
+    expect(s.protectedPlayerIds).toEqual(["00-caleb", "00-jeanty"]);
+    expect(s.protectedPlayers?.[1]).toEqual({ id: "00-jeanty", name: "Ashton Jeanty" });
+    expect(s.hiddenPickupPositions).toEqual(["QB", "K"]);
+    expect(s.declinedTrades).toEqual([{ team: 3, give: ["Emeka Egbuka"], get: ["Matthew Stafford"], date: "2026-10-27", note: "no" }]);
+    expect(s.valuableMargin).toBe(12);
+    expect("stashMargin" in s).toBe(false);
+    expect(s.siteEdits?.preferences).toEqual(["declinedTrades", "hiddenPickupPositions", "protectedPlayers", "stashMargin", "valuableMargin"]);
+    expect(s.automation).toEqual({ set_lineup: "recommend", add: "observe", waiver_claim: "observe" }); // the ladder untouched
+    const before = await stored(db, "hypeseason");
+    await expect(updatePreferences(db, "hypeseason", { hiddenPickupPositions: ["QB", "FB"] }, "kyle:site")).rejects.toThrow(/not a position: FB/);
+    await expect(updatePreferences(db, "hypeseason", { valuableMargin: 500 }, "kyle:site")).rejects.toThrow(/0 to 100/);
+    await expect(updatePreferences(db, "hypeseason", { pendingTrades: [{ note: "nothing else" }] }, "kyle:site")).rejects.toThrow(/name a team or the players/);
+    await expect(updatePreferences(db, "hypeseason", { pendingTrades: [{ team: 99 }] }, "kyle:site")).rejects.toThrow(/1-40/);
+    await expect(updatePreferences(db, "hypeseason", { pendingTrades: [{ team: 4, date: "Oct 27" }] }, "kyle:site")).rejects.toThrow(/YYYY-MM-DD/);
+    expect(await stored(db, "hypeseason")).toEqual(before);
+    await close();
+  });
+
+  it("Set up database keeps a preference set on the site and writes the rest from the file, unless overwriting", async () => {
+    const { db, close } = await setup();
+    await updatePreferences(db, "hypeseason", { protectedPlayers: [{ id: "00-jeanty", name: "Ashton Jeanty" }] }, "kyle:site", now);
+    const file = resolvePreferences({ protectedPlayers: [{ name: "Caleb Williams", position: "QB" }], hiddenPickupPositions: ["QB", "K"], valuableMargin: 9 }, (p) => (p.name === "Caleb Williams" ? { id: "00-caleb", name: "Caleb Williams" } : undefined));
+    const kept = await applyPreferences(db, "hypeseason", file);
+    expect(kept.protectedPlayerIds).toEqual(["00-jeanty"]);
+    expect(kept.protectedPlayers).toEqual([{ id: "00-jeanty", name: "Ashton Jeanty" }]);
+    expect(kept.hiddenPickupPositions).toEqual(["QB", "K"]);
+    expect(kept.valuableMargin).toBe(9);
+    const back = await applyPreferences(db, "hypeseason", file, { overwrite: true });
+    expect(back.protectedPlayerIds).toEqual(["00-caleb"]);
+    expect(back.siteEdits?.preferences).toEqual([]);
+    await close();
+  });
+});
+
+describe("pauses from the site", () => {
+  it("lists the league's own and global pauses in force, and an unpause takes effect", async () => {
+    const { db, close } = await setup();
+    const lineups = await pause(db, { leagueId: "hypeseason", actionType: "set_lineup", reason: "bye week", createdBy: "kyle:site" });
+    await pause(db, { leagueId: "hawks", reason: "other league", createdBy: "kyle:site" });
+    const all = await pause(db, { reason: "everything", createdBy: "kyle:site" });
+    expect((await activePauses(db, "hypeseason")).map((p) => p.id).sort()).toEqual([lineups, all].sort());
+    await clearPause(db, all);
+    expect(await isPaused(db, "hypeseason", "set_lineup")).toBe(true);
+    expect(await isPaused(db, "hypeseason", "add")).toBe(false);
+    await clearPause(db, lineups);
+    expect(await activePauses(db, "hypeseason")).toEqual([]);
+    await close();
+  });
+});

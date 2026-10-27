@@ -137,7 +137,23 @@ export interface LeagueSettings {
   /** Owner injury timelines that beat the fitted injury curves for the players listed. */
   injuryOverrides?: InjuryOverride[];
   approvalExpiryMinutes?: number;
+  /**
+   * What Kyle changed on the site's Settings page (`site-settings.ts`): the move types whose level and the preference
+   * keys he set there. Set up database keeps them unless registry_from_file is ticked (Kyle, Oct 27 2026).
+   */
+  siteEdits?: SiteEdits;
 }
+
+export interface SiteEdits {
+  automation?: Array<(typeof ACTION_TYPES)[number]>;
+  preferences?: PreferenceKey[];
+  at?: string;
+  by?: string;
+}
+
+/** The owner preferences the site can edit (protectedPlayers covers protectedPlayerIds too). */
+export const PREFERENCE_KEYS = ["protectedPlayers", "hiddenPickupPositions", "declinedTrades", "pendingTrades", "valuableMargin", "stashMargin"] as const;
+export type PreferenceKey = (typeof PREFERENCE_KEYS)[number];
 
 /** Original rulebooks, CBAs and settings pages, kept unchanged. The file itself lives in Supabase storage. */
 export const documents = pgTable("documents", {

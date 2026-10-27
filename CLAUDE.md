@@ -269,21 +269,33 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   of a league lives under `/l/<league>/` (This week, Lineup, Matchup, Trades, Scorecard, Activity, Settings), every
   query filtered by league (`lib/data.ts`); NFL and NBA variants per page. The strip on every page
   (`lib/freshness.ts`): each league's latest roster read / plan and, for Yahoo leagues, the executor from the lease's
-  `last_pass_at` (online within 12 min, late, not seen). Settings edits the registry's site-editable keys (name, team
-  names, waiver alert; `updateRegistry`, actor `kyle:site`); mode, ladder and preferences are shown read-only until
-  item 4. Global pages: Activity (every league), Exceptions, System; the old `/team`, `/hawks`, `/matchup`, `/trades`
+  `last_pass_at` (online within 12 min, late, not seen). **Act from the site (BUILD-QUEUE item 4, Oct 27):** every
+  move waiting on Kyle has Approve / Reject or Done / Skip on the to-do (`components/DecisionButtons.tsx` →
+  `app/actions.ts` `decideMove` → `lib/decide.ts` `decideFromSite`: `applyDecision` with actor `kyle:site`, which the
+  executors count as Kyle's own approval, then `wakeExecutors`; the answer comes back as a flash, `lib/flash.ts`); each
+  move has a history page `/l/<league>/activity/<id>` (every ledger step, who took it, the note; a confirmed waiver
+  claim reads pending / won / lost from the roster imports, `lib/claims.ts` over `@fa/connector-manual/roster-check`
+  `waiverClaimOutcome`, the scorecard's own reading). Settings edits the registry's site-editable keys (name, team
+  names, waiver alert; `updateRegistry`, actor `kyle:site`), the automation level per move type (`saveLadder` →
+  `@fa/db` `updateLadder`: up to Approve, an `auto` level may be lowered, never set, Kyle Oct 27; a type set here leaves
+  the after-first-save block), pause / unpause (the whole league or one move type), and for NFL leagues the
+  preferences (`savePreferences` → `updatePreferences`: protected players ticked from my roster in the newest roster
+  read, hidden pickup positions, the two margins, declined / pending trade notes); mode, rules and schedule stay
+  file-only. Global pages: Activity (every league), Exceptions, System; the old `/team`, `/hawks`, `/matchup`, `/trades`
   (query kept), `/scorecard` redirect to the league pages. Approval links (`/a/<token>`), Slack endpoint; the Trades
   page grades any offer from the latest snapshot with `gradeTrade`, no live data on Vercel. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
   the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`
   writes it from `leagues/leagues.json` on `pnpm db:seed`, the file winning for every key the site cannot edit and the
-  site's team names / waiver alert kept unless `--registry-from-file`; `readRegistry`, `updateRegistry` for the site),
+  site's team names / waiver alert (and its levels and preferences) kept unless `--registry-from-file`; `readRegistry`, `updateRegistry` for the site),
   executor lease (`src/leases.ts`: one executor per league at a time, database clock; `last_pass_at` = the latest
   pass's start, the site's "executor last seen") and the sealed browser session (`src/browser-sessions.ts`), the ladder in
   force (`src/automation.ts`: a league's `automationAfterFirstSave` levels on top of `automation` once `firstLineupSave`,
   an executor's `submitted` → `confirmed` lineup, exists; `settingsInForce`, read by the alerts, the Yahoo executor and
-  the site's Settings page; nothing is written when it opens), action ledger (`src/ledger.ts`: idempotent
+  the site's Settings page; nothing is written when it opens), the site's settings edits (`src/site-settings.ts`:
+  `updateLadder`, `updatePreferences`, `activePauses`; each edit recorded in `settings.siteEdits`, which `applyAutomation`
+  and `applyPreferences` keep on `pnpm db:seed` unless `--registry-from-file`, Kyle Oct 27), action ledger (`src/ledger.ts`: idempotent
   `recordIntent`, guarded `transition`, `applyDecision` for alert taps via `@fa/core` `APPROVAL_TRANSITIONS`, `expireOpen`
   after a week is graded, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /
   `applyPreferences` write `leagues/leagues.json` → `preferences` into `leagues.settings` on `pnpm db:seed`: protected

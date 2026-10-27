@@ -1,3 +1,4 @@
+import { DecisionButtons } from "@/components/DecisionButtons";
 import type { TodoItem } from "@/lib/todo";
 import { when } from "@/lib/format";
 
@@ -9,7 +10,7 @@ const TAGS: Record<TodoItem["kind"], { text: string; tone: string }> = {
   failed: { text: "Failed", tone: "bad" },
 };
 
-function Item({ item, now }: { item: TodoItem; now: Date }) {
+function Item({ item, now, back }: { item: TodoItem; now: Date; back: string }) {
   const tag = TAGS[item.kind];
   return (
     <li className="card item">
@@ -21,14 +22,15 @@ function Item({ item, now }: { item: TodoItem; now: Date }) {
       <div className="row" style={{ justifyContent: "flex-end" }}>
         <span className={`tag ${tag.tone}`}>{tag.text}</span>
         <small className="muted">{when(item.at, now)}</small>
-        <a className="btn" href={item.href}>{item.kind === "exception" ? "Resolve" : "Open"}</a>
+        {item.actionId && item.status ? <DecisionButtons actionId={item.actionId} status={item.status} back={back} /> : null}
+        <a className="btn" href={item.href}>{item.kind === "exception" ? "Resolve" : item.actionId ? "History" : "Open"}</a>
       </div>
     </li>
   );
 }
 
 /** "Needs you", then "Also happening" (approved moves waiting for an executor, recent failures). */
-export function TodoList({ needsYou, fyi, emptyText }: { needsYou: TodoItem[]; fyi: TodoItem[]; emptyText: string }) {
+export function TodoList({ needsYou, fyi, emptyText, back }: { needsYou: TodoItem[]; fyi: TodoItem[]; emptyText: string; back: string }) {
   const now = new Date();
   return (
     <div className="stack" style={{ gap: 20 }}>
@@ -36,7 +38,7 @@ export function TodoList({ needsYou, fyi, emptyText }: { needsYou: TodoItem[]; f
         <h2 id="needs" className="eyebrow">Needs you · {needsYou.length}</h2>
         {needsYou.length === 0 ? <p className="empty">{emptyText}</p> : (
           <ul className="cards-list">
-            {needsYou.map((i) => <Item key={i.key} item={i} now={now} />)}
+            {needsYou.map((i) => <Item key={i.key} item={i} now={now} back={back} />)}
           </ul>
         )}
       </section>
@@ -44,7 +46,7 @@ export function TodoList({ needsYou, fyi, emptyText }: { needsYou: TodoItem[]; f
         <section aria-labelledby="fyi" className="stack-sm">
           <h2 id="fyi" className="eyebrow">Also happening · {fyi.length}</h2>
           <ul className="cards-list">
-            {fyi.map((i) => <Item key={i.key} item={i} now={now} />)}
+            {fyi.map((i) => <Item key={i.key} item={i} now={now} back={back} />)}
           </ul>
         </section>
       ) : null}

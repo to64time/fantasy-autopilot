@@ -58,7 +58,7 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
    - per-league routes `/l/<league>/...`, with every query filtered by league;
    - the design system, phone first;
    - a "data as of / executor online" banner.
-3. **Act from the site:**
+3. **Act from the site (built Oct 27 2026, BUILD-QUEUE item 4):**
    - Approve / Reject / Done buttons, through the same `applyDecision` path as the alert links, with actor `kyle`;
    - the preferences editor;
    - the automation level per move type;

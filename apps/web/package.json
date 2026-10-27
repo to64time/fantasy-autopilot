@@ -9,6 +9,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@fa/connector-manual": "workspace:*",
     "@fa/core": "workspace:*",
     "@fa/db": "workspace:*",
     "@fa/decisions": "workspace:*",

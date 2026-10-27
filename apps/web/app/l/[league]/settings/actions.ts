@@ -1,24 +1,102 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { RegistryError, readRegistry, updateRegistry } from "@fa/db";
+import { type LeagueSettings, RegistryError, SettingsError, clearPause, isActionType, leagues, pause, readRegistry, settingsInForce, updateLadder, updatePreferences, updateRegistry } from "@fa/db";
+import { eq } from "drizzle-orm";
+import { myRoster } from "@/lib/data";
 import { db } from "@/lib/db";
+import { ladderTypes, parseLadderForm, pauseTypes } from "@/lib/ladder-form";
+import { isEmptyPreferencesEdit, parsePreferencesForm } from "@/lib/preferences-form";
 import { isEmptyEdit, parseSettingsForm } from "@/lib/settings-form";
+
+const SITE_ACTOR = "kyle:site";
+
+async function leagueFrom(formData: FormData) {
+  const id = String(formData.get("league") ?? "");
+  const l = (await readRegistry(db())).find((x) => x.id === id);
+  if (!l) redirect(`/?flash=${encodeURIComponent("That league is not in the database.")}&tone=bad`);
+  return l;
+}
+
+const back = (id: string, q: string) => `/l/${encodeURIComponent(id)}/settings?${q}`;
+const failed = (id: string, e: unknown): never => {
+  if (e instanceof SettingsError || e instanceof RegistryError) redirect(back(id, `error=${encodeURIComponent(e.message)}`));
+  throw e;
+};
+function done(id: string, what: string): never {
+  revalidatePath(`/l/${id}`, "layout");
+  revalidatePath("/");
+  redirect(back(id, `saved=${what}`));
+}
+
+async function storedSettings(id: string): Promise<LeagueSettings> {
+  const [row] = await db().select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, id));
+  return (row?.settings ?? {}) as LeagueSettings;
+}
 
 /** Save the league's name, team names and waiver alert (the site-editable registry keys). The middleware has checked the sign-in. */
 export async function saveLeagueSettings(formData: FormData): Promise<void> {
-  const id = String(formData.get("league") ?? "");
-  const l = (await readRegistry(db())).find((x) => x.id === id);
-  if (!l?.registry) redirect(`/l/${encodeURIComponent(id)}/settings?error=${encodeURIComponent("This league has no registry yet: run Set up database first.")}`);
+  const l = await leagueFrom(formData);
+  if (!l.registry) redirect(back(l.id, `error=${encodeURIComponent("This league has no registry yet: run Set up database first.")}`));
   const edit = parseSettingsForm(formData, { name: l.name, teamNames: l.registry.teamNames, waiverAlert: l.registry.waivers?.alert }, { waivers: l.sport === "nfl" });
-  if (isEmptyEdit(edit)) redirect(`/l/${l.id}/settings?saved=none`);
+  if (isEmptyEdit(edit)) redirect(back(l.id, "saved=none"));
   try {
-    await updateRegistry(db(), l.id, edit, "kyle:site");
+    await updateRegistry(db(), l.id, edit, SITE_ACTOR);
   } catch (e) {
-    if (e instanceof RegistryError) redirect(`/l/${l.id}/settings?error=${encodeURIComponent(e.message)}`);
-    throw e;
+    failed(l.id, e);
   }
-  revalidatePath(`/l/${l.id}`, "layout");
-  revalidatePath("/");
-  redirect(`/l/${l.id}/settings?saved=1`);
+  done(l.id, "1");
+}
+
+/** Set move types' levels, up to Approve (Kyle, Oct 27 2026); the levels compared are the ones in force. */
+export async function saveLadder(formData: FormData): Promise<void> {
+  const l = await leagueFrom(formData);
+  const { settings } = await settingsInForce(db(), l.id);
+  const changes = parseLadderForm(formData, settings.automation ?? {}, ladderTypes(l.sport));
+  if (!Object.keys(changes).length) redirect(back(l.id, "saved=none"));
+  try {
+    await updateLadder(db(), l.id, changes, SITE_ACTOR);
+  } catch (e) {
+    failed(l.id, e);
+  }
+  done(l.id, "ladder");
+}
+
+/** Pause the whole league or one move type: no plan alerts for it and no executor runs it until it is unpaused. */
+export async function pauseMoves(formData: FormData): Promise<void> {
+  const l = await leagueFrom(formData);
+  const scope = String(formData.get("scope") ?? "");
+  if (scope && (!isActionType(scope) || !pauseTypes(l.sport).includes(scope))) redirect(back(l.id, `error=${encodeURIComponent("Pick the whole league or one of its move types.")}`));
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 200) || "paused on the site";
+  await pause(db(), { leagueId: l.id, actionType: scope && isActionType(scope) ? scope : undefined, reason, createdBy: SITE_ACTOR });
+  done(l.id, "paused");
+}
+
+export async function unpauseMoves(formData: FormData): Promise<void> {
+  const l = await leagueFrom(formData);
+  const id = String(formData.get("pause") ?? "");
+  if (id) await clearPause(db(), id);
+  done(l.id, "unpaused");
+}
+
+/** Protected players, hidden pickup positions, the two margins and the trade notes (NFL leagues). */
+export async function savePreferences(formData: FormData): Promise<void> {
+  const l = await leagueFrom(formData);
+  const s = await storedSettings(l.id);
+  const roster = await myRoster(l.id, l.registry?.myTeam);
+  const candidates = new Map([...roster.map((p) => [p.id, p.name] as const), ...(s.protectedPlayers ?? []).map((p) => [p.id, p.name] as const)]);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
+  const edit = parsePreferencesForm(
+    formData,
+    { protectedPlayers: s.protectedPlayers ?? [], hiddenPickupPositions: s.hiddenPickupPositions ?? [], declinedTrades: s.declinedTrades ?? [], pendingTrades: s.pendingTrades ?? [], valuableMargin: s.valuableMargin, stashMargin: s.stashMargin },
+    candidates,
+    today,
+  );
+  if (isEmptyPreferencesEdit(edit)) redirect(back(l.id, "saved=none"));
+  try {
+    await updatePreferences(db(), l.id, edit, SITE_ACTOR);
+  } catch (e) {
+    failed(l.id, e);
+  }
+  done(l.id, "prefs");
 }
