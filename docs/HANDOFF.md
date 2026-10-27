@@ -4,6 +4,28 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3j — Tuesday Oct 27, 2026 (morning) — status check, read only (Supabase + repo)
+Branch `claude/happy-pascal-43dq2w`, cloud only. Kyle asked where the build plan stands; nothing was built.
+- **ESPN's live list works since Sun Oct 25 9 AM** (3i's fix, PR #39): every `nba-injuries-live` snapshot since then
+  has 78-87 rows; the two 403s were Sat Oct 24 only.
+- **Hawks on `auto`, confirmed every run:** Oct 25 9:00, Oct 26 9:00 and 15:00, Oct 27 9:00 (each confirmed from the
+  re-read within ~10 s). `hawks-grade` Oct 23-26: the recommended lineup scored the hindsight best every day (121.5,
+  50.25, 72.25, 53.5); Oct 23 was +17 over the lineup in place at plan time. Starter MAE 6.3 → 2.0.
+- **NFL Week 7: no Yahoo save yet.** The Sun 5:00 AM T-90 lineup (`94cfe87b…`, Jeanty RB→W/R, Hubbard W/R→RB, a slot
+  swap only) sat in `awaiting_approval`, was never tapped, and expired when the week was graded (Tue 6:24 AM). The PC
+  executor's lease shows its last pass **Sat Oct 24 1:16 PM PT** and the last roster import Sat 7:51 AM: the loop has
+  not run since Saturday, so an Approve would not have run anyway. The first confirmed Yahoo save (the gate for
+  pickups behind Approve) is still pending.
+- **Week 7 graded (Tue 6:24 AM):** `grade`, `week-review`, `recommendations`, `trade-ideas` (w08) snapshots exist.
+  Review: 8 plans, 4 moves recommended, 1 approved (Thu's, failed on the Higbee/DEN roster change), 1 by hand (DEN
+  D/ST), 2 unanswered, 0 confirmed; Kyle's saved lineup was the plan's (78.2, hindsight 80.0). Sources this week
+  (regret): ours 5.67, FantasyPros 5.81, Yahoo 9.02.
+- Open PRs: only the stale #11 (Oct 17 runbook notes).
+- **Next:** the three Week 7 decisions as multiple choice (BUILD-QUEUE item 2b: later-week rank switch-on with the
+  Fri Oct 30 dry run; any move type to `auto`; retire ATMFL's report-only scans); the PC loop restart (needs his
+  computer) or the Yahoo cloud browser (SETUP §9) before the Week 8 T-90; then BUILD-QUEUE item 4 (ask first which
+  automation levels the site may set).
+
 ## Session 3i — Saturday Oct 24, 2026 (1:30 PM PT on) — the first live ESPN reads: refused (HTTP 403)
 Branch `claude/admiring-noether-tensom`, cloud only. Kyle pasted 3h's summary; this chat took over 3h's 3:12 PM check
 (3h's own reminder, `trig_01QK1V7b…` in session `…GHbq`, was switched off so the two chats would not both act).
