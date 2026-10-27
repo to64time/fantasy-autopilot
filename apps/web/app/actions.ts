@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { decideFromSite, isSiteDecision } from "@/lib/decide";
 import { safeBack, withFlash } from "@/lib/flash";
+import { askRead } from "@/lib/reads";
 
 /** Approve / Reject / Done / Skip on one move from the site. The middleware has checked the sign-in. */
 export async function decideMove(formData: FormData): Promise<void> {
@@ -14,4 +15,19 @@ export async function decideMove(formData: FormData): Promise<void> {
   const r = await decideFromSite(db(), { actionId: id, decision });
   revalidatePath("/", "layout");
   redirect(withFlash(back, r.ok ? "good" : "bad", r.text));
+}
+
+/** "Read <team> from Fantrax" / "Read from FODS" (Hawks): record the request and start the worker's read. */
+export async function requestHawksRead(formData: FormData): Promise<void> {
+  const back = safeBack(formData.get("back"));
+  const kind = String(formData.get("kind") ?? "");
+  const target = String(formData.get("target") ?? "") || undefined;
+  const label = String(formData.get("label") ?? "").slice(0, 80) || (kind === "fods-cap" ? "the salaries from FODS" : "that team");
+  if (kind !== "fantrax-team" && kind !== "fods-cap") redirect(withFlash(back, "bad", "That button did not say what to read."));
+  if (kind === "fantrax-team" && !/^[a-z0-9]{16}$/.test(target ?? "")) redirect(withFlash(back, "bad", "That is not a Fantrax team."));
+  const r = await askRead(db(), { leagueId: "hawks", kind, target: kind === "fantrax-team" ? target : undefined, label });
+  revalidatePath("/", "layout");
+  const keep = kind === "fantrax-team" && target ? `team=${target}&` : "";
+  const url = withFlash(back, r.ok ? "good" : "bad", r.text);
+  redirect(keep ? url.replace("?", `?${keep}`) : url);
 }

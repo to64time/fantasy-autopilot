@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@fa/connector-fantrax": "workspace:*",
+    "@fa/connector-fods": "workspace:*",
     "@fa/connector-manual": "workspace:*",
     "@fa/connector-yahoo": "workspace:*",
     "@fa/core": "workspace:*",

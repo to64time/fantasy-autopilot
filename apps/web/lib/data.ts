@@ -5,7 +5,7 @@
 import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { type RegisteredLeague, actionEvents, actions, browserSessions, exceptions, executorLeases, readRegistry, snapshots } from "@fa/db";
+import { type ReadKind, type ReadRequest, type RegisteredLeague, actionEvents, actions, browserSessions, exceptions, executorLeases, readRegistry, recentReadRequests, snapshots } from "@fa/db";
 import { db } from "./db";
 import { latestNotes } from "./executor-state";
 import { type Chip, describeFreshness } from "./freshness";
@@ -88,4 +88,21 @@ export async function myRoster(leagueId: string, myTeam: number | null | undefin
     .orderBy(desc(snapshots.fetchedAt))
     .limit(1);
   return (row?.roster ?? []).map((p) => ({ id: p.id, name: p.name, position: p.position }));
+}
+
+/** The newest snapshot of a kind for one team (the payload's `teamId`): a trade partner's values. */
+export async function latestTeamSnapshot<T>(leagueId: string, kind: string, teamId: string): Promise<{ payload: T; fetchedAt: Date } | undefined> {
+  const [row] = await db()
+    .select()
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind), sql`${snapshots.payload}->>'teamId' = ${teamId}`))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  return row ? { payload: row.payload as T, fetchedAt: row.fetchedAt } : undefined;
+}
+
+/** The newest read request of a kind (and target), for the line under a read button. */
+export async function latestReadRequest(leagueId: string, kind: ReadKind, target?: string): Promise<ReadRequest | undefined> {
+  const rows = await recentReadRequests(db(), leagueId, { kind, limit: 30 });
+  return rows.find((r) => (target ? r.target === target : true));
 }

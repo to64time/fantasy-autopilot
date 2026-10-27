@@ -109,6 +109,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fa/connector-fods':
+        specifier: workspace:*
+        version: link:../../packages/connectors/fods
       '@fa/connector-manual':
         specifier: workspace:*
         version: link:../../packages/connectors/manual
@@ -124,6 +127,9 @@ importers:
       '@fa/notify':
         specifier: workspace:*
         version: link:../../packages/notify
+      '@fa/planner':
+        specifier: workspace:*
+        version: link:../../packages/planner
       '@fa/rules':
         specifier: workspace:*
         version: link:../../packages/rules
@@ -152,6 +158,9 @@ importers:
       '@fa/connector-fantrax':
         specifier: workspace:*
         version: link:../../packages/connectors/fantrax
+      '@fa/connector-fods':
+        specifier: workspace:*
+        version: link:../../packages/connectors/fods
       '@fa/connector-manual':
         specifier: workspace:*
         version: link:../../packages/connectors/manual
@@ -249,6 +258,9 @@ importers:
       '@fa/rules':
         specifier: workspace:*
         version: link:../../rules
+      node-html-parser:
+        specifier: 7.0.1
+        version: 7.0.1
 
   packages/connectors/manual:
     dependencies:

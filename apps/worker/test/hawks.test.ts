@@ -13,7 +13,7 @@ import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { NbaIdCrosswalk } from "@fa/planner";
-import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
+import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
 import { autoSubmit } from "../src/lib/auto";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted, outcomePushes } from "../src/trigger/hawks-execute";
@@ -82,6 +82,17 @@ describe("the Hawks' day", () => {
     expect(p2.expected).toBeCloseTo(star.expected / 2, 1);
     expect(p2.note).toMatch(/\[ESPN newer than Fantrax's Knee - Out/);
     expect(day2.text).toMatch(/Injuries: ESPN live at 3:00 PM PT and Fantrax's tags, newest wins/);
+  });
+
+  it("values another team exactly as the plan values the Hawks (the trade grader's two sides agree)", () => {
+    const roster = parseRosterInfo(rosterData);
+    const day = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date: "2026-10-21", fit, crosswalk });
+    const theirs = hawksTeamValues({ roster, sources: { ...src, ruleset }, fit, date: "2026-10-21", crosswalk });
+    expect(theirs.ros).toEqual(day.ros);
+    expect(theirs).toMatchObject({ teamId: "ey8ec4urmo1jpsti", teamName: "Atlanta Hawks", model: day.model });
+    expect(theirs.players.filter((p) => p.status === "minors").length).toBe(roster.players.filter((p) => p.status === "minors").length);
+    expect(theirs.unmatched.sort()).toEqual(day.unmatched.sort());
+    expect(day.teams).toHaveLength(30);
   });
 
   it("plans with the fitted projection: the text names the model, tagged players keep the injury factor, the slots hold", () => {

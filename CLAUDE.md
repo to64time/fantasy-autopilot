@@ -26,7 +26,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `42tulb4qmo1jpsta`, team `ey8ec4urmo1jpsti`), daily lineups of 2 G, 2 F, C, FLEX, two-day matchups, real-NBA-style
   cap/CBA (`docs/CBA-DIGEST.md`, the CBA itself in `leagues/hawks/cba/`). **Fantrax is where the lineup counts this
   season (Kyle, Oct 21 2026); FODS (frontofficedynastysports.com) is the league's new site, not yet live** — its
-  connector stays for the move. **Fantrax browser/API automation is allowed, reads and lineup writes** (Kyle, Oct 21
+  connector stays for the move. **The salaries come from FODS, read in the cloud** (Kyle, Oct 27 2026: a Browserless
+  browser holding `FODS_COOKIE` reads My Team and the league's Rosters page, nightly and on request; the cloud FODS
+  browser refuses every POST), and **a trade partner's roster is read from Fantrax on demand** (a site button starts
+  the `hawks-read` task; SETUP §10). **Fantrax browser/API automation is allowed, reads and lineup writes** (Kyle, Oct 21
   2026, the same terms-and-risk decision as Yahoo): a session signed in as Kyle (in the cloud, his cookie in a
   Browserless browser, never a request straight from Trigger.dev; his PC as fallback) reads his roster and sets his lineup through the ledger, the ramp-up ladder, Approve and
   verify-by-re-read. No Fantrax password is ever stored; a login prompt or CAPTCHA stops the connector and alerts Kyle.
@@ -76,7 +79,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 
 ## Repo layout
 - `packages/core` — shared types, action statuses and allowed transitions, idempotency keys.
-- `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality.
+- `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality, the
+  NBA cap (`cap.ts`, from the ruleset's `cap` block: `capBand`, `taxBill`, `capSheet`, `checkTradeSalary`: each team's
+  band after the trade, 125% + $100k / 110% within apron #1 / equal-or-less and no aggregation within apron #2, room
+  under the cap, two-ways out of matching, the deadline, the Nov 15 reminder, Stepien and the apron #2 pick freeze,
+  the main-roster limit; open points come back `unclear` or as a note, never guessed; the withholding is only a hint).
 - `packages/scoring` — exact points scoring for any ruleset, with a per-rule breakdown.
 - `packages/data-nflverse` — nflverse box-score rows → canonical stat lines (player, team defense).
 - `packages/players` — player id crosswalk (gsis, Sleeper, Yahoo, FantasyPros, ESPN ids; exact-name fallback), team codes
@@ -110,9 +117,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   holding the cookie, reconnecting inside the 60 s cap, `FantraxBrowserUnavailableError` before anything is sent;
   `CookieFantraxTransport` for Kyle's own machine only; `RecordedTransport` for tests) with an allow list of
   methods (reads + `confirmOrExecuteTeamRosterChanges`; writes only on a client opened with `allowWrites`),
-  `parseRosterInfo` / `fetchRoster` / `fetchTeamRoster` (another team's roster through an **unverified** `teamId`
-  parameter, trusted only when the response's own `displayedFantasyTeamId` is that team, else
-  `TeamRosterUnsupportedError`) / `toRulesRoster` (the roster table: scorer ids, Fantrax positions 300-307 and
+  `parseRosterInfo` / `fetchRoster` / `fetchTeamRoster` (another team's roster through the `teamId` parameter, working
+  since Oct 23 2026 (`hawks-daily`'s opponent reads), still trusted only when the response's own `displayedFantasyTeamId`
+  is that team, else `TeamRosterUnsupportedError`) / `toRulesRoster` (the roster table: scorer ids, Fantrax positions 300-307 and
   statuses 1/2/3/9, eligibility, opponent cell; minors set aside), `buildFieldMap` and `setLineup` (preview with
   `confirm: true`, the listed moves must equal the wanted ones, execute, confirm only from the re-read; never a minors or
   IR move; `adminMode` always false; `onRead` hands both raw roster reads to the caller), `parseMatchupPeriods` /
@@ -132,7 +139,13 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `assertAllowedWrite` / `guarded` (the write gate: only the lineup submit path; `/admin`, contract, injury,
   acquisition, award and calendar forms are forbidden by name; every other POST is simply not allowed until Kyle
   decides). `FodsBrowser` interface; `RecordedBrowser` for tests. Verified on Kyle's real page of Oct 20 2026
-  (`fixtures/hawks/fods/`). `pnpm fods:fit-scoring` fits the points per stat from FODS game logs.
+  (`fixtures/hawks/fods/`). `pnpm fods:fit-scoring` fits the points per stat from FODS game logs. Salaries
+  (`cap-page.ts`, Oct 27): `parseMyTeamPage` (verified on the Oct 20 My Team page: space to each line, billing,
+  MLE/BAE, capacity, every unit's contracts by season with FODS's option / QO / cap-hold colours, the picks with their
+  Stepien status), `parseRostersPage` and `parseCapTablePage` (**unverified**: no capture yet; the worker archives the
+  Rosters page while so), `readLeagueCap` / `readTeamCapTable` (`cap-read.ts`), `BrowserFodsBrowser`
+  (`remote-browser.ts`: page loads in a Browserless context holding `FODS_COOKIE`, a sign-in page or bot check is
+  `LoginRequiredError`, every POST refused).
 - `packages/ingest/src/nba` — the NBA sources (`docs/NBA-DATA-SOURCES.md`): sportsdataverse's ESPN-derived releases
   (schedule with Eastern game day and tip-off, injuries and depth charts as daily parquet snapshots, player box scores
   in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, rosters), NBA
@@ -158,7 +171,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
   (or a FODS page) and the live sources; nothing is posted.
 - `leagues/hawks/ruleset.v1.json` — the Hawks' rules: the CBA (Oct 9 2026 edition, page-cited) and Fantrax's rules
-  page (scoring, lock at each game's start, roster limits); a `draft` until Kyle accepts it. NBA data sources:
+  page (scoring, lock at each game's start, roster limits); accepted by Kyle Oct 21 2026. Its `cap` block (Oct 27,
+  page-cited, FODS's space figures agree) drives `@fa/rules` `cap.ts`; the open points are `ask-commissioner`
+  provisions (tax-method, g-league-salaries, apron2-one-for-many, trade-band-basis, withheld-salary). NBA data sources:
   `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta
   ft_miss pf plus_minus`.
 - `apps/pc-executor` — runs on Kyle's PC (one command at a time: the profile opens in one process only): Playwright
@@ -262,7 +277,12 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `hawks-execute-now`; `hawks-execute` every 15 min and `hawks-execute-now`, started by an Approve tap, one at a time under the
   shared `hawks-executor` limit, a push per settled move: Approve saves right away (Kyle, Oct 23): `hawks-daily` stores a
   single-use Trigger.dev public trigger token per alerted move, `lib/wake.ts` → `@fa/db` `executor_wakeups`, and the
-  site's approval routes take it, `apps/web/lib/wake.ts`); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
+  site's approval routes take it, `apps/web/lib/wake.ts`); `hawks-read` (a read the site asked for, `read_requests`:
+  a trade partner from Fantrax → `fantrax-roster` read "trade" + `hawks-team-values` (`hawksTeamValues`, the same
+  inputs as the plan's own `ros`), or the salaries from FODS → `fods-my-team` (with the ruleset) + `fods-rosters`;
+  started by the site with the multi-use token `armReadToken` keeps in `task_tokens`, or by the quarter-hour
+  `hawks-execute` pass; `lib/hawks-reads.ts`) and `hawks-cap` (the salary read nightly at 10:40 PM PT; a FODS sign-in
+  failure is a non-blocking `fods-login-required` exception); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
   (`app/globals.css`: paper ground, ink, green for go, rust for needs-you; light and dark). Home = the to-do across
   leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves;
   below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page
@@ -283,12 +303,19 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   read, hidden pickup positions, the two margins, declined / pending trade notes); mode, rules and schedule stay
   file-only. Global pages: Activity (every league), Exceptions, System; the old `/team`, `/hawks`, `/matchup`, `/trades`
   (query kept), `/scorecard` redirect to the league pages. Approval links (`/a/<token>`), Slack endpoint; the Trades
-  page grades any offer from the latest snapshot with `gradeTrade`, no live data on Vercel. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
+  page grades any offer from the latest snapshot with `gradeTrade`, no live data on Vercel. Hawks (Oct 27, BUILD-QUEUE
+  items 5 and 6): the Cap tab (`/l/hawks/cap`: payroll against the lines, the fee by tier, contracts, picks, a Read
+  from FODS button) and the NBA Trades page (`components/HawksTrades.tsx`: pick a team, read it from Fantrax with
+  `components/ReadButton.tsx` → `app/actions.ts` `requestHawksRead` → `lib/reads.ts` `askRead`, give / get / my
+  picks, then `lib/hawks-trade.ts` `gradeHawksTrade`: `gradeNbaTrade` through `@fa/planner/nba-trade` (equal to
+  `pnpm hawks:trade` on the same inputs) and `checkTradeSalary` on FODS's salaries matched by name, never guessed). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
   the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`
   writes it from `leagues/leagues.json` on `pnpm db:seed`, the file winning for every key the site cannot edit and the
   site's team names / waiver alert (and its levels and preferences) kept unless `--registry-from-file`; `readRegistry`, `updateRegistry` for the site),
+  read requests and task tokens (`src/read-requests.ts`: `requestRead` deduped while open, `claimReadRequest` once,
+  `finishReadRequest`, `stalePendingReads`, `failStuckReads`, `saveTaskToken` / `validTaskToken`; migration 0007),
   executor lease (`src/leases.ts`: one executor per league at a time, database clock; `last_pass_at` = the latest
   pass's start, the site's "executor last seen") and the sealed browser session (`src/browser-sessions.ts`), the ladder in
   force (`src/automation.ts`: a league's `automationAfterFirstSave` levels on top of `automation` once `firstLineupSave`,
@@ -317,7 +344,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   itself, `hawksPreTipBooking`), never a cron of its own. **Browserless free plan: 1,000 units a month** (a unit = up
   to 30 s of one connection; 2-minute sessions): a Hawks plan run is about 1 unit, a lineup save about 1, so three runs
   a day with their saves come to about 180 a month, and ESPN's live injury list read at each run about 90 more (≈270);
-  the rest is the room for Yahoo in the cloud.
+  the nightly FODS salary read about 30 more and each trade-partner read about 1 (≈300 with a few reads a week); the
+  rest is the room for Yahoo in the cloud.
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration. Every table has
   row-level security on with no policies (migration 0004; Supabase's anon key reaches nothing, the app connects as the

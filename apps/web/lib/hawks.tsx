@@ -6,6 +6,11 @@ import { statusLabel } from "@/lib/format";
 
 export interface HawksPlanPayload {
   date: string;
+  /** Kyle's Fantrax team id (plans since Oct 27 2026). */
+  teamId?: string;
+  /** Every team in the league and the whole roster with Fantrax's statuses (plans since Oct 27 2026). */
+  teams?: Array<{ id: string; name: string; shortName: string }>;
+  roster?: Array<{ id: string; name: string; positions: string[]; status: "active" | "reserve" | "ir" | "minors" }>;
   fantraxPeriod?: number;
   record?: string;
   rank?: string;
@@ -14,8 +19,8 @@ export interface HawksPlanPayload {
   expected: number;
   currentExpected: number;
   moves: Array<{ name: string; from: string; to: string }>;
-  starters: Array<{ slot: string; name: string; expected: number; note: string }>;
-  bench: Array<{ name: string; slot: string; expected: number; note: string }>;
+  starters: Array<{ slot: string; id?: string; name: string; expected: number; note: string }>;
+  bench: Array<{ id?: string; name: string; slot: string; expected: number; note: string }>;
   emptyValueSlots: string[];
   unmatched: string[];
   /** Rest-of-season values (plans made with a fit). */

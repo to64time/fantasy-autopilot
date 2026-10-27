@@ -1,0 +1,145 @@
+/**
+ * The Hawks' reads without the network: the salary read from Kyle's real My Team page, a trade partner's roster
+ * through a recorded Fantrax transport, and the ways a read fails (no cookie, a sign-in page, Fantrax answering for
+ * another team), each closing its request with the reason.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { FantraxClient, RecordedTransport } from "@fa/connector-fantrax";
+import { LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, RecordedBrowser } from "@fa/connector-fods";
+import { exceptions, leagues, openExceptions, recentReadRequests, requestRead, snapshots, validTaskToken } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
+import { eq } from "drizzle-orm";
+import type { FantraxSession, HawksSources } from "../src/lib/hawks";
+import { MissingFodsCookieError, type ReadDeps, armReadToken, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
+
+const root = new URL("../../../", import.meta.url).pathname;
+const fx = (p: string) => readFileSync(root + p, "utf8");
+const myTeam = fx("fixtures/hawks/fods/my-team-2026-10-20.html");
+const rosterData = JSON.parse(fx("fixtures/hawks/fantrax/team-roster-2026-10-21.json")).responses[0].data;
+const now = new Date("2026-10-27T21:00:00Z");
+
+async function sources(): Promise<HawksSources> {
+  const box = parseNbaPlayerBox(parseCsv(fx("fixtures/ingest/nba/player-box-2027-2026-10-20.csv")));
+  const history = new Map<string, NbaPlayerGame[]>();
+  for (const g of box) history.set(g.athleteId, [...(history.get(g.athleteId) ?? []), g]);
+  return {
+    schedule: parseNbaSchedule(parseCsv(fx("fixtures/ingest/nba/schedule-2027-oct20-nov02.csv"))),
+    espnRosters: parseNbaRosters(parseCsv(fx("fixtures/ingest/nba/rosters-2027-sample.csv"))),
+    history,
+    injuries: latestNbaInjuries(parseNbaInjuries(await parseParquet(new Uint8Array(readFileSync(root + "fixtures/ingest/nba/injuries-2027-2026-10-20.parquet"))))),
+    depth: latestNbaDepth(parseNbaDepthCharts(await parseParquet(new Uint8Array(readFileSync(root + "fixtures/ingest/nba/depthcharts-2027-2026-10-20.parquet"))))),
+    fetchedAt: new Date("2026-10-21T14:00:00Z"),
+  };
+}
+
+async function setup() {
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+  return h;
+}
+
+function fantrax(): { session: () => FantraxSession; closes: () => number } {
+  let closes = 0;
+  const transport = new RecordedTransport({ getTeamRosterInfo: rosterData });
+  return { session: () => ({ client: new FantraxClient(transport, "42tulb4qmo1jpsta"), close: async () => void closes++, connections: () => 1 }), closes: () => closes };
+}
+
+const fods = (pages: Record<string, string>) => () => Object.assign(new RecordedBrowser(pages), { close: async () => undefined });
+
+function deps(over: Partial<ReadDeps> = {}): ReadDeps & { pushes: string[] } {
+  const pushes: string[] = [];
+  return { now: () => now, openFods: fods({ [MY_TEAM_URL]: myTeam }), openFantrax: fantrax().session, sources, notify: async (t) => void pushes.push(t), pushes, ...over };
+}
+
+describe("the salary read", () => {
+  it("archives My Team and the Rosters page (raw while its parser is unverified) and closes the request", async () => {
+    const { db, close } = await setup();
+    const rosters = `<html><body><h2>Boston Celtics</h2><table class="tc-table"><thead><tr><th>Player</th><th>'26-'27</th></tr></thead><tbody><tr><td><a href="/nba/player/00000000-0000-0000-0000-000000000001">Jayson Tatum</a></td><td><span class="tc-tag">F</span></td><td>$54,126,450</td></tr></tbody></table><script>var x = 1;</script></body></html>`;
+    const { request } = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now });
+    const r = await runReadRequest(db, request.id, deps({ openFods: fods({ [MY_TEAM_URL]: myTeam, [ROSTERS_URL]: rosters }) }));
+    expect(r.status).toBe("done");
+    expect(r.note).toMatch(/payroll \$199\.447M, 17 contracts, billing needed\); Rosters page: 1 franchises/);
+    const snaps = await db.select().from(snapshots).where(eq(snapshots.leagueId, "hawks"));
+    const mine = snaps.find((s) => s.kind === "fods-my-team")!.payload as { page: { payroll: number; picks: unknown[] } };
+    expect(mine.page.payroll).toBe(199_446_757);
+    expect(mine.page.picks).toHaveLength(33);
+    const ros = snaps.find((s) => s.kind === "fods-rosters")!.payload as { verified: boolean; page: { teams: Array<{ name: string }> }; html?: string };
+    expect(ros.verified).toBe(false);
+    expect(ros.page.teams.map((t) => t.name)).toEqual(["Boston Celtics"]);
+    expect(ros.html).toContain("Jayson Tatum");
+    expect(ros.html).not.toContain("var x");
+    expect((await recentReadRequests(db, "hawks"))[0]).toMatchObject({ status: "done" });
+    await close();
+  });
+
+  it("a missing cookie or a FODS sign-in fails the read and raises one non-blocking exception, pushed once", async () => {
+    const { db, close } = await setup();
+    const d = deps({ openFods: () => { throw new MissingFodsCookieError(); } });
+    const a = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now });
+    expect((await runReadRequest(db, a.request.id, d)).note).toMatch(/FODS_COOKIE is not set/);
+    const login = deps({ openFods: () => Object.assign(new RecordedBrowser({}), { get: async () => { throw new LoginRequiredError("https://frontofficedynastysports.com/login"); }, close: async () => undefined }) });
+    const b = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now: new Date(now.getTime() + 60_000) });
+    expect((await runReadRequest(db, b.request.id, login)).note).toMatch(/FODS asked for a sign-in/);
+    // the same failure again (the next night): no second exception, no second push
+    const c = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "schedule:hawks-cap", now: new Date(now.getTime() + 120_000) });
+    await runReadRequest(db, c.request.id, d);
+    expect(d.pushes).toEqual(["Hawks: FODS needs a sign-in"]);
+    const raised = await db.select().from(exceptions).where(eq(exceptions.kind, "fods-login-required"));
+    expect(raised.map((e) => e.blocks)).toEqual([false, false]);
+    // non-blocking: the lineup jobs, which stop on open blocking exceptions, do not see them
+    expect((await openExceptions(db, "hawks")).filter((e) => e.kind === "fods-login-required")).toEqual([]);
+    await close();
+  });
+});
+
+describe("a trade partner's roster", () => {
+  it("reads the team from Fantrax, closes the connection before the sources load, and stores its values", async () => {
+    const { db, close } = await setup();
+    const f = fantrax();
+    const { request } = await requestRead(db, { leagueId: "hawks", kind: "fantrax-team", target: "ey8ec4urmo1jpsti", by: "kyle:site", now });
+    const r = await runReadRequest(db, request.id, deps({ openFantrax: f.session }));
+    expect(r.status).toBe("done");
+    expect(r.note).toMatch(/^Atlanta Hawks: \d+ players valued/);
+    expect(f.closes()).toBe(1);
+    const snaps = await db.select().from(snapshots).where(eq(snapshots.leagueId, "hawks"));
+    expect((snaps.find((s) => s.kind === "fantrax-roster")!.payload as { read: string }).read).toBe("trade");
+    const values = snaps.find((s) => s.kind === "hawks-team-values")!.payload as { teamId: string; ros: unknown[]; teams: unknown[] };
+    expect(values.teamId).toBe("ey8ec4urmo1jpsti");
+    expect(values.ros.length).toBeGreaterThan(10);
+    expect(values.teams).toHaveLength(30);
+    await close();
+  });
+
+  it("fails, without values, when Fantrax answers for another team or the id is not a team id", async () => {
+    const { db, close } = await setup();
+    const a = await requestRead(db, { leagueId: "hawks", kind: "fantrax-team", target: "n506h542mo1jpstj", by: "kyle:site", now });
+    expect((await runReadRequest(db, a.request.id, deps())).note).toMatch(/ignored teamId n506h542mo1jpstj/);
+    const b = await requestRead(db, { leagueId: "hawks", kind: "fantrax-team", target: "../admin", by: "kyle:site", now });
+    expect((await runReadRequest(db, b.request.id, deps())).note).toMatch(/not a Fantrax team id/);
+    expect((await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-team-values"))).length).toBe(0);
+    // a request runs once
+    expect((await runReadRequest(db, a.request.id, deps())).status).toBe("skipped");
+    await close();
+  });
+});
+
+describe("starting reads", () => {
+  it("stores a multi-use start token and starts the requests nobody started", async () => {
+    const { db, close } = await setup();
+    const minted: Array<[string, Date]> = [];
+    expect(await armReadToken(db, { now, mint: async (t, e) => (minted.push([t, e]), "tok") })).toBe(true);
+    expect(minted[0]![0]).toBe("hawks-read");
+    expect(await validTaskToken(db, "hawks-read", { now })).toBe("tok");
+    expect(await armReadToken(db, { now, mint: async () => { throw new Error("no run context"); } })).toBe(false);
+    const { request } = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now });
+    const started: string[] = [];
+    expect(await startStaleReads(db, async (id) => void started.push(id), { now: new Date(now.getTime() + 5 * 60_000) })).toEqual([request.id]);
+    await close();
+  });
+
+  it("slims a page for the archive", () => {
+    expect(slimHtml("<p>a</p>\n\n  <script>x()</script><style>.a{}</style>")).toBe("<p>a</p> <script></script><style></style>");
+  });
+});

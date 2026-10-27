@@ -1,0 +1,104 @@
+import type { FodsCapPage } from "@fa/connector-fods";
+import { CAP_BAND_LABEL, money, requireRuleset } from "@fa/rules";
+import { Flash } from "@/components/Flash";
+import { ReadButton } from "@/components/ReadButton";
+import { latestReadRequest, latestSnapshot, leagueOr404 } from "@/lib/data";
+import { when } from "@/lib/format";
+import { capView } from "@/lib/hawks-trade";
+
+export const dynamic = "force-dynamic";
+
+const KIND_LABEL: Record<string, string> = { "team-option": "TO", "player-option": "PO", "qualifying-offer": "QO", "qo-extended": "QO ext", "cap-hold": "hold", "ufa-year": "UFA", delayed: "delayed" };
+const UNIT_LABEL: Record<string, string> = { active: "15-man", "g-league": "G-League", "two-way": "two-way", ir: "IR", other: "" };
+
+/** The Hawks' cap sheet (BUILD-QUEUE item 5): FODS's salaries against the CBA's bands, as of the latest read. */
+export default async function Cap({ params, searchParams }: { params: Promise<{ league: string }>; searchParams: Promise<{ flash?: string; tone?: string }> }) {
+  const { league } = await params;
+  const l = await leagueOr404(league);
+  const base = `/l/${l.id}/cap`;
+  if (l.sport !== "nba") return <p className="empty">This league has no salary cap.</p>;
+  const snap = await latestSnapshot<{ page: FodsCapPage; ruleset: unknown }>(l.id, "fods-my-team");
+  const last = await latestReadRequest(l.id, "fods-cap");
+  const read = <ReadButton kind="fods-cap" label="the salaries from FODS" back={base} last={last} cta="Read from FODS now" />;
+  if (!snap) {
+    return (
+      <>
+        <Flash sp={await searchParams} />
+        <section className="card stack-sm">
+          <h2 className="eyebrow">Cap sheet</h2>
+          <p className="ink2">No salaries yet. They come from FODS (your My Team page and the league&apos;s Rosters page), read every night through Browserless once your FODS cookie is on Trigger.dev as FODS_COOKIE (docs/SETUP.md §10).</p>
+          {read}
+        </section>
+      </>
+    );
+  }
+  const page = snap.payload.page;
+  const rs = requireRuleset(snap.payload.ruleset);
+  const view = rs.cap ? capView(page, rs.cap) : undefined;
+  const seasons = page.seasons;
+  return (
+    <>
+      <Flash sp={await searchParams} />
+      <section className="card stack-sm" aria-labelledby="sheet">
+        <h2 id="sheet" className="eyebrow">Cap sheet · {page.season ?? rs.cap?.season}</h2>
+        {view ? (
+          <>
+            <div style={{ fontSize: 22 }} className="num"><b>{money(view.sheet.payroll)}</b> payroll · {CAP_BAND_LABEL[view.sheet.band]}</div>
+            <div className="row">
+              {page.needBilling ? <span className="tag bad">Needs billing: an unpaid roster scores no points (CBA Pg. 3)</span> : page.needBilling === false ? <span className="tag good">Billing paid</span> : null}
+              <span className="tag">League fee over the cap ≈ ${view.sheet.fee.toFixed(2)} (estimate: the league&apos;s Salary Calculator decides)</span>
+            </div>
+            <div className="scroll">
+              <table>
+                <thead><tr><th scope="col">Line</th><th scope="col" className="r">At</th><th scope="col" className="r">Room under it</th></tr></thead>
+                <tbody>{view.sheet.lines.map((x) => <tr key={x.id}><td>{x.label}</td><td className="r num">{money(x.at)}</td><td className={`r num ${x.room < 0 ? "bad" : ""}`}>{money(x.room)}</td></tr>)}</tbody>
+              </table>
+            </div>
+            {view.disagreements.length ? <p className="warn">FODS shows different room: {view.disagreements.map((d) => `${d.line} ${money(d.fods)} on FODS, ${money(d.cba)} from the CBA's line`).join("; ")}.</p> : <p className="notes">FODS&apos;s own space to each line agrees with the CBA&apos;s bands.</p>}
+            <details>
+              <summary className="muted">League fee by tier</summary>
+              <table>
+                <thead><tr><th scope="col">Tier from</th><th scope="col" className="r">$ per $1M</th><th scope="col" className="r">Payroll in it</th><th scope="col" className="r">Fee</th></tr></thead>
+                <tbody>{view.sheet.tiers.map((t) => <tr key={t.above}><td className="num">{money(t.above)}</td><td className="r num">{t.perMillion.toFixed(2)}</td><td className="r num">{money(t.dollarsIn)}</td><td className="r num">${t.fee.toFixed(2)}</td></tr>)}</tbody>
+              </table>
+            </details>
+          </>
+        ) : <p className="warn">FODS showed no payroll total on My Team, so the sheet cannot be drawn.</p>}
+        <div className="row muted" style={{ fontSize: 14 }}>
+          {page.mle ? <span>MLE used {money(page.mle.used ?? 0)}, left {money(page.mle.remaining ?? 0)}</span> : null}
+          {page.bae ? <span>BAE {page.bae.status ? `(${page.bae.status}) ` : ""}used {money(page.bae.used ?? 0)}, left {money(page.bae.remaining ?? 0)}</span> : null}
+          {Object.entries(page.capacity).map(([k, v]) => <span key={k}>{k.toLowerCase()} {v.used}/{v.max}</span>)}
+        </div>
+        {page.tradeRestrictions.length ? <p className="notes">FODS: {page.tradeRestrictions.join("; ")}</p> : null}
+        <p className="notes">Read from FODS {when(snap.fetchedAt)}. Nothing here is a move: every signing, release, extension and trade is yours to post on WordPress.</p>
+        {read}
+      </section>
+      <section className="card tight" aria-labelledby="contracts">
+        <h2 id="contracts" className="eyebrow" style={{ margin: "0 8px 8px" }}>Contracts · {view?.contracts.length ?? 0}</h2>
+        <div className="scroll">
+          <table>
+            <thead><tr><th scope="col">Player</th><th scope="col">Unit</th>{seasons.map((s) => <th key={s} scope="col" className="r">{s}</th>)}</tr></thead>
+            <tbody>{(view?.contracts ?? []).map((c) => (
+              <tr key={c.id}>
+                <td>{c.name} <span className="muted">{c.position} {c.nbaTeam}</span>{c.tags.length ? <span className="muted"> · {c.tags.join(", ")}</span> : null}</td>
+                <td>{UNIT_LABEL[c.unit]}</td>
+                {c.years.map((y) => <td key={y.season} className="r num">{y.salary === null ? "—" : money(y.salary)}{y.kind ? <span className="muted"> {KIND_LABEL[y.kind]}</span> : null}</td>)}
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <p className="notes" style={{ margin: "8px 8px 0" }}>TO team option · PO player option · QO qualifying offer / RFA · hold cap hold · UFA the year he becomes a free agent (FODS&apos;s colour key). FODS counts the 15-man unit as payroll; whether G-League contracts count is a question for the commissioner (ruleset provision g-league-salaries).</p>
+      </section>
+      <section className="card tight" aria-labelledby="picks">
+        <h2 id="picks" className="eyebrow" style={{ margin: "0 8px 8px" }}>Draft picks · {page.picks.length}</h2>
+        {view?.stepienGaps.length ? <p className="bad" style={{ margin: "0 8px" }}>Stepien: no 1st-round pick in {view.stepienGaps.map((g) => g.join(" or ")).join("; ")}.</p> : <p className="notes" style={{ margin: "0 8px 8px" }}>Stepien rule met: a 1st-round pick in every two consecutive drafts through {Number((page.season ?? rs.cap?.season ?? "2026").slice(0, 4)) + (rs.cap?.picks.yearsOut ?? 7)}.</p>}
+        <div className="scroll">
+          <table>
+            <thead><tr><th scope="col">Draft</th><th scope="col">Round</th><th scope="col">From</th><th scope="col">Stepien (FODS)</th></tr></thead>
+            <tbody>{page.picks.map((p, k) => <tr key={k}><td className="num">{p.year}</td><td>{p.round === 1 ? "1st" : "2nd"}</td><td>{p.from}</td><td className={p.tradeable === false ? "bad" : "muted"}>{p.stepien ?? ""}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  );
+}

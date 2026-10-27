@@ -4,6 +4,55 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3k — Tuesday Oct 27, 2026 (evening) — BUILD-QUEUE items 5 and 6 (Hawks cap sheet, Hawks trades)
+Branch `claude/eloquent-lamport-2hei6f`, cloud only (no computer attached). Kyle pasted 3j's summary; this chat took the
+next build. Asked first (multiple choice):
+- **Salaries come from FODS, read in the cloud** (Kyle): a Browserless read of FODS's My Team and Rosters pages with his
+  FODS cookie (`FODS_COOKIE`, pasted once like Fantrax's), read only, about one unit a day. Fantrax has no salary data
+  (`miscData.transactionSalaryBudgetInfo` is empty in the Oct 21 capture). FODS's My Team page of Oct 20 has the
+  5-year salaries, MLE/BAE, the billing flag and the picks with their Stepien status; the Rosters page lists all 30
+  teams with salaries (not captured yet, so its parser is unverified).
+- **The other team's roster is read from Fantrax on demand** (Kyle): a site button starts a Trigger.dev task that reads
+  the team through Browserless (`fetchTeamRosterInfo`). Already working in production: `hawks-daily`'s opponent reads
+  since Oct 23 (three teams, each answer naming that team, `fantrax-roster` snapshots with `read: "opponent"`).
+- **PR #11 closed** (Kyle): its runbook notes described main as of Oct 17.
+- **Built (this branch; not merged yet):**
+  - **Cap rules as data** (`leagues/hawks/ruleset.v1.json` → `cap`, schema in `@fa/rules`): the 2026-27 bands and tax
+    tiers (Pg. 1; FODS's My Team space figures agree on every line), 125% + $100k, 110% within apron #1, equal-or-less
+    with no aggregation within apron #2, room under the cap, two-ways out of matching, the 50% withholding, Nov 15,
+    Stepien and the apron #2 pick freeze, each cited. `salary-bands` and `trade-restrictions` now `encoded`; new
+    `ask-commissioner` provisions: `tax-method`, `g-league-salaries` (FODS's payroll leaves the G-League unit's $12.0M
+    out), `apron2-one-for-many`, `trade-band-basis`, `withheld-salary`. The ruleset stays `accepted` (same CBA Kyle
+    accepted Oct 21); **Kyle should look over the new block**.
+  - **`@fa/rules` `cap.ts`**: `capBand`, `taxBill` (Kyle's league fee at $199.4M ≈ $41.76, an estimate),
+    `capSheet`, `checkTradeSalary` (both teams, band after the trade, the alternative band shown when it would answer
+    differently, unknown salaries → `unknown`, one-for-many within apron #2 → `unclear`, the withholding only as a
+    hint). Tests: every worked example in the CBA (Pg. 5-6) plus fast-check properties.
+  - **FODS salaries** (`@fa/connector-fods`): `parseMyTeamPage` verified on the Oct 20 page (each season's rows sum to
+    FODS's totals; 33 picks); `parseRostersPage` / `parseCapTablePage` **unverified** (no capture; the Rosters page is
+    archived slimmed with each read until checked); `BrowserFodsBrowser` (Browserless, `FODS_COOKIE`, GETs only).
+  - **Worker**: `hawks-read` (one request: a team from Fantrax → `fantrax-roster` read "trade" + `hawks-team-values`,
+    computed by the same `rosInput` as the plan's `ros`, a test checks they are equal; or the salaries →
+    `fods-my-team` with the ruleset + `fods-rosters`) and `hawks-cap` (nightly 10:40 PM PT schedule, 6 of 10 now);
+    `read_requests` / `task_tokens` (migration **0007**, RLS on); `armReadToken` (multi-use token for `hawks-read`
+    only, 26 h, minted by `hawks-daily` and `hawks-cap`); `hawks-execute` starts requests the site could not and closes
+    stuck ones. A FODS sign-in failure is a non-blocking `fods-login-required` exception (lineups never stop for it).
+    The plan snapshot now carries `teamId`, `teams` (all 30) and `roster` (with statuses, the G-League unit included).
+  - **Site**: the Cap tab (`/l/hawks/cap`) and the Hawks Trades page (pick a team, Read it from Fantrax, give / get /
+    my picks, the grade + salary check). `@fa/planner/nba-trade` keeps the model code out of the bundle; `next build`
+    passes locally. Tests: rules +29, fods +15, db +3, worker +7, web +6; `pnpm check` 825 passed.
+- **To go live** (Kyle's call: open / merge the PR): merge → **Set up database** (migration 0007) → **Deploy jobs**
+  (`hawks-read`, `hawks-cap`) → `FODS_COOKIE` on Trigger.dev (needs his computer attached; he pastes the value himself,
+  SETUP §10). Until the cookie is set the Cap page says so and the trade grade shows "salaries not checked yet"; the
+  rest-of-season grade works as soon as the jobs are deployed and a team is read.
+- **Check after the first real FODS read:** the `fods-rosters` snapshot's `html` against `parseRostersPage` (fix the
+  parser from it, then set `verified`); whether the page shows a payroll total per franchise (else their payroll is the
+  15-man sum, said on the page).
+- Found on the way: CLAUDE.md said the Hawks ruleset was "a draft until Kyle accepts it": it was accepted Oct 21
+  (`a56c4e2`), fixed. `leagues.json`'s hawks `automationNote` still says so (left alone; text only).
+- **Next:** unchanged: Fri Oct 30 later-rank dry run (reminder set in session `…43dq2w`); the PC loop restart and ATMFL
+  scans with Kyle's computer attached before the Week 8 T-90 (Thu Oct 29); then BUILD-QUEUE items 7 and 8.
+
 ## Session 3j, continued — Tuesday Oct 27, 2026 — BUILD-QUEUE item 4 (act from the site)
 Same chat and branch (`claude/happy-pascal-43dq2w`, restarted from main after PR #40 merged). Kyle: "build BUILD-QUEUE
 item 4". Asked first (multiple choice): **the site sets levels up to Approve** (an `auto` level may be lowered, never
@@ -30,8 +79,9 @@ set; `auto` stays a chat decision) and **a site edit survives Set up database** 
   site edits. `pnpm db:seed` logs what it kept.
 - Tests: db +6 (`site-settings.test.ts`), connector-manual +1, web +9 (`act.test.ts`: `decideFromSite` on PGlite,
   flash, forms, claims); `next build` passes locally (CI only typechecks the site; Vercel builds it).
-- **To go live:** merge, Set up database is not needed (no schema or file change), Vercel deploys the site from main;
-  Deploy jobs not needed (the worker is unchanged). Kyle's PC: nothing.
+- **Live:** PR #41 merged after CI passed (Kyle: "open the PR and merge it"), main at `24cd363`; Vercel deploys the
+  site from main (not reachable from the cloud sandbox to look at). Set up database and Deploy jobs not needed (no
+  schema, file or worker change). Kyle's PC: nothing.
 - **Next:** unchanged from 3j below (Fri Oct 30 later-rank dry run; the PC loop restart and ATMFL scans with his
   computer attached; then BUILD-QUEUE items 5 and 6, asking first where the salaries come from and how the other
   team's roster is read).

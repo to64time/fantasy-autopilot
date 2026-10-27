@@ -175,6 +175,10 @@ export interface HawksDayPlan {
   /** The Hawks' H2H record and rank as Fantrax's heading shows them. */
   record?: string;
   rank?: string;
+  /** Every team in the league (Fantrax's `fantasyTeams`): the site's trade partner list. */
+  teams: FantraxRoster["teams"];
+  /** Everyone on the roster with Fantrax's status (the G-League unit too): the site's trade form. */
+  roster: Array<{ id: string; name: string; positions: string[]; status: FantraxRoster["players"][number]["status"] }>;
   /** Which expectation produced the numbers ("projection nba-daily-v1" or "availability baseline v0"). */
   model: string;
   /** Rest-of-season values per main-roster player (with a fit only), best first. */
@@ -363,7 +367,7 @@ export async function loadHawksRosterInfo(client: FantraxClient): Promise<{ data
  * day, trimmed by `trimRosterInfo`): the lock heuristic, the opponent read and any field the parser does not use yet
  * can be checked from our own database instead of a page capture on Kyle's PC. One row per read; `fetchedAt` orders them.
  */
-export async function archiveFantraxRoster(db: Db, input: { data: unknown; date: string; now: Date; teamId: string; read: "plan" | "opponent" | "execute-before" | "execute-after"; actionId?: string }): Promise<string> {
+export async function archiveFantraxRoster(db: Db, input: { data: unknown; date: string; now: Date; teamId: string; read: "plan" | "opponent" | "trade" | "execute-before" | "execute-after"; actionId?: string }): Promise<string> {
   return saveSnapshot(db, {
     leagueId: "hawks",
     source: "fantrax",
@@ -372,6 +376,59 @@ export async function archiveFantraxRoster(db: Db, input: { data: unknown; date:
     fetchedAt: input.now,
     payload: { read: input.read, teamId: input.teamId, actionId: input.actionId, response: trimRosterInfo(input.data) },
   });
+}
+
+/** One player's rest-of-season input, the same for the Hawks' plan and another team's trade values. */
+function rosInput(p: FantraxRoster["players"][number], athleteId: string | undefined, team: NbaRosterPlayer["team"] | undefined, injury: NbaInjuryRow | undefined, sources: HawksSources, date: string, fitted: boolean): RosPlayerInput {
+  const depthRank = athleteId ? sources.depth.byAthlete.get(athleteId)?.rank : undefined;
+  return {
+    id: p.scorerId,
+    name: p.name,
+    team,
+    position: p.positions[0] ?? "G",
+    history: athleteId ? (sources.history.get(athleteId) ?? []) : [],
+    injury,
+    onIl: p.status === "ir",
+    appearances: fitted && athleteId ? nbaAppearances(sources.history.get(athleteId) ?? [], team, sources.schedule, date) : undefined,
+    priorMinutes: depthRank !== undefined ? DEPTH_RANK_MINUTES[depthRank] ?? 2 : undefined,
+  };
+}
+
+export interface HawksTeamValues {
+  teamId: string;
+  teamName: string;
+  date: string;
+  model: string;
+  /** Rest-of-season values per main-roster player (IR included, the G-League unit left out), best first. */
+  ros: RosPlayerValue[];
+  /** Every player on the roster as Fantrax lists him (the G-League unit too, with `status` "minors"). */
+  players: Array<{ id: string; name: string; positions: string[]; status: FantraxRoster["players"][number]["status"]; nbaTeam?: string }>;
+  unmatched: string[];
+}
+
+/**
+ * Another team's rest-of-season values (a trade partner's), computed exactly as the Hawks' own in `planHawksDay`: the
+ * same id matching, the same newest-wins injury report (ESPN against the tag on this read; no tag history for them),
+ * the same projection. The site grades a trade from this and the latest plan's `ros`, as `pnpm hawks:trade` does.
+ */
+export function hawksTeamValues(input: { roster: FantraxRoster; sources: HawksSources; fit: NbaFit; date: string; crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string> }): HawksTeamValues {
+  const { roster, sources, date } = input;
+  const ruleset = hawksRuleset(sources);
+  const resolved = resolveNbaIds(roster.players.map((p) => ({ id: p.scorerId, name: p.name })), sources.espnRosters, { crosswalk: input.crosswalk, aliases: input.aliases });
+  const inputs: RosPlayerInput[] = [];
+  const players: HawksTeamValues["players"] = [];
+  const unmatched: string[] = [];
+  for (const p of roster.players) {
+    const m = resolved.get(p.scorerId)!;
+    const espn = m.athleteId ? sources.espnRosters.find((r) => r.athleteId === m.athleteId) : undefined;
+    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status, ...(espn?.team ? { nbaTeam: espn.team } : {}) });
+    if (p.status === "minors") continue;
+    if (!m.athleteId) unmatched.push(p.name);
+    const report = newestInjury(espnInjury(sources, m.athleteId), p.tag, undefined);
+    inputs.push(rosInput(p, m.athleteId, espn?.team, report.injury, sources, date, true));
+  }
+  const name = roster.teams.find((t) => t.id === roster.teamId)?.name ?? roster.teamId;
+  return { teamId: roster.teamId, teamName: name, date, model: `projection ${input.fit.version}`, ros: nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: inputs }), players, unmatched };
 }
 
 /** Pure: the day's plan from a roster and the sources. */
@@ -412,18 +469,7 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     const started = !!tipoff && !!input.now && tipoff.getTime() <= input.now.getTime();
     if (started && !p.locked) note += " [game started: locked by the schedule]";
     players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked || started, currentSlot: current.currentSlot, expected: e.expected, note, tipoff, athleteId: m.athleteId });
-    const depthRank = m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined;
-    rosInputs.push({
-      id: p.scorerId,
-      name: p.name,
-      team: espn?.team,
-      position: p.positions[0] ?? "G",
-      history: m.athleteId ? (sources.history.get(m.athleteId) ?? []) : [],
-      injury: report.injury,
-      onIl: p.status === "ir",
-      appearances: input.fit && m.athleteId ? nbaAppearances(sources.history.get(m.athleteId) ?? [], espn?.team, sources.schedule, date) : undefined,
-      priorMinutes: depthRank !== undefined ? DEPTH_RANK_MINUTES[depthRank] ?? 2 : undefined,
-    });
+    rosInputs.push(rosInput(p, m.athleteId, espn?.team, report.injury, sources, date, !!input.fit));
   }
   const ros = input.fit ? nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: rosInputs }) : [];
   const plan = planDailyLineup(ruleset, players);
@@ -431,7 +477,7 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const asOf = sourcesAsOf(sources, date);
   const fantraxLocked = new Map(roster.players.map((p) => [p.scorerId, p.locked]));
   const lockCheck = hawksLockCheck(players.map((p) => ({ id: p.id, name: p.name, tipoff: p.tipoff, fantraxLocked: fantraxLocked.get(p.id) ?? false })), input.now ?? new Date(0));
-  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, players, plan, games: day.games, unmatched, model, ros, lockCheck, text: "", sourcesAsOf: asOf };
+  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, roster: roster.players.map((p) => ({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status })), players, plan, games: day.games, unmatched, model, ros, lockCheck, text: "", sourcesAsOf: asOf };
   out.text = describeHawksPlan(out);
   return out;
 }

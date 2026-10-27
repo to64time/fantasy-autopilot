@@ -17,7 +17,9 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
-**Status (Oct 27, Session 3j, later):** item 4 built (Kyle: levels up to Approve from the site, `auto` only from a
+**Status (Oct 27, Session 3k):** items 5 and 6 built (Kyle: salaries from FODS read in the cloud; the other team's
+roster read from Fantrax on demand); live once merged with Set up database (migration 0007), Deploy jobs and
+`FODS_COOKIE` on Trigger.dev (SETUP §10). Next: items 7 and 8. **Status (Oct 27, Session 3j, later):** item 4 built (Kyle: levels up to Approve from the site, `auto` only from a
 chat; the site's edits survive Set up database unless registry_from_file). Next: items 5 and 6 together.
 **Status (Oct 27, Session 3j):** item 2's three decisions answered (RUNBOOK-WEEK7 → "Decided"): later-week rank on
 after the Fri Oct 30 dry run; NFL lineups to `auto` after the first confirmed Yahoo save (needs the NFL auto path
@@ -31,8 +33,8 @@ first which automation levels the site may set).
 | 2 | NFL quick wins (before Tue Oct 27): built Oct 22 | small | the Week 7 decisions, on Tuesday |
 | 3 | Dashboard foundation: built Oct 22 | large (2 PRs) | answered: to-do on top, leagues below |
 | 4 | Act from the site: built Oct 27 | medium-large | answered: up to Approve; site edits kept |
-| 5 | Hawks cap sheet + CBA checker | medium | where salaries come from |
-| 6 | Hawks trades on the site | medium | how the other team's roster is read |
+| 5 | Hawks cap sheet + CBA checker: built Oct 27 | medium | answered: FODS, read in the cloud |
+| 6 | Hawks trades on the site: built Oct 27 | medium | answered: Fantrax, on demand |
 | 7 | Trade center | medium | default count and filters |
 | 8 | Your own moves | large | none beyond 3-4 |
 
@@ -108,7 +110,14 @@ claim states. Not built: trade notes stay names as typed (the planner matches th
 **Ask first:** which automation levels the site may set (all of them, or `auto` only by a chat decision).
 **Done when:** server actions tested on PGlite; alert links unchanged; `pnpm check`.
 
-## 5. Hawks cap sheet + CBA checker (medium)
+## 5. Hawks cap sheet + CBA checker (medium) — built Oct 27 (Session 3k)
+**Answered (Kyle, Oct 27):** salaries from FODS, read in the cloud (Fantrax has no salary data). **Built:** the
+ruleset's `cap` block and `@fa/rules` `cap.ts` (tested on every worked example in the CBA), FODS's My Team parser
+(verified) and Rosters parser (unverified), the read-only Browserless FODS browser, `hawks-cap` nightly and the Cap
+page. Open points are `ask-commissioner` provisions (tax method, G-League salaries, one-for-many within apron #2, the
+band basis, withheld salary). Not built: sign-and-trade rules, the Deni Avdija rule, G-League cash, exceptions (MLE as a
+trade exception, DPE).
+
 **Exists:** `docs/CBA-DIGEST.md` (the bands, trade matching, cap mechanics, page-cited), `leagues/hawks/ruleset.v1.json`.
 **Build:**
 - **Cap sheet:** payroll against the bands (floor 148,465,000; cap 164,961,000; tax 200,428,000; apron #1 209,015,000;
@@ -125,7 +134,12 @@ claim states. Not built: trade notes stay names as typed (the planner matches th
 see one), a sheet Kyle keeps, the WordPress posts, or FODS once it is live.
 **Done when:** the matching rules tested on worked examples (each band, the apron #2 no-aggregation case); `pnpm check`.
 
-## 6. Hawks trades on the site (medium; with 5)
+## 6. Hawks trades on the site (medium; with 5) — built Oct 27 (Session 3k)
+**Answered (Kyle, Oct 27):** the other team's roster from Fantrax, on demand. **Built:** the Trades page's NBA variant
+(pick a team, Read it from Fantrax, give / get / my picks, grade + salary check), `hawks-read`, `read_requests` /
+`task_tokens` (migration 0007), `hawks-team-values` snapshots; the site's grade equals `pnpm hawks:trade` on the same
+inputs (tested). Not built: their picks (not read), dynasty value.
+
 **Exists:** `gradeNbaTrade` (`packages/planner/src/nba/trade.ts`: lineup-weighted rest-of-season value, top 6 in full,
 bench × 0.3, accept / consider / reject at ±40, the next-7-days delta) and `pnpm hawks:trade`, which needs a capture of
 the other team's roster.

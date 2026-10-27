@@ -1,8 +1,9 @@
 /**
- * The cloud "browser" for FODS: plain fetch carrying Kyle's signed-in session cookie. FODS renders the Lineup page
- * on the server (the roster is a JSON literal in the page) and saves lineups with a JSON POST and no CSRF token,
- * so no JavaScript has to run; a cookie is the whole session. The cookie comes from the hosting platform's
- * encrypted environment (FODS_COOKIE on Trigger.dev), never from the repo or the database, and never a password.
+ * A plain-fetch "browser" for FODS carrying Kyle's signed-in session cookie, **for Kyle's own machine only**: a cloud
+ * job reaches FODS through `BrowserFodsBrowser` (Browserless), never with a request from Trigger.dev itself (CLAUDE.md
+ * hard rule 7). FODS renders the Lineup page on the server (the roster is a JSON literal in the page) and saves lineups
+ * with a JSON POST and no CSRF token, so no JavaScript has to run; a cookie is the whole session. The cookie comes from the hosting platform's
+ * environment (FODS_COOKIE), never from the repo or the database, and never a password.
  *
  * Redirects are followed by hand so a bounce to the login page is seen as such (`finalUrl`) instead of being read
  * as a page. When FODS asks for a login the connector stops and Kyle refreshes the cookie (docs/FODS-CONNECTOR.md).

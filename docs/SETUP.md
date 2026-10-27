@@ -260,3 +260,32 @@ after each) comes to roughly 40-70 units, so about 150-300 a month. A move Yahoo
 handful of tries (about a unit each) before it fails after an hour; if Yahoo refuses the cloud every page, each
 approved move costs that much and then fails, so set `YAHOO_CLOUD=off` if it lasts. If the units run out, cloud passes report `browser-unavailable` (one push) and the PC
 loop carries on. The Trigger.dev side is under $0.50 a month.
+
+## 10. FODS salaries (the Hawks' cap sheet and trade checks)
+
+The Hawks' salaries are on FODS (frontofficedynastysports.com), not Fantrax (Kyle, Oct 27 2026: "FODS, read in the
+cloud"). `hawks-cap` reads them every night at 10:40 PM Pacific (a schedule, so up to an hour later on the free plan),
+and the site's **Read from FODS now** button (Cap page) reads them on demand: your My Team page (payroll, space to each
+line, billing, MLE/BAE, 5-year salaries, picks) and the league's Rosters page (every franchise's salaries; its parser
+is unverified until a real page has been checked, so the page itself is archived with the read). Like Fantrax, every
+page load runs in a **Browserless** browser holding **your FODS session cookie**, never from Trigger.dev itself, and
+it only reads: the cloud FODS browser refuses every POST. About one Browserless unit a night.
+
+1. **Copy the cookie** (Chrome on your PC, signed in to FODS): open https://frontofficedynastysports.com/nba/my-team,
+   F12 → **Network** → reload → click the `my-team` request → **Headers** → **Request Headers** → copy the whole value
+   of the `Cookie:` line. Do not paste it into a chat. Put it straight into Trigger.dev.
+2. **Trigger.dev → your project → Environment variables → Production**: add `FODS_COOKIE` = that string
+   (`BROWSERLESS_TOKEN` and the optional `FANTRAX_USER_AGENT` from §8 serve FODS too).
+3. **Database**: Set up database once (migration `0007`: `read_requests` and `task_tokens`, row-level security on).
+4. **Deploy the worker** so `hawks-read` and the `hawks-cap` schedule exist (the project then uses 6 of the free
+   plan's 10 schedules).
+
+When FODS asks for a sign-in (the cookie expired, or `FODS_COOKIE` is missing), the read stops, the request on the site
+says why, and a **non-blocking** `fods-login-required` exception plus one push tell you to refresh the cookie: the
+Hawks' lineups never stop for it. Refresh `FODS_COOKIE`, then resolve the exception on the Exceptions page.
+
+**Reading a trade partner** (Trades page): the **Read <team> from Fantrax** button records the request and starts
+`hawks-read` at once with a start token the Hawks runs keep in `task_tokens` (it can start that one task and nothing
+else; minted by `hawks-daily` and `hawks-cap`, valid 26 hours). Without a token, or if the start fails, the next
+quarter-hour `hawks-execute` pass (9 AM-7 PM Pacific) starts it. The read uses `FANTRAX_COOKIE` (§8), about one
+Browserless unit, and stores the team's roster and rest-of-season values for the grade.

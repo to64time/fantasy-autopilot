@@ -42,6 +42,14 @@
       "note": "fixtures/hawks/fods/lineup-2026-10-20.html; packages/connectors/fods. Kept for when the league moves; its slots agree with Fantrax's."
     },
     {
+      "id": "fods-my-team",
+      "title": "FODS My Team page for the Hawks, Tue Oct 20 2026 (cap space to each line, MLE/BAE, billing, 5-year salaries, picks with Stepien status)",
+      "kind": "platform-settings",
+      "url": "https://frontofficedynastysports.com/nba/my-team",
+      "capturedAt": "2026-10-20",
+      "note": "fixtures/hawks/fods/my-team-2026-10-20.html; @fa/connector-fods parseMyTeamPage. Its space to each line agrees with the CBA's bands: payroll 199,446,757 + lux tax space 981,243 = 200,428,000; + apron #1 space 9,568,243 = 209,015,000; + apron #2 space 22,239,243 = 221,686,000; soft cap space -34,485,757 = 164,961,000."
+    },
+    {
       "id": "kyle-2026-10-20",
       "title": "Kyle's answers during the NBA kickoff session (Oct 20) and the Fantrax pivot (Oct 21)",
       "kind": "user-statement",
@@ -349,6 +357,144 @@
       "note": "6 seeds plus a 7-10 play-in per conference = 20 teams in the postseason picture; 7-game series as 3 two-day matchups and 1 single day. `weeks` stays empty: Fantrax's 92 regular-season periods run to Apr 11 2027 and the playoff periods are not on the rules page yet (provision schedule)."
     }
   },
+  "cap": {
+    "season": "2026-27",
+    "bands": {
+      "floor": 148465000,
+      "softCap": 164961000,
+      "luxuryTax": 200428000,
+      "apron1": 209015000,
+      "apron2": 221686000,
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 1 Additional Salary Fees (Salary Bands table)",
+        "note": "Floor to cap 148,465,000-164,961,000; tier 1 to 174,961,000; tier 2 to 184,961,000; tier 3 to 200,428,000; luxury tax to 209,015,000; apron #1 to 221,686,000; apron #2 above (docs/CBA-DIGEST.md). FODS's My Team space figures of Oct 20 agree on every line (source fods-my-team)."
+      }
+    },
+    "tax": {
+      "tiers": [
+        {
+          "above": 164961000,
+          "perMillion": 0.28
+        },
+        {
+          "above": 174961000,
+          "perMillion": 1.1
+        },
+        {
+          "above": 184961000,
+          "perMillion": 1.93
+        },
+        {
+          "above": 200428000,
+          "perMillion": 3.3
+        },
+        {
+          "above": 209015000,
+          "perMillion": 4.4
+        },
+        {
+          "above": 221686000,
+          "perMillion": 5.5
+        }
+      ],
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 1 Additional Salary Fees",
+        "quote": "every $1M over a certain cap tier, teams will be charged corresponding amounts in the “$ per $1M” column. For example, a team with a $165.961M payroll will owe $0.28 in additional fees prior to the season.",
+        "note": "Dollars of league fee, not salary. Computed per tier on the part of the payroll inside it, by the dollar: the example fits, the rest is the reading in provision tax-method."
+      }
+    },
+    "match": {
+      "value": {
+        "share": 1.25,
+        "plus": 100000
+      },
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 5 Trades",
+        "quote": "A team can accept up to 125% + $100k of its outgoing salary.",
+        "note": "Pg. 5's example: $10M out takes back up to $12.6M; a $20M player needs at least $15.92M out."
+      }
+    },
+    "apron1Share": {
+      "value": 1.1,
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 5 Trades; Pg. 8 Ways to Add Salary in Tax Apron #1 (G) 110% via trades",
+        "quote": "If a team’s payroll is within the tax apron #1 threshold, incoming salary must not exceed 110% of outgoing salary."
+      }
+    },
+    "apron2NoAggregation": {
+      "value": true,
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 5 Trades; Pg. 6 Trade Aggregation; Pg. 8 Tax Apron #2 Limitations (B), (D)",
+        "quote": "Each player sent out must individually cover the incoming salary, and a second apron team can only take back equal to or less than what they send out.",
+        "note": "Checked as: every incoming contract paired with its own outgoing contract of at least its salary (Pg. 6's four examples all agree). One outgoing contract covering two incoming ones is provision apron2-one-for-many."
+      }
+    },
+    "underCapRoom": {
+      "value": true,
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 6-7 Salary Restrictions, Under the Soft Cap",
+        "quote": "a team in this cap situation can net new salary up to the soft cap OR 125% + 100k of outgoing salary; whichever is greater."
+      }
+    },
+    "bandAfterTrade": {
+      "value": true,
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 6 Trade Aggregation",
+        "quote": "apron restrictions are determined by a team's salary position upon conclusion of the transaction.",
+        "note": "Said in the aggregation section; applied to every band. When the band before the trade would give another answer, the checker says so (provision trade-band-basis)."
+      }
+    },
+    "twoWaysInMatching": {
+      "value": false,
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 3 G-League Rosters",
+        "quote": "Two-way contracts can be traded; however, their salary figures do not count towards salary matching."
+      }
+    },
+    "withholdMaxShare": {
+      "value": 0.5,
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 5 Trades",
+        "quote": "A team can withhold up to 50% of a player’s salary (year 1) to be cap compliant.",
+        "note": "Shown as a way out of a failed match, never assumed: how a withheld salary counts on each side is provision withheld-salary."
+      }
+    },
+    "offseasonSignedTradeableFrom": {
+      "value": "11-15",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 6",
+        "quote": "Players signed or extended in the offseason prior may not be traded until November 15th of that given year."
+      }
+    },
+    "picks": {
+      "yearsOut": 7,
+      "stepien": true,
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 5 Trades",
+        "quote": "Draft picks can be traded up to seven years out ... Following the Stepien Rule, you must have a 1st round draft pick in every other season.",
+        "note": "FODS's wording: at least one 1st in any two consecutive future drafts; acquired picks count (source fods-my-team)."
+      }
+    },
+    "apron2FrozenPickYearsOut": {
+      "value": 7,
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 8 Tax Apron #2 Limitations (C)",
+        "quote": "Draft Picks 7 years out are frozen"
+      }
+    }
+  },
   "provisions": [
     {
       "id": "scoring-weights",
@@ -457,20 +603,78 @@
     },
     {
       "id": "trade-restrictions",
-      "summary": "Trades: 125% + $100k matching (110% within apron #1; equal-or-less, no aggregation within apron #2), Stepien rule, Deni Avdija rule, sign-and-trade apron limits, offseason signings untradeable before Nov 15, deadline Jan 15, 48-hour reversal. The system may grade an offer against these; it never sends or accepts one.",
-      "status": "manual-only",
+      "summary": "Trades: 125% + $100k matching (110% within apron #1; equal-or-less, no aggregation within apron #2), two-ways out of matching, Stepien rule and the apron #2 pick freeze, offseason signings untradeable before Nov 15, deadline Jan 15: encoded in `cap` and checked by @fa/rules checkTradeSalary (grade only). Not encoded: sign-and-trades and their apron limits, the Deni Avdija rule, G-League cash considerations, the 48-hour reversal. The system may grade an offer against these; it never sends or accepts one.",
+      "status": "encoded",
       "source": {
         "source": "cba-2026-27",
         "locator": "Pg. 5-7, Pg. 10"
-      }
+      },
+      "encodedBy": [
+        "cap",
+        "trades.deadline",
+        "@fa/rules checkTradeSalary"
+      ]
     },
     {
       "id": "salary-bands",
-      "summary": "2026-27 bands: floor 148.465M, soft cap 164.961M, tiers at 174.961M / 184.961M, luxury tax 200.428M, apron #1 209.015M, apron #2 221.686M; tax of $0.28 / 1.10 / 1.93 / 3.30 / 4.40 / 5.50 per $1M by tier (Pg. 1 table). Needed only for cap-move grading, which is a later slice.",
-      "status": "manual-only",
+      "summary": "2026-27 bands: floor 148.465M, soft cap 164.961M, tiers at 174.961M / 184.961M, luxury tax 200.428M, apron #1 209.015M, apron #2 221.686M; tax of $0.28 / 1.10 / 1.93 / 3.30 / 4.40 / 5.50 per $1M by tier (Pg. 1 table). Encoded in `cap.bands` and `cap.tax` (Oct 27 2026, the Hawks cap sheet); FODS's My Team space figures agree.",
+      "status": "encoded",
       "source": {
         "source": "cba-2026-27",
         "locator": "Pg. 1 Additional Salary Fees (Salary Bands table)"
+      },
+      "encodedBy": [
+        "cap.bands",
+        "cap.tax",
+        "@fa/rules capSheet"
+      ]
+    },
+    {
+      "id": "tax-method",
+      "summary": "The fee is read as: each tier's rate on the part of the payroll inside that tier, counted by the dollar (Pg. 1's only example, $165.961M -> $0.28, fits; whole-$1M steps or one rate on the whole payroll would not change that example). The league's \"Salary Calculator\" sheet decides; the cap sheet labels the figure an estimate.",
+      "status": "ask-commissioner",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 1 Additional Salary Fees",
+        "quote": "teams that exceed the soft cap will be billed a tax based on our “Salary Calculator,” which is available through Google Sheets."
+      }
+    },
+    {
+      "id": "g-league-salaries",
+      "summary": "Whether standard contracts in the G-League unit count against payroll is not written. FODS leaves them out (Oct 20: payroll 199,446,757 = the 15-man unit only; the G-League unit's 12.0M is not in it); two-way contracts \"do not affect your payroll\" except a third-year cap hold (Pg. 3). The cap sheet uses FODS's payroll and says when a trade moves a G-League contract.",
+      "status": "ask-commissioner",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 3 G-League Rosters",
+        "quote": "These contracts do not affect your payroll. ... However, the cap hold year does count towards the cap."
+      }
+    },
+    {
+      "id": "apron2-one-for-many",
+      "summary": "Within apron #2, can one outgoing contract cover two or more incoming ones (e.g. $30M out for $14M + $12M back)? Pg. 6 forbids combining outgoing salaries and says each player sent out must cover \"the incoming salary\"; it gives no one-for-many example. The checker calls such a trade unclear, not legal.",
+      "status": "ask-commissioner",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 6 Trade Aggregation"
+      }
+    },
+    {
+      "id": "trade-band-basis",
+      "summary": "Pg. 6 judges apron restrictions on the payroll after the trade; Pg. 5's 110% sentence says only \"if a team's payroll is within the tax apron #1 threshold\". The checker uses the payroll after the trade for every band and shows the answer on the payroll before when it differs.",
+      "status": "ask-commissioner",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 5 Trades; Pg. 6 Trade Aggregation"
+      }
+    },
+    {
+      "id": "withheld-salary",
+      "summary": "A team may withhold up to 50% of a player's year-1 salary to comply (Pg. 5), but how the withheld part counts (still on the sender's payroll? off the receiver's matching?) is not written. The checker never assumes a withholding; it says how much would have to be withheld to make a failed match fit.",
+      "status": "ask-commissioner",
+      "source": {
+        "source": "cba-2026-27",
+        "locator": "Pg. 5 Trades",
+        "quote": "A team can withhold up to 50% of a player’s salary (year 1) to be cap compliant."
       }
     }
   ]

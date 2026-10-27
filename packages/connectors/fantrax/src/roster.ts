@@ -251,9 +251,10 @@ export class TeamRosterUnsupportedError extends Error {
 }
 
 /**
- * Another team's roster (an opponent, a trade partner). The `teamId` parameter is **unverified** against Fantrax (the
- * survey saw no such request): the call sends it and trusts nothing until the response's own `displayedFantasyTeamId`
- * equals the team asked for; otherwise `TeamRosterUnsupportedError`. A read only; the allow list is unchanged.
+ * Another team's roster (an opponent, a trade partner). The `teamId` parameter works: `hawks-daily`'s opponent reads
+ * since Oct 23 2026 came back for three different teams, each naming the team asked for. The call still trusts nothing
+ * until the response's own `displayedFantasyTeamId` equals the team asked for; otherwise `TeamRosterUnsupportedError`.
+ * A read only; the allow list is unchanged.
  */
 export async function fetchTeamRoster(client: FantraxClient, teamId: string): Promise<FantraxRoster> {
   return (await fetchTeamRosterInfo(client, teamId)).roster;

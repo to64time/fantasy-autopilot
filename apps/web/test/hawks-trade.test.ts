@@ -1,0 +1,152 @@
+/**
+ * The Hawks' cap sheet and trade grade as the site shapes them from snapshots: the grade equals `pnpm hawks:trade` on
+ * the same inputs, the salary check reads FODS's salaries by name (never guessed), and the read button records the
+ * request and starts the worker's task with the stored token.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { type FantraxRoster, parseRosterInfo } from "@fa/connector-fantrax";
+import { parseMyTeamPage, parseRostersPage } from "@fa/connector-fods";
+import { leagues, recentReadRequests, saveTaskToken } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
+import type { NbaFit } from "@fa/models";
+import { DEPTH_RANK_MINUTES, type NbaIdCrosswalk, type RosPlayerInput, gradeNbaTrade, nbaAppearances, nbaRestOfSeason, resolveNbaIds } from "@fa/planner";
+import { requireRuleset } from "@fa/rules";
+import { capView, contractFor, franchiseKey, gradeHawksTrade, normName, pickKey } from "../lib/hawks-trade";
+import { askRead } from "../lib/reads";
+
+const root = new URL("../../../", import.meta.url).pathname;
+const fx = (p: string) => readFileSync(root + p, "utf8");
+const ruleset = requireRuleset(JSON.parse(fx("leagues/hawks/ruleset.v1.json")));
+const fit = JSON.parse(fx("fixtures/models/nba-v1.json")) as NbaFit;
+const crosswalk = JSON.parse(fx("leagues/hawks/espn-ids.json")) as NbaIdCrosswalk;
+const mine = parseRosterInfo(JSON.parse(fx("fixtures/hawks/fantrax/team-roster-2026-10-21.json")).responses[0].data);
+const myTeam = parseMyTeamPage(fx("fixtures/hawks/fods/my-team-2026-10-20.html"));
+const date = "2026-10-21";
+
+/** The inputs exactly as tools/hawks-trade.ts builds them. */
+async function cliRos(r: FantraxRoster) {
+  const box = parseNbaPlayerBox(parseCsv(fx("fixtures/ingest/nba/player-box-2027-2026-10-20.csv")));
+  const history = new Map<string, NbaPlayerGame[]>();
+  for (const g of box) (history.get(g.athleteId) ?? history.set(g.athleteId, []).get(g.athleteId)!).push(g);
+  const schedule = parseNbaSchedule(parseCsv(fx("fixtures/ingest/nba/schedule-2027-oct20-nov02.csv")));
+  const rosters = parseNbaRosters(parseCsv(fx("fixtures/ingest/nba/rosters-2027-sample.csv")));
+  const injuries = latestNbaInjuries(parseNbaInjuries(await parseParquet(new Uint8Array(readFileSync(root + "fixtures/ingest/nba/injuries-2027-2026-10-20.parquet")))));
+  const depth = latestNbaDepth(parseNbaDepthCharts(await parseParquet(new Uint8Array(readFileSync(root + "fixtures/ingest/nba/depthcharts-2027-2026-10-20.parquet")))));
+  const resolved = resolveNbaIds(r.players.map((p) => ({ id: p.scorerId, name: p.name })), rosters, { crosswalk });
+  const inputs: RosPlayerInput[] = r.players
+    .filter((p) => p.status !== "minors")
+    .map((p) => {
+      const m = resolved.get(p.scorerId)!;
+      const espn = m.athleteId ? rosters.find((x) => x.athleteId === m.athleteId) : undefined;
+      const rank = m.athleteId ? depth.byAthlete.get(m.athleteId)?.rank : undefined;
+      return { id: p.scorerId, name: p.name, team: espn?.team, position: p.positions[0] ?? "G", history: m.athleteId ? history.get(m.athleteId) ?? [] : [], injury: m.athleteId ? injuries.byAthlete.get(m.athleteId) : undefined, onIl: p.status === "ir", appearances: m.athleteId ? nbaAppearances(history.get(m.athleteId) ?? [], espn?.team, schedule, date) : undefined, priorMinutes: rank !== undefined ? DEPTH_RANK_MINUTES[rank] ?? 2 : undefined };
+    });
+  return nbaRestOfSeason({ ruleset, fit, schedule, date, players: inputs });
+}
+
+const players = (r: FantraxRoster) => r.players.map((p) => ({ id: p.scorerId, name: p.name, status: p.status }));
+const idOf = (name: string) => mine.players.find((p) => p.name === name)!.scorerId;
+/** "Their" team for the tests: the same capture under another franchise's name, with FODS's rows as theirs. */
+const theirRosters = parseRostersPage(`<h2>Boston Celtics</h2><table class="tc-table"><thead><tr><th>#</th><th>Player</th><th>Pos</th><th>'26-'27</th></tr></thead><tbody>${myTeam.units
+  .flatMap((u) => u.contracts)
+  .map((c) => `<tr><td>1</td><td><a href="/nba/player/${c.id}">${c.name}</a></td><td><span class="tc-tag">${c.position}</span></td><td>$${c.salary!.toLocaleString("en-US")}</td></tr>`)
+  .join("")}</tbody></table>`);
+
+describe("the Hawks' trade grade on the site", () => {
+  it("equals pnpm hawks:trade on the same inputs, after the values went through a snapshot", async () => {
+    const ros = await cliRos(mine);
+    const give = [idOf("Jordan Poole")];
+    const get = [idOf("Kyle Kuzma")];
+    const cli = gradeNbaTrade({ roster: ros, gives: give }, { roster: ros, gives: get });
+    const stored = JSON.parse(JSON.stringify(ros));
+    const site = gradeHawksTrade({ date: "2026-10-27", me: { name: "Atlanta Hawks", players: players(mine), ros: stored }, them: { name: "Boston Celtics", players: players(mine), ros: stored }, give, get, givePicks: [] });
+    expect(site.grade).toEqual(cli);
+    expect(site.check).toBeUndefined();
+    expect(site.salaryNotes[0]).toMatch(/not checked yet/);
+  });
+
+  it("checks the salaries from FODS by name: Poole ($30.2M) for Kuzma ($35M) fits 125% + $100k for me", async () => {
+    const ros = await cliRos(mine);
+    const r = gradeHawksTrade({
+      date: "2026-10-27",
+      me: { name: "Atlanta Hawks", players: players(mine), ros, cap: myTeam },
+      them: { name: "Boston Celtics", players: players(mine), ros, rosters: theirRosters },
+      give: [idOf("Jordan Poole")],
+      get: [idOf("Kyle Kuzma")],
+      givePicks: [pickKey({ year: 2030, round: 1, from: "ATL" })],
+      ruleset,
+    });
+    const [me, them] = r.check!.sides;
+    expect(me).toMatchObject({ team: "Atlanta Hawks", verdict: "legal", matchOut: 30_235_957, matchIn: 35_000_000, payrollBefore: 199_446_757, band: "tax" });
+    expect(me.payrollAfter).toBe(199_446_757 - 30_235_957 + 35_000_000);
+    expect(them).toMatchObject({ team: "Boston Celtics", verdict: "legal" });
+    expect(r.salaryNotes.some((n) => n.includes("sum of this season's salaries"))).toBe(true);
+    // the 2030 1st can go (2029 and 2031 still hold 1sts); before Nov 15 the offseason-signing reminder shows
+    expect(r.check!.verdict).toBe("legal");
+    expect(r.check!.findings.some((f) => f.text.includes("2026-11-15"))).toBe(true);
+  });
+
+  it("an unmatched name leaves that salary unknown, and a G-League player is graded at 0 and flagged", async () => {
+    const ros = await cliRos(mine);
+    const minor = mine.players.find((p) => p.status === "minors")!;
+    const r = gradeHawksTrade({
+      date: "2026-10-27",
+      me: { name: "Atlanta Hawks", players: players(mine), ros, cap: myTeam },
+      them: { name: "Boston Celtics", players: [...players(mine), { id: "zz", name: "Nobody On Fods", status: "active" }], ros, rosters: theirRosters },
+      give: [minor.scorerId],
+      get: ["zz"],
+      givePicks: [],
+      ruleset,
+    });
+    expect(r.check!.verdict).toBe("unknown");
+    expect(r.check!.findings.find((f) => f.level === "unknown")?.text).toContain("Nobody On Fods");
+    expect(r.check!.findings.some((f) => f.text.includes("G-League unit"))).toBe(true);
+    expect(r.grade.giveRos).toBe(0);
+  });
+});
+
+describe("matching names and the cap view", () => {
+  it("compares names without accents, punctuation or suffixes, and never picks between two", () => {
+    expect(normName("Nikola Jokić")).toBe("nikola jokic");
+    expect(normName("Gary Trent Jr.")).toBe("gary trent");
+    expect(normName("D'Angelo Russell")).toBe("dangelo russell");
+    const c = myTeam.units.flatMap((u) => u.contracts);
+    expect(contractFor(c, "gary trent jr")?.salary).toBe(14_104_200);
+    expect(contractFor([...c, { ...c[0]!, id: "x" }], c[0]!.name)).toBeUndefined();
+    expect(franchiseKey("Los Angeles Clippers")).toBe(franchiseKey("LA Clippers"));
+  });
+
+  it("the real My Team page: FODS's room agrees with the CBA's lines, Stepien met, 17 contracts", () => {
+    const v = capView(myTeam, ruleset.cap!)!;
+    expect(v.disagreements).toEqual([]);
+    expect(v.stepienGaps).toEqual([]);
+    expect(v.contracts).toHaveLength(17);
+    expect(v.sheet.fee).toBe(41.76);
+  });
+});
+
+describe("the read button", () => {
+  it("records the request, starts hawks-read with the stored token once, and says when it must wait", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+    const calls: Array<{ url: string; auth: string | null; body: { payload: string; options: { idempotencyKey: string } } }> = [];
+    const fakeFetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url, auth: new Headers(init.headers).get("authorization"), body: JSON.parse(String(init.body)) });
+      return new Response("{}", { status: 200 });
+    }) as unknown as typeof fetch;
+    // no token yet: the request waits for the quarter-hour pass
+    expect((await askRead(db, { leagueId: "hawks", kind: "fods-cap", label: "the salaries from FODS" }, { fetch: fakeFetch })).text).toMatch(/quarter-hour pass/);
+    expect(calls).toHaveLength(0);
+    await saveTaskToken(db, { taskId: "hawks-read", token: "tok", expiresAt: new Date(Date.now() + 3_600_000) });
+    const r = await askRead(db, { leagueId: "hawks", kind: "fantrax-team", target: "n506h542mo1jpstj", label: "Boston Celtics" }, { fetch: fakeFetch, apiUrl: "https://api.example" });
+    expect(r.text).toMatch(/Reading Boston Celtics now/);
+    const [req] = await recentReadRequests(db, "hawks", { kind: "fantrax-team" });
+    expect(calls).toEqual([{ url: "https://api.example/api/v1/tasks/hawks-read/trigger", auth: "Bearer tok", body: { payload: JSON.stringify({ requestId: req!.id }), options: { payloadType: "application/json", idempotencyKey: `read-${req!.id}` } } }]);
+    // a second tap while it is open starts nothing
+    expect((await askRead(db, { leagueId: "hawks", kind: "fantrax-team", target: "n506h542mo1jpstj", label: "Boston Celtics" }, { fetch: fakeFetch })).text).toMatch(/Already reading/);
+    expect(calls).toHaveLength(1);
+    await close();
+  });
+});
