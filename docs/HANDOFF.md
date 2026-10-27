@@ -41,10 +41,16 @@ next build. Asked first (multiple choice):
   - **Site**: the Cap tab (`/l/hawks/cap`) and the Hawks Trades page (pick a team, Read it from Fantrax, give / get /
     my picks, the grade + salary check). `@fa/planner/nba-trade` keeps the model code out of the bundle; `next build`
     passes locally. Tests: rules +29, fods +15, db +3, worker +7, web +6; `pnpm check` 825 passed.
-- **To go live** (Kyle's call: open / merge the PR): merge → **Set up database** (migration 0007) → **Deploy jobs**
-  (`hawks-read`, `hawks-cap`) → `FODS_COOKIE` on Trigger.dev (needs his computer attached; he pastes the value himself,
-  SETUP §10). Until the cookie is set the Cap page says so and the trade grade shows "salaries not checked yet"; the
-  rest-of-season grade works as soon as the jobs are deployed and a team is read.
+- **Live (Kyle: "open the PR and merge it, then run both"):** PR #42 merged after CI passed (main `e2c7e2c`); **Set up
+  database run 11** succeeded (Supabase: `read_requests` and `task_tokens` exist, RLS on, no policies, checked);
+  **Deploy jobs run 18** succeeded on `e2c7e2c`; Actions → Trigger.dev runs (run 4) lists `hawks-cap` active (first
+  run tonight, assigned 11:39 PM PT) and three `hawks-execute` runs completed on the new code. Vercel deploys the site
+  from main. Without `FODS_COOKIE`, tonight's `hawks-cap` fails its read on purpose: one non-blocking
+  `fods-login-required` exception and one push ("Hawks: FODS needs a sign-in"); lineups are not affected. **Still to do: `FODS_COOKIE` on
+  Trigger.dev** (needs his computer attached; he pastes the value himself, SETUP §10). Until then the Cap page says
+  so and the trade grade shows "salaries not checked yet". The first start token for `hawks-read` is minted by the next
+  `hawks-daily` run (9 AM PT tomorrow) or tonight's `hawks-cap`; before that a Read button's request waits for the
+  quarter-hour pass (9 AM-7 PM PT).
 - **Check after the first real FODS read:** the `fods-rosters` snapshot's `html` against `parseRostersPage` (fix the
   parser from it, then set `verified`); whether the page shows a payroll total per franchise (else their payroll is the
   15-man sum, said on the page).
