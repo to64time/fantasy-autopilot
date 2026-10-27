@@ -53,14 +53,16 @@ decisions, then asked for the NFL auto build.
     the site. Like the Hawks, the newest plan wins over his own edits that week (detected overrides are recorded,
     not honoured by the planner).
   - Tests: db +3 (`automation.test.ts` 2, preferences +1), worker +4 (`auto.test.ts`), yahoo +2 (execute).
-  - **To go live:** merge the PR, Actions → Set up database (writes the block), Deploy jobs. Kyle's PC also needs the
-    `git pull` (the executor change runs there).
+  - **Live (Kyle: "open the PR and merge it", "run both after the merge"):** PR #40 merged after CI passed
+    (`bfdb9f5`); Set up database run 10 succeeded (Supabase: hypeseason `automationAfterFirstSave` written, checked;
+    `automation` unchanged, so lineups stay on Approve until the first confirmed save); Deploy jobs run 17 succeeded
+    on `bfdb9f5`. Kyle's PC still needs `git pull` (the executor change runs there).
 - **Next:**
   1. Fri Oct 30: the later-rank dry run and PR (above).
-  2. Merge the NFL auto PR, Set up database, Deploy jobs.
-  3. With Kyle's computer attached: retire ATMFL's scheduled scans, `git pull` and restart the PC loop, before the
-     Week 8 T-90 (Thu Oct 29). Or the Yahoo cloud browser (SETUP §9).
-  4. BUILD-QUEUE item 4 (ask first which automation levels the site may set).
+  2. With Kyle's computer attached: retire ATMFL's scheduled scans, `git pull` and restart the PC loop, before the
+     Week 8 T-90 (Thu Oct 29). Or the Yahoo cloud browser (SETUP §9). The first lineup it saves and confirms opens
+     the gate (the site's Settings page shows "in force since").
+  3. BUILD-QUEUE item 4 (ask first which automation levels the site may set).
 
 ## Session 3i — Saturday Oct 24, 2026 (1:30 PM PT on) — the first live ESPN reads: refused (HTTP 403)
 Branch `claude/admiring-noether-tensom`, cloud only. Kyle pasted 3h's summary; this chat took over 3h's 3:12 PM check
