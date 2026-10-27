@@ -4,6 +4,30 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3k, continued — Tuesday Oct 27, 2026 (night) — BUILD-QUEUE item 7 (the trade center)
+Same chat and branch (`claude/eloquent-lamport-2hei6f`, on main `e2c7e2c` after PR #42). Kyle: "build BUILD-QUEUE item
+7". Asked first (multiple choice; DASHBOARD's open question settled): **show all ideas** (1-10 a week so far), filters
+**team, position, shape, they gain +1/week**; a **thumbs-up is a by-hand proposal** until trades join the ladder
+(Yahoo's propose and answer pages have never been seen on his account; trades are not in `automation`, so the executor
+would not run one anyway); **Accept / Reject on offers the same way**.
+- Also from Kyle mid-build: **Slack is the Hawks league's chat with the other teams and the player agents, to connect
+  to "at some point"** (NBA only). On BUILD-QUEUE's list with what to ask first; nothing read.
+- **Built:** `apps/web/lib/trade-center.ts` (filters; `likeIdea`: a `trade_propose` row actor `kyle:site` +
+  pending note, refused for a protected player, one row per idea per week; `dislikeIdea`: a declined note;
+  `answerOffer`: a `trade_respond` row; `tradeWaitStatus`: `alerted` while the type's level in force is off the
+  ladder, else `awaiting_approval`, never auto; `tradeOutcome` from later roster imports); the server actions
+  (`app/l/[league]/trades/actions.ts`) re-find the idea or offer in the latest snapshot; the NFL Trades page gets
+  the filter bar, 👍 / 👎, "My answer" per pending offer (the open row's Done / Skip, or Accept / Reject) and
+  "Proposals and replies". `matchesNote` moved to `@fa/planner/trade-notes` and `normalizeName` to
+  `@fa/players/names` (re-exported, behaviour unchanged) so the site hides liked / declined ideas by the planner's own
+  rule. Tests: web +6 (`trade-center.test.ts`, PGlite round trips: like → alerted + note, Done → reported_done;
+  with trade_propose on Approve → awaiting_approval and only Kyle's Approve submits; dislike; protected; offers).
+- **To go live:** merge; Vercel deploys the site. No migration, no worker change (Set up database and Deploy jobs
+  not needed).
+- **Next:** unchanged (the PC chat before Thu Oct 29; Fri Oct 30 later-rank dry run; `FODS_COOKIE`); then item 8.
+  To put trades on Approve later: capture Yahoo's trade pages (YAHOO-CONNECTOR.md step 5), then a chat decision to set
+  `trade_propose` / `trade_respond` in `leagues.json` `automation` (the site cannot set trade levels).
+
 ## Session 3k — Tuesday Oct 27, 2026 (evening) — BUILD-QUEUE items 5 and 6 (Hawks cap sheet, Hawks trades)
 Branch `claude/eloquent-lamport-2hei6f`, cloud only (no computer attached). Kyle pasted 3j's summary; this chat took the
 next build. Asked first (multiple choice):

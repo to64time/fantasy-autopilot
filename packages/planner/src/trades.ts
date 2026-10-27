@@ -7,37 +7,13 @@
  * v1.2 sum of expectations, kept for comparisons.
  */
 import { gradeTrade, proposeTrades, rosterValue, uniformCache, type MarketPlayerView, type MarketView, type RosterSimPlayer, type TradeGrade, type TradeIdea, type TradeOffer, type TradePlayer, type Valuation, type ValuationOptions } from "@fa/decisions";
-import { normalizeName } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { type PlanInput, type PlanIntent, type RestOfSeasonPlayer, restOfSeason } from "./index";
 import { type MarketViewResult, freeAgentCandidates, marketView } from "./market";
 import type { PlayoffOdds } from "./playoffs";
 
-/** A trade Kyle already declined or has pending (leagues.json → preferences; players as names or canonical ids). */
-export interface TradeNote {
-  team?: number;
-  give?: string[];
-  get?: string[];
-  date?: string;
-  note?: string;
-}
-
-/** True when the note names the same team (when it names one) and the same players on each side, each by name or canonical id. */
-export function matchesNote(note: TradeNote, trade: { team: number; give: readonly string[]; get: readonly string[] }, nameOf: (id: string) => string | undefined): boolean {
-  if (note.team !== undefined && note.team !== trade.team) return false;
-  const same = (noted: readonly string[] | undefined, ids: readonly string[]) => {
-    const wanted = (noted ?? []).map((x) => normalizeName(x));
-    if (wanted.length !== ids.length) return false;
-    const left = ids.map((id) => [normalizeName(id), normalizeName(nameOf(id) ?? "")]);
-    for (const w of wanted) {
-      const i = left.findIndex(([id, name]) => id === w || (name !== "" && name === w));
-      if (i < 0) return false;
-      left.splice(i, 1);
-    }
-    return true;
-  };
-  return same(note.give, trade.give) && same(note.get, trade.get);
-}
+export { type TradeNote, matchesNote } from "./trade-notes";
+import { type TradeNote, matchesNote } from "./trade-notes";
 
 function noteFinder(input: PlanInput, ctx: TradeContext): (trade: { team: number; give: readonly string[]; get: readonly string[] }) => { kind: "declined" | "pending"; note: TradeNote } | undefined {
   const names = new Map<string, string>();

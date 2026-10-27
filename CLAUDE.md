@@ -303,7 +303,16 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   read, hidden pickup positions, the two margins, declined / pending trade notes); mode, rules and schedule stay
   file-only. Global pages: Activity (every league), Exceptions, System; the old `/team`, `/hawks`, `/matchup`, `/trades`
   (query kept), `/scorecard` redirect to the league pages. Approval links (`/a/<token>`), Slack endpoint; the Trades
-  page grades any offer from the latest snapshot with `gradeTrade`, no live data on Vercel. Hawks (Oct 27, BUILD-QUEUE
+  page grades any offer from the latest snapshot with `gradeTrade`, no live data on Vercel; **the trade center (item 7,
+  Oct 27)**: every idea of the week (all, Kyle's choice) with filters team / position / shape / they gain +1/week
+  (`lib/trade-center.ts`), 👍 → a `trade_propose` row of Kyle's own (`likeIdea`, actor `kyle:site`) plus a pending trade
+  note, 👎 → a declined note (`dislikeIdea`), Accept / Reject on each offer pending on Yahoo → a `trade_respond` row
+  (`answerOffer`); while a trade type is off the ladder the row waits `alerted` (by hand: Done / Skip), on Approve
+  otherwise (`tradeWaitStatus`; never auto), so nothing reaches `submitted` without Kyle's Approve; ideas liked or
+  declined since the snapshot are hidden by the planner's own note rule (`@fa/planner/trade-notes` `matchesNote`, over
+  `@fa/players/names`); "Proposals and replies" lists every trade row with how it ended (`tradeOutcome`: a later
+  roster import shows it went through). Server actions in `app/l/[league]/trades/actions.ts` re-find the idea or
+  offer in the latest snapshot, never trusting the form's players. Hawks (Oct 27, BUILD-QUEUE
   items 5 and 6): the Cap tab (`/l/hawks/cap`: payroll against the lines, the fee by tier, contracts, picks, a Read
   from FODS button) and the NBA Trades page (`components/HawksTrades.tsx`: pick a team, read it from Fantrax with
   `components/ReadButton.tsx` → `app/actions.ts` `requestHawksRead` → `lib/reads.ts` `askRead`, give / get / my

@@ -1,0 +1,133 @@
+/**
+ * The trade center's round trips on PGlite: a thumbs-up is one trade_propose row of Kyle's own plus a pending note, a
+ * thumbs-down a declined note, an answer to a pending offer a trade_respond row; while trades are off the ladder
+ * every row waits as a by-hand move, on Approve otherwise; nothing reaches `submitted` (the only status an executor
+ * runs) without Kyle's own Approve.
+ */
+import { describe, expect, it } from "vitest";
+import type { TradeIdea } from "@fa/decisions";
+import { type LeagueSettings, applyDecision, history, leagues } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { moveShowsOnRoster } from "@fa/connector-manual/roster-check";
+import { answerOffer, dislikeIdea, filterIdeas, likeIdea, parseIdeaFilters, positionsById, sameTrade, tradeNoteFor, tradeOutcome, tradeRows } from "../lib/trade-center";
+
+const names: Record<string, string> = { "DEF:DEN": "DEN D/ST", "00-0037240": "Jameson Williams", "00-0040129": "Emeka Egbuka", "00-0026498": "Matthew Stafford", "00-0039999": "Caleb Williams", "00-0031111": "Some RB", "00-0032222": "Other RB" };
+const nameOf = (id: string) => names[id];
+const grade = (me: number, them: number) => ({ mine: { perWeek: me, delta: me * 10 }, theirs: { perWeek: them, delta: them * 10 }, reason: `+${me}/wk`, verdict: "accept" }) as unknown as TradeIdea["grade"];
+const idea = (team: number, give: string[], get: string[], me: number, them: number, shape: "1-for-1" | "2-for-1" = "1-for-1"): TradeIdea => ({ team, shape, offer: { give, get }, giveNames: give.map((i) => names[i]!), getNames: get.map((i) => names[i]!), grade: grade(me, them) });
+const ideas = [
+  idea(8, ["DEF:DEN"], ["00-0037240"], 3.9, 2.2),
+  idea(11, ["00-0040129"], ["00-0026498"], 1.5, 0.4),
+  idea(3, ["00-0031111", "00-0032222"], ["00-0037240"], 2.0, 1.2, "2-for-1"),
+];
+const teams = { "6": [{ id: "DEF:DEN", positions: ["DEF"] }, { id: "00-0040129", positions: ["WR"] }, { id: "00-0031111", positions: ["RB"] }, { id: "00-0032222", positions: ["RB"] }], "8": [{ id: "00-0037240", positions: ["WR"] }], "11": [{ id: "00-0026498", positions: ["QB"] }] } as never;
+
+async function setup(automation: LeagueSettings["automation"] = { set_lineup: "recommend" }) {
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values({ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo", settings: { automation, pendingTrades: [], declinedTrades: [{ give: ["Justin Herbert"], get: ["Trey McBride"], date: "2026-09-24" }] } });
+  return h;
+}
+
+describe("filters", () => {
+  it("keeps every idea by default and narrows by team, position, shape and their gain", () => {
+    const pos = positionsById(teams);
+    expect(filterIdeas(ideas, parseIdeaFilters({}), pos)).toHaveLength(3);
+    expect(filterIdeas(ideas, parseIdeaFilters({ fteam: "8" }), pos).map((i) => i.team)).toEqual([8]);
+    expect(filterIdeas(ideas, parseIdeaFilters({ fpos: "QB" }), pos).map((i) => i.team)).toEqual([11]);
+    expect(filterIdeas(ideas, parseIdeaFilters({ fpos: "WR" }), pos).map((i) => i.team)).toEqual([8, 11, 3]);
+    expect(filterIdeas(ideas, parseIdeaFilters({ fshape: "2-for-1" }), pos).map((i) => i.team)).toEqual([3]);
+    expect(filterIdeas(ideas, parseIdeaFilters({ fgain: "1" }), pos).map((i) => i.team)).toEqual([8, 3]);
+    expect(parseIdeaFilters({ fteam: "x", fpos: "LB", fshape: "3-for-1", fgain: "yes" })).toEqual({});
+  });
+});
+
+describe("thumbs up and down", () => {
+  it("a thumbs-up while trades are off the ladder: one by-hand proposal of Kyle's own, a pending note, the idea gone", async () => {
+    const { db, close } = await setup();
+    const r = await likeIdea(db, { leagueId: "hypeseason", periodKey: "2026-w08", idea: ideas[0]!, teamName: "Team 8", protectedIds: [], nameOf });
+    expect(r.ok).toBe(true);
+    expect(r.text).toMatch(/make it on Yahoo yourself, then tap Done/);
+    const [row] = await tradeRows(db, "hypeseason");
+    expect(row).toMatchObject({ type: "trade_propose", status: "alerted", payload: { team: 8, give: ["DEF:DEN"], get: ["00-0037240"] } });
+    expect((row!.explanation as { summary: string }).summary).toBe("Propose to Team 8: give DEN D/ST for Jameson Williams");
+    const events = await history(db, row!.id);
+    expect(events.map((e) => [e.toStatus, e.actor])).toEqual([["proposed", "kyle:site"], ["alerted", "kyle:site"]]);
+    const [l] = await db.select().from(leagues);
+    const s = l!.settings as LeagueSettings;
+    expect(s.pendingTrades).toEqual([{ team: 8, give: ["DEN D/ST"], get: ["Jameson Williams"], date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), note: "liked on the site" }]);
+    expect(tradeNoteFor({ team: 8, ...ideas[0]!.offer }, s, nameOf)?.kind).toBe("pending");
+    // the same idea again this week is the same row
+    const again = await likeIdea(db, { leagueId: "hypeseason", periodKey: "2026-w08", idea: ideas[0]!, teamName: "Team 8", protectedIds: [], nameOf });
+    expect(again).toMatchObject({ actionId: row!.id });
+    expect(again.text).toMatch(/Already on the ledger this week \(do it by hand\)/);
+    expect(await tradeRows(db, "hypeseason")).toHaveLength(1);
+    // Done from the to-do: reported done by Kyle, never submitted (no executor runs it)
+    const done = await applyDecision(db, { actionIds: [row!.id], decision: "done", actor: "kyle:site" });
+    expect(done.applied).toBe(1);
+    expect((await tradeRows(db, "hypeseason"))[0]!.status).toBe("reported_done");
+    await close();
+  });
+
+  it("with trade proposals on Approve the thumbs-up waits for Kyle's Approve, and only that Approve submits it", async () => {
+    const { db, close } = await setup({ set_lineup: "recommend", trade_propose: "recommend" } as LeagueSettings["automation"]);
+    const r = await likeIdea(db, { leagueId: "hypeseason", periodKey: "2026-w08", idea: ideas[1]!, teamName: "Team 11", protectedIds: [], nameOf });
+    expect(r.text).toMatch(/waits for your Approve/);
+    const [row] = await tradeRows(db, "hypeseason");
+    expect(row!.status).toBe("awaiting_approval");
+    await applyDecision(db, { actionIds: [row!.id], decision: "approve", actor: "kyle:site" });
+    const events = await history(db, row!.id);
+    expect(events.at(-1)).toMatchObject({ toStatus: "submitted", actor: "kyle:site" });
+    await close();
+  });
+
+  it("a protected player is never queued, and a thumbs-down is a declined note the planner's rule matches", async () => {
+    const { db, close } = await setup();
+    const caleb = idea(5, ["00-0039999"], ["00-0037240"], 5, 1);
+    expect((await likeIdea(db, { leagueId: "hypeseason", periodKey: "2026-w08", idea: caleb, teamName: "Team 5", protectedIds: ["00-0039999"], nameOf })).ok).toBe(false);
+    expect(await tradeRows(db, "hypeseason")).toHaveLength(0);
+    const d = await dislikeIdea(db, { leagueId: "hypeseason", idea: ideas[1]!, teamName: "Team 11", nameOf });
+    expect(d.text).toMatch(/will not be suggested again/);
+    expect((await dislikeIdea(db, { leagueId: "hypeseason", idea: ideas[1]!, teamName: "Team 11", nameOf })).text).toBe("Already declined.");
+    const [l] = await db.select().from(leagues);
+    const s = l!.settings as LeagueSettings;
+    expect(s.declinedTrades).toHaveLength(2);
+    expect(tradeNoteFor({ team: 11, ...ideas[1]!.offer }, s, nameOf)?.kind).toBe("declined");
+    expect(tradeNoteFor({ team: 8, ...ideas[0]!.offer }, s, nameOf)).toBeUndefined();
+    // kept by the next Set up database: the edit is recorded as the site's
+    expect((s as { siteEdits?: { preferences?: string[] } }).siteEdits?.preferences).toContain("declinedTrades");
+    await close();
+  });
+});
+
+describe("offers pending on Yahoo", () => {
+  const offer = { id: "o1", otherTeam: 4, give: ["00-0040129"], get: ["00-0026498"], names };
+  it("Accept and Reject record Kyle's answer as a trade_respond row, by hand while trades are off the ladder", async () => {
+    const { db, close } = await setup();
+    const a = await answerOffer(db, { leagueId: "hypeseason", periodKey: "2026-w08", offer, decision: "accept", teamName: "Team 4", protectedIds: [] });
+    expect(a.text).toMatch(/^Accept Team 4's offer: give Emeka Egbuka for Matthew Stafford: recorded\. It is on your to-do/);
+    const [row] = await tradeRows(db, "hypeseason");
+    expect(row).toMatchObject({ type: "trade_respond", status: "alerted", payload: { team: 4, decision: "accept" } });
+    expect(sameTrade(row!.payload, { team: 4, give: offer.give, get: offer.get })).toBe(true);
+    // changing his mind is a separate row (a different payload)
+    expect((await answerOffer(db, { leagueId: "hypeseason", periodKey: "2026-w08", offer, decision: "reject", teamName: "Team 4", protectedIds: [] })).ok).toBe(true);
+    expect(await tradeRows(db, "hypeseason")).toHaveLength(2);
+    expect((await answerOffer(db, { leagueId: "hypeseason", periodKey: "2026-w08", offer: { ...offer, otherTeam: undefined }, decision: "reject", teamName: "?", protectedIds: [] })).ok).toBe(false);
+    expect((await answerOffer(db, { leagueId: "hypeseason", periodKey: "2026-w08", offer: { ...offer, id: "o2", give: ["00-0039999"] }, decision: "accept", teamName: "Team 4", protectedIds: ["00-0039999"] })).ok).toBe(false);
+    await close();
+  });
+});
+
+describe("history outcomes", () => {
+  const row = (type: string, status: string, payload: unknown) => ({ id: "x", type, status, periodKey: "2026-w08", payload, explanation: null, createdAt: new Date("2026-10-27T20:00:00Z"), updatedAt: new Date("2026-10-27T20:00:00Z") });
+  const roster = (ids: string[]) => ids.map((id) => ({ id, slot: "BN" })) as never as Parameters<typeof moveShowsOnRoster>[1];
+  const before = { fetchedAt: new Date("2026-10-27T10:00:00Z"), roster: roster(["DEF:DEN"]) };
+  const traded = { fetchedAt: new Date("2026-10-29T10:00:00Z"), roster: roster(["00-0037240"]) };
+  it("reads went-through from a later import, else says where it stands", () => {
+    const p = { team: 8, give: ["DEF:DEN"], get: ["00-0037240"] };
+    expect(tradeOutcome(row("trade_propose", "reported_done", p), [before, traded], moveShowsOnRoster)).toBe("went through");
+    expect(tradeOutcome(row("trade_propose", "reported_done", p), [before], moveShowsOnRoster)).toBe("sent; not accepted yet");
+    expect(tradeOutcome(row("trade_propose", "alerted", p), [before], moveShowsOnRoster)).toBe("do it by hand");
+    expect(tradeOutcome(row("trade_respond", "reported_done", { ...p, decision: "reject" }), [traded], moveShowsOnRoster)).toBe("rejected");
+    expect(tradeOutcome(row("trade_respond", "confirmed", { ...p, decision: "accept" }), [before], moveShowsOnRoster)).toBe("accepted; not on the roster yet");
+  });
+});

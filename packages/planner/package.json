@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./nba-trade": "./src/nba/trade.ts"
+    "./nba-trade": "./src/nba/trade.ts",
+    "./trade-notes": "./src/trade-notes.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",

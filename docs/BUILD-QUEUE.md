@@ -17,8 +17,8 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
-**Status (Oct 27, Session 3k, later):** item 7 in progress (Kyle: all ideas shown; filters team, position, shape, they
-gain +1/week; a thumbs-up and Accept / Reject are by-hand moves (Done / Skip) until trades join the ladder).
+**Status (Oct 27, Session 3k, later):** item 7 built (Kyle: all ideas shown; filters team, position, shape, they gain
++1/week; a thumbs-up and Accept / Reject are by-hand moves (Done / Skip) until trades join the ladder). Next: item 8.
 **Status (Oct 27, Session 3k):** items 5 and 6 built (Kyle: salaries from FODS read in the cloud; the other team's
 roster read from Fantrax on demand); live once merged with Set up database (migration 0007), Deploy jobs and
 `FODS_COOKIE` on Trigger.dev (SETUP §10). Next: items 7 and 8. **Status (Oct 27, Session 3j, later):** item 4 built (Kyle: levels up to Approve from the site, `auto` only from a
@@ -37,7 +37,7 @@ first which automation levels the site may set).
 | 4 | Act from the site: built Oct 27 | medium-large | answered: up to Approve; site edits kept |
 | 5 | Hawks cap sheet + CBA checker: built Oct 27 | medium | answered: FODS, read in the cloud |
 | 6 | Hawks trades on the site: built Oct 27 | medium | answered: Fantrax, on demand |
-| 7 | Trade center | medium | answered: all ideas; team, position, shape, they gain +1/wk |
+| 7 | Trade center: built Oct 27 | medium | answered: all ideas; team, position, shape, they gain +1/wk |
 | 8 | Your own moves | large | none beyond 3-4 |
 
 ---
@@ -155,7 +155,13 @@ the other team's roster.
 archived, or a capture Kyle saves.
 **Done when:** a graded example matches `pnpm hawks:trade` on the same inputs; `pnpm check`.
 
-## 7. Trade center (DASHBOARD.md step 4; medium)
+## 7. Trade center (DASHBOARD.md step 4; medium) — built Oct 27 (Session 3k)
+**Answered (Kyle, Oct 27):** show all ideas; filters team, position, shape, "they gain +1/week"; a thumbs-up is a
+by-hand proposal (Done / Skip) and stops the idea repeating, until Yahoo's trade pages are captured and trades join
+the ladder (then the same button waits for Approve); Accept / Reject on pending offers the same way. **Built:** the
+NFL Trades page's filter bar, 👍 / 👎 per idea, My answer per offer, "Proposals and replies" (`apps/web/lib/
+trade-center.ts`, tested on PGlite). P(accept) and the market tags still need the market ranks from a PC read.
+
 **Exists:** the `trade-ideas` snapshot (every team's values, `sim` inputs, weights), `gradeTrade`, `plan.tradeOffers`,
 the Trades page (grades any offer), declined-trade notes.
 **Build:**
