@@ -133,15 +133,29 @@ export async function applyPreferences(db: Db, leagueId: string, resolved: Resol
  * The ramp-up ladder from `leagues/leagues.json` → `automation` (action type → level), written by `pnpm db:seed`
  * when the file carries the block; action types the file leaves out keep their stored level. This is the one
  * deliberate way the ladder moves (Kyle edits the file, commits, re-seeds); the preferences never touch it.
+ * `opts.afterFirstSave` (the file's `automationAfterFirstSave`) replaces the stored after-first-save block whole, and
+ * `null` removes it; left out, the stored block stays.
  */
-export async function applyAutomation(db: Db, leagueId: string, automation: NonNullable<LeagueSettings["automation"]>): Promise<LeagueSettings> {
-  for (const [type, level] of Object.entries(automation)) {
-    if (!(ACTION_TYPES as readonly string[]).includes(type)) throw new Error(`automation: unknown action type "${type}" (nothing written)`);
-    if (!(AUTOMATION_LEVELS as readonly string[]).includes(level as string)) throw new Error(`automation: unknown level "${level}" for ${type} (nothing written)`);
-  }
+export async function applyAutomation(
+  db: Db,
+  leagueId: string,
+  automation: NonNullable<LeagueSettings["automation"]>,
+  opts: { afterFirstSave?: LeagueSettings["automationAfterFirstSave"] | null } = {},
+): Promise<LeagueSettings> {
+  checkLevels("automation", automation);
+  if (opts.afterFirstSave) checkLevels("automationAfterFirstSave", opts.afterFirstSave);
   const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId));
   if (!row) throw new Error(`League ${leagueId} is not in the database`);
   const next: LeagueSettings = { ...row.settings, automation: { ...row.settings.automation, ...automation } };
+  if (opts.afterFirstSave) next.automationAfterFirstSave = { ...opts.afterFirstSave };
+  else if (opts.afterFirstSave === null) delete next.automationAfterFirstSave;
   await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
   return next;
+}
+
+function checkLevels(block: string, levels: Record<string, unknown>): void {
+  for (const [type, level] of Object.entries(levels)) {
+    if (!(ACTION_TYPES as readonly string[]).includes(type)) throw new Error(`${block}: unknown action type "${type}" (nothing written)`);
+    if (!(AUTOMATION_LEVELS as readonly string[]).includes(level as string)) throw new Error(`${block}: unknown level "${level}" for ${type} (nothing written)`);
+  }
 }

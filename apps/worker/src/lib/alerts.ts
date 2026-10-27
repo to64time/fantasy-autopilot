@@ -6,6 +6,11 @@
  */
 import { executionPolicy } from "@fa/core";
 import type { LeagueSettings } from "@fa/db";
+/** The moves at automation level `auto`: the planner submits them itself, with a push instead of an Approve alert. */
+export function autoMoves<A extends { type: string }>(actions: readonly A[], settings: LeagueSettings): A[] {
+  return actions.filter((a) => executionPolicy(settings.automation?.[a.type as keyof NonNullable<LeagueSettings["automation"]>]) === "auto");
+}
+
 /** Alerted moves grouped by what the ladder lets the executor do with them: Approve/Reject for executable ones, Done/Skip for the rest. */
 export function splitByPolicy<A extends { type: string }>(actions: readonly A[], settings: LeagueSettings): Array<{ mode: "approve" | "manual"; actions: A[] }> {
   const approve = actions.filter((a) => executionPolicy(settings.automation?.[a.type as keyof NonNullable<LeagueSettings["automation"]>]) !== "never");

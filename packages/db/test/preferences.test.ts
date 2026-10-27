@@ -58,13 +58,33 @@ describe("the automation ladder from leagues.json", () => {
     await expect(applyAutomation(db, "nope", { add: "recommend" })).rejects.toThrow(/not in the database/);
     await close();
   });
+  it("writes the after-first-save block whole, removes it on null and keeps it when left out", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", settings: { automation: { set_lineup: "recommend" } } });
+    const a = await applyAutomation(db, "hypeseason", { add: "observe" }, { afterFirstSave: { set_lineup: "auto", add: "recommend" } });
+    expect(a.automation).toEqual({ set_lineup: "recommend", add: "observe" });
+    expect(a.automationAfterFirstSave).toEqual({ set_lineup: "auto", add: "recommend" });
+    // Whole, not merged: a type the file drops from the block leaves it.
+    expect((await applyAutomation(db, "hypeseason", {}, { afterFirstSave: { set_lineup: "auto" } })).automationAfterFirstSave).toEqual({ set_lineup: "auto" });
+    expect((await applyAutomation(db, "hypeseason", { add: "observe" })).automationAfterFirstSave).toEqual({ set_lineup: "auto" });
+    await expect(applyAutomation(db, "hypeseason", {}, { afterFirstSave: { set_lineup: "always" } as never })).rejects.toThrow(/automationAfterFirstSave: unknown level/);
+    expect("automationAfterFirstSave" in (await applyAutomation(db, "hypeseason", {}, { afterFirstSave: null }))).toBe(false);
+    const [row] = await db.select().from(leagues);
+    expect(row!.settings.automationAfterFirstSave).toBeUndefined();
+    await close();
+  });
   it("the committed leagues.json carries only known types and levels, and never a trade type", () => {
-    const cfg = JSON.parse(readFileSync(new URL("../../../leagues/leagues.json", import.meta.url), "utf8")) as { leagues: Array<{ id: string; mode: string; automation?: Record<string, string> }> };
+    const cfg = JSON.parse(readFileSync(new URL("../../../leagues/leagues.json", import.meta.url), "utf8")) as { leagues: Array<{ id: string; mode: string; automation?: Record<string, string>; automationAfterFirstSave?: Record<string, string> }> };
     const hs = cfg.leagues.find((l) => l.id === "hypeseason")!;
     expect(["observe", "recommend"]).toContain(hs.mode);
     for (const [type, level] of Object.entries(hs.automation ?? {})) {
       expect(["set_lineup", "move_to_ir", "add", "drop", "add_drop", "waiver_claim"]).toContain(type);
       expect(["off", "observe", "recommend", "approve"]).toContain(level); // auto is a separate decision, never by file alone
+    }
+    // After the first confirmed save (Kyle, Oct 27 2026): lineups auto, everything else at most Approve.
+    for (const [type, level] of Object.entries(hs.automationAfterFirstSave ?? {})) {
+      expect(["set_lineup", "move_to_ir", "add", "drop", "add_drop", "waiver_claim"]).toContain(type);
+      expect(type === "set_lineup" ? ["off", "observe", "recommend", "approve", "auto"] : ["off", "observe", "recommend", "approve"]).toContain(level);
     }
   });
 });

@@ -4,8 +4,9 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 3j — Tuesday Oct 27, 2026 (morning) — status check, read only (Supabase + repo)
-Branch `claude/happy-pascal-43dq2w`, cloud only. Kyle asked where the build plan stands; nothing was built.
+## Session 3j — Tuesday Oct 27, 2026 (morning) — status check; the Week 7 decisions; NFL auto after the first save built
+Branch `claude/happy-pascal-43dq2w`, cloud only. Kyle asked where the build plan stands, answered the three Week 7
+decisions, then asked for the NFL auto build.
 - **ESPN's live list works since Sun Oct 25 9 AM** (3i's fix, PR #39): every `nba-injuries-live` snapshot since then
   has 78-87 rows; the two 403s were Sat Oct 24 only.
 - **Hawks on `auto`, confirmed every run:** Oct 25 9:00, Oct 26 9:00 and 15:00, Oct 27 9:00 (each confirmed from the
@@ -25,15 +26,38 @@ Branch `claude/happy-pascal-43dq2w`, cloud only. Kyle asked where the build plan
   1. Later-week rank: **switch on** after the Fri Oct 30 dry run (a reminder into this session is set for Fri 8 AM PT);
      the one-line fixture PR for Kyle to merge, then Deploy jobs, before the Week 8 Sunday runs.
   2. NFL: **lineups to `auto` after the first confirmed Yahoo save**, pickups behind Approve at the same moment, waiver
-     claims on Approve. Not built: `plan-and-alert` has no auto path (a `set_lineup` at `auto` still gets an Approve
-     alert; only `hawks-daily` has `autoSubmit`), and the Yahoo executor sends no push of its own.
+     claims on Approve. Built below (it needed the NFL auto path: until then a `set_lineup` at `auto` still got an
+     Approve alert, and only `hawks-daily` had `autoSubmit`).
   3. ATMFL's report-only scans: **retire** (on his PC).
+- **NFL auto after the first save, built (Kyle: "yes build the NFL auto now"):**
+  - `leagues.json` hypeseason `automationAfterFirstSave`: set_lineup `auto`; add, drop, add_drop, waiver_claim
+    `recommend`. Set up database writes it into `leagues.settings` (`applyAutomation(..., { afterFirstSave })`: whole,
+    `null` removes it).
+  - `@fa/db` `src/automation.ts`: `firstLineupSave` (the league's first `set_lineup` an executor moved `submitted` →
+    `confirmed`; a by-hand lineup an import matched does not count), `effectiveAutomation`, `settingsInForce` (the
+    settings with `automation` = the levels in force; the ledger is asked only when the block exists). Nothing is
+    written when the gate opens.
+  - `plan-and-alert`: moves at `auto` in force are submitted by the planner (`lib/auto.ts` `submitAutoMoves`; a row
+    still awaiting Approve from before is submitted too; the week's older lineups waiting on Kyle cancelled), then one
+    information push "<reason>: N moves (saving automatically)" with the plan text and who saves it; it warns when the
+    lease's last pass is over 20 minutes old (the PC loop off). A failed push raises an informational (non-blocking)
+    `alert-failed`. Approve / by-hand alerts for the rest as before.
+  - Yahoo executor: reads the ladder in force; an approved `set_lineup` with a newer one of its week that the planner
+    submitted at `auto` (`AUTO_ACTOR`, now in `@fa/core`) is expired unsent ("superseded by a newer approved lineup").
+    Lineups Kyle approved himself all still run in order (the executor tests rely on it).
+  - `AUTO_ACTOR` / `autoSubmit` moved from `hawks-daily` to `lib/auto.ts`; the Hawks' `supersedeOpenLineups` calls the
+    shared `cancelOpenLineups`. Hawks behaviour unchanged.
+  - Site Settings: the ladder shows the levels in force and the after-first-save block ("waiting for the first lineup
+    the executor saves" / "in force since").
+  - What Kyle gets: no "lineup saved" push for NFL (the PC executor has no ntfy settings); the confirmation shows on
+    the site. Like the Hawks, the newest plan wins over his own edits that week (detected overrides are recorded,
+    not honoured by the planner).
+  - Tests: db +3 (`automation.test.ts` 2, preferences +1), worker +4 (`auto.test.ts`), yahoo +2 (execute).
+  - **To go live:** merge the PR, Actions → Set up database (writes the block), Deploy jobs. Kyle's PC also needs the
+    `git pull` (the executor change runs there).
 - **Next:**
   1. Fri Oct 30: the later-rank dry run and PR (above).
-  2. Build the NFL auto path with the first-save gate (e.g. an `automationAfterFirstSave` map in `leagues.json`,
-     applied once the ledger has a confirmed `set_lineup` for the league; read by `splitByPolicy`, the Yahoo
-     executor's ladder check and the site's Settings page; auto rows submitted by `policy:auto`, older open lineups of
-     the week superseded, a push when the row is submitted).
+  2. Merge the NFL auto PR, Set up database, Deploy jobs.
   3. With Kyle's computer attached: retire ATMFL's scheduled scans, `git pull` and restart the PC loop, before the
      Week 8 T-90 (Thu Oct 29). Or the Yahoo cloud browser (SETUP §9).
   4. BUILD-QUEUE item 4 (ask first which automation levels the site may set).

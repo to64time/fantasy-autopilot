@@ -178,7 +178,9 @@ have locked every row. The ruleset now cites that page (`yahoo-team-page-w05`), 
     Week 8 weekend runs.
   - NFL automation: **lineups to `auto` after the first confirmed Yahoo save.** Until a `set_lineup` reads `confirmed`
     on Yahoo, lineups stay on Approve; from then on they save themselves like the Hawks'. Pickups (add, drop, add_drop)
-    go behind Approve (`recommend`) at the same moment (Kyle's Oct 24 choice). Waiver claims stay on Approve. The NFL
-    jobs have no auto path yet (`plan-and-alert` alerts every executable move with Approve): it has to be built first.
+    and waiver claims go behind Approve (`recommend`, never `auto`) at the same moment (Kyle's Oct 24 choice). **Built
+    Oct 27:** `automationAfterFirstSave` in `leagues/leagues.json`, applied from the ledger (`settingsInForce`), the NFL
+    auto path in `plan-and-alert` (`submitAutoMoves`, an information push), the executor closing an older approved
+    lineup unsent once a newer one of the week was submitted automatically. Live after the PR is merged, Set up database and Deploy jobs.
   - ATMFL's report-only scans: **retire them** (one system visiting Yahoo, the account being Kyle's main email). Done
     on his PC, so it needs a chat with his computer attached.

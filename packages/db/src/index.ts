@@ -8,3 +8,4 @@ export * from "./leases";
 export * from "./browser-sessions";
 export * from "./registry";
 export * from "./wakeups";
+export * from "./automation";

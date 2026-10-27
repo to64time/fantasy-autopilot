@@ -1,16 +1,20 @@
 /**
  * The core job: build the plan for a league and week, record it, and alert Kyle.
- * Observe mode: record only. Recommend mode (live since Kyle's Oct 14 decision): record + one-tap alert.
+ * Observe mode: record only. Recommend mode (live since Kyle's Oct 14 decision): record + one-tap alert, or, for a move
+ * whose level in force is `auto` (HypeSeason lineups once the first lineup save is confirmed, Kyle Oct 27), the row
+ * submitted by the planner and a push saying so.
  */
 import { task, logger } from "@trigger.dev/sdk";
-import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, transition } from "@fa/db";
+import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, settingsInForce, transition } from "@fa/db";
 import { eq } from "drizzle-orm";
 import { checkFreshness, describeStale } from "@fa/ingest";
 import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
 import { describePickups, describePlan, pickupIntents, planWeek, recordPlan } from "@fa/planner";
-import { splitByPolicy } from "../lib/alerts";
+import { autoMoves, splitByPolicy } from "../lib/alerts";
+import { autoSaveLine, executorLastPass, submitAutoMoves } from "../lib/auto";
 import { buildPlanInput, latestWaiverPriority, type LeagueConfig } from "../lib/context";
 import { env } from "../lib/env";
+import { cloudMode } from "../lib/cloud-browser";
 
 export interface PlanJobPayload {
   league: LeagueConfig;
@@ -58,38 +62,53 @@ export const planAndAlert = task({
       const lateCheck = payload.reason.startsWith("T-90");
       const shouldAlert = payload.mode === "recommend" && alertedActions.length > 0 && (!lateCheck || alertedActions.some((a) => a.created));
       if (shouldAlert) {
-        // Two kinds of alert, by the league's ladder (leagues.settings.automation): a move the PC executor may run
-        // gets Approve / Reject and waits in `awaiting_approval` (Approve -> submitted -> the executor); a move the
-        // ladder does not allow gets Open Yahoo / Done / Skip and waits in `alerted` (Done -> reported_done).
+        // Three kinds of move, by the league's ladder in force (leagues.settings.automation, with the after-first-save
+        // levels once a lineup save is confirmed: settingsInForce): a move at `auto` is submitted by the planner and
+        // pushed as information; one the executor may run after Approve gets Approve / Reject and waits in
+        // `awaiting_approval` (Approve -> submitted -> the executor); one the ladder does not allow gets Open Yahoo /
+        // Done / Skip and waits in `alerted` (Done -> reported_done).
         const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, payload.league.id));
-        const settings = (row?.settings ?? {}) as LeagueSettings;
-        const groups = splitByPolicy(alertedActions, settings);
+        const { settings } = await settingsInForce(db, payload.league.id, (row?.settings ?? {}) as LeagueSettings);
+        const auto = autoMoves(alertedActions, settings);
+        const groups = splitByPolicy(alertedActions.filter((a) => !auto.includes(a)), settings);
         const title = waivers ? `Waiver claims tonight: ${picks.length} pickup${picks.length > 1 ? "s" : ""}` : `${payload.reason}: ${plan.intents.length} move${plan.intents.length > 1 ? "s" : ""}`;
-        for (const g of groups) {
-          // The rows move first, so a tap that arrives before the second channel is posted still finds them.
-          for (const a of g.actions) await transition(db, { actionId: a.id, from: "proposed", to: g.mode === "approve" ? "awaiting_approval" : "alerted", actor: "notifier", note: payload.reason });
-          const alert = composeAlert({
-            title: groups.length > 1 ? `${title} (${g.mode === "approve" ? "approve to run" : "by hand"})` : title,
-            body: text,
-            actionId: g.actions[0]!.id,
-            actionIds: g.actions.map((a) => a.id),
-            mode: g.mode,
-            platformUrl: waivers ? "https://football.fantasysports.yahoo.com/f1/751011/players?status=A" : `https://football.fantasysports.yahoo.com/f1/751011/${payload.league.myTeam}`,
-            approvalBaseUrl: env.approvalBaseUrl(),
-            secret: env.approvalSecret(),
-            expiresAt: new Date(now.getTime() + 6 * 3_600_000),
-            ntfyTopic: env.ntfyTopic(),
-          });
+        const platformUrl = waivers ? "https://football.fantasysports.yahoo.com/f1/751011/players?status=A" : `https://football.fantasysports.yahoo.com/f1/751011/${payload.league.myTeam}`;
+        const send = async (alert: ReturnType<typeof composeAlert>, onFail: (error: string) => Promise<unknown>) => {
           try {
             await sendNtfy(env.ntfyServer(), alert.ntfy);
             const token = env.slackBotToken();
             const channel = env.slackChannel();
             if (token && channel) await postSlackMessage(token, channel, alert.slack.text, alert.slack.blocks);
           } catch (e) {
-            // Kyle could not be reached: the rows are waiting on him and nobody knows. An exception puts it on the site.
-            await raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${(e as Error).message}); ${g.actions.length} move(s) are waiting on the Activity page.` });
+            await onFail((e as Error).message);
             logger.error("alert failed", { message: (e as Error).message });
           }
+        };
+        const alertFields = { platformUrl, approvalBaseUrl: env.approvalBaseUrl(), secret: env.approvalSecret(), expiresAt: new Date(now.getTime() + 6 * 3_600_000), ntfyTopic: env.ntfyTopic() };
+        const submitted = await submitAutoMoves(db, auto, { leagueId: payload.league.id, periodKey: plan.periodKey, reason: payload.reason });
+        const split = groups.length + (submitted.length ? 1 : 0) > 1;
+        if (submitted.length) {
+          // No tap needed: the push says what is being saved and whether an executor is around to save it.
+          const line = autoSaveLine(await executorLastPass(db, payload.league.id), now, { cloud: cloudMode(process.env.YAHOO_CLOUD) === "run" });
+          const alert = composeAlert({ title: `${title} (saving automatically)`, body: `${text}\n\n${line}`, mode: "info", ...alertFields });
+          await send(alert, (error) =>
+            // Informational: the moves run anyway, so a missed push must not stop automation.
+            raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the push for ${submitted.length} automatic move(s) could not be sent (${error}); the Activity page shows them.`, blocks: false }),
+          );
+        }
+        for (const g of groups) {
+          // The rows move first, so a tap that arrives before the second channel is posted still finds them.
+          for (const a of g.actions) await transition(db, { actionId: a.id, from: "proposed", to: g.mode === "approve" ? "awaiting_approval" : "alerted", actor: "notifier", note: payload.reason });
+          const alert = composeAlert({
+            title: split ? `${title} (${g.mode === "approve" ? "approve to run" : "by hand"})` : title,
+            body: text,
+            actionId: g.actions[0]!.id,
+            actionIds: g.actions.map((a) => a.id),
+            mode: g.mode,
+            ...alertFields,
+          });
+          // Kyle could not be reached: the rows are waiting on him and nobody knows. An exception puts it on the site.
+          await send(alert, (error) => raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${error}); ${g.actions.length} move(s) are waiting on the Activity page.` }));
         }
       }
       return { snapshotId: recorded.snapshotId, actions: recorded.actions, winProbability: plan.winProbability, alerted: shouldAlert };

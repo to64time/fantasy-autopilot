@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { WAIVER_CLAIM_NOTE } from "@fa/core";
+import { AUTO_ACTOR, WAIVER_CLAIM_NOTE } from "@fa/core";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
 import { actions, exceptions, history, leagues, manualOverrides, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
@@ -78,6 +78,40 @@ describe("executeSubmitted", () => {
     expect(browser.posts).toEqual([]);
     expect((await db.select().from(actions))[0]!.status).toBe("submitted");
     expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["ladder"]);
+    await close();
+  });
+  it("reads the ladder in force: the after-first-save levels apply from the pass after a lineup save is confirmed", async () => {
+    const { db, close } = await league("recommend");
+    await db.update(leagues).set({ settings: { automation: { set_lineup: "recommend", move_to_ir: "observe" }, automationAfterFirstSave: { set_lineup: "auto", move_to_ir: "recommend" } } });
+    const clear = () => db.update(exceptions).set({ status: "resolved" });
+    const ir = await submitted(db, "move_to_ir", { playerId: "x" });
+    const before = await executeSubmitted(db, browserThatSaves(), { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(before.results).toEqual([expect.objectContaining({ actionId: ir, outcome: "skipped", note: expect.stringMatching(/ladder/) })]);
+    await clear();
+    // The first lineup save, run at the stored level (recommend) and confirmed from the re-read.
+    const lineup = await submitted(db, "set_lineup", { lineup: swapped });
+    const save = await executeSubmitted(db, browserThatSaves(), { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(save.results.find((r) => r.actionId === lineup)).toMatchObject({ outcome: "confirmed" });
+    await clear();
+    // Now move_to_ir is at recommend: past the ladder, it stops only because Yahoo's IR move is not built.
+    const after = await executeSubmitted(db, browserThatSaves(), { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(after.results).toEqual([expect.objectContaining({ actionId: ir, outcome: "skipped", note: expect.stringMatching(/not executable/) })]);
+    await close();
+  });
+  it("a newer lineup the planner submitted itself closes the week's older approved lineup unsent", async () => {
+    const { db, close } = await league("auto");
+    const older = await submitted(db, "set_lineup", { lineup: swapped, reason: "Sunday 8:30 plan" });
+    const r = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup: swapped, reason: "T-90" }, actor: "planner" });
+    await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: AUTO_ACTOR });
+    const newer = r.action.id;
+    const browser = browserThatSaves();
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([
+      { actionId: older, type: "set_lineup", outcome: "skipped", note: `superseded by ${newer}` },
+      { actionId: newer, type: "set_lineup", outcome: "confirmed", note: expect.stringMatching(/saved and re-read/) },
+    ]);
+    expect(browser.posts).toHaveLength(1);
+    expect((await history(db, older)).at(-1)).toMatchObject({ fromStatus: "submitted", toStatus: "expired", note: expect.stringMatching(/superseded by a newer approved lineup/) });
     await close();
   });
   it("leaves an unsupported type in the queue with an exception, and fails an expired approval without posting", async () => {
