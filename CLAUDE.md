@@ -260,6 +260,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   the fit's `laterRank: { rule: "ros-order" }` field (absent in the fixture until Kyle's switch-on after Week 7) puts
   FantasyPros' rest-of-season order behind the later weeks' mean when `PlanInput.rosEcr` is current, and the guardrail
   then protects a player valuable under either rule; `pnpm backtest:later-rank` / `:decide` and `pnpm later-rank:dry-run`.
+  `plan.freeAgents` (the best free agents per position for the site's picker) and `plan.ruleset` (the site checks
+  Kyle's own lineup against it); `plan.held` when his lineup holds for the week (`keepHeldLineup`).
   `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.
@@ -312,7 +314,15 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   declined since the snapshot are hidden by the planner's own note rule (`@fa/planner/trade-notes` `matchesNote`, over
   `@fa/players/names`); "Proposals and replies" lists every trade row with how it ended (`tradeOutcome`: a later
   roster import shows it went through). Server actions in `app/l/[league]/trades/actions.ts` re-find the idea or
-  offer in the latest snapshot, never trusting the form's players. Hawks (Oct 27, BUILD-QUEUE
+  offer in the latest snapshot, never trusting the form's players. **Your own moves (item 8, Oct 27)**, NFL only (no
+  Hawks editor, Kyle's choice): the Lineup page's "Set my lineup" (`lib/own-moves.ts` `setOwnLineup`: `@fa/rules`
+  `validateLineup` refuses an illegal lineup before anything is recorded; the plan's slots, locks and rules are read
+  again on the server, `lineup/actions.ts`) and "Add / drop" (`ownPickup`, from `plan.freeAgents`), and the Trades
+  grade box's "Propose it" (`ownTradeProposal`). Kyle's tap is his approval: a type the ladder lets an executor run
+  goes straight to `submitted` (actor `kyle:site`), a type off it waits by hand (`alerted`), a drop of a player the
+  plan marks valuable waits for one more Approve, a protected player is refused (`ownMoveStatus`). His lineup holds for
+  its week: `@fa/db` `heldLineup` → `PlanInput.heldLineup` → the planner's `keepHeldLineup` swaps out only a starter
+  ruled out (P(play) 0, a bye, out, gone from the roster) and notes what its own best would add. Hawks (Oct 27, BUILD-QUEUE
   items 5 and 6): the Cap tab (`/l/hawks/cap`: payroll against the lines, the fee by tier, contracts, picks, a Read
   from FODS button) and the NBA Trades page (`components/HawksTrades.tsx`: pick a team, read it from Fantrax with
   `components/ReadButton.tsx` → `app/actions.ts` `requestHawksRead` → `lib/reads.ts` `askRead`, give / get / my

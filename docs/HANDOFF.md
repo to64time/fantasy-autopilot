@@ -13,7 +13,24 @@ Asked first (multiple choice):
 - **His own moves send on his tap** (his approval, actor `kyle:site`), except a drop of a player the plan marks
   valuable (one more Approve) and a protected player (refused).
 - **Before the first confirmed save the pickup picker puts the move on his to-do** (by hand: Done / Skip).
-- Build in progress; completed below at the end.
+- **Built:**
+  - `@fa/db` `heldLineup`: Kyle's newest site lineup of the week (first ledger step by `kyle:site`), approved, saved
+    or done by hand. The worker's `buildPlanInput` passes it as `PlanInput.heldLineup`; the planner's
+    `keepHeldLineup` keeps it on today's roster and swaps out only a starter ruled out (P(play) 0, a bye, out, or gone
+    from the roster) for the best unlocked eligible bench player. The plan adds a lineup row only for such a swap
+    ("Keep your lineup; X is out: Y to WR") and notes what its own best would project (`plan.held`).
+  - `plan.freeAgents` (the best 15 per position: offense by rest-of-season value, K / DEF by this week) and
+    `plan.ruleset`.
+  - `apps/web/lib/own-moves.ts`: `setOwnLineup` (`validateLineup` refuses an illegal lineup before anything is
+    recorded, naming the players; sent on his tap; the week's plan lineups waiting on him cancelled), `ownPickup`
+    (valuable drop → one more Approve, protected refused), `ownTradeProposal`; `ownMoveStatus` (off the ladder → by
+    hand). Lineup page: "Set my lineup" and "Add / drop"; Trades grade box: "Propose it". Server actions read the
+    plan, rosters and rules again on the server.
+  - `SITE_ACTOR` moved to `@fa/core`.
+  - Tests: planner +4, db +1, web +8; `pnpm check` 844 passed; `next build` passes.
+- **To go live:** merge (no migration). **Deploy jobs** is needed (the planner and the worker's plan input changed),
+  then the editor and picker appear with the next HypeSeason plan run (Thursday's T-90; older plans carry no rules or
+  free agents, and the page says so).
 
 ## Session 3k, continued — Tuesday Oct 27, 2026 (night) — BUILD-QUEUE item 7 (the trade center)
 Same chat and branch (`claude/eloquent-lamport-2hei6f`, on main `e2c7e2c` after PR #42). Kyle: "build BUILD-QUEUE item

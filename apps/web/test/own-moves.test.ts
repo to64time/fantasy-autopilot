@@ -117,3 +117,20 @@ describe("Kyle's trade proposals", () => {
     await on.close();
   });
 });
+
+describe("the editor's and picker's shaping", () => {
+  it("offers each player the slots he is eligible at plus the bench, and reads the form back over the whole roster", async () => {
+    const { freeAgentList, parseLineupForm, rosterFromPlan, slotOptions } = await import("../lib/own-moves-form");
+    const f = (position: string, extra: Record<string, unknown> = {}) => ({ name: position, position, expected: 1, status: "", onBye: false, locked: false, meanIfPlays: 1, sdIfPlays: 1, pPlay: 1, ...extra });
+    const plan = { previousLineup: [{ slot: "RB", playerId: "r" }, { slot: "TE", playerId: "t" }, { slot: "BN", playerId: "k" }], forecasts: { r: f("RB"), t: f("TE", { locked: true, status: "Q" }), k: f("K") } };
+    const roster = rosterFromPlan(plan);
+    expect(roster).toEqual([{ id: "r", positions: ["RB"], status: undefined, locked: false }, { id: "t", positions: ["TE"], status: "Q", locked: true }, { id: "k", positions: ["K"], status: undefined, locked: false }]);
+    expect(slotOptions(ruleset, roster[0]!)).toEqual(["RB", "W/R", "BN"]);
+    expect(slotOptions(ruleset, roster[1]!)).toEqual(["TE", "W/T", "BN"]);
+    const form = new Map<string, string>([["slot:r", "W/R"], ["slot:k", "K"]]);
+    expect(parseLineupForm({ get: (n) => form.get(n) ?? null }, roster, plan.previousLineup)).toEqual([{ slot: "W/R", playerId: "r" }, { slot: "TE", playerId: "t" }, { slot: "K", playerId: "k" }]);
+    const fas = { freeAgents: [{ id: "a", name: "A", position: "WR", week: 5, ros: 40 }, { id: "b", name: "B", position: "WR", week: 9, ros: 55 }, { id: "c", name: "C", position: "K", week: 8, ros: 0 }] };
+    expect(freeAgentList(fas).map((x) => x.id)).toEqual(["b", "a", "c"]);
+    expect(freeAgentList(fas, "K").map((x) => x.id)).toEqual(["c"]);
+  });
+});

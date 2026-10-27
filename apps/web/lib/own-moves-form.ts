@@ -1,0 +1,45 @@
+/** The lineup editor's and the pickup picker's shaping (BUILD-QUEUE item 8), pure so it is tested without a page. */
+import { BENCH, INJURED_RESERVE, type RosterPlayer, type Ruleset, type SlotAssignment, isEligible } from "@fa/rules";
+import type { Forecast } from "./nfl";
+
+export interface OwnMovesPlan {
+  periodKey: string;
+  lineup: SlotAssignment[];
+  /** The slots Yahoo had at the roster read the plan ran on (the lineup saved there). */
+  previousLineup: SlotAssignment[];
+  forecasts: Record<string, Forecast>;
+  ruleset?: unknown;
+  freeAgents?: Array<{ id: string; name: string; position: string; team?: string; week: number; ros: number }>;
+  valuable?: Array<{ id: string; name: string; reason: string }>;
+  held?: { actionId: string; at: string; swaps: Array<{ reason: string }>; heldExpected: number; bestExpected: number };
+}
+
+/** My roster as `@fa/rules` players: every player of the read, with his position, status and lock from the plan. */
+export function rosterFromPlan(plan: Pick<OwnMovesPlan, "previousLineup" | "forecasts">): RosterPlayer[] {
+  return plan.previousLineup.map((a) => {
+    const f = plan.forecasts[a.playerId];
+    return { id: a.playerId, positions: f ? [f.position] : [], status: f?.status || undefined, locked: f?.locked ?? false };
+  });
+}
+
+/** The slots a player may take: every starter slot he is eligible at, the bench, IR when he qualifies. */
+export function slotOptions(rs: Ruleset, p: RosterPlayer): string[] {
+  const out = rs.roster.starters.filter((s) => isEligible(rs, p, s.slot)).map((s) => s.slot);
+  out.push(BENCH);
+  if (isEligible(rs, p, INJURED_RESERVE)) out.push(INJURED_RESERVE);
+  return out;
+}
+
+/** The editor's form (`slot:<player id>` = slot) as a lineup over the roster; a player missing from it keeps his slot. */
+export function parseLineupForm(form: { get(name: string): FormDataEntryValue | null }, roster: readonly RosterPlayer[], previous: readonly SlotAssignment[]): SlotAssignment[] {
+  return roster.map((p) => {
+    const v = form.get(`slot:${p.id}`);
+    const slot = typeof v === "string" && v ? v : previous.find((a) => a.playerId === p.id)?.slot ?? BENCH;
+    return { slot, playerId: p.id };
+  });
+}
+
+/** Free agents for the picker, best first: offense by rest of season, K / DEF by this week. */
+export function freeAgentList(plan: Pick<OwnMovesPlan, "freeAgents">, position?: string): NonNullable<OwnMovesPlan["freeAgents"]> {
+  return (plan.freeAgents ?? []).filter((f) => !position || f.position === position).sort((a, b) => b.ros - a.ros || b.week - a.week);
+}

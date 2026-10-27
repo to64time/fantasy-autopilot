@@ -242,6 +242,8 @@ export interface Plan {
   held?: HeldLineupPlan;
   /** The best free agents for the site's pickup picker: offense by rest-of-season value, K / DEF by this week. */
   freeAgents?: FreeAgentRow[];
+  /** The ruleset the plan ran under, so the site checks Kyle's own lineup with `validateLineup` (no file reads there). */
+  ruleset?: Ruleset;
   /** My players whose drop always needs Kyle's approval, with the reason (phase 4 guardrail). */
   valuable?: ValuablePlayer[];
   /** Free agents worth stashing for the playoff weeks (also present as pickup intents). */
@@ -762,7 +764,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     leagueId: input.leagueId, period, periodKey: periodKey(period), modelVersion: fit.version, seed,
     generatedAt: now.toISOString(), forecasts, lineup, previousLineup, changes,
     myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs, tradeOffers, valuable, stashes, sourceLog, breakouts,
-    ...(held ? { held } : {}), freeAgents: freeAgentRows,
+    ...(held ? { held } : {}), freeAgents: freeAgentRows, ruleset,
   };
 }
 

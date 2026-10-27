@@ -11,7 +11,7 @@ import { db } from "@/lib/db";
 import { signed, statusLabel, when } from "@/lib/format";
 import { moveTitle } from "@/lib/todo";
 import { IDEA_POSITIONS, IDEA_SHAPES, type IdeaFilters, OPEN_STATUSES, THEY_GAIN_PER_WEEK, type TradeRow, filterIdeas, filterQuery, myRosterImports, parseIdeaFilters, positionsById, sameTrade, tradeNoteFor, tradeOutcome, tradeRows } from "@/lib/trade-center";
-import { answerTradeOffer, dislikeTradeIdea, likeTradeIdea } from "./actions";
+import { answerTradeOffer, dislikeTradeIdea, likeTradeIdea, proposeBuiltTrade } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -110,6 +110,14 @@ export default async function Trades({ params, searchParams }: { params: Promise
             <div className="num">{teamName(l, team)}: {signed(graded.theirs.delta)} ({signed(graded.theirs.perWeek)}/week), roster {graded.theirs.rosterAfter}</div>
             {market ? <div className="muted">Market: I give {marketOf(give).toFixed(1)}, get {marketOf(get).toFixed(1)} (Yahoo&apos;s ranks on the rest-of-season curve, {market.version}, read {market.fetchedAt.slice(0, 10)})</div> : null}
             {graded.issues.map((i, k) => <div key={k} className="warn">{i}</div>)}
+            <form action={proposeBuiltTrade} className="row">
+              <input type="hidden" name="league" value={l.id} />
+              <input type="hidden" name="team" value={team} />
+              <input type="hidden" name="give" value={give.join(",")} />
+              <input type="hidden" name="get" value={get.join(",")} />
+              <button className="btn go" type="submit">Propose it</button>
+              <span className="muted" style={{ fontSize: 14 }}>Your own proposal: on your to-do to make on Yahoo while trades are off the ladder; once they are on it, sent on this tap.</span>
+            </form>
           </div>
         ) : null}
       </section>
