@@ -17,6 +17,9 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
+**Status (Oct 27, Session 3k, night):** item 7 merged (PR #43); item 8 in progress (Kyle: a lineup set on the site
+holds for its week except to replace a starter ruled out; no Hawks editor; his own moves send on tap, except a
+valuable player's drop (Approve) and a protected player (refused); pickups on his to-do until the first save).
 **Status (Oct 27, Session 3k, later):** item 7 built (Kyle: all ideas shown; filters team, position, shape, they gain
 +1/week; a thumbs-up and Accept / Reject are by-hand moves (Done / Skip) until trades join the ladder). Next: item 8.
 **Status (Oct 27, Session 3k):** items 5 and 6 built (Kyle: salaries from FODS read in the cloud; the other team's
@@ -173,6 +176,11 @@ the Trades page (grades any offer), declined-trade notes.
 **Done when:** like / dislike / accept round trips tested on PGlite; nothing is sent without Approve; `pnpm check`.
 
 ## 8. Your own moves (DASHBOARD.md step 5; large)
+**Answered (Kyle, Oct 27, multiple choice):** a lineup he sets on the site holds for that week, and later plan runs
+(auto after the first save) only swap out a starter ruled out (inactive, out, IR), saying when they disagree; **no
+Hawks editor** (the Hawks stay fully automatic); a move he builds himself is sent on his tap (his approval), except a
+drop of a player the plan marks valuable (one more Approve) and a protected player (refused); before the first
+confirmed save the pickup picker puts the move on his to-do (by hand, Done / Skip).
 **Build:**
 - A lineup editor, checked by `@fa/rules` (`validateLineup`) before it is queued as a `set_lineup` intent.
 - An add / drop picker from the free-agent list in the latest import; the valuable-player guardrail applies.

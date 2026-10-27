@@ -4,6 +4,17 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3k, continued — Tuesday Oct 27, 2026 (late night) — PR #43 merged; BUILD-QUEUE item 8 (your own moves)
+PR #43 (item 7) merged after CI passed (main `5f9c450`; site only, Vercel deploys it). Kyle: "build BUILD-QUEUE item 8".
+Asked first (multiple choice):
+- **A lineup Kyle sets on the site holds for its week**: later plan runs (lineups go `auto` after the first save) only
+  swap out a starter ruled out (inactive, out, IR) and say so when they disagree.
+- **No Hawks editor**: the Hawks stay fully automatic (Oct 24).
+- **His own moves send on his tap** (his approval, actor `kyle:site`), except a drop of a player the plan marks
+  valuable (one more Approve) and a protected player (refused).
+- **Before the first confirmed save the pickup picker puts the move on his to-do** (by hand: Done / Skip).
+- Build in progress; completed below at the end.
+
 ## Session 3k, continued — Tuesday Oct 27, 2026 (night) — BUILD-QUEUE item 7 (the trade center)
 Same chat and branch (`claude/eloquent-lamport-2hei6f`, on main `e2c7e2c` after PR #42). Kyle: "build BUILD-QUEUE item
 7". Asked first (multiple choice; DASHBOARD's open question settled): **show all ideas** (1-10 a week so far), filters
