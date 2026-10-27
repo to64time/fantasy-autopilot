@@ -9,7 +9,7 @@
  * Nothing here changes a forecast; the `expected` numbers come from the plan that made the intent.
  */
 import { type ActionStatus, type ActionType, WAIVER_CLAIM_SETTLE_MS, isWaiverClaimNote } from "@fa/core";
-import { type ImportedPlayer, moveShowsOnRoster } from "@fa/connector-manual";
+import { type ImportedPlayer, moveShowsOnRoster, waiverClaimOutcome } from "@fa/connector-manual";
 import { type Db, actionEvents, actions, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import type { PlayerWeekFact } from "@fa/models";
@@ -194,13 +194,12 @@ export async function collectRecommendations(db: Db, league: { id: string; myTea
     if (claimEv) {
       // Confirmed as a claim placed: it is taken only once an import shows the player, and lost once an import from
       // after the waiver period still does not.
-      const won = shownByImport(a, imports, claimEv.at);
-      const settled = imports.find((i) => i.fetchedAt.getTime() >= claimEv.at.getTime() + CLAIM_SETTLED_MS);
-      if (won) {
-        evidence = `waiver claim won: the ${won.periodKey ?? ""} import of ${won.fetchedAt.toISOString()} shows the move`;
-      } else if (settled) {
+      const claim = waiverClaimOutcome(a, claimEv.at, imports, CLAIM_SETTLED_MS);
+      if (claim.state === "won") {
+        evidence = `waiver claim won: the ${claim.by!.periodKey ?? ""} import of ${claim.by!.fetchedAt.toISOString()} shows the move`;
+      } else if (claim.state === "lost") {
         outcome = "failed";
-        evidence = `waiver claim lost: the ${settled.periodKey ?? ""} import of ${settled.fetchedAt.toISOString()} does not show the move`;
+        evidence = `waiver claim lost: the ${claim.by!.periodKey ?? ""} import of ${claim.by!.fetchedAt.toISOString()} does not show the move`;
       } else {
         outcome = "pending";
         evidence = "waiver claim placed; Yahoo has not run waivers yet";

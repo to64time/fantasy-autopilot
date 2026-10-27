@@ -48,3 +48,21 @@ export function moveShowsOnRoster(a: { type: ActionType; payload: unknown }, ros
   }
   return false;
 }
+
+/**
+ * Where a waiver claim stands, from the roster imports after it was placed: won once an import shows the move, lost
+ * once an import from `settleMs` after it (the waiver period plus a day, `@fa/core` WAIVER_CLAIM_SETTLE_MS) still does
+ * not, pending until then. Returns the import that decided it.
+ */
+export function waiverClaimOutcome<I extends { fetchedAt: Date; roster: readonly ImportedPlayer[] }>(
+  move: { type: ActionType; payload: unknown },
+  placedAt: Date,
+  imports: readonly I[],
+  settleMs: number,
+): { state: "won" | "lost" | "pending"; by?: I } {
+  const won = imports.find((i) => i.fetchedAt.getTime() > placedAt.getTime() && moveShowsOnRoster(move, i.roster));
+  if (won) return { state: "won", by: won };
+  const settled = imports.find((i) => i.fetchedAt.getTime() >= placedAt.getTime() + settleMs);
+  if (settled) return { state: "lost", by: settled };
+  return { state: "pending" };
+}

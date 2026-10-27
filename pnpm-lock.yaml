@@ -109,6 +109,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fa/connector-manual':
+        specifier: workspace:*
+        version: link:../../packages/connectors/manual
       '@fa/core':
         specifier: workspace:*
         version: link:../../packages/core

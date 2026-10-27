@@ -77,3 +77,15 @@ export async function freshness(leagueId?: string, now: Date = new Date()): Prom
   const [cloud] = yahoo ? await d.select({ lastCheck: browserSessions.lastCheck, lastCheckedAt: browserSessions.lastCheckedAt }).from(browserSessions).where(eq(browserSessions.platform, "yahoo")) : [];
   return describeFreshness({ leagues: leagueRows, rosterReads: at(["roster-import", "fantrax-roster"]), plans: at(["plan", "hawks-plan"]), leases, cloud, now });
 }
+
+/** My roster in the newest Yahoo roster read (`roster-import`): who the preferences form can protect. */
+export async function myRoster(leagueId: string, myTeam: number | null | undefined): Promise<Array<{ id: string; name: string; position?: string }>> {
+  if (!myTeam) return [];
+  const [row] = await db()
+    .select({ roster: sql<Array<{ id: string; name: string; position?: string }> | null>`${snapshots.payload}->'rosters'->(${String(myTeam)}::text)` })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import")))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  return (row?.roster ?? []).map((p) => ({ id: p.id, name: p.name, position: p.position }));
+}

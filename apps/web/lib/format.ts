@@ -72,3 +72,22 @@ export function statusLabel(status: string): string {
   };
   return labels[status] ?? status.replace(/_/g, " ");
 }
+
+/** Who took a ledger step, in plain words. */
+export function actorLabel(actor: string): string {
+  if (actor === "kyle:site") return "you, on the site";
+  if (actor === "kyle:link") return "you, from the alert";
+  if (actor === "kyle:slack") return "you, from Slack";
+  if (/^kyle\b/i.test(actor)) return "you";
+  if (actor === "policy:auto") return "automatic (level auto)";
+  if (actor === "policy") return "the rules (week over, observe mode)";
+  if (actor === "notifier") return "the alert";
+  if (/^planner/.test(actor)) return "the planner";
+  if (actor === "executor:yahoo-cloud") return "the cloud browser on Yahoo";
+  if (actor === "executor:yahoo") return "the Yahoo executor";
+  if (actor === "executor:fantrax") return "the Fantrax executor";
+  if (/^executor/.test(actor)) return "the executor";
+  if (/^pc:/.test(actor)) return "your PC's executor";
+  if (/^cloud:/.test(actor)) return "the cloud browser";
+  return actor;
+}

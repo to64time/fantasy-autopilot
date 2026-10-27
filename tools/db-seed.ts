@@ -6,7 +6,8 @@
  * the `automationAfterFirstSave` block (levels in force once a lineup save is confirmed) is written whole, or removed.
  * The league registry (`leagues.registry`: mode, my team, ruleset and fit, team names, schedule, waiver alert) follows
  * the file for every key the site cannot edit; team names and the waiver alert are written only while the database has
- * none, so edits made on the site survive. `--registry-from-file` puts the file's values back over them.
+ * none, so edits made on the site survive; so do the automation levels and preferences changed on the site's Settings
+ * page (`settings.siteEdits`). `--registry-from-file` puts the file's values back over all of them.
  *   DATABASE_URL=postgres://... pnpm db:seed [--registry-from-file]
  */
 import { readFileSync } from "node:fs";
@@ -41,8 +42,9 @@ try {
     const reg = await seedRegistry(db, l, { overwrite: registryFromFile });
     console.log(`  registry: ${reg.changed.length ? `wrote ${reg.changed.join(", ")}` : "unchanged"}${reg.kept.length ? `; kept the site's ${reg.kept.join(", ")} (--registry-from-file puts the file's back)` : ""}`);
     if (l.automation) {
-      const settings = await applyAutomation(db, l.id, l.automation, { afterFirstSave: l.automationAfterFirstSave ?? null });
+      const settings = await applyAutomation(db, l.id, l.automation, { afterFirstSave: l.automationAfterFirstSave ?? null, overwrite: registryFromFile });
       console.log(`  automation ladder: ${Object.entries(settings.automation ?? {}).map(([t, lv]) => `${t}=${lv}`).join(", ")}`);
+      if (settings.siteEdits?.automation?.length) console.log(`  kept the site's levels for ${settings.siteEdits.automation.join(", ")} (--registry-from-file puts the file's back)`);
       if (settings.automationAfterFirstSave) console.log(`  after the first confirmed lineup save: ${Object.entries(settings.automationAfterFirstSave).map(([t, lv]) => `${t}=${lv}`).join(", ")}`);
     }
     if (!l.preferences || (l.sport ?? "nfl") !== "nfl") continue; // NBA preferences resolve against an NBA crosswalk later
@@ -52,7 +54,8 @@ try {
     }, (id) => index.get(id));
     if (resolved.unresolved.length) throw new Error(`protected players not found in the crosswalk (nothing written): ${JSON.stringify(resolved.unresolved)}`);
     if (resolved.unresolvedOverrides.length) throw new Error(`injury-override players not found in the crosswalk (nothing written): ${JSON.stringify(resolved.unresolvedOverrides)}`);
-    const settings = await applyPreferences(db, l.id, resolved);
+    const settings = await applyPreferences(db, l.id, resolved, { overwrite: registryFromFile });
+    if (settings.siteEdits?.preferences?.length) console.log(`  kept the site's ${settings.siteEdits.preferences.join(", ")} (--registry-from-file puts the file's back)`);
     console.log(`  preferences: protected ${settings.protectedPlayers?.map((p) => p.name).join(", ") || "none"}; hidden pickups ${settings.hiddenPickupPositions?.join(", ") || "none"}; ${settings.declinedTrades?.length ?? 0} declined / ${settings.pendingTrades?.length ?? 0} pending trades; injury overrides ${settings.injuryOverrides?.map((o) => `${o.name} out through wk${o.outThrough} (P(return) ${o.pReturn})`).join(", ") || "none"}`);
   }
 } finally {

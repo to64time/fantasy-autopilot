@@ -2,13 +2,14 @@ name: Set up database
 
 # Run by hand (Actions → Set up database → Run workflow), so no PC is needed: applies the migrations and writes the
 # league rows, preferences, automation ladder and league registry from leagues/leagues.json, the same as `pnpm db:seed`
-# (docs/SETUP.md §1). Team names and the waiver alert edited on the site are kept unless registry_from_file is ticked.
+# (docs/SETUP.md §1). Team names, the waiver alert, automation levels and preferences edited on the site are kept
+# unless registry_from_file is ticked.
 # Needs the repository secret DATABASE_URL (the Supabase session-pooler URI). Safe to re-run after editing leagues.json.
 on:
   workflow_dispatch:
     inputs:
       registry_from_file:
-        description: "Put leagues.json's team names and waiver alert back over edits made on the site"
+        description: "Put leagues.json's team names, waiver alert, automation levels and preferences back over edits made on the site"
         type: boolean
         default: false
 

@@ -4,6 +4,38 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3j, continued — Tuesday Oct 27, 2026 — BUILD-QUEUE item 4 (act from the site)
+Same chat and branch (`claude/happy-pascal-43dq2w`, restarted from main after PR #40 merged). Kyle: "build BUILD-QUEUE
+item 4". Asked first (multiple choice): **the site sets levels up to Approve** (an `auto` level may be lowered, never
+set; `auto` stays a chat decision) and **a site edit survives Set up database** unless registry_from_file is ticked.
+- **Decisions from the site:** Approve / Reject on a move waiting for Approve, Done / Skip on a by-hand one, on the
+  to-do (Home, This week) and on each move's history page. `app/actions.ts` `decideMove` → `lib/decide.ts`
+  `decideFromSite`: `applyDecision` with actor `kyle:site` (the executors' `approvedByKyle` counts it: a valuable
+  player's drop, a trade send), then `wakeExecutors` (the Hawks start at once; the NFL PC loop sees it within 15 s).
+  The answer comes back as a one-line flash (`lib/flash.ts`, a same-site path only). Alert links are unchanged.
+- **Move history** `/l/<league>/activity/<id>`: what it does, status, gain, the plan's text, every ledger step (when,
+  from → to, who in plain words `actorLabel`, the full note). The Activity table links each move there. A confirmed
+  waiver claim reads "claim placed, waivers not run yet" / "claim won" / "claim lost" from the roster imports
+  (`lib/claims.ts`; `@fa/connector-manual` `waiverClaimOutcome`, now shared with the scorecard's
+  `collectRecommendations`; the site imports it through the new `@fa/connector-manual/roster-check` subpath).
+- **Settings:** the ladder as selects (`saveLadder` → `@fa/db` `updateLadder`: `LADDER_TYPES` only, never trades;
+  levels off / observe / recommend, an in-force `auto` shown and kept unless changed; a type set here leaves the
+  after-first-save block); pause / unpause (whole league or one type, `activePauses`; pausing lineups also stops the
+  league's plan runs, said on the page); NFL preferences (`savePreferences` → `updatePreferences`: protected players
+  ticked from my roster in the newest `roster-import` plus whoever is protected already, hidden pickup positions,
+  valuable / stash margins (blank = default), declined / pending trade notes removed or added, dated today Pacific).
+- **Seed precedence:** `settings.siteEdits` records the types and preference keys changed on the site;
+  `applyAutomation` / `applyPreferences` keep them (and keep site-set types out of the file's after-first-save block)
+  unless `--registry-from-file` (the workflow input's description now says so), which writes the file's and forgets the
+  site edits. `pnpm db:seed` logs what it kept.
+- Tests: db +6 (`site-settings.test.ts`), connector-manual +1, web +9 (`act.test.ts`: `decideFromSite` on PGlite,
+  flash, forms, claims); `next build` passes locally (CI only typechecks the site; Vercel builds it).
+- **To go live:** merge, Set up database is not needed (no schema or file change), Vercel deploys the site from main;
+  Deploy jobs not needed (the worker is unchanged). Kyle's PC: nothing.
+- **Next:** unchanged from 3j below (Fri Oct 30 later-rank dry run; the PC loop restart and ATMFL scans with his
+  computer attached; then BUILD-QUEUE items 5 and 6, asking first where the salaries come from and how the other
+  team's roster is read).
+
 ## Session 3j — Tuesday Oct 27, 2026 (morning) — status check; the Week 7 decisions; NFL auto after the first save built
 Branch `claude/happy-pascal-43dq2w`, cloud only. Kyle asked where the build plan stands, answered the three Week 7
 decisions, then asked for the NFL auto build.

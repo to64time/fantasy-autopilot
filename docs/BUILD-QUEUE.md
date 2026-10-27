@@ -17,6 +17,8 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
+**Status (Oct 27, Session 3j, later):** item 4 built (Kyle: levels up to Approve from the site, `auto` only from a
+chat; the site's edits survive Set up database unless registry_from_file). Next: items 5 and 6 together.
 **Status (Oct 27, Session 3j):** item 2's three decisions answered (RUNBOOK-WEEK7 → "Decided"): later-week rank on
 after the Fri Oct 30 dry run; NFL lineups to `auto` after the first confirmed Yahoo save (needs the NFL auto path
 built); ATMFL's scans retired (on Kyle's PC). **Status (Oct 22, Session 3g):** item 1 dropped by Kyle; item 2's builds
@@ -28,7 +30,7 @@ first which automation levels the site may set).
 | 1 | ~~Sign-in lockout~~ dropped (Kyle, Oct 22) | — | — |
 | 2 | NFL quick wins (before Tue Oct 27): built Oct 22 | small | the Week 7 decisions, on Tuesday |
 | 3 | Dashboard foundation: built Oct 22 | large (2 PRs) | answered: to-do on top, leagues below |
-| 4 | Act from the site | medium-large | automation levels allowed from the site |
+| 4 | Act from the site: built Oct 27 | medium-large | answered: up to Approve; site edits kept |
 | 5 | Hawks cap sheet + CBA checker | medium | where salaries come from |
 | 6 | Hawks trades on the site | medium | how the other team's roster is read |
 | 7 | Trade center | medium | default count and filters |
@@ -86,7 +88,13 @@ great"): https://claude.ai/artifact/BhjFxpu6oeE3UyccRs67dX.
 question).
 **Done when:** every existing page works under the new routes; jobs read the registry; `pnpm check`.
 
-## 4. Act from the site (DASHBOARD.md step 3; medium-large)
+## 4. Act from the site (DASHBOARD.md step 3; medium-large) — built Oct 27 (Session 3j)
+**Answered (Kyle, Oct 27, multiple choice):** the site sets levels up to Approve and may lower an `auto` one (making a
+type automatic stays a chat decision); a level or preference changed on the site survives Set up database unless
+registry_from_file is ticked. **Built:** decision buttons on the to-do and the move history page (actor `kyle:site`,
+the executor woken on Approve), the ladder / pause / preferences forms on Settings, each move's history page with
+claim states. Not built: trade notes stay names as typed (the planner matches them by name, as from leagues.json).
+
 **Exists:** `applyDecision` (the alert links' path), `leagues.settings` preferences (`applyPreferences`), the
 `pauses` table, the action events.
 **Build:**
