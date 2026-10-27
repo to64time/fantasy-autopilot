@@ -4,6 +4,30 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3k, continued — Tuesday Oct 27, 2026 (night) — BUILD-QUEUE item 7 (the trade center)
+Same chat and branch (`claude/eloquent-lamport-2hei6f`, on main `e2c7e2c` after PR #42). Kyle: "build BUILD-QUEUE item
+7". Asked first (multiple choice; DASHBOARD's open question settled): **show all ideas** (1-10 a week so far), filters
+**team, position, shape, they gain +1/week**; a **thumbs-up is a by-hand proposal** until trades join the ladder
+(Yahoo's propose and answer pages have never been seen on his account; trades are not in `automation`, so the executor
+would not run one anyway); **Accept / Reject on offers the same way**.
+- Also from Kyle mid-build: **Slack is the Hawks league's chat with the other teams and the player agents, to connect
+  to "at some point"** (NBA only). On BUILD-QUEUE's list with what to ask first; nothing read.
+- **Built:** `apps/web/lib/trade-center.ts` (filters; `likeIdea`: a `trade_propose` row actor `kyle:site` +
+  pending note, refused for a protected player, one row per idea per week; `dislikeIdea`: a declined note;
+  `answerOffer`: a `trade_respond` row; `tradeWaitStatus`: `alerted` while the type's level in force is off the
+  ladder, else `awaiting_approval`, never auto; `tradeOutcome` from later roster imports); the server actions
+  (`app/l/[league]/trades/actions.ts`) re-find the idea or offer in the latest snapshot; the NFL Trades page gets
+  the filter bar, 👍 / 👎, "My answer" per pending offer (the open row's Done / Skip, or Accept / Reject) and
+  "Proposals and replies". `matchesNote` moved to `@fa/planner/trade-notes` and `normalizeName` to
+  `@fa/players/names` (re-exported, behaviour unchanged) so the site hides liked / declined ideas by the planner's own
+  rule. Tests: web +6 (`trade-center.test.ts`, PGlite round trips: like → alerted + note, Done → reported_done;
+  with trade_propose on Approve → awaiting_approval and only Kyle's Approve submits; dislike; protected; offers).
+- **To go live:** merge; Vercel deploys the site. No migration, no worker change (Set up database and Deploy jobs
+  not needed).
+- **Next:** unchanged (the PC chat before Thu Oct 29; Fri Oct 30 later-rank dry run; `FODS_COOKIE`); then item 8.
+  To put trades on Approve later: capture Yahoo's trade pages (YAHOO-CONNECTOR.md step 5), then a chat decision to set
+  `trade_propose` / `trade_respond` in `leagues.json` `automation` (the site cannot set trade levels).
+
 ## Session 3k — Tuesday Oct 27, 2026 (evening) — BUILD-QUEUE items 5 and 6 (Hawks cap sheet, Hawks trades)
 Branch `claude/eloquent-lamport-2hei6f`, cloud only (no computer attached). Kyle pasted 3j's summary; this chat took the
 next build. Asked first (multiple choice):
@@ -41,10 +65,16 @@ next build. Asked first (multiple choice):
   - **Site**: the Cap tab (`/l/hawks/cap`) and the Hawks Trades page (pick a team, Read it from Fantrax, give / get /
     my picks, the grade + salary check). `@fa/planner/nba-trade` keeps the model code out of the bundle; `next build`
     passes locally. Tests: rules +29, fods +15, db +3, worker +7, web +6; `pnpm check` 825 passed.
-- **To go live** (Kyle's call: open / merge the PR): merge → **Set up database** (migration 0007) → **Deploy jobs**
-  (`hawks-read`, `hawks-cap`) → `FODS_COOKIE` on Trigger.dev (needs his computer attached; he pastes the value himself,
-  SETUP §10). Until the cookie is set the Cap page says so and the trade grade shows "salaries not checked yet"; the
-  rest-of-season grade works as soon as the jobs are deployed and a team is read.
+- **Live (Kyle: "open the PR and merge it, then run both"):** PR #42 merged after CI passed (main `e2c7e2c`); **Set up
+  database run 11** succeeded (Supabase: `read_requests` and `task_tokens` exist, RLS on, no policies, checked);
+  **Deploy jobs run 18** succeeded on `e2c7e2c`; Actions → Trigger.dev runs (run 4) lists `hawks-cap` active (first
+  run tonight, assigned 11:39 PM PT) and three `hawks-execute` runs completed on the new code. Vercel deploys the site
+  from main. Without `FODS_COOKIE`, tonight's `hawks-cap` fails its read on purpose: one non-blocking
+  `fods-login-required` exception and one push ("Hawks: FODS needs a sign-in"); lineups are not affected. **Still to do: `FODS_COOKIE` on
+  Trigger.dev** (needs his computer attached; he pastes the value himself, SETUP §10). Until then the Cap page says
+  so and the trade grade shows "salaries not checked yet". The first start token for `hawks-read` is minted by the next
+  `hawks-daily` run (9 AM PT tomorrow) or tonight's `hawks-cap`; before that a Read button's request waits for the
+  quarter-hour pass (9 AM-7 PM PT).
 - **Check after the first real FODS read:** the `fods-rosters` snapshot's `html` against `parseRostersPage` (fix the
   parser from it, then set `verified`); whether the page shows a payroll total per franchise (else their payroll is the
   15-man sum, said on the page).

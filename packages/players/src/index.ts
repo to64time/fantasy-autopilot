@@ -9,6 +9,8 @@
 export * from "./teams";
 export * from "./load";
 export * from "./overrides";
+export * from "./names";
+import { normalizeName } from "./names";
 import { normalizeTeam, type NflTeam } from "./teams";
 
 export const FANTASY_POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;
@@ -27,16 +29,6 @@ export interface PlayerRecord {
   pfrId?: string;
 }
 
-/** Lower-case, no punctuation, no suffixes: "Aaron Jones Sr." and "Tre' Harris" match their other spellings. */
-export function normalizeName(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[.'’]/g, "")
-    .replace(/-/g, " ")
-    .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 const SUFFIX_NORMALIZED_POSITIONS: Record<string, FantasyPosition> = {
   QB: "QB", RB: "RB", WR: "WR", TE: "TE", K: "K", PK: "K", DEF: "DEF", DST: "DEF", "D/ST": "DEF",
