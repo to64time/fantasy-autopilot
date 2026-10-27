@@ -57,7 +57,6 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
           ruleset,
         })
       : undefined;
-  const back = team ? `${base}` : base;
   return (
     <>
       <p className="notes">Rest-of-season values from the Hawks plan of {when(hawks!.fetchedAt)} ({plan.model}); salaries from FODS {capSnap ? `read ${when(capSnap.fetchedAt)}` : "not read yet"}. Nothing here sends anything: you post a trade on WordPress and make it on Fantrax yourself.</p>
@@ -74,7 +73,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
         </form>
         {team ? (
           <>
-            <ReadButton kind="fantrax-team" target={team.id} label={team.name} back={back} last={last} cta={values ? `Read ${team.name} again` : `Read ${team.name} from Fantrax`} />
+            <ReadButton kind="fantrax-team" target={team.id} label={team.name} back={base} last={last} cta={values ? `Read ${team.name} again` : `Read ${team.name} from Fantrax`} />
             {values ? <p className="notes">{team.name}&apos;s roster read {when(values.fetchedAt)}{values.payload.unmatched.length ? `; no ESPN match (valued at 0): ${values.payload.unmatched.join(", ")}` : ""}.</p> : <p className="empty">{team.name}&apos;s roster has not been read yet: the button reads it from Fantrax (about a minute; one Browserless connection).</p>}
           </>
         ) : null}
