@@ -140,6 +140,50 @@ export const Playoffs = z.object({
   source: SourceRef,
 });
 
+/** A cited value: the number or switch a rule uses, and the page it comes from. */
+const cited = <T extends z.ZodType>(value: T) => z.object({ value, source: SourceRef });
+
+/**
+ * An NBA-style salary cap (the Hawks' CBA): the season's bands, the tax by tier, and the trade rules that depend on
+ * payroll. Dollars throughout. The checks that read it are in `cap.ts`; anything the document leaves open is a
+ * provision (`ask-commissioner`), never a guess here.
+ */
+export const Cap = z.object({
+  /** The cap season, e.g. "2026-27"; its first year dates the Nov 15 rule and the pick horizon. */
+  season: z.string().regex(/^\d{4}-\d{2}$/),
+  bands: z.object({
+    floor: z.number().positive(),
+    softCap: z.number().positive(),
+    luxuryTax: z.number().positive(),
+    apron1: z.number().positive(),
+    apron2: z.number().positive(),
+    source: SourceRef,
+  }),
+  /** Tax per $1M of payroll above each tier's start, lowest first. */
+  tax: z.object({ tiers: z.array(z.object({ above: z.number().positive(), perMillion: z.number().min(0) })).min(1), source: SourceRef }),
+  /** Incoming salary allowed over the cap: `share` × outgoing + `plus` (125% + $100k). */
+  match: cited(z.object({ share: z.number().positive(), plus: z.number().min(0) })),
+  /** Within apron #1: incoming at most this share of outgoing (110%). */
+  apron1Share: cited(z.number().positive()),
+  /** Within apron #2: equal or less salary back, each outgoing contract covering an incoming one by itself. */
+  apron2NoAggregation: cited(z.boolean()),
+  /** Under the soft cap after the trade: any salary fits (the room route of "the soft cap OR 125% + $100k"). */
+  underCapRoom: cited(z.boolean()),
+  /** The band a trade is judged in is the payroll after the trade (true) or before it. */
+  bandAfterTrade: cited(z.boolean()),
+  /** Whether two-way contracts count for salary matching. */
+  twoWaysInMatching: cited(z.boolean()),
+  /** The share of a player's year-1 salary a team may withhold to comply. */
+  withholdMaxShare: cited(z.number().min(0).max(1)),
+  /** Players signed or extended in the offseason may be traded from this day of the season's first year ("MM-DD"). */
+  offseasonSignedTradeableFrom: cited(z.string().regex(/^\d{2}-\d{2}$/)),
+  /** Picks tradeable this many drafts out; Stepien: a 1st in any two consecutive drafts. */
+  picks: z.object({ yearsOut: z.number().int().min(1), stepien: z.boolean(), source: SourceRef }),
+  /** Within apron #2 the pick this many drafts out is frozen. */
+  apron2FrozenPickYearsOut: cited(z.number().int().min(1)),
+});
+export type Cap = z.infer<typeof Cap>;
+
 /** Anything in a rulebook that is not (or not yet) an executable check. */
 export const Provision = z.object({
   id: z.string().min(1),
@@ -169,6 +213,7 @@ export const Ruleset = z.object({
   waivers: Waivers,
   trades: Trades,
   playoffs: Playoffs.optional(),
+  cap: Cap.optional(),
   provisions: z.array(Provision).default([]),
 });
 export type Ruleset = z.infer<typeof Ruleset>;

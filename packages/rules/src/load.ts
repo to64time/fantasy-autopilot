@@ -128,6 +128,23 @@ export function checkRuleset(rs: Ruleset): RulesetIssue[] {
 
   refs.push(["roster", rs.roster.source], ["lineup", rs.lineup.source], ["waivers", rs.waivers.source], ["trades", rs.trades.source]);
   if (rs.playoffs) refs.push(["playoffs", rs.playoffs.source]);
+  if (rs.cap) {
+    const c = rs.cap;
+    refs.push(["cap.bands", c.bands.source], ["cap.tax", c.tax.source], ["cap.picks", c.picks.source]);
+    for (const k of ["match", "apron1Share", "apron2NoAggregation", "underCapRoom", "bandAfterTrade", "twoWaysInMatching", "withholdMaxShare", "offseasonSignedTradeableFrom", "apron2FrozenPickYearsOut"] as const) refs.push([`cap.${k}`, c[k].source]);
+    const b = c.bands;
+    const lines = [b.floor, b.softCap, b.luxuryTax, b.apron1, b.apron2];
+    if (lines.some((v, i) => i > 0 && v <= lines[i - 1]!)) {
+      issues.push({ severity: "error", code: "cap-bands", message: "Cap bands must rise: floor < soft cap < luxury tax < apron #1 < apron #2." });
+    }
+    const starts = c.tax.tiers.map((t) => t.above);
+    if (starts.some((v, i) => i > 0 && v <= starts[i - 1]!)) {
+      issues.push({ severity: "error", code: "cap-tax-tiers", message: "Tax tiers must be listed lowest first, each starting above the last." });
+    }
+    if (starts[0] !== b.softCap) {
+      issues.push({ severity: "warning", code: "cap-tax-start", message: `The first tax tier starts at ${starts[0]}, not at the soft cap (${b.softCap}).` });
+    }
+  }
   for (const [id, ref] of refs) {
     if (!sourceIds.has(ref.source)) {
       issues.push({
