@@ -1,0 +1,119 @@
+/**
+ * Kyle's own moves from the site (BUILD-QUEUE item 8) on PGlite: an illegal lineup is refused before anything is
+ * recorded; a legal one is sent on his tap (submitted by kyle:site), replaces the plan's lineups waiting on him and
+ * holds for the week; a move whose type is off the ladder waits by hand; a valuable player's drop waits for one more
+ * Approve; a protected player is refused.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { type LeagueSettings, actions, heldLineup, history, leagues, recordIntent, transition } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { requireRuleset } from "@fa/rules";
+import { eq } from "drizzle-orm";
+import { ownMoveStatus, ownPickup, ownTradeProposal, setOwnLineup } from "../lib/own-moves";
+
+const root = new URL("../../../", import.meta.url).pathname;
+const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
+const names: Record<string, string> = { qa: "Caleb Williams", qb: "Justin Herbert", r1: "RB One", w1: "WR One", t1: "TE One", fa: "Free Agent" };
+const nameOf = (id: string) => names[id] ?? id;
+const roster = [
+  { id: "qa", positions: ["QB"] }, { id: "qb", positions: ["QB"] }, { id: "r1", positions: ["RB"] }, { id: "w1", positions: ["WR"] }, { id: "t1", positions: ["TE"], locked: true },
+];
+const previous = [{ slot: "QB", playerId: "qa" }, { slot: "BN", playerId: "qb" }, { slot: "RB", playerId: "r1" }, { slot: "WR", playerId: "w1" }, { slot: "TE", playerId: "t1" }];
+const swapQbs = previous.map((a) => (a.playerId === "qa" ? { ...a, slot: "BN" } : a.playerId === "qb" ? { ...a, slot: "QB" } : a));
+
+async function setup(automation: LeagueSettings["automation"]) {
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values({ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo", settings: { automation } });
+  return h;
+}
+const lineupInput = (lineup: typeof previous) => ({ leagueId: "hypeseason", periodKey: "2026-w08", ruleset, roster, previous, lineup, nameOf });
+
+describe("ownMoveStatus", () => {
+  it("sends on the tap where the ladder lets an executor run the type, by hand where it does not, Approve for a valuable drop", () => {
+    expect(ownMoveStatus("recommend")).toBe("submitted");
+    expect(ownMoveStatus("auto")).toBe("submitted");
+    expect(ownMoveStatus("observe")).toBe("alerted");
+    expect(ownMoveStatus(undefined)).toBe("alerted");
+    expect(ownMoveStatus("recommend", { valuableDrop: "a starter" })).toBe("awaiting_approval");
+    expect(ownMoveStatus("observe", { valuableDrop: "a starter" })).toBe("alerted");
+  });
+});
+
+describe("Kyle's lineup", () => {
+  it("refuses an illegal lineup before anything is recorded, naming the players", async () => {
+    const { db, close } = await setup({ set_lineup: "recommend" });
+    const twoQbs = previous.map((a) => (a.playerId === "qb" ? { ...a, slot: "QB" } : a));
+    const r = await setOwnLineup(db, lineupInput(twoQbs));
+    expect(r.ok).toBe(false);
+    expect(r.text).toMatch(/^Not saved: Slot QB has 2 players; it holds 1/);
+    const ineligible = previous.map((a) => (a.playerId === "r1" ? { ...a, slot: "QB" } : a.playerId === "qa" ? { ...a, slot: "BN" } : a));
+    expect((await setOwnLineup(db, lineupInput(ineligible))).text).toContain("RB One (RB) cannot play QB");
+    const lockedMoved = previous.map((a) => (a.playerId === "t1" ? { ...a, slot: "BN" } : a));
+    expect((await setOwnLineup(db, lineupInput(lockedMoved))).text).toContain("TE One is locked in TE");
+    expect(await db.select().from(actions)).toHaveLength(0);
+    await close();
+  });
+
+  it("a legal lineup is sent on his tap, replaces the plan's lineup waiting on him, and holds for the week", async () => {
+    const { db, close } = await setup({ set_lineup: "recommend" });
+    const plan = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 8 }, type: "set_lineup", payload: { lineup: previous }, actor: "planner" });
+    await transition(db, { actionId: plan.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    const r = await setOwnLineup(db, lineupInput(swapQbs));
+    expect(r).toMatchObject({ ok: true, status: "submitted" });
+    expect(r.text).toMatch(/^Your lineup: Caleb Williams QB→BN, Justin Herbert BN→QB\. Sent to the executor/);
+    expect((await history(db, r.actionId!)).map((e) => [e.toStatus, e.actor])).toEqual([["proposed", "kyle:site"], ["submitted", "kyle:site"]]);
+    expect((await db.select().from(actions).where(eq(actions.id, plan.action.id)))[0]!.status).toBe("cancelled");
+    expect(await heldLineup(db, "hypeseason", "2026-w08")).toMatchObject({ actionId: r.actionId });
+    expect((await setOwnLineup(db, lineupInput(previous))).text).toMatch(/^Nothing to save/);
+    await close();
+  });
+
+  it("with lineups off the ladder it waits on his to-do, by hand", async () => {
+    const { db, close } = await setup({ set_lineup: "observe" });
+    expect((await setOwnLineup(db, lineupInput(swapQbs))).status).toBe("alerted");
+    await close();
+  });
+});
+
+describe("Kyle's pickups", () => {
+  const base = { leagueId: "hypeseason", periodKey: "2026-w08", myRosterIds: new Set(["qa", "qb", "r1", "w1", "t1"]), rosteredIds: new Set(["qa", "qb", "r1", "w1", "t1", "x9"]), protectedIds: ["qa"], valuable: new Map([["r1", "RB One: this week's starter"]]) };
+  const fa = { id: "fa", name: "Free Agent", position: "WR" };
+  it("before the first save (pickups observe) a pickup waits by hand; once on Approve it is sent, a valuable drop waits for one more Approve", async () => {
+    const off = await setup({ add: "observe", add_drop: "observe", drop: "observe" });
+    expect((await ownPickup(off.db, { ...base, add: fa, drop: { id: "w1", name: "WR One" } })).status).toBe("alerted");
+    await off.close();
+    const on = await setup({ add: "recommend", add_drop: "recommend", drop: "recommend" });
+    const r = await ownPickup(on.db, { ...base, add: fa, drop: { id: "w1", name: "WR One" } });
+    expect(r).toMatchObject({ ok: true, status: "submitted" });
+    expect((await on.db.select().from(actions).where(eq(actions.id, r.actionId!)))[0]).toMatchObject({ type: "add_drop", payload: { add: "fa", drop: "w1", position: "WR" } });
+    const v = await ownPickup(on.db, { ...base, add: fa, drop: { id: "r1", name: "RB One" } });
+    expect(v.status).toBe("awaiting_approval");
+    expect(v.text).toContain("one more Approve");
+    await on.close();
+  });
+
+  it("refuses a protected drop, a rostered add and a drop that is not his", async () => {
+    const { db, close } = await setup({ add_drop: "recommend", drop: "recommend", add: "recommend" });
+    expect((await ownPickup(db, { ...base, drop: { id: "qa", name: "Caleb Williams" } })).text).toBe("Not queued: Caleb Williams is protected.");
+    expect((await ownPickup(db, { ...base, add: { id: "x9", name: "Taken", position: "RB" } })).ok).toBe(false);
+    expect((await ownPickup(db, { ...base, drop: { id: "zz", name: "Nobody" } })).ok).toBe(false);
+    expect(await db.select().from(actions)).toHaveLength(0);
+    await close();
+  });
+});
+
+describe("Kyle's trade proposals", () => {
+  const input = { leagueId: "hypeseason", periodKey: "2026-w08", team: 8, teamName: "Team 8", give: ["w1"], get: ["x9"], nameOf, protectedIds: ["qa"] };
+  it("off the ladder by hand; on it, sent on his tap (the executor counts kyle:site as his own approval)", async () => {
+    const off = await setup({ set_lineup: "recommend" });
+    expect((await ownTradeProposal(off.db, input)).status).toBe("alerted");
+    await off.close();
+    const on = await setup({ trade_propose: "recommend" } as LeagueSettings["automation"]);
+    const r = await ownTradeProposal(on.db, input);
+    expect(r.status).toBe("submitted");
+    expect((await history(on.db, r.actionId!)).at(-1)).toMatchObject({ toStatus: "submitted", actor: "kyle:site" });
+    expect((await ownTradeProposal(on.db, { ...input, give: ["qa"] })).ok).toBe(false);
+    await on.close();
+  });
+});
