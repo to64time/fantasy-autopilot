@@ -29,9 +29,9 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     👍 with a route picker → by-hand `contract` row with the draft; the drafts under "Drafted posts".
   - Tests: fantrax +2, planner +6, worker +5 (+1 assertion in the sweep test), web +1; `pnpm check` 906 passed,
     `next build` passes.
-- **Live (Oct 28, 11:36 AM PT):** PR #52 merged (CI green), then **Deploy jobs** run 23 (no migration). The first
-  lists come with tonight's sweep (after the 10:40 PM PT salary read, up to an hour later on the free plan); the first
-  push at Thursday's 9 AM plan run if a free agent would start.
+- **Live (Oct 28, 11:36 AM PT):** PR #52 merged (CI green), then **Deploy jobs** run 23, Trigger.dev version
+  20261028.5 (no migration). The first lists come with tonight's sweep (after the 10:40 PM PT salary read, up to an hour
+  later on the free plan); the first push at Thursday's 9 AM plan run if a free agent would start.
 - **Next:** after the first night, check the archived `fantrax-players` page against `parsePlayerPool` (and the sweep's
   `freeAgentsNote` in the `hawks-league` snapshot: "free agents: N valued (fantrax)" means the guessed call worked);
   before Thu Oct 29 a chat with Kyle's computer attached (PC loop, ATMFL scans off, `FODS_COOKIE`); Fri Oct 30 the
