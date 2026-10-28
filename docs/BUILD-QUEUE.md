@@ -209,6 +209,12 @@ offers, commissioner announcements), read-only or also drafting replies for Kyle
 in a chat, or a bot the commissioner would have to allow; Kyle is not an admin). Every message there stays Kyle's
 own to send.
 
+**Later, by Kyle's word (Oct 27 2026: "once we build it all out"):** an **iOS home-screen app** (the site as an
+installable web app: manifest, icons, Safari "Add to Home Screen", full screen, web push on iOS 16.4+; $0, no App
+Store; a native or Capacitor app would need Apple's $99/year Developer Program, Kyle's OK first) and **more leagues
+(e.g. a golf league)**: the registry and per-league pages already exist; a new league is a connector + ruleset + a
+scoring model for its platform and format (ask which platform and format first).
+
 **Also on the list, not picked yet:** custom scans (DASHBOARD step 6), the Hawks opponent fallback (if Fantrax ignores
 `teamId`), Hawks free-agent suggestions, NBA model round 5 (the second night back), the offseason
 planner (2027), new leagues.

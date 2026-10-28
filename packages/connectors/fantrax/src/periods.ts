@@ -82,3 +82,55 @@ export function matchupPeriodFor(periods: MatchupPeriod[], date: string): Matchu
 export async function fetchMatchupPeriods(client: FantraxClient, seasonStartYear: number): Promise<MatchupPeriod[]> {
   return parseMatchupPeriods(await client.call("getStandings"), seasonStartYear);
 }
+
+/** One team's line in the standings (`tableList[0]` of getStandings, the combined H2H table). */
+export interface StandingsRow {
+  teamId: string;
+  name: string;
+  /** Fantrax's rank in the combined table. */
+  rank: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  pointsFor: number;
+  pointsAgainst: number;
+  /** Fantrax's own simulated chance of making the playoffs, 0-1, when it shows one. */
+  playoffOdds?: number;
+}
+
+/**
+ * The standings from a getStandings response (verified on Kyle's capture of Oct 21 2026): the first table's columns are
+ * read by their keys (win, loss, tie, pointsFor, pointsAgainst, playoffOdds), the rank and team from the fixed cells.
+ */
+export function parseStandings(data: unknown): StandingsRow[] {
+  const table = (data as { tableList?: Array<{ header?: { cells?: Array<{ key?: string }> }; rows?: Array<{ cells?: Array<{ content?: string }>; fixedCells?: Array<{ content?: string; teamId?: string }> }> }> } | undefined)?.tableList?.[0];
+  if (!table?.rows?.length) throw new PeriodParseError("no standings table in getStandings");
+  const keys = (table.header?.cells ?? []).map((c) => c.key ?? "");
+  const num = (s: string | undefined) => {
+    const n = Number(String(s ?? "").replace(/[,%]/g, ""));
+    return Number.isFinite(n) ? n : 0;
+  };
+  return table.rows.map((r) => {
+    const team = r.fixedCells?.find((c) => c.teamId);
+    if (!team?.teamId) throw new PeriodParseError("a standings row without a team id");
+    const cell = (key: string) => r.cells?.[keys.indexOf(key)]?.content;
+    const odds = cell("playoffOdds");
+    return {
+      teamId: team.teamId,
+      name: team.content ?? team.teamId,
+      rank: num(r.fixedCells?.[0]?.content),
+      wins: num(cell("win")),
+      losses: num(cell("loss")),
+      ties: num(cell("tie")),
+      pointsFor: num(cell("pointsFor")),
+      pointsAgainst: num(cell("pointsAgainst")),
+      ...(odds && /%/.test(odds) ? { playoffOdds: num(odds) / 100 } : {}),
+    };
+  });
+}
+
+/** The standings and the matchup periods from one getStandings read. */
+export async function fetchStandings(client: FantraxClient, seasonStartYear: number): Promise<{ standings: StandingsRow[]; periods: MatchupPeriod[] }> {
+  const data = await client.call("getStandings");
+  return { standings: parseStandings(data), periods: parseMatchupPeriods(data, seasonStartYear) };
+}
