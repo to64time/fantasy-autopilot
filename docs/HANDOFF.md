@@ -4,7 +4,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 3n — Wed Oct 28, 2026 (9:15 AM PT on) — Hawks free agents (in progress)
+## Session 3n — Wed Oct 28, 2026 (9:15 AM PT on) — Hawks free agents (built, not merged)
 - Kyle: "build A, the free agents". Asked first (multiple choice); recorded in `leagues/hawks/front-office.json`:
   - **G-League claims are open anytime** during the season (Kyle; the CBA's Pg. 4 says G-League free agency "opens at
     some point in August": his reading of the league's practice is the source).
@@ -13,6 +13,24 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - **Push when one would start**: at the 9 AM plan run, once per player, when a free agent would make the best six.
   - **Thumbs-up drafts the post + to-do**: Operations drafts the agent offer or the G-League bid for WordPress; "post
     it" goes on the to-do (Done / Skip). Kyle makes every signing himself.
+- **Built** (`docs/FREE-AGENTS.md` has every rule):
+  - `@fa/connector-fantrax` `players.ts`: `fetchFreeAgents` (`getPlayerStats` `ALL_AVAILABLE`, up to 3 pages of 100;
+    added to the allow list as a read) / `parsePlayerPool` (rows carrying a `scorer`, wherever they sit) /
+    `trimPlayerPool`. **Unverified**: never captured; the sweep archives the first page weekly (`fantrax-players`).
+  - `@fa/ingest` NBA rosters read ESPN's `experience_years` (the two-way games count's completeness).
+  - `@fa/planner` `nba/free-agents.ts` (subpath `nba-free-agents`): `freeAgentLists` (Help now, Stash for 2029-30,
+    routes with open / check / closed, the fee per $1M), `draftSigningPost`.
+  - Worker `lib/hawks-free-agents.ts`: `buildFreeAgents` inside the nightly sweep (one more call or three in the same
+    Browserless session; the pool minus every rostered player, valued like the Hawks' own; ESPN's rosters stand in only
+    when all 30 rosters were read) → `hawks-free-agents`; `freeAgentPush` at each Hawks plan run (once per player,
+    `hawks-fa-pushed`). `contractReminders` now expires only its own deadline rows (a drafted signing is a `contract`
+    row too).
+  - Site: the League tab's "Free agents" (`components/FreeAgents.tsx`, `lib/free-agents.ts`): both lists, every route,
+    👍 with a route picker → by-hand `contract` row with the draft; the drafts under "Drafted posts".
+  - Tests: fantrax +2, planner +6, worker +5 (+1 assertion in the sweep test), web +1.
+- **To go live:** merge, then **Deploy jobs** (no migration). The first lists come with tonight's sweep (after the
+  10:40 PM PT salary read, up to an hour later on the free plan); the first push at Thursday's 9 AM plan run if a free
+  agent would start. After the first night, check the archived `fantrax-players` page against `parsePlayerPool`.
 
 ## Session 3m — Wed Oct 28, 2026 (8 AM PT on) — the contracts board (Agent 6, Contracts & Development; live: PR #50, Deploy jobs 22)
 - Kyle: "build A, the contracts board". Asked first (multiple choice), all four answered with the recommended option:
