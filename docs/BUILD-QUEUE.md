@@ -19,7 +19,7 @@ green; HANDOFF updated and committed at each milestone.
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
 **Status (Oct 28, Session 3m):** **the contracts board** built (Kyle's pick "A"; compete season 2029-30, the
 league's going rate, expiring vets sold by Jan 15, push + to-do 14 and 3 days before each deadline;
-`docs/CONTRACTS-BOARD.md`); live once merged with Deploy jobs, shown once FODS is read in the cloud.
+`docs/CONTRACTS-BOARD.md`); live (PR #50, Deploy jobs 22), shown once FODS is read in the cloud.
 **Status (Oct 27 night, Session 3l):** Kyle's Hawks front office charter saved (`docs/HAWKS-FRONT-OFFICE.md`); the
 GM's next build, **the league map + Hawks trade ideas + the deadline calendar** (nightly sweep; their side by timeline;
 up to 2-for-2; a thumbs-up drafts the WordPress post), is live (the League tab; PR #48, Deploy jobs 21).
