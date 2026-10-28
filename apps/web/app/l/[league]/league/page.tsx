@@ -3,6 +3,8 @@ import { type LeagueSettings, leagues } from "@fa/db";
 import type { LeagueIdea } from "@fa/planner/nba-league";
 import { whenText } from "@fa/planner/nba-calendar";
 import { Flash } from "@/components/Flash";
+import { FreeAgents } from "@/components/FreeAgents";
+import { type HawksFreeAgentsSnapshot, likedFreeAgents, signingDrafts } from "@/lib/free-agents";
 import { latestSnapshot, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
 import { signed, when } from "@/lib/format";
@@ -44,9 +46,11 @@ export default async function League({ params, searchParams }: { params: Promise
   const ideas = openLeagueIdeas(s.ideas, rows, settings.declinedTrades, f, (id) => names.get(id));
   const hidden = openLeagueIdeas(s.ideas, rows, settings.declinedTrades, {}, (id) => names.get(id)).length;
   const deadlines = deadlinesFrom(s.calendar, pacificDay(new Date()));
-  const drafts = rows.filter((r) => r.status === "alerted" && (r.explanation as { draft?: string } | null)?.draft);
+  const drafts = [...rows.filter((r) => r.status === "alerted" && (r.explanation as { draft?: string } | null)?.draft), ...(await signingDrafts(db(), l.id))];
   const base = `/l/${l.id}/league`;
   const myTeam = s.map.find((t) => t.teamId === s.myTeamId);
+  const fa = await latestSnapshot<HawksFreeAgentsSnapshot>(l.id, "hawks-free-agents");
+  const liked = fa ? await likedFreeAgents(db(), l.id) : new Set<string>();
   const sell = new Set(s.sell ?? []);
   const mine = [...(s.values[s.myTeamId]?.players ?? [])].sort((a, b) => Number(sell.has(b.id)) - Number(sell.has(a.id)) || a.name.localeCompare(b.name));
   return (
@@ -127,6 +131,8 @@ export default async function League({ params, searchParams }: { params: Promise
           <li>Salaries: {s.salaries.mine && s.salaries.rosters ? `${s.salaries.mine}; ${s.salaries.rosters}. An illegal trade is never listed.` : "not checked yet: FODS has not been read (FODS_COOKIE on Trigger.dev, docs/SETUP.md §10). Check any idea on the Trades page before you post it."}</li>
         </ul>
       </section>
+
+      {fa ? <FreeAgents snap={fa.payload} at={fa.fetchedAt} league={l.id} liked={liked} /> : <p className="empty" id="free-agents">No free-agent lists yet: they come with the nightly league map{s.freeAgentsNote ? ` (last night: ${s.freeAgentsNote})` : ""}.</p>}
 
       {drafts.length ? (
         <section className="card stack-sm" aria-labelledby="drafts">

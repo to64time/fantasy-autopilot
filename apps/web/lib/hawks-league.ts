@@ -33,6 +33,8 @@ export interface HawksLeagueSnapshot {
   /** The contracts board's sell list the ideas led with (Fantrax ids). */
   sell?: string[];
   contractsNote?: string;
+  /** How the free-agent lists went last night. */
+  freeAgentsNote?: string;
 }
 
 export const IDEA_TIMELINES = ["contender", "middle", "rebuilder"] as const;

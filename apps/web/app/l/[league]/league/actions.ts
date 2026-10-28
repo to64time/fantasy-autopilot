@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { latestSnapshot, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
 import { withFlash } from "@/lib/flash";
+import type { FaRoute } from "@fa/planner/nba-free-agents";
+import { type HawksFreeAgentsSnapshot, likeFreeAgent } from "@/lib/free-agents";
 import { type HawksLeagueSnapshot, dislikeLeagueIdea, leagueFilterQuery, likeLeagueIdea, parseLeagueFilters, sameLeagueTrade } from "@/lib/hawks-league";
 
 const field = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -41,5 +43,17 @@ export async function dislikeLeagueTradeIdea(formData: FormData): Promise<void> 
   const found = await findIdea(l.id, formData);
   if (!found) back(l.id, formData, "bad", "That idea is no longer in tonight's list.");
   const r = await dislikeLeagueIdea(db(), { leagueId: l.id, idea: found.idea });
+  back(l.id, formData, r.ok ? "good" : "bad", r.text);
+}
+
+/** 👍 on a free agent: Operations drafts the post for the route picked; "post it" goes on the to-do (by hand). */
+export async function likeFreeAgentAction(formData: FormData): Promise<void> {
+  const l = await leagueOr404(field(formData, "league"));
+  const snap = await latestSnapshot<HawksFreeAgentsSnapshot>(l.id, "hawks-free-agents");
+  // Found again in the latest lists, never taken from the form.
+  const pick = snap && snap.payload.date === field(formData, "date") ? [...snap.payload.lists.helpNow, ...snap.payload.lists.stash].find((p) => p.id === field(formData, "player")) : undefined;
+  const route = field(formData, "route") as FaRoute;
+  if (!snap || !pick || !(["two-way", "g-league", "standard"] as const).includes(route as never)) back(l.id, formData, "bad", "That free agent is no longer in tonight's lists; nothing was drafted.");
+  const r = await likeFreeAgent(db(), { leagueId: l.id, pick, route, myName: snap.payload.myName, season: nbaSeasonOf(snap.payload.date), date: snap.payload.date });
   back(l.id, formData, r.ok ? "good" : "bad", r.text);
 }

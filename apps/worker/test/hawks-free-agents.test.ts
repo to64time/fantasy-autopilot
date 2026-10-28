@@ -6,11 +6,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type PoolPlayer, parseRosterInfo } from "@fa/connector-fantrax";
-import { leagues, snapshots } from "@fa/db";
+import { actions, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet, saveSnapshot } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import { type HawksSources, hawksConfig, hawksTeamValues } from "../src/lib/hawks";
+import { contractReminders } from "../src/lib/hawks-contracts";
 import { type FreeAgentPush, type FreeAgentsSnapshot, buildFreeAgents, espnPool, freeAgentPush, nbaGames, poolRoster } from "../src/lib/hawks-free-agents";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -106,6 +107,20 @@ describe("the push: a free agent who would start, once per player", () => {
     // The next night's list: the same player again stays quiet; a new one is pushed.
     await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "hawks-free-agents", periodKey: "2026-10-29", fetchedAt: new Date("2026-10-29T06:30:00Z"), payload: snap([["Hot Guard", true], ["New Wing", true]]) });
     expect((await freeAgentPush(db, { now: new Date("2026-10-29T16:00:00Z"), notify })).pushed).toEqual(["New Wing"]);
+    await close();
+  });
+});
+
+describe("a drafted signing and the contract reminders", () => {
+  it("is a contract row the reminders never expire (they expire only their own deadline rows)", async () => {
+    const { db, close } = await setup();
+    const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-28" }, type: "contract", payload: { freeAgent: "0abcd", route: "g-league" }, actor: "kyle:site" });
+    await transition(db, { actionId: rec.action.id, from: "proposed", to: "alerted", actor: "kyle:site" });
+    await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: "hawks-contracts", periodKey: "2026-10-28", fetchedAt: now, payload: { currentSeason: 2027, deadlines: [], frontOffice: { competeSeason: 2030, goingRate: "league", expiringDefault: "sell", reminders: { daysBefore: [14, 3], push: true, todo: true } } } });
+    const r = await contractReminders(db, { now: new Date("2026-11-20T17:00:00Z"), notify: async () => {} });
+    expect(r.expired).toBe(0);
+    const [row] = await db.select().from(actions).where(eq(actions.id, rec.action.id));
+    expect(row!.status).toBe("alerted");
     await close();
   });
 });
