@@ -66,7 +66,7 @@ describe("the nightly league map", () => {
     const r = await sweepHawksLeague(db, { now, season: 2027, openFantrax: f.open, sources });
     expect(f.opened()).toBe(1);
     expect(f.closes()).toBe(1);
-    expect(f.calls()).toBe(31); // my roster, the standings, 29 other teams
+    expect(f.calls()).toBe(32); // my roster, the standings, 29 other teams, the free-agent pool
     const s = r.snapshot;
     expect(s.myTeamId).toBe(MINE);
     expect(s.failures).toEqual([expect.objectContaining({ teamId: LIAR, name: "Boston Celtics" })]);
@@ -78,6 +78,8 @@ describe("the nightly league map", () => {
     expect(s.map.filter((t) => t.timeline === "contender")).toHaveLength(10);
     expect(s.ideas).toEqual([]);
     expect(s.salaries).toEqual({});
+    // No recorded free-agent pool and one roster not read: no list, and the reason (ESPN cannot stand in).
+    expect(s.freeAgentsNote).toMatch(/^no free-agent list: Fantrax's was not read .* and 1 rosters were not read/);
     expect(s.calendar.dates.map((d) => d.id)).toContain("trade-deadline");
     expect(r.text).toMatch(/29 rosters read \(1 failed: Boston Celtics\); 0 trade ideas; salaries unchecked/);
     const [row] = await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-league"));

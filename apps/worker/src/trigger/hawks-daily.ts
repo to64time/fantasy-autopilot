@@ -27,7 +27,8 @@ import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
 import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
-import { contractReminders } from "../lib/hawks-contracts";
+import { contractReminders, frontOfficeConfig } from "../lib/hawks-contracts";
+import { freeAgentPush } from "../lib/hawks-free-agents";
 import { armReadToken } from "../lib/hawks-reads";
 
 export const HAWKS_LEAGUE_ID = "hawks";
@@ -46,6 +47,15 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       if (r.created || r.pushes || r.expired || r.cancelled) logger.info("contract reminders", r);
     } catch (e) {
       logger.warn("contract reminders failed", { error: (e as Error).message });
+    }
+    // A free agent who would start (Kyle, Oct 28 2026): one push per player, from last night's lists.
+    try {
+      if (frontOfficeConfig().freeAgents?.push === "would-start") {
+        const r = await freeAgentPush(db, { now: new Date(), notify: (p) => notifyHawks({ title: p.title, body: p.body, mode: "info", url: `${env.approvalBaseUrl()}${p.path}`, expiresAt: new Date(Date.now() + 86_400_000) }) });
+        if (r.pushed.length) logger.info("free agents pushed", { ids: r.pushed });
+      }
+    } catch (e) {
+      logger.warn("free-agent push failed", { error: (e as Error).message });
     }
     if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) return { skipped: "paused" };
     const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);

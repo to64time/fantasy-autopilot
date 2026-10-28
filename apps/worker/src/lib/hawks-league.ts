@@ -7,18 +7,20 @@
  * timeline, the CBA's salary check from the latest FODS read when there is one). One `hawks-league` snapshot per run:
  * the map, the ideas, every team's values (the Trades page grades from them when a team was not read on its own) and
  * the deadline calendar. The contracts board is rebuilt from tonight's values first (`hawks-contracts`, after a FODS read)
- * and its sell list leads the ideas. Reads only; nothing is sent.
+ * and its sell list leads the ideas; the free-agent pool is read in the same session and its two lists saved
+ * (`hawks-free-agents`, lib/hawks-free-agents.ts). Reads only; nothing is sent.
  */
 import { readFileSync } from "node:fs";
 import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
-import { type FantraxRoster, type StandingsRow, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo } from "@fa/connector-fantrax";
+import { type FantraxRoster, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type DynastyAsset, type HawksCalendar, type LeagueIdea, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, parseHawksCalendar } from "@fa/planner";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues } from "./hawks";
-import { refreshContractBoard } from "./hawks-contracts";
+import { frontOfficeConfig, refreshContractBoard } from "./hawks-contracts";
+import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const HAWKS_LEAGUE_TASK = "hawks-league";
@@ -45,6 +47,8 @@ export interface HawksLeagueSnapshot {
   /** The contracts board's sell list the ideas led with (its Fantrax ids), or why there was none. */
   sell?: string[];
   contractsNote?: string;
+  /** How the free-agent lists went (`hawks-free-agents` snapshot). */
+  freeAgentsNote?: string;
 }
 
 /** "Los Angeles Clippers" and "LA Clippers" are one franchise (as on the site). */
@@ -93,6 +97,9 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   let standings: StandingsRow[] | undefined;
   let standingsError: string | undefined;
   let myTeamId: string;
+  let pool: PoolPlayer[] | undefined;
+  let poolFirst: unknown;
+  let poolError: string | undefined;
   const fx = deps.openFantrax();
   try {
     const mine = (await fetchRosterInfo(fx.client)).roster;
@@ -110,8 +117,19 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
         failures.push({ teamId: t.id, name: t.name, error: (e as Error).message });
       }
     }
+    // The free-agent pool (Kyle, Oct 28 2026), unverified: its first page is archived weekly until checked.
+    try {
+      const read = await fetchFreeAgents(fx.client, { pages: 3, perPage: 100 });
+      pool = read.players;
+      poolFirst = read.first;
+    } catch (e) {
+      poolError = (e as Error).message;
+    }
   } finally {
     await fx.close();
+  }
+  if (poolFirst !== undefined && !(await rawPoolKeptSince(db, new Date(deps.now.getTime() - 7 * 86_400_000)))) {
+    await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "fantrax-players", periodKey: date, fetchedAt: deps.now, payload: { verified: false, read: pool?.length ?? 0, response: trimPlayerPool(poolFirst) } });
   }
   const sources = await deps.sources();
   sources.ruleset = ruleset;
@@ -160,6 +178,33 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       },
     },
   );
+  // The free-agent lists from the same reads (a failure here never costs the map or the ideas).
+  let freeAgentsNote: string;
+  try {
+    const fo = frontOfficeConfig();
+    const r = await buildFreeAgents(db, {
+      now: deps.now,
+      date,
+      ...(pool ? { pool } : {}),
+      ...(poolError ? { poolError } : {}),
+      values,
+      myTeamId,
+      failures: failures.length,
+      sources,
+      ruleset,
+      fit,
+      crosswalk,
+      aliases,
+      dynastyFit,
+      competeSeason: fo.competeSeason,
+      perList: fo.freeAgents?.perList ?? 10,
+      gLeagueClaimsInSeason: fo.freeAgents?.gLeagueClaimsInSeason ?? false,
+      period: rosters[0]!.period,
+    });
+    freeAgentsNote = r.note;
+  } catch (e) {
+    freeAgentsNote = `free agents failed: ${(e as Error).message}`;
+  }
   const snapshot: HawksLeagueSnapshot = {
     date,
     generatedAt: deps.now.toISOString(),
@@ -179,8 +224,9 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     calendar,
     ...(sell ? { sell } : {}),
     ...(contractsNote ? { contractsNote } : {}),
+    freeAgentsNote,
   };
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "hawks-league", periodKey: date, fetchedAt: deps.now, payload: snapshot });
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}`;
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}`;
   return { text, snapshot };
 }
