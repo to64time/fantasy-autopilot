@@ -1,0 +1,130 @@
+/**
+ * The Slack read in the worker on an in-memory database and recorded answers: the first read backfills and pushes
+ * nothing, a later read saves only the new messages, rebuilds the talk and pushes once per post, a quiet read saves
+ * nothing new; a refused token is one non-blocking exception and one push, closed by the next good read.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { RecordedSlack, SlackAuthError, type SlackMessage } from "@fa/connector-slack";
+import { exceptions, leagues, snapshots } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { saveSnapshot } from "@fa/ingest";
+import type { TalkPush } from "@fa/planner";
+import { and, eq } from "drizzle-orm";
+import { LEAGUE_TALK_KIND, MissingSlackTokenError, SLACK_MESSAGES_KIND, TALK_PUSHED_KIND, type SlackMessagesSnapshot, readSlack, slackReadFailed, talkTeams } from "../src/lib/hawks-slack";
+
+const root = new URL("../../../", import.meta.url).pathname;
+const fx = JSON.parse(readFileSync(`${root}fixtures/hawks/slack/tradeblock-2026-10-28.json`, "utf8"));
+const POR = "por0000000000001";
+const DEN = "den0000000000001";
+const ATL = "ey8ec4urmo1jpsti";
+const config = { owners: {}, nicknames: { Wemby: "Victor Wembanyama" } };
+
+/** A league map with three teams, one idea with Portland for Keegan Murray, Kuzma on the sell list. */
+function leagueMap() {
+  const team = (teamId: string, teamName: string, players: Array<[string, string, string[]]>) => ({ teamId, teamName, date: "2026-10-28", model: "t", ros: [], players: players.map(([id, name, positions]) => ({ id, name, positions, status: "active" })), unmatched: [] });
+  return {
+    date: "2026-10-28",
+    myTeamId: ATL,
+    map: [],
+    ideas: [{ teamId: POR, teamName: "Portland Trail Blazers", timeline: "middle", give: ["poole"], get: ["murray"], giveNames: ["Jordan Poole"], getNames: ["Keegan Murray"], shape: "1-for-1", mePerGame: 0.9, themPerGame: 0.1, meBySeason: [], themBySeason: [], salary: { verdict: "unchecked" } }],
+    values: {
+      [POR]: team(POR, "Portland Trail Blazers", [["ja", "Ja Morant", ["G"]], ["murray", "Keegan Murray", ["F"]], ["turner", "Myles Turner", ["C"]], ["wemby", "Victor Wembanyama", ["C"]]]),
+      [DEN]: team(DEN, "Denver Nuggets", [["bridges", "Mikal Bridges", ["F"]]]),
+      [ATL]: team(ATL, "Atlanta Hawks", [["kuzma", "Kyle Kuzma", ["F"]], ["poole", "Jordan Poole", ["G"]]]),
+    },
+    failures: [],
+    salaries: {},
+    sell: ["kuzma"],
+  };
+}
+
+async function setup(withMap = true) {
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+  if (withMap) await saveSnapshot(h.db, { leagueId: "hawks", source: "fantrax", kind: "hawks-league", periodKey: "2026-10-28", fetchedAt: new Date("2026-10-28T06:39:00Z"), payload: leagueMap() });
+  const pushes: TalkPush[] = [];
+  return { ...h, pushes, notify: async (p: TalkPush) => void pushes.push(p) };
+}
+
+const kinds = async (db: Awaited<ReturnType<typeof openMemoryDb>>["db"], kind: string) => db.select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(and(eq(snapshots.leagueId, "hawks"), eq(snapshots.kind, kind)));
+
+describe("the Slack read", () => {
+  it("backfills on the first read without a push, then reads only what is new and pushes once per post", async () => {
+    const { db, close, pushes, notify } = await setup();
+    // The first read: everything before the Oct 28 post exists.
+    const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
+    const slack = new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users });
+    const now1 = new Date("2026-10-28T13:00:00Z");
+    const r1 = await readSlack(db, { now: now1, client: slack, notify, config, days: 30 });
+    expect(slack.searches).toEqual(["2026-07-30"]); // 90 days back from Oct 28 Pacific
+    expect(r1.backfill).toBe(true);
+    expect(r1.fresh).toBe(8);
+    expect(r1.pushed).toEqual([]);
+    expect(r1.note).toMatch(/^backfill from 2026-07-30: 8 messages read \(1 page\), 8 new; 5 posts in 30 days from 2 teams/);
+    const stored1 = await kinds(db, SLACK_MESSAGES_KIND);
+    expect(stored1).toHaveLength(1);
+    expect(stored1[0]!.payload as SlackMessagesSnapshot).toMatchObject({ since: "2026-07-30", count: 8, newest: "2026-10-27T21:30:00.000Z", backfill: true });
+    expect((stored1[0]!.payload as SlackMessagesSnapshot).users).toHaveLength(6);
+    expect(await kinds(db, LEAGUE_TALK_KIND)).toHaveLength(1);
+    expect(pushes).toEqual([]);
+
+    // The next hour: Portland's post about Keegan Murray (on the ideas) is new; Denver's DM (a forward; Kuzma to sell) was in the backfill.
+    const slack2 = new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users });
+    const now2 = new Date("2026-10-28T14:00:00Z");
+    const r2 = await readSlack(db, { now: now2, client: slack2, notify, config, days: 30 });
+    expect(slack2.searches).toEqual(["2026-10-25"]); // two days before the newest message seen
+    expect(r2.backfill).toBe(false);
+    expect(r2.fresh).toBe(1);
+    expect(r2.pushed).toEqual(["C0TRADEBLOCK01:1793194269.000100"]);
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]).toMatchObject({ title: "League talk: Portland Trail Blazers is shopping Keegan Murray", path: "/l/hawks/league#talk" });
+    expect(pushes[0]!.body).toContain("1 idea with them on the League tab");
+    expect(r2.talk!.teams.find((t) => t.teamId === POR)!.shopping.map((s) => s.name)).toEqual(["Keegan Murray", "Myles Turner", "Victor Wembanyama"]);
+    expect(r2.note).toMatch(/1 new; 6 posts in 30 days from 2 teams in 3 conversations; 3 players named as shopped; 2 DMs; 2 posters not matched to a team; 1 push$/);
+    const stored2 = await kinds(db, SLACK_MESSAGES_KIND);
+    expect(stored2).toHaveLength(2);
+    expect((stored2.find((s) => s.fetchedAt.getTime() === now2.getTime())!.payload as SlackMessagesSnapshot).messages.map((m) => m.id)).toEqual(["C0TRADEBLOCK01:1793194269.000100"]);
+    expect(((await kinds(db, TALK_PUSHED_KIND))[0]!.payload as { ids: string[] }).ids).toEqual(["C0TRADEBLOCK01:1793194269.000100"]);
+
+    // A quiet hour: nothing new, nothing saved, nothing pushed.
+    const r3 = await readSlack(db, { now: new Date("2026-10-28T15:00:00Z"), client: slack2, notify, config, days: 30 });
+    expect(r3.fresh).toBe(0);
+    expect(r3.pushed).toEqual([]);
+    expect(await kinds(db, SLACK_MESSAGES_KIND)).toHaveLength(2);
+    expect(await kinds(db, LEAGUE_TALK_KIND)).toHaveLength(2);
+    expect(pushes).toHaveLength(1);
+    await close();
+  });
+
+  it("stands without a league map, saying so", async () => {
+    const { db, close, notify } = await setup(false);
+    const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users }), notify, config });
+    expect(r.note).toContain("no league map yet, so no team or player matched");
+    expect(r.talk!.teams).toEqual([]);
+    expect(talkTeams(undefined)).toEqual([]);
+    await close();
+  });
+
+  it("a refused token is one non-blocking exception and one push, closed by the next good read", async () => {
+    const { db, close, notify } = await setup();
+    const notes: string[] = [];
+    const deps = { notify: async (title: string, body: string) => void notes.push(`${title}: ${body}`) };
+    const f1 = await slackReadFailed(db, new SlackAuthError("invalid_auth"), deps);
+    expect(f1).toEqual({ kind: "auth", message: "Slack refused the token: invalid_auth", raised: true });
+    const f2 = await slackReadFailed(db, new SlackAuthError("invalid_auth"), deps);
+    expect(f2.raised).toBe(false);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toContain("SLACK_USER_TOKEN");
+    const f3 = await slackReadFailed(db, new MissingSlackTokenError(), deps);
+    expect(f3).toMatchObject({ kind: "auth", raised: true });
+    const f4 = await slackReadFailed(db, new Error("ECONNRESET"), deps);
+    expect(f4).toEqual({ kind: "other", message: "ECONNRESET", raised: false });
+    const open = await db.select().from(exceptions).where(eq(exceptions.status, "open"));
+    expect(open).toHaveLength(2);
+    expect(open.every((e) => e.kind === "slack-login-required" && e.blocks === false)).toBe(true);
+    await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users }), notify, config });
+    expect(await db.select().from(exceptions).where(eq(exceptions.status, "open"))).toHaveLength(0);
+    await close();
+  });
+});

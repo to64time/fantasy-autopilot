@@ -1,0 +1,257 @@
+/**
+ * Slack's Web API with a **user token** (`xoxp-`, Kyle's own, read scopes only; docs/SETUP.md §11). Three methods:
+ * - `search.messages` with `after:<day>`, sorted by time, paged by 100: every message Kyle can see since that day, in
+ *   every channel and chat. It is the one read used for messages, because Slack's May 2025 limits make
+ *   `conversations.history` (1 call a minute, 15 messages) unusable for 20 channels a night, and search covers DMs too
+ *   (Kyle, Oct 28 2026: "all channels and chats with other team owners").
+ * - `conversations.list` (public, private, group chats, DMs) to name each conversation and say what kind it is.
+ * - `users.list` to name each poster (the owners' display names carry their team: "Portland Trailblazers").
+ * An `invalid_auth` / `token_revoked` / `missing_scope` answer is a `SlackAuthError` (the job raises a non-blocking
+ * exception and a push, like a stale FODS cookie); a 429 waits Slack's `Retry-After` once per call, then gives up.
+ */
+
+export type SlackConversationKind = "channel" | "private" | "group-dm" | "dm";
+
+export interface SlackConversation {
+  id: string;
+  /** A channel's name; a DM has none (its `userId` says who). */
+  name?: string;
+  kind: SlackConversationKind;
+  /** For a DM: the other person. */
+  userId?: string;
+  archived?: boolean;
+}
+
+export interface SlackUser {
+  id: string;
+  /** The handle (`name`). */
+  handle: string;
+  /** The display name when set, else the real name, else the handle. */
+  displayName: string;
+  realName?: string;
+  isBot: boolean;
+  deleted: boolean;
+}
+
+export interface SlackMessage {
+  /** `<channel id>:<ts>`: one per message, the key the worker de-duplicates on. */
+  id: string;
+  channelId: string;
+  /** Slack's channel name in the search answer (a DM shows its id). */
+  channelName?: string;
+  userId?: string;
+  /** The poster's handle as search gives it. */
+  userName?: string;
+  /** Slack's ts ("1761658269.123456"). */
+  ts: string;
+  /** The same instant as ISO. */
+  at: string;
+  text: string;
+  permalink?: string;
+  /** The thread's root ts when this is a reply (read off the permalink). */
+  threadTs?: string;
+}
+
+export class SlackAuthError extends Error {
+  constructor(public readonly code: string) {
+    super(`Slack refused the token: ${code}`);
+    this.name = "SlackAuthError";
+  }
+}
+
+export class SlackApiError extends Error {
+  constructor(
+    public readonly method: string,
+    public readonly code: string,
+  ) {
+    super(`Slack ${method}: ${code}`);
+    this.name = "SlackApiError";
+  }
+}
+
+export const AUTH_ERRORS = new Set(["invalid_auth", "not_authed", "token_revoked", "token_expired", "account_inactive", "missing_scope", "no_permission"]);
+
+export interface SlackReader {
+  /** Every message since the start of `afterDay` (YYYY-MM-DD, Slack's `after:` is exclusive of that day), oldest first. */
+  searchSince(afterDay: string): Promise<{ messages: SlackMessage[]; pages: number }>;
+  conversations(): Promise<SlackConversation[]>;
+  users(): Promise<SlackUser[]>;
+}
+
+type Json = Record<string, unknown>;
+const str = (o: Json | undefined, k: string): string | undefined => (typeof o?.[k] === "string" ? (o[k] as string) : undefined);
+
+export const tsToIso = (ts: string): string => new Date(Math.round(Number(ts) * 1000)).toISOString();
+
+/** The thread root from a reply's permalink (`...?thread_ts=1761.123&cid=C...`). */
+export function threadTsOf(permalink: string | undefined): string | undefined {
+  const m = permalink?.match(/[?&]thread_ts=(\d+\.\d+)/);
+  return m?.[1];
+}
+
+/** One search match as a `SlackMessage`; undefined for anything that is not a message with a channel and a ts. */
+export function matchToMessage(m: Json): SlackMessage | undefined {
+  const channel = m.channel as Json | undefined;
+  const channelId = str(channel, "id");
+  const ts = str(m, "ts");
+  if (!channelId || !ts) return undefined;
+  const permalink = str(m, "permalink");
+  const threadTs = threadTsOf(permalink);
+  const userId = str(m, "user");
+  const userName = str(m, "username");
+  const channelName = str(channel, "name");
+  return {
+    id: `${channelId}:${ts}`,
+    channelId,
+    ...(channelName ? { channelName } : {}),
+    ...(userId ? { userId } : {}),
+    ...(userName ? { userName } : {}),
+    ts,
+    at: tsToIso(ts),
+    text: str(m, "text") ?? "",
+    ...(permalink ? { permalink } : {}),
+    ...(threadTs && threadTs !== ts ? { threadTs } : {}),
+  };
+}
+
+export function conversationKind(c: Json): SlackConversationKind {
+  if (c.is_im === true) return "dm";
+  if (c.is_mpim === true) return "group-dm";
+  if (c.is_private === true || (typeof c.id === "string" && c.id.startsWith("G"))) return "private";
+  return "channel";
+}
+
+export interface SlackUserClientOptions {
+  fetchFn?: typeof fetch;
+  /** Wait between pages / on a 429 (tests pass a no-op). */
+  sleep?: (ms: number) => Promise<void>;
+  /** Pages of 100 at most per search (default 30: 3,000 messages). */
+  maxPages?: number;
+}
+
+export class SlackUserClient implements SlackReader {
+  private readonly fetchFn: typeof fetch;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly maxPages: number;
+  /** Every call made, for tests and logs (method and the query parameters, never the token). */
+  readonly calls: Array<{ method: string; params: Record<string, string> }> = [];
+
+  constructor(
+    private readonly token: string,
+    opts: SlackUserClientOptions = {},
+  ) {
+    this.fetchFn = opts.fetchFn ?? fetch;
+    this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+    this.maxPages = opts.maxPages ?? 30;
+  }
+
+  private async call(method: string, params: Record<string, string>, retried = false): Promise<Json> {
+    this.calls.push({ method, params });
+    const url = `https://slack.com/api/${method}?${new URLSearchParams(params).toString()}`;
+    const res = await this.fetchFn(url, { method: "GET", headers: { authorization: `Bearer ${this.token}` } });
+    if (res.status === 429 && !retried) {
+      const wait = Math.min(60, Math.max(1, Number(res.headers.get("retry-after") ?? "5")));
+      await this.sleep(wait * 1000);
+      return this.call(method, params, true);
+    }
+    if (!res.ok) throw new SlackApiError(method, `HTTP ${res.status}`);
+    const data = (await res.json()) as Json;
+    if (data.ok !== true) {
+      const code = str(data, "error") ?? "unknown";
+      if (AUTH_ERRORS.has(code)) throw new SlackAuthError(code);
+      throw new SlackApiError(method, code);
+    }
+    return data;
+  }
+
+  async searchSince(afterDay: string): Promise<{ messages: SlackMessage[]; pages: number }> {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(afterDay)) throw new Error(`searchSince: a day (YYYY-MM-DD) is needed, got ${afterDay}`);
+    const out: SlackMessage[] = [];
+    const seen = new Set<string>();
+    let page = 1;
+    let pages = 1;
+    for (;;) {
+      const data = await this.call("search.messages", { query: `after:${afterDay}`, sort: "timestamp", sort_dir: "asc", count: "100", page: String(page) });
+      const messages = (data.messages ?? {}) as Json;
+      const matches = Array.isArray(messages.matches) ? (messages.matches as Json[]) : [];
+      for (const m of matches) {
+        const msg = matchToMessage(m);
+        if (msg && !seen.has(msg.id)) {
+          seen.add(msg.id);
+          out.push(msg);
+        }
+      }
+      const paging = (messages.paging ?? messages.pagination ?? {}) as Json;
+      const total = typeof paging.pages === "number" ? paging.pages : typeof paging.page_count === "number" ? paging.page_count : 1;
+      pages = Math.min(total, this.maxPages);
+      if (page >= pages || matches.length === 0) break;
+      page++;
+      // Tier 2 (20 a minute): three seconds between pages keeps a 30-page backfill under the limit.
+      await this.sleep(3000);
+    }
+    out.sort((a, b) => Number(a.ts) - Number(b.ts));
+    return { messages: out, pages: page };
+  }
+
+  private async paged(method: string, params: Record<string, string>, key: string): Promise<Json[]> {
+    const items: Json[] = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 20; i++) {
+      const data = await this.call(method, { ...params, limit: "200", ...(cursor ? { cursor } : {}) });
+      const list = Array.isArray(data[key]) ? (data[key] as Json[]) : [];
+      items.push(...list);
+      cursor = str((data.response_metadata ?? {}) as Json, "next_cursor") || undefined;
+      if (!cursor) break;
+    }
+    return items;
+  }
+
+  async conversations(): Promise<SlackConversation[]> {
+    const list = await this.paged("conversations.list", { types: "public_channel,private_channel,mpim,im", exclude_archived: "false" }, "channels");
+    return list
+      .map((c): SlackConversation | undefined => {
+        const id = str(c, "id");
+        if (!id) return undefined;
+        const name = str(c, "name");
+        const user = str(c, "user");
+        return { id, ...(name ? { name } : {}), kind: conversationKind(c), ...(user ? { userId: user } : {}), ...(c.is_archived === true ? { archived: true } : {}) };
+      })
+      .filter((c): c is SlackConversation => !!c);
+  }
+
+  async users(): Promise<SlackUser[]> {
+    const list = await this.paged("users.list", {}, "members");
+    return list
+      .map((u): SlackUser | undefined => {
+        const id = str(u, "id");
+        const handle = str(u, "name");
+        if (!id || !handle) return undefined;
+        const profile = (u.profile ?? {}) as Json;
+        const realName = str(u, "real_name") ?? str(profile, "real_name");
+        const display = str(profile, "display_name") || realName || handle;
+        return { id, handle, displayName: display, ...(realName ? { realName } : {}), isBot: u.is_bot === true || handle === "slackbot", deleted: u.deleted === true };
+      })
+      .filter((u): u is SlackUser => !!u);
+  }
+}
+
+/** A reader from recorded answers (tests, and the worker's dry runs). */
+export class RecordedSlack implements SlackReader {
+  readonly searches: string[] = [];
+  constructor(
+    private readonly data: { messages: SlackMessage[]; conversations?: SlackConversation[]; users?: SlackUser[]; fail?: Error },
+  ) {}
+  async searchSince(afterDay: string) {
+    this.searches.push(afterDay);
+    if (this.data.fail) throw this.data.fail;
+    const from = Date.parse(`${afterDay}T00:00:00Z`) + 86_400_000;
+    const messages = this.data.messages.filter((m) => Date.parse(m.at) >= from).sort((a, b) => Number(a.ts) - Number(b.ts));
+    return { messages, pages: 1 };
+  }
+  async conversations() {
+    return this.data.conversations ?? [];
+  }
+  async users() {
+    return this.data.users ?? [];
+  }
+}

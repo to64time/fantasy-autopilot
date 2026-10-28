@@ -13,7 +13,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   906 passed.
 - **Kyle's to-do (needs his computer):** before Thu Oct 29 3:45 PM PT (Week 8 T-90) a chat with his computer attached:
   confirm the PC loop runs the latest code (**it is running**, lease held since Tue 11:16 PM PT, Session 3o; `git pull` + restart only if behind; the first confirmed save turns HypeSeason lineups to `auto`),
-  retire ATMFL's scans, put `FODS_COOKIE` on Trigger.dev (he pastes it). Without the cookie: no contracts board, ideas
+  retire ATMFL's scans, put `FODS_COOKIE` on Trigger.dev (he pastes it), create the league-workspace Slack app and put `SLACK_USER_TOKEN` on Trigger.dev (Session 3p, SETUP §11; he pastes it). Without the cookie: no contracts board, ideas
   "salaries unchecked", no free-agent cost figures. Fri Oct 30 8 AM PT: the later-week rank dry run.
 - **The next chat checks:** (1) tonight's first free-agent lists (sweep after the 10:40 PM PT salary read, up to an hour
   late): the `hawks-league` snapshot's `freeAgentsNote` says "free agents: N valued (fantrax)" if the guessed
@@ -22,9 +22,54 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   (3) Yahoo's trade pages still to capture before trades go on Approve.
 - **Hawks dates:** Nov 15 offseason signings tradeable; Jan 1 two-ways + final-year extensions (pushes Dec 18 and 29);
   Jan 15 trade deadline (pushes Jan 1 and 12).
-- **Build plan left (Kyle picks):** Slack (ask first: channels, read-only or drafting, how), other teams' picks (after
+- **Built after this block (Session 3p, Oct 28 afternoon):** Slack league talk (`docs/SLACK-INTEL.md`), live once merged + Deploy jobs + the token.
+- **Build plan left (Kyle picks):** other teams' picks (after
   FODS; recommended next, before the Jan 15 deadline), the hot/cold-start dynasty study (late Nov), NFL custom scans,
   NBA model round 5; later the 2027 offseason planner, the iPhone home-screen app, the golf league.
+
+## Session 3p — Wed Oct 28, 2026 (3 PM PT on) — Slack: league talk (Kyle's pick "B")
+- Kyle: "build B, Slack". Asked first (multiple choice); recorded in `leagues/hawks/front-office.json` → `slack`:
+  - **A Slack app with his own user token**, read scopes only, pasted on Trigger.dev as `SLACK_USER_TOKEN` (the chat
+    connector keeps reaching the workspace in sessions). His claude.ai Slack connector already reaches
+    `thedynastyassociation.slack.com` (channels seen: #tradeblock, #agents-public-channel,
+    #finalized-officialdeals-agentspostonly, #callup-senddown, #league-announcements, #general).
+  - **Every channel and his chats with the other team owners.**
+  - **Read and draft**: a thumbs-up has Operations draft the Slack reply; Kyle sends it. Nothing is ever posted.
+  - **"League talk" on the League tab + targeted pushes** (a post naming a target, or a need a sell fills; once per post).
+- **Built** (`docs/SLACK-INTEL.md` has every rule and its reason):
+  - `@fa/connector-slack` (new package): `SlackUserClient` (`search.messages` `after:<day>` paged, `conversations.list`,
+    `users.list`; a 429 waited once; `SlackAuthError`), `RecordedSlack`. Search, not channel history: Slack's May 2025
+    limits make `conversations.history` 1 call a minute of 15 for a new app.
+  - `@fa/planner` `nba/league-talk.ts` (subpath `nba-league-talk`): `parseLeagueTalk` (post kind by channel; the owner's
+    team by a unique franchise match or `leagues/hawks/slack.json` `owners`; players by full name, a listed nickname, or
+    a unique last name that is not an everyday word; shopping / wants / needs / offers / listens-on-everyone by sentence;
+    30-day window per team), `rankIdeasByTalk`, `talkPushes`, `draftSlackReply`, `talkSummary`.
+  - Worker: `lib/hawks-slack.ts` (`readSlack`, `slackReadFailed`), the **`hawks-slack` schedule** (hourly 6 AM-11 PM PT,
+    straight from Trigger.dev: an API with its own token, no Browserless; 7 of 10 schedules), `slack-messages` /
+    `hawks-league-talk` / `hawks-talk-pushed` snapshots, a non-blocking `slack-login-required` exception for a refused
+    or missing token (resolved by the next good read); the nightly sweep ranks its ideas by the latest talk
+    (`talkNote` on `hawks-league`, `talk` on each idea). `env.slackUserToken`.
+  - Site: the League tab's "League talk" (`components/LeagueTalk.tsx`, `lib/league-talk.ts`): teams heard from and
+    what they say, the posts with tags and a link into Slack, the Trade Desk's best open idea per post with Grade and 👍
+    (`likeTalkPost`: one by-hand `trade_propose` row with `slackDraft` + the WordPress `draft` + the post); the map's
+    "Says (Slack)" column; "they are shopping X" / "they want G" on the ideas; a line saying how the ideas were ranked.
+  - `leagues/hawks/slack.json`: `owners` (empty; Kyle's word) and `nicknames` (Wemby, SGA, Giannis, Jokic, Luka, Ant,
+    Chet, Paolo, Zion, Trae, Dame, Bam, Kuz, "Cam Thomas" → Cameron Thomas).
+  - Fixture `fixtures/hawks/slack/tradeblock-2026-10-28.json`: the six real #tradeblock posts (emails removed, ids
+    replaced, two DMs and an orphan post added). Tests: connector +6, planner +8, worker +3, web +3 (20 new).
+  - Docs: `docs/SLACK-INTEL.md`, SETUP §11, the charter (Slack read as data), CLAUDE.md, BUILD-QUEUE.
+- **To go live:** merge (no migration), **Deploy jobs** (new schedule `hawks-slack`), then a computer-attached chat
+  creates the Slack app in the league workspace and pastes `SLACK_USER_TOKEN` on Trigger.dev (SETUP §11; Kyle pastes
+  the value). The first run backfills 90 days without a push; League talk appears on the League tab after it.
+- **Unverified until the first real read:** the search answer's paging block name, whether DMs carry a channel name,
+  whether the workspace lets Kyle install the app himself (else Memphis approves), the owners' display names beyond
+  the six seen (the page lists every unmatched poster for `slack.json`).
+- **Next:** the computer-attached chat now has four items (PC loop code current, ATMFL scans off, `FODS_COOKIE`,
+  `SLACK_USER_TOKEN`); tonight 11:50 PM PT the free-agent sweep check (scheduled into session 3o's chat); Fri Oct 30
+  8 AM PT the later-week rank dry run; then Kyle's pick (other teams' picks after FODS, the hot/cold-start study, NFL
+  custom scans, NBA model round 5).
+
+---
 
 ## Session 3o — Wed Oct 28, 2026 (2:05 PM PT on) — status check (cloud chat, no computer attached)
 Kyle pasted 3n's end-of-chat summary; no build asked for. Checked the live system from the database and the repo:

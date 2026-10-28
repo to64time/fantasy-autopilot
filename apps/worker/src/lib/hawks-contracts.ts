@@ -31,12 +31,14 @@ export interface FrontOffice {
   reminders: { daysBefore: number[]; push: boolean; todo: boolean };
   /** The free-agent suggestions (Kyle, Oct 28 2026; docs/FREE-AGENTS.md). */
   freeAgents?: { perList: number; push: "would-start" | "never"; gLeagueClaimsInSeason: boolean };
+  /** The league's Slack as data (Kyle, Oct 28 2026; docs/SLACK-INTEL.md). */
+  slack?: { connection: "user-token"; channels: "all"; dms: boolean; draft: boolean; push: boolean; days: number };
 }
 
 export function frontOfficeConfig(): FrontOffice {
   const raw = JSON.parse(readFileSync(repoFile("leagues/hawks/front-office.json"), "utf8")) as Partial<FrontOffice>;
   if (typeof raw.competeSeason !== "number" || !raw.expiringDefault || !raw.reminders) throw new Error("leagues/hawks/front-office.json: competeSeason, expiringDefault and reminders are required");
-  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}) };
+  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}), ...(raw.slack ? { slack: raw.slack } : {}) };
 }
 
 /** A team's values as `hawksTeamValues` / the plan carry them (only what the board reads). */

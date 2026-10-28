@@ -4,6 +4,8 @@ import type { LeagueIdea } from "@fa/planner/nba-league";
 import { whenText } from "@fa/planner/nba-calendar";
 import { Flash } from "@/components/Flash";
 import { FreeAgents } from "@/components/FreeAgents";
+import { LeagueTalk } from "@/components/LeagueTalk";
+import { type LeagueTalk as LeagueTalkSnapshot, saysText } from "@/lib/league-talk";
 import { type HawksFreeAgentsSnapshot, likedFreeAgents, signingDrafts } from "@/lib/free-agents";
 import { latestSnapshot, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
@@ -52,6 +54,9 @@ export default async function League({ params, searchParams }: { params: Promise
   const fa = await latestSnapshot<HawksFreeAgentsSnapshot>(l.id, "hawks-free-agents");
   const liked = fa ? await likedFreeAgents(db(), l.id) : new Set<string>();
   const sell = new Set(s.sell ?? []);
+  const talk = await latestSnapshot<LeagueTalkSnapshot>(l.id, "hawks-league-talk");
+  const talkTeams = new Map((talk?.payload.teams ?? []).map((t) => [t.teamId, t]));
+  const likedIdeas = new Set(rows.map((r) => { const p = r.payload as { teamId?: string; give?: string[]; get?: string[] }; return `${p.teamId}|${[...(p.give ?? [])].sort().join(",")}|${[...(p.get ?? [])].sort().join(",")}`; }));
   const mine = [...(s.values[s.myTeamId]?.players ?? [])].sort((a, b) => Number(sell.has(b.id)) - Number(sell.has(a.id)) || a.name.localeCompare(b.name));
   return (
     <>
@@ -114,7 +119,7 @@ export default async function League({ params, searchParams }: { params: Promise
                   <td>{i.teamName}<div className="muted" style={{ fontSize: 13 }}>{TIMELINE_LABEL[i.timeline]}</div></td>
                   <td>{i.shape}</td>
                   <td>{i.giveNames.join(" + ")}{i.sells?.length ? <div><span className="tag bad" title="The contracts board marks him to sell">sells {i.sells.map((id) => names.get(id) ?? id).join(" + ")}</span></div> : null}</td>
-                  <td>{i.getNames.join(" + ")}</td>
+                  <td>{i.getNames.join(" + ")}{i.talk?.shopping.length ? <div><span className="tag good" title="Their Slack post names him as available">they are shopping {i.talk.shopping.join(" + ")}</span></div> : i.talk?.needs.length ? <div><span className="tag" title="Their Slack post asks for this position">they want {i.talk.needs.join(", ")}</span></div> : null}</td>
                   <td className="r">{signed(i.mePerGame, 2)}</td>
                   <td className="r">{signed(i.themPerGame, 2)}</td>
                   <td className={SALARY_TONE[i.salary.verdict]}>{i.salary.verdict === "unchecked" ? "unchecked" : i.salary.verdict}{i.salary.note ? <div className="muted" style={{ fontSize: 13 }}>{i.salary.note}</div> : null}</td>
@@ -128,11 +133,14 @@ export default async function League({ params, searchParams }: { params: Promise
           <li>Each idea gains you at least 0.5 lineup points a game across your five seasons (× 0.9 each), and costs the other team nothing across theirs: contenders judged on a win-now window (× 0.5), the middle × 0.8, rebuilders × 0.9. Up to 2-for-2, the best three per team with different players to get. &quot;Grade&quot; opens it on the Trades page with every season and the contracts.</li>
           <li>{s.sell?.length ? `Ideas selling a player the contracts board marks to sell (${s.sell.map((id) => names.get(id) ?? id).join(", ")}) come first; each team keeps its best one beyond the three (the Cap tab has the board).` : s.contractsNote ? `No sell list tonight: ${s.contractsNote}.` : "The contracts board's sell list leads these ideas once FODS's salaries are read."}</li>
           <li>👍 drafts the WordPress post with the reasoning and puts &quot;post it&quot; on your to-do (Done / Skip); you post it and make the trade on Fantrax yourself. 👎 hides it for good.{s.ideas.length > hidden ? ` ${s.ideas.length - hidden} of tonight's ideas are hidden: liked or declined.` : ""}</li>
+          <li>Slack: {s.talkNote ?? "not read for this map"}. An idea with a team that is shopping a player you would get comes first.</li>
           <li>Salaries: {s.salaries.mine && s.salaries.rosters ? `${s.salaries.mine}; ${s.salaries.rosters}. An illegal trade is never listed.` : "not checked yet: FODS has not been read (FODS_COOKIE on Trigger.dev, docs/SETUP.md §10). Check any idea on the Trades page before you post it."}</li>
         </ul>
       </section>
 
       {fa ? <FreeAgents snap={fa.payload} at={fa.fetchedAt} league={l.id} liked={liked} /> : <p className="empty" id="free-agents">No free-agent lists yet: they come with the nightly league map{s.freeAgentsNote ? ` (last night: ${s.freeAgentsNote})` : ""}.</p>}
+
+      {talk ? <LeagueTalk talk={talk.payload} at={talk.fetchedAt} league={l.id} myTeamId={s.myTeamId} team={f.team} openIdeas={ideas} liked={likedIdeas} /> : <p className="empty" id="talk">League talk: Slack is not read yet. It needs your Slack user token on Trigger.dev (SLACK_USER_TOKEN, docs/SETUP.md §11); then every channel and your DMs with the other owners are read every hour.</p>}
 
       {drafts.length ? (
         <section className="card stack-sm" aria-labelledby="drafts">
@@ -151,7 +159,7 @@ export default async function League({ params, searchParams }: { params: Promise
         {myTeam ? <p className="ink2">The Hawks: {TIMELINE_LABEL[myTeam.timeline]}, {ordinal(myTeam.nowRank)} this season by lineup value, {ordinal(myTeam.laterRank)} over the next four{myTeam.needs.length ? `; thin at ${myTeam.needs.join(", ")}` : ""}.</p> : null}
         <div className="scroll">
           <table>
-            <thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Timeline</th><th scope="col" className="r">Now</th><th scope="col" className="r">Later</th><th scope="col" className="r">Age (top 8)</th><th scope="col">Roster</th><th scope="col">Needs</th><th scope="col">Best asset</th></tr></thead>
+            <thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Timeline</th><th scope="col" className="r">Now</th><th scope="col" className="r">Later</th><th scope="col" className="r">Age (top 8)</th><th scope="col">Roster</th><th scope="col">Needs</th><th scope="col">Says (Slack)</th><th scope="col">Best asset</th></tr></thead>
             <tbody>{[...s.map].sort((a, b) => a.nowRank - b.nowRank).map((t) => (
               <tr key={t.teamId} className={t.teamId === s.myTeamId ? "me" : undefined}>
                 <td>{t.teamId === s.myTeamId ? t.name : <a href={`/l/${l.id}/trades?team=${t.teamId}`}>{t.name}</a>}</td>
@@ -162,6 +170,7 @@ export default async function League({ params, searchParams }: { params: Promise
                 <td className="r">{t.ageTop8 !== undefined ? t.ageTop8.toFixed(1) : "–"}</td>
                 <td className="nw">{t.roster.main} + {t.roster.ir} IR + {t.roster.minors} G</td>
                 <td>{t.needs.join(", ") || "–"}</td>
+                <td style={{ fontSize: 13 }}>{saysText(talkTeams.get(t.teamId)) || "–"}</td>
                 <td>{t.top[0] ? `${t.top[0].name}${t.top[0].age !== undefined ? ` (${t.top[0].age})` : ""}` : "–"}</td>
               </tr>
             ))}</tbody>
@@ -169,7 +178,7 @@ export default async function League({ params, searchParams }: { params: Promise
         </div>
         <ul className="notes">
           <li>Now / Later: the rank of each team&apos;s lineup-weighted value this season (rest of season) and over the next four (× 0.9 each; the aging and draft-slot curves, docs/NBA-DYNASTY.md). Timeline: the top 10 now are contenders, the bottom 10 rebuilders (a rule of thumb, not fitted).</li>
-          <li>Needs: the slots (2 G, 2 F, C) where a team&apos;s best players this season rank in the league&apos;s bottom 8. Payroll, apron and pick ownership come with FODS&apos;s Rosters page; owner tendencies with Slack (not connected).</li>
+          <li>Needs: the slots (2 G, 2 F, C) where a team&apos;s best players this season rank in the league&apos;s bottom 8. Payroll, apron and pick ownership come with FODS&apos;s Rosters page. Says: what the owner posted on the league&apos;s Slack in the last 30 days (League talk below).</li>
           {s.standingsError ? <li className="warn">Standings not read: {s.standingsError}</li> : null}
         </ul>
       </section>

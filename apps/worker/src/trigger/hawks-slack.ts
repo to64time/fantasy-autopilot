@@ -1,0 +1,40 @@
+/**
+ * The league's Slack, every hour 6 AM-11 PM Pacific (Kyle, Oct 28 2026; docs/SLACK-INTEL.md): one `search.messages`
+ * read with his user token (`SLACK_USER_TOKEN`) for everything new, the league talk rebuilt for the League tab, and a
+ * push for a post that names one of his targets or a need his sells fill (lib/hawks-slack.ts). A few seconds a run, no
+ * Browserless (Slack's own API with a token is not a site we act on as Kyle). Reads only: nothing is posted.
+ */
+import { logger, schedules } from "@trigger.dev/sdk";
+import { SlackUserClient } from "@fa/connector-slack";
+import { openPostgres } from "@fa/db";
+import { env } from "../lib/env";
+import { MissingSlackTokenError, readSlack, slackReadFailed } from "../lib/hawks-slack";
+import { notifyHawks } from "./hawks-daily";
+
+export const HAWKS_SLACK_TASK = "hawks-slack";
+
+export const hawksSlack = schedules.task({
+  id: HAWKS_SLACK_TASK,
+  cron: { pattern: "0 6-23 * * *", timezone: "America/Los_Angeles" },
+  retry: { maxAttempts: 1 },
+  run: async () => {
+    const { db, close } = openPostgres(env.databaseUrl());
+    try {
+      const token = env.slackUserToken();
+      if (!token) throw new MissingSlackTokenError();
+      const r = await readSlack(db, {
+        now: new Date(),
+        client: new SlackUserClient(token),
+        notify: (p) => notifyHawks({ title: p.title, body: p.body, mode: "info", url: `${env.approvalBaseUrl()}${p.path}`, expiresAt: new Date(Date.now() + 86_400_000) }),
+      });
+      logger.info("hawks slack", { note: r.note, fresh: r.fresh, pushed: r.pushed, backfill: r.backfill });
+      return { note: r.note };
+    } catch (e) {
+      const f = await slackReadFailed(db, e, { notify: (title, body) => notifyHawks({ title, body, mode: "info" }) });
+      logger.warn("hawks slack skipped", f);
+      return { skipped: f.message };
+    } finally {
+      await close();
+    }
+  },
+});
