@@ -6,7 +6,7 @@
  * or off) a row waits as a by-hand move (`alerted`: Done / Skip, Kyle makes it on Yahoo himself); once a trade type is
  * on Approve the same buttons leave it `awaiting_approval`, and the executor sends a trade only after Kyle's own Approve.
  */
-import { type ActionType, executionPolicy } from "@fa/core";
+import { type ActionType, SITE_ACTOR, executionPolicy } from "@fa/core";
 import type { ImportedPlayer } from "@fa/connector-manual";
 import type { TradeIdea, TradePlayer } from "@fa/decisions";
 import { type Db, type LeagueSettings, type TradeNote, actions, leagues, recordIntent, settingsInForce, snapshots, transition, updatePreferences } from "@fa/db";
@@ -14,7 +14,7 @@ import { matchesNote } from "@fa/planner/trade-notes";
 import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { statusLabel } from "./format";
 
-export const SITE_ACTOR = "kyle:site";
+export { SITE_ACTOR };
 /** The "they gain" filter: ideas that clearly help the other side too (every listed idea already does not hurt them). */
 export const THEY_GAIN_PER_WEEK = 1;
 export const IDEA_POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;

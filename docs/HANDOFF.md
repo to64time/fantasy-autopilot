@@ -4,6 +4,51 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3k, continued — Tuesday Oct 27, 2026 (late night) — PR #43 merged; BUILD-QUEUE item 8 (your own moves)
+PR #43 (item 7) merged after CI passed (main `5f9c450`; site only, Vercel deploys it). Kyle: "build BUILD-QUEUE item 8".
+Asked first (multiple choice):
+- **A lineup Kyle sets on the site holds for its week**: later plan runs (lineups go `auto` after the first save) only
+  swap out a starter ruled out (inactive, out, IR) and say so when they disagree.
+- **No Hawks editor**: the Hawks stay fully automatic (Oct 24).
+- **His own moves send on his tap** (his approval, actor `kyle:site`), except a drop of a player the plan marks
+  valuable (one more Approve) and a protected player (refused).
+- **Before the first confirmed save the pickup picker puts the move on his to-do** (by hand: Done / Skip).
+- **Built:**
+  - `@fa/db` `heldLineup`: Kyle's newest site lineup of the week (first ledger step by `kyle:site`), approved, saved
+    or done by hand. The worker's `buildPlanInput` passes it as `PlanInput.heldLineup`; the planner's
+    `keepHeldLineup` keeps it on today's roster and swaps out only a starter ruled out (P(play) 0, a bye, out, or gone
+    from the roster) for the best unlocked eligible bench player. The plan adds a lineup row only for such a swap
+    ("Keep your lineup; X is out: Y to WR") and notes what its own best would project (`plan.held`).
+  - `plan.freeAgents` (the best 15 per position: offense by rest-of-season value, K / DEF by this week) and
+    `plan.ruleset`.
+  - `apps/web/lib/own-moves.ts`: `setOwnLineup` (`validateLineup` refuses an illegal lineup before anything is
+    recorded, naming the players; sent on his tap; the week's plan lineups waiting on him cancelled), `ownPickup`
+    (valuable drop → one more Approve, protected refused), `ownTradeProposal`; `ownMoveStatus` (off the ladder → by
+    hand). Lineup page: "Set my lineup" and "Add / drop"; Trades grade box: "Propose it". Server actions read the
+    plan, rosters and rules again on the server.
+  - `SITE_ACTOR` moved to `@fa/core`.
+  - Tests: planner +4, db +1, web +8; `pnpm check` 844 passed; `next build` passes.
+- **To go live:** merge (no migration). **Deploy jobs** is needed (the planner and the worker's plan input changed),
+  then the editor and picker appear with the next HypeSeason plan run (Thursday's T-90; older plans carry no rules or
+  free agents, and the page says so).
+- **State when this chat ended (Wed Oct 28, ~12:05 AM PT):** item 8 is pushed on `claude/eloquent-lamport-2hei6f`
+  (`c7aad8c`), **no PR opened yet**. Kyle asked "open the PR and merge it, then run deploy jobs", then stopped the chat
+  to start a new one before the PR was opened. **First thing next chat:** open the PR for this branch, merge it once
+  CI passes, run **Deploy jobs** (not Set up database: no migration).
+- **Still open, in order:**
+  1. **Before Thu Oct 29** (Week 8 T-90): a chat with Kyle's computer attached: `git pull` + restart the PC loop
+     (`run --loop`), retire ATMFL's scheduled scans, and add `FODS_COOKIE` on Trigger.dev (SETUP §10; he pastes it).
+     Without the PC loop no Yahoo move runs and the first save (the gate for lineups → auto) cannot happen. Without
+     `FODS_COOKIE` the nightly `hawks-cap` fails (one non-blocking `fods-login-required` exception + one push; lineups
+     unaffected).
+  2. **Fri Oct 30, 8 AM PT:** later-week rank dry run on Friday's FantasyPros page, then the one-line fixture PR (a
+     reminder into session `…43dq2w` is set).
+  3. After the first real FODS read: check the archived `fods-rosters` page against `parseRostersPage` and fix it.
+  4. Capture Yahoo's trade pages (YAHOO-CONNECTOR.md step 5) before trades go on Approve.
+  5. Every BUILD-QUEUE item (1-8) is built. Next picks are Kyle's: Slack for the Hawks league (ask first: which
+     channels, read-only or drafting, how to connect), custom scans (DASHBOARD step 6), the Hawks opponent fallback,
+     Hawks free-agent suggestions, dynasty value, NBA model round 5, the offseason planner.
+
 ## Session 3k, continued — Tuesday Oct 27, 2026 (night) — BUILD-QUEUE item 7 (the trade center)
 Same chat and branch (`claude/eloquent-lamport-2hei6f`, on main `e2c7e2c` after PR #42). Kyle: "build BUILD-QUEUE item
 7". Asked first (multiple choice; DASHBOARD's open question settled): **show all ideas** (1-10 a week so far), filters

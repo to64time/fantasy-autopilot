@@ -125,6 +125,11 @@ export interface PlanInput {
   standings?: Record<string, { wins: number; losses: number; ties: number; pointsFor?: number }>;
   /** Trade offers pending on Yahoo at the latest import (the Yahoo connector reads them off the team page). */
   tradeOffers?: PendingOffer[];
+  /**
+   * The lineup Kyle set himself on the site this week (`@fa/db` `heldLineup`; Kyle, Oct 27 2026): it holds for the
+   * week, and the plan only swaps out a starter ruled out (`keepHeldLineup`), saying what its own best would add.
+   */
+  heldLineup?: { actionId: string; lineup: readonly SlotAssignment[]; at: Date };
   /** When the rosters (and Yahoo's projections on them) were read, and for which week: the source log's import time. */
   rosterImport?: { fetchedAt: Date; periodKey: string };
   /** This season's nflverse snap counts and ffopportunity expected facts, for the breakout alerts only (optional: alerts never block a plan). */
@@ -178,6 +183,30 @@ export interface ExpectedGain {
   perWeek?: number;
 }
 
+export interface HeldLineupPlan {
+  actionId: string;
+  at: string;
+  /** Starters ruled out (out, inactive, IR, on a bye) swapped for a bench player; `in` absent when nobody could. */
+  swaps: Array<{ slot: string; out: string; outName: string; in?: string; inName?: string; reason: string }>;
+  /** Expected points of the kept lineup's starters and of the plan's own best lineup. */
+  heldExpected: number;
+  bestExpected: number;
+}
+
+export interface FreeAgentRow {
+  id: string;
+  name: string;
+  position: FantasyPosition;
+  team?: string;
+  /** Expected points this week. */
+  week: number;
+  /** Weighted rest-of-season value (offense; 0 for K / DEF, streamed weekly). */
+  ros: number;
+}
+
+/** How many free agents per position the plan keeps for the picker. */
+export const FREE_AGENTS_PER_POSITION = 15;
+
 export interface PlanIntent {
   type: ActionType;
   payload: unknown;
@@ -209,6 +238,12 @@ export interface Plan {
   playoffs?: PlayoffOdds;
   /** Incoming offers graded on the rest-of-season values, when the import carried any. */
   tradeOffers?: GradedIncomingOffer[];
+  /** Kyle's own lineup kept for the week, with the swaps of starters ruled out and what the plan's best would add. */
+  held?: HeldLineupPlan;
+  /** The best free agents for the site's pickup picker: offense by rest-of-season value, K / DEF by this week. */
+  freeAgents?: FreeAgentRow[];
+  /** The ruleset the plan ran under, so the site checks Kyle's own lineup with `validateLineup` (no file reads there). */
+  ruleset?: Ruleset;
   /** My players whose drop always needs Kyle's approval, with the reason (phase 4 guardrail). */
   valuable?: ValuablePlayer[];
   /** Free agents worth stashing for the playoff weeks (also present as pickup intents). */
@@ -530,7 +565,15 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     return { id: p.id, positions: p.positions, status: p.status, locked: f.locked, value: f.expected };
   });
   const opt = optimizeLineup(ruleset, valued, { previous: previousLineup });
-  const lineup = opt.lineup;
+  let lineup = opt.lineup;
+  // Kyle's own lineup for the week holds (Oct 27 2026): kept, with only the starters ruled out swapped.
+  let held: HeldLineupPlan | undefined;
+  if (input.heldLineup) {
+    const kept = keepHeldLineup(ruleset, mine, input.heldLineup.lineup, (id) => forecasts[id] ?? forecastOne(mine.find((p) => p.id === id)!));
+    const startersExpected = (l: readonly SlotAssignment[]) => l.filter((a) => a.slot !== BENCH && a.slot !== INJURED_RESERVE).reduce((t, a) => t + (forecasts[a.playerId]?.expected ?? 0), 0);
+    held = { actionId: input.heldLineup.actionId, at: input.heldLineup.at.toISOString(), swaps: kept.swaps, heldExpected: startersExpected(kept.lineup), bestExpected: startersExpected(opt.lineup) };
+    lineup = kept.lineup;
+  }
   const changes = lineup
     .filter((a) => previousLineup.find((b) => b.playerId === a.playerId)?.slot !== a.slot)
     .map((a) => ({ playerId: a.playerId, name: forecasts[a.playerId]!.name, from: previousLineup.find((b) => b.playerId === a.playerId)!.slot, to: a.slot }));
@@ -560,6 +603,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   // Free agents for streaming: ranked K/DEF not on any roster.
   const rostered = new Set([...input.rosters.values()].flat().map((p) => p.id));
   const streaming: StreamDecision[] = [];
+  const kdefFreeAgents: FreeAgentRow[] = [];
   const hidden = new Set(input.preferences?.hiddenPickupPositions ?? []);
   const protectedIds = new Set(input.preferences?.protectedPlayerIds ?? []);
   if (hidden.size) notes.push(`No pickup suggestions at ${[...hidden].join(", ")} (owner preference).`);
@@ -575,6 +619,9 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
       fas.push(toCandidate(f));
     }
     streaming.push(streamingDecision(pos, cur, fas, input.streamingThreshold ?? 1.5));
+    for (const c of [...fas].sort((a, b) => b.expected - a.expected).slice(0, FREE_AGENTS_PER_POSITION)) {
+      kdefFreeAgents.push({ id: c.id, name: c.name, position: pos, team: forecasts[c.id]?.team, week: c.expected, ros: 0 });
+    }
   }
 
   // Late scratches: starters who are Out/Doubtful (or on a bye) with the game not yet started.
@@ -590,7 +637,13 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   });
 
   const intents: Plan["intents"] = [];
-  if (changes.length) {
+  if (held) {
+    // Kyle's own row saves his lineup; the plan adds a row only to swap out a starter ruled out.
+    const swapped = held.swaps.filter((w) => w.in);
+    if (swapped.length) intents.push({ type: "set_lineup", payload: { lineup: lineup.map((a) => ({ slot: a.slot, playerId: a.playerId })) }, summary: `Keep your lineup; ${swapped.map((w) => `${w.outName} is out: ${w.inName} to ${w.slot}`).join("; ")}` });
+    const gain = held.bestExpected - held.heldExpected;
+    notes.push(`Your lineup (set on the site ${held.at.slice(0, 10)}) holds for week ${week}${held.swaps.length ? `; ${held.swaps.map((w) => w.reason).join("; ")}` : ""}.${gain >= 0.5 ? ` The plan's own best would project +${gain.toFixed(1)}.` : ""}`);
+  } else if (changes.length) {
     intents.push({ type: "set_lineup", payload: { lineup: lineup.map((a) => ({ slot: a.slot, playerId: a.playerId })) }, summary: `Set lineup: ${changes.map((c) => `${c.name} ${c.from}→${c.to}`).join(", ")}` });
   }
   for (const s of streaming) {
@@ -641,6 +694,12 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   const recentRank = recentBestRank(input, index);
   const myValued: ValuedRosterPlayer[] = mine.map((p) => ({ id: p.id, name: p.name, position: p.position, ...rosValue(p), starter: starterIds.has(p.id), protected: protectedIds.has(p.id), ...(recentRank.get(p.id) ? { recentRank: recentRank.get(p.id) } : {}) }));
   const freeAgents: ValuedRosterPlayer[] = freeAgentPool.map((p) => ({ id: p.id, name: p.name, position: p.position, ...rosValue(p), starter: false, protected: false }));
+  // The site's pickup picker: the best free agents per position, from the same values (offense) and this week (K / DEF).
+  const freeAgentRows: FreeAgentRow[] = [...kdefFreeAgents];
+  for (const pos of ["QB", "RB", "WR", "TE"] as const) {
+    const best = freeAgents.filter((f) => f.position === pos).sort((a, b) => b.value - a.value).slice(0, FREE_AGENTS_PER_POSITION);
+    for (const f of best) freeAgentRows.push({ id: f.id, name: f.name, position: pos, team: freeAgentPool.find((p) => p.id === f.id)?.team, week: rosRows.get(f.id)?.weekly[0] ?? 0, ros: f.value });
+  }
   const replacement = new Map<FantasyPosition, { name: string; value: number }>();
   for (const fa of freeAgents) if ((replacement.get(fa.position)?.value ?? -1) < fa.value) replacement.set(fa.position, { name: fa.name, value: fa.value });
   const valuable = valuablePlayers(myValued, replacement, { margin: input.preferences?.valuableMargin });
@@ -705,7 +764,50 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     leagueId: input.leagueId, period, periodKey: periodKey(period), modelVersion: fit.version, seed,
     generatedAt: now.toISOString(), forecasts, lineup, previousLineup, changes,
     myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs, tradeOffers, valuable, stashes, sourceLog, breakouts,
+    ...(held ? { held } : {}), freeAgents: freeAgentRows, ruleset,
   };
+}
+
+/**
+ * Kyle's lineup kept on today's roster (Oct 27 2026: it holds for the week): a player added since sits on the bench, a
+ * starter who left the roster or is ruled out (out, inactive, IR, a bye: P(play) 0, game not started) is swapped for
+ * the best unlocked bench player eligible at his slot (`lateScratchSwaps`). Nothing else moves.
+ */
+export function keepHeldLineup(ruleset: Ruleset, mine: readonly ImportedPlayer[], held: readonly SlotAssignment[], forecastOf: (id: string) => PlayerForecast): { lineup: SlotAssignment[]; swaps: HeldLineupPlan["swaps"] } {
+  const onRoster = new Set(mine.map((p) => p.id));
+  const slotOf = new Map(held.filter((a) => onRoster.has(a.playerId)).map((a) => [a.playerId, a.slot]));
+  // A player Yahoo has on IR keeps that slot; everyone not in Kyle's lineup sits on the bench.
+  const lineup: SlotAssignment[] = mine.map((p) => ({ playerId: p.id, slot: slotOf.get(p.id) ?? (normalizeRosterSlot(p.slot) === INJURED_RESERVE ? INJURED_RESERVE : BENCH) }));
+  const gone = held.filter((a) => !onRoster.has(a.playerId) && a.slot !== BENCH && a.slot !== INJURED_RESERVE);
+  const eligibleAt = (slot: string) => ruleset.roster.starters.find((x) => x.slot === slot)?.eligible ?? [];
+  const starters = [
+    ...lineup.filter((a) => a.slot !== BENCH && a.slot !== INJURED_RESERVE).map((a) => {
+      const f = forecastOf(a.playerId);
+      return { ...toCandidate(f), slot: a.slot, eligible: eligibleAt(a.slot), ruledOut: !f.locked && (f.pPlay === 0 || f.onBye || f.status === "O") };
+    }),
+    ...gone.map((a) => ({ id: a.playerId, name: a.playerId, expected: 0, locked: false, slot: a.slot, eligible: eligibleAt(a.slot), ruledOut: true })),
+  ];
+  const bench = lineup.filter((a) => a.slot === BENCH).map((a) => {
+    const f = forecastOf(a.playerId);
+    return { ...toCandidate(f), positions: mine.find((p) => p.id === a.playerId)!.positions, ruledOut: f.pPlay === 0 || f.onBye || f.status === "O" };
+  }).filter((b) => !b.ruledOut);
+  const swaps: HeldLineupPlan["swaps"] = [];
+  for (const w of lateScratchSwaps({ starters, bench, slotEligibility: (slot, positions) => eligibleAt(slot).some((e) => positions.includes(e)) })) {
+    const left = !onRoster.has(w.out.id);
+    const reason = left ? (w.replacement ? `${w.slot}: your starter is no longer on the roster; ${w.replacement.name} starts` : `${w.slot}: your starter is no longer on the roster and no bench player can fill it`) : w.reason;
+    if (w.replacement) {
+      const out = lineup.find((a) => a.playerId === w.out.id);
+      if (out) out.slot = BENCH;
+      lineup.find((a) => a.playerId === w.replacement!.id)!.slot = w.slot;
+    }
+    swaps.push({ slot: w.slot, out: w.out.id, outName: left ? "a dropped starter" : w.out.name, ...(w.replacement ? { in: w.replacement.id, inName: w.replacement.name } : {}), reason });
+  }
+  return { lineup, swaps };
+}
+
+function normalizeRosterSlot(slot: string): string {
+  const u = slot.toUpperCase();
+  return u === "IR" || u === "IR+" || u === "IL" ? INJURED_RESERVE : u;
 }
 
 function toSim(f: PlayerForecast): SimPlayer {

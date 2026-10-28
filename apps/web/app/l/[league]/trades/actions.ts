@@ -7,6 +7,7 @@ import { type LeagueSettings, leagues } from "@fa/db";
 import { latestSnapshot, leagueOr404, teamName } from "@/lib/data";
 import { db } from "@/lib/db";
 import { withFlash } from "@/lib/flash";
+import { ownTradeProposal } from "@/lib/own-moves";
 import { type PendingOfferView, answerOffer, dislikeIdea, filterQuery, likeIdea, parseIdeaFilters, sameTrade } from "@/lib/trade-center";
 
 type IdeasSnap = { periodKey: string; myTeam: number; ideas: TradeIdea[]; teams: Record<string, TradePlayer[]>; protectedPlayerIds: string[] };
@@ -70,5 +71,23 @@ export async function answerTradeOffer(formData: FormData): Promise<void> {
   const offer = plan?.tradeOffers?.find((o) => o.offer.id === field(formData, "offer"))?.offer;
   if (!plan || !offer) back(l.id, formData, "bad", "That offer is no longer in the latest plan; answer it on Yahoo.");
   const r = await answerOffer(db(), { leagueId: l.id, periodKey: plan.periodKey, offer, decision, teamName: offer.otherTeamName ?? teamName(l, offer.otherTeam), protectedIds: settings.protectedPlayerIds ?? [] });
+  back(l.id, formData, r.ok ? "good" : "bad", r.text);
+}
+
+/** "Propose it" under a trade Kyle built and graded: his own proposal, the players checked against the week's rosters. */
+export async function proposeBuiltTrade(formData: FormData): Promise<void> {
+  const league = field(formData, "league");
+  const { l, settings } = await context(league);
+  const snap = (await latestSnapshot<IdeasSnap>(l.id, "trade-ideas"))?.payload;
+  if (!snap) back(l.id, formData, "bad", "No trade snapshot yet; nothing was queued.");
+  const team = Number(field(formData, "team"));
+  const mine = snap.teams[String(snap.myTeam)] ?? [];
+  const theirs = snap.teams[String(team)];
+  const give = ids(formData, "give");
+  const get = ids(formData, "get");
+  if (!theirs || team === snap.myTeam) back(l.id, formData, "bad", "That team is not in this week's rosters.");
+  if (give.some((id) => !mine.some((p) => p.id === id)) || get.some((id) => !theirs.some((p) => p.id === id))) back(l.id, formData, "bad", "A player is no longer where the form says; grade it again.");
+  const names = new Map([...mine, ...theirs].map((p) => [p.id, p.name]));
+  const r = await ownTradeProposal(db(), { leagueId: l.id, periodKey: snap.periodKey, team, teamName: teamName(l, team), give, get, nameOf: (id) => names.get(id) ?? id, protectedIds: settings.protectedPlayerIds ?? snap.protectedPlayerIds });
   back(l.id, formData, r.ok ? "good" : "bad", r.text);
 }

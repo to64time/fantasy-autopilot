@@ -17,6 +17,11 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
+**Status (Oct 27, Session 3k, late night):** item 8 built (not merged yet); every item of the queue is built. Next:
+the list below (Slack for the Hawks, custom scans, ...), Kyle to pick.
+**Status (Oct 27, Session 3k, night):** item 7 merged (PR #43); item 8 in progress (Kyle: a lineup set on the site
+holds for its week except to replace a starter ruled out; no Hawks editor; his own moves send on tap, except a
+valuable player's drop (Approve) and a protected player (refused); pickups on his to-do until the first save).
 **Status (Oct 27, Session 3k, later):** item 7 built (Kyle: all ideas shown; filters team, position, shape, they gain
 +1/week; a thumbs-up and Accept / Reject are by-hand moves (Done / Skip) until trades join the ladder). Next: item 8.
 **Status (Oct 27, Session 3k):** items 5 and 6 built (Kyle: salaries from FODS read in the cloud; the other team's
@@ -38,7 +43,7 @@ first which automation levels the site may set).
 | 5 | Hawks cap sheet + CBA checker: built Oct 27 | medium | answered: FODS, read in the cloud |
 | 6 | Hawks trades on the site: built Oct 27 | medium | answered: Fantrax, on demand |
 | 7 | Trade center: built Oct 27 | medium | answered: all ideas; team, position, shape, they gain +1/wk |
-| 8 | Your own moves | large | none beyond 3-4 |
+| 8 | Your own moves: built Oct 27 | large | answered: lineup holds for the week; no Hawks editor; send on tap |
 
 ---
 
@@ -173,6 +178,14 @@ the Trades page (grades any offer), declined-trade notes.
 **Done when:** like / dislike / accept round trips tested on PGlite; nothing is sent without Approve; `pnpm check`.
 
 ## 8. Your own moves (DASHBOARD.md step 5; large)
+**Answered (Kyle, Oct 27, multiple choice):** a lineup he sets on the site holds for that week, and later plan runs
+(auto after the first save) only swap out a starter ruled out (inactive, out, IR), saying when they disagree; **no
+Hawks editor** (the Hawks stay fully automatic); a move he builds himself is sent on his tap (his approval), except a
+drop of a player the plan marks valuable (one more Approve) and a protected player (refused); before the first
+confirmed save the pickup picker puts the move on his to-do (by hand, Done / Skip). **Built:** `apps/web/lib/
+own-moves.ts` (+ `own-moves-form.ts`), the Lineup page's "Set my lineup" and "Add / drop", the Trades grade box's
+"Propose it"; `@fa/db` `heldLineup` and the planner's `keepHeldLineup`; `plan.freeAgents` and `plan.ruleset`. The
+editor and the picker appear with the first plan run after the merge (older plans carry neither).
 **Build:**
 - A lineup editor, checked by `@fa/rules` (`validateLineup`) before it is queued as a `set_lineup` intent.
 - An add / drop picker from the free-agent list in the latest import; the valuable-player guardrail applies.

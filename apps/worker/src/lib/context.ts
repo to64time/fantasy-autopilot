@@ -4,9 +4,9 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { and, desc, eq, lt } from "drizzle-orm";
-import { type Db, leagues, snapshots } from "@fa/db";
+import { type Db, heldLineup, leagues, snapshots } from "@fa/db";
 import { type EcrRow, SOURCES, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseRosPositional, parseSnapCounts, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
-import { type MarketSnapshot, sha256Hex } from "@fa/core";
+import { type MarketSnapshot, periodKey, sha256Hex } from "@fa/core";
 import { type PlayerWeekFact, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
@@ -196,6 +196,8 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     schedule: cfg.schedule,
     standings: await latestStandings(db, cfg.id),
     tradeOffers: await latestTradeOffers(db, cfg.id),
+    // Kyle's own lineup for the week holds (Oct 27 2026): the plan keeps it and only swaps out a starter ruled out.
+    heldLineup: await heldLineup(db, cfg.id, periodKey({ season, week })),
     market: await latestMarket(db, cfg.id, season),
     myTeam: cfg.myTeam,
     opponentTeam,

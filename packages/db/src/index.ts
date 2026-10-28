@@ -11,3 +11,4 @@ export * from "./wakeups";
 export * from "./automation";
 export * from "./site-settings";
 export * from "./read-requests";
+export * from "./own-moves";
