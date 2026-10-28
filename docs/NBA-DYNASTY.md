@@ -78,6 +78,22 @@ metric 1's summary and on metric 2 (age carries information beyond the level). H
 **Promotion rule.** A\* ships if it beats both B0 and B1 on metric 1's summary and on metric 2, and is at least B1 on
 metric 3. If A\* fails and B1 beats B0 on metric 1's summary and metric 2, B1 ships (no age). If neither beats B0, the
 window carries this season's value forward unchanged (B0), and the age column is shown as information only.
+The test numbers come from the train-only fit; the fixture holds the shipped form refit on every pair through 2026
+(the same form, the more recent seasons), and both coefficient sets are in the report.
+
+## A-2. A lost season (pre-registered Oct 27 2026, after A's run, before looking at these samples)
+A's samples cannot tell an injured star who missed the whole origin season from a player who left the league: both
+have `P_t = 0`, and in history the second is far more common, so A2 values a 2,500-point 27-year-old who missed `t`
+at ~530 a season. Production knows more: whether he is playing **this** season (`t + 1`). Several Hawks-relevant
+players are in exactly this case for 2025-26 (Achilles and ACL injuries).
+**Samples:** `P_t = 0`, `P_{t−1} > 0`, and he played in `t + 1`; outcomes `P_{t+k}` for `k = 2..5` (the seasons after
+the current one). Train origins 2005-2012 (`t + k ≤ 2017`), test origins 2018-2024, train-fitted A2 coefficients.
+**Variants:** (i) A2 as is; (ii) **skip the lost season**: A2 from `t − 1` as the origin (features `P_{t−1}, P_{t−2},
+P_{t−3}`, that season's rate, age `a_t − 1`, horizon `k + 1`); (iii) skip it but age him: the same features with age
+`a_t` and horizon `k`.
+**Metric:** RMSE over the pairs, summary `Σ_{k=2..5} 0.9^{k−2} RMSE_k`. **Rule:** the variant with the lowest train
+summary is used in production for a player with no games in the origin season and games this season, if it also beats
+(i) on test; otherwise (i) stays.
 
 ## B. Rookies and picks: the draft-slot curve
 **Samples.** Drafts 2003-2025, overall picks 1-60. The pick's player: the unique ESPN player with the same normalized
@@ -101,6 +117,48 @@ summary beats R0's; else R0 ships.
 - A pick in draft `Y` yields career year 1 in season `Y + 1`; it counts in the window's seasons only.
 - A player without a completed NBA season (this season's rookies) is valued in later seasons from his own NBA draft
   slot (career years 2-5); an undrafted one from slot 60.
+
+## Results (Oct 28, 2026; `pnpm backtest:nba:dynasty`, `docs/backtest/nba-dynasty.json`)
+**Data.** 24 seasons; season lengths 82 except 66 (2012) and 72 (2020, 2021). Ages matched for 11,841 player-seasons,
+87 not (names that differ or repeat). 12,394 samples: train origins 2005-2016 (6,491), test origins 2018-2025 (5,329).
+
+**A. Aging.** Cross-validation on train: A1 1,698.9, A2 1,686.3 → **A\* = A2**. Test (train-only fits):
+
+| | RMSE k=1…5, rosterable slice | summary | summary, every sample | DV Spearman | young vs old pairs |
+|---|---|---|---|---|---|
+| B0 persistence | 492 / 571 / 645 / 698 / 761 | 2,536 | 2,165 | 0.691 | 52.7% |
+| B1 no age | 465 / 521 / 563 / 571 / 589 | 2,193 | 1,886 | 0.700 | 58.2% |
+| A1 age | 449 / 498 / 526 / 531 / 535 | 2,062 | 1,775 | 0.765 | 72.9% |
+| **A2 age + rate** | **447 / 496 / 525 / 531 / 536** | **2,057** | 1,777 | **0.771** | **73.2%** (15,753 pairs) |
+
+H1 holds (B1 beats B0 at every k), H2 holds (A2 beats B1 on both), H3 holds (73% > 60%). **A2 ships**
+(`fixtures/models/nba-dynasty-v1.json`, refit on every pair through 2026). The DV Spearman is higher for A2 than B1 in
+each of the four fully observed origins (0.78 / 0.75 / 0.76 / 0.79 vs 0.70 / 0.69 / 0.69 / 0.72). One caveat: on the
+test seasons A2's mean prediction on the slice ran 7-11% above the realized mean (886 vs 824 at k=1, 530 vs 480 at
+k=5), B1's within 3%: the ranking is better, the level a little high; the refit through 2026 includes those seasons.
+
+What the curve says, a player at 2,000 points (82-game scale) for three seasons, the next five seasons:
+
+| age | +1 | +2 | +3 | +4 | +5 |
+|---|---|---|---|---|---|
+| 21 | 1,948 | 1,958 | 1,976 | 1,915 | 1,844 |
+| 24 | 1,826 | 1,756 | 1,683 | 1,558 | 1,414 |
+| 27 | 1,710 | 1,561 | 1,406 | 1,230 | 1,039 |
+| 30 | 1,599 | 1,374 | 1,146 | 932 | 717 |
+| 33 | 1,493 | 1,195 | 901 | 663 | 449 |
+
+(Expected values: they include the chance of injuries, a lost role and retirement, which is why even 27 declines.)
+
+**A-2. A lost season.** Train (78 pairs): as is 1,085, skip 1,242, skip-aged 1,239 → as is chosen on train; test (81):
+as is 2,047, skip 1,637, skip-aged 1,643. By the rule, **as is stays**: train and test disagree on samples this small.
+So a player who missed the whole origin season and plays this season is **flagged in the grade** ("missed 2025-26:
+the curve cannot tell an injury from leaving the league; his later seasons are likely understated"), not revalued.
+
+**B. Draft slots.** 1,146 of 1,380 picks (2003-2025) matched a player; 234 never played or were not found. Test
+(drafts 2015-2025): R0 441 / 527 / 575 / 644 / 668 (2,289), S1 393 / 479 / 545 / 594 / 632 (2,113) → **S1 ships**
+(refit on every draft). Points by career year (refit): pick 1 1,243 / 1,516 / 1,670 / 1,640 / 1,524; pick 5 992 /
+1,249 / 1,373 / 1,351 / 1,284; pick 15 575 / 775 / 845 / 838 / 829; pick 30 274 / 389 / 416 / 421 / 412; pick 60 102 /
+121 / 117 / 131 / 57; a 1st-round pick of unknown slot 629 / 826 / 901 / 893 / 866, a 2nd 161 / 219 / 225 / 236 / 194.
 
 ## The grade with the window (a decision layer, heuristic; not fitted)
 For each season `s` of the window: a player's value is this season's rest of season (today's projection, live) for
