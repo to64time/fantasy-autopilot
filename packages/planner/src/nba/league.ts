@@ -151,6 +151,8 @@ export interface LeagueIdea {
   meBySeason: number[];
   themBySeason: number[];
   salary: SalaryVerdict;
+  /** The players it sells that the contracts board marks to sell (Kyle, Oct 28 2026: those ideas first). */
+  sells?: string[];
 }
 
 /** One side's per-season sorted values, for fast "remove up to two, add up to two" lineup values. */
@@ -220,6 +222,8 @@ export interface IdeaOptions {
   lineup?: NbaTradeWeights;
   /** The CBA's salary check for a candidate; an "illegal" one is dropped. */
   salary?: (teamId: string, give: readonly string[], get: readonly string[]) => SalaryVerdict;
+  /** My players the contracts board marks to sell: each team keeps its best idea selling one (beyond `perTeam`), and those ideas lead. */
+  sell?: readonly string[];
 }
 
 export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: ReadonlyArray<{ teamId: string; name: string; timeline: Timeline; assets: readonly DynastyAsset[] }>, opts: IdeaOptions): LeagueIdea[] {
@@ -227,6 +231,7 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
   const S = opts.seasons;
   const minGain = opts.minGain ?? NBA_DYNASTY_PER_GAME;
   const perTeam = opts.perTeam ?? 3;
+  const sell = new Set(opts.sell ?? []);
   const maxPerSide = opts.maxPerSide ?? 2;
   const games = Array.from({ length: S }, (_, s) => (s === 0 ? opts.gamesLeft : 82));
   const myW = weightsFor(opts.decay, S);
@@ -261,14 +266,14 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
     }
     found.sort((a, b) => b.me - a.me || a.give.length + a.get.length - (b.give.length + b.get.length));
     const kept: typeof found = [];
-    for (const f of found) {
-      if (kept.length >= perTeam) break;
-      if (kept.some((k) => k.get.some((i) => f.get.includes(i)))) continue;
+    const keep = (f: (typeof found)[number]): boolean => {
+      if (kept.some((k) => k.get.some((i) => f.get.includes(i)))) return false;
       const give = f.give.map((i) => me.assets[i]!.id);
       const get = f.get.map((i) => team.assets[i]!.id);
       const salary = opts.salary ? opts.salary(team.teamId, give, get) : { verdict: "unchecked" as const };
-      if (salary.verdict === "illegal") continue;
+      if (salary.verdict === "illegal") return false;
       kept.push(f);
+      const sells = give.filter((id) => sell.has(id));
       out.push({
         teamId: team.teamId,
         teamName: team.name,
@@ -283,10 +288,18 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
         meBySeason: f.meBy.map((x) => Math.round(x) || 0),
         themBySeason: f.themBy.map((x) => Math.round(x) || 0),
         salary,
+        ...(sells.length ? { sells } : {}),
       });
+      return true;
+    };
+    for (const f of found) {
+      if (kept.length >= perTeam) break;
+      keep(f);
     }
+    const sells = (f: (typeof found)[number]) => f.give.some((i) => sell.has(me.assets[i]!.id));
+    if (sell.size && !kept.some(sells)) for (const f of found.filter(sells)) if (keep(f)) break;
   }
-  return out.sort((a, b) => b.mePerGame - a.mePerGame);
+  return out.sort((a, b) => Number(!!b.sells) - Number(!!a.sells) || b.mePerGame - a.mePerGame);
 }
 
 // ---- The salary check for an idea (the Capologist), from FODS's contracts by name ----

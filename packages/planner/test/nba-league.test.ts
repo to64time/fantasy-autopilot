@@ -90,6 +90,19 @@ describe("trade ideas", () => {
     expect(vetoed).toEqual([]);
     expect(all.every((i) => i.salary.verdict === "unchecked")).toBe(true);
   });
+
+  it("the contracts board's sell list: each team keeps its best idea selling one beyond the cap, and those ideas lead", () => {
+    const me = [asset("vetB", [1800, 1100, 700, 400, 200]), asset("vetA", [1500, 900, 500, 300, 100]), asset("depth", [400, 400, 400, 400, 400])];
+    const them = [asset("kid1", [900, 1300, 1600, 1800, 1900]), asset("kid2", [600, 900, 1100, 1200, 1300]), asset("star", [1700, 1600, 1500, 1400, 1300])];
+    const opts = { seasons: 5, decay: 0.9, gamesLeft: 75, minGain: Number.NEGATIVE_INFINITY, perTeam: 1, lineup };
+    const teams = [{ teamId: "t", name: "T", timeline: "contender" as const, assets: them }];
+    const plain = leagueIdeas({ assets: me }, teams, opts);
+    expect(plain.map((i) => `${i.give.join("+")} for ${i.get.join("+")}`)).toEqual(["vetB+depth for kid1+kid2"]);
+    const led = leagueIdeas({ assets: me }, teams, { ...opts, sell: ["vetA"] });
+    expect(led.map((i) => `${i.give.join("+")} for ${i.get.join("+")}`)).toEqual(["vetB+vetA for star", "vetB+depth for kid1+kid2"]);
+    expect(led[0]!.sells).toEqual(["vetA"]);
+    expect(led[1]!.sells).toBeUndefined();
+  });
 });
 
 describe("the salary check and the drafted post", () => {
