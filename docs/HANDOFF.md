@@ -9,10 +9,10 @@ New chat, branch `claude/dazzling-ritchie-ugtd8o`. Kyle pasted the end-of-chat s
 ask in 3k: "open the PR and merge it, then run deploy jobs") was done:
 - PR #44 (item 8, the same commits as `claude/eloquent-lamport-2hei6f`, `83e3e12`) opened from this branch; local
   `pnpm check` 844 passed, CI `check` passed, Vercel preview built. **Merged at 01:12 UTC (6:12 PM PT Tuesday)**, main
-  `9aace46`. (The clock: the 3k sections' "late night" / "12:05 AM Wednesday" labels were UTC-ish guesses; 3k ended
-  Tuesday evening Pacific.)
-- **Deploy jobs run 19** on `9aace46`: started 01:12 UTC, still deploying when this was written. Set up database not needed (no migration). Vercel deploys the
-  site from main on its own.
+  `9aace46`. (The clock: Deploy jobs 18 ran at 2:36 PM PT and this chat began about 6 PM PT Tuesday, so the 3k
+  sections' "late night" / "12:05 AM Wednesday" labels were off; the deadlines below are unchanged.)
+- **Deploy jobs run 19** on `9aace46`: **succeeded** (01:12-01:14 UTC), Trigger.dev version `20261028.1`. Set up
+  database not needed (no migration). Vercel deploys the site from main on its own.
 - The editor and free-agent picker show with the next HypeSeason plan run (Thursday's T-90); older plans carry no rules
   or free agents and the Lineup page says so.
 - **Still open** is 3k's list unchanged from item 1 on: before Thu Oct 29 a chat with Kyle's computer attached (PC
