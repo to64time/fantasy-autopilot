@@ -17,9 +17,9 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
-**Status (Oct 27 night, Session 3l):** Kyle's Hawks front office charter saved (`docs/HAWKS-FRONT-OFFICE.md`); next
-build (the GM's call): **the league map + Hawks trade ideas + the deadline calendar** (nightly sweep; their side by
-timeline; up to 2-for-2; a thumbs-up drafts the WordPress post), in progress.
+**Status (Oct 27 night, Session 3l):** Kyle's Hawks front office charter saved (`docs/HAWKS-FRONT-OFFICE.md`); the
+GM's next build, **the league map + Hawks trade ideas + the deadline calendar** (nightly sweep; their side by timeline;
+up to 2-for-2; a thumbs-up drafts the WordPress post), is built (the League tab); live once merged with Deploy jobs.
 **Status (Oct 28, Session 3l):** item 8 live (PR #44, Deploy jobs 19). **Dynasty value built** (Kyle: 5 seasons at
 ×0.9; contracts as facts beside the grade; NBA-Stats ages for the fit only; picks from draft history): the study
 passed (aging curve A2, draft-slot curve S1, `docs/NBA-DYNASTY.md`), the Hawks Trades page's verdict is five seasons;

@@ -128,7 +128,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `confirm: true`, the listed moves must equal the wanted ones, execute, confirm only from the re-read; never a minors or
   IR move; `adminMode` always false; `onRead` hands both raw roster reads to the caller), `parseMatchupPeriods` /
   `fetchMatchupPeriods` / `matchupPeriodFor` (the 92 head-to-head periods from `getStandings`, two-day and one-day,
-  year counted from the season's first calendar year; the matchup odds' window), `fetchRosterInfo` /
+  year counted from the season's first calendar year; the matchup odds' window), `parseStandings` / `fetchStandings`
+  (the combined H2H table: rank, W-L-T, points for / against, Fantrax's playoff odds, by column key), `fetchRosterInfo` /
   `fetchTeamRosterInfo` (the roster with the raw response) and `trimRosterInfo` (the archived shape: every raw row, no
   team list / period lists / draft picks); each player's injury tag (`fantraxTag`: icon types 1 GTD, 30 Out
   Indefinitely, 7 Inactive, or a tooltip naming a status). The worker archives every read as a `fantrax-roster` snapshot and each plan
@@ -300,7 +301,14 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   seasons' box parquet, two drafts and last season's birthdates, `hawksDynasty`), or the salaries from FODS → `fods-my-team` (with the ruleset) + `fods-rosters`;
   started by the site with the multi-use token `armReadToken` keeps in `task_tokens`, or by the quarter-hour
   `hawks-execute` pass; `lib/hawks-reads.ts`) and `hawks-cap` (the salary read nightly at 10:40 PM PT; a FODS sign-in
-  failure is a non-blocking `fods-login-required` exception); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
+  failure is a non-blocking `fods-login-required` exception), which then starts **`hawks-league`** (Kyle, Oct 27 2026:
+  the league map, nightly; `lib/hawks-league.ts` `sweepHawksLeague`: one Browserless Fantrax session reads the
+  standings and all 30 rosters, every team valued by `hawksTeamValues`, `@fa/planner` `nba/league.ts` `leagueMap`
+  (timeline by this season's lineup-value rank: top 10 contenders, bottom 10 rebuilders; needs by slot; ages) and
+  `leagueIdeas` (up to 2-for-2; +0.5 a game for me across Kyle's window, nothing lost for them across their
+  timeline's: contenders × 0.5, the middle × 0.8, rebuilders × 0.9; three per team with different targets;
+  `ideaSalaryCheck` drops the illegal ones once FODS's salaries are read), one `hawks-league` snapshot with the map,
+  the ideas, every team's values and the deadline calendar); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
   (`app/globals.css`: paper ground, ink, green for go, rust for needs-you; light and dark). Home = the to-do across
   leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves;
   below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page
@@ -345,7 +353,12 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   picks, then `lib/hawks-trade.ts` `gradeHawksTrade`: the verdict is `gradeNbaDynastyTrade` (five seasons, Oct 28)
   when the plan and the partner's read carry dynasty values, `gradeNbaTrade` (this season) beside it, both through
   `@fa/planner/nba-trade` and equal to `pnpm hawks:trade` on the same inputs; contracts and the league fee by season
-  as facts; `checkTradeSalary` on FODS's salaries matched by name, never guessed). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
+  as facts; `checkTradeSalary` on FODS's salaries matched by name, never guessed; a partner's values come from tonight's
+  league map when it is newer than his own read). **The League tab** (`/l/hawks/league`, Oct 27): the deadlines
+  (`leagues/hawks/calendar.json`, CBA-cited; `@fa/planner/nba-calendar`; `pnpm hawks:deadlines` at a session's start),
+  the trade ideas with filters team / timeline / shape (`lib/hawks-league.ts`): 👍 → Operations' draft, a by-hand
+  `trade_propose` row (`alerted`, Done / Skip) carrying the WordPress post (`draftTradePost`) that Kyle edits and posts
+  himself, 👎 → a declined note by names; the drafted posts; the map of all 30 teams. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
   the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`
@@ -381,8 +394,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   itself, `hawksPreTipBooking`), never a cron of its own. **Browserless free plan: 1,000 units a month** (a unit = up
   to 30 s of one connection; 2-minute sessions): a Hawks plan run is about 1 unit, a lineup save about 1, so three runs
   a day with their saves come to about 180 a month, and ESPN's live injury list read at each run about 90 more (≈270);
-  the nightly FODS salary read about 30 more and each trade-partner read about 1 (≈300 with a few reads a week); the
-  rest is the room for Yahoo in the cloud.
+  the nightly FODS salary read about 30 more and each trade-partner read about 1 (≈300 with a few reads a week), the
+  nightly league map (all 30 rosters in one session) about 2-3 a night, ≈80 a month (≈380); the rest is the room for
+  Yahoo in the cloud.
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration. Every table has
   row-level security on with no policies (migration 0004; Supabase's anon key reaches nothing, the app connects as the

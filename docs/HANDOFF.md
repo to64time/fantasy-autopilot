@@ -4,7 +4,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 3l, continued — Tue Oct 27, 2026 (10:45 PM PT on) — the front office charter; the league map (in progress)
+## Session 3l, continued — Tue Oct 27, 2026 (10:45 PM PT on) — the front office charter; the league map (built, not merged)
 - Kyle pasted his **Hawks front office charter** (nine agents, the GM's decision format). Saved with the corrections
   (his "1A") as `docs/HAWKS-FRONT-OFFICE.md`, linked from `CLAUDE.md`: H2H points not categories, WordPress not
   ProBoards, the cap position from the latest FODS read (Oct 20: over the soft cap, near the tax line), Slack not
@@ -20,6 +20,26 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - **Shapes up to 2-for-2** (no pick sweetener).
   - **A thumbs-up drafts the WordPress post** (with the reasoning the CBA asks for) and puts "post it" on Kyle's to-do
     (Done / Skip); a thumbs-down hides the idea for good.
+- **Built:**
+  - `@fa/connector-fantrax` `parseStandings` / `fetchStandings` (verified on the Oct 21 capture: 30 rows by column key).
+  - `@fa/planner` `nba/league.ts`: `leagueMap` (timeline = this season's lineup-value rank, top 10 contenders / bottom
+    10 rebuilders; needs = slots in the bottom 8; ages; best assets), `leagueIdeas` (a fast "remove two, add two" lineup
+    value equal to `gradeNbaDynastyTrade` within half a point on 200 random rosters; 29 teams in ~4 s),
+    `ideaSalaryCheck` (`checkTradeSalary` from FODS's contracts by name; "unchecked" until both sides are read),
+    `draftTradePost`. `nba/calendar.ts` + `leagues/hawks/calendar.json` (Nov 15, Jan 1 ×2, Jan 15, Apr 11, each quoting
+    its CBA page; undated: QOs, billing, the lottery) and `pnpm hawks:deadlines`.
+  - Worker: `hawks-cap` starts `hawks-league` after the salary read (idempotent per Pacific day); `sweepHawksLeague`
+    reads the standings and the 30 rosters in one Browserless session (a team whose answer names another team is left
+    out and listed), values every team, saves one `hawks-league` snapshot (map, ideas, every team's values, calendar).
+    No raw roster archive for the sweep (size).
+  - Site: the **League** tab (`/l/hawks/league`): deadlines, trade ideas (filters team / timeline / shape; Grade → the
+    Trades page; 👍 → a by-hand `trade_propose` row with the drafted post, 👎 → a declined note), drafted posts, the
+    map. The Trades page uses tonight's map values for a partner when they are newer than his own read.
+  - Tests: fantrax +1, planner +7 (incl. the fast-search property test), worker +1, web +4.
+- **Kyle, mid-build:** an iOS home-screen app and more leagues (a golf league) "once we build it all out": on
+  BUILD-QUEUE's later list (an installable web app first, $0; a native app needs Apple's $99/year, his OK).
+- **To go live:** merge, then **Deploy jobs** (new task `hawks-league`; no migration). The first map is made after the
+  next nightly salary read (10:40 PM PT); until `FODS_COOKIE` is on Trigger.dev every idea says "salaries unchecked".
 
 ## Session 3l, continued — Oct 27-28, 2026 (9:30 PM PT on) — dynasty value for the Hawks (live: PR #46, Deploy jobs 20)
 - **The study** (`docs/NBA-DYNASTY.md`, pre-registered before the run, commit `90369dd`; `pnpm backtest:nba:dynasty`,
