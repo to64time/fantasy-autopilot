@@ -19,7 +19,8 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   `gradeNbaDynastyTrade`, ingest (`parseNbaDraft`, birthdates, two sources), the worker (`loadHawksSources(…,
   { dynasty })`, `hawksDynasty` on the plan and on trade-partner reads), the site (verdict = five seasons; a table by
   season; each traded player's values, basis and contract; league fee by FODS's season columns; this season beside
-  it) and `pnpm hawks:trade`. Tests: models +6, planner +6, worker +1, web +1.
+  it) and `pnpm hawks:trade`. Tests: models +6, planner +6, worker +1, web +1; `pnpm check` 858 passed, `next build`
+  passes.
 - **Checked on live files** (Oct 21 roster): Darryn Peterson valued from NBA pick 1, Noa Essengue from pick 9 (2025),
   Kuzma 31 declining 880 → 452, Cole Anthony found from last season's box scores but no birthdate (flagged, valued as
   27). **Cameron Thomas has no value**: ESPN calls him "Cam Thomas" and the alias rule says check his ESPN page first;
