@@ -58,6 +58,8 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - Fixture `fixtures/hawks/slack/tradeblock-2026-10-28.json`: the six real #tradeblock posts (emails removed, ids
     replaced, two DMs and an orphan post added). Tests: connector +6, planner +8, worker +3, web +3 (20 new).
   - Docs: `docs/SLACK-INTEL.md`, SETUP §11, the charter (Slack read as data), CLAUDE.md, BUILD-QUEUE.
+  - CI's `check` job now has 20 minutes (`.github/workflows/ci.yml`): the suite ran 9-10 minutes on recent PRs and PR #56's
+    first run was cancelled at the old 10-minute limit mid-tests.
 - **To go live:** merge (no migration), **Deploy jobs** (new schedule `hawks-slack`), then a computer-attached chat
   creates the Slack app in the league workspace and pastes `SLACK_USER_TOKEN` on Trigger.dev (SETUP §11; Kyle pastes
   the value). The first run backfills 90 days without a push; League talk appears on the League tab after it.
