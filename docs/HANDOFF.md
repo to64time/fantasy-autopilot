@@ -4,7 +4,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 3l, continued — Tue Oct 27, 2026 (10:45 PM PT on) — the front office charter; the league map (built, not merged)
+## Session 3l, continued — Tue Oct 27, 2026 (10:45 PM PT on) — the front office charter; the league map (live: PR #48, Deploy jobs 21)
 - Kyle pasted his **Hawks front office charter** (nine agents, the GM's decision format). Saved with the corrections
   (his "1A") as `docs/HAWKS-FRONT-OFFICE.md`, linked from `CLAUDE.md`: H2H points not categories, WordPress not
   ProBoards, the cap position from the latest FODS read (Oct 20: over the soft cap, near the tax line), Slack not
@@ -38,8 +38,11 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - Tests: fantrax +1, planner +7 (incl. the fast-search property test), worker +1, web +4.
 - **Kyle, mid-build:** an iOS home-screen app and more leagues (a golf league) "once we build it all out": on
   BUILD-QUEUE's later list (an installable web app first, $0; a native app needs Apple's $99/year, his OK).
-- **To go live:** merge, then **Deploy jobs** (new task `hawks-league`; no migration). The first map is made after the
-  next nightly salary read (10:40 PM PT); until `FODS_COOKIE` is on Trigger.dev every idea says "salaries unchecked".
+- **Live (Oct 27, 11:21 PM PT):** PR #48 merged (local `pnpm check` 871 passed, `next build` passes, CI green), then
+  **Deploy jobs** run 21, Trigger.dev version 20261028.3 (new task `hawks-league`; no migration). The first map is
+  made after the next nightly salary read (Wed Oct 28, 10:40 PM PT, up to an hour later on the free plan); until
+  `FODS_COOKIE` is on Trigger.dev the salary read fails (one non-blocking exception), the sweep still runs, and every
+  idea says "salaries unchecked".
 
 ## Session 3l, continued — Oct 27-28, 2026 (9:30 PM PT on) — dynasty value for the Hawks (live: PR #46, Deploy jobs 20)
 - **The study** (`docs/NBA-DYNASTY.md`, pre-registered before the run, commit `90369dd`; `pnpm backtest:nba:dynasty`,
