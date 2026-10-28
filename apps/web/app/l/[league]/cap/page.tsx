@@ -1,7 +1,9 @@
 import type { FodsCapPage } from "@fa/connector-fods";
 import { CAP_BAND_LABEL, money, requireRuleset } from "@fa/rules";
 import { Flash } from "@/components/Flash";
+import { ContractsBoard } from "@/components/ContractsBoard";
 import { ReadButton } from "@/components/ReadButton";
+import type { HawksContractsSnapshot } from "@/lib/contracts";
 import { latestReadRequest, latestSnapshot, leagueOr404 } from "@/lib/data";
 import { when } from "@/lib/format";
 import { capView } from "@/lib/hawks-trade";
@@ -11,7 +13,7 @@ export const dynamic = "force-dynamic";
 const KIND_LABEL: Record<string, string> = { "team-option": "TO", "player-option": "PO", "qualifying-offer": "QO", "qo-extended": "QO ext", "cap-hold": "hold", "ufa-year": "UFA", delayed: "delayed" };
 const UNIT_LABEL: Record<string, string> = { active: "15-man", "g-league": "G-League", "two-way": "two-way", ir: "IR", other: "" };
 
-/** The Hawks' cap sheet (BUILD-QUEUE item 5): FODS's salaries against the CBA's bands, as of the latest read. */
+/** The Hawks' cap sheet (BUILD-QUEUE item 5): FODS's salaries against the CBA's bands, as of the latest read; then the contracts board (Oct 28). */
 export default async function Cap({ params, searchParams }: { params: Promise<{ league: string }>; searchParams: Promise<{ flash?: string; tone?: string }> }) {
   const { league } = await params;
   const l = await leagueOr404(league);
@@ -32,6 +34,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
       </>
     );
   }
+  const board = await latestSnapshot<HawksContractsSnapshot>(l.id, "hawks-contracts");
   const page = snap.payload.page;
   const rs = requireRuleset(snap.payload.ruleset);
   const view = rs.cap ? capView(page, rs.cap) : undefined;
@@ -73,8 +76,9 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
         <p className="notes">Read from FODS {when(snap.fetchedAt)}. Nothing here is a move: every signing, release, extension and trade is yours to post on WordPress.</p>
         {read}
       </section>
+      {board ? <ContractsBoard board={board.payload} league={l.id} /> : <p className="empty">No contracts board yet: it is built with the next salary read and the nightly league map.</p>}
       <section className="card tight" aria-labelledby="contracts">
-        <h2 id="contracts" className="eyebrow" style={{ margin: "0 8px 8px" }}>Contracts · {view?.contracts.length ?? 0}</h2>
+        <h2 id="contracts" className="eyebrow" style={{ margin: "0 8px 8px" }}>Contracts by season · {view?.contracts.length ?? 0}</h2>
         <div className="scroll">
           <table>
             <thead><tr><th scope="col">Player</th><th scope="col">Unit</th>{seasons.map((s) => <th key={s} scope="col" className="r">{s}</th>)}</tr></thead>

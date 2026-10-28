@@ -30,6 +30,9 @@ export interface HawksLeagueSnapshot {
   failures: Array<{ teamId: string; name: string; error: string }>;
   salaries: { mine?: string; rosters?: string };
   calendar: HawksCalendar;
+  /** The contracts board's sell list the ideas led with (Fantrax ids). */
+  sell?: string[];
+  contractsNote?: string;
 }
 
 export const IDEA_TIMELINES = ["contender", "middle", "rebuilder"] as const;
@@ -39,6 +42,8 @@ export interface LeagueFilters {
   team?: string;
   timeline?: (typeof IDEA_TIMELINES)[number];
   shape?: (typeof LEAGUE_SHAPES)[number];
+  /** One of my players (a Fantrax id), or "sell": ideas selling a player the contracts board marks to sell. */
+  give?: string;
 }
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -51,11 +56,13 @@ export function parseLeagueFilters(q: Record<string, string | string[] | undefin
   if ((IDEA_TIMELINES as readonly string[]).includes(tl ?? "")) f.timeline = tl as LeagueFilters["timeline"];
   const shape = one(q.fshape);
   if ((LEAGUE_SHAPES as readonly string[]).includes(shape ?? "")) f.shape = shape as LeagueFilters["shape"];
+  const give = one(q.fgive);
+  if (give && /^[A-Za-z0-9]{2,16}$/.test(give)) f.give = give;
   return f;
 }
 
 export function leagueFilterQuery(f: LeagueFilters): string {
-  return [f.team ? `fteam=${f.team}` : "", f.timeline ? `ftimeline=${f.timeline}` : "", f.shape ? `fshape=${encodeURIComponent(f.shape)}` : ""].filter(Boolean).join("&");
+  return [f.team ? `fteam=${f.team}` : "", f.timeline ? `ftimeline=${f.timeline}` : "", f.shape ? `fshape=${encodeURIComponent(f.shape)}` : "", f.give ? `fgive=${f.give}` : ""].filter(Boolean).join("&");
 }
 
 const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
@@ -74,6 +81,7 @@ export function openLeagueIdeas(ideas: readonly LeagueIdea[], tradeRows: Readonl
     if (f.team && i.teamId !== f.team) return false;
     if (f.timeline && i.timeline !== f.timeline) return false;
     if (f.shape && i.shape !== f.shape) return false;
+    if (f.give === "sell" ? !i.sells?.length : f.give && !i.give.includes(f.give)) return false;
     return true;
   });
 }

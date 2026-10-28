@@ -47,6 +47,8 @@ export default async function League({ params, searchParams }: { params: Promise
   const drafts = rows.filter((r) => r.status === "alerted" && (r.explanation as { draft?: string } | null)?.draft);
   const base = `/l/${l.id}/league`;
   const myTeam = s.map.find((t) => t.teamId === s.myTeamId);
+  const sell = new Set(s.sell ?? []);
+  const mine = [...(s.values[s.myTeamId]?.players ?? [])].sort((a, b) => Number(sell.has(b.id)) - Number(sell.has(a.id)) || a.name.localeCompare(b.name));
   return (
     <>
       <Flash sp={q as { flash?: string; tone?: string }} />
@@ -87,6 +89,13 @@ export default async function League({ params, searchParams }: { params: Promise
               {LEAGUE_SHAPES.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
           </label>
+          <label className="field">Gives
+            <select name="fgive" defaultValue={f.give ?? ""}>
+              <option value="">Anyone</option>
+              <option value="sell">A player to sell (contracts board)</option>
+              {mine.map((p) => <option key={p.id} value={p.id}>{p.name}{sell.has(p.id) ? " (to sell)" : ""}</option>)}
+            </select>
+          </label>
           <button className="btn" type="submit">Filter</button>
           {leagueFilterQuery(f) ? <a href={base}>Clear</a> : null}
         </form>
@@ -100,7 +109,7 @@ export default async function League({ params, searchParams }: { params: Promise
                 <tr key={`${i.teamId}|${i.give.join(",")}|${i.get.join(",")}`}>
                   <td>{i.teamName}<div className="muted" style={{ fontSize: 13 }}>{TIMELINE_LABEL[i.timeline]}</div></td>
                   <td>{i.shape}</td>
-                  <td>{i.giveNames.join(" + ")}</td>
+                  <td>{i.giveNames.join(" + ")}{i.sells?.length ? <div><span className="tag bad" title="The contracts board marks him to sell">sells {i.sells.map((id) => names.get(id) ?? id).join(" + ")}</span></div> : null}</td>
                   <td>{i.getNames.join(" + ")}</td>
                   <td className="r">{signed(i.mePerGame, 2)}</td>
                   <td className="r">{signed(i.themPerGame, 2)}</td>
@@ -113,6 +122,7 @@ export default async function League({ params, searchParams }: { params: Promise
         )}
         <ul className="notes">
           <li>Each idea gains you at least 0.5 lineup points a game across your five seasons (× 0.9 each), and costs the other team nothing across theirs: contenders judged on a win-now window (× 0.5), the middle × 0.8, rebuilders × 0.9. Up to 2-for-2, the best three per team with different players to get. &quot;Grade&quot; opens it on the Trades page with every season and the contracts.</li>
+          <li>{s.sell?.length ? `Ideas selling a player the contracts board marks to sell (${s.sell.map((id) => names.get(id) ?? id).join(", ")}) come first; each team keeps its best one beyond the three (the Cap tab has the board).` : s.contractsNote ? `No sell list tonight: ${s.contractsNote}.` : "The contracts board's sell list leads these ideas once FODS's salaries are read."}</li>
           <li>👍 drafts the WordPress post with the reasoning and puts &quot;post it&quot; on your to-do (Done / Skip); you post it and make the trade on Fantrax yourself. 👎 hides it for good.{s.ideas.length > hidden ? ` ${s.ideas.length - hidden} of tonight's ideas are hidden: liked or declined.` : ""}</li>
           <li>Salaries: {s.salaries.mine && s.salaries.rosters ? `${s.salaries.mine}; ${s.salaries.rosters}. An illegal trade is never listed.` : "not checked yet: FODS has not been read (FODS_COOKIE on Trigger.dev, docs/SETUP.md §10). Check any idea on the Trades page before you post it."}</li>
         </ul>
@@ -174,6 +184,7 @@ function IdeaButtons({ idea, date, league, filters }: { idea: LeagueIdea; date: 
       {filters.team ? <input type="hidden" name="fteam" value={filters.team} /> : null}
       {filters.timeline ? <input type="hidden" name="ftimeline" value={filters.timeline} /> : null}
       {filters.shape ? <input type="hidden" name="fshape" value={filters.shape} /> : null}
+      {filters.give ? <input type="hidden" name="fgive" value={filters.give} /> : null}
     </>
   );
   const grade = `/l/${league}/trades?team=${idea.teamId}&give=${idea.give.join(",")}&get=${idea.get.join(",")}`;

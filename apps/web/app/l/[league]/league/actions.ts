@@ -12,7 +12,7 @@ const ids = (f: FormData, k: string) => field(f, k).split(",").map((s) => s.trim
 const nbaSeasonOf = (day: string) => Number(day.slice(0, 4)) + (Number(day.slice(5, 7)) >= 7 ? 1 : 0);
 
 function back(league: string, f: FormData, tone: "good" | "bad", text: string): never {
-  const filters = leagueFilterQuery(parseLeagueFilters({ fteam: field(f, "fteam"), ftimeline: field(f, "ftimeline"), fshape: field(f, "fshape") }));
+  const filters = leagueFilterQuery(parseLeagueFilters({ fteam: field(f, "fteam"), ftimeline: field(f, "ftimeline"), fshape: field(f, "fshape"), fgive: field(f, "fgive") }));
   revalidatePath("/", "layout");
   redirect(withFlash(`/l/${league}/league`, tone, text) + (filters ? `&${filters}` : ""));
 }

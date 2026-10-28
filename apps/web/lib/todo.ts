@@ -35,7 +35,7 @@ export interface TodoInput {
 
 const FAILED_WINDOW_MS = 48 * 3_600_000;
 
-type Explanation = { summary?: string; moves?: Array<{ name: string; from: string; to: string }>; expected?: number | { gainThisWeek?: number }; currentExpected?: number } | null;
+type Explanation = { summary?: string; todo?: string; moves?: Array<{ name: string; from: string; to: string }>; expected?: number | { gainThisWeek?: number }; currentExpected?: number } | null;
 
 /** One line saying what the move does, from its explanation; the type and period when it has none. */
 export function moveTitle(a: { type: string; periodKey: string; explanation: unknown }): string {
@@ -116,7 +116,9 @@ export function buildTodo(input: TodoInput): { needsYou: TodoItem[]; fyi: TodoIt
       if (a.approvalExpiresAt && a.approvalExpiresAt.getTime() <= input.now.getTime()) continue;
       moves.push({ ...base, key: `a:${a.id}`, kind: "approve", detail: [gain, "Approve or reject here or from the alert on your phone."].filter(Boolean).join(" · "), at: a.createdAt });
     } else if (a.status === "alerted") {
-      moves.push({ ...base, key: `a:${a.id}`, kind: "by-hand", detail: [gain, "Make it on the platform yourself, then tap Done here or on the alert."].filter(Boolean).join(" · "), at: a.createdAt });
+      // A row may say what "by hand" means for it (a contract decision: decide, post on WordPress, then Done or Skip).
+      const todo = (a.explanation as Explanation)?.todo;
+      moves.push({ ...base, key: `a:${a.id}`, kind: "by-hand", detail: [gain, todo ?? "Make it on the platform yourself, then tap Done here or on the alert."].filter(Boolean).join(" · "), at: a.createdAt });
     } else if (a.status === "submitted") {
       fyi.push({ ...base, key: `a:${a.id}`, kind: "waiting", detail: note ?? "Approved. The next executor pass makes it and checks it on the site.", at: a.updatedAt });
     } else if (a.status === "failed" && input.now.getTime() - a.updatedAt.getTime() <= FAILED_WINDOW_MS) {
