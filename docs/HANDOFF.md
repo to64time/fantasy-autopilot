@@ -35,8 +35,8 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - Tests: planner +13 (`nba-contracts.test.ts` on the Oct 20 page, the sell list in `nba-league.test.ts`), worker +5
     (`hawks-contracts.test.ts`: the board from saved reads, the reminders Dec 18 → Dec 29 → Jan 2, a traded player),
     web +3 (`contracts.test.ts`).
-- One reading to confirm with Kyle (in the summary): a starter-level player whose deal ends before 2029-30 is a
-  keeper to extend, not a sell-high.
+- Kyle confirmed ("A", Oct 28): a starter-level player whose deal ends before 2029-30 is a keeper to extend, not a
+  sell-high.
 - **To go live:** merge, then **Deploy jobs** (no migration; the `contract` action type already existed). The board
   appears after the first FODS read in the cloud (`FODS_COOKIE`), the league rate after FODS's Rosters page is read
   and matched; the first reminders on Dec 18 (Jan 1) and Jan 1 (Jan 15).

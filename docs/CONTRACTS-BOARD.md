@@ -44,7 +44,7 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
   line); **extend** (a keeper in the final season of a standard or 2nd-round deal: by Jan 1, or re-sign with Bird rights);
   below the line: **develop** (a rookie deal), **sell by the deadline** (a standard deal ending this season; Kyle's
   default), **sell-high** (a standard deal past this season: it fades or ends before 2029-30). A starter-level player
-  whose deal ends before 2029-30 is a keeper to extend, not a sell-high (tell Kyle if he wants those sold too).
+  whose deal ends before 2029-30 is a keeper to extend, not a sell-high (Kyle confirmed, Oct 28 2026: "A").
 - **Next season's books**: next season's salaries by kind (under contract, team options, cap holds, QOs) for the
   main roster, checked against FODS's own total for the active unit (they agreed to the dollar on the Oct 20 page:
   $206,235,374), and the room under this season's lines if every hold is renounced (next season's lines are not

@@ -1,7 +1,7 @@
 {
   "note": "Kyle's standing front-office choices for the Hawks (docs/HAWKS-FRONT-OFFICE.md, docs/CONTRACTS-BOARD.md). Read by the worker (lib/hawks-contracts.ts), which copies them into the hawks-contracts snapshot; changed only by Kyle's word, with the date.",
   "competeSeason": 2030,
-  "competeSource": "Kyle, Oct 28 2026 (multiple choice: 2029-30, the charter's 'three years from now'): a keeper is projected at starter level in 2029-30",
+  "competeSource": "Kyle, Oct 28 2026 (multiple choice: 2029-30, the charter's 'three years from now'): a keeper is projected at starter level in 2029-30; one whose deal ends before then is extended, not sold (Kyle's 'A')",
   "goingRate": "league",
   "goingRateSource": "Kyle, Oct 28 2026: dollars per point of value across all 30 teams (FODS's Rosters page with the nightly league map); until that page is read, no rate",
   "expiringDefault": "sell",
