@@ -29,12 +29,14 @@ export interface FrontOffice {
   goingRate: "league";
   expiringDefault: ExpiringDefault;
   reminders: { daysBefore: number[]; push: boolean; todo: boolean };
+  /** The free-agent suggestions (Kyle, Oct 28 2026; docs/FREE-AGENTS.md). */
+  freeAgents?: { perList: number; push: "would-start" | "never"; gLeagueClaimsInSeason: boolean };
 }
 
 export function frontOfficeConfig(): FrontOffice {
   const raw = JSON.parse(readFileSync(repoFile("leagues/hawks/front-office.json"), "utf8")) as Partial<FrontOffice>;
   if (typeof raw.competeSeason !== "number" || !raw.expiringDefault || !raw.reminders) throw new Error("leagues/hawks/front-office.json: competeSeason, expiringDefault and reminders are required");
-  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders };
+  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}) };
 }
 
 /** A team's values as `hawksTeamValues` / the plan carry them (only what the board reads). */
@@ -242,8 +244,8 @@ export async function contractReminders(db: Db, deps: { now: Date; notify: (p: R
     .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "contract"), eq(actions.status, "alerted")));
   const payloadOf = (p: unknown) => (p ?? {}) as { deadline?: string; player?: string };
 
-  // Rows of a deadline now past expire.
-  for (const r of open) {
+  // Rows of a deadline now past expire (only the board's deadline rows: a drafted signing is a contract row too).
+  for (const r of open.filter((x) => payloadOf(x.payload).deadline)) {
     const date = r.periodKey.replace(/^\d{4}-(?=\d{4}-)/, "");
     if (/^\d{4}-\d{2}-\d{2}$/.test(date) && daysUntil(today, date) < 0) {
       const t = await transition(db, { actionId: r.id, from: "alerted", to: "expired", actor: CONTRACTS_ACTOR, note: `the deadline (${date}) passed` });

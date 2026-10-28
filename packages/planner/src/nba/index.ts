@@ -10,3 +10,4 @@ export * from "./dynasty";
 export * from "./calendar";
 export * from "./league";
 export * from "./contracts";
+export * from "./free-agents";

@@ -9,7 +9,8 @@
     "./nba-league": "./src/nba/league.ts",
     "./nba-calendar": "./src/nba/calendar.ts",
     "./trade-notes": "./src/trade-notes.ts",
-    "./nba-contracts": "./src/nba/contracts.ts"
+    "./nba-contracts": "./src/nba/contracts.ts",
+    "./nba-free-agents": "./src/nba/free-agents.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",

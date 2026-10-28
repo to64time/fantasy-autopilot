@@ -133,7 +133,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   year counted from the season's first calendar year; the matchup odds' window), `parseStandings` / `fetchStandings`
   (the combined H2H table: rank, W-L-T, points for / against, Fantrax's playoff odds, by column key), `fetchRosterInfo` /
   `fetchTeamRosterInfo` (the roster with the raw response) and `trimRosterInfo` (the archived shape: every raw row, no
-  team list / period lists / draft picks); each player's injury tag (`fantraxTag`: icon types 1 GTD, 30 Out
+  team list / period lists / draft picks), `fetchFreeAgents` / `parsePlayerPool` (`players.ts`, Oct 28: the free-agent
+  pool through `getPlayerStats` `ALL_AVAILABLE`, paged, rows read wherever a `scorer` sits; **unverified** until a real
+  answer is archived, `fantrax-players` snapshot weekly); each player's injury tag (`fantraxTag`: icon types 1 GTD, 30 Out
   Indefinitely, 7 Inactive, or a tooltip naming a status). The worker archives every read as a `fantrax-roster` snapshot and each plan
   carries a `lockCheck` of Fantrax's row flag against the schedule (`hawksLockCheck`). Verified on Kyle's real capture
   and his own recorded change of Oct 21 2026
@@ -317,7 +319,14 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   Rosters page × the league map), next season's books; subpath `nba-contracts`); `lib/hawks-contracts.ts`
   (`refreshContractBoard` → the `hawks-contracts` snapshot, in the nightly sweep and after each salary read;
   `contractReminders` at the start of each Hawks plan run: by-hand `contract` rows on the to-do and a push 14 days
-  before a deadline, a second push 3 days before, expired after); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
+  before a deadline, a second push 3 days before, expired after). **Free agents** (Kyle, Oct 28 2026;
+  `docs/FREE-AGENTS.md`): `@fa/planner` `nba/free-agents.ts` (`freeAgentLists`: "Help now" by this season's lineup
+  points into an open main-roster spot, "Stash for 2029-30" for 25 and under by projected 2029-30 points, 10 each; each
+  pick's routes under the CBA (two-way, G-League claim, standard contract) with what is open, the league fee per $1M;
+  `draftSigningPost`; subpath `nba-free-agents`); `lib/hawks-free-agents.ts` (`buildFreeAgents` in the nightly sweep:
+  Fantrax's pool minus every rostered player, valued by `hawksTeamValues`, ESPN's rosters standing in only when all 30
+  rosters were read → `hawks-free-agents` snapshot; `freeAgentPush` at each Hawks plan run: a free agent who would
+  start, once per player); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
   (`app/globals.css`: paper ground, ink, green for go, rust for needs-you; light and dark). Home = the to-do across
   leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves;
   below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page
@@ -368,7 +377,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   the trade ideas with filters team / timeline / shape / gives (`fgive`: a player, or one the contracts board marks to
   sell; a `sells` tag) (`lib/hawks-league.ts`): 👍 → Operations' draft, a by-hand
   `trade_propose` row (`alerted`, Done / Skip) carrying the WordPress post (`draftTradePost`) that Kyle edits and posts
-  himself, 👎 → a declined note by names; the drafted posts; the map of all 30 teams. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
+  himself, 👎 → a declined note by names; the free agents (`components/FreeAgents.tsx`, `lib/free-agents.ts`: both
+  lists, every route, 👍 with a route picker → a by-hand `contract` row with the drafted post); the drafted posts; the
+  map of all 30 teams. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
   the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`
@@ -405,8 +416,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   to 30 s of one connection; 2-minute sessions): a Hawks plan run is about 1 unit, a lineup save about 1, so three runs
   a day with their saves come to about 180 a month, and ESPN's live injury list read at each run about 90 more (≈270);
   the nightly FODS salary read about 30 more and each trade-partner read about 1 (≈300 with a few reads a week), the
-  nightly league map (all 30 rosters in one session) about 2-3 a night, ≈80 a month (≈380); the rest is the room for
-  Yahoo in the cloud.
+  nightly league map (all 30 rosters and the free-agent pool in one session) about 2-3 a night, ≈80 a month (≈380); the
+  rest is the room for Yahoo in the cloud.
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration. Every table has
   row-level security on with no policies (migration 0004; Supabase's anon key reaches nothing, the app connects as the

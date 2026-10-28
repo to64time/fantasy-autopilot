@@ -16,7 +16,7 @@ export interface FantraxTransport {
 }
 
 /** Methods the connector may call. Anything else is refused before it leaves. */
-export const ALLOWED_METHODS = new Set(["getFantasyLeagueInfo", "getTeamRosterInfo", "getStandings", "getFantasyTeams", "getLeagueRulesOld", "getPlayerProfile", "confirmOrExecuteTeamRosterChanges"]);
+export const ALLOWED_METHODS = new Set(["getFantasyLeagueInfo", "getTeamRosterInfo", "getStandings", "getFantasyTeams", "getLeagueRulesOld", "getPlayerProfile", "getPlayerStats", "confirmOrExecuteTeamRosterChanges"]);
 /** The write methods among them: every call is logged and only setLineup may issue one. */
 export const WRITE_METHODS = new Set(["confirmOrExecuteTeamRosterChanges"]);
 
