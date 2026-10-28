@@ -6,6 +6,10 @@
  * live grade share these functions.
  */
 
+import type { NbaPlayerGame } from "@fa/ingest";
+import type { Ruleset } from "@fa/rules";
+import { scoreStatLine } from "@fa/scoring";
+
 /** B0 persistence, B1 regression without age, A1 / A2 with age (A2 adds the per-game rate). */
 export type AgingRule = "B0" | "B1" | "A1" | "A2";
 export type DraftRule = "R0" | "S1";
@@ -108,4 +112,63 @@ export function ageInSeason(dateOfBirth: string, seasonEnd: number): number | un
 /** The window's weights: `decay^i` for the current season (i = 0) and the ones after. */
 export function windowWeights(fit: Pick<DynastyFit, "window">): number[] {
   return Array.from({ length: fit.window.seasons }, (_, i) => fit.window.decay ** i);
+}
+
+// ---- Season lines (the study and the live values share them) ----
+
+export interface DynastySeasonLine {
+  athleteId: string;
+  name: string;
+  games: number;
+  points: number;
+  /** Points scaled to an 82-game season. */
+  scaled: number;
+}
+
+export interface DynastySeason {
+  season: number;
+  /** Median game count of the NBA teams. */
+  length: number;
+  lines: Map<string, DynastySeasonLine>;
+}
+
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length ? (s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2) : 0;
+};
+
+/**
+ * One season's regular-season lines: Fantrax points and games played (minutes > 0), scaled to an 82-game season by
+ * the median NBA team's game count. The caller passes the 30 NBA teams' rows only (All-Star teams left out).
+ */
+export function buildDynastySeason(season: number, games: readonly NbaPlayerGame[], ruleset: Ruleset, seasonGames = 82): DynastySeason {
+  const teamGames = new Map<string, Set<string>>();
+  const raw = new Map<string, { name: string; games: number; points: number }>();
+  for (const g of games) {
+    if (g.seasonType !== 2 || !g.team) continue;
+    const set = teamGames.get(g.team) ?? new Set<string>();
+    set.add(g.gameId);
+    teamGames.set(g.team, set);
+    if (!((g.stats.min ?? 0) > 0)) continue;
+    const r = raw.get(g.athleteId) ?? { name: g.name, games: 0, points: 0 };
+    r.games++;
+    r.points += scoreStatLine(ruleset, g.position, g.stats).total;
+    raw.set(g.athleteId, r);
+  }
+  const length = median([...teamGames.values()].map((s) => s.size).filter((n) => n >= 20));
+  const lines = new Map<string, DynastySeasonLine>();
+  for (const [id, r] of raw) lines.set(id, { athleteId: id, name: r.name, games: r.games, points: r.points, scaled: length ? (r.points * seasonGames) / length : 0 });
+  return { season, length, lines };
+}
+
+/** A player's features at origin `t` from the season lines (0 where he did not play or the season is not loaded). */
+export function dynastyFeatures(id: string, seasons: ReadonlyMap<number, DynastySeason>, t: number, age: number): DynastyFeatures {
+  const l0 = seasons.get(t)?.lines.get(id);
+  return {
+    p0: l0?.scaled ?? 0,
+    p1: seasons.get(t - 1)?.lines.get(id)?.scaled ?? 0,
+    p2: seasons.get(t - 2)?.lines.get(id)?.scaled ?? 0,
+    rate: l0 && l0.games > 0 ? (82 * l0.points) / l0.games : 0,
+    age,
+  };
 }

@@ -4,10 +4,8 @@
  * (B1) on his points 1-5 seasons ahead; and does a draft-slot curve beat the round's mean for rookies and picks.
  * Pure functions over parsed rows; `tools/backtest-nba-dynasty.ts` reads the files and writes the report and the fit.
  */
-import { type NbaPlayerGame, normalizeNbaName } from "@fa/ingest";
-import { type AgingRule, DYNASTY_AGE, type DraftYear, type DynastyFeatures, type DynastyFit, agingDesign, draftSlotValue, projectSeasonAhead } from "@fa/models";
-import type { Ruleset } from "@fa/rules";
-import { scoreStatLine } from "@fa/scoring";
+import { normalizeNbaName } from "@fa/ingest";
+import { type AgingRule, DYNASTY_AGE, type DraftYear, type DynastyFeatures, type DynastyFit, type DynastySeason, agingDesign, draftSlotValue, dynastyFeatures, projectSeasonAhead } from "@fa/models";
 import { spearman } from "./run";
 
 export const DYNASTY_STUDY = {
@@ -25,48 +23,6 @@ export const DYNASTY_STUDY = {
   draftTestFirst: 2015,
   lambdaGrid: Array.from({ length: 30 }, (_, i) => (i + 1) / 100),
 } as const;
-
-export interface DynastySeasonLine {
-  athleteId: string;
-  name: string;
-  games: number;
-  points: number;
-  /** Points scaled to an 82-game season. */
-  scaled: number;
-}
-
-export interface DynastySeason {
-  season: number;
-  /** Median game count of the NBA teams. */
-  length: number;
-  lines: Map<string, DynastySeasonLine>;
-}
-
-const median = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s.length ? (s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2) : 0;
-};
-
-/** One season's regular-season lines (the caller passes the 30 NBA teams' rows only). A game played = minutes > 0. */
-export function buildDynastySeason(season: number, games: readonly NbaPlayerGame[], ruleset: Ruleset, seasonGames = 82): DynastySeason {
-  const teamGames = new Map<string, Set<string>>();
-  const raw = new Map<string, { name: string; games: number; points: number }>();
-  for (const g of games) {
-    if (g.seasonType !== 2 || !g.team) continue;
-    const set = teamGames.get(g.team) ?? new Set<string>();
-    set.add(g.gameId);
-    teamGames.set(g.team, set);
-    if (!((g.stats.min ?? 0) > 0)) continue;
-    const r = raw.get(g.athleteId) ?? { name: g.name, games: 0, points: 0 };
-    r.games++;
-    r.points += scoreStatLine(ruleset, g.position, g.stats).total;
-    raw.set(g.athleteId, r);
-  }
-  const length = median([...teamGames.values()].map((s) => s.size).filter((n) => n >= 20));
-  const lines = new Map<string, DynastySeasonLine>();
-  for (const [id, r] of raw) lines.set(id, { athleteId: id, name: r.name, games: r.games, points: r.points, scaled: length ? (r.points * seasonGames) / length : 0 });
-  return { season, length, lines };
-}
 
 /** NBA-Stats ages by ESPN id: a normalized name carried by one NBA-Stats player and one ESPN player that season. */
 export function matchSeasonAges(season: DynastySeason, rows: ReadonlyArray<{ playerId: string; name: string; age: number }>): { ages: Map<string, number>; unmatched: number } {
@@ -105,20 +61,13 @@ export function buildDynastySamples(seasons: ReadonlyMap<number, DynastySeason>,
   for (let t = opts.firstOrigin; t < opts.lastSeason; t++) {
     const cur = seasons.get(t);
     const prev = seasons.get(t - 1);
-    const prev2 = seasons.get(t - 2);
     if (!cur) continue;
     const ids = new Set([...cur.lines.keys(), ...(prev?.lines.keys() ?? [])]);
     for (const id of ids) {
       const ageT = ages.get(t)?.get(id) ?? (ages.get(t - 1)?.get(id) !== undefined ? ages.get(t - 1)!.get(id)! + 1 : undefined);
       if (ageT === undefined) continue;
       const l0 = cur.lines.get(id);
-      const features: DynastyFeatures = {
-        p0: l0?.scaled ?? 0,
-        p1: prev?.lines.get(id)?.scaled ?? 0,
-        p2: prev2?.lines.get(id)?.scaled ?? 0,
-        rate: l0 && l0.games > 0 ? (82 * l0.points) / l0.games : 0,
-        age: ageT,
-      };
+      const features: DynastyFeatures = dynastyFeatures(id, seasons, t, ageT);
       const outcomes: Array<number | undefined> = [];
       for (let k = 1; k <= opts.maxK; k++) {
         const s = seasons.get(t + k);

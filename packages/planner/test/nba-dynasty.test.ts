@@ -1,0 +1,93 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type DynastyFit, type DynastySeason, projectSeasonAhead } from "@fa/models";
+import { describe, expect, it } from "vitest";
+import { type DynastyAsset, NBA_DYNASTY_PER_GAME, dynastyPickTable, gradeNbaDynastyTrade, nbaDynastyValues, pickWindowValues, seasonLabel } from "../src/nba";
+
+const fit = JSON.parse(readFileSync(join(__dirname, "../../../fixtures/models/nba-dynasty-v1.json"), "utf8")) as DynastyFit;
+
+const line = (id: string, scaled: number, games = 70) => [id, { athleteId: id, name: id, games, points: (scaled * games) / 82, scaled }] as const;
+const season = (s: number, lines: Array<readonly [string, { athleteId: string; name: string; games: number; points: number; scaled: number }]>): [number, DynastySeason] => [s, { season: s, length: 82, lines: new Map(lines) }];
+const seasons = new Map([
+  season(2024, [line("vet", 2400), line("young", 600), line("hurt", 2500)]),
+  season(2025, [line("vet", 2300), line("young", 1100), line("hurt", 2500)]),
+  season(2026, [line("vet", 2200), line("young", 1500)]),
+]);
+const ctx = { fit, currentSeason: 2027, seasons, draft: [{ draft: 2026, round: 1 as const, overall: 3, name: "Rookie Three" }] };
+
+describe("NBA dynasty values", () => {
+  it("values veterans with the curve from the last completed season, aged on June 30", () => {
+    const [vet, young] = nbaDynastyValues(ctx, [
+      { id: "1", name: "Vet", athleteId: "vet", dateOfBirth: "1993-01-15" },
+      { id: "2", name: "Young", athleteId: "young", dateOfBirth: "2005-02-01" },
+    ]);
+    expect(vet).toMatchObject({ basis: "curve", age: 34 });
+    expect(vet!.later).toHaveLength(4);
+    // 2027-28 is two seasons after the origin (2025-26), at his origin age 33
+    expect(vet!.later[0]).toBe(Math.round(projectSeasonAhead(fit, { p0: 2200, p1: 2300, p2: 2400, rate: 2200, age: 33 }, 2)));
+    expect(young!.later[3]!).toBeGreaterThan(vet!.later[3]!);
+    expect(vet!.note).toMatch(/2025-26 2200/);
+  });
+
+  it("flags a lost season, an unknown age and an undrafted rookie; values a drafted rookie from his slot", () => {
+    const [hurt, noAge, rookie, undrafted, gone, unmatched] = nbaDynastyValues(ctx, [
+      { id: "h", name: "Hurt", athleteId: "hurt", dateOfBirth: "1999-03-01", playsNow: true },
+      { id: "n", name: "No Age", athleteId: "vet" },
+      { id: "r", name: "Rookie Three", athleteId: "r3", dateOfBirth: "2007-01-01" },
+      { id: "u", name: "Walk On", athleteId: "u1", dateOfBirth: "2004-01-01", playsNow: true },
+      { id: "g", name: "Long Gone", athleteId: "g1", dateOfBirth: "1990-01-01" },
+      { id: "x", name: "Nobody" },
+    ]);
+    expect(hurt!.flags.join(" ")).toMatch(/missed all of 2025-26 and plays now/);
+    expect(noAge!.flags.join(" ")).toMatch(/age unknown/);
+    expect(rookie).toMatchObject({ basis: "draft" });
+    expect(rookie!.note).toMatch(/NBA pick 3 in 2026/);
+    expect(undrafted).toMatchObject({ basis: "undrafted" });
+    expect(rookie!.later[0]!).toBeGreaterThan(undrafted!.later[0]!);
+    expect(gone).toMatchObject({ basis: "none", later: [0, 0, 0, 0] });
+    expect(unmatched).toMatchObject({ basis: "none" });
+  });
+
+  it("a pick counts from its rookie season, at its round's mean", () => {
+    expect(pickWindowValues(fit, { year: 2027, round: 1 }, 2027)[0]).toBe(0);
+    const v = pickWindowValues(fit, { year: 2027, round: 1 }, 2027);
+    expect(v[1]!).toBeGreaterThan(0);
+    expect(pickWindowValues(fit, { year: 2031, round: 1 }, 2027)).toEqual([0, 0, 0, 0, 0]);
+    expect(pickWindowValues(fit, { year: 2027, round: 2 }, 2027)[1]!).toBeLessThan(v[1]!);
+    expect(dynastyPickTable(fit, 2027).find((p) => p.year === 2028 && p.round === 1)!.values).toEqual(pickWindowValues(fit, { year: 2028, round: 1 }, 2027));
+    expect(seasonLabel(2027)).toBe("2026-27");
+  });
+});
+
+describe("NBA dynasty trade grade", () => {
+  const a = (id: string, values: number[], kind: DynastyAsset["kind"] = "player"): DynastyAsset => ({ id, name: id, kind, values });
+  const lineup = { starters: 1, benchWeight: 0, acceptGain: 40, considerLoss: 40 };
+  const opts = { seasons: [2027, 2028, 2029], weights: [1, 0.9, 0.81], gamesLeft: 70, lineup };
+
+  it("trading an old star for a young one: worse this season, better across the window", () => {
+    const me = { roster: [a("old", [2000, 1500, 1000])], gives: ["old"] };
+    const them = { roster: [a("kid", [1700, 1900, 2100])], gives: ["kid"] };
+    const g = gradeNbaDynastyTrade(me, them, opts);
+    expect(g.my.bySeason.map((x) => x.delta)).toEqual([-300, 400, 1100]);
+    const delta = -300 + 0.9 * 400 + 0.81 * 1100;
+    expect(g.my.delta).toBeCloseTo(delta, 6);
+    expect(g.my.perGame).toBeCloseTo(delta / (70 + 0.9 * 82 + 0.81 * 82), 6);
+    expect(g.verdict).toBe(g.my.perGame >= NBA_DYNASTY_PER_GAME ? "accept" : "consider");
+    expect(g.reasons.join(" ")).toMatch(/2026-27 -300.0, 2027-28 \+400.0, 2028-29 \+1100.0/);
+    expect(g.their.perGame).toBeCloseTo(-g.my.perGame, 6);
+  });
+
+  it("a pick I give leaves my side's later seasons and joins theirs", () => {
+    const me = { roster: [a("star", [2000, 2000, 2000]), a("p27", [0, 800, 900], "pick")], gives: ["p27"] };
+    const them = { roster: [a("role", [900, 900, 900])], gives: ["role"] };
+    const g = gradeNbaDynastyTrade(me, them, { ...opts, lineup: { ...lineup, starters: 2 } });
+    expect(g.my.bySeason.map((x) => x.delta)).toEqual([900, 100, 0]);
+    expect(g.their.bySeason.map((x) => x.delta)).toEqual([-900, -100, 0]);
+    expect(g.reasons.join(" ")).toMatch(/round's average slot/);
+  });
+
+  it("names unknown ids instead of throwing", () => {
+    const g = gradeNbaDynastyTrade({ roster: [a("x", [1, 1, 1])], gives: ["nope"] }, { roster: [], gives: [] }, opts);
+    expect(g.reasons.join(" ")).toMatch(/unknown ids: nope/);
+  });
+});

@@ -13,10 +13,8 @@ import {
   DYNASTY_STUDY,
   type DraftPickRow,
   type DynastySample,
-  type DynastySeason,
   buildDraftSamples,
   buildDynastySamples,
-  buildDynastySeason,
   crossValidateAging,
   evaluateAging,
   evaluateDraft,
@@ -26,7 +24,7 @@ import {
   matchSeasonAges,
 } from "@fa/backtest";
 import { ESPN_TEAM_IDS, parseCsv, parseNbaPlayerBox, parseParquet } from "@fa/ingest";
-import { type AgingRule, type DynastyFit, projectSeasonAhead } from "@fa/models";
+import { type AgingRule, type DynastyFit, type DynastySeason, buildDynastySeason, projectSeasonAhead } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 
 const { values } = parseArgs({

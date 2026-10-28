@@ -13,6 +13,8 @@ export interface NbaRosterPlayer {
   /** G, F, C, PG, SG, SF, PF. */
   position: string;
   status: string;
+  /** "YYYY-MM-DD" (ESPN's `date_of_birth`), when the file has it: the dynasty value's age. */
+  dateOfBirth?: string;
 }
 
 export function parseNbaRosters(rows: Iterable<Row>): NbaRosterPlayer[] {
@@ -26,6 +28,7 @@ export function parseNbaRosters(rows: Iterable<Row>): NbaRosterPlayer[] {
       team: ESPN_TEAM_IDS[teamId] ?? normalizeNbaTeam(r.team_abbreviation),
       position: (r.position_abbreviation ?? "").toUpperCase(),
       status: r.status_name ?? "",
+      ...(r.date_of_birth && /^\d{4}-\d{2}-\d{2}/.test(r.date_of_birth) ? { dateOfBirth: r.date_of_birth.slice(0, 10) } : {}),
     });
   }
   return out;
