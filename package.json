@@ -26,6 +26,7 @@
     "backtest:nba:layers": "tsx tools/backtest-nba-layers.ts",
     "backtest:nba:returned": "tsx tools/backtest-nba-returned.ts",
     "backtest:nba:vacated": "tsx tools/backtest-nba-vacated.ts",
+    "backtest:nba:dynasty": "tsx tools/backtest-nba-dynasty.ts",
     "backtest:roster": "tsx tools/backtest-roster.ts",
     "backtest:roster:merge": "tsx tools/backtest-roster-merge.ts",
     "backtest:roster:rescore": "tsx tools/backtest-roster-rescore.ts",

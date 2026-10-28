@@ -4,6 +4,47 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3l, continued — Oct 27-28, 2026 (9:30 PM PT on) — dynasty value for the Hawks (built, not merged)
+- **The study** (`docs/NBA-DYNASTY.md`, pre-registered before the run, commit `90369dd`; `pnpm backtest:nba:dynasty`,
+  `docs/backtest/nba-dynasty.json`): 12,394 player-seasons, train origins 2005-2016, test 2018-2025.
+  - **Aging curve A2 ships**: last three seasons + per-game rate × (1, age, age²). Test slice RMSE summary 2,057 vs
+    B0 (persistence) 2,536 and B1 (no age) 2,193; five-season rank ρ 0.771 vs 0.691 / 0.700; young-vs-old pairs
+    73% right vs 53% / 58%. H1-H3 all held. Caveat: its level ran 7-11% high on the test seasons (the ranking is the
+    gain); the fixture is refit through 2026.
+  - **A-2 lost season** (pre-registered after A's run): train picked "as is", test favoured skipping the lost season;
+    by the rule "as is" stays, so such a player is **flagged** in the grade, not revalued.
+  - **Draft-slot curve S1 ships** (2,113 vs the round mean's 2,289); 1,146 of 1,380 picks matched.
+  - Fit `fixtures/models/nba-dynasty-v1.json`.
+- **Built:** `@fa/models` `nba/dynasty.ts`, `@fa/backtest` `nba-dynasty.ts`, `@fa/planner` `nba/dynasty.ts` +
+  `gradeNbaDynastyTrade`, ingest (`parseNbaDraft`, birthdates, two sources), the worker (`loadHawksSources(…,
+  { dynasty })`, `hawksDynasty` on the plan and on trade-partner reads), the site (verdict = five seasons; a table by
+  season; each traded player's values, basis and contract; league fee by FODS's season columns; this season beside
+  it) and `pnpm hawks:trade`. Tests: models +6, planner +6, worker +1, web +1; `pnpm check` 858 passed, `next build`
+  passes.
+- **Checked on live files** (Oct 21 roster): Darryn Peterson valued from NBA pick 1, Noa Essengue from pick 9 (2025),
+  Kuzma 31 declining 880 → 452, Cole Anthony found from last season's box scores but no birthdate (flagged, valued as
+  27). Cameron Thomas had no value until the alias: ESPN calls him "Cam Thomas"; **Kyle confirmed it is him (Oct 28)**,
+  so `leagues/hawks/name-aliases.json` now maps `"Cameron Thomas": "Cam Thomas"`.
+- **Known limit worth a study next:** the later seasons see completed seasons only, so a hot or cold start this
+  season (Achiuwa 24.5/g vs 1,335 last season) is in this season's value but not the later ones.
+- **To go live:** open the PR, merge after CI, run **Deploy jobs** (no migration). The Trades page shows the five-season
+  verdict after the next Hawks plan run; a partner read before then needs "Read again".
+
+### Earlier in this part: the decisions
+Same chat and branch (`claude/dazzling-ritchie-ugtd8o`, on main `b4b5a91`). Kyle: "build A, dynasty value" (the first
+of the not-yet-picked list). Asked first (multiple choice):
+- **Long view: 5 seasons**, each later season worth 0.9 of the one before (this season 1, then 0.9 / 0.81 / 0.73 /
+  0.66). The Hawks trade verdict moves to this weighted value; this season's number stays beside it.
+- **Contracts as facts beside the grade**: salary per year, years left, options / QO, and the trade's change to the
+  league-fee bill in real dollars at today's tiers. The verdict stays on fantasy value.
+- **Ages from sportsdataverse's NBA-Stats season files** (every player-season 2003-2026; CC BY redistribution, NBA.com's
+  own terms bar fantasy use of its statistics: grey, Kyle's choice), **used only to fit the aging curve**; live ages
+  come from ESPN's roster files (date of birth, CC BY).
+- **Picks valued from draft history**: ESPN's draft files 2003-2026 + box scores (what each draft slot produced); a
+  future pick uses the average slot of its round until the order is known.
+- Raw inputs downloaded to `data/raw/nba/history/` (gitignored): `player_box_<2003-2026>.parquet`,
+  `nba_stats_season_<2003-2026>.csv`, `draft_<2003-2026>.csv`, `rosters_<2025-2027>.csv`.
+
 ## Session 3l — Tuesday Oct 27, 2026 (6 PM PT) — item 8 live (PR #44 merged, Deploy jobs 19)
 New chat, branch `claude/dazzling-ritchie-ugtd8o`. Kyle pasted the end-of-chat summary of 3k; its first step (his own
 ask in 3k: "open the PR and merge it, then run deploy jobs") was done:

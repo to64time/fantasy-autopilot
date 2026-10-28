@@ -80,8 +80,8 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
 }
 
 /**
- * Another team's roster from Fantrax (archived as a `fantrax-roster` read "trade"), then its rest-of-season values
- * (`hawks-team-values`), computed like the Hawks' own. The Fantrax connection closes before the sources load.
+ * Another team's roster from Fantrax (archived as a `fantrax-roster` read "trade"), then its rest-of-season and
+ * dynasty values (`hawks-team-values`), computed like the Hawks' own. The Fantrax connection closes before the sources load.
  */
 export async function readHawksTeam(db: Db, deps: { teamId: string; now: Date; openFantrax: () => FantraxSession; sources: () => Promise<HawksSources> }): Promise<string> {
   const date = easternDay(deps.now);
@@ -93,10 +93,10 @@ export async function readHawksTeam(db: Db, deps: { teamId: string; now: Date; o
     await fx.close();
   }
   await archiveFantraxRoster(db, { data: read.data, date, now: deps.now, teamId: read.roster.teamId, read: "trade" });
-  const { ruleset, fit, crosswalk, aliases } = hawksConfig();
+  const { ruleset, fit, crosswalk, aliases, dynastyFit } = hawksConfig();
   const sources = await deps.sources();
   sources.ruleset = ruleset;
-  const values = hawksTeamValues({ roster: read.roster, sources, fit, date, crosswalk, aliases });
+  const values = hawksTeamValues({ roster: read.roster, sources, fit, date, crosswalk, aliases, dynastyFit });
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fantrax", kind: "hawks-team-values", periodKey: date, fetchedAt: deps.now, payload: { ...values, generatedAt: deps.now.toISOString(), teams: read.roster.teams } });
   return `${values.teamName}: ${values.ros.length} players valued${values.unmatched.length ? `; no ESPN match for ${values.unmatched.join(", ")}` : ""}`;
 }

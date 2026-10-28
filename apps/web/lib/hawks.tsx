@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { actions, snapshots } from "@fa/db";
 import { db } from "@/lib/db";
 import { statusLabel } from "@/lib/format";
+import type { DynastyPayload } from "@/lib/hawks-trade";
 
 export interface HawksPlanPayload {
   date: string;
@@ -23,6 +24,8 @@ export interface HawksPlanPayload {
   bench: Array<{ id?: string; name: string; slot: string; expected: number; note: string }>;
   emptyValueSlots: string[];
   unmatched: string[];
+  /** Later-season values (plans since the dynasty values shipped, docs/NBA-DYNASTY.md). */
+  dynasty?: DynastyPayload;
   /** Rest-of-season values (plans made with a fit). */
   ros?: Array<{ id: string; name: string; gamesRemaining: number; perGame: number; pPlay: number; ros: number; horizonGames: number; horizon: number; note: string }>;
   matchup?: { opponentTeamId: string; opponentName?: string; dates: string[]; window?: "fantrax" | "assumed"; period?: number; periodLabel?: string; daysPlayed?: number; pWin: number; expected: number; theirExpected: number; p10: number; p90: number };

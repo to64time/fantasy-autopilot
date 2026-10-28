@@ -40,7 +40,7 @@ export interface NbaTradeGrade {
 }
 
 /** Lineup-weighted value of a roster: the top `starters` by ROS in full, the rest at `benchWeight`. */
-export function teamValue(roster: readonly RosPlayerValue[], weights: NbaTradeWeights, key: (p: RosPlayerValue) => number = (p) => p.ros): number {
+export function teamValue<T = RosPlayerValue>(roster: readonly T[], weights: NbaTradeWeights, key: (p: T) => number = (p) => (p as RosPlayerValue).ros): number {
   const sorted = [...roster].map(key).sort((a, b) => b - a);
   return sorted.reduce((s, v, i) => s + (i < weights.starters ? v : weights.benchWeight * v), 0);
 }
@@ -80,4 +80,94 @@ export function gradeNbaTrade(me: NbaTradeSide, them: NbaTradeSide, weights: Nba
 
 function missing(id: string): RosPlayerValue {
   return { id, name: id, gamesRemaining: 0, perGame: 0, pPlay: 0, ros: 0, horizonGames: 0, horizon: 0, note: "unknown player id" };
+}
+
+// ---- The dynasty window (docs/NBA-DYNASTY.md → "The grade with the window") ----
+
+/** A player or a pick with a value in each season of the window (index 0 = the current season's rest of season). */
+export interface DynastyAsset {
+  id: string;
+  name: string;
+  kind: "player" | "pick";
+  values: number[];
+  note?: string;
+  flags?: string[];
+}
+
+export interface NbaDynastySide {
+  /** Everything counted for the side: its players, plus the picks it gives in this trade. */
+  roster: readonly DynastyAsset[];
+  gives: readonly string[];
+}
+
+export interface NbaDynastyTeamChange {
+  bySeason: Array<{ season: number; before: number; after: number; delta: number }>;
+  /** `Σ_s w_s · delta_s`. */
+  delta: number;
+  /** `delta / Σ_s w_s G_s`: the change per team game across the window. */
+  perGame: number;
+}
+
+export interface NbaDynastyGrade {
+  seasons: number[];
+  weights: number[];
+  /** Games left this season (the window's first `G`); later seasons count 82. */
+  gamesLeft: number;
+  my: NbaDynastyTeamChange;
+  their: NbaDynastyTeamChange;
+  verdict: "accept" | "consider" | "reject";
+  reasons: string[];
+  give: DynastyAsset[];
+  get: DynastyAsset[];
+  /** Accept at +this per game, reject at −this: today's ±40 over ~75 games left, carried over (heuristic). */
+  perGameThreshold: number;
+}
+
+export const NBA_DYNASTY_PER_GAME = 0.5;
+
+const label = (s: number) => `${s - 1}-${String(s % 100).padStart(2, "0")}`;
+
+export function gradeNbaDynastyTrade(me: NbaDynastySide, them: NbaDynastySide, opts: { seasons: number[]; weights: number[]; gamesLeft: number; lineup?: NbaTradeWeights; perGame?: number }): NbaDynastyGrade {
+  const lineup = opts.lineup ?? NBA_TRADE_WEIGHTS;
+  const threshold = opts.perGame ?? NBA_DYNASTY_PER_GAME;
+  const pick = (side: NbaDynastySide) => side.gives.map((id) => side.roster.find((a) => a.id === id) ?? { id, name: id, kind: "player" as const, values: opts.seasons.map(() => 0), note: "unknown id" });
+  const give = pick(me);
+  const get = pick(them);
+  const games = opts.seasons.map((_, i) => (i === 0 ? opts.gamesLeft : 82));
+  const denom = opts.weights.reduce((s, w, i) => s + w * games[i]!, 0);
+  const change = (side: NbaDynastySide, incoming: DynastyAsset[]): NbaDynastyTeamChange => {
+    const after = [...side.roster.filter((a) => !side.gives.includes(a.id)), ...incoming];
+    const bySeason = opts.seasons.map((season, i) => {
+      const before = teamValue(side.roster, lineup, (a) => a.values[i] ?? 0);
+      const afterV = teamValue(after, lineup, (a) => a.values[i] ?? 0);
+      return { season, before, after: afterV, delta: afterV - before };
+    });
+    const delta = bySeason.reduce((s, x, i) => s + opts.weights[i]! * x.delta, 0);
+    return { bySeason, delta, perGame: denom ? delta / denom : 0 };
+  };
+  const my = change(me, get);
+  const their = change(them, give);
+  const r1 = (x: number) => (x >= 0 ? "+" : "") + (Math.round(x * 10) / 10).toFixed(1);
+  const reasons: string[] = [];
+  let verdict: NbaDynastyGrade["verdict"];
+  const span = `over ${label(opts.seasons[0]!)} to ${label(opts.seasons[opts.seasons.length - 1]!)}`;
+  if (my.perGame >= threshold) {
+    verdict = "accept";
+    reasons.push(`my lineup gains ${r1(my.perGame)} points a game ${span} (later seasons × ${opts.weights.slice(1).map((w) => w.toFixed(2)).join(" / ")})`);
+  } else if (my.perGame <= -threshold) {
+    verdict = "reject";
+    reasons.push(`my lineup loses ${r1(-my.perGame)} points a game ${span}`);
+  } else {
+    verdict = "consider";
+    reasons.push(`close ${span}: ${r1(my.perGame)} points a game for me`);
+  }
+  const seasonsText = my.bySeason.map((x) => `${label(x.season)} ${r1(x.delta)}`).join(", ");
+  reasons.push(`by season (lineup-weighted points): ${seasonsText}`);
+  if (their.perGame <= -threshold) reasons.push(`they lose ${r1(-their.perGame)} a game: unlikely to accept as is`);
+  else if (their.perGame > 0) reasons.push(`they also gain ${r1(their.perGame)} a game`);
+  for (const a of [...give, ...get]) for (const f of a.flags ?? []) reasons.push(`${a.name}: ${f}`);
+  if ([...give, ...get].some((a) => a.kind === "pick")) reasons.push("picks are valued at their round's average slot (the order is not known yet)");
+  const unknown = [...give, ...get].filter((a) => a.note === "unknown id");
+  if (unknown.length) reasons.push(`unknown ids: ${unknown.map((a) => a.id).join(", ")}`);
+  return { seasons: opts.seasons, weights: opts.weights, gamesLeft: opts.gamesLeft, my, their, verdict, reasons, give, get, perGameThreshold: threshold };
 }

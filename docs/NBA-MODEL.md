@@ -21,6 +21,9 @@ player's own spread, independent draws.
 | 3 D | second / third night back | 0.55 / 0.72, +0.12 lineup pts | v1.3 |
 | 4 | vacated minutes | worse at every β | no change |
 
+The dynasty layer (later seasons and draft picks for the Hawks' trade grade, Oct 27-28 2026) has its own deep dive:
+`docs/NBA-DYNASTY.md` (aging curve A2, draft-slot curve S1, `fixtures/models/nba-dynasty-v1.json`).
+
 Untestable until a season of ESPN snapshots exists (archived daily by `hawks-daily` as `nba-injuries` / `nba-depth`
 snapshots): the GTD factor, the depth-rank prior for players without games, a teammate's first-night absence from
 his OUT tag. Everything below is the record, newest round last.

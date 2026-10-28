@@ -11,9 +11,9 @@ import { leagues, recentReadRequests, saveTaskToken } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
-import { DEPTH_RANK_MINUTES, type NbaIdCrosswalk, type RosPlayerInput, gradeNbaTrade, nbaAppearances, nbaRestOfSeason, resolveNbaIds } from "@fa/planner";
+import { DEPTH_RANK_MINUTES, type NbaIdCrosswalk, type RosPlayerInput, gradeNbaDynastyTrade, gradeNbaTrade, nbaAppearances, nbaRestOfSeason, resolveNbaIds } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
-import { capView, contractFor, franchiseKey, gradeHawksTrade, normName, pickKey } from "../lib/hawks-trade";
+import { capView, contractFor, dynastyAssets, franchiseKey, gradeHawksTrade, normName, pickKey } from "../lib/hawks-trade";
 import { askRead } from "../lib/reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -86,6 +86,39 @@ describe("the Hawks' trade grade on the site", () => {
     // the 2030 1st can go (2029 and 2031 still hold 1sts); before Nov 15 the offseason-signing reminder shows
     expect(r.check!.verdict).toBe("legal");
     expect(r.check!.findings.some((f) => f.text.includes("2026-11-15"))).toBe(true);
+  });
+
+  it("the verdict is the five-season grade when both sides carry dynasty values; contracts and the fee are facts beside it", async () => {
+    const ros = await cliRos(mine);
+    const later = (name: string) => (name === "Jordan Poole" ? [800, 700, 600, 500] : name === "Kyle Kuzma" ? [300, 200, 100, 0] : [400, 300, 200, 100]);
+    const dynasty = { model: "nba-dynasty-v1", currentSeason: 2027, window: { seasons: 5, decay: 0.9 }, values: mine.players.map((p) => ({ id: p.scorerId, name: p.name, later: later(p.name), basis: "curve", note: "", flags: p.name === "Kyle Kuzma" ? ["missed all of 2025-26 and plays now"] : [] })), picks: [{ year: 2030, round: 1 as const, values: [0, 0, 0, 0, 600] }] };
+    const stored = JSON.parse(JSON.stringify(dynasty));
+    const give = [idOf("Jordan Poole")];
+    const get = [idOf("Kyle Kuzma")];
+    const pick = pickKey({ year: 2030, round: 1, from: "ATL" });
+    const me = { name: "Atlanta Hawks", players: players(mine), ros, cap: myTeam, dynasty: stored };
+    const them = { name: "Boston Celtics", players: players(mine), ros, rosters: theirRosters, dynasty: stored };
+    const r = gradeHawksTrade({ date: "2026-10-27", me, them, give, get, givePicks: [pick], ruleset });
+    const pickAsset = { id: `pick:${pick}`, name: "2030 1st (ATL)", kind: "pick" as const, values: [0, 0, 0, 0, 600] };
+    const direct = gradeNbaDynastyTrade(
+      { roster: [...dynastyAssets(me, dynasty), pickAsset], gives: [...give, pickAsset.id] },
+      { roster: dynastyAssets(them, dynasty), gives: get },
+      { seasons: [2027, 2028, 2029, 2030, 2031], weights: [1, 0.9, 0.81, 0.9 ** 3, 0.9 ** 4], gamesLeft: Math.max(...ros.map((x) => x.gamesRemaining)) },
+    );
+    expect(r.dynasty).toEqual(direct);
+    expect(r.dynasty!.give.map((a) => a.name)).toEqual(["Jordan Poole", "2030 1st (ATL)"]);
+    expect(r.dynasty!.reasons.join(" ")).toMatch(/Kyle Kuzma: missed all of 2025-26/);
+    expect(r.grade).toEqual(gradeNbaTrade({ roster: ros, gives: give }, { roster: ros, gives: get }));
+    // FODS's contracts by name; my fee this season at today's tiers
+    const poole = r.contracts.find((c) => c.name === "Jordan Poole")!;
+    expect(poole).toMatchObject({ side: "give", found: true, salary: 30_235_957 });
+    expect(r.contracts.find((c) => c.name === "Kyle Kuzma")).toMatchObject({ side: "get", found: true, salary: 35_000_000 });
+    expect(r.fees[0]).toMatchObject({ season: "2026-27", payrollBefore: 199_446_757, payrollAfter: 199_446_757 - 30_235_957 + 35_000_000, feeBefore: 41.76 });
+    expect(r.fees[0]!.feeAfter).toBeGreaterThan(41.76);
+    // A partner read before dynasty values existed: this season's grade, and why.
+    const old = gradeHawksTrade({ date: "2026-10-27", me, them: { ...them, dynasty: undefined }, give, get, givePicks: [], ruleset });
+    expect(old.dynasty).toBeUndefined();
+    expect(old.dynastyNote).toMatch(/read them again/);
   });
 
   it("an unmatched name leaves that salary unknown, and a G-League player is graded at 0 and flagged", async () => {

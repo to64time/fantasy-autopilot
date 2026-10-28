@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { BrowserFantraxTransport, FantraxClient, type FantraxRoster, type FantraxTag, LoginRequiredError, fantraxTag, type MatchupPeriod, addDays, fetchRosterInfo, toRulesRoster, trimRosterInfo } from "@fa/connector-fantrax";
 import {
+  ESPN_TEAM_IDS,
   SOURCES,
   fetchBytes,
   fetchText,
@@ -21,6 +22,7 @@ import {
   parseCsv,
   parseEspnLiveInjuries,
   parseNbaDepthCharts,
+  parseNbaDraft,
   parseNbaInjuries,
   parseNbaPlayerBox,
   parseNbaRosters,
@@ -28,9 +30,9 @@ import {
   parseParquet,
   saveSnapshot,
 } from "@fa/ingest";
-import type { NbaFit } from "@fa/models";
-import { appearanceRate, projectNba } from "@fa/models";
-import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type MatchupOdds, type MatchupPlayer, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, matchupOdds, nbaAppearances, nbaDayContexts, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
+import type { DynastyFit, DynastySeason, NbaFit } from "@fa/models";
+import { appearanceRate, buildDynastySeason, projectNba } from "@fa/models";
+import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type DynastySources, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, dynastyPickTable, dynastyPlayerInputs, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { type Db, snapshots } from "@fa/db";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
@@ -52,6 +54,23 @@ export interface HawksSources {
   liveInjuries?: { fetchedAt: Date; byAthlete: Map<string, NbaLiveInjury> };
   depth: ReturnType<typeof latestNbaDepth>;
   fetchedAt: Date;
+  /** The dynasty value's inputs (docs/NBA-DYNASTY.md), when asked for: the last three seasons' lines and the draft. */
+  dynasty?: HawksDynastySources;
+  /** Why they could not be loaded (the plan goes out without dynasty values). */
+  dynastyError?: string;
+}
+
+export type HawksDynastySources = DynastySources;
+
+/** Every roster player's later-season values (the G-League unit too: a dynasty asset) and the pick table, for the site. */
+export interface HawksDynasty {
+  model: string;
+  currentSeason: number;
+  /** Kyle's window (the fit's): the site weighs the seasons without the fit. */
+  window: { seasons: number; decay: number };
+  values: NbaDynastyValue[];
+  picks: Array<{ year: number; round: 1 | 2; values: number[] }>;
+  note?: string;
 }
 
 export interface HawksPlanInput {
@@ -67,6 +86,8 @@ export interface HawksPlanInput {
   crosswalk?: NbaIdCrosswalk;
   /** The planning instant: a player whose game has tipped off by then is locked, whatever Fantrax's row says. */
   now?: Date;
+  /** The dynasty fit (`fixtures/models/nba-dynasty-v1.json`); with `sources.dynasty`, the plan carries dynasty values. */
+  dynastyFit?: DynastyFit;
   /** Since when Fantrax has shown each player's current tag (`fantraxTagSince`, from the archived reads). */
   fantraxTagSince?: Map<string, Date>;
 }
@@ -183,6 +204,8 @@ export interface HawksDayPlan {
   model: string;
   /** Rest-of-season values per main-roster player (with a fit only), best first. */
   ros: RosPlayerValue[];
+  /** Later-season values per roster player (with the dynasty fit only). */
+  dynasty?: HawksDynasty;
   /** The two-day matchup odds when the opponent's roster could be read; else why not. */
   matchup?: HawksMatchup;
   matchupNote?: string;
@@ -248,12 +271,13 @@ export function sourcesAsOf(sources: HawksSources, date: string): HawksSourcesAs
   return { injuries: sources.injuries.asOf, liveInjuries: sources.liveInjuries?.fetchedAt.toISOString(), depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString(), boxThrough, staleGameDays: [...stale].sort() };
 }
 
-export function hawksConfig(): { ruleset: Ruleset; aliases: Record<string, string>; fit: NbaFit; crosswalk: NbaIdCrosswalk } {
+export function hawksConfig(): { ruleset: Ruleset; aliases: Record<string, string>; fit: NbaFit; crosswalk: NbaIdCrosswalk; dynastyFit: DynastyFit } {
   const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile("leagues/hawks/ruleset.v1.json"), "utf8")));
   const aliases = (JSON.parse(readFileSync(repoFile("leagues/hawks/name-aliases.json"), "utf8")) as { aliases?: Record<string, string> }).aliases ?? {};
   const fit = JSON.parse(readFileSync(repoFile("fixtures/models/nba-v1.json"), "utf8")) as NbaFit;
   const crosswalk = JSON.parse(readFileSync(repoFile("leagues/hawks/espn-ids.json"), "utf8")) as NbaIdCrosswalk;
-  return { ruleset, aliases, fit, crosswalk };
+  const dynastyFit = JSON.parse(readFileSync(repoFile("fixtures/models/nba-dynasty-v1.json"), "utf8")) as DynastyFit;
+  return { ruleset, aliases, fit, crosswalk, dynastyFit };
 }
 
 /** No FANTRAX_COOKIE on Trigger.dev: the Hawks jobs stop the way a login bounce stops them (`fantraxSignInStop`). */
@@ -334,8 +358,12 @@ export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { ki
 
 const DAY = 24 * 3_600_000;
 
-/** The free sources, cached for a day (box scores of last season for a month). */
-export async function loadHawksSources(season: number): Promise<HawksSources> {
+/**
+ * The free sources, cached for a day (box scores of last season for a month). With `dynasty` (the ruleset that scores
+ * the lines) also the dynasty value's inputs: three past seasons' box scores as parquet and the June draft; a failure
+ * there is kept as `dynastyError` and the rest still loads.
+ */
+export async function loadHawksSources(season: number, opts: { dynasty?: Ruleset } = {}): Promise<HawksSources> {
   const cacheDir = env.rawDir();
   const text = async (key: keyof typeof SOURCES, s: number, maxAgeMs = DAY) => (await fetchText(SOURCES[key].url({ season: s }), { cacheDir, cacheName: `${key}-${s}.csv`, maxAgeMs })).text;
   const schedule = parseNbaSchedule(parseCsv(await text("sdvNbaSchedule", season)));
@@ -350,7 +378,39 @@ export async function loadHawksSources(season: number): Promise<HawksSources> {
   for (const list of history.values()) list.sort((a, b) => a.gameDate.localeCompare(b.gameDate));
   const injuries = latestNbaInjuries(parseNbaInjuries(await parseParquet((await fetchBytes(SOURCES.sdvNbaInjuries.url({ season }))).bytes)));
   const depth = latestNbaDepth(parseNbaDepthCharts(await parseParquet((await fetchBytes(SOURCES.sdvNbaDepthCharts.url({ season }))).bytes)));
-  return { schedule, espnRosters, history, injuries, depth, fetchedAt: new Date() };
+  const out: HawksSources = { schedule, espnRosters, history, injuries, depth, fetchedAt: new Date() };
+  if (opts.dynasty) {
+    try {
+      out.dynasty = await loadDynastySources(season, opts.dynasty, text);
+    } catch (e) {
+      out.dynastyError = `dynasty inputs not loaded: ${(e as Error).message}`;
+    }
+  }
+  return out;
+}
+
+async function loadDynastySources(season: number, ruleset: Ruleset, text: (key: keyof typeof SOURCES, s: number, maxAgeMs?: number) => Promise<string>): Promise<HawksDynastySources> {
+  const seasons = new Map<number, DynastySeason>();
+  for (let s = season - 3; s <= season - 1; s++) {
+    const rows = (await parseParquet((await fetchBytes(SOURCES.sdvNbaPlayerBoxParquet.url({ season: s }))).bytes)).filter((r) => ESPN_TEAM_IDS[Number(r.team_id)] !== undefined);
+    seasons.set(s, buildDynastySeason(s, parseNbaPlayerBox(rows), ruleset));
+  }
+  const draft = [...parseNbaDraft(parseCsv(await text("sdvNbaDraft", season - 1, 30 * DAY))), ...parseNbaDraft(parseCsv(await text("sdvNbaDraft", season - 2, 30 * DAY)))];
+  const birthDates = new Map(parseNbaRosters(parseCsv(await text("sdvNbaRosters", season - 1, 30 * DAY))).filter((r) => r.dateOfBirth).map((r) => [r.athleteId, r.dateOfBirth!]));
+  return { currentSeason: season, seasons, draft, birthDates };
+}
+
+/**
+ * The dynasty values of a roster (every player, the G-League unit included) from the resolved ESPN ids, with the pick
+ * table; undefined without a fit, and a note instead of values when the inputs could not be loaded. A player off this
+ * season's ESPN rosters is found by name in the past seasons' lines (unique matches only), so last season counts.
+ */
+export function hawksDynasty(players: ReadonlyArray<{ id: string; name: string; athleteId?: string }>, sources: HawksSources, fit: DynastyFit | undefined, aliases: Record<string, string> = {}): HawksDynasty | undefined {
+  if (!fit) return undefined;
+  const d = sources.dynasty;
+  if (!d) return { model: fit.version, currentSeason: 0, window: fit.window, values: [], picks: [], note: sources.dynastyError ?? "dynasty inputs were not loaded for this run" };
+  const values = nbaDynastyValues({ fit, currentSeason: d.currentSeason, seasons: d.seasons, draft: d.draft }, dynastyPlayerInputs(players, { dynasty: d, espnRosters: sources.espnRosters, history: sources.history }, aliases));
+  return { model: fit.version, currentSeason: d.currentSeason, window: fit.window, values, picks: dynastyPickTable(fit, d.currentSeason) };
 }
 
 export async function loadHawksRoster(client: FantraxClient): Promise<FantraxRoster> {
@@ -404,6 +464,8 @@ export interface HawksTeamValues {
   /** Every player on the roster as Fantrax lists him (the G-League unit too, with `status` "minors"). */
   players: Array<{ id: string; name: string; positions: string[]; status: FantraxRoster["players"][number]["status"]; nbaTeam?: string }>;
   unmatched: string[];
+  /** Later-season values (with the dynasty fit), computed as for the Hawks' own plan. */
+  dynasty?: HawksDynasty;
 }
 
 /**
@@ -411,7 +473,7 @@ export interface HawksTeamValues {
  * same id matching, the same newest-wins injury report (ESPN against the tag on this read; no tag history for them),
  * the same projection. The site grades a trade from this and the latest plan's `ros`, as `pnpm hawks:trade` does.
  */
-export function hawksTeamValues(input: { roster: FantraxRoster; sources: HawksSources; fit: NbaFit; date: string; crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string> }): HawksTeamValues {
+export function hawksTeamValues(input: { roster: FantraxRoster; sources: HawksSources; fit: NbaFit; date: string; crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string>; dynastyFit?: DynastyFit }): HawksTeamValues {
   const { roster, sources, date } = input;
   const ruleset = hawksRuleset(sources);
   const resolved = resolveNbaIds(roster.players.map((p) => ({ id: p.scorerId, name: p.name })), sources.espnRosters, { crosswalk: input.crosswalk, aliases: input.aliases });
@@ -428,7 +490,8 @@ export function hawksTeamValues(input: { roster: FantraxRoster; sources: HawksSo
     inputs.push(rosInput(p, m.athleteId, espn?.team, report.injury, sources, date, true));
   }
   const name = roster.teams.find((t) => t.id === roster.teamId)?.name ?? roster.teamId;
-  return { teamId: roster.teamId, teamName: name, date, model: `projection ${input.fit.version}`, ros: nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: inputs }), players, unmatched };
+  const dynasty = hawksDynasty(roster.players.map((p) => ({ id: p.scorerId, name: p.name, athleteId: resolved.get(p.scorerId)?.athleteId })), sources, input.dynastyFit, input.aliases);
+  return { teamId: roster.teamId, teamName: name, date, model: `projection ${input.fit.version}`, ros: nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: inputs }), players, unmatched, ...(dynasty ? { dynasty } : {}) };
 }
 
 /** Pure: the day's plan from a roster and the sources. */
@@ -477,7 +540,8 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const asOf = sourcesAsOf(sources, date);
   const fantraxLocked = new Map(roster.players.map((p) => [p.scorerId, p.locked]));
   const lockCheck = hawksLockCheck(players.map((p) => ({ id: p.id, name: p.name, tipoff: p.tipoff, fantraxLocked: fantraxLocked.get(p.id) ?? false })), input.now ?? new Date(0));
-  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, roster: roster.players.map((p) => ({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status })), players, plan, games: day.games, unmatched, model, ros, lockCheck, text: "", sourcesAsOf: asOf };
+  const dynasty = hawksDynasty(roster.players.map((p) => ({ id: p.scorerId, name: p.name, athleteId: resolved.get(p.scorerId)?.athleteId })), sources, input.dynastyFit, input.aliases);
+  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, roster: roster.players.map((p) => ({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status })), players, plan, games: day.games, unmatched, model, ros, ...(dynasty ? { dynasty } : {}), lockCheck, text: "", sourcesAsOf: asOf };
   out.text = describeHawksPlan(out);
   return out;
 }

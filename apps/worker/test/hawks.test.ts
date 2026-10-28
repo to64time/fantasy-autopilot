@@ -9,7 +9,7 @@ import { BrowserFantraxTransport, FantraxBrowserUnavailableError, FantraxClient,
 import { actions, applyDecision, leagues, openExceptions, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
-import type { NbaFit } from "@fa/models";
+import type { DynastyFit, NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { NbaIdCrosswalk } from "@fa/planner";
@@ -93,6 +93,33 @@ describe("the Hawks' day", () => {
     expect(theirs.players.filter((p) => p.status === "minors").length).toBe(roster.players.filter((p) => p.status === "minors").length);
     expect(theirs.unmatched.sort()).toEqual(day.unmatched.sort());
     expect(day.teams).toHaveLength(30);
+  });
+
+  it("carries dynasty values for every roster player (the G-League unit too), the same for a trade partner", () => {
+    const roster = parseRosterInfo(rosterData);
+    const dynastyFit = JSON.parse(fx("fixtures/models/nba-dynasty-v1.json")) as DynastyFit;
+    const base = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date: "2026-10-21", fit, crosswalk });
+    const [a, b] = base.players.filter((p) => p.athleteId).map((p) => p.athleteId!);
+    const line = (id: string, scaled: number) => [id, { athleteId: id, name: id, games: 70, points: (scaled * 70) / 82, scaled }] as const;
+    const season = (s: number, lines: ReturnType<typeof line>[]) => [s, { season: s, length: 82, lines: new Map(lines) }] as const;
+    const withDynasty: HawksSources = { ...src, ruleset, dynasty: { currentSeason: 2027, seasons: new Map([season(2024, [line(a!, 2000)]), season(2025, [line(a!, 2100), line(b!, 900)]), season(2026, [line(a!, 2200), line(b!, 1200)])]), draft: [], birthDates: new Map() } };
+    const day = planHawksDay({ ruleset, roster, sources: withDynasty, date: "2026-10-21", fit, crosswalk, dynastyFit });
+    expect(day.dynasty).toMatchObject({ model: "nba-dynasty-v1", currentSeason: 2027 });
+    expect(day.dynasty!.values).toHaveLength(roster.players.length);
+    const valued = day.dynasty!.values.find((v) => v.id === base.players.find((p) => p.athleteId === a)!.id)!;
+    expect(valued.basis).toBe("curve");
+    expect(valued.later).toHaveLength(4);
+    expect(valued.later.every((x) => x > 0)).toBe(true);
+    expect(day.dynasty!.picks.find((p) => p.year === 2027 && p.round === 1)!.values[0]).toBe(0);
+    expect(hawksPlanSnapshot(day).dynasty).toEqual(day.dynasty);
+    const theirs = hawksTeamValues({ roster, sources: withDynasty, fit, date: "2026-10-21", crosswalk, dynastyFit });
+    expect(theirs.dynasty).toEqual(day.dynasty);
+    // Inputs that failed to load: a note, the plan still goes out.
+    const failed = planHawksDay({ ruleset, roster, sources: { ...src, ruleset, dynastyError: "dynasty inputs not loaded: 404" }, date: "2026-10-21", fit, crosswalk, dynastyFit });
+    expect(failed.dynasty).toMatchObject({ values: [], note: "dynasty inputs not loaded: 404" });
+    expect(failed.plan.starters.length).toBe(base.plan.starters.length);
+    // No fit: no dynasty block at all.
+    expect(planHawksDay({ ruleset, roster, sources: withDynasty, date: "2026-10-21", fit, crosswalk }).dynasty).toBeUndefined();
   });
 
   it("plans with the fitted projection: the text names the model, tagged players keep the injury factor, the slots hold", () => {

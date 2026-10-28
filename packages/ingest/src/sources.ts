@@ -109,6 +109,15 @@ const SOURCES_DEF = {
     id: "sportsdataverse", kind: "nba-rosters", url: ({ season }) => `${SDV}/espn_nba_rosters/rosters_${season}.csv`,
     terms: SDV_TERMS, maxAgeMs: 7 * 24 * H, cadence: "daily",
   },
+  // Dynasty value (docs/NBA-DYNASTY.md): past seasons' box scores as parquet (~0.6 MB a season) and the NBA drafts.
+  sdvNbaPlayerBoxParquet: {
+    id: "sportsdataverse", kind: "nba-player-box", url: ({ season }) => `${SDV}/espn_nba_player_boxscores/player_box_${season}.parquet`,
+    terms: SDV_TERMS, maxAgeMs: 30 * 24 * H, cadence: "a completed season does not change",
+  },
+  sdvNbaDraft: {
+    id: "sportsdataverse", kind: "nba-draft", url: ({ season }) => `${SDV}/espn_nba_draft/draft_${season}.csv`,
+    terms: SDV_TERMS, maxAgeMs: 30 * 24 * H, cadence: "once, after the June draft; 2003-present",
+  },
   sleeperNbaPlayers: {
     id: "sleeper", kind: "nba-players", url: () => "https://api.sleeper.app/v1/players/nba",
     terms: "Sleeper API docs: free for non-commercial use; players endpoint at most once a day; ~5 MB", maxAgeMs: 36 * H, cadence: "once a day",

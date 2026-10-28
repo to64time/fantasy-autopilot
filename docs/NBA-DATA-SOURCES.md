@@ -25,6 +25,13 @@ API were for NFL.
 
 ## 1. Comparison table
 
+**Oct 27 2026 (dynasty value, docs/NBA-DYNASTY.md), Kyle's choice:** the aging study reads each player-season's age
+from sportsdataverse's **NBA-Stats** season files (`nba_stats_player_season_stats/player_season_stats_<season>.csv`,
+2003-2026: CC BY redistribution, NBA.com's own terms bar fantasy use of its statistics, so **grey**); they are used
+only to fit the curve, never by a live job. Live ages come from ESPN's roster files (`date_of_birth`), past seasons
+from `espn_nba_player_boxscores/player_box_<season>.parquet`, and rookies' slots from `espn_nba_draft/draft_<year>.csv`
+(all CC BY 4.0; `SOURCES.sdvNbaPlayerBoxParquet`, `SOURCES.sdvNbaDraft`).
+
 Terms verdict: **allowed** = the source's own terms permit this exact use; **grey** = unofficial endpoint, or terms are
 silent / only restrict abuse; **disallowed** = the terms forbid it or it costs money.
 

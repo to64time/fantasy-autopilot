@@ -1,0 +1,197 @@
+# Dynasty value for the Hawks — deep dive (aging curve, draft slots)
+
+The daily projection's evidence is in `docs/NBA-MODEL.md`; this is the dynasty layer: what a player (or a draft pick)
+is worth over the next five seasons, so a Hawks trade grade is not only about this season. Same rule (CLAUDE.md →
+Models): sources, hypotheses, baselines and the promotion rule are written down before the run, and a layer ships only
+if it beats what is live.
+
+## Kyle's decisions (Oct 27, 2026, multiple choice)
+- **Window: 5 seasons, each later one worth 0.9 of the one before** (the current season 1, then 0.9, 0.81, 0.729,
+  0.6561). The Hawks trade verdict moves to this weighted value; this season's number stays beside it.
+- **Contracts are facts beside the grade** (salary per year, years left, options / QO, the trade's change to the
+  league-fee bill at today's tiers); the verdict stays on fantasy value. Seasons after a contract ends count as if he
+  were re-signed (Bird rights, CBA Pg. 9); the contract column says when it ends.
+- **Ages from sportsdataverse's NBA-Stats season files**, used only to fit the curve (CC BY redistribution; NBA.com's
+  own terms bar fantasy use of its statistics: grey, Kyle's choice). Live ages come from ESPN's roster files (date of
+  birth, CC BY).
+- **Picks valued from draft history** (ESPN's draft files 2003-2026); a future pick uses the average slot of its round.
+
+## What is live before this study
+`gradeNbaTrade` (`packages/planner/src/nba/trade.ts`) grades this season only: lineup-weighted rest-of-season value
+(top 6 in full, the rest × 0.3), accept at +40, reject at −40. Any season after this one is implicitly worth what
+this one is (no aging, no growth): that is the baseline **B0** below.
+
+## Sources (all downloaded to `data/raw/nba/history/`, gitignored)
+- `player_box_<2003-2026>.parquet`: sportsdataverse `espn_nba_player_boxscores` (CC BY 4.0). Regular season
+  (`season_type` 2), rows of the 30 NBA teams only (`ESPN_TEAM_IDS`; All-Star and exhibition teams dropped).
+- `nba_stats_season_<2003-2026>.csv`: sportsdataverse `nba_stats_player_season_stats`, rows `season_type =
+  regular-season`, `measure_type = base`: `player_name`, `age`. **`age` is the age on June 30 of the season's end
+  year**: against ESPN's dates of birth it agrees for 100% of matched players in 2012, 2016 and 2020 and 99.6-99.8% in
+  2025-2026 (Oct 1, Jan 1, Feb 1 and Mar 1 agree for 26-67%). Live ages use the same date.
+- `draft_<2003-2026>.csv`: sportsdataverse `espn_nba_draft` (CC BY 4.0): season, round, overall pick, name. The
+  draft's athlete ids are not the box scores' ids; picks are matched by name.
+- `rosters_<2025-2027>.csv`: sportsdataverse `espn_nba_rosters` (CC BY 4.0): ESPN id, `date_of_birth`.
+
+Data checks made before writing this (structure only, no outcomes): the NBA-Stats names match ESPN's box-score names
+uniquely for 99.0-100% of player-seasons per season (normalized names, `normalizeNbaName`); 44-57 of each draft's 60
+picks match a player with box-score rows (the rest never played in the NBA, or their names differ).
+
+## Units
+- `P_s`: a player's Fantrax points (the Hawks' ruleset, `@fa/scoring`) in the regular season `s`, scaled to an
+  82-game season: `points × 82 / L_s`, where `L_s` is the median game count of the 30 teams (66 in 2012, ~72 in 2020
+  and 2021). 0 when he played no game in `s` (injured all year, out of the league, retired).
+- Season keys are end years (2026 = 2025-26), as in every sportsdataverse file.
+
+## A. Veterans: the aging curve
+**Samples.** Origin season `t` (the last completed season), a player who played in `t` or `t − 1` and whose age in `t`
+is known (`a = age_t`). Outcome `P_{t+k}`, `k = 1..5`, for every `t + k ≤ 2026`. Features: `P_t, P_{t−1}, P_{t−2}`
+(0 where he did not play or the season is before 2003). Origins from 2005 (so `t − 2` exists).
+
+**Split.** Train: every pair with `t + k ≤ 2017` (origins 2005-2016). Test: origins 2018-2025, `t + k ≤ 2026`. No
+training pair's outcome season reaches a test origin's outcomes.
+
+**Candidates** (one model per horizon `k`, predictions floored at 0):
+- **B0 persistence**: `P̂ = P_t`. What is live today, implicitly.
+- **B1 regression, no age**: `P̂ = α + β P_t + γ P_{t−1} + δ P_{t−2}`, OLS on train.
+- **A1 regression with age**: each of B1's four terms times `(1, x, x²)`, `x = clip(a, 19, 39) − 27`: 12 parameters per
+  `k`, OLS on train.
+- **A2**: A1 plus the per-game rate `R_t = 82 × points_t / games_t` (0 when he did not play in `t`), times
+  `(1, x, x²)`: 15 parameters per `k`.
+
+**Choosing between A1 and A2 on train only:** leave-one-origin-season-out cross-validation on the training pairs
+(RMSE summed over `k` with weights `0.9^{k−1}`); the lower one is **A\***. The test seasons are scored once for all
+four and reported, but only A\* can ship.
+
+**Metrics (test).**
+1. RMSE of `P_{t+k}` per `k` on the **rosterable slice**: each origin season's top 450 by `P_t` (30 teams × 15).
+   Also reported for every sample. Summary: `Σ_k 0.9^{k−1} RMSE_k`.
+2. **Dynasty-value rank**: `DV = Σ_{k=1..5} 0.9^{k−1} P_{t+k}`, origins 2018-2021 (all five outcomes observed);
+   Spearman ρ between predicted and realized DV within each origin's rosterable slice, averaged over origins.
+3. **Young vs old at a similar level** (the trade question): pairs in the rosterable slice of one origin with `P_t`
+   within 10% of each other and ages 4+ years apart; share of pairs whose realized DV order the model gets right
+   (B0 has no order there: its ties count as half).
+
+**Hypotheses (before the run).** H1: B1 beats B0 on metric 1 at every `k` (regression to the mean). H2: A\* beats B1 on
+metric 1's summary and on metric 2 (age carries information beyond the level). H3: A\* gets more than 60% of metric
+3's pairs right; younger players at the same level hold value longer.
+
+**Promotion rule.** A\* ships if it beats both B0 and B1 on metric 1's summary and on metric 2, and is at least B1 on
+metric 3. If A\* fails and B1 beats B0 on metric 1's summary and metric 2, B1 ships (no age). If neither beats B0, the
+window carries this season's value forward unchanged (B0), and the age column is shown as information only.
+The test numbers come from the train-only fit; the fixture holds the shipped form refit on every pair through 2026
+(the same form, the more recent seasons), and both coefficient sets are in the report.
+
+## A-2. A lost season (pre-registered Oct 27 2026, after A's run, before looking at these samples)
+A's samples cannot tell an injured star who missed the whole origin season from a player who left the league: both
+have `P_t = 0`, and in history the second is far more common, so A2 values a 2,500-point 27-year-old who missed `t`
+at ~530 a season. Production knows more: whether he is playing **this** season (`t + 1`). Several Hawks-relevant
+players are in exactly this case for 2025-26 (Achilles and ACL injuries).
+**Samples:** `P_t = 0`, `P_{t−1} > 0`, and he played in `t + 1`; outcomes `P_{t+k}` for `k = 2..5` (the seasons after
+the current one). Train origins 2005-2012 (`t + k ≤ 2017`), test origins 2018-2024, train-fitted A2 coefficients.
+**Variants:** (i) A2 as is; (ii) **skip the lost season**: A2 from `t − 1` as the origin (features `P_{t−1}, P_{t−2},
+P_{t−3}`, that season's rate, age `a_t − 1`, horizon `k + 1`); (iii) skip it but age him: the same features with age
+`a_t` and horizon `k`.
+**Metric:** RMSE over the pairs, summary `Σ_{k=2..5} 0.9^{k−2} RMSE_k`. **Rule:** the variant with the lowest train
+summary is used in production for a player with no games in the origin season and games this season, if it also beats
+(i) on test; otherwise (i) stays.
+
+## B. Rookies and picks: the draft-slot curve
+**Samples.** Drafts 2003-2025, overall picks 1-60. The pick's player: the unique ESPN player with the same normalized
+name whose first NBA regular-season game is in seasons `d + 1 … d + 3` (draft year `d`); none → he never played (0 in
+every year; the counts of matched and unmatched picks are reported, since a name that differs also lands here).
+Outcome: `P` in career year `y = 1..5` (season `d + y`), for `d + y ≤ 2026`.
+
+**Split.** Train: drafts 2003-2014 with `d + y ≤ 2017`. Test: drafts 2015-2025, `d + y ≤ 2026`.
+
+**Candidates** (per career year `y`):
+- **R0 round mean**: the mean `P_y` of the pick's round (1 or 2).
+- **S1 slot curve**: `P̂_y(n) = c_y + b_y · exp(−λ_y (n − 1))` for overall pick `n`, least squares on train
+  (λ on a grid 0.01 … 0.30, `b`, `c` by OLS at each λ).
+
+**Metric (test).** RMSE of `P_y` over test picks, per `y`, summary `Σ_y 0.9^{y−1} RMSE_y`. **Rule:** S1 ships if its
+summary beats R0's; else R0 ships.
+
+**How it is used (assumptions, not testable here: the league's own draft history is not in any file).**
+- A league rookie-draft pick `n` (round 1 = picks 1-30, round 2 = 31-60, CBA Pg. 10-11) is worth an NBA slot-`n`
+  draftee. A future pick whose slot is unknown is worth the mean of its round's 30 slots (Kyle's choice).
+- A pick in draft `Y` yields career year 1 in season `Y + 1`; it counts in the window's seasons only.
+- A player without a completed NBA season (this season's rookies) is valued in later seasons from his own NBA draft
+  slot (career years 2-5); an undrafted one from slot 60.
+
+## Results (Oct 28, 2026; `pnpm backtest:nba:dynasty`, `docs/backtest/nba-dynasty.json`)
+**Data.** 24 seasons; season lengths 82 except 66 (2012) and 72 (2020, 2021). Ages matched for 11,841 player-seasons,
+87 not (names that differ or repeat). 12,394 samples: train origins 2005-2016 (6,491), test origins 2018-2025 (5,329).
+
+**A. Aging.** Cross-validation on train: A1 1,698.9, A2 1,686.3 → **A\* = A2**. Test (train-only fits):
+
+| | RMSE k=1…5, rosterable slice | summary | summary, every sample | DV Spearman | young vs old pairs |
+|---|---|---|---|---|---|
+| B0 persistence | 492 / 571 / 645 / 698 / 761 | 2,536 | 2,165 | 0.691 | 52.7% |
+| B1 no age | 465 / 521 / 563 / 571 / 589 | 2,193 | 1,886 | 0.700 | 58.2% |
+| A1 age | 449 / 498 / 526 / 531 / 535 | 2,062 | 1,775 | 0.765 | 72.9% |
+| **A2 age + rate** | **447 / 496 / 525 / 531 / 536** | **2,057** | 1,777 | **0.771** | **73.2%** (15,753 pairs) |
+
+H1 holds (B1 beats B0 at every k), H2 holds (A2 beats B1 on both), H3 holds (73% > 60%). **A2 ships**
+(`fixtures/models/nba-dynasty-v1.json`, refit on every pair through 2026). The DV Spearman is higher for A2 than B1 in
+each of the four fully observed origins (0.78 / 0.75 / 0.76 / 0.79 vs 0.70 / 0.69 / 0.69 / 0.72). One caveat: on the
+test seasons A2's mean prediction on the slice ran 7-11% above the realized mean (886 vs 824 at k=1, 530 vs 480 at
+k=5), B1's within 3%: the ranking is better, the level a little high; the refit through 2026 includes those seasons.
+
+What the curve says, a player at 2,000 points (82-game scale) for three seasons, the next five seasons:
+
+| age | +1 | +2 | +3 | +4 | +5 |
+|---|---|---|---|---|---|
+| 21 | 1,948 | 1,958 | 1,976 | 1,915 | 1,844 |
+| 24 | 1,826 | 1,756 | 1,683 | 1,558 | 1,414 |
+| 27 | 1,710 | 1,561 | 1,406 | 1,230 | 1,039 |
+| 30 | 1,599 | 1,374 | 1,146 | 932 | 717 |
+| 33 | 1,493 | 1,195 | 901 | 663 | 449 |
+
+(Expected values: they include the chance of injuries, a lost role and retirement, which is why even 27 declines.)
+
+**A-2. A lost season.** Train (78 pairs): as is 1,085, skip 1,242, skip-aged 1,239 → as is chosen on train; test (81):
+as is 2,047, skip 1,637, skip-aged 1,643. By the rule, **as is stays**: train and test disagree on samples this small.
+So a player who missed the whole origin season and plays this season is **flagged in the grade** ("missed 2025-26:
+the curve cannot tell an injury from leaving the league; his later seasons are likely understated"), not revalued.
+
+**B. Draft slots.** 1,146 of 1,380 picks (2003-2025) matched a player; 234 never played or were not found. Test
+(drafts 2015-2025): R0 441 / 527 / 575 / 644 / 668 (2,289), S1 393 / 479 / 545 / 594 / 632 (2,113) → **S1 ships**
+(refit on every draft). Points by career year (refit): pick 1 1,243 / 1,516 / 1,670 / 1,640 / 1,524; pick 5 992 /
+1,249 / 1,373 / 1,351 / 1,284; pick 15 575 / 775 / 845 / 838 / 829; pick 30 274 / 389 / 416 / 421 / 412; pick 60 102 /
+121 / 117 / 131 / 57; a 1st-round pick of unknown slot 629 / 826 / 901 / 893 / 866, a 2nd 161 / 219 / 225 / 236 / 194.
+
+## The grade with the window (a decision layer, heuristic; not fitted)
+For each season `s` of the window: a player's value is this season's rest of season (today's projection, live) for
+the current season, and the shipped curve's `P̂` for the later ones. A team's value in `s` is lineup-weighted as today
+(top 6 in full, the rest × 0.3). The dynasty value is `Σ_s 0.9^{s−c} · team_s`. The verdict compares my change per
+team game across the window — `Δ / Σ_s 0.9^{s−c} G_s` with `G_s` the games left this season and 82 later — against
+**±0.5 points a game**, the same strength as today's ±40 over ~75 games left. Each season's change is listed.
+
+## Live (Oct 28, 2026)
+- **Model:** `@fa/models` `nba/dynasty.ts` (the fit's rules, season lines `buildDynastySeason`, `dynastyFeatures`,
+  `projectSeasonAhead`, `draftSlotValue`, `roundPickValue`, `ageInSeason`); the study in `@fa/backtest`
+  `nba-dynasty.ts` and `pnpm backtest:nba:dynasty [--write-fit fixtures/models/nba-dynasty-v1.json]`.
+- **Values:** `@fa/planner` `nba/dynasty.ts`: `nbaDynastyValues` (curve / draft slot / undrafted / none, with the
+  flags), `dynastyPlayerInputs` (a player off this season's ESPN rosters found by name in the past lines; birthdates
+  from this or last season's rosters), `pickWindowValues` / `dynastyPickTable`. The grade: `nba/trade.ts`
+  `gradeNbaDynastyTrade` (per-season lineup weighting, ±0.5 a game), importable by the site alone.
+- **Worker:** `loadHawksSources(season, { dynasty: ruleset })` loads `player_box_<s>.parquet` for the three completed
+  seasons, the last two drafts and last season's rosters (about 7 s and ~2 MB a run; a failure is `dynastyError` and
+  the plan still goes out); `planHawksDay` / `hawksTeamValues` carry `dynasty` (every roster player, the G-League unit
+  too, plus the pick table and the window) on the `hawks-plan` and `hawks-team-values` snapshots.
+- **Site:** the Hawks Trades page's verdict is the dynasty grade when the plan and the partner's read both carry
+  dynasty values (a partner read before Oct 28 says "read them again"); a table by season, each traded player's
+  values with its basis and contract, the league fee by FODS's season columns at today's tiers, then this season
+  alone and the CBA salary check. `pnpm hawks:trade` prints the same dynasty grade (picks are the site's).
+
+**Known limits (each named where it shows):**
+- The later seasons see completed seasons only: early in a season, a player's hot or cold start is in this
+  season's rest-of-season value but not in his later seasons. A blend of the current season into the origin would be
+  a model change and needs its own study.
+- A lost season (no game last season, playing now) is flagged, not revalued (A-2's rule).
+- Name matches are never guessed: a player whose Fantrax name differs from ESPN's has no history until an alias is
+  added to `leagues/hawks/name-aliases.json` once it is confirmed to be him ("Cameron Thomas" → "Cam Thomas", Kyle,
+  Oct 28 2026).
+- A player without a date of birth in ESPN's files is valued as a 27-year-old and flagged.
+- Picks beyond the window count 0; their slot is the round's average; the other team's picks are not read.
+- In the offseason the window still starts at the current season (its rest of season is 0) until `NBA_SEASON` moves.

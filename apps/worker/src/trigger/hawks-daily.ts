@@ -48,7 +48,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     const season = Number(process.env.NBA_SEASON ?? "2027");
     // The site's start token for reads (trade partners, salaries), refreshed here and nightly by hawks-cap.
     await armReadToken(db, { now, warn: (m, d) => logger.warn(m, d) });
-    const { ruleset, aliases, fit, crosswalk } = hawksConfig();
+    const { ruleset, aliases, fit, crosswalk, dynastyFit } = hawksConfig();
     // Every Fantrax read of the run in one Browserless connection, closed before the source downloads (billed by the 30 s).
     let roster: FantraxRoster;
     let opponent: { roster: FantraxRoster } | { error: unknown } | undefined;
@@ -94,8 +94,9 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       await fx?.close();
     }
     if (fx) logger.info("fantrax reads", { connections: fx.connections() });
-    const sources = await loadHawksSources(season);
+    const sources = await loadHawksSources(season, { dynasty: ruleset });
     sources.ruleset = ruleset;
+    if (sources.dynastyError) logger.warn("dynasty values skipped", { error: sources.dynastyError });
     const archived = await archiveNbaSnapshots(db, sources, now);
     if (archived.injuries || archived.depth) logger.info("archived ESPN snapshots", archived);
     // Late injury news (Kyle, Oct 24 2026: both, newest wins): ESPN's live list, read through Browserless after the
@@ -111,7 +112,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     } catch (e) {
       logger.warn("Fantrax tag history not read", { error: (e as Error).message });
     }
-    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now, fantraxTagSince: tagSince });
+    const day = planHawksDay({ ruleset, roster, sources, date, aliases, fit, crosswalk, now, fantraxTagSince: tagSince, dynastyFit });
     const opponentId = roster.opponentTeamIds[0];
     if (opponent) {
       try {
@@ -250,6 +251,7 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
     bench: day.players.filter((p) => !day.plan.starters.some((s) => s.player.id === p.id)).map((p) => ({ id: p.id, athleteId: p.athleteId, name: p.name, positions: p.positions, slot: p.currentSlot, expected: p.expected, note: p.note })),
     emptyValueSlots: day.plan.emptyValueSlots,
     ros: day.ros,
+    dynasty: day.dynasty,
     matchup: day.matchup,
     matchupNote: day.matchupNote,
     lockCheck: day.lockCheck,

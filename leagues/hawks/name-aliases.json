@@ -1,4 +1,6 @@
 {
-  "note": "FODS roster spelling -> ESPN spelling, for matchNbaNames. Add a line only after checking the ESPN player page; never guess a match. Oct 21 2026: no aliases needed; the unmatched Hawks (Cameron Thomas, Cole Anthony, and the G-League unit) are simply not on an NBA roster in ESPN's file.",
-  "aliases": {}
+  "note": "FODS / Fantrax roster spelling -> ESPN spelling, for matchNbaNames and the dynasty values' name match. Add a line only after checking the player is the same person; never guess a match. Oct 21 2026: no aliases needed (the unmatched Hawks were simply not on an NBA roster in ESPN's file). Oct 28 2026: Kyle confirmed Fantrax's \"Cameron Thomas\" is ESPN's \"Cam Thomas\".",
+  "aliases": {
+    "Cameron Thomas": "Cam Thomas"
+  }
 }
