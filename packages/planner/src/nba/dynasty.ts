@@ -13,7 +13,7 @@ export interface DynastyContext {
   currentSeason: number;
   /** Completed seasons' lines: `currentSeason − 3` … `currentSeason − 1`. */
   seasons: ReadonlyMap<number, DynastySeason>;
-  /** The NBA draft held before this season (June `currentSeason − 1`): this season's rookies. */
+  /** The NBA drafts before this season (the last two Junes): rookies and stashed draftees without an NBA season. */
   draft?: readonly NbaDraftPick[];
 }
 
@@ -67,12 +67,13 @@ export function nbaDynastyValues(ctx: DynastyContext, players: readonly DynastyP
     }
     const picks = draftByName.get(normalizeNbaName(p.name)) ?? [];
     if (picks.length === 1) {
-      const n = picks[0]!.overall;
-      return { ...base, later: Array.from({ length: later }, (_, i) => r0(draftSlotValue(ctx.fit, n, i + 2))), basis: "draft" as const, note: `rookie: NBA pick ${n} in ${picks[0]!.draft} (slot curve)`, flags };
+      const { overall: n, draft } = picks[0]!;
+      // Season currentSeason + 1 + i is career year currentSeason + 1 + i − draft.
+      return { ...base, later: Array.from({ length: later }, (_, i) => r0(draftSlotValue(ctx.fit, n, ctx.currentSeason + 1 + i - draft))), basis: "draft" as const, note: `no completed NBA season: NBA pick ${n} in ${draft} (slot curve)`, flags };
     }
     if (p.playsNow || (ageNow !== undefined && ageNow <= 23)) {
-      flags.push("undrafted (or not found in the draft): valued as pick 60");
-      return { ...base, later: Array.from({ length: later }, (_, i) => r0(draftSlotValue(ctx.fit, 60, i + 2))), basis: "undrafted" as const, note: "no completed NBA season; not in this year's draft", flags };
+      flags.push("undrafted (or not found in the last two drafts): valued as pick 60");
+      return { ...base, later: Array.from({ length: later }, (_, i) => r0(draftSlotValue(ctx.fit, 60, i + 2))), basis: "undrafted" as const, note: "no completed NBA season; not in the last two drafts", flags };
     }
     return { ...base, later: new Array<number>(later).fill(0), basis: "none" as const, note: `no NBA game since ${seasonLabel(t - 2)} on record`, flags };
   });

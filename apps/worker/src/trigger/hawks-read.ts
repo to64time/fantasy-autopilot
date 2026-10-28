@@ -8,7 +8,7 @@
 import { logger, schedules, task } from "@trigger.dev/sdk";
 import { failStuckReads, openPostgres, requestRead } from "@fa/db";
 import { env } from "../lib/env";
-import { loadHawksSources, openFantrax } from "../lib/hawks";
+import { hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
 import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, runReadRequest } from "../lib/hawks-reads";
 import { notifyHawks } from "./hawks-daily";
 import { hawksExecutorLimit } from "./hawks-execute";
@@ -17,7 +17,7 @@ function readDeps(): ReadDeps {
   return {
     openFods: () => openFods(),
     openFantrax: () => openFantrax(),
-    sources: () => loadHawksSources(Number(process.env.NBA_SEASON ?? "2027")),
+    sources: () => loadHawksSources(Number(process.env.NBA_SEASON ?? "2027"), { dynasty: hawksConfig().ruleset }),
     notify: (title, body) => notifyHawks({ title, body, mode: "info" }),
   };
 }

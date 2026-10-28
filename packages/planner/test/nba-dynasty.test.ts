@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type DynastyFit, type DynastySeason, projectSeasonAhead } from "@fa/models";
+import { type DynastyFit, type DynastySeason, draftSlotValue, projectSeasonAhead } from "@fa/models";
 import { describe, expect, it } from "vitest";
 import { type DynastyAsset, NBA_DYNASTY_PER_GAME, dynastyPickTable, gradeNbaDynastyTrade, nbaDynastyValues, pickWindowValues, seasonLabel } from "../src/nba";
 
@@ -13,7 +13,7 @@ const seasons = new Map([
   season(2025, [line("vet", 2300), line("young", 1100), line("hurt", 2500)]),
   season(2026, [line("vet", 2200), line("young", 1500)]),
 ]);
-const ctx = { fit, currentSeason: 2027, seasons, draft: [{ draft: 2026, round: 1 as const, overall: 3, name: "Rookie Three" }] };
+const ctx = { fit, currentSeason: 2027, seasons, draft: [{ draft: 2026, round: 1 as const, overall: 3, name: "Rookie Three" }, { draft: 2025, round: 1 as const, overall: 12, name: "Stashed Twelve" }] };
 
 describe("NBA dynasty values", () => {
   it("values veterans with the curve from the last completed season, aged on June 30", () => {
@@ -42,6 +42,11 @@ describe("NBA dynasty values", () => {
     expect(noAge!.flags.join(" ")).toMatch(/age unknown/);
     expect(rookie).toMatchObject({ basis: "draft" });
     expect(rookie!.note).toMatch(/NBA pick 3 in 2026/);
+    // a 2026 rookie is in career year 2 in 2027-28; a 2025 draftee without an NBA season in year 3
+    expect(rookie!.later).toEqual([2, 3, 4, 5].map((y) => Math.round(draftSlotValue(fit, 3, y))));
+    const [stash] = nbaDynastyValues(ctx, [{ id: "s", name: "Stashed Twelve", athleteId: "s12", dateOfBirth: "2006-01-01" }]);
+    expect(stash).toMatchObject({ basis: "draft" });
+    expect(stash!.later).toEqual([3, 4, 5, 6].map((y) => Math.round(draftSlotValue(fit, 12, y))));
     expect(undrafted).toMatchObject({ basis: "undrafted" });
     expect(rookie!.later[0]!).toBeGreaterThan(undrafted!.later[0]!);
     expect(gone).toMatchObject({ basis: "none", later: [0, 0, 0, 0] });
