@@ -38,9 +38,9 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - Kyle confirmed ("A", Oct 28): a starter-level player whose deal ends before 2029-30 is a keeper to extend, not a
   sell-high.
 - **Live (Oct 28, 8:52 AM PT):** PR #50 merged (`pnpm check` 892 passed, `next build` passes, CI green), then
-  **Deploy jobs** run 22 (no migration; the `contract` action type already existed). The board appears after the
-  first FODS read in the cloud (`FODS_COOKIE`), the league rate after FODS's Rosters page is read and matched; the
-  first reminders on Dec 18 (for Jan 1) and Jan 1 (for Jan 15).
+  **Deploy jobs** run 22, Trigger.dev version 20261028.4 (no migration; the `contract` action type already existed).
+  The board appears after the first FODS read in the cloud (`FODS_COOKIE`), the league rate after FODS's Rosters page
+  is read and matched; the first reminders on Dec 18 (for Jan 1) and Jan 1 (for Jan 15).
 - **Next:** unchanged: before Thu Oct 29 a chat with Kyle's computer attached (PC loop, ATMFL scans off,
   `FODS_COOKIE`); Fri Oct 30 the later-week rank dry run; after the first real FODS read, check the archived
   Rosters page against `parseRostersPage` (the league rate and the salary checks depend on it).
