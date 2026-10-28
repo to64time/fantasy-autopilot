@@ -4,7 +4,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 3l, continued — Oct 27-28, 2026 (9:30 PM PT on) — dynasty value for the Hawks (built, not merged)
+## Session 3l, continued — Oct 27-28, 2026 (9:30 PM PT on) — dynasty value for the Hawks (live: PR #46, Deploy jobs 20)
 - **The study** (`docs/NBA-DYNASTY.md`, pre-registered before the run, commit `90369dd`; `pnpm backtest:nba:dynasty`,
   `docs/backtest/nba-dynasty.json`): 12,394 player-seasons, train origins 2005-2016, test 2018-2025.
   - **Aging curve A2 ships**: last three seasons + per-game rate × (1, age, age²). Test slice RMSE summary 2,057 vs
@@ -27,8 +27,15 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   so `leagues/hawks/name-aliases.json` now maps `"Cameron Thomas": "Cam Thomas"`.
 - **Known limit worth a study next:** the later seasons see completed seasons only, so a hot or cold start this
   season (Achiuwa 24.5/g vs 1,335 last season) is in this season's value but not the later ones.
-- **To go live:** open the PR, merge after CI, run **Deploy jobs** (no migration). The Trades page shows the five-season
-  verdict after the next Hawks plan run; a partner read before then needs "Read again".
+- **Live:** PR #46 merged after CI (main `0c77840`, Tue Oct 27 10:23 PM PT); **Deploy jobs run 20 succeeded**
+  (Trigger.dev version `20261028.2`); Vercel deploys the site from main. Kyle confirmed Fantrax's "Cameron Thomas" is
+  ESPN's "Cam Thomas" (`leagues/hawks/name-aliases.json`; no birthdate on ESPN's files, so he is valued as 27, flagged).
+  The five-season verdict shows after the next Hawks plan run (9 AM PT); a trade partner read before it needs "Read
+  again".
+- **Still open, unchanged:** before Thu Oct 29 a chat with Kyle's computer attached (PC loop, ATMFL's scans,
+  `FODS_COOKIE`); Fri Oct 30 8 AM PT the later-week rank dry run; the FODS Rosters page check; Yahoo's trade pages.
+  New candidates from this build: a study blending this season's games into the dynasty origin (the hot / cold start
+  limit), and reading the other team's picks.
 
 ### Earlier in this part: the decisions
 Same chat and branch (`claude/dazzling-ritchie-ugtd8o`, on main `b4b5a91`). Kyle: "build A, dynasty value" (the first

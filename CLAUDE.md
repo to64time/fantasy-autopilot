@@ -396,6 +396,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - Tests next to each package in `test/`; property tests with fast-check for legality code.
 - At the end of each work session, update `docs/HANDOFF.md` (what was done, state, next steps). Kyle starts new chats often.
 - Ask Kyle decisions as multiple-choice questions; he prefers that.
+- **Times for Kyle are Pacific** (Kyle, Oct 27 2026): in chat replies and anything written for him, give clock times in
+  PT (PDT until Nov 1 2026, PST after), never bare UTC; convert tool and log timestamps before quoting them.
 - Update `docs/HANDOFF.md` and commit at every milestone during a session, not only at the end, so a new chat can take over
   from the last commit at any time.
 - Models (Kyle, Oct 10): every forecast layer gets a proper deep dive (sources, evidence, backtests against the baselines)
