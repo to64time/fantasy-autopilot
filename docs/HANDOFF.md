@@ -4,7 +4,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 3n — Wed Oct 28, 2026 (9:15 AM PT on) — Hawks free agents (built, not merged)
+## Session 3n — Wed Oct 28, 2026 (9:15 AM PT on) — Hawks free agents (live: PR #52, Deploy jobs 23)
 - Kyle: "build A, the free agents". Asked first (multiple choice); recorded in `leagues/hawks/front-office.json`:
   - **G-League claims are open anytime** during the season (Kyle; the CBA's Pg. 4 says G-League free agency "opens at
     some point in August": his reading of the league's practice is the source).
@@ -29,9 +29,13 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     👍 with a route picker → by-hand `contract` row with the draft; the drafts under "Drafted posts".
   - Tests: fantrax +2, planner +6, worker +5 (+1 assertion in the sweep test), web +1; `pnpm check` 906 passed,
     `next build` passes.
-- **To go live:** merge, then **Deploy jobs** (no migration). The first lists come with tonight's sweep (after the
-  10:40 PM PT salary read, up to an hour later on the free plan); the first push at Thursday's 9 AM plan run if a free
-  agent would start. After the first night, check the archived `fantrax-players` page against `parsePlayerPool`.
+- **Live (Oct 28, 11:36 AM PT):** PR #52 merged (CI green), then **Deploy jobs** run 23 (no migration). The first
+  lists come with tonight's sweep (after the 10:40 PM PT salary read, up to an hour later on the free plan); the first
+  push at Thursday's 9 AM plan run if a free agent would start.
+- **Next:** after the first night, check the archived `fantrax-players` page against `parsePlayerPool` (and the sweep's
+  `freeAgentsNote` in the `hawks-league` snapshot: "free agents: N valued (fantrax)" means the guessed call worked);
+  before Thu Oct 29 a chat with Kyle's computer attached (PC loop, ATMFL scans off, `FODS_COOKIE`); Fri Oct 30 the
+  later-week rank dry run.
 
 ## Session 3m — Wed Oct 28, 2026 (8 AM PT on) — the contracts board (Agent 6, Contracts & Development; live: PR #50, Deploy jobs 22)
 - Kyle: "build A, the contracts board". Asked first (multiple choice), all four answered with the recommended option:

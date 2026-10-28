@@ -18,8 +18,8 @@ green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
 **Status (Oct 28, Session 3n):** **Hawks free-agent suggestions** built (Kyle's pick; G-League claims open anytime,
-both lists 10 each, a push when one would start, a thumbs-up drafts the post + to-do; `docs/FREE-AGENTS.md`); live once
-merged with Deploy jobs. Left on the list: Slack, other teams' picks (after FODS), the hot/cold-start dynasty study
+both lists 10 each, a push when one would start, a thumbs-up drafts the post + to-do; `docs/FREE-AGENTS.md`); live (PR #52,
+Deploy jobs 23). Left on the list: Slack, other teams' picks (after FODS), the hot/cold-start dynasty study
 (late Nov), NFL custom scans, NBA model round 5; later the offseason planner, the iPhone app, the golf league.
 **Status (Oct 28, Session 3m):** **the contracts board** built (Kyle's pick "A"; compete season 2029-30, the
 league's going rate, expiring vets sold by Jan 15, push + to-do 14 and 3 days before each deadline;
