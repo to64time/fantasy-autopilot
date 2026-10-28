@@ -4,7 +4,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 3m — Wed Oct 28, 2026 (8 AM PT on) — the contracts board (Agent 6, Contracts & Development; built, not merged)
+## Session 3m — Wed Oct 28, 2026 (8 AM PT on) — the contracts board (Agent 6, Contracts & Development; live: PR #50, Deploy jobs 22)
 - Kyle: "build A, the contracts board". Asked first (multiple choice), all four answered with the recommended option:
   - **Compete season 2029-30** (the charter's "three years from now"): a keeper is a player projected at starter level
     in 2029-30; one who fades or whose deal ends before it is a sell-high, passed to the trade ideas.
@@ -37,9 +37,13 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     web +3 (`contracts.test.ts`).
 - Kyle confirmed ("A", Oct 28): a starter-level player whose deal ends before 2029-30 is a keeper to extend, not a
   sell-high.
-- **To go live:** merge, then **Deploy jobs** (no migration; the `contract` action type already existed). The board
-  appears after the first FODS read in the cloud (`FODS_COOKIE`), the league rate after FODS's Rosters page is read
-  and matched; the first reminders on Dec 18 (Jan 1) and Jan 1 (Jan 15).
+- **Live (Oct 28, 8:52 AM PT):** PR #50 merged (`pnpm check` 892 passed, `next build` passes, CI green), then
+  **Deploy jobs** run 22, Trigger.dev version 20261028.4 (no migration; the `contract` action type already existed).
+  The board appears after the first FODS read in the cloud (`FODS_COOKIE`), the league rate after FODS's Rosters page
+  is read and matched; the first reminders on Dec 18 (for Jan 1) and Jan 1 (for Jan 15).
+- **Next:** unchanged: before Thu Oct 29 a chat with Kyle's computer attached (PC loop, ATMFL scans off,
+  `FODS_COOKIE`); Fri Oct 30 the later-week rank dry run; after the first real FODS read, check the archived
+  Rosters page against `parseRostersPage` (the league rate and the salary checks depend on it).
 
 ## Session 3l, continued — Tue Oct 27, 2026 (10:45 PM PT on) — the front office charter; the league map (live: PR #48, Deploy jobs 21)
 - Kyle pasted his **Hawks front office charter** (nine agents, the GM's decision format). Saved with the corrections
