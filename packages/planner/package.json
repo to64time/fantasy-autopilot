@@ -8,7 +8,8 @@
     "./nba-trade": "./src/nba/trade.ts",
     "./nba-league": "./src/nba/league.ts",
     "./nba-calendar": "./src/nba/calendar.ts",
-    "./trade-notes": "./src/trade-notes.ts"
+    "./trade-notes": "./src/trade-notes.ts",
+    "./nba-contracts": "./src/nba/contracts.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.8",
+    "@fa/connector-fods": "workspace:*",
     "@fa/connector-yahoo": "workspace:*",
     "fast-check": "4.10.2"
   }

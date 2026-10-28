@@ -6,7 +6,8 @@
  * mapped (`leagueMap`: timeline, needs, ages) and searched for trades (`leagueIdeas`: up to 2-for-2, their side by their
  * timeline, the CBA's salary check from the latest FODS read when there is one). One `hawks-league` snapshot per run:
  * the map, the ideas, every team's values (the Trades page grades from them when a team was not read on its own) and
- * the deadline calendar. Reads only; nothing is sent.
+ * the deadline calendar. The contracts board is rebuilt from tonight's values first (`hawks-contracts`, after a FODS read)
+ * and its sell list leads the ideas. Reads only; nothing is sent.
  */
 import { readFileSync } from "node:fs";
 import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
@@ -17,6 +18,7 @@ import { type DynastyAsset, type HawksCalendar, type LeagueIdea, type LeagueTeam
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues } from "./hawks";
+import { refreshContractBoard } from "./hawks-contracts";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const HAWKS_LEAGUE_TASK = "hawks-league";
@@ -40,6 +42,9 @@ export interface HawksLeagueSnapshot {
   /** What the salary check could use. */
   salaries: { mine?: string; rosters?: string };
   calendar: HawksCalendar;
+  /** The contracts board's sell list the ideas led with (its Fantrax ids), or why there was none. */
+  sell?: string[];
+  contractsNote?: string;
 }
 
 /** "Los Angeles Clippers" and "LA Clippers" are one franchise (as on the site). */
@@ -129,6 +134,16 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     const payroll = block.payroll ?? block.contracts.filter((c) => c.unit === "active" || c.unit === "ir").reduce((s, c) => s + (c.salary ?? 0), 0);
     return { team: v.teamName, payroll, contracts, mainRoster: v.players.filter((p) => p.status === "active" || p.status === "reserve").length };
   };
+  // The contracts board from tonight's values (Kyle, Oct 28 2026): its sell list leads the ideas. Needs a FODS read.
+  let sell: string[] | undefined;
+  let contractsNote: string | undefined;
+  try {
+    const board = await refreshContractBoard(db, { now: deps.now, ruleset, season: deps.season, calendar, league: { values: Object.fromEntries(values.map((v) => [v.teamId, v])), myTeamId, at: deps.now } });
+    if (board) sell = board.sell;
+    else contractsNote = "no contracts board: no FODS salary read yet";
+  } catch (e) {
+    contractsNote = `contracts board failed: ${(e as Error).message}`;
+  }
   const nameOf = (v: HawksTeamValues | undefined, id: string) => ({ id, name: v?.players.find((p) => p.id === id)?.name ?? id });
   const others = map.filter((t) => t.teamId !== myTeamId);
   const ideas = leagueIdeas(
@@ -138,6 +153,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       seasons,
       decay: dynastyFit.window.decay,
       gamesLeft: Math.max(0, ...mineV.ros.map((r) => r.gamesRemaining)),
+      ...(sell?.length ? { sell } : {}),
       salary: (teamId, give, get) => {
         const them = values.find((v) => v.teamId === teamId);
         return ideaSalaryCheck(ruleset, date, myBook, bookFor(teamId), give.map((id) => nameOf(mineV, id)), get.map((id) => nameOf(them, id)));
@@ -161,8 +177,10 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       ...(rostersRead ? { rosters: rostersRead.payload.page ? `Rosters page read ${rostersRead.fetchedAt.toISOString()}, ${rostersRead.payload.page.teams.length} franchises (parser unverified)` : `Rosters page: ${rostersRead.payload.error ?? "not parsed"}` } : {}),
     },
     calendar,
+    ...(sell ? { sell } : {}),
+    ...(contractsNote ? { contractsNote } : {}),
   };
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "hawks-league", periodKey: date, fetchedAt: deps.now, payload: snapshot });
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}`;
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}`;
   return { text, snapshot };
 }

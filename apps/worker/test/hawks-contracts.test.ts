@@ -1,0 +1,181 @@
+/**
+ * The contracts board in the worker, on an in-memory database: built from Kyle's real My Team page, a league of
+ * values (the nightly map's shape) and a Rosters page priced at $15k a point, then the reminders through to the
+ * deadline: the to-do rows and one push 14 days out, nothing twice, the 3-day push for what is still open, the rows
+ * expiring after the date, a traded player's row cancelled. Nothing is sent to any league site.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { type FodsContract, type FodsRostersPage, NBA_FRANCHISES, parseMyTeamPage } from "@fa/connector-fods";
+import { actionEvents, actions, applyDecision, leagues, snapshots } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { saveSnapshot } from "@fa/ingest";
+import { and, eq } from "drizzle-orm";
+import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, boardValues, contractReminders, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
+import { hawksConfig } from "../src/lib/hawks";
+
+const root = new URL("../../../", import.meta.url).pathname;
+const page = parseMyTeamPage(readFileSync(root + "fixtures/hawks/fods/my-team-2026-10-20.html", "utf8"));
+const MINE = "ey8ec4urmo1jpsti";
+const FO: FrontOffice = { competeSeason: 2030, goingRate: "league", expiringDefault: "sell", reminders: { daysBefore: [14, 3], push: true, todo: true } };
+const { ruleset } = hawksConfig();
+
+/** Kyle's players: [now, later 1..4], with the same seasons as their dynasty curve would give. */
+const MY_VALUES: Record<string, number[]> = {
+  "Kyle Kuzma": [1700, 1500, 1300, 1100, 900],
+  "Jordan Poole": [1100, 1150, 1150, 1100, 1050],
+  "Precious Achiuwa": [2000, 1900, 1850, 1800, 1700],
+  "Isaiah Jackson": [1500, 1600, 1700, 1750, 1750],
+  "Darryn Peterson": [1400, 1800, 2200, 2500, 2700],
+  "Bogdan Bogdanovic": [600, 500, 400, 300, 200],
+  "Grant Williams": [1600, 1600, 1550, 1500, 1450],
+  "Cole Anthony": [500, 900, 1000, 1000, 1000],
+  "Gary Trent": [700, 700, 650, 600, 550],
+  "Matisse Thybulle": [1200, 1100, 1000, 900, 800],
+  "Cameron Thomas": [1400, 1450, 1500, 1500, 1500],
+  "Nikola Topic": [800, 1100, 1300, 1500, 1600],
+  "Zuby Ejiofor": [200, 400, 600, 800, 900],
+};
+
+/** A team's values in the league map's shape: `ros` gives this season's pace (41 games left), dynasty the later ones. */
+function teamValues(teamId: string, teamName: string, players: Array<{ id: string; name: string; seasons: number[] }>): TeamValuesLike {
+  return {
+    teamId,
+    teamName,
+    players: players.map((p) => ({ id: p.id, name: p.name })),
+    ros: players.map((p) => ({ id: p.id, name: p.name, gamesRemaining: 41, perGame: p.seasons[0]! / 82, pPlay: 1, ros: (p.seasons[0]! * 41) / 82 })),
+    dynasty: { currentSeason: 2027, values: players.map((p) => ({ id: p.id, name: p.name, age: 26, later: p.seasons.slice(1), flags: [] })) },
+  };
+}
+
+function league() {
+  const values: Record<string, TeamValuesLike> = {};
+  values[MINE] = teamValues(MINE, "Atlanta Hawks", Object.entries(MY_VALUES).map(([name, seasons], i) => ({ id: `me${i}`, name, seasons })));
+  const teams: FodsRostersPage["teams"] = [];
+  NBA_FRANCHISES.filter((n) => n !== "Atlanta Hawks").forEach((name, i) => {
+    const players = Array.from({ length: 15 }, (_, j) => {
+      const base = 2000 - 100 * j - 2 * i;
+      return { id: `t${i}p${j}`, name: `${name} Player ${j}`, seasons: [base, base, base, base, base] };
+    });
+    values[`team${i}`] = teamValues(`team${i}`, name, players);
+    const contracts: FodsContract[] = players.map((p, j) => ({ id: `fods-${i}-${j}`, name: p.name, tags: [], unit: "active", salary: 1_000_000 + 15_000 * p.seasons[0]! + (j % 2 ? 300_000 : -300_000), years: [{ season: "2026-27", salary: 1_000_000 + 15_000 * p.seasons[0]! + (j % 2 ? 300_000 : -300_000) }] }));
+    teams.push({ name, contracts });
+  });
+  return { values, rosters: { teams, unassigned: 0, verified: false } as FodsRostersPage };
+}
+
+async function setup(at: Date, opts: { withoutKuzma?: boolean } = {}) {
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+  await saveFods(h.db, at, opts);
+  return h;
+}
+
+async function saveFods(db: Awaited<ReturnType<typeof openMemoryDb>>["db"], at: Date, opts: { withoutKuzma?: boolean } = {}) {
+  const p = opts.withoutKuzma ? { ...page, units: page.units.map((u) => ({ ...u, contracts: u.contracts.filter((c) => c.name !== "Kyle Kuzma") })) } : page;
+  await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: "fods-my-team", periodKey: "2026-10-20", fetchedAt: at, payload: { page: p, ruleset } });
+  await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: "fods-rosters", periodKey: "2026-10-20", fetchedAt: at, payload: { verified: false, page: league().rosters } });
+}
+
+const l = league();
+const leagueInput = (at: Date) => ({ values: l.values, myTeamId: MINE, at });
+
+describe("the board in the worker", () => {
+  it("prices the league's standard contracts, draws the 2029-30 starter line from every team, and saves the snapshot", async () => {
+    const now = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(now);
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, league: leagueInput(now), fo: FO }))!;
+    expect(b.sources).toMatchObject({ valuesFrom: "hawks-league" });
+    expect(b.rate!.n).toBeGreaterThanOrEqual(400);
+    // $15k a point across the 29 other teams; Kyle's real salaries against these values pull it a little.
+    expect(b.rate!.perPoint).toBeGreaterThan(14_000);
+    expect(b.rate!.perPoint).toBeLessThan(16_000);
+    expect(b.rateNote).toMatch(/not yet checked on a real page/);
+    expect(b.starterLine).toMatchObject({ season: "2029-30", rank: 180 });
+    expect(b.cards.find((c) => c.name === "Kyle Kuzma")).toMatchObject({ call: "sell-by-deadline", fantraxId: "me0" });
+    expect(b.sell).toContain("me0");
+    expect(b.deadlines.map((d) => [d.id, d.daysLeft])).toEqual([["final-year-extensions", 14], ["trade-deadline", 28]]);
+    const [row] = await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-contracts"));
+    expect((row!.payload as ContractsSnapshot).frontOffice.competeSeason).toBe(2030);
+    await close();
+  });
+
+  it("without the league map or the Rosters page: no line and no rate, each saying why; no FODS read: no board", async () => {
+    const now = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(now);
+    await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: "fods-rosters", periodKey: "2026-12-18", fetchedAt: new Date(now.getTime() + 1000), payload: { verified: false, error: "FODS asked for a sign-in" } });
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, fo: FO }))!;
+    expect(b.starterNote).toMatch(/nightly league map/);
+    expect(b.rateNote).toMatch(/Rosters page has not been read \(FODS asked for a sign-in\)/);
+    expect(b.cards.every((c) => c.call === "unknown" || c.call === "two-way")).toBe(true);
+    await close();
+    const empty = await openMemoryDb();
+    expect(await refreshContractBoard(empty.db, { now, ruleset, season: 2027, fo: FO })).toBeUndefined();
+    await empty.close();
+  });
+
+  it("this season's pace is rest-of-season points per remaining team game × 82", () => {
+    expect(seasonPace({ gamesRemaining: 41, ros: 900, perGame: 30, pPlay: 0.5 })).toBeCloseTo(1800, 9);
+    expect(seasonPace({ gamesRemaining: 0, ros: 0, perGame: 20, pPlay: 0.5 })).toBe(820);
+    expect(boardValues(l.values[MINE]!).find((v) => v.name === "Kyle Kuzma")!.seasons).toEqual(MY_VALUES["Kyle Kuzma"]);
+  });
+});
+
+describe("the reminders: push + to-do, 14 and 3 days before", () => {
+  it("14 days out: one by-hand row per decision and one push; nothing twice; 3 days out: one push for the open ones; after: expired", async () => {
+    const dec18 = new Date("2026-12-18T17:00:00Z"); // 9 AM PT
+    const { db, close } = await setup(dec18);
+    await refreshContractBoard(db, { now: dec18, ruleset, season: 2027, league: leagueInput(dec18), fo: FO });
+    const pushes: ReminderPush[] = [];
+    const notify = async (p: ReminderPush) => void pushes.push(p);
+
+    const r1 = await contractReminders(db, { now: dec18, notify });
+    expect(r1).toMatchObject({ created: 5, pushes: 1 });
+    expect(pushes[0]!.title).toBe("Hawks: the extension deadline is Jan 1 (in 14 days)");
+    expect(pushes[0]!.body).toContain("Extend Grant Williams by Jan 1");
+    expect(pushes[0]!.path).toBe("/l/hawks/cap");
+    const rows = await db.select().from(actions).where(eq(actions.type, "contract"));
+    expect(rows.every((r) => r.status === "alerted" && r.periodKey === "2027-2027-01-01")).toBe(true);
+    expect((rows[0]!.explanation as { todo: string }).todo).toMatch(/post it on WordPress/);
+
+    // Again the same day (three plan runs a day): nothing new.
+    expect(await contractReminders(db, { now: new Date("2026-12-18T23:00:00Z"), notify })).toMatchObject({ created: 0, pushes: 0 });
+
+    // Kyle settles one; Dec 29 the 3-day push lists the other four, once.
+    const williams = rows.find((r) => (r.explanation as { name: string }).name === "Grant Williams")!;
+    await applyDecision(db, { actionIds: [williams.id], decision: "done", actor: "kyle:site" });
+    const dec29 = new Date("2026-12-29T17:00:00Z");
+    expect(await contractReminders(db, { now: dec29, notify })).toMatchObject({ created: 0, pushes: 1 });
+    expect(pushes[1]!.title).toBe("Hawks: the extension deadline is Jan 1 (in 3 days)");
+    expect(pushes[1]!.body.split("\n").filter((x) => x.includes("no extension"))).toHaveLength(4);
+    expect(pushes[1]!.body).not.toContain("Grant Williams");
+    expect(await contractReminders(db, { now: dec29, notify })).toMatchObject({ pushes: 0 });
+    const notes = await db.select().from(actionEvents).where(eq(actionEvents.note, "3-day reminder"));
+    expect(notes).toHaveLength(4);
+
+    // Jan 2: the four still open expire; the trade deadline (Jan 15, 13 days) starts its own rows and push.
+    const jan2 = new Date("2027-01-02T17:00:00Z");
+    const r3 = await contractReminders(db, { now: jan2, notify });
+    expect(r3).toMatchObject({ expired: 4, pushes: 1 });
+    expect(pushes[2]!.title).toBe("Hawks: the trade deadline is Jan 15 (in 13 days)");
+    const trade = await db.select().from(actions).where(and(eq(actions.type, "contract"), eq(actions.periodKey, "2027-2027-01-15")));
+    expect(trade.length).toBe(r3.created);
+    await close();
+  });
+
+  it("first seen inside 3 days: one push, not two; a player gone from the list has his row cancelled", async () => {
+    const dec30 = new Date("2026-12-30T17:00:00Z");
+    const { db, close } = await setup(dec30);
+    await refreshContractBoard(db, { now: dec30, ruleset, season: 2027, league: leagueInput(dec30), fo: FO });
+    const pushes: ReminderPush[] = [];
+    const notify = async (p: ReminderPush) => void pushes.push(p);
+    expect(await contractReminders(db, { now: dec30, notify })).toMatchObject({ created: 5, pushes: 1 });
+    expect(await contractReminders(db, { now: new Date("2026-12-31T17:00:00Z"), notify })).toMatchObject({ pushes: 0 });
+    // Kuzma traded: the next salary read has no Kuzma; his row leaves the to-do.
+    const dec31 = new Date("2026-12-31T18:00:00Z");
+    await saveFods(db, dec31, { withoutKuzma: true });
+    await refreshContractBoard(db, { now: dec31, ruleset, season: 2027, league: leagueInput(dec31), fo: FO });
+    expect(await contractReminders(db, { now: dec31, notify })).toMatchObject({ cancelled: 1, pushes: 0 });
+    await close();
+  });
+});

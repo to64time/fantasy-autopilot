@@ -27,6 +27,7 @@ import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
 import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
+import { contractReminders } from "../lib/hawks-contracts";
 import { armReadToken } from "../lib/hawks-reads";
 
 export const HAWKS_LEAGUE_ID = "hawks";
@@ -39,6 +40,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
   try {
     const league = (await loadJobLeagues(db, { warn: (m, d) => logger.warn(m, d) })).find((l) => l.id === HAWKS_LEAGUE_ID);
     if (!league) return { skipped: "no hawks league in the league registry" };
+    // The contracts board's reminders (Kyle, Oct 28 2026: push + to-do 14 and 3 days before), whatever the lineup does.
+    try {
+      const r = await contractReminders(db, { now: new Date(), notify: (p) => notifyHawks({ title: p.title, body: p.body, mode: "info", url: `${env.approvalBaseUrl()}${p.path}`, expiresAt: new Date(Date.now() + 86_400_000) }) });
+      if (r.created || r.pushes || r.expired || r.cancelled) logger.info("contract reminders", r);
+    } catch (e) {
+      logger.warn("contract reminders failed", { error: (e as Error).message });
+    }
     if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) return { skipped: "paused" };
     const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
     if (blocking.length && league.mode !== "observe") return { skipped: "exceptions", kinds: blocking.map((e) => e.kind) };
@@ -212,13 +220,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
 }
 
 /** One Hawks push (ntfy, and Slack when set up). */
-export async function notifyHawks(a: { title: string; body: string; mode: "approve" | "manual" | "info"; actionId?: string; expiresAt?: Date; priority?: 1 | 2 | 3 | 4 | 5 }) {
+export async function notifyHawks(a: { title: string; body: string; mode: "approve" | "manual" | "info"; actionId?: string; expiresAt?: Date; priority?: 1 | 2 | 3 | 4 | 5; url?: string }) {
   const alert = composeAlert({
     title: a.title,
     body: a.body,
     actionId: a.actionId,
     mode: a.mode,
-    platformUrl: FANTRAX_ROSTER_URL,
+    platformUrl: a.url ?? FANTRAX_ROSTER_URL,
     approvalBaseUrl: env.approvalBaseUrl(),
     secret: env.approvalSecret(),
     expiresAt: a.expiresAt ?? new Date(Date.now() + 6 * 3_600_000),

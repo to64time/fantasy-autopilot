@@ -434,6 +434,9 @@ importers:
       '@electric-sql/pglite':
         specifier: 0.5.8
         version: 0.5.8
+      '@fa/connector-fods':
+        specifier: workspace:*
+        version: link:../connectors/fods
       '@fa/connector-yahoo':
         specifier: workspace:*
         version: link:../connectors/yahoo

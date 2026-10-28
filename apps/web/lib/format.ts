@@ -53,6 +53,7 @@ export function actionLabel(type: string): string {
     waiver_claim: "waiver claim",
     trade_respond: "trade reply",
     trade_propose: "trade proposal",
+    contract: "contract decision",
   };
   return labels[type] ?? type.replace(/_/g, " ");
 }

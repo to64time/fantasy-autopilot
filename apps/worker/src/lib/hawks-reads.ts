@@ -14,6 +14,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { connectBrowserless } from "./browserless";
 import { env } from "./env";
 import { type FantraxSession, type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, hawksConfig, hawksTeamValues } from "./hawks";
+import { refreshContractBoard } from "./hawks-contracts";
 
 export const HAWKS_LEAGUE = "hawks";
 /** The task the site starts for a read. */
@@ -60,7 +61,7 @@ async function rawRostersKeptSince(db: Db, since: Date): Promise<boolean> {
  * the slimmed page itself while the parser is unverified, when it found fewer than 30 franchises or none was kept this
  * week). Returns the line the request is closed with.
  */
-export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date; franchises?: readonly string[] }): Promise<string> {
+export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date; franchises?: readonly string[]; season?: number }): Promise<string> {
   const read = await readLeagueCap(deps.fods, { franchises: deps.franchises });
   const date = easternDay(deps.now);
   // The ruleset rides along so the site checks salaries under the rules the read was made with (no file reads on Vercel).
@@ -76,7 +77,15 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
     payload: { verified: false, ...(read.rosters ? { page: read.rosters } : {}), ...(read.rostersError ? { error: read.rostersError } : {}), ...(keepRaw ? { html: slimHtml(read.rostersHtml!) } : {}) },
   });
   const payroll = read.myTeam.payroll !== undefined ? `$${(read.myTeam.payroll / 1e6).toFixed(3)}M` : "not shown";
-  return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises`}`;
+  // The contracts board from the new salaries and the newest values (the league map's, else the plan's).
+  let board: string;
+  try {
+    const b = await refreshContractBoard(db, { now: deps.now, ruleset: hawksConfig().ruleset, season: deps.season ?? Number(process.env.NBA_SEASON ?? "2027") });
+    board = b ? `contracts board: ${b.cards.length} contracts, ${b.sell.length} to sell` : "no contracts board";
+  } catch (e) {
+    board = `contracts board failed: ${(e as Error).message}`;
+  }
+  return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises`}; ${board}`;
 }
 
 /**
