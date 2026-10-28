@@ -15,6 +15,8 @@ export interface NbaRosterPlayer {
   status: string;
   /** "YYYY-MM-DD" (ESPN's `date_of_birth`), when the file has it: the dynasty value's age. */
   dateOfBirth?: string;
+  /** NBA seasons before this one (ESPN's `experience_years`; 0 = a rookie), when the file has it. */
+  experienceYears?: number;
 }
 
 export function parseNbaRosters(rows: Iterable<Row>): NbaRosterPlayer[] {
@@ -29,6 +31,7 @@ export function parseNbaRosters(rows: Iterable<Row>): NbaRosterPlayer[] {
       position: (r.position_abbreviation ?? "").toUpperCase(),
       status: r.status_name ?? "",
       ...(r.date_of_birth && /^\d{4}-\d{2}-\d{2}/.test(r.date_of_birth) ? { dateOfBirth: r.date_of_birth.slice(0, 10) } : {}),
+      ...(r.experience_years !== undefined && /^\d+$/.test(r.experience_years) ? { experienceYears: Number(r.experience_years) } : {}),
     });
   }
   return out;

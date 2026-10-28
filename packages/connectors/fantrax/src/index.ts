@@ -8,3 +8,4 @@ export * from "./browser-transport";
 export * from "./roster";
 export * from "./lineup";
 export * from "./periods";
+export * from "./players";

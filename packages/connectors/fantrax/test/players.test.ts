@@ -1,0 +1,42 @@
+/**
+ * The free-agent pool read (unverified until a real `getPlayerStats` answer is archived): rows carrying a `scorer`
+ * wherever they sit, the paging, the stop rules, and that the call is a read on the allow list. The rows are the real
+ * Oct 21 roster capture's (the same scorer shape the players page is expected to use).
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { ALLOWED_METHODS, FantraxClient, PLAYER_POOL_METHOD, PlayerPoolParseError, RecordedTransport, WRITE_METHODS, fetchFreeAgents, parsePlayerPool, trimPlayerPool } from "../src";
+
+const root = new URL("../../../../", import.meta.url).pathname;
+const rows = (JSON.parse(readFileSync(root + "fixtures/hawks/fantrax/team-roster-2026-10-21.json", "utf8")).responses[0].data.tables[0].rows as Array<Record<string, unknown>>).filter((r) => r.scorer);
+const page = (n: number, of: number, slice: Array<Record<string, unknown>>) => ({ tables: [{ rows: slice }], paginatedResultSet: { pageNumber: n, totalNumPages: of, totalNumResults: rows.length } });
+
+describe("the free-agent pool", () => {
+  it("reads every scorer row with its name, team and positions, once", () => {
+    const p = parsePlayerPool(page(1, 1, [...rows, rows[0]!]));
+    expect(p.players).toHaveLength(rows.length);
+    expect(p.rows).toBe(rows.length + 1);
+    expect(p).toMatchObject({ page: 1, totalPages: 1, totalResults: rows.length });
+    const first = (rows[0]!.scorer as { scorerId: string; name: string }).scorerId;
+    expect(p.players[0]).toMatchObject({ scorerId: first });
+    expect(p.players.every((x) => x.name && x.positions.length)).toBe(true);
+    // Rows nested elsewhere in the answer are found too; an answer without any is an error, not an empty pool.
+    expect(parsePlayerPool({ statsTable: { list: rows.slice(0, 3) } }).players).toHaveLength(3);
+    expect(() => parsePlayerPool({ tables: [{ rows: [] }] })).toThrow(PlayerPoolParseError);
+  });
+
+  it("pages until the last page or a page with nobody new; a read on the allow list", async () => {
+    const half = Math.ceil(rows.length / 2);
+    const transport = new RecordedTransport({ [PLAYER_POOL_METHOD]: (d: Record<string, unknown>) => (d.pageNumber === "1" ? page(1, 2, rows.slice(0, half)) : page(2, 2, rows.slice(half))) });
+    const r = await fetchFreeAgents(new FantraxClient(transport, "42tulb4qmo1jpsta"), { pages: 5, perPage: half });
+    expect(r.pages).toBe(2);
+    expect(r.players).toHaveLength(rows.length);
+    expect((transport.posts[0]!.body as { msgs: Array<{ data: Record<string, unknown> }> }).msgs[0]!.data).toMatchObject({ statusOrTeamFilter: "ALL_AVAILABLE", pageNumber: "1" });
+    // Fantrax ignoring the page number: the same page twice stops the loop.
+    const same = new RecordedTransport({ [PLAYER_POOL_METHOD]: page(1, 9, rows.slice(0, half)) });
+    expect((await fetchFreeAgents(new FantraxClient(same, "x"), { pages: 5, perPage: half })).pages).toBe(2);
+    expect(ALLOWED_METHODS.has(PLAYER_POOL_METHOD)).toBe(true);
+    expect(WRITE_METHODS.has(PLAYER_POOL_METHOD)).toBe(false);
+    expect(Object.keys(trimPlayerPool({ ...page(1, 1, rows), fantasyTeams: [1, 2, 3] }))).toEqual(["tables", "paginatedResultSet"]);
+  });
+});
