@@ -166,3 +166,31 @@ the current season, and the shipped curve's `P̂` for the later ones. A team's v
 (top 6 in full, the rest × 0.3). The dynasty value is `Σ_s 0.9^{s−c} · team_s`. The verdict compares my change per
 team game across the window — `Δ / Σ_s 0.9^{s−c} G_s` with `G_s` the games left this season and 82 later — against
 **±0.5 points a game**, the same strength as today's ±40 over ~75 games left. Each season's change is listed.
+
+## Live (Oct 28, 2026)
+- **Model:** `@fa/models` `nba/dynasty.ts` (the fit's rules, season lines `buildDynastySeason`, `dynastyFeatures`,
+  `projectSeasonAhead`, `draftSlotValue`, `roundPickValue`, `ageInSeason`); the study in `@fa/backtest`
+  `nba-dynasty.ts` and `pnpm backtest:nba:dynasty [--write-fit fixtures/models/nba-dynasty-v1.json]`.
+- **Values:** `@fa/planner` `nba/dynasty.ts`: `nbaDynastyValues` (curve / draft slot / undrafted / none, with the
+  flags), `dynastyPlayerInputs` (a player off this season's ESPN rosters found by name in the past lines; birthdates
+  from this or last season's rosters), `pickWindowValues` / `dynastyPickTable`. The grade: `nba/trade.ts`
+  `gradeNbaDynastyTrade` (per-season lineup weighting, ±0.5 a game), importable by the site alone.
+- **Worker:** `loadHawksSources(season, { dynasty: ruleset })` loads `player_box_<s>.parquet` for the three completed
+  seasons, the last two drafts and last season's rosters (about 7 s and ~2 MB a run; a failure is `dynastyError` and
+  the plan still goes out); `planHawksDay` / `hawksTeamValues` carry `dynasty` (every roster player, the G-League unit
+  too, plus the pick table and the window) on the `hawks-plan` and `hawks-team-values` snapshots.
+- **Site:** the Hawks Trades page's verdict is the dynasty grade when the plan and the partner's read both carry
+  dynasty values (a partner read before Oct 28 says "read them again"); a table by season, each traded player's
+  values with its basis and contract, the league fee by FODS's season columns at today's tiers, then this season
+  alone and the CBA salary check. `pnpm hawks:trade` prints the same dynasty grade (picks are the site's).
+
+**Known limits (each named where it shows):**
+- The later seasons see completed seasons only: early in a season, a player's hot or cold start is in this
+  season's rest-of-season value but not in his later seasons. A blend of the current season into the origin would be
+  a model change and needs its own study.
+- A lost season (no game last season, playing now) is flagged, not revalued (A-2's rule).
+- Name matches are never guessed: a player whose Fantrax name differs from ESPN's (e.g. "Cameron Thomas" / "Cam
+  Thomas") has no history until an alias is added to `leagues/hawks/name-aliases.json` after checking his ESPN page.
+- A player without a date of birth in ESPN's files is valued as a 27-year-old and flagged.
+- Picks beyond the window count 0; their slot is the round's average; the other team's picks are not read.
+- In the offseason the window still starts at the current season (its rest of season is 0) until `NBA_SEASON` moves.

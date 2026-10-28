@@ -15,13 +15,11 @@ import {
   latestNbaDepth,
   latestNbaInjuries,
   type NbaGame,
-  type NbaDraftPick,
   type NbaInjuryRow,
   type NbaLiveInjury,
   type NbaPlayerGame,
   type NbaRosterPlayer,
   parseCsv,
-  normalizeNbaName,
   parseEspnLiveInjuries,
   parseNbaDepthCharts,
   parseNbaDraft,
@@ -34,7 +32,7 @@ import {
 } from "@fa/ingest";
 import type { DynastyFit, DynastySeason, NbaFit } from "@fa/models";
 import { appearanceRate, buildDynastySeason, projectNba } from "@fa/models";
-import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, dynastyPickTable, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
+import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type DynastySources, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, dynastyPickTable, dynastyPlayerInputs, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { type Db, snapshots } from "@fa/db";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
@@ -62,21 +60,14 @@ export interface HawksSources {
   dynastyError?: string;
 }
 
-export interface HawksDynastySources {
-  /** The season being played (2027 = 2026-27). */
-  currentSeason: number;
-  /** Lines of `currentSeason − 3` … `currentSeason − 1`. */
-  seasons: Map<number, DynastySeason>;
-  /** The last two June drafts (this season's rookies and last year's draftees without an NBA season). */
-  draft: NbaDraftPick[];
-  /** Dates of birth from last season's ESPN rosters (a player off this season's rosters keeps his age). */
-  birthDates: Map<string, string>;
-}
+export type HawksDynastySources = DynastySources;
 
 /** Every roster player's later-season values (the G-League unit too: a dynasty asset) and the pick table, for the site. */
 export interface HawksDynasty {
   model: string;
   currentSeason: number;
+  /** Kyle's window (the fit's): the site weighs the seasons without the fit. */
+  window: { seasons: number; decay: number };
   values: NbaDynastyValue[];
   picks: Array<{ year: number; round: 1 | 2; values: number[] }>;
   note?: string;
@@ -417,24 +408,9 @@ async function loadDynastySources(season: number, ruleset: Ruleset, text: (key: 
 export function hawksDynasty(players: ReadonlyArray<{ id: string; name: string; athleteId?: string }>, sources: HawksSources, fit: DynastyFit | undefined, aliases: Record<string, string> = {}): HawksDynasty | undefined {
   if (!fit) return undefined;
   const d = sources.dynasty;
-  if (!d) return { model: fit.version, currentSeason: 0, values: [], picks: [], note: sources.dynastyError ?? "dynasty inputs were not loaded for this run" };
-  const byName = new Map<string, Set<string>>();
-  for (const season of d.seasons.values())
-    for (const l of season.lines.values()) {
-      const k = normalizeNbaName(l.name);
-      byName.set(k, (byName.get(k) ?? new Set()).add(l.athleteId));
-    }
-  const values = nbaDynastyValues(
-    { fit, currentSeason: d.currentSeason, seasons: d.seasons, draft: d.draft },
-    players.map((p) => {
-      const named = byName.get(normalizeNbaName(aliases[p.name] ?? p.name));
-      const athleteId = p.athleteId ?? (named?.size === 1 ? [...named][0] : undefined);
-      const espn = athleteId ? sources.espnRosters.find((r) => r.athleteId === athleteId) : undefined;
-      const playsNow = !!athleteId && (sources.history.get(athleteId) ?? []).some((g) => g.season === d.currentSeason && g.seasonType === 2 && (g.stats.min ?? 0) > 0);
-      return { id: p.id, name: p.name, athleteId, dateOfBirth: espn?.dateOfBirth ?? (athleteId ? d.birthDates.get(athleteId) : undefined), playsNow };
-    }),
-  );
-  return { model: fit.version, currentSeason: d.currentSeason, values, picks: dynastyPickTable(fit, d.currentSeason) };
+  if (!d) return { model: fit.version, currentSeason: 0, window: fit.window, values: [], picks: [], note: sources.dynastyError ?? "dynasty inputs were not loaded for this run" };
+  const values = nbaDynastyValues({ fit, currentSeason: d.currentSeason, seasons: d.seasons, draft: d.draft }, dynastyPlayerInputs(players, { dynasty: d, espnRosters: sources.espnRosters, history: sources.history }, aliases));
+  return { model: fit.version, currentSeason: d.currentSeason, window: fit.window, values, picks: dynastyPickTable(fit, d.currentSeason) };
 }
 
 export async function loadHawksRoster(client: FantraxClient): Promise<FantraxRoster> {

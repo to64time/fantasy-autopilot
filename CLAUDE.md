@@ -149,7 +149,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `packages/ingest/src/nba` — the NBA sources (`docs/NBA-DATA-SOURCES.md`): sportsdataverse's ESPN-derived releases
   (schedule with Eastern game day and tip-off, injuries and depth charts as daily parquet snapshots, player box scores
   in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, rosters), NBA
-  team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed).
+  team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed),
+  the rosters' `dateOfBirth`, `parseNbaDraft` (ESPN's draft files; `SOURCES.sdvNbaDraft`, `sdvNbaPlayerBoxParquet`).
   `packages/planner/src/nba` — `dailyExpectation` (with the fit `fixtures/models/nba-v1.json`: **NBA daily projection
   v1.3**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games; × 0.95 for the first game back from a 5+ game absence,
   round 2) × EW points per minute (half-life 15, shrunk toward last season) × home/away, back-to-back and opponent factors, P(plays) = the injury factor when ESPN lists him, else the
@@ -167,7 +168,17 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   shipped), `pnpm backtest:nba:layers` round 3 (the matchup band and P(win) calibration; the rest-of-season P(plays)
   rule; the first night back, where A1's low number held and no floor shipped), `pnpm backtest:nba:returned` round 3 D
   (the returned rule, shipped as v1.3), `pnpm backtest:nba:vacated` round 4 (vacated minutes, rejected: the 3-game
-  mean already carries them); `docs/backtest/nba-v1.json`, `nba-v1.1.json` and `nba-layers.json` hold the numbers. GTD at half and OUT at 0 are Kyle's choices, untestable until a
+  mean already carries them); `docs/backtest/nba-v1.json`, `nba-v1.1.json` and `nba-layers.json` hold the numbers.
+  **Dynasty value (Kyle, Oct 27 2026; `docs/NBA-DYNASTY.md`):** `packages/models/src/nba/dynasty.ts` (season lines
+  `buildDynastySeason` on an 82-game scale, `dynastyFeatures`, the aging curve `projectSeasonAhead` (**A2**: the last
+  three seasons + the per-game rate, × (1, age, age²), one fit per season ahead), the draft-slot curve
+  `draftSlotValue` / `roundPickValue` (**S1**), `ageInSeason` (June 30, the NBA-Stats convention); fit
+  `fixtures/models/nba-dynasty-v1.json`), `pnpm backtest:nba:dynasty` (the pre-registered study on 2003-2026 from
+  `data/raw/nba/history/`, NBA-Stats ages for the fit only, `docs/backtest/nba-dynasty.json`; `--write-fit`);
+  `packages/planner/src/nba/dynasty.ts` (`nbaDynastyValues`: later seasons by curve / draft slot / undrafted / none,
+  flags for a lost season or an unknown age; `dynastyPlayerInputs`; `pickWindowValues` / `dynastyPickTable`) and
+  `nba/trade.ts` `gradeNbaDynastyTrade` (Kyle's window: five seasons × 0.9, each lineup-weighted, ±0.5 points a game).
+  GTD at half and OUT at 0 are Kyle's choices, untestable until a
   season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
   (or a FODS page) and the live sources; nothing is posted.
 - `leagues/hawks/ruleset.v1.json` — the Hawks' rules: the CBA (Oct 9 2026 edition, page-cited) and Fantrax's rules
@@ -281,7 +292,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   single-use Trigger.dev public trigger token per alerted move, `lib/wake.ts` → `@fa/db` `executor_wakeups`, and the
   site's approval routes take it, `apps/web/lib/wake.ts`); `hawks-read` (a read the site asked for, `read_requests`:
   a trade partner from Fantrax → `fantrax-roster` read "trade" + `hawks-team-values` (`hawksTeamValues`, the same
-  inputs as the plan's own `ros`), or the salaries from FODS → `fods-my-team` (with the ruleset) + `fods-rosters`;
+  inputs as the plan's own `ros` and `dynasty`: `loadHawksSources(season, { dynasty: ruleset })` adds three past
+  seasons' box parquet, two drafts and last season's birthdates, `hawksDynasty`), or the salaries from FODS → `fods-my-team` (with the ruleset) + `fods-rosters`;
   started by the site with the multi-use token `armReadToken` keeps in `task_tokens`, or by the quarter-hour
   `hawks-execute` pass; `lib/hawks-reads.ts`) and `hawks-cap` (the salary read nightly at 10:40 PM PT; a FODS sign-in
   failure is a non-blocking `fods-login-required` exception); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
@@ -326,8 +338,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   items 5 and 6): the Cap tab (`/l/hawks/cap`: payroll against the lines, the fee by tier, contracts, picks, a Read
   from FODS button) and the NBA Trades page (`components/HawksTrades.tsx`: pick a team, read it from Fantrax with
   `components/ReadButton.tsx` → `app/actions.ts` `requestHawksRead` → `lib/reads.ts` `askRead`, give / get / my
-  picks, then `lib/hawks-trade.ts` `gradeHawksTrade`: `gradeNbaTrade` through `@fa/planner/nba-trade` (equal to
-  `pnpm hawks:trade` on the same inputs) and `checkTradeSalary` on FODS's salaries matched by name, never guessed). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
+  picks, then `lib/hawks-trade.ts` `gradeHawksTrade`: the verdict is `gradeNbaDynastyTrade` (five seasons, Oct 28)
+  when the plan and the partner's read carry dynasty values, `gradeNbaTrade` (this season) beside it, both through
+  `@fa/planner/nba-trade` and equal to `pnpm hawks:trade` on the same inputs; contracts and the league fee by season
+  as facts; `checkTradeSalary` on FODS's salaries matched by name, never guessed). Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
   the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`

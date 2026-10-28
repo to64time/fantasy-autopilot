@@ -6,18 +6,21 @@ import { ReadButton } from "@/components/ReadButton";
 import { latestReadRequest, latestSnapshot, latestTeamSnapshot } from "@/lib/data";
 import { signed, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
-import { type TradeTeamInput, gradeHawksTrade, pickKey, verdictTone } from "@/lib/hawks-trade";
+import { type DynastyPayload, type TradeTeamInput, gradeHawksTrade, pickKey, verdictTone } from "@/lib/hawks-trade";
 
 type Status = TradeTeamInput["players"][number]["status"];
-type TeamValues = { teamId: string; teamName: string; date: string; model: string; ros: RosPlayerValue[]; players: Array<{ id: string; name: string; positions: string[]; status: Status }>; unmatched: string[]; generatedAt: string };
+type TeamValues = { teamId: string; teamName: string; date: string; model: string; ros: RosPlayerValue[]; players: Array<{ id: string; name: string; positions: string[]; status: Status }>; unmatched: string[]; generatedAt: string; dynasty?: DynastyPayload };
+/** "2026-27" for 2027. */
+const seasonLabel = (s: number) => `${s - 1}-${String(s % 100).padStart(2, "0")}`;
 const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]).flatMap((s) => s.split(",")).map((s) => s.trim()).filter(Boolean);
 const easternToday = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
 const HAWKS_FANTRAX_ID = "ey8ec4urmo1jpsti";
 
 /**
  * The Hawks' Trades page (BUILD-QUEUE item 6): pick a team, read its roster from Fantrax on demand, give and get,
- * then the rest-of-season grade (`gradeNbaTrade`, as `pnpm hawks:trade`) and the CBA salary check from FODS's
- * salaries. All from snapshots; nothing is sent anywhere.
+ * then the five-season dynasty grade (Kyle, Oct 27 2026; docs/NBA-DYNASTY.md), this season's grade (`gradeNbaTrade`,
+ * as `pnpm hawks:trade`), the contracts and the league fee as facts, and the CBA salary check from FODS's salaries.
+ * All from snapshots; nothing is sent anywhere.
  */
 export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<string, string | string[] | undefined> }) {
   const base = `/l/${l.id}/trades`;
@@ -39,9 +42,16 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const minePlayers: TradeTeamInput["players"] = plan.roster ?? [...plan.starters.map((s) => ({ id: s.id ?? s.name, name: s.name, status: "active" as Status })), ...plan.bench.map((b) => ({ id: b.id ?? b.name, name: b.name, status: (b.slot === "IR" ? "ir" : "reserve") as Status }))];
   const give = list(q.give), get = list(q.get), givePicks = list(q.picks);
   const rosOf = (ros: readonly RosPlayerValue[], id: string) => ros.find((r) => r.id === id);
-  const option = (p: { id: string; name: string; status: Status }, ros: readonly RosPlayerValue[]) => {
+  const option = (p: { id: string; name: string; status: Status }, ros: readonly RosPlayerValue[], d?: DynastyPayload) => {
     const v = rosOf(ros, p.id);
-    return `${p.name}${p.status === "minors" ? " (G-League)" : p.status === "ir" ? " (IR)" : ""} · ${v ? `ROS ${v.ros.toFixed(0)}, next 7 days ${v.horizon.toFixed(0)}` : "no value"}`;
+    const dv = d?.values.find((x) => x.id === p.id);
+    const later = dv && dv.later.length ? `, then ${dv.later[0]} → ${dv.later[dv.later.length - 1]}` : "";
+    return `${p.name}${p.status === "minors" ? " (G-League)" : p.status === "ir" ? " (IR)" : ""} · ${v ? `ROS ${v.ros.toFixed(0)}` : dv ? "ROS 0" : "no value"}${later}${dv?.age !== undefined ? `, age ${dv.age}` : ""}`;
+  };
+  const pickValue = (p: { year: number; round: 1 | 2 }) => {
+    const row = plan.dynasty?.picks.find((x) => x.year === p.year && x.round === p.round);
+    const first = row?.values.findIndex((v) => v > 0) ?? -1;
+    return row && first >= 0 ? ` · ${row.values[first]} pts in ${seasonLabel(plan.dynasty!.currentSeason + first)}` : row ? " · beyond the window" : "";
   };
   const byRos = (ros: readonly RosPlayerValue[]) => (a: { id: string }, b: { id: string }) => (rosOf(ros, b.id)?.ros ?? -1) - (rosOf(ros, a.id)?.ros ?? -1);
   const ruleset = capSnap ? requireRuleset(capSnap.payload.ruleset) : undefined;
@@ -49,8 +59,8 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
     values && (give.length || get.length || givePicks.length)
       ? gradeHawksTrade({
           date: easternToday(new Date()),
-          me: { name: myName, players: minePlayers, ros: myRos, cap: capSnap?.payload.page },
-          them: { name: values.payload.teamName, players: values.payload.players, ros: values.payload.ros, rosters: rostersSnap?.payload.page },
+          me: { name: myName, players: minePlayers, ros: myRos, cap: capSnap?.payload.page, dynasty: plan.dynasty },
+          them: { name: values.payload.teamName, players: values.payload.players, ros: values.payload.ros, rosters: rostersSnap?.payload.page, dynasty: values.payload.dynasty },
           give,
           get,
           givePicks,
@@ -81,14 +91,14 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
           <form method="get" action={base} className="formgrid">
             <input type="hidden" name="team" value={team.id} />
             <label className="field">I give
-              <select name="give" multiple size={10} defaultValue={give}>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{option(p, myRos)}</option>)}</select>
+              <select name="give" multiple size={10} defaultValue={give}>{[...minePlayers].sort(byRos(myRos)).map((p) => <option key={p.id} value={p.id}>{option(p, myRos, plan.dynasty)}</option>)}</select>
             </label>
             <label className="field">I get
-              <select name="get" multiple size={10} defaultValue={get}>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{option(p, values.payload.ros)}</option>)}</select>
+              <select name="get" multiple size={10} defaultValue={get}>{[...values.payload.players].sort(byRos(values.payload.ros)).map((p) => <option key={p.id} value={p.id}>{option(p, values.payload.ros, values.payload.dynasty)}</option>)}</select>
             </label>
             {capSnap?.payload.page.picks.length ? (
               <label className="field">My picks I give
-                <select name="picks" multiple size={10} defaultValue={givePicks}>{capSnap.payload.page.picks.map((p) => <option key={pickKey(p)} value={pickKey(p)}>{pickLabel(p)}{p.tradeable === false ? " · locked (Stepien)" : ""}</option>)}</select>
+                <select name="picks" multiple size={10} defaultValue={givePicks}>{capSnap.payload.page.picks.map((p) => <option key={pickKey(p)} value={pickKey(p)}>{pickLabel(p)}{p.tradeable === false ? " · locked (Stepien)" : ""}{pickValue(p)}</option>)}</select>
               </label>
             ) : null}
             <div className="row" style={{ alignItems: "flex-end" }}><button className="btn go" type="submit">Grade</button></div>
@@ -97,7 +107,8 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
         {result ? <TradeResult result={result} theirName={values!.payload.teamName} /> : null}
       </section>
       <ul className="notes">
-        <li>The grade is lineup-weighted rest-of-season points (the top 6 in full, the rest × 0.3; ±40 for accept / reject), the same numbers as <code>pnpm hawks:trade</code>. Age, contracts and picks are not in it; the salary check is.</li>
+        <li>The verdict is five seasons (this one and four more, each × 0.9 of the one before, your choice): each season lineup-weighted (the top 6 in full, the rest × 0.3), this season from the rest-of-season values, later ones from the aging curve (age and the last three seasons) or a rookie&apos;s draft slot; accept at +0.5 points a game across the window, reject at −0.5 (docs/NBA-DYNASTY.md). This season alone is shown beside it, the same numbers as <code>pnpm hawks:trade</code>. Contracts and the league fee are facts, not in the verdict; the salary check is the CBA&apos;s.</li>
+        <li>Picks you send are valued at their round&apos;s average slot from their rookie season on; a pick beyond the window counts 0 here.{plan.dynasty ? "" : " No dynasty values on this plan yet: the next Hawks plan run makes them."}</li>
         <li>Their picks are not read yet, so picks coming to you are not in the form; the Stepien rule is checked for the picks you send.</li>
         {rostersSnap?.payload.error ? <li className="warn">FODS&apos;s Rosters page: {rostersSnap.payload.error}</li> : null}
       </ul>
@@ -106,12 +117,59 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
 }
 
 function TradeResult({ result, theirName }: { result: ReturnType<typeof gradeHawksTrade>; theirName: string }) {
-  const { grade, check } = result;
+  const { grade, check, dynasty } = result;
   return (
     <div className="card stack-sm" style={{ borderColor: "var(--ink)" }}>
-      <div style={{ fontSize: 18 }}><b className={verdictTone(grade.verdict)}>{grade.verdict.toUpperCase()}</b> · {grade.reasons.join("; ")}</div>
-      <div className="num">Me: {grade.my.before.toFixed(0)} → {grade.my.after.toFixed(0)} ({signed(grade.my.delta)}; next 7 days {signed(grade.my.horizonDelta)})</div>
-      <div className="num">{theirName}: {grade.their.before.toFixed(0)} → {grade.their.after.toFixed(0)} ({signed(grade.their.delta)}; next 7 days {signed(grade.their.horizonDelta)})</div>
+      {dynasty ? (
+        <>
+          <div style={{ fontSize: 18 }}><b className={verdictTone(dynasty.verdict)}>{dynasty.verdict.toUpperCase()}</b> · {dynasty.reasons[0]}</div>
+          <div className="scroll">
+            <table>
+              <thead><tr><th scope="col">Season</th><th scope="col" className="r">Weight</th><th scope="col" className="r">Me</th><th scope="col" className="r">{theirName}</th></tr></thead>
+              <tbody>{dynasty.seasons.map((s, i) => (
+                <tr key={s}><td>{seasonLabel(s)}{i === 0 ? " (rest of season)" : ""}</td><td className="r">{dynasty.weights[i]!.toFixed(2)}</td><td className="r">{signed(dynasty.my.bySeason[i]!.delta, 0)}</td><td className="r">{signed(dynasty.their.bySeason[i]!.delta, 0)}</td></tr>
+              ))}
+              <tr className="me"><td>Per game, weighted</td><td /><td className="r">{signed(dynasty.my.perGame, 2)}</td><td className="r">{signed(dynasty.their.perGame, 2)}</td></tr></tbody>
+            </table>
+          </div>
+          {dynasty.reasons.slice(2).map((r, k) => <div key={k} className={/likely understated|unknown|undrafted/.test(r) ? "warn" : "muted"}>{r}</div>)}
+          <div className="scroll">
+            <table>
+              <thead><tr><th scope="col">Player</th><th scope="col" className="r">{seasonLabel(dynasty.seasons[0]!)}</th>{dynasty.seasons.slice(1).map((s) => <th key={s} scope="col" className="r">{seasonLabel(s)}</th>)}<th scope="col">Basis</th><th scope="col">Contract</th></tr></thead>
+              <tbody>{[...dynasty.give.map((a) => ({ a, side: "give" as const })), ...dynasty.get.map((a) => ({ a, side: "get" as const }))].map(({ a, side }) => {
+                const c = result.contracts.find((x) => x.side === side && x.id === a.id);
+                return (
+                  <tr key={side + a.id}>
+                    <td>{side === "give" ? "I give" : "I get"}: {a.name}</td>
+                    {a.values.map((v, i) => <td key={i} className="r">{v.toFixed(0)}</td>)}
+                    <td className="wrap-text muted">{a.note ?? (a.kind === "pick" ? "round average" : "")}</td>
+                    <td className="wrap-text">{a.kind === "pick" ? "rookie scale (CBA Pg. 11)" : c?.found ? `${c.salary != null ? money(c.salary) : "—"} this season${c.through ? `, through ${c.through}` : ""}${c.flags.length ? ` (${c.flags.join(", ")})` : ""}` : "not read"}</td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+          </div>
+          <div className="num muted">This season only: <span className={verdictTone(grade.verdict)}>{grade.verdict}</span> · me {grade.my.before.toFixed(0)} → {grade.my.after.toFixed(0)} ({signed(grade.my.delta)}; next 7 days {signed(grade.my.horizonDelta)}) · {theirName} {signed(grade.their.delta)}</div>
+        </>
+      ) : (
+        <>
+          <div style={{ fontSize: 18 }}><b className={verdictTone(grade.verdict)}>{grade.verdict.toUpperCase()}</b> · {grade.reasons.join("; ")}</div>
+          <div className="num">Me: {grade.my.before.toFixed(0)} → {grade.my.after.toFixed(0)} ({signed(grade.my.delta)}; next 7 days {signed(grade.my.horizonDelta)})</div>
+          <div className="num">{theirName}: {grade.their.before.toFixed(0)} → {grade.their.after.toFixed(0)} ({signed(grade.their.delta)}; next 7 days {signed(grade.their.horizonDelta)})</div>
+          {result.dynastyNote ? <div className="warn">This season only: {result.dynastyNote}</div> : null}
+        </>
+      )}
+      {result.fees.length ? (
+        <div className="scroll">
+          <table>
+            <thead><tr><th scope="col">League fee</th><th scope="col" className="r">Payroll before</th><th scope="col" className="r">After</th><th scope="col" className="r">Fee before</th><th scope="col" className="r">After</th></tr></thead>
+            <tbody>{result.fees.map((f) => (
+              <tr key={f.season}><td>{f.season}</td><td className="r">{money(f.payrollBefore)}</td><td className="r">{money(f.payrollAfter)}</td><td className="r">${f.feeBefore.toFixed(2)}</td><td className="r">${f.feeAfter.toFixed(2)}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      ) : null}
+      {result.feeNotes.map((n, k) => <div key={k} className="muted">{n}</div>)}
       {check ? (
         <>
           <div style={{ fontSize: 18 }}>Salaries: <b className={verdictTone(check.verdict)}>{check.verdict.toUpperCase()}</b></div>

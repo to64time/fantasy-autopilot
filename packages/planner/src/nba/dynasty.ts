@@ -4,7 +4,7 @@
  * `fixtures/models/nba-dynasty-v1.json`: the aging curve for a player with a completed NBA season in the last two, his
  * NBA draft slot for this season's rookie, slot 60 for an undrafted one. Draft picks: the mean of their round's slots.
  */
-import { type NbaDraftPick, normalizeNbaName } from "@fa/ingest";
+import { type NbaDraftPick, type NbaPlayerGame, type NbaRosterPlayer, normalizeNbaName } from "@fa/ingest";
 import { type DynastyFit, type DynastySeason, ageInSeason, draftSlotValue, dynastyFeatures, projectSeasonAhead, roundPickValue } from "@fa/models";
 
 export interface DynastyContext {
@@ -37,6 +37,41 @@ export interface NbaDynastyValue {
   note: string;
   /** What the number cannot see (a lost season, an unknown age). */
   flags: string[];
+}
+
+/** The dynasty inputs a job or `pnpm hawks:trade` loads (three past seasons, two drafts, last season's birthdates). */
+export interface DynastySources {
+  /** The season being played (2027 = 2026-27). */
+  currentSeason: number;
+  /** Lines of `currentSeason − 3` … `currentSeason − 1`. */
+  seasons: Map<number, DynastySeason>;
+  /** The last two June drafts (this season's rookies and last year's draftees without an NBA season). */
+  draft: NbaDraftPick[];
+  /** Dates of birth from last season's ESPN rosters (a player off this season's rosters keeps his age). */
+  birthDates: Map<string, string>;
+}
+
+/**
+ * A roster's dynasty inputs from its resolved ESPN ids: a player off this season's ESPN rosters is found by name in the
+ * past seasons' lines (unique matches only, `aliases` first), his date of birth from this or last season's rosters,
+ * and whether he has played this season (from the box scores).
+ */
+export function dynastyPlayerInputs(players: ReadonlyArray<{ id: string; name: string; athleteId?: string }>, src: { dynasty: DynastySources; espnRosters: readonly NbaRosterPlayer[]; history: ReadonlyMap<string, readonly NbaPlayerGame[]> }, aliases: Record<string, string> = {}): DynastyPlayerInput[] {
+  const d = src.dynasty;
+  const byName = new Map<string, Set<string>>();
+  for (const season of d.seasons.values())
+    for (const l of season.lines.values()) {
+      const k = normalizeNbaName(l.name);
+      byName.set(k, (byName.get(k) ?? new Set()).add(l.athleteId));
+    }
+  return players.map((p) => {
+    const named = byName.get(normalizeNbaName(aliases[p.name] ?? p.name));
+    const athleteId = p.athleteId ?? (named?.size === 1 ? [...named][0] : undefined);
+    const espn = athleteId ? src.espnRosters.find((r) => r.athleteId === athleteId) : undefined;
+    const playsNow = !!athleteId && (src.history.get(athleteId) ?? []).some((g) => g.season === d.currentSeason && g.seasonType === 2 && (g.stats.min ?? 0) > 0);
+    const dateOfBirth = espn?.dateOfBirth ?? (athleteId ? d.birthDates.get(athleteId) : undefined);
+    return { id: p.id, name: p.name, ...(athleteId ? { athleteId } : {}), ...(dateOfBirth ? { dateOfBirth } : {}), playsNow };
+  });
 }
 
 /** "2026-27" for 2027. */

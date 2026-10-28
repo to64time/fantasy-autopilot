@@ -17,8 +17,10 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
-**Status (Oct 27, Session 3l):** item 8 live (PR #44, Deploy jobs 19). Kyle picked **dynasty value** next (5 seasons
-at ×0.9; contracts as facts beside the grade; NBA-Stats ages for the fit only; picks from draft history), in progress.
+**Status (Oct 28, Session 3l):** item 8 live (PR #44, Deploy jobs 19). **Dynasty value built** (Kyle: 5 seasons at
+×0.9; contracts as facts beside the grade; NBA-Stats ages for the fit only; picks from draft history): the study
+passed (aging curve A2, draft-slot curve S1, `docs/NBA-DYNASTY.md`), the Hawks Trades page's verdict is five seasons;
+live once merged with Deploy jobs (no migration).
 **Status (Oct 27, Session 3k, late night):** item 8 built (not merged yet); every item of the queue is built. Next:
 the list below (Slack for the Hawks, custom scans, ...), Kyle to pick.
 **Status (Oct 27, Session 3k, night):** item 7 merged (PR #43); item 8 in progress (Kyle: a lineup set on the site
@@ -147,7 +149,7 @@ see one), a sheet Kyle keeps, the WordPress posts, or FODS once it is live.
 **Answered (Kyle, Oct 27):** the other team's roster from Fantrax, on demand. **Built:** the Trades page's NBA variant
 (pick a team, Read it from Fantrax, give / get / my picks, grade + salary check), `hawks-read`, `read_requests` /
 `task_tokens` (migration 0007), `hawks-team-values` snapshots; the site's grade equals `pnpm hawks:trade` on the same
-inputs (tested). Not built: their picks (not read), dynasty value.
+inputs (tested). Not built: their picks (not read). Dynasty value: built Oct 28 (`docs/NBA-DYNASTY.md`).
 
 **Exists:** `gradeNbaTrade` (`packages/planner/src/nba/trade.ts`: lineup-weighted rest-of-season value, top 6 in full,
 bench × 0.3, accept / consider / reject at ±40, the next-7-days delta) and `pnpm hawks:trade`, which needs a capture of
@@ -205,5 +207,5 @@ in a chat, or a bot the commissioner would have to allow; Kyle is not an admin).
 own to send.
 
 **Also on the list, not picked yet:** custom scans (DASHBOARD step 6), the Hawks opponent fallback (if Fantrax ignores
-`teamId`), Hawks free-agent suggestions, dynasty value, NBA model round 5 (the second night back), the offseason
+`teamId`), Hawks free-agent suggestions, NBA model round 5 (the second night back), the offseason
 planner (2027), new leagues.
