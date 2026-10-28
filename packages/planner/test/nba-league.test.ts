@@ -1,0 +1,115 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { requireRuleset } from "@fa/rules";
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { type DynastyAsset, type LeagueTeamInput, TIMELINE_DECAY, draftTradePost, gradeNbaDynastyTrade, ideaSalaryCheck, leagueIdeas, leagueMap } from "../src/nba";
+
+const ruleset = requireRuleset(JSON.parse(readFileSync(join(__dirname, "../../../leagues/hawks/ruleset.v1.json"), "utf8")));
+const asset = (id: string, values: number[]): DynastyAsset => ({ id, name: id, kind: "player", values });
+const player = (id: string, positions: string[], status: LeagueTeamInput["players"][number]["status"] = "active", age?: number) => ({ id, name: id, positions, status, ...(age !== undefined ? { age } : {}) });
+
+/** A team of eight: values scaled by `now` this season and `trend` for each later season. */
+function team(i: number, now: number, trend: number, opts: { noCenter?: boolean } = {}): LeagueTeamInput {
+  const assets: DynastyAsset[] = [];
+  const players = [];
+  for (let k = 0; k < 8; k++) {
+    const id = `t${i}p${k}`;
+    const base = now * (1 - k * 0.08);
+    assets.push(asset(id, [base, base * trend, base * trend ** 2, base * trend ** 3, base * trend ** 4]));
+    players.push(player(id, k === 0 && !opts.noCenter ? ["C"] : k % 2 ? ["G"] : ["F"], "active", 22 + k));
+  }
+  return { teamId: `team${i}`, name: `Team ${i}`, players, assets };
+}
+
+describe("the league map", () => {
+  const teams = Array.from({ length: 30 }, (_, i) => team(i, 1000 - i * 20, i < 15 ? 0.8 : 1.05, { noCenter: i === 3 }));
+  const map = leagueMap(teams, { decay: 0.9, seasons: 5, lineup: { starters: 6, benchWeight: 0.3, acceptGain: 40, considerLoss: 40 } });
+
+  it("classes the top 10 this season as contenders, the bottom 10 as rebuilders, the rest the middle", () => {
+    expect(map.filter((t) => t.timeline === "contender").map((t) => t.teamId)).toEqual(teams.slice(0, 10).map((t) => t.teamId));
+    expect(map.filter((t) => t.timeline === "rebuilder").map((t) => t.teamId)).toEqual(teams.slice(20).map((t) => t.teamId));
+    expect(map[0]).toMatchObject({ nowRank: 1, roster: { main: 8, ir: 0, minors: 0 } });
+    // Rising young teams rank better later than now.
+    const riser = map.find((t) => t.teamId === "team20")!;
+    expect(riser.laterRank).toBeLessThan(riser.nowRank);
+    expect(map[0]!.top).toHaveLength(3);
+    expect(map[0]!.ageTop8).toBeCloseTo(25.5, 5);
+  });
+
+  it("names a slot a need when the team's best players for it rank in the league's bottom 8", () => {
+    expect(map.find((t) => t.teamId === "team3")!.needs).toContain("C");
+    expect(map[0]!.needs).toEqual([]);
+  });
+});
+
+describe("trade ideas", () => {
+  const lineup = { starters: 2, benchWeight: 0.3, acceptGain: 40, considerLoss: 40 };
+  it("the fast search equals the full dynasty grade on the same trade, on random rosters", () => {
+    const values = fc.array(fc.integer({ min: 0, max: 2000 }), { minLength: 3, maxLength: 3 });
+    fc.assert(
+      fc.property(fc.array(values, { minLength: 3, maxLength: 6 }), fc.array(values, { minLength: 3, maxLength: 6 }), fc.integer({ min: 0, max: 82 }), (mine, theirs, gamesLeft) => {
+        const me = mine.map((v, i) => asset(`m${i}`, v));
+        const them = theirs.map((v, i) => asset(`o${i}`, v));
+        const ideas = leagueIdeas({ assets: me }, [{ teamId: "x", name: "X", timeline: "contender", assets: them }], { seasons: 3, decay: 0.9, gamesLeft, minGain: Number.NEGATIVE_INFINITY, perTeam: 1000, lineup });
+        for (const idea of ideas.slice(0, 20)) {
+          const g = gradeNbaDynastyTrade({ roster: me, gives: idea.give }, { roster: them, gives: idea.get }, { seasons: [1, 2, 3], weights: [1, 0.9, 0.81], gamesLeft, lineup });
+          // Rounded to whole points; the two sums run in a different order, so a .5 may round either way.
+          idea.meBySeason.forEach((v, s) => expect(Math.abs(v - g.my.bySeason[s]!.delta)).toBeLessThanOrEqual(0.5 + 1e-6));
+          idea.themBySeason.forEach((v, s) => expect(Math.abs(v - g.their.bySeason[s]!.delta)).toBeLessThanOrEqual(0.5 + 1e-6));
+          if (gamesLeft + 0.9 * 82 + 0.81 * 82 > 0) expect(idea.mePerGame).toBeCloseTo(g.my.perGame, 1);
+        }
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  it("a contender takes an aging star for youth that a rebuilder would refuse; my gain clears the bar", () => {
+    const me = [asset("vet", [1800, 1100, 700, 400, 200]), asset("depth", [400, 400, 400, 400, 400])];
+    const them = [asset("kid", [900, 1300, 1600, 1800, 1900]), asset("star", [1700, 1600, 1500, 1400, 1300])];
+    const opts = { seasons: 5, decay: 0.9, gamesLeft: 75, lineup };
+    const contender = leagueIdeas({ assets: me }, [{ teamId: "c", name: "Contender", timeline: "contender", assets: them }], opts);
+    const rebuilder = leagueIdeas({ assets: me }, [{ teamId: "r", name: "Rebuilder", timeline: "rebuilder", assets: them }], opts);
+    const vetForKid = (l: typeof contender) => l.find((i) => i.give.join() === "vet" && i.get.join() === "kid");
+    expect(vetForKid(contender)).toMatchObject({ shape: "1-for-1", timeline: "contender" });
+    expect(vetForKid(contender)!.mePerGame).toBeGreaterThanOrEqual(0.5);
+    expect(vetForKid(contender)!.themPerGame).toBeGreaterThanOrEqual(0);
+    expect(vetForKid(rebuilder)).toBeUndefined();
+    expect(TIMELINE_DECAY.contender).toBeLessThan(TIMELINE_DECAY.rebuilder);
+  });
+
+  it("keeps a few per team with different targets, and drops what the salary check calls illegal", () => {
+    const me = [asset("a", [100, 100, 100, 100, 100]), asset("b", [90, 90, 90, 90, 90]), asset("c", [80, 80, 80, 80, 80])];
+    const them = [asset("x", [500, 500, 500, 500, 500]), asset("y", [400, 400, 400, 400, 400]), asset("z", [300, 300, 300, 300, 300]), asset("w", [200, 200, 200, 200, 200])];
+    // Their side never loses on a "rebuilder" window here only if they get more; force every trade through with a salary hook.
+    const all = leagueIdeas({ assets: me }, [{ teamId: "t", name: "T", timeline: "middle", assets: them }], { seasons: 5, decay: 0.9, gamesLeft: 75, minGain: Number.NEGATIVE_INFINITY, perTeam: 2, lineup });
+    expect(all.length).toBeLessThanOrEqual(2);
+    const gets = all.flatMap((i) => i.get);
+    expect(new Set(gets).size).toBe(gets.length);
+    const vetoed = leagueIdeas({ assets: me }, [{ teamId: "t", name: "T", timeline: "middle", assets: them }], { seasons: 5, decay: 0.9, gamesLeft: 75, minGain: Number.NEGATIVE_INFINITY, perTeam: 2, lineup, salary: () => ({ verdict: "illegal", note: "over the apron" }) });
+    expect(vetoed).toEqual([]);
+    expect(all.every((i) => i.salary.verdict === "unchecked")).toBe(true);
+  });
+});
+
+describe("the salary check and the drafted post", () => {
+  it("is unchecked until both sides' salaries are read; then the CBA's check decides", () => {
+    const give = [{ id: "1", name: "Jordan Poole" }];
+    const get = [{ id: "2", name: "Kyle Kuzma" }];
+    expect(ideaSalaryCheck(ruleset, "2026-11-20", undefined, undefined, give, get).verdict).toBe("unchecked");
+    const me = { team: "Atlanta Hawks", payroll: 199_446_757, contracts: [{ name: "Jordan Poole", salary: 30_235_957, unit: "active" }], mainRoster: 13 };
+    const them = { team: "Boston Celtics", payroll: 150_000_000, contracts: [{ name: "Kyle Kuzma", salary: 35_000_000, unit: "active" }], mainRoster: 13 };
+    expect(ideaSalaryCheck(ruleset, "2026-11-20", me, undefined, give, get).verdict).toBe("unchecked");
+    expect(ideaSalaryCheck(ruleset, "2026-11-20", me, them, give, get).verdict).toBe("legal");
+    // After the deadline the CBA says no.
+    expect(ideaSalaryCheck(ruleset, "2027-01-16", me, them, give, get).verdict).toBe("illegal");
+  });
+
+  it("drafts the WordPress post with both sides and the reasoning, for Kyle to edit and post", () => {
+    const post = draftTradePost({ teamId: "t", teamName: "Boston Celtics", timeline: "contender", give: ["1"], get: ["2"], giveNames: ["Kyle Kuzma"], getNames: ["Darryn Peterson"], shape: "1-for-1", mePerGame: 2.4, themPerGame: 0.3, meBySeason: [], themBySeason: [], salary: { verdict: "unchecked" } }, "Atlanta Hawks");
+    expect(post).toContain("Atlanta Hawks receive: Darryn Peterson");
+    expect(post).toContain("Boston Celtics receive: Kyle Kuzma");
+    expect(post).toMatch(/help for a contender now/);
+    expect(post).toMatch(/then post on WordPress/);
+  });
+});

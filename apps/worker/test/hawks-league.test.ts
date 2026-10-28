@@ -1,0 +1,88 @@
+/**
+ * The nightly league map without the network: recorded Fantrax answers (the Hawks' Oct 21 capture, every other team
+ * answered with the same roster under its own id, one team whose answer names another team), the fixture sources, an
+ * in-memory database. Checks the one Browserless session, the snapshot and what it holds.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { FantraxClient, RecordedTransport } from "@fa/connector-fantrax";
+import { leagues, snapshots } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
+import { eq } from "drizzle-orm";
+import type { HawksSources } from "../src/lib/hawks";
+import { type HawksLeagueSnapshot, sweepHawksLeague } from "../src/lib/hawks-league";
+
+const root = new URL("../../../", import.meta.url).pathname;
+const fx = (p: string) => readFileSync(root + p, "utf8");
+const rosterData = JSON.parse(fx("fixtures/hawks/fantrax/team-roster-2026-10-21.json")).responses[0].data;
+const standingsData = JSON.parse(fx("fixtures/hawks/fantrax/standings-2026-10-21.json")).responses[0].data;
+const MINE = "ey8ec4urmo1jpsti";
+const LIAR = "n506h542mo1jpstj"; // Boston: its answer names another team, so it is not trusted
+
+async function sources(): Promise<HawksSources> {
+  const box = parseNbaPlayerBox(parseCsv(fx("fixtures/ingest/nba/player-box-2027-2026-10-20.csv")));
+  const history = new Map<string, NbaPlayerGame[]>();
+  for (const g of box) history.set(g.athleteId, [...(history.get(g.athleteId) ?? []), g]);
+  return {
+    schedule: parseNbaSchedule(parseCsv(fx("fixtures/ingest/nba/schedule-2027-oct20-nov02.csv"))),
+    espnRosters: parseNbaRosters(parseCsv(fx("fixtures/ingest/nba/rosters-2027-sample.csv"))),
+    history,
+    injuries: latestNbaInjuries(parseNbaInjuries(await parseParquet(new Uint8Array(readFileSync(root + "fixtures/ingest/nba/injuries-2027-2026-10-20.parquet"))))),
+    depth: latestNbaDepth(parseNbaDepthCharts(await parseParquet(new Uint8Array(readFileSync(root + "fixtures/ingest/nba/depthcharts-2027-2026-10-20.parquet"))))),
+    fetchedAt: new Date("2026-10-21T14:00:00Z"),
+  };
+}
+
+/** Every team's roster is the Hawks' capture under that team's id (Boston's names another team). */
+function fantrax() {
+  let opened = 0;
+  let closes = 0;
+  const transport = new RecordedTransport({
+    getStandings: standingsData,
+    getTeamRosterInfo: (data: Record<string, unknown>) => {
+      const asked = typeof data.teamId === "string" ? data.teamId : MINE;
+      const shown = asked === LIAR ? MINE : asked;
+      return { ...rosterData, displayedSelections: { ...rosterData.displayedSelections, displayedFantasyTeamId: shown } };
+    },
+  });
+  return {
+    open: () => {
+      opened++;
+      return { client: new FantraxClient(transport, "42tulb4qmo1jpsta"), close: async () => void closes++, connections: () => 1 };
+    },
+    calls: () => transport.posts.length,
+    opened: () => opened,
+    closes: () => closes,
+  };
+}
+
+describe("the nightly league map", () => {
+  it("reads every team in one session, maps the league, keeps the untrusted read out, and saves one snapshot", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+    const f = fantrax();
+    const now = new Date("2026-10-28T06:00:00Z");
+    const r = await sweepHawksLeague(db, { now, season: 2027, openFantrax: f.open, sources });
+    expect(f.opened()).toBe(1);
+    expect(f.closes()).toBe(1);
+    expect(f.calls()).toBe(31); // my roster, the standings, 29 other teams
+    const s = r.snapshot;
+    expect(s.myTeamId).toBe(MINE);
+    expect(s.failures).toEqual([expect.objectContaining({ teamId: LIAR, name: "Boston Celtics" })]);
+    expect(s.map).toHaveLength(29);
+    expect(Object.keys(s.values)).toHaveLength(29);
+    expect(s.standings).toHaveLength(30);
+    expect(s.map.find((t) => t.teamId === MINE)!.standing).toMatchObject({ wins: 0, losses: 0 });
+    // Identical rosters: ten contenders, ten rebuilders (by rank order), nobody gains from a swap with a copy of himself.
+    expect(s.map.filter((t) => t.timeline === "contender")).toHaveLength(10);
+    expect(s.ideas).toEqual([]);
+    expect(s.salaries).toEqual({});
+    expect(s.calendar.dates.map((d) => d.id)).toContain("trade-deadline");
+    expect(r.text).toMatch(/29 rosters read \(1 failed: Boston Celtics\); 0 trade ideas; salaries unchecked/);
+    const [row] = await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-league"));
+    expect(row).toMatchObject({ leagueId: "hawks", periodKey: "2026-10-28" });
+    expect((row!.payload as HawksLeagueSnapshot).map).toHaveLength(29);
+    await close();
+  });
+});

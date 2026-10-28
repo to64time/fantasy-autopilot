@@ -44,3 +44,18 @@ describe("matchup periods from getStandings", () => {
     expect(client.calls).toEqual([{ method: "getStandings", write: false }]);
   });
 });
+
+describe("the standings from getStandings", () => {
+  it("reads every team's line from Kyle's capture by the column keys", async () => {
+    const { parseStandings, fetchStandings } = await import("../src");
+    const rows = parseStandings(data);
+    expect(rows).toHaveLength(30);
+    expect(rows[0]).toMatchObject({ teamId: "arndseb2mo1jpsti", name: "Milwaukee Bucks", rank: 1, wins: 0, losses: 0, ties: 0, pointsFor: 75.75, pointsAgainst: 57.5, playoffOdds: 1 });
+    expect(new Set(rows.map((r) => r.teamId)).size).toBe(30);
+    expect(rows.some((r) => r.teamId === "ey8ec4urmo1jpsti")).toBe(true);
+    const client = new FantraxClient(new RecordedTransport({ getStandings: data }), "42tulb4qmo1jpsta");
+    const both = await fetchStandings(client, 2026);
+    expect(both.standings).toHaveLength(30);
+    expect(both.periods).toHaveLength(92);
+  });
+});

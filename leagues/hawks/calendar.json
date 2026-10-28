@@ -1,0 +1,61 @@
+{
+  "season": "2026-27",
+  "note": "The Hawks' deadline calendar (Operations, docs/HAWKS-FRONT-OFFICE.md): every date quoted from its source; dates the league announces later (on Slack) are listed undated until Kyle or a read gives them. Read by @fa/planner calendar.ts, the site's League tab and the to-do, and `pnpm hawks:deadlines`.",
+  "dates": [
+    {
+      "id": "offseason-signings-tradeable",
+      "date": "2026-11-15",
+      "title": "Players signed or extended this offseason become tradeable",
+      "owner": "Capologist",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 6", "quote": "Players signed or extended in the offseason prior may not be traded until November 15th of that given year." }
+    },
+    {
+      "id": "two-way-declarations",
+      "date": "2027-01-01",
+      "title": "Two-way contracts must be announced; no new two-way player after this date",
+      "owner": "Contracts",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 3", "quote": "Two-way contracts must be announced by January 1st of each season. After that deadline, you can no longer establish a player as a two-way player." }
+    },
+    {
+      "id": "final-year-extensions",
+      "date": "2027-01-01",
+      "title": "Last day to extend a standard or 2nd-round contract in its final season (2026-27); after it he becomes a UFA with Bird rights",
+      "owner": "Contracts",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 11", "quote": "Players on a standard NBA contract or 2nd round rookie contract can only be extended on the last year of their deal. ... I can only extend that player from the start of the 2024 offseason to January 1st of 2025. If no extension is reached, that player becomes a UFA but bird rights are still obtained." }
+    },
+    {
+      "id": "trade-deadline",
+      "date": "2027-01-15",
+      "title": "Trade deadline; the Disabled Player Exception expires",
+      "owner": "Trade Desk",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 10", "quote": "The trade deadline occurs on January 15th of every season. ... The DPE expires at the trade deadline each year." }
+    },
+    {
+      "id": "regular-season-ends",
+      "date": "2027-04-11",
+      "title": "Regular season ends: rosters lock (no two-way moves between the G-League and the main roster after)",
+      "owner": "Operations",
+      "source": { "source": "cba-2026-27 + fantrax-rules-2026-10-21", "locator": "Pg. 3; Fantrax's calendar (92 periods, the last ending Apr 11 2027)", "quote": "Rosters must be locked when the regular season ends, this means two-way contracts cannot be moved between the main roster and the G-League roster once the regular season is complete." }
+    }
+  ],
+  "undated": [
+    {
+      "id": "qualifying-offers",
+      "title": "Qualifying offers to pending RFAs, by a date announced on Slack",
+      "owner": "Contracts",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 8", "quote": "Teams must extend a qualifying offer to a pending RFA before a date later announced via Slack." }
+    },
+    {
+      "id": "billing",
+      "title": "League billing before the Rookie Draft and again for summer tax; an unpaid roster scores no points (FODS showed \"need billing: yes\" on Oct 20)",
+      "owner": "Capologist",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 2 Billing; Pg. 4", "quote": "Each team will be billed the initial fee prior to the Rookie Draft. ... You will be billed for all salaried players (ignoring two-ways) prior to the season beginning, and if left unpaid, your roster will not accrue points" }
+    },
+    {
+      "id": "draft-lottery",
+      "title": "Draft lottery (commissioner livestream), date announced each offseason on Slack",
+      "owner": "Scouting",
+      "source": { "source": "cba-2026-27", "locator": "Pg. 10", "quote": "the date announced each offseason via Slack" }
+    }
+  ]
+}

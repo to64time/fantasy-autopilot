@@ -1,0 +1,83 @@
+/**
+ * The Hawks' League tab: a thumbs-up drafts the WordPress post as a by-hand move (never sent), a thumbs-down hides the
+ * idea for good, the filters, and the deadlines from the calendar.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { type LeagueSettings, actionEvents, actions, leagues } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { parseHawksCalendar } from "@fa/planner/nba-calendar";
+import type { LeagueIdea } from "@fa/planner/nba-league";
+import { eq } from "drizzle-orm";
+import { deadlinesFrom, dislikeLeagueIdea, hawksTradeRows, leagueFilterQuery, likeLeagueIdea, openLeagueIdeas, parseLeagueFilters } from "../lib/hawks-league";
+
+const root = new URL("../../../", import.meta.url).pathname;
+const idea = (over: Partial<LeagueIdea> = {}): LeagueIdea => ({
+  teamId: "n506h542mo1jpstj",
+  teamName: "Boston Celtics",
+  timeline: "contender",
+  give: ["04ewr"],
+  get: ["0abcd"],
+  giveNames: ["Kyle Kuzma"],
+  getNames: ["Young Guard"],
+  shape: "1-for-1",
+  mePerGame: 1.2,
+  themPerGame: 0.4,
+  meBySeason: [-100, 200, 300, 300, 300],
+  themBySeason: [100, -200, -300, -300, -300],
+  salary: { verdict: "unchecked" },
+  ...over,
+});
+
+describe("the League tab's buttons", () => {
+  it("👍 drafts the WordPress post as a by-hand move on the to-do, once", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+    const r = await likeLeagueIdea(db, { leagueId: "hawks", idea: idea(), myName: "Atlanta Hawks", season: 2027, date: "2026-10-28" });
+    expect(r.ok).toBe(true);
+    const [row] = await db.select().from(actions).where(eq(actions.id, r.actionId!));
+    expect(row).toMatchObject({ leagueId: "hawks", type: "trade_propose", status: "alerted", periodKey: "2027-2026-10-28" });
+    expect(row!.payload).toEqual({ teamId: "n506h542mo1jpstj", give: ["04ewr"], get: ["0abcd"] });
+    const ex = row!.explanation as { summary: string; draft: string };
+    expect(ex.summary).toBe("Post on WordPress: Atlanta Hawks give Kyle Kuzma to Boston Celtics for Young Guard");
+    expect(ex.draft).toContain("Atlanta Hawks receive: Young Guard");
+    const events = await db.select().from(actionEvents).where(eq(actionEvents.actionId, r.actionId!));
+    expect(events.map((e) => e.actor)).toEqual(["kyle:site", "kyle:site"]);
+    // The same idea again is the same row.
+    expect((await likeLeagueIdea(db, { leagueId: "hawks", idea: idea(), myName: "Atlanta Hawks", season: 2027, date: "2026-10-28" })).text).toBe("Already on your to-do.");
+    // The liked idea no longer shows.
+    const rows = await hawksTradeRows(db, "hawks");
+    expect(openLeagueIdeas([idea(), idea({ get: ["0other"], getNames: ["Other"] })], rows, [], {}, () => undefined).map((i) => i.getNames[0])).toEqual(["Other"]);
+    await close();
+  });
+
+  it("👎 adds a declined note by the players' names; the idea never shows again", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+    expect((await dislikeLeagueIdea(db, { leagueId: "hawks", idea: idea(), now: new Date("2026-10-28T06:00:00Z") })).text).toMatch(/will not be suggested again/);
+    expect((await dislikeLeagueIdea(db, { leagueId: "hawks", idea: idea() })).text).toBe("Already declined.");
+    const [l] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, "hawks"));
+    const declined = (l!.settings as LeagueSettings).declinedTrades!;
+    expect(declined).toEqual([{ give: ["Kyle Kuzma"], get: ["Young Guard"], date: "2026-10-28", note: "declined on the League tab (Boston Celtics)" }]);
+    const names = new Map([["04ewr", "Kyle Kuzma"], ["0abcd", "Young Guard"]]);
+    expect(openLeagueIdeas([idea()], [], declined, {}, (id) => names.get(id))).toEqual([]);
+    await close();
+  });
+});
+
+describe("filters and deadlines", () => {
+  it("keeps only the filters it knows", () => {
+    const f = parseLeagueFilters({ fteam: "n506h542mo1jpstj", ftimeline: "contender", fshape: "2-for-2", junk: "x" });
+    expect(f).toEqual({ team: "n506h542mo1jpstj", timeline: "contender", shape: "2-for-2" });
+    expect(parseLeagueFilters({ fteam: "not-an-id", ftimeline: "dynasty" })).toEqual({});
+    expect(leagueFilterQuery(f)).toBe("fteam=n506h542mo1jpstj&ftimeline=contender&fshape=2-for-2");
+    expect(openLeagueIdeas([idea(), idea({ timeline: "rebuilder", get: ["x"] })], [], [], { timeline: "rebuilder" }, () => undefined)).toHaveLength(1);
+  });
+
+  it("lists the calendar's deadlines from today, with days left", () => {
+    const cal = parseHawksCalendar(JSON.parse(readFileSync(`${root}leagues/hawks/calendar.json`, "utf8")));
+    const d = deadlinesFrom(cal, "2026-11-10");
+    expect(d[0]).toMatchObject({ id: "offseason-signings-tradeable", daysLeft: 5 });
+    expect(deadlinesFrom(cal, "2027-01-16").map((x) => x.id)).toEqual(["regular-season-ends"]);
+  });
+});

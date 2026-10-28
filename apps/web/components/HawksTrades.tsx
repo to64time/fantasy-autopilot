@@ -6,6 +6,7 @@ import { ReadButton } from "@/components/ReadButton";
 import { latestReadRequest, latestSnapshot, latestTeamSnapshot } from "@/lib/data";
 import { signed, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
+import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
 import { type DynastyPayload, type TradeTeamInput, gradeHawksTrade, pickKey, verdictTone } from "@/lib/hawks-trade";
 
 type Status = TradeTeamInput["players"][number]["status"];
@@ -33,12 +34,16 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const teams = (plan.teams ?? []).filter((t) => t.id !== myId).sort((a, b) => a.name.localeCompare(b.name));
   const asked = typeof q.team === "string" ? q.team : undefined;
   const team = teams.find((t) => t.id === asked) ?? (asked ? undefined : teams.find((t) => t.id === plan.matchup?.opponentTeamId));
-  const [values, last, capSnap, rostersSnap] = await Promise.all([
+  const [ownRead, last, capSnap, rostersSnap, leagueSnap] = await Promise.all([
     team ? latestTeamSnapshot<TeamValues>(l.id, "hawks-team-values", team.id) : undefined,
     team ? latestReadRequest(l.id, "fantrax-team", team.id) : undefined,
     latestSnapshot<{ page: FodsCapPage; ruleset: unknown }>(l.id, "fods-my-team"),
     latestSnapshot<{ page?: FodsRostersPage; error?: string }>(l.id, "fods-rosters"),
+    team ? latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league") : undefined,
   ]);
+  // The team's own read, or tonight's league map when that is newer (it values every team the same way).
+  const fromMap = team && leagueSnap?.payload.values[team.id] ? { payload: { ...leagueSnap.payload.values[team.id]!, generatedAt: leagueSnap.payload.generatedAt } as TeamValues, fetchedAt: leagueSnap.fetchedAt } : undefined;
+  const values = fromMap && (!ownRead || fromMap.fetchedAt > ownRead.fetchedAt) ? fromMap : ownRead;
   const minePlayers: TradeTeamInput["players"] = plan.roster ?? [...plan.starters.map((s) => ({ id: s.id ?? s.name, name: s.name, status: "active" as Status })), ...plan.bench.map((b) => ({ id: b.id ?? b.name, name: b.name, status: (b.slot === "IR" ? "ir" : "reserve") as Status }))];
   const give = list(q.give), get = list(q.get), givePicks = list(q.picks);
   const rosOf = (ros: readonly RosPlayerValue[], id: string) => ros.find((r) => r.id === id);
@@ -84,7 +89,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
         {team ? (
           <>
             <ReadButton kind="fantrax-team" target={team.id} label={team.name} back={base} last={last} cta={values ? `Read ${team.name} again` : `Read ${team.name} from Fantrax`} />
-            {values ? <p className="notes">{team.name}&apos;s roster read {when(values.fetchedAt)}{values.payload.unmatched.length ? `; no ESPN match (valued at 0): ${values.payload.unmatched.join(", ")}` : ""}.</p> : <p className="empty">{team.name}&apos;s roster has not been read yet: the button reads it from Fantrax (about a minute; one Browserless connection).</p>}
+            {values ? <p className="notes">{team.name}&apos;s roster read {when(values.fetchedAt)}{values === fromMap ? " (tonight's league map)" : ""}{values.payload.unmatched.length ? `; no ESPN match (valued at 0): ${values.payload.unmatched.join(", ")}` : ""}.</p> : <p className="empty">{team.name}&apos;s roster has not been read yet: the button reads it from Fantrax (about a minute; one Browserless connection).</p>}
           </>
         ) : null}
         {team && values ? (

@@ -1,0 +1,356 @@
+/**
+ * The league map and the Hawks' trade ideas (Kyle, Oct 27 2026; League Intelligence and the Trade Desk in
+ * docs/HAWKS-FRONT-OFFICE.md). Pure: the nightly `hawks-league` job hands it every team's values (this season's rest
+ * of season and the dynasty values, `dynasty.ts`) and the standings.
+ * - Each team's **timeline** from its lineup-weighted value this season: the top 10 are contenders, the bottom 10
+ *   rebuilders, the rest the middle. A heuristic (not fitted), stated on the page.
+ * - Its **needs**: the lineup slots (2 G, 2 F, C) where its best players this season rank in the league's bottom 8.
+ * - **Ideas** (Kyle: up to 2-for-2; the other side judged by its timeline): every trade of one or two of my players for
+ *   one or two of theirs that gains me at least `minGain` points a game across my window (× 0.9) and costs them nothing
+ *   across theirs (contenders × 0.5, the middle × 0.8, rebuilders × 0.9); the CBA's salary check, when salaries are
+ *   known, drops the illegal ones (the Capologist's veto). The best few per team with different targets.
+ */
+import type { CapContract, CapTradeSide, Ruleset, TradeCheck } from "@fa/rules";
+import { checkTradeSalary } from "@fa/rules";
+import { type DynastyAsset, NBA_DYNASTY_PER_GAME, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
+
+export type Timeline = "contender" | "middle" | "rebuilder";
+
+/** Each season after this one counts this much of the one before, by timeline (Kyle's own window is the rebuilder's). */
+export const TIMELINE_DECAY: Record<Timeline, number> = { contender: 0.5, middle: 0.8, rebuilder: 0.9 };
+export const TIMELINE_CUTS = { contenders: 10, rebuilders: 10 } as const;
+/** A slot is a need when the team's best players for it rank below this many teams. */
+export const NEED_RANK = 22;
+
+export interface LeaguePlayer {
+  id: string;
+  name: string;
+  positions: string[];
+  status: "active" | "reserve" | "ir" | "minors";
+  age?: number;
+}
+
+export interface LeagueTeamInput {
+  teamId: string;
+  name: string;
+  shortName?: string;
+  standing?: { rank: number; wins: number; losses: number; ties: number; pointsFor: number; playoffOdds?: number };
+  players: LeaguePlayer[];
+  /** Every player's values over the window (index 0 = this season's rest of season). */
+  assets: DynastyAsset[];
+}
+
+export interface LeagueTeamView {
+  teamId: string;
+  name: string;
+  shortName?: string;
+  standing?: LeagueTeamInput["standing"];
+  /** Lineup-weighted value this season (rest of season) and its rank (1 = best). */
+  now: number;
+  nowRank: number;
+  /** The later seasons, weighted by Kyle's window, and their rank. */
+  later: number;
+  laterRank: number;
+  timeline: Timeline;
+  /** Lineup-weighted value per season of the window. */
+  bySeason: number[];
+  /** Mean age of the eight most valuable players over the window (those with a known age). */
+  ageTop8?: number;
+  roster: { main: number; ir: number; minors: number };
+  top: Array<{ id: string; name: string; age?: number; values: number[] }>;
+  /** This season's best two G, two F and one C, summed, and the slots where that ranks in the bottom 8. */
+  slots: { G: number; F: number; C: number };
+  needs: Array<"G" | "F" | "C">;
+}
+
+const weightsFor = (decay: number, n: number) => Array.from({ length: n }, (_, i) => decay ** i);
+const weighted = (values: readonly number[], w: readonly number[]) => values.reduce((s, v, i) => s + v * (w[i] ?? 0), 0);
+
+function rankBy<T>(items: readonly T[], key: (t: T) => number): Map<T, number> {
+  const sorted = [...items].sort((a, b) => key(b) - key(a));
+  return new Map(sorted.map((t, i) => [t, i + 1]));
+}
+
+export function leagueMap(teams: readonly LeagueTeamInput[], opts: { decay: number; seasons: number; lineup?: NbaTradeWeights }): LeagueTeamView[] {
+  const lineup = opts.lineup ?? NBA_TRADE_WEIGHTS;
+  const w = weightsFor(opts.decay, opts.seasons);
+  const base = teams.map((t) => {
+    const bySeason = Array.from({ length: opts.seasons }, (_, i) => teamValue(t.assets, lineup, (a) => a.values[i] ?? 0));
+    const later = bySeason.slice(1).reduce((s, v, i) => s + v * w[i + 1]!, 0);
+    const byValue = [...t.assets].sort((a, b) => weighted(b.values, w) - weighted(a.values, w));
+    const ages = byValue.slice(0, 8).map((a) => t.players.find((p) => p.id === a.id)?.age).filter((x): x is number => x !== undefined);
+    const nowOf = (id: string) => t.assets.find((a) => a.id === id)?.values[0] ?? 0;
+    const best = (pos: string, n: number) =>
+      t.players
+        .filter((p) => p.status !== "minors" && p.positions.includes(pos))
+        .map((p) => nowOf(p.id))
+        .sort((a, b) => b - a)
+        .slice(0, n)
+        .reduce((s, v) => s + v, 0);
+    return {
+      t,
+      bySeason,
+      now: bySeason[0] ?? 0,
+      later,
+      ageTop8: ages.length ? ages.reduce((s, a) => s + a, 0) / ages.length : undefined,
+      top: byValue.slice(0, 3).map((a) => ({ id: a.id, name: a.name, ...(t.players.find((p) => p.id === a.id)?.age !== undefined ? { age: t.players.find((p) => p.id === a.id)!.age } : {}), values: a.values })),
+      slots: { G: best("G", 2), F: best("F", 2), C: best("C", 1) },
+    };
+  });
+  const nowRank = rankBy(base, (b) => b.now);
+  const laterRank = rankBy(base, (b) => b.later);
+  const slotRank = { G: rankBy(base, (b) => b.slots.G), F: rankBy(base, (b) => b.slots.F), C: rankBy(base, (b) => b.slots.C) };
+  const n = base.length;
+  return base.map((b) => {
+    const r = nowRank.get(b)!;
+    const timeline: Timeline = r <= TIMELINE_CUTS.contenders ? "contender" : r > n - TIMELINE_CUTS.rebuilders ? "rebuilder" : "middle";
+    const needs = (["G", "F", "C"] as const).filter((s) => slotRank[s].get(b)! > NEED_RANK);
+    const count = (st: LeaguePlayer["status"][]) => b.t.players.filter((p) => st.includes(p.status)).length;
+    return {
+      teamId: b.t.teamId,
+      name: b.t.name,
+      ...(b.t.shortName ? { shortName: b.t.shortName } : {}),
+      ...(b.t.standing ? { standing: b.t.standing } : {}),
+      now: b.now,
+      nowRank: r,
+      later: b.later,
+      laterRank: laterRank.get(b)!,
+      timeline,
+      bySeason: b.bySeason,
+      ...(b.ageTop8 !== undefined ? { ageTop8: Math.round(b.ageTop8 * 10) / 10 } : {}),
+      roster: { main: count(["active", "reserve"]), ir: count(["ir"]), minors: count(["minors"]) },
+      top: b.top,
+      slots: b.slots,
+      needs,
+    };
+  });
+}
+
+// ---- Ideas ----
+
+export type IdeaShape = "1-for-1" | "2-for-1" | "1-for-2" | "2-for-2";
+
+export interface SalaryVerdict {
+  verdict: TradeCheck["verdict"] | "unchecked";
+  note?: string;
+}
+
+export interface LeagueIdea {
+  teamId: string;
+  teamName: string;
+  timeline: Timeline;
+  give: string[];
+  get: string[];
+  giveNames: string[];
+  getNames: string[];
+  shape: IdeaShape;
+  /** My change per team game across my window (× 0.9), and theirs across their timeline's window. */
+  mePerGame: number;
+  themPerGame: number;
+  /** Lineup-weighted change per season, mine and theirs. */
+  meBySeason: number[];
+  themBySeason: number[];
+  salary: SalaryVerdict;
+}
+
+/** One side's per-season sorted values, for fast "remove up to two, add up to two" lineup values. */
+interface SideCache {
+  values: number[][]; // [asset][season]
+  order: number[][]; // [season] asset indexes, best first
+  sums: number[]; // [season] sum of all values
+  before: number[]; // [season] team value
+}
+
+function cacheSide(assets: readonly DynastyAsset[], seasons: number, lineup: NbaTradeWeights): SideCache {
+  const values = assets.map((a) => Array.from({ length: seasons }, (_, s) => a.values[s] ?? 0));
+  const order = Array.from({ length: seasons }, (_, s) => values.map((_, i) => i).sort((a, b) => values[b]![s]! - values[a]![s]!));
+  const sums = Array.from({ length: seasons }, (_, s) => values.reduce((t, v) => t + v[s]!, 0));
+  const before = Array.from({ length: seasons }, (_, s) => teamValue(values, lineup, (v) => v[s]!));
+  return { values, order, sums, before };
+}
+
+/** The side's value in season `s` without `out` (asset indexes) and with `inc` (values), lineup-weighted. */
+function valueAfter(c: SideCache, s: number, out: readonly number[], inc: readonly number[], lineup: NbaTradeWeights): number {
+  let sum = c.sums[s]!;
+  for (const i of out) sum -= c.values[i]![s]!;
+  for (const v of inc) sum += v;
+  const added = [...inc].sort((a, b) => b - a);
+  let top = 0;
+  let taken = 0;
+  let ai = 0;
+  for (const idx of c.order[s]!) {
+    if (taken >= lineup.starters) break;
+    if (out.includes(idx)) continue;
+    const v = c.values[idx]![s]!;
+    while (ai < added.length && added[ai]! > v && taken < lineup.starters) {
+      top += added[ai++]!;
+      taken++;
+    }
+    if (taken >= lineup.starters) break;
+    top += v;
+    taken++;
+  }
+  while (ai < added.length && taken < lineup.starters) {
+    top += added[ai++]!;
+    taken++;
+  }
+  return lineup.benchWeight * sum + (1 - lineup.benchWeight) * top;
+}
+
+function subsets(n: number, keep: (i: number) => boolean, maxSize: number): number[][] {
+  const idx = Array.from({ length: n }, (_, i) => i).filter(keep);
+  const out: number[][] = idx.map((i) => [i]);
+  if (maxSize >= 2) for (let a = 0; a < idx.length; a++) for (let b = a + 1; b < idx.length; b++) out.push([idx[a]!, idx[b]!]);
+  return out;
+}
+
+export interface IdeaOptions {
+  /** Seasons in the window (Kyle's: 5). */
+  seasons: number;
+  /** Kyle's decay (0.9). */
+  decay: number;
+  /** Games left this season (the window's first G); later seasons count 82. */
+  gamesLeft: number;
+  /** My gain per game to list an idea (default: the dynasty grade's accept, 0.5). */
+  minGain?: number;
+  /** Ideas kept per team, each with a different player to get (default 3). */
+  perTeam?: number;
+  /** Players per side, at most (Kyle: 2). */
+  maxPerSide?: number;
+  lineup?: NbaTradeWeights;
+  /** The CBA's salary check for a candidate; an "illegal" one is dropped. */
+  salary?: (teamId: string, give: readonly string[], get: readonly string[]) => SalaryVerdict;
+}
+
+export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: ReadonlyArray<{ teamId: string; name: string; timeline: Timeline; assets: readonly DynastyAsset[] }>, opts: IdeaOptions): LeagueIdea[] {
+  const lineup = opts.lineup ?? NBA_TRADE_WEIGHTS;
+  const S = opts.seasons;
+  const minGain = opts.minGain ?? NBA_DYNASTY_PER_GAME;
+  const perTeam = opts.perTeam ?? 3;
+  const maxPerSide = opts.maxPerSide ?? 2;
+  const games = Array.from({ length: S }, (_, s) => (s === 0 ? opts.gamesLeft : 82));
+  const myW = weightsFor(opts.decay, S);
+  const myDen = myW.reduce((t, w, s) => t + w * games[s]!, 0);
+  const mine = cacheSide(me.assets, S, lineup);
+  const myGive = subsets(me.assets.length, (i) => mine.values[i]!.some((v) => v > 0), maxPerSide);
+  const out: LeagueIdea[] = [];
+  for (const team of teams) {
+    const theirs = cacheSide(team.assets, S, lineup);
+    const theirW = weightsFor(TIMELINE_DECAY[team.timeline], S);
+    const theirDen = theirW.reduce((t, w, s) => t + w * games[s]!, 0);
+    const theirGive = subsets(team.assets.length, (i) => theirs.values[i]!.some((v) => v > 0), maxPerSide);
+    const found: Array<{ give: number[]; get: number[]; me: number; them: number; meBy: number[]; themBy: number[] }> = [];
+    for (const g of myGive) {
+      for (const r of theirGive) {
+        const meBy: number[] = [];
+        const themBy: number[] = [];
+        let me = 0;
+        let them = 0;
+        for (let s = 0; s < S; s++) {
+          const dMe = valueAfter(mine, s, g, r.map((i) => theirs.values[i]![s]!), lineup) - mine.before[s]!;
+          const dThem = valueAfter(theirs, s, r, g.map((i) => mine.values[i]![s]!), lineup) - theirs.before[s]!;
+          meBy.push(dMe);
+          themBy.push(dThem);
+          me += myW[s]! * dMe;
+          them += theirW[s]! * dThem;
+        }
+        me /= myDen;
+        them /= theirDen;
+        if (me >= minGain && them >= 0) found.push({ give: g, get: r, me, them, meBy, themBy });
+      }
+    }
+    found.sort((a, b) => b.me - a.me || a.give.length + a.get.length - (b.give.length + b.get.length));
+    const kept: typeof found = [];
+    for (const f of found) {
+      if (kept.length >= perTeam) break;
+      if (kept.some((k) => k.get.some((i) => f.get.includes(i)))) continue;
+      const give = f.give.map((i) => me.assets[i]!.id);
+      const get = f.get.map((i) => team.assets[i]!.id);
+      const salary = opts.salary ? opts.salary(team.teamId, give, get) : { verdict: "unchecked" as const };
+      if (salary.verdict === "illegal") continue;
+      kept.push(f);
+      out.push({
+        teamId: team.teamId,
+        teamName: team.name,
+        timeline: team.timeline,
+        give,
+        get,
+        giveNames: f.give.map((i) => me.assets[i]!.name),
+        getNames: f.get.map((i) => team.assets[i]!.name),
+        shape: `${f.give.length}-for-${f.get.length}` as IdeaShape,
+        mePerGame: Math.round(f.me * 100) / 100 || 0,
+        themPerGame: Math.round(f.them * 100) / 100 || 0,
+        meBySeason: f.meBy.map((x) => Math.round(x) || 0),
+        themBySeason: f.themBy.map((x) => Math.round(x) || 0),
+        salary,
+      });
+    }
+  }
+  return out.sort((a, b) => b.mePerGame - a.mePerGame);
+}
+
+// ---- The salary check for an idea (the Capologist), from FODS's contracts by name ----
+
+/** The same name key as `@fa/ingest` normalizeNbaName (kept here so the site can import this file alone). */
+function normalizeNbaName(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[.'’]/g, "")
+    .replace(/-/g, " ")
+    .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface SalaryBook {
+  team: string;
+  /** Payroll before the trade; undefined = not read. */
+  payroll?: number;
+  /** FODS's contracts: name, this season's salary, unit ("active", "ir", "g-league", "two-way"...). */
+  contracts: ReadonlyArray<{ name: string; salary: number | null; unit: string }>;
+  /** Players on the main roster now. */
+  mainRoster?: number;
+}
+
+function contractOf(book: SalaryBook, id: string, name: string): CapContract {
+  const key = normalizeNbaName(name);
+  const hits = book.contracts.filter((c) => normalizeNbaName(c.name) === key);
+  const c = hits.length === 1 ? hits[0] : undefined;
+  return { id, name, ...(c?.salary != null ? { salary: c.salary } : {}), ...(c?.unit === "two-way" ? { twoWay: true } : {}), ...(c?.unit === "g-league" ? { gLeague: true } : {}), ...(c?.unit === "ir" ? { ir: true } : {}) };
+}
+
+/** `checkTradeSalary` for an idea; "unchecked" while either side's salaries are not read. */
+export function ideaSalaryCheck(ruleset: Ruleset, date: string, me: SalaryBook | undefined, them: SalaryBook | undefined, give: ReadonlyArray<{ id: string; name: string }>, get: ReadonlyArray<{ id: string; name: string }>): SalaryVerdict {
+  if (!ruleset.cap) return { verdict: "unchecked", note: "the ruleset has no cap block" };
+  if (!me?.contracts.length || me.payroll === undefined) return { verdict: "unchecked", note: "my salaries are not read yet (FODS)" };
+  if (!them?.contracts.length) return { verdict: "unchecked", note: `${them?.team ?? "their"} salaries are not read yet (FODS's Rosters page)` };
+  const a: CapTradeSide = { team: me.team, payroll: me.payroll, gives: give.map((p) => contractOf(me, p.id, p.name)), ...(me.mainRoster !== undefined ? { mainRoster: me.mainRoster } : {}) };
+  const b: CapTradeSide = { team: them.team, ...(them.payroll !== undefined ? { payroll: them.payroll } : {}), gives: get.map((p) => contractOf(them, p.id, p.name)), ...(them.mainRoster !== undefined ? { mainRoster: them.mainRoster } : {}) };
+  const check = checkTradeSalary(ruleset, { date, a, b });
+  const first = check.findings.find((f) => f.level === check.verdict) ?? check.findings[0];
+  return { verdict: check.verdict, ...(first ? { note: first.cite ? `${first.text} (${first.cite})` : first.text } : {}) };
+}
+
+// ---- The drafted WordPress post (Operations; Kyle posts it himself) ----
+
+const r1 = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}`;
+
+export function draftTradePost(idea: LeagueIdea, myName: string, opts: { salaries?: string } = {}): string {
+  const lines = [
+    `Trade: ${myName} / ${idea.teamName}`,
+    `${myName} receive: ${idea.getNames.join(", ")}`,
+    `${idea.teamName} receive: ${idea.giveNames.join(", ")}`,
+  ];
+  if (opts.salaries) lines.push(`Salaries: ${opts.salaries}`);
+  lines.push(
+    "",
+    "Reasoning:",
+    `${myName}: a longer window for a rebuilding roster (${r1(idea.mePerGame)} lineup points a game across the next five seasons by our numbers).`,
+    `${idea.teamName}: ${idea.timeline === "contender" ? "help for a contender now" : idea.timeline === "rebuilder" ? "value for a rebuild" : "a better fit for their lineup"} (${r1(idea.themPerGame)} a game across their window).`,
+    "",
+    "(Draft by the Hawks' front office: check the names, add the salaries if blank, edit the reasoning, then post on WordPress and make the trade on Fantrax.)",
+  );
+  return lines.join("\n");
+}

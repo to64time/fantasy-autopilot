@@ -1,0 +1,187 @@
+import { eq } from "drizzle-orm";
+import { type LeagueSettings, leagues } from "@fa/db";
+import type { LeagueIdea } from "@fa/planner/nba-league";
+import { whenText } from "@fa/planner/nba-calendar";
+import { Flash } from "@/components/Flash";
+import { latestSnapshot, leagueOr404 } from "@/lib/data";
+import { db } from "@/lib/db";
+import { signed, when } from "@/lib/format";
+import { type HawksLeagueSnapshot, IDEA_TIMELINES, LEAGUE_SHAPES, type LeagueFilters, deadlinesFrom, hawksTradeRows, leagueFilterQuery, openLeagueIdeas, parseLeagueFilters } from "@/lib/hawks-league";
+import { dislikeLeagueTradeIdea, likeLeagueTradeIdea } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+const pacificDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(d);
+const TIMELINE_LABEL: Record<string, string> = { contender: "Contender", middle: "Middle", rebuilder: "Rebuilder" };
+const SALARY_TONE: Record<string, string> = { legal: "good", illegal: "bad", unclear: "warn", unknown: "warn", unchecked: "" };
+
+/**
+ * The Hawks' League tab (Kyle, Oct 27 2026; League Intelligence, the Trade Desk and Operations in
+ * docs/HAWKS-FRONT-OFFICE.md): the deadlines, tonight's trade ideas with a thumbs-up that drafts the WordPress post and
+ * a thumbs-down, the drafted posts waiting for Kyle, and the map of all 30 teams. From the nightly snapshot only.
+ */
+export default async function League({ params, searchParams }: { params: Promise<{ league: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { league } = await params;
+  const l = await leagueOr404(league);
+  const q = await searchParams;
+  if (l.sport !== "nba") return <p className="empty">The league map is built for the Hawks.</p>;
+  const snap = await latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league");
+  if (!snap) {
+    return (
+      <>
+        <Flash sp={q as { flash?: string; tone?: string }} />
+        <p className="empty">No league map yet: it is read every night after the salary read (10:40 PM Pacific), all 30 teams from Fantrax in one Browserless session.</p>
+      </>
+    );
+  }
+  const s = snap.payload;
+  const f = parseLeagueFilters(q);
+  const [row] = await db().select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, l.id));
+  const settings = (row?.settings ?? {}) as LeagueSettings;
+  const rows = await hawksTradeRows(db(), l.id);
+  const names = new Map<string, string>();
+  for (const v of Object.values(s.values)) for (const p of v.players) names.set(p.id, p.name);
+  const ideas = openLeagueIdeas(s.ideas, rows, settings.declinedTrades, f, (id) => names.get(id));
+  const hidden = openLeagueIdeas(s.ideas, rows, settings.declinedTrades, {}, (id) => names.get(id)).length;
+  const deadlines = deadlinesFrom(s.calendar, pacificDay(new Date()));
+  const drafts = rows.filter((r) => r.status === "alerted" && (r.explanation as { draft?: string } | null)?.draft);
+  const base = `/l/${l.id}/league`;
+  const myTeam = s.map.find((t) => t.teamId === s.myTeamId);
+  return (
+    <>
+      <Flash sp={q as { flash?: string; tone?: string }} />
+      <p className="notes">Read {when(snap.fetchedAt)} Pacific ({s.model}{s.dynastyModel ? ` + ${s.dynastyModel}` : ""}). {s.failures.length ? `Not read tonight: ${s.failures.map((x) => x.name).join(", ")}.` : "All 30 rosters read."} Nothing here is sent anywhere.</p>
+
+      <section className="card stack-sm" aria-labelledby="deadlines">
+        <h2 id="deadlines" className="eyebrow">Deadlines (Operations)</h2>
+        {deadlines.length ? (
+          <ul className="stack-sm" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+            {deadlines.map((d) => (
+              <li key={d.id} className={d.daysLeft <= 14 ? "warn" : undefined}>
+                <b>{whenText(d)}</b>: {d.title} <span className="muted">({d.owner ?? "Operations"}; CBA {d.source.locator})</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="empty">No dated deadline left this season.</p>}
+        {s.calendar.undated.length ? <p className="notes">Announced later on Slack: {s.calendar.undated.map((u) => u.title).join("; ")}.</p> : null}
+      </section>
+
+      <section className="card stack-sm" aria-labelledby="ideas">
+        <h2 id="ideas" className="eyebrow">Trade ideas (Trade Desk)</h2>
+        <form method="get" action={base} className="row" style={{ alignItems: "flex-end" }}>
+          <label className="field">Team
+            <select name="fteam" defaultValue={f.team ?? ""}>
+              <option value="">Any</option>
+              {[...s.map].filter((t) => t.teamId !== s.myTeamId).sort((a, b) => a.name.localeCompare(b.name)).map((t) => <option key={t.teamId} value={t.teamId}>{t.name}</option>)}
+            </select>
+          </label>
+          <label className="field">Their timeline
+            <select name="ftimeline" defaultValue={f.timeline ?? ""}>
+              <option value="">Any</option>
+              {IDEA_TIMELINES.map((t) => <option key={t} value={t}>{TIMELINE_LABEL[t]}</option>)}
+            </select>
+          </label>
+          <label className="field">Shape
+            <select name="fshape" defaultValue={f.shape ?? ""}>
+              <option value="">Any</option>
+              {LEAGUE_SHAPES.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </label>
+          <button className="btn" type="submit">Filter</button>
+          {leagueFilterQuery(f) ? <a href={base}>Clear</a> : null}
+        </form>
+        {ideas.length === 0 ? (
+          <p className="empty">{s.ideas.length === 0 ? "None clear the bar tonight (+0.5 lineup points a game for you across five seasons, nothing lost for them across their window)." : "No idea matches these filters."}</p>
+        ) : (
+          <div className="scroll">
+            <table>
+              <thead><tr><th scope="col">Team</th><th scope="col">Shape</th><th scope="col">Give</th><th scope="col">Get</th><th scope="col" className="r">Me /g</th><th scope="col" className="r">Them /g</th><th scope="col">Salaries</th><th scope="col"><span className="sr-only">Grade, like or decline</span></th></tr></thead>
+              <tbody>{ideas.map((i) => (
+                <tr key={`${i.teamId}|${i.give.join(",")}|${i.get.join(",")}`}>
+                  <td>{i.teamName}<div className="muted" style={{ fontSize: 13 }}>{TIMELINE_LABEL[i.timeline]}</div></td>
+                  <td>{i.shape}</td>
+                  <td>{i.giveNames.join(" + ")}</td>
+                  <td>{i.getNames.join(" + ")}</td>
+                  <td className="r">{signed(i.mePerGame, 2)}</td>
+                  <td className="r">{signed(i.themPerGame, 2)}</td>
+                  <td className={SALARY_TONE[i.salary.verdict]}>{i.salary.verdict === "unchecked" ? "unchecked" : i.salary.verdict}{i.salary.note ? <div className="muted" style={{ fontSize: 13 }}>{i.salary.note}</div> : null}</td>
+                  <td><IdeaButtons idea={i} date={s.date} league={l.id} filters={f} /></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+        <ul className="notes">
+          <li>Each idea gains you at least 0.5 lineup points a game across your five seasons (× 0.9 each), and costs the other team nothing across theirs: contenders judged on a win-now window (× 0.5), the middle × 0.8, rebuilders × 0.9. Up to 2-for-2, the best three per team with different players to get. &quot;Grade&quot; opens it on the Trades page with every season and the contracts.</li>
+          <li>👍 drafts the WordPress post with the reasoning and puts &quot;post it&quot; on your to-do (Done / Skip); you post it and make the trade on Fantrax yourself. 👎 hides it for good.{s.ideas.length > hidden ? ` ${s.ideas.length - hidden} of tonight's ideas are hidden: liked or declined.` : ""}</li>
+          <li>Salaries: {s.salaries.mine && s.salaries.rosters ? `${s.salaries.mine}; ${s.salaries.rosters}. An illegal trade is never listed.` : "not checked yet: FODS has not been read (FODS_COOKIE on Trigger.dev, docs/SETUP.md §10). Check any idea on the Trades page before you post it."}</li>
+        </ul>
+      </section>
+
+      {drafts.length ? (
+        <section className="card stack-sm" aria-labelledby="drafts">
+          <h2 id="drafts" className="eyebrow">Drafted posts (Operations)</h2>
+          {drafts.map((d) => (
+            <details key={d.id}>
+              <summary>{(d.explanation as { summary?: string }).summary} <span className="muted">· {when(d.createdAt)}</span> · <a href={`/l/${l.id}/activity/${d.id}`}>history</a></summary>
+              <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{(d.explanation as { draft: string }).draft}</pre>
+            </details>
+          ))}
+        </section>
+      ) : null}
+
+      <section className="card stack-sm" aria-labelledby="map">
+        <h2 id="map" className="eyebrow">League map (League Intelligence)</h2>
+        {myTeam ? <p className="ink2">The Hawks: {TIMELINE_LABEL[myTeam.timeline]}, {ordinal(myTeam.nowRank)} this season by lineup value, {ordinal(myTeam.laterRank)} over the next four{myTeam.needs.length ? `; thin at ${myTeam.needs.join(", ")}` : ""}.</p> : null}
+        <div className="scroll">
+          <table>
+            <thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Timeline</th><th scope="col" className="r">Now</th><th scope="col" className="r">Later</th><th scope="col" className="r">Age (top 8)</th><th scope="col">Roster</th><th scope="col">Needs</th><th scope="col">Best asset</th></tr></thead>
+            <tbody>{[...s.map].sort((a, b) => a.nowRank - b.nowRank).map((t) => (
+              <tr key={t.teamId} className={t.teamId === s.myTeamId ? "me" : undefined}>
+                <td>{t.teamId === s.myTeamId ? t.name : <a href={`/l/${l.id}/trades?team=${t.teamId}`}>{t.name}</a>}</td>
+                <td className="nw">{t.standing ? `${t.standing.wins}-${t.standing.losses}${t.standing.ties ? `-${t.standing.ties}` : ""}` : "–"}</td>
+                <td>{TIMELINE_LABEL[t.timeline]}</td>
+                <td className="r">{t.nowRank}</td>
+                <td className="r">{t.laterRank}</td>
+                <td className="r">{t.ageTop8 !== undefined ? t.ageTop8.toFixed(1) : "–"}</td>
+                <td className="nw">{t.roster.main} + {t.roster.ir} IR + {t.roster.minors} G</td>
+                <td>{t.needs.join(", ") || "–"}</td>
+                <td>{t.top[0] ? `${t.top[0].name}${t.top[0].age !== undefined ? ` (${t.top[0].age})` : ""}` : "–"}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <ul className="notes">
+          <li>Now / Later: the rank of each team&apos;s lineup-weighted value this season (rest of season) and over the next four (× 0.9 each; the aging and draft-slot curves, docs/NBA-DYNASTY.md). Timeline: the top 10 now are contenders, the bottom 10 rebuilders (a rule of thumb, not fitted).</li>
+          <li>Needs: the slots (2 G, 2 F, C) where a team&apos;s best players this season rank in the league&apos;s bottom 8. Payroll, apron and pick ownership come with FODS&apos;s Rosters page; owner tendencies with Slack (not connected).</li>
+          {s.standingsError ? <li className="warn">Standings not read: {s.standingsError}</li> : null}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
+
+function IdeaButtons({ idea, date, league, filters }: { idea: LeagueIdea; date: string; league: string; filters: LeagueFilters }) {
+  const fields = (
+    <>
+      <input type="hidden" name="league" value={league} />
+      <input type="hidden" name="date" value={date} />
+      <input type="hidden" name="teamId" value={idea.teamId} />
+      <input type="hidden" name="give" value={idea.give.join(",")} />
+      <input type="hidden" name="get" value={idea.get.join(",")} />
+      {filters.team ? <input type="hidden" name="fteam" value={filters.team} /> : null}
+      {filters.timeline ? <input type="hidden" name="ftimeline" value={filters.timeline} /> : null}
+      {filters.shape ? <input type="hidden" name="fshape" value={filters.shape} /> : null}
+    </>
+  );
+  const grade = `/l/${league}/trades?team=${idea.teamId}&give=${idea.give.join(",")}&get=${idea.get.join(",")}`;
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: "nowrap", alignItems: "center" }}>
+      <a href={grade}>Grade</a>
+      <form action={likeLeagueTradeIdea}>{fields}<button className="btn go" type="submit" title="Draft the WordPress post (it goes on your to-do)" aria-label={`Like: draft the post for ${idea.giveNames.join(" + ")} for ${idea.getNames.join(" + ")}`}>👍</button></form>
+      <form action={dislikeLeagueTradeIdea}>{fields}<button className="btn" type="submit" title="Never suggest it again" aria-label={`Decline: ${idea.giveNames.join(" + ")} for ${idea.getNames.join(" + ")}`}>👎</button></form>
+    </div>
+  );
+}
