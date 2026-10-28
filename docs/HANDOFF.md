@@ -31,6 +31,23 @@ Asked first (multiple choice):
 - **To go live:** merge (no migration). **Deploy jobs** is needed (the planner and the worker's plan input changed),
   then the editor and picker appear with the next HypeSeason plan run (Thursday's T-90; older plans carry no rules or
   free agents, and the page says so).
+- **State when this chat ended (Wed Oct 28, ~12:05 AM PT):** item 8 is pushed on `claude/eloquent-lamport-2hei6f`
+  (`c7aad8c`), **no PR opened yet**. Kyle asked "open the PR and merge it, then run deploy jobs", then stopped the chat
+  to start a new one before the PR was opened. **First thing next chat:** open the PR for this branch, merge it once
+  CI passes, run **Deploy jobs** (not Set up database: no migration).
+- **Still open, in order:**
+  1. **Before Thu Oct 29** (Week 8 T-90): a chat with Kyle's computer attached: `git pull` + restart the PC loop
+     (`run --loop`), retire ATMFL's scheduled scans, and add `FODS_COOKIE` on Trigger.dev (SETUP §10; he pastes it).
+     Without the PC loop no Yahoo move runs and the first save (the gate for lineups → auto) cannot happen. Without
+     `FODS_COOKIE` the nightly `hawks-cap` fails (one non-blocking `fods-login-required` exception + one push; lineups
+     unaffected).
+  2. **Fri Oct 30, 8 AM PT:** later-week rank dry run on Friday's FantasyPros page, then the one-line fixture PR (a
+     reminder into session `…43dq2w` is set).
+  3. After the first real FODS read: check the archived `fods-rosters` page against `parseRostersPage` and fix it.
+  4. Capture Yahoo's trade pages (YAHOO-CONNECTOR.md step 5) before trades go on Approve.
+  5. Every BUILD-QUEUE item (1-8) is built. Next picks are Kyle's: Slack for the Hawks league (ask first: which
+     channels, read-only or drafting, how to connect), custom scans (DASHBOARD step 6), the Hawks opponent fallback,
+     Hawks free-agent suggestions, dynasty value, NBA model round 5, the offseason planner.
 
 ## Session 3k, continued — Tuesday Oct 27, 2026 (night) — BUILD-QUEUE item 7 (the trade center)
 Same chat and branch (`claude/eloquent-lamport-2hei6f`, on main `e2c7e2c` after PR #42). Kyle: "build BUILD-QUEUE item
