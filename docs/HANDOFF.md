@@ -4,6 +4,28 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Start here — state at the end of Session 3n (Wed Oct 28, 2026, 2:25 PM PT)
+- **Live this stretch (Oct 27-28), each merged with CI green and Deploy jobs run, no migrations:** item 8 "your own
+  moves" (PR #44); Hawks dynasty value (PR #46: aging curve A2 + draft-slot curve S1, five-season trade grade); times in
+  Pacific (PR #47); the front office charter + the league map, trade ideas and deadline calendar (PR #48); the
+  contracts board (PR #50; compete 2029-30, the league rate, sell expiring vets by Jan 15, reminders 14/3 days out,
+  Kyle's "A"); Hawks free agents (PR #52, Trigger.dev 20261028.5). Handoff PRs #45, #47, #49, #51, #53. `pnpm check`
+  906 passed.
+- **Kyle's to-do (needs his computer):** before Thu Oct 29 3:45 PM PT (Week 8 T-90) a chat with his computer attached:
+  restart the PC loop (no Yahoo move runs without it; the first confirmed save turns HypeSeason lineups to `auto`),
+  retire ATMFL's scans, put `FODS_COOKIE` on Trigger.dev (he pastes it). Without the cookie: no contracts board, ideas
+  "salaries unchecked", no free-agent cost figures. Fri Oct 30 8 AM PT: the later-week rank dry run.
+- **The next chat checks:** (1) tonight's first free-agent lists (sweep after the 10:40 PM PT salary read, up to an hour
+  late): the `hawks-league` snapshot's `freeAgentsNote` says "free agents: N valued (fantrax)" if the guessed
+  `getPlayerStats` call worked; else fix `parsePlayerPool` from the archived `fantrax-players` page. (2) After the first
+  FODS read, `parseRostersPage` against the archived Rosters page (the league rate and salary checks depend on it).
+  (3) Yahoo's trade pages still to capture before trades go on Approve.
+- **Hawks dates:** Nov 15 offseason signings tradeable; Jan 1 two-ways + final-year extensions (pushes Dec 18 and 29);
+  Jan 15 trade deadline (pushes Jan 1 and 12).
+- **Build plan left (Kyle picks):** Slack (ask first: channels, read-only or drafting, how), other teams' picks (after
+  FODS; recommended next, before the Jan 15 deadline), the hot/cold-start dynasty study (late Nov), NFL custom scans,
+  NBA model round 5; later the 2027 offseason planner, the iPhone home-screen app, the golf league.
+
 ## Session 3n — Wed Oct 28, 2026 (9:15 AM PT on) — Hawks free agents (live: PR #52, Deploy jobs 23)
 - Kyle: "build A, the free agents". Asked first (multiple choice); recorded in `leagues/hawks/front-office.json`:
   - **G-League claims are open anytime** during the season (Kyle; the CBA's Pg. 4 says G-League free agency "opens at
