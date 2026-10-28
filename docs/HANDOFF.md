@@ -12,7 +12,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   Kyle's "A"); Hawks free agents (PR #52, Trigger.dev 20261028.5). Handoff PRs #45, #47, #49, #51, #53. `pnpm check`
   906 passed.
 - **Kyle's to-do (needs his computer):** before Thu Oct 29 3:45 PM PT (Week 8 T-90) a chat with his computer attached:
-  restart the PC loop (no Yahoo move runs without it; the first confirmed save turns HypeSeason lineups to `auto`),
+  confirm the PC loop runs the latest code (**it is running**, lease held since Tue 11:16 PM PT, Session 3o; `git pull` + restart only if behind; the first confirmed save turns HypeSeason lineups to `auto`),
   retire ATMFL's scans, put `FODS_COOKIE` on Trigger.dev (he pastes it). Without the cookie: no contracts board, ideas
   "salaries unchecked", no free-agent cost figures. Fri Oct 30 8 AM PT: the later-week rank dry run.
 - **The next chat checks:** (1) tonight's first free-agent lists (sweep after the 10:40 PM PT salary read, up to an hour
@@ -25,6 +25,40 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - **Build plan left (Kyle picks):** Slack (ask first: channels, read-only or drafting, how), other teams' picks (after
   FODS; recommended next, before the Jan 15 deadline), the hot/cold-start dynasty study (late Nov), NFL custom scans,
   NBA model round 5; later the 2027 offseason planner, the iPhone home-screen app, the golf league.
+
+## Session 3o — Wed Oct 28, 2026 (2:05 PM PT on) — status check (cloud chat, no computer attached)
+Kyle pasted 3n's end-of-chat summary; no build asked for. Checked the live system from the database and the repo:
+- **The PC loop is running.** The HypeSeason executor lease is held by `pc:DESKTOP-L652VNE`, acquired Tue Oct 27
+  11:16 PM PT, a pass every 15 s (last pass 2:05 PM PT today), roster re-imports at 11:16 PM, 7:49 AM and 1:54 PM PT.
+  So the "restart the PC loop" step of 3n's list is done; **whether it runs the latest code (`git pull`) cannot be
+  seen from here**, so it stays on the computer-attached list as a check, not a restart.
+- **The first league map ran Tue Oct 27 at 11:39 PM PT** (18 minutes after Deploy jobs 21), not Wednesday as 3l
+  expected: 30 teams, 30 standings rows, 55 ideas, no failed team reads, every idea "salaries unchecked". The free
+  agents (3n) were not in it (deployed later); tonight's sweep is their first.
+- **Hawks lineups:** auto-saved and confirmed from the re-read Oct 26 3 PM, Oct 27 9 AM and Oct 28 9 AM PT. Today:
+  12 NBA games, period 5 vs the Brooklyn Nets, P(win) 40%, record 2-5-0, 24th of 30. Nothing locked before tip-off.
+- **Cameron Thomas and Cole Anthony show "no ESPN match (none); treated as no game" in the plan.** Checked against
+  sportsdataverse's `rosters_2027.csv` of today (519 rows): neither is on any NBA roster, so this is correct, not a
+  bug: they are unsigned in the real NBA and score nothing until signed. The Oct 28 alias serves the dynasty value
+  (last season's box scores) only. Both are candidates for the contracts board's sell / renounce calls once FODS is
+  read.
+- **Open exceptions:** only `fods-login-required` (`FODS_COOKIE` not set), from the Oct 27 11:39 PM PT salary read.
+- **HypeSeason Week 8:** the Tue 6 PM PT waiver run alerted one add/drop (by hand, on the to-do) and proposed a
+  lineup (recommend mode). The first Yahoo save is still pending (Thursday's T-90, 3:45 PM PT).
+- **Trigger.dev runs report:** the read-only workflow ran (Actions run 40772283896, success), but its log store
+  (GitHub's Azure blob host) is outside this cloud session's network policy, so the report could not be read here. The
+  database shows every scheduled job ran (grade-week Tue 6:24 AM, the Week 8 plan Tue 6 PM, hawks-cap + hawks-league
+  Tue 11:39 PM, hawks-daily 9 AM today).
+- Deadlines: nothing within 14 days (`pnpm hawks:deadlines`); Nov 15 in 18 days.
+- A one-shot check-in is scheduled into this session for **Wed Oct 28, 11:50 PM PT** to check tonight's sweep: the
+  `hawks-league` snapshot's `freeAgentsNote`, the `hawks-free-agents` snapshot and the `fantrax-players` archive
+  against `parsePlayerPool` (fix from the archive if the guessed call failed).
+- **Next:** Kyle's pick from the build list (BUILD-QUEUE: Slack, other teams' picks after FODS, the hot/cold-start
+  dynasty study, NFL custom scans, NBA model round 5); still open: a computer-attached chat before Thu 3:45 PM PT
+  (confirm the PC loop's code is current, ATMFL scans off, `FODS_COOKIE`); Fri Oct 30 8 AM PT the later-week rank dry
+  run; the FODS Rosters page check after the first real read; Yahoo's trade pages.
+
+---
 
 ## Session 3n — Wed Oct 28, 2026 (9:15 AM PT on) — Hawks free agents (live: PR #52, Deploy jobs 23)
 - Kyle: "build A, the free agents". Asked first (multiple choice); recorded in `leagues/hawks/front-office.json`:
