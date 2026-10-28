@@ -4,7 +4,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 3m — Wed Oct 28, 2026 (8 AM PT on) — the contracts board (Agent 6, Contracts & Development)
+## Session 3m — Wed Oct 28, 2026 (8 AM PT on) — the contracts board (Agent 6, Contracts & Development; built, not merged)
 - Kyle: "build A, the contracts board". Asked first (multiple choice), all four answered with the recommended option:
   - **Compete season 2029-30** (the charter's "three years from now"): a keeper is a player projected at starter level
     in 2029-30; one who fades or whose deal ends before it is a sell-high, passed to the trade ideas.
@@ -17,6 +17,29 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - Survey (Oct 20 My Team page): five contracts end in 2026-27 (Kuzma $35.0M, Poole $30.24M, Bogdanovic $20.0M,
   Williams $12.0M, Anthony $4.31M = $101.6M), extension window to Jan 1 2027 (CBA Pg. 11); 2027-28 commitments $206.2M
   with their cap holds, ≈ $104.7M without; rookie-scale and 2nd-round options and QOs are offseason decisions.
+- **Built** (`docs/CONTRACTS-BOARD.md` has every rule and its source; `leagues/hawks/front-office.json` Kyle's choices):
+  - `@fa/planner` `nba/contracts.ts` (subpath `nba-contracts`): `contractKind` (FODS's colours: 2nd round by the CBA's
+    salaries, rookie scale by any other QO, else standard), the decisions and dates (final-year extension to Jan 1;
+    rookie-scale paths; options; QOs by the Slack date; the 2nd-round final-season reading flagged unclear),
+    `goingRate` / `rateSamples` / `rateWorth` (least squares over the league's standard contracts, ≥ 30), `starterLine`
+    (180th-best in 2029-30), the call (keeper / extend / sell by the deadline / sell-high / develop / no call),
+    next season's books (equal to FODS's own $206,235,374 on the Oct 20 page), the deadlines' items, the sell list.
+  - `leagueIdeas` takes `sell`: each team keeps its best idea selling one beyond the three; those ideas come first
+    (`sells` on the idea).
+  - Worker `lib/hawks-contracts.ts`: `refreshContractBoard` → `hawks-contracts` snapshot (inside the nightly sweep,
+    whose sell list then leads the ideas; and after each salary read); `contractReminders` at the start of each Hawks
+    plan run (by-hand `contract` rows + a push 14 days out, a second push 3 days out, expired after, cancelled when a
+    player leaves the list). `notifyHawks` takes a `url` (the push opens the Cap tab).
+  - Site: the board on the Cap tab (`components/ContractsBoard.tsx`, `lib/contracts.ts`), the League tab's Gives
+    filter (`fgive`) and `sells` tag, contract rows on the to-do with their own instruction ("contract decision").
+  - Tests: planner +13 (`nba-contracts.test.ts` on the Oct 20 page, the sell list in `nba-league.test.ts`), worker +5
+    (`hawks-contracts.test.ts`: the board from saved reads, the reminders Dec 18 → Dec 29 → Jan 2, a traded player),
+    web +3 (`contracts.test.ts`).
+- One reading to confirm with Kyle (in the summary): a starter-level player whose deal ends before 2029-30 is a
+  keeper to extend, not a sell-high.
+- **To go live:** merge, then **Deploy jobs** (no migration; the `contract` action type already existed). The board
+  appears after the first FODS read in the cloud (`FODS_COOKIE`), the league rate after FODS's Rosters page is read
+  and matched; the first reminders on Dec 18 (Jan 1) and Jan 1 (Jan 15).
 
 ## Session 3l, continued — Tue Oct 27, 2026 (10:45 PM PT on) — the front office charter; the league map (live: PR #48, Deploy jobs 21)
 - Kyle pasted his **Hawks front office charter** (nine agents, the GM's decision format). Saved with the corrections

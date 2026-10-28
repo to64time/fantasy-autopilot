@@ -43,7 +43,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   **The Hawks front office charter (Kyle, Oct 27 2026): `docs/HAWKS-FRONT-OFFICE.md`.** Every Hawks question is
   answered through its nine agents (GM, Capologist, Trade Desk, Scouting, Points & Lineups, Contracts, League
   Intelligence, Red Team, Operations) and the GM's decision format; Operations surfaces deadlines within 14 days at the
-  start of a session and drafts WordPress / Slack posts, which Kyle posts himself.
+  start of a session and drafts WordPress / Slack posts, which Kyle posts himself. **Compete season 2029-30** (Kyle,
+  Oct 28 2026; `leagues/hawks/front-office.json`, with the league's going rate, expiring vets sold by Jan 15, and
+  contract reminders by push + to-do 14 and 3 days out): the contracts board (`docs/CONTRACTS-BOARD.md`).
 - Out of scope: the Shivnen Invitational (Sleeper).
 
 ## Where sessions run
@@ -307,8 +309,15 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (timeline by this season's lineup-value rank: top 10 contenders, bottom 10 rebuilders; needs by slot; ages) and
   `leagueIdeas` (up to 2-for-2; +0.5 a game for me across Kyle's window, nothing lost for them across their
   timeline's: contenders × 0.5, the middle × 0.8, rebuilders × 0.9; three per team with different targets;
-  `ideaSalaryCheck` drops the illegal ones once FODS's salaries are read), one `hawks-league` snapshot with the map,
-  the ideas, every team's values and the deadline calendar); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
+  `ideaSalaryCheck` drops the illegal ones once FODS's salaries are read; the contracts board's sell list first), one
+  `hawks-league` snapshot with the map, the ideas, every team's values and the deadline calendar). **The contracts board**
+  (Kyle, Oct 28 2026; `docs/CONTRACTS-BOARD.md`): `@fa/planner` `nba/contracts.ts` (`contractBoard`: each FODS contract's
+  type from its colours, its CBA decisions and dates, the call against the 2029-30 starter line (keeper / extend / sell
+  by the deadline / sell-high / develop), the league's going rate (`goingRate` over every standard contract, FODS's
+  Rosters page × the league map), next season's books; subpath `nba-contracts`); `lib/hawks-contracts.ts`
+  (`refreshContractBoard` → the `hawks-contracts` snapshot, in the nightly sweep and after each salary read;
+  `contractReminders` at the start of each Hawks plan run: by-hand `contract` rows on the to-do and a push 14 days
+  before a deadline, a second push 3 days before, expired after); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
   (`app/globals.css`: paper ground, ink, green for go, rust for needs-you; light and dark). Home = the to-do across
   leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves;
   below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page
@@ -347,8 +356,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   plan marks valuable waits for one more Approve, a protected player is refused (`ownMoveStatus`). His lineup holds for
   its week: `@fa/db` `heldLineup` → `PlanInput.heldLineup` → the planner's `keepHeldLineup` swaps out only a starter
   ruled out (P(play) 0, a bye, out, gone from the roster) and notes what its own best would add. Hawks (Oct 27, BUILD-QUEUE
-  items 5 and 6): the Cap tab (`/l/hawks/cap`: payroll against the lines, the fee by tier, contracts, picks, a Read
-  from FODS button) and the NBA Trades page (`components/HawksTrades.tsx`: pick a team, read it from Fantrax with
+  items 5 and 6): the Cap tab (`/l/hawks/cap`: payroll against the lines, the fee by tier, the contracts board
+  (`components/ContractsBoard.tsx`, Oct 28), contracts by season, picks, a Read from FODS button) and the NBA Trades page (`components/HawksTrades.tsx`: pick a team, read it from Fantrax with
   `components/ReadButton.tsx` → `app/actions.ts` `requestHawksRead` → `lib/reads.ts` `askRead`, give / get / my
   picks, then `lib/hawks-trade.ts` `gradeHawksTrade`: the verdict is `gradeNbaDynastyTrade` (five seasons, Oct 28)
   when the plan and the partner's read carry dynasty values, `gradeNbaTrade` (this season) beside it, both through
@@ -356,7 +365,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   as facts; `checkTradeSalary` on FODS's salaries matched by name, never guessed; a partner's values come from tonight's
   league map when it is newer than his own read). **The League tab** (`/l/hawks/league`, Oct 27): the deadlines
   (`leagues/hawks/calendar.json`, CBA-cited; `@fa/planner/nba-calendar`; `pnpm hawks:deadlines` at a session's start),
-  the trade ideas with filters team / timeline / shape (`lib/hawks-league.ts`): 👍 → Operations' draft, a by-hand
+  the trade ideas with filters team / timeline / shape / gives (`fgive`: a player, or one the contracts board marks to
+  sell; a `sells` tag) (`lib/hawks-league.ts`): 👍 → Operations' draft, a by-hand
   `trade_propose` row (`alerted`, Done / Skip) carrying the WordPress post (`draftTradePost`) that Kyle edits and posts
   himself, 👎 → a declined note by names; the drafted posts; the map of all 30 teams. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.

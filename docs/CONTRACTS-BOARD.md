@@ -1,0 +1,73 @@
+# The contracts board (Contracts & Development)
+
+Built Oct 28 2026 on Kyle's pick "A" (docs/HAWKS-FRONT-OFFICE.md, Agent 6). Every Hawks contract with its call, its
+next decision and date, against the league's going rate and the 2029-30 starter line; the reminders before each
+deadline. **Nothing on it is a move**: every extension, option, QO, renouncement and trade is Kyle's to make, through the
+player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the charter's "Operations drafts, Kyle posts").
+
+## Kyle's choices (Oct 28 2026, multiple choice; `leagues/hawks/front-office.json`)
+1. **Compete season 2029-30** (the charter's "three years from now"). A **keeper** is projected at or above the starter
+   line that season; a player below it is sold (or developed, on a rookie deal).
+2. **The league's going rate**: dollars per point of value across all 30 teams, from FODS's Rosters page and the
+   nightly league map; until that page is read, no rate (not a stand-in from his own roster).
+3. **An expiring vet below the line: sell by the trade deadline (Jan 15)**; the trade ideas lead with him; if unsold,
+   let him expire and renounce his cap hold in the offseason for room.
+4. **Reminders: push + to-do**, 14 and 3 days before each deadline.
+
+## What each part reads and how (all rules, none fitted)
+- **Contracts**: FODS's latest My Team read (`fods-my-team`), every unit. A contract's **type** comes from FODS's
+  colours: a QO year with the CBA's 2nd-round salaries ($2.00M / $2.25M / $2.75M TO / $3.50M, Pg. 11) is a 2nd-round
+  deal; any other QO year is a 1st-round rookie-scale deal; no QO is a standard contract; FODS's two-way unit is a
+  two-way. The deal runs through its last salaried season that is not a cap hold or a QO; what follows is a UFA (a
+  cap-hold year: Bird rights) or an RFA (a QO year).
+- **Decisions** (CBA Pg. 8-11):
+  - standard and 2nd-round deals: an extension only in the final season, from the offseason's start to **Jan 1**
+    (`final-year-extensions` in `leagues/hawks/calendar.json`); after it he is a UFA with Bird rights. Whether a
+    2nd-round deal's final season is its option year or its QO year is **unclear** (read as the option year; ask the
+    commissioner).
+  - rookie scale: extension only in the offseason after year 3 (accepting the year-4 option and the QO early) or after
+    year 4 (accepting the QO), from the offseason's start to the season's.
+  - team options: decided in the offseason before that season (the CBA gives no date); a declined option keeps Bird
+    rights and leaves a cap hold until renounced. Player options: the agent's.
+  - QOs: by the date the league announces on Slack (undated); they keep the right to match.
+- **Values**: this season's pace (rest-of-season points per remaining team game × 82, `@fa/planner` ros) and the
+  dynasty curve's later seasons (A2 aging / S1 draft slot, docs/NBA-DYNASTY.md), on the 82-game scale. Matched to FODS
+  by name (`nbaNameKey`); a name matching two players, or none, gets no value and no call.
+- **Starter line**: the value of the (6 × teams read)th-best player in the compete season across tonight's league map
+  (180 with all 30 teams: 2 G, 2 F, C, FLEX each).
+- **Going rate**: least squares of this season's salary on this season's pace over every **standard** main-roster
+  contract in the league with a value (rookie, 2nd-round and two-way deals are set by the CBA, not the market); none
+  under 30 contracts or without a rising line; a price is held inside the fit's lowest and highest salary. "Worth" on
+  the board is this season's value at that rate (next season's for an extension). While FODS's Rosters parser is
+  unverified, the rate says so.
+- **The call** (in this order): two-way (no call); no value or no line → no call, with why; **keeper** (at or above the
+  line); **extend** (a keeper in the final season of a standard or 2nd-round deal: by Jan 1, or re-sign with Bird rights);
+  below the line: **develop** (a rookie deal), **sell by the deadline** (a standard deal ending this season; Kyle's
+  default), **sell-high** (a standard deal past this season: it fades or ends before 2029-30). A starter-level player
+  whose deal ends before 2029-30 is a keeper to extend, not a sell-high (tell Kyle if he wants those sold too).
+- **Next season's books**: next season's salaries by kind (under contract, team options, cap holds, QOs) for the
+  main roster, checked against FODS's own total for the active unit (they agreed to the dollar on the Oct 20 page:
+  $206,235,374), and the room under this season's lines if every hold is renounced (next season's lines are not
+  announced); the G-League unit apart (ruleset provision g-league-salaries).
+
+## Where it runs
+- `@fa/planner` `nba/contracts.ts` (`contractBoard`, `contractKind`, `goingRate`, `rateSamples`, `starterLine`;
+  subpath `@fa/planner/nba-contracts` for the site). Tests on the Oct 20 page: `packages/planner/test/nba-contracts.test.ts`.
+- The worker (`apps/worker/src/lib/hawks-contracts.ts`): `refreshContractBoard` saves a `hawks-contracts` snapshot
+  inside the nightly league sweep (tonight's values; its **sell list** goes to `leagueIdeas`, which keeps each team's
+  best idea selling one beyond the three and lists those first, `sells` on the idea) and after every salary read (the
+  newest league map's values, else the newest plan's). No FODS read, no board.
+- **Reminders** (`contractReminders`, at the start of each Hawks plan run, 9 AM PT first): from 14 days before a
+  deadline, one by-hand `contract` row per decision (`alerted`: Done / Skip on the to-do; actor
+  `operations:contracts`) and one push opening the Cap tab; from 3 days before, one more push for the rows still open
+  (a "3-day reminder" ledger note makes it once); after the date, open rows expire; a row whose player left the
+  deadline's list (traded, extended, the call changed) is cancelled. The deadlines: Jan 1 (final-year extensions: every
+  final-season standard or 2nd-round deal) and Jan 15 (the trade deadline: every sell).
+- The site: the Cap tab's board (`components/ContractsBoard.tsx`, `lib/contracts.ts`), "Trade ideas with him" →
+  the League tab's **Gives** filter (`fgive`: a player or "a player to sell"), the `sells` tag on an idea.
+
+## Known limits
+- No FODS read has happened in the cloud yet (`FODS_COOKIE`), so there is no board in production until it is set.
+- The league rate rests on FODS's Rosters page, whose parser is unverified until a real page is checked (HANDOFF).
+- The rate is a straight line on this season's value: early in a season the pace is mostly the projection's prior.
+- Extension prices are the agents' (CBA Pg. 11-12): the board gives the going rate, never an ask.
