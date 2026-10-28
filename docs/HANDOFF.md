@@ -4,6 +4,21 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3l — Tuesday Oct 27, 2026 (6 PM PT) — item 8 live (PR #44 merged, Deploy jobs 19)
+New chat, branch `claude/dazzling-ritchie-ugtd8o`. Kyle pasted the end-of-chat summary of 3k; its first step (his own
+ask in 3k: "open the PR and merge it, then run deploy jobs") was done:
+- PR #44 (item 8, the same commits as `claude/eloquent-lamport-2hei6f`, `83e3e12`) opened from this branch; local
+  `pnpm check` 844 passed, CI `check` passed, Vercel preview built. **Merged at 01:12 UTC (6:12 PM PT Tuesday)**, main
+  `9aace46`. (The clock: the 3k sections' "late night" / "12:05 AM Wednesday" labels were UTC-ish guesses; 3k ended
+  Tuesday evening Pacific.)
+- **Deploy jobs run 19** on `9aace46`: started 01:12 UTC, still deploying when this was written. Set up database not needed (no migration). Vercel deploys the
+  site from main on its own.
+- The editor and free-agent picker show with the next HypeSeason plan run (Thursday's T-90); older plans carry no rules
+  or free agents and the Lineup page says so.
+- **Still open** is 3k's list unchanged from item 1 on: before Thu Oct 29 a chat with Kyle's computer attached (PC
+  loop `git pull` + restart, retire ATMFL's scans, `FODS_COOKIE` on Trigger.dev); Fri Oct 30 8 AM PT the later-week
+  rank dry run; the FODS Rosters page check after the first real read; Yahoo's trade pages; then Kyle's pick of new work.
+
 ## Session 3k, continued — Tuesday Oct 27, 2026 (late night) — PR #43 merged; BUILD-QUEUE item 8 (your own moves)
 PR #43 (item 7) merged after CI passed (main `5f9c450`; site only, Vercel deploys it). Kyle: "build BUILD-QUEUE item 8".
 Asked first (multiple choice):
