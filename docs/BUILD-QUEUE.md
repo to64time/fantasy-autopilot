@@ -17,6 +17,8 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
+**Status (Oct 27, Session 3l):** item 8 live (PR #44, Deploy jobs 19). Kyle picked **dynasty value** next (5 seasons
+at ×0.9; contracts as facts beside the grade; NBA-Stats ages for the fit only; picks from draft history), in progress.
 **Status (Oct 27, Session 3k, late night):** item 8 built (not merged yet); every item of the queue is built. Next:
 the list below (Slack for the Hawks, custom scans, ...), Kyle to pick.
 **Status (Oct 27, Session 3k, night):** item 7 merged (PR #43); item 8 in progress (Kyle: a lineup set on the site

@@ -4,6 +4,23 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3l, continued — Tuesday Oct 27, 2026 (9:30 PM PT on) — dynasty value for the Hawks (in progress)
+Same chat and branch (`claude/dazzling-ritchie-ugtd8o`, on main `b4b5a91`). Kyle: "build A, dynasty value" (the first
+of the not-yet-picked list). Asked first (multiple choice):
+- **Long view: 5 seasons**, each later season worth 0.9 of the one before (this season 1, then 0.9 / 0.81 / 0.73 /
+  0.66). The Hawks trade verdict moves to this weighted value; this season's number stays beside it.
+- **Contracts as facts beside the grade**: salary per year, years left, options / QO, and the trade's change to the
+  league-fee bill in real dollars at today's tiers. The verdict stays on fantasy value.
+- **Ages from sportsdataverse's NBA-Stats season files** (every player-season 2003-2026; CC BY redistribution, NBA.com's
+  own terms bar fantasy use of its statistics: grey, Kyle's choice), **used only to fit the aging curve**; live ages
+  come from ESPN's roster files (date of birth, CC BY).
+- **Picks valued from draft history**: ESPN's draft files 2003-2026 + box scores (what each draft slot produced); a
+  future pick uses the average slot of its round until the order is known.
+- Raw inputs downloaded to `data/raw/nba/history/` (gitignored): `player_box_<2003-2026>.parquet`,
+  `nba_stats_season_<2003-2026>.csv`, `draft_<2003-2026>.csv`, `rosters_<2025-2027>.csv`.
+- Plan: pre-register the study (`docs/NBA-DYNASTY.md`), run it, ship the fit only if it beats persistence, then the
+  grade, the worker's inputs and the Trades page.
+
 ## Session 3l — Tuesday Oct 27, 2026 (6 PM PT) — item 8 live (PR #44 merged, Deploy jobs 19)
 New chat, branch `claude/dazzling-ritchie-ugtd8o`. Kyle pasted the end-of-chat summary of 3k; its first step (his own
 ask in 3k: "open the PR and merge it, then run deploy jobs") was done:
