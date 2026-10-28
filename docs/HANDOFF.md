@@ -27,7 +27,8 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
     row too).
   - Site: the League tab's "Free agents" (`components/FreeAgents.tsx`, `lib/free-agents.ts`): both lists, every route,
     👍 with a route picker → by-hand `contract` row with the draft; the drafts under "Drafted posts".
-  - Tests: fantrax +2, planner +6, worker +5 (+1 assertion in the sweep test), web +1.
+  - Tests: fantrax +2, planner +6, worker +5 (+1 assertion in the sweep test), web +1; `pnpm check` 906 passed,
+    `next build` passes.
 - **To go live:** merge, then **Deploy jobs** (no migration). The first lists come with tonight's sweep (after the
   10:40 PM PT salary read, up to an hour later on the free plan); the first push at Thursday's 9 AM plan run if a free
   agent would start. After the first night, check the archived `fantrax-players` page against `parsePlayerPool`.
