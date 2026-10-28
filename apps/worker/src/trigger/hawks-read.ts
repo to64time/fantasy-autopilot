@@ -4,11 +4,14 @@
  * or by the quarter-hour executor pass; `hawks-cap` reads the salaries every night and refreshes that token. Both
  * only read, through Browserless, in the Hawks executor's concurrency slot (one Browserless browser for the Hawks at a
  * time besides the planner). A failed read closes its request with the reason; nothing is retried by the platform.
+ * After the salary read, `hawks-cap` starts `hawks-league` (Kyle, Oct 27 2026: nightly): the league map, every team's
+ * values and the trade ideas (`lib/hawks-league.ts`), in the same slot once the salary read has let go of it.
  */
-import { logger, schedules, task } from "@trigger.dev/sdk";
+import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { failStuckReads, openPostgres, requestRead } from "@fa/db";
 import { env } from "../lib/env";
 import { hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
+import { HAWKS_LEAGUE_TASK, sweepHawksLeague } from "../lib/hawks-league";
 import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, runReadRequest } from "../lib/hawks-reads";
 import { notifyHawks } from "./hawks-daily";
 import { hawksExecutorLimit } from "./hawks-execute";
@@ -52,7 +55,37 @@ export const hawksCap = schedules.task({
       const { request } = await requestRead(db, { leagueId: HAWKS_LEAGUE, kind: "fods-cap", by: "schedule:hawks-cap" });
       const r = await runReadRequest(db, request.id, readDeps());
       logger.info("hawks cap read", { status: r.status, note: r.note });
+      // The league map runs after it (the salary read failing or not: the map stands on Fantrax), once per night.
+      try {
+        const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
+        const idempotencyKey = await idempotencyKeys.create(`hawks-league-${day}`, { scope: "global" });
+        await tasks.trigger<typeof hawksLeague>(HAWKS_LEAGUE_TASK, undefined, { idempotencyKey });
+      } catch (e) {
+        logger.warn("hawks-league not started", { error: (e as Error).message });
+      }
       return { status: r.status, note: r.note };
+    } finally {
+      await close();
+    }
+  },
+});
+
+/** The nightly league map (started by `hawks-cap`; also runnable from Trigger.dev's dashboard). Reads only. */
+export const hawksLeague = task({
+  id: HAWKS_LEAGUE_TASK,
+  concurrency: hawksExecutorLimit,
+  retry: { maxAttempts: 1 },
+  run: async () => {
+    const { db, close } = openPostgres(env.databaseUrl());
+    try {
+      const season = Number(process.env.NBA_SEASON ?? "2027");
+      const r = await sweepHawksLeague(db, { now: new Date(), season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }) });
+      logger.info("hawks league", { text: r.text, failures: r.snapshot.failures.length, ideas: r.snapshot.ideas.length });
+      return { text: r.text };
+    } catch (e) {
+      // A missing cookie, a login bounce or Browserless being down: the planner raises those; the map waits a night.
+      logger.warn("hawks league skipped", { error: (e as Error).message });
+      return { skipped: (e as Error).message };
     } finally {
       await close();
     }

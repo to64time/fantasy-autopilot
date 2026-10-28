@@ -1,0 +1,168 @@
+/**
+ * The league map and the Hawks' trade ideas, nightly (Kyle, Oct 27 2026: "build the league map"; League Intelligence,
+ * the Trade Desk and Operations in docs/HAWKS-FRONT-OFFICE.md). One Browserless Fantrax session reads the standings,
+ * the Hawks' roster and every other team's (about a minute, ~2-3 Browserless units), closed before the sources load;
+ * then every team is valued exactly as the Hawks' own plan values them (`hawksTeamValues`: rest of season + dynasty),
+ * mapped (`leagueMap`: timeline, needs, ages) and searched for trades (`leagueIdeas`: up to 2-for-2, their side by their
+ * timeline, the CBA's salary check from the latest FODS read when there is one). One `hawks-league` snapshot per run:
+ * the map, the ideas, every team's values (the Trades page grades from them when a team was not read on its own) and
+ * the deadline calendar. Reads only; nothing is sent.
+ */
+import { readFileSync } from "node:fs";
+import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
+import { type FantraxRoster, type StandingsRow, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo } from "@fa/connector-fantrax";
+import { type Db, snapshots } from "@fa/db";
+import { easternDay, saveSnapshot } from "@fa/ingest";
+import { type DynastyAsset, type HawksCalendar, type LeagueIdea, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, parseHawksCalendar } from "@fa/planner";
+import { and, desc, eq } from "drizzle-orm";
+import { repoFile } from "./env";
+import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues } from "./hawks";
+
+export const HAWKS_LEAGUE_ID = "hawks";
+export const HAWKS_LEAGUE_TASK = "hawks-league";
+
+export interface HawksLeagueSnapshot {
+  date: string;
+  generatedAt: string;
+  myTeamId: string;
+  model: string;
+  dynastyModel?: string;
+  currentSeason?: number;
+  window?: { seasons: number; decay: number };
+  standings?: StandingsRow[];
+  standingsError?: string;
+  map: LeagueTeamView[];
+  ideas: LeagueIdea[];
+  /** Every team's values as read tonight (the Hawks' too). */
+  values: Record<string, Pick<HawksTeamValues, "teamId" | "teamName" | "date" | "model" | "ros" | "players" | "unmatched" | "dynasty">>;
+  /** Teams whose roster could not be read tonight (they are left out of the map and the ideas). */
+  failures: Array<{ teamId: string; name: string; error: string }>;
+  /** What the salary check could use. */
+  salaries: { mine?: string; rosters?: string };
+  calendar: HawksCalendar;
+}
+
+/** "Los Angeles Clippers" and "LA Clippers" are one franchise (as on the site). */
+const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippers$/, "la clippers").replace(/[^a-z0-9]/g, "");
+
+async function latestPayload<T>(db: Db, kind: string): Promise<{ payload: T; fetchedAt: Date } | undefined> {
+  const [row] = await db.select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(and(eq(snapshots.leagueId, HAWKS_LEAGUE_ID), eq(snapshots.kind, kind))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  return row ? { payload: row.payload as T, fetchedAt: row.fetchedAt } : undefined;
+}
+
+/** A team's values as league assets: every player, this season's rest of season then the dynasty values. */
+export function teamAssets(v: Pick<HawksTeamValues, "players" | "ros" | "dynasty">, seasons: number): DynastyAsset[] {
+  return v.players.map((p) => {
+    const ros = v.ros.find((r) => r.id === p.id)?.ros ?? 0;
+    const d = v.dynasty?.values.find((x) => x.id === p.id);
+    return { id: p.id, name: p.name, kind: "player" as const, values: [ros, ...Array.from({ length: seasons - 1 }, (_, i) => d?.later[i] ?? 0)], ...(d ? { note: d.note, flags: d.flags } : {}) };
+  });
+}
+
+function leagueInput(v: HawksTeamValues, standing: StandingsRow | undefined, seasons: number): LeagueTeamInput {
+  const ageOf = new Map((v.dynasty?.values ?? []).map((d) => [d.id, d.age]));
+  return {
+    teamId: v.teamId,
+    name: v.teamName,
+    ...(standing ? { standing: { rank: standing.rank, wins: standing.wins, losses: standing.losses, ties: standing.ties, pointsFor: standing.pointsFor, ...(standing.playoffOdds !== undefined ? { playoffOdds: standing.playoffOdds } : {}) } } : {}),
+    players: v.players.map((p) => ({ id: p.id, name: p.name, positions: p.positions, status: p.status, ...(ageOf.get(p.id) !== undefined ? { age: ageOf.get(p.id)! } : {}) })),
+    assets: teamAssets(v, seasons),
+  };
+}
+
+export interface SweepDeps {
+  now: Date;
+  openFantrax: () => FantraxSession;
+  sources: () => Promise<HawksSources>;
+  /** NBA_SEASON (2027 = 2026-27). */
+  season: number;
+}
+
+export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text: string; snapshot: HawksLeagueSnapshot }> {
+  const date = easternDay(deps.now);
+  const { ruleset, fit, crosswalk, aliases, dynastyFit } = hawksConfig();
+  const calendar = parseHawksCalendar(JSON.parse(readFileSync(repoFile("leagues/hawks/calendar.json"), "utf8")));
+  // Every Fantrax read in one Browserless connection, closed before the downloads (Browserless bills by the 30 s).
+  const rosters: FantraxRoster[] = [];
+  const failures: HawksLeagueSnapshot["failures"] = [];
+  let standings: StandingsRow[] | undefined;
+  let standingsError: string | undefined;
+  let myTeamId: string;
+  const fx = deps.openFantrax();
+  try {
+    const mine = (await fetchRosterInfo(fx.client)).roster;
+    myTeamId = mine.teamId;
+    rosters.push(mine);
+    try {
+      standings = (await fetchStandings(fx.client, deps.season - 1)).standings;
+    } catch (e) {
+      standingsError = (e as Error).message;
+    }
+    for (const t of mine.teams.filter((x) => x.id !== mine.teamId)) {
+      try {
+        rosters.push((await fetchTeamRosterInfo(fx.client, t.id)).roster);
+      } catch (e) {
+        failures.push({ teamId: t.id, name: t.name, error: (e as Error).message });
+      }
+    }
+  } finally {
+    await fx.close();
+  }
+  const sources = await deps.sources();
+  sources.ruleset = ruleset;
+  const values = rosters.map((r) => hawksTeamValues({ roster: r, sources, fit, date, crosswalk, aliases, dynastyFit }));
+  const seasons = dynastyFit.window.seasons;
+  const inputs = values.map((v) => leagueInput(v, standings?.find((s) => s.teamId === v.teamId), seasons));
+  const map = leagueMap(inputs, { decay: dynastyFit.window.decay, seasons });
+  const mineV = values.find((v) => v.teamId === myTeamId)!;
+  const myName = mineV.teamName;
+
+  // The Capologist's check from the latest FODS read, when there is one; else every idea is "salaries unchecked".
+  const capRead = await latestPayload<{ page: FodsCapPage }>(db, "fods-my-team");
+  const rostersRead = await latestPayload<{ page?: FodsRostersPage; error?: string }>(db, "fods-rosters");
+  const myBook: SalaryBook | undefined = capRead?.payload.page.payroll !== undefined ? { team: myName, payroll: capRead.payload.page.payroll, contracts: capRead.payload.page.units.flatMap((u) => u.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit }))), mainRoster: mineV.players.filter((p) => p.status === "active" || p.status === "reserve").length } : undefined;
+  const bookFor = (teamId: string): SalaryBook | undefined => {
+    const v = values.find((x) => x.teamId === teamId);
+    const block = v && rostersRead?.payload.page?.teams.find((t) => franchiseKey(t.name) === franchiseKey(v.teamName));
+    if (!v || !block) return undefined;
+    const contracts = block.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit }));
+    const payroll = block.payroll ?? block.contracts.filter((c) => c.unit === "active" || c.unit === "ir").reduce((s, c) => s + (c.salary ?? 0), 0);
+    return { team: v.teamName, payroll, contracts, mainRoster: v.players.filter((p) => p.status === "active" || p.status === "reserve").length };
+  };
+  const nameOf = (v: HawksTeamValues | undefined, id: string) => ({ id, name: v?.players.find((p) => p.id === id)?.name ?? id });
+  const others = map.filter((t) => t.teamId !== myTeamId);
+  const ideas = leagueIdeas(
+    { assets: teamAssets(mineV, seasons) },
+    others.map((t) => ({ teamId: t.teamId, name: t.name, timeline: t.timeline, assets: teamAssets(values.find((v) => v.teamId === t.teamId)!, seasons) })),
+    {
+      seasons,
+      decay: dynastyFit.window.decay,
+      gamesLeft: Math.max(0, ...mineV.ros.map((r) => r.gamesRemaining)),
+      salary: (teamId, give, get) => {
+        const them = values.find((v) => v.teamId === teamId);
+        return ideaSalaryCheck(ruleset, date, myBook, bookFor(teamId), give.map((id) => nameOf(mineV, id)), get.map((id) => nameOf(them, id)));
+      },
+    },
+  );
+  const snapshot: HawksLeagueSnapshot = {
+    date,
+    generatedAt: deps.now.toISOString(),
+    myTeamId,
+    model: `projection ${fit.version}`,
+    ...(mineV.dynasty ? { dynastyModel: mineV.dynasty.model, currentSeason: mineV.dynasty.currentSeason, window: mineV.dynasty.window } : {}),
+    ...(standings ? { standings } : {}),
+    ...(standingsError ? { standingsError } : {}),
+    map,
+    ideas,
+    values: Object.fromEntries(values.map((v) => [v.teamId, { teamId: v.teamId, teamName: v.teamName, date: v.date, model: v.model, ros: v.ros, players: v.players, unmatched: v.unmatched, ...(v.dynasty ? { dynasty: v.dynasty } : {}) }])),
+    failures,
+    salaries: {
+      ...(capRead ? { mine: `My Team read ${capRead.fetchedAt.toISOString()}` } : {}),
+      ...(rostersRead ? { rosters: rostersRead.payload.page ? `Rosters page read ${rostersRead.fetchedAt.toISOString()}, ${rostersRead.payload.page.teams.length} franchises (parser unverified)` : `Rosters page: ${rostersRead.payload.error ?? "not parsed"}` } : {}),
+    },
+    calendar,
+  };
+  await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "hawks-league", periodKey: date, fetchedAt: deps.now, payload: snapshot });
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}`;
+  return { text, snapshot };
+}
