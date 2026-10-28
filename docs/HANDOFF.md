@@ -4,6 +4,16 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3n — Wed Oct 28, 2026 (9:15 AM PT on) — Hawks free agents (in progress)
+- Kyle: "build A, the free agents". Asked first (multiple choice); recorded in `leagues/hawks/front-office.json`:
+  - **G-League claims are open anytime** during the season (Kyle; the CBA's Pg. 4 says G-League free agency "opens at
+    some point in August": his reading of the league's practice is the source).
+  - **Both lists, 10 each**: "Help now" (the best adds to an open main-roster spot by this season's lineup points)
+    and "Stash for 2029-30" (the best young free agents by their projected 2029-30 value).
+  - **Push when one would start**: at the 9 AM plan run, once per player, when a free agent would make the best six.
+  - **Thumbs-up drafts the post + to-do**: Operations drafts the agent offer or the G-League bid for WordPress; "post
+    it" goes on the to-do (Done / Skip). Kyle makes every signing himself.
+
 ## Session 3m — Wed Oct 28, 2026 (8 AM PT on) — the contracts board (Agent 6, Contracts & Development; live: PR #50, Deploy jobs 22)
 - Kyle: "build A, the contracts board". Asked first (multiple choice), all four answered with the recommended option:
   - **Compete season 2029-30** (the charter's "three years from now"): a keeper is a player projected at starter level

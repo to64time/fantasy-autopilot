@@ -17,6 +17,8 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
+**Status (Oct 28, Session 3n):** building **Hawks free-agent suggestions** (Kyle's pick; G-League claims open
+anytime, both lists 10 each, a push when one would start, a thumbs-up drafts the post + to-do).
 **Status (Oct 28, Session 3m):** **the contracts board** built (Kyle's pick "A"; compete season 2029-30, the
 league's going rate, expiring vets sold by Jan 15, push + to-do 14 and 3 days before each deadline;
 `docs/CONTRACTS-BOARD.md`); live (PR #50, Deploy jobs 22), shown once FODS is read in the cloud.

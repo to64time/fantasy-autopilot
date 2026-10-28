@@ -6,6 +6,22 @@
   "goingRateSource": "Kyle, Oct 28 2026: dollars per point of value across all 30 teams (FODS's Rosters page with the nightly league map); until that page is read, no rate",
   "expiringDefault": "sell",
   "expiringSource": "Kyle, Oct 28 2026: an expiring vet below the 2029-30 line is sold by the trade deadline (Jan 15); trade ideas with him first; if unsold, let him expire and renounce in the offseason",
-  "reminders": { "daysBefore": [14, 3], "push": true, "todo": true },
-  "remindersSource": "Kyle, Oct 28 2026: a push 14 and 3 days before each deadline (Dec 18 and Dec 29 for the Jan 1 extension window), the decision on the to-do with Done / Skip"
+  "reminders": {
+    "daysBefore": [14, 3],
+    "push": true,
+    "todo": true
+  },
+  "remindersSource": "Kyle, Oct 28 2026: a push 14 and 3 days before each deadline (Dec 18 and Dec 29 for the Jan 1 extension window), the decision on the to-do with Done / Skip",
+  "freeAgents": {
+    "lists": [
+      "help-now",
+      "stash"
+    ],
+    "perList": 10,
+    "push": "would-start",
+    "thumbsUp": "draft-post",
+    "gLeagueClaimsInSeason": true
+  },
+  "freeAgentsSource": "Kyle, Oct 28 2026 (multiple choice): both lists, 10 each ('Help now' by this season's lineup points into an open main-roster spot; 'Stash for 2029-30' by the projected 2029-30 value); a push at the 9 AM plan run when a free agent would make the best six, once per player; a thumbs-up drafts the agent offer or G-League bid for WordPress and puts 'post it' on the to-do",
+  "gLeagueClaimsSource": "Kyle, Oct 28 2026: G-League free agency ($1k bids from the $100k budget, 24 hours on WordPress) is open during the season, not only from August (CBA Pg. 4 says it 'opens at some point in August'; Kyle's reading of the league's practice)"
 }
