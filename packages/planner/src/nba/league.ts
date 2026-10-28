@@ -292,7 +292,7 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
 // ---- The salary check for an idea (the Capologist), from FODS's contracts by name ----
 
 /** The same name key as `@fa/ingest` normalizeNbaName (kept here so the site can import this file alone). */
-function normalizeNbaName(name: string): string {
+export function nbaNameKey(name: string): string {
   return name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -315,8 +315,8 @@ export interface SalaryBook {
 }
 
 function contractOf(book: SalaryBook, id: string, name: string): CapContract {
-  const key = normalizeNbaName(name);
-  const hits = book.contracts.filter((c) => normalizeNbaName(c.name) === key);
+  const key = nbaNameKey(name);
+  const hits = book.contracts.filter((c) => nbaNameKey(c.name) === key);
   const c = hits.length === 1 ? hits[0] : undefined;
   return { id, name, ...(c?.salary != null ? { salary: c.salary } : {}), ...(c?.unit === "two-way" ? { twoWay: true } : {}), ...(c?.unit === "g-league" ? { gLeague: true } : {}), ...(c?.unit === "ir" ? { ir: true } : {}) };
 }

@@ -1,0 +1,161 @@
+/**
+ * The contracts board on Kyle's real My Team page of Oct 20 2026: contract types and decisions from FODS's colours
+ * and the CBA, the calls under Kyle's choices (compete 2029-30, sell expiring vets by Jan 15), the league's going rate,
+ * the starter line, next season's outlook against FODS's own total, and the deadlines' reminder items.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseMyTeamPage } from "@fa/connector-fods";
+import { requireRuleset } from "@fa/rules";
+import { describe, expect, it } from "vitest";
+import { type BoardContractInput, type BoardInput, type BoardValue, contractBoard, contractKind, goingRate, parseHawksCalendar, rateSamples, rateWorth, starterLine } from "../src/nba";
+
+const root = join(__dirname, "../../../");
+const page = parseMyTeamPage(readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20.html"), "utf8"));
+const contracts = page.units.flatMap((u) => u.contracts);
+const calendar = parseHawksCalendar(JSON.parse(readFileSync(join(root, "leagues/hawks/calendar.json"), "utf8")));
+const ruleset = requireRuleset(JSON.parse(readFileSync(join(root, "leagues/hawks/ruleset.v1.json"), "utf8")));
+const card = (b: ReturnType<typeof contractBoard>, name: string) => b.cards.find((c) => c.name === name)!;
+
+/** Values by season (index 0 = this season's pace), keyed by FODS's names. */
+const VALUES: Record<string, [number, number[]]> = {
+  "Kyle Kuzma": [31, [1700, 1500, 1300, 1100, 900]],
+  "Jordan Poole": [27, [1100, 1150, 1150, 1100, 1050]],
+  "Precious Achiuwa": [27, [2000, 1900, 1850, 1800, 1700]],
+  "Isaiah Jackson": [24, [1500, 1600, 1700, 1750, 1750]],
+  "Darryn Peterson": [19, [1400, 1800, 2200, 2500, 2700]],
+  "Bogdan Bogdanovic": [34, [600, 500, 400, 300, 200]],
+  "Grant Williams": [28, [1600, 1600, 1550, 1500, 1450]],
+  "Cole Anthony": [26, [500, 900, 1000, 1000, 1000]],
+  "Gary Trent": [28, [700, 700, 650, 600, 550]],
+  "Matisse Thybulle": [29, [1200, 1100, 1000, 900, 800]],
+  "Cameron Thomas": [25, [1400, 1450, 1500, 1500, 1500]],
+  "Nikola Topic": [21, [800, 1100, 1300, 1500, 1600]],
+  "Zuby Ejiofor": [22, [200, 400, 600, 800, 900]],
+};
+const values: BoardValue[] = Object.entries(VALUES).map(([name, [age, seasons]], i) => ({ name, id: `fx${i}`, age, seasons }));
+const LINE = { season: "2029-30", value: 1450, rank: 180, players: 520 };
+const RATE = { season: "2026-27", n: 210, intercept: -3_000_000, perPoint: 15_000, r2: 0.48, min: 1_200_000, max: 55_000_000 };
+const input = (over: Partial<BoardInput> = {}): BoardInput => ({ date: "2026-12-20", currentSeason: 2027, competeSeason: 2030, expiringDefault: "sell", contracts, values, starterLine: LINE, rate: RATE, calendar, cap: ruleset.cap, fodsTotals: page.units.find((u) => u.unit === "active")!.totals, ...over });
+
+describe("contract types and decisions (CBA Pg. 8, 11)", () => {
+  const board = contractBoard(input());
+
+  it("reads standard, 1st-round rookie-scale and 2nd-round deals from FODS's colours", () => {
+    const kinds = Object.fromEntries(contracts.map((c) => [c.name, contractKind(c).kind]));
+    expect(kinds).toMatchObject({ "Kyle Kuzma": "standard", "Isaiah Jackson": "standard", "Zuby Ejiofor": "second-round", "Narcisse Ngoy": "second-round", "Darryn Peterson": "rookie-scale", "Nikola Topic": "rookie-scale", "Noa Essengue": "rookie-scale" });
+    expect(contractKind({ unit: "two-way", years: [] }).kind).toBe("two-way");
+  });
+
+  it("a deal in its final season can be extended until Jan 1, then he is a UFA with Bird rights and a cap hold", () => {
+    const k = card(board, "Kyle Kuzma");
+    expect(k).toMatchObject({ through: "2026-27", after: { season: "2027-28", status: "UFA", hold: 35_000_000 } });
+    expect(k.decisions[0]).toMatchObject({ kind: "extension", date: "2027-01-01", deadlineId: "final-year-extensions", cite: "CBA Pg. 11" });
+    // A later final season: the window is dated but belongs to no deadline of this season's calendar.
+    expect(card(board, "Gary Trent").decisions[0]).toMatchObject({ kind: "extension", season: "2027-28", date: "2028-01-01" });
+    expect(card(board, "Gary Trent").decisions[0]!.deadlineId).toBeUndefined();
+  });
+
+  it("rookie deals: options, the QO by the Slack date, the two rookie-scale extension paths; the 2nd-round reading is flagged", () => {
+    const t = card(board, "Nikola Topic");
+    expect(t).toMatchObject({ through: "2027-28", after: { status: "RFA", qo: 10_990_007 } });
+    expect(t.decisions.map((d) => d.kind)).toEqual(["rookie-extension", "team-option", "qualifying-offer"]);
+    expect(t.decisions[0]!.text).toContain("the 2027 offseason (accept the 2027-28 option and the 2028-29 QO early) or the 2028 offseason");
+    expect(t.decisions.find((d) => d.kind === "qualifying-offer")).toMatchObject({ season: "2028-29", deadlineId: "qualifying-offers", cite: "CBA Pg. 8" });
+    const z = card(board, "Zuby Ejiofor");
+    expect(z.decisions[0]).toMatchObject({ kind: "extension", season: "2028-29" });
+    expect(z.decisions[0]!.unclear).toMatch(/ask the commissioner/);
+  });
+});
+
+describe("the calls (compete 2029-30; expiring vets sold by Jan 15)", () => {
+  const board = contractBoard(input());
+
+  it("keeper above the 2029-30 line, extend for a keeper in his final season, develop for a rookie deal below it", () => {
+    expect(card(board, "Isaiah Jackson")).toMatchObject({ call: "keeper", keeper: true, competeValue: 1750 });
+    expect(card(board, "Cameron Thomas").call).toBe("keeper");
+    expect(card(board, "Darryn Peterson").call).toBe("keeper");
+    const g = card(board, "Grant Williams");
+    expect(g.call).toBe("extend");
+    expect(g.why).toContain("extend by Jan 1 or re-sign him with Bird rights");
+    expect(g.worth?.next).toBe(rateWorth(RATE, 1600));
+    expect(card(board, "Zuby Ejiofor").call).toBe("develop");
+  });
+
+  it("an expiring vet below the line is sold by the deadline; one under contract past this season is a sell-high", () => {
+    expect(card(board, "Kyle Kuzma").call).toBe("sell-by-deadline");
+    expect(card(board, "Kyle Kuzma").why).toContain("renounce his $35.0M cap hold");
+    expect(card(board, "Matisse Thybulle")).toMatchObject({ call: "sell-high" });
+    expect(card(board, "Gary Trent").why).toContain("his deal ends 2027-28, before 2029-30");
+    expect(board.sell.sort()).toEqual(["fx0", "fx1", "fx5", "fx7", "fx8", "fx9"].sort());
+    // The calls Kyle acts on first lead the board.
+    expect(board.cards[0]!.call).toBe("extend");
+  });
+
+  it("other defaults, no line, no value: never a guess", () => {
+    expect(card(contractBoard(input({ expiringDefault: "expire" })), "Kyle Kuzma").call).toBe("let-expire");
+    expect(card(contractBoard(input({ expiringDefault: "none" })), "Kyle Kuzma").call).toBe("unknown");
+    const noLine = contractBoard(input({ starterLine: undefined, starterNote: "no league map yet" }));
+    expect(card(noLine, "Isaiah Jackson")).toMatchObject({ call: "unknown", why: "no league map yet" });
+    expect(noLine.sell).toEqual([]);
+    expect(card(noLine, "Noa Essengue").why).toMatch(/matched no player/);
+    expect(noLine.unmatched).toContain("Noa Essengue");
+  });
+});
+
+describe("the going rate and the starter line", () => {
+  it("fits salary on value by least squares over 30+ contracts, and prices inside the fit's salaries", () => {
+    const samples = Array.from({ length: 40 }, (_, i) => ({ value: 400 + i * 50, salary: 2_000_000 + 12_000 * (400 + i * 50) + (i % 2 ? 500_000 : -500_000) }));
+    const r = goingRate(samples, "2026-27")!;
+    expect(r.n).toBe(40);
+    expect(r.perPoint).toBeCloseTo(12_000, -2);
+    expect(r.r2).toBeGreaterThan(0.95);
+    expect(rateWorth(r, 1_000_000)).toBe(r.max);
+    expect(rateWorth(r, -5000)).toBe(r.min);
+    expect(goingRate(samples.slice(0, 29), "2026-27")).toBeUndefined();
+    expect(goingRate(samples.map((s, i) => ({ ...s, salary: 50_000_000 - i * 1_000_000 })), "2026-27")).toBeUndefined();
+  });
+
+  it("samples only standard main-roster contracts with one name match and a value", () => {
+    const vals: BoardValue[] = [{ name: "Kyle Kuzma", seasons: [1700] }, { name: "Zuby Ejiofor", seasons: [200] }, { name: "Jordan Poole", seasons: [1100] }, { name: "Jordan Poole", seasons: [10] }, { name: "Gary Trent Jr.", seasons: [700] }];
+    const s = rateSamples([{ contracts, values: vals }]);
+    expect(s.map((x) => x.name).sort()).toEqual(["Gary Trent", "Kyle Kuzma"]);
+  });
+
+  it("the starter line is the 180th-best value that season", () => {
+    const vs: BoardValue[] = Array.from({ length: 200 }, (_, i) => ({ name: `p${i}`, seasons: [0, 0, 0, 2000 - i * 5] }));
+    expect(starterLine(vs, 3, "2029-30")).toEqual({ season: "2029-30", value: 2000 - 179 * 5, rank: 180, players: 200 });
+    expect(starterLine(vs.slice(0, 150), 3, "2029-30")).toBeUndefined();
+  });
+});
+
+describe("next season and the deadlines", () => {
+  it("next season's sum by kind equals FODS's own total; the room if the holds go", () => {
+    const o = contractBoard(input()).outlook!;
+    expect(o.season).toBe("2027-28");
+    expect(o.total).toBe(206_235_374);
+    expect(o.fodsTotal).toBe(o.total);
+    expect(o.holds).toBe(35_000_000 + 12_000_000 + 4_310_000 + 30_235_157 + 20_000_000);
+    expect(o.teamOptions).toBe(7_370_897);
+    const renounced = o.scenarios[1]!;
+    expect(renounced.payroll).toBe(o.total - o.holds);
+    expect(renounced.lines.find((l) => l.id === "softCap")!.room).toBe(164_961_000 - renounced.payroll);
+    expect(o.gLeague).toBeGreaterThan(0);
+  });
+
+  it("lists the Jan 1 extension decisions and the Jan 15 sales, with days left; nothing once a date has passed", () => {
+    const d = contractBoard(input()).deadlines;
+    expect(d.map((x) => [x.id, x.daysLeft])).toEqual([["final-year-extensions", 12], ["trade-deadline", 26]]);
+    const ext = d[0]!.items;
+    expect(ext.map((i) => i.name)).toEqual(["Grant Williams", "Kyle Kuzma", "Jordan Poole", "Bogdan Bogdanovic", "Cole Anthony"]);
+    expect(ext[0]!.text).toBe("Extend Grant Williams by Jan 1 (about $21.0M a season at the league rate; cap hold $12.0M)");
+    expect(ext[1]!.text).toMatch(/^Kyle Kuzma: no extension; the board says sell by Jan 15 \(1,700 now → 1,100 in 2029-30 \(line 1,450\)\)/);
+    expect(d[1]!.items.map((i) => i.name)).not.toContain("Grant Williams");
+    expect(contractBoard(input({ date: "2027-01-02" })).deadlines.map((x) => x.id)).toEqual(["trade-deadline"]);
+  });
+
+  it("two-way contracts are listed without a call", () => {
+    const tw: BoardContractInput = { id: "tw1", name: "Two Way", unit: "two-way", years: [{ season: "2026-27", salary: 600_000 }] };
+    expect(card(contractBoard(input({ contracts: [...contracts, tw] })), "Two Way")).toMatchObject({ kind: "two-way", call: "two-way" });
+  });
+});
