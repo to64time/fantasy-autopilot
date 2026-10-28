@@ -4,6 +4,20 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3m — Wed Oct 28, 2026 (8 AM PT on) — the contracts board (Agent 6, Contracts & Development)
+- Kyle: "build A, the contracts board". Asked first (multiple choice), all four answered with the recommended option:
+  - **Compete season 2029-30** (the charter's "three years from now"): a keeper is a player projected at starter level
+    in 2029-30; one who fades or whose deal ends before it is a sell-high, passed to the trade ideas.
+  - **Going rate = the league's**: dollars per point of value across all 30 teams (FODS's Rosters page with the
+    nightly league map's values); until that page is read the board says the rate is not known yet.
+  - **Expiring vets who won't help in 2029-30: sell by Jan 15**; trade ideas with them first; if unsold, let him expire
+    and renounce in the offseason for cap room.
+  - **Reminders: push + to-do**: a push 14 days and 3 days before each deadline (Dec 18 and Dec 29 for the Jan 1
+    extension window), the decision on the to-do with Done / Skip.
+- Survey (Oct 20 My Team page): five contracts end in 2026-27 (Kuzma $35.0M, Poole $30.24M, Bogdanovic $20.0M,
+  Williams $12.0M, Anthony $4.31M = $101.6M), extension window to Jan 1 2027 (CBA Pg. 11); 2027-28 commitments $206.2M
+  with their cap holds, ≈ $104.7M without; rookie-scale and 2nd-round options and QOs are offseason decisions.
+
 ## Session 3l, continued — Tue Oct 27, 2026 (10:45 PM PT on) — the front office charter; the league map (live: PR #48, Deploy jobs 21)
 - Kyle pasted his **Hawks front office charter** (nine agents, the GM's decision format). Saved with the corrections
   (his "1A") as `docs/HAWKS-FRONT-OFFICE.md`, linked from `CLAUDE.md`: H2H points not categories, WordPress not
