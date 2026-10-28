@@ -23,8 +23,8 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   passes.
 - **Checked on live files** (Oct 21 roster): Darryn Peterson valued from NBA pick 1, Noa Essengue from pick 9 (2025),
   Kuzma 31 declining 880 → 452, Cole Anthony found from last season's box scores but no birthdate (flagged, valued as
-  27). **Cameron Thomas has no value**: ESPN calls him "Cam Thomas" and the alias rule says check his ESPN page first;
-  add `"Cameron Thomas": "Cam Thomas"` to `leagues/hawks/name-aliases.json` once checked.
+  27). Cameron Thomas had no value until the alias: ESPN calls him "Cam Thomas"; **Kyle confirmed it is him (Oct 28)**,
+  so `leagues/hawks/name-aliases.json` now maps `"Cameron Thomas": "Cam Thomas"`.
 - **Known limit worth a study next:** the later seasons see completed seasons only, so a hot or cold start this
   season (Achiuwa 24.5/g vs 1,335 last season) is in this season's value but not the later ones.
 - **To go live:** open the PR, merge after CI, run **Deploy jobs** (no migration). The Trades page shows the five-season

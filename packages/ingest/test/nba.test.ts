@@ -122,7 +122,7 @@ describe("rosters and the FODS name match", () => {
     expect(matches.every((m) => m.via !== "ambiguous")).toBe(true);
     expect(matches.find((m) => m.name === "Cameron Thomas")!.via).toBe("none"); // unsigned on Oct 21: on no ESPN roster
     const aliases = JSON.parse(readFileSync(new URL("../../../leagues/hawks/name-aliases.json", import.meta.url), "utf8")).aliases as Record<string, string>;
-    expect(aliases).toEqual({});
+    expect(aliases).toEqual({ "Cameron Thomas": "Cam Thomas" }); // Kyle confirmed, Oct 28 2026
     const withAlias = matchNbaNames(["D. Daniels (FODS spelling)"], roster, { aliases: { "D. Daniels (FODS spelling)": "Dyson Daniels" } });
     expect(withAlias[0]).toMatchObject({ via: "unique", athleteId: "4869342" });
   });

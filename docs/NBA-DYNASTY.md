@@ -189,8 +189,9 @@ team game across the window — `Δ / Σ_s 0.9^{s−c} G_s` with `G_s` the games
   season's rest-of-season value but not in his later seasons. A blend of the current season into the origin would be
   a model change and needs its own study.
 - A lost season (no game last season, playing now) is flagged, not revalued (A-2's rule).
-- Name matches are never guessed: a player whose Fantrax name differs from ESPN's (e.g. "Cameron Thomas" / "Cam
-  Thomas") has no history until an alias is added to `leagues/hawks/name-aliases.json` after checking his ESPN page.
+- Name matches are never guessed: a player whose Fantrax name differs from ESPN's has no history until an alias is
+  added to `leagues/hawks/name-aliases.json` once it is confirmed to be him ("Cameron Thomas" → "Cam Thomas", Kyle,
+  Oct 28 2026).
 - A player without a date of birth in ESPN's files is valued as a 27-year-old and flagged.
 - Picks beyond the window count 0; their slot is the round's average; the other team's picks are not read.
 - In the offseason the window still starts at the current season (its rest of season is 0) until `NBA_SEASON` moves.
