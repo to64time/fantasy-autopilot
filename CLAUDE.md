@@ -40,6 +40,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   lineups at 9 AM and 3 PM Pacific and (Oct 24) 30 minutes before his first tip-off, behind Approve until **Oct 24,
   when Kyle put them on `auto`**: each run saves the
   best lineup itself (even over his own edits that day) and the push after the save lists what changed.
+  **The Hawks front office charter (Kyle, Oct 27 2026): `docs/HAWKS-FRONT-OFFICE.md`.** Every Hawks question is
+  answered through its nine agents (GM, Capologist, Trade Desk, Scouting, Points & Lineups, Contracts, League
+  Intelligence, Red Team, Operations) and the GM's decision format; Operations surfaces deadlines within 14 days at the
+  start of a session and drafts WordPress / Slack posts, which Kyle posts himself.
 - Out of scope: the Shivnen Invitational (Sleeper).
 
 ## Where sessions run
