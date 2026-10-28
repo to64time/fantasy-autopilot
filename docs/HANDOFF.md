@@ -4,6 +4,23 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3l, continued — Tue Oct 27, 2026 (10:45 PM PT on) — the front office charter; the league map (in progress)
+- Kyle pasted his **Hawks front office charter** (nine agents, the GM's decision format). Saved with the corrections
+  (his "1A") as `docs/HAWKS-FRONT-OFFICE.md`, linked from `CLAUDE.md`: H2H points not categories, WordPress not
+  ProBoards, the cap position from the latest FODS read (Oct 20: over the soft cap, near the tax line), Slack not
+  connected. **Operations drafts, Kyle posts** (his "2A"): the system never posts.
+- Database check (Oct 27 10:50 PM PT): no FODS read has ever run in the cloud (`FODS_COOKIE` missing); latest Hawks
+  plan Oct 27 4:30 PM PT, 2-3, 16th, 17 rostered.
+- **Next build (the GM's call, Kyle: "build the league map"): the league map + Hawks trade ideas + the deadline
+  calendar.** Asked first (multiple choice):
+  - **Sweep nightly with the salary read** (10:40 PM PT `hawks-cap`): all 29 teams from Fantrax in one Browserless
+    session (~2-3 units a sweep).
+  - **Their side judged by their timeline**: contenders on a win-now weighting (1 / 0.5 / 0.25 ...), rebuilders on
+    the long view (× 0.9), the middle balanced (× 0.8).
+  - **Shapes up to 2-for-2** (no pick sweetener).
+  - **A thumbs-up drafts the WordPress post** (with the reasoning the CBA asks for) and puts "post it" on Kyle's to-do
+    (Done / Skip); a thumbs-down hides the idea for good.
+
 ## Session 3l, continued — Oct 27-28, 2026 (9:30 PM PT on) — dynasty value for the Hawks (live: PR #46, Deploy jobs 20)
 - **The study** (`docs/NBA-DYNASTY.md`, pre-registered before the run, commit `90369dd`; `pnpm backtest:nba:dynasty`,
   `docs/backtest/nba-dynasty.json`): 12,394 player-seasons, train origins 2005-2016, test 2018-2025.
