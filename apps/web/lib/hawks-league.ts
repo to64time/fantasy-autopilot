@@ -28,7 +28,9 @@ export interface HawksLeagueSnapshot {
   map: LeagueTeamView[];
   /** Each with the team's Slack talk when it bears on it (a team shopping a player we would get comes first). */
   ideas: Array<LeagueIdea & { talk?: IdeaTalk }>;
-  values: Record<string, { teamId: string; teamName: string; date: string; model: string; ros: Array<{ id: string; name: string; gamesRemaining: number; perGame: number; pPlay: number; ros: number; horizonGames: number; horizon: number; note: string }>; players: Array<{ id: string; name: string; positions: string[]; status: "active" | "reserve" | "ir" | "minors" }>; unmatched: string[]; dynasty?: DynastyPayload }>;
+  values: Record<string, { teamId: string; teamName: string; date: string; model: string; ros: Array<{ id: string; name: string; gamesRemaining: number; perGame: number; pPlay: number; ros: number; horizonGames: number; horizon: number; note: string }>; players: Array<{ id: string; name: string; positions: string[]; status: "active" | "reserve" | "ir" | "minors" }>; unmatched: string[]; dynasty?: DynastyPayload; picks?: Array<{ year: number; round: 1 | 2; from: string; fromTeamId: string }> }>;
+  /** My Fantrax picks against FODS's My Team page, when FODS has been read. */
+  picksCheck?: { fodsReadAt: string; agree: boolean; onlyFantrax: string[]; onlyFods: string[] };
   failures: Array<{ teamId: string; name: string; error: string }>;
   salaries: { mine?: string; rosters?: string };
   calendar: HawksCalendar;

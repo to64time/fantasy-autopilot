@@ -6,6 +6,7 @@ import { ReadButton } from "@/components/ReadButton";
 import type { HawksContractsSnapshot } from "@/lib/contracts";
 import { latestReadRequest, latestSnapshot, leagueOr404 } from "@/lib/data";
 import { when } from "@/lib/format";
+import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
 import { capView } from "@/lib/hawks-trade";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
     );
   }
   const board = await latestSnapshot<HawksContractsSnapshot>(l.id, "hawks-contracts");
+  const picksCheck = (await latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league"))?.payload.picksCheck;
   const page = snap.payload.page;
   const rs = requireRuleset(snap.payload.ruleset);
   const view = rs.cap ? capView(page, rs.cap) : undefined;
@@ -96,6 +98,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
       <section className="card tight" aria-labelledby="picks">
         <h2 id="picks" className="eyebrow" style={{ margin: "0 8px 8px" }}>Draft picks · {page.picks.length}</h2>
         {view?.stepienGaps.length ? <p className="bad" style={{ margin: "0 8px" }}>Stepien: no 1st-round pick in {view.stepienGaps.map((g) => g.join(" or ")).join("; ")}.</p> : <p className="notes" style={{ margin: "0 8px 8px" }}>Stepien rule met: a 1st-round pick in every two consecutive drafts through {Number((page.season ?? rs.cap?.season ?? "2026").slice(0, 4)) + (rs.cap?.picks.yearsOut ?? 7)}.</p>}
+        {picksCheck ? picksCheck.agree ? <p className="notes" style={{ margin: "0 8px 8px" }}>Fantrax lists the same picks (checked in the nightly league map against this FODS read).</p> : <p className="warn" style={{ margin: "0 8px 8px" }}>Fantrax and FODS differ on your picks: only on Fantrax {picksCheck.onlyFantrax.join(", ") || "none"}; only on FODS {picksCheck.onlyFods.join(", ") || "none"}. FODS is the league&apos;s record for the Stepien status; check both sites.</p> : null}
         <div className="scroll">
           <table>
             <thead><tr><th scope="col">Draft</th><th scope="col">Round</th><th scope="col">From</th><th scope="col">Stepien (FODS)</th></tr></thead>

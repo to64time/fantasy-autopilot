@@ -132,8 +132,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `fetchMatchupPeriods` / `matchupPeriodFor` (the 92 head-to-head periods from `getStandings`, two-day and one-day,
   year counted from the season's first calendar year; the matchup odds' window), `parseStandings` / `fetchStandings`
   (the combined H2H table: rank, W-L-T, points for / against, Fantrax's playoff odds, by column key), `fetchRosterInfo` /
-  `fetchTeamRosterInfo` (the roster with the raw response) and `trimRosterInfo` (the archived shape: every raw row, no
-  team list / period lists / draft picks), `fetchFreeAgents` / `parsePlayerPool` (`players.ts`, Oct 28: the free-agent
+  `fetchTeamRosterInfo` (the roster with the raw response) and `trimRosterInfo` (the archived shape: every raw row and
+  the draft picks, no team list / period lists), `parseDraftPicks` (`FantraxRoster.picks`: every pick the team owns
+  seven drafts out with its original owner; Kyle, Oct 28 2026: other teams' picks; the Hawks' 33 matched FODS's list), `fetchFreeAgents` / `parsePlayerPool` (`players.ts`, Oct 28: the free-agent
   pool through `getPlayerStats` `ALL_AVAILABLE`, paged, rows read wherever a `scorer` sits; **unverified** until a real
   answer is archived, `fantrax-players` snapshot weekly); each player's injury tag (`fantraxTag`: icon types 1 GTD, 30 Out
   Indefinitely, 7 Inactive, or a tooltip naming a status). The worker archives every read as a `fantrax-roster` snapshot and each plan
@@ -317,7 +318,12 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `leagueIdeas` (up to 2-for-2; +0.5 a game for me across Kyle's window, nothing lost for them across their
   timeline's: contenders × 0.5, the middle × 0.8, rebuilders × 0.9; three per team with different targets;
   `ideaSalaryCheck` drops the illegal ones once FODS's salaries are read; the contracts board's sell list first), one
-  `hawks-league` snapshot with the map, the ideas, every team's values and the deadline calendar). **The contracts board**
+  `hawks-league` snapshot with the map, the ideas, every team's values and the deadline calendar). **Other teams' picks**
+  (Kyle, Oct 28 2026; `docs/NBA-DYNASTY.md` → "Other teams' picks"): each team's Fantrax picks ride on its values
+  (`HawksTeamValues.picks`) and on the map (`LeagueTeamView.picks`: counts, the window value at the round's average slot
+  and its rank, the Stepien gaps, a pick as best asset; `pickTimelineNote` beside a pick on the Trades page, never a
+  change to the value); the Trades page takes their picks (`getPicks`, Stepien checked on both sides); Kyle's own picks
+  on Fantrax are compared with FODS's (`picksCheck`, the Cap tab); the ideas stay player-for-player. **The contracts board**
   (Kyle, Oct 28 2026; `docs/CONTRACTS-BOARD.md`): `@fa/planner` `nba/contracts.ts` (`contractBoard`: each FODS contract's
   type from its colours, its CBA decisions and dates, the call against the 2029-30 starter line (keeper / extend / sell
   by the deadline / sell-high / develop), the league's going rate (`goingRate` over every standard contract, FODS's

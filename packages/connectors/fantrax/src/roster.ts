@@ -99,9 +99,44 @@ export interface FantraxRoster {
   opponentTeamIds: string[];
   /** Every team in the league (`fantasyTeams`), for names. */
   teams: Array<{ id: string; name: string; shortName: string }>;
+  /**
+   * The team's draft picks seven years out (`draftPicksData.draftPicksPerYear`; Kyle, Oct 28 2026: other teams' picks).
+   * Each names the original owner; Fantrax's list matched FODS's My Team page exactly for the Hawks' 33 (Oct 20-21 2026).
+   */
+  picks: FantraxPick[];
   /** The displayed team's H2H record and rank as the heading shows them ("0-0-0", "24th"). */
   record?: string;
   rank?: string;
+}
+
+export interface FantraxPick {
+  year: number;
+  round: 1 | 2;
+  /** The original owner's Fantrax team id. */
+  fromTeamId: string;
+  /** The original owner's code as the league lists it ("ATL", "WSH"; FODS uses the same codes), else the id. */
+  from: string;
+  fromName?: string;
+}
+
+/** The draft-pick block of a getTeamRosterInfo answer -> picks (none when the block is missing). */
+export function parseDraftPicks(d: Raw, teams: ReadonlyArray<{ id: string; name: string; shortName: string }>): FantraxPick[] {
+  const block = d.draftPicksData as Raw | undefined;
+  const years = Array.isArray(block?.draftPicksPerYear) ? (block!.draftPicksPerYear as Raw[]) : [];
+  const out: FantraxPick[] = [];
+  for (const y of years) {
+    const year = Number(y.year);
+    const list = Array.isArray(y.draftPickList) ? (y.draftPickList as Raw[]) : [];
+    if (!Number.isInteger(year)) continue;
+    for (const p of list) {
+      const round = Number(p.round);
+      const fromTeamId = str(p, "origOwnerTeamId");
+      if ((round !== 1 && round !== 2) || !fromTeamId) continue;
+      const team = teams.find((t) => t.id === fromTeamId);
+      out.push({ year, round, fromTeamId, from: team?.shortName || fromTeamId, ...(team?.name ? { fromName: team.name } : {}) });
+    }
+  }
+  return out.sort((a, b) => a.year - b.year || a.round - b.round || a.from.localeCompare(b.from));
 }
 
 export class RosterParseError extends Error {
@@ -176,6 +211,7 @@ export function parseRosterInfo(data: unknown): FantraxRoster {
     total: Number(t.total ?? 0),
     max: t.max === "Unlimited" ? ("Unlimited" as const) : Number(t.max ?? 0),
   }));
+  const teams = Array.isArray(d.fantasyTeams) ? (d.fantasyTeams as Array<Record<string, unknown>>).map((t) => ({ id: str(t, "id"), name: str(t, "name"), shortName: str(t, "shortName") })).filter((t) => t.id) : [];
   return {
     teamId,
     period,
@@ -186,7 +222,8 @@ export function parseRosterInfo(data: unknown): FantraxRoster {
     lineupChangeSystem: str(sel, "lineupChangeSystem") || undefined,
     applyToFuturePeriods: typeof misc.applyToFuturePeriods === "boolean" ? misc.applyToFuturePeriods : undefined,
     opponentTeamIds: Array.isArray(d.periodOppnentTeamIds) ? (d.periodOppnentTeamIds as unknown[]).map(String) : [],
-    teams: Array.isArray(d.fantasyTeams) ? (d.fantasyTeams as Array<Record<string, unknown>>).map((t) => ({ id: str(t, "id"), name: str(t, "name"), shortName: str(t, "shortName") })).filter((t) => t.id) : [],
+    teams,
+    picks: parseDraftPicks(d, teams),
     record: headingValue(d, "h2hRecord"),
     rank: headingValue(d, "rank"),
   };
@@ -214,12 +251,12 @@ export function toRulesRoster(roster: FantraxRoster): { players: Array<{ id: str
 }
 
 /** The parts of a getTeamRosterInfo response worth keeping on record, and their rough size on Oct 21 2026 (bytes). */
-const ARCHIVED_ROSTER_KEYS = ["tables", "displayedSelections", "miscData", "periodOppnentTeamIds", "myTeamIds", "teamHeadingInfo", "settings", "scoringCategoryTypes", "goBackDays", "rosterDisplayMap", "hideRowsLineupChange", "availableActiveViewType", "leagueNotices"];
+const ARCHIVED_ROSTER_KEYS = ["tables", "displayedSelections", "miscData", "periodOppnentTeamIds", "myTeamIds", "teamHeadingInfo", "settings", "scoringCategoryTypes", "goBackDays", "rosterDisplayMap", "hideRowsLineupChange", "availableActiveViewType", "leagueNotices", "draftPicksData"];
 
 /**
  * A getTeamRosterInfo response trimmed for the archive: the roster table with every raw row (ids, cells, `actions`),
- * the displayed period and the team heading stay; the 30-team list, the period lists, the draft picks and the tab
- * definitions (two thirds of the bytes, the same every day) go. The lock heuristic (`locked` = no `actions`) and
+ * the displayed period, the team heading and the draft picks (read since Oct 28 2026; small) stay; the 30-team list, the
+ * period lists and the tab definitions (two thirds of the bytes, the same every day) go. The lock heuristic (`locked` = no `actions`) and
  * anything else the parser does not read yet can be checked against these rows after the fact.
  */
 export function trimRosterInfo(data: unknown): Record<string, unknown> {

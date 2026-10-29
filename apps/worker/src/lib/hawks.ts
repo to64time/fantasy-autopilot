@@ -466,6 +466,8 @@ export interface HawksTeamValues {
   unmatched: string[];
   /** Later-season values (with the dynasty fit), computed as for the Hawks' own plan. */
   dynasty?: HawksDynasty;
+  /** The team's draft picks as Fantrax lists them (Kyle, Oct 28 2026: other teams' picks). */
+  picks: FantraxRoster["picks"];
 }
 
 /**
@@ -491,7 +493,7 @@ export function hawksTeamValues(input: { roster: FantraxRoster; sources: HawksSo
   }
   const name = roster.teams.find((t) => t.id === roster.teamId)?.name ?? roster.teamId;
   const dynasty = hawksDynasty(roster.players.map((p) => ({ id: p.scorerId, name: p.name, athleteId: resolved.get(p.scorerId)?.athleteId })), sources, input.dynastyFit, input.aliases);
-  return { teamId: roster.teamId, teamName: name, date, model: `projection ${input.fit.version}`, ros: nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: inputs }), players, unmatched, ...(dynasty ? { dynasty } : {}) };
+  return { teamId: roster.teamId, teamName: name, date, model: `projection ${input.fit.version}`, ros: nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: inputs }), players, unmatched, ...(dynasty ? { dynasty } : {}), picks: roster.picks ?? [] };
 }
 
 /** Pure: the day's plan from a roster and the sources. */

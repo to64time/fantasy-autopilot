@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { requireRuleset } from "@fa/rules";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type DynastyAsset, type LeagueTeamInput, TIMELINE_DECAY, draftTradePost, gradeNbaDynastyTrade, ideaSalaryCheck, leagueIdeas, leagueMap } from "../src/nba";
+import { type DynastyAsset, type LeagueTeamInput, TIMELINE_DECAY, draftTradePost, gradeNbaDynastyTrade, ideaSalaryCheck, leagueIdeas, leagueMap, pickTimelineNote } from "../src/nba";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(__dirname, "../../../leagues/hawks/ruleset.v1.json"), "utf8")));
 const asset = (id: string, values: number[]): DynastyAsset => ({ id, name: id, kind: "player", values });
@@ -124,5 +124,41 @@ describe("the salary check and the drafted post", () => {
     expect(post).toContain("Boston Celtics receive: Kyle Kuzma");
     expect(post).toMatch(/help for a contender now/);
     expect(post).toMatch(/then post on WordPress/);
+  });
+});
+
+describe("the teams' picks on the map (Kyle, Oct 28 2026)", () => {
+  const pickValues = (p: { year: number; round: 1 | 2 }) => (p.round === 1 ? [0, 600, 800, 900, 900] : [0, 150, 200, 200, 200]).map((v, i) => (i >= p.year - 2026 ? v : 0));
+  const stepien = (picks: ReadonlyArray<{ year: number; round: 1 | 2 }>) => {
+    const has = new Set(picks.filter((p) => p.round === 1).map((p) => p.year));
+    const gaps: Array<[number, number]> = [];
+    for (let y = 2027; y < 2033; y++) if (!has.has(y) && !has.has(y + 1)) gaps.push([y, y + 1]);
+    return gaps;
+  };
+  const rich = { ...team(0, 300, 1), picks: [{ year: 2027, round: 1 as const, from: "ATL" }, { year: 2027, round: 1 as const, from: "CLE" }, { year: 2028, round: 1 as const, from: "ATL" }, { year: 2029, round: 2 as const, from: "MIA" }] };
+  const poor = { ...team(1, 1000, 1), picks: [{ year: 2028, round: 2 as const, from: "BOS" }] };
+  const unread = team(2, 500, 1);
+  const map = leagueMap([rich, poor, unread], { decay: 0.9, seasons: 5, pickValues, stepien });
+
+  it("counts and values each team's picks, ranks them, finds the Stepien gaps, and lets a pick be the best asset", () => {
+    const r = map.find((t) => t.teamId === "team0")!;
+    expect(r.picks).toMatchObject({ firsts: 3, seconds: 1, valueRank: 1 });
+    // 2027 1sts from their rookie season: 600 × 0.9 + 800 × 0.81 + 900 × 0.729 + 900 × 0.6561 = 2,434.59 each; the 2028 1st 1,894.59; the 2029 2nd 277.02.
+    expect(r.picks!.value).toBe(Math.round(2 * 2434.59 + 1894.59 + 277.02));
+    expect(r.picks!.stepienGaps).toEqual([[2029, 2030], [2030, 2031], [2031, 2032], [2032, 2033]]);
+    expect(r.picks!.byYear).toEqual([{ year: 2027, firsts: ["ATL", "CLE"], seconds: [] }, { year: 2028, firsts: ["ATL"], seconds: [] }, { year: 2029, firsts: [], seconds: ["MIA"] }]);
+    // A 300-point roster (1,229 over the window for its best player): a 2027 1st (2,435) is the best asset.
+    expect(r.top[0]).toMatchObject({ kind: "pick", name: "2027 1st (ATL)" });
+    const p = map.find((t) => t.teamId === "team1")!;
+    expect(p.picks).toMatchObject({ firsts: 0, seconds: 1, valueRank: 2 });
+    expect(p.top[0]!.kind).toBeUndefined();
+    expect(map.find((t) => t.teamId === "team2")!.picks).toBeUndefined();
+  });
+
+  it("says what a pick's original team's timeline means, without touching the value", () => {
+    expect(pickTimelineNote("rebuilder", "WSH")).toBe("WSH is rebuilding: likely a lottery pick");
+    expect(pickTimelineNote("contender", "CLE")).toBe("CLE is contending: likely a late pick");
+    expect(pickTimelineNote("middle", "MIA")).toBe("MIA is mid-table: lottery or playoff pick, either way");
+    expect(pickTimelineNote(undefined, "XYZ")).toBe("XYZ's timeline is not known");
   });
 });

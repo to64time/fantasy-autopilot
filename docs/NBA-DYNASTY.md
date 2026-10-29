@@ -195,3 +195,23 @@ team game across the window — `Δ / Σ_s 0.9^{s−c} G_s` with `G_s` the games
 - A player without a date of birth in ESPN's files is valued as a 27-year-old and flagged.
 - Picks beyond the window count 0; their slot is the round's average; the other team's picks are not read.
 - In the offseason the window still starts at the current season (its rest of season is 0) until `NBA_SEASON` moves.
+
+## Other teams' picks (Kyle, Oct 28 2026: "build A, other teams' picks")
+Asked first (multiple choice), all three the recommended option (`leagues/hawks/front-office.json` → `picks`):
+1. **Source: Fantrax, in the nightly sweep.** `getTeamRosterInfo` answers with `draftPicksData.draftPicksPerYear`: every pick
+   the team owns seven drafts out, each with its original owner (`@fa/connector-fantrax` `parseDraftPicks` →
+   `FantraxRoster.picks`, now kept in the `fantrax-roster` archive). Checked on the fixtures: Fantrax's 33 Hawks picks
+   (Oct 21) are FODS's My Team page's 33 (Oct 20), code for code. FODS stays the source for the **Stepien lock status** of
+   Kyle's own picks; the sweep compares his two lists when FODS has been read (`picksCheck` on the `hawks-league`
+   snapshot) and the Cap tab and the map say whether they agree.
+2. **A pick whose slot is not known keeps the round's average slot** (the Oct 27 rule, S1 at the round mean; no model
+   change, so no study). The original team's **timeline** from tonight's map is a note beside it on the Trades page
+   (`pickTimelineNote`: a rebuilder's pick is likely a lottery pick, a contender's late, the middle either way); it changes
+   no number. Projecting the slot from the standing through the CBA's lottery odds would be a new valuation rule and needs
+   its own pre-registered study before it could replace the mean; October standings are a weak signal anyway.
+3. **Where used:** the map (`LeagueTeamView.picks`: 1sts and 2nds owned, the window-weighted value at the round mean and
+   its league rank, the Stepien gaps by the CBA, the origins per draft; a pick is the best asset when it beats every
+   player) and the Trades page (their picks selectable, `getPicks`; their side's `givesPicks` / `ownedPicks` go to
+   `checkTradeSalary`, so the Stepien rule and the seven-years-out limit are checked for both teams). **The nightly ideas
+   stay player-for-player** (Kyle's Oct 27 "no pick sweetener").
+Not read: pick protections or swaps (the CBA bars new top-12 … top-15 protections, Pg. 10; Fantrax lists plain picks).

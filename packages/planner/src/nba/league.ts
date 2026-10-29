@@ -30,6 +30,15 @@ export interface LeaguePlayer {
   age?: number;
 }
 
+/** A draft pick a team owns (Fantrax's roster answer; Kyle, Oct 28 2026: other teams' picks). */
+export interface LeaguePick {
+  year: number;
+  round: 1 | 2;
+  /** The original owner's code ("ATL"). */
+  from: string;
+  fromTeamId?: string;
+}
+
 export interface LeagueTeamInput {
   teamId: string;
   name: string;
@@ -38,6 +47,23 @@ export interface LeagueTeamInput {
   players: LeaguePlayer[];
   /** Every player's values over the window (index 0 = this season's rest of season). */
   assets: DynastyAsset[];
+  /** The picks the team owns, when read. */
+  picks?: LeaguePick[];
+}
+
+/** A team's picks on the map: counts, the window value at the round's average slot, the Stepien gaps. */
+export interface LeaguePicksView {
+  firsts: number;
+  seconds: number;
+  /** Lineup-free sum of every pick's window-weighted value (the round's average slot, Kyle Oct 27 2026); 0 when no values. */
+  value: number;
+  /** 1 = the most pick value in the league. */
+  valueRank: number;
+  /** Consecutive drafts with no 1st (the Stepien rule); empty when the rule cannot be checked. */
+  stepienGaps: Array<[number, number]>;
+  /** Per draft: the 1sts' and 2nds' origins ("ATL", "CLE"...). */
+  byYear: Array<{ year: number; firsts: string[]; seconds: string[] }>;
+  list: LeaguePick[];
 }
 
 export interface LeagueTeamView {
@@ -57,7 +83,9 @@ export interface LeagueTeamView {
   /** Mean age of the eight most valuable players over the window (those with a known age). */
   ageTop8?: number;
   roster: { main: number; ir: number; minors: number };
-  top: Array<{ id: string; name: string; age?: number; values: number[] }>;
+  /** The three most valuable assets over the window; a pick when it beats the players (`kind: "pick"`). */
+  top: Array<{ id: string; name: string; age?: number; values: number[]; kind?: "pick" }>;
+  picks?: LeaguePicksView;
   /** This season's best two G, two F and one C, summed, and the slots where that ranks in the bottom 8. */
   slots: { G: number; F: number; C: number };
   needs: Array<"G" | "F" | "C">;
@@ -71,13 +99,27 @@ function rankBy<T>(items: readonly T[], key: (t: T) => number): Map<T, number> {
   return new Map(sorted.map((t, i) => [t, i + 1]));
 }
 
-export function leagueMap(teams: readonly LeagueTeamInput[], opts: { decay: number; seasons: number; lineup?: NbaTradeWeights }): LeagueTeamView[] {
+export interface LeagueMapOptions {
+  decay: number;
+  seasons: number;
+  lineup?: NbaTradeWeights;
+  /** A pick's value per season of the window (`pickWindowValues`: the round's average slot from its rookie season on). */
+  pickValues?: (pick: LeaguePick) => number[];
+  /** The Stepien gaps for a set of picks (`@fa/rules` `stepienGaps` with the ruleset's cap block). */
+  stepien?: (picks: readonly LeaguePick[]) => Array<[number, number]>;
+}
+
+export const pickName = (p: LeaguePick) => `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`;
+
+export function leagueMap(teams: readonly LeagueTeamInput[], opts: LeagueMapOptions): LeagueTeamView[] {
   const lineup = opts.lineup ?? NBA_TRADE_WEIGHTS;
   const w = weightsFor(opts.decay, opts.seasons);
   const base = teams.map((t) => {
     const bySeason = Array.from({ length: opts.seasons }, (_, i) => teamValue(t.assets, lineup, (a) => a.values[i] ?? 0));
     const later = bySeason.slice(1).reduce((s, v, i) => s + v * w[i + 1]!, 0);
-    const byValue = [...t.assets].sort((a, b) => weighted(b.values, w) - weighted(a.values, w));
+    const pickAssets: DynastyAsset[] = (t.picks ?? []).map((p) => ({ id: `pick:${p.year}|${p.round}|${p.from}`, name: pickName(p), kind: "pick" as const, values: opts.pickValues ? opts.pickValues(p) : new Array<number>(opts.seasons).fill(0) }));
+    const pickValue = pickAssets.reduce((s, a) => s + weighted(a.values, w), 0);
+    const byValue = [...t.assets, ...pickAssets].sort((a, b) => weighted(b.values, w) - weighted(a.values, w));
     const ages = byValue.slice(0, 8).map((a) => t.players.find((p) => p.id === a.id)?.age).filter((x): x is number => x !== undefined);
     const nowOf = (id: string) => t.assets.find((a) => a.id === id)?.values[0] ?? 0;
     const best = (pos: string, n: number) =>
@@ -93,12 +135,28 @@ export function leagueMap(teams: readonly LeagueTeamInput[], opts: { decay: numb
       now: bySeason[0] ?? 0,
       later,
       ageTop8: ages.length ? ages.reduce((s, a) => s + a, 0) / ages.length : undefined,
-      top: byValue.slice(0, 3).map((a) => ({ id: a.id, name: a.name, ...(t.players.find((p) => p.id === a.id)?.age !== undefined ? { age: t.players.find((p) => p.id === a.id)!.age } : {}), values: a.values })),
+      top: byValue.slice(0, 3).map((a) => ({ id: a.id, name: a.name, ...(t.players.find((p) => p.id === a.id)?.age !== undefined ? { age: t.players.find((p) => p.id === a.id)!.age } : {}), values: a.values, ...(a.kind === "pick" ? { kind: "pick" as const } : {}) })),
       slots: { G: best("G", 2), F: best("F", 2), C: best("C", 1) },
+      pickValue,
     };
   });
   const nowRank = rankBy(base, (b) => b.now);
   const laterRank = rankBy(base, (b) => b.later);
+  const pickRank = rankBy(base, (b) => b.pickValue);
+  const picksView = (b: (typeof base)[number]): LeaguePicksView | undefined => {
+    const picks = b.t.picks;
+    if (!picks) return undefined;
+    const years = [...new Set(picks.map((p) => p.year))].sort((x, y) => x - y);
+    return {
+      firsts: picks.filter((p) => p.round === 1).length,
+      seconds: picks.filter((p) => p.round === 2).length,
+      value: Math.round(b.pickValue),
+      valueRank: pickRank.get(b)!,
+      stepienGaps: opts.stepien ? opts.stepien(picks) : [],
+      byYear: years.map((year) => ({ year, firsts: picks.filter((p) => p.year === year && p.round === 1).map((p) => p.from), seconds: picks.filter((p) => p.year === year && p.round === 2).map((p) => p.from) })),
+      list: [...picks],
+    };
+  };
   const slotRank = { G: rankBy(base, (b) => b.slots.G), F: rankBy(base, (b) => b.slots.F), C: rankBy(base, (b) => b.slots.C) };
   const n = base.length;
   return base.map((b) => {
@@ -120,10 +178,22 @@ export function leagueMap(teams: readonly LeagueTeamInput[], opts: { decay: numb
       ...(b.ageTop8 !== undefined ? { ageTop8: Math.round(b.ageTop8 * 10) / 10 } : {}),
       roster: { main: count(["active", "reserve"]), ir: count(["ir"]), minors: count(["minors"]) },
       top: b.top,
+      ...(picksView(b) ? { picks: picksView(b) } : {}),
       slots: b.slots,
       needs,
     };
   });
+}
+
+/**
+ * What a pick's original team's timeline says about where it may land (Kyle, Oct 28 2026: a note beside the round-average
+ * value, never a change to it; the lottery is for the 16 non-playoff teams, CBA Pg. 10).
+ */
+export function pickTimelineNote(timeline: Timeline | undefined, from: string): string {
+  if (timeline === "rebuilder") return `${from} is rebuilding: likely a lottery pick`;
+  if (timeline === "contender") return `${from} is contending: likely a late pick`;
+  if (timeline === "middle") return `${from} is mid-table: lottery or playoff pick, either way`;
+  return `${from}'s timeline is not known`;
 }
 
 // ---- Ideas ----
