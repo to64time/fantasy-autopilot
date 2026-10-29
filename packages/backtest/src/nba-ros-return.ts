@@ -14,6 +14,8 @@ export const ROS_RETURN_BUCKET_LABELS = ["1", "2", "3-5", "6-10", "11-15"];
 
 export interface RosReturnSample {
   season: number;
+  /** The player (round 6 clusters its standard errors by him). */
+  athlete: string;
   flags: boolean[];
   /** Realized played share over the team's next `horizon` games, tonight included. */
   target: number;
@@ -46,7 +48,7 @@ export function rosReturnSamples(days: readonly NbaDay[], seasons: readonly numb
       const since = a && a.since >= 1 ? a.since : undefined;
       const before = a?.before ?? [];
       const rotation = since !== undefined && before.length >= 3 && before.filter(Boolean).length / before.length >= 0.8;
-      out.push({ season: d.season, flags: s.appearances, target: future.filter(Boolean).length / future.length, ...(since !== undefined ? { since } : {}), rotation });
+      out.push({ season: d.season, athlete: s.athleteId, flags: s.appearances, target: future.filter(Boolean).length / future.length, ...(since !== undefined ? { since } : {}), rotation });
     }
   }
   return out;

@@ -4,8 +4,12 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Start here — state at the end of Session 3s (Thu Oct 29 2026, 1:30 PM PT)
+## Start here — state in Session 3t (Thu Oct 29 2026, from 1:30 PM PT)
 What was built in the Oct 27-29 stretch, what each piece still needs, and what is left to build. The picks are Kyle's.
+
+**Session 3t (below):** PR #65 (this block's 3s update) merged at 1:39 PM PT. **NBA model round 6 passed its gate**:
+`nba-daily-v1.4` (the starters back from an injury, rest-of-season P(plays) only), PR #66; Kyle chose "merge and
+deploy": merged when CI is green, then Deploy jobs, so the worker reads v1.4 from the next run on.
 
 **Session 3s (10:55 AM-1:30 PM PT, below):** PR #60 (the start study) live; the free-agent namesake fix live (#61);
 NBA model round 5 run and recorded, no model change (#62); **NFL custom scans live** (#63, migration 0008); Supabase
@@ -62,12 +66,34 @@ Before **Thu Oct 29, 3:45 PM PT** (Week 8 T-90), one chat with four items; the s
 
 ### Left to build (Kyle picks; ask first, multiple choice, as always)
 1. ~~NFL custom scans~~: built and live in Session 3s (DASHBOARD step 6).
-2. ~~NBA model round 5~~: run in Session 3s (the rest of the season after a return; no change). Its follow-up, a rule for
-   the starters back from an injury alone (they run 0.08 low on both sample sets), needs its own pre-registration.
+2. ~~NBA model round 5~~: run in Session 3s (the rest of the season after a return; no change). ~~Its follow-up~~, the
+   starters back from an injury alone: round 6, Session 3t, **passed** (`nba-daily-v1.4`).
 3. ~~The free-agent namesake fix~~: built in Session 3s.
 4. **Later, by Kyle's word:** the 2027 offseason planner; the iPhone home-screen app (an installable web app first, $0;
    a native app needs Apple's $99 a year and his OK); the golf league.
 Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents, Slack, picks, the start study) is built.
+
+## Session 3t — Thu Oct 29, 2026 (1:30 PM PT on) — PR #65 merged; NBA model round 6 (v1.4)
+- A cloud chat; the repo attached on Kyle's word ("attach the repo and check PR 65"). PR #65 was open with CI running
+  and auto-merge off (3s said it would merge itself; it would not have). Kyle: "merge it when CI passes": merged at
+  1:39 PM PT (`e63f5c5`; docs only, no deploy). Kyle's PC (DESKTOP-L652VNE, Windows) is not offered to cloud chats, so
+  the computer to-do above still needs the desktop app with Computer use.
+- **NBA model round 6** (Kyle: "start round 6"; `docs/NBA-MODEL.md` → Round 6). Pre-registered first (`d9aa22b`, pushed
+  1:46 PM PT before any run): round 5's returned rotation players only (3+ games before a 5+ game gap, played at 0.8
+  or more), candidates B1 before-share blend, B2 offset by games since, B3 rotation lift; C\* by the training rotation
+  MSE; the gate on the 2026 test season: rotation MSE −5% or more and the paired gain above 2 standard errors
+  clustered by player. `pnpm backtest:nba:ros-rotation` (`docs/backtest/nba-ros-rotation.json`, 9 s; round 5
+  reproduced exactly on freshly downloaded box scores first). C\* = **B2** (0.0685 against B1's 0.0686 on train);
+  test: rotation MSE **0.0726 → 0.0623 (−14.3%)**, paired gain 0.01036 ± 0.00206 over 216 players (**z 5.03**),
+  returned and all-sample MSE down too. **Ships as `nba-daily-v1.4`**: `rosRotation` (offsets 0.218 / 0.115 / 0.042 /
+  0.044 / 0.008 at 1 / 2 / 3-5 / 6-10 / 11-15 games back, capped at 1), read by `rosPlayRate` only (`returnedRotation`):
+  a starter one game back counts at about 0.69 of the remaining games instead of 0.48 in every rest-of-season value.
+  Tonight's P(plays) unchanged. Built: `@fa/models` `returnedRotation` + the `rosRotation` block; `@fa/backtest`
+  `nba-ros-rotation.ts` (`scoreRotation`, `fitBlendWeight`, `fitRotationOffsets`, `pairedGain`; samples carry
+  `athlete`), `tools/backtest-nba-ros-rotation.ts`. Tests models +4, backtest +4: **968 pass**, typecheck clean.
+  Box scores 2023-2026 in this container's `data/raw/nba/` (gitignored).
+- **PR #66.** Kyle (multiple choice, the recommended option): **merge and deploy**: merged once CI is green, then
+  Deploy jobs. Tonight's 11:39 PM PT sweep is the first to value a starter back from an injury with v1.4.
 
 ## Session 3s — Thu Oct 29, 2026 (10:55 AM PT on) — PR #60 live; the free-agent namesake fix (live); NBA model round 5; NFL custom scans
 - Kyle: "lets keep building". Asked (multiple choice): **namesake fix first** and **merge and deploy PR #60**, both the

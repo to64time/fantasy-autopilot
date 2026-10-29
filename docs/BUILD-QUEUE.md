@@ -236,5 +236,6 @@ scoring model for its platform and format (ask which platform and format first).
 
 **Also on the list, not picked yet:** custom scans (DASHBOARD step 6), the Hawks opponent fallback (if Fantrax ignores
 `teamId`), NBA model round 5 (done Oct 29: the second night back was round 3 D; round 5 tested the rest of the
-season after a return, no change), the offseason
+season after a return, no change; round 6 the same for the starters back from an injury alone: shipped as
+`nba-daily-v1.4`), the offseason
 planner (2027), new leagues.
