@@ -1,0 +1,90 @@
+/**
+ * The NFL custom scans (Kyle, Oct 29 2026; docs/DASHBOARD.md step 6; lib/scans.ts). `scans-dispatch` runs every 15
+ * minutes on the smallest machine and only reads the `scans` table; when a scan is due it starts `scans-run` for its
+ * league, which builds a fresh plan from the latest roster read and the free feeds (no Yahoo visit, nothing in the
+ * ledger), stores what each scan finds and pushes the new findings. 8 of the free plan's 10 schedules.
+ */
+import { idempotencyKeys, logger, schedules, task } from "@trigger.dev/sdk";
+import { openPostgres, readRegistry } from "@fa/db";
+import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames } from "@fa/ingest";
+import { composeAlert, sendNtfy } from "@fa/notify";
+import { planWeek } from "@fa/planner";
+import { upcomingWeek } from "../lib/bookings";
+import { buildPlanInput } from "../lib/context";
+import { env } from "../lib/env";
+import { loadJobLeagues, planLeague } from "../lib/registry";
+import { dueLeagues, runLeagueScans } from "../lib/scans";
+
+export const SCANS_RUN = "scans-run";
+
+export const scansRun = task({
+  id: SCANS_RUN,
+  queue: { concurrencyLimit: 1 },
+  retry: { maxAttempts: 2 },
+  run: async (payload: { leagueId: string; scanIds: string[] }) => {
+    const now = new Date();
+    const { db, close } = openPostgres(env.databaseUrl());
+    try {
+      const entry = (await loadJobLeagues(db, { warn: (m, d) => logger.warn(m, d) })).find((l) => l.id === payload.leagueId);
+      if (!entry) return { skipped: `league ${payload.leagueId} is not in the registry` };
+      const name = (await readRegistry(db)).find((l) => l.id === payload.leagueId)?.name ?? payload.leagueId;
+      const results = await runLeagueScans(db, payload.scanIds, {
+        now,
+        tz: env.timezone(),
+        league: { id: entry.id, name, sport: entry.sport, teamNames: entry.teamNames },
+        plan: async () => {
+          const season = env.season();
+          const schedule = await fetchText(SOURCES.nflverseSchedule.url({ season }), { cacheDir: env.rawDir(), cacheName: `nflverseSchedule-${season}.csv`, maxAgeMs: 6 * 3_600_000 });
+          const week = upcomingWeek(parseGames(parseCsv(schedule.text), season), now);
+          if (!week) throw new Error("no regular-season game left");
+          const input = await buildPlanInput(db, planLeague(entry), week, now);
+          const fresh = checkFreshness(input.inputAges, now);
+          if (!fresh.ok) throw new Error(describeStale(fresh));
+          return planWeek(input);
+        },
+        notify: async (p) => {
+          const alert = composeAlert({
+            title: p.title,
+            body: p.body,
+            mode: "info",
+            platformUrl: `${env.approvalBaseUrl()}${p.path}`,
+            approvalBaseUrl: env.approvalBaseUrl(),
+            secret: env.approvalSecret(),
+            expiresAt: new Date(now.getTime() + 86_400_000),
+            ntfyTopic: env.ntfyTopic(),
+          });
+          alert.ntfy.tags = ["mag"];
+          await sendNtfy(env.ntfyServer(), alert.ntfy);
+        },
+        warn: (m, d) => logger.warn(m, d),
+      });
+      logger.info("scans", { league: payload.leagueId, results });
+      return { results };
+    } finally {
+      await close();
+    }
+  },
+});
+
+export const scansDispatch = schedules.task({
+  id: "scans-dispatch",
+  cron: "*/15 * * * *",
+  machine: "micro",
+  retry: { maxAttempts: 1 },
+  run: async () => {
+    const now = new Date();
+    const { db, close } = openPostgres(env.databaseUrl());
+    try {
+      const due = await dueLeagues(db, now, env.timezone());
+      for (const d of due) {
+        // One run per league and slot, even if two dispatches see the same slot.
+        const idempotencyKey = await idempotencyKeys.create(`scans|${d.leagueId}|${d.slot.toISOString()}`, { scope: "global" });
+        await scansRun.trigger({ leagueId: d.leagueId, scanIds: d.scanIds }, { idempotencyKey });
+      }
+      if (due.length) logger.info("scans due", { due: due.map((d) => ({ league: d.leagueId, scans: d.scanIds.length, slot: d.slot.toISOString() })) });
+      return { due: due.length };
+    } finally {
+      await close();
+    }
+  },
+});
