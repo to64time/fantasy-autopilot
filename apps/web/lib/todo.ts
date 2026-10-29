@@ -2,12 +2,12 @@
  * The to-do list: what waits on Kyle across every league (Home) or in one (a league's This week page). Pure, so the
  * rules are tested without a database; `lib/data.ts` loads the rows.
  *
- * Needs you: an open exception (it blocks moves), a move waiting for Approve, a move to make by hand.
+ * Needs you: an open exception (it blocks moves), a move waiting for Approve, a move to make by hand, what a scan found.
  * For your information: an approved move still waiting for an executor, a move that failed in the last two days.
  */
 import { actionLabel, periodLabel, signed } from "./format";
 
-export type TodoKind = "exception" | "approve" | "by-hand" | "waiting" | "failed";
+export type TodoKind = "exception" | "approve" | "by-hand" | "scan" | "waiting" | "failed";
 
 export interface TodoItem {
   key: string;
@@ -22,6 +22,8 @@ export interface TodoItem {
   /** A move's ledger id and status: the site shows its Approve / Reject or Done / Skip buttons. */
   actionId?: string;
   status?: string;
+  /** A scan's finding: the site shows its Clear button. */
+  scanHitId?: string;
 }
 
 export interface TodoInput {
@@ -30,6 +32,8 @@ export interface TodoInput {
   /** Each move's newest ledger note (a hold, a failure's reason). */
   notes: ReadonlyMap<string, { note: string; at: Date }>;
   exceptions: ReadonlyArray<{ id: string; leagueId: string | null; kind: string; message: string; createdAt: Date }>;
+  /** What the custom scans found and Kyle has not cleared (Oct 29 2026). */
+  scanHits?: ReadonlyArray<{ id: string; leagueId: string; title: string; body: string; path: string; foundAt: Date }>;
   now: Date;
 }
 
@@ -125,8 +129,9 @@ export function buildTodo(input: TodoInput): { needsYou: TodoItem[]; fyi: TodoIt
       fyi.push({ ...base, key: `a:${a.id}`, kind: "failed", detail: note ?? "Failed; nothing was saved.", at: a.updatedAt });
     }
   }
+  const findings: TodoItem[] = (input.scanHits ?? []).map((h) => ({ key: `s:${h.id}`, kind: "scan", leagueId: h.leagueId, context: ctx(h.leagueId, "scan"), title: h.title, detail: h.body, href: h.path, at: h.foundAt, scanHitId: h.id }));
   const newest = (x: TodoItem, y: TodoItem) => y.at.getTime() - x.at.getTime();
-  return { needsYou: [...exceptions.sort(newest), ...moves.sort(newest)], fyi: fyi.sort(newest) };
+  return { needsYou: [...exceptions.sort(newest), ...moves.sort(newest), ...findings.sort(newest)], fyi: fyi.sort(newest) };
 }
 
 /** "Nothing needs you" / "1 thing needs you" / "3 things need you". */

@@ -5,7 +5,7 @@
 import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { type ReadKind, type ReadRequest, type RegisteredLeague, actionEvents, actions, browserSessions, exceptions, executorLeases, readRegistry, recentReadRequests, snapshots } from "@fa/db";
+import { type ReadKind, type ReadRequest, type RegisteredLeague, type ScanHit, actionEvents, actions, browserSessions, exceptions, executorLeases, openScanHits, readRegistry, recentReadRequests, snapshots } from "@fa/db";
 import { db } from "./db";
 import { latestNotes } from "./executor-state";
 import { type Chip, describeFreshness } from "./freshness";
@@ -59,7 +59,14 @@ export async function todo(leagueId?: string, now: Date = new Date()): Promise<{
     .where(and(eq(exceptions.status, "open"), leagueId ? or(eq(exceptions.leagueId, leagueId), isNull(exceptions.leagueId)) : undefined))
     .orderBy(desc(exceptions.createdAt))
     .limit(20);
-  return buildTodo({ leagues: leagueRows, actions: rows, notes: latestNotes(events), exceptions: open, now });
+  // The scans' findings (migration 0008); a database without the table yet just has none.
+  let scanHits: ScanHit[] = [];
+  try {
+    scanHits = await openScanHits(d, leagueId);
+  } catch {
+    scanHits = [];
+  }
+  return buildTodo({ leagues: leagueRows, actions: rows, notes: latestNotes(events), exceptions: open, scanHits, now });
 }
 
 /** The freshness strip for one league (plus the cloud browser), or for every league. */

@@ -1,12 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { type LeagueSettings, RegistryError, SettingsError, clearPause, isActionType, leagues, pause, readRegistry, settingsInForce, updateLadder, updatePreferences, updateRegistry } from "@fa/db";
+import { type LeagueSettings, RegistryError, ScanError, SettingsError, clearPause, createScan, deleteScan, isActionType, leagues, listScans, pause, readRegistry, settingsInForce, updateLadder, updatePreferences, updateRegistry, updateScan } from "@fa/db";
 import { eq } from "drizzle-orm";
 import { myRoster } from "@/lib/data";
 import { db } from "@/lib/db";
 import { ladderTypes, parseLadderForm, pauseTypes } from "@/lib/ladder-form";
 import { isEmptyPreferencesEdit, parsePreferencesForm } from "@/lib/preferences-form";
+import { parseScanForm } from "@/lib/scan-form";
 import { isEmptyEdit, parseSettingsForm } from "@/lib/settings-form";
 
 const SITE_ACTOR = "kyle:site";
@@ -20,7 +21,7 @@ async function leagueFrom(formData: FormData) {
 
 const back = (id: string, q: string) => `/l/${encodeURIComponent(id)}/settings?${q}`;
 const failed = (id: string, e: unknown): never => {
-  if (e instanceof SettingsError || e instanceof RegistryError) redirect(back(id, `error=${encodeURIComponent(e.message)}`));
+  if (e instanceof SettingsError || e instanceof RegistryError || e instanceof ScanError) redirect(back(id, `error=${encodeURIComponent(e.message)}`));
   throw e;
 };
 function done(id: string, what: string): never {
@@ -99,4 +100,30 @@ export async function savePreferences(formData: FormData): Promise<void> {
     failed(l.id, e);
   }
   done(l.id, "prefs");
+}
+
+/** Add a custom scan (Kyle, Oct 29 2026: scans are set on the site; NFL leagues). */
+export async function addScan(formData: FormData): Promise<void> {
+  const l = await leagueFrom(formData);
+  if (l.sport !== "nfl") redirect(back(l.id, `error=${encodeURIComponent("Scans are for NFL leagues.")}`));
+  try {
+    await createScan(db(), { leagueId: l.id, ...parseScanForm(formData), by: SITE_ACTOR });
+  } catch (e) {
+    failed(l.id, e);
+  }
+  done(l.id, "scan");
+}
+
+/** Turn a scan on or off, or delete it; only a scan of this league. */
+export async function changeScan(formData: FormData): Promise<void> {
+  const l = await leagueFrom(formData);
+  const id = String(formData.get("scan") ?? "");
+  const what = String(formData.get("what") ?? "");
+  if (!(await listScans(db(), l.id)).some((s) => s.id === id)) redirect(back(l.id, `error=${encodeURIComponent("That scan is not in this league any more.")}`));
+  if (what === "delete") {
+    await deleteScan(db(), id);
+    done(l.id, "scan-deleted");
+  }
+  await updateScan(db(), id, { enabled: what === "on" });
+  done(l.id, what === "on" ? "scan-on" : "scan-off");
 }

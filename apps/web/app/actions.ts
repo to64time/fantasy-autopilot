@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { clearScanHit } from "@fa/db";
 import { db } from "@/lib/db";
 import { decideFromSite, isSiteDecision } from "@/lib/decide";
 import { safeBack, withFlash } from "@/lib/flash";
@@ -30,4 +31,14 @@ export async function requestHawksRead(formData: FormData): Promise<void> {
   const keep = kind === "fantrax-team" && target ? `team=${target}&` : "";
   const url = withFlash(back, r.ok ? "good" : "bad", r.text);
   redirect(keep ? url.replace("?", `?${keep}`) : url);
+}
+
+/** Clear a scan's finding from the to-do (it is never pushed again). */
+export async function clearFinding(formData: FormData): Promise<void> {
+  const back = safeBack(formData.get("back"));
+  const id = String(formData.get("id") ?? "");
+  if (!id) redirect(withFlash(back, "bad", "That button did not say which line to clear."));
+  const ok = await clearScanHit(db(), id, "kyle:site");
+  revalidatePath("/", "layout");
+  redirect(withFlash(back, "good", ok ? "Cleared." : "Already cleared."));
 }
