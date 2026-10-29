@@ -3,7 +3,7 @@
 The NFL model's evidence is in `docs/MODEL.md`; this is the NBA counterpart. Same rule (CLAUDE.md → Models): a layer
 ships only after its sources, hypotheses, baselines and backtest are written down, and only if it beats what is live.
 
-## Where it stands (Oct 22, 2026) — read this first
+## Where it stands (Oct 29, 2026) — read this first
 Live: **`fixtures/models/nba-v1.json` = `nba-daily-v1.3`**. Tonight's expectation = EW minutes (half-life 3; × 0.95 on
 the first game back from a 5+ game absence) × EW points per minute (half-life 15, 100 pseudo-minutes toward last
 season) × home/away × back-to-back × (opponent allowed ÷ league)^0.96, regular-season rows only. P(plays) tonight:
@@ -20,6 +20,7 @@ player's own spread, independent draws.
 | 3 C | first night back | plays 13% vs A1's 16% | no floor |
 | 3 D | second / third night back | 0.55 / 0.72, +0.12 lineup pts | v1.3 |
 | 4 | vacated minutes | worse at every β | no change |
+| 5 | rest of season after a return | lift −5% on the returned samples; starters −0.08 low | no change |
 
 The dynasty layer (later seasons and draft picks for the Hawks' trade grade, Oct 27-28 2026) has its own deep dive:
 `docs/NBA-DYNASTY.md` (aging curve A2, draft-slot curve S1, `fixtures/models/nba-dynasty-v1.json`).
@@ -479,3 +480,36 @@ test 2026), same samples and target as round 3 B. `pnpm backtest:nba:ros-return`
 - Out of scope, on the record: a player still out. While he is tagged OUT his flags fill with misses, and after the
   assumed 5 missed games (`ROS_INJURY_ASSUMPTIONS`) the healthy rate is the depressed one; the tags have no history
   before Sep 2026, so that case waits for a season of snapshots.
+
+### Results and decision of round 5 (Oct 29, 2026; `pnpm backtest:nba:ros-return`, `docs/backtest/nba-ros-return.json`)
+Training seasons (75,565 samples, 14,003 returned, 3,101 of them rotation players): R2's rates 0.480 / 0.481 / 0.485 /
+0.552 / 0.612 for 1 / 2 / 3-5 / 6-10 / 11-15 games since the absence.
+
+| Training 2024-2025 | MSE, returned | bias, returned | MSE, rotation | bias, rotation | MSE, all |
+| --- | --- | --- | --- | --- | --- |
+| L live | **0.0693** | −0.024 | 0.0772 | −0.071 | **0.06332** |
+| R1 after the absence | 0.1039 | +0.157 | 0.0799 | +0.085 | 0.06974 |
+| R2 fitted lift (C\*) | 0.0817 | +0.067 | 0.0740 | −0.045 | 0.06561 |
+
+Test season 2026 (33,273 samples, 6,488 returned, 1,603 rotation), C\* against L once:
+
+| Test 2026 | MSE, returned | bias, returned | MSE, rotation | bias, rotation | MSE, all |
+| --- | --- | --- | --- | --- | --- |
+| **L live (stays)** | **0.0738** | −0.056 | 0.0726 | −0.079 | **0.06334** |
+| C\* = R2 | 0.0776 | +0.017 | 0.0703 | −0.055 | 0.06408 |
+
+By games since the absence (test; realized share, L, C\*): 1 → 0.542, 0.381, 0.487 (n 574); 2 → 0.544, 0.463, 0.527
+(558); 3-5 → 0.547, 0.512, 0.583 (1,645); 6-10 → 0.614, 0.560, 0.635 (2,106); 11-15 → 0.669, 0.635, 0.699 (1,605).
+- **N22 rejected overall, true in two places.** L runs low on returned samples by only 0.024 (train) / 0.056 (test),
+  not 0.08. It is 0.11-0.16 low on the first game since the absence, and 0.07-0.08 low on the rotation players on both
+  sample sets: the starters back from an injury are the ones it undervalues; the deep bench, most of the returned pool,
+  it gets right.
+- **N23 confirmed.** R1 overrates the returns badly (+0.157): one game after a long run of DNPs is not a rotation player.
+- **N24 rejected.** C\* raises the returned-sample MSE by 5.1% on the test season (the bar was −10%) and the all-sample
+  MSE with it; the max() lifts every low-rated player in a bucket to the bucket's mean, and most of them stay low. Only
+  the rotation players improve (0.0726 → 0.0703, −3%).
+- **Decision: no change.** `nba-daily-v1.3` stays; `fit.params.rosReturned` stays absent (the model code accepts the
+  block, `lastAbsence` / `rosBlendRate` / `rosPlayRate`, but nothing sets it).
+- **Not pre-registered, worth a study:** the rotation players' −0.08 held on both sample sets. A rule for them alone
+  (returned, played 0.8 or more before the absence → the share before it, shrunk) would touch about 1 in 4 returned
+  samples and none of the deep bench; it needs its own pre-registration, with the rotation MSE as the gate.

@@ -235,5 +235,6 @@ Store; a native or Capacitor app would need Apple's $99/year Developer Program, 
 scoring model for its platform and format (ask which platform and format first).
 
 **Also on the list, not picked yet:** custom scans (DASHBOARD step 6), the Hawks opponent fallback (if Fantrax ignores
-`teamId`), NBA model round 5 (the second night back), the offseason
+`teamId`), NBA model round 5 (done Oct 29: the second night back was round 3 D; round 5 tested the rest of the
+season after a return, no change), the offseason
 planner (2027), new leagues.
