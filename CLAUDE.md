@@ -358,9 +358,15 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   the `hawks-slack` schedule hourly 6 AM-11 PM PT, straight from Trigger.dev (Slack's API with its token is not a
   scrape), `slack-messages` snapshots (90-day backfill first, no pushes then), `hawks-league-talk`, `hawks-talk-pushed`;
   `slackReadFailed`: a refused or missing token is a non-blocking `slack-login-required` exception + one push, resolved
-  by the next good read); the nightly sweep ranks its ideas by the latest talk (`talkNote`); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
+  by the next good read); the nightly sweep ranks its ideas by the latest talk (`talkNote`). **NFL custom scans** (Kyle,
+  Oct 29 2026; docs/DASHBOARD.md step 6): `@fa/db` `scans.ts` (`scans` / `scan_hits`, migration 0008: kind, schedule,
+  threshold, on/off; a finding unique per scan and key, pushed once, on the to-do until cleared), `@fa/planner`
+  `scans.ts` (subpath `scans`: `dueSlot` / `nextSlot` in Pacific time, `evaluateScan`: starter in trouble, waiver gem
+  (the plan's `rosterValues` / `rosWeeksEquivalent`), trade watch, matchup check; `scanPush`), `lib/scans.ts` +
+  `trigger/scans.ts` (`scans-dispatch` every 15 min on micro, `scans-run`: one plan per league from the latest roster
+  read, no Yahoo visit, nothing in the ledger, an ntfy push per scan); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
   (`app/globals.css`: paper ground, ink, green for go, rust for needs-you; light and dark). Home = the to-do across
-  leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves;
+  leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves, the scans' findings with Clear;
   below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page
   of a league lives under `/l/<league>/` (This week, Lineup, Matchup, Trades, Scorecard, Activity, Settings), every
   query filtered by league (`lib/data.ts`); NFL and NBA variants per page. The strip on every page
@@ -374,7 +380,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `waiverClaimOutcome`, the scorecard's own reading). Settings edits the registry's site-editable keys (name, team
   names, waiver alert; `updateRegistry`, actor `kyle:site`), the automation level per move type (`saveLadder` →
   `@fa/db` `updateLadder`: up to Approve, an `auto` level may be lowered, never set, Kyle Oct 27; a type set here leaves
-  the after-first-save block), pause / unpause (the whole league or one move type), and for NFL leagues the
+  the after-first-save block), pause / unpause (the whole league or one move type), for NFL leagues the Scans section
+  (add / on-off / delete, `addScan` / `changeScan`, `lib/scan-form.ts`), and for NFL leagues the
   preferences (`savePreferences` → `updatePreferences`: protected players ticked from my roster in the newest roster
   read, hidden pickup positions, the two margins, declined / pending trade notes); mode, rules and schedule stay
   file-only. Global pages: Activity (every league), Exceptions, System; the old `/team`, `/hawks`, `/matchup`, `/trades`
@@ -453,7 +460,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   the nightly FODS salary read about 30 more and each trade-partner read about 1 (≈300 with a few reads a week), the
   nightly league map (all 30 rosters and the free-agent pool in one session) about 2-3 a night, ≈80 a month (≈380); the
   rest is the room for Yahoo in the cloud. The hourly Slack read (`hawks-slack`) uses no Browserless: Slack's own API
-  with Kyle's read-only user token (`SLACK_USER_TOKEN`, SETUP §11); 7 of the free plan's 10 schedules are used.
+  with Kyle's read-only user token (`SLACK_USER_TOKEN`, SETUP §11); `scans-dispatch` (every 15 min, micro) makes 8 of
+  the free plan's 10 schedules.
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration. Every table has
   row-level security on with no policies (migration 0004; Supabase's anon key reaches nothing, the app connects as the

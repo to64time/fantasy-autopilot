@@ -309,3 +309,12 @@ Hawks' lineups never stop for it. Refresh `FODS_COOKIE`, then resolve the except
 else; minted by `hawks-daily` and `hawks-cap`, valid 26 hours). Without a token, or if the start fails, the next
 quarter-hour `hawks-execute` pass (9 AM-7 PM Pacific) starts it. The read uses `FANTRAX_COOKIE` (§8), about one
 Browserless unit, and stores the team's roster and rest-of-season values for the grade.
+
+## 12. Custom scans (NFL; Oct 29 2026)
+Nothing to paste. Two runs, in this order, when the release with the scans goes live:
+1. GitHub → Actions → **Set up database** (applies migration 0008: the `scans` and `scan_hits` tables). Until it runs,
+   the Settings page's Scans section says so and the to-do shows no scan lines.
+2. **Deploy jobs** (adds the `scans-dispatch` schedule: 8 of the free plan's 10).
+
+Then add scans on the league's Settings page → Scans. A scan runs within 15 minutes of its time; what it finds is
+pushed once and stays on the to-do until you clear it. The Settings page shows each scan's next time and its last run.
