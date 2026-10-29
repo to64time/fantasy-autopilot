@@ -5,7 +5,7 @@
  * NBA draft slot for this season's rookie, slot 60 for an undrafted one. Draft picks: the mean of their round's slots.
  */
 import { type NbaDraftPick, type NbaPlayerGame, type NbaRosterPlayer, normalizeNbaName } from "@fa/ingest";
-import { type DynastyFit, type DynastySeason, ageInSeason, draftSlotValue, dynastyFeatures, projectSeasonAhead, roundPickValue } from "@fa/models";
+import { type DynastyFit, type DynastySeason, type StartFeatures, ageInSeason, draftSlotValue, dynastyFeatures, projectSeasonAhead, projectSeasonAheadStart, roundPickValue, startFeatures } from "@fa/models";
 
 export interface DynastyContext {
   fit: DynastyFit;
@@ -15,6 +15,11 @@ export interface DynastyContext {
   seasons: ReadonlyMap<number, DynastySeason>;
   /** The NBA drafts before this season (the last two Junes): rookies and stashed draftees without an NBA season. */
   draft?: readonly NbaDraftPick[];
+  /**
+   * The current season's start (study C, Oct 28 2026): each team's games played so far (capped at the largest
+   * checkpoint) and each player's games and points among them (`seasonStartLines`). Absent: the curve alone.
+   */
+  start?: { teamGames: ReadonlyMap<string, number>; players: ReadonlyMap<string, { g: number; points: number }> };
 }
 
 export interface DynastyPlayerInput {
@@ -24,6 +29,8 @@ export interface DynastyPlayerInput {
   dateOfBirth?: string;
   /** He has played this season (the lost-season flag needs it). */
   playsNow?: boolean;
+  /** His NBA team on ESPN's roster (the start's team games are his team's). */
+  team?: string;
 }
 
 export interface NbaDynastyValue {
@@ -37,6 +44,8 @@ export interface NbaDynastyValue {
   note: string;
   /** What the number cannot see (a lost season, an unknown age). */
   flags: string[];
+  /** The current season's start that moved the later seasons (study C): his games and rate so far, at which checkpoint. */
+  start?: StartFeatures & { checkpoint: number };
 }
 
 /** The dynasty inputs a job or `pnpm hawks:trade` loads (three past seasons, two drafts, last season's birthdates). */
@@ -70,12 +79,21 @@ export function dynastyPlayerInputs(players: ReadonlyArray<{ id: string; name: s
     const espn = athleteId ? src.espnRosters.find((r) => r.athleteId === athleteId) : undefined;
     const playsNow = !!athleteId && (src.history.get(athleteId) ?? []).some((g) => g.season === d.currentSeason && g.seasonType === 2 && (g.stats.min ?? 0) > 0);
     const dateOfBirth = espn?.dateOfBirth ?? (athleteId ? d.birthDates.get(athleteId) : undefined);
-    return { id: p.id, name: p.name, ...(athleteId ? { athleteId } : {}), ...(dateOfBirth ? { dateOfBirth } : {}), playsNow };
+    return { id: p.id, name: p.name, ...(athleteId ? { athleteId } : {}), ...(dateOfBirth ? { dateOfBirth } : {}), playsNow, ...(espn?.team ? { team: espn.team } : {}) };
   });
 }
 
 /** "2026-27" for 2027. */
 export const seasonLabel = (s: number) => `${s - 1}-${String(s % 100).padStart(2, "0")}`;
+
+/** A player's start features: his team's games so far (the median team's when his team is unknown), his games among them. */
+function startOf(ctx: DynastyContext, p: DynastyPlayerInput): StartFeatures | undefined {
+  if (!ctx.start || !p.athleteId) return undefined;
+  const counts = [...ctx.start.teamGames.values()].sort((a, b) => a - b);
+  const median = counts.length ? counts[Math.floor(counts.length / 2)]! : 0;
+  const n = (p.team ? ctx.start.teamGames.get(p.team) : undefined) ?? median;
+  return startFeatures(ctx.start.players as Map<string, { g: number; points: number }>, p.athleteId, n);
+}
 
 export function nbaDynastyValues(ctx: DynastyContext, players: readonly DynastyPlayerInput[]): NbaDynastyValue[] {
   const t = ctx.currentSeason - 1;
@@ -95,10 +113,16 @@ export function nbaDynastyValues(ctx: DynastyContext, players: readonly DynastyP
     }
     const f = dynastyFeatures(p.athleteId, ctx.seasons, t, ageT);
     if (f.p0 > 0 || f.p1 > 0 || f.p2 > 0) {
-      if (f.p0 === 0 && f.p1 > 0 && p.playsNow) flags.push(`missed all of ${seasonLabel(t)} and plays now: the curve cannot tell an injury from leaving the league, so his later seasons are likely understated`);
       if (f.p0 === 0 && f.p1 === 0) flags.push(`no game in ${seasonLabel(t - 1)} or ${seasonLabel(t)}: valued from ${seasonLabel(t - 2)}`);
-      const values = Array.from({ length: later }, (_, i) => r0(projectSeasonAhead(ctx.fit, f, i + 2)));
-      return { ...base, later: values, basis: "curve" as const, note: `${seasonLabel(t)} ${r0(f.p0)}, ${seasonLabel(t - 1)} ${r0(f.p1)}, ${seasonLabel(t - 2)} ${r0(f.p2)} pts (82-game scale)${ageNow !== undefined ? `, age ${ageNow}` : ""}`, flags };
+      // The current season's start (study C): the team's games so far, his games and rate among them.
+      const st = startOf(ctx, p);
+      const projected = Array.from({ length: later }, (_, i) => projectSeasonAheadStart(ctx.fit, f, st, i + 2));
+      const used = projected.find((x) => x.used);
+      if (f.p0 === 0 && f.p1 > 0 && p.playsNow && !used) flags.push(`missed all of ${seasonLabel(t)} and plays now: the curve cannot tell an injury from leaving the league, so his later seasons are likely understated`);
+      if (!used && st && st.g === 0 && ctx.fit.aging.start && st.n >= Math.min(...ctx.fit.aging.start.checkpoints.map((c) => c.n))) flags.push(`no game yet this season (${st.n} team games): his start is not counted until he plays`);
+      const values = projected.map((x) => r0(x.value));
+      const startNote = used && st ? `; this season ${st.g} of ${st.n} games at ${(st.rate / 82).toFixed(1)}/g (start rule ${ctx.fit.aging.start!.rule} at ${used.checkpoint} games)` : "";
+      return { ...base, later: values, basis: "curve" as const, note: `${seasonLabel(t)} ${r0(f.p0)}, ${seasonLabel(t - 1)} ${r0(f.p1)}, ${seasonLabel(t - 2)} ${r0(f.p2)} pts (82-game scale)${ageNow !== undefined ? `, age ${ageNow}` : ""}${startNote}`, flags, ...(used && st ? { start: { ...st, checkpoint: used.checkpoint! } } : {}) };
     }
     const picks = draftByName.get(normalizeNbaName(p.name)) ?? [];
     if (picks.length === 1) {

@@ -4,29 +4,102 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Start here — state at the end of Session 3n (Wed Oct 28, 2026, 2:25 PM PT)
-- **Live this stretch (Oct 27-28), each merged with CI green and Deploy jobs run, no migrations:** item 8 "your own
-  moves" (PR #44); Hawks dynasty value (PR #46: aging curve A2 + draft-slot curve S1, five-season trade grade); times in
-  Pacific (PR #47); the front office charter + the league map, trade ideas and deadline calendar (PR #48); the
-  contracts board (PR #50; compete 2029-30, the league rate, sell expiring vets by Jan 15, reminders 14/3 days out,
-  Kyle's "A"); Hawks free agents (PR #52, Trigger.dev 20261028.5). Handoff PRs #45, #47, #49, #51, #53. `pnpm check`
-  906 passed.
-- **Kyle's to-do (needs his computer):** before Thu Oct 29 3:45 PM PT (Week 8 T-90) a chat with his computer attached:
-  confirm the PC loop runs the latest code (**it is running**, lease held since Tue 11:16 PM PT, Session 3o; `git pull` + restart only if behind; the first confirmed save turns HypeSeason lineups to `auto`),
-  retire ATMFL's scans, put `FODS_COOKIE` on Trigger.dev (he pastes it), create the league-workspace Slack app and put `SLACK_USER_TOKEN` on Trigger.dev (Session 3p, SETUP §11; he pastes it). Without the cookie: no contracts board, ideas
-  "salaries unchecked", no free-agent cost figures. Fri Oct 30 8 AM PT: the later-week rank dry run.
-- **The next chat checks:** (1) tonight's first free-agent lists (sweep after the 10:40 PM PT salary read, up to an hour
-  late): the `hawks-league` snapshot's `freeAgentsNote` says "free agents: N valued (fantrax)" if the guessed
-  `getPlayerStats` call worked; else fix `parsePlayerPool` from the archived `fantrax-players` page. (2) After the first
-  FODS read, `parseRostersPage` against the archived Rosters page (the league rate and salary checks depend on it).
-  (3) Yahoo's trade pages still to capture before trades go on Approve.
-- **Hawks dates:** Nov 15 offseason signings tradeable; Jan 1 two-ways + final-year extensions (pushes Dec 18 and 29);
-  Jan 15 trade deadline (pushes Jan 1 and 12).
-- **Built after this block (Session 3p, Oct 28 afternoon):** Slack league talk (`docs/SLACK-INTEL.md`), **live** (PR #56, Deploy jobs 25, 5:13 PM PT); waits on `SLACK_USER_TOKEN` (SETUP §11) for its first read.
-- **Built after this block (Session 3q, Oct 28 evening):** other teams' picks from Fantrax on the map and the Trades page (`docs/NBA-DYNASTY.md` → "Other teams' picks"), **live** (PR #58, Deploy jobs 26, 6:54 PM PT).
-- **Build plan left (Kyle picks):** ~~other teams' picks~~ (built, 3q) (after
-  FODS; recommended next, before the Jan 15 deadline), the hot/cold-start dynasty study (late Nov), NFL custom scans,
-  NBA model round 5; later the 2027 offseason planner, the iPhone home-screen app, the golf league.
+## Start here — state at the end of Session 3r (Wed Oct 28 → Thu Oct 29 2026, 12:30 AM PT)
+Kyle asked for this written down (Oct 29, 12:30 AM PT): everything built in the Oct 27-28 stretch, what each piece
+still needs, and what is left to build. Nothing below is a plan to build now; the picks are his.
+
+### What is live (merged, CI green, Deploy jobs run; no migration in any of them)
+| Built | PR · deploy | What it does | Waits on |
+|---|---|---|---|
+| Your own moves on the site (BUILD-QUEUE 8) | #44 · 19 | HypeSeason: set your lineup, add/drop, propose a trade from the site; an illegal lineup is refused; your lineup holds for the week unless a starter is ruled out | the first confirmed Yahoo save (Thu Oct 29 T-90, 3:45 PM PT) flips lineups to `auto` |
+| Dynasty value (study A/B) | #46 · 20 | five-season trade verdict (× 0.9 a season): aging curve A2, draft-slot curve S1, contracts and the league fee as facts | — |
+| Pacific time everywhere | #47 | every time shown or said is PT | — |
+| Front office charter + League tab | #48 · 21 | nine agents; nightly map of 30 teams (timeline, needs, ages), trade ideas up to 2-for-2, deadlines from the CBA; 👍 drafts the WordPress post, 👎 hides | — |
+| Contracts board | #50 · 22 | each contract's call against the 2029-30 starter line, next decision and date, the league's going rate, next season's books; reminders 14 and 3 days before each deadline | `FODS_COOKIE` (board blank until the first FODS read) |
+| Hawks free agents | #52 · 23 | "Help now" and "Stash for 2029-30", 10 each, routes under the CBA; 👍 drafts the post; a 9 AM push when one would start | the namesake fix below; `FODS_COOKIE` for cost figures |
+| Slack league talk (3p) | #56 · 25 | hourly read of every channel and your DMs with the owners; per team who they shop, ask for, offer, their deals; the map's "Says"; ideas re-ranked; pushes; 👍 drafts the Slack reply you send | `SLACK_USER_TOKEN` (SETUP §11): until set, one non-blocking exception per hour and the tab says so |
+| Other teams' picks (3q) | #58 · 26 | every team's Fantrax picks on the map (counts, value rank, Stepien gaps, a pick as best asset) and selectable on the Trades page, Stepien checked on both sides; your Fantrax picks checked against FODS | — (live since tonight's sweep: the Hawks first in pick value, 15 1sts and 18 2nds) |
+| The hot or cold start (study C, 3r) | **#60, CI green, not merged** | a player's first games this season move his later seasons from 5 team games on (C2; the biggest gain for players who missed last season) | Kyle: "merge and deploy" |
+
+`pnpm check`: 931 tests pass (858 at the start of the stretch); `next build` passes.
+
+### Tonight's sweep (Oct 28, 11:39 PM PT), the first full one
+- The guessed Fantrax free-agent call **worked**: 300 of 743 pool players read, both lists filled, 1 would start (Jalen
+  Wilson, +3.56 a game: the 9 AM Thursday push). 52 ideas, 0 failed reads, all 30 teams' picks on the map, 24,650 pick
+  points for the Hawks (first). Salaries unchecked (no FODS), Slack not read (no token).
+- **Open bug:** the stash list's top "Jalen Johnson" (Fantrax `067x0`, a guard on no NBA team) is valued from the Hawks
+  star's ESPN history. Fix (about an hour, not started): the pool's name match drops an ESPN id already resolved to a
+  rostered player, and a pool player Fantrax shows on no NBA team while ESPN lists one; fixture from the archived page,
+  test, PR.
+
+### Kyle's to-do (needs his computer: Claude desktop app with Computer use, or + → Devices on claude.ai)
+Before **Thu Oct 29, 3:45 PM PT** (Week 8 T-90), one chat with four items; the secrets he pastes himself:
+1. Confirm the PC loop runs the latest code (**it is running**: lease held since Tue 11:16 PM PT, a pass every 15 s);
+   `git pull` + restart only if behind.
+2. Turn off ATMFL's scheduled scans on the PC.
+3. `FODS_COOKIE` on Trigger.dev (SETUP §10): unlocks the contracts board, the salary checks on ideas, free-agent costs.
+4. Create the Slack app in the league workspace (read scopes only) and put `SLACK_USER_TOKEN` on Trigger.dev (SETUP
+   §11); if the workspace needs an admin's approval, Memphis approves once. The first run backfills 90 days, no push.
+
+### Dates
+- **Fri Oct 30, 8 AM PT:** the later-week rank dry run on Friday's FantasyPros page, then the one-line fixture change.
+- **Sun Nov 15:** players signed or extended this offseason become tradeable (League tab).
+- **Thu Jan 1:** two-ways and final-year extensions (pushes Dec 18 and Dec 29). **Fri Jan 15:** trade deadline
+  (pushes Jan 1 and Jan 12 for every sell).
+
+### Checks for a next chat
+- After the first FODS read: the archived Rosters page against `parseRostersPage` (the league rate and salary checks).
+- After the first Slack read: the `slack-messages` snapshot's paging block and DM channel names; the owners not matched
+  to a team (the League tab lists them) → `leagues/hawks/slack.json`.
+- Yahoo's trade pages (YAHOO-CONNECTOR.md step 5) before HypeSeason trades go on Approve.
+- The Trigger.dev runs report (Actions) cannot be read from a cloud chat (GitHub's log store is outside its network
+  policy); the database shows every scheduled job ran.
+
+### Left to build (Kyle picks; ask first, multiple choice, as always)
+1. **NFL custom scans** (DASHBOARD step 6): a `scans` table (league, kind, times or interval, channels, on/off), one
+   Trigger.dev dispatcher that runs whatever is due (any number of scans within the free plan's schedule cap), results
+   on the to-do and as pushes; run cost checked against the $5 monthly credit first. Medium.
+2. **NBA model round 5**: the second night back from an injury (round 3 did the first night, where the low number held).
+   The same pre-registered pattern as study C, on the history already downloaded. Small to medium.
+3. **The free-agent namesake fix** (above): small, a bug, not a build.
+4. **Later, by Kyle's word:** the 2027 offseason planner; the iPhone home-screen app (an installable web app first, $0;
+   a native app needs Apple's $99 a year and his OK); the golf league.
+Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents, Slack, picks, the start study) is built.
+
+## Session 3r — Wed Oct 28, 2026 (10 PM PT on) — the hot or cold start study (Kyle's pick "A"); the sweep check
+- Kyle: "build A, hot or cold start study". Asked (multiple choice), all three the recommended option: **applies live from
+  whatever N the study shows wins** (checkpoints 5 / 10 / 20 / 41 / 60 team games); **later seasons only** (this season
+  stays the daily projection's rest of season); **per checkpoint, ship where it beats A2 on both metrics**.
+- **Pre-registered first** (`docs/NBA-DYNASTY.md` → C, commit `05f6241` before any run): samples, split, the candidates
+  C1 (this season's rate blended into last season's, K on a grid) and C2 (rate and availability as features), C\* by
+  train cross-validation, metrics (slice RMSE summary k = 2..5, later-seasons rank ρ), H4-H6, the rule. Kyle stopped the
+  first run command to look, then said "run the study".
+- **Run** (`pnpm backtest:nba:dynasty:start`, 24 seasons from `data/raw/nba/history/`, ~100 s; `docs/backtest/
+  nba-dynasty-start.json`): C\* = C2 on train; on test C2 beats A2 at every checkpoint on both metrics (summary 1918 →
+  1858 at N = 5, 1873 → 1693 at N = 60; ρ 0.69 → 0.73 at 5, 0.81 at 60). H4 and H5 hold, **H6 fails the good way**: five
+  games already carry 3.1% (we expected under 2%). The lost-season players gain most (k = 2 RMSE 820 → 671 at N = 5).
+  Caveat: the level runs 5-10% high at k = 2 (A2 3-5%). **C2 ships at N = 5, 10, 20, 41, 60** → fixture
+  `nba-dynasty-v1.1` (`aging.start`, refit on every pair through 2026).
+- **Built:** `@fa/models` `StartFeatures`, `startDesign`, `startCheckpoint`, `projectSeasonAheadStart`,
+  `seasonStartLines`, `startFeatures`, `DynastyFit.aging.start`; `@fa/backtest` `nba-dynasty-start.ts`;
+  `tools/backtest-nba-dynasty-start.ts`; `@fa/planner` `nbaDynastyValues` takes `ctx.start` (the team's games so far,
+  the player's games and points; his ESPN team from `dynastyPlayerInputs`), values k ≥ 2 with the shipped checkpoint, the
+  note says "this season g of n games at r/g (start rule C2 at N games)", `value.start`; a player with no game yet is
+  flagged, the lost-season flag only while the start is not used; the worker's `hawksDynasty` builds the start from this
+  season's box scores (capped at 60 games) when the fit ships one. Tests: models +2, planner +1, worker label updated.
+- **Tonight's sweep check (scheduled, 11:50 PM PT):** the guessed Fantrax free-agent call **worked**: 300 of 743 pool
+  players read and valued, both lists filled (1 would start: Jalen Wilson, +3.56 a game), 52 ideas, 0 failed reads, every
+  team's picks on the map (the Hawks first in pick value, 15 1sts and 18 2nds). **One bug found:** the stash list's top
+  entry "Jalen Johnson" (Fantrax `067x0`, a guard, no NBA team) was valued from the Hawks star's ESPN history (on
+  Washington's roster): the pool's name match must drop an ESPN id already resolved to a rostered player, and a pool
+  player Fantrax shows on no NBA team while ESPN lists one. **Not fixed yet** (Kyle to say); the 9 AM push would name Jalen
+  Wilson, who looks genuine. The `fantrax-players` archive: rows under `statsTable`, paging `paginatedResultSet`
+  (`totalNumPages` 8, `totalNumResults` 743), which `parsePlayerPool` reads.
+- **Next:** merge + Deploy jobs for this PR (the plan runs then value every player with his start from 5 team games on);
+  the free-agent namesake fix; the computer-attached chat (PC loop code, ATMFL scans off, `FODS_COOKIE`,
+  `SLACK_USER_TOKEN`) before Thu 3:45 PM PT; Fri 8 AM PT the later-week rank dry run.
+
+---
 
 ## Session 3q — Wed Oct 28, 2026 (5:30 PM PT on) — other teams' picks (Kyle's pick "A")
 - Kyle: "build A, other teams' picks". Found first: Fantrax's `getTeamRosterInfo` answer carries `draftPicksData` (every

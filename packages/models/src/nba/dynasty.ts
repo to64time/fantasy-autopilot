@@ -12,6 +12,26 @@ import { scoreStatLine } from "@fa/scoring";
 
 /** B0 persistence, B1 regression without age, A1 / A2 with age (A2 adds the per-game rate). */
 export type AgingRule = "B0" | "B1" | "A1" | "A2";
+/** Study C (docs/NBA-DYNASTY.md): the current season's first games. C1 blends this season's rate into last season's; C2 adds it as features. */
+export type StartRule = "C1" | "C2";
+
+/** A player's start to the current season after his team's first `n` regular-season games. */
+export interface StartFeatures {
+  /** Team games played so far (the checkpoint is chosen by it). */
+  n: number;
+  /** His games among them (minutes > 0). */
+  g: number;
+  /** 82 × points per game played so far; 0 when `g` = 0. */
+  rate: number;
+  /** `g / n`. */
+  avail: number;
+}
+
+export interface StartCheckpoint {
+  /** Team games the fit was made at (5, 10, 20, 41, 60). */
+  n: number;
+  horizons: AgingHorizon[];
+}
 export type DraftRule = "R0" | "S1";
 
 /** A player's last three completed seasons (points scaled to 82 games; 0 = did not play) and his age in the last. */
@@ -57,6 +77,11 @@ export interface DynastyFit {
     horizons: AgingHorizon[];
     /** A player with no game in the origin season who plays this season (docs/NBA-DYNASTY.md → A-2). */
     lostSeason?: "asIs" | "skip" | "skipAged";
+    /**
+     * Study C (Oct 28 2026): the current season's start moves the later seasons (k ≥ 2) once a team has played the
+     * smallest shipped checkpoint's games; only the shipped checkpoints are here. Absent: the start changes nothing.
+     */
+    start?: { rule: StartRule; K?: number; checkpoints: StartCheckpoint[] };
   };
   draft: { rule: DraftRule; years: DraftYear[] };
   /** Season length used to scale a season's points (82). */
@@ -83,6 +108,73 @@ export function projectSeasonAhead(fit: DynastyFit, f: DynastyFeatures, k: numbe
   if (!h) return Math.max(0, f.p0);
   const row = agingDesign(aging.rule, f, { center: aging.ageCenter, min: aging.ageMin, max: aging.ageMax });
   return Math.max(0, row.reduce((s, v, i) => s + v * (h.coef[i] ?? 0), 0));
+}
+
+/** The design row of a start rule: C1 is A2's row with the blended rate; C2 is A2's row plus `R_N` and `A_N` × (1, x, x²). */
+export function startDesign(rule: StartRule, f: DynastyFeatures, s: StartFeatures, age: { center: number; min: number; max: number } = DYNASTY_AGE, K = 20): number[] {
+  if (rule === "C1") return agingDesign("A2", { ...f, rate: (s.g * s.rate + K * f.rate) / (s.g + K) }, age);
+  const x = Math.min(age.max, Math.max(age.min, f.age)) - age.center;
+  return [...agingDesign("A2", f, age), ...[s.rate, s.avail].flatMap((t) => [t, t * x, t * x * x])];
+}
+
+/** The largest shipped checkpoint at or under `n` team games; none below the smallest. */
+export function startCheckpoint(fit: DynastyFit, n: number): StartCheckpoint | undefined {
+  const cps = fit.aging.start?.checkpoints ?? [];
+  return [...cps].filter((c) => c.n <= n).sort((a, b) => b.n - a.n)[0];
+}
+
+/**
+ * `projectSeasonAhead` with the current season's start when the fit ships a checkpoint for it (k ≥ 2 only; a player with
+ * no game yet keeps the curve's value). `used` says whether the start moved the number.
+ */
+export function projectSeasonAheadStart(fit: DynastyFit, f: DynastyFeatures, s: StartFeatures | undefined, k: number): { value: number; used: boolean; checkpoint?: number } {
+  const base = { value: projectSeasonAhead(fit, f, k), used: false };
+  const st = fit.aging.start;
+  if (!st || !s || s.g < 1 || k < 2) return base;
+  const cp = startCheckpoint(fit, s.n);
+  const h = cp?.horizons.find((x) => x.k === k);
+  if (!cp || !h) return base;
+  const row = startDesign(st.rule, f, s, { center: fit.aging.ageCenter, min: fit.aging.ageMin, max: fit.aging.ageMax }, st.K ?? 20);
+  return { value: Math.max(0, row.reduce((acc, v, i) => acc + v * (h.coef[i] ?? 0), 0)), used: true, checkpoint: cp.n };
+}
+
+/**
+ * The season's start after each team's first `n` regular-season games: per team the first `n` game ids by date, then per
+ * player his games (minutes > 0) and Fantrax points among them, for whichever team he played those games for. The study
+ * and the live values share it. `teamGames` is each team's games played so far (all of them when the season has fewer
+ * than `n`).
+ */
+export function seasonStartLines(games: readonly NbaPlayerGame[], ruleset: Ruleset, n: number): { players: Map<string, { g: number; points: number }>; teamGames: Map<string, number> } {
+  const byTeam = new Map<string, Map<string, string>>(); // team -> gameId -> date
+  for (const g of games) {
+    if (g.seasonType !== 2 || !g.team) continue;
+    const m = byTeam.get(g.team) ?? new Map<string, string>();
+    if (!m.has(g.gameId)) m.set(g.gameId, g.gameDate);
+    byTeam.set(g.team, m);
+  }
+  const first = new Map<string, Set<string>>();
+  const teamGames = new Map<string, number>();
+  for (const [team, m] of byTeam) {
+    const ids = [...m].sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] < b[0] ? -1 : 1)).map((x) => x[0]);
+    first.set(team, new Set(ids.slice(0, n)));
+    teamGames.set(team, Math.min(n, ids.length));
+  }
+  const players = new Map<string, { g: number; points: number }>();
+  for (const g of games) {
+    if (g.seasonType !== 2 || !g.team || !first.get(g.team)?.has(g.gameId) || !((g.stats.min ?? 0) > 0)) continue;
+    const r = players.get(g.athleteId) ?? { g: 0, points: 0 };
+    r.g++;
+    r.points += scoreStatLine(ruleset, g.position, g.stats).total;
+    players.set(g.athleteId, r);
+  }
+  return { players, teamGames };
+}
+
+/** A player's start features from the lines (`g` = 0 when he has not played). */
+export function startFeatures(lines: ReturnType<typeof seasonStartLines>["players"], athleteId: string, n: number): StartFeatures {
+  const l = lines.get(athleteId);
+  const g = l?.g ?? 0;
+  return { n, g, rate: g > 0 ? (82 * l!.points) / g : 0, avail: n > 0 ? g / n : 0 };
 }
 
 /** Expected points of an NBA overall pick `n` (1-60) in its career year `y`; past the fitted years, the last one. */

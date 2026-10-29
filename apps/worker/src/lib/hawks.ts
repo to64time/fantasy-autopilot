@@ -31,7 +31,7 @@ import {
   saveSnapshot,
 } from "@fa/ingest";
 import type { DynastyFit, DynastySeason, NbaFit } from "@fa/models";
-import { appearanceRate, buildDynastySeason, projectNba } from "@fa/models";
+import { appearanceRate, buildDynastySeason, projectNba, seasonStartLines } from "@fa/models";
 import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type DynastySources, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, dynastyPickTable, dynastyPlayerInputs, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { type Db, snapshots } from "@fa/db";
 import { type Ruleset, requireRuleset } from "@fa/rules";
@@ -409,7 +409,10 @@ export function hawksDynasty(players: ReadonlyArray<{ id: string; name: string; 
   if (!fit) return undefined;
   const d = sources.dynasty;
   if (!d) return { model: fit.version, currentSeason: 0, window: fit.window, values: [], picks: [], note: sources.dynastyError ?? "dynasty inputs were not loaded for this run" };
-  const values = nbaDynastyValues({ fit, currentSeason: d.currentSeason, seasons: d.seasons, draft: d.draft }, dynastyPlayerInputs(players, { dynasty: d, espnRosters: sources.espnRosters, history: sources.history }, aliases));
+  // The current season's start (study C, Oct 28 2026): each team's games so far, capped at the largest shipped checkpoint.
+  const maxCheckpoint = Math.max(0, ...(fit.aging.start?.checkpoints.map((c) => c.n) ?? []));
+  const start = fit.aging.start && sources.ruleset ? seasonStartLines([...flatten(sources.history)].filter((g) => g.season === d.currentSeason), sources.ruleset, maxCheckpoint) : undefined;
+  const values = nbaDynastyValues({ fit, currentSeason: d.currentSeason, seasons: d.seasons, draft: d.draft, ...(start ? { start } : {}) }, dynastyPlayerInputs(players, { dynasty: d, espnRosters: sources.espnRosters, history: sources.history }, aliases));
   return { model: fit.version, currentSeason: d.currentSeason, window: fit.window, values, picks: dynastyPickTable(fit, d.currentSeason) };
 }
 

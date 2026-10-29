@@ -187,9 +187,14 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   **Dynasty value (Kyle, Oct 27 2026; `docs/NBA-DYNASTY.md`):** `packages/models/src/nba/dynasty.ts` (season lines
   `buildDynastySeason` on an 82-game scale, `dynastyFeatures`, the aging curve `projectSeasonAhead` (**A2**: the last
   three seasons + the per-game rate, × (1, age, age²), one fit per season ahead), the draft-slot curve
-  `draftSlotValue` / `roundPickValue` (**S1**), `ageInSeason` (June 30, the NBA-Stats convention); fit
-  `fixtures/models/nba-dynasty-v1.json`), `pnpm backtest:nba:dynasty` (the pre-registered study on 2003-2026 from
-  `data/raw/nba/history/`, NBA-Stats ages for the fit only, `docs/backtest/nba-dynasty.json`; `--write-fit`);
+  `draftSlotValue` / `roundPickValue` (**S1**), `ageInSeason` (June 30, the NBA-Stats convention); **the current
+  season's start (study C, Oct 28 2026, `nba-dynasty-v1.1`): `seasonStartLines` / `startFeatures` / `startDesign` /
+  `projectSeasonAheadStart` (**C2**: this season's rate and availability as features, one fit per horizon k ≥ 2 and
+  checkpoint 5 / 10 / 20 / 41 / 60 team games; the largest checkpoint ≤ the team's games; a player with no game yet keeps
+  A2, flagged)**; fit `fixtures/models/nba-dynasty-v1.json`), `pnpm backtest:nba:dynasty` (the pre-registered study on
+  2003-2026 from `data/raw/nba/history/`, NBA-Stats ages for the fit only, `docs/backtest/nba-dynasty.json`;
+  `--write-fit`), `pnpm backtest:nba:dynasty:start` (study C, `docs/backtest/nba-dynasty-start.json`; `--write-fit`
+  adds `aging.start`);
   `packages/planner/src/nba/dynasty.ts` (`nbaDynastyValues`: later seasons by curve / draft slot / undrafted / none,
   flags for a lost season or an unknown age; `dynastyPlayerInputs`; `pickWindowValues` / `dynastyPickTable`) and
   `nba/trade.ts` `gradeNbaDynastyTrade` (Kyle's window: five seasons × 0.9, each lineup-weighted, ±0.5 points a game).
