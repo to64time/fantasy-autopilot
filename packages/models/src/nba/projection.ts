@@ -47,6 +47,12 @@ export interface NbaFitParams {
   rosPlay?: { games: number[]; shrinkGames: number; weights: number[] };
   /** Round 3 D: tonight's P(plays) for an untagged player `run` (1, 2) games into a return from an `absence`+ game gap = max(A1, rates[run]). */
   returnedPlay?: { absence: number; rates: number[] };
+  /**
+   * Round 5: the rest-of-season P(plays) of a player `g` ≥ 1 team games after an `absence`+ game gap (`lastAbsence`).
+   * "after": the `rosPlay` rule on the flags after the gap only; "lift": max(the `rosPlay` rule, rates[b]) with b the
+   * first bucket whose upper bound (`buckets`, in team games since the gap) holds `g`.
+   */
+  rosReturned?: { absence: number; rule: "after" | "lift"; buckets?: number[]; rates?: number[] };
   /** Round 4: minutes × (1 + beta × vacated / present) for rotation minutes vacated by absent teammates, capped at `cap`. */
   vacated?: { beta: number; cap: number };
   /** Round 3 A: the matchup draw's spread rule (multiplier on each player's own sd, or a flat ratio) and the shared team shock. */
@@ -309,8 +315,27 @@ export function tonightPlayRate(played: readonly boolean[], params: NbaFitParams
   return Math.max(a1, r.rates[run] ?? 0);
 }
 
-/** Round 3 B: the rest-of-season P(plays) for an untagged player (falls back to the daily appearance rate without the block). */
-export function rosPlayRate(played: readonly boolean[], params: NbaFitParams): number {
+/**
+ * Round 5: the latest run of `absence`+ missed team games in the flags (newest last): `since` = the team games after it
+ * (0 = still out; the first of them was played, the run being maximal) and the flags before it. Undefined without one.
+ */
+export function lastAbsence(flags: readonly boolean[], absence: number): { since: number; before: boolean[] } | undefined {
+  let i = flags.length - 1;
+  while (i >= 0) {
+    if (flags[i]) {
+      i -= 1;
+      continue;
+    }
+    let j = i;
+    while (j >= 0 && !flags[j]) j -= 1;
+    if (i - j >= absence) return { since: flags.length - 1 - i, before: flags.slice(0, j + 1) };
+    i = j;
+  }
+  return undefined;
+}
+
+/** Round 3 B's blend alone (the live rest-of-season rule before round 5's return rule). */
+export function rosBlendRate(played: readonly boolean[], params: NbaFitParams): number {
   const r = params.rosPlay;
   if (!r) return appearanceRate(played, params);
   let total = 0;
@@ -318,6 +343,21 @@ export function rosPlayRate(played: readonly boolean[], params: NbaFitParams): n
     total += (r.weights[i] ?? 0) * appearanceRate(played, { ...params, appearance: { games, shrinkGames: r.shrinkGames } });
   });
   return total;
+}
+
+/**
+ * The rest-of-season P(plays) for an untagged player: round 3 B's blend (the daily appearance rate without it), and with
+ * round 5's `rosReturned` a player back from a long absence is no longer charged the games he missed.
+ */
+export function rosPlayRate(played: readonly boolean[], params: NbaFitParams): number {
+  const base = rosBlendRate(played, params);
+  const r = params.rosReturned;
+  if (!r) return base;
+  const a = lastAbsence(played, r.absence);
+  if (!a || a.since < 1) return base;
+  if (r.rule === "after") return rosBlendRate(played.slice(-a.since), params);
+  const b = (r.buckets ?? []).findIndex((upper) => a.since <= upper);
+  return b < 0 ? base : Math.max(base, r.rates?.[b] ?? 0);
 }
 
 /**

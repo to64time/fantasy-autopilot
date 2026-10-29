@@ -10,10 +10,13 @@ import {
   appearanceRate,
   emptyState,
   emptyTeamAllowed,
+  lastAbsence,
   pointsOf,
   projectFromState,
   projectNba,
   returnRun,
+  rosBlendRate,
+  rosPlayRate,
   tonightPlayRate,
   stepState,
   stepTeamAllowed,
@@ -200,5 +203,35 @@ describe("vacated minutes (round 4)", () => {
     expect(projectNba({ ruleset, position: "G", history, fit, context: { vacatedMinutes: 200, presentMinutes: 100 } })!.minutes).toBe(42);
     expect(projectNba({ ruleset, position: "G", history, fit, context: { vacatedMinutes: 30 } })!.minutes).toBeCloseTo(30, 6);
     expect(projectNba({ ruleset, position: "G", history, fit: { ...fit, params: base }, context: { vacatedMinutes: 30, presentMinutes: 150 } })!.minutes).toBeCloseTo(30, 6);
+  });
+});
+
+describe("NBA rest-of-season P(plays) after a return (round 5)", () => {
+  const params: NbaFitParams = { ...base, appearance: { games: 3, shrinkGames: 1 }, rosPlay: { games: [3, 20], shrinkGames: 1, weights: [0.5, 0.5] } };
+  const T = true;
+  const F = false;
+  it("lastAbsence: the latest run of `absence`+ misses, the team games since it and the flags before it", () => {
+    expect(lastAbsence([T, T, F, F, F, F, F, T, T], 5)).toEqual({ since: 2, before: [T, T] });
+    expect(lastAbsence([T, F, F, F, F, F], 5)).toEqual({ since: 0, before: [T] });
+    // A later short run of misses is not an absence: the long one before it counts.
+    expect(lastAbsence([F, F, F, F, F, T, F, F, T], 5)).toEqual({ since: 4, before: [] });
+    expect(lastAbsence([T, F, F, T], 5)).toBeUndefined();
+    expect(lastAbsence([], 5)).toBeUndefined();
+  });
+  it("rosPlayRate: round 3 B's blend without the block or while he is still out; \"after\" drops the absence; \"lift\" raises to the bucket's rate", () => {
+    const flags = [T, T, T, T, T, F, F, F, F, F, T];
+    const live = rosPlayRate(flags, params);
+    // Half A1 over [F, F, T] and half the 11-game share, 1 pseudo-game each toward 0.64.
+    expect(live).toBeCloseTo(0.5 * ((1 + 0.64) / 4) + 0.5 * ((6 + 0.64) / 12), 10);
+    expect(rosBlendRate(flags, params)).toBe(live);
+    const after = { ...params, rosReturned: { absence: 5, rule: "after" as const } };
+    expect(rosPlayRate(flags, after)).toBeCloseTo((1 + 0.64) / 2, 10);
+    expect(rosPlayRate(flags.slice(0, -1), after)).toBe(rosBlendRate(flags.slice(0, -1), params));
+    const lift = { ...params, rosReturned: { absence: 5, rule: "lift" as const, buckets: [1, 2, 5], rates: [0.9, 0.5, 0.1] } };
+    expect(rosPlayRate(flags, lift)).toBe(0.9);
+    const five = [...flags, T, T, T, T];
+    expect(rosPlayRate(five, lift)).toBe(rosBlendRate(five, params)); // since 5: 0.1 is below the blend
+    const seven = [...flags, T, T, T, T, T, T];
+    expect(rosPlayRate(seven, lift)).toBe(rosBlendRate(seven, params)); // no bucket holds 7
   });
 });

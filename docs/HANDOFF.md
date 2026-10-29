@@ -9,8 +9,9 @@ Written at the end of Session 3r (Oct 29, 12:30 AM PT) and brought up to date in
 stretch, what each piece still needs, and what is left to build. The picks are Kyle's.
 
 **Since 3r (Session 3s, below):** PR #60 (the start study) merged and live, Deploy jobs 27 (10:59 AM PT). The
-free-agent namesake fix is PR #61 (CI running at 11:45 AM PT). The repo's
-`.claude/settings.json` lets every session run Supabase SQL without a prompt (Kyle, Oct 29).
+free-agent namesake fix is PR #61. The repo's
+`.claude/settings.json` lets every session run Supabase SQL without a prompt (Kyle, Oct 29). PR #61 is live
+(Deploy jobs 28, 11:55 AM PT). NBA model round 5 ran: no change (Session 3s's entry).
 
 ### What is live (merged, CI green, Deploy jobs run; no migration in any of them)
 | Built | PR · deploy | What it does | Waits on |
@@ -61,14 +62,14 @@ Before **Thu Oct 29, 3:45 PM PT** (Week 8 T-90), one chat with four items; the s
 1. **NFL custom scans** (DASHBOARD step 6): a `scans` table (league, kind, times or interval, channels, on/off), one
    Trigger.dev dispatcher that runs whatever is due (any number of scans within the free plan's schedule cap), results
    on the to-do and as pushes; run cost checked against the $5 monthly credit first. Medium.
-2. **NBA model round 5**: the second night back from an injury (round 3 did the first night, where the low number held).
-   The same pre-registered pattern as study C, on the history already downloaded. Small to medium.
+2. ~~NBA model round 5~~: run in Session 3s (the rest of the season after a return; no change). Its follow-up, a rule for
+   the starters back from an injury alone (they run 0.08 low on both sample sets), needs its own pre-registration.
 3. ~~The free-agent namesake fix~~: built in Session 3s.
 4. **Later, by Kyle's word:** the 2027 offseason planner; the iPhone home-screen app (an installable web app first, $0;
    a native app needs Apple's $99 a year and his OK); the golf league.
 Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents, Slack, picks, the start study) is built.
 
-## Session 3s — Thu Oct 29, 2026 (10:55 AM PT on) — PR #60 live; the free-agent namesake fix (Kyle's pick)
+## Session 3s — Thu Oct 29, 2026 (10:55 AM PT on) — PR #60 live; the free-agent namesake fix (live); NBA model round 5
 - Kyle: "lets keep building". Asked (multiple choice): **namesake fix first** and **merge and deploy PR #60**, both the
   recommended option. PR #60 merged (`ca56226`), **Deploy jobs run 27 succeeded** (10:59 AM PT; no migration).
 - **What the data showed** (Supabase, the Oct 28 11:39 PM PT sweep): the namesake was first on both lists, "would
@@ -89,8 +90,20 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
 - Tests: fantrax +1, planner +2, worker +1 and the push test (a pre-guard list stays quiet).
 - **Also:** `.claude/settings.json` (new, committed): `permissions.allow` `mcp__Supabase__execute_sql` (Kyle: "start
   allowing sql every time"). It reaches new sessions once this branch is on main.
-- **Next:** merge PR #61 + Deploy jobs; tonight's sweep (11:39 PM PT) builds the first guarded list (`namesakes`
-  should name "Jalen Johnson"); the computer-attached chat (PC loop code, ATMFL scans off, `FODS_COOKIE`,
+- **PR #61 live** (Kyle: "merge and deploy" once CI was green): merged `394305a`, **Deploy jobs run 28 succeeded**
+  (11:55 AM PT), before the 3 PM PT run.
+- **NBA model round 5** (Kyle's pick; `docs/NBA-MODEL.md` → Round 5). "The second night back" turned out to be done:
+  round 3 D (Oct 22) shipped it as v1.3; the queue item was a leftover. Kyle picked the open half (multiple choice,
+  the recommended option): **the rest of the season after a return**. Pre-registered first (commit `2e95c18`), then
+  `pnpm backtest:nba:ros-return` (`docs/backtest/nba-ros-return.json`, 9 s). C\* = R2 (fitted lift) on train; on the
+  2026 test season it **fails**: returned-sample MSE 0.0738 → 0.0776 (+5.1%, the bar was −10%), the all-sample MSE
+  up too; only the rotation players improve (0.0726 → 0.0703). N22 true only in two places: the first game since the
+  absence (0.16 low) and the starters back from an injury (0.08 low on both sample sets). **No change**:
+  `nba-daily-v1.3` stays; `rosPlayRate` accepts a `rosReturned` block nothing sets (`lastAbsence`, `rosBlendRate`).
+  Built: `@fa/backtest` `nba-ros-return.ts`, `tools/backtest-nba-ros-return.ts`; tests models +2, backtest +2.
+  Box scores 2023-2026 downloaded to `data/raw/nba/` (gitignored) in this container.
+- **Next:** merge PR #62 (round 5: docs, the study, no model change; no deploy needed); tonight's sweep (11:39 PM PT)
+  builds the first guarded free-agent list (`namesakes` should name "Jalen Johnson"); the computer-attached chat (PC loop code, ATMFL scans off, `FODS_COOKIE`,
   `SLACK_USER_TOKEN`) before 3:45 PM PT; Fri 8 AM PT the later-week rank dry run; then Kyle's pick: NFL custom scans or
   NBA model round 5.
 

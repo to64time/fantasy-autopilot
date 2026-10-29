@@ -184,7 +184,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   shipped), `pnpm backtest:nba:layers` round 3 (the matchup band and P(win) calibration; the rest-of-season P(plays)
   rule; the first night back, where A1's low number held and no floor shipped), `pnpm backtest:nba:returned` round 3 D
   (the returned rule, shipped as v1.3), `pnpm backtest:nba:vacated` round 4 (vacated minutes, rejected: the 3-game
-  mean already carries them); `docs/backtest/nba-v1.json`, `nba-v1.1.json` and `nba-layers.json` hold the numbers.
+  mean already carries them), `pnpm backtest:nba:ros-return` round 5 (the rest of the season after a return, Oct 29:
+  the fitted lift failed its gate; the starters back from an injury run 0.08 low, a follow-up; `lastAbsence` and the
+  unset `rosReturned` block in `rosPlayRate`); `docs/backtest/nba-v1.json`, `nba-v1.1.json`, `nba-layers.json` and
+  `nba-ros-return.json` hold the numbers.
   **Dynasty value (Kyle, Oct 27 2026; `docs/NBA-DYNASTY.md`):** `packages/models/src/nba/dynasty.ts` (season lines
   `buildDynastySeason` on an 82-game scale, `dynastyFeatures`, the aging curve `projectSeasonAhead` (**A2**: the last
   three seasons + the per-game rate, × (1, age, age²), one fit per season ahead), the draft-slot curve
