@@ -11,9 +11,9 @@ stretch, what each piece still needs, and what is left to build. The picks are K
 **Since 3r (Session 3s, below):** PR #60 (the start study) merged and live, Deploy jobs 27 (10:59 AM PT). The
 free-agent namesake fix is PR #61. The repo's
 `.claude/settings.json` lets every session run Supabase SQL without a prompt (Kyle, Oct 29). PR #61 is live
-(Deploy jobs 28, 11:55 AM PT). NBA model round 5 ran: no change (PR #62, merged). **NFL custom scans are built**: PR #63
-(Session 3s's entry): to go live, Set up database (migration 0008) on the branch, merge,
-Deploy jobs.
+(Deploy jobs 28, 11:55 AM PT). NBA model round 5 ran: no change (PR #62, merged). **NFL custom scans are live** (PR #63; Set up database run 12,
+Deploy jobs run 29, 1:14 PM PT): Kyle adds his scans on HypeSeason's Settings → Scans. Supabase SQL runs without
+asking from now on (`.claude/settings.json`, CLAUDE.md; PR #64).
 
 ### What is live (merged, CI green, Deploy jobs run; no migration in any of them)
 | Built | PR · deploy | What it does | Waits on |
@@ -61,8 +61,7 @@ Before **Thu Oct 29, 3:45 PM PT** (Week 8 T-90), one chat with four items; the s
   policy); the database shows every scheduled job ran.
 
 ### Left to build (Kyle picks; ask first, multiple choice, as always)
-1. ~~NFL custom scans~~: built in Session 3s (DASHBOARD step 6); live once its PR is merged with Set up database and
-   Deploy jobs.
+1. ~~NFL custom scans~~: built and live in Session 3s (DASHBOARD step 6).
 2. ~~NBA model round 5~~: run in Session 3s (the rest of the season after a return; no change). Its follow-up, a rule for
    the starters back from an injury alone (they run 0.08 low on both sample sets), needs its own pre-registration.
 3. ~~The free-agent namesake fix~~: built in Session 3s.
@@ -123,8 +122,14 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   - Cost (Trigger.dev's rates, Oct 2026): the dispatcher about $0.20 a month; a scan run about $0.004 at a minute a
     plan. The account's current usage is not visible from a cloud chat.
   - Tests: db +4, planner +9, worker +4, web +4.
-- **Next:** PR #63 (the scans; `pnpm check` 960 passed, `next build` passes): Set up database on the branch first (the site reads the new tables), then merge (Vercel
-  deploys the site), then Deploy jobs (the schedule). Then Kyle adds his scans on the Settings page. Tonight's sweep
+- **Scans live** (Kyle: "go live when green"): PR #63 CI green; **Set up database run 12** on the branch (12:44 PM PT;
+  checked in Supabase: `scans` and `scan_hits` exist, RLS on, no policies), merged `bc227f9`, **Deploy jobs run 29
+  succeeded** (1:14 PM PT): `scans-dispatch` and `scans-run` are on Trigger.dev. No scan exists yet: Kyle adds them on
+  HypeSeason's Settings → Scans.
+- **Kyle: "do this automatically and not ask me ... every single time"** (the Execute SQL prompt): the allow rule was
+  already on main (#61); this chat started before the repo was attached, so it never loaded it. PR #64 writes the
+  standing instruction into CLAUDE.md (never ask before a query).
+- **Next:** Tonight's sweep
   (11:39 PM PT) builds the first guarded free-agent list (`namesakes` should name "Jalen Johnson"); the
   computer-attached chat (PC loop code, ATMFL scans off, `FODS_COOKIE`, `SLACK_USER_TOKEN`) before 3:45 PM PT; Fri
   8 AM PT the later-week rank dry run.

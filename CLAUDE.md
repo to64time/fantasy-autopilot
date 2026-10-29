@@ -52,6 +52,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - Start every Fantasy Autopilot session from **this repo** (`to64time/fantasy-autopilot`): the desktop app or web session
   opened on this repo, or `claude remote-control` run in this repo's folder. Never start one from another repo: a session
   that opens in another checkout has the wrong working directory and branch, and nothing in this plan applies there.
+- **Supabase SQL runs without asking, every time** (Kyle, Oct 29 2026: "do this automatically and not ask me ... every
+  single time"). The repo's `.claude/settings.json` allows `mcp__Supabase__execute_sql`, read when a session starts on
+  this repo; never ask Kyle before a query. A session that started elsewhere and attached the repo later does not load
+  it: then say in one line that a new chat opened on this repo skips the prompt. Writes to the production database
+  still go the repo's way (schema through a migration and Set up database, moves through the `@fa/db` ledger).
   Kyle's other projects are unrelated to this one and are never read, mentioned or built on here.
 - Anything that needs Kyle's signed-in browser, secrets or platform consoles (Yahoo reads/writes, SETUP.md §1-4, §8
   and §9, `apps/pc-executor`) needs a session on Kyle's machine, not a cloud container.
