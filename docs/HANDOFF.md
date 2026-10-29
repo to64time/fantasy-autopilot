@@ -4,18 +4,15 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Start here — state in Session 3s (Thu Oct 29 2026, from 10:55 AM PT)
-Written at the end of Session 3r (Oct 29, 12:30 AM PT) and brought up to date in 3s: what was built in the Oct 27-29
-stretch, what each piece still needs, and what is left to build. The picks are Kyle's.
+## Start here — state at the end of Session 3s (Thu Oct 29 2026, 1:30 PM PT)
+What was built in the Oct 27-29 stretch, what each piece still needs, and what is left to build. The picks are Kyle's.
 
-**Since 3r (Session 3s, below):** PR #60 (the start study) merged and live, Deploy jobs 27 (10:59 AM PT). The
-free-agent namesake fix is PR #61. The repo's
-`.claude/settings.json` lets every session run Supabase SQL without a prompt (Kyle, Oct 29). PR #61 is live
-(Deploy jobs 28, 11:55 AM PT). NBA model round 5 ran: no change (PR #62, merged). **NFL custom scans are live** (PR #63; Set up database run 12,
-Deploy jobs run 29, 1:14 PM PT): Kyle adds his scans on HypeSeason's Settings → Scans. Supabase SQL runs without
-asking from now on (`.claude/settings.json`, CLAUDE.md; PR #64).
+**Session 3s (10:55 AM-1:30 PM PT, below):** PR #60 (the start study) live; the free-agent namesake fix live (#61);
+NBA model round 5 run and recorded, no model change (#62); **NFL custom scans live** (#63, migration 0008); Supabase
+SQL runs without asking in every new chat (#64, `.claude/settings.json` + CLAUDE.md). No scan exists yet: Kyle adds
+them on HypeSeason's Settings → Scans.
 
-### What is live (merged, CI green, Deploy jobs run; no migration in any of them)
+### What is live (merged, CI green, Deploy jobs run; one migration in the stretch: 0008, the scans)
 | Built | PR · deploy | What it does | Waits on |
 |---|---|---|---|
 | Your own moves on the site (BUILD-QUEUE 8) | #44 · 19 | HypeSeason: set your lineup, add/drop, propose a trade from the site; an illegal lineup is refused; your lineup holds for the week unless a starter is ruled out | the first confirmed Yahoo save (Thu Oct 29 T-90, 3:45 PM PT) flips lineups to `auto` |
@@ -27,8 +24,11 @@ asking from now on (`.claude/settings.json`, CLAUDE.md; PR #64).
 | Slack league talk (3p) | #56 · 25 | hourly read of every channel and your DMs with the owners; per team who they shop, ask for, offer, their deals; the map's "Says"; ideas re-ranked; pushes; 👍 drafts the Slack reply you send | `SLACK_USER_TOKEN` (SETUP §11): until set, one non-blocking exception per hour and the tab says so |
 | Other teams' picks (3q) | #58 · 26 | every team's Fantrax picks on the map (counts, value rank, Stepien gaps, a pick as best asset) and selectable on the Trades page, Stepien checked on both sides; your Fantrax picks checked against FODS | — (live since tonight's sweep: the Hawks first in pick value, 15 1sts and 18 2nds) |
 | The hot or cold start (study C, 3r) | #60 · 27 | a player's first games this season move his later seasons from 5 team games on (C2; the biggest gain for players who missed last season) | — (tonight's sweep is the first with it) |
+| Free-agent namesake guard (3s) | #61 · 28 | a free agent's name never takes a rostered player's ESPN record, nor a no-team player one on a team; a list built before the guard never pushes; the Fantrax pool parser verified on the real page | — (tonight's sweep: `namesakes` should name "Jalen Johnson") |
+| NFL custom scans (3s) | #63 · 29 (Set up database 12) | starter in trouble, waiver gem, trade watch, matchup check; set on Settings → Scans (days, Pacific times or every N hours, threshold); push + a to-do line with Clear; each run re-plans from the latest roster read, no Yahoo visit | Kyle adding his scans |
 
-`pnpm check`: 931 tests pass (858 at the start of the stretch); `next build` passes.
+NBA model round 5 (#62, the rest of the season after a return): pre-registered, failed its gate, nothing shipped.
+`pnpm check`: 960 tests pass (858 at the start of the stretch); `next build` passes.
 
 ### Tonight's sweep (Oct 28, 11:39 PM PT), the first full one
 - The guessed Fantrax free-agent call **worked**: 300 of 743 pool players read, both lists filled; the 1 "would start" was
