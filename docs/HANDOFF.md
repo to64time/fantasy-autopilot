@@ -8,8 +8,8 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 What was built in the Oct 27-29 stretch, what each piece still needs, and what is left to build. The picks are Kyle's.
 
 **Session 3t (below):** PR #65 (this block's 3s update) merged at 1:39 PM PT. **NBA model round 6 passed its gate**:
-`nba-daily-v1.4` (the starters back from an injury, rest-of-season P(plays) only), PR #66; Kyle chose "merge and
-deploy": merged when CI is green, then Deploy jobs, so the worker reads v1.4 from the next run on.
+`nba-daily-v1.4` (the starters back from an injury, rest-of-season P(plays) only) is **live**: PR #66 merged
+(`33fc1a9`, 2:19 PM PT), Deploy jobs run 30 succeeded (2:21 PM PT; no migration).
 
 **Session 3s (10:55 AM-1:30 PM PT, below):** PR #60 (the start study) live; the free-agent namesake fix live (#61);
 NBA model round 5 run and recorded, no model change (#62); **NFL custom scans live** (#63, migration 0008); Supabase
@@ -29,10 +29,12 @@ them on HypeSeason's Settings → Scans.
 | Other teams' picks (3q) | #58 · 26 | every team's Fantrax picks on the map (counts, value rank, Stepien gaps, a pick as best asset) and selectable on the Trades page, Stepien checked on both sides; your Fantrax picks checked against FODS | — (live since tonight's sweep: the Hawks first in pick value, 15 1sts and 18 2nds) |
 | The hot or cold start (study C, 3r) | #60 · 27 | a player's first games this season move his later seasons from 5 team games on (C2; the biggest gain for players who missed last season) | — (tonight's sweep is the first with it) |
 | Free-agent namesake guard (3s) | #61 · 28 | a free agent's name never takes a rostered player's ESPN record, nor a no-team player one on a team; a list built before the guard never pushes; the Fantrax pool parser verified on the real page | — (tonight's sweep: `namesakes` should name "Jalen Johnson") |
+| NBA model v1.4 (round 6, 3t) | #66 · 30 | a starter back from an injury (3+ games before a 5+ game gap, played at 0.8+) counts at about 0.69 of the remaining games, not 0.48, in every rest-of-season value; tonight's P(plays) unchanged | — (tonight's sweep is the first with it) |
 | NFL custom scans (3s) | #63 · 29 (Set up database 12) | starter in trouble, waiver gem, trade watch, matchup check; set on Settings → Scans (days, Pacific times or every N hours, threshold); push + a to-do line with Clear; each run re-plans from the latest roster read, no Yahoo visit | Kyle adding his scans |
 
-NBA model round 5 (#62, the rest of the season after a return): pre-registered, failed its gate, nothing shipped.
-`pnpm check`: 960 tests pass (858 at the start of the stretch); `next build` passes.
+NBA model round 5 (#62, the rest of the season after a return): pre-registered, failed its gate, nothing shipped;
+its follow-up, round 6 (#66), passed and is live as v1.4.
+`pnpm check`: 968 tests pass (858 at the start of the stretch); `next build` passes.
 
 ### Tonight's sweep (Oct 28, 11:39 PM PT), the first full one
 - The guessed Fantrax free-agent call **worked**: 300 of 743 pool players read, both lists filled; the 1 "would start" was
@@ -92,8 +94,9 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   `nba-ros-rotation.ts` (`scoreRotation`, `fitBlendWeight`, `fitRotationOffsets`, `pairedGain`; samples carry
   `athlete`), `tools/backtest-nba-ros-rotation.ts`. Tests models +4, backtest +4: **968 pass**, typecheck clean.
   Box scores 2023-2026 in this container's `data/raw/nba/` (gitignored).
-- **PR #66.** Kyle (multiple choice, the recommended option): **merge and deploy**: merged once CI is green, then
-  Deploy jobs. Tonight's 11:39 PM PT sweep is the first to value a starter back from an injury with v1.4.
+- **PR #66 live.** Kyle (multiple choice, the recommended option): **merge and deploy**. Merged at 2:19 PM PT
+  (`33fc1a9`) once CI was green; **Deploy jobs run 30 succeeded** (2:21 PM PT). Tonight's 11:39 PM PT sweep is the
+  first to value a starter back from an injury with v1.4.
 
 ## Session 3s — Thu Oct 29, 2026 (10:55 AM PT on) — PR #60 live; the free-agent namesake fix (live); NBA model round 5; NFL custom scans
 - Kyle: "lets keep building". Asked (multiple choice): **namesake fix first** and **merge and deploy PR #60**, both the
