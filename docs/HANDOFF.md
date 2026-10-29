@@ -24,9 +24,45 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   Jan 15 trade deadline (pushes Jan 1 and 12).
 - **Built after this block (Session 3p, Oct 28 afternoon):** Slack league talk (`docs/SLACK-INTEL.md`), **live** (PR #56, Deploy jobs 25, 5:13 PM PT); waits on `SLACK_USER_TOKEN` (SETUP §11) for its first read.
 - **Built after this block (Session 3q, Oct 28 evening):** other teams' picks from Fantrax on the map and the Trades page (`docs/NBA-DYNASTY.md` → "Other teams' picks"), **live** (PR #58, Deploy jobs 26, 6:54 PM PT).
+- **Built after this block (Session 3r, Oct 28 night):** the hot or cold start study (`docs/NBA-DYNASTY.md` → C): C2 ships from 5 team games on (`nba-dynasty-v1.1`); in a PR, not yet deployed. Tonight's sweep: the free-agent read worked; a namesake bug in the pool's name match is open (3r).
 - **Build plan left (Kyle picks):** ~~other teams' picks~~ (built, 3q) (after
   FODS; recommended next, before the Jan 15 deadline), the hot/cold-start dynasty study (late Nov), NFL custom scans,
   NBA model round 5; later the 2027 offseason planner, the iPhone home-screen app, the golf league.
+
+## Session 3r — Wed Oct 28, 2026 (10 PM PT on) — the hot or cold start study (Kyle's pick "A"); the sweep check
+- Kyle: "build A, hot or cold start study". Asked (multiple choice), all three the recommended option: **applies live from
+  whatever N the study shows wins** (checkpoints 5 / 10 / 20 / 41 / 60 team games); **later seasons only** (this season
+  stays the daily projection's rest of season); **per checkpoint, ship where it beats A2 on both metrics**.
+- **Pre-registered first** (`docs/NBA-DYNASTY.md` → C, commit `05f6241` before any run): samples, split, the candidates
+  C1 (this season's rate blended into last season's, K on a grid) and C2 (rate and availability as features), C\* by
+  train cross-validation, metrics (slice RMSE summary k = 2..5, later-seasons rank ρ), H4-H6, the rule. Kyle stopped the
+  first run command to look, then said "run the study".
+- **Run** (`pnpm backtest:nba:dynasty:start`, 24 seasons from `data/raw/nba/history/`, ~100 s; `docs/backtest/
+  nba-dynasty-start.json`): C\* = C2 on train; on test C2 beats A2 at every checkpoint on both metrics (summary 1918 →
+  1858 at N = 5, 1873 → 1693 at N = 60; ρ 0.69 → 0.73 at 5, 0.81 at 60). H4 and H5 hold, **H6 fails the good way**: five
+  games already carry 3.1% (we expected under 2%). The lost-season players gain most (k = 2 RMSE 820 → 671 at N = 5).
+  Caveat: the level runs 5-10% high at k = 2 (A2 3-5%). **C2 ships at N = 5, 10, 20, 41, 60** → fixture
+  `nba-dynasty-v1.1` (`aging.start`, refit on every pair through 2026).
+- **Built:** `@fa/models` `StartFeatures`, `startDesign`, `startCheckpoint`, `projectSeasonAheadStart`,
+  `seasonStartLines`, `startFeatures`, `DynastyFit.aging.start`; `@fa/backtest` `nba-dynasty-start.ts`;
+  `tools/backtest-nba-dynasty-start.ts`; `@fa/planner` `nbaDynastyValues` takes `ctx.start` (the team's games so far,
+  the player's games and points; his ESPN team from `dynastyPlayerInputs`), values k ≥ 2 with the shipped checkpoint, the
+  note says "this season g of n games at r/g (start rule C2 at N games)", `value.start`; a player with no game yet is
+  flagged, the lost-season flag only while the start is not used; the worker's `hawksDynasty` builds the start from this
+  season's box scores (capped at 60 games) when the fit ships one. Tests: models +2, planner +1, worker label updated.
+- **Tonight's sweep check (scheduled, 11:50 PM PT):** the guessed Fantrax free-agent call **worked**: 300 of 743 pool
+  players read and valued, both lists filled (1 would start: Jalen Wilson, +3.56 a game), 52 ideas, 0 failed reads, every
+  team's picks on the map (the Hawks first in pick value, 15 1sts and 18 2nds). **One bug found:** the stash list's top
+  entry "Jalen Johnson" (Fantrax `067x0`, a guard, no NBA team) was valued from the Hawks star's ESPN history (on
+  Washington's roster): the pool's name match must drop an ESPN id already resolved to a rostered player, and a pool
+  player Fantrax shows on no NBA team while ESPN lists one. **Not fixed yet** (Kyle to say); the 9 AM push would name Jalen
+  Wilson, who looks genuine. The `fantrax-players` archive: rows under `statsTable`, paging `paginatedResultSet`
+  (`totalNumPages` 8, `totalNumResults` 743), which `parsePlayerPool` reads.
+- **Next:** merge + Deploy jobs for this PR (the plan runs then value every player with his start from 5 team games on);
+  the free-agent namesake fix; the computer-attached chat (PC loop code, ATMFL scans off, `FODS_COOKIE`,
+  `SLACK_USER_TOKEN`) before Thu 3:45 PM PT; Fri 8 AM PT the later-week rank dry run.
+
+---
 
 ## Session 3q — Wed Oct 28, 2026 (5:30 PM PT on) — other teams' picks (Kyle's pick "A")
 - Kyle: "build A, other teams' picks". Found first: Fantrax's `getTeamRosterInfo` answer carries `draftPicksData` (every

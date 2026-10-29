@@ -185,10 +185,11 @@ team game across the window — `Δ / Σ_s 0.9^{s−c} G_s` with `G_s` the games
   alone and the CBA salary check. `pnpm hawks:trade` prints the same dynasty grade (picks are the site's).
 
 **Known limits (each named where it shows):**
-- The later seasons see completed seasons only: early in a season, a player's hot or cold start is in this
-  season's rest-of-season value but not in his later seasons. Study C below (Oct 28 2026) measures what the first N
-  games should change.
-- A lost season (no game last season, playing now) is flagged, not revalued (A-2's rule).
+- The later seasons' start rule (study C) applies from 5 team games on; before that, and for a player with no game yet
+  this season (flagged), the later seasons see completed seasons only. The current season's own value is the daily
+  projection's.
+- A lost season (no game last season, playing now) is flagged, not revalued (A-2's rule), until his team has played 5
+  games and he has played one: the start rule then values him from this season's games (its biggest gain in study C).
 - Name matches are never guessed: a player whose Fantrax name differs from ESPN's has no history until an alias is
   added to `leagues/hawks/name-aliases.json` once it is confirmed to be him ("Cameron Thomas" → "Cam Thomas", Kyle,
   Oct 28 2026).
@@ -250,6 +251,41 @@ report holds the train-only test numbers.
 **Not in this study (named):** a player's games for a team other than the one on the roster today (he is valued from
 his own games wherever played); the preseason (N = 0 is A2); whether the current season's games should also change
 this season's value (the daily projection's job, docs/NBA-MODEL.md).
+
+### C. Results (Oct 28 2026, 11:30 PM PT; `pnpm backtest:nba:dynasty:start`, `docs/backtest/nba-dynasty-start.json`)
+**Data.** 12,394 samples (origins 2005-2025); train 5,923 (origins 2005-2015), test 5,329 (origins 2018-2025; for k=2
+through 2024). Test players with a game at N = 5 / 10 / 20 / 41 / 60: 2888/3047/3193/3386/3479.
+
+**C\* on train** (leave-one-origin-out, summed over k and the five checkpoints): C1:10 8116, C1:20 8173, C1:41 8261, C1:82 8356, C2 8071 → **C\* = C2** (this
+season's rate and availability as features; the blend was second at every K and best at K = 10).
+
+**Test**, slice RMSE k = 2…5 (summary), later-seasons rank ρ, the mean predicted vs realized level at k = 2, the
+lost-season players' k = 2 RMSE:
+
+| N | players | A2 (live) | C1 blend (K=10) | C2 |
+|---|---|---|---|---|
+| 5 | 2888 | 523/562/576/579 (1918) · ρ 0.688 · level 921 vs 894 · lost k2 820 | 517/550/567/569 (1887) · ρ 0.712 · level 997 vs 894 · lost k2 760 | **507/545/561/559 (1858) · ρ 0.730 · level 971 vs 894 · lost k2 671** |
+| 10 | 3047 | 518/558/572/575 (1902) · ρ 0.689 · level 906 vs 876 · lost k2 773 | 506/537/554/558 (1845) · ρ 0.728 · level 980 vs 876 · lost k2 676 | **496/531/548/549 (1818) · ρ 0.741 · level 953 vs 876 · lost k2 575** |
+| 20 | 3193 | 517/556/567/572 (1893) · ρ 0.687 · level 898 vs 863 · lost k2 774 | 495/525/542/548 (1806) · ρ 0.749 · level 971 vs 863 · lost k2 611 | **485/521/537/540 (1783) · ρ 0.758 · level 948 vs 863 · lost k2 546** |
+| 41 | 3386 | 513/552/561/565 (1877) · ρ 0.693 · level 884 vs 843 · lost k2 637 | 482/509/527/534 (1756) · ρ 0.778 · level 959 vs 843 · lost k2 432 | **471/504/522/526 (1730) · ρ 0.789 · level 933 vs 843 · lost k2 418** |
+| 60 | 3479 | 513/551/559/564 (1873) · ρ 0.692 · level 879 vs 834 · lost k2 619 | 475/500/519/527 (1729) · ρ 0.792 · level 955 vs 834 · lost k2 389 | **459/491/511/518 (1693) · ρ 0.807 · level 925 vs 834 · lost k2 380** |
+
+**Hypotheses.** H4 holds (C2 beats A2 at 20, 41 and 60). H5 holds: the gain grows with N (summary gaps
+5: 60, 10: 85, 20: 110, 41: 147, 60: 181). **H6 fails**: at N = 5 the gain is already 3.1% of A2's summary (60
+points), above the 2% expected; five games carry more than we thought.
+
+**Decision (Kyle's rule, per checkpoint): C2 ships at N = 5, 10, 20, 41 and 60**: it beats A2 on both metrics at every
+one. The fixture is **`nba-dynasty-v1.1`** (`aging.start`: C2, the five checkpoints refit on every pair through 2026); the
+report holds the train-only test numbers. Caveats, named: the level runs high (C2's mean prediction 5-10% above the
+realized mean at k = 2, A2's 3-5%): the ranking and the errors improve, the level a little less; the lost-season
+players (A-2) are the biggest winners (their k = 2 RMSE 820 → 671 at N = 5, 619 → 380 at N = 60), which is what the
+flag said the curve could not see.
+
+**Live.** `projectSeasonAheadStart`: for k ≥ 2, a player with a game this season is valued with the largest shipped
+checkpoint at or under his team's games played (capped at 60; `seasonStartLines` from this season's box scores at each
+Hawks plan run, trade-partner read and nightly sweep, `hawksDynasty`); below 5 team games, or with no game yet (flagged),
+A2 as before. The value's note says "this season g of n games at r/g (start rule C2 at N games)"; the Trades page shows
+it in the basis column. This season's own number stays the daily projection's rest of season.
 
 ## Other teams' picks (Kyle, Oct 28 2026: "build A, other teams' picks")
 Asked first (multiple choice), all three the recommended option (`leagues/hawks/front-office.json` → `picks`):

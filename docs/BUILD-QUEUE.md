@@ -17,6 +17,9 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
+**Status (Oct 28 night, Session 3r):** **the hot or cold start study** run (Kyle's pick "A"; pre-registered as study C in
+`docs/NBA-DYNASTY.md`): C2 beats A2 at every checkpoint, ships from 5 team games on (`nba-dynasty-v1.1`). Left on the
+list: NFL custom scans, NBA model round 5; later the offseason planner, the iPhone app, the golf league.
 **Status (Oct 28 evening, Session 3q):** **other teams' picks** built (Kyle's pick "A": Fantrax's roster answer in the
 nightly sweep, cross-checked with FODS for his own; round-average value with a timeline note; the map and the Trades page,
 ideas unchanged; `docs/NBA-DYNASTY.md` → "Other teams' picks"). Left on the list: the hot/cold-start dynasty study (late

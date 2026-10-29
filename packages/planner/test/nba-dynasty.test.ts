@@ -53,6 +53,30 @@ describe("NBA dynasty values", () => {
     expect(unmatched).toMatchObject({ basis: "none" });
   });
 
+  it("the current season's start moves the later seasons from the smallest shipped checkpoint on, for a player with a game (study C)", () => {
+    expect(fit.aging.start?.rule).toBe("C2");
+    const smallest = Math.min(...fit.aging.start!.checkpoints.map((c) => c.n));
+    const start = (n: number, g: number, rate: number) => ({ teamGames: new Map([["ATL", n], ["BOS", n]]), players: new Map([["vet", { g, points: (rate * g) / 82 }]]) });
+    const vet = { id: "1", name: "Vet", athleteId: "vet", dateOfBirth: "1993-01-15", team: "ATL" };
+    const [plain] = nbaDynastyValues(ctx, [vet]);
+    const [hot] = nbaDynastyValues({ ...ctx, start: start(smallest, smallest, 2800) }, [vet]);
+    const [cold] = nbaDynastyValues({ ...ctx, start: start(smallest, smallest, 1200) }, [vet]);
+    expect(hot!.start).toMatchObject({ n: smallest, g: smallest, checkpoint: smallest });
+    expect(hot!.later[0]!).toBeGreaterThan(plain!.later[0]!);
+    expect(cold!.later[0]!).toBeLessThan(plain!.later[0]!);
+    expect(hot!.note).toMatch(new RegExp(`this season ${smallest} of ${smallest} games at 34.1/g \\(start rule C2 at ${smallest} games\\)`));
+    // Before the smallest checkpoint, and for a player with no game yet: the curve alone, the latter flagged.
+    const [early] = nbaDynastyValues({ ...ctx, start: start(smallest - 1, smallest - 1, 2800) }, [vet]);
+    expect(early!.later).toEqual(plain!.later);
+    expect(early!.start).toBeUndefined();
+    const [idle] = nbaDynastyValues({ ...ctx, start: start(smallest, 0, 0) }, [vet]);
+    expect(idle!.later).toEqual(plain!.later);
+    expect(idle!.flags.join(" ")).toMatch(/no game yet this season/);
+    // A player whose team is unknown takes the median team's games.
+    const [noTeam] = nbaDynastyValues({ ...ctx, start: start(smallest, smallest, 2800) }, [{ ...vet, team: undefined }]);
+    expect(noTeam!.start?.n).toBe(smallest);
+  });
+
   it("a pick counts from its rookie season, at its round's mean", () => {
     expect(pickWindowValues(fit, { year: 2027, round: 1 }, 2027)[0]).toBe(0);
     const v = pickWindowValues(fit, { year: 2027, round: 1 }, 2027);
