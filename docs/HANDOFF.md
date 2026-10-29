@@ -22,7 +22,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   (3) Yahoo's trade pages still to capture before trades go on Approve.
 - **Hawks dates:** Nov 15 offseason signings tradeable; Jan 1 two-ways + final-year extensions (pushes Dec 18 and 29);
   Jan 15 trade deadline (pushes Jan 1 and 12).
-- **Built after this block (Session 3p, Oct 28 afternoon):** Slack league talk (`docs/SLACK-INTEL.md`), live once merged + Deploy jobs + the token.
+- **Built after this block (Session 3p, Oct 28 afternoon):** Slack league talk (`docs/SLACK-INTEL.md`), **live** (PR #56, Deploy jobs 25, 5:13 PM PT); waits on `SLACK_USER_TOKEN` (SETUP §11) for its first read.
 - **Build plan left (Kyle picks):** other teams' picks (after
   FODS; recommended next, before the Jan 15 deadline), the hot/cold-start dynasty study (late Nov), NFL custom scans,
   NBA model round 5; later the 2027 offseason planner, the iPhone home-screen app, the golf league.
@@ -60,9 +60,13 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - Docs: `docs/SLACK-INTEL.md`, SETUP §11, the charter (Slack read as data), CLAUDE.md, BUILD-QUEUE.
   - CI's `check` job now has 20 minutes (`.github/workflows/ci.yml`): the suite ran 9-10 minutes on recent PRs and PR #56's
     first run was cancelled at the old 10-minute limit mid-tests.
-- **To go live:** merge (no migration), **Deploy jobs** (new schedule `hawks-slack`), then a computer-attached chat
-  creates the Slack app in the league workspace and pastes `SLACK_USER_TOKEN` on Trigger.dev (SETUP §11; Kyle pastes
-  the value). The first run backfills 90 days without a push; League talk appears on the League tab after it.
+- **Live (Oct 28, 5:13 PM PT):** Kyle: "merged both, run deploy jobs". PRs #55 and #56 merged (CI green, the `check`
+  job 10.5 minutes under the new 20-minute limit), main `2252e0e`, then **Deploy jobs run 25 succeeded** (run 24 was
+  started on the old main by mistake and cancelled). No migration. The `hawks-slack` schedule now exists and runs
+  hourly; until `SLACK_USER_TOKEN` is on Trigger.dev each run raises the one non-blocking `slack-login-required`
+  exception (one push the first time) and the League tab says Slack is not read yet. **Still needed:** a
+  computer-attached chat creates the Slack app in the league workspace and Kyle pastes `SLACK_USER_TOKEN` (SETUP §11).
+  The first real run backfills 90 days without a push; League talk appears after it.
 - **Unverified until the first real read:** the search answer's paging block name, whether DMs carry a channel name,
   whether the workspace lets Kyle install the app himself (else Memphis approves), the owners' display names beyond
   the six seen (the page lists every unmatched poster for `slack.json`).
