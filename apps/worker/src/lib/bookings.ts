@@ -24,6 +24,13 @@ export const SUNDAY_PLAN_TIME = "08:30";
 export const T_MINUS_MINUTES = 90;
 export const WINDOW_MS = 24 * 3_600_000;
 
+/** The NFL week now: that of the next regular-season game not kicked off; undefined after the last one. */
+export function upcomingWeek(games: readonly Game[], now: Date): number | undefined {
+  let next: Game | undefined;
+  for (const g of games) if (g.gameType === "REG" && g.kickoff > now && (!next || g.kickoff < next.kickoff)) next = g;
+  return next?.week;
+}
+
 export function dailyBookings(args: { games: readonly Game[]; now: Date; league: { id: string; waivers?: { alert?: WaiverAlertSpec } }; tz: string; myNflTeams?: ReadonlySet<string> }): Booking[] {
   const { games, now, league, tz, myNflTeams } = args;
   const involvesMe = (g: Game) => !myNflTeams || myNflTeams.has(g.home) || myNflTeams.has(g.away);

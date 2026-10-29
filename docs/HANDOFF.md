@@ -11,7 +11,9 @@ stretch, what each piece still needs, and what is left to build. The picks are K
 **Since 3r (Session 3s, below):** PR #60 (the start study) merged and live, Deploy jobs 27 (10:59 AM PT). The
 free-agent namesake fix is PR #61. The repo's
 `.claude/settings.json` lets every session run Supabase SQL without a prompt (Kyle, Oct 29). PR #61 is live
-(Deploy jobs 28, 11:55 AM PT). NBA model round 5 ran: no change (Session 3s's entry).
+(Deploy jobs 28, 11:55 AM PT). NBA model round 5 ran: no change (PR #62, merged). **NFL custom scans are built**: PR #63
+(Session 3s's entry): to go live, Set up database (migration 0008) on the branch, merge,
+Deploy jobs.
 
 ### What is live (merged, CI green, Deploy jobs run; no migration in any of them)
 | Built | PR · deploy | What it does | Waits on |
@@ -59,9 +61,8 @@ Before **Thu Oct 29, 3:45 PM PT** (Week 8 T-90), one chat with four items; the s
   policy); the database shows every scheduled job ran.
 
 ### Left to build (Kyle picks; ask first, multiple choice, as always)
-1. **NFL custom scans** (DASHBOARD step 6): a `scans` table (league, kind, times or interval, channels, on/off), one
-   Trigger.dev dispatcher that runs whatever is due (any number of scans within the free plan's schedule cap), results
-   on the to-do and as pushes; run cost checked against the $5 monthly credit first. Medium.
+1. ~~NFL custom scans~~: built in Session 3s (DASHBOARD step 6); live once its PR is merged with Set up database and
+   Deploy jobs.
 2. ~~NBA model round 5~~: run in Session 3s (the rest of the season after a return; no change). Its follow-up, a rule for
    the starters back from an injury alone (they run 0.08 low on both sample sets), needs its own pre-registration.
 3. ~~The free-agent namesake fix~~: built in Session 3s.
@@ -69,7 +70,7 @@ Before **Thu Oct 29, 3:45 PM PT** (Week 8 T-90), one chat with four items; the s
    a native app needs Apple's $99 a year and his OK); the golf league.
 Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents, Slack, picks, the start study) is built.
 
-## Session 3s — Thu Oct 29, 2026 (10:55 AM PT on) — PR #60 live; the free-agent namesake fix (live); NBA model round 5
+## Session 3s — Thu Oct 29, 2026 (10:55 AM PT on) — PR #60 live; the free-agent namesake fix (live); NBA model round 5; NFL custom scans
 - Kyle: "lets keep building". Asked (multiple choice): **namesake fix first** and **merge and deploy PR #60**, both the
   recommended option. PR #60 merged (`ca56226`), **Deploy jobs run 27 succeeded** (10:59 AM PT; no migration).
 - **What the data showed** (Supabase, the Oct 28 11:39 PM PT sweep): the namesake was first on both lists, "would
@@ -102,10 +103,31 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   `nba-daily-v1.3` stays; `rosPlayRate` accepts a `rosReturned` block nothing sets (`lastAbsence`, `rosBlendRate`).
   Built: `@fa/backtest` `nba-ros-return.ts`, `tools/backtest-nba-ros-return.ts`; tests models +2, backtest +2.
   Box scores 2023-2026 downloaded to `data/raw/nba/` (gitignored) in this container.
-- **Next:** merge PR #62 (round 5: docs, the study, no model change; no deploy needed); tonight's sweep (11:39 PM PT)
-  builds the first guarded free-agent list (`namesakes` should name "Jalen Johnson"); the computer-attached chat (PC loop code, ATMFL scans off, `FODS_COOKIE`,
-  `SLACK_USER_TOKEN`) before 3:45 PM PT; Fri 8 AM PT the later-week rank dry run; then Kyle's pick: NFL custom scans or
-  NBA model round 5.
+- **PR #62 merged** (Kyle: "merge when green"; `48a8c89`; no deploy needed).
+- **NFL custom scans** (Kyle's pick, multiple choice; docs/DASHBOARD.md step 6, SETUP §12). Kyle chose: **all four
+  kinds** (starter in trouble, waiver gem, trade watch, matchup check), **set on the site**, **push + to-do**, **latest
+  data, no Yahoo visit**. Built:
+  - `@fa/db` `scans.ts`: `scans` (league, kind, schedule (days + times, or every N hours between two times, Pacific),
+    threshold, on/off, last run and note) and `scan_hits` (one row per finding, unique per scan and key: pushed once,
+    on the to-do until cleared; deleted with its scan), **migration 0008** with RLS; `checkScanSchedule` /
+    `checkScanParams`, `recordFindings`, `openScanHits`, `clearScanHit`.
+  - `@fa/planner` `scans.ts` (subpath `scans`): `scanSlots` / `dueSlot` / `nextSlot` (Pacific, DST-safe), the four
+    checks in `evaluateScan`, `scanPush`; the plan now carries `rosterValues` and `rosWeeksEquivalent` (the waiver gem
+    compares a free agent with my weakest unprotected player at the position, per week).
+  - Worker: `lib/scans.ts` (`dueScansByLeague`, `runLeagueScans`: one plan per league and run, stale inputs skip the
+    plan-based checks with the reason, the trade watch still reads Tuesday's ideas, an ntfy push per scan for what is
+    new, a failed push keeps the to-do line), `trigger/scans.ts` (`scans-dispatch` every 15 min on micro, 8 of 10
+    schedules; `scans-run` one per league and slot, global idempotency key), `bookings.ts` `upcomingWeek`.
+  - Site: Settings → Scans (list with next and last run, add, on/off, delete; `lib/scan-form.ts`), the to-do's
+    "Scan" lines with Clear (`clearFinding`); both read nothing until migration 0008 is applied (a note instead).
+  - Cost (Trigger.dev's rates, Oct 2026): the dispatcher about $0.20 a month; a scan run about $0.004 at a minute a
+    plan. The account's current usage is not visible from a cloud chat.
+  - Tests: db +4, planner +9, worker +4, web +4.
+- **Next:** PR #63 (the scans; `pnpm check` 960 passed, `next build` passes): Set up database on the branch first (the site reads the new tables), then merge (Vercel
+  deploys the site), then Deploy jobs (the schedule). Then Kyle adds his scans on the Settings page. Tonight's sweep
+  (11:39 PM PT) builds the first guarded free-agent list (`namesakes` should name "Jalen Johnson"); the
+  computer-attached chat (PC loop code, ATMFL scans off, `FODS_COOKIE`, `SLACK_USER_TOKEN`) before 3:45 PM PT; Fri
+  8 AM PT the later-week rank dry run.
 
 ---
 

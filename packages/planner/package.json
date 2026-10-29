@@ -11,7 +11,8 @@
     "./trade-notes": "./src/trade-notes.ts",
     "./nba-contracts": "./src/nba/contracts.ts",
     "./nba-free-agents": "./src/nba/free-agents.ts",
-    "./nba-league-talk": "./src/nba/league-talk.ts"
+    "./nba-league-talk": "./src/nba/league-talk.ts",
+    "./scans": "./src/scans.ts"
   },
   "dependencies": {
     "@fa/connector-manual": "workspace:*",

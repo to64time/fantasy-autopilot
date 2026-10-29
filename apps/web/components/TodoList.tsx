@@ -1,3 +1,4 @@
+import { clearFinding } from "@/app/actions";
 import { DecisionButtons } from "@/components/DecisionButtons";
 import type { TodoItem } from "@/lib/todo";
 import { when } from "@/lib/format";
@@ -6,6 +7,7 @@ const TAGS: Record<TodoItem["kind"], { text: string; tone: string }> = {
   exception: { text: "Blocked", tone: "bad" },
   approve: { text: "Approve", tone: "warn" },
   "by-hand": { text: "By hand", tone: "warn" },
+  scan: { text: "Scan", tone: "warn" },
   waiting: { text: "Waiting to run", tone: "" },
   failed: { text: "Failed", tone: "bad" },
 };
@@ -23,6 +25,13 @@ function Item({ item, now, back }: { item: TodoItem; now: Date; back: string }) 
         <span className={`tag ${tag.tone}`}>{tag.text}</span>
         <small className="muted">{when(item.at, now)}</small>
         {item.actionId && item.status ? <DecisionButtons actionId={item.actionId} status={item.status} back={back} /> : null}
+        {item.scanHitId ? (
+          <form action={clearFinding}>
+            <input type="hidden" name="id" value={item.scanHitId} />
+            <input type="hidden" name="back" value={back} />
+            <button type="submit" className="btn">Clear</button>
+          </form>
+        ) : null}
         <a className="btn" href={item.href}>{item.kind === "exception" ? "Resolve" : item.actionId ? "History" : "Open"}</a>
       </div>
     </li>

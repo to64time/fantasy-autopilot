@@ -76,13 +76,24 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
    - a lineup editor, checked by `@fa/rules` before it is queued;
    - an add/drop picker from the free-agent list;
    - a trade builder, graded as he builds it.
-6. **Custom scans:**
-   - a `scans` table: league, kind, times or interval, channels, on/off;
-   - one Trigger.dev dispatcher schedule that runs whatever is due, so any number of scans fits the free plan's
-     schedule cap;
-   - results on the league's to-do page and as ntfy pushes.
-
-   Run cost is checked against the free plan's $5 monthly credit before it ships.
+6. **Custom scans (built Oct 29 2026, NFL; Kyle's choices, multiple choice):**
+   - **four kinds** (all of them): *starter in trouble* (a starter in the lineup saved on Yahoo is Out, Doubtful, on
+     bye or not expected to play, before his game; with what the plan would start instead), *waiver gem* (the best
+     free agent at a position beats my weakest unprotected player there by a margin, in points a week over the rest
+     of the season; kicker and defense this week), *trade watch* (every offer waiting on Yahoo, and Tuesday's trade
+     ideas worth a gain a week, three a run), *matchup check* (the win chance under a line, once a week, and/or a
+     preview each run);
+   - **set on the site**: the league's Settings → Scans (kind, days, clock times or every N hours between two times,
+     Pacific, the kind's threshold; on/off, delete); `scans` table (migration 0008);
+   - **push + to-do**: one ntfy push per scan run with what is new (no Slack), and a line on the to-do with Clear
+     until Kyle clears it (`scan_hits`, one row per finding: a key found before is never pushed again);
+   - **latest data, no Yahoo visit**: each run plans from the latest roster read and the free feeds, one plan per
+     league and run, nothing written to the ledger; stale inputs skip the plan-based checks and say why;
+   - `scans-dispatch` every 15 minutes on the smallest machine (8 of the free plan's 10 schedules) starts `scans-run`
+     only when a scan is due. Cost (Trigger.dev's rates, Oct 2026: micro $0.0000169/s, small-2x $0.0000675/s, about
+     $0.000025 a run): the dispatcher about $0.20 a month; a scan run about $0.004 if a plan takes a minute, so a
+     few scan times a day are well under $1 a month; hourly scans all day would be about $2. The account's current
+     usage was not visible from a cloud chat (check Trigger.dev → Usage).
 7. **Cloud browser on Yahoo (built Oct 17, off until Kyle switches it on; SETUP §9):** a Trigger.dev job driving a
    Browserless browser with Kyle's signed-in session, exported once from his PC and stored sealed.
    - Why Browserless: Trigger.dev's terms forbid browsing third-party sites from its servers without a proxy
@@ -105,6 +116,6 @@ Base: rebuild `apps/web` (Next.js on Vercel Hobby) with the new design. The exis
   1-10 so far), with filters for **team, position, shape and "they gain +1/week or more"** (Kyle, Oct 27). A thumbs-up
   is a by-hand "propose this on Yahoo" (Done / Skip) until Yahoo's trade pages are captured and trades join the
   ladder; then the same button queues it for Approve. Accept / Reject on pending offers work the same way.
-- Which channels scan results go to: ntfy push, Slack, email digest, site only?
+- ~~Which channels scan results go to~~ — **ntfy push + the to-do** (Kyle, Oct 29).
 - Which ATMFL War Room panels to keep: the projection breakdown per player, the schedule strip, the league table with
   power ratings, the scorecard.

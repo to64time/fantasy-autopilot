@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
-import { type LeagueSettings, PICKUP_POSITIONS, type TradeNote, WEEKDAYS, activePauses, leagues, settingsInForce } from "@fa/db";
+import { type LeagueSettings, PICKUP_POSITIONS, SCAN_KINDS, type Scan, type TradeNote, WEEKDAYS, activePauses, leagues, listScans, settingsInForce } from "@fa/db";
+import { SCAN_DEFAULT_PARAMS, SCAN_LABELS, describeParams, describeSchedule, nextSlot } from "@fa/planner/scans";
 import { leagueOr404, myRoster } from "@/lib/data";
 import { db } from "@/lib/db";
-import { actionLabel, actorLabel, when } from "@/lib/format";
+import { SITE_TZ, actionLabel, actorLabel, when } from "@/lib/format";
 import { ladderTypes, levelOptions, pauseTypes } from "@/lib/ladder-form";
-import { pauseMoves, saveLadder, saveLeagueSettings, savePreferences, unpauseMoves } from "./actions";
+import { addScan, changeScan, pauseMoves, saveLadder, saveLeagueSettings, savePreferences, unpauseMoves } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,10 @@ const SAVED: Record<string, string> = {
   paused: "Paused. Nothing it covers is alerted or made until you unpause it.",
   unpaused: "Unpaused.",
   prefs: "Preferences saved. The next plan run uses them.",
+  scan: "Scan added. It runs at its next time (within 15 minutes of it).",
+  "scan-on": "Scan on.",
+  "scan-off": "Scan off: it does not run until you turn it on.",
+  "scan-deleted": "Scan deleted, with its lines on the to-do.",
   none: "Nothing changed.",
 };
 
@@ -33,6 +38,15 @@ export default async function Settings({ params, searchParams }: { params: Promi
   const { settings: s, firstSave } = await settingsInForce(db(), l.id, stored);
   const after = Object.entries(stored.automationAfterFirstSave ?? {});
   const paused = await activePauses(db(), l.id);
+  // The scans table arrives with migration 0008 (Set up database); a page read before that shows the note instead.
+  let scans: Scan[] | undefined;
+  if (l.sport === "nfl") {
+    try {
+      scans = await listScans(db(), l.id);
+    } catch {
+      scans = undefined;
+    }
+  }
   const roster = l.sport === "nfl" ? await myRoster(l.id, l.registry?.myTeam) : [];
   const protectedIds = new Set(stored.protectedPlayerIds ?? []);
   const protectable = [...(stored.protectedPlayers ?? []).filter((p) => !roster.some((x) => x.id === p.id)).map((p) => ({ id: p.id, name: p.name, position: undefined as string | undefined })), ...roster];
@@ -157,6 +171,8 @@ export default async function Settings({ params, searchParams }: { params: Promi
         <p className="notes">A paused move is neither alerted nor made. Pausing lineups also stops the plan runs for this league{l.sport === "nfl" ? ", and with them the pickup alerts" : ""}.</p>
       </section>
 
+      {l.sport === "nfl" ? <ScansSection leagueId={l.id} scans={scans} /> : null}
+
       {l.sport === "nfl" ? (
         <form action={savePreferences} className="card stack-sm" aria-labelledby="prefs">
           <h2 id="prefs" className="eyebrow">Preferences</h2>
@@ -219,5 +235,75 @@ export default async function Settings({ params, searchParams }: { params: Promi
         </form>
       ) : null}
     </>
+  );
+}
+
+const small = { width: 20, height: 20, minHeight: 0 } as const;
+
+/** The NFL custom scans (Kyle, Oct 29 2026): each with its times, threshold, next and last run; add one below. */
+function ScansSection({ leagueId, scans }: { leagueId: string; scans: Scan[] | undefined }) {
+  const now = new Date();
+  return (
+    <section className="card stack-sm" aria-labelledby="scans">
+      <h2 id="scans" className="eyebrow">Scans</h2>
+      <p className="ink2">Your own &quot;tell me when&quot; checks. Each run plans from your latest roster read and fresh injury and projection feeds (no Yahoo visit); what it finds comes as a push and a line on the to-do until you clear it. Times are Pacific; a scan runs within 15 minutes of its time.</p>
+      {scans === undefined ? (
+        <p className="empty">Scans need the database update in this release: run GitHub → Actions → <b>Set up database</b> once.</p>
+      ) : scans.length === 0 ? (
+        <p className="empty">No scans yet.</p>
+      ) : (
+        <ul className="plain">
+          {scans.map((s) => {
+            const next = s.enabled ? nextSlot(s.schedule, now, SITE_TZ) : undefined;
+            return (
+              <li key={s.id} className="stack-sm">
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  <span><b>{SCAN_LABELS[s.kind]}</b>{s.enabled ? "" : <span className="tag">off</span>} · {describeSchedule(s.schedule)} · {describeParams(s.kind, s.params)}</span>
+                  <form action={changeScan} className="row" style={{ gap: 8 }}>
+                    <input type="hidden" name="league" value={leagueId} />
+                    <input type="hidden" name="scan" value={s.id} />
+                    <button type="submit" name="what" value={s.enabled ? "off" : "on"} className="btn">{s.enabled ? "Turn off" : "Turn on"}</button>
+                    <button type="submit" name="what" value="delete" className="btn">Delete</button>
+                  </form>
+                </div>
+                <small className="muted">{next ? `Next ${when(next, now)}` : s.enabled ? "No time in the next week" : "Off"} · last run {s.lastRunAt ? `${when(s.lastRunAt, now)}: ${s.lastNote ?? ""}` : "never"}</small>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {scans !== undefined ? (
+        <form action={addScan} className="stack-sm">
+          <input type="hidden" name="league" value={leagueId} />
+          <h3 className="eyebrow">Add a scan</h3>
+          <div className="formgrid">
+            <label className="field">What it checks
+              <select name="scan-kind" defaultValue="starter-trouble">{SCAN_KINDS.map((k) => <option key={k} value={k}>{SCAN_LABELS[k]}</option>)}</select>
+            </label>
+            <label className="field">Times (Pacific, comma separated)<input name="scan-times" defaultValue="09:00" placeholder="09:00, 15:30" maxLength={60} /></label>
+          </div>
+          <fieldset className="row" style={{ border: 0, padding: 0, margin: 0, flexWrap: "wrap" }}>
+            <legend><b>Days</b></legend>
+            {WEEKDAYS.map((d) => <label key={d} className="row" style={{ gap: 6 }}><input type="checkbox" name="scan-day" value={d} defaultChecked={d === "Sun"} style={small} /> {d}</label>)}
+          </fieldset>
+          <fieldset className="formgrid" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend><b>Or every few hours</b></legend>
+            <label className="row" style={{ gap: 6 }}><input type="checkbox" name="scan-when" value="every" style={small} /> Every N hours instead of the times</label>
+            <label className="field">Every (hours)<input name="scan-every" type="number" min={1} max={24} defaultValue={3} /></label>
+            <label className="field">From<input name="scan-from" type="time" defaultValue="08:00" step={60} /></label>
+            <label className="field">To<input name="scan-to" type="time" defaultValue="22:00" step={60} /></label>
+          </fieldset>
+          <fieldset className="formgrid" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend><b>Threshold</b> (only the one for its kind is used)</legend>
+            <label className="field">Waiver gem: points a week better<input name="scan-margin" type="number" min={0} max={30} step="0.5" defaultValue={SCAN_DEFAULT_PARAMS["waiver-gem"].margin} /></label>
+            <label className="field">Trade watch: ideas worth (pts a week)<input name="scan-mingain" type="number" min={0} max={30} step="0.5" defaultValue={SCAN_DEFAULT_PARAMS["trade-watch"].minGain} /></label>
+            <label className="field">Matchup: win chance under (%)<input name="scan-below" type="number" min={1} max={99} step={1} defaultValue={Math.round(100 * (SCAN_DEFAULT_PARAMS["matchup-check"].below ?? 0.4))} /></label>
+            <label className="row" style={{ gap: 6, alignSelf: "end", minHeight: 44 }}><input type="checkbox" name="scan-preview" style={small} /> Matchup: a preview each run</label>
+          </fieldset>
+          <div className="row"><button type="submit" className="btn go">Add scan</button></div>
+          <p className="notes">Starter in trouble: a starter in your saved lineup is Out, Doubtful, on bye or not playing, before his game. Waiver gem: the best free agent at a position beats your weakest player there (kicker and defense: this week). Trade watch: every offer waiting on Yahoo, and Tuesday&apos;s trade ideas worth the gain. Matchup check: the win chance under your line (once a week), and/or a preview.</p>
+        </form>
+      ) : null}
+    </section>
   );
 }
