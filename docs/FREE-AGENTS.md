@@ -17,17 +17,30 @@ Fantrax).
 ## Where the free agents come from
 - **Fantrax's own list**, read in the nightly league sweep's one Browserless session after the 30 rosters
   (`@fa/connector-fantrax` `fetchFreeAgents`: `getPlayerStats` with `statusOrTeamFilter: "ALL_AVAILABLE"`, up to 3
-  pages of 100, best first by season score; a read on the connector's allow list). **Unverified**: the players
-  page's call has never been captured, so the parser takes any rows carrying a `scorer` (the roster table's shape),
-  the first page is archived weekly as a `fantrax-players` snapshot until a real answer is checked, and every id on
-  any of the 30 rosters read that night is dropped (a filter Fantrax ignored can never list a rostered player).
+  pages of 100, best first by season score; a read on the connector's allow list). **Verified** on Fantrax's answer
+  of Oct 28 2026 (`fixtures/hawks/fantrax/players-2026-10-29.json`: rows under `statsTable`, paging in
+  `paginatedResultSet`, 743 available in 8 pages, `teamShortName` "(N/A)" for a player on no NBA team); the parser
+  takes any rows carrying a `scorer`, the first page is still archived weekly as a `fantrax-players` snapshot, and
+  every id on any of the 30 rosters read that night is dropped (a filter Fantrax ignored can never list a rostered
+  player).
 - **ESPN's rosters stand in** when Fantrax's list cannot be read, only when all 30 rosters were read (a team not read
   would make its players look free): ESPN's NBA players minus every rostered player matched to an ESPN id; ids
   `espn:<id>`, and the page says to check he is free on Fantrax.
 
 ## How they are valued and listed (`@fa/planner` `nba/free-agents.ts`, rules not fits)
 - Each free agent is valued exactly as the Hawks' own players (`hawksTeamValues`: this season's rest of season with
-  the newest injury report, the dynasty curve's later seasons).
+  the newest injury report, the dynasty curve's later seasons), with one difference: **the namesake guard** (Oct 29
+  2026). The first full sweep listed "Jalen Johnson" (Fantrax `067x0`, a guard on no NBA team) first on the stash
+  list, valued at +23.1 a game from the Hawks star's ESPN record: the pool was matched to ESPN by name alone, and the
+  star himself is on Washington's roster. Now every name match of a pool player goes through `@fa/planner`
+  `NameGuard` (`resolveNbaIds` for ESPN's rosters, `dynastyPlayerInputs` for the past seasons' lines; the draft slot
+  needs an ESPN id first): it may not land on an ESPN player a rostered player already resolves to
+  (`heldAthletes`: the crosswalk, a unique current name, else a unique past-season name, over all 30 rosters), and a
+  player Fantrax shows on no NBA team may not take one ESPN lists on a team. A refused player has no history, so he is
+  never listed; the snapshot's `namesakes` names each with the reason, and the lists' notes say so. The crosswalk
+  (`leagues/hawks/espn-ids.json`, checked by hand) is never refused. On the Oct 28 pool the second rule would have
+  refused only the namesake: the other players on no NBA team (Blake Wesley, Kennedy Chandler, ...) are on no ESPN
+  roster either and keep their past seasons.
 - **Help now**: his rest-of-season points added to an open main-roster spot, lineup-weighted as the trade grades are
   (the best six in full, the rest × 0.3), per remaining team game; with the main roster full, in place of the weakest.
   "Would start" when his rest-of-season value beats the sixth best's. Ten, best first, only gains above zero.
@@ -55,7 +68,7 @@ Fantrax).
 - `apps/worker/src/lib/hawks-free-agents.ts`: `buildFreeAgents` (in `sweepHawksLeague` after the map; a failure never
   costs the map or the ideas) → the `hawks-free-agents` snapshot; `freeAgentPush` (each Hawks plan run, after the
   contract reminders): the would-starters of the latest list never pushed before (`hawks-fa-pushed` snapshot), one
-  push that opens the League tab.
+  push that opens the League tab. A list built before the namesake guard (no `namesakes` field) never pushes.
 - The site: the League tab's "Free agents" section (`components/FreeAgents.tsx`, `lib/free-agents.ts`): both lists,
   every route (green open, amber check, red closed), 👍 with a route picker → a by-hand `contract` row with the
   drafted post (`draftSigningPost`), shown under "Drafted posts" and on the to-do; a liked player shows "on your
@@ -63,7 +76,9 @@ Fantrax).
 - Browserless: the pool is 1-3 more calls in the sweep's session (seconds; no new unit to speak of).
 
 ## Known limits
-- Fantrax's list is unverified until a real answer is archived and checked (HANDOFF).
+- Not caught by the namesake guard: two pool entries with one name, both shown on an NBA team by Fantrax, while the
+  real player is a free agent too: both take his record and the list shows him twice (two such players in the NBA
+  make ESPN's match ambiguous, and then neither is valued).
 - The minimum salary by tenure is on the league office sheet, not read: the standard route gives the method and the
   fee rate, not the salary.
 - Whether a player was drafted in this league is not known here: every two-way and G-League route stays a check.
