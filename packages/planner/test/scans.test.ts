@@ -92,6 +92,8 @@ describe("what each scan finds", () => {
     // A higher bar keeps only the defense; without the plan's values, only streaming.
     expect(evaluateScan("waiver-gem", { margin: 4 }, inputs(plan())).map((x) => x.key)).toEqual(["2026-w08|d2"]);
     expect(evaluateScan("waiver-gem", { margin: 2 }, inputs(plan({ rosterValues: undefined }))).map((x) => x.key)).toEqual(["2026-w08|d2"]);
+    // A position hidden from pickup suggestions is never a gem.
+    expect(evaluateScan("waiver-gem", { margin: 2 }, inputs(plan({ hiddenPickupPositions: ["RB"] }))).map((x) => x.key)).toEqual(["2026-w08|d2"]);
   });
 
   it("trade watch: every offer waiting, and the best ideas worth the gain", () => {
@@ -113,6 +115,8 @@ describe("what each scan finds", () => {
     expect(f.map((x) => x.key)).toEqual(["2026-w08|below", "2026-w08|preview|2026-10-29"]);
     expect(f[0]!.body).toBe("Week 8: 37% to win (101.2 vs 109.8 expected; your range 78-126), under your 40% line.");
     expect(evaluateScan("matchup-check", { below: 0.3 }, inputs(plan()))).toEqual([]);
+    // With the run's slot: one preview per slot (two times a day, two previews).
+    expect(evaluateScan("matchup-check", { preview: true }, inputs(plan(), { slot: new Date("2026-10-29T22:00:00Z") }))[0]!.key).toBe("2026-w08|preview|2026-10-29T22:00:00.000Z");
     expect(evaluateScan("matchup-check", { preview: true }, inputs(plan({ winProbability: undefined })))).toEqual([]);
   });
 

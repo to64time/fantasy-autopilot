@@ -87,7 +87,8 @@ export async function runLeagueScans(db: Db, scanIds: readonly string[], deps: L
       await done(s, 0, 0, `Not run: the plan could not be built (${planError}).`);
       continue;
     }
-    const findings: ScanFinding[] = evaluateScan(s.kind, s.params, { leagueId: deps.league.id, plan, tradeIdeas, teamNames: deps.league.teamNames, now: deps.now, tz: deps.tz });
+    const slot = dueSlot(s, deps.now, deps.tz);
+    const findings: ScanFinding[] = evaluateScan(s.kind, s.params, { leagueId: deps.league.id, plan, tradeIdeas, teamNames: deps.league.teamNames, ...(slot ? { slot } : {}), now: deps.now, tz: deps.tz });
     const fresh = await recordFindings(db, s, findings, deps.now);
     let note = findings.length ? `${findings.length} found, ${fresh.length} new` : "Nothing found";
     if (!plan) note += ` (offers not checked: ${planError})`;

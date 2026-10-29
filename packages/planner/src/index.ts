@@ -256,6 +256,8 @@ export interface Plan {
   rosterValues?: Array<{ id: string; name: string; position: FantasyPosition; value: number; starter: boolean; protected: boolean }>;
   /** The rest-of-season weeks the values span, playoff weeks weighted by the odds of playing them (value ÷ this = a week). */
   rosWeeksEquivalent?: number;
+  /** Kyle's "no pickup suggestions at" positions (the scans' waiver gem skips them, as streaming and stashes do). */
+  hiddenPickupPositions?: string[];
 }
 
 /** The forecasting machinery a plan is built on, shared with the trade grader. */
@@ -770,6 +772,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs, tradeOffers, valuable, stashes, sourceLog, breakouts,
     ...(held ? { held } : {}), freeAgents: freeAgentRows, ruleset,
     rosterValues: myValued.map((p) => ({ id: p.id, name: p.name, position: p.position, value: p.value, starter: p.starter, protected: p.protected })), rosWeeksEquivalent: ros.weeksEquivalent,
+    hiddenPickupPositions: [...(input.preferences?.hiddenPickupPositions ?? [])],
   };
 }
 

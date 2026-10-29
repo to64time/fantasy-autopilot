@@ -5,7 +5,8 @@
  *   - starter in trouble: a starter in the lineup saved on Yahoo is Out, Doubtful, on bye or not expected to play, and
  *     his game has not started; with what the plan would start instead.
  *   - waiver gem: the best free agent at a position beats my weakest player there by `margin` points a week over the
- *     rest of the season (offense), or this week's kicker / defense by `margin` (streaming).
+ *     rest of the season (offense), or this week's kicker / defense by `margin` (streaming); never at a position Kyle
+ *     hid from pickup suggestions.
  *   - trade watch: an offer waiting on Yahoo (always), and Tuesday's trade ideas worth `minGain` a week or more to me.
  *   - matchup check: this week's win chance below `below`, and/or a preview each time it runs.
  * Each finding carries a key (the week and what it is about), so the same finding is pushed once.
@@ -116,6 +117,8 @@ export interface ScanInputs {
   tradeIdeas?: TradeIdeasSnapshot;
   /** Team names by team number, for the trade lines. */
   teamNames?: Record<string, string>;
+  /** The schedule slot this run is for (a preview is keyed on it: one per run, never twice for a retried run). */
+  slot?: Date;
   now: Date;
   tz: string;
 }
@@ -161,6 +164,7 @@ function waiverGem(plan: Plan, margin: number, i: ScanInputs): ScanFinding[] {
   const mine = plan.rosterValues;
   if (weeks && weeks > 0 && mine) {
     for (const pos of ["QB", "RB", "WR", "TE"] as const) {
+      if (plan.hiddenPickupPositions?.includes(pos)) continue;
       const best = (plan.freeAgents ?? []).filter((f) => f.position === pos).sort((a, b) => b.ros - a.ros)[0];
       const weakest = mine.filter((p) => p.position === pos && !p.protected).sort((a, b) => a.value - b.value)[0];
       if (!best || !weakest) continue;
@@ -232,7 +236,7 @@ function matchupCheck(plan: Plan, p: ScanParams, i: ScanInputs): ScanFinding[] {
     out.push({ key: `${plan.periodKey}|below`, title: `Matchup check: ${pct(wp)} to win`, body: `${week}: ${line}, under your ${pct(p.below)} line.`, path: `/l/${i.leagueId}/matchup`, details: { winProbability: wp, below: p.below } });
   }
   if (p.preview) {
-    out.push({ key: `${plan.periodKey}|preview|${localParts(i.now, i.tz).date}`, title: `Matchup preview: ${pct(wp)} to win`, body: `${week}: ${line}.`, path: `/l/${i.leagueId}/matchup`, details: { winProbability: wp } });
+    out.push({ key: `${plan.periodKey}|preview|${i.slot ? i.slot.toISOString() : localParts(i.now, i.tz).date}`, title: `Matchup preview: ${pct(wp)} to win`, body: `${week}: ${line}.`, path: `/l/${i.leagueId}/matchup`, details: { winProbability: wp } });
   }
   return out;
 }
