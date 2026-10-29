@@ -173,7 +173,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed),
   the rosters' `dateOfBirth`, `parseNbaDraft` (ESPN's draft files; `SOURCES.sdvNbaDraft`, `sdvNbaPlayerBoxParquet`).
   `packages/planner/src/nba` — `dailyExpectation` (with the fit `fixtures/models/nba-v1.json`: **NBA daily projection
-  v1.3**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games; × 0.95 for the first game back from a 5+ game absence,
+  v1.4**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games; × 0.95 for the first game back from a 5+ game absence,
   round 2) × EW points per minute (half-life 15, shrunk toward last season) × home/away, back-to-back and opponent factors, P(plays) = the injury factor when ESPN lists him, else the
   appearance rate over his team's last 3 games (the injury report per player is `newestInjury` in
   `apps/worker/src/lib/hawks.ts`, Kyle Oct 24: ESPN's live list, read through Browserless at each run as a real Chrome, ESPN's injuries page the second route, `nba-injuries-live`
@@ -191,8 +191,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (the returned rule, shipped as v1.3), `pnpm backtest:nba:vacated` round 4 (vacated minutes, rejected: the 3-game
   mean already carries them), `pnpm backtest:nba:ros-return` round 5 (the rest of the season after a return, Oct 29:
   the fitted lift failed its gate; the starters back from an injury run 0.08 low, a follow-up; `lastAbsence` and the
-  unset `rosReturned` block in `rosPlayRate`); `docs/backtest/nba-v1.json`, `nba-v1.1.json`, `nba-layers.json` and
-  `nba-ros-return.json` hold the numbers.
+  unset `rosReturned` block in `rosPlayRate`), `pnpm backtest:nba:ros-rotation` round 6 (Oct 29: the starters back from
+  an injury, **shipped as v1.4**: `rosRotation`, a rotation player (3+ games before a 5+ game gap, played at 0.8 or
+  more, `returnedRotation`) gets + 0.218 / 0.115 / 0.042 / 0.044 / 0.008 on his rest-of-season P(plays) at 1 / 2 / 3-5 /
+  6-10 / 11-15 games back, rotation MSE −14.3%); `docs/backtest/nba-v1.json`, `nba-v1.1.json`, `nba-layers.json`,
+  `nba-ros-return.json` and `nba-ros-rotation.json` hold the numbers.
   **Dynasty value (Kyle, Oct 27 2026; `docs/NBA-DYNASTY.md`):** `packages/models/src/nba/dynasty.ts` (season lines
   `buildDynastySeason` on an 82-game scale, `dynastyFeatures`, the aging curve `projectSeasonAhead` (**A2**: the last
   three seasons + the per-game rate, × (1, age, age²), one fit per season ahead), the draft-slot curve

@@ -4,7 +4,7 @@ import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { describe, expect, it } from "vitest";
 import { appearanceRate } from "@fa/models";
-import { ROS_RETURN_BUCKETS, buildNbaDays, fitLiftRates, matchupStudy, playShareStudy, prescore, rosReturnSamples, scoreRosRule } from "../src";
+import { ROS_RETURN_BUCKETS, type RosReturnSample, type RosRuleScore, buildNbaDays, fitBlendWeight, fitLiftRates, fitRotationOffsets, matchupStudy, pairedGain, playShareStudy, prescore, rosReturnSamples, scoreRosRule, scoreRotation } from "../src";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
 const fit = JSON.parse(readFileSync(new URL("../../../fixtures/models/nba-v1.json", import.meta.url), "utf8")) as NbaFit;
@@ -72,5 +72,41 @@ describe("round 5: the rest of the season after a return, on synthetic days", ()
     expect(rates).toHaveLength(ROS_RETURN_BUCKETS.length);
     expect(rates[0]!).toBeGreaterThan(score.byBucket[0]!.predicted);
     expect(rates[0]!).toBeLessThan(1);
+  });
+  it("round 6: each sample names its player; the rotation score counts the rotation samples only", () => {
+    expect(new Set(samples.map((s) => s.athlete))).toEqual(new Set(["r", "a", "x"]));
+    const live = (flags: readonly boolean[]) => appearanceRate(flags, fit.params);
+    const rot = scoreRotation(samples, "live", live);
+    expect(rot.returned.n).toBe(samples.filter((s) => s.rotation).length);
+    expect(rot.returned.n).toBeGreaterThan(0);
+    expect(rot.returned.mse).toBeCloseTo(scoreRosRule(samples, "live", live).rotation.mse, 12);
+  });
+});
+
+describe("round 6: the rotation fits and the paired gain", () => {
+  const T = true;
+  const F = false;
+  const starter = [T, F, T, T, T, F, F, F, F, F, T]; // 0.8 before a 5-game absence, back one game
+  const sample = (athlete: string, target: number, rotation = true): RosReturnSample => ({ season: 2026, athlete, flags: starter, target, since: 1, rotation });
+  it("fitBlendWeight: the grid weight that lands on the realized share", () => {
+    const flat = () => 0.4;
+    expect(fitBlendWeight([sample("p", 0.8), sample("q", 0.8)], flat, 5).weight).toBe(1);
+    const low = fitBlendWeight([sample("p", 0.4), sample("q", 0.4)], flat, 5);
+    expect(low.weight).toBe(0.05);
+    expect(low.grid).toHaveLength(20);
+  });
+  it("fitRotationOffsets: realized − live per bucket, 10 pseudo-samples toward 0", () => {
+    const score = { byBucket: [{ bucket: "1", n: 10, realized: 0.7, predicted: 0.5 }, { bucket: "2", n: 0, realized: NaN, predicted: NaN }] } as RosRuleScore;
+    expect(fitRotationOffsets(score)).toEqual([0.1, 0]);
+  });
+  it("pairedGain: the mean drop in squared error, its standard error clustered by player (CR1)", () => {
+    const rows = [sample("p", 1), sample("p", 1), sample("q", 0.5), sample("z", 0, false)];
+    const g = pairedGain(rows, () => 0.5, () => 0.7);
+    // d = 0.16, 0.16, −0.04 (z is not a rotation sample); mean 0.28 / 3; per-player sums ±0.1333; G = 2.
+    expect(g.n).toBe(3);
+    expect(g.players).toBe(2);
+    expect(g.gain).toBeCloseTo(0.28 / 3, 12);
+    expect(g.se).toBeCloseTo(Math.sqrt(2 * (0.4 / 3) ** 2 * 2) / 3, 12);
+    expect(g.z).toBeCloseTo(g.gain / g.se, 12);
   });
 });

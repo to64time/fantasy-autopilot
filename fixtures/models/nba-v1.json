@@ -1,6 +1,6 @@
 {
-  "version": "nba-daily-v1.3",
-  "fittedAt": "2026-10-22",
+  "version": "nba-daily-v1.4",
+  "fittedAt": "2026-10-29",
   "method": "minutes-rate",
   "params": {
     "points": {
@@ -58,7 +58,27 @@
         0.552,
         0.723
       ]
+    },
+    "rosRotation": {
+      "absence": 5,
+      "minBefore": 3,
+      "share": 0.8,
+      "rule": "offset",
+      "buckets": [
+        1,
+        2,
+        5,
+        10,
+        15
+      ],
+      "values": [
+        0.218,
+        0.115,
+        0.042,
+        0.044,
+        0.008
+      ]
     }
   },
-  "evidence": "docs/NBA-MODEL.md (rounds 1-3); docs/backtest/nba-v1.json, nba-v1.1.json, nba-layers.json, nba-returned.json"
+  "evidence": "docs/NBA-MODEL.md (rounds 1-6); docs/backtest/nba-v1.json, nba-v1.1.json, nba-layers.json, nba-returned.json, nba-ros-return.json, nba-ros-rotation.json"
 }

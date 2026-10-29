@@ -15,6 +15,7 @@ import {
   projectFromState,
   projectNba,
   returnRun,
+  returnedRotation,
   rosBlendRate,
   rosPlayRate,
   tonightPlayRate,
@@ -233,5 +234,51 @@ describe("NBA rest-of-season P(plays) after a return (round 5)", () => {
     expect(rosPlayRate(five, lift)).toBe(rosBlendRate(five, params)); // since 5: 0.1 is below the blend
     const seven = [...flags, T, T, T, T, T, T];
     expect(rosPlayRate(seven, lift)).toBe(rosBlendRate(seven, params)); // no bucket holds 7
+  });
+});
+
+describe("NBA rest-of-season P(plays) of a rotation player back from an absence (round 6)", () => {
+  const params: NbaFitParams = { ...base, appearance: { games: 3, shrinkGames: 1 }, rosPlay: { games: [3, 20], shrinkGames: 1, weights: [0.5, 0.5] } };
+  const T = true;
+  const F = false;
+  const block = { absence: 5, minBefore: 3, share: 0.8 };
+  // Played 4 of 5 before a 5-game absence, back one game.
+  const starter = [T, F, T, T, T, F, F, F, F, F, T];
+  const fringe = [T, F, F, T, T, F, F, F, F, F, T];
+  it("returnedRotation: back 1+ games, 3+ flags before the gap played at the share or more", () => {
+    expect(returnedRotation(starter, 5, 3, 0.8)).toEqual({ since: 1, share: 0.8 });
+    expect(returnedRotation(fringe, 5, 3, 0.8)).toBeUndefined(); // 0.6 before
+    expect(returnedRotation([T, T, F, F, F, F, F, T], 5, 3, 0.8)).toBeUndefined(); // 2 flags before
+    expect(returnedRotation([T, T, T, F, F, F, F, F], 5, 3, 0.8)).toBeUndefined(); // still out
+    expect(returnedRotation([T, T, T, T], 5, 3, 0.8)).toBeUndefined(); // no absence
+  });
+  it("rosPlayRate: \"blend\" mixes in the share before; \"offset\" adds the bucket's value (capped at 1); \"lift\" raises to it", () => {
+    const live = rosBlendRate(starter, params);
+    const blend = { ...params, rosRotation: { ...block, rule: "blend" as const, weight: 0.25 } };
+    expect(rosPlayRate(starter, blend)).toBeCloseTo(0.75 * live + 0.25 * 0.8, 10);
+    const offset = { ...params, rosRotation: { ...block, rule: "offset" as const, buckets: [1, 2], values: [0.2, 0.1] } };
+    expect(rosPlayRate(starter, offset)).toBeCloseTo(live + 0.2, 10);
+    expect(rosPlayRate([...starter, T], offset)).toBeCloseTo(rosBlendRate([...starter, T], params) + 0.1, 10);
+    expect(rosPlayRate([...starter, T, T], offset)).toBe(rosBlendRate([...starter, T, T], params)); // no bucket holds 3
+    expect(rosPlayRate(starter, { ...offset, rosRotation: { ...offset.rosRotation, values: [0.9, 0] } })).toBe(1);
+    const lift = { ...params, rosRotation: { ...block, rule: "lift" as const, buckets: [1, 2], values: [0.95, 0.1] } };
+    expect(rosPlayRate(starter, lift)).toBe(0.95);
+    expect(rosPlayRate([...starter, T], lift)).toBe(rosBlendRate([...starter, T], params));
+  });
+  it("leaves everyone else to the live rule or round 5's block", () => {
+    const offset = { ...params, rosRotation: { ...block, rule: "offset" as const, buckets: [1, 2], values: [0.2, 0.1] } };
+    expect(rosPlayRate(fringe, offset)).toBe(rosBlendRate(fringe, params));
+    const out = starter.slice(0, -1);
+    expect(rosPlayRate(out, offset)).toBe(rosBlendRate(out, params));
+    const both = { ...offset, rosReturned: { absence: 5, rule: "after" as const } };
+    expect(rosPlayRate(fringe, both)).toBeCloseTo((1 + 0.64) / 2, 10);
+    expect(rosPlayRate(starter, both)).toBeCloseTo(rosBlendRate(starter, params) + 0.2, 10);
+  });
+  it("the live fixture (v1.4) carries the offset rule", () => {
+    expect(fixture.version).toBe("nba-daily-v1.4");
+    expect(fixture.params.rosRotation?.rule).toBe("offset");
+    expect(fixture.params.rosReturned).toBeUndefined();
+    const v = fixture.params.rosRotation!.values![0]!;
+    expect(rosPlayRate(starter, fixture.params)).toBeCloseTo(Math.min(1, rosBlendRate(starter, fixture.params) + v), 10);
   });
 });
