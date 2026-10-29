@@ -9,7 +9,7 @@ Written at the end of Session 3r (Oct 29, 12:30 AM PT) and brought up to date in
 stretch, what each piece still needs, and what is left to build. The picks are Kyle's.
 
 **Since 3r (Session 3s, below):** PR #60 (the start study) merged and live, Deploy jobs 27 (10:59 AM PT). The
-free-agent namesake fix is built on `claude/fa-namesake-fix` (PR in Session 3s's entry). The repo's
+free-agent namesake fix is PR #61 (CI running at 11:45 AM PT). The repo's
 `.claude/settings.json` lets every session run Supabase SQL without a prompt (Kyle, Oct 29).
 
 ### What is live (merged, CI green, Deploy jobs run; no migration in any of them)
@@ -89,7 +89,7 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
 - Tests: fantrax +1, planner +2, worker +1 and the push test (a pre-guard list stays quiet).
 - **Also:** `.claude/settings.json` (new, committed): `permissions.allow` `mcp__Supabase__execute_sql` (Kyle: "start
   allowing sql every time"). It reaches new sessions once this branch is on main.
-- **Next:** merge + Deploy jobs for this PR; tonight's sweep (11:39 PM PT) builds the first guarded list (`namesakes`
+- **Next:** merge PR #61 + Deploy jobs; tonight's sweep (11:39 PM PT) builds the first guarded list (`namesakes`
   should name "Jalen Johnson"); the computer-attached chat (PC loop code, ATMFL scans off, `FODS_COOKIE`,
   `SLACK_USER_TOKEN`) before 3:45 PM PT; Fri 8 AM PT the later-week rank dry run; then Kyle's pick: NFL custom scans or
   NBA model round 5.
