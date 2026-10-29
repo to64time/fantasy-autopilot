@@ -115,6 +115,17 @@ describe("the Hawks' trade grade on the site", () => {
     expect(r.contracts.find((c) => c.name === "Kyle Kuzma")).toMatchObject({ side: "get", found: true, salary: 35_000_000 });
     expect(r.fees[0]).toMatchObject({ season: "2026-27", payrollBefore: 199_446_757, payrollAfter: 199_446_757 - 30_235_957 + 35_000_000, feeBefore: 41.76 });
     expect(r.fees[0]!.feeAfter).toBeGreaterThan(41.76);
+    // Their picks (reads since Oct 28 2026): a pick I get is their asset in the grade, and the Stepien rule is checked on their side.
+    const theirPicks = mine.picks.map((p) => ({ year: p.year, round: p.round, from: p.from }));
+    const withPick = gradeHawksTrade({ date: "2026-10-27", me, them: { ...them, picks: theirPicks }, give, get, givePicks: [], getPicks: [pickKey({ year: 2030, round: 1, from: "ATL" })], ruleset });
+    expect(withPick.dynasty!.get.map((a) => a.name)).toEqual(["Kyle Kuzma", "2030 1st (ATL)"]);
+    expect(withPick.dynasty!.get[1]).toMatchObject({ kind: "pick", values: [0, 0, 0, 0, 600] });
+    expect(withPick.dynasty!.my.bySeason[4]!.delta).toBeGreaterThan(r.dynasty!.my.bySeason[4]!.delta);
+    expect(withPick.check!.findings.some((f) => f.text.includes("Stepien rule is not checked"))).toBe(false);
+    expect(withPick.check!.verdict).toBe("legal");
+    // Without their picks read, the 1st they send is noted as unchecked for Stepien.
+    const unread = gradeHawksTrade({ date: "2026-10-27", me, them, give, get, givePicks: [], getPicks: [pickKey({ year: 2030, round: 1, from: "ATL" })], ruleset });
+    expect(unread.dynasty!.get.map((a) => a.name)).toEqual(["Kyle Kuzma"]); // not in their list: not graded
     // A partner read before dynasty values existed: this season's grade, and why.
     const old = gradeHawksTrade({ date: "2026-10-27", me, them: { ...them, dynasty: undefined }, give, get, givePicks: [], ruleset });
     expect(old.dynasty).toBeUndefined();

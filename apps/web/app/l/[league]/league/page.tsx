@@ -159,7 +159,7 @@ export default async function League({ params, searchParams }: { params: Promise
         {myTeam ? <p className="ink2">The Hawks: {TIMELINE_LABEL[myTeam.timeline]}, {ordinal(myTeam.nowRank)} this season by lineup value, {ordinal(myTeam.laterRank)} over the next four{myTeam.needs.length ? `; thin at ${myTeam.needs.join(", ")}` : ""}.</p> : null}
         <div className="scroll">
           <table>
-            <thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Timeline</th><th scope="col" className="r">Now</th><th scope="col" className="r">Later</th><th scope="col" className="r">Age (top 8)</th><th scope="col">Roster</th><th scope="col">Needs</th><th scope="col">Says (Slack)</th><th scope="col">Best asset</th></tr></thead>
+            <thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Timeline</th><th scope="col" className="r">Now</th><th scope="col" className="r">Later</th><th scope="col" className="r">Age (top 8)</th><th scope="col">Roster</th><th scope="col">Needs</th><th scope="col">Picks</th><th scope="col">Says (Slack)</th><th scope="col">Best asset</th></tr></thead>
             <tbody>{[...s.map].sort((a, b) => a.nowRank - b.nowRank).map((t) => (
               <tr key={t.teamId} className={t.teamId === s.myTeamId ? "me" : undefined}>
                 <td>{t.teamId === s.myTeamId ? t.name : <a href={`/l/${l.id}/trades?team=${t.teamId}`}>{t.name}</a>}</td>
@@ -170,15 +170,17 @@ export default async function League({ params, searchParams }: { params: Promise
                 <td className="r">{t.ageTop8 !== undefined ? t.ageTop8.toFixed(1) : "–"}</td>
                 <td className="nw">{t.roster.main} + {t.roster.ir} IR + {t.roster.minors} G</td>
                 <td>{t.needs.join(", ") || "–"}</td>
+                <td className="nw" style={{ fontSize: 13 }}>{t.picks ? <span title={t.picks.byYear.map((y) => `${y.year}: ${[...y.firsts.map((f) => `1st ${f}`), ...y.seconds.map((f) => `2nd ${f}`)].join(", ") || "none"}`).join("\n")}>{t.picks.firsts} × 1st, {t.picks.seconds} × 2nd <span className="muted">#{t.picks.valueRank}</span>{t.picks.stepienGaps.length ? <span className="bad"> · Stepien {t.picks.stepienGaps.map((g) => g.join("/")).join(", ")}</span> : null}</span> : "–"}</td>
                 <td style={{ fontSize: 13 }}>{saysText(talkTeams.get(t.teamId)) || "–"}</td>
-                <td>{t.top[0] ? `${t.top[0].name}${t.top[0].age !== undefined ? ` (${t.top[0].age})` : ""}` : "–"}</td>
+                <td>{t.top[0] ? `${t.top[0].name}${t.top[0].kind === "pick" ? " (pick)" : t.top[0].age !== undefined ? ` (${t.top[0].age})` : ""}` : "–"}</td>
               </tr>
             ))}</tbody>
           </table>
         </div>
         <ul className="notes">
           <li>Now / Later: the rank of each team&apos;s lineup-weighted value this season (rest of season) and over the next four (× 0.9 each; the aging and draft-slot curves, docs/NBA-DYNASTY.md). Timeline: the top 10 now are contenders, the bottom 10 rebuilders (a rule of thumb, not fitted).</li>
-          <li>Needs: the slots (2 G, 2 F, C) where a team&apos;s best players this season rank in the league&apos;s bottom 8. Payroll, apron and pick ownership come with FODS&apos;s Rosters page. Says: what the owner posted on the league&apos;s Slack in the last 30 days (League talk below).</li>
+          <li>Needs: the slots (2 G, 2 F, C) where a team&apos;s best players this season rank in the league&apos;s bottom 8. Payroll and aprons come with FODS&apos;s Rosters page. Says: what the owner posted on the league&apos;s Slack in the last 30 days (League talk below).</li>
+          <li>Picks: every pick the team owns seven drafts out, as Fantrax lists them (the same list as FODS&apos;s My Team for the Hawks, Oct 20-21); #n ranks the league by the picks&apos; window value at the round&apos;s average slot (your Oct 27 rule; the original team&apos;s timeline is a note on the Trades page, never a change to the value). Hover for each draft&apos;s origins. &quot;Stepien&quot; marks two consecutive drafts with no 1st. A pick appears as the best asset when it beats every player on the roster.{s.picksCheck ? s.picksCheck.agree ? " Your own picks on Fantrax agree with FODS." : ` Your picks on Fantrax DIFFER from FODS (only Fantrax: ${s.picksCheck.onlyFantrax.join(", ") || "none"}; only FODS: ${s.picksCheck.onlyFods.join(", ") || "none"}); FODS is the source for the Stepien lock status, check both.` : ""}</li>
           {s.standingsError ? <li className="warn">Standings not read: {s.standingsError}</li> : null}
         </ul>
       </section>

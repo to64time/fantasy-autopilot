@@ -35,5 +35,17 @@
     "push": true,
     "days": 30
   },
-  "slackSource": "Kyle, Oct 28 2026 (multiple choice): (1) a Slack app in the league workspace with his own user token, read scopes only, pasted on Trigger.dev as SLACK_USER_TOKEN like FODS_COOKIE (the chat connector keeps reaching Slack in sessions); (2) every channel and his chats with the other team owners; (3) read and draft: each trade-block post parsed, the Trade Desk grades the fit, a thumbs-up has Operations draft the Slack reply that Kyle sends himself (nothing is ever posted by the system); (4) 'League talk' on the League tab (the last 30 days per team: shopping, needs, deals; the map's says column; ideas re-ranked so a team shopping a player we want comes first) plus a push, once per post, when a post names a player on his target list or a need one of his sells fills."
+  "slackSource": "Kyle, Oct 28 2026 (multiple choice): (1) a Slack app in the league workspace with his own user token, read scopes only, pasted on Trigger.dev as SLACK_USER_TOKEN like FODS_COOKIE (the chat connector keeps reaching Slack in sessions); (2) every channel and his chats with the other team owners; (3) read and draft: each trade-block post parsed, the Trade Desk grades the fit, a thumbs-up has Operations draft the Slack reply that Kyle sends himself (nothing is ever posted by the system); (4) 'League talk' on the League tab (the last 30 days per team: shopping, needs, deals; the map's says column; ideas re-ranked so a team shopping a player we want comes first) plus a push, once per post, when a post names a player on his target list or a need one of his sells fills.",
+  "picks": {
+    "source": "fantrax",
+    "crossCheck": "fods-my-team",
+    "unknownSlot": "round-average",
+    "timelineNote": true,
+    "usedIn": [
+      "map",
+      "trades-page"
+    ],
+    "ideas": "players-only"
+  },
+  "picksSource": "Kyle, Oct 28 2026 (multiple choice): (1) every team's picks from Fantrax's roster answer in the nightly sweep (it matched FODS's My Team page exactly for the Hawks' 33 picks, Oct 20-21); FODS stays the source for the Stepien lock status of his own picks and a disagreement is flagged on the Cap tab; (2) a pick whose slot is not known keeps the round's average slot (his Oct 27 rule, the pre-registered study), with the original team's timeline as a note beside it, never a change to the number; (3) shown on the map (counts, window value rank, Stepien gaps, a pick as best asset) and on the Trades page (their picks selectable, Stepien checked on both sides); the nightly ideas stay player-for-player (his Oct 27 'no pick sweetener')."
 }

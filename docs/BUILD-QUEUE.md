@@ -17,6 +17,10 @@ writes decisions, the executors carry them out); a new table's migration enables
 green; HANDOFF updated and committed at each milestone.
 
 Order (Kyle took the suggested one): 1 → 2 → 3 → 4, then 5 and 6 together, then 7 and 8. Item 2 has a date.
+**Status (Oct 28 evening, Session 3q):** **other teams' picks** built (Kyle's pick "A": Fantrax's roster answer in the
+nightly sweep, cross-checked with FODS for his own; round-average value with a timeline note; the map and the Trades page,
+ideas unchanged; `docs/NBA-DYNASTY.md` → "Other teams' picks"). Left on the list: the hot/cold-start dynasty study (late
+Nov), NFL custom scans, NBA model round 5; later the offseason planner, the iPhone app, the golf league.
 **Status (Oct 28, Session 3p):** **Slack for scouting other teams** built (Kyle's pick "B": a Slack app with his own
 read-only user token on Trigger.dev; every channel and his DMs with the other owners; read and draft; "League talk" on the
 League tab + targeted pushes; `docs/SLACK-INTEL.md`). Live once merged, Deploy jobs run and `SLACK_USER_TOKEN` set (SETUP §11).

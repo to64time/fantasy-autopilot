@@ -7,10 +7,11 @@ import { latestReadRequest, latestSnapshot, latestTeamSnapshot } from "@/lib/dat
 import { signed, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
 import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
+import { pickTimelineNote } from "@fa/planner/nba-league";
 import { type DynastyPayload, type TradeTeamInput, gradeHawksTrade, pickKey, verdictTone } from "@/lib/hawks-trade";
 
 type Status = TradeTeamInput["players"][number]["status"];
-type TeamValues = { teamId: string; teamName: string; date: string; model: string; ros: RosPlayerValue[]; players: Array<{ id: string; name: string; positions: string[]; status: Status }>; unmatched: string[]; generatedAt: string; dynasty?: DynastyPayload };
+type TeamValues = { teamId: string; teamName: string; date: string; model: string; ros: RosPlayerValue[]; players: Array<{ id: string; name: string; positions: string[]; status: Status }>; unmatched: string[]; generatedAt: string; dynasty?: DynastyPayload; picks?: Array<{ year: number; round: 1 | 2; from: string; fromTeamId?: string }> };
 /** "2026-27" for 2027. */
 const seasonLabel = (s: number) => `${s - 1}-${String(s % 100).padStart(2, "0")}`;
 const list = (v: string | string[] | undefined) => (v === undefined ? [] : Array.isArray(v) ? v : [v]).flatMap((s) => s.split(",")).map((s) => s.trim()).filter(Boolean);
@@ -45,7 +46,12 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const fromMap = team && leagueSnap?.payload.values[team.id] ? { payload: { ...leagueSnap.payload.values[team.id]!, generatedAt: leagueSnap.payload.generatedAt } as TeamValues, fetchedAt: leagueSnap.fetchedAt } : undefined;
   const values = fromMap && (!ownRead || fromMap.fetchedAt > ownRead.fetchedAt) ? fromMap : ownRead;
   const minePlayers: TradeTeamInput["players"] = plan.roster ?? [...plan.starters.map((s) => ({ id: s.id ?? s.name, name: s.name, status: "active" as Status })), ...plan.bench.map((b) => ({ id: b.id ?? b.name, name: b.name, status: (b.slot === "IR" ? "ir" : "reserve") as Status }))];
-  const give = list(q.give), get = list(q.get), givePicks = list(q.picks);
+  const give = list(q.give), get = list(q.get), givePicks = list(q.picks), getPicks = list(q.tpicks);
+  // The original team's timeline (tonight's map) is a note beside a pick, never a change to its value (Kyle, Oct 28 2026).
+  const timelineOf = (fromTeamId: string | undefined, from: string) => {
+    const t = leagueSnap?.payload.map.find((x) => x.teamId === fromTeamId || x.shortName === from || x.name.endsWith(from));
+    return pickTimelineNote(t?.timeline, from);
+  };
   const rosOf = (ros: readonly RosPlayerValue[], id: string) => ros.find((r) => r.id === id);
   const option = (p: { id: string; name: string; status: Status }, ros: readonly RosPlayerValue[], d?: DynastyPayload) => {
     const v = rosOf(ros, p.id);
@@ -61,14 +67,15 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const byRos = (ros: readonly RosPlayerValue[]) => (a: { id: string }, b: { id: string }) => (rosOf(ros, b.id)?.ros ?? -1) - (rosOf(ros, a.id)?.ros ?? -1);
   const ruleset = capSnap ? requireRuleset(capSnap.payload.ruleset) : undefined;
   const result =
-    values && (give.length || get.length || givePicks.length)
+    values && (give.length || get.length || givePicks.length || getPicks.length)
       ? gradeHawksTrade({
           date: easternToday(new Date()),
           me: { name: myName, players: minePlayers, ros: myRos, cap: capSnap?.payload.page, dynasty: plan.dynasty },
-          them: { name: values.payload.teamName, players: values.payload.players, ros: values.payload.ros, rosters: rostersSnap?.payload.page, dynasty: values.payload.dynasty },
+          them: { name: values.payload.teamName, players: values.payload.players, ros: values.payload.ros, rosters: rostersSnap?.payload.page, dynasty: values.payload.dynasty, ...(values.payload.picks ? { picks: values.payload.picks } : {}) },
           give,
           get,
           givePicks,
+          getPicks,
           ruleset,
         })
       : undefined;
@@ -106,22 +113,27 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
                 <select name="picks" multiple size={10} defaultValue={givePicks}>{capSnap.payload.page.picks.map((p) => <option key={pickKey(p)} value={pickKey(p)}>{pickLabel(p)}{p.tradeable === false ? " · locked (Stepien)" : ""}{pickValue(p)}</option>)}</select>
               </label>
             ) : null}
+            {values.payload.picks?.length ? (
+              <label className="field">Their picks I get
+                <select name="tpicks" multiple size={10} defaultValue={getPicks}>{values.payload.picks.map((p) => <option key={pickKey(p)} value={pickKey(p)}>{pickLabel(p)}{pickValue(p)} · {timelineOf(p.fromTeamId, p.from)}</option>)}</select>
+              </label>
+            ) : null}
             <div className="row" style={{ alignItems: "flex-end" }}><button className="btn go" type="submit">Grade</button></div>
           </form>
         ) : null}
-        {result ? <TradeResult result={result} theirName={values!.payload.teamName} /> : null}
+        {result ? <TradeResult result={result} theirName={values!.payload.teamName} timelineOf={timelineOf} /> : null}
       </section>
       <ul className="notes">
         <li>The verdict is five seasons (this one and four more, each × 0.9 of the one before, your choice): each season lineup-weighted (the top 6 in full, the rest × 0.3), this season from the rest-of-season values, later ones from the aging curve (age and the last three seasons) or a rookie&apos;s draft slot; accept at +0.5 points a game across the window, reject at −0.5 (docs/NBA-DYNASTY.md). This season alone is shown beside it, the same numbers as <code>pnpm hawks:trade</code>. Contracts and the league fee are facts, not in the verdict; the salary check is the CBA&apos;s.</li>
         <li>Picks you send are valued at their round&apos;s average slot from their rookie season on; a pick beyond the window counts 0 here.{plan.dynasty ? "" : " No dynasty values on this plan yet: the next Hawks plan run makes them."}</li>
-        <li>Their picks are not read yet, so picks coming to you are not in the form; the Stepien rule is checked for the picks you send.</li>
+        <li>{values?.payload.picks?.length ? `${team?.name ?? "Their"} picks come from Fantrax's roster answer (read ${when(values.fetchedAt)}), valued the same way; the Stepien rule is checked on both sides. The note beside each pick is the original team's timeline on tonight's map: a rebuilder's pick is likely a lottery pick, a contender's late; it changes no number.` : "Their picks are not in this read yet (reads since Oct 28 2026 carry them: read the team again); the Stepien rule is checked for the picks you send."}</li>
         {rostersSnap?.payload.error ? <li className="warn">FODS&apos;s Rosters page: {rostersSnap.payload.error}</li> : null}
       </ul>
     </>
   );
 }
 
-function TradeResult({ result, theirName }: { result: ReturnType<typeof gradeHawksTrade>; theirName: string }) {
+function TradeResult({ result, theirName, timelineOf }: { result: ReturnType<typeof gradeHawksTrade>; theirName: string; timelineOf: (fromTeamId: string | undefined, from: string) => string }) {
   const { grade, check, dynasty } = result;
   return (
     <div className="card stack-sm" style={{ borderColor: "var(--ink)" }}>
@@ -147,7 +159,7 @@ function TradeResult({ result, theirName }: { result: ReturnType<typeof gradeHaw
                   <tr key={side + a.id}>
                     <td>{side === "give" ? "I give" : "I get"}: {a.name}</td>
                     {a.values.map((v, i) => <td key={i} className="r">{v.toFixed(0)}</td>)}
-                    <td className="wrap-text muted">{a.note ?? (a.kind === "pick" ? "round average" : "")}</td>
+                    <td className="wrap-text muted">{a.note ?? (a.kind === "pick" ? `round average; ${timelineOf(undefined, a.name.replace(/.*\(([^)]+)\).*/, "$1"))}` : "")}</td>
                     <td className="wrap-text">{a.kind === "pick" ? "rookie scale (CBA Pg. 11)" : c?.found ? `${c.salary != null ? money(c.salary) : "—"} this season${c.through ? `, through ${c.through}` : ""}${c.flags.length ? ` (${c.flags.join(", ")})` : ""}` : "not read"}</td>
                   </tr>
                 );

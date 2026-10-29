@@ -54,7 +54,7 @@ export function poolRoster(pool: readonly PoolPlayer[], period: number): Fantrax
     locked: false,
     ...(p.tag ? { tag: p.tag } : {}),
   }));
-  return { teamId: FREE_AGENT_TEAM, period, players, statusTotals: [], opponentTeamIds: [], teams: [{ id: FREE_AGENT_TEAM, name: "Free agents", shortName: "FA" }] };
+  return { teamId: FREE_AGENT_TEAM, period, players, statusTotals: [], opponentTeamIds: [], teams: [{ id: FREE_AGENT_TEAM, name: "Free agents", shortName: "FA" }], picks: [] };
 }
 
 const ESPN_POS: Record<string, string[]> = { PG: ["G"], SG: ["G"], G: ["G"], SF: ["F"], PF: ["F"], F: ["F"], C: ["C"], "F-C": ["F", "C"], "G-F": ["G", "F"] };

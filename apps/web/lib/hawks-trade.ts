@@ -68,6 +68,8 @@ export interface TradeTeamInput {
   ros: readonly RosPlayerValue[];
   /** Later-season values (plans and reads since the dynasty values shipped). */
   dynasty?: DynastyPayload;
+  /** The picks the team owns as Fantrax lists them (reads since Oct 28 2026; the other team's side of a pick trade). */
+  picks?: ReadonlyArray<{ year: number; round: 1 | 2; from: string }>;
 }
 
 export interface HawksTradeInput {
@@ -77,6 +79,8 @@ export interface HawksTradeInput {
   give: readonly string[];
   get: readonly string[];
   givePicks: readonly string[];
+  /** Their picks I get (`pickKey`s of `them.picks`; Kyle, Oct 28 2026). */
+  getPicks?: readonly string[];
   /** The ruleset of the latest FODS read (its `cap` block); without one the salaries are not checked. */
   ruleset?: Ruleset;
 }
@@ -145,10 +149,19 @@ function dynastyGrade(input: HawksTradeInput): { grade?: NbaDynastyGrade; note?:
       const row = d.picks.find((x) => x.year === p.year && x.round === p.round);
       return { id: PICK_ID + pickKey(p), name: `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`, kind: "pick" as const, values: row?.values ?? seasons.map(() => 0) };
     });
+  const theirPicks: DynastyAsset[] = (them.picks ?? [])
+    .filter((p) => (input.getPicks ?? []).includes(pickKey(p)))
+    .map((p) => {
+      const row = d.picks.find((x) => x.year === p.year && x.round === p.round);
+      return { id: PICK_ID + pickKey(p), name: `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`, kind: "pick" as const, values: row?.values ?? seasons.map(() => 0) };
+    });
   const gamesLeft = Math.max(0, ...me.ros.map((r) => r.gamesRemaining));
-  const grade = gradeNbaDynastyTrade({ roster: [...dynastyAssets(me, d), ...picks], gives: [...input.give, ...picks.map((p) => p.id)] }, { roster: dynastyAssets(them, them.dynasty), gives: input.get }, { seasons, weights, gamesLeft });
+  const grade = gradeNbaDynastyTrade({ roster: [...dynastyAssets(me, d), ...picks], gives: [...input.give, ...picks.map((p) => p.id)] }, { roster: [...dynastyAssets(them, them.dynasty), ...theirPicks], gives: [...input.get, ...theirPicks.map((p) => p.id)] }, { seasons, weights, gamesLeft });
   return { grade };
 }
+
+/** Their picks in the trade, as the cap check wants them. */
+const theirGivesPicks = (input: HawksTradeInput): DraftPick[] => (input.them.picks ?? []).filter((p) => (input.getPicks ?? []).includes(pickKey(p))).map((p) => ({ year: p.year, round: p.round, from: p.from }));
 
 const salaryIn = (c: FodsContract | undefined, season: string) => c?.years.find((y) => y.season === season)?.salary ?? 0;
 const onPayroll = (c: FodsContract | undefined) => !!c && (c.unit === "active" || c.unit === "ir");
@@ -223,7 +236,14 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
     ownedPicks: me.cap.picks.map((p) => ({ year: p.year, round: p.round, from: p.from })),
     mainRoster: mainRoster(me),
   };
-  const b: CapTradeSide = { team: them.name, payroll: theirPayroll, gives: input.get.map((id) => capContract(them, id, block?.contracts)), mainRoster: mainRoster(them) };
+  const b: CapTradeSide = {
+    team: them.name,
+    payroll: theirPayroll,
+    gives: input.get.map((id) => capContract(them, id, block?.contracts)),
+    givesPicks: theirGivesPicks(input),
+    ...(them.picks ? { ownedPicks: them.picks.map((p) => ({ year: p.year, round: p.round, from: p.from })) } : {}),
+    mainRoster: mainRoster(them),
+  };
   const check = checkTradeSalary(input.ruleset, { date: input.date, a, b });
   const contracts = [...contractFacts("give", me, input.give, myContracts), ...contractFacts("get", them, input.get, block?.contracts)];
   const nameOf = (team: TradeTeamInput, id: string) => team.players.find((p) => p.id === id)?.name ?? id;

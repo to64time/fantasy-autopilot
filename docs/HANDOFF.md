@@ -23,9 +23,40 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - **Hawks dates:** Nov 15 offseason signings tradeable; Jan 1 two-ways + final-year extensions (pushes Dec 18 and 29);
   Jan 15 trade deadline (pushes Jan 1 and 12).
 - **Built after this block (Session 3p, Oct 28 afternoon):** Slack league talk (`docs/SLACK-INTEL.md`), **live** (PR #56, Deploy jobs 25, 5:13 PM PT); waits on `SLACK_USER_TOKEN` (SETUP §11) for its first read.
-- **Build plan left (Kyle picks):** other teams' picks (after
+- **Built after this block (Session 3q, Oct 28 evening):** other teams' picks from Fantrax on the map and the Trades page (`docs/NBA-DYNASTY.md` → "Other teams' picks").
+- **Build plan left (Kyle picks):** ~~other teams' picks~~ (built, 3q) (after
   FODS; recommended next, before the Jan 15 deadline), the hot/cold-start dynasty study (late Nov), NFL custom scans,
   NBA model round 5; later the 2027 offseason planner, the iPhone home-screen app, the golf league.
+
+## Session 3q — Wed Oct 28, 2026 (5:30 PM PT on) — other teams' picks (Kyle's pick "A")
+- Kyle: "build A, other teams' picks". Found first: Fantrax's `getTeamRosterInfo` answer carries `draftPicksData` (every
+  pick seven drafts out with its original owner), and on the fixtures the Hawks' 33 picks match FODS's My Team page code
+  for code (Oct 20-21). So no FODS cookie is needed. Asked (multiple choice), all three the recommended option; recorded in
+  `leagues/hawks/front-office.json` → `picks`:
+  - **Source: Fantrax, in the nightly sweep**; FODS stays the source for his own picks' Stepien lock status, a
+    disagreement flagged on the Cap tab.
+  - **Round-average value with a timeline note** (his Oct 27 rule stands; the original team's timeline is a note on
+    the Trades page, never a change to the number; projecting the slot from the standing would need its own study).
+  - **Map + Trades page, ideas unchanged** (player-for-player, his Oct 27 "no pick sweetener").
+- **Built** (`docs/NBA-DYNASTY.md` → "Other teams' picks"):
+  - `@fa/connector-fantrax` `parseDraftPicks` → `FantraxRoster.picks` (year, round, original owner's code and id);
+    `draftPicksData` now kept in the `fantrax-roster` archive.
+  - `@fa/planner` `nba/league.ts`: `LeagueTeamInput.picks`, `LeagueMapOptions` (`pickValues`, `stepien`),
+    `LeagueTeamView.picks` (firsts, seconds, window value at the round mean, its rank, Stepien gaps, origins per draft), a
+    pick as `top` asset (`kind: "pick"`), `pickTimelineNote`, `pickName`.
+  - Worker: `HawksTeamValues.picks` (every values snapshot, the trade-partner reads too); the sweep hands the map every
+    team's picks with `pickWindowValues` and `stepienGaps`, compares mine with FODS's when read (`comparePicks` →
+    `picksCheck`), counts them in its text ("957 picks" on the test's 29 copies).
+  - Site: the map's **Picks** column (n × 1st, n × 2nd, #rank by value, Stepien gaps; hover for each draft's origins; a
+    pick as best asset), the Trades page's **Their picks I get** (`tpicks`; valued the same way; the timeline note on each;
+    `getPicks` → their side's `givesPicks` / `ownedPicks`, so the Stepien rule is checked for both teams), the Cap tab's
+    Fantrax-vs-FODS line.
+  - Tests: fantrax +assertions (33 picks, 15 1sts, the 2027 1sts ATL/CLE/LAC/MIA; the archive keeps the block), planner +2,
+    worker +assertions (picks on every value, the map, no cross-check without FODS), web +assertions (a pick I get is
+    their asset; Stepien checked on their side; an unread pick is not graded).
+- **Next:** merge, Deploy jobs (no migration); the first map with picks comes with tonight's sweep (after 10:40 PM PT).
+
+---
 
 ## Session 3p — Wed Oct 28, 2026 (3 PM PT on) — Slack: league talk (Kyle's pick "B")
 - Kyle: "build B, Slack". Asked first (multiple choice); recorded in `leagues/hawks/front-office.json` → `slack`:

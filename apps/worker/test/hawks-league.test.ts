@@ -78,10 +78,17 @@ describe("the nightly league map", () => {
     expect(s.map.filter((t) => t.timeline === "contender")).toHaveLength(10);
     expect(s.ideas).toEqual([]);
     expect(s.salaries).toEqual({});
+    // Every team's picks ride on its values (the capture's 33, under each team's id); no FODS read, so no cross-check.
+    expect(s.values[MINE]!.picks).toHaveLength(33);
+    expect(s.values[MINE]!.picks[0]).toMatchObject({ year: 2027, round: 1, from: "ATL" });
+    expect(s.map.find((t) => t.teamId === MINE)!.picks).toMatchObject({ firsts: 15, seconds: 18, stepienGaps: [] });
+    expect(s.map.find((t) => t.teamId === MINE)!.picks!.value).toBeGreaterThan(0);
+    expect(s.picksCheck).toBeUndefined();
+    expect(r.text).toContain("957 picks");
     // No recorded free-agent pool and one roster not read: no list, and the reason (ESPN cannot stand in).
     expect(s.freeAgentsNote).toMatch(/^no free-agent list: Fantrax's was not read .* and 1 rosters were not read/);
     expect(s.calendar.dates.map((d) => d.id)).toContain("trade-deadline");
-    expect(r.text).toMatch(/29 rosters read \(1 failed: Boston Celtics\); 0 trade ideas; salaries unchecked/);
+    expect(r.text).toMatch(/29 rosters read \(1 failed: Boston Celtics\); 957 picks; 0 trade ideas; salaries unchecked/);
     const [row] = await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-league"));
     expect(row).toMatchObject({ leagueId: "hawks", periodKey: "2026-10-28" });
     expect((row!.payload as HawksLeagueSnapshot).map).toHaveLength(29);
