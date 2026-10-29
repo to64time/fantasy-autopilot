@@ -21,6 +21,7 @@ player's own spread, independent draws.
 | 3 D | second / third night back | 0.55 / 0.72, +0.12 lineup pts | v1.3 |
 | 4 | vacated minutes | worse at every β | no change |
 | 5 | rest of season after a return | lift −5% on the returned samples; starters −0.08 low | no change |
+| 6 | starters back from an injury (pre-registered Oct 29) | — | — |
 
 The dynasty layer (later seasons and draft picks for the Hawks' trade grade, Oct 27-28 2026) has its own deep dive:
 `docs/NBA-DYNASTY.md` (aging curve A2, draft-slot curve S1, `fixtures/models/nba-dynasty-v1.json`).
@@ -513,3 +514,46 @@ By games since the absence (test; realized share, L, C\*): 1 → 0.542, 0.381, 0
 - **Not pre-registered, worth a study:** the rotation players' −0.08 held on both sample sets. A rule for them alone
   (returned, played 0.8 or more before the absence → the share before it, shrunk) would touch about 1 in 4 returned
   samples and none of the deep bench; it needs its own pre-registration, with the rotation MSE as the gate.
+
+## Round 6 — the starters back from an injury, pre-registered (Oct 29, 2026, before the run)
+Kyle's pick (Oct 29, "start round 6"): round 5's one finding that held on both sample sets. A **returned rotation
+player** (round 5's subset, unchanged): a pool sample whose 20 appearance flags hold a run of 5 or more missed team
+games (the latest such run, `lastAbsence`) followed by `g` ≥ 1 team games, with 3 or more flags before the run played
+at 0.8 or more. The live rule L (half the 3-game + half the 20-game share) charges him the games he missed and runs
+0.071 (train 2024-2025, n 3,101) and 0.079 (test 2026, n 1,603) low on them: a starter back from an injury is
+undervalued in every rest-of-season number (the trade grade, the league map, the free-agent lists, the contracts
+board). Round 5's rules touched every returned sample and lifted the deep bench with him; this round touches the
+rotation subset only, about 1 in 4 returned samples, and no one else. Same seasons, split, samples and target as
+round 5 (`rosReturnSamples`: realized played share over the team's next 20 games, tonight included, 10 or more of
+them on record). `pnpm backtest:nba:ros-rotation`.
+
+- **Candidates** (for returned rotation samples only; every other sample keeps L, so the all-sample and returned-sample
+  MSE move only through this subset). `S` = the played share of his flags before the absence (3 or more of them, 0.8
+  or more by the definition):
+  - **B1 before-share blend**: (1 − w) × L + w × S, one weight w on the grid 0.05, 0.10, …, 1.00 fitted on the
+    training seasons (lowest rotation MSE).
+  - **B2 offset by games since**: min(1, L + δ[b]), `b` round 5's bucket of `g` (1, 2, 3-5, 6-10, 11-15) and δ[b] the
+    training seasons' mean of realized − L in that bucket, shrunk with 10 pseudo-samples toward 0.
+  - **B3 rotation lift**: max(L, rate[b]), round 5's R2 refitted on the rotation samples alone (the realized share in
+    each bucket, 10 pseudo-samples toward L's mean there).
+  - **C\*** = the candidate with the lowest rotation MSE on the training seasons; only C\* is scored on the test season
+    against L, once.
+- **Metrics** (test season): MSE and bias on the returned rotation samples; the paired gain (L's squared error minus
+  C\*'s, per sample) with its standard error **clustered by player** (a player's samples on consecutive days are not
+  independent; about 1,600 samples are far fewer returns); MSE on all returned samples and on all samples; realized
+  share against L and C\* by bucket.
+- Hypotheses:
+  - N25. B1's weight lands between 0.3 and 0.7: the share before the absence carries his role, but an absence also
+    predicts more of them, so S alone overshoots (as R1 did, +0.085 on the rotation).
+  - N26. B1 is C\*: S separates the starter from the 0.8 fringe player, which neither bucket rule can see.
+  - N27. C\* clears the gate below on the test season.
+  - N28 (described, not gated). The realized share of the rotation samples is flat across the buckets (within 0.10 from
+    1 to 11-15 games since): for a starter the return is real from the first game, unlike the deep bench's.
+- **Promotion**: C\* ships as `fit.params.rosRotation` (`nba-daily-v1.4`), read by `rosPlayRate` only, if on the test
+  season the rotation MSE falls by **5% or more** against L **and** the paired gain is more than **2 clustered
+  standard errors** above zero (the returned and all-sample MSE then cannot rise, the rule touching only this subset;
+  checked anyway). The bar is lower than round 5's 10% on purpose: L's bias alone is 0.079² ≈ 0.0062 of the rotation
+  MSE 0.0726, so removing it entirely is worth about 8.6%; a rule that reaches 5% has removed most of it. Tonight's
+  P(plays) (A1 + the returned rule) is unchanged either way, and `rosReturned` stays absent.
+- Out of scope, as in round 5: a player still out (his tag, not his flags, sets his number until a season of ESPN
+  snapshots exists) and the first game back (`g` = 0: nothing says yet that he is back).
