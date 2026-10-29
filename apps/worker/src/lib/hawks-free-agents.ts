@@ -6,6 +6,9 @@
  * (`@fa/planner` `freeAgentLists`). When Fantrax's list cannot be read, ESPN's NBA rosters minus every rostered player
  * stand in, but only when all 30 rosters were read (a team not read would make its players look free).
  * `freeAgentPush` (each Hawks plan run, the 9 AM one first) pushes a free agent who would start, once per player.
+ * Namesakes (Oct 29 2026: a guard on no NBA team called "Jalen Johnson" was valued from the Hawks star's record): the
+ * pool's name matches go through `@fa/planner` `NameGuard` (no ESPN player a rostered one holds; none on an NBA team for
+ * a player Fantrax shows on none), and a list built before the guard never pushes.
  * Nothing is signed here: Kyle makes every signing through the agent or the G-League bid, and posts it on WordPress.
  */
 import type { FodsCapPage } from "@fa/connector-fods";
@@ -16,7 +19,7 @@ import { type FreeAgentInput, type FreeAgentLists, type HawksRosterState, freeAg
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
 import type { DynastyFit, NbaFit } from "@fa/models";
-import { type NbaIdCrosswalk, resolveNbaIds } from "@fa/planner";
+import { type NameGuard, type NbaIdCrosswalk, dynastyPlayerInputs, resolveNbaIds } from "@fa/planner";
 import { type HawksSources, type HawksTeamValues, hawksTeamValues } from "./hawks";
 import { boardValues, seasonPace } from "./hawks-contracts";
 
@@ -33,6 +36,8 @@ export interface FreeAgentsSnapshot {
   competeSeason: number;
   starterLine?: number;
   lists: FreeAgentLists;
+  /** Pool players the name guard left unvalued, and why; on every list built since the guard (Oct 29 2026). */
+  namesakes?: Array<{ id: string; name: string; reason: string }>;
 }
 
 /** Pool players as a pseudo-roster (everyone on the reserve), so `hawksTeamValues` values them like a real team. */
@@ -64,6 +69,22 @@ export function espnPool(sources: HawksSources, rosteredAthletes: ReadonlySet<st
   return sources.espnRosters
     .filter((r) => r.team && !rosteredAthletes.has(r.athleteId))
     .map((r) => ({ scorerId: `espn:${r.athleteId}`, name: r.name, nbaTeam: r.team, position: r.position, positions: ESPN_POS[r.position] ?? ["G"], minorsEligible: false }));
+}
+
+/**
+ * The ESPN ids the rostered players resolve to (the crosswalk, a unique name on ESPN's rosters, else a unique name in
+ * the past seasons' lines, as `hawksTeamValues` resolves them): no free agent's name may take one.
+ */
+export function heldAthletes(players: ReadonlyArray<{ id: string; name: string }>, sources: HawksSources, opts: { crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string> }): Set<string> {
+  const ids = resolveNbaIds(players, sources.espnRosters, opts);
+  const resolved = players.map((p) => ({ ...p, athleteId: ids.get(p.id)?.athleteId }));
+  const all = sources.dynasty ? dynastyPlayerInputs(resolved, { dynasty: sources.dynasty, espnRosters: sources.espnRosters, history: sources.history }, opts.aliases) : resolved;
+  return new Set(all.map((p) => p.athleteId).filter((x): x is string => !!x));
+}
+
+/** The pool's name guard: every held ESPN id, and the pool players Fantrax shows on no NBA team. */
+export function poolGuard(pool: readonly PoolPlayer[], held: ReadonlySet<string>): NameGuard {
+  return { taken: held, noTeam: new Set(pool.filter((p) => !p.nbaTeam).map((p) => p.scorerId)) };
 }
 
 /** NBA games we can count (this season + the dynasty's past seasons), and whether that is his whole career. */
@@ -158,6 +179,7 @@ export interface FreeAgentBuild {
 /** The two lists from tonight's reads; undefined (with why) when there is no pool to value. */
 export async function buildFreeAgents(db: Db, b: FreeAgentBuild): Promise<{ snapshot?: FreeAgentsSnapshot; note: string }> {
   const rostered = new Set(b.values.flatMap((v) => v.players.map((p) => p.id)));
+  const held = heldAthletes(b.values.flatMap((v) => v.players.map((p) => ({ id: p.id, name: p.name }))), b.sources, { crosswalk: b.crosswalk, aliases: b.aliases });
   let pool: PoolPlayer[];
   let source: FreeAgentsSnapshot["source"];
   let sourceNote: string;
@@ -166,14 +188,13 @@ export async function buildFreeAgents(db: Db, b: FreeAgentBuild): Promise<{ snap
     source = "fantrax";
     sourceNote = `Fantrax's free-agent list (${b.pool.length} read${b.pool.length > pool.length ? `; ${b.pool.length - pool.length} on a roster tonight left out` : ""})`;
   } else if (b.failures === 0) {
-    const all = b.values.flatMap((v) => v.players.map((p) => ({ id: p.id, name: p.name })));
-    const ids = resolveNbaIds(all, b.sources.espnRosters, { crosswalk: b.crosswalk, aliases: b.aliases });
-    pool = espnPool(b.sources, new Set([...ids.values()].map((m) => m.athleteId).filter((x): x is string => !!x)));
+    pool = espnPool(b.sources, held);
     source = "espn";
     sourceNote = `ESPN's NBA rosters minus every rostered player (Fantrax's list not read: ${b.poolError ?? "unknown"}); check a player is free on Fantrax before you act`;
   } else return { note: `no free-agent list: Fantrax's was not read (${b.poolError ?? "unknown"}) and ${b.failures} rosters were not read, so ESPN's rosters cannot stand in` };
-  const valued = hawksTeamValues({ roster: poolRoster(pool, b.period), sources: b.sources, fit: b.fit, date: b.date, crosswalk: b.crosswalk, aliases: b.aliases, dynastyFit: b.dynastyFit });
-  const resolved = resolveNbaIds(pool.filter((p) => !p.scorerId.startsWith("espn:")).map((p) => ({ id: p.scorerId, name: p.name })), b.sources.espnRosters, { crosswalk: b.crosswalk, aliases: b.aliases });
+  const guard = poolGuard(pool, held);
+  const valued = hawksTeamValues({ roster: poolRoster(pool, b.period), sources: b.sources, fit: b.fit, date: b.date, crosswalk: b.crosswalk, aliases: b.aliases, dynastyFit: b.dynastyFit, guard });
+  const resolved = resolveNbaIds(pool.filter((p) => !p.scorerId.startsWith("espn:")).map((p) => ({ id: p.scorerId, name: p.name })), b.sources.espnRosters, { crosswalk: b.crosswalk, aliases: b.aliases, guard });
   const athleteOf = (id: string) => (id.startsWith("espn:") ? id.slice(5) : resolved.get(id)?.athleteId);
   const inputs = freeAgentInputs(valued, b.sources, athleteOf, pool);
   const mine = b.values.find((v) => v.teamId === b.myTeamId)!;
@@ -194,9 +215,11 @@ export async function buildFreeAgents(db: Db, b: FreeAgentBuild): Promise<{ snap
     ...(b.ruleset.cap ? { cap: b.ruleset.cap } : {}),
     gLeagueClaimsInSeason: b.gLeagueClaimsInSeason,
   });
-  const snapshot: FreeAgentsSnapshot = { date: b.date, generatedAt: b.now.toISOString(), source, sourceNote, myName: mine.teamName, competeSeason: b.competeSeason, ...(line ? { starterLine: Math.round(line.value) } : {}), lists };
+  const namesakes = valued.namesakes ?? [];
+  if (namesakes.length) lists.notes.push(`Not valued, ${namesakes.length === 1 ? "a namesake" : "namesakes"}: ${namesakes.map((n) => `${n.name} (${n.reason})`).join("; ")}.`);
+  const snapshot: FreeAgentsSnapshot = { date: b.date, generatedAt: b.now.toISOString(), source, sourceNote, myName: mine.teamName, competeSeason: b.competeSeason, ...(line ? { starterLine: Math.round(line.value) } : {}), lists, namesakes };
   await saveSnapshot(db, { leagueId: HAWKS, source, kind: "hawks-free-agents", periodKey: b.date, fetchedAt: b.now, payload: snapshot });
-  return { snapshot, note: `free agents: ${inputs.length} valued (${source}); ${lists.helpNow.filter((p) => p.wouldStart).length} would start` };
+  return { snapshot, note: `free agents: ${inputs.length} valued (${source}); ${lists.helpNow.filter((p) => p.wouldStart).length} would start${namesakes.length ? `; ${namesakes.length} namesake${namesakes.length === 1 ? "" : "s"} not valued` : ""}` };
 }
 
 // ---- The push: a free agent who would start, once per player (Kyle, Oct 28 2026) ----
@@ -210,7 +233,8 @@ export interface FreeAgentPush {
 /** Pushes the free agents of the latest list who would start and were never pushed; records them. */
 export async function freeAgentPush(db: Db, deps: { now: Date; notify: (p: FreeAgentPush) => Promise<void> }): Promise<{ pushed: string[] }> {
   const latest = await latestPayload<FreeAgentsSnapshot>(db, "hawks-free-agents");
-  if (!latest) return { pushed: [] };
+  // A list built before the namesake guard (Oct 29 2026) never pushes: its "would start" may be a namesake's.
+  if (!latest?.payload.namesakes) return { pushed: [] };
   const sent = await latestPayload<{ ids: string[] }>(db, "hawks-fa-pushed");
   const done = new Set(sent?.payload.ids ?? []);
   const due = latest.payload.lists.helpNow.filter((p) => p.wouldStart && !done.has(p.id));

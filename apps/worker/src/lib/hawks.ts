@@ -32,7 +32,7 @@ import {
 } from "@fa/ingest";
 import type { DynastyFit, DynastySeason, NbaFit } from "@fa/models";
 import { appearanceRate, buildDynastySeason, projectNba, seasonStartLines } from "@fa/models";
-import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type DynastySources, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, dynastyPickTable, dynastyPlayerInputs, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
+import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type DynastySources, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NameGuard, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, dynastyPickTable, dynastyPlayerInputs, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { type Db, snapshots } from "@fa/db";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
@@ -405,14 +405,14 @@ async function loadDynastySources(season: number, ruleset: Ruleset, text: (key: 
  * table; undefined without a fit, and a note instead of values when the inputs could not be loaded. A player off this
  * season's ESPN rosters is found by name in the past seasons' lines (unique matches only), so last season counts.
  */
-export function hawksDynasty(players: ReadonlyArray<{ id: string; name: string; athleteId?: string }>, sources: HawksSources, fit: DynastyFit | undefined, aliases: Record<string, string> = {}): HawksDynasty | undefined {
+export function hawksDynasty(players: ReadonlyArray<{ id: string; name: string; athleteId?: string }>, sources: HawksSources, fit: DynastyFit | undefined, aliases: Record<string, string> = {}, guard?: NameGuard): HawksDynasty | undefined {
   if (!fit) return undefined;
   const d = sources.dynasty;
   if (!d) return { model: fit.version, currentSeason: 0, window: fit.window, values: [], picks: [], note: sources.dynastyError ?? "dynasty inputs were not loaded for this run" };
   // The current season's start (study C, Oct 28 2026): each team's games so far, capped at the largest shipped checkpoint.
   const maxCheckpoint = Math.max(0, ...(fit.aging.start?.checkpoints.map((c) => c.n) ?? []));
   const start = fit.aging.start && sources.ruleset ? seasonStartLines([...flatten(sources.history)].filter((g) => g.season === d.currentSeason), sources.ruleset, maxCheckpoint) : undefined;
-  const values = nbaDynastyValues({ fit, currentSeason: d.currentSeason, seasons: d.seasons, draft: d.draft, ...(start ? { start } : {}) }, dynastyPlayerInputs(players, { dynasty: d, espnRosters: sources.espnRosters, history: sources.history }, aliases));
+  const values = nbaDynastyValues({ fit, currentSeason: d.currentSeason, seasons: d.seasons, draft: d.draft, ...(start ? { start } : {}) }, dynastyPlayerInputs(players, { dynasty: d, espnRosters: sources.espnRosters, history: sources.history }, aliases, guard));
   return { model: fit.version, currentSeason: d.currentSeason, window: fit.window, values, picks: dynastyPickTable(fit, d.currentSeason) };
 }
 
@@ -471,17 +471,20 @@ export interface HawksTeamValues {
   dynasty?: HawksDynasty;
   /** The team's draft picks as Fantrax lists them (Kyle, Oct 28 2026: other teams' picks). */
   picks: FantraxRoster["picks"];
+  /** With a name guard (the free-agent pool): the players whose name match it refused, and why. */
+  namesakes?: Array<{ id: string; name: string; reason: string }>;
 }
 
 /**
  * Another team's rest-of-season values (a trade partner's), computed exactly as the Hawks' own in `planHawksDay`: the
  * same id matching, the same newest-wins injury report (ESPN against the tag on this read; no tag history for them),
  * the same projection. The site grades a trade from this and the latest plan's `ros`, as `pnpm hawks:trade` does.
+ * `guard` is for the free-agent pool only (`NameGuard`): a namesake of a rostered player gets no history.
  */
-export function hawksTeamValues(input: { roster: FantraxRoster; sources: HawksSources; fit: NbaFit; date: string; crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string>; dynastyFit?: DynastyFit }): HawksTeamValues {
+export function hawksTeamValues(input: { roster: FantraxRoster; sources: HawksSources; fit: NbaFit; date: string; crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string>; dynastyFit?: DynastyFit; guard?: NameGuard }): HawksTeamValues {
   const { roster, sources, date } = input;
   const ruleset = hawksRuleset(sources);
-  const resolved = resolveNbaIds(roster.players.map((p) => ({ id: p.scorerId, name: p.name })), sources.espnRosters, { crosswalk: input.crosswalk, aliases: input.aliases });
+  const resolved = resolveNbaIds(roster.players.map((p) => ({ id: p.scorerId, name: p.name })), sources.espnRosters, { crosswalk: input.crosswalk, aliases: input.aliases, guard: input.guard });
   const inputs: RosPlayerInput[] = [];
   const players: HawksTeamValues["players"] = [];
   const unmatched: string[] = [];
@@ -495,8 +498,14 @@ export function hawksTeamValues(input: { roster: FantraxRoster; sources: HawksSo
     inputs.push(rosInput(p, m.athleteId, espn?.team, report.injury, sources, date, true));
   }
   const name = roster.teams.find((t) => t.id === roster.teamId)?.name ?? roster.teamId;
-  const dynasty = hawksDynasty(roster.players.map((p) => ({ id: p.scorerId, name: p.name, athleteId: resolved.get(p.scorerId)?.athleteId })), sources, input.dynastyFit, input.aliases);
-  return { teamId: roster.teamId, teamName: name, date, model: `projection ${input.fit.version}`, ros: nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: inputs }), players, unmatched, ...(dynasty ? { dynasty } : {}), picks: roster.picks ?? [] };
+  const dynasty = hawksDynasty(roster.players.map((p) => ({ id: p.scorerId, name: p.name, athleteId: resolved.get(p.scorerId)?.athleteId })), sources, input.dynastyFit, input.aliases, input.guard);
+  const namesakes = input.guard
+    ? roster.players.flatMap((p) => {
+        const reason = resolved.get(p.scorerId)?.refused ?? dynasty?.values.find((v) => v.id === p.scorerId)?.namesake;
+        return reason ? [{ id: p.scorerId, name: p.name, reason }] : [];
+      })
+    : undefined;
+  return { teamId: roster.teamId, teamName: name, date, model: `projection ${input.fit.version}`, ros: nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: inputs }), players, unmatched, ...(dynasty ? { dynasty } : {}), picks: roster.picks ?? [], ...(namesakes ? { namesakes } : {}) };
 }
 
 /** Pure: the day's plan from a roster and the sources. */

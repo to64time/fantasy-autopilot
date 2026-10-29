@@ -6,6 +6,7 @@
  */
 import { type NbaDraftPick, type NbaPlayerGame, type NbaRosterPlayer, normalizeNbaName } from "@fa/ingest";
 import { type DynastyFit, type DynastySeason, type StartFeatures, ageInSeason, draftSlotValue, dynastyFeatures, projectSeasonAhead, projectSeasonAheadStart, roundPickValue, startFeatures } from "@fa/models";
+import { type NameGuard, namesakeReason } from "./ids";
 
 export interface DynastyContext {
   fit: DynastyFit;
@@ -31,6 +32,8 @@ export interface DynastyPlayerInput {
   playsNow?: boolean;
   /** His NBA team on ESPN's roster (the start's team games are his team's). */
   team?: string;
+  /** The name guard refused his only name match (a namesake in the free-agent pool): why. */
+  namesake?: string;
 }
 
 export interface NbaDynastyValue {
@@ -46,6 +49,8 @@ export interface NbaDynastyValue {
   flags: string[];
   /** The current season's start that moved the later seasons (study C): his games and rate so far, at which checkpoint. */
   start?: StartFeatures & { checkpoint: number };
+  /** The name guard refused his name match: why (`DynastyPlayerInput.namesake`). */
+  namesake?: string;
 }
 
 /** The dynasty inputs a job or `pnpm hawks:trade` loads (three past seasons, two drafts, last season's birthdates). */
@@ -63,9 +68,10 @@ export interface DynastySources {
 /**
  * A roster's dynasty inputs from its resolved ESPN ids: a player off this season's ESPN rosters is found by name in the
  * past seasons' lines (unique matches only, `aliases` first), his date of birth from this or last season's rosters,
- * and whether he has played this season (from the box scores).
+ * and whether he has played this season (from the box scores). With `guard` (the free-agent pool) a name match onto a
+ * player someone holds is refused (`namesake`).
  */
-export function dynastyPlayerInputs(players: ReadonlyArray<{ id: string; name: string; athleteId?: string }>, src: { dynasty: DynastySources; espnRosters: readonly NbaRosterPlayer[]; history: ReadonlyMap<string, readonly NbaPlayerGame[]> }, aliases: Record<string, string> = {}): DynastyPlayerInput[] {
+export function dynastyPlayerInputs(players: ReadonlyArray<{ id: string; name: string; athleteId?: string }>, src: { dynasty: DynastySources; espnRosters: readonly NbaRosterPlayer[]; history: ReadonlyMap<string, readonly NbaPlayerGame[]> }, aliases: Record<string, string> = {}, guard?: NameGuard): DynastyPlayerInput[] {
   const d = src.dynasty;
   const byName = new Map<string, Set<string>>();
   for (const season of d.seasons.values())
@@ -75,11 +81,13 @@ export function dynastyPlayerInputs(players: ReadonlyArray<{ id: string; name: s
     }
   return players.map((p) => {
     const named = byName.get(normalizeNbaName(aliases[p.name] ?? p.name));
-    const athleteId = p.athleteId ?? (named?.size === 1 ? [...named][0] : undefined);
+    const only = !p.athleteId && named?.size === 1 ? [...named][0]! : undefined;
+    const namesake = only ? namesakeReason(guard, p, only, src.espnRosters) : undefined;
+    const athleteId = p.athleteId ?? (namesake ? undefined : only);
     const espn = athleteId ? src.espnRosters.find((r) => r.athleteId === athleteId) : undefined;
     const playsNow = !!athleteId && (src.history.get(athleteId) ?? []).some((g) => g.season === d.currentSeason && g.seasonType === 2 && (g.stats.min ?? 0) > 0);
     const dateOfBirth = espn?.dateOfBirth ?? (athleteId ? d.birthDates.get(athleteId) : undefined);
-    return { id: p.id, name: p.name, ...(athleteId ? { athleteId } : {}), ...(dateOfBirth ? { dateOfBirth } : {}), playsNow, ...(espn?.team ? { team: espn.team } : {}) };
+    return { id: p.id, name: p.name, ...(athleteId ? { athleteId } : {}), ...(dateOfBirth ? { dateOfBirth } : {}), playsNow, ...(espn?.team ? { team: espn.team } : {}), ...(namesake ? { namesake } : {}) };
   });
 }
 
@@ -105,7 +113,7 @@ export function nbaDynastyValues(ctx: DynastyContext, players: readonly DynastyP
     const flags: string[] = [];
     const ageNow = p.dateOfBirth ? ageInSeason(p.dateOfBirth, ctx.currentSeason) : undefined;
     const base = { id: p.id, name: p.name, ...(ageNow !== undefined ? { age: ageNow } : {}) };
-    if (!p.athleteId) return { ...base, later: new Array<number>(later).fill(0), basis: "none" as const, note: "no ESPN match: no history to value", flags };
+    if (!p.athleteId) return { ...base, later: new Array<number>(later).fill(0), basis: "none" as const, note: p.namesake ? `namesake, not valued: ${p.namesake}` : "no ESPN match: no history to value", flags, ...(p.namesake ? { namesake: p.namesake } : {}) };
     let ageT = ageNow !== undefined ? ageNow - 1 : undefined;
     if (ageT === undefined) {
       flags.push("age unknown (no date of birth on ESPN's roster): valued as a 27-year-old");
