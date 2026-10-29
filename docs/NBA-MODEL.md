@@ -443,3 +443,39 @@ monotonically so. Test season with the least-bad β = 0.25: band RMSE 9.830 vs 9
 - **Decision: no change.** `fit.params.vacated` stays absent; the model code accepts the block but nothing sets it. A
   version of this idea that could still work is the *first* absence (the teammate out tonight for the first time,
   known only from ESPN's OUT tag), which the 3-game mean cannot have seen; it needs a season of snapshots to test.
+
+## Round 5 — the rest of the season after a return, pre-registered (Oct 29, 2026, before the run)
+Kyle's pick (Oct 29): the queue's "second night back" was answered by round 3 D; its open half is the rest-of-season
+layer, which round 3 D left unchanged. `rosPlayRate` (round 3 B: half the 3-game and half the 20-game played share)
+reads the same 20 team-game flags as tonight's rule, so a player back from an absence carries the missed games in his
+20-game share for up to 15 more games: his rest-of-season value (the trade grade, the league map, the free-agent
+lists, the contracts board) is held down after he is back. Same seasons and split as rounds 1-4 (train 2024-2025,
+test 2026), same samples and target as round 3 B. `pnpm backtest:nba:ros-return`.
+
+- **Returned sample**: a pool sample whose 20 appearance flags hold a run of 5 or more missed team games (the latest
+  such run) followed by `g` ≥ 1 team games (the first of them played, by construction; `g` ≤ 15). The first game back
+  (`g` = 0) is not one: nothing says yet that he is back.
+- **Target** (as 3 B): his realized played share over the team's next 20 games, tonight included; samples with 10 or
+  more of them left.
+- **Candidates** (all for returned samples only; everyone else keeps the live rule):
+  - **L** the live rule: half A1 (3 games) + half the 20-game share, 1 pseudo-game each toward the league rate.
+  - **R1 after the absence**: the same rule on the flags after the absence only (each part over at most its own
+    window). No parameters.
+  - **R2 fitted lift**: max(L, rate[b]) with `b` the bucket of `g` (1, 2, 3-5, 6-10, 11-15) and rate[b] the realized
+    share in that bucket on the training seasons, shrunk with 10 pseudo-samples toward L's mean there.
+  - **C\*** = R1 or R2, whichever has the lower returned-sample MSE on the training seasons; only C\* is scored on the
+    test season against L.
+- **Metrics** (test season): MSE and bias on the returned samples; MSE on all samples (the rule moves only the
+  returned ones); MSE on the **returned rotation players**, the returned samples whose flags before the absence (3 or
+  more of them) were played at 0.8 or more: the starters back from an injury, the ones a trade is about.
+- Hypotheses:
+  - N22. L runs low on returned samples by 0.08 or more (realized minus predicted), most at `g` = 1-2.
+  - N23. R2 beats R1 on the training seasons: R1 overrates the deep-bench "returns" (one garbage-time game after a
+    long run of DNPs reads as a 0.8 player).
+  - N24. C\* lowers the returned-sample MSE by 15% or more on the test season, the rotation players most.
+- **Promotion**: C\* ships as `fit.params.rosReturned` (`nba-daily-v1.4`), read by `rosPlayRate` only, if on the
+  test season the returned-sample MSE falls by 10% or more against L, the all-sample MSE does not rise, and the
+  rotation players' MSE does not rise. Tonight's P(plays) (A1 + the returned rule) is unchanged either way.
+- Out of scope, on the record: a player still out. While he is tagged OUT his flags fill with misses, and after the
+  assumed 5 missed games (`ROS_INJURY_ASSUMPTIONS`) the healthy rate is the depressed one; the tags have no history
+  before Sep 2026, so that case waits for a season of snapshots.
