@@ -8,8 +8,8 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 What was built in the Oct 27-29 stretch, what each piece still needs, and what is left to build. The picks are Kyle's.
 
 **Session 3t (below):** PR #65 (this block's 3s update) merged at 1:39 PM PT. **NBA model round 6 passed its gate**:
-`nba-daily-v1.4` (the starters back from an injury, rest-of-season P(plays) only) is on branch `claude/nba-round-6`;
-it takes effect in the worker only after the merge and a Deploy jobs run.
+`nba-daily-v1.4` (the starters back from an injury, rest-of-season P(plays) only), PR #66; Kyle chose "merge and
+deploy": merged when CI is green, then Deploy jobs, so the worker reads v1.4 from the next run on.
 
 **Session 3s (10:55 AM-1:30 PM PT, below):** PR #60 (the start study) live; the free-agent namesake fix live (#61);
 NBA model round 5 run and recorded, no model change (#62); **NFL custom scans live** (#63, migration 0008); Supabase
@@ -92,8 +92,8 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   `nba-ros-rotation.ts` (`scoreRotation`, `fitBlendWeight`, `fitRotationOffsets`, `pairedGain`; samples carry
   `athlete`), `tools/backtest-nba-ros-rotation.ts`. Tests models +4, backtest +4: **968 pass**, typecheck clean.
   Box scores 2023-2026 in this container's `data/raw/nba/` (gitignored).
-- **Next:** Kyle's word on the PR (merge, then Deploy jobs so the worker reads v1.4; tonight's 11:39 PM PT sweep is the
-  first to use it if deployed before then).
+- **PR #66.** Kyle (multiple choice, the recommended option): **merge and deploy**: merged once CI is green, then
+  Deploy jobs. Tonight's 11:39 PM PT sweep is the first to value a starter back from an injury with v1.4.
 
 ## Session 3s — Thu Oct 29, 2026 (10:55 AM PT on) — PR #60 live; the free-agent namesake fix (live); NBA model round 5; NFL custom scans
 - Kyle: "lets keep building". Asked (multiple choice): **namesake fix first** and **merge and deploy PR #60**, both the
