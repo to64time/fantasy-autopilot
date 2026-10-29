@@ -102,7 +102,7 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   `nba-daily-v1.3` stays; `rosPlayRate` accepts a `rosReturned` block nothing sets (`lastAbsence`, `rosBlendRate`).
   Built: `@fa/backtest` `nba-ros-return.ts`, `tools/backtest-nba-ros-return.ts`; tests models +2, backtest +2.
   Box scores 2023-2026 downloaded to `data/raw/nba/` (gitignored) in this container.
-- **Next:** merge the round 5 PR (docs, the study, no model change; no deploy needed); tonight's sweep (11:39 PM PT)
+- **Next:** merge PR #62 (round 5: docs, the study, no model change; no deploy needed); tonight's sweep (11:39 PM PT)
   builds the first guarded free-agent list (`namesakes` should name "Jalen Johnson"); the computer-attached chat (PC loop code, ATMFL scans off, `FODS_COOKIE`,
   `SLACK_USER_TOKEN`) before 3:45 PM PT; Fri 8 AM PT the later-week rank dry run; then Kyle's pick: NFL custom scans or
   NBA model round 5.
