@@ -11,8 +11,8 @@ stretch, what each piece still needs, and what is left to build. The picks are K
 **Since 3r (Session 3s, below):** PR #60 (the start study) merged and live, Deploy jobs 27 (10:59 AM PT). The
 free-agent namesake fix is PR #61. The repo's
 `.claude/settings.json` lets every session run Supabase SQL without a prompt (Kyle, Oct 29). PR #61 is live
-(Deploy jobs 28, 11:55 AM PT). NBA model round 5 ran: no change (PR #62, merged). **NFL custom scans are built** on
-`claude/nfl-custom-scans` (Session 3s's entry): to go live, Set up database (migration 0008) on the branch, merge,
+(Deploy jobs 28, 11:55 AM PT). NBA model round 5 ran: no change (PR #62, merged). **NFL custom scans are built**: PR #63
+(Session 3s's entry): to go live, Set up database (migration 0008) on the branch, merge,
 Deploy jobs.
 
 ### What is live (merged, CI green, Deploy jobs run; no migration in any of them)
@@ -123,7 +123,7 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   - Cost (Trigger.dev's rates, Oct 2026): the dispatcher about $0.20 a month; a scan run about $0.004 at a minute a
     plan. The account's current usage is not visible from a cloud chat.
   - Tests: db +4, planner +9, worker +4, web +4.
-- **Next:** the scans PR: Set up database on the branch first (the site reads the new tables), then merge (Vercel
+- **Next:** PR #63 (the scans; `pnpm check` 960 passed, `next build` passes): Set up database on the branch first (the site reads the new tables), then merge (Vercel
   deploys the site), then Deploy jobs (the schedule). Then Kyle adds his scans on the Settings page. Tonight's sweep
   (11:39 PM PT) builds the first guarded free-agent list (`namesakes` should name "Jalen Johnson"); the
   computer-attached chat (PC loop code, ATMFL scans off, `FODS_COOKIE`, `SLACK_USER_TOKEN`) before 3:45 PM PT; Fri
