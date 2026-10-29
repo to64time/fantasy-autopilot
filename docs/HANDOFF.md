@@ -23,7 +23,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - **Hawks dates:** Nov 15 offseason signings tradeable; Jan 1 two-ways + final-year extensions (pushes Dec 18 and 29);
   Jan 15 trade deadline (pushes Jan 1 and 12).
 - **Built after this block (Session 3p, Oct 28 afternoon):** Slack league talk (`docs/SLACK-INTEL.md`), **live** (PR #56, Deploy jobs 25, 5:13 PM PT); waits on `SLACK_USER_TOKEN` (SETUP §11) for its first read.
-- **Built after this block (Session 3q, Oct 28 evening):** other teams' picks from Fantrax on the map and the Trades page (`docs/NBA-DYNASTY.md` → "Other teams' picks").
+- **Built after this block (Session 3q, Oct 28 evening):** other teams' picks from Fantrax on the map and the Trades page (`docs/NBA-DYNASTY.md` → "Other teams' picks"), **live** (PR #58, Deploy jobs 26, 6:54 PM PT).
 - **Build plan left (Kyle picks):** ~~other teams' picks~~ (built, 3q) (after
   FODS; recommended next, before the Jan 15 deadline), the hot/cold-start dynasty study (late Nov), NFL custom scans,
   NBA model round 5; later the 2027 offseason planner, the iPhone home-screen app, the golf league.
@@ -54,7 +54,14 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   - Tests: fantrax +assertions (33 picks, 15 1sts, the 2027 1sts ATL/CLE/LAC/MIA; the archive keeps the block), planner +2,
     worker +assertions (picks on every value, the map, no cross-check without FODS), web +assertions (a pick I get is
     their asset; Stepien checked on their side; an unread pick is not graded).
-- **Next:** merge, Deploy jobs (no migration); the first map with picks comes with tonight's sweep (after 10:40 PM PT).
+- **Live (Oct 28, 6:54 PM PT):** Kyle: "merge and deploy". PR #58 merged (CI green; local `pnpm check` 928 passed, `next build`
+  passes), main `392089b`, **Deploy jobs run 26 succeeded** (no migration). The first map with every team's picks comes with
+  tonight's sweep (after the 10:40 PM PT salary read); trade-partner reads from now on carry the team's picks (an older read
+  shows "read the team again").
+- **Next:** Kyle's pick from what is left (the hot/cold-start dynasty study, late Nov; NFL custom scans; NBA model round 5;
+  later the offseason planner, the iPhone app, the golf league); the computer-attached chat (PC loop code, ATMFL scans off,
+  `FODS_COOKIE`, `SLACK_USER_TOKEN`) before Thu 3:45 PM PT; tonight 11:50 PM PT the free-agent sweep check; Fri 8 AM PT the
+  later-week rank dry run.
 
 ---
 
