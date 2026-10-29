@@ -1,7 +1,8 @@
 /**
  * The free-agent lists in the worker, on an in-memory database and the fixture sources: Fantrax's pool valued like the
- * Hawks' own players (a rostered player in it dropped), ESPN's rosters standing in only when every roster was read, and
- * the push: a free agent who would start, once per player. Nothing is signed.
+ * Hawks' own players (a rostered player in it dropped), ESPN's rosters standing in only when every roster was read, the
+ * namesake guard (Oct 29 2026), and the push: a free agent who would start, once per player, never from a list built
+ * before the guard. Nothing is signed.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -9,10 +10,11 @@ import { type PoolPlayer, parseRosterInfo } from "@fa/connector-fantrax";
 import { actions, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet, saveSnapshot } from "@fa/ingest";
+import { resolveNbaIds } from "@fa/planner";
 import { eq } from "drizzle-orm";
 import { type HawksSources, hawksConfig, hawksTeamValues } from "../src/lib/hawks";
 import { contractReminders } from "../src/lib/hawks-contracts";
-import { type FreeAgentPush, type FreeAgentsSnapshot, buildFreeAgents, espnPool, freeAgentPush, nbaGames, poolRoster } from "../src/lib/hawks-free-agents";
+import { type FreeAgentPush, type FreeAgentsSnapshot, buildFreeAgents, espnPool, freeAgentPush, heldAthletes, nbaGames, poolRoster } from "../src/lib/hawks-free-agents";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -78,6 +80,38 @@ describe("the free-agent lists", () => {
     await close();
   });
 
+  it("a namesake of a rostered player, or a player on no NBA team named like one on a team, is never valued (Oct 29 2026)", async () => {
+    const { db, close, base, src, free } = await setup();
+    // A player of Kyle's matched by his unique name on ESPN's rosters: whose record a namesake would borrow.
+    const ids = resolveNbaIds(roster.players.map((p) => ({ id: p.scorerId, name: p.name })), src.espnRosters, { aliases: base.aliases });
+    const star = roster.players.find((p) => p.status !== "minors" && ids.get(p.scorerId)?.via === "unique")!;
+    const athlete = ids.get(star.scorerId)!.athleteId!;
+    expect(heldAthletes(roster.players.map((p) => ({ id: p.scorerId, name: p.name })), src, { crosswalk: base.crosswalk, aliases: base.aliases }).has(athlete)).toBe(true);
+    // The namesake as Fantrax listed "Jalen Johnson" (067x0): his name, "(N/A)" for a team (no nbaTeam), a guard.
+    const namesake: PoolPlayer = { scorerId: "067x0", name: star.name, position: "G", positions: ["G"], minorsEligible: true };
+    // The bug: valued without the guard he takes the rostered player's ESPN record (his NBA team shows it).
+    const espnTeam = src.espnRosters.find((r) => r.athleteId === athlete)!.team;
+    const unguarded = hawksTeamValues({ roster: poolRoster([namesake], base.period), sources: src, fit: base.fit, date: base.date, crosswalk: base.crosswalk, aliases: base.aliases });
+    expect(unguarded.players[0]!.nbaTeam).toBe(espnTeam);
+    // A real free agent (on an NBA team) and a no-team entry carrying his name.
+    const twin: PoolPlayer = { scorerId: "na0", name: free[0]!.name, position: free[0]!.position, positions: free[0]!.positions, minorsEligible: true };
+    const r = await buildFreeAgents(db, { ...base, pool: [...free, namesake, twin], failures: 0 });
+    const s = r.snapshot!;
+    expect(s.namesakes).toEqual([
+      { id: "067x0", name: star.name, reason: `the ${star.name} with an NBA record is on a roster` },
+      { id: "na0", name: free[0]!.name, reason: expect.stringMatching(/^Fantrax shows him on no NBA team; ESPN's .+ plays for [A-Z]+$/) },
+    ]);
+    const listed = [...s.lists.helpNow, ...s.lists.stash].map((p) => p.id);
+    expect(listed).not.toContain("067x0");
+    expect(listed).not.toContain("na0");
+    expect(listed.every((id) => id.startsWith("fa"))).toBe(true);
+    expect(s.lists.notes.join(" ")).toContain(`Not valued, namesakes: ${star.name} (the ${star.name} with an NBA record is on a roster); ${free[0]!.name} (Fantrax shows him on no NBA team;`);
+    expect(r.note).toMatch(/; 2 namesakes not valued$/);
+    // The plain list carries the guard's mark (an empty list of namesakes), which the push needs.
+    expect((await buildFreeAgents(db, { ...base, pool: free, failures: 0 })).snapshot!.namesakes).toEqual([]);
+    await close();
+  });
+
   it("counts NBA games from this season's box scores; complete only when ESPN's experience fits the seasons read", async () => {
     const { close, src } = await setup();
     const someone = [...src.history.keys()][0]!;
@@ -95,10 +129,14 @@ describe("the push: a free agent who would start, once per player", () => {
   it("pushes the would-starters of the latest list, then never the same one again", async () => {
     const { db, close } = await setup();
     const pick = (id: string, wouldStart: boolean) => ({ id, name: id, positions: ["G"], perGame: 20, ros: 1400, nowGain: 2.1, wouldStart, windowGain: 1, routes: [], best: "standard" as const, flags: [] });
-    const snap = (ids: Array<[string, boolean]>): FreeAgentsSnapshot => ({ date: "2026-10-28", generatedAt: now.toISOString(), source: "fantrax", sourceNote: "Fantrax's free-agent list (2 read)", myName: "Atlanta Hawks", competeSeason: 2030, lists: { helpNow: ids.map(([id, w]) => pick(id, w)), stash: [], considered: 2, notes: [] } });
-    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "hawks-free-agents", periodKey: "2026-10-28", fetchedAt: now, payload: snap([["Hot Guard", true], ["Bench Guy", false]]) });
+    const snap = (ids: Array<[string, boolean]>, guarded = true): FreeAgentsSnapshot => ({ date: "2026-10-28", generatedAt: now.toISOString(), source: "fantrax", sourceNote: "Fantrax's free-agent list (2 read)", myName: "Atlanta Hawks", competeSeason: 2030, lists: { helpNow: ids.map(([id, w]) => pick(id, w)), stash: [], considered: 2, notes: [] }, ...(guarded ? { namesakes: [] } : {}) });
     const pushes: FreeAgentPush[] = [];
     const notify = async (p: FreeAgentPush) => void pushes.push(p);
+    // A list built before the namesake guard (Oct 28's, with "Jalen Johnson" at +23.1) never pushes.
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "hawks-free-agents", periodKey: "2026-10-27", fetchedAt: new Date(now.getTime() - 86_400_000), payload: snap([["Jalen Johnson", true]], false) });
+    expect((await freeAgentPush(db, { now: new Date("2026-10-27T16:00:00Z"), notify })).pushed).toEqual([]);
+    expect(pushes).toEqual([]);
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "hawks-free-agents", periodKey: "2026-10-28", fetchedAt: now, payload: snap([["Hot Guard", true], ["Bench Guy", false]]) });
     expect((await freeAgentPush(db, { now: new Date("2026-10-28T16:00:00Z"), notify })).pushed).toEqual(["Hot Guard"]);
     expect(pushes[0]!.title).toBe("Hawks: a free agent would start for you");
     expect(pushes[0]!.body).toContain("Hot Guard: 20.0 points a game expected, +2.10 lineup points a game for you; route: a standard contract through his agent");

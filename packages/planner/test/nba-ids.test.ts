@@ -20,4 +20,16 @@ describe("resolveNbaIds", () => {
     // Without the crosswalk the name matcher does the work (suffixes are normalized away).
     expect(resolveNbaIds(players, rosters).get("04qse")).toMatchObject({ athleteId: "1", via: "unique" });
   });
+
+  it("the namesake guard (the free-agent pool): no match onto a held ESPN player, nor onto one on a team for a player on no NBA team; the crosswalk stands", () => {
+    const guard = { taken: new Set(["2"]), noTeam: new Set(["na", "fa-ok"]) };
+    const players = [{ id: "fa-poole", name: "Jordan Poole" }, { id: "na", name: "Gary Trent" }, { id: "fa-ok", name: "Cole Anthony" }, { id: "cw", name: "Jordan Poole" }];
+    const r = resolveNbaIds(players, rosters, { guard, crosswalk: { ids: { cw: { name: "Jordan Poole", espnId: "2" } } } });
+    expect(r.get("fa-poole")).toEqual({ id: "fa-poole", name: "Jordan Poole", via: "namesake", refused: "the Jordan Poole with an NBA record is on a roster" });
+    expect(r.get("na")).toEqual({ id: "na", name: "Gary Trent", via: "namesake", refused: "Fantrax shows him on no NBA team; ESPN's Gary Trent Jr. plays for MIL" });
+    expect(r.get("fa-ok")).toMatchObject({ athleteId: undefined, via: "none" });
+    expect(r.get("cw")).toMatchObject({ athleteId: "2", via: "crosswalk" });
+    // Without a guard nothing changes: the rostered players' own matching.
+    expect(resolveNbaIds(players, rosters).get("fa-poole")).toMatchObject({ athleteId: "2", via: "unique" });
+  });
 });

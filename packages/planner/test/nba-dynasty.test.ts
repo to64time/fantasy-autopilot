@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type DynastyFit, type DynastySeason, draftSlotValue, projectSeasonAhead } from "@fa/models";
 import { describe, expect, it } from "vitest";
-import { type DynastyAsset, NBA_DYNASTY_PER_GAME, dynastyPickTable, gradeNbaDynastyTrade, nbaDynastyValues, pickWindowValues, seasonLabel } from "../src/nba";
+import type { NbaRosterPlayer } from "@fa/ingest";
+import { type DynastyAsset, NBA_DYNASTY_PER_GAME, dynastyPickTable, dynastyPlayerInputs, gradeNbaDynastyTrade, nbaDynastyValues, pickWindowValues, seasonLabel } from "../src/nba";
 
 const fit = JSON.parse(readFileSync(join(__dirname, "../../../fixtures/models/nba-dynasty-v1.json"), "utf8")) as DynastyFit;
 
@@ -75,6 +76,25 @@ describe("NBA dynasty values", () => {
     // A player whose team is unknown takes the median team's games.
     const [noTeam] = nbaDynastyValues({ ...ctx, start: start(smallest, smallest, 2800) }, [{ ...vet, team: undefined }]);
     expect(noTeam!.start?.n).toBe(smallest);
+  });
+
+  it("the namesake guard: a past season's name match onto a held player is refused, and the value says why", () => {
+    const src = { dynasty: { currentSeason: 2027, seasons, draft: ctx.draft, birthDates: new Map<string, string>() }, espnRosters: [] as NbaRosterPlayer[], history: new Map() };
+    const pool = [{ id: "fa1", name: "vet" }, { id: "fa2", name: "young" }];
+    const [vet, young] = dynastyPlayerInputs(pool, src, {}, { taken: new Set(["vet"]), noTeam: new Set() });
+    expect(vet).toMatchObject({ id: "fa1", namesake: "the vet with an NBA record is on a roster" });
+    expect(vet!.athleteId).toBeUndefined();
+    expect(young).toMatchObject({ athleteId: "young" });
+    expect(young!.namesake).toBeUndefined();
+    const [v] = nbaDynastyValues(ctx, [vet!]);
+    expect(v).toMatchObject({ basis: "none", later: [0, 0, 0, 0], namesake: "the vet with an NBA record is on a roster" });
+    expect(v!.note).toBe("namesake, not valued: the vet with an NBA record is on a roster");
+    // Without the guard the name finds him (the rostered players' own path).
+    expect(dynastyPlayerInputs(pool, src)[0]).toMatchObject({ athleteId: "vet" });
+    // A player on no NBA team may not take one ESPN lists on a team.
+    const espn = [{ athleteId: "young", name: "young", team: "BOS", position: "G" }] as NbaRosterPlayer[];
+    const [y] = dynastyPlayerInputs([{ id: "fa2", name: "young" }], { ...src, espnRosters: espn }, {}, { taken: new Set(), noTeam: new Set(["fa2"]) });
+    expect(y!.namesake).toBe("Fantrax shows him on no NBA team; ESPN's young plays for BOS");
   });
 
   it("a pick counts from its rookie season, at its round's mean", () => {

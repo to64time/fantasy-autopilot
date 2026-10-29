@@ -1,0 +1,352 @@
+{
+ "_source": "Fantrax getPlayerStats ALL_AVAILABLE, page 1 of 8, archived by the nightly sweep as the fantrax-players snapshot of Oct 28 2026 11:39 PM PT; trimmed to three of its 100 rows (a player on an NBA team, one Fantrax shows on none, one with a news icon), every field of each row kept.",
+ "data": {
+  "statsTable": [
+   {
+    "cells": [
+     {
+      "content": "330"
+     },
+     {
+      "content": "FA",
+      "toolTip": "Free Agent"
+     },
+     {
+      "content": "27"
+     },
+     {
+      "content": ""
+     },
+     {
+      "content": "10.25"
+     },
+     {
+      "content": "5.12"
+     },
+     {
+      "content": "3%"
+     },
+     {
+      "content": "0%"
+     },
+     {
+      "content": "4.8"
+     },
+     {
+      "content": "0.5"
+     },
+     {
+      "content": ".750"
+     },
+     {
+      "content": "0.5"
+     },
+     {
+      "content": ".500"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "3.5"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.5"
+     },
+     {
+      "content": "0.5"
+     },
+     {
+      "content": "0.5"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.5"
+     }
+    ],
+    "scorer": {
+     "name": "Jalen Pickett",
+     "rank": 330,
+     "team": false,
+     "posIds": [
+      "302",
+      "307"
+     ],
+     "rookie": false,
+     "teamId": "40260",
+     "urlName": "jalen-pickett",
+     "scorerId": "06ccy",
+     "statusId": "4",
+     "teamName": "Los Angeles Clippers",
+     "shortName": "J. Pickett",
+     "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs06ccy_96_4.png",
+     "defaultPosId": "301",
+     "posIdsNoFlex": [
+      "302"
+     ],
+     "posShortNames": "G",
+     "teamShortName": "LAC",
+     "minorsEligible": true
+    },
+    "actions": [
+     {
+      "typeId": "5"
+     },
+     {
+      "typeId": "7"
+     }
+    ]
+   },
+   {
+    "cells": [
+     {
+      "content": "734"
+     },
+     {
+      "content": "FA",
+      "toolTip": "Free Agent"
+     },
+     {
+      "content": "23"
+     },
+     {
+      "content": ""
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "1%"
+     },
+     {
+      "content": "0%"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": ".000"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": ".000"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": ".000"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.0"
+     },
+     {
+      "content": "0.0"
+     }
+    ],
+    "scorer": {
+     "name": "Jalen Hood-Schifino",
+     "rank": 734,
+     "team": false,
+     "icons": [
+      {
+       "typeId": "7",
+       "tooltip": "Inactive"
+      }
+     ],
+     "posIds": [
+      "302",
+      "307"
+     ],
+     "rookie": false,
+     "urlName": "jalen-hood-schifino",
+     "scorerId": "06cce",
+     "statusId": "4",
+     "teamName": "Not on a team",
+     "shortName": "J. Hood-Schifino",
+     "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs06cce_96_2.png",
+     "defaultPosId": "301",
+     "posIdsNoFlex": [
+      "302"
+     ],
+     "posShortNames": "G",
+     "teamShortName": "(N/A)",
+     "minorsEligible": true
+    },
+    "actions": [
+     {
+      "typeId": "5"
+     },
+     {
+      "typeId": "7"
+     }
+    ]
+   },
+   {
+    "cells": [
+     {
+      "content": "1257"
+     },
+     {
+      "content": "FA",
+      "toolTip": "Free Agent"
+     },
+     {
+      "content": "25"
+     },
+     {
+      "content": "CLE<br/>Thu 5:00PM",
+      "eventId": "06p3g"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "4%"
+     },
+     {
+      "content": "0%"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     },
+     {
+      "content": "0"
+     }
+    ],
+    "scorer": {
+     "name": "Jalen Wilson",
+     "rank": 1257,
+     "team": false,
+     "icons": [
+      {
+       "typeId": "8",
+       "tooltip": "Oct 13, 10:10 AM: Wilson posted 12 points (4-13 FG, 4-9..."
+      }
+     ],
+     "posIds": [
+      "306",
+      "307"
+     ],
+     "rookie": false,
+     "teamId": "40100",
+     "urlName": "jalen-wilson",
+     "scorerId": "06cdc",
+     "statusId": "4",
+     "teamName": "Atlanta Hawks",
+     "shortName": "J. Wilson",
+     "headshotUrl": "https://fantraximg.com/si/headshots/NBA/hs06cdc_96_4.png",
+     "defaultPosId": "304",
+     "posIdsNoFlex": [
+      "306"
+     ],
+     "posShortNames": "F",
+     "teamShortName": "ATL",
+     "minorsEligible": true
+    },
+    "actions": [
+     {
+      "typeId": "5"
+     },
+     {
+      "typeId": "7"
+     }
+    ]
+   }
+  ],
+  "paginatedResultSet": {
+   "pageNumber": 1,
+   "totalNumPages": 8,
+   "totalNumResults": 743,
+   "maxResultsPerPage": 100
+  }
+ }
+}

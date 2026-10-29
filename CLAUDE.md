@@ -135,8 +135,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `fetchTeamRosterInfo` (the roster with the raw response) and `trimRosterInfo` (the archived shape: every raw row and
   the draft picks, no team list / period lists), `parseDraftPicks` (`FantraxRoster.picks`: every pick the team owns
   seven drafts out with its original owner; Kyle, Oct 28 2026: other teams' picks; the Hawks' 33 matched FODS's list), `fetchFreeAgents` / `parsePlayerPool` (`players.ts`, Oct 28: the free-agent
-  pool through `getPlayerStats` `ALL_AVAILABLE`, paged, rows read wherever a `scorer` sits; **unverified** until a real
-  answer is archived, `fantrax-players` snapshot weekly); each player's injury tag (`fantraxTag`: icon types 1 GTD, 30 Out
+  pool through `getPlayerStats` `ALL_AVAILABLE`, paged, rows read wherever a `scorer` sits; verified on Fantrax's
+  answer of Oct 28 2026, `fixtures/hawks/fantrax/players-2026-10-29.json`, "(N/A)" = no NBA team; `fantrax-players`
+  snapshot weekly); each player's injury tag (`fantraxTag`: icon types 1 GTD, 30 Out
   Indefinitely, 7 Inactive, or a tooltip naming a status). The worker archives every read as a `fantrax-roster` snapshot and each plan
   carries a `lockCheck` of Fantrax's row flag against the schedule (`hawksLockCheck`). Verified on Kyle's real capture
   and his own recorded change of Oct 21 2026
@@ -340,9 +341,12 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   points into an open main-roster spot, "Stash for 2029-30" for 25 and under by projected 2029-30 points, 10 each; each
   pick's routes under the CBA (two-way, G-League claim, standard contract) with what is open, the league fee per $1M;
   `draftSigningPost`; subpath `nba-free-agents`); `lib/hawks-free-agents.ts` (`buildFreeAgents` in the nightly sweep:
-  Fantrax's pool minus every rostered player, valued by `hawksTeamValues`, ESPN's rosters standing in only when all 30
-  rosters were read → `hawks-free-agents` snapshot; `freeAgentPush` at each Hawks plan run: a free agent who would
-  start, once per player). **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
+  Fantrax's pool minus every rostered player, valued by `hawksTeamValues` with the **namesake guard** (Oct 29 2026:
+  `@fa/planner` `NameGuard` in `resolveNbaIds` and `dynastyPlayerInputs`: no name match onto an ESPN player a rostered
+  one holds, `heldAthletes`, nor, for a player Fantrax shows on no NBA team, onto one ESPN lists on a team; the
+  snapshot's `namesakes`), ESPN's rosters standing in only when all 30 rosters were read → `hawks-free-agents`
+  snapshot; `freeAgentPush` at each Hawks plan run: a free agent who would start, once per player, never from a list
+  built before the guard). **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
   `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
   team by a unique franchise match or `leagues/hawks/slack.json` `owners`, the players named by full name / a listed
   nickname / a unique last name that is not an everyday word, shopping / wants / needs / offers / listens-on-everyone by

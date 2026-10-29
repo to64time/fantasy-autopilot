@@ -4,9 +4,13 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Start here — state at the end of Session 3r (Wed Oct 28 → Thu Oct 29 2026, 12:30 AM PT)
-Kyle asked for this written down (Oct 29, 12:30 AM PT): everything built in the Oct 27-28 stretch, what each piece
-still needs, and what is left to build. Nothing below is a plan to build now; the picks are his.
+## Start here — state in Session 3s (Thu Oct 29 2026, from 10:55 AM PT)
+Written at the end of Session 3r (Oct 29, 12:30 AM PT) and brought up to date in 3s: what was built in the Oct 27-29
+stretch, what each piece still needs, and what is left to build. The picks are Kyle's.
+
+**Since 3r (Session 3s, below):** PR #60 (the start study) merged and live, Deploy jobs 27 (10:59 AM PT). The
+free-agent namesake fix is PR #61 (CI running at 11:45 AM PT). The repo's
+`.claude/settings.json` lets every session run Supabase SQL without a prompt (Kyle, Oct 29).
 
 ### What is live (merged, CI green, Deploy jobs run; no migration in any of them)
 | Built | PR · deploy | What it does | Waits on |
@@ -16,21 +20,19 @@ still needs, and what is left to build. Nothing below is a plan to build now; th
 | Pacific time everywhere | #47 | every time shown or said is PT | — |
 | Front office charter + League tab | #48 · 21 | nine agents; nightly map of 30 teams (timeline, needs, ages), trade ideas up to 2-for-2, deadlines from the CBA; 👍 drafts the WordPress post, 👎 hides | — |
 | Contracts board | #50 · 22 | each contract's call against the 2029-30 starter line, next decision and date, the league's going rate, next season's books; reminders 14 and 3 days before each deadline | `FODS_COOKIE` (board blank until the first FODS read) |
-| Hawks free agents | #52 · 23 | "Help now" and "Stash for 2029-30", 10 each, routes under the CBA; 👍 drafts the post; a 9 AM push when one would start | the namesake fix below; `FODS_COOKIE` for cost figures |
+| Hawks free agents | #52 · 23 | "Help now" and "Stash for 2029-30", 10 each, routes under the CBA; 👍 drafts the post; a 9 AM push when one would start | the namesake fix (3s) live; `FODS_COOKIE` for cost figures |
 | Slack league talk (3p) | #56 · 25 | hourly read of every channel and your DMs with the owners; per team who they shop, ask for, offer, their deals; the map's "Says"; ideas re-ranked; pushes; 👍 drafts the Slack reply you send | `SLACK_USER_TOKEN` (SETUP §11): until set, one non-blocking exception per hour and the tab says so |
 | Other teams' picks (3q) | #58 · 26 | every team's Fantrax picks on the map (counts, value rank, Stepien gaps, a pick as best asset) and selectable on the Trades page, Stepien checked on both sides; your Fantrax picks checked against FODS | — (live since tonight's sweep: the Hawks first in pick value, 15 1sts and 18 2nds) |
-| The hot or cold start (study C, 3r) | **#60, CI green, not merged** | a player's first games this season move his later seasons from 5 team games on (C2; the biggest gain for players who missed last season) | Kyle: "merge and deploy" |
+| The hot or cold start (study C, 3r) | #60 · 27 | a player's first games this season move his later seasons from 5 team games on (C2; the biggest gain for players who missed last season) | — (tonight's sweep is the first with it) |
 
 `pnpm check`: 931 tests pass (858 at the start of the stretch); `next build` passes.
 
 ### Tonight's sweep (Oct 28, 11:39 PM PT), the first full one
-- The guessed Fantrax free-agent call **worked**: 300 of 743 pool players read, both lists filled, 1 would start (Jalen
-  Wilson, +3.56 a game: the 9 AM Thursday push). 52 ideas, 0 failed reads, all 30 teams' picks on the map, 24,650 pick
+- The guessed Fantrax free-agent call **worked**: 300 of 743 pool players read, both lists filled; the 1 "would start" was
+  the namesake below (Jalen Wilson is second on "Help now", +3.56, not a starter; no push was recorded at 9 AM). 52 ideas, 0 failed reads, all 30 teams' picks on the map, 24,650 pick
   points for the Hawks (first). Salaries unchecked (no FODS), Slack not read (no token).
-- **Open bug:** the stash list's top "Jalen Johnson" (Fantrax `067x0`, a guard on no NBA team) is valued from the Hawks
-  star's ESPN history. Fix (about an hour, not started): the pool's name match drops an ESPN id already resolved to a
-  rostered player, and a pool player Fantrax shows on no NBA team while ESPN lists one; fixture from the archived page,
-  test, PR.
+- **Bug, fixed in Session 3s:** the top "Jalen Johnson" of both lists (Fantrax `067x0`, a guard on no NBA team) was
+  valued from the Hawks star's ESPN history (+23.1 a game, "would start").
 
 ### Kyle's to-do (needs his computer: Claude desktop app with Computer use, or + → Devices on claude.ai)
 Before **Thu Oct 29, 3:45 PM PT** (Week 8 T-90), one chat with four items; the secrets he pastes himself:
@@ -61,10 +63,38 @@ Before **Thu Oct 29, 3:45 PM PT** (Week 8 T-90), one chat with four items; the s
    on the to-do and as pushes; run cost checked against the $5 monthly credit first. Medium.
 2. **NBA model round 5**: the second night back from an injury (round 3 did the first night, where the low number held).
    The same pre-registered pattern as study C, on the history already downloaded. Small to medium.
-3. **The free-agent namesake fix** (above): small, a bug, not a build.
+3. ~~The free-agent namesake fix~~: built in Session 3s.
 4. **Later, by Kyle's word:** the 2027 offseason planner; the iPhone home-screen app (an installable web app first, $0;
    a native app needs Apple's $99 a year and his OK); the golf league.
 Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents, Slack, picks, the start study) is built.
+
+## Session 3s — Thu Oct 29, 2026 (10:55 AM PT on) — PR #60 live; the free-agent namesake fix (Kyle's pick)
+- Kyle: "lets keep building". Asked (multiple choice): **namesake fix first** and **merge and deploy PR #60**, both the
+  recommended option. PR #60 merged (`ca56226`), **Deploy jobs run 27 succeeded** (10:59 AM PT; no migration).
+- **What the data showed** (Supabase, the Oct 28 11:39 PM PT sweep): the namesake was first on both lists, "would
+  start" at +23.1 a game (34.7 a game expected), not Jalen Wilson as 3r wrote (he is second on "Help now", +3.56, not a
+  starter). The 9 AM plan ran (16:00 UTC) but no `hawks-fa-pushed` row exists, so no free-agent push was recorded.
+  ESPN's 2027 rosters list one Jalen Johnson (ATL, the star, on Washington's fantasy roster); the other no-team players
+  on the stash list (Blake Wesley, Kennedy Chandler, Adama Bal, Lachlan Olbrich, Tyler Smith) are on no ESPN roster
+  and are valued from their past seasons, which stays right.
+- **Built** (`docs/FREE-AGENTS.md` → "How they are valued"): `@fa/planner` `NameGuard` / `namesakeReason`
+  (`nba/ids.ts`), applied by `resolveNbaIds` (via `"namesake"`, `refused`) and `dynastyPlayerInputs` (the past
+  seasons' name fallback; `DynastyPlayerInput.namesake`, `NbaDynastyValue.namesake`, note "namesake, not valued: …");
+  worker `heldAthletes` / `poolGuard` (`hawks-free-agents.ts`), `hawksTeamValues({ guard })` → `namesakes`, the
+  snapshot's `namesakes` and a line in the lists' notes; **`freeAgentPush` skips a list without `namesakes`**, so last
+  night's list (still the latest until tonight's sweep) can never push the namesake. The stand-in ESPN pool now leaves
+  out every held athlete by the same rule.
+- **The Fantrax pool parser is verified**: `fixtures/hawks/fantrax/players-2026-10-29.json` (three rows of the
+  archived page, every field kept: a player on LAC, one on "(N/A)", one with a news icon), a connector test.
+- Tests: fantrax +1, planner +2, worker +1 and the push test (a pre-guard list stays quiet).
+- **Also:** `.claude/settings.json` (new, committed): `permissions.allow` `mcp__Supabase__execute_sql` (Kyle: "start
+  allowing sql every time"). It reaches new sessions once this branch is on main.
+- **Next:** merge PR #61 + Deploy jobs; tonight's sweep (11:39 PM PT) builds the first guarded list (`namesakes`
+  should name "Jalen Johnson"); the computer-attached chat (PC loop code, ATMFL scans off, `FODS_COOKIE`,
+  `SLACK_USER_TOKEN`) before 3:45 PM PT; Fri 8 AM PT the later-week rank dry run; then Kyle's pick: NFL custom scans or
+  NBA model round 5.
+
+---
 
 ## Session 3r — Wed Oct 28, 2026 (10 PM PT on) — the hot or cold start study (Kyle's pick "A"); the sweep check
 - Kyle: "build A, hot or cold start study". Asked (multiple choice), all three the recommended option: **applies live from

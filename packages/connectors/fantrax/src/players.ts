@@ -1,10 +1,11 @@
 /**
- * Read part: the free-agent pool (Kyle, Oct 28 2026: Hawks free-agent suggestions). **Unverified**: the players page's
- * call has never been captured. Fantrax's web app lists players with `getPlayerStats`, filtered by
+ * Read part: the free-agent pool (Kyle, Oct 28 2026: Hawks free-agent suggestions). Verified on Fantrax's own answer of
+ * Oct 28 2026 (`fixtures/hawks/fantrax/players-2026-10-29.json`: rows under `statsTable`, paging in
+ * `paginatedResultSet`, "(N/A)" for a player on no NBA team). Fantrax's web app lists players with `getPlayerStats`, filtered by
  * `statusOrTeamFilter` ("ALL_AVAILABLE": free agents and waivers) and paged (`pageNumber`, `maxResultsPerPage`); what
  * it answers is read the way the roster table is (rows carrying a `scorer`), wherever in the response they sit. The
  * caller cross-checks every id against the 30 rosters read the same night, so a filter Fantrax ignored can never list a
- * rostered player as free, and archives the first page until a real response has been checked (docs/HANDOFF.md).
+ * rostered player as free, and archives the first page weekly.
  * A read only: nothing here signs anyone (claims and drops are off on Fantrax; signings go through the agents and
  * WordPress, CBA).
  */

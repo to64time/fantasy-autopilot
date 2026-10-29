@@ -1,7 +1,7 @@
 /**
- * The free-agent pool read (unverified until a real `getPlayerStats` answer is archived): rows carrying a `scorer`
- * wherever they sit, the paging, the stop rules, and that the call is a read on the allow list. The rows are the real
- * Oct 21 roster capture's (the same scorer shape the players page is expected to use).
+ * The free-agent pool read: rows carrying a `scorer` wherever they sit, the paging, the stop rules, and that the call
+ * is a read on the allow list. Most rows are the real Oct 21 roster capture's; the last test reads Fantrax's own
+ * `getPlayerStats` answer as the nightly sweep archived it on Oct 28 2026 (three of its rows).
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -38,5 +38,18 @@ describe("the free-agent pool", () => {
     expect(ALLOWED_METHODS.has(PLAYER_POOL_METHOD)).toBe(true);
     expect(WRITE_METHODS.has(PLAYER_POOL_METHOD)).toBe(false);
     expect(Object.keys(trimPlayerPool({ ...page(1, 1, rows), fantasyTeams: [1, 2, 3] }))).toEqual(["tables", "paginatedResultSet"]);
+  });
+
+  it("reads Fantrax's real answer: rows under statsTable, the paging, \"(N/A)\" as no NBA team", () => {
+    const real = JSON.parse(readFileSync(root + "fixtures/hawks/fantrax/players-2026-10-29.json", "utf8")).data;
+    const p = parsePlayerPool(real);
+    expect(p).toMatchObject({ rows: 3, page: 1, totalPages: 8, totalResults: 743 });
+    expect(p.players.map((x) => [x.scorerId, x.name, x.nbaTeam, x.positions.join("/")])).toEqual([
+      ["06ccy", "Jalen Pickett", "LAC", "G"],
+      ["06cce", "Jalen Hood-Schifino", undefined, "G"],
+      ["06cdc", "Jalen Wilson", "ATL", "F"],
+    ]);
+    expect(p.players[1]!.tag?.label).toBe("Inactive");
+    expect(p.players.every((x) => x.minorsEligible)).toBe(true);
   });
 });
