@@ -1,0 +1,27 @@
+{
+  "note": "The Dynasty Association's #tradeblock as Kyle's Slack connector read it on Oct 28 2026 (the six posts then visible), plus two DMs and one orphan post made up for the test. Owners' emails removed; user and channel ids replaced. Spelling as posted.",
+  "conversations": [
+    { "id": "C0TRADEBLOCK01", "name": "tradeblock", "kind": "channel" },
+    { "id": "C0GENERAL00001", "name": "general", "kind": "channel" },
+    { "id": "D0DENVERDM0001", "kind": "dm", "userId": "U0DEN00000001" }
+  ],
+  "users": [
+    { "id": "U0POR00000001", "handle": "logan", "displayName": "Portland Trailblazers", "isBot": false, "deleted": false },
+    { "id": "U0DET00000001", "handle": "bryan", "displayName": "Detroit Pistons (Bryan)", "isBot": false, "deleted": false },
+    { "id": "U0DEN00000001", "handle": "sam", "displayName": "Denver Nuggets (Sam)", "realName": "Sam F", "isBot": false, "deleted": false },
+    { "id": "U0WAS00000001", "handle": "joey", "displayName": "Washington Wizards (Joey)", "isBot": false, "deleted": false },
+    { "id": "U0ATL00000001", "handle": "kyle", "displayName": "Atlanta Hawks (Kyle)", "isBot": false, "deleted": false },
+    { "id": "U0DAVE0000001", "handle": "dave", "displayName": "Dave-I'm not here anymore", "isBot": false, "deleted": false }
+  ],
+  "messages": [
+    { "id": "C0TRADEBLOCK01:1793194269.000100", "channelId": "C0TRADEBLOCK01", "channelName": "tradeblock", "userId": "U0POR00000001", "userName": "logan", "ts": "1793194269.000100", "at": "2026-10-28T13:31:09.000Z", "text": "Really looking to cut deals on Ja, Keegan Murray, Myles Turner, and potentially Wemby", "permalink": "https://thedynastyassociation.slack.com/archives/C0TRADEBLOCK01/p1761658269000100" },
+    { "id": "C0TRADEBLOCK01:1793039441.000200", "channelId": "C0TRADEBLOCK01", "channelName": "tradeblock", "userId": "U0POR00000001", "userName": "logan", "ts": "1793039441.000200", "at": "2026-10-26T18:30:41.000Z", "text": "Willing to listen on everyone", "permalink": "https://thedynastyassociation.slack.com/archives/C0TRADEBLOCK01/p1761503441000200" },
+    { "id": "C0TRADEBLOCK01:1792758560.000300", "channelId": "C0TRADEBLOCK01", "channelName": "tradeblock", "userId": "U0DET00000001", "userName": "bryan", "ts": "1792758560.000300", "at": "2026-10-23T13:29:20.000Z", "text": "Garland otb ", "permalink": "https://thedynastyassociation.slack.com/archives/C0TRADEBLOCK01/p1761222560000300" },
+    { "id": "C0TRADEBLOCK01:1785794984.000400", "channelId": "C0TRADEBLOCK01", "channelName": "tradeblock", "userId": "U0DEN00000001", "userName": "sam", "ts": "1785794984.000400", "at": "2026-08-03T22:09:44.000Z", "text": "Willing and able to listen on Mikal Bridges: 4x$40m, 22 fppg (never missed a game in his career)" },
+    { "id": "C0TRADEBLOCK01:1785720449.000500", "channelId": "C0TRADEBLOCK01", "channelName": "tradeblock", "userId": "U0WAS00000001", "userName": "joey", "ts": "1785720449.000500", "at": "2026-08-03T02:27:29.000Z", "text": "Looking for an upgrade at guard. 40m+ in expiring money, plus young producers and multiple picks available. Hoping for a 2or3 for 1 " },
+    { "id": "C0TRADEBLOCK01:1785506962.000600", "channelId": "C0TRADEBLOCK01", "channelName": "tradeblock", "userId": "U0DEN00000001", "userName": "sam", "ts": "1785506962.000600", "at": "2026-07-31T16:09:22.000Z", "text": "Nesmith - 1x$15m, 17fppg\n\nWilling to share extension numbers to facilitate deal" },
+    { "id": "D0DENVERDM0001:1793136000.000700", "channelId": "D0DENVERDM0001", "channelName": "D0DENVERDM0001", "userId": "U0DEN00000001", "userName": "sam", "ts": "1793136000.000700", "at": "2026-10-27T21:20:00.000Z", "text": "Would you move Kuzma? I need a forward for the stretch run" },
+    { "id": "D0DENVERDM0001:1793136600.000800", "channelId": "D0DENVERDM0001", "channelName": "D0DENVERDM0001", "userId": "U0ATL00000001", "userName": "kyle", "ts": "1793136600.000800", "at": "2026-10-27T21:30:00.000Z", "text": "Maybe. What's on the table?" },
+    { "id": "C0GENERAL00001:1793036000.000900", "channelId": "C0GENERAL00001", "channelName": "general", "userId": "U0DAVE0000001", "userName": "dave", "ts": "1793036000.000900", "at": "2026-10-26T17:33:20.000Z", "text": "Anyone want Brown? Also the ball is in your court Memphis" }
+  ]
+}

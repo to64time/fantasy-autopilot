@@ -1,0 +1,101 @@
+# League talk: the league's Slack as data (League Intelligence, Trade Desk, Operations)
+
+Built Oct 28 2026 on Kyle's pick "B, Slack" (the build plan's "Slack for scouting other teams"). The Dynasty
+Association talks on Slack (`thedynastyassociation.slack.com`): the trade block, the player agents, finalized deals,
+G-League moves, announcements, and the owners' DMs with each other. This reads it as data for the League tab and the
+trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is drafted for Kyle, who sends it himself
+(the charter's "Operations drafts, Kyle posts", Oct 27 2026).
+
+## Kyle's choices (Oct 28 2026, multiple choice; `leagues/hawks/front-office.json` → `slack`)
+1. **A Slack app with his own user token**, read scopes only, pasted on Trigger.dev as `SLACK_USER_TOKEN` the way
+   `FODS_COOKIE` is (SETUP §11). His claude.ai Slack connector keeps reaching the workspace in chats; the token is for
+   the jobs. If the workspace needs an admin's approval for apps, Memphis (the commissioner) approves it once.
+2. **Every channel and his chats with the other team owners** (public and private channels, group DMs, DMs).
+3. **Read and draft**: each post is parsed; the Trade Desk's ideas are matched to it; a thumbs-up has Operations draft
+   the Slack reply (and the WordPress post for when the trade is agreed), which Kyle edits and sends.
+4. **"League talk" on the League tab plus targeted pushes**: the last 30 days per team (who they are shopping, the
+   positions they ask for, what they offer, their deals), a "Says" column on the map, the ideas re-ranked so a team
+   shopping a player we would get comes first, and a push, once per post, when a new post names a player on Kyle's
+   target list or a need one of his players to sell fills.
+
+## How Slack is read (`@fa/connector-slack`, `apps/worker/src/lib/hawks-slack.ts`, the `hawks-slack` schedule)
+- **Every hour, 6 AM-11 PM Pacific** (`0 6-23 * * *`; the free plan fires each schedule at a fixed minute up to an
+  hour later). The project then uses 7 of the free plan's 10 schedules.
+- **One `search.messages` call per 100 messages** with the query `after:<day>`, sorted by time: everything Kyle can see
+  since the newest message already stored (two days back, de-duplicated by channel + ts). The first read backfills 90
+  days (Slack's free plan shows no more) and **never pushes**. `conversations.list` and `users.list` name each
+  conversation and poster each run. Why search and not channel history: Slack's May 2025 limits give a new
+  non-Marketplace app one `conversations.history` call a minute of 15 messages, unusable for 20 channels; search covers
+  every channel and DM at Tier 2 (20 calls a minute), three seconds between pages.
+- **Scopes** (user token): `search:read`, `channels:read`, `groups:read`, `im:read`, `mpim:read`, `users:read`. No
+  `chat:write`, no history scopes: the token cannot post even by mistake.
+- **Stored**: a `slack-messages` snapshot per read with the new messages and the directories; a `hawks-league-talk`
+  snapshot with the parsed talk whenever something is new; `hawks-talk-pushed` with the posts already pushed.
+- **A refused token** (`invalid_auth`, `token_revoked`, `missing_scope`, or no token at all) raises a **non-blocking**
+  `slack-login-required` exception and one push ("Add or refresh SLACK_USER_TOKEN"); the lineups never stop for it; the
+  next good read resolves it. Any other error is logged and the hour is skipped.
+- **Hard rule 7** (no request from Trigger.dev to a site we act on as Kyle) is about browsing Yahoo and Fantrax as him.
+  Slack's own Web API with a token Slack issued is an API client, not a scrape: it runs from Trigger.dev directly, no
+  Browserless, no cost. **$0**: the Slack app is free; the hourly run is a few seconds of compute.
+
+## How the talk is parsed (`@fa/planner` `nba/league-talk.ts`, subpath `nba-league-talk`; rules, not fits)
+- **The window** is 30 days (Kyle). Older messages stay stored for chats.
+- **A post's kind comes from its conversation**: a channel named `trade…` is the trade block; `finaliz…` or
+  `official…deal…` finalized deals; `agent…` the agents; `callup` / `senddown` / `g-league` G-League moves;
+  `announce…` announcements; `general`; a DM or group DM is a DM; anything else "other". In the Dynasty Association
+  (Oct 28 2026): `#tradeblock`, `#agents-public-channel`, `#finalized-officialdeals-agentspostonly`, `#callup-senddown`,
+  `#league-announcements`, `#general`.
+- **The poster's team**: Kyle's list first (`leagues/hawks/slack.json` → `owners`: a Slack user id, handle or display
+  name → the Fantrax team id, by his word). Else a **unique** match of his Slack name to a franchise: the whole franchise
+  name inside it ("Los Angeles Lakers (Justin)"), "LA" read as "Los Angeles", or exactly one franchise's nickname (the
+  last word, four letters or more: "Detroit Pistons (Bryan)" → Pistons; "Portland Trailblazers" → Blazers). A name
+  matching nothing or two franchises is listed under "not matched", never guessed. Kyle's own posts are his team's.
+- **Players named**: the 30 rosters of the latest league map (`hawks-league` → `values`), matched in the text by **full
+  name** (the same key as the FODS name match: no diacritics, suffixes or punctuation), by a **nickname Kyle listed**
+  (`slack.json` → `nicknames`: "Wemby" → Victor Wembanyama), then by a **unique last name** of four letters or more
+  that is **not an everyday word** (`COMMON_WORD_SURNAMES`: Ball, Young, Green, Brown, Bridges, Hart… match by full name
+  only). A first name alone ("Ja") is never matched. A last name two players share is listed as unmatched.
+- **Shopping**: in a trade-block post, DM or general post, a named player on the poster's own roster. **Wants**: a named
+  player on another roster. **Needs**: positions (guard / forward / center words) in a sentence that asks ("looking
+  for", "need", "upgrade at", "hoping for", "in the market for"…) and does not offer. **Offers**: picks, expiring money,
+  young players in a sentence that offers ("available", "otb", "on the block", "listen on", "cut deals on", "willing"…).
+  **Listens on everyone**: "willing to listen on everyone" and its kin.
+- **Per team**: posts, owners seen, last post, shopping (newest first with the post's date), needs, offers, listens on
+  everyone (any post in the window), DMs with Kyle, deals (finalized-deal posts naming the franchise, G-League moves by
+  the team). **Agents' posts** are listed, and an agent naming a rostered player is noted (a tell, not a free agent).
+- **The ideas** (`rankIdeasByTalk`): an idea whose "get" the team is shopping comes first (stable otherwise, so the
+  contracts board's sells-first order holds within each group); each idea carries the shopping names and the stated
+  needs a "give" fills. The nightly sweep applies it from the latest talk (`talkNote` on the snapshot).
+- **The pushes** (`talkPushes`): a new post that is not Kyle's, in the trade block, a DM or general, that names a player
+  on his **target list** (the players in tonight's ideas' "get" and on the free-agent lists) or asks for a position one
+  of his **sells** (the contracts board's list) plays. Once per post; at most 3 a run (the rest wait on the League tab);
+  never from the backfill.
+- **The reply** (`draftSlackReply`): plain text, addressed by the owner's first name when his Slack name carries one in
+  parentheses, naming his post and the players, the trade in his terms (his window's gain by our numbers), the salaries
+  when checked, and a note that Kyle edits and sends it.
+
+## On the site (League tab, `apps/web/lib/league-talk.ts`, `components/LeagueTalk.tsx`)
+- **League talk**: the read time and counts; a table of the teams heard from (says, deals, posts, DMs, last post; a
+  team filter links to its posts); the posts themselves, newest first, each with its kind, team, text, link into Slack,
+  the parsed tags, and the Trade Desk's best open idea with that team (one getting a player the post shops first) with
+  **Grade** and **👍**.
+- **👍** (`likeTalkPost`): one by-hand `trade_propose` row (the to-do's Done / Skip) carrying the Slack reply
+  (`slackDraft`), the WordPress post (`draft`), the post it answers and the instruction ("send the reply yourself; once
+  agreed, post the WordPress draft and make the trade on Fantrax"). The same idea on the same day is one row; a liked
+  idea shows "reply drafted". No thumbs-down on a post: posts are facts, not suggestions.
+- **The map's "Says" column** and the ideas' "they are shopping X" / "they want G" tags come from the same talk.
+- **Before the token**: the League tab says Slack is not read yet and where the token goes; everything else stands.
+
+## Unverified until the first real read
+- The `search.messages` paging block's name (`paging.pages` is read first, `pagination.page_count` second) and whether
+  DMs come back with `channel.name` set: the first read's `slack-messages` snapshot shows both.
+- Whether the workspace lets Kyle install an app himself or needs Memphis's approval (SETUP §11 says what to do).
+- The owners' display names beyond the six seen on Oct 28 (Portland, Detroit, Denver, Washington, two Lakers owners
+  and "Dave"): the League tab lists every poster not matched, for `slack.json`.
+
+## Sources
+- Slack Web API: `search.messages`, `conversations.list`, `users.list` (api.slack.com/methods); the May 29 2025 rate
+  limit change for non-Marketplace apps (api.slack.com/changelog).
+- The Dynasty Association's workspace as read through Kyle's connector on Oct 28 2026 (`fixtures/hawks/slack/
+  tradeblock-2026-10-28.json`: the six `#tradeblock` posts then visible, emails removed, ids replaced).
+- The charter, `docs/HAWKS-FRONT-OFFICE.md` (League Intelligence monitors Slack; Operations drafts, Kyle posts).

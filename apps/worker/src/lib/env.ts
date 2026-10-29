@@ -39,6 +39,8 @@ export const env = {
   ntfyTopic: () => req("NTFY_TOPIC"),
   slackBotToken: () => process.env.SLACK_BOT_TOKEN,
   slackChannel: () => process.env.SLACK_CHANNEL,
+  /** Kyle's own Slack user token for the league workspace, read scopes only (docs/SETUP.md §11; docs/SLACK-INTEL.md). */
+  slackUserToken: () => process.env.SLACK_USER_TOKEN || undefined,
   rawDir: () => process.env.DATA_RAW_DIR ?? "/tmp/fa-raw",
   season: () => Number(process.env.SEASON ?? "2026"),
   timezone: () => process.env.TZ_LOCAL ?? "America/Los_Angeles",

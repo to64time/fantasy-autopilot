@@ -15,12 +15,13 @@ import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
 import { type FantraxRoster, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type DynastyAsset, type HawksCalendar, type LeagueIdea, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, parseHawksCalendar } from "@fa/planner";
+import { type DynastyAsset, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, parseHawksCalendar, rankIdeasByTalk, talkSummary } from "@fa/planner";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues } from "./hawks";
 import { frontOfficeConfig, refreshContractBoard } from "./hawks-contracts";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
+import { LEAGUE_TALK_KIND } from "./hawks-slack";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const HAWKS_LEAGUE_TASK = "hawks-league";
@@ -36,7 +37,8 @@ export interface HawksLeagueSnapshot {
   standings?: StandingsRow[];
   standingsError?: string;
   map: LeagueTeamView[];
-  ideas: LeagueIdea[];
+  /** Each with the team's Slack talk when it bears on it (Kyle, Oct 28 2026: a team shopping a player we would get comes first). */
+  ideas: Array<LeagueIdea & { talk?: IdeaTalk }>;
   /** Every team's values as read tonight (the Hawks' too). */
   values: Record<string, Pick<HawksTeamValues, "teamId" | "teamName" | "date" | "model" | "ros" | "players" | "unmatched" | "dynasty">>;
   /** Teams whose roster could not be read tonight (they are left out of the map and the ideas). */
@@ -49,6 +51,8 @@ export interface HawksLeagueSnapshot {
   contractsNote?: string;
   /** How the free-agent lists went (`hawks-free-agents` snapshot). */
   freeAgentsNote?: string;
+  /** The league talk the ideas were ranked with (`hawks-league-talk` snapshot), or why there was none. */
+  talkNote?: string;
 }
 
 /** "Los Angeles Clippers" and "LA Clippers" are one franchise (as on the site). */
@@ -164,7 +168,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   }
   const nameOf = (v: HawksTeamValues | undefined, id: string) => ({ id, name: v?.players.find((p) => p.id === id)?.name ?? id });
   const others = map.filter((t) => t.teamId !== myTeamId);
-  const ideas = leagueIdeas(
+  const ranked = leagueIdeas(
     { assets: teamAssets(mineV, seasons) },
     others.map((t) => ({ teamId: t.teamId, name: t.name, timeline: t.timeline, assets: teamAssets(values.find((v) => v.teamId === t.teamId)!, seasons) })),
     {
@@ -178,6 +182,10 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       },
     },
   );
+  // The league's Slack (Kyle, Oct 28 2026): a team shopping a player we would get comes first; the talk rides on each idea.
+  const talk = await latestPayload<LeagueTalk>(db, LEAGUE_TALK_KIND);
+  const ideas = rankIdeasByTalk(ranked, talk?.payload, (id) => mineV.players.find((p) => p.id === id)?.positions ?? []);
+  const talkNote = talk ? `${talkSummary(talk.payload)} (read ${talk.fetchedAt.toISOString()})` : "Slack not read yet (SLACK_USER_TOKEN on Trigger.dev, docs/SETUP.md §11)";
   // The free-agent lists from the same reads (a failure here never costs the map or the ideas).
   let freeAgentsNote: string;
   try {
@@ -225,6 +233,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     ...(sell ? { sell } : {}),
     ...(contractsNote ? { contractsNote } : {}),
     freeAgentsNote,
+    talkNote,
   };
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "hawks-league", periodKey: date, fetchedAt: deps.now, payload: snapshot });
   const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}`;

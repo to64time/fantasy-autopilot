@@ -164,6 +164,9 @@ importers:
       '@fa/connector-manual':
         specifier: workspace:*
         version: link:../../packages/connectors/manual
+      '@fa/connector-slack':
+        specifier: workspace:*
+        version: link:../../packages/connectors/slack
       '@fa/connector-yahoo':
         specifier: workspace:*
         version: link:../../packages/connectors/yahoo
@@ -273,6 +276,8 @@ importers:
       '@fa/rules':
         specifier: workspace:*
         version: link:../../rules
+
+  packages/connectors/slack: {}
 
   packages/connectors/yahoo:
     dependencies:

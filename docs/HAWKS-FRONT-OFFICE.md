@@ -19,7 +19,11 @@ with sources, nothing claimed without the platform's re-read, no move made for K
   `hawks-team-values`, `fantrax-roster` snapshots) or a read asked for from the site; FODS is read only in the cloud
   through Browserless with `FODS_COOKIE`, Fantrax likewise with `FANTRAX_COOKIE`. Never a request straight from a
   cloud job to either site (`CLAUDE.md` hard rule 7).
-- **Slack is not connected yet**; League Intelligence works from Fantrax and FODS until it is.
+- **Slack is read as data (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`)**: every channel and his DMs with the other owners, hourly
+  with his own read-only user token (`SLACK_USER_TOKEN` on Trigger.dev; until it is set the League tab says so), parsed into
+  "League talk" (who is shopping whom, needs, offers, deals), the map's "Says" column, the ideas' order and targeted pushes.
+  In a chat, League Intelligence also reads Slack through Kyle's claude.ai connector. **Nothing is ever posted**: a thumbs-up
+  on a post has Operations draft the Slack reply, which Kyle sends himself.
 - **The compete season is 2029-30** (Kyle, Oct 28 2026; `leagues/hawks/front-office.json`): the GM's timeline, and the
   line the contracts board judges keepers by.
 
@@ -32,9 +36,9 @@ with sources, nothing claimed without the platform's re-read, no move made for K
 | 4 Scouting Director | the draft-slot curve (S1, `docs/NBA-DYNASTY.md`); the League tab's "Stash for 2029-30" free agents (`docs/FREE-AGENTS.md`: 25 or under, by projected 2029-30 points, G-League / two-way routes); no prospect model beyond it yet |
 | 5 Points & Lineups Analyst | the daily projection (`docs/NBA-MODEL.md`), the automatic Fantrax lineups (`hawks-daily`), the matchup odds, the League tab's "Help now" free agents (`docs/FREE-AGENTS.md`; a push when one would start) |
 | 6 Contracts & Development | the contracts board on the Cap tab (`docs/CONTRACTS-BOARD.md`: each contract's call against the 2029-30 starter line, its next decision and date, the league's going rate, next season's books; reminders 14 and 3 days before each deadline), the aging curve (A2) |
-| 7 League Intelligence | the League tab's map (nightly `hawks-league`: timeline, needs, ages, records, best assets); payroll / aprons / picks once FODS's Rosters page is read; Slack not connected |
+| 7 League Intelligence | the League tab's map (nightly `hawks-league`: timeline, needs, ages, records, best assets); payroll / aprons / picks once FODS's Rosters page is read; **League talk** (`docs/SLACK-INTEL.md`: the league's Slack hourly, per team what they shop, ask for, offer and have done; the map's "Says"; the pushes) |
 | 8 Red Team | a required part of every GM recommendation |
-| 9 Operations | `leagues/hawks/calendar.json` (CBA-cited) and `pnpm hawks:deadlines` at the start of a session, the League tab's deadlines; the drafted WordPress posts (a 👍 on an idea; Kyle posts); the ledger and the site's Activity |
+| 9 Operations | `leagues/hawks/calendar.json` (CBA-cited) and `pnpm hawks:deadlines` at the start of a session, the League tab's deadlines; the drafted WordPress posts (a 👍 on an idea; Kyle posts) and Slack replies (a 👍 on a post in League talk; Kyle sends); the ledger and the site's Activity |
 
 ---
 

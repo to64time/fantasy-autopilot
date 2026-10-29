@@ -140,6 +140,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   carries a `lockCheck` of Fantrax's row flag against the schedule (`hawksLockCheck`). Verified on Kyle's real capture
   and his own recorded change of Oct 21 2026
   (`fixtures/hawks/fantrax/`).
+- `packages/connectors/slack` — the Slack reader for the Hawks' league workspace (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`):
+  `SlackUserClient` over Kyle's own **user token** with read scopes only (`SLACK_USER_TOKEN`): `searchSince` (one
+  `search.messages` `after:<day>` read, paged by 100, oldest first, de-duplicated; the one message read, since Slack's
+  2025 limits make `conversations.history` unusable), `conversations` and `users` (the directories), a 429 waited out
+  once, `SlackAuthError` for a refused token; `RecordedSlack` for tests. Nothing posts.
 - `packages/connectors/fods` — the FODS browser connector for the Hawks (FODS is not live yet) (`docs/FODS-CONNECTOR.md`): `parseLineupPage`
   (the Lineup page's embedded roster JSON: uuid, name, Fantrax-style position, slot G/F/C/FLX/BENCH/IR/MINORS, locked,
   on_il), `importRoster` / `snapshotFromPage` (main roster as `@fa/rules` players, G-League unit set aside, validator
@@ -326,7 +331,16 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `draftSigningPost`; subpath `nba-free-agents`); `lib/hawks-free-agents.ts` (`buildFreeAgents` in the nightly sweep:
   Fantrax's pool minus every rostered player, valued by `hawksTeamValues`, ESPN's rosters standing in only when all 30
   rosters were read → `hawks-free-agents` snapshot; `freeAgentPush` at each Hawks plan run: a free agent who would
-  start, once per player); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
+  start, once per player). **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
+  `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
+  team by a unique franchise match or `leagues/hawks/slack.json` `owners`, the players named by full name / a listed
+  nickname / a unique last name that is not an everyday word, shopping / wants / needs / offers / listens-on-everyone by
+  the sentence, per team over 30 days; `rankIdeasByTalk`: a team shopping a player we would get first; `talkPushes`: a
+  new post naming a target or a need a sell fills, once per post; `draftSlackReply`); `lib/hawks-slack.ts` (`readSlack`:
+  the `hawks-slack` schedule hourly 6 AM-11 PM PT, straight from Trigger.dev (Slack's API with its token is not a
+  scrape), `slack-messages` snapshots (90-day backfill first, no pushes then), `hawks-league-talk`, `hawks-talk-pushed`;
+  `slackReadFailed`: a refused or missing token is a non-blocking `slack-login-required` exception + one push, resolved
+  by the next good read); the nightly sweep ranks its ideas by the latest talk (`talkNote`); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
   (`app/globals.css`: paper ground, ink, green for go, rust for needs-you; light and dark). Home = the to-do across
   leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves;
   below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page
@@ -378,8 +392,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   sell; a `sells` tag) (`lib/hawks-league.ts`): 👍 → Operations' draft, a by-hand
   `trade_propose` row (`alerted`, Done / Skip) carrying the WordPress post (`draftTradePost`) that Kyle edits and posts
   himself, 👎 → a declined note by names; the free agents (`components/FreeAgents.tsx`, `lib/free-agents.ts`: both
-  lists, every route, 👍 with a route picker → a by-hand `contract` row with the drafted post); the drafted posts; the
-  map of all 30 teams. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
+  lists, every route, 👍 with a route picker → a by-hand `contract` row with the drafted post); **League talk**
+  (`components/LeagueTalk.tsx`, `lib/league-talk.ts`: the teams heard from on Slack with what they say, the posts with
+  their tags and a link into Slack, the Trade Desk's best open idea per post with 👍 → `likeTalkPost`: a by-hand
+  `trade_propose` row carrying the Slack reply (`slackDraft`) and the WordPress post, which Kyle sends and posts himself;
+  the map's "Says" column; "they are shopping X" on the ideas); the drafted posts; the map of all 30 teams. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
   the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`
@@ -417,7 +434,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   a day with their saves come to about 180 a month, and ESPN's live injury list read at each run about 90 more (≈270);
   the nightly FODS salary read about 30 more and each trade-partner read about 1 (≈300 with a few reads a week), the
   nightly league map (all 30 rosters and the free-agent pool in one session) about 2-3 a night, ≈80 a month (≈380); the
-  rest is the room for Yahoo in the cloud.
+  rest is the room for Yahoo in the cloud. The hourly Slack read (`hawks-slack`) uses no Browserless: Slack's own API
+  with Kyle's read-only user token (`SLACK_USER_TOKEN`, SETUP §11); 7 of the free plan's 10 schedules are used.
 - Schema change: edit `packages/db/src/schema.ts`, then `pnpm --filter @fa/db generate` (commit the SQL in `packages/db/drizzle/`).
   Hand-written SQL (triggers) goes in a `generate:custom` migration. Never edit an applied migration. Every table has
   row-level security on with no policies (migration 0004; Supabase's anon key reaches nothing, the app connects as the

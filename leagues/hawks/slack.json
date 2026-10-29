@@ -1,0 +1,21 @@
+{
+  "note": "The league's Slack as data (Kyle, Oct 28 2026; docs/SLACK-INTEL.md). `owners`: a Slack user id, handle or display name -> the Fantrax team id, only by Kyle's word, for an owner whose Slack name does not match his franchise on its own (the parser matches a name that contains the whole franchise name or exactly one franchise nickname; anything else is listed as unmatched, never guessed). `nicknames`: a short name the owners use -> the player's full name as the rosters spell it; add one only when it is beyond doubt.",
+  "workspace": "thedynastyassociation.slack.com",
+  "owners": {},
+  "nicknames": {
+    "Wemby": "Victor Wembanyama",
+    "SGA": "Shai Gilgeous-Alexander",
+    "Giannis": "Giannis Antetokounmpo",
+    "Jokic": "Nikola Jokic",
+    "Luka": "Luka Doncic",
+    "Ant": "Anthony Edwards",
+    "Chet": "Chet Holmgren",
+    "Paolo": "Paolo Banchero",
+    "Zion": "Zion Williamson",
+    "Trae": "Trae Young",
+    "Dame": "Damian Lillard",
+    "Bam": "Bam Adebayo",
+    "Kuz": "Kyle Kuzma",
+    "Cam Thomas": "Cameron Thomas"
+  }
+}

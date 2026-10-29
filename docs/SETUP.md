@@ -84,6 +84,26 @@ After that, plans, alerts, approvals and every page work with the PC off, on the
 Free key at the-odds-api.com (500 credits/month). Set `ODDS_API_KEY` on Trigger.dev. Not used until the market-props
 layer is enabled.
 
+## 11. The league's Slack (league talk, the Hawks)
+
+The Dynasty Association talks on Slack (Kyle, Oct 28 2026: "all channels and chats with other team owners", read and
+draft; `docs/SLACK-INTEL.md`). The `hawks-slack` schedule reads it every hour, 6 AM-11 PM Pacific, with **your own user
+token** (read scopes only), straight from Trigger.dev (Slack's API with its own token is not a scrape; no Browserless).
+Nothing is ever posted: the token cannot write.
+
+1. **Create the app** at api.slack.com/apps → Create New App → From scratch; name it (say "Hawks front office"), pick
+   the workspace **The Dynasty Association**. If the workspace does not let members install apps, the request goes to
+   its admin (Memphis, the commissioner) to approve once; say it reads only.
+2. **OAuth & Permissions → User Token Scopes**: add `search:read`, `channels:read`, `groups:read`, `im:read`,
+   `mpim:read`, `users:read`. No bot scopes, nothing with `write` or `history`.
+3. **Install to Workspace**, allow, and copy the **User OAuth Token** (`xoxp-…`). Do not paste it into a chat.
+4. **Trigger.dev → your project → Environment variables → Production**: add `SLACK_USER_TOKEN` = that token.
+5. **Deploy the worker** so the `hawks-slack` schedule exists (7 of the free plan's 10 schedules). The first run
+   backfills 90 days and pushes nothing; the League tab's "League talk" appears after it.
+
+If Slack refuses the token later (revoked, or a scope missing), the hour's read stops, a **non-blocking**
+`slack-login-required` exception plus one push say so, and the next good read resolves it; lineups are not affected.
+
 ## Network note for Claude sessions
 The cloud sandbox Claude works in cannot reach `api.sleeper.com`, `api.sleeper.app` or `api.the-odds-api.com`. If you
 want Claude to test those sources directly, allow those hosts in the environment's Network access settings; otherwise
@@ -278,7 +298,7 @@ it only reads: the cloud FODS browser refuses every POST. About one Browserless 
    (`BROWSERLESS_TOKEN` and the optional `FANTRAX_USER_AGENT` from §8 serve FODS too).
 3. **Database**: Set up database once (migration `0007`: `read_requests` and `task_tokens`, row-level security on).
 4. **Deploy the worker** so `hawks-read` and the `hawks-cap` schedule exist (the project then uses 6 of the free
-   plan's 10 schedules).
+   plan's 10 schedules; 7 with §11's `hawks-slack`).
 
 When FODS asks for a sign-in (the cookie expired, or `FODS_COOKIE` is missing), the read stops, the request on the site
 says why, and a **non-blocking** `fods-login-required` exception plus one push tell you to refresh the cookie: the

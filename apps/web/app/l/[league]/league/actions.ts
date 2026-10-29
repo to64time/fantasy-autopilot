@@ -7,6 +7,7 @@ import { withFlash } from "@/lib/flash";
 import type { FaRoute } from "@fa/planner/nba-free-agents";
 import { type HawksFreeAgentsSnapshot, likeFreeAgent } from "@/lib/free-agents";
 import { type HawksLeagueSnapshot, dislikeLeagueIdea, leagueFilterQuery, likeLeagueIdea, parseLeagueFilters, sameLeagueTrade } from "@/lib/hawks-league";
+import { type LeagueTalk, likeTalkPost } from "@/lib/league-talk";
 
 const field = (f: FormData, k: string) => String(f.get(k) ?? "");
 const ids = (f: FormData, k: string) => field(f, k).split(",").map((s) => s.trim()).filter(Boolean);
@@ -55,5 +56,22 @@ export async function likeFreeAgentAction(formData: FormData): Promise<void> {
   const route = field(formData, "route") as FaRoute;
   if (!snap || !pick || !(["two-way", "g-league", "standard"] as const).includes(route as never)) back(l.id, formData, "bad", "That free agent is no longer in tonight's lists; nothing was drafted.");
   const r = await likeFreeAgent(db(), { leagueId: l.id, pick, route, myName: snap.payload.myName, season: nbaSeasonOf(snap.payload.date), date: snap.payload.date });
+  back(l.id, formData, r.ok ? "good" : "bad", r.text);
+}
+
+/**
+ * 👍 on a Slack post: Operations drafts the Slack reply for the idea named (found again in tonight's list) and the
+ * WordPress post; "send it" goes on the to-do (by hand). The post is found again in the latest talk, never taken from
+ * the form.
+ */
+export async function likeTalkPostAction(formData: FormData): Promise<void> {
+  const l = await leagueOr404(field(formData, "league"));
+  const snap = await latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league");
+  const talk = await latestSnapshot<LeagueTalk>(l.id, "hawks-league-talk");
+  const post = talk?.payload.posts.find((p) => p.id === field(formData, "post"));
+  const idea = snap?.payload.ideas.find((i) => sameLeagueTrade({ teamId: i.teamId, give: i.give, get: i.get }, { teamId: field(formData, "teamId"), give: ids(formData, "give"), get: ids(formData, "get") }));
+  if (!snap || !post || !idea) back(l.id, formData, "bad", "That post or idea is no longer in tonight's lists; nothing was drafted.");
+  const myName = snap.payload.values[snap.payload.myTeamId]?.teamName ?? l.name;
+  const r = await likeTalkPost(db(), { leagueId: l.id, post, idea, myName, season: snap.payload.currentSeason ?? nbaSeasonOf(snap.payload.date), date: snap.payload.date });
   back(l.id, formData, r.ok ? "good" : "bad", r.text);
 }

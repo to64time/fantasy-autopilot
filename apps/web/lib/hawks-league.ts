@@ -10,6 +10,7 @@ import { type Db, type LeagueSettings, actions, leagues, recordIntent, transitio
 import type { HawksCalendar, UpcomingDeadline } from "@fa/planner/nba-calendar";
 import { daysUntil } from "@fa/planner/nba-calendar";
 import { type LeagueIdea, type LeagueTeamView, draftTradePost } from "@fa/planner/nba-league";
+import type { IdeaTalk } from "@fa/planner/nba-league-talk";
 import { matchesNote } from "@fa/planner/trade-notes";
 import { and, eq, inArray } from "drizzle-orm";
 import type { DynastyPayload } from "./hawks-trade";
@@ -25,7 +26,8 @@ export interface HawksLeagueSnapshot {
   standings?: Array<{ teamId: string; name: string; rank: number; wins: number; losses: number; ties: number; pointsFor: number }>;
   standingsError?: string;
   map: LeagueTeamView[];
-  ideas: LeagueIdea[];
+  /** Each with the team's Slack talk when it bears on it (a team shopping a player we would get comes first). */
+  ideas: Array<LeagueIdea & { talk?: IdeaTalk }>;
   values: Record<string, { teamId: string; teamName: string; date: string; model: string; ros: Array<{ id: string; name: string; gamesRemaining: number; perGame: number; pPlay: number; ros: number; horizonGames: number; horizon: number; note: string }>; players: Array<{ id: string; name: string; positions: string[]; status: "active" | "reserve" | "ir" | "minors" }>; unmatched: string[]; dynasty?: DynastyPayload }>;
   failures: Array<{ teamId: string; name: string; error: string }>;
   salaries: { mine?: string; rosters?: string };
@@ -35,6 +37,8 @@ export interface HawksLeagueSnapshot {
   contractsNote?: string;
   /** How the free-agent lists went last night. */
   freeAgentsNote?: string;
+  /** The league talk the ideas were ranked with, or why there was none. */
+  talkNote?: string;
 }
 
 export const IDEA_TIMELINES = ["contender", "middle", "rebuilder"] as const;
@@ -76,7 +80,7 @@ export function sameLeagueTrade(payload: unknown, t: { teamId: string; give: rea
 }
 
 /** The ideas still to show: not liked (a trade row exists) and not declined (a note matches), then the filters. */
-export function openLeagueIdeas(ideas: readonly LeagueIdea[], tradeRows: ReadonlyArray<{ payload: unknown }>, declined: LeagueSettings["declinedTrades"], f: LeagueFilters, nameOf: (id: string) => string | undefined): LeagueIdea[] {
+export function openLeagueIdeas<T extends LeagueIdea>(ideas: readonly T[], tradeRows: ReadonlyArray<{ payload: unknown }>, declined: LeagueSettings["declinedTrades"], f: LeagueFilters, nameOf: (id: string) => string | undefined): T[] {
   return ideas.filter((i) => {
     if (tradeRows.some((r) => sameLeagueTrade(r.payload, i))) return false;
     if ((declined ?? []).some((n) => n.team === undefined && matchesNote(n, { team: 0, give: i.give, get: i.get }, nameOf))) return false;
