@@ -438,6 +438,65 @@ export const taskTokens = pgTable("task_tokens", {
   createdAt: createdAt(),
 });
 
+/** The NFL custom scans (Kyle, Oct 29 2026; docs/DASHBOARD.md step 6): what each checks, when, and its threshold. */
+export const SCAN_KINDS = ["starter-trouble", "waiver-gem", "trade-watch", "matchup-check"] as const;
+export type ScanKind = (typeof SCAN_KINDS)[number];
+/** Days (league-local weekdays) and either clock times or every N hours between two times, all "HH:MM" local. */
+export type ScanSchedule = { days: Array<(typeof WEEKDAYS)[number]>; times: string[] } | { days: Array<(typeof WEEKDAYS)[number]>; everyHours: number; from: string; to: string };
+/** Per kind: `margin` (waiver gem, points a week), `minGain` (trade watch, points a week), `below` (matchup, P(win)), `preview` (matchup). */
+export interface ScanParams {
+  margin?: number;
+  minGain?: number;
+  below?: number;
+  preview?: boolean;
+}
+
+export const scans = pgTable(
+  "scans",
+  {
+    id: text("id").primaryKey(),
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => leagues.id),
+    kind: text("kind").$type<ScanKind>().notNull(),
+    schedule: jsonb("schedule").$type<ScanSchedule>().notNull(),
+    params: jsonb("params").$type<ScanParams>().notNull().default({}),
+    enabled: boolean("enabled").notNull().default(true),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    /** The dispatcher's latest pass over it, and what that pass found or why it failed. */
+    lastRunAt: timestamp("last_run_at", { withTimezone: true, mode: "date" }),
+    lastNote: text("last_note"),
+  },
+  (t) => [index("scans_league").on(t.leagueId), check("scans_kind", sql`${t.kind} in ('starter-trouble', 'waiver-gem', 'trade-watch', 'matchup-check')`)],
+);
+
+/** What a scan found: one row per finding (`key` unique per scan, so a finding is pushed once), on the to-do until cleared. */
+export const scanHits = pgTable(
+  "scan_hits",
+  {
+    id: text("id").primaryKey(),
+    scanId: text("scan_id")
+      .notNull()
+      .references(() => scans.id, { onDelete: "cascade" }),
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => leagues.id),
+    key: text("key").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    /** The site page that shows it ("/l/hypeseason/lineup"). */
+    path: text("path").notNull(),
+    details: jsonb("details"),
+    foundAt: timestamp("found_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    pushedAt: timestamp("pushed_at", { withTimezone: true, mode: "date" }),
+    clearedAt: timestamp("cleared_at", { withTimezone: true, mode: "date" }),
+    clearedBy: text("cleared_by"),
+  },
+  (t) => [uniqueIndex("scan_hits_scan_key").on(t.scanId, t.key), index("scan_hits_open").on(t.leagueId, t.clearedAt)],
+);
+
 export type League = typeof leagues.$inferSelect;
 export type Action = typeof actions.$inferSelect;
 export type ActionEvent = typeof actionEvents.$inferSelect;
@@ -449,3 +508,5 @@ export type RulesetVersion = typeof rulesetVersions.$inferSelect;
 export type BrowserSession = typeof browserSessions.$inferSelect;
 export type ExecutorWakeup = typeof executorWakeups.$inferSelect;
 export type ReadRequest = typeof readRequests.$inferSelect;
+export type Scan = typeof scans.$inferSelect;
+export type ScanHit = typeof scanHits.$inferSelect;
