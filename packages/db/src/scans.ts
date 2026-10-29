@@ -96,7 +96,7 @@ export async function updateScan(db: Db, id: string, patch: { schedule?: ScanSch
 
 /** Delete a scan and its findings (cleared or not). */
 export async function deleteScan(db: Db, id: string): Promise<boolean> {
-  const rows = await db.delete(scans).where(eq(scans.id, id)).returning({ id: scans.id });
+  const rows = await db.delete(scans).where(eq(scans.id, id)).returning();
   return rows.length > 0;
 }
 
@@ -148,6 +148,6 @@ export async function clearScanHit(db: Db, id: string, by: string, now: Date = n
     .update(scanHits)
     .set({ clearedAt: now, clearedBy: by })
     .where(and(eq(scanHits.id, id), isNull(scanHits.clearedAt)))
-    .returning({ id: scanHits.id });
+    .returning();
   return rows.length > 0;
 }
