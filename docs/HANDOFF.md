@@ -137,7 +137,12 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
 - **HypeSeason lineups always ask first** (Kyle, 10:30 PM PT, after a multiple-choice question: "yes, always ask first
   for hypeseason"): `leagues.json` `automationAfterFirstSave.set_lineup` `auto` → `recommend`, written to the database
   by Set up database; pickups / waiver claims still go behind Approve at the first confirmed save. CLAUDE.md's Week 7
-  decisions say so.
+  decisions say so. Kyle (multiple choice): merge and set up: **PR #74 merged (10:31 PM PT), Set up database run 13
+  succeeded (10:32 PM PT)**; the database reads `set_lineup: recommend` before and after the first save.
+- **The leftover `alert-failed` exception is still open** (10:32 PM PT): Kyle's "Resolved" tap at about 9:45 PM PT
+  recorded nothing, like the T-90's Approve: no ledger or exception change, no database error. Likeliest cause: the
+  Exceptions page was opened before the 9:31 PM PT Vercel deploy and its server-action button went stale (a known
+  Next.js skew on Vercel Hobby, which has no skew protection). Kyle was asked to reopen the page and tap again.
 
 ## Session 3u — Thu Oct 29, 2026 (6:23 PM PT on) — Slack DMs set up (SETUP §5)
 - Kyle's computer (the desktop app's built-in browser); the repo attached to the chat. Kyle: "take over my computer and
