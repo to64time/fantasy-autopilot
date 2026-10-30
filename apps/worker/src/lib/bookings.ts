@@ -66,6 +66,23 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
   return out.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
+/**
+ * One lock check per T-90 run (lib/lock-check.ts), 30 minutes before that kickoff slot: whether the slot's lineup is
+ * saved. Its key is the kickoff's instant, so a re-run of the planner books nothing twice.
+ */
+export function lockCheckBookings(bookings: readonly Booking[], now: Date, leagueId: string, minutesBefore = 30): Array<Booking & { lockAt: Date; slot: string }> {
+  const out: Array<Booking & { lockAt: Date; slot: string }> = [];
+  for (const b of bookings) {
+    if (!b.reason.startsWith("T-90 ")) continue;
+    const lockAt = new Date(b.at.getTime() + T_MINUS_MINUTES * 60_000);
+    const at = new Date(lockAt.getTime() - minutesBefore * 60_000);
+    if (at <= now) continue;
+    const slot = b.reason.slice("T-90 ".length);
+    out.push({ at, lockAt, slot, reason: `Lock check ${slot}`, week: b.week, idempotencyKey: `${leagueId}|${b.week}|lock-check|${lockAt.toISOString()}` });
+  }
+  return out;
+}
+
 /** How long before each booked plan run the cloud browser re-reads the rosters (YAHOO_CLOUD read or run). */
 export const CLOUD_READ_LEAD_MINUTES = 15;
 

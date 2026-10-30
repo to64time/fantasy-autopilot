@@ -6,7 +6,7 @@ import { actions, exceptions, history, leagues, manualOverrides, recordIntent, s
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { RecordedBrowser, addPlayerUrl, executeSubmitted, importRosters, playersUrl, teamPageUrl } from "../src/index";
+import { RecordedBrowser, addPlayerUrl, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
 import { renderConfirmPage, renderPlayersPage, renderTeamPage, renderTradeReviewPage, type SyntheticOffer } from "./synthetic";
 
 const root = new URL("../../../../", import.meta.url).pathname;
@@ -434,6 +434,34 @@ describe("executeSubmitted: trades", () => {
     const second = await executeSubmitted(db, stuck, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
     expect(second.results).toEqual([{ actionId: stuckId, type: "trade_respond", outcome: "failed", note: expect.stringMatching(/posted, the offer is still pending/) }]);
     expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["unverified-write"]);
+    await close();
+  });
+});
+
+describe("outcomePushes: what Kyle hears after the moves", () => {
+  it("saved moves by their summaries; a save the re-read does not show; a move refused before anything was sent; held says nothing", () => {
+    const summaries = new Map([["a1", "Set lineup: Caleb Williams BN→QB"]]);
+    const pushes = outcomePushes(
+      [
+        { actionId: "a1", type: "set_lineup", outcome: "confirmed", note: "saved and re-read" },
+        { actionId: "a2", type: "add_drop", outcome: "confirmed", note: "saved and re-read" },
+        { actionId: "a3", type: "set_lineup", outcome: "failed", note: "posted, but the re-read failed" },
+        { actionId: "a4", type: "waiver_claim", outcome: "failed", note: "player not on the list" },
+        { actionId: "a5", type: "set_lineup", outcome: "held", note: "Yahoo would not show the page" },
+      ],
+      summaries,
+      "PC",
+    );
+    expect(pushes.map((p) => p.title)).toEqual(["Saved on Yahoo: 2 moves", "PC: a save could not be confirmed", "PC: an approved move was not made"]);
+    expect(pushes[0]!.body).toBe("✓ Set lineup: Caleb Williams BN→QB\n✓ add/drop\nPC, checked on Yahoo's page after the save.");
+    expect(pushes[2]!.body).toMatch(/^waiver_claim: player not on the list\. Nothing was posted/);
+    expect(outcomePushes([{ actionId: "a5", type: "set_lineup", outcome: "held", note: "…" }], summaries, "PC")).toEqual([]);
+  });
+  it("moveSummaries reads each row's explanation summary", async () => {
+    const { db, close } = await league("recommend");
+    const id = await submitted(db, "set_lineup", { lineup: swapped }, undefined, { summary: "Set lineup: Caleb Williams BN→QB" });
+    const plain = await submitted(db, "move_to_ir", { playerId: brissett.id });
+    expect(await moveSummaries(db, [id, plain])).toEqual(new Map([[id, "Set lineup: Caleb Williams BN→QB"]]));
     await close();
   });
 });

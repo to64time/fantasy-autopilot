@@ -4,8 +4,12 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Start here — state in Session 3u (Thu Oct 29 2026, from 1:30 PM PT)
+## Start here — state in Session 3v (Thu Oct 29 2026, from 1:30 PM PT)
 What was built in the Oct 27-29 stretch, what each piece still needs, and what is left to build. The picks are Kyle's.
+
+**Session 3v (8:00 PM PT on, below):** the lost Approve traced: the T-90's `alert-failed` exception **held every
+HypeSeason run and save** (fixed in code; Kyle resolves the open one on the site). New: a lock check 30 minutes before
+each kickoff slot, "Saved on Yahoo" pushes after each save, the whole Approve path tested.
 
 **Session 3u (6:23 PM PT on, below):** **Slack DMs are set up** (SETUP §5, on Kyle's computer): a workspace of his
 own, the app, both Trigger.dev settings, the Vercel signing secret; Deploy jobs run 32 and a Vercel production
@@ -50,8 +54,14 @@ its follow-up, round 6 (#66), passed and is live as v1.4.
   valued from the Hawks star's ESPN history (+23.1 a game, "would start").
 
 ### Kyle's to-do (needs his computer: Claude desktop app with Computer use, or + → Devices on claude.ai)
+**Now, on the site (one tap):** resolve the open `alert-failed` exception (HypeSeason, Thu 3:45 PM PT) on the
+Exceptions page. Raised before it was marked non-blocking, it **holds every HypeSeason run and save** (Session 3v): the
+cloud ignores it once PR "the lost Approve" is deployed (`NEVER_BLOCKS`), but the PC loop runs Tuesday's code and still
+obeys it, so until it is resolved an approved lineup is not saved.
+
 **Sun Nov 1, 8:30 AM PT:** Approve the Week 8 lineup the Sunday plan proposes (on the site's to-do if no push comes;
-the Thursday T-90's went unapproved, its push lost to ntfy's quota, Session 3t). Its confirmed save flips lineups to `auto`.
+the Thursday T-90's went unapproved, Session 3t). Its confirmed save flips lineups to `auto`. A lock check follows at
+9:30 AM PT, and a "Saved on Yahoo" push comes after the save (from the PC once item 5 is done; else the lock check).
 
 One chat on his computer with these items; the secrets he pastes himself:
 0. ~~**Slack DMs** (SETUP §5)~~: done in Session 3u (Deploy jobs 32, Vercel redeploy 7:18 PM PT).
@@ -61,6 +71,10 @@ One chat on his computer with these items; the secrets he pastes himself:
 3. `FODS_COOKIE` on Trigger.dev (SETUP §10): unlocks the contracts board, the salary checks on ideas, free-agent costs.
 4. Create the Slack app in the league workspace (read scopes only) and put `SLACK_USER_TOKEN` on Trigger.dev (SETUP
    §11); if the workspace needs an admin's approval, Memphis approves once. The first run backfills 90 days, no push.
+5. **The PC loop on the latest code with pushes** (Session 3v, SETUP §7.2): Ctrl+C the loop, `git pull`, `pnpm
+   install`, add `NTFY_TOPIC` and the Slack pair (`SLACK_BOT_TOKEN`, `SLACK_CHANNEL`, the same as Trigger.dev's; the
+   token pasted by Kyle) to the repo root's `.env`, start `run --loop` again. Then every save it makes pushes "Saved on
+   Yahoo" (or why not). Before Sunday 8:30 AM PT if possible.
 
 ### Dates
 - **Fri Oct 30, 8 AM PT:** the later-week rank dry run on Friday's FantasyPros page, then the one-line fixture change.
@@ -87,6 +101,28 @@ One chat on his computer with these items; the secrets he pastes himself:
 4. **Later, by Kyle's word:** the 2027 offseason planner; the iPhone home-screen app (an installable web app first, $0;
    a native app needs Apple's $99 a year and his OK); the golf league.
 Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents, Slack, picks, the start study) is built.
+
+## Session 3v — Thu Oct 29, 2026 (8:00 PM PT on, the 3t chat) — the lost Approve: why, and never silent again
+- Kyle (multiple choice, the recommended option): **fix the lost Approve** first; he does not remember where he tapped.
+  Then (multiple choice, all three recommended): **a reminder before the lock**, **a "saved" push after each save**,
+  **a whole-path test**.
+- **What the data says:** no ledger event at all between 3:30 and 5 PM PT (every league), and Supabase's Postgres /
+  pooler logs show no error: the tap never reached the decision code. The site's sign-in lasts 90 days; the likeliest
+  path is an older push's Approve link (6 hours), which fails silently in the ntfy app.
+- **The real blocker found on the way:** the T-90's `alert-failed` exception was raised without `blocks: false`, so
+  `openExceptions` counts it: **every HypeSeason plan run is skipped and the executors skip every approved move while it
+  is open**, with no push (the push channel had failed). So even a recorded Approve would not have been saved, and the
+  Sunday 8:30 AM plan would have proposed nothing. Fixed: that exception is raised `blocks: false`, `@fa/db`
+  `NEVER_BLOCKS` keeps any `alert-failed` from holding a league (the open one included, in the cloud), and a run that
+  open exceptions do hold now pushes (`heldPush`). The PC loop runs Tuesday's code: it still obeys the open row until
+  Kyle resolves it or the PC is updated (to-do above).
+- **Built (branch `claude/approve-trace`):** `@fa/connector-yahoo` `outcomePushes` / `moveSummaries`; the cloud
+  browser's `tellAboutMoves` uses them (a confirmed save is now "Saved on Yahoo: lineup"); `apps/pc-executor`
+  `outcomes.ts` (`outcomeNotifier`, `@fa/notify` added) wired into `run`; the lock check (`lib/lock-check.ts`
+  `lineupAtLock` / `lockCheckPush`, `trigger/lock-check.ts` `lineup-lock-check`, `bookings.ts` `lockCheckBookings`,
+  booked by `daily-planner`; DST checked: Sun Nov 1 8:30 AM PT = 16:30 UTC); the expired-link answer points to the
+  site's to-do; `apps/web/test/approve-path.test.ts` (vitest resolves the site's `@/`). SETUP §7.2 and §13, CLAUDE.md.
+  Tests: **988 pass**, typecheck clean.
 
 ## Session 3u — Thu Oct 29, 2026 (6:23 PM PT on) — Slack DMs set up (SETUP §5)
 - Kyle's computer (the desktop app's built-in browser); the repo attached to the chat. Kyle: "take over my computer and

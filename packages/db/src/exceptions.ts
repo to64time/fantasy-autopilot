@@ -41,8 +41,15 @@ export async function openExceptions(db: Db, leagueId: string) {
     .select()
     .from(exceptions)
     .where(and(eq(exceptions.status, "open"), or(eq(exceptions.leagueId, leagueId), isNull(exceptions.leagueId))));
-  return open.filter((e) => e.blocks !== false);
+  return open.filter((e) => e.blocks !== false && !NEVER_BLOCKS.has(e.kind));
 }
+
+/**
+ * Kinds that only tell Kyle something and never hold a league, whatever their row says: a push that could not be sent
+ * (Oct 29 2026: the Week 8 T-90's `alert-failed`, raised before it was marked non-blocking, held every HypeSeason run
+ * and save after it, silently).
+ */
+export const NEVER_BLOCKS: ReadonlySet<string> = new Set(["alert-failed"]);
 
 /** Resolve every open exception of `kind` for the league (e.g. login-challenge once Kyle has signed in); returns how many. */
 export async function resolveOpenExceptions(db: Db, leagueId: string, kind: string, resolution: string): Promise<number> {

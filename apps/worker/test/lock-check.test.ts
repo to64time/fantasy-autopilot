@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { executorLeases, leagues, recordIntent, snapshots, transition } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { heldPush } from "../src/lib/alerts";
+import { type Booking, lockCheckBookings } from "../src/lib/bookings";
+import { lineupAtLock, lockCheckPush } from "../src/lib/lock-check";
+
+// Sun Nov 1 2026 (PST from 2 AM): the 10:00 AM kickoff slot, its T-90 at 8:30.
+const kickoff = new Date("2026-11-01T18:00:00Z");
+const t90 = new Date("2026-11-01T16:30:00Z");
+const lineup = { lineup: [{ slot: "QB", playerId: "00-0039918" }] };
+const summary = "Set lineup: Caleb Williams BN→QB";
+
+async function setup(opts: { plan?: "lineup" | "nothing"; status?: "awaiting_approval" | "submitted" | "failed" | "confirmed"; planAt?: Date } = {}) {
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" });
+  if (opts.plan) {
+    const intents = opts.plan === "lineup" ? [{ type: "set_lineup", payload: lineup, summary }] : [];
+    await h.db.insert(snapshots).values({ id: "plan-1", leagueId: "hypeseason", source: "planner", kind: "plan", periodKey: "2026-w08", fetchedAt: opts.planAt ?? t90, sha256: "x", payload: { intents } });
+  }
+  let id: string | undefined;
+  if (opts.plan === "lineup" && opts.status) {
+    const r = await recordIntent(h.db, { leagueId: "hypeseason", period: { season: 2026, week: 8 }, type: "set_lineup", payload: lineup, actor: "planner", explanation: { summary } });
+    id = r.action.id;
+    await transition(h.db, { actionId: id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    if (opts.status !== "awaiting_approval") await transition(h.db, { actionId: id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+    if (opts.status === "failed" || opts.status === "confirmed") await transition(h.db, { actionId: id, from: "submitted", to: opts.status, actor: "executor:yahoo", note: opts.status === "failed" ? "a wanted move touches a locked row" : "saved and re-read" });
+  }
+  return { ...h, id };
+}
+const since = new Date(kickoff.getTime() - 100 * 60_000);
+const at = (check: Awaited<ReturnType<typeof lineupAtLock>>, blocking: Array<{ kind: string; message: string }> = []) =>
+  lockCheckPush(check, { week: 8, lockAt: kickoff, slot: "CAR@GB", now: new Date("2026-11-01T17:30:00Z"), tz: "America/Los_Angeles", blocking });
+
+describe("the lock check, 30 minutes before a kickoff slot", () => {
+  it("is booked for each T-90 only, 30 minutes before its kickoff, keyed on the kickoff", () => {
+    const bookings: Booking[] = [
+      { at: t90, reason: "T-90 CAR@GB", week: 8, idempotencyKey: "a" },
+      { at: t90, reason: "Sunday 8:30 plan", week: 8, idempotencyKey: "b" },
+      { at: new Date("2026-11-01T19:35:00Z"), reason: "T-90 KC@BUF DAL@NYG", week: 8, idempotencyKey: "c" },
+    ];
+    const checks = lockCheckBookings(bookings, new Date("2026-11-01T12:00:00Z"), "hypeseason");
+    expect(checks.map((c) => [c.at.toISOString(), c.lockAt.toISOString(), c.slot, c.reason])).toEqual([
+      ["2026-11-01T17:30:00.000Z", "2026-11-01T18:00:00.000Z", "CAR@GB", "Lock check CAR@GB"],
+      ["2026-11-01T20:35:00.000Z", "2026-11-01T21:05:00.000Z", "KC@BUF DAL@NYG", "Lock check KC@BUF DAL@NYG"],
+    ]);
+    expect(checks[0]!.idempotencyKey).toBe("hypeseason|8|lock-check|2026-11-01T18:00:00.000Z");
+    expect(lockCheckBookings(bookings, new Date("2026-11-01T17:45:00Z"), "hypeseason").map((c) => c.slot)).toEqual(["KC@BUF DAL@NYG"]);
+  });
+
+  it("still waiting for Approve: a fresh alert with Approve / Reject, the lock time in PT", async () => {
+    const { db, close, id } = await setup({ plan: "lineup", status: "awaiting_approval" });
+    const check = await lineupAtLock(db, { leagueId: "hypeseason", season: 2026, week: 8, since });
+    expect(check).toEqual({ kind: "awaiting", actionId: id, summary });
+    expect(at(check)).toEqual({ title: "Still waiting for your Approve: Week 8 lineup", body: `${summary}\nLocks at 10:00 AM (CAR@GB). Approve here, or on the site's to-do.`, mode: "approve", actionId: id });
+    await close();
+  });
+
+  it("approved but not saved: when the executor last ran; failed: the reason; saved: nothing", async () => {
+    const unsaved = await setup({ plan: "lineup", status: "submitted" });
+    await unsaved.db.insert(executorLeases).values({ leagueId: "hypeseason", holder: "pc:DESKTOP:1", acquiredAt: t90, expiresAt: t90, lastPassAt: new Date("2026-11-01T16:00:00Z") });
+    const u = await lineupAtLock(unsaved.db, { leagueId: "hypeseason", season: 2026, week: 8, since });
+    expect(at(u)).toMatchObject({ title: "Approved but not saved yet: Week 8 lineup", body: expect.stringContaining("The executor last ran at 8:00 AM: check that the PC loop is running"), mode: "info" });
+    await unsaved.close();
+    const failed = await setup({ plan: "lineup", status: "failed" });
+    expect(at(await lineupAtLock(failed.db, { leagueId: "hypeseason", season: 2026, week: 8, since }))).toMatchObject({ title: "Not saved: Week 8 lineup", body: expect.stringContaining("a wanted move touches a locked row") });
+    await failed.close();
+    const saved = await setup({ plan: "lineup", status: "confirmed" });
+    const s = await lineupAtLock(saved.db, { leagueId: "hypeseason", season: 2026, week: 8, since });
+    expect(s).toMatchObject({ kind: "quiet", status: "confirmed" });
+    expect(at(s, [{ kind: "stale-data", message: "injuries 3 days old" }])).toBeUndefined();
+    await saved.close();
+  });
+
+  it("no plan for the slot is said; a plan with nothing to change is quiet; an open exception is said first", async () => {
+    const none = await setup();
+    const n = await lineupAtLock(none.db, { leagueId: "hypeseason", season: 2026, week: 8, since });
+    expect(n).toEqual({ kind: "no-plan" });
+    expect(at(n)!.title).toBe("No lineup plan ran: Week 8 lineup");
+    // An earlier plan (Thursday's) is not this slot's.
+    const old = await setup({ plan: "lineup", status: "awaiting_approval", planAt: new Date("2026-10-29T22:45:00Z") });
+    expect(await lineupAtLock(old.db, { leagueId: "hypeseason", season: 2026, week: 8, since })).toEqual({ kind: "no-plan" });
+    const best = await setup({ plan: "nothing" });
+    expect(at(await lineupAtLock(best.db, { leagueId: "hypeseason", season: 2026, week: 8, since }))).toBeUndefined();
+    const held = at(n, [{ kind: "alert-failed", message: "T-90 CAR@GB: 2 moves: the alert could not be sent" }]);
+    expect(held).toMatchObject({ title: "Held: the Week 8 lineup will not be saved", mode: "info" });
+    expect(held!.body).toMatch(/^No lineup plan ran for this kickoff\nLocks at 10:00 AM \(CAR@GB\)\. An open exception holds every move:\n• alert-failed: T-90 CAR@GB/);
+    for (const h of [none, old, best]) await h.close();
+  });
+
+  it("a run held by open exceptions says which run, what holds it and where to clear it", () => {
+    const p = heldPush("hypeseason", "Sunday 8:30 plan", [{ kind: "alert-failed", message: "the alert could not be sent" }]);
+    expect(p.title).toBe("hypeseason: Sunday 8:30 plan held, nothing proposed");
+    expect(p.body).toBe("An open exception holds every move:\n• alert-failed: the alert could not be sent\nResolve it on the site's Exceptions page; until then no lineup is proposed and no approved move is saved.");
+  });
+});

@@ -90,6 +90,9 @@ importers:
       '@fa/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@fa/notify':
+        specifier: workspace:*
+        version: link:../../packages/notify
       '@fa/players':
         specifier: workspace:*
         version: link:../../packages/players

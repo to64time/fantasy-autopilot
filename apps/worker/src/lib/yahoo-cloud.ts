@@ -15,7 +15,7 @@
  * Nothing here ever types a password or answers a CAPTCHA or 2FA prompt.
  */
 import { type Db, type SessionCheck, leagues, loadBrowserSession, recordSessionCheck, saveRefreshedSession } from "@fa/db";
-import { type ExecuteReport, type PassContext, type PassResult, PageUnavailableError, ProviderUnavailableError, TabYahooBrowser, type YahooBrowser, isSignInPage, lostSignInCookies, openSession, planWeek, readPass, runPass, sealSession, teamPageUrl } from "@fa/connector-yahoo";
+import { type ExecuteReport, type PassContext, type PassResult, PageUnavailableError, ProviderUnavailableError, TabYahooBrowser, type YahooBrowser, isSignInPage, lostSignInCookies, moveSummaries, openSession, outcomePushes, planWeek, readPass, runPass, sealSession, teamPageUrl } from "@fa/connector-yahoo";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
@@ -147,24 +147,16 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
   const report: ExecuteReport = { considered: 0, results: [] };
   /**
    * What Kyle must hear about the moves, once per pass, as soon as they are done (before the roster re-read) and again
-   * at the end for a pass that stopped early: a save the re-read could not confirm (an unverified-write pauses every
-   * move and the alerts), and an approved move that failed without anything sent (it will not be tried again).
+   * at the end for a pass that stopped early (`outcomePushes`): the saves Yahoo's re-read confirmed, a save the re-read
+   * could not confirm (an unverified-write pauses every move and the alerts), and an approved move that failed without
+   * anything sent (it will not be tried again). A held move is told when it settles.
    */
   const told = new Set<string>();
   const tellAboutMoves = async (): Promise<void> => {
-    const fresh = report.results.filter((r) => !told.has(r.actionId));
-    const unconfirmed = fresh.filter((r) => r.outcome !== "confirmed" && r.note.startsWith("posted"));
-    const notRun = fresh.filter((r) => r.outcome === "failed" && !r.note.startsWith("posted"));
-    for (const r of [...unconfirmed, ...notRun]) told.add(r.actionId);
-    if (unconfirmed.length) {
-      await push(
-        "Cloud browser: a save could not be confirmed",
-        `${unconfirmed.map((r) => `${r.type}: ${r.note}`).join("; ")}. Check your team page on Yahoo, then resolve the unverified-write on the site's Exceptions page; moves and alerts are paused until then.`,
-      );
-    }
-    if (notRun.length) {
-      await push("Cloud browser: an approved move was not made", `${notRun.map((r) => `${r.type}: ${r.note}`).join("; ")}. Nothing was posted for it; make it on Yahoo by hand if you still want it.`);
-    }
+    const fresh = report.results.filter((r) => !told.has(r.actionId) && r.outcome !== "held");
+    if (!fresh.length) return;
+    for (const r of fresh) told.add(r.actionId);
+    for (const m of outcomePushes(fresh, await moveSummaries(db, fresh.map((r) => r.actionId)), "Cloud browser")) await push(m.title, m.body);
   };
   try {
     if (input.mode === "probe") {
