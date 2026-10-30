@@ -119,7 +119,7 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   weekends) — the Sunday 8:30 AM PT plan and the evening pushes would have come silently. Resumed, and working hours
   set to **every day, 6 AM to midnight PT**; desktop and mobile notifications on for DMs.
 - **Kyle's phone:** the Slack app signed in to the new workspace with notifications allowed is his to do on the phone
-  (the chat cannot reach it): asked of Kyle at 7:25 PM PT, not yet confirmed when this entry was committed.
+  (the chat cannot reach it): **done, Kyle confirmed at 7:26 PM PT** (Slack on his phone, signed in to Fantasy Autopilot, notifications allowed).
 - **The first real DM** comes with the next push: a Hawks lineup run (9 AM or 3 PM PT) or HypeSeason's Sunday 8:30 AM PT
   plan, with Approve / Reject buttons. ntfy keeps getting every push too.
 
