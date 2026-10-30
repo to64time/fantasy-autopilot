@@ -375,7 +375,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `scans.ts` (subpath `scans`: `dueSlot` / `nextSlot` in Pacific time, `evaluateScan`: starter in trouble, waiver gem
   (the plan's `rosterValues` / `rosWeeksEquivalent`), trade watch, matchup check; `scanPush`), `lib/scans.ts` +
   `trigger/scans.ts` (`scans-dispatch` every 15 min on micro, `scans-run`: one plan per league from the latest roster
-  read, no Yahoo visit, nothing in the ledger, an ntfy push per scan); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
+  read, no Yahoo visit, nothing in the ledger, an ntfy push per scan); `push-test` (Kyle, Oct 29 2026: a test push started by hand from Trigger.dev, no schedule;
+  ntfy + a Slack DM whose button only exercises the signature check, `lib/push-test.ts`, SETUP §5 step 6); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
   (`app/globals.css`: paper ground, ink, green for go, rust for needs-you; light and dark). Home = the to-do across
   leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves, the scans' findings with Clear;
   below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page
