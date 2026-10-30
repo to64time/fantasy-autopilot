@@ -122,7 +122,7 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   `lineupAtLock` / `lockCheckPush`, `trigger/lock-check.ts` `lineup-lock-check`, `bookings.ts` `lockCheckBookings`,
   booked by `daily-planner`; DST checked: Sun Nov 1 8:30 AM PT = 16:30 UTC); the expired-link answer points to the
   site's to-do; `apps/web/test/approve-path.test.ts` (vitest resolves the site's `@/`). SETUP §7.2 and §13, CLAUDE.md.
-  Tests: **988 pass**, typecheck clean.
+  Tests: **988 pass**, typecheck clean. Kyle (multiple choice, the recommended option): **merge and deploy**.
 
 ## Session 3u — Thu Oct 29, 2026 (6:23 PM PT on) — Slack DMs set up (SETUP §5)
 - Kyle's computer (the desktop app's built-in browser); the repo attached to the chat. Kyle: "take over my computer and
