@@ -12,7 +12,6 @@ import { logger, schedules, task } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { holdState } from "@fa/connector-yahoo";
 import { actions, isPaused, leagues, loadBrowserSession, openExceptions, openPostgres } from "@fa/db";
-import { sendNtfy } from "@fa/notify";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { and, eq } from "drizzle-orm";
@@ -20,6 +19,7 @@ import { connectBrowserless } from "../lib/browserless";
 import { cloudMode, type RemoteBrowser } from "../lib/cloud-browser";
 import { dispatchDecision } from "../lib/dispatch";
 import { env, repoFile } from "../lib/env";
+import { push } from "../lib/push";
 import { cloudPass } from "../lib/yahoo-cloud";
 import { loadJobLeagues } from "../lib/registry";
 
@@ -62,7 +62,9 @@ export const yahooCloud = task({
         ruleset: requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8"))),
         index: indexFromCrosswalkFile(repoFile(crosswalkRelativePath(env.season()))),
         teams: Array.from({ length: env.yahooTeams() }, (_, i) => i + 1),
-        notify: (title, body, signal) => sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title, body, priority: 4, tags: ["warning"] }, (url, init) => fetch(url, { ...init, signal })),
+        notify: async (title, body, signal) => {
+          await push({ ntfy: { topic: env.ntfyTopic(), title, body, priority: 4, tags: ["warning"] } }, { fetch: (url, init) => fetch(url, { ...init, signal }), warn: (m, d) => logger.warn(m, d) });
+        },
         log: (line) => logger.info(line),
         error: (line) => logger.error(line),
       });

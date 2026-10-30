@@ -44,9 +44,14 @@ its follow-up, round 6 (#66), passed and is live as v1.4.
   valued from the Hawks star's ESPN history (+23.1 a game, "would start").
 
 ### Kyle's to-do (needs his computer: Claude desktop app with Computer use, or + → Devices on claude.ai)
-Before **Thu Oct 29, 3:45 PM PT** (Week 8 T-90), one chat with four items; the secrets he pastes himself:
-1. Confirm the PC loop runs the latest code (**it is running**: lease held since Tue 11:16 PM PT, a pass every 15 s);
-   `git pull` + restart only if behind.
+**Sun Nov 1, 8:30 AM PT:** Approve the Week 8 lineup the Sunday plan proposes (on the site's to-do if no push comes;
+the Thursday T-90's went unapproved, its push lost to ntfy's quota, Session 3t). Its confirmed save flips lineups to `auto`.
+
+One chat on his computer with these items; the secrets he pastes himself:
+0. **Slack DMs** (Session 3t, SETUP §5): a workspace of his own, the app, `SLACK_BOT_TOKEN` + `SLACK_CHANNEL` on
+   Trigger.dev, `SLACK_SIGNING_SECRET` on Vercel, then Deploy jobs and a Vercel redeploy.
+1. ~~Confirm the PC loop runs the latest code~~: checked from the cloud in 3t (pid 33064 since Tue 11:16 PM PT, a pass
+   every 15 s; only the scan tables changed since, which it does not use).
 2. Turn off ATMFL's scheduled scans on the PC.
 3. `FODS_COOKIE` on Trigger.dev (SETUP §10): unlocks the contracts board, the salary checks on ideas, free-agent costs.
 4. Create the Slack app in the league workspace (read scopes only) and put `SLACK_USER_TOKEN` on Trigger.dev (SETUP
@@ -75,7 +80,7 @@ Before **Thu Oct 29, 3:45 PM PT** (Week 8 T-90), one chat with four items; the s
    a native app needs Apple's $99 a year and his OK); the golf league.
 Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents, Slack, picks, the start study) is built.
 
-## Session 3t — Thu Oct 29, 2026 (1:30 PM PT on) — PR #65 merged; NBA model round 6 (v1.4)
+## Session 3t — Thu Oct 29, 2026 (1:30 PM PT on) — PR #65 merged; NBA model round 6 (v1.4); Slack as a second push channel
 - A cloud chat; the repo attached on Kyle's word ("attach the repo and check PR 65"). PR #65 was open with CI running
   and auto-merge off (3s said it would merge itself; it would not have). Kyle: "merge it when CI passes": merged at
   1:39 PM PT (`e63f5c5`; docs only, no deploy). Kyle's PC (DESKTOP-L652VNE, Windows) is not offered to cloud chats, so
@@ -97,6 +102,23 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
 - **PR #66 live.** Kyle (multiple choice, the recommended option): **merge and deploy**. Merged at 2:19 PM PT
   (`33fc1a9`) once CI was green; **Deploy jobs run 30 succeeded** (2:21 PM PT). Tonight's 11:39 PM PT sweep is the
   first to value a starter back from an injury with v1.4.
+- **The Week 8 T-90 (3:45 PM PT) lineup was never approved**: its push failed (`alert-failed`: `ntfy 429 ... daily
+  message quota reached`), and Kyle's "approved" reached no ledger row (no approval event at all). CAR@GB kicked off
+  at 5:15 PM PT with it `awaiting_approval`; nothing lost (Chuba Hubbard, the only player in that game, starts in
+  either lineup). The **Sunday 8:30 AM PT plan** proposes afresh; its confirmed save is the first, which flips lineups
+  to `auto`. The old row would fail safely on Hubbard's locked slot if approved now.
+- **Why ntfy failed** (ntfy's docs and code, read from its GitHub source): ntfy.sh counts anonymous senders by IP, 250
+  messages a day, reset at midnight UTC; a free account is still counted by IP (only a paid tier by account), and
+  Trigger.dev's servers share their addresses with other customers. Kyle asked about the options (ntfy Supporter $5
+  a month with a token, Slack DMs, Telegram, web push, Pushover); **Kyle: "lets do slack and see how i like it"**.
+- **Built (branch `claude/slack-alerts`):** `@fa/notify` `sendPush` (ntfy and, with `SLACK_BOT_TOKEN` +
+  `SLACK_CHANNEL`, a Slack DM, each on its own; `PushFailedError` only when none delivered); the worker's
+  `lib/push.ts` `push` + `env.pushChannels()`, now the one way every job sends (plan-and-alert, `notifyHawks`, scans,
+  grade-week, yahoo-cloud), so a failed ntfy is a warning and the Slack DM still goes. SETUP §4-5 (the quota; Slack in
+  a workspace of Kyle's own, no commissioner; both settings on Trigger.dev, the signing secret on Vercel). Tests
+  notify +4, worker +2: **974 pass**. Kyle (multiple choice, the recommended option): **merge and deploy**.
+  **Kyle's part (his computer):** SETUP §5 steps 1-5 (the token and signing secret
+  pasted by him), then Deploy jobs and a Vercel redeploy.
 
 ## Session 3s — Thu Oct 29, 2026 (10:55 AM PT on) — PR #60 live; the free-agent namesake fix (live); NBA model round 5; NFL custom scans
 - Kyle: "lets keep building". Asked (multiple choice): **namesake fix first** and **merge and deploy PR #60**, both the

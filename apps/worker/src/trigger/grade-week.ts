@@ -12,11 +12,11 @@ import { and, desc, eq, lt } from "drizzle-orm";
 import { expireOpen, openPostgres, snapshots } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
 import { defenseFacts, playerFacts } from "@fa/models";
-import { sendNtfy } from "@fa/notify";
 import { breakoutsSnapshot, collectRecommendations, collectWeekReview, describeBreakouts, describeGrade, describeIdeas, describeRecommendations, describeWeekReview, gradePlan, gradeRecommendations, playoffOdds, recordRecommendationGrades, summarize, tradeIdeasSnapshot, type Grade, type Plan } from "@fa/planner";
 import { buildPlanInput } from "../lib/context";
 import { requireRuleset } from "@fa/rules";
 import { env, repoFile } from "../lib/env";
+import { push } from "../lib/push";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 
 export const gradeWeek = schedules.task({
@@ -88,7 +88,7 @@ export const gradeWeek = schedules.task({
         }
         logger.info("graded", { league: league.id, text, expired: expired.length });
         // Sent now, before the trade-ideas phase: a failure there must not lose the scorecard.
-        if (league.mode === "recommend") await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Graded ${plan.periodKey}`, body: text, priority: 2, tags: ["bar_chart"] });
+        if (league.mode === "recommend") await push({ ntfy: { topic: env.ntfyTopic(), title: `Graded ${plan.periodKey}`, body: text, priority: 2, tags: ["bar_chart"] } }, { warn: (m, d) => logger.warn(m, d) });
         scorecard.set(league.id, { periodKey: plan.periodKey, text });
         out.push({ league: league.id, periodKey: plan.periodKey, benchPointsLeft: grade.benchPointsLeft, recommendations });
       }
@@ -107,7 +107,7 @@ export const gradeWeek = schedules.task({
             await saveSnapshot(db, { leagueId: league.id, source: "planner", kind: "trade-ideas", periodKey: snap.periodKey, fetchedAt: now, payload: snap });
             const text = describeIdeas(snap);
             logger.info("trade ideas", { league: league.id, text });
-            if (league.mode === "recommend" && snap.ideas.length) await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Trade ideas ${snap.periodKey}`, body: text, priority: 2, tags: ["handshake"] });
+            if (league.mode === "recommend" && snap.ideas.length) await push({ ntfy: { topic: env.ntfyTopic(), title: `Trade ideas ${snap.periodKey}`, body: text, priority: 2, tags: ["handshake"] } }, { warn: (m, d) => logger.warn(m, d) });
             ideasOut.push({ league: league.id, periodKey: snap.periodKey, ideas: snap.ideas.length });
             // Role-change alerts for the coming week (item D): stored for the site and the grader, appended to the scorecard.
             try {
@@ -117,7 +117,7 @@ export const gradeWeek = schedules.task({
                 const described = describeBreakouts(alerts.alerts, { week: alerts.week });
                 logger.info("breakouts", { league: league.id, text: described });
                 // Role changes go out as their own message, only when something was flagged (the scorecard already went).
-                if (league.mode === "recommend" && alerts.alerts.length) await sendNtfy(env.ntfyServer(), { topic: env.ntfyTopic(), title: `Role changes ${alerts.periodKey}`, body: described, priority: 2, tags: ["eyes"] });
+                if (league.mode === "recommend" && alerts.alerts.length) await push({ ntfy: { topic: env.ntfyTopic(), title: `Role changes ${alerts.periodKey}`, body: described, priority: 2, tags: ["eyes"] } }, { warn: (m, d) => logger.warn(m, d) });
                 breakoutsOut.push({ league: league.id, periodKey: alerts.periodKey, alerts: alerts.alerts.length });
               }
             } catch (e) {

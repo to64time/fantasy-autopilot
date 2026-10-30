@@ -75,10 +75,26 @@ After that, plans, alerts, approvals and every page work with the PC off, on the
 1. Install the ntfy app (iOS/Android). Subscribe to `https://ntfy.sh/<NTFY_TOPIC>`.
 2. Test from a terminal: `curl -d "hello" https://ntfy.sh/<NTFY_TOPIC>`.
 
-## 5. Slack (optional DM with buttons)
-1. api.slack.com/apps → Create app from scratch. Add bot scopes `chat:write`, `im:write`. Install to the workspace.
-2. Interactivity → on, request URL `https://<vercel-site>/api/slack/interact`. Copy the **signing secret**.
-3. `SLACK_BOT_TOKEN` = the bot token (`xoxb-...`), `SLACK_CHANNEL` = your own user id (DM) or a private channel id.
+The jobs publish without an account, and ntfy.sh counts anonymous senders by IP address: 250 messages a day, reset at
+midnight UTC (ntfy's docs and `visitor/key.go`; a free account is still counted by IP, only a paid tier by account).
+Trigger.dev's servers share their addresses with its other customers, so the quota can run out without this project
+sending much (Oct 29 2026, 3:45 PM PT: `ntfy 429 ... daily message quota reached`). §5 is the second channel for that.
+
+## 5. Slack (DMs with buttons: the second push channel)
+Every push goes to ntfy and, once this is set up, to a Slack DM too, each tried on its own: ntfy refusing never stops
+the DM (`@fa/notify` `sendPush`, the worker's `lib/push.ts`, Kyle Oct 29 2026). One bot covers every league, now and
+later. Use a Slack workspace of your own (a free one with just you in it), not the league's: nothing is installed in
+the league's workspace, so no admin or commissioner is involved. Lineup, pickup, trade and Hawks moves carry Approve /
+Reject (or Done / Skip) buttons; the scorecard, trade ideas, role changes, scan findings and warnings come as plain DMs.
+1. A workspace of your own (slack.com → create a workspace, free) if you have none.
+2. api.slack.com/apps → Create app from scratch in that workspace. Add bot scopes `chat:write`, `im:write`. Install
+   to the workspace.
+3. Interactivity → on, request URL `https://<vercel-site>/api/slack/interact`. Copy the **signing secret**.
+4. Trigger.dev (Production): `SLACK_BOT_TOKEN` = the bot token (`xoxb-...`), `SLACK_CHANNEL` = your own member id in
+   that workspace (your profile → ⋮ → Copy member ID) for a DM, or a private channel id. Both must be set; with one
+   missing the jobs push to ntfy only. Then Actions → **Deploy jobs**.
+5. Vercel: `SLACK_SIGNING_SECRET` = the signing secret (with `APPROVAL_SECRET`, already set), then redeploy the site so
+   a button tap is accepted (`apps/web/app/api/slack/interact/route.ts`, actor `kyle:slack`).
 
 ## 6. The Odds API (optional, Week 7+)
 Free key at the-odds-api.com (500 credits/month). Set `ODDS_API_KEY` on Trigger.dev. Not used until the market-props

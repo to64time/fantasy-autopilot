@@ -1,0 +1,53 @@
+/**
+ * One push to every channel that is set up: ntfy always, a Slack DM too when its bot token and channel are set.
+ * Each channel is tried on its own, so ntfy refusing (ntfy.sh counts anonymous senders by IP address, and Trigger.dev's
+ * servers share theirs) never stops the Slack message. Throws only when no channel delivered.
+ */
+import { type NtfyMessage, sendNtfy } from "./ntfy";
+import { postSlackMessage, slackBlocks } from "./slack";
+
+export type PushChannel = "ntfy" | "slack";
+
+export interface PushChannels {
+  ntfyServer: string;
+  /** Set when SLACK_BOT_TOKEN and SLACK_CHANNEL are both set. */
+  slack?: { token: string; channel: string };
+}
+
+export interface PushMessage {
+  ntfy: NtfyMessage;
+  /** Composed with buttons by `composeAlert`; absent = the ntfy title and body as plain blocks. */
+  slack?: { text: string; blocks: unknown[] };
+}
+
+export interface PushOutcome {
+  delivered: PushChannel[];
+  failed: Array<{ channel: PushChannel; error: string }>;
+}
+
+export class PushFailedError extends Error {
+  constructor(readonly failed: PushOutcome["failed"]) {
+    super(failed.map((f) => `${f.channel}: ${f.error}`).join("; "));
+    this.name = "PushFailedError";
+  }
+}
+
+export async function sendPush(channels: PushChannels, m: PushMessage, fetchFn: typeof fetch = fetch): Promise<PushOutcome> {
+  const out: PushOutcome = { delivered: [], failed: [] };
+  const attempt = async (channel: PushChannel, send: () => Promise<void>) => {
+    try {
+      await send();
+      out.delivered.push(channel);
+    } catch (e) {
+      out.failed.push({ channel, error: (e as Error).message });
+    }
+  };
+  await attempt("ntfy", () => sendNtfy(channels.ntfyServer, m.ntfy, fetchFn));
+  const s = channels.slack;
+  if (s) {
+    const slack = m.slack ?? { text: `${m.ntfy.title}\n${m.ntfy.body}`, blocks: slackBlocks(m.ntfy.title, m.ntfy.body) };
+    await attempt("slack", () => postSlackMessage(s.token, s.channel, slack.text, slack.blocks, fetchFn));
+  }
+  if (!out.delivered.length) throw new PushFailedError(out.failed);
+  return out;
+}

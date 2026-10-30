@@ -7,11 +7,12 @@
 import { idempotencyKeys, logger, schedules, task } from "@trigger.dev/sdk";
 import { openPostgres, readRegistry } from "@fa/db";
 import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames } from "@fa/ingest";
-import { composeAlert, sendNtfy } from "@fa/notify";
+import { composeAlert } from "@fa/notify";
 import { planWeek } from "@fa/planner";
 import { upcomingWeek } from "../lib/bookings";
 import { buildPlanInput } from "../lib/context";
 import { env } from "../lib/env";
+import { push } from "../lib/push";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
 
@@ -54,7 +55,7 @@ export const scansRun = task({
             ntfyTopic: env.ntfyTopic(),
           });
           alert.ntfy.tags = ["mag"];
-          await sendNtfy(env.ntfyServer(), alert.ntfy);
+          await push(alert, { warn: (m, d) => logger.warn(m, d) });
         },
         warn: (m, d) => logger.warn(m, d),
       });

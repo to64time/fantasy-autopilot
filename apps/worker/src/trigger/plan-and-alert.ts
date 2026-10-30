@@ -8,12 +8,13 @@ import { task, logger } from "@trigger.dev/sdk";
 import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, settingsInForce, transition } from "@fa/db";
 import { eq } from "drizzle-orm";
 import { checkFreshness, describeStale } from "@fa/ingest";
-import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
+import { composeAlert } from "@fa/notify";
 import { describePickups, describePlan, pickupIntents, planWeek, recordPlan } from "@fa/planner";
 import { autoMoves, splitByPolicy } from "../lib/alerts";
 import { autoSaveLine, executorLastPass, submitAutoMoves } from "../lib/auto";
 import { buildPlanInput, latestWaiverPriority, type LeagueConfig } from "../lib/context";
 import { env } from "../lib/env";
+import { push } from "../lib/push";
 import { cloudMode } from "../lib/cloud-browser";
 
 export interface PlanJobPayload {
@@ -75,10 +76,7 @@ export const planAndAlert = task({
         const platformUrl = waivers ? "https://football.fantasysports.yahoo.com/f1/751011/players?status=A" : `https://football.fantasysports.yahoo.com/f1/751011/${payload.league.myTeam}`;
         const send = async (alert: ReturnType<typeof composeAlert>, onFail: (error: string) => Promise<unknown>) => {
           try {
-            await sendNtfy(env.ntfyServer(), alert.ntfy);
-            const token = env.slackBotToken();
-            const channel = env.slackChannel();
-            if (token && channel) await postSlackMessage(token, channel, alert.slack.text, alert.slack.blocks);
+            await push(alert, { warn: (m, d) => logger.warn(m, d) });
           } catch (e) {
             await onFail((e as Error).message);
             logger.error("alert failed", { message: (e as Error).message });
