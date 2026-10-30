@@ -430,6 +430,7 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   `delivered: [ntfy, slack]`, `failed: []`; the DM arrived in the workspace at **7:55 PM PT**; its button, tapped in the
   browser, reached Vercel as `POST /api/slack/interact` → **200** at 7:56:02 PM PT (a wrong signing secret answers
   401), no warning in Slack, nothing in the ledger touched.
+  **Kyle confirmed at 8:03 PM PT: "the test worked"** (the DM reached him).
 - **The first real DM** comes with the next push: a Hawks lineup run (9 AM or 3 PM PT) or HypeSeason's Sunday 8:30 AM PT
   plan, with Approve / Reject buttons. ntfy keeps getting every push too.
 
