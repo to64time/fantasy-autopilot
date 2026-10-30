@@ -4,11 +4,15 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Start here — state in Session 3t (Thu Oct 29 2026, from 1:30 PM PT)
+## Start here — state in Session 3u (Thu Oct 29 2026, from 1:30 PM PT)
 What was built in the Oct 27-29 stretch, what each piece still needs, and what is left to build. The picks are Kyle's.
 
+**Session 3u (6:23 PM PT on, below):** **Slack DMs are set up** (SETUP §5, on Kyle's computer): a workspace of his
+own, the app, both Trigger.dev settings, the Vercel signing secret; Deploy jobs run 32 and a Vercel production
+redeploy, both green by 7:18 PM PT. The first DM comes with the next push.
+
 **Session 3t (below):** PR #65 (this block's 3s update) merged at 1:39 PM PT. Slack DMs as the second push
-channel are live (#68, Deploy jobs 31) and wait on Kyle's setup. **NBA model round 6 passed its gate**:
+channel are live (#68, Deploy jobs 31). **NBA model round 6 passed its gate**:
 `nba-daily-v1.4` (the starters back from an injury, rest-of-season P(plays) only) is **live**: PR #66 merged
 (`33fc1a9`, 2:19 PM PT), Deploy jobs run 30 succeeded (2:21 PM PT; no migration).
 
@@ -31,7 +35,7 @@ them on HypeSeason's Settings → Scans.
 | The hot or cold start (study C, 3r) | #60 · 27 | a player's first games this season move his later seasons from 5 team games on (C2; the biggest gain for players who missed last season) | — (tonight's sweep is the first with it) |
 | Free-agent namesake guard (3s) | #61 · 28 | a free agent's name never takes a rostered player's ESPN record, nor a no-team player one on a team; a list built before the guard never pushes; the Fantrax pool parser verified on the real page | — (tonight's sweep: `namesakes` should name "Jalen Johnson") |
 | NBA model v1.4 (round 6, 3t) | #66 · 30 | a starter back from an injury (3+ games before a 5+ game gap, played at 0.8+) counts at about 0.69 of the remaining games, not 0.48, in every rest-of-season value; tonight's P(plays) unchanged | — (tonight's sweep is the first with it) |
-| Slack as the second push channel (3t) | #68 · 31 | every push to ntfy and a Slack DM, each on its own, so ntfy's shared-IP quota no longer loses an alert; Approve / Reject buttons in the DM | Kyle's Slack setup (SETUP §5) |
+| Slack as the second push channel (3t) | #68 · 31 (set up in 3u, Deploy jobs 32) | every push to ntfy and a Slack DM, each on its own, so ntfy's shared-IP quota no longer loses an alert; Approve / Reject buttons in the DM | — (the first DM comes with the next push) |
 | NFL custom scans (3s) | #63 · 29 (Set up database 12) | starter in trouble, waiver gem, trade watch, matchup check; set on Settings → Scans (days, Pacific times or every N hours, threshold); push + a to-do line with Clear; each run re-plans from the latest roster read, no Yahoo visit | Kyle adding his scans |
 
 NBA model round 5 (#62, the rest of the season after a return): pre-registered, failed its gate, nothing shipped;
@@ -50,8 +54,7 @@ its follow-up, round 6 (#66), passed and is live as v1.4.
 the Thursday T-90's went unapproved, its push lost to ntfy's quota, Session 3t). Its confirmed save flips lineups to `auto`.
 
 One chat on his computer with these items; the secrets he pastes himself:
-0. **Slack DMs** (Session 3t, SETUP §5): a workspace of his own, the app, `SLACK_BOT_TOKEN` + `SLACK_CHANNEL` on
-   Trigger.dev, `SLACK_SIGNING_SECRET` on Vercel, then Deploy jobs and a Vercel redeploy.
+0. ~~**Slack DMs** (SETUP §5)~~: done in Session 3u (Deploy jobs 32, Vercel redeploy 7:18 PM PT).
 1. ~~Confirm the PC loop runs the latest code~~: checked from the cloud in 3t (pid 33064 since Tue 11:16 PM PT, a pass
    every 15 s; only the scan tables changed since, which it does not use).
 2. Turn off ATMFL's scheduled scans on the PC.
@@ -66,6 +69,9 @@ One chat on his computer with these items; the secrets he pastes himself:
   (pushes Jan 1 and Jan 12 for every sell).
 
 ### Checks for a next chat
+- After the first Slack DM (Session 3u's setup): the run's log shows no Slack warning beside ntfy's result, and an
+  Approve / Reject tap in the DM lands in the ledger with actor `kyle:slack` (a 401 "bad signature" at
+  `/api/slack/interact` would mean the signing secret on Vercel does not match the app's).
 - After the first FODS read: the archived Rosters page against `parseRostersPage` (the league rate and salary checks).
 - After the first Slack read: the `slack-messages` snapshot's paging block and DM channel names; the owners not matched
   to a team (the League tab lists them) → `leagues/hawks/slack.json`.
@@ -81,6 +87,41 @@ One chat on his computer with these items; the secrets he pastes himself:
 4. **Later, by Kyle's word:** the 2027 offseason planner; the iPhone home-screen app (an installable web app first, $0;
    a native app needs Apple's $99 a year and his OK); the golf league.
 Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents, Slack, picks, the start study) is built.
+
+## Session 3u — Thu Oct 29, 2026 (6:23 PM PT on) — Slack DMs set up (SETUP §5)
+- Kyle's computer (the desktop app's built-in browser); the repo attached to the chat. Kyle: "take over my computer and
+  do every step yourself", secrets pasted by him. The code was already live (PR #68, Deploy jobs 31); this session is
+  setup only, no code change.
+- **Vercel:** the built-in browser signed in with Kyle's Google account. `fantasy-autopilot-nine.vercel.app` is the
+  project's only domain and its Production domain (checked before the request URL went in).
+- **Workspace:** **Fantasy Autopilot** (`fantasyautopilot.slack.com`, team `T0CDHU4TL5A`), free plan, Kyle alone;
+  created by Kyle himself at about 6:30 PM PT (creating an account is his to do). Nothing was installed in the league's
+  workspaces (The Dynasty Association, The G-League Association); no commissioner involved. Slack's Pro-trial prompt
+  was closed, not taken.
+- **App:** **Fantasy Autopilot** (`A0CE8KB71CG`), from scratch ("Blank app") in that workspace, bot scopes
+  `chat:write` and `im:write` only, no events, no user scopes; installed to the workspace (about 6:34 PM PT). App Home →
+  Messages Tab on (already the default). **Slack switched Socket Mode on for the new app**, which would have sent
+  button taps over a socket, never to Vercel: turned off. Interactivity on with request URL
+  `https://fantasy-autopilot-nine.vercel.app/api/slack/interact`, saved and re-read after a reload (about 6:40 PM PT).
+- **Trigger.dev, Production** (saved about 7:07 PM PT): `SLACK_CHANNEL` = Kyle's member ID in the new workspace,
+  `U0CCYRXJXP1` (typed; not a secret), and `SLACK_BOT_TOKEN` (pasted by Kyle; only its `xoxb-` shape was checked,
+  never its value). Not secret-mode, like the project's other variables.
+- **Vercel, Production** (saved about 7:10 PM PT): `SLACK_SIGNING_SECRET` as a Secret-type variable (pasted by Kyle;
+  only its shape, 32 hex characters, was checked before saving). `APPROVAL_SECRET` left alone.
+- **Deploy jobs run 32** on main (`d8292ed`, PR #69's merge): 7:11-7:12 PM PT, success. **Vercel production redeploy**
+  (`58a5DmiCB`, a redeploy of `d8292ed` with the new variable): Vercel asked to confirm by an emailed code, which Kyle
+  entered; **Ready** and current on `fantasy-autopilot-nine.vercel.app` at about 7:18 PM PT.
+- **Checked, names only:** Trigger.dev Production lists `SLACK_BOT_TOKEN` and `SLACK_CHANNEL` beside the existing
+  variables; Vercel lists `SLACK_SIGNING_SECRET` beside `DATABASE_URL`, `APPROVAL_SECRET`, `SITE_SECRET`. The interact
+  route could not be called from the chat (the cloud sandbox cannot reach vercel.app; the browser blocks a
+  cross-site call), so the first button tap is its test (Checks for a next chat).
+- **Notifications in the new workspace:** Slack had paused them (its default working hours, weekdays 9 AM-5 PM, no
+  weekends) — the Sunday 8:30 AM PT plan and the evening pushes would have come silently. Resumed, and working hours
+  set to **every day, 6 AM to midnight PT**; desktop and mobile notifications on for DMs.
+- **Kyle's phone:** the Slack app signed in to the new workspace with notifications allowed is his to do on the phone
+  (the chat cannot reach it): asked of Kyle at 7:25 PM PT, not yet confirmed when this entry was committed.
+- **The first real DM** comes with the next push: a Hawks lineup run (9 AM or 3 PM PT) or HypeSeason's Sunday 8:30 AM PT
+  plan, with Approve / Reject buttons. ntfy keeps getting every push too.
 
 ## Session 3t — Thu Oct 29, 2026 (1:30 PM PT on) — PR #65 merged; NBA model round 6 (v1.4); Slack as a second push channel
 - A cloud chat; the repo attached on Kyle's word ("attach the repo and check PR 65"). PR #65 was open with CI running
