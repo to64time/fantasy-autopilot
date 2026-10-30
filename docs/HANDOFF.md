@@ -54,10 +54,8 @@ its follow-up, round 6 (#66), passed and is live as v1.4.
   valued from the Hawks star's ESPN history (+23.1 a game, "would start").
 
 ### Kyle's to-do (needs his computer: Claude desktop app with Computer use, or + → Devices on claude.ai)
-**Now, on the site (one tap):** resolve the open `alert-failed` exception (HypeSeason, Thu 3:45 PM PT) on the
-Exceptions page. Raised before it was marked non-blocking, it **holds every HypeSeason run and save** (Session 3v): the
-cloud ignores it once PR "the lost Approve" is deployed (`NEVER_BLOCKS`), but the PC loop runs Tuesday's code and still
-obeys it, so until it is resolved an approved lineup is not saved.
+~~Resolve the open `alert-failed` exception~~: closed at 10:33 PM PT on Kyle's word ("you close it for me"; his own
+site tap had not recorded), Session 3v. Nothing holds HypeSeason now; the Hawks' two open ones never block.
 
 **Sun Nov 1, 8:30 AM PT:** Approve the Week 8 lineup the Sunday plan proposes (on the site's to-do if no push comes;
 the Thursday T-90's went unapproved, Session 3t). Lineups stay behind Approve after it (Kyle, Oct 29: "always ask
@@ -142,7 +140,9 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
 - **The leftover `alert-failed` exception is still open** (10:32 PM PT): Kyle's "Resolved" tap at about 9:45 PM PT
   recorded nothing, like the T-90's Approve: no ledger or exception change, no database error. Likeliest cause: the
   Exceptions page was opened before the 9:31 PM PT Vercel deploy and its server-action button went stale (a known
-  Next.js skew on Vercel Hobby, which has no skew protection). Kyle was asked to reopen the page and tap again.
+  Next.js skew on Vercel Hobby, which has no skew protection). Kyle: "you close it for me": **closed at 10:33 PM PT**
+  by the same update `resolveException` makes (status `resolved`, the resolution text naming it as done on his word).
+  Open now: only the Hawks' two informational ones (`fods-login-required`, `slack-login-required`, `blocks: false`).
 
 ## Session 3u — Thu Oct 29, 2026 (6:23 PM PT on) — Slack DMs set up (SETUP §5)
 - Kyle's computer (the desktop app's built-in browser); the repo attached to the chat. Kyle: "take over my computer and
