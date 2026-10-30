@@ -17,12 +17,13 @@ import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod,
 import { executionPolicy } from "@fa/core";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
-import { composeAlert, postSlackMessage, sendNtfy } from "@fa/notify";
+import { composeAlert } from "@fa/notify";
 import { eq } from "drizzle-orm";
 import { splitByPolicy } from "../lib/alerts";
 import { autoSubmit } from "../lib/auto";
 import { hawksPreTipBooking } from "../lib/bookings";
 import { env } from "../lib/env";
+import { push } from "../lib/push";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
@@ -244,10 +245,7 @@ export async function notifyHawks(a: { title: string; body: string; mode: "appro
     priority: a.priority,
   });
   alert.ntfy.tags = ["basketball"];
-  await sendNtfy(env.ntfyServer(), alert.ntfy);
-  const token = env.slackBotToken();
-  const channel = env.slackChannel();
-  if (token && channel) await postSlackMessage(token, channel, alert.slack.text, alert.slack.blocks);
+  await push(alert, { warn: (m, d) => logger.warn(m, d) });
 }
 
 /** What the site shows for the day: the lineup, the moves, the model, the sources' freshness. */

@@ -307,7 +307,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   Kyle's own lineup against it); `plan.held` when his lineup holds for the week (`keepHeldLineup`).
   `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
-- `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`.
+- `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`, `sendPush`
+  (Kyle, Oct 29 2026: every push to ntfy and, when `SLACK_BOT_TOKEN` + `SLACK_CHANNEL` are set, a Slack DM in a
+  workspace of his own, each on its own; throws only when none delivered; the worker's `lib/push.ts` `push` is the one
+  way every job sends; ntfy.sh's anonymous quota is per IP and Trigger.dev's are shared, SETUP §4-5).
 - `apps/worker` — Trigger.dev jobs; every job takes its leagues from the registry (`lib/registry.ts` `loadJobLeagues`:
   leagues.json only for a league the seed has not written yet, or when the database read fails), never from the file
   directly (`apps/pc-executor` still reads `leagues/leagues.json` for its team number and ruleset). (`daily-planner`: books the T-90, Sunday and waiver-evening runs, and with

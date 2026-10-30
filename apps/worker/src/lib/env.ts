@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import type { PushChannels } from "@fa/notify";
 
 /**
  * The directory the repo files are read from at run time: `leagues/leagues.json`, the rulesets,
@@ -39,6 +40,12 @@ export const env = {
   ntfyTopic: () => req("NTFY_TOPIC"),
   slackBotToken: () => process.env.SLACK_BOT_TOKEN,
   slackChannel: () => process.env.SLACK_CHANNEL,
+  /** Where pushes go: ntfy always, a Slack DM too when both Slack settings are set (docs/SETUP.md §5). */
+  pushChannels: (): PushChannels => {
+    const token = process.env.SLACK_BOT_TOKEN;
+    const channel = process.env.SLACK_CHANNEL;
+    return { ntfyServer: process.env.NTFY_SERVER ?? "https://ntfy.sh", ...(token && channel ? { slack: { token, channel } } : {}) };
+  },
   /** Kyle's own Slack user token for the league workspace, read scopes only (docs/SETUP.md §11; docs/SLACK-INTEL.md). */
   slackUserToken: () => process.env.SLACK_USER_TOKEN || undefined,
   rawDir: () => process.env.DATA_RAW_DIR ?? "/tmp/fa-raw",

@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { composeAlert, ntfyRequest, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
+import { PushFailedError, composeAlert, ntfyRequest, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
 
 describe("approval tokens", () => {
   const secret = "s3cret";
@@ -80,5 +80,46 @@ describe("composeAlert", () => {
     expect((approve.slack.blocks[2] as { elements: unknown[] }).elements).toHaveLength(2);
     const info = composeAlert({ ...base, mode: "info" });
     expect(info.ntfy.actions).toEqual([]);
+  });
+});
+
+describe("sendPush: ntfy and Slack, each on its own", () => {
+  const ntfy = { topic: "t", title: "Week 8", body: "2 moves" };
+  /** A fetch that answers ntfy with `ntfyStatus` and Slack with `slackOk`, recording every call. */
+  function fake(ntfyStatus: number, slackOk = true) {
+    const calls: Array<{ url: string; body: unknown }> = [];
+    const fn = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
+      if (url.startsWith("https://slack.com")) return new Response(JSON.stringify(slackOk ? { ok: true } : { ok: false, error: "channel_not_found" }));
+      return new Response(ntfyStatus === 200 ? "{}" : '{"error":"limit reached: daily message quota reached"}', { status: ntfyStatus });
+    }) as typeof fetch;
+    return { fn, calls };
+  }
+  const slack = { token: "xoxb-1", channel: "U1" };
+  it("ntfy alone when Slack is not set up", async () => {
+    const f = fake(200);
+    expect(await sendPush({ ntfyServer: "https://ntfy.sh" }, { ntfy }, f.fn)).toEqual({ delivered: ["ntfy"], failed: [] });
+    expect(f.calls).toHaveLength(1);
+  });
+  it("still sends the Slack DM when ntfy refuses (the shared-IP daily quota), and says what failed", async () => {
+    const f = fake(429);
+    const out = await sendPush({ ntfyServer: "https://ntfy.sh", slack }, { ntfy }, f.fn);
+    expect(out.delivered).toEqual(["slack"]);
+    expect(out.failed).toEqual([{ channel: "ntfy", error: expect.stringMatching(/^ntfy 429: .*quota/) }]);
+    // Without composed blocks the DM carries the ntfy title and body.
+    expect(f.calls[1]!.body).toMatchObject({ channel: "U1", text: "Week 8\n2 moves" });
+  });
+  it("uses the composed Slack blocks (with their buttons) when given; a Slack error leaves ntfy delivered", async () => {
+    const alert = composeAlert({ title: "T-90", body: "lineup", actionId: "a1", mode: "approve", approvalBaseUrl: "https://x", secret: "s", expiresAt: new Date(Date.now() + 60_000), ntfyTopic: "t" });
+    const ok = fake(200);
+    await sendPush({ ntfyServer: "https://ntfy.sh", slack }, alert, ok.fn);
+    expect(ok.calls[1]!.body).toMatchObject({ blocks: alert.slack.blocks });
+    const slackDown = fake(200, false);
+    expect(await sendPush({ ntfyServer: "https://ntfy.sh", slack }, alert, slackDown.fn)).toEqual({ delivered: ["ntfy"], failed: [{ channel: "slack", error: "Slack: channel_not_found" }] });
+  });
+  it("throws only when no channel delivered", async () => {
+    await expect(sendPush({ ntfyServer: "https://ntfy.sh" }, { ntfy }, fake(429).fn)).rejects.toThrow(PushFailedError);
+    const both = sendPush({ ntfyServer: "https://ntfy.sh", slack }, { ntfy }, fake(503, false).fn);
+    await expect(both).rejects.toThrow(/ntfy: ntfy 503.*; slack: Slack: channel_not_found/);
   });
 });
