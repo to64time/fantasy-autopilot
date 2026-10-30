@@ -99,8 +99,14 @@ One chat on his computer with these items; the secrets he pastes himself:
 2. ~~NBA model round 5~~: run in Session 3s (the rest of the season after a return; no change). ~~Its follow-up~~, the
    starters back from an injury alone: round 6, Session 3t, **passed** (`nba-daily-v1.4`).
 3. ~~The free-agent namesake fix~~: built in Session 3s.
-4. **Later, by Kyle's word:** the 2027 offseason planner; the iPhone home-screen app (an installable web app first, $0;
-   a native app needs Apple's $99 a year and his OK); the golf league.
+4. **Next, after Sunday Nov 1's lineup works (Kyle, Oct 29, multiple choice, the recommended option): the
+   notifications app** — the iPhone home-screen app grown into "notified of everything for each of my leagues": the
+   site installable on the home screen ($0; a native app needs Apple's $99 a year and his OK), its own web push (iOS
+   16.4+; ntfy / Slack kept as backups or turned off), an inbox per league with every alert's history and Approve /
+   Reject in it, per-league choice of what notifies (lineups, pickups, trades, scan findings, saved / not saved,
+   deadlines, league talk), and the site's buttons made to survive a deploy (Session 3v: an open page's server-action
+   buttons go stale when Vercel deploys, the likeliest reason two of Kyle's taps on Oct 29 recorded nothing).
+5. **Later, by Kyle's word:** the 2027 offseason planner; the golf league.
 Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents, Slack, picks, the start study) is built.
 
 ## Session 3v — Thu Oct 29, 2026 (8:00 PM PT on, the 3t chat) — the lost Approve: why, and never silent again

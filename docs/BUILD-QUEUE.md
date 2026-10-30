@@ -228,7 +228,10 @@ offers, commissioner announcements), read-only or also drafting replies for Kyle
 in a chat, or a bot the commissioner would have to allow; Kyle is not an admin). Every message there stays Kyle's
 own to send.
 
-**Later, by Kyle's word (Oct 27 2026: "once we build it all out"):** an **iOS home-screen app** (the site as an
+**Next after Sun Nov 1's lineup works (Kyle, Oct 29 2026): the notifications app**, "notified of everything for each
+of my leagues": the iOS home-screen app below with its own web push, an inbox per league (every alert's history,
+Approve / Reject in it), per-league choice of what notifies, and buttons that survive a deploy (HANDOFF → Left to
+build). **Later, by Kyle's word (Oct 27 2026: "once we build it all out"):** an **iOS home-screen app** (the site as an
 installable web app: manifest, icons, Safari "Add to Home Screen", full screen, web push on iOS 16.4+; $0, no App
 Store; a native or Capacitor app would need Apple's $99/year Developer Program, Kyle's OK first) and **more leagues
 (e.g. a golf league)**: the registry and per-league pages already exist; a new league is a connector + ruleset + a
