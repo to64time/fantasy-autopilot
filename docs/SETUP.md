@@ -95,6 +95,9 @@ Reject (or Done / Skip) buttons; the scorecard, trade ideas, role changes, scan 
    missing the jobs push to ntfy only. Then Actions → **Deploy jobs**.
 5. Vercel: `SLACK_SIGNING_SECRET` = the signing secret (with `APPROVAL_SECRET`, already set), then redeploy the site so
    a button tap is accepted (`apps/web/app/api/slack/interact/route.ts`, actor `kyle:slack`).
+6. Test any time: Trigger.dev → Tasks → **push-test** → Test (empty payload). One ntfy message and one DM with a "Test
+   the button" button; the run's output lists the channels that delivered. A tap that shows no warning in Slack means
+   the signing secret matches (the route answers "Link malformed" and touches nothing; `apps/worker/src/lib/push-test.ts`).
 
 ## 6. The Odds API (optional, Week 7+)
 Free key at the-odds-api.com (500 credits/month). Set `ODDS_API_KEY` on Trigger.dev. Not used until the market-props
