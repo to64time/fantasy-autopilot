@@ -310,7 +310,18 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`, `sendPush`
   (Kyle, Oct 29 2026: every push to ntfy and, when `SLACK_BOT_TOKEN` + `SLACK_CHANNEL` are set, a Slack DM in a
   workspace of his own, each on its own; throws only when none delivered; the worker's `lib/push.ts` `push` is the one
-  way every job sends; ntfy.sh's anonymous quota is per IP and Trigger.dev's are shared, SETUP §4-5).
+  way every job sends; ntfy.sh's anonymous quota is per IP and Trigger.dev's are shared, SETUP §4-5). **No push means
+  not saved** (Kyle, Oct 29 2026, after the Week 8 T-90's Approve never reached the ledger): `@fa/connector-yahoo`
+  `outcomePushes` / `moveSummaries` ("Saved on Yahoo: <move>" with its summary, a save that could not be confirmed, a
+  move not made; a held move says nothing until it settles) after each pass's moves, from the cloud browser
+  (`lib/yahoo-cloud.ts`) and the PC loop (`apps/pc-executor/src/outcomes.ts`, with `NTFY_TOPIC` and the Slack pair in
+  the PC's `.env`, SETUP §7); **the lock check** (`lib/lock-check.ts`, `trigger/lock-check.ts` `lineup-lock-check`,
+  booked by `daily-planner` via `bookings.ts` `lockCheckBookings` 30 minutes before each T-90's kickoff slot: the slot's
+  plan's lineup move by its idempotency key; a push unless it is saved: waiting for Approve with fresh buttons good until
+  the lock, approved but unsaved, failed, no plan, or held by an open exception; SETUP §13); a `plan-and-alert` run held
+  by open exceptions pushes (`lib/alerts.ts` `heldPush`); `alert-failed` never blocks (`@fa/db` `NEVER_BLOCKS`). The
+  whole path is `apps/web/test/approve-path.test.ts` (the alert's link through the real `/a/<token>` route, the save,
+  the re-read, the push; vitest resolves the site's `@/` imports).
 - `apps/worker` — Trigger.dev jobs; every job takes its leagues from the registry (`lib/registry.ts` `loadJobLeagues`:
   leagues.json only for a league the seed has not written yet, or when the database read fails), never from the file
   directly (`apps/pc-executor` still reads `leagues/leagues.json` for its team number and ruleset). (`daily-planner`: books the T-90, Sunday and waiver-evening runs, and with

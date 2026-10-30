@@ -20,3 +20,17 @@ export function splitByPolicy<A extends { type: string }>(actions: readonly A[],
   if (manual.length) out.push({ mode: "manual", actions: manual });
   return out;
 }
+
+/**
+ * The push when open exceptions hold a league's run (Oct 29 2026: the Week 8 T-90's failed alert held HypeSeason, and
+ * nothing said so): which run, what holds it, and where to clear it. While they are open no move is proposed and no
+ * approved move is saved, by either executor.
+ */
+export function heldPush(leagueId: string, reason: string, blocking: ReadonlyArray<{ kind: string; message: string }>): { title: string; body: string } {
+  const cut = (m: string) => (m.length > 160 ? `${m.slice(0, 159)}…` : m);
+  const lines = blocking.map((e) => `• ${e.kind}: ${cut(e.message)}`);
+  return {
+    title: `${leagueId}: ${reason} held, nothing proposed`,
+    body: `${blocking.length === 1 ? "An open exception holds" : `${blocking.length} open exceptions hold`} every move:\n${lines.join("\n")}\nResolve ${blocking.length === 1 ? "it" : "them"} on the site's Exceptions page; until then no lineup is proposed and no approved move is saved.`,
+  };
+}

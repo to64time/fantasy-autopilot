@@ -10,13 +10,14 @@
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { openPostgres } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, hawksPlanBookings } from "../lib/bookings";
+import { cloudReadBookings, dailyBookings, hawksPlanBookings, lockCheckBookings } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
 import { env } from "../lib/env";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { planAndAlert } from "./plan-and-alert";
 import type { hawksDaily } from "./hawks-daily";
+import type { lineupLockCheck } from "./lock-check";
 import type { yahooCloud } from "./yahoo-cloud";
 
 export const dailyPlanner = schedules.task({
@@ -64,6 +65,12 @@ export const dailyPlanner = schedules.task({
           const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });
           await planAndAlert.trigger({ league, week: b.week, mode: entry.mode, reason: b.reason, ...(b.focus ? { focus: b.focus } : {}) }, { delay: b.at, idempotencyKey });
           booked.push({ league: league.id, at: b.at.toISOString(), reason: b.reason });
+        }
+        // The lock check 30 minutes before each T-90's kickoff slot (lib/lock-check.ts): a push unless the lineup is saved.
+        for (const c of lockCheckBookings(bookings, now, league.id)) {
+          const idempotencyKey = await idempotencyKeys.create(c.idempotencyKey, { scope: "global" });
+          await tasks.trigger<typeof lineupLockCheck>("lineup-lock-check", { leagueId: league.id, myTeam: league.myTeam, week: c.week, lockAt: c.lockAt.toISOString(), slot: c.slot }, { delay: c.at, idempotencyKey });
+          booked.push({ league: league.id, at: c.at.toISOString(), reason: c.reason });
         }
         // The cloud browser re-reads Yahoo before each plan run (YAHOO_CLOUD read or run; the PC loop does it otherwise).
         if (cloudPermits(cloudMode(process.env.YAHOO_CLOUD), "read")) {

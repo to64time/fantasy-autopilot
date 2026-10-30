@@ -232,11 +232,14 @@ describe("cloudPass", () => {
     const { db, close } = await setup({ submitted: true });
     const pages = new Map([[weekUrl, renderTeamPage(team6, index)]]);
     const { connect, log } = fakeRemote(pages, (p) => p.set(weekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index)));
-    const r = await cloudPass(input(db, connect, { mode: "run", week: 5 }).i);
+    const { i, pushes } = input(db, connect, { mode: "run", week: 5 });
+    const r = await cloudPass(i);
     expect(r).toMatchObject({ outcome: "signed-in", pass: { outcome: "done", imported: 2, report: { results: [{ outcome: "confirmed" }] } } });
     expect(log.posts).toHaveLength(1);
     const [row] = await db.select().from(actions);
     expect(row!.status).toBe("confirmed");
+    // Kyle hears it was saved, once (Oct 29 2026: no push means not saved).
+    expect(pushes.map((p) => p.title)).toEqual(["Saved on Yahoo: lineup"]);
     await close();
   });
 
@@ -346,8 +349,10 @@ describe("cloudPass", () => {
     const { i, pushes } = input(db, connect, { mode: "run", week: 5 });
     expect(await cloudPass(i)).toMatchObject({ outcome: "login-page", pass: { outcome: "login-required" } });
     expect((await db.select().from(actions)).map((a) => a.status).sort()).toEqual(["confirmed", "failed"]);
-    expect(pushes.map((p) => p.title)).toEqual(["Cloud browser: a save could not be confirmed", "Yahoo wants the cloud browser to sign in again"]);
-    expect(pushes[0]!.body).toMatch(/^set_lineup: posted, but the re-read failed/);
+    // The first lineup's save is told as saved; the second's as not confirmed.
+    expect(pushes.map((p) => p.title)).toEqual(["Saved on Yahoo: lineup", "Cloud browser: a save could not be confirmed", "Yahoo wants the cloud browser to sign in again"]);
+    expect(pushes[0]!.body).toMatch(/Cloud browser, checked on Yahoo's page after the save\.$/);
+    expect(pushes[1]!.body).toMatch(/^set_lineup: posted, but the re-read failed/);
     await close();
   });
 

@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 import { checkFreshness, describeStale } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
 import { describePickups, describePlan, pickupIntents, planWeek, recordPlan } from "@fa/planner";
-import { autoMoves, splitByPolicy } from "../lib/alerts";
+import { autoMoves, heldPush, splitByPolicy } from "../lib/alerts";
 import { autoSaveLine, executorLastPass, submitAutoMoves } from "../lib/auto";
 import { buildPlanInput, latestWaiverPriority, type LeagueConfig } from "../lib/context";
 import { env } from "../lib/env";
@@ -39,7 +39,14 @@ export const planAndAlert = task({
       const blocking = await openExceptions(db, payload.league.id);
       if (blocking.length) {
         logger.warn("open exceptions block automation", { count: blocking.length, kinds: blocking.map((e) => e.kind) });
-        if (payload.mode !== "observe") return { skipped: "exceptions", kinds: blocking.map((e) => e.kind) };
+        if (payload.mode !== "observe") {
+          // Never silently (Oct 29 2026: a held league proposed nothing and nobody knew): Kyle hears it at every run it holds.
+          const held = heldPush(payload.league.id, payload.reason, blocking);
+          await push({ ntfy: { topic: env.ntfyTopic(), title: held.title, body: held.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }).catch((e) =>
+            logger.error("held push failed", { message: (e as Error).message }),
+          );
+          return { skipped: "exceptions", kinds: blocking.map((e) => e.kind) };
+        }
       }
       const now = new Date();
       const input = await buildPlanInput(db, payload.league, payload.week, now);
@@ -105,8 +112,9 @@ export const planAndAlert = task({
             mode: g.mode,
             ...alertFields,
           });
-          // Kyle could not be reached: the rows are waiting on him and nobody knows. An exception puts it on the site.
-          await send(alert, (error) => raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${error}); ${g.actions.length} move(s) are waiting on the Activity page.` }));
+          // Kyle could not be reached: the rows are waiting on him and nobody knows. An exception puts it on the site; it
+          // never blocks (Oct 29 2026: the Week 8 T-90's held the league, so nothing after it would have run or saved).
+          await send(alert, (error) => raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${error}); ${g.actions.length} move(s) are waiting on the site's to-do.`, blocks: false }));
         }
       }
       return { snapshotId: recorded.snapshotId, actions: recorded.actions, winProbability: plan.winProbability, alerted: shouldAlert };

@@ -11,6 +11,7 @@
     "@fa/connector-yahoo": "workspace:*",
     "@fa/core": "workspace:*",
     "@fa/db": "workspace:*",
+    "@fa/notify": "workspace:*",
     "@fa/players": "workspace:*",
     "@fa/rules": "workspace:*",
     "drizzle-orm": "0.45.4",

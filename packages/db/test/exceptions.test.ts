@@ -30,6 +30,15 @@ describe("exceptions", () => {
     await close();
   });
 
+  it("an alert that could not be sent never holds a league, even one raised before it was marked non-blocking", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo" });
+    // As the Week 8 T-90 raised it on Oct 29 2026: no `blocks` at all.
+    await raiseException(db, { leagueId: "hypeseason", kind: "alert-failed", message: "T-90 CAR@GB: 2 moves: the alert could not be sent (ntfy 429)" });
+    expect(await openExceptions(db, "hypeseason")).toEqual([]);
+    await close();
+  });
+
   it("leaves an informational exception (blocks: false) out of what blocks a league", async () => {
     const { db, close } = await openMemoryDb();
     await db.insert(leagues).values({ id: "hawks", name: "A", sport: "nba", platform: "fantrax" });

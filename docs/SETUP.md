@@ -192,6 +192,11 @@ Yahoo moves are made by a browser on your PC, signed in as you (your decision, O
    to your installed Chrome.
 2. Copy `.env.example` to `.env` in the repo root and put `DATABASE_URL` (the Supabase connection string) in it. The file
    is gitignored and stays on the PC; the executor reads it on start (a shell variable of the same name wins).
+   For the pushes after each save (Oct 29 2026: "Saved on Yahoo: lineup", or that a save could not be confirmed or a
+   move was not made; no push means it was not saved), add `NTFY_TOPIC` (the same topic as on Trigger.dev) and, for
+   the Slack DM too, `SLACK_BOT_TOKEN` and `SLACK_CHANNEL` (the same values as on Trigger.dev). They go out from the
+   PC's own address, so ntfy.sh's per-IP quota is not the one Trigger.dev's servers share (§4). Without `NTFY_TOPIC`
+   the loop prints that once and saves as before.
 3. `pnpm --filter @fa/pc-executor start login` — a browser window opens on the league page; sign in to Yahoo once.
    The session lives in `.yahoo-profile/` (gitignored). Never share that folder.
 4. `pnpm --filter @fa/pc-executor start read --week <N>` — imports all 12 rosters into the database (replaces the paste).
@@ -328,6 +333,15 @@ Hawks' lineups never stop for it. Refresh `FODS_COOKIE`, then resolve the except
 else; minted by `hawks-daily` and `hawks-cap`, valid 26 hours). Without a token, or if the start fails, the next
 quarter-hour `hawks-execute` pass (9 AM-7 PM Pacific) starts it. The read uses `FANTRAX_COOKIE` (§8), about one
 Browserless unit, and stores the team's roster and rest-of-season values for the grade.
+
+## 13. The lock check (NFL; Oct 29 2026)
+Nothing to set up. The daily planner books one `lineup-lock-check` run 30 minutes before each kickoff slot it booked a
+T-90 for (delayed runs, no schedule). It looks at the lineup move that slot's T-90 plan recorded and pushes, with
+priority, unless it is saved: still waiting for your Approve (fresh Approve / Reject buttons, good until the lock),
+approved but not saved yet (when the executor last ran), failed (make it by hand), no plan ran at all, or an open
+exception holds the league. Saved, rejected, paused or nothing to change: no push. A run that open exceptions hold
+pushes too ("... held, nothing proposed"), and an `alert-failed` exception never holds a league (`@fa/db`
+`NEVER_BLOCKS`).
 
 ## 12. Custom scans (NFL; Oct 29 2026)
 Nothing to paste. Two runs, in this order, when the release with the scans goes live:

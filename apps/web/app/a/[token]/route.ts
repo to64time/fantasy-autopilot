@@ -15,7 +15,7 @@ async function apply(token: string) {
   const secret = process.env.APPROVAL_SECRET;
   if (!secret) return { status: 500, text: "APPROVAL_SECRET is not set" };
   const v = verifyApproval(secret, token);
-  if (!v.ok) return { status: 400, text: `This link is ${v.reason === "expired" ? "expired" : "not valid"}.` };
+  if (!v.ok) return { status: 400, text: v.reason === "expired" ? "This link is expired: approve on the site's to-do instead." : "This link is not valid." };
   const r = await applyDecision(db(), { actionIds: tokenActionIds(v.token), decision: v.token.decision, actor: "kyle:link" });
   if (r.outcomes.every((o) => o.reason === "not-found")) return { status: 404, text: "That move no longer exists." };
   if (!r.applied) return { status: 409, text: "That move was already handled or has expired." };
@@ -39,6 +39,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
   const n = v.ok ? tokenActionIds(v.token).length : 0;
   const body = v.ok
     ? `<form method="post"><p>Record <b>${v.token.decision}</b> for ${n > 1 ? `${n} moves` : `move ${v.token.actionId}`}?</p><button style="font-size:18px;padding:12px 24px">Yes</button></form>`
-    : `<p>This link is ${v.ok === false && v.reason === "expired" ? "expired" : "not valid"}.</p>`;
+    : v.ok === false && v.reason === "expired"
+      ? `<p>This link is expired: approve on the <a href="/">site's to-do</a> instead.</p>`
+      : `<p>This link is not valid.</p>`;
   return new NextResponse(`<!doctype html><meta name="viewport" content="width=device-width"><body style="font-family:system-ui;padding:24px">${body}</body>`, { headers: { "content-type": "text/html" } });
 }
