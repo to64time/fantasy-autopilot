@@ -54,10 +54,8 @@ its follow-up, round 6 (#66), passed and is live as v1.4.
   valued from the Hawks star's ESPN history (+23.1 a game, "would start").
 
 ### Kyle's to-do (needs his computer: Claude desktop app with Computer use, or + → Devices on claude.ai)
-**Now, on the site (one tap):** resolve the open `alert-failed` exception (HypeSeason, Thu 3:45 PM PT) on the
-Exceptions page. Raised before it was marked non-blocking, it **holds every HypeSeason run and save** (Session 3v): the
-cloud ignores it once PR "the lost Approve" is deployed (`NEVER_BLOCKS`), but the PC loop runs Tuesday's code and still
-obeys it, so until it is resolved an approved lineup is not saved.
+~~Resolve the open `alert-failed` exception~~: closed at 10:33 PM PT on Kyle's word ("you close it for me"; his own
+site tap had not recorded), Session 3v. Nothing holds HypeSeason now; the Hawks' two open ones never block.
 
 **Sun Nov 1, 8:30 AM PT:** Approve the Week 8 lineup the Sunday plan proposes (on the site's to-do if no push comes;
 the Thursday T-90's went unapproved, Session 3t). Lineups stay behind Approve after it (Kyle, Oct 29: "always ask
@@ -99,8 +97,17 @@ One chat on his computer with these items; the secrets he pastes himself:
 2. ~~NBA model round 5~~: run in Session 3s (the rest of the season after a return; no change). ~~Its follow-up~~, the
    starters back from an injury alone: round 6, Session 3t, **passed** (`nba-daily-v1.4`).
 3. ~~The free-agent namesake fix~~: built in Session 3s.
-4. **Later, by Kyle's word:** the 2027 offseason planner; the iPhone home-screen app (an installable web app first, $0;
-   a native app needs Apple's $99 a year and his OK); the golf league.
+4. **Next, after Sunday Nov 1's lineup works (Kyle, Oct 29, multiple choice, the recommended option): the
+   notifications app.** **Before any code, a deep dive with Kyle** (Kyle, Oct 29: "when you build the app i want to do
+   a deep dive on it with you first"): what notifies, how the inbox and the per-league settings look, home-screen web
+   app vs native, push on iPhone and its limits, what stays on ntfy / Slack; his answers as multiple-choice questions,
+   written up for his OK, then the build. The app as listed so far — the iPhone home-screen app grown into "notified of everything for each of my leagues": the
+   site installable on the home screen ($0; a native app needs Apple's $99 a year and his OK), its own web push (iOS
+   16.4+; ntfy / Slack kept as backups or turned off), an inbox per league with every alert's history and Approve /
+   Reject in it, per-league choice of what notifies (lineups, pickups, trades, scan findings, saved / not saved,
+   deadlines, league talk), and the site's buttons made to survive a deploy (Session 3v: an open page's server-action
+   buttons go stale when Vercel deploys, the likeliest reason two of Kyle's taps on Oct 29 recorded nothing).
+5. **Later, by Kyle's word:** the 2027 offseason planner; the golf league.
 Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents, Slack, picks, the start study) is built.
 
 ## Session 3v — Thu Oct 29, 2026 (8:00 PM PT on, the 3t chat) — the lost Approve: why, and never silent again
@@ -128,7 +135,14 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
 - **HypeSeason lineups always ask first** (Kyle, 10:30 PM PT, after a multiple-choice question: "yes, always ask first
   for hypeseason"): `leagues.json` `automationAfterFirstSave.set_lineup` `auto` → `recommend`, written to the database
   by Set up database; pickups / waiver claims still go behind Approve at the first confirmed save. CLAUDE.md's Week 7
-  decisions say so.
+  decisions say so. Kyle (multiple choice): merge and set up: **PR #74 merged (10:31 PM PT), Set up database run 13
+  succeeded (10:32 PM PT)**; the database reads `set_lineup: recommend` before and after the first save.
+- **The leftover `alert-failed` exception is still open** (10:32 PM PT): Kyle's "Resolved" tap at about 9:45 PM PT
+  recorded nothing, like the T-90's Approve: no ledger or exception change, no database error. Likeliest cause: the
+  Exceptions page was opened before the 9:31 PM PT Vercel deploy and its server-action button went stale (a known
+  Next.js skew on Vercel Hobby, which has no skew protection). Kyle: "you close it for me": **closed at 10:33 PM PT**
+  by the same update `resolveException` makes (status `resolved`, the resolution text naming it as done on his word).
+  Open now: only the Hawks' two informational ones (`fods-login-required`, `slack-login-required`, `blocks: false`).
 
 ## Session 3u — Thu Oct 29, 2026 (6:23 PM PT on) — Slack DMs set up (SETUP §5)
 - Kyle's computer (the desktop app's built-in browser); the repo attached to the chat. Kyle: "take over my computer and
