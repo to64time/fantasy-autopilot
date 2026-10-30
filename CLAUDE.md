@@ -17,8 +17,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   ever stored; a cloud session reuses a signed-in session, stored encrypted, and stops and alerts Kyle when Yahoo asks
   him to sign in again. Never attempt to get past a CAPTCHA or 2FA. Yahoo's API is read-only; the API application
   stays skipped for now. **Week 7 decisions (Kyle, Oct 27 2026):** once the first lineup an executor saves on Yahoo
-  reads `confirmed`, lineups go to `auto` and pickups / waiver claims behind Approve (`automationAfterFirstSave` in
-  `leagues/leagues.json`, applied from the ledger by `@fa/db` `settingsInForce`); the later-week rank goes on after the
+  reads `confirmed`, pickups / waiver claims go behind Approve (`automationAfterFirstSave` in
+  `leagues/leagues.json`, applied from the ledger by `@fa/db` `settingsInForce`); **HypeSeason lineups always ask first**
+  (Kyle, Oct 29 2026: "yes, always ask first for hypeseason": `set_lineup` stays `recommend` after the first save too,
+  every lineup waits for his Approve; it was `auto`); the later-week rank goes on after the
   Fri Oct 30 dry run; ATMFL's report-only scans are retired (on his PC). **The cloud browser runs at Browserless, driven from Trigger.dev** (Kyle, Oct 17 2026):
   Trigger.dev's terms forbid browsing third-party sites from its own servers without a proxy, and GitHub's forbid it
   on hosted runners, so never run a browser against Yahoo directly on either (account suspension).

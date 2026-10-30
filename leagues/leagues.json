@@ -15,7 +15,7 @@
         "waiver_claim": "observe"
       },
       "automationAfterFirstSave": {
-        "set_lineup": "auto",
+        "set_lineup": "recommend",
         "add": "recommend",
         "drop": "recommend",
         "add_drop": "recommend",
