@@ -100,7 +100,10 @@ One chat on his computer with these items; the secrets he pastes himself:
    starters back from an injury alone: round 6, Session 3t, **passed** (`nba-daily-v1.4`).
 3. ~~The free-agent namesake fix~~: built in Session 3s.
 4. **Next, after Sunday Nov 1's lineup works (Kyle, Oct 29, multiple choice, the recommended option): the
-   notifications app** — the iPhone home-screen app grown into "notified of everything for each of my leagues": the
+   notifications app.** **Before any code, a deep dive with Kyle** (Kyle, Oct 29: "when you build the app i want to do
+   a deep dive on it with you first"): what notifies, how the inbox and the per-league settings look, home-screen web
+   app vs native, push on iPhone and its limits, what stays on ntfy / Slack; his answers as multiple-choice questions,
+   written up for his OK, then the build. The app as listed so far — the iPhone home-screen app grown into "notified of everything for each of my leagues": the
    site installable on the home screen ($0; a native app needs Apple's $99 a year and his OK), its own web push (iOS
    16.4+; ntfy / Slack kept as backups or turned off), an inbox per league with every alert's history and Approve /
    Reject in it, per-league choice of what notifies (lineups, pickups, trades, scan findings, saved / not saved,

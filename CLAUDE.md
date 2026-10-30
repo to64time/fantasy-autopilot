@@ -503,6 +503,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - Tests next to each package in `test/`; property tests with fast-check for legality code.
 - At the end of each work session, update `docs/HANDOFF.md` (what was done, state, next steps). Kyle starts new chats often.
 - Ask Kyle decisions as multiple-choice questions; he prefers that.
+- **The notifications app (next after Sun Nov 1 2026): a deep dive with Kyle before any code** (Kyle, Oct 29 2026:
+  "when you build the app i want to do a deep dive on it with you first"; HANDOFF → Left to build).
 - **Times for Kyle are Pacific** (Kyle, Oct 27 2026): in chat replies and anything written for him, give clock times in
   PT (PDT until Nov 1 2026, PST after), never bare UTC; convert tool and log timestamps before quoting them.
 - Update `docs/HANDOFF.md` and commit at every milestone during a session, not only at the end, so a new chat can take over
