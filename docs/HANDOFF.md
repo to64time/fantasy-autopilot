@@ -116,7 +116,8 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   `lib/push.ts` `push` + `env.pushChannels()`, now the one way every job sends (plan-and-alert, `notifyHawks`, scans,
   grade-week, yahoo-cloud), so a failed ntfy is a warning and the Slack DM still goes. SETUP §4-5 (the quota; Slack in
   a workspace of Kyle's own, no commissioner; both settings on Trigger.dev, the signing secret on Vercel). Tests
-  notify +4, worker +2: **974 pass**. **Kyle's part (his computer):** SETUP §5 steps 1-5 (the token and signing secret
+  notify +4, worker +2: **974 pass**. Kyle (multiple choice, the recommended option): **merge and deploy**.
+  **Kyle's part (his computer):** SETUP §5 steps 1-5 (the token and signing secret
   pasted by him), then Deploy jobs and a Vercel redeploy.
 
 ## Session 3s — Thu Oct 29, 2026 (10:55 AM PT on) — PR #60 live; the free-agent namesake fix (live); NBA model round 5; NFL custom scans
