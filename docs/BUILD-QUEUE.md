@@ -55,7 +55,7 @@ roster read from Fantrax on demand); live once merged with Set up database (migr
 `FODS_COOKIE` on Trigger.dev (SETUP §10). Next: items 7 and 8. **Status (Oct 27, Session 3j, later):** item 4 built (Kyle: levels up to Approve from the site, `auto` only from a
 chat; the site's edits survive Set up database unless registry_from_file). Next: items 5 and 6 together.
 **Status (Oct 27, Session 3j):** item 2's three decisions answered (RUNBOOK-WEEK7 → "Decided"): later-week rank on
-after the Fri Oct 30 dry run; NFL lineups to `auto` after the first confirmed Yahoo save (needs the NFL auto path
+after the Fri Oct 30 dry run; NFL lineups to `auto` after the first confirmed Yahoo save (reversed Oct 29 2026: HypeSeason lineups always ask first) (needs the NFL auto path
 built); ATMFL's scans retired (on Kyle's PC). **Status (Oct 22, Session 3g):** item 1 dropped by Kyle; item 2's builds
 done (2a, the 2b review), its three decisions wait for Tuesday Oct 27; item 3 built (PR #31 the registry, then the site PR stacked on it); next is item 4 (ask
 first which automation levels the site may set).

@@ -28,7 +28,7 @@ them on HypeSeason's Settings → Scans.
 ### What is live (merged, CI green, Deploy jobs run; one migration in the stretch: 0008, the scans)
 | Built | PR · deploy | What it does | Waits on |
 |---|---|---|---|
-| Your own moves on the site (BUILD-QUEUE 8) | #44 · 19 | HypeSeason: set your lineup, add/drop, propose a trade from the site; an illegal lineup is refused; your lineup holds for the week unless a starter is ruled out | the first confirmed Yahoo save (Thu Oct 29 T-90, 3:45 PM PT) flips lineups to `auto` |
+| Your own moves on the site (BUILD-QUEUE 8) | #44 · 19 | HypeSeason: set your lineup, add/drop, propose a trade from the site; an illegal lineup is refused; your lineup holds for the week unless a starter is ruled out | the first confirmed Yahoo save; lineups then stay behind Approve (Kyle, Oct 29: always ask first) |
 | Dynasty value (study A/B) | #46 · 20 | five-season trade verdict (× 0.9 a season): aging curve A2, draft-slot curve S1, contracts and the league fee as facts | — |
 | Pacific time everywhere | #47 | every time shown or said is PT | — |
 | Front office charter + League tab | #48 · 21 | nine agents; nightly map of 30 teams (timeline, needs, ages), trade ideas up to 2-for-2, deadlines from the CBA; 👍 drafts the WordPress post, 👎 hides | — |
@@ -60,7 +60,8 @@ cloud ignores it once PR "the lost Approve" is deployed (`NEVER_BLOCKS`), but th
 obeys it, so until it is resolved an approved lineup is not saved.
 
 **Sun Nov 1, 8:30 AM PT:** Approve the Week 8 lineup the Sunday plan proposes (on the site's to-do if no push comes;
-the Thursday T-90's went unapproved, Session 3t). Its confirmed save flips lineups to `auto`. A lock check follows at
+the Thursday T-90's went unapproved, Session 3t). Lineups stay behind Approve after it (Kyle, Oct 29: "always ask
+first for hypeseason"); its confirmed save puts pickups / waiver claims behind Approve. A lock check follows at
 9:30 AM PT, and a "Saved on Yahoo" push comes after the save (from the PC once item 5 is done; else the lock check).
 
 One chat on his computer with these items; the secrets he pastes himself:
@@ -122,7 +123,12 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   `lineupAtLock` / `lockCheckPush`, `trigger/lock-check.ts` `lineup-lock-check`, `bookings.ts` `lockCheckBookings`,
   booked by `daily-planner`; DST checked: Sun Nov 1 8:30 AM PT = 16:30 UTC); the expired-link answer points to the
   site's to-do; `apps/web/test/approve-path.test.ts` (vitest resolves the site's `@/`). SETUP §7.2 and §13, CLAUDE.md.
-  Tests: **988 pass**, typecheck clean. Kyle (multiple choice, the recommended option): **merge and deploy**.
+  Tests: **988 pass**, typecheck clean. Kyle (multiple choice, the recommended option): **merge and deploy**: PR #73,
+  Deploy jobs run 34 (9:32 PM PT).
+- **HypeSeason lineups always ask first** (Kyle, 10:30 PM PT, after a multiple-choice question: "yes, always ask first
+  for hypeseason"): `leagues.json` `automationAfterFirstSave.set_lineup` `auto` → `recommend`, written to the database
+  by Set up database; pickups / waiver claims still go behind Approve at the first confirmed save. CLAUDE.md's Week 7
+  decisions say so.
 
 ## Session 3u — Thu Oct 29, 2026 (6:23 PM PT on) — Slack DMs set up (SETUP §5)
 - Kyle's computer (the desktop app's built-in browser); the repo attached to the chat. Kyle: "take over my computer and
