@@ -7,7 +7,8 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 ## Start here — state in Session 3t (Thu Oct 29 2026, from 1:30 PM PT)
 What was built in the Oct 27-29 stretch, what each piece still needs, and what is left to build. The picks are Kyle's.
 
-**Session 3t (below):** PR #65 (this block's 3s update) merged at 1:39 PM PT. **NBA model round 6 passed its gate**:
+**Session 3t (below):** PR #65 (this block's 3s update) merged at 1:39 PM PT. Slack DMs as the second push
+channel are live (#68, Deploy jobs 31) and wait on Kyle's setup. **NBA model round 6 passed its gate**:
 `nba-daily-v1.4` (the starters back from an injury, rest-of-season P(plays) only) is **live**: PR #66 merged
 (`33fc1a9`, 2:19 PM PT), Deploy jobs run 30 succeeded (2:21 PM PT; no migration).
 
@@ -30,11 +31,12 @@ them on HypeSeason's Settings → Scans.
 | The hot or cold start (study C, 3r) | #60 · 27 | a player's first games this season move his later seasons from 5 team games on (C2; the biggest gain for players who missed last season) | — (tonight's sweep is the first with it) |
 | Free-agent namesake guard (3s) | #61 · 28 | a free agent's name never takes a rostered player's ESPN record, nor a no-team player one on a team; a list built before the guard never pushes; the Fantrax pool parser verified on the real page | — (tonight's sweep: `namesakes` should name "Jalen Johnson") |
 | NBA model v1.4 (round 6, 3t) | #66 · 30 | a starter back from an injury (3+ games before a 5+ game gap, played at 0.8+) counts at about 0.69 of the remaining games, not 0.48, in every rest-of-season value; tonight's P(plays) unchanged | — (tonight's sweep is the first with it) |
+| Slack as the second push channel (3t) | #68 · 31 | every push to ntfy and a Slack DM, each on its own, so ntfy's shared-IP quota no longer loses an alert; Approve / Reject buttons in the DM | Kyle's Slack setup (SETUP §5) |
 | NFL custom scans (3s) | #63 · 29 (Set up database 12) | starter in trouble, waiver gem, trade watch, matchup check; set on Settings → Scans (days, Pacific times or every N hours, threshold); push + a to-do line with Clear; each run re-plans from the latest roster read, no Yahoo visit | Kyle adding his scans |
 
 NBA model round 5 (#62, the rest of the season after a return): pre-registered, failed its gate, nothing shipped;
 its follow-up, round 6 (#66), passed and is live as v1.4.
-`pnpm check`: 968 tests pass (858 at the start of the stretch); `next build` passes.
+`pnpm check`: 974 tests pass (858 at the start of the stretch); `next build` passes.
 
 ### Tonight's sweep (Oct 28, 11:39 PM PT), the first full one
 - The guessed Fantrax free-agent call **worked**: 300 of 743 pool players read, both lists filled; the 1 "would start" was
@@ -116,8 +118,9 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   `lib/push.ts` `push` + `env.pushChannels()`, now the one way every job sends (plan-and-alert, `notifyHawks`, scans,
   grade-week, yahoo-cloud), so a failed ntfy is a warning and the Slack DM still goes. SETUP §4-5 (the quota; Slack in
   a workspace of Kyle's own, no commissioner; both settings on Trigger.dev, the signing secret on Vercel). Tests
-  notify +4, worker +2: **974 pass**. Kyle (multiple choice, the recommended option): **merge and deploy**.
-  **Kyle's part (his computer):** SETUP §5 steps 1-5 (the token and signing secret
+  notify +4, worker +2: **974 pass**. Kyle (multiple choice, the recommended option): **merge and deploy**: PR #68
+  merged at 6:17 PM PT (`3c096aa`), **Deploy jobs run 31 succeeded** (6:19 PM PT). Until the Slack settings exist the
+  jobs push to ntfy only, as before. **Kyle's part (his computer):** SETUP §5 steps 1-5 (the token and signing secret
   pasted by him), then Deploy jobs and a Vercel redeploy.
 
 ## Session 3s — Thu Oct 29, 2026 (10:55 AM PT on) — PR #60 live; the free-agent namesake fix (live); NBA model round 5; NFL custom scans
