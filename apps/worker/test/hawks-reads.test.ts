@@ -6,13 +6,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FantraxClient, RecordedTransport } from "@fa/connector-fantrax";
-import { LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, RecordedBrowser } from "@fa/connector-fods";
+import { LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, RecordedBrowser, capTableUrl } from "@fa/connector-fods";
 import { exceptions, leagues, openExceptions, recentReadRequests, requestRead, snapshots, validTaskToken } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { FantraxSession, HawksSources } from "../src/lib/hawks";
-import { MissingFodsCookieError, type ReadDeps, armReadToken, readHawksCap, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
+import { type CapTablesSnapshot, MissingFodsCookieError, type ReadDeps, armReadToken, readHawksCap, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -84,6 +84,39 @@ describe("the salary read", () => {
     const ros = (await db.select().from(snapshots).where(eq(snapshots.kind, "fods-rosters"))).map((s) => s.payload as { verified: boolean; page: { teams: Array<{ name: string; payroll: number }> }; html?: string });
     expect(ros.map((r) => [r.verified, r.page.teams.length, !!r.html])).toEqual([[true, 5, true], [true, 5, false]]);
     expect(ros[0]!.page.teams[0]).toMatchObject({ name: "Atlanta Hawks", payroll: 199_446_757 });
+    await close();
+  });
+
+  it("reads every team's cap table once a month, the Hawks' own too, and keeps the raw pages while unverified", async () => {
+    const { db, close } = await setup();
+    const franchises = ["Atlanta Hawks", "Charlotte Hornets", "Miami Heat", "Orlando Magic", "Washington Wizards"];
+    const blank = "<html><body><main>a cap table this reader does not know yet</main></body></html>";
+    const pages: Record<string, string> = { [MY_TEAM_URL]: myTeam, [ROSTERS_URL]: southeast };
+    for (const n of [11, 12, 13, 14, 15]) pages[capTableUrl(`11111111-1111-1111-1111-aaaaaaaa00${n}`)] = n === 11 ? myTeam : blank;
+    const read = (at: Date) => readHawksCap(db, { fods: fods(pages)(), now: at, franchises });
+    expect(await read(now)).toMatch(/cap tables: 5 of 5 loaded, 1 with roster units \(next in 30 days\)/);
+    expect(await read(new Date(now.getTime() + 86_400_000))).toMatch(/cap tables not due/);
+    expect(await read(new Date(now.getTime() + 31 * 86_400_000))).toMatch(/cap tables: 5 of 5 loaded/);
+    const snaps = (await db.select().from(snapshots).where(eq(snapshots.kind, "fods-cap-tables"))).map((s) => s.payload as CapTablesSnapshot);
+    expect(snaps).toHaveLength(2);
+    const atl = snaps[0]!.teams.find((t) => t.name === "Atlanta Hawks")!;
+    expect(atl.page?.payroll).toBe(199_446_757);
+    expect(atl.page?.units.map((u) => u.unit)).toEqual(["active", "g-league"]);
+    expect(snaps[0]!.teams.find((t) => t.name === "Miami Heat")!.error).toMatch(/no roster units/);
+    expect(Object.keys(snaps[0]!.html!)).toHaveLength(5);
+    await close();
+  });
+
+  it("a cap-table pass with pages missing or out of time is noted per team and tried again the next night", async () => {
+    const { db, close } = await setup();
+    const franchises = ["Atlanta Hawks", "Charlotte Hornets", "Miami Heat", "Orlando Magic", "Washington Wizards"];
+    const pages: Record<string, string> = { [MY_TEAM_URL]: myTeam, [ROSTERS_URL]: southeast, [capTableUrl("11111111-1111-1111-1111-aaaaaaaa0011")]: myTeam };
+    let t = 0;
+    const clock = () => (t += 40_000);
+    expect(await readHawksCap(db, { fods: fods(pages)(), now, franchises, clock })).toMatch(/cap tables: 1 of 5 loaded, 1 with roster units \(tried again next night\)/);
+    const [snap] = (await db.select().from(snapshots).where(eq(snapshots.kind, "fods-cap-tables"))).map((s) => s.payload as CapTablesSnapshot);
+    expect(snap!.teams.map((x) => x.error ?? "ok")).toEqual(["ok", "FODS answered 404 for the cap table", "FODS answered 404 for the cap table", "not read: the pass ran out of time", "not read: the pass ran out of time"]);
+    expect(await readHawksCap(db, { fods: fods(pages)(), now: new Date(now.getTime() + 86_400_000), franchises })).toMatch(/cap tables: 1 of 5 loaded/);
     await close();
   });
 

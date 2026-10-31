@@ -312,9 +312,10 @@ cloud"). `hawks-cap` reads them every night at 10:40 PM Pacific (a schedule, so 
 and the site's **Read from FODS now** button (Cap page) reads them on demand: your My Team page (payroll, space to each
 line, billing, MLE/BAE, 5-year salaries, picks) and the league's Rosters page (every franchise's payroll and this
 season's salaries, checked on the real page of Oct 30 2026; the page itself is archived when a read does not check
-out, and once a week). Like Fantrax, every
-page load runs in a **Browserless** browser holding **your FODS session cookie**, never from Trigger.dev itself, and
-it only reads: the cloud FODS browser refuses every POST. About one Browserless unit a night.
+out, and once a week). Once a month the same read also loads every team's cap table (contract years, options,
+qualifying offers, cap holds; about 3-4 Browserless units, the pages kept raw until their reader is checked). Like
+Fantrax, every page load runs in a **Browserless** browser holding **your FODS session cookie**, never from
+Trigger.dev itself, and it only reads: the cloud FODS browser refuses every POST. About one Browserless unit a night.
 
 1. **Copy the cookie** (Chrome on your PC, signed in to FODS): open https://frontofficedynastysports.com/nba/my-team,
    F12 → **Network** → reload → click the `my-team` request → **Headers** → **Request Headers** → copy the whole value

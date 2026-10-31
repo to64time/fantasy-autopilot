@@ -5,7 +5,7 @@
  * read. The site asks with a `read_requests` row and starts `hawks-read` with the token in `task_tokens`; the
  * quarter-hour executor pass starts any request the site could not.
  */
-import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsRemoteBrowser, LoginRequiredError as FodsLoginRequiredError, readLeagueCap } from "@fa/connector-fods";
+import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -56,12 +56,81 @@ async function rawRostersKeptSince(db: Db, since: Date): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** How often every team's cap table is read (Kyle, Oct 31 2026: "maybe monthly"): contract years change only with a move. */
+export const CAP_TABLES_EVERY_DAYS = 30;
+/** The cap-table pages are read inside this much time, so the read ends well inside the task's 5 minutes. */
+const CAP_TABLES_BUDGET_MS = 150_000;
+
+/** One team's cap table as read: the page as the My Team reader sees it, or why it was not read. */
+export interface CapTableRead {
+  name: string;
+  teamId: string;
+  at?: string;
+  page?: FodsCapPage;
+  error?: string;
+}
+
+/** The `fods-cap-tables` snapshot: every team's contract years. The raw pages ride along while the reader is unverified. */
+export interface CapTablesSnapshot {
+  teams: CapTableRead[];
+  /** Pages that loaded (status below 400), of the teams tried. A read counts (the next waits a month) at five in six. */
+  loaded: number;
+  of: number;
+  /** False until a real cap-table page has been checked against `parseCapTablePage`. */
+  verified: false;
+  html?: Record<string, string>;
+}
+
+/** Whether a cap-table read with five in six pages loaded was made since `since`. */
+async function capTablesReadSince(db: Db, since: Date): Promise<boolean> {
+  const rows = await db
+    .select({ id: snapshots.id })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, HAWKS_LEAGUE), eq(snapshots.kind, "fods-cap-tables"), gte(snapshots.fetchedAt, since), sql`(${snapshots.payload}->>'loaded')::int * 6 >= (${snapshots.payload}->>'of')::int * 5`))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/**
+ * Every team's cap table (`/nba/team/<uuid>/cap-table`, the uuids from the League Index cards), the Hawks' own too so
+ * the unverified reader can be checked against My Team. One page failing is noted and the rest go on; a sign-in page
+ * stops the pass (the next night's My Team read raises it). Saved as one `fods-cap-tables` snapshot.
+ */
+export async function readCapTables(db: Db, deps: { fods: FodsBrowser; now: Date; teams: readonly FodsRostersTeam[]; clock?: () => number; budgetMs?: number }): Promise<string> {
+  const clock = deps.clock ?? Date.now;
+  const start = clock();
+  const out: CapTableRead[] = [];
+  const html: Record<string, string> = {};
+  let stopped: string | undefined;
+  for (const t of deps.teams) {
+    if (!t.teamId) continue;
+    if (stopped || clock() - start > (deps.budgetMs ?? CAP_TABLES_BUDGET_MS)) {
+      out.push({ name: t.name, teamId: t.teamId, error: stopped ?? "not read: the pass ran out of time" });
+      continue;
+    }
+    try {
+      const r = await readTeamCapTable(deps.fods, t.teamId);
+      out.push({ name: t.name, teamId: t.teamId, at: r.at.toISOString(), ...(r.page ? { page: r.page } : {}), ...(r.error ? { error: r.error } : {}) });
+      if (r.html) html[t.teamId] = slimHtml(r.html);
+    } catch (e) {
+      if ((e as Error).name === "LoginRequiredError") stopped = "not read: FODS asked for a sign-in";
+      out.push({ name: t.name, teamId: t.teamId, error: (e as Error).message });
+    }
+  }
+  const loaded = out.filter((t) => t.at && !/FODS answered/.test(t.error ?? "")).length;
+  const payload: CapTablesSnapshot = { teams: out, loaded, of: out.length, verified: false, ...(Object.keys(html).length ? { html } : {}) };
+  await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: "fods-cap-tables", periodKey: easternDay(deps.now), fetchedAt: deps.now, payload });
+  const units = out.filter((t) => t.page?.units.length).length;
+  return `cap tables: ${loaded} of ${out.length} loaded, ${units} with roster units${loaded * 6 >= out.length * 5 ? ` (next in ${CAP_TABLES_EVERY_DAYS} days)` : " (tried again next night)"}`;
+}
+
 /**
  * The salary read: My Team (`fods-my-team` snapshot) and the Rosters page (`fods-rosters`: the parsed franchises, and
  * the slimmed page itself when the read did not check out (`verified`: all 30 cards, each matching its own count) or
- * none was kept this week). Returns the line the request is closed with.
+ * none was kept this week); then, once a month, every team's cap table (`readCapTables`). Returns the line the
+ * request is closed with.
  */
-export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date; franchises?: readonly string[]; season?: number }): Promise<string> {
+export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date; franchises?: readonly string[]; season?: number; clock?: () => number }): Promise<string> {
   const read = await readLeagueCap(deps.fods, { franchises: deps.franchises });
   const date = easternDay(deps.now);
   // The ruleset rides along so the site checks salaries under the rules the read was made with (no file reads on Vercel).
@@ -77,6 +146,12 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
     fetchedAt: read.rostersAt ?? read.myTeamAt,
     payload: { verified, ...(read.rosters ? { page: read.rosters } : {}), ...(read.rostersError ? { error: read.rostersError } : {}), ...(keepRaw ? { html: slimHtml(read.rostersHtml!) } : {}) },
   });
+  // Every team's contract years, once a month (the League Index carries this season's salary only).
+  let capTables = "cap tables not due";
+  const withIds = read.rosters?.teams.filter((t) => t.teamId) ?? [];
+  if (withIds.length && !(await capTablesReadSince(db, new Date(deps.now.getTime() - CAP_TABLES_EVERY_DAYS * 86_400_000)))) {
+    capTables = await readCapTables(db, { fods: deps.fods, now: deps.now, teams: withIds, ...(deps.clock ? { clock: deps.clock } : {}) });
+  }
   const payroll = read.myTeam.payroll !== undefined ? `$${(read.myTeam.payroll / 1e6).toFixed(3)}M` : "not shown";
   // The contracts board from the new salaries and the newest values (the league map's, else the plan's).
   let board: string;
@@ -86,7 +161,7 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
   } catch (e) {
     board = `contracts board failed: ${(e as Error).message}`;
   }
-  return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises${verified ? "" : " (not all checked out)"}`}; ${board}`;
+  return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises${verified ? "" : " (not all checked out)"}`}; ${capTables}; ${board}`;
 }
 
 /**
