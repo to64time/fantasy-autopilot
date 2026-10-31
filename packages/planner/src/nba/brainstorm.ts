@@ -373,12 +373,13 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
       const bad = [...team.players].filter((a) => (a.salary ?? 0) >= 10_000_000 && !young.includes(a)).sort((a, b) => (a.values.reduce((s, v) => s + v, 0) / a.salary!) - b.values.reduce((s, v) => s + v, 0) / b.salary!).slice(0, 2);
       const outSets = subsets(sells, 2);
       for (const focus of bad) {
+        const banned = wrongPlayers("absorb", focus.name);
         const cands: Candidate[] = [];
         const extras: BrainstormAsset[][] = [[], ...subsets(theirPicks, 2), ...young.map((y) => [y])];
         for (const ex of extras) {
           for (const out of outSets) {
             const get = [focus, ...ex];
-            if (get.filter((a) => a.kind === "player").length > maxPlayers || out.length > maxPlayers) continue;
+            if (get.filter((a) => a.kind === "player").length > maxPlayers || out.length > maxPlayers || [...get, ...out].some((a) => a.id !== focus.id && banned.has(nameKey(a.name)))) continue;
             cands.push({ give: out, get, v: evaluate(input, team, out, get), ...countFirsts(ex) });
           }
         }
@@ -405,4 +406,25 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
 export function brainstormLine(idea: BrainstormIdea): string {
   const v = idea.versions.find((x) => x.label === "expected") ?? idea.versions[0]!;
   return `${idea.teamName}: ${v.giveNames.join(" + ")} for ${v.getNames.join(" + ")}${v.withheld ? ` (keep ${money(v.withheld.amount)})` : ""} · ${v.mePerGame >= 0 ? "+" : ""}${v.mePerGame.toFixed(2)}/g`;
+}
+
+/** The WordPress post for a version Kyle liked (Operations' draft; he edits and posts it, and makes the trade on Fantrax). */
+export function draftBrainstormPost(idea: BrainstormIdea, v: BrainstormVersion, myName: string): string {
+  const lines = [`Trade: ${myName} / ${idea.teamName}`, `${myName} receive: ${v.getNames.join(", ")}`, `${idea.teamName} receive: ${v.giveNames.join(", ")}`];
+  if (v.withheld) lines.push(`${myName} withhold ${money(v.withheld.amount)} of ${v.withheld.name}'s year-1 salary (CBA Pg. 5; confirm with the commissioner how it counts first)`);
+  lines.push(
+    "",
+    "Reasoning:",
+    `${myName}: ${idea.kind === "sell" ? "picks and youth for a rebuild" : idea.kind === "buy" ? "a player for the long haul" : "assets for taking on salary"} (${v.mePerGame >= 0 ? "+" : ""}${v.mePerGame.toFixed(1)} lineup points a game by our numbers).`,
+    `${idea.teamName}: ${idea.timeline === "contender" ? "help for a contender now" : idea.timeline === "rebuilder" ? "value for a rebuild" : "a better fit for their lineup"}${idea.kind === "absorb" ? " and salary relief" : ""} (${v.themPerGame >= 0 ? "+" : ""}${v.themPerGame.toFixed(1)} a game across their window).`,
+    "",
+    `(Draft by the Hawks' front office, the ${v.label} version: check the names, edit the reasoning, then post on WordPress and make the trade on Fantrax.)`,
+  );
+  return lines.join("\n");
+}
+
+/** The Slack message to the other owner (Kyle sends it himself). */
+export function draftBrainstormSlack(idea: BrainstormIdea, v: BrainstormVersion): string {
+  const opener = idea.kind === "buy" ? `Saw ${idea.focus.name} on the block.` : idea.kind === "absorb" ? "If you need room under the apron, I can help." : `Would ${idea.focus.name} help you?`;
+  return `${opener} What about ${v.giveNames.join(" + ")} for ${v.getNames.join(" + ")}${v.withheld ? `, with me keeping ${money(v.withheld.amount)} of ${v.withheld.name}'s salary this season` : ""}? Open to tweaks.`;
 }
