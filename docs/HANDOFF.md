@@ -4,6 +4,38 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3w — Friday Oct 30, 2026 (evening PT) — the later-week rank switched on; the PC loop is off
+The 3j chat (`claude/happy-pascal-43dq2w`), woken by its own Friday 8 AM reminder; worked from about 8 PM PT.
+- **The later-week rank dry run on the real Week 8** (`pnpm later-rank:dry-run --week 8`; roster from the newest
+  `roster-import`, Thu Oct 29 9:46 PM PT, written as a scrape with `DEF:<team>` ids; the weekly and ROS pages both
+  scraped Oct 30, the current case): this week's lineup and win probability identical; valuable players 9 under both;
+  the same two stashes; playoff odds 49.6% → 60.3%, title 7.3% → 11.6%; Rashee Rice 20.5 → 33.9 rest-of-season
+  points, Caleb Williams 87.6 → 100.6, Kyler Murray 94.9 → 88.5, the rest within 2.5 (MODEL.md → "The later-week
+  rank" → "Switched on"). One unrelated name in team 10 did not resolve (Antonio Williams, two players).
+- **Switched on (Kyle, ~9 PM PT: "switch on the later-week rank and merge it"):** `fixtures/models/nfl-v1.json`
+  `"laterRank": { "rule": "ros-order" }` (version unchanged); the two tests that assumed it absent updated (the worker's
+  plan test reads the real Oct 30 page from the new `fixtures/ingest/fp-ros-2026-10-30.csv` instead of the network;
+  the planner's "off" test uses the fit without the field); CLAUDE.md and MODEL.md notes. Live after the merge and
+  **Deploy jobs** (the worker reads the fixture): the Friday-Monday runs use it, Tuesday-Thursday ones keep this week's
+  rank (the lag rule). (Earlier, ~8:45 PM PT, Kyle had said "i didnt want you to build" and the first try was undone.)
+- **The PC loop is off:** the HypeSeason lease's `last_pass_at` is **Thu Oct 29 10:28 PM PT** (pid 33064) and the newest
+  roster import 9:46 PM; a running loop passes every 5 minutes. Nothing saves a Yahoo move until it runs again: the
+  Sunday 8:30 AM lineup needs it.
+- **Kyle's computer cannot be attached to a cloud chat** (`list_computer_folders`: his PC's folder `PDS` is offered,
+  but Windows computers are not usable from a cloud session). Every to-do below needs a chat started on his computer.
+- **Kyle (Oct 30, ~8:40 PM PT): "for whats next put anything i told you i would do later ... lets get it done."**
+  His to-do, in order, for one chat on his computer (Claude desktop app, Computer use on); the secrets he pastes
+  himself:
+  1. Start the PC loop on the latest code with pushes (SETUP §7.2): `git pull`, `pnpm install`, `NTFY_TOPIC` and the
+     Slack pair in the repo root's `.env`, `run --loop 300 --reimport-hours 6`; check `last_pass_at` moves. **Before
+     Sun Nov 1, 8:30 AM PT.**
+  2. Turn off ATMFL's scheduled scans (Windows Task Scheduler: the daily scan, `yahoo-ff-gameday-check` and the other
+     game-day checks; Week 7 decision 3).
+  3. `FODS_COOKIE` on Trigger.dev (SETUP §10): the contracts board, the salary checks on ideas, free-agent costs.
+  4. The Slack app in the league workspace (read scopes) and `SLACK_USER_TOKEN` on Trigger.dev (SETUP §11).
+  5. Optional: the Yahoo cloud browser (SETUP §9), so moves save while the PC is off.
+  Then Sunday 8:30 AM PT: Approve the Week 8 lineup (its confirmed save also puts pickups behind Approve).
+
 ## Start here — state in Session 3v (Thu Oct 29 2026, from 1:30 PM PT)
 What was built in the Oct 27-29 stretch, what each piece still needs, and what is left to build. The picks are Kyle's.
 
@@ -76,7 +108,7 @@ One chat on his computer with these items; the secrets he pastes himself:
    Yahoo" (or why not). Before Sunday 8:30 AM PT if possible.
 
 ### Dates
-- **Fri Oct 30, 8 AM PT:** the later-week rank dry run on Friday's FantasyPros page, then the one-line fixture change.
+- ~~**Fri Oct 30, 8 AM PT:** the later-week rank dry run~~: run Fri evening and switched on (Session 3w).
 - **Sun Nov 15:** players signed or extended this offseason become tradeable (League tab).
 - **Thu Jan 1:** two-ways and final-year extensions (pushes Dec 18 and Dec 29). **Fri Jan 15:** trade deadline
   (pushes Jan 1 and Jan 12 for every sell).
