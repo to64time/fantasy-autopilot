@@ -4,7 +4,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 3x — Friday Oct 30, 2026 (9:40 PM PT on) — Kyle's to-do on his PC: the loop is back
+## Session 3x — Friday Oct 30, 2026 (9:40 PM PT on) — Kyle's to-do on his PC: loop back, FODS and Slack live
 A cloud chat with Kyle's Windows PC linked (computer use + the device file bridge; the repo attached later, so
 `.claude/settings.json` was not loaded). Kyle: "take over my computer and get it all done", secrets pasted by him.
 Terminals are click-only for computer use (no typing), so each command runs from a small script in the repo's
@@ -23,13 +23,15 @@ repo root (untracked, from 3g) stashes local changes before pulling; it was not 
    the 12 rosters (the latest import was 24.2 h old), 0 approved moves. **Sleep:** the Balanced plan already had sleep and
    hibernate at Never when plugged in and the lid on AC set to do nothing; the laptop is on AC at 100%, so nothing
    changed (on battery it sleeps after 1 hour: keep it plugged in through Sunday).
-2. **ATMFL's scheduled scans — not found yet, nothing disabled.** Windows Task Scheduler (read with a non-elevated
-   `Get-ScheduledTask` script; the Task Scheduler window itself runs elevated on this PC, so computer use cannot click
-   it) holds no ATMFL task: the non-Windows ones are OneDrive, Zoom, Lenovo, Google's helper and `ShowdownEdge Poll` /
-   `ShowdownEdge Poll Health` (another project; left alone). None among the account's cloud scheduled tasks either.
-   RUNBOOK-WEEK7 says each scan has a *prompt*, so they are most likely the Claude desktop app's local scheduled tasks
-   (`C:\Users\Stack\Claude\Scheduled` exists); the request to read that folder and `C:\Users\Stack\ATMFL` was refused
-   by the session's permission check. Open with Kyle.
+2. **ATMFL's scheduled scans — none found anywhere, nothing disabled.** Windows Task Scheduler (read with a
+   non-elevated `Get-ScheduledTask` script; the Task Scheduler window itself runs elevated on this PC, so computer use
+   cannot click it) holds no ATMFL task: the non-Windows ones are OneDrive, Zoom, Lenovo, Google's helper and
+   `ShowdownEdge Poll` / `ShowdownEdge Poll Health` (another project; left alone). None among the account's cloud
+   scheduled tasks. Kyle (multiple choice, ~10:20 PM PT) placed them in the Claude app → Scheduled, then looked there
+   himself (computer use cannot control the Claude app): "i dont see any" (10:27 PM PT). So most likely retired
+   already. The request to read `C:\Users\Stack\Claude\Scheduled` and `C:\Users\Stack\ATMFL` was refused by the
+   session's permission check. Left: Kyle's own look at the elevated Task Scheduler window's Library (it can show
+   tasks a non-elevated script cannot); a found task is Disabled, never deleted.
 3. **`FODS_COOKIE` — done.** Kyle copied the `Cookie` header of the `my-team` request in Chrome's DevTools (one pair,
    `session_token`, 46 characters; only its shape was checked) into Trigger.dev Production's new-variable form, set up
    for him (Production only, Secret, value hidden); saved ~10:11 PM PT. **Bug found:** the Cap page's "Read from FODS
@@ -43,20 +45,29 @@ repo root (untracked, from 3g) stashes local changes before pulling; it was not 
    needed), `fods-my-team` + `fods-rosters` + `hawks-contracts` snapshots (10:13 PM); **the Rosters page parser found no
    franchise blocks** (unverified parser: check the archived `fods-rosters` page; the league's going rate and the
    salary checks on ideas wait on it). `fods-login-required` resolved on the site (10:14:25 PM PT, from Kyle's Chrome,
-   which is signed in to the site). Fix not built (ask Kyle): the task to accept both shapes and the site to send an
-   object.
-4. **The league's Slack read app — started, not created.** api.slack.com in the built-in browser is signed in to the
-   Fantasy Autopilot workspace only, and Kyle's Chrome is not signed in to Slack on the web, so "Create from scratch"
-   (name "Hawks front office" typed) offers no The Dynasty Association: Kyle signs in to that workspace in the
-   built-in browser himself (Add new workspace), then the app (user scopes `search:read channels:read groups:read
-   im:read mpim:read users:read`, nothing else), Install (or Request to Install for Memphis) and `SLACK_USER_TOKEN`
-   (Kyle pastes; Production, Secret). At ~10:17 PM PT the link to Kyle's computer dropped ("device not connected to
-   the bridge"); the loop kept passing (10:15:27 PM PT).
-5. Optional Yahoo cloud browser (SETUP §9): not started; Kyle asked to be asked first.
+   which is signed in to the site). **Fix (Kyle, multiple choice: "fix it now")** on this branch:
+   `apps/worker` `readRequestIdOf` (lib/hawks-reads.ts) parses a JSON-string payload, takes the SDK's object, refuses
+   one without an id by name; `hawks-read` uses it; the site is unchanged (only its comment), so no Vercel deploy.
+   `pnpm check` green (989 tests, 5 skipped). **Live after Kyle merges the PR and runs Deploy jobs** (the session's
+   permission check refused the merge from the chat).
+4. **The league's Slack read app — done.** Kyle signed in to The Dynasty Association in the built-in browser
+   (Google). App **Hawks front office** (`A0CDVGBDF5J`, team `T022S1CA466`), Blank app, user scopes `search:read
+   channels:read groups:read im:read mpim:read users:read` only, no bot scopes, no events; Create and Install: the
+   workspace lets members install, no admin request (Memphis not needed); Allow (~10:37 PM PT; the cookie banner's
+   "Allow All" left alone). Kyle copied the user token from OAuth & Permissions (never shown to the chat) into
+   Trigger.dev Production's form (Secret, value hidden; `xoxp-`, 80 characters checked); saved ~10:39 PM PT.
+   `hawks-slack` run once from the Test page (`run_06gp0u36emsam5tlam00ms99a2`): backfill from Aug 1, 337 messages (4
+   pages), 159 posts in 30 days from 20 teams in 11 conversations, 5 players named as shopped, 3 DMs, **6 posters not
+   matched to a team** (the League tab lists them → `leagues/hawks/slack.json` `owners`, by Kyle's word);
+   `slack-login-required` resolved by that read (10:39:44 PM PT). **0 open exceptions.** (The link to Kyle's computer
+   dropped once, ~10:17-10:20 PM PT; the loop kept passing.)
+5. Optional Yahoo cloud browser (SETUP §9): **after Sunday** (Kyle, multiple choice: do not touch the running loop
+   before the Week 8 lineup).
 
-**Next chat on Kyle's computer:** step 2 (where ATMFL's scans live), step 4 from the Slack sign-in, the read-payload
-fix if Kyle wants it, step 5 if he says so; the archived `fods-rosters` page against `parseRostersPage`. Sunday Nov 1
-8:30 AM PST (clocks fall back at 2 AM): Approve the Week 8 lineup; the loop window must still be open.
+**Next:** Kyle merges this PR and runs **Deploy jobs** (the read-button fix). Sunday Nov 1 8:30 AM PST (clocks fall
+back at 2 AM): Approve the Week 8 lineup; the loop window must still be open and the laptop plugged in. Then: the
+Yahoo cloud browser (SETUP §9); the archived `fods-rosters` page against `parseRostersPage`; the 6 unmatched Slack
+posters; the notifications app deep dive (Left to build 4).
 
 ## Session 3w — Friday Oct 30, 2026 (evening PT) — the later-week rank switched on; the PC loop is off
 The 3j chat (`claude/happy-pascal-43dq2w`), woken by its own Friday 8 AM reminder; worked from about 8 PM PT.
