@@ -4,6 +4,26 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3x — Friday Oct 30, 2026 (9:40 PM PT on) — Kyle's to-do on his PC: the loop is back
+A cloud chat with Kyle's Windows PC linked (computer use + the device file bridge; the repo attached later, so
+`.claude/settings.json` was not loaded). Kyle: "take over my computer and get it all done", secrets pasted by him.
+Terminals are click-only for computer use (no typing), so each command runs from a small script in the repo's
+gitignored `.cache\pc-tools\` (double-clicked in File Explorer; each writes a `stepN.log` there):
+`1-update` (refuses to pull if an executor runs, the branch is not main or tracked files changed; `git pull --ff-only`,
+`pnpm install --frozen-lockfile`), `2-env` (hidden `Read-Host -AsSecureString` prompts, shape checks, `.env` rewritten
+with a gitignored `.env.backup-<stamp>`, then names and lengths only as Node reads them, and Slack `auth.test`),
+`3-start-loop` (the loop in its own window), `4-awake` (`powercfg`, before / after). The old `restart-loop.cmd` in the
+repo root (untracked, from 3g) stashes local changes before pulling; it was not used.
+1. **The PC loop runs the latest code with pushes — done.** No executor was running (the lease released, last pass
+   Thu Oct 29 10:28 PM PT). No local changes; `cf75255` → `6b51157` (101 commits, fast-forward); `pnpm install`
+   linked the new `@fa/notify` into the executor. `.env` now holds `DATABASE_URL`, `PGPASSWORD`, `NTFY_TOPIC`,
+   `SLACK_BOT_TOKEN`, `SLACK_CHANNEL` (the last three pasted by Kyle from Trigger.dev Production's copy buttons, values
+   never shown; Slack: ok, workspace "Fantasy Autopilot", bot `fantasy_autopilot`). The loop window "FA PC loop - leave
+   this window open" started 9:59:35 PM PT; **first pass 9:59:42 PM PT** (holder `pc:DESKTOP-L652VNE:23704`): re-imported
+   the 12 rosters (the latest import was 24.2 h old), 0 approved moves. **Sleep:** the Balanced plan already had sleep and
+   hibernate at Never when plugged in and the lid on AC set to do nothing; the laptop is on AC at 100%, so nothing
+   changed (on battery it sleeps after 1 hour: keep it plugged in through Sunday).
+
 ## Session 3w — Friday Oct 30, 2026 (evening PT) — the later-week rank switched on; the PC loop is off
 The 3j chat (`claude/happy-pascal-43dq2w`), woken by its own Friday 8 AM reminder; worked from about 8 PM PT.
 - **The later-week rank dry run on the real Week 8** (`pnpm later-rank:dry-run --week 8`; roster from the newest
