@@ -13,7 +13,10 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - **PR 1 (branch `claude/hawks-trade-weights`):** the seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 in every Hawks
   grade with today's ×0.9 beside (Kyle: "everywhere, both shown"). Live after merge + **Deploy jobs** (the plan's
   window and the nightly ideas) and Vercel's deploy (the Trades page and League tab).
-- **PR 1 opened:** #83. **PR 2 (branch `claude/hawks-brainstorm`, on top of PR 1):** the generator (`nba/brainstorm.ts`),
+- **Live (Kyle: "Merge and deploy now", Sat Oct 31):** PR #83 and PR #84 merged ~1:40 PM PT, **Deploy jobs** run
+  41239996180 green at 1:41 PM PT; Vercel deploys main. The first brainstorm comes with tonight's sweep (after the
+  10:40 PM PT salary read), the first digest Mon Nov 2 from the 9 AM PST run.
+- **PR 1:** #83. **PR 2 (#84, branch `claude/hawks-brainstorm`, on top of PR 1):** the generator (`nba/brainstorm.ts`),
   `brainstormSalaryCheck`, `@fa/db` `recordTradeReaction` (`settings.tradeReactions`), the worker's
   `lib/hawks-brainstorm.ts` (built in the nightly sweep after the ideas; `brainstormNote` on the league snapshot), the
   Monday digest in `hawks-daily`, the Brainstorm tab (`/l/hawks/brainstorm`) with 👍 per version and 👎 with a reason,
