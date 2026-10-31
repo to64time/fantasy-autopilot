@@ -3,8 +3,9 @@
  * Vercel): the latest plan (my roster, rest-of-season and dynasty values), the trade partner's values
  * (`hawks-team-values`), FODS's My Team (my salaries, picks and the ruleset the read was made with) and FODS's Rosters
  * page (theirs). Pure, so it is tested without a database. Grade only: Kyle posts every trade on WordPress and makes it
- * on Fantrax himself. The verdict is the dynasty one (Kyle, Oct 27 2026: five seasons at ×0.9, docs/NBA-DYNASTY.md)
- * when both sides carry dynasty values; this season's grade stays beside it; contracts and the league fee are facts.
+ * on Fantrax himself. The verdict is the dynasty one (Kyle, Oct 27 2026: five seasons, docs/NBA-DYNASTY.md; weighted
+ * 0.5 / 0.7 / 0.9 / 1.0 / 1.0 since Oct 31, docs/TRADE-BRAINSTORM.md, with today's ×0.9 grade beside) when both sides
+ * carry dynasty values; this season's grade stays beside it; contracts and the league fee are facts.
  */
 import type { FodsCapPage, FodsContract, FodsRostersPage } from "@fa/connector-fods";
 import { type DynastyAsset, type NbaDynastyGrade, type NbaTradeGrade, type RosPlayerValue, gradeNbaDynastyTrade, gradeNbaTrade } from "@fa/planner/nba-trade";
@@ -55,7 +56,8 @@ export const pickKey = (p: { year: number; round: 1 | 2; from: string }) => `${p
 export interface DynastyPayload {
   model: string;
   currentSeason: number;
-  window?: { seasons: number; decay: number };
+  /** The fit's seasons and ×decay (today's grade), with Kyle's trade weights when the plan carries them (Oct 31 2026). */
+  window?: { seasons: number; decay: number; weights?: number[] };
   values: Array<{ id: string; name: string; age?: number; later: number[]; basis: string; note: string; flags: string[] }>;
   picks: Array<{ year: number; round: 1 | 2; values: number[] }>;
   note?: string;
@@ -111,8 +113,10 @@ export interface FeeChange {
 export interface HawksTradeResult {
   /** This season only (the rest-of-season grade, `pnpm hawks:trade`). */
   grade: NbaTradeGrade;
-  /** The verdict: the five-season grade, when both sides carry dynasty values. */
+  /** The verdict: the five-season grade (Kyle's trade weights when the plan carries them), when both sides carry dynasty values. */
   dynasty?: NbaDynastyGrade;
+  /** The same trade by today's ×decay window, shown beside when the trade weights differ (Kyle, Oct 31 2026). */
+  dynastyToday?: NbaDynastyGrade;
   /** Why the dynasty grade is missing. */
   dynastyNote?: string;
   check?: TradeCheck;
@@ -135,14 +139,15 @@ export function dynastyAssets(team: TradeTeamInput, d: DynastyPayload): DynastyA
 
 const PICK_ID = "pick:";
 
-function dynastyGrade(input: HawksTradeInput): { grade?: NbaDynastyGrade; note?: string } {
+function dynastyGrade(input: HawksTradeInput): { grade?: NbaDynastyGrade; today?: NbaDynastyGrade; note?: string } {
   const { me, them } = input;
   if (!me.dynasty?.values.length) return { note: me.dynasty?.note ? `No dynasty values on the Hawks plan: ${me.dynasty.note}.` : "No dynasty values yet: they come with the next Hawks plan run." };
   if (!them.dynasty?.values.length) return { note: them.dynasty?.note ? `No dynasty values for ${them.name}: ${them.dynasty.note}.` : `${them.name} was read before dynasty values existed: read them again for the five-season grade.` };
   const d = me.dynasty;
   const window = d.window ?? { seasons: 5, decay: 0.9 };
   const seasons = Array.from({ length: window.seasons }, (_, i) => d.currentSeason + i);
-  const weights = seasons.map((_, i) => window.decay ** i);
+  const todayWeights = seasons.map((_, i) => window.decay ** i);
+  const weights = window.weights?.length === seasons.length ? window.weights : todayWeights;
   const picks: DynastyAsset[] = (me.cap?.picks ?? [])
     .filter((p) => input.givePicks.includes(pickKey(p)))
     .map((p) => {
@@ -156,8 +161,11 @@ function dynastyGrade(input: HawksTradeInput): { grade?: NbaDynastyGrade; note?:
       return { id: PICK_ID + pickKey(p), name: `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`, kind: "pick" as const, values: row?.values ?? seasons.map(() => 0) };
     });
   const gamesLeft = Math.max(0, ...me.ros.map((r) => r.gamesRemaining));
-  const grade = gradeNbaDynastyTrade({ roster: [...dynastyAssets(me, d), ...picks], gives: [...input.give, ...picks.map((p) => p.id)] }, { roster: [...dynastyAssets(them, them.dynasty), ...theirPicks], gives: [...input.get, ...theirPicks.map((p) => p.id)] }, { seasons, weights, gamesLeft });
-  return { grade };
+  const mine = { roster: [...dynastyAssets(me, d), ...picks], gives: [...input.give, ...picks.map((p) => p.id)] };
+  const theirs = { roster: [...dynastyAssets(them, them.dynasty), ...theirPicks], gives: [...input.get, ...theirPicks.map((p) => p.id)] };
+  const grade = gradeNbaDynastyTrade(mine, theirs, { seasons, weights, gamesLeft });
+  if (weights === todayWeights) return { grade };
+  return { grade, today: gradeNbaDynastyTrade(mine, theirs, { seasons, weights: todayWeights, gamesLeft }) };
 }
 
 /** Their picks in the trade, as the cap check wants them. */
@@ -211,7 +219,7 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
   const { me, them } = input;
   const grade = gradeNbaTrade({ roster: withMinors(me, input.give), gives: input.give }, { roster: withMinors(them, input.get), gives: input.get });
   const dyn = dynastyGrade(input);
-  const base = { grade, ...(dyn.grade ? { dynasty: dyn.grade } : {}), ...(dyn.note ? { dynastyNote: dyn.note } : {}) };
+  const base = { grade, ...(dyn.grade ? { dynasty: dyn.grade } : {}), ...(dyn.today ? { dynastyToday: dyn.today } : {}), ...(dyn.note ? { dynastyNote: dyn.note } : {}) };
   const salaryNotes: string[] = [];
   if (!input.ruleset?.cap || !me.cap) {
     salaryNotes.push("Salaries are not checked yet: they come from FODS's nightly read, which needs FODS_COOKIE on Trigger.dev (docs/SETUP.md §10).");

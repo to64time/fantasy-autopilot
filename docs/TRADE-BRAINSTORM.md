@@ -1,0 +1,49 @@
+# Hawks trade ideas: how to think (Kyle, Oct 31 2026)
+
+Kyle's answers to four rounds of multiple-choice questions ("when i say brainstorm i meant you ask me ideas about how i
+want you to think about trades and making them"), approved with "Build it". NBA only (the Hawks), by his word. The
+rules are data in `leagues/hawks/front-office.json` → `trades`; changed only by Kyle's word, with the date.
+
+## Strategy
+1. **Timeline: stay the course.** Compete in 2029-30 (the charter's "three years from now"); sell vets for young
+   players and picks, take no long salary unless the player fits 2029-30 or we are paid to take it.
+2. **Sell first:** the expiring vets (Kuzma, Poole, Bogdanovic, Grant Williams, Cole Anthony: $101.5M off the books
+   after 2026-27) by the Jan 15 deadline, and **Cam Thomas's contract** ($24.2M, through 2028-29), even at a cost.
+3. **Untouchable:** Darryn Peterson.
+4. **Picks back** (Kyle: "when doing trades i usually want to get more picks for now"): rebuilders' firsts, near
+   firsts (2027-28) and far firsts (2029 on) all count; seconds are filler. A pick keeps the round's average slot as
+   its value (the Oct 27 rule); a rebuilder's pick is preferred as a tie-break and a note, never a change to the number.
+5. **Picks out:** freely when buying, as long as the Stepien rule holds on both sides.
+
+## Judging a deal
+6. **Seasons:** 0.5 / 0.7 / 0.9 / 1.0 / 1.0 for 2026-27 to 2030-31 (it was 1.0 / 0.9 / 0.81 / 0.73 / 0.66), **in every
+   Hawks grade** (the Trades page, the League tab's nightly ideas, `pnpm hawks:trade`, the brainstorm), with today's
+   ×0.9 grade shown beside it. A preference, not a forecast: the values themselves are unchanged.
+7. **Salary in:** when a team pays us to take a bad contract (picks or young players attached; the teams over apron 2
+   most of all), or for a player who fits 2029-30. The tax line is not a hard limit; the league fee is shown as a fact.
+8. **Withholding** (Kyle: "i dont mind keeping half the players salary to make the other team more willing to do it.
+   i like to get creative like that"): up to 50% of a player's year-1 salary (CBA Pg. 5), whenever it improves the
+   return or the odds of a yes. Every such idea says "ask the commissioner how it counts" (provision `withheld-salary`).
+9. **Fairness: lean our way, no cap.** The Red Team names the 48-hour reversal of lopsided trades (CBA Pg. 6) when our
+   edge is big; Kyle judges it.
+10. **Shapes:** 1-for-1 up to 3-for-3, consolidating (2- or 3-for-1) or spreading out (1-for-2 or 3), picks either way.
+11. **Partners:** every team, ranked by value; trade-block posters (Slack `#tradeblock` and shopping elsewhere), teams
+    over apron 2 and contenders who need what our vets give are tagged, and the tag breaks ties.
+
+## How Kyle sees them
+12. **Each idea in three versions:** ask / expected / walk-away (the charter's Trade Desk), each graded (the compete
+    weights, today's beside), with the CBA salary check, the contracts and league fee, and the Red Team's case against
+    with the GM's rebuttal.
+13. **Delivery:** a Brainstorm page on the Hawks site, rebuilt every night after the league map; a **weekly digest push
+    on Monday about 9 AM PT** with the top 3 ideas per tag (trade block, apron 2, contenders for our vets).
+14. **Reactions: thumbs + a reason.** A thumbs-up drafts the WordPress post and the Slack message to the other owner
+    (Kyle sends and posts them himself); a thumbs-down asks one reason, and later ideas follow it: *gives too much*
+    raises the price for that player, *wrong player* stops offering him for that target, *wrong team* ranks that team
+    lower, *not now* hides the idea for 14 days.
+15. **Nothing is sent for Kyle.** He posts on WordPress and makes the trade on Fantrax himself (CLAUDE.md).
+
+## Build
+- PR 1: the compete weights everywhere, today's grade beside (`trades.weights` → the plan's `dynasty.window.weights`,
+  the League tab's `mePerGameToday`).
+- PR 2: the generator (`@fa/planner` `nba/brainstorm.ts`), the nightly `hawks-brainstorm` snapshot, the Brainstorm
+  page with the reactions, the Monday digest.

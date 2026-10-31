@@ -4,6 +4,19 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3y, Saturday Oct 31 (morning PT) — how Hawks trade ideas think; the compete-year weights
+- **Trade block** (Slack `#tradeblock`, read in the chat through Kyle's connector and in the `slack-messages`
+  snapshots): Portland ("willing to listen on everyone"; Ja, Keegan Murray, Myles Turner, "potentially Wemby"),
+  Detroit (Garland), Denver (Mikal Bridges, Aug 3), Washington (wants a guard, Aug 2).
+- **Kyle's trade interview** (four rounds of multiple choice; "when i say brainstorm i meant you ask me ideas about
+  how i want you to think about trades"), NBA only: `docs/TRADE-BRAINSTORM.md`, `front-office.json` `trades`. "Build it".
+- **PR 1 (branch `claude/hawks-trade-weights`):** the seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 in every Hawks
+  grade with today's ×0.9 beside (Kyle: "everywhere, both shown"). Live after merge + **Deploy jobs** (the plan's
+  window and the nightly ideas) and Vercel's deploy (the Trades page and League tab).
+- **Next, PR 2:** the brainstorm generator (`nba/brainstorm.ts`: sell / buy / absorb, ask / expected / walk-away,
+  picks either way, withholding flagged, Red Team + GM), the nightly `hawks-brainstorm` snapshot, the Brainstorm page
+  with thumbs + a reason, the Monday 9 AM PT digest (top 3 per tag) from the Hawks' Monday 9 AM run.
+
 ## Session 3y, after midnight — the FODS deep dive; every team's cap table once a month
 - **Deep dive (Kyle: "look at every team and player ... how much they are getting paid and for how long")**, from the
   archived League Index (Oct 30, 10:55 PM PT) in Supabase SQL joined to the nightly league map's values: 4 teams over

@@ -47,5 +47,58 @@
     ],
     "ideas": "players-only"
   },
-  "picksSource": "Kyle, Oct 28 2026 (multiple choice): (1) every team's picks from Fantrax's roster answer in the nightly sweep (it matched FODS's My Team page exactly for the Hawks' 33 picks, Oct 20-21); FODS stays the source for the Stepien lock status of his own picks and a disagreement is flagged on the Cap tab; (2) a pick whose slot is not known keeps the round's average slot (his Oct 27 rule, the pre-registered study), with the original team's timeline as a note beside it, never a change to the number; (3) shown on the map (counts, window value rank, Stepien gaps, a pick as best asset) and on the Trades page (their picks selectable, Stepien checked on both sides); the nightly ideas stay player-for-player (his Oct 27 'no pick sweetener')."
+  "picksSource": "Kyle, Oct 28 2026 (multiple choice): (1) every team's picks from Fantrax's roster answer in the nightly sweep (it matched FODS's My Team page exactly for the Hawks' 33 picks, Oct 20-21); FODS stays the source for the Stepien lock status of his own picks and a disagreement is flagged on the Cap tab; (2) a pick whose slot is not known keeps the round's average slot (his Oct 27 rule, the pre-registered study), with the original team's timeline as a note beside it, never a change to the number; (3) shown on the map (counts, window value rank, Stepien gaps, a pick as best asset) and on the Trades page (their picks selectable, Stepien checked on both sides); the nightly ideas stay player-for-player (his Oct 27 'no pick sweetener').",
+  "trades": {
+    "weights": [
+      0.5,
+      0.7,
+      0.9,
+      1.0,
+      1.0
+    ],
+    "weightsApply": "everywhere-both-shown",
+    "timeline": "stay-the-course",
+    "sell": {
+      "expiring": true,
+      "names": [
+        "Cameron Thomas"
+      ]
+    },
+    "untouchable": [
+      "Darryn Peterson"
+    ],
+    "picksOut": "freely-stepien",
+    "picksBack": [
+      "rebuilders-firsts",
+      "near-firsts",
+      "far-firsts"
+    ],
+    "salaryIn": [
+      "paid-to-take-bad-deals",
+      "any-for-2029-30-fit"
+    ],
+    "withhold": {
+      "maxShare": 0.5,
+      "flag": "ask-commissioner"
+    },
+    "fairness": "lean-our-way-no-cap",
+    "maxPerSide": 3,
+    "partners": [
+      "trade-block",
+      "apron-2",
+      "contenders-for-our-vets",
+      "every-team"
+    ],
+    "layout": "ask-expected-walkaway",
+    "delivery": {
+      "page": "nightly",
+      "digest": {
+        "day": "monday",
+        "hourPt": 9,
+        "perGroup": 3
+      }
+    },
+    "reactions": "thumbs-reason"
+  },
+  "tradesSource": "Kyle, Oct 31 2026 (four rounds of multiple choice, docs/TRADE-BRAINSTORM.md): stay the course for 2029-30; sell the expiring vets and Cam Thomas's contract first; Darryn Peterson untouchable; picks spent freely within the Stepien rule, and picks are the return he wants (\"when doing trades i usually want to get more picks for now\": rebuilders', near and far firsts; seconds are filler); seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, in every Hawks grade with today's x0.9 grade shown beside; salary in when paid to take a bad deal or for a 2029-30 fit; up to half a player's year-1 salary withheld when it helps (\"i like to get creative like that\"), flagged to ask the commissioner how it counts (provision withheld-salary); lean our way with no cap on our edge (the 48-hour reversal risk is his call); every shape up to 3-for-3; every team, with trade-block posters, apron-2 teams and contenders for our vets tagged; each idea as ask / expected / walk-away; a Brainstorm page rebuilt nightly and a Monday 9 AM PT digest, the top 3 per group; thumbs up drafts the post, thumbs down asks one reason that later ideas follow."
 }

@@ -64,6 +64,40 @@ describe("trade ideas", () => {
     );
   });
 
+  it("with Kyle's trade weights (Oct 31 2026) my side equals the full grade by those weights, and today's equals ×0.9", () => {
+    const values = fc.array(fc.integer({ min: 0, max: 2000 }), { minLength: 5, maxLength: 5 });
+    const weights = [0.5, 0.7, 0.9, 1, 1];
+    const today = [1, 0.9, 0.81, 0.729, 0.6561];
+    fc.assert(
+      fc.property(fc.array(values, { minLength: 3, maxLength: 5 }), fc.array(values, { minLength: 3, maxLength: 5 }), fc.integer({ min: 1, max: 82 }), (mine, theirs, gamesLeft) => {
+        const me = mine.map((v, i) => asset(`m${i}`, v));
+        const them = theirs.map((v, i) => asset(`o${i}`, v));
+        const ideas = leagueIdeas({ assets: me }, [{ teamId: "x", name: "X", timeline: "middle", assets: them }], { seasons: 5, decay: 0.9, weights, gamesLeft, minGain: Number.NEGATIVE_INFINITY, perTeam: 1000, lineup });
+        for (const idea of ideas.slice(0, 15)) {
+          const seasons = [1, 2, 3, 4, 5];
+          const g = gradeNbaDynastyTrade({ roster: me, gives: idea.give }, { roster: them, gives: idea.get }, { seasons, weights, gamesLeft, lineup });
+          const t = gradeNbaDynastyTrade({ roster: me, gives: idea.give }, { roster: them, gives: idea.get }, { seasons, weights: today, gamesLeft, lineup });
+          expect(idea.mePerGame).toBeCloseTo(g.my.perGame, 1);
+          expect(idea.mePerGameToday).toBeCloseTo(t.my.perGame, 1);
+        }
+      }),
+      { numRuns: 100 },
+    );
+    // Without the weights nothing changes: no "today" field, my side by ×decay as before.
+    const plain = leagueIdeas({ assets: [asset("a", [900, 900, 900, 900, 900])] }, [{ teamId: "x", name: "X", timeline: "rebuilder", assets: [asset("b", [100, 600, 1200, 1500, 1600])] }], { seasons: 5, decay: 0.9, gamesLeft: 70, minGain: Number.NEGATIVE_INFINITY, lineup });
+    expect(plain.every((i) => i.mePerGameToday === undefined)).toBe(true);
+  });
+
+  it("the compete weights turn a youth-for-vet swap the old window called a loss into a gain", () => {
+    const me = [asset("vet", [1500, 1100, 700, 300, 100]), asset("depth", [300, 300, 300, 300, 300])];
+    const them = [asset("kid", [400, 900, 1400, 1700, 1800]), asset("star", [1700, 1600, 1500, 1400, 1300])];
+    const base = { seasons: 5, decay: 0.9, gamesLeft: 75, minGain: Number.NEGATIVE_INFINITY, lineup };
+    const old = leagueIdeas({ assets: me }, [{ teamId: "c", name: "C", timeline: "contender", assets: them }], base).find((i) => i.give.join() === "vet" && i.get.join() === "kid")!;
+    const now = leagueIdeas({ assets: me }, [{ teamId: "c", name: "C", timeline: "contender", assets: them }], { ...base, weights: [0.5, 0.7, 0.9, 1, 1] }).find((i) => i.give.join() === "vet" && i.get.join() === "kid")!;
+    expect(now.mePerGame).toBeGreaterThan(old.mePerGame);
+    expect(now.mePerGameToday).toBeCloseTo(old.mePerGame, 2);
+  });
+
   it("a contender takes an aging star for youth that a rebuilder would refuse; my gain clears the bar", () => {
     const me = [asset("vet", [1800, 1100, 700, 400, 200]), asset("depth", [400, 400, 400, 400, 400])];
     const them = [asset("kid", [900, 1300, 1600, 1800, 1900]), asset("star", [1700, 1600, 1500, 1400, 1300])];

@@ -19,7 +19,7 @@ import { type DynastyAsset, type HawksCalendar, type IdeaTalk, type LeagueIdea, 
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
-import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues } from "./hawks";
+import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues, tradeWindow } from "./hawks";
 import { frontOfficeConfig, refreshContractBoard } from "./hawks-contracts";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
 import { LEAGUE_TALK_KIND } from "./hawks-slack";
@@ -204,12 +204,15 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   }
   const nameOf = (v: HawksTeamValues | undefined, id: string) => ({ id, name: v?.players.find((p) => p.id === id)?.name ?? id });
   const others = map.filter((t) => t.teamId !== myTeamId);
+  // Kyle's trade weights (Oct 31 2026; docs/TRADE-BRAINSTORM.md): my side of every idea, today's × decay beside.
+  const tradeWeights = tradeWindow(dynastyFit.window).weights;
   const ranked = leagueIdeas(
     { assets: teamAssets(mineV, seasons) },
     others.map((t) => ({ teamId: t.teamId, name: t.name, timeline: t.timeline, assets: teamAssets(values.find((v) => v.teamId === t.teamId)!, seasons) })),
     {
       seasons,
       decay: dynastyFit.window.decay,
+      ...(tradeWeights ? { weights: tradeWeights } : {}),
       gamesLeft: Math.max(0, ...mineV.ros.map((r) => r.gamesRemaining)),
       ...(sell?.length ? { sell } : {}),
       salary: (teamId, give, get) => {

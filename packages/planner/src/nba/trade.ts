@@ -150,10 +150,10 @@ export function gradeNbaDynastyTrade(me: NbaDynastySide, them: NbaDynastySide, o
   const r1 = (x: number) => (x >= 0 ? "+" : "") + (Math.round(x * 10) / 10).toFixed(1);
   const reasons: string[] = [];
   let verdict: NbaDynastyGrade["verdict"];
-  const span = `over ${label(opts.seasons[0]!)} to ${label(opts.seasons[opts.seasons.length - 1]!)}`;
+  const span = `over ${label(opts.seasons[0]!)} to ${label(opts.seasons[opts.seasons.length - 1]!)} (seasons weighted ${opts.weights.map((w) => w.toFixed(2)).join(" / ")})`;
   if (my.perGame >= threshold) {
     verdict = "accept";
-    reasons.push(`my lineup gains ${r1(my.perGame)} points a game ${span} (later seasons × ${opts.weights.slice(1).map((w) => w.toFixed(2)).join(" / ")})`);
+    reasons.push(`my lineup gains ${r1(my.perGame)} points a game ${span}`);
   } else if (my.perGame <= -threshold) {
     verdict = "reject";
     reasons.push(`my lineup loses ${r1(-my.perGame)} points a game ${span}`);

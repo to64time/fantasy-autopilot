@@ -47,7 +47,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   Intelligence, Red Team, Operations) and the GM's decision format; Operations surfaces deadlines within 14 days at the
   start of a session and drafts WordPress / Slack posts, which Kyle posts himself. **Compete season 2029-30** (Kyle,
   Oct 28 2026; `leagues/hawks/front-office.json`, with the league's going rate, expiring vets sold by Jan 15, and
-  contract reminders by push + to-do 14 and 3 days out): the contracts board (`docs/CONTRACTS-BOARD.md`).
+  contract reminders by push + to-do 14 and 3 days out): the contracts board (`docs/CONTRACTS-BOARD.md`). **How trade
+  ideas think (Kyle, Oct 31 2026; `docs/TRADE-BRAINSTORM.md`, `front-office.json` `trades`):** stay the course, sell
+  the expiring vets and Cam Thomas first, Peterson untouchable, picks back preferred and spent freely (Stepien), the
+  seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0, up to 50% of year-1 salary withheld (flagged to ask the commissioner),
+  lean our way with no cap, up to 3-for-3, ask / expected / walk-away, a nightly Brainstorm page and a Monday digest.
 - Out of scope: the Shivnen Invitational (Sleeper).
 
 ## Where sessions run
@@ -217,7 +221,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   adds `aging.start`);
   `packages/planner/src/nba/dynasty.ts` (`nbaDynastyValues`: later seasons by curve / draft slot / undrafted / none,
   flags for a lost season or an unknown age; `dynastyPlayerInputs`; `pickWindowValues` / `dynastyPickTable`) and
-  `nba/trade.ts` `gradeNbaDynastyTrade` (Kyle's window: five seasons × 0.9, each lineup-weighted, ±0.5 points a game).
+  `nba/trade.ts` `gradeNbaDynastyTrade` (Kyle's window: five seasons, each lineup-weighted, ±0.5 points a game; **the
+  seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 since Oct 31 2026** in every Hawks grade, `front-office.json` `trades`
+  → `nba/trade-rules.ts` `parseTradeRules`, carried on the plan's `dynasty.window.weights` by the worker's
+  `tradeWindow`, with today's ×0.9 grade beside: the Trades page's `dynastyToday`, the League tab's `mePerGameToday`,
+  `pnpm hawks:trade`; Kyle's trade rules in full: `docs/TRADE-BRAINSTORM.md`).
   GTD at half and OUT at 0 are Kyle's choices, untestable until a
   season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
   (or a FODS page) and the live sources; nothing is posted.

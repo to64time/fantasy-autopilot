@@ -214,8 +214,13 @@ export interface LeagueIdea {
   giveNames: string[];
   getNames: string[];
   shape: IdeaShape;
-  /** My change per team game across my window (× 0.9), and theirs across their timeline's window. */
+  /**
+   * My change per team game across my window (Kyle's trade weights when given, Oct 31 2026; else × decay), and theirs
+   * across their timeline's window.
+   */
   mePerGame: number;
+  /** Mine by today's × decay window, shown beside when the trade weights differ. */
+  mePerGameToday?: number;
   themPerGame: number;
   /** Lineup-weighted change per season, mine and theirs. */
   meBySeason: number[];
@@ -279,8 +284,10 @@ function subsets(n: number, keep: (i: number) => boolean, maxSize: number): numb
 export interface IdeaOptions {
   /** Seasons in the window (Kyle's: 5). */
   seasons: number;
-  /** Kyle's decay (0.9). */
+  /** Kyle's decay (0.9): today's window. */
   decay: number;
+  /** Kyle's trade weights per season (Oct 31 2026: 0.5 / 0.7 / 0.9 / 1.0 / 1.0): my side is judged by them when given. */
+  weights?: readonly number[];
   /** Games left this season (the window's first G); later seasons count 82. */
   gamesLeft: number;
   /** My gain per game to list an idea (default: the dynasty grade's accept, 0.5). */
@@ -304,8 +311,10 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
   const sell = new Set(opts.sell ?? []);
   const maxPerSide = opts.maxPerSide ?? 2;
   const games = Array.from({ length: S }, (_, s) => (s === 0 ? opts.gamesLeft : 82));
-  const myW = weightsFor(opts.decay, S);
+  const todayW = weightsFor(opts.decay, S);
+  const myW = opts.weights ? [...opts.weights] : todayW;
   const myDen = myW.reduce((t, w, s) => t + w * games[s]!, 0);
+  const todayDen = todayW.reduce((t, w, s) => t + w * games[s]!, 0);
   const mine = cacheSide(me.assets, S, lineup);
   const myGive = subsets(me.assets.length, (i) => mine.values[i]!.some((v) => v > 0), maxPerSide);
   const out: LeagueIdea[] = [];
@@ -314,7 +323,7 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
     const theirW = weightsFor(TIMELINE_DECAY[team.timeline], S);
     const theirDen = theirW.reduce((t, w, s) => t + w * games[s]!, 0);
     const theirGive = subsets(team.assets.length, (i) => theirs.values[i]!.some((v) => v > 0), maxPerSide);
-    const found: Array<{ give: number[]; get: number[]; me: number; them: number; meBy: number[]; themBy: number[] }> = [];
+    const found: Array<{ give: number[]; get: number[]; me: number; today: number; them: number; meBy: number[]; themBy: number[] }> = [];
     for (const g of myGive) {
       for (const r of theirGive) {
         const meBy: number[] = [];
@@ -331,7 +340,7 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
         }
         me /= myDen;
         them /= theirDen;
-        if (me >= minGain && them >= 0) found.push({ give: g, get: r, me, them, meBy, themBy });
+        if (me >= minGain && them >= 0) found.push({ give: g, get: r, me, today: meBy.reduce((t, d, s) => t + todayW[s]! * d, 0) / todayDen, them, meBy, themBy });
       }
     }
     found.sort((a, b) => b.me - a.me || a.give.length + a.get.length - (b.give.length + b.get.length));
@@ -354,6 +363,7 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
         getNames: f.get.map((i) => team.assets[i]!.name),
         shape: `${f.give.length}-for-${f.get.length}` as IdeaShape,
         mePerGame: Math.round(f.me * 100) / 100 || 0,
+        ...(opts.weights ? { mePerGameToday: Math.round(f.today * 100) / 100 || 0 } : {}),
         themPerGame: Math.round(f.them * 100) / 100 || 0,
         meBySeason: f.meBy.map((x) => Math.round(x) || 0),
         themBySeason: f.themBy.map((x) => Math.round(x) || 0),

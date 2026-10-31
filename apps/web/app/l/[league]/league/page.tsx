@@ -120,7 +120,7 @@ export default async function League({ params, searchParams }: { params: Promise
                   <td>{i.shape}</td>
                   <td>{i.giveNames.join(" + ")}{i.sells?.length ? <div><span className="tag bad" title="The contracts board marks him to sell">sells {i.sells.map((id) => names.get(id) ?? id).join(" + ")}</span></div> : null}</td>
                   <td>{i.getNames.join(" + ")}{i.talk?.shopping.length ? <div><span className="tag good" title="Their Slack post names him as available">they are shopping {i.talk.shopping.join(" + ")}</span></div> : i.talk?.needs.length ? <div><span className="tag" title="Their Slack post asks for this position">they want {i.talk.needs.join(", ")}</span></div> : null}</td>
-                  <td className="r">{signed(i.mePerGame, 2)}</td>
+                  <td className="r">{signed(i.mePerGame, 2)}{i.mePerGameToday !== undefined ? <div className="muted" title="By today's weights: each season × 0.9 of the one before">today {signed(i.mePerGameToday, 2)}</div> : null}</td>
                   <td className="r">{signed(i.themPerGame, 2)}</td>
                   <td className={SALARY_TONE[i.salary.verdict]}>{i.salary.verdict === "unchecked" ? "unchecked" : i.salary.verdict}{i.salary.note ? <div className="muted" style={{ fontSize: 13 }}>{i.salary.note}</div> : null}</td>
                   <td><IdeaButtons idea={i} date={s.date} league={l.id} filters={f} /></td>
@@ -130,7 +130,7 @@ export default async function League({ params, searchParams }: { params: Promise
           </div>
         )}
         <ul className="notes">
-          <li>Each idea gains you at least 0.5 lineup points a game across your five seasons (× 0.9 each), and costs the other team nothing across theirs: contenders judged on a win-now window (× 0.5), the middle × 0.8, rebuilders × 0.9. Up to 2-for-2, the best three per team with different players to get. &quot;Grade&quot; opens it on the Trades page with every season and the contracts.</li>
+          <li>Each idea gains you at least 0.5 lineup points a game across your five seasons (weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, your Oct 31 choice; &quot;today&quot; under it is the old × 0.9 each), and costs the other team nothing across theirs: contenders judged on a win-now window (× 0.5), the middle × 0.8, rebuilders × 0.9. Up to 2-for-2, the best three per team with different players to get. &quot;Grade&quot; opens it on the Trades page with every season and the contracts.</li>
           <li>{s.sell?.length ? `Ideas selling a player the contracts board marks to sell (${s.sell.map((id) => names.get(id) ?? id).join(", ")}) come first; each team keeps its best one beyond the three (the Cap tab has the board).` : s.contractsNote ? `No sell list tonight: ${s.contractsNote}.` : "The contracts board's sell list leads these ideas once FODS's salaries are read."}</li>
           <li>👍 drafts the WordPress post with the reasoning and puts &quot;post it&quot; on your to-do (Done / Skip); you post it and make the trade on Fantrax yourself. 👎 hides it for good.{s.ideas.length > hidden ? ` ${s.ideas.length - hidden} of tonight's ideas are hidden: liked or declined.` : ""}</li>
           <li>Slack: {s.talkNote ?? "not read for this map"}. An idea with a team that is shopping a player you would get comes first.</li>
