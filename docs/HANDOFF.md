@@ -67,8 +67,9 @@ repo root (untracked, from 3g) stashes local changes before pulling; it was not 
    which is signed in to the site). **Fix (Kyle, multiple choice: "fix it now")** on this branch:
    `apps/worker` `readRequestIdOf` (lib/hawks-reads.ts) parses a JSON-string payload, takes the SDK's object, refuses
    one without an id by name; `hawks-read` uses it; the site is unchanged (only its comment), so no Vercel deploy.
-   `pnpm check` green (989 tests, 5 skipped). **Live after Kyle merges the PR and runs Deploy jobs** (the session's
-   permission check refused the merge from the chat).
+   `pnpm check` green (989 tests, 5 skipped). **Live** (Kyle: "ok merge and deloy jobs"): PR #77 merged (`af589cd`,
+   CI green), Deploy jobs run 36 (10:54 PM PT, worker version `20261031.2`). **Verified:** the Cap page's button at
+   10:55:08 PM PT → `hawks-read` started 10:55:10, done 10:55:15 PM PT (My Team read; the Rosters page note as above).
 4. **The league's Slack read app — done.** Kyle signed in to The Dynasty Association in the built-in browser
    (Google). App **Hawks front office** (`A0CDVGBDF5J`, team `T022S1CA466`), Blank app, user scopes `search:read
    channels:read groups:read im:read mpim:read users:read` only, no bot scopes, no events; Create and Install: the
@@ -83,8 +84,8 @@ repo root (untracked, from 3g) stashes local changes before pulling; it was not 
 5. Optional Yahoo cloud browser (SETUP §9): **after Sunday** (Kyle, multiple choice: do not touch the running loop
    before the Week 8 lineup).
 
-**Next:** Kyle merges this PR and runs **Deploy jobs** (the read-button fix). Sunday Nov 1 8:30 AM PST (clocks fall
-back at 2 AM): Approve the Week 8 lineup; the loop window must still be open and the laptop plugged in. Then: the
+**Next:** Sunday Nov 1 8:30 AM PST (clocks fall back at 2 AM): Approve the Week 8 lineup; the loop window must still
+be open and the laptop plugged in. Then: the
 Yahoo cloud browser (SETUP §9); the archived `fods-rosters` page against `parseRostersPage`; the 6 unmatched Slack
 posters; the notifications app deep dive (Left to build 4).
 
