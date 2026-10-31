@@ -12,6 +12,12 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   $5.8M room, CHA $16.1M room, $393k above the floor). Hawks: $101.5M expiring after 2026-27 (Kuzma, Poole,
   Bogdanovic, Grant Williams, Cole Anthony); $104.7M committed to the active unit for 2027-28 (≈$60M under this
   season's cap if all five are renounced). 525 of 548 FODS rows matched a Fantrax name; 416 have a per-game figure.
+- **Sat Oct 31, 8:20 AM PT: the PC loop is off again.** Its last pass was 12:24 AM PT (holder
+  `pc:DESKTOP-L652VNE:23704`), no roster re-read since 10:00 PM (it re-reads every 6 h), no exception. The PC likely
+  slept, restarted or the window closed. **Back on at 9:05 AM PT** (Kyle, from his PC): holder
+  `pc:DESKTOP-L652VNE:36572`, rosters re-read 9:06 AM, a pass at 9:52 AM, no open exception.
+- **PR #81 merged** (Kyle: "merge"; CI green) and **Deploy jobs** run 41213173461 green at 8:06 AM PT Sat Oct 31 (on
+  Kyle's OK after the permission check refused it): the first cap-table read comes with Saturday night's salary read.
 - **Contract lengths for the other 29 teams** are not on the League Index. Kyle (Oct 31, ~12:10 AM PT): monthly, "just
   for your info and more". Built on `claude/fods-cap-tables`: `readCapTables` in the nightly salary read when due
   (CLAUDE.md → `hawks-cap`). **Next after the first read:** check the Hawks' cap table against My Team, fix
