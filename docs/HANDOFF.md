@@ -12,11 +12,12 @@ The 3j chat (`claude/happy-pascal-43dq2w`), woken by its own Friday 8 AM reminde
   the same two stashes; playoff odds 49.6% → 60.3%, title 7.3% → 11.6%; Rashee Rice 20.5 → 33.9 rest-of-season
   points, Caleb Williams 87.6 → 100.6, Kyler Murray 94.9 → 88.5, the rest within 2.5 (MODEL.md → "The later-week
   rank" → "Switched on"). One unrelated name in team 10 did not resolve (Antonio Williams, two players).
-- **Not switched on yet (Kyle, ~8:45 PM PT: "i didnt want you to build"):** the change was started and undone, nothing
-  pushed. To finish it on his OK: `fixtures/models/nfl-v1.json` gets `"laterRank": { "rule": "ros-order" }` right
-  after `"version"` (one-space indent); two tests assume the field is absent and need updating first
-  (`apps/worker/test/context.test.ts` "assembles the week's input…", `packages/planner/test/later-rank.test.ts` "is
-  off without the fit's field"); CLAUDE.md / MODEL.md notes; PR, merge, **Deploy jobs** before Sunday's runs.
+- **Switched on (Kyle, ~9 PM PT: "switch on the later-week rank and merge it"):** `fixtures/models/nfl-v1.json`
+  `"laterRank": { "rule": "ros-order" }` (version unchanged); the two tests that assumed it absent updated (the worker's
+  plan test reads the real Oct 30 page from the new `fixtures/ingest/fp-ros-2026-10-30.csv` instead of the network;
+  the planner's "off" test uses the fit without the field); CLAUDE.md and MODEL.md notes. Live after the merge and
+  **Deploy jobs** (the worker reads the fixture): the Friday-Monday runs use it, Tuesday-Thursday ones keep this week's
+  rank (the lag rule). (Earlier, ~8:45 PM PT, Kyle had said "i didnt want you to build" and the first try was undone.)
 - **The PC loop is off:** the HypeSeason lease's `last_pass_at` is **Thu Oct 29 10:28 PM PT** (pid 33064) and the newest
   roster import 9:46 PM; a running loop passes every 5 minutes. Nothing saves a Yahoo move until it runs again: the
   Sunday 8:30 AM lineup needs it.
@@ -107,7 +108,7 @@ One chat on his computer with these items; the secrets he pastes himself:
    Yahoo" (or why not). Before Sunday 8:30 AM PT if possible.
 
 ### Dates
-- ~~**Fri Oct 30, 8 AM PT:** the later-week rank dry run~~: run Fri evening (Session 3w); the switch-on waits for Kyle's OK.
+- ~~**Fri Oct 30, 8 AM PT:** the later-week rank dry run~~: run Fri evening and switched on (Session 3w).
 - **Sun Nov 15:** players signed or extended this offseason become tradeable (League tab).
 - **Thu Jan 1:** two-ways and final-year extensions (pushes Dec 18 and Dec 29). **Fri Jan 15:** trade deadline
   (pushes Jan 1 and Jan 12 for every sell).

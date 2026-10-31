@@ -2295,7 +2295,23 @@ Reported for R1o:
   and the weekend T-90 runs: incoming-offer grades, the Sunday stash list, and valuable flags on weekend drops.
 - R-e does not flag R1o, so the guardrail needs no extra protection from this study.
 
-**Not live yet.** The pass branch wires it, and three things stand between this result and the live system.
+**Switched on, Fri Oct 30 2026 (Kyle's Week 7 decision of Oct 27, multiple choice: "switch on"; his "switch on the
+later-week rank and merge it" that evening).** The dry run on the real Week 8 (`pnpm later-rank:dry-run --week 8`; the
+roster read of Thu Oct 29, 9:46 PM PT; the weekly and ROS pages both scraped Oct 30, so the current case, not the
+lagged one):
+- `mapEcr` resolves 379 of 380 ROS skill rows; R1o ranks 379 players;
+- this week's lineup and win probability: identical;
+- valuable players: 9 under both rules, none gained or lost;
+- stashes: the same two (Hunter Henry for Mike Evans, +24 → +22 rest of season; Chig Okonkwo for Juwan Johnson, +15);
+- my playoff odds 49.6% → 60.3%, title 7.3% → 11.6%;
+- rest-of-season points through week 14, the biggest moves: Rashee Rice 20.5 → 33.9 (weekly rank 71.7 → R1o 23),
+  Caleb Williams 87.6 → 100.6, Kyler Murray 94.9 → 88.5; every other player of mine within 2.5.
+
+The fixture's `laterRank: { rule: "ros-order" }` is set; `fit.version` stays `nfl-forecast-v1.2`. The worker's plan test
+reads the real Oct 30 page from `fixtures/ingest/fp-ros-2026-10-30.csv` (its positional rows). The three items below
+were all done before the switch (the wiring Oct 15-16, the dry run here, the either-rule guardrail).
+
+**Before Oct 30 (kept for the record): not live yet.** The pass branch wires it, and three things stand between this result and the live system.
 1. The wiring is not built:
    - the fixture field;
    - the optional `db_fpecr_latest.csv` source with its content-date rule, and the lagged-run fallback with its plan

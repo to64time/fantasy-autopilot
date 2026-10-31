@@ -1,5 +1,8 @@
 {
  "version": "nfl-forecast-v1.2",
+ "laterRank": {
+  "rule": "ros-order"
+ },
  "fittedAt": "2026-10-11",
  "trainSeasons": [
   2021,

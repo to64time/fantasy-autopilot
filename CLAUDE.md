@@ -20,8 +20,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   reads `confirmed`, pickups / waiver claims go behind Approve (`automationAfterFirstSave` in
   `leagues/leagues.json`, applied from the ledger by `@fa/db` `settingsInForce`); **HypeSeason lineups always ask first**
   (Kyle, Oct 29 2026: "yes, always ask first for hypeseason": `set_lineup` stays `recommend` after the first save too,
-  every lineup waits for his Approve; it was `auto`); the later-week rank goes on after the
-  Fri Oct 30 dry run; ATMFL's report-only scans are retired (on his PC). **The cloud browser runs at Browserless, driven from Trigger.dev** (Kyle, Oct 17 2026):
+  every lineup waits for his Approve; it was `auto`); the later-week rank is on since the
+  Fri Oct 30 dry run (`fixtures/models/nfl-v1.json` `laterRank`); ATMFL's report-only scans are retired (on his PC). **The cloud browser runs at Browserless, driven from Trigger.dev** (Kyle, Oct 17 2026):
   Trigger.dev's terms forbid browsing third-party sites from its own servers without a proxy, and GitHub's forbid it
   on hosted runners, so never run a browser against Yahoo directly on either (account suspension).
 - **Atlanta Hawks** — 30-team NBA dynasty, The Dynasty Association: head-to-head **points** on **Fantrax** (league
@@ -302,7 +302,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   vacated-volume alerts with thresholds as data in the fit's `breakouts` block; every rule failed its study (vacated volume
   again on Oct 15 with 2025 added, `docs/backtest/breakouts-2021-2025.json`), so all thresholds are null and nothing fires. `market.ts`: the market view for proposals from `PlanInput.market`.
   `later-rank.ts` (MODEL.md → "The later-week rank"): `laterRanks` (median of 4, ROS, ROS order on the weekly scale);
-  the fit's `laterRank: { rule: "ros-order" }` field (absent in the fixture until Kyle's switch-on after Week 7) puts
+  the fit's `laterRank: { rule: "ros-order" }` field (in the fixture since Fri Oct 30 2026, Kyle's Week 7 decision) puts
   FantasyPros' rest-of-season order behind the later weeks' mean when `PlanInput.rosEcr` is current, and the guardrail
   then protects a player valuable under either rule; `pnpm backtest:later-rank` / `:decide` and `pnpm later-rank:dry-run`.
   `plan.freeAgents` (the best free agents per position for the site's picker) and `plan.ruleset` (the site checks

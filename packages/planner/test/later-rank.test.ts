@@ -77,6 +77,8 @@ describe("the later-week rank hook", () => {
 describe("the live rule (fit.laterRank) on the plan's inputs", () => {
   const base = regressionInput();
   const on = { ...base.fit, laterRank: { rule: "ros-order" as const } };
+  // The live fixture carries the rule since Oct 30 2026; the "off" fit is the same fit without it.
+  const offFit = { ...base.fit, laterRank: undefined };
   const wr2 = [...base.rosters.values()].flat().find((p) => p.id === "wr2")!; // Garrett Wilson: Out this week, WR10
   const kicker = [...base.rosters.values()].flat().find((p) => p.id === "k1")!;
   const rosRow = (name: string, position: FantasyPosition, team: string, ecr: number, scrapeDate = "2026-10-09") => ({ scrapeDate, fantasyprosId: "", name, position, team: team as never, ecr });
@@ -88,7 +90,7 @@ describe("the live rule (fit.laterRank) on the plan's inputs", () => {
   const week = base.period.week!;
 
   it("is off without the fit's field: no later-week rank, no note", () => {
-    const fc = makeForecaster({ ...base, rosEcr: ros() });
+    const fc = makeForecaster({ ...base, fit: offFit, rosEcr: ros() });
     expect(fc.laterRankActive).toBe(false);
     expect(fc.notes.some((n) => n.startsWith("Later weeks"))).toBe(false);
   });

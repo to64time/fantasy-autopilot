@@ -33,6 +33,9 @@ const cacheFiles: Record<string, string> = {
   [`nflverseTeamWeek-${season - 1}.csv`]: "fixtures/worker/stats-team-week-2025.csv",
   [`nflverseInjuries-${season}.csv`]: "fixtures/ingest/injuries-2026-w04.csv",
   [`fantasyprosWeekly-${season}.csv`]: "fixtures/ingest/fp-weekly-2026-10-10.csv",
+  // The later-week rank's rest-of-season page (the live fit's `laterRank` is on since Oct 30 2026): the real Oct 30 page's
+  // positional rows, so the plan reads it from the cache instead of the network.
+  [`fantasyprosRos-${season}.csv`]: "fixtures/ingest/fp-ros-2026-10-30.csv",
   // Breakout-alert inputs (item D): snap counts and expected points, from the ingest fixtures.
   [`nflverseSnapCounts-${season}.csv`]: "fixtures/ingest/snap-counts-2026-w04.csv",
   [`ffopportunity-${season}.csv`]: "fixtures/ingest/ep-weekly-2026-w04.csv",
@@ -91,8 +94,8 @@ describe("buildPlanInput", () => {
     expect(input.factsLastSeason.some((f) => f.id === allen[0]!.id && f.season === 2025)).toBe(true);
     expect(input.factsThisSeason.some((f) => f.id === "DEF:CIN" && f.week === 4)).toBe(true); // the games fixture has few Week 5 finals
     expect(input.streamingThreshold).toBe(1.5);
-    // Nothing was fetched (the cache was fresh), but this week's consensus rows were kept for later weeks.
-    expect((await handle.db.select().from(snapshots)).map((s) => s.kind).sort()).toEqual(["ecr-weekly", "roster-import"]);
+    // Nothing was fetched (the cache was fresh), but this week's consensus rows and the rest-of-season page were kept.
+    expect((await handle.db.select().from(snapshots)).map((s) => s.kind).sort()).toEqual(["ecr-ros", "ecr-weekly", "roster-import"]);
     // Earlier weeks come from the committed seed until the snapshots cover them: Oct 9 is the latest scrape before this one.
     expect(input.priorEcr!.length).toBeGreaterThan(1000);
     expect(input.priorEcr!.map((r) => r.scrapeDate).sort().at(-1)).toBe("2026-10-09");
