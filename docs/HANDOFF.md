@@ -21,8 +21,11 @@ A cloud chat beside Session 3x (Kyle's to-do on his PC); checked 3x's results in
 - **The going rate stays off**, saying why: with one season and no contract type, rookie-scale and 2nd-round deals
   can't be left out. It needs each team's contract years (a team's `/nba/roster/<uuid>` page, not captured yet).
 - The raw page is kept when a read does not check out, and once a week otherwise.
-- **Live after merge + Deploy jobs** (the worker) and Vercel's deploy of main (one note on the Trades page); the next
-  `hawks-cap` read (nightly, 10:40 PM PT or up to an hour later) is the first to fill the ideas' salary checks.
+- **Live:** PR #79 merged 11:38 PM PT (Kyle: "merge"; CI green), **Deploy jobs** run 41177594265 green 11:41 PM PT
+  (started from the chat on Kyle's OK after the permission check first refused it); Vercel deploys main itself. Tonight's
+  `hawks-cap` read (10:55 PM PT) ran on the old code, so the first card read is Saturday night's (10:40 PM PT, or up to
+  an hour later), or sooner from the Cap page's "Read from FODS now" (the Trades page's partner salaries then; the
+  League tab's ideas wait for the nightly sweep). Check then: `fods-rosters` `verified: true`, 30 teams.
 ## Session 3x — Friday Oct 30, 2026 (9:40 PM PT on) — Kyle's to-do on his PC: loop back, FODS and Slack live
 A cloud chat with Kyle's Windows PC linked (computer use + the device file bridge; the repo attached later, so
 `.claude/settings.json` was not loaded). Kyle: "take over my computer and get it all done", secrets pasted by him.
