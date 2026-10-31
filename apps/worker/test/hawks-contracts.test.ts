@@ -100,6 +100,17 @@ describe("the board in the worker", () => {
     await close();
   });
 
+  it("from FODS's League Index cards (one season, no contract type): no rate, saying why; the starter line still drawn", async () => {
+    const now = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(now);
+    await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: "fods-rosters", periodKey: "2026-12-18", fetchedAt: new Date(now.getTime() + 1000), payload: { verified: true, page: { ...league().rosters, verified: true, layout: "cards", season: "2026-27" } } });
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, league: leagueInput(now), fo: FO }))!;
+    expect(b.rate).toBeUndefined();
+    expect(b.rateNote).toMatch(/this season only, without the contract type/);
+    expect(b.starterLine).toMatchObject({ season: "2029-30", rank: 180 });
+    await close();
+  });
+
   it("without the league map or the Rosters page: no line and no rate, each saying why; no FODS read: no board", async () => {
     const now = new Date("2026-12-18T17:00:00Z");
     const { db, close } = await setup(now);

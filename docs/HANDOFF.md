@@ -4,6 +4,25 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3y — Friday Oct 30, 2026 (9:30 PM PT on) — FODS's Rosters page read: the League Index cards
+A cloud chat beside Session 3x (Kyle's to-do on his PC); checked 3x's results in Supabase (the loop passing as
+`pc:DESKTOP-L652VNE:23704`, the first FODS and Slack reads, no open exception), then fixed the Rosters page.
+- **Why it read 0 franchises:** FODS serves its League Index at `/nba/league/rosters`: one card per franchise, no
+  tables. From the archived page (Supabase SQL): 30 cards, 548 rows, every card's rows equal its "N players"; each row
+  is name, position, this season's salary or "G-League Contract"; the card's "2026 total" is the active unit's payroll
+  (the Hawks' equals My Team's; the gap to the listed salaries, $12,001,080, is exactly their four G-League-unit
+  salaries). No contract years, types or units beyond that label. Kyle (multiple choice): "Fix it now".
+- `parseRostersPage` reads the cards (`franchiseCards`; the old table reading stays as the fallback); `verified` =
+  every expected franchise and every count matching; `listed` beside `payroll`. Fixture: the real Southeast Division
+  (`fixtures/hawks/fods/rosters-2026-10-30-southeast.html`, inline styles removed); the Hawks' card checked against
+  My Team player by player.
+- The trade ideas' partner book (`partnerBook`, `hawks-league.ts`): the card's total as payroll, Fantrax's minors as
+  the G-League unit (as the site's Trades page already did).
+- **The going rate stays off**, saying why: with one season and no contract type, rookie-scale and 2nd-round deals
+  can't be left out. It needs each team's contract years (a team's `/nba/roster/<uuid>` page, not captured yet).
+- The raw page is kept when a read does not check out, and once a week otherwise.
+- **Live after merge + Deploy jobs** (the worker) and Vercel's deploy of main (one note on the Trades page); the next
+  `hawks-cap` read (nightly, 10:40 PM PT or up to an hour later) is the first to fill the ideas' salary checks.
 ## Session 3x — Friday Oct 30, 2026 (9:40 PM PT on) — Kyle's to-do on his PC: loop back, FODS and Slack live
 A cloud chat with Kyle's Windows PC linked (computer use + the device file bridge; the repo attached later, so
 `.claude/settings.json` was not loaded). Kyle: "take over my computer and get it all done", secrets pasted by him.

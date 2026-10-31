@@ -67,7 +67,9 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
   the League tab's **Gives** filter (`fgive`: a player or "a player to sell"), the `sells` tag on an idea.
 
 ## Known limits
-- No FODS read has happened in the cloud yet (`FODS_COOKIE`), so there is no board in production until it is set.
-- The league rate rests on FODS's Rosters page, whose parser is unverified until a real page is checked (HANDOFF).
+- The first FODS read in the cloud was Fri Oct 30 2026, 10:13 PM PT: the board has run in production since.
+- **No league rate yet:** FODS's Rosters page (its League Index, checked on the real page of Oct 30 2026) shows each
+  player's salary for this season only, without the contract type, so rookie-scale and 2nd-round deals cannot be left
+  out of the rate. It needs a page with each team's contract years (a team's own roster page, not captured yet).
 - The rate is a straight line on this season's value: early in a season the pace is mostly the projection's prior.
 - Extension prices are the agents' (CBA Pg. 11-12): the board gives the going rate, never an ask.

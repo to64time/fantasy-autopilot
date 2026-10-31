@@ -118,6 +118,9 @@ export function buildBoardSnapshot(input: BoardBuildInput): ContractsSnapshot {
   let rateNote: string | undefined;
   const contracts = page.units.flatMap((u) => u.contracts);
   if (!input.rosters?.page) rateNote = `no league rate yet: FODS's Rosters page has not been read${input.rosters?.error ? ` (${input.rosters.error})` : ""}`;
+  // The League Index cards show one season's salary and no contract type: rookie-scale and 2nd-round deals (set by the
+  // CBA, not the market) cannot be told from standard ones, and a rate with them in it would be guessed.
+  else if (input.rosters.page.layout === "cards") rateNote = "no league rate: FODS's Rosters page shows each player's salary for this season only, without the contract type, so rookie-scale and 2nd-round deals cannot be left out";
   else if (!input.league) rateNote = "no league rate yet: it needs the nightly league map's values";
   else {
     const teams = Object.entries(input.league.values).map(([teamId, v]) => {

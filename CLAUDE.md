@@ -165,8 +165,14 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (`fixtures/hawks/fods/`). `pnpm fods:fit-scoring` fits the points per stat from FODS game logs. Salaries
   (`cap-page.ts`, Oct 27): `parseMyTeamPage` (verified on the Oct 20 My Team page: space to each line, billing,
   MLE/BAE, capacity, every unit's contracts by season with FODS's option / QO / cap-hold colours, the picks with their
-  Stepien status), `parseRostersPage` and `parseCapTablePage` (**unverified**: no capture yet; the worker archives the
-  Rosters page while so), `readLeagueCap` / `readTeamCapTable` (`cap-read.ts`), `BrowserFodsBrowser`
+  Stepien status), `parseRostersPage` (**verified on Kyle's read of Oct 30 2026**,
+  `fixtures/hawks/fods/rosters-2026-10-30-southeast.html`: FODS's League Index, one card per franchise with each
+  player's position and this season's salary only, "G-League Contract" rows, the player count and "2026 total", which
+  is the active unit's payroll (the Hawks' equals My Team's; the G-League unit's salaries are listed but not in it);
+  no contract types and no units otherwise, so the worker takes the G-League unit from Fantrax's minors (`partnerBook`)
+  and the going rate stays off; `verified` = all 30 cards, each matching its count; the raw page is kept when a read
+  does not check out, else once a week), `parseCapTablePage` (**unverified**: no capture yet),
+  `readLeagueCap` / `readTeamCapTable` (`cap-read.ts`), `BrowserFodsBrowser`
   (`remote-browser.ts`: page loads in a Browserless context holding `FODS_COOKIE`, a sign-in page or bot check is
   `LoginRequiredError`, every POST refused).
 - `packages/ingest/src/nba` — the NBA sources (`docs/NBA-DATA-SOURCES.md`): sportsdataverse's ESPN-derived releases
