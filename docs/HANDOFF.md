@@ -23,6 +23,28 @@ repo root (untracked, from 3g) stashes local changes before pulling; it was not 
    the 12 rosters (the latest import was 24.2 h old), 0 approved moves. **Sleep:** the Balanced plan already had sleep and
    hibernate at Never when plugged in and the lid on AC set to do nothing; the laptop is on AC at 100%, so nothing
    changed (on battery it sleeps after 1 hour: keep it plugged in through Sunday).
+2. **ATMFL's scheduled scans — not found yet, nothing disabled.** Windows Task Scheduler (read with a non-elevated
+   `Get-ScheduledTask` script; the Task Scheduler window itself runs elevated on this PC, so computer use cannot click
+   it) holds no ATMFL task: the non-Windows ones are OneDrive, Zoom, Lenovo, Google's helper and `ShowdownEdge Poll` /
+   `ShowdownEdge Poll Health` (another project; left alone). None among the account's cloud scheduled tasks either.
+   RUNBOOK-WEEK7 says each scan has a *prompt*, so they are most likely the Claude desktop app's local scheduled tasks
+   (`C:\Users\Stack\Claude\Scheduled` exists); the request to read that folder and `C:\Users\Stack\ATMFL` was refused
+   by the session's permission check. Open with Kyle.
+3. **`FODS_COOKIE` — done.** Kyle copied the `Cookie` header of the `my-team` request in Chrome's DevTools (one pair,
+   `session_token`, 46 characters; only its shape was checked) into Trigger.dev Production's new-variable form, set up
+   for him (Production only, Secret, value hidden); saved ~10:11 PM PT. **Bug found:** the Cap page's "Read from FODS
+   now" (10:12 PM) recorded the request and started `hawks-read` (run `run_06gp0nq2n82g3mtj99ls9vtca2`, version
+   `20261031.1`), which failed in 3 s: Trigger.dev delivered the site's payload as a JSON *string*
+   (`"{\"requestId\":...}"`; `apps/web/lib/reads.ts` sends `payload: JSON.stringify(...)` with `payloadType`), so
+   `payload.requestId` was undefined (`claimReadRequest`: UNDEFINED_VALUE). The first site-started read ever, so it
+   never worked. `apps/web/lib/wake.ts` sends the same shape to `hawks-execute-now`, which only logs `actionIds` and
+   runs every approved move, so Approve is unaffected. Worked around: `hawks-read` run from Trigger.dev's Test page with
+   `{"requestId": "a961be01-..."}` → **done 10:13:29 PM PT**: My Team read (payroll $199.447M, 17 contracts, billing
+   needed), `fods-my-team` + `fods-rosters` + `hawks-contracts` snapshots (10:13 PM); **the Rosters page parser found no
+   franchise blocks** (unverified parser: check the archived `fods-rosters` page; the league's going rate and the
+   salary checks on ideas wait on it). `fods-login-required` resolved on the site (10:14:25 PM PT, from Kyle's Chrome,
+   which is signed in to the site). Fix not built (ask Kyle): the task to accept both shapes and the site to send an
+   object.
 
 ## Session 3w — Friday Oct 30, 2026 (evening PT) — the later-week rank switched on; the PC loop is off
 The 3j chat (`claude/happy-pascal-43dq2w`), woken by its own Friday 8 AM reminder; worked from about 8 PM PT.
