@@ -12,11 +12,12 @@ import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { FantraxSession, HawksSources } from "../src/lib/hawks";
-import { MissingFodsCookieError, type ReadDeps, armReadToken, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
+import { MissingFodsCookieError, type ReadDeps, armReadToken, readHawksCap, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
 const myTeam = fx("fixtures/hawks/fods/my-team-2026-10-20.html");
+const southeast = fx("fixtures/hawks/fods/rosters-2026-10-30-southeast.html");
 const rosterData = JSON.parse(fx("fixtures/hawks/fantrax/team-roster-2026-10-21.json")).responses[0].data;
 const now = new Date("2026-10-27T21:00:00Z");
 
@@ -71,6 +72,18 @@ describe("the salary read", () => {
     expect(ros.html).toContain("Jayson Tatum");
     expect(ros.html).not.toContain("var x");
     expect((await recentReadRequests(db, "hawks"))[0]).toMatchObject({ status: "done" });
+    await close();
+  });
+
+  it("the real League Index cards check out: verified, the raw page kept once a week, not every night", async () => {
+    const { db, close } = await setup();
+    const franchises = ["Atlanta Hawks", "Charlotte Hornets", "Miami Heat", "Orlando Magic", "Washington Wizards"];
+    const read = (at: Date) => readHawksCap(db, { fods: fods({ [MY_TEAM_URL]: myTeam, [ROSTERS_URL]: southeast })(), now: at, franchises });
+    expect(await read(now)).toMatch(/Rosters page: 5 franchises;/);
+    await read(new Date(now.getTime() + 86_400_000));
+    const ros = (await db.select().from(snapshots).where(eq(snapshots.kind, "fods-rosters"))).map((s) => s.payload as { verified: boolean; page: { teams: Array<{ name: string; payroll: number }> }; html?: string });
+    expect(ros.map((r) => [r.verified, r.page.teams.length, !!r.html])).toEqual([[true, 5, true], [true, 5, false]]);
+    expect(ros[0]!.page.teams[0]).toMatchObject({ name: "Atlanta Hawks", payroll: 199_446_757 });
     await close();
   });
 

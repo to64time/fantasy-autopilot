@@ -6,12 +6,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FantraxClient, RecordedTransport } from "@fa/connector-fantrax";
+import { parseRostersPage } from "@fa/connector-fods";
 import { leagues, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { HawksSources } from "../src/lib/hawks";
-import { type HawksLeagueSnapshot, sweepHawksLeague } from "../src/lib/hawks-league";
+import { type HawksLeagueSnapshot, partnerBook, sweepHawksLeague } from "../src/lib/hawks-league";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -93,5 +94,20 @@ describe("the nightly league map", () => {
     expect(row).toMatchObject({ leagueId: "hawks", periodKey: "2026-10-28" });
     expect((row!.payload as HawksLeagueSnapshot).map).toHaveLength(29);
     await close();
+  });
+});
+
+describe("a trade partner's salary book", () => {
+  it("takes the real card's total as payroll and Fantrax's minors as the G-League unit FODS's cards leave out", () => {
+    const page = parseRostersPage(readFileSync(root + "fixtures/hawks/fods/rosters-2026-10-30-southeast.html", "utf8"), ["Atlanta Hawks", "Charlotte Hornets", "Miami Heat", "Orlando Magic", "Washington Wizards"]);
+    const atl = page.teams.find((t) => t.name === "Atlanta Hawks")!;
+    const gl = ["Narcisse Ngoy", "Noa Essengue", "Malique Lewis", "Vsevolod Ishchenko"];
+    const players = atl.contracts.map((c, i) => ({ id: `fx${i}`, name: c.name, positions: [], status: gl.includes(c.name) ? ("minors" as const) : ("active" as const) }));
+    const book = partnerBook({ teamName: "Atlanta Hawks", players }, atl);
+    expect(book.payroll).toBe(199_446_757);
+    expect(book.mainRoster).toBe(13);
+    expect(book.contracts.filter((c) => c.unit === "g-league").map((c) => c.name).sort()).toEqual([...gl].sort());
+    // What FODS leaves out of its total is exactly the G-League unit's salaries.
+    expect(book.contracts.filter((c) => c.unit === "active").reduce((s, c) => s + (c.salary ?? 0), 0)).toBe(book.payroll);
   });
 });

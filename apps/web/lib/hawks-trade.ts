@@ -221,7 +221,7 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
   const block = them.rosters?.teams.find((t) => franchiseKey(t.name) === franchiseKey(them.name));
   let theirPayroll: number | undefined;
   if (!them.rosters) salaryNotes.push(`${them.name}'s salaries are not read yet (FODS's Rosters page).`);
-  else if (!block) salaryNotes.push(`${them.name} was not found on FODS's Rosters page (its parser is unverified until a real page has been checked).`);
+  else if (!block) salaryNotes.push(`${them.name} was not found on FODS's Rosters page${them.rosters.verified ? "" : " (that read did not check out: a team missing or a count that did not match)"}.`);
   else if (block.payroll !== undefined) theirPayroll = block.payroll;
   else {
     const active = block.contracts.filter((c) => c.unit === "active" || c.unit === "ir");

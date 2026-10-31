@@ -11,11 +11,11 @@
  * (`hawks-free-agents`, lib/hawks-free-agents.ts). Reads only; nothing is sent.
  */
 import { readFileSync } from "node:fs";
-import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
+import type { FodsCapPage, FodsRostersPage, FodsRostersTeam } from "@fa/connector-fods";
 import { type FantraxRoster, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type DynastyAsset, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, talkSummary } from "@fa/planner";
+import { type DynastyAsset, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, talkSummary } from "@fa/planner";
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -67,6 +67,18 @@ const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippe
 async function latestPayload<T>(db: Db, kind: string): Promise<{ payload: T; fetchedAt: Date } | undefined> {
   const [row] = await db.select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(and(eq(snapshots.leagueId, HAWKS_LEAGUE_ID), eq(snapshots.kind, kind))).orderBy(desc(snapshots.fetchedAt)).limit(1);
   return row ? { payload: row.payload as T, fetchedAt: row.fetchedAt } : undefined;
+}
+
+/**
+ * A trade partner's salaries from FODS's Rosters page: the block's total as payroll (else this season's active and IR
+ * salaries). FODS's cards do not say who is in the G-League unit, so Fantrax's minors set it, as on the site's Trades
+ * page.
+ */
+export function partnerBook(v: Pick<HawksTeamValues, "teamName" | "players">, block: FodsRostersTeam): SalaryBook {
+  const minors = new Set(v.players.filter((p) => p.status === "minors").map((p) => nbaNameKey(p.name)));
+  const contracts = block.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit === "active" && minors.has(nbaNameKey(c.name)) ? "g-league" : c.unit }));
+  const payroll = block.payroll ?? block.contracts.filter((c) => c.unit === "active" || c.unit === "ir").reduce((s, c) => s + (c.salary ?? 0), 0);
+  return { team: v.teamName, payroll, contracts, mainRoster: v.players.filter((p) => p.status === "active" || p.status === "reserve").length };
 }
 
 /** A team's values as league assets: every player, this season's rest of season then the dynasty values. */
@@ -178,10 +190,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   const bookFor = (teamId: string): SalaryBook | undefined => {
     const v = values.find((x) => x.teamId === teamId);
     const block = v && rostersRead?.payload.page?.teams.find((t) => franchiseKey(t.name) === franchiseKey(v.teamName));
-    if (!v || !block) return undefined;
-    const contracts = block.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit }));
-    const payroll = block.payroll ?? block.contracts.filter((c) => c.unit === "active" || c.unit === "ir").reduce((s, c) => s + (c.salary ?? 0), 0);
-    return { team: v.teamName, payroll, contracts, mainRoster: v.players.filter((p) => p.status === "active" || p.status === "reserve").length };
+    return v && block ? partnerBook(v, block) : undefined;
   };
   // The contracts board from tonight's values (Kyle, Oct 28 2026): its sell list leads the ideas. Needs a FODS read.
   let sell: string[] | undefined;
@@ -255,7 +264,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     failures,
     salaries: {
       ...(capRead ? { mine: `My Team read ${capRead.fetchedAt.toISOString()}` } : {}),
-      ...(rostersRead ? { rosters: rostersRead.payload.page ? `Rosters page read ${rostersRead.fetchedAt.toISOString()}, ${rostersRead.payload.page.teams.length} franchises (parser unverified)` : `Rosters page: ${rostersRead.payload.error ?? "not parsed"}` } : {}),
+      ...(rostersRead ? { rosters: rostersRead.payload.page ? `Rosters page read ${rostersRead.fetchedAt.toISOString()}, ${rostersRead.payload.page.teams.length} franchises${rostersRead.payload.page.verified ? "" : " (parser unverified)"}` : `Rosters page: ${rostersRead.payload.error ?? "not parsed"}` } : {}),
     },
     calendar,
     ...(sell ? { sell } : {}),

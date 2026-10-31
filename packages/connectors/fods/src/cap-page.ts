@@ -262,19 +262,35 @@ export function parseCapTablePage(html: string): FodsCapPage {
 
 export interface FodsRostersTeam {
   name: string;
-  /** The franchise's FODS uuid, when the block links to its cap table or team page. */
+  /** The franchise's FODS uuid, when the block links to its cap table, team or roster page. */
   teamId?: string;
+  /** FODS's code for the franchise ("ATL"). */
+  abbrev?: string;
   contracts: FodsContract[];
-  /** A total shown in the block for the first season, when there is one. */
+  /** A total shown in the block for the first season, when there is one (on the cards: the active unit's payroll). */
   payroll?: number;
+  /** The player count the block shows ("17 players"). */
+  shownPlayers?: number;
+  /** The sum of the salaries the block lists. Above `payroll` when it lists G-League-unit salaries FODS leaves out. */
+  listed?: number;
 }
 
 export interface FodsRostersPage {
   teams: FodsRostersTeam[];
   /** Player rows seen that could not be put under a franchise. */
   unassigned: number;
-  /** Always false until a real page has been checked against this parser. */
-  verified: false;
+  /**
+   * The cards: every franchise expected was found and each card's rows match its own player count. The old table
+   * reading (a layout no real page has shown) is never verified.
+   */
+  verified: boolean;
+  /**
+   * "cards": FODS's League Index (Oct 30 2026): this season's salary per player only, with no contract type and no
+   * unit beyond a "G-League Contract" label; every other row reads as active.
+   */
+  layout?: "cards" | "tables";
+  /** "2026-27", from the cards' "2026 total". */
+  season?: string;
 }
 
 /** The 30 franchises, as FODS and Fantrax name them. */
@@ -287,14 +303,18 @@ export const NBA_FRANCHISES = [
 const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippers$/, "la clippers").replace(/[^a-z0-9]/g, "");
 
 /**
- * The league's Rosters page (`/nba/league/rosters`): every franchise with its players and salaries. **Unverified.**
- * Reads the page in document order: a heading-like element naming a franchise (or a link to a team's page) starts its
- * block; every player row after it belongs to it. Each row is read like a My Team row (first money cell = this
- * season). A unit section inside a block sets the unit (G-League, two-way); otherwise rows count as active.
+ * The league's Rosters page (`/nba/league/rosters`): every franchise with its players and salaries. FODS serves its
+ * League Index there (verified on Kyle's read of Oct 30 2026, fixtures/hawks/fods/rosters-2026-10-30-southeast.html):
+ * one `article.tc-franchise` card per franchise, read by `franchiseCards`. Without cards, the earlier unverified
+ * reading: a heading-like element naming a franchise (or a link to a team's page) starts its block; every player row
+ * after it belongs to it, read like a My Team row (first money cell = this season); a unit section inside a block sets
+ * the unit (G-League, two-way), otherwise rows count as active.
  */
 export function parseRostersPage(html: string, franchises: readonly string[] = NBA_FRANCHISES): FodsRostersPage {
   const root = parse(html);
   const byKey = new Map(franchises.map((f) => [franchiseKey(f), f]));
+  const cards = root.querySelectorAll("article.tc-franchise");
+  if (cards.length) return franchiseCards(cards, byKey);
   const teams = new Map<string, FodsRostersTeam>();
   let current: FodsRostersTeam | undefined;
   let unit: FodsUnit = "active";
@@ -343,5 +363,72 @@ export function parseRostersPage(html: string, franchises: readonly string[] = N
     for (const child of el.childNodes) if (child.nodeType === 1) visit(child as HTMLElement);
   };
   visit(root as unknown as HTMLElement);
-  return { teams: [...teams.values()].filter((t) => t.contracts.length), unassigned, verified: false };
+  return { teams: [...teams.values()].filter((t) => t.contracts.length), unassigned, verified: false, layout: "tables" };
+}
+
+/**
+ * The League Index cards: the franchise's name (a link to its `/nba/roster/<uuid>` page) and code, a row per player
+ * (link, position, this season's salary or "G-League Contract"), then "17 players" and "2026 total: $199,446,757".
+ * That total is the active unit's payroll (the Hawks' equals My Team's; their four G-League-unit salaries are listed
+ * but not in it), so it is the payroll. A card naming no expected franchise counts its rows as unassigned.
+ */
+function franchiseCards(cards: HTMLElement[], byKey: ReadonlyMap<string, string>): FodsRostersPage {
+  const teams = new Map<string, FodsRostersTeam>();
+  let unassigned = 0;
+  let counted = true;
+  let season: string | undefined;
+  for (const card of cards) {
+    const nameEl = card.querySelector(".tc-franchise__name");
+    const name = byKey.get(franchiseKey(txt(nameEl)));
+    const foot = txt(card.querySelector(".tc-franchise__count"));
+    const total = foot.match(/(\d{4})\s+total:\s*(-?\$[\d,]+)/i);
+    if (total) season ??= `${total[1]}-${String((Number(total[1]) + 1) % 100).padStart(2, "0")}`;
+    const rows = card.querySelectorAll('.tc-franchise__roster a[href^="/nba/player/"]').map((a) => a.parentNode as HTMLElement);
+    const shown = foot.match(/(\d+)\s+players?\b/i);
+    if (!shown || Number(shown[1]) !== rows.length) counted = false;
+    if (!name) {
+      unassigned += rows.length;
+      continue;
+    }
+    const contracts = rows.flatMap((row) => {
+      const c = cardRow(row, season ?? "current");
+      return c ? [c] : [];
+    });
+    if (contracts.length !== rows.length) counted = false;
+    const id = nameEl?.querySelector("a")?.getAttribute("href")?.match(/\/nba\/(?:roster|team)\/([0-9a-f-]{36})/i)?.[1];
+    const abbrev = txt(card.querySelector(".tc-franchise__abbrev"));
+    const payroll = total ? dollars(total[2]) : null;
+    teams.set(name, {
+      name,
+      ...(id ? { teamId: id } : {}),
+      ...(abbrev ? { abbrev } : {}),
+      contracts,
+      ...(payroll !== null ? { payroll } : {}),
+      ...(shown ? { shownPlayers: Number(shown[1]) } : {}),
+      listed: contracts.reduce((s, c) => s + (c.salary ?? 0), 0),
+    });
+  }
+  const verified = counted && unassigned === 0 && [...byKey.values()].every((f) => teams.has(f));
+  return { teams: [...teams.values()], unassigned, verified, layout: "cards", ...(season ? { season } : {}) };
+}
+
+/** One card row: the player link, then the position and salary spans. "G-League Contract" in place of a salary. */
+function cardRow(row: HTMLElement, season: string): FodsContract | undefined {
+  const link = row.querySelector('a[href^="/nba/player/"]');
+  const id = link?.getAttribute("href")?.match(/^\/nba\/player\/([0-9a-f-]{36})/i)?.[1];
+  if (!link || !id) return undefined;
+  const spans = row.querySelectorAll("span").map(txt);
+  const pay = spans.at(-1) ?? "";
+  const gLeague = /g-?league contract/i.test(pay);
+  const salary = gLeague ? null : dollars(pay);
+  const position = spans.length > 1 ? spans[0] : undefined;
+  return {
+    id,
+    name: link.getAttribute("title")?.trim() || txt(link),
+    ...(position ? { position } : {}),
+    tags: gLeague ? ["G-League Contract"] : [],
+    unit: gLeague ? "g-league" : "active",
+    salary,
+    years: [{ season, salary }],
+  };
 }

@@ -310,8 +310,9 @@ loop carries on. The Trigger.dev side is under $0.50 a month.
 The Hawks' salaries are on FODS (frontofficedynastysports.com), not Fantrax (Kyle, Oct 27 2026: "FODS, read in the
 cloud"). `hawks-cap` reads them every night at 10:40 PM Pacific (a schedule, so up to an hour later on the free plan),
 and the site's **Read from FODS now** button (Cap page) reads them on demand: your My Team page (payroll, space to each
-line, billing, MLE/BAE, 5-year salaries, picks) and the league's Rosters page (every franchise's salaries; its parser
-is unverified until a real page has been checked, so the page itself is archived with the read). Like Fantrax, every
+line, billing, MLE/BAE, 5-year salaries, picks) and the league's Rosters page (every franchise's payroll and this
+season's salaries, checked on the real page of Oct 30 2026; the page itself is archived when a read does not check
+out, and once a week). Like Fantrax, every
 page load runs in a **Browserless** browser holding **your FODS session cookie**, never from Trigger.dev itself, and
 it only reads: the cloud FODS browser refuses every POST. About one Browserless unit a night.
 

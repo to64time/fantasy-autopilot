@@ -46,7 +46,7 @@ export function slimHtml(html: string): string {
     .replace(/\s+/g, " ");
 }
 
-/** Whether a raw Rosters page was kept in the last week (it is kept until the parser has been checked on one). */
+/** Whether a raw Rosters page was kept in the last week (one a week is kept even when the read checks out). */
 async function rawRostersKeptSince(db: Db, since: Date): Promise<boolean> {
   const rows = await db
     .select({ id: snapshots.id })
@@ -58,8 +58,8 @@ async function rawRostersKeptSince(db: Db, since: Date): Promise<boolean> {
 
 /**
  * The salary read: My Team (`fods-my-team` snapshot) and the Rosters page (`fods-rosters`: the parsed franchises, and
- * the slimmed page itself while the parser is unverified, when it found fewer than 30 franchises or none was kept this
- * week). Returns the line the request is closed with.
+ * the slimmed page itself when the read did not check out (`verified`: all 30 cards, each matching its own count) or
+ * none was kept this week). Returns the line the request is closed with.
  */
 export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date; franchises?: readonly string[]; season?: number }): Promise<string> {
   const read = await readLeagueCap(deps.fods, { franchises: deps.franchises });
@@ -67,14 +67,15 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
   // The ruleset rides along so the site checks salaries under the rules the read was made with (no file reads on Vercel).
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: "fods-my-team", periodKey: date, fetchedAt: read.myTeamAt, payload: { page: read.myTeam, ruleset: hawksConfig().ruleset } });
   const teams = read.rosters?.teams.length ?? 0;
-  const keepRaw = !!read.rostersHtml && (teams < 30 || !(await rawRostersKeptSince(db, new Date(deps.now.getTime() - 7 * 86_400_000))));
+  const verified = read.rosters?.verified ?? false;
+  const keepRaw = !!read.rostersHtml && (!verified || !(await rawRostersKeptSince(db, new Date(deps.now.getTime() - 7 * 86_400_000))));
   await saveSnapshot(db, {
     leagueId: HAWKS_LEAGUE,
     source: "fods",
     kind: "fods-rosters",
     periodKey: date,
     fetchedAt: read.rostersAt ?? read.myTeamAt,
-    payload: { verified: false, ...(read.rosters ? { page: read.rosters } : {}), ...(read.rostersError ? { error: read.rostersError } : {}), ...(keepRaw ? { html: slimHtml(read.rostersHtml!) } : {}) },
+    payload: { verified, ...(read.rosters ? { page: read.rosters } : {}), ...(read.rostersError ? { error: read.rostersError } : {}), ...(keepRaw ? { html: slimHtml(read.rostersHtml!) } : {}) },
   });
   const payroll = read.myTeam.payroll !== undefined ? `$${(read.myTeam.payroll / 1e6).toFixed(3)}M` : "not shown";
   // The contracts board from the new salaries and the newest values (the league map's, else the plan's).
@@ -85,7 +86,7 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
   } catch (e) {
     board = `contracts board failed: ${(e as Error).message}`;
   }
-  return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises`}; ${board}`;
+  return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises${verified ? "" : " (not all checked out)"}`}; ${board}`;
 }
 
 /**
