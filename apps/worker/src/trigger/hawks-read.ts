@@ -12,7 +12,7 @@ import { failStuckReads, openPostgres, requestRead } from "@fa/db";
 import { env } from "../lib/env";
 import { hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
 import { HAWKS_LEAGUE_TASK, sweepHawksLeague } from "../lib/hawks-league";
-import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, runReadRequest } from "../lib/hawks-reads";
+import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, readRequestIdOf, runReadRequest } from "../lib/hawks-reads";
 import { notifyHawks } from "./hawks-daily";
 import { hawksExecutorLimit } from "./hawks-execute";
 
@@ -29,11 +29,13 @@ export const hawksRead = task({
   id: HAWKS_READ,
   concurrency: hawksExecutorLimit,
   retry: { maxAttempts: 1 },
-  run: async (payload: { requestId: string }) => {
+  // An object from the SDK; a JSON string from the site's REST start (`readRequestIdOf`).
+  run: async (payload: { requestId: string } | string) => {
+    const requestId = readRequestIdOf(payload);
     const { db, close } = openPostgres(env.databaseUrl());
     try {
-      const r = await runReadRequest(db, payload.requestId, readDeps());
-      logger.info("hawks read", { requestId: payload.requestId, kind: r.request?.kind, target: r.request?.target, status: r.status, note: r.note });
+      const r = await runReadRequest(db, requestId, readDeps());
+      logger.info("hawks read", { requestId, kind: r.request?.kind, target: r.request?.target, status: r.status, note: r.note });
       return { status: r.status, note: r.note };
     } finally {
       await close();

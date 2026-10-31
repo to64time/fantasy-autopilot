@@ -132,6 +132,26 @@ export interface ReadDeps {
 
 const FANTRAX_TEAM_ID = /^[a-z0-9]{16}$/;
 
+/**
+ * The request id in a `hawks-read` payload. The site starts the task over Trigger.dev's REST API with the payload as a
+ * JSON string (`apps/web/lib/reads.ts`), and Trigger.dev delivers that string as it is, not parsed (Session 3x,
+ * Oct 30 2026: the first "Read from FODS now" failed in 3 s, `payload.requestId` undefined), so a string is parsed
+ * here; the SDK's own starts (`startStaleReads`, the executor pass) arrive as an object. No id: refused by name.
+ */
+export function readRequestIdOf(payload: unknown): string {
+  let p: unknown = payload;
+  if (typeof payload === "string") {
+    try {
+      p = JSON.parse(payload);
+    } catch {
+      throw new Error(`hawks-read: the payload is not JSON (${payload.slice(0, 60)})`);
+    }
+  }
+  const id = p !== null && typeof p === "object" ? (p as { requestId?: unknown }).requestId : undefined;
+  if (typeof id !== "string" || !id) throw new Error("hawks-read: the payload has no requestId");
+  return id;
+}
+
 /** Run one request: claim it (once), read, close it with what was found or why not. Never throws for a failed read. */
 export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promise<{ status: "done" | "failed" | "skipped"; note: string; request?: ReadRequest }> {
   const now = deps.now ?? (() => new Date());

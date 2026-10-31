@@ -12,7 +12,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { FantraxSession, HawksSources } from "../src/lib/hawks";
-import { MissingFodsCookieError, type ReadDeps, armReadToken, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
+import { MissingFodsCookieError, type ReadDeps, armReadToken, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -137,6 +137,17 @@ describe("starting reads", () => {
     const started: string[] = [];
     expect(await startStaleReads(db, async (id) => void started.push(id), { now: new Date(now.getTime() + 5 * 60_000) })).toEqual([request.id]);
     await close();
+  });
+
+  it("takes the request id from the SDK's object or the site's JSON string, and refuses a payload without one", () => {
+    const id = "a961be01-16de-4a68-8300-cd13639df07f";
+    expect(readRequestIdOf({ requestId: id })).toBe(id);
+    // What Trigger.dev delivered for the site's "Read from FODS now" on Oct 30 2026 (run_06gp0nq2n82g3mtj99ls9vtca2).
+    expect(readRequestIdOf(JSON.stringify({ requestId: id }))).toBe(id);
+    expect(() => readRequestIdOf("not json")).toThrow(/not JSON/);
+    expect(() => readRequestIdOf(JSON.stringify({}))).toThrow(/no requestId/);
+    expect(() => readRequestIdOf(undefined)).toThrow(/no requestId/);
+    expect(() => readRequestIdOf({ requestId: "" })).toThrow(/no requestId/);
   });
 
   it("slims a page for the archive", () => {
