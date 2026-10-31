@@ -10,7 +10,7 @@
 import { ACTION_TYPES, type ActionType, type AutomationLevel } from "@fa/core";
 import { and, eq, isNull, or } from "drizzle-orm";
 import type { Db } from "./client";
-import { type LeagueSettings, type PreferenceKey, type TradeNote, leagues, pauses } from "./schema";
+import { type LeagueSettings, type PreferenceKey, type TradeNote, type TradeReactionRecord, leagues, pauses } from "./schema";
 
 /** The levels the site may set. */
 export const SITE_LEVELS = ["off", "observe", "recommend", "approve"] as const satisfies readonly AutomationLevel[];
@@ -154,6 +154,38 @@ export async function updatePreferences(db: Db, leagueId: string, edit: Preferen
   stamp(next, "preferences", keys, actor, now);
   await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
   return next;
+}
+
+const TRADE_REACTION_REASONS = ["up", "gives-too-much", "wrong-player", "wrong-team", "not-now"] as const;
+const TRADE_REACTIONS_KEPT = 300;
+
+/**
+ * Kyle's reaction to a Brainstorm idea (Oct 31 2026): appended to `settings.tradeReactions` (the same reaction to the
+ * same idea on the same day is one), the newest 300 kept. Returns whether it was new.
+ */
+export async function recordTradeReaction(db: Db, leagueId: string, r: TradeReactionRecord, actor: string, now: Date = new Date()): Promise<{ created: boolean }> {
+  if (!(TRADE_REACTION_REASONS as readonly string[]).includes(r.reason)) throw new SettingsError(`not a reaction: ${r.reason}`);
+  if (!["sell", "buy", "absorb"].includes(r.kind)) throw new SettingsError(`not an idea kind: ${r.kind}`);
+  if (r.reason === "wrong-player" && !r.player) throw new SettingsError("a wrong-player reaction names the player");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date)) throw new SettingsError(`not a date: ${r.date}`);
+  const clean: TradeReactionRecord = {
+    key: text(r.key, "the idea", 200),
+    kind: r.kind,
+    teamId: text(r.teamId, "the team id", 40),
+    teamName: text(r.teamName, "the team", 60),
+    focus: text(r.focus, "the player", 60),
+    reason: r.reason,
+    ...(r.player ? { player: text(r.player, "the player", 60) } : {}),
+    date: r.date,
+    by: actor,
+    at: now.toISOString(),
+  };
+  const current = await settingsOf(db, leagueId);
+  const list = current.tradeReactions ?? [];
+  if (list.some((x) => x.key === clean.key && x.reason === clean.reason && x.player === clean.player && x.date === clean.date)) return { created: false };
+  const next: LeagueSettings = { ...current, tradeReactions: [...list, clean].slice(-TRADE_REACTIONS_KEPT) };
+  await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
+  return { created: true };
 }
 
 /** The pauses in force for a league: its own (whole league or one move type) and global ones. */
