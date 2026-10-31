@@ -106,6 +106,18 @@ describe("the Hawks' trade grade on the site", () => {
       { seasons: [2027, 2028, 2029, 2030, 2031], weights: [1, 0.9, 0.81, 0.9 ** 3, 0.9 ** 4], gamesLeft: Math.max(...ros.map((x) => x.gamesRemaining)) },
     );
     expect(r.dynasty).toEqual(direct);
+    expect(r.dynastyToday).toBeUndefined();
+    // Kyle's trade weights on the plan (Oct 31 2026): the verdict by them, today's ×0.9 grade beside, both direct grades.
+    const weighted = JSON.parse(JSON.stringify({ ...dynasty, window: { seasons: 5, decay: 0.9, weights: [0.5, 0.7, 0.9, 1, 1] } }));
+    const w = gradeHawksTrade({ date: "2026-10-27", me: { ...me, dynasty: weighted }, them: { ...them, dynasty: weighted }, give, get, givePicks: [pick], ruleset });
+    const directW = gradeNbaDynastyTrade(
+      { roster: [...dynastyAssets(me, dynasty), pickAsset], gives: [...give, pickAsset.id] },
+      { roster: dynastyAssets(them, dynasty), gives: get },
+      { seasons: [2027, 2028, 2029, 2030, 2031], weights: [0.5, 0.7, 0.9, 1, 1], gamesLeft: Math.max(...ros.map((x) => x.gamesRemaining)) },
+    );
+    expect(w.dynasty).toEqual(directW);
+    expect(w.dynastyToday).toEqual(direct);
+    expect(w.dynasty!.reasons[0]).toMatch(/seasons weighted 0\.50 \/ 0\.70 \/ 0\.90 \/ 1\.00 \/ 1\.00/);
     expect(r.dynasty!.give.map((a) => a.name)).toEqual(["Jordan Poole", "2030 1st (ATL)"]);
     expect(r.dynasty!.reasons.join(" ")).toMatch(/Kyle Kuzma: missed all of 2025-26/);
     expect(r.grade).toEqual(gradeNbaTrade({ roster: ros, gives: give }, { roster: ros, gives: get }));

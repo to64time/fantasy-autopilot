@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./nba-trade": "./src/nba/trade.ts",
+    "./nba-trade-rules": "./src/nba/trade-rules.ts",
     "./nba-league": "./src/nba/league.ts",
     "./nba-calendar": "./src/nba/calendar.ts",
     "./trade-notes": "./src/trade-notes.ts",

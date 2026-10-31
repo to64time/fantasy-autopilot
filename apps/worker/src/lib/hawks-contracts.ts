@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
 import { type Db, actionEvents, actions, recordIntent, recordNote, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { type BoardValue, type ContractBoard, type ExpiringDefault, type HawksCalendar, type RosPlayerValue, contractBoard, daysUntil, goingRate, pacificDay, parseHawksCalendar, rateSamples, seasonText, starterLine } from "@fa/planner";
+import { type BoardValue, type ContractBoard, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type RosPlayerValue, contractBoard, daysUntil, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -33,12 +33,15 @@ export interface FrontOffice {
   freeAgents?: { perList: number; push: "would-start" | "never"; gLeagueClaimsInSeason: boolean };
   /** The league's Slack as data (Kyle, Oct 28 2026; docs/SLACK-INTEL.md). */
   slack?: { connection: "user-token"; channels: "all"; dms: boolean; draft: boolean; push: boolean; days: number };
+  /** How trade ideas think (Kyle, Oct 31 2026; docs/TRADE-BRAINSTORM.md). */
+  trades?: HawksTradeRules;
 }
 
 export function frontOfficeConfig(): FrontOffice {
   const raw = JSON.parse(readFileSync(repoFile("leagues/hawks/front-office.json"), "utf8")) as Partial<FrontOffice>;
   if (typeof raw.competeSeason !== "number" || !raw.expiringDefault || !raw.reminders) throw new Error("leagues/hawks/front-office.json: competeSeason, expiringDefault and reminders are required");
-  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}), ...(raw.slack ? { slack: raw.slack } : {}) };
+  const trades = raw.trades ? parseTradeRules(raw.trades, raw.trades.weights?.length ?? 0) : undefined;
+  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}), ...(raw.slack ? { slack: raw.slack } : {}), ...(trades ? { trades } : {}) };
 }
 
 /** A team's values as `hawksTeamValues` / the plan carry them (only what the board reads). */

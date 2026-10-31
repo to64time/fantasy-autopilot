@@ -39,6 +39,7 @@ import { and, desc, eq, gte } from "drizzle-orm";
 import { cancelOpenLineups } from "./auto";
 import { type JsonBrowser, connectBrowserless, fetchJsonInBrowser } from "./browserless";
 import { env, repoFile } from "./env";
+import { frontOfficeConfig } from "./hawks-contracts";
 
 export interface HawksSources {
   /** The ruleset the plan runs under (set by `loadHawksSources` callers; the matchup helpers need it). */
@@ -66,8 +67,11 @@ export type HawksDynastySources = DynastySources;
 export interface HawksDynasty {
   model: string;
   currentSeason: number;
-  /** Kyle's window (the fit's): the site weighs the seasons without the fit. */
-  window: { seasons: number; decay: number };
+  /**
+   * Kyle's window (the fit's seasons and ×decay, today's grade) and his trade weights (Oct 31 2026: 0.5 / 0.7 / 0.9 /
+   * 1.0 / 1.0, `front-office.json` `trades.weights`): the site grades with `weights`, today's beside it.
+   */
+  window: { seasons: number; decay: number; weights?: number[] };
   values: NbaDynastyValue[];
   picks: Array<{ year: number; round: 1 | 2; values: number[] }>;
   note?: string;
@@ -405,15 +409,22 @@ async function loadDynastySources(season: number, ruleset: Ruleset, text: (key: 
  * table; undefined without a fit, and a note instead of values when the inputs could not be loaded. A player off this
  * season's ESPN rosters is found by name in the past seasons' lines (unique matches only), so last season counts.
  */
+/** The fit's window with Kyle's trade weights on it, when `front-office.json` has them for every season. */
+export function tradeWindow(window: { seasons: number; decay: number }): HawksDynasty["window"] {
+  const weights = frontOfficeConfig().trades?.weights;
+  if (weights && weights.length !== window.seasons) throw new Error(`front-office.json trades.weights has ${weights.length} seasons, the dynasty window ${window.seasons}`);
+  return { ...window, ...(weights ? { weights } : {}) };
+}
+
 export function hawksDynasty(players: ReadonlyArray<{ id: string; name: string; athleteId?: string }>, sources: HawksSources, fit: DynastyFit | undefined, aliases: Record<string, string> = {}, guard?: NameGuard): HawksDynasty | undefined {
   if (!fit) return undefined;
   const d = sources.dynasty;
-  if (!d) return { model: fit.version, currentSeason: 0, window: fit.window, values: [], picks: [], note: sources.dynastyError ?? "dynasty inputs were not loaded for this run" };
+  if (!d) return { model: fit.version, currentSeason: 0, window: tradeWindow(fit.window), values: [], picks: [], note: sources.dynastyError ?? "dynasty inputs were not loaded for this run" };
   // The current season's start (study C, Oct 28 2026): each team's games so far, capped at the largest shipped checkpoint.
   const maxCheckpoint = Math.max(0, ...(fit.aging.start?.checkpoints.map((c) => c.n) ?? []));
   const start = fit.aging.start && sources.ruleset ? seasonStartLines([...flatten(sources.history)].filter((g) => g.season === d.currentSeason), sources.ruleset, maxCheckpoint) : undefined;
   const values = nbaDynastyValues({ fit, currentSeason: d.currentSeason, seasons: d.seasons, draft: d.draft, ...(start ? { start } : {}) }, dynastyPlayerInputs(players, { dynasty: d, espnRosters: sources.espnRosters, history: sources.history }, aliases, guard));
-  return { model: fit.version, currentSeason: d.currentSeason, window: fit.window, values, picks: dynastyPickTable(fit, d.currentSeason) };
+  return { model: fit.version, currentSeason: d.currentSeason, window: tradeWindow(fit.window), values, picks: dynastyPickTable(fit, d.currentSeason) };
 }
 
 export async function loadHawksRoster(client: FantraxClient): Promise<FantraxRoster> {

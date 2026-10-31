@@ -11,8 +11,9 @@ import { actionEvents, actions, applyDecision, leagues, snapshots } from "@fa/db
 import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
-import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, boardValues, contractReminders, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
-import { hawksConfig } from "../src/lib/hawks";
+import { parseTradeRules } from "@fa/planner";
+import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, boardValues, contractReminders, frontOfficeConfig, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
+import { hawksConfig, tradeWindow } from "../src/lib/hawks";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const page = parseMyTeamPage(readFileSync(root + "fixtures/hawks/fods/my-team-2026-10-20.html", "utf8"));
@@ -188,5 +189,23 @@ describe("the reminders: push + to-do, 14 and 3 days before", () => {
     await refreshContractBoard(db, { now: dec31, ruleset, season: 2027, league: leagueInput(dec31), fo: FO });
     expect(await contractReminders(db, { now: dec31, notify })).toMatchObject({ cancelled: 1, pushes: 0 });
     await close();
+  });
+});
+
+describe("Kyle's trade rules (Oct 31 2026, front-office.json trades)", () => {
+  it("are read with the weights one per season, and ride on the plan's dynasty window beside today's decay", () => {
+    const fo = frontOfficeConfig();
+    expect(fo.trades).toMatchObject({ weights: [0.5, 0.7, 0.9, 1, 1], untouchable: ["Darryn Peterson"], withhold: { maxShare: 0.5, flag: "ask-commissioner" }, maxPerSide: 3 });
+    expect(fo.trades!.delivery.digest).toEqual({ day: "monday", hourPt: 9, perGroup: 3 });
+    expect(tradeWindow({ seasons: 5, decay: 0.9 })).toEqual({ seasons: 5, decay: 0.9, weights: [0.5, 0.7, 0.9, 1, 1] });
+    expect(() => tradeWindow({ seasons: 4, decay: 0.9 })).toThrow(/5 seasons, the dynasty window 4/);
+  });
+
+  it("refuse weights that do not fit the window, or withholding beyond the CBA's half", () => {
+    const ok = JSON.parse(readFileSync(root + "leagues/hawks/front-office.json", "utf8")).trades;
+    expect(() => parseTradeRules({ ...ok, weights: [1, 1, 1] }, 5)).toThrow(/5 numbers between 0 and 1/);
+    expect(() => parseTradeRules({ ...ok, weights: [0.5, 0.7, 0.9, 1, 1.2] }, 5)).toThrow(/between 0 and 1/);
+    expect(() => parseTradeRules({ ...ok, withhold: { maxShare: 0.6, flag: "ask-commissioner" } }, 5)).toThrow(/at most 0\.5/);
+    expect(parseTradeRules(undefined, 5)).toBeUndefined();
   });
 });

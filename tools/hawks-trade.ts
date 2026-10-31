@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { type FantraxRoster, parseRosterInfo } from "@fa/connector-fantrax";
 import { ESPN_TEAM_IDS, SOURCES, easternDay, fetchBytes, fetchText, latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaDraft, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { type DynastyFit, type DynastySeason, type NbaFit, buildDynastySeason, windowWeights } from "@fa/models";
-import { DEPTH_RANK_MINUTES, type DynastyAsset, type DynastySources, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dynastyPlayerInputs, gradeNbaDynastyTrade, gradeNbaTrade, nbaAppearances, nbaDynastyValues, nbaRestOfSeason, resolveNbaIds, seasonLabel } from "@fa/planner";
+import { DEPTH_RANK_MINUTES, type DynastyAsset, type DynastySources, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dynastyPlayerInputs, gradeNbaDynastyTrade, gradeNbaTrade, nbaAppearances, parseTradeRules, nbaDynastyValues, nbaRestOfSeason, resolveNbaIds, seasonLabel } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
 
 function arg(name: string, fallback = ""): string {
@@ -103,9 +103,14 @@ async function main(): Promise<void> {
   }
   const g = gradeNbaTrade({ roster: myRos, gives: give }, { roster: theirRos, gives: get });
   const r1 = (x: number) => (x >= 0 ? "+" : "") + (Math.round(x * 10) / 10).toFixed(1);
-  const d = gradeNbaDynastyTrade({ roster: myAssets, gives: give }, { roster: theirAssets, gives: get }, { seasons: seasonsList, weights: windowWeights(dynastyFit), gamesLeft: Math.max(0, ...myRos.map((r) => r.gamesRemaining)) });
-  console.log(`\nDynasty (${seasonsList.length} seasons × ${dynastyFit.window.decay} each): ${d.verdict.toUpperCase()} — ${d.reasons.join("; ")}`);
+  // Kyle's trade weights (Oct 31 2026, front-office.json trades.weights) as on the site, today's × decay beside.
+  const tradeWeights = parseTradeRules(JSON.parse(readFileSync(join(root, "leagues/hawks/front-office.json"), "utf8")).trades, dynastyFit.window.seasons)?.weights;
+  const gamesLeft = Math.max(0, ...myRos.map((r) => r.gamesRemaining));
+  const today = gradeNbaDynastyTrade({ roster: myAssets, gives: give }, { roster: theirAssets, gives: get }, { seasons: seasonsList, weights: windowWeights(dynastyFit), gamesLeft });
+  const d = tradeWeights ? gradeNbaDynastyTrade({ roster: myAssets, gives: give }, { roster: theirAssets, gives: get }, { seasons: seasonsList, weights: tradeWeights, gamesLeft }) : today;
+  console.log(`\nDynasty (${seasonsList.length} seasons, weighted ${d.weights.map((w) => w.toFixed(2)).join(" / ")}): ${d.verdict.toUpperCase()} — ${d.reasons.join("; ")}`);
   console.log(`  me per game ${r1(d.my.perGame)} (weighted ${r1(d.my.delta)}); them per game ${r1(d.their.perGame)}`);
+  if (tradeWeights) console.log(`  by today's weights (× ${dynastyFit.window.decay} each): ${today.verdict} · me per game ${r1(today.my.perGame)}; them ${r1(today.their.perGame)}`);
   console.log("\nThis season only (rest of season):");
   console.log(`\nGive ${give.join(", ")} (ROS ${g.giveRos.toFixed(1)}) for ${get.join(", ")} (ROS ${g.getRos.toFixed(1)})`);
   console.log(`  me:   ${g.my.before.toFixed(1)} → ${g.my.after.toFixed(1)} (${r1(g.my.delta)}; next 7 days ${r1(g.my.horizonDelta)})`);
