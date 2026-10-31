@@ -45,6 +45,18 @@ repo root (untracked, from 3g) stashes local changes before pulling; it was not 
    salary checks on ideas wait on it). `fods-login-required` resolved on the site (10:14:25 PM PT, from Kyle's Chrome,
    which is signed in to the site). Fix not built (ask Kyle): the task to accept both shapes and the site to send an
    object.
+4. **The league's Slack read app — started, not created.** api.slack.com in the built-in browser is signed in to the
+   Fantasy Autopilot workspace only, and Kyle's Chrome is not signed in to Slack on the web, so "Create from scratch"
+   (name "Hawks front office" typed) offers no The Dynasty Association: Kyle signs in to that workspace in the
+   built-in browser himself (Add new workspace), then the app (user scopes `search:read channels:read groups:read
+   im:read mpim:read users:read`, nothing else), Install (or Request to Install for Memphis) and `SLACK_USER_TOKEN`
+   (Kyle pastes; Production, Secret). At ~10:17 PM PT the link to Kyle's computer dropped ("device not connected to
+   the bridge"); the loop kept passing (10:15:27 PM PT).
+5. Optional Yahoo cloud browser (SETUP §9): not started; Kyle asked to be asked first.
+
+**Next chat on Kyle's computer:** step 2 (where ATMFL's scans live), step 4 from the Slack sign-in, the read-payload
+fix if Kyle wants it, step 5 if he says so; the archived `fods-rosters` page against `parseRostersPage`. Sunday Nov 1
+8:30 AM PST (clocks fall back at 2 AM): Approve the Week 8 lineup; the loop window must still be open.
 
 ## Session 3w — Friday Oct 30, 2026 (evening PT) — the later-week rank switched on; the PC loop is off
 The 3j chat (`claude/happy-pascal-43dq2w`), woken by its own Friday 8 AM reminder; worked from about 8 PM PT.
