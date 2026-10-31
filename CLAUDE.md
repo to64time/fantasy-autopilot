@@ -350,7 +350,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   seasons' box parquet, two drafts and last season's birthdates, `hawksDynasty`), or the salaries from FODS → `fods-my-team` (with the ruleset) + `fods-rosters`;
   started by the site with the multi-use token `armReadToken` keeps in `task_tokens`, or by the quarter-hour
   `hawks-execute` pass; `lib/hawks-reads.ts`) and `hawks-cap` (the salary read nightly at 10:40 PM PT; a FODS sign-in
-  failure is a non-blocking `fods-login-required` exception), which then starts **`hawks-league`** (Kyle, Oct 27 2026:
+  failure is a non-blocking `fods-login-required` exception; **once a month** (Kyle, Oct 31 2026: "maybe monthly just
+  for your info") the same read loads every team's cap table, `/nba/team/<uuid>/cap-table` with the uuids from the
+  League Index cards, the Hawks' own too, into one `fods-cap-tables` snapshot (`readCapTables`: each team's page through
+  `parseCapTablePage`, **unverified**, with the slimmed raw pages; due when no read in 30 days loaded five in six
+  pages; a 150 s budget; a page failing is noted per team)), which then starts **`hawks-league`** (Kyle, Oct 27 2026:
   the league map, nightly; `lib/hawks-league.ts` `sweepHawksLeague`: one Browserless Fantrax session reads the
   standings and all 30 rosters, every team valued by `hawksTeamValues`, `@fa/planner` `nba/league.ts` `leagueMap`
   (timeline by this season's lineup-value rank: top 10 contenders, bottom 10 rebuilders; needs by slot; ages) and
@@ -487,7 +491,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   itself, `hawksPreTipBooking`), never a cron of its own. **Browserless free plan: 1,000 units a month** (a unit = up
   to 30 s of one connection; 2-minute sessions): a Hawks plan run is about 1 unit, a lineup save about 1, so three runs
   a day with their saves come to about 180 a month, and ESPN's live injury list read at each run about 90 more (≈270);
-  the nightly FODS salary read about 30 more and each trade-partner read about 1 (≈300 with a few reads a week), the
+  the nightly FODS salary read about 30 more (the monthly cap tables about 3-4 more) and each trade-partner read about 1 (≈300 with a few reads a week), the
   nightly league map (all 30 rosters and the free-agent pool in one session) about 2-3 a night, ≈80 a month (≈380); the
   rest is the room for Yahoo in the cloud. The hourly Slack read (`hawks-slack`) uses no Browserless: Slack's own API
   with Kyle's read-only user token (`SLACK_USER_TOKEN`, SETUP §11); `scans-dispatch` (every 15 min, micro) makes 8 of

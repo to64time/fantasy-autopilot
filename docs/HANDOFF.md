@@ -4,6 +4,20 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3y, after midnight — the FODS deep dive; every team's cap table once a month
+- **Deep dive (Kyle: "look at every team and player ... how much they are getting paid and for how long")**, from the
+  archived League Index (Oct 30, 10:55 PM PT) in Supabase SQL joined to the nightly league map's values: 4 teams over
+  apron 2 (SAS $277.9M, PHI $266.0M, ORL $240.4M, MEM $231.8M), 6 between the aprons (GSW and MIL each under $400k
+  below apron 2), 5 in the tax (CLE $65k over), 13 over the cap (ATL $199.4M, $981k under the tax), 2 under it (NOP
+  $5.8M room, CHA $16.1M room, $393k above the floor). Hawks: $101.5M expiring after 2026-27 (Kuzma, Poole,
+  Bogdanovic, Grant Williams, Cole Anthony); $104.7M committed to the active unit for 2027-28 (≈$60M under this
+  season's cap if all five are renounced). 525 of 548 FODS rows matched a Fantrax name; 416 have a per-game figure.
+- **Contract lengths for the other 29 teams** are not on the League Index. Kyle (Oct 31, ~12:10 AM PT): monthly, "just
+  for your info and more". Built on `claude/fods-cap-tables`: `readCapTables` in the nightly salary read when due
+  (CLAUDE.md → `hawks-cap`). **Next after the first read:** check the Hawks' cap table against My Team, fix
+  `parseCapTablePage` if its layout differs, then mark it verified, drop the raw pages, and let the going rate use the
+  contract types.
+
 ## Session 3y — Friday Oct 30, 2026 (9:30 PM PT on) — FODS's Rosters page read: the League Index cards
 A cloud chat beside Session 3x (Kyle's to-do on his PC); checked 3x's results in Supabase (the loop passing as
 `pc:DESKTOP-L652VNE:23704`, the first FODS and Slack reads, no open exception), then fixed the Rosters page.
