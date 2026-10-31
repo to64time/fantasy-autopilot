@@ -41,6 +41,8 @@ export interface HawksLeagueSnapshot {
   freeAgentsNote?: string;
   /** The league talk the ideas were ranked with, or why there was none. */
   talkNote?: string;
+  /** How the trade brainstorm went last night (Kyle, Oct 31 2026; the Brainstorm page). */
+  brainstormNote?: string;
 }
 
 export const IDEA_TIMELINES = ["contender", "middle", "rebuilder"] as const;

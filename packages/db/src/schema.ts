@@ -142,6 +142,26 @@ export interface LeagueSettings {
    * keys he set there. Set up database keeps them unless registry_from_file is ticked (Kyle, Oct 27 2026).
    */
   siteEdits?: SiteEdits;
+  /**
+   * Kyle's reactions on the Hawks' Brainstorm page (Oct 31 2026; docs/TRADE-BRAINSTORM.md), oldest first: a thumbs-up,
+   * or a thumbs-down with one reason that later ideas follow. Set up database never touches them.
+   */
+  tradeReactions?: TradeReactionRecord[];
+}
+
+export interface TradeReactionRecord {
+  /** The idea's key (`sell:<player>:<team id>`). */
+  key: string;
+  kind: "sell" | "buy" | "absorb";
+  teamId: string;
+  teamName: string;
+  focus: string;
+  reason: "up" | "gives-too-much" | "wrong-player" | "wrong-team" | "not-now";
+  player?: string;
+  /** YYYY-MM-DD (Pacific). */
+  date: string;
+  by?: string;
+  at?: string;
 }
 
 export interface SiteEdits {

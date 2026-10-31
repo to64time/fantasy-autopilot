@@ -1,0 +1,187 @@
+/**
+ * The Hawks' trade brainstorm (Kyle, Oct 31 2026; docs/TRADE-BRAINSTORM.md) on small made-up rosters: the three
+ * versions, Kyle's rules (the sell list, Peterson untouchable, picks back, withholding flagged), the three kinds, his
+ * reactions, and the digest's groups. Every version's numbers equal the Trades page's dynasty grade.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, type TradeReaction, brainstormLine, brainstormTrades, decayWeights, gradeNbaDynastyTrade, parseTradeRules } from "../src";
+
+const root = new URL("../../../", import.meta.url).pathname;
+const rules = parseTradeRules(JSON.parse(readFileSync(root + "leagues/hawks/front-office.json", "utf8")).trades, 5)!;
+
+const player = (id: string, values: number[], extra: Partial<BrainstormAsset> = {}): BrainstormAsset => ({ id, name: extra.name ?? id, kind: "player", values, ...extra });
+const pick = (year: number, round: 1 | 2, from: string, values: number[], fromTimeline?: BrainstormTeam["timeline"]): BrainstormAsset => ({ id: `pick:${year}|${round}|${from}`, name: `${year} ${round === 1 ? "1st" : "2nd"} (${from})`, kind: "pick", values, pick: { year, round, from, ...(fromTimeline ? { fromTimeline } : {}) } });
+const depth = (prefix: string, n: number, v: number, salary: number) => Array.from({ length: n }, (_, i) => player(`${prefix}${i}`, [v, v, v, v, v], { salary, through: "2028-29", age: 27 }));
+
+function me(): BrainstormInput["me"] {
+  return {
+    name: "Atlanta Hawks",
+    players: [
+      player("kuz", [1200, 900, 600, 300, 100], { name: "Kyle Kuzma", salary: 35_000_000, through: "2026-27", age: 31 }),
+      player("pet", [1300, 1500, 1700, 1600, 1500], { name: "Darryn Peterson", salary: 13_195_320, through: "2030-31", age: 20 }),
+      player("cam", [0, 300, 300, 200, 0], { name: "Cameron Thomas", salary: 24_150_000, through: "2028-29", age: 25 }),
+      ...depth("a", 6, 800, 5_000_000),
+    ],
+    picks: [pick(2027, 1, "ATL", [0, 629, 826, 901, 893], "rebuilder"), pick(2028, 1, "ATL", [0, 0, 629, 826, 901], "rebuilder"), pick(2029, 1, "CLE", [0, 0, 0, 629, 826], "middle"), pick(2027, 2, "ATL", [0, 161, 219, 225, 236], "rebuilder")],
+  };
+}
+
+const contender = (): BrainstormTeam => ({
+  teamId: "con",
+  name: "Contender",
+  timeline: "contender",
+  payroll: 205_000_000,
+  players: [...depth("c", 7, 900, 6_000_000), player("kid", [300, 500, 800, 1000, 1100], { name: "Kid", age: 21, salary: 3_000_000 })],
+  picks: [pick(2027, 1, "CON", [0, 629, 826, 901, 893], "contender"), pick(2028, 1, "CON", [0, 0, 629, 826, 901], "contender"), pick(2027, 2, "CON", [0, 161, 219, 225, 236], "contender")],
+  shopping: [],
+});
+
+const seller = (): BrainstormTeam => ({
+  teamId: "sel",
+  name: "Seller",
+  timeline: "middle",
+  payroll: 180_000_000,
+  // A thin roster (a seller): the picks and a vet coming back reach its lineup.
+  players: [...depth("s", 5, 600, 6_000_000), player("star", [900, 1200, 1500, 1700, 1800], { name: "Young Star", age: 22, salary: 14_000_000 })],
+  picks: [],
+  shopping: ["Young Star"],
+});
+
+const apron = (): BrainstormTeam => ({
+  teamId: "apr",
+  name: "Apron",
+  timeline: "middle",
+  payroll: 230_000_000,
+  players: [...depth("p", 7, 850, 8_000_000), player("bad", [200, 150, 100, 50, 0], { name: "Bad Deal", salary: 30_000_000, age: 32 })],
+  picks: [pick(2027, 1, "APR", [0, 629, 826, 901, 893], "middle"), pick(2027, 2, "APR", [0, 161, 219, 225, 236], "middle")],
+  shopping: [],
+});
+
+const base = (over: Partial<BrainstormInput> = {}): BrainstormInput => ({ me: me(), teams: [contender(), seller(), apron()], rules, decay: 0.9, gamesLeft: 72, currentSeason: "2026-27", apron2: 221_686_000, date: "2026-10-31", ...over });
+const seasons = [2027, 2028, 2029, 2030, 2031];
+
+describe("the Hawks' trade brainstorm", () => {
+  it("sells an expiring vet in three versions: ask > expected > walk-away for me, the expected costing them nothing", () => {
+    const b = brainstormTrades(base());
+    const idea = b.ideas.find((i) => i.kind === "sell" && i.focus.name === "Kyle Kuzma" && i.teamId === "con")!;
+    expect(idea).toBeDefined();
+    expect(idea.tags).toContain("contender");
+    const by = Object.fromEntries(idea.versions.map((v) => [v.label, v]));
+    expect(by.expected!.themPerGame).toBeGreaterThanOrEqual(0);
+    expect(by.expected!.mePerGame).toBeGreaterThanOrEqual(0);
+    if (by.ask) expect(by.ask.mePerGame).toBeGreaterThan(by.expected!.mePerGame);
+    if (by["walk-away"]) {
+      expect(by["walk-away"].mePerGame).toBeLessThan(by.expected!.mePerGame);
+      expect(by["walk-away"].mePerGame).toBeGreaterThanOrEqual(0);
+    }
+    expect(idea.redTeam.join(" ")).toMatch(/contender: its firsts are likely late picks/);
+    expect(idea.rebuttal).toMatch(/Stay the course/);
+    expect(brainstormLine(idea)).toMatch(/^Contender: Kyle Kuzma for /);
+  });
+
+  it("every version's numbers are the Trades page's dynasty grade: mine by Kyle's weights and by today's, theirs by their window", () => {
+    const input = base();
+    const b = brainstormTrades(input);
+    const teams = new Map(input.teams.map((t) => [t.teamId, t]));
+    const all = [...input.me.players, ...input.me.picks];
+    for (const idea of b.ideas) {
+      const team = teams.get(idea.teamId)!;
+      const theirs = [...team.players, ...team.picks];
+      for (const v of idea.versions) {
+        const give = v.give.map((id) => all.find((a) => a.id === id)!);
+        const get = v.get.map((id) => theirs.find((a) => a.id === id)!);
+        const mineSide = { roster: [...input.me.players, ...give.filter((a) => a.kind === "pick")], gives: v.give };
+        const theirSide = { roster: [...team.players, ...get.filter((a) => a.kind === "pick")], gives: v.get };
+        expect(gradeNbaDynastyTrade(mineSide, theirSide, { seasons, weights: rules.weights, gamesLeft: 72 }).my.perGame).toBeCloseTo(v.mePerGame, 1);
+        expect(gradeNbaDynastyTrade(mineSide, theirSide, { seasons, weights: decayWeights(0.9, 5), gamesLeft: 72 }).my.perGame).toBeCloseTo(v.mePerGameToday, 1);
+        const w = decayWeights({ contender: 0.5, middle: 0.8, rebuilder: 0.9 }[team.timeline], 5);
+        expect(gradeNbaDynastyTrade(mineSide, theirSide, { seasons, weights: w, gamesLeft: 72 }).their.perGame).toBeCloseTo(v.themPerGame, 1);
+      }
+    }
+  });
+
+  it("never offers Darryn Peterson, and sells the contracts ending this season plus Cam Thomas by name", () => {
+    const b = brainstormTrades(base());
+    expect(b.ideas.flatMap((i) => i.versions.flatMap((v) => v.giveNames))).not.toContain("Darryn Peterson");
+    const sold = new Set(b.ideas.filter((i) => i.kind === "sell").map((i) => i.focus.name));
+    expect([...sold].sort()).toEqual(["Cameron Thomas", "Kyle Kuzma"].filter((n) => sold.has(n)).sort());
+    expect(sold.has("Kyle Kuzma")).toBe(true);
+    expect(b.notes[0]).toMatch(/to sell \(Kyle Kuzma, Cameron Thomas\).*untouchable: Darryn Peterson/);
+  });
+
+  it("buys a shopped player who fits 2029-30 with picks and expiring salary; the walk-away pays them more", () => {
+    const b = brainstormTrades(base());
+    const idea = b.ideas.find((i) => i.kind === "buy" && i.focus.name === "Young Star")!;
+    expect(idea).toBeDefined();
+    expect(idea.tags).toContain("trade-block");
+    expect(idea.notes[0]).toMatch(/trade block/);
+    const by = Object.fromEntries(idea.versions.map((v) => [v.label, v]));
+    expect(by.expected!.getNames).toEqual(["Young Star"]);
+    expect(by.expected!.themPerGame).toBeGreaterThanOrEqual(0);
+    if (by["walk-away"]) expect(by["walk-away"].themPerGame).toBeGreaterThan(by.expected!.themPerGame);
+    for (const v of idea.versions) expect(v.giveNames.every((n) => n !== "Darryn Peterson" && (n.includes("(") || ["Kyle Kuzma", "Cameron Thomas"].includes(n)))).toBe(true);
+  });
+
+  it("absorbs a bad contract from a team over apron 2, picks attached, sending only expiring or sell-list salary", () => {
+    const b = brainstormTrades(base());
+    const idea = b.ideas.find((i) => i.kind === "absorb" && i.focus.name === "Bad Deal")!;
+    expect(idea).toBeDefined();
+    expect(idea.tags).toContain("apron-2");
+    for (const v of idea.versions) {
+      expect(v.getNames[0]).toBe("Bad Deal");
+      expect(v.giveNames.every((n) => ["Kyle Kuzma", "Cameron Thomas"].includes(n))).toBe(true);
+    }
+    expect(idea.redTeam[0]).toMatch(/Taking Bad Deal adds \$30\.0M this season \(his contract's length is not read yet/);
+  });
+
+  it("withholds up to half the year-1 salary when a version only fails on salary, and flags it to ask the commissioner", () => {
+    // Every team takes in at most $20M: Kuzma's $35M fails by $15M, within half of it; Cam Thomas's $24.15M by $4.15M.
+    const salary: BrainstormInput["salary"] = (_team, give, _get, withheld) => {
+      const incoming = give.reduce((s, a) => s + (a.salary ?? 0), 0) - (withheld?.amount ?? 0);
+      return incoming <= 20_000_000 ? { verdict: "legal" } : { verdict: "illegal", note: "over 125%", excess: incoming - 20_000_000 };
+    };
+    const b = brainstormTrades(base({ salary }));
+    const v = b.ideas.find((i) => i.kind === "sell" && i.focus.name === "Kyle Kuzma")!.versions.find((x) => x.label === "expected")!;
+    expect(v.withheld).toEqual({ id: "kuz", name: "Kyle Kuzma", amount: 15_000_000 });
+    expect(v.salary.verdict).toBe("unclear");
+    expect(v.salary.note).toMatch(/withholds \$15\.0M of Kyle Kuzma's year-1 salary: ask the commissioner/);
+    expect(b.ideas.find((i) => i.versions.some((x) => x.withheld))!.redTeam.join(" ")).toMatch(/Withholding salary/);
+    // Past half (a $10M limit: $25M over), no withholding can save it: Kuzma is not sold alone.
+    const tight: BrainstormInput["salary"] = (_t, give, _g, withheld) => {
+      const incoming = give.reduce((s, a) => s + (a.salary ?? 0), 0) - (withheld?.amount ?? 0);
+      return incoming <= 10_000_000 ? { verdict: "legal" } : { verdict: "illegal", excess: incoming - 10_000_000 };
+    };
+    expect(brainstormTrades(base({ salary: tight })).ideas.some((i) => i.kind === "sell" && i.focus.name === "Kyle Kuzma")).toBe(false);
+  });
+
+  it("follows Kyle's reactions: not now hides for 14 days, wrong team ranks lower, wrong player is never used, gives too much raises the floor", () => {
+    const first = brainstormTrades(base());
+    const sell = first.ideas.find((i) => i.kind === "sell" && i.focus.name === "Kyle Kuzma" && i.teamId === "con")!;
+    const r = (reason: TradeReaction["reason"], extra: Partial<TradeReaction> = {}): TradeReaction => ({ key: sell.key, kind: "sell", teamId: "con", teamName: "Contender", focus: "Kyle Kuzma", reason, date: "2026-10-31", ...extra });
+    const snoozed = brainstormTrades(base({ reactions: [r("not-now")] }));
+    expect(snoozed.ideas.some((i) => i.key === sell.key)).toBe(false);
+    expect(snoozed.snoozed).toEqual([{ key: sell.key, until: "2026-11-14" }]);
+    expect(brainstormTrades(base({ reactions: [r("not-now")], date: "2026-11-14" })).ideas.some((i) => i.key === sell.key)).toBe(true);
+    const lower = brainstormTrades(base({ reactions: [r("wrong-team")] })).ideas.find((i) => i.key === sell.key)!;
+    expect(lower.score).toBeCloseTo(sell.score - 0.5, 2);
+    const noKid = brainstormTrades(base({ reactions: [r("wrong-player", { player: "Kid" })] })).ideas.find((i) => i.key === sell.key);
+    expect((noKid?.versions ?? []).flatMap((v) => v.getNames)).not.toContain("Kid");
+    const pricier = brainstormTrades(base({ reactions: [r("gives-too-much")] })).ideas.find((i) => i.key === sell.key);
+    if (pricier) {
+      expect(pricier.notes.join(" ")).toMatch(/raised the least we take by 0\.25/);
+      for (const v of pricier.versions) expect(v.mePerGame).toBeGreaterThanOrEqual(0.25 - 0.005);
+    }
+  });
+
+  it("groups the best ideas per tag for the Monday digest, three at most each", () => {
+    const b = brainstormTrades(base());
+    expect(b.groups.contender.length).toBeGreaterThan(0);
+    expect(b.groups["apron-2"].length).toBeGreaterThan(0);
+    expect(b.groups["trade-block"].length).toBeGreaterThan(0);
+    for (const keys of Object.values(b.groups)) {
+      expect(keys.length).toBeLessThanOrEqual(3);
+      for (const k of keys) expect(b.ideas.some((i) => i.key === k)).toBe(true);
+    }
+  });
+});

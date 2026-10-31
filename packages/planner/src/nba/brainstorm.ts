@@ -1,0 +1,430 @@
+/**
+ * The Hawks' trade brainstorm (Kyle, Oct 31 2026; docs/TRADE-BRAINSTORM.md): ideas built the way Kyle wants trades
+ * thought about, each in three versions (ask / expected / walk-away), from every team's values, picks, timeline,
+ * payroll and Slack talk. Three kinds:
+ * - **sell**: an expiring vet or a contract Kyle wants gone, for picks (preferred) or young players back;
+ * - **buy**: a player a team is shopping who fits 2029-30, for our picks (spent freely) and expiring salary;
+ * - **absorb**: a bad contract a team over apron 2 wants to dump, taken with picks or a young player attached.
+ * My side is judged by Kyle's trade weights (today's ×decay beside), theirs by their timeline's window, as the League
+ * tab's ideas are. Picks keep the round's average slot as their value; a rebuilder's first breaks ties. Withholding
+ * (up to `rules.withhold.maxShare` of the year-1 salary) is tried only when a version fails on salary, and is always
+ * flagged. Nothing here is sent anywhere: Kyle posts and makes every trade himself.
+ */
+import { type SalaryVerdict, TIMELINE_DECAY, type Timeline } from "./league";
+import { type DynastyAsset, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
+import { type HawksTradeRules, decayWeights } from "./trade-rules";
+
+export type BrainstormKind = "sell" | "buy" | "absorb";
+export type BrainstormTag = "trade-block" | "apron-2" | "contender";
+export const BRAINSTORM_TAGS: readonly BrainstormTag[] = ["trade-block", "apron-2", "contender"];
+export type ReactionReason = "gives-too-much" | "wrong-player" | "wrong-team" | "not-now";
+export const REACTION_REASONS: readonly ReactionReason[] = ["gives-too-much", "wrong-player", "wrong-team", "not-now"];
+
+/** How much the other side may lose in the "ask" version (points a game across their window). */
+export const ASK_SLACK = 0.5;
+/** Each "gives too much" on an idea raises the least we take (or lowers the most we pay) by this much a game. */
+export const PRICE_STEP = 0.25;
+/** A "wrong team" lowers that team's ideas by this much a game in the ranking. */
+export const WRONG_TEAM_PENALTY = 0.5;
+/** "Not now" hides an idea this many days. */
+export const SNOOZE_DAYS = 14;
+
+export interface BrainstormAsset extends DynastyAsset {
+  age?: number;
+  /** This season's salary (FODS); null for a G-League contract, undefined when not matched. */
+  salary?: number | null;
+  /** The last season with salary, when FODS's contract years are known ("2026-27"). */
+  through?: string;
+  pick?: { year: number; round: 1 | 2; from: string; fromTimeline?: Timeline };
+}
+
+export interface BrainstormTeam {
+  teamId: string;
+  name: string;
+  timeline: Timeline;
+  /** FODS's payroll (the League Index card's total), when read. */
+  payroll?: number;
+  players: BrainstormAsset[];
+  picks: BrainstormAsset[];
+  /** Players the team is shopping (Slack), by name. */
+  shopping: string[];
+  /** The team posted that it listens on everyone. */
+  openToAll?: boolean;
+}
+
+/** Kyle's reaction to an idea (the Brainstorm page): a thumbs-up, or a thumbs-down with one reason. */
+export interface TradeReaction {
+  key: string;
+  kind: BrainstormKind;
+  teamId: string;
+  teamName: string;
+  /** The player sold, bought or absorbed. */
+  focus: string;
+  reason: ReactionReason | "up";
+  /** For "wrong player": the player not to use for this focus (in the trade's other side for a sell, ours for a buy). */
+  player?: string;
+  /** YYYY-MM-DD. */
+  date: string;
+}
+
+export interface BrainstormInput {
+  me: { name: string; players: BrainstormAsset[]; picks: BrainstormAsset[] };
+  teams: BrainstormTeam[];
+  rules: HawksTradeRules;
+  /** Today's window (×decay a season), shown beside. */
+  decay: number;
+  /** Games left this season; later seasons count 82. */
+  gamesLeft: number;
+  /** "2026-27": a contract through it is expiring. */
+  currentSeason: string;
+  /** The apron #2 line (the ruleset's cap bands): a team above it is tagged. */
+  apron2?: number;
+  lineup?: NbaTradeWeights;
+  /** The CBA's check for a version; `excess` is the incoming salary over the allowance when it fails on matching. */
+  salary?: (teamId: string, give: readonly BrainstormAsset[], get: readonly BrainstormAsset[], withheld?: { id: string; amount: number }) => SalaryVerdict & { excess?: number };
+  reactions?: readonly TradeReaction[];
+  /** YYYY-MM-DD (Pacific): "not now" reactions count from it. */
+  date: string;
+  /** Ideas kept per player sold or bought, each with a different team (default 3). */
+  perFocus?: number;
+}
+
+export interface BrainstormVersion {
+  label: "ask" | "expected" | "walk-away";
+  give: string[];
+  get: string[];
+  giveNames: string[];
+  getNames: string[];
+  /** Salary we keep paying for a player we send (year 1), flagged: ask the commissioner how it counts. */
+  withheld?: { id: string; name: string; amount: number };
+  /** My change per game across my window by Kyle's trade weights, and by today's ×decay. */
+  mePerGame: number;
+  mePerGameToday: number;
+  /** Theirs across their timeline's window. */
+  themPerGame: number;
+  salary: SalaryVerdict;
+}
+
+export interface BrainstormIdea {
+  key: string;
+  kind: BrainstormKind;
+  teamId: string;
+  teamName: string;
+  timeline: Timeline;
+  tags: BrainstormTag[];
+  focus: { id: string; name: string };
+  versions: BrainstormVersion[];
+  /** The Red Team's case against (charter Agent 8), and the GM's answer. */
+  redTeam: string[];
+  rebuttal: string;
+  notes: string[];
+  /** The ranking key: the expected version's gain for me, plus tag and reaction adjustments. */
+  score: number;
+}
+
+export interface Brainstorm {
+  ideas: BrainstormIdea[];
+  /** Per tag, the best ideas' keys (the Monday digest: `rules.delivery.digest.perGroup` each). */
+  groups: Record<BrainstormTag, string[]>;
+  /** Ideas hidden by a "not now" until a date, by key. */
+  snoozed: Array<{ key: string; until: string }>;
+  notes: string[];
+}
+
+const r2 = (x: number) => Math.round(x * 100) / 100 || 0;
+const money = (x: number) => `$${(x / 1e6).toFixed(1)}M`;
+const nameKey = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const seasonEnd = (season: string) => Number(season.slice(0, 4)) + 1;
+
+/** Every non-empty subset up to `max` items, in the items' order. */
+function subsets<T>(items: readonly T[], max: number): T[][] {
+  const out: T[][] = [];
+  const walk = (start: number, acc: T[]) => {
+    if (acc.length) out.push([...acc]);
+    if (acc.length === max) return;
+    for (let i = start; i < items.length; i++) walk(i + 1, [...acc, items[i]!]);
+  };
+  walk(0, []);
+  return out;
+}
+
+/** One team's lineup-weighted value change in each season of the window. */
+function seasonDeltas(players: readonly BrainstormAsset[], gives: readonly BrainstormAsset[], incoming: readonly BrainstormAsset[], seasons: number, lineup: NbaTradeWeights): number[] {
+  const out = new Set(gives.map((a) => a.id));
+  const before = [...players, ...gives.filter((a) => a.kind === "pick")];
+  const after = [...players.filter((a) => !out.has(a.id)), ...incoming];
+  return Array.from({ length: seasons }, (_, s) => teamValue(after, lineup, (a) => a.values[s] ?? 0) - teamValue(before, lineup, (a) => a.values[s] ?? 0));
+}
+
+interface Sides {
+  me: number;
+  today: number;
+  them: number;
+}
+
+function evaluate(input: BrainstormInput, team: BrainstormTeam, give: readonly BrainstormAsset[], get: readonly BrainstormAsset[]): Sides {
+  const S = input.rules.weights.length;
+  const lineup = input.lineup ?? NBA_TRADE_WEIGHTS;
+  const games = Array.from({ length: S }, (_, s) => (s === 0 ? input.gamesLeft : 82));
+  const per = (deltas: number[], w: readonly number[]) => {
+    const den = w.reduce((t, x, s) => t + x * games[s]!, 0);
+    return den ? deltas.reduce((t, d, s) => t + w[s]! * d, 0) / den : 0;
+  };
+  const mine = seasonDeltas(input.me.players, give, get, S, lineup);
+  const theirs = seasonDeltas(team.players, get, give, S, lineup);
+  return { me: per(mine, input.rules.weights), today: per(mine, decayWeights(input.decay, S)), them: per(theirs, decayWeights(TIMELINE_DECAY[team.timeline], S)) };
+}
+
+interface Candidate {
+  give: BrainstormAsset[];
+  get: BrainstormAsset[];
+  v: Sides;
+  firsts: number;
+  rebuilderFirsts: number;
+}
+
+/** Picks back preferred (Kyle): at an equal gain to 0.1 a game, more firsts, then rebuilders' firsts, then fewer pieces. */
+function better(a: Candidate, b: Candidate, key: (c: Candidate) => number): number {
+  const d = Math.round(key(b) * 10) - Math.round(key(a) * 10);
+  return d || b.firsts - a.firsts || b.rebuilderFirsts - a.rebuilderFirsts || a.give.length + a.get.length - (b.give.length + b.get.length);
+}
+
+function countFirsts(picks: readonly BrainstormAsset[]): { firsts: number; rebuilderFirsts: number } {
+  const firsts = picks.filter((p) => p.pick?.round === 1);
+  return { firsts: firsts.length, rebuilderFirsts: firsts.filter((p) => p.pick?.fromTimeline === "rebuilder").length };
+}
+
+function version(input: BrainstormInput, team: BrainstormTeam, label: BrainstormVersion["label"], c: Candidate): BrainstormVersion | undefined {
+  let salary: SalaryVerdict & { excess?: number } = input.salary ? input.salary(team.teamId, c.give, c.get) : { verdict: "unchecked" };
+  let withheld: BrainstormVersion["withheld"];
+  // Withholding (Kyle: "i dont mind keeping half the players salary"): only when the version fails on salary, on a
+  // player we send, at most the CBA's share of his year-1 salary; always flagged.
+  if (salary.verdict === "illegal" && input.salary && salary.excess !== undefined) {
+    const sent = c.give.filter((a) => a.kind === "player" && (a.salary ?? 0) > 0);
+    for (const p of sent) {
+      const amount = Math.ceil(salary.excess / 1000) * 1000;
+      if (amount > input.rules.withhold.maxShare * p.salary!) continue;
+      const again = input.salary(team.teamId, c.give, c.get, { id: p.id, amount });
+      if (again.verdict !== "illegal") {
+        withheld = { id: p.id, name: p.name, amount };
+        salary = { verdict: again.verdict === "legal" ? "unclear" : again.verdict, note: `${again.note ? `${again.note}; ` : ""}withholds ${money(amount)} of ${p.name}'s year-1 salary: ask the commissioner how withheld salary counts (provision withheld-salary)` };
+        break;
+      }
+    }
+  }
+  if (salary.verdict === "illegal") return undefined;
+  const { excess: _excess, ...verdict } = salary;
+  return {
+    label,
+    give: c.give.map((a) => a.id),
+    get: c.get.map((a) => a.id),
+    giveNames: c.give.map((a) => a.name),
+    getNames: c.get.map((a) => a.name),
+    ...(withheld ? { withheld } : {}),
+    mePerGame: r2(c.v.me),
+    mePerGameToday: r2(c.v.today),
+    themPerGame: r2(c.v.them),
+    salary: verdict,
+  };
+}
+
+/** The first legal version along an ordering of candidates. */
+function firstLegal(input: BrainstormInput, team: BrainstormTeam, label: BrainstormVersion["label"], ordered: readonly Candidate[], skip: ReadonlySet<Candidate>): { c: Candidate; v: BrainstormVersion } | undefined {
+  for (const c of ordered.slice(0, 40)) {
+    if (skip.has(c)) continue;
+    const v = version(input, team, label, c);
+    if (v) return { c, v };
+  }
+  return undefined;
+}
+
+/**
+ * The three versions from a set of candidates. Sell / absorb (we receive): expected = the most for me that costs them
+ * nothing; ask = more, at most `ASK_SLACK` a game against them; walk-away = the least I take (my gain at the floor).
+ * Buy (we pay): expected = the cheapest that costs them nothing; ask = cheaper still, within `ASK_SLACK`; walk-away =
+ * the most I pay while my gain stays at the floor.
+ */
+function threeVersions(input: BrainstormInput, team: BrainstormTeam, cands: readonly Candidate[], kind: BrainstormKind, floor: number): BrainstormVersion[] | undefined {
+  const fair = cands.filter((c) => c.v.them >= 0 && c.v.me >= floor);
+  const expected = firstLegal(input, team, "expected", [...fair].sort((a, b) => better(a, b, (c) => c.v.me)), new Set());
+  if (!expected) return undefined;
+  const used = new Set([expected.c]);
+  const askPool = cands.filter((c) => c.v.them >= -ASK_SLACK && c.v.me > expected.c.v.me + 0.05);
+  const ask = firstLegal(input, team, "ask", [...askPool].sort((a, b) => better(a, b, (c) => c.v.me)), used);
+  if (ask) used.add(ask.c);
+  const walkPool = kind === "buy" ? fair.filter((c) => c.v.them > expected.c.v.them + 0.05) : fair.filter((c) => c.v.me < expected.c.v.me - 0.05);
+  // Sell / absorb: the smallest gain for me still at the floor; buy: the most they get while mine stays at it.
+  const walk = firstLegal(input, team, "walk-away", [...walkPool].sort((a, b) => (kind === "buy" ? better(a, b, (c) => c.v.them) : better(a, b, (c) => -c.v.me))), used);
+  return [...(ask ? [ask.v] : []), expected.v, ...(walk ? [walk.v] : [])];
+}
+
+function tagsOf(input: BrainstormInput, team: BrainstormTeam, kind: BrainstormKind): BrainstormTag[] {
+  const tags: BrainstormTag[] = [];
+  if (team.shopping.length || team.openToAll) tags.push("trade-block");
+  if (input.apron2 !== undefined && team.payroll !== undefined && team.payroll > input.apron2) tags.push("apron-2");
+  if (team.timeline === "contender" && kind === "sell") tags.push("contender");
+  return tags;
+}
+
+function redTeam(input: BrainstormInput, idea: Omit<BrainstormIdea, "redTeam" | "rebuttal" | "score">, focus: BrainstormAsset): { redTeam: string[]; rebuttal: string } {
+  const exp = idea.versions.find((v) => v.label === "expected")!;
+  const out: string[] = [];
+  if (idea.kind === "sell") {
+    out.push(`${focus.name} is worth ${focus.values[0]!.toFixed(0)} lineup points this season; selling now costs the 2026-27 lineup (${r2(exp.mePerGameToday)} a game by today's weights).`);
+    if (idea.timeline === "contender") out.push(`${idea.teamName} is a contender: its firsts are likely late picks, and they count here at the round's average slot.`);
+  } else if (idea.kind === "buy") {
+    out.push(`${focus.name}'s later seasons come from the aging curve and an early-season pace; if he settles lower, the picks are gone.`);
+    if ((focus.age ?? 0) >= 26) out.push(`${focus.name} is ${focus.age}: by 2029-30 he is past 29.`);
+  } else {
+    out.push(`Taking ${focus.name} adds ${money(focus.salary ?? 0)} this season${focus.through ? ` through ${focus.through}` : " (his contract's length is not read yet: the monthly cap tables)"}; it eats next summer's room.`);
+  }
+  if (idea.versions.some((v) => v.themPerGame <= -ASK_SLACK / 2)) out.push("The ask leans hard our way: a lopsided trade can be reversed by the commissioner within 48 hours (CBA Pg. 6).");
+  if (idea.versions.some((v) => v.withheld)) out.push("Withholding salary: how it counts on each side is not written in the CBA; ask the commissioner before posting (provision withheld-salary).");
+  if (idea.versions.some((v) => v.salary.verdict === "unchecked")) out.push("Salaries unchecked: FODS's salaries for one side are not read yet.");
+  const rebuttal =
+    idea.kind === "sell"
+      ? `Stay the course: ${focus.name}'s value is mostly this season, and what comes back lasts into 2029-30 (${r2(exp.mePerGame)} a game by the compete weights).`
+      : idea.kind === "buy"
+        ? `${focus.name} fits 2029-30 and picks are currency (Kyle: spend them freely, Stepien permitting): ${r2(exp.mePerGame)} a game by the compete weights.`
+        : `Paid to take it: the picks or the young player outlast the contract (${r2(exp.mePerGame)} a game by the compete weights).`;
+  return { redTeam: out, rebuttal };
+}
+
+export function brainstormTrades(input: BrainstormInput): Brainstorm {
+  const rules = input.rules;
+  const perFocus = input.perFocus ?? 3;
+  const reactions = input.reactions ?? [];
+  const untouchable = new Set(rules.untouchable.map(nameKey));
+  const sellNames = new Set(rules.sell.names.map(nameKey));
+  const currentEnd = seasonEnd(input.currentSeason);
+  const expiring = (a: BrainstormAsset) => !!a.through && seasonEnd(a.through) <= currentEnd;
+  const myPlayers = input.me.players.filter((a) => !untouchable.has(nameKey(a.name)));
+  const sells = myPlayers.filter((a) => (rules.sell.expiring && expiring(a) && (a.salary ?? 0) > 0) || sellNames.has(nameKey(a.name)));
+  const priceFloor = (key: string) => PRICE_STEP * reactions.filter((r) => r.key === key && r.reason === "gives-too-much").length;
+  const wrongPlayers = (kind: BrainstormKind, focus: string) => new Set(reactions.filter((r) => r.kind === kind && nameKey(r.focus) === nameKey(focus) && r.reason === "wrong-player" && r.player).map((r) => nameKey(r.player!)));
+  const wrongTeam = (teamId: string) => reactions.filter((r) => r.teamId === teamId && r.reason === "wrong-team").length;
+  const snoozed = reactions.filter((r) => r.reason === "not-now").map((r) => ({ key: r.key, until: addDays(r.date, SNOOZE_DAYS) })).filter((s) => s.until > input.date);
+  const isSnoozed = (key: string) => snoozed.some((s) => s.key === key);
+  const maxPlayers = rules.maxPerSide;
+  const ideas: BrainstormIdea[] = [];
+
+  const finish = (kind: BrainstormKind, team: BrainstormTeam, focus: BrainstormAsset, versions: BrainstormVersion[] | undefined, notes: string[]) => {
+    const key = `${kind}:${nameKey(focus.name)}:${team.teamId}`;
+    if (!versions?.length || isSnoozed(key)) return;
+    const tags = tagsOf(input, team, kind);
+    const base = { key, kind, teamId: team.teamId, teamName: team.name, timeline: team.timeline, tags, focus: { id: focus.id, name: focus.name }, versions, notes };
+    const exp = versions.find((v) => v.label === "expected")!;
+    ideas.push({ ...base, ...redTeam(input, base, focus), score: r2(exp.mePerGame + 0.05 * tags.length - WRONG_TEAM_PENALTY * wrongTeam(team.teamId)) });
+  };
+
+  for (const team of input.teams) {
+    const theirPicks = team.picks;
+    const young = [...team.players].filter((a) => (a.age ?? 99) <= 25 && (a.values[3] ?? 0) >= (a.values[0] ?? 0)).sort((a, b) => (b.values[3] ?? 0) - (a.values[3] ?? 0)).slice(0, 4);
+    const filler = [...team.players].filter((a) => (a.salary ?? 0) > 0 && !young.includes(a)).sort((a, b) => (a.values[3] ?? 0) + (a.values[0] ?? 0) - ((b.values[3] ?? 0) + (b.values[0] ?? 0))).slice(0, 4);
+
+    // ---- Sell: one of ours for picks (preferred), a young player, and salary back when matching needs it ----
+    const returns: BrainstormAsset[][] = [];
+    for (const ps of subsets(theirPicks, 2)) {
+      returns.push(ps);
+      for (const y of young) returns.push([y, ...ps]);
+      for (const f of filler) returns.push([f, ...ps]);
+    }
+    for (const y of young) {
+      returns.push([y]);
+      for (const f of filler) returns.push([y, f]);
+    }
+    for (const focus of sells) {
+      const banned = wrongPlayers("sell", focus.name);
+      const cands: Candidate[] = returns
+        .filter((r) => r.filter((a) => a.kind === "player").length <= maxPlayers && !r.some((a) => banned.has(nameKey(a.name))))
+        .map((get) => ({ give: [focus], get, v: evaluate(input, team, [focus], get), ...countFirsts(get) }));
+      const key = `sell:${nameKey(focus.name)}:${team.teamId}`;
+      const floor = priceFloor(key);
+      finish("sell", team, focus, threeVersions(input, team, cands, "sell", floor), floor ? [`your "gives too much" raised the least we take by ${floor.toFixed(2)} a game`] : []);
+    }
+
+    // ---- Buy: a shopped player who fits 2029-30, for our picks and expiring salary ----
+    const shopped = new Set(team.shopping.map(nameKey));
+    const targets = team.players.filter((a) => shopped.has(nameKey(a.name)) && (a.values[3] ?? 0) > 0 && (a.age ?? 99) <= 27);
+    if (targets.length) {
+      const myPicks = [...input.me.picks].sort((a, b) => (b.values.reduce((s, v) => s + v, 0)) - a.values.reduce((s, v) => s + v, 0));
+      const firsts = myPicks.filter((p) => p.pick?.round === 1).slice(0, 10);
+      const pickSets = [...subsets(myPicks.slice(0, 14), 2), ...subsets(firsts, 3).filter((s) => s.length === 3)];
+      const salarySets: BrainstormAsset[][] = [[], ...subsets(sells, 2)];
+      for (const focus of targets) {
+        const banned = wrongPlayers("buy", focus.name);
+        const cands: Candidate[] = [];
+        for (const ps of pickSets) {
+          for (const ss of salarySets) {
+            if (ss.length > maxPlayers || ss.some((a) => banned.has(nameKey(a.name))) || ps.some((a) => banned.has(nameKey(a.name)))) continue;
+            const give = [...ss, ...ps];
+            cands.push({ give, get: [focus], v: evaluate(input, team, give, [focus]), firsts: 0, rebuilderFirsts: 0 });
+          }
+        }
+        const key = `buy:${nameKey(focus.name)}:${team.teamId}`;
+        const floor = priceFloor(key);
+        finish("buy", team, focus, threeVersions(input, team, cands, "buy", floor), [`on ${team.name}'s trade block (Slack)`, ...(floor ? [`your "gives too much" lowered the most we pay by ${floor.toFixed(2)} a game`] : [])]);
+      }
+    }
+
+    // ---- Absorb: a team over apron 2 dumps a contract, with picks or a young player attached ----
+    if (input.apron2 !== undefined && team.payroll !== undefined && team.payroll > input.apron2) {
+      const bad = [...team.players].filter((a) => (a.salary ?? 0) >= 10_000_000 && !young.includes(a)).sort((a, b) => (a.values.reduce((s, v) => s + v, 0) / a.salary!) - b.values.reduce((s, v) => s + v, 0) / b.salary!).slice(0, 2);
+      const outSets = subsets(sells, 2);
+      for (const focus of bad) {
+        const banned = wrongPlayers("absorb", focus.name);
+        const cands: Candidate[] = [];
+        const extras: BrainstormAsset[][] = [[], ...subsets(theirPicks, 2), ...young.map((y) => [y])];
+        for (const ex of extras) {
+          for (const out of outSets) {
+            const get = [focus, ...ex];
+            if (get.filter((a) => a.kind === "player").length > maxPlayers || out.length > maxPlayers || [...get, ...out].some((a) => a.id !== focus.id && banned.has(nameKey(a.name)))) continue;
+            cands.push({ give: out, get, v: evaluate(input, team, out, get), ...countFirsts(ex) });
+          }
+        }
+        const key = `absorb:${nameKey(focus.name)}:${team.teamId}`;
+        finish("absorb", team, focus, threeVersions(input, team, cands, "absorb", priceFloor(key)), [`${team.name} is over apron 2 (${money(team.payroll)}): it cannot take back more salary than it sends`]);
+      }
+    }
+  }
+
+  // Keep the best few teams per player sold / bought / absorbed, then rank everything.
+  const byFocus = new Map<string, BrainstormIdea[]>();
+  for (const i of ideas) byFocus.set(`${i.kind}:${nameKey(i.focus.name)}`, [...(byFocus.get(`${i.kind}:${nameKey(i.focus.name)}`) ?? []), i]);
+  const kept = [...byFocus.values()].flatMap((list) => list.sort((a, b) => b.score - a.score).slice(0, perFocus)).sort((a, b) => b.score - a.score);
+  const perGroup = rules.delivery.digest.perGroup;
+  const groups = Object.fromEntries(BRAINSTORM_TAGS.map((t) => [t, kept.filter((i) => i.tags.includes(t)).slice(0, perGroup).map((i) => i.key)])) as Record<BrainstormTag, string[]>;
+  const notes = [
+    `${sells.length} to sell (${sells.map((a) => a.name).join(", ") || "none"}): the contracts ending in ${input.currentSeason}${rules.sell.names.length ? ` and ${rules.sell.names.join(", ")}` : ""}; untouchable: ${rules.untouchable.join(", ") || "none"}.`,
+    "Picks are valued at their round's average slot; a rebuilder's first breaks ties, never changes a number.",
+  ];
+  return { ideas: kept, groups, snoozed, notes };
+}
+
+/** One line per idea for the Monday digest: its expected version. */
+export function brainstormLine(idea: BrainstormIdea): string {
+  const v = idea.versions.find((x) => x.label === "expected") ?? idea.versions[0]!;
+  return `${idea.teamName}: ${v.giveNames.join(" + ")} for ${v.getNames.join(" + ")}${v.withheld ? ` (keep ${money(v.withheld.amount)})` : ""} · ${v.mePerGame >= 0 ? "+" : ""}${v.mePerGame.toFixed(2)}/g`;
+}
+
+/** The WordPress post for a version Kyle liked (Operations' draft; he edits and posts it, and makes the trade on Fantrax). */
+export function draftBrainstormPost(idea: BrainstormIdea, v: BrainstormVersion, myName: string): string {
+  const lines = [`Trade: ${myName} / ${idea.teamName}`, `${myName} receive: ${v.getNames.join(", ")}`, `${idea.teamName} receive: ${v.giveNames.join(", ")}`];
+  if (v.withheld) lines.push(`${myName} withhold ${money(v.withheld.amount)} of ${v.withheld.name}'s year-1 salary (CBA Pg. 5; confirm with the commissioner how it counts first)`);
+  lines.push(
+    "",
+    "Reasoning:",
+    `${myName}: ${idea.kind === "sell" ? "picks and youth for a rebuild" : idea.kind === "buy" ? "a player for the long haul" : "assets for taking on salary"} (${v.mePerGame >= 0 ? "+" : ""}${v.mePerGame.toFixed(1)} lineup points a game by our numbers).`,
+    `${idea.teamName}: ${idea.timeline === "contender" ? "help for a contender now" : idea.timeline === "rebuilder" ? "value for a rebuild" : "a better fit for their lineup"}${idea.kind === "absorb" ? " and salary relief" : ""} (${v.themPerGame >= 0 ? "+" : ""}${v.themPerGame.toFixed(1)} a game across their window).`,
+    "",
+    `(Draft by the Hawks' front office, the ${v.label} version: check the names, edit the reasoning, then post on WordPress and make the trade on Fantrax.)`,
+  );
+  return lines.join("\n");
+}
+
+/** The Slack message to the other owner (Kyle sends it himself). */
+export function draftBrainstormSlack(idea: BrainstormIdea, v: BrainstormVersion): string {
+  const opener = idea.kind === "buy" ? `Saw ${idea.focus.name} on the block.` : idea.kind === "absorb" ? "If you need room under the apron, I can help." : `Would ${idea.focus.name} help you?`;
+  return `${opener} What about ${v.giveNames.join(" + ")} for ${v.getNames.join(" + ")}${v.withheld ? `, with me keeping ${money(v.withheld.amount)} of ${v.withheld.name}'s salary this season` : ""}? Open to tweaks.`;
+}

@@ -225,7 +225,17 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 since Oct 31 2026** in every Hawks grade, `front-office.json` `trades`
   → `nba/trade-rules.ts` `parseTradeRules`, carried on the plan's `dynasty.window.weights` by the worker's
   `tradeWindow`, with today's ×0.9 grade beside: the Trades page's `dynastyToday`, the League tab's `mePerGameToday`,
-  `pnpm hawks:trade`; Kyle's trade rules in full: `docs/TRADE-BRAINSTORM.md`).
+  `pnpm hawks:trade`; Kyle's trade rules in full: `docs/TRADE-BRAINSTORM.md`). **The trade brainstorm** (Kyle, Oct 31
+  2026; subpath `nba-brainstorm`): `nba/brainstorm.ts` `brainstormTrades` (sell: the contracts ending this season and
+  `trades.sell.names` for picks, young players or salary back; buy: a player a team shops on Slack who fits 2029-30,
+  for our picks and expiring salary; absorb: a bad contract from a team over apron 2 with picks or a young player
+  attached; each in ask / expected / walk-away, my side by the trade weights with today's beside, theirs by their
+  timeline; Peterson and every `untouchable` never offered; up to `maxPerSide` players a side; withholding tried only
+  when a version fails on salary, flagged; picks at the round's average slot, a rebuilder's first a tie-break; the Red
+  Team's objections and the GM's rebuttal as templates; Kyle's reactions: *not now* hides 14 days, *wrong team* −0.5
+  a game in the ranking, *wrong player* never used for that focus, *gives too much* +0.25 a game on the floor; the top
+  `perGroup` per tag for the digest), `draftBrainstormPost` / `draftBrainstormSlack`; `nba/league.ts`
+  `brainstormSalaryCheck` (players and picks both ways, Stepien on owned picks, a withheld amount counted on both sides).
   GTD at half and OUT at 0 are Kyle's choices, untestable until a
   season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
   (or a FODS page) and the live sources; nothing is posted.
@@ -369,7 +379,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `leagueIdeas` (up to 2-for-2; +0.5 a game for me across Kyle's window, nothing lost for them across their
   timeline's: contenders × 0.5, the middle × 0.8, rebuilders × 0.9; three per team with different targets;
   `ideaSalaryCheck` drops the illegal ones once FODS's salaries are read; the contracts board's sell list first), one
-  `hawks-league` snapshot with the map, the ideas, every team's values and the deadline calendar). **Other teams' picks**
+  `hawks-league` snapshot with the map, the ideas, every team's values and the deadline calendar; then **the trade
+  brainstorm** from the same reads, `lib/hawks-brainstorm.ts` `buildBrainstorm` → the `hawks-brainstorm` snapshot (my
+  contracts' ends from FODS's years, `dealThrough`; my picks from FODS with the dynasty pick table; Kyle's reactions from
+  `leagues.settings.tradeReactions`, `@fa/db` `recordTradeReaction`); `brainstormDigest` in `hawks-daily`: Monday from
+  9 AM PT, once, the top 3 per tag, a push to `/l/hawks/brainstorm`). **Other teams' picks**
   (Kyle, Oct 28 2026; `docs/NBA-DYNASTY.md` → "Other teams' picks"): each team's Fantrax picks ride on its values
   (`HawksTeamValues.picks`) and on the map (`LeagueTeamView.picks`: counts, the window value at the round's average slot
   and its rank, the Stepien gaps, a pick as best asset; `pickTimelineNote` beside a pick on the Trades page, never a
@@ -463,7 +477,12 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (`components/LeagueTalk.tsx`, `lib/league-talk.ts`: the teams heard from on Slack with what they say, the posts with
   their tags and a link into Slack, the Trade Desk's best open idea per post with 👍 → `likeTalkPost`: a by-hand
   `trade_propose` row carrying the Slack reply (`slackDraft`) and the WordPress post, which Kyle sends and posts himself;
-  the map's "Says" column; "they are shopping X" on the ideas); the drafted posts; the map of all 30 teams. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
+  the map's "Says" column; "they are shopping X" on the ideas); the drafted posts (with the Slack message when one was
+  drafted); the map of all 30 teams. **The Brainstorm tab** (`/l/hawks/brainstorm`, Kyle Oct 31 2026; `lib/brainstorm.ts`):
+  Kyle's rules, the best per tag, every idea's three versions with the salary check, the Red Team and the GM, a
+  "Grade" link to the Trades page per version, 👍 per version → `likeBrainstormVersion` (a by-hand `trade_propose` row
+  with the WordPress post and the Slack message, withheld salary in both, plus an "up" reaction), 👎 with one reason
+  (and the player for *wrong player*) → `reactToBrainstorm`; server actions re-find the version in the latest snapshot. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
   the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`

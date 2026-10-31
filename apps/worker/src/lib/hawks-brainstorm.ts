@@ -1,0 +1,190 @@
+/**
+ * The Hawks' trade brainstorm in the worker (Kyle, Oct 31 2026; docs/TRADE-BRAINSTORM.md): built in the nightly
+ * league sweep from the same reads as the League tab's ideas (every team's values and Fantrax picks, FODS's salaries,
+ * the league map's timelines, the Slack talk) and Kyle's rules (`front-office.json` `trades`) and reactions
+ * (`leagues.settings.tradeReactions`), saved as one `hawks-brainstorm` snapshot for the site's Brainstorm page; and the
+ * Monday digest (9 AM PT run): the best ideas per tag, once a week. Nothing is sent anywhere but Kyle's own push.
+ */
+import type { FodsCapPage, FodsContract, FodsRostersPage } from "@fa/connector-fods";
+import { type Db, leagues, snapshots } from "@fa/db";
+import { saveSnapshot } from "@fa/ingest";
+import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, nbaNameKey, pacificDay } from "@fa/planner";
+import type { Ruleset } from "@fa/rules";
+import { and, desc, eq } from "drizzle-orm";
+import type { HawksTeamValues } from "./hawks";
+
+export const HAWKS = "hawks";
+export const BRAINSTORM_KIND = "hawks-brainstorm";
+export const DIGEST_KIND = "hawks-brainstorm-digest";
+
+export interface BrainstormSnapshot extends Brainstorm {
+  date: string;
+  generatedAt: string;
+  myTeamId: string;
+  myName: string;
+  rules: Pick<HawksTradeRules, "weights" | "untouchable" | "sell" | "withhold" | "maxPerSide"> & { perGroup: number };
+  /** What the salary checks could use. */
+  salaries: string;
+}
+
+const NOT_DEAL = new Set(["cap-hold", "qualifying-offer", "qo-extended", "ufa-year"]);
+/** The last season of the deal itself (options in; cap holds and qualifying-offer years out). */
+export function dealThrough(c: Pick<FodsContract, "years">): string | undefined {
+  return c.years.filter((y) => y.salary !== null && !(y.kind && NOT_DEAL.has(y.kind))).at(-1)?.season;
+}
+
+const pickId = (p: { year: number; round: 1 | 2; from: string }) => `pick:${p.year}|${p.round}|${p.from}`;
+const pickName = (p: { year: number; round: 1 | 2; from: string }) => `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`;
+
+export interface BuildContext {
+  now: Date;
+  date: string;
+  ruleset: Ruleset;
+  rules: HawksTradeRules;
+  values: readonly HawksTeamValues[];
+  myTeamId: string;
+  map: readonly LeagueTeamView[];
+  /** Each team's players as league assets (`teamAssets`: this season's rest of season, then the dynasty seasons). */
+  assets: (v: HawksTeamValues) => Array<{ id: string; name: string; kind: "player" | "pick"; values: number[]; note?: string; flags?: string[] }>;
+  capRead?: { payload: { page: FodsCapPage } };
+  rostersPage?: FodsRostersPage;
+  talk?: LeagueTalk;
+  myBook?: SalaryBook;
+  bookFor: (teamId: string) => SalaryBook | undefined;
+  decay: number;
+  gamesLeft: number;
+  reactions: readonly TradeReaction[];
+}
+
+/** The brainstorm from tonight's reads; undefined without dynasty values for the Hawks. */
+export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefined {
+  const mine = ctx.values.find((v) => v.teamId === ctx.myTeamId);
+  if (!mine?.dynasty?.values.length) return undefined;
+  const timelineOf = new Map(ctx.map.map((t) => [t.teamId, t.timeline]));
+  // A pick's original team by its code: the Fantrax picks carry both.
+  const teamOfCode = new Map<string, string>();
+  for (const v of ctx.values) for (const p of v.picks ?? []) if (p.fromTeamId) teamOfCode.set(p.from, p.fromTeamId);
+  const pickTable = mine.dynasty.picks;
+  const pickValues = (p: { year: number; round: 1 | 2 }) => pickTable.find((x) => x.year === p.year && x.round === p.round)?.values ?? pickTable[0]?.values.map(() => 0) ?? [];
+  const ageOf = (v: HawksTeamValues) => new Map((v.dynasty?.values ?? []).map((d) => [d.id, d.age]));
+  const myContracts = ctx.capRead?.payload.page.units.flatMap((u) => u.contracts) ?? [];
+  const contractFor = <T extends { name: string }>(contracts: readonly T[], name: string): T | undefined => {
+    const hits = contracts.filter((c) => nbaNameKey(c.name) === nbaNameKey(name));
+    return hits.length === 1 ? hits[0] : undefined;
+  };
+  const players = (v: HawksTeamValues, salaryOf: (name: string) => { salary?: number | null; through?: string }): BrainstormAsset[] => {
+    const ages = ageOf(v);
+    return ctx.assets(v).filter((a) => a.kind === "player").map((a) => {
+      const age = ages.get(a.id);
+      return { ...a, ...(age !== undefined ? { age } : {}), ...salaryOf(a.name) };
+    });
+  };
+  const myPlayers = players(mine, (name) => {
+    const c = contractFor(myContracts, name);
+    const through = c ? dealThrough(c) : undefined;
+    return c ? { salary: c.salary, ...(through ? { through } : {}) } : {};
+  });
+  // My picks from FODS (the Stepien lock is FODS's), else Fantrax's.
+  const fodsPicks = ctx.capRead?.payload.page.picks;
+  const myPicks: BrainstormAsset[] = (fodsPicks ?? mine.picks ?? [])
+    .filter((p) => !("tradeable" in p) || (p as { tradeable?: boolean }).tradeable !== false)
+    .map((p) => {
+      const from = teamOfCode.get(p.from);
+      const tl = from ? timelineOf.get(from) : undefined;
+      return { id: pickId(p), name: pickName(p), kind: "pick" as const, values: pickValues(p), pick: { year: p.year, round: p.round, from: p.from, ...(tl ? { fromTimeline: tl } : {}) } };
+    });
+  const talkOf = new Map((ctx.talk?.teams ?? []).map((t) => [t.teamId, t]));
+  const teams: BrainstormTeam[] = ctx.values
+    .filter((v) => v.teamId !== ctx.myTeamId)
+    .map((v) => {
+      const book = ctx.bookFor(v.teamId);
+      const block = ctx.rostersPage?.teams.find((t) => nbaNameKey(t.name) === nbaNameKey(v.teamName));
+      const talk = talkOf.get(v.teamId);
+      const team: BrainstormTeam = {
+        teamId: v.teamId,
+        name: v.teamName,
+        timeline: timelineOf.get(v.teamId) ?? "middle",
+        ...(block?.payroll !== undefined ? { payroll: block.payroll } : {}),
+        players: players(v, (name) => {
+          const c = book ? contractFor(book.contracts, name) : undefined;
+          return c ? { salary: c.salary } : {};
+        }),
+        picks: (v.picks ?? []).map((p) => {
+          const tl = p.fromTeamId ? timelineOf.get(p.fromTeamId) : undefined;
+          return { id: pickId(p), name: pickName(p), kind: "pick" as const, values: pickValues(p), pick: { year: p.year, round: p.round, from: p.from, ...(tl ? { fromTimeline: tl } : {}) } };
+        }),
+        shopping: (talk?.shopping ?? []).map((s) => s.name),
+        ...(talk?.openToAll ? { openToAll: true } : {}),
+      };
+      return team;
+    });
+  const myOwned = (fodsPicks ?? mine.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }));
+  const ownedOf = new Map(ctx.values.map((v) => [v.teamId, (v.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
+  const brainstorm = brainstormTrades({
+    me: { name: mine.teamName, players: myPlayers, picks: myPicks },
+    teams,
+    rules: ctx.rules,
+    decay: ctx.decay,
+    gamesLeft: ctx.gamesLeft,
+    currentSeason: ctx.ruleset.cap?.season ?? `${Number(ctx.date.slice(0, 4))}-${String((Number(ctx.date.slice(0, 4)) + 1) % 100).padStart(2, "0")}`,
+    ...(ctx.ruleset.cap ? { apron2: ctx.ruleset.cap.bands.apron2 } : {}),
+    salary: (teamId, give, get, withheld) => brainstormSalaryCheck(ctx.ruleset, ctx.date, ctx.myBook && { ...ctx.myBook, ownedPicks: myOwned }, ctx.bookFor(teamId) && { ...ctx.bookFor(teamId)!, ownedPicks: ownedOf.get(teamId) ?? [] }, give, get, withheld),
+    reactions: ctx.reactions,
+    date: ctx.date,
+  });
+  return {
+    ...brainstorm,
+    date: ctx.date,
+    generatedAt: ctx.now.toISOString(),
+    myTeamId: ctx.myTeamId,
+    myName: mine.teamName,
+    rules: { weights: ctx.rules.weights, untouchable: ctx.rules.untouchable, sell: ctx.rules.sell, withhold: ctx.rules.withhold, maxPerSide: ctx.rules.maxPerSide, perGroup: ctx.rules.delivery.digest.perGroup },
+    salaries: ctx.myBook ? (ctx.rostersPage ? `FODS: My Team and the League Index (${ctx.rostersPage.teams.length} teams${ctx.rostersPage.verified ? "" : ", not all checked out"})` : "FODS: My Team only; other teams' salaries unchecked") : "salaries unchecked (no FODS read yet)",
+  };
+}
+
+/** Kyle's reactions on the Brainstorm page, from the Hawks' settings. */
+export async function tradeReactions(db: Db): Promise<TradeReaction[]> {
+  const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, HAWKS));
+  return (row?.settings.tradeReactions ?? []) as TradeReaction[];
+}
+
+export async function saveBrainstorm(db: Db, snap: BrainstormSnapshot, now: Date): Promise<void> {
+  await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: BRAINSTORM_KIND, periodKey: snap.date, fetchedAt: now, payload: snap });
+}
+
+const TAG_TITLE: Record<BrainstormTag, string> = { "trade-block": "On the trade block", "apron-2": "Over apron 2", contender: "Contenders for our vets" };
+
+export interface DigestPush {
+  title: string;
+  body: string;
+  path: string;
+}
+
+/**
+ * The Monday digest (Kyle, Oct 31 2026: Monday about 9 AM PT, the top 3 per tag): from the Hawks run at or after the
+ * hour on a Monday (Pacific), once that day, from a brainstorm built in the last two days.
+ */
+export async function brainstormDigest(db: Db, deps: { now: Date; rules: HawksTradeRules | undefined; notify: (p: DigestPush) => Promise<void> }): Promise<{ sent: boolean; reason?: string }> {
+  const rules = deps.rules;
+  if (!rules) return { sent: false, reason: "no trade rules" };
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "long", hour: "numeric", hourCycle: "h23" }).formatToParts(deps.now).map((p) => [p.type, p.value]));
+  if (parts.weekday?.toLowerCase() !== rules.delivery.digest.day || Number(parts.hour) < rules.delivery.digest.hourPt) return { sent: false, reason: "not the digest's day and hour" };
+  const day = pacificDay(deps.now);
+  const [done] = await db.select({ id: snapshots.id }).from(snapshots).where(and(eq(snapshots.leagueId, HAWKS), eq(snapshots.kind, DIGEST_KIND), eq(snapshots.periodKey, day))).limit(1);
+  if (done) return { sent: false, reason: "already sent today" };
+  const [row] = await db.select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(and(eq(snapshots.leagueId, HAWKS), eq(snapshots.kind, BRAINSTORM_KIND))).orderBy(desc(snapshots.fetchedAt)).limit(1);
+  if (!row || deps.now.getTime() - row.fetchedAt.getTime() > 2 * 86_400_000) return { sent: false, reason: "no brainstorm in the last two days" };
+  const snap = row.payload as BrainstormSnapshot;
+  const byKey = new Map(snap.ideas.map((i) => [i.key, i]));
+  const lines: string[] = [];
+  for (const tag of BRAINSTORM_TAGS) {
+    const ideas = (snap.groups[tag] ?? []).map((k) => byKey.get(k)).filter((i): i is NonNullable<typeof i> => !!i);
+    if (!ideas.length) continue;
+    lines.push(`${TAG_TITLE[tag]}:`, ...ideas.map((i) => `· ${brainstormLine(i)}`));
+  }
+  if (!lines.length) return { sent: false, reason: "no ideas to send" };
+  await deps.notify({ title: "Hawks: this week's trade ideas", body: [...lines, "Each in ask / expected / walk-away on the Brainstorm page; 👍 drafts the post, 👎 asks why."].join("\n"), path: "/l/hawks/brainstorm" });
+  await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: DIGEST_KIND, periodKey: day, fetchedAt: deps.now, payload: { keys: Object.values(snap.groups).flat(), from: snap.date } });
+  return { sent: true };
+}

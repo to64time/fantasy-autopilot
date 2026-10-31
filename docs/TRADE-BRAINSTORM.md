@@ -45,5 +45,19 @@ rules are data in `leagues/hawks/front-office.json` → `trades`; changed only b
 ## Build
 - PR 1: the compete weights everywhere, today's grade beside (`trades.weights` → the plan's `dynasty.window.weights`,
   the League tab's `mePerGameToday`).
-- PR 2: the generator (`@fa/planner` `nba/brainstorm.ts`), the nightly `hawks-brainstorm` snapshot, the Brainstorm
-  page with the reactions, the Monday digest.
+- PR 2: the generator (`@fa/planner` `nba/brainstorm.ts`), the nightly `hawks-brainstorm` snapshot
+  (`apps/worker/src/lib/hawks-brainstorm.ts`), the Brainstorm tab with the reactions (`/l/hawks/brainstorm`), the
+  Monday digest from the Hawks' daily run.
+
+## How the generator reads the rules (the numbers are choices, change them by Kyle's word)
+- **Versions.** Selling or absorbing (we receive): *expected* = the most for us that costs them nothing across their
+  timeline's window; *ask* = more, at most 0.5 a game against them; *walk-away* = the least we take (our gain at the
+  floor, 0 plus 0.25 a game per "gives too much"). Buying (we pay): *expected* = the cheapest that costs them nothing;
+  *ask* = cheaper still, within 0.5 a game against them; *walk-away* = the most we pay while our gain stays at the floor.
+- **Who.** Sold: every contract ending this season with a salary (FODS's years: options in, cap holds and qualifying
+  offers out) and Cam Thomas by name. Bought: a player a team shops on Slack, 27 or younger, with value in 2029-30.
+  Absorbed: a team over apron 2's two worst contracts of $10M or more per point of value.
+- **What comes back** when selling: up to two of their picks, a young player (25 or under, value rising), a low-value
+  contract for salary, in any mix up to 3 players. **What we send** when buying: up to two picks (or three firsts) and
+  up to two of the players we sell, never Peterson.
+- **Ranking:** the expected version's gain, +0.05 per tag, −0.5 per "wrong team"; the best three teams per player.

@@ -20,6 +20,7 @@ import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues, tradeWindow } from "./hawks";
+import { buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
 import { frontOfficeConfig, refreshContractBoard } from "./hawks-contracts";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
 import { LEAGUE_TALK_KIND } from "./hawks-slack";
@@ -59,6 +60,8 @@ export interface HawksLeagueSnapshot {
   freeAgentsNote?: string;
   /** The league talk the ideas were ranked with (`hawks-league-talk` snapshot), or why there was none. */
   talkNote?: string;
+  /** How the trade brainstorm went last night (Kyle, Oct 31 2026; the Brainstorm page). */
+  brainstormNote?: string;
 }
 
 /** "Los Angeles Clippers" and "LA Clippers" are one franchise (as on the site). */
@@ -225,6 +228,37 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   const talk = await latestPayload<LeagueTalk>(db, LEAGUE_TALK_KIND);
   const ideas = rankIdeasByTalk(ranked, talk?.payload, (id) => mineV.players.find((p) => p.id === id)?.positions ?? []);
   const talkNote = talk ? `${talkSummary(talk.payload)} (read ${talk.fetchedAt.toISOString()})` : "Slack not read yet (SLACK_USER_TOKEN on Trigger.dev, docs/SETUP.md §11)";
+  // The trade brainstorm (Kyle, Oct 31 2026; docs/TRADE-BRAINSTORM.md): the same reads, his trade rules and reactions.
+  let brainstormNote: string;
+  try {
+    const rules = frontOfficeConfig().trades;
+    const snap = rules
+      ? buildBrainstorm({
+          now: deps.now,
+          date,
+          ruleset,
+          rules,
+          values,
+          myTeamId,
+          map,
+          assets: (v) => teamAssets(v, seasons),
+          ...(capRead ? { capRead } : {}),
+          ...(rostersRead?.payload.page ? { rostersPage: rostersRead.payload.page } : {}),
+          ...(talk ? { talk: talk.payload } : {}),
+          ...(myBook ? { myBook } : {}),
+          bookFor,
+          decay: dynastyFit.window.decay,
+          gamesLeft: Math.max(0, ...mineV.ros.map((r) => r.gamesRemaining)),
+          reactions: await tradeReactions(db),
+        })
+      : undefined;
+    if (snap) {
+      await saveBrainstorm(db, snap, deps.now);
+      brainstormNote = `brainstorm: ${snap.ideas.length} ideas`;
+    } else brainstormNote = rules ? "no brainstorm: no dynasty values for the Hawks tonight" : "no brainstorm: front-office.json has no trades rules";
+  } catch (e) {
+    brainstormNote = `brainstorm failed: ${(e as Error).message}`;
+  }
   // The free-agent lists from the same reads (a failure here never costs the map or the ideas).
   let freeAgentsNote: string;
   try {
@@ -274,8 +308,9 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     ...(contractsNote ? { contractsNote } : {}),
     freeAgentsNote,
     talkNote,
+    brainstormNote,
   };
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "hawks-league", periodKey: date, fetchedAt: deps.now, payload: snapshot });
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS)` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}`;
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS)` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}`;
   return { text, snapshot };
 }

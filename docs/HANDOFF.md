@@ -13,9 +13,14 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - **PR 1 (branch `claude/hawks-trade-weights`):** the seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 in every Hawks
   grade with today's ×0.9 beside (Kyle: "everywhere, both shown"). Live after merge + **Deploy jobs** (the plan's
   window and the nightly ideas) and Vercel's deploy (the Trades page and League tab).
-- **Next, PR 2:** the brainstorm generator (`nba/brainstorm.ts`: sell / buy / absorb, ask / expected / walk-away,
-  picks either way, withholding flagged, Red Team + GM), the nightly `hawks-brainstorm` snapshot, the Brainstorm page
-  with thumbs + a reason, the Monday 9 AM PT digest (top 3 per tag) from the Hawks' Monday 9 AM run.
+- **PR 1 opened:** #83. **PR 2 (branch `claude/hawks-brainstorm`, on top of PR 1):** the generator (`nba/brainstorm.ts`),
+  `brainstormSalaryCheck`, `@fa/db` `recordTradeReaction` (`settings.tradeReactions`), the worker's
+  `lib/hawks-brainstorm.ts` (built in the nightly sweep after the ideas; `brainstormNote` on the league snapshot), the
+  Monday digest in `hawks-daily`, the Brainstorm tab (`/l/hawks/brainstorm`) with 👍 per version and 👎 with a reason,
+  the Slack draft shown under "Drafted posts" on the League tab. Live after merge + **Deploy jobs** + Vercel; the
+  first brainstorm comes with the nightly sweep after the deploy, the first digest the Monday after.
+- **To check after the first brainstorm:** how many ideas, whether the salary checks read real payrolls (FODS's League
+  Index since PR #79), whether any version needed withholding; then Kyle's first reactions.
 
 ## Session 3y, after midnight — the FODS deep dive; every team's cap table once a month
 - **Deep dive (Kyle: "look at every team and player ... how much they are getting paid and for how long")**, from the

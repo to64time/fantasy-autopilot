@@ -30,6 +30,7 @@ import type { hawksExecuteNow } from "./hawks-execute";
 import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
 import { contractReminders, frontOfficeConfig } from "../lib/hawks-contracts";
 import { freeAgentPush } from "../lib/hawks-free-agents";
+import { brainstormDigest } from "../lib/hawks-brainstorm";
 import { armReadToken } from "../lib/hawks-reads";
 
 export const HAWKS_LEAGUE_ID = "hawks";
@@ -57,6 +58,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       }
     } catch (e) {
       logger.warn("free-agent push failed", { error: (e as Error).message });
+    }
+    // The Monday trade digest (Kyle, Oct 31 2026): the best brainstorm ideas per tag, once, from the 9 AM PT run on.
+    try {
+      const r = await brainstormDigest(db, { now: new Date(), rules: frontOfficeConfig().trades, notify: (p) => notifyHawks({ title: p.title, body: p.body, mode: "info", url: `${env.approvalBaseUrl()}${p.path}`, expiresAt: new Date(Date.now() + 7 * 86_400_000) }) });
+      if (r.sent) logger.info("trade digest sent");
+    } catch (e) {
+      logger.warn("trade digest failed", { error: (e as Error).message });
     }
     if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) return { skipped: "paused" };
     const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);

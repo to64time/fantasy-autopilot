@@ -10,7 +10,7 @@
  *   across theirs (contenders × 0.5, the middle × 0.8, rebuilders × 0.9); the CBA's salary check, when salaries are
  *   known, drops the illegal ones (the Capologist's veto). The best few per team with different targets.
  */
-import type { CapContract, CapTradeSide, Ruleset, TradeCheck } from "@fa/rules";
+import type { CapContract, CapTradeSide, DraftPick, Ruleset, TradeCheck } from "@fa/rules";
 import { checkTradeSalary } from "@fa/rules";
 import { type DynastyAsset, NBA_DYNASTY_PER_GAME, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
 
@@ -424,6 +424,53 @@ export function ideaSalaryCheck(ruleset: Ruleset, date: string, me: SalaryBook |
   const check = checkTradeSalary(ruleset, { date, a, b });
   const first = check.findings.find((f) => f.level === check.verdict) ?? check.findings[0];
   return { verdict: check.verdict, ...(first ? { note: first.cite ? `${first.text} (${first.cite})` : first.text } : {}) };
+}
+
+/** One piece of a brainstorm version for the cap check: a player by name, or a pick. */
+export interface CheckPiece {
+  id: string;
+  name: string;
+  kind: "player" | "pick";
+  pick?: { year: number; round: 1 | 2; from: string };
+}
+
+/**
+ * `checkTradeSalary` for a brainstorm version (Kyle, Oct 31 2026): players and picks both ways, every pick each side
+ * owns for the Stepien rule, and an optional withheld amount on a player we send (his year-1 salary less it counts on
+ * both sides, the rest staying on our payroll; how it really counts is provision withheld-salary, so the caller flags
+ * it). `excess`: the incoming salary over the allowance on a side that fails on matching.
+ */
+export function brainstormSalaryCheck(
+  ruleset: Ruleset,
+  date: string,
+  me: (SalaryBook & { ownedPicks?: DraftPick[] }) | undefined,
+  them: (SalaryBook & { ownedPicks?: DraftPick[] }) | undefined,
+  give: readonly CheckPiece[],
+  get: readonly CheckPiece[],
+  withheld?: { id: string; amount: number },
+): SalaryVerdict & { excess?: number } {
+  if (!ruleset.cap) return { verdict: "unchecked", note: "the ruleset has no cap block" };
+  if (!me?.contracts.length || me.payroll === undefined) return { verdict: "unchecked", note: "my salaries are not read yet (FODS)" };
+  if (!them?.contracts.length) return { verdict: "unchecked", note: `${them?.team ?? "their"} salaries are not read yet (FODS's Rosters page)` };
+  const players = (book: SalaryBook, pieces: readonly CheckPiece[], keep?: { id: string; amount: number }) =>
+    pieces.filter((p) => p.kind === "player").map((p) => {
+      const c = contractOf(book, p.id, p.name);
+      return keep && keep.id === p.id && c.salary !== undefined ? { ...c, salary: Math.max(0, c.salary - keep.amount) } : c;
+    });
+  const picks = (pieces: readonly CheckPiece[]) => pieces.filter((p) => p.kind === "pick" && p.pick).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
+  const side = (book: SalaryBook & { ownedPicks?: DraftPick[] }, pieces: readonly CheckPiece[], keep?: { id: string; amount: number }): CapTradeSide => ({
+    team: book.team,
+    ...(book.payroll !== undefined ? { payroll: book.payroll } : {}),
+    gives: players(book, pieces, keep),
+    givesPicks: picks(pieces),
+    ...(book.ownedPicks ? { ownedPicks: book.ownedPicks } : {}),
+    ...(book.mainRoster !== undefined ? { mainRoster: book.mainRoster } : {}),
+  });
+  const check = checkTradeSalary(ruleset, { date, a: side(me, give, withheld), b: side(them, get) });
+  const over = check.sides.map((s) => (s.verdict === "illegal" && s.allowedIn !== undefined ? s.matchIn - s.allowedIn : 0));
+  const excess = Math.max(0, ...over);
+  const first = check.findings.find((f) => f.level === check.verdict) ?? check.findings[0];
+  return { verdict: check.verdict, ...(first ? { note: first.cite ? `${first.text} (${first.cite})` : first.text } : {}), ...(excess > 0 ? { excess } : {}) };
 }
 
 // ---- The drafted WordPress post (Operations; Kyle posts it himself) ----

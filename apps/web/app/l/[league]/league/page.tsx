@@ -149,6 +149,7 @@ export default async function League({ params, searchParams }: { params: Promise
             <details key={d.id}>
               <summary>{(d.explanation as { summary?: string }).summary} <span className="muted">· {when(d.createdAt)}</span> · <a href={`/l/${l.id}/activity/${d.id}`}>history</a></summary>
               <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{(d.explanation as { draft: string }).draft}</pre>
+              {(d.explanation as { slackDraft?: string }).slackDraft ? <><div className="eyebrow">Slack message (you send it)</div><pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{(d.explanation as { slackDraft: string }).slackDraft}</pre></> : null}
             </details>
           ))}
         </section>
