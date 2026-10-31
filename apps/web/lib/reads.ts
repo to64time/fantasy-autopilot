@@ -23,7 +23,8 @@ export async function askRead(
     const res = await (deps.fetch ?? fetch)(`${api}/api/v1/tasks/${HAWKS_READ}/trigger`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      // The SDK's own shape; the key matches the executor pass's, so a later sweep never starts it twice.
+      // The key matches the executor pass's, so a later sweep never starts it twice. Trigger.dev delivers this payload
+      // as the JSON string itself, not parsed (Oct 30 2026); the worker's `readRequestIdOf` parses it.
       body: JSON.stringify({ payload: JSON.stringify({ requestId: request.id }), options: { payloadType: "application/json", idempotencyKey: `read-${request.id}` } }),
       signal: AbortSignal.timeout(deps.timeoutMs ?? 5_000),
     });
