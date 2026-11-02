@@ -19,7 +19,7 @@ picked "fix the lineup bug".
   save makes only the changes the alert listed, on top of Yahoo as it is now; if a listed change touches a player he
   moved himself, a locked player or one no longer on the roster, nothing is saved, his lineup stands, and the note
   names the players.
-- **Built (branch `claude/lineup-keeps-own-edits`):** `packages/connectors/yahoo/src/lineup-merge.ts`
+- **Built (branch `claude/lineup-keeps-own-edits`, PR #86; it carries #85's two handoff commits):** `packages/connectors/yahoo/src/lineup-merge.ts`
   (`mergeApprovedLineup`, `describeMergeConflict`, `describeOwnEdits`); `setLineup` takes `base`; the executor's
   `planBase` reads the plan's `previousLineup` through the row's `provenance.snapshotIds` (a row without a plan, i.e.
   Kyle's own site lineup, is saved whole as before); a confirmed note adds "Kept your own changes since the plan's
