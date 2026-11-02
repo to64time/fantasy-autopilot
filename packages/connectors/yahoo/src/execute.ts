@@ -5,7 +5,7 @@
  * page it needs before anything was posted; nothing is retried blindly and nothing is ever marked done
  * without the platform showing it.
  */
-import { AUTO_ACTOR, type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPolicy, isWaiverClaimNote } from "@fa/core";
+import { type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPolicy, isWaiverClaimNote } from "@fa/core";
 import { type Action, type Db, type LeagueSettings, LeaseLostError, actionEvents, actions, databaseNow, history, isPaused, leagues, openExceptions, raiseException, recordNote, settingsInForce, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
@@ -139,16 +139,18 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
   const { settings } = await settingsInForce(db, input.leagueId, (league.settings ?? {}) as LeagueSettings);
   const valuable = await valuablePlayerIds(db, input.leagueId);
   const blocking = await openExceptions(db, input.leagueId);
-  const rows = await db.select().from(actions).where(and(eq(actions.leagueId, input.leagueId), eq(actions.status, "submitted"))).orderBy(actions.createdAt);
+  const submittedRows = await db.select().from(actions).where(and(eq(actions.leagueId, input.leagueId), eq(actions.status, "submitted"))).orderBy(actions.createdAt);
+  // When each move was approved (its latest step to `submitted`; the row's creation when the history has none).
+  const approvedAt = new Map(
+    await Promise.all(submittedRows.map(async (a) => [a.id, (await history(db, a.id)).filter((e) => e.toStatus === "submitted").at(-1)?.at ?? a.createdAt] as const)),
+  );
+  const approvalTime = (a: Action) => approvedAt.get(a.id)!.getTime();
+  const rows = [...submittedRows].sort((a, b) => approvalTime(a) - approvalTime(b) || a.createdAt.getTime() - b.createdAt.getTime());
   // Moves never held go first (in approval order), then held ones: a move Yahoo keeps refusing never stands in front of
   // a fresh one (a lineup behind two stuck pickups would otherwise wait out their hour).
   const clock = input.now ?? (await databaseNow(db));
   const holds = new Map(await Promise.all(rows.map(async (a) => [a.id, await holdState(db, a.id, clock)] as const)));
   const queue = [...rows.filter((a) => !holds.get(a.id)!.holds), ...rows.filter((a) => holds.get(a.id)!.holds)];
-  /** Lineups the planner submitted itself (level auto): a newer one closes an older approved lineup of its week unsent. */
-  const autoSubmitted = new Set(
-    (await Promise.all(rows.filter((a) => a.type === "set_lineup").map(async (a) => ((await history(db, a.id)).some((e) => e.toStatus === "submitted" && e.actor === AUTO_ACTOR) ? a.id : undefined)))).filter((id): id is string => !!id),
-  );
   /** Moves held in a row this pass: after two, Yahoo is refusing pages generally and the rest wait for the next pass. */
   let heldInARow = 0;
   for (const a of queue) {
@@ -174,10 +176,11 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       report.results.push({ actionId: a.id, type: a.type, outcome: "skipped", note: r.ok ? `expired: week ${rowWeek} is over` : `stale week ${rowWeek}, could not expire (${r.reason})` });
       continue;
     }
-    // An approved lineup with a newer one for the same week that the planner submitted itself (level auto: the Sunday
-    // plan, then a T-90 run, while no executor was on): the newer one is the lineup wanted now, so the older one is
-    // closed unsent and never posts a lineup about to be replaced. Lineups Kyle approved himself all run, in order.
-    const newer = a.type === "set_lineup" ? rows.filter((b) => b.type === "set_lineup" && b.periodKey === a.periodKey && b.createdAt > a.createdAt && autoSubmitted.has(b.id)).at(-1) : undefined;
+    // An approved lineup with a newer approved one for the same week (the Sunday plan, then a T-90 run, both approved
+    // while no executor was on; or one held while the next was approved): the newest approval is the lineup wanted now,
+    // whoever approved it, so the older one is closed unsent. Each lineup is saved as its own plan's changes on top of
+    // Yahoo's lineup, so running both would keep the older plan's changes as if Kyle had made them (audit BUG-001).
+    const newer = a.type === "set_lineup" ? rows.filter((b) => b.id !== a.id && b.type === "set_lineup" && b.periodKey === a.periodKey && (approvalTime(b) > approvalTime(a) || (approvalTime(b) === approvalTime(a) && b.createdAt > a.createdAt))).at(-1) : undefined;
     if (newer) {
       await input.beforeWrite?.();
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor, note: `superseded by a newer approved lineup for the week (${newer.id}): not run` });

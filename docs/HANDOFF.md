@@ -4,6 +4,14 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3z, later Mon Nov 2 — full bug audit; PR #86's merge fixed before it ships
+- **Audit** (Kyle: a read-only bug audit, then "fix all please"): 78 findings, the report in `AUDIT-REPORT.md` (repo
+  root on the fixes branch). Two High ones were in PR #86's new merge, fixed on PR #86 itself:
+  **BUG-001** the newest approved lineup of a week closes older approved ones (any approver; approval order, not
+  creation order); **BUG-002** a plan re-alerting an existing row re-points it at itself (`stampAlertedRows`), so the
+  merge base and the "Saved on Yahoo" summary are the alert Kyle approved; **BUG-029** the held site lineup is built on
+  Yahoo's slots and locks. The other 75 go on a branch stacked on PR #86.
+
 ## Session 3z, Mon Nov 2 (afternoon PT) — Week 8's failed lineup: the save keeps Kyle's own edits
 A cloud chat (repo attached after the start, so `.claude/settings.json` was not loaded). Kyle pasted the 3y summary and
 picked "fix the lineup bug".

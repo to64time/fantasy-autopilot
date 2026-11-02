@@ -117,7 +117,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   now, Kyle's own edits since the plan's roster read kept (Kyle, Nov 2 2026, after Week 8's save failed on a locked row):
   `planBase` reads the plan's `previousLineup` through the row's provenance, `lineup-merge.ts` `mergeApprovedLineup`;
   a change touching a player he moved, a locked one or one gone saves nothing, "not saved: ..." naming them; Kyle's own
-  site lineup is saved whole), `addDrop` (add / drop / add_drop / waiver_claim through the players
+  site lineup is saved whole; the newest approved lineup of the week closes older approved ones unsent, whoever approved
+  them; a plan that re-alerts an existing row re-points it at itself first, `@fa/planner` `stampAlertedRows`, so the
+  summary and the merge base are the alert's own; audit BUG-001/002, Nov 2 2026), `addDrop` (add / drop / add_drop / waiver_claim through the players
   list and the confirmation page, confirmed from the re-read; a claim only from a pending-claims block), `executeSubmitted`
   (runs ledger rows in status `submitted`: set_lineup and the four transaction types; the ladder in force, `settingsInForce`;
   an older approved lineup expired unsent once a newer one of its week was submitted at `auto`; never drops a protected player;
@@ -463,7 +465,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   goes straight to `submitted` (actor `kyle:site`), a type off it waits by hand (`alerted`), a drop of a player the
   plan marks valuable waits for one more Approve, a protected player is refused (`ownMoveStatus`). His lineup holds for
   its week: `@fa/db` `heldLineup` → `PlanInput.heldLineup` → the planner's `keepHeldLineup` swaps out only a starter
-  ruled out (P(play) 0, a bye, out, gone from the roster) and notes what its own best would add. Hawks (Oct 27, BUILD-QUEUE
+  ruled out (P(play) 0, a bye, out, gone from the roster) and notes what its own best would add; it is built on Yahoo's
+  lineup (audit BUG-029): a locked player stays where Yahoo has him (his held slot refilled from the bench, else Yahoo's
+  own lineup), and a roster read newer than the site lineup keeps Kyle's later Yahoo edits. Hawks (Oct 27, BUILD-QUEUE
   items 5 and 6): the Cap tab (`/l/hawks/cap`: payroll against the lines, the fee by tier, the contracts board
   (`components/ContractsBoard.tsx`, Oct 28), contracts by season, picks, a Read from FODS button) and the NBA Trades page (`components/HawksTrades.tsx`: pick a team, read it from Fantrax with
   `components/ReadButton.tsx` → `app/actions.ts` `requestHawksRead` → `lib/reads.ts` `askRead`, give / get / my

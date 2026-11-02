@@ -9,7 +9,7 @@ import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, r
 import { eq } from "drizzle-orm";
 import { checkFreshness, describeStale } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
-import { describePickups, describePlan, pickupIntents, planWeek, recordPlan } from "@fa/planner";
+import { describePickups, describePlan, pickupIntents, planWeek, recordPlan, stampAlertedRows } from "@fa/planner";
 import { autoMoves, heldPush, splitByPolicy } from "../lib/alerts";
 import { autoSaveLine, executorLastPass, submitAutoMoves } from "../lib/auto";
 import { buildPlanInput, latestWaiverPriority, type LeagueConfig } from "../lib/context";
@@ -70,6 +70,9 @@ export const planAndAlert = task({
       const lateCheck = payload.reason.startsWith("T-90");
       const shouldAlert = payload.mode === "recommend" && alertedActions.length > 0 && (!lateCheck || alertedActions.some((a) => a.created));
       if (shouldAlert) {
+        // A row an earlier plan recorded (the same move) now carries this plan: its summary, and the roster read the
+        // executor merges against, are the ones this alert shows (audit BUG-002).
+        await stampAlertedRows(db, plan, recorded, alertedActions.map((a) => a.id));
         // Three kinds of move, by the league's ladder in force (leagues.settings.automation, with the after-first-save
         // levels once a lineup save is confirmed: settingsInForce): a move at `auto` is submitted by the planner and
         // pushed as information; one the executor may run after Approve gets Approve / Reject and waits in

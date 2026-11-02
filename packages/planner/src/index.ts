@@ -12,7 +12,7 @@ import {
   consecutiveMissed, forecastPlayer, lineupTotal, playProbability, playProbabilityAhead, positionPriors, rankPoints, seedFromString, usageProjection, winProbability,
 } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, normalizeName } from "@fa/players";
-import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment } from "@fa/rules";
+import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment, hasErrors, validateLineup } from "@fa/rules";
 import { type PlayoffOdds, describePlayoffs, playoffHorizon, playoffOdds, playoffWeights } from "./playoffs";
 import { type StashIdea, type ValuablePlayer, type ValuedRosterPlayer, playoffStashes, valuablePlayers } from "./valuable";
 import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIncoming, gradeIncomingOffers, simInputs, simulatedMarginals, tradeValuation } from "./trades";
@@ -575,7 +575,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   // Kyle's own lineup for the week holds (Oct 27 2026): kept, with only the starters ruled out swapped.
   let held: HeldLineupPlan | undefined;
   if (input.heldLineup) {
-    const kept = keepHeldLineup(ruleset, mine, input.heldLineup.lineup, (id) => forecasts[id] ?? forecastOne(mine.find((p) => p.id === id)!));
+    const kept = keepHeldLineup(ruleset, mine, input.heldLineup.lineup, (id) => forecasts[id] ?? forecastOne(mine.find((p) => p.id === id)!), { heldAt: input.heldLineup.at, readAt: input.rosterImport?.fetchedAt });
     const startersExpected = (l: readonly SlotAssignment[]) => l.filter((a) => a.slot !== BENCH && a.slot !== INJURED_RESERVE).reduce((t, a) => t + (forecasts[a.playerId]?.expected ?? 0), 0);
     held = { actionId: input.heldLineup.actionId, at: input.heldLineup.at.toISOString(), swaps: kept.swaps, heldExpected: startersExpected(kept.lineup), bestExpected: startersExpected(opt.lineup) };
     lineup = kept.lineup;
@@ -781,12 +781,56 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
  * starter who left the roster or is ruled out (out, inactive, IR, a bye: P(play) 0, game not started) is swapped for
  * the best unlocked bench player eligible at his slot (`lateScratchSwaps`). Nothing else moves.
  */
-export function keepHeldLineup(ruleset: Ruleset, mine: readonly ImportedPlayer[], held: readonly SlotAssignment[], forecastOf: (id: string) => PlayerForecast): { lineup: SlotAssignment[]; swaps: HeldLineupPlan["swaps"] } {
+export function keepHeldLineup(
+  ruleset: Ruleset,
+  mine: readonly ImportedPlayer[],
+  held: readonly SlotAssignment[],
+  forecastOf: (id: string) => PlayerForecast,
+  opts: { heldAt?: Date; readAt?: Date; yahooFirst?: boolean } = {},
+): { lineup: SlotAssignment[]; swaps: HeldLineupPlan["swaps"] } {
+  const kept = keepHeldLineupOnce(ruleset, mine, held, forecastOf, opts);
+  // A held lineup that a locked player makes impossible to keep legally (his slot cannot be refilled) falls back to
+  // Yahoo's own lineup, which is always legal, with only the starters ruled out swapped.
+  if (opts.yahooFirst || !hasErrors(validateLineup(ruleset, mine.map((p) => ({ id: p.id, positions: p.positions, status: p.status })), kept.lineup))) return kept;
+  return keepHeldLineupOnce(ruleset, mine, held, forecastOf, { ...opts, yahooFirst: true });
+}
+
+function keepHeldLineupOnce(
+  ruleset: Ruleset,
+  mine: readonly ImportedPlayer[],
+  held: readonly SlotAssignment[],
+  forecastOf: (id: string) => PlayerForecast,
+  opts: { heldAt?: Date; readAt?: Date; yahooFirst?: boolean },
+): { lineup: SlotAssignment[]; swaps: HeldLineupPlan["swaps"] } {
   const onRoster = new Set(mine.map((p) => p.id));
   const slotOf = new Map(held.filter((a) => onRoster.has(a.playerId)).map((a) => [a.playerId, a.slot]));
-  // A player Yahoo has on IR keeps that slot; everyone not in Kyle's lineup sits on the bench.
-  const lineup: SlotAssignment[] = mine.map((p) => ({ playerId: p.id, slot: slotOf.get(p.id) ?? (normalizeRosterSlot(p.slot) === INJURED_RESERVE ? INJURED_RESERVE : BENCH) }));
-  const gone = held.filter((a) => !onRoster.has(a.playerId) && a.slot !== BENCH && a.slot !== INJURED_RESERVE);
+  // Built on Yahoo's lineup as the roster read shows it (audit BUG-029): a player whose game has started stays where
+  // Yahoo has him, and when the read is newer than Kyle's site lineup, a slot Yahoo shows differently is Kyle's own later
+  // edit and stays too. Everyone else takes his slot in Kyle's lineup; a player Yahoo has on IR keeps IR; the rest sit.
+  const laterEdits = opts.yahooFirst || (!!opts.heldAt && !!opts.readAt && opts.readAt.getTime() > opts.heldAt.getTime());
+  const yahooSlot = (p: ImportedPlayer) => normalizeRosterSlot(p.slot);
+  const frozen = new Set(mine.filter((p) => forecastOf(p.id).locked).map((p) => p.id));
+  const lineup: SlotAssignment[] = mine.map((p) => {
+    if (frozen.has(p.id)) return { playerId: p.id, slot: yahooSlot(p) };
+    const kept = slotOf.get(p.id);
+    if (laterEdits && kept !== undefined && kept !== yahooSlot(p)) return { playerId: p.id, slot: yahooSlot(p) };
+    return { playerId: p.id, slot: kept ?? (yahooSlot(p) === INJURED_RESERVE ? INJURED_RESERVE : BENCH) };
+  });
+  // A starter slot holds its count: players left where Yahoo has them come first, Kyle's held picks after, lowest
+  // projection to the bench first.
+  for (const spec of ruleset.roster.starters) {
+    const inSlot = lineup.filter((a) => a.slot === spec.slot);
+    if (inSlot.length <= spec.count) continue;
+    const movable = inSlot.filter((a) => !frozen.has(a.playerId)).sort((x, y) => forecastOf(x.playerId).expected - forecastOf(y.playerId).expected);
+    for (const a of movable.slice(0, inSlot.length - spec.count)) a.slot = BENCH;
+  }
+  // A held starter no longer on the roster leaves his slot to fill, when the slot still has room.
+  const room = new Map(ruleset.roster.starters.map((x) => [x.slot, x.count - lineup.filter((a) => a.slot === x.slot).length]));
+  const gone = held.filter((a) => {
+    if (onRoster.has(a.playerId) || a.slot === BENCH || a.slot === INJURED_RESERVE || (room.get(a.slot) ?? 0) <= 0) return false;
+    room.set(a.slot, room.get(a.slot)! - 1);
+    return true;
+  });
   const eligibleAt = (slot: string) => ruleset.roster.starters.find((x) => x.slot === slot)?.eligible ?? [];
   const starters = [
     ...lineup.filter((a) => a.slot !== BENCH && a.slot !== INJURED_RESERVE).map((a) => {
@@ -809,6 +853,28 @@ export function keepHeldLineup(ruleset: Ruleset, mine: readonly ImportedPlayer[]
       lineup.find((a) => a.playerId === w.replacement!.id)!.slot = w.slot;
     }
     swaps.push({ slot: w.slot, out: w.out.id, outName: left ? "a dropped starter" : w.out.name, ...(w.replacement ? { in: w.replacement.id, inName: w.replacement.name } : {}), reason });
+  }
+  // A held starter whose game started while Yahoo had him elsewhere cannot take his slot: the best unlocked bench player
+  // eligible there fills it, so the slot Kyle filled is not left empty.
+  for (const a of held) {
+    const heldSlot = a.slot;
+    if (!frozen.has(a.playerId) || heldSlot === BENCH || heldSlot === INJURED_RESERVE) continue;
+    const now = lineup.find((x) => x.playerId === a.playerId);
+    if (!now || now.slot === heldSlot) continue;
+    const spec = ruleset.roster.starters.find((x) => x.slot === heldSlot);
+    if (!spec || lineup.filter((x) => x.slot === heldSlot).length >= spec.count) continue;
+    const rep = lineup
+      .filter((x) => x.slot === BENCH && !frozen.has(x.playerId))
+      .map((x) => ({ x, f: forecastOf(x.playerId), p: mine.find((m) => m.id === x.playerId)! }))
+      .filter(({ f, p }) => !(f.pPlay === 0 || f.onBye || f.status === "O") && spec.eligible.some((e) => p.positions.includes(e)))
+      .sort((u, v) => v.f.expected - u.f.expected)[0];
+    const outName = forecastOf(a.playerId).name;
+    if (!rep) {
+      swaps.push({ slot: heldSlot, out: a.playerId, outName, reason: `${heldSlot}: ${outName}'s game started with him at ${now.slot} on Yahoo and no unlocked bench player can fill ${heldSlot}` });
+      continue;
+    }
+    rep.x.slot = heldSlot;
+    swaps.push({ slot: heldSlot, out: a.playerId, outName, in: rep.x.playerId, inName: rep.f.name, reason: `${heldSlot}: ${outName}'s game started with him at ${now.slot} on Yahoo; ${rep.f.name} starts` });
   }
   return { lineup, swaps };
 }
