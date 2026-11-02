@@ -4,6 +4,23 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Status Mon Nov 2, 11 AM PT (checked from the cloud, Supabase)
+- **FODS signed Kyle out:** the Sat Oct 31 nightly read (11:39 PM PT) met FODS's sign-in page; `fods-login-required`
+  is open (non-blocking). The cookie set Fri ~10:11 PM lasted about a day. No FODS read has worked since Fri Oct 30
+  11:39 PM, so **the League Index card reader (#79) and the monthly cap tables (#81) have not run on a real read yet**,
+  and the brainstorm's salary checks read "unchecked" (0 teams from the old Rosters snapshot; no apron-2 tags, so no
+  absorb ideas). Needs: a fresh `FODS_COOKIE` (a chat on Kyle's PC), ideally a longer-lived session.
+- **The brainstorm runs:** Sat 11:40 PM (20 ideas), Sun 11:40 PM (19: 18 sell, 1 buy); the first Monday digest went out
+  9:00 AM PT Nov 2. The expected versions ask a lot of contenders (e.g. Kuzma to Memphis for Nate Ament and two firsts,
+  +8.1 a game): a contender's window (×0.5) makes its picks nearly free to it in the model; worth calibrating with Kyle.
+- **Week 8 (Sun Nov 1): no Yahoo save.** The 8:30 AM PST lineup stayed `awaiting_approval` (never approved). At 11:35 AM
+  the late-slot T-90 proposed a lineup and an add/drop; Kyle tapped Done on the add/drop in Slack (11:52 AM,
+  `reported_done`) and approved the lineup in Slack at 12:55 PM; the PC loop tried at 12:56 PM and **failed: "a wanted
+  move touches a locked row [41804, WR]"** (nothing posted). So the first confirmed save, which puts pickups behind
+  Approve, is still pending. **To fix before Thursday's game:** why the late-slot plan moved a player whose game had
+  started (the plan's locks vs the Yahoo page's locked rows).
+- PC loop passing (last pass Mon 11:02 AM PT); the only open exception is the FODS one.
+
 ## Session 3y, Saturday Oct 31 (morning PT) — how Hawks trade ideas think; the compete-year weights
 - **Trade block** (Slack `#tradeblock`, read in the chat through Kyle's connector and in the `slack-messages`
   snapshots): Portland ("willing to listen on everyone"; Ja, Keegan Murray, Myles Turner, "potentially Wemby"),
