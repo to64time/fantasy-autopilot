@@ -113,7 +113,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `roster-check.ts` (`moveShowsOnRoster`: does an imported roster carry out a lineup, pickup or trade; `normalizeSlot`).
 - `packages/connectors/yahoo` — the Yahoo browser connector (`docs/YAHOO-CONNECTOR.md`): `parseTeamPage`, `importRosters`
   (all teams -> roster-import snapshot + detected manual overrides), `parseRosterForm`/`buildLineupBody`, `setLineup`
-  (post, re-read, confirm only from the re-read), `addDrop` (add / drop / add_drop / waiver_claim through the players
+  (post, re-read, confirm only from the re-read; **a planner row makes only its own changes** on top of Yahoo's lineup
+  now, Kyle's own edits since the plan's roster read kept (Kyle, Nov 2 2026, after Week 8's save failed on a locked row):
+  `planBase` reads the plan's `previousLineup` through the row's provenance, `lineup-merge.ts` `mergeApprovedLineup`;
+  a change touching a player he moved, a locked one or one gone saves nothing, "not saved: ..." naming them; Kyle's own
+  site lineup is saved whole), `addDrop` (add / drop / add_drop / waiver_claim through the players
   list and the confirmation page, confirmed from the re-read; a claim only from a pending-claims block), `executeSubmitted`
   (runs ledger rows in status `submitted`: set_lineup and the four transaction types; the ladder in force, `settingsInForce`;
   an older approved lineup expired unsent once a newer one of its week was submitted at `auto`; never drops a protected player;
@@ -268,7 +272,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `RestOfSeasonPlayer.simPPlay` only: the availability simulation's P(play), never the expectation, the lineup, playoff
   odds or the guardrail, MODEL.md → A → "Depth study"), the RB handcuff share (`handcuff.ts`, in the fixture, applied at
   share 0), the in-season level term (`level.ts`, failed its gate, inert hook `Fitted.level`). `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
-  streaming, late-scratch swaps, trade grading (`gradeTrade`: each side's best-lineup value over the remaining weeks;
+  streaming (never once the current starter's game has started, Nov 2 2026), late-scratch swaps, trade grading (`gradeTrade`: each side's best-lineup value over the remaining weeks;
   verdict accept / consider / reject, clearly losing offers rejected, protected players never offered; `proposeTrades`:
   one-for-one ideas that help me and do not hurt them; with a market view, ideas the league would veto are dropped and
   the rest ordered by my gain × P(accept)), the availability-simulated roster value (`rosterValue.ts` + the exact flex

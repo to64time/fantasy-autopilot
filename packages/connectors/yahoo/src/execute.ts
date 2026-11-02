@@ -9,9 +9,10 @@ import { AUTO_ACTOR, type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS,
 import { type Action, type Db, type LeagueSettings, LeaseLostError, actionEvents, actions, databaseNow, history, isPaused, leagues, openExceptions, raiseException, recordNote, settingsInForce, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { LoginRequiredError, NotPostedError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser } from "./browser";
 import { setLineup } from "./lineup";
+import { describeOwnEdits } from "./lineup-merge";
 import { proposeTrade, respondTrade } from "./trades";
 import { addDrop, type TransactionKind } from "./transactions";
 import type { YahooLeagueRef } from "./urls";
@@ -325,9 +326,13 @@ async function runOne(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Act
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: "payload has no lineup" });
     return { outcome: r.ok ? "failed" : "skipped", note: "payload has no lineup" };
   }
-  const result = await setLineup(browser, { ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index, lineup: payload.lineup, beforePost });
+  // A planner row carries out only its own changes, on top of Yahoo's lineup now (Kyle's edits since the plan's read
+  // stay); a row with no plan behind it (Kyle's own lineup from the site) saves the whole lineup.
+  const base = await planBase(db, a);
+  const result = await setLineup(browser, { ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index, lineup: payload.lineup, base, beforePost });
   if (result.outcome === "confirmed") {
-    const note = result.posted ? `saved and re-read: ${result.moves.map((m) => `${m.key} ${m.from}->${m.to}`).join(", ")}` : "already set on Yahoo (re-read matched, nothing posted)";
+    const kept = result.kept?.length ? describeOwnEdits(result.kept, (id) => result.names?.[id] ?? id).replace(/^ Your own changes/, " Kept your own changes") : "";
+    const note = (result.posted ? `saved and re-read: ${result.moves.map((m) => `${m.key} ${m.from}->${m.to}`).join(", ")}` : "already set on Yahoo (re-read matched, nothing posted)") + kept;
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
     if (r.ok) return { outcome: "confirmed", note };
     return { outcome: "skipped", note: `Yahoo shows the lineup, but the ledger row was no longer submitted (${r.reason})` };
@@ -338,6 +343,22 @@ async function runOne(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Act
     await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unverified-write", message: `A lineup save was posted to Yahoo but the re-read did not confirm it: ${result.reason}. Check the team page before anything else runs.` });
   }
   return { outcome: r.ok ? "failed" : "skipped", note };
+}
+
+/**
+ * The lineup a planner row was built from: its plan snapshot's `previousLineup` (the roster read the plan saw), found
+ * through the row's provenance. Undefined for a row without a plan behind it.
+ */
+export async function planBase(db: Db, a: Pick<Action, "provenance">): Promise<SlotAssignment[] | undefined> {
+  const ids = a.provenance?.snapshotIds ?? [];
+  if (!ids.length) return undefined;
+  const rows = await db.select({ kind: snapshots.kind, payload: snapshots.payload }).from(snapshots).where(inArray(snapshots.id, ids));
+  for (const r of rows) {
+    if (r.kind !== "plan") continue;
+    const prev = (r.payload as { previousLineup?: unknown } | null)?.previousLineup;
+    if (Array.isArray(prev) && prev.length && prev.every((x) => typeof x?.playerId === "string" && typeof x?.slot === "string")) return prev as SlotAssignment[];
+  }
+  return undefined;
 }
 
 async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, settings: LeagueSettings, beforePost: () => Promise<void>): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {

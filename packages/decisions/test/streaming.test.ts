@@ -18,6 +18,13 @@ describe("streamingDecision", () => {
     expect(locked.recommend).toBe(false);
     expect(locked.reason).toContain("no available");
   });
+  it("never streams out a starter whose game has started (Week 8: Shrader for McManus at 11:35 AM)", () => {
+    const shrader = { id: "00-0039576", name: "Spencer Shrader", expected: 5.02, locked: true };
+    const d = streamingDecision("K", shrader, [{ id: "00-0029822", name: "Brandon McManus", expected: 8.89 }]);
+    expect(d).toMatchObject({ recommend: false, gain: 0, reason: "Spencer Shrader's game has started; keep Spencer Shrader" });
+    expect(d.best?.id).toBe("00-0029822");
+    expect(streamingDecision("K", { ...shrader, locked: false }, [{ id: "00-0029822", name: "Brandon McManus", expected: 8.89 }]).recommend).toBe(true);
+  });
   it("honors a per-league threshold", () => {
     const d = streamingDecision("K", cur, [{ id: "k2", name: "FA K", expected: 8.5 }], 0.5);
     expect(d.recommend).toBe(true);
