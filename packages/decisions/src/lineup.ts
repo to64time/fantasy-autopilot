@@ -112,8 +112,10 @@ export function emptySlotOverflow(
   violations: ReturnType<typeof validateLineup>,
   fixed: ReadonlyMap<string, string> = new Map(),
 ): { violations: ReturnType<typeof validateLineup>; note: string } | undefined {
-  const errors = violations.filter((v) => v.severity === "error");
-  if (!errors.length || !errors.every((v) => v.code === "slot-over-capacity" && v.slot === BENCH)) return undefined;
+  // The bench overflow shows either as @fa/rules' error or, now that validateLineup applies the same allowance, as its
+  // "bench-overflow-empty-slot" warning; any other error means a rule really is broken.
+  const benchOver = (v: (typeof violations)[number]) => (v.code === "slot-over-capacity" && v.slot === BENCH) || v.code === "bench-overflow-empty-slot";
+  if (!violations.some(benchOver) || violations.some((v) => v.severity === "error" && !benchOver(v))) return undefined;
   const count = (slot: string) => lineup.filter((a) => a.slot === slot).length;
   const over = count(BENCH) - rs.roster.bench;
   const byId = new Map(roster.map((p) => [p.id, p]));

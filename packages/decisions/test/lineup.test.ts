@@ -69,7 +69,7 @@ describe("optimizeLineup", () => {
       expect(r.total).toBeCloseTo(18 + 14 + 12 + 13 + 10 + 7 + 9 + 11 + 7);
       expect(hasErrors(r.violations)).toBe(false);
       expect(r.violations).toEqual(expect.arrayContaining([
-        expect.objectContaining({ severity: "warning", code: "slot-over-capacity", slot: "BN" }),
+        expect.objectContaining({ severity: "warning", code: "bench-overflow-empty-slot", slot: "BN" }),
         expect.objectContaining({ severity: "warning", code: "empty-starter-slot", slot: "K" }),
       ]));
       expect(r.note).toBe("Lineup: no player on the roster can fill K, so its spot goes to the bench (7 on a 6-man bench).");
