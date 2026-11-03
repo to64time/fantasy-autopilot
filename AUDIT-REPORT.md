@@ -6,6 +6,37 @@ Nine reviewers each took one area of the source and read every file in it. I the
 
 ---
 
+## Fix status (Tue Nov 3, 2026)
+
+All 78 findings are fixed, each with tests: BUG-001, 002 and 029 on PR #86 (`claude/lineup-keeps-own-edits`), the rest on
+`claude/audit-fixes` (stacked on it). The full suite passes (1,200+ tests, 5 skipped) and both typechecks are clean.
+
+| Area | Bugs | Commit |
+|---|---|---|
+| Lineup merge (PR #86) | 001, 002, 029 | `cdb5a8a`, `cffe7c1` |
+| Fantrax / FODS / Slack | 016, 017, 018, 045, 046, 047, 048 | `8f813b1` |
+| Web | 007, 011, 018 (site side), 038, 040, 041, 042 | `15593a7`, `73db11d` |
+| Hawks planner and cap | 024, 025, 026, 027, 028, 060, 061, 062, 063 | `223586a`, `6c9a7c4` |
+| Backtest harness and tools | 008, 009, 010, 033, 034, 035, 036, 037, 075, 076, 077, 078 | `60b9c6a` |
+| Yahoo executor and PC | 013, 015, 043, 049 | `f9e863a` |
+| Roster data and decisions | 006, 019, 051, 052, 054, 072, 073, 074 | `46661c1`, `ed7facb` |
+| NFL planner | 030, 031, 032, 064, 065, 066, 067, 068, 069, 070, 071 | `e5bfb5e` |
+| Worker jobs | 005, 020, 021, 023, 050, 056, 057, 058, 059 | `39f9551` |
+| Ledger lifecycle | 003, 004, 012, 014, 022, 039, 044, 053, 055 | `89b5cb5` |
+| Seams between the fixes | 014 (Hawks), 017 (FODS), 020, 030 (executor), 032 (site), 045 (worker), 072/073 | `ad0d786`, to-do label |
+
+Notes on how some were fixed:
+- **BUG-040:** an empty or blank `APPROVAL_SECRET` is refused; no length floor, since the production value can't be
+  checked here and a floor it missed would stop every alert.
+- **BUG-065:** there are no live scores in the inputs, so the win chance is labelled pre-game and the matchup scan's
+  "below" alert stays quiet once games start.
+- **BUG-074:** the comment was corrected; scoring the expected DEF bracket waits for a backtest.
+- **BUG-008-010, 035-037, 078:** the study code is fixed, but no study could be re-run here (no raw data). The shipped
+  NBA v1.1-v1.4, the dynasty S1 curve and the NFL hazard need their studies re-run before they are kept or changed.
+- **BUG-054:** the crosswalk build now stops on shared ids; 3 pairs need fixing (see `docs/HANDOFF.md`).
+- **BUG-023:** the nflverse injuries freshness limit went from 24 h to 48 h, now that the guard reads the file's own
+  update time.
+
 ## 1. Summary
 
 | Severity | Count |

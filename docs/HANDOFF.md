@@ -4,6 +4,34 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3z, Tue Nov 3 — all 78 audit findings fixed (branch `claude/audit-fixes`, stacked on PR #86)
+- **Done:** BUG-001/002/029 on PR #86 (branch `claude/lineup-keeps-own-edits`; newest approval wins, re-alerts restamp
+  the row, held lineup on Yahoo's slots; tests reworked for the rule). The other 75 on `claude/audit-fixes` (PR #86 +
+  the audit report + 9 area commits + follow-ups), each with tests; the full suite passes (1,200+ tests, 5 skipped),
+  both typechecks clean. Status per bug: the "Fix status" section at the top of `AUDIT-REPORT.md`. Behaviour summary:
+  CLAUDE.md → "Behaviour changed by the Nov 2-3 2026 audit fixes".
+- **To ship, in order:** merge PR #86, then the audit-fixes PR (it contains #86's commits); then (1) **update the PC loop**
+  (`git pull`, `pnpm install`, restart; a chat on Kyle's PC), (2) **Deploy jobs** (worker), (3) Vercel deploys the site.
+  Before Thursday's game for the lineup fixes.
+- **Watch after deploy:** the stale-data guard now really holds plan runs (each source's own age; nflverse injuries limit
+  48 h): if a T-90 is held with a push, check the source times in the push.
+- **For Kyle:**
+  - Crosswalk ids shared by two players (3 pairs): Fred Williams WR KC / Kevin Smith WR SEA share canonical id
+    `00-0031320` (and sleeper, yahoo, espn, pfr ids; not fixable by an override, needs a crosswalk build fix); Kyle Carter TE
+    / David Morgan TE MIN share espn 2582138 and pfr CartKy01 (Carter's; Morgan's need overrides); Aaron Ripkowski RB /
+    Alonzo Harris RB share espn 2574010 and pfr HarrAl00 (Harris's). `pnpm crosswalk:build` stops on them until fixed
+    (`--allow-shared-ids` overrides). `byId` now returns nothing for a shared id.
+  - Model evidence: the backtest harness fixes change study numbers; re-run with data before keeping or changing the
+    shipped NBA v1.1-v1.4 (`backtest:nba`, `:round2`, `:layers`, `:returned`, `:ros-return`, `:ros-rotation`, `:vacated`),
+    the dynasty S1 curve (`backtest:nba:dynasty`), and the NFL hazard (`backtest:availability`, then `model:fit
+    --hazard-only --force`), `backtest:injuries`, `:ir`, `:roster`, `:later-rank`, `pnpm backtest`. Kyle's call per study.
+  - Decisions left as they were (not bugs): `free-agents.ts` `windowGain` and `league.ts` map values still use today's
+    ×0.9 rather than the 0.5/0.7/0.9/1.0/1.0 weights.
+- **Not done (small, optional):** Hawks web likes (League / talk / brainstorm / free agents) still answer "already" for a
+  draft done or skipped; the Trades page could show `feesUnknown` rows; the roster import could keep unresolved rows for
+  the graders; an interrupted Yahoo trade send is failed, not confirmed, on the next pass; `playoffAlive` is not read yet
+  (playoff odds use the conditional rule).
+
 ## Session 3z, later Mon Nov 2 — full bug audit; PR #86's merge fixed before it ships
 - **Audit** (Kyle: a read-only bug audit, then "fix all please"): 78 findings, the report in `AUDIT-REPORT.md` (repo
   root on the fixes branch). Two High ones were in PR #86's new merge, fixed on PR #86 itself:

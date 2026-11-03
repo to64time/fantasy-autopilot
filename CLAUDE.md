@@ -161,7 +161,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   (`fixtures/hawks/fantrax/`).
 - `packages/connectors/slack` — the Slack reader for the Hawks' league workspace (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`):
   `SlackUserClient` over Kyle's own **user token** with read scopes only (`SLACK_USER_TOKEN`): `searchSince` (one
-  `search.messages` `after:<day>` read, paged by 100, oldest first, de-duplicated; the one message read, since Slack's
+  `search.messages` `after:<day>` read, paged by 100, newest first so the page cap drops only the oldest (`truncated`, audit BUG-045; a truncated read pushes nothing), de-duplicated; the one message read, since Slack's
   2025 limits make `conversations.history` unusable), `conversations` and `users` (the directories), a 429 waited out
   once, `SlackAuthError` for a refused token; `RecordedSlack` for tests. Nothing posts.
 - `packages/connectors/fods` — the FODS browser connector for the Hawks (FODS is not live yet) (`docs/FODS-CONNECTOR.md`): `parseLineupPage`
@@ -180,7 +180,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   player's position and this season's salary only, "G-League Contract" rows, the player count and "2026 total", which
   is the active unit's payroll (the Hawks' equals My Team's; the G-League unit's salaries are listed but not in it);
   no contract types and no units otherwise, so the worker takes the G-League unit from Fantrax's minors (`partnerBook`)
-  and the going rate stays off; `verified` = all 30 cards, each matching its count; the raw page is kept when a read
+  and the going rate stays off; `verified` = all 30 cards, each matching its count, every non-G-League salary and every card total read, no duplicate card (`problems` says why not; audit BUG-018); the raw page is kept when a read
   does not check out, else once a week), `parseCapTablePage` (**unverified**: no capture yet),
   `readLeagueCap` / `readTeamCapTable` (`cap-read.ts`), `BrowserFodsBrowser`
   (`remote-browser.ts`: page loads in a Browserless context holding `FODS_COOKIE`, a sign-in page or bot check is
@@ -539,6 +539,33 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - Rebuild the golden fixture: download nflverse `stats_player_week_2026.csv`, `stats_team_week_2026.csv`, `games.csv`
   and DynastyProcess `db_playerids.csv` into `data/raw/` (gitignored), clone `to64time/atmfl` next to this repo, then
   `pnpm golden:build --atmfl ../atmfl --nflverse ./data/raw`.
+
+## Behaviour changed by the Nov 2-3 2026 audit fixes (`AUDIT-REPORT.md`, branch `claude/audit-fixes`)
+- **Ledger:** a move identical to a row that ended can be recorded again as a revision (`<key>:r2`…, `recordIntent`'s
+  opt-in reopen, `actionByKey`); never one Kyle rejected. `submitted → cancelled` (Kyle's Reject / the to-do's Cancel)
+  and `awaiting_approval → alerted` exist. Executor guardrail stops (ladder, protected, approval-required, unsupported)
+  end the row `failed` ("not run: …") with a non-blocking exception and the "not made" push; the to-do shows such
+  exceptions as Notice. Approve is offered only when the ladder in force lets an executor run the type. Own moves on the
+  site replace the plan's open lineup (Kyle's row, saved whole) and advance other open rows.
+- **Yahoo executor:** the newest approved lineup of a week closes older approved ones; a stream's add/drop carries
+  `slot` and the executor starts the added player there after the add; a move already on Yahoo when its turn comes is
+  confirmed from that read ("already on Yahoo, nothing posted"); a defense drop sends its numeric Yahoo id;
+  `last_pass_at` moves only on passes that run moves; the PC loop pushes outcomes however a pass ends.
+- **NFL plan:** players keep the team Yahoo's row shows (free agents: FantasyPros' row), not the crosswalk's; a name match
+  whose crosswalk Yahoo id differs is unresolved; lineup payloads sorted by player id and pure flex shuffles dropped;
+  the other side of a trade is weighted by its own playoff odds; playoff weeks start the bracket at the current round;
+  only IR-R is designated for return; win chance is labelled pre-game once games start.
+- **Hawks:** daily ties keep current slots (no zero-gain moves); a box score not out yet is not a missed game; Slack
+  team/player matching on whole words and first names; League-tab ideas never offer an untouchable; executors re-read
+  the row before Fantrax; a Fantrax IR player never moves out of IR; a pre-send sign-in or 429/5xx is "not sent".
+- **Worker:** Hawks stops push (once a day per exception); the stale-data guard reads each source's own age
+  (Last-Modified / scrape date; nflverse injuries limit 48 h) and holds with a push; T-90 past due runs at once; pushes are
+  recorded only after delivery; settings edits lock the league row.
+- **Tools:** `model:fit` and the NBA `--write-fit` studies refuse to overwrite without `--force` and a higher
+  `--version`, building on the live fixture; `roster:import --paste` merges into the latest full import;
+  `crosswalk:build` stops on ids shared by two players (`--allow-shared-ids` to override; 3 pairs today, see HANDOFF).
+  The backtest harness fixes (BUG-008-010, 035-037, 078) change study numbers: the shipped NBA v1.1-v1.4, the dynasty
+  S1 curve and the NFL hazard need their studies re-run with data before they are kept or changed.
 
 ## Conventions
 - TypeScript, ESM, strict, Node 22, pnpm workspaces; packages export `./src/index.ts` directly (no build step).
