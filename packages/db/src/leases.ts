@@ -20,20 +20,33 @@ export class LeaseLostError extends Error {
   }
 }
 
+export interface LeaseOptions {
+  now?: Date;
+  ttlMs?: number;
+  /**
+   * Whether this lease starts a pass that runs the approved moves (default true): only such a pass stamps `last_pass_at`.
+   * `approvedSinceLastPass` counts an Approve as handled once a pass started after it, so a read-only pass (the cloud's
+   * roster read, `read`) or a lease taken without running the queue passes false: stamping there would hide a tap made
+   * just before it from the PC's quick wake, and the move would wait for the loop's next interval (audit BUG-049).
+   */
+  runsMoves?: boolean;
+}
+
 /**
  * Take the league's lease for `holder`, or extend it if `holder` already has it. Fails while another holder's lease
  * runs. Times are the database's clock (`now()`), so a PC clock that runs fast cannot take a lease early; `now` is for tests.
  */
-export async function acquireLease(db: Db, leagueId: string, holder: string, opts: { now?: Date; ttlMs?: number } = {}): Promise<LeaseResult> {
+export async function acquireLease(db: Db, leagueId: string, holder: string, opts: LeaseOptions = {}): Promise<LeaseResult> {
+  const stamp = opts.runsMoves !== false;
   for (let attempt = 0; ; attempt++) {
     const now = opts.now ? sql`${opts.now.toISOString()}::timestamptz` : sql`now()`;
     const expiresAt = sql`${now} + ${opts.ttlMs ?? EXECUTOR_LEASE_MS} * interval '1 millisecond'`;
     const taken = await db
       .insert(executorLeases)
-      .values({ leagueId, holder, acquiredAt: now, expiresAt, lastPassAt: now })
+      .values({ leagueId, holder, acquiredAt: now, expiresAt, lastPassAt: stamp ? now : null })
       .onConflictDoUpdate({
         target: executorLeases.leagueId,
-        set: { holder, expiresAt, lastPassAt: now, acquiredAt: sql`case when ${executorLeases.holder} = ${holder} then ${executorLeases.acquiredAt} else ${now} end` },
+        set: { holder, expiresAt, lastPassAt: stamp ? now : sql`${executorLeases.lastPassAt}`, acquiredAt: sql`case when ${executorLeases.holder} = ${holder} then ${executorLeases.acquiredAt} else ${now} end` },
         setWhere: or(eq(executorLeases.holder, holder), sql`${executorLeases.expiresAt} <= ${now}`),
       })
       .returning();
@@ -85,16 +98,17 @@ export async function currentLease(db: Db, leagueId: string): Promise<{ holder: 
 
 /**
  * Run `fn` holding the league's lease. Returns `{ ran: false }` without calling it when another holder has the lease.
- * `renew` extends the lease (call it between moves); it throws LeaseLostError if another executor took it, so no move
- * runs without it. A failed release is logged, not thrown: the lease runs out on its own, and the pass's own result
- * (or error) is what the caller needs.
+ * `renew` extends the lease (call it between moves; it never stamps `last_pass_at`); it throws LeaseLostError if another
+ * executor took it, so no move runs without it. `runsMoves: false` for a pass that does not run the approved moves (audit
+ * BUG-049). A failed release is logged, not thrown: the lease runs out on its own, and the pass's own result (or error) is
+ * what the caller needs.
  */
 export async function withLease<T>(
   db: Db,
   leagueId: string,
   holder: string,
   fn: (renew: () => Promise<void>) => Promise<T>,
-  opts: { ttlMs?: number; onReleaseError?: (e: unknown) => void } = {},
+  opts: { ttlMs?: number; runsMoves?: boolean; onReleaseError?: (e: unknown) => void } = {},
 ): Promise<{ ran: true; value: T } | { ran: false; holder: string; expiresAt: Date }> {
   const first = await acquireLease(db, leagueId, holder, opts);
   if (!first.ok) return { ran: false, holder: first.holder, expiresAt: first.expiresAt };

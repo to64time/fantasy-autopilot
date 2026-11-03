@@ -68,6 +68,13 @@ describe("parseTransactionForm and buildTransactionBody", () => {
     expect(buildTransactionBody(hidden, { drop: "2" })).toMatchObject({ ok: false });
     expect(buildTransactionBody(hidden, {})).toMatchObject({ ok: false, problems: [expect.stringMatching(/carries dpid=1/)] });
   });
+  it("chooses a defense's radio by its numeric id or its team-page key (audit BUG-015)", () => {
+    const form = parseTransactionForm(renderConfirmPage({ apid: fa.yahooId, dropChoices: [{ yahooId: "100004", name: "Bengals", team: true }, { yahooId: "2", name: "B" }] }))!;
+    expect(form.dropChoices.map((c) => [c.key, c.value])).toEqual([["DEF:Bengals", "100004"], ["2", "2"]]);
+    expect(buildTransactionBody(form, { drop: "100004", dropKey: "DEF:Bengals" }).body.get("dpid")).toBe("100004");
+    expect(buildTransactionBody(form, { drop: "100004" }).body.get("dpid")).toBe("100004");
+    expect(buildTransactionBody(form, { drop: "100009", dropKey: "DEF:Bears" })).toMatchObject({ ok: false });
+  });
   it("reads a drop <select> too, and returns nothing for a page without a form", () => {
     const form = parseTransactionForm(`<form action="/f1/751011/6/dropplayer" method="post"><input type="hidden" name="crumb" value=""><select name="dpid"><option value="">Choose</option><option value="5">Five</option><option value="6" selected>Six</option></select><button type="submit" name="go" value="1">Drop</button></form>`)!;
     expect(form.dropChoices).toEqual([{ key: "5", name: "dpid", value: "5", checked: false }, { key: "6", name: "dpid", value: "6", checked: true }]);
@@ -168,12 +175,17 @@ describe("addDrop", () => {
     // The claim does not move anyone yet: a re-read that still shows the old roster and no claim is a failed write, not a success.
     const silent = new RecordedBrowser(pages([faRow(fa, "W (Wed)")]), () => "<html>ok</html>");
     expect(await addDrop(silent, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id, claimIfOnWaivers: true })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/no pending claim/) });
-    // A claim already pending for the player (an earlier move) is not filed again, for an add_drop or a waiver_claim row.
+    // A claim already pending for the player that another of our moves placed is not filed again, for an add_drop or a
+    // waiver_claim row; without one (audit BUG-043) it is this move's own earlier save, confirmed from the read, nothing posted.
     for (const kind of ["add_drop", "waiver_claim"] as const) {
       const pending = new RecordedBrowser({ ...pages([faRow(fa, "W (Wed)")]), [teamUrl]: renderTeamPage(team6, index, { pendingClaims: [fa.yahooId!] }) });
-      expect(await addDrop(pending, { ...base(), kind, add: fa.id, drop: benchWr.id, claimIfOnWaivers: true })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/already pending on Yahoo/) });
+      expect(await addDrop(pending, { ...base(), kind, add: fa.id, drop: benchWr.id, claimIfOnWaivers: true, claimedByOtherMoves: [fa.id] })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/already pending on Yahoo \(an earlier move\)/) });
+      expect(await addDrop(pending, { ...base(), kind, add: fa.id, drop: benchWr.id, claimIfOnWaivers: true, claimedByOtherMoves: [fa2.id] })).toMatchObject({ outcome: "confirmed", posted: false, claim: true, added: fa.id, dropped: benchWr.id });
       expect(pending.posts).toEqual([]);
     }
+    // A stream (never filed as a claim) does not take someone's pending claim for its own.
+    const streamPending = new RecordedBrowser({ ...pages([faRow(fa, "W (Wed)")]), [teamUrl]: renderTeamPage(team6, index, { pendingClaims: [fa.yahooId!] }) });
+    expect(await addDrop(streamPending, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id, claimIfOnWaivers: false })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not filed as a claim/) });
     // The guards still hold before anything is posted: a protected or locked drop is refused as for a free agent.
     const protectedDrop = new RecordedBrowser(pages([faRow(fa, "W (Wed)")]));
     expect(await addDrop(protectedDrop, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id, protectedPlayerIds: [benchWr.id], claimIfOnWaivers: true })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/protected player/) });
@@ -239,5 +251,56 @@ describe("addDrop", () => {
     // A 200 page that is not the team page (Yahoo's "Something went wrong") is not proof of anything either: held.
     const errorPage = new RecordedBrowser({ ...pages([faRow(fa)]), [teamUrl]: "<html><body>Something went wrong.</body></html>" });
     await expect(addDrop(errorPage, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).rejects.toBeInstanceOf(PageUnavailableError);
+  });
+  it("confirms from the first read a move Yahoo already shows (a save whose ledger write was cut off), posting nothing (audit BUG-043)", async () => {
+    // add_drop: the added player is on the roster and the dropped one gone; no players list, no confirmation page, no post.
+    const done = new RecordedBrowser({ [teamUrl]: renderTeamPage(afterAddDrop(team6, fa, benchRow.yahooId), index) });
+    const got: string[] = [];
+    const get = done.get.bind(done);
+    done.get = async (u) => (got.push(u), get(u));
+    expect(await addDrop(done, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "confirmed", posted: false, added: fa.id, dropped: benchWr.id, claim: false });
+    expect(got).toEqual([teamUrl]);
+    expect(done.posts).toEqual([]);
+    // A drop: the player is gone. An add (a roster with room): the player is there.
+    const dropped = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6.filter((r) => r.yahooId !== benchRow.yahooId), index) });
+    expect(await addDrop(dropped, { ...base(), kind: "drop", drop: benchWr.id })).toMatchObject({ outcome: "confirmed", posted: false, dropped: benchWr.id, added: undefined });
+    expect(dropped.posts).toEqual([]);
+    const added = new RecordedBrowser({ [teamUrl]: renderTeamPage(afterAddDrop(team6, fa, benchRow.yahooId), index) });
+    expect(await addDrop(added, { ...base(), kind: "add", add: fa.id })).toMatchObject({ outcome: "confirmed", posted: false, added: fa.id });
+    // Half of it is not the move: the player came some other way while the drop is still there, so it is refused as before.
+    const half = new RecordedBrowser({ [teamUrl]: renderTeamPage([...team6, ...afterAddDrop([], fa, "")], index) });
+    expect(await addDrop(half, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/already on the roster/) });
+    expect(half.posts).toEqual([]);
+  });
+  it("drops a defense by its numeric Yahoo id, never its DEF:<name> key (audit BUG-015)", async () => {
+    const defRow = team6.find((r) => r.yahooId.startsWith("DEF:"))!;
+    const def = current.players.find((p) => p.position === "DEF")!;
+    const ids = { [defRow.yahooId]: "100004" };
+    // A drop through the dropplayer page: the address and the posted dpid carry 100004.
+    const dropUrl = dropPlayerUrl(ref, "100004");
+    const browser = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6, index, { defenseIds: ids }), [dropUrl]: renderConfirmPage({ dpid: "100004" }).replace("/addplayer", "/dropplayer") }, (_u, body, p) => {
+      expect(body.get("dpid")).toBe("100004");
+      p.set(teamUrl, renderTeamPage(team6.filter((r) => r !== defRow), index, { defenseIds: ids }));
+    });
+    expect(await addDrop(browser, { ...base(), kind: "drop", drop: def.id })).toMatchObject({ outcome: "confirmed", posted: true, dropped: def.id });
+    expect(browser.posts).toHaveLength(1);
+    // A defense stream: the add link gets dpid=100004, and the confirmation page's defense radio (a team link) is chosen.
+    const bears: FreeAgentRow = { yahooId: "DEF:Bears", name: "Bears", team: "CHI", position: "DEF", availability: "FA" };
+    const list = renderPlayersPage([bears]);
+    const addHref = parsePlayersPage(list).rows[0]!.addUrl!;
+    const confirmUrl = `https://football.fantasysports.yahoo.com${addHref}&dpid=100004`;
+    const stream = new RecordedBrowser(
+      { [teamUrl]: renderTeamPage(team6, index, { defenseIds: ids }), [listUrl("DEF")]: list, [confirmUrl]: renderConfirmPage({ apid: "1000", dropChoices: [{ yahooId: "100004", name: "Bengals", team: true }, { yahooId: benchRow.yahooId, name: benchRow.name }] }) },
+      (_u, body, p) => {
+        expect(body.get("dpid")).toBe("100004");
+        p.set(teamUrl, renderTeamPage([...team6.filter((r) => r !== defRow), { ...defRow, yahooId: "DEF:Bears", name: "Bears" }], index));
+      },
+    );
+    expect(await addDrop(stream, { ...base(), kind: "add_drop", add: "DEF:CHI", drop: def.id })).toMatchObject({ outcome: "confirmed", posted: true, added: "DEF:CHI", dropped: def.id });
+    expect(stream.posts).toHaveLength(1);
+    // A defense row the page gives no numeric id: refused before anything is posted, not sent as dpid=DEF:Bengals.
+    const noId = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6, index), [dropPlayerUrl(ref, defRow.yahooId)]: renderConfirmPage({ dpid: defRow.yahooId }) });
+    expect(await addDrop(noId, { ...base(), kind: "drop", drop: def.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/no Yahoo id for this row/) });
+    expect(noId.posts).toEqual([]);
   });
 });

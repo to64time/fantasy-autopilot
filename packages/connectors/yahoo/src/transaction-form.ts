@@ -83,13 +83,17 @@ export interface TransactionBodyResult {
   problems: string[];
 }
 
-/** The POST body for the confirmation form, choosing `drop` when the form offers players to drop. */
-export function buildTransactionBody(form: TransactionForm, wanted: { drop?: string } = {}): TransactionBodyResult {
+/**
+ * The POST body for the confirmation form, choosing `drop` (Yahoo's numeric id) when the form offers players to drop.
+ * `dropKey` is the team page's key for the same row: a defense's choice reads "DEF:<name>" off its team link, while its
+ * numeric id is the choice's value (audit BUG-015).
+ */
+export function buildTransactionBody(form: TransactionForm, wanted: { drop?: string; dropKey?: string } = {}): TransactionBodyResult {
   const body = new URLSearchParams();
   const problems: string[] = [];
   for (const f of form.fields) body.append(f.name, f.value);
   if (wanted.drop !== undefined) {
-    const choice = form.dropChoices.find((c) => c.key === wanted.drop);
+    const choice = form.dropChoices.find((c) => c.key === wanted.drop) ?? form.dropChoices.find((c) => c.value === wanted.drop || (wanted.dropKey !== undefined && c.key === wanted.dropKey));
     if (choice) body.append(choice.name, choice.value);
     else if (form.dropChoices.length) problems.push(`${wanted.drop}: the form does not offer this player to drop (offers ${form.dropChoices.map((c) => c.key).join(", ")})`);
     else if (!form.fields.some((f) => /dpid/i.test(f.name) && f.value === wanted.drop)) problems.push(`${wanted.drop}: the form has no drop choice and no dpid field for this player`);

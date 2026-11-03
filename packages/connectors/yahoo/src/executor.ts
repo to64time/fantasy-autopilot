@@ -97,9 +97,14 @@ export async function reimportIfStale(ctx: PassContext, week: number | undefined
   return true;
 }
 
-async function leased(ctx: PassContext, fn: (renew: () => Promise<void>) => Promise<PassResult>): Promise<PassResult> {
+/**
+ * `runsMoves`: whether this pass runs the approved moves. Only such a pass stamps the lease's `last_pass_at`, which the PC's
+ * quick wake reads as "every Approve before this was handled"; a read pass stamping it would hide a tap made just before
+ * it (audit BUG-049).
+ */
+async function leased(ctx: PassContext, fn: (renew: () => Promise<void>) => Promise<PassResult>, opts: { runsMoves: boolean }): Promise<PassResult> {
   try {
-    const r = await withLease(ctx.db, ctx.leagueId, ctx.holder, fn);
+    const r = await withLease(ctx.db, ctx.leagueId, ctx.holder, fn, { runsMoves: opts.runsMoves });
     if (!r.ran) {
       ctx.log(`${new Date().toISOString()} another executor (${r.holder}) holds the lease until ${r.expiresAt.toISOString()}; nothing done`);
       return { outcome: "busy", holder: r.holder, expiresAt: r.expiresAt };
@@ -140,7 +145,7 @@ export async function readPass(ctx: PassContext, week: number, market?: MarketSn
       for (const u of market.unresolved) ctx.error(`  market: ${u.name} (${u.owner}): ${u.reason}`);
     }
     return { outcome: "done", imported: 1 };
-  });
+  }, { runsMoves: false });
 }
 
 /**
@@ -191,5 +196,5 @@ export async function runPass(
       }
     }
     return { outcome: "done", report, imported };
-  });
+  }, { runsMoves: true });
 }

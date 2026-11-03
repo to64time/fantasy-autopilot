@@ -57,6 +57,17 @@ describe("executor pass (PC and cloud)", () => {
     await close();
   });
 
+  it("a read pass leaves the lease's last pass time to the passes that run the moves (audit BUG-049)", async () => {
+    const { db, close } = await setup();
+    const browser = browserThatSaves();
+    expect(await readPass(ctx(db, browser, "cloud:run_1"), 5)).toMatchObject({ outcome: "done" });
+    // The approved move is still waiting: the PC's quick wake must still see it as approved after the latest pass.
+    expect((await db.select().from(executorLeases))[0]).toMatchObject({ holder: "cloud:run_1", lastPassAt: null });
+    expect(await runPass(ctx(db, browser, "pc:host:1"), { week: 5 })).toMatchObject({ outcome: "done" });
+    expect((await db.select().from(executorLeases))[0]!.lastPassAt).toBeInstanceOf(Date);
+    await close();
+  });
+
   it("does nothing while the other executor holds the lease: no page load, no post, the move stays approved", async () => {
     const { db, close } = await setup();
     await acquireLease(db, "hypeseason", "pc:host:1");

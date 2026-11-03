@@ -4,6 +4,11 @@
  * that went out but the re-read does not show "could not be confirmed" (an unverified-write pauses everything); an
  * approved move that failed before anything was posted "was not made". A held move (Yahoo would not show its page;
  * retried in 10 minutes) gets nothing until it settles one way or the other.
+ *
+ * Read off each result's note, as the executor writes it: a failed note starts with "posted" exactly when something was
+ * sent; a confirmed note saying "nothing posted" is a move Yahoo already showed before any save (an earlier save whose
+ * ledger write was cut off, or Kyle's own); a skipped note starting "Yahoo shows" is a move on Yahoo whose ledger row had
+ * moved on when the result was written. Each of these is told (audit BUG-043: no push means not saved).
  */
 import { type Db, actions } from "@fa/db";
 import { inArray } from "drizzle-orm";
@@ -34,10 +39,21 @@ export function outcomePushes(results: readonly Result[], summaries: ReadonlyMap
   const saved = results.filter((r) => r.outcome === "confirmed");
   const unconfirmed = results.filter((r) => r.outcome !== "confirmed" && r.note.startsWith("posted"));
   const notRun = results.filter((r) => r.outcome === "failed" && !r.note.startsWith("posted"));
+  const ledgerMovedOn = results.filter((r) => r.outcome === "skipped" && r.note.startsWith("Yahoo shows"));
+  const label = (r: Result) => summaries.get(r.actionId) ?? LABELS[r.type] ?? r.type;
   if (saved.length) {
     const what = saved.length === 1 ? (LABELS[saved[0]!.type] ?? saved[0]!.type) : `${saved.length} moves`;
-    const lines = saved.map((r) => `✓ ${summaries.get(r.actionId) ?? LABELS[r.type] ?? r.type}`);
-    out.push({ title: `Saved on Yahoo: ${what}`, body: `${lines.join("\n")}\n${who}, checked on Yahoo's page after the save.`, priority: 3 });
+    const lines = saved.map((r) => `✓ ${label(r)}${alreadyOnYahoo(r) ? " (already on Yahoo, nothing sent)" : ""}`);
+    const allAlready = saved.every(alreadyOnYahoo);
+    const tail = allAlready ? `${who} found it on Yahoo's page before saving anything.` : `${who}, checked on Yahoo's page after the save.`;
+    out.push({ title: `${allAlready ? "Already on Yahoo" : "Saved on Yahoo"}: ${what}`, body: `${lines.join("\n")}\n${tail}`, priority: 3 });
+  }
+  if (ledgerMovedOn.length) {
+    out.push({
+      title: `${who}: on Yahoo, but the ledger row had changed`,
+      body: `${ledgerMovedOn.map((r) => `${label(r)}: ${r.note}`).join("; ")}. Yahoo's page shows the move; its row was no longer approved when the result was written, so it is not marked confirmed. See the move's history on the site's Activity page.`,
+      priority: 4,
+    });
   }
   if (unconfirmed.length) {
     out.push({
@@ -50,6 +66,11 @@ export function outcomePushes(results: readonly Result[], summaries: ReadonlyMap
     out.push({ title: `${who}: an approved move was not made`, body: `${notRun.map((r) => `${r.type}: ${r.note}`).join("; ")}. Nothing was posted for it; make it on Yahoo by hand if you still want it.`, priority: 4 });
   }
   return out;
+}
+
+/** A confirmed move nothing was sent for: Yahoo's page already showed it (a lineup already set, a pickup already made). */
+function alreadyOnYahoo(r: Result): boolean {
+  return r.outcome === "confirmed" && /\bnothing posted\b/.test(r.note);
 }
 
 /** Each move's summary line from its ledger row (the planner's `explanation.summary`). */

@@ -370,15 +370,26 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
   // The planner's expected gain says what the move is for: a stream (this week only) is never filed as a claim.
   const expected = (a.explanation as { expected?: { gainThisWeek?: number; gainRos?: number } } | null)?.expected;
   const thisWeekOnly = expected?.gainThisWeek !== undefined && expected.gainRos === undefined;
+  // The players our other moves filed claims for within the waiver period (any drop or none): a claim Yahoo shows pending
+  // for one of them is that move's, so it never confirms this row as already placed (audit BUG-043).
+  const claimEvents = await db
+    .select({ id: actions.id, payload: actions.payload, note: actionEvents.note })
+    .from(actionEvents)
+    .innerJoin(actions, eq(actionEvents.actionId, actions.id))
+    .where(and(eq(actions.leagueId, input.leagueId), eq(actionEvents.toStatus, "confirmed"), gte(actionEvents.at, new Date(Date.now() - WAIVER_CLAIM_SETTLE_MS))));
+  const claimedByOtherMoves = claimEvents.filter((r) => r.id !== a.id && isWaiverClaimNote(r.note)).map((r) => (r.payload as { add?: string | null }).add).filter((id): id is string => !!id);
   const result = await addDrop(browser, {
     ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index,
     kind, add: payload.add ?? undefined, drop: payload.drop ?? undefined, protectedPlayerIds: settings.protectedPlayerIds,
-    claimIfOnWaivers: !thisWeekOnly, pendingClaimDrops: await recentClaimDrops(db, input.leagueId, a.id), beforePost,
+    claimIfOnWaivers: !thisWeekOnly, pendingClaimDrops: await recentClaimDrops(db, input.leagueId, a.id), claimedByOtherMoves, beforePost,
   });
   if (result.outcome === "confirmed") {
+    // Not posted: the first read already showed the move (an earlier save of it cut off before its ledger write, or made
+    // by hand). Confirmed from that read; "nothing posted" in the note is what the push reads (audit BUG-043).
+    const already = result.posted ? "" : "; already on Yahoo before any save (an earlier save of this move, or made by hand), nothing posted";
     const note = result.claim
-      ? `${WAIVER_CLAIM_NOTE} for ${result.added}${result.dropped ? ` (dropping ${result.dropped})` : ""}; pending until Yahoo runs waivers`
-      : `${result.added ? `added ${result.added}` : ""}${result.added && result.dropped ? ", " : ""}${result.dropped ? `dropped ${result.dropped}` : ""}; re-read shows it`;
+      ? `${WAIVER_CLAIM_NOTE} for ${result.added}${result.dropped ? ` (dropping ${result.dropped})` : ""}; pending until Yahoo runs waivers${already}`
+      : `${result.added ? `added ${result.added}` : ""}${result.added && result.dropped ? ", " : ""}${result.dropped ? `dropped ${result.dropped}` : ""}${already || "; re-read shows it"}`;
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
     if (r.ok) return { outcome: "confirmed", note };
     return { outcome: "skipped", note: `Yahoo shows the transaction, but the ledger row was no longer submitted (${r.reason})` };

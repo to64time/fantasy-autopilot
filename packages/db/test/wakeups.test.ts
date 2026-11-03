@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acquireLease, applyDecision, approvedSinceLastPass, leagues, recordIntent, recordNote, saveWakeup, takeWakeups, transition } from "../src/index";
+import { acquireLease, applyDecision, approvedSinceLastPass, leagues, recordIntent, recordNote, releaseLease, saveWakeup, takeWakeups, transition } from "../src/index";
 import { openMemoryDb } from "../src/testing";
 
 async function setup() {
@@ -57,6 +57,23 @@ describe("executor wakeups", () => {
     await applyDecision(db, { actionIds: [nfl2], decision: "approve", actor: "kyle:slack" });
     expect(await approvedSinceLastPass(db, "hypeseason")).toBe(true);
     await transition(db, { actionId: nfl2, from: "submitted", to: "confirmed", actor: "executor:yahoo" });
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
+    await close();
+  });
+
+  it("a read pass started after a tap does not count it as handled: the PC still wakes for it (audit BUG-049)", async () => {
+    const { db, close } = await setup();
+    const id = await alerted(db, "hypeseason", 1);
+    await acquireLease(db, "hypeseason", "pc:host:1", { now: new Date(Date.now() - 60_000) });
+    await applyDecision(db, { actionIds: [id], decision: "approve", actor: "kyle:link" });
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(true);
+    // The cloud's roster read takes the lease right after the tap: no move runs, so the tap still wakes the PC.
+    await releaseLease(db, "hypeseason", "pc:host:1");
+    expect((await acquireLease(db, "hypeseason", "cloud:read_1", { now: new Date(Date.now() + 1000), runsMoves: false })).ok).toBe(true);
+    expect(await approvedSinceLastPass(db, "hypeseason")).toBe(true);
+    // A pass that runs the moves does count it.
+    await releaseLease(db, "hypeseason", "cloud:read_1");
+    expect((await acquireLease(db, "hypeseason", "pc:host:1", { now: new Date(Date.now() + 2000), runsMoves: true })).ok).toBe(true);
     expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
     await close();
   });

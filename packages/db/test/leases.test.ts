@@ -33,6 +33,29 @@ describe("executor lease", () => {
     await close();
   });
 
+  it("only a pass that runs the moves stamps last_pass_at; a read pass and a renewal leave it (audit BUG-049)", async () => {
+    const { db, close } = await setup();
+    const last = async () => (await db.select().from(executorLeases))[0]?.lastPassAt ?? null;
+    // A read pass first, on a league no pass ever ran: the row exists, with no pass time.
+    expect((await acquireLease(db, "hypeseason", "cloud:read_1", { now: new Date("2026-10-18T15:00:00Z"), ttlMs: 60_000, runsMoves: false })).ok).toBe(true);
+    expect(await last()).toBeNull();
+    // A run pass stamps it.
+    expect((await acquireLease(db, "hypeseason", "pc:host:1", { now: new Date("2026-10-18T15:05:00Z"), ttlMs: 60_000 })).ok).toBe(true);
+    expect(await last()).toEqual(new Date("2026-10-18T15:05:00Z"));
+    await renewLease(db, "hypeseason", "pc:host:1");
+    expect(await last()).toEqual(new Date("2026-10-18T15:05:00Z"));
+    // The cloud's read pass after it takes the lease but keeps the run pass's time.
+    await releaseLease(db, "hypeseason", "pc:host:1");
+    expect((await acquireLease(db, "hypeseason", "cloud:read_2", { now: new Date("2026-10-18T15:10:00Z"), ttlMs: 60_000, runsMoves: false })).ok).toBe(true);
+    expect((await db.select().from(executorLeases))[0]).toMatchObject({ holder: "cloud:read_2", lastPassAt: new Date("2026-10-18T15:05:00Z") });
+    // withLease passes the flag through.
+    await withLease(db, "hypeseason", "cloud:read_3", async () => undefined, { runsMoves: false });
+    expect(await last()).toEqual(new Date("2026-10-18T15:05:00Z"));
+    await withLease(db, "hypeseason", "pc:host:2", async () => undefined);
+    expect((await last())!.getTime()).toBeGreaterThan(new Date("2026-10-18T15:05:00Z").getTime());
+    await close();
+  });
+
   it("withLease skips the work while another holder runs, releases after, and stops on a lost lease", async () => {
     const { db, close } = await setup();
     const inner = await withLease(db, "hypeseason", "pc:host:1", async () => {

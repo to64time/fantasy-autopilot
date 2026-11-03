@@ -224,6 +224,37 @@ describe("executeSubmitted", () => {
     expect(browser.posts).toEqual([]);
     await close();
   });
+  it("confirms from Yahoo's read a pickup whose save was cut off before its ledger write, posting nothing, and tells it (audit BUG-043)", async () => {
+    const { db, close } = await league("recommend");
+    await db.update(leagues).set({ settings: { automation: { add_drop: "recommend" } } });
+    const rostered = new Set(scrape.map((r) => r.yahooId));
+    const [fa, fa2] = index.all().filter((p) => p.yahooId && p.team && p.position === "WR" && !rostered.has(p.yahooId)).sort((a, b) => a.yahooId!.localeCompare(b.yahooId!));
+    const bench = current.players.find((p) => p.slot === "BN" && p.position === "WR")!;
+    const id = await submitted(db, "add_drop", { add: fa!.id, drop: bench.id, position: "WR" }, undefined, { summary: `Add ${fa!.name}, drop ${bench.name}` });
+    const after = [...team6.filter((r) => r.yahooId !== bench.yahooId), { team: 6, week: 5, slot: "BN", yahooId: fa!.yahooId!, status: "", name: fa!.name, bye: false, projected: 5 }];
+    const browser = new RecordedBrowser({ [url]: renderTeamPage(after, index) });
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([{ actionId: id, type: "add_drop", outcome: "confirmed", note: expect.stringMatching(new RegExp(`^added ${fa!.id}, dropped ${bench.id}; already on Yahoo before any save .*nothing posted$`)) }]);
+    expect((await db.select().from(actions))[0]).toMatchObject({ status: "confirmed", platformRef: expect.stringContaining(url) });
+    expect(browser.posts).toEqual([]);
+    expect(await db.select().from(exceptions)).toEqual([]);
+    // Kyle hears it is on Yahoo, not that it was not made.
+    const pushes = outcomePushes(report.results, await moveSummaries(db, [id]), "PC");
+    expect(pushes).toEqual([{ title: "Already on Yahoo: add/drop", body: `✓ Add ${fa!.name}, drop ${bench.name} (already on Yahoo, nothing sent)\nPC found it on Yahoo's page before saving anything.`, priority: 3 }]);
+
+    // A claim cut off the same way: the pending claim names the player and no other move of ours placed one for him.
+    const claim = await submitted(db, "add_drop", { add: fa2!.id, drop: bench.id, position: "WR" }, undefined, { expected: { gainRos: 20 } });
+    const claimPage = new RecordedBrowser({ [url]: renderTeamPage(team6, index, { pendingClaims: [fa2!.yahooId!] }) });
+    const r2 = await executeSubmitted(db, claimPage, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(r2.results.find((r) => r.actionId === claim)).toMatchObject({ outcome: "confirmed", note: expect.stringMatching(new RegExp(`^${WAIVER_CLAIM_NOTE} for ${fa2!.id} \\(dropping ${bench.id}\\); pending until Yahoo runs waivers; already on Yahoo before any save`)) });
+    expect(claimPage.posts).toEqual([]);
+    // Another row asking for the same claim: that pending claim is the first row's, so this one is not taken as placed.
+    const again = await submitted(db, "add_drop", { add: fa2!.id, drop: caleb.id, position: "WR" }, undefined, { expected: { gainRos: 18 } });
+    const r3 = await executeSubmitted(db, claimPage, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(r3.results.find((r) => r.actionId === again)).toMatchObject({ outcome: "failed", note: expect.stringMatching(/already pending on Yahoo \(an earlier move\); nothing posted/) });
+    expect(claimPage.posts).toEqual([]);
+    await close();
+  });
   it("does not drop a player the latest plan marked valuable unless Kyle himself approved the row", async () => {
     const { db, close } = await league("auto");
     await db.update(leagues).set({ settings: { automation: { add_drop: "auto" } } });
@@ -474,6 +505,24 @@ describe("outcomePushes: what Kyle hears after the moves", () => {
     expect(pushes[0]!.body).toBe("✓ Set lineup: Caleb Williams BN→QB\n✓ add/drop\nPC, checked on Yahoo's page after the save.");
     expect(pushes[2]!.body).toMatch(/^waiver_claim: player not on the list\. Nothing was posted/);
     expect(outcomePushes([{ actionId: "a5", type: "set_lineup", outcome: "held", note: "…" }], summaries, "PC")).toEqual([]);
+  });
+  it("a move already on Yahoo is marked so, and a move on Yahoo whose ledger row had moved on is told too (audit BUG-043)", () => {
+    const summaries = new Map([["a1", "Set lineup: Caleb Williams BN→QB"]]);
+    const mixed = outcomePushes(
+      [
+        { actionId: "a1", type: "set_lineup", outcome: "confirmed", note: "saved and re-read: 40900 BN->QB" },
+        { actionId: "a2", type: "add_drop", outcome: "confirmed", note: "added x, dropped y; already on Yahoo before any save (an earlier save of this move, or made by hand), nothing posted" },
+      ],
+      summaries,
+      "PC",
+    );
+    expect(mixed).toEqual([{ title: "Saved on Yahoo: 2 moves", body: "✓ Set lineup: Caleb Williams BN→QB\n✓ add/drop (already on Yahoo, nothing sent)\nPC, checked on Yahoo's page after the save.", priority: 3 }]);
+    const lineupSet = outcomePushes([{ actionId: "a1", type: "set_lineup", outcome: "confirmed", note: "already set on Yahoo (re-read matched, nothing posted)" }], summaries, "Cloud browser");
+    expect(lineupSet.map((p) => p.title)).toEqual(["Already on Yahoo: lineup"]);
+    const movedOn = outcomePushes([{ actionId: "a3", type: "add_drop", outcome: "skipped", note: "Yahoo shows the transaction, but the ledger row was no longer submitted (status is cancelled)" }], summaries, "PC");
+    expect(movedOn).toEqual([{ title: "PC: on Yahoo, but the ledger row had changed", body: expect.stringMatching(/^add\/drop: Yahoo shows the transaction, but the ledger row was no longer submitted \(status is cancelled\)\. Yahoo's page shows the move/), priority: 4 }]);
+    // Other skips (paused, blocked, finished elsewhere) say nothing, as before.
+    expect(outcomePushes([{ actionId: "a4", type: "add_drop", outcome: "skipped", note: "paused" }], summaries, "PC")).toEqual([]);
   });
   it("moveSummaries reads each row's explanation summary", async () => {
     const { db, close } = await league("recommend");

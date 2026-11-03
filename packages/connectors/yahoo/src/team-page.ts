@@ -20,6 +20,11 @@ export interface YahooRosterRow {
   slot: string;
   /** "30977" for a player, "DEF:Eagles" for a defense (the same key the ATMFL scrape uses). */
   key: string;
+  /**
+   * Yahoo's numeric id: the player's ("30977", the same as `key`), or for a defense Yahoo's team id ("100004" for the
+   * Bengals on the real Week 5 page, from the name link's data-ys-playerid or the slot control's name). The add/drop
+   * pages take this id as `dpid`; a defense's `key` stays "DEF:<name>" for matching (audit BUG-015).
+   */
   yahooId?: string;
   name: string;
   /** Yahoo's team abbreviation as shown ("Buf", "LAR"), when the row shows one. */
@@ -135,6 +140,27 @@ export function parseTeamOverview(html: string): TeamOverview {
   return out;
 }
 
+/**
+ * A defense row's numeric Yahoo id. On Kyle's real Week 5 page the Bengals row carries it twice: data-ys-playerid="100004"
+ * on the name link, and as the slot control's name (<select name="100004">, a hidden input once the game has started).
+ * Only an all-digits value counts; none means undefined, never the "DEF:<name>" key, which Yahoo's add/drop pages would
+ * not take as `dpid` (audit BUG-015).
+ */
+function defenseYahooId(tr: HTMLElement, teamLink: HTMLElement): string | undefined {
+  const digits = (v: string | undefined) => (v && /^\d+$/.test(v.trim()) ? v.trim() : undefined);
+  const fromLink = digits(teamLink.getAttribute("data-ys-playerid"));
+  if (fromLink) return fromLink;
+  for (const el of tr.querySelectorAll("[data-ys-playerid]")) {
+    const id = digits(el.getAttribute("data-ys-playerid"));
+    if (id) return id;
+  }
+  for (const el of tr.querySelectorAll("select, input")) {
+    const id = digits(el.getAttribute("name"));
+    if (id) return id;
+  }
+  return undefined;
+}
+
 export function parseTeamPage(html: string): TeamPage {
   const root = parse(html);
   const page: TeamPage = { rows: [], skipped: [], loginRequired: isLoginPage(html), ...parseTeamOverview(html) };
@@ -168,6 +194,7 @@ export function parseTeamPage(html: string): TeamPage {
       } else if (teamLink) {
         name = text(teamLink);
         key = `DEF:${name}`;
+        yahooId = defenseYahooId(tr, teamLink);
       } else {
         // Empty slot ("(Empty)") or a header-like row: not a player.
         continue;

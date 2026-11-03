@@ -32,10 +32,12 @@ export async function takeWakeups(db: Db, actionIds: readonly string[], opts: { 
 }
 
 /**
- * For an executor that polls (Kyle's PC): is there a move approved after the league's latest executor pass started,
- * and still waiting? Database clock on both sides (`action_events.at`, the lease's `last_pass_at`), so a PC clock that
- * runs fast or slow neither misses a tap nor wakes twice. Only Kyle's approvals count (a status change into
- * `submitted` from another status), not the notes an executor writes on a held move.
+ * For an executor that polls (Kyle's PC): is there a move approved after the league's latest executor pass that ran the
+ * moves started, and still waiting? Database clock on both sides (`action_events.at`, the lease's `last_pass_at`), so a
+ * PC clock that runs fast or slow neither misses a tap nor wakes twice. Only Kyle's approvals count (a status change into
+ * `submitted` from another status), not the notes an executor writes on a held move. A read-only pass (the cloud's
+ * roster read) leaves `last_pass_at` alone (`acquireLease` `runsMoves: false`), so a tap made just before it still wakes
+ * the PC (audit BUG-049).
  */
 export async function approvedSinceLastPass(db: Db, leagueId: string): Promise<boolean> {
   const rows = await db
