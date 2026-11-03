@@ -10,7 +10,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   the audit report + 9 area commits + follow-ups), each with tests; the full suite passes (1,200+ tests, 5 skipped),
   both typechecks clean. Status per bug: the "Fix status" section at the top of `AUDIT-REPORT.md`. Behaviour summary:
   CLAUDE.md → "Behaviour changed by the Nov 2-3 2026 audit fixes".
-- **To ship, in order:** merge PR #86, then the audit-fixes PR (it contains #86's commits); then (1) **update the PC loop**
+- **To ship, in order:** merge PR #86, then PR #87 (the audit fixes; it contains #86's commits); then (1) **update the PC loop**
   (`git pull`, `pnpm install`, restart; a chat on Kyle's PC), (2) **Deploy jobs** (worker), (3) Vercel deploys the site.
   Before Thursday's game for the lineup fixes.
 - **Watch after deploy:** the stale-data guard now really holds plan runs (each source's own age; nflverse injuries limit
