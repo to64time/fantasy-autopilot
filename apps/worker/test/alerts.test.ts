@@ -27,7 +27,7 @@ describe("a run on stale inputs (audit BUG-023)", () => {
     const fresh = checkFreshness([injuries, schedule, fp], now);
     const p = stalePush("hypeseason", "T-90 KC@BUF", fresh, "America/Los_Angeles");
     expect(p.title).toBe("hypeseason: T-90 KC@BUF held, data stale");
-    expect(p.message).toBe("nflverseInjuries: data from Oct 31, 8:00 AM PT (last update upstream), older than its 24h limit");
+    expect(p.message).toBe("nflverseInjuries: data from Oct 31, 8:00 AM PT (last update upstream), older than its 48h limit");
     expect(p.body).toMatch(/set the lineup on Yahoo yourself/);
     const sent: string[] = [];
     const r = await holdOnStale(db, { leagueId: "hypeseason", reason: "T-90 KC@BUF", mode: "recommend", fresh, tz: "America/Los_Angeles", send: async (m) => void sent.push(m.title) });
