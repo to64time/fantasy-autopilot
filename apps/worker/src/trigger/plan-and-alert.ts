@@ -5,11 +5,12 @@
  * submitted by the planner and a push saying so.
  */
 import { task, logger } from "@trigger.dev/sdk";
-import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, settingsInForce, transition } from "@fa/db";
+import type { ActionType } from "@fa/core";
+import { type Db, type LeagueSettings, leagues, openPostgres, isLeaguePaused, isPaused, openExceptions, raiseException, settingsInForce, transition } from "@fa/db";
 import { eq } from "drizzle-orm";
 import { checkFreshness, describeStale } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
-import { describePickups, describePlan, pickupIntents, planWeek, recordPlan, stampAlertedRows } from "@fa/planner";
+import { type RecordedPlan, describePickups, describePlan, pickupIntents, planWeek, recordPlan, stampAlertedRows } from "@fa/planner";
 import { autoMoves, clearStale, heldPush, holdOnStale, splitByPolicy } from "../lib/alerts";
 import { autoSaveLine, executorLastPass, submitAutoMoves } from "../lib/auto";
 import { buildPlanInput, latestWaiverPriority, type LeagueConfig } from "../lib/context";
@@ -32,7 +33,9 @@ export const planAndAlert = task({
   run: async (payload: PlanJobPayload) => {
     const { db, close } = openPostgres(env.databaseUrl());
     try {
-      if (await isPaused(db, payload.league.id, "set_lineup")) {
+      // A pause on the whole league (or a global one) stops the run; a pause on one move type only holds that type's
+      // moves below (audit BUG-055: pausing lineups used to stop the waiver-claims alert too).
+      if (await isLeaguePaused(db, payload.league.id)) {
         logger.warn("paused; nothing proposed", { league: payload.league.id });
         return { skipped: "paused" };
       }
@@ -69,17 +72,20 @@ export const planAndAlert = task({
       }
       await clearStale(db, payload.league.id, now);
       const plan = planWeek(input);
-      const recorded = await recordPlan(db, plan, { mode: payload.mode });
+      // The roster read the plan stands on: a move that may already be on Yahoo is proposed again only from a newer read
+      // (audit BUG-004, `planReopenRule`).
+      const recorded = await recordPlan(db, plan, { mode: payload.mode, rosterReadAt: input.rosterImport?.fetchedAt });
       const waivers = payload.focus === "waivers";
       const picks = pickupIntents(plan);
       const text = waivers ? describePickups(plan, { waiverPriority: await latestWaiverPriority(db, payload.league.id, payload.league.myTeam), clearDays: input.ruleset.waivers.clearDays }) : describePlan(plan);
       logger.info(waivers ? "waiver run" : "plan", { text, intents: plan.intents.length, pickups: picks.length, mode: payload.mode });
       const alertable = waivers ? picks : plan.intents;
-      const alertedActions = recorded.actions.filter((a) => alertable.some((p) => p.summary === a.summary));
-      // A T-90 run is the late-scratch check: it alerts only when it found something new. The scheduled plan
-      // and the waiver run always alert.
+      const { rows: alertedActions, paused } = await rowsToAlert(db, payload.league.id, recorded.actions, alertable);
+      if (paused.length) logger.warn("paused move types: recorded, not alerted", { types: paused });
+      // A T-90 run is the late-scratch check: it alerts only when it found something Kyle has not been alerted about.
+      // The scheduled plan and the waiver run always alert.
       const lateCheck = payload.reason.startsWith("T-90");
-      const shouldAlert = payload.mode === "recommend" && alertedActions.length > 0 && (!lateCheck || alertedActions.some((a) => a.created));
+      const shouldAlert = shouldAlertRun(payload.mode, lateCheck, alertedActions);
       if (shouldAlert) {
         // A row an earlier plan recorded (the same move) now carries this plan: its summary, and the roster read the
         // executor merges against, are the ones this alert shows (audit BUG-002).
@@ -91,7 +97,9 @@ export const planAndAlert = task({
         // Done / Skip and waits in `alerted` (Done -> reported_done).
         const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, payload.league.id));
         const { settings } = await settingsInForce(db, payload.league.id, (row?.settings ?? {}) as LeagueSettings);
-        const auto = autoMoves(alertedActions, settings);
+        // A move that needs Kyle's own approval whatever the ladder says (a valuable player's drop, a trade) is never
+        // submitted by the planner: it gets the Approve alert instead, since the executor would only refuse it.
+        const auto = autoMoves(alertedActions.filter(mayAutoSubmit), settings);
         const groups = splitByPolicy(alertedActions.filter((a) => !auto.includes(a)), settings);
         const title = waivers ? `Waiver claims tonight: ${picks.length} pickup${picks.length > 1 ? "s" : ""}` : `${payload.reason}: ${plan.intents.length} move${plan.intents.length > 1 ? "s" : ""}`;
         const platformUrl = waivers ? "https://football.fantasysports.yahoo.com/f1/751011/players?status=A" : `https://football.fantasysports.yahoo.com/f1/751011/${payload.league.myTeam}`;
@@ -116,25 +124,93 @@ export const planAndAlert = task({
           );
         }
         for (const g of groups) {
-          // The rows move first, so a tap that arrives before the second channel is posted still finds them.
-          for (const a of g.actions) await transition(db, { actionId: a.id, from: "proposed", to: g.mode === "approve" ? "awaiting_approval" : "alerted", actor: "notifier", note: payload.reason });
+          // The rows move first, so a tap that arrives before the second channel is posted still finds them. Only rows
+          // that wait on Kyle with this alert's buttons go in it: never one that ended or was already approved (audit
+          // BUG-004: those answered every tap with "already handled").
+          const ready = await readyForAlert(db, g.actions, g.mode, payload.reason);
+          if (!ready.length) {
+            logger.info("nothing in this group waits on Kyle; no alert", { mode: g.mode, ids: g.actions.map((a) => a.id) });
+            continue;
+          }
           const alert = composeAlert({
             title: split ? `${title} (${g.mode === "approve" ? "approve to run" : "by hand"})` : title,
             body: text,
-            actionId: g.actions[0]!.id,
-            actionIds: g.actions.map((a) => a.id),
+            actionId: ready[0]!.id,
+            actionIds: ready.map((a) => a.id),
             mode: g.mode,
             ...alertFields,
           });
           // Kyle could not be reached: the rows are waiting on him and nobody knows. An exception puts it on the site; it
           // never blocks (Oct 29 2026: the Week 8 T-90's held the league, so nothing after it would have run or saved).
-          await send(alert, (error) => raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${error}); ${g.actions.length} move(s) are waiting on the site's to-do.`, blocks: false }));
+          await send(alert, (error) => raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${error}); ${ready.length} move(s) are waiting on the site's to-do.`, blocks: false }));
         }
       }
-      return { snapshotId: recorded.snapshotId, actions: recorded.actions, winProbability: plan.winProbability, alerted: shouldAlert };
+      return { snapshotId: recorded.snapshotId, actions: recorded.actions, winProbability: plan.winProbability, alerted: shouldAlert, ...(paused.length ? { paused } : {}) };
     } finally {
       await close();
     }
   },
 });
+
+type RecordedRow = RecordedPlan["actions"][number];
+
+/**
+ * The rows a run alerts: its alertable intents' rows (the pickups only, on the waiver run), less the move types paused
+ * for the league. A paused type's moves are still recorded and wait `proposed` until the pause is cleared, when the
+ * next run alerts them (audit BUG-055: a pause used to be checked once, for `set_lineup`, for the whole run).
+ */
+export async function rowsToAlert(db: Db, leagueId: string, recorded: readonly RecordedRow[], alertable: ReadonlyArray<{ summary: string }>): Promise<{ rows: RecordedRow[]; paused: string[] }> {
+  const rows: RecordedRow[] = [];
+  const paused = new Set<string>();
+  for (const a of recorded) {
+    if (!alertable.some((p) => p.summary === a.summary)) continue;
+    if (await isPaused(db, leagueId, a.type as ActionType)) {
+      paused.add(a.type);
+      continue;
+    }
+    rows.push(a);
+  }
+  return { rows, paused: [...paused] };
+}
+
+/**
+ * Whether a run alerts: recommend mode with something to alert. A T-90 run (the late-scratch check) alerts only when it
+ * has something Kyle has not been alerted about: a row it recorded now (a new move, or a new revision of one that ended)
+ * or a row still `proposed` (recorded by the waiver run, which alerts pickups only, or by a run that stopped before its
+ * alert went out; audit BUG-022).
+ */
+export function shouldAlertRun(mode: "observe" | "recommend", lateCheck: boolean, rows: ReadonlyArray<Pick<RecordedRow, "created" | "status">>): boolean {
+  if (mode !== "recommend" || rows.length === 0) return false;
+  return !lateCheck || rows.some((a) => a.created || a.status === "proposed");
+}
+
+/** A move the planner may submit itself at level `auto`: never one that needs Kyle's own approval (a valuable drop, a trade). */
+export function mayAutoSubmit(a: Pick<RecordedRow, "type" | "approval">): boolean {
+  return !a.approval && a.type !== "trade_propose" && a.type !== "trade_respond";
+}
+
+/**
+ * Move a group's rows to where they wait (`awaiting_approval` for Approve / Reject, `alerted` for Done / Skip) and return
+ * the ones the alert may carry: those just moved, and those already waiting there from an earlier alert (re-alerted with
+ * fresh buttons). A by-hand group also takes a row left waiting for Approve once its type left the ladder. Never a row
+ * that ended, was approved already, or waits with other buttons: its buttons would be dead (audit BUG-004).
+ */
+export async function readyForAlert<A extends { id: string }>(db: Db, actions: readonly A[], mode: "approve" | "manual", note: string): Promise<A[]> {
+  const to = mode === "approve" ? "awaiting_approval" : "alerted";
+  const ready: A[] = [];
+  for (const a of actions) {
+    const t = await transition(db, { actionId: a.id, from: "proposed", to, actor: "notifier", note });
+    if (t.ok) {
+      ready.push(a);
+      continue;
+    }
+    if (t.reason !== "status-mismatch") continue;
+    if (t.current === to) ready.push(a);
+    else if (mode === "manual" && t.current === "awaiting_approval") {
+      const m = await transition(db, { actionId: a.id, from: "awaiting_approval", to: "alerted", actor: "notifier", note: `${note}: no longer on the ladder, by hand` });
+      if (m.ok) ready.push(a);
+    }
+  }
+  return ready;
+}
 

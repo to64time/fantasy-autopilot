@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_TRANSITIONS, APPROVAL_TRANSITIONS, TERMINAL_STATUSES, canonicalJson, idempotencyKey, periodKey } from "../src/index";
+import { ACTION_TRANSITIONS, APPROVAL_TRANSITIONS, TERMINAL_STATUSES, canonicalJson, idempotencyKey, isKyleActor, keyRevision, periodKey, revisionKey } from "../src/index";
 
 describe("idempotency keys", () => {
   it("ignore object key order, so the same move always gets the same key", () => {
@@ -35,8 +35,30 @@ describe("action lifecycle", () => {
     }
   });
 
-  it("a submitted move can only be confirmed, failed or expired (its week over), never re-submitted", () => {
-    expect(ACTION_TRANSITIONS.submitted).toEqual(["confirmed", "failed", "expired"]);
+  it("a submitted move can only be confirmed, failed, expired (its week over) or withdrawn by Kyle, never re-submitted", () => {
+    // `cancelled`: Kyle withdraws an approved move no executor has run yet (audit BUG-014).
+    expect(ACTION_TRANSITIONS.submitted).toEqual(["confirmed", "failed", "expired", "cancelled"]);
+    expect(Object.values(ACTION_TRANSITIONS).some((next) => next.includes("submitted") && next !== ACTION_TRANSITIONS.proposed && next !== ACTION_TRANSITIONS.awaiting_approval)).toBe(false);
+  });
+
+  it("a move waiting for Approve can become a by-hand move, never the reverse (audit BUG-012)", () => {
+    expect(ACTION_TRANSITIONS.awaiting_approval).toContain("alerted");
+    expect(ACTION_TRANSITIONS.alerted).not.toContain("awaiting_approval");
+    expect(ACTION_TRANSITIONS.alerted).not.toContain("submitted");
+  });
+});
+
+describe("revision keys (audit BUG-004)", () => {
+  it("the first row keeps the base key; later revisions add :r<n>, and parse back", () => {
+    const base = idempotencyKey({ leagueId: "hypeseason", period: { season: 2026, week: 9 }, type: "set_lineup", payload: { lineup: [] } });
+    expect(revisionKey(base, 1)).toBe(base);
+    expect(revisionKey(base, 2)).toBe(`${base}:r2`);
+    expect(keyRevision(base)).toEqual({ base, revision: 1 });
+    expect(keyRevision(`${base}:r12`)).toEqual({ base, revision: 12 });
+  });
+  it("tells Kyle's own actors from the system's", () => {
+    expect(["kyle:site", "kyle:link", "kyle:slack", "Kyle:ntfy"].every(isKyleActor)).toBe(true);
+    expect(["planner", "policy:auto", "notifier", "executor:yahoo", "kylebot", undefined].some((a) => isKyleActor(a))).toBe(false);
   });
 });
 
@@ -50,5 +72,7 @@ describe("approval decisions", () => {
     expect(new Set(APPROVAL_TRANSITIONS.reject.map((s) => s.to))).toEqual(new Set(["cancelled"]));
     // An alerted move can be reported done or skipped, never silently submitted: approval goes through awaiting_approval.
     expect(APPROVAL_TRANSITIONS.approve.some((s) => s.from === "alerted")).toBe(false);
+    // Reject also withdraws an approved move (audit BUG-014).
+    expect(APPROVAL_TRANSITIONS.reject.some((s) => s.from === "submitted")).toBe(true);
   });
 });

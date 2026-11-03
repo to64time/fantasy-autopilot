@@ -24,7 +24,7 @@ function Item({ item, now, back }: { item: TodoItem; now: Date; back: string }) 
       <div className="row" style={{ justifyContent: "flex-end" }}>
         <span className={`tag ${tag.tone}`}>{tag.text}</span>
         <small className="muted">{when(item.at, now)}</small>
-        {item.actionId && item.status ? <DecisionButtons actionId={item.actionId} status={item.status} back={back} /> : null}
+        {item.actionId && item.status ? <DecisionButtons actionId={item.actionId} status={item.status} executable={item.executable} back={back} /> : null}
         {item.scanHitId ? (
           <form action={clearFinding}>
             <input type="hidden" name="id" value={item.scanHitId} />

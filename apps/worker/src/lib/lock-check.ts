@@ -6,7 +6,7 @@
  * rejected or expired lineup, or a week without one, says nothing.
  */
 import { idempotencyKey, periodKey } from "@fa/core";
-import { type Db, actions, history, snapshots } from "@fa/db";
+import { type Db, actionByKey, history, snapshots } from "@fa/db";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { executorLastPass } from "./auto";
 
@@ -22,7 +22,8 @@ export type LockCheck =
 /**
  * The slot's lineup as the lock check sees it: the newest plan the T-90 recorded for the week since `since` (its
  * run's time, give or take), and that plan's lineup move's ledger row, found by its idempotency key (a later plan
- * proposing the same lineup reuses the row). No plan since then: `no-plan` (the run did not happen). A plan without a
+ * proposing the same lineup reuses the row; its latest revision when the move was made again after an earlier row of it
+ * ended). No plan since then: `no-plan` (the run did not happen). A plan without a
  * lineup move: quiet, the lineup on Yahoo is already the best one.
  */
 export async function lineupAtLock(db: Db, input: { leagueId: string; season: number; week: number; since: Date }): Promise<LockCheck> {
@@ -36,8 +37,9 @@ export async function lineupAtLock(db: Db, input: { leagueId: string; season: nu
   if (!plan) return { kind: "no-plan" };
   const intent = ((plan.payload as { intents?: Array<{ type: string; payload: unknown; summary: string }> }).intents ?? []).find((i) => i.type === "set_lineup");
   if (!intent) return { kind: "quiet" };
-  const key = idempotencyKey({ leagueId: input.leagueId, period, type: "set_lineup", payload: intent.payload });
-  const [row] = await db.select({ id: actions.id, status: actions.status }).from(actions).where(eq(actions.idempotencyKey, key)).limit(1);
+  // The move's current row: its latest revision (a lineup made again after an earlier row of it ended is a new row under
+  // `<key>:r<n>`, audit BUG-004), so a failed first try never hides the live one.
+  const row = await actionByKey(db, idempotencyKey({ leagueId: input.leagueId, period, type: "set_lineup", payload: intent.payload }));
   if (!row) return { kind: "no-plan" };
   const summary = intent.summary || `Week ${input.week} lineup`;
   if (row.status === "awaiting_approval" || row.status === "proposed") return { kind: "awaiting", actionId: row.id, summary };

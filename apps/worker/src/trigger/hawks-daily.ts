@@ -227,6 +227,11 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       actor: "planner:hawks",
       explanation: { moves: day.plan.moves, expected: day.plan.expected, currentExpected: day.plan.currentExpected, text: day.text, sourcesAsOf: day.sourcesAsOf, reason: opts.reason },
       approvalExpiresAt: earliestTip ?? new Date(now.getTime() + 10 * 3_600_000),
+      // The plan has moves only when Fantrax, read live by this run, differs from the wanted lineup: so a row of the same
+      // lineup that ended (saved then reverted on Fantrax, failed, expired, closed by the system) is made again as a new
+      // revision, which the run submits or alerts like any new lineup (audit BUG-004: the 3 PM and pre-tip runs used to
+      // find the dead row and do nothing, silently).
+      reopenTerminal: hawksLineupReopen(league.mode),
     });
     const action = recorded.action;
     // A new lineup for a day that already has an open row (the 3 PM re-check after injury news) supersedes the older
@@ -264,6 +269,15 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
   } finally {
     await close();
   }
+}
+
+/**
+ * When a Hawks plan records again a lineup whose row ended (audit BUG-004): in recommend mode, any ended row (saved and
+ * then reverted on Fantrax, failed, expired, closed by the system), since the plan has moves only when Fantrax, read live
+ * by the same run, still differs; never a lineup Kyle rejected himself (`@fa/db` rejectedByKyle), never in observe mode.
+ */
+export function hawksLineupReopen(mode: string): (existing: { status: string }, ending: { actor: string } | undefined) => boolean {
+  return (existing, ending) => mode === "recommend" && !(existing.status === "cancelled" && /^kyle\b/i.test(ending?.actor ?? ""));
 }
 
 /** One Hawks push (ntfy, and Slack when set up). */

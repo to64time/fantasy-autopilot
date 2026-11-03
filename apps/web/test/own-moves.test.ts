@@ -69,6 +69,32 @@ describe("Kyle's lineup", () => {
     await close();
   });
 
+  it("the same lineup as the plan's: his tap queues it as his own, whether the plan's row is waiting, failed or rejected (audit BUG-003)", async () => {
+    const { db, close } = await setup({ set_lineup: "recommend" });
+    const week8 = { season: 2026, week: 8 };
+    // The plan's lineup is exactly his (the editor starts from it), waiting for Approve.
+    const plan = await recordIntent(db, { leagueId: "hypeseason", period: week8, type: "set_lineup", payload: { lineup: swapQbs }, actor: "planner" });
+    await transition(db, { actionId: plan.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    const r = await setOwnLineup(db, lineupInput(swapQbs));
+    expect(r).toMatchObject({ ok: true, status: "submitted" });
+    expect(r.text).toMatch(/Sent to the executor/);
+    expect(r.actionId).not.toBe(plan.action.id);
+    expect((await db.select().from(actions).where(eq(actions.id, plan.action.id)))[0]!.status).toBe("cancelled");
+    expect((await history(db, r.actionId!)).map((e) => [e.toStatus, e.actor])).toEqual([["proposed", "kyle:site"], ["submitted", "kyle:site"]]);
+    expect(await heldLineup(db, "hypeseason", "2026-w08")).toMatchObject({ actionId: r.actionId });
+    // A second tap: already queued, said in plain words, nothing new.
+    const again = await setOwnLineup(db, lineupInput(swapQbs));
+    expect(again).toMatchObject({ ok: true, actionId: r.actionId, status: "submitted" });
+    expect(again.text).toMatch(/^That lineup is already approved and waiting for the executor/);
+    // It failed on Yahoo (a locked row): the same lineup again is a new revision, sent.
+    await transition(db, { actionId: r.actionId!, from: "submitted", to: "failed", actor: "executor:yahoo", note: "not saved: a locked row" });
+    const retry = await setOwnLineup(db, lineupInput(swapQbs));
+    expect(retry).toMatchObject({ ok: true, status: "submitted" });
+    expect(retry.actionId).not.toBe(r.actionId);
+    expect((await db.select().from(actions).where(eq(actions.id, retry.actionId!)))[0]!.idempotencyKey).toMatch(/:r3$/);
+    await close();
+  });
+
   it("with lineups off the ladder it waits on his to-do, by hand", async () => {
     const { db, close } = await setup({ set_lineup: "observe" });
     expect((await setOwnLineup(db, lineupInput(swapQbs))).status).toBe("alerted");
@@ -91,6 +117,23 @@ describe("Kyle's pickups", () => {
     expect(v.status).toBe("awaiting_approval");
     expect(v.text).toContain("one more Approve");
     await on.close();
+  });
+
+  it("the plan's open pickup of the same move is moved on as his own; one already made is never queued twice (audit BUG-003)", async () => {
+    const { db, close } = await setup({ add: "recommend", add_drop: "recommend", drop: "recommend" });
+    const plan = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 8 }, type: "add_drop", payload: { add: "fa", drop: "w1", position: "WR" }, actor: "planner", explanation: { summary: "WR: add Free Agent, drop WR One (+2.0)", expected: { gainThisWeek: 2 } } });
+    await transition(db, { actionId: plan.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    const r = await ownPickup(db, { ...base, add: fa, drop: { id: "w1", name: "WR One" } });
+    expect(r).toMatchObject({ ok: true, status: "submitted", actionId: plan.action.id });
+    expect((await history(db, plan.action.id)).at(-1)).toMatchObject({ fromStatus: "awaiting_approval", toStatus: "submitted", actor: "kyle:site" });
+    // The plan's explanation (a this-week stream) stays on the row, so the executor still never files it as a claim.
+    expect((await db.select().from(actions).where(eq(actions.id, plan.action.id)))[0]!.explanation).toMatchObject({ expected: { gainThisWeek: 2 } });
+    await transition(db, { actionId: plan.action.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: "waiver claim placed for fa" });
+    const twice = await ownPickup(db, { ...base, add: fa, drop: { id: "w1", name: "WR One" } });
+    expect(twice).toMatchObject({ ok: false, actionId: plan.action.id });
+    expect(twice.text).toMatch(/^Not queued: this exact move is already done/);
+    expect(await db.select().from(actions)).toHaveLength(1);
+    await close();
   });
 
   it("refuses a protected drop, a rostered add and a drop that is not his", async () => {

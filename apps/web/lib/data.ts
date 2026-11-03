@@ -2,11 +2,12 @@
  * The site's reads, all through the one connection pool and every one filtered by league where the data has one.
  * Pages call these; the shaping lives in pure modules (todo.ts, freshness.ts) so it is tested without a database.
  */
-import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { type ReadKind, type ReadRequest, type RegisteredLeague, type ScanHit, actionEvents, actions, browserSessions, exceptions, executorLeases, openScanHits, readRegistry, recentReadRequests, snapshots } from "@fa/db";
 import { db } from "./db";
+import { ladderCheck } from "./decide";
 import { latestNotes } from "./executor-state";
 import { type Chip, describeFreshness } from "./freshness";
 import { type TodoItem, buildTodo } from "./todo";
@@ -39,20 +40,36 @@ export async function snapshotsOf<T>(leagueId: string, kind: string, limit: numb
   return rows.map((r) => r.payload as T);
 }
 
-const TODO_STATUSES = ["awaiting_approval", "alerted", "submitted", "failed"] as const;
+/** A guard only: the needs-you query is not capped in practice (audit BUG-039). */
+const NEEDS_YOU_LIMIT = 1000;
+const FYI_LIMIT = 50;
 
 /** The to-do list for one league, or for every league when `leagueId` is left out. */
 export async function todo(leagueId?: string, now: Date = new Date()): Promise<{ needsYou: TodoItem[]; fyi: TodoItem[] }> {
   const d = db();
   const leagueRows = await allLeagues();
   const since = new Date(now.getTime() - 48 * 3_600_000);
-  const rows = await d
+  const inLeague = leagueId ? eq(actions.leagueId, leagueId) : undefined;
+  // What needs Kyle, in full (audit BUG-039: one query capped at 50 rows, Hawks drafts and expired approvals included,
+  // let the oldest needs-you items drop off and the headline count go wrong): every by-hand move, and every move waiting
+  // for Approve whose approval has not expired (an expired one can never be approved, so it is left out here, in SQL).
+  const needs = await d
     .select()
     .from(actions)
-    .where(and(inArray(actions.status, [...TODO_STATUSES]), leagueId ? eq(actions.leagueId, leagueId) : undefined, or(inArray(actions.status, ["awaiting_approval", "alerted", "submitted"]), gte(actions.updatedAt, since))))
+    .where(and(inLeague, or(eq(actions.status, "alerted"), and(eq(actions.status, "awaiting_approval"), or(isNull(actions.approvalExpiresAt), gt(actions.approvalExpiresAt, now))))))
     .orderBy(desc(actions.updatedAt))
-    .limit(50);
+    .limit(NEEDS_YOU_LIMIT);
+  // For information: approved moves waiting for an executor, and failures of the last two days.
+  const info = await d
+    .select()
+    .from(actions)
+    .where(and(inLeague, or(eq(actions.status, "submitted"), and(eq(actions.status, "failed"), gte(actions.updatedAt, since)))))
+    .orderBy(desc(actions.updatedAt))
+    .limit(FYI_LIMIT);
+  const rows = [...needs, ...info];
   const events = rows.length ? await d.select({ actionId: actionEvents.actionId, note: actionEvents.note, at: actionEvents.at }).from(actionEvents).where(inArray(actionEvents.actionId, rows.map((r) => r.id))) : [];
+  // Approve only where the ladder in force lets an executor run the type (audit BUG-012).
+  const canRun = await ladderCheck(d, [...new Set(rows.map((r) => r.leagueId))]);
   const open = await d
     .select()
     .from(exceptions)
@@ -66,7 +83,7 @@ export async function todo(leagueId?: string, now: Date = new Date()): Promise<{
   } catch {
     scanHits = [];
   }
-  return buildTodo({ leagues: leagueRows, actions: rows, notes: latestNotes(events), exceptions: open, scanHits, now });
+  return buildTodo({ leagues: leagueRows, actions: rows, notes: latestNotes(events), exceptions: open, scanHits, canRun, now });
 }
 
 /** The freshness strip for one league (plus the cloud browser), or for every league. */

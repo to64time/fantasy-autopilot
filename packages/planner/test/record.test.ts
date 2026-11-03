@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { actions, history, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { recordPlan, stampAlertedRows, type Plan } from "../src/index";
+import { planReopenRule, recordPlan, stampAlertedRows, type Plan } from "../src/index";
 
 const plan: Plan = {
   leagueId: "hypeseason", period: { season: 2026, week: 6 }, periodKey: "2026-w06", modelVersion: "nfl-forecast-v1", seed: 1,
@@ -50,5 +50,50 @@ describe("recordPlan", () => {
     const third = await recordPlan(db, { ...later, generatedAt: "2026-10-18T19:35:00Z" }, { mode: "recommend" });
     expect(await stampAlertedRows(db, later, third, [lineupId])).toBe(0);
     await close();
+  });
+
+  it("proposes again a move whose row ended without reaching Yahoo, as a new revision; never one Kyle rejected (audit BUG-004)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" });
+    const first = await recordPlan(db, plan, { mode: "recommend" });
+    const [lineup, stream] = first.actions.map((a) => a.id) as [string, string];
+    expect(first.actions.map((a) => a.status)).toEqual(["proposed", "proposed"]);
+    // The lineup failed before anything was posted; Kyle rejected the stream.
+    await transition(db, { actionId: lineup, from: "proposed", to: "submitted", actor: "kyle:link" });
+    await transition(db, { actionId: lineup, from: "submitted", to: "failed", actor: "executor:yahoo", note: "not saved: Egbuka is locked" });
+    await transition(db, { actionId: stream, from: "proposed", to: "cancelled", actor: "kyle:ntfy" });
+    const second = await recordPlan(db, plan, { mode: "recommend" });
+    expect(second.actions[0]).toMatchObject({ created: true, status: "proposed", reopenedFrom: lineup });
+    expect(second.actions[0]!.id).not.toBe(lineup);
+    expect(second.actions[1]).toMatchObject({ id: stream, created: false, status: "cancelled" });
+    // Observe mode never reopens (each of its rows is closed at once).
+    await transition(db, { actionId: second.actions[0]!.id, from: "proposed", to: "expired", actor: "policy" });
+    const observed = await recordPlan(db, plan, { mode: "observe" });
+    expect(observed.actions.map((a) => a.created)).toEqual([false, false]);
+    await close();
+  });
+
+  it("a move that may already be on Yahoo is proposed again only from a roster read newer than its end, and only a lineup once confirmed", () => {
+    const ended = new Date("2026-10-18T17:00:00Z");
+    const row = (status: string) => ({ status, updatedAt: ended }) as never;
+    const ending = (status: string, actor: string, note: string | null = null) => ({ fromStatus: "submitted" as const, toStatus: status as never, actor, note, at: ended });
+    const before = new Date("2026-10-18T16:45:00Z");
+    const after = new Date("2026-10-18T17:15:00Z");
+    const lineupRule = (read?: Date) => planReopenRule({ type: "set_lineup" }, read);
+    const pickupRule = (read?: Date) => planReopenRule({ type: "add_drop" }, read);
+    // Never reached Yahoo: proposed again whatever the read.
+    expect(lineupRule(before)(row("failed"), ending("failed", "executor:yahoo", "approval expired before execution"))).toBe(true);
+    expect(pickupRule(undefined)(row("expired"), ending("expired", "policy"))).toBe(true);
+    expect(lineupRule(before)(row("cancelled"), ending("cancelled", "planner", "superseded"))).toBe(true);
+    // Kyle's own rejection: never.
+    expect(lineupRule(after)(row("cancelled"), ending("cancelled", "kyle:site"))).toBe(false);
+    // Confirmed lineup: only from a newer read (Yahoo changed since the save).
+    expect(lineupRule(before)(row("confirmed"), ending("confirmed", "executor:yahoo"))).toBe(false);
+    expect(lineupRule(after)(row("confirmed"), ending("confirmed", "executor:yahoo"))).toBe(true);
+    expect(lineupRule(undefined)(row("confirmed"), ending("confirmed", "executor:yahoo"))).toBe(false);
+    // A confirmed pickup (a waiver claim stays pending): never; one posted and not confirmed: only from a newer read.
+    expect(pickupRule(after)(row("confirmed"), ending("confirmed", "executor:yahoo", "waiver claim placed for x"))).toBe(false);
+    expect(pickupRule(before)(row("failed"), ending("failed", "executor:yahoo", "posted, the re-read did not show it"))).toBe(false);
+    expect(pickupRule(after)(row("failed"), ending("failed", "executor:yahoo", "posted, the re-read did not show it"))).toBe(true);
   });
 });

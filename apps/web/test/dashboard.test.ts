@@ -52,6 +52,15 @@ describe("the to-do list", () => {
     expect(moveGain(waiting)).toBe("+12.3 pts projected");
   });
 
+  it("a move waiting for Approve whose type left the ladder is a by-hand item; an approved one waiting to run can be cancelled (audit BUG-012, BUG-014)", () => {
+    const reply = { ...base, id: "a7", type: "trade_respond", status: "awaiting_approval", explanation: { summary: "Reject Team 4's offer" } };
+    const canRun = (_league: string, type: string) => type === "set_lineup";
+    const t = buildTodo({ leagues, actions: [lineup, reply, waiting], notes: new Map(), exceptions: [], canRun, now });
+    expect(t.needsYou.map((i) => [i.actionId, i.kind, i.executable])).toEqual([["a1", "approve", true], ["a7", "by-hand", false]]);
+    expect(t.needsYou[1]!.detail).toMatch(/off the ladder now: make it on the platform yourself, then tap Done/);
+    expect(t.fyi[0]).toMatchObject({ actionId: "a5", kind: "waiting", status: "submitted", detail: expect.stringMatching(/Cancel withdraws it/) });
+  });
+
   it("names a move without an explanation by its type and week, and says how much needs you", () => {
     expect(moveTitle({ type: "waiver_claim", periodKey: "2026-w08", explanation: null })).toBe("Waiver claim for Week 8");
     expect([0, 1, 3].map(headline)).toEqual(["Nothing needs you", "1 thing needs you", "3 things need you"]);

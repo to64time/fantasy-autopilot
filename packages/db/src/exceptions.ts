@@ -5,6 +5,7 @@
 import { and, eq, isNull, or } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
+import { lockKey } from "./locks";
 import { exceptions } from "./schema";
 
 export interface RaiseInput {
@@ -15,17 +16,24 @@ export interface RaiseInput {
   blocks?: unknown;
 }
 
-/** Open an exception, unless an identical open one (same league, kind and message) already exists. */
+/**
+ * Open an exception, unless an identical open one (same league, kind and message) already exists. The check and the
+ * insert run in one transaction under an advisory lock on (league, kind, message), so two jobs raising the same one at
+ * once open it once (audit BUG-053: they used to open two, and push twice).
+ */
 export async function raiseException(db: Db, input: RaiseInput): Promise<{ id: string; created: boolean }> {
-  const existing = await db
-    .select({ id: exceptions.id })
-    .from(exceptions)
-    .where(and(eq(exceptions.status, "open"), eq(exceptions.kind, input.kind), eq(exceptions.message, input.message), input.leagueId ? eq(exceptions.leagueId, input.leagueId) : isNull(exceptions.leagueId)))
-    .limit(1);
-  if (existing[0]) return { id: existing[0].id, created: false };
-  const id = randomUUID();
-  await db.insert(exceptions).values({ id, leagueId: input.leagueId ?? null, actionId: input.actionId ?? null, kind: input.kind, message: input.message, blocks: input.blocks ?? null });
-  return { id, created: true };
+  return db.transaction(async (tx) => {
+    await lockKey(tx, `exception|${input.leagueId ?? ""}|${input.kind}|${input.message}`);
+    const existing = await tx
+      .select({ id: exceptions.id })
+      .from(exceptions)
+      .where(and(eq(exceptions.status, "open"), eq(exceptions.kind, input.kind), eq(exceptions.message, input.message), input.leagueId ? eq(exceptions.leagueId, input.leagueId) : isNull(exceptions.leagueId)))
+      .limit(1);
+    if (existing[0]) return { id: existing[0].id, created: false };
+    const id = randomUUID();
+    await tx.insert(exceptions).values({ id, leagueId: input.leagueId ?? null, actionId: input.actionId ?? null, kind: input.kind, message: input.message, blocks: input.blocks ?? null });
+    return { id, created: true };
+  });
 }
 
 export async function resolveException(db: Db, id: string, resolution: string, status: "resolved" | "overridden" = "resolved"): Promise<void> {

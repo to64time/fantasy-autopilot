@@ -1,11 +1,16 @@
 /**
- * Approve / Reject / Done / Skip from the site (BUILD-QUEUE item 4): the same ledger step as the alert links
+ * Approve / Reject / Done / Skip / Cancel from the site (BUILD-QUEUE item 4): the same ledger step as the alert links
  * (`applyDecision`, `@fa/core` APPROVAL_TRANSITIONS) with actor `kyle:site`, which the executors count as Kyle's own
  * approval (a valuable player's drop, a trade send). An Approve starts the executor at once when the move's alert
  * stored a wake token (the Hawks); otherwise it runs at the executor's next pass (the PC loop checks every 15 s).
+ *
+ * The ladder in force decides which buttons a move gets (audit BUG-012): Approve only for a type an executor may run
+ * (`canRunType`), Done / Skip (made by hand) otherwise. An Approve of a type off the ladder is refused here too: it used
+ * to put the row in `submitted`, where the executor's ladder check stopped it and held the whole league.
  */
-import type { ApprovalDecision } from "@fa/core";
-import { type Db, applyDecision } from "@fa/db";
+import { type ActionType, type ApprovalDecision, executionPolicy } from "@fa/core";
+import { type Db, type LeagueSettings, actions, applyDecision, settingsInForce, transition } from "@fa/db";
+import { eq } from "drizzle-orm";
 import { statusLabel } from "./format";
 import { wakeExecutors, wakeLine } from "./wake";
 
@@ -16,7 +21,33 @@ export function isSiteDecision(x: string): x is ApprovalDecision {
   return (SITE_DECISIONS as readonly string[]).includes(x);
 }
 
+/** Whether the ladder in force lets an executor run this type after an Approve (recommend, approve or auto). */
+export function canRunType(settings: Pick<LeagueSettings, "automation">, type: string): boolean {
+  return executionPolicy(settings.automation?.[type as ActionType]) !== "never";
+}
+
+/** Each league's ladder in force, as `canRunType` for the pages that show decision buttons. */
+export async function ladderCheck(db: Db, leagueIds: readonly string[]): Promise<(leagueId: string, type: string) => boolean> {
+  const byLeague = new Map<string, Pick<LeagueSettings, "automation">>();
+  for (const id of new Set(leagueIds)) byLeague.set(id, (await settingsInForce(db, id)).settings);
+  return (leagueId, type) => canRunType(byLeague.get(leagueId) ?? {}, type);
+}
+
 export async function decideFromSite(db: Db, input: { actionId: string; decision: ApprovalDecision }, deps: { wake?: typeof wakeExecutors } = {}): Promise<{ ok: boolean; text: string }> {
+  const [row] = await db.select({ id: actions.id, leagueId: actions.leagueId, type: actions.type, status: actions.status }).from(actions).where(eq(actions.id, input.actionId));
+  if (!row) return { ok: false, text: "That move no longer exists." };
+  const waiting = row.status === "proposed" || row.status === "awaiting_approval";
+  if (waiting && (input.decision === "approve" || input.decision === "done")) {
+    const { settings } = await settingsInForce(db, row.leagueId);
+    if (input.decision === "approve" && !canRunType(settings, row.type)) {
+      return { ok: false, text: `Not approved: this kind of move is not on the ladder (level ${settings.automation?.[row.type] ?? "unset"}), so no executor would make it. Make it on the platform yourself and tap Done, or Skip it.` };
+    }
+    if (input.decision === "done") {
+      // Made by hand from the site: the row becomes a by-hand move first (the only status Done takes), then done.
+      const t = await transition(db, { actionId: row.id, from: row.status, to: "alerted", actor: SITE_ACTOR, note: "made by hand: marked done on the site" });
+      if (!t.ok) return { ok: false, text: `That move was already handled: it is ${statusLabel(t.reason === "status-mismatch" ? (t.current ?? "unknown") : "unknown")}.` };
+    }
+  }
   const r = await applyDecision(db, { actionIds: [input.actionId], decision: input.decision, actor: SITE_ACTOR });
   const o = r.outcomes[0];
   if (!o || o.reason === "not-found") return { ok: false, text: "That move no longer exists." };
@@ -26,5 +57,7 @@ export async function decideFromSite(db: Db, input: { actionId: string; decision
     return { ok: true, text: `Approved.${wakeLine(1, wake.woken.length)}` };
   }
   if (o.status === "reported_done") return { ok: true, text: "Marked done: you made it yourself." };
+  // Withdrawing an approved move (audit BUG-014): the executors re-read the row right before each save.
+  if (row.status === "submitted") return { ok: true, text: "Cancelled: the approved move will not be made. (If an executor was saving it at that very moment, check the platform.)" };
   return { ok: true, text: "Rejected: it will not be made." };
 }

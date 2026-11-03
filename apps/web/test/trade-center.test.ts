@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { TradeIdea } from "@fa/decisions";
-import { type LeagueSettings, applyDecision, history, leagues } from "@fa/db";
+import { type LeagueSettings, applyDecision, history, leagues, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { moveShowsOnRoster } from "@fa/connector-manual/roster-check";
 import { answerOffer, dislikeIdea, filterIdeas, likeIdea, parseIdeaFilters, positionsById, sameTrade, tradeNoteFor, tradeOutcome, tradeRows } from "../lib/trade-center";
@@ -58,8 +58,8 @@ describe("thumbs up and down", () => {
     expect(tradeNoteFor({ team: 8, ...ideas[0]!.offer }, s, nameOf)?.kind).toBe("pending");
     // the same idea again this week is the same row
     const again = await likeIdea(db, { leagueId: "hypeseason", periodKey: "2026-w08", idea: ideas[0]!, teamName: "Team 8", protectedIds: [], nameOf });
-    expect(again).toMatchObject({ actionId: row!.id });
-    expect(again.text).toMatch(/Already on the ledger this week \(do it by hand\)/);
+    expect(again).toMatchObject({ ok: true, actionId: row!.id });
+    expect(again.text).toMatch(/already queued \(do it by hand\)/);
     expect(await tradeRows(db, "hypeseason")).toHaveLength(1);
     // Done from the to-do: reported done by Kyle, never submitted (no executor runs it)
     const done = await applyDecision(db, { actionIds: [row!.id], decision: "done", actor: "kyle:site" });
@@ -113,6 +113,38 @@ describe("offers pending on Yahoo", () => {
     expect(await tradeRows(db, "hypeseason")).toHaveLength(2);
     expect((await answerOffer(db, { leagueId: "hypeseason", periodKey: "2026-w08", offer: { ...offer, otherTeam: undefined }, decision: "reject", teamName: "?", protectedIds: [] })).ok).toBe(false);
     expect((await answerOffer(db, { leagueId: "hypeseason", periodKey: "2026-w08", offer: { ...offer, id: "o2", give: ["00-0039999"] }, decision: "accept", teamName: "Team 4", protectedIds: ["00-0039999"] })).ok).toBe(false);
+    await close();
+  });
+
+  it("overruling the plan's reply: after Kyle skips it, his own answer of the same move is recorded as a new row (audit BUG-003/004)", async () => {
+    const { db, close } = await setup({ set_lineup: "recommend", trade_respond: "recommend" } as LeagueSettings["automation"]);
+    // The plan's reject, alerted for Approve; Kyle skips it from the to-do.
+    const plan = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 8 }, type: "trade_respond", payload: { team: 4, give: offer.give, get: offer.get, decision: "reject" }, actor: "planner" });
+    await transition(db, { actionId: plan.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    await applyDecision(db, { actionIds: [plan.action.id], decision: "reject", actor: "kyle:site" });
+    const r = await answerOffer(db, { leagueId: "hypeseason", periodKey: "2026-w08", offer, decision: "reject", teamName: "Team 4", protectedIds: [] });
+    expect(r).toMatchObject({ ok: true });
+    expect(r.actionId).not.toBe(plan.action.id);
+    expect(r.text).toMatch(/waits for your Approve/);
+    const rows = await tradeRows(db, "hypeseason");
+    expect(rows.map((x) => x.status).sort()).toEqual(["awaiting_approval", "cancelled"]);
+    // A reply already sent on Yahoo is never sent twice: a red answer, nothing new.
+    await applyDecision(db, { actionIds: [r.actionId!], decision: "approve", actor: "kyle:site" });
+    await transition(db, { actionId: r.actionId!, from: "submitted", to: "confirmed", actor: "executor:yahoo" });
+    const twice = await answerOffer(db, { leagueId: "hypeseason", periodKey: "2026-w08", offer, decision: "reject", teamName: "Team 4", protectedIds: [] });
+    expect(twice).toMatchObject({ ok: false, actionId: r.actionId });
+    expect(twice.text).toMatch(/^Not queued: this exact move is already done/);
+    expect(await tradeRows(db, "hypeseason")).toHaveLength(2);
+    await close();
+  });
+
+  it("an Accept on the plan's open accept reply moves that row on as Kyle's own instead of a green no-op (audit BUG-003)", async () => {
+    const { db, close } = await setup({ set_lineup: "recommend", trade_respond: "recommend" } as LeagueSettings["automation"]);
+    // Left `proposed` by the waiver run (it alerts pickups only).
+    const plan = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 8 }, type: "trade_respond", payload: { team: 4, give: offer.give, get: offer.get, decision: "accept" }, actor: "planner" });
+    const r = await answerOffer(db, { leagueId: "hypeseason", periodKey: "2026-w08", offer, decision: "accept", teamName: "Team 4", protectedIds: [] });
+    expect(r).toMatchObject({ ok: true, actionId: plan.action.id });
+    expect((await history(db, plan.action.id)).at(-1)).toMatchObject({ fromStatus: "proposed", toStatus: "awaiting_approval", actor: "kyle:site" });
     await close();
   });
 });

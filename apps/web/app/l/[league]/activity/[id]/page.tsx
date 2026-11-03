@@ -6,6 +6,7 @@ import { Flash } from "@/components/Flash";
 import { CLAIM_LABEL, claimStates } from "@/lib/claims";
 import { allLeagues, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
+import { ladderCheck } from "@/lib/decide";
 import { actionLabel, actorLabel, periodLabel, statusLabel, when } from "@/lib/format";
 import { moveGain, movePath, moveTitle, readableNote } from "@/lib/todo";
 
@@ -24,6 +25,8 @@ export default async function MoveHistory({ params, searchParams }: { params: Pr
   const status = claim ? CLAIM_LABEL[claim] : { text: statusLabel(a.status), tone: TONE[a.status] ?? "" };
   const gain = moveGain(a);
   const planText = (a.explanation as { text?: unknown } | null)?.text;
+  // Approve only where the ladder in force lets an executor run this type; Done / Skip otherwise (audit BUG-012).
+  const executable = (await ladderCheck(db(), [l.id]))(l.id, a.type);
   const now = new Date();
   return (
     <>
@@ -36,7 +39,7 @@ export default async function MoveHistory({ params, searchParams }: { params: Pr
           {gain ? <span className="muted">{gain}</span> : null}
           {a.platformRef ? <span className="muted">checked on the platform: {a.platformRef}</span> : null}
         </div>
-        <DecisionButtons actionId={a.id} status={a.status} back={movePath(a)} />
+        <DecisionButtons actionId={a.id} status={a.status} executable={executable} back={movePath(a)} />
         {typeof planText === "string" ? <pre className="notes" style={{ whiteSpace: "pre-wrap", margin: 0 }}>{planText}</pre> : null}
       </section>
       <section className="card tight" aria-labelledby="steps">

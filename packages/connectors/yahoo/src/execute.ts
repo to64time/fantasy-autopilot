@@ -164,9 +164,18 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       skip("paused");
       continue;
     }
-    if (executionPolicy(settings.automation?.[a.type]) === "never") {
-      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "ladder", message: `${a.type} is approved in the ledger but the league's automation level for it is ${settings.automation?.[a.type] ?? "unset"}; raise the level or cancel the move.` })).id);
-      skip("ladder forbids execution at this automation level");
+    // A guardrail stop (audit BUG-014): the move is not made, so its row ends `failed` with the reason (nothing posted;
+    // the outcome push says "an approved move was not made") and the exception only informs (`blocks: false`). It used to
+    // leave the row `submitted` behind a blocking exception, so every later pass raised it again and held the league.
+    const stop = async (kind: string, message: string, reason: string) => {
+      await input.beforeWrite?.();
+      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind, message, blocks: false })).id);
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: `not run: ${reason}; nothing was posted` });
+      report.results.push({ actionId: a.id, type: a.type, outcome: r.ok ? "failed" : "skipped", note: r.ok ? reason : `${reason} (the row could not be closed: ${r.reason})` });
+    };
+    const level = settings.automation?.[a.type];
+    if (executionPolicy(level) === "never") {
+      await stop("ladder", `${a.type} was approved in the ledger but the league's automation level for it is ${level ?? "unset"}, so it was not made (marked failed). Raise the level and approve it again, or make it on Yahoo by hand.`, "ladder forbids execution at this automation level");
       continue;
     }
     const rowWeek = weekOf(a.periodKey);
@@ -195,30 +204,31 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
     }
     const drop = (a.payload as { drop?: unknown }).drop;
     if (typeof drop === "string" && settings.protectedPlayerIds?.includes(drop)) {
-      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "protected-player", message: `${a.type} would drop protected player ${drop}; the system never drops a protected player. Cancel the move or remove the protection.` })).id);
-      skip("would drop a protected player");
+      await stop("protected-player", `${a.type} would drop protected player ${drop}; the system never drops a protected player, so it was not made (marked failed).`, "would drop a protected player");
       continue;
     }
     if (typeof drop === "string" && valuable.has(drop) && !(await approvedByKyle(db, a.id))) {
-      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "approval-required", message: `${a.type} would drop a valuable player (${valuable.get(drop)}) without Kyle's own approval; dropping a valuable player always needs it. Approve it from the alert or cancel it.` })).id);
-      skip("dropping a valuable player needs Kyle's own approval");
+      await stop("approval-required", `${a.type} would drop a valuable player (${valuable.get(drop)}) without Kyle's own approval; dropping a valuable player always needs it, so it was not made (marked failed). Approve the next alert of it, or make it on Yahoo by hand.`, "dropping a valuable player needs Kyle's own approval");
       continue;
     }
     const give = (a.payload as { give?: unknown }).give;
     const protectedGive = Array.isArray(give) ? give.filter((id): id is string => typeof id === "string" && !!settings.protectedPlayerIds?.includes(id)) : [];
     if (protectedGive.length && sendsATrade(a)) {
-      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "protected-player", message: `${a.type} would trade away protected player ${protectedGive.join(", ")}; the system never offers a protected player. Cancel the move or remove the protection.` })).id);
-      skip("would trade away a protected player");
+      await stop("protected-player", `${a.type} would trade away protected player ${protectedGive.join(", ")}; the system never offers a protected player, so it was not made (marked failed).`, "would trade away a protected player");
       continue;
     }
     if (sendsATrade(a) && !(await approvedByKyle(db, a.id))) {
-      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "approval-required", message: `${a.type} reached the queue without Kyle's own approval; sending a trade always needs it. Approve it from the alert or cancel it.` })).id);
-      skip("a trade is only sent after Kyle's own approval");
+      await stop("approval-required", `${a.type} reached the queue without Kyle's own approval; sending a trade always needs it, so it was not made (marked failed). Approve the next alert of it, or make it on Yahoo by hand.`, "a trade is only sent after Kyle's own approval");
+      continue;
+    }
+    // A type the ladder puts behind Approve runs only on Kyle's own Approve: a row the planner submitted itself while the
+    // level was `auto` waits for his tap once the level is lowered (audit BUG-044), as a trade always does.
+    if (executionPolicy(level) === "after-approval" && !(await approvedByKyle(db, a.id))) {
+      await stop("approval-required", `${a.type} reached the queue without Kyle's own Approve (submitted automatically while its level was auto); its level is now ${level}, which needs his Approve, so it was not made (marked failed). Approve the next alert of it, or make it on Yahoo by hand.`, `level ${level} needs Kyle's own approval; this move was not approved by him`);
       continue;
     }
     if (!EXECUTABLE_TYPES.has(a.type)) {
-      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unsupported-action", message: `The Yahoo executor cannot run ${a.type} yet; do it on Yahoo and mark it done, or cancel it.` })).id);
-      skip(`${a.type} is not executable yet`);
+      await stop("unsupported-action", `The Yahoo executor cannot run ${a.type} yet, so it was not made (marked failed); make it on Yahoo by hand.`, `${a.type} is not executable yet`);
       continue;
     }
     const week = weekOf(a.periodKey);

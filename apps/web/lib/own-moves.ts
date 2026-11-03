@@ -6,10 +6,10 @@
  * `awaiting_approval` for one more Approve; a protected player is refused. A lineup is checked by `@fa/rules`
  * `validateLineup` before anything is recorded, and it holds for its week (the planner's `heldLineup`).
  */
-import { type ActionType, SITE_ACTOR, executionPolicy } from "@fa/core";
-import { type Db, actions, recordIntent, settingsInForce, transition } from "@fa/db";
+import { type ActionType, SITE_ACTOR, TERMINAL_STATUSES, executionPolicy } from "@fa/core";
+import { type Db, type RecordResult, actionEvents, actions, isAllowedTransition, recordIntent, settingsInForce, transition } from "@fa/db";
 import { type RosterPlayer, type Ruleset, type SlotAssignment, hasErrors, validateLineup } from "@fa/rules";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { statusLabel } from "./format";
 
 export type OwnMoveStatus = "submitted" | "awaiting_approval" | "alerted";
@@ -33,12 +33,85 @@ function periodOf(periodKey: string): { season: number; week: number } {
   return { season: Number(m[1]), week: Number(m[2]) };
 }
 
-/** Record Kyle's move and move it to where it waits; the same move twice in a week is the one row. */
-async function record(db: Db, input: { leagueId: string; periodKey: string; type: ActionType; payload: unknown; summary: string; status: OwnMoveStatus; note: string }): Promise<{ actionId: string; created: boolean; status: string }> {
-  const r = await recordIntent(db, { leagueId: input.leagueId, period: periodOf(input.periodKey), type: input.type, payload: input.payload, actor: SITE_ACTOR, note: input.note, explanation: { summary: input.summary, own: true } });
-  if (!r.created) return { actionId: r.action.id, created: false, status: r.action.status };
-  await transition(db, { actionId: r.action.id, from: "proposed", to: input.status, actor: SITE_ACTOR, note: input.status === "alerted" ? "this move type is not on the ladder: made by hand on Yahoo" : input.status === "awaiting_approval" ? "drops a valuable player: one more Approve" : "Kyle's own move: his tap is the approval" });
-  return { actionId: r.action.id, created: true, status: input.status };
+export interface OwnRecordInput {
+  leagueId: string;
+  periodKey: string;
+  type: ActionType;
+  payload: unknown;
+  explanation: unknown;
+  /** Where Kyle's move waits: sent (`submitted`), one more Approve, or by hand. */
+  status: "submitted" | "awaiting_approval" | "alerted";
+  /** The recording event's note ("set on the site"). */
+  note: string;
+  /** The note on the step to `status`. */
+  waitNote: string;
+}
+
+/**
+ * How Kyle's move reached the ledger: `new` (a row recorded now: a new move, a new revision of one whose row ended, or
+ * his own row replacing the plan's lineup), `advanced` (the plan's open row of the same move, moved on as his own) or
+ * `already` (an open row of the same move already waits where his would, or was approved already).
+ */
+export type OwnRecordResult =
+  | { ok: true; actionId: string; status: string; how: "new" | "advanced" | "already"; reopenedFrom?: string; replaced?: string }
+  | { ok: false; actionId?: string; text: string };
+
+/**
+ * Record a move Kyle built (his lineup, a pickup, a trade proposal or reply) and move it to where it waits. His moves use
+ * the planner's payload shapes, so the same move has the same idempotency key as a plan row (audit BUG-003: the tap then
+ * found that row and answered "Already on the ledger" in green with nothing queued, and after a failed, rejected or
+ * expired row the move could never be queued again that week). Now:
+ *  - an open row of the same move is advanced as Kyle's own to where his tap sends it (`kyle:site`, which the executors
+ *    count as his approval); one already there, or already approved, is reported as it stands;
+ *  - the plan's open lineup is replaced by a row of his own (recorded by `kyle:site`), so his lineup holds for the week
+ *    (`@fa/db` heldLineup) and is saved whole, as his lineups are; any row that cannot step to where his would (a by-hand
+ *    row once its type is on the ladder) is replaced the same way;
+ *  - a row that ended is followed by a new revision (`recordIntent` reopenTerminal, audit BUG-004), except a pickup or
+ *    trade already made on the platform (confirmed or reported done), which is never sent twice: that answer is red.
+ */
+export async function recordOwnMove(db: Db, input: OwnRecordInput): Promise<OwnRecordResult> {
+  const base = { leagueId: input.leagueId, period: periodOf(input.periodKey), type: input.type, payload: input.payload, actor: SITE_ACTOR, note: input.note, explanation: input.explanation };
+  const changed = (actionId: string, current: string | null | undefined): OwnRecordResult => ({ ok: false, actionId, text: `Not queued: that move changed meanwhile (now ${statusLabel(current ?? "unknown")}); look at the to-do and try again.` });
+  const place = async (r: RecordResult, extra: { replaced?: string } = {}): Promise<OwnRecordResult> => {
+    const t = await transition(db, { actionId: r.action.id, from: "proposed", to: input.status, actor: SITE_ACTOR, note: input.waitNote });
+    if (!t.ok) return changed(r.action.id, t.reason === "status-mismatch" ? t.current : undefined);
+    return { ok: true, actionId: r.action.id, status: input.status, how: "new", ...(r.reopenedFrom ? { reopenedFrom: r.reopenedFrom } : {}), ...extra };
+  };
+  const r = await recordIntent(db, { ...base, reopenTerminal: (existing) => input.type === "set_lineup" || (existing.status !== "confirmed" && existing.status !== "reported_done") });
+  if (r.created) return place(r);
+  const row = r.action;
+  if (TERMINAL_STATUSES.has(row.status)) return { ok: false, actionId: row.id, text: `Not queued: this exact move is already ${statusLabel(row.status)} this week, so it is not sent again.` };
+  if (row.status === "submitted") return { ok: true, actionId: row.id, status: row.status, how: "already" };
+  const replace = async (why: string): Promise<OwnRecordResult> => {
+    const c = await transition(db, { actionId: row.id, from: row.status, to: "cancelled", actor: SITE_ACTOR, note: why });
+    if (!c.ok) return changed(row.id, c.reason === "status-mismatch" ? c.current : undefined);
+    const again = await recordIntent(db, { ...base, reopenTerminal: () => true });
+    if (!again.created) return changed(again.action.id, again.action.status);
+    return place(again, { replaced: row.id });
+  };
+  const [first] = await db.select({ actor: actionEvents.actor }).from(actionEvents).where(and(eq(actionEvents.actionId, row.id), isNull(actionEvents.fromStatus))).limit(1);
+  if (input.type === "set_lineup" && first?.actor !== SITE_ACTOR) return replace("replaced by Kyle's own lineup (the same lineup, set on the site)");
+  if (row.status === input.status) return { ok: true, actionId: row.id, status: row.status, how: "already" };
+  if (!isAllowedTransition(row.status, input.status)) return replace("replaced by Kyle's own move (the same move, from the site)");
+  const t = await transition(db, { actionId: row.id, from: row.status, to: input.status, actor: SITE_ACTOR, note: input.waitNote });
+  if (!t.ok) return changed(row.id, t.reason === "status-mismatch" ? t.current : undefined);
+  return { ok: true, actionId: row.id, status: input.status, how: "advanced" };
+}
+
+const WAIT_NOTES: Record<OwnMoveStatus, string> = {
+  alerted: "this move type is not on the ladder: made by hand on Yahoo",
+  awaiting_approval: "drops a valuable player: one more Approve",
+  submitted: "Kyle's own move: his tap is the approval",
+};
+
+/** Record Kyle's move and move it to where it waits (`recordOwnMove`). */
+function record(db: Db, input: { leagueId: string; periodKey: string; type: ActionType; payload: unknown; summary: string; status: OwnMoveStatus; note: string }): Promise<OwnRecordResult> {
+  return recordOwnMove(db, { leagueId: input.leagueId, periodKey: input.periodKey, type: input.type, payload: input.payload, explanation: { summary: input.summary, own: true }, status: input.status, note: input.note, waitNote: WAIT_NOTES[input.status] });
+}
+
+/** The answer when Kyle's move was already on the ledger, waiting where his tap would put it (or approved already). */
+function alreadyText(what: string, status: string): string {
+  return status === "submitted" ? `${what} is already approved and waiting for the executor.` : status === "awaiting_approval" ? `${what} is already waiting for your Approve on the to-do.` : `${what} is already on your to-do, to make by hand.`;
 }
 
 const STATUS_TEXT: Record<OwnMoveStatus, string> = {
@@ -68,12 +141,13 @@ export async function setOwnLineup(db: Db, input: { leagueId: string; periodKey:
   const order = new Map(input.previous.map((p, i) => [p.playerId, i]));
   const lineup = [...input.lineup].sort((a, b) => (order.get(a.playerId) ?? 999) - (order.get(b.playerId) ?? 999)).map((a) => ({ slot: a.slot, playerId: a.playerId }));
   const r = await record(db, { leagueId: input.leagueId, periodKey: input.periodKey, type: "set_lineup", payload: { lineup }, summary, status, note: "set on the site" });
-  if (!r.created) return { ok: true, text: `Already on the ledger (${statusLabel(r.status)}).`, actionId: r.actionId };
+  if (!r.ok) return { ok: false, text: r.text, actionId: r.actionId };
   const open = await db
     .select({ id: actions.id, status: actions.status })
     .from(actions)
     .where(and(eq(actions.leagueId, input.leagueId), eq(actions.type, "set_lineup"), eq(actions.periodKey, input.periodKey), inArray(actions.status, ["proposed", "awaiting_approval", "alerted"])));
   for (const o of open) if (o.id !== r.actionId) await transition(db, { actionId: o.id, from: o.status as "proposed", to: "cancelled", actor: SITE_ACTOR, note: `replaced by Kyle's own lineup (${r.actionId})` });
+  if (r.how === "already") return { ok: true, text: `${alreadyText("That lineup", r.status)} It holds for the week.`, actionId: r.actionId, status: r.status as OwnMoveStatus };
   return { ok: true, text: `${summary}. ${STATUS_TEXT[status]} It holds for the week: later plans only swap out a starter ruled out.`, actionId: r.actionId, status };
 }
 
@@ -93,7 +167,8 @@ export async function ownPickup(db: Db, input: { leagueId: string; periodKey: st
   const summary = add && drop ? `Add ${add.name}, drop ${drop.name}` : add ? `Add ${add.name}` : `Drop ${drop!.name}`;
   // The planner's payload shape; no expected gain, so the executor files it as a waiver claim when he is on waivers.
   const r = await record(db, { leagueId: input.leagueId, periodKey: input.periodKey, type, payload: { add: add?.id ?? null, drop: drop?.id ?? null, ...(add ? { position: add.position } : {}) }, summary, status, note: "picked on the site" });
-  if (!r.created) return { ok: true, text: `Already on the ledger (${statusLabel(r.status)}).`, actionId: r.actionId };
+  if (!r.ok) return { ok: false, text: r.text, actionId: r.actionId };
+  if (r.how === "already") return { ok: true, text: alreadyText(summary, r.status), actionId: r.actionId, status: r.status as OwnMoveStatus };
   return { ok: true, text: `${summary}. ${STATUS_TEXT[status]}${valuableDrop && status !== "alerted" ? ` (${valuableDrop})` : ""}`, actionId: r.actionId, status };
 }
 
@@ -109,6 +184,7 @@ export async function ownTradeProposal(db: Db, input: { leagueId: string; period
   const list = (ids: readonly string[]) => (ids.length ? ids.map(input.nameOf).join(" + ") : "nobody");
   const summary = `Propose to ${input.teamName}: give ${list(input.give)} for ${list(input.get)}`;
   const r = await record(db, { leagueId: input.leagueId, periodKey: input.periodKey, type: "trade_propose", payload: { team: input.team, give: [...input.give], get: [...input.get] }, summary, status, note: "built on the site" });
-  if (!r.created) return { ok: true, text: `Already on the ledger this week (${statusLabel(r.status)}).`, actionId: r.actionId };
+  if (!r.ok) return { ok: false, text: r.text, actionId: r.actionId };
+  if (r.how === "already") return { ok: true, text: alreadyText(summary, r.status), actionId: r.actionId, status: r.status as OwnMoveStatus };
   return { ok: true, text: `${summary}. ${status === "submitted" ? "Sent to the executor: your PC's loop proposes it on Yahoo and confirms it from the re-read." : STATUS_TEXT[status]}`, actionId: r.actionId, status };
 }

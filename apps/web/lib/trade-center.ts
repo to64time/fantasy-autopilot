@@ -9,10 +9,11 @@
 import { type ActionType, SITE_ACTOR, executionPolicy } from "@fa/core";
 import type { ImportedPlayer } from "@fa/connector-manual";
 import type { TradeIdea, TradePlayer } from "@fa/decisions";
-import { type Db, type LeagueSettings, type TradeNote, actions, leagues, recordIntent, settingsInForce, snapshots, transition, updatePreferences } from "@fa/db";
+import { type Db, type LeagueSettings, type TradeNote, actions, leagues, settingsInForce, snapshots, updatePreferences } from "@fa/db";
 import { matchesNote } from "@fa/planner/trade-notes";
 import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { statusLabel } from "./format";
+import { recordOwnMove } from "./own-moves";
 import { siteDay } from "./site-time";
 
 export { SITE_ACTOR };
@@ -77,12 +78,6 @@ export function sameTrade(payload: unknown, trade: { team: number; give: readonl
   return p.team === trade.team && sameSet(p.give ?? [], trade.give) && sameSet(p.get ?? [], trade.get);
 }
 
-function periodOf(periodKey: string): { season: number; week: number } {
-  const m = /^(\d{4})-w(\d{2})$/.exec(periodKey);
-  if (!m) throw new Error(`not a week: ${periodKey}`);
-  return { season: Number(m[1]), week: Number(m[2]) };
-}
-
 /** Where a new trade row waits: a by-hand move while its type is off the ladder, else Kyle's Approve (never `auto`: a send is always his). */
 export async function tradeWaitStatus(db: Db, leagueId: string, type: (typeof TRADE_TYPES)[number]): Promise<"alerted" | "awaiting_approval"> {
   const { settings } = await settingsInForce(db, leagueId);
@@ -122,20 +117,23 @@ export async function likeIdea(db: Db, input: { leagueId: string; periodKey: str
   if (guarded.length) return { ok: false, text: `Not queued: ${guarded.map((id) => input.nameOf(id) ?? id).join(", ")} is protected.` };
   const trade = { team: idea.team, give: [...idea.offer.give], get: [...idea.offer.get] };
   const summary = `Propose to ${input.teamName}: give ${listNames(idea.giveNames)} for ${listNames(idea.getNames)}`;
-  const recorded = await recordIntent(db, {
+  const to = await tradeWaitStatus(db, input.leagueId, "trade_propose");
+  // Kyle's thumbs-up on the same move as an existing row: an open one is moved on as his own, one that ended is followed
+  // by a new revision, one already sent is never sent twice (audit BUG-003/004: `recordOwnMove`).
+  const r = await recordOwnMove(db, {
     leagueId: input.leagueId,
-    period: periodOf(input.periodKey),
+    periodKey: input.periodKey,
     type: "trade_propose",
     payload: trade,
-    actor: SITE_ACTOR,
     note: "liked on the site",
     explanation: { summary, trade: { mePerWeek: idea.grade.mine.perWeek, themPerWeek: idea.grade.theirs.perWeek, reason: idea.grade.reason } },
+    status: to,
+    waitNote: to === "alerted" ? "trades are not on the ladder: made by hand on Yahoo" : "waiting for Kyle's Approve",
   });
-  if (!recorded.created) return { ok: true, text: `Already on the ledger this week (${statusLabel(recorded.action.status)}).`, actionId: recorded.action.id };
-  const to = await tradeWaitStatus(db, input.leagueId, "trade_propose");
-  await transition(db, { actionId: recorded.action.id, from: "proposed", to, actor: SITE_ACTOR, note: to === "alerted" ? "trades are not on the ladder: made by hand on Yahoo" : "waiting for Kyle's Approve" });
+  if (!r.ok) return { ok: false, text: r.text, actionId: r.actionId };
   await addTradeNote(db, input.leagueId, "pendingTrades", { team: idea.team, give: [...idea.giveNames], get: [...idea.getNames], date: dayOf(now), note: "liked on the site" }, trade, input.nameOf, now);
-  return { ok: true, text: waitText(to, `${summary}: queued.`), actionId: recorded.action.id };
+  if (r.how === "already") return { ok: true, text: `${summary}: already queued (${statusLabel(r.status)}).`, actionId: r.actionId };
+  return { ok: true, text: waitText(to, `${summary}: queued.`), actionId: r.actionId };
 }
 
 /** Thumbs-down: a declined note, so the planner never proposes it again (removable on Settings). */
@@ -165,19 +163,22 @@ export async function answerOffer(db: Db, input: { leagueId: string; periodKey: 
     if (guarded.length) return { ok: false, text: `Not accepted: ${guarded.map(name).join(", ")} is protected.` };
   }
   const summary = `${decision === "accept" ? "Accept" : "Reject"} ${input.teamName}'s offer: give ${listNames(offer.give.map(name))} for ${listNames(offer.get.map(name))}`;
-  const recorded = await recordIntent(db, {
+  const to = await tradeWaitStatus(db, input.leagueId, "trade_respond");
+  // The plan's own reply is the same move (same payload): after Kyle skipped it, his own answer is a new revision instead
+  // of "Already on the ledger (cancelled)" with nothing recorded (audit BUG-003/004: `recordOwnMove`).
+  const r = await recordOwnMove(db, {
     leagueId: input.leagueId,
-    period: periodOf(input.periodKey),
+    periodKey: input.periodKey,
     type: "trade_respond",
     payload: { team: offer.otherTeam, give: [...offer.give], get: [...offer.get], decision },
-    actor: SITE_ACTOR,
     note: `${decision} on the site`,
     explanation: { summary },
+    status: to,
+    waitNote: to === "alerted" ? "trades are not on the ladder: answered by hand on Yahoo" : "waiting for Kyle's Approve",
   });
-  if (!recorded.created) return { ok: true, text: `Already on the ledger this week (${statusLabel(recorded.action.status)}).`, actionId: recorded.action.id };
-  const to = await tradeWaitStatus(db, input.leagueId, "trade_respond");
-  await transition(db, { actionId: recorded.action.id, from: "proposed", to, actor: SITE_ACTOR, note: to === "alerted" ? "trades are not on the ladder: answered by hand on Yahoo" : "waiting for Kyle's Approve" });
-  return { ok: true, text: waitText(to, `${summary}: recorded.`), actionId: recorded.action.id };
+  if (!r.ok) return { ok: false, text: r.text, actionId: r.actionId };
+  if (r.how === "already") return { ok: true, text: `${summary}: already recorded (${statusLabel(r.status)}).`, actionId: r.actionId };
+  return { ok: true, text: waitText(to, `${summary}: recorded.`), actionId: r.actionId };
 }
 
 export type TradeRow = { id: string; type: string; status: string; periodKey: string; payload: unknown; explanation: unknown; createdAt: Date; updatedAt: Date };
