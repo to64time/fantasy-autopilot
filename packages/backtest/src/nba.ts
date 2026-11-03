@@ -61,7 +61,17 @@ export interface NbaDay {
   rows: NbaPlayerGame[];
 }
 
-/** Regular-season rows, grouped by game day in order, with each day's samples (docs/NBA-MODEL.md → Samples). */
+/**
+ * Regular-season rows, grouped by game day in order, with each day's samples (docs/NBA-MODEL.md → Samples).
+ *
+ * A player's appearance flags are built as production's `nbaAppearances` builds them (packages/planner/src/nba/
+ * context.ts): one flag per team game of the season since his first row with the team, a team game with no row being
+ * "not played", newest last (audit BUG-008). They used to be pushed only while he was in the pool, so after 10 missed
+ * team games the rest of the absence went unrecorded, his return game got no sample and his second game back was labelled
+ * the first. Now every team game pushes a flag for everyone tracked on the team, the flags restart with each season
+ * (production's schedule is the current season's), and a player with a row for his team today is a sample even when a
+ * long absence has taken him out of the pool: the return day itself is scored.
+ */
 export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset): NbaDay[] {
   const byDay = new Map<string, NbaPlayerGame[]>();
   for (const g of games) {
@@ -76,8 +86,14 @@ export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset):
   const teamLast = new Map<NbaTeam, string>();
   const playerTeam = new Map<string, { team: NbaTeam; lastDate: string; flags: boolean[]; position: string }>();
   const out: NbaDay[] = [];
+  let currentSeason: number | undefined;
   for (const date of dates) {
     const rows = byDay.get(date)!;
+    if (rows[0]!.season !== currentSeason) {
+      // A new season: production counts this season's team games only (audit BUG-008).
+      currentSeason = rows[0]!.season;
+      for (const p of playerTeam.values()) p.flags = [];
+    }
     const byTeam = new Map<NbaTeam, NbaPlayerGame[]>();
     for (const r of rows) {
       const list = byTeam.get(r.team!);
@@ -95,25 +111,28 @@ export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset):
       const last = teamLast.get(team);
       const backToBack = last !== undefined && daysBetween(last, date) === 1;
       const ctx: NbaContext = { home: first.home, backToBack };
-      // Pool: players whose last appearance was for this team within its last POOL_GAMES games.
+      // Every player tracked on this team gets tonight's flag (audit BUG-008); the samples are the pool (last appearance
+      // for this team within its last POOL_GAMES games) and anyone with a row for it tonight (a return from a long absence).
       for (const [athleteId, p] of playerTeam) {
-        if (p.team !== team || !recentSet.has(p.lastDate)) continue;
+        if (p.team !== team) continue;
         const row = rowOf.get(athleteId);
-        if (row && row.team !== team) continue; // appeared for another team today: not this team's sample
+        if (row && row.team !== team) continue; // appeared for another team today: not this team's sample (re-tracked below)
         const played = !!row && !row.dnp && (row.stats.min ?? 0) > 0;
-        samples.push({
-          season,
-          gameDate: date,
-          athleteId,
-          team,
-          opponent: first.opponent,
-          position: row?.position || p.position,
-          context: { ...ctx },
-          appearances: p.flags.slice(-APPEARANCE_HISTORY),
-          played,
-          points: played ? pointsOf(ruleset, "G", row!) : 0,
-          minutes: played ? row!.stats.min ?? 0 : 0,
-        });
+        if (recentSet.has(p.lastDate) || row) {
+          samples.push({
+            season,
+            gameDate: date,
+            athleteId,
+            team,
+            opponent: first.opponent,
+            position: row?.position || p.position,
+            context: { ...ctx },
+            appearances: p.flags.slice(-APPEARANCE_HISTORY),
+            played,
+            points: played ? pointsOf(ruleset, "G", row!) : 0,
+            minutes: played ? row!.stats.min ?? 0 : 0,
+          });
+        }
         p.flags.push(played);
         if (p.flags.length > APPEARANCE_HISTORY) p.flags.splice(0, p.flags.length - APPEARANCE_HISTORY);
       }
@@ -140,6 +159,88 @@ export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset):
 
 function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+}
+
+/** Every team's scheduled games per season (as far as the box file knows them) and every player's rows, for `futurePlayedShare`. */
+export interface FutureIndex {
+  /** `${season}|${team}` → the team's game dates of that season in order, and each date's position. */
+  schedule: Map<string, { dates: string[]; at: Map<string, number> }>;
+  /** Per player: his rows in date order (team, played), and the date of the next row for another team after each. */
+  rows: Map<string, { dates: string[]; teams: NbaTeam[]; played: boolean[]; nextOther: Array<string | undefined> }>;
+}
+
+export function futureIndex(days: readonly NbaDay[]): FutureIndex {
+  const schedule: FutureIndex["schedule"] = new Map();
+  const byPlayer = new Map<string, Array<{ date: string; team: NbaTeam; played: boolean }>>();
+  for (const d of days) {
+    for (const team of new Set(d.rows.map((r) => r.team!))) {
+      const key = `${d.season}|${team}`;
+      const s = schedule.get(key) ?? schedule.set(key, { dates: [], at: new Map() }).get(key)!;
+      s.at.set(d.gameDate, s.dates.length);
+      s.dates.push(d.gameDate);
+    }
+    for (const r of d.rows) (byPlayer.get(r.athleteId) ?? byPlayer.set(r.athleteId, []).get(r.athleteId)!).push({ date: d.gameDate, team: r.team!, played: !r.dnp && (r.stats.min ?? 0) > 0 });
+  }
+  const rows: FutureIndex["rows"] = new Map();
+  for (const [id, list] of byPlayer) {
+    const nextOther: Array<string | undefined> = new Array(list.length).fill(undefined);
+    for (let i = list.length - 2; i >= 0; i--) nextOther[i] = list[i + 1]!.team !== list[i]!.team ? list[i + 1]!.date : nextOther[i + 1];
+    rows.set(id, { dates: list.map((x) => x.date), teams: list.map((x) => x.team), played: list.map((x) => x.played), nextOther });
+  }
+  return { schedule, rows };
+}
+
+/**
+ * The realized played share over the team's next `horizon` scheduled games of the season, tonight included (round 3 B's
+ * and round 5's target). Audit BUG-009: it used to be the next `horizon` pool samples, which skip the games after a
+ * player's 10th straight miss and run into the next season, so the target read high around long absences. Now a team
+ * game with no row for him counts as not played, the window stops at the season's end, and it stops before his first row
+ * for another team (a trade or a signing elsewhere ends his games for this one). Undefined with fewer than `min` games.
+ */
+export function futurePlayedShare(index: FutureIndex, athleteId: string, team: NbaTeam, season: number, date: string, horizon = 20, min = 10): number | undefined {
+  const sched = index.schedule.get(`${season}|${team}`);
+  const i0 = sched?.at.get(date);
+  if (!sched || i0 === undefined) return undefined;
+  const mine = index.rows.get(athleteId);
+  const windowEnd = sched.dates[Math.min(i0 + horizon, sched.dates.length) - 1]!;
+  // His first row for another team after tonight: the first row after `date`, or the next team change after it.
+  let departure: string | undefined;
+  const playedOn = new Map<string, boolean>();
+  if (mine) {
+    let lo = 0;
+    let hi = mine.dates.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (mine.dates[mid]! <= date) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo < mine.dates.length) departure = mine.teams[lo] !== team ? mine.dates[lo] : mine.nextOther[lo];
+    for (let i = Math.max(0, lo - 1); i < mine.dates.length && mine.dates[i]! <= windowEnd; i++) if (mine.teams[i] === team) playedOn.set(mine.dates[i]!, mine.played[i]!);
+  }
+  let n = 0;
+  let played = 0;
+  for (let k = 0; k < horizon; k++) {
+    const d = sched.dates[i0 + k];
+    if (d === undefined || (departure !== undefined && d >= departure)) break;
+    n += 1;
+    if (playedOn.get(d)) played += 1;
+  }
+  return n >= min ? played / n : undefined;
+}
+
+/**
+ * The cluster-robust (CR1) standard error of a mean, the G / (G − 1) small-sample factor included: rows sharing a
+ * cluster (a game day, a player) are not independent. NaN with fewer than two clusters.
+ */
+export function clusteredMeanSe(values: readonly number[], clusters: readonly (string | number)[]): { mean: number; se: number; clusters: number } {
+  const n = values.length;
+  const mean = n ? values.reduce((a, b) => a + b, 0) / n : NaN;
+  const sums = new Map<string | number, number>();
+  values.forEach((v, i) => sums.set(clusters[i]!, (sums.get(clusters[i]!) ?? 0) + (v - mean)));
+  const g = sums.size;
+  let ss = 0;
+  for (const s of sums.values()) ss += s * s;
+  return { mean, se: g > 1 ? Math.sqrt((ss * g) / (g - 1)) / n : NaN, clusters: g };
 }
 
 export interface NbaVariant {
@@ -172,12 +273,13 @@ interface ErrorAcc {
 
 const acc = (): ErrorAcc => ({ n: 0, se: 0, ae: 0, bandN: 0, bandSe: 0, bandAe: 0, bandPred: 0, bandActual: 0 });
 
-function addError(a: ErrorAcc, pred: number, actual: number): void {
+/** `inBand`: the row is in the decision band by the pass's one reference prediction (audit BUG-035), not by `pred`. */
+function addError(a: ErrorAcc, pred: number, actual: number, inBand: boolean): void {
   const e = pred - actual;
   a.n += 1;
   a.se += e * e;
   a.ae += Math.abs(e);
-  if (pred >= DECISION_BAND) {
+  if (inBand) {
     a.bandN += 1;
     a.bandSe += e * e;
     a.bandAe += Math.abs(e);
@@ -236,6 +338,13 @@ export interface PassOptions {
   /** Round 2: the absence length that defines a return (default 5 team games). */
   rampAbsence?: number;
   opponentHalfLife?: number;
+  /**
+   * The prediction that puts a sample in the decision band (≥ DECISION_BAND points): "v0" (default), the live
+   * availability baseline's mean of the last 15 games, which every pass computes; or a variant's index. Audit BUG-035:
+   * each variant used to define the band by its own prediction, so variants were scored on different rows. A band row
+   * also needs every variant to have a projection, so all of them score the same rows.
+   */
+  bandReference?: "v0" | number;
 }
 
 export interface DayDetail {
@@ -295,6 +404,8 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
   const details: DayDetail[] = [];
   const facts: ContextFact[] = [];
   const anyAppearance = variants.findIndex((v) => v.useAppearance);
+  const bandRef = opts.bandReference ?? "v0";
+  if (bandRef !== "v0" && !variants[bandRef]) throw new Error(`bandReference ${bandRef}: no such variant`);
   for (const day of days) {
     const scored = opts.score.includes(day.season);
     const detail: DayDetail | undefined = scored && opts.detail ? { gameDate: day.gameDate, season: day.season, players: [] } : undefined;
@@ -331,11 +442,12 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
         const run = returnRun(s.appearances, opts.rampAbsence ?? 5, 2);
         const returnedSample = run === 1 || run === 2;
         if (returnedSample) returnedN += 1;
+        const hist0 = v0.get(s.athleteId);
+        const v0Mean = hist0 && hist0.length ? hist0.reduce((a, b) => a + b, 0) / hist0.length : undefined;
         variants.forEach((v, i) => {
           let e: number | undefined;
           if (v.kind === "v0") {
-            const hist = v0.get(s.athleteId);
-            e = hist && hist.length ? hist.reduce((a, b) => a + b, 0) / hist.length : undefined;
+            e = v0Mean;
           } else if (st) {
             const base: NbaContext = v.useContext ? ctx : { returnRun: ctx.returnRun };
             const p = projectFromState(st[i]!, v.params!, v.method!, v.useVacated ? { ...base, ...vacatedCtx } : base);
@@ -347,9 +459,14 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
           expected.push(e);
           const pp = v.useAppearance ? (v.useReturned ? tonightPlayRate(s.appearances, v.params!) : appearanceRate(s.appearances, v.params!)) : 1;
           pPlay.push(pp);
-          if (e !== undefined && s.played) addError(errors[i]!, e, s.points);
           brierSum[i]! += (pp - (s.played ? 1 : 0)) ** 2;
           if (returnedSample) returnedSum[i]! += (pp - (s.played ? 1 : 0)) ** 2;
+        });
+        // The band by one reference prediction, on rows every variant projects (audit BUG-035).
+        const ref = bandRef === "v0" ? v0Mean : expected[bandRef];
+        const inBand = s.played && ref !== undefined && ref >= DECISION_BAND && expected.every((e) => e !== undefined);
+        expected.forEach((e, i) => {
+          if (e !== undefined && s.played) addError(errors[i]!, e, s.points, inBand);
         });
         brierN += 1;
         if (anyAppearance >= 0) {
@@ -359,10 +476,7 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
           b.predicted += pp;
           b.actual += s.played ? 1 : 0;
         }
-        if (detail) {
-          const hist = v0.get(s.athleteId);
-          detail.players.push({ athleteId: s.athleteId, position: s.position, played: s.played, points: s.points, appearances: s.appearances, expected, pPlay, v0Weight: hist && hist.length ? hist.reduce((a, b) => a + b, 0) / hist.length : 0 });
-        }
+        if (detail) detail.players.push({ athleteId: s.athleteId, position: s.position, played: s.played, points: s.points, appearances: s.appearances, expected, pPlay, v0Weight: v0Mean ?? 0 });
       }
     }
     // Fold the day.
@@ -451,8 +565,11 @@ export interface LineupStudy {
   /** Mean realized points per roster-day per variant, and the oracle. */
   realized: number[];
   oracle: number;
-  /** Paired difference vs variant 0 (V0): mean and standard error. */
-  vsFirst: Array<{ mean: number; se: number }>;
+  /**
+   * Paired difference vs variant 0 (V0): mean and standard error, the latter clustered by game day (`days` clusters):
+   * each day's rosters are drawn from the same players and outcomes, so they are not independent (audit BUG-010).
+   */
+  vsFirst: Array<{ mean: number; se: number; days: number }>;
   /** By month of the season, for N3: mean realized per variant. */
   byMonth: Array<{ month: string; rosterDays: number; realized: number[] }>;
   /** Spearman rank correlation between expected and realized points (played players), averaged over days. */
@@ -465,6 +582,8 @@ export function lineupStudy(ruleset: Ruleset, details: readonly DayDetail[], var
   let oracleSum = 0;
   let rosterDays = 0;
   const diffs: number[][] = variants.map(() => []);
+  // The game day of each roster-day: the standard error's cluster (audit BUG-010).
+  const diffDay: number[] = [];
   const byMonth = new Map<string, { rosterDays: number; sums: number[] }>();
   const spearSum = variants.map(() => 0);
   let spearDays = 0;
@@ -495,6 +614,7 @@ export function lineupStudy(ruleset: Ruleset, details: readonly DayDetail[], var
       oracleSum += oracle;
       rosterDays += 1;
       m.rosterDays += 1;
+      diffDay.push(di);
       got.forEach((g, i) => {
         sums[i]! += g;
         m.sums[i]! += g;
@@ -503,18 +623,15 @@ export function lineupStudy(ruleset: Ruleset, details: readonly DayDetail[], var
     }
     byMonth.set(month, m);
   });
-  const se = (xs: number[]) => {
-    if (xs.length < 2) return NaN;
-    const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
-    const v = xs.reduce((a, b) => a + (b - mean) ** 2, 0) / (xs.length - 1);
-    return Math.sqrt(v / xs.length);
-  };
   return {
     rosters,
     rosterDays,
     realized: sums.map((s) => s / rosterDays),
     oracle: oracleSum / rosterDays,
-    vsFirst: diffs.map((d) => ({ mean: d.reduce((a, b) => a + b, 0) / d.length, se: se(d) })),
+    vsFirst: diffs.map((d) => {
+      const c = clusteredMeanSe(d, diffDay);
+      return { mean: c.mean, se: c.se, days: c.clusters };
+    }),
     byMonth: [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, m]) => ({ month, rosterDays: m.rosterDays, realized: m.sums.map((s) => s / m.rosterDays) })),
     spearman: spearSum.map((s) => (spearDays ? s / spearDays : NaN)),
   };

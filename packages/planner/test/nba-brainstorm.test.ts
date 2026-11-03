@@ -123,6 +123,31 @@ describe("the Hawks' trade brainstorm", () => {
     for (const v of idea.versions) expect(v.giveNames.every((n) => n !== "Darryn Peterson" && (n.includes("(") || ["Kyle Kuzma", "Cameron Thomas"].includes(n)))).toBe(true);
   });
 
+  it("late in a season a young player falling off his 82-game pace is not 'rising' (audit BUG-061)", () => {
+    // 10 games left: 150 rest-of-season points is a 1,230-point pace, above his 900 in 2029-30. The old filter compared
+    // 900 with the 150 (two scales) and offered him back as a rising young player.
+    const decliner = player("dec", [150, 1100, 1000, 900, 800], { name: "Decliner", age: 23, salary: 2_000_000 });
+    const riser = player("ris", [50, 700, 900, 1100, 1200], { name: "Riser", age: 22, salary: 2_000_000 });
+    const team = (p: BrainstormAsset): BrainstormTeam => ({ teamId: `t-${p.id}`, name: `T ${p.name}`, timeline: "contender", players: [...depth("d", 5, 600, 6_000_000), p], picks: [], shopping: [] });
+    const b = brainstormTrades(base({ gamesLeft: 10, teams: [team(decliner), team(riser)] }));
+    const gets = b.ideas.filter((i) => i.kind === "sell").flatMap((i) => i.versions.flatMap((v) => v.getNames));
+    expect(gets).not.toContain("Decliner");
+    expect(gets).toContain("Riser"); // 50 over 10 games is a 410 pace: 1,100 in 2029-30 is rising
+  });
+
+  it("counts the compete season's place in the window from the current season (audit BUG-061)", () => {
+    // In 2027-28, 2029-30 is the window's third season (index 2), and the texts name the seasons that apply.
+    const shopped: BrainstormTeam = { ...seller(), players: [...depth("s", 5, 600, 6_000_000), player("star", [900, 1200, 1500, 0, 0], { name: "Young Star", age: 22, salary: 14_000_000 })] };
+    const next = brainstormTrades(base({ currentSeason: "2027-28", teams: [contender(), shopped] }));
+    expect(next.ideas.some((i) => i.kind === "buy" && i.focus.name === "Young Star")).toBe(true);
+    // Index 3 (2030-31 from 2027-28) holds 0 for him: counted from 2026-27 he would not fit.
+    expect(brainstormTrades(base({ currentSeason: "2027-28", competeSeason: 2031, teams: [contender(), shopped] })).ideas.some((i) => i.kind === "buy" && i.focus.name === "Young Star")).toBe(false);
+    const sell = next.ideas.find((i) => i.kind === "sell" && i.focus.name === "Kyle Kuzma")!;
+    expect(sell.redTeam[0]).toMatch(/selling now costs the 2027-28 lineup/);
+    expect(sell.rebuttal).toMatch(/lasts into 2029-30/);
+    expect(brainstormTrades(base({ competeSeason: 2031 })).ideas.find((i) => i.kind === "sell")!.rebuttal).toMatch(/lasts into 2030-31/);
+  });
+
   it("absorbs a bad contract from a team over apron 2, picks attached, sending only expiring or sell-list salary", () => {
     const b = brainstormTrades(base());
     const idea = b.ideas.find((i) => i.kind === "absorb" && i.focus.name === "Bad Deal")!;

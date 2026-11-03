@@ -110,15 +110,22 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  */
 export async function seedRegistry(db: Db, entry: RegistryFileEntry, opts: { overwrite?: boolean; now?: Date } = {}): Promise<{ registry: LeagueRegistry; changed: string[]; kept: string[] }> {
   const fromFile = parseRegistry(entry, entry.id);
-  const [row] = await db.select({ registry: leagues.registry }).from(leagues).where(eq(leagues.id, entry.id));
-  if (!row) throw new RegistryError(`league ${entry.id} is not in the database`);
-  const stored = row.registry ? parseRegistry(row.registry, entry.id) : undefined;
+  // In one transaction holding the league's row, so a site edit saved at the same moment is not overwritten (audit BUG-050).
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select({ registry: leagues.registry }).from(leagues).where(eq(leagues.id, entry.id)).for("update");
+    if (!row) throw new RegistryError(`league ${entry.id} is not in the database`);
+    const out = registrySeeded(row.registry ? parseRegistry(row.registry, entry.id) : undefined, fromFile, opts);
+    if (out.write) await tx.update(leagues).set({ registry: out.registry }).where(eq(leagues.id, entry.id));
+    return { registry: out.registry, changed: out.changed, kept: out.kept };
+  });
+}
+
+function registrySeeded(stored: LeagueRegistry | undefined, fromFile: LeagueRegistry, opts: { overwrite?: boolean; now?: Date }): { registry: LeagueRegistry; changed: string[]; kept: string[]; write: boolean } {
   const now = (opts.now ?? new Date()).toISOString();
   if (!stored || opts.overwrite) {
     const registry: LeagueRegistry = { ...fromFile, seededAt: stored?.seededAt ?? now };
     const changed = [...FILE_KEYS, ...SITE_EDITABLE_KEYS].filter((k) => !stored || !same(stored[k], registry[k]));
-    await db.update(leagues).set({ registry }).where(eq(leagues.id, entry.id));
-    return { registry, changed, kept: [] };
+    return { registry, changed, kept: [], write: true };
   }
   const registry: LeagueRegistry = { ...stored };
   const changed: string[] = [];
@@ -138,8 +145,7 @@ export async function seedRegistry(db: Db, entry: RegistryFileEntry, opts: { ove
       changed.push(k);
     }
   }
-  if (changed.length) await db.update(leagues).set({ registry }).where(eq(leagues.id, entry.id));
-  return { registry, changed, kept };
+  return { registry, changed, kept, write: changed.length > 0 };
 }
 
 export interface RegisteredLeague {
@@ -181,7 +187,16 @@ export interface RegistryEdit {
 }
 
 export async function updateRegistry(db: Db, leagueId: string, edit: RegistryEdit, actor: string, now: Date = new Date()): Promise<{ name: string; registry: LeagueRegistry }> {
-  const [row] = await db.select({ name: leagues.name, registry: leagues.registry }).from(leagues).where(eq(leagues.id, leagueId));
+  // Read and written in one transaction holding the league's row: two saves at the same moment both land (audit BUG-050).
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select({ name: leagues.name, registry: leagues.registry }).from(leagues).where(eq(leagues.id, leagueId)).for("update");
+    const out = registryEdited(row, leagueId, edit, actor, now);
+    await tx.update(leagues).set(out).where(eq(leagues.id, leagueId));
+    return out;
+  });
+}
+
+function registryEdited(row: { name: string; registry: LeagueRegistry | null } | undefined, leagueId: string, edit: RegistryEdit, actor: string, now: Date): { name: string; registry: LeagueRegistry } {
   if (!row) throw new RegistryError(`league ${leagueId} is not in the database`);
   if (!row.registry) throw new RegistryError(`league ${leagueId} has no registry yet: run Set up database (pnpm db:seed) first`);
   const registry = parseRegistry(row.registry, leagueId);
@@ -198,6 +213,5 @@ export async function updateRegistry(db: Db, leagueId: string, edit: RegistryEdi
   else if (edit.waiverAlert) registry.waivers = { ...registry.waivers, alert: parseWaiverAlert(edit.waiverAlert, "the waiver alert") };
   registry.editedAt = now.toISOString();
   registry.editedBy = actor;
-  await db.update(leagues).set({ name, registry }).where(eq(leagues.id, leagueId));
   return { name, registry };
 }

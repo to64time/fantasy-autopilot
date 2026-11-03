@@ -62,9 +62,18 @@ export function cookiesFromHeader(header: string): Array<{ name: string; value: 
 
 /** A bot check instead of FODS (never answered): a refusal status, or a challenge page's title. */
 export function botCheck(status: number, html: string): string | undefined {
-  if (status === 403 || status === 429 || status === 503) return `a CAPTCHA or bot check instead of FODS (HTTP ${status})`;
   if (/<title>[^<]*(just a moment|attention required|captcha|verify you are human)/i.test(html)) return "a CAPTCHA or bot check instead of FODS";
+  if (status === 403) return `a CAPTCHA or bot check instead of FODS (HTTP ${status})`;
   return undefined;
+}
+
+/**
+ * A bare rate limit or server error (429, 5xx with no challenge page) is FODS being busy or down, not a sign-in stop:
+ * reported as the browser being unavailable, so a transient answer never raises "sign in again" (the same rule as the
+ * Fantrax transport, audit BUG-017).
+ */
+export function busyAnswer(status: number): string | undefined {
+  return status === 429 || (status >= 500 && status < 600) ? `FODS answered HTTP ${status}` : undefined;
 }
 
 export class BrowserFodsBrowser implements FodsBrowser {
@@ -95,6 +104,11 @@ export class BrowserFodsBrowser implements FodsBrowser {
     const html = await this.page!.content();
     const page: FetchedPage = { html, finalUrl: this.page!.url(), status, fetchedAt: new Date(this.now()) };
     const blocked = botCheck(status, html);
+    const busy = blocked ? undefined : busyAnswer(status);
+    if (busy) {
+      await this.close();
+      throw new FodsBrowserUnavailableError(`${abs.toString()} (${busy})`);
+    }
     if (blocked || isSignInPage(page)) {
       await this.close();
       throw new LoginRequiredError(blocked ? `${abs.toString()} (${blocked})` : page.finalUrl);

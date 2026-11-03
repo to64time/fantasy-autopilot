@@ -6,37 +6,45 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { Db } from "./client";
+import { lockKey } from "./locks";
 import { type ReadRequest, readRequests, taskTokens } from "./schema";
 
 export type ReadKind = "fantrax-team" | "fods-cap";
 
-/** A request for the same read still pending or running from the last `dedupeMs` is returned instead of a new one. */
+/**
+ * A request for the same read still pending or running from the last `dedupeMs` is returned instead of a new one. The
+ * check and the insert run in one transaction under an advisory lock on (league, kind, target), so two taps at once ask
+ * for one read (audit BUG-053: they used to start two Browserless reads).
+ */
 export async function requestRead(
   db: Db,
   input: { leagueId: string; kind: ReadKind; target?: string; by: string; now?: Date; dedupeMs?: number },
 ): Promise<{ request: ReadRequest; created: boolean }> {
   const now = input.now ?? new Date();
   const since = new Date(now.getTime() - (input.dedupeMs ?? 10 * 60_000));
-  const [open] = await db
-    .select()
-    .from(readRequests)
-    .where(
-      and(
-        eq(readRequests.leagueId, input.leagueId),
-        eq(readRequests.kind, input.kind),
-        input.target ? eq(readRequests.target, input.target) : sql`${readRequests.target} is null`,
-        inArray(readRequests.status, ["pending", "running"]),
-        gt(readRequests.requestedAt, since),
-      ),
-    )
-    .orderBy(desc(readRequests.requestedAt))
-    .limit(1);
-  if (open) return { request: open, created: false };
-  const [row] = await db
-    .insert(readRequests)
-    .values({ id: randomUUID(), leagueId: input.leagueId, kind: input.kind, target: input.target ?? null, requestedBy: input.by, requestedAt: now })
-    .returning();
-  return { request: row!, created: true };
+  return db.transaction(async (tx) => {
+    await lockKey(tx, `read|${input.leagueId}|${input.kind}|${input.target ?? ""}`);
+    const [open] = await tx
+      .select()
+      .from(readRequests)
+      .where(
+        and(
+          eq(readRequests.leagueId, input.leagueId),
+          eq(readRequests.kind, input.kind),
+          input.target ? eq(readRequests.target, input.target) : sql`${readRequests.target} is null`,
+          inArray(readRequests.status, ["pending", "running"]),
+          gt(readRequests.requestedAt, since),
+        ),
+      )
+      .orderBy(desc(readRequests.requestedAt))
+      .limit(1);
+    if (open) return { request: open, created: false };
+    const [row] = await tx
+      .insert(readRequests)
+      .values({ id: randomUUID(), leagueId: input.leagueId, kind: input.kind, target: input.target ?? null, requestedBy: input.by, requestedAt: now })
+      .returning();
+    return { request: row!, created: true };
+  });
 }
 
 /** pending → running, once: a second claim (the fallback sweep and a site start racing) gets nothing. */

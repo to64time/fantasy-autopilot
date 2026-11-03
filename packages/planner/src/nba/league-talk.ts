@@ -144,6 +144,12 @@ export interface TalkOptions {
   owners?: Record<string, string>;
   /** A nickname or short name → the player's full name as the rosters spell it ("Wemby" → "Victor Wembanyama"). */
   nicknames?: Record<string, string>;
+  /**
+   * NBA players on no roster (Fantrax's free-agent pool), by full name. A post naming one in full is about him, so his
+   * last name never matches a rostered namesake ("Seth Curry" is not Stephen), and his first name tells a first name
+   * before a last name (audit BUG-027). Optional: without it the rosters' own first names and capitals decide.
+   */
+  otherPlayers?: readonly string[];
   now: Date;
   /** The window in days (Kyle: 30). */
   days?: number;
@@ -151,39 +157,85 @@ export interface TalkOptions {
 
 export const TALK_DAYS = 30;
 
-/** Surnames that are everyday words: matched by full name only (a "ball" in a sentence is not Lonzo). */
-export const COMMON_WORD_SURNAMES = new Set(["ball", "young", "green", "white", "brown", "black", "rose", "love", "hill", "grant", "little", "best", "early", "strong", "long", "bell", "fox", "may", "king", "prince", "bishop", "ward", "wood", "wall", "banks", "fields", "rivers", "stone", "house", "price", "day", "west", "east", "north", "south", "bridges", "waters", "church", "hunter", "mason", "parker", "porter", "carter", "cook", "smart", "lively", "noel", "powell", "reed", "reid", "bates", "moody", "christie", "sharpe", "flagg", "castle", "miller", "walker", "baker", "butler", "fisher", "gordon", "hart", "jackson", "johnson", "james", "thomas", "williams", "brooks", "payne", "paul", "george", "martin", "lee", "allen", "hunt", "burns", "ford", "lane", "wells", "beal", "booker", "holiday", "bane", "wiggins", "wagner", "bey", "vassell", "braun"]);
+/**
+ * Surnames that are everyday words: matched by full name only (a "ball" in a sentence is not Lonzo). Extended on the
+ * Nov 2 2026 audit (BUG-027: "looking for a small forward" read as shopping Javon Small) with the current players'
+ * surnames that are everyday words: Small, Queen (Derik, Trevelin), Wade, Coward, Fears, Council, Monk, Towns, Post,
+ * Hardy, Harden, Huff, Wolf, Dick, Gill, Temple, Mills.
+ */
+export const COMMON_WORD_SURNAMES = new Set(["ball", "young", "green", "white", "brown", "black", "rose", "love", "hill", "grant", "little", "best", "early", "strong", "long", "bell", "fox", "may", "king", "prince", "bishop", "ward", "wood", "wall", "banks", "fields", "rivers", "stone", "house", "price", "day", "west", "east", "north", "south", "bridges", "waters", "church", "hunter", "mason", "parker", "porter", "carter", "cook", "smart", "lively", "noel", "powell", "reed", "reid", "bates", "moody", "christie", "sharpe", "flagg", "castle", "miller", "walker", "baker", "butler", "fisher", "gordon", "hart", "jackson", "johnson", "james", "thomas", "williams", "brooks", "payne", "paul", "george", "martin", "lee", "allen", "hunt", "burns", "ford", "lane", "wells", "beal", "booker", "holiday", "bane", "wiggins", "wagner", "bey", "vassell", "braun", "small", "queen", "wade", "coward", "fears", "council", "monk", "towns", "post", "hardy", "harden", "huff", "wolf", "dick", "gill", "temple", "mills"]);
 
-const alnum = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
+/** First names that are everyday words: never read as "a different first name" before a last name ("Will Curry play?"). */
+const COMMON_WORD_FIRST_NAMES = new Set(["will", "max", "mark", "chance", "ace", "bill", "rich", "ray", "art", "june", "sky"]);
+
 /** The text as words: lower case, no diacritics, no punctuation, one space between words, a space at each end. */
 export const wordsOf = (s: string) => ` ${nbaNameKey(s.replace(/[^\p{L}\p{N}\s]/gu, " ")).replace(/\s+/g, " ").trim()} `;
 
-const LA_ALIASES: Record<string, string> = { la: "losangeles" };
+/**
+ * Words for franchise matching: lower case, no diacritics, split at anything not a letter or digit; a standalone "LA"
+ * reads as "Los Angeles". Matching runs on whole words (audit BUG-026: on the space-stripped text "the Atlanta Hawks"
+ * held "heat", "Heather" held "heat" and "Hornets" held "nets").
+ */
+function franchiseWords(s: string): string[] {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .flatMap((w) => (w === "la" ? ["los", "angeles"] : [w]));
+}
 
-/** A franchise's keys: the whole name and its nickname (the last word). */
-function teamKeys(t: TalkTeam): { full: string; nick: string } {
-  const words = t.name.trim().split(/\s+/);
-  const full = alnum(t.name).replace(/^la(?=[a-z])/, (m) => LA_ALIASES[m] ?? m);
-  return { full, nick: alnum(words[words.length - 1] ?? t.name) };
+/**
+ * A franchise's keys, spaces dropped: the whole name, and its nickname: the last word, and for a name of three or more
+ * words also the last two run together ("Portland Trail Blazers" → "blazers", "trailblazers"). Nicknames under four
+ * letters are not used.
+ */
+function teamKeys(t: TalkTeam): { full: string; nicks: string[] } {
+  const w = franchiseWords(t.name);
+  const nicks = [w[w.length - 1] ?? "", ...(w.length >= 3 ? [w.slice(-2).join("")] : [])].filter((n) => n.length >= 4);
+  return { full: w.join(""), nicks };
+}
+
+/** Does a run of whole words, run together, spell `key`? ("Portland Trailblazers" spells "portlandtrailblazers".) */
+function spells(words: readonly string[], key: string): boolean {
+  if (!key) return false;
+  for (let i = 0; i < words.length; i++) {
+    let run = "";
+    for (let j = i; j < words.length && run.length < key.length; j++) {
+      run += words[j];
+      if (run === key) return true;
+      if (!key.startsWith(run)) break;
+    }
+  }
+  return false;
+}
+
+/** The franchises a text names on whole words: the whole name, or (with `nicknames`) a nickname. */
+function teamsNamed(words: readonly string[], teams: readonly TalkTeam[], nicknames: boolean): TalkTeam[] {
+  return teams.filter((t) => {
+    const k = teamKeys(t);
+    return spells(words, k.full) || (nicknames && k.nicks.some((n) => spells(words, n)));
+  });
 }
 
 /**
  * The team an owner's Slack name points to: Kyle's own list first (id, handle or display name), then a unique franchise
- * match: the whole franchise name inside the Slack name (parenthetical dropped), or exactly one franchise's nickname.
+ * match on whole words: the whole franchise name inside the Slack name (parenthetical dropped), or exactly one
+ * franchise's nickname.
  */
 export function matchOwner(candidates: readonly string[], teams: readonly TalkTeam[], owners: Record<string, string> = {}): TalkTeam | undefined {
   for (const c of candidates) {
     const listed = owners[c] ?? owners[c.toLowerCase()];
     if (listed) return teams.find((t) => t.teamId === listed);
   }
-  const keys = teams.map((t) => ({ t, ...teamKeys(t) }));
   for (const raw of candidates) {
-    const c = alnum(raw.replace(/\(.*?\)/g, "")).replace(/^la(?=[a-z])/, (m) => LA_ALIASES[m] ?? m);
-    if (!c) continue;
-    const full = keys.filter((k) => c.includes(k.full));
-    if (full.length === 1) return full[0]!.t;
-    const nick = keys.filter((k) => k.nick.length >= 4 && c.includes(k.nick));
-    if (nick.length === 1) return nick[0]!.t;
+    const w = franchiseWords(raw.replace(/\(.*?\)/g, ""));
+    if (!w.length) continue;
+    const full = teamsNamed(w, teams, false);
+    if (full.length === 1) return full[0]!;
+    const nick = teams.filter((t) => teamKeys(t).nicks.some((n) => spells(w, n)));
+    if (nick.length === 1) return nick[0]!;
   }
   return undefined;
 }
@@ -193,13 +245,24 @@ interface PlayerIndex {
   byLast: Map<string, NamedPlayer[]>;
   nicknames: Map<string, NamedPlayer[]>;
   positions: Map<string, string[]>;
+  /** Each rostered player's first name (his full name's first word). */
+  firstOf: Map<string, string>;
+  /** First names known to be first names: every rostered player's and every `otherPlayers` one's, less everyday words. */
+  firstNames: Set<string>;
+  /** Full names of NBA players on no roster: named in full, they are about him, not a rostered namesake. */
+  others: Set<string>;
 }
 
-function indexPlayers(teams: readonly TalkTeam[], nicknames: Record<string, string> = {}): PlayerIndex {
+function indexPlayers(teams: readonly TalkTeam[], nicknames: Record<string, string> = {}, otherPlayers: readonly string[] = []): PlayerIndex {
   const byFull = new Map<string, NamedPlayer[]>();
   const byLast = new Map<string, NamedPlayer[]>();
   const positions = new Map<string, string[]>();
+  const firstOf = new Map<string, string>();
+  const firstNames = new Set<string>();
   const push = (m: Map<string, NamedPlayer[]>, k: string, p: NamedPlayer) => m.set(k, [...(m.get(k) ?? []), p]);
+  const addFirst = (first: string) => {
+    if (first.length >= 3 && !COMMON_WORD_FIRST_NAMES.has(first) && !COMMON_WORD_SURNAMES.has(first)) firstNames.add(first);
+  };
   for (const t of teams) {
     for (const p of t.players) {
       const np: NamedPlayer = { id: p.id, name: p.name, teamId: t.teamId, teamName: t.name };
@@ -208,18 +271,83 @@ function indexPlayers(teams: readonly TalkTeam[], nicknames: Record<string, stri
       push(byFull, full, np);
       positions.set(p.id, [...p.positions]);
       const parts = full.split(" ");
-      if (parts.length >= 2) push(byLast, parts.slice(1).join(" "), np);
+      firstOf.set(p.id, parts[0]!);
+      if (parts.length >= 2) {
+        push(byLast, parts.slice(1).join(" "), np);
+        addFirst(parts[0]!);
+      }
     }
+  }
+  const others = new Set<string>();
+  for (const name of otherPlayers) {
+    const full = nbaNameKey(name);
+    const parts = full.split(" ");
+    if (parts.length < 2 || byFull.has(full)) continue;
+    others.add(full);
+    addFirst(parts[0]!);
   }
   const nicks = new Map<string, NamedPlayer[]>();
   for (const [nick, fullName] of Object.entries(nicknames)) {
     const hits = byFull.get(nbaNameKey(fullName));
     if (hits && nbaNameKey(nick)) nicks.set(nbaNameKey(nick), hits);
   }
-  return { byFull, byLast, nicknames: nicks, positions };
+  return { byFull, byLast, nicknames: nicks, positions, firstOf, firstNames, others };
 }
 
 const has = (words: string, key: string) => key.length > 0 && words.includes(` ${key} `);
+
+interface Token {
+  key: string;
+  /** Written with a capital and then lower case ("Seth", not "seth" or "OTB"). */
+  capital: boolean;
+  /** The sentence's first word (a capital there says nothing). */
+  initial: boolean;
+}
+
+/** The text's phrases: split at sentence ends and list punctuation, each a list of words keyed as `nbaNameKey` keys them. */
+function phrasesOf(text: string): Token[][] {
+  const out: Token[][] = [];
+  for (const sentence of text.split(/[.!?\n]+/)) {
+    let initial = true;
+    for (const phrase of sentence.split(/[,;:()[\]{}/|&+"“”]+|\s[-–—]+\s/)) {
+      const tokens: Token[] = [];
+      for (const raw of phrase.split(/[^\p{L}\p{N}]+/u)) {
+        const key = raw ? nbaNameKey(raw) : "";
+        if (!key) continue;
+        tokens.push({ key, capital: /^\p{Lu}\p{Ll}/u.test(raw), initial });
+        initial = false;
+      }
+      if (tokens.length) out.push(tokens);
+    }
+  }
+  return out;
+}
+
+/** "Steph" and "Stephen", "Cam" and "Cameron": the same first name written short. */
+const sameFirstName = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a)));
+
+/**
+ * When a bare last name names someone else: every place the text writes it, the word before it (in the same phrase) is a
+ * first name other than this player's ("Seth Curry" is not Stephen Curry; "Thanasis Antetokounmpo" is not Giannis).
+ * A word before it is read as a first name when it is a known first name (`firstNames`) or, past a sentence's first
+ * word, written with a capital; it is not when it is his own first name written short, another rostered player's last
+ * name or a nickname (a list: "Kuzma Poole"). Returns the words as written ("seth curry"), or undefined when at least
+ * one place names him (audit BUG-027).
+ */
+function otherFirstName(phrases: readonly Token[][], key: string, first: string | undefined, idx: PlayerIndex): string | undefined {
+  const n = key.split(" ").length;
+  let named: string | undefined;
+  for (const tokens of phrases) {
+    for (let i = 0; i + n <= tokens.length; i++) {
+      if (tokens.slice(i, i + n).map((t) => t.key).join(" ") !== key) continue;
+      const prev = tokens[i - 1];
+      const firstName = !!prev && !(first && sameFirstName(prev.key, first)) && !idx.byLast.has(prev.key) && !idx.nicknames.has(prev.key) && (idx.firstNames.has(prev.key) || (prev.capital && !prev.initial));
+      if (!firstName) return undefined;
+      named ??= `${prev!.key} ${key}`;
+    }
+  }
+  return named;
+}
 
 /** The players a text names: full names, Kyle's nicknames, then unique last names that are not everyday words. */
 export function matchPlayers(text: string, idx: PlayerIndex): { players: NamedPlayer[]; unmatched: string[] } {
@@ -235,10 +363,19 @@ export function matchPlayers(text: string, idx: PlayerIndex): { players: NamedPl
   };
   for (const [key, hits] of idx.byFull) if (has(rest, key)) take(key, hits);
   for (const [key, hits] of idx.nicknames) if (has(rest, key)) take(key, hits);
+  // A player on no roster named in full is about him: his last name is not left for a rostered namesake.
+  for (const key of idx.others) if (has(rest, key)) rest = rest.split(` ${key} `).join(" ");
+  let phrases: Token[][] | undefined;
   for (const [key, hits] of idx.byLast) {
     if (key.length < 4 || COMMON_WORD_SURNAMES.has(key) || !has(rest, key)) continue;
-    if (hits.length === 1 && !found.has(hits[0]!.id)) take(key, hits);
-    else if (hits.length > 1 && !hits.some((h) => found.has(h.id)) && !unmatched.includes(key)) unmatched.push(key);
+    if (hits.length === 1 && !found.has(hits[0]!.id)) {
+      const other = otherFirstName((phrases ??= phrasesOf(text)), key, idx.firstOf.get(hits[0]!.id), idx);
+      if (other) {
+        if (!unmatched.includes(other)) unmatched.push(other);
+        continue;
+      }
+      take(key, hits);
+    } else if (hits.length > 1 && !hits.some((h) => found.has(h.id)) && !unmatched.includes(key)) unmatched.push(key);
   }
   return { players: [...found.values()], unmatched };
 }
@@ -278,7 +415,7 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
   const since = new Date(sinceMs).toISOString().slice(0, 10);
   const convs = new Map((o.conversations ?? []).map((c) => [c.id, c]));
   const users = new Map((o.users ?? []).map((u) => [u.id, u]));
-  const idx = indexPlayers(o.teams, o.nicknames);
+  const idx = indexPlayers(o.teams, o.nicknames, o.otherPlayers);
   const teamOf = new Map<string, TalkTeam | undefined>();
   const ownerTeam = (userId: string | undefined, userName: string | undefined): { author: string; team?: TalkTeam } => {
     const u = userId ? users.get(userId) : undefined;
@@ -346,13 +483,8 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
   const channels = new Map<string, LeagueTalk["channels"][number]>();
   const agentPosts: LeagueTalk["agentPosts"] = [];
   const notes: string[] = [];
-  const teamNamesIn = (text: string): TalkTeam[] => {
-    const w = alnum(text);
-    return o.teams.filter((t) => {
-      const k = teamKeys(t);
-      return w.includes(k.full) || (k.nick.length >= 4 && w.includes(k.nick));
-    });
-  };
+  // A deal post's teams: franchise names and nicknames on whole words (audit BUG-026).
+  const teamNamesIn = (text: string): TalkTeam[] => teamsNamed(franchiseWords(text), o.teams, true);
   for (const p of posts) {
     const ch = channels.get(p.channel.id) ?? { id: p.channel.id, ...(p.channel.name ? { name: p.channel.name } : {}), kind: p.channel.kind, posts: 0 };
     ch.posts++;

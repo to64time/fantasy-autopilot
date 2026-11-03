@@ -12,6 +12,7 @@ import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type Brainstorm
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import type { HawksTeamValues } from "./hawks";
+import { frontOfficeConfig } from "./hawks-contracts";
 
 export const HAWKS = "hawks";
 export const BRAINSTORM_KIND = "hawks-brainstorm";
@@ -131,6 +132,9 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
     salary: (teamId, give, get, withheld) => brainstormSalaryCheck(ctx.ruleset, ctx.date, ctx.myBook && { ...ctx.myBook, ownedPicks: myOwned }, ctx.bookFor(teamId) && { ...ctx.bookFor(teamId)!, ownedPicks: ownedOf.get(teamId) ?? [] }, give, get, withheld),
     reactions: ctx.reactions,
     date: ctx.date,
+    // Kyle's compete season from front-office.json, so the "young player" filter and the Red Team / GM text follow it
+    // (audit BUG-061) instead of the planner's default.
+    competeSeason: frontOfficeConfig().competeSeason,
   });
   return {
     ...brainstorm,

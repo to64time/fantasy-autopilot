@@ -8,7 +8,7 @@ import { logger, schedules } from "@trigger.dev/sdk";
 import { SlackUserClient } from "@fa/connector-slack";
 import { openPostgres } from "@fa/db";
 import { env } from "../lib/env";
-import { MissingSlackTokenError, readSlack, slackReadFailed } from "../lib/hawks-slack";
+import { MissingSlackTokenError, readSlack, slackReadFailed, slackSettings } from "../lib/hawks-slack";
 import { notifyHawks } from "./hawks-daily";
 
 export const HAWKS_SLACK_TASK = "hawks-slack";
@@ -22,10 +22,14 @@ export const hawksSlack = schedules.task({
     try {
       const token = env.slackUserToken();
       if (!token) throw new MissingSlackTokenError();
+      // Kyle's Slack choices (front-office.json slack: the talk window in days, pushes on or off); the defaults (30 days,
+      // pushes on) when the block is missing or the file cannot be read (audit BUG-021: both were ignored).
+      const slack = slackSettings((m, d) => logger.warn(m, d));
       const r = await readSlack(db, {
         now: new Date(),
         client: new SlackUserClient(token),
         notify: (p) => notifyHawks({ title: p.title, body: p.body, mode: "info", url: `${env.approvalBaseUrl()}${p.path}`, expiresAt: new Date(Date.now() + 86_400_000) }),
+        ...slack,
       });
       logger.info("hawks slack", { note: r.note, fresh: r.fresh, pushed: r.pushed, backfill: r.backfill });
       return { note: r.note };

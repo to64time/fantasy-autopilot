@@ -4,16 +4,19 @@
  * reported_done, approve -> submitted, reject -> cancelled. A token is single use because the
  * ledger refuses a second transition from a status the action has already left. An approved move's executor starts
  * at once when its alert stored a wake token (lib/wake.ts); otherwise it runs at the next scheduled pass.
+ * Without a usable APPROVAL_SECRET both answer 500 before a token is read: a link signed with an empty key would
+ * otherwise verify (audit BUG-040).
  */
 import { NextResponse } from "next/server";
 import { applyDecision } from "@fa/db";
-import { tokenActionIds, verifyApproval } from "@fa/notify";
+import { approvalSecretProblem, tokenActionIds, verifyApproval } from "@fa/notify";
 import { db } from "@/lib/db";
 import { wakeExecutors, wakeLine } from "@/lib/wake";
 
 async function apply(token: string) {
   const secret = process.env.APPROVAL_SECRET;
-  if (!secret) return { status: 500, text: "APPROVAL_SECRET is not set" };
+  const problem = approvalSecretProblem(secret);
+  if (problem || !secret) return { status: 500, text: problem ?? "APPROVAL_SECRET is not set" };
   const v = verifyApproval(secret, token);
   if (!v.ok) return { status: 400, text: v.reason === "expired" ? "This link is expired: approve on the site's to-do instead." : "This link is not valid." };
   const r = await applyDecision(db(), { actionIds: tokenActionIds(v.token), decision: v.token.decision, actor: "kyle:link" });
@@ -26,21 +29,34 @@ async function apply(token: string) {
   return { status: 200, text: `Recorded: ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""} (${done})${skipped ? `; ${skipped} already handled` : ""}.${wakeLine(approved.length, wake.woken.length)}` };
 }
 
+/** Text for an HTML page: every character that could open markup or end an attribute is escaped (audit BUG-040). */
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
 export async function POST(_req: Request, ctx: { params: Promise<{ token: string }> }) {
   const { token } = await ctx.params;
   const r = await apply(token);
   return new NextResponse(r.text, { status: r.status });
 }
 
+const page = (body: string, status = 200) =>
+  new NextResponse(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:system-ui;padding:24px">${body}</body>`, {
+    status,
+    headers: { "content-type": "text/html; charset=utf-8", "x-content-type-options": "nosniff" },
+  });
+
 export async function GET(_req: Request, ctx: { params: Promise<{ token: string }> }) {
   const { token } = await ctx.params;
-  const secret = process.env.APPROVAL_SECRET ?? "";
+  const secret = process.env.APPROVAL_SECRET;
+  // Like POST: no usable key, no page (audit BUG-040). The page used to verify against "" and show what it found.
+  const problem = approvalSecretProblem(secret);
+  if (problem || !secret) return page(`<p>${escapeHtml(problem ?? "APPROVAL_SECRET is not set")}: approve on the <a href="/">site's to-do</a> instead.</p>`, 500);
   const v = verifyApproval(secret, token);
   const n = v.ok ? tokenActionIds(v.token).length : 0;
+  // Everything taken from the token is escaped: a signed token is trusted to name a move, never to carry markup.
   const body = v.ok
-    ? `<form method="post"><p>Record <b>${v.token.decision}</b> for ${n > 1 ? `${n} moves` : `move ${v.token.actionId}`}?</p><button style="font-size:18px;padding:12px 24px">Yes</button></form>`
-    : v.ok === false && v.reason === "expired"
+    ? `<form method="post"><p>Record <b>${escapeHtml(v.token.decision)}</b> for ${n > 1 ? `${n} moves` : `move ${escapeHtml(v.token.actionId)}`}?</p><button style="font-size:18px;padding:12px 24px">Yes</button></form>`
+    : v.reason === "expired"
       ? `<p>This link is expired: approve on the <a href="/">site's to-do</a> instead.</p>`
       : `<p>This link is not valid.</p>`;
-  return new NextResponse(`<!doctype html><meta name="viewport" content="width=device-width"><body style="font-family:system-ui;padding:24px">${body}</body>`, { headers: { "content-type": "text/html" } });
+  return page(body);
 }

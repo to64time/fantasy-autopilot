@@ -1,22 +1,26 @@
-import { ACTION_STATUSES, ACTION_TRANSITIONS, type ActionStatus } from "@fa/core";
+import { ACTION_STATUSES, ACTION_TRANSITIONS, type ActionStatus, idempotencyKey } from "@fa/core";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type Db,
+  actionByKey,
   actionEvents,
   actions,
   applyDecision,
   expireOpen,
   clearPause,
   history,
+  isLeaguePaused,
   isPaused,
   leagues,
   manualOverrides,
+  mayHaveReachedPlatform,
   openActions,
   pause,
   pauses,
   recordIntent,
   recordNote,
+  rejectedByKyle,
   transition,
 } from "../src/index";
 import { openMemoryDb } from "../src/testing";
@@ -88,6 +92,62 @@ describe("recordIntent", () => {
     );
     expect(results.filter((r) => r.created)).toHaveLength(1);
     expect(new Set(results.map((r) => r.action.id)).size).toBe(1);
+  });
+});
+
+describe("recordIntent revisions (audit BUG-004)", () => {
+  const period = { season: 2026, week: 12 };
+  const record = (payload: unknown, reopenTerminal?: Parameters<typeof recordIntent>[1]["reopenTerminal"]) =>
+    recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload, actor: "planner", reopenTerminal });
+
+  it("without the opt-in an ended row comes back unchanged; with it the move is recorded again under <key>:r2, r3...", async () => {
+    const payload = { lineup: [{ slot: "QB", playerId: "rev1" }] };
+    const first = await record(payload);
+    const base = idempotencyKey({ leagueId: "hypeseason", period, type: "set_lineup", payload });
+    expect(first).toMatchObject({ created: true, revision: 1, action: { idempotencyKey: base } });
+    await transition(db, { actionId: first.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+    await transition(db, { actionId: first.action.id, from: "submitted", to: "failed", actor: "executor:yahoo", note: "locked row" });
+    expect(await record(payload)).toMatchObject({ created: false, revision: 1, action: { id: first.action.id, status: "failed" } });
+    const seen: Array<{ status: string; actor?: string; note?: string | null }> = [];
+    const second = await record(payload, (existing, ending) => (seen.push({ status: existing.status, actor: ending?.actor, note: ending?.note }), true));
+    expect(seen).toEqual([{ status: "failed", actor: "executor:yahoo", note: "locked row" }]);
+    expect(second).toMatchObject({ created: true, revision: 2, reopenedFrom: first.action.id, action: { idempotencyKey: `${base}:r2`, status: "proposed" } });
+    // An open revision is returned as it is, whatever the rule says.
+    expect(await record(payload, () => true)).toMatchObject({ created: false, revision: 2, action: { id: second.action.id } });
+    expect((await actionByKey(db, base))?.id).toBe(second.action.id);
+    await transition(db, { actionId: second.action.id, from: "proposed", to: "expired", actor: "policy" });
+    const third = await record(payload, () => true);
+    expect(third).toMatchObject({ created: true, revision: 3, reopenedFrom: second.action.id, action: { idempotencyKey: `${base}:r3` } });
+    // Without the opt-in a duplicate returns the latest revision, not the first row.
+    expect((await record(payload)).action.id).toBe(third.action.id);
+    expect((await actionByKey(db, base))?.id).toBe(third.action.id);
+  });
+
+  it("never reopens what the rule declines (a move Kyle rejected), and racing reopeners make one revision", async () => {
+    const payload = { lineup: [{ slot: "QB", playerId: "rev2" }] };
+    const first = await record(payload);
+    await transition(db, { actionId: first.action.id, from: "proposed", to: "cancelled", actor: "kyle:slack" });
+    const rule = (existing: Parameters<typeof rejectedByKyle>[0], ending: Parameters<typeof rejectedByKyle>[1]) => !rejectedByKyle(existing, ending);
+    expect(await record(payload, rule)).toMatchObject({ created: false, action: { id: first.action.id, status: "cancelled" } });
+    const other = { lineup: [{ slot: "QB", playerId: "rev3" }] };
+    const o = await record(other);
+    await transition(db, { actionId: o.action.id, from: "proposed", to: "cancelled", actor: "planner", note: "superseded" });
+    const results = await Promise.all(Array.from({ length: 6 }, () => record(other, rule)));
+    expect(results.filter((r) => r.created)).toHaveLength(1);
+    expect(new Set(results.map((r) => r.action.id)).size).toBe(1);
+    expect(results.every((r) => r.revision === 2)).toBe(true);
+  });
+
+  it("tells a move that may have reached the platform from one that never did", async () => {
+    const at = new Date();
+    const ending = (note: string | null) => ({ fromStatus: "submitted" as const, toStatus: "failed" as const, actor: "executor:yahoo", note, at });
+    expect(mayHaveReachedPlatform({ status: "confirmed" }, undefined)).toBe(true);
+    expect(mayHaveReachedPlatform({ status: "reported_done" }, undefined)).toBe(true);
+    expect(mayHaveReachedPlatform({ status: "failed" }, ending("posted, the re-read did not show it"))).toBe(true);
+    expect(mayHaveReachedPlatform({ status: "failed" }, ending("approval expired before execution"))).toBe(false);
+    expect(mayHaveReachedPlatform({ status: "expired" }, undefined)).toBe(false);
+    expect(rejectedByKyle({ status: "cancelled" }, { ...ending(null), toStatus: "cancelled", actor: "kyle:site" })).toBe(true);
+    expect(rejectedByKyle({ status: "cancelled" }, { ...ending(null), toStatus: "cancelled", actor: "planner" })).toBe(false);
   });
 });
 
@@ -217,6 +277,19 @@ describe("pauses", () => {
     expect(await isPaused(db, "hypeseason", "set_lineup")).toBe(true);
     await clearPause(db, l);
   });
+
+  it("isLeaguePaused is a global or whole-league pause only, never one action type (audit BUG-055)", async () => {
+    expect(await isLeaguePaused(db, "hypeseason")).toBe(false);
+    const t = await pause(db, { leagueId: "hypeseason", actionType: "set_lineup", reason: "lineups by hand", createdBy: "kyle:site" });
+    expect(await isLeaguePaused(db, "hypeseason")).toBe(false);
+    await clearPause(db, t);
+    const l = await pause(db, { leagueId: "hypeseason", reason: "bye week", createdBy: "kyle:site" });
+    expect(await isLeaguePaused(db, "hypeseason")).toBe(true);
+    await clearPause(db, l);
+    const g = await pause(db, { reason: "maintenance", createdBy: "kyle" });
+    expect(await isLeaguePaused(db, "hypeseason")).toBe(true);
+    await clearPause(db, g);
+  });
 });
 
 describe("openActions", () => {
@@ -250,9 +323,12 @@ describe("applyDecision and expireOpen", () => {
   it("is single use and tells a handled move from a missing one; a repeated id counts once", async () => {
     const a = await fresh("d3", "awaiting_approval");
     expect((await applyDecision(db, { actionIds: [a, a], decision: "approve", actor: "kyle:slack" })).outcomes).toEqual([{ actionId: a, ok: true, type: "add", status: "submitted" }]);
-    const again = await applyDecision(db, { actionIds: [a, "nope"], decision: "reject", actor: "kyle:slack" });
+    const again = await applyDecision(db, { actionIds: [a, "nope"], decision: "approve", actor: "kyle:slack" });
     expect(again.applied).toBe(0);
     expect(again.outcomes).toEqual([{ actionId: a, ok: false, reason: "already-handled", type: "add", status: "submitted" }, { actionId: "nope", ok: false, reason: "not-found" }]);
+    // Reject after Approve withdraws the approved move while no executor has run it (audit BUG-014); once only.
+    expect((await applyDecision(db, { actionIds: [a], decision: "reject", actor: "kyle:slack" })).outcomes).toEqual([{ actionId: a, ok: true, type: "add", status: "cancelled" }]);
+    expect((await applyDecision(db, { actionIds: [a], decision: "reject", actor: "kyle:slack" })).outcomes).toEqual([{ actionId: a, ok: false, reason: "already-handled", type: "add", status: "cancelled" }]);
   });
   it("approve never takes an alerted move: it is skipped as already handled, so a manual-mode alert cannot submit", async () => {
     const a = await fresh("d4", "alerted");

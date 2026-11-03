@@ -6,11 +6,11 @@
  * grades identically here, in the Tuesday snapshot and on the site; `valuation: "expected"` is the
  * v1.2 sum of expectations, kept for comparisons.
  */
-import { gradeTrade, proposeTrades, rosterValue, uniformCache, type MarketPlayerView, type MarketView, type RosterSimPlayer, type TradeGrade, type TradeIdea, type TradeOffer, type TradePlayer, type Valuation, type ValuationOptions } from "@fa/decisions";
+import { gradeTrade, proposeTrades, rosterValue, uniformCache, type MarketPlayerView, type MarketView, type RosterSimPlayer, type SideWeights, type TradeGrade, type TradeIdea, type TradeOffer, type TradePlayer, type Valuation, type ValuationOptions } from "@fa/decisions";
 import type { Ruleset } from "@fa/rules";
 import { type PlanInput, type PlanIntent, type RestOfSeasonPlayer, restOfSeason } from "./index";
 import { type MarketViewResult, freeAgentCandidates, marketView } from "./market";
-import type { PlayoffOdds } from "./playoffs";
+import { type PlayoffOdds, teamPlayoffWeights } from "./playoffs";
 
 export { type TradeNote, matchesNote } from "./trade-notes";
 import { type TradeNote, matchesNote } from "./trade-notes";
@@ -50,6 +50,11 @@ export interface TradeContext {
   weights: number[];
   /** Sum of the weights: the divisor behind every per-week number. */
   weeksEquivalent: number;
+  /**
+   * Each team's own week weights from its playoff odds (audit BUG-032: the other side of a trade is valued in the weeks
+   * it will play, not mine); present only with playoff odds, and then every player carries `base`.
+   */
+  teamWeights?: Map<number, SideWeights>;
   players: Map<number, TradePlayer[]>;
   /** Yahoo's ranks on our value curve, when the input carries a market snapshot. */
   market?: MarketViewResult;
@@ -85,26 +90,48 @@ export function valuationOptions(v: TradeValuation | undefined, weights: readonl
 export function tradeContext(input: PlanInput, opts: TradeValueOptions = {}): TradeContext {
   const freeAgents = input.market ? freeAgentCandidates(input) : [];
   const ros = restOfSeason(input, { throughWeek: opts.throughWeek, playoffs: opts.playoffs, ...(input.market ? { extra: freeAgents } : {}) });
+  const teamWeights = opts.playoffs ? weightsByTeam(opts.playoffs, ros.weeks, input.rosters.keys()) : undefined;
   const players = new Map<number, TradePlayer[]>();
   for (const [team, roster] of input.rosters) {
     players.set(team, roster.map((p) => {
       const v = ros.players.get(p.id);
       const zero = ros.weeks.map(() => 0);
-      return { id: p.id, name: p.name, positions: p.positions, status: p.status, weekly: v?.weekly ?? zero, sim: v ? simInputs(v) : { meanIfPlays: zero, pPlay: zero } };
+      // With team weights, the unweighted expectation rides along (meanIfPlays × P(play) is the forecast's `expected`
+      // exactly), so the other side's grade re-weights it with its own odds (audit BUG-032).
+      const base = teamWeights ? { base: v ? v.meanIfPlays.map((m, i) => m * v.pPlay[i]!) : zero } : {};
+      return { id: p.id, name: p.name, positions: p.positions, status: p.status, weekly: v?.weekly ?? zero, ...base, sim: v ? simInputs(v) : { meanIfPlays: zero, pPlay: zero } };
     }));
   }
   const valuation = tradeValuation(input, ros.weeks[0] ?? input.period.week ?? 0, opts);
   const cache = uniformCache();
   const notes = [...ros.notes];
   if (valuation.kind === "simulated") notes.push(`Trade values: the best lineup over ${valuation.draws} availability draws per week (common random numbers, seed ${valuation.seedKey}); the per-week numbers divide by ${ros.weeksEquivalent.toFixed(1)} week-equivalents.`);
-  if (!input.market) return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, players, valuation, cache, notes };
+  if (teamWeights) notes.push("Trade values: the other side of every trade is weighted by its own chance of playing each playoff week and divided by its own week-equivalents.");
+  const tw = teamWeights ? { teamWeights } : {};
+  if (!input.market) return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, ...tw, players, valuation, cache, notes };
   const market = marketView(input, input.market, ros, freeAgents);
-  return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, players, market, valuation, cache, notes: [...notes, ...market.notes] };
+  return { weeks: ros.weeks, weights: ros.weights, weeksEquivalent: ros.weeksEquivalent, ...tw, players, market, valuation, cache, notes: [...notes, ...market.notes] };
 }
 
-/** `proposeTrades` options from the context: the market only when there is one (without it the output is byte-identical to before). */
-function marketOpts(ctx: TradeContext): { market?: MarketView } {
-  return ctx.market ? { market: { params: ctx.market.params, players: ctx.market.players } } : {};
+/**
+ * Every team's week weights over `weeks` from its own playoff odds, as `restOfSeason` weights mine (`playoffWeights`):
+ * 1 in each regular-season week, its chance of a game in each playoff week. A team the odds do not cover is left out
+ * (its side is then valued on my weights, as before).
+ */
+export function weightsByTeam(odds: PlayoffOdds, weeks: readonly number[], teams: Iterable<number>): Map<number, SideWeights> {
+  const out = new Map<number, SideWeights>();
+  for (const team of teams) {
+    const byWeek = teamPlayoffWeights(odds, team);
+    if (!byWeek) continue;
+    const weights = weeks.map((w) => byWeek[w] ?? 1);
+    out.set(team, { weights, weeksEquivalent: weights.reduce((a, b) => a + b, 0) });
+  }
+  return out;
+}
+
+/** `proposeTrades` options from the context: the market only when there is one (without it the output is byte-identical to before), and each team's own weights when there are playoff odds. */
+function marketOpts(ctx: TradeContext): { market?: MarketView; teamWeights?: ReadonlyMap<number, SideWeights> } {
+  return { ...(ctx.market ? { market: { params: ctx.market.params, players: ctx.market.players } } : {}), ...(ctx.teamWeights ? { teamWeights: ctx.teamWeights } : {}) };
 }
 
 /** The grading options every call in a context shares: the protected ids, the divisor and the valuation. */
@@ -164,7 +191,8 @@ function names(ids: readonly string[], roster: readonly TradePlayer[] | undefine
 export function gradeOffer(input: PlanInput, offer: OfferInput, opts: TradeValueOptions = {}, ctx: TradeContext = tradeContext(input, opts)): GradedOffer {
   const mine = ctx.players.get(input.myTeam) ?? [];
   const theirs = ctx.players.get(offer.team) ?? [];
-  const grade = gradeTrade(input.ruleset, mine, theirs, { give: offer.give, get: offer.get } satisfies TradeOffer, gradeOpts(input, ctx));
+  const theirWeights = ctx.teamWeights?.get(offer.team);
+  const grade = gradeTrade(input.ruleset, mine, theirs, { give: offer.give, get: offer.get } satisfies TradeOffer, { ...gradeOpts(input, ctx), ...(theirWeights ? { theirs: theirWeights } : {}) });
   if (!theirs.length) grade.issues.push(`team ${offer.team} has no imported roster`);
   return { offer, giveNames: names(offer.give, mine), getNames: names(offer.get, theirs), grade, weeks: ctx.weeks, notes: ctx.notes };
 }
@@ -218,6 +246,11 @@ export interface TradeIdeasSnapshot {
   /** Weight on each week; playoff weeks carry my chance of playing them. */
   weights?: number[];
   weeksEquivalent?: number;
+  /**
+   * Each team's own weights and week-equivalents (with playoff odds; audit BUG-032): the site grades the other side of an
+   * offer with `theirs: teamWeights[team]` to match the ideas. Absent without playoff odds.
+   */
+  teamWeights?: Record<string, SideWeights>;
   ideas: TradeIdea[];
   /** Every team's players with their rest-of-season weekly values (weighted). */
   teams: Record<string, TradePlayer[]>;
@@ -245,7 +278,8 @@ export function tradeIdeasSnapshot(input: PlanInput, opts: TradeValueOptions & {
   const ideas = opts.limit === undefined ? filtered.ideas : filtered.ideas.slice(0, opts.limit);
   const snapshot: TradeIdeasSnapshot = {
     leagueId: input.leagueId, periodKey: `${input.period.season}-w${String(input.period.week).padStart(2, "0")}`,
-    generatedAt: (opts.now ?? new Date()).toISOString(), myTeam: input.myTeam, weeks: ctx.weeks, weights: ctx.weights, weeksEquivalent: ctx.weeksEquivalent, ideas,
+    generatedAt: (opts.now ?? new Date()).toISOString(), myTeam: input.myTeam, weeks: ctx.weeks, weights: ctx.weights, weeksEquivalent: ctx.weeksEquivalent,
+    ...(ctx.teamWeights ? { teamWeights: Object.fromEntries([...ctx.teamWeights].map(([t, w]) => [String(t), w])) } : {}), ideas,
     teams: Object.fromEntries([...ctx.players].map(([t, ps]) => [String(t), ps])), protectedPlayerIds, ruleset: input.ruleset, valuation: ctx.valuation, notes: [...ctx.notes, ...filtered.notes],
   };
   if (ctx.market) snapshot.market = marketBlock(ctx.market);
@@ -287,7 +321,8 @@ export interface GradedIncomingOffer {
  * Grade the offers pending on Yahoo and turn the clear ones into `trade_respond` intents: a clearly
  * losing offer is answered "reject" (Kyle's rule: auto-reject those), a clearly winning one "accept"
  * (always behind his approval), the rest are listed for him to decide. Offers that did not resolve,
- * name no team, or match a note in the league settings are held with the reason.
+ * name no team, or match a note in the league settings are held with the reason; one naming a player the import does
+ * not carry or asking for a protected player is listed as his call with the reason (audit BUG-070).
  */
 export function gradeIncomingOffers(input: PlanInput, opts: TradeValueOptions = {}): { offers: GradedIncomingOffer[]; intents: PlanIntent[]; notes: string[] } {
   const offers: GradedIncomingOffer[] = [];
@@ -326,6 +361,16 @@ export function gradeIncomingOffers(input: PlanInput, opts: TradeValueOptions = 
     const matched = pendingNote ? { kind: pendingNote.kind, note: pendingNote.note } : undefined;
     const g = graded.grade;
     const who = `give ${graded.giveNames.join(", ") || "nobody"}; get ${graded.getNames.join(", ") || "nobody"}`;
+    // An offer the data cannot grade (a player missing from the import, a protected one asked for, no roster for the
+    // team) is Kyle's call, never a reject with a made-up gain (audit BUG-070): `gradeTrade` turns any issue into "reject".
+    const issues = dataIssues(input, ctx, offer.otherTeam, offer, (id) => nameIn(offer, id));
+    if (issues.length) {
+      // A player the import does not carry is named as the offer page named him, not by his id.
+      graded.giveNames = offer.give.map((id, i) => (graded.giveNames[i] === id ? nameIn(offer, id) ?? id : graded.giveNames[i]!));
+      graded.getNames = offer.get.map((id, i) => (graded.getNames[i] === id ? nameIn(offer, id) ?? id : graded.getNames[i]!));
+      offers.push({ offer, graded, hold: `${label}: ${issues.join("; ")}; your call (the grade cannot settle it on this data)`, matched });
+      continue;
+    }
     // What the planner expects the answer to be worth: accepting gains my side's delta; rejecting avoids losing it.
     const expected = { gainRos: g.verdict === "reject" ? -g.mine.delta : g.mine.delta, perWeek: g.verdict === "reject" ? -g.mine.perWeek : g.mine.perWeek };
     if (g.verdict === "reject") {
@@ -338,6 +383,22 @@ export function gradeIncomingOffers(input: PlanInput, opts: TradeValueOptions = 
   }
   if (offers.length) notes.push(`${offers.length} trade offer(s) pending on Yahoo were graded on the rest-of-season values; accepting one always needs your approval.`);
   return { offers, intents, notes };
+}
+
+/** What keeps an offer from being graded on the data: players missing from the import, a protected player, no roster for the team. */
+function dataIssues(input: PlanInput, ctx: TradeContext, team: number, offer: { give: readonly string[]; get: readonly string[] }, nameOf: (id: string) => string | undefined): string[] {
+  const mine = ctx.players.get(input.myTeam) ?? [];
+  const theirs = ctx.players.get(team) ?? [];
+  const label = (id: string, roster: readonly TradePlayer[]) => roster.find((p) => p.id === id)?.name ?? nameOf(id) ?? id;
+  const protectedIds = input.preferences?.protectedPlayerIds ?? [];
+  const out: string[] = [];
+  if (!theirs.length) out.push(`team ${team} has no imported roster`);
+  for (const id of offer.give) {
+    if (!mine.some((p) => p.id === id)) out.push(`${label(id, mine)} is not on my roster at the last import`);
+    if (protectedIds.includes(id)) out.push(`it asks for ${label(id, mine)}, who is protected`);
+  }
+  if (theirs.length) for (const id of offer.get) if (!theirs.some((p) => p.id === id)) out.push(`${label(id, theirs)} is not on their roster at the last import`);
+  return out;
 }
 
 export function describeIncoming(offers: readonly GradedIncomingOffer[]): string {

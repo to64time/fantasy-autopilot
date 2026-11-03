@@ -8,12 +8,13 @@
  * Output defaults: team-6-wNN.html, players-wNN.html, add-wNN.html, drop-wNN.html, trades-wNN.html,
  * review-wNN.html, propose-wNN.html.
  * Blanks the crumb and other token-like values (see packages/connectors/yahoo/src/sanitize.ts), writes
- * the result, then runs parseTeamPage / parseRosterForm / rosterFromTeamPage on it and prints the rows,
- * the form's field and control names, and anything the parsers could not read. Exits 1 if a token-like
- * value survived or the parsers found no roster. Review the output file before committing it: it
- * still shows the team and owner names.
+ * the result only when no token-like value survived (else nothing is written and it exits 1), then runs
+ * parseTeamPage / parseRosterForm / rosterFromTeamPage on it and prints the rows, the form's field and
+ * control names, and anything the parsers could not read. Exits 1 if a token-like value survived or the
+ * parsers found no roster. Review the output file before committing it: it still shows the team and
+ * owner names.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { buildLineupBody, buildProposeBody, buildTransactionBody, decisionControl, parsePendingClaims, parsePlayersPage, parseProposeForm, parseRosterForm, parseTeamPage, parseTradeOffers, parseTradeReviewPage, parseTransactionForm, residualTokens, rosterFromTeamPage, sanitizeYahooPage, signedInIdentity } from "@fa/connector-yahoo";
@@ -55,12 +56,25 @@ function guessKind(html: string): string {
 const identity = [...signedInIdentity(raw), ...(values.blank ?? [])];
 console.log(`blanking the signed-in identity: ${identity.map((s) => `${s.length} chars`).join(", ") || "none found"} (add --blank "<text>" for more)`);
 const { html, removed } = sanitizeYahooPage(raw, { keepScripts: values["keep-scripts"], blankEmails: true, blankStrings: identity });
-mkdirSync(dirname(values.out!), { recursive: true });
-writeFileSync(values.out!, html);
-console.log(`wrote ${values.out} (${html.length} bytes, from ${raw.length})`);
 for (const r of removed) console.log(`  blanked ${r.kind}: ${r.count}`);
+// The token check comes before the fixture exists (audit BUG-076): the page goes to a temporary file next to --out and
+// is moved into place only when no token-like value survived; otherwise nothing is written (the report below still runs
+// on the page in memory).
 const residual = residualTokens(html);
-if (residual.length) console.error(`token-like values still present: ${residual.join(", ")}`);
+if (residual.length) {
+  console.error(`token-like values still present: ${residual.join(", ")}`);
+  console.error(`NOT written: ${values.out} would carry them (blank them with --blank "<text>" or extend sanitize.ts)`);
+} else {
+  mkdirSync(dirname(values.out!), { recursive: true });
+  const partial = `${values.out}.partial-${process.pid}`;
+  try {
+    writeFileSync(partial, html);
+    renameSync(partial, values.out!);
+  } finally {
+    rmSync(partial, { force: true });
+  }
+  console.log(`wrote ${values.out} (${html.length} bytes, from ${raw.length})`);
+}
 
 if (kind === "players") {
   const list = parsePlayersPage(html);

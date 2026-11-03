@@ -1,0 +1,175 @@
+/**
+ * The approval links and Slack's buttons without a usable APPROVAL_SECRET (audit BUG-040), the GET page's escaping, and
+ * Slack's ack-then-reply on `response_url` (audit BUG-038).
+ */
+import { createHmac } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { actions, history, leagues, recordIntent, transition } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { signApproval } from "@fa/notify";
+import { slackInteract, slackResponseUrl } from "../lib/slack-interact";
+
+const holder = vi.hoisted(() => ({ db: undefined as unknown }));
+vi.mock("@/lib/db", () => ({ db: () => holder.db }));
+const { GET, POST } = await import("../app/a/[token]/route");
+
+const SECRET = "test-approval-secret";
+const SIGNING = "slack-signing-secret";
+const RESPONSE_URL = "https://hooks.slack.com/actions/T1/123/abc";
+const inHour = () => Date.now() + 3_600_000;
+/** A token minted with an empty key, as anyone could while the site had no APPROVAL_SECRET. */
+function emptyKeyToken(actionId: string, decision = "approve") {
+  const body = Buffer.from(JSON.stringify({ a: actionId, d: decision, e: inHour() })).toString("base64url");
+  return `${body}.${createHmac("sha256", "").update(body).digest("base64url")}`;
+}
+
+async function waiting() {
+  const h = await openMemoryDb();
+  holder.db = h.db;
+  await h.db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", platformLeagueId: "751011", platformTeamId: "6", settings: { automation: { set_lineup: "recommend" } } });
+  const r = await recordIntent(h.db, { leagueId: "hypeseason", period: { season: 2026, week: 9 }, type: "set_lineup", payload: { lineup: [] }, actor: "planner", explanation: { summary: "Set lineup" } });
+  await transition(h.db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+  const status = async () => (await h.db.select().from(actions))[0]!.status;
+  return { ...h, id: r.action.id, status };
+}
+const ctx = (token: string) => ({ params: Promise.resolve({ token }) });
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("approval links without a usable APPROVAL_SECRET (audit BUG-040)", () => {
+  for (const missing of ["", "   "]) {
+    it(`GET and POST answer 500 and change nothing (${missing ? "blank" : "unset"} key)`, async () => {
+      const { close, id, status } = await waiting();
+      vi.stubEnv("APPROVAL_SECRET", missing);
+      const forged = emptyKeyToken(id);
+      const page = await GET(new Request("https://site.test/a/x"), ctx(forged));
+      expect(page.status).toBe(500);
+      const html = await page.text();
+      expect(html).toMatch(/APPROVAL_SECRET is not set/);
+      expect(html).not.toContain("<form");
+      expect((await POST(new Request("https://site.test/a/x", { method: "POST" }), ctx(forged))).status).toBe(500);
+      expect(await status()).toBe("awaiting_approval");
+      await close();
+    });
+  }
+
+  it("a real key refuses the empty-key forgery, and the page escapes what the token carries", async () => {
+    const { close, id, status } = await waiting();
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    expect(await (await GET(new Request("https://site.test/a/x"), ctx(emptyKeyToken(id)))).text()).toContain("This link is not valid.");
+    expect((await POST(new Request("https://site.test/a/x", { method: "POST" }), ctx(emptyKeyToken(id)))).status).toBe(400);
+    expect(await status()).toBe("awaiting_approval");
+    // Even a correctly signed token is never trusted to carry markup into the page.
+    const evil = signApproval(SECRET, { actionId: `<img src=x onerror="alert(1)">'&`, decision: "approve", expiresAt: inHour() });
+    const html = await (await GET(new Request("https://site.test/a/x"), ctx(evil))).text();
+    expect(html).not.toContain("<img");
+    expect(html).toContain("move &lt;img src=x onerror=&quot;alert(1)&quot;&gt;&#39;&amp;?");
+    const ok = await GET(new Request("https://site.test/a/x"), ctx(signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: inHour() })));
+    expect(ok.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(await ok.text()).toContain(`Record <b>approve</b> for move ${id}?`);
+    await close();
+  });
+});
+
+function slackRequest(token: string, opts: { responseUrl?: string | null; signing?: string; ts?: number } = {}) {
+  const payload = { type: "block_actions", actions: [{ value: `https://site.test/a/${token}` }], ...(opts.responseUrl === null ? {} : { response_url: opts.responseUrl ?? RESPONSE_URL }) };
+  const raw = `payload=${encodeURIComponent(JSON.stringify(payload))}`;
+  const ts = String(opts.ts ?? Math.floor(Date.now() / 1000));
+  const sig = `v0=${createHmac("sha256", opts.signing ?? SIGNING).update(`v0:${ts}:${raw}`).digest("hex")}`;
+  return new Request("https://site.test/api/slack/interact", { method: "POST", body: raw, headers: { "x-slack-request-timestamp": ts, "x-slack-signature": sig, "content-type": "application/x-www-form-urlencoded" } });
+}
+
+function slackDeps(db: unknown) {
+  const deferred: Array<() => Promise<void>> = [];
+  const posts: Array<{ url: string; body: { replace_original: boolean; text: string } }> = [];
+  const logs: string[] = [];
+  const fetchFn = (async (url: string, init?: RequestInit) => {
+    posts.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+    return new Response("ok");
+  }) as unknown as typeof fetch;
+  const wakes: string[][] = [];
+  return {
+    deferred,
+    posts,
+    logs,
+    wakes,
+    runDeferred: async () => {
+      while (deferred.length) await deferred.shift()!();
+    },
+    deps: { db: () => db as never, defer: (t: () => Promise<void>) => void deferred.push(t), fetch: fetchFn, wake: async (_d: unknown, ids: readonly string[]) => (wakes.push([...ids]), { woken: [...ids] }), log: (m: string) => void logs.push(m) },
+  };
+}
+
+describe("Slack's buttons (audit BUG-038, BUG-040)", () => {
+  it("acks at once with an empty 200, then records the decision and replies on response_url", async () => {
+    const { db, close, id, status } = await waiting();
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    vi.stubEnv("SLACK_SIGNING_SECRET", SIGNING);
+    const s = slackDeps(db);
+    const res = await slackInteract(slackRequest(signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: inHour() })), s.deps);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("");
+    // The ack goes out before any of the work: nothing recorded yet.
+    expect(await status()).toBe("awaiting_approval");
+    expect(s.deferred).toHaveLength(1);
+    await s.runDeferred();
+    expect(await status()).toBe("submitted");
+    expect((await history(db, id)).at(-1)).toMatchObject({ toStatus: "submitted", actor: "kyle:slack" });
+    expect(s.wakes).toEqual([[id]]);
+    expect(s.posts).toEqual([{ url: RESPONSE_URL, body: { replace_original: false, text: expect.stringMatching(/^Recorded approve for 1 move\. Saving it now/) } }]);
+    // A second tap: acked, nothing changes, and Slack says so.
+    const again = slackDeps(db);
+    expect((await slackInteract(slackRequest(signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: inHour() })), again.deps)).status).toBe(200);
+    await again.runDeferred();
+    expect(again.posts[0]!.body.text).toMatch(/^Already handled/);
+    await close();
+  });
+
+  it("checks Slack's signature first, and refuses without a usable APPROVAL_SECRET", async () => {
+    const { db, close, id, status } = await waiting();
+    const token = signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: inHour() });
+    vi.stubEnv("SLACK_SIGNING_SECRET", SIGNING);
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    const bad = slackDeps(db);
+    expect((await slackInteract(slackRequest(token, { signing: "not-slack" }), bad.deps)).status).toBe(401);
+    expect((await slackInteract(slackRequest(token, { ts: Math.floor(Date.now() / 1000) - 600 }), bad.deps)).status).toBe(401);
+    expect(bad.deferred).toHaveLength(0);
+    for (const missing of ["", "   "]) {
+      vi.stubEnv("APPROVAL_SECRET", missing);
+      const s = slackDeps(db);
+      const res = await slackInteract(slackRequest(emptyKeyToken(id)), s.deps);
+      expect(res.status).toBe(500);
+      expect(s.deferred).toHaveLength(0);
+    }
+    expect(await status()).toBe("awaiting_approval");
+    await close();
+  });
+
+  it("answers a forged or expired link on response_url and records nothing", async () => {
+    const { db, close, id, status } = await waiting();
+    vi.stubEnv("SLACK_SIGNING_SECRET", SIGNING);
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    const s = slackDeps(db);
+    expect((await slackInteract(slackRequest(emptyKeyToken(id)), s.deps)).status).toBe(200);
+    expect((await slackInteract(slackRequest(signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: Date.now() - 1000 })), s.deps)).status).toBe(200);
+    await s.runDeferred();
+    expect(s.posts.map((p) => p.body.text)).toEqual(["Link bad-signature.", "Link expired: approve on the site's to-do instead."]);
+    expect(await status()).toBe("awaiting_approval");
+    await close();
+  });
+
+  it("replies only on Slack's own webhook host; without one the decision is still recorded and logged", async () => {
+    expect(slackResponseUrl(RESPONSE_URL)).toBe(RESPONSE_URL);
+    for (const x of ["http://hooks.slack.com/actions/x", "https://evil.example/actions", "https://hooks.slack.com.evil.example/x", "not a url", undefined]) expect(slackResponseUrl(x)).toBeUndefined();
+    const { db, close, id, status } = await waiting();
+    vi.stubEnv("SLACK_SIGNING_SECRET", SIGNING);
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    const s = slackDeps(db);
+    await slackInteract(slackRequest(signApproval(SECRET, { actionId: id, decision: "reject", expiresAt: inHour() }), { responseUrl: "https://evil.example/hook" }), s.deps);
+    await s.runDeferred();
+    expect(await status()).toBe("cancelled");
+    expect(s.posts).toEqual([]);
+    expect(s.logs[0]).toMatch(/not Slack's host.*Recorded reject/);
+    await close();
+  });
+});

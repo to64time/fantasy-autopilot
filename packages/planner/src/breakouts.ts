@@ -283,7 +283,8 @@ export function describeBreakouts(alerts: readonly BreakoutAlert[], opts: { week
 }
 
 /** Yahoo roster statuses that mean injured reserve. */
-const IR_STATUS = /^(IR|IR-R|PUP|PUP-R|NFI|NFI-R)$/i;
+// The same reserve tags as the plan's (index.ts), PUP-P and NFI-A included (audit BUG-064).
+const IR_STATUS = /^(IR|IR-R|PUP|PUP-R|PUP-P|NFI|NFI-R|NFI-A)$/i;
 
 /**
  * The alerts for a plan: this season's facts with snap counts attached, the expected facts, the

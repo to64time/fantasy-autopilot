@@ -5,6 +5,7 @@
  * Needs you: an open exception (it blocks moves), a move waiting for Approve, a move to make by hand, what a scan found.
  * For your information: an approved move still waiting for an executor, a move that failed in the last two days.
  */
+import { NEVER_BLOCKS } from "@fa/db";
 import { actionLabel, periodLabel, signed } from "./format";
 
 export type TodoKind = "exception" | "approve" | "by-hand" | "scan" | "waiting" | "failed";
@@ -19,9 +20,13 @@ export interface TodoItem {
   detail?: string;
   href: string;
   at: Date;
-  /** A move's ledger id and status: the site shows its Approve / Reject or Done / Skip buttons. */
+  /** A move's ledger id and status: the site shows its Approve / Reject, Done / Skip or Cancel buttons. */
   actionId?: string;
   status?: string;
+  /** Whether the ladder in force lets an executor run the move's type: Approve only then, else Done / Skip (audit BUG-012). */
+  executable?: boolean;
+  /** For an exception: whether it holds moves (false for an informational one, `blocks: false` or never-blocking kinds). */
+  blocking?: boolean;
   /** A scan's finding: the site shows its Clear button. */
   scanHitId?: string;
 }
@@ -31,9 +36,11 @@ export interface TodoInput {
   actions: ReadonlyArray<{ id: string; leagueId: string; type: string; status: string; periodKey: string; explanation: unknown; createdAt: Date; updatedAt: Date; approvalExpiresAt: Date | null }>;
   /** Each move's newest ledger note (a hold, a failure's reason). */
   notes: ReadonlyMap<string, { note: string; at: Date }>;
-  exceptions: ReadonlyArray<{ id: string; leagueId: string | null; kind: string; message: string; createdAt: Date }>;
+  exceptions: ReadonlyArray<{ id: string; leagueId: string | null; kind: string; message: string; createdAt: Date; blocks?: unknown }>;
   /** What the custom scans found and Kyle has not cleared (Oct 29 2026). */
   scanHits?: ReadonlyArray<{ id: string; leagueId: string; title: string; body: string; path: string; foundAt: Date }>;
+  /** The ladder in force: may an executor run this league's moves of this type (`lib/decide.ts` ladderCheck)? Unknown = yes. */
+  canRun?: (leagueId: string, type: string) => boolean;
   now: Date;
 }
 
@@ -99,32 +106,42 @@ export function movePath(a: { id: string; leagueId: string }): string {
 export function buildTodo(input: TodoInput): { needsYou: TodoItem[]; fyi: TodoItem[] } {
   const name = new Map(input.leagues.map((l) => [l.id, l.name]));
   const ctx = (leagueId: string | null, ...parts: string[]) => [leagueId ? (name.get(leagueId) ?? leagueId) : "All leagues", ...parts.filter(Boolean)].join(" · ");
-  const exceptions: TodoItem[] = input.exceptions.map((e) => ({
+  const exceptions: TodoItem[] = input.exceptions.map((e) => {
+    // Many exceptions are informational now (a guardrail stop, a stale source, a sign-in notice): only one that holds
+    // moves says "blocked" (the same rule as @fa/db openExceptions).
+    const blocking = e.blocks !== false && !NEVER_BLOCKS.has(e.kind);
+    return {
     key: `x:${e.id}`,
-    kind: "exception",
+    kind: "exception" as const,
     leagueId: e.leagueId,
-    context: ctx(e.leagueId, "blocked"),
+    blocking,
+    context: ctx(e.leagueId, blocking ? "blocked" : "notice"),
     title: exceptionTitle(e.kind),
     detail: e.message,
     href: "/exceptions",
     at: e.createdAt,
-  }));
+    };
+  });
   const moves: TodoItem[] = [];
   const fyi: TodoItem[] = [];
   for (const a of input.actions) {
-    const base = { leagueId: a.leagueId, context: ctx(a.leagueId, periodLabel(a.periodKey), actionLabel(a.type)), title: moveTitle(a), href: movePath(a), actionId: a.id, status: a.status };
+    const executable = input.canRun ? input.canRun(a.leagueId, a.type) : true;
+    const base = { leagueId: a.leagueId, context: ctx(a.leagueId, periodLabel(a.periodKey), actionLabel(a.type)), title: moveTitle(a), href: movePath(a), actionId: a.id, status: a.status, executable };
     const gain = moveGain(a);
     const raw = input.notes.get(a.id)?.note;
     const note = raw ? readableNote(raw) : undefined;
     if (a.status === "awaiting_approval") {
       if (a.approvalExpiresAt && a.approvalExpiresAt.getTime() <= input.now.getTime()) continue;
-      moves.push({ ...base, key: `a:${a.id}`, kind: "approve", detail: [gain, "Approve or reject here or from the alert on your phone."].filter(Boolean).join(" · "), at: a.createdAt });
+      // Its type left the ladder after the alert: no executor would make it, so it is a by-hand move (audit BUG-012).
+      if (!executable) moves.push({ ...base, key: `a:${a.id}`, kind: "by-hand", detail: [gain, "This kind of move is off the ladder now: make it on the platform yourself, then tap Done (or Skip)."].filter(Boolean).join(" · "), at: a.createdAt });
+      else moves.push({ ...base, key: `a:${a.id}`, kind: "approve", detail: [gain, "Approve or reject here or from the alert on your phone."].filter(Boolean).join(" · "), at: a.createdAt });
     } else if (a.status === "alerted") {
       // A row may say what "by hand" means for it (a contract decision: decide, post on WordPress, then Done or Skip).
       const todo = (a.explanation as Explanation)?.todo;
       moves.push({ ...base, key: `a:${a.id}`, kind: "by-hand", detail: [gain, todo ?? "Make it on the platform yourself, then tap Done here or on the alert."].filter(Boolean).join(" · "), at: a.createdAt });
     } else if (a.status === "submitted") {
-      fyi.push({ ...base, key: `a:${a.id}`, kind: "waiting", detail: note ?? "Approved. The next executor pass makes it and checks it on the site.", at: a.updatedAt });
+      // Cancel withdraws it while no executor has run it (audit BUG-014).
+      fyi.push({ ...base, key: `a:${a.id}`, kind: "waiting", detail: note ?? "Approved. The next executor pass makes it and checks it on the site; Cancel withdraws it until then.", at: a.updatedAt });
     } else if (a.status === "failed" && input.now.getTime() - a.updatedAt.getTime() <= FAILED_WINDOW_MS) {
       fyi.push({ ...base, key: `a:${a.id}`, kind: "failed", detail: note ?? "Failed; nothing was saved.", at: a.updatedAt });
     }

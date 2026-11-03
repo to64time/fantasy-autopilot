@@ -22,6 +22,8 @@ export interface RenderOptions {
   pendingClaims?: readonly string[];
   /** Trade offers shown in a "Pending Trades" block, each with a review link unless `noLink`. */
   tradeOffers?: readonly SyntheticOffer[];
+  /** Yahoo's numeric id per defense key ("DEF:Bengals" -> "100004"), on the name link's data-ys-playerid as on the real page. */
+  defenseIds?: Readonly<Record<string, string>>;
 }
 
 export interface SyntheticOffer {
@@ -133,8 +135,8 @@ export interface ConfirmOptions {
   crumb?: string;
   /** The player being added (apid hidden field). */
   apid?: string;
-  /** Players the page offers to drop, as radios; `preselected` marks one checked. */
-  dropChoices?: Array<{ yahooId: string; name: string }>;
+  /** Players the page offers to drop, as radios; `preselected` marks one checked. `team`: a defense, linked to its team page. */
+  dropChoices?: Array<{ yahooId: string; name: string; team?: boolean }>;
   preselected?: string;
   /** Carry the drop as a hidden dpid field instead of radios (the add?apid=&dpid= shape). */
   dpid?: string;
@@ -147,7 +149,7 @@ export function renderConfirmPage(opts: ConfirmOptions = {}): string {
   const league = opts.league ?? "751011", team = opts.team ?? 6;
   if (opts.noForm) return `<!doctype html><html><body><div class="Alert">This player cannot be added right now.</div></body></html>`;
   const radios = (opts.dropChoices ?? [])
-    .map((d) => `<tr><td><input type="radio" name="dpid" value="${d.yahooId}"${opts.preselected === d.yahooId ? " checked" : ""}></td><td><a href="https://sports.yahoo.com/nfl/players/${d.yahooId}">${esc(d.name)}</a></td></tr>`)
+    .map((d) => `<tr><td><input type="radio" name="dpid" value="${d.yahooId}"${opts.preselected === d.yahooId ? " checked" : ""}></td><td><a href="https://sports.yahoo.com/nfl/${d.team ? `teams/${esc(d.name.toLowerCase())}/` : `players/${d.yahooId}`}">${esc(d.name)}</a></td></tr>`)
     .join("\n");
   return `<!doctype html><html><head><title>Add Player - Yahoo Fantasy Football</title></head><body>
 <form action="/f1/${league}/${team}/addplayer" method="post" id="addplayer-form">
@@ -168,8 +170,9 @@ function renderRow(r: ScrapeRow, index: PlayerIndex, opts: RenderOptions): strin
   const isDef = r.yahooId.startsWith("DEF:");
   const rec = isDef ? undefined : index.byId("yahoo", r.yahooId);
   const teamPos = rec?.team && rec.position ? `<span class="Fz-xxs">${LABEL[rec.team] ?? rec.team} - ${rec.position}</span>` : "";
+  const defId = isDef ? opts.defenseIds?.[r.yahooId] : undefined;
   const link = isDef
-    ? `<a class="Nowrap name F-link" href="https://sports.yahoo.com/nfl/teams/${r.name.toLowerCase()}/">${esc(r.name)}</a><span class="Fz-xxs">${isDef ? "DEF" : ""}</span>`
+    ? `<a class="Nowrap name F-link" href="https://sports.yahoo.com/nfl/teams/${r.name.toLowerCase()}/"${defId ? ` data-ys-playerid="${defId}"` : ""}>${esc(r.name)}</a><span class="Fz-xxs">${isDef ? "DEF" : ""}</span>`
     : `<a class="Nowrap name F-link" href="https://sports.yahoo.com/nfl/players/${r.yahooId}">${esc(r.name)}</a>${teamPos}`;
   const status = r.status ? `<span class="ysf-player-status F-injury Fz-xxs">${r.status}</span>` : "";
   const locked = opts.locked?.has(r.yahooId) ?? false;

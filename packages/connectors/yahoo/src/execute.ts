@@ -12,10 +12,12 @@ import type { Ruleset, SlotAssignment } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { LoginRequiredError, NotPostedError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser } from "./browser";
 import { setLineup } from "./lineup";
+import { fetchTeamPage, rosterFromTeamPage } from "./roster";
+import { parseTeamPage } from "./team-page";
 import { describeOwnEdits } from "./lineup-merge";
 import { proposeTrade, respondTrade } from "./trades";
 import { addDrop, type TransactionKind } from "./transactions";
-import type { YahooLeagueRef } from "./urls";
+import { teamPageUrl, type YahooLeagueRef } from "./urls";
 
 export const EXECUTABLE_TYPES: ReadonlySet<ActionType> = new Set(["set_lineup", "add", "drop", "add_drop", "waiver_claim", "trade_propose", "trade_respond"]);
 
@@ -164,9 +166,18 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       skip("paused");
       continue;
     }
-    if (executionPolicy(settings.automation?.[a.type]) === "never") {
-      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "ladder", message: `${a.type} is approved in the ledger but the league's automation level for it is ${settings.automation?.[a.type] ?? "unset"}; raise the level or cancel the move.` })).id);
-      skip("ladder forbids execution at this automation level");
+    // A guardrail stop (audit BUG-014): the move is not made, so its row ends `failed` with the reason (nothing posted;
+    // the outcome push says "an approved move was not made") and the exception only informs (`blocks: false`). It used to
+    // leave the row `submitted` behind a blocking exception, so every later pass raised it again and held the league.
+    const stop = async (kind: string, message: string, reason: string) => {
+      await input.beforeWrite?.();
+      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind, message, blocks: false })).id);
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: `not run: ${reason}; nothing was posted` });
+      report.results.push({ actionId: a.id, type: a.type, outcome: r.ok ? "failed" : "skipped", note: r.ok ? reason : `${reason} (the row could not be closed: ${r.reason})` });
+    };
+    const level = settings.automation?.[a.type];
+    if (executionPolicy(level) === "never") {
+      await stop("ladder", `${a.type} was approved in the ledger but the league's automation level for it is ${level ?? "unset"}, so it was not made (marked failed). Raise the level and approve it again, or make it on Yahoo by hand.`, "ladder forbids execution at this automation level");
       continue;
     }
     const rowWeek = weekOf(a.periodKey);
@@ -195,30 +206,31 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
     }
     const drop = (a.payload as { drop?: unknown }).drop;
     if (typeof drop === "string" && settings.protectedPlayerIds?.includes(drop)) {
-      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "protected-player", message: `${a.type} would drop protected player ${drop}; the system never drops a protected player. Cancel the move or remove the protection.` })).id);
-      skip("would drop a protected player");
+      await stop("protected-player", `${a.type} would drop protected player ${drop}; the system never drops a protected player, so it was not made (marked failed).`, "would drop a protected player");
       continue;
     }
     if (typeof drop === "string" && valuable.has(drop) && !(await approvedByKyle(db, a.id))) {
-      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "approval-required", message: `${a.type} would drop a valuable player (${valuable.get(drop)}) without Kyle's own approval; dropping a valuable player always needs it. Approve it from the alert or cancel it.` })).id);
-      skip("dropping a valuable player needs Kyle's own approval");
+      await stop("approval-required", `${a.type} would drop a valuable player (${valuable.get(drop)}) without Kyle's own approval; dropping a valuable player always needs it, so it was not made (marked failed). Approve the next alert of it, or make it on Yahoo by hand.`, "dropping a valuable player needs Kyle's own approval");
       continue;
     }
     const give = (a.payload as { give?: unknown }).give;
     const protectedGive = Array.isArray(give) ? give.filter((id): id is string => typeof id === "string" && !!settings.protectedPlayerIds?.includes(id)) : [];
     if (protectedGive.length && sendsATrade(a)) {
-      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "protected-player", message: `${a.type} would trade away protected player ${protectedGive.join(", ")}; the system never offers a protected player. Cancel the move or remove the protection.` })).id);
-      skip("would trade away a protected player");
+      await stop("protected-player", `${a.type} would trade away protected player ${protectedGive.join(", ")}; the system never offers a protected player, so it was not made (marked failed).`, "would trade away a protected player");
       continue;
     }
     if (sendsATrade(a) && !(await approvedByKyle(db, a.id))) {
-      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "approval-required", message: `${a.type} reached the queue without Kyle's own approval; sending a trade always needs it. Approve it from the alert or cancel it.` })).id);
-      skip("a trade is only sent after Kyle's own approval");
+      await stop("approval-required", `${a.type} reached the queue without Kyle's own approval; sending a trade always needs it, so it was not made (marked failed). Approve the next alert of it, or make it on Yahoo by hand.`, "a trade is only sent after Kyle's own approval");
+      continue;
+    }
+    // A type the ladder puts behind Approve runs only on Kyle's own Approve: a row the planner submitted itself while the
+    // level was `auto` waits for his tap once the level is lowered (audit BUG-044), as a trade always does.
+    if (executionPolicy(level) === "after-approval" && !(await approvedByKyle(db, a.id))) {
+      await stop("approval-required", `${a.type} reached the queue without Kyle's own Approve (submitted automatically while its level was auto); its level is now ${level}, which needs his Approve, so it was not made (marked failed). Approve the next alert of it, or make it on Yahoo by hand.`, `level ${level} needs Kyle's own approval; this move was not approved by him`);
       continue;
     }
     if (!EXECUTABLE_TYPES.has(a.type)) {
-      guardrails.add((await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unsupported-action", message: `The Yahoo executor cannot run ${a.type} yet; do it on Yahoo and mark it done, or cancel it.` })).id);
-      skip(`${a.type} is not executable yet`);
+      await stop("unsupported-action", `The Yahoo executor cannot run ${a.type} yet, so it was not made (marked failed); make it on Yahoo by hand.`, `${a.type} is not executable yet`);
       continue;
     }
     const week = weekOf(a.periodKey);
@@ -365,22 +377,40 @@ export async function planBase(db: Db, a: Pick<Action, "provenance">): Promise<S
 }
 
 async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, settings: LeagueSettings, beforePost: () => Promise<void>): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
-  const payload = a.payload as { add?: string | null; drop?: string | null };
+  const payload = a.payload as { add?: string | null; drop?: string | null; slot?: string };
   const kind = a.type as TransactionKind;
   // The planner's expected gain says what the move is for: a stream (this week only) is never filed as a claim.
   const expected = (a.explanation as { expected?: { gainThisWeek?: number; gainRos?: number } } | null)?.expected;
   const thisWeekOnly = expected?.gainThisWeek !== undefined && expected.gainRos === undefined;
+  // The players our other moves filed claims for within the waiver period (any drop or none): a claim Yahoo shows pending
+  // for one of them is that move's, so it never confirms this row as already placed (audit BUG-043).
+  const claimEvents = await db
+    .select({ id: actions.id, payload: actions.payload, note: actionEvents.note })
+    .from(actionEvents)
+    .innerJoin(actions, eq(actionEvents.actionId, actions.id))
+    .where(and(eq(actions.leagueId, input.leagueId), eq(actionEvents.toStatus, "confirmed"), gte(actionEvents.at, new Date(Date.now() - WAIVER_CLAIM_SETTLE_MS))));
+  const claimedByOtherMoves = claimEvents.filter((r) => r.id !== a.id && isWaiverClaimNote(r.note)).map((r) => (r.payload as { add?: string | null }).add).filter((id): id is string => !!id);
   const result = await addDrop(browser, {
     ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index,
     kind, add: payload.add ?? undefined, drop: payload.drop ?? undefined, protectedPlayerIds: settings.protectedPlayerIds,
-    claimIfOnWaivers: !thisWeekOnly, pendingClaimDrops: await recentClaimDrops(db, input.leagueId, a.id), beforePost,
+    claimIfOnWaivers: !thisWeekOnly, pendingClaimDrops: await recentClaimDrops(db, input.leagueId, a.id), claimedByOtherMoves, beforePost,
   });
   if (result.outcome === "confirmed") {
+    // Not posted: the first read already showed the move (an earlier save of it cut off before its ledger write, or made
+    // by hand). Confirmed from that read; "nothing posted" in the note is what the push reads (audit BUG-043).
+    const already = result.posted ? "" : "; already on Yahoo before any save (an earlier save of this move, or made by hand), nothing posted";
     const note = result.claim
-      ? `${WAIVER_CLAIM_NOTE} for ${result.added}${result.dropped ? ` (dropping ${result.dropped})` : ""}; pending until Yahoo runs waivers`
-      : `${result.added ? `added ${result.added}` : ""}${result.added && result.dropped ? ", " : ""}${result.dropped ? `dropped ${result.dropped}` : ""}; re-read shows it`;
-    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
-    if (r.ok) return { outcome: "confirmed", note };
+      ? `${WAIVER_CLAIM_NOTE} for ${result.added}${result.dropped ? ` (dropping ${result.dropped})` : ""}; pending until Yahoo runs waivers${already}`
+      : `${result.added ? `added ${result.added}` : ""}${result.added && result.dropped ? ", " : ""}${result.dropped ? `dropped ${result.dropped}` : ""}${already || "; re-read shows it"}`;
+    // A stream says where the added player starts (audit BUG-030): Kyle approved "add X, start him at K", and Yahoo puts
+    // an added player on the bench, so the slot would score nothing. Only after an add Yahoo shows (never a claim).
+    const started = !result.claim && payload.add && payload.slot ? await startAdded(browser, input, week, payload.add, payload.slot, beforePost) : undefined;
+    const fullNote = `${note}${started ? `; ${started.note}` : ""}`.slice(0, 2000);
+    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note: fullNote, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
+    if (started?.unverified) {
+      await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unverified-write", message: `After the ${a.type}, starting the added player at ${payload.slot} was posted but the re-read did not confirm it: ${started.note}. Check the team page before anything else runs.`.slice(0, 2000) });
+    }
+    if (r.ok) return { outcome: "confirmed", note: fullNote };
     return { outcome: "skipped", note: `Yahoo shows the transaction, but the ledger row was no longer submitted (${r.reason})` };
   }
   const note = failureNote(result);
@@ -389,6 +419,28 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
     await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unverified-write", message: `A ${a.type} was posted to Yahoo but the re-read did not confirm it: ${result.reason}. Check the team page before anything else runs.` });
   }
   return { outcome: r.ok ? "failed" : "skipped", note };
+}
+
+/**
+ * Move a just-added player from the bench into the slot his stream was for: the page's lineup as it is now with that
+ * one change, saved through `setLineup` with the page as its base (so nothing else moves, and a locked player or a slot
+ * still taken saves nothing). Never throws for a failed start: the add stands either way, and the note says what happened.
+ */
+async function startAdded(browser: YahooBrowser, input: ExecuteInput, week: number, playerId: string, slot: string, beforePost: () => Promise<void>): Promise<{ note: string; unverified?: boolean }> {
+  const period = { season: input.season, week };
+  try {
+    const page = await fetchTeamPage(browser, teamPageUrl(input.ref, input.ref.team, week));
+    const current = rosterFromTeamPage({ leagueId: input.leagueId, period, rows: parseTeamPage(page.html).rows, ruleset: input.ruleset, index: input.index }).lineup;
+    if (!current.some((x) => x.playerId === playerId)) return { note: `not started at ${slot}: the re-read does not list him` };
+    if (current.find((x) => x.playerId === playerId)!.slot === slot) return { note: `already at ${slot}` };
+    const wanted = current.map((x) => (x.playerId === playerId ? { slot, playerId } : x));
+    const r = await setLineup(browser, { ref: input.ref, leagueId: input.leagueId, period, ruleset: input.ruleset, index: input.index, lineup: wanted, base: current, beforePost });
+    if (r.outcome === "confirmed") return { note: `started at ${slot} (saved and re-read)` };
+    return { note: `not started at ${slot}: ${r.reason}`, unverified: r.posted };
+  } catch (e) {
+    if (e instanceof NotPostedError || e instanceof PageUnavailableError) return { note: `not started at ${slot}: ${(e as Error).message}` };
+    throw e;
+  }
 }
 
 /** A failed move's ledger note; it starts with "posted" exactly when something was sent to Yahoo. */

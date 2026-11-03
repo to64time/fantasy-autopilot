@@ -4,6 +4,9 @@
  *   pnpm crosswalk:build --raw ./data/raw --season 2026
  *   pnpm crosswalk:build --from-fixture   (re-apply the overrides to the committed file, no downloads)
  * Inputs (gitignored, downloaded to data/raw): roster_weekly_<season>.csv (nflverse), db_playerids.csv (DynastyProcess).
+ * A source id that two different players carry stops the build before anything is written (audit BUG-054): fix it with
+ * an override row (a player's right id replaces the shared one) or at the source. `--allow-shared-ids` writes anyway,
+ * still listing them; the index never resolves such an id either way.
  */
 import { parse } from "csv-parse/sync";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -15,11 +18,13 @@ import {
   crosswalkCsv,
   crosswalkRelativePath,
   describeOverrideReport,
+  describeSharedIdConflicts,
   mergeRecords,
   overridesFromFile,
   recordsFromCrosswalkCsv,
   recordsFromDynastyProcess,
   recordsFromNflverseRosters,
+  sharedIdConflicts,
 } from "@fa/players";
 
 const { values } = parseArgs({
@@ -29,6 +34,7 @@ const { values } = parseArgs({
     out: { type: "string" },
     overrides: { type: "string", default: CROSSWALK_OVERRIDES_PATH },
     "from-fixture": { type: "boolean", default: false },
+    "allow-shared-ids": { type: "boolean", default: false },
   },
 });
 const season = Number(values.season);
@@ -47,5 +53,11 @@ if (values["from-fixture"]) {
 }
 const report = applyOverrides(merged, overridesFromFile(values.overrides!));
 for (const line of describeOverrideReport(report)) console.log(line);
+const shared = sharedIdConflicts(merged);
+for (const line of describeSharedIdConflicts(shared)) console.log(line);
+if (shared.length && !values["allow-shared-ids"]) {
+  console.error(`not written: ${shared.length} shared id(s) above; add override rows (${values.overrides}) or pass --allow-shared-ids`);
+  process.exit(1);
+}
 writeFileSync(out, crosswalkCsv(merged));
 console.log(`-> ${out}`);

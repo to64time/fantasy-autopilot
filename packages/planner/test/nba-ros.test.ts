@@ -3,7 +3,7 @@ import type { NbaGame, NbaPlayerGame } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { describe, expect, it } from "vitest";
-import { nbaRestOfSeason, remainingGames } from "../src/nba";
+import { availabilityFactor, dailyExpectation, nbaRestOfSeason, remainingGames } from "../src/nba";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
 const fit = JSON.parse(readFileSync(new URL("../../../fixtures/models/nba-v1.json", import.meta.url), "utf8")) as NbaFit;
@@ -46,5 +46,25 @@ describe("NBA rest of season", () => {
     const [noTeam] = nbaRestOfSeason({ ruleset, fit, schedule, date: "2026-11-01", players: [{ id: "n", name: "N", position: "G", history }] });
     expect(noTeam!.ros).toBe(0);
     expect(noTeam!.gamesRemaining).toBe(0);
+  });
+
+  it("reads a tag's next game from the daily table, so today and the rest of season agree (audit BUG-062)", () => {
+    const base = { position: "G", history, team: "ATL" as const };
+    const tag = (fantasyStatus: "GTD" | "unknown", appearances?: boolean[]) => nbaRestOfSeason({ ruleset, fit, schedule, date: "2026-11-01", players: [{ id: "t", name: "T", ...base, ...(appearances ? { appearances } : {}), injury: { asOf: "2026-11-01", athleteId: "x", name: "T", position: "G", status: "Questionable", fantasyStatus } }] })[0]!;
+    const [healthy] = nbaRestOfSeason({ ruleset, fit, schedule, date: "2026-11-01", players: [{ id: "h", name: "H", ...base }] });
+    // An unmapped ESPN status ("Questionable" reads "unknown"): 0.75 next game, as dailyExpectation has it; it was healthy.
+    const unknown = tag("unknown");
+    expect(availabilityFactor("unknown")).toBe(0.75);
+    expect(unknown.ros).toBeCloseTo(Math.round(6.75 * healthy!.perGame * 10) / 10, 6);
+    expect(unknown.note).toMatch(/unknown \(next game 0\.75, assumed\)/);
+    const daily = dailyExpectation({ ruleset, position: "G", history, tipoff: new Date("2026-11-01T23:30:00Z"), fit, injury: { asOf: "2026-11-01", athleteId: "x", name: "T", position: "G", status: "Questionable", fantasyStatus: "unknown" } });
+    expect(daily.availability).toBe(availabilityFactor("unknown"));
+    // GTD: 0.5 next game whatever his untagged rate (it was 0.5 × that rate), the untagged rate after.
+    const bench = [false, false, true];
+    const gtd = tag("GTD", bench);
+    const untagged = nbaRestOfSeason({ ruleset, fit, schedule, date: "2026-11-01", players: [{ id: "b", name: "B", ...base, appearances: bench }] })[0]!;
+    const rate = untagged.pPlay;
+    expect(rate).toBeLessThan(1);
+    expect(gtd.pPlay).toBeCloseTo((0.5 + 6 * rate) / 7, 6);
   });
 });

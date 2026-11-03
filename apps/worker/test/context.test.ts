@@ -72,7 +72,7 @@ afterAll(async () => {
 });
 
 describe("buildPlanInput", () => {
-  it("assembles the week's input from the cache, the latest import and the league row, and the inputs count as fresh", async () => {
+  it("assembles the week's input from the cache, the latest import and the league row, each input aged by its own data", async () => {
     const input = await buildPlanInput(handle.db, cfg, 6, now);
     expect(input.period).toEqual({ season: 2026, week: 6 });
     expect(input.myTeam).toBe(6);
@@ -86,7 +86,14 @@ describe("buildPlanInput", () => {
     expect(input.tradeOffers).toBeUndefined();
     expect(input.schedule).toBe(cfg.schedule);
     expect(input.inputAges.map((a) => a.source).sort()).toEqual(["fantasyprosWeekly", "nflverseInjuries", "nflverseSchedule"]);
-    expect(checkFreshness(input.inputAges, new Date()).ok).toBe(true);
+    // Each input's age is its data's own (audit BUG-023): FantasyPros by the newest scrape date in its rows (Oct 10);
+    // the copied cache files carry no Last-Modified, so the two nflverse files fall back to their download time.
+    const fp = input.inputAges.find((a) => a.source === "fantasyprosWeekly")!;
+    expect(fp).toMatchObject({ basis: "scrape-date", asOf: new Date("2026-10-10T23:59:59.999Z") });
+    expect(input.inputAges.find((a) => a.source === "nflverseInjuries")!.asOf).toBeUndefined();
+    expect(checkFreshness(input.inputAges, new Date("2026-10-12T12:00:00Z")).ok).toBe(true);
+    // By the plan's Thursday the Oct 10 scrape is 4.5 days old (limit 3): the gate holds, though the copy is minutes old.
+    expect(checkFreshness(input.inputAges, now).stale.map((s) => s.source)).toEqual(["fantasyprosWeekly"]);
     expect([...input.teamGames.keys()].filter((k) => k.startsWith("2026|6|"))).toHaveLength(28); // 14 games, 4 teams on bye
     expect(input.ecr.length).toBeGreaterThan(200);
     const allen = input.factsThisSeason.filter((f) => f.id === input.rosters.get(1)!.find((p) => p.name === "Josh Allen")!.id);

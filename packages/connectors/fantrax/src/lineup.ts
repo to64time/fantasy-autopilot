@@ -11,7 +11,7 @@
  * the wanted ones, an error reply, or a re-read that disagrees is `failed`; nothing is retried blindly.
  */
 import { type Ruleset, type SlotAssignment, validateLineup } from "@fa/rules";
-import { FantraxApiError, type FantraxClient, LoginRequiredError } from "./api";
+import { FantraxApiError, type FantraxClient, LoginRequiredError, nothingSent } from "./api";
 import { FantraxBrowserUnavailableError } from "./browser-transport";
 import { type FantraxPlayer, type FantraxRoster, fetchRosterInfo, POSITION_CODES, rulesSlot, STATUS_IDS, toRulesRoster } from "./roster";
 
@@ -104,6 +104,9 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
     if (!p) return { outcome: "failed", posted: false, period: before.period, reason: `player ${a.playerId} is not on the roster Fantrax shows` };
     if (p.status === "minors") return { outcome: "failed", posted: false, period: before.period, reason: `${p.name} is in the G-League unit; a lineup change never moves him (an up/down move needs the commissioner)` };
     if (a.slot === "IR" && p.status !== "ir") return { outcome: "failed", posted: false, period: before.period, reason: `${p.name} to IR is a roster move, not a lineup change` };
+    // The other direction too (audit BUG-016): a player benched when the plan was made and put on IR since would
+    // otherwise go IR -> slot, an IR activation Kyle never approved (and a possible 15-man overflow).
+    if (p.status === "ir" && a.slot !== "IR") return { outcome: "failed", posted: false, period: before.period, reason: `${p.name} is on IR on Fantrax; moving him to ${a.slot} is an IR activation, a roster move, not a lineup change` };
   }
 
   const { players, lineup: current } = toRulesRoster(before);
@@ -158,8 +161,13 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   try {
     exec = await client.call<FantasyResponse>("confirmOrExecuteTeamRosterChanges", body);
   } catch (e) {
-    // The browser transport throws this before the request leaves, so the execute was never sent.
-    if (e instanceof FantraxBrowserUnavailableError) throw e;
+    // Thrown before the request left (audit BUG-017): the execute was never sent. After the 20 s budget the browser
+    // transport reopens its connection right here, and a sign-in page or bot check on that reopen used to come back as
+    // "posted". The two kinds the jobs handle go to them, like the read and the preview above (the move stays
+    // approved; a sign-in stop raises the login exception); any other not-sent error is a failure with posted: false.
+    if (e instanceof FantraxBrowserUnavailableError || (e instanceof LoginRequiredError && e.beforeSend)) throw e;
+    if (nothingSent(e)) return { outcome: "failed", posted: false, period: before.period, reason: `execute not sent: ${(e as Error).message}` };
+    // A sign-in answer to the execute itself still means the request left: reported as posted, never as "not sent".
     const detail = e instanceof FantraxApiError ? { code: e.code } : undefined;
     return { outcome: "failed", posted: true, period: before.period, reason: `execute failed: ${(e as Error).message}`, detail };
   }

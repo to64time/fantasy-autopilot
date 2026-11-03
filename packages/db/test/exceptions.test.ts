@@ -3,6 +3,17 @@ import { leagues, openExceptions, raiseException, resolveException, resolveOpenE
 import { openMemoryDb } from "../src/testing";
 
 describe("exceptions", () => {
+  it("jobs racing to raise the same exception open it once (audit BUG-053)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo" });
+    const results = await Promise.all(Array.from({ length: 6 }, () => raiseException(db, { leagueId: "hypeseason", kind: "login-challenge", message: "Yahoo asked for a sign-in" })));
+    expect(results.filter((r) => r.created)).toHaveLength(1);
+    expect(new Set(results.map((r) => r.id)).size).toBe(1);
+    const global = await Promise.all(Array.from({ length: 3 }, () => raiseException(db, { kind: "free-plan-limit", message: "80%" })));
+    expect(global.filter((r) => r.created)).toHaveLength(1);
+    await close();
+  });
+
   it("raises once per open identical exception, lists league + global ones, resolves", async () => {
     const { db, close } = await openMemoryDb();
     await db.insert(leagues).values({ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo" });

@@ -77,7 +77,7 @@ export interface IrReturn {
   /** Not designated for return: missed bucket -> [P(play 1 ahead), P(play 2 ahead), ...]. */
   byMissed: Record<IrMissedBucket, number[]>;
   counts: Record<IrMissedBucket, number[]>;
-  /** Designated for return (Yahoo IR-R / PUP-R / NFI-R): [P(play 1 ahead), ...], whatever the games missed. */
+  /** Designated for return (Yahoo IR-R only; the curve was fitted on that tag, audit BUG-064): [P(play 1 ahead), ...], whatever the games missed. */
   designated: number[];
   designatedCounts: number[];
   /** Everyone on reserve pooled by weeks ahead (the variant without the two dimensions). */

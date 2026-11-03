@@ -26,7 +26,7 @@ import type { FantasyPosition } from "@fa/players";
 import { type HazardLike, type LaterRankRule, type LiveFit as PlannerFit, type PlanInput, type RestOfSeasonPlayer, makeForecaster, restOfSeason } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { scoreStatLine } from "@fa/scoring";
-import type { Loaded, SeasonData } from "./load";
+import { type Loaded, type SeasonData, targetLastWeek } from "./load";
 import { laterRankAt } from "./ranks";
 import { type LiveFit, fitForLive, spearman } from "./run";
 
@@ -233,7 +233,8 @@ export type ValueTable = Map<string, RestOfSeasonPlayer>;
 export function lastSeasonCurve(s: SeasonData, horizon = LAST_WEEK): HazardLike {
   const n = new Map<string, number>();
   const k = new Map<string, number>();
-  const last = Math.max(...s.weeks);
+  // No target past the fantasy season's last week (audit BUG-036).
+  const last = targetLastWeek(s);
   for (const w of s.weeks) {
     const page = s.ecr.get(w);
     if (!page) continue;
@@ -967,6 +968,17 @@ export interface RosterStudyReport {
   notes: string[];
 }
 
+/**
+ * The consensus pages a block needs and the season lacks: W0−1 and W0 for the pool, and every week W0..LAST_WEEK, whose
+ * forecasts make the realized target (`planInputAt` throws without the week's page). Audit BUG-078: only W0 and W0−1
+ * were checked, so one missed scrape later in the season aborted the whole study instead of skipping the block.
+ */
+export function missingBlockPages(s: Pick<SeasonData, "ecr"> | undefined, W0: number): number[] {
+  const out: number[] = [];
+  for (let w = W0 - 1; w <= Math.max(W0, LAST_WEEK); w++) if (!s?.ecr.has(w)) out.push(w);
+  return out;
+}
+
 export function runRosterStudy(data: Loaded, opts: RosterStudyOptions): RosterStudyReport & { raw: BlockResult[] } {
   const t0 = Date.now();
   const log = opts.log ?? (() => {});
@@ -987,8 +999,9 @@ export function runRosterStudy(data: Loaded, opts: RosterStudyOptions): RosterSt
     if ((fit.persistence as { hazard?: unknown }).hazard) hazardPresent = true;
     log(`season ${S}: fit on ${train.join(",")}${(fit.persistence as { hazard?: unknown }).hazard ? " with hazard" : " (no hazard block)"}`);
     for (const W0 of opts.origins) {
-      if (!data.seasons.get(S)?.ecr.has(W0) || !data.seasons.get(S)?.ecr.has(W0 - 1)) {
-        notes.push(`${S} w${W0} skipped: no consensus page for week ${W0} or ${W0 - 1}.`);
+      const missing = missingBlockPages(data.seasons.get(S), W0);
+      if (missing.length) {
+        notes.push(`${S} w${W0} skipped: no consensus page for week${missing.length > 1 ? "s" : ""} ${missing.join(", ")}.`);
         continue;
       }
       const b = runBlock(data, S, W0, fit, { ...seasonOpts, log });

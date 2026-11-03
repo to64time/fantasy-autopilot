@@ -37,10 +37,11 @@ describe("lateScratchSwaps", () => {
     return positions.some((p) => table[slot]?.includes(p));
   };
   it("replaces each ruled-out starter with the best eligible unlocked bench player, no double use", () => {
+    // A ruled-out starter's `expected` carries his small chance of playing (audit BUG-073: a replacement must beat it).
     const swaps = lateScratchSwaps({
       starters: [
-        { id: "wr1", name: "WR1", expected: 12, slot: "WR", eligible: ["WR"], ruledOut: true },
-        { id: "rb1", name: "RB1", expected: 11, slot: "W/R", eligible: ["WR", "RB"], ruledOut: true },
+        { id: "wr1", name: "WR1", expected: 1.2, slot: "WR", eligible: ["WR"], ruledOut: true },
+        { id: "rb1", name: "RB1", expected: 0, slot: "W/R", eligible: ["WR", "RB"], ruledOut: true },
         { id: "qb", name: "QB", expected: 18, slot: "QB", eligible: ["QB"], ruledOut: false },
       ],
       bench: [
@@ -62,5 +63,28 @@ describe("lateScratchSwaps", () => {
     });
     expect(swaps[0]?.replacement).toBeUndefined();
     expect(swaps[0]?.reason).toContain("no unlocked bench player");
+  });
+  it("never swaps in a bench player who projects less than the starter, and keeps him for the next slot (audit BUG-073)", () => {
+    const swaps = lateScratchSwaps({
+      starters: [
+        { id: "wr1", name: "Doubtful WR", expected: 4.1, status: "D", slot: "WR", eligible: ["WR"], ruledOut: true },
+        { id: "wr2", name: "Out WR", expected: 0, status: "O", slot: "W/T", eligible: ["WR", "TE"], ruledOut: true },
+      ],
+      bench: [{ id: "wr5", name: "WR5", expected: 3.5, positions: ["WR"] }],
+      slotEligibility: elig,
+    });
+    expect(swaps[0]).toMatchObject({ out: { id: "wr1" }, replacement: undefined });
+    expect(swaps[0]!.reason).toBe("Doubtful WR is doubtful (4.1 expected), but no unlocked bench player at WR projects more than his 4.1 (best: WR5, 3.5); keep him");
+    // WR5 was not used up by the refused swap.
+    expect(swaps[1]).toMatchObject({ out: { id: "wr2" }, replacement: { id: "wr5" } });
+    expect(swaps[1]!.reason).toBe("Out WR is out; start WR5 (3.5) at W/T");
+  });
+  it("words a bye, a Doubtful and an Out starter apart; without a status, not expected to play", () => {
+    const one = (s: { status?: string; onBye?: boolean }) =>
+      lateScratchSwaps({ starters: [{ id: "x", name: "X", expected: 0.4, slot: "WR", eligible: ["WR"], ruledOut: true, ...s }], bench: [{ id: "b", name: "B", expected: 6, positions: ["WR"] }], slotEligibility: elig })[0]!.reason;
+    expect(one({ onBye: true })).toBe("X is on a bye; start B (6.0) at WR");
+    expect(one({ status: "D" })).toBe("X is doubtful (0.4 expected); start B (6.0) at WR");
+    expect(one({ status: "O" })).toBe("X is out; start B (6.0) at WR");
+    expect(one({})).toBe("X is not expected to play; start B (6.0) at WR");
   });
 });

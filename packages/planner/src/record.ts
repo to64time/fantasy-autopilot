@@ -3,8 +3,9 @@
  * Week 6 log shows exactly what the system would have done, when, and from which inputs.
  * Recording twice for the same plan contents is a no-op thanks to the idempotency key.
  */
-import type { Db } from "@fa/db";
-import { recordIntent, restampOpenAction, transition } from "@fa/db";
+import type { ActionStatus } from "@fa/core";
+import type { Action, Db, EndingEvent } from "@fa/db";
+import { mayHaveReachedPlatform, recordIntent, rejectedByKyle, restampOpenAction, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import type { Plan } from "./index";
 
@@ -21,10 +22,34 @@ function provenanceOf(plan: Plan, snapshotId: string) {
 
 export interface RecordedPlan {
   snapshotId: string;
-  actions: Array<{ id: string; type: string; created: boolean; summary: string }>;
+  /**
+   * Each intent's ledger row: `created` when this plan recorded it (a new move, or a new revision of one whose earlier
+   * row ended), `status` the row's status after recording, `approval` when the move needs Kyle's own approval whatever
+   * the ladder says (a valuable player's drop).
+   */
+  actions: Array<{ id: string; type: string; created: boolean; summary: string; status: ActionStatus; reopenedFrom?: string; approval?: string }>;
 }
 
-export async function recordPlan(db: Db, plan: Plan, opts: { actor?: string; mode: "observe" | "recommend" } = { mode: "observe" }): Promise<RecordedPlan> {
+/**
+ * When a plan in recommend mode records a move again whose latest row has ended (audit BUG-004): the planner proposes a
+ * move only when the roster read still differs from it, so a move that ended without reaching Yahoo (failed before
+ * anything was posted, expired, closed by the system) is proposed again as a new revision, alerted with live buttons.
+ * Never one Kyle rejected himself. One that may have reached Yahoo (confirmed, reported done, posted and not confirmed)
+ * only when the roster read the plan stands on is newer than the row's end, so a stale read never re-proposes a move
+ * already made; and a confirmed or reported-done move only when it is a lineup (a confirmed waiver claim stays pending
+ * until Yahoo runs waivers, so the player still reads as a free agent).
+ */
+export function planReopenRule(intent: Pick<Intent, "type">, rosterReadAt: Date | undefined) {
+  return (existing: Action, ending: EndingEvent | undefined): boolean => {
+    if (rejectedByKyle(existing, ending)) return false;
+    if (!mayHaveReachedPlatform(existing, ending)) return true;
+    if (intent.type !== "set_lineup" && existing.status !== "failed") return false;
+    const endedAt = ending?.at ?? existing.updatedAt;
+    return !!rosterReadAt && rosterReadAt.getTime() > endedAt.getTime();
+  };
+}
+
+export async function recordPlan(db: Db, plan: Plan, opts: { actor?: string; mode: "observe" | "recommend"; rosterReadAt?: Date } = { mode: "observe" }): Promise<RecordedPlan> {
   const snapshotId = await saveSnapshot(db, {
     leagueId: plan.leagueId,
     source: "planner",
@@ -44,12 +69,16 @@ export async function recordPlan(db: Db, plan: Plan, opts: { actor?: string; mod
       explanation: explanationOf(plan, intent),
       provenance: provenanceOf(plan, snapshotId),
       note: `${opts.mode} mode`,
+      // Observe mode records only (each row is closed at once), so it never reopens: that would add a row per run.
+      ...(opts.mode === "recommend" ? { reopenTerminal: planReopenRule(intent, opts.rosterReadAt) } : {}),
     });
     // In observe mode nothing is sent: the intent is recorded, then closed as cancelled with the reason.
+    let status = r.action.status;
     if (r.created && opts.mode === "observe") {
-      await transition(db, { actionId: r.action.id, from: "proposed", to: "cancelled", actor: "policy", note: "observe mode: recorded only" });
+      const t = await transition(db, { actionId: r.action.id, from: "proposed", to: "cancelled", actor: "policy", note: "observe mode: recorded only" });
+      if (t.ok) status = t.action.status;
     }
-    actions.push({ id: r.action.id, type: intent.type, created: r.created, summary: intent.summary });
+    actions.push({ id: r.action.id, type: intent.type, created: r.created, summary: intent.summary, status, ...(r.reopenedFrom ? { reopenedFrom: r.reopenedFrom } : {}), ...(intent.approval ? { approval: intent.approval } : {}) });
   }
   return { snapshotId, actions };
 }

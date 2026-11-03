@@ -3,14 +3,14 @@
  *   Study A — the matchup band and P(win): synthetic two-day matchups computed as production would on day D, scored on
  *             the realized two-day totals of the same lineups. Spread variants S1-S5.
  *   Study B — P(plays) for the rest of the season: each pool sample's realized played share over the team's next 20
- *             games against five rules.
+ *             scheduled games of the season (a game with no row = not played; `futurePlayedShare`) against five rules.
  */
 import { seededRandom } from "@fa/core";
 import type { NbaTeam } from "@fa/ingest";
 import { type NbaFit, type NbaFitParams, type NbaPlayerState, appearanceRate, emptyState, projectFromState, returnRun, stepState } from "@fa/models";
 import { type MatchupPlayer, matchupOdds } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
-import { type NbaDay, drawRoster, positionTokensOf } from "./nba";
+import { type NbaDay, drawRoster, futureIndex, futurePlayedShare, positionTokensOf } from "./nba";
 
 interface SdState {
   w: number;
@@ -165,18 +165,14 @@ export function playShareStudy(days: readonly NbaDay[], fit: NbaFit, test: reado
     { name: "P4 league rate", f: () => league.playRate },
     { name: "P5 half P1 + half P3", f: (fl) => 0.5 * p1(fl) + 0.5 * p3(fl) },
   ];
-  // Per player and team: the chronological played flags (one per team game while in the pool).
-  const timeline = new Map<string, Array<{ date: string; played: boolean }>>();
-  for (const d of days) for (const s of d.samples) (timeline.get(`${s.athleteId}|${s.team}`) ?? timeline.set(`${s.athleteId}|${s.team}`, []).get(`${s.athleteId}|${s.team}`)!).push({ date: d.gameDate, played: s.played });
+  // The target: the played share over the team's next `horizon` scheduled games of the season (audit BUG-009).
+  const index = futureIndex(days);
   const acc = candidates.map(() => ({ n: 0, se: 0, bias: 0, rn: 0, rse: 0 }));
   for (const d of days) {
     if (!test.includes(d.season)) continue;
     for (const s of d.samples) {
-      const tl = timeline.get(`${s.athleteId}|${s.team}`)!;
-      const idx = tl.findIndex((x) => x.date === d.gameDate);
-      const future = tl.slice(idx, idx + horizon); // includes tonight
-      if (future.length < 10) continue;
-      const target = future.filter((x) => x.played).length / future.length;
+      const target = futurePlayedShare(index, s.athleteId, s.team, d.season, d.gameDate, horizon); // includes tonight
+      if (target === undefined) continue;
       const reliable = p1(s.appearances) > 0.8;
       candidates.forEach((c, i) => {
         const pred = c.f(s.appearances);

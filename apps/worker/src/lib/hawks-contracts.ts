@@ -44,6 +44,21 @@ export function frontOfficeConfig(): FrontOffice {
   return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}), ...(raw.slack ? { slack: raw.slack } : {}), ...(trades ? { trades } : {}) };
 }
 
+/**
+ * A season number when it names a real NBA season (2027 = 2026-27), else undefined. A dynasty block whose inputs did
+ * not load says `currentSeason: 0` (`hawksDynasty`), and snapshots written so carry it: read through `??` it was used
+ * as a real season, so the board's seasons-ahead count was ~2030 and reminder rows were keyed `0-<date>`, never expired
+ * and created again under the real key the next normal run, doubling the to-do and the pushes (audit BUG-020).
+ */
+export function knownSeason(season: unknown): number | undefined {
+  return typeof season === "number" && Number.isInteger(season) && season >= 2000 && season <= 2100 ? season : undefined;
+}
+
+/** The NBA season a Pacific day belongs to: from July on, the next one (2026-11-02 → 2027, i.e. 2026-27). */
+export function nbaSeasonOfDay(day: string): number {
+  return Number(day.slice(0, 4)) + (Number(day.slice(5, 7)) >= 7 ? 1 : 0);
+}
+
 /** A team's values as `hawksTeamValues` / the plan carry them (only what the board reads). */
 export interface TeamValuesLike {
   teamId?: string;
@@ -100,7 +115,8 @@ export interface BoardBuildInput {
 
 export function buildBoardSnapshot(input: BoardBuildInput): ContractsSnapshot {
   const { page, fo } = input;
-  const currentSeason = input.mine?.dynasty?.currentSeason ?? input.season;
+  // 0 (dynasty inputs not loaded) is no season: NBA_SEASON stands in (audit BUG-020).
+  const currentSeason = knownSeason(input.mine?.dynasty?.currentSeason) ?? knownSeason(input.season) ?? nbaSeasonOfDay(pacificDay(input.now));
   const k = Math.max(0, fo.competeSeason - currentSeason);
   const competeText = seasonText(fo.competeSeason);
   // The starter line: every valued player in the league that season, 6 per team read.
@@ -182,9 +198,10 @@ export async function refreshContractBoard(db: Db, deps: { now: Date; ruleset: R
   }
   let mine: TeamValuesLike | undefined = league?.values[league.myTeamId];
   let valuesFrom: ContractsSnapshot["sources"]["valuesFrom"] = mine ? "hawks-league" : "none";
-  if (!mine?.dynasty) {
+  // A dynasty block without inputs (season 0, no values) is no dynasty block: the plan's may have one (audit BUG-020).
+  if (!mine?.dynasty || knownSeason(mine.dynasty.currentSeason) === undefined) {
     const plan = await latestPayload<Omit<TeamValuesLike, "players"> & { roster?: Array<{ id: string; name: string }> }>(db, "hawks-plan");
-    if (plan && (plan.payload.dynasty || !mine)) {
+    if (plan && ((plan.payload.dynasty && knownSeason(plan.payload.dynasty.currentSeason) !== undefined) || !mine)) {
       mine = { ros: plan.payload.ros, dynasty: plan.payload.dynasty, players: plan.payload.roster };
       valuesFrom = "hawks-plan";
     }
@@ -219,6 +236,9 @@ export interface ReminderPush {
 const SHORT_TITLE: Record<string, string> = { "final-year-extensions": "the extension deadline", "trade-deadline": "the trade deadline" };
 const dayText = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const THREE_DAY = "3-day reminder";
+/** On a row whose first push has not reached Kyle yet; `FIRST_SENT` once it has (audit BUG-059). */
+const FIRST_PENDING = "first reminder due";
+const FIRST_SENT = "first reminder pushed";
 
 function pushFor(deadline: { id: string; date: string; title: string }, daysLeft: number, lines: readonly string[], again: boolean): ReminderPush {
   const when = daysLeft === 0 ? "today" : daysLeft === 1 ? "tomorrow" : `in ${daysLeft} days`;
@@ -234,16 +254,21 @@ function pushFor(deadline: { id: string; date: string; title: string }, daysLeft
 /**
  * The reminders for every deadline on the latest board: rows and the first push from `daysBefore`'s largest, the
  * second push from its smallest; rows of a passed deadline expire, and a row whose player left the board's list is
- * cancelled. Safe to run many times a day: the ledger's idempotency key and the 3-day note make each step happen once.
+ * cancelled. Safe to run many times a day: the ledger's idempotency key and the push notes make each step happen once.
+ * A push is noted only once it was delivered (audit BUG-059: the rows and the 3-day note used to be written first, so
+ * a push that failed was never tried again); one that fails is counted in `failed` and tried at the next run.
  */
-export async function contractReminders(db: Db, deps: { now: Date; notify: (p: ReminderPush) => Promise<void> }): Promise<{ created: number; pushes: number; expired: number; cancelled: number }> {
-  const out = { created: 0, pushes: 0, expired: 0, cancelled: 0 };
+export async function contractReminders(db: Db, deps: { now: Date; notify: (p: ReminderPush) => Promise<void> }): Promise<{ created: number; pushes: number; expired: number; cancelled: number; failed: number; errors: string[] }> {
+  const out = { created: 0, pushes: 0, expired: 0, cancelled: 0, failed: 0, errors: [] as string[] };
   const latest = await latestPayload<ContractsSnapshot>(db, "hawks-contracts");
   if (!latest) return out;
   const board = latest.payload;
   const fo = board.frontOffice;
   if (!fo.reminders.todo && !fo.reminders.push) return out;
   const today = pacificDay(deps.now);
+  // The rows' key: a real season only. A board built while the dynasty inputs failed says 0 (audit BUG-020); the
+  // season then comes from today's date, the same one NBA_SEASON names.
+  const season = knownSeason(board.currentSeason) ?? nbaSeasonOfDay(today);
   const first = Math.max(...fo.reminders.daysBefore);
   const second = Math.min(...fo.reminders.daysBefore);
   const open = await db
@@ -254,7 +279,8 @@ export async function contractReminders(db: Db, deps: { now: Date; notify: (p: R
 
   // Rows of a deadline now past expire (only the board's deadline rows: a drafted signing is a contract row too).
   for (const r of open.filter((x) => payloadOf(x.payload).deadline)) {
-    const date = r.periodKey.replace(/^\d{4}-(?=\d{4}-)/, "");
+    // Any season prefix, so a row keyed `0-<date>` (audit BUG-020) expires too.
+    const date = r.periodKey.replace(/^\d+-(?=\d{4}-\d{2}-\d{2}$)/, "");
     if (/^\d{4}-\d{2}-\d{2}$/.test(date) && daysUntil(today, date) < 0) {
       const t = await transition(db, { actionId: r.id, from: "alerted", to: "expired", actor: CONTRACTS_ACTOR, note: `the deadline (${date}) passed` });
       if (t.ok) out.expired++;
@@ -264,12 +290,12 @@ export async function contractReminders(db: Db, deps: { now: Date; notify: (p: R
   for (const d of board.deadlines) {
     const daysLeft = daysUntil(today, d.date);
     if (daysLeft < 0 || daysLeft > first) continue;
-    const created: string[] = [];
+    const periodKey = `${season}-${d.date}`;
     for (const item of d.items) {
       const summary = item.text;
       const recorded = await recordIntent(db, {
         leagueId: HAWKS,
-        period: { season: board.currentSeason, date: d.date },
+        period: { season, date: d.date },
         type: "contract",
         payload: { deadline: d.id, player: item.cardId },
         actor: CONTRACTS_ACTOR,
@@ -278,7 +304,8 @@ export async function contractReminders(db: Db, deps: { now: Date; notify: (p: R
       });
       if (recorded.created) {
         await transition(db, { actionId: recorded.action.id, from: "proposed", to: "alerted", actor: CONTRACTS_ACTOR, note: "on Kyle's to-do (by hand: Done / Skip)" });
-        created.push(recorded.action.id);
+        // Its first push is owed until one is delivered (noted below, after the push).
+        if (fo.reminders.push) await recordNote(db, { actionId: recorded.action.id, status: "alerted", actor: CONTRACTS_ACTOR, note: FIRST_PENDING });
         out.created++;
       } else if (recorded.action.status === "alerted" && (recorded.action.explanation as { summary?: string } | null)?.summary !== summary) {
         // The board's call changed since the row went up: the to-do shows today's text.
@@ -291,30 +318,41 @@ export async function contractReminders(db: Db, deps: { now: Date; notify: (p: R
       const t = await transition(db, { actionId: r.id, from: "alerted", to: "cancelled", actor: CONTRACTS_ACTOR, note: "no longer on the contracts board's list for this deadline" });
       if (t.ok) out.cancelled++;
     }
+    // The same reminder keyed on another season (`0-<date>`, from a board built without dynasty inputs) is a duplicate
+    // of the row just recorded under the real season: cancelled, so the to-do lists each decision once (audit BUG-020).
+    for (const r of open.filter((x) => payloadOf(x.payload).deadline === d.id && x.periodKey !== periodKey && x.periodKey.endsWith(`-${d.date}`) && keep.has(payloadOf(x.payload).player ?? ""))) {
+      const t = await transition(db, { actionId: r.id, from: "alerted", to: "cancelled", actor: CONTRACTS_ACTOR, note: `a duplicate of the reminder for season ${season} (keyed ${r.periodKey})` });
+      if (t.ok) out.cancelled++;
+    }
+    if (!fo.reminders.push) continue;
     const rows = await db
       .select({ id: actions.id, explanation: actions.explanation })
       .from(actions)
-      .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "contract"), eq(actions.status, "alerted"), eq(actions.periodKey, `${board.currentSeason}-${d.date}`)));
-    const lines = (ids: readonly string[]) => rows.filter((r) => ids.includes(r.id)).map((r) => (r.explanation as { summary?: string } | null)?.summary ?? "");
-    if (created.length) {
-      if (daysLeft <= second) for (const id of created) await recordNote(db, { actionId: id, status: "alerted", actor: CONTRACTS_ACTOR, note: THREE_DAY });
-      if (fo.reminders.push) {
-        await deps.notify(pushFor(d, daysLeft, lines(created), false));
-        out.pushes++;
-      }
-    } else if (daysLeft <= second && rows.length) {
-      const noted = rows.length
-        ? new Set(
-            (await db.select({ actionId: actionEvents.actionId }).from(actionEvents).where(and(inArray(actionEvents.actionId, rows.map((r) => r.id)), eq(actionEvents.note, THREE_DAY)))).map((e) => e.actionId),
-          )
-        : new Set<string>();
-      const due = rows.filter((r) => !noted.has(r.id)).map((r) => r.id);
-      for (const id of due) await recordNote(db, { actionId: id, status: "alerted", actor: CONTRACTS_ACTOR, note: THREE_DAY });
-      if (due.length && fo.reminders.push) {
-        await deps.notify(pushFor(d, daysLeft, lines(due), true));
-        out.pushes++;
-      }
+      .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "contract"), eq(actions.status, "alerted"), eq(actions.periodKey, periodKey)));
+    if (!rows.length) continue;
+    const notes = await db
+      .select({ actionId: actionEvents.actionId, note: actionEvents.note })
+      .from(actionEvents)
+      .where(and(inArray(actionEvents.actionId, rows.map((r) => r.id)), inArray(actionEvents.note, [FIRST_PENDING, FIRST_SENT, THREE_DAY])));
+    const has = (id: string, note: string) => notes.some((n) => n.actionId === id && n.note === note);
+    // The first push is owed by a row noted pending and never pushed (a row from before these notes had its push).
+    const needsFirst = rows.filter((r) => has(r.id, FIRST_PENDING) && !has(r.id, FIRST_SENT) && !has(r.id, THREE_DAY)).map((r) => r.id);
+    const needsSecond = daysLeft <= second ? rows.filter((r) => !has(r.id, THREE_DAY)).map((r) => r.id) : [];
+    const due = [...new Set([...needsFirst, ...needsSecond])];
+    if (!due.length) continue;
+    const lines = due.map((id) => (rows.find((r) => r.id === id)?.explanation as { summary?: string } | null)?.summary ?? "");
+    try {
+      await deps.notify(pushFor(d, daysLeft, lines, needsFirst.length === 0));
+    } catch (e) {
+      // Nothing noted: the next run (each Hawks plan run) tries this push again.
+      out.failed++;
+      out.errors.push(`${d.id}: ${(e as Error).message}`);
+      continue;
     }
+    out.pushes++;
+    for (const id of needsFirst) await recordNote(db, { actionId: id, status: "alerted", actor: CONTRACTS_ACTOR, note: FIRST_SENT });
+    // Inside the second window this push was also the 3-day one, for every row it listed.
+    if (daysLeft <= second) for (const id of due) await recordNote(db, { actionId: id, status: "alerted", actor: CONTRACTS_ACTOR, note: THREE_DAY });
   }
   return out;
 }

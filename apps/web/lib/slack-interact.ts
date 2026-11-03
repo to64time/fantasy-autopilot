@@ -1,0 +1,105 @@
+/**
+ * Slack button clicks (the route is app/api/slack/interact/route.ts). The button value is the same signed approval
+ * link path as the alert's; Slack's own signature is checked first, then the approval key and the token.
+ *
+ * Slack wants a 200 within 3 seconds and ignores any message in the body of a `block_actions` answer: replies go to
+ * the payload's `response_url`. So the click is acknowledged at once with an empty 200, and the decision, the wakes
+ * and the "Recorded ..." reply run after the answer is sent (`defer`: Next's `after()`, which Vercel keeps alive with
+ * `waitUntil`) (audit BUG-038). No reply in Slack means nothing was recorded; the button still works for another tap.
+ * Pure of Next, so tested with an in-memory database and a recorded `fetch`.
+ */
+import { type Db, applyDecision } from "@fa/db";
+import { approvalSecretProblem, tokenActionIds, verifyApproval, verifySlackSignature } from "@fa/notify";
+import { wakeExecutors, wakeLine } from "./wake";
+
+export interface SlackInteractDeps {
+  db: () => Db;
+  /** Runs work after the response is sent (Next's `after`); tests collect and await it. */
+  defer: (task: () => Promise<void>) => void;
+  fetch?: typeof fetch;
+  wake?: (db: Db, actionIds: readonly string[]) => Promise<{ woken: string[] }>;
+  now?: Date;
+  log?: (message: string) => void;
+}
+
+interface InteractPayload {
+  type?: string;
+  actions?: Array<{ value?: string }>;
+  response_url?: string;
+}
+
+/** Only Slack's own webhook host gets a reply: the payload is signed, but a reply never goes anywhere else. */
+export function slackResponseUrl(x: unknown): string | undefined {
+  if (typeof x !== "string") return undefined;
+  try {
+    const u = new URL(x);
+    return u.protocol === "https:" && (u.hostname === "hooks.slack.com" || u.hostname === "hooks.slack-gov.com") ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const ack = () => new Response(null, { status: 200 });
+
+export async function slackInteract(req: Request, deps: SlackInteractDeps): Promise<Response> {
+  const log = deps.log ?? ((m: string) => console.error(m));
+  const raw = await req.text();
+  const ts = req.headers.get("x-slack-request-timestamp") ?? "";
+  const sig = req.headers.get("x-slack-signature") ?? "";
+  const signing = process.env.SLACK_SIGNING_SECRET;
+  if (!signing || !verifySlackSignature(signing, ts, raw, sig, deps.now)) return new Response("bad signature", { status: 401 });
+  // Without a usable approval key nothing is verified (a token signed with an empty key would pass): refuse (audit BUG-040).
+  const problem = approvalSecretProblem(process.env.APPROVAL_SECRET);
+  if (problem) return new Response(problem, { status: 500 });
+  const secret = process.env.APPROVAL_SECRET!;
+
+  let payload: InteractPayload;
+  try {
+    payload = JSON.parse(new URLSearchParams(raw).get("payload") ?? "{}") as InteractPayload;
+  } catch {
+    return new Response("bad payload", { status: 400 });
+  }
+  const responseUrl = slackResponseUrl(payload.response_url);
+  const reply = async (text: string) => {
+    if (!responseUrl) {
+      log(`slack interact: no Slack response_url to answer on (${payload.response_url === undefined ? "missing" : "not Slack's host"}): ${text}`);
+      return;
+    }
+    try {
+      const res = await (deps.fetch ?? fetch)(responseUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json; charset=utf-8" },
+        body: JSON.stringify({ replace_original: false, text }),
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!res.ok) log(`slack interact: response_url answered ${res.status}`);
+    } catch (e) {
+      log(`slack interact: response_url failed: ${(e as Error).message}`);
+    }
+  };
+
+  const value = payload.actions?.[0]?.value ?? "";
+  const token = value.split("/a/")[1] ?? value;
+  const v = verifyApproval(secret, token, deps.now);
+  if (!v.ok) {
+    deps.defer(() => reply(`Link ${v.reason}${v.reason === "expired" ? ": approve on the site's to-do instead." : "."}`));
+    return ack();
+  }
+
+  deps.defer(async () => {
+    try {
+      const d = deps.db();
+      const r = await applyDecision(d, { actionIds: tokenActionIds(v.token), decision: v.token.decision, actor: "kyle:slack" });
+      const approved = r.outcomes.filter((o) => o.ok && o.status === "submitted").map((o) => o.actionId);
+      const wake = await (deps.wake ?? wakeExecutors)(d, approved);
+      const text = r.applied
+        ? `Recorded ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""}${r.outcomes.length > r.applied ? ` (${r.outcomes.length - r.applied} already handled)` : ""}.${wakeLine(approved.length, wake.woken.length)}`
+        : `Already handled (${r.outcomes.map((o) => o.reason ?? "ok").join(", ")}).`;
+      await reply(text);
+    } catch (e) {
+      log(`slack interact: recording ${v.token.decision} failed: ${(e as Error).message}`);
+      await reply(`Not recorded: ${(e as Error).message.slice(0, 200)}. Try again, or decide on the site's to-do.`);
+    }
+  });
+  return ack();
+}

@@ -42,3 +42,24 @@ export function outcomeNotifier(db: Db, deps: OutcomeDeps): (report: ExecuteRepo
     }
   };
 }
+
+/**
+ * One `run` pass with its outcome pushes, however it ends. `pass` gets a report the moves fill as they run, and the
+ * notifier to call once its moves are done (runPass's `onMovesDone`, before the roster re-read). runPass calls that only
+ * when the moves end normally: a move saved and then a sign-in page, a lost lease, the deadline or a save that never left
+ * on the next one throws past it. So the report is told here too, at the end, whatever happened, as the cloud browser
+ * does; the notifier tells each move once, so a move already told is not pushed twice (audit BUG-013: no push means not
+ * saved). A failing push never hides the pass's own result or error.
+ */
+export async function passWithPushes<T>(
+  notify: (report: ExecuteReport) => Promise<void>,
+  pass: (report: ExecuteReport, onMovesDone: (report: ExecuteReport) => Promise<void>) => Promise<T>,
+  error: (line: string) => void,
+): Promise<T> {
+  const report: ExecuteReport = { considered: 0, results: [] };
+  try {
+    return await pass(report, notify);
+  } finally {
+    await notify(report).catch((e) => error(`outcome pushes failed: ${(e as Error).message}`));
+  }
+}

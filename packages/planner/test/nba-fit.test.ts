@@ -4,7 +4,7 @@ import type { NbaGame, NbaPlayerGame } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { describe, expect, it } from "vitest";
-import { dailyExpectation, nbaAppearances, nbaDayContexts } from "../src/nba";
+import { dailyExpectation, latestBoxDay, nbaAppearances, nbaDayContexts } from "../src/nba";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
 const fit = JSON.parse(readFileSync(new URL("../../../fixtures/models/nba-v1.json", import.meta.url), "utf8")) as NbaFit;
@@ -91,6 +91,19 @@ describe("day context helpers", () => {
     // A player new to MIA with no MIA row yet: his own rows stand in.
     expect(nbaAppearances(a, "MIA", schedule, "2026-10-26")).toEqual([true, false, true]);
     expect(nbaAppearances([], "ATL", schedule, "2026-10-26")).toEqual([]);
+  });
+  it("nbaAppearances: a completed game past the box scores' latest day is not a miss (audit BUG-025)", () => {
+    // The schedule says Oct 26 and Oct 27 are played; the box file stops at Oct 25 (it lags the schedule).
+    const lagging = [...schedule.slice(0, 3), sched("2026-10-26", "MIA", "ATL"), sched("2026-10-27", "ATL", "BOS")];
+    const a = box.filter((g) => g.athleteId === "a");
+    expect(latestBoxDay(box, "2026-10-28")).toBe("2026-10-25");
+    expect(latestBoxDay(new Map([["a", a], ["b", box.filter((g) => g.athleteId === "b")]]), "2026-10-25")).toBe("2026-10-24");
+    expect(latestBoxDay([], "2026-10-28")).toBeUndefined();
+    // Without the cap the two lagging games read as two misses; with it they are left out.
+    expect(nbaAppearances(a, "ATL", lagging, "2026-10-28")).toEqual([true, false, true, false, false]);
+    expect(nbaAppearances(a, "ATL", lagging, "2026-10-28", latestBoxDay(box, "2026-10-28"))).toEqual([true, false, true]);
+    // A game the box file does hold, with no row for him, is still a miss.
+    expect(nbaAppearances(a, "ATL", lagging, "2026-10-28", "2026-10-26")).toEqual([true, false, true, false]);
   });
   it("nbaDayContexts: home/away, back-to-back from the schedule, opponent factor 1 before five games", () => {
     const ctx = nbaDayContexts(schedule, "2026-10-26", box, ruleset);

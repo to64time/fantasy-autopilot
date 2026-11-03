@@ -9,6 +9,8 @@
  * this week only is refused instead. The planner cannot see waiver status, only this page can. A
  * claim already pending for the player is never filed again. A post Yahoo
  * accepted but the re-read does not show is a failure with the difference, never a success.
+ * A move the first read already shows done (an earlier save of it whose ledger write was cut off,
+ * or Kyle's own) is confirmed from that read with nothing posted (audit BUG-043).
  *
  * The pages behind this (available players, addplayer / dropplayer confirmation) are UNVERIFIED
  * until Kyle saves them; see docs/YAHOO-CONNECTOR.md. Every step refuses rather than guesses.
@@ -53,12 +55,22 @@ export interface TransactionInput {
    */
   pendingClaimDrops?: ReadonlyArray<{ add: string; drop: string }>;
   /**
+   * Players this system's other moves filed waiver claims for lately (canonical ids). A claim Yahoo shows pending for one
+   * of them is that move's, so it never confirms this one; any other pending claim for the player this move adds is taken
+   * as this move's own earlier save (audit BUG-043).
+   */
+  claimedByOtherMoves?: readonly string[];
+  /**
    * Called right before the save is sent, outside the save's own error handling: a throw here means nothing was sent
    * (the executor renews its lease and re-checks the move is still approved).
    */
   beforePost?: () => Promise<void>;
 }
 
+/**
+ * `confirmed` with `posted: false`: the read before any post already showed the move (an earlier save of it whose ledger
+ * write never happened, or Kyle made it himself); nothing was sent (audit BUG-043).
+ */
 export type TransactionResult =
   | { outcome: "confirmed"; posted: boolean; url: string; verifiedAt: Date; added?: string; dropped?: string; claim: boolean }
   | { outcome: "failed"; posted: boolean; url: string; reason: string; detail?: unknown };
@@ -70,7 +82,8 @@ function fail(url: string, posted: boolean, reason: string, detail?: unknown): T
 /** True when a players-page or team-page row is the canonical player (defenses match by team). */
 function rowIs(row: { key: string; yahooId?: string }, canonicalId: string, yahooId: string | undefined): boolean {
   if (canonicalId.startsWith("DEF:")) return row.key.startsWith("DEF:") && defenseTeam(row.key.slice(4)) === canonicalId.slice(4);
-  return yahooId !== undefined && row.yahooId === yahooId;
+  // A defense row carries Yahoo's numeric team id too (audit BUG-015): never taken for a player's id.
+  return yahooId !== undefined && !row.key.startsWith("DEF:") && row.yahooId === yahooId;
 }
 
 export async function addDrop(browser: YahooBrowser, input: TransactionInput): Promise<TransactionResult> {
@@ -99,6 +112,38 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   const before = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
   if (before.unresolved.length) return fail(url, false, "roster rows did not resolve", before.unresolved);
 
+  const readAt = page.fetchedAt;
+  const pendingOnPage = parsePendingClaims(page.html);
+
+  // The player to add, by the index (a defense matches by team).
+  const rec = wantsAdd && !input.add!.startsWith("DEF:") ? input.index.get(input.add!) : undefined;
+  if (wantsAdd && !input.add!.startsWith("DEF:") && !rec) return fail(url, false, `player ${input.add} is not in the player index`);
+  const addYahooId = rec?.yahooId;
+  const addName = rec?.name ?? input.add;
+  /**
+   * A waiver claim for the player to add, pending on this page: this move's own earlier save (its ledger write cut off),
+   * confirmed as a claim with nothing posted; or another of our moves' claim, never filed again (a second post could leave
+   * two claims with different drops). Undefined when no pending claim names him.
+   */
+  const pendingClaimFor = (addId?: string): TransactionResult | undefined => {
+    if (!pendingOnPage.some((k) => rowIs({ key: k, yahooId: k }, input.add!, addYahooId) || (addId !== undefined && k === addId))) return undefined;
+    if (input.claimedByOtherMoves?.includes(input.add!)) return fail(url, false, `a waiver claim for ${addName} is already pending on Yahoo (an earlier move); nothing posted`);
+    return { outcome: "confirmed", posted: false, url, verifiedAt: readAt, added: input.add, dropped: input.drop, claim: true };
+  };
+
+  // 1b. Already done? A save of this move whose ledger write never happened (the PC slept or was stopped between the post
+  // and the transition) leaves the row approved; Yahoo's page is the proof it was made, on the same evidence the re-read
+  // after a save asks for: the added player on the roster and the dropped one gone, or a pending claim naming the player.
+  // Confirmed from this read, nothing posted, instead of a false "not made" (audit BUG-043).
+  const onRoster = (id: string) => before.players.some((p) => p.id === id);
+  if ((!wantsAdd || onRoster(input.add!)) && (!wantsDrop || !onRoster(input.drop!))) {
+    return { outcome: "confirmed", posted: false, url, verifiedAt: readAt, added: wantsAdd ? input.add : undefined, dropped: wantsDrop ? input.drop : undefined, claim: false };
+  }
+  if (wantsAdd && (input.kind === "waiver_claim" || input.claimIfOnWaivers)) {
+    const pending = pendingClaimFor();
+    if (pending) return pending;
+  }
+
   let dropRow: YahooRosterRow | undefined;
   if (wantsDrop) {
     const p = before.players.find((x) => x.id === input.drop);
@@ -107,10 +152,11 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
     dropRow = parsed.rows.find((r) => r.key === key);
     if (!dropRow) return fail(url, false, `no page row for ${p.name}`);
     if (dropRow.locked) return fail(url, false, `${p.name} is locked (game started); Yahoo will not drop him this week`, { key });
+    if (!yahooIdOf(dropRow)) return fail(url, false, `${p.name}: the team page shows no Yahoo id for this row, so the drop cannot be named; nothing posted`, { key });
     const committed = input.pendingClaimDrops?.find((c) => c.drop === input.drop);
     if (committed) {
       const claimYahooId = committed.add.startsWith("DEF:") ? undefined : input.index.get(committed.add)?.yahooId;
-      if (parsePendingClaims(page.html).some((k) => rowIs({ key: k, yahooId: k }, committed.add, claimYahooId))) {
+      if (pendingOnPage.some((k) => rowIs({ key: k, yahooId: k }, committed.add, claimYahooId))) {
         return fail(url, false, `${p.name} is the drop in a waiver claim still pending on Yahoo (for ${committed.add}); dropping him now would void that claim, nothing posted`);
       }
     }
@@ -118,12 +164,9 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
 
   // 2. The player to add must be listed as available, with the right availability for the kind.
   let addRow: YahooPlayerListRow | undefined;
-  let addYahooId: string | undefined;
   if (wantsAdd) {
-    const rec = input.add!.startsWith("DEF:") ? undefined : input.index.get(input.add!);
-    if (!input.add!.startsWith("DEF:") && !rec) return fail(url, false, `player ${input.add} is not in the player index`);
-    addYahooId = rec?.yahooId;
-    if (before.players.some((p) => p.id === input.add)) return fail(url, false, `${rec?.name ?? input.add} is already on the roster`);
+    // On the roster while the drop is still there (else 1b confirmed the move): he came some other way, not this move.
+    if (onRoster(input.add!)) return fail(url, false, `${addName} is already on the roster`);
     const position = input.add!.startsWith("DEF:") ? "DEF" : rec!.position;
     const listUrl = playersUrl(input.ref, { status: "A", pos: position, week: input.period.week });
     let list;
@@ -155,16 +198,18 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
 
   // 3. The confirmation page and its form.
   const addId = addRow?.addId ?? addRow?.yahooId;
-  // A claim already pending for this player (an earlier move, perhaps another week's) is never filed again: the
-  // earlier claim stands, a second post could leave two claims with different drops, and the verification below
-  // would pass on the first one's strength.
-  if (claim && parsePendingClaims(page.html).some((k) => rowIs({ key: k, yahooId: k }, input.add!, addYahooId) || k === addId)) {
-    return fail(url, false, `a waiver claim for ${addRow!.name} is already pending on Yahoo (an earlier move); nothing posted`);
+  // A claim already pending for this player is never filed again: another of our moves' claim stands (a second post
+  // could leave two claims with different drops, and the verification below would pass on the first one's strength);
+  // any other is this move's own earlier save, confirmed from the read (audit BUG-043). Checked again here for an add the
+  // list only now shows on waivers, by its add id too.
+  if (claim) {
+    const pending = pendingClaimFor(addId);
+    if (pending) return pending;
   }
   if (wantsAdd && !addId) return fail(url, false, `${addRow!.name}: the players page gives no add link or id for this row`);
   const confirmUrl = wantsAdd
     ? addRow!.addUrl && !/#$/.test(addRow!.addUrl)
-      ? withDrop(resolveUrl(url, addRow!.addUrl), dropRow?.key)
+      ? withDrop(resolveUrl(url, addRow!.addUrl), yahooIdOf(dropRow))
       : addPlayerUrl(input.ref, addId!, yahooIdOf(dropRow))
     : dropPlayerUrl(input.ref, yahooIdOf(dropRow));
   let confirm;
@@ -179,7 +224,7 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   if (confirm.status >= 400 || !confirm.html) return fail(confirmUrl, false, `Yahoo returned ${confirm.status} for the confirmation page`);
   const form = parseTransactionForm(confirm.html);
   if (!form) return fail(confirmUrl, false, "no transaction form on the confirmation page (capture it so the parser can be checked)");
-  const built = buildTransactionBody(form, { drop: yahooIdOf(dropRow) });
+  const built = buildTransactionBody(form, { drop: yahooIdOf(dropRow), dropKey: dropRow?.key });
   if (!built.ok) return fail(confirmUrl, false, "could not build the confirmation request", built.problems);
 
   // 4. Post once, then verify from a fresh read; the post's own response is not trusted.
@@ -214,14 +259,19 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   return { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, added: wantsAdd ? input.add : undefined, dropped: wantsDrop ? input.drop : undefined, claim: false };
 }
 
+/**
+ * The id Yahoo's add/drop pages take for a roster row (`dpid`): the player's id, or a defense's numeric team id. Never a
+ * defense's "DEF:<name>" key, which Yahoo would not take (audit BUG-015): undefined when the row has no numeric id.
+ */
 function yahooIdOf(row: YahooRosterRow | undefined): string | undefined {
   if (!row) return undefined;
-  return row.yahooId ?? row.key;
+  if (row.yahooId) return row.yahooId;
+  return row.key.startsWith("DEF:") ? undefined : row.key;
 }
 
-function withDrop(addUrl: string, dropKey: string | undefined): string {
-  if (!dropKey) return addUrl;
+function withDrop(addUrl: string, dropId: string | undefined): string {
+  if (!dropId) return addUrl;
   const u = new URL(addUrl);
-  u.searchParams.set("dpid", dropKey);
+  u.searchParams.set("dpid", dropId);
   return u.toString();
 }

@@ -16,6 +16,8 @@ import {
   parseOverrides,
   recordsFromCrosswalkCsv,
   crosswalkCsv,
+  describeSharedIdConflicts,
+  sharedIdConflicts,
 } from "../src/index";
 import { readFileSync } from "node:fs";
 
@@ -145,5 +147,66 @@ describe("crosswalk overrides", () => {
     expect(() => parseOverrides(`${header}00-0000001,yahoo_id,5,\n`)).toThrow(CrosswalkOverrideError);
     expect(() => parseOverrides(`${header}00-0000001,team,KC,page\n`)).toThrow(/column "team"/);
     expect(() => parseOverrides(`${header}Jacory,yahoo_id,5,page\n`)).toThrow(/not a gsis id/);
+  });
+});
+
+describe("shared ids (audit BUG-054)", () => {
+  it("a merge under one canonical id leaves no stale name entry behind", () => {
+    const idx = new PlayerIndex([
+      { id: "00-1", name: "Old Name", position: "WR", team: "KC", yahooId: "5" },
+      { id: "00-1", name: "New Name", position: "WR", team: "SEA" },
+    ]);
+    expect(idx.byExactName("Old Name", "WR")).toBeUndefined();
+    expect(idx.byExactName("New Name", "WR")).toMatchObject({ id: "00-1", team: "SEA", yahooId: "5" });
+    // Every lookup returns the merged record, never the first one.
+    expect(idx.byId("yahoo", "5")).toBe(idx.get("00-1"));
+    // The same player listed twice under one id and name is one entry, holding the later team.
+    const twice = new PlayerIndex([
+      { id: "name:marcus pollard|TE", name: "Marcus Pollard", position: "TE", team: "IND" },
+      { id: "name:marcus pollard|TE", name: "Marcus Pollard", position: "TE", team: "ATL" },
+    ]);
+    expect(twice.byExactName("Marcus Pollard", "TE")).toMatchObject({ team: "ATL" });
+  });
+
+  it("an id two different players carry resolves to neither, whatever the order", () => {
+    const a = { id: "00-0032606", name: "Kyle Carter", position: "TE" as const, espnId: "2582138", pfrId: "CartKy01" };
+    const b = { id: "00-0032430", name: "David Morgan", position: "TE" as const, team: "MIN" as const, espnId: "2582138", pfrId: "CartKy01", sleeperId: "3161" };
+    for (const recs of [[a, b], [b, a]]) {
+      const idx = new PlayerIndex(recs);
+      expect(idx.byId("espn", "2582138")).toBeUndefined();
+      expect(idx.resolve({ kind: "pfr", id: "CartKy01" })).toBeUndefined();
+      // Their own ids still work.
+      expect(idx.byId("sleeper", "3161")?.id).toBe("00-0032430");
+    }
+    // The committed crosswalk carries exactly this conflict.
+    expect(index.byId("espn", "2582138")).toBeUndefined();
+    expect(index.get("00-0032606")?.name).toBe("Kyle Carter");
+  });
+
+  it("the build check lists ids shared by different players, not one player listed twice", () => {
+    const conflicts = sharedIdConflicts([
+      { id: "00-1", name: "A One", position: "WR", espnId: "9", pfrId: "OneA00" },
+      { id: "00-2", name: "B Two", position: "WR", espnId: "9" },
+      { id: "00-3", name: "C Three", position: "RB", gsisId: "00-3" },
+      { id: "00-3", name: "D Four", position: "RB", gsisId: "00-3" },
+      { id: "name:tim brown|WR", name: "Tim Brown", position: "WR", pfrId: "BrowTi00" },
+      { id: "name:tim brown|WR", name: "Tim Brown", position: "WR", team: "LV", pfrId: "BrowTi00" },
+    ]);
+    expect(conflicts.map((c) => `${c.kind} ${c.value}: ${c.players.map((p) => p.name).join(" | ")}`)).toEqual(["espn 9: A One | B Two", "gsis 00-3: C Three | D Four"]);
+    expect(describeSharedIdConflicts([])).toEqual(["shared ids: none"]);
+  });
+
+  it("the committed crosswalk's shared ids: three player pairs, until override rows fix them (Kyle)", () => {
+    // tools/build-crosswalk.ts stops on these; when an override (or a source fix) resolves one, update this list.
+    const conflicts = sharedIdConflicts(recordsFromCrosswalkCsv(readFileSync(fixtureCrosswalkPath(2026), "utf8")));
+    const pairs = new Set(conflicts.map((c) => c.players.map((p) => `${p.name} (${p.id})`).join(" | ")));
+    expect([...pairs].sort()).toEqual([
+      "Aaron Ripkowski (00-0031612) | Alonzo Harris (00-0031830)",
+      "Fred Williams (00-0031320) | Kevin Smith (00-0031320)",
+      "Kyle Carter (00-0032606) | David Morgan (00-0032430)",
+    ]);
+    expect(conflicts.map((c) => `${c.kind} ${c.value}`).sort()).toEqual([
+      "espn 17257", "espn 2574010", "espn 2582138", "gsis 00-0031320", "pfr CartKy01", "pfr HarrAl00", "pfr SmitKe04", "sleeper 2295", "yahoo 28118",
+    ]);
   });
 });

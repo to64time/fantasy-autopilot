@@ -58,7 +58,8 @@ describe("the League tab's buttons", () => {
     expect((await dislikeLeagueIdea(db, { leagueId: "hawks", idea: idea() })).text).toBe("Already declined.");
     const [l] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, "hawks"));
     const declined = (l!.settings as LeagueSettings).declinedTrades!;
-    expect(declined).toEqual([{ give: ["Kyle Kuzma"], get: ["Young Guard"], date: "2026-10-28", note: "declined on the League tab (Boston Celtics)" }]);
+    // 06:00 UTC on Oct 28 is 11 PM PDT on Oct 27: the note carries Kyle's day, not UTC's (audit BUG-041).
+    expect(declined).toEqual([{ give: ["Kyle Kuzma"], get: ["Young Guard"], date: "2026-10-27", note: "declined on the League tab (Boston Celtics)" }]);
     const names = new Map([["04ewr", "Kyle Kuzma"], ["0abcd", "Young Guard"]]);
     expect(openLeagueIdeas([idea()], [], declined, {}, (id) => names.get(id))).toEqual([]);
     await close();

@@ -26,7 +26,36 @@ export function tokenActionIds(t: ApprovalToken): string[] {
 const enc = (s: string) => Buffer.from(s, "utf8").toString("base64url");
 const dec = (s: string) => Buffer.from(s, "base64url").toString("utf8");
 
+/**
+ * An HMAC under an empty key is still an HMAC: with APPROVAL_SECRET unset anyone could mint a token that verifies, so an
+ * empty or blank key is refused here, in the library, rather than trusted to every caller (audit BUG-040). Only that:
+ * SETUP asks for 32+ random characters, but the production value cannot be checked from here, and a length floor that
+ * a real key missed would silently stop every alert, so a set key of any length is used as it is.
+ */
+export const MIN_APPROVAL_SECRET_LENGTH = 1;
+
+export class ApprovalSecretError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ApprovalSecretError";
+  }
+}
+
+/** Why a key cannot sign or verify links, or undefined when it can; the routes answer 500 with this before any token is read. */
+export function approvalSecretProblem(secret: string | null | undefined): string | undefined {
+  const s = (secret ?? "").trim();
+  if (!s) return "APPROVAL_SECRET is not set";
+  return undefined;
+}
+
+function requireSecret(secret: string | null | undefined): asserts secret is string {
+  const problem = approvalSecretProblem(secret);
+  if (problem) throw new ApprovalSecretError(problem);
+}
+
+/** Throws `ApprovalSecretError` for an empty or blank key: a link is never signed with a key anyone could guess. */
 export function signApproval(secret: string, t: ApprovalToken): string {
+  requireSecret(secret);
   const others = tokenActionIds(t).slice(1);
   const body = enc(JSON.stringify({ a: t.actionId, d: t.decision, e: t.expiresAt, ...(others.length ? { s: others } : {}) }));
   const mac = createHmac("sha256", secret).update(body).digest("base64url");
@@ -35,9 +64,14 @@ export function signApproval(secret: string, t: ApprovalToken): string {
 
 export type VerifyResult = { ok: true; token: ApprovalToken } | { ok: false; reason: "malformed" | "bad-signature" | "expired" };
 
+/**
+ * Throws `ApprovalSecretError` for an empty or blank key (audit BUG-040), so a missing APPROVAL_SECRET fails closed.
+ * A token with no signature part is refused as malformed first: that needs no key, and nothing is accepted without one.
+ */
 export function verifyApproval(secret: string, token: string, now: Date = new Date()): VerifyResult {
   const [body, mac] = token.split(".");
   if (!body || !mac) return { ok: false, reason: "malformed" };
+  requireSecret(secret);
   const expected = createHmac("sha256", secret).update(body).digest("base64url");
   const a = Buffer.from(mac);
   const b = Buffer.from(expected);

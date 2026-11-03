@@ -75,24 +75,27 @@ export interface StashOptions {
   limit?: number;
   /** Positions never suggested (owner preference). */
   hiddenPositions?: readonly string[];
+  /** Players whose game has started this week: Yahoo refuses to drop or add them, so they are neither drop nor add (audit BUG-068). */
+  locked?: ReadonlySet<string>;
 }
 
 /**
  * Free agents worth more over the rest of the season, playoff weeks weighted, than my weakest
  * droppable bench players (not a starter, not protected, not valuable, not K/DEF: those stream).
  * Free agents are taken best first and each one is paired with the weakest bench player still
- * unused, so no two ideas drop the same player. Nothing here is sent: the ideas become pickup
- * intents that follow the waiver ladder.
+ * unused, so no two ideas drop the same player. A player whose game has started (`locked`) is neither
+ * dropped nor added. Nothing here is sent: the ideas become pickup intents that follow the waiver ladder.
  */
 export function playoffStashes(mine: readonly ValuedRosterPlayer[], freeAgents: readonly ValuedRosterPlayer[], valuableIds: ReadonlySet<string>, opts: StashOptions = {}): StashIdea[] {
   const margin = opts.margin ?? 8;
   const limit = opts.limit ?? 2;
   const hidden = new Set(opts.hiddenPositions ?? []);
+  const locked = opts.locked ?? new Set<string>();
   const droppable = mine
-    .filter((p) => !p.starter && !p.protected && !valuableIds.has(p.id) && !hidden.has(p.position) && p.position !== "K" && p.position !== "DEF")
+    .filter((p) => !p.starter && !p.protected && !valuableIds.has(p.id) && !hidden.has(p.position) && p.position !== "K" && p.position !== "DEF" && !locked.has(p.id))
     .sort((a, b) => a.value - b.value);
   const ideas: StashIdea[] = [];
-  const candidates = freeAgents.filter((fa) => !hidden.has(fa.position) && fa.position !== "K" && fa.position !== "DEF").sort((a, b) => b.value - a.value);
+  const candidates = freeAgents.filter((fa) => !hidden.has(fa.position) && fa.position !== "K" && fa.position !== "DEF" && !locked.has(fa.id)).sort((a, b) => b.value - a.value);
   for (const fa of candidates) {
     if (ideas.length >= limit || !droppable.length) break;
     const weakest = droppable[0]!;

@@ -44,4 +44,11 @@ describe("valuable players", () => {
     expect(playoffStashes(mine, fas, valuable, { hiddenPositions: ["QB"], limit: 1 })).toHaveLength(1);
     expect(playoffStashes(mine, fas, new Set(mine.map((x) => x.id)), {})).toEqual([]);
   });
+  it("never drops or adds a player whose game has started (audit BUG-068)", () => {
+    const valuable = new Set(["qb1", "qb2", "rb1", "rb2"]);
+    const fas = [p("fa1", "WR", 75, 30), p("fa2", "RB", 70, 5), p("fa3", "TE", 58, 20)];
+    // rb3 (the weakest droppable) and fa1 (the best free agent) are locked: fa2 for wr1 is the one idea left.
+    const ideas = playoffStashes(mine, fas, valuable, { locked: new Set(["rb3", "fa1"]) });
+    expect(ideas.map((i) => [i.add.id, i.drop.id, i.gain])).toEqual([["fa2", "wr1", 10]]);
+  });
 });

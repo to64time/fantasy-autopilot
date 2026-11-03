@@ -13,7 +13,7 @@ const TAGS: Record<TodoItem["kind"], { text: string; tone: string }> = {
 };
 
 function Item({ item, now, back }: { item: TodoItem; now: Date; back: string }) {
-  const tag = TAGS[item.kind];
+  const tag = item.kind === "exception" && item.blocking === false ? { text: "Notice", tone: "warn" } : TAGS[item.kind];
   return (
     <li className="card item">
       <div className="what">
@@ -24,7 +24,7 @@ function Item({ item, now, back }: { item: TodoItem; now: Date; back: string }) 
       <div className="row" style={{ justifyContent: "flex-end" }}>
         <span className={`tag ${tag.tone}`}>{tag.text}</span>
         <small className="muted">{when(item.at, now)}</small>
-        {item.actionId && item.status ? <DecisionButtons actionId={item.actionId} status={item.status} back={back} /> : null}
+        {item.actionId && item.status ? <DecisionButtons actionId={item.actionId} status={item.status} executable={item.executable} back={back} /> : null}
         {item.scanHitId ? (
           <form action={clearFinding}>
             <input type="hidden" name="id" value={item.scanHitId} />

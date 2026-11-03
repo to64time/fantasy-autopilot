@@ -3,7 +3,7 @@ import { WAIVER_CLAIM_NOTE } from "@fa/core";
 import { history, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { claimStates, claimStatesFrom } from "../lib/claims";
-import { decideFromSite } from "../lib/decide";
+import { decideFromSite, ladderCheck } from "../lib/decide";
 import { readFlash, safeBack, withFlash } from "../lib/flash";
 import { actorLabel } from "../lib/format";
 import { ladderTypes, levelOptions, parseLadderForm, pauseTypes } from "../lib/ladder-form";
@@ -17,14 +17,51 @@ function form(entries: Array<[string, string]>) {
 describe("Approve / Reject / Done from the site", () => {
   async function setup() {
     const h = await openMemoryDb();
-    await h.db.insert(leagues).values({ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo" });
-    const move = async (n: number, to: "awaiting_approval" | "alerted") => {
-      const r = await recordIntent(h.db, { leagueId: "hypeseason", period: { season: 2026, week: 8 }, type: "set_lineup", payload: { n }, actor: "planner" });
-      await transition(h.db, { actionId: r.action.id, from: "proposed", to, actor: "notifier" });
+    // Lineups on the ladder (recommend), trade replies off it (unset): Approve is honoured only for the first.
+    await h.db.insert(leagues).values({ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo", settings: { automation: { set_lineup: "recommend" } } });
+    const move = async (n: number, to: "awaiting_approval" | "alerted" | "proposed", type: "set_lineup" | "trade_respond" = "set_lineup") => {
+      const r = await recordIntent(h.db, { leagueId: "hypeseason", period: { season: 2026, week: 8 }, type, payload: { n }, actor: "planner" });
+      if (to !== "proposed") await transition(h.db, { actionId: r.action.id, from: "proposed", to, actor: "notifier" });
       return r.action.id;
     };
     return { ...h, move };
   }
+
+  it("offers Approve only where the ladder in force lets an executor run the type; otherwise Done / Skip (audit BUG-012)", async () => {
+    const { db, close, move } = await setup();
+    const wake = async (_db: unknown, ids: readonly string[]) => ({ woken: [...ids], failed: [] });
+    const can = await ladderCheck(db, ["hypeseason"]);
+    expect([can("hypeseason", "set_lineup"), can("hypeseason", "trade_respond"), can("elsewhere", "set_lineup")]).toEqual([true, false, false]);
+    // A plan reply the waiver run left `proposed`, while trade replies are off the ladder: Approve is refused, nothing moves.
+    const reply = await move(10, "proposed", "trade_respond");
+    const refused = await decideFromSite(db, { actionId: reply, decision: "approve" }, { wake });
+    expect(refused.ok).toBe(false);
+    expect(refused.text).toMatch(/^Not approved: this kind of move is not on the ladder \(level unset\)/);
+    expect((await history(db, reply)).map((e) => e.toStatus)).toEqual(["proposed"]);
+    // Done: made by hand, through `alerted` (the only status Done takes).
+    expect(await decideFromSite(db, { actionId: reply, decision: "done" }, { wake })).toEqual({ ok: true, text: "Marked done: you made it yourself." });
+    expect((await history(db, reply)).map((e) => [e.toStatus, e.actor])).toEqual([["proposed", "planner"], ["alerted", "kyle:site"], ["reported_done", "kyle:site"]]);
+    // A reply alerted for Approve before its type left the ladder: Done works from there too.
+    const late = await move(11, "awaiting_approval", "trade_respond");
+    expect((await decideFromSite(db, { actionId: late, decision: "done" }, { wake })).ok).toBe(true);
+    expect((await history(db, late)).at(-1)).toMatchObject({ fromStatus: "alerted", toStatus: "reported_done" });
+    // Skip still works on a row off the ladder.
+    const skip = await move(12, "proposed", "trade_respond");
+    expect(await decideFromSite(db, { actionId: skip, decision: "reject" }, { wake })).toEqual({ ok: true, text: "Rejected: it will not be made." });
+    await close();
+  });
+
+  it("Cancel withdraws an approved move no executor has run yet (audit BUG-014)", async () => {
+    const { db, close, move } = await setup();
+    const a = await move(20, "awaiting_approval");
+    await decideFromSite(db, { actionId: a, decision: "approve" }, { wake: async () => ({ woken: [], failed: [] }) });
+    const r = await decideFromSite(db, { actionId: a, decision: "reject" });
+    expect(r).toMatchObject({ ok: true, text: expect.stringMatching(/^Cancelled: the approved move will not be made/) });
+    expect((await history(db, a)).at(-1)).toMatchObject({ fromStatus: "submitted", toStatus: "cancelled", actor: "kyle:site" });
+    // Once settled, a second Cancel says so.
+    expect((await decideFromSite(db, { actionId: a, decision: "reject" })).text).toBe("That move was already handled: it is cancelled.");
+    await close();
+  });
 
   it("takes the same ledger step as the alert's buttons, as Kyle on the site, and starts the executor on an Approve", async () => {
     const { db, close, move } = await setup();
@@ -34,8 +71,8 @@ describe("Approve / Reject / Done from the site", () => {
     expect(await decideFromSite(db, { actionId: a, decision: "approve" }, { wake })).toEqual({ ok: true, text: "Approved. Saving it now; a push follows when the platform confirms it." });
     expect(woken).toEqual([[a]]);
     expect((await history(db, a)).at(-1)).toMatchObject({ fromStatus: "awaiting_approval", toStatus: "submitted", actor: "kyle:site" });
-    // A second tap (or the alert after the site) changes nothing and says why.
-    expect(await decideFromSite(db, { actionId: a, decision: "reject" }, { wake })).toEqual({ ok: false, text: "That move was already handled: it is approved, waiting to run." });
+    // A second Approve (or the alert's after the site's) changes nothing and says why.
+    expect(await decideFromSite(db, { actionId: a, decision: "approve" }, { wake })).toEqual({ ok: false, text: "That move was already handled: it is approved, waiting to run." });
     const noToken = await move(2, "awaiting_approval");
     expect((await decideFromSite(db, { actionId: noToken, decision: "approve" }, { wake: async () => ({ woken: [], failed: [] }) })).text).toBe("Approved. It runs at the executor's next pass.");
     const byHand = await move(3, "alerted");

@@ -24,6 +24,8 @@ export const REACTION_REASONS: readonly ReactionReason[] = ["gives-too-much", "w
 export const ASK_SLACK = 0.5;
 /** Each "gives too much" on an idea raises the least we take (or lowers the most we pay) by this much a game. */
 export const PRICE_STEP = 0.25;
+/** Kyle's compete season (Oct 28 2026; front-office.json `competeSeason`, 2030 = 2029-30) when the caller passes none. */
+export const DEFAULT_COMPETE_SEASON = 2030;
 /** A "wrong team" lowers that team's ideas by this much a game in the ranking. */
 export const WRONG_TEAM_PENALTY = 0.5;
 /** "Not now" hides an idea this many days. */
@@ -77,6 +79,11 @@ export interface BrainstormInput {
   gamesLeft: number;
   /** "2026-27": a contract through it is expiring. */
   currentSeason: string;
+  /**
+   * The compete season by its ending year (front-office.json `competeSeason`: 2030 = 2029-30; default
+   * `DEFAULT_COMPETE_SEASON`). Its index in the window is counted from `currentSeason`, never fixed (audit BUG-061).
+   */
+  competeSeason?: number;
   /** The apron #2 line (the ruleset's cap bands): a team above it is tagged. */
   apron2?: number;
   lineup?: NbaTradeWeights;
@@ -136,6 +143,13 @@ const money = (x: number) => `$${(x / 1e6).toFixed(1)}M`;
 const nameKey = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const seasonEnd = (season: string) => Number(season.slice(0, 4)) + 1;
+
+/** The compete season: its index in the window (this season = 0, clamped to the window) and its label ("2029-30"). */
+function competeOf(input: Pick<BrainstormInput, "currentSeason" | "competeSeason" | "rules">): { k: number; label: string } {
+  const end = input.competeSeason ?? DEFAULT_COMPETE_SEASON;
+  const k = Math.min(Math.max(0, end - seasonEnd(input.currentSeason)), Math.max(0, input.rules.weights.length - 1));
+  return { k, label: `${end - 1}-${String(end % 100).padStart(2, "0")}` };
+}
 
 /** Every non-empty subset up to `max` items, in the items' order. */
 function subsets<T>(items: readonly T[], max: number): T[][] {
@@ -269,13 +283,14 @@ function tagsOf(input: BrainstormInput, team: BrainstormTeam, kind: BrainstormKi
 
 function redTeam(input: BrainstormInput, idea: Omit<BrainstormIdea, "redTeam" | "rebuttal" | "score">, focus: BrainstormAsset): { redTeam: string[]; rebuttal: string } {
   const exp = idea.versions.find((v) => v.label === "expected")!;
+  const compete = competeOf(input);
   const out: string[] = [];
   if (idea.kind === "sell") {
-    out.push(`${focus.name} is worth ${focus.values[0]!.toFixed(0)} lineup points this season; selling now costs the 2026-27 lineup (${r2(exp.mePerGameToday)} a game by today's weights).`);
+    out.push(`${focus.name} is worth ${focus.values[0]!.toFixed(0)} lineup points this season; selling now costs the ${input.currentSeason} lineup (${r2(exp.mePerGameToday)} a game by today's weights).`);
     if (idea.timeline === "contender") out.push(`${idea.teamName} is a contender: its firsts are likely late picks, and they count here at the round's average slot.`);
   } else if (idea.kind === "buy") {
     out.push(`${focus.name}'s later seasons come from the aging curve and an early-season pace; if he settles lower, the picks are gone.`);
-    if ((focus.age ?? 0) >= 26) out.push(`${focus.name} is ${focus.age}: by 2029-30 he is past 29.`);
+    if (focus.age !== undefined && focus.age + compete.k >= 29) out.push(`${focus.name} is ${focus.age}: by ${compete.label} he is ${focus.age + compete.k}.`);
   } else {
     out.push(`Taking ${focus.name} adds ${money(focus.salary ?? 0)} this season${focus.through ? ` through ${focus.through}` : " (his contract's length is not read yet: the monthly cap tables)"}; it eats next summer's room.`);
   }
@@ -284,9 +299,9 @@ function redTeam(input: BrainstormInput, idea: Omit<BrainstormIdea, "redTeam" | 
   if (idea.versions.some((v) => v.salary.verdict === "unchecked")) out.push("Salaries unchecked: FODS's salaries for one side are not read yet.");
   const rebuttal =
     idea.kind === "sell"
-      ? `Stay the course: ${focus.name}'s value is mostly this season, and what comes back lasts into 2029-30 (${r2(exp.mePerGame)} a game by the compete weights).`
+      ? `Stay the course: ${focus.name}'s value is mostly this season, and what comes back lasts into ${compete.label} (${r2(exp.mePerGame)} a game by the compete weights).`
       : idea.kind === "buy"
-        ? `${focus.name} fits 2029-30 and picks are currency (Kyle: spend them freely, Stepien permitting): ${r2(exp.mePerGame)} a game by the compete weights.`
+        ? `${focus.name} fits ${compete.label} and picks are currency (Kyle: spend them freely, Stepien permitting): ${r2(exp.mePerGame)} a game by the compete weights.`
         : `Paid to take it: the picks or the young player outlast the contract (${r2(exp.mePerGame)} a game by the compete weights).`;
   return { redTeam: out, rebuttal };
 }
@@ -318,10 +333,15 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
     ideas.push({ ...base, ...redTeam(input, base, focus), score: r2(exp.mePerGame + 0.05 * tags.length - WRONG_TEAM_PENALTY * wrongTeam(team.teamId)) });
   };
 
+  // The compete season's value against this season's, both on the 82-game scale (audit BUG-061): `values[0]` is the
+  // rest of this season only, so late in a season nearly everyone looked "rising"; the index comes from the seasons.
+  const compete = competeOf(input);
+  const competeValue = (a: BrainstormAsset) => a.values[compete.k] ?? 0;
+  const pace82 = (a: BrainstormAsset) => (input.gamesLeft > 0 ? ((a.values[0] ?? 0) / input.gamesLeft) * 82 : (a.values[1] ?? 0));
   for (const team of input.teams) {
     const theirPicks = team.picks;
-    const young = [...team.players].filter((a) => (a.age ?? 99) <= 25 && (a.values[3] ?? 0) >= (a.values[0] ?? 0)).sort((a, b) => (b.values[3] ?? 0) - (a.values[3] ?? 0)).slice(0, 4);
-    const filler = [...team.players].filter((a) => (a.salary ?? 0) > 0 && !young.includes(a)).sort((a, b) => (a.values[3] ?? 0) + (a.values[0] ?? 0) - ((b.values[3] ?? 0) + (b.values[0] ?? 0))).slice(0, 4);
+    const young = [...team.players].filter((a) => (a.age ?? 99) <= 25 && competeValue(a) >= pace82(a)).sort((a, b) => competeValue(b) - competeValue(a)).slice(0, 4);
+    const filler = [...team.players].filter((a) => (a.salary ?? 0) > 0 && !young.includes(a)).sort((a, b) => competeValue(a) + pace82(a) - (competeValue(b) + pace82(b))).slice(0, 4);
 
     // ---- Sell: one of ours for picks (preferred), a young player, and salary back when matching needs it ----
     const returns: BrainstormAsset[][] = [];
@@ -344,9 +364,9 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
       finish("sell", team, focus, threeVersions(input, team, cands, "sell", floor), floor ? [`your "gives too much" raised the least we take by ${floor.toFixed(2)} a game`] : []);
     }
 
-    // ---- Buy: a shopped player who fits 2029-30, for our picks and expiring salary ----
+    // ---- Buy: a shopped player who fits the compete season, for our picks and expiring salary ----
     const shopped = new Set(team.shopping.map(nameKey));
-    const targets = team.players.filter((a) => shopped.has(nameKey(a.name)) && (a.values[3] ?? 0) > 0 && (a.age ?? 99) <= 27);
+    const targets = team.players.filter((a) => shopped.has(nameKey(a.name)) && competeValue(a) > 0 && (a.age ?? 99) <= 27);
     if (targets.length) {
       const myPicks = [...input.me.picks].sort((a, b) => (b.values.reduce((s, v) => s + v, 0)) - a.values.reduce((s, v) => s + v, 0));
       const firsts = myPicks.filter((p) => p.pick?.round === 1).slice(0, 10);

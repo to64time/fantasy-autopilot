@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { requireRuleset } from "@fa/rules";
 import { expectedUsageFacts } from "../src/facts";
-import { DEFAULT_PARAMS, type Fitted, forecastPlayer } from "../src/forecast";
+import { DEFAULT_PARAMS, type Fitted, forecastPlayer, projectedStats } from "../src/forecast";
+import { scoreStatLine } from "@fa/scoring";
 import { HAZARD_HORIZON, type HealthyHazard, defaultHealthyHazard, fitHealthyHazard, hazardPlayAhead, monotoneNonIncreasing } from "../src/hazard";
 import { type HandcuffPair, eligiblePair, fitHandcuff, pairShare } from "../src/handcuff";
 import { IR_MINIMUM_WEEKS, PERSISTENCE_HORIZON, consecutiveMissed, defaultIrReturn, defaultPersistence, fitIrReturn, fitPersistence, injuryGroup, irMissedBucket, irPlayProbabilityAhead, playProbabilityAhead, seasonBucket } from "../src/persistence";
@@ -72,6 +73,12 @@ describe("forecast: a second projection source", () => {
     const fc = forecastPlayer(rs, half, { position: "WR", rank: 1, source: 10, usage, pPlay: 1 });
     expect(fc.parts.usage).toBeCloseTo(4, 6);
     expect(fc.rawIfPlays).toBeCloseTo(0.5 * 15 + 0.5 * 4, 6);
+  });
+  it("scores a defense's points allowed at the bracket of the projected mean, as projectedStats documents (audit BUG-074)", () => {
+    const stats = { def_sack: 2.5, def_int: 0.8, def_pts_allowed: 20.6 };
+    expect(projectedStats(stats, "DEF")).toBe(stats); // passed through: no bracket expectation is taken
+    const usage = forecastPlayer(rs, fit(), { position: "DEF", usage: { stats, weight: 1 }, pPlay: 1 }).parts.usage;
+    expect(usage).toBeCloseTo(scoreStatLine(rs, "DEF", stats).total, 9);
   });
 });
 

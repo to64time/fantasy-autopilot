@@ -11,6 +11,8 @@
  * row itself and starts `hawks-execute-now`, whose push lists what changed; the best lineup wins even over Kyle's own
  * edits that day (his choice).
  * Observe mode records only. A login bounce raises an exception and an informational alert: Kyle refreshes the cookie.
+ * An illegal plan raises one and pushes too, and a run held by open exceptions sends the held push, once per exception
+ * per Pacific day (audit BUG-005: the lineups used to stop in silence).
  */
 import { idempotencyKeys, logger, task, tasks } from "@trigger.dev/sdk";
 import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
@@ -19,7 +21,7 @@ import { easternDay, saveSnapshot } from "@fa/ingest";
 import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
 import { composeAlert } from "@fa/notify";
 import { eq } from "drizzle-orm";
-import { splitByPolicy } from "../lib/alerts";
+import { heldPushOncePerDay, notePushed, splitByPolicy } from "../lib/alerts";
 import { autoSubmit } from "../lib/auto";
 import { hawksPreTipBooking } from "../lib/bookings";
 import { env } from "../lib/env";
@@ -27,7 +29,7 @@ import { push } from "../lib/push";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
-import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
+import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
 import { contractReminders, frontOfficeConfig } from "../lib/hawks-contracts";
 import { freeAgentPush } from "../lib/hawks-free-agents";
 import { brainstormDigest } from "../lib/hawks-brainstorm";
@@ -37,6 +39,8 @@ export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
 /** The task an Approve tap starts (hawks-execute.ts); its id lives here so the alert and the executor agree on it. */
 export const HAWKS_EXECUTE_NOW = "hawks-execute-now";
+/** Where a push about an exception that holds the Hawks opens: the site's Exceptions page. */
+export const HAWKS_EXCEPTIONS_URL = () => `${env.approvalBaseUrl()}/exceptions`;
 
 export async function runHawksDaily(opts: { reason: string; date?: string } = { reason: "scheduled" }) {
   const { db, close } = openPostgres(env.databaseUrl());
@@ -47,6 +51,8 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     try {
       const r = await contractReminders(db, { now: new Date(), notify: (p) => notifyHawks({ title: p.title, body: p.body, mode: "info", url: `${env.approvalBaseUrl()}${p.path}`, expiresAt: new Date(Date.now() + 86_400_000) }) });
       if (r.created || r.pushes || r.expired || r.cancelled) logger.info("contract reminders", r);
+      // A push no channel took is tried again at the next run (audit BUG-059).
+      if (r.failed) logger.warn("contract reminder push not delivered; the next run tries again", { errors: r.errors });
     } catch (e) {
       logger.warn("contract reminders failed", { error: (e as Error).message });
     }
@@ -68,7 +74,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     }
     if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) return { skipped: "paused" };
     const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
-    if (blocking.length && league.mode !== "observe") return { skipped: "exceptions", kinds: blocking.map((e) => e.kind) };
+    if (blocking.length && league.mode !== "observe") {
+      // Never silently (audit BUG-005: a stale Fantrax cookie or an illegal plan stopped the auto lineups for days and
+      // nobody knew): the held push, once per exception per Pacific day (three plan runs a day would be a flood).
+      const held = await heldPushOncePerDay(db, { leagueId: HAWKS_LEAGUE_ID, label: "Hawks", reason: opts.reason, blocking, now: new Date(), send: (p) => notifyHawks({ ...p, mode: "info", priority: 4, url: HAWKS_EXCEPTIONS_URL() }) });
+      if (held.error) logger.error("hawks held push failed; the next skipped run tries again", { error: held.error });
+      return { skipped: "exceptions", kinds: blocking.map((e) => e.kind), pushed: held.pushed };
+    }
 
     const now = new Date();
     const date = opts.date ?? easternDay(now);
@@ -108,14 +120,20 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       if (e instanceof FantraxBrowserUnavailableError) {
         // Nothing was sent; informational, so it holds nothing and the next run simply tries again.
         logger.warn("hawks plan skipped: Browserless unavailable", { error: e.message });
-        const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "browser-unavailable", message: "Browserless could not open a browser for the Hawks planner, so the run was skipped; the next scheduled run tries again. If it keeps happening, check the Browserless account (docs/SETUP.md §8).", blocks: false });
-        if (raised.created) await notifyHawks({ title: "Hawks: Browserless unavailable", body: `The ${date} plan was skipped: Browserless could not open a browser. The next scheduled run tries again.`, mode: "info" });
+        const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "browser-unavailable", message: `Browserless could not open a browser for the Hawks planner, or Fantrax answered busy (${(e as Error).message.slice(0, 200)}), so the run was skipped; the next scheduled run tries again. If it keeps happening, check the Browserless account (docs/SETUP.md §8).`, blocks: false });
+        if (raised.created) await notifyHawks({ title: "Hawks: Browserless unavailable", body: `The ${date} plan was skipped: Browserless could not open a browser, or Fantrax answered busy. The next scheduled run tries again.`, mode: "info" });
         return { skipped: "browser-unavailable" };
       }
       const stop = fantraxSignInStop(e, "planner");
       if (!stop) throw e;
-      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: stop.kind, message: stop.message });
-      await notifyHawks({ title: stop.title, body: stop.body, mode: "info" });
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: stop.kind, message: stop.message });
+      // Noted as heard once delivered, so today's held pushes do not repeat it (audit BUG-005).
+      try {
+        await notifyHawks({ title: stop.title, body: stop.body, mode: "info", priority: 4 });
+        await notePushed(db, HAWKS_LEAGUE_ID, [raised.id], new Date());
+      } catch (err) {
+        logger.error("hawks sign-in push failed; the next skipped run's held push says it", { error: (err as Error).message });
+      }
       return { skipped: stop.skipped };
     } finally {
       await fx?.close();
@@ -177,7 +195,17 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     }
     const errors = day.plan.violations.filter((v) => v.severity === "error");
     if (errors.length) {
-      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "illegal-plan", message: `The Hawks plan for ${date} breaks the rules: ${errors.map((v) => v.message).join("; ")}` });
+      const message = `The Hawks plan for ${date} breaks the rules: ${errors.map((v) => v.message).join("; ")}`;
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "illegal-plan", message });
+      // It holds every Hawks lineup until resolved: Kyle hears it now (audit BUG-005), and the held push once a day after.
+      if (raised.created) {
+        try {
+          await notifyHawks({ ...illegalPlanPush(date, errors.map((v) => v.message)), mode: "info", priority: 4, url: HAWKS_EXCEPTIONS_URL() });
+          await notePushed(db, HAWKS_LEAGUE_ID, [raised.id], now);
+        } catch (err) {
+          logger.error("hawks illegal-plan push failed; the next skipped run's held push says it", { error: (err as Error).message });
+        }
+      }
       return { skipped: "illegal-plan", errors };
     }
     if (!day.plan.moves.length) return { date, moves: 0, text: day.text };
@@ -199,6 +227,11 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       actor: "planner:hawks",
       explanation: { moves: day.plan.moves, expected: day.plan.expected, currentExpected: day.plan.currentExpected, text: day.text, sourcesAsOf: day.sourcesAsOf, reason: opts.reason },
       approvalExpiresAt: earliestTip ?? new Date(now.getTime() + 10 * 3_600_000),
+      // The plan has moves only when Fantrax, read live by this run, differs from the wanted lineup: so a row of the same
+      // lineup that ended (saved then reverted on Fantrax, failed, expired, closed by the system) is made again as a new
+      // revision, which the run submits or alerts like any new lineup (audit BUG-004: the 3 PM and pre-tip runs used to
+      // find the dead row and do nothing, silently).
+      reopenTerminal: hawksLineupReopen(league.mode),
     });
     const action = recorded.action;
     // A new lineup for a day that already has an open row (the 3 PM re-check after injury news) supersedes the older
@@ -236,6 +269,15 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
   } finally {
     await close();
   }
+}
+
+/**
+ * When a Hawks plan records again a lineup whose row ended (audit BUG-004): in recommend mode, any ended row (saved and
+ * then reverted on Fantrax, failed, expired, closed by the system), since the plan has moves only when Fantrax, read live
+ * by the same run, still differs; never a lineup Kyle rejected himself (`@fa/db` rejectedByKyle), never in observe mode.
+ */
+export function hawksLineupReopen(mode: string): (existing: { status: string }, ending: { actor: string } | undefined) => boolean {
+  return (existing, ending) => mode === "recommend" && !(existing.status === "cancelled" && /^kyle\b/i.test(ending?.actor ?? ""));
 }
 
 /** One Hawks push (ntfy, and Slack when set up). */

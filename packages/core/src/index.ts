@@ -62,12 +62,18 @@ export const TERMINAL_STATUSES: ReadonlySet<ActionStatus> = new Set([
   "cancelled",
 ]);
 
-/** Allowed status changes. Anything else is refused by the ledger. */
+/**
+ * Allowed status changes. Anything else is refused by the ledger.
+ *  - `awaiting_approval → alerted`: a move waiting for Approve becomes a by-hand move (its type left the ladder after
+ *    the alert went out, and Kyle makes it himself, then Done; audit BUG-012).
+ *  - `submitted → cancelled`: Kyle withdraws a move he approved before an executor ran it (audit BUG-014). The
+ *    executors re-read the row right before each save, so a withdrawn move is not sent.
+ */
 export const ACTION_TRANSITIONS: Readonly<Record<ActionStatus, readonly ActionStatus[]>> = {
   proposed: ["awaiting_approval", "alerted", "submitted", "expired", "cancelled"],
-  awaiting_approval: ["submitted", "expired", "cancelled"],
+  awaiting_approval: ["submitted", "alerted", "expired", "cancelled"],
   alerted: ["confirmed", "reported_done", "expired", "cancelled"],
-  submitted: ["confirmed", "failed", "expired"],
+  submitted: ["confirmed", "failed", "expired", "cancelled"],
   confirmed: [],
   reported_done: ["confirmed"],
   failed: [],
@@ -78,13 +84,14 @@ export const ACTION_TRANSITIONS: Readonly<Record<ActionStatus, readonly ActionSt
 /**
  * What a tap on an alert button means for the ledger: the step whose `from` is the action's current
  * status. "Done" only applies to a move that was alerted (the alert marks it so when it goes out);
- * approve and reject also take a move still `proposed`, the state a planner-queued move is in.
+ * approve and reject also take a move still `proposed`, the state a planner-queued move is in. Reject also takes an
+ * approved move no executor has run yet (`submitted`): Kyle withdrawing his Approve (audit BUG-014).
  */
 export type ApprovalDecision = "approve" | "reject" | "done";
 export const APPROVAL_TRANSITIONS: Readonly<Record<ApprovalDecision, ReadonlyArray<{ from: ActionStatus; to: ActionStatus }>>> = {
   done: [{ from: "alerted", to: "reported_done" }],
   approve: [{ from: "awaiting_approval", to: "submitted" }, { from: "proposed", to: "submitted" }],
-  reject: [{ from: "awaiting_approval", to: "cancelled" }, { from: "alerted", to: "cancelled" }, { from: "proposed", to: "cancelled" }],
+  reject: [{ from: "awaiting_approval", to: "cancelled" }, { from: "alerted", to: "cancelled" }, { from: "proposed", to: "cancelled" }, { from: "submitted", to: "cancelled" }],
 };
 
 export const AUTOMATION_LEVELS = ["off", "observe", "recommend", "approve", "auto"] as const;
@@ -119,6 +126,26 @@ export function idempotencyKey(input: {
       payload: input.payload,
     }),
   );
+}
+
+/**
+ * The key of a move's later revision (audit BUG-004): the same move made again in the same period after its earlier row
+ * ended (confirmed, failed, expired, cancelled) is a new row whose key is the base key plus `:r<n>`, n = 2, 3, ...; the
+ * first row keeps the base key. The unique constraint still makes each revision impossible to record twice.
+ */
+export function revisionKey(baseKey: string, revision: number): string {
+  return revision <= 1 ? baseKey : `${baseKey}:r${revision}`;
+}
+
+/** The base key and revision number of a stored key (`<base>` is revision 1, `<base>:r<n>` revision n). */
+export function keyRevision(key: string): { base: string; revision: number } {
+  const m = /^(.*):r(\d+)$/.exec(key);
+  return m ? { base: m[1]!, revision: Number(m[2]) } : { base: key, revision: 1 };
+}
+
+/** True for an actor that is Kyle himself (the site, an alert link, Slack, ntfy): "kyle:site", "kyle:link"... */
+export function isKyleActor(actor: string | null | undefined): boolean {
+  return !!actor && /^kyle\b/i.test(actor);
 }
 
 /**

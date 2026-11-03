@@ -137,6 +137,22 @@ describe("trade ideas", () => {
     expect(led[0]!.sells).toEqual(["vetA"]);
     expect(led[1]!.sells).toBeUndefined();
   });
+
+  it("never offers an untouchable, by name as front-office.json spells it (audit BUG-028)", () => {
+    const pet: DynastyAsset = { id: "fx-pet", name: "Darryn Peterson", kind: "player", values: [1300, 1500, 1700, 1600, 1500] };
+    const me = [pet, asset("vet", [1500, 900, 500, 300, 100]), asset("depth", [400, 400, 400, 400, 400])];
+    const them = [asset("kid1", [900, 1300, 1600, 1800, 1900]), asset("kid2", [600, 900, 1100, 1200, 1300]), asset("star", [1700, 1700, 1700, 1700, 1700])];
+    const opts = { seasons: 5, decay: 0.9, gamesLeft: 75, minGain: Number.NEGATIVE_INFINITY, perTeam: 1000, lineup };
+    const teams = [{ teamId: "t", name: "T", timeline: "contender" as const, assets: them }];
+    const rules = JSON.parse(readFileSync(join(__dirname, "../../../leagues/hawks/front-office.json"), "utf8")).trades as { untouchable: string[] };
+    expect(rules.untouchable).toContain("Darryn Peterson");
+    // Without the rule the search does offer him; with it, no idea gives him, and the others stay.
+    expect(leagueIdeas({ assets: me }, teams, opts).some((i) => i.give.includes("fx-pet"))).toBe(true);
+    const ideas = leagueIdeas({ assets: me }, teams, { ...opts, untouchable: rules.untouchable });
+    expect(ideas.length).toBeGreaterThan(0);
+    expect(ideas.some((i) => i.give.includes("fx-pet") || i.giveNames.includes("Darryn Peterson"))).toBe(false);
+    expect(leagueIdeas({ assets: me }, teams, { ...opts, untouchable: ["darryn peterson"] }).some((i) => i.give.includes("fx-pet"))).toBe(false);
+  });
 });
 
 describe("the salary check and the drafted post", () => {

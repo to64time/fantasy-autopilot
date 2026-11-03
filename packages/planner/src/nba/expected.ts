@@ -22,6 +22,15 @@ import { scoreStatLine } from "@fa/scoring";
 /** Kyle's call later; v0 uses these documented factors. OFS/OUT are certain; GTD is a coin flip until a model says otherwise. */
 export const AVAILABILITY_FACTOR: Record<string, number> = { OUT: 0, OFS: 0, GTD: 0.5, unknown: 0.75 };
 
+/**
+ * P(plays) in his next game for a player on ESPN's injury list, from `AVAILABILITY_FACTOR` (a status the table does not
+ * hold: 0.5). The one table for today's expectation and the rest of season's next game (audit BUG-062: the rest of
+ * season read "unknown" as healthy and GTD as half the healthy rate).
+ */
+export function availabilityFactor(status: string): number {
+  return AVAILABILITY_FACTOR[status] ?? 0.5;
+}
+
 export interface ExpectationInput {
   ruleset: Ruleset;
   /** The player's position for scoring (any eligible token; the Hawks score every position alike). */
@@ -82,7 +91,7 @@ export function dailyExpectation(input: ExpectationInput): Expectation {
   if (!input.tipoff) return { expected: 0, perGame, availability: 0, games: played.length, note: "no game today", minutesFallback: placeholder };
   if (input.onIl) return { expected: 0, perGame, availability: 0, games: played.length, note: "on IL (FODS)", minutesFallback: placeholder };
   const status = input.injury?.fantasyStatus;
-  const availability = status ? AVAILABILITY_FACTOR[status] ?? 0.5 : 1;
+  const availability = status ? availabilityFactor(status) : 1;
   const why = status ? `${status}${input.injury?.injury ? ` (${input.injury.injury})` : ""}` : "healthy";
   const unit = placeholder ? "min" : "pts";
   const note = `${why}; ${perGame.toFixed(1)} ${unit}/g over ${played.length}${prior}${placeholder ? "; minutes stand in for points until the scoring is fitted" : ""}`;
@@ -108,7 +117,7 @@ function fittedExpectation(input: ExpectationInput, fit: NbaFit): Expectation {
   let availability: number;
   let why: string;
   if (status) {
-    availability = AVAILABILITY_FACTOR[status] ?? 0.5;
+    availability = availabilityFactor(status);
     why = `${status}${input.injury?.injury ? ` (${input.injury.injury})` : ""}`;
   } else if (fit.params.appearance && input.appearances?.length) {
     availability = tonightPlayRate(input.appearances, fit.params);

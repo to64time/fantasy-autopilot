@@ -11,7 +11,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import type { TalkPush } from "@fa/planner";
 import { and, eq } from "drizzle-orm";
-import { LEAGUE_TALK_KIND, MissingSlackTokenError, SLACK_MESSAGES_KIND, TALK_PUSHED_KIND, type SlackMessagesSnapshot, readSlack, slackReadFailed, talkTeams } from "../src/lib/hawks-slack";
+import { LEAGUE_TALK_KIND, MissingSlackTokenError, SLACK_MESSAGES_KIND, TALK_PUSHED_KIND, type SlackMessagesSnapshot, readSlack, slackReadFailed, slackSettings, talkTeams } from "../src/lib/hawks-slack";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = JSON.parse(readFileSync(`${root}fixtures/hawks/slack/tradeblock-2026-10-28.json`, "utf8"));
@@ -94,6 +94,78 @@ describe("the Slack read", () => {
     expect(await kinds(db, SLACK_MESSAGES_KIND)).toHaveLength(2);
     expect(await kinds(db, LEAGUE_TALK_KIND)).toHaveLength(2);
     expect(pushes).toHaveLength(1);
+    await close();
+  });
+
+  it("a read cut off by Slack's page cap pushes nothing, like the backfill (audit BUG-045)", async () => {
+    const { db, close, pushes, notify } = await setup();
+    const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    // The same new Portland post as above, but this read hit the page cap: a backlog, not new talk.
+    const inner = new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users });
+    const capped = Object.assign(Object.create(inner), { searchSince: async (d: string) => ({ ...(await inner.searchSince(d)), truncated: true }) });
+    const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: capped, notify, config, days: 30 });
+    expect(r.fresh).toBe(1);
+    expect(r.pushed).toEqual([]);
+    expect(pushes).toEqual([]);
+    expect(r.note).toMatch(/page cap cut off older messages, so no pushes this read$/);
+    await close();
+  });
+
+  it("parses the talk from every message stored in the 30-day window, not the 10 days used to de-duplicate (audit BUG-021)", async () => {
+    const { db, close, notify } = await setup();
+    // The backfill on Oct 28: the messages up to Oct 27.
+    const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    // Nov 10, 13 days on: one new post. The backfill snapshot is past the 10-day de-duplication window, yet its posts
+    // from Oct 23-27 are inside Kyle's 30 days and stay in the talk; the August ones are outside it.
+    const portland = fx.messages[0] as SlackMessage;
+    const nov10: SlackMessage = { ...portland, id: "C0TRADEBLOCK01:1794326400.000100", ts: "1794326400.000100", at: "2026-11-10T13:00:00.000Z", text: "Still shopping Myles Turner" };
+    const now = new Date("2026-11-10T14:00:00Z");
+    const r = await readSlack(db, { now, client: new RecordedSlack({ messages: [...first, nov10], conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    expect(r.fresh).toBe(1);
+    const ids = r.talk!.posts.map((p) => p.id);
+    expect(ids).toContain(nov10.id);
+    expect(ids).toContain("C0TRADEBLOCK01:1792758560.000300"); // Oct 23, from the backfill
+    expect(ids).toContain("D0DENVERDM0001:1793136000.000700"); // Oct 27 DM, from the backfill
+    expect(ids).not.toContain("C0TRADEBLOCK01:1785794984.000400"); // Aug 3: older than 30 days
+    // A quiet read the next day rebuilds the talk once, so posts age out of the window day by day.
+    const talks = async () => (await kinds(db, LEAGUE_TALK_KIND)).length;
+    const before = await talks();
+    await readSlack(db, { now: new Date("2026-11-11T16:00:00Z"), client: new RecordedSlack({ messages: [...first, nov10], conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    expect(await talks()).toBe(before + 1);
+    await readSlack(db, { now: new Date("2026-11-11T17:00:00Z"), client: new RecordedSlack({ messages: [...first, nov10], conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    expect(await talks()).toBe(before + 1);
+    // With a 7-day window (front-office.json slack.days), only the newest post is in it.
+    const short = await readSlack(db, { now: new Date("2026-11-12T16:00:00Z"), client: new RecordedSlack({ messages: [...first, nov10], conversations: fx.conversations, users: fx.users }), notify, config, days: 7 });
+    expect(short.talk!.posts.map((p) => p.id)).toEqual([nov10.id]);
+    await close();
+  });
+
+  it("reads Kyle's window and push choice from front-office.json, with the defaults when it cannot (audit BUG-021)", () => {
+    expect(slackSettings()).toEqual({ days: 30, push: true });
+    expect(slackSettings(undefined, () => ({ connection: "user-token", channels: "all", dms: true, draft: true, push: false, days: 14 }))).toEqual({ days: 14, push: false });
+    expect(slackSettings(undefined, () => undefined)).toEqual({});
+    const warned: string[] = [];
+    expect(
+      slackSettings(
+        (m) => void warned.push(m),
+        () => {
+          throw new Error("bad json");
+        },
+      ),
+    ).toEqual({});
+    expect(warned).toHaveLength(1);
+  });
+
+  it("pushes nothing when Kyle turned Slack pushes off", async () => {
+    const { db, close, pushes, notify } = await setup();
+    const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config });
+    const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users }), notify, config, push: false });
+    expect(r.fresh).toBe(1);
+    expect(r.pushed).toEqual([]);
+    expect(pushes).toEqual([]);
     await close();
   });
 

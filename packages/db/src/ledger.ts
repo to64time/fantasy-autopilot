@@ -2,7 +2,8 @@
  * The action ledger: record an intended move once, move it through its lifecycle safely.
  *
  * Guarantees:
- *  - recordIntent is idempotent: the same move (same idempotency key) returns the existing row.
+ *  - recordIntent is idempotent: the same move (same idempotency key) returns the existing row; a caller may opt in to
+ *    record it again as a new revision once that row has ended (audit BUG-004).
  *  - transition only moves a row from the status the caller expects, and only along ACTION_TRANSITIONS.
  *    Two racing callers get one winner; the loser learns the current status and does nothing.
  *  - every change appends an action_events row in the same transaction.
@@ -14,13 +15,20 @@ import {
   type ActionStatus,
   type ActionType,
   type Period,
+  TERMINAL_STATUSES,
   idempotencyKey,
+  isKyleActor,
+  keyRevision,
   periodKey,
+  revisionKey,
 } from "@fa/core";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
-import { type Action, type ActionProvenance, actionEvents, actions, pauses } from "./schema";
+import { type Action, type ActionEvent, type ActionProvenance, actionEvents, actions, pauses } from "./schema";
+
+/** The step that ended a row: its newest status change (notes that leave the status alone are skipped). */
+export type EndingEvent = Pick<ActionEvent, "fromStatus" | "toStatus" | "actor" | "note" | "at">;
 
 export interface IntentInput {
   leagueId: string;
@@ -34,56 +42,124 @@ export interface IntentInput {
   planId?: string;
   approvalExpiresAt?: Date;
   note?: string;
+  /**
+   * Opt-in (audit BUG-004): when the move's latest row has ended (confirmed, reported done, failed, expired, cancelled)
+   * and this returns true, the move is recorded again as a new row, its next revision (`revisionKey`). Without it, or
+   * when it returns false, the ended row is returned unchanged, as before. An open row is always returned as it is.
+   */
+  reopenTerminal?: (existing: Action, ending: EndingEvent | undefined) => boolean;
 }
 
 export interface RecordResult {
   action: Action;
-  /** False when the move was already in the ledger; the existing row is returned unchanged. */
+  /** False when the move was already in the ledger; the existing row (its latest revision) is returned unchanged. */
   created: boolean;
+  /** 1 for the base key; n for the row keyed `<base>:r<n>`. */
+  revision: number;
+  /** Set when this row is a new revision: the ended row it follows. */
+  reopenedFrom?: string;
 }
 
 export function isAllowedTransition(from: ActionStatus, to: ActionStatus): boolean {
   return ACTION_TRANSITIONS[from].includes(to);
 }
 
-/** Record an intended move. A duplicate (same league, period, type and contents) returns the existing row. */
+/** Kyle himself turned the row down (a Reject / Skip from an alert, the site or Slack): a reopen rule never overrides that. */
+export function rejectedByKyle(existing: Pick<Action, "status">, ending: EndingEvent | undefined): boolean {
+  return existing.status === "cancelled" && isKyleActor(ending?.actor);
+}
+
+/**
+ * The row may have reached the platform: it was confirmed, Kyle said he made it, or a save was posted and not confirmed
+ * (a failed note starting "posted"). A reopen rule recording such a move again should first know the platform still
+ * differs (a read newer than the row's end), so a duplicate is never sent on stale information.
+ */
+export function mayHaveReachedPlatform(existing: Pick<Action, "status">, ending: EndingEvent | undefined): boolean {
+  if (existing.status === "confirmed" || existing.status === "reported_done") return true;
+  return existing.status === "failed" && /^posted\b/.test(ending?.note ?? "");
+}
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** The latest revision of a move by its base key (the row keyed `<base>` or `<base>:r<n>` with the largest n). */
+async function latestRevisionIn(tx: Db | Tx, baseKey: string): Promise<{ action: Action; revision: number } | undefined> {
+  const rows = await tx
+    .select()
+    .from(actions)
+    .where(or(eq(actions.idempotencyKey, baseKey), like(actions.idempotencyKey, `${baseKey}:r%`)));
+  let best: { action: Action; revision: number } | undefined;
+  for (const r of rows) {
+    const k = keyRevision(r.idempotencyKey);
+    if (k.base !== baseKey) continue;
+    if (!best || k.revision > best.revision) best = { action: r, revision: k.revision };
+  }
+  return best;
+}
+
+/**
+ * The move's current row by its idempotency key (`@fa/core` idempotencyKey): its latest revision. Every lookup of a row
+ * by key goes through here, since a move made again after an ended row lives under `<key>:r<n>` (audit BUG-004).
+ */
+export async function actionByKey(db: Db, baseKey: string): Promise<Action | undefined> {
+  return (await latestRevisionIn(db, keyRevision(baseKey).base))?.action;
+}
+
+/**
+ * Record an intended move. A duplicate (same league, period, type and contents) returns the existing row: its latest
+ * revision. When that row has ended and `reopenTerminal` says so, the move is recorded again under its next revision
+ * key (audit BUG-004); the unique constraint keeps every revision single, so two racing callers get one row.
+ */
 export async function recordIntent(db: Db, input: IntentInput): Promise<RecordResult> {
-  const key = idempotencyKey({ leagueId: input.leagueId, period: input.period, type: input.type, payload: input.payload });
-  const id = randomUUID();
+  const base = idempotencyKey({ leagueId: input.leagueId, period: input.period, type: input.type, payload: input.payload });
   return db.transaction(async (tx) => {
-    const inserted = await tx
-      .insert(actions)
-      .values({
-        id,
-        leagueId: input.leagueId,
-        periodKey: periodKey(input.period),
-        type: input.type,
-        status: "proposed",
-        idempotencyKey: key,
-        payload: input.payload,
-        explanation: input.explanation ?? null,
-        provenance: input.provenance ?? null,
-        planId: input.planId ?? null,
-        approvalExpiresAt: input.approvalExpiresAt ?? null,
-      })
-      .onConflictDoNothing({ target: actions.idempotencyKey })
-      .returning();
-    const row = inserted[0];
-    if (row) {
-      await tx.insert(actionEvents).values({
-        id: randomUUID(),
-        actionId: row.id,
-        fromStatus: null,
-        toStatus: "proposed",
-        actor: input.actor,
-        note: input.note ?? null,
-      });
-      return { action: row, created: true };
-    }
-    const existing = await tx.select().from(actions).where(eq(actions.idempotencyKey, key));
-    const found = existing[0];
-    if (!found) throw new Error("Insert conflicted but no row with that idempotency key exists.");
-    return { action: found, created: false };
+    const insert = async (key: string): Promise<Action | undefined> => {
+      const inserted = await tx
+        .insert(actions)
+        .values({
+          id: randomUUID(),
+          leagueId: input.leagueId,
+          periodKey: periodKey(input.period),
+          type: input.type,
+          status: "proposed",
+          idempotencyKey: key,
+          payload: input.payload,
+          explanation: input.explanation ?? null,
+          provenance: input.provenance ?? null,
+          planId: input.planId ?? null,
+          approvalExpiresAt: input.approvalExpiresAt ?? null,
+        })
+        .onConflictDoNothing({ target: actions.idempotencyKey })
+        .returning();
+      const row = inserted[0];
+      if (row) {
+        await tx.insert(actionEvents).values({
+          id: randomUUID(),
+          actionId: row.id,
+          fromStatus: null,
+          toStatus: "proposed",
+          actor: input.actor,
+          note: input.note ?? null,
+        });
+      }
+      return row;
+    };
+    const first = await insert(base);
+    if (first) return { action: first, created: true, revision: 1 };
+    const latest = await latestRevisionIn(tx, base);
+    if (!latest) throw new Error("Insert conflicted but no row with that idempotency key exists.");
+    const unchanged = { action: latest.action, created: false, revision: latest.revision };
+    if (!input.reopenTerminal || !TERMINAL_STATUSES.has(latest.action.status)) return unchanged;
+    const events = await tx.select().from(actionEvents).where(eq(actionEvents.actionId, latest.action.id)).orderBy(actionEvents.at);
+    const ending = events.filter((e) => e.fromStatus !== e.toStatus).at(-1);
+    if (!input.reopenTerminal(latest.action, ending)) return unchanged;
+    const next = latest.revision + 1;
+    const key = revisionKey(base, next);
+    const row = await insert(key);
+    if (row) return { action: row, created: true, revision: next, reopenedFrom: latest.action.id };
+    // Another caller recorded the same revision first: that row is the move.
+    const [raced] = await tx.select().from(actions).where(eq(actions.idempotencyKey, key));
+    if (!raced) throw new Error("Insert conflicted but no row with that idempotency key exists.");
+    return { action: raced, created: false, revision: next };
   });
 }
 
@@ -164,7 +240,9 @@ export async function restampOpenAction(db: Db, input: { actionId: string; expla
 
 export async function recordNote(db: Db, input: { actionId: string; status: ActionStatus; actor: string; note: string; data?: unknown }): Promise<boolean> {
   return db.transaction(async (tx) => {
-    const [row] = await tx.select({ status: actions.status }).from(actions).where(eq(actions.id, input.actionId));
+    // FOR UPDATE (audit BUG-053): a transition racing this note waits for it, so a "still submitted" note can never be
+    // written after another executor moved the row on; the check and the insert are one step.
+    const [row] = await tx.select({ status: actions.status }).from(actions).where(eq(actions.id, input.actionId)).for("update");
     if (row?.status !== input.status) return false;
     await tx.insert(actionEvents).values({ id: randomUUID(), actionId: input.actionId, fromStatus: input.status, toStatus: input.status, actor: input.actor, note: input.note, data: input.data ?? null });
     return true;
@@ -263,6 +341,19 @@ export async function isPaused(db: Db, leagueId: string, actionType: ActionType)
         ),
       ),
     )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/**
+ * Is the whole league paused (a global pause, or a league pause with no action type)? A pause on one action type alone
+ * is not this: a plan run still goes ahead and only that type's moves wait (audit BUG-055).
+ */
+export async function isLeaguePaused(db: Db, leagueId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: pauses.id })
+    .from(pauses)
+    .where(and(isNull(pauses.clearedAt), or(isNull(pauses.leagueId), and(eq(pauses.leagueId, leagueId), isNull(pauses.actionType)))))
     .limit(1);
   return rows.length > 0;
 }

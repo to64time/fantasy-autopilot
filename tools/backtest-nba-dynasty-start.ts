@@ -3,7 +3,7 @@
  * team's first N games) move his later seasons beyond the aging curve A2? Trained on pairs through 2017, C* chosen on
  * train by cross-validation, scored once on origins 2018-2024, shipped per checkpoint where it beats A2 on both metrics.
  *   pnpm backtest:nba:dynasty:start [--raw ./data/raw/nba/history] [--out docs/backtest/nba-dynasty-start.json]
- *                                   [--write-fit fixtures/models/nba-dynasty-v1.json]
+ *                                   [--write-fit fixtures/models/nba-dynasty-v1.json --version <above the live>]
  * Inputs as the dynasty study's (player_box_<2003-2026>.parquet, nba_stats_season_<2003-2026>.csv).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,14 +13,18 @@ import { DYNASTY_STUDY, START_STUDY, type StartEvaluation, type StartSample, a2P
 import { ESPN_TEAM_IDS, parseCsv, parseNbaPlayerBox, parseParquet } from "@fa/ingest";
 import { type AgingHorizon, type DynastyFit, type DynastySeason, type StartRule, buildDynastySeason, seasonStartLines, startFeatures } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { guardFitWrite } from "./lib/fit-guard";
 
 const { values } = parseArgs({
   options: {
     raw: { type: "string", default: "./data/raw/nba/history" },
     out: { type: "string", default: "docs/backtest/nba-dynasty-start.json" },
     "write-fit": { type: "string" },
+    /** The written fit's version (default nba-dynasty-v1.1); it must be above the fixture it replaces (audit BUG-075). */
+    version: { type: "string", default: "nba-dynasty-v1.1" },
   },
 });
+guardFitWrite(values["write-fit"], values.version!);
 const raw = values.raw!;
 const FIRST = 2003;
 const LAST = 2026;
@@ -113,9 +117,10 @@ console.log(`report -> ${values.out} (${Date.now() - t0} ms)`);
 if (values["write-fit"]) {
   const fit = JSON.parse(readFileSync(values["write-fit"], "utf8")) as DynastyFit;
   const notes = (fit.notes ?? []).filter((x) => !x.startsWith("start "));
+  // Either way the start block changes, so the fit takes the new version (checked above the live one: audit BUG-075).
+  fit.version = values.version!;
   if (shipped.length) {
     fit.aging.start = { rule: cStar.rule, ...(cStar.rule === "C1" ? { K: cStar.K } : {}), checkpoints: refit };
-    fit.version = "nba-dynasty-v1.1";
     notes.push(`start ${cStar.rule}${cStar.rule === "C1" ? ` K=${cStar.K}` : ""}: ships at N = ${shipped.join(", ")} (beats A2 on the slice summary and the later-seasons rank on test origins ${START_STUDY.testFirstOrigin}-2024); refit on every pair through ${LAST}; study C in docs/NBA-DYNASTY.md`);
   } else {
     delete fit.aging.start;

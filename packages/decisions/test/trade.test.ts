@@ -238,3 +238,44 @@ describe("the simulated valuation", () => {
     expect(e.length).toBeGreaterThan(0);
   });
 });
+
+describe("each side in its own weeks (audit BUG-032)", () => {
+  // My weights: every week counts. Theirs: they are out of it in the last two weeks (their playoff odds).
+  const mineW = [1, 1, 1, 1];
+  const theirW = [1, 1, 0, 0];
+  const withBase = (ps: readonly TradePlayer[]) => ps.map((x) => ({ ...x, base: [...x.weekly] }));
+  const m = withBase(mine), t = withBase(theirs);
+  const offer = { give: ["rb3"], get: ["owr2"] };
+  it("values the other side with its own weights and divides by its own week-equivalents; mine is untouched", () => {
+    const old = gradeTrade(rs, m, t, offer, { weeksEquivalent: 4, weights: mineW });
+    const own = gradeTrade(rs, m, t, offer, { weeksEquivalent: 4, weights: mineW, theirs: { weights: theirW, weeksEquivalent: 2 } });
+    expect(own.mine).toEqual(old.mine);
+    // Two of the four weeks count for them: half the delta, over two week-equivalents (the same per week here).
+    expect(own.theirs.delta).toBeCloseTo(old.theirs.delta / 2, 9);
+    expect(own.theirs.perWeek).toBeCloseTo(own.theirs.delta / 2, 9);
+    expect(own.theirs.before).toBeCloseTo(seasonValue(rs, t, 2).total, 9);
+    // A week they will not play is worth nothing to them, whatever it is worth to me.
+    const late = gradeTrade(rs, m, t, offer, { weeksEquivalent: 4, theirs: { weights: [0, 0, 0, 1], weeksEquivalent: 1 } });
+    expect(late.theirs.delta).toBeCloseTo(old.theirs.delta / 4, 9);
+    expect(late.theirs.perWeek).toBeCloseTo(late.theirs.delta, 9);
+  });
+  it("without their weights the grade is exactly as before, base or not", () => {
+    expect(gradeTrade(rs, m, t, offer, { weeksEquivalent: 4 })).toEqual(gradeTrade(rs, mine, theirs, offer, { weeksEquivalent: 4 }));
+  });
+  it("proposeTrades screens and grades each team on its own weights", () => {
+    const others = new Map([[2, t]]);
+    const plain = proposeTrades(rs, m, others, { limit: 50 });
+    const own = proposeTrades(rs, m, others, { limit: 50, teamWeights: new Map([[2, { weights: theirW, weeksEquivalent: 2 }]]) });
+    expect(own.length).toBeGreaterThan(0);
+    const key = (i: (typeof own)[number]) => `${i.offer.give.join("+")}|${i.offer.get.join("+")}`;
+    for (const idea of own) {
+      const again = gradeTrade(rs, m, t, idea.offer, { theirs: { weights: theirW, weeksEquivalent: 2 } });
+      expect(idea.grade.theirs.delta).toBeCloseTo(again.theirs.delta, 9);
+      expect(idea.grade.mine).toEqual(again.mine);
+      // The same idea on my weights for them had twice the delta: two of their four weeks count now.
+      const before = plain.find((x) => key(x) === key(idea));
+      if (before) expect(idea.grade.theirs.delta).toBeCloseTo(before.grade.theirs.delta / 2, 9);
+    }
+    expect(proposeTrades(rs, m, others, { limit: 50, teamWeights: new Map() })).toEqual(plain);
+  });
+});

@@ -13,7 +13,7 @@ import type { DynastyFit, NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { NbaIdCrosswalk } from "@fa/planner";
-import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
+import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
 import { autoSubmit } from "../src/lib/auto";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted, outcomePushes } from "../src/trigger/hawks-execute";
@@ -118,6 +118,10 @@ describe("the Hawks' day", () => {
     const failed = planHawksDay({ ruleset, roster, sources: { ...src, ruleset, dynastyError: "dynasty inputs not loaded: 404" }, date: "2026-10-21", fit, crosswalk, dynastyFit });
     expect(failed.dynasty).toMatchObject({ values: [], note: "dynasty inputs not loaded: 404" });
     expect(failed.plan.starters.length).toBe(base.plan.starters.length);
+    // The season is still the one the sources were loaded for, not 0 (audit BUG-020); 0 only when nothing says it.
+    expect(failed.dynasty!.currentSeason).toBe(0);
+    const failedWithSeason = planHawksDay({ ruleset, roster, sources: { ...src, ruleset, season: 2027, dynastyError: "dynasty inputs not loaded: 404" }, date: "2026-10-21", fit, crosswalk, dynastyFit });
+    expect(failedWithSeason.dynasty).toMatchObject({ currentSeason: 2027, values: [] });
     // No fit: no dynasty block at all.
     expect(planHawksDay({ ruleset, roster, sources: withDynasty, date: "2026-10-21", fit, crosswalk }).dynasty).toBeUndefined();
   });
@@ -140,6 +144,32 @@ describe("the Hawks' day", () => {
     const withGame = day.players.filter((p) => p.tipoff && p.expected > 0);
     expect(withGame.length).toBeGreaterThan(0);
     for (const p of withGame) expect(p.note).toMatch(/proj \(/);
+  });
+
+  it("a box file lagging the schedule changes no one's P(plays) (audit BUG-025)", () => {
+    const roster = parseRosterInfo(rosterData);
+    const first = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date: "2026-10-21", fit, crosswalk });
+    // A Hawk whose NBA team plays twice after Oct 20: give him a box row (played) at its first game, d1; the box file
+    // then reaches d1. Its next game, d2, is "completed" on the schedule before the box file has it.
+    const teamOf = (athleteId: string) => src.espnRosters.find((r) => r.athleteId === athleteId)?.team;
+    const gamesOf = (team: string) => [...new Set(src.schedule.filter((g) => g.seasonType === 2 && g.gameDate > "2026-10-20" && (g.home === team || g.away === team)).map((g) => g.gameDate))].sort();
+    const hawk = first.players.find((p) => p.athleteId && teamOf(p.athleteId) && gamesOf(teamOf(p.athleteId)!).length >= 3)!;
+    expect(hawk).toBeDefined();
+    const team = teamOf(hawk.athleteId!)!;
+    const [d1, d2, d3] = gamesOf(team) as [string, string, string];
+    const template = [...src.history.values()].flat().find((g) => !g.dnp && (g.stats.min ?? 0) > 20)!;
+    const history = new Map(src.history);
+    history.set(hawk.athleteId!, [...(history.get(hawk.athleteId!) ?? []), { ...template, gameId: `${d1}-${team}`, gameDate: d1, athleteId: hawk.athleteId!, name: hawk.name, team: team as NbaPlayerGame["team"] }]);
+    const lagging = { ...src, ruleset, history, schedule: src.schedule.map((g) => (g.gameDate < d3 ? { ...g, completed: true } : g)) };
+    const caughtUp = { ...src, ruleset, history, schedule: src.schedule.map((g) => (g.gameDate < d3 ? { ...g, completed: g.gameDate <= d1 } : g)) };
+    const a = planHawksDay({ ruleset, roster, sources: lagging, date: d3, fit, crosswalk });
+    const b = planHawksDay({ ruleset, roster, sources: caughtUp, date: d3, fit, crosswalk });
+    expect(a.sourcesAsOf.boxThrough).toBe(d1);
+    expect(a.sourcesAsOf.staleGameDays).toContain(d2);
+    // d2 is not a miss: every expectation, rest-of-season P(plays) and matchup P(plays) is what it is once d2 is unknown.
+    expect(a.players.map((p) => [p.name, p.expected])).toEqual(b.players.map((p) => [p.name, p.expected]));
+    expect(a.ros.map((r) => [r.name, r.pPlay])).toEqual(b.ros.map((r) => [r.name, r.pPlay]));
+    expect(matchupPlayers(roster, lagging, fit, d3, { crosswalk }).map((p) => p.pPlay)).toEqual(matchupPlayers(roster, caughtUp, fit, d3, { crosswalk }).map((p) => p.pPlay));
   });
 
   it("locks a player whose game has tipped off by the planning instant, whatever Fantrax's row says", () => {
@@ -525,7 +555,7 @@ describe("the Hawks' day", () => {
         opened++;
         return new FantraxClient(new BrowserFantraxTransport({ connect: async () => { throw new Error("ECONNREFUSED"); }, cookie: "a=1" }), "x", { allowWrites: true });
       };
-      expect(await executeHawksSubmitted(db, { client: unavailable, now: new Date("2026-10-21T18:00:00Z") })).toEqual({ considered: 0, results: [] });
+      expect(await executeHawksSubmitted(db, { client: unavailable, now: new Date("2026-10-21T18:00:00Z") })).toEqual({ considered: 0, results: [], raised: [], blocking: [] });
       expect(opened).toBe(0);
 
       const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-21" }, type: "set_lineup", payload: { lineup: [{ slot: "G", playerId: "03e6u" }], fantraxPeriod: 2 }, actor: "planner:hawks" });

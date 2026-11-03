@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { requireRuleset, validateLineup } from "@fa/rules";
 import { describe, expect, it } from "vitest";
-import { buildFieldMap, CookieFantraxTransport, FantraxBrowserUnavailableError, FantraxClient, ForbiddenMethodError, LoginRequiredError, parseRosterInfo, RecordedTransport, rulesSlot, setLineup, toRulesRoster } from "../src";
+import { buildFieldMap, CookieFantraxTransport, FantraxBrowserUnavailableError, FantraxClient, FantraxNotSentError, ForbiddenMethodError, LoginRequiredError, nothingSent, parseRosterInfo, RecordedTransport, rulesSlot, setLineup, toRulesRoster } from "../src";
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
 const fx = (name: string) => JSON.parse(readFileSync(join(root, "fixtures/hawks/fantrax", name), "utf8"));
@@ -188,6 +188,44 @@ describe("setLineup", () => {
     // After the execute went out, an unavailable browser on the re-read is an unverified post, as before.
     const reRead = failing(4, new FantraxBrowserUnavailableError("ECONNREFUSED"));
     expect(await setLineup(new FantraxClient(reRead, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true });
+  });
+  it("a sign-in stop the transport hits before sending the execute goes to the caller, never 'posted' (audit BUG-017)", async () => {
+    const changes = [{ scorerId: TRENT, text: "Reserve to Active" }, { scorerId: PETERSON, text: "Active to Reserve" }];
+    const failing = (n: number, err: Error) => {
+      const inner = playback({ previewChanges: changes });
+      let k = 0;
+      return { posts: inner.posts, post: async (url: string, body: unknown) => (++k === n ? Promise.reject(err) : inner.post(url, body)) };
+    };
+    // The reopen's login page or bot check (beforeSend): re-thrown like the read's and the preview's.
+    const before = new LoginRequiredError("a CAPTCHA or bot check instead of Fantrax", true);
+    expect(nothingSent(before)).toBe(true);
+    await expect(setLineup(new FantraxClient(failing(3, before), LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).rejects.toBe(before);
+    // Any other error thrown before the request left is a failure that says nothing was posted.
+    const refused = failing(3, new FantraxNotSentError("refusing a non-Fantrax url"));
+    expect(await setLineup(new FantraxClient(refused, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not sent/) });
+    // Fantrax answering the execute itself with a sign-in: the request did leave, so it stays an unverified post.
+    const answered = new LoginRequiredError("status 401");
+    expect(nothingSent(answered)).toBe(false);
+    expect(await setLineup(new FantraxClient(failing(3, answered), LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true });
+    // A Browserless error is a not-sent error too.
+    expect(nothingSent(new FantraxBrowserUnavailableError("x"))).toBe(true);
+    expect(new FantraxBrowserUnavailableError("x")).toBeInstanceOf(FantraxNotSentError);
+  });
+  it("never moves a player Fantrax shows on IR out of IR (audit BUG-016)", async () => {
+    // Topic was on the bench when the plan was made, then put on IR before the row ran.
+    const data = JSON.parse(JSON.stringify(rosterData));
+    for (const row of data.tables[0].rows) if (row.scorer?.scorerId === TOPIC) row.statusId = "3";
+    const t = new RecordedTransport({ getTeamRosterInfo: () => data, confirmOrExecuteTeamRosterChanges: () => ({ fantasyResponse: { msgType: "CONFIRM", lineupChanges: [] } }) });
+    const client = new FantraxClient(t, LEAGUE, { allowWrites: true });
+    const toBench = await setLineup(client, { ruleset, lineup: [{ slot: "BN", playerId: TOPIC }] });
+    expect(toBench).toMatchObject({ outcome: "failed", posted: false });
+    expect((toBench as { reason: string }).reason).toMatch(/on IR.*IR activation/);
+    const toStart = await setLineup(client, { ruleset, lineup: [{ slot: "G", playerId: TOPIC }, { slot: "BN", playerId: PETERSON }] });
+    expect(toStart).toMatchObject({ outcome: "failed", posted: false });
+    expect((toStart as { reason: string }).reason).toMatch(/IR activation/);
+    expect(client.calls.filter((c) => c.write)).toEqual([]);
+    // Left where he is, he is no move at all.
+    expect(await setLineup(client, { ruleset, lineup: [{ slot: "IR", playerId: TOPIC }] })).toMatchObject({ outcome: "confirmed", posted: false, moves: [] });
   });
   it("reports a save that Fantrax accepted but did not apply", async () => {
     const t = playback({ previewChanges: [{ scorerId: TRENT, text: "Reserve to Active" }, { scorerId: PETERSON, text: "Active to Reserve" }], apply: false });

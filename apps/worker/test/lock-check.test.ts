@@ -88,6 +88,16 @@ describe("the lock check, 30 minutes before a kickoff slot", () => {
     for (const h of [none, old, best]) await h.close();
   });
 
+  it("finds the lineup's latest revision: a failed first try never hides the live row (audit BUG-004)", async () => {
+    const { db, close, id } = await setup({ plan: "lineup", status: "failed" });
+    // The T-90 proposed the same lineup again as a new revision, waiting for Approve.
+    const again = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 8 }, type: "set_lineup", payload: lineup, actor: "planner", explanation: { summary }, reopenTerminal: () => true });
+    expect(again).toMatchObject({ created: true, revision: 2, reopenedFrom: id });
+    await transition(db, { actionId: again.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    expect(await lineupAtLock(db, { leagueId: "hypeseason", season: 2026, week: 8, since })).toEqual({ kind: "awaiting", actionId: again.action.id, summary });
+    await close();
+  });
+
   it("a run held by open exceptions says which run, what holds it and where to clear it", () => {
     const p = heldPush("hypeseason", "Sunday 8:30 plan", [{ kind: "alert-failed", message: "the alert could not be sent" }]);
     expect(p.title).toBe("hypeseason: Sunday 8:30 plan held, nothing proposed");

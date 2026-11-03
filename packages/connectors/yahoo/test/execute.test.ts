@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AUTO_ACTOR, WAIVER_CLAIM_NOTE } from "@fa/core";
+import { AUTO_ACTOR, WAIVER_CLAIM_NOTE, periodKey } from "@fa/core";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
 import { actions, exceptions, history, leagues, manualOverrides, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { RecordedBrowser, addPlayerUrl, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
+import { RecordedBrowser, addPlayerUrl, confirmFromReadback, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
 import { renderConfirmPage, renderPlayersPage, renderTeamPage, renderTradeReviewPage, type SyntheticOffer } from "./synthetic";
 
 const root = new URL("../../../../", import.meta.url).pathname;
@@ -69,33 +69,38 @@ describe("executeSubmitted", () => {
     expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["unverified-write"]);
     await close();
   });
-  it("never touches Yahoo while the league's automation level is observe, and says so loudly", async () => {
+  it("never touches Yahoo while the league's automation level is observe: the move ends failed with the reason, and the exception only informs (audit BUG-014)", async () => {
     const { db, close } = await league("observe");
-    await submitted(db, "set_lineup", { lineup: swapped });
+    const id = await submitted(db, "set_lineup", { lineup: swapped });
     const browser = browserThatSaves();
     const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
-    expect(report.results[0]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/ladder/) });
+    expect(report.results[0]).toMatchObject({ outcome: "failed", note: expect.stringMatching(/ladder/) });
     expect(browser.posts).toEqual([]);
-    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
-    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["ladder"]);
+    expect((await db.select().from(actions))[0]!.status).toBe("failed");
+    expect((await history(db, id)).at(-1)).toMatchObject({ toStatus: "failed", note: expect.stringMatching(/^not run: ladder.*nothing was posted$/) });
+    expect((await db.select().from(exceptions)).map((e) => [e.kind, e.blocks])).toEqual([["ladder", false]]);
+    // Kyle hears it: "an approved move was not made", never "could not be confirmed".
+    expect(outcomePushes(report.results, new Map(), "Your PC").map((p) => p.title)).toEqual(["Your PC: an approved move was not made"]);
+    // The next pass has nothing left to stop on, and nothing holds the league's other moves.
+    const again = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(again.considered).toBe(0);
     await close();
   });
   it("reads the ladder in force: the after-first-save levels apply from the pass after a lineup save is confirmed", async () => {
     const { db, close } = await league("recommend");
     await db.update(leagues).set({ settings: { automation: { set_lineup: "recommend", move_to_ir: "observe" }, automationAfterFirstSave: { set_lineup: "auto", move_to_ir: "recommend" } } });
-    const clear = () => db.update(exceptions).set({ status: "resolved" });
     const ir = await submitted(db, "move_to_ir", { playerId: "x" });
     const before = await executeSubmitted(db, browserThatSaves(), { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
-    expect(before.results).toEqual([expect.objectContaining({ actionId: ir, outcome: "skipped", note: expect.stringMatching(/ladder/) })]);
-    await clear();
-    // The first lineup save, run at the stored level (recommend) and confirmed from the re-read.
+    expect(before.results).toEqual([expect.objectContaining({ actionId: ir, outcome: "failed", note: expect.stringMatching(/ladder/) })]);
+    // The first lineup save, run at the stored level (recommend) and confirmed from the re-read: the ladder stop above
+    // holds nothing (audit BUG-014).
     const lineup = await submitted(db, "set_lineup", { lineup: swapped });
     const save = await executeSubmitted(db, browserThatSaves(), { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
     expect(save.results.find((r) => r.actionId === lineup)).toMatchObject({ outcome: "confirmed" });
-    await clear();
     // Now move_to_ir is at recommend: past the ladder, it stops only because Yahoo's IR move is not built.
+    const ir2 = await submitted(db, "move_to_ir", { playerId: "x", again: true });
     const after = await executeSubmitted(db, browserThatSaves(), { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
-    expect(after.results).toEqual([expect.objectContaining({ actionId: ir, outcome: "skipped", note: expect.stringMatching(/not executable/) })]);
+    expect(after.results).toEqual([expect.objectContaining({ actionId: ir2, outcome: "failed", note: expect.stringMatching(/not executable/) })]);
     await close();
   });
   it("a newer lineup the planner submitted itself closes the week's older approved lineup unsent", async () => {
@@ -132,7 +137,7 @@ describe("executeSubmitted", () => {
     expect(browser.posts).toHaveLength(1);
     await close();
   });
-  it("leaves an unsupported type in the queue with an exception, and fails an expired approval without posting", async () => {
+  it("fails an unsupported type with an informational exception, and fails an expired approval without posting", async () => {
     const { db, close } = await league("auto");
     await db.update(leagues).set({ settings: { automation: { set_lineup: "auto", move_to_ir: "auto" } } });
     const addDrop = await submitted(db, "move_to_ir", { playerId: "x" });
@@ -140,10 +145,26 @@ describe("executeSubmitted", () => {
     const browser = browserThatSaves();
     const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, now: new Date("2026-10-18T17:00:00Z") });
     const by = Object.fromEntries(report.results.map((r) => [r.actionId, r]));
-    expect(by[addDrop]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/not executable/) });
+    expect(by[addDrop]).toMatchObject({ outcome: "failed", note: expect.stringMatching(/not executable/) });
     expect(by[expired]).toMatchObject({ outcome: "failed", note: expect.stringMatching(/expired/) });
     expect(browser.posts).toEqual([]);
-    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["unsupported-action"]);
+    expect((await db.select().from(exceptions)).map((e) => [e.kind, e.blocks])).toEqual([["unsupported-action", false]]);
+    await close();
+  });
+  it("runs a move the planner submitted at `auto` only on Kyle's own Approve once the level is lowered (audit BUG-044)", async () => {
+    const { db, close } = await league("recommend");
+    const r = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup: swapped }, actor: "planner" });
+    await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: AUTO_ACTOR, note: "Sunday 8:30 plan" });
+    // The level was auto when the planner submitted it; it is recommend now.
+    const browser = browserThatSaves();
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([{ actionId: r.action.id, type: "set_lineup", outcome: "failed", note: expect.stringMatching(/needs Kyle's own approval/) }]);
+    expect(browser.posts).toEqual([]);
+    expect((await db.select().from(exceptions)).map((e) => [e.kind, e.blocks])).toEqual([["approval-required", false]]);
+    // Kyle's own Approve runs the same lineup.
+    const mine = await submitted(db, "set_lineup", { lineup: swapped, again: true });
+    const ok = await executeSubmitted(db, browserThatSaves(), { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(ok.results).toEqual([expect.objectContaining({ actionId: mine, outcome: "confirmed" })]);
     await close();
   });
   it("expires a submitted row from an earlier week instead of posting it against this week's page", async () => {
@@ -181,6 +202,36 @@ describe("executeSubmitted", () => {
     expect(report.results).toEqual([{ actionId: id, type: "add_drop", outcome: "confirmed", note: `added ${fa.id}, dropped ${bench.id}; re-read shows it` }]);
     expect((await db.select().from(actions))[0]).toMatchObject({ status: "confirmed", platformRef: expect.stringContaining(url) });
     expect(browser.posts).toHaveLength(1);
+    await close();
+  });
+  it("a stream starts the added player in the slot it was for, then confirms (audit BUG-030)", async () => {
+    const { db, close } = await league("recommend");
+    await db.update(leagues).set({ settings: { automation: { add_drop: "recommend" } } });
+    const rostered = new Set(scrape.map((r) => r.yahooId));
+    const k = index.all().filter((p) => p.yahooId && p.team && p.position === "K" && !rostered.has(p.yahooId)).sort((a, b) => a.yahooId!.localeCompare(b.yahooId!))[0]!;
+    const shrader = current.players.find((p) => p.position === "K")!;
+    const id = await submitted(db, "add_drop", { add: k.id, drop: shrader.id, position: "K", slot: "K" }, undefined, { expected: { gainThisWeek: 3 } });
+    const withK = (slot: string) => renderTeamPage([...team6.filter((r) => r.yahooId !== shrader.yahooId), { team: 6, week: 5, slot, yahooId: k.yahooId!, status: "", name: k.name, bye: false, projected: 8 }], index);
+    let posts = 0;
+    const browser = new RecordedBrowser(
+      {
+        [url]: renderTeamPage(team6, index),
+        [playersUrl(ref, { status: "A", pos: "K", week: 5 })]: renderPlayersPage([{ yahooId: k.yahooId!, name: k.name, team: k.team!, position: "K", availability: "FA" }]),
+        [addPlayerUrl(ref, k.yahooId!, shrader.yahooId)]: renderConfirmPage({ apid: k.yahooId, dropChoices: team6.map((r) => ({ yahooId: r.yahooId, name: r.name })) }),
+      },
+      (_u, body, pages) => {
+        posts++;
+        // The add lands him on the bench (Yahoo's way); the lineup save that follows moves him to K.
+        if (posts === 1) pages.set(url, withK("BN"));
+        else {
+          expect(body.get(`pos[${k.yahooId}]`)).toBe("K");
+          pages.set(url, withK("K"));
+        }
+      },
+    );
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([{ actionId: id, type: "add_drop", outcome: "confirmed", note: `added ${k.id}, dropped ${shrader.id}; re-read shows it; started at K (saved and re-read)` }]);
+    expect(browser.posts).toHaveLength(2);
     await close();
   });
   it("files an approved rest-of-season add_drop of a player on waivers as a claim, and refuses a this-week stream", async () => {
@@ -224,6 +275,37 @@ describe("executeSubmitted", () => {
     expect(browser.posts).toEqual([]);
     await close();
   });
+  it("confirms from Yahoo's read a pickup whose save was cut off before its ledger write, posting nothing, and tells it (audit BUG-043)", async () => {
+    const { db, close } = await league("recommend");
+    await db.update(leagues).set({ settings: { automation: { add_drop: "recommend" } } });
+    const rostered = new Set(scrape.map((r) => r.yahooId));
+    const [fa, fa2] = index.all().filter((p) => p.yahooId && p.team && p.position === "WR" && !rostered.has(p.yahooId)).sort((a, b) => a.yahooId!.localeCompare(b.yahooId!));
+    const bench = current.players.find((p) => p.slot === "BN" && p.position === "WR")!;
+    const id = await submitted(db, "add_drop", { add: fa!.id, drop: bench.id, position: "WR" }, undefined, { summary: `Add ${fa!.name}, drop ${bench.name}` });
+    const after = [...team6.filter((r) => r.yahooId !== bench.yahooId), { team: 6, week: 5, slot: "BN", yahooId: fa!.yahooId!, status: "", name: fa!.name, bye: false, projected: 5 }];
+    const browser = new RecordedBrowser({ [url]: renderTeamPage(after, index) });
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([{ actionId: id, type: "add_drop", outcome: "confirmed", note: expect.stringMatching(new RegExp(`^added ${fa!.id}, dropped ${bench.id}; already on Yahoo before any save .*nothing posted$`)) }]);
+    expect((await db.select().from(actions))[0]).toMatchObject({ status: "confirmed", platformRef: expect.stringContaining(url) });
+    expect(browser.posts).toEqual([]);
+    expect(await db.select().from(exceptions)).toEqual([]);
+    // Kyle hears it is on Yahoo, not that it was not made.
+    const pushes = outcomePushes(report.results, await moveSummaries(db, [id]), "PC");
+    expect(pushes).toEqual([{ title: "Already on Yahoo: add/drop", body: `✓ Add ${fa!.name}, drop ${bench.name} (already on Yahoo, nothing sent)\nPC found it on Yahoo's page before saving anything.`, priority: 3 }]);
+
+    // A claim cut off the same way: the pending claim names the player and no other move of ours placed one for him.
+    const claim = await submitted(db, "add_drop", { add: fa2!.id, drop: bench.id, position: "WR" }, undefined, { expected: { gainRos: 20 } });
+    const claimPage = new RecordedBrowser({ [url]: renderTeamPage(team6, index, { pendingClaims: [fa2!.yahooId!] }) });
+    const r2 = await executeSubmitted(db, claimPage, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(r2.results.find((r) => r.actionId === claim)).toMatchObject({ outcome: "confirmed", note: expect.stringMatching(new RegExp(`^${WAIVER_CLAIM_NOTE} for ${fa2!.id} \\(dropping ${bench.id}\\); pending until Yahoo runs waivers; already on Yahoo before any save`)) });
+    expect(claimPage.posts).toEqual([]);
+    // Another row asking for the same claim: that pending claim is the first row's, so this one is not taken as placed.
+    const again = await submitted(db, "add_drop", { add: fa2!.id, drop: caleb.id, position: "WR" }, undefined, { expected: { gainRos: 18 } });
+    const r3 = await executeSubmitted(db, claimPage, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(r3.results.find((r) => r.actionId === again)).toMatchObject({ outcome: "failed", note: expect.stringMatching(/already pending on Yahoo \(an earlier move\); nothing posted/) });
+    expect(claimPage.posts).toEqual([]);
+    await close();
+  });
   it("does not drop a player the latest plan marked valuable unless Kyle himself approved the row", async () => {
     const { db, close } = await league("auto");
     await db.update(leagues).set({ settings: { automation: { add_drop: "auto" } } });
@@ -233,26 +315,28 @@ describe("executeSubmitted", () => {
     await transition(db, { actionId: planned.action.id, from: "proposed", to: "submitted", actor: "planner:auto" });
     const browser = new RecordedBrowser({});
     const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
-    expect(report.results[0]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/valuable/) });
-    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["approval-required"]);
+    expect(report.results[0]).toMatchObject({ outcome: "failed", note: expect.stringMatching(/valuable/) });
+    expect((await db.select().from(exceptions)).map((e) => [e.kind, e.blocks])).toEqual([["approval-required", false]]);
     expect(browser.posts).toEqual([]);
-    // Kyle's own approval clears the guard: the executor goes on to read Yahoo (and fails here, since no page is recorded).
-    await transition(db, { actionId: planned.action.id, from: "submitted", to: "cancelled", actor: "kyle:link", note: "test" });
-    await submitted(db, "add_drop", { add: "x", drop: bench.id, position: "WR" });
+    // Kyle's own approval of the same move (a new revision, audit BUG-004) clears the guard: the executor goes on to read
+    // Yahoo (and fails here, since no page is recorded).
+    const mine = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "x", drop: bench.id, position: "WR" }, actor: "planner", reopenTerminal: () => true });
+    expect(mine).toMatchObject({ created: true, revision: 2 });
+    await transition(db, { actionId: mine.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
     const again = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
-    expect(again.results.find((r) => r.outcome !== "skipped" || !/valuable/.test(r.note))).toBeDefined();
+    expect(again.results.map((r) => r.actionId)).toEqual([mine.action.id]);
     expect(again.results.some((r) => /valuable/.test(r.note))).toBe(false);
     await close();
   });
-  it("never drops a protected player: the row stays submitted with a protected-player exception and nothing is read or posted", async () => {
+  it("never drops a protected player: the row ends failed with an informational protected-player exception and nothing is read or posted", async () => {
     const { db, close } = await league("recommend");
     await db.update(leagues).set({ settings: { automation: { add_drop: "auto" }, protectedPlayerIds: [caleb.id] } });
     await submitted(db, "add_drop", { add: "x", drop: caleb.id, position: "QB" });
     const browser = new RecordedBrowser({});
     const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
-    expect(report.results[0]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/protected/) });
-    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
-    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["protected-player"]);
+    expect(report.results[0]).toMatchObject({ outcome: "failed", note: expect.stringMatching(/protected/) });
+    expect((await db.select().from(actions))[0]!.status).toBe("failed");
+    expect((await db.select().from(exceptions)).map((e) => [e.kind, e.blocks])).toEqual([["protected-player", false]]);
     expect(browser.posts).toEqual([]);
     await close();
   });
@@ -371,6 +455,21 @@ describe("importRosters", () => {
     expect((await importRosters(db, new RecordedBrowser(pages(scrape)), input)).confirmed).toEqual([]);
     await close();
   });
+  it("a read with unresolved rows confirms no drop: the dropped player may be one of them (audit BUG-051)", async () => {
+    const { db, close } = await league("recommend");
+    const r = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "00-0000001", drop: brissett.id, position: "QB" }, actor: "planner" });
+    await transition(db, { actionId: r.action.id, from: "proposed", to: "alerted", actor: "notifier" });
+    await transition(db, { actionId: r.action.id, from: "alerted", to: "reported_done", actor: "kyle:link" });
+    // The page shows the added player, and Brissett's row did not resolve: he is missing from the players, not gone.
+    const roster = [...current.players.filter((p) => p.id !== brissett.id), { ...brissett, id: "00-0000001", name: "Added Guy" }];
+    const unresolved = [{ name: "Jacoby Brissett", slot: "QB", yahooId: brissett.yahooId, reason: "test: did not resolve" }];
+    const base = { leagueId: "hypeseason", periodKey: periodKey(period), roster, url, fetchedAt: new Date() };
+    expect(await confirmFromReadback(db, { ...base, unresolved })).toEqual([]);
+    expect((await db.select().from(actions))[0]!.status).toBe("reported_done");
+    // A complete read of the same roster confirms it.
+    expect(await confirmFromReadback(db, { ...base, unresolved: [] })).toEqual([{ actionId: r.action.id, type: "add_drop" }]);
+    await close();
+  });
   it("stops at a login page instead of saving a half import", async () => {
     const { db, close } = await league("observe");
     const p = pages(scrape);
@@ -412,18 +511,26 @@ describe("executeSubmitted: trades", () => {
     expect(browser.posts).toHaveLength(1);
     await close();
   });
-  it("never sends a trade the planner queued by itself: an accept or a proposal without Kyle's approval raises approval-required and touches nothing", async () => {
+  it("never sends a trade the planner queued by itself: an accept or a proposal without Kyle's approval ends failed with approval-required and touches nothing", async () => {
     const { db, close } = await tradeLeague();
     await queued(db, "trade_respond", { ...sides, decision: "accept" }, "planner");
     await queued(db, "trade_propose", { ...sides, note: "hi" }, "planner");
     const rejectId = await queued(db, "trade_respond", { team: 3, give: [brissett.id], get: [], decision: "reject" }, "planner");
     const browser = new RecordedBrowser(pages());
     const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
-    expect(report.results.filter((r) => r.outcome === "skipped").map((r) => r.note)).toEqual(["a trade is only sent after Kyle's own approval", "a trade is only sent after Kyle's own approval"]);
-    // A rejection is not a send: it runs (and fails here only because no such offer is pending).
-    expect(report.results.find((r) => r.actionId === rejectId)).toMatchObject({ outcome: "failed", note: expect.stringMatching(/no pending offer matches/) });
-    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["approval-required", "approval-required"]);
+    expect(report.results.filter((r) => r.actionId !== rejectId).map((r) => [r.outcome, r.note])).toEqual([["failed", "a trade is only sent after Kyle's own approval"], ["failed", "a trade is only sent after Kyle's own approval"]]);
+    // A rejection is not a send, but trade replies are on Approve here: one Kyle did not approve himself does not run
+    // either (audit BUG-044).
+    expect(report.results.find((r) => r.actionId === rejectId)).toMatchObject({ outcome: "failed", note: expect.stringMatching(/needs Kyle's own approval/) });
+    expect((await db.select().from(exceptions)).map((e) => [e.kind, e.blocks])).toEqual([["approval-required", false], ["approval-required", false], ["approval-required", false]]);
     expect(browser.posts).toEqual([]);
+    await close();
+  });
+  it("runs a rejection Kyle approved: it is not a send (fails here only because no such offer is pending)", async () => {
+    const { db, close } = await tradeLeague();
+    const rejectId = await queued(db, "trade_respond", { team: 3, give: [brissett.id], get: [], decision: "reject" });
+    const report = await executeSubmitted(db, new RecordedBrowser(pages()), { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results.find((r) => r.actionId === rejectId)).toMatchObject({ outcome: "failed", note: expect.stringMatching(/no pending offer matches/) });
     await close();
   });
   it("never trades away a protected player, even with Kyle's approval, and fails a malformed payload", async () => {
@@ -432,9 +539,9 @@ describe("executeSubmitted: trades", () => {
     const badId = await queued(db, "trade_respond", { team: 3, give: [brissett.id], get: [otherId] });
     const browser = new RecordedBrowser(pages());
     const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
-    expect(report.results[0]).toMatchObject({ type: "trade_propose", outcome: "skipped", note: "would trade away a protected player" });
+    expect(report.results[0]).toMatchObject({ type: "trade_propose", outcome: "failed", note: "would trade away a protected player" });
     expect(report.results[1]).toMatchObject({ actionId: badId, outcome: "failed", note: "payload needs a decision of accept or reject" });
-    expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["protected-player"]);
+    expect((await db.select().from(exceptions)).map((e) => [e.kind, e.blocks])).toEqual([["protected-player", false]]);
     expect(browser.posts).toEqual([]);
     await close();
   });
@@ -474,6 +581,24 @@ describe("outcomePushes: what Kyle hears after the moves", () => {
     expect(pushes[0]!.body).toBe("✓ Set lineup: Caleb Williams BN→QB\n✓ add/drop\nPC, checked on Yahoo's page after the save.");
     expect(pushes[2]!.body).toMatch(/^waiver_claim: player not on the list\. Nothing was posted/);
     expect(outcomePushes([{ actionId: "a5", type: "set_lineup", outcome: "held", note: "…" }], summaries, "PC")).toEqual([]);
+  });
+  it("a move already on Yahoo is marked so, and a move on Yahoo whose ledger row had moved on is told too (audit BUG-043)", () => {
+    const summaries = new Map([["a1", "Set lineup: Caleb Williams BN→QB"]]);
+    const mixed = outcomePushes(
+      [
+        { actionId: "a1", type: "set_lineup", outcome: "confirmed", note: "saved and re-read: 40900 BN->QB" },
+        { actionId: "a2", type: "add_drop", outcome: "confirmed", note: "added x, dropped y; already on Yahoo before any save (an earlier save of this move, or made by hand), nothing posted" },
+      ],
+      summaries,
+      "PC",
+    );
+    expect(mixed).toEqual([{ title: "Saved on Yahoo: 2 moves", body: "✓ Set lineup: Caleb Williams BN→QB\n✓ add/drop (already on Yahoo, nothing sent)\nPC, checked on Yahoo's page after the save.", priority: 3 }]);
+    const lineupSet = outcomePushes([{ actionId: "a1", type: "set_lineup", outcome: "confirmed", note: "already set on Yahoo (re-read matched, nothing posted)" }], summaries, "Cloud browser");
+    expect(lineupSet.map((p) => p.title)).toEqual(["Already on Yahoo: lineup"]);
+    const movedOn = outcomePushes([{ actionId: "a3", type: "add_drop", outcome: "skipped", note: "Yahoo shows the transaction, but the ledger row was no longer submitted (status is cancelled)" }], summaries, "PC");
+    expect(movedOn).toEqual([{ title: "PC: on Yahoo, but the ledger row had changed", body: expect.stringMatching(/^add\/drop: Yahoo shows the transaction, but the ledger row was no longer submitted \(status is cancelled\)\. Yahoo's page shows the move/), priority: 4 }]);
+    // Other skips (paused, blocked, finished elsewhere) say nothing, as before.
+    expect(outcomePushes([{ actionId: "a4", type: "add_drop", outcome: "skipped", note: "paused" }], summaries, "PC")).toEqual([]);
   });
   it("moveSummaries reads each row's explanation summary", async () => {
     const { db, close } = await league("recommend");

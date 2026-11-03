@@ -10,7 +10,7 @@ import { HANDCUFF_PRIOR, type HandcuffPair, type HandcuffPosition, type Handcuff
 import type { Ruleset } from "@fa/rules";
 import { scoreStatLine } from "@fa/scoring";
 import { playerTeamAt } from "./availability";
-import type { Loaded, SeasonData } from "./load";
+import { type Loaded, type SeasonData, targetLastWeek } from "./load";
 
 interface PairAcc {
   season: number;
@@ -35,8 +35,10 @@ export function handcuffPairs(s: SeasonData, ruleset: Ruleset, position: Handcuf
     const f = s.byWeek.get(week)?.get(id);
     return f?.played ? scoreStatLine(ruleset, f.position, f.stats).total : 0;
   };
+  // No week past the fantasy season's last (audit BUG-036: a lead resting in week 18 is no fantasy-week absence).
+  const last = targetLastWeek(s);
   for (const w of s.weeks) {
-    if (w < 2) continue;
+    if (w < 2 || w > last) continue;
     const page = s.ecr.get(w - 1);
     if (!page) continue;
     const byTeam = new Map<string, { id: string; ecr: number }[]>();

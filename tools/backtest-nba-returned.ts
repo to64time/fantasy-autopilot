@@ -1,7 +1,7 @@
 /**
  * Round 3 D (docs/NBA-MODEL.md): the "returned" rule for tonight's P(plays).
  *   pnpm backtest:nba:returned [--raw ./data/raw/nba] [--train 2024,2025] [--test 2026] [--rosters 300]
- *                              [--out docs/backtest/nba-returned.json] [--write-fit fixtures/models/nba-v1.json]
+ *                              [--out docs/backtest/nba-returned.json] [--write-fit fixtures/models/nba-v1.json --version <above the live>]
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -10,6 +10,7 @@ import { type NbaVariant, buildNbaDays, lineupStudy, prescore, returnStudy, runP
 import { parseCsv, parseNbaPlayerBox } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { guardFitWrite } from "./lib/fit-guard";
 
 const { values } = parseArgs({
   options: {
@@ -20,8 +21,11 @@ const { values } = parseArgs({
     out: { type: "string", default: "docs/backtest/nba-returned.json" },
     rosters: { type: "string", default: "300" },
     "write-fit": { type: "string" },
+    /** The written fit's version (default nba-daily-v1.3); it must be above the fixture it replaces (audit BUG-075). */
+    version: { type: "string", default: "nba-daily-v1.3" },
   },
 });
+guardFitWrite(values["write-fit"], values.version!);
 const train = values.train!.split(",").map(Number);
 const test = values.test!.split(",").map(Number);
 const seasons = [...new Set([...train, ...test])].sort();
@@ -60,7 +64,7 @@ mkdirSync(dirname(values.out!), { recursive: true });
 writeFileSync(values.out!, JSON.stringify({ ranAt: new Date().toISOString().slice(0, 10), train, test, fit: live.version, rates, trainRows, returnedN: pass.returnedN, variants: variants.map((v, i) => ({ name: v.name, brier: pass.brier[i], returnedBrier: pass.returnedBrier[i], lineup: lineup.realized[i], vsLive: lineup.vsFirst[i] })), passes }, null, 1));
 console.log(`wrote ${values.out}`);
 if (values["write-fit"] && passes) {
-  const fit: NbaFit = { ...live, version: "nba-daily-v1.3", fittedAt: new Date().toISOString().slice(0, 10), params, evidence: "docs/NBA-MODEL.md (rounds 1-3); docs/backtest/nba-v1.json, nba-v1.1.json, nba-layers.json, nba-returned.json" };
+  const fit: NbaFit = { ...live, version: values.version!, fittedAt: new Date().toISOString().slice(0, 10), params, evidence: "docs/NBA-MODEL.md (rounds 1-3); docs/backtest/nba-v1.json, nba-v1.1.json, nba-layers.json, nba-returned.json" };
   writeFileSync(values["write-fit"], JSON.stringify(fit, null, 2) + "\n");
   console.log(`wrote ${values["write-fit"]} as ${fit.version}`);
 } else if (values["write-fit"]) console.log("fixture unchanged (the rule did not pass)");

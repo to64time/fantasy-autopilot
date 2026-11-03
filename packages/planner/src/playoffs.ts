@@ -29,6 +29,12 @@ export interface PlayoffInput {
   draws?: number;
   /** Last regular-season week (default: the week before the playoffs, or 14). */
   throughWeek?: number;
+  /**
+   * In a playoff week: the teams still alive in the bracket (from the league's playoff page, when an import reads it).
+   * The bracket then starts at this week's round with only them, seeded by the final standings. Absent = unknown: every
+   * seeded team's chances are conditional on being alive this week (audit BUG-031).
+   */
+  alive?: readonly number[];
 }
 
 export interface TeamOdds {
@@ -40,7 +46,11 @@ export interface TeamOdds {
   /** Mean projected score per remaining week. */
   weeklyMean: number;
   record: StandingRow;
-  /** P(has a game) in each playoff week, index 0 = the first playoff week; empty when the ruleset has no playoff weeks. */
+  /**
+   * P(has a game) in each playoff week still ahead (`PlayoffOdds.playoffWeeks`), index 0 = the first of them; empty when
+   * the ruleset has no playoff weeks. In a playoff week without `PlayoffInput.alive` these are conditional on the team
+   * being alive this week (this week's entry is then 1 for a team that can be), and `champion` too.
+   */
   playing: number[];
   champion: number;
 }
@@ -50,7 +60,10 @@ export interface PlayoffOdds {
   spots: number;
   draws: number;
   teams: TeamOdds[];
-  /** The playoff weeks the bracket was played in (from the ruleset). */
+  /**
+   * The playoff weeks still ahead (from the ruleset): every playoff week during the regular season, and from a playoff
+   * week on only that week and the later ones (audit BUG-031: the rounds already played are behind us).
+   */
   playoffWeeks: number[];
   mine: { team: number; playoff: number; ifWinThisWeek?: number; ifLoseThisWeek?: number; expectedWins: number; playing: number[]; champion: number };
   notes: string[];
@@ -62,9 +75,22 @@ export interface PlayoffOdds {
  * in the weeks I will actually play.
  */
 export function playoffWeights(o: PlayoffOdds): Record<number, number> {
+  return weightsFrom(o, o.mine.playing);
+}
+
+/**
+ * The same weights for any team, from its own chance of a game in each playoff week (audit BUG-032: the other side of
+ * a trade is valued in the weeks it will play, not in mine); undefined for a team the odds do not cover.
+ */
+export function teamPlayoffWeights(o: PlayoffOdds, team: number): Record<number, number> | undefined {
+  const t = o.teams.find((x) => x.team === team);
+  return t ? weightsFrom(o, t.playing) : undefined;
+}
+
+function weightsFrom(o: PlayoffOdds, playing: readonly number[]): Record<number, number> {
   const out: Record<number, number> = {};
   for (const w of o.weeks) out[w] = 1;
-  o.playoffWeeks.forEach((w, i) => { out[w] = o.mine.playing[i] ?? 0; });
+  o.playoffWeeks.forEach((w, i) => { out[w] = playing[i] ?? 0; });
   return out;
 }
 
@@ -84,8 +110,17 @@ export function playoffOdds(input: PlanInput, p: PlayoffInput): PlayoffOdds {
   const notes: string[] = [...fc.notes];
   const weeks: number[] = [];
   for (let w = first; w <= last; w++) weeks.push(w);
-  const playoffWeeks = (ruleset.playoffs?.weeks ?? []).filter((w) => w > last).sort((a, b) => a - b);
-  const allWeeks = [...weeks, ...playoffWeeks];
+  // Every playoff week of the bracket, and the ones still ahead: from a playoff week on, the rounds before it are played
+  // (audit BUG-031). During the regular season the two are the same list, so weeks 1-14 are unchanged.
+  const bracketWeeks = (ruleset.playoffs?.weeks ?? []).filter((w) => w > last).sort((a, b) => a - b);
+  const playoffWeeks = bracketWeeks.filter((w) => w >= first);
+  // The round this week is (0 = the first playoff week, or the regular season); later rounds are counted from it.
+  const round0 = bracketWeeks.length - playoffWeeks.length;
+  const inBracket = round0 > 0 && playoffWeeks.length > 0;
+  const aliveGiven = inBracket && p.alive !== undefined;
+  // Without the live bracket, each team's playoff chances are conditional on being alive in this week's round.
+  const conditional = inBracket && !aliveGiven;
+  const allWeeks = [...weeks, ...bracketWeeks];
 
   const teams = [...new Set(Object.values(p.schedule).flat().flat())].sort((a, b) => a - b);
   const rosterOf = (t: number) => input.rosters.get(t) ?? [];
@@ -131,6 +166,9 @@ export function playoffOdds(input: PlanInput, p: PlayoffInput): PlayoffOdds {
   const winsSum = new Float64Array(teams.length);
   const playing = teams.map(() => new Float64Array(playoffWeeks.length));
   const champion = new Float64Array(teams.length);
+  // Draws in which each team is alive at this week's round (the conditioning, in a playoff week without `alive`).
+  const aliveAt = new Float64Array(teams.length);
+  const aliveSet = new Set(p.alive ?? []);
   const bracket = spots > 1 ? 2 ** Math.ceil(Math.log2(spots)) : 0;
   const byes = bracket - spots;
   // Conditional odds for my team on this week's result.
@@ -162,19 +200,25 @@ export function playoffOdds(input: PlanInput, p: PlayoffInput): PlayoffOdds {
       seedCount[order[s]!]![s]! += 1;
     }
     for (let i = 0; i < teams.length; i++) winsSum[i]! += wins[i]!;
-    // The bracket: reseeded single elimination; the top `byes` seeds skip round 1.
+    // The bracket: reseeded single elimination; the top `byes` seeds skip round 1. In a playoff week it starts at this
+    // week's round with the teams alive when the inputs say who they are; otherwise the earlier rounds are drawn from the
+    // known seeds and each team's later chances are read given it is alive this week (audit BUG-031).
     if (playoffWeeks.length && spots > 1) {
-      let alive = order.slice(0, spots);
-      const seedOf = new Map(alive.map((t, i) => [t, i]));
-      for (let r = 0; r < playoffWeeks.length && alive.length > 1; r++) {
-        const w = playoffWeeks[r]!;
+      const seeds = order.slice(0, spots);
+      const seedOf = new Map(seeds.map((t, i) => [t, i]));
+      let alive = aliveGiven ? seeds.filter((t) => aliveSet.has(teams[t]!)) : seeds;
+      for (let r = aliveGiven ? round0 : 0; r < bracketWeeks.length && alive.length > 1; r++) {
+        if (conditional && r === round0) for (const t of alive) aliveAt[t]! += 1;
+        const w = bracketWeeks[r]!;
         const resting = r === 0 ? alive.slice(0, byes) : [];
         const field = r === 0 ? alive.slice(byes) : alive;
         const winners = [...resting];
         for (let i = 0; i < Math.floor(field.length / 2); i++) {
           const a = field[i]!, b = field[field.length - 1 - i]!;
-          playing[a]![r]! += 1;
-          playing[b]![r]! += 1;
+          if (r >= round0) {
+            playing[a]![r - round0]! += 1;
+            playing[b]![r - round0]! += 1;
+          }
           const da = gameDist(teams[a]!, w), db = gameDist(teams[b]!, w);
           const sa = da.mean + da.sd * normal(), sb = db.mean + db.sd * normal();
           winners.push(sa >= sb ? a : b);
@@ -195,6 +239,8 @@ export function playoffOdds(input: PlanInput, p: PlayoffInput): PlayoffOdds {
       }
     }
   }
+  // Conditional on being alive this week: per team, over the draws where it is (0 for a team that never is).
+  const per = (i: number, c: number) => (conditional ? (aliveAt[i]! > 0 ? c / aliveAt[i]! : 0) : c / draws);
   const out: TeamOdds[] = teams.map((t, i) => ({
     team: t,
     playoff: madeIt[i]! / draws,
@@ -202,13 +248,15 @@ export function playoffOdds(input: PlanInput, p: PlayoffInput): PlayoffOdds {
     expectedWins: winsSum[i]! / draws,
     weeklyMean: weeks.length ? weeks.reduce((a, w) => a + gameDist(t, w).mean, 0) / weeks.length : 0,
     record: base.get(t)!,
-    playing: [...playing[i]!].map((c) => c / draws),
-    champion: champion[i]! / draws,
+    playing: [...playing[i]!].map((c) => per(i, c)),
+    champion: per(i, champion[i]!),
   }));
   out.sort((a, b) => b.playoff - a.playoff || b.expectedWins - a.expectedWins);
   const mineOdds = out.find((o) => o.team === input.myTeam);
   notes.push(`Seeding by wins then points for (Yahoo's tiebreaker is not in the ruleset; confirm on the settings page). ${spots} playoff spots, ${draws} simulated seasons.`);
-  if (playoffWeeks.length) notes.push(`Playoff bracket weeks ${playoffWeeks.join(", ")}: single elimination, reseeded each round${byes ? `, the top ${byes} seed${byes > 1 ? "s" : ""} off in week ${playoffWeeks[0]}` : ""} (the usual Yahoo format; the ruleset does not state it). My chance of a game each playoff week weights those weeks in the rest-of-season values.`);
+  if (playoffWeeks.length) notes.push(`Playoff bracket weeks ${bracketWeeks.join(", ")}: single elimination, reseeded each round${byes ? `, the top ${byes} seed${byes > 1 ? "s" : ""} off in week ${bracketWeeks[0]}` : ""} (the usual Yahoo format; the ruleset does not state it). My chance of a game each playoff week weights those weeks in the rest-of-season values.`);
+  if (aliveGiven) notes.push(`Week ${first} is round ${round0 + 1} of the playoffs: the bracket starts here with the teams still alive (${[...aliveSet].join(", ") || "none"}), seeded by the final standings.`);
+  else if (conditional) notes.push(`Week ${first} is round ${round0 + 1} of the playoffs and the inputs do not say who is still alive: the earlier rounds are drawn from the final standings' seeds, and each team's chances from this week on (this week weighted 1) and its title odds are conditional on being alive now.`);
   return {
     weeks, spots, draws, teams: out, playoffWeeks,
     mine: {
@@ -222,7 +270,8 @@ export function playoffOdds(input: PlanInput, p: PlayoffInput): PlayoffOdds {
 
 export function describePlayoffs(o: PlayoffOdds): string {
   const pct = (x: number | undefined) => (x === undefined ? "n/a" : `${(100 * x).toFixed(0)}%`);
-  const lines = [`Playoff odds (weeks ${o.weeks[0]}-${o.weeks[o.weeks.length - 1]}, ${o.spots} spots): me ${pct(o.mine.playoff)}, ${o.mine.expectedWins.toFixed(1)} expected wins; win this week → ${pct(o.mine.ifWinThisWeek)}, lose → ${pct(o.mine.ifLoseThisWeek)}${o.playoffWeeks.length ? `; playing in ${o.playoffWeeks.map((w, i) => `wk${w} ${pct(o.mine.playing[i])}`).join(", ")}; title ${pct(o.mine.champion)}` : ""}`];
+  const span = o.weeks.length ? `weeks ${o.weeks[0]}-${o.weeks[o.weeks.length - 1]}` : "final standings";
+  const lines = [`Playoff odds (${span}, ${o.spots} spots): me ${pct(o.mine.playoff)}, ${o.mine.expectedWins.toFixed(1)} expected wins; win this week → ${pct(o.mine.ifWinThisWeek)}, lose → ${pct(o.mine.ifLoseThisWeek)}${o.playoffWeeks.length ? `; playing in ${o.playoffWeeks.map((w, i) => `wk${w} ${pct(o.mine.playing[i])}`).join(", ")}; title ${pct(o.mine.champion)}` : ""}`];
   for (const t of o.teams) lines.push(`  team ${String(t.team).padStart(2)}: ${pct(t.playoff).padStart(4)} (${t.record.wins}-${t.record.losses}-${t.record.ties}, ${t.expectedWins.toFixed(1)} exp wins, ${t.weeklyMean.toFixed(0)} ppg${o.playoffWeeks.length ? `, title ${pct(t.champion)}` : ""})`);
   return lines.join("\n");
 }

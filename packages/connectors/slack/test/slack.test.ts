@@ -1,5 +1,6 @@
 /**
- * The Slack reader against a fake Web API: search paged by 100 oldest first and de-duplicated, a 429 waited out once,
+ * The Slack reader against a fake Web API: search paged by 100 newest first, de-duplicated and returned oldest first,
+ * a cap that leaves out only the oldest (flagged), a 429 waited out once,
  * the directories paged by cursor, a refused token as `SlackAuthError`. No network.
  */
 import { describe, expect, it } from "vitest";
@@ -34,11 +35,34 @@ describe("SlackUserClient", () => {
     const c = new SlackUserClient("xoxp-test", { fetchFn, sleep: async () => undefined });
     const r = await c.searchSince("2026-10-20");
     expect(r.pages).toBe(2);
+    expect(r).toMatchObject({ totalPages: 2, total: 3, truncated: false });
     expect(calls).toHaveLength(2);
+    expect(calls.every((u) => u.searchParams.get("sort_dir") === "desc")).toBe(true);
     expect(r.messages.map((m) => m.text)).toEqual(["first", "second", "dm"]);
     expect(r.messages[0]).toMatchObject({ id: "C1:1793039441.000200", channelId: "C1", channelName: "tradeblock", userId: "U1", userName: "logan", at: "2026-10-26T18:30:41.000Z" });
     expect(r.messages[2]).toMatchObject({ channelId: "D01", threadTs: "1793136000.000700" });
     expect(c.calls.every((x) => !JSON.stringify(x).includes("xoxp"))).toBe(true);
+  });
+
+  it("past the page cap keeps the newest messages and says it was truncated (audit BUG-045)", async () => {
+    // 5 pages of 2 messages, newest first as asked (page 1 holds the two newest); the cap reads 2 pages.
+    const base = 1793000000;
+    const { fetchFn, calls } = fakeFetch((url) => {
+      const page = Number(url.searchParams.get("page"));
+      const desc = url.searchParams.get("sort_dir") === "desc";
+      const k = desc ? 5 - page : page - 1; // the page's slice in time order
+      const matches = [match("C1", `${base + k * 2 + 1}.000100`, `m${k * 2 + 1}`), match("C1", `${base + k * 2}.000100`, `m${k * 2}`)];
+      return { body: { ok: true, messages: { matches: desc ? matches : matches.reverse(), paging: { count: 2, total: 10, page, pages: 5 } } } };
+    });
+    const c = new SlackUserClient("xoxp-test", { fetchFn, sleep: async () => undefined, maxPages: 2 });
+    const r = await c.searchSince("2026-10-01");
+    expect(calls).toHaveLength(2);
+    expect(r).toMatchObject({ pages: 2, totalPages: 5, total: 10, truncated: true });
+    // The four newest, oldest first; m0-m5 (the oldest) are the ones left out.
+    expect(r.messages.map((m) => m.text)).toEqual(["m6", "m7", "m8", "m9"]);
+    // Within the cap nothing is truncated; an empty page ends the read without a flag.
+    const short = new SlackUserClient("xoxp-test", { fetchFn: fakeFetch(() => ({ body: { ok: true, messages: { matches: [], paging: { pages: 4 } } } })).fetchFn, sleep: async () => undefined, maxPages: 30 });
+    expect(await short.searchSince("2026-10-01")).toMatchObject({ pages: 1, truncated: false });
   });
 
   it("waits out one 429, then reads; refuses a bad day", async () => {
@@ -99,7 +123,9 @@ describe("SlackUserClient", () => {
 
   it("RecordedSlack answers from its data by day", async () => {
     const r = new RecordedSlack({ messages: [{ id: "C1:1", channelId: "C1", ts: "1", at: "2026-10-27T01:00:00.000Z", text: "a" }, { id: "C1:2", channelId: "C1", ts: "2", at: "2026-10-29T01:00:00.000Z", text: "b" }] });
-    expect((await r.searchSince("2026-10-27")).messages.map((m) => m.text)).toEqual(["b"]);
+    const read = await r.searchSince("2026-10-27");
+    expect(read.messages.map((m) => m.text)).toEqual(["b"]);
+    expect(read).toMatchObject({ pages: 1, totalPages: 1, truncated: false });
     expect(r.searches).toEqual(["2026-10-27"]);
   });
 });

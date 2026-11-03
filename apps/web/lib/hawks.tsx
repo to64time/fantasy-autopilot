@@ -1,8 +1,9 @@
 /** The Hawks' daily plan: the latest `hawks-plan` snapshot (one per hawks-daily run) and the day's ledger row. */
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, like } from "drizzle-orm";
 import { actions, snapshots } from "@fa/db";
 import { db } from "@/lib/db";
 import { statusLabel } from "@/lib/format";
+import { siteClock, siteStamp } from "@/lib/site-time";
 import type { DynastyPayload } from "@/lib/hawks-trade";
 
 export interface HawksPlanPayload {
@@ -39,8 +40,9 @@ export interface HawksPlanPayload {
 export function lockCheckLine(c: HawksPlanPayload["lockCheck"]): string | undefined {
   if (!c || c.verdict === "no started games") return undefined;
   const open = c.started.filter((p) => !p.fantraxLocked).map((p) => p.name);
-  if (c.verdict === "rows agree") return `Lock check at ${c.at.slice(11, 16)} UTC: ${c.started.length} started game(s), Fantrax's rows locked for all of them.`;
-  return `Lock check at ${c.at.slice(11, 16)} UTC: rows disagree with the schedule${open.length ? ` (still open: ${open.join(", ")})` : ""}${c.lockedBeforeTipoff.length ? ` (locked before tip-off: ${c.lockedBeforeTipoff.map((p) => p.name).join(", ")})` : ""}; the schedule wins.`;
+  // In Pacific with the zone named, never bare UTC (audit BUG-041).
+  if (c.verdict === "rows agree") return `Lock check at ${siteClock(c.at)}: ${c.started.length} started game(s), Fantrax's rows locked for all of them.`;
+  return `Lock check at ${siteClock(c.at)}: rows disagree with the schedule${open.length ? ` (still open: ${open.join(", ")})` : ""}${c.lockedBeforeTipoff.length ? ` (locked before tip-off: ${c.lockedBeforeTipoff.map((p) => p.name).join(", ")})` : ""}; the schedule wins.`;
 }
 
 export interface HawksView {
@@ -55,13 +57,26 @@ export async function latestHawksPlan(leagueId = "hawks"): Promise<HawksView | u
   const snap = rows[0];
   if (!snap) return undefined;
   const plan = snap.payload as HawksPlanPayload;
-  const acts = await d
-    .select({ status: actions.status, updatedAt: actions.updatedAt })
-    .from(actions)
-    .where(and(eq(actions.leagueId, leagueId), eq(actions.type, "set_lineup"), eq(actions.periodKey, `2027-${plan.date}`)))
-    .orderBy(desc(actions.createdAt))
-    .limit(1);
+  const key = hawksLineupKey(plan.date);
+  const acts = key
+    ? await d
+        .select({ status: actions.status, updatedAt: actions.updatedAt })
+        .from(actions)
+        .where(and(eq(actions.leagueId, leagueId), eq(actions.type, "set_lineup"), like(actions.periodKey, key)))
+        .orderBy(desc(actions.createdAt))
+        .limit(1)
+    : [];
   return { plan, fetchedAt: snap.fetchedAt, action: acts[0] };
+}
+
+/**
+ * The day's lineup row by the plan's own date, whatever the season in front of it: the worker keys the row
+ * `${NBA_SEASON}-${date}` and the snapshot carries only the date, so a year written here ("2027-") lost the row the
+ * day NBA_SEASON or the season changed (audit BUG-042). A date names one day of one season, so matching
+ * `<season>-<date>` on the date alone finds the same row. A date that is not YYYY-MM-DD matches nothing.
+ */
+export function hawksLineupKey(date: string | undefined): string | undefined {
+  return date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? `%-${date}` : undefined;
 }
 
 /** The matchup line: opponent, window, P(win) and the expected totals. */
@@ -105,7 +120,7 @@ export function HawksToday({ hawks }: { hawks: HawksView | undefined }) {
       {p.emptyValueSlots.length > 0 && <p>Slots with nobody worth starting: {p.emptyValueSlots.join(", ")}</p>}
       {p.unmatched.length > 0 && <p className="muted">No ESPN data: {p.unmatched.join(", ")}</p>}
       {lockCheckLine(p.lockCheck) && <p className="muted">{lockCheckLine(p.lockCheck)}</p>}
-      <p className="notes">Injuries as of {p.sourcesAsOf.injuries ?? "?"} · planned {hawks.fetchedAt.toISOString().slice(0, 16).replace("T", " ")} UTC</p>
+      <p className="notes">Injuries as of {p.sourcesAsOf.injuries ?? "?"} · planned {siteStamp(hawks.fetchedAt)}</p>
     </section>
   );
 }

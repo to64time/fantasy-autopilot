@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { moveShowsOnRoster } from "@fa/connector-manual/roster-check";
-import { gradeTrade, type TradeGrade, type TradeIdea, type TradePlayer } from "@fa/decisions";
+import { gradeTrade, type SideWeights, type TradeGrade, type TradeIdea, type TradePlayer } from "@fa/decisions";
 import { type LeagueSettings, type RegisteredLeague, leagues } from "@fa/db";
 import { requireRuleset } from "@fa/rules";
 import { DecisionButtons } from "@/components/DecisionButtons";
@@ -8,6 +8,7 @@ import { Flash } from "@/components/Flash";
 import { HawksTrades } from "@/components/HawksTrades";
 import { latestSnapshot, leagueOr404, teamName } from "@/lib/data";
 import { db } from "@/lib/db";
+import { ladderCheck } from "@/lib/decide";
 import { signed, statusLabel, when } from "@/lib/format";
 import { moveTitle } from "@/lib/todo";
 import { IDEA_POSITIONS, IDEA_SHAPES, type IdeaFilters, OPEN_STATUSES, THEY_GAIN_PER_WEEK, type TradeRow, filterIdeas, filterQuery, myRosterImports, parseIdeaFilters, positionsById, sameTrade, tradeNoteFor, tradeOutcome, tradeRows } from "@/lib/trade-center";
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 type MarketPlayer = { market: number; ownValue: number; prePosRank?: number; curPosRank?: number };
 type Valuation = { kind: "expected" | "simulated"; draws: number; seedKey: string; firstWeek: number };
-type Snapshot = { leagueId: string; periodKey: string; generatedAt: string; myTeam: number; weeks: number[]; weights?: number[]; weeksEquivalent?: number; ideas: TradeIdea[]; teams: Record<string, TradePlayer[]>; protectedPlayerIds: string[]; ruleset: unknown; market?: { version: string; source: string; fetchedAt: string; week: number; players: Record<string, MarketPlayer> }; valuation?: Valuation; notes: string[] };
+type Snapshot = { leagueId: string; periodKey: string; generatedAt: string; myTeam: number; weeks: number[]; weights?: number[]; weeksEquivalent?: number; ideas: TradeIdea[]; teams: Record<string, TradePlayer[]>; protectedPlayerIds: string[]; ruleset: unknown; market?: { version: string; source: string; fetchedAt: string; week: number; players: Record<string, MarketPlayer> }; valuation?: Valuation; notes: string[]; teamWeights?: Record<string, SideWeights> };
 type Incoming = {
   offer: { id: string; otherTeam?: number; otherTeamName?: string; give: string[]; get: string[]; names?: Record<string, string> };
   graded?: { giveNames: string[]; getNames: string[]; grade: TradeGrade };
@@ -38,7 +39,10 @@ export default async function Trades({ params, searchParams }: { params: Promise
   const plan = (await latestSnapshot<PlanSnap>(l.id, "plan"))?.payload;
   const rows = await tradeRows(db(), l.id);
   const flash = <Flash sp={q as { flash?: string; tone?: string }} />;
-  const incoming = <IncomingOffers plan={plan} l={l} rows={rows} />;
+  // A reply row still waiting on Kyle gets Approve only while trade replies are on the ladder (audit BUG-012: the waiver
+  // run leaves the plan's replies `proposed`, and an Approve while trades were off the ladder held the league).
+  const repliesRun = (await ladderCheck(db(), [l.id]))(l.id, "trade_respond");
+  const incoming = <IncomingOffers plan={plan} l={l} rows={rows} repliesRun={repliesRun} />;
   const past = <TradeHistory l={l} rows={rows} />;
   if (!snap) return <>{flash}{incoming}<p className="empty">No trade ideas yet: the Tuesday job stores them once the worker runs.</p>{past}</>;
   const [row] = await db().select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, l.id));
@@ -65,7 +69,9 @@ export default async function Trades({ params, searchParams }: { params: Promise
     try {
       // The snapshot's valuation (v1.3/v1.4: the seeded availability simulation) so the page grades exactly as the worker did.
       const v = snap.valuation;
-      graded = gradeTrade(requireRuleset(snap.ruleset), mine, theirs, { give, get }, { protectedIds, weeksEquivalent: snap.weeksEquivalent, ...(v ? { valuation: v.kind, draws: v.draws, seedKey: v.seedKey, firstWeek: v.firstWeek, weights: snap.weights } : {}) });
+      // The other side by its own playoff weights when the snapshot has them, as the ideas were graded (audit BUG-032).
+      const theirWeights = snap.teamWeights?.[String(team)];
+      graded = gradeTrade(requireRuleset(snap.ruleset), mine, theirs, { give, get }, { protectedIds, weeksEquivalent: snap.weeksEquivalent, ...(theirWeights ? { theirs: theirWeights } : {}), ...(v ? { valuation: v.kind, draws: v.draws, seedKey: v.seedKey, firstWeek: v.firstWeek, weights: snap.weights } : {}) });
     } catch (e) {
       gradeError = (e as Error).message;
     }
@@ -215,7 +221,7 @@ async function TradeHistory({ l, rows }: { l: RegisteredLeague; rows: TradeRow[]
 }
 
 /** The offers pending on Yahoo at the latest import, as the latest plan graded them. */
-function IncomingOffers({ plan, l, rows }: { plan: PlanSnap | undefined; l: RegisteredLeague; rows: TradeRow[] }) {
+function IncomingOffers({ plan, l, rows, repliesRun }: { plan: PlanSnap | undefined; l: RegisteredLeague; rows: TradeRow[]; repliesRun: boolean }) {
   if (!plan) return null;
   const offers = plan.tradeOffers ?? [];
   const tone = (d: Incoming["decision"]) => (d === "accept" ? "good" : d === "reject" ? "bad" : "warn");
@@ -237,7 +243,7 @@ function IncomingOffers({ plan, l, rows }: { plan: PlanSnap | undefined; l: Regi
                   <td>{give.join(", ") || "nobody"}</td><td>{get.join(", ") || "nobody"}</td>
                   <td className="wrap-text"><b className={tone(o.decision)}>{verdict}</b>{o.matched ? ` · ${o.matched.kind} before${o.matched.note.date ? ` (${o.matched.note.date})` : ""}` : ""}<div className="muted" style={{ fontSize: 13 }}>{o.graded?.grade.reason ?? o.hold}</div>{o.graded?.grade.issues.map((i, j) => <div key={j} className="warn" style={{ fontSize: 13 }}>{i}</div>)}</td>
                   <td className="r">{o.graded ? signed(o.graded.grade.mine.perWeek) : "–"}</td><td className="r">{o.graded ? signed(o.graded.grade.theirs.perWeek) : "–"}</td>
-                  <td><OfferAnswer o={o} l={l} rows={rows} /></td>
+                  <td><OfferAnswer o={o} l={l} rows={rows} repliesRun={repliesRun} /></td>
                 </tr>
               );
             })}</tbody>
@@ -250,7 +256,7 @@ function IncomingOffers({ plan, l, rows }: { plan: PlanSnap | undefined; l: Regi
 }
 
 /** The ledger row answering this offer, with its buttons, or Accept / Reject to record one. */
-function OfferAnswer({ o, l, rows }: { o: Incoming; l: RegisteredLeague; rows: TradeRow[] }) {
+function OfferAnswer({ o, l, rows, repliesRun }: { o: Incoming; l: RegisteredLeague; rows: TradeRow[]; repliesRun: boolean }) {
   const team = o.offer.otherTeam;
   if (team === undefined) return <span className="muted">answer it on Yahoo (the page did not name the team)</span>;
   const trade = { team, give: o.offer.give, get: o.offer.get };
@@ -260,7 +266,7 @@ function OfferAnswer({ o, l, rows }: { o: Incoming; l: RegisteredLeague; rows: T
     return (
       <div className="stack-sm">
         <span className="muted" style={{ fontSize: 13 }}>{decision === "accept" ? "Accept" : "Reject"} · {statusLabel(open.status)}</span>
-        <DecisionButtons actionId={open.id} status={open.status} back={`/l/${l.id}/trades`} />
+        <DecisionButtons actionId={open.id} status={open.status} executable={repliesRun} back={`/l/${l.id}/trades`} />
       </div>
     );
   }

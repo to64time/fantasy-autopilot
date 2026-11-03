@@ -30,6 +30,7 @@ export interface Violation {
     | "unassigned-player"
     | "unknown-slot"
     | "slot-over-capacity"
+    | "bench-overflow-empty-slot"
     | "ineligible"
     | "ir-ineligible"
     | "locked-player-moved"
@@ -143,7 +144,33 @@ export function validateLineup(
       out.push({ severity: "warning", code: "empty-starter-slot", message: `Slot ${s.slot} has ${s.count - n} empty spot(s).`, slot: s.slot });
     }
   }
-  return out;
+  return excuseBenchOverflow(rs, byId, lineup, out);
+}
+
+/**
+ * A bench over its count only because starter slots sit empty with nobody on the roster able to fill them (e.g. no
+ * kicker after a drop) is not a rule broken: those players have nowhere else to go. When that is the lineup's only
+ * error and every empty starter spot has no movable (unlocked) bench player eligible for it, with at least as many such
+ * spots as the overflow, the bench error becomes a warning (audit BUG-072; the same allowance as @fa/decisions
+ * `emptySlotOverflow`, so the optimizer's lineup is not refused by the Yahoo save or the site).
+ */
+function excuseBenchOverflow(rs: Ruleset, byId: ReadonlyMap<string, RosterPlayer>, lineup: readonly SlotAssignment[], out: Violation[]): Violation[] {
+  const errors = out.filter((v) => v.severity === "error");
+  if (!errors.length || !errors.every((v) => v.code === "slot-over-capacity" && v.slot === BENCH)) return out;
+  const count = (slot: string) => lineup.filter((a) => a.slot === slot).length;
+  const over = count(BENCH) - rs.roster.bench;
+  const movable = lineup.filter((a) => a.slot === BENCH).map((a) => byId.get(a.playerId)).filter((p): p is RosterPlayer => !!p && !p.locked);
+  let empty = 0;
+  for (const s of rs.roster.starters) {
+    const open = s.count - count(s.slot);
+    if (open <= 0) continue;
+    if (movable.some((p) => p.positions.some((pos) => s.eligible.includes(pos)))) return out;
+    empty += open;
+  }
+  if (over < 1 || over > empty) return out;
+  return out.map((v) =>
+    v.severity === "error" ? { ...v, severity: "warning", code: "bench-overflow-empty-slot", message: `${v.message} Allowed: ${over} player(s) would start in a slot nobody on the roster can fill.` } : v,
+  );
 }
 
 export function hasErrors(violations: readonly Violation[]): boolean {

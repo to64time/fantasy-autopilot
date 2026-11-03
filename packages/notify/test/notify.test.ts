@@ -1,45 +1,66 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { PushFailedError, composeAlert, ntfyRequest, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
+import { ApprovalSecretError, PushFailedError, approvalSecretProblem, composeAlert, ntfyRequest, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
+
+/** A signing key (an empty or blank one is refused, audit BUG-040). */
+const K = "k-approval-test-key";
 
 describe("approval tokens", () => {
-  const secret = "s3cret";
+  const secret = "s3cret-approval-key";
   it("round-trips and refuses tampering, wrong secrets and expiry", () => {
     const t = { actionId: "act-1", decision: "approve" as const, expiresAt: Date.parse("2026-10-18T16:00:00Z") };
     const tok = signApproval(secret, t);
     expect(verifyApproval(secret, tok, new Date("2026-10-18T15:00:00Z"))).toEqual({ ok: true, token: t });
     expect(verifyApproval(secret, tok, new Date("2026-10-18T16:00:01Z"))).toEqual({ ok: false, reason: "expired" });
-    expect(verifyApproval("other", tok, new Date("2026-10-18T15:00:00Z"))).toEqual({ ok: false, reason: "bad-signature" });
+    expect(verifyApproval("another-approval-key", tok, new Date("2026-10-18T15:00:00Z"))).toEqual({ ok: false, reason: "bad-signature" });
     const [body, mac] = tok.split(".");
     const forged = `${Buffer.from(JSON.stringify({ a: "act-2", d: "approve", e: t.expiresAt })).toString("base64url")}.${mac}`;
     expect(verifyApproval(secret, forged).ok).toBe(false);
     expect(verifyApproval(secret, `${body}`).ok).toBe(false);
     expect(verifyApproval(secret, "nonsense.x").ok).toBe(false);
   });
+
+  it("refuses to sign or verify with an empty or blank key, so an unset APPROVAL_SECRET fails closed (audit BUG-040)", () => {
+    const t = { actionId: "act-1", decision: "approve" as const, expiresAt: Date.now() + 60_000 };
+    // A token minted with an empty key, as anyone could while the site had no secret.
+    const body = Buffer.from(JSON.stringify({ a: "act-1", d: "approve", e: t.expiresAt })).toString("base64url");
+    const forged = `${body}.${createHmac("sha256", "").update(body).digest("base64url")}`;
+    for (const weak of ["", "   ", "\t\n"]) {
+      expect(() => signApproval(weak, t)).toThrow(ApprovalSecretError);
+      expect(() => verifyApproval(weak, forged)).toThrow(ApprovalSecretError);
+      expect(approvalSecretProblem(weak)).toMatch(/APPROVAL_SECRET is not set/);
+    }
+    expect(approvalSecretProblem(undefined)).toBe("APPROVAL_SECRET is not set");
+    expect(approvalSecretProblem("k")).toBeUndefined();
+    // A real key never accepts the empty-key forgery.
+    expect(verifyApproval(secret, forged)).toEqual({ ok: false, reason: "bad-signature" });
+    // composeAlert signs through the same check: no alert goes out with guessable links.
+    expect(() => composeAlert({ title: "t", body: "b", actionId: "a1", mode: "approve", approvalBaseUrl: "https://x", secret: "", expiresAt: new Date(t.expiresAt), ntfyTopic: "t" })).toThrow(ApprovalSecretError);
+  });
 });
 
 describe("approval tokens covering several moves", () => {
   const exp = new Date("2026-10-18T16:00:00Z").getTime();
   it("carry every action id, the first one first, without duplicates, and verify back to the same list", () => {
-    const tok = signApproval("k", { actionId: "a1", actionIds: ["a2", "a1", "a3"], decision: "done", expiresAt: exp });
-    const v = verifyApproval("k", tok, new Date(exp - 1000));
+    const tok = signApproval(K, { actionId: "a1", actionIds: ["a2", "a1", "a3"], decision: "done", expiresAt: exp });
+    const v = verifyApproval(K, tok, new Date(exp - 1000));
     expect(v.ok && tokenActionIds(v.token)).toEqual(["a1", "a2", "a3"]);
     expect(v.ok && v.token.actionIds).toEqual(["a1", "a2", "a3"]);
-    const single = verifyApproval("k", signApproval("k", { actionId: "a1", decision: "reject", expiresAt: exp }), new Date(exp - 1000));
+    const single = verifyApproval(K, signApproval(K, { actionId: "a1", decision: "reject", expiresAt: exp }), new Date(exp - 1000));
     expect(single.ok && tokenActionIds(single.token)).toEqual(["a1"]);
     expect(single.ok && single.token.actionIds).toBeUndefined();
     // A single-action token is byte-identical to what the one-id format produced: old links keep working.
-    expect(signApproval("k", { actionId: "a1", actionIds: ["a1"], decision: "reject", expiresAt: exp })).toBe(signApproval("k", { actionId: "a1", decision: "reject", expiresAt: exp }));
+    expect(signApproval(K, { actionId: "a1", actionIds: ["a1"], decision: "reject", expiresAt: exp })).toBe(signApproval(K, { actionId: "a1", decision: "reject", expiresAt: exp }));
   });
   it("refuses a sibling list that is not a list of strings", () => {
     const body = Buffer.from(JSON.stringify({ a: "a1", d: "done", e: exp, s: [1] })).toString("base64url");
-    const mac = createHmac("sha256", "k").update(body).digest("base64url");
-    expect(verifyApproval("k", `${body}.${mac}`, new Date(exp - 1000))).toEqual({ ok: false, reason: "malformed" });
+    const mac = createHmac("sha256", K).update(body).digest("base64url");
+    expect(verifyApproval(K, `${body}.${mac}`, new Date(exp - 1000))).toEqual({ ok: false, reason: "malformed" });
   });
   it("composeAlert signs every button with the full list", () => {
-    const a = composeAlert({ title: "t", body: "b", actionId: "a1", actionIds: ["a1", "a2"], mode: "manual", approvalBaseUrl: "https://fa.example", secret: "k", expiresAt: new Date(exp), ntfyTopic: "x" });
+    const a = composeAlert({ title: "t", body: "b", actionId: "a1", actionIds: ["a1", "a2"], mode: "manual", approvalBaseUrl: "https://fa.example", secret: K, expiresAt: new Date(exp), ntfyTopic: "x" });
     for (const btn of a.ntfy.actions!.filter((x) => x.kind === "http")) {
-      const v = verifyApproval("k", btn.url.split("/a/")[1]!, new Date(exp - 1000));
+      const v = verifyApproval(K, btn.url.split("/a/")[1]!, new Date(exp - 1000));
       expect(v.ok && tokenActionIds(v.token)).toEqual(["a1", "a2"]);
     }
   });
@@ -69,12 +90,12 @@ describe("slack", () => {
 });
 
 describe("composeAlert", () => {
-  const base = { title: "Week 6 lineup", body: "QB Allen...", approvalBaseUrl: "https://fa.example", secret: "k", expiresAt: new Date("2026-10-18T16:00:00Z"), ntfyTopic: "topic" };
+  const base = { title: "Week 6 lineup", body: "QB Allen...", approvalBaseUrl: "https://fa.example", secret: K, expiresAt: new Date("2026-10-18T16:00:00Z"), ntfyTopic: "topic" };
   it("manual platforms get Open/Done/Skip; executing platforms get Approve/Reject", () => {
     const manual = composeAlert({ ...base, actionId: "a1", mode: "manual", platformUrl: "https://football.fantasysports.yahoo.com/f1/751011/6" });
     expect(manual.ntfy.actions!.map((a) => a.label)).toEqual(["Open Yahoo", "Done", "Skip"]);
     const done = manual.ntfy.actions![1]!.url.split("/a/")[1]!;
-    expect(verifyApproval("k", done, new Date("2026-10-18T15:00:00Z"))).toMatchObject({ ok: true, token: { actionId: "a1", decision: "done" } });
+    expect(verifyApproval(K, done, new Date("2026-10-18T15:00:00Z"))).toMatchObject({ ok: true, token: { actionId: "a1", decision: "done" } });
     const approve = composeAlert({ ...base, actionId: "a2", mode: "approve" });
     expect(approve.ntfy.actions!.map((a) => a.label)).toEqual(["Approve", "Reject"]);
     expect((approve.slack.blocks[2] as { elements: unknown[] }).elements).toHaveLength(2);
@@ -110,7 +131,7 @@ describe("sendPush: ntfy and Slack, each on its own", () => {
     expect(f.calls[1]!.body).toMatchObject({ channel: "U1", text: "Week 8\n2 moves" });
   });
   it("uses the composed Slack blocks (with their buttons) when given; a Slack error leaves ntfy delivered", async () => {
-    const alert = composeAlert({ title: "T-90", body: "lineup", actionId: "a1", mode: "approve", approvalBaseUrl: "https://x", secret: "s", expiresAt: new Date(Date.now() + 60_000), ntfyTopic: "t" });
+    const alert = composeAlert({ title: "T-90", body: "lineup", actionId: "a1", mode: "approve", approvalBaseUrl: "https://x", secret: K, expiresAt: new Date(Date.now() + 60_000), ntfyTopic: "t" });
     const ok = fake(200);
     await sendPush({ ntfyServer: "https://ntfy.sh", slack }, alert, ok.fn);
     expect(ok.calls[1]!.body).toMatchObject({ blocks: alert.slack.blocks });

@@ -34,6 +34,15 @@ describe("read requests", () => {
     await close();
   });
 
+  it("taps racing for the same read open one request (audit BUG-053)", async () => {
+    const { db, close } = await setup();
+    const results = await Promise.all(Array.from({ length: 6 }, () => requestRead(db, { leagueId: "hawks", kind: "fantrax-team", target: "n506h542mo1jpstj", by: "kyle:site", now: t0 })));
+    expect(results.filter((r) => r.created)).toHaveLength(1);
+    expect(new Set(results.map((r) => r.request.id)).size).toBe(1);
+    expect(await recentReadRequests(db, "hawks")).toHaveLength(1);
+    await close();
+  });
+
   it("finds requests nobody started and fails ones whose task died", async () => {
     const { db, close } = await setup();
     const a = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now: t0 });

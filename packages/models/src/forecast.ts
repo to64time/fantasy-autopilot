@@ -102,10 +102,13 @@ export function forecastPlayer(rs: Ruleset, fit: Fitted, inp: ForecastInputs): F
 }
 
 /**
- * Scoring a projected (fractional) stat line: linear rules apply as is; the defense points-allowed
- * bracket is scored at its expectation under a Normal(mean, 9) rather than the bracket of the mean.
+ * The projected (fractional) stat line the usage part is scored on. Today it is returned unchanged for every position:
+ * linear rules apply as is, and a defense's points-allowed bracket is scored at the bracket its projected mean falls in,
+ * not at the expected bracket score over the spread of points allowed. The brackets are steps, so the two differ (a
+ * small DEF bias). Scoring the expectation (say under Normal(mean, 9)) would change every DEF forecast, so it waits for
+ * a backtest that beats v1.2 (MODEL.md). Audit BUG-074 corrected this comment, which used to say the expectation was
+ * taken; `pos` stays for that refinement.
  */
-export function projectedStats(stats: StatLine, pos: FantasyPosition): StatLine {
-  if (pos !== "DEF" || stats.def_pts_allowed === undefined) return stats;
-  return stats; // bracket expectation handled by the scoring engine's brackets on the mean; refined in v2
+export function projectedStats(stats: StatLine, _pos: FantasyPosition): StatLine {
+  return stats;
 }

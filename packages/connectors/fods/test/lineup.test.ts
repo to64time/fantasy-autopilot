@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { requireRuleset } from "@fa/rules";
 import { describe, expect, it } from "vitest";
-import { assertAllowedWrite, ForbiddenWriteError, guarded, HAWKS_TEAM_ID, isSignInPage, lineupUrl, LINEUP_SUBMIT_URL, parseLineupPage, RecordedBrowser, setLineup } from "../src";
+import { assertAllowedWrite, ForbiddenWriteError, guarded, HAWKS_TEAM_ID, isSignInPage, lineupUrl, LINEUP_SUBMIT_URL, parseLineupPage, ReadOnlyFodsBrowserError, RecordedBrowser, setLineup } from "../src";
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
 const html = readFileSync(join(root, "fixtures/hawks/fods/lineup-2026-10-20.html"), "utf8");
@@ -73,6 +73,7 @@ describe("setLineup", () => {
     });
     const res = await setLineup(rec, {
       ruleset,
+      ownTeamId: HAWKS_TEAM_ID,
       lineup: [
         { slot: "BN", playerId: POOLE },
         { slot: "FLX", playerId: THOMAS },
@@ -97,7 +98,7 @@ describe("setLineup", () => {
 
   it("does nothing when the page already shows the wanted lineup", async () => {
     const rec = new RecordedBrowser(pages(html));
-    const res = await setLineup(rec, { ruleset, lineup: [{ slot: "FLX", playerId: POOLE }] });
+    const res = await setLineup(rec, { ruleset, ownTeamId: HAWKS_TEAM_ID, lineup: [{ slot: "FLX", playerId: POOLE }] });
     expect(res).toMatchObject({ outcome: "confirmed", posted: false, moves: [] });
     expect(rec.posts).toEqual([]);
   });
@@ -107,6 +108,7 @@ describe("setLineup", () => {
     // Poole (G) at C, Jackson (C) at FLX: C holds a non-center.
     const res = await setLineup(rec, {
       ruleset,
+      ownTeamId: HAWKS_TEAM_ID,
       lineup: [
         { slot: "C", playerId: POOLE },
         { slot: "FLX", playerId: JACKSON },
@@ -123,6 +125,7 @@ describe("setLineup", () => {
     const locked = new RecordedBrowser(pages(setLocked(html, POOLE)));
     const r1 = await setLineup(locked, {
       ruleset,
+      ownTeamId: HAWKS_TEAM_ID,
       lineup: [
         { slot: "BN", playerId: POOLE },
         { slot: "FLX", playerId: THOMAS },
@@ -132,7 +135,7 @@ describe("setLineup", () => {
     expect(locked.posts).toEqual([]);
 
     const rec = new RecordedBrowser(pages(html));
-    const r2 = await setLineup(rec, { ruleset, lineup: [{ slot: "BN", playerId: NGOY }] });
+    const r2 = await setLineup(rec, { ruleset, ownTeamId: HAWKS_TEAM_ID, lineup: [{ slot: "BN", playerId: NGOY }] });
     expect(r2).toMatchObject({ outcome: "failed", posted: false });
     expect((r2 as { reason: string }).reason).toMatch(/G-League/);
     expect(rec.posts).toEqual([]);
@@ -142,6 +145,7 @@ describe("setLineup", () => {
     const rec = new RecordedBrowser(pages(html)); // the re-read still shows the old slots
     const res = await setLineup(rec, {
       ruleset,
+      ownTeamId: HAWKS_TEAM_ID,
       lineup: [
         { slot: "BN", playerId: POOLE },
         { slot: "FLX", playerId: THOMAS },
@@ -155,6 +159,7 @@ describe("setLineup", () => {
     const rec = new RecordedBrowser(pages(html), () => JSON.stringify({ error: "lineup locked" }));
     const res = await setLineup(rec, {
       ruleset,
+      ownTeamId: HAWKS_TEAM_ID,
       lineup: [
         { slot: "BN", playerId: POOLE },
         { slot: "FLX", playerId: THOMAS },
@@ -167,9 +172,76 @@ describe("setLineup", () => {
   it("stops at a sign-in bounce", async () => {
     const rec = new RecordedBrowser();
     rec.set(PAGE_URL, '<form method="post"><input type="password" name="password"></form>');
-    const res = await setLineup(rec, { ruleset, lineup: [{ slot: "BN", playerId: POOLE }] });
+    const res = await setLineup(rec, { ruleset, ownTeamId: HAWKS_TEAM_ID, lineup: [{ slot: "BN", playerId: POOLE }] });
     expect(res).toMatchObject({ outcome: "failed", posted: false });
     expect((res as { reason: string }).reason).toMatch(/login/i);
+  });
+
+  it("posts only on the Hawks' own page: another team's page, or another team asked for, posts nothing (audit BUG-048)", async () => {
+    const OTHER = "11111111-1111-1111-1111-aaaaaaaa0012";
+    const swap = [
+      { slot: "BN", playerId: POOLE },
+      { slot: "FLX", playerId: THOMAS },
+    ];
+    // The page FODS serves is another franchise's (FODS's save would take its team_id).
+    const theirs = new RecordedBrowser(pages(html.replace(/const teamID = "[^"]*"/, `const teamID = "${OTHER}"`)));
+    const r1 = await setLineup(theirs, { ruleset, ownTeamId: HAWKS_TEAM_ID, lineup: swap });
+    expect(r1).toMatchObject({ outcome: "failed", posted: false });
+    expect((r1 as { reason: string }).reason).toMatch(/not the Hawks/);
+    expect(theirs.posts).toEqual([]);
+    // Asked for another team's page outright: refused before any read.
+    const asked = new RecordedBrowser(pages(html));
+    const r2 = await setLineup(asked, { ruleset, ownTeamId: HAWKS_TEAM_ID, teamId: OTHER, lineup: swap });
+    expect(r2).toMatchObject({ outcome: "failed", posted: false });
+    expect(asked.posts).toEqual([]);
+    // No own team given at all.
+    const none = new RecordedBrowser(pages(html));
+    expect(await setLineup(none, { ruleset, ownTeamId: "", lineup: swap })).toMatchObject({ outcome: "failed", posted: false });
+    expect(none.posts).toEqual([]);
+  });
+
+  it("never moves anyone into or out of IR (audit BUG-016)", async () => {
+    // Thomas was on the bench when the plan was made and is on IR now (FODS flags him on_il).
+    const irPage = applySlots(html, { [THOMAS]: "IR" }).replace(new RegExp(`("id":"${THOMAS}"[^}]*"on_il":)false`), "$1true");
+    const onIr = new RecordedBrowser(pages(irPage));
+    const r1 = await setLineup(onIr, {
+      ruleset,
+      ownTeamId: HAWKS_TEAM_ID,
+      lineup: [
+        { slot: "BN", playerId: POOLE },
+        { slot: "FLX", playerId: THOMAS },
+      ],
+    });
+    expect(r1).toMatchObject({ outcome: "failed", posted: false });
+    expect((r1 as { reason: string }).reason).toMatch(/on IR.*IR activation/);
+    const r2 = await setLineup(onIr, { ruleset, ownTeamId: HAWKS_TEAM_ID, lineup: [{ slot: "BN", playerId: THOMAS }] });
+    expect(r2).toMatchObject({ outcome: "failed", posted: false });
+    expect(onIr.posts).toEqual([]);
+    // Left on IR he is no move; and nobody is sent to IR or to the G-League unit by a lineup.
+    expect(await setLineup(onIr, { ruleset, ownTeamId: HAWKS_TEAM_ID, lineup: [{ slot: "IR", playerId: THOMAS }] })).toMatchObject({ outcome: "confirmed", posted: false, moves: [] });
+    const rec = new RecordedBrowser(pages(html));
+    expect(((await setLineup(rec, { ruleset, ownTeamId: HAWKS_TEAM_ID, lineup: [{ slot: "IR", playerId: THOMAS }] })) as { reason: string }).reason).toMatch(/roster move/);
+    expect(((await setLineup(rec, { ruleset, ownTeamId: HAWKS_TEAM_ID, lineup: [{ slot: "MINORS", playerId: THOMAS }] })) as { reason: string }).reason).toMatch(/G-League/);
+    expect(rec.posts).toEqual([]);
+  });
+
+  it("a post error is 'not sent' only for the write gate or the read-only browser; anything else may have reached FODS (audit BUG-048)", async () => {
+    const swap = [
+      { slot: "BN", playerId: POOLE },
+      { slot: "FLX", playerId: THOMAS },
+    ];
+    const throwing = (err: Error) => {
+      const rec = new RecordedBrowser(pages(html));
+      return Object.assign(rec, { postJson: async () => Promise.reject(err) });
+    };
+    const timeout = await setLineup(throwing(new Error("The operation was aborted due to timeout")), { ruleset, ownTeamId: HAWKS_TEAM_ID, lineup: swap });
+    expect(timeout).toMatchObject({ outcome: "failed", posted: true, postedUnknown: true });
+    expect((timeout as { reason: string }).reason).toMatch(/may have reached FODS/);
+    const readOnly = await setLineup(throwing(new ReadOnlyFodsBrowserError(LINEUP_SUBMIT_URL)), { ruleset, ownTeamId: HAWKS_TEAM_ID, lineup: swap });
+    expect(readOnly).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not sent/) });
+    expect((readOnly as { postedUnknown?: boolean }).postedUnknown).toBeUndefined();
+    const gate = await setLineup(throwing(new ForbiddenWriteError(LINEUP_SUBMIT_URL)), { ruleset, ownTeamId: HAWKS_TEAM_ID, lineup: swap });
+    expect(gate).toMatchObject({ outcome: "failed", posted: false });
   });
 
   it("parses the page it posts against", () => {

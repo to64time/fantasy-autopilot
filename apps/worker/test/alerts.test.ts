@@ -1,5 +1,56 @@
 import { describe, expect, it } from "vitest";
-import { splitByPolicy } from "../src/lib/alerts";
+import { exceptions, leagues, openExceptions } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { checkFreshness } from "@fa/ingest";
+import { clearStale, holdOnStale, splitByPolicy, stalePush } from "../src/lib/alerts";
+import { inputAge } from "../src/lib/context";
+
+describe("a run on stale inputs (audit BUG-023)", () => {
+  const now = new Date("2026-11-03T02:00:00Z"); // Mon Nov 2, 6:00 PM PST
+  // The injury file has not changed upstream since Saturday morning; downloaded a minute ago.
+  const injuries = inputAge("nflverseInjuries", { fetchedAt: new Date("2026-11-03T01:59:00Z"), lastModified: new Date("2026-10-31T15:00:00Z") });
+  const schedule = inputAge("nflverseSchedule", { fetchedAt: new Date("2026-11-03T01:59:00Z") });
+  const fp = inputAge("fantasyprosWeekly", { fetchedAt: new Date("2026-11-03T01:59:00Z"), lastModified: new Date("2026-11-03T01:00:00Z") }, new Date("2026-11-02T23:59:59.999Z"));
+
+  it("ages each input by its data: Last-Modified, else a scrape date first; never later than the download", () => {
+    expect(injuries).toEqual({ source: "nflverseInjuries", fetchedAt: new Date("2026-11-03T01:59:00Z"), asOf: new Date("2026-10-31T15:00:00Z"), basis: "last-modified" });
+    expect(schedule).toEqual({ source: "nflverseSchedule", fetchedAt: new Date("2026-11-03T01:59:00Z") });
+    expect(fp).toMatchObject({ basis: "scrape-date", asOf: new Date("2026-11-02T23:59:59.999Z") });
+    expect(inputAge("fantasyprosWeekly", { fetchedAt: new Date("2026-11-02T10:00:00Z") }, new Date("2026-11-02T23:59:59.999Z")).asOf).toEqual(new Date("2026-11-02T10:00:00Z"));
+    const fresh = checkFreshness([injuries, schedule, fp], now);
+    expect(fresh.stale.map((s) => s.source)).toEqual(["nflverseInjuries"]);
+  });
+
+  it("holds the run with a push in Pacific time and an informational exception, which a fresh run resolves", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo" });
+    const fresh = checkFreshness([injuries, schedule, fp], now);
+    const p = stalePush("hypeseason", "T-90 KC@BUF", fresh, "America/Los_Angeles");
+    expect(p.title).toBe("hypeseason: T-90 KC@BUF held, data stale");
+    expect(p.message).toBe("nflverseInjuries: data from Oct 31, 8:00 AM PT (last update upstream), older than its 48h limit");
+    expect(p.body).toMatch(/set the lineup on Yahoo yourself/);
+    const sent: string[] = [];
+    const r = await holdOnStale(db, { leagueId: "hypeseason", reason: "T-90 KC@BUF", mode: "recommend", fresh, tz: "America/Los_Angeles", send: async (m) => void sent.push(m.title) });
+    expect(r).toEqual({ message: p.message, pushed: true });
+    expect(sent).toEqual(["hypeseason: T-90 KC@BUF held, data stale"]);
+    // Informational: on the site, never holding the league's later runs or approved moves.
+    const open = await db.select().from(exceptions);
+    expect(open.map((e) => [e.kind, e.blocks, e.status])).toEqual([["stale-data", false, "open"]]);
+    expect(await openExceptions(db, "hypeseason")).toEqual([]);
+    // The next held run: pushed again, the same open exception (its message is stable while the file stays put).
+    await holdOnStale(db, { leagueId: "hypeseason", reason: "Sunday 8:30 plan", mode: "recommend", fresh, tz: "America/Los_Angeles", send: async (m) => void sent.push(m.title) });
+    expect(sent).toHaveLength(2);
+    expect(await db.select().from(exceptions)).toHaveLength(1);
+    // Observe mode records only; a push that fails is logged, never thrown.
+    expect((await holdOnStale(db, { leagueId: "hypeseason", reason: "x", mode: "observe", fresh, tz: "America/Los_Angeles", send: async () => sent.push("no") })).pushed).toBe(false);
+    const warned: string[] = [];
+    expect((await holdOnStale(db, { leagueId: "hypeseason", reason: "x", mode: "recommend", fresh, tz: "America/Los_Angeles", send: async () => { throw new Error("down"); }, warn: (m) => void warned.push(m) })).pushed).toBe(false);
+    expect(warned).toEqual(["stale-data push failed"]);
+    expect(await clearStale(db, "hypeseason", now)).toBe(1);
+    expect((await db.select().from(exceptions))[0]!.status).toBe("resolved");
+    await close();
+  });
+});
 
 describe("splitByPolicy", () => {
   const moves = [{ id: "l", type: "set_lineup" }, { id: "w", type: "waiver_claim" }, { id: "t", type: "trade_propose" }];

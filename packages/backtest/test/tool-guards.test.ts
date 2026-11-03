@@ -1,0 +1,98 @@
+/**
+ * The study tools' write guards after the Nov 2 2026 audit (tools/lib; tools have no test folder of their own): a fit
+ * fixture is replaced only by a higher version built on the live one (BUG-033, BUG-075), and a pasted one-team roster is
+ * saved only merged into a full import (BUG-034).
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { type NflFitLike, buildOnLive, compareVersions, mergeNflFit, parseVersion, versionRefusal } from "../../../tools/lib/fit-guard";
+import { type RosterImportRow, isFullImport, latestFullImport, mergePastedTeam } from "../../../tools/lib/roster-merge";
+
+const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../../fixtures/models/${name}`, import.meta.url), "utf8"));
+
+describe("fit versions (audit BUG-033, BUG-075)", () => {
+  it("parses and compares labels of one model", () => {
+    expect(parseVersion("nba-daily-v1.4")).toEqual({ model: "nba-daily-", parts: [1, 4] });
+    expect(compareVersions("nba-daily-v1.5", "nba-daily-v1.4")).toBeGreaterThan(0);
+    expect(compareVersions("nba-daily-v1", "nba-daily-v1.0")).toBe(0);
+    expect(compareVersions("nba-daily-v1.10", "nba-daily-v1.9")).toBeGreaterThan(0);
+    expect(compareVersions("nba-dynasty-v2", "nba-daily-v1.4")).toBeUndefined();
+  });
+  it("refuses an older, equal or foreign label over the live fit; allows a higher one or no live fit", () => {
+    const live = fixture("nba-v1.json").version as string;
+    expect(live).toBe("nba-daily-v1.4");
+    expect(versionRefusal("nba-daily-v1", live)).toMatch(/higher version/);
+    expect(versionRefusal("nba-daily-v1.3", live)).toMatch(/higher version/);
+    expect(versionRefusal("nba-daily-v1.4", live)).toMatch(/higher version/);
+    expect(versionRefusal("nba-dynasty-v1.5", live)).toMatch(/same model/);
+    expect(versionRefusal("nba-daily-v1.5", live)).toBeUndefined();
+    expect(versionRefusal("nba-daily-v1", undefined)).toBeUndefined();
+    expect(versionRefusal("nfl-forecast-v1.2", fixture("nfl-v1.json").version)).toMatch(/higher version/);
+  });
+  it("buildOnLive keeps the blocks a refit does not set, one level down for the nested keys", () => {
+    const live = fixture("nba-v1.json") as { version: string; params: Record<string, unknown> };
+    const refit = { version: "nba-daily-v1.5", params: { seasonCarry: 0.5, returnRamp: undefined } as Record<string, unknown> };
+    const out = buildOnLive(live, refit, ["params"]);
+    expect(out.version).toBe("nba-daily-v1.5");
+    expect(out.params.seasonCarry).toBe(0.5);
+    expect(out.params.rosRotation).toEqual(live.params.rosRotation); // round 6's block stays
+    expect(out.params.returnedPlay).toEqual(live.params.returnedPlay);
+    expect(JSON.parse(JSON.stringify(out)).params.returnRamp).toBeUndefined(); // the refit decided it
+    const dynasty = fixture("nba-dynasty-v1.json") as { aging: { start?: unknown; rule: string } };
+    const d = buildOnLive(dynasty, { aging: { rule: "A2" } } as typeof dynasty, ["aging"]);
+    expect(d.aging.start).toEqual(dynasty.aging.start); // study C's start stays on a dynasty refit
+    expect(buildOnLive(undefined, refit)).toBe(refit);
+  });
+  it("mergeNflFit keeps the later-week rank, the hazard, the handcuff and their date unless --hazard refits them", () => {
+    const live = fixture("nfl-v1.json") as NflFitLike;
+    expect(live.laterRank).toEqual({ rule: "ros-order" });
+    const refit: NflFitLike = { version: "nfl-forecast-v1.3", fittedAt: "2026-11-03", curves: { new: true }, persistence: { rates: { new: true } } };
+    const merged = mergeNflFit(live, refit, { refitHazard: false, today: "2026-11-03" });
+    expect(merged.version).toBe("nfl-forecast-v1.3");
+    expect(merged.curves).toEqual({ new: true });
+    expect(merged.laterRank).toEqual({ rule: "ros-order" });
+    expect(merged.persistence.rates).toEqual({ new: true });
+    expect(merged.persistence.hazard).toEqual(live.persistence.hazard);
+    expect(merged.handcuff).toEqual(live.handcuff);
+    expect(merged.hazardFittedAt).toBe(live.hazardFittedAt);
+    const withHazard = mergeNflFit(live, { ...refit, persistence: { rates: {}, hazard: { fresh: 1 } }, handcuff: { RB: 1 } }, { refitHazard: true, today: "2026-11-03" });
+    expect(withHazard.persistence.hazard).toEqual({ fresh: 1 });
+    expect(withHazard.handcuff).toEqual({ RB: 1 });
+    expect(withHazard.hazardFittedAt).toBe("2026-11-03");
+    expect(withHazard.laterRank).toEqual({ rule: "ros-order" });
+    // No live fixture: the refit as it is.
+    expect(mergeNflFit(undefined, refit, { refitHazard: false, today: "2026-11-03" })).toBe(refit);
+  });
+});
+
+describe("a pasted roster (audit BUG-034)", () => {
+  type P = { id: string };
+  const full = (id: string, periodKey: string, teams = 12): RosterImportRow<P> => ({
+    id,
+    periodKey,
+    payload: { rosters: Object.fromEntries(Array.from({ length: teams }, (_, i) => [String(i + 1), [{ id: `${id}-t${i + 1}` }]])), standings: { "6": { waiverPriority: 3 } }, tradeOffers: [{ key: "offer-1" }] },
+  });
+  const partial: RosterImportRow<P> = { id: "paste-old", periodKey: "2026-w08", payload: { rosters: { "6": [{ id: "x" }] } } };
+  it("a full import holds every team of the league", () => {
+    expect(isFullImport(full("a", "2026-w07").payload, 12)).toBe(true);
+    expect(isFullImport(partial.payload, 12)).toBe(false);
+    expect(isFullImport(full("b", "2026-w07", 11).payload, 12)).toBe(false);
+    expect(isFullImport(full("c", "2026-w07", 2).payload, undefined)).toBe(true);
+    expect(latestFullImport([partial, full("a", "2026-w07"), full("b", "2026-w06")], 12)?.id).toBe("a");
+  });
+  it("merges the pasted team into the latest full import, the standings and offers carried over", () => {
+    const merged = mergePastedTeam(latestFullImport([partial, full("a", "2026-w07")], 12), "6", [{ id: "mine" }], { season: 2026, teams: 12 });
+    if ("refusal" in merged) throw new Error(merged.refusal);
+    expect(merged.payload.rosters["6"]).toEqual([{ id: "mine" }]);
+    expect(merged.payload.rosters["1"]).toEqual([{ id: "a-t1" }]);
+    expect(Object.keys(merged.payload.rosters)).toHaveLength(12);
+    expect(merged.payload.standings).toEqual({ "6": { waiverPriority: 3 } });
+    expect(merged.payload.tradeOffers).toEqual([{ key: "offer-1" }]);
+    expect(merged.payload.mergedFrom).toBe("a");
+  });
+  it("refuses without a full import, or with one from another season", () => {
+    expect(mergePastedTeam(undefined, "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
+    expect(mergePastedTeam(partial, "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
+    expect(mergePastedTeam(full("a", "2025-w17"), "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
+  });
+});

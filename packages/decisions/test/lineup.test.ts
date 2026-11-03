@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { hasErrors, requireRuleset } from "@fa/rules";
-import { optimizeLineup, type ValuedPlayer } from "../src/index";
+import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
+import { emptySlotOverflow, optimizeLineup, type ValuedPlayer } from "../src/index";
 
 const rs = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hypeseason/ruleset.v1.json", import.meta.url), "utf8")));
 
@@ -50,6 +50,49 @@ describe("optimizeLineup", () => {
     const slotOf = Object.fromEntries(r.lineup.map((a) => [a.playerId, a.slot]));
     expect(slotOf.qb1).toBe("QB");
     expect(slotOf.qb2).toBe("BN");
+  });
+
+  describe("a starter slot nobody on the roster can fill (audit BUG-072)", () => {
+    // 16 players and no K: the K spot's player sits on the bench, 7 on a 6-man bench, while the roster still fits.
+    const noK = roster.map((p) => (p.id === "k1" ? P("wr6", "WR", 3) : p));
+    const best = optimizeLineup(rs, noK).lineup;
+    // Yahoo's lineup this week: wr1 benched, wr5 starting.
+    const previous = best.map((a) => (a.playerId === "wr1" ? { ...a, slot: "BN" } : a.playerId === "wr5" ? { ...a, slot: "WR" } : a));
+
+    it("returns the best lineup, not the previous one, with the bench overflow allowed and a note", () => {
+      const r = optimizeLineup(rs, noK, { previous });
+      const slotOf = Object.fromEntries(r.lineup.map((a) => [a.playerId, a.slot]));
+      expect(slotOf.wr1).toBe("WR");
+      expect(slotOf.wr5).toBe("BN");
+      expect(r.lineup.filter((a) => a.slot === "BN")).toHaveLength(7);
+      expect(r.lineup.some((a) => a.slot === "K")).toBe(false);
+      expect(r.total).toBeCloseTo(18 + 14 + 12 + 13 + 10 + 7 + 9 + 11 + 7);
+      expect(hasErrors(r.violations)).toBe(false);
+      expect(r.violations).toEqual(expect.arrayContaining([
+        expect.objectContaining({ severity: "warning", code: "bench-overflow-empty-slot", slot: "BN" }),
+        expect.objectContaining({ severity: "warning", code: "empty-starter-slot", slot: "K" }),
+      ]));
+      expect(r.note).toBe("Lineup: no player on the roster can fill K, so its spot goes to the bench (7 on a 6-man bench).");
+    });
+
+    it("a slot left empty while a bench player could take it is no excuse for the overflow", () => {
+      // The search itself never leaves a fillable slot empty; a hand-made lineup with te1 benched and TE empty shows the guard.
+      const lineup = best.map((a) => (a.playerId === "te1" ? { ...a, slot: "BN" } : a));
+      expect(emptySlotOverflow(rs, noK, lineup, validateLineup(rs, noK, lineup))).toBeUndefined();
+      // ...unless both tight ends are locked on the bench: then nobody movable can play TE either.
+      expect(emptySlotOverflow(rs, noK, lineup, validateLineup(rs, noK, lineup), new Map([["te1", "BN"], ["te2", "BN"]]))?.note).toBe(
+        "Lineup: no player on the roster can fill TE, K, so those spots go to the bench (8 on a 6-man bench).",
+      );
+      // The best lineup's own check, for comparison.
+      expect(emptySlotOverflow(rs, noK, best, validateLineup(rs, noK, best))?.violations.every((v) => v.severity === "warning")).toBe(true);
+    });
+
+    it("a roster over its size still falls back, with the rule in the note", () => {
+      const big = [...roster, P("wr7", "WR", 1)];
+      const r = optimizeLineup(rs, big, { previous: [...optimizeLineup(rs, roster).lineup, { slot: "BN", playerId: "wr7" }] });
+      expect(r.total).toBeNaN();
+      expect(r.note).toContain("Roster has 17 players; the limit is 16.");
+    });
   });
 
   it("never returns an illegal lineup for random rosters (property test)", () => {

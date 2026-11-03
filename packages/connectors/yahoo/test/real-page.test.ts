@@ -48,6 +48,14 @@ describe.skipIf(!existsSync(REAL_PAGE))("the real HypeSeason team 6 page (Week 5
     expect(page.rows.filter((r) => r.bye).map((r) => r.name).sort()).toEqual(["Chuba Hubbard", "Rashee Rice", "Xavier Worthy"]);
     expect(page.rows.find((r) => r.key === "DEF:Bengals")).toMatchObject({ slot: "DEF", position: "DEF", locked: false });
   });
+  it("keeps the defense's numeric Yahoo id, the dpid Yahoo's add/drop pages take, beside its DEF:<name> key (audit BUG-015)", () => {
+    expect(page.rows.find((r) => r.key === "DEF:Bengals")).toMatchObject({ key: "DEF:Bengals", yahooId: "100004" });
+    // Without the link's data-ys-playerid, the slot control's name carries the same id.
+    const noAttr = parseTeamPage(html.replace(/data-ys-playerid="100004"/g, ""));
+    expect(noAttr.rows.find((r) => r.key === "DEF:Bengals")?.yahooId).toBe("100004");
+    // Players keep their own id, the same as their key.
+    for (const r of page.rows.filter((r) => !r.key.startsWith("DEF:"))) expect(r.yahooId, r.name).toBe(r.key);
+  });
   it("keeps the pre-game projection on the played row and projects 0 on a bye (item E reads these as Yahoo's number)", () => {
     const egbuka = page.rows.find((r) => r.name === "Emeka Egbuka")!;
     expect(egbuka.played).toBe(true);

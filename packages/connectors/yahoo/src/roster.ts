@@ -130,14 +130,15 @@ export { moveShowsOnRoster } from "@fa/connector-manual";
  * (`reported_done`); a move still `alerted` may have been made without the tap. Either way, when the
  * team page shows the move, the ledger says `confirmed`, with the page and the read time as the ref.
  */
-export async function confirmFromReadback(db: Db, input: { leagueId: string; periodKey: string; roster: readonly ImportedPlayer[]; url: string; fetchedAt: Date }): Promise<ImportResult["confirmed"]> {
+export async function confirmFromReadback(db: Db, input: { leagueId: string; periodKey: string; roster: readonly ImportedPlayer[]; url: string; fetchedAt: Date; unresolved?: RosterSnapshot["unresolved"] }): Promise<ImportResult["confirmed"]> {
   const rows = await db
     .select()
     .from(actions)
     .where(and(eq(actions.leagueId, input.leagueId), eq(actions.periodKey, input.periodKey), inArray(actions.status, ["alerted", "reported_done"])));
   const out: ImportResult["confirmed"] = [];
   for (const a of rows) {
-    if (!moveShowsOnRoster(a, input.roster)) continue;
+    // A read with unresolved rows cannot show a player gone (audit BUG-051): no drop or trade away is confirmed from it.
+    if (!moveShowsOnRoster(a, input.roster, { unresolved: input.unresolved })) continue;
     const r = await transition(db, { actionId: a.id, from: a.status, to: "confirmed", actor: "verifier:yahoo-page", note: "the team page re-read shows the move", platformRef: `${input.url} @ ${input.fetchedAt.toISOString()}` });
     if (r.ok) out.push({ actionId: a.id, type: a.type });
   }
@@ -184,7 +185,7 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
   const myRead = reads.find((r) => r.team === input.ref.team);
   // Moves the ledger was waiting on (alerted / reported done) that this page shows are confirmed now, and the
   // players they moved are not manual overrides.
-  const confirmed = mine && myRead ? await confirmFromReadback(db, { leagueId: input.leagueId, periodKey: pk, roster: mine, url: myRead.url, fetchedAt: myRead.fetchedAt }) : [];
+  const confirmed = mine && myRead ? await confirmFromReadback(db, { leagueId: input.leagueId, periodKey: pk, roster: mine, url: myRead.url, fetchedAt: myRead.fetchedAt, unresolved: myRead.snapshot.unresolved }) : [];
   const movedByLedger = new Set(input.ledgerMoved ?? []);
   // ...and so are the players of every move the ledger made or saw made this period: the executor's own confirmed
   // writes (submitted -> confirmed), moves Kyle reported done, and approved moves about to run.

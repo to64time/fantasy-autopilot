@@ -19,7 +19,8 @@ export function freeAgentCandidates(input: PlanInput): Array<{ id: string; name:
   for (const [id, r] of makeForecaster(input).ecrById) {
     if (rostered.has(id) || !OFFENSE.has(r.position)) continue;
     const rec = input.index.get(id);
-    out.push({ id, name: rec?.name ?? r.name, position: r.position, team: rec?.team ?? r.team });
+    // This week's FantasyPros row carries today's team; the crosswalk's is from its last build (audit BUG-006).
+    out.push({ id, name: rec?.name ?? r.name, position: r.position, team: r.team ?? rec?.team });
   }
   return out;
 }

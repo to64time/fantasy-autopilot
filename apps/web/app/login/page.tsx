@@ -19,7 +19,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       <form action={signIn} className="card stack-sm" style={{ maxWidth: 400, margin: "24px auto" }}>
         <h1 className="disp" style={{ fontSize: 28 }}>Sign in</h1>
         {sp.error && <p className="flash bad" role="alert">That password did not match.</p>}
-        <input type="hidden" name="next" value={sp.next ?? "/"} />
+        {/* Only a path on this site is carried forward (audit BUG-011); signIn checks it again. */}
+        <input type="hidden" name="next" value={safeNext(sp.next)} />
         <label className="field">Site password<input name="secret" type="password" autoComplete="current-password" autoFocus required /></label>
         <button type="submit" className="btn go">Sign in</button>
       </form>

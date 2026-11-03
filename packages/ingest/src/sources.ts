@@ -35,7 +35,9 @@ const SOURCES_DEF = {
   },
   nflverseInjuries: {
     id: "nflverse", kind: "injuries", url: ({ season }) => `${NFLVERSE}/injuries/injuries_${season}.csv`,
-    terms: "CC-BY-4.0 (nflverse)", maxAgeMs: 24 * H, cadence: "daily; snapshot kept for practice-report history",
+    // 48 h, not 24: the file is uploaded once a day, and the stale-data guard measures its own Last-Modified (audit
+    // BUG-023), so one late upload must not hold a T-90; two missed days still do.
+    terms: "CC-BY-4.0 (nflverse)", maxAgeMs: 48 * H, cadence: "daily; snapshot kept for practice-report history",
   },
   nflverseSnapCounts: {
     id: "nflverse", kind: "snap-counts", url: ({ season }) => `${NFLVERSE}/snap_counts/snap_counts_${season}.csv`,

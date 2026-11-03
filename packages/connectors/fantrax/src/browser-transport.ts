@@ -9,12 +9,13 @@
  *
  * Browserless's free plan closes a connection after 60 s and bills each started 30 s. A connection is reopened before a
  * request once it is FANTRAX_CONNECTION_BUDGET_MS old (or dropped), so every request starts early enough to finish
- * inside the cap; the jobs close it as soon as their Fantrax calls are done. A connection that cannot be opened is a
- * FantraxBrowserUnavailableError, thrown before anything is sent.
+ * inside the cap; the jobs close it as soon as their Fantrax calls are done. A connection that cannot be opened, or an
+ * origin page answered 429 / 5xx, is a FantraxBrowserUnavailableError; a sign-in page or bot check there is a
+ * LoginRequiredError with `beforeSend`. Both are thrown before anything is sent (audit BUG-017).
  *
  * The browser is typed structurally (the few Playwright methods used), so this package needs no browser dependency.
  */
-import { FANTRAX_ORIGIN, type FantraxTransport, LoginRequiredError } from "./api";
+import { FANTRAX_ORIGIN, FantraxNotSentError, type FantraxTransport, LoginRequiredError } from "./api";
 
 /** Browserless's free plan closes a connection after this long. */
 export const FANTRAX_PROVIDER_CAP_MS = 60_000;
@@ -50,9 +51,14 @@ export interface FantraxRemoteBrowser {
   isConnected?(): boolean;
 }
 
-export class FantraxBrowserUnavailableError extends Error {
-  constructor(detail: string) {
-    super(`could not open a Browserless browser for Fantrax (nothing was sent): ${detail}`);
+/**
+ * Nothing was sent: the Browserless connection could not be opened, or Fantrax answered the origin page busy (HTTP 429
+ * or 5xx). A not-sent error, so a write step never reports it as posted (audit BUG-017); the jobs keep the move
+ * approved for the next run.
+ */
+export class FantraxBrowserUnavailableError extends FantraxNotSentError {
+  constructor(detail: string, lead = "could not open a Browserless browser for Fantrax") {
+    super(`${lead} (nothing was sent): ${detail}`);
     this.name = "FantraxBrowserUnavailableError";
   }
 }
@@ -74,12 +80,23 @@ export function parseCookieHeader(header: string): Array<{ name: string; value: 
 
 /**
  * Signs that the origin page is not Fantrax answering: its sign-in page, or a CAPTCHA / bot check (never answered).
- * The status and the page title decide, not the body: robots.txt itself may list challenge paths.
+ * The status and the page title decide, not the body: robots.txt itself may list challenge paths. A challenge title
+ * wins whatever the status (Cloudflare's "Just a moment..." comes as a 503). A bare 429 or 5xx is not a sign-in stop:
+ * that is `busyReason` (audit BUG-017).
  */
 export function blockedReason(url: string, status: number, html: string): string | undefined {
   if (/\/login|signin/i.test(url)) return `redirected to ${url}`;
-  if (status === 403 || status === 429 || status === 503) return `a CAPTCHA or bot check instead of Fantrax (HTTP ${status})`;
   if (/<title>[^<]*(just a moment|attention required|captcha|verify you are human)/i.test(html)) return "a CAPTCHA or bot check instead of Fantrax";
+  if (status === 403) return `a CAPTCHA or bot check instead of Fantrax (HTTP ${status})`;
+  return undefined;
+}
+
+/**
+ * A transient answer on the origin page (a rate limit, or Fantrax / its CDN down): nothing is sent and the run simply
+ * tries later. It used to read as a sign-in stop, which asked Kyle for a cookie he did not need (audit BUG-017).
+ */
+export function busyReason(status: number): string | undefined {
+  if (status === 429 || (status >= 500 && status <= 599)) return `Fantrax answered HTTP ${status} on the origin page (busy or rate-limited, not a sign-in)`;
   return undefined;
 }
 
@@ -110,7 +127,7 @@ export class BrowserFantraxTransport implements FantraxTransport {
   }
 
   async post(url: string, body: unknown): Promise<FetchResult> {
-    if (!url.startsWith(`${FANTRAX_ORIGIN}/`)) throw new Error(`refusing a non-Fantrax url: ${url}`);
+    if (!url.startsWith(`${FANTRAX_ORIGIN}/`)) throw new FantraxNotSentError(`refusing a non-Fantrax url: ${url}`);
     const budget = this.opts.budgetMs ?? FANTRAX_CONNECTION_BUDGET_MS;
     if (!this.page || this.now() - this.openedAt > budget || this.browser?.isConnected?.() === false) await this.reopen();
     return this.page!.evaluate(
@@ -142,7 +159,13 @@ export class BrowserFantraxTransport implements FantraxTransport {
     const reason = blockedReason(page.url(), status, await page.content().catch(() => ""));
     if (reason) {
       await this.close();
-      throw new LoginRequiredError(reason);
+      // Before the request left: a write step hands this to its caller instead of reporting "posted" (audit BUG-017).
+      throw new LoginRequiredError(reason, true);
+    }
+    const busy = busyReason(status);
+    if (busy) {
+      await this.close();
+      throw new FantraxBrowserUnavailableError(busy, "Fantrax was busy for the Browserless browser");
     }
     this.page = page;
   }

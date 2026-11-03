@@ -40,17 +40,30 @@ describe("movedPlayers", () => {
 
 describe("gradeRecommendations", () => {
   it("scores added minus dropped per week from the first week, bye = 0, missing rows under noBoxScore", () => {
-    const stream = rec({ type: "add_drop", add: ["DEF:NYJ"], drop: ["DEF:CIN"], week: 5, expected: { gainThisWeek: 2 } });
-    const [g] = gradeRecommendations(ruleset, [stream], facts, 6);
+    // The same defense swap as a move valued over the rest of the season (no one-week expectation): every week counts.
+    const swap = rec({ type: "add_drop", add: ["DEF:NYJ"], drop: ["DEF:CIN"], week: 5 });
+    const [g] = gradeRecommendations(ruleset, [swap], facts, 6);
     expect(g!.weeks).toEqual([5, 6]);
     expect(g!.weekly.map((w) => w.delta)).toEqual([6, 1]); // wk5: 7 − 1; wk6: 1 − 0 (CIN bye)
     expect(g!.weekly[1]!.noBoxScore).toEqual([]); // a bye is not a missing row
     expect(g!.cumulative).toBe(7);
     expect(g!.perWeek).toBeCloseTo(3.5);
     expect(g!.winWeeks).toBe(2);
-    expect(g!.expectedPerWeek).toBe(2);
-    expect(g!.realizedMinusExpected).toBeCloseTo(1.5);
     expect(g!.names).toEqual({ "DEF:NYJ": "DEF:NYJ", "DEF:CIN": "DEF:CIN" });
+  });
+  it("grades a one-week stream (only gainThisWeek expected) over its own week alone (audit BUG-066)", () => {
+    const stream = rec({ type: "add_drop", add: ["DEF:NYJ"], drop: ["DEF:CIN"], week: 5, expected: { gainThisWeek: 2 } });
+    const [g] = gradeRecommendations(ruleset, [stream], facts, 6);
+    expect(g!.weeks).toEqual([5]);
+    expect(g!.weekly.map((w) => w.delta)).toEqual([6]); // wk5: 7 − 1; week 6 is another week's stream
+    expect(g!.cumulative).toBe(6);
+    expect(g!.perWeek).toBe(6);
+    expect(g!.winWeeks).toBe(1);
+    expect(g!.expectedPerWeek).toBe(2);
+    expect(g!.realizedMinusExpected).toBeCloseTo(4);
+    // Graded before its week is played: no weeks yet. A rest-of-season expectation keeps every week.
+    expect(gradeRecommendations(ruleset, [{ ...stream, week: 7 }], facts, 6)[0]!.weeks).toEqual([]);
+    expect(gradeRecommendations(ruleset, [{ ...stream, expected: { gainThisWeek: 2, gainRos: 3, perWeek: 1.5 } }], facts, 6)[0]!.weeks).toEqual([5, 6]);
   });
   it("counts a player whose team played but who has no row as 0 under noBoxScore", () => {
     const pick = rec({ type: "add_drop", add: ["wrA"], drop: ["wrB"], week: 5 });
@@ -133,20 +146,21 @@ describe("summarize and describeRecommendations", () => {
     ], facts, 6);
     const s = summarize(graded, 6);
     expect(s.rows.map((r) => `${r.kind}|${r.outcome}|${r.count}`)).toEqual(["pickup|taken_confirmed|1", "pickup|declined|1", "pickup|ignored|1", "pickup|observed|1", "trade_idea|not_sent|1", "trade_offer|pending|1"]);
+    // The taken stream is a one-week move: graded on week 5 alone (audit BUG-066).
     const taken = s.rows[0]!;
-    expect(taken.meanPerWeek).toBeCloseTo(3.5);
-    expect(taken.meanCumulative).toBe(7);
+    expect(taken.meanPerWeek).toBeCloseTo(6);
+    expect(taken.meanCumulative).toBe(6);
     expect(taken.winRate).toBe(1);
     expect(taken.expectedCount).toBe(1);
     expect(taken.meanExpectedPerWeek).toBe(2);
-    expect(taken.meanRealizedMinusExpected).toBeCloseTo(1.5);
+    expect(taken.meanRealizedMinusExpected).toBeCloseTo(4);
     expect(s.rows[1]!.meanPerWeek).toBeCloseTo(-3.5);
     expect(s.rows[1]!.meanExpectedPerWeek).toBeUndefined();
     expect(s.headline).toMatchObject({ recommended: 4, taken: 1, declined: 1, ignored: 1, observed: 1, pending: 0, failed: 0, ideasNotSent: 1 });
-    expect(s.headline.takenPerWeek).toBeCloseTo(3.5);
+    expect(s.headline.takenPerWeek).toBeCloseTo(6);
     expect(s.headline.takenExpectedPerWeek).toBe(2);
     expect(s.headline.declinedPerWeek).toBeCloseTo(-3.5);
-    expect(describeRecommendations(s)).toBe("Recommendations through wk6: 4 recommended (1 taken +3.5/wk realized vs +2.0 expected, 1 declined -3.5/wk had they been taken, 1 ignored, 1 observed only); 1 trade idea never sent (not in the numbers).");
+    expect(describeRecommendations(s)).toBe("Recommendations through wk6: 4 recommended (1 taken +6.0/wk realized vs +2.0 expected, 1 declined -3.5/wk had they been taken, 1 ignored, 1 observed only); 1 trade idea never sent (not in the numbers).");
     expect(describeRecommendations(summarize([], 6))).toBe("Recommendations through wk6: none yet.");
   });
 });

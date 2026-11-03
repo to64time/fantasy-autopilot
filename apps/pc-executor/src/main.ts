@@ -36,7 +36,7 @@ import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { PlaywrightYahooBrowser } from "./playwright-browser";
 import { SetupError, type Wake, loopEvery } from "./loop";
-import { outcomeNotifier } from "./outcomes";
+import { outcomeNotifier, passWithPushes } from "./outcomes";
 
 // Relative paths (leagues/, fixtures/, .yahoo-profile/, .env) are the repo root's, whichever directory
 // `pnpm --filter @fa/pc-executor start` is launched from.
@@ -132,7 +132,14 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
       if (r.outcome !== "done" && !opts.loop) process.exitCode = 1;
     } else {
       // In the loop a bad Yahoo page (maintenance, rate limit) must not stop the moves: runPass logs a failed re-import and goes on.
-      const r = await runPass(ctx, { week: values.week ? Number(values.week) : undefined, reimportHours: opts.loop ? Number(values["reimport-hours"]) : undefined, onMovesDone: outcomeNotifier(db, { env: process.env, error: (l) => console.error(l) }) });
+      // The moves fill a shared report, told however the pass ends: a save followed by a sign-in page or a lost lease on the
+      // next move still gets its "Saved on Yahoo" push (audit BUG-013).
+      const notify = outcomeNotifier(db, { env: process.env, error: (l) => console.error(l) });
+      const r = await passWithPushes(
+        notify,
+        (report, onMovesDone) => runPass(ctx, { week: values.week ? Number(values.week) : undefined, reimportHours: opts.loop ? Number(values["reimport-hours"]) : undefined, report, onMovesDone }),
+        (l) => console.error(l),
+      );
       if (r.outcome !== "done" && !opts.loop) process.exitCode = 1;
     }
   } finally {

@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { and, desc, eq, lt } from "drizzle-orm";
 import { type Db, heldLineup, leagues, snapshots } from "@fa/db";
-import { type EcrRow, SOURCES, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseRosPositional, parseSnapCounts, parseWeeklyEcr, saveSnapshot, teamGames } from "@fa/ingest";
+import { type EcrRow, SOURCES, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseRosPositional, parseSnapCounts, parseWeeklyEcr, saveSnapshot, scrapeDateAsOf, teamGames } from "@fa/ingest";
 import { type MarketSnapshot, periodKey, sha256Hex } from "@fa/core";
 import { type PlayerWeekFact, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
@@ -28,8 +28,19 @@ export interface LeagueConfig {
 async function pull(db: Db, leagueId: string | undefined, key: keyof typeof SOURCES, p: { season: number; week?: number }) {
   const spec = SOURCES[key];
   const f = await fetchText(spec.url(p), { cacheDir: env.rawDir(), cacheName: `${key}-${p.season}.csv`, maxAgeMs: 30 * 60_000 });
-  if (!f.fromCache) await saveSnapshot(db, { leagueId, source: spec.id, kind: spec.kind, periodKey: p.week ? `${p.season}-w${String(p.week).padStart(2, "0")}` : undefined, fetchedAt: f.fetchedAt, payload: { url: f.url, bytes: f.text.length }, sha256: f.sha256 });
+  if (!f.fromCache) await saveSnapshot(db, { leagueId, source: spec.id, kind: spec.kind, periodKey: p.week ? `${p.season}-w${String(p.week).padStart(2, "0")}` : undefined, fetchedAt: f.fetchedAt, payload: { url: f.url, bytes: f.text.length, ...(f.lastModified ? { lastModified: f.lastModified.toISOString() } : {}) }, sha256: f.sha256 });
   return f;
+}
+
+/**
+ * An input's age for the freshness gate: from the data's own time when it says it (a scrape date in the rows, else the
+ * file's Last-Modified), never later than the download; from the download time otherwise (audit BUG-023).
+ */
+export function inputAge(source: InputAge["source"], f: { fetchedAt: Date; lastModified?: Date }, scraped?: Date): InputAge {
+  const cap = (d: Date) => (d.getTime() > f.fetchedAt.getTime() ? f.fetchedAt : d);
+  if (scraped) return { source, fetchedAt: f.fetchedAt, asOf: cap(scraped), basis: "scrape-date" };
+  if (f.lastModified) return { source, fetchedAt: f.fetchedAt, asOf: cap(f.lastModified), basis: "last-modified" };
+  return { source, fetchedAt: f.fetchedAt };
 }
 
 /** The latest roster import for every team in the league, with when it was read and for which week (the source log needs both). */
@@ -176,11 +187,10 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
   }
   const pair = (cfg.schedule[String(week)] ?? []).find(([a, b]) => a === cfg.myTeam || b === cfg.myTeam);
   const opponentTeam = pair ? (pair[0] === cfg.myTeam ? pair[1] : pair[0]) : undefined;
-  const inputAges: InputAge[] = [
-    { source: "nflverseSchedule", fetchedAt: games.fetchedAt },
-    { source: "nflverseInjuries", fetchedAt: injuries.fetchedAt },
-    { source: "fantasyprosWeekly", fetchedAt: ecr.fetchedAt },
-  ];
+  // Each input's own age (audit BUG-023): nflverse's release assets by their Last-Modified header (an injury report
+  // stays unchanged for days between reports, so its rows' week cannot date the file); FantasyPros by the newest scrape
+  // date in the rows (DynastyProcess's raw file sends no Last-Modified). Without either, the download time, as before.
+  const inputAges: InputAge[] = [inputAge("nflverseSchedule", games), inputAge("nflverseInjuries", injuries), inputAge("fantasyprosWeekly", ecr, scrapeDateAsOf(ecrRows))];
   const rosterImport = await latestRosterImport(db, cfg.id);
   return {
     inputAges,

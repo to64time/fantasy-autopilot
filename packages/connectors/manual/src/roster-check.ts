@@ -27,24 +27,33 @@ export interface MovePayloadShape {
  * A lineup: every wanted slot. A pickup: the added player is on the roster and the dropped one is gone.
  * A trade (an accepted offer, or a proposal the other side took): every player received is on the roster
  * and every player given is gone. A rejected offer, or anything else, cannot be read off the roster.
+ *
+ * "Gone" is read from absence, which proves nothing when the read left rows unresolved: the dropped player may be one
+ * of them (`RosterSnapshot.players` holds only the resolved rows). Pass the read's `unresolved` rows; while there are
+ * any, no drop or trade away is confirmed from it (audit BUG-051, Rule 3). A caller that passes none keeps the old reading.
  */
-export function moveShowsOnRoster(a: { type: ActionType; payload: unknown }, roster: readonly ImportedPlayer[]): boolean {
+export function moveShowsOnRoster(
+  a: { type: ActionType; payload: unknown },
+  roster: readonly ImportedPlayer[],
+  read: { unresolved?: readonly unknown[] } = {},
+): boolean {
   const slot = new Map(roster.map((p) => [p.id, normalizeSlot(p.slot)]));
   const payload = (a.payload ?? {}) as MovePayloadShape;
+  const gone = (id: string) => !read.unresolved?.length && !slot.has(id);
   if (a.type === "set_lineup") {
     const wanted = payload.lineup ?? [];
     return wanted.length > 0 && wanted.every((w) => slot.get(w.playerId) === normalizeSlot(w.slot));
   }
   if (a.type === "add" || a.type === "add_drop" || a.type === "waiver_claim" || a.type === "drop") {
     const addOk = payload.add ? slot.has(payload.add) : a.type !== "add" && a.type !== "add_drop" && a.type !== "waiver_claim";
-    const dropOk = payload.drop ? !slot.has(payload.drop) : a.type !== "drop";
+    const dropOk = payload.drop ? gone(payload.drop) : a.type !== "drop";
     return addOk && dropOk;
   }
   if (a.type === "trade_propose" || (a.type === "trade_respond" && payload.decision === "accept")) {
     const give = payload.give ?? [];
     const get = payload.get ?? [];
     if (!give.length && !get.length) return false;
-    return get.every((id) => slot.has(id)) && give.every((id) => !slot.has(id));
+    return get.every((id) => slot.has(id)) && give.every(gone);
   }
   return false;
 }

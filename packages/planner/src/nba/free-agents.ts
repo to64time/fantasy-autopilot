@@ -132,12 +132,14 @@ function routesFor(fa: FreeAgentInput, state: HawksRosterState, opts: FreeAgentO
   const notDrafted = "if he was not drafted in this league";
   const twoWayDeadline = `${opts.currentSeason}-01-01`;
   const out: RouteCheck[] = [];
-  // Two-way: off the payroll; three slots; announced by Jan 1 (Pg. 3-4).
+  // Two-way: off the payroll; three slots; announced by Jan 1 (Pg. 3-4). Jan 1 itself is still open: closed only after
+  // it (audit BUG-060; calendar.json's two-way-declarations is Jan 1).
+  const twoWayClosed = opts.date > twoWayDeadline;
   {
     const slot = state.twoWay ? (state.twoWay.used < state.twoWay.max ? `${state.twoWay.max - state.twoWay.used} of ${state.twoWay.max} two-way slots open` : "no two-way slot open") : "two-way slots not read (FODS)";
     // Never "yes": whether he was drafted in this league is not known here.
-    const open: RouteCheck["open"] = opts.date >= twoWayDeadline || el.open === "no" || (state.twoWay && state.twoWay.used >= state.twoWay.max) ? "no" : "check";
-    out.push({ route: "two-way", open, text: opts.date >= twoWayDeadline ? "two-way: closed after Jan 1" : `two-way ($1.50M placeholder, off the payroll): ${el.why}; ${slot}; ${notDrafted}; announce by Jan 1`, cite: "CBA Pg. 3-4" });
+    const open: RouteCheck["open"] = twoWayClosed || el.open === "no" || (state.twoWay && state.twoWay.used >= state.twoWay.max) ? "no" : "check";
+    out.push({ route: "two-way", open, text: twoWayClosed ? "two-way: closed after Jan 1" : `two-way ($1.50M placeholder, off the payroll): ${el.why}; ${slot}; ${notDrafted}; announce by Jan 1`, cite: "CBA Pg. 3-4" });
   }
   // G-League claim: the same eligibility, a G-League spot, $1k bids from the budget; open in season (Kyle).
   {

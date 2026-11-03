@@ -15,7 +15,10 @@ describe("executor state for the site", () => {
     const now = new Date("2026-10-18T16:00:00Z");
     expect(describeLease(undefined, now)).toMatch(/^free/);
     expect(describeLease({ holder: "pc:KYLE-PC:4242", expiresAt: new Date(0) }, now)).toMatch(/^free/);
-    expect(describeLease({ holder: "pc:KYLE-PC:4242", expiresAt: new Date("2026-10-18T16:12:00Z") }, now)).toBe("your PC (KYLE-PC), until 16:12 UTC");
+    // In Pacific with the zone named, PDT before Nov 1 2026 and PST after (audit BUG-041).
+    expect(describeLease({ holder: "pc:KYLE-PC:4242", expiresAt: new Date("2026-10-18T16:12:00Z") }, now)).toBe("your PC (KYLE-PC), until 9:12 AM PDT");
+    const nov = new Date("2026-11-03T03:00:00Z");
+    expect(describeLease({ holder: "pc:KYLE-PC:4242", expiresAt: new Date("2026-11-03T03:30:00Z") }, nov)).toBe("your PC (KYLE-PC), until 7:30 PM PST");
     expect(describeLease({ holder: "cloud:run_abc", expiresAt: new Date("2026-10-18T16:12:00Z") }, now)).toMatch(/^the cloud browser/);
   });
 

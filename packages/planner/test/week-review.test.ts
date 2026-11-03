@@ -11,7 +11,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import type { PlayerWeekFact } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
-import { type Grade, type Plan, type WeekReview, collectWeekReview, describeWeekReview, lineupPoints, recordPlan } from "../src/index";
+import { type Grade, type Plan, type WeekReview, collectWeekReview, describeWeekReview, lineupPoints, recordPlan, reviewMove } from "../src/index";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hypeseason/ruleset.v1.json", import.meta.url), "utf8")));
 const L = "hypeseason";
@@ -107,5 +107,14 @@ describe("week review", () => {
   });
   it("counts only starters (bench and IR slots score nothing) and only players who played", () => {
     expect(lineupPoints(ruleset, [p("wrA", "WR"), p("wrB", "BN"), p("rbX", "IR", "RB"), p("rbY", "RB", "RB")], facts, 2026, 7)).toBe(7);
+  });
+  it("a plan lineup replaced by Kyle's own lineup is superseded, not rejected; his reject tap stays a reject (audit BUG-069)", () => {
+    const row = { id: "x", type: "set_lineup" as const, status: "cancelled" as const, explanation: { summary: "Set lineup" }, createdAt: new Date("2026-10-25T15:30:00Z") };
+    const ev = (actor: string, note: string | null) => [{ actionId: "x", fromStatus: "awaiting_approval" as const, toStatus: "cancelled" as const, actor, note, at: new Date("2026-10-25T16:00:00Z") }];
+    expect(reviewMove(row, ev("kyle:site", "replaced by Kyle's own lineup (own-1)"))).toMatchObject({ decision: "superseded", decidedBy: "kyle:site", result: "not_run" });
+    expect(reviewMove(row, ev("kyle:ntfy", null)).decision).toBe("rejected");
+    expect(reviewMove(row, ev("planner", "superseded by a2, the lineup saved automatically (auto)")).decision).toBe("superseded");
+    expect(reviewMove(row, ev("policy", "observe mode: recorded only")).decision).toBe("observed");
+    expect(describeWeekReview({ ...review, moves: [reviewMove(row, ev("kyle:site", "replaced by Kyle's own lineup (own-1)"))] }).join("\n")).toContain("Set lineup → replaced by a newer move (replaced by Kyle's own lineup (own-1))");
   });
 });

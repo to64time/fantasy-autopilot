@@ -2,7 +2,8 @@
  * The NBA daily-projection study (docs/NBA-MODEL.md): grid search on the training seasons, one scoring of the test
  * season, the lineup study, and optionally the fit fixture.
  *   pnpm backtest:nba [--raw ./data/raw/nba] [--train 2024,2025] [--test 2026] [--out docs/backtest/nba-v1.json]
- *                     [--rosters 300] [--write-fit fixtures/models/nba-v1.json]
+ *                     [--rosters 300] [--write-fit fixtures/models/nba-v1.json --version nba-daily-vN.N]
+ * `--write-fit` builds on the fixture it replaces and needs a version above it (audit BUG-075).
  * Inputs: data/raw/nba/player_box_<season>.csv (sportsdataverse espn_nba_player_boxscores), gitignored.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,6 +13,7 @@ import { type NbaVariant, buildNbaDays, fitContext, gridVariants, leaguePriors, 
 import { parseCsv, parseNbaPlayerBox } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { buildOnLive, guardFitWrite, readFixture } from "./lib/fit-guard";
 
 const { values } = parseArgs({
   options: {
@@ -21,8 +23,14 @@ const { values } = parseArgs({
     out: { type: "string", default: "docs/backtest/nba-v1.json" },
     rosters: { type: "string", default: "300" },
     "write-fit": { type: "string" },
+    /** The written fit's version; it must be above the fixture it replaces (audit BUG-075). */
+    version: { type: "string" },
   },
 });
+// --write-fit never lowers or repeats the live version (audit BUG-075): checked before the study's hour of work.
+const writeVersion = values.version ?? "nba-daily-v1";
+guardFitWrite(values["write-fit"], writeVersion);
+const liveFit = values["write-fit"] ? readFixture<NbaFit>(values["write-fit"]) : undefined;
 const train = values.train!.split(",").map(Number);
 const test = values.test!.split(",").map(Number);
 const seasons = [...new Set([...train, ...test])].sort();
@@ -98,13 +106,10 @@ writeFileSync(values.out!, JSON.stringify(report, null, 1));
 console.log(`wrote ${values.out}`);
 
 if (values["write-fit"]) {
-  const fit: NbaFit = {
-    version: "nba-daily-v1",
-    fittedAt: report.ranAt,
-    method: "minutes-rate",
-    params: m2,
-    evidence: "docs/NBA-MODEL.md; docs/backtest/nba-v1.json",
-  };
+  // Built on the live fixture, keeping the blocks later rounds added (return ramp, rest-of-season and returned rates,
+  // rotation offsets); the version was checked before the study ran (audit BUG-075).
+  const live = liveFit;
+  const fit = buildOnLive<NbaFit>(live, { version: writeVersion, fittedAt: report.ranAt, method: "minutes-rate", params: m2, evidence: live ? `${live.evidence}; docs/backtest/nba-v1.json (re-run)` : "docs/NBA-MODEL.md; docs/backtest/nba-v1.json" }, ["params"]);
   writeFileSync(values["write-fit"], JSON.stringify(fit, null, 2) + "\n");
-  console.log(`wrote ${values["write-fit"]} (method ${fit.method}; edit the method/context/appearance fields per the decision in docs/NBA-MODEL.md)`);
+  console.log(`wrote ${values["write-fit"]} as ${fit.version}${live ? ` on ${live.version}` : ""} (method ${fit.method}; edit the method/context/appearance fields per the decision in docs/NBA-MODEL.md)`);
 }

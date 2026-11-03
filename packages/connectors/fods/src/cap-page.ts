@@ -65,6 +65,7 @@ export interface FodsPick {
   from: string;
   /** FODS's Stepien column ("✓ TRADEABLE", or the lock text; blank for 2nds). */
   stepien?: string;
+  /** True only for FODS's known "✓ TRADEABLE" token; any other text is false (not known to be tradeable). */
   tradeable?: boolean;
   note?: string;
 }
@@ -194,6 +195,12 @@ function exception(root: HTMLElement, label: string): FodsCapPage["mle"] {
   return { used: amount("Used"), remaining: amount("Remaining"), ...(status ? { status } : {}) };
 }
 
+/**
+ * FODS's tradeable token, exactly as the verified My Team page prints it ("✓ TRADEABLE"; the check mark optional). Only
+ * this reads as tradeable: a substring test took "UNTRADEABLE" or "NON-TRADEABLE" for tradeable (audit BUG-046).
+ */
+const TRADEABLE_TOKEN = /^(?:✓\s*)?TRADEABLE$/i;
+
 function picksOf(root: HTMLElement): FodsPick[] {
   const table = root.querySelectorAll("table.tc-table").find((t) => /^Draft\b/.test(txt(t.querySelector("thead th"))));
   if (!table) return [];
@@ -203,7 +210,7 @@ function picksOf(root: HTMLElement): FodsPick[] {
     const r = round === "1st" ? 1 : round === "2nd" ? 2 : undefined;
     if (!year || !/^\d{4}$/.test(year) || !r || !from) continue;
     const s = stepien && stepien !== "—" ? stepien : undefined;
-    out.push({ year: Number(year), round: r, from, ...(s ? { stepien: s, tradeable: /TRADEABLE/i.test(s) && !/NOT|LOCK/i.test(s) } : {}), ...(note ? { note } : {}) });
+    out.push({ year: Number(year), round: r, from, ...(s ? { stepien: s, tradeable: TRADEABLE_TOKEN.test(s) } : {}), ...(note ? { note } : {}) });
   }
   return out;
 }
@@ -271,7 +278,10 @@ export interface FodsRostersTeam {
   payroll?: number;
   /** The player count the block shows ("17 players"). */
   shownPlayers?: number;
-  /** The sum of the salaries the block lists. Above `payroll` when it lists G-League-unit salaries FODS leaves out. */
+  /**
+   * The sum of the salaries the block lists. Above `payroll` when it lists G-League-unit salaries FODS leaves out. Left
+   * out when a non-G-League row's salary did not read: a sum with a hole in it is never given (audit BUG-018).
+   */
   listed?: number;
 }
 
@@ -280,10 +290,13 @@ export interface FodsRostersPage {
   /** Player rows seen that could not be put under a franchise. */
   unassigned: number;
   /**
-   * The cards: every franchise expected was found and each card's rows match its own player count. The old table
-   * reading (a layout no real page has shown) is never verified.
+   * The cards: every franchise expected was found exactly once, each card's rows match its own player count, every
+   * row's salary read (a "G-League Contract" row has none to read), and every card shows its season total (audit
+   * BUG-018). The old table reading (a layout no real page has shown) is never verified.
    */
   verified: boolean;
+  /** Why `verified` is false, one line per problem (cards only). */
+  problems?: string[];
   /**
    * "cards": FODS's League Index (Oct 30 2026): this season's salary per player only, with no contract type and no
    * unit beyond a "G-League Contract" label; every other row reads as active.
@@ -371,33 +384,48 @@ export function parseRostersPage(html: string, franchises: readonly string[] = N
  * (link, position, this season's salary or "G-League Contract"), then "17 players" and "2026 total: $199,446,757".
  * That total is the active unit's payroll (the Hawks' equals My Team's; their four G-League-unit salaries are listed
  * but not in it), so it is the payroll. A card naming no expected franchise counts its rows as unassigned.
+ *
+ * A salary that does not read stays null (unknown, never $0), and the read is then not verified; nor is it when a card
+ * has no total, or a franchise has a second card (the first is kept). Each reason is listed in `problems` (audit
+ * BUG-018: `cardRow` takes any row, so the count check alone passed pages with unreadable salaries).
  */
 function franchiseCards(cards: HTMLElement[], byKey: ReadonlyMap<string, string>): FodsRostersPage {
   const teams = new Map<string, FodsRostersTeam>();
+  const problems: string[] = [];
   let unassigned = 0;
-  let counted = true;
   let season: string | undefined;
   for (const card of cards) {
     const nameEl = card.querySelector(".tc-franchise__name");
     const name = byKey.get(franchiseKey(txt(nameEl)));
+    const label = name ?? (txt(nameEl) || "a card with no name");
     const foot = txt(card.querySelector(".tc-franchise__count"));
     const total = foot.match(/(\d{4})\s+total:\s*(-?\$[\d,]+)/i);
     if (total) season ??= `${total[1]}-${String((Number(total[1]) + 1) % 100).padStart(2, "0")}`;
     const rows = card.querySelectorAll('.tc-franchise__roster a[href^="/nba/player/"]').map((a) => a.parentNode as HTMLElement);
     const shown = foot.match(/(\d+)\s+players?\b/i);
-    if (!shown || Number(shown[1]) !== rows.length) counted = false;
+    if (!shown) problems.push(`${label}: no player count on the card`);
+    else if (Number(shown[1]) !== rows.length) problems.push(`${label}: the card says ${shown[1]} players but lists ${rows.length}`);
     if (!name) {
       unassigned += rows.length;
+      problems.push(`"${label}" is not an expected franchise (${rows.length} players unassigned)`);
+      continue;
+    }
+    if (teams.has(name)) {
+      problems.push(`${name}: a second card (the first is kept)`);
       continue;
     }
     const contracts = rows.flatMap((row) => {
       const c = cardRow(row, season ?? "current");
       return c ? [c] : [];
     });
-    if (contracts.length !== rows.length) counted = false;
+    if (contracts.length !== rows.length) problems.push(`${name}: ${rows.length - contracts.length} of ${rows.length} rows did not read`);
+    // Only a "G-League Contract" row has no salary to read; any other null is a salary FODS printed that we could not read.
+    const unread = contracts.filter((c) => c.salary === null && c.unit !== "g-league");
+    if (unread.length) problems.push(`${name}: no salary read for ${unread.map((c) => c.name).join(", ")}`);
     const id = nameEl?.querySelector("a")?.getAttribute("href")?.match(/\/nba\/(?:roster|team)\/([0-9a-f-]{36})/i)?.[1];
     const abbrev = txt(card.querySelector(".tc-franchise__abbrev"));
     const payroll = total ? dollars(total[2]) : null;
+    if (payroll === null) problems.push(`${name}: no season total read on the card`);
     teams.set(name, {
       name,
       ...(id ? { teamId: id } : {}),
@@ -405,11 +433,13 @@ function franchiseCards(cards: HTMLElement[], byKey: ReadonlyMap<string, string>
       contracts,
       ...(payroll !== null ? { payroll } : {}),
       ...(shown ? { shownPlayers: Number(shown[1]) } : {}),
-      listed: contracts.reduce((s, c) => s + (c.salary ?? 0), 0),
+      ...(unread.length ? {} : { listed: contracts.reduce((s, c) => s + (c.salary ?? 0), 0) }),
     });
   }
-  const verified = counted && unassigned === 0 && [...byKey.values()].every((f) => teams.has(f));
-  return { teams: [...teams.values()], unassigned, verified, layout: "cards", ...(season ? { season } : {}) };
+  const missing = [...byKey.values()].filter((f) => !teams.has(f));
+  if (missing.length) problems.push(`no card for ${missing.join(", ")}`);
+  const verified = problems.length === 0;
+  return { teams: [...teams.values()], unassigned, verified, ...(problems.length ? { problems } : {}), layout: "cards", ...(season ? { season } : {}) };
 }
 
 /** One card row: the player link, then the position and salary spans. "G-League Contract" in place of a salary. */

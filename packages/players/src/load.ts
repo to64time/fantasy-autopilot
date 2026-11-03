@@ -7,7 +7,8 @@
 import { parse } from "csv-parse/sync";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { PlayerIndex, type CrosswalkRow, type PlayerRecord, canonicalId, normalizePosition, recordFromRow } from "./index";
+import { PlayerIndex, type CrosswalkRow, type IdKind, type PlayerRecord, canonicalId, normalizePosition, recordFromRow } from "./index";
+import { normalizeName } from "./names";
 import { normalizeTeam } from "./teams";
 
 type Row = Record<string, string | undefined>;
@@ -87,6 +88,53 @@ export function mergeRecords(primary: PlayerRecord[], secondary: PlayerRecord[])
     }
   }
   return merged;
+}
+
+/** One source id that more than one player carries in a crosswalk. */
+export interface SharedIdConflict {
+  kind: IdKind;
+  value: string;
+  players: Array<{ id: string; name: string; position: string; team?: string }>;
+}
+
+const ID_FIELDS: Array<[IdKind, "gsisId" | "sleeperId" | "yahooId" | "fantasyprosId" | "espnId" | "pfrId"]> = [
+  ["gsis", "gsisId"], ["sleeper", "sleeperId"], ["yahoo", "yahooId"], ["fantasypros", "fantasyprosId"], ["espn", "espnId"], ["pfr", "pfrId"],
+];
+
+/**
+ * Source ids that two different players carry (audit BUG-054: gsis 00-0031320 on Fred Williams KC and Kevin Smith SEA;
+ * espn 2582138 / pfr CartKy01 on Kyle Carter and David Morgan). "Different" is a different canonical id, or one canonical
+ * id under two names; the same player listed twice (an old player DynastyProcess repeats, same id and name) is not a
+ * conflict. `PlayerIndex` never resolves such an id; the build stops on them (tools/build-crosswalk.ts).
+ */
+export function sharedIdConflicts(records: readonly PlayerRecord[]): SharedIdConflict[] {
+  const groups = new Map<string, { kind: IdKind; value: string; records: PlayerRecord[] }>();
+  for (const r of records) {
+    for (const [kind, field] of ID_FIELDS) {
+      const value = r[field];
+      if (!value) continue;
+      const key = `${kind}:${value}`;
+      const g = groups.get(key) ?? { kind, value, records: [] };
+      g.records.push(r);
+      groups.set(key, g);
+    }
+  }
+  const out: SharedIdConflict[] = [];
+  for (const g of groups.values()) {
+    const who = new Map<string, PlayerRecord>();
+    for (const r of g.records) who.set(`${r.id}|${normalizeName(r.name)}|${r.position}`, r);
+    if (who.size < 2) continue;
+    out.push({ kind: g.kind, value: g.value, players: [...who.values()].map((r) => ({ id: r.id, name: r.name, position: r.position, ...(r.team ? { team: r.team } : {}) })) });
+  }
+  return out;
+}
+
+export function describeSharedIdConflicts(conflicts: readonly SharedIdConflict[]): string[] {
+  if (!conflicts.length) return ["shared ids: none"];
+  return [
+    `shared ids: ${conflicts.length} source id(s) carried by more than one player (never resolved; fix with a crosswalk override or at the source)`,
+    ...conflicts.map((c) => `  ${c.kind} ${c.value}: ${c.players.map((p) => `${p.name} ${p.position}${p.team ? ` ${p.team}` : ""} (${p.id})`).join(" | ")}`),
+  ];
 }
 
 export const CROSSWALK_COLUMNS = ["id", "name", "position", "team", "gsis_id", "sleeper_id", "yahoo_id", "fantasypros_id", "espn_id", "pfr_id"] as const;
