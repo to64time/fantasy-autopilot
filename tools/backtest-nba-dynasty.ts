@@ -2,7 +2,8 @@
  * The dynasty study (docs/NBA-DYNASTY.md): the aging curve (B0 / B1 / A1 / A2) and the draft-slot curve (R0 / S1),
  * trained on seasons through 2017 and scored once on 2018-2026, then the shipped forms refit on every season.
  *   pnpm backtest:nba:dynasty [--raw ./data/raw/nba/history] [--out docs/backtest/nba-dynasty.json]
- *                             [--write-fit fixtures/models/nba-dynasty-v1.json]
+ *                             [--write-fit fixtures/models/nba-dynasty-v1.json --version <above the live>]
+ * `--write-fit` builds on the fixture it replaces (study C's aging.start stays) and needs a version above it (BUG-075).
  * Inputs (gitignored, docs/NBA-DYNASTY.md → Sources): player_box_<2003-2026>.parquet, nba_stats_season_<2003-2026>.csv,
  * draft_<2003-2025>.csv.
  */
@@ -26,14 +27,18 @@ import {
 import { ESPN_TEAM_IDS, parseCsv, parseNbaPlayerBox, parseParquet } from "@fa/ingest";
 import { type AgingRule, type DynastyFit, type DynastySeason, buildDynastySeason, projectSeasonAhead } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { buildOnLive, guardFitWrite, readFixture } from "./lib/fit-guard";
 
 const { values } = parseArgs({
   options: {
     raw: { type: "string", default: "./data/raw/nba/history" },
     out: { type: "string", default: "docs/backtest/nba-dynasty.json" },
     "write-fit": { type: "string" },
+    /** The written fit's version (default nba-dynasty-v1); it must be above the fixture it replaces (audit BUG-075). */
+    version: { type: "string", default: "nba-dynasty-v1" },
   },
 });
+guardFitWrite(values["write-fit"], values.version!);
 const raw = values.raw!;
 const FIRST = 2003;
 const LAST = 2026;
@@ -113,13 +118,18 @@ const dTest = draft.samples.filter((s) => s.draft >= DYNASTY_STUDY.draftTestFirs
 const draftTrainYears = fitDraft(dTrain, DYNASTY_STUDY.maxK, dTrainKeep);
 const draftEval = { R0: evaluateDraft("R0", draftTrainYears, dTest, DYNASTY_STUDY.maxK), S1: evaluateDraft("S1", draftTrainYears, dTest, DYNASTY_STUDY.maxK) };
 const draftRule = draftEval.S1.summary < draftEval.R0.summary ? "S1" : "R0";
-console.log(`draft: ${draft.matched} picks matched, ${draft.unmatched} never played or not found; R0 ${draftEval.R0.byY.map((x) => x.rmse.toFixed(0)).join("/")} (${draftEval.R0.summary.toFixed(0)}), S1 ${draftEval.S1.byY.map((x) => x.rmse.toFixed(0)).join("/")} (${draftEval.S1.summary.toFixed(0)}) -> ${draftRule}`);
+// Unmatched picks score 0 only when confirmed never to have played; the rest are left out of draft.samples (audit BUG-037).
+const draftDropped = picks.length - draft.samples.length;
+const draftNeverPlayed = draft.unmatched - draftDropped;
+console.log(`draft: ${draft.matched} picks matched, ${draftNeverPlayed} never played (0 every year), ${draftDropped} dropped (a namesake debuted after the draft: ambiguous or a late debut); R0 ${draftEval.R0.byY.map((x) => x.rmse.toFixed(0)).join("/")} (${draftEval.R0.summary.toFixed(0)}), S1 ${draftEval.S1.byY.map((x) => x.rmse.toFixed(0)).join("/")} (${draftEval.S1.summary.toFixed(0)}) -> ${draftRule}`);
 
 // The shipped forms refit on every season.
 const allAging = fitAging(agingRule, samples, DYNASTY_STUDY.maxK);
 const allDraft = fitDraft(draft.samples, DYNASTY_STUDY.maxK);
-const fit: DynastyFit = {
-  version: "nba-dynasty-v1",
+// Built on the live fixture (audit BUG-075): blocks this study does not fit (study C's `aging.start`) are kept.
+const liveFit = values["write-fit"] ? readFixture<DynastyFit>(values["write-fit"]) : undefined;
+const fit: DynastyFit = buildOnLive<DynastyFit>(liveFit, {
+  version: values.version!,
   fittedAt: new Date().toISOString().slice(0, 10),
   window: { seasons: 5, decay: DYNASTY_STUDY.decay },
   aging: { ...allAging, lostSeason: lostRule },
@@ -130,8 +140,9 @@ const fit: DynastyFit = {
     `lost season ${lostRule}: train ${lostTrain.map((x) => `${x.variant} ${x.summary.toFixed(1)}`).join(", ")}; test ${lostTest.map((x) => `${x.variant} ${x.summary.toFixed(1)}`).join(", ")}`,
     `draft ${draftRule}: test summary R0 ${draftEval.R0.summary.toFixed(1)}, S1 ${draftEval.S1.summary.toFixed(1)}`,
     `refit on every pair through ${LAST}; the test numbers in docs/backtest/nba-dynasty.json come from the train-only fit`,
+    ...(liveFit?.aging.start ? [`aging.start kept from ${liveFit.version} (study C, pnpm backtest:nba:dynasty:start)`] : []),
   ],
-};
+}, ["aging"]);
 
 // Worked examples: a player at the same level, by age.
 const examples = [21, 24, 27, 30, 33].map((age) => {
@@ -155,7 +166,7 @@ const report = {
     shippedCoefficients: allAging.horizons,
     lostSeason: { train: lostTrain, test: lostTest, chosenOnTrain: lostBest, decision: lostRule },
   },
-  draft: { picks: picks.length, matched: draft.matched, unmatched: draft.unmatched, train: { drafts: [FIRST, DYNASTY_STUDY.draftTrainLast] }, test: { drafts: [DYNASTY_STUDY.draftTestFirst, LAST - 1] }, evaluations: draftEval, decision: draftRule, trainYears: draftTrainYears, shippedYears: allDraft },
+  draft: { picks: picks.length, matched: draft.matched, unmatched: draft.unmatched, neverPlayed: draftNeverPlayed, dropped: draftDropped, train: { drafts: [FIRST, DYNASTY_STUDY.draftTrainLast] }, test: { drafts: [DYNASTY_STUDY.draftTestFirst, LAST - 1] }, evaluations: draftEval, decision: draftRule, trainYears: draftTrainYears, shippedYears: allDraft },
   examples,
 };
 mkdirSync(dirname(values.out!), { recursive: true });

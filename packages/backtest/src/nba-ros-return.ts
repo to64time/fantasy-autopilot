@@ -1,12 +1,13 @@
 /**
  * Round 5 (docs/NBA-MODEL.md → Round 5): the rest-of-season P(plays) after a return. Every pool sample with 10 or more
- * of its team's next 20 games on record gets its realized played share over them (round 3 B's target); a returned
+ * of its team's games left in the season gets its realized played share over the next 20 of them (round 3 B's target,
+ * `futurePlayedShare`: a team game with no row is not played); a returned
  * sample is one whose flags show an absence of `absence`+ team games followed by `since` ≥ 1 more (`lastAbsence`).
  * A rule is any flags → P(plays) function; the candidates are `rosPlayRate` under different `rosReturned` blocks, so a
  * non-returned sample always gets the live number.
  */
 import { lastAbsence } from "@fa/models";
-import type { NbaDay } from "./nba";
+import { type NbaDay, futureIndex, futurePlayedShare } from "./nba";
 
 /** Upper bounds of the `since` buckets (team games since the absence): 1, 2, 3-5, 6-10, 11-15. */
 export const ROS_RETURN_BUCKETS = [1, 2, 5, 10, 15];
@@ -26,29 +27,20 @@ export interface RosReturnSample {
 }
 
 export function rosReturnSamples(days: readonly NbaDay[], seasons: readonly number[], absence = 5, horizon = 20): RosReturnSample[] {
-  // Per player and team: the chronological played flags, and each date's index in them.
-  const timeline = new Map<string, boolean[]>();
-  const indexOf = new Map<string, Map<string, number>>();
-  for (const d of days)
-    for (const s of d.samples) {
-      const key = `${s.athleteId}|${s.team}`;
-      const tl = timeline.get(key) ?? timeline.set(key, []).get(key)!;
-      (indexOf.get(key) ?? indexOf.set(key, new Map()).get(key)!).set(d.gameDate, tl.length);
-      tl.push(s.played);
-    }
+  // The target: the played share over the team's next `horizon` scheduled games of the season, a game with no row being
+  // "not played" (audit BUG-009; it was the next `horizon` pool samples, which skip a long absence's tail).
+  const index = futureIndex(days);
   const out: RosReturnSample[] = [];
   for (const d of days) {
     if (!seasons.includes(d.season)) continue;
     for (const s of d.samples) {
-      const key = `${s.athleteId}|${s.team}`;
-      const idx = indexOf.get(key)!.get(d.gameDate)!;
-      const future = timeline.get(key)!.slice(idx, idx + horizon);
-      if (future.length < 10) continue;
+      const target = futurePlayedShare(index, s.athleteId, s.team, d.season, d.gameDate, horizon);
+      if (target === undefined) continue;
       const a = lastAbsence(s.appearances, absence);
       const since = a && a.since >= 1 ? a.since : undefined;
       const before = a?.before ?? [];
       const rotation = since !== undefined && before.length >= 3 && before.filter(Boolean).length / before.length >= 0.8;
-      out.push({ season: d.season, athlete: s.athleteId, flags: s.appearances, target: future.filter(Boolean).length / future.length, ...(since !== undefined ? { since } : {}), rotation });
+      out.push({ season: d.season, athlete: s.athleteId, flags: s.appearances, target, ...(since !== undefined ? { since } : {}), rotation });
     }
   }
   return out;

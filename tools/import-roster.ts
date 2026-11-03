@@ -3,7 +3,9 @@
  * them as a "roster-import" snapshot the planner reads.
  *   DATABASE_URL=... pnpm roster:import --file fixtures/hypeseason/scrape-2026-w05.txt [--league hypeseason]
  *   DATABASE_URL=... pnpm roster:import --paste my-team.txt --team 6 --week 6
- * Without DATABASE_URL it validates and prints the import instead of saving it.
+ * Without DATABASE_URL it validates and prints the import instead of saving it. A pasted team is saved merged into the
+ * latest full import (the other teams, standings and offers carried over), never alone: the worker reads the newest
+ * import as the whole league (audit BUG-034); without a full import nothing is saved.
  */
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -12,6 +14,7 @@ import { openPostgres } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
+import { type RosterImportRow, latestFullImport, mergePastedTeam } from "./lib/roster-merge";
 
 const { values } = parseArgs({
   options: {
@@ -25,6 +28,9 @@ const { values } = parseArgs({
 });
 const season = Number(values.season);
 const ruleset = requireRuleset(JSON.parse(readFileSync(`leagues/${values.league}/ruleset.v1.json`, "utf8")));
+// The league's team count (its team names in leagues.json): what makes a roster import full.
+const leagueEntry = (JSON.parse(readFileSync("leagues/leagues.json", "utf8")) as { leagues?: Array<{ id: string; teamNames?: Record<string, string> }> }).leagues?.find((l) => l.id === values.league);
+const leagueTeams = leagueEntry?.teamNames ? Object.keys(leagueEntry.teamNames).length : undefined;
 const index = indexFromCrosswalkFile(fixtureCrosswalkPath(season));
 const rosters: Record<string, ImportedPlayer[]> = {};
 let week: number | undefined;
@@ -57,9 +63,30 @@ if (problems) process.exit(1);
 if (process.env.DATABASE_URL) {
   const { db, close } = openPostgres(process.env.DATABASE_URL);
   try {
-    const id = await saveSnapshot(db, { leagueId: values.league!, source: values.file ? "atmfl-scrape" : "yahoo-paste", kind: "roster-import", periodKey: `${season}-w${String(week).padStart(2, "0")}`, fetchedAt: new Date(), payload: { rosters } });
-    console.log(`saved roster-import snapshot ${id}`);
+    let payload: Record<string, unknown> | undefined = { rosters };
+    if (values.paste) {
+      // One pasted team goes on top of the latest full import, never alone (audit BUG-034).
+      const recent = await db.query.snapshots.findMany({
+        where: (s, { and, eq }) => and(eq(s.leagueId, values.league!), eq(s.kind, "roster-import")),
+        orderBy: (s, { desc }) => [desc(s.fetchedAt)],
+        limit: 50,
+      });
+      const rows = recent.map((r) => ({ id: r.id, periodKey: r.periodKey, payload: r.payload as RosterImportRow<ImportedPlayer>["payload"] }));
+      const merged = mergePastedTeam(latestFullImport(rows, leagueTeams), values.team!, rosters[values.team!]!, { season, teams: leagueTeams });
+      if ("refusal" in merged) {
+        console.error(`not saved: ${merged.refusal}`);
+        process.exitCode = 1;
+        payload = undefined;
+      } else {
+        payload = merged.payload;
+        console.log(merged.note);
+      }
+    }
+    if (payload) {
+      const id = await saveSnapshot(db, { leagueId: values.league!, source: values.file ? "atmfl-scrape" : "yahoo-paste", kind: "roster-import", periodKey: `${season}-w${String(week).padStart(2, "0")}`, fetchedAt: new Date(), payload });
+      console.log(`saved roster-import snapshot ${id}`);
+    }
   } finally {
     await close();
   }
-} else console.log("DATABASE_URL not set: validated only, nothing saved");
+} else console.log(`DATABASE_URL not set: validated only, nothing saved${values.paste ? " (a save merges the pasted team into the latest full import, or refuses without one)" : ""}`);

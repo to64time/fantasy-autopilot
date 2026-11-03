@@ -1,7 +1,7 @@
 /**
  * Round 4 (docs/NBA-MODEL.md): vacated minutes. Grid on β over the training seasons, the test season once, the lineup study.
  *   pnpm backtest:nba:vacated [--raw ./data/raw/nba] [--train 2024,2025] [--test 2026] [--rosters 300]
- *                             [--out docs/backtest/nba-vacated.json] [--write-fit fixtures/models/nba-v1.json]
+ *                             [--out docs/backtest/nba-vacated.json] [--write-fit fixtures/models/nba-v1.json --version <above the live>]
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -10,6 +10,7 @@ import { type NbaVariant, buildNbaDays, lineupStudy, prescore, runPass } from "@
 import { parseCsv, parseNbaPlayerBox } from "@fa/ingest";
 import type { NbaFit, NbaFitParams } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { guardFitWrite } from "./lib/fit-guard";
 
 const { values } = parseArgs({
   options: {
@@ -20,8 +21,11 @@ const { values } = parseArgs({
     out: { type: "string", default: "docs/backtest/nba-vacated.json" },
     rosters: { type: "string", default: "300" },
     "write-fit": { type: "string" },
+    /** The written fit's version (default nba-daily-v1.4); it must be above the fixture it replaces (audit BUG-075). */
+    version: { type: "string", default: "nba-daily-v1.4" },
   },
 });
+guardFitWrite(values["write-fit"], values.version!);
 const train = values.train!.split(",").map(Number);
 const test = values.test!.split(",").map(Number);
 const seasons = [...new Set([...train, ...test])].sort();
@@ -56,7 +60,7 @@ mkdirSync(dirname(values.out!), { recursive: true });
 writeFileSync(values.out!, JSON.stringify({ ranAt: new Date().toISOString().slice(0, 10), train, test, fit: live.version, grid: grid.map((v, i) => ({ name: v.name, band: gridPass.errors[i]!.band.rmse })), beta, live: { errors: liveErr, lineup: lineup.realized[0] }, vacated: { errors: vErr, lineup: lineup.realized[1], vsLive: lineup.vsFirst[1] }, passes }, null, 1));
 console.log(`wrote ${values.out}`);
 if (values["write-fit"] && passes) {
-  const fit: NbaFit = { ...live, version: "nba-daily-v1.4", fittedAt: new Date().toISOString().slice(0, 10), params: withBeta(beta), evidence: `${live.evidence}, nba-vacated.json` };
+  const fit: NbaFit = { ...live, version: values.version!, fittedAt: new Date().toISOString().slice(0, 10), params: withBeta(beta), evidence: `${live.evidence}, nba-vacated.json` };
   writeFileSync(values["write-fit"], JSON.stringify(fit, null, 2) + "\n");
   console.log(`wrote ${values["write-fit"]} as ${fit.version}`);
 } else if (values["write-fit"]) console.log("fixture unchanged (the rule did not pass)");

@@ -12,7 +12,7 @@
 import { injuriesByPlayer } from "@fa/ingest";
 import { HAZARD_HORIZON, HAZARD_POSITIONS, type HealthyHazard, type HealthyHazardSample, type Tier, fitHealthyHazard, hazardPlayAhead, tierOf } from "@fa/models";
 import type { FantasyPosition } from "@fa/players";
-import type { Loaded, SeasonData } from "./load";
+import { type Loaded, type SeasonData, targetLastWeek } from "./load";
 
 export type RankBand = "top12" | "rest";
 export const RANK_BANDS: readonly RankBand[] = ["top12", "rest"];
@@ -49,7 +49,8 @@ export function playerTeamAt(s: SeasonData, id: string, week: number): string | 
  */
 export function healthySamples(s: SeasonData, horizon = HAZARD_HORIZON): HealthySampleRow[] {
   const out: HealthySampleRow[] = [];
-  const last = Math.max(...s.weeks);
+  // No target past the fantasy season's last week (audit BUG-036: week 18 is no HypeSeason week, and starters rest in it).
+  const last = targetLastWeek(s);
   for (const w of s.weeks) {
     const ranked = s.ecr.get(w);
     if (!ranked) continue;

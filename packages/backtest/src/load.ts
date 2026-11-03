@@ -42,6 +42,24 @@ export interface SeasonData {
   espn: Map<number, Map<string, StatLine>>;
   teamGames: Map<string, TeamGameView>;
   weeks: number[];
+  /**
+   * The fantasy season's last week (the ruleset's last playoff week, capped at the NFL's last regular-season week): no
+   * availability, persistence or IR sample targets a later week (audit BUG-036: week 18, when starters often rest, is no
+   * fantasy week of HypeSeason's). Set by `loadAll`; absent = every week of the schedule.
+   */
+  lastWeek?: number;
+}
+
+/** The ruleset's last fantasy week (its last playoff week); undefined without a playoffs block. */
+export function fantasyLastWeek(ruleset: Pick<Ruleset, "playoffs">): number | undefined {
+  const weeks = ruleset.playoffs?.weeks ?? [];
+  return weeks.length ? Math.max(...weeks) : undefined;
+}
+
+/** The last week a sample of `s` may target: its schedule's last week, capped at the fantasy season's (audit BUG-036). */
+export function targetLastWeek(s: Pick<SeasonData, "weeks" | "lastWeek">): number {
+  const last = Math.max(...s.weeks);
+  return s.lastWeek !== undefined ? Math.min(last, s.lastWeek) : last;
 }
 
 export interface Loaded {
@@ -102,7 +120,8 @@ export function loadAll(raw: string, seasons: number[], root: string): Loaded {
     const ros = mapEcrToWeeks(rosAll.filter((r) => r.scrapeDate.startsWith(String(season))), seasonGames, index, facts);
     const espn = loadEspn(raw, season, weeks, index, facts);
     const dualListed = dualListedIds(ecrRaw.filter((r) => (r.scrape_date ?? "").startsWith(String(season))), index);
-    out.set(season, { season, facts, byWeek, byPlayer, expected, expectedByPlayer, injuries, rosters, ecr, ros, espn, teamGames: teamGames(seasonGames), weeks, dualListed });
+    const fantasyLast = fantasyLastWeek(ruleset);
+    out.set(season, { season, facts, byWeek, byPlayer, expected, expectedByPlayer, injuries, rosters, ecr, ros, espn, teamGames: teamGames(seasonGames), weeks, dualListed, ...(fantasyLast !== undefined ? { lastWeek: fantasyLast } : {}) });
   }
   return { ruleset, index, games, seasons: out };
 }
@@ -129,10 +148,37 @@ function dualListedIds(rows: ReadonlyArray<Readonly<Record<string, string | unde
 }
 
 /**
- * Assign each FantasyPros scrape to the week it ranks: the week whose games start after the scrape
- * date and before the next scrape. Multiple scrapes in one week: the latest one before the week's
- * first Sunday. Players are matched to nflverse ids by fantasypros id, else exact name + position.
+ * Assign each FantasyPros scrape to the week it ranks (`chooseWeeklyScrapes`: multiple scrapes in one week, the latest
+ * one before the week's first kickoff). Players are matched to nflverse ids by fantasypros id, else exact name + position.
  */
+/** When a scrape stamped with date d ran: DynastyProcess's job runs Fri 00:03 UTC and stamps that (UTC) date. */
+const SCRAPE_RUN_UTC = "T00:03:00Z";
+
+/**
+ * Which scrape ranks each week. A scrape belongs to the first week whose last game is after its date read as noon ET;
+ * per week, the latest scrape that ran before the week's first kickoff (audit BUG-078: "latest per week" alone preferred
+ * a Monday scrape, taken after Sunday's games, over Friday's); when none ran before it (a Thanksgiving week's only
+ * scrape), the earliest scrape of the week, the one that knows least about its games.
+ */
+export function chooseWeeklyScrapes(dates: readonly string[], weeks: ReadonlyArray<{ week: number; firstKickoff: Date; lastKickoff: Date }>): Map<number, string> {
+  const sorted = [...weeks].sort((a, b) => a.week - b.week);
+  const assigned = new Map<number, string[]>();
+  for (const d of [...new Set(dates)].sort()) {
+    const at = new Date(`${d}T16:00:00Z`); // the scrape's date read as noon ET
+    // The week being ranked: the first week whose last game is after the scrape.
+    const w = sorted.find((wk) => wk.lastKickoff > at);
+    if (w) (assigned.get(w.week) ?? assigned.set(w.week, []).get(w.week)!).push(d);
+  }
+  const chosen = new Map<number, string>();
+  for (const w of sorted) {
+    const list = assigned.get(w.week);
+    if (!list?.length) continue;
+    const before = list.filter((d) => new Date(`${d}${SCRAPE_RUN_UTC}`) < w.firstKickoff);
+    chosen.set(w.week, before.length ? before[before.length - 1]! : list[0]!);
+  }
+  return chosen;
+}
+
 function mapEcrToWeeks(rows: EcrRow[], games: Game[], index: PlayerIndex, facts: PlayerWeekFact[]): SeasonData["ecr"] {
   const weekStart = new Map<number, Date>();
   const weekEnd = new Map<number, Date>();
@@ -140,18 +186,8 @@ function mapEcrToWeeks(rows: EcrRow[], games: Game[], index: PlayerIndex, facts:
     if (!weekStart.has(g.week) || g.kickoff < weekStart.get(g.week)!) weekStart.set(g.week, g.kickoff);
     if (!weekEnd.has(g.week) || g.kickoff > weekEnd.get(g.week)!) weekEnd.set(g.week, g.kickoff);
   }
-  const weeks = [...weekStart.keys()].sort((a, b) => a - b);
-  const dates = [...new Set(rows.map((r) => r.scrapeDate))].sort();
-  const dateToWeek = new Map<string, number>();
-  for (const d of dates) {
-    const at = new Date(`${d}T16:00:00Z`); // the scrape's date read as noon ET (DynastyProcess's job runs Fri 00:03 UTC and stamps Friday)
-    // The week being ranked: the first week whose last game is after the scrape.
-    const w = weeks.find((wk) => weekEnd.get(wk)! > at);
-    if (w !== undefined) dateToWeek.set(d, w);
-  }
-  // Latest scrape per week.
-  const chosen = new Map<number, string>();
-  for (const [d, w] of dateToWeek) if (!chosen.has(w) || chosen.get(w)! < d) chosen.set(w, d);
+  const weeks = [...weekStart.keys()].map((week) => ({ week, firstKickoff: weekStart.get(week)!, lastKickoff: weekEnd.get(week)! }));
+  const chosen = chooseWeeklyScrapes(rows.map((r) => r.scrapeDate), weeks);
   // Name index over this season's facts for players the crosswalk doesn't know by FantasyPros id.
   const nameToId = new Map<string, Set<string>>();
   for (const f of facts) {

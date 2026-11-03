@@ -3,8 +3,8 @@
  * return ramp) on top of the live fit, scored on the test season against it.
  *   pnpm backtest:nba:round2 [--raw ./data/raw/nba] [--train 2024,2025] [--test 2026] [--fit fixtures/models/nba-v1.json]
  *                            [--out docs/backtest/nba-v1.1.json] [--rosters 300] [--write-fit fixtures/models/nba-v1.json]
- * `--write-fit` writes the live fixture with the changes that pass the promotion rule (version nba-daily-v1.1) and
- * leaves it untouched when none does.
+ * `--write-fit` writes the live fixture with the changes that pass the promotion rule (version --version, default
+ * nba-daily-v1.1, which must be above the fixture it replaces: audit BUG-075) and leaves it untouched when none does.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -13,6 +13,7 @@ import { type NbaVariant, buildNbaDays, fitReturnRamp, lineupStudy, prescore, ru
 import { parseCsv, parseNbaPlayerBox } from "@fa/ingest";
 import type { NbaFit, NbaFitParams } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { guardFitWrite } from "./lib/fit-guard";
 
 const { values } = parseArgs({
   options: {
@@ -23,8 +24,11 @@ const { values } = parseArgs({
     out: { type: "string", default: "docs/backtest/nba-v1.1.json" },
     rosters: { type: "string", default: "300" },
     "write-fit": { type: "string" },
+    /** The written fit's version (default nba-daily-v1.1); it must be above the fixture it replaces (audit BUG-075). */
+    version: { type: "string", default: "nba-daily-v1.1" },
   },
 });
+guardFitWrite(values["write-fit"], values.version!);
 const train = values.train!.split(",").map(Number);
 const test = values.test!.split(",").map(Number);
 const seasons = [...new Set([...train, ...test])].sort();
@@ -93,7 +97,7 @@ if (values["write-fit"]) {
     const params: NbaFitParams = { ...base };
     if (r1 || r2ok) params.minutesModel = { ...(r1 ? { byStart: true } : {}), ...(r2ok ? r2 : {}) };
     if (r3) params.returnRamp = { absence: ABSENCE, factors: ramp.factors };
-    const fit: NbaFit = { ...live, version: "nba-daily-v1.1", fittedAt: report.ranAt, params, evidence: "docs/NBA-MODEL.md (Round 2); docs/backtest/nba-v1.json, nba-v1.1.json" };
+    const fit: NbaFit = { ...live, version: values.version!, fittedAt: report.ranAt, params, evidence: "docs/NBA-MODEL.md (Round 2); docs/backtest/nba-v1.json, nba-v1.1.json" };
     writeFileSync(values["write-fit"], JSON.stringify(fit, null, 2) + "\n");
     console.log(`wrote ${values["write-fit"]} as ${fit.version}`);
   }

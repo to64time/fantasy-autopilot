@@ -8,7 +8,7 @@
 import { type ReserveKind, reserveKind } from "@fa/ingest";
 import { IR_MINIMUM_WEEKS, IR_MISSED_BUCKETS, type IrMissedBucket, type IrReturn, type IrSample, type IrVariant, PERSISTENCE_HORIZON, SEASON_BUCKETS, type SeasonBucket, type Tier, consecutiveMissed, fitIrReturn, irMissedBucket, irPlayProbabilityAhead, seasonBucket, tierOf } from "@fa/models";
 import type { FantasyPosition } from "@fa/players";
-import type { Loaded, SeasonData } from "./load";
+import { type Loaded, type SeasonData, targetLastWeek } from "./load";
 import { RANK_LOOKBACK } from "./persistence";
 
 export interface IrSampleRow extends IrSample {
@@ -47,7 +47,8 @@ export function irSamples(s: SeasonData, previous?: SeasonData): IrSampleRow[] {
   const out: IrSampleRow[] = [];
   if (!s.rosters.size) return out;
   const prevLast = previous ? Math.max(...previous.weeks) : 0;
-  const last = Math.max(...s.weeks);
+  // No target past the fantasy season's last week (audit BUG-036); `prevLast` only finds last season's ranks.
+  const last = targetLastWeek(s);
   for (const w of s.weeks) {
     const rows = s.rosters.get(w);
     if (!rows) continue;

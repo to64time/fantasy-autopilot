@@ -241,8 +241,15 @@ export interface DraftSample extends DraftPickRow {
   outcomes: Array<number | undefined>;
 }
 
-/** Each pick's player: the unique ESPN player with its normalized name whose first season is `d + 1 … d + 3`. */
-export function buildDraftSamples(picks: readonly DraftPickRow[], seasons: ReadonlyMap<number, DynastySeason>, opts: { lastSeason: number; maxY: number }): { samples: DraftSample[]; matched: number; unmatched: number } {
+/**
+ * Each pick's player: the unique ESPN player with its normalized name whose first season is `d + 1 … d + 3`.
+ *
+ * A pick without that unique match counts as 0 in every career year only when he is confirmed never to have played: no
+ * ESPN player of his name debuts in any season after his draft. Otherwise (two players of his name in the window, or one
+ * debuting after it) he is dropped from the samples, since scoring him 0 in seasons he may have played biased the S1
+ * curve low (audit BUG-037). `unmatched` = `neverPlayed` + `dropped`; `samples` holds the matched and never-played picks.
+ */
+export function buildDraftSamples(picks: readonly DraftPickRow[], seasons: ReadonlyMap<number, DynastySeason>, opts: { lastSeason: number; maxY: number }): { samples: DraftSample[]; matched: number; unmatched: number; neverPlayed: number; dropped: number; droppedPicks: DraftPickRow[] } {
   const first = new Map<string, { season: number; name: string }>();
   for (const s of [...seasons.keys()].sort((a, b) => a - b)) for (const l of seasons.get(s)!.lines.values()) if (!first.has(l.athleteId)) first.set(l.athleteId, { season: s, name: l.name });
   const byName = new Map<string, string[]>();
@@ -251,21 +258,30 @@ export function buildDraftSamples(picks: readonly DraftPickRow[], seasons: Reado
     byName.set(k, [...(byName.get(k) ?? []), id]);
   }
   let matched = 0;
-  const samples = picks.map((p) => {
-    const ids = (byName.get(normalizeNbaName(p.name)) ?? []).filter((id) => {
+  let neverPlayed = 0;
+  const droppedPicks: DraftPickRow[] = [];
+  const samples: DraftSample[] = [];
+  for (const p of picks) {
+    const namesakes = byName.get(normalizeNbaName(p.name)) ?? [];
+    const ids = namesakes.filter((id) => {
       const f = first.get(id)!.season;
       return f >= p.draft + 1 && f <= p.draft + 3;
     });
     const athleteId = ids.length === 1 ? ids[0] : undefined;
     if (athleteId) matched++;
+    else if (namesakes.some((id) => first.get(id)!.season > p.draft)) {
+      // Someone of his name debuted after the draft: ambiguous or a late debut, not a pick who never played.
+      droppedPicks.push(p);
+      continue;
+    } else neverPlayed++;
     const outcomes: Array<number | undefined> = [];
     for (let y = 1; y <= opts.maxY; y++) {
       const s = p.draft + y;
       outcomes.push(s > opts.lastSeason || !seasons.has(s) ? undefined : athleteId ? seasons.get(s)!.lines.get(athleteId)?.scaled ?? 0 : 0);
     }
-    return { ...p, athleteId, outcomes };
-  });
-  return { samples, matched, unmatched: picks.length - matched };
+    samples.push({ ...p, athleteId, outcomes });
+  }
+  return { samples, matched, unmatched: picks.length - matched, neverPlayed, dropped: droppedPicks.length, droppedPicks };
 }
 
 /** Per career year: R0's round means and S1's `c + b·exp(−λ(n−1))` (λ by grid, b and c by OLS). */

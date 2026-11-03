@@ -8,7 +8,7 @@
 import { injuriesByPlayer, type GameStatus } from "@fa/ingest";
 import { AHEAD_STATUSES, type AheadStatus, INJURY_GROUPS, type InjuryGroup, type InjuryPersistence, PERSISTENCE_HORIZON, type PersistenceSample, type Tier, consecutiveMissed, fitPersistence, injuryGroup, playProbabilityAhead, tierOf } from "@fa/models";
 import type { FantasyPosition } from "@fa/players";
-import type { Loaded, SeasonData } from "./load";
+import { type Loaded, type SeasonData, targetLastWeek } from "./load";
 
 export type MissedBucket = "0" | "1" | "2-3" | "4+";
 export const MISSED_BUCKETS: readonly MissedBucket[] = ["0", "1", "2-3", "4+"];
@@ -59,7 +59,8 @@ function recentTier(s: SeasonData, id: string, week: number): Tier | undefined {
 }
 export function persistenceSamples(s: SeasonData): PersistenceSampleRow[] {
   const out: PersistenceSampleRow[] = [];
-  const last = Math.max(...s.weeks);
+  // No target past the fantasy season's last week (audit BUG-036).
+  const last = targetLastWeek(s);
   for (const w of s.weeks) {
     const inj = injuriesByPlayer(s.injuries, s.season, w);
     if (!s.ecr.has(w)) continue;

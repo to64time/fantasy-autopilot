@@ -475,6 +475,16 @@ export interface LiveFit extends Fitted {
 }
 
 /**
+ * The seasons whose facts set the usage priors of the calibration season's raw forecasts: the training seasons before
+ * it; with one training season, nothing is before it, so the training seasons themselves, as `runBacktest` and
+ * `currentModelRows` fall back (audit BUG-078: `fitForLive` calibrated a single-season fit on empty priors).
+ */
+export function calibrationPriorSeasons<T extends { season: number }>(train: readonly T[], calSeason: number): T[] {
+  const before = train.filter((s) => s.season < calSeason);
+  return before.length ? before : [...train];
+}
+
+/**
  * Everything the live planner needs, fitted on history. `hazard`: also fit the healthy-player hazard
  * (`persistence.hazard`) and the handcuff share (`handcuff`), study A-i; off by default and not read by
  * the planner yet, so the shipped fixture is unchanged.
@@ -494,7 +504,7 @@ export function fitForLive(data: Loaded, trainSeasons: number[], priorSeason: nu
   // Calibrate on the last training season with the model's own raw forecasts (as the backtest does).
   const calSeason = train[train.length - 1]!;
   const prevTrain = train.filter((s) => s.season < calSeason.season);
-  const priorsCal = positionPriors(prevTrain.flatMap((s) => s.facts));
+  const priorsCal = positionPriors(calibrationPriorSeasons(train, calSeason.season).flatMap((s) => s.facts));
   const uncal: Fitted = { curves, calibration: identityCal(), params: spec.params, rankConditional: false };
   const raws = forecastSeason(data, calSeason, prevTrain, priorsCal, uncal, spec, playRates).filter((x) => x.played);
   const calibration = fitCalibration(raws.map((x) => ({ position: x.position, projected: x.rawIfPlays, actual: x.actual })));
