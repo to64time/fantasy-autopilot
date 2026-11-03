@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { moveShowsOnRoster } from "@fa/connector-manual/roster-check";
-import { gradeTrade, type TradeGrade, type TradeIdea, type TradePlayer } from "@fa/decisions";
+import { gradeTrade, type SideWeights, type TradeGrade, type TradeIdea, type TradePlayer } from "@fa/decisions";
 import { type LeagueSettings, type RegisteredLeague, leagues } from "@fa/db";
 import { requireRuleset } from "@fa/rules";
 import { DecisionButtons } from "@/components/DecisionButtons";
@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 type MarketPlayer = { market: number; ownValue: number; prePosRank?: number; curPosRank?: number };
 type Valuation = { kind: "expected" | "simulated"; draws: number; seedKey: string; firstWeek: number };
-type Snapshot = { leagueId: string; periodKey: string; generatedAt: string; myTeam: number; weeks: number[]; weights?: number[]; weeksEquivalent?: number; ideas: TradeIdea[]; teams: Record<string, TradePlayer[]>; protectedPlayerIds: string[]; ruleset: unknown; market?: { version: string; source: string; fetchedAt: string; week: number; players: Record<string, MarketPlayer> }; valuation?: Valuation; notes: string[] };
+type Snapshot = { leagueId: string; periodKey: string; generatedAt: string; myTeam: number; weeks: number[]; weights?: number[]; weeksEquivalent?: number; ideas: TradeIdea[]; teams: Record<string, TradePlayer[]>; protectedPlayerIds: string[]; ruleset: unknown; market?: { version: string; source: string; fetchedAt: string; week: number; players: Record<string, MarketPlayer> }; valuation?: Valuation; notes: string[]; teamWeights?: Record<string, SideWeights> };
 type Incoming = {
   offer: { id: string; otherTeam?: number; otherTeamName?: string; give: string[]; get: string[]; names?: Record<string, string> };
   graded?: { giveNames: string[]; getNames: string[]; grade: TradeGrade };
@@ -69,7 +69,9 @@ export default async function Trades({ params, searchParams }: { params: Promise
     try {
       // The snapshot's valuation (v1.3/v1.4: the seeded availability simulation) so the page grades exactly as the worker did.
       const v = snap.valuation;
-      graded = gradeTrade(requireRuleset(snap.ruleset), mine, theirs, { give, get }, { protectedIds, weeksEquivalent: snap.weeksEquivalent, ...(v ? { valuation: v.kind, draws: v.draws, seedKey: v.seedKey, firstWeek: v.firstWeek, weights: snap.weights } : {}) });
+      // The other side by its own playoff weights when the snapshot has them, as the ideas were graded (audit BUG-032).
+      const theirWeights = snap.teamWeights?.[String(team)];
+      graded = gradeTrade(requireRuleset(snap.ruleset), mine, theirs, { give, get }, { protectedIds, weeksEquivalent: snap.weeksEquivalent, ...(theirWeights ? { theirs: theirWeights } : {}), ...(v ? { valuation: v.kind, draws: v.draws, seedKey: v.seedKey, firstWeek: v.firstWeek, weights: snap.weights } : {}) });
     } catch (e) {
       gradeError = (e as Error).message;
     }

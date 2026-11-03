@@ -201,17 +201,19 @@ describe("freshness gate", () => {
     expect(ok.ok).toBe(true);
     const bad = checkFreshness([{ source: "nflverseInjuries", fetchedAt: new Date("2026-10-16T10:00:00Z") }], now);
     expect(bad.ok).toBe(false);
-    expect(describeStale(bad)).toMatch(/nflverseInjuries is 55\.0h old \(limit 24h\)/);
+    expect(describeStale(bad)).toMatch(/nflverseInjuries is 55\.0h old \(limit 48h\)/);
   });
 
   it("measures the data's own age when it is known, not the download (audit BUG-023)", async () => {
     const { checkFreshness, describeStale, scrapeDateAsOf } = await import("../src/index");
     const now = new Date("2026-10-18T17:00:00Z");
-    // Downloaded minutes ago, but the file upstream has not changed for two days: stale.
-    const stale = checkFreshness([{ source: "nflverseInjuries", fetchedAt: new Date("2026-10-18T16:50:00Z"), asOf: new Date("2026-10-16T17:00:00Z"), basis: "last-modified" }], now);
+    // Downloaded minutes ago, but the file upstream has not changed for over two days: stale (the limit is 48 h).
+    const stale = checkFreshness([{ source: "nflverseInjuries", fetchedAt: new Date("2026-10-18T16:50:00Z"), asOf: new Date("2026-10-16T11:00:00Z"), basis: "last-modified" }], now);
     expect(stale.ok).toBe(false);
-    expect(stale.stale[0]).toMatchObject({ source: "nflverseInjuries", asOf: new Date("2026-10-16T17:00:00Z"), basis: "last-modified", ageHours: 48, limitHours: 24 });
-    expect(describeStale(stale)).toBe("nflverseInjuries is 48.0h old (limit 24h) by its last update upstream");
+    expect(stale.stale[0]).toMatchObject({ source: "nflverseInjuries", asOf: new Date("2026-10-16T11:00:00Z"), basis: "last-modified", ageHours: 54, limitHours: 48 });
+    expect(describeStale(stale)).toBe("nflverseInjuries is 54.0h old (limit 48h) by its last update upstream");
+    // One day late (30 h) is within it: a single late daily upload never holds a run.
+    expect(checkFreshness([{ source: "nflverseInjuries", fetchedAt: now, asOf: new Date("2026-10-17T11:00:00Z"), basis: "last-modified" }], now).ok).toBe(true);
     // The newest scrape date in the rows, as the end of that day.
     expect(scrapeDateAsOf([{ scrapeDate: "2026-10-10" }, { scrapeDate: "2026-10-14" }, { scrapeDate: "" }, {}])).toEqual(new Date("2026-10-14T23:59:59.999Z"));
     expect(scrapeDateAsOf([{ scrapeDate: "NA" }])).toBeUndefined();

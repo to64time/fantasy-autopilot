@@ -120,8 +120,8 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       if (e instanceof FantraxBrowserUnavailableError) {
         // Nothing was sent; informational, so it holds nothing and the next run simply tries again.
         logger.warn("hawks plan skipped: Browserless unavailable", { error: e.message });
-        const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "browser-unavailable", message: "Browserless could not open a browser for the Hawks planner, so the run was skipped; the next scheduled run tries again. If it keeps happening, check the Browserless account (docs/SETUP.md §8).", blocks: false });
-        if (raised.created) await notifyHawks({ title: "Hawks: Browserless unavailable", body: `The ${date} plan was skipped: Browserless could not open a browser. The next scheduled run tries again.`, mode: "info" });
+        const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "browser-unavailable", message: `Browserless could not open a browser for the Hawks planner, or Fantrax answered busy (${(e as Error).message.slice(0, 200)}), so the run was skipped; the next scheduled run tries again. If it keeps happening, check the Browserless account (docs/SETUP.md §8).`, blocks: false });
+        if (raised.created) await notifyHawks({ title: "Hawks: Browserless unavailable", body: `The ${date} plan was skipped: Browserless could not open a browser, or Fantrax answered busy. The next scheduled run tries again.`, mode: "info" });
         return { skipped: "browser-unavailable" };
       }
       const stop = fantraxSignInStop(e, "planner");

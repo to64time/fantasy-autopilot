@@ -98,17 +98,22 @@ describe("Hawks exceptions are heard (audit BUG-005)", () => {
     await close();
   });
 
-  it("an approved lineup the ladder forbids raises the ladder exception with its own push", async () => {
+  it("an approved lineup the ladder forbids ends failed, with a non-blocking ladder exception and its own push", async () => {
     const { db, close } = await setup("off");
     await approved(db, { lineup: [{ slot: "G", playerId: "03e6u" }], fantraxPeriod: 2 });
     const report = await executeHawksSubmitted(db, { client: () => new FantraxClient(new RecordedTransport({}), "x", { allowWrites: true }), now: noon });
     expect(report.raised).toHaveLength(1);
-    expect(report.raised[0]).toMatchObject({ kind: "ladder", created: true, push: { title: "Hawks: an approved lineup cannot run" } });
+    expect(report.raised[0]).toMatchObject({ kind: "ladder", created: true, push: { title: "Hawks: an approved lineup was not run" } });
+    expect(report.results[0]).toMatchObject({ outcome: "failed", note: expect.stringMatching(/^not run: /) });
+    // The row is finished and the exception holds nothing: the next pass has nothing to raise again.
+    expect((await db.select().from(actions)).map((a) => a.status)).toEqual(["failed"]);
+    expect(await openExceptions(db, "hawks")).toEqual([]);
     const sent: string[] = [];
     expect(await exceptionPushes(db, report, { now: noon, send: async (p) => void sent.push(p.title) })).toEqual({ pushed: 1 });
-    expect(sent).toEqual(["Hawks: an approved lineup cannot run"]);
+    expect(sent).toEqual(["Hawks: an approved lineup was not run"]);
     await close();
   });
+
 
   it("an illegal plan's push names the broken rules and says the lineups are held", () => {
     const p = illegalPlanPush("2026-10-21", ["main roster has 16 players (limit 15)"]);

@@ -375,7 +375,7 @@ export const executorLeases = pgTable("executor_leases", {
   holder: text("holder").notNull(),
   acquiredAt: timestamp("acquired_at", { withTimezone: true, mode: "date" }).notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
-  /** The start of the latest pass by any holder (every acquire writes it): the site's "executor last seen". */
+  /** The start of the latest pass that ran moves, by any holder (a read-only pass or a renewal leaves it, audit BUG-049): the site's "executor last seen". */
   lastPassAt: timestamp("last_pass_at", { withTimezone: true, mode: "date" }),
 });
 

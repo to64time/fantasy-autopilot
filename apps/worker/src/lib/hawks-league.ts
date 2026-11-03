@@ -293,7 +293,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     generatedAt: deps.now.toISOString(),
     myTeamId,
     model: `projection ${fit.version}`,
-    ...(mineV.dynasty ? { dynastyModel: mineV.dynasty.model, currentSeason: mineV.dynasty.currentSeason, window: mineV.dynasty.window } : {}),
+    // A dynasty block whose inputs failed says season 0: the snapshot then carries the season the map used (audit BUG-020).
+    ...(mineV.dynasty ? { dynastyModel: mineV.dynasty.model, currentSeason: mineV.dynasty.currentSeason || currentSeason, window: mineV.dynasty.window } : {}),
     ...(standings ? { standings } : {}),
     ...(standingsError ? { standingsError } : {}),
     map,

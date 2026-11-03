@@ -589,6 +589,8 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     return { id: p.id, positions: p.positions, status: p.status, locked: f.locked, value: f.expected };
   });
   const opt = optimizeLineup(ruleset, valued, { previous: previousLineup });
+  // The optimizer says when it kept the lineup as it was, or allowed a bench overflow for a slot nobody can fill.
+  if (opt.note) notes.push(opt.note);
   // The same starters in the slots Yahoo already has them in whenever that is legal: a pure flex permutation (two
   // receivers trading WR and W/T) is no change and asks for no Approve (audit BUG-067).
   let lineup = keepPreviousSlots(ruleset, valued, opt.lineup, previousLineup);
@@ -666,7 +668,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
       const f = forecasts[a.playerId]!;
       const spec = ruleset.roster.starters.find((s) => s.slot === a.slot)!;
       // An owner override that keeps him out this week is as good as an Out tag.
-      return { ...toCandidate(f), slot: a.slot, eligible: spec.eligible, ruledOut: !f.locked && (f.status === "O" || f.status === "D" || f.onBye || (!!f.override && f.pPlay === 0)) };
+      return { ...toCandidate(f), slot: a.slot, eligible: spec.eligible, status: f.status, onBye: f.onBye, ruledOut: !f.locked && (f.status === "O" || f.status === "D" || f.onBye || (!!f.override && f.pPlay === 0)) };
     }),
     bench: lineup.filter((a) => a.slot === BENCH).map((a) => ({ ...toCandidate(forecasts[a.playerId]!), positions: forecasts[a.playerId]!.position === "DEF" ? ["DEF"] : [forecasts[a.playerId]!.position] })),
     slotEligibility: (slot, positions) => !!ruleset.roster.starters.find((s) => s.slot === slot)?.eligible.some((e) => positions.includes(e)),

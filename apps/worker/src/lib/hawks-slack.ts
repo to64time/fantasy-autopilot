@@ -167,7 +167,10 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
   // The pushes: new posts only, never the backfill, once per post.
   const pushed: string[] = [];
   let pushNote = "";
-  if (talk && fresh.length && !backfill && deps.push !== false && league) {
+  // A read that hit Slack's page cap (audit BUG-045: `truncated`, only the oldest dropped) is a backlog, not new talk:
+  // like the backfill, it pushes nothing, so days-old posts never arrive as a burst of "new" pushes.
+  const truncated = (read as { truncated?: boolean }).truncated === true;
+  if (talk && fresh.length && !backfill && !truncated && deps.push !== false && league) {
     const freshIds = new Set(fresh.map((m) => m.id));
     const sent = await latestPayload<{ ids: string[] }>(db, TALK_PUSHED_KIND);
     const done = new Set(sent?.payload.ids ?? []);
@@ -189,7 +192,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     if (pushed.length) await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: TALK_PUSHED_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: { ids: [...done, ...pushed] } });
     pushNote = due.length ? `; ${pushed.length} push${pushed.length === 1 ? "" : "es"}${due.length > pushed.length ? ` (${due.length - pushed.length} more on the League tab)` : ""}` : "";
   }
-  const note = `${backfill ? `backfill from ${afterDay}: ` : ""}${read.messages.length} messages read (${read.pages} page${read.pages === 1 ? "" : "s"}), ${fresh.length} new${league ? "" : "; no league map yet, so no team or player matched"}${talk ? `; ${talkSummary(talk)}` : ""}${pushNote}`;
+  const note = `${backfill ? `backfill from ${afterDay}: ` : ""}${read.messages.length} messages read (${read.pages} page${read.pages === 1 ? "" : "s"}), ${fresh.length} new${league ? "" : "; no league map yet, so no team or player matched"}${talk ? `; ${talkSummary(talk)}` : ""}${pushNote}${truncated ? "; Slack's page cap cut off older messages, so no pushes this read" : ""}`;
   return { note, fresh: fresh.length, ...(talk ? { talk } : {}), pushed, backfill };
 }
 

@@ -59,6 +59,15 @@ describe("BrowserFodsBrowser", () => {
     const bot = fakeRemote({ [MY_TEAM_URL]: { status: 403, html: "<title>Just a moment...</title>" } });
     await expect(new BrowserFodsBrowser({ connect: bot.connect, cookie: "s=1" }).get(MY_TEAM_URL)).rejects.toThrow(/bot check/);
   });
+  it("a bare 429 or 5xx is FODS busy or down, not a sign-in stop", async () => {
+    for (const status of [429, 502, 503]) {
+      const busy = fakeRemote({ [MY_TEAM_URL]: { status, html: "<html><body>Too busy</body></html>" } });
+      const err = await new BrowserFodsBrowser({ connect: busy.connect, cookie: "s=1" }).get(MY_TEAM_URL).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(FodsBrowserUnavailableError);
+      expect(err).not.toBeInstanceOf(LoginRequiredError);
+      expect(busy.log.closes).toBe(1);
+    }
+  });
 
   it("reopens the connection once it is past its budget", async () => {
     let t = 0;

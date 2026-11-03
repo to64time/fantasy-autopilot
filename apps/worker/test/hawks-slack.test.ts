@@ -97,6 +97,21 @@ describe("the Slack read", () => {
     await close();
   });
 
+  it("a read cut off by Slack's page cap pushes nothing, like the backfill (audit BUG-045)", async () => {
+    const { db, close, pushes, notify } = await setup();
+    const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    // The same new Portland post as above, but this read hit the page cap: a backlog, not new talk.
+    const inner = new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users });
+    const capped = Object.assign(Object.create(inner), { searchSince: async (d: string) => ({ ...(await inner.searchSince(d)), truncated: true }) });
+    const r = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: capped, notify, config, days: 30 });
+    expect(r.fresh).toBe(1);
+    expect(r.pushed).toEqual([]);
+    expect(pushes).toEqual([]);
+    expect(r.note).toMatch(/page cap cut off older messages, so no pushes this read$/);
+    await close();
+  });
+
   it("parses the talk from every message stored in the 30-day window, not the 10 days used to de-duplicate (audit BUG-021)", async () => {
     const { db, close, notify } = await setup();
     // The backfill on Oct 28: the messages up to Oct 27.

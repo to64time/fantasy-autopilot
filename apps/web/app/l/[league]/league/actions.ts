@@ -34,7 +34,7 @@ export async function likeLeagueTradeIdea(formData: FormData): Promise<void> {
   const found = await findIdea(l.id, formData);
   if (!found) back(l.id, formData, "bad", "That idea is no longer in tonight's list; nothing was drafted.");
   const myName = found.snap.values[found.snap.myTeamId]?.teamName ?? l.name;
-  const r = await likeLeagueIdea(db(), { leagueId: l.id, idea: found.idea, myName, season: found.snap.currentSeason ?? nbaSeasonOf(found.snap.date), date: found.snap.date });
+  const r = await likeLeagueIdea(db(), { leagueId: l.id, idea: found.idea, myName, season: found.snap.currentSeason || nbaSeasonOf(found.snap.date), date: found.snap.date });
   back(l.id, formData, r.ok ? "good" : "bad", r.text);
 }
 
@@ -72,6 +72,6 @@ export async function likeTalkPostAction(formData: FormData): Promise<void> {
   const idea = snap?.payload.ideas.find((i) => sameLeagueTrade({ teamId: i.teamId, give: i.give, get: i.get }, { teamId: field(formData, "teamId"), give: ids(formData, "give"), get: ids(formData, "get") }));
   if (!snap || !post || !idea) back(l.id, formData, "bad", "That post or idea is no longer in tonight's lists; nothing was drafted.");
   const myName = snap.payload.values[snap.payload.myTeamId]?.teamName ?? l.name;
-  const r = await likeTalkPost(db(), { leagueId: l.id, post, idea, myName, season: snap.payload.currentSeason ?? nbaSeasonOf(snap.payload.date), date: snap.payload.date });
+  const r = await likeTalkPost(db(), { leagueId: l.id, post, idea, myName, season: snap.payload.currentSeason || nbaSeasonOf(snap.payload.date), date: snap.payload.date });
   back(l.id, formData, r.ok ? "good" : "bad", r.text);
 }

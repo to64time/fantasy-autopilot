@@ -12,10 +12,12 @@ import type { Ruleset, SlotAssignment } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { LoginRequiredError, NotPostedError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser } from "./browser";
 import { setLineup } from "./lineup";
+import { fetchTeamPage, rosterFromTeamPage } from "./roster";
+import { parseTeamPage } from "./team-page";
 import { describeOwnEdits } from "./lineup-merge";
 import { proposeTrade, respondTrade } from "./trades";
 import { addDrop, type TransactionKind } from "./transactions";
-import type { YahooLeagueRef } from "./urls";
+import { teamPageUrl, type YahooLeagueRef } from "./urls";
 
 export const EXECUTABLE_TYPES: ReadonlySet<ActionType> = new Set(["set_lineup", "add", "drop", "add_drop", "waiver_claim", "trade_propose", "trade_respond"]);
 
@@ -375,7 +377,7 @@ export async function planBase(db: Db, a: Pick<Action, "provenance">): Promise<S
 }
 
 async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, settings: LeagueSettings, beforePost: () => Promise<void>): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
-  const payload = a.payload as { add?: string | null; drop?: string | null };
+  const payload = a.payload as { add?: string | null; drop?: string | null; slot?: string };
   const kind = a.type as TransactionKind;
   // The planner's expected gain says what the move is for: a stream (this week only) is never filed as a claim.
   const expected = (a.explanation as { expected?: { gainThisWeek?: number; gainRos?: number } } | null)?.expected;
@@ -400,8 +402,15 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
     const note = result.claim
       ? `${WAIVER_CLAIM_NOTE} for ${result.added}${result.dropped ? ` (dropping ${result.dropped})` : ""}; pending until Yahoo runs waivers${already}`
       : `${result.added ? `added ${result.added}` : ""}${result.added && result.dropped ? ", " : ""}${result.dropped ? `dropped ${result.dropped}` : ""}${already || "; re-read shows it"}`;
-    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
-    if (r.ok) return { outcome: "confirmed", note };
+    // A stream says where the added player starts (audit BUG-030): Kyle approved "add X, start him at K", and Yahoo puts
+    // an added player on the bench, so the slot would score nothing. Only after an add Yahoo shows (never a claim).
+    const started = !result.claim && payload.add && payload.slot ? await startAdded(browser, input, week, payload.add, payload.slot, beforePost) : undefined;
+    const fullNote = `${note}${started ? `; ${started.note}` : ""}`.slice(0, 2000);
+    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note: fullNote, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
+    if (started?.unverified) {
+      await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unverified-write", message: `After the ${a.type}, starting the added player at ${payload.slot} was posted but the re-read did not confirm it: ${started.note}. Check the team page before anything else runs.`.slice(0, 2000) });
+    }
+    if (r.ok) return { outcome: "confirmed", note: fullNote };
     return { outcome: "skipped", note: `Yahoo shows the transaction, but the ledger row was no longer submitted (${r.reason})` };
   }
   const note = failureNote(result);
@@ -410,6 +419,28 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
     await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unverified-write", message: `A ${a.type} was posted to Yahoo but the re-read did not confirm it: ${result.reason}. Check the team page before anything else runs.` });
   }
   return { outcome: r.ok ? "failed" : "skipped", note };
+}
+
+/**
+ * Move a just-added player from the bench into the slot his stream was for: the page's lineup as it is now with that
+ * one change, saved through `setLineup` with the page as its base (so nothing else moves, and a locked player or a slot
+ * still taken saves nothing). Never throws for a failed start: the add stands either way, and the note says what happened.
+ */
+async function startAdded(browser: YahooBrowser, input: ExecuteInput, week: number, playerId: string, slot: string, beforePost: () => Promise<void>): Promise<{ note: string; unverified?: boolean }> {
+  const period = { season: input.season, week };
+  try {
+    const page = await fetchTeamPage(browser, teamPageUrl(input.ref, input.ref.team, week));
+    const current = rosterFromTeamPage({ leagueId: input.leagueId, period, rows: parseTeamPage(page.html).rows, ruleset: input.ruleset, index: input.index }).lineup;
+    if (!current.some((x) => x.playerId === playerId)) return { note: `not started at ${slot}: the re-read does not list him` };
+    if (current.find((x) => x.playerId === playerId)!.slot === slot) return { note: `already at ${slot}` };
+    const wanted = current.map((x) => (x.playerId === playerId ? { slot, playerId } : x));
+    const r = await setLineup(browser, { ref: input.ref, leagueId: input.leagueId, period, ruleset: input.ruleset, index: input.index, lineup: wanted, base: current, beforePost });
+    if (r.outcome === "confirmed") return { note: `started at ${slot} (saved and re-read)` };
+    return { note: `not started at ${slot}: ${r.reason}`, unverified: r.posted };
+  } catch (e) {
+    if (e instanceof NotPostedError || e instanceof PageUnavailableError) return { note: `not started at ${slot}: ${(e as Error).message}` };
+    throw e;
+  }
 }
 
 /** A failed move's ledger note; it starts with "posted" exactly when something was sent to Yahoo. */

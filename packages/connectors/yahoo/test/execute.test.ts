@@ -204,6 +204,36 @@ describe("executeSubmitted", () => {
     expect(browser.posts).toHaveLength(1);
     await close();
   });
+  it("a stream starts the added player in the slot it was for, then confirms (audit BUG-030)", async () => {
+    const { db, close } = await league("recommend");
+    await db.update(leagues).set({ settings: { automation: { add_drop: "recommend" } } });
+    const rostered = new Set(scrape.map((r) => r.yahooId));
+    const k = index.all().filter((p) => p.yahooId && p.team && p.position === "K" && !rostered.has(p.yahooId)).sort((a, b) => a.yahooId!.localeCompare(b.yahooId!))[0]!;
+    const shrader = current.players.find((p) => p.position === "K")!;
+    const id = await submitted(db, "add_drop", { add: k.id, drop: shrader.id, position: "K", slot: "K" }, undefined, { expected: { gainThisWeek: 3 } });
+    const withK = (slot: string) => renderTeamPage([...team6.filter((r) => r.yahooId !== shrader.yahooId), { team: 6, week: 5, slot, yahooId: k.yahooId!, status: "", name: k.name, bye: false, projected: 8 }], index);
+    let posts = 0;
+    const browser = new RecordedBrowser(
+      {
+        [url]: renderTeamPage(team6, index),
+        [playersUrl(ref, { status: "A", pos: "K", week: 5 })]: renderPlayersPage([{ yahooId: k.yahooId!, name: k.name, team: k.team!, position: "K", availability: "FA" }]),
+        [addPlayerUrl(ref, k.yahooId!, shrader.yahooId)]: renderConfirmPage({ apid: k.yahooId, dropChoices: team6.map((r) => ({ yahooId: r.yahooId, name: r.name })) }),
+      },
+      (_u, body, pages) => {
+        posts++;
+        // The add lands him on the bench (Yahoo's way); the lineup save that follows moves him to K.
+        if (posts === 1) pages.set(url, withK("BN"));
+        else {
+          expect(body.get(`pos[${k.yahooId}]`)).toBe("K");
+          pages.set(url, withK("K"));
+        }
+      },
+    );
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([{ actionId: id, type: "add_drop", outcome: "confirmed", note: `added ${k.id}, dropped ${shrader.id}; re-read shows it; started at K (saved and re-read)` }]);
+    expect(browser.posts).toHaveLength(2);
+    await close();
+  });
   it("files an approved rest-of-season add_drop of a player on waivers as a claim, and refuses a this-week stream", async () => {
     const { db, close } = await league("recommend");
     await db.update(leagues).set({ settings: { automation: { add_drop: "recommend" } } });

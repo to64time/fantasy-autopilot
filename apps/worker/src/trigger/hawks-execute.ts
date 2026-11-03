@@ -71,10 +71,13 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       continue;
     }
     if (executionPolicy(settings.automation?.set_lineup) === "never") {
-      const message = `set_lineup is approved in the ledger but the Hawks' automation level for it is ${settings.automation?.set_lineup ?? "unset"}; raise the level or cancel the move.`;
-      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "ladder", message });
-      report.raised.push({ id: raised.id, kind: "ladder", created: raised.created, push: { title: "Hawks: an approved lineup cannot run", body: `${message} Every Hawks lineup waits until the exception is resolved on the site's Exceptions page.` } });
-      skip("ladder forbids execution at this automation level");
+      // The row ends here, failed with the reason (audit BUG-014's rule, here for the Hawks): left approved behind a
+      // blocking exception it would hold every Hawks lineup and come back after each resolve. Informational only.
+      const message = `An approved Hawks lineup was not run: the automation level for lineups is ${settings.automation?.set_lineup ?? "unset"}. Nothing was posted; raise the level on Settings if lineups should run.`;
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: `not run: ${message}` });
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "ladder", message, blocks: false });
+      report.raised.push({ id: raised.id, kind: "ladder", created: raised.created, push: { title: "Hawks: an approved lineup was not run", body: message } });
+      report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: `not run: ${message}` });
       continue;
     }
     const rowDay = a.periodKey.slice(-10);
@@ -110,6 +113,13 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     if (!Array.isArray(payload.lineup) || !payload.lineup.length) {
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: "payload has no lineup" });
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: "payload has no lineup" });
+      continue;
+    }
+    // Re-read the row right before Fantrax is touched: Kyle may have cancelled it (or another pass finished it) since this
+    // pass read the queue.
+    const [fresh] = await db.select({ status: actions.status }).from(actions).where(eq(actions.id, a.id));
+    if (fresh?.status !== "submitted") {
+      skip(`no longer approved (now ${fresh?.status ?? "missing"}); not run`);
       continue;
     }
     let result;
