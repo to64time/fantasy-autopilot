@@ -4,6 +4,61 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 3z, later Mon Nov 2 — full bug audit; PR #86's merge fixed before it ships
+- **Audit** (Kyle: a read-only bug audit, then "fix all please"): 78 findings, the report in `AUDIT-REPORT.md` (repo
+  root on the fixes branch). Two High ones were in PR #86's new merge, fixed on PR #86 itself:
+  **BUG-001** the newest approved lineup of a week closes older approved ones (any approver; approval order, not
+  creation order); **BUG-002** a plan re-alerting an existing row re-points it at itself (`stampAlertedRows`), so the
+  merge base and the "Saved on Yahoo" summary are the alert Kyle approved; **BUG-029** the held site lineup is built on
+  Yahoo's slots and locks. The other 75 go on a branch stacked on PR #86.
+
+## Session 3z, Mon Nov 2 (afternoon PT) — Week 8's failed lineup: the save keeps Kyle's own edits
+A cloud chat (repo attached after the start, so `.claude/settings.json` was not loaded). Kyle pasted the 3y summary and
+picked "fix the lineup bug".
+- **Why Sunday's 12:56 PM save failed** (Supabase: the two plan snapshots, the ledger rows, the roster imports of 8:13 AM
+  and 2:18 PM PST): Kyle changed his lineup on Yahoo himself after the 8:13 AM read and before the 10 AM games
+  (Egbuka, ruled out, WR→BN; Rice BN→WR; Sutton BN→W/T; Worthy W/T→BN). The 11:35 AM late-slot plan was built on the
+  8:13 AM read (no read in between: the PC loop re-reads every 6 h, the cloud browser's pre-run read is off), so it
+  kept Egbuka at WR (locked from 10 AM, `optimizeLineup` holds a locked player at his read slot) and listed only
+  "Worthy W/T→BN, Rice BN→W/T". Kyle approved that at 12:55 PM; the executor saved the plan's *whole* lineup, which
+  on the real page meant Egbuka BN→WR, and `setLineup` refused the locked row ("a wanted move touches a locked row
+  [41804, WR]"). Nothing posted; the planner never "moved" him itself.
+- **Kyle's decision (multiple choice, Nov 2): "Keep my edits."** If he approves a plan after editing Yahoo himself, the
+  save makes only the changes the alert listed, on top of Yahoo as it is now; if a listed change touches a player he
+  moved himself, a locked player or one no longer on the roster, nothing is saved, his lineup stands, and the note
+  names the players.
+- **Built (branch `claude/lineup-keeps-own-edits`, PR #86; it carries #85's two handoff commits):** `packages/connectors/yahoo/src/lineup-merge.ts`
+  (`mergeApprovedLineup`, `describeMergeConflict`, `describeOwnEdits`); `setLineup` takes `base`; the executor's
+  `planBase` reads the plan's `previousLineup` through the row's `provenance.snapshotIds` (a row without a plan, i.e.
+  Kyle's own site lineup, is saved whole as before); a confirmed note adds "Kept your own changes since the plan's
+  roster read: ...". Sunday replayed in `test/lineup-merge.test.ts` with the real Week 8 ids: Rice is the overlap,
+  nothing moves, Egbuka is never touched. `pnpm check` green (1027 tests, 5 skipped). **Also:** `streamingDecision` never streams out a K/DEF whose game has
+  started (the same 11:35 AM run proposed dropping Spencer Shrader, 10 AM game under way, for Brandon McManus).
+- **Kyle's "Done" on that add/drop (11:52 AM) does not match Yahoo:** the 2:18 PM and 8:23 PM reads still show Shrader
+  at K and no McManus. The row stays `reported_done` (Kyle's word, unverified).
+- **To be live before Thursday's game:** merge, then (1) **update the PC loop** (the executor runs there: `git pull`,
+  `pnpm install`, restart the loop; a chat on Kyle's PC, `.cache\pc-tools\1-update` + `3-start-loop`), and (2)
+  **Deploy jobs** (the planner's stream rule, and the cloud executor when it is turned on).
+- Still true: a plan can be built on an hours-old read. The cloud browser's read 15 minutes before each run (SETUP §9,
+  next on the list) shortens that; the merge covers Kyle's edits either way.
+
+## Status Mon Nov 2, 11 AM PT (checked from the cloud, Supabase)
+- **FODS signed Kyle out:** the Sat Oct 31 nightly read (11:39 PM PT) met FODS's sign-in page; `fods-login-required`
+  is open (non-blocking). The cookie set Fri ~10:11 PM lasted about a day. No FODS read has worked since Fri Oct 30
+  11:39 PM, so **the League Index card reader (#79) and the monthly cap tables (#81) have not run on a real read yet**,
+  and the brainstorm's salary checks read "unchecked" (0 teams from the old Rosters snapshot; no apron-2 tags, so no
+  absorb ideas). Needs: a fresh `FODS_COOKIE` (a chat on Kyle's PC), ideally a longer-lived session.
+- **The brainstorm runs:** Sat 11:40 PM (20 ideas), Sun 11:40 PM (19: 18 sell, 1 buy); the first Monday digest went out
+  9:00 AM PT Nov 2. The expected versions ask a lot of contenders (e.g. Kuzma to Memphis for Nate Ament and two firsts,
+  +8.1 a game): a contender's window (×0.5) makes its picks nearly free to it in the model; worth calibrating with Kyle.
+- **Week 8 (Sun Nov 1): no Yahoo save.** The 8:30 AM PST lineup stayed `awaiting_approval` (never approved). At 11:35 AM
+  the late-slot T-90 proposed a lineup and an add/drop; Kyle tapped Done on the add/drop in Slack (11:52 AM,
+  `reported_done`) and approved the lineup in Slack at 12:55 PM; the PC loop tried at 12:56 PM and **failed: "a wanted
+  move touches a locked row [41804, WR]"** (nothing posted). So the first confirmed save, which puts pickups behind
+  Approve, is still pending. **To fix before Thursday's game:** why the late-slot plan moved a player whose game had
+  started (the plan's locks vs the Yahoo page's locked rows).
+- PC loop passing (last pass Mon 11:02 AM PT); the only open exception is the FODS one.
+
 ## Session 3y, Saturday Oct 31 (morning PT) — how Hawks trade ideas think; the compete-year weights
 - **Trade block** (Slack `#tradeblock`, read in the chat through Kyle's connector and in the `slack-messages`
   snapshots): Portland ("willing to listen on everyone"; Ja, Keegan Murray, Myles Turner, "potentially Wemby"),
@@ -13,7 +68,10 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 - **PR 1 (branch `claude/hawks-trade-weights`):** the seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 in every Hawks
   grade with today's ×0.9 beside (Kyle: "everywhere, both shown"). Live after merge + **Deploy jobs** (the plan's
   window and the nightly ideas) and Vercel's deploy (the Trades page and League tab).
-- **PR 1 opened:** #83. **PR 2 (branch `claude/hawks-brainstorm`, on top of PR 1):** the generator (`nba/brainstorm.ts`),
+- **Live (Kyle: "Merge and deploy now", Sat Oct 31):** PR #83 and PR #84 merged ~1:40 PM PT, **Deploy jobs** run
+  41239996180 green at 1:41 PM PT; Vercel deploys main. The first brainstorm comes with tonight's sweep (after the
+  10:40 PM PT salary read), the first digest Mon Nov 2 from the 9 AM PST run.
+- **PR 1:** #83. **PR 2 (#84, branch `claude/hawks-brainstorm`, on top of PR 1):** the generator (`nba/brainstorm.ts`),
   `brainstormSalaryCheck`, `@fa/db` `recordTradeReaction` (`settings.tradeReactions`), the worker's
   `lib/hawks-brainstorm.ts` (built in the nightly sweep after the ideas; `brainstormNote` on the league snapshot), the
   Monday digest in `hawks-daily`, the Brainstorm tab (`/l/hawks/brainstorm`) with 👍 per version and 👎 with a reason,

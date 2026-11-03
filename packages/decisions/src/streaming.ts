@@ -22,10 +22,15 @@ export interface StreamDecision {
   reason: string;
 }
 
-/** Stream when the best free agent beats the current starter by at least `threshold` points. */
+/**
+ * Stream when the best free agent beats the current starter by at least `threshold` points. Never once the current
+ * starter's game has started: his points already count for this week (Week 8, Sun Nov 1 2026: the 11:35 AM run
+ * proposed dropping Spencer Shrader, whose 10 AM game was under way, for a 1:05 PM kicker).
+ */
 export function streamingDecision(position: "K" | "DEF", current: Candidate | undefined, freeAgents: readonly Candidate[], threshold = 1.5): StreamDecision {
   const pool = freeAgents.filter((c) => !c.locked);
   const best = pool.reduce<Candidate | undefined>((b, c) => (!b || c.expected > b.expected ? c : b), undefined);
+  if (current?.locked) return { position, current, best, gain: 0, threshold, recommend: false, reason: `${current.name}'s game has started; keep ${current.name}` };
   if (!best) return { position, current, best: undefined, gain: 0, threshold, recommend: false, reason: "no available free agent" };
   if (!current) return { position, current, best, gain: best.expected, threshold, recommend: true, reason: `empty ${position} slot` };
   const gain = best.expected - current.expected;

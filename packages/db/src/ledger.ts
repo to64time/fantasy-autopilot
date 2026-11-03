@@ -17,7 +17,7 @@ import {
   idempotencyKey,
   periodKey,
 } from "@fa/core";
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
 import { type Action, type ActionProvenance, actionEvents, actions, pauses } from "./schema";
@@ -147,6 +147,21 @@ export async function transition(db: Db, input: TransitionInput): Promise<Transi
  * An event that changes nothing: the row stays in `status` (a move the executor held for a later pass, with why).
  * Written only while the row is still in that status; returns whether it was written.
  */
+/**
+ * Re-point a still-open row at the plan now alerting it: its explanation (the summary Kyle reads) and its provenance
+ * (the plan snapshot, whose roster read is the base the Yahoo executor merges against). A later plan that wants the
+ * same move returns the existing row, and its alert lists its own changes, so the row must carry that plan, not the
+ * one that first recorded it (audit BUG-002). Rows past `proposed` / `awaiting_approval` / `alerted` are left alone.
+ */
+export async function restampOpenAction(db: Db, input: { actionId: string; explanation: unknown; provenance: ActionProvenance }): Promise<boolean> {
+  const updated = await db
+    .update(actions)
+    .set({ explanation: input.explanation, provenance: input.provenance, updatedAt: new Date() })
+    .where(and(eq(actions.id, input.actionId), inArray(actions.status, ["proposed", "awaiting_approval", "alerted"])))
+    .returning();
+  return updated.length > 0;
+}
+
 export async function recordNote(db: Db, input: { actionId: string; status: ActionStatus; actor: string; note: string; data?: unknown }): Promise<boolean> {
   return db.transaction(async (tx) => {
     const [row] = await tx.select({ status: actions.status }).from(actions).where(eq(actions.id, input.actionId));

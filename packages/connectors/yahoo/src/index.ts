@@ -4,6 +4,7 @@ export * from "./roster-form";
 export * from "./browser";
 export * from "./roster";
 export * from "./lineup";
+export * from "./lineup-merge";
 export * from "./players-page";
 export * from "./transaction-form";
 export * from "./transactions";

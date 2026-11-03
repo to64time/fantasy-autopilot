@@ -114,6 +114,24 @@ describe("executeSubmitted", () => {
     expect((await history(db, older)).at(-1)).toMatchObject({ fromStatus: "submitted", toStatus: "expired", note: expect.stringMatching(/superseded by a newer approved lineup/) });
     await close();
   });
+  it("the newest approval wins among lineups Kyle approved himself, whatever order they were planned in (audit BUG-001)", async () => {
+    const { db, close } = await league("recommend");
+    const planned = async (reason: string) => (await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup: swapped, reason }, actor: "planner" })).action.id;
+    const early = await planned("Sunday 8:30 plan");
+    const late = await planned("T-90");
+    // Kyle approves the later plan first, then the earlier one: the earlier plan is the newest approval.
+    await transition(db, { actionId: late, from: "proposed", to: "submitted", actor: "kyle:slack" });
+    await new Promise((r) => setTimeout(r, 5));
+    await transition(db, { actionId: early, from: "proposed", to: "submitted", actor: "kyle:link" });
+    const browser = browserThatSaves();
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([
+      { actionId: late, type: "set_lineup", outcome: "skipped", note: `superseded by ${early}` },
+      { actionId: early, type: "set_lineup", outcome: "confirmed", note: expect.stringMatching(/saved and re-read/) },
+    ]);
+    expect(browser.posts).toHaveLength(1);
+    await close();
+  });
   it("leaves an unsupported type in the queue with an exception, and fails an expired approval without posting", async () => {
     const { db, close } = await league("auto");
     await db.update(leagues).set({ settings: { automation: { set_lineup: "auto", move_to_ir: "auto" } } });

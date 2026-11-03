@@ -291,12 +291,13 @@ describe("executor pass (PC and cloud)", () => {
     const { db, close } = await openMemoryDb();
     await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", platformLeagueId: "751011", platformTeamId: "6", settings: { automation: { set_lineup: "recommend", add: "recommend" } } });
     const fa = index.all().filter((p) => p.position === "WR" && p.yahooId && p.team && !scrape.some((r) => r.yahooId === p.yahooId));
-    // Approved in this order: a pickup, the lineup, another pickup, the same lineup again (a later plan's copy).
+    // Approved in this order: a pickup, the lineup, another pickup, a third pickup (one lineup only: within a week the
+    // newest approved lineup closes the older ones, audit BUG-001).
     const moves = [
       { type: "add" as const, payload: { add: fa[0]!.id, drop: null } },
       { type: "set_lineup" as const, payload: { lineup: swapped } },
       { type: "add" as const, payload: { add: fa[1]!.id, drop: null } },
-      { type: "set_lineup" as const, payload: { lineup: swapped, plan: "later" } },
+      { type: "add" as const, payload: { add: fa[2]!.id, drop: null } },
     ];
     for (const m of moves) {
       const r = await recordIntent(db, { leagueId: "hypeseason", period, actor: "planner", ...m });
@@ -307,7 +308,8 @@ describe("executor pass (PC and cloud)", () => {
     const get = b.get.bind(b);
     b.get = async (u) => (/\/players\?/.test(u) ? { html: "<html>503</html>", finalUrl: u, status: 503, fetchedAt: new Date() } : get(u));
     const r = await runPass(ctx(db, b, "pc:host:1"), { week: 5 });
-    expect(r).toMatchObject({ report: { results: [{ outcome: "held" }, { type: "set_lineup", outcome: "confirmed" }, { outcome: "held" }, { type: "set_lineup", outcome: "confirmed" }] } });
+    // The third pickup is still tried (held on the same 503), not skipped as "two holds in a row".
+    expect(r).toMatchObject({ report: { results: [{ outcome: "held" }, { type: "set_lineup", outcome: "confirmed" }, { outcome: "held" }, { type: "add", outcome: "held" }] } });
     await close();
   });
 
@@ -379,9 +381,11 @@ describe("executor pass (PC and cloud)", () => {
 
   it("a move already finished elsewhere when its turn comes costs no fresh connection", async () => {
     const { db, close } = await setup();
-    // A second approved lineup (the current one) is queued behind the swap; the other executor finishes it while the
-    // swap runs, after this pass read the queue.
-    const second = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup: current.lineup }, actor: "planner" });
+    // A second approved move (a pickup) is queued behind the swap; the other executor finishes it while the swap runs,
+    // after this pass read the queue. (Not a second lineup: within a week the newest approved lineup closes the older.)
+    await db.update(leagues).set({ settings: { automation: { set_lineup: "recommend", add: "recommend" } } });
+    const fa = index.all().find((p) => p.position === "WR" && p.yahooId && p.team && !scrape.some((r) => r.yahooId === p.yahooId))!;
+    const second = await recordIntent(db, { leagueId: "hypeseason", period, type: "add", payload: { add: fa.id, drop: null }, actor: "planner" });
     await transition(db, { actionId: second.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
     let ready = 0;
     const browser = browserThatSaves();

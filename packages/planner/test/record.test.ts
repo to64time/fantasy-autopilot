@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { actions, history, leagues, snapshots } from "@fa/db";
+import { actions, history, leagues, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { recordPlan, type Plan } from "../src/index";
+import { recordPlan, stampAlertedRows, type Plan } from "../src/index";
 
 const plan: Plan = {
   leagueId: "hypeseason", period: { season: 2026, week: 6 }, periodKey: "2026-w06", modelVersion: "nfl-forecast-v1", seed: 1,
@@ -28,6 +28,27 @@ describe("recordPlan", () => {
     expect(second.actions.map((a) => a.created)).toEqual([false, false]);
     expect(await db.select().from(actions)).toHaveLength(2);
     expect(await db.select().from(snapshots)).toHaveLength(2); // every run keeps its own snapshot
+    await close();
+  });
+
+  it("re-points an open row at the plan alerting it, so its summary and roster read are that plan's (audit BUG-002)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" });
+    const first = await recordPlan(db, { ...plan, previousLineup: [{ slot: "BN", playerId: "a" }] }, { mode: "recommend" });
+    const lineupId = first.actions[0]!.id;
+    await transition(db, { actionId: lineupId, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    // A later plan wants the same lineup from a newer read: same row, its own summary and base.
+    const later: Plan = { ...plan, generatedAt: "2026-10-18T15:30:00Z", previousLineup: [{ slot: "WR", playerId: "a" }], intents: [{ ...plan.intents[0]!, summary: "Set lineup: a WR→QB" }, plan.intents[1]!] };
+    const second = await recordPlan(db, later, { mode: "recommend" });
+    expect(second.actions[0]).toMatchObject({ id: lineupId, created: false });
+    expect(await stampAlertedRows(db, later, second, [lineupId])).toBe(1);
+    const [row] = await db.select().from(actions).where((await import("drizzle-orm")).eq(actions.id, lineupId));
+    expect(row!.provenance?.snapshotIds).toEqual([second.snapshotId]);
+    expect((row!.explanation as { summary: string }).summary).toBe("Set lineup: a WR→QB");
+    // Once Kyle approved it, a later plan never changes what he approved.
+    await transition(db, { actionId: lineupId, from: "awaiting_approval", to: "submitted", actor: "kyle:slack" });
+    const third = await recordPlan(db, { ...later, generatedAt: "2026-10-18T19:35:00Z" }, { mode: "recommend" });
+    expect(await stampAlertedRows(db, later, third, [lineupId])).toBe(0);
     await close();
   });
 });

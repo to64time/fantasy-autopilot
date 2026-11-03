@@ -5,7 +5,7 @@ import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
 import type { TradeIdea } from "@fa/decisions";
-import { SIMULATED_DRAWS, describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, localInstant, makeForecaster, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, valuationOptions, type LiveFit } from "../src/index";
+import { SIMULATED_DRAWS, describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, keepHeldLineup, localInstant, makeForecaster, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, valuationOptions, type LiveFit } from "../src/index";
 import { gradeTrade } from "@fa/decisions";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -607,6 +607,25 @@ describe("Kyle's own lineup holds for the week (Oct 27 2026)", () => {
     const moved = plan.lineup.filter((a) => kyle.find((k) => k.playerId === a.playerId)!.slot !== a.slot).map((a) => a.playerId);
     const swapped = plan.held!.swaps.flatMap((w) => [w.out, w.in]).filter(Boolean);
     expect(moved.every((id) => swapped.includes(id))).toBe(true);
+  });
+
+  it("is built on Yahoo's lineup: a locked player stays where Yahoo has him, and a newer read keeps Kyle's later edits (audit BUG-029)", () => {
+    const yahoo = new Map(mine.map((p) => [p.id, p.slot]));
+    const differs = kyle.filter((a) => a.slot !== yahoo.get(a.playerId) && a.slot !== "BN" && yahoo.get(a.playerId) === "BN");
+    expect(differs.length).toBeGreaterThan(0);
+    const x = differs[0]!.playerId;
+    const fc = (id: string, locked = false) => ({ ...(best.forecasts[id] ?? best.forecasts[mine[0]!.id]!), locked });
+    // X is locked: Yahoo has him on the bench, so he stays there, whatever Kyle's site lineup said.
+    const lockedX = keepHeldLineup(ruleset, mine, kyle, (id) => fc(id, id === x));
+    expect(lockedX.lineup.find((a) => a.playerId === x)!.slot).toBe("BN");
+    // Read older than Kyle's site lineup: his picks hold. Read newer: Yahoo's slots are his later edits and stay.
+    const older = keepHeldLineup(ruleset, mine, kyle, (id) => fc(id), { heldAt: held.at, readAt: new Date(held.at.getTime() - 3_600_000) });
+    expect(older.lineup.find((a) => a.playerId === x)!.slot).toBe(differs[0]!.slot);
+    const newer = keepHeldLineup(ruleset, mine, kyle, (id) => fc(id), { heldAt: held.at, readAt: new Date(held.at.getTime() + 3_600_000) });
+    for (const p of mine) if (!newer.swaps.some((w) => w.out === p.id || w.in === p.id)) expect(newer.lineup.find((a) => a.playerId === p.id)!.slot).toBe(p.slot === "IR+" ? "IR" : p.slot);
+    // Nobody on the bench can take his TE slot, so the held lineup falls back to Yahoo's own (legal) lineup.
+    for (const p of mine) if (!lockedX.swaps.some((w) => w.out === p.id || w.in === p.id)) expect(lockedX.lineup.find((a) => a.playerId === p.id)!.slot).toBe(p.slot === "IR+" ? "IR" : p.slot);
+    for (const l of [lockedX.lineup, older.lineup, newer.lineup]) expect(hasErrors(validateLineup(ruleset, mine.map((p) => ({ id: p.id, positions: p.positions, status: p.status })), l))).toBe(false);
   });
 
   it("with nobody ruled out, the plan adds no lineup move of its own", () => {

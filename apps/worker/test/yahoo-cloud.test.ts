@@ -84,7 +84,7 @@ function fakeRemote(pages: Map<string, string>, onPost?: (pages: Map<string, str
   return { connect, log };
 }
 
-async function setup(opts: { session?: boolean; submitted?: boolean; extra?: Array<{ lineup?: unknown }> } = {}) {
+async function setup(opts: { session?: boolean; submitted?: boolean; extra?: Array<{ lineup?: unknown }>; extraWeek?: number } = {}) {
   const h = await openMemoryDb();
   await h.db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", platformLeagueId: "751011", platformTeamId: "6", settings: { automation: { set_lineup: "recommend" } } });
   if (opts.session !== false) await saveExportedSession(h.db, { platform: "yahoo", sealed: sealSession(cookieState(0), KEY), userAgent: "Mozilla/5.0 (Windows NT 10.0) Chrome/141", now: new Date("2026-10-17T20:00:00Z") });
@@ -94,7 +94,7 @@ async function setup(opts: { session?: boolean; submitted?: boolean; extra?: Arr
   }
   for (const payload of opts.extra ?? []) {
     await new Promise((r) => setTimeout(r, 5));
-    const r = await recordIntent(h.db, { leagueId: "hypeseason", period: { season: 2026, week: 5 }, type: "set_lineup", payload, actor: "planner" });
+    const r = await recordIntent(h.db, { leagueId: "hypeseason", period: { season: 2026, week: opts.extraWeek ?? 5 }, type: "set_lineup", payload, actor: "planner" });
     await transition(h.db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
   }
   return h;
@@ -337,14 +337,18 @@ describe("cloudPass", () => {
   });
 
   it("a save that could not be confirmed is pushed even when the pass ends on a sign-in page", async () => {
-    // Two approved lineups: the first saves and confirms; the second posts, then Yahoo signs the session out, so its
-    // re-read and the roster re-read after the first both meet the sign-in page.
-    const { db, close } = await setup({ submitted: true, extra: [{ lineup: current.lineup }] });
+    // Two approved lineups (this week's and next week's: within one week the newest approval closes the older one): the
+    // first saves and confirms; the second posts, then Yahoo signs the session out, so its re-read and the roster re-read
+    // after the first both meet the sign-in page.
+    const { db, close } = await setup({ submitted: true, extra: [{ lineup: current.lineup }], extraWeek: 6 });
     let saves = 0;
-    const pages = new Map([[weekUrl, renderTeamPage(team6, index)]]);
+    const nextWeekUrl = teamPageUrl(ref, 6, 6);
+    // Next week's page shows the swap, so the second lineup (the current one) has a move to make.
+    const pages = new Map([[weekUrl, renderTeamPage(team6, index)], [nextWeekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index)]]);
     const { connect } = fakeRemote(pages, (p) => {
       saves++;
-      p.set(weekUrl, saves === 1 ? renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index) : renderTeamPage([], index, { login: true }));
+      if (saves === 1) p.set(weekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
+      else for (const u of [weekUrl, nextWeekUrl]) p.set(u, renderTeamPage([], index, { login: true }));
     });
     const { i, pushes } = input(db, connect, { mode: "run", week: 5 });
     expect(await cloudPass(i)).toMatchObject({ outcome: "login-page", pass: { outcome: "login-required" } });
@@ -371,22 +375,26 @@ describe("cloudPass", () => {
   });
 
   it("the push about a save that could not be confirmed goes out before the roster re-read, and a push that hangs gives up", async () => {
-    // Two moves: the first confirms (so the rosters are re-read after), the second posts but its re-read fails.
-    const { db, close } = await setup({ submitted: true, extra: [{ lineup: current.lineup }] });
+    // Two moves (this week's lineup and next week's: within one week the newest approval closes the older one): the first
+    // confirms (so the rosters are re-read after), the second posts but its re-read fails.
+    const { db, close } = await setup({ submitted: true, extra: [{ lineup: current.lineup }], extraWeek: 6 });
     let saves = 0;
     let restore = false;
     const order: string[] = [];
-    const pages = new Map([[weekUrl, renderTeamPage(team6, index)]]);
+    const nextWeekUrl = teamPageUrl(ref, 6, 6);
+    // Next week's page shows the swap, so the second lineup (the current one) has a move to make.
+    const pages = new Map([[weekUrl, renderTeamPage(team6, index)], [nextWeekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index)]]);
     const { connect } = fakeRemote(pages, (p) => {
       saves++;
       // The second save's re-read gets one error page; every load after it shows the team page again.
-      p.set(weekUrl, saves === 1 ? renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index) : "<html>error</html>");
+      if (saves === 1) p.set(weekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
+      else p.set(nextWeekUrl, "<html>error</html>");
     }, {
       onLoad: async (u) => void order.push(`load ${u === weekUrl ? "team6" : u}`),
       onContent: (u) => {
-        if (u !== weekUrl) return;
-        if (restore) (restore = false), pages.set(weekUrl, renderTeamPage(team6, index));
-        else if (pages.get(weekUrl) === "<html>error</html>") restore = true;
+        if (u !== nextWeekUrl) return;
+        if (restore) (restore = false), pages.set(nextWeekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
+        else if (pages.get(nextWeekUrl) === "<html>error</html>") restore = true;
       },
     });
     const { i } = input(db, connect, { mode: "run", week: 5, teams: [6], notify: async (title) => void order.push(`push ${title}`) });
