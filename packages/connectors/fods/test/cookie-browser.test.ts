@@ -1,6 +1,6 @@
 /** The cookie browser: sends the cookie, follows a login bounce so it is seen as one, posts JSON with the origin. */
 import { describe, expect, it } from "vitest";
-import { CookieFodsBrowser, isSignInPage } from "../src";
+import { CookieFodsBrowser, LoginRequiredError, isSignInPage } from "../src";
 
 function fakeFetch(routes: Record<string, { status: number; body?: string; location?: string }>, calls: Array<{ url: string; init: RequestInit }>): typeof fetch {
   return (async (input: string | URL | Request, init?: RequestInit) => {
@@ -41,6 +41,28 @@ describe("CookieFodsBrowser", () => {
     expect(h["content-type"]).toBe("application/json");
     expect(h.origin).toBe("https://frontofficedynastysports.com");
     expect(calls[0]!.init.body).toBe('{"team_id":"t","date":"2026-10-21","slots":{}}');
+  });
+
+  it("never follows a redirect off FODS, so the cookie never leaves the site; it reads as a sign-in bounce (audit BUG-047)", async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const b = new CookieFodsBrowser({
+      cookie: "session=abc",
+      fetchImpl: fakeFetch({ "/nba/lineup": { status: 302, location: "https://accounts.example.com/o/oauth2/auth?client_id=x&state=secret" }, "/nba/lineup/submit": { status: 303, location: "https://evil.example.net/collect" } }, calls),
+    });
+    const err = await b.get("/nba/lineup").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LoginRequiredError);
+    expect((err as Error).message).toMatch(/accounts\.example\.com\/o\/oauth2\/auth/);
+    expect((err as Error).message).not.toMatch(/state=secret/);
+    await expect(b.postJson("/nba/lineup/submit", {})).rejects.toBeInstanceOf(LoginRequiredError);
+    // Only the two requests to FODS itself were made, each carrying the cookie; nothing went to another host.
+    expect(calls.map((c) => new URL(c.url).origin)).toEqual(["https://frontofficedynastysports.com", "https://frontofficedynastysports.com"]);
+  });
+
+  it("refuses a url off FODS before any request", async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const b = new CookieFodsBrowser({ cookie: "session=abc", fetchImpl: fakeFetch({}, calls) });
+    await expect(b.get("https://example.com/nba/lineup")).rejects.toThrow(/non-FODS/);
+    expect(calls).toEqual([]);
   });
 
   it("refuses an empty cookie", () => {

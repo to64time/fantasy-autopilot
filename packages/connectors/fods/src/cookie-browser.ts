@@ -7,8 +7,10 @@
  *
  * Redirects are followed by hand so a bounce to the login page is seen as such (`finalUrl`) instead of being read
  * as a page. When FODS asks for a login the connector stops and Kyle refreshes the cookie (docs/FODS-CONNECTOR.md).
+ * Only FODS's own origin ever gets the cookie: a url elsewhere is refused, and a redirect off the site is never
+ * followed (it would carry the cookie to that host); it is read as a sign-in bounce (audit BUG-047).
  */
-import { type FetchedPage, FODS_ORIGIN, type FodsBrowser } from "./browser";
+import { type FetchedPage, FODS_ORIGIN, type FodsBrowser, LoginRequiredError } from "./browser";
 
 export interface CookieBrowserOptions {
   /** The Cookie header value, e.g. "session=abc; other=def". */
@@ -28,7 +30,10 @@ export class CookieFodsBrowser implements FodsBrowser {
   }
 
   private async request(url: string, init: RequestInit, hops = 0): Promise<FetchedPage> {
-    const abs = new URL(url, FODS_ORIGIN).toString();
+    const target = new URL(url, FODS_ORIGIN);
+    // The cookie header goes with every request below, so nothing off FODS's origin is ever requested (audit BUG-047).
+    if (target.origin !== FODS_ORIGIN) throw new Error(`refusing a non-FODS url: ${target.origin}${target.pathname}`);
+    const abs = target.toString();
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), this.opts.timeoutMs ?? 60_000);
     try {
@@ -40,8 +45,13 @@ export class CookieFodsBrowser implements FodsBrowser {
       });
       const location = res.headers.get("location");
       if (res.status >= 300 && res.status < 400 && location && hops < 5) {
+        const next = new URL(location, abs);
+        // Off the site (an outside sign-in provider, say): never followed, since the next hop would carry Kyle's FODS
+        // cookie to that host. For the connector it is a sign-in bounce: it stops and Kyle signs in himself. The query is
+        // left out of the message, so no token in it reaches a log (audit BUG-047).
+        if (next.origin !== FODS_ORIGIN) throw new LoginRequiredError(`${next.origin}${next.pathname} (a redirect off FODS, not followed)`);
         // A redirect after a POST is followed as a GET (what a browser does for 302/303).
-        return this.request(new URL(location, abs).toString(), { method: "GET" }, hops + 1);
+        return this.request(next.toString(), { method: "GET" }, hops + 1);
       }
       return { html: await res.text(), finalUrl: abs, status: res.status, fetchedAt: new Date() };
     } finally {

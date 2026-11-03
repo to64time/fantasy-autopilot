@@ -27,11 +27,36 @@ export class ForbiddenMethodError extends Error {
   }
 }
 
+/**
+ * Thrown before a request leaves: nothing reached Fantrax. A write step that sees one never says "posted" (audit
+ * BUG-017). `FantraxBrowserUnavailableError` is one; a sign-in stop the transport hits before sending is the other,
+ * flagged on `LoginRequiredError.beforeSend` (it stays a LoginRequiredError so the jobs still raise the sign-in
+ * exception). `nothingSent` tells both.
+ */
+export class FantraxNotSentError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "FantraxNotSentError";
+  }
+}
+
 export class LoginRequiredError extends Error {
-  constructor(public readonly detail: string) {
+  /**
+   * @param beforeSend true when the stop came before the request left (the browser transport's origin-page check), so
+   * nothing reached Fantrax; false when Fantrax answered a request with a sign-in (the request did leave) (audit BUG-017).
+   */
+  constructor(
+    public readonly detail: string,
+    public readonly beforeSend = false,
+  ) {
     super(`Fantrax asked for a login (${detail}). Sign in on your own machine or refresh the cookie; the connector never logs in, and never answers a CAPTCHA or 2FA prompt.`);
     this.name = "LoginRequiredError";
   }
+}
+
+/** True when `e` was thrown before any request reached Fantrax (audit BUG-017). */
+export function nothingSent(e: unknown): boolean {
+  return e instanceof FantraxNotSentError || (e instanceof LoginRequiredError && e.beforeSend);
 }
 
 export class FantraxApiError extends Error {

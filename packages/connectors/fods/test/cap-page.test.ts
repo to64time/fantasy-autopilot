@@ -64,6 +64,19 @@ describe("parseMyTeamPage on Kyle's real page (Oct 20 2026)", () => {
     expect(page.picks.find((p) => p.round === 2)?.stepien).toBeUndefined();
   });
 
+  it("reads only FODS's exact tradeable token as tradeable (audit BUG-046)", () => {
+    let n = 0;
+    const words = ["UNTRADEABLE", "NON-TRADEABLE", "TRADEABLE IN 2028", "✓ TRADEABLE"];
+    const relabeled = myTeam.replace(/>✓ TRADEABLE/g, (m) => (n < words.length ? `>${words[n++]}` : m));
+    const picks = parseMyTeamPage(relabeled).picks.filter((p) => p.stepien);
+    expect(picks.slice(0, 4).map((p) => [p.stepien, p.tradeable])).toEqual([
+      ["UNTRADEABLE", false],
+      ["NON-TRADEABLE", false],
+      ["TRADEABLE IN 2028", false],
+      ["✓ TRADEABLE", true],
+    ]);
+  });
+
   it("refuses a page with no active unit", () => {
     expect(() => parseMyTeamPage("<html><body><h1>Sign in</h1></body></html>")).toThrow(FodsCapPageError);
   });
@@ -120,6 +133,34 @@ describe("parseRostersPage on the real League Index cards (Oct 30 2026, the Sout
     const renamed = parseRostersPage(southeast.replace(">Miami Heat<", ">Miami Vice<"), SOUTHEAST);
     expect(renamed.unassigned).toBe(18);
     expect(renamed.verified).toBe(false);
+  });
+
+  it("is not verified when a salary or a card's total does not read, or a franchise has two cards; unknown stays null (audit BUG-018)", () => {
+    expect(page.problems).toBeUndefined();
+    // A salary in another form, and a contract label other than "G-League Contract": null (never $0), and not verified.
+    for (const pay of ["$15.25M", "Two-Way Contract"]) {
+      const p = parseRostersPage(southeast.replace("<span>$15,250,000</span>", `<span>${pay}</span>`), SOUTHEAST);
+      const atl = p.teams.find((t) => t.name === "Atlanta Hawks")!;
+      const jackson = atl.contracts.find((c) => c.name === "Isaiah Jackson")!;
+      expect(jackson).toMatchObject({ salary: null, unit: "active" });
+      expect(atl.contracts).toHaveLength(17); // the count check alone still passes
+      expect(atl.listed).toBeUndefined(); // no sum with a hole in it
+      expect(p.verified).toBe(false);
+      expect(p.problems).toEqual(["Atlanta Hawks: no salary read for Isaiah Jackson"]);
+    }
+    // A card without its season total.
+    const noTotal = parseRostersPage(southeast.replace("<span>2026 total: $199,446,757</span>", ""), SOUTHEAST);
+    expect(noTotal.teams.find((t) => t.name === "Atlanta Hawks")!.payroll).toBeUndefined();
+    expect(noTotal.verified).toBe(false);
+    expect(noTotal.problems).toEqual(["Atlanta Hawks: no season total read on the card"]);
+    // A second Atlanta card: the first is kept, not overwritten, and the read does not check out.
+    const first = southeast.match(/<article class="tc-franchise[^]*?<\/article>/)![0];
+    const second = first.replace("<span>$15,250,000</span>", "<span>$1</span>");
+    const dup = parseRostersPage(southeast.replace("</article>", `</article> ${second}`), SOUTHEAST);
+    expect(dup.teams).toHaveLength(5);
+    expect(dup.teams.find((t) => t.name === "Atlanta Hawks")!.contracts[0]!.salary).toBe(15_250_000);
+    expect(dup.verified).toBe(false);
+    expect(dup.problems).toEqual(["Atlanta Hawks: a second card (the first is kept)"]);
   });
 });
 

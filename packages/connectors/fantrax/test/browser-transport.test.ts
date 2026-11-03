@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { requireRuleset } from "@fa/rules";
 import { describe, expect, it } from "vitest";
 import {
   BrowserFantraxTransport,
@@ -10,13 +13,20 @@ import {
   type FantraxRemoteBrowser,
   LoginRequiredError,
   blockedReason,
+  busyReason,
+  nothingSent,
   parseCookieHeader,
+  setLineup,
 } from "../src";
 
 type Answer = { status: number; text: string; finalUrl?: string };
+type Origin = { url?: string; status?: number; html?: string };
 
-/** A fake Browserless browser: records what the transport did and answers each in-page fetch from `answer`. */
-function fakeBrowserless(opts: { answer?: (url: string, body: string) => Answer; origin?: { url?: string; status?: number; html?: string }; failConnect?: number } = {}) {
+/**
+ * A fake Browserless browser: records what the transport did and answers each in-page fetch from `answer`. `origin`
+ * may differ per connection (1, 2, ...).
+ */
+function fakeBrowserless(opts: { answer?: (url: string, body: string) => Answer; origin?: Origin | ((connection: number) => Origin | undefined); failConnect?: number } = {}) {
   const log: string[] = [];
   const fetches: Array<{ url: string; body: string; timeout: number; connection: number }> = [];
   const cookieSets: Array<Array<{ name: string; value: string; url: string }>> = [];
@@ -39,6 +49,7 @@ function fakeBrowserless(opts: { answer?: (url: string, body: string) => Answer;
       newContext: async (o) => {
         log.push(`context ua=${o.userAgent ?? "-"}`);
         let at = "about:blank";
+        const origin = typeof opts.origin === "function" ? opts.origin(n) : opts.origin;
         return {
           addCookies: async (c) => {
             cookieSets.push(c);
@@ -46,11 +57,11 @@ function fakeBrowserless(opts: { answer?: (url: string, body: string) => Answer;
           newPage: async () => ({
             goto: async (url) => {
               log.push(`goto ${url}`);
-              at = opts.origin?.url ?? url;
-              return { status: () => opts.origin?.status ?? 200 };
+              at = origin?.url ?? url;
+              return { status: () => origin?.status ?? 200 };
             },
             url: () => at,
-            content: async () => opts.origin?.html ?? "<html><body><pre>User-agent: *</pre></body></html>",
+            content: async () => origin?.html ?? "<html><body><pre>User-agent: *</pre></body></html>",
             evaluate: async (_fn, [url, body, timeout]) => {
               if (!state.connected) throw new Error("Target page, context or browser has been closed");
               fetches.push({ url, body, timeout, connection: n });
@@ -131,6 +142,62 @@ describe("BrowserFantraxTransport (Fantrax over Browserless)", () => {
     }
     // robots.txt may itself name challenge paths: the body alone is not a bot check.
     expect(blockedReason("https://www.fantrax.com/robots.txt", 200, "<pre>Disallow: /cdn-cgi/challenge-platform/\nDisallow: /captcha</pre>")).toBeUndefined();
+  });
+
+  it("an origin-page sign-in stop is flagged as before sending; a challenge title wins even on a 503 (audit BUG-017)", async () => {
+    for (const origin of [{ status: 403 }, { status: 503, html: "<html><head><title>Just a moment...</title></head></html>" }]) {
+      const fake = fakeBrowserless({ origin });
+      const transport = new BrowserFantraxTransport({ connect: fake.connect, cookie: "a=1" });
+      const err = await transport.post("https://www.fantrax.com/fxpa/req?leagueId=x", {}).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(LoginRequiredError);
+      expect((err as LoginRequiredError).beforeSend).toBe(true);
+      expect(nothingSent(err)).toBe(true);
+      expect(fake.fetches).toEqual([]);
+    }
+  });
+
+  it("a bare 429 or 5xx on the origin page is not a sign-in stop: nothing sent, Browserless-unavailable (audit BUG-017)", async () => {
+    for (const status of [429, 502, 503]) {
+      const fake = fakeBrowserless({ origin: { status } });
+      const transport = new BrowserFantraxTransport({ connect: fake.connect, cookie: "a=1" });
+      const err = await transport.post("https://www.fantrax.com/fxpa/req?leagueId=x", {}).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(FantraxBrowserUnavailableError);
+      expect((err as Error).message).toMatch(new RegExp(`HTTP ${status}.*not a sign-in`));
+      expect(nothingSent(err)).toBe(true);
+      expect(fake.fetches).toEqual([]);
+      expect(fake.browsers[0]!.closed).toBe(true);
+    }
+    expect(busyReason(200)).toBeUndefined();
+    expect(busyReason(404)).toBeUndefined();
+    expect(blockedReason("https://www.fantrax.com/robots.txt", 429, "")).toBeUndefined();
+  });
+
+  it("setLineup: a bot check on the reopen right before the execute is re-thrown, and the execute never leaves (audit BUG-017)", async () => {
+    const root = join(import.meta.dirname, "..", "..", "..", "..");
+    const rosterData = JSON.parse(readFileSync(join(root, "fixtures/hawks/fantrax/team-roster-2026-10-21.json"), "utf8")).responses[0].data;
+    const ruleset = requireRuleset(JSON.parse(readFileSync(join(root, "leagues/hawks/ruleset.v1.json"), "utf8")));
+    const PETERSON = "076t9";
+    const TRENT = "04qse";
+    let t = 0;
+    const fake = fakeBrowserless({
+      // The first connection is fine; the one the execute opens after the budget meets Cloudflare.
+      origin: (n) => (n === 1 ? undefined : { status: 403, html: "<html><head><title>Attention Required!</title></head></html>" }),
+      answer: (_url, body) => {
+        const msg = (JSON.parse(body) as { msgs: Array<{ method: string; data: { confirm?: boolean } }> }).msgs[0]!;
+        if (msg.method === "getTeamRosterInfo") return { status: 200, text: JSON.stringify({ responses: [{ data: rosterData }] }) };
+        // The preview answers, and the slow read + preview have used up the connection's budget.
+        t = FANTRAX_CONNECTION_BUDGET_MS + 1;
+        return { status: 200, text: JSON.stringify({ responses: [{ data: { fantasyResponse: { msgType: "CONFIRM", lineupChanges: [{ scorerId: TRENT, text: "Reserve to Active" }, { scorerId: PETERSON, text: "Active to Reserve" }] } } }] }) };
+      },
+    });
+    const transport = new BrowserFantraxTransport({ connect: fake.connect, cookie: "a=1", clock: () => t });
+    const client = new FantraxClient(transport, "42tulb4qmo1jpsta", { allowWrites: true });
+    const err = await setLineup(client, { ruleset, lineup: [{ slot: "BN", playerId: PETERSON }, { slot: "G", playerId: TRENT }] }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LoginRequiredError);
+    expect((err as LoginRequiredError).beforeSend).toBe(true);
+    // The read and the preview went out on connection 1; nothing went out on connection 2.
+    const sent = fake.fetches.map((f) => [(JSON.parse(f.body) as { msgs: Array<{ method: string; data: { confirm?: boolean } }> }).msgs[0]!, f.connection] as const);
+    expect(sent.map(([m, c]) => `${m.method}${m.data.confirm ? ":preview" : ""}@${c}`)).toEqual(["getTeamRosterInfo@1", "confirmOrExecuteTeamRosterChanges:preview@1"]);
   });
 
   it("a login bounce on the API call itself still reads as a login (the client's checks are unchanged)", async () => {

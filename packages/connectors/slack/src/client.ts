@@ -1,9 +1,10 @@
 /**
  * Slack's Web API with a **user token** (`xoxp-`, Kyle's own, read scopes only; docs/SETUP.md §11). Three methods:
- * - `search.messages` with `after:<day>`, sorted by time, paged by 100: every message Kyle can see since that day, in
- *   every channel and chat. It is the one read used for messages, because Slack's May 2025 limits make
- *   `conversations.history` (1 call a minute, 15 messages) unusable for 20 channels a night, and search covers DMs too
- *   (Kyle, Oct 28 2026: "all channels and chats with other team owners").
+ * - `search.messages` with `after:<day>`, sorted by time newest first, paged by 100: every message Kyle can see since
+ *   that day, in every channel and chat (past the page cap, the newest ones, flagged `truncated`). It is the one read
+ *   used for messages, because Slack's May 2025 limits make `conversations.history` (1 call a minute, 15 messages)
+ *   unusable for 20 channels a night, and search covers DMs too (Kyle, Oct 28 2026: "all channels and chats with other
+ *   team owners").
  * - `conversations.list` (public, private, group chats, DMs) to name each conversation and say what kind it is.
  * - `users.list` to name each poster (the owners' display names carry their team: "Portland Trailblazers").
  * An `invalid_auth` / `token_revoked` / `missing_scope` answer is a `SlackAuthError` (the job raises a non-blocking
@@ -71,9 +72,29 @@ export class SlackApiError extends Error {
 
 export const AUTH_ERRORS = new Set(["invalid_auth", "not_authed", "token_revoked", "token_expired", "account_inactive", "missing_scope", "no_permission"]);
 
+/** One `searchSince` read. */
+export interface SlackSearchResult {
+  /** The messages read, oldest first. */
+  messages: SlackMessage[];
+  /** Pages read. */
+  pages: number;
+  /** Pages Slack says the search has (at least `pages`). */
+  totalPages: number;
+  /** Matches Slack says the search has, when it says. */
+  total?: number;
+  /**
+   * True when the page cap stopped the read before Slack's last page. The pages run newest first, so what is left out
+   * is always the oldest messages, never the newest (audit BUG-045).
+   */
+  truncated: boolean;
+}
+
 export interface SlackReader {
-  /** Every message since the start of `afterDay` (YYYY-MM-DD, Slack's `after:` is exclusive of that day), oldest first. */
-  searchSince(afterDay: string): Promise<{ messages: SlackMessage[]; pages: number }>;
+  /**
+   * The messages since the start of `afterDay` (YYYY-MM-DD, Slack's `after:` is exclusive of that day), oldest first;
+   * past the page cap the newest ones, with `truncated` set.
+   */
+  searchSince(afterDay: string): Promise<SlackSearchResult>;
   conversations(): Promise<SlackConversation[]>;
   users(): Promise<SlackUser[]>;
 }
@@ -125,7 +146,7 @@ export interface SlackUserClientOptions {
   fetchFn?: typeof fetch;
   /** Wait between pages / on a 429 (tests pass a no-op). */
   sleep?: (ms: number) => Promise<void>;
-  /** Pages of 100 at most per search (default 30: 3,000 messages). */
+  /** Pages of 100 at most per search (default 30: 3,000 messages; past that the oldest are left out, `truncated`). */
   maxPages?: number;
 }
 
@@ -164,14 +185,20 @@ export class SlackUserClient implements SlackReader {
     return data;
   }
 
-  async searchSince(afterDay: string): Promise<{ messages: SlackMessage[]; pages: number }> {
+  async searchSince(afterDay: string): Promise<SlackSearchResult> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(afterDay)) throw new Error(`searchSince: a day (YYYY-MM-DD) is needed, got ${afterDay}`);
     const out: SlackMessage[] = [];
     const seen = new Set<string>();
     let page = 1;
     let pages = 1;
+    let totalPages = 1;
+    let total: number | undefined;
+    let endedEmpty = false;
     for (;;) {
-      const data = await this.call("search.messages", { query: `after:${afterDay}`, sort: "timestamp", sort_dir: "asc", count: "100", page: String(page) });
+      // Newest first (audit BUG-045): oldest first, a backfill past the page cap silently lost the newest messages, and
+      // the next hourly read then took them for new posts and pushed about them. Now a cap leaves out only the oldest,
+      // and says so. A post arriving mid-read pushes the rest down a place: it shows up twice (de-duplicated), not never.
+      const data = await this.call("search.messages", { query: `after:${afterDay}`, sort: "timestamp", sort_dir: "desc", count: "100", page: String(page) });
       const messages = (data.messages ?? {}) as Json;
       const matches = Array.isArray(messages.matches) ? (messages.matches as Json[]) : [];
       for (const m of matches) {
@@ -182,15 +209,20 @@ export class SlackUserClient implements SlackReader {
         }
       }
       const paging = (messages.paging ?? messages.pagination ?? {}) as Json;
-      const total = typeof paging.pages === "number" ? paging.pages : typeof paging.page_count === "number" ? paging.page_count : 1;
-      pages = Math.min(total, this.maxPages);
-      if (page >= pages || matches.length === 0) break;
+      totalPages = Math.max(page, typeof paging.pages === "number" ? paging.pages : typeof paging.page_count === "number" ? paging.page_count : 1);
+      const count = typeof paging.total === "number" ? paging.total : typeof messages.total === "number" ? messages.total : undefined;
+      if (count !== undefined) total = count;
+      pages = Math.min(totalPages, this.maxPages);
+      endedEmpty = matches.length === 0;
+      if (page >= pages || endedEmpty) break;
       page++;
       // Tier 2 (20 a minute): three seconds between pages keeps a 30-page backfill under the limit.
       await this.sleep(3000);
     }
     out.sort((a, b) => Number(a.ts) - Number(b.ts));
-    return { messages: out, pages: page };
+    // Stopped by the cap with pages left (an empty page means Slack had no more, whatever its count said).
+    const truncated = !endedEmpty && page < totalPages;
+    return { messages: out, pages: page, totalPages, ...(total !== undefined ? { total } : {}), truncated };
   }
 
   private async paged(method: string, params: Record<string, string>, key: string): Promise<Json[]> {
@@ -241,12 +273,12 @@ export class RecordedSlack implements SlackReader {
   constructor(
     private readonly data: { messages: SlackMessage[]; conversations?: SlackConversation[]; users?: SlackUser[]; fail?: Error },
   ) {}
-  async searchSince(afterDay: string) {
+  async searchSince(afterDay: string): Promise<SlackSearchResult> {
     this.searches.push(afterDay);
     if (this.data.fail) throw this.data.fail;
     const from = Date.parse(`${afterDay}T00:00:00Z`) + 86_400_000;
     const messages = this.data.messages.filter((m) => Date.parse(m.at) >= from).sort((a, b) => Number(a.ts) - Number(b.ts));
-    return { messages, pages: 1 };
+    return { messages, pages: 1, totalPages: 1, total: messages.length, truncated: false };
   }
   async conversations() {
     return this.data.conversations ?? [];
