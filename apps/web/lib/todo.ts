@@ -5,6 +5,7 @@
  * Needs you: an open exception (it blocks moves), a move waiting for Approve, a move to make by hand, what a scan found.
  * For your information: an approved move still waiting for an executor, a move that failed in the last two days.
  */
+import { NEVER_BLOCKS } from "@fa/db";
 import { actionLabel, periodLabel, signed } from "./format";
 
 export type TodoKind = "exception" | "approve" | "by-hand" | "scan" | "waiting" | "failed";
@@ -24,6 +25,8 @@ export interface TodoItem {
   status?: string;
   /** Whether the ladder in force lets an executor run the move's type: Approve only then, else Done / Skip (audit BUG-012). */
   executable?: boolean;
+  /** For an exception: whether it holds moves (false for an informational one, `blocks: false` or never-blocking kinds). */
+  blocking?: boolean;
   /** A scan's finding: the site shows its Clear button. */
   scanHitId?: string;
 }
@@ -33,7 +36,7 @@ export interface TodoInput {
   actions: ReadonlyArray<{ id: string; leagueId: string; type: string; status: string; periodKey: string; explanation: unknown; createdAt: Date; updatedAt: Date; approvalExpiresAt: Date | null }>;
   /** Each move's newest ledger note (a hold, a failure's reason). */
   notes: ReadonlyMap<string, { note: string; at: Date }>;
-  exceptions: ReadonlyArray<{ id: string; leagueId: string | null; kind: string; message: string; createdAt: Date }>;
+  exceptions: ReadonlyArray<{ id: string; leagueId: string | null; kind: string; message: string; createdAt: Date; blocks?: unknown }>;
   /** What the custom scans found and Kyle has not cleared (Oct 29 2026). */
   scanHits?: ReadonlyArray<{ id: string; leagueId: string; title: string; body: string; path: string; foundAt: Date }>;
   /** The ladder in force: may an executor run this league's moves of this type (`lib/decide.ts` ladderCheck)? Unknown = yes. */
@@ -103,16 +106,22 @@ export function movePath(a: { id: string; leagueId: string }): string {
 export function buildTodo(input: TodoInput): { needsYou: TodoItem[]; fyi: TodoItem[] } {
   const name = new Map(input.leagues.map((l) => [l.id, l.name]));
   const ctx = (leagueId: string | null, ...parts: string[]) => [leagueId ? (name.get(leagueId) ?? leagueId) : "All leagues", ...parts.filter(Boolean)].join(" · ");
-  const exceptions: TodoItem[] = input.exceptions.map((e) => ({
+  const exceptions: TodoItem[] = input.exceptions.map((e) => {
+    // Many exceptions are informational now (a guardrail stop, a stale source, a sign-in notice): only one that holds
+    // moves says "blocked" (the same rule as @fa/db openExceptions).
+    const blocking = e.blocks !== false && !NEVER_BLOCKS.has(e.kind);
+    return {
     key: `x:${e.id}`,
-    kind: "exception",
+    kind: "exception" as const,
     leagueId: e.leagueId,
-    context: ctx(e.leagueId, "blocked"),
+    blocking,
+    context: ctx(e.leagueId, blocking ? "blocked" : "notice"),
     title: exceptionTitle(e.kind),
     detail: e.message,
     href: "/exceptions",
     at: e.createdAt,
-  }));
+    };
+  });
   const moves: TodoItem[] = [];
   const fyi: TodoItem[] = [];
   for (const a of input.actions) {

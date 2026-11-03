@@ -13,7 +13,7 @@ const TAGS: Record<TodoItem["kind"], { text: string; tone: string }> = {
 };
 
 function Item({ item, now, back }: { item: TodoItem; now: Date; back: string }) {
-  const tag = TAGS[item.kind];
+  const tag = item.kind === "exception" && item.blocking === false ? { text: "Notice", tone: "warn" } : TAGS[item.kind];
   return (
     <li className="card item">
       <div className="what">
