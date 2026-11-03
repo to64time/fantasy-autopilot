@@ -4,7 +4,8 @@
  *   `nbaDayContexts`  — per team playing on `date`: home/away, back-to-back (played the day before), and the opponent's
  *                       allowed points relative to the league (EW over its games before `date`).
  *   `nbaAppearances`  — for one player: played / not in each of his team's recent games before `date` (newest last),
- *                       the input of the appearance rate that stands in for P(plays) when ESPN lists no tag.
+ *                       the input of the appearance rate that stands in for P(plays) when ESPN lists no tag; team
+ *                       games past the box scores' latest day (`latestBoxDay`) are not misses (audit BUG-025).
  */
 import type { NbaGame, NbaPlayerGame, NbaTeam } from "@fa/ingest";
 import { type NbaContext, allowedFactor, allowedOnDay, emptyTeamAllowed, pointsOf, stepTeamAllowed } from "@fa/models";
@@ -43,11 +44,27 @@ export function nbaDayContexts(schedule: readonly NbaGame[], date: string, box: 
 }
 
 /**
+ * The latest game day with any box-score row before `date`, across every player's history (sportsdataverse's player
+ * box file can lag its schedule's `completed` flag by a day). `nbaAppearances` stops its team games there.
+ */
+export function latestBoxDay(history: ReadonlyMap<string, readonly NbaPlayerGame[]> | Iterable<NbaPlayerGame>, date: string): string | undefined {
+  let latest: string | undefined;
+  const lists: Iterable<Iterable<NbaPlayerGame>> = history instanceof Map ? (history as ReadonlyMap<string, readonly NbaPlayerGame[]>).values() : [history as Iterable<NbaPlayerGame>];
+  for (const list of lists) for (const g of list) if (g.gameDate < date && (!latest || g.gameDate > latest)) latest = g.gameDate;
+  return latest;
+}
+
+/**
  * Played / not for each of `team`'s completed regular-season games before `date`, from the player's first box row with
  * that team on (a player who just changed teams, with no row for the new one yet, falls back to his own last rows).
  * Newest last; at most APPEARANCE_GAMES entries. Empty when nothing is known.
+ *
+ * `boxThrough` (`latestBoxDay` over the whole league's box scores): team games after it are left out, not counted as
+ * missed. A completed game the box file has not caught up with says nothing about the player (audit BUG-025: a lagging
+ * file read every healthy player on a team that played as "did not play", about 0.91 → 0.66 P(plays)). Callers that
+ * hold the league's box scores should pass it; without it every completed schedule game counts, as before.
  */
-export function nbaAppearances(history: readonly NbaPlayerGame[], team: NbaTeam | undefined, schedule: readonly NbaGame[], date: string): boolean[] {
+export function nbaAppearances(history: readonly NbaPlayerGame[], team: NbaTeam | undefined, schedule: readonly NbaGame[], date: string, boxThrough?: string): boolean[] {
   const played = (g: NbaPlayerGame) => !g.dnp && (g.stats.min ?? 0) > 0;
   const regular = history.filter((g) => g.seasonType === 2);
   const withTeam = team ? regular.filter((g) => g.team === team && g.gameDate < date).sort((a, b) => a.gameDate.localeCompare(b.gameDate)) : [];
@@ -61,7 +78,7 @@ export function nbaAppearances(history: readonly NbaPlayerGame[], team: NbaTeam 
   const first = withTeam[0]!.gameDate;
   const rowByDate = new Map(withTeam.map((g) => [g.gameDate, g]));
   const teamDates = schedule
-    .filter((g) => g.seasonType === 2 && g.completed && g.gameDate >= first && g.gameDate < date && (g.home === team || g.away === team))
+    .filter((g) => g.seasonType === 2 && g.completed && g.gameDate >= first && g.gameDate < date && (!boxThrough || g.gameDate <= boxThrough) && (g.home === team || g.away === team))
     .map((g) => g.gameDate)
     .sort();
   return teamDates.slice(-APPEARANCE_GAMES).map((d) => {

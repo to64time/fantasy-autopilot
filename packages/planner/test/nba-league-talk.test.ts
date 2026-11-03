@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type LeagueIdea } from "../src/nba/league";
-import { type TalkTeam, draftSlackReply, matchOwner, parseLeagueTalk, rankIdeasByTalk, talkPushes, talkSummary } from "../src/nba/league-talk";
+import { COMMON_WORD_SURNAMES, type TalkTeam, draftSlackReply, matchOwner, parseLeagueTalk, rankIdeasByTalk, talkPushes, talkSummary } from "../src/nba/league-talk";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = JSON.parse(readFileSync(`${root}fixtures/hawks/slack/tradeblock-2026-10-28.json`, "utf8"));
@@ -129,5 +129,71 @@ describe("the ideas and the talk", () => {
     expect(det).toContain("it helps you now");
     expect(det).toContain("Salaries: legal, both within 125%.");
     expect(draftSlackReply(idea(DEN, "Denver Nuggets", ["kuzma", "Kyle Kuzma"], ["bridges", "Mikal Bridges"], 1), undefined, "Atlanta Hawks").startsWith("Hey, Would you do")).toBe(true);
+  });
+});
+
+describe("whole words only (audit BUG-026)", () => {
+  const MIA = "mia";
+  const CHA = "cha";
+  const BKN = "bkn";
+  const nba: TalkTeam[] = [
+    { teamId: ATL, name: "Atlanta Hawks", players: [{ id: "kuzma", name: "Kyle Kuzma", positions: ["F"] }] },
+    { teamId: MIA, name: "Miami Heat", players: [] },
+    { teamId: CHA, name: "Charlotte Hornets", players: [] },
+    { teamId: BKN, name: "Brooklyn Nets", players: [] },
+    { teamId: POR, name: "Portland Trail Blazers", players: [] },
+  ];
+  it("matches owners on whole words: Heather is no Heat, Hornets are no Nets", () => {
+    expect(matchOwner(["Heather"], nba)).toBeUndefined();
+    expect(matchOwner(["Charlotte Hornets (Jim)"], nba)?.teamId).toBe(CHA);
+    expect(matchOwner(["Hornets fan"], nba)?.teamId).toBe(CHA);
+    expect(matchOwner(["the Atlanta Hawks"], nba)?.teamId).toBe(ATL);
+    expect(matchOwner(["Heat check"], nba)?.teamId).toBe(MIA);
+    // Spaces may differ inside a name, never at its edges: "Trailblazers" is the Trail Blazers.
+    expect(matchOwner(["Portland Trailblazers"], nba)?.teamId).toBe(POR);
+    expect(matchOwner(["Trailblazers Tom"], nba)?.teamId).toBe(POR);
+    expect(matchOwner(["Blazers"], nba)?.teamId).toBe(POR);
+  });
+  it("credits a deal only to the franchises it names", () => {
+    const messages = [{ id: "d:1", channelId: "C1", ts: "1", at: "2026-10-28T12:00:00.000Z", userName: "Commish", text: "Finalized: the Atlanta Hawks send Kyle Kuzma to the Charlotte Hornets" }];
+    const t = parseLeagueTalk({ messages, conversations: [{ id: "C1", name: "finalized-deals", kind: "channel" }], teams: nba, now, days: 30 });
+    expect(t.teams.filter((x) => x.deals.length).map((x) => x.teamId).sort()).toEqual([ATL, CHA].sort());
+    const heather = parseLeagueTalk({ messages: [{ id: "h:1", channelId: "C2", ts: "2", at: "2026-10-28T12:00:00.000Z", userId: "UH", text: "Kuzma available" }], conversations: [{ id: "C2", name: "tradeblock", kind: "channel" }], users: [{ id: "UH", handle: "heather", displayName: "Heather" }], teams: nba, now, days: 30 });
+    expect(heather.posts[0]!.teamId).toBeUndefined();
+    expect(heather.unmatchedOwners).toEqual([{ author: "Heather", posts: 1 }]);
+  });
+});
+
+describe("last names (audit BUG-027)", () => {
+  const GSW = "gsw";
+  const MIL = "mil";
+  const nba: TalkTeam[] = [
+    { teamId: GSW, name: "Golden State Warriors", players: [{ id: "steph", name: "Stephen Curry", positions: ["G"] }, { id: "small", name: "Javon Small", positions: ["G"] }, { id: "queen", name: "Derik Queen", positions: ["C"] }] },
+    { teamId: MIL, name: "Milwaukee Bucks", players: [{ id: "giannis", name: "Giannis Antetokounmpo", positions: ["F"] }, { id: "lundy", name: "Seth Lundy", positions: ["F"] }] },
+    { teamId: ATL, name: "Atlanta Hawks", players: [{ id: "kuzma", name: "Kyle Kuzma", positions: ["F"] }] },
+  ];
+  const named = (text: string, extra: { otherPlayers?: string[] } = {}) => {
+    const t = parseLeagueTalk({ messages: [{ id: "m:1", channelId: "C1", ts: "1", at: "2026-10-28T12:00:00.000Z", userName: "Atlanta Hawks", text }], conversations: [{ id: "C1", name: "tradeblock", kind: "channel" }], teams: nba, now, days: 30, ...extra });
+    return { names: t.posts[0]!.mentions.map((p) => p.name), unmatched: t.posts[0]!.unmatched, needs: t.posts[0]!.needs };
+  };
+  it("a different first name before a last name is someone else, never guessed", () => {
+    expect(named("Would take Seth Curry for depth")).toEqual({ names: [], unmatched: ["seth curry"], needs: [] });
+    expect(named("anyone want seth curry")).toMatchObject({ names: [], unmatched: ["seth curry"] }); // "seth": a rostered first name (Seth Lundy)
+    expect(named("Shopping Thanasis Antetokounmpo")).toMatchObject({ names: [], unmatched: ["thanasis antetokounmpo"] });
+    // A free agent named in full (Fantrax's pool, when the worker passes it) is about him, even first in a sentence.
+    expect(named("Thanasis Antetokounmpo is available", { otherPlayers: ["Thanasis Antetokounmpo", "Seth Curry"] })).toMatchObject({ names: [], unmatched: [] });
+  });
+  it("still reads his own last name: alone, after his short first name, or in a list", () => {
+    expect(named("Curry available").names).toEqual(["Stephen Curry"]);
+    expect(named("Would move Steph Curry").names).toEqual(["Stephen Curry"]);
+    expect(named("Kuzma Curry for picks").names.sort()).toEqual(["Kyle Kuzma", "Stephen Curry"]);
+    expect(named("Kuzma, Seth Curry, Antetokounmpo").names.sort()).toEqual(["Giannis Antetokounmpo", "Kyle Kuzma"]);
+    expect(named("Will Curry play tonight?").names).toEqual(["Stephen Curry"]);
+  });
+  it("everyday words are not players: a small forward is not Javon Small", () => {
+    expect(named("looking for a small forward")).toEqual({ names: [], unmatched: [], needs: ["F"] });
+    expect(named("the queen of the boards").names).toEqual([]);
+    expect(named("Javon Small and Derik Queen available").names.sort()).toEqual(["Derik Queen", "Javon Small"]);
+    for (const w of ["small", "queen", "wade", "coward", "fears", "council", "monk"]) expect(COMMON_WORD_SURNAMES.has(w)).toBe(true);
   });
 });

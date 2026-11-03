@@ -218,6 +218,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       ...(tradeWeights ? { weights: tradeWeights } : {}),
       gamesLeft: Math.max(0, ...mineV.ros.map((r) => r.gamesRemaining)),
       ...(sell?.length ? { sell } : {}),
+      // Kyle's untouchables (front-office.json trades.untouchable) are never offered (audit BUG-028).
+      untouchable: frontOfficeConfig().trades?.untouchable ?? [],
       salary: (teamId, give, get) => {
         const them = values.find((v) => v.teamId === teamId);
         return ideaSalaryCheck(ruleset, date, myBook, bookFor(teamId), give.map((id) => nameOf(mineV, id)), get.map((id) => nameOf(them, id)));

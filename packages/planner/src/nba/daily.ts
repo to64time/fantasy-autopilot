@@ -5,7 +5,8 @@
  * (0 when he has no game or is out), and returns the best legal lineup under the ruleset, exact by enumeration
  * (13 main-roster players over 6 slots is a few thousand cases). Locked players keep their slot; IR and the
  * G-League unit are never touched. The result lists the moves from the current lineup, with the expected gain, so
- * an alert can say "Thomas in for Poole: +4.1 expected" and the executor can post exactly those moves.
+ * an alert can say "Thomas in for Poole: +4.1 expected" and the executor can post exactly those moves. Ties go to the
+ * slots players hold now, and a lineup that gains nothing lists no moves (audit BUG-024).
  */
 import { type RosterPlayer, type Ruleset, type SlotAssignment, validateLineup } from "@fa/rules";
 
@@ -46,7 +47,17 @@ export interface DailyPlan {
 const BENCH = "BN";
 const IR = "IR";
 
-/** Exact search: the assignment of players to starter slots that maximizes expected points. */
+/**
+ * Values closer than this are a tie: the same players summed in another order can differ in the last bits, and a
+ * swap that gains nothing must not count as a gain (audit BUG-024).
+ */
+export const DAILY_TIE = 1e-6;
+
+/**
+ * Exact search: the assignment of players to starter slots that maximizes expected points; among assignments of equal
+ * value (to `DAILY_TIE`), the one that moves the fewest players from the slot they hold now (audit BUG-024: a swap that
+ * gains nothing costs a save, a push, and the whole row when one of its players has tipped off).
+ */
 export function optimizeDailyLineup(ruleset: Ruleset, players: readonly DailyPlayer[]): { assignment: Map<string, string>; expected: number } {
   const slots: string[] = [];
   for (const s of ruleset.roster.starters) for (let i = 0; i < s.count; i++) slots.push(s.slot);
@@ -68,8 +79,11 @@ export function optimizeDailyLineup(ruleset: Ruleset, players: readonly DailyPla
   const candidates = pool.filter((p) => !usedLocked.has(p.id) && !lockedBench.has(p.id));
   // Order candidates by expected points, so the first full assignment is a good bound.
   candidates.sort((a, b) => b.expected - a.expected || a.name.localeCompare(b.name));
+  // Per slot, the same order with the player who holds that slot now first among equals: the no-move lineup is
+  // found early, and the move bound below then prunes most of the tree.
+  const tryOrder = new Map([...eligible.keys()].map((slot) => [slot, [...candidates].sort((a, b) => b.expected - a.expected || Number(b.currentSlot === slot) - Number(a.currentSlot === slot) || a.name.localeCompare(b.name))]));
 
-  let best: { ids: (string | undefined)[]; value: number } = { ids: [], value: -Infinity };
+  let best: { ids: (string | undefined)[]; value: number; moves: number } = { ids: [], value: -Infinity, moves: Infinity };
   const chosen: (string | undefined)[] = Array(freeSlots.length).fill(undefined);
   const used = new Set<string>();
   const prefixMax = (from: number) => {
@@ -83,27 +97,33 @@ export function optimizeDailyLineup(ruleset: Ruleset, players: readonly DailyPla
     }
     return bound;
   };
-  const recurse = (k: number, value: number) => {
+  // `moves`: candidates placed so far in a slot other than their own; it only grows down the tree.
+  const recurse = (k: number, value: number, moves: number) => {
     if (k === freeSlots.length) {
-      if (value > best.value) best = { ids: [...chosen], value };
+      // A candidate left out goes to the bench: a move unless he is there now.
+      let total = moves;
+      for (const c of candidates) if (!used.has(c.id) && c.currentSlot !== BENCH) total++;
+      if (value > best.value + DAILY_TIE || (value >= best.value - DAILY_TIE && total < best.moves)) best = { ids: [...chosen], value, moves: total };
       return;
     }
-    if (value + prefixMax(k) <= best.value) return;
+    const bound = value + prefixMax(k);
+    if (bound < best.value - DAILY_TIE) return; // cannot reach the best value
+    if (bound <= best.value + DAILY_TIE && moves >= best.moves) return; // at most a tie, and no fewer moves
     const slot = slots[freeSlots[k]!]!;
     const ok = eligible.get(slot)!;
-    for (const c of candidates) {
+    for (const c of tryOrder.get(slot)!) {
       if (used.has(c.id) || !c.positions.some((p) => ok.has(p))) continue;
       used.add(c.id);
       chosen[k] = c.id;
-      recurse(k + 1, value + c.expected);
+      recurse(k + 1, value + c.expected, moves + (c.currentSlot === slot ? 0 : 1));
       used.delete(c.id);
       chosen[k] = undefined;
     }
     // An empty slot (fewer eligible players than slots) is allowed, worth 0.
     chosen[k] = undefined;
-    recurse(k + 1, value);
+    recurse(k + 1, value, moves);
   };
-  recurse(0, 0);
+  recurse(0, 0, 0);
 
   const assignment = new Map<string, string>();
   for (const [i, id] of fixed) assignment.set(id, slots[Number(i)]!);
@@ -118,8 +138,12 @@ export function optimizeDailyLineup(ruleset: Ruleset, players: readonly DailyPla
 
 export function planDailyLineup(ruleset: Ruleset, players: readonly DailyPlayer[]): DailyPlan {
   const { assignment, expected } = optimizeDailyLineup(ruleset, players);
-  const lineup: SlotAssignment[] = players.map((p) => ({ slot: p.currentSlot === IR ? IR : assignment.get(p.id) ?? BENCH, playerId: p.id }));
   const current: SlotAssignment[] = players.map((p) => ({ slot: p.currentSlot, playerId: p.id }));
+  const currentExpected = players.filter((p) => p.currentSlot !== BENCH && p.currentSlot !== IR).reduce((s, p) => s + p.expected, 0);
+  let lineup: SlotAssignment[] = players.map((p) => ({ slot: p.currentSlot === IR ? IR : assignment.get(p.id) ?? BENCH, playerId: p.id }));
+  // No gain, no moves (audit BUG-024): when the best value is the lineup's own and that lineup is legal, it stays as it
+  // is. (The tie-break above already lands there; this keeps the rule explicit for any equal-value path.)
+  if (expected <= currentExpected + DAILY_TIE && !validateLineup(ruleset, players, current, { previous: current }).some((v) => v.severity === "error")) lineup = current;
   const byId = new Map(players.map((p) => [p.id, p]));
   const moves: DailyMove[] = [];
   for (const a of lineup) {
@@ -130,13 +154,12 @@ export function planDailyLineup(ruleset: Ruleset, players: readonly DailyPlayer[
     .filter((a) => a.slot !== BENCH && a.slot !== IR)
     .map((a) => ({ slot: a.slot, player: byId.get(a.playerId)! }))
     .sort((a, b) => slotOrder(ruleset, a.slot) - slotOrder(ruleset, b.slot) || b.player.expected - a.player.expected);
-  const currentExpected = players.filter((p) => p.currentSlot !== BENCH && p.currentSlot !== IR).reduce((s, p) => s + p.expected, 0);
   const filled = new Map<string, number>();
   for (const s of starters) if (s.player.expected > 0) filled.set(s.slot, (filled.get(s.slot) ?? 0) + 1);
   const emptyValueSlots: string[] = [];
   for (const s of ruleset.roster.starters) for (let i = filled.get(s.slot) ?? 0; i < s.count; i++) emptyValueSlots.push(s.slot);
   const violations = validateLineup(ruleset, players, lineup, { previous: current });
-  return { lineup, starters, expected, currentExpected, moves, emptyValueSlots, violations };
+  return { lineup, starters, expected: lineup === current ? currentExpected : expected, currentExpected, moves, emptyValueSlots, violations };
 }
 
 function slotOrder(ruleset: Ruleset, slot: string): number {

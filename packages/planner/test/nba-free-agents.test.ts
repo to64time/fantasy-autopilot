@@ -75,6 +75,10 @@ describe("the routes (CBA Pg. 3-4, 7-8)", () => {
     expect(partial.routes[0]!.text).toContain("check his career total is under 82");
     const late = freeAgentLists([fa("p", 400, [400, 400, 400, 400, 400])], state(), { ...opts, date: "2027-01-02" }).helpNow[0]!;
     expect(late.routes[0]).toMatchObject({ open: "no", text: "two-way: closed after Jan 1" });
+    // Jan 1 is the last day to announce one (CBA Pg. 3; calendar.json): still a check that day (audit BUG-060).
+    const lastDay = freeAgentLists([fa("p", 400, [400, 400, 400, 400, 400])], state(), { ...opts, date: "2027-01-01" }).helpNow[0]!;
+    expect(lastDay.routes[0]).toMatchObject({ route: "two-way", open: "check" });
+    expect(lastDay.routes[0]!.text).toContain("announce by Jan 1");
     const noClaims = freeAgentLists([fa("p", 400, [400, 400, 400, 400, 400])], state({ twoWay: { used: 3, max: 3 } }), { ...opts, gLeagueClaimsInSeason: false }).helpNow[0]!;
     expect(noClaims.routes.slice(0, 2).map((x) => x.open)).toEqual(["no", "no"]);
     const noCap = freeAgentLists([fa("p", 400, [400, 400, 400, 400, 400])], state({ cap: undefined }), opts);

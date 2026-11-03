@@ -123,6 +123,24 @@ describe("salary matching, the CBA's worked examples", () => {
     expect(r.findings.some((f) => f.text.includes("two-way"))).toBe(true);
   });
 
+  it("leaves G-League contracts out of the payroll after the trade both ways, and notes the open point each way (audit BUG-063)", () => {
+    // Me sends a $10M main-roster player and gets a $4M G-League contract back; Them the other way round.
+    const r = check(side("Me", 190, [c("A", 10)]), side("Them", 195, [c("G", 4, { gLeague: true })]));
+    expect(r.sides[0]).toMatchObject({ payrollBefore: 190 * M, payrollAfter: 180 * M }); // the incoming G-League $4M is not added
+    expect(r.sides[1]).toMatchObject({ payrollBefore: 195 * M, payrollAfter: 205 * M }); // the outgoing G-League $4M is not taken off
+    // Symmetric: undoing the trade (Me sends the G-League contract back, Them the $10M player) undoes each payroll change.
+    // Before the fix Me went -6M and then +10M.
+    const back = check(side("Me", 180, [c("G", 4, { gLeague: true })]), side("Them", 205, [c("A", 10)]));
+    expect(back.sides[0].payrollAfter! - back.sides[0].payrollBefore!).toBe(-(r.sides[0].payrollAfter! - r.sides[0].payrollBefore!));
+    expect(back.sides[1].payrollAfter! - back.sides[1].payrollBefore!).toBe(-(r.sides[1].payrollAfter! - r.sides[1].payrollBefore!));
+    // Both sides are told the provision is open, still ask-commissioner in the ruleset.
+    const notes = r.findings.filter((f) => f.text.includes("provision g-league-salaries"));
+    expect(notes.map((f) => f.team).sort()).toEqual(["Me", "Them"]);
+    expect(raw.provisions.find((p: { id: string }) => p.id === "g-league-salaries").status).toBe("ask-commissioner");
+    // Matching is unchanged: the G-League salary still counts as salary sent and received.
+    expect(r.sides[0]).toMatchObject({ matchOut: 10 * M, matchIn: 4 * M });
+  });
+
   it("says how much withholding would make a failed match fit, without assuming it", () => {
     const r = check(side("Me", 190, [c("A", 10)]), side("Them", 195, [c("B", 14)]));
     expect(r.verdict).toBe("illegal");

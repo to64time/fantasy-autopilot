@@ -41,6 +41,31 @@ function bruteForce(players: DailyPlayer[]): number {
   return best;
 }
 
+/** Brute force: the fewest players moved among lineups worth `value` (no locks, no IR). */
+function fewestMoves(players: DailyPlayer[], value: number): number {
+  const slots: string[] = [];
+  for (const s of ruleset.roster.starters) for (let i = 0; i < s.count; i++) slots.push(s.slot);
+  const elig = new Map(ruleset.roster.starters.map((s) => [s.slot, s.eligible]));
+  let best = Infinity;
+  const at = new Map<string, string>();
+  const go = (k: number, v: number) => {
+    if (k === slots.length) {
+      if (v !== value) return;
+      best = Math.min(best, players.filter((p) => (at.get(p.id) ?? "BN") !== p.currentSlot).length);
+      return;
+    }
+    for (const p of players) {
+      if (at.has(p.id) || !p.positions.some((x) => elig.get(slots[k]!)!.includes(x))) continue;
+      at.set(p.id, slots[k]!);
+      go(k + 1, v + p.expected);
+      at.delete(p.id);
+    }
+    go(k + 1, v);
+  };
+  go(0, 0);
+  return best;
+}
+
 describe("optimizeDailyLineup", () => {
   it("starts the six best eligible players and benches the ones without a game", () => {
     const players = [
@@ -91,6 +116,67 @@ describe("optimizeDailyLineup", () => {
     expect(slots.get("c")).toBe("FLX");
     expect(plan.violations.filter((v) => v.severity === "error")).toEqual([]);
     expect(plan.emptyValueSlots).toEqual(["F"]);
+  });
+
+  it("moves nobody when equal projections only reshuffle the slots (audit BUG-024)", () => {
+    // Three G/F players at 20 each: G, G and FLX could be filled in any order for the same value.
+    const players = [
+      player("a", ["G", "F"], 20, { currentSlot: "FLX" }),
+      player("b", ["G", "F"], 20, { currentSlot: "G" }),
+      player("c", ["G", "F"], 20, { currentSlot: "G" }),
+      player("d", ["F"], 20, { currentSlot: "F" }),
+      player("e", ["F"], 20, { currentSlot: "F" }),
+      player("f", ["C"], 20, { currentSlot: "C" }),
+      player("g", ["G", "F"], 20),
+      player("h", ["F", "C"], 20),
+    ];
+    const plan = planDailyLineup(ruleset, players);
+    expect(plan.moves).toEqual([]);
+    expect(plan.expected).toBe(plan.currentExpected);
+    expect(plan.lineup).toEqual(players.map((p) => ({ slot: p.currentSlot, playerId: p.id })));
+  });
+
+  it("makes only the moves that gain, keeping every other player where he is (audit BUG-024)", () => {
+    const players = [
+      player("a", ["G", "F"], 20, { currentSlot: "FLX" }),
+      player("b", ["G", "F"], 20, { currentSlot: "G" }),
+      player("c", ["G", "F"], 0, { currentSlot: "G", note: "no game today" }),
+      player("d", ["F"], 20, { currentSlot: "F" }),
+      player("e", ["G", "F"], 20, { currentSlot: "F" }),
+      player("f", ["C"], 20, { currentSlot: "C" }),
+      player("g", ["G", "F"], 20),
+    ];
+    const plan = planDailyLineup(ruleset, players);
+    // One swap at G: g in, c out. Nobody else moves, though g could also go to FLX or F with a reshuffle.
+    expect(plan.moves).toEqual([
+      { playerId: "c", name: "c", from: "G", to: "BN" },
+      { playerId: "g", name: "g", from: "BN", to: "G" },
+    ]);
+    expect(plan.expected - plan.currentExpected).toBe(20);
+  });
+
+  it("among equal-value lineups, never makes more moves than any other optimum (property, audit BUG-024)", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ pos: fc.constantFrom(...POS), expected: fc.constantFrom(0, 10, 10, 20, 20), slot: fc.constantFrom("BN", "BN", "G", "F", "C", "FLX") }), { minLength: 1, maxLength: 9 }),
+        (rows) => {
+          const count = new Map<string, number>();
+          const players: DailyPlayer[] = rows.map((r, i) => {
+            const cap = r.slot === "BN" ? 99 : ruleset.roster.starters.find((s) => s.slot === r.slot)!.count;
+            const n = count.get(r.slot) ?? 0;
+            const eligible = r.slot === "BN" || ruleset.roster.starters.find((s) => s.slot === r.slot)!.eligible.some((x) => r.pos.includes(x));
+            const slot = n < cap && eligible ? r.slot : "BN";
+            count.set(slot, n + 1);
+            return player(`p${i}`, r.pos, r.expected, { currentSlot: slot });
+          });
+          const plan = planDailyLineup(ruleset, players);
+          expect(plan.expected).toBe(bruteForce(players));
+          expect(plan.moves.length).toBe(fewestMoves(players, plan.expected));
+          if (plan.expected === plan.currentExpected) expect(plan.moves).toEqual([]);
+        },
+      ),
+      { numRuns: 200 },
+    );
   });
 
   it("matches brute force on random rosters", () => {

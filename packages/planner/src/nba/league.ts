@@ -301,6 +301,11 @@ export interface IdeaOptions {
   salary?: (teamId: string, give: readonly string[], get: readonly string[]) => SalaryVerdict;
   /** My players the contracts board marks to sell: each team keeps its best idea selling one (beyond `perTeam`), and those ideas lead. */
   sell?: readonly string[];
+  /**
+   * Kyle's untouchables by name (front-office.json `trades.untouchable`, via `parseTradeRules`): never in my side of an
+   * idea (audit BUG-028: only the brainstorm enforced it, so a League-tab idea could offer Peterson).
+   */
+  untouchable?: readonly string[];
 }
 
 export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: ReadonlyArray<{ teamId: string; name: string; timeline: Timeline; assets: readonly DynastyAsset[] }>, opts: IdeaOptions): LeagueIdea[] {
@@ -316,7 +321,8 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
   const myDen = myW.reduce((t, w, s) => t + w * games[s]!, 0);
   const todayDen = todayW.reduce((t, w, s) => t + w * games[s]!, 0);
   const mine = cacheSide(me.assets, S, lineup);
-  const myGive = subsets(me.assets.length, (i) => mine.values[i]!.some((v) => v > 0), maxPerSide);
+  const untouchable = new Set((opts.untouchable ?? []).map(nbaNameKey));
+  const myGive = subsets(me.assets.length, (i) => mine.values[i]!.some((v) => v > 0) && !untouchable.has(nbaNameKey(me.assets[i]!.name)), maxPerSide);
   const out: LeagueIdea[] = [];
   for (const team of teams) {
     const theirs = cacheSide(team.assets, S, lineup);
