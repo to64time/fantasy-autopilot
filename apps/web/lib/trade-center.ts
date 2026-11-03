@@ -13,6 +13,7 @@ import { type Db, type LeagueSettings, type TradeNote, actions, leagues, recordI
 import { matchesNote } from "@fa/planner/trade-notes";
 import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { statusLabel } from "./format";
+import { siteDay } from "./site-time";
 
 export { SITE_ACTOR };
 /** The "they gain" filter: ideas that clearly help the other side too (every listed idea already does not hurt them). */
@@ -95,7 +96,8 @@ export interface TradeMoveResult {
 }
 
 const listNames = (xs: readonly string[]) => (xs.length ? xs.join(" + ") : "nobody");
-const dayOf = (d: Date) => d.toISOString().slice(0, 10);
+/** A note's date is Kyle's (Pacific) day: an idea liked after 4 PM PST is not dated tomorrow (audit BUG-041). */
+const dayOf = (d: Date) => siteDay(d);
 
 /** Add a declined or pending note unless one already matches; the site's preference edit, recorded as Kyle's. */
 async function addTradeNote(db: Db, leagueId: string, kind: "declinedTrades" | "pendingTrades", note: TradeNote, trade: { team: number; give: readonly string[]; get: readonly string[] }, nameOf: (id: string) => string | undefined, now: Date): Promise<boolean> {

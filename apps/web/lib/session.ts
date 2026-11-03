@@ -21,7 +21,29 @@ export async function validSession(cookie: string | undefined, secret: string | 
   return diff === 0;
 }
 
-/** Where to go after signing in: a path on this site, never another host. */
+/** A stand-in origin to resolve paths against; never a real host, so nothing can resolve onto it by accident. */
+const LOCAL_ORIGIN = "http://site.invalid";
+
+/**
+ * A path on this site, parsed the way a browser will read it, or undefined. Prefix checks alone are not enough: URL
+ * parsing drops tabs and newlines, so "/\t/evil.com" passed them and became "//evil.com", another host; "/.//evil.com"
+ * normalises to the same (audit BUG-011). So control characters and backslashes are refused outright, the rest is
+ * resolved with `URL` against a stand-in origin, and only a result on that origin whose path does not start "//" passes.
+ */
+export function sitePath(x: unknown): URL | undefined {
+  if (typeof x !== "string" || !x.startsWith("/") || /[\u0000-\u001f\u007f\\]/.test(x)) return undefined;
+  let u: URL;
+  try {
+    u = new URL(x, LOCAL_ORIGIN);
+  } catch {
+    return undefined;
+  }
+  if (u.origin !== LOCAL_ORIGIN || u.pathname.startsWith("//")) return undefined;
+  return u;
+}
+
+/** Where to go after signing in: a path on this site (normalised, query and fragment kept), never another host. */
 export function safeNext(next: string | null | undefined): string {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+  const u = sitePath(next);
+  return u ? `${u.pathname}${u.search}${u.hash}` : "/";
 }

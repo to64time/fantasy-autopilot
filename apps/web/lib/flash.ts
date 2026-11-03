@@ -2,11 +2,14 @@
  * The one-line answer a form shows after it redirects back ("Approved. It runs at the executor's next pass."), carried
  * in the page's query string. Pure, so tested without a page.
  */
+import { sitePath } from "./session";
 
-/** Where a form may send Kyle back to: a path on this site, never another site. */
+/**
+ * Where a form may send Kyle back to: a path on this site, never another site, without its query or fragment. Parsed
+ * as the browser will read it (`sitePath`), so a tab or "/.//" cannot turn it into another host (audit BUG-011).
+ */
 export function safeBack(x: unknown, fallback = "/"): string {
-  if (typeof x !== "string" || !x.startsWith("/") || x.startsWith("//") || x.includes("\\")) return fallback;
-  return x.split("?")[0]!.split("#")[0]!;
+  return sitePath(x)?.pathname ?? fallback;
 }
 
 export function withFlash(path: string, tone: "good" | "bad", text: string): string {

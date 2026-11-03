@@ -123,7 +123,10 @@ export interface HawksTradeResult {
   /** Why the salaries were not checked, or how their side's payroll was taken. */
   salaryNotes: string[];
   contracts: ContractFact[];
+  /** Seasons where every traded salary is known. */
   fees: FeeChange[];
+  /** Seasons left out of `fees` because a traded salary is unknown (audit BUG-007); `feeNotes` says which and why. */
+  feesUnknown?: FeeUnknown[];
   feeNotes: string[];
 }
 
@@ -171,7 +174,18 @@ function dynastyGrade(input: HawksTradeInput): { grade?: NbaDynastyGrade; today?
 /** Their picks in the trade, as the cap check wants them. */
 const theirGivesPicks = (input: HawksTradeInput): DraftPick[] => (input.them.picks ?? []).filter((p) => (input.getPicks ?? []).includes(pickKey(p))).map((p) => ({ year: p.year, round: p.round, from: p.from }));
 
-const salaryIn = (c: FodsContract | undefined, season: string) => c?.years.find((y) => y.season === season)?.salary ?? 0;
+/**
+ * A contract's salary in one season as FODS showed it: the amount; 0 for a season FODS marks ended ("—") after a paid
+ * one; undefined when FODS did not show it: no column for that season (the League Index cards carry this season only,
+ * audit BUG-007), or no amount where one was due (a row the parser could not read, audit BUG-018). Never guessed as $0.
+ */
+export function seasonSalary(c: FodsContract, season: string): number | undefined {
+  const i = c.years.findIndex((y) => y.season === season);
+  if (i < 0) return undefined;
+  const y = c.years[i]!;
+  if (y.salary !== null) return y.salary;
+  return c.years.slice(0, i).some((p) => p.salary !== null) ? 0 : undefined;
+}
 const onPayroll = (c: FodsContract | undefined) => !!c && (c.unit === "active" || c.unit === "ir");
 
 function contractFacts(side: ContractFact["side"], team: TradeTeamInput, ids: readonly string[], contracts: readonly FodsContract[] | undefined): ContractFact[] {
@@ -180,20 +194,76 @@ function contractFacts(side: ContractFact["side"], team: TradeTeamInput, ids: re
     const c = contracts ? contractFor(contracts, name) : undefined;
     if (!c) return { side, id, name, found: false, years: [], flags: [] };
     const paid = c.years.filter((y) => y.salary !== null);
+    const last = paid.at(-1);
+    // "Through" only when FODS shows the end: a season marked ended after the last paid one, or several season columns
+    // (My Team). A League Index card shows this season alone, which says nothing about when the deal ends (audit BUG-007).
+    const ends = !!last && (c.years.length > 1 || c.years.slice(c.years.indexOf(last) + 1).some((y) => y.salary === null));
     const flags = c.years.filter((y) => y.kind && y.kind !== "ufa-year").map((y) => `${y.season} ${y.kind!.replace(/-/g, " ")}`);
-    return { side, id, name, found: true, salary: c.salary, years: c.years.map((y) => ({ season: y.season, salary: y.salary, ...(y.kind ? { kind: y.kind } : {}) })), ...(paid.length ? { through: paid[paid.length - 1]!.season } : {}), flags };
+    return { side, id, name, found: true, salary: c.salary, years: c.years.map((y) => ({ season: y.season, salary: y.salary, ...(y.kind ? { kind: y.kind } : {}) })), ...(ends ? { through: last!.season } : {}), flags };
   });
 }
 
-/** My payroll by FODS's season columns (the active unit's totals), less what I send, plus what I get, and the fee. */
-function feeChanges(cap: Cap, page: FodsCapPage, gives: readonly (FodsContract | undefined)[], gets: readonly (FodsContract | undefined)[]): FeeChange[] {
+/** A traded player on one side of the fee table: his FODS contract when one matched by name, and whether Fantrax has him in the G-League unit. */
+interface FeeEntry {
+  name: string;
+  contract?: FodsContract;
+  minors: boolean;
+}
+
+/** What a traded player adds to (or takes off) a season's payroll: an amount, or why it is unknown. */
+function payrollShare(e: FeeEntry, season: string): { amount: number } | { unknown: string } {
+  if (!e.contract) return e.minors ? { amount: 0 } : { unknown: "no FODS contract by that name" };
+  if (!onPayroll(e.contract)) return { amount: 0 }; // two-way and G-League contracts are not in FODS's payroll
+  const s = seasonSalary(e.contract, season);
+  if (s !== undefined) return { amount: s };
+  return e.contract.years.some((y) => y.season === season) ? { unknown: "FODS shows no salary" } : { unknown: "FODS shows this season's salary only" };
+}
+
+/** A season left out of the fee table: what is known before the trade, and whose salary is not. */
+export interface FeeUnknown {
+  season: string;
+  payrollBefore: number;
+  feeBefore: number;
+  unknown: Array<{ side: "give" | "get"; name: string; why: string }>;
+}
+
+/**
+ * My payroll by FODS's season columns (the active unit's totals), less what I send, plus what I get, and the fee. A
+ * season where a traded player's salary is unknown is left out of the table (`unknown`), never counted at $0: the
+ * partner's contracts come from the League Index cards, which show this season only (audit BUG-007).
+ */
+function feeChanges(cap: Cap, page: FodsCapPage, gives: readonly FeeEntry[], gets: readonly FeeEntry[]): { fees: FeeChange[]; unknown: FeeUnknown[] } {
   const active = page.units.find((u) => u.unit === "active");
-  return page.seasons.map((season, i) => {
+  const fees: FeeChange[] = [];
+  const unknown: FeeUnknown[] = [];
+  page.seasons.forEach((season, i) => {
     const before = i === 0 && page.payroll !== undefined ? page.payroll : active?.totals?.[i];
-    if (before === undefined) return undefined;
-    const after = before - gives.filter(onPayroll).reduce((s, c) => s + salaryIn(c, season), 0) + gets.filter(onPayroll).reduce((s, c) => s + salaryIn(c, season), 0);
-    return { season, payrollBefore: before, payrollAfter: after, feeBefore: taxBill(cap, before).fee, feeAfter: taxBill(cap, after).fee };
-  }).filter((x): x is FeeChange => !!x);
+    if (before === undefined) return;
+    const out = gives.map((e) => ({ e, s: payrollShare(e, season) }));
+    const inc = gets.map((e) => ({ e, s: payrollShare(e, season) }));
+    const missing = [...out.map((x) => ({ ...x, side: "give" as const })), ...inc.map((x) => ({ ...x, side: "get" as const }))].flatMap(({ e, s, side }) => ("unknown" in s ? [{ side, name: e.name, why: s.unknown }] : []));
+    if (missing.length) {
+      unknown.push({ season, payrollBefore: before, feeBefore: taxBill(cap, before).fee, unknown: missing });
+      return;
+    }
+    const sum = (xs: typeof out) => xs.reduce((t, { s }) => t + ("amount" in s ? s.amount : 0), 0);
+    const after = before - sum(out) + sum(inc);
+    fees.push({ season, payrollBefore: before, payrollAfter: after, feeBefore: taxBill(cap, before).fee, feeAfter: taxBill(cap, after).fee });
+  });
+  return { fees, unknown };
+}
+
+/** One line per set of seasons sharing the same unknown salaries: "2027-28, 2028-29: their salary unknown for ...". */
+function unknownFeeNotes(unknown: readonly FeeUnknown[]): string[] {
+  const groups = new Map<string, string[]>();
+  for (const u of unknown) {
+    const theirs = u.unknown.filter((x) => x.side === "get");
+    const mine = u.unknown.filter((x) => x.side === "give");
+    const list = (xs: typeof u.unknown) => xs.map((x) => `${x.name} (${x.why})`).join(", ");
+    const who = [theirs.length ? `their salary unknown for ${list(theirs)}` : "", mine.length ? `my salary unknown for ${list(mine)}` : ""].filter(Boolean).join("; ");
+    (groups.get(who) ?? groups.set(who, []).get(who)!).push(u.season);
+  }
+  return [...groups].map(([who, seasons]) => `${seasons.join(", ")}: ${who}, so payroll and fee after the trade are left out for ${seasons.length > 1 ? "those seasons" : "that season"} rather than counted at $0.`);
 }
 
 /** A G-League player has no rest-of-season value; he is added at 0 only when he is in the trade. */
@@ -233,8 +303,13 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
   else if (block.payroll !== undefined) theirPayroll = block.payroll;
   else {
     const active = block.contracts.filter((c) => c.unit === "active" || c.unit === "ir");
-    theirPayroll = active.reduce((s, c) => s + (c.salary ?? 0), 0);
-    salaryNotes.push(`${them.name}'s payroll is the sum of this season's salaries in their 15-man unit on FODS's Rosters page (the page shows no total).`);
+    // A row FODS showed without a readable salary is unknown, not $0: summing it as 0 understated their payroll (audit BUG-018).
+    const unread = active.filter((c) => c.salary === null);
+    if (unread.length) salaryNotes.push(`${them.name}'s payroll is not known: FODS's Rosters page shows no total, and no salary for ${unread.map((c) => c.name).join(", ")}.`);
+    else {
+      theirPayroll = active.reduce((s, c) => s + c.salary!, 0);
+      salaryNotes.push(`${them.name}'s payroll is the sum of this season's salaries in their 15-man unit on FODS's Rosters page (the page shows no total).`);
+    }
   }
   const a: CapTradeSide = {
     team: me.name,
@@ -254,12 +329,20 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
   };
   const check = checkTradeSalary(input.ruleset, { date: input.date, a, b });
   const contracts = [...contractFacts("give", me, input.give, myContracts), ...contractFacts("get", them, input.get, block?.contracts)];
-  const nameOf = (team: TradeTeamInput, id: string) => team.players.find((p) => p.id === id)?.name ?? id;
-  const gives = input.give.map((id) => contractFor(myContracts, nameOf(me, id)));
-  const gets = input.get.map((id) => (block ? contractFor(block.contracts, nameOf(them, id)) : undefined));
+  const entry = (team: TradeTeamInput, id: string, pool: readonly FodsContract[] | undefined): FeeEntry => {
+    const p = team.players.find((x) => x.id === id);
+    const name = p?.name ?? id;
+    const c = pool ? contractFor(pool, name) : undefined;
+    return { name, ...(c ? { contract: c } : {}), minors: p?.status === "minors" };
+  };
+  const gives = input.give.map((id) => entry(me, id, myContracts));
+  const gets = input.get.map((id) => entry(them, id, block?.contracts));
   const feeNotes: string[] = ["League fee at today's tiers for every season (later seasons' lines are not set yet); payroll by FODS's season totals."];
-  if (gets.some((c) => !c)) feeNotes.push(`${them.name}'s contracts for ${input.get.filter((_, i) => !gets[i]).map((id) => nameOf(them, id)).join(", ")} are not read: what they would add is not in the fee.`);
-  return { ...base, check, salaryNotes, contracts, fees: feeChanges(input.ruleset.cap, me.cap, gives, gets), feeNotes };
+  const unmatched = gets.filter((e) => !e.contract && !e.minors);
+  if (unmatched.length) feeNotes.push(`${them.name}'s contracts for ${unmatched.map((e) => e.name).join(", ")} are not read: what they would add is unknown.`);
+  const fee = feeChanges(input.ruleset.cap, me.cap, gives, gets);
+  feeNotes.push(...unknownFeeNotes(fee.unknown));
+  return { ...base, check, salaryNotes, contracts, fees: fee.fees, ...(fee.unknown.length ? { feesUnknown: fee.unknown } : {}), feeNotes };
 }
 
 /** The verdict word and its tone for the page. */

@@ -14,6 +14,7 @@ import type { IdeaTalk } from "@fa/planner/nba-league-talk";
 import { matchesNote } from "@fa/planner/trade-notes";
 import { and, eq, inArray } from "drizzle-orm";
 import type { DynastyPayload } from "./hawks-trade";
+import { siteDay } from "./site-time";
 
 export interface HawksLeagueSnapshot {
   date: string;
@@ -139,13 +140,13 @@ export async function likeLeagueIdea(db: Db, input: { leagueId: string; idea: Le
   return { ok: true, text: `${summary}: the draft is on your to-do and on this page. Edit it, post it on WordPress, make the trade on Fantrax, then tap Done.`, actionId: recorded.action.id };
 }
 
-/** 👎: a declined note (no team number: matched by the players' names), so the idea never comes back. */
+/** 👎: a declined note (no team number: matched by the players' names), so the idea never comes back. Dated by Kyle's Pacific day, not UTC's (audit BUG-041). */
 export async function dislikeLeagueIdea(db: Db, input: { leagueId: string; idea: LeagueIdea; now?: Date }): Promise<LeagueMoveResult> {
   const now = input.now ?? new Date();
   const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, input.leagueId));
   const current = ((row?.settings ?? {}) as LeagueSettings).declinedTrades ?? [];
   const names = new Map([...input.idea.give.map((id, i) => [id, input.idea.giveNames[i]!] as const), ...input.idea.get.map((id, i) => [id, input.idea.getNames[i]!] as const)]);
   if (current.some((n) => n.team === undefined && matchesNote(n, { team: 0, give: input.idea.give, get: input.idea.get }, (id) => names.get(id)))) return { ok: true, text: "Already declined." };
-  await updatePreferences(db, input.leagueId, { declinedTrades: [...current, { give: [...input.idea.giveNames], get: [...input.idea.getNames], date: now.toISOString().slice(0, 10), note: `declined on the League tab (${input.idea.teamName})` }] }, SITE_ACTOR, now);
+  await updatePreferences(db, input.leagueId, { declinedTrades: [...current, { give: [...input.idea.giveNames], get: [...input.idea.getNames], date: siteDay(now), note: `declined on the League tab (${input.idea.teamName})` }] }, SITE_ACTOR, now);
   return { ok: true, text: `Declined: ${list(input.idea.giveNames)} for ${list(input.idea.getNames)} with ${input.idea.teamName} will not be suggested again.` };
 }

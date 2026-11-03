@@ -3,6 +3,7 @@
  * session's `last_check`), the executor lease, and the latest ledger note of each move (a hold, a failure's reason).
  * Pure, so the wording is tested without a database.
  */
+import { siteClock } from "./site-time";
 
 /** What the cloud browser's last check means for Kyle, and what to do about it. */
 export function describeCloudCheck(lastCheck: string | null): { label: string; tone: "ok" | "warn" | "bad" | "none"; todo?: string } {
@@ -28,7 +29,8 @@ export function describeCloudCheck(lastCheck: string | null): { label: string; t
 export function describeLease(lease: { holder: string; expiresAt: Date } | undefined, now: Date): string {
   if (!lease || lease.expiresAt.getTime() <= now.getTime()) return "free: no executor is working on Yahoo right now";
   const who = lease.holder.startsWith("pc:") ? `your PC (${lease.holder.split(":")[1]})` : lease.holder.startsWith("cloud:") ? "the cloud browser" : lease.holder;
-  return `${who}, until ${lease.expiresAt.toISOString().slice(11, 16)} UTC`;
+  // Pacific with the zone named, never bare UTC (audit BUG-041).
+  return `${who}, until ${siteClock(lease.expiresAt)}`;
 }
 
 /** The newest note per move from its ledger events (oldest first or in any order), for the Activity page. */

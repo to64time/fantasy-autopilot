@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type FantraxRoster, parseRosterInfo } from "@fa/connector-fantrax";
-import { parseMyTeamPage, parseRostersPage } from "@fa/connector-fods";
+import { type FodsRostersPage, parseMyTeamPage, parseRostersPage } from "@fa/connector-fods";
 import { leagues, recentReadRequests, saveTaskToken } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
@@ -160,6 +160,75 @@ describe("the Hawks' trade grade on the site", () => {
     expect(r.check!.findings.find((f) => f.level === "unknown")?.text).toContain("Nobody On Fods");
     expect(r.check!.findings.some((f) => f.text.includes("G-League unit"))).toBe(true);
     expect(r.grade.giveRos).toBe(0);
+  });
+
+  /** Their side as FODS's League Index cards show it (Oct 30 2026 layout): this season's salary only, one "year". */
+  const cardsOf = (rows: Array<{ name: string; salary: number | null }>, payroll?: number): FodsRostersPage => ({
+    teams: [{ name: "Boston Celtics", contracts: rows.map((r, i) => ({ id: `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`, name: r.name, tags: [], unit: "active" as const, salary: r.salary, years: [{ season: "2026-27", salary: r.salary }] })), ...(payroll !== undefined ? { payroll } : {}) }],
+    unassigned: 0,
+    verified: true,
+    layout: "cards",
+    season: "2026-27",
+  });
+  const allOthers = (salary: number) => myTeam.units.flatMap((u) => u.contracts).filter((c) => c.name !== "Kyle Kuzma").map((c) => ({ name: c.name, salary: c.salary ?? salary }));
+
+  it("leaves a later season out of the fee table when their incoming salary is unknown, never at $0 (audit BUG-007)", async () => {
+    const ros = await cliRos(mine);
+    const poole = myTeam.units.flatMap((u) => u.contracts).find((c) => c.name === "Jordan Poole")!;
+    const r = gradeHawksTrade({
+      date: "2026-10-27",
+      me: { name: "Atlanta Hawks", players: players(mine), ros, cap: myTeam },
+      them: { name: "Boston Celtics", players: players(mine), ros, rosters: cardsOf([{ name: "Kyle Kuzma", salary: 35_000_000 }, ...allOthers(1_000_000)], 180_000_000) },
+      give: [idOf("Jordan Poole")],
+      get: [idOf("Kyle Kuzma")],
+      givePicks: [],
+      ruleset,
+    });
+    // This season both salaries are known: the row stands, as before.
+    expect(r.fees.map((f) => f.season)).toEqual(["2026-27"]);
+    expect(r.fees[0]).toMatchObject({ payrollAfter: 199_446_757 - 30_235_957 + 35_000_000 });
+    // Every later season FODS's My Team shows: left out, with what is known before the trade, and why.
+    const later = myTeam.seasons.slice(1);
+    expect(r.feesUnknown!.map((u) => u.season)).toEqual(later);
+    for (const u of r.feesUnknown!) expect(u.unknown).toEqual([{ side: "get", name: "Kyle Kuzma", why: "FODS shows this season's salary only" }]);
+    // The old reading showed next season's payroll after as before − Poole's salary (Kuzma at $0): no such row now.
+    expect(poole.years[1]!.salary).toBeGreaterThan(0);
+    expect(r.feesUnknown![0]).toMatchObject({ season: later[0], payrollBefore: expect.any(Number), feeBefore: expect.any(Number) });
+    const note = r.feeNotes.find((n) => n.includes("their salary unknown"))!;
+    expect(note).toBe(`${later.join(", ")}: their salary unknown for Kyle Kuzma (FODS shows this season's salary only), so payroll and fee after the trade are left out for those seasons rather than counted at $0.`);
+    // A card says nothing about when the deal ends: no "through 2026-27".
+    const kuzma = r.contracts.find((c) => c.name === "Kyle Kuzma")!;
+    expect(kuzma).toMatchObject({ found: true, salary: 35_000_000 });
+    expect(kuzma.through).toBeUndefined();
+    expect(r.contracts.find((c) => c.name === "Jordan Poole")!.through).toBeDefined();
+  });
+
+  it("reads a salary FODS showed without an amount as unknown in matching and in their payroll, never $0 (audit BUG-018)", async () => {
+    const ros = await cliRos(mine);
+    const base = {
+      date: "2026-10-27",
+      me: { name: "Atlanta Hawks", players: players(mine), ros, cap: myTeam },
+      give: [idOf("Jordan Poole")],
+      get: [idOf("Kyle Kuzma")],
+      givePicks: [],
+      ruleset,
+    };
+    // Kuzma's row unread: the match is unknown, not "Poole for $0".
+    const r = gradeHawksTrade({ ...base, them: { name: "Boston Celtics", players: players(mine), ros, rosters: cardsOf([{ name: "Kyle Kuzma", salary: null }, ...allOthers(1_000_000)], 180_000_000) } });
+    expect(r.check!.verdict).toBe("unknown");
+    expect(r.check!.findings.find((f) => f.level === "unknown")?.text).toContain("Kyle Kuzma");
+    expect(r.fees).toEqual([]);
+    expect(r.feesUnknown![0]).toMatchObject({ season: "2026-27", unknown: [{ side: "get", name: "Kyle Kuzma", why: "FODS shows no salary" }] });
+    // No footer total and another of their rows unread: their payroll is unknown, not the sum with that row at $0.
+    const rows: Array<{ name: string; salary: number | null }> = [{ name: "Kyle Kuzma", salary: 35_000_000 }, ...allOthers(1_000_000)];
+    rows[3] = { ...rows[3]!, salary: null };
+    const p = gradeHawksTrade({ ...base, them: { name: "Boston Celtics", players: players(mine), ros, rosters: cardsOf(rows) } });
+    expect(p.salaryNotes).toContain(`Boston Celtics's payroll is not known: FODS's Rosters page shows no total, and no salary for ${rows[3]!.name}.`);
+    expect(p.check!.sides[1]).toMatchObject({ team: "Boston Celtics", verdict: "unknown" });
+    // Every row read: the sum stands in for the total, as before.
+    const full = gradeHawksTrade({ ...base, them: { name: "Boston Celtics", players: players(mine), ros, rosters: cardsOf([{ name: "Kyle Kuzma", salary: 35_000_000 }, ...allOthers(1_000_000)]) } });
+    expect(full.salaryNotes.some((n) => n.includes("sum of this season's salaries"))).toBe(true);
+    expect(full.check!.sides[1]!.payrollBefore).toBe(35_000_000 + allOthers(1_000_000).reduce((s, c) => s + c.salary, 0));
   });
 });
 
