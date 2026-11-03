@@ -90,10 +90,13 @@ export function reviewMove(a: ActionRow, events: readonly EventRow[]): ReviewMov
     case "cancelled": {
       const e = last("cancelled");
       if (!e) return decided("rejected", undefined, "not_run");
+      // A newer move replaced it: a newer plan's (the planner or the executor cancels), or Kyle's own lineup saved on the
+      // site, which cancels the open plan lineups as kyle:site. Checked before the actor, so that one is not counted as
+      // Kyle rejecting the plan (audit BUG-069).
+      if (/supersed|replac|newer/i.test(e.note ?? "")) return decided("superseded", e, "not_run", e.note);
       if (isKyle(e.actor)) return decided("rejected", e, "not_run", e.note);
       if (isPolicy(e.actor) && /observe/i.test(e.note ?? "")) return decided("observed", e, "not_run", e.note);
-      // A newer plan's move replaced it (the planner or the executor's guardrails cancel, never Kyle).
-      return decided(/supersed|replac|newer/i.test(e.note ?? "") ? "superseded" : "rejected", e, "not_run", e.note);
+      return decided("rejected", e, "not_run", e.note);
     }
     default:
       return decided("open", undefined, "waiting");
@@ -197,7 +200,7 @@ const pacific = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZon
 const signed = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}`;
 const DECISION_TEXT: Record<ReviewDecision, string> = {
   approved: "you approved", auto: "ran on auto", rejected: "rejected", reported_done: "you made it by hand", observed: "observe only",
-  superseded: "replaced by a newer plan", expired: "nobody acted", open: "still open",
+  superseded: "replaced by a newer move", expired: "nobody acted", open: "still open",
 };
 const RESULT_TEXT: Record<ReviewResult, string> = { confirmed: "confirmed on Yahoo", failed: "FAILED", not_run: "not run", unverified: "not verified", waiting: "waiting" };
 

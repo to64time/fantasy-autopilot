@@ -120,6 +120,16 @@ describe("what each scan finds", () => {
     expect(evaluateScan("matchup-check", { preview: true }, inputs(plan({ winProbability: undefined })))).toEqual([]);
   });
 
+  it("matchup check: once a starter's game has started the pre-game win chance never alerts, and the preview says so (audit BUG-065)", () => {
+    const live = plan({ matchupInProgress: { mine: 2, theirs: 1 } });
+    const f = evaluateScan("matchup-check", { below: 0.4, preview: true }, inputs(live));
+    expect(f.map((x) => x.key)).toEqual(["2026-w08|preview|2026-10-29"]);
+    expect(f[0]!.title).toBe("Matchup preview: 37% to win (pre-game)");
+    expect(f[0]!.body).toBe("Week 8: 37% to win (101.2 vs 109.8 expected; your range 78-126); pre-game projection: 3 starters' games have started and the points scored so far are not counted.");
+    expect(f[0]!.details).toMatchObject({ preGame: true, startersStarted: 3 });
+    expect(evaluateScan("matchup-check", { below: 0.4 }, inputs(live))).toEqual([]);
+  });
+
   it("one push per run: the league, the kind, up to four lines", () => {
     const f = evaluateScan("starter-trouble", {}, inputs(plan()));
     const p = scanPush("HypeSeason", "starter-trouble", f);

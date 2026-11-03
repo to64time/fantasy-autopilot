@@ -5,9 +5,10 @@ import type { EcrRow, TeamGameView } from "@fa/ingest";
 import { PlayerIndex, type FantasyPosition } from "@fa/players";
 import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
 import type { TradeIdea } from "@fa/decisions";
-import { SIMULATED_DRAWS, describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, keepHeldLineup, localInstant, makeForecaster, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, valuationOptions, type LiveFit } from "../src/index";
-import { gradeTrade } from "@fa/decisions";
+import { SIMULATED_DRAWS, describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, keepHeldLineup, keepPreviousSlots, lineupPayload, localInstant, makeForecaster, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, valuationOptions, type LiveFit } from "../src/index";
+import { gradeTrade, optimizeLineup } from "@fa/decisions";
 import { freeAgentCandidates } from "../src/market";
+import { idempotencyKey } from "@fa/core";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -582,6 +583,8 @@ describe("Kyle's own lineup holds for the week (Oct 27 2026)", () => {
     if (there) there.slot = me.slot;
     me.slot = slot;
   };
+  // McBride at TE and LaPorta at W/T: the plan keeps LaPorta at TE where Yahoo has him (audit BUG-067), Kyle does not.
+  put("te2", "TE");
   put("rb4", best.lineup.find((a) => a.playerId === "rb3")?.slot ?? "W/R");
   put("wr2", "WR");
   put("DEF:CIN", "DEF");
@@ -676,5 +679,190 @@ describe("today's NFL team, not the crosswalk's (audit BUG-006)", () => {
     expect(fc.forecastFor({ id: "k-myers", name: "Jason Myers", position: "K" }, 6)).toMatchObject({ team: "SEA", onBye: false });
     // Neither: the crosswalk.
     expect(makeForecaster({ ...input, ecr: ecrRows.filter((r) => r.name !== "Jason Myers") }).forecastFor({ id: "k-myers", name: "Jason Myers", position: "K" }, 6)).toMatchObject({ team: "CIN", onBye: true });
+  });
+});
+
+describe("audit fixes: the NFL plan (Nov 2 2026)", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  const isStarter = (slot: string) => slot !== "BN" && slot !== "IR";
+  const rosterOf = (ps: readonly ImportedPlayer[]) => ps.map((p) => ({ id: p.id, positions: p.positions, status: p.status }));
+  // A 4-team league through week 14 (as in the playoff odds above); 6 and 4 have rosters.
+  const schedule: Record<string, Array<[number, number]>> = {};
+  for (let w = 1; w <= 14; w++) schedule[String(w)] = w % 2 === 0 ? [[6, 4], [1, 2]] : [[6, 1], [4, 2]];
+  const standings = { "6": { wins: 4, losses: 1, ties: 0, pointsFor: 520 }, "4": { wins: 3, losses: 2, ties: 0, pointsFor: 480 }, "1": { wins: 1, losses: 4, ties: 0, pointsFor: 400 }, "2": { wins: 2, losses: 3, ties: 0, pointsFor: 450 } };
+  const rs4 = { ...base.ruleset, playoffs: { teams: 4, weeks: [15, 16], source: base.ruleset.playoffs!.source } };
+  // Week 16 plays week 6's games again (CIN still off), so the rostered teams have a game this week.
+  const games16 = new Map(teamGames);
+  for (const [k, g] of teamGames) games16.set(`2026|16|${k.split("|")[2]}`, { ...g, kickoff: new Date("2026-12-20T18:00:00Z"), gameId: g.gameId.replace("_06_", "_16_") });
+  const wk16 = { ...base, now: new Date("2026-12-16T12:00:00Z"), ruleset: rs4, period: { season: 2026, week: 16 }, teamGames: games16 };
+
+  it("BUG-030: a K / DEF stream names the slot the added player starts in; the plan's lineup stays on today's roster", () => {
+    const open = planWeek({ ...base, now, streamingThreshold: -100 });
+    const k = open.intents.find((i) => i.type === "add_drop" && (i.payload as { position?: string }).position === "K")!;
+    expect(k.payload).toEqual({ add: "k-myers", drop: "k1", position: "K", slot: "K" });
+    expect(k.summary).toMatch(/^K: add Jason Myers, drop Tyler Bass, start him at K \(\+/);
+    const def = open.intents.find((i) => i.type === "add_drop" && (i.payload as { position?: string }).position === "DEF")!;
+    expect(def.payload).toMatchObject({ drop: open.lineup.find((a) => a.slot === "DEF")!.playerId, position: "DEF", slot: "DEF" });
+    // The lineup and any lineup move name only players on the roster, legally (the added player is not on it yet).
+    const ids = new Set(mine.map((p) => p.id));
+    expect(open.lineup.every((a) => ids.has(a.playerId))).toBe(true);
+    expect(hasErrors(validateLineup(ruleset, rosterOf(mine), open.lineup))).toBe(false);
+    for (const i of open.intents.filter((x) => x.type === "set_lineup")) expect((i.payload as { lineup: Array<{ playerId: string }> }).lineup.every((a) => ids.has(a.playerId))).toBe(true);
+  });
+
+  it("BUG-031: in a playoff week the bracket starts at this week's round; the earlier weeks leave the weights", () => {
+    const o = playoffOdds(wk16, { schedule, standings, draws: 1000 });
+    expect(o.weeks).toEqual([]);
+    expect(o.playoffWeeks).toEqual([16]);
+    // Who is alive is not in the inputs: each seeded team's final is weighted 1 given it is alive, its title odds too.
+    for (const t of o.teams) {
+      expect(t.playing).toEqual([1]);
+      expect(t.champion).toBeGreaterThan(0);
+      expect(t.champion).toBeLessThan(1);
+    }
+    expect(playoffWeights(o)).toEqual({ 16: 1 });
+    expect(o.notes.some((n) => /Week 16 is round 2 of the playoffs and the inputs do not say who is still alive/.test(n))).toBe(true);
+    expect(describePlayoffs(o)).toMatch(/^Playoff odds \(final standings, 4 spots\)/);
+    const ros = restOfSeason(wk16, { playoffs: o });
+    expect(ros.weeks).toEqual([16]);
+    expect(ros.weights).toEqual([1]);
+    // Week 15 still plays the whole bracket from the seeds.
+    expect(playoffOdds({ ...wk16, period: { season: 2026, week: 15 } }, { schedule, standings, draws: 500 }).playoffWeeks).toEqual([15, 16]);
+  });
+
+  it("BUG-031: with the bracket known only the teams alive play on; an eliminated team gets no weight and no stashes", () => {
+    const alive = playoffOdds(wk16, { schedule, standings, draws: 1000, alive: [6, 4] });
+    const of = (t: number) => alive.teams.find((x) => x.team === t)!;
+    expect(of(6).playing).toEqual([1]);
+    expect(of(4).playing).toEqual([1]);
+    expect(of(1).playing).toEqual([0]);
+    expect(of(2).champion).toBe(0);
+    expect(of(6).champion + of(4).champion).toBeCloseTo(1, 9);
+    expect(alive.notes.some((n) => /the bracket starts here with the teams still alive \(6, 4\)/.test(n))).toBe(true);
+    const out = planWeek({ ...wk16, schedule, standings, draws: 500, playoffAlive: [4, 2] });
+    expect(out.playoffs!.mine.playing).toEqual([0]);
+    expect(out.stashes).toEqual([]);
+    expect(out.notes).toContain("No playoff stashes: no playoff game left for my team.");
+  });
+
+  it("BUG-032: the other side of a trade is valued in its own playoff weeks and divided by its own week-equivalents", () => {
+    const tight = { ...base, now, ruleset: { ...base.ruleset, playoffs: { teams: 2, weeks: [15, 16, 17], source: base.ruleset.playoffs!.source } } };
+    const odds = playoffOdds(tight, { schedule, standings, draws: 1000 });
+    const t4 = odds.teams.find((t) => t.team === 4)!;
+    expect(t4.playing).not.toEqual(odds.mine.playing);
+    const ctx = tradeContext(tight, { playoffs: odds });
+    expect(ctx.teamWeights!.get(4)!.weights).toEqual([...Array(9).fill(1), ...t4.playing]);
+    expect(ctx.teamWeights!.get(6)!.weights).toEqual(ctx.weights);
+    // Every player carries his unweighted expectation; weekly is it times my weights.
+    for (const p of ctx.players.get(4)!) p.weekly.forEach((x, i) => expect(x).toBeCloseTo(p.base![i]! * ctx.weights[i]!, 12));
+    const offer = { team: 4, give: ["wr2"], get: ["owr1"] };
+    const g = gradeOffer(tight, offer, { playoffs: odds }, ctx);
+    expect(g.grade.theirs.perWeek).toBeCloseTo(g.grade.theirs.delta / ctx.teamWeights!.get(4)!.weeksEquivalent, 9);
+    // My side is what it was; theirs is no longer on my weights.
+    const onMine = gradeTrade(tight.ruleset, ctx.players.get(6)!, ctx.players.get(4)!, offer, { weeksEquivalent: ctx.weeksEquivalent, ...valuationOptions(ctx.valuation, ctx.weights) });
+    expect(onMine.mine).toEqual(g.grade.mine);
+    expect(Math.abs(onMine.theirs.delta - g.grade.theirs.delta)).toBeGreaterThan(1e-6);
+    // The snapshot carries every team's weights, and the site's grade with them equals the live one.
+    const snap = tradeIdeasSnapshot(tight, { now, playoffs: odds, limit: 3 });
+    expect(snap.teamWeights!["4"]).toEqual(ctx.teamWeights!.get(4));
+    const fromSnap = gradeTrade(snap.ruleset, snap.teams["6"]!, snap.teams["4"]!, offer, { protectedIds: snap.protectedPlayerIds, weeksEquivalent: snap.weeksEquivalent, theirs: snap.teamWeights!["4"], ...valuationOptions(snap.valuation, snap.weights) });
+    expect(fromSnap).toEqual(g.grade);
+    for (const idea of snap.ideas) {
+      const again = gradeTrade(snap.ruleset, snap.teams["6"]!, snap.teams[String(idea.team)]!, idea.offer, { protectedIds: snap.protectedPlayerIds, weeksEquivalent: snap.weeksEquivalent, theirs: snap.teamWeights![String(idea.team)], ...valuationOptions(snap.valuation, snap.weights) });
+      expect(again.theirs.delta).toBeCloseTo(idea.grade.theirs.delta, 9);
+    }
+    // Without playoff odds nothing changes: no team weights, no base, none in the snapshot.
+    const plain = tradeContext(tight);
+    expect(plain.teamWeights).toBeUndefined();
+    expect(plain.players.get(4)!.every((p) => p.base === undefined)).toBe(true);
+    expect(tradeIdeasSnapshot(tight, { now, limit: 1 }).teamWeights).toBeUndefined();
+  });
+
+  it("BUG-064: only IR-R is designated for return; PUP-R / NFI-R take the plain reserve curve, PUP-P / NFI-A are out", () => {
+    const withStatus = (status: string) => restOfSeason({ ...base, now, rosters: new Map([[6, mine.map((p) => (p.id === "wr2" ? { ...p, status, slot: "IR" } : p))], [4, theirs]]) }).players.get("wr2")!;
+    const ir = withStatus("IR"), designated = withStatus("IR-R");
+    expect(designated.weekly[1]).toBeGreaterThan(ir.weekly[1]!);
+    for (const s of ["PUP-R", "NFI-R", "PUP-P", "NFI-A", "PUP", "NFI"]) expect(withStatus(s).weekly).toEqual(ir.weekly);
+    // PUP-P read as healthy this week before: now out.
+    const plan = planWeek({ ...base, now, rosters: new Map([[6, mine.map((p) => (p.id === "wr1" ? { ...p, status: "PUP-P" } : p))], [4, theirs]]) });
+    expect(plan.forecasts.wr1!.pPlay).toBe(0);
+    expect(plan.forecasts.wr1!.status).toBe("O");
+  });
+
+  it("BUG-065: once a starter's game has started the win probability is labeled pre-game", () => {
+    expect(planWeek({ ...base, now }).matchupInProgress).toBeUndefined();
+    const during = planWeek({ ...base, now: new Date("2026-10-15T01:00:00Z") }); // BUF-LA under way
+    const mineStarted = during.lineup.filter((a) => isStarter(a.slot) && during.forecasts[a.playerId]!.locked).length;
+    expect(mineStarted).toBeGreaterThan(0);
+    expect(during.matchupInProgress).toMatchObject({ mine: mineStarted });
+    expect(during.notes.some((n) => /the win probability is the pre-game one and does not count points already scored/.test(n))).toBe(true);
+    expect(describePlan(during)).toMatch(/win \d+% \(pre-game: games under way, points so far not counted\)/);
+  });
+
+  it("BUG-067: the same lineup is the same move whatever order the roster read lists the players in", () => {
+    const a = planWeek({ ...base, now });
+    const b = planWeek({ ...base, now, rosters: new Map([[6, [...mine].reverse()], [4, theirs]]) });
+    const la = a.intents.find((i) => i.type === "set_lineup")!, lb = b.intents.find((i) => i.type === "set_lineup")!;
+    expect(lb.payload).toEqual(la.payload);
+    const key = (payload: unknown) => idempotencyKey({ leagueId: "hypeseason", period: base.period, type: "set_lineup", payload });
+    expect(key(lb.payload)).toBe(key(la.payload));
+    const ids = (la.payload as { lineup: Array<{ playerId: string }> }).lineup.map((x) => x.playerId);
+    expect(ids).toEqual([...ids].sort());
+    expect(lineupPayload([{ slot: "WR", playerId: "b" }, { slot: "QB", playerId: "a" }])).toEqual({ lineup: [{ slot: "QB", playerId: "a" }, { slot: "WR", playerId: "b" }] });
+  });
+
+  it("BUG-067: a pure flex permutation of the same starters is no change and asks for no Approve", () => {
+    const best = planWeek({ ...base, now });
+    const yahoo = mine.map((p) => ({ ...p, slot: best.lineup.find((a) => a.playerId === p.id)!.slot }));
+    const previous = yahoo.map((p) => ({ slot: p.slot, playerId: p.id }));
+    // The optimizer alone trades LaPorta and McBride between TE and W/T: the same starters, worth the same.
+    const valued = yahoo.map((p) => ({ id: p.id, positions: p.positions, status: p.status, value: best.forecasts[p.id]!.expected }));
+    const raw = optimizeLineup(ruleset, valued, { previous });
+    const moved = raw.lineup.filter((a) => previous.find((x) => x.playerId === a.playerId)!.slot !== a.slot);
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.every((a) => isStarter(a.slot) && isStarter(previous.find((x) => x.playerId === a.playerId)!.slot))).toBe(true);
+    expect(keepPreviousSlots(ruleset, valued, raw.lineup, previous)).toEqual(previous);
+    const p = planWeek({ ...base, now, rosters: new Map([[6, yahoo], [4, theirs]]) });
+    expect(p.changes).toEqual([]);
+    expect(p.intents.filter((i) => i.type === "set_lineup")).toEqual([]);
+    expect(p.lineup).toEqual(previous);
+    // A locked starter never moves: the others keep what they can, the same players start, and the lineup stays legal.
+    const te2 = raw.lineup.find((a) => a.playerId === "te2")!;
+    const locked = keepPreviousSlots(ruleset, valued.map((v) => (v.id === "te2" ? { ...v, locked: true } : v)), raw.lineup, previous);
+    expect(locked.find((a) => a.playerId === "te2")!.slot).toBe(te2.slot);
+    expect(new Set(locked.filter((a) => isStarter(a.slot)).map((a) => a.playerId))).toEqual(new Set(raw.starters.map((a) => a.playerId)));
+    expect(hasErrors(validateLineup(ruleset, rosterOf(yahoo), locked))).toBe(false);
+  });
+
+  it("BUG-068: a stash never drops or adds a player whose game has started", () => {
+    const jsn = ecr("50", "Jaxon Smith-Njigba", "WR", "SEA", 2);
+    const index = new PlayerIndex([{ id: "k-myers", name: "Jason Myers", position: "K", team: "SEA" }, { id: "wr-jsn", name: "Jaxon Smith-Njigba", position: "WR", team: "SEA" }]);
+    const input = { ...base, index, ecr: [...ecrRows, jsn], schedule, standings, draws: 500 };
+    const early = planWeek({ ...input, now });
+    expect(early.stashes!.some((st) => st.add.id === "wr-jsn")).toBe(true);
+    // SEA-ARI under way: Smith-Njigba is locked, as is every SEA or ARI player of mine.
+    const late = planWeek({ ...input, now: new Date("2026-10-18T21:00:00Z") });
+    expect(late.playoffs!.mine.playoff).toBeGreaterThanOrEqual(0.25); // the stash gate is open: the lock alone keeps him out
+    expect(late.forecasts.wr1!.locked).toBe(true);
+    expect(late.stashes!.some((st) => st.add.id === "wr-jsn")).toBe(false);
+    for (const st of late.stashes ?? []) expect(late.forecasts[st.drop.id]!.locked).toBe(false);
+    expect(late.intents.some((i) => (i.payload as { add?: string }).add === "wr-jsn")).toBe(false);
+  });
+
+  it("BUG-070: an offer the data cannot grade is Kyle's call, never a reject", () => {
+    const offers = [
+      { id: "ghost", otherTeam: 4, give: ["wr4"], get: ["nobody"], names: { nobody: "Ghost Player" } },
+      { id: "prot", otherTeam: 4, give: ["wr1"], get: ["ok"] }, // clearly losing, and it asks for a protected player
+    ];
+    const r = gradeIncomingOffers({ ...base, now, tradeOffers: offers, preferences: { protectedPlayerIds: ["wr1"] } });
+    expect(r.intents).toEqual([]);
+    expect(r.offers[0]!.decision).toBeUndefined();
+    expect(r.offers[0]!.graded).toBeDefined();
+    expect(r.offers[0]!.hold).toMatch(/Ghost Player is not on their roster at the last import; your call/);
+    expect(r.offers[1]!.decision).toBeUndefined();
+    expect(r.offers[1]!.hold).toMatch(/it asks for Amon-Ra St. Brown, who is protected; your call/);
+    expect(describeIncoming(r.offers)).toMatch(/team 4: give Marvin Harrison; get Ghost Player → YOUR CALL/);
+    // Unprotected, the same losing offer is still rejected.
+    expect(gradeIncomingOffers({ ...base, now, tradeOffers: offers.slice(1) }).intents[0]).toMatchObject({ type: "trade_respond", payload: { decision: "reject" } });
   });
 });

@@ -60,9 +60,14 @@ export function hazardAhead(h: HazardLike, position: FantasyPosition, ahead: num
   return curve[k - 1];
 }
 
-/** Yahoo roster statuses that mean injured reserve (the nflverse report does not list these players); "-R" = designated for return. */
-const IR_STATUS = /^(IR|IR-R|PUP|PUP-R|NFI|NFI-R)$/i;
-const IR_DESIGNATED = /-R$/i;
+/**
+ * Yahoo roster statuses that mean a reserve list (the nflverse report does not list these players): IR, PUP and NFI,
+ * reserve ("-R") or the active lists ("PUP-P", "NFI-A") a player who is not practicing sits on. Only IR-R is "designated
+ * for return": the curve was fitted on the NFL's R48 (Reserve/Injured, designated for return) alone, while PUP-R and
+ * NFI-R are the PUP and NFI reserve lists (R04 / R05), fitted with plain IR (audit BUG-064; docs/MODEL.md → "IR return timing").
+ */
+const IR_STATUS = /^(IR|IR-R|PUP|PUP-R|PUP-P|NFI|NFI-R|NFI-A)$/i;
+const IR_DESIGNATED = /^IR-R$/i;
 
 /**
  * An owner injury timeline (leagues.json → preferences.injuryOverrides, resolved by `@fa/db` to a canonical id):
@@ -123,6 +128,11 @@ export interface PlanInput {
   /** With a schedule the plan also carries playoff odds; standings come from the latest roster import. */
   schedule?: Record<string, Array<[number, number]>>;
   standings?: Record<string, { wins: number; losses: number; ties: number; pointsFor?: number }>;
+  /**
+   * In a playoff week, the teams still alive in the bracket when the import reads them (`PlayoffInput.alive`, audit
+   * BUG-031); absent = unknown, and the odds from this week on are conditional on being alive now.
+   */
+  playoffAlive?: readonly number[];
   /** Trade offers pending on Yahoo at the latest import (the Yahoo connector reads them off the team page). */
   tradeOffers?: PendingOffer[];
   /**
@@ -231,6 +241,12 @@ export interface Plan {
   myTotal: Distribution;
   opponentTotal?: Distribution;
   winProbability?: number;
+  /**
+   * Starters (mine and the opponent's best lineup) whose game has kicked off: the totals and the win probability are
+   * pre-game numbers that do not count the points they have already scored (the plan has no live scores; audit BUG-065).
+   * Absent when no starter's game has started.
+   */
+  matchupInProgress?: { mine: number; theirs: number };
   streaming: StreamDecision[];
   scratches: ScratchSwap[];
   intents: PlanIntent[];
@@ -573,7 +589,9 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     return { id: p.id, positions: p.positions, status: p.status, locked: f.locked, value: f.expected };
   });
   const opt = optimizeLineup(ruleset, valued, { previous: previousLineup });
-  let lineup = opt.lineup;
+  // The same starters in the slots Yahoo already has them in whenever that is legal: a pure flex permutation (two
+  // receivers trading WR and W/T) is no change and asks for no Approve (audit BUG-067).
+  let lineup = keepPreviousSlots(ruleset, valued, opt.lineup, previousLineup);
   // Kyle's own lineup for the week holds (Oct 27 2026): kept, with only the starters ruled out swapped.
   let held: HeldLineupPlan | undefined;
   if (input.heldLineup) {
@@ -594,6 +612,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   const mySim = sim(myStarters, "me");
   let opponentTotal: Distribution | undefined;
   let winProb: number | undefined;
+  let matchupInProgress: Plan["matchupInProgress"];
   if (input.opponentTeam !== undefined) {
     const theirs = input.rosters.get(input.opponentTeam) ?? [];
     if (theirs.length) {
@@ -605,6 +624,14 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
       const theirSim = sim(theirOpt.starters, "opp");
       opponentTotal = theirSim.total;
       winProb = winProbability(mySim.samples, theirSim.samples);
+      // Points already scored are not in these numbers (no live scores in the inputs): say how many starters' games have
+      // started, so the alert, the site and the matchup scan treat the win chance as the pre-game one (audit BUG-065).
+      const lockedMine = myStarters.filter((a) => forecasts[a.playerId]?.locked).length;
+      const lockedTheirs = theirOpt.starters.filter((a) => forecasts[a.playerId]?.locked).length;
+      if (lockedMine + lockedTheirs > 0) {
+        matchupInProgress = { mine: lockedMine, theirs: lockedTheirs };
+        notes.push(`${lockedMine + lockedTheirs} starter${lockedMine + lockedTheirs === 1 ? "'s game has" : "s' games have"} started (${lockedMine} mine, ${lockedTheirs} theirs): the win probability is the pre-game one and does not count points already scored.`);
+      }
     } else notes.push(`Opponent team ${input.opponentTeam} has no imported roster; no win probability.`);
   }
 
@@ -649,11 +676,11 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   if (held) {
     // Kyle's own row saves his lineup; the plan adds a row only to swap out a starter ruled out.
     const swapped = held.swaps.filter((w) => w.in);
-    if (swapped.length) intents.push({ type: "set_lineup", payload: { lineup: lineup.map((a) => ({ slot: a.slot, playerId: a.playerId })) }, summary: `Keep your lineup; ${swapped.map((w) => `${w.outName} is out: ${w.inName} to ${w.slot}`).join("; ")}` });
+    if (swapped.length) intents.push({ type: "set_lineup", payload: lineupPayload(lineup), summary: `Keep your lineup; ${swapped.map((w) => `${w.outName} is out: ${w.inName} to ${w.slot}`).join("; ")}` });
     const gain = held.bestExpected - held.heldExpected;
     notes.push(`Your lineup (set on the site ${held.at.slice(0, 10)}) holds for week ${week}${held.swaps.length ? `; ${held.swaps.map((w) => w.reason).join("; ")}` : ""}.${gain >= 0.5 ? ` The plan's own best would project +${gain.toFixed(1)}.` : ""}`);
   } else if (changes.length) {
-    intents.push({ type: "set_lineup", payload: { lineup: lineup.map((a) => ({ slot: a.slot, playerId: a.playerId })) }, summary: `Set lineup: ${changes.map((c) => `${c.name} ${c.from}→${c.to}`).join(", ")}` });
+    intents.push({ type: "set_lineup", payload: lineupPayload(lineup), summary: `Set lineup: ${changes.map((c) => `${c.name} ${c.from}→${c.to}`).join(", ")}` });
   }
   for (const s of streaming) {
     if (s.recommend && s.best && s.current && protectedIds.has(s.current.id)) {
@@ -661,13 +688,18 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
       continue;
     }
     if (s.recommend && s.best) {
-      intents.push({ type: s.current ? "add_drop" : "add", payload: { add: s.best.id, drop: s.current?.id ?? null, position: s.position }, summary: `${s.position}: add ${s.best.name}${s.current ? `, drop ${s.current.name}` : ""} (+${s.gain.toFixed(1)})`, expected: { gainThisWeek: s.gain } });
+      // The stream is for this week's K / DEF slot: the move carries the slot the added player starts in (the dropped
+      // starter's, else the position's own). Yahoo puts an added player on the bench, so without it the slot scores 0
+      // unless Kyle moves him (audit BUG-030). The plan's lineup and its lineup move stay on today's roster, where the
+      // added player is not yet: a lineup row naming him could not be saved before the add and the merge would refuse it after.
+      const slot = myStarters.find((a) => a.playerId === s.current?.id)?.slot ?? s.position;
+      intents.push({ type: s.current ? "add_drop" : "add", payload: { add: s.best.id, drop: s.current?.id ?? null, position: s.position, slot }, summary: `${s.position}: add ${s.best.name}${s.current ? `, drop ${s.current.name}` : ""}, start him at ${slot} (+${s.gain.toFixed(1)})`, expected: { gainThisWeek: s.gain } });
     }
   }
 
   let playoffs: PlayoffOdds | undefined;
   if (input.schedule && Object.keys(input.schedule).length) {
-    playoffs = playoffOdds(input, { schedule: input.schedule, standings: input.standings, draws: Math.min(draws, 5000) });
+    playoffs = playoffOdds(input, { schedule: input.schedule, standings: input.standings, draws: Math.min(draws, 5000), ...(input.playoffAlive ? { alive: input.playoffAlive } : {}) });
     notes.push(...playoffs.notes.filter((n) => !notes.includes(n)));
   }
 
@@ -717,7 +749,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   if (_fc.laterRankActive) {
     // The whole valuation on this week's rank, its playoff odds and weights included (the later-week rank moves those too).
     const asLive = { ...input, laterRank: new Map<string, number>() };
-    const playoffs0 = playoffs ? playoffOdds(asLive, { schedule: input.schedule!, standings: input.standings, draws: Math.min(draws, 5000) }) : undefined;
+    const playoffs0 = playoffs ? playoffOdds(asLive, { schedule: input.schedule!, standings: input.standings, draws: Math.min(draws, 5000), ...(input.playoffAlive ? { alive: input.playoffAlive } : {}) }) : undefined;
     const ros0 = restOfSeason(asLive, { playoffs: playoffs0, extra: freeAgentPool });
     const playoffWeeks0 = new Set(playoffs0?.playoffWeeks ?? []);
     const liveValue = (p: { id: string; name: string; position: FantasyPosition; team?: string; status?: string }) => {
@@ -744,14 +776,23 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   // (docs/MODEL.md → A-ii follow-up): the candidates are screened on the per-player sum first (the
   // best thirty worth at least half the margin over my weakest droppable), then simulated. The
   // valuable-player guardrail above stays on the per-player sum (Kyle's decision).
-  const stashes = playoffs && playoffs.mine.playoff >= 0.25
-    ? playoffStashes(...simulatedForStashes(input, ros, rosRows, playoffWeekSet, myValued, freeAgents, valuableIds, mine), valuableIds, { margin: input.preferences?.stashMargin, hiddenPositions: input.preferences?.hiddenPickupPositions })
+  // In a playoff week, a team with no chance of another game (eliminated, when the bracket is known) stashes nothing
+  // (audit BUG-031); during the regular season the 25% gate alone decides, as before.
+  const stillPlaying = !playoffs || playoffs.weeks.length > 0 || playoffs.mine.playing.some((x) => x > 0);
+  const stashes = playoffs && playoffs.mine.playoff >= 0.25 && stillPlaying
+    ? (() => {
+        // A stash's drop and add are both refused once that player's game has started (audit BUG-068): locked players sit out.
+        const lockedNow = new Set<string>(mine.filter((p) => forecasts[p.id]?.locked).map((p) => p.id));
+        for (const p of freeAgentPool) if (ctx.forecastFor(p, week).locked) lockedNow.add(p.id);
+        return playoffStashes(...simulatedForStashes(input, ros, rosRows, playoffWeekSet, myValued, freeAgents, valuableIds, mine, lockedNow), valuableIds, { margin: input.preferences?.stashMargin, hiddenPositions: input.preferences?.hiddenPickupPositions, locked: lockedNow });
+      })()
     : [];
   for (const st of stashes) {
     if (intents.some((i) => (i.payload as { add?: unknown }).add === st.add.id)) continue;
     intents.push({ type: "add_drop", payload: { add: st.add.id, drop: st.drop.id, position: st.add.position }, summary: st.summary, expected: { gainRos: st.gain, perWeek: ros.weeksEquivalent > 0 ? st.gain / ros.weeksEquivalent : undefined } });
   }
   if (playoffs && playoffs.mine.playoff < 0.25) notes.push(`No playoff stashes: playoff odds ${(100 * playoffs.mine.playoff).toFixed(0)}% (stashes are suggested from 25%).`);
+  else if (playoffs && !stillPlaying) notes.push("No playoff stashes: no playoff game left for my team.");
   notes.push(...ros.notes.filter((n) => !notes.includes(n)));
 
   let tradeOffers: GradedIncomingOffer[] | undefined;
@@ -772,7 +813,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   return {
     leagueId: input.leagueId, period, periodKey: periodKey(period), modelVersion: fit.version, seed,
     generatedAt: now.toISOString(), forecasts, lineup, previousLineup, changes,
-    myTotal: mySim.total, opponentTotal, winProbability: winProb, streaming, scratches, intents, notes, playoffs, tradeOffers, valuable, stashes, sourceLog, breakouts,
+    myTotal: mySim.total, opponentTotal, winProbability: winProb, ...(matchupInProgress ? { matchupInProgress } : {}), streaming, scratches, intents, notes, playoffs, tradeOffers, valuable, stashes, sourceLog, breakouts,
     ...(held ? { held } : {}), freeAgents: freeAgentRows, ruleset,
     rosterValues: myValued.map((p) => ({ id: p.id, name: p.name, position: p.position, value: p.value, starter: p.starter, protected: p.protected })), rosWeeksEquivalent: ros.weeksEquivalent,
     hiddenPickupPositions: [...(input.preferences?.hiddenPickupPositions ?? [])],
@@ -882,6 +923,64 @@ function keepHeldLineupOnce(
   return { lineup, swaps };
 }
 
+/**
+ * A `set_lineup` payload in a fixed order (by player id), so the same lineup is the same move whatever order the roster
+ * read listed the players in (audit BUG-067: Yahoo re-ordering its rows gave the same lineup a new idempotency key).
+ * Anything that builds a lineup row meant to match a plan's (the site's own lineup) must use the same order.
+ */
+export function lineupPayload(lineup: readonly SlotAssignment[]): { lineup: SlotAssignment[] } {
+  return { lineup: [...lineup].sort((a, b) => (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0)).map((a) => ({ slot: a.slot, playerId: a.playerId })) };
+}
+
+/**
+ * The optimizer's lineup with its starters kept in the slots they already hold whenever the same starters can fill the
+ * same slots that way (audit BUG-067): `optimizeLineup` places every unlocked starter afresh, so two equal receivers
+ * could trade WR and W/T, a change worth nothing that still asked for an Approve. Only unlocked starters move among the
+ * starter slots they fill, so who starts and the total stay the optimizer's; the most previous slots kept wins. The
+ * lineup comes back unchanged when no more can be kept, or when the result would not pass `validateLineup`.
+ */
+export function keepPreviousSlots(ruleset: Ruleset, roster: ReadonlyArray<{ id: string; positions: readonly string[]; status?: string; locked?: boolean }>, lineup: readonly SlotAssignment[], previous: readonly SlotAssignment[]): SlotAssignment[] {
+  const isStarter = (slot: string) => slot !== BENCH && slot !== INJURED_RESERVE;
+  const prev = new Map(previous.map((a) => [a.playerId, a.slot]));
+  const byId = new Map(roster.map((p) => [p.id, p]));
+  const movers = lineup.filter((a) => isStarter(a.slot) && !byId.get(a.playerId)?.locked);
+  if (movers.length < 2) return [...lineup];
+  const left = new Map<string, number>();
+  for (const a of movers) left.set(a.slot, (left.get(a.slot) ?? 0) + 1);
+  const eligible = (id: string, slot: string) => !!ruleset.roster.starters.find((x) => x.slot === slot)?.eligible.some((e) => byId.get(id)?.positions.includes(e));
+  // Each mover's slots: his previous one first, then the optimizer's, then the others in the ruleset's order.
+  const options = movers.map((a) => [...new Set([prev.get(a.playerId), a.slot, ...ruleset.roster.starters.map((x) => x.slot)])]
+    .filter((slot): slot is string => !!slot && left.has(slot) && (slot === a.slot || eligible(a.playerId, slot))));
+  const keeps = (i: number, slot: string) => prev.get(movers[i]!.playerId) === slot;
+  const already = movers.filter((a, i) => keeps(i, a.slot)).length;
+  // Upper bound for pruning: how many of the movers from i on could keep their previous slot at all.
+  const bound: number[] = new Array(movers.length + 1).fill(0);
+  for (let i = movers.length - 1; i >= 0; i--) bound[i] = bound[i + 1]! + (options[i]!.some((slot) => keeps(i, slot)) ? 1 : 0);
+  let best = { kept: already, slots: undefined as string[] | undefined };
+  const cur: string[] = [];
+  const dfs = (i: number, kept: number) => {
+    if (kept + bound[i]! <= best.kept) return;
+    if (i === movers.length) {
+      best = { kept, slots: [...cur] };
+      return;
+    }
+    for (const slot of options[i]!) {
+      const n = left.get(slot)!;
+      if (!n) continue;
+      left.set(slot, n - 1);
+      cur.push(slot);
+      dfs(i + 1, kept + (keeps(i, slot) ? 1 : 0));
+      cur.pop();
+      left.set(slot, n);
+    }
+  };
+  dfs(0, 0);
+  if (!best.slots) return [...lineup];
+  const to = new Map(movers.map((a, i) => [a.playerId, best.slots![i]!]));
+  const out = lineup.map((a) => (to.has(a.playerId) ? { slot: to.get(a.playerId)!, playerId: a.playerId } : { slot: a.slot, playerId: a.playerId }));
+  return hasErrors(validateLineup(ruleset, roster, out, { previous })) ? [...lineup] : out;
+}
+
 function normalizeRosterSlot(slot: string): string {
   const u = slot.toUpperCase();
   return u === "IR" || u === "IR+" || u === "IL" ? INJURED_RESERVE : u;
@@ -897,7 +996,9 @@ function normalizeStatus(s: string): GameStatus {
   const u = s.toUpperCase();
   if (u === "Q" || u === "QUESTIONABLE") return "Q";
   if (u === "D" || u === "DOUBTFUL") return "D";
-  if (["O", "OUT", "IR", "IR-R", "PUP-R", "NFI-R", "SUSP", "CEL", "NA"].includes(u)) return "O";
+  // Every reserve or not-practicing list is out this week, the PUP / NFI active lists included (audit BUG-064: PUP-P and
+  // NFI-A read as healthy before).
+  if (["O", "OUT", "IR", "IR-R", "PUP", "PUP-R", "PUP-P", "NFI", "NFI-R", "NFI-A", "SUSP", "CEL", "NA"].includes(u)) return "O";
   return "";
 }
 function groupByPlayer(facts: PlayerWeekFact[]): Map<string, PlayerWeekFact[]> {
@@ -950,7 +1051,8 @@ export function describePlan(plan: Plan): string {
   const lines: string[] = [];
   const f = plan.forecasts;
   lines.push(`Week ${plan.period.week} plan · ${plan.modelVersion}`);
-  lines.push(`Projected ${plan.myTotal.mean.toFixed(1)} (${plan.myTotal.p10.toFixed(0)}–${plan.myTotal.p90.toFixed(0)})${plan.opponentTotal ? ` vs ${plan.opponentTotal.mean.toFixed(1)} · win ${(100 * (plan.winProbability ?? 0)).toFixed(0)}%` : ""}`);
+  const preGame = plan.matchupInProgress ? " (pre-game: games under way, points so far not counted)" : "";
+  lines.push(`Projected ${plan.myTotal.mean.toFixed(1)} (${plan.myTotal.p10.toFixed(0)}–${plan.myTotal.p90.toFixed(0)})${plan.opponentTotal ? ` vs ${plan.opponentTotal.mean.toFixed(1)} · win ${(100 * (plan.winProbability ?? 0)).toFixed(0)}%${preGame}` : ""}`);
   const order = ["QB", "RB", "WR", "TE", "W/T", "W/R", "K", "DEF", "BN", "IR"];
   const sorted = [...plan.lineup].sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
   for (const a of sorted) {
@@ -975,14 +1077,14 @@ export function describePlan(plan: Plan): string {
  * playoff weeks), in the shape `playoffStashes` reads. Players the simulation cannot value (no
  * rest-of-season row) keep their per-player sum.
  */
-function simulatedForStashes(input: PlanInput, ros: RestOfSeason, rosRows: ReadonlyMap<string, RestOfSeasonPlayer>, playoffWeekSet: ReadonlySet<number>, myValued: readonly ValuedRosterPlayer[], freeAgents: readonly ValuedRosterPlayer[], valuableIds: ReadonlySet<string>, mine: readonly ImportedPlayer[]): [ValuedRosterPlayer[], ValuedRosterPlayer[]] {
+function simulatedForStashes(input: PlanInput, ros: RestOfSeason, rosRows: ReadonlyMap<string, RestOfSeasonPlayer>, playoffWeekSet: ReadonlySet<number>, myValued: readonly ValuedRosterPlayer[], freeAgents: readonly ValuedRosterPlayer[], valuableIds: ReadonlySet<string>, mine: readonly ImportedPlayer[], locked: ReadonlySet<string> = new Set()): [ValuedRosterPlayer[], ValuedRosterPlayer[]] {
   const v = tradeValuation(input, ros.weeks[0] ?? input.period.week ?? 0);
   if (v.kind !== "simulated" || v.draws <= 0) return [[...myValued], [...freeAgents]];
   const hidden = new Set(input.preferences?.hiddenPickupPositions ?? []);
   const margin = input.preferences?.stashMargin ?? 8;
-  const droppable = myValued.filter((p) => !p.starter && !p.protected && !valuableIds.has(p.id) && !hidden.has(p.position) && p.position !== "K" && p.position !== "DEF");
+  const droppable = myValued.filter((p) => !p.starter && !p.protected && !valuableIds.has(p.id) && !hidden.has(p.position) && p.position !== "K" && p.position !== "DEF" && !locked.has(p.id));
   const floor = droppable.length ? Math.min(...droppable.map((p) => p.value)) + margin / 2 : Number.POSITIVE_INFINITY;
-  const screened = freeAgents.filter((fa) => !hidden.has(fa.position) && fa.position !== "K" && fa.position !== "DEF" && fa.value >= floor).sort((a, b) => b.value - a.value).slice(0, 30);
+  const screened = freeAgents.filter((fa) => !hidden.has(fa.position) && fa.position !== "K" && fa.position !== "DEF" && !locked.has(fa.id) && fa.value >= floor).sort((a, b) => b.value - a.value).slice(0, 30);
   const byId = new Map(mine.map((p) => [p.id, p]));
   const simOf = (p: { id: string }) => {
     const r = rosRows.get(p.id);

@@ -8,7 +8,9 @@
  *     rest of the season (offense), or this week's kicker / defense by `margin` (streaming); never at a position Kyle
  *     hid from pickup suggestions.
  *   - trade watch: an offer waiting on Yahoo (always), and Tuesday's trade ideas worth `minGain` a week or more to me.
- *   - matchup check: this week's win chance below `below`, and/or a preview each time it runs.
+ *   - matchup check: this week's win chance below `below`, and/or a preview each time it runs; once a starter's game has
+ *     started the plan's win chance is the pre-game one (no live scores), so the `below` alert stays quiet and the
+ *     preview says so (audit BUG-065).
  * Each finding carries a key (the week and what it is about), so the same finding is pushed once.
  */
 import type { ScanKind, ScanParams, ScanSchedule } from "@fa/db";
@@ -231,12 +233,16 @@ function matchupCheck(plan: Plan, p: ScanParams, i: ScanInputs): ScanFinding[] {
   if (wp === undefined || !plan.opponentTotal) return [];
   const week = plan.period.week !== undefined ? `Week ${plan.period.week}` : "This week";
   const line = `${pct(wp)} to win (${plan.myTotal.mean.toFixed(1)} vs ${plan.opponentTotal.mean.toFixed(1)} expected; your range ${plan.myTotal.p10.toFixed(0)}-${plan.myTotal.p90.toFixed(0)})`;
+  // Games under way: the number ignores the points already scored, so it is labeled and never alerts (audit BUG-065).
+  const live = plan.matchupInProgress;
+  const started = live ? live.mine + live.theirs : 0;
+  const preGame = started ? `; pre-game projection: ${started} starter${started === 1 ? "'s game has" : "s' games have"} started and the points scored so far are not counted` : "";
   const out: ScanFinding[] = [];
-  if (p.below !== undefined && wp < p.below) {
+  if (p.below !== undefined && wp < p.below && !started) {
     out.push({ key: `${plan.periodKey}|below`, title: `Matchup check: ${pct(wp)} to win`, body: `${week}: ${line}, under your ${pct(p.below)} line.`, path: `/l/${i.leagueId}/matchup`, details: { winProbability: wp, below: p.below } });
   }
   if (p.preview) {
-    out.push({ key: `${plan.periodKey}|preview|${i.slot ? i.slot.toISOString() : localParts(i.now, i.tz).date}`, title: `Matchup preview: ${pct(wp)} to win`, body: `${week}: ${line}.`, path: `/l/${i.leagueId}/matchup`, details: { winProbability: wp } });
+    out.push({ key: `${plan.periodKey}|preview|${i.slot ? i.slot.toISOString() : localParts(i.now, i.tz).date}`, title: `Matchup preview: ${pct(wp)} to win${started ? " (pre-game)" : ""}`, body: `${week}: ${line}${preGame}.`, path: `/l/${i.leagueId}/matchup`, details: { winProbability: wp, ...(started ? { preGame: true, startersStarted: started } : {}) } });
   }
   return out;
 }

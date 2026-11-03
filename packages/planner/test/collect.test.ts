@@ -155,6 +155,28 @@ describe("collectRecommendations", () => {
   });
 });
 
+describe("collectRecommendations by season (audit BUG-071)", () => {
+  it("grades one season: the newest the league carries, or the one asked for; last season's weeks never mix in", async () => {
+    const { db } = handle;
+    const S = "seasons";
+    await db.insert(leagues).values({ id: S, name: "Seasons", sport: "nfl", platform: "yahoo" });
+    const intent = (season: number, week: number, add: string) =>
+      recordIntent(db, { leagueId: S, period: { season, week }, type: "add", payload: { add, drop: null, position: "WR" }, actor: "planner", explanation: { summary: `add ${add}` } });
+    await intent(2025, 5, "old5");
+    await intent(2026, 3, "new3");
+    await saveSnapshot(db, { leagueId: S, source: "planner", kind: "trade-ideas", periodKey: "2025-w04", fetchedAt: new Date(Date.now() - 5000), payload: { ideas: [{ team: 3, offer: { give: ["c"], get: ["oldIdea"] }, giveNames: ["c"], getNames: ["oldIdea"], grade: grade(2) }] } });
+    await recordPlan(db, plan(5, [], { leagueId: S, period: { season: 2025, week: 5 }, periodKey: "2025-w05", tradeOffers: [{ offer: { id: "o", otherTeam: 2, give: ["a"], get: ["oldOffer"] }, graded: { offer: { team: 2, give: ["a"], get: ["oldOffer"] }, giveNames: ["a"], getNames: ["oldOffer"], grade: grade(1), weeks: [5], notes: [] } }] }), { mode: "observe" });
+    const adds = (rs: Recommendation[]) => rs.flatMap((r) => r.add).sort();
+    // Week 6 of 2026: the 2025 rows (weeks 4 and 5, both ≤ 6) stay out.
+    const now = await collectRecommendations(db, { id: S, myTeam: 1 }, 6);
+    expect(adds(now)).toEqual(["new3"]);
+    expect(now.every((r) => r.season === 2026)).toBe(true);
+    const last = await collectRecommendations(db, { id: S, myTeam: 1 }, 17, { season: 2025 });
+    expect(adds(last)).toEqual(["old5", "oldIdea", "oldOffer"]);
+    expect(last.every((r) => r.season === 2025)).toBe(true);
+  });
+});
+
 describe("recordPlan with expected gains", () => {
   it("keeps `expected` in the explanation so the idempotency key, and the row, do not change when a forecast does", async () => {
     const { db } = handle;

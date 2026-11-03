@@ -164,13 +164,18 @@ export function collapseRecommendations(recs: readonly Recommendation[]): Recomm
 }
 
 /**
- * Every recommendation for the league through `throughWeek`: the planner's ledger rows (any status),
+ * Every recommendation for the league through `throughWeek` of one season: the planner's ledger rows (any status),
  * the top three ideas of each trade-ideas snapshot and the incoming offers held for Kyle's call, with
- * outcomes from the ledger and the roster imports that came after each one.
+ * outcomes from the ledger and the roster imports that came after each one. The season is `opts.season`, else the
+ * newest season the league's rows and snapshots carry (audit BUG-071: filtered by week alone, last season's rows mixed in).
  */
-export async function collectRecommendations(db: Db, league: { id: string; myTeam: number }, throughWeek: number, opts: { ideasPerSnapshot?: number } = {}): Promise<Recommendation[]> {
-  const rows = (await db.select().from(actions).where(eq(actions.leagueId, league.id)))
-    .filter((a) => RECOMMENDATION_TYPES.has(a.type) && (weekOf(a.periodKey) ?? Infinity) <= throughWeek);
+export async function collectRecommendations(db: Db, league: { id: string; myTeam: number }, throughWeek: number, opts: { ideasPerSnapshot?: number; season?: number } = {}): Promise<Recommendation[]> {
+  const allRows = (await db.select().from(actions).where(eq(actions.leagueId, league.id))).filter((a) => RECOMMENDATION_TYPES.has(a.type));
+  const allIdeaSnaps = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "trade-ideas"))).orderBy(asc(snapshots.fetchedAt));
+  const allPlanSnaps = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"))).orderBy(asc(snapshots.fetchedAt));
+  const season = opts.season ?? Math.max(0, ...[...allRows, ...allIdeaSnaps, ...allPlanSnaps].map((r) => seasonOf(r.periodKey) ?? 0));
+  const inScope = (periodKey: string | null) => seasonOf(periodKey) === season && (weekOf(periodKey) ?? Infinity) <= throughWeek;
+  const rows = allRows.filter((a) => inScope(a.periodKey));
   const events = rows.length ? await db.select().from(actionEvents).where(inArray(actionEvents.actionId, rows.map((r) => r.id))).orderBy(asc(actionEvents.at)) : [];
   const eventsOf = new Map<string, typeof events>();
   for (const e of events) {
@@ -219,8 +224,7 @@ export async function collectRecommendations(db: Db, league: { id: string; myTea
     });
   }
 
-  const ideaSnaps = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "trade-ideas"))).orderBy(asc(snapshots.fetchedAt)))
-    .filter((s) => (weekOf(s.periodKey) ?? Infinity) <= throughWeek);
+  const ideaSnaps = allIdeaSnaps.filter((s) => inScope(s.periodKey));
   const top = opts.ideasPerSnapshot ?? 3;
   for (const s of ideaSnaps) {
     const snap = s.payload as Pick<TradeIdeasSnapshot, "ideas">;
@@ -238,8 +242,7 @@ export async function collectRecommendations(db: Db, league: { id: string; myTea
     }
   }
 
-  const planSnaps = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"))).orderBy(asc(snapshots.fetchedAt)))
-    .filter((s) => (weekOf(s.periodKey) ?? Infinity) <= throughWeek);
+  const planSnaps = allPlanSnaps.filter((s) => inScope(s.periodKey));
   for (const s of planSnaps) {
     const plan = s.payload as Pick<Plan, "tradeOffers">;
     for (const o of plan.tradeOffers ?? []) {
@@ -287,7 +290,8 @@ export interface GradedRecommendation extends Recommendation {
 /**
  * Weekly deltas for every record from its first week through `throughWeek`: the points the added
  * players scored minus the dropped ones, under the league's rules. A player with no row whose team
- * played is counted as 0 and listed under noBoxScore; a bye is 0.
+ * played is counted as 0 and listed under noBoxScore; a bye is 0. A one-week move (a K / DEF stream, whose only
+ * expectation is `gainThisWeek`) is graded over its own week alone (audit BUG-066).
  */
 export function gradeRecommendations(rs: Ruleset, recs: readonly Recommendation[], facts: readonly PlayerWeekFact[], throughWeek: number): GradedRecommendation[] {
   const byKey = new Map<string, PlayerWeekFact>();
@@ -310,7 +314,8 @@ export function gradeRecommendations(rs: Ruleset, recs: readonly Recommendation[
   };
   return recs.map((r) => {
     const weeks: number[] = [];
-    for (let w = r.week; w <= throughWeek; w++) weeks.push(w);
+    const oneWeek = isOneWeekMove(r.expected);
+    for (let w = r.week; w <= (oneWeek ? Math.min(r.week, throughWeek) : throughWeek); w++) weeks.push(w);
     const weekly: WeeklyDelta[] = weeks.map((w) => {
       const missing: string[] = [];
       const added = r.add.reduce((t, id) => t + points(r.season, w, id, missing), 0);
@@ -327,6 +332,11 @@ export function gradeRecommendations(rs: Ruleset, recs: readonly Recommendation[
       expectedPerWeek, realizedMinusExpected: expectedPerWeek !== undefined && weeks.length ? perWeek - expectedPerWeek : undefined, names: recNames,
     };
   });
+}
+
+/** A move the planner valued for this week alone: an expectation carrying only `gainThisWeek` (a K / DEF stream). */
+export function isOneWeekMove(expected: ExpectedGain | undefined): boolean {
+  return !!expected && expected.gainThisWeek !== undefined && expected.gainRos === undefined && expected.perWeek === undefined;
 }
 
 export interface SummaryRow {
