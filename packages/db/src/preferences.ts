@@ -3,9 +3,9 @@
  * automation ladder or anything else the settings already hold.
  */
 import { ACTION_TYPES, AUTOMATION_LEVELS } from "@fa/core";
-import { eq } from "drizzle-orm";
 import type { Db } from "./client";
-import { type InjuryOverride, type LeagueSettings, type TradeNote, leagues } from "./schema";
+import type { InjuryOverride, LeagueSettings, TradeNote } from "./schema";
+import { editLeagueSettings } from "./site-settings";
 
 /** The positions an override's name is tried at when the entry gives none (DEF is never injured). */
 const OVERRIDE_POSITIONS = ["QB", "RB", "WR", "TE", "K"] as const;
@@ -115,8 +115,21 @@ function resolveOverridePlayer(
  * registry_from_file), which writes the file's and forgets the site edits.
  */
 export async function applyPreferences(db: Db, leagueId: string, resolved: ResolvedPreferences, opts: { overwrite?: boolean } = {}): Promise<LeagueSettings> {
-  const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId));
-  if (!row) throw new Error(`League ${leagueId} is not in the database`);
+  // In one transaction holding the league's row: a site edit at the same moment is kept, not overwritten (audit BUG-050).
+  return editLeagueSettings(
+    db,
+    leagueId,
+    (settings) => {
+      const next = preferencesFromFile(settings, resolved, opts);
+      return { next, result: next };
+    },
+    missingLeague,
+  );
+}
+
+const missingLeague = (leagueId: string) => new Error(`League ${leagueId} is not in the database`);
+
+function preferencesFromFile(settings: LeagueSettings, resolved: ResolvedPreferences, opts: { overwrite?: boolean }): LeagueSettings {
   const fromFile: LeagueSettings = {
     protectedPlayerIds: resolved.protectedPlayerIds,
     protectedPlayers: resolved.protectedPlayers,
@@ -126,12 +139,11 @@ export async function applyPreferences(db: Db, leagueId: string, resolved: Resol
     valuableMargin: resolved.valuableMargin,
     stashMargin: resolved.stashMargin,
   };
-  const keep = new Set<string>(opts.overwrite ? [] : (row.settings.siteEdits?.preferences ?? []));
+  const keep = new Set<string>(opts.overwrite ? [] : (settings.siteEdits?.preferences ?? []));
   if (keep.has("protectedPlayers")) keep.add("protectedPlayerIds");
-  const next: LeagueSettings = { ...row.settings, breakouts: resolved.breakouts, injuryOverrides: resolved.injuryOverrides };
+  const next: LeagueSettings = { ...settings, breakouts: resolved.breakouts, injuryOverrides: resolved.injuryOverrides };
   for (const [k, v] of Object.entries(fromFile)) if (!keep.has(k)) (next as Record<string, unknown>)[k] = v;
   if (opts.overwrite && next.siteEdits?.preferences) next.siteEdits = { ...next.siteEdits, preferences: [] };
-  await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
   return next;
 }
 
@@ -152,19 +164,24 @@ export async function applyAutomation(
 ): Promise<LeagueSettings> {
   checkLevels("automation", automation);
   if (opts.afterFirstSave) checkLevels("automationAfterFirstSave", opts.afterFirstSave);
-  const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId));
-  if (!row) throw new Error(`League ${leagueId} is not in the database`);
-  const keep = new Set<string>(opts.overwrite ? [] : (row.settings.siteEdits?.automation ?? []));
-  const fileLevels = Object.fromEntries(Object.entries(automation).filter(([t]) => !keep.has(t)));
-  const next: LeagueSettings = { ...row.settings, automation: { ...row.settings.automation, ...fileLevels } };
-  if (opts.afterFirstSave) {
-    const after = Object.fromEntries(Object.entries(opts.afterFirstSave).filter(([t]) => !keep.has(t)));
-    if (Object.keys(after).length) next.automationAfterFirstSave = after;
-    else delete next.automationAfterFirstSave;
-  } else if (opts.afterFirstSave === null) delete next.automationAfterFirstSave;
-  if (opts.overwrite && next.siteEdits?.automation) next.siteEdits = { ...next.siteEdits, automation: [] };
-  await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
-  return next;
+  // In one transaction holding the league's row: a site edit at the same moment is kept, not overwritten (audit BUG-050).
+  return editLeagueSettings(
+    db,
+    leagueId,
+    (settings) => {
+      const keep = new Set<string>(opts.overwrite ? [] : (settings.siteEdits?.automation ?? []));
+      const fileLevels = Object.fromEntries(Object.entries(automation).filter(([t]) => !keep.has(t)));
+      const next: LeagueSettings = { ...settings, automation: { ...settings.automation, ...fileLevels } };
+      if (opts.afterFirstSave) {
+        const after = Object.fromEntries(Object.entries(opts.afterFirstSave).filter(([t]) => !keep.has(t)));
+        if (Object.keys(after).length) next.automationAfterFirstSave = after;
+        else delete next.automationAfterFirstSave;
+      } else if (opts.afterFirstSave === null) delete next.automationAfterFirstSave;
+      if (opts.overwrite && next.siteEdits?.automation) next.siteEdits = { ...next.siteEdits, automation: [] };
+      return { next, result: next };
+    },
+    missingLeague,
+  );
 }
 
 function checkLevels(block: string, levels: Record<string, unknown>): void {

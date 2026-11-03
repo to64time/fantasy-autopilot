@@ -118,6 +118,10 @@ describe("the Hawks' day", () => {
     const failed = planHawksDay({ ruleset, roster, sources: { ...src, ruleset, dynastyError: "dynasty inputs not loaded: 404" }, date: "2026-10-21", fit, crosswalk, dynastyFit });
     expect(failed.dynasty).toMatchObject({ values: [], note: "dynasty inputs not loaded: 404" });
     expect(failed.plan.starters.length).toBe(base.plan.starters.length);
+    // The season is still the one the sources were loaded for, not 0 (audit BUG-020); 0 only when nothing says it.
+    expect(failed.dynasty!.currentSeason).toBe(0);
+    const failedWithSeason = planHawksDay({ ruleset, roster, sources: { ...src, ruleset, season: 2027, dynastyError: "dynasty inputs not loaded: 404" }, date: "2026-10-21", fit, crosswalk, dynastyFit });
+    expect(failedWithSeason.dynasty).toMatchObject({ currentSeason: 2027, values: [] });
     // No fit: no dynasty block at all.
     expect(planHawksDay({ ruleset, roster, sources: withDynasty, date: "2026-10-21", fit, crosswalk }).dynasty).toBeUndefined();
   });
@@ -551,7 +555,7 @@ describe("the Hawks' day", () => {
         opened++;
         return new FantraxClient(new BrowserFantraxTransport({ connect: async () => { throw new Error("ECONNREFUSED"); }, cookie: "a=1" }), "x", { allowWrites: true });
       };
-      expect(await executeHawksSubmitted(db, { client: unavailable, now: new Date("2026-10-21T18:00:00Z") })).toEqual({ considered: 0, results: [] });
+      expect(await executeHawksSubmitted(db, { client: unavailable, now: new Date("2026-10-21T18:00:00Z") })).toEqual({ considered: 0, results: [], raised: [], blocking: [] });
       expect(opened).toBe(0);
 
       const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-21" }, type: "set_lineup", payload: { lineup: [{ slot: "G", playerId: "03e6u" }], fantraxPeriod: 2 }, actor: "planner:hawks" });

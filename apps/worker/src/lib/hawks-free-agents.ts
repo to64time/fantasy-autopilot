@@ -21,7 +21,7 @@ import { and, desc, eq, gte } from "drizzle-orm";
 import type { DynastyFit, NbaFit } from "@fa/models";
 import { type NameGuard, type NbaIdCrosswalk, dynastyPlayerInputs, resolveNbaIds } from "@fa/planner";
 import { type HawksSources, type HawksTeamValues, hawksTeamValues } from "./hawks";
-import { boardValues, seasonPace } from "./hawks-contracts";
+import { boardValues, knownSeason, nbaSeasonOfDay, seasonPace } from "./hawks-contracts";
 
 export const HAWKS = "hawks";
 export const FREE_AGENT_TEAM = "free-agents";
@@ -200,7 +200,8 @@ export async function buildFreeAgents(db: Db, b: FreeAgentBuild): Promise<{ snap
   const mine = b.values.find((v) => v.teamId === b.myTeamId)!;
   const seasons = b.dynastyFit.window.seasons;
   const cap = (await latestPayload<{ page: FodsCapPage }>(db, "fods-my-team"))?.payload.page;
-  const currentSeason = mine.dynasty?.currentSeason ?? b.sources.dynasty?.currentSeason ?? 2027;
+  // 0 (a dynasty block without inputs) is no season (audit BUG-020): the sources' own season, else today's.
+  const currentSeason = knownSeason(mine.dynasty?.currentSeason) ?? knownSeason(b.sources.dynasty?.currentSeason) ?? knownSeason(b.sources.season) ?? nbaSeasonOfDay(b.date);
   const k = Math.max(0, b.competeSeason - currentSeason);
   const line = starterLine(b.values.flatMap((v) => boardValues(v)), k, "compete", 6 * b.values.length);
   const lists = freeAgentLists(inputs, rosterState(mine, seasons, cap), {

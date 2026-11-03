@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, hawksPlanBookings, hawksPreTipBooking } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -28,16 +28,50 @@ describe("dailyBookings", () => {
     expect(b[0]!.idempotencyKey).toBe("hypeseason|6|T-90|2026-10-15T22:45:00.000Z");
     expect(b[0]!.focus).toBeUndefined();
   });
-  it("on Sunday books the 8:30 plan and one T-90 per kickoff slot, naming every game in the slot", () => {
+  it("on Sunday books the 8:30 plan and one T-90 per later kickoff slot, naming every game in the slot", () => {
     const now = new Date("2026-10-18T11:00:00Z"); // Sun Oct 18, 04:00 PDT
     const b = dailyBookings({ games, now, league, tz });
+    // The 10:00 slot's T-90 falls on the 8:30 plan itself: one run, not two at the same instant (audit BUG-057); it
+    // carries the slot, so its lock check is still booked.
     expect(b.map((x) => [x.reason, at(x)])).toEqual([
-      ["T-90 DET@KC NYJ@MIA", "2026-10-18T15:30:00.000Z"],
       ["Sunday 8:30 plan", "2026-10-18T15:30:00.000Z"],
       ["T-90 SEA@ARI", "2026-10-18T18:55:00.000Z"],
       ["T-90 GB@DAL", "2026-10-18T22:50:00.000Z"],
     ]);
+    expect(b[0]!.lockSlot).toEqual({ kickoff: new Date("2026-10-18T17:00:00Z"), games: "DET@KC NYJ@MIA" });
+    expect(b[0]!.idempotencyKey).toBe("hypeseason|6|Sunday 8:30 plan|2026-10-18T15:30:00.000Z");
     expect(new Set(b.map((x) => x.idempotencyKey)).size).toBe(b.length);
+    expect(lockCheckBookings(b, now, "hypeseason").map((c) => [c.slot, c.at.toISOString(), c.idempotencyKey])).toEqual([
+      ["DET@KC NYJ@MIA", "2026-10-18T16:30:00.000Z", "hypeseason|6|lock-check|2026-10-18T17:00:00.000Z"],
+      ["SEA@ARI", "2026-10-18T19:55:00.000Z", "hypeseason|6|lock-check|2026-10-18T20:25:00.000Z"],
+      ["GB@DAL", "2026-10-18T23:50:00.000Z", "hypeseason|6|lock-check|2026-10-19T00:20:00.000Z"],
+    ]);
+  });
+  it("a T-90 whose time has passed runs at once while its kickoff is ahead, keyed on when it was due; its lock check too while ahead", () => {
+    // A London game at 6:30 AM PT: T-90 at 5:00; the 4 AM planner fired late, at 5:10 (audit BUG-058).
+    const london = [game(8, "JAX", "NYJ", "2026-11-01T14:30:00Z"), game(8, "CAR", "GB", "2026-11-01T18:00:00Z")];
+    const now = new Date("2026-11-01T13:10:00Z"); // Sun Nov 1, 05:10 PST
+    const b = dailyBookings({ games: london, now, league: { id: "hypeseason" }, tz });
+    expect(b.map((x) => [x.reason, at(x), x.dueAt?.toISOString()])).toEqual([
+      ["T-90 JAX@NYJ", "2026-11-01T13:10:00.000Z", "2026-11-01T13:00:00.000Z"],
+      ["Sunday 8:30 plan", "2026-11-01T16:30:00.000Z", undefined],
+    ]);
+    expect(b[0]!.idempotencyKey).toBe("hypeseason|8|T-90|2026-11-01T13:00:00.000Z");
+    // A re-run of the planner minutes later books the same key (Trigger.dev dedupes it), and the cloud read keeps its key.
+    const again = dailyBookings({ games: london, now: new Date("2026-11-01T13:20:00Z"), league: { id: "hypeseason" }, tz });
+    expect(again[0]!.idempotencyKey).toBe(b[0]!.idempotencyKey);
+    expect(cloudReadBookings(again, new Date("2026-11-01T13:20:00Z"), "hypeseason")[0]!.idempotencyKey).toBe(cloudReadBookings(b, now, "hypeseason")[0]!.idempotencyKey);
+    // The lock check (6:00 AM) is still ahead: booked; at 6:05 it is past, the T-90 still runs at once.
+    expect(lockCheckBookings(b, now, "hypeseason").map((c) => [c.slot, c.at.toISOString()])).toEqual([
+      ["JAX@NYJ", "2026-11-01T14:00:00.000Z"],
+      ["CAR@GB", "2026-11-01T17:30:00.000Z"],
+    ]);
+    const late = new Date("2026-11-01T14:05:00Z");
+    const b2 = dailyBookings({ games: london, now: late, league: { id: "hypeseason" }, tz });
+    expect(b2.map((x) => [x.reason, at(x)])).toEqual([["T-90 JAX@NYJ", "2026-11-01T14:05:00.000Z"], ["Sunday 8:30 plan", "2026-11-01T16:30:00.000Z"]]);
+    expect(lockCheckBookings(b2, late, "hypeseason").map((c) => c.slot)).toEqual(["CAR@GB"]);
+    // Once the kickoff itself has passed, nothing is booked for it.
+    expect(dailyBookings({ games: london, now: new Date("2026-11-01T14:31:00Z"), league: { id: "hypeseason" }, tz }).map((x) => x.reason)).toEqual(["Sunday 8:30 plan"]);
   });
   it("after Sunday's early games have kicked off, the week is still 6 and only the later slots are booked", () => {
     const now = new Date("2026-10-18T17:30:00Z"); // Sun 10:30 PDT, early games under way
@@ -61,21 +95,30 @@ describe("dailyBookings", () => {
     const now = new Date("2026-10-18T11:00:00Z");
     const mine = new Set(["KC", "DAL"]); // DET@KC shares a slot with NYJ@MIA; GB@DAL is the night game; SEA@ARI has nobody of mine
     const b = dailyBookings({ games, now, league, tz, myNflTeams: mine });
-    expect(b.map((x) => x.reason)).toEqual(["T-90 DET@KC", "Sunday 8:30 plan", "T-90 GB@DAL"]);
-    expect(dailyBookings({ games, now, league: { id: "x" }, tz, myNflTeams: new Set(["CIN"]) }).map((x) => x.reason)).toEqual(["Sunday 8:30 plan"]);
+    expect(b.map((x) => x.reason)).toEqual(["Sunday 8:30 plan", "T-90 GB@DAL"]);
+    expect(b[0]!.lockSlot?.games).toBe("DET@KC");
+    // No slot of mine at 10:00: the Sunday plan is booked on its own, with no lock check.
+    const none = dailyBookings({ games, now, league: { id: "x" }, tz, myNflTeams: new Set(["CIN"]) });
+    expect(none.map((x) => x.reason)).toEqual(["Sunday 8:30 plan"]);
+    expect(none[0]!.lockSlot).toBeUndefined();
   });
   it("keys each run on its own instant: an evening re-run and the next 4 AM run book the same runs once", () => {
     const evening = dailyBookings({ games, now: new Date("2026-10-18T04:00:00Z"), league, tz }); // Sat Oct 17, 21:00 PDT
     const morning = dailyBookings({ games, now: new Date("2026-10-18T11:00:00Z"), league, tz }); // Sun Oct 18, 04:00 PDT
     const shared = morning.filter((m) => evening.some((e) => e.at.getTime() === m.at.getTime() && e.reason === m.reason));
-    expect(shared.map((x) => x.reason)).toEqual(["T-90 DET@KC NYJ@MIA", "T-90 SEA@ARI", "T-90 GB@DAL"]);
+    // The Saturday-evening run books the early slot as the Sunday plan too (decided from the run's own instant), so the
+    // two runs share its key and nothing fires twice at 8:30 (audit BUG-057).
+    expect(shared.map((x) => x.reason)).toEqual(["Sunday 8:30 plan", "T-90 SEA@ARI", "T-90 GB@DAL"]);
     for (const m of shared) expect(evening.find((e) => e.at.getTime() === m.at.getTime() && e.reason === m.reason)!.idempotencyKey).toBe(m.idempotencyKey);
     expect(cloudReadBookings(evening, new Date("2026-10-18T04:00:00Z"), "hypeseason").map((r) => r.idempotencyKey)).toEqual(
       cloudReadBookings(shared, new Date("2026-10-18T11:00:00Z"), "hypeseason").map((r) => r.idempotencyKey),
     );
     // A slot's game list changing with my rostered teams does not book that slot twice.
     const narrower = dailyBookings({ games, now: new Date("2026-10-18T11:00:00Z"), league, tz, myNflTeams: new Set(["KC"]) });
-    expect(narrower.find((x) => x.reason === "T-90 DET@KC")!.idempotencyKey).toBe(morning.find((x) => x.reason === "T-90 DET@KC NYJ@MIA")!.idempotencyKey);
+    expect(narrower.find((x) => x.reason === "T-90 SEA@ARI")).toBeUndefined();
+    expect(narrower.find((x) => x.lockSlot?.games === "DET@KC")!.idempotencyKey).toBe(morning.find((x) => x.lockSlot?.games === "DET@KC NYJ@MIA")!.idempotencyKey);
+    const night = dailyBookings({ games, now: new Date("2026-10-18T11:00:00Z"), league, tz, myNflTeams: new Set(["GB"]) });
+    expect(night.find((x) => x.reason === "T-90 GB@DAL")!.idempotencyKey).toBe(morning.find((x) => x.reason === "T-90 GB@DAL")!.idempotencyKey);
   });
   it("books nothing once the schedule has no game left", () => {
     expect(dailyBookings({ games, now: new Date("2026-10-24T11:00:00Z"), league, tz })).toEqual([]);
@@ -83,7 +126,7 @@ describe("dailyBookings", () => {
   it("is DST-safe: in December the Sunday plan is 08:30 PST", () => {
     const dec = [game(14, "A", "B", "2026-12-13T18:00:00Z")];
     const b = dailyBookings({ games: dec, now: new Date("2026-12-13T12:00:00Z"), league: { id: "x" }, tz });
-    expect(b.map((x) => [x.reason, at(x)])).toEqual([["T-90 A@B", "2026-12-13T16:30:00.000Z"], ["Sunday 8:30 plan", "2026-12-13T16:30:00.000Z"]]);
+    expect(b.map((x) => [x.reason, at(x), x.lockSlot?.games])).toEqual([["Sunday 8:30 plan", "2026-12-13T16:30:00.000Z", "A@B"]]);
   });
 });
 

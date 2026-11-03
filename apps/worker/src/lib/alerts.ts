@@ -5,7 +5,11 @@
  * move the ladder does not allow is alerted with Open Yahoo / Done / Skip and waits in `alerted`.
  */
 import { executionPolicy } from "@fa/core";
-import type { LeagueSettings } from "@fa/db";
+import { type Db, type LeagueSettings, raiseException, resolveOpenExceptions, snapshots } from "@fa/db";
+import { type FreshnessResult, saveSnapshot } from "@fa/ingest";
+import { pacificDay } from "@fa/planner";
+import { and, eq } from "drizzle-orm";
+
 /** The moves at automation level `auto`: the planner submits them itself, with a push instead of an Approve alert. */
 export function autoMoves<A extends { type: string }>(actions: readonly A[], settings: LeagueSettings): A[] {
   return actions.filter((a) => executionPolicy(settings.automation?.[a.type as keyof NonNullable<LeagueSettings["automation"]>]) === "auto");
@@ -33,4 +37,84 @@ export function heldPush(leagueId: string, reason: string, blocking: ReadonlyArr
     title: `${leagueId}: ${reason} held, nothing proposed`,
     body: `${blocking.length === 1 ? "An open exception holds" : `${blocking.length} open exceptions hold`} every move:\n${lines.join("\n")}\nResolve ${blocking.length === 1 ? "it" : "them"} on the site's Exceptions page; until then no lineup is proposed and no approved move is saved.`,
   };
+}
+
+/** Snapshots noting which exceptions Kyle has already been pushed about on a Pacific day (`periodKey` = the day). */
+export const HELD_PUSHED_KIND = "held-pushed";
+
+/** The exception ids already pushed about today for this league. */
+async function pushedToday(db: Db, leagueId: string, day: string): Promise<Set<string>> {
+  const rows = await db.select({ payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, HELD_PUSHED_KIND), eq(snapshots.periodKey, day)));
+  return new Set(rows.flatMap((r) => (r.payload as { ids?: string[] }).ids ?? []));
+}
+
+/** Note exceptions Kyle was just pushed about (the push that raised them), so the day's held push does not repeat them. */
+export async function notePushed(db: Db, leagueId: string, ids: readonly string[], now: Date): Promise<void> {
+  if (!ids.length) return;
+  await saveSnapshot(db, { leagueId, source: "worker", kind: HELD_PUSHED_KIND, periodKey: pacificDay(now), fetchedAt: now, payload: { ids: [...ids] } });
+}
+
+/**
+ * The held push for a run that open exceptions skipped, at most once per exception per Pacific day (audit BUG-005: the
+ * Hawks' runs and executor passes were skipped in silence; three plan runs a day and an executor pass every quarter
+ * hour would make one per run a flood). Sent when any blocking exception has not been pushed about today, listing them
+ * all; noted only once a channel took it, so a failed push is tried again at the next skipped run.
+ */
+export async function heldPushOncePerDay(
+  db: Db,
+  input: { leagueId: string; label: string; reason: string; blocking: ReadonlyArray<{ id: string; kind: string; message: string }>; now: Date; send: (p: { title: string; body: string }) => Promise<unknown> },
+): Promise<{ pushed: boolean; error?: string }> {
+  if (!input.blocking.length) return { pushed: false };
+  const done = await pushedToday(db, input.leagueId, pacificDay(input.now));
+  const fresh = input.blocking.filter((e) => !done.has(e.id));
+  if (!fresh.length) return { pushed: false };
+  try {
+    await input.send(heldPush(input.label, input.reason, input.blocking));
+  } catch (e) {
+    return { pushed: false, error: (e as Error).message };
+  }
+  await notePushed(db, input.leagueId, fresh.map((e) => e.id), input.now);
+  return { pushed: true };
+}
+
+const dataTime = (d: Date, tz: string) => `${new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(d)} PT`;
+
+/**
+ * What a run held by stale inputs says (audit BUG-023): the exception's message names each stale source by its data's
+ * own time in Pacific (stable while the source stays put, so one open exception per stale spell), the push says which
+ * run held and what Kyle can do.
+ */
+export function stalePush(leagueId: string, reason: string, r: FreshnessResult, tz: string): { title: string; body: string; message: string } {
+  const lines = r.stale.map((s) => `${s.source}: data from ${dataTime(s.asOf ?? s.fetchedAt, tz)}${s.basis === "scrape-date" ? " (scrape date)" : s.basis === "last-modified" ? " (last update upstream)" : ""}, older than its ${s.limitHours}h limit`);
+  return {
+    title: `${leagueId}: ${reason} held, data stale`,
+    body: `${lines.map((l) => `• ${l}`).join("\n")}\nNothing is proposed from stale data. If a kickoff is near, set the lineup on Yahoo yourself; the next run plans again once the source updates.`,
+    message: lines.join("; "),
+  };
+}
+
+/**
+ * A run whose inputs are stale holds (the gate's rule: never act on stale data), and Kyle hears it at every run it
+ * holds. The exception is informational (`blocks: false`): `openExceptions` ignores a `blocks` scope, so the blocking
+ * one raised before held every later run and approved move of the league with no push, even once the data was fresh.
+ */
+export async function holdOnStale(
+  db: Db,
+  input: { leagueId: string; reason: string; mode: "observe" | "recommend"; fresh: FreshnessResult; tz: string; send: (p: { title: string; body: string }) => Promise<unknown>; warn?: (message: string, data: Record<string, unknown>) => void },
+): Promise<{ message: string; pushed: boolean }> {
+  const p = stalePush(input.leagueId, input.reason, input.fresh, input.tz);
+  await raiseException(db, { leagueId: input.leagueId, kind: "stale-data", message: p.message, blocks: false });
+  if (input.mode === "observe") return { message: p.message, pushed: false };
+  try {
+    await input.send({ title: p.title, body: p.body });
+    return { message: p.message, pushed: true };
+  } catch (e) {
+    input.warn?.("stale-data push failed", { error: (e as Error).message });
+    return { message: p.message, pushed: false };
+  }
+}
+
+/** Fresh inputs again: the league's open stale-data exceptions are resolved; returns how many. */
+export function clearStale(db: Db, leagueId: string, now: Date): Promise<number> {
+  return resolveOpenExceptions(db, leagueId, "stale-data", `inputs fresh again at ${now.toISOString()}`);
 }

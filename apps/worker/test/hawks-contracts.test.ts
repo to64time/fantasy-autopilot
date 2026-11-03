@@ -7,12 +7,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type FodsContract, type FodsRostersPage, NBA_FRANCHISES, parseMyTeamPage } from "@fa/connector-fods";
-import { actionEvents, actions, applyDecision, leagues, snapshots } from "@fa/db";
+import { actionEvents, actions, applyDecision, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import { parseTradeRules } from "@fa/planner";
-import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, boardValues, contractReminders, frontOfficeConfig, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
+import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, boardValues, contractReminders, frontOfficeConfig, knownSeason, nbaSeasonOfDay, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
 import { hawksConfig, tradeWindow } from "../src/lib/hawks";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -188,6 +188,66 @@ describe("the reminders: push + to-do, 14 and 3 days before", () => {
     await saveFods(db, dec31, { withoutKuzma: true });
     await refreshContractBoard(db, { now: dec31, ruleset, season: 2027, league: leagueInput(dec31), fo: FO });
     expect(await contractReminders(db, { now: dec31, notify })).toMatchObject({ cancelled: 1, pushes: 0 });
+    await close();
+  });
+
+  it("a push that fails is noted nothing and goes out at the next run, the first and the 3-day one alike (audit BUG-059)", async () => {
+    const dec18 = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(dec18);
+    await refreshContractBoard(db, { now: dec18, ruleset, season: 2027, league: leagueInput(dec18), fo: FO });
+    const pushes: ReminderPush[] = [];
+    let down = true;
+    const notify = async (p: ReminderPush) => {
+      if (down) throw new Error("every push channel failed");
+      pushes.push(p);
+    };
+    // The rows go on the to-do; the push fails and is counted, not noted.
+    expect(await contractReminders(db, { now: dec18, notify })).toMatchObject({ created: 5, pushes: 0, failed: 1, errors: ["final-year-extensions: every push channel failed"] });
+    // The 3 PM run: the same first push, now delivered, once.
+    down = false;
+    expect(await contractReminders(db, { now: new Date("2026-12-18T23:00:00Z"), notify })).toMatchObject({ created: 0, pushes: 1, failed: 0 });
+    expect(pushes[0]!.title).toBe("Hawks: the extension deadline is Jan 1 (in 14 days)");
+    expect(pushes[0]!.body).toContain("On your to-do");
+    expect(await contractReminders(db, { now: new Date("2026-12-19T17:00:00Z"), notify })).toMatchObject({ pushes: 0 });
+    // Dec 29: the 3-day push fails, then goes out at the next run, once.
+    down = true;
+    const dec29 = new Date("2026-12-29T17:00:00Z");
+    expect(await contractReminders(db, { now: dec29, notify })).toMatchObject({ pushes: 0, failed: 1 });
+    expect(await db.select().from(actionEvents).where(eq(actionEvents.note, "3-day reminder"))).toHaveLength(0);
+    down = false;
+    expect(await contractReminders(db, { now: new Date("2026-12-29T23:00:00Z"), notify })).toMatchObject({ pushes: 1 });
+    expect(pushes[1]!.body).toContain("Still open on your to-do");
+    expect(await contractReminders(db, { now: new Date("2026-12-30T17:00:00Z"), notify })).toMatchObject({ pushes: 0 });
+    await close();
+  });
+
+  it("a board without dynasty inputs (season 0) keys nothing on season 0; old 0-keyed rows are cancelled or expire (audit BUG-020)", async () => {
+    const dec18 = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(dec18);
+    // Tonight's map with no dynasty inputs for my team: season 0 and no later values. The board still counts 2027.
+    const noDynasty = { ...l.values, [MINE]: { ...l.values[MINE]!, dynasty: { currentSeason: 0, values: [] } } };
+    const snap = (await refreshContractBoard(db, { now: dec18, ruleset, season: 2027, league: { values: noDynasty, myTeamId: MINE, at: dec18 }, fo: FO }))!;
+    expect(snap.currentSeason).toBe(2027);
+    // A board saved before the fix said 0; a reminder row was keyed on it.
+    await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: "hawks-contracts", periodKey: snap.date, fetchedAt: new Date("2026-12-18T17:01:00Z"), payload: { ...snap, currentSeason: 0 } });
+    const item = snap.deadlines.find((d) => d.id === "final-year-extensions")!.items[0]!;
+    const old = await recordIntent(db, { leagueId: "hawks", period: { season: 0, date: "2027-01-01" }, type: "contract", payload: { deadline: "final-year-extensions", player: item.cardId }, actor: "operations:contracts", explanation: { summary: item.text } });
+    await transition(db, { actionId: old.action.id, from: "proposed", to: "alerted", actor: "operations:contracts" });
+    const stray = await recordIntent(db, { leagueId: "hawks", period: { season: 0, date: "2026-12-20" }, type: "contract", payload: { deadline: "some-old-deadline", player: "x" }, actor: "operations:contracts" });
+    await transition(db, { actionId: stray.action.id, from: "proposed", to: "alerted", actor: "operations:contracts" });
+    const pushes: ReminderPush[] = [];
+    const r = await contractReminders(db, { now: dec18, notify: async (p) => void pushes.push(p) });
+    expect(r).toMatchObject({ created: 5, pushes: 1, cancelled: 1 });
+    const rows = await db.select().from(actions).where(eq(actions.type, "contract"));
+    expect(rows.filter((x) => x.status === "alerted").map((x) => x.periodKey).sort()).toEqual(["0-2026-12-20", ...Array(5).fill("2027-2027-01-01")]);
+    expect(rows.find((x) => x.id === old.action.id)!.status).toBe("cancelled");
+    // A 0-keyed row of a passed deadline expires like any other.
+    expect(await contractReminders(db, { now: new Date("2026-12-21T17:00:00Z"), notify: async () => undefined })).toMatchObject({ expired: 1 });
+    expect((await db.select().from(actions).where(eq(actions.id, stray.action.id)))[0]!.status).toBe("expired");
+    expect(knownSeason(0)).toBeUndefined();
+    expect(knownSeason(2027)).toBe(2027);
+    expect(nbaSeasonOfDay("2026-11-02")).toBe(2027);
+    expect(nbaSeasonOfDay("2027-03-01")).toBe(2027);
     await close();
   });
 });

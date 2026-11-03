@@ -8,6 +8,8 @@
  * passed every check, so a run with nothing approved costs no Browserless time. Nothing is retried blindly: a failed row
  * stays failed and the next plan proposes afresh. Every move a run settles (confirmed or failed) is one push to Kyle;
  * for a lineup the `auto` level submitted, the confirmed push is "lineup changed" with the gain and the plan's text.
+ * Of two approved lineups for one day only the newest approval runs (audit BUG-056). A stop it raises (sign-in, setup,
+ * the ladder) is pushed when raised, and approved rows held by open exceptions get the held push once a day (BUG-005).
  */
 import { concurrencyLimit, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type FantraxClient, FantraxBrowserUnavailableError, setLineup } from "@fa/connector-fantrax";
@@ -21,7 +23,8 @@ import { type FantraxSession, archiveFantraxRoster, fantraxSignInStop, hawksConf
 import { AUTO_ACTOR } from "../lib/auto";
 import { HAWKS_READ, startStaleReads } from "../lib/hawks-reads";
 import type { hawksRead } from "./hawks-read";
-import { HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
+import { heldPushOncePerDay, notePushed } from "../lib/alerts";
+import { HAWKS_EXCEPTIONS_URL, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
 
 export interface HawksExecuteReport {
   considered: number;
@@ -30,18 +33,29 @@ export interface HawksExecuteReport {
    * by the `auto` level, not by Kyle's Approve; then `date`, `gain` and `planText` (the plan's own text) go in the push.
    */
   results: Array<{ actionId: string; outcome: "confirmed" | "failed" | "skipped"; note: string; posted?: boolean; auto?: boolean; date?: string; gain?: number; planText?: string }>;
+  /**
+   * Exceptions this pass raised; `push` when Kyle must hear it now (a sign-in or setup stop, the ladder): each holds every
+   * Hawks lineup until resolved, and used to be raised in silence (audit BUG-005). `created` is false for one already open.
+   */
+  raised: Array<{ id: string; kind: string; created: boolean; push?: { title: string; body: string } }>;
+  /** The open exceptions that held approved rows this pass (empty when nothing was held by one): the held push. */
+  blocking: Array<{ id: string; kind: string; message: string }>;
 }
 
 export async function executeHawksSubmitted(db: Db, deps: { client: () => FantraxClient; now?: Date }): Promise<HawksExecuteReport> {
   const now = deps.now ?? new Date();
   const today = easternDay(now);
   const actor = "executor:fantrax";
-  const report: HawksExecuteReport = { considered: 0, results: [] };
+  const report: HawksExecuteReport = { considered: 0, results: [], raised: [], blocking: [] };
   const [league] = await db.select().from(leagues).where(eq(leagues.id, HAWKS_LEAGUE_ID));
   if (!league) return report;
   const settings = (league.settings ?? {}) as LeagueSettings;
   const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
-  const queue = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.status, "submitted"), eq(actions.type, "set_lineup"))).orderBy(actions.createdAt);
+  const submitted = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.status, "submitted"), eq(actions.type, "set_lineup"))).orderBy(actions.createdAt);
+  // In approval order: when each row was submitted (Kyle's Approve or the `auto` level), its creation as the tie-break.
+  const approvedAt = new Map(await Promise.all(submitted.map(async (a) => [a.id, ((await history(db, a.id)).filter((e) => e.toStatus === "submitted").at(-1)?.at ?? a.createdAt).getTime()] as const)));
+  const approvalTime = (a: (typeof submitted)[number]) => approvedAt.get(a.id)!;
+  const queue = [...submitted].sort((a, b) => approvalTime(a) - approvalTime(b) || a.createdAt.getTime() - b.createdAt.getTime());
   const { ruleset } = hawksConfig();
   let client: FantraxClient | undefined;
   for (const a of queue) {
@@ -49,6 +63,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     const skip = (note: string) => report.results.push({ actionId: a.id, outcome: "skipped", note });
     if (blocking.length) {
       skip(`open exception(s) block automation: ${blocking.map((e) => e.kind).join(", ")}`);
+      if (!report.blocking.length) report.blocking = blocking.map((e) => ({ id: e.id, kind: e.kind, message: e.message }));
       continue;
     }
     if (await isPaused(db, HAWKS_LEAGUE_ID, "set_lineup")) {
@@ -56,7 +71,9 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       continue;
     }
     if (executionPolicy(settings.automation?.set_lineup) === "never") {
-      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "ladder", message: `set_lineup is approved in the ledger but the Hawks' automation level for it is ${settings.automation?.set_lineup ?? "unset"}; raise the level or cancel the move.` });
+      const message = `set_lineup is approved in the ledger but the Hawks' automation level for it is ${settings.automation?.set_lineup ?? "unset"}; raise the level or cancel the move.`;
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "ladder", message });
+      report.raised.push({ id: raised.id, kind: "ladder", created: raised.created, push: { title: "Hawks: an approved lineup cannot run", body: `${message} Every Hawks lineup waits until the exception is resolved on the site's Exceptions page.` } });
       skip("ladder forbids execution at this automation level");
       continue;
     }
@@ -64,6 +81,16 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     if (rowDay < today) {
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor, note: `approved for ${rowDay}; it is ${today}: not run` });
       skip(r.ok ? `expired: ${rowDay} is over` : `stale day ${rowDay}, could not expire (${r.reason})`);
+      continue;
+    }
+    // An approved lineup with a newer approved one for the same day (the 9 AM row still waiting when Browserless was
+    // down, then the 3 PM row submitted): the newest approval is the lineup wanted now, whoever approved it, so the older
+    // one is closed unsent instead of posting first (two writes, two pushes, and the stale lineup left in place when
+    // the newer one fails). Audit BUG-056; the Yahoo executor does the same (audit BUG-001).
+    const newer = queue.filter((b) => b.id !== a.id && b.periodKey === a.periodKey && (approvalTime(b) > approvalTime(a) || (approvalTime(b) === approvalTime(a) && b.createdAt > a.createdAt))).at(-1);
+    if (newer) {
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor, note: `superseded by a newer approved lineup for ${rowDay} (${newer.id}): not run` });
+      skip(r.ok ? `superseded by ${newer.id}` : `superseded by ${newer.id}, could not expire (${r.reason})`);
       continue;
     }
     if (a.approvalExpiresAt && a.approvalExpiresAt < now) {
@@ -100,7 +127,9 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       }
       const stop = fantraxSignInStop(e, "executor");
       if (!stop) throw e;
-      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: stop.kind, message: stop.message });
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: stop.kind, message: stop.message });
+      // Kyle hears it (audit BUG-005): the row only stays approved, which says nothing, and the stop holds every Hawks run.
+      report.raised.push({ id: raised.id, kind: stop.kind, created: raised.created, push: { title: stop.title, body: `${stop.body} Your approved lineup stays approved and is saved once the jobs resume.` } });
       skip(stop.skipped === "no-cookie" ? "no Fantrax cookie" : stop.skipped === "no-browser" ? "no Browserless token" : "login required");
       break;
     }
@@ -117,7 +146,9 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     const note = `${result.reason}${result.detail ? ` ${JSON.stringify(result.detail).slice(0, 300)}` : ""}`;
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
     if (result.posted) {
-      await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "unverified-write", message: `A lineup was posted to Fantrax but could not be confirmed: ${note}. Check the roster page before anything else runs.` });
+      // Its push is the row's own ("lineup not confirmed", outcomePushes), which names the exception.
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "unverified-write", message: `A lineup was posted to Fantrax but could not be confirmed: ${note}. Check the roster page before anything else runs.` });
+      report.raised.push({ id: raised.id, kind: "unverified-write", created: raised.created });
     }
     report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note, posted: result.posted, ...about });
   }
@@ -125,7 +156,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
 }
 
 /** What Kyle hears after a run: one push per move it confirmed or failed (a skipped row stays approved and says nothing). */
-export function outcomePushes(report: HawksExecuteReport): Array<{ title: string; body: string }> {
+export function outcomePushes(report: Pick<HawksExecuteReport, "considered" | "results"> & Partial<HawksExecuteReport>): Array<{ title: string; body: string }> {
   return report.results.flatMap((r) => {
     const changes = `Fantrax ${r.note.startsWith("already") ? "already had it" : "confirmed it on a re-read"}: ${r.note.replace(/^confirmed from the re-read: /, "")}.`;
     if (r.outcome === "confirmed" && r.auto) return [{ title: `Hawks ${r.date}: lineup changed (+${(r.gain ?? 0).toFixed(1)})`, body: r.planText ? `${changes}\n\n${r.planText}` : changes }];
@@ -134,6 +165,28 @@ export function outcomePushes(report: HawksExecuteReport): Array<{ title: string
     if (r.outcome === "failed") return [{ title: "Hawks: lineup not saved", body: `Nothing was changed on Fantrax: ${r.note}.` }];
     return [];
   });
+}
+
+/**
+ * What Kyle hears about a pass that stopped (audit BUG-005): each exception it opened that needs his hand (the stop's
+ * own push, once, when it was raised), then, while open exceptions hold approved rows, the held push at most once per
+ * exception per Pacific day (this pass runs every 15 minutes). A push is noted only once delivered.
+ */
+export async function exceptionPushes(db: Db, report: HawksExecuteReport, deps: { now: Date; send: (p: { title: string; body: string }) => Promise<unknown>; warn?: (message: string, data: Record<string, unknown>) => void }): Promise<{ pushed: number }> {
+  let pushed = 0;
+  for (const x of report.raised) {
+    if (!x.created || !x.push) continue;
+    try {
+      await deps.send(x.push);
+      await notePushed(db, HAWKS_LEAGUE_ID, [x.id], deps.now);
+      pushed++;
+    } catch (e) {
+      deps.warn?.("hawks execute: exception push failed; the held push says it later", { kind: x.kind, error: (e as Error).message });
+    }
+  }
+  const held = await heldPushOncePerDay(db, { leagueId: HAWKS_LEAGUE_ID, label: "Hawks", reason: "your approved lineup", blocking: report.blocking, now: deps.now, send: deps.send });
+  if (held.error) deps.warn?.("hawks execute: held push failed; the next pass tries again", { error: held.error });
+  return { pushed: pushed + (held.pushed ? 1 : 0) };
 }
 
 /** One executor at a time for the Hawks, shared by the scheduled pass and the runs an Approve tap starts. */
@@ -151,6 +204,12 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
       } catch (e) {
         logger.warn("hawks execute: push failed", { title: p.title, error: (e as Error).message });
       }
+    }
+    // A stop the pass ran into, or open exceptions holding approved rows: never silently (audit BUG-005).
+    try {
+      await exceptionPushes(db, report, { now: new Date(), send: (p) => notifyHawks({ ...p, mode: "info", priority: 4, url: HAWKS_EXCEPTIONS_URL() }), warn: (m, d) => logger.error(m, d) });
+    } catch (e) {
+      logger.error("hawks execute: exception pushes not sent", { error: (e as Error).message });
     }
     // Reads the site asked for but could not start (no token, or the start failed): started from here.
     try {

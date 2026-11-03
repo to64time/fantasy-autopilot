@@ -1,6 +1,36 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { leagues } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
 import { env } from "../src/lib/env";
-import { push } from "../src/lib/push";
+import { type OutboxPush, deliverOnce, pendingPushes, push } from "../src/lib/push";
+
+describe("deliverOnce: a push that must reach Kyle once (audit BUG-059)", () => {
+  it("keeps a push no channel took, sends it on the retry, and never sends a delivered one twice", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo" });
+    const sent: OutboxPush[] = [];
+    let down = true;
+    const send = async (m: OutboxPush) => {
+      if (down) throw new Error("every push channel failed");
+      sent.push(m);
+    };
+    const card = { title: "Graded 2026-w08", body: "Bench points left: 3.1", priority: 2 as const, tags: ["bar_chart"] };
+    expect(await deliverOnce(db, { leagueId: "hypeseason", key: "scorecard|2026-w08", message: card }, send)).toEqual({ status: "failed", error: "every push channel failed" });
+    // The retry finds it pending (the grading itself is skipped as done) and sends the kept text.
+    const since = new Date(Date.now() - 86_400_000);
+    expect(await pendingPushes(db, "hypeseason", { prefix: "scorecard|", since })).toEqual([{ key: "scorecard|2026-w08", message: card }]);
+    down = false;
+    expect((await deliverOnce(db, { leagueId: "hypeseason", key: "scorecard|2026-w08", message: card }, send)).status).toBe("sent");
+    expect(sent).toEqual([card]);
+    expect(await pendingPushes(db, "hypeseason", { prefix: "scorecard|", since })).toEqual([]);
+    expect((await deliverOnce(db, { leagueId: "hypeseason", key: "scorecard|2026-w08", message: card }, send)).status).toBe("already");
+    expect(sent).toHaveLength(1);
+    // Another key is its own push.
+    expect((await deliverOnce(db, { leagueId: "hypeseason", key: "trade-ideas|2026-w09", message: { title: "Trade ideas", body: "…" } }, send)).status).toBe("sent");
+    expect(await pendingPushes(db, "hypeseason", { prefix: "trade-ideas|", since })).toEqual([]);
+    await close();
+  });
+});
 
 describe("push: every job's push goes to ntfy and, when set up, Slack", () => {
   const saved = { token: process.env.SLACK_BOT_TOKEN, channel: process.env.SLACK_CHANNEL };

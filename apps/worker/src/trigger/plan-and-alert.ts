@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 import { checkFreshness, describeStale } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
 import { describePickups, describePlan, pickupIntents, planWeek, recordPlan, stampAlertedRows } from "@fa/planner";
-import { autoMoves, heldPush, splitByPolicy } from "../lib/alerts";
+import { autoMoves, clearStale, heldPush, holdOnStale, splitByPolicy } from "../lib/alerts";
 import { autoSaveLine, executorLastPass, submitAutoMoves } from "../lib/auto";
 import { buildPlanInput, latestWaiverPriority, type LeagueConfig } from "../lib/context";
 import { env } from "../lib/env";
@@ -52,11 +52,22 @@ export const planAndAlert = task({
       const input = await buildPlanInput(db, payload.league, payload.week, now);
       const fresh = checkFreshness(input.inputAges, now);
       if (!fresh.ok) {
-        const message = describeStale(fresh);
-        await raiseException(db, { leagueId: payload.league.id, kind: "stale-data", message, blocks: { actionTypes: ["set_lineup", "add", "add_drop"], week: payload.week } });
-        logger.error("stale inputs: holding", { message });
-        return { skipped: "stale-data", message };
+        // The ages are the data's own now (lib/context.ts), so this can fire. The run holds and Kyle hears it at every run
+        // it holds; the exception is informational, since a blocking one (its `blocks` scope is ignored by
+        // openExceptions) held the whole league, silently, even after the data was fresh again (audit BUG-023).
+        const held = await holdOnStale(db, {
+          leagueId: payload.league.id,
+          reason: payload.reason,
+          mode: payload.mode,
+          fresh,
+          tz: env.timezone(),
+          send: (p) => push({ ntfy: { topic: env.ntfyTopic(), title: p.title, body: p.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }),
+          warn: (m, d) => logger.error(m, d),
+        });
+        logger.error("stale inputs: holding", { message: describeStale(fresh), pushed: held.pushed });
+        return { skipped: "stale-data", message: held.message };
       }
+      await clearStale(db, payload.league.id, now);
       const plan = planWeek(input);
       const recorded = await recordPlan(db, plan, { mode: payload.mode });
       const waivers = payload.focus === "waivers";

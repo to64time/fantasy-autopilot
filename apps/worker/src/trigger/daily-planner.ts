@@ -63,7 +63,8 @@ export const dailyPlanner = schedules.task({
         for (const b of bookings) {
           // Global keys: a plain string key is scoped to this run, so a re-run of the planner the same day would book twice.
           const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });
-          await planAndAlert.trigger({ league, week: b.week, mode: entry.mode, reason: b.reason, ...(b.focus ? { focus: b.focus } : {}) }, { delay: b.at, idempotencyKey });
+          // A T-90 whose time has passed before its kickoff runs at once (no delay; audit BUG-058).
+          await planAndAlert.trigger({ league, week: b.week, mode: entry.mode, reason: b.reason, ...(b.focus ? { focus: b.focus } : {}) }, { ...(b.dueAt ? {} : { delay: b.at }), idempotencyKey });
           booked.push({ league: league.id, at: b.at.toISOString(), reason: b.reason });
         }
         // The lock check 30 minutes before each T-90's kickoff slot (lib/lock-check.ts): a push unless the lineup is saved.

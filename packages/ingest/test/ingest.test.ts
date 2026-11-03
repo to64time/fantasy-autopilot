@@ -203,4 +203,53 @@ describe("freshness gate", () => {
     expect(bad.ok).toBe(false);
     expect(describeStale(bad)).toMatch(/nflverseInjuries is 55\.0h old \(limit 24h\)/);
   });
+
+  it("measures the data's own age when it is known, not the download (audit BUG-023)", async () => {
+    const { checkFreshness, describeStale, scrapeDateAsOf } = await import("../src/index");
+    const now = new Date("2026-10-18T17:00:00Z");
+    // Downloaded minutes ago, but the file upstream has not changed for two days: stale.
+    const stale = checkFreshness([{ source: "nflverseInjuries", fetchedAt: new Date("2026-10-18T16:50:00Z"), asOf: new Date("2026-10-16T17:00:00Z"), basis: "last-modified" }], now);
+    expect(stale.ok).toBe(false);
+    expect(stale.stale[0]).toMatchObject({ source: "nflverseInjuries", asOf: new Date("2026-10-16T17:00:00Z"), basis: "last-modified", ageHours: 48, limitHours: 24 });
+    expect(describeStale(stale)).toBe("nflverseInjuries is 48.0h old (limit 24h) by its last update upstream");
+    // The newest scrape date in the rows, as the end of that day.
+    expect(scrapeDateAsOf([{ scrapeDate: "2026-10-10" }, { scrapeDate: "2026-10-14" }, { scrapeDate: "" }, {}])).toEqual(new Date("2026-10-14T23:59:59.999Z"));
+    expect(scrapeDateAsOf([{ scrapeDate: "NA" }])).toBeUndefined();
+    expect(checkFreshness([{ source: "fantasyprosWeekly", fetchedAt: now, asOf: new Date("2026-10-14T23:59:59.999Z"), basis: "scrape-date" }], now).ok).toBe(false);
+    expect(checkFreshness([{ source: "fantasyprosWeekly", fetchedAt: now, asOf: new Date("2026-10-16T23:59:59.999Z"), basis: "scrape-date" }], now).ok).toBe(true);
+  });
+});
+
+describe("fetchText", () => {
+  it("reads the file's Last-Modified and keeps it beside the cached copy (audit BUG-023)", async () => {
+    const { fetchText, parseLastModified } = await import("../src/index");
+    const { mkdtempSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = mkdtempSync(join(tmpdir(), "fa-fetch-"));
+    const real = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls++;
+      return new Response("a,b\n1,2\n", { status: 200, headers: { "last-modified": "Fri, 16 Oct 2026 17:00:00 GMT" } });
+    }) as typeof fetch;
+    try {
+      const f = await fetchText("https://example.test/injuries_2026.csv", { cacheDir: dir, cacheName: "inj.csv", maxAgeMs: 60_000 });
+      expect(f.fromCache).toBe(false);
+      expect(f.lastModified).toEqual(new Date("2026-10-16T17:00:00Z"));
+      // A cache hit still knows it.
+      const again = await fetchText("https://example.test/injuries_2026.csv", { cacheDir: dir, cacheName: "inj.csv", maxAgeMs: 60_000 });
+      expect(again.fromCache).toBe(true);
+      expect(again.lastModified).toEqual(new Date("2026-10-16T17:00:00Z"));
+      expect(calls).toBe(1);
+      // No header: none (the download time stands in, as before).
+      globalThis.fetch = (async () => new Response("x", { status: 200 })) as typeof fetch;
+      expect((await fetchText("https://example.test/other.csv", { cacheDir: dir, cacheName: "other.csv", maxAgeMs: 60_000 })).lastModified).toBeUndefined();
+      expect((await fetchText("https://example.test/other.csv", { cacheDir: dir, cacheName: "other.csv", maxAgeMs: 60_000 })).lastModified).toBeUndefined();
+      expect(parseLastModified("not a date")).toBeUndefined();
+    } finally {
+      globalThis.fetch = real;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

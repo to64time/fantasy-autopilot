@@ -39,7 +39,7 @@ import { and, desc, eq, gte } from "drizzle-orm";
 import { cancelOpenLineups } from "./auto";
 import { type JsonBrowser, connectBrowserless, fetchJsonInBrowser } from "./browserless";
 import { env, repoFile } from "./env";
-import { frontOfficeConfig } from "./hawks-contracts";
+import { frontOfficeConfig, knownSeason } from "./hawks-contracts";
 
 export interface HawksSources {
   /** The ruleset the plan runs under (set by `loadHawksSources` callers; the matchup helpers need it). */
@@ -55,6 +55,8 @@ export interface HawksSources {
   liveInjuries?: { fetchedAt: Date; byAthlete: Map<string, NbaLiveInjury> };
   depth: ReturnType<typeof latestNbaDepth>;
   fetchedAt: Date;
+  /** The NBA season these sources were loaded for (2027 = 2026-27), known even when the dynasty inputs failed. */
+  season?: number;
   /** The dynasty value's inputs (docs/NBA-DYNASTY.md), when asked for: the last three seasons' lines and the draft. */
   dynasty?: HawksDynastySources;
   /** Why they could not be loaded (the plan goes out without dynasty values). */
@@ -66,6 +68,10 @@ export type HawksDynastySources = DynastySources;
 /** Every roster player's later-season values (the G-League unit too: a dynasty asset) and the pick table, for the site. */
 export interface HawksDynasty {
   model: string;
+  /**
+   * The season the values start from. 0 only in a block whose inputs failed to load and whose sources did not say
+   * the season either; readers take it through `knownSeason` (lib/hawks-contracts.ts), never as a season (audit BUG-020).
+   */
   currentSeason: number;
   /**
    * Kyle's window (the fit's seasons and ×decay, today's grade) and his trade weights (Oct 31 2026: 0.5 / 0.7 / 0.9 /
@@ -369,6 +375,18 @@ export function fantraxSignInStop(e: unknown, job: "planner" | "executor"): { ki
   return undefined;
 }
 
+/**
+ * The push when a Hawks plan breaks the rules (a roster-limit violation, an illegal slot): the `illegal-plan` exception
+ * it raises holds every Hawks lineup, the `auto` saves included, until Kyle resolves it (audit BUG-005: raised silently).
+ */
+export function illegalPlanPush(date: string, errors: readonly string[]): { title: string; body: string } {
+  const shown = errors.slice(0, 4);
+  return {
+    title: `Hawks ${date}: the plan breaks the rules, lineups held`,
+    body: [...shown.map((m) => `• ${m}`), ...(errors.length > shown.length ? [`and ${errors.length - shown.length} more`] : []), "No Hawks lineup is saved until this is fixed on Fantrax and the exception is resolved on the site's Exceptions page."].join("\n"),
+  };
+}
+
 const DAY = 24 * 3_600_000;
 
 /**
@@ -391,7 +409,7 @@ export async function loadHawksSources(season: number, opts: { dynasty?: Ruleset
   for (const list of history.values()) list.sort((a, b) => a.gameDate.localeCompare(b.gameDate));
   const injuries = latestNbaInjuries(parseNbaInjuries(await parseParquet((await fetchBytes(SOURCES.sdvNbaInjuries.url({ season }))).bytes)));
   const depth = latestNbaDepth(parseNbaDepthCharts(await parseParquet((await fetchBytes(SOURCES.sdvNbaDepthCharts.url({ season }))).bytes)));
-  const out: HawksSources = { schedule, espnRosters, history, injuries, depth, fetchedAt: new Date() };
+  const out: HawksSources = { schedule, espnRosters, history, injuries, depth, fetchedAt: new Date(), season };
   if (opts.dynasty) {
     try {
       out.dynasty = await loadDynastySources(season, opts.dynasty, text);
@@ -428,7 +446,8 @@ export function tradeWindow(window: { seasons: number; decay: number }): HawksDy
 export function hawksDynasty(players: ReadonlyArray<{ id: string; name: string; athleteId?: string }>, sources: HawksSources, fit: DynastyFit | undefined, aliases: Record<string, string> = {}, guard?: NameGuard): HawksDynasty | undefined {
   if (!fit) return undefined;
   const d = sources.dynasty;
-  if (!d) return { model: fit.version, currentSeason: 0, window: tradeWindow(fit.window), values: [], picks: [], note: sources.dynastyError ?? "dynasty inputs were not loaded for this run" };
+  // Without inputs the season still comes from the sources (0 only when they do not say it, read as missing: audit BUG-020).
+  if (!d) return { model: fit.version, currentSeason: knownSeason(sources.season) ?? 0, window: tradeWindow(fit.window), values: [], picks: [], note: sources.dynastyError ?? "dynasty inputs were not loaded for this run" };
   // The current season's start (study C, Oct 28 2026): each team's games so far, capped at the largest shipped checkpoint.
   const maxCheckpoint = Math.max(0, ...(fit.aging.start?.checkpoints.map((c) => c.n) ?? []));
   const start = fit.aging.start && sources.ruleset ? seasonStartLines([...flatten(sources.history)].filter((g) => g.season === d.currentSeason), sources.ruleset, maxCheckpoint) : undefined;

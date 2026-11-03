@@ -26,10 +26,26 @@ export class SettingsError extends Error {
   }
 }
 
-async function settingsOf(db: Db, leagueId: string): Promise<LeagueSettings> {
-  const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId));
-  if (!row) throw new SettingsError(`league ${leagueId} is not in the database`);
-  return row.settings ?? {};
+/**
+ * Read a league's settings and write them back inside one transaction that holds the league's row (SELECT ... FOR
+ * UPDATE). Every edit used to read the whole JSON column and write it back, so two at the same moment (two quick 👎
+ * taps, a Settings save during a reaction, a seed beside a site edit) lost one of them, and a lost `siteEdits` stamp let
+ * the next seed overwrite Kyle's edit (audit BUG-050). `edit` gets the stored settings and returns what to write
+ * (`next`; undefined writes nothing) and the caller's result; a throw inside it writes nothing.
+ */
+export async function editLeagueSettings<T>(
+  db: Db,
+  leagueId: string,
+  edit: (current: LeagueSettings) => { next?: LeagueSettings; result: T },
+  missing: (leagueId: string) => Error = (id) => new SettingsError(`league ${id} is not in the database`),
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId)).for("update");
+    if (!row) throw missing(leagueId);
+    const { next, result } = edit(row.settings ?? {});
+    if (next) await tx.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
+    return result;
+  });
 }
 
 function stamp(next: LeagueSettings, part: "automation" | "preferences", keys: readonly string[], actor: string, now: Date): void {
@@ -54,19 +70,19 @@ export async function updateLadder(db: Db, leagueId: string, levels: Partial<Rec
     if (level === "auto") throw new SettingsError("automatic is set in a chat, not on the site");
     if (!(SITE_LEVELS as readonly string[]).includes(level ?? "")) throw new SettingsError(`"${level}" is not a level the site can set`);
   }
-  const current = await settingsOf(db, leagueId);
-  if (!entries.length) return current;
-  const next: LeagueSettings = { ...current, automation: { ...current.automation } };
-  const after = { ...current.automationAfterFirstSave };
-  for (const [type, level] of entries) {
-    next.automation![type as ActionType] = level as AutomationLevel;
-    delete after[type as ActionType];
-  }
-  if (Object.keys(after).length) next.automationAfterFirstSave = after;
-  else delete next.automationAfterFirstSave;
-  stamp(next, "automation", entries.map(([t]) => t), actor, now);
-  await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
-  return next;
+  return editLeagueSettings(db, leagueId, (current) => {
+    if (!entries.length) return { result: current };
+    const next: LeagueSettings = { ...current, automation: { ...current.automation } };
+    const after = { ...current.automationAfterFirstSave };
+    for (const [type, level] of entries) {
+      next.automation![type as ActionType] = level as AutomationLevel;
+      delete after[type as ActionType];
+    }
+    if (Object.keys(after).length) next.automationAfterFirstSave = after;
+    else delete next.automationAfterFirstSave;
+    stamp(next, "automation", entries.map(([t]) => t), actor, now);
+    return { next, result: next };
+  });
 }
 
 /** A preferences change from the site: each key given replaces the stored value whole; a margin of null means the default. */
@@ -116,7 +132,10 @@ function margin(x: number | null, where: string): number | undefined {
 
 /** Write the preferences Kyle changed on the site; every value is checked first, or nothing is written. */
 export async function updatePreferences(db: Db, leagueId: string, edit: PreferencesEdit, actor: string, now: Date = new Date()): Promise<LeagueSettings> {
-  const current = await settingsOf(db, leagueId);
+  return editLeagueSettings(db, leagueId, (current) => preferencesEdited(current, edit, actor, now));
+}
+
+function preferencesEdited(current: LeagueSettings, edit: PreferencesEdit, actor: string, now: Date): { next?: LeagueSettings; result: LeagueSettings } {
   const next: LeagueSettings = { ...current };
   const keys: PreferenceKey[] = [];
   if (edit.protectedPlayers) {
@@ -150,10 +169,9 @@ export async function updatePreferences(db: Db, leagueId: string, edit: Preferen
     else next[k] = v;
     keys.push(k);
   }
-  if (!keys.length) return current;
+  if (!keys.length) return { result: current };
   stamp(next, "preferences", keys, actor, now);
-  await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
-  return next;
+  return { next, result: next };
 }
 
 const TRADE_REACTION_REASONS = ["up", "gives-too-much", "wrong-player", "wrong-team", "not-now"] as const;
@@ -180,12 +198,11 @@ export async function recordTradeReaction(db: Db, leagueId: string, r: TradeReac
     by: actor,
     at: now.toISOString(),
   };
-  const current = await settingsOf(db, leagueId);
-  const list = current.tradeReactions ?? [];
-  if (list.some((x) => x.key === clean.key && x.reason === clean.reason && x.player === clean.player && x.date === clean.date)) return { created: false };
-  const next: LeagueSettings = { ...current, tradeReactions: [...list, clean].slice(-TRADE_REACTIONS_KEPT) };
-  await db.update(leagues).set({ settings: next }).where(eq(leagues.id, leagueId));
-  return { created: true };
+  return editLeagueSettings<{ created: boolean }>(db, leagueId, (current) => {
+    const list = current.tradeReactions ?? [];
+    if (list.some((x) => x.key === clean.key && x.reason === clean.reason && x.player === clean.player && x.date === clean.date)) return { result: { created: false } };
+    return { next: { ...current, tradeReactions: [...list, clean].slice(-TRADE_REACTIONS_KEPT) }, result: { created: true } };
+  });
 }
 
 /** The pauses in force for a league: its own (whole league or one move type) and global ones. */

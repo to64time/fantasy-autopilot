@@ -3,8 +3,10 @@
  * Pure, so it can be tested on a synthetic schedule; `daily-planner` only triggers what this returns.
  *   - the week is that of the next game not yet kicked off;
  *   - T-90 before every kickoff slot of that week in the window that involves one of my rostered players
- *     (`myNflTeams`; every slot when it is not given), the late-scratch check;
- *   - the Sunday 08:30 full plan when today is Sunday in the league's time zone;
+ *     (`myNflTeams`; every slot when it is not given), the late-scratch check; at once when that time has passed and
+ *     the kickoff has not (audit BUG-058);
+ *   - the Sunday 08:30 full plan when today is Sunday in the league's time zone; when the early slot's T-90 falls on it,
+ *     that one run stands in for both (audit BUG-057);
  *   - the waiver run on the league's configured evening (leagues.json → waivers.alert) when it falls in the window.
  * Idempotency keys carry the league, the week, the kind of run and the instant it fires, so a re-run of the daily
  * planner (the same day, or an evening run whose 24 hours overlap the next 4 AM run's) books nothing twice.
@@ -13,11 +15,16 @@ import type { Game } from "@fa/ingest";
 import { localInstant, localParts, nextWaiverAlert, type WaiverAlertSpec } from "@fa/planner";
 
 export interface Booking {
+  /** When the run fires; `now` for a run whose time has passed but whose kickoff is still ahead (`dueAt`). */
   at: Date;
   reason: string;
   week: number;
   focus?: "lineup" | "waivers";
   idempotencyKey: string;
+  /** The instant the run was due, when it fires late (at once); its keys carry this, so a re-run books nothing twice. */
+  dueAt?: Date;
+  /** The kickoff slot this run is the late-scratch check for (a T-90, or the Sunday plan standing in for one): its lock check. */
+  lockSlot?: { kickoff: Date; games: string };
 }
 
 export const SUNDAY_PLAN_TIME = "08:30";
@@ -44,17 +51,37 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
   const key = (kind: string, at: Date) => `${league.id}|${week}|${kind}|${at.toISOString()}`;
   const out: Booking[] = [];
   const seen = new Set<number>();
+  /** The Sunday 8:30 plan's instant when `at` falls on a Sunday in the league's time zone. */
+  const sundayPlanOf = (at: Date) => {
+    const p = localParts(at, tz);
+    return p.weekday === "Sun" ? localInstant(p.date, SUNDAY_PLAN_TIME, tz) : undefined;
+  };
+  let sundayBooked = false;
   for (const g of upcoming) {
     if (g.week !== week || g.kickoff >= dayEnd) continue;
-    const at = new Date(g.kickoff.getTime() - T_MINUS_MINUTES * 60_000);
-    if (at <= now || seen.has(at.getTime())) continue; // one run per kickoff slot, not per game
-    seen.add(at.getTime());
+    const due = new Date(g.kickoff.getTime() - T_MINUS_MINUTES * 60_000);
+    if (seen.has(due.getTime())) continue; // one run per kickoff slot, not per game
+    seen.add(due.getTime());
     const slot = upcoming.filter((o) => o.week === week && o.kickoff.getTime() === g.kickoff.getTime() && involvesMe(o));
     if (!slot.length) continue;
-    const reason = `T-90 ${slot.map((o) => `${o.away}@${o.home}`).join(" ")}`;
-    out.push({ at, reason, week, idempotencyKey: key("T-90", at) });
+    const games = slot.map((o) => `${o.away}@${o.home}`).join(" ");
+    // A T-90 whose time has passed while its kickoff is still ahead (the 4 AM planner firing late before a London game's
+    // 5:00 AM T-90) runs at once instead of not at all, keyed on the instant it was due (audit BUG-058). `upcoming`
+    // holds only games not yet kicked off, so the kickoff is always ahead here.
+    const late = due <= now;
+    const at = late ? now : due;
+    const lockSlot = { kickoff: g.kickoff, games };
+    // The early Sunday slot's T-90 falls on the Sunday 8:30 plan itself (10:00 kickoffs): one full plan run, which
+    // always alerts, stands in for both, carrying the slot for its lock check (audit BUG-057). Decided from the run's
+    // own instant, so a Saturday-evening planner run and Sunday's 4 AM one book the same run under the same key.
+    if (sundayPlanOf(due)?.getTime() === due.getTime()) {
+      sundayBooked = true;
+      out.push({ at, reason: "Sunday 8:30 plan", week, idempotencyKey: key("Sunday 8:30 plan", due), lockSlot, ...(late ? { dueAt: due } : {}) });
+      continue;
+    }
+    out.push({ at, reason: `T-90 ${games}`, week, idempotencyKey: key("T-90", due), lockSlot, ...(late ? { dueAt: due } : {}) });
   }
-  if (today.weekday === "Sun") {
+  if (today.weekday === "Sun" && !sundayBooked) {
     const at = localInstant(today.date, SUNDAY_PLAN_TIME, tz);
     if (at > now) out.push({ at, reason: "Sunday 8:30 plan", week, idempotencyKey: key("Sunday 8:30 plan", at) });
   }
@@ -67,17 +94,21 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
 }
 
 /**
- * One lock check per T-90 run (lib/lock-check.ts), 30 minutes before that kickoff slot: whether the slot's lineup is
- * saved. Its key is the kickoff's instant, so a re-run of the planner books nothing twice.
+ * One lock check per kickoff slot a run checks (lib/lock-check.ts: every T-90, and the Sunday 8:30 plan when it stands
+ * in for the early slot's T-90), 30 minutes before that kickoff: whether the slot's lineup is saved. Booked whenever
+ * its own time is still ahead, also for a T-90 that runs late (at once). Its key is the kickoff's instant, so a re-run
+ * of the planner books nothing twice.
  */
 export function lockCheckBookings(bookings: readonly Booking[], now: Date, leagueId: string, minutesBefore = 30): Array<Booking & { lockAt: Date; slot: string }> {
   const out: Array<Booking & { lockAt: Date; slot: string }> = [];
   for (const b of bookings) {
-    if (!b.reason.startsWith("T-90 ")) continue;
-    const lockAt = new Date(b.at.getTime() + T_MINUS_MINUTES * 60_000);
+    // The kickoff from the slot itself, never from `at`: a late T-90 fires at once, not 90 minutes before its kickoff.
+    const lockSlot = b.lockSlot ?? (b.reason.startsWith("T-90 ") ? { kickoff: new Date((b.dueAt ?? b.at).getTime() + T_MINUS_MINUTES * 60_000), games: b.reason.slice("T-90 ".length) } : undefined);
+    if (!lockSlot) continue;
+    const lockAt = lockSlot.kickoff;
     const at = new Date(lockAt.getTime() - minutesBefore * 60_000);
     if (at <= now) continue;
-    const slot = b.reason.slice("T-90 ".length);
+    const slot = lockSlot.games;
     out.push({ at, lockAt, slot, reason: `Lock check ${slot}`, week: b.week, idempotencyKey: `${leagueId}|${b.week}|lock-check|${lockAt.toISOString()}` });
   }
   return out;
@@ -95,7 +126,8 @@ export function cloudReadBookings(bookings: readonly Booking[], now: Date, leagu
   const out = new Map<number, Booking>();
   for (const b of bookings) {
     const at = new Date(Math.max(now.getTime(), b.at.getTime() - CLOUD_READ_LEAD_MINUTES * 60_000));
-    if (!out.has(at.getTime())) out.set(at.getTime(), { at, reason: `Yahoo read before ${b.reason}`, week: b.week, idempotencyKey: `${leagueId}|yahoo-read|${b.at.toISOString()}` });
+    // Keyed on the instant the plan run was due (a late T-90 fires at `now`, which differs on every planner re-run).
+    if (!out.has(at.getTime())) out.set(at.getTime(), { at, reason: `Yahoo read before ${b.reason}`, week: b.week, idempotencyKey: `${leagueId}|yahoo-read|${(b.dueAt ?? b.at).toISOString()}` });
   }
   return [...out.values()].sort((a, b) => a.at.getTime() - b.at.getTime());
 }

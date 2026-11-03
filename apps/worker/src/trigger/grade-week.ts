@@ -16,7 +16,7 @@ import { breakoutsSnapshot, collectRecommendations, collectWeekReview, describeB
 import { buildPlanInput } from "../lib/context";
 import { requireRuleset } from "@fa/rules";
 import { env, repoFile } from "../lib/env";
-import { push } from "../lib/push";
+import { type OutboxPush, deliverOnce, pendingPushes, push } from "../lib/push";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 
 export const gradeWeek = schedules.task({
@@ -39,7 +39,20 @@ export const gradeWeek = schedules.task({
       const out: Array<{ league: string; periodKey: string; benchPointsLeft: number; recommendations?: string }> = [];
       /** The scorecard text per league, sent once the coming week's role changes are known (they are appended). */
       const scorecard = new Map<string, { periodKey: string; text: string }>();
+      /** Pushes that every channel refused this run: kept in the outbox, and the run fails so the platform retries it. */
+      const undelivered: string[] = [];
+      const send = (m: OutboxPush) => push({ ntfy: { topic: env.ntfyTopic(), title: m.title, body: m.body, priority: m.priority, tags: m.tags } }, { warn: (w, d) => logger.warn(w, d) });
+      const deliver = async (leagueId: string, key: string, message: OutboxPush) => {
+        const r = await deliverOnce(db, { leagueId, key, message }, send);
+        if (r.status === "failed") {
+          undelivered.push(`${leagueId} ${key}`);
+          logger.error("push not delivered; kept for the retry", { league: leagueId, key, error: r.error });
+        }
+        return r;
+      };
       for (const league of nflLeagues) {
+        // A scorecard an earlier attempt graded but could not push (the retry skips the grading as done): sent now.
+        if (league.mode === "recommend") for (const p of await pendingPushes(db, league.id, { prefix: "scorecard|", since: new Date(Date.now() - 8 * 86_400_000) })) await deliver(league.id, p.key, p.message);
         const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8")));
         // The most recent plan whose week has fully played (last game final).
         const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"))).orderBy(desc(snapshots.fetchedAt)).limit(20);
@@ -87,8 +100,9 @@ export const gradeWeek = schedules.task({
           logger.error("week review failed", { league: league.id, error: (e as Error).message });
         }
         logger.info("graded", { league: league.id, text, expired: expired.length });
-        // Sent now, before the trade-ideas phase: a failure there must not lose the scorecard.
-        if (league.mode === "recommend") await push({ ntfy: { topic: env.ntfyTopic(), title: `Graded ${plan.periodKey}`, body: text, priority: 2, tags: ["bar_chart"] } }, { warn: (m, d) => logger.warn(m, d) });
+        // Sent now, before the trade-ideas phase: a failure there must not lose the scorecard. A push no channel takes is
+        // kept and sent by the retry, which skips the grading itself as done (audit BUG-059).
+        if (league.mode === "recommend") await deliver(league.id, `scorecard|${plan.periodKey}`, { title: `Graded ${plan.periodKey}`, body: text, priority: 2, tags: ["bar_chart"] });
         scorecard.set(league.id, { periodKey: plan.periodKey, text });
         out.push({ league: league.id, periodKey: plan.periodKey, benchPointsLeft: grade.benchPointsLeft, recommendations });
       }
@@ -107,7 +121,8 @@ export const gradeWeek = schedules.task({
             await saveSnapshot(db, { leagueId: league.id, source: "planner", kind: "trade-ideas", periodKey: snap.periodKey, fetchedAt: now, payload: snap });
             const text = describeIdeas(snap);
             logger.info("trade ideas", { league: league.id, text });
-            if (league.mode === "recommend" && snap.ideas.length) await push({ ntfy: { topic: env.ntfyTopic(), title: `Trade ideas ${snap.periodKey}`, body: text, priority: 2, tags: ["handshake"] } }, { warn: (m, d) => logger.warn(m, d) });
+            // Once per week: a retry (after a scorecard push failed) does not send the ideas twice.
+            if (league.mode === "recommend" && snap.ideas.length) await deliver(league.id, `trade-ideas|${snap.periodKey}`, { title: `Trade ideas ${snap.periodKey}`, body: text, priority: 2, tags: ["handshake"] });
             ideasOut.push({ league: league.id, periodKey: snap.periodKey, ideas: snap.ideas.length });
             // Role-change alerts for the coming week (item D): stored for the site and the grader, appended to the scorecard.
             try {
@@ -117,7 +132,7 @@ export const gradeWeek = schedules.task({
                 const described = describeBreakouts(alerts.alerts, { week: alerts.week });
                 logger.info("breakouts", { league: league.id, text: described });
                 // Role changes go out as their own message, only when something was flagged (the scorecard already went).
-                if (league.mode === "recommend" && alerts.alerts.length) await push({ ntfy: { topic: env.ntfyTopic(), title: `Role changes ${alerts.periodKey}`, body: described, priority: 2, tags: ["eyes"] } }, { warn: (m, d) => logger.warn(m, d) });
+                if (league.mode === "recommend" && alerts.alerts.length) await deliver(league.id, `role-changes|${alerts.periodKey}`, { title: `Role changes ${alerts.periodKey}`, body: described, priority: 2, tags: ["eyes"] });
                 breakoutsOut.push({ league: league.id, periodKey: alerts.periodKey, alerts: alerts.alerts.length });
               }
             } catch (e) {
@@ -128,6 +143,9 @@ export const gradeWeek = schedules.task({
           }
         }
       }
+      // Every channel refused a push: fail the run so the platform's retry sends what is kept (graded weeks are not
+      // graded again; the ideas and role changes already delivered are not sent twice). Audit BUG-059.
+      if (undelivered.length) throw new Error(`push not delivered (${undelivered.join("; ")}); kept for the retry`);
       return { graded: out, tradeIdeas: ideasOut, breakouts: breakoutsOut, scorecards: [...scorecard.keys()] };
     } finally {
       await close();
