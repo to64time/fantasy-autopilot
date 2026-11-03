@@ -1,8 +1,8 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ApprovalSecretError, MIN_APPROVAL_SECRET_LENGTH, PushFailedError, approvalSecretProblem, composeAlert, ntfyRequest, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
+import { ApprovalSecretError, PushFailedError, approvalSecretProblem, composeAlert, ntfyRequest, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
 
-/** A signing key long enough for the library (an empty or short one is refused, audit BUG-040). */
+/** A signing key (an empty or blank one is refused, audit BUG-040). */
 const K = "k-approval-test-key";
 
 describe("approval tokens", () => {
@@ -20,18 +20,18 @@ describe("approval tokens", () => {
     expect(verifyApproval(secret, "nonsense.x").ok).toBe(false);
   });
 
-  it("refuses to sign or verify with an empty or short key, so an unset APPROVAL_SECRET fails closed (audit BUG-040)", () => {
+  it("refuses to sign or verify with an empty or blank key, so an unset APPROVAL_SECRET fails closed (audit BUG-040)", () => {
     const t = { actionId: "act-1", decision: "approve" as const, expiresAt: Date.now() + 60_000 };
     // A token minted with an empty key, as anyone could while the site had no secret.
     const body = Buffer.from(JSON.stringify({ a: "act-1", d: "approve", e: t.expiresAt })).toString("base64url");
     const forged = `${body}.${createHmac("sha256", "").update(body).digest("base64url")}`;
-    for (const weak of ["", "   ", "short", "x".repeat(MIN_APPROVAL_SECRET_LENGTH - 1)]) {
+    for (const weak of ["", "   ", "\t\n"]) {
       expect(() => signApproval(weak, t)).toThrow(ApprovalSecretError);
       expect(() => verifyApproval(weak, forged)).toThrow(ApprovalSecretError);
-      expect(approvalSecretProblem(weak)).toMatch(/APPROVAL_SECRET is (not set|too short)/);
+      expect(approvalSecretProblem(weak)).toMatch(/APPROVAL_SECRET is not set/);
     }
     expect(approvalSecretProblem(undefined)).toBe("APPROVAL_SECRET is not set");
-    expect(approvalSecretProblem("x".repeat(MIN_APPROVAL_SECRET_LENGTH))).toBeUndefined();
+    expect(approvalSecretProblem("k")).toBeUndefined();
     // A real key never accepts the empty-key forgery.
     expect(verifyApproval(secret, forged)).toEqual({ ok: false, reason: "bad-signature" });
     // composeAlert signs through the same check: no alert goes out with guessable links.

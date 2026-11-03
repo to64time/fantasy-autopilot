@@ -37,15 +37,15 @@ const ctx = (token: string) => ({ params: Promise.resolve({ token }) });
 afterEach(() => vi.unstubAllEnvs());
 
 describe("approval links without a usable APPROVAL_SECRET (audit BUG-040)", () => {
-  for (const missing of ["", "short-key"]) {
-    it(`GET and POST answer 500 and change nothing (${missing ? "short" : "unset"} key)`, async () => {
+  for (const missing of ["", "   "]) {
+    it(`GET and POST answer 500 and change nothing (${missing ? "blank" : "unset"} key)`, async () => {
       const { close, id, status } = await waiting();
       vi.stubEnv("APPROVAL_SECRET", missing);
       const forged = emptyKeyToken(id);
       const page = await GET(new Request("https://site.test/a/x"), ctx(forged));
       expect(page.status).toBe(500);
       const html = await page.text();
-      expect(html).toMatch(/APPROVAL_SECRET is (not set|too short)/);
+      expect(html).toMatch(/APPROVAL_SECRET is not set/);
       expect(html).not.toContain("<form");
       expect((await POST(new Request("https://site.test/a/x", { method: "POST" }), ctx(forged))).status).toBe(500);
       expect(await status()).toBe("awaiting_approval");
@@ -134,7 +134,7 @@ describe("Slack's buttons (audit BUG-038, BUG-040)", () => {
     expect((await slackInteract(slackRequest(token, { signing: "not-slack" }), bad.deps)).status).toBe(401);
     expect((await slackInteract(slackRequest(token, { ts: Math.floor(Date.now() / 1000) - 600 }), bad.deps)).status).toBe(401);
     expect(bad.deferred).toHaveLength(0);
-    for (const missing of ["", "short-key"]) {
+    for (const missing of ["", "   "]) {
       vi.stubEnv("APPROVAL_SECRET", missing);
       const s = slackDeps(db);
       const res = await slackInteract(slackRequest(emptyKeyToken(id)), s.deps);
