@@ -51,6 +51,11 @@ export interface Resolution {
 export class PlayerIndex {
   private readonly byCanonical = new Map<string, PlayerRecord>();
   private readonly byKey = new Map<string, PlayerRecord>();
+  /**
+   * Id keys ("espn:2582138") that two different players carry, a crosswalk error: never resolved, since either answer
+   * would be a guess (audit BUG-054). `sharedIdConflicts` reports them at build time.
+   */
+  private readonly ambiguousKeys = new Set<string>();
   private readonly byName = new Map<string, PlayerRecord[]>();
 
   constructor(records: Iterable<PlayerRecord>) {
@@ -64,12 +69,27 @@ export class PlayerIndex {
   private add(r: PlayerRecord): void {
     const existing = this.byCanonical.get(r.id);
     const merged: PlayerRecord = existing ? { ...existing, ...stripUndefined(r) } : r;
+    // A merge replaces the earlier record everywhere: its name entry (the name or position may have changed) and its id
+    // entries, so no lookup keeps returning the stale object (audit BUG-054).
+    if (existing) this.forget(existing);
     this.byCanonical.set(r.id, merged);
-    for (const [kind, value] of idPairs(merged)) this.byKey.set(`${kind}:${value}`, merged);
-    const key = `${normalizeName(merged.name)}|${merged.position}`;
-    const list = this.byName.get(key) ?? [];
-    if (!list.some((p) => p.id === merged.id)) list.push(merged);
-    this.byName.set(key, list);
+    for (const [kind, value] of idPairs(merged)) {
+      const key = `${kind}:${value}`;
+      const holder = this.byKey.get(key);
+      if (holder && holder.id !== merged.id) this.ambiguousKeys.add(key);
+      else this.byKey.set(key, merged);
+    }
+    const names = this.byName.get(nameKey(merged)) ?? [];
+    names.push(merged);
+    this.byName.set(nameKey(merged), names);
+  }
+
+  private forget(old: PlayerRecord): void {
+    const key = nameKey(old);
+    const list = (this.byName.get(key) ?? []).filter((p) => p.id !== old.id);
+    if (list.length) this.byName.set(key, list);
+    else this.byName.delete(key);
+    for (const [kind, value] of idPairs(old)) if (this.byKey.get(`${kind}:${value}`) === old) this.byKey.delete(`${kind}:${value}`);
   }
 
   all(): PlayerRecord[] {
@@ -81,12 +101,16 @@ export class PlayerIndex {
   }
 
   byId(kind: IdKind, value: string | number): PlayerRecord | undefined {
-    return this.byKey.get(`${kind}:${value}`);
+    const key = `${kind}:${value}`;
+    return this.ambiguousKeys.has(key) ? undefined : this.byKey.get(key);
   }
 
   /**
    * Exact normalized-name match within a position. Returns undefined when nothing matches or
-   * when two different players share the name (ambiguous: never guess).
+   * when two different players share the name (ambiguous: never guess). A single match is returned whatever `team`
+   * says: the crosswalk's team goes stale when a player moves (audit BUG-006), so a team that differs is no proof of a
+   * namesake. A caller that holds a stronger id (a Yahoo id) must compare it with the match's own (audit BUG-019,
+   * `@fa/connector-manual` `resolveRow`).
    */
   byExactName(name: string, position: FantasyPosition, team?: NflTeam): PlayerRecord | undefined {
     const list = this.byName.get(`${normalizeName(name)}|${position}`) ?? [];
@@ -111,6 +135,10 @@ export class PlayerIndex {
     }
     return undefined;
   }
+}
+
+function nameKey(r: Pick<PlayerRecord, "name" | "position">): string {
+  return `${normalizeName(r.name)}|${r.position}`;
 }
 
 function idPairs(r: PlayerRecord): Array<[IdKind, string]> {

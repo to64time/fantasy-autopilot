@@ -14,6 +14,8 @@ export interface LineupResult {
   starters: SlotAssignment[];
   total: number;
   violations: ReturnType<typeof validateLineup>;
+  /** Why the lineup is not the plain optimum: the previous lineup kept (`total` NaN), or a bench over its count allowed (audit BUG-072). */
+  note?: string;
 }
 
 /**
@@ -83,9 +85,52 @@ export function optimizeLineup(rs: Ruleset, roster: readonly ValuedPlayer[], opt
   const byId = new Map(roster.map((p) => [p.id, p]));
   const total = starters.reduce((s, a) => s + (byId.get(a.playerId)?.value ?? 0), 0);
   const violations = validateLineup(rs, roster, lineup, { previous: opts.previous });
+  // A starter slot no player on the roster can fill (no K at all) sends its spot to the bench: the bench then runs over
+  // its count while the roster still fits. That is not an illegal lineup to throw away (audit BUG-072).
+  const overflow = emptySlotOverflow(rs, roster, lineup, violations, fixed);
+  if (overflow) return { lineup, starters, total, violations: overflow.violations, note: overflow.note };
   if (hasErrors(violations)) {
-    // Never return an illegal lineup: fall back to the previous lineup when one exists.
-    if (opts.previous) return { lineup: [...opts.previous], starters: opts.previous.filter((a) => a.slot !== BENCH && a.slot !== INJURED_RESERVE), total: NaN, violations };
+    // Never return an illegal lineup: fall back to the previous lineup when one exists, and say why.
+    if (opts.previous) {
+      const why = violations.filter((v) => v.severity === "error").map((v) => v.message).join(" ");
+      return { lineup: [...opts.previous], starters: opts.previous.filter((a) => a.slot !== BENCH && a.slot !== INJURED_RESERVE), total: NaN, violations, note: `Lineup kept as it was: the best lineup broke a rule (${why})` };
+    }
   }
   return { lineup, starters, total, violations };
+}
+
+/**
+ * When the lineup's only errors are the bench over its count, and every starter slot left empty has no movable bench
+ * player eligible for it (nobody on the roster can play it), with at least as many such empty spots as the bench's
+ * overflow: the overflow is those spots' players, not a rule broken. Returns the violations with the bench error as a
+ * warning, and a note; undefined otherwise (audit BUG-072). `@fa/rules` `validateLineup` itself still calls it an error.
+ */
+export function emptySlotOverflow(
+  rs: Ruleset,
+  roster: readonly RosterPlayer[],
+  lineup: readonly SlotAssignment[],
+  violations: ReturnType<typeof validateLineup>,
+  fixed: ReadonlyMap<string, string> = new Map(),
+): { violations: ReturnType<typeof validateLineup>; note: string } | undefined {
+  const errors = violations.filter((v) => v.severity === "error");
+  if (!errors.length || !errors.every((v) => v.code === "slot-over-capacity" && v.slot === BENCH)) return undefined;
+  const count = (slot: string) => lineup.filter((a) => a.slot === slot).length;
+  const over = count(BENCH) - rs.roster.bench;
+  const byId = new Map(roster.map((p) => [p.id, p]));
+  const movable = lineup.filter((a) => a.slot === BENCH && !fixed.has(a.playerId)).map((a) => byId.get(a.playerId)).filter((p): p is RosterPlayer => !!p);
+  const empty: string[] = [];
+  for (const s of rs.roster.starters) {
+    const open = s.count - count(s.slot);
+    if (open <= 0) continue;
+    // A slot a bench player could take was left empty by choice, not for want of a player: no excuse for the overflow.
+    if (movable.some((p) => p.positions.some((pos) => s.eligible.includes(pos)))) return undefined;
+    for (let i = 0; i < open; i++) empty.push(s.slot);
+  }
+  if (over < 1 || over > empty.length) return undefined;
+  const slots = [...new Set(empty)].join(", ");
+  const note = `no player on the roster can fill ${slots}, so ${over === 1 ? "its spot goes" : "those spots go"} to the bench (${count(BENCH)} on a ${rs.roster.bench}-man bench)`;
+  return {
+    violations: violations.map((v) => (v.severity === "error" ? { ...v, severity: "warning" as const, message: `${v.message} Allowed: ${note}.` } : v)),
+    note: `Lineup: ${note}.`,
+  };
 }

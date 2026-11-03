@@ -7,6 +7,7 @@ import { hasErrors, requireRuleset, validateLineup } from "@fa/rules";
 import type { TradeIdea } from "@fa/decisions";
 import { SIMULATED_DRAWS, describeIdeas, describeIncoming, describeOffer, matchesNote, describePickups, describePlan, describePlayoffs, gradeIncomingOffers, keepHeldLineup, localInstant, makeForecaster, nextWaiverAlert, gradeOffer, planWeek, playoffHorizon, playoffOdds, playoffWeights, restOfSeason, tradeContext, tradeIdeas, tradeIdeasSnapshot, valuationOptions, type LiveFit } from "../src/index";
 import { gradeTrade } from "@fa/decisions";
+import { freeAgentCandidates } from "../src/market";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -642,5 +643,38 @@ describe("Kyle's own lineup holds for the week (Oct 27 2026)", () => {
     expect(fa.some((f) => rostered.has(f.id))).toBe(false);
     expect(fa.some((f) => f.position === "K" && f.name === "Jason Myers")).toBe(true);
     for (const f of fa.filter((x) => x.position === "K" || x.position === "DEF")) expect(f.ros).toBe(0);
+  });
+});
+
+describe("today's NFL team, not the crosswalk's (audit BUG-006)", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  // The crosswalk still has both free agents on CIN (on a bye this week); this week's FantasyPros rows have them moved.
+  const stale = new PlayerIndex([
+    { id: "k-myers", name: "Jason Myers", position: "K", team: "CIN" },
+    { id: "fa-wr", name: "Zay Flowers", position: "WR", team: "CIN" },
+  ]);
+  const input = { ...base, now, index: stale, ecr: [...ecrRows, ecr("41", "Zay Flowers", "WR", "KC", 30)] };
+
+  it("free agents take the team from this week's FantasyPros row: their game, kickoff and no bye", () => {
+    const plan = planWeek(input);
+    expect(plan.forecasts["k-myers"]).toMatchObject({ team: "SEA", onBye: false, kickoff: new Date("2026-10-18T20:25:00Z") });
+    expect(plan.forecasts["k-myers"]!.expected).toBeGreaterThan(0);
+    expect(plan.streaming.find((s) => s.position === "K")!.best).toMatchObject({ id: "k-myers" });
+    expect(plan.freeAgents?.find((f) => f.id === "k-myers")?.team).toBe("SEA");
+    expect(plan.freeAgents?.find((f) => f.id === "fa-wr")?.team).toBe("KC");
+    expect(freeAgentCandidates(input).find((f) => f.id === "fa-wr")?.team).toBe("KC");
+    const ros = restOfSeason(input, { extra: freeAgentCandidates(input) });
+    expect(ros.players.get("fa-wr")!.weekly[0]).toBeGreaterThan(0); // KC plays this week; CIN does not
+  });
+
+  it("a rostered player keeps the roster's team (Yahoo's label); without one, this week's row, then the crosswalk", () => {
+    const fc = makeForecaster(input);
+    // The roster says BUF: that wins even over a FantasyPros row saying otherwise.
+    const moved = makeForecaster({ ...input, ecr: ecrRows.map((r) => (r.name === "Josh Allen" ? { ...r, team: "NYJ" as never } : r)) });
+    expect(moved.forecastFor(mine[0]!, 6).team).toBe("BUF");
+    // No roster team: this week's FantasyPros row, not the crosswalk's CIN.
+    expect(fc.forecastFor({ id: "k-myers", name: "Jason Myers", position: "K" }, 6)).toMatchObject({ team: "SEA", onBye: false });
+    // Neither: the crosswalk.
+    expect(makeForecaster({ ...input, ecr: ecrRows.filter((r) => r.name !== "Jason Myers") }).forecastFor({ id: "k-myers", name: "Jason Myers", position: "K" }, 6)).toMatchObject({ team: "CIN", onBye: true });
   });
 });

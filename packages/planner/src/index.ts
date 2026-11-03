@@ -344,7 +344,9 @@ export function makeForecaster(input: PlanInput): Forecaster {
     const prior = !thisWeek && w > week ? priorById.get(p.id) : undefined;
     const ecr = thisWeek ?? prior;
     if (prior && !laterMap?.has(p.id)) priorUsed.add(p.id);
-    const team = p.team ?? index.get(p.id)?.team;
+    // Today's team: the roster's (Yahoo's row label since audit BUG-006), else this week's FantasyPros row, and only then
+    // the crosswalk's, which misses every move since its build.
+    const team = p.team ?? thisWeek?.team ?? index.get(p.id)?.team;
     const game = team ? input.teamGames.get(`${season}|${w}|${team}`) : undefined;
     const onBye = !!team && !game && (w === week || scheduledWeeks.has(w));
     const reported = p.position === "DEF" ? "" : normalizeStatus(inj.get(p.id)?.status ?? p.status ?? "");
@@ -621,7 +623,8 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     for (const [id, r] of ecrById) {
       if (r.position !== pos || rostered.has(id)) continue;
       const rec = index.get(id);
-      const f = forecastOne({ id, name: rec?.name ?? r.name, position: pos, team: rec?.team ?? r.team });
+      // This week's FantasyPros row knows a kicker's new team; the crosswalk may not (audit BUG-006).
+      const f = forecastOne({ id, name: rec?.name ?? r.name, position: pos, team: r.team ?? rec?.team });
       fas.push(toCandidate(f));
     }
     streaming.push(streamingDecision(pos, cur, fas, input.streamingThreshold ?? 1.5));
@@ -676,7 +679,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   for (const [id, r] of ecrById) {
     if (rostered.has(id) || r.position === "K" || r.position === "DEF") continue;
     const rec = index.get(id);
-    freeAgentPool.push({ id, name: rec?.name ?? r.name, position: r.position, team: rec?.team ?? r.team });
+    freeAgentPool.push({ id, name: rec?.name ?? r.name, position: r.position, team: r.team ?? rec?.team }); // today's team first (audit BUG-006)
   }
   const ros = restOfSeason(input, { playoffs, extra: freeAgentPool });
   const playoffWeekSet = new Set(playoffs?.playoffWeeks ?? []);

@@ -52,10 +52,13 @@ export interface ScratchSwap {
 
 /**
  * A starter is ruled out (inactive list, or status Out/Doubtful inside the lock window): swap in the
- * best unlocked bench player eligible for his slot. Returns one swap per ruled-out starter.
+ * best unlocked bench player eligible for his slot, only when that player projects more than the starter (a Doubtful
+ * starter still carries his chance of playing in `expected`; a worse replacement is no swap). Returns one entry per
+ * ruled-out starter, with or without a replacement. Pass the starter's `status` / `onBye` so the reason says what he is:
+ * Doubtful is not Out (audit BUG-073).
  */
 export function lateScratchSwaps(input: {
-  starters: Array<Candidate & { slot: string; eligible: readonly string[]; ruledOut: boolean }>;
+  starters: Array<Candidate & { slot: string; eligible: readonly string[]; ruledOut: boolean; status?: string; onBye?: boolean }>;
   bench: Array<Candidate & { positions: readonly string[] }>;
   slotEligibility: (slot: string, positions: readonly string[]) => boolean;
 }): ScratchSwap[] {
@@ -66,14 +69,29 @@ export function lateScratchSwaps(input: {
     const options = input.bench
       .filter((b) => !b.locked && !used.has(b.id) && input.slotEligibility(s.slot, b.positions))
       .sort((a, b) => b.expected - a.expected);
-    const rep = options[0];
+    const best = options[0];
+    const rep = best && best.expected > s.expected ? best : undefined;
     if (rep) used.add(rep.id);
+    const why = scratchWhy(s);
     out.push({
       out: s,
       slot: s.slot,
       replacement: rep,
-      reason: rep ? `${s.name} is out; start ${rep.name} (${rep.expected.toFixed(1)}) at ${s.slot}` : `${s.name} is out and no unlocked bench player can fill ${s.slot}`,
+      reason: rep
+        ? `${why}; start ${rep.name} (${rep.expected.toFixed(1)}) at ${s.slot}`
+        : best
+          ? `${why}, but no unlocked bench player at ${s.slot} projects more than his ${s.expected.toFixed(1)} (best: ${best.name}, ${best.expected.toFixed(1)}); keep him`
+          : `${why} and no unlocked bench player can fill ${s.slot}`,
     });
   }
   return out;
+}
+
+/** What the reason says about a ruled-out starter: on a bye, out, doubtful (with his projection), or, without a status, not expected to play. */
+function scratchWhy(s: { name: string; expected: number; status?: string; onBye?: boolean }): string {
+  if (s.onBye) return `${s.name} is on a bye`;
+  const status = (s.status ?? "").trim().toUpperCase();
+  if (status === "O" || status === "OUT") return `${s.name} is out`;
+  if (status === "D" || status === "DOUBTFUL") return `${s.name} is doubtful (${s.expected.toFixed(1)} expected)`;
+  return `${s.name} is not expected to play`;
 }

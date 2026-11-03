@@ -3,7 +3,7 @@
  * ruleset. Unresolved players are reported, never guessed.
  */
 import type { Period } from "@fa/core";
-import { PlayerIndex, type FantasyPosition, type PlayerRecord, defenseRecord, defenseTeam, normalizePosition } from "@fa/players";
+import { PlayerIndex, type FantasyPosition, type PlayerRecord, defenseRecord, defenseTeam, normalizePosition, normalizeTeam } from "@fa/players";
 import { type RosterPlayer, type Ruleset, type SlotAssignment, type Violation, validateLineup } from "@fa/rules";
 import type { PasteRow } from "./paste";
 import type { ScrapeRow } from "./scrape";
@@ -12,6 +12,7 @@ export interface ImportedPlayer extends RosterPlayer {
   name: string;
   slot: string;
   position: FantasyPosition;
+  /** Today's NFL team: the source row's when it shows one (Yahoo's label), else the crosswalk's (audit BUG-006). */
   team?: string;
   yahooId?: string;
   yahooProjected?: number;
@@ -73,7 +74,10 @@ export interface SourceRow {
 
 function resolveRow(index: PlayerIndex, rs: Ruleset, r: SourceRow): { player: PlayerRecord; via: string } | { reason: string } {
   if (r.yahooId?.startsWith("DEF:") || r.position === "DEF") {
-    const team = defenseTeam(r.yahooId ? r.yahooId.slice(4) : r.name);
+    // The label is the "DEF:<name>" key's name when there is one, else the row's name. A paste names Los Angeles and New
+    // York defenses by city alone, which fits two teams, so the team code the row already holds decides (audit BUG-052).
+    const label = r.yahooId?.startsWith("DEF:") ? r.yahooId.slice(4) : r.name;
+    const team = defenseTeam(label) ?? normalizeTeam(r.team);
     if (!team) return { reason: `unknown defense "${r.yahooId ?? r.name}"` };
     return { player: defenseRecord(team), via: "defense-name" };
   }
@@ -89,7 +93,15 @@ function resolveRow(index: PlayerIndex, rs: Ruleset, r: SourceRow): { player: Pl
   const found = candidates
     .map((pos) => index.byExactName(r.name, pos, r.team as never))
     .filter((p): p is PlayerRecord => !!p);
-  if (found.length === 1) return { player: found[0]!, via: "exact-name" };
+  if (found.length === 1) {
+    const p = found[0]!;
+    // Yahoo ids are one per player: a row whose id is not in the crosswalk is not the record that carries another id,
+    // whatever the name (a new "Mike Williams" WR is not the veteran). Unresolved, never guessed (audit BUG-019).
+    if (r.yahooId && p.yahooId && p.yahooId !== r.yahooId) {
+      return { reason: `name "${r.name}" matches ${p.name} (${p.id}), whose Yahoo id is ${p.yahooId}, not ${r.yahooId}; a different player, add his id to the crosswalk` };
+    }
+    return { player: p, via: "exact-name" };
+  }
   if (found.length > 1) return { reason: `name "${r.name}" matches ${found.length} players; add the Yahoo id` };
   return { reason: `no player named "${r.name}"${position ? ` at ${position}` : ""}${r.yahooId ? ` (Yahoo id ${r.yahooId})` : ""}` };
 }
@@ -134,7 +146,10 @@ function build(
       name: p.name,
       positions: [p.position],
       position: p.position,
-      team: p.team,
+      // The team the source row shows (Yahoo's label, a paste's code) is today's; the crosswalk's is from its last build
+      // and misses every trade or signing since, which moves the player's game, bye and lock (audit BUG-006). A defense is
+      // its own team.
+      team: (p.position === "DEF" ? undefined : normalizeTeam(r.team)) ?? p.team,
       status: r.status || undefined,
       slot,
       yahooId: r.yahooId?.startsWith("DEF:") ? undefined : (r.yahooId ?? p.yahooId),

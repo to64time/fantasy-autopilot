@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AUTO_ACTOR, WAIVER_CLAIM_NOTE } from "@fa/core";
+import { AUTO_ACTOR, WAIVER_CLAIM_NOTE, periodKey } from "@fa/core";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
 import { actions, exceptions, history, leagues, manualOverrides, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { RecordedBrowser, addPlayerUrl, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
+import { RecordedBrowser, addPlayerUrl, confirmFromReadback, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
 import { renderConfirmPage, renderPlayersPage, renderTeamPage, renderTradeReviewPage, type SyntheticOffer } from "./synthetic";
 
 const root = new URL("../../../../", import.meta.url).pathname;
@@ -400,6 +400,21 @@ describe("importRosters", () => {
     expect(again.confirmed).toEqual([{ actionId: lineupNotMade, type: "set_lineup" }]);
     expect(again.detectedOverrides).toEqual([]);
     expect((await importRosters(db, new RecordedBrowser(pages(scrape)), input)).confirmed).toEqual([]);
+    await close();
+  });
+  it("a read with unresolved rows confirms no drop: the dropped player may be one of them (audit BUG-051)", async () => {
+    const { db, close } = await league("recommend");
+    const r = await recordIntent(db, { leagueId: "hypeseason", period, type: "add_drop", payload: { add: "00-0000001", drop: brissett.id, position: "QB" }, actor: "planner" });
+    await transition(db, { actionId: r.action.id, from: "proposed", to: "alerted", actor: "notifier" });
+    await transition(db, { actionId: r.action.id, from: "alerted", to: "reported_done", actor: "kyle:link" });
+    // The page shows the added player, and Brissett's row did not resolve: he is missing from the players, not gone.
+    const roster = [...current.players.filter((p) => p.id !== brissett.id), { ...brissett, id: "00-0000001", name: "Added Guy" }];
+    const unresolved = [{ name: "Jacoby Brissett", slot: "QB", yahooId: brissett.yahooId, reason: "test: did not resolve" }];
+    const base = { leagueId: "hypeseason", periodKey: periodKey(period), roster, url, fetchedAt: new Date() };
+    expect(await confirmFromReadback(db, { ...base, unresolved })).toEqual([]);
+    expect((await db.select().from(actions))[0]!.status).toBe("reported_done");
+    // A complete read of the same roster confirms it.
+    expect(await confirmFromReadback(db, { ...base, unresolved: [] })).toEqual([{ actionId: r.action.id, type: "add_drop" }]);
     await close();
   });
   it("stops at a login page instead of saving a half import", async () => {

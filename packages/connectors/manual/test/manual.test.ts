@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
+import { PlayerIndex, fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { parseScrape, parseYahooTeamPaste, rosterFromPaste, rosterFromScrape } from "../src/index";
+import { type SourceRow, parseScrape, parseYahooTeamPaste, rosterFromPaste, rosterFromRows, rosterFromScrape } from "../src/index";
 
 const root = new URL("../../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -111,5 +111,53 @@ describe("Yahoo page paste", () => {
     expect(snap.players.map((p) => p.id).sort()).toEqual(
       rosterFromScrape({ leagueId: "hypeseason", season: 2026, team: 6, rows: parseScrape(scrapeText).rows, ruleset, index }).players.map((p) => p.id).sort(),
     );
+  });
+});
+
+describe("roster rows resolve to today's facts, never a guess", () => {
+  const period = { season: 2026, week: 9 };
+  const row = (r: Partial<SourceRow> & { slot: string; name: string }): SourceRow => ({ status: "", bye: false, ...r });
+
+  it("keeps the team Yahoo's row shows over the crosswalk's (a player traded since the build) (audit BUG-006)", () => {
+    // The crosswalk has Jacoby Brissett at ARI; a row showing him at KC is a move since the build.
+    const snap = rosterFromRows({ source: "yahoo-page", leagueId: "hypeseason", period, ruleset, index, rows: [row({ slot: "QB", name: "Jacoby Brissett", yahooId: "29325", position: "QB", team: "KC" })] });
+    expect(snap.players[0]).toMatchObject({ id: "00-0033119", team: "KC", matchedVia: "yahoo-id" });
+    // A row without a team (the ATMFL scrape) keeps the crosswalk's.
+    const noTeam = rosterFromRows({ source: "atmfl-scrape", leagueId: "hypeseason", period, ruleset, index, rows: [row({ slot: "QB", name: "Jacoby Brissett", yahooId: "29325" })] });
+    expect(noTeam.players[0]?.team).toBe("ARI");
+    // A label we cannot map is no team at all: the crosswalk's stays.
+    const odd = rosterFromRows({ source: "yahoo-page", leagueId: "hypeseason", period, ruleset, index, rows: [row({ slot: "QB", name: "Jacoby Brissett", yahooId: "29325", position: "QB", team: "XYZ" })] });
+    expect(odd.players[0]?.team).toBe("ARI");
+  });
+
+  it("a name match whose record carries a different Yahoo id is another player: unresolved (audit BUG-019)", () => {
+    const vets = new PlayerIndex([{ id: "00-0000001", name: "Joe Veteran", position: "WR", team: "LAC", yahooId: "30150" }]);
+    const snap = rosterFromRows({ source: "yahoo-page", leagueId: "hypeseason", period, ruleset, index: vets, rows: [row({ slot: "BN", name: "Joe Veteran", yahooId: "99999", position: "WR", team: "NYJ" })] });
+    expect(snap.players).toEqual([]);
+    expect(snap.unresolved).toEqual([expect.objectContaining({ name: "Joe Veteran", yahooId: "99999", reason: expect.stringContaining("Yahoo id is 30150, not 99999") })]);
+    expect(snap.ok).toBe(false);
+    // The same name with the record's own Yahoo id is him; a record without a Yahoo id (a rookie) still matches by name.
+    expect(rosterFromRows({ source: "yahoo-page", leagueId: "hypeseason", period, ruleset, index: vets, rows: [row({ slot: "BN", name: "Joe Veteran", yahooId: "30150", position: "WR" })] }).players[0]?.matchedVia).toBe("yahoo-id");
+    const rookie = new PlayerIndex([{ id: "00-0000002", name: "Joe Rookie", position: "WR", team: "LAC" }]);
+    expect(rosterFromRows({ source: "yahoo-page", leagueId: "hypeseason", period, ruleset, index: rookie, rows: [row({ slot: "BN", name: "Joe Rookie", yahooId: "99998", position: "WR", team: "LAC" })] }).players[0]).toMatchObject({ id: "00-0000002", matchedVia: "exact-name", yahooId: "99998" });
+    // The real fixture: Ashton Jeanty has no Yahoo id in the crosswalk, so his row's id is no conflict.
+    const { rows } = parseScrape(scrapeText);
+    expect(rosterFromScrape({ leagueId: "hypeseason", season: 2026, team: 6, rows, ruleset, index }).players.find((p) => p.name === "Ashton Jeanty")?.matchedVia).toBe("exact-name");
+  });
+
+  it("pasted Los Angeles and New York defenses resolve by the team code the paste holds (audit BUG-052)", () => {
+    const rows = parseYahooTeamPaste(["DEF\tLos Angeles (LAR) - DEF\tvs SF\t-\t7.1", "BN\tNew York (NYJ) - DEF\t@ NE\t-\t5.2", "BN\tLos Angeles (LAC) - DEF\tBye\t-\t0.00"].join("\n"));
+    expect(rows.map((r) => [r.name, r.team])).toEqual([["Los Angeles", "LA"], ["New York", "NYJ"], ["Los Angeles", "LAC"]]);
+    const snap = rosterFromPaste({ leagueId: "hypeseason", period, rows, ruleset, index });
+    expect(snap.unresolved).toEqual([]);
+    expect(snap.players.map((p) => [p.id, p.team])).toEqual([["DEF:LA", "LA"], ["DEF:NYJ", "NYJ"], ["DEF:LAC", "LAC"]]);
+    // A city with no team code stays unresolved, never guessed between the two teams.
+    const bare = rosterFromRows({ source: "yahoo-paste", leagueId: "hypeseason", period, ruleset, index, rows: [row({ slot: "DEF", name: "New York", position: "DEF" })] });
+    expect(bare.unresolved).toEqual([expect.objectContaining({ reason: 'unknown defense "New York"' })]);
+  });
+
+  it("only a DEF: key is read as a defense's name; a defense row with another key goes by its name", () => {
+    const snap = rosterFromRows({ source: "yahoo-page", leagueId: "hypeseason", period, ruleset, index, rows: [row({ slot: "DEF", name: "Bengals", yahooId: "100033", position: "DEF" })] });
+    expect(snap.players[0]?.id).toBe("DEF:CIN");
   });
 });
