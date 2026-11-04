@@ -152,7 +152,21 @@ export function playoffOdds(input: PlanInput, p: PlayoffInput): PlayoffOdds {
   const gameDist = (t: number, w: number) => dist.get(`${t}|${w}`) ?? { mean: leagueMean, sd: leagueSd };
 
   const base = new Map<number, StandingRow>(teams.map((t) => [t, { wins: 0, losses: 0, ties: 0, pointsFor: 0, ...(p.standings?.[String(t)] ?? {}) }]));
-  if (!p.standings || !Object.keys(p.standings).length) notes.push("No standings yet: every team starts 0-0-0.");
+  // The weeks already played: each team's record should cover exactly these (the regular season's, in a playoff week).
+  const played = Math.max(0, Math.min(first - 1, last));
+  if (!p.standings || !Object.keys(p.standings).length) {
+    notes.push(played > 0
+      ? `No records read from the league's team pages: every team starts 0-0-0, so the ${played} week(s) already played count for nothing in these odds.`
+      : "No standings yet: every team starts 0-0-0.");
+  } else {
+    const unread = teams.filter((t) => !p.standings![String(t)]);
+    if (unread.length) notes.push(`No record read for team(s) ${unread.join(", ")}: they start 0-0-0.`);
+    const off = teams.filter((t) => {
+      const r = p.standings![String(t)];
+      return r !== undefined && r.wins + r.losses + r.ties !== played;
+    });
+    if (off.length) notes.push(`The records of team(s) ${off.join(", ")} do not cover the ${played} week(s) played (a roster read from before a week's games were final?): the odds use them as read.`);
+  }
   const rand = seededRandom(seedFromString(`${input.leagueId}|playoffs|${first}|${input.fit.version}`));
   const normal = () => {
     let u = 0, v = 0;

@@ -132,7 +132,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `YahooBrowser` interface; `RecordedBrowser` for tests; `TabYahooBrowser` (page loads and form saves on a Playwright-like
   tab, shared by the PC and the cloud); `readPass` / `runPass` (`executor.ts`: one executor pass under the league's
   executor lease, `@fa/db` `withLease`); `sealSession` / `openSession` / `yahooOnly` (`session.ts`, the cloud browser's
-  sealed Yahoo session). Team-page parsers verified on Kyle's real Week 5 page
+  sealed Yahoo session). Team-page parsers verified on Kyle's real Week 5 page (`parseTeamOverview`: record, place and
+  points for from the classic team card in the server HTML, since the executors save the page before the newer
+  `#hybrid_entry_point` header is filled in; every import before Nov 4 2026 read no records)
   (`fixtures/hypeseason/yahoo/team-6-w05.html`, sanitized by `pnpm yahoo:sanitize`); the players list and the add/drop
   confirmation pages are unverified until he saves them (`docs/YAHOO-CONNECTOR.md`); the first real save is still pending.
 - `packages/connectors/fantrax` — the Fantrax connector for the Hawks (`docs/fantrax-survey.md`): `FantraxClient` over a

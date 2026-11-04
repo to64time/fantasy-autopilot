@@ -121,20 +121,55 @@ export function isLoginPage(html: string): boolean {
 }
 
 /**
+ * The classic team card in the server HTML (real Week 5 page): `<span class="Fw-b Fz-xxl">2-2-0</span>` over
+ * `<em>4<sup>th</sup> Place</em>`, and `<span class="Fw-b Fz-xxl">414.60</span>` over `<em>Total Points (2<sup>nd</sup>)</em>`.
+ * Each figure is read only from its own span, by the label under it.
+ */
+function classicTeamCard(root: HTMLElement): TeamOverview {
+  const out: TeamOverview = {};
+  for (const span of root.querySelectorAll("span.Fz-xxl")) {
+    const label = span.nextElementSibling;
+    if (label?.tagName !== "EM") continue;
+    const value = text(span);
+    const caption = text(label);
+    const place = caption.match(/^(?:T-)?(\d{1,2})(?:st|nd|rd|th)\s+Place$/i);
+    const rec = value.match(/^(\d{1,2})-(\d{1,2})(?:-(\d{1,2}))?$/);
+    if (place && rec && out.record === undefined) {
+      out.record = { wins: Number(rec[1]), losses: Number(rec[2]), ties: Number(rec[3] ?? 0) };
+      out.rank = Number(place[1]);
+    } else if (/^Total Points\b/i.test(caption) && out.pointsFor === undefined) {
+      const pts = value.replace(/,/g, "").match(/^\d+(?:\.\d{1,2})?$/);
+      if (pts) out.pointsFor = Number(pts[0]);
+    }
+  }
+  return out;
+}
+
+/**
  * The team header: record, rank, points for and waiver priority. Verified on the real Week 5 page
- * ("2-2-0 | 4th Place", "Waiver Priority: 9th"); points for is read when the header carries it.
+ * ("2-2-0 | 4th Place", "Waiver Priority: 9th"). The page carries the record twice: the classic team card in the
+ * server HTML, read first, and the newer header inside `#hybrid_entry_point`, a section Yahoo's script fills in. The
+ * executors save the page at DOMContentLoaded (`page-browser.ts`), evidently before that header is there: every live
+ * import in Supabase (Oct 20 - Nov 2 2026) read no record, rank or points for on any of the 12 teams, only Kyle's
+ * waiver priority, so the playoff odds started everyone at 0-0-0. The newer header stays as the fallback.
  */
 export function parseTeamOverview(html: string): TeamOverview {
-  const out: TeamOverview = {};
   const root = parse(html);
+  const out: TeamOverview = classicTeamCard(root);
   const nameEl = root.querySelector('[data-tst="fantasy-team-overview-name"]');
   const header = spacedText(nameEl?.parentNode as HTMLElement | undefined) || spacedText(root.querySelector("#team-overview, .team-overview") ?? undefined);
-  const rec = header.match(/\b(\d{1,2})-(\d{1,2})-(\d{1,2})\b/) ?? html.match(/>\s*(\d{1,2})-(\d{1,2})-(\d{1,2})\s*<[^<]{0,200}?(\d{1,2})(?:st|nd|rd|th) Place/);
-  if (rec) out.record = { wins: Number(rec[1]), losses: Number(rec[2]), ties: Number(rec[3]) };
-  const rank = header.match(/(\d{1,2})(?:st|nd|rd|th) Place/) ?? html.match(/(\d{1,2})(?:st|nd|rd|th) Place/);
-  if (rank) out.rank = Number(rank[1]);
-  const pf = html.match(/(\d{1,2})(?:st|nd|rd|th) Place\s*(?:<[^>]*>\s*)*([\d,]+\.\d{1,2})/);
-  if (pf) out.pointsFor = Number(pf[2]!.replace(/,/g, ""));
+  if (!out.record) {
+    const rec = header.match(/\b(\d{1,2})-(\d{1,2})-(\d{1,2})\b/) ?? html.match(/>\s*(\d{1,2})-(\d{1,2})-(\d{1,2})\s*<[^<]{0,200}?(\d{1,2})(?:st|nd|rd|th) Place/);
+    if (rec) out.record = { wins: Number(rec[1]), losses: Number(rec[2]), ties: Number(rec[3]) };
+  }
+  if (out.rank === undefined) {
+    const rank = header.match(/(\d{1,2})(?:st|nd|rd|th) Place/) ?? html.match(/(\d{1,2})(?:st|nd|rd|th) Place/);
+    if (rank) out.rank = Number(rank[1]);
+  }
+  if (out.pointsFor === undefined) {
+    const pf = html.match(/(\d{1,2})(?:st|nd|rd|th) Place\s*(?:<[^>]*>\s*)*([\d,]+\.\d{1,2})/);
+    if (pf) out.pointsFor = Number(pf[2]!.replace(/,/g, ""));
+  }
   const wp = html.match(/Waiver Priority:?\s*(?:<[^>]*>\s*)*(\d{1,2})(?:st|nd|rd|th)?/i);
   if (wp) out.waiverPriority = Number(wp[1]);
   return out;

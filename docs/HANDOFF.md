@@ -4,6 +4,38 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 4a, Wed Nov 4 (from 11 AM PST) — status check; the Yahoo standings were never read (fixed)
+A cloud chat opened on two repos (so this repo's `.claude/settings.json` was not loaded). Branch `claude/amazing-dirac-govdsy`.
+- **Status (Supabase, 11:30 AM PST):** Hawks lineups saved and confirmed at 9:00 AM Tue and Wed; the nightly sweep ran
+  11:39 PM Tue; FODS still signed out (`fods-login-required` open since Sat Oct 31 11:39 PM PDT). HypeSeason: **the PC
+  executor's last pass was Mon Nov 2 3:35 PM PST** and the last roster read Mon 2:28 PM PST, so the loop looks off. Week 9
+  (Tue 6 PM PST waiver run): the lineup `proposed` (Murray QB→BN, Andrews TE→BN, Sutton W/T→BN; Caleb Williams, Juwan
+  Johnson, Mike Evans in; 59%) and an add/drop `alerted` by hand (Mike Gesicki TE for Courtland Sutton, +15 ROS).
+- **Thursday Nov 5:** BAL plays at 5:15 PM PST; Mark Andrews is Kyle's only player in it (Yahoo has him at TE, the plan
+  benches him). The T-90 is about 3:45 PM PST. The PC loop must be updated and running before it, or nothing saves.
+- **Handoff notes merged:** PR #89 (the 3z "shipped" note from `claude/handoff-3z-deployed`) and PR #90 (the 3u push-test
+  record and its CLAUDE.md line, from `claude/handoff-3u-push-test`). All 12 `claude/handoff-*` branches are now on
+  main; Kyle asked to delete them, but this cloud session's git proxy refuses branch deletes (403), so it needs a chat on
+  his machine: `git push https://github.com/to64time/fantasy-autopilot --delete claude/handoff-3p-live
+  claude/handoff-3q-live claude/handoff-3s-summary claude/handoff-3t claude/handoff-3t-slack claude/handoff-3u-push-test
+  claude/handoff-3u-slack-setup claude/handoff-3v claude/handoff-3y claude/handoff-3y-2 claude/handoff-3y-3
+  claude/handoff-3z-deployed`.
+- **The standings bug (Kyle: "fix the standings bug"):** every live roster import in Supabase (Oct 20 to Nov 2) saved
+  `standings` as `{}` for all 12 teams except Kyle's waiver priority, so the playoff odds (and the playoff-week weights
+  in every pickup, stash and trade value) started everyone at 0-0-0, and the plan said only "No standings yet". Cause:
+  the Week 5 page carries the record twice, the classic team card in the server HTML (`<span class="Fw-b Fz-xxl">2-2-0
+  </span><em>4<sup>th</sup> Place</em>`, which the old regexes could not read across the `<sup>`) and the newer header
+  inside `#hybrid_entry_point`, which a script fills in; the executors save the page at DOMContentLoaded, before it is
+  there. With `#hybrid_entry_point` removed from the real page, the old parser returns exactly `{ waiverPriority: 9 }`,
+  what the live imports show. **Fix:** `parseTeamOverview` reads the classic card first (record, place, and now points
+  for, 414.60 on the Week 5 page), the newer header as fallback; tests on the real page with and without the hybrid
+  section, and synthetic snippets. **The plan's notes** now say so when records are missing after week 1, when a team
+  has none, or when a record does not cover the weeks played (a read from before a week's games were final).
+- **To be live:** the parser runs where the roster reads run, so **the PC loop update** (already due before Thursday)
+  brings it; the next roster read then saves the records. The plan notes need **Deploy jobs**. Nothing on the site.
+- **To check after the PC loop's first read:** the newest `roster-import` snapshot's `standings` has a `record` and
+  `pointsFor` for all 12 teams, each covering the weeks played; the next plan's playoff odds and notes.
+
 ## Session 3z, Tue Nov 3 — all 78 audit findings fixed (branch `claude/audit-fixes`, stacked on PR #86)
 - **Done:** BUG-001/002/029 on PR #86 (branch `claude/lineup-keeps-own-edits`; newest approval wins, re-alerts restamp
   the row, held lineup on Yahoo's slots; tests reworked for the rule). The other 75 on `claude/audit-fixes` (PR #86 +

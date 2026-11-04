@@ -378,9 +378,22 @@ describe("playoffOdds", () => {
     const plan = planWeek({ ...base, now, schedule, draws: 1000 });
     expect(plan.playoffs).toBeDefined();
     expect(plan.playoffs!.teams.find((t) => t.team === 6)!.record).toEqual({ wins: 0, losses: 0, ties: 0, pointsFor: 0 });
-    expect(plan.notes).toContain("No standings yet: every team starts 0-0-0.");
+    // Week 6: five weeks played, so a missing record is said, not passed off as "no standings yet" (Nov 4 2026: every
+    // live import read no record, and the Week 9 plan said only "No standings yet").
+    expect(plan.notes).toContain("No records read from the league's team pages: every team starts 0-0-0, so the 5 week(s) already played count for nothing in these odds.");
+    expect(planWeek({ ...base, now, period: { season: 2026, week: 1 }, schedule, draws: 200 }).notes).toContain("No standings yet: every team starts 0-0-0.");
     expect(describePlan(plan)).toMatch(/Playoff odds/);
     expect(planWeek({ ...base, now }).playoffs).toBeUndefined();
+  });
+  it("says when a record is missing or does not cover the weeks played, and stays quiet when every record does", () => {
+    const full = { "6": { wins: 4, losses: 1, ties: 0, pointsFor: 520 }, "4": { wins: 3, losses: 2, ties: 0, pointsFor: 480 }, "1": { wins: 1, losses: 4, ties: 0, pointsFor: 400 }, "2": { wins: 2, losses: 3, ties: 0, pointsFor: 450 } };
+    const quiet = planWeek({ ...base, now, schedule, standings: full, draws: 200 });
+    expect(quiet.notes.filter((n) => /record|standings/i.test(n))).toEqual([]);
+    const { "2": _two, ...three } = full;
+    const behind = { ...three, "1": { wins: 1, losses: 3, ties: 0, pointsFor: 330 } };
+    const notes = planWeek({ ...base, now, schedule, standings: behind, draws: 200 }).notes;
+    expect(notes).toContain("No record read for team(s) 2: they start 0-0-0.");
+    expect(notes).toContain("The records of team(s) 1 do not cover the 5 week(s) played (a roster read from before a week's games were final?): the odds use them as read.");
   });
 });
 
