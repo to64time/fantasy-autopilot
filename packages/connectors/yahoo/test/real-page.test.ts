@@ -5,10 +5,11 @@
  * what has been verified: nothing here is asserted against synthetic markup.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { parse } from "node-html-parser";
 import { describe, expect, it } from "vitest";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { buildLineupBody, buildProposeBody, decisionControl, isLoginPage, parsePendingClaims, parsePlayersPage, parseProposeForm, parseRosterForm, parseTeamPage, parseTradeOffers, parseTradeReviewPage, parseTransactionForm, residualTokens, rosterFromTeamPage } from "../src/index";
+import { buildLineupBody, buildProposeBody, decisionControl, isLoginPage, parsePendingClaims, parsePlayersPage, parseProposeForm, parseRosterForm, parseTeamOverview, parseTeamPage, parseTradeOffers, parseTradeReviewPage, parseTransactionForm, residualTokens, rosterFromTeamPage } from "../src/index";
 
 const root = new URL("../../../../", import.meta.url).pathname;
 export const REAL_PAGE = `${root}fixtures/hypeseason/yahoo/team-6-w05.html`;
@@ -66,10 +67,20 @@ describe.skipIf(!existsSync(REAL_PAGE))("the real HypeSeason team 6 page (Week 5
     expect(snap.players.find((p) => p.name === "Emeka Egbuka")).toMatchObject({ yahooProjected: 6.47, yahooPoints: 11.6 });
     expect(snap.players.filter((p) => p.bye).map((p) => p.yahooProjected)).toEqual([0, 0, 0]);
   });
-  it("reads the header: record 2-2-0, 4th place, waiver priority 9", () => {
+  it("reads the header: record 2-2-0, 4th place, 414.60 points for, waiver priority 9", () => {
     expect(page.record).toEqual({ wins: 2, losses: 2, ties: 0 });
     expect(page.rank).toBe(4);
+    expect(page.pointsFor).toBe(414.6);
     expect(page.waiverPriority).toBe(9);
+  });
+  it("reads the same header from the server HTML alone, without the script-drawn #hybrid_entry_point (the page as the executors save it)", () => {
+    const doc = parse(html);
+    const hybrid = doc.querySelector("#hybrid_entry_point");
+    expect(hybrid, "the saved page carries the newer header in #hybrid_entry_point").not.toBeNull();
+    hybrid!.remove();
+    const served = doc.toString();
+    expect(served).not.toContain('data-tst="fantasy-team-overview-name"');
+    expect(parseTeamOverview(served)).toEqual({ record: { wins: 2, losses: 2, ties: 0 }, rank: 4, pointsFor: 414.6, waiverPriority: 9 });
   });
   it("resolves every row to a canonical player and passes the ruleset's roster checks", () => {
     const snap = rosterFromTeamPage({ leagueId: "hypeseason", period: { season: 2026, week: WEEK }, rows: page.rows, ruleset, index });

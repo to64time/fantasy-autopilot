@@ -5,7 +5,7 @@ import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import {
   LoginRequiredError,
-  RecordedBrowser, buildLineupBody, isLoginPage, isSignInPage, looksLikeLogin, parseRosterForm, parseTeamPage, rosterFromTeamPage, setLineup, teamPageUrl,
+  RecordedBrowser, buildLineupBody, isLoginPage, isSignInPage, looksLikeLogin, parseRosterForm, parseTeamOverview, parseTeamPage, rosterFromTeamPage, setLineup, teamPageUrl,
 } from "../src/index";
 import { renderTeamPage } from "./synthetic";
 
@@ -64,6 +64,21 @@ describe("parseTeamPage on the synthetic HypeSeason Week 5 page", () => {
     expect(isSignInPage(topBar)).toBe(false);
     expect(isSignInPage({ ...topBar, html: '<form><input name="username"></form>' })).toBe(true);
     expect(isSignInPage({ ...topBar, finalUrl: "https://login.yahoo.com/?done=x" })).toBe(true);
+  });
+});
+
+describe("parseTeamOverview on the classic team card (synthetic snippets in the real page's markup)", () => {
+  const card = (cells: string) => `<div class="right"><div class="D-f Gp-lg Nowrap">${cells}</div></div>`;
+  const cell = (value: string, label: string) => `<div><span class="Fw-b Fz-xxl">${value}</span><em class="Block F-shade Fz-xs">${label}</em></div>`;
+
+  it("reads record, place and points for from the server HTML, without the script-drawn header", () => {
+    const html = card(cell("10-3-1", "1<sup>st</sup> Place") + cell("1,634.20", "Total Points (3<sup>rd</sup>)"));
+    expect(parseTeamOverview(html)).toEqual({ record: { wins: 10, losses: 3, ties: 1 }, rank: 1, pointsFor: 1634.2 });
+  });
+  it("reads each figure only by the label under it, and nothing from a page without the card", () => {
+    const html = card(cell("7-2", "Projected") + cell("12th", "Place") + cell("4-4-0", "11<sup>th</sup> Place") + cell("0.00", "Total Points (12<sup>th</sup>)"));
+    expect(parseTeamOverview(html)).toEqual({ record: { wins: 4, losses: 4, ties: 0 }, rank: 11, pointsFor: 0 });
+    expect(parseTeamOverview("<html><body><table id=\"statTable0\"></table></body></html>")).toEqual({});
   });
 });
 
