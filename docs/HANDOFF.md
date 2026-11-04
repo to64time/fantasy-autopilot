@@ -10,9 +10,10 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
   the audit report + 9 area commits + follow-ups), each with tests; the full suite passes (1,200+ tests, 5 skipped),
   both typechecks clean. Status per bug: the "Fix status" section at the top of `AUDIT-REPORT.md`. Behaviour summary:
   CLAUDE.md → "Behaviour changed by the Nov 2-3 2026 audit fixes".
-- **To ship, in order:** merge PR #86, then PR #87 (the audit fixes; it contains #86's commits); then (1) **update the PC loop**
-  (`git pull`, `pnpm install`, restart; a chat on Kyle's PC), (2) **Deploy jobs** (worker), (3) Vercel deploys the site.
-  Before Thursday's game for the lineup fixes.
+- **Shipped Tue Nov 3 (Kyle: "merge both", "deploy jobs"):** PR #86 merged (`5405bc0`), then PR #87 (`618e85a`), CI
+  green on main; **Deploy jobs** run 41740298923 green (started 3:35 PM PT); Vercel deployed the site.
+- **Still to do, before Thursday's game:** **update the PC loop** (`git pull`, `pnpm install`, restart; a chat on Kyle's
+  PC). Until then the Yahoo saves run the old executor (no lineup merge, no newest-approval rule, no stream slot).
 - **Watch after deploy:** the stale-data guard now really holds plan runs (each source's own age; nflverse injuries limit
   48 h): if a T-90 is held with a push, check the source times in the push.
 - **For Kyle:**
