@@ -258,7 +258,8 @@ each kickoff slot, "Saved on Yahoo" pushes after each save, the whole Approve pa
 
 **Session 3u (6:23 PM PT on, below):** **Slack DMs are set up** (SETUP §5, on Kyle's computer): a workspace of his
 own, the app, both Trigger.dev settings, the Vercel signing secret; Deploy jobs run 32 and a Vercel production
-redeploy, both green by 7:18 PM PT. The first DM comes with the next push.
+redeploy, both green by 7:18 PM PT. **Tested end to end** (PR #71's `push-test`, Deploy jobs 33): the DM arrived at
+7:55 PM PT and its button tap was answered 200 by the site. PRs #70 and #71 merged.
 
 **Session 3t (below):** PR #65 (this block's 3s update) merged at 1:39 PM PT. Slack DMs as the second push
 channel are live (#68, Deploy jobs 31). **NBA model round 6 passed its gate**:
@@ -327,9 +328,9 @@ One chat on his computer with these items; the secrets he pastes himself:
   (pushes Jan 1 and Jan 12 for every sell).
 
 ### Checks for a next chat
-- After the first Slack DM (Session 3u's setup): the run's log shows no Slack warning beside ntfy's result, and an
-  Approve / Reject tap in the DM lands in the ledger with actor `kyle:slack` (a 401 "bad signature" at
-  `/api/slack/interact` would mean the signing secret on Vercel does not match the app's).
+- After the first real Slack DM: an Approve / Reject tap in it lands in the ledger with actor `kyle:slack` (delivery
+  and the signature were tested in Session 3u; a 401 "bad signature" at `/api/slack/interact` would mean the signing
+  secret on Vercel no longer matches the app's). To re-test any time: Trigger.dev → Tasks → `push-test` → Test.
 - After the first FODS read: the archived Rosters page against `parseRostersPage` (the league rate and salary checks).
 - After the first Slack read: the `slack-messages` snapshot's paging block and DM channel names; the owners not matched
   to a team (the League tab lists them) → `leagues/hawks/slack.json`.
@@ -421,6 +422,15 @@ Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents,
   set to **every day, 6 AM to midnight PT**; desktop and mobile notifications on for DMs.
 - **Kyle's phone:** the Slack app signed in to the new workspace with notifications allowed is his to do on the phone
   (the chat cannot reach it): **done, Kyle confirmed at 7:26 PM PT** (Slack on his phone, signed in to Fantasy Autopilot, notifications allowed).
+- **Merged:** PR #70 (this entry) at about 7:45 PM PT; PR #71 on Kyle's pick "A" at 7:52 PM PT (CI green on both).
+- **Tested** (Kyle: "can you test it"). PR #71 added **`push-test`**, a Trigger.dev task started by hand (no schedule):
+  one push through the jobs' own `push`, an ntfy message and a DM with a "Test the button" button whose value is not an
+  approval token (`apps/worker/src/lib/push-test.ts`; worker tests +2; SETUP §5 step 6). **Deploy jobs run 33** on main
+  (`5bc2857`): 7:53-7:54 PM PT, success. The test run (`run_06goler43l9cf5ro4dahbsuga2`, Production) completed with
+  `delivered: [ntfy, slack]`, `failed: []`; the DM arrived in the workspace at **7:55 PM PT**; its button, tapped in the
+  browser, reached Vercel as `POST /api/slack/interact` → **200** at 7:56:02 PM PT (a wrong signing secret answers
+  401), no warning in Slack, nothing in the ledger touched.
+  **Kyle confirmed at 8:03 PM PT: "the test worked"** (the DM reached him).
 - **The first real DM** comes with the next push: a Hawks lineup run (9 AM or 3 PM PT) or HypeSeason's Sunday 8:30 AM PT
   plan, with Approve / Reject buttons. ntfy keeps getting every push too.
 
