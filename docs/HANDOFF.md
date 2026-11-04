@@ -31,8 +31,10 @@ A cloud chat opened on two repos (so this repo's `.claude/settings.json` was not
   for, 414.60 on the Week 5 page), the newer header as fallback; tests on the real page with and without the hybrid
   section, and synthetic snippets. **The plan's notes** now say so when records are missing after week 1, when a team
   has none, or when a record does not cover the weeks played (a read from before a week's games were final).
-- **To be live:** the parser runs where the roster reads run, so **the PC loop update** (already due before Thursday)
-  brings it; the next roster read then saves the records. The plan notes need **Deploy jobs**. Nothing on the site.
+- **Shipped (Kyle: "Merge and deploy jobs"):** PR #91 merged at 3:00 PM PST (`8f75c40`, CI green); **Deploy jobs**
+  run 41930121367 green 3:00-3:01 PM PST, so the plan notes are live in the worker.
+- **Still to do:** the parser runs where the roster reads run, so it reaches HypeSeason with **the PC loop update**
+  (already due before Thursday's 5:15 PM PST game); the next roster read then saves the records. Nothing on the site.
 - **To check after the PC loop's first read:** the newest `roster-import` snapshot's `standings` has a `record` and
   `pointsFor` for all 12 teams, each covering the weeks played; the next plan's playoff odds and notes.
 
