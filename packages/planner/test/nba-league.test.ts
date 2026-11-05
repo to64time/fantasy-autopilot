@@ -205,6 +205,20 @@ describe("the teams' picks on the map (Kyle, Oct 28 2026)", () => {
     expect(map.find((t) => t.teamId === "team2")!.picks).toBeUndefined();
   });
 
+  it("reads the later seasons and the picks by Kyle's trade weights when given (Nov 5 2026); the timeline stays this season's", () => {
+    const kyle = [0.5, 0.7, 0.9, 1.0, 1.0];
+    const byKyle = leagueMap([rich, poor, unread], { decay: 0.9, seasons: 5, weights: kyle, pickValues, stepien });
+    const r = byKyle.find((t) => t.teamId === "team0")!;
+    const each = (p: (typeof rich.picks)[number]) => pickValues(p).reduce((s, v, i) => s + v * kyle[i]!, 0);
+    expect(r.picks!.value).toBe(Math.round(rich.picks.reduce((s, p) => s + each(p), 0)));
+    expect(r.picks!.value).not.toBe(map.find((t) => t.teamId === "team0")!.picks!.value);
+    expect(r.later).toBeCloseTo(r.bySeason.slice(1).reduce((s, v, i) => s + v * kyle[i + 1]!, 0), 6);
+    expect(byKyle.map((t) => [t.teamId, t.nowRank, t.timeline])).toEqual(map.map((t) => [t.teamId, t.nowRank, t.timeline]));
+    // The decay's own weights give the decay's map.
+    expect(leagueMap([rich, poor, unread], { decay: 0.9, seasons: 5, weights: [1, 0.9, 0.81, 0.729, 0.6561], pickValues, stepien }).map((t) => t.picks?.value)).toEqual(map.map((t) => t.picks?.value));
+    expect(() => leagueMap([rich], { decay: 0.9, seasons: 5, weights: [1, 1] })).toThrow(/2 trade weights for a 5-season window/);
+  });
+
   it("says what a pick's original team's timeline means, without touching the value", () => {
     expect(pickTimelineNote("rebuilder", "WSH")).toBe("WSH is rebuilding: likely a lottery pick");
     expect(pickTimelineNote("contender", "CLE")).toBe("CLE is contending: likely a late pick");

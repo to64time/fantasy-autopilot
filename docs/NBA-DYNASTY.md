@@ -118,6 +118,17 @@ summary beats R0's; else R0 ships.
 - A player without a completed NBA season (this season's rookies) is valued in later seasons from his own NBA draft
   slot (career years 2-5); an undrafted one from slot 60.
 
+## Re-run after the audit's harness fixes (Nov 5, 2026)
+BUG-037 (an unmatched draft pick counted 0 in every career year) is fixed: of 234 unmatched picks, 207 never played
+(still 0) and 27 whose name a later debut shares are dropped. Both studies re-run from the data
+(`docs/backtest/audit-rerun-2026-11-05/`). **Every decision stands; nothing changed in `fixtures/models/nba-dynasty-v1.json`.**
+- Aging: **A2** again (slice RMSE summary 2057 vs B0 2536, DV ρ 0.771, age pairs 0.732; the same numbers as before).
+- Draft slot: **S1** again (summary 2116 vs R0 2293; was 2113 vs 2289). Its fitted values rose a little, as the audit
+  expected: first-rounders 639 / 837 / 922 / 917 / 878 by career year (shipped 636 / 833 / 917 / 912 / 874),
+  second-rounders 160 / 219 / 218 / 227 / 195 (shipped 154 / 211 / 209 / 218 / 186). Not swapped in: a new version
+  would need its own comparison (CLAUDE.md → Models); the gap is 3-9 points a season.
+- Study C: **C2** ships at N = 5, 10, 20, 41 and 60 again, with identical numbers (the fixes did not touch it).
+
 ## Results (Oct 28, 2026; `pnpm backtest:nba:dynasty`, `docs/backtest/nba-dynasty.json`)
 **Data.** 24 seasons; season lengths 82 except 66 (2012) and 72 (2020, 2021). Ages matched for 11,841 player-seasons,
 87 not (names that differ or repeat). 12,394 samples: train origins 2005-2016 (6,491), test origins 2018-2025 (5,329).

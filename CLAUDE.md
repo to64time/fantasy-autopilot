@@ -577,8 +577,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `crosswalk:build` stops on ids shared by two players (`--allow-shared-ids` to override; none since Nov 5 2026, when
   the three DynastyProcess mix-ups got override rows and an exclusion row); from the sources it also stops on an
   exclusion row that matches nothing (fixed at the source: delete the row).
-  The backtest harness fixes (BUG-008-010, 035-037, 078) change study numbers: the shipped NBA v1.1-v1.4, the dynasty
-  S1 curve and the NFL hazard need their studies re-run with data before they are kept or changed.
+  The backtest harness fixes (BUG-008-010, 035-037, 078) change study numbers. The NBA studies were re-run on Nov 5
+  2026 from the fits they started from (`docs/backtest/audit-rerun-2026-11-05/`): every NBA decision (v1.1-v1.4,
+  dynasty A2 / S1 / C2) stands, by smaller margins, and no fixture changed. The NFL hazard and the other NFL studies
+  still need their re-run before they are kept or changed.
 
 ## Conventions
 - TypeScript, ESM, strict, Node 22, pnpm workspaces; packages export `./src/index.ts` directly (no build step).

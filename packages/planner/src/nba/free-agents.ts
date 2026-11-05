@@ -78,7 +78,10 @@ export interface FreeAgentPick {
   replaces?: string;
   competeValue?: number;
   aboveLine?: boolean;
-  /** Lineup points a game across Kyle's window (× 0.9 a season), as the trade ideas count them. */
+  /**
+   * Lineup points a game across Kyle's window, as the trade ideas count his side: his trade weights per season when given
+   * (Kyle, Nov 5 2026: 0.5 / 0.7 / 0.9 / 1.0 / 1.0, as every Hawks trade grade), else × decay a season.
+   */
   windowGain: number;
   routes: RouteCheck[];
   /** The route the list suggests: the cheapest open one for the list's purpose. */
@@ -108,6 +111,8 @@ export interface FreeAgentOptions {
   /** Kyle's window. */
   seasons: number;
   decay: number;
+  /** Kyle's trade weights per season (`front-office.json` trades.weights): the window gain uses them when given. */
+  weights?: readonly number[];
   /** Pacific day ("YYYY-MM-DD"): the Jan 1 two-way deadline. */
   date: string;
   perList?: number;
@@ -171,7 +176,8 @@ export function freeAgentLists(free: readonly FreeAgentInput[], state: HawksRost
   const S = opts.seasons;
   const k = Math.max(0, opts.competeSeason - opts.currentSeason);
   const games = Array.from({ length: S }, (_, s) => (s === 0 ? opts.gamesLeft : 82));
-  const w = Array.from({ length: S }, (_, s) => opts.decay ** s);
+  if (opts.weights && opts.weights.length !== S) throw new Error(`free agents: ${opts.weights.length} trade weights for a ${S}-season window`);
+  const w = opts.weights ? [...opts.weights] : Array.from({ length: S }, (_, s) => opts.decay ** s);
   const den = w.reduce((t, x, s) => t + x * games[s]!, 0);
   const mainRos = state.assets.filter((a) => a.main).map((a) => ({ name: a.name, v: a.values[0] ?? 0 }));
   const nowBefore = teamValue(mainRos, lineup, (p) => p.v);

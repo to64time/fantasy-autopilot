@@ -46,7 +46,8 @@ Fantrax).
   "Would start" when his rest-of-season value beats the sixth best's. Ten, best first, only gains above zero.
 - **Stash for 2029-30**: 25 or under (age on June 30 of this season's end year), by projected 2029-30 points, against
   that season's starter line (the (6 × teams read)th-best value in the league map) when known. Ten.
-- Each pick also carries his gain across Kyle's five-season window (× 0.9 a season), as the trade ideas count it.
+- Each pick also carries his gain across Kyle's five-season window, weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 like every Hawks
+  trade grade (Kyle, Nov 5 2026; it was × 0.9 a season), as the trade ideas count it.
 
 ## The routes (CBA Pg. 3-4, 7-8)
 - **Two-way**: fewer than 82 NBA games, not drafted in this league, a two-way slot (3), announced by Jan 1; $1.50M /

@@ -50,6 +50,17 @@ describe("stash for 2029-30", () => {
     expect(l.stash[0]!.best).toBe("g-league");
     expect(l.stash[0]!.windowGain).toBeGreaterThan(0);
   });
+
+  it("counts the window gain by Kyle's trade weights when given (Nov 5 2026), as the trade grades do", () => {
+    const free = [fa("kid", 100, [100, 600, 1100, 1500, 1700], { age: 20 })];
+    const byDecay = freeAgentLists(free, state(), opts).stash[0]!.windowGain;
+    // The decay's own weights are the decay.
+    expect(freeAgentLists(free, state(), { ...opts, weights: [1, 0.9, 0.81, 0.729, 0.6561] }).stash[0]!.windowGain).toBe(byDecay);
+    // Kyle's weights lean on the later seasons, where this prospect's value is: a bigger gain a game.
+    const byKyle = freeAgentLists(free, state(), { ...opts, weights: [0.5, 0.7, 0.9, 1.0, 1.0] }).stash[0]!.windowGain;
+    expect(byKyle).toBeGreaterThan(byDecay);
+    expect(() => freeAgentLists(free, state(), { ...opts, weights: [1, 1] })).toThrow(/2 trade weights for a 5-season window/);
+  });
 });
 
 describe("the routes (CBA Pg. 3-4, 7-8)", () => {

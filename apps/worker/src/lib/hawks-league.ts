@@ -178,8 +178,11 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   // Every team's picks (Kyle, Oct 28 2026): valued at the round's average slot from the rookie season on, Stepien by the CBA.
   // (a dynasty block without inputs says currentSeason 0: the NBA season then stands in)
   const currentSeason = mineV.dynasty?.currentSeason || sources.dynasty?.currentSeason || deps.season;
+  // Kyle's trade weights (Oct 31 2026), on the map too since Nov 5 2026: every Hawks number reads the seasons the same way.
+  const tradeWeights = tradeWindow(dynastyFit.window).weights;
   const map = leagueMap(inputs, {
     decay: dynastyFit.window.decay,
+    ...(tradeWeights ? { weights: tradeWeights } : {}),
     seasons,
     pickValues: (p) => pickWindowValues(dynastyFit, p, currentSeason),
     ...(ruleset.cap ? { stepien: (picks) => stepienGaps(ruleset.cap!, picks) } : {}),
@@ -208,7 +211,6 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   const nameOf = (v: HawksTeamValues | undefined, id: string) => ({ id, name: v?.players.find((p) => p.id === id)?.name ?? id });
   const others = map.filter((t) => t.teamId !== myTeamId);
   // Kyle's trade weights (Oct 31 2026; docs/TRADE-BRAINSTORM.md): my side of every idea, today's × decay beside.
-  const tradeWeights = tradeWindow(dynastyFit.window).weights;
   const ranked = leagueIdeas(
     { assets: teamAssets(mineV, seasons) },
     others.map((t) => ({ teamId: t.teamId, name: t.name, timeline: t.timeline, assets: teamAssets(values.find((v) => v.teamId === t.teamId)!, seasons) })),

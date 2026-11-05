@@ -102,6 +102,11 @@ function rankBy<T>(items: readonly T[], key: (t: T) => number): Map<T, number> {
 export interface LeagueMapOptions {
   decay: number;
   seasons: number;
+  /**
+   * Kyle's trade weights per season (Kyle, Nov 5 2026: the map reads every team by the same 0.5 / 0.7 / 0.9 / 1.0 / 1.0
+   * as the trade grades): the later seasons, the pick values and the best assets use them when given, else × decay.
+   */
+  weights?: readonly number[];
   lineup?: NbaTradeWeights;
   /** A pick's value per season of the window (`pickWindowValues`: the round's average slot from its rookie season on). */
   pickValues?: (pick: LeaguePick) => number[];
@@ -113,7 +118,8 @@ export const pickName = (p: LeaguePick) => `${p.year} ${p.round === 1 ? "1st" : 
 
 export function leagueMap(teams: readonly LeagueTeamInput[], opts: LeagueMapOptions): LeagueTeamView[] {
   const lineup = opts.lineup ?? NBA_TRADE_WEIGHTS;
-  const w = weightsFor(opts.decay, opts.seasons);
+  if (opts.weights && opts.weights.length !== opts.seasons) throw new Error(`league map: ${opts.weights.length} trade weights for a ${opts.seasons}-season window`);
+  const w = opts.weights ? [...opts.weights] : weightsFor(opts.decay, opts.seasons);
   const base = teams.map((t) => {
     const bySeason = Array.from({ length: opts.seasons }, (_, i) => teamValue(t.assets, lineup, (a) => a.values[i] ?? 0));
     const later = bySeason.slice(1).reduce((s, v, i) => s + v * w[i + 1]!, 0);
