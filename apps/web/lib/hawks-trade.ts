@@ -8,7 +8,10 @@
  * carry dynasty values; this season's grade stays beside it; contracts and the league fee are facts.
  */
 import type { FodsCapPage, FodsContract, FodsRostersPage } from "@fa/connector-fods";
-import { type DynastyAsset, type NbaDynastyGrade, type NbaTradeGrade, type RosPlayerValue, gradeNbaDynastyTrade, gradeNbaTrade } from "@fa/planner/nba-trade";
+import { DEFAULT_COMPETE_SEASON, isCurrency } from "@fa/planner/nba-brainstorm";
+import { TIMELINE_DECAY, type Timeline } from "@fa/planner/nba-league";
+import { type DynastyAsset, type NbaDynastyGrade, type NbaTradeGrade, type RosPlayerValue, type TheirWindow, gradeNbaDynastyTrade, gradeNbaTrade } from "@fa/planner/nba-trade";
+import { decayWeights } from "@fa/planner/nba-trade-rules";
 import { type Cap, type CapContract, type CapSheet, type CapTradeSide, type DraftPick, type Ruleset, type TradeCheck, capSheet, checkTradeSalary, stepienGaps, taxBill } from "@fa/rules";
 
 /** A name as the two sites can both be compared on: accents, punctuation and suffixes dropped, lower case. */
@@ -77,7 +80,14 @@ export interface TradeTeamInput {
 export interface HawksTradeInput {
   date: string;
   me: TradeTeamInput & { cap?: FodsCapPage };
-  them: TradeTeamInput & { rosters?: FodsRostersPage };
+  /**
+   * `timeline`: theirs on tonight's league map (Kyle, Nov 5 2026, "Trades page matches brainstorm"): their side then
+   * counts by their own window, their picks and rising young players at the league's, as the brainstorm counts it.
+   * Without it, their side counts by my weights, as before.
+   */
+  them: TradeTeamInput & { rosters?: FodsRostersPage; timeline?: Timeline };
+  /** Kyle's compete season (2030 = 2029-30), for the "rising young player" rule; the brainstorm's default without it. */
+  competeSeason?: number;
   give: readonly string[];
   get: readonly string[];
   givePicks: readonly string[];
@@ -166,9 +176,16 @@ function dynastyGrade(input: HawksTradeInput): { grade?: NbaDynastyGrade; today?
   const gamesLeft = Math.max(0, ...me.ros.map((r) => r.gamesRemaining));
   const mine = { roster: [...dynastyAssets(me, d), ...picks], gives: [...input.give, ...picks.map((p) => p.id)] };
   const theirs = { roster: [...dynastyAssets(them, them.dynasty), ...theirPicks], gives: [...input.get, ...theirPicks.map((p) => p.id)] };
-  const grade = gradeNbaDynastyTrade(mine, theirs, { seasons, weights, gamesLeft });
+  // Their side as the brainstorm counts it, when tonight's map gives their timeline: their window, and their currency
+  // (picks, rising young players: ages from each side's dynasty values) at the league's ×decay.
+  const ages = new Map([...d.values, ...them.dynasty.values].filter((v) => v.age !== undefined).map((v) => [v.id, v.age!]));
+  const rule = { currentSeason: `${d.currentSeason - 1}-${String(d.currentSeason % 100).padStart(2, "0")}`, competeSeason: input.competeSeason ?? DEFAULT_COMPETE_SEASON, rules: { weights }, gamesLeft };
+  const theirWindow: TheirWindow | undefined = them.timeline
+    ? { weights: decayWeights(TIMELINE_DECAY[them.timeline], seasons.length), timeline: them.timeline, currency: { isCurrency: (a) => isCurrency(rule, { kind: a.kind, values: a.values, ...(ages.get(a.id) !== undefined ? { age: ages.get(a.id)! } : {}) }), weights: todayWeights } }
+    : undefined;
+  const grade = gradeNbaDynastyTrade(mine, theirs, { seasons, weights, gamesLeft, ...(theirWindow ? { theirs: theirWindow } : {}) });
   if (weights === todayWeights) return { grade };
-  return { grade, today: gradeNbaDynastyTrade(mine, theirs, { seasons, weights: todayWeights, gamesLeft }) };
+  return { grade, today: gradeNbaDynastyTrade(mine, theirs, { seasons, weights: todayWeights, gamesLeft, ...(theirWindow ? { theirs: theirWindow } : {}) }) };
 }
 
 /** Their picks in the trade, as the cap check wants them. */

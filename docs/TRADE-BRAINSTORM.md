@@ -67,6 +67,9 @@ rules are data in `leagues/hawks/front-office.json` → `trades`; changed only b
   sells carry no other tag, so every sell carries **"sells-for-picks"** (Kyle, Nov 5 2026: "Add 'sells for picks'"): the
   Brainstorm page and the Monday digest have a group "Our vets for picks", the best three a week; the tag adds nothing
   to the ranking (it is on every sell).
+- **The Trades page counts their side the same way** (Kyle, Nov 5 2026: "Trades page matches brainstorm"): a
+  version's "Grade" link shows the brainstorm's figure for them when tonight's league map has their timeline
+  (`gradeNbaDynastyTrade` `theirs`); before, the page counted their side by Kyle's own weights.
 - **Who.** Sold: every contract ending this season with a salary (FODS's years: options in, cap holds and qualifying
   offers out) and Cam Thomas by name. Bought: a player a team shops on Slack, 27 or younger, with value in 2029-30.
   Absorbed: a team over apron 2's two worst contracts of $10M or more per point of value.

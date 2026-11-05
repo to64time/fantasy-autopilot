@@ -35,13 +35,17 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const teams = (plan.teams ?? []).filter((t) => t.id !== myId).sort((a, b) => a.name.localeCompare(b.name));
   const asked = typeof q.team === "string" ? q.team : undefined;
   const team = teams.find((t) => t.id === asked) ?? (asked ? undefined : teams.find((t) => t.id === plan.matchup?.opponentTeamId));
-  const [ownRead, last, capSnap, rostersSnap, leagueSnap] = await Promise.all([
+  const [ownRead, last, capSnap, rostersSnap, leagueSnap, contractsSnap] = await Promise.all([
     team ? latestTeamSnapshot<TeamValues>(l.id, "hawks-team-values", team.id) : undefined,
     team ? latestReadRequest(l.id, "fantrax-team", team.id) : undefined,
     latestSnapshot<{ page: FodsCapPage; ruleset: unknown }>(l.id, "fods-my-team"),
     latestSnapshot<{ page?: FodsRostersPage; error?: string }>(l.id, "fods-rosters"),
     team ? latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league") : undefined,
+    // Kyle's compete season, for the brainstorm's "rising young player" rule on their side (Nov 5 2026).
+    team ? latestSnapshot<{ competeSeason?: number }>(l.id, "hawks-contracts") : undefined,
   ]);
+  // Their timeline on tonight's map: their side then counts as the brainstorm counts it (Kyle, Nov 5 2026).
+  const theirTimeline = team ? leagueSnap?.payload.map.find((x) => x.teamId === team.id)?.timeline : undefined;
   // The team's own read, or tonight's league map when that is newer (it values every team the same way).
   const fromMap = team && leagueSnap?.payload.values[team.id] ? { payload: { ...leagueSnap.payload.values[team.id]!, generatedAt: leagueSnap.payload.generatedAt } as TeamValues, fetchedAt: leagueSnap.fetchedAt } : undefined;
   const values = fromMap && (!ownRead || fromMap.fetchedAt > ownRead.fetchedAt) ? fromMap : ownRead;
@@ -71,7 +75,8 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
       ? gradeHawksTrade({
           date: easternToday(new Date()),
           me: { name: myName, players: minePlayers, ros: myRos, cap: capSnap?.payload.page, dynasty: plan.dynasty },
-          them: { name: values.payload.teamName, players: values.payload.players, ros: values.payload.ros, rosters: rostersSnap?.payload.page, dynasty: values.payload.dynasty, ...(values.payload.picks ? { picks: values.payload.picks } : {}) },
+          them: { name: values.payload.teamName, players: values.payload.players, ros: values.payload.ros, rosters: rostersSnap?.payload.page, dynasty: values.payload.dynasty, ...(values.payload.picks ? { picks: values.payload.picks } : {}), ...(theirTimeline ? { timeline: theirTimeline } : {}) },
+          ...(contractsSnap?.payload.competeSeason ? { competeSeason: contractsSnap.payload.competeSeason } : {}),
           give,
           get,
           givePicks,
@@ -125,6 +130,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
       </section>
       <ul className="notes">
         <li>The verdict is five seasons (this one and four more, weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, your Oct 31 choice, so the 2029-30 push counts most; the grade by the old weights, each season × 0.9 of the one before, is shown under it): each season lineup-weighted (the top 6 in full, the rest × 0.3), this season from the rest-of-season values, later ones from the aging curve (age and the last three seasons) or a rookie&apos;s draft slot; accept at +0.5 points a game across the window, reject at −0.5 (docs/NBA-DYNASTY.md). This season alone is shown beside it, the same numbers as <code>pnpm hawks:trade</code>. Contracts and the league fee are facts, not in the verdict; the salary check is the CBA&apos;s.</li>
+        <li>Their column&apos;s per-game figure counts their side the way the Brainstorm does (since Nov 5 2026): by their own timeline on tonight&apos;s league map (contender × 0.5 a season, the middle × 0.8, rebuilder × 0.9), with their picks and rising young players (25 or under, worth their pace in 2029-30) at the league&apos;s × 0.9, since a contender can flip them. Before tonight&apos;s map exists for them, by your weights. The by-season rows are the plain change.</li>
         <li>Picks you send are valued at their round&apos;s average slot from their rookie season on; a pick beyond the window counts 0 here.{plan.dynasty ? "" : " No dynasty values on this plan yet: the next Hawks plan run makes them."}</li>
         <li>{values?.payload.picks?.length ? `${team?.name ?? "Their"} picks come from Fantrax's roster answer (read ${when(values.fetchedAt)}), valued the same way; the Stepien rule is checked on both sides. The note beside each pick is the original team's timeline on tonight's map: a rebuilder's pick is likely a lottery pick, a contender's late; it changes no number.` : "Their picks are not in this read yet (reads since Oct 28 2026 carry them: read the team again); the Stepien rule is checked for the picks you send."}</li>
         {rostersSnap?.payload.error ? <li className="warn">FODS&apos;s Rosters page: {rostersSnap.payload.error}</li> : null}

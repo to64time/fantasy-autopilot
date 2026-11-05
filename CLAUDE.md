@@ -480,7 +480,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `components/ReadButton.tsx` → `app/actions.ts` `requestHawksRead` → `lib/reads.ts` `askRead`, give / get / my
   picks, then `lib/hawks-trade.ts` `gradeHawksTrade`: the verdict is `gradeNbaDynastyTrade` (five seasons, Oct 28)
   when the plan and the partner's read carry dynasty values, `gradeNbaTrade` (this season) beside it, both through
-  `@fa/planner/nba-trade` and equal to `pnpm hawks:trade` on the same inputs; contracts and the league fee by season
+  `@fa/planner/nba-trade` and equal to `pnpm hawks:trade` on the same inputs; their side, when tonight's league map
+  gives their timeline, counts as the brainstorm counts it (Kyle, Nov 5 2026: `gradeNbaDynastyTrade` `theirs`: their
+  timeline's window, their picks and rising young players at the league's ×0.9; the CLI, with no map, counts it by
+  Kyle's weights); contracts and the league fee by season
   as facts; `checkTradeSalary` on FODS's salaries matched by name, never guessed; a partner's values come from tonight's
   league map when it is newer than his own read). **The League tab** (`/l/hawks/league`, Oct 27): the deadlines
   (`leagues/hawks/calendar.json`, CBA-cited; `@fa/planner/nba-calendar`; `pnpm hawks:deadlines` at a session's start),

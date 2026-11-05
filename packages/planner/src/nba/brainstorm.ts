@@ -160,7 +160,15 @@ const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T12:
 const seasonEnd = (season: string) => Number(season.slice(0, 4)) + 1;
 
 /** The compete season: its index in the window (this season = 0, clamped to the window) and its label ("2029-30"). */
-function competeOf(input: Pick<BrainstormInput, "currentSeason" | "competeSeason" | "rules">): { k: number; label: string } {
+/** What the currency rule needs: the seasons (this one and the compete one), the window's length and the games left. */
+export interface CurrencyInput {
+  currentSeason: string;
+  competeSeason?: number;
+  rules: { weights: readonly number[] };
+  gamesLeft: number;
+}
+
+function competeOf(input: Pick<CurrencyInput, "currentSeason" | "competeSeason" | "rules">): { k: number; label: string } {
   const end = input.competeSeason ?? DEFAULT_COMPETE_SEASON;
   const k = Math.min(Math.max(0, end - seasonEnd(input.currentSeason)), Math.max(0, input.rules.weights.length - 1));
   return { k, label: `${end - 1}-${String(end % 100).padStart(2, "0")}` };
@@ -196,7 +204,7 @@ interface Sides {
  * A rising young player (25 or under, worth at least his current 82-game pace in the compete season): the brainstorm's
  * "young" (audit BUG-061's reading of `values`).
  */
-function isRising(input: Pick<BrainstormInput, "currentSeason" | "competeSeason" | "rules" | "gamesLeft">, a: BrainstormAsset): boolean {
+function isRising(input: CurrencyInput, a: Pick<BrainstormAsset, "kind" | "age" | "values">): boolean {
   if (a.kind !== "player" || (a.age ?? 99) > 25) return false;
   const k = competeOf(input).k;
   const pace82 = input.gamesLeft > 0 ? ((a.values[0] ?? 0) / input.gamesLeft) * 82 : (a.values[1] ?? 0);
@@ -204,7 +212,7 @@ function isRising(input: Pick<BrainstormInput, "currentSeason" | "competeSeason"
 }
 
 /** Trade currency (Kyle, Nov 5 2026): picks and rising young players, worth the league's going rate to any team. */
-export function isCurrency(input: Pick<BrainstormInput, "currentSeason" | "competeSeason" | "rules" | "gamesLeft">, a: BrainstormAsset): boolean {
+export function isCurrency(input: CurrencyInput, a: Pick<BrainstormAsset, "kind" | "age" | "values">): boolean {
   return a.kind === "pick" || isRising(input, a);
 }
 
