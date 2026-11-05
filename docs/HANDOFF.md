@@ -31,7 +31,7 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   reader's 90 days (Aug 4, 6, 20; FODS's feed, each linking FODS's `/nba/trades`), far short of the ~60 part A needs:
   the full log is likely FODS's `/nba/trades` page, readable once `FODS_COOKIE` is fresh. Part B runs on NBA draft
   history (data downloaded again: `data/raw` is gitignored).
-- **B1 run (rules committed first, `0fa34f7` 1:23 PM PST; run 1:25 PM PST):** `pnpm backtest:nba:picks` (new:
+- **B1 run (rules committed first, `0fa34f7` 1:23 PM PST, `2bce191` after the rebuild; run 1:25 PM PST):** `pnpm backtest:nba:picks` (new:
   `packages/backtest/src/nba-picks.ts`, `tools/backtest-nba-picks.ts`, report `docs/backtest/brainstorm-b1.json`).
   Each roster reduces to its 6th-best value a season (a player worth x adds max(0.3x, x − 0.7·v6), tested against
   `teamValue`): `fixtures/hawks/league/lineup-sixth-2026-11-04.json` from the Nov 4 night's map. S1 reproduced exactly
