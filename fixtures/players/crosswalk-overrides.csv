@@ -2,3 +2,7 @@
 # One id per row: gsis_id, the column (sleeper_id yahoo_id fantasypros_id espn_id pfr_id), the value, and where it was read.
 gsis_id,column,value,source
 00-0040242,yahoo_id,42010,"Jacory Croskey-Merritt: fixtures/hypeseason/scrape-2026-w05.txt row 10 and fixtures/hypeseason/yahoo/market-w05.psv row 96 (Yahoo 42010); Yahoo's team page shows him as J. Croskey-Merritt, which the exact-name fallback misses (import of Oct 20 2026)"
+00-0032430,espn_id,2580052,"David Morgan TE MIN (born 1993-05-19, UTSA): nflverse players.csv (github.com/nflverse/nflverse-data/releases/download/players/players.csv, read Nov 5 2026) has espn 2580052; DynastyProcess db_playerids gives him Kyle Carter's espn 2582138 (audit BUG-054)"
+00-0032430,pfr_id,MorgDa01,"David Morgan TE MIN (born 1993-05-19, UTSA): nflverse players.csv (read Nov 5 2026) has pfr MorgDa01; DynastyProcess db_playerids gives him Kyle Carter's pfr CartKy01 (audit BUG-054)"
+00-0031612,espn_id,2577467,"Aaron Ripkowski (born 1992-12-20, Oklahoma): nflverse players.csv (github.com/nflverse/nflverse-data/releases/download/players/players.csv, read Nov 5 2026) has espn 2577467; DynastyProcess db_playerids gives him Alonzo Harris's espn 2574010 (audit BUG-054)"
+00-0031612,pfr_id,RipkAa00,"Aaron Ripkowski (born 1992-12-20, Oklahoma): nflverse players.csv (read Nov 5 2026) has pfr RipkAa00; DynastyProcess db_playerids gives him Alonzo Harris's pfr HarrAl00 (audit BUG-054)"

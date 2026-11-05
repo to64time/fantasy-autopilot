@@ -3,7 +3,7 @@
  * the to-do, Done / Skip), once; a closed route drafts nothing; the liked player leaves the lists' buttons.
  */
 import { describe, expect, it } from "vitest";
-import { actions, leagues } from "@fa/db";
+import { actions, leagues, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import type { FreeAgentPick } from "@fa/planner/nba-free-agents";
 import { eq } from "drizzle-orm";
@@ -45,6 +45,11 @@ describe("a thumbs-up on a free agent", () => {
     expect((await likeFreeAgent(db, { leagueId: "hawks", pick: pick(), route: "g-league", myName: "Atlanta Hawks", season: 2027, date: "2026-10-28" })).text).toBe("Already on your to-do.");
     expect([...(await likedFreeAgents(db, "hawks"))]).toEqual(["0abcd"]);
     expect((await signingDrafts(db, "hawks")).map((d) => d.id)).toEqual([r.actionId]);
+    // Skipped, then liked again: a fresh draft (it answered "Already on your to-do." with nothing on it).
+    await transition(db, { actionId: r.actionId!, from: "alerted", to: "cancelled", actor: "kyle:site", note: "skipped" });
+    const again = await likeFreeAgent(db, { leagueId: "hawks", pick: pick(), route: "g-league", myName: "Atlanta Hawks", season: 2027, date: "2026-10-28" });
+    expect(again.text).toMatch(/Drafted again: you skipped the earlier one\.$/);
+    expect((await signingDrafts(db, "hawks")).map((d) => d.id)).toEqual([again.actionId]);
     // A route the CBA closes for him is refused.
     const closed = pick({ id: "0vet", routes: [{ route: "two-way", open: "no", text: "", cite: "" }, { route: "standard", open: "yes", text: "", cite: "" }], best: "standard" });
     expect(await likeFreeAgent(db, { leagueId: "hawks", pick: closed, route: "two-way", myName: "Atlanta Hawks", season: 2027, date: "2026-10-28" })).toEqual({ ok: false, text: "Two-way is not open for Young Guard; nothing was drafted." });

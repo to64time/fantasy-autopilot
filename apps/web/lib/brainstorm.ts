@@ -9,6 +9,7 @@ import { type Db, recordIntent, recordTradeReaction, transition } from "@fa/db";
 import { type Brainstorm, type BrainstormIdea, type BrainstormVersion, type ReactionReason, REACTION_REASONS, draftBrainstormPost, draftBrainstormSlack } from "@fa/planner/nba-brainstorm";
 import type { HawksTradeRules } from "@fa/planner/nba-trade-rules";
 import type { LeagueMoveResult } from "./hawks-league";
+import { alreadyDraftedText, redraftAfter, redraftNote } from "./drafts";
 
 /** The worker's snapshot (`apps/worker/src/lib/hawks-brainstorm.ts` `BrainstormSnapshot`). */
 export interface BrainstormSnapshot extends Brainstorm {
@@ -44,13 +45,14 @@ export async function likeBrainstormVersion(db: Db, input: { leagueId: string; s
     type: "trade_propose",
     payload: { teamId: idea.teamId, give: [...v.give], get: [...v.get], ...(v.withheld ? { withheld: v.withheld } : {}) },
     actor: SITE_ACTOR,
+    reopenTerminal: redraftAfter,
     note: `liked on the Brainstorm page (${idea.kind}, ${v.label})`,
     explanation: { summary, draft, slackDraft: slack, trade: { mePerGame: v.mePerGame, mePerGameToday: v.mePerGameToday, themPerGame: v.themPerGame, timeline: idea.timeline, salary: v.salary, version: v.label, kind: idea.kind } },
   });
   await recordTradeReaction(db, input.leagueId, { key: idea.key, kind: idea.kind, teamId: idea.teamId, teamName: idea.teamName, focus: idea.focus.name, reason: "up", date: snap.date }, SITE_ACTOR, input.now);
-  if (!recorded.created) return { ok: true, text: "Already on your to-do.", actionId: recorded.action.id };
+  if (!recorded.created) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
   await transition(db, { actionId: recorded.action.id, from: "proposed", to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the WordPress post and the Slack message; Kyle sends, posts and makes the trade himself" });
-  return { ok: true, text: `${summary}: the drafts are on your to-do. Send the Slack message, then post on WordPress and make the trade on Fantrax, then tap Done.`, actionId: recorded.action.id };
+  return { ok: true, text: `${summary}: the drafts are on your to-do. Send the Slack message, then post on WordPress and make the trade on Fantrax, then tap Done.${await redraftNote(db, recorded)}`, actionId: recorded.action.id };
 }
 
 const REASON_TEXT: Record<ReactionReason, string> = {

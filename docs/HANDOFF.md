@@ -4,6 +4,47 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 4b, Wed Nov 4 (from 8:50 PM PST) — three audit leftovers fixed (branch `claude/affectionate-darwin-kxkv2d`)
+A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Kyle pasted 4a's summary; the Yahoo cloud
+browser (SETUP §9) and the PC loop update both need a chat on his PC (`list_computer_folders`: his PC's `PDS` folder is
+listed but not offered to cloud sessions), so he picked (multiple choice) **"Fix audit leftovers"** for this chat.
+- **An interrupted Yahoo trade send (BUG-043's trade half):** a trade row is now marked in the ledger right before each
+  send (`TRADE_SENDING_NOTE`, `data: { sending: true }`, written inside `beforePost`; a row moved on meanwhile is not
+  sent). After a mark with no outcome (the PC slept or was killed between the post and the ledger write), the next pass
+  passes `earlierSend` and `respondTrade` / `proposeTrade` judge their first read as that send's re-read: an offer gone
+  with my side whole is the answer recorded, an accept listed without a review link waits for the league vote, a
+  proposal listed as pending is the proposal; an offer still pending with its review link means the send never took, so
+  it is sent now. Without a mark, only a trade the roster already shows (every player I get on it, every one I give
+  gone, every row resolved) is confirmed; an identical pending offer still refuses a proposal (it may be their offer of
+  the same trade). Confirmed notes say "nothing posted", so the push reads "already on Yahoo, nothing sent". The trade
+  pages are still unverified (no capture).
+- **Hawks 👍 on a draft that ended** (League tab, league talk, Brainstorm, free agents): `apps/web/lib/drafts.ts`. A draft
+  Kyle skipped (or one that expired or failed) is drafted again as a new revision (`reopenTerminal`), and the answer says
+  so ("Drafted again: you skipped the earlier one."); one he marked Done answers "Already done: you marked this one Done
+  today."; an open one still "Already on your to-do." It used to answer "Already on your to-do." with nothing on it.
+- **The crosswalk's 3 shared-id pairs (BUG-054):** all three were DynastyProcess `db_playerids` rows carrying another
+  player's ids (checked against nflverse `players.csv` and DynastyProcess's current file, downloaded Nov 5 2026):
+  David Morgan had Kyle Carter's espn/pfr and Aaron Ripkowski had Alonzo Harris's, now 4 override rows with nflverse's
+  ids (Morgan espn 2580052 / pfr MorgDa01, Ripkowski espn 2577467 / pfr RipkAa00); the "Fred Williams" row carried every
+  id of Kevin Smith's (gsis 00-0031320 included), so no override can fix it: a new **exclusions** file
+  (`fixtures/players/crosswalk-exclusions.csv`, `applyExclusions` by gsis id + name, before the overrides) leaves it
+  out (Fred Williams, gsis 00-0030622 in nflverse, retired 2015, is on no 2026 roster). `pnpm crosswalk:build
+  --from-fixture` rewrote the committed crosswalk (3 rows: two id fixes, one row gone) and reports "shared ids: none";
+  a dry build from today's raw sources into a scratch file passed too. A build from the sources stops on an exclusion
+  that matches nothing (fixed at the source: delete the row); `--from-fixture` expects that. The committed crosswalk was
+  **not** rebuilt from today's sources (that would also bring this week's roster changes: a separate call).
+- **Tests:** new cases in `packages/connectors/yahoo/test/trades.test.ts` and `execute.test.ts` (the mark before the
+  post; a cut-off reject confirmed with no post; the same read without a mark failed as before),
+  `apps/web/test/hawks-league.test.ts` and `free-agents.test.ts` (skip → drafted again; Done → answered done),
+  `packages/players/test/players.test.ts` (no shared ids in the committed crosswalk; exclusions). CLAUDE.md (Repo layout
+  → players; the audit behaviour list) and `docs/YAHOO-CONNECTOR.md` updated.
+- **Still open from the audit's small list:** the Trades page could show `feesUnknown` rows; the roster import could keep
+  unresolved rows for the graders; `playoffAlive` is not read yet.
+- **Ships with:** merge (the site's 👍 fix deploys through Vercel). The trade change reaches HypeSeason with the PC
+  loop update (`git pull`, `pnpm install`, restart), the same update 4a says is due before Thursday's T-90 (~3:45 PM
+  PST). The crosswalk change reaches the worker with the next **Deploy jobs**; it touches three retired players only,
+  so it can wait for whatever deploys next.
+
 ## Session 4a, Wed Nov 4 (from 11 AM PST) — status check; the Yahoo standings were never read (fixed)
 A cloud chat opened on two repos (so this repo's `.claude/settings.json` was not loaded). Branch `claude/amazing-dirac-govdsy`.
 - **Status (Supabase, 11:30 AM PST):** Hawks lineups saved and confirmed at 9:00 AM Tue and Wed; the nightly sweep ran

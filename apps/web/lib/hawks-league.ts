@@ -15,6 +15,7 @@ import { matchesNote } from "@fa/planner/trade-notes";
 import { and, eq, inArray } from "drizzle-orm";
 import type { DynastyPayload } from "./hawks-trade";
 import { siteDay } from "./site-time";
+import { alreadyDraftedText, redraftAfter, redraftNote } from "./drafts";
 
 export interface HawksLeagueSnapshot {
   date: string;
@@ -132,12 +133,13 @@ export async function likeLeagueIdea(db: Db, input: { leagueId: string; idea: Le
     type: "trade_propose",
     payload: { teamId: idea.teamId, give: [...idea.give], get: [...idea.get] },
     actor: SITE_ACTOR,
+    reopenTerminal: redraftAfter,
     note: "liked on the League tab",
     explanation: { summary, draft, trade: { mePerGame: idea.mePerGame, themPerGame: idea.themPerGame, timeline: idea.timeline, salary: idea.salary } },
   });
-  if (!recorded.created) return { ok: true, text: "Already on your to-do.", actionId: recorded.action.id };
+  if (!recorded.created) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
   await transition(db, { actionId: recorded.action.id, from: "proposed", to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the WordPress post; Kyle posts it and makes the trade on Fantrax himself" });
-  return { ok: true, text: `${summary}: the draft is on your to-do and on this page. Edit it, post it on WordPress, make the trade on Fantrax, then tap Done.`, actionId: recorded.action.id };
+  return { ok: true, text: `${summary}: the draft is on your to-do and on this page. Edit it, post it on WordPress, make the trade on Fantrax, then tap Done.${await redraftNote(db, recorded)}`, actionId: recorded.action.id };
 }
 
 /** 👎: a declined note (no team number: matched by the players' names), so the idea never comes back. Dated by Kyle's Pacific day, not UTC's (audit BUG-041). */

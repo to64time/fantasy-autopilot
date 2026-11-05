@@ -335,6 +335,9 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
 /** Thrown by a move's `beforePost` check when the row was finished elsewhere or automation was blocked meanwhile. */
 class NotRunError extends Error {}
 
+/** The note a trade row gets right before each send (`data: { sending: true }`; audit BUG-043). */
+export const TRADE_SENDING_NOTE = "sending to Yahoo (if no outcome follows, the next pass confirms the trade from its first read before sending anything)";
+
 async function runOne(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Action, week: number, actor: string, beforePost: () => Promise<void>): Promise<{ outcome: "confirmed" | "failed" | "skipped"; note: string }> {
   const payload = a.payload as { lineup?: SlotAssignment[] };
   if (!Array.isArray(payload.lineup)) {
@@ -475,14 +478,27 @@ async function runTrade(db: Db, browser: YahooBrowser, input: ExecuteInput, a: A
     return { outcome: r.ok ? "failed" : "skipped", note: bad };
   }
   const sides = { team: payload.team!, give: payload.give!, get: payload.get! };
-  const common = { ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index, protectedPlayerIds: settings.protectedPlayerIds, beforePost };
+  // A trade row is marked right before each send (audit BUG-043). A mark with no outcome after it is a send whose run
+  // ended before its ledger write (the PC slept or was killed after the post): the connector then judges its first read
+  // as that send's re-read, so a trade that went through is confirmed instead of failed, and never sent twice.
+  const earlierSend = (await history(db, a.id)).some((e) => (e.data as { sending?: unknown } | null)?.sending === true);
+  const markedBeforePost = async () => {
+    await beforePost();
+    if (!(await recordNote(db, { actionId: a.id, status: "submitted", actor, note: TRADE_SENDING_NOTE, data: { sending: true } }))) {
+      throw new NotRunError("no longer approved; not run");
+    }
+  };
+  const common = { ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index, protectedPlayerIds: settings.protectedPlayerIds, beforePost: markedBeforePost, earlierSend };
   const result = a.type === "trade_propose"
     ? await proposeTrade(browser, { ...common, ...sides, note: payload.note })
     : await respondTrade(browser, { ...common, ...sides, decision: payload.decision! });
   if (result.outcome === "confirmed") {
-    const note = result.what === "proposed"
-      ? `proposal to team ${sides.team} sent (give ${sides.give.join(", ")}; get ${sides.get.join(", ")}); the re-read lists it as pending`
-      : `offer from team ${sides.team} ${result.what}${result.rosterChanged ? "; the re-read already shows the new players" : result.note ? `; ${result.note}` : "; the re-read no longer lists it (a league review period may follow)"}`;
+    const what = result.what === "proposed" ? `proposal to team ${sides.team} (give ${sides.give.join(", ")}; get ${sides.get.join(", ")})` : `offer from team ${sides.team} ${result.what}`;
+    const note = !result.posted
+      ? `${what}${result.what === "proposed" ? " confirmed" : ""}: ${result.note ?? "already on Yahoo before any send; nothing posted"}`
+      : result.what === "proposed"
+        ? `proposal to team ${sides.team} sent (give ${sides.give.join(", ")}; get ${sides.get.join(", ")}); the re-read lists it as pending`
+        : `${what}${result.rosterChanged ? "; the re-read already shows the new players" : result.note ? `; ${result.note}` : "; the re-read no longer lists it (a league review period may follow)"}`;
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
     if (r.ok) return { outcome: "confirmed", note };
     return { outcome: "skipped", note: `Yahoo shows the trade answer, but the ledger row was no longer submitted (${r.reason})` };

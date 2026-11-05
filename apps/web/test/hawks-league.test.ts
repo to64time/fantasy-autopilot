@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type LeagueSettings, actionEvents, actions, leagues } from "@fa/db";
+import { type LeagueSettings, actionEvents, actions, leagues, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { parseHawksCalendar } from "@fa/planner/nba-calendar";
 import type { LeagueIdea } from "@fa/planner/nba-league";
@@ -48,6 +48,28 @@ describe("the League tab's buttons", () => {
     // The liked idea no longer shows.
     const rows = await hawksTradeRows(db, "hawks");
     expect(openLeagueIdeas([idea(), idea({ get: ["0other"], getNames: ["Other"] })], rows, [], {}, () => undefined).map((i) => i.getNames[0])).toEqual(["Other"]);
+    await close();
+  });
+
+  it("👍 again after the draft ended: a skipped one is drafted afresh, one marked Done is answered as done", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+    const like = () => likeLeagueIdea(db, { leagueId: "hawks", idea: idea(), myName: "Atlanta Hawks", season: 2027, date: "2026-10-28" });
+    const first = await like();
+    await transition(db, { actionId: first.actionId!, from: "alerted", to: "cancelled", actor: "kyle:site", note: "skipped" });
+    // The skipped idea shows again with its 👍, and the 👍 now puts a fresh draft on the to-do (it answered "Already on
+    // your to-do." with nothing on it).
+    expect(openLeagueIdeas([idea()], await hawksTradeRows(db, "hawks"), [], {}, () => undefined)).toHaveLength(1);
+    const again = await like();
+    expect(again).toMatchObject({ ok: true, text: expect.stringMatching(/the draft is on your to-do.* Drafted again: you skipped the earlier one\.$/) });
+    expect(again.actionId).not.toBe(first.actionId);
+    const [row] = await db.select().from(actions).where(eq(actions.id, again.actionId!));
+    expect(row).toMatchObject({ status: "alerted", payload: { teamId: "n506h542mo1jpstj", give: ["04ewr"], get: ["0abcd"] } });
+    expect(row!.idempotencyKey).toMatch(/:r2$/);
+    // Done: answered as done, never drafted twice.
+    await transition(db, { actionId: again.actionId!, from: "alerted", to: "reported_done", actor: "kyle:site", note: "done" });
+    expect(await like()).toMatchObject({ ok: true, text: "Already done: you marked this one Done today.", actionId: again.actionId });
+    expect(await db.select().from(actions)).toHaveLength(2);
     await close();
   });
 

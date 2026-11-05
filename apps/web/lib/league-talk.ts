@@ -8,6 +8,7 @@ import { SITE_ACTOR } from "@fa/core";
 import { type Db, recordIntent, transition } from "@fa/db";
 import { type LeagueIdea, draftTradePost } from "@fa/planner/nba-league";
 import { type IdeaTalk, type LeagueTalk, type TalkPost, type TeamTalk, draftSlackReply } from "@fa/planner/nba-league-talk";
+import { alreadyDraftedText, redraftAfter, redraftNote } from "./drafts";
 
 export type { IdeaTalk, LeagueTalk, TalkPost, TeamTalk };
 
@@ -64,6 +65,7 @@ export async function likeTalkPost(db: Db, input: { leagueId: string; post: Talk
     type: "trade_propose",
     payload: { teamId: idea.teamId, give: [...idea.give], get: [...idea.get] },
     actor: SITE_ACTOR,
+    reopenTerminal: redraftAfter,
     note: "liked on the League tab (league talk)",
     explanation: {
       summary,
@@ -74,7 +76,7 @@ export async function likeTalkPost(db: Db, input: { leagueId: string; post: Talk
       trade: { mePerGame: idea.mePerGame, themPerGame: idea.themPerGame, timeline: idea.timeline, salary: idea.salary },
     },
   });
-  if (!recorded.created) return { ok: true, text: "Already on your to-do.", actionId: recorded.action.id };
+  if (!recorded.created) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
   await transition(db, { actionId: recorded.action.id, from: "proposed", to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the Slack reply and the WordPress post; Kyle sends and posts them himself" });
-  return { ok: true, text: `${summary}: the reply is drafted on your to-do and on this page. Edit it, send it in Slack, then tap Done once the trade is made.`, actionId: recorded.action.id };
+  return { ok: true, text: `${summary}: the reply is drafted on your to-do and on this page. Edit it, send it in Slack, then tap Done once the trade is made.${await redraftNote(db, recorded)}`, actionId: recorded.action.id };
 }
