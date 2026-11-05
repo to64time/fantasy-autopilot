@@ -54,6 +54,17 @@ rules are data in `leagues/hawks/front-office.json` → `trades`; changed only b
   timeline's window; *ask* = more, at most 0.5 a game against them; *walk-away* = the least we take (our gain at the
   floor, 0 plus 0.25 a game per "gives too much"). Buying (we pay): *expected* = the cheapest that costs them nothing;
   *ask* = cheaper still, within 0.5 a game against them; *walk-away* = the most we pay while our gain stays at the floor.
+- **Their currency at the going rate, one first at most** (Kyle, Nov 5 2026, multiple choice: "Going rate + cap"). Their
+  side is the trade without its currency by their timeline's window, plus what the currency adds by the league's ×0.9
+  window, in their window's points a game; currency = picks and rising young players (25 or under, worth their 82-game
+  pace in 2029-30), on either side. Before, a contender's ×0.5 window made its picks nearly free (a 2028 first counted
+  0.25 / 0.125 / 0.06), and 19 of the Nov 4 night's 20 ideas asked contenders for two firsts, often for a role player.
+  When we receive, the expected version and the walk-away take at most one of their firsts and the ask two
+  (`MAX_FIRSTS_EXPECTED` / `MAX_FIRSTS_ASK`); our own firsts are never capped. On the Nov 4 night's data (rebuilt from the
+  `hawks-league` snapshot, salary checks off): 22 ideas, 18 firsts asked in the expected versions (was 35 in 20), and the
+  vets' buyers are rebuilders (17 of 22), which the model counts as wanting this season's points at full weight and
+  every pick as a bench rookie at the round's average slot: both open questions for a later study. The rebuilders'
+  sells carry no tag, so the Monday digest (grouped by tag) shows the trade-block ideas only.
 - **Who.** Sold: every contract ending this season with a salary (FODS's years: options in, cap holds and qualifying
   offers out) and Cam Thomas by name. Bought: a player a team shops on Slack, 27 or younger, with value in 2029-30.
   Absorbed: a team over apron 2's two worst contracts of $10M or more per point of value.

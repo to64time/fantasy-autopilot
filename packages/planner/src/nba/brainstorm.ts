@@ -6,7 +6,10 @@
  * - **buy**: a player a team is shopping who fits 2029-30, for our picks (spent freely) and expiring salary;
  * - **absorb**: a bad contract a team over apron 2 wants to dump, taken with picks or a young player attached.
  * My side is judged by Kyle's trade weights (today's ×decay beside), theirs by their timeline's window, as the League
- * tab's ideas are. Picks keep the round's average slot as their value; a rebuilder's first breaks ties. Withholding
+ * tab's ideas are, except their currency (Kyle, Nov 5 2026: "picks at going rate"): picks and young rising players, on
+ * either side of the trade, count at the league's ×decay window whatever their timeline, since a contender can flip
+ * them; a contender's ×0.5 window had made its picks nearly free, and the asks two firsts for a role player.
+ * Picks keep the round's average slot as their value; a rebuilder's first breaks ties. Withholding
  * (up to `rules.withhold.maxShare` of the year-1 salary) is tried only when a version fails on salary, and is always
  * flagged. Nothing here is sent anywhere: Kyle posts and makes every trade himself.
  */
@@ -22,6 +25,13 @@ export const REACTION_REASONS: readonly ReactionReason[] = ["gives-too-much", "w
 
 /** How much the other side may lose in the "ask" version (points a game across their window). */
 export const ASK_SLACK = 0.5;
+/**
+ * The most firsts we ask of the other team (Kyle, Nov 5 2026, "going rate + cap"): one in the expected version and the
+ * walk-away, two in the ask. Every pick counts as a bench rookie at its round's average slot, so two firsts look cheap
+ * to almost any roster; the cap keeps the asks to what a team would answer. Our own firsts are never capped.
+ */
+export const MAX_FIRSTS_EXPECTED = 1;
+export const MAX_FIRSTS_ASK = 2;
 /** Each "gives too much" on an idea raises the least we take (or lowers the most we pay) by this much a game. */
 export const PRICE_STEP = 0.25;
 /** Kyle's compete season (Oct 28 2026; front-office.json `competeSeason`, 2030 = 2029-30) when the caller passes none. */
@@ -177,17 +187,44 @@ interface Sides {
   them: number;
 }
 
+/**
+ * A rising young player (25 or under, worth at least his current 82-game pace in the compete season): the brainstorm's
+ * "young" (audit BUG-061's reading of `values`).
+ */
+function isRising(input: Pick<BrainstormInput, "currentSeason" | "competeSeason" | "rules" | "gamesLeft">, a: BrainstormAsset): boolean {
+  if (a.kind !== "player" || (a.age ?? 99) > 25) return false;
+  const k = competeOf(input).k;
+  const pace82 = input.gamesLeft > 0 ? ((a.values[0] ?? 0) / input.gamesLeft) * 82 : (a.values[1] ?? 0);
+  return (a.values[k] ?? 0) >= pace82;
+}
+
+/** Trade currency (Kyle, Nov 5 2026): picks and rising young players, worth the league's going rate to any team. */
+export function isCurrency(input: Pick<BrainstormInput, "currentSeason" | "competeSeason" | "rules" | "gamesLeft">, a: BrainstormAsset): boolean {
+  return a.kind === "pick" || isRising(input, a);
+}
+
 function evaluate(input: BrainstormInput, team: BrainstormTeam, give: readonly BrainstormAsset[], get: readonly BrainstormAsset[]): Sides {
   const S = input.rules.weights.length;
   const lineup = input.lineup ?? NBA_TRADE_WEIGHTS;
   const games = Array.from({ length: S }, (_, s) => (s === 0 ? input.gamesLeft : 82));
+  const weighted = (deltas: readonly number[], w: readonly number[]) => deltas.reduce((t, d, s) => t + w[s]! * d, 0);
   const per = (deltas: number[], w: readonly number[]) => {
     const den = w.reduce((t, x, s) => t + x * games[s]!, 0);
-    return den ? deltas.reduce((t, d, s) => t + w[s]! * d, 0) / den : 0;
+    return den ? weighted(deltas, w) / den : 0;
   };
   const mine = seasonDeltas(input.me.players, give, get, S, lineup);
+  // Their side: the rest of the trade by their timeline's window; what the currency adds to it (its lineup effect on
+  // their roster, given the rest) by the league's ×decay window, whatever their timeline; in their window's points a
+  // game. For a rebuilder (×0.9) the two windows are one and nothing changes.
+  const timelineW = decayWeights(TIMELINE_DECAY[team.timeline], S);
+  const leagueW = decayWeights(input.decay, S);
+  const cur = (a: BrainstormAsset) => isCurrency(input, a);
   const theirs = seasonDeltas(team.players, get, give, S, lineup);
-  return { me: per(mine, input.rules.weights), today: per(mine, decayWeights(input.decay, S)), them: per(theirs, decayWeights(TIMELINE_DECAY[team.timeline], S)) };
+  const rest = seasonDeltas(team.players, get.filter((a) => !cur(a)), give.filter((a) => !cur(a)), S, lineup);
+  const currency = theirs.map((d, s) => d - rest[s]!);
+  const den = timelineW.reduce((t, x, s) => t + x * games[s]!, 0);
+  const them = den ? (weighted(rest, timelineW) + weighted(currency, leagueW)) / den : 0;
+  return { me: per(mine, input.rules.weights), today: per(mine, leagueW), them };
 }
 
 interface Candidate {
@@ -257,14 +294,15 @@ function firstLegal(input: BrainstormInput, team: BrainstormTeam, label: Brainst
  * The three versions from a set of candidates. Sell / absorb (we receive): expected = the most for me that costs them
  * nothing; ask = more, at most `ASK_SLACK` a game against them; walk-away = the least I take (my gain at the floor).
  * Buy (we pay): expected = the cheapest that costs them nothing; ask = cheaper still, within `ASK_SLACK`; walk-away =
- * the most I pay while my gain stays at the floor.
+ * the most I pay while my gain stays at the floor. When we receive, the expected version and the walk-away take at
+ * most `MAX_FIRSTS_EXPECTED` of their firsts and the ask at most `MAX_FIRSTS_ASK`; a buy's firsts are ours (`firsts` 0).
  */
 function threeVersions(input: BrainstormInput, team: BrainstormTeam, cands: readonly Candidate[], kind: BrainstormKind, floor: number): BrainstormVersion[] | undefined {
-  const fair = cands.filter((c) => c.v.them >= 0 && c.v.me >= floor);
+  const fair = cands.filter((c) => c.v.them >= 0 && c.v.me >= floor && c.firsts <= MAX_FIRSTS_EXPECTED);
   const expected = firstLegal(input, team, "expected", [...fair].sort((a, b) => better(a, b, (c) => c.v.me)), new Set());
   if (!expected) return undefined;
   const used = new Set([expected.c]);
-  const askPool = cands.filter((c) => c.v.them >= -ASK_SLACK && c.v.me > expected.c.v.me + 0.05);
+  const askPool = cands.filter((c) => c.v.them >= -ASK_SLACK && c.v.me > expected.c.v.me + 0.05 && c.firsts <= MAX_FIRSTS_ASK);
   const ask = firstLegal(input, team, "ask", [...askPool].sort((a, b) => better(a, b, (c) => c.v.me)), used);
   if (ask) used.add(ask.c);
   const walkPool = kind === "buy" ? fair.filter((c) => c.v.them > expected.c.v.them + 0.05) : fair.filter((c) => c.v.me < expected.c.v.me - 0.05);
@@ -340,7 +378,7 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
   const pace82 = (a: BrainstormAsset) => (input.gamesLeft > 0 ? ((a.values[0] ?? 0) / input.gamesLeft) * 82 : (a.values[1] ?? 0));
   for (const team of input.teams) {
     const theirPicks = team.picks;
-    const young = [...team.players].filter((a) => (a.age ?? 99) <= 25 && competeValue(a) >= pace82(a)).sort((a, b) => competeValue(b) - competeValue(a)).slice(0, 4);
+    const young = [...team.players].filter((a) => isRising(input, a)).sort((a, b) => competeValue(b) - competeValue(a)).slice(0, 4);
     const filler = [...team.players].filter((a) => (a.salary ?? 0) > 0 && !young.includes(a)).sort((a, b) => competeValue(a) + pace82(a) - (competeValue(b) + pace82(b))).slice(0, 4);
 
     // ---- Sell: one of ours for picks (preferred), a young player, and salary back when matching needs it ----

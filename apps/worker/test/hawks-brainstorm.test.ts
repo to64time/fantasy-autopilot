@@ -50,6 +50,12 @@ const hawks = team("atl", "Atlanta Hawks", [
   ["Precious Achiuwa", [1600, 1160, 1050, 920, 790], 27],
   ["Isaiah Jackson", [900, 850, 800, 750, 700], 25],
   ["Grant Williams", [600, 500, 400, 300, 200], 28],
+  // Depth from the My Team page (Nov 5 2026): on a seven-man roster Kuzma started for us every season, so no capped
+  // return (one first) was ever worth him.
+  ["Gary Trent", [900, 900, 850, 800, 750], 28],
+  ["Matisse Thybulle", [700, 750, 800, 850, 850], 29],
+  ["Nikola Topic", [500, 800, 1000, 1100, 1200], 21],
+  ["Zuby Ejiofor", [400, 600, 800, 900, 1000], 22],
 ]);
 const heat = team(
   "mia",
@@ -61,18 +67,24 @@ const heat = team(
     ["Kristaps Porzingis", [900, 600, 400, 200, 0], 31],
     ["Nikola Jovic", [700, 800, 900, 950, 950], 23],
     ["Julian Champagnie", [600, 600, 600, 550, 500], 25],
+    // A real rotation's depth (Nov 5 2026: a contender's picks are priced at the league's window, so on a six-man roster
+    // a drafted rookie would start and no first would ever be worth a vet to them).
+    ["Kevin Porter", [1100, 1000, 900, 800, 700], 26],
+    ["Max Strus", [800, 750, 700, 650, 600], 30],
+    ["Jaxson Hayes", [700, 650, 600, 550, 500], 26],
+    ["Simone Fontecchio", [650, 600, 550, 500, 450], 30],
   ],
   [{ year: 2027, round: 1, from: "MIA", fromTeamId: "mia" }, { year: 2028, round: 1, from: "MIA", fromTeamId: "mia" }, { year: 2027, round: 2, from: "MIA", fromTeamId: "mia" }] as HawksTeamValues["picks"],
 );
 const map = [
   { teamId: "atl", timeline: "rebuilder" },
-  { teamId: "mia", timeline: "contender" },
+  { teamId: "mia", timeline: "rebuilder" },
 ] as unknown as LeagueTeamView[];
 const myBook: SalaryBook = { team: "Atlanta Hawks", payroll: myTeam.payroll!, contracts: myTeam.units.flatMap((u) => u.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit }))), mainRoster: 13 };
 const bookFor = (teamId: string) => (teamId === "mia" ? partnerBook(heat, rostersPage.teams.find((t) => t.name === "Miami Heat")!) : undefined);
 
-function build(reactions: Parameters<typeof buildBrainstorm>[0]["reactions"] = []): BrainstormSnapshot {
-  return buildBrainstorm({ now, date: "2026-10-30", ruleset, rules, values: [hawks, heat], myTeamId: "atl", map, assets: (v) => teamAssets(v, 5), capRead: { payload: { page: myTeam } }, rostersPage, myBook, bookFor, decay: 0.9, gamesLeft: 72, reactions })!;
+function build(reactions: Parameters<typeof buildBrainstorm>[0]["reactions"] = [], talk?: Parameters<typeof buildBrainstorm>[0]["talk"]): BrainstormSnapshot {
+  return buildBrainstorm({ now, date: "2026-10-30", ruleset, rules, values: [hawks, heat], myTeamId: "atl", map, assets: (v) => teamAssets(v, 5), capRead: { payload: { page: myTeam } }, rostersPage, myBook, bookFor, decay: 0.9, gamesLeft: 72, reactions, ...(talk ? { talk } : {}) })!;
 }
 
 describe("the brainstorm in the worker", () => {
@@ -96,8 +108,12 @@ describe("the brainstorm in the worker", () => {
     }
     expect(snap.rules).toMatchObject({ weights: [0.5, 0.7, 0.9, 1, 1], untouchable: ["Darryn Peterson"], perGroup: 3 });
     expect(snap.salaries).toMatch(/My Team and the League Index \(5 teams\)/);
-    // A contender over the tax: the sell ideas carry the tag
-    expect(snap.ideas.filter((i) => i.kind === "sell").every((i) => i.tags.includes("contender"))).toBe(true);
+    // Miami as a rebuilder (Nov 5 2026): with a contender's picks at the league's window and one first at most, the
+    // vets' buyers are rebuilders, as on the real data; their sells carry no "contender" tag, and ask one first at most.
+    const sells = snap.ideas.filter((i) => i.kind === "sell");
+    expect(sells.length).toBeGreaterThan(0);
+    expect(sells.every((i) => !i.tags.includes("contender"))).toBe(true);
+    for (const i of sells) expect(i.versions.find((v) => v.label === "expected")!.getNames.filter((n) => / 1st /.test(n)).length).toBeLessThanOrEqual(1);
   });
 
   it("stores Kyle's reactions on the league and the next build follows them", async () => {
@@ -124,14 +140,17 @@ describe("the brainstorm in the worker", () => {
     const notify = async (p: { title: string; body: string; path: string }) => void pushes.push(p);
     const monday9 = new Date("2026-11-02T17:05:00Z"); // 9:05 AM PST
     expect(await brainstormDigest(db, { now: monday9, rules, notify })).toEqual({ sent: false, reason: "no brainstorm in the last two days" });
-    await saveBrainstorm(db, { ...build(), date: "2026-11-01" }, new Date("2026-11-02T07:40:00Z"));
+    // Miami open to every offer on Slack: its ideas carry the trade-block tag the digest groups by (a rebuilder's sells
+    // carry no other tag since Nov 5 2026).
+    const talk = { teams: [{ teamId: "mia", shopping: [], openToAll: true }] } as unknown as Parameters<typeof buildBrainstorm>[0]["talk"];
+    await saveBrainstorm(db, { ...build([], talk), date: "2026-11-01" }, new Date("2026-11-02T07:40:00Z"));
     expect((await brainstormDigest(db, { now: new Date("2026-11-02T16:30:00Z"), rules, notify })).reason).toBe("not the digest's day and hour");
     expect((await brainstormDigest(db, { now: new Date("2026-11-01T17:05:00Z"), rules, notify })).reason).toBe("not the digest's day and hour");
     expect(await brainstormDigest(db, { now: monday9, rules, notify })).toEqual({ sent: true });
     expect(await brainstormDigest(db, { now: new Date("2026-11-02T23:00:00Z"), rules, notify })).toEqual({ sent: false, reason: "already sent today" });
     expect(pushes).toHaveLength(1);
     expect(pushes[0]!.title).toBe("Hawks: this week's trade ideas");
-    expect(pushes[0]!.body).toMatch(/Contenders for our vets:\n· Miami Heat: /);
+    expect(pushes[0]!.body).toMatch(/On the trade block:\n· Miami Heat: /);
     expect(pushes[0]!.path).toBe("/l/hawks/brainstorm");
     const kinds = (await db.select().from(snapshots).where(eq(snapshots.leagueId, "hawks"))).map((s) => s.kind).sort();
     expect(kinds).toEqual([BRAINSTORM_KIND, DIGEST_KIND]);

@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, type TradeReaction, brainstormLine, brainstormTrades, decayWeights, gradeNbaDynastyTrade, parseTradeRules } from "../src";
+import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, type TradeReaction, brainstormLine, brainstormTrades, decayWeights, gradeNbaDynastyTrade, isCurrency, parseTradeRules } from "../src";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const rules = parseTradeRules(JSON.parse(readFileSync(root + "leagues/hawks/front-office.json", "utf8")).trades, 5)!;
@@ -80,25 +80,62 @@ describe("the Hawks' trade brainstorm", () => {
     expect(brainstormLine(idea)).toMatch(/^Contender: Kyle Kuzma for /);
   });
 
-  it("every version's numbers are the Trades page's dynasty grade: mine by Kyle's weights and by today's, theirs by their window", () => {
+  it("every version's numbers are the Trades page's dynasty grade: mine by Kyle's weights and by today's; theirs by their window, their currency by the league's", () => {
     const input = base();
     const b = brainstormTrades(input);
     const teams = new Map(input.teams.map((t) => [t.teamId, t]));
     const all = [...input.me.players, ...input.me.picks];
+    const games = [72, 82, 82, 82, 82];
+    const den = (w: readonly number[]) => w.reduce((t, x, s) => t + x * games[s]!, 0);
+    const leagueW = decayWeights(0.9, 5);
+    let currencyChecked = 0;
     for (const idea of b.ideas) {
       const team = teams.get(idea.teamId)!;
       const theirs = [...team.players, ...team.picks];
+      const timelineW = decayWeights({ contender: 0.5, middle: 0.8, rebuilder: 0.9 }[team.timeline], 5);
       for (const v of idea.versions) {
         const give = v.give.map((id) => all.find((a) => a.id === id)!);
         const get = v.get.map((id) => theirs.find((a) => a.id === id)!);
-        const mineSide = { roster: [...input.me.players, ...give.filter((a) => a.kind === "pick")], gives: v.give };
-        const theirSide = { roster: [...team.players, ...get.filter((a) => a.kind === "pick")], gives: v.get };
-        expect(gradeNbaDynastyTrade(mineSide, theirSide, { seasons, weights: rules.weights, gamesLeft: 72 }).my.perGame).toBeCloseTo(v.mePerGame, 1);
-        expect(gradeNbaDynastyTrade(mineSide, theirSide, { seasons, weights: decayWeights(0.9, 5), gamesLeft: 72 }).my.perGame).toBeCloseTo(v.mePerGameToday, 1);
-        const w = decayWeights({ contender: 0.5, middle: 0.8, rebuilder: 0.9 }[team.timeline], 5);
-        expect(gradeNbaDynastyTrade(mineSide, theirSide, { seasons, weights: w, gamesLeft: 72 }).their.perGame).toBeCloseTo(v.themPerGame, 1);
+        const grade = (gv: typeof give, gt: typeof get, weights: readonly number[]) =>
+          gradeNbaDynastyTrade(
+            { roster: [...input.me.players, ...gv.filter((a) => a.kind === "pick")], gives: gv.map((a) => a.id) },
+            { roster: [...team.players, ...gt.filter((a) => a.kind === "pick")], gives: gt.map((a) => a.id) },
+            { seasons, weights: [...weights], gamesLeft: 72 },
+          );
+        expect(grade(give, get, rules.weights).my.perGame).toBeCloseTo(v.mePerGame, 1);
+        expect(grade(give, get, leagueW).my.perGame).toBeCloseTo(v.mePerGameToday, 1);
+        // Their side (Kyle, Nov 5 2026): the trade without its currency by their window, plus what the currency adds by
+        // the league's, in their window's points a game. A rebuilder's window is the league's: the Trades page's figure.
+        const cur = (a: (typeof give)[number]) => isCurrency(input, a);
+        const rest = grade(give.filter((a) => !cur(a)), get.filter((a) => !cur(a)), timelineW).their.perGame * den(timelineW);
+        const currency = (grade(give, get, leagueW).their.perGame - grade(give.filter((a) => !cur(a)), get.filter((a) => !cur(a)), leagueW).their.perGame) * den(leagueW);
+        expect((rest + currency) / den(timelineW)).toBeCloseTo(v.themPerGame, 1);
+        if (team.timeline === "rebuilder" || ![...give, ...get].some(cur)) expect(grade(give, get, timelineW).their.perGame).toBeCloseTo(v.themPerGame, 1);
+        else currencyChecked++;
       }
     }
+    expect(currencyChecked).toBeGreaterThan(0);
+  });
+
+  it("prices a contender's picks and young players at the league's window, and asks at most one first (two in the ask)", () => {
+    const input = base();
+    const b = brainstormTrades(input);
+    for (const idea of b.ideas.filter((i) => i.kind !== "buy")) {
+      for (const v of idea.versions) expect(v.getNames.filter((n) => / 1st /.test(n)).length).toBeLessThanOrEqual(v.label === "ask" ? 2 : 1);
+    }
+    // The contender's 2027 1st alone, for Kuzma: by its x0.5 window the pick was nearly free to it (2027 plays from
+    // 2027-28: 0.5, 0.25, 0.125, 0.0625); at the league's x0.9 it costs what it costs any team.
+    const team = input.teams.find((t) => t.teamId === "con")!;
+    const kuz = input.me.players.find((a) => a.name === "Kyle Kuzma")!;
+    const first = team.picks.find((p) => p.pick?.year === 2027 && p.pick.round === 1)!;
+    const byTimeline = gradeNbaDynastyTrade({ roster: input.me.players, gives: [kuz.id] }, { roster: [...team.players, first], gives: [first.id] }, { seasons, weights: decayWeights(0.5, 5), gamesLeft: 72 }).their.perGame;
+    // The pick's cost to them in weighted points (per game × the window's games): over three times as much at x0.9.
+    const games = [72, 82, 82, 82, 82];
+    const cost = (w: readonly number[]) => -gradeNbaDynastyTrade({ roster: input.me.players, gives: [] }, { roster: [...team.players, first], gives: [first.id] }, { seasons, weights: [...w], gamesLeft: 72 }).their.perGame * w.reduce((t, x, s) => t + x * games[s]!, 0);
+    expect(cost(decayWeights(0.5, 5))).toBeGreaterThan(0);
+    expect(cost(decayWeights(0.9, 5))).toBeGreaterThan(3 * cost(decayWeights(0.5, 5)));
+    // By the timeline alone Kuzma for that first was a gain for them; the brainstorm no longer counts it so.
+    expect(byTimeline).toBeGreaterThan(0);
   });
 
   it("never offers Darryn Peterson, and sells the contracts ending this season plus Cam Thomas by name", () => {
@@ -129,10 +166,14 @@ describe("the Hawks' trade brainstorm", () => {
     const decliner = player("dec", [150, 1100, 1000, 900, 800], { name: "Decliner", age: 23, salary: 2_000_000 });
     const riser = player("ris", [50, 700, 900, 1100, 1200], { name: "Riser", age: 22, salary: 2_000_000 });
     const team = (p: BrainstormAsset): BrainstormTeam => ({ teamId: `t-${p.id}`, name: `T ${p.name}`, timeline: "contender", players: [...depth("d", 5, 600, 6_000_000), p], picks: [], shopping: [] });
-    const b = brainstormTrades(base({ gamesLeft: 10, teams: [team(decliner), team(riser)] }));
+    const input = base({ gamesLeft: 10, teams: [team(decliner), team(riser)] });
+    const b = brainstormTrades(input);
     const gets = b.ideas.filter((i) => i.kind === "sell").flatMap((i) => i.versions.flatMap((v) => v.getNames));
     expect(gets).not.toContain("Decliner");
-    expect(gets).toContain("Riser"); // 50 over 10 games is a 410 pace: 1,100 in 2029-30 is rising
+    // 50 over 10 games is a 410 pace: 1,100 in 2029-30 is rising. (A contender no longer offers him back for free: a
+    // rising player is currency, priced at the league's window since Nov 5 2026, so the rule is checked directly.)
+    expect(isCurrency(input, riser)).toBe(true);
+    expect(isCurrency(input, decliner)).toBe(false);
   });
 
   it("counts the compete season's place in the window from the current season (audit BUG-061)", () => {

@@ -79,6 +79,24 @@ listed but not offered to cloud sessions), so he picked (multiple choice) **"Fix
     `files/db_fpecr.csv.gz` stops at 2024, so the 2025 FantasyPros files (`fp_ecr_weekly_2025.csv`, `fp_ecr_ros_2025.csv`)
     must come from `db_fpecr.parquet` (no pyarrow here: the repo's `@fa/ingest` `parseParquet` reads it with
     `NODE_OPTIONS=--max-old-space-size=11000`; 1.87M rows). `data/raw` is gitignored, so a new chat downloads again.
+- **The brainstorm's asks (Kyle, "lets keep building", then multiple choice: "Fix brainstorm asks", "Picks at going
+  rate", then "Going rate + cap"; ~10:30 PM-12 AM PST):**
+  - **Why they ran high:** the other side was judged only by its timeline's window; a contender's ×0.5 makes a 2028
+    first count 0.25 / 0.125 / 0.06, so its picks and young players were nearly free. The Nov 4 11:39 PM PST brainstorm
+    (20 ideas): 19 with contenders, 35 firsts asked, e.g. Kuzma to Memphis for Nate Ament + two firsts (+8.56 / +0.52).
+  - **Built (`packages/planner/src/nba/brainstorm.ts`):** `isCurrency` (picks, and rising young players: 25 or under,
+    worth their 82-game pace in the compete season, the old "young" rule, now one `isRising`); their side = the trade
+    without currency by their timeline + what the currency adds by the league's ×0.9, in their window's points a game;
+    `MAX_FIRSTS_EXPECTED` 1 (expected and walk-away) / `MAX_FIRSTS_ASK` 2, only on firsts we receive. Tests: the grade
+    test now recomputes their side from `gradeNbaDynastyTrade`; a currency test; the worker fixture's Miami is a
+    rebuilder with a real rotation and the Hawks have depth (a six- or seven-man roster made every rookie a starter).
+  - **Dry run on the real data** (scratch tool: the `hawks-league` snapshot of Nov 4 11:39 PM PST extracted through SQL,
+    rebuilt with `brainstormTrades`, salary checks off; the live rule reproduced the real 20 ideas exactly): 22 ideas, 18
+    firsts in the expected versions, at most one each; **the buyers are rebuilders (17 of 22)**, e.g. Kuzma to Cleveland
+    for Tidjane Salaun + a 2029 1st + a 2029 2nd. Kyle chose this knowing it. Open, for a later study: rebuilders count
+    this season's points at full weight (×0.9 starts at 1), and every pick is a bench rookie at its round's average slot.
+  - **The Monday digest** groups by tag (trade block, apron 2, contender): rebuilders' sells carry none, so on the real
+    data it would show only the three trade-block buys (Trey Murphy, Kyle Filipowski, Darius Garland). Asked Kyle.
 - **Still open from the audit's small list:** `playoffAlive` is not read yet (it needs Yahoo's playoff bracket page, which
   exists only once the playoffs start and has never been captured).
 - **Ships with:** merge (the site's 👍, fee table, claims and "went through" changes deploy through Vercel). The trade
