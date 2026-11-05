@@ -4,6 +4,36 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 4c, Thu Nov 5 (from 12:40 PM PST) — Slack names, the Trades page's figure for them, the brainstorm study plan
+A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Branch `claude/dazzling-mayer-897dcd` (4b's
+handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
+- **Status, 12:50 PM PST (Supabase):** the PC loop is still off (`last_pass_at` Mon Nov 2 3:35 PM PST, last roster read
+  Mon 2:28 PM PST); Week 9's lineup `proposed` and the Gesicki add/drop `alerted`, untouched. `list_computer_folders`:
+  his PC's `PDS` folder still not offered to cloud sessions, so the loop update needs a chat on his PC before the
+  ~3:45 PM PST T-90 (BAL 5:15 PM PST). Hawks: Thursday's 9 AM plan ran, none of his players play (no moves); FODS still
+  signed out. Deadlines within 14 days: Nov 15 (offseason signings become tradeable).
+- **Kyle (multiple choice): "Tie Slack posters", "Trades Grade = brainstorm", "Brainstorm study".**
+- **Slack names (Kyle: "Yes, all right"):** `leagues/hawks/slack.json` `owners` by Slack user id: Cavs-kyle
+  (U06UVC6L927) → Cleveland, Zach (Magic) (U05371EPR0W) → Orlando, OKC JasonN (U08RMBCEHDW) → Oklahoma City; a new
+  `notTeams` list (WOJ Bombs, Billy the Kid Sports Agency, The Boys Sports Agency): their posts stay in the talk, never
+  matched to a team, not listed as unmatched (`parseLeagueTalk` `notTeams`; the worker reads it). Cleveland's open-to-all
+  trade-block post (Nov 4: "Looking for picks, young players and cap flexibility") now counts for Cleveland. Three other
+  accounts match nothing and have not posted in 30 days ("Cleveland Cavs", "Cleveland Cavs (Elijah)", "Matt Hunt
+  (OKC)"); if one posts it shows as unmatched. Reaches the worker with **Deploy jobs**.
+- **The Trades page judges the other side the brainstorm's way:** `@fa/planner` `theirWindowFor` (their timeline's
+  window, picks and rising young players at the league's ×0.9) → `gradeNbaDynastyTrade`'s new `them` option; one
+  formula (`theirWindowChange`) in the brainstorm and the grade (the brainstorm's numbers unchanged: its tests pass as
+  before). The page takes the timeline from tonight's `hawks-league` map; without one, my weights and a note. The
+  league snapshot now carries `competeSeason` (default 2030 until the next sweep after **Deploy jobs**). Tests: every
+  brainstorm version's `themPerGame` equals the page's grade within rounding; the site's grade equals the direct one.
+  The League tab's ideas still judge the other side by timeline alone (a third figure; open).
+- **Checks:** `pnpm typecheck` clean; `pnpm test` 143 files, 1,221 passed, 5 skipped.
+- **The brainstorm study (`docs/BRAINSTORM-STUDY.md`, plan only, nothing run):** Kyle (multiple choice): part A "Learn
+  it from real trades", trade log "check #woj-bombs", part B "Both, B1 first". **#woj-bombs holds 3 trades** in the
+  reader's 90 days (Aug 4, 6, 20; FODS's feed, each linking FODS's `/nba/trades`), far short of the ~60 part A needs:
+  the full log is likely FODS's `/nba/trades` page, readable once `FODS_COOKIE` is fresh. Part B runs on NBA draft
+  history (data downloaded again: `data/raw` is gitignored).
+
 ## Session 4b, Wed Nov 4 (from 8:50 PM PST) — three audit leftovers fixed (branch `claude/affectionate-darwin-kxkv2d`)
 A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Kyle pasted 4a's summary; the Yahoo cloud
 browser (SETUP §9) and the PC loop update both need a chat on his PC (`list_computer_folders`: his PC's `PDS` folder is
