@@ -110,6 +110,14 @@ describe("the Hawks' trade brainstorm", () => {
         const rest = grade(give.filter((a) => !cur(a)), get.filter((a) => !cur(a)), timelineW).their.perGame * den(timelineW);
         const currency = (grade(give, get, leagueW).their.perGame - grade(give.filter((a) => !cur(a)), get.filter((a) => !cur(a)), leagueW).their.perGame) * den(leagueW);
         expect((rest + currency) / den(timelineW)).toBeCloseTo(v.themPerGame, 1);
+        // The Trades page's own grade with their window (Nov 5 2026: "Trades page matches brainstorm") gives the same.
+        const page = gradeNbaDynastyTrade(
+          { roster: [...input.me.players, ...give.filter((a) => a.kind === "pick")], gives: give.map((a) => a.id) },
+          { roster: [...team.players, ...get.filter((a) => a.kind === "pick")], gives: get.map((a) => a.id) },
+          { seasons, weights: rules.weights, gamesLeft: 72, theirs: { weights: timelineW, timeline: team.timeline, currency: { isCurrency: (a) => isCurrency(input, a as (typeof give)[number]), weights: leagueW } } },
+        );
+        expect(page.their.perGame).toBeCloseTo(v.themPerGame, 2); // the version keeps two decimals
+        expect(page.my.perGame).toBeCloseTo(v.mePerGame, 1);
         if (team.timeline === "rebuilder" || ![...give, ...get].some(cur)) expect(grade(give, get, timelineW).their.perGame).toBeCloseTo(v.themPerGame, 1);
         else currencyChecked++;
       }

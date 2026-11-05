@@ -135,6 +135,23 @@ describe("the Hawks' trade grade on the site", () => {
     expect(withPick.dynasty!.my.bySeason[4]!.delta).toBeGreaterThan(r.dynasty!.my.bySeason[4]!.delta);
     expect(withPick.check!.findings.some((f) => f.text.includes("Stepien rule is not checked"))).toBe(false);
     expect(withPick.check!.verdict).toBe("legal");
+    // Their timeline on tonight's map (Kyle, Nov 5 2026, "Trades page matches brainstorm"): their side counts by their
+    // window, their picks at the league's ×0.9, the planner's grade with `theirs`; my side is unchanged.
+    const contender = gradeHawksTrade({ date: "2026-10-27", me, them: { ...them, picks: theirPicks, timeline: "contender" }, give, get, givePicks: [], getPicks: [pickKey({ year: 2030, round: 1, from: "ATL" })], ruleset });
+    const theirPick = withPick.dynasty!.get[1]!;
+    const games = Math.max(...ros.map((x) => x.gamesRemaining));
+    const ruled = gradeNbaDynastyTrade(
+      { roster: dynastyAssets(me, dynasty), gives: give },
+      { roster: [...dynastyAssets(them, dynasty), theirPick], gives: [...get, theirPick.id] },
+      { seasons: [2027, 2028, 2029, 2030, 2031], weights: [1, 0.9, 0.81, 0.9 ** 3, 0.9 ** 4], gamesLeft: games, theirs: { weights: [1, 0.5, 0.25, 0.125, 0.0625], timeline: "contender", currency: { isCurrency: (a) => a.kind === "pick", weights: [1, 0.9, 0.81, 0.9 ** 3, 0.9 ** 4] } } },
+    );
+    expect(contender.dynasty!.my.perGame).toBeCloseTo(withPick.dynasty!.my.perGame, 9);
+    expect(contender.dynasty!.their.perGame).toBeCloseTo(ruled.their.perGame, 9);
+    expect(contender.dynasty!.their.perGame).not.toBeCloseTo(withPick.dynasty!.their.perGame, 3);
+    expect(contender.dynasty!.theirWindow).toEqual({ weights: [1, 0.5, 0.25, 0.125, 0.0625], timeline: "contender", currencyWeights: [1, 0.9, 0.81, 0.9 ** 3, 0.9 ** 4] });
+    expect(contender.dynasty!.reasons.join(" ")).toMatch(/their side by their own window \(contender\)/);
+    // Without a timeline (no map yet), as before.
+    expect(withPick.dynasty!.theirWindow).toBeUndefined();
     // Without their picks read, the 1st they send is noted as unchecked for Stepien.
     const unread = gradeHawksTrade({ date: "2026-10-27", me, them, give, get, givePicks: [], getPicks: [pickKey({ year: 2030, round: 1, from: "ATL" })], ruleset });
     expect(unread.dynasty!.get.map((a) => a.name)).toEqual(["Kyle Kuzma"]); // not in their list: not graded

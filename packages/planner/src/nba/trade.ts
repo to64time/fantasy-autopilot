@@ -108,9 +108,25 @@ export interface NbaDynastyTeamChange {
   perGame: number;
 }
 
+/**
+ * How the other team's side is counted when it is not by my own weights (Kyle, Nov 5 2026, "Trades page matches
+ * brainstorm"): the trade without its currency by their timeline's weights, plus what the currency (picks, rising young
+ * players) adds by the league's, in their window's points a game: the brainstorm's rule (`nba/brainstorm.ts`).
+ */
+export interface TheirWindow {
+  /** Their timeline's weights per season (`TIMELINE_DECAY`: contender ×0.5, middle ×0.8, rebuilder ×0.9). */
+  weights: readonly number[];
+  /** The timeline's name, for the reasons. */
+  timeline?: string;
+  /** Trade currency and the weights its effect counts by (the league's ×decay); without it, all by `weights`. */
+  currency?: { isCurrency: (a: DynastyAsset) => boolean; weights: readonly number[] };
+}
+
 export interface NbaDynastyGrade {
   seasons: number[];
   weights: number[];
+  /** Set when their side was counted by their own window, not `weights`. */
+  theirWindow?: { weights: number[]; timeline?: string; currencyWeights?: number[] };
   /** Games left this season (the window's first `G`); later seasons count 82. */
   gamesLeft: number;
   my: NbaDynastyTeamChange;
@@ -127,7 +143,7 @@ export const NBA_DYNASTY_PER_GAME = 0.5;
 
 const label = (s: number) => `${s - 1}-${String(s % 100).padStart(2, "0")}`;
 
-export function gradeNbaDynastyTrade(me: NbaDynastySide, them: NbaDynastySide, opts: { seasons: number[]; weights: number[]; gamesLeft: number; lineup?: NbaTradeWeights; perGame?: number }): NbaDynastyGrade {
+export function gradeNbaDynastyTrade(me: NbaDynastySide, them: NbaDynastySide, opts: { seasons: number[]; weights: number[]; gamesLeft: number; lineup?: NbaTradeWeights; perGame?: number; theirs?: TheirWindow }): NbaDynastyGrade {
   const lineup = opts.lineup ?? NBA_TRADE_WEIGHTS;
   const threshold = opts.perGame ?? NBA_DYNASTY_PER_GAME;
   const pick = (side: NbaDynastySide) => side.gives.map((id) => side.roster.find((a) => a.id === id) ?? { id, name: id, kind: "player" as const, values: opts.seasons.map(() => 0), note: "unknown id" });
@@ -146,7 +162,22 @@ export function gradeNbaDynastyTrade(me: NbaDynastySide, them: NbaDynastySide, o
     return { bySeason, delta, perGame: denom ? delta / denom : 0 };
   };
   const my = change(me, get);
-  const their = change(them, give);
+  // Their side by their own window (the brainstorm's rule) when asked: the trade without its currency by their timeline
+  // (the picks they would give taken off their roster, as the brainstorm counts them), plus what the currency adds by
+  // the league's weights, over their timeline's games. `bySeason` stays the whole trade's change.
+  const theirOwn = (tw: TheirWindow): NbaDynastyTeamChange => {
+    const whole = change(them, give);
+    const cur = (a: DynastyAsset) => !!tw.currency?.isCurrency(a);
+    const restSide: NbaDynastySide = { roster: them.roster.filter((a) => !(a.kind === "pick" && them.gives.includes(a.id))), gives: them.gives.filter((id) => !cur(get.find((a) => a.id === id) ?? { id, name: id, kind: "player", values: [] })) };
+    const restAfter = [...restSide.roster.filter((a) => !restSide.gives.includes(a.id)), ...give.filter((a) => !cur(a))];
+    const rest = opts.seasons.map((_, i) => teamValue(restAfter, lineup, (a) => a.values[i] ?? 0) - teamValue(restSide.roster, lineup, (a) => a.values[i] ?? 0));
+    const currency = whole.bySeason.map((x, i) => x.delta - rest[i]!);
+    const den = tw.weights.reduce((s, w, i) => s + w * games[i]!, 0);
+    const cw = tw.currency?.weights ?? tw.weights;
+    const delta = rest.reduce((s, d, i) => s + tw.weights[i]! * d, 0) + currency.reduce((s, d, i) => s + cw[i]! * d, 0);
+    return { bySeason: whole.bySeason, delta, perGame: den ? delta / den : 0 };
+  };
+  const their = opts.theirs ? theirOwn(opts.theirs) : change(them, give);
   const r1 = (x: number) => (x >= 0 ? "+" : "") + (Math.round(x * 10) / 10).toFixed(1);
   const reasons: string[] = [];
   let verdict: NbaDynastyGrade["verdict"];
@@ -165,9 +196,14 @@ export function gradeNbaDynastyTrade(me: NbaDynastySide, them: NbaDynastySide, o
   reasons.push(`by season (lineup-weighted points): ${seasonsText}`);
   if (their.perGame <= -threshold) reasons.push(`they lose ${r1(-their.perGame)} a game: unlikely to accept as is`);
   else if (their.perGame > 0) reasons.push(`they also gain ${r1(their.perGame)} a game`);
+  if (opts.theirs) {
+    const w = (xs: readonly number[]) => xs.map((x) => x.toFixed(2)).join(" / ");
+    reasons.push(`their side by their own window${opts.theirs.timeline ? ` (${opts.theirs.timeline})` : ""}, seasons weighted ${w(opts.theirs.weights)}${opts.theirs.currency ? `; their picks and rising young players at the league's ${w(opts.theirs.currency.weights)}` : ""}: the brainstorm's rule`);
+  }
   for (const a of [...give, ...get]) for (const f of a.flags ?? []) reasons.push(`${a.name}: ${f}`);
   if ([...give, ...get].some((a) => a.kind === "pick")) reasons.push("picks are valued at their round's average slot (the order is not known yet)");
   const unknown = [...give, ...get].filter((a) => a.note === "unknown id");
   if (unknown.length) reasons.push(`unknown ids: ${unknown.map((a) => a.id).join(", ")}`);
-  return { seasons: opts.seasons, weights: opts.weights, gamesLeft: opts.gamesLeft, my, their, verdict, reasons, give, get, perGameThreshold: threshold };
+  const theirWindow = opts.theirs ? { weights: [...opts.theirs.weights], ...(opts.theirs.timeline ? { timeline: opts.theirs.timeline } : {}), ...(opts.theirs.currency ? { currencyWeights: [...opts.theirs.currency.weights] } : {}) } : undefined;
+  return { seasons: opts.seasons, weights: opts.weights, ...(theirWindow ? { theirWindow } : {}), gamesLeft: opts.gamesLeft, my, their, verdict, reasons, give, get, perGameThreshold: threshold };
 }
