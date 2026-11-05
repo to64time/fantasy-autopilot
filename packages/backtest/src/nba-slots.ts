@@ -167,6 +167,8 @@ export interface SlotsHorizon {
   decision: "R1" | "R0";
   /** R1's table: the mean truth per bucket of current ranks (train), best bucket first. */
   table: number[];
+  /** The same table over every pair of this horizon (train and test): the shipped form, as the slot curve is refit. */
+  allTable: number[];
 }
 
 export interface SlotsVariant {
@@ -228,7 +230,9 @@ export function slotsVariant(label: string, seasons: ReadonlyMap<number, readonl
     diffs.sort((a, b) => a - b);
     const q = (p: number) => diffs[Math.min(diffs.length - 1, Math.max(0, Math.floor(p * diffs.length)))]!;
     const diff = { mean: mean(diffs), lo: q(0.05), hi: q(0.95) };
-    horizons.push({ k, trainPairs: train.length, testPairs: test.length, rmse: e, bootstrap: { draws: SLOTS_STUDY.bootstrap, seed: SLOTS_STUDY.seed + k, diff }, decision: e.R1 < e.R0 && diff.hi < 0 ? "R1" : "R0", table });
+    const all = pairs.filter((p) => p.k === k);
+    const allTable = Array.from({ length: nb }, (_, b) => mean(all.filter((p) => bucketOf(p.rank) === b).map((p) => p.truth)));
+    horizons.push({ k, trainPairs: train.length, testPairs: test.length, rmse: e, bootstrap: { draws: SLOTS_STUDY.bootstrap, seed: SLOTS_STUDY.seed + k, diff }, decision: e.R1 < e.R0 && diff.hi < 0 ? "R1" : "R0", table, allTable });
   }
   return { label, horizons };
 }

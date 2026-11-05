@@ -74,7 +74,11 @@ for (const v of variants) {
     console.log(`  k=${h.k}: train ${h.trainPairs}, test ${h.testPairs}; RMSE R0 ${h.rmse.R0.toFixed(1)}, R1 ${h.rmse.R1.toFixed(1)}; R1 − R0 ${h.bootstrap.diff.mean.toFixed(1)} [${h.bootstrap.diff.lo.toFixed(1)}, ${h.bootstrap.diff.hi.toFixed(1)}] -> ${h.decision}; table (best bucket first) ${h.table.map((x) => x.toFixed(0)).join(" / ")}`);
 }
 
-const report = { study: "docs/BRAINSTORM-STUDY.md → B2", ranAt: new Date().toISOString(), rules: SLOTS_STUDY, floorRule, fit: fit.version, data: dataLog, W: Array.from({ length: 30 }, (_, i) => W(i + 1)), R0, V, expectedSlot, variants };
+// The shipped form (Kyle, Nov 5 2026: "Scale by ratio"): per horizon that passed, every pair's table over the round mean.
+const primary = variants[0]!;
+const ratios = primary.horizons.filter((h) => h.decision === "R1").map((h) => ({ k: h.k, ratios: h.allTable.map((x) => Math.round((x / R0) * 1000) / 1000) }));
+console.log(`\nshipped ratios (all seasons, primary): ${ratios.map((r) => `k=${r.k}: ${r.ratios.join(" / ")}`).join("; ")}`);
+const report = { study: "docs/BRAINSTORM-STUDY.md → B2", ranAt: new Date().toISOString(), rules: SLOTS_STUDY, floorRule, fit: fit.version, data: dataLog, W: Array.from({ length: 30 }, (_, i) => W(i + 1)), R0, V, expectedSlot, variants, ratios };
 mkdirSync(dirname(values.out!), { recursive: true });
 writeFileSync(values.out!, `${JSON.stringify(report, null, 2)}\n`);
 console.log(`\nreport -> ${values.out} (${Date.now() - t0} ms)`);
