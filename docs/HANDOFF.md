@@ -66,8 +66,18 @@ listed but not offered to cloud sessions), so he picked (multiple choice) **"Fix
     S1 and C2 stand. Re-fitted parameters moved a little (tables in docs/NBA-MODEL.md and docs/NBA-DYNASTY.md → "Re-run
     after the audit's harness fixes"); not swapped in: that is a new version and its own comparison, Kyle's call. A first
     try ran every round from v1.4 (wrong base: it compares v1.4 with refits of itself); stopped and redone.
-  - **Still to re-run (NFL):** the hazard (`backtest:availability`), `backtest:injuries`, `:ir`, `:roster`,
-    `:later-rank`, `pnpm backtest` (BUG-036's week-18 fix and BUG-078).
+  - **Shipped (Kyle: "yes, merge and deploy"):** PR #95 merged 10:13 PM PST (`8372a94`, CI green on its head); Deploy
+    jobs run 43 (41979017318) started 10:13 PM PST.
+  - **Still to re-run (NFL), held (Kyle, 10:10 PM PST: "dont do nfl for now just merge"):** the hazard
+    (`backtest:availability`, holdouts 2023 / 2024 / 2025 and `--tier deep`), `backtest:injuries`, `:ir`, `pnpm backtest
+    --train 2021 --test 2022,2023,2024`, `:later-rank`, and the heavy roster runs (the depth study for v1.4, the V2
+    follow-up for v1.3, the later-rank roster study; 42-126 min each across three processes when first run). None of
+    them reads an older fixture (they take only the flat comparison rates from `nfl-v1.json`; the roster study fits per
+    season), so they run from the current one. **Data notes for whoever runs them:** the nflverse files (2019-2025,
+    `.../nflverse-data/releases/download/<kind>/<file>`) and ffopportunity download fine from the cloud; DynastyProcess's
+    `files/db_fpecr.csv.gz` stops at 2024, so the 2025 FantasyPros files (`fp_ecr_weekly_2025.csv`, `fp_ecr_ros_2025.csv`)
+    must come from `db_fpecr.parquet` (no pyarrow here: the repo's `@fa/ingest` `parseParquet` reads it with
+    `NODE_OPTIONS=--max-old-space-size=11000`; 1.87M rows). `data/raw` is gitignored, so a new chat downloads again.
 - **Still open from the audit's small list:** `playoffAlive` is not read yet (it needs Yahoo's playoff bracket page, which
   exists only once the playoffs start and has never been captured).
 - **Ships with:** merge (the site's 👍, fee table, claims and "went through" changes deploy through Vercel). The trade
