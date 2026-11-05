@@ -71,6 +71,11 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   `nba/pick-ranks.ts`; the map, the brainstorm and the Trades page price picks by it; the plan's table stays by
   round with `pickRanks` beside it. The Nov 4 brainstorm rebuilt: 23 ideas, 18 firsts asked; Kyle's own 2027 firsts
   from ATL / CLE / MIA × 1.32, the Clippers' × 0.617.
+- **League tab = brainstorm (Kyle, multiple choice, after "keep building"):** `leagueIdeas` takes `currency`: what
+  the other side's rising young players add counts at the league's × 0.9, the rest by their timeline's window, as the
+  brainstorm and the Trades page count it (property test: equal to `gradeNbaDynastyTrade` with `theirs` on random
+  rosters). The sweep passes `isCurrency` with tonight's ages and the compete season. Live with the next sweep after
+  **Deploy jobs**.
 - **Open:** the one number overstates a first on thin rosters (the Hawks' by about 80 a season) and understates it on
   deep ones; the exact per-roster version is the follow-up. Next in the study: **B2** (a pick's slot from its team's
   strength through the league lottery; Kyle picked "B2: slot from strength").

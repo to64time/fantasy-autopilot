@@ -322,6 +322,12 @@ export interface IdeaOptions {
    * idea (audit BUG-028: only the brainstorm enforced it, so a League-tab idea could offer Peterson).
    */
   untouchable?: readonly string[];
+  /**
+   * The other side the brainstorm's way (Kyle, Nov 5 2026: "League tab = brainstorm"): what their currency (rising young
+   * players, `isCurrency`) adds counts by `weights` (default the league's × decay), the rest by their timeline's window,
+   * as `gradeNbaDynastyTrade` with `theirs` counts it. Without it, their side is their timeline's window alone.
+   */
+  currency?: { isCurrency: (a: DynastyAsset) => boolean; weights?: readonly number[] };
 }
 
 export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: ReadonlyArray<{ teamId: string; name: string; timeline: Timeline; assets: readonly DynastyAsset[] }>, opts: IdeaOptions): LeagueIdea[] {
@@ -339,12 +345,15 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
   const mine = cacheSide(me.assets, S, lineup);
   const untouchable = new Set((opts.untouchable ?? []).map(nbaNameKey));
   const myGive = subsets(me.assets.length, (i) => mine.values[i]!.some((v) => v > 0) && !untouchable.has(nbaNameKey(me.assets[i]!.name)), maxPerSide);
+  const curW = opts.currency ? [...(opts.currency.weights ?? todayW)] : undefined;
+  const myCur = me.assets.map((a) => !!opts.currency?.isCurrency(a));
   const out: LeagueIdea[] = [];
   for (const team of teams) {
     const theirs = cacheSide(team.assets, S, lineup);
     const theirW = weightsFor(TIMELINE_DECAY[team.timeline], S);
     const theirDen = theirW.reduce((t, w, s) => t + w * games[s]!, 0);
     const theirGive = subsets(team.assets.length, (i) => theirs.values[i]!.some((v) => v > 0), maxPerSide);
+    const theirCur = team.assets.map((a) => !!opts.currency?.isCurrency(a));
     const found: Array<{ give: number[]; get: number[]; me: number; today: number; them: number; meBy: number[]; themBy: number[] }> = [];
     for (const g of myGive) {
       for (const r of theirGive) {
@@ -352,13 +361,20 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
         const themBy: number[] = [];
         let me = 0;
         let them = 0;
+        // Their side the brainstorm's way when currency moves: the trade without it by their window, what it adds by curW.
+        const rRest = curW ? r.filter((i) => !theirCur[i]) : r;
+        const gRest = curW ? g.filter((i) => !myCur[i]) : g;
+        const split = rRest.length !== r.length || gRest.length !== g.length;
         for (let s = 0; s < S; s++) {
           const dMe = valueAfter(mine, s, g, r.map((i) => theirs.values[i]![s]!), lineup) - mine.before[s]!;
           const dThem = valueAfter(theirs, s, r, g.map((i) => mine.values[i]![s]!), lineup) - theirs.before[s]!;
           meBy.push(dMe);
           themBy.push(dThem);
           me += myW[s]! * dMe;
-          them += theirW[s]! * dThem;
+          if (split) {
+            const dRest = valueAfter(theirs, s, rRest, gRest.map((i) => mine.values[i]![s]!), lineup) - theirs.before[s]!;
+            them += theirW[s]! * dRest + curW![s]! * (dThem - dRest);
+          } else them += theirW[s]! * dThem;
         }
         me /= myDen;
         them /= theirDen;

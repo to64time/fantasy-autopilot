@@ -15,7 +15,7 @@ import type { FodsCapPage, FodsRostersPage, FodsRostersTeam } from "@fa/connecto
 import { type FantraxRoster, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type DynastyAsset, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, talkSummary } from "@fa/planner";
+import { type DynastyAsset, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, talkSummary } from "@fa/planner";
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -210,6 +210,22 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   }
   const nameOf = (v: HawksTeamValues | undefined, id: string) => ({ id, name: v?.players.find((p) => p.id === id)?.name ?? id });
   const others = map.filter((t) => t.teamId !== myTeamId);
+  // The other side the brainstorm's way (Kyle, Nov 5 2026: "League tab = brainstorm"): their rising young players at
+  // the league's × decay, by each player's age on tonight's values and Kyle's compete season.
+  const ages = new Map(values.flatMap((v) => (v.dynasty?.values ?? []).filter((d) => d.age !== undefined).map((d) => [d.id, d.age!] as const)));
+  let competeSeason: number | undefined;
+  try {
+    competeSeason = frontOfficeConfig().competeSeason;
+  } catch {
+    competeSeason = undefined;
+  }
+  const ideasGamesLeft = Math.max(0, ...mineV.ros.map((r) => r.gamesRemaining));
+  const currencyInput = {
+    currentSeason: `${currentSeason - 1}-${String(currentSeason % 100).padStart(2, "0")}`,
+    ...(competeSeason !== undefined ? { competeSeason } : {}),
+    rules: { weights: tradeWeights ?? decayWeights(dynastyFit.window.decay, seasons) },
+    gamesLeft: ideasGamesLeft,
+  };
   // Kyle's trade weights (Oct 31 2026; docs/TRADE-BRAINSTORM.md): my side of every idea, today's × decay beside.
   const ranked = leagueIdeas(
     { assets: teamAssets(mineV, seasons) },
@@ -218,8 +234,9 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       seasons,
       decay: dynastyFit.window.decay,
       ...(tradeWeights ? { weights: tradeWeights } : {}),
-      gamesLeft: Math.max(0, ...mineV.ros.map((r) => r.gamesRemaining)),
+      gamesLeft: ideasGamesLeft,
       ...(sell?.length ? { sell } : {}),
+      currency: { isCurrency: (a) => isCurrency(currencyInput, { kind: a.kind, values: a.values, ...(ages.get(a.id) !== undefined ? { age: ages.get(a.id)! } : {}) }) },
       // Kyle's untouchables (front-office.json trades.untouchable) are never offered (audit BUG-028).
       untouchable: frontOfficeConfig().trades?.untouchable ?? [],
       salary: (teamId, give, get) => {
