@@ -132,7 +132,7 @@ describe("NBA dynasty trade grade", () => {
     const g = gradeNbaDynastyTrade(me, them, { ...opts, lineup: { ...lineup, starters: 2 } });
     expect(g.my.bySeason.map((x) => x.delta)).toEqual([900, 100, 0]);
     expect(g.their.bySeason.map((x) => x.delta)).toEqual([-900, -100, 0]);
-    expect(g.reasons.join(" ")).toMatch(/round's average slot/);
+    expect(g.reasons.join(" ")).toMatch(/valued by their round, not their slot/);
   });
 
   it("names unknown ids instead of throwing", () => {

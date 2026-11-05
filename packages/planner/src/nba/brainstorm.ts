@@ -9,7 +9,7 @@
  * tab's ideas are, except their currency (Kyle, Nov 5 2026: "picks at going rate"): picks and young rising players, on
  * either side of the trade, count at the league's ×decay window whatever their timeline, since a contender can flip
  * them; a contender's ×0.5 window had made its picks nearly free, and the asks two firsts for a role player.
- * Picks keep the round's average slot as their value; a rebuilder's first breaks ties. Withholding
+ * Picks keep their round's value (nba-dynasty-v1.2: the round's outcome spread); a rebuilder's first breaks ties. Withholding
  * (up to `rules.withhold.maxShare` of the year-1 salary) is tried only when a version fails on salary, and is always
  * flagged. Nothing here is sent anywhere: Kyle posts and makes every trade himself.
  */
@@ -32,7 +32,7 @@ export const REACTION_REASONS: readonly ReactionReason[] = ["gives-too-much", "w
 export const ASK_SLACK = 0.5;
 /**
  * The most firsts we ask of the other team (Kyle, Nov 5 2026, "going rate + cap"): one in the expected version and the
- * walk-away, two in the ask. Every pick counts as a bench rookie at its round's average slot, so two firsts look cheap
+ * walk-away, two in the ask. Every pick counts at its round's value whatever its slot, so two firsts look cheap
  * to almost any roster; the cap keeps the asks to what a team would answer. Our own firsts are never capped.
  */
 export const MAX_FIRSTS_EXPECTED = 1;
@@ -339,7 +339,7 @@ function redTeam(input: BrainstormInput, idea: Omit<BrainstormIdea, "redTeam" | 
   const out: string[] = [];
   if (idea.kind === "sell") {
     out.push(`${focus.name} is worth ${focus.values[0]!.toFixed(0)} lineup points this season; selling now costs the ${input.currentSeason} lineup (${r2(exp.mePerGameToday)} a game by today's weights).`);
-    if (idea.timeline === "contender") out.push(`${idea.teamName} is a contender: its firsts are likely late picks, and they count here at the round's average slot.`);
+    if (idea.timeline === "contender") out.push(`${idea.teamName} is a contender: its firsts are likely late picks, and they count here at the round's value, not a late slot's.`);
   } else if (idea.kind === "buy") {
     out.push(`${focus.name}'s later seasons come from the aging curve and an early-season pace; if he settles lower, the picks are gone.`);
     if (focus.age !== undefined && focus.age + compete.k >= 29) out.push(`${focus.name} is ${focus.age}: by ${compete.label} he is ${focus.age + compete.k}.`);
@@ -470,7 +470,7 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
   const groups = Object.fromEntries(BRAINSTORM_TAGS.map((t) => [t, kept.filter((i) => i.tags.includes(t)).slice(0, perGroup).map((i) => i.key)])) as Record<BrainstormTag, string[]>;
   const notes = [
     `${sells.length} to sell (${sells.map((a) => a.name).join(", ") || "none"}): the contracts ending in ${input.currentSeason}${rules.sell.names.length ? ` and ${rules.sell.names.join(", ")}` : ""}; untouchable: ${rules.untouchable.join(", ") || "none"}.`,
-    "Picks are valued at their round's average slot; a rebuilder's first breaks ties, never changes a number.",
+    "Picks are valued by their round (the spread of its real outcomes in a lineup, nba-dynasty-v1.2); a rebuilder's first breaks ties, never changes a number.",
   ];
   return { ideas: kept, groups, snoozed, notes };
 }

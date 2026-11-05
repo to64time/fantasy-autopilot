@@ -147,8 +147,9 @@ export function nbaDynastyValues(ctx: DynastyContext, players: readonly DynastyP
 }
 
 /**
- * A league rookie-draft pick's value in each season of the window (index 0 = the current season): its round's mean
- * slot (Kyle, Oct 27 2026), from its rookie season (`year + 1`) on. A pick in draft `year` is the league's June draft.
+ * A league rookie-draft pick's value in each season of the window (index 0 = the current season): its round's value
+ * (`roundPickValue`: the round's outcome spread on nba-dynasty-v1.2, Kyle Nov 5 2026; the round's mean slot before,
+ * Oct 27 2026), from its rookie season (`year + 1`) on. A pick in draft `year` is the league's June draft.
  */
 export function pickWindowValues(fit: DynastyFit, pick: { year: number; round: 1 | 2 }, currentSeason: number): number[] {
   return Array.from({ length: fit.window.seasons }, (_, i) => {

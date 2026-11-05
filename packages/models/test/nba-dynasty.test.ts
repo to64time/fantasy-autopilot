@@ -59,11 +59,17 @@ describe("NBA dynasty model", () => {
     expect(projectSeasonAhead({ ...fit, aging: { ...fit.aging, rule: "B0" } }, { p0: 1234, p1: 0, p2: 0, rate: 0, age: 30 }, 3)).toBe(1234);
   });
 
-  it("an earlier draft slot is worth more, and a round's pick is its slots' mean", () => {
+  it("an earlier draft slot is worth more, and a round's pick is its slots' mean (or the round's spread values, v1.2)", () => {
     expect(draftSlotValue(fit, 1, 3)).toBeGreaterThan(draftSlotValue(fit, 10, 3));
     expect(draftSlotValue(fit, 10, 3)).toBeGreaterThan(draftSlotValue(fit, 45, 3));
-    const mean = Array.from({ length: 30 }, (_, i) => draftSlotValue(fit, i + 1, 2)).reduce((s, v) => s + v, 0) / 30;
-    expect(roundPickValue(fit, 1, 2)).toBeCloseTo(mean, 6);
+    // Without the spread values (v1.1 and before): the mean of the round's 30 slots.
+    const slotsOnly = { ...fit, draft: { rule: fit.draft.rule, years: fit.draft.years } };
+    const mean = Array.from({ length: 30 }, (_, i) => draftSlotValue(slotsOnly, i + 1, 2)).reduce((s, v) => s + v, 0) / 30;
+    expect(roundPickValue(slotsOnly, 1, 2)).toBeCloseTo(mean, 6);
+    expect(roundPickValue(slotsOnly, 1, 2)).toBeGreaterThan(roundPickValue(slotsOnly, 2, 2));
+    // The live fit (nba-dynasty-v1.2, B1): the spread values, above the slot mean for a first.
+    expect(fit.draft.round?.rule).toBe("spread");
+    expect(roundPickValue(fit, 1, 2)).toBeGreaterThan(roundPickValue(slotsOnly, 1, 2));
     expect(roundPickValue(fit, 1, 2)).toBeGreaterThan(roundPickValue(fit, 2, 2));
     // A fit with the round's spread values (B1, Nov 5 2026) reads them; slot values are unchanged; a later year uses the last.
     const spread = { ...fit, draft: { ...fit.draft, round: { rule: "spread" as const, rosters: "test", years: [{ y: 1, round1: 900, round2: 150, sixth: 800 }, { y: 2, round1: 1000, round2: 200, sixth: 750 }] } } };

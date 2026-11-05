@@ -175,7 +175,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   const inputs = values.map((v) => leagueInput(v, standings?.find((s) => s.teamId === v.teamId), seasons));
   const mineV = values.find((v) => v.teamId === myTeamId)!;
   const myName = mineV.teamName;
-  // Every team's picks (Kyle, Oct 28 2026): valued at the round's average slot from the rookie season on, Stepien by the CBA.
+  // Every team's picks (Kyle, Oct 28 2026): valued by round from the rookie season on (`pickWindowValues`; the round's outcome spread since nba-dynasty-v1.2), Stepien by the CBA.
   // (a dynasty block without inputs says currentSeason 0: the NBA season then stands in)
   const currentSeason = mineV.dynasty?.currentSeason || sources.dynasty?.currentSeason || deps.season;
   // Kyle's trade weights (Oct 31 2026), on the map too since Nov 5 2026: every Hawks number reads the seasons the same way.

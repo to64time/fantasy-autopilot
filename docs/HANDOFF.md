@@ -39,6 +39,21 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   interval [−46.8, −4.6]); today's round value undervalues a pick's lineup gain by 60-100 points a season. **Slot
   level: P0 stays** (−8.0 [−22.0, +7.7]). Not live: the mapping into `pickWindowValues` is the next step, shown to
   Kyle first (docs/BRAINSTORM-STUDY.md → Results).
+- **Shipped: PR #98** (Slack names, the study plan, B1) merged 2:03 PM PST (`6797144`, CI green on its head).
+- **Pick values v1.2 (Kyle, multiple choice: "One number per round", then after the before/after "Ship one number
+  (v1.2)"):** `fixtures/models/nba-dynasty-v1.json` is now `nba-dynasty-v1.2` (built on v1.1 by `pnpm
+  backtest:nba:picks --write-fit ... --version nba-dynasty-v1.2`): the fit's `draft.round` holds, per career year, the
+  value whose lineup gain on the median league roster equals the round's mean outcome gain; `roundPickValue` reads it,
+  so every pick table (plan, map, brainstorm, Trades page) follows. A 1st 629 / 826 / 901 / 893 → 866 / 1050 / 1090 /
+  1078 a season; a 2nd 161 / 219 / 225 / 236 → 168 / 265 / 300 / 367. `backtest:nba:dynasty --write-fit` keeps the
+  block (`buildOnLive` with `draft` nested). Checked before shipping: the Nov 4 brainstorm rebuilt from the real map
+  (scratch, salary checks off; v1.1 reproduces 4b's dry run exactly) still has 22 ideas and 18 firsts asked, the asks
+  moving to 2029-30 firsts and more contender / middle buyers. The worker test's Miami got later picks (a near first now
+  costs a rebuilder more than an old vet is worth). Pick wording on the site and in the grade's reasons updated.
+  `pnpm test` 144 files, 1,227 passed, 5 skipped; typecheck clean. Live with the next plan / sweep after **Deploy jobs**.
+- **Open:** the one number overstates a first on thin rosters (the Hawks' by about 80 a season) and understates it on
+  deep ones; the exact per-roster version is the follow-up. Next in the study: **B2** (a pick's slot from its team's
+  strength through the league lottery; Kyle picked "B2: slot from strength").
 
 ## Session 4b, Wed Nov 4 (from 8:50 PM PST) — three audit leftovers fixed (branch `claude/affectionate-darwin-kxkv2d`)
 A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Kyle pasted 4a's summary; the Yahoo cloud
