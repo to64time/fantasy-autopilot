@@ -174,7 +174,7 @@ it shipped, the Nov 4 brainstorm was re-scored at fixed compositions (the 20 exp
 average, 15 of 20 then costing the other side) and rebuilt with the live rule (22 ideas either way, 18 firsts asked;
 the asks move to later firsts).
 
-### B2 (run Nov 5 2026, 3:20 PM PST; `pnpm backtest:nba:slots`, `docs/backtest/brainstorm-b2.json`)
+### B2 (run Nov 5 2026, 3:07 PM PST; `pnpm backtest:nba:slots`, `docs/backtest/brainstorm-b2.json`)
 Data: ESPN box scores 2005-2026, 30 teams every season (2012: 66 games, 2020: 64-75, 2021: 72). `W(n)` on v1.2's S1
 curve: 1st 5155, 8th 3626, 16th 2446, 30th 1268; R0 (the round's mean slot value) 2753. Under the study's lottery
 reading the 16 lottery teams' expected slots are 7.4-11.7 (the 3-2-1 lottery is nearly flat: the 3-ball teams

@@ -56,6 +56,13 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   PST map and brainstorm and Friday's 9 AM Hawks plan (v1.2 pick values). **To check after tonight's sweep:** the
   `hawks-brainstorm` snapshot's idea count and firsts asked (the rebuild said 22 and 18), and the `hawks-league-talk`
   snapshot's `unmatchedOwners` (should be empty).
+- **B2 run (Kyle: "start B2"; rules committed first, `1e02cb8` 3:05 PM PST; run 3:07 PM PST):** `pnpm backtest:nba:slots`
+  (`packages/backtest/src/nba-slots.ts`, `tools/backtest-nba-slots.ts`, report `docs/backtest/brainstorm-b2.json`). A
+  team's own first valued by its strength now (rank by point differential over its first 10 games, NBA 2005-2026,
+  the league's lottery as read for the study) **passes for this season's draft** (RMSE 984.2 → 791.7, −191.7
+  [−265.1, −121.0]) **and next season's** (→ 923.7, −61.0 [−99.6, −25.2]); 2 and 3 seasons out stay at the round mean.
+  A top-5 team's first this season ≈ 0.6 of the round average, a bottom-5 team's ≈ 1.3. Not live: needs the
+  commissioner's answers on the lottery and Kyle's choice of how it meets v1.2's round values.
 - **Open:** the one number overstates a first on thin rosters (the Hawks' by about 80 a season) and understates it on
   deep ones; the exact per-roster version is the follow-up. Next in the study: **B2** (a pick's slot from its team's
   strength through the league lottery; Kyle picked "B2: slot from strength").
