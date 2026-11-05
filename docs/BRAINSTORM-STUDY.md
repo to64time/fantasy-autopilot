@@ -1,0 +1,136 @@
+# The brainstorm's open questions — study plan (drafted Nov 5 2026, before any run)
+
+Kyle picked this study in the Nov 5 chat (multiple choice: "Brainstorm study"), then (multiple choice): part A
+"Learn it from real trades", the trade log "check #woj-bombs", part B "Both, B1 first". Nothing ships from it until its gate
+passes and Kyle says so (CLAUDE.md → Models). This file is the plan; the numbers go in a Results section once run.
+
+## Why
+The Nov 5 dry run of the brainstorm (`docs/TRADE-BRAINSTORM.md` → "Their currency at the going rate") left two things
+the model assumes and nobody has tested:
+1. **A rebuilder counts this season's points at full weight.** Their window is ×0.9 a season starting at 1, so a
+   rebuilder "gains" from a 31-year-old's 2026-27 points almost as much as a contender. On the Nov 4 night's data the
+   vets' buyers were rebuilders (17 of 22 ideas): the model sells Kuzma to the teams least likely to want him.
+2. **Every pick is a bench rookie at its round's average slot.** A future pick's value is the S1 curve's mean value at
+   the round's mean slot (`docs/NBA-DYNASTY.md` → B), then counted in the lineup like a player. Two problems:
+   - **The mean understates a pick in a lineup.** A team's value counts its top 6 in full and the rest × 0.3. The mean
+     outcome of a slot is usually a bench player, but a slot's outcomes are spread: a top-10 pick is sometimes a
+     starter (full weight) and often nothing (0). The lineup value of the mean outcome is less than the mean lineup
+     value of the outcomes (the lineup count is convex), so every pick is undervalued, most of all the early ones.
+   - **The slot is always the round's mean.** A rebuilder's 2027 first is likely a lottery pick, a contender's late;
+     today that is only a note beside the pick (`pickTimelineNote`).
+
+## Part A — how much each timeline values each season (a decision rule)
+The timeline windows (contender ×0.5, middle ×0.8, rebuilder ×0.9 a season, all starting at 1) are heuristic, chosen
+Oct 27, not fitted (`@fa/planner` `league.ts` `TIMELINE_DECAY`). Two ways to change them:
+- **A-word: by Kyle's word.** For example a rebuilder counts this season at 0.25 and later seasons as now. No study:
+  a decision-layer number, recorded with the date, as the trade weights were (Oct 31).
+- **A-fit: from the league's own trades (revealed preference).** Every completed trade was accepted by both teams, so a
+  good rule says both sides gain (or lose little). Pre-registered:
+  - *Data:* every completed trade in the league with its date, both sides' players and picks. **Not in any file we
+    read:** the Slack `#finalized-officialdeals-agentspostonly` channel (81 posts since Aug 2 2026) holds signings
+    and extensions, not trades. **Kyle (Nov 5): "check #woj-bombs".** FODS's feed there posts each trade
+    (":left_right_arrow: *Trade* — Denver Nuggets send … to Los Angeles Lakers for … /nba/trades"), but the Slack reader
+    keeps 90 days, and they hold **3 trades** (Aug 4, Aug 6, Aug 20 2026), all offseason. Each post links FODS's
+    `/nba/trades` page, likely the whole log: read it with the cloud FODS browser (a GET, as the Rosters page) once
+    `FODS_COOKIE` is fresh (signed out since Oct 31); a Slack search before the 90 days, if the workspace keeps them, is
+    the second route. The parser for the feed's line is simple (sender, pieces, receiver, pieces, picks as
+    "2027 2nd (MIN)"). Point-in-time values: the shipped models run as of the trade's
+    date (box scores up to that day, the dynasty curves A2 / C2 / S1); each team's timeline from its lineup-value rank
+    that day (the map's rule: top 10 contenders, bottom 10 rebuilders).
+  - *Candidates:* W0 = today's windows; W1 = a rebuilder's first season at 0.25, the rest unchanged; W2 = at 0; W3 =
+    each timeline's first-season weight fitted on the train trades (grid 0, 0.1, … 1).
+  - *Metric:* for each real trade, the smaller of the two sides' per-game changes (`min(Δ_A, Δ_B)`); against each real
+    trade, 20 placebo trades built from the same two rosters (same number of pieces a side, total value within 10%).
+    AUC of `min(Δ)` separating real from placebo trades; the share of real trades with `min(Δ) ≥ −0.25` a game.
+  - *Split:* the older half of the trades to fit W3, the newer half to test; clustered bootstrap by week.
+  - *Rule:* a candidate replaces W0 if its test AUC beats W0's with the 90% interval of the difference above 0.
+  - *Feasibility:* with fewer than about 60 trades the interval will not clear, and A-word is the honest choice.
+
+## Part B — what a pick is worth in a lineup (a forecast layer: backtest required)
+Data: ESPN's draft files and box scores, drafts 2003-2025 (`data/raw/nba/history/`, as the S1 study; the same train
+2003-2014 / test 2015-2025 split and the same matching of picks to players, so the S1 baseline is reproduced first).
+
+**B1 — the outcome spread.** Candidates for a pick at overall slot `n`, career year `y`:
+- *P0 (live):* the lineup value of S1's mean `P̂_y(n)`.
+- *P1:* the mean lineup value over the slot's outcomes: the train picks within ±3 slots of `n` (career year `y`), each
+  outcome put in the roster in turn, the lineup gains averaged.
+- *Truth (test):* the lineup gain of the pick's real outcome `P_y`.
+- *Rosters:* the 30 rosters of the league on the newest `hawks-league` snapshot, each season's values from its
+  `values` (the map's own inputs), so the lineup cut is the league's real one. Every test pick is put on every roster.
+- *Metric:* RMSE of predicted vs true lineup gain, per career year, summary `Σ_y 0.9^{y−1} RMSE_y` (the S1 summary's
+  form); also the error by slot band (1-5, 6-14, 15-30, 31-60).
+- *Rule:* P1 ships if its test summary beats P0's and a paired bootstrap by draft year (1,000 draws, seeded) puts the
+  90% interval of the difference below 0. Else P0 stays.
+
+**B1, fixed before the first run (Nov 5 2026, 1:23 PM PST, commit 0fa34f7, 2bce191 once the branch was rebuilt on main):**
+- *The lineup gain.* With the lineup count (top 6 in full, the rest × 0.3; `NBA_TRADE_WEIGHTS`), a player worth `x`
+  added to a roster whose 6th-best value is `v6` adds `g(x, v6) = max(0.3·x, x − 0.7·v6)`, so each roster is its
+  `v6` in each later season: `fixtures/hawks/league/lineup-sixth-2026-11-04.json` (the Nov 4 night's map, 30 rosters,
+  2027-28 … 2030-31). Career year `y` is put on the rosters' season `min(y, 4)` of that list (y = 1 → 2027-28;
+  y = 4 and 5 → 2030-31). A test checks `g` against `teamValue` on random rosters.
+- *Two levels.* **B1-round decides the live rule**, since every live pick's slot is unknown: P0 = `g` of the S1 round
+  value (`roundPickValue`, the mean of the round's 30 slot values, train fit); P1 = the mean of `g` over every train
+  outcome of the round (career year `y`). **B1-slot** is reported for B2 (a pick with a projected slot): P0 = `g` of
+  S1 at slot `n`; P1 = the mean of `g` over the train picks within ±3 overall slots of `n`.
+- *Samples, split, matching:* the S1 study's own (`buildDraftSamples`, drafts 2003-2014 train with `d + y ≤ 2017`,
+  2015-2025 test with `d + y ≤ 2026`, unmatched picks dropped or zero as there).
+- *Metric:* over every (test pick, roster) pair with an outcome, RMSE of the predicted gain against `g(P_y, v6)`, per
+  `y`; summary `Σ_y 0.9^{y−1} RMSE_y`. Also the mean error (bias) per `y` and per slot band (1-5, 6-14, 15-30, 31-60).
+- *Rule:* P1 replaces P0 (at that level) if its test summary is lower and the 90% interval of `summary(P1) −
+  summary(P0)` over 1,000 bootstrap draws of the test draft years (seed 20261105) is below 0. Else P0 stays.
+- *Then:* if B1-round passes, the change is the round value in `pickWindowValues` (a pick's season value becomes the
+  value whose lineup gain on a typical roster equals the outcome spread's) — that mapping is its own step, shown to Kyle
+  before it ships, since the study scores gains, not the stored number.
+
+**B2 — the slot.** Candidates for a pick in draft `Y` from a team with a lineup-value rank `r` today:
+- *R0 (live):* the round's mean slot.
+- *R1:* the expected slot from `r` through the CBA's lottery (Pg. 10: 3-2-1 for the 16 non-playoff teams, relegated
+  teams no lower than 12th, others no lower than 16th), with the rank regressed toward the middle by the years to `Y`;
+  the regression per year ahead fitted on train.
+- *Truth:* the slot that team's pick landed at. The league's own draft history is in no file, so the persistence is
+  fitted and tested on the NBA itself (a team's win rank in season `t` against its draft slot in `t+1 … t+3`, NBA
+  lottery odds of each era), and only the lottery mapping is the league's. Stated as an assumption: fantasy rosters
+  persist like NBA rosters.
+- *Metric:* RMSE of the slot's S1 value (not the slot number), per years ahead (0-3). *Rule:* per horizon, R1 replaces
+  R0 where its test RMSE beats R0's with the bootstrap interval below 0. The CBA's lottery has open points (the
+  relegation rule's detail; the "no top-5 three years running" rule from 2027); any one the odds depend on goes to
+  `ask-commissioner` first, never guessed.
+
+## What changes if a part passes
+The pick values on the brainstorm, the Trades page, the League tab's map and the free agents (one function,
+`@fa/planner` `nba/dynasty.ts` `pickWindowValues`), versioned (`nba-dynasty-v1.2`), with the old and new grades of the
+newest brainstorm side by side for Kyle before it goes live. Part A changes `TIMELINE_DECAY` (or a per-timeline
+first-season weight) in the brainstorm, the League tab's ideas and the Trades page's their-side window together.
+
+## Order and cost
+B1 first (the data is on hand, an evening's run), then B2, then A once the trade history's source is known. All of
+it is local runs from the cloud: no Browserless, no paid service.
+
+## Results
+
+### B1 (run Nov 5 2026, 1:25 PM PST; `pnpm backtest:nba:picks`, `docs/backtest/brainstorm-b1.json`)
+Data: sportsdataverse box scores 2003-2026 and drafts 2003-2025, downloaded Nov 5 2026. **The S1 study reproduced
+exactly** (test summary R0 2293, S1 2116, as the Nov 5 re-run): 1,380 picks, 1,353 samples (train 696, test 657).
+Rosters: the 30 of the Nov 4 night's map. Units: lineup points a season (82-game scale), per roster.
+
+| Level | Summary P0 (live) | Summary P1 | P1 − P0, 90% interval | Decision |
+|---|---|---|---|---|
+| **Round** (every live pick) | 1590.4 | 1565.0 | −25.6 [−46.8, −4.6] | **P1 passes** |
+| Slot (for B2) | 1447.4 | 1439.9 | −8.0 [−22.0, +7.7] | P0 stays |
+
+Bias (predicted − true gain), by career year 1-5: round level P0 −63 / −84 / −72 / −100 / −98, P1 −27 / −11 / +15 /
+−12 / +2; slot level P0 −54 / −53 / −37 / −77 / −70, P1 −28 / −12 / +13 / −13 / +1. By slot band at the round level,
+P0 / P1: picks 1-5 −503 / −366, 6-14 −149 / −12, 15-30 +67 / +204, 31-60 −71 / −61 (a round value is one number for
+the whole round, so it is low for the top of the round and high for the end either way).
+
+**What it means.** Valued at the round's mean outcome, a pick's lineup gain is too low by 60-100 points a season on
+the league's rosters (about one point a game in each season it plays), because the mean outcome usually sits on the
+bench while the real outcomes are sometimes starters. Valuing it by the spread of its round's outcomes removes that
+bias and passes the pre-registered rule at the round level, the level every live pick is valued at. At a known slot
+the S1 curve is already close enough (the interval crosses 0), so slot-level values stay as they are.
+
+**Not live.** The next step, per the plan, is the mapping into `pickWindowValues` (the stored number has to become
+the value whose lineup gain matches the spread's, and that depends on the roster: one number per round and season on
+a typical roster, or the outcomes carried into the grade itself). It is shown to Kyle with the newest brainstorm's
+grades before and after, then versioned (`nba-dynasty-v1.2`).
+

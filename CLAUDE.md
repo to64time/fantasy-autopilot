@@ -419,7 +419,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   snapshot; `freeAgentPush` at each Hawks plan run: a free agent who would start, once per player, never from a list
   built before the guard). **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
   `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
-  team by a unique franchise match or `leagues/hawks/slack.json` `owners`, the players named by full name / a listed
+  team by a unique franchise match or `leagues/hawks/slack.json` `owners` (and `notTeams`, accounts that are no franchise, Nov 5 2026), the players named by full name / a listed
   nickname / a unique last name that is not an everyday word, shopping / wants / needs / offers / listens-on-everyone by
   the sentence, per team over 30 days; `rankIdeasByTalk`: a team shopping a player we would get first; `talkPushes`: a
   new post naming a target or a need a sell fills, once per post; `draftSlackReply`); `lib/hawks-slack.ts` (`readSlack`:

@@ -46,12 +46,14 @@ export interface SlackMessagesSnapshot {
 export interface SlackConfig {
   workspace?: string;
   owners: Record<string, string>;
+  /** Slack accounts that are no franchise (news feed, agents): id → what it is (Kyle, Nov 5 2026). */
+  notTeams?: Record<string, string>;
   nicknames: Record<string, string>;
 }
 
 export function slackConfig(): SlackConfig {
   const raw = JSON.parse(readFileSync(repoFile("leagues/hawks/slack.json"), "utf8")) as Partial<SlackConfig>;
-  return { ...(raw.workspace ? { workspace: raw.workspace } : {}), owners: raw.owners ?? {}, nicknames: raw.nicknames ?? {} };
+  return { ...(raw.workspace ? { workspace: raw.workspace } : {}), owners: raw.owners ?? {}, notTeams: raw.notTeams ?? {}, nicknames: raw.nicknames ?? {} };
 }
 
 /**
@@ -160,7 +162,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     const window = [...stored.filter((s) => s.fetchedAt.getTime() >= windowSince).flatMap((s) => s.messages), ...fresh];
     const seen = new Set<string>();
     const messages = window.filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
-    talk = parseLeagueTalk({ messages, conversations, users, teams: talkTeams(league?.payload), ...(league ? { myTeamId: league.payload.myTeamId } : {}), owners: config.owners, nicknames: config.nicknames, now: deps.now, days });
+    talk = parseLeagueTalk({ messages, conversations, users, teams: talkTeams(league?.payload), ...(league ? { myTeamId: league.payload.myTeamId } : {}), owners: config.owners, notTeams: Object.keys(config.notTeams ?? {}), nicknames: config.nicknames, now: deps.now, days });
     await saveSnapshot(db, { leagueId: HAWKS, source: "slack", kind: LEAGUE_TALK_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: talk });
   }
 

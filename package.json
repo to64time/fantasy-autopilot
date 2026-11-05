@@ -29,6 +29,7 @@
     "backtest:nba:ros-return": "tsx tools/backtest-nba-ros-return.ts",
     "backtest:nba:ros-rotation": "tsx tools/backtest-nba-ros-rotation.ts",
     "backtest:nba:dynasty": "tsx tools/backtest-nba-dynasty.ts",
+    "backtest:nba:picks": "tsx tools/backtest-nba-picks.ts",
     "backtest:nba:dynasty:start": "tsx tools/backtest-nba-dynasty-start.ts",
     "backtest:roster": "tsx tools/backtest-roster.ts",
     "backtest:roster:merge": "tsx tools/backtest-roster-merge.ts",

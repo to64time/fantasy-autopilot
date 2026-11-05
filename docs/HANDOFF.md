@@ -4,6 +4,42 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
+## Session 4c, Thu Nov 5 (from 12:40 PM PST) — Slack names, the brainstorm study (plan, B1 run)
+A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Branch `claude/dazzling-mayer-897dcd` (4b's
+handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
+- **Status, 12:50 PM PST (Supabase):** the PC loop is still off (`last_pass_at` Mon Nov 2 3:35 PM PST, last roster read
+  Mon 2:28 PM PST); Week 9's lineup `proposed` and the Gesicki add/drop `alerted`, untouched. `list_computer_folders`:
+  his PC's `PDS` folder still not offered to cloud sessions, so the loop update needs a chat on his PC before the
+  ~3:45 PM PST T-90 (BAL 5:15 PM PST). Hawks: Thursday's 9 AM plan ran, none of his players play (no moves); FODS still
+  signed out. Deadlines within 14 days: Nov 15 (offseason signings become tradeable).
+- **Kyle (multiple choice): "Tie Slack posters", "Trades Grade = brainstorm", "Brainstorm study".**
+- **Slack names (Kyle: "Yes, all right"):** `leagues/hawks/slack.json` `owners` by Slack user id: Cavs-kyle
+  (U06UVC6L927) → Cleveland, Zach (Magic) (U05371EPR0W) → Orlando, OKC JasonN (U08RMBCEHDW) → Oklahoma City; a new
+  `notTeams` list (WOJ Bombs, Billy the Kid Sports Agency, The Boys Sports Agency): their posts stay in the talk, never
+  matched to a team, not listed as unmatched (`parseLeagueTalk` `notTeams`; the worker reads it). Cleveland's open-to-all
+  trade-block post (Nov 4: "Looking for picks, young players and cap flexibility") now counts for Cleveland. Three other
+  accounts match nothing and have not posted in 30 days ("Cleveland Cavs", "Cleveland Cavs (Elijah)", "Matt Hunt
+  (OKC)"); if one posts it shows as unmatched. Reaches the worker with **Deploy jobs**.
+- **The Trades page judging the other side the brainstorm's way:** built here too, but **another chat (4b's,
+  `claude/affectionate-darwin-kxkv2d`) shipped the same feature first** as PR #97 (merged 1:27 PM PST, `92dd797`:
+  `gradeNbaDynastyTrade` `theirs`, the compete season from the `hawks-contracts` snapshot). This chat's duplicate was
+  dropped before merge and the branch rebuilt on main. Still open: the League tab's ideas judge the other side by
+  timeline alone (a third figure). Two chats were working on the repo at once: check `origin/main` before building.
+- **Checks (before the rebuild on main):** `pnpm typecheck` clean; `pnpm test` 143 files, 1,221 passed, 5 skipped.
+- **The brainstorm study (`docs/BRAINSTORM-STUDY.md`, plan only, nothing run):** Kyle (multiple choice): part A "Learn
+  it from real trades", trade log "check #woj-bombs", part B "Both, B1 first". **#woj-bombs holds 3 trades** in the
+  reader's 90 days (Aug 4, 6, 20; FODS's feed, each linking FODS's `/nba/trades`), far short of the ~60 part A needs:
+  the full log is likely FODS's `/nba/trades` page, readable once `FODS_COOKIE` is fresh. Part B runs on NBA draft
+  history (data downloaded again: `data/raw` is gitignored).
+- **B1 run (rules committed first, `0fa34f7` 1:23 PM PST, `2bce191` after the rebuild; run 1:25 PM PST):** `pnpm backtest:nba:picks` (new:
+  `packages/backtest/src/nba-picks.ts`, `tools/backtest-nba-picks.ts`, report `docs/backtest/brainstorm-b1.json`).
+  Each roster reduces to its 6th-best value a season (a player worth x adds max(0.3x, x − 0.7·v6), tested against
+  `teamValue`): `fixtures/hawks/league/lineup-sixth-2026-11-04.json` from the Nov 4 night's map. S1 reproduced exactly
+  (R0 2293, S1 2116). **Round level (every live pick): P1 passes** (summary 1590.4 → 1565.0, P1 − P0 −25.6, 90%
+  interval [−46.8, −4.6]); today's round value undervalues a pick's lineup gain by 60-100 points a season. **Slot
+  level: P0 stays** (−8.0 [−22.0, +7.7]). Not live: the mapping into `pickWindowValues` is the next step, shown to
+  Kyle first (docs/BRAINSTORM-STUDY.md → Results).
+
 ## Session 4b, Wed Nov 4 (from 8:50 PM PST) — three audit leftovers fixed (branch `claude/affectionate-darwin-kxkv2d`)
 A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Kyle pasted 4a's summary; the Yahoo cloud
 browser (SETUP §9) and the PC loop update both need a chat on his PC (`list_computer_folders`: his PC's `PDS` folder is

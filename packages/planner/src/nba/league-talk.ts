@@ -125,7 +125,7 @@ export interface LeagueTalk {
   /** Posts in the window, newest first. */
   posts: TalkPost[];
   teams: TeamTalk[];
-  /** Posters whose name matched no franchise (or two), with how often they posted. */
+  /** Posters whose name matched no franchise (or two), with how often they posted; `notTeams` accounts left out. */
   unmatchedOwners: Array<{ author: string; posts: number }>;
   channels: Array<{ id: string; name?: string; kind: TalkConversationKind; posts: number }>;
   /** Agents' posts (free agents being marketed), newest first. */
@@ -142,6 +142,11 @@ export interface TalkOptions {
   myTeamId?: string;
   /** Slack user id, handle or display name → team id (leagues/hawks/slack.json `owners`; Kyle's word, never guessed). */
   owners?: Record<string, string>;
+  /**
+   * Slack user ids, handles or display names that are no franchise (the league's news feed, agent accounts; slack.json
+   * `notTeams`, Kyle's word, Nov 5 2026): their posts are kept, never matched to a team, and not listed as unmatched.
+   */
+  notTeams?: readonly string[];
   /** A nickname or short name → the player's full name as the rosters spell it ("Wemby" → "Victor Wembanyama"). */
   nicknames?: Record<string, string>;
   /**
@@ -417,11 +422,19 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
   const users = new Map((o.users ?? []).map((u) => [u.id, u]));
   const idx = indexPlayers(o.teams, o.nicknames, o.otherPlayers);
   const teamOf = new Map<string, TalkTeam | undefined>();
+  const notTeams = new Set((o.notTeams ?? []).map((n) => n.toLowerCase()));
+  /** Authors who are no franchise, by the name their posts carry. */
+  const notTeamAuthors = new Set<string>();
   const ownerTeam = (userId: string | undefined, userName: string | undefined): { author: string; team?: TalkTeam } => {
     const u = userId ? users.get(userId) : undefined;
     const author = u?.displayName || u?.realName || userName || userId || "someone";
     const key = userId ?? `name:${author}`;
-    if (!teamOf.has(key)) teamOf.set(key, matchOwner([...(userId ? [userId] : []), ...(u ? [u.displayName, u.realName ?? "", u.handle] : []), ...(userName ? [userName] : [])].filter(Boolean), o.teams, o.owners));
+    const candidates = [...(userId ? [userId] : []), ...(u ? [u.displayName, u.realName ?? "", u.handle] : []), ...(userName ? [userName] : [])].filter(Boolean);
+    if (!teamOf.has(key)) {
+      const none = candidates.some((c) => notTeams.has(c.toLowerCase()));
+      if (none) notTeamAuthors.add(author);
+      teamOf.set(key, none ? undefined : matchOwner(candidates, o.teams, o.owners));
+    }
     return { author, team: teamOf.get(key) };
   };
   const posts: TalkPost[] = [];
@@ -489,7 +502,7 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
     const ch = channels.get(p.channel.id) ?? { id: p.channel.id, ...(p.channel.name ? { name: p.channel.name } : {}), kind: p.channel.kind, posts: 0 };
     ch.posts++;
     channels.set(p.channel.id, ch);
-    if (!p.teamId && p.kind !== "agent" && p.kind !== "deal") unmatchedOwners.set(p.author, (unmatchedOwners.get(p.author) ?? 0) + 1);
+    if (!p.teamId && p.kind !== "agent" && p.kind !== "deal" && !notTeamAuthors.has(p.author)) unmatchedOwners.set(p.author, (unmatchedOwners.get(p.author) ?? 0) + 1);
     const t = p.teamId ? byTeam.get(p.teamId) : undefined;
     if (t && !p.mine) {
       t.posts++;
