@@ -66,8 +66,9 @@ listed but not offered to cloud sessions), so he picked (multiple choice) **"Fix
     S1 and C2 stand. Re-fitted parameters moved a little (tables in docs/NBA-MODEL.md and docs/NBA-DYNASTY.md → "Re-run
     after the audit's harness fixes"); not swapped in: that is a new version and its own comparison, Kyle's call. A first
     try ran every round from v1.4 (wrong base: it compares v1.4 with refits of itself); stopped and redone.
-  - **Shipped (Kyle: "yes, merge and deploy"):** PR #95 merged 10:13 PM PST (`8372a94`, CI green on its head); Deploy
-    jobs run 43 (41979017318) started 10:13 PM PST.
+  - **Shipped (Kyle: "yes, merge and deploy"):** PR #95 merged 10:13 PM PST (`8372a94`, CI green on its head); **Deploy
+    jobs** run 43 (41979017318) green 10:13-10:14 PM PST. The weights reach the site with the next nightly sweep (the
+    league map and the free-agent lists are rebuilt there).
   - **Still to re-run (NFL), held (Kyle, 10:10 PM PST: "dont do nfl for now just merge"):** the hazard
     (`backtest:availability`, holdouts 2023 / 2024 / 2025 and `--tier deep`), `backtest:injuries`, `:ir`, `pnpm backtest
     --train 2021 --test 2022,2023,2024`, `:later-rank`, and the heavy roster runs (the depth study for v1.4, the V2
