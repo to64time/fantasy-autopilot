@@ -99,6 +99,8 @@ listed but not offered to cloud sessions), so he picked (multiple choice) **"Fix
     data it would show only the three trade-block buys (Trey Murphy, Kyle Filipowski, Darius Garland). **Kyle (multiple
     choice): "Add 'sells for picks'"**: every sell carries the `sells-for-picks` tag, a digest and page group "Our vets
     for picks" (top three), no ranking bonus. Then **"PR, merge, deploy"**.
+  - **Shipped:** PR #96 merged 12:08 PM PST Thu Nov 5 (`036802b`, CI green on its head); **Deploy jobs** run 44
+    (42100509002) green 12:08-12:09 PM PST. Tonight's 11:40 PM PST brainstorm is the first on the new rule.
 - **Still open from the audit's small list:** `playoffAlive` is not read yet (it needs Yahoo's playoff bracket page, which
   exists only once the playoffs start and has never been captured).
 - **Ships with:** merge (the site's 👍, fee table, claims and "went through" changes deploy through Vercel). The trade
