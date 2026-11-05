@@ -4,7 +4,7 @@ Updated at the end of every work session so a new chat can pick up. Newest sessi
 
 ---
 
-## Session 4c, Thu Nov 5 (from 12:40 PM PST) — Slack names, the Trades page's figure for them, the brainstorm study plan
+## Session 4c, Thu Nov 5 (from 12:40 PM PST) — Slack names, the brainstorm study (plan, B1 run)
 A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Branch `claude/dazzling-mayer-897dcd` (4b's
 handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
 - **Status, 12:50 PM PST (Supabase):** the PC loop is still off (`last_pass_at` Mon Nov 2 3:35 PM PST, last roster read
@@ -20,14 +20,12 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   trade-block post (Nov 4: "Looking for picks, young players and cap flexibility") now counts for Cleveland. Three other
   accounts match nothing and have not posted in 30 days ("Cleveland Cavs", "Cleveland Cavs (Elijah)", "Matt Hunt
   (OKC)"); if one posts it shows as unmatched. Reaches the worker with **Deploy jobs**.
-- **The Trades page judges the other side the brainstorm's way:** `@fa/planner` `theirWindowFor` (their timeline's
-  window, picks and rising young players at the league's ×0.9) → `gradeNbaDynastyTrade`'s new `them` option; one
-  formula (`theirWindowChange`) in the brainstorm and the grade (the brainstorm's numbers unchanged: its tests pass as
-  before). The page takes the timeline from tonight's `hawks-league` map; without one, my weights and a note. The
-  league snapshot now carries `competeSeason` (default 2030 until the next sweep after **Deploy jobs**). Tests: every
-  brainstorm version's `themPerGame` equals the page's grade within rounding; the site's grade equals the direct one.
-  The League tab's ideas still judge the other side by timeline alone (a third figure; open).
-- **Checks:** `pnpm typecheck` clean; `pnpm test` 143 files, 1,221 passed, 5 skipped.
+- **The Trades page judging the other side the brainstorm's way:** built here too, but **another chat (4b's,
+  `claude/affectionate-darwin-kxkv2d`) shipped the same feature first** as PR #97 (merged 1:27 PM PST, `92dd797`:
+  `gradeNbaDynastyTrade` `theirs`, the compete season from the `hawks-contracts` snapshot). This chat's duplicate was
+  dropped before merge and the branch rebuilt on main. Still open: the League tab's ideas judge the other side by
+  timeline alone (a third figure). Two chats were working on the repo at once: check `origin/main` before building.
+- **Checks (before the rebuild on main):** `pnpm typecheck` clean; `pnpm test` 143 files, 1,221 passed, 5 skipped.
 - **The brainstorm study (`docs/BRAINSTORM-STUDY.md`, plan only, nothing run):** Kyle (multiple choice): part A "Learn
   it from real trades", trade log "check #woj-bombs", part B "Both, B1 first". **#woj-bombs holds 3 trades** in the
   reader's 90 days (Aug 4, 6, 20; FODS's feed, each linking FODS's `/nba/trades`), far short of the ~60 part A needs:
