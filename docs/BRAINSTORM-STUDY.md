@@ -62,7 +62,7 @@ Data: ESPN's draft files and box scores, drafts 2003-2025 (`data/raw/nba/history
 - *Rule:* P1 ships if its test summary beats P0's and a paired bootstrap by draft year (1,000 draws, seeded) puts the
   90% interval of the difference below 0. Else P0 stays.
 
-**B1, fixed before the first run (Nov 5 2026, ~2 PM PST):**
+**B1, fixed before the first run (Nov 5 2026, 1:23 PM PST, commit 0fa34f7):**
 - *The lineup gain.* With the lineup count (top 6 in full, the rest × 0.3; `NBA_TRADE_WEIGHTS`), a player worth `x`
   added to a roster whose 6th-best value is `v6` adds `g(x, v6) = max(0.3·x, x − 0.7·v6)`, so each roster is its
   `v6` in each later season: `fixtures/hawks/league/lineup-sixth-2026-11-04.json` (the Nov 4 night's map, 30 rosters,
@@ -108,7 +108,7 @@ it is local runs from the cloud: no Browserless, no paid service.
 
 ## Results
 
-### B1 (run Nov 5 2026, ~2:20 PM PST; `pnpm backtest:nba:picks`, `docs/backtest/brainstorm-b1.json`)
+### B1 (run Nov 5 2026, 1:25 PM PST; `pnpm backtest:nba:picks`, `docs/backtest/brainstorm-b1.json`)
 Data: sportsdataverse box scores 2003-2026 and drafts 2003-2025, downloaded Nov 5 2026. **The S1 study reproduced
 exactly** (test summary R0 2293, S1 2116, as the Nov 5 re-run): 1,380 picks, 1,353 samples (train 696, test 657).
 Rosters: the 30 of the Nov 4 night's map. Units: lineup points a season (82-game scale), per roster.

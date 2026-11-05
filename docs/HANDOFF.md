@@ -33,6 +33,14 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   reader's 90 days (Aug 4, 6, 20; FODS's feed, each linking FODS's `/nba/trades`), far short of the ~60 part A needs:
   the full log is likely FODS's `/nba/trades` page, readable once `FODS_COOKIE` is fresh. Part B runs on NBA draft
   history (data downloaded again: `data/raw` is gitignored).
+- **B1 run (rules committed first, `0fa34f7` 1:23 PM PST; run 1:25 PM PST):** `pnpm backtest:nba:picks` (new:
+  `packages/backtest/src/nba-picks.ts`, `tools/backtest-nba-picks.ts`, report `docs/backtest/brainstorm-b1.json`).
+  Each roster reduces to its 6th-best value a season (a player worth x adds max(0.3x, x − 0.7·v6), tested against
+  `teamValue`): `fixtures/hawks/league/lineup-sixth-2026-11-04.json` from the Nov 4 night's map. S1 reproduced exactly
+  (R0 2293, S1 2116). **Round level (every live pick): P1 passes** (summary 1590.4 → 1565.0, P1 − P0 −25.6, 90%
+  interval [−46.8, −4.6]); today's round value undervalues a pick's lineup gain by 60-100 points a season. **Slot
+  level: P0 stays** (−8.0 [−22.0, +7.7]). Not live: the mapping into `pickWindowValues` is the next step, shown to
+  Kyle first (docs/BRAINSTORM-STUDY.md → Results).
 
 ## Session 4b, Wed Nov 4 (from 8:50 PM PST) — three audit leftovers fixed (branch `claude/affectionate-darwin-kxkv2d`)
 A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Kyle pasted 4a's summary; the Yahoo cloud
