@@ -236,3 +236,11 @@ export function slotsVariant(label: string, seasons: ReadonlyMap<number, readonl
   }
   return { label, horizons };
 }
+
+/**
+ * A team's second-round slot from its first-round slot under the NBA's 3-2-1 rules (the league's CBA rule (D)): the
+ * first 16 picks of the second round go in inverse lottery order (the lottery's 1st picks 46th, its 16th picks 31st),
+ * then the playoff teams 47th-60th in the first round's order (worst record first).
+ */
+export const secondRoundSlot = (firstSlot: number): number => (firstSlot <= 16 ? 47 - firstSlot : firstSlot + 30);
+

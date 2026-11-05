@@ -220,3 +220,16 @@ first. Second-round picks (order (D), not in this study) stay at the round value
 fit's `draft.byRank` (docs/NBA-DYNASTY.md → "A team's own first by its rank now"), ratios refit on every season's
 pairs under the NBA's draw. Before it shipped, the Nov 4 brainstorm was rebuilt with it: 23 ideas (was 22), 18 firsts
 asked; the buys spend the Clippers' 2027 first.
+
+### B2-2nd, fixed before the first run (Kyle: "keep building", Nov 5 2026)
+A team's own **second** by its strength now, B2's design unchanged except the value: the second's slot follows the
+NBA's 3-2-1 order (the league's CBA rule (D)): the first 16 picks of the second round go in inverse lottery order (the
+lottery's 1st picks 46th, its 16th picks 31st), then the playoff teams 47th-60th worst record first
+(`secondRoundSlot`). `V2(f) = E[W(secondRoundSlot(first slot)) | f]` under the NBA's draw (`LotteryFloor` "nba",
+Kyle's ruling), `W` on the live fit's S1 curve over career years 1-4; R0 = the mean of `W(31..60)`; R1 = the train mean
+of `V2` per bucket of five early ranks; horizons 0-3, the same split, the same rule (RMSE lower and the 90% bootstrap
+interval of the difference below 0, 1,000 draws by origin season, seed 20261105 + k). `pnpm backtest:nba:slots
+--floor nba --round 2 --out docs/backtest/brainstorm-b2-second.json`. Expected shape, from the rule alone: a lottery
+team's second is worth more than the round's average (the 7-v-8 losers' most: their average first-round slot, 11.6,
+puts their second near 35th), a playoff team's less; the question is whether the strength now predicts it.
+

@@ -3,7 +3,7 @@
  * the playoff teams' fixed slots), the ranks, and the variant's pairing and buckets on made-up seasons.
  */
 import { describe, expect, it } from "vitest";
-import { SLOTS_STUDY, type TeamSeason, earlyRanks, earlyStrength, finalRanks, lotteryExpectation, slotsVariant } from "../src";
+import { SLOTS_STUDY, type TeamSeason, earlyRanks, earlyStrength, finalRanks, lotteryExpectation, secondRoundSlot, slotsVariant } from "../src";
 
 describe("the league's lottery as read for B2", () => {
   // The expected slot itself: value(slot) = slot.
@@ -87,6 +87,16 @@ describe("the NBA's own 3-2-1 draw (Kyle, Nov 5 2026: study the NBA rules)", () 
     const below16 = p((s) => s > 16);
     for (let w = 1; w <= 3; w++) expect(below12[w - 1]).toBe(0);
     for (let w = 1; w <= 16; w++) expect(below16[w - 1]).toBe(0);
+  });
+});
+
+describe("the second round's order (the NBA's 3-2-1, the league's CBA rule (D))", () => {
+  it("inverts the lottery's order for its 16 teams (31st-46th), then the playoff teams 47th-60th worst first", () => {
+    expect(secondRoundSlot(1)).toBe(46);
+    expect(secondRoundSlot(16)).toBe(31);
+    expect(secondRoundSlot(17)).toBe(47);
+    expect(secondRoundSlot(30)).toBe(60);
+    expect(new Set(Array.from({ length: 30 }, (_, i) => secondRoundSlot(i + 1))).size).toBe(30);
   });
 });
 
