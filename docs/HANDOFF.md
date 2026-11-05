@@ -38,6 +38,24 @@ A cloud chat opened on two repos (so this repo's `.claude/settings.json` was not
 - **To check after the PC loop's first read:** the newest `roster-import` snapshot's `standings` has a `record` and
   `pointsFor` for all 12 teams, each covering the weeks played; the next plan's playoff odds and notes.
 
+### Status Wed Nov 4, 8:50 PM PST (Supabase), for Thursday
+- **PC loop still off:** `last_pass_at` Mon Nov 2 3:35 PM PST; last roster read Mon 2:28 PM PST. Not updated yet (needs a
+  chat on Kyle's PC: "update the PC loop and start it"). Its first pass re-reads the rosters, so Thursday's T-90 plan
+  stands on his current Yahoo lineup and the first real records.
+- **Open rows (Week 9, from Tue 6 PM PST):** `set_lineup` proposed (Andrews TE→BN, Juwan Johnson in; Caleb Williams
+  over Kyler Murray; Mike Evans over Sutton; 59%); `add_drop` alerted by hand (Gesicki for Sutton). Kyle has not acted
+  on either.
+- **Thursday:** the 4 AM PST `daily-planner` books the T-90 (~3:45 PM PST) and the lock check (~4:45 PM PST) for
+  BAL at 5:15 PM PST; Andrews is Kyle's only player in it, and a lineup that moves him saves nothing once he locks.
+- **Stale-data guard should pass:** checked at 5:16 PM PST: the nflverse schedule was modified 5:06 PM PST Wed (24 h
+  limit, refreshed about hourly), injuries 7:21 AM PST Wed (48 h: about 32 h old at the T-90), FantasyPros weekly
+  scraped Wed Nov 4 (3 days).
+- **Hawks:** lineups confirmed through Wed 9:00 AM PST; FODS still signed out (`fods-login-required` open).
+- **Booked check (Kyle: "check the records tomorrow after the first read"):** a reminder into this chat at 12:00 PM
+  PST Thu (`trig_01AfdowpQHqw9JfvMNbQYkqu`): verify the 12 records once the PC loop has read; re-checks every 2 h until
+  4 PM PST, then says the loop never read.
+- **Still Kyle's:** delete the 12 merged `claude/handoff-*` branches from his machine (the command is above).
+
 ## Session 3z, Tue Nov 3 — all 78 audit findings fixed (branch `claude/audit-fixes`, stacked on PR #86)
 - **Done:** BUG-001/002/029 on PR #86 (branch `claude/lineup-keeps-own-edits`; newest approval wins, re-alerts restamp
   the row, held lineup on Yahoo's slots; tests reworked for the rule). The other 75 on `claude/audit-fixes` (PR #86 +
