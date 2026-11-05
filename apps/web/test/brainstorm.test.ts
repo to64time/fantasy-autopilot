@@ -29,7 +29,7 @@ const idea: BrainstormIdea = {
 };
 const snap: BrainstormSnapshot = {
   ideas: [idea],
-  groups: { "trade-block": [], "apron-2": [], contender: [idea.key] },
+  groups: { "trade-block": [], "apron-2": [], contender: [idea.key], "sells-for-picks": [idea.key] },
   snoozed: [],
   notes: [],
   date: "2026-10-30",

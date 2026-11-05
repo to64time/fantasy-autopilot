@@ -245,6 +245,10 @@ describe("the Hawks' trade brainstorm", () => {
     expect(b.groups.contender.length).toBeGreaterThan(0);
     expect(b.groups["apron-2"].length).toBeGreaterThan(0);
     expect(b.groups["trade-block"].length).toBeGreaterThan(0);
+    // Every sell, whatever the buyer (Nov 5 2026): the group the rebuilders' sells reach the digest through.
+    expect(b.groups["sells-for-picks"].length).toBeGreaterThan(0);
+    expect(b.ideas.filter((i) => i.kind === "sell").every((i) => i.tags.includes("sells-for-picks"))).toBe(true);
+    expect(b.ideas.filter((i) => i.kind !== "sell").some((i) => i.tags.includes("sells-for-picks"))).toBe(false);
     for (const keys of Object.values(b.groups)) {
       expect(keys.length).toBeLessThanOrEqual(3);
       for (const k of keys) expect(b.ideas.some((i) => i.key === k)).toBe(true);

@@ -157,7 +157,7 @@ export async function saveBrainstorm(db: Db, snap: BrainstormSnapshot, now: Date
   await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: BRAINSTORM_KIND, periodKey: snap.date, fetchedAt: now, payload: snap });
 }
 
-const TAG_TITLE: Record<BrainstormTag, string> = { "trade-block": "On the trade block", "apron-2": "Over apron 2", contender: "Contenders for our vets" };
+const TAG_TITLE: Record<BrainstormTag, string> = { "trade-block": "On the trade block", "apron-2": "Over apron 2", contender: "Contenders for our vets", "sells-for-picks": "Our vets for picks" };
 
 export interface DigestPush {
   title: string;

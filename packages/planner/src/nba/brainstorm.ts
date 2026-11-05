@@ -18,8 +18,13 @@ import { type DynastyAsset, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue }
 import { type HawksTradeRules, decayWeights } from "./trade-rules";
 
 export type BrainstormKind = "sell" | "buy" | "absorb";
-export type BrainstormTag = "trade-block" | "apron-2" | "contender";
-export const BRAINSTORM_TAGS: readonly BrainstormTag[] = ["trade-block", "apron-2", "contender"];
+/**
+ * "sells-for-picks" (Kyle, Nov 5 2026): every sell idea, whatever the buyer's timeline, so the vets' sales reach the
+ * Monday digest now that their buyers are mostly rebuilders (no other tag). It is on every sell, so it adds nothing to
+ * the ranking's tag bonus.
+ */
+export type BrainstormTag = "trade-block" | "apron-2" | "contender" | "sells-for-picks";
+export const BRAINSTORM_TAGS: readonly BrainstormTag[] = ["trade-block", "apron-2", "contender", "sells-for-picks"];
 export type ReactionReason = "gives-too-much" | "wrong-player" | "wrong-team" | "not-now";
 export const REACTION_REASONS: readonly ReactionReason[] = ["gives-too-much", "wrong-player", "wrong-team", "not-now"];
 
@@ -316,6 +321,7 @@ function tagsOf(input: BrainstormInput, team: BrainstormTeam, kind: BrainstormKi
   if (team.shopping.length || team.openToAll) tags.push("trade-block");
   if (input.apron2 !== undefined && team.payroll !== undefined && team.payroll > input.apron2) tags.push("apron-2");
   if (team.timeline === "contender" && kind === "sell") tags.push("contender");
+  if (kind === "sell") tags.push("sells-for-picks");
   return tags;
 }
 
@@ -368,7 +374,8 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
     const tags = tagsOf(input, team, kind);
     const base = { key, kind, teamId: team.teamId, teamName: team.name, timeline: team.timeline, tags, focus: { id: focus.id, name: focus.name }, versions, notes };
     const exp = versions.find((v) => v.label === "expected")!;
-    ideas.push({ ...base, ...redTeam(input, base, focus), score: r2(exp.mePerGame + 0.05 * tags.length - WRONG_TEAM_PENALTY * wrongTeam(team.teamId)) });
+    const bonusTags = tags.filter((t) => t !== "sells-for-picks").length;
+    ideas.push({ ...base, ...redTeam(input, base, focus), score: r2(exp.mePerGame + 0.05 * bonusTags - WRONG_TEAM_PENALTY * wrongTeam(team.teamId)) });
   };
 
   // The compete season's value against this season's, both on the 82-game scale (audit BUG-061): `values[0]` is the

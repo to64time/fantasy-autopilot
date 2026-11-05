@@ -64,7 +64,9 @@ rules are data in `leagues/hawks/front-office.json` → `trades`; changed only b
   `hawks-league` snapshot, salary checks off): 22 ideas, 18 firsts asked in the expected versions (was 35 in 20), and the
   vets' buyers are rebuilders (17 of 22), which the model counts as wanting this season's points at full weight and
   every pick as a bench rookie at the round's average slot: both open questions for a later study. The rebuilders'
-  sells carry no tag, so the Monday digest (grouped by tag) shows the trade-block ideas only.
+  sells carry no other tag, so every sell carries **"sells-for-picks"** (Kyle, Nov 5 2026: "Add 'sells for picks'"): the
+  Brainstorm page and the Monday digest have a group "Our vets for picks", the best three a week; the tag adds nothing
+  to the ranking (it is on every sell).
 - **Who.** Sold: every contract ending this season with a salary (FODS's years: options in, cap holds and qualifying
   offers out) and Cam Thomas by name. Bought: a player a team shops on Slack, 27 or younger, with value in 2029-30.
   Absorbed: a team over apron 2's two worst contracts of $10M or more per point of value.

@@ -8,7 +8,7 @@ import { dislikeBrainstormAction, likeBrainstormAction } from "./actions";
 export const dynamic = "force-dynamic";
 
 const KIND_LABEL: Record<BrainstormIdea["kind"], string> = { sell: "Sell", buy: "Buy", absorb: "Absorb" };
-const TAG_LABEL: Record<BrainstormTag, string> = { "trade-block": "On the trade block", "apron-2": "Over apron 2", contender: "Contender for our vets" };
+const TAG_LABEL: Record<BrainstormTag, string> = { "trade-block": "On the trade block", "apron-2": "Over apron 2", contender: "Contender for our vets", "sells-for-picks": "Our vets for picks" };
 const VERSION_LABEL: Record<string, string> = { ask: "Ask", expected: "Expected", "walk-away": "Walk-away" };
 const SALARY_TONE: Record<string, string> = { legal: "good", illegal: "bad", unclear: "warn", unknown: "warn", unchecked: "" };
 const money = (x: number) => `$${(x / 1e6).toFixed(1)}M`;

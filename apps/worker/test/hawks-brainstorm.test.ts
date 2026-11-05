@@ -151,6 +151,7 @@ describe("the brainstorm in the worker", () => {
     expect(pushes).toHaveLength(1);
     expect(pushes[0]!.title).toBe("Hawks: this week's trade ideas");
     expect(pushes[0]!.body).toMatch(/On the trade block:\n· Miami Heat: /);
+    expect(pushes[0]!.body).toMatch(/Our vets for picks:\n· Miami Heat: /);
     expect(pushes[0]!.path).toBe("/l/hawks/brainstorm");
     const kinds = (await db.select().from(snapshots).where(eq(snapshots.leagueId, "hawks"))).map((s) => s.kind).sort();
     expect(kinds).toEqual([BRAINSTORM_KIND, DIGEST_KIND]);

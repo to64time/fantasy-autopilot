@@ -96,7 +96,9 @@ listed but not offered to cloud sessions), so he picked (multiple choice) **"Fix
     for Tidjane Salaun + a 2029 1st + a 2029 2nd. Kyle chose this knowing it. Open, for a later study: rebuilders count
     this season's points at full weight (×0.9 starts at 1), and every pick is a bench rookie at its round's average slot.
   - **The Monday digest** groups by tag (trade block, apron 2, contender): rebuilders' sells carry none, so on the real
-    data it would show only the three trade-block buys (Trey Murphy, Kyle Filipowski, Darius Garland). Asked Kyle.
+    data it would show only the three trade-block buys (Trey Murphy, Kyle Filipowski, Darius Garland). **Kyle (multiple
+    choice): "Add 'sells for picks'"**: every sell carries the `sells-for-picks` tag, a digest and page group "Our vets
+    for picks" (top three), no ranking bonus. Then **"PR, merge, deploy"**.
 - **Still open from the audit's small list:** `playoffAlive` is not read yet (it needs Yahoo's playoff bracket page, which
   exists only once the playoffs start and has never been captured).
 - **Ships with:** merge (the site's 👍, fee table, claims and "went through" changes deploy through Vercel). The trade

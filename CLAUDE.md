@@ -394,7 +394,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   brainstorm** from the same reads, `lib/hawks-brainstorm.ts` `buildBrainstorm` → the `hawks-brainstorm` snapshot (my
   contracts' ends from FODS's years, `dealThrough`; my picks from FODS with the dynasty pick table; Kyle's reactions from
   `leagues.settings.tradeReactions`, `@fa/db` `recordTradeReaction`); `brainstormDigest` in `hawks-daily`: Monday from
-  9 AM PT, once, the top 3 per tag, a push to `/l/hawks/brainstorm`). **Other teams' picks**
+  9 AM PT, once, the top 3 per tag (trade block, apron 2, contenders, and since Nov 5 2026 "our vets for picks": every
+  sell), a push to `/l/hawks/brainstorm`). **Other teams' picks**
   (Kyle, Oct 28 2026; `docs/NBA-DYNASTY.md` → "Other teams' picks"): each team's Fantrax picks ride on its values
   (`HawksTeamValues.picks`) and on the map (`LeagueTeamView.picks`: counts, the window value at the round's average slot
   and its rank, the Stepien gaps, a pick as best asset; `pickTimelineNote` beside a pick on the Trades page, never a
