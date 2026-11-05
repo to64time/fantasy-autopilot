@@ -105,3 +105,32 @@ first-season weight) in the brainstorm, the League tab's ideas and the Trades pa
 ## Order and cost
 B1 first (the data is on hand, an evening's run), then B2, then A once the trade history's source is known. All of
 it is local runs from the cloud: no Browserless, no paid service.
+
+## Results
+
+### B1 (run Nov 5 2026, ~2:20 PM PST; `pnpm backtest:nba:picks`, `docs/backtest/brainstorm-b1.json`)
+Data: sportsdataverse box scores 2003-2026 and drafts 2003-2025, downloaded Nov 5 2026. **The S1 study reproduced
+exactly** (test summary R0 2293, S1 2116, as the Nov 5 re-run): 1,380 picks, 1,353 samples (train 696, test 657).
+Rosters: the 30 of the Nov 4 night's map. Units: lineup points a season (82-game scale), per roster.
+
+| Level | Summary P0 (live) | Summary P1 | P1 − P0, 90% interval | Decision |
+|---|---|---|---|---|
+| **Round** (every live pick) | 1590.4 | 1565.0 | −25.6 [−46.8, −4.6] | **P1 passes** |
+| Slot (for B2) | 1447.4 | 1439.9 | −8.0 [−22.0, +7.7] | P0 stays |
+
+Bias (predicted − true gain), by career year 1-5: round level P0 −63 / −84 / −72 / −100 / −98, P1 −27 / −11 / +15 /
+−12 / +2; slot level P0 −54 / −53 / −37 / −77 / −70, P1 −28 / −12 / +13 / −13 / +1. By slot band at the round level,
+P0 / P1: picks 1-5 −503 / −366, 6-14 −149 / −12, 15-30 +67 / +204, 31-60 −71 / −61 (a round value is one number for
+the whole round, so it is low for the top of the round and high for the end either way).
+
+**What it means.** Valued at the round's mean outcome, a pick's lineup gain is too low by 60-100 points a season on
+the league's rosters (about one point a game in each season it plays), because the mean outcome usually sits on the
+bench while the real outcomes are sometimes starters. Valuing it by the spread of its round's outcomes removes that
+bias and passes the pre-registered rule at the round level, the level every live pick is valued at. At a known slot
+the S1 curve is already close enough (the interval crosses 0), so slot-level values stay as they are.
+
+**Not live.** The next step, per the plan, is the mapping into `pickWindowValues` (the stored number has to become
+the value whose lineup gain matches the spread's, and that depends on the roster: one number per round and season on
+a typical roster, or the outcomes carried into the grade itself). It is shown to Kyle with the newest brainstorm's
+grades before and after, then versioned (`nba-dynasty-v1.2`).
+

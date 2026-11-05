@@ -14,5 +14,6 @@ export * from "./nba";
 export * from "./nba-layers";
 export * from "./nba-dynasty";
 export * from "./nba-dynasty-start";
+export * from "./nba-picks";
 export * from "./nba-ros-return";
 export * from "./nba-ros-rotation";
