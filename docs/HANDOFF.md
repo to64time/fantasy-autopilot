@@ -58,6 +58,16 @@ listed but not offered to cloud sessions), so he picked (multiple choice) **"Fix
     `tradeWindow`), like every trade grade; without weights they keep × decay. The timeline (this season's rank) is
     unchanged. The League tab's map note and `docs/FREE-AGENTS.md` say so. Live after merge + **Deploy jobs** (the
     nightly sweep builds both).
+  - **The NBA studies, re-run** (report only; nothing in `fixtures/models/` changed): data downloaded from sportsdataverse
+    into `data/raw/nba/` (gitignored); each round started from the fit it started from (git history: v1 `7892a9b`, v1.1
+    `cc61234`, v1.2 `ee71310`, v1.3 `b91e36e`); outputs in `docs/backtest/audit-rerun-2026-11-05/` (README has the
+    commands). **Every decision stands:** v1.1 (ramp, z 2.9 clustered by day), v1.2 (blend), v1.3 (returned, +0.083 ±
+    0.023), v1.4 (rotation −11.1%, z 2.9) all pass again by smaller margins; rounds 3C, 4 and 5 still fail; dynasty A2,
+    S1 and C2 stand. Re-fitted parameters moved a little (tables in docs/NBA-MODEL.md and docs/NBA-DYNASTY.md → "Re-run
+    after the audit's harness fixes"); not swapped in: that is a new version and its own comparison, Kyle's call. A first
+    try ran every round from v1.4 (wrong base: it compares v1.4 with refits of itself); stopped and redone.
+  - **Still to re-run (NFL):** the hazard (`backtest:availability`), `backtest:injuries`, `:ir`, `:roster`,
+    `:later-rank`, `pnpm backtest` (BUG-036's week-18 fix and BUG-078).
 - **Still open from the audit's small list:** `playoffAlive` is not read yet (it needs Yahoo's playoff bracket page, which
   exists only once the playoffs start and has never been captured).
 - **Ships with:** merge (the site's 👍, fee table, claims and "went through" changes deploy through Vercel). The trade

@@ -1,0 +1,94 @@
+{
+ "ranAt": "2026-11-05",
+ "train": [
+  2024,
+  2025
+ ],
+ "test": [
+  2026
+ ],
+ "fit": "nba-daily-v1.2",
+ "studyB": [
+  {
+   "name": "P1 live A1 (3 games)",
+   "n": 35356,
+   "mse": 0.07766966169353198,
+   "bias": 0.028281012021707606,
+   "reliableN": 17996,
+   "reliableMse": 0.06153769256902111
+  },
+  {
+   "name": "P2 10-game share",
+   "n": 35356,
+   "mse": 0.07660696384686788,
+   "bias": 0.03896811690005699,
+   "reliableN": 17996,
+   "reliableMse": 0.06272467024091062
+  },
+  {
+   "name": "P3 20-game share",
+   "n": 35356,
+   "mse": 0.0778057688343425,
+   "bias": 0.04064052416949076,
+   "reliableN": 17996,
+   "reliableMse": 0.06465507969510895
+  },
+  {
+   "name": "P4 league rate",
+   "n": 35356,
+   "mse": 0.11270209438744722,
+   "bias": 0.013064504196458722,
+   "reliableN": 17996,
+   "reliableMse": 0.07818119577478633
+  },
+  {
+   "name": "P5 half P1 + half P3",
+   "n": 35356,
+   "mse": 0.06745014145627218,
+   "bias": 0.03446076809560003,
+   "reliableN": 17996,
+   "reliableMse": 0.05617113479724646
+  }
+ ],
+ "studyC": {
+  "rows": [
+   {
+    "bucket": "first game back, all",
+    "n": 5114,
+    "realized": 0.12631990614000782,
+    "a1": 0.16014418125644123
+   },
+   {
+    "bucket": "first game back, absent 5-9",
+    "n": 3426,
+    "realized": 0.11120840630472854,
+    "a1": 0.160144181256441
+   },
+   {
+    "bucket": "first game back, absent 10-19",
+    "n": 1009,
+    "realized": 0.17938553022794845,
+    "a1": 0.16014418125643942
+   },
+   {
+    "bucket": "first game back, absent 20+",
+    "n": 679,
+    "realized": 0.12371134020618557,
+    "a1": 0.1601441812564383
+   },
+   {
+    "bucket": "second game back",
+    "n": 627,
+    "realized": 0.6012759170653907,
+    "a1": 0.41014418125644025
+   },
+   {
+    "bucket": "third game back",
+    "n": 369,
+    "realized": 0.7181571815718157,
+    "a1": 0.6601441812564401
+   }
+  ],
+  "floorPasses": false
+ }
+}

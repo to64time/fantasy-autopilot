@@ -3,6 +3,27 @@
 The NFL model's evidence is in `docs/MODEL.md`; this is the NBA counterpart. Same rule (CLAUDE.md → Models): a layer
 ships only after its sources, hypotheses, baselines and backtest are written down, and only if it beats what is live.
 
+## Re-run after the audit's harness fixes (Nov 5, 2026)
+The audit (`AUDIT-REPORT.md`, Nov 2-3) fixed how the studies are scored: appearance flags across long absences
+(BUG-008), the next-20-games target (BUG-009), the lineup study's standard error now clustered by game day (BUG-010),
+band RMSE on one common set of rows (BUG-035). Every round was re-run from the fit it started from
+(`docs/backtest/audit-rerun-2026-11-05/`, its README has the commands). **Every decision stands; nothing changed in
+`fixtures/models/nba-v1.json`.** The margins are smaller and the re-fitted parameters moved a little:
+
+| Round | Shipped | Then | Re-run | Verdict |
+|---|---|---|---|---|
+| 1 | M3 + A1, half-lives 3 / 15 | best grid band RMSE 9.926 | M3 + A1 still best (+9.23 ± 0.36 lineup points vs V0); best grid now 5 / 30 at 9.918, the shipped 3 / 15 eighth of 1,152 at 9.931 (0.1% apart) | stands |
+| 2 | v1.1 return ramp 0.948 / 1.023 / 1.052 | +0.012 ± 0.006 (z 2.1, SE not clustered) | +0.015 ± 0.005 clustered by day (z 2.9); band 9.646 vs 9.652 on common rows; re-fit 0.927 / 1.018 / 1.037 | passes |
+| 3 B | v1.2 rest-of-season blend (half 3-game + half 20-game) | best of five | P5 blend MSE 0.0675 vs 0.0777 live A1, still best of five | stands |
+| 3 C | no floor for the first night back | A1 stays | A1 stays | stands |
+| 3 D | v1.3 returned rates 0 / 0.552 / 0.723 | returned Brier −0.024, lineup +0.118 ± 0.012 | returned Brier −0.021, lineup +0.083 ± 0.023 (day-clustered); re-fit 0 / 0.529 / 0.736 | passes |
+| 4 | vacated minutes rejected | fails | fails (band 9.821 vs 9.648) | stands |
+| 5 | no change | fails | fails (returned −9.7%, all higher) | stands |
+| 6 | v1.4 rotation offsets 0.218 / 0.115 / 0.042 / 0.044 / 0.008 | rotation MSE −14.3%, z 5.0 | rotation MSE −11.1%, z 2.9; re-fit 0.221 / 0.123 / 0.039 / 0.046 / 0.013 | passes |
+
+The re-fitted numbers are not swapped in: that would be a new version, and a model change ships only after beating
+the live one on its own pre-registered comparison (CLAUDE.md → Models). Kyle's call whether that is worth a round.
+
 ## Where it stands (Oct 29, 2026) — read this first
 Live: **`fixtures/models/nba-v1.json` = `nba-daily-v1.4`**. Tonight's expectation = EW minutes (half-life 3; × 0.95 on
 the first game back from a 5+ game absence) × EW points per minute (half-life 15, 100 pseudo-minutes toward last
