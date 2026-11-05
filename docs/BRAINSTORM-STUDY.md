@@ -96,7 +96,7 @@ Data: ESPN's draft files and box scores, drafts 2003-2025 (`data/raw/nba/history
   relegation rule's detail; the "no top-5 three years running" rule from 2027); any one the odds depend on goes to
   `ask-commissioner` first, never guessed.
 
-**B2, fixed before the first run (Kyle: "start B2", Nov 5 2026, ~3:10 PM PST).** Two facts set the design: ESPN's draft
+**B2, fixed before the first run (Kyle: "start B2", Nov 5 2026; committed 3:05 PM PST, `1e02cb8`).** Two facts set the design: ESPN's draft
 files name the team that made each pick, not its original owner, so a team's own slot cannot be read from them; and
 the league's lottery is not the NBA's, so the NBA's own slots are the wrong truth anyway. So the NBA gives only the
 **persistence** (how a team's strength now carries to its final rank `k` seasons on), and the league's lottery maps
@@ -173,4 +173,32 @@ grades before and after, then versioned (`nba-dynasty-v1.2`).
 it shipped, the Nov 4 brainstorm was re-scored at fixed compositions (the 20 expected versions: +2.68 a game for us on
 average, 15 of 20 then costing the other side) and rebuilt with the live rule (22 ideas either way, 18 firsts asked;
 the asks move to later firsts).
+
+### B2 (run Nov 5 2026, 3:20 PM PST; `pnpm backtest:nba:slots`, `docs/backtest/brainstorm-b2.json`)
+Data: ESPN box scores 2005-2026, 30 teams every season (2012: 66 games, 2020: 64-75, 2021: 72). `W(n)` on v1.2's S1
+curve: 1st 5155, 8th 3626, 16th 2446, 30th 1268; R0 (the round's mean slot value) 2753. Under the study's lottery
+reading the 16 lottery teams' expected slots are 7.4-11.7 (the 3-2-1 lottery is nearly flat: the 3-ball teams
+7.5, the relegated 7.9-8.3, the 9/10 seeds 9.1, the 7-v-8 losers 11.7), so `V` is about 3650-3820 for the 10 worst,
+3540 for the next 4, 3120 for the next 2, then 2331 down to 1268 for the playoff teams.
+
+| Horizon `k` | RMSE R0 | RMSE R1 | R1 − R0, 90% interval | Decision | R1 by early rank, best bucket first |
+|---|---|---|---|---|---|
+| 0 (this season's draft) | 984.2 | 791.7 | −191.7 [−265.1, −121.0] | **R1** | 1701 / 2252 / 2719 / 2943 / 3285 / 3621 |
+| 1 | 984.2 | 923.7 | −61.0 [−99.6, −25.2] | **R1** | 1944 / 2432 / 2883 / 3003 / 2898 / 3361 |
+| 2 | 984.2 | 995.2 | +11.1 [−21.4, +46.8] | R0 | 2206 / 2570 / 2905 / 2757 / 2902 / 3181 |
+| 3 | 984.2 | 987.7 | +4.3 [−23.9, +31.3] | R0 | 2393 / 2721 / 2921 / 2881 / 2766 / 2838 |
+
+Beside it: buckets of ten pass at k = 0 and 1 too (−146.2 [−220.2, −77.4]; −39.8 [−75.1, −4.8]), fail at 2 and 3;
+the prior season's final rank as the strength passes at k = 0 (−132.8 [−178.7, −88.1]), not at 1 (−21.1 [−53.9,
++8.5]) or 2, and at 3 by a hair (−18.4 [−33.2, −3.8]: noise, its table is not monotone).
+
+**What it means.** A team's own first this season is worth about 0.6 of the round's average slot value when it is a
+top-5 team now and 1.3 when it is a bottom-5 team; next season's, about 0.7 and 1.2. Two seasons out and beyond, NBA
+strength has mixed enough that the round's average is as good. The NBA analog is the pessimistic one (ten games of
+point differential), so the league's own lineup-value rank should do at least as well.
+
+**Not live.** Shipping needs: (1) the commissioner's answers on the lottery (the study's reading moves the levels for
+the lottery teams, not the direction; a live rule is never guessed); (2) Kyle's choice of how the table meets v1.2's
+round values (a ratio `table / R0` on the round value is the simple form); (3) second-round picks (order (D), not in
+this study) staying at the round value.
 
