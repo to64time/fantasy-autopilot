@@ -48,6 +48,9 @@ listed but not offered to cloud sessions), so he picked (multiple choice) **"Fix
     (`waiverClaimOutcome`: a read that would show the claim but for its unresolved rows decides neither won nor lost),
     the Activity pages' claims and the Trades page's "went through". A pasted team merged into a full import drops the
     base's unresolved rows for that team only. Snapshots saved before this carry none, so they read as before.
+- **Shipped (Kyle: "merge it", "deploy jobs after it merges"):** PR #94 merged at 9:40 PM PST Wed Nov 4 (`27cee31`, CI
+  green on its head); **Deploy jobs** run 42 (41975491618) green 9:40-9:41 PM PST. Vercel deploys the site on merge.
+  Still waiting on the PC loop update: the trade mark and the import's unresolved rows (they run where the executor runs).
 - **Still open from the audit's small list:** `playoffAlive` is not read yet (it needs Yahoo's playoff bracket page, which
   exists only once the playoffs start and has never been captured).
 - **Ships with:** merge (the site's 👍, fee table, claims and "went through" changes deploy through Vercel). The trade
