@@ -35,6 +35,10 @@ export function mergePastedTeam<P>(base: RosterImportRow<P> | undefined, team: s
   }
   const baseSeason = Number((base.periodKey ?? "").slice(0, 4));
   if (baseSeason && baseSeason !== opts.season) return { refusal: `the latest full roster import (${base.id}, ${base.periodKey}) is from another season than ${opts.season}; run a full import first` };
-  const payload = { ...base.payload, rosters: { ...base.payload.rosters, [team]: players }, mergedFrom: base.id, pasted: team };
+  // The base's unresolved rows for the pasted team are that read's, not the paste's (a paste is saved only when every
+  // row resolved): they go, the other teams' stay.
+  const { [team]: _stale, ...unresolved } = (base.payload.unresolved ?? {}) as Record<string, unknown>;
+  const { unresolved: _base, ...rest } = base.payload;
+  const payload = { ...rest, rosters: { ...base.payload.rosters, [team]: players }, ...(Object.keys(unresolved).length ? { unresolved } : {}), mergedFrom: base.id, pasted: team };
   return { payload, note: `team ${team} pasted onto the full import ${base.id} (${base.periodKey ?? "no period"}): ${Object.keys(payload.rosters).length} teams, the other rosters, standings and offers as of that import` };
 }

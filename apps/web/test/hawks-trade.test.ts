@@ -13,7 +13,7 @@ import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseN
 import type { NbaFit } from "@fa/models";
 import { DEPTH_RANK_MINUTES, type NbaIdCrosswalk, type RosPlayerInput, gradeNbaDynastyTrade, gradeNbaTrade, nbaAppearances, nbaRestOfSeason, resolveNbaIds } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
-import { capView, contractFor, dynastyAssets, franchiseKey, gradeHawksTrade, normName, pickKey } from "../lib/hawks-trade";
+import { capView, contractFor, dynastyAssets, feeTableRows, franchiseKey, gradeHawksTrade, normName, pickKey } from "../lib/hawks-trade";
 import { askRead } from "../lib/reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -194,6 +194,10 @@ describe("the Hawks' trade grade on the site", () => {
     // The old reading showed next season's payroll after as before − Poole's salary (Kuzma at $0): no such row now.
     expect(poole.years[1]!.salary).toBeGreaterThan(0);
     expect(r.feesUnknown![0]).toMatchObject({ season: later[0], payrollBefore: expect.any(Number), feeBefore: expect.any(Number) });
+    // The page's table keeps every season FODS lists, in order: the known one whole, the rest with "after" unknown.
+    const table = feeTableRows(r);
+    expect(table.map((t) => [t.season, t.known])).toEqual([["2026-27", true], ...later.map((s) => [s, false])]);
+    expect(table[1]).toEqual({ known: false, season: later[0], payrollBefore: r.feesUnknown![0]!.payrollBefore, feeBefore: r.feesUnknown![0]!.feeBefore });
     const note = r.feeNotes.find((n) => n.includes("their salary unknown"))!;
     expect(note).toBe(`${later.join(", ")}: their salary unknown for Kyle Kuzma (FODS shows this season's salary only), so payroll and fee after the trade are left out for those seasons rather than counted at $0.`);
     // A card says nothing about when the deal ends: no "through 2026-27".

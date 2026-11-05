@@ -7,6 +7,7 @@ import { SITE_ACTOR } from "@fa/core";
 import { type Db, actions, recordIntent, transition } from "@fa/db";
 import { type FaRoute, type FreeAgentLists, type FreeAgentPick, draftSigningPost } from "@fa/planner/nba-free-agents";
 import { and, eq, inArray } from "drizzle-orm";
+import { alreadyDraftedText, redraftAfter, redraftNote } from "./drafts";
 
 export interface HawksFreeAgentsSnapshot {
   date: string;
@@ -51,12 +52,13 @@ export async function likeFreeAgent(db: Db, input: { leagueId: string; pick: Fre
     type: "contract",
     payload: { freeAgent: pick.id, route },
     actor: SITE_ACTOR,
+    reopenTerminal: redraftAfter,
     note: "liked on the League tab (free agents)",
     explanation: { summary, draft, todo: route === "g-league" ? "Post the bid on WordPress (24 hours), then tap Done." : "Agree it with his agent, post it on WordPress, then tap Done.", freeAgent: { name: pick.name, route, nowGain: pick.nowGain, competeValue: pick.competeValue } },
   });
-  if (!recorded.created) return { ok: true, text: "Already on your to-do.", actionId: recorded.action.id };
+  if (!recorded.created) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
   await transition(db, { actionId: recorded.action.id, from: "proposed", to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the post; Kyle makes the signing himself" });
-  return { ok: true, text: `${summary}: the draft is on your to-do and on the League tab.`, actionId: recorded.action.id };
+  return { ok: true, text: `${summary}: the draft is on your to-do and on the League tab.${await redraftNote(db, recorded)}`, actionId: recorded.action.id };
 }
 
 /** The drafted signing posts waiting for Kyle (open by-hand rows), for the League tab's drafted posts. */

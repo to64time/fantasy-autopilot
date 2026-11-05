@@ -164,11 +164,15 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
   const previous = await latestImport(db, input.leagueId);
   const rosters: Record<string, ImportedPlayer[]> = {};
   const standings: Record<string, TeamOverview> = {};
+  // The rows each team's read could not resolve, kept beside the rosters: a player missing from `rosters` may be one of
+  // them, so the graders reading this snapshot later never take his absence for a drop (audit BUG-051).
+  const unresolved: Record<string, RosterSnapshot["unresolved"]> = {};
   const problems: ImportResult["problems"] = [];
   const tradeOffers = reads.find((r) => r.team === input.ref.team)?.tradeOffers ?? [];
   for (const r of reads) {
     rosters[String(r.team)] = r.snapshot.players;
     standings[String(r.team)] = r.overview;
+    if (r.snapshot.unresolved.length) unresolved[String(r.team)] = r.snapshot.unresolved;
     if (!r.snapshot.ok) problems.push({ team: r.team, unresolved: r.snapshot.unresolved, violations: r.snapshot.violations.filter((v) => v.severity === "error") });
   }
   const pk = periodKey(input.period);
@@ -178,7 +182,7 @@ export async function importRosters(db: Db, browser: YahooBrowser, input: {
     kind: "roster-import",
     periodKey: pk,
     fetchedAt: reads[reads.length - 1]?.fetchedAt ?? new Date(),
-    payload: { rosters, standings, tradeOffers, urls: reads.map((r) => r.url) },
+    payload: { rosters, standings, tradeOffers, urls: reads.map((r) => r.url), ...(Object.keys(unresolved).length ? { unresolved } : {}) },
   });
   const detectedOverrides: ImportResult["detectedOverrides"] = [];
   const mine = rosters[String(input.ref.team)];

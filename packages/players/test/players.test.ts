@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CrosswalkOverrideError,
   PlayerIndex,
+  applyExclusions,
   applyOverrides,
   canonicalId,
   defenseTeam,
@@ -16,8 +17,13 @@ import {
   parseOverrides,
   recordsFromCrosswalkCsv,
   crosswalkCsv,
+  describeExclusions,
   describeSharedIdConflicts,
+  exclusionsFromFile,
+  fixtureExclusionsPath,
+  parseExclusions,
   sharedIdConflicts,
+  unmatchedExclusions,
 } from "../src/index";
 import { readFileSync } from "node:fs";
 
@@ -178,9 +184,9 @@ describe("shared ids (audit BUG-054)", () => {
       // Their own ids still work.
       expect(idx.byId("sleeper", "3161")?.id).toBe("00-0032430");
     }
-    // The committed crosswalk carries exactly this conflict.
-    expect(index.byId("espn", "2582138")).toBeUndefined();
-    expect(index.get("00-0032606")?.name).toBe("Kyle Carter");
+    // The committed crosswalk carried exactly this conflict until an override gave Morgan his own ids (nflverse).
+    expect(index.byId("espn", "2582138")?.name).toBe("Kyle Carter");
+    expect(index.byId("pfr", "MorgDa01")?.name).toBe("David Morgan");
   });
 
   it("the build check lists ids shared by different players, not one player listed twice", () => {
@@ -196,17 +202,38 @@ describe("shared ids (audit BUG-054)", () => {
     expect(describeSharedIdConflicts([])).toEqual(["shared ids: none"]);
   });
 
-  it("the committed crosswalk's shared ids: three player pairs, until override rows fix them (Kyle)", () => {
-    // tools/build-crosswalk.ts stops on these; when an override (or a source fix) resolves one, update this list.
-    const conflicts = sharedIdConflicts(recordsFromCrosswalkCsv(readFileSync(fixtureCrosswalkPath(2026), "utf8")));
-    const pairs = new Set(conflicts.map((c) => c.players.map((p) => `${p.name} (${p.id})`).join(" | ")));
-    expect([...pairs].sort()).toEqual([
-      "Aaron Ripkowski (00-0031612) | Alonzo Harris (00-0031830)",
-      "Fred Williams (00-0031320) | Kevin Smith (00-0031320)",
-      "Kyle Carter (00-0032606) | David Morgan (00-0032430)",
-    ]);
-    expect(conflicts.map((c) => `${c.kind} ${c.value}`).sort()).toEqual([
-      "espn 17257", "espn 2574010", "espn 2582138", "gsis 00-0031320", "pfr CartKy01", "pfr HarrAl00", "pfr SmitKe04", "sleeper 2295", "yahoo 28118",
-    ]);
+  it("the committed crosswalk shares no id: the three pairs DynastyProcess mixed up are fixed by overrides and an exclusion", () => {
+    // tools/build-crosswalk.ts stops on a shared id. The three pairs of Nov 3 2026 (audit BUG-054) were all DynastyProcess
+    // rows carrying another player's ids: Morgan and Ripkowski got their own from nflverse's players.csv (overrides),
+    // and the "Fred Williams" row, every id of it Kevin Smith's, is left out (exclusions).
+    const records = recordsFromCrosswalkCsv(readFileSync(fixtureCrosswalkPath(2026), "utf8"));
+    expect(sharedIdConflicts(records)).toEqual([]);
+    expect(index.byId("gsis", "00-0031320")?.name).toBe("Kevin Smith");
+    expect(index.byId("espn", "2574010")?.name).toBe("Alonzo Harris");
+    expect(index.byId("pfr", "RipkAa00")?.name).toBe("Aaron Ripkowski");
+    expect(records.filter((r) => r.name === "Fred Williams")).toEqual([]);
+    // The committed files re-apply cleanly: every exclusion is already out, every override already in.
+    const excluded = applyExclusions(records, exclusionsFromFile(fixtureExclusionsPath()));
+    expect(excluded.kept).toHaveLength(records.length);
+    expect(unmatchedExclusions(excluded).map((e) => e.name)).toEqual(["Fred Williams"]);
+    expect(applyOverrides(excluded.kept, overridesFromFile(fixtureOverridesPath())).replaced).toEqual([]);
+  });
+
+  it("an exclusion leaves out a source row by its gsis id and name together, and says when it matched nothing", () => {
+    const kevin = { id: "00-0031320", gsisId: "00-0031320", name: "Kevin Smith", position: "WR" as const, team: "SEA" as const, sleeperId: "2295" };
+    const fred = { ...kevin, name: "Fred Williams", team: "KC" as const };
+    const rows = parseExclusions('gsis_id,name,source\n00-0031320,Fred Williams,"DynastyProcess row with Kevin Smith\'s ids"\n');
+    const r = applyExclusions([fred, kevin], rows);
+    expect(r.kept).toEqual([kevin]);
+    expect(sharedIdConflicts(r.kept)).toEqual([]);
+    expect(describeExclusions(r)).toEqual(["exclusions: 1 source row(s) left out", "  left out: Fred Williams carrying gsis 00-0031320 (1 row)"]);
+    // Fixed at the source: nothing matches, which the build from the sources treats as an error.
+    const fixed = applyExclusions([kevin, { ...fred, id: "00-0030622", gsisId: "00-0030622", sleeperId: undefined }], rows);
+    expect(fixed.kept).toHaveLength(2);
+    expect(unmatchedExclusions(fixed).map((e) => e.gsisId)).toEqual(["00-0031320"]);
+    expect(describeExclusions(fixed)[1]).toMatch(/matched nothing/);
+    expect(() => parseExclusions("gsis_id,name,source\n00-0031320,,x\n")).toThrow(CrosswalkOverrideError);
+    expect(() => parseExclusions("gsis_id,name,source\n00-0031320,Fred Williams,\n")).toThrow(/no source/);
+    expect(() => parseExclusions("gsis_id,name,source\n31320,Fred Williams,x\n")).toThrow(/not a gsis id/);
   });
 });

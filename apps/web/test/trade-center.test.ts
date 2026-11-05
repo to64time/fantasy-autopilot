@@ -161,5 +161,8 @@ describe("history outcomes", () => {
     expect(tradeOutcome(row("trade_propose", "alerted", p), [before], moveShowsOnRoster)).toBe("do it by hand");
     expect(tradeOutcome(row("trade_respond", "reported_done", { ...p, decision: "reject" }), [traded], moveShowsOnRoster)).toBe("rejected");
     expect(tradeOutcome(row("trade_respond", "confirmed", { ...p, decision: "accept" }), [before], moveShowsOnRoster)).toBe("accepted; not on the roster yet");
+    // A read that left a row unresolved cannot show DEF:DEN gone: not "went through" from it (audit BUG-051).
+    const unsure = { ...traded, unresolved: [{ name: "Denver", slot: "DEF", yahooId: "100007", reason: "unknown defense" }] };
+    expect(tradeOutcome(row("trade_propose", "reported_done", p), [before, unsure], moveShowsOnRoster)).toBe("sent; not accepted yet");
   });
 });

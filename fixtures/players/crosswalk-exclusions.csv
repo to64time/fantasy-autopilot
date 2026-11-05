@@ -1,0 +1,5 @@
+# Source rows `pnpm crosswalk:build` leaves out: a row carrying another player's ids under its own name, gsis included,
+# which no override can fix (the canonical id is the gsis id). One row per source row: the gsis id it carries, its name,
+# and where the right ids were read. A row that matches nothing stops the build (fixed at the source: delete the row).
+gsis_id,name,source
+00-0031320,Fred Williams,"DynastyProcess db_playerids (raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv, read Nov 5 2026) lists Fred Williams WR KCC (born 1988-04-15, St. Cloud State) with every id of Kevin Smith WR SEA (gsis 00-0031320, sleeper 2295, yahoo 28118, espn 17257, pfr SmitKe04); nflverse players.csv (read Nov 5 2026) has Kevin Smith (born 1991-12-21, Washington) at those and Fred Williams at gsis 00-0030622, espn 16683. Fred Williams is on no 2026 roster (audit BUG-054)"

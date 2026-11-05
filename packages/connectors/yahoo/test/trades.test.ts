@@ -168,6 +168,40 @@ describe("respondTrade", () => {
     });
     expect(await respondTrade(partial, { ...base(), ...sides, decision: "accept" })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/neither side/) });
   });
+  it("confirms an accept the roster already shows, posting nothing, whoever answered it (audit BUG-043)", async () => {
+    const traded = renderTeamPage([...team6.filter((r) => r.yahooId !== myWr.yahooId), { ...team3.find((r) => r.yahooId === theirWr.yahooId)!, team: 6, slot: "BN" }], index);
+    const browser = new RecordedBrowser({ [teamUrl]: traded });
+    const r = await respondTrade(browser, { ...base(), ...sides, decision: "accept" });
+    expect(r).toMatchObject({ outcome: "confirmed", posted: false, what: "accepted", rosterChanged: true, note: expect.stringMatching(/already shows the trade before any send.*nothing posted/) });
+    expect(browser.posts).toEqual([]);
+    // A reject is never confirmed from the trade having gone through.
+    expect(await respondTrade(new RecordedBrowser({ [teamUrl]: traded }), { ...base(), ...sides, decision: "reject" })).toMatchObject({ outcome: "failed", posted: false });
+  });
+  it("after an earlier send whose run ended before its ledger write, judges the first read as that send's re-read (audit BUG-043)", async () => {
+    // The offer gone and my side whole: the earlier answer took. Nothing is posted.
+    for (const decision of ["accept", "reject"] as const) {
+      const gone = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6, index) });
+      const r = await respondTrade(gone, { ...base(), ...sides, decision, earlierSend: true });
+      expect(r).toMatchObject({ outcome: "confirmed", posted: false, what: decision === "accept" ? "accepted" : "rejected", rosterChanged: false, note: expect.stringMatching(/no longer pending on Yahoo before any send.*nothing posted/) });
+      expect(gone.posts).toEqual([]);
+    }
+    // An accept listed without a review link waits for the league's review.
+    const review = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6, index, { tradeOffers: [{ ...offer, noLink: true }] }) });
+    expect(await respondTrade(review, { ...base(), ...sides, decision: "accept", earlierSend: true })).toMatchObject({ outcome: "confirmed", posted: false, note: expect.stringMatching(/league review/) });
+    expect(review.posts).toEqual([]);
+    // A reject still listed did not take, and is not sent blind: refused, as before.
+    const listed = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6, index, { tradeOffers: [{ ...offer, noLink: true }] }) });
+    expect(await respondTrade(listed, { ...base(), ...sides, decision: "reject", earlierSend: true })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/no review link/) });
+    // Still pending with its review link: the earlier send never took, so the answer is sent now, once.
+    const pending = new RecordedBrowser(pages(), (_u, _b, p) => {
+      p.set(teamUrl, renderTeamPage(team6, index));
+    });
+    expect(await respondTrade(pending, { ...base(), ...sides, decision: "reject", earlierSend: true })).toMatchObject({ outcome: "confirmed", posted: true, what: "rejected" });
+    expect(pending.posts).toHaveLength(1);
+    // My side of the trade not whole: nothing is confirmed.
+    const partial = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6.filter((r) => r.yahooId !== myWr.yahooId), index) });
+    expect(await respondTrade(partial, { ...base(), ...sides, decision: "reject", earlierSend: true })).toMatchObject({ outcome: "failed", posted: false });
+  });
   it("fails after posting when the offer is still pending, and stops at a login page on the review", async () => {
     const stuck = new RecordedBrowser(pages(), () => "<html>ok</html>");
     expect(await respondTrade(stuck, { ...base(), ...sides, decision: "reject" })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/still pending/) });
@@ -214,6 +248,20 @@ describe("proposeTrade", () => {
     expect(await proposeTrade(new RecordedBrowser(pages(renderProposePage({ otherTeam: 3, otherName: "T", mine: [], theirs: [], noForm: true }))), { ...base(), ...sides })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/no propose form/) });
     expect(await proposeTrade(new RecordedBrowser(pages()), { ...base(), team: 6, give: [myWr.id], get: [theirWr.id] })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/own team/) });
     expect(await proposeTrade(new RecordedBrowser(pages()), { ...base(), team: 3, give: [], get: [theirWr.id] })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/each side/) });
+  });
+  it("confirms a proposal Yahoo already lists after an earlier send, and a trade the roster already shows; nothing posted (audit BUG-043)", async () => {
+    const already = new RecordedBrowser({ ...pages(), [teamUrl]: listed() });
+    expect(await proposeTrade(already, { ...base(), ...sides, earlierSend: true })).toMatchObject({ outcome: "confirmed", posted: false, what: "proposed", note: expect.stringMatching(/listed as pending before any send.*nothing posted/) });
+    expect(already.posts).toEqual([]);
+    const traded = new RecordedBrowser({ ...pages(), [teamUrl]: renderTeamPage([...team6.filter((r) => r.yahooId !== myWr.yahooId), { ...team3.find((r) => r.yahooId === theirWr.yahooId)!, team: 6, slot: "BN" }], index) });
+    expect(await proposeTrade(traded, { ...base(), ...sides })).toMatchObject({ outcome: "confirmed", posted: false, rosterChanged: true, note: expect.stringMatching(/already shows the trade/) });
+    expect(traded.posts).toEqual([]);
+    // Not listed after the earlier send: it never took, so the proposal is sent now, once.
+    const fresh = new RecordedBrowser(pages(), (_u, _b, p) => {
+      p.set(teamUrl, listed());
+    });
+    expect(await proposeTrade(fresh, { ...base(), ...sides, earlierSend: true })).toMatchObject({ outcome: "confirmed", posted: true });
+    expect(fresh.posts).toHaveLength(1);
   });
   it("fails after posting when the re-read does not list the proposal", async () => {
     const silent = new RecordedBrowser(pages(), () => "<html>ok</html>");

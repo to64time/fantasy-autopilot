@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { AUTO_ACTOR, WAIVER_CLAIM_NOTE, periodKey } from "@fa/core";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
-import { actions, exceptions, history, leagues, manualOverrides, recordIntent, snapshots, transition } from "@fa/db";
+import { actions, exceptions, history, leagues, manualOverrides, recordIntent, recordNote, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { RecordedBrowser, addPlayerUrl, confirmFromReadback, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
+import { RecordedBrowser, TRADE_SENDING_NOTE, addPlayerUrl, confirmFromReadback, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
 import { renderConfirmPage, renderPlayersPage, renderTeamPage, renderTradeReviewPage, type SyntheticOffer } from "./synthetic";
 
 const root = new URL("../../../../", import.meta.url).pathname;
@@ -369,6 +370,20 @@ describe("importRosters", () => {
     expect(rosters["6"]).toHaveLength(16);
     expect((snap!.payload as { tradeOffers: unknown[] }).tradeOffers).toEqual([]);
     expect(r.tradeOffers).toEqual([]);
+    // Every row resolved: no unresolved block.
+    expect(snap!.payload).not.toHaveProperty("unresolved");
+    await close();
+  });
+  it("keeps each team's unresolved rows beside its roster, so a later grader never reads the missing player as dropped (audit BUG-051)", async () => {
+    const { db, close } = await league("observe");
+    // One of my rows names a player the crosswalk does not know.
+    const stranger: ScrapeRow = { ...team6.find((r) => r.slot === "BN" && !r.yahooId.startsWith("DEF:"))!, yahooId: "99999991", name: "Nobody Known" };
+    const r = await importRosters(db, new RecordedBrowser(pages([...scrape, stranger])), { ref, teams, leagueId: "hypeseason", period, ruleset, index });
+    expect(r.problems.map((x) => x.team)).toEqual([6]);
+    const [snap] = await db.select().from(snapshots);
+    const unresolved = (snap!.payload as { unresolved?: Record<string, Array<{ name: string }>> }).unresolved;
+    expect(Object.keys(unresolved ?? {})).toEqual(["6"]);
+    expect(unresolved!["6"]!.map((u) => u.name)).toEqual(["Nobody Known"]);
     await close();
   });
   it("stores the trade offers pending on our own team page beside the rosters", async () => {
@@ -559,6 +574,40 @@ describe("executeSubmitted: trades", () => {
     const second = await executeSubmitted(db, stuck, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
     expect(second.results).toEqual([{ actionId: stuckId, type: "trade_respond", outcome: "failed", note: expect.stringMatching(/posted, the offer is still pending/) }]);
     expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["unverified-write"]);
+    await close();
+  });
+  it("marks a trade right before its send, and confirms one whose run ended after the post from the next pass's read (audit BUG-043)", async () => {
+    const { db, close } = await tradeLeague();
+    const id = await queued(db, "trade_respond", { ...sides, decision: "reject" });
+    // The send: the mark is in the ledger before Yahoo gets the post.
+    let markedFirst = false;
+    const recorded = new RecordedBrowser(pages(), (_u, _b, p) => {
+      p.set(url, renderTeamPage(team6, index));
+    });
+    const browser = {
+      get: (u: string) => recorded.get(u),
+      post: async (u: string, b: URLSearchParams) => {
+        markedFirst = (await history(db, id)).some((e) => (e.data as { sending?: unknown } | null)?.sending === true && e.note === TRADE_SENDING_NOTE);
+        return recorded.post(u, b);
+      },
+    };
+    const sent = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(sent.results).toMatchObject([{ actionId: id, outcome: "confirmed", note: expect.stringMatching(/rejected; the re-read no longer lists it/) }]);
+    expect(markedFirst).toBe(true);
+    // A run killed between the post and its ledger write: the row is still submitted with the mark, Yahoo no longer
+    // lists the offer. The next pass confirms it from its first read and sends nothing; the push says "nothing sent".
+    const cutId = await queued(db, "trade_respond", { ...sides, decision: "reject", note: "cut off" });
+    await recordNote(db, { actionId: cutId, status: "submitted", actor: "executor:pc", note: TRADE_SENDING_NOTE, data: { sending: true } });
+    const next = new RecordedBrowser({ [url]: renderTeamPage(team6, index) });
+    const report = await executeSubmitted(db, next, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(report.results).toEqual([{ actionId: cutId, type: "trade_respond", outcome: "confirmed", note: expect.stringMatching(/offer from team 3 rejected: no longer pending on Yahoo before any send.*nothing posted/) }]);
+    expect(next.posts).toEqual([]);
+    expect((await db.select().from(actions).where(eq(actions.id, cutId)))[0]!.status).toBe("confirmed");
+    expect(await db.select().from(exceptions)).toEqual([]);
+    // Without the mark, the same read is no answer of ours: failed as before, nothing sent.
+    const plainId = await queued(db, "trade_respond", { ...sides, decision: "reject", note: "plain" });
+    const plain = await executeSubmitted(db, new RecordedBrowser({ [url]: renderTeamPage(team6, index) }), { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(plain.results).toEqual([{ actionId: plainId, type: "trade_respond", outcome: "failed", note: expect.stringMatching(/no pending trade offer/) }]);
     await close();
   });
 });

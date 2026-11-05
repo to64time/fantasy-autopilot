@@ -106,8 +106,10 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - `packages/players` — player id crosswalk (gsis, Sleeper, Yahoo, FantasyPros, ESPN ids; exact-name fallback), team codes
   (canonical = nflverse: LA, LV, WAS, JAX...), Yahoo defense labels. Fixture `fixtures/players/crosswalk-2026.csv` is built by
   `pnpm crosswalk:build` from nflverse weekly rosters + DynastyProcess db_playerids (both in gitignored `data/raw/`), then
-  the hand corrections in `fixtures/players/crosswalk-overrides.csv` (gsis id, column, value, source; `applyOverrides`;
-  `--from-fixture` re-applies them without the downloads). Never hand-edit the crosswalk itself.
+  the hand corrections in `fixtures/players/crosswalk-overrides.csv` (gsis id, column, value, source; `applyOverrides`)
+  and `fixtures/players/crosswalk-exclusions.csv` (a source row carrying another player's ids, gsis included, left out by
+  gsis id and name; `applyExclusions`, before the overrides); `--from-fixture` re-applies them without the downloads.
+  Never hand-edit the crosswalk itself.
 - `packages/connectors/manual` — HypeSeason roster import: ATMFL scrape dumps and pasted Yahoo "My Team" pages ->
   validated roster snapshot in canonical ids (`rosterFromScrape`, `rosterFromPaste`, shared `rosterFromRows`);
   `roster-check.ts` (`moveShowsOnRoster`: does an imported roster carry out a lineup, pickup or trade; `normalizeSlot`).
@@ -552,7 +554,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   site replace the plan's open lineup (Kyle's row, saved whole) and advance other open rows.
 - **Yahoo executor:** the newest approved lineup of a week closes older approved ones; a stream's add/drop carries
   `slot` and the executor starts the added player there after the add; a move already on Yahoo when its turn comes is
-  confirmed from that read ("already on Yahoo, nothing posted"); a defense drop sends its numeric Yahoo id;
+  confirmed from that read ("already on Yahoo, nothing posted"); trades too (Nov 5 2026): a trade row is marked
+  (`TRADE_SENDING_NOTE`) right before each send, and after such a mark with no outcome the next pass judges its first
+  read as that send's re-read (an accept the roster shows is confirmed whoever made it); a roster import keeps each
+  team's unresolved rows (`payload.unresolved`) and no grader (scorecard, claims, the Trades page) reads a missing player
+  as dropped from a read that has any (Nov 5 2026); a defense drop sends its numeric Yahoo id;
   `last_pass_at` moves only on passes that run moves; the PC loop pushes outcomes however a pass ends.
 - **NFL plan:** players keep the team Yahoo's row shows (free agents: FantasyPros' row), not the crosswalk's; a name match
   whose crosswalk Yahoo id differs is unresolved; lineup payloads sorted by player id and pure flex shuffles dropped;
@@ -560,13 +566,17 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   only IR-R is designated for return; win chance is labelled pre-game once games start.
 - **Hawks:** daily ties keep current slots (no zero-gain moves); a box score not out yet is not a missed game; Slack
   team/player matching on whole words and first names; League-tab ideas never offer an untouchable; executors re-read
-  the row before Fantrax; a Fantrax IR player never moves out of IR; a pre-send sign-in or 429/5xx is "not sent".
+  the row before Fantrax; a Fantrax IR player never moves out of IR; a pre-send sign-in or 429/5xx is "not sent";
+  a 👍 (League tab, league talk, Brainstorm, free agents) on a draft Kyle skipped, or one that expired, drafts it
+  again, one he marked Done answers as done (`apps/web/lib/drafts.ts`, Nov 5 2026).
 - **Worker:** Hawks stops push (once a day per exception); the stale-data guard reads each source's own age
   (Last-Modified / scrape date; nflverse injuries limit 48 h) and holds with a push; T-90 past due runs at once; pushes are
   recorded only after delivery; settings edits lock the league row.
 - **Tools:** `model:fit` and the NBA `--write-fit` studies refuse to overwrite without `--force` and a higher
   `--version`, building on the live fixture; `roster:import --paste` merges into the latest full import;
-  `crosswalk:build` stops on ids shared by two players (`--allow-shared-ids` to override; 3 pairs today, see HANDOFF).
+  `crosswalk:build` stops on ids shared by two players (`--allow-shared-ids` to override; none since Nov 5 2026, when
+  the three DynastyProcess mix-ups got override rows and an exclusion row); from the sources it also stops on an
+  exclusion row that matches nothing (fixed at the source: delete the row).
   The backtest harness fixes (BUG-008-010, 035-037, 078) change study numbers: the shipped NBA v1.1-v1.4, the dynasty
   S1 curve and the NFL hazard need their studies re-run with data before they are kept or changed.
 

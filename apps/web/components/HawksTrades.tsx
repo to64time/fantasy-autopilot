@@ -8,7 +8,7 @@ import { signed, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
 import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
 import { pickTimelineNote } from "@fa/planner/nba-league";
-import { type DynastyPayload, type TradeTeamInput, gradeHawksTrade, pickKey, verdictTone } from "@/lib/hawks-trade";
+import { type DynastyPayload, type TradeTeamInput, feeTableRows, gradeHawksTrade, pickKey, verdictTone } from "@/lib/hawks-trade";
 
 type Status = TradeTeamInput["players"][number]["status"];
 type TeamValues = { teamId: string; teamName: string; date: string; model: string; ros: RosPlayerValue[]; players: Array<{ id: string; name: string; positions: string[]; status: Status }>; unmatched: string[]; generatedAt: string; dynasty?: DynastyPayload; picks?: Array<{ year: number; round: 1 | 2; from: string; fromTeamId?: string }> };
@@ -135,6 +135,8 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
 
 function TradeResult({ result, theirName, timelineOf }: { result: ReturnType<typeof gradeHawksTrade>; theirName: string; timelineOf: (fromTeamId: string | undefined, from: string) => string }) {
   const { grade, check, dynasty } = result;
+  // Every season FODS lists: one a traded salary is unknown for keeps its "before" columns, its "after" ones unknown.
+  const feeRows = feeTableRows(result);
   return (
     <div className="card stack-sm" style={{ borderColor: "var(--ink)" }}>
       {dynasty ? (
@@ -177,12 +179,18 @@ function TradeResult({ result, theirName, timelineOf }: { result: ReturnType<typ
           {result.dynastyNote ? <div className="warn">This season only: {result.dynastyNote}</div> : null}
         </>
       )}
-      {result.fees.length ? (
+      {feeRows.length ? (
         <div className="scroll">
           <table>
             <thead><tr><th scope="col">League fee</th><th scope="col" className="r">Payroll before</th><th scope="col" className="r">After</th><th scope="col" className="r">Fee before</th><th scope="col" className="r">After</th></tr></thead>
-            <tbody>{result.fees.map((f) => (
-              <tr key={f.season}><td>{f.season}</td><td className="r">{money(f.payrollBefore)}</td><td className="r">{money(f.payrollAfter)}</td><td className="r">${f.feeBefore.toFixed(2)}</td><td className="r">${f.feeAfter.toFixed(2)}</td></tr>
+            <tbody>{feeRows.map((f) => (
+              <tr key={f.season}>
+                <td>{f.season}</td>
+                <td className="r">{money(f.payrollBefore)}</td>
+                <td className="r">{f.known ? money(f.payrollAfter) : <span className="muted" title="A traded salary is unknown for this season: see the note below">unknown</span>}</td>
+                <td className="r">${f.feeBefore.toFixed(2)}</td>
+                <td className="r">{f.known ? `$${f.feeAfter.toFixed(2)}` : <span className="muted">unknown</span>}</td>
+              </tr>
             ))}</tbody>
           </table>
         </div>

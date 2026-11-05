@@ -35,6 +35,13 @@ export interface TradeReadInput {
    * (the executor renews its lease and re-checks the move is still approved).
    */
   beforePost?: () => Promise<void>;
+  /**
+   * An earlier send of this same move may have reached Yahoo: the executor marks a trade row right before each send,
+   * and a run that never recorded how it ended (the PC slept or was killed between the post and the ledger write)
+   * leaves that mark behind. The first read is then judged the way the re-read after a send is, so an answer or a
+   * proposal that went through is confirmed from it and never sent twice (audit BUG-043).
+   */
+  earlierSend?: boolean;
 }
 
 /** An offer pending on Yahoo, in canonical ids. */
@@ -142,6 +149,15 @@ function matchOffer(offers: IncomingOffer[], sides: TradeSides): IncomingOffer |
   return offers.find((o) => (o.otherTeam === undefined || o.otherTeam === sides.team) && sameSet(o.give, sides.give) && sameSet(o.get, sides.get));
 }
 
+/** The trade has gone through on my roster: every player I get is on it and every player I give is gone. */
+function tradeOnRoster(sides: TradeSides, onRoster: (id: string) => boolean): boolean {
+  return sides.get.length > 0 && sides.get.every(onRoster) && !sides.give.some(onRoster);
+}
+
+/** The note of a move Yahoo already showed before any send; "nothing posted" is what the outcome push reads. */
+const ALREADY_BY_HAND = "an earlier send of it cut off before its ledger write, or made by hand";
+const ALREADY_SENT = "an earlier send of it, whose run ended before its ledger write";
+
 /** Answer an offer pending on my team page. */
 export async function respondTrade(browser: YahooBrowser, input: RespondInput): Promise<TradeResult> {
   const url = teamPageUrl(input.ref, input.ref.team, input.period.week);
@@ -159,8 +175,10 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
   const parsed = parseTeamPage(page.html);
   if (!parsed.rows.length) return fail(url, false, "no roster rows on the page");
   const before = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
-  for (const id of input.give) if (!before.players.some((p) => p.id === id)) return fail(url, false, `player ${id} is not on the roster Yahoo shows`);
   const { offers } = offersFromTeamPage(page.html, { ref: input.ref, index: input.index, rows: parsed.rows, mine: before.players });
+  const already = answeredBefore(input, offers, (id) => before.players.some((p) => p.id === id), !before.unresolved.length);
+  if (already) return { outcome: "confirmed", posted: false, url, verifiedAt: page.fetchedAt, ...already };
+  for (const id of input.give) if (!before.players.some((p) => p.id === id)) return fail(url, false, `player ${id} is not on the roster Yahoo shows`);
   if (!offers.length) return fail(url, false, "no pending trade offer on the team page (capture it so the parser can be checked)");
   const offer = matchOffer(offers, input);
   if (!offer) return fail(url, false, "no pending offer matches these players and team", { pending: offers.map((o) => ({ team: o.otherTeam, give: o.give, get: o.get, unresolved: o.unresolved })) });
@@ -233,6 +251,33 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
     : { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, what, rosterChanged };
 }
 
+/**
+ * An answer Yahoo already shows before any send (audit BUG-043), judged from the first read of the team page:
+ * - an accept whose trade is on my roster (every player I get on it, every one I give gone, every row resolved): it
+ *   went through, whoever answered;
+ * - after an earlier send of this answer (`earlierSend`), the read is judged as the re-read after that send would have
+ *   been: no matching offer pending with a review link, and my side of the trade whole, is the answer recorded; an
+ *   accept still listed without a review link waits for Yahoo's league review. An offer still pending with a review
+ *   link means the earlier send never took, and the answer is sent now.
+ * Undefined when the read shows nothing of the sort: the answer is then sent as usual.
+ */
+function answeredBefore(input: RespondInput, offers: IncomingOffer[], onRoster: (id: string) => boolean, resolved: boolean): { what: "accepted" | "rejected"; rosterChanged: boolean; note: string } | undefined {
+  const what = input.decision === "accept" ? "accepted" : "rejected";
+  const listed = matchOffer(offers, input);
+  if (listed?.reviewUrl) return undefined;
+  // A read with unresolved rows cannot show a player gone (audit BUG-051), so it never shows the trade through.
+  if (input.decision === "accept" && resolved && tradeOnRoster(input, onRoster)) {
+    return { what, rosterChanged: true, note: `the roster already shows the trade before any send (${ALREADY_BY_HAND}); nothing posted` };
+  }
+  if (!input.earlierSend) return undefined;
+  const sideIntact = (input.give.length > 0 && input.give.every(onRoster)) || (input.decision === "accept" && input.get.length > 0 && input.get.every(onRoster));
+  if (!sideIntact) return undefined;
+  if (listed && input.decision === "reject") return undefined;
+  return listed
+    ? { what, rosterChanged: false, note: `listed without a review link before any send (${ALREADY_SENT}): accepted, awaiting Yahoo's league review or processing; nothing posted` }
+    : { what, rosterChanged: false, note: `no longer pending on Yahoo before any send (${ALREADY_SENT}); nothing posted` };
+}
+
 export interface ProposeInput extends TradeReadInput, TradeSides {
   note?: string;
   protectedPlayerIds?: readonly string[];
@@ -257,10 +302,19 @@ export async function proposeTrade(browser: YahooBrowser, input: ProposeInput): 
   if (!parsed.rows.length) return fail(url, false, "no roster rows on the page");
   const before = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
   if (before.unresolved.length) return fail(url, false, "roster rows did not resolve", before.unresolved);
-  for (const id of input.give) if (!before.players.some((p) => p.id === id)) return fail(url, false, `player ${id} is not on the roster Yahoo shows`);
-  for (const id of input.get) if (before.players.some((p) => p.id === id)) return fail(url, false, `player ${id} is already on my roster`);
+  // Already on Yahoo before any send (audit BUG-043): the trade on my roster went through, whoever proposed it; an
+  // identical offer pending after an earlier send of this proposal is that send (without one, it may be the same trade
+  // offered to me, which is not a proposal of mine).
+  const confirmedBefore = (note: string, rosterChanged = false): TradeResult => ({ outcome: "confirmed", posted: false, url, verifiedAt: page.fetchedAt, what: "proposed", rosterChanged, note });
+  const onRoster = (id: string) => before.players.some((p) => p.id === id);
+  if (tradeOnRoster(input, onRoster)) return confirmedBefore(`the roster already shows the trade before any send (${ALREADY_BY_HAND}); nothing posted`, true);
+  for (const id of input.give) if (!onRoster(id)) return fail(url, false, `player ${id} is not on the roster Yahoo shows`);
+  for (const id of input.get) if (onRoster(id)) return fail(url, false, `player ${id} is already on my roster`);
   const pendingBefore = offersFromTeamPage(page.html, { ref: input.ref, index: input.index, rows: parsed.rows, mine: before.players }).offers;
-  if (matchOffer(pendingBefore, input)) return fail(url, false, "an identical offer is already pending on Yahoo");
+  if (matchOffer(pendingBefore, input)) {
+    if (input.earlierSend) return confirmedBefore(`listed as pending before any send (${ALREADY_SENT}); nothing posted`);
+    return fail(url, false, "an identical offer is already pending on Yahoo (proposed by hand, or the same trade offered to you): nothing was sent; check it on Yahoo");
+  }
 
   const formUrl = proposeTradeUrl(input.ref, input.team);
   let proposePage;

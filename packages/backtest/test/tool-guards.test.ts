@@ -89,6 +89,18 @@ describe("a pasted roster (audit BUG-034)", () => {
     expect(merged.payload.standings).toEqual({ "6": { waiverPriority: 3 } });
     expect(merged.payload.tradeOffers).toEqual([{ key: "offer-1" }]);
     expect(merged.payload.mergedFrom).toBe("a");
+    expect(merged.payload).not.toHaveProperty("unresolved");
+  });
+  it("drops the full import's unresolved rows for the pasted team only: the paste resolved every row (audit BUG-051)", () => {
+    const base = full("a", "2026-w07");
+    base.payload.unresolved = { "6": [{ name: "Old Guy" }], "3": [{ name: "Someone" }] };
+    const merged = mergePastedTeam(base, "6", [{ id: "mine" }], { season: 2026, teams: 12 });
+    if ("refusal" in merged) throw new Error(merged.refusal);
+    expect(merged.payload.unresolved).toEqual({ "3": [{ name: "Someone" }] });
+    base.payload.unresolved = { "6": [{ name: "Old Guy" }] };
+    const only = mergePastedTeam(base, "6", [{ id: "mine" }], { season: 2026, teams: 12 });
+    if ("refusal" in only) throw new Error(only.refusal);
+    expect(only.payload).not.toHaveProperty("unresolved");
   });
   it("refuses without a full import, or with one from another season", () => {
     expect(mergePastedTeam(undefined, "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
