@@ -1,7 +1,17 @@
 {
-  "note": "The league's Slack as data (Kyle, Oct 28 2026; docs/SLACK-INTEL.md). `owners`: a Slack user id, handle or display name -> the Fantrax team id, only by Kyle's word, for an owner whose Slack name does not match his franchise on its own (the parser matches a name that contains the whole franchise name or exactly one franchise nickname; anything else is listed as unmatched, never guessed). `nicknames`: a short name the owners use -> the player's full name as the rosters spell it; add one only when it is beyond doubt.",
+  "note": "The league's Slack as data (Kyle, Oct 28 2026; docs/SLACK-INTEL.md). `owners`: a Slack user id, handle or display name -> the Fantrax team id, only by Kyle's word, for an owner whose Slack name does not match his franchise on its own (the parser matches a name that contains the whole franchise name or exactly one franchise nickname; anything else is listed as unmatched, never guessed). `notTeams`: a Slack account that is no franchise (the league's news feed, an agent) -> what it is, by Kyle's word; its posts stay in the talk but are never matched to a team or listed as unmatched. `nicknames`: a short name the owners use -> the player's full name as the rosters spell it; add one only when it is beyond doubt.",
   "workspace": "thedynastyassociation.slack.com",
-  "owners": {},
+  "owners": {
+    "U06UVC6L927": "z76sg6tsmo1jpsti",
+    "U05371EPR0W": "nc9617e5mo1jpsti",
+    "U08RMBCEHDW": "7mrroyt3mo1jpsti"
+  },
+  "ownersNote": "Kyle, Nov 5 2026: Cavs-kyle (U06UVC6L927) = Cleveland Cavaliers, Zach (Magic) (U05371EPR0W) = Orlando Magic, OKC JasonN (U08RMBCEHDW) = Oklahoma City Thunder. Keyed by Slack user id, which survives a display-name change.",
+  "notTeams": {
+    "U0BDG10FCBD": "WOJ Bombs: the league's news feed (FODS signings and extensions)",
+    "U05GVDWDNL8": "Billy the Kid Sports Agency: an agent account",
+    "U05J4LVMGG0": "The Boys Sports Agency: an agent account"
+  },
   "nicknames": {
     "Wemby": "Victor Wembanyama",
     "SGA": "Shai Gilgeous-Alexander",

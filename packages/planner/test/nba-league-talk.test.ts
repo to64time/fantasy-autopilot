@@ -164,6 +164,46 @@ describe("whole words only (audit BUG-026)", () => {
   });
 });
 
+describe("Kyle's Slack list (slack.json owners and notTeams, Nov 5 2026)", () => {
+  const CLE = "cle";
+  const ORL = "orl";
+  const nba: TalkTeam[] = [
+    { teamId: CLE, name: "Cleveland Cavaliers", players: [] },
+    { teamId: ORL, name: "Orlando Magic", players: [] },
+  ];
+  const users = [
+    { id: "UK", handle: "coachkb1042", displayName: "Cavs-kyle", realName: "Kyle Brown" },
+    { id: "UZ", handle: "zcorby1842", displayName: "Zach (Magic)" },
+    { id: "UW", handle: "woj_bombs", displayName: "WOJ Bombs" },
+    { id: "UB", handle: "billys150", displayName: "Billy the Kid Sports Agency", realName: "Billy" },
+  ];
+  const conversations = [{ id: "C1", name: "tradeblock", kind: "channel" as const }, { id: "C2", name: "general", kind: "channel" as const }];
+  const messages = [
+    { id: "m:1", channelId: "C1", ts: "1", at: "2026-10-28T12:00:00.000Z", userId: "UK", text: "Looking for picks, young players and cap flexibility. Everyone available" },
+    { id: "m:2", channelId: "C2", ts: "2", at: "2026-10-28T12:01:00.000Z", userId: "UZ", text: "Thats crazy" },
+    { id: "m:3", channelId: "C2", ts: "3", at: "2026-10-28T12:02:00.000Z", userId: "UW", text: "Mo Bamba accepted an offer from the Orlando Magic" },
+    { id: "m:4", channelId: "C2", ts: "4", at: "2026-10-28T12:03:00.000Z", userId: "UB", text: "Good lord" },
+  ];
+  it("reads nothing from the short names alone: every poster unmatched", () => {
+    const t = parseLeagueTalk({ messages, conversations, users, teams: nba, now, days: 30 });
+    // "Zach (Magic)": the parenthetical is dropped; "Cavs" is no nickname. WOJ Bombs names no franchise in its own name.
+    expect(t.posts.every((p) => !p.teamId)).toBe(true);
+    expect(t.unmatchedOwners.map((u) => u.author).sort()).toEqual(["Billy the Kid Sports Agency", "Cavs-kyle", "WOJ Bombs", "Zach (Magic)"]);
+  });
+  it("ties Kyle's owners by Slack id and keeps the no-franchise accounts off the unmatched list, their posts kept", () => {
+    const t = parseLeagueTalk({ messages, conversations, users, teams: nba, owners: { UK: CLE, UZ: ORL }, notTeams: ["UW", "billys150"], now, days: 30 });
+    const by = (id: string) => t.posts.find((p) => p.id === id)!;
+    expect(by("m:1")).toMatchObject({ teamId: CLE, author: "Cavs-kyle", openToAll: true });
+    expect(by("m:2")).toMatchObject({ teamId: ORL, author: "Zach (Magic)" });
+    // A no-franchise account is never matched, even when its own words name a team.
+    expect(by("m:3").teamId).toBeUndefined();
+    expect(by("m:4").teamId).toBeUndefined();
+    expect(t.posts).toHaveLength(4);
+    expect(t.unmatchedOwners).toEqual([]);
+    expect(t.teams.find((x) => x.teamId === CLE)).toMatchObject({ owners: ["Cavs-kyle"], openToAll: true, posts: 1 });
+  });
+});
+
 describe("last names (audit BUG-027)", () => {
   const GSW = "gsw";
   const MIL = "mil";

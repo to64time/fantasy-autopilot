@@ -50,6 +50,13 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
   name inside it ("Los Angeles Lakers (Justin)"), "LA" read as "Los Angeles", or exactly one franchise's nickname (the
   last word, four letters or more: "Detroit Pistons (Bryan)" → Pistons; "Portland Trailblazers" → Blazers). A name
   matching nothing or two franchises is listed under "not matched", never guessed. Kyle's own posts are his team's.
+  **Nov 5 2026 (Kyle's word):** `owners` ties Cavs-kyle → Cleveland, Zach (Magic) → Orlando and OKC JasonN → Oklahoma
+  City by Slack user id; `notTeams` (id → what it is) names the accounts that are no franchise (WOJ Bombs, the league's
+  news feed of FODS signings; Billy the Kid Sports Agency and The Boys Sports Agency, agent accounts): their posts stay
+  in the talk, never matched to a team, and are not listed under "not matched". Some franchises have more than one
+  Slack account: "Orlando Magic (Jason)" matches Orlando on its own; "Cleveland Cavs", "Cleveland Cavs (Elijah)" and
+  "Matt Hunt (OKC)" match nothing and have not posted in 30 days, so they are not in the list: if one posts, it shows
+  under "not matched" for Kyle's word.
 - **Players named**: the 30 rosters of the latest league map (`hawks-league` → `values`), matched in the text by **full
   name** (the same key as the FODS name match: no diacritics, suffixes or punctuation), by a **nickname Kyle listed**
   (`slack.json` → `nicknames`: "Wemby" → Victor Wembanyama), then by a **unique last name** of four letters or more
@@ -91,7 +98,8 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
   DMs come back with `channel.name` set: the first read's `slack-messages` snapshot shows both.
 - Whether the workspace lets Kyle install an app himself or needs Memphis's approval (SETUP §11 says what to do).
 - The owners' display names beyond the six seen on Oct 28 (Portland, Detroit, Denver, Washington, two Lakers owners
-  and "Dave"): the League tab lists every poster not matched, for `slack.json`.
+  and "Dave"): the League tab lists every poster not matched, for `slack.json`. On Nov 5 2026 the six left (30 days)
+  were settled by Kyle (above).
 
 ## Sources
 - Slack Web API: `search.messages`, `conversations.list`, `users.list` (api.slack.com/methods); the May 29 2025 rate
