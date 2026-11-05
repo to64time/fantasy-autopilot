@@ -66,8 +66,39 @@ listed but not offered to cloud sessions), so he picked (multiple choice) **"Fix
     S1 and C2 stand. Re-fitted parameters moved a little (tables in docs/NBA-MODEL.md and docs/NBA-DYNASTY.md → "Re-run
     after the audit's harness fixes"); not swapped in: that is a new version and its own comparison, Kyle's call. A first
     try ran every round from v1.4 (wrong base: it compares v1.4 with refits of itself); stopped and redone.
-  - **Still to re-run (NFL):** the hazard (`backtest:availability`), `backtest:injuries`, `:ir`, `:roster`,
-    `:later-rank`, `pnpm backtest` (BUG-036's week-18 fix and BUG-078).
+  - **Shipped (Kyle: "yes, merge and deploy"):** PR #95 merged 10:13 PM PST (`8372a94`, CI green on its head); **Deploy
+    jobs** run 43 (41979017318) green 10:13-10:14 PM PST. The weights reach the site with the next nightly sweep (the
+    league map and the free-agent lists are rebuilt there).
+  - **Still to re-run (NFL), held (Kyle, 10:10 PM PST: "dont do nfl for now just merge"):** the hazard
+    (`backtest:availability`, holdouts 2023 / 2024 / 2025 and `--tier deep`), `backtest:injuries`, `:ir`, `pnpm backtest
+    --train 2021 --test 2022,2023,2024`, `:later-rank`, and the heavy roster runs (the depth study for v1.4, the V2
+    follow-up for v1.3, the later-rank roster study; 42-126 min each across three processes when first run). None of
+    them reads an older fixture (they take only the flat comparison rates from `nfl-v1.json`; the roster study fits per
+    season), so they run from the current one. **Data notes for whoever runs them:** the nflverse files (2019-2025,
+    `.../nflverse-data/releases/download/<kind>/<file>`) and ffopportunity download fine from the cloud; DynastyProcess's
+    `files/db_fpecr.csv.gz` stops at 2024, so the 2025 FantasyPros files (`fp_ecr_weekly_2025.csv`, `fp_ecr_ros_2025.csv`)
+    must come from `db_fpecr.parquet` (no pyarrow here: the repo's `@fa/ingest` `parseParquet` reads it with
+    `NODE_OPTIONS=--max-old-space-size=11000`; 1.87M rows). `data/raw` is gitignored, so a new chat downloads again.
+- **The brainstorm's asks (Kyle, "lets keep building", then multiple choice: "Fix brainstorm asks", "Picks at going
+  rate", then "Going rate + cap"; ~10:30 PM-12 AM PST):**
+  - **Why they ran high:** the other side was judged only by its timeline's window; a contender's ×0.5 makes a 2028
+    first count 0.25 / 0.125 / 0.06, so its picks and young players were nearly free. The Nov 4 11:39 PM PST brainstorm
+    (20 ideas): 19 with contenders, 35 firsts asked, e.g. Kuzma to Memphis for Nate Ament + two firsts (+8.56 / +0.52).
+  - **Built (`packages/planner/src/nba/brainstorm.ts`):** `isCurrency` (picks, and rising young players: 25 or under,
+    worth their 82-game pace in the compete season, the old "young" rule, now one `isRising`); their side = the trade
+    without currency by their timeline + what the currency adds by the league's ×0.9, in their window's points a game;
+    `MAX_FIRSTS_EXPECTED` 1 (expected and walk-away) / `MAX_FIRSTS_ASK` 2, only on firsts we receive. Tests: the grade
+    test now recomputes their side from `gradeNbaDynastyTrade`; a currency test; the worker fixture's Miami is a
+    rebuilder with a real rotation and the Hawks have depth (a six- or seven-man roster made every rookie a starter).
+  - **Dry run on the real data** (scratch tool: the `hawks-league` snapshot of Nov 4 11:39 PM PST extracted through SQL,
+    rebuilt with `brainstormTrades`, salary checks off; the live rule reproduced the real 20 ideas exactly): 22 ideas, 18
+    firsts in the expected versions, at most one each; **the buyers are rebuilders (17 of 22)**, e.g. Kuzma to Cleveland
+    for Tidjane Salaun + a 2029 1st + a 2029 2nd. Kyle chose this knowing it. Open, for a later study: rebuilders count
+    this season's points at full weight (×0.9 starts at 1), and every pick is a bench rookie at its round's average slot.
+  - **The Monday digest** groups by tag (trade block, apron 2, contender): rebuilders' sells carry none, so on the real
+    data it would show only the three trade-block buys (Trey Murphy, Kyle Filipowski, Darius Garland). **Kyle (multiple
+    choice): "Add 'sells for picks'"**: every sell carries the `sells-for-picks` tag, a digest and page group "Our vets
+    for picks" (top three), no ranking bonus. Then **"PR, merge, deploy"**.
 - **Still open from the audit's small list:** `playoffAlive` is not read yet (it needs Yahoo's playoff bracket page, which
   exists only once the playoffs start and has never been captured).
 - **Ships with:** merge (the site's 👍, fee table, claims and "went through" changes deploy through Vercel). The trade

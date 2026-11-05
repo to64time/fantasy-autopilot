@@ -240,7 +240,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `trades.sell.names` for picks, young players or salary back; buy: a player a team shops on Slack who fits 2029-30,
   for our picks and expiring salary; absorb: a bad contract from a team over apron 2 with picks or a young player
   attached; each in ask / expected / walk-away, my side by the trade weights with today's beside, theirs by their
-  timeline; Peterson and every `untouchable` never offered; up to `maxPerSide` players a side; withholding tried only
+  timeline, their currency (picks, rising young players) at the league's ×0.9 and one first at most in the expected
+  version, two in the ask (Kyle, Nov 5 2026, "going rate + cap"; `isCurrency`, `MAX_FIRSTS_EXPECTED`); Peterson and every `untouchable` never offered; up to `maxPerSide` players a side; withholding tried only
   when a version fails on salary, flagged; picks at the round's average slot, a rebuilder's first a tie-break; the Red
   Team's objections and the GM's rebuttal as templates; Kyle's reactions: *not now* hides 14 days, *wrong team* −0.5
   a game in the ranking, *wrong player* never used for that focus, *gives too much* +0.25 a game on the floor; the top
@@ -393,7 +394,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   brainstorm** from the same reads, `lib/hawks-brainstorm.ts` `buildBrainstorm` → the `hawks-brainstorm` snapshot (my
   contracts' ends from FODS's years, `dealThrough`; my picks from FODS with the dynasty pick table; Kyle's reactions from
   `leagues.settings.tradeReactions`, `@fa/db` `recordTradeReaction`); `brainstormDigest` in `hawks-daily`: Monday from
-  9 AM PT, once, the top 3 per tag, a push to `/l/hawks/brainstorm`). **Other teams' picks**
+  9 AM PT, once, the top 3 per tag (trade block, apron 2, contenders, and since Nov 5 2026 "our vets for picks": every
+  sell), a push to `/l/hawks/brainstorm`). **Other teams' picks**
   (Kyle, Oct 28 2026; `docs/NBA-DYNASTY.md` → "Other teams' picks"): each team's Fantrax picks ride on its values
   (`HawksTeamValues.picks`) and on the map (`LeagueTeamView.picks`: counts, the window value at the round's average slot
   and its rank, the Stepien gaps, a pick as best asset; `pickTimelineNote` beside a pick on the Trades page, never a
