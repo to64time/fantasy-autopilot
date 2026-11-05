@@ -103,6 +103,8 @@ export interface RosterImport {
   periodKey: string | null;
   fetchedAt: Date;
   roster: readonly ImportedPlayer[];
+  /** The read's unresolved rows for my team: while there are any, a missing player is not taken for a drop (audit BUG-051). */
+  unresolved?: readonly unknown[];
 }
 
 /** The first import after `after` whose roster shows the move, if any. */
@@ -110,7 +112,7 @@ export interface RosterImport {
 export const CLAIM_SETTLED_MS = WAIVER_CLAIM_SETTLE_MS;
 
 export function shownByImport(a: { type: ActionType; payload: unknown }, imports: readonly RosterImport[], after: Date): RosterImport | undefined {
-  return imports.find((i) => i.fetchedAt.getTime() > after.getTime() && moveShowsOnRoster(a, i.roster));
+  return imports.find((i) => i.fetchedAt.getTime() > after.getTime() && moveShowsOnRoster(a, i.roster, { unresolved: i.unresolved }));
 }
 
 /** The outcome of a ledger row from its status and its events (actor "policy" cancels are observe mode; a Kyle reject is declined). */
@@ -183,7 +185,11 @@ export async function collectRecommendations(db: Db, league: { id: string; myTea
     eventsOf.get(e.actionId)!.push(e);
   }
   const importRows = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "roster-import"))).orderBy(asc(snapshots.fetchedAt));
-  const imports: RosterImport[] = importRows.map((s) => ({ id: s.id, periodKey: s.periodKey, fetchedAt: s.fetchedAt, roster: (s.payload as { rosters?: Record<string, ImportedPlayer[]> }).rosters?.[String(league.myTeam)] ?? [] }));
+  const imports: RosterImport[] = importRows.map((s) => {
+    const payload = s.payload as { rosters?: Record<string, ImportedPlayer[]>; unresolved?: Record<string, unknown[]> };
+    const unresolved = payload.unresolved?.[String(league.myTeam)];
+    return { id: s.id, periodKey: s.periodKey, fetchedAt: s.fetchedAt, roster: payload.rosters?.[String(league.myTeam)] ?? [], ...(unresolved?.length ? { unresolved } : {}) };
+  });
 
   const out: Recommendation[] = [];
   for (const a of rows) {

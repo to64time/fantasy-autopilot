@@ -62,16 +62,21 @@ export function moveShowsOnRoster(
  * Where a waiver claim stands, from the roster imports after it was placed: won once an import shows the move, lost
  * once an import from `settleMs` after it (the waiver period plus a day, `@fa/core` WAIVER_CLAIM_SETTLE_MS) still does
  * not, pending until then. Returns the import that decided it.
+ *
+ * An import carrying its read's `unresolved` rows (the roster-import snapshot keeps them, audit BUG-051) never shows a
+ * drop by absence; one that would show the claim but for those rows decides nothing either way.
  */
-export function waiverClaimOutcome<I extends { fetchedAt: Date; roster: readonly ImportedPlayer[] }>(
+export function waiverClaimOutcome<I extends { fetchedAt: Date; roster: readonly ImportedPlayer[]; unresolved?: readonly unknown[] }>(
   move: { type: ActionType; payload: unknown },
   placedAt: Date,
   imports: readonly I[],
   settleMs: number,
 ): { state: "won" | "lost" | "pending"; by?: I } {
-  const won = imports.find((i) => i.fetchedAt.getTime() > placedAt.getTime() && moveShowsOnRoster(move, i.roster));
+  const shows = (i: I) => moveShowsOnRoster(move, i.roster, { unresolved: i.unresolved });
+  const inconclusive = (i: I) => !shows(i) && moveShowsOnRoster(move, i.roster);
+  const won = imports.find((i) => i.fetchedAt.getTime() > placedAt.getTime() && shows(i));
   if (won) return { state: "won", by: won };
-  const settled = imports.find((i) => i.fetchedAt.getTime() >= placedAt.getTime() + settleMs);
+  const settled = imports.find((i) => i.fetchedAt.getTime() >= placedAt.getTime() + settleMs && !inconclusive(i));
   if (settled) return { state: "lost", by: settled };
   return { state: "pending" };
 }

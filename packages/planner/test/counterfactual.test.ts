@@ -4,7 +4,7 @@ import { type ImportedPlayer, moveShowsOnRoster } from "@fa/connector-manual";
 import type { PlayerWeekFact } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import {
-  type Recommendation, collapseRecommendations, describeRecommendations, gradeRecommendations, movedPlayers, outcomeFromLedger, recommendationKey, summarize,
+  type Recommendation, collapseRecommendations, describeRecommendations, gradeRecommendations, movedPlayers, outcomeFromLedger, recommendationKey, shownByImport, summarize,
 } from "../src/counterfactual";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hypeseason/ruleset.v1.json", import.meta.url), "utf8")));
@@ -184,5 +184,13 @@ describe("moveShowsOnRoster (trades)", () => {
     expect(moveShowsOnRoster({ type: "drop", payload: { add: null, drop: "wrA" } }, roster)).toBe(true);
     expect(moveShowsOnRoster({ type: "set_lineup", payload: { lineup: [{ slot: "RB", playerId: "rbX" }, { slot: "DEF", playerId: "DEF:NYJ" }] } }, roster)).toBe(true);
     expect(moveShowsOnRoster({ type: "set_lineup", payload: { lineup: [] } }, roster)).toBe(false);
+  });
+  it("shownByImport: an import whose read left rows unresolved never shows a player given away or dropped (audit BUG-051)", () => {
+    const at = (h: number) => new Date(Date.UTC(2026, 9, 27, h));
+    const trade = { type: "trade_propose" as const, payload: { team: 2, give: ["wrA"], get: ["rbX"] } };
+    const unsure = { id: "i1", periodKey: "2026-w08", fetchedAt: at(10), roster, unresolved: [{ name: "Wr A" }] };
+    expect(shownByImport(trade, [unsure], at(0))).toBeUndefined();
+    const sure = { id: "i2", periodKey: "2026-w08", fetchedAt: at(12), roster };
+    expect(shownByImport(trade, [unsure, sure], at(0))).toBe(sure);
   });
 });

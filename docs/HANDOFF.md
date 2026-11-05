@@ -38,12 +38,23 @@ listed but not offered to cloud sessions), so he picked (multiple choice) **"Fix
   `apps/web/test/hawks-league.test.ts` and `free-agents.test.ts` (skip → drafted again; Done → answered done),
   `packages/players/test/players.test.ts` (no shared ids in the committed crosswalk; exclusions). CLAUDE.md (Repo layout
   → players; the audit behaviour list) and `docs/YAHOO-CONNECTOR.md` updated.
-- **Still open from the audit's small list:** the Trades page could show `feesUnknown` rows; the roster import could keep
-  unresolved rows for the graders; `playoffAlive` is not read yet.
-- **Ships with:** merge (the site's 👍 fix deploys through Vercel). The trade change reaches HypeSeason with the PC
-  loop update (`git pull`, `pnpm install`, restart), the same update 4a says is due before Thursday's T-90 (~3:45 PM
-  PST). The crosswalk change reaches the worker with the next **Deploy jobs**; it touches three retired players only,
-  so it can wait for whatever deploys next.
+- **Then (Kyle: "lets keep building"), two more from the audit's small list:**
+  - **The Hawks Trades page's fee table** shows every season FODS lists: a season a traded salary is unknown for keeps
+    its payroll and fee before, with "unknown" after (`feeTableRows`); it used to drop those rows and leave only the
+    note.
+  - **Unresolved rows for the graders (BUG-051's other half):** a Yahoo roster import now saves each team's unresolved
+    rows in the snapshot (`payload.unresolved`, only when there are any), and every grader passes them to
+    `moveShowsOnRoster`: the scorecard's recommendation outcomes (`shownByImport`), the waiver-claim reading
+    (`waiverClaimOutcome`: a read that would show the claim but for its unresolved rows decides neither won nor lost),
+    the Activity pages' claims and the Trades page's "went through". A pasted team merged into a full import drops the
+    base's unresolved rows for that team only. Snapshots saved before this carry none, so they read as before.
+- **Still open from the audit's small list:** `playoffAlive` is not read yet (it needs Yahoo's playoff bracket page, which
+  exists only once the playoffs start and has never been captured).
+- **Ships with:** merge (the site's 👍, fee table, claims and "went through" changes deploy through Vercel). The trade
+  change and the roster import's unresolved rows reach HypeSeason with the PC loop update (`git pull`, `pnpm install`,
+  restart), the same update 4a says is due before Thursday's T-90 (~3:45 PM PST). The scorecard's reading
+  (`grade-week`) and the crosswalk change reach the worker with the next **Deploy jobs**; neither is urgent (three
+  retired players; the scorecard runs Tuesdays).
 
 ## Session 4a, Wed Nov 4 (from 11 AM PST) — status check; the Yahoo standings were never read (fixed)
 A cloud chat opened on two repos (so this repo's `.claude/settings.json` was not loaded). Branch `claude/amazing-dirac-govdsy`.

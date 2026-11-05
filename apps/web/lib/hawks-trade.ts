@@ -219,6 +219,21 @@ function payrollShare(e: FeeEntry, season: string): { amount: number } | { unkno
   return e.contract.years.some((y) => y.season === season) ? { unknown: "FODS shows no salary" } : { unknown: "FODS shows this season's salary only" };
 }
 
+/**
+ * The fee table's rows in season order: every season with both sides' salaries known, and every season left out of
+ * `fees` (`feesUnknown`) with what is known before the trade and the after columns empty, so the table shows each
+ * season FODS lists and the notes below it say why a row has no "after".
+ */
+export type FeeTableRow = ({ known: true } & FeeChange) | { known: false; season: string; payrollBefore: number; feeBefore: number };
+
+export function feeTableRows(result: Pick<HawksTradeResult, "fees" | "feesUnknown">): FeeTableRow[] {
+  const rows: FeeTableRow[] = [
+    ...result.fees.map((f) => ({ known: true as const, ...f })),
+    ...(result.feesUnknown ?? []).map((u) => ({ known: false as const, season: u.season, payrollBefore: u.payrollBefore, feeBefore: u.feeBefore })),
+  ];
+  return rows.sort((a, b) => a.season.localeCompare(b.season));
+}
+
 /** A season left out of the fee table: what is known before the trade, and whose salary is not. */
 export interface FeeUnknown {
   season: string;

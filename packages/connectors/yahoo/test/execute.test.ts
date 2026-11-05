@@ -370,6 +370,20 @@ describe("importRosters", () => {
     expect(rosters["6"]).toHaveLength(16);
     expect((snap!.payload as { tradeOffers: unknown[] }).tradeOffers).toEqual([]);
     expect(r.tradeOffers).toEqual([]);
+    // Every row resolved: no unresolved block.
+    expect(snap!.payload).not.toHaveProperty("unresolved");
+    await close();
+  });
+  it("keeps each team's unresolved rows beside its roster, so a later grader never reads the missing player as dropped (audit BUG-051)", async () => {
+    const { db, close } = await league("observe");
+    // One of my rows names a player the crosswalk does not know.
+    const stranger: ScrapeRow = { ...team6.find((r) => r.slot === "BN" && !r.yahooId.startsWith("DEF:"))!, yahooId: "99999991", name: "Nobody Known" };
+    const r = await importRosters(db, new RecordedBrowser(pages([...scrape, stranger])), { ref, teams, leagueId: "hypeseason", period, ruleset, index });
+    expect(r.problems.map((x) => x.team)).toEqual([6]);
+    const [snap] = await db.select().from(snapshots);
+    const unresolved = (snap!.payload as { unresolved?: Record<string, Array<{ name: string }>> }).unresolved;
+    expect(Object.keys(unresolved ?? {})).toEqual(["6"]);
+    expect(unresolved!["6"]!.map((u) => u.name)).toEqual(["Nobody Known"]);
     await close();
   });
   it("stores the trade offers pending on our own team page beside the rosters", async () => {

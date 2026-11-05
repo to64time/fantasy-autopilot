@@ -182,7 +182,8 @@ export async function answerOffer(db: Db, input: { leagueId: string; periodKey: 
 }
 
 export type TradeRow = { id: string; type: string; status: string; periodKey: string; payload: unknown; explanation: unknown; createdAt: Date; updatedAt: Date };
-type Import = { fetchedAt: Date; roster: ImportedPlayer[] };
+/** My roster in one import, with the read's unresolved rows (a missing player may be one of them: audit BUG-051). */
+type Import = { fetchedAt: Date; roster: ImportedPlayer[]; unresolved?: readonly unknown[] };
 
 /** Every trade row of the league, newest first. */
 export async function tradeRows(db: Db, leagueId: string, limit = 40): Promise<TradeRow[]> {
@@ -201,11 +202,15 @@ export const OPEN_STATUSES = new Set(["proposed", "awaiting_approval", "alerted"
  * How a proposal or an accepted offer ended, from my roster in the imports after it: "went through" once an import
  * shows the players moved; otherwise its ledger status says where it stands (a reject never moves anyone).
  */
-export function tradeOutcome<R>(row: TradeRow, imports: ReadonlyArray<{ fetchedAt: Date; roster: R }>, shows: (move: { type: ActionType; payload: unknown }, roster: R) => boolean): string {
+export function tradeOutcome<R>(
+  row: TradeRow,
+  imports: ReadonlyArray<{ fetchedAt: Date; roster: R; unresolved?: readonly unknown[] }>,
+  shows: (move: { type: ActionType; payload: unknown }, roster: R, read: { unresolved?: readonly unknown[] }) => boolean,
+): string {
   const p = (row.payload ?? {}) as { decision?: string };
   if (row.type === "trade_respond" && p.decision === "reject") return row.status === "confirmed" || row.status === "reported_done" ? "rejected" : statusLabel(row.status);
   const after = imports.filter((i) => i.fetchedAt.getTime() > row.createdAt.getTime());
-  if (after.some((i) => shows({ type: row.type as ActionType, payload: row.payload }, i.roster))) return "went through";
+  if (after.some((i) => shows({ type: row.type as ActionType, payload: row.payload }, i.roster, { unresolved: i.unresolved }))) return "went through";
   if (row.status === "confirmed" || row.status === "reported_done") return row.type === "trade_propose" ? "sent; not accepted yet" : "accepted; not on the roster yet";
   return statusLabel(row.status);
 }
@@ -223,9 +228,13 @@ export function filterQuery(f: IdeaFilters): string {
 /** My roster in each import since `since`, oldest first (the history's "went through"). */
 export async function myRosterImports(db: Db, leagueId: string, myTeam: number, since: Date): Promise<Import[]> {
   const found = await db
-    .select({ fetchedAt: snapshots.fetchedAt, roster: sql<Import["roster"] | null>`${snapshots.payload}->'rosters'->(${String(myTeam)}::text)` })
+    .select({
+      fetchedAt: snapshots.fetchedAt,
+      roster: sql<Import["roster"] | null>`${snapshots.payload}->'rosters'->(${String(myTeam)}::text)`,
+      unresolved: sql<unknown[] | null>`${snapshots.payload}->'unresolved'->(${String(myTeam)}::text)`,
+    })
     .from(snapshots)
     .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, "roster-import"), gt(snapshots.fetchedAt, since)))
     .orderBy(asc(snapshots.fetchedAt));
-  return found.map((f) => ({ fetchedAt: f.fetchedAt, roster: f.roster ?? [] }));
+  return found.map((f) => ({ fetchedAt: f.fetchedAt, roster: f.roster ?? [], ...(f.unresolved?.length ? { unresolved: f.unresolved } : {}) }));
 }

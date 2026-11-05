@@ -556,7 +556,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `slot` and the executor starts the added player there after the add; a move already on Yahoo when its turn comes is
   confirmed from that read ("already on Yahoo, nothing posted"); trades too (Nov 5 2026): a trade row is marked
   (`TRADE_SENDING_NOTE`) right before each send, and after such a mark with no outcome the next pass judges its first
-  read as that send's re-read (an accept the roster shows is confirmed whoever made it); a defense drop sends its numeric Yahoo id;
+  read as that send's re-read (an accept the roster shows is confirmed whoever made it); a roster import keeps each
+  team's unresolved rows (`payload.unresolved`) and no grader (scorecard, claims, the Trades page) reads a missing player
+  as dropped from a read that has any (Nov 5 2026); a defense drop sends its numeric Yahoo id;
   `last_pass_at` moves only on passes that run moves; the PC loop pushes outcomes however a pass ends.
 - **NFL plan:** players keep the team Yahoo's row shows (free agents: FantasyPros' row), not the crosswalk's; a name match
   whose crosswalk Yahoo id differs is unresolved; lineup payloads sorted by player id and pure flex shuffles dropped;
