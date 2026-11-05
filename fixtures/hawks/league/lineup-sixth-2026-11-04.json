@@ -1,0 +1,343 @@
+{
+ "note": "Each league roster's 6th-best dynasty value in the window's later seasons (index 0 = 2027-28 ... 3 = 2030-31), from the hawks-league snapshot of Nov 4 2026 11:39 PM PST (values[team].dynasty.values[].later, every rostered player with dynasty values, G-League included), extracted by SQL on Nov 5 2026. With the lineup count (top 6 in full, the rest x 0.3) a player worth x adds max(0.3x, x - 0.7 * sixth): the only roster number the pick study needs (docs/BRAINSTORM-STUDY.md -> B1).",
+ "snapshot": "hawks-league 2026-11-04T23:39:24.806-08:00",
+ "currentSeason": 2027,
+ "seasons": [
+  2028,
+  2029,
+  2030,
+  2031
+ ],
+ "teams": [
+  {
+   "teamId": "ey8ec4urmo1jpsti",
+   "name": "Atlanta Hawks",
+   "sixth": [
+    772.0,
+    677.0,
+    557.0,
+    462.0
+   ],
+   "players": 17
+  },
+  {
+   "teamId": "n506h542mo1jpstj",
+   "name": "Boston Celtics",
+   "sixth": [
+    1200.0,
+    1172.0,
+    1029.0,
+    766.0
+   ],
+   "players": 18
+  },
+  {
+   "teamId": "swa0oyyamo1jpsti",
+   "name": "Brooklyn Nets",
+   "sixth": [
+    937.0,
+    954.0,
+    853.0,
+    763.0
+   ],
+   "players": 13
+  },
+  {
+   "teamId": "xrzweflomo1jpstj",
+   "name": "Charlotte Hornets",
+   "sixth": [
+    1016.0,
+    964.0,
+    864.0,
+    756.0
+   ],
+   "players": 18
+  },
+  {
+   "teamId": "4cdfwzztmo1jpsti",
+   "name": "Chicago Bulls",
+   "sixth": [
+    559.0,
+    605.0,
+    539.0,
+    446.0
+   ],
+   "players": 17
+  },
+  {
+   "teamId": "z76sg6tsmo1jpsti",
+   "name": "Cleveland Cavaliers",
+   "sixth": [
+    782.0,
+    845.0,
+    838.0,
+    829.0
+   ],
+   "players": 22
+  },
+  {
+   "teamId": "xi63kixomo1jpstj",
+   "name": "Dallas Mavericks",
+   "sixth": [
+    794.0,
+    772.0,
+    730.0,
+    688.0
+   ],
+   "players": 24
+  },
+  {
+   "teamId": "n8oc3tr2mo1jpstj",
+   "name": "Denver Nuggets",
+   "sixth": [
+    1006.0,
+    847.0,
+    745.0,
+    545.0
+   ],
+   "players": 16
+  },
+  {
+   "teamId": "vahjirtkmo1jpstj",
+   "name": "Detroit Pistons",
+   "sixth": [
+    646.0,
+    530.0,
+    412.0,
+    295.0
+   ],
+   "players": 14
+  },
+  {
+   "teamId": "o7bgp8f3mo1jpstj",
+   "name": "Golden State Warriors",
+   "sixth": [
+    983.0,
+    1058.0,
+    942.0,
+    769.0
+   ],
+   "players": 15
+  },
+  {
+   "teamId": "chbdztyimo1jpstj",
+   "name": "Houston Rockets",
+   "sixth": [
+    684.0,
+    481.0,
+    475.0,
+    405.0
+   ],
+   "players": 17
+  },
+  {
+   "teamId": "81imbx1nmo1jpstj",
+   "name": "Indiana Pacers",
+   "sixth": [
+    961.0,
+    860.0,
+    710.0,
+    557.0
+   ],
+   "players": 24
+  },
+  {
+   "teamId": "83t7atzdmo1jpstj",
+   "name": "Los Angeles Clippers",
+   "sixth": [
+    993.0,
+    1041.0,
+    966.0,
+    929.0
+   ],
+   "players": 16
+  },
+  {
+   "teamId": "moll1pqfmo1jpstj",
+   "name": "Los Angeles Lakers",
+   "sixth": [
+    838.0,
+    762.0,
+    713.0,
+    651.0
+   ],
+   "players": 17
+  },
+  {
+   "teamId": "w5swaj3gmo1jpstj",
+   "name": "Memphis Grizzlies",
+   "sixth": [
+    1184.0,
+    1129.0,
+    979.0,
+    890.0
+   ],
+   "players": 24
+  },
+  {
+   "teamId": "5plpm1skmo1jpstj",
+   "name": "Miami Heat",
+   "sixth": [
+    844.0,
+    740.0,
+    664.0,
+    443.0
+   ],
+   "players": 18
+  },
+  {
+   "teamId": "arndseb2mo1jpsti",
+   "name": "Milwaukee Bucks",
+   "sixth": [
+    1195.0,
+    1152.0,
+    1102.0,
+    1054.0
+   ],
+   "players": 13
+  },
+  {
+   "teamId": "el70y9qdmo1jpstj",
+   "name": "Minnesota Timberwolves",
+   "sixth": [
+    1203.0,
+    1125.0,
+    1007.0,
+    863.0
+   ],
+   "players": 25
+  },
+  {
+   "teamId": "r0rf6p3bmo1jpstj",
+   "name": "New Orleans Pelicans",
+   "sixth": [
+    1121.0,
+    1088.0,
+    1023.0,
+    938.0
+   ],
+   "players": 17
+  },
+  {
+   "teamId": "ntqrpbj7mo1jpstj",
+   "name": "New York Knicks",
+   "sixth": [
+    1047.0,
+    949.0,
+    809.0,
+    665.0
+   ],
+   "players": 15
+  },
+  {
+   "teamId": "7mrroyt3mo1jpsti",
+   "name": "Oklahoma City Thunder",
+   "sixth": [
+    1006.0,
+    887.0,
+    800.0,
+    793.0
+   ],
+   "players": 20
+  },
+  {
+   "teamId": "nc9617e5mo1jpsti",
+   "name": "Orlando Magic",
+   "sixth": [
+    1085.0,
+    898.0,
+    696.0,
+    550.0
+   ],
+   "players": 16
+  },
+  {
+   "teamId": "jm9endj9mo1jpstj",
+   "name": "Philadelphia 76ers",
+   "sixth": [
+    1184.0,
+    1045.0,
+    885.0,
+    795.0
+   ],
+   "players": 18
+  },
+  {
+   "teamId": "zq9qshezmo1jpstj",
+   "name": "Phoenix Suns",
+   "sixth": [
+    1141.0,
+    989.0,
+    899.0,
+    786.0
+   ],
+   "players": 23
+  },
+  {
+   "teamId": "o2w0x90tmo1jpsti",
+   "name": "Portland Trail Blazers",
+   "sixth": [
+    730.0,
+    690.0,
+    579.0,
+    473.0
+   ],
+   "players": 15
+  },
+  {
+   "teamId": "n4w6rz9kmo1jpstj",
+   "name": "Sacramento Kings",
+   "sixth": [
+    856.0,
+    793.0,
+    715.0,
+    516.0
+   ],
+   "players": 15
+  },
+  {
+   "teamId": "pfs3odd6mo1jpstj",
+   "name": "San Antonio Spurs",
+   "sixth": [
+    1503.0,
+    1401.0,
+    1231.0,
+    1093.0
+   ],
+   "players": 21
+  },
+  {
+   "teamId": "ajywxgydmo1jpstj",
+   "name": "Toronto Raptors",
+   "sixth": [
+    970.0,
+    945.0,
+    863.0,
+    754.0
+   ],
+   "players": 21
+  },
+  {
+   "teamId": "qdkzaiycmo1jpstj",
+   "name": "Utah Jazz",
+   "sixth": [
+    817.0,
+    782.0,
+    763.0,
+    758.0
+   ],
+   "players": 17
+  },
+  {
+   "teamId": "wl5cs2g9mo1jpstj",
+   "name": "Washington Wizards",
+   "sixth": [
+    1180.0,
+    1079.0,
+    959.0,
+    834.0
+   ],
+   "players": 21
+  }
+ ]
+}

@@ -62,6 +62,26 @@ Data: ESPN's draft files and box scores, drafts 2003-2025 (`data/raw/nba/history
 - *Rule:* P1 ships if its test summary beats P0's and a paired bootstrap by draft year (1,000 draws, seeded) puts the
   90% interval of the difference below 0. Else P0 stays.
 
+**B1, fixed before the first run (Nov 5 2026, ~2 PM PST):**
+- *The lineup gain.* With the lineup count (top 6 in full, the rest × 0.3; `NBA_TRADE_WEIGHTS`), a player worth `x`
+  added to a roster whose 6th-best value is `v6` adds `g(x, v6) = max(0.3·x, x − 0.7·v6)`, so each roster is its
+  `v6` in each later season: `fixtures/hawks/league/lineup-sixth-2026-11-04.json` (the Nov 4 night's map, 30 rosters,
+  2027-28 … 2030-31). Career year `y` is put on the rosters' season `min(y, 4)` of that list (y = 1 → 2027-28;
+  y = 4 and 5 → 2030-31). A test checks `g` against `teamValue` on random rosters.
+- *Two levels.* **B1-round decides the live rule**, since every live pick's slot is unknown: P0 = `g` of the S1 round
+  value (`roundPickValue`, the mean of the round's 30 slot values, train fit); P1 = the mean of `g` over every train
+  outcome of the round (career year `y`). **B1-slot** is reported for B2 (a pick with a projected slot): P0 = `g` of
+  S1 at slot `n`; P1 = the mean of `g` over the train picks within ±3 overall slots of `n`.
+- *Samples, split, matching:* the S1 study's own (`buildDraftSamples`, drafts 2003-2014 train with `d + y ≤ 2017`,
+  2015-2025 test with `d + y ≤ 2026`, unmatched picks dropped or zero as there).
+- *Metric:* over every (test pick, roster) pair with an outcome, RMSE of the predicted gain against `g(P_y, v6)`, per
+  `y`; summary `Σ_y 0.9^{y−1} RMSE_y`. Also the mean error (bias) per `y` and per slot band (1-5, 6-14, 15-30, 31-60).
+- *Rule:* P1 replaces P0 (at that level) if its test summary is lower and the 90% interval of `summary(P1) −
+  summary(P0)` over 1,000 bootstrap draws of the test draft years (seed 20261105) is below 0. Else P0 stays.
+- *Then:* if B1-round passes, the change is the round value in `pickWindowValues` (a pick's season value becomes the
+  value whose lineup gain on a typical roster equals the outcome spread's) — that mapping is its own step, shown to Kyle
+  before it ships, since the study scores gains, not the stored number.
+
 **B2 — the slot.** Candidates for a pick in draft `Y` from a team with a lineup-value rank `r` today:
 - *R0 (live):* the round's mean slot.
 - *R1:* the expected slot from `r` through the CBA's lottery (Pg. 10: 3-2-1 for the 16 non-playoff teams, relegated
