@@ -62,7 +62,8 @@ export function earlyRanks(season: readonly TeamSeason[], n: number = SLOTS_STUD
  * through 12th once they equal them, worst first; the 14 playoff teams 17th-30th in inverse record order. Returns each
  * worst-first position's expected `value(slot)`, `draws` seeded draws.
  */
-export function lotteryExpectation(value: (slot: number) => number, draws: number = SLOTS_STUDY.draws, seed: number = SLOTS_STUDY.lotterySeed): number[] {
+export function lotteryExpectation(value: (slot: number) => number, draws: number = SLOTS_STUDY.draws, seed: number = SLOTS_STUDY.lotterySeed, floorRule: LotteryFloor = "force"): number[] {
+  if (floorRule === "nba") return nbaLottery(value, draws, seed);
   const balls = [2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1];
   const relegated = 3;
   const floor = 12;
@@ -93,6 +94,64 @@ export function lotteryExpectation(value: (slot: number) => number, draws: numbe
       sum[pick]! += value(s++);
       left.splice(left.indexOf(pick), 1);
     }
+  }
+  const out = sum.map((v) => v / draws);
+  for (let w = balls.length + 1; w <= SLOTS_STUDY.teams; w++) out[w - 1] = value(w);
+  return out;
+}
+
+/**
+ * How the relegated teams' 12th-pick floor is applied. `force` (the pre-registered reading): drawn slot by slot, the
+ * relegated teams take the slots left through 12th once they equal them. `nba` (Kyle, Nov 5 2026: "it's the same way
+ * the NBA does it, study the NBA rules"): all 16 drawn freely, then a relegated team that fell below 12th moves up to
+ * end at 12th (worst record first) and the others shift down; this reproduces the NBA's published 3-2-1 odds (bottom
+ * three 5.4% for No. 1, about 16% top 3 and 61% top 10, average No. 8; the 4th-10th worst 8.1% / 24% / 73%, average
+ * 7; the 9/10 seeds 5.4% / 16% / 59%, average 9; the 7-v-8 losers 2.7% / 35% top 10, average 12).
+ */
+export type LotteryFloor = "force" | "nba";
+
+/** The NBA's 3-2-1 draw: all 16 lottery slots by balls, then the relegated floor by moving up (`LotteryFloor` "nba"). */
+function nbaLottery(value: (slot: number) => number, draws: number, seed: number): number[] {
+  const balls = [2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1];
+  const relegated = 3;
+  const floor = 12;
+  const sum = new Array<number>(SLOTS_STUDY.teams).fill(0);
+  const rnd = seededRandom(seed);
+  for (let d = 0; d < draws; d++) {
+    const left = balls.map((_, i) => i);
+    const order: number[] = [];
+    while (left.length) {
+      const total = left.reduce((t, i) => t + balls[i]!, 0);
+      let x = rnd() * total;
+      let pick = left[left.length - 1]!;
+      for (const i of left) {
+        x -= balls[i]!;
+        if (x < 0) {
+          pick = i;
+          break;
+        }
+      }
+      order.push(pick);
+      left.splice(left.indexOf(pick), 1);
+    }
+    // Relegated teams drawn in the top 12 keep their slots; those that fell take the latest free slots through 12th,
+    // worst record first in the earlier of them; the other teams fill the rest in draw order.
+    const fell = order.slice(floor).filter((i) => i < relegated).sort((a, b) => a - b);
+    const final = new Array<number>(order.length).fill(-1);
+    order.slice(0, floor).forEach((i, s) => {
+      if (i < relegated) final[s] = i;
+    });
+    const free = final.slice(0, floor).map((v, s) => (v === -1 ? s : -1)).filter((s) => s >= 0);
+    const slotsForFell = free.slice(free.length - fell.length);
+    fell.forEach((i, j) => {
+      final[slotsForFell[j]!] = i;
+    });
+    const rest = order.filter((i) => i >= relegated);
+    let r = 0;
+    for (let s = 0; s < final.length; s++) if (final[s] === -1) final[s] = rest[r++]!;
+    final.forEach((i, s) => {
+      sum[i]! += value(s + 1);
+    });
   }
   const out = sum.map((v) => v / draws);
   for (let w = balls.length + 1; w <= SLOTS_STUDY.teams; w++) out[w - 1] = value(w);

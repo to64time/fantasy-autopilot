@@ -2,7 +2,7 @@
  * The brainstorm study's B2 (docs/BRAINSTORM-STUDY.md, rules fixed Nov 5 2026 before the first run): a team's own
  * first by its strength now (R1) against the round's mean slot (R0), per horizon 0-3, on ESPN's box scores 2005-2026
  * and the league's lottery as read for the study.
- *   pnpm backtest:nba:slots [--raw ./data/raw/nba/history] [--out docs/backtest/brainstorm-b2.json]
+ *   pnpm backtest:nba:slots [--raw ./data/raw/nba/history] [--out docs/backtest/brainstorm-b2.json] [--floor force|nba]
  * Inputs (gitignored): player_box_<2005-2026>.parquet. Reports only: nothing in fixtures/models/ is written.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -17,6 +17,8 @@ const { values } = parseArgs({
     raw: { type: "string", default: "./data/raw/nba/history" },
     fit: { type: "string", default: "fixtures/models/nba-dynasty-v1.json" },
     out: { type: "string", default: "docs/backtest/brainstorm-b2.json" },
+    /** "force" (the pre-registered reading) or "nba" (the NBA's published draw, Kyle Nov 5 2026). */
+    floor: { type: "string", default: "force" },
   },
 });
 const t0 = Date.now();
@@ -53,8 +55,10 @@ const fit = JSON.parse(readFileSync(values.fit!, "utf8")) as DynastyFit;
 const slotFit = { ...fit, draft: { rule: fit.draft.rule, years: fit.draft.years } } as DynastyFit;
 const W = (n: number) => Array.from({ length: SLOTS_STUDY.windowYears }, (_, i) => SLOTS_STUDY.decay ** i * draftSlotValue(slotFit, n, i + 1)).reduce((a, b) => a + b, 0);
 const R0 = Array.from({ length: 30 }, (_, i) => W(i + 1)).reduce((a, b) => a + b, 0) / 30;
-const V = lotteryExpectation(W);
-const expectedSlot = lotteryExpectation((n) => n);
+const floorRule = (values.floor === "nba" ? "nba" : "force") as "nba" | "force";
+const V = lotteryExpectation(W, SLOTS_STUDY.draws, SLOTS_STUDY.lotterySeed, floorRule);
+const expectedSlot = lotteryExpectation((n) => n, SLOTS_STUDY.draws, SLOTS_STUDY.lotterySeed, floorRule);
+console.log(`lottery floor rule: ${floorRule}`);
 console.log(`W(n): 1st ${W(1).toFixed(0)}, 8th ${W(8).toFixed(0)}, 16th ${W(16).toFixed(0)}, 30th ${W(30).toFixed(0)}; R0 (round mean) ${R0.toFixed(0)}`);
 console.log(`V by final rank, worst first: ${V.map((v) => v.toFixed(0)).join(" ")}`);
 console.log(`expected slot, worst first: ${expectedSlot.map((v) => v.toFixed(1)).join(" ")}`);
@@ -70,7 +74,7 @@ for (const v of variants) {
     console.log(`  k=${h.k}: train ${h.trainPairs}, test ${h.testPairs}; RMSE R0 ${h.rmse.R0.toFixed(1)}, R1 ${h.rmse.R1.toFixed(1)}; R1 − R0 ${h.bootstrap.diff.mean.toFixed(1)} [${h.bootstrap.diff.lo.toFixed(1)}, ${h.bootstrap.diff.hi.toFixed(1)}] -> ${h.decision}; table (best bucket first) ${h.table.map((x) => x.toFixed(0)).join(" / ")}`);
 }
 
-const report = { study: "docs/BRAINSTORM-STUDY.md → B2", ranAt: new Date().toISOString(), rules: SLOTS_STUDY, fit: fit.version, data: dataLog, W: Array.from({ length: 30 }, (_, i) => W(i + 1)), R0, V, expectedSlot, variants };
+const report = { study: "docs/BRAINSTORM-STUDY.md → B2", ranAt: new Date().toISOString(), rules: SLOTS_STUDY, floorRule, fit: fit.version, data: dataLog, W: Array.from({ length: 30 }, (_, i) => W(i + 1)), R0, V, expectedSlot, variants };
 mkdirSync(dirname(values.out!), { recursive: true });
 writeFileSync(values.out!, `${JSON.stringify(report, null, 2)}\n`);
 console.log(`\nreport -> ${values.out} (${Date.now() - t0} ms)`);

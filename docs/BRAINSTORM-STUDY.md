@@ -197,8 +197,22 @@ top-5 team now and 1.3 when it is a bottom-5 team; next season's, about 0.7 and 
 strength has mixed enough that the round's average is as good. The NBA analog is the pessimistic one (ten games of
 point differential), so the league's own lineup-value rank should do at least as well.
 
-**Not live.** Shipping needs: (1) the commissioner's answers on the lottery (the study's reading moves the levels for
-the lottery teams, not the direction; a live rule is never guessed); (2) Kyle's choice of how the table meets v1.2's
-round values (a ratio `table / R0` on the round value is the simple form); (3) second-round picks (order (D), not in
-this study) staying at the round value.
+**The NBA's own draw (Kyle, Nov 5 2026, ~3:15 PM PST: "dont ask the commish ask me. but its the same way the nba does it so
+study the nba rules").** The NBA's 3-2-1 lottery (approved 29-1 by the Board of Governors for the 2027 draft): 16
+teams, 37 balls, all 16 picks drawn; the 3 worst 2 balls and no lower than 12th, the 4th-10th worst 3 balls, the 9th
+and 10th seeds of each conference 2, the losers of each 7-v-8 play-in game 1 (kept even if they win the 8th seed);
+no 1st in consecutive drafts, no top 5 three drafts running; the league may cut odds for tanking. Published odds (Ira
+Winderman, Sun Sentinel): bottom three 5.4% for No. 1, 16% top 3, 28% top 5, 61% top 10, average No. 8; the 4th-10th
+worst 8.1% / 24% / 39% / 73%, average 7; the 9/10 seeds 5.4% / 16% / 59% top 10, average 9; the 7-v-8 losers 2.7% /
+35% top 10, average 12. The study's pre-registered floor (relegated teams forced into the last slots through 12th)
+gives the bottom three 66% top 10; drawing all 16 freely and then moving a relegated team that fell below 12th up to
+12th (`LotteryFloor` "nba") reproduces the published chart (5.4% / 17% / 60%, average 8.1; the other groups match), so
+that is the NBA's mechanism, and B2 was re-run with it (`--floor nba`, `docs/backtest/brainstorm-b2-nba.json`):
+**the same decisions** (k = 0: −191.7 [−264.9, −120.8]; k = 1: −61.0 [−99.7, −25.0]; k = 2: +11.1; k = 3: +4.2),
+tables within 3 points of the pre-registered run. Still not modelled: conferences (overall record stands in), the
+"no 1st twice / no top 5 three times" rule, the tanking penalties.
+
+**Not live yet.** Kyle (multiple choice): the lottery is the NBA's (no commissioner question), and **"Scale by ratio"**:
+a team's own first this season and next = v1.2's round value × `table / R0` for its rank bucket, shown before/after
+first. Second-round picks (order (D), not in this study) stay at the round value.
 

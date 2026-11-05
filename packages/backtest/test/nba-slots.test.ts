@@ -60,3 +60,33 @@ describe("ranks and the variant", () => {
     }
   });
 });
+
+describe("the NBA's own 3-2-1 draw (Kyle, Nov 5 2026: study the NBA rules)", () => {
+  const n = 100_000;
+  const p = (f: (s: number) => boolean) => lotteryExpectation((s) => (f(s) ? 1 : 0), n, 13, "nba");
+  it("reproduces the NBA's published odds within sampling error", () => {
+    const one = p((s) => s === 1);
+    const top10 = p((s) => s <= 10);
+    const avg = lotteryExpectation((s) => s, n, 13, "nba");
+    const near = (x: number, y: number, tol: number) => expect(Math.abs(x - y)).toBeLessThan(tol);
+    near(one[0]!, 2 / 37, 0.005); // bottom three: 5.4%
+    near(one[5]!, 3 / 37, 0.005); // 4th-10th worst: 8.1%
+    near(one[12]!, 2 / 37, 0.005); // 9/10 seeds: 5.4%
+    near(one[15]!, 1 / 37, 0.004); // 7-v-8 losers: 2.7%
+    near(top10[0]!, 0.61, 0.02);
+    near(top10[5]!, 0.73, 0.02);
+    near(top10[12]!, 0.59, 0.02);
+    near(top10[15]!, 0.35, 0.02);
+    near(avg[0]!, 8, 0.3);
+    near(avg[5]!, 7.4, 0.3);
+    near(avg[12]!, 9, 0.3);
+    near(avg[15]!, 11.6, 0.4);
+  });
+  it("never puts a relegated team below 12th, nor a lottery team below 16th", () => {
+    const below12 = p((s) => s > 12);
+    const below16 = p((s) => s > 16);
+    for (let w = 1; w <= 3; w++) expect(below12[w - 1]).toBe(0);
+    for (let w = 1; w <= 16; w++) expect(below16[w - 1]).toBe(0);
+  });
+});
+
