@@ -233,3 +233,19 @@ interval of the difference below 0, 1,000 draws by origin season, seed 20261105 
 team's second is worth more than the round's average (the 7-v-8 losers' most: their average first-round slot, 11.6,
 puts their second near 35th), a playoff team's less; the question is whether the strength now predicts it.
 
+### B2-2nd (run Nov 5 2026, 3:54 PM PST, after the rules' commit `1b42a27` at 3:53; `docs/backtest/brainstorm-b2-second.json`)
+R0 (the second round's mean slot value) 712; `V2` under the NBA's draw: the 10 worst about 857-876, the 9/10 seeds 920,
+the 7-v-8 losers 1025, the playoff teams 624 down to 402.
+
+| Horizon `k` | RMSE R0 | RMSE R1 | R1 − R0, 90% interval | Decision | R1 by early rank, best bucket first |
+|---|---|---|---|---|---|
+| 0 | 206.6 | 175.5 | −30.9 [−43.1, −18.1] | **R1** | 496 / 627 / 721 / 753 / 824 / 854 |
+| 1 | 206.6 | 197.2 | −9.5 [−15.7, −2.8] | **R1** | 542 / 655 / 737 / 768 / 756 / 816 |
+| 2 | 206.6 | 208.2 | +1.6 [−6.1, +10.2] | R0 | 591 / 693 / 749 / 715 / 735 / 791 |
+| 3 | 206.6 | 206.5 | +0.1 [−6.5, +6.7] | R0 | 642 / 706 / 742 / 756 / 709 / 719 |
+
+Beside it: buckets of ten and the prior season's rank pass at k = 0 and 1 too, fail at 2 and 3. **Ratios (every
+season's pairs):** k = 0: 0.697 / 0.915 / 0.998 / 1.047 / 1.143 / 1.201; k = 1: 0.811 / 0.922 / 1.007 / 1.051 / 1.049 /
+1.16. The same shape as the firsts', a little flatter. Not live: shipping adds a second-round row to the fit's
+`draft.byRank` (`round: 2`), Kyle's call.
+

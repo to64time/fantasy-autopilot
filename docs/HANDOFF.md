@@ -76,6 +76,10 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   brainstorm and the Trades page count it (property test: equal to `gradeNbaDynastyTrade` with `theirs` on random
   rosters). The sweep passes `isCurrency` with tonight's ages and the compete season. Live with the next sweep after
   **Deploy jobs**.
+- **B2-2nd (Kyle: "keep building"; rules `1b42a27` 3:53 PM PST, run 3:54 PM PST):** a team's own second by its
+  strength now, its slot by the NBA's order (inverse lottery 31st-46th, playoff teams 47th-60th): passes at k = 0
+  (−30.9 [−43.1, −18.1]) and k = 1 (−9.5 [−15.7, −2.8]), not 2-3. Ratios k = 0: 0.697 … 1.201; k = 1: 0.811 … 1.16.
+  Not live (needs a `round: 2` row in `draft.byRank`; Kyle's call).
 - **Open:** the one number overstates a first on thin rosters (the Hawks' by about 80 a season) and understates it on
   deep ones; the exact per-roster version is the follow-up. Next in the study: **B2** (a pick's slot from its team's
   strength through the league lottery; Kyle picked "B2: slot from strength").
