@@ -50,7 +50,12 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   (scratch, salary checks off; v1.1 reproduces 4b's dry run exactly) still has 22 ideas and 18 firsts asked, the asks
   moving to 2029-30 firsts and more contender / middle buyers. The worker test's Miami got later picks (a near first now
   costs a rebuilder more than an old vet is worth). Pick wording on the site and in the grade's reasons updated.
-  `pnpm test` 144 files, 1,227 passed, 5 skipped; typecheck clean. Live with the next plan / sweep after **Deploy jobs**.
+  `pnpm test` 144 files, 1,227 passed, 5 skipped; typecheck clean. **Shipped (Kyle: "merge and deploy when CI is
+  green"):** PR #99 merged 2:56 PM PST (`18be3fc`, CI green on its head); **Deploy jobs** run 46 (42125670130) green
+  2:56-2:57 PM PST, carrying #98's Slack names too. First live: the next hourly Slack read (names), tonight's 11:40 PM
+  PST map and brainstorm and Friday's 9 AM Hawks plan (v1.2 pick values). **To check after tonight's sweep:** the
+  `hawks-brainstorm` snapshot's idea count and firsts asked (the rebuild said 22 and 18), and the `hawks-league-talk`
+  snapshot's `unmatchedOwners` (should be empty).
 - **Open:** the one number overstates a first on thin rosters (the Hawks' by about 80 a season) and understates it on
   deep ones; the exact per-roster version is the follow-up. Next in the study: **B2** (a pick's slot from its team's
   strength through the league lottery; Kyle picked "B2: slot from strength").
