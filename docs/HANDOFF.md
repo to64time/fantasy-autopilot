@@ -51,6 +51,13 @@ listed but not offered to cloud sessions), so he picked (multiple choice) **"Fix
 - **Shipped (Kyle: "merge it", "deploy jobs after it merges"):** PR #94 merged at 9:40 PM PST Wed Nov 4 (`27cee31`, CI
   green on its head); **Deploy jobs** run 42 (41975491618) green 9:40-9:41 PM PST. Vercel deploys the site on merge.
   Still waiting on the PC loop update: the trade mark and the import's unresolved rows (they run where the executor runs).
+- **Then (Kyle, multiple choice, ~9:50 PM PST): "Re-run NBA studies" and "Yes, use my weights".**
+  - **Season weights, built:** the Hawks free-agent lists' window gain (`freeAgentLists` `weights`) and the nightly
+    league map (`leagueMap` `weights`: the later seasons, the pick values and the best assets) now read the seasons by
+    Kyle's trade weights 0.5 / 0.7 / 0.9 / 1.0 / 1.0 (`front-office.json` trades.weights via the worker's
+    `tradeWindow`), like every trade grade; without weights they keep × decay. The timeline (this season's rank) is
+    unchanged. The League tab's map note and `docs/FREE-AGENTS.md` say so. Live after merge + **Deploy jobs** (the
+    nightly sweep builds both).
 - **Still open from the audit's small list:** `playoffAlive` is not read yet (it needs Yahoo's playoff bracket page, which
   exists only once the playoffs start and has never been captured).
 - **Ships with:** merge (the site's 👍, fee table, claims and "went through" changes deploy through Vercel). The trade

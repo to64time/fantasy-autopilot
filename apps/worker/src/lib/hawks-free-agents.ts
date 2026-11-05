@@ -20,7 +20,7 @@ import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
 import type { DynastyFit, NbaFit } from "@fa/models";
 import { type NameGuard, type NbaIdCrosswalk, dynastyPlayerInputs, resolveNbaIds } from "@fa/planner";
-import { type HawksSources, type HawksTeamValues, hawksTeamValues } from "./hawks";
+import { type HawksSources, type HawksTeamValues, hawksTeamValues, tradeWindow } from "./hawks";
 import { boardValues, knownSeason, nbaSeasonOfDay, seasonPace } from "./hawks-contracts";
 
 export const HAWKS = "hawks";
@@ -211,6 +211,8 @@ export async function buildFreeAgents(db: Db, b: FreeAgentBuild): Promise<{ snap
     gamesLeft: Math.max(0, ...mine.ros.map((r) => r.gamesRemaining)),
     seasons,
     decay: b.dynastyFit.window.decay,
+    // Kyle's trade weights (Nov 5 2026: the free agents' window gain reads the seasons as the trade grades do).
+    ...(tradeWindow(b.dynastyFit.window).weights ? { weights: tradeWindow(b.dynastyFit.window).weights } : {}),
     date: pacificDay(b.now),
     perList: b.perList,
     ...(b.ruleset.cap ? { cap: b.ruleset.cap } : {}),
