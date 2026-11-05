@@ -108,8 +108,12 @@ export interface LeagueMapOptions {
    */
   weights?: readonly number[];
   lineup?: NbaTradeWeights;
-  /** A pick's value per season of the window (`pickWindowValues`: its round's value from its rookie season on). */
-  pickValues?: (pick: LeaguePick) => number[];
+  /**
+   * A pick's value per season of the window (`pickWindowValues`: its round's value from its rookie season on), given its
+   * original team's rank by this season's lineup value (1 = best; undefined when that team is not in the map), which
+   * moves a first this season or next (B2, nba-dynasty-v1.3).
+   */
+  pickValues?: (pick: LeaguePick, ownerRank?: number) => number[];
   /** The Stepien gaps for a set of picks (`@fa/rules` `stepienGaps` with the ruleset's cap block). */
   stepien?: (picks: readonly LeaguePick[]) => Array<[number, number]>;
 }
@@ -120,10 +124,16 @@ export function leagueMap(teams: readonly LeagueTeamInput[], opts: LeagueMapOpti
   const lineup = opts.lineup ?? NBA_TRADE_WEIGHTS;
   if (opts.weights && opts.weights.length !== opts.seasons) throw new Error(`league map: ${opts.weights.length} trade weights for a ${opts.seasons}-season window`);
   const w = opts.weights ? [...opts.weights] : weightsFor(opts.decay, opts.seasons);
+  // This season's lineup value per team first: a pick's original team's rank prices its first (B2, Nov 5 2026).
+  const nowOfTeam = teams.map((t) => teamValue(t.assets, lineup, (a) => a.values[0] ?? 0));
+  const ownerRank = new Map([...teams.keys()].sort((a, b) => nowOfTeam[b]! - nowOfTeam[a]!).map((i, r) => [teams[i]!.teamId, r + 1]));
+  const codeToTeam = new Map<string, string>();
+  for (const t of teams) for (const p of t.picks ?? []) if (p.fromTeamId) codeToTeam.set(p.from, p.fromTeamId);
+  const rankOfPick = (p: LeaguePick) => ownerRank.get(p.fromTeamId ?? codeToTeam.get(p.from) ?? "");
   const base = teams.map((t) => {
     const bySeason = Array.from({ length: opts.seasons }, (_, i) => teamValue(t.assets, lineup, (a) => a.values[i] ?? 0));
     const later = bySeason.slice(1).reduce((s, v, i) => s + v * w[i + 1]!, 0);
-    const pickAssets: DynastyAsset[] = (t.picks ?? []).map((p) => ({ id: `pick:${p.year}|${p.round}|${p.from}`, name: pickName(p), kind: "pick" as const, values: opts.pickValues ? opts.pickValues(p) : new Array<number>(opts.seasons).fill(0) }));
+    const pickAssets: DynastyAsset[] = (t.picks ?? []).map((p) => ({ id: `pick:${p.year}|${p.round}|${p.from}`, name: pickName(p), kind: "pick" as const, values: opts.pickValues ? opts.pickValues(p, rankOfPick(p)) : new Array<number>(opts.seasons).fill(0) }));
     const pickValue = pickAssets.reduce((s, a) => s + weighted(a.values, w), 0);
     const byValue = [...t.assets, ...pickAssets].sort((a, b) => weighted(b.values, w) - weighted(a.values, w));
     const ages = byValue.slice(0, 8).map((a) => t.players.find((p) => p.id === a.id)?.age).filter((x): x is number => x !== undefined);

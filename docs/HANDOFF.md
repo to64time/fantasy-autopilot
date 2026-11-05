@@ -63,6 +63,14 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   [−265.1, −121.0]) **and next season's** (→ 923.7, −61.0 [−99.6, −25.2]); 2 and 3 seasons out stay at the round mean.
   A top-5 team's first this season ≈ 0.6 of the round average, a bottom-5 team's ≈ 1.3. Not live: needs the
   commissioner's answers on the lottery and Kyle's choice of how it meets v1.2's round values.
+- **B2 under the NBA's own draw, then v1.3 (Kyle: "dont ask the commish ask me. but its the same way the nba does it so
+  study the nba rules", "Scale by ratio", "Build it, PR, merge, deploy"):** the NBA's 3-2-1 lottery (all 16 drawn,
+  37 balls, the bottom three's floor at 12th applied by moving them up after a free draw) reproduces the published
+  odds; B2 re-run with it, same decisions. `nba-dynasty-v1.3`: a first this season and next × the ratio for its
+  original team's map rank (0.617 … 1.32 this season, 0.759 … 1.228 next), `draft.byRank`, `@fa/planner`
+  `nba/pick-ranks.ts`; the map, the brainstorm and the Trades page price picks by it; the plan's table stays by
+  round with `pickRanks` beside it. The Nov 4 brainstorm rebuilt: 23 ideas, 18 firsts asked; Kyle's own 2027 firsts
+  from ATL / CLE / MIA × 1.32, the Clippers' × 0.617.
 - **Open:** the one number overstates a first on thin rosters (the Hawks' by about 80 a season) and understates it on
   deep ones; the exact per-roster version is the follow-up. Next in the study: **B2** (a pick's slot from its team's
   strength through the league lottery; Kyle picked "B2: slot from strength").

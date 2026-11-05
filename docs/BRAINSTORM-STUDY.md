@@ -216,3 +216,7 @@ tables within 3 points of the pre-registered run. Still not modelled: conference
 a team's own first this season and next = v1.2's round value × `table / R0` for its rank bucket, shown before/after
 first. Second-round picks (order (D), not in this study) stay at the round value.
 
+**Shipped (Kyle, Nov 5 2026, ~3:25 PM PST, multiple choice: "Build it, PR, merge, deploy"):** `nba-dynasty-v1.3`, the
+fit's `draft.byRank` (docs/NBA-DYNASTY.md → "A team's own first by its rank now"), ratios refit on every season's
+pairs under the NBA's draw. Before it shipped, the Nov 4 brainstorm was rebuilt with it: 23 ideas (was 22), 18 firsts
+asked; the buys spend the Clippers' 2027 first.

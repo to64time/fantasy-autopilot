@@ -6,6 +6,7 @@
  */
 import { type NbaDraftPick, type NbaPlayerGame, type NbaRosterPlayer, normalizeNbaName } from "@fa/ingest";
 import { type DynastyFit, type DynastySeason, type StartFeatures, ageInSeason, draftSlotValue, dynastyFeatures, projectSeasonAhead, projectSeasonAheadStart, roundPickValue, startFeatures } from "@fa/models";
+import { rankedPickValues } from "./pick-ranks";
 import { type NameGuard, namesakeReason } from "./ids";
 
 export interface DynastyContext {
@@ -151,11 +152,13 @@ export function nbaDynastyValues(ctx: DynastyContext, players: readonly DynastyP
  * (`roundPickValue`: the round's outcome spread on nba-dynasty-v1.2, Kyle Nov 5 2026; the round's mean slot before,
  * Oct 27 2026), from its rookie season (`year + 1`) on. A pick in draft `year` is the league's June draft.
  */
-export function pickWindowValues(fit: DynastyFit, pick: { year: number; round: 1 | 2 }, currentSeason: number): number[] {
-  return Array.from({ length: fit.window.seasons }, (_, i) => {
+export function pickWindowValues(fit: DynastyFit, pick: { year: number; round: 1 | 2 }, currentSeason: number, ownerRank?: number): number[] {
+  const values = Array.from({ length: fit.window.seasons }, (_, i) => {
     const y = currentSeason + i - pick.year;
     return y >= 1 ? Math.round(roundPickValue(fit, pick.round, y)) : 0;
   });
+  // A first this season or next, by its original team's rank on the map (B2, nba-dynasty-v1.3); else the round's value.
+  return rankedPickValues(values, fit.draft.byRank, pick, currentSeason, ownerRank);
 }
 
 /** Every pick year the window can reach (this season's draft on), both rounds: what the site needs without the fit. */

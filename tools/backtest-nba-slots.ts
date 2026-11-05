@@ -3,7 +3,10 @@
  * first by its strength now (R1) against the round's mean slot (R0), per horizon 0-3, on ESPN's box scores 2005-2026
  * and the league's lottery as read for the study.
  *   pnpm backtest:nba:slots [--raw ./data/raw/nba/history] [--out docs/backtest/brainstorm-b2.json] [--floor force|nba]
- * Inputs (gitignored): player_box_<2005-2026>.parquet. Reports only: nothing in fixtures/models/ is written.
+ * Inputs (gitignored): player_box_<2005-2026>.parquet.
+ * `--write-fit fixtures/models/nba-dynasty-v1.json --version <above the live> --floor nba` (Kyle, Nov 5 2026: "Scale by
+ * ratio", "Build it, PR, merge, deploy") writes the passing horizons' ratios as the fit's `draft.byRank`, built on the
+ * live fit; refused without the NBA's draw or a version above the live one (audit BUG-075).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -11,6 +14,7 @@ import { parseArgs } from "node:util";
 import { SLOTS_STUDY, type TeamSeason, earlyRanks, finalRanks, lotteryExpectation, slotsVariant } from "@fa/backtest";
 import { ESPN_TEAM_IDS, parseParquet } from "@fa/ingest";
 import { type DynastyFit, draftSlotValue } from "@fa/models";
+import { guardFitWrite, readFixture } from "./lib/fit-guard";
 
 const { values } = parseArgs({
   options: {
@@ -19,8 +23,15 @@ const { values } = parseArgs({
     out: { type: "string", default: "docs/backtest/brainstorm-b2.json" },
     /** "force" (the pre-registered reading) or "nba" (the NBA's published draw, Kyle Nov 5 2026). */
     floor: { type: "string", default: "force" },
+    "write-fit": { type: "string" },
+    version: { type: "string" },
   },
 });
+if (values["write-fit"] && (!values.version || values.floor !== "nba")) {
+  console.error("--write-fit needs --version (above the fixture it replaces) and --floor nba (the NBA's own draw)");
+  process.exit(1);
+}
+guardFitWrite(values["write-fit"], values.version ?? "");
 const t0 = Date.now();
 const FIRST = 2005;
 const LAST = 2026;
@@ -82,3 +93,20 @@ const report = { study: "docs/BRAINSTORM-STUDY.md → B2", ranAt: new Date().toI
 mkdirSync(dirname(values.out!), { recursive: true });
 writeFileSync(values.out!, `${JSON.stringify(report, null, 2)}\n`);
 console.log(`\nreport -> ${values.out} (${Date.now() - t0} ms)`);
+
+if (values["write-fit"]) {
+  const live = readFixture<DynastyFit>(values["write-fit"]);
+  if (!live) {
+    console.error(`no fit at ${values["write-fit"]}`);
+    process.exit(1);
+  }
+  const out: DynastyFit = {
+    ...live,
+    version: values.version!,
+    fittedAt: new Date().toISOString().slice(0, 10),
+    draft: { ...live.draft, byRank: { rule: "own-first-by-rank", bucket: SLOTS_STUDY.bucket, horizons: ratios, source: `B2 (docs/BRAINSTORM-STUDY.md): NBA box scores ${FIRST}-${LAST}, early 10-game rank, the NBA's 3-2-1 draw, every season's pairs; ratio = bucket mean of V / the round mean ${R0.toFixed(1)}` } },
+    notes: [...(live.notes ?? []), `draft.byRank (B2; Kyle Nov 5 2026 "Scale by ratio"): a first this season and next × the ratio for its original team's map rank (${ratios.map((r) => `k=${r.k}: ${r.ratios.join(" / ")}`).join("; ")}); built on ${live.version}`],
+  };
+  writeFileSync(values["write-fit"], `${JSON.stringify(out, null, 2)}\n`);
+  console.log(`fit -> ${values["write-fit"]} (${out.version}, on ${live.version})`);
+}

@@ -13,7 +13,7 @@ import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseN
 import type { NbaFit } from "@fa/models";
 import { DEPTH_RANK_MINUTES, type NbaIdCrosswalk, type RosPlayerInput, gradeNbaDynastyTrade, gradeNbaTrade, nbaAppearances, nbaRestOfSeason, resolveNbaIds } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
-import { capView, contractFor, dynastyAssets, feeTableRows, franchiseKey, gradeHawksTrade, normName, pickKey } from "../lib/hawks-trade";
+import { capView, contractFor, dynastyAssets, feeTableRows, franchiseKey, gradeHawksTrade, normName, pickKey, pickOwnerRanks } from "../lib/hawks-trade";
 import { askRead } from "../lib/reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -159,6 +159,25 @@ describe("the Hawks' trade grade on the site", () => {
     const old = gradeHawksTrade({ date: "2026-10-27", me, them: { ...them, dynasty: undefined }, give, get, givePicks: [], ruleset });
     expect(old.dynasty).toBeUndefined();
     expect(old.dynastyNote).toMatch(/read them again/);
+  });
+
+  it("prices a first this season or next by its original team's rank on the map (B2, nba-dynasty-v1.3)", async () => {
+    const ros = await cliRos(mine);
+    const p0 = mine.picks.find((p) => p.round === 1 && p.year === 2027)!;
+    const pickRanks = { rule: "own-first-by-rank" as const, bucket: 5, horizons: [{ k: 0, ratios: [0.6, 0.8, 1, 1.05, 1.2, 1.3] }] };
+    const dynasty = JSON.parse(JSON.stringify({ model: "nba-dynasty-v1.3", currentSeason: 2027, window: { seasons: 5, decay: 0.9 }, values: mine.players.map((p) => ({ id: p.scorerId, name: p.name, later: [400, 300, 200, 100], basis: "curve", note: "", flags: [] })), picks: [{ year: 2027, round: 1, values: [0, 1000, 1000, 1000, 1000] }], pickRanks }));
+    const theirPicks = mine.picks.map((p) => ({ year: p.year, round: p.round, from: p.from, fromTeamId: "own" }));
+    const me = { name: "Atlanta Hawks", players: players(mine), ros, cap: myTeam, dynasty };
+    const them = { name: "Boston Celtics", players: players(mine), ros, rosters: theirRosters, dynasty, picks: theirPicks };
+    const base = { date: "2026-10-27", me, them, give: [], get: [], givePicks: [], getPicks: [pickKey(p0)], ruleset };
+    const plain = gradeHawksTrade(base);
+    const ranks = pickOwnerRanks([{ teamId: "own", nowRank: 2 }], [theirPicks]);
+    const ranked = gradeHawksTrade({ ...base, pickOwnerRank: ranks });
+    expect(plain.dynasty!.get[0]!.values).toEqual([0, 1000, 1000, 1000, 1000]);
+    expect(ranked.dynasty!.get[0]!.values).toEqual([0, 600, 600, 600, 600]);
+    // A code with no team id is found through any pick that names it; an unknown team keeps the round's value.
+    expect(pickOwnerRanks([{ teamId: "own", nowRank: 30 }], [[{ from: "XYZ", fromTeamId: "own" }]])({ from: "XYZ" })).toBe(30);
+    expect(pickOwnerRanks([], [])({ from: "XYZ" })).toBeUndefined();
   });
 
   it("an unmatched name leaves that salary unknown, and a G-League player is graded at 0 and flagged", async () => {

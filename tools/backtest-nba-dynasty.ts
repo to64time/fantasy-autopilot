@@ -126,7 +126,7 @@ console.log(`draft: ${draft.matched} picks matched, ${draftNeverPlayed} never pl
 // The shipped forms refit on every season.
 const allAging = fitAging(agingRule, samples, DYNASTY_STUDY.maxK);
 const allDraft = fitDraft(draft.samples, DYNASTY_STUDY.maxK);
-// Built on the live fixture (audit BUG-075): blocks this study does not fit (study C's `aging.start`, B1's `draft.round`) are kept.
+// Built on the live fixture (audit BUG-075): blocks this study does not fit (study C's `aging.start`, B1's `draft.round`, B2's `draft.byRank`) are kept.
 const liveFit = values["write-fit"] ? readFixture<DynastyFit>(values["write-fit"]) : undefined;
 const fit: DynastyFit = buildOnLive<DynastyFit>(liveFit, {
   version: values.version!,

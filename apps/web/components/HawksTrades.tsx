@@ -8,7 +8,8 @@ import { signed, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
 import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
 import { pickTimelineNote } from "@fa/planner/nba-league";
-import { type DynastyPayload, type TradeTeamInput, feeTableRows, gradeHawksTrade, pickKey, verdictTone } from "@/lib/hawks-trade";
+import { type DynastyPayload, type TradeTeamInput, feeTableRows, gradeHawksTrade, pickKey, pickOwnerRanks, verdictTone } from "@/lib/hawks-trade";
+import { pickRankRatio } from "@fa/planner/nba-pick-ranks";
 
 type Status = TradeTeamInput["players"][number]["status"];
 type TeamValues = { teamId: string; teamName: string; date: string; model: string; ros: RosPlayerValue[]; players: Array<{ id: string; name: string; positions: string[]; status: Status }>; unmatched: string[]; generatedAt: string; dynasty?: DynastyPayload; picks?: Array<{ year: number; round: 1 | 2; from: string; fromTeamId?: string }> };
@@ -51,7 +52,9 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const values = fromMap && (!ownRead || fromMap.fetchedAt > ownRead.fetchedAt) ? fromMap : ownRead;
   const minePlayers: TradeTeamInput["players"] = plan.roster ?? [...plan.starters.map((s) => ({ id: s.id ?? s.name, name: s.name, status: "active" as Status })), ...plan.bench.map((b) => ({ id: b.id ?? b.name, name: b.name, status: (b.slot === "IR" ? "ir" : "reserve") as Status }))];
   const give = list(q.give), get = list(q.get), givePicks = list(q.picks), getPicks = list(q.tpicks);
-  // The original team's timeline (tonight's map) is a note beside a pick, never a change to its value (Kyle, Oct 28 2026).
+  // The original team's rank on tonight's map prices a first this season or next (B2, nba-dynasty-v1.3, Nov 5 2026);
+  // its timeline is a note beside every pick.
+  const ownerRank = leagueSnap ? pickOwnerRanks(leagueSnap.payload.map, Object.values(leagueSnap.payload.values).map((v) => v.picks ?? [])) : undefined;
   const timelineOf = (fromTeamId: string | undefined, from: string) => {
     const t = leagueSnap?.payload.map.find((x) => x.teamId === fromTeamId || x.shortName === from || x.name.endsWith(from));
     return pickTimelineNote(t?.timeline, from);
@@ -63,10 +66,11 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
     const later = dv && dv.later.length ? `, then ${dv.later[0]} → ${dv.later[dv.later.length - 1]}` : "";
     return `${p.name}${p.status === "minors" ? " (G-League)" : p.status === "ir" ? " (IR)" : ""} · ${v ? `ROS ${v.ros.toFixed(0)}` : dv ? "ROS 0" : "no value"}${later}${dv?.age !== undefined ? `, age ${dv.age}` : ""}`;
   };
-  const pickValue = (p: { year: number; round: 1 | 2 }) => {
+  const pickValue = (p: { year: number; round: 1 | 2; from: string; fromTeamId?: string }) => {
     const row = plan.dynasty?.picks.find((x) => x.year === p.year && x.round === p.round);
     const first = row?.values.findIndex((v) => v > 0) ?? -1;
-    return row && first >= 0 ? ` · ${row.values[first]} pts in ${seasonLabel(plan.dynasty!.currentSeason + first)}` : row ? " · beyond the window" : "";
+    const ratio = plan.dynasty ? pickRankRatio(plan.dynasty.pickRanks, p, plan.dynasty.currentSeason, ownerRank?.(p)) : 1;
+    return row && first >= 0 ? ` · ${Math.round(row.values[first]! * ratio)} pts in ${seasonLabel(plan.dynasty!.currentSeason + first)}${ratio !== 1 ? ` (×${ratio} by their rank)` : ""}` : row ? " · beyond the window" : "";
   };
   const byRos = (ros: readonly RosPlayerValue[]) => (a: { id: string }, b: { id: string }) => (rosOf(ros, b.id)?.ros ?? -1) - (rosOf(ros, a.id)?.ros ?? -1);
   const ruleset = capSnap ? requireRuleset(capSnap.payload.ruleset) : undefined;
@@ -77,6 +81,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
           me: { name: myName, players: minePlayers, ros: myRos, cap: capSnap?.payload.page, dynasty: plan.dynasty },
           them: { name: values.payload.teamName, players: values.payload.players, ros: values.payload.ros, rosters: rostersSnap?.payload.page, dynasty: values.payload.dynasty, ...(values.payload.picks ? { picks: values.payload.picks } : {}), ...(theirTimeline ? { timeline: theirTimeline } : {}) },
           ...(contractsSnap?.payload.competeSeason ? { competeSeason: contractsSnap.payload.competeSeason } : {}),
+          ...(ownerRank ? { pickOwnerRank: ownerRank } : {}),
           give,
           get,
           givePicks,
@@ -132,7 +137,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
         <li>The verdict is five seasons (this one and four more, weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, your Oct 31 choice, so the 2029-30 push counts most; the grade by the old weights, each season × 0.9 of the one before, is shown under it): each season lineup-weighted (the top 6 in full, the rest × 0.3), this season from the rest-of-season values, later ones from the aging curve (age and the last three seasons) or a rookie&apos;s draft slot; accept at +0.5 points a game across the window, reject at −0.5 (docs/NBA-DYNASTY.md). This season alone is shown beside it, the same numbers as <code>pnpm hawks:trade</code>. Contracts and the league fee are facts, not in the verdict; the salary check is the CBA&apos;s.</li>
         <li>Their column&apos;s per-game figure counts their side the way the Brainstorm does (since Nov 5 2026): by their own timeline on tonight&apos;s league map (contender × 0.5 a season, the middle × 0.8, rebuilder × 0.9), with their picks and rising young players (25 or under, worth their pace in 2029-30) at the league&apos;s × 0.9, since a contender can flip them. Before tonight&apos;s map exists for them, by your weights. The by-season rows are the plain change.</li>
         <li>Picks you send are valued by their round from their rookie season on: since Nov 5 2026 (nba-dynasty-v1.2) by the spread of the round&apos;s real outcomes in a lineup, worth more than the average pick because a first is sometimes a starter (docs/BRAINSTORM-STUDY.md → B1); a pick beyond the window counts 0 here.{plan.dynasty ? "" : " No dynasty values on this plan yet: the next Hawks plan run makes them."}</li>
-        <li>{values?.payload.picks?.length ? `${team?.name ?? "Their"} picks come from Fantrax's roster answer (read ${when(values.fetchedAt)}), valued the same way; the Stepien rule is checked on both sides. The note beside each pick is the original team's timeline on tonight's map: a rebuilder's pick is likely a lottery pick, a contender's late; it changes no number.` : "Their picks are not in this read yet (reads since Oct 28 2026 carry them: read the team again); the Stepien rule is checked for the picks you send."}</li>
+        <li>{values?.payload.picks?.length ? `${team?.name ?? "Their"} picks come from Fantrax's roster answer (read ${when(values.fetchedAt)}), valued the same way; the Stepien rule is checked on both sides. The note beside each pick is the original team's timeline on tonight's map. A first in this season's draft or next season's is priced by the original team's rank on that map (since Nov 5 2026: a top-5 team's ×0.62 this season, a bottom-5 team's ×1.32, from NBA seasons 2005-2026 and the 3-2-1 lottery; docs/BRAINSTORM-STUDY.md → B2); later firsts and every second keep the round's value.` : "Their picks are not in this read yet (reads since Oct 28 2026 carry them: read the team again); the Stepien rule is checked for the picks you send."}</li>
         {rostersSnap?.payload.error ? <li className="warn">FODS&apos;s Rosters page: {rostersSnap.payload.error}</li> : null}
       </ul>
     </>

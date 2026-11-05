@@ -184,7 +184,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     decay: dynastyFit.window.decay,
     ...(tradeWeights ? { weights: tradeWeights } : {}),
     seasons,
-    pickValues: (p) => pickWindowValues(dynastyFit, p, currentSeason),
+    pickValues: (p, ownerRank) => pickWindowValues(dynastyFit, p, currentSeason, ownerRank),
     ...(ruleset.cap ? { stepien: (picks) => stepienGaps(ruleset.cap!, picks) } : {}),
   });
 

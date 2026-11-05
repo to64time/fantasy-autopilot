@@ -326,6 +326,28 @@ before/after on the Nov 4 brainstorm, **"Ship one number (v1.2)"**.
   first; my gain on the sells is a little lower (Kuzma to Cleveland +3.20 → +2.64 a game) because their side counts the
   firsts dearer too.
 
+## A team's own first by its rank now (`nba-dynasty-v1.3`, Nov 5 2026)
+The brainstorm study's B2 (`docs/BRAINSTORM-STUDY.md`, rules committed before the run): on NBA box scores 2005-2026, a
+team's rank by point differential over its first 10 games predicts the value of its own first (its final rank through
+the NBA's 3-2-1 lottery, which is the league's, CBA Pg. 10-11) better than the round's average slot for this season's
+draft (RMSE 984.2 → 791.7) and next season's (→ 923.7); two and three seasons out it does not. Kyle: "Scale by ratio",
+then "Build it, PR, merge, deploy".
+- **The rule:** a first in this season's draft (`k` = 0) or next season's (`k` = 1) is worth its round's value
+  (`roundPickValue`, v1.2) × the ratio for its original team's rank on the league map (this season's lineup value,
+  `nowRank`), in buckets of five, best first: `k` = 0: 0.617 / 0.857 / 0.975 / 1.06 / 1.171 / 1.32; `k` = 1: 0.759 / 0.896
+  / 1.003 / 1.064 / 1.05 / 1.228 (every season's pairs). Seconds and later firsts keep the round's value. The fit's
+  `draft.byRank`, written by `pnpm backtest:nba:slots --floor nba --write-fit fixtures/models/nba-dynasty-v1.json
+  --version nba-dynasty-v1.3`.
+- **Where:** `@fa/planner` `nba/pick-ranks.ts` (`pickRankRatio`, `rankedPickValues`; no imports, subpath
+  `nba-pick-ranks` for the site); `pickWindowValues(fit, pick, season, ownerRank)`; the league map passes each pick its
+  original team's rank (`leagueMap` ranks this season's lineup value first, as `nowRank`; a FODS pick's code is matched
+  to a team through the Fantrax picks that name it); the brainstorm (`buildBrainstorm`, tonight's map); the Trades page
+  (`pickOwnerRanks` from tonight's map, `HawksTradeInput.pickOwnerRank`; the option list shows the ratio). The plan's
+  `dynasty.picks` table stays by round, with `pickRanks` beside it. `pnpm hawks:trade` (no map) keeps the round's value.
+- **The Nov 4 brainstorm rebuilt with it:** 23 ideas (was 22), 18 firsts asked (1 of them in 2027-28, was 2); the buys
+  now spend the Clippers' 2027 first (Clippers 5th, × 0.617), and Kyle's own 2027 firsts from Atlanta, Cleveland and
+  Miami (26th-29th) are worth × 1.32.
+
 ## Other teams' picks (Kyle, Oct 28 2026: "build A, other teams' picks")
 Asked first (multiple choice), all three the recommended option (`leagues/hawks/front-office.json` → `picks`):
 1. **Source: Fantrax, in the nightly sweep.** `getTeamRosterInfo` answers with `draftPicksData.draftPicksPerYear`: every pick
