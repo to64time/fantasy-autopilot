@@ -7,7 +7,7 @@
  * reads the files.
  */
 import { seededRandom } from "@fa/core";
-import { type DraftYear, type DynastyFit, draftSlotValue, roundPickValue } from "@fa/models";
+import { type DraftRoundValues, type DraftYear, type DynastyFit, draftSlotValue, roundPickValue } from "@fa/models";
 import { NBA_TRADE_WEIGHTS, type NbaTradeWeights } from "@fa/planner";
 import { DYNASTY_STUDY, type DraftSample } from "./nba-dynasty";
 
@@ -162,3 +162,35 @@ export function picksStudy(input: { train: readonly DraftSample[]; test: readonl
     test: { picks: input.test.length, drafts: [...new Set(input.test.map((s) => s.draft))].sort((a, b) => a - b) },
   };
 }
+
+/** The value `c` whose lineup gain on a roster with 6th-best `v6` is `m`: the inverse of `lineupGain` in `x`. */
+export function equivalentValue(m: number, v6: number, w: NbaTradeWeights = NBA_TRADE_WEIGHTS): number {
+  const b = w.benchWeight;
+  return m >= b * v6 ? m + (1 - b) * v6 : m / b;
+}
+
+const median = (xs: readonly number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const h = Math.floor(s.length / 2);
+  return s.length % 2 ? s[h]! : (s[h - 1]! + s[h]!) / 2;
+};
+
+/**
+ * Kyle's "one number per round" (Nov 5 2026) from B1's passing rule: per career year and round, the value whose lineup
+ * gain on the typical league roster (the median 6th-best of the rosters that season) equals the mean gain of the
+ * round's real outcomes, over every sample with that year (the shipped forms are refit on all drafts, as S1's).
+ */
+export function roundSpreadValues(samples: readonly DraftSample[], rosters: readonly SixthRoster[], maxY: number = PICKS_STUDY.maxY): DraftRoundValues["years"] {
+  const S = Math.min(...rosters.map((r) => r.sixth.length));
+  const out: DraftRoundValues["years"] = [];
+  for (let y = 1; y <= maxY; y++) {
+    const sixth = median(rosters.map((r) => r.sixth[rosterSeason(y, S)]!));
+    const value = (round: 1 | 2) => {
+      const xs = samples.filter((s) => s.round === round && s.outcomes[y - 1] !== undefined).map((s) => s.outcomes[y - 1]!);
+      return equivalentValue(mean(xs.map((x) => lineupGain(x, sixth))), sixth);
+    };
+    out.push({ y, round1: value(1), round2: value(2), sixth });
+  }
+  return out;
+}
+

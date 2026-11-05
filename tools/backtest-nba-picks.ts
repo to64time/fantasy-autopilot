@@ -5,23 +5,34 @@
  *   pnpm backtest:nba:picks [--raw ./data/raw/nba/history] [--rosters fixtures/hawks/league/lineup-sixth-2026-11-04.json]
  *                           [--out docs/backtest/brainstorm-b1.json]
  * Inputs (gitignored, docs/NBA-DYNASTY.md → Sources): player_box_<2003-2026>.parquet, draft_<2003-2025>.csv.
- * Reports only: nothing in fixtures/models/ is written.
+ * `--write-fit <path> --version <above the live>` (Kyle, Nov 5 2026: "one number per round") also writes the dynasty fit
+ * with the round's spread values (`draft.round`, from every draft) on top of `--base` (the live fixture); refused
+ * unless the version is above the fixture at `<path>` (audit BUG-075).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { DYNASTY_STUDY, type DraftPickRow, PICKS_STUDY, type SixthRoster, buildDraftSamples, evaluateDraft, fitDraft, picksStudy } from "@fa/backtest";
+import { DYNASTY_STUDY, type DraftPickRow, PICKS_STUDY, type SixthRoster, buildDraftSamples, evaluateDraft, fitDraft, picksStudy, roundSpreadValues } from "@fa/backtest";
 import { ESPN_TEAM_IDS, parseCsv, parseNbaPlayerBox, parseParquet } from "@fa/ingest";
-import { type DynastySeason, buildDynastySeason } from "@fa/models";
+import { type DynastyFit, type DynastySeason, buildDynastySeason } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { guardFitWrite, readFixture } from "./lib/fit-guard";
 
 const { values } = parseArgs({
   options: {
     raw: { type: "string", default: "./data/raw/nba/history" },
     rosters: { type: "string", default: "fixtures/hawks/league/lineup-sixth-2026-11-04.json" },
     out: { type: "string", default: "docs/backtest/brainstorm-b1.json" },
+    "write-fit": { type: "string" },
+    version: { type: "string" },
+    base: { type: "string", default: "fixtures/models/nba-dynasty-v1.json" },
   },
 });
+if (values["write-fit"] && !values.version) {
+  console.error("--write-fit needs --version (above the fixture it replaces)");
+  process.exit(1);
+}
+guardFitWrite(values["write-fit"], values.version ?? "");
 const raw = values.raw!;
 const FIRST = 2003;
 const LAST = 2026;
@@ -73,3 +84,22 @@ const report = {
 mkdirSync(dirname(values.out!), { recursive: true });
 writeFileSync(values.out!, `${JSON.stringify(report, null, 2)}\n`);
 console.log(`report -> ${values.out} (${Date.now() - t0} ms)`);
+
+if (values["write-fit"]) {
+  const base = readFixture<DynastyFit>(values.base!);
+  if (!base) {
+    console.error(`no base fit at ${values.base}`);
+    process.exit(1);
+  }
+  const years = roundSpreadValues(draft.samples, rosterFile.teams);
+  const fit: DynastyFit = {
+    ...base,
+    version: values.version!,
+    fittedAt: new Date().toISOString().slice(0, 10),
+    draft: { ...base.draft, round: { rule: "spread", years, rosters: rosterFile.snapshot } },
+    notes: [...(base.notes ?? []), `draft.round (B1, docs/BRAINSTORM-STUDY.md; Kyle Nov 5 2026 "one number per round"): a pick whose slot is unknown is worth the value whose lineup gain on the median league roster (${rosterFile.snapshot}) equals its round's mean outcome gain, every draft 2003-${LAST - 1}; built on ${base.version}`],
+  };
+  console.log(`round spread values: ${years.map((x) => `y${x.y} R1 ${x.round1.toFixed(0)} R2 ${x.round2.toFixed(0)} (sixth ${x.sixth})`).join("; ")}`);
+  writeFileSync(values["write-fit"], `${JSON.stringify(fit, null, 2)}\n`);
+  console.log(`fit -> ${values["write-fit"]} (${fit.version}, on ${base.version})`);
+}

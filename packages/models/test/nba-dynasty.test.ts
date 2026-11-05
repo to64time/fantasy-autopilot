@@ -65,6 +65,12 @@ describe("NBA dynasty model", () => {
     const mean = Array.from({ length: 30 }, (_, i) => draftSlotValue(fit, i + 1, 2)).reduce((s, v) => s + v, 0) / 30;
     expect(roundPickValue(fit, 1, 2)).toBeCloseTo(mean, 6);
     expect(roundPickValue(fit, 1, 2)).toBeGreaterThan(roundPickValue(fit, 2, 2));
+    // A fit with the round's spread values (B1, Nov 5 2026) reads them; slot values are unchanged; a later year uses the last.
+    const spread = { ...fit, draft: { ...fit.draft, round: { rule: "spread" as const, rosters: "test", years: [{ y: 1, round1: 900, round2: 150, sixth: 800 }, { y: 2, round1: 1000, round2: 200, sixth: 750 }] } } };
+    expect(roundPickValue(spread, 1, 2)).toBe(1000);
+    expect(roundPickValue(spread, 2, 1)).toBe(150);
+    expect(roundPickValue(spread, 1, 5)).toBe(1000);
+    expect(draftSlotValue(spread, 10, 3)).toBe(draftSlotValue(fit, 10, 3));
   });
 
   it("season lines scale a season's points to 82 games by the median team's count; DNPs are not games", () => {
