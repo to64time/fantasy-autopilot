@@ -104,7 +104,7 @@ describe("the Hawks' day", () => {
     const season = (s: number, lines: ReturnType<typeof line>[]) => [s, { season: s, length: 82, lines: new Map(lines) }] as const;
     const withDynasty: HawksSources = { ...src, ruleset, dynasty: { currentSeason: 2027, seasons: new Map([season(2024, [line(a!, 2000)]), season(2025, [line(a!, 2100), line(b!, 900)]), season(2026, [line(a!, 2200), line(b!, 1200)])]), draft: [], birthDates: new Map() } };
     const day = planHawksDay({ ruleset, roster, sources: withDynasty, date: "2026-10-21", fit, crosswalk, dynastyFit });
-    expect(day.dynasty).toMatchObject({ model: "nba-dynasty-v1.1", currentSeason: 2027 });
+    expect(day.dynasty).toMatchObject({ model: "nba-dynasty-v1.2", currentSeason: 2027 });
     expect(day.dynasty!.values).toHaveLength(roster.players.length);
     const valued = day.dynasty!.values.find((v) => v.id === base.players.find((p) => p.athleteId === a)!.id)!;
     expect(valued.basis).toBe("curve");

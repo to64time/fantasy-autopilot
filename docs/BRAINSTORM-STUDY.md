@@ -134,3 +134,9 @@ the value whose lineup gain matches the spread's, and that depends on the roster
 a typical roster, or the outcomes carried into the grade itself). It is shown to Kyle with the newest brainstorm's
 grades before and after, then versioned (`nba-dynasty-v1.2`).
 
+**Shipped (Kyle, Nov 5 2026, multiple choice: "one number per round", then "Ship one number (v1.2)"):**
+`nba-dynasty-v1.2`, the fit's `draft.round` (docs/NBA-DYNASTY.md → "Picks by their round's outcome spread"). Before
+it shipped, the Nov 4 brainstorm was re-scored at fixed compositions (the 20 expected versions: +2.68 a game for us on
+average, 15 of 20 then costing the other side) and rebuilt with the live rule (22 ideas either way, 18 firsts asked;
+the asks move to later firsts).
+

@@ -206,6 +206,8 @@ team game across the window — `Δ / Σ_s 0.9^{s−c} G_s` with `G_s` the games
   Oct 28 2026).
 - A player without a date of birth in ESPN's files is valued as a 27-year-old and flagged.
 - Picks beyond the window count 0; their slot is the round's average; the other team's picks are not read.
+  **Since Nov 5 2026 (`nba-dynasty-v1.2`):** a pick whose slot is unknown is valued by its round's outcome spread
+  (below), and the other teams' picks are read (Oct 28).
 - In the offseason the window still starts at the current season (its rest of season is 0) until `NBA_SEASON` moves.
 
 ## C. The current season's start (pre-registered Oct 28 2026, before any run; Kyle: "build A, hot or cold start study")
@@ -297,6 +299,32 @@ checkpoint at or under his team's games played (capped at 60; `seasonStartLines`
 Hawks plan run, trade-partner read and nightly sweep, `hawksDynasty`); below 5 team games, or with no game yet (flagged),
 A2 as before. The value's note says "this season g of n games at r/g (start rule C2 at N games)"; the Trades page shows
 it in the basis column. This season's own number stays the daily projection's rest of season.
+
+## Picks by their round's outcome spread (`nba-dynasty-v1.2`, Nov 5 2026)
+The brainstorm study's B1 (`docs/BRAINSTORM-STUDY.md`, rules committed before the run) asked whether a pick is worth
+more in a lineup than the lineup value of its round's mean outcome: a round's outcomes are spread (a first is
+sometimes a starter, often nothing), and the lineup count (top 6 in full, the rest × 0.3) is convex. On the S1 study's
+test drafts 2015-2025 against the league's 30 rosters (Nov 4 night's map), the mean of the outcomes' gains beat the gain
+of the mean at the round level (summary 1590.4 → 1565.0, 90% interval of the difference [−46.8, −4.6]); at a known
+slot S1 was close enough ([−22.0, +7.7]). Kyle (multiple choice): **"one number per round"**, then, after the
+before/after on the Nov 4 brainstorm, **"Ship one number (v1.2)"**.
+- **The rule:** per career year, the value whose lineup gain on the median league roster (its 6th-best value that
+  season) equals the mean gain of the round's real outcomes, every draft 2003-2025 (`@fa/backtest`
+  `roundSpreadValues`, written by `pnpm backtest:nba:picks --write-fit fixtures/models/nba-dynasty-v1.json --version
+  nba-dynasty-v1.2`, built on v1.1). It lives in the fit's `draft.round`; `roundPickValue` reads it, and
+  `pickWindowValues` (every pick table: the plan, the map, the brainstorm, the Trades page) follows. Slot values
+  (`draftSlotValue`: rookies by their NBA slot) are unchanged; `backtest:nba:dynasty --write-fit` keeps the block.
+- **Values, career years 1-5:** 1st 629 / 826 / 901 / 893 / 866 → **866 / 1050 / 1090 / 1078 / 1066**; 2nd 161 / 219 /
+  225 / 236 / 194 → **168 / 265 / 300 / 367 / 340**.
+- **Across the 30 rosters** the one number misses the exact per-roster gain by 55 points a season (RMS; today's 152)
+  for a first. It is tuned to the median roster: on a thin roster (the Hawks', Detroit's) a first's gain is overstated
+  by about 80 a season, on a deep one (San Antonio's) understated. The exact version (the spread carried into the grade
+  per roster) is the follow-up if that matters.
+- **The Nov 4 brainstorm rebuilt** (the live rule, salary checks off; v1.1 reproduces the documented dry run exactly):
+  still 22 ideas and 18 firsts asked in the expected versions; buyers shift from 17 rebuilders to 14 (4 contenders, 4
+  middle); the firsts asked move later (2029-30 instead of 2027-28); the Trey Murphy buy no longer spends our 2027
+  first; my gain on the sells is a little lower (Kuzma to Cleveland +3.20 → +2.64 a game) because their side counts the
+  firsts dearer too.
 
 ## Other teams' picks (Kyle, Oct 28 2026: "build A, other teams' picks")
 Asked first (multiple choice), all three the recommended option (`leagues/hawks/front-office.json` → `picks`):

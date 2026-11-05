@@ -6,7 +6,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { NBA_TRADE_WEIGHTS, teamValue } from "@fa/planner";
-import { type DraftSample, PICKS_STUDY, lineupGain, picksStudy, rosterSeason } from "../src";
+import { type DraftSample, PICKS_STUDY, equivalentValue, lineupGain, picksStudy, roundSpreadValues, rosterSeason } from "../src";
 
 describe("the lineup gain", () => {
   it("equals teamValue(roster + x) − teamValue(roster) for any roster of six or more", () => {
@@ -58,3 +58,25 @@ describe("B1 on made-up drafts", () => {
     expect(flat.round.decision).toBe("P0");
   });
 });
+
+describe("one number per round (Kyle, Nov 5 2026)", () => {
+  it("equivalentValue inverts the lineup gain on both sides of the 6th", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 3000 }), fc.integer({ min: 0, max: 2000 }), (x, v6) => {
+        expect(equivalentValue(lineupGain(x, v6), v6)).toBeCloseTo(x, 6);
+      }),
+    );
+  });
+  it("is the value whose gain on the median roster equals the round's mean gain, above the plain mean when outcomes spread", () => {
+    const s = (overall: number, x: number): DraftSample => ({ draft: 2010, round: overall <= 30 ? 1 : 2, overall, name: String(overall), outcomes: [x, x, x, x, x] });
+    const samples = [s(1, 2000), s(2, 0), s(31, 300), s(32, 100)];
+    const rosters = [1000, 1200, 1400].map((v, i) => ({ teamId: String(i), name: String(i), sixth: [v, v, v, v] }));
+    const [y1] = roundSpreadValues(samples, rosters, 1);
+    // Median sixth 1200. Round 1: gains 2000 − 840 = 1160 and 0, mean 580 ≥ 360 → 580 + 840 = 1420 (the plain mean is 1000).
+    expect(y1).toMatchObject({ y: 1, sixth: 1200 });
+    expect(y1!.round1).toBeCloseTo(1420, 9);
+    // Round 2: gains 90 and 30 (both bench), mean 60 < 360 → 60 / 0.3 = 200, the plain mean: no spread effect on the bench.
+    expect(y1!.round2).toBeCloseTo(200, 9);
+  });
+});
+

@@ -37,7 +37,7 @@ function team(teamId: string, teamName: string, rows: Array<[string, number[], n
     ros: rows.map(([name, v], i) => ({ id: `${teamId}${i}`, name, ros: v[0]!, perGame: v[0]! / 70, pPlay: 1, gamesRemaining: 72, horizon: 0, horizonGames: 3, note: "" })),
     players: rows.map(([name], i) => ({ id: `${teamId}${i}`, name, positions: ["F"], status: "active" as const })),
     unmatched: [],
-    dynasty: { model: "nba-dynasty-v1.1", currentSeason: 2027, window: { seasons: 5, decay: 0.9 }, values: rows.map(([name, v, age], i) => ({ id: `${teamId}${i}`, name, ...(age ? { age } : {}), later: v.slice(1), basis: "curve", note: "", flags: [] })), picks: dynastyPickTable(dynastyFit, 2027) },
+    dynasty: { model: "nba-dynasty-v1.2", currentSeason: 2027, window: { seasons: 5, decay: 0.9 }, values: rows.map(([name, v, age], i) => ({ id: `${teamId}${i}`, name, ...(age ? { age } : {}), later: v.slice(1), basis: "curve", note: "", flags: [] })), picks: dynastyPickTable(dynastyFit, 2027) },
     picks,
   } as unknown as HawksTeamValues;
 }
@@ -74,7 +74,9 @@ const heat = team(
     ["Jaxson Hayes", [700, 650, 600, 550, 500], 26],
     ["Simone Fontecchio", [650, 600, 550, 500, 450], 30],
   ],
-  [{ year: 2027, round: 1, from: "MIA", fromTeamId: "mia" }, { year: 2028, round: 1, from: "MIA", fromTeamId: "mia" }, { year: 2027, round: 2, from: "MIA", fromTeamId: "mia" }] as HawksTeamValues["picks"],
+  // Later picks too, as a real team owns seven drafts out (Nov 5 2026: with nba-dynasty-v1.2's pick values a near first
+  // costs a rebuilder more than an old vet is worth, so the deals move to 2029-30 firsts and seconds, as on the real map).
+  [2027, 2028, 2029, 2030].flatMap((year) => [1, 2].map((round) => ({ year, round, from: "MIA", fromTeamId: "mia" }))) as HawksTeamValues["picks"],
 );
 const map = [
   { teamId: "atl", timeline: "rebuilder" },

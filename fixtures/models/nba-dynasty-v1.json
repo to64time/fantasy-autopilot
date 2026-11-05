@@ -1,6 +1,6 @@
 {
-  "version": "nba-dynasty-v1.1",
-  "fittedAt": "2026-10-29",
+  "version": "nba-dynasty-v1.2",
+  "fittedAt": "2026-11-05",
   "window": {
     "seasons": 5,
     "decay": 0.9
@@ -707,7 +707,43 @@
         "round1": 873.6570585238347,
         "round2": 186.32753189792666
       }
-    ]
+    ],
+    "round": {
+      "rule": "spread",
+      "years": [
+        {
+          "y": 1,
+          "round1": 865.801954528299,
+          "round2": 167.89265970515982,
+          "sixth": 988
+        },
+        {
+          "y": 2,
+          "round1": 1050.2210749042956,
+          "round2": 265.09998769137917,
+          "sixth": 921.5
+        },
+        {
+          "y": 3,
+          "round1": 1090.1530221473072,
+          "round2": 300.3443406840685,
+          "sixth": 823.5
+        },
+        {
+          "y": 4,
+          "round1": 1077.5103729929097,
+          "round2": 366.72527137696386,
+          "sixth": 757
+        },
+        {
+          "y": 5,
+          "round1": 1065.8558686512386,
+          "round2": 340.2286251557084,
+          "sixth": 757
+        }
+      ],
+      "rosters": "hawks-league 2026-11-04T23:39:24.806-08:00"
+    }
   },
   "seasonGames": 82,
   "notes": [
@@ -715,6 +751,7 @@
     "lost season asIs: train asIs 1085.5, skip 1242.3, skipAged 1238.7; test asIs 2046.8, skip 1637.0, skipAged 1643.1",
     "draft S1: test summary R0 2289.2, S1 2112.9",
     "refit on every pair through 2026; the test numbers in docs/backtest/nba-dynasty.json come from the train-only fit",
-    "start C2: ships at N = 5, 10, 20, 41, 60 (beats A2 on the slice summary and the later-seasons rank on test origins 2018-2024); refit on every pair through 2026; study C in docs/NBA-DYNASTY.md"
+    "start C2: ships at N = 5, 10, 20, 41, 60 (beats A2 on the slice summary and the later-seasons rank on test origins 2018-2024); refit on every pair through 2026; study C in docs/NBA-DYNASTY.md",
+    "draft.round (B1, docs/BRAINSTORM-STUDY.md; Kyle Nov 5 2026 \"one number per round\"): a pick whose slot is unknown is worth the value whose lineup gain on the median league roster (hawks-league 2026-11-04T23:39:24.806-08:00) equals its round's mean outcome gain, every draft 2003-2025; built on nba-dynasty-v1.1"
   ]
 }

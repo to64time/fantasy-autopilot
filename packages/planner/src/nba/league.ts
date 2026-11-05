@@ -51,11 +51,11 @@ export interface LeagueTeamInput {
   picks?: LeaguePick[];
 }
 
-/** A team's picks on the map: counts, the window value at the round's average slot, the Stepien gaps. */
+/** A team's picks on the map: counts, the window value by round (`pickWindowValues`), the Stepien gaps. */
 export interface LeaguePicksView {
   firsts: number;
   seconds: number;
-  /** Lineup-free sum of every pick's window-weighted value (the round's average slot, Kyle Oct 27 2026); 0 when no values. */
+  /** Lineup-free sum of every pick's window-weighted value (by round: `pickWindowValues`); 0 when no values. */
   value: number;
   /** 1 = the most pick value in the league. */
   valueRank: number;
@@ -108,7 +108,7 @@ export interface LeagueMapOptions {
    */
   weights?: readonly number[];
   lineup?: NbaTradeWeights;
-  /** A pick's value per season of the window (`pickWindowValues`: the round's average slot from its rookie season on). */
+  /** A pick's value per season of the window (`pickWindowValues`: its round's value from its rookie season on). */
   pickValues?: (pick: LeaguePick) => number[];
   /** The Stepien gaps for a set of picks (`@fa/rules` `stepienGaps` with the ruleset's cap block). */
   stepien?: (picks: readonly LeaguePick[]) => Array<[number, number]>;

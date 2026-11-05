@@ -64,6 +64,13 @@ export interface DraftYear {
   round2: number;
 }
 
+export interface DraftRoundValues {
+  rule: "spread";
+  years: Array<{ y: number; round1: number; round2: number; sixth: number }>;
+  /** Where the typical roster came from (the league map it was read from). */
+  rosters: string;
+}
+
 export interface DynastyFit {
   version: string;
   fittedAt: string;
@@ -83,7 +90,17 @@ export interface DynastyFit {
      */
     start?: { rule: StartRule; K?: number; checkpoints: StartCheckpoint[] };
   };
-  draft: { rule: DraftRule; years: DraftYear[] };
+  draft: {
+    rule: DraftRule;
+    years: DraftYear[];
+    /**
+     * A pick whose slot is not known, by the spread of its round's outcomes (docs/BRAINSTORM-STUDY.md → B1, passed Nov 5
+     * 2026; Kyle: "one number per round"): per career year, the value whose lineup gain on a typical league roster
+     * (its 6th-best value `sixth`) equals the mean lineup gain of the round's real outcomes. Absent: the round's mean
+     * slot value, as before.
+     */
+    round?: DraftRoundValues;
+  };
   /** Season length used to scale a season's points (82). */
   seasonGames: number;
   notes?: string[];
@@ -186,8 +203,16 @@ export function draftSlotValue(fit: DynastyFit, n: number, y: number): number {
   return Math.max(0, d.c + d.b * Math.exp(-d.lambda * (n - 1)));
 }
 
-/** A pick whose slot is not known yet: the mean of its round's 30 slots (Kyle, Oct 27 2026). */
+/**
+ * A pick whose slot is not known yet: the mean of its round's 30 slots (Kyle, Oct 27 2026), or, when the fit carries
+ * them, the round's spread values (`draft.round`, B1; the last career year's for a later one).
+ */
 export function roundPickValue(fit: DynastyFit, round: 1 | 2, y: number): number {
+  const spread = fit.draft.round?.years;
+  if (spread?.length) {
+    const row = spread.find((x) => x.y === y) ?? spread[spread.length - 1]!;
+    return Math.max(0, round === 1 ? row.round1 : row.round2);
+  }
   let s = 0;
   for (let n = round === 1 ? 1 : 31; n <= (round === 1 ? 30 : 60); n++) s += draftSlotValue(fit, n, y);
   return s / 30;

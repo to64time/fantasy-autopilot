@@ -201,7 +201,7 @@ export function gradeNbaDynastyTrade(me: NbaDynastySide, them: NbaDynastySide, o
     reasons.push(`their side by their own window${opts.theirs.timeline ? ` (${opts.theirs.timeline})` : ""}, seasons weighted ${w(opts.theirs.weights)}${opts.theirs.currency ? `; their picks and rising young players at the league's ${w(opts.theirs.currency.weights)}` : ""}: the brainstorm's rule`);
   }
   for (const a of [...give, ...get]) for (const f of a.flags ?? []) reasons.push(`${a.name}: ${f}`);
-  if ([...give, ...get].some((a) => a.kind === "pick")) reasons.push("picks are valued at their round's average slot (the order is not known yet)");
+  if ([...give, ...get].some((a) => a.kind === "pick")) reasons.push("picks are valued by their round, not their slot (the order is not known yet): the spread of the round's real outcomes in a lineup (nba-dynasty-v1.2), or the round's average slot on an older fit");
   const unknown = [...give, ...get].filter((a) => a.note === "unknown id");
   if (unknown.length) reasons.push(`unknown ids: ${unknown.map((a) => a.id).join(", ")}`);
   const theirWindow = opts.theirs ? { weights: [...opts.theirs.weights], ...(opts.theirs.timeline ? { timeline: opts.theirs.timeline } : {}), ...(opts.theirs.currency ? { currencyWeights: [...opts.theirs.currency.weights] } : {}) } : undefined;

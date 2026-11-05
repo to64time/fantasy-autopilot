@@ -221,7 +221,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   **Dynasty value (Kyle, Oct 27 2026; `docs/NBA-DYNASTY.md`):** `packages/models/src/nba/dynasty.ts` (season lines
   `buildDynastySeason` on an 82-game scale, `dynastyFeatures`, the aging curve `projectSeasonAhead` (**A2**: the last
   three seasons + the per-game rate, × (1, age, age²), one fit per season ahead), the draft-slot curve
-  `draftSlotValue` / `roundPickValue` (**S1**), `ageInSeason` (June 30, the NBA-Stats convention); **the current
+  `draftSlotValue` / `roundPickValue` (**S1**; a pick of unknown slot by its round's outcome spread since
+  `nba-dynasty-v1.2`, Nov 5 2026, the fit's `draft.round`, `pnpm backtest:nba:picks`), `ageInSeason` (June 30, the NBA-Stats convention); **the current
   season's start (study C, Oct 28 2026, `nba-dynasty-v1.1`): `seasonStartLines` / `startFeatures` / `startDesign` /
   `projectSeasonAheadStart` (**C2**: this season's rate and availability as features, one fit per horizon k ≥ 2 and
   checkpoint 5 / 10 / 20 / 41 / 60 team games; the largest checkpoint ≤ the team's games; a player with no game yet keeps
@@ -242,7 +243,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   attached; each in ask / expected / walk-away, my side by the trade weights with today's beside, theirs by their
   timeline, their currency (picks, rising young players) at the league's ×0.9 and one first at most in the expected
   version, two in the ask (Kyle, Nov 5 2026, "going rate + cap"; `isCurrency`, `MAX_FIRSTS_EXPECTED`); Peterson and every `untouchable` never offered; up to `maxPerSide` players a side; withholding tried only
-  when a version fails on salary, flagged; picks at the round's average slot, a rebuilder's first a tie-break; the Red
+  when a version fails on salary, flagged; picks by their round (`nba-dynasty-v1.2`, Nov 5 2026: the round's outcome spread in a lineup, `docs/BRAINSTORM-STUDY.md` → B1), a rebuilder's first a tie-break; the Red
   Team's objections and the GM's rebuttal as templates; Kyle's reactions: *not now* hides 14 days, *wrong team* −0.5
   a game in the ranking, *wrong player* never used for that focus, *gives too much* +0.25 a game on the floor; the top
   `perGroup` per tag for the digest), `draftBrainstormPost` / `draftBrainstormSlack`; `nba/league.ts`
