@@ -96,6 +96,40 @@ Data: ESPN's draft files and box scores, drafts 2003-2025 (`data/raw/nba/history
   relegation rule's detail; the "no top-5 three years running" rule from 2027); any one the odds depend on goes to
   `ask-commissioner` first, never guessed.
 
+**B2, fixed before the first run (Kyle: "start B2", Nov 5 2026, ~3:10 PM PST).** Two facts set the design: ESPN's draft
+files name the team that made each pick, not its original owner, so a team's own slot cannot be read from them; and
+the league's lottery is not the NBA's, so the NBA's own slots are the wrong truth anyway. So the NBA gives only the
+**persistence** (how a team's strength now carries to its final rank `k` seasons on), and the league's lottery maps
+a final rank to a slot.
+- *Data:* ESPN box scores 2005-2026 (30 teams), regular season. Per team (ESPN `team_id`, which follows franchises)
+  and season `t`: `s(i,t)` = point differential per game over its first 10 games (about where the league stands on
+  Nov 5); `r(i,t)` its rank by `s` (1 = best). Final rank `f(i,t)` by win share, ties by point differential.
+- *Why 10 games:* the league's rank is the map's lineup-value rank, a projection on current rosters, so it predicts the
+  final rank at least as well as ten games of results; the NBA analog is the pessimistic one. Reported beside it: the
+  prior season's final rank as the strength (`r'`).
+- *Value of a final rank:* `V(f)` = the expected window value of the team's own first, `E[W(slot) | f]`, under the
+  league's lottery read as below, 200,000 seeded draws; `W(n) = Σ_{y=1..4} 0.9^{y−1} · S1_y(n)` with S1 the live fit's
+  slot curve (nba-dynasty-v1.2's `draft.years`).
+- *The lottery as read for this study only* (CBA Pg. 10-11; nothing here is live): the 16 non-playoff teams by overall
+  record (conferences not modelled); the 3 worst get 2 balls each and cannot fall below 12th; the next 7 get 3 balls;
+  the next 4 (the 9th and 10th play-in seeds) 2 balls; the next 2 (the 7-v-8 losers, taken as the 15th and 16th
+  worst) 1 ball. All 16 lottery slots are drawn one by one by balls without replacement; when the relegated teams
+  still undrawn equal the slots left through 12th, they take them, worst first. The 14 playoff teams pick 17th-30th in
+  inverse record order. Rule (B) (no 1st twice running, no top 5 three years running) and (F) (the commissioner's
+  tanking powers) are not modelled.
+- *Candidates, per horizon `k` = 0 (this season's draft) to 3:* **R0** (live): the round's mean slot value, the mean of
+  `W(1..30)`. **R1**: the mean of `V(f(i, t+k))` over train pairs whose `r(i,t)` is in the same bucket of five ranks
+  (1-5, …, 26-30).
+- *Truth:* `V(f(i, t+k))` (the lottery's own draw is noise for both rules, so it is integrated out).
+- *Split:* train pairs with `t + k ≤ 2017` (origins from 2005), test origins `t ≥ 2018` with `t + k ≤ 2026`.
+- *Metric and rule:* per `k`, RMSE of prediction − truth on test. R1 replaces R0 at that horizon if its RMSE is lower
+  and the 90% interval of the difference (1,000 bootstrap draws of the test origin seasons, seed 20261105) is below 0.
+  Reported beside: buckets of ten, and `r'` as the strength.
+- *Questions for the commissioner before anything goes live* (the study's reading is not a ruling): how many lottery
+  slots are drawn and how the 12th-pick floor is applied; whether play-in seeds are by conference; whether the 7-v-8
+  losers are out of the playoffs (the CBA lists them among the 16 non-playoff teams); the odds chart promised before
+  the 2027 lottery.
+
 ## What changes if a part passes
 The pick values on the brainstorm, the Trades page, the League tab's map and the free agents (one function,
 `@fa/planner` `nba/dynasty.ts` `pickWindowValues`), versioned (`nba-dynasty-v1.2`), with the old and new grades of the
