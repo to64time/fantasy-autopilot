@@ -511,6 +511,14 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   with the WordPress post and the Slack message, withheld salary in both, plus an "up" reaction), 👎 with one reason
   (and the player for *wrong player*) → `reactToBrainstorm`; server actions re-find the version in the latest snapshot. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
   `@fa/db/migrate` keep filesystem code out of the web bundle.
+- **The inbox (notifications step 1, Kyle Nov 5 2026; `docs/NOTIFICATIONS-APP.md`):** every push is recorded before it
+  is sent (`@fa/db` `notifications.ts`, migration 0009: `deliverNotice`), then rings, waits out the quiet hours (11 PM-7 AM
+  PT, a decision due before 7 AM excepted) or stays in the inbox, by the league's switch for its group (decision,
+  warning, outcome, intel ring by default; reminder and report inbox only; `settings.notify.groups`, Settings →
+  Notifications); the worker's `push(db, notice, message)` is the only way a job sends (the PC executor's outcomes go
+  through `deliverNotice` too), `releaseHeld` sends what was held (the `notify-release` task `daily-planner` books for
+  7 AM, and `scans-dispatch`'s sweep); the site's `/inbox` (All and per-league tabs) and `/n/<id>`. Recording never stops
+  a push. Step 2 (the home-screen app and its web push) waits for Kyle.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
   the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`
   writes it from `leagues/leagues.json` on `pnpm db:seed`, the file winning for every key the site cannot edit and the
@@ -606,7 +614,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - Ask Kyle decisions as multiple-choice questions; he prefers that.
 - **The notifications app: a deep dive with Kyle before any code** (Kyle, Oct 29 2026: "when you build the app i want
   to do a deep dive on it with you first"). Held Nov 5 2026; his answers and the plan in `docs/NOTIFICATIONS-APP.md`.
-  Build only what that write-up says, after his OK, step by step.
+  Build only what that write-up says, after his OK, step by step. Step 1 (the inbox) built Nov 5 2026; step 2 next.
 - **Times for Kyle are Pacific** (Kyle, Oct 27 2026): in chat replies and anything written for him, give clock times in
   PT (PDT until Nov 1 2026, PST after), never bare UTC; convert tool and log timestamps before quoting them.
 - Update `docs/HANDOFF.md` and commit at every milestone during a session, not only at the end, so a new chat can take over

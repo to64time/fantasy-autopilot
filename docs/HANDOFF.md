@@ -138,7 +138,19 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   season; ntfy off after a trial week. The iPhone shows no buttons in a web push (Approve is two taps from the app;
   Slack keeps its one-tap buttons). The push inventory behind the groups: 32 kinds, 6 dormant today.
   **Nothing built: the write-up waits for Kyle's OK**, then step 1 (inbox, groups, quiet hours).
-- **Next (Kyle picks):** his OK on `docs/NOTIFICATIONS-APP.md` and step 1; the NFL studies' re-run (on hold by
+- **Notifications step 1 built (Kyle, multiple choice: "OK, build step 1"; 6:15-6:40 PM PST):**
+  - Every push is recorded in a new inbox (`notifications`, migration 0009), then rings, waits for 7 AM, or stays in
+    the inbox, by the league's switch for its group.
+  - `/inbox` with All / HypeSeason / Hawks tabs; Settings → Notifications; quiet hours 11 PM-7 AM PT with a 7 AM
+    `notify-release` run and a 15-minute sweep. Slack and ntfy follow the switches.
+  - The Hawks' ntfy button says "Open Fantrax".
+  - Details and the small differences from the plan: `docs/NOTIFICATIONS-APP.md` → "Step 1 as built".
+  - `pnpm typecheck` clean; `pnpm test` 151 files, 1,283 passed, 5 skipped.
+  - The page could not be opened from this chat (no database here, and the proxy refuses `*.vercel.app`): the
+    Vercel preview is the first look.
+  - **After merge:** Set up database (0009), then Deploy jobs. Until then pushes ring as before.
+- **Next (Kyle picks):** the PR for step 1 (merge on his word, then Set up database + Deploy jobs); step 2 (the
+  home-screen app, needs VAPID keys set in a chat on his PC); the NFL studies' re-run (on hold by
   Kyle); after tonight's 11:40 PM PST sweep, the checks above (brainstorm ideas and firsts, the map's pick values,
   `themPerGame`, `unmatchedOwners`). On his PC: the loop update, the Yahoo cloud browser, a fresh FODS cookie, the 12
   merged `claude/handoff-*` branches.

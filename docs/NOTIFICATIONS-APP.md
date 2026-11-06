@@ -113,8 +113,47 @@ and shown, and never rings on any channel.
 A league's inbox rows are cleared when its season ends: HypeSeason's after its last week is graded, the Hawks' after
 the NBA season's last matchup. Moves keep their full history on the Activity pages either way.
 
+## Step 1 as built (Kyle OK'd it Nov 5 2026, 6:12 PM PST; built that evening, branch `claude/dazzling-mayer-897dcd`)
+- **`@fa/db` `notifications.ts`** with migration 0009 (`notifications`, RLS on):
+  - `deliverNotice` records the row, then rings it, holds it (`held_until`) or leaves it in the inbox;
+  - `DEFAULT_RING`, `ringFor` / `noticeGroups` read the league's `settings.notify.groups`;
+  - `quietUntil` / `deliveryFor` apply the quiet hours;
+  - `dueHeldNotices`, `markNoticesSent` / `markNoticesFailed`, `inboxNotices` (with the move's state),
+    `unreadNoticeCounts`, `markNoticesRead`, `clearNoticesBefore`, `noticeSeasonStart` and `updateNotifyGroups`
+    cover the release, the reads and the switches.
+  - When the row cannot be written (say, before migration 0009 is applied), the push rings as it always did.
+- **The worker:**
+  - `lib/push.ts` `push(db, notice, message)` is the one way every job sends. Each push carries its league, group,
+    kind, page and move: plan alerts, lock checks, held / stale / sign-in warnings, Yahoo and Hawks outcomes, scans,
+    Slack talk, free agents, digests, contract reminders, the scorecard, and the test push (which always rings).
+  - The stored message keeps no ntfy topic (`@fa/notify` `storedMessage` / `fromStored`).
+  - `releaseHeld` sends what was held. A decision goes on its own; more than three others for a league go as one
+    summary. It runs in the new `notify-release` task, which `daily-planner` books for 7:00 AM, and in
+    `scans-dispatch`'s 15-minute sweep as the fallback. A send that fails stays held, at most two days.
+  - The PC executor's outcomes go through `deliverNotice` too.
+  - The Hawks' ntfy button reads "Open Fantrax", or "Open the site" when the alert names a page (`composeAlert`
+    `platformLabel`).
+- **The site:**
+  - `/inbox` and `/inbox/<league>`, with "Inbox" in the top bar: the to-do's Needs you on top, then every push.
+    Each row shows its group, its league and time (PT), how it went out, and the move's state. "Mark all read"
+    clears the unread dots.
+  - `/n/<id>` marks a row read and opens its page; only a page on this site, else its row.
+  - Settings → Notifications: one switch per group, ring or inbox only (`saveNotifications`).
+- **Where step 1 differs from the plan above, and why:**
+  - A decision is "due" at its lock or when its buttons expire, whichever the alert knows. A night-time decision
+    whose buttons would expire before 7 AM therefore still rings.
+  - A league's inbox is cleared on Aug 1 before its next season (`daily-planner`), not on the day its last week is
+    graded: the system knows the season, not the last graded week.
+  - The inbox's rows link to a move's history page, which already has Approve / Reject. The buttons on the inbox
+    itself are the ones in Needs you on top.
+- **To go live after the merge:**
+  1. GitHub → Actions → **Set up database** (applies migration 0009).
+  2. **Deploy jobs** (the worker and the new `notify-release` task).
+  3. Vercel deploys the site on its own.
+  Until the migration runs, pushes ring as before and the inbox page says it is waiting for it.
+
 ## The build, in three steps
-1. **Inbox, groups, quiet hours.** The `notifications` table (migration), every push tagged and recorded, `/inbox`
+1. **Inbox, groups, quiet hours** (built, above). The `notifications` table (migration), every push tagged and recorded, `/inbox`
    with its tabs, Settings → Notifications (ring / inbox only per group per league), quiet hours with the 7 AM
    release. Slack and ntfy follow the settings from this step on. Also fixes the inventory's small bug: the ntfy
    button labelled "Open Yahoo" on a Hawks alert (`packages/notify/src/alerts.ts`), named per platform. Tests on
