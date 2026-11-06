@@ -353,3 +353,19 @@ Nothing to paste. Two runs, in this order, when the release with the scans goes 
 
 Then add scans on the league's Settings page → Scans. A scan runs within 15 minutes of its time; what it finds is
 pushed once and stays on the to-do until you clear it. The Settings page shows each scan's next time and its last run.
+
+## 14. The app on your iPhone (notifications step 2; Nov 5 2026)
+The site as a home-screen app with its own notifications, beside Slack (`docs/NOTIFICATIONS-APP.md`). $0: no App
+Store, no Apple Developer account. Until both keys are set, nothing changes and Slack and ntfy ring as before.
+1. **The keys, once, on your PC** (the private key is a secret, so not in a chat): in the repo folder run
+   `pnpm vapid:keys`. It prints `VAPID_PUBLIC_KEY=…` and `VAPID_PRIVATE_KEY=…`. Paste both, unchanged, into:
+   - Trigger.dev → the project → Environment Variables → Production;
+   - Vercel → the project → Settings → Environment Variables → Production.
+   Then run **Deploy jobs** and redeploy the site on Vercel (Deployments → the latest → Redeploy).
+2. **The database:** GitHub → Actions → **Set up database** (migration 0010: the `push_subscriptions` table).
+3. **On the iPhone (iOS 16.4 or later):** open the site in Safari, Share → **Add to Home Screen** ("Autopilot"), open
+   it from the new icon, sign in once (the app keeps its own sign-in, 90 days), Inbox → **Phone notifications** →
+   **Turn on notifications on this iPhone** → Allow. Then **Send a test**.
+The page lists each phone with when its last push arrived; a phone the push service drops is turned off by itself, and
+turning notifications on again signs it back up. The PC executor's own "Saved on Yahoo" pushes still go to Slack and
+ntfy only (its `.env` has no keys).

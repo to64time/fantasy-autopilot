@@ -14,3 +14,4 @@ export * from "./read-requests";
 export * from "./own-moves";
 export * from "./scans";
 export * from "./notifications";
+export * from "./push-subscriptions";

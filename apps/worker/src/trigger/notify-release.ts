@@ -6,9 +6,8 @@
  */
 import { logger, task } from "@trigger.dev/sdk";
 import { openPostgres } from "@fa/db";
-import { sendPush } from "@fa/notify";
 import { env } from "../lib/env";
-import { releaseHeld } from "../lib/push";
+import { releaseHeld, sendEverywhere } from "../lib/push";
 
 export const NOTIFY_RELEASE = "notify-release";
 
@@ -19,7 +18,7 @@ export const notifyRelease = task({
   run: async () => {
     const { db, close } = openPostgres(env.databaseUrl());
     try {
-      const r = await releaseHeld(db, { topic: env.ntfyTopic(), send: (m) => sendPush(env.pushChannels(), m), warn: (m, d) => logger.warn(m, d) });
+      const r = await releaseHeld(db, { topic: env.ntfyTopic(), send: (m, target) => sendEverywhere(db, m, target), warn: (m, d) => logger.warn(m, d) });
       logger.info("held pushes released", r);
       return r;
     } finally {

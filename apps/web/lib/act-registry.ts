@@ -3,7 +3,7 @@
  * functions' own, so a form says which one it runs; `act-registry.test.ts` checks each actions file's exports are all
  * here. The sign-in form stays a server action (it runs before there is a session to check).
  */
-import { clearFinding, decideMove, markInboxRead, requestHawksRead, resolveExceptionFromSite } from "@/app/actions";
+import { clearFinding, decideMove, markInboxRead, requestHawksRead, resolveExceptionFromSite, sendTestPush, turnOffDevice } from "@/app/actions";
 import { dislikeBrainstormAction, likeBrainstormAction } from "@/app/l/[league]/brainstorm/actions";
 import { dislikeLeagueTradeIdea, likeFreeAgentAction, likeLeagueTradeIdea, likeTalkPostAction } from "@/app/l/[league]/league/actions";
 import { pickUpPlayer, saveOwnLineup } from "@/app/l/[league]/lineup/actions";
@@ -17,6 +17,8 @@ export const FORM_ACTIONS = {
   clearFinding,
   resolveExceptionFromSite,
   markInboxRead,
+  sendTestPush,
+  turnOffDevice,
   likeTradeIdea,
   dislikeTradeIdea,
   answerTradeOffer,

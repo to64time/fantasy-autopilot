@@ -4,9 +4,9 @@
  * own, or held to 7 AM for the quiet hours, or left in the inbox, by the league's switch for its group. A channel that
  * fails goes to `warn`; only every channel failing throws (`PushFailedError`).
  */
-import { type Db, type NoticeDelivery, type NoticeGroup, type Notification, deliverNotice, dueHeldNotices, leagues, markNoticesFailed, markNoticesSent, snapshots } from "@fa/db";
+import { type Db, type NoticeDelivery, type NoticeGroup, type Notification, activePushSubscriptions, deliverNotice, dueHeldNotices, leagues, markNoticesFailed, markNoticesSent, markPushResults, snapshots, waitingOnKyleCount } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { type PushMessage, type PushOutcome, fromStored, sendPush, storedMessage } from "@fa/notify";
+import { type PushChannels, type PushMessage, type PushOutcome, fromStored, sendAppPush, sendPush, storedMessage } from "@fa/notify";
 import { and, desc, eq, gte, inArray, like } from "drizzle-orm";
 import { env } from "./env";
 
@@ -23,6 +23,40 @@ export interface PushNotice {
   alwaysRings?: boolean;
 }
 
+/** Where the app's notification goes when tapped, and the tag that lets a newer push about the same move replace it. */
+export interface AppTarget {
+  url: string;
+  tag?: string;
+}
+
+/**
+ * The app channel for one push (docs/NOTIFICATIONS-APP.md step 2): every phone signed up, with the badge (what waits on
+ * Kyle). None until the VAPID keys are set and a phone has signed up, so nothing changes before then.
+ */
+export async function appChannel(db: Db, target: AppTarget, opts: { warn?: (message: string, data: Record<string, unknown>) => void } = {}): Promise<PushChannels["app"]> {
+  const vapid = env.vapid();
+  if (!vapid) return undefined;
+  const subs = await activePushSubscriptions(db).catch((e: unknown) => {
+    opts.warn?.("app push: the phones were not read", { error: (e as Error).message });
+    return [];
+  });
+  if (!subs.length) return undefined;
+  return {
+    send: async (m) => {
+      const badge = await waitingOnKyleCount(db).catch(() => undefined);
+      const results = await sendAppPush(vapid, subs, { title: m.ntfy.title, body: m.ntfy.body, url: target.url, ...(target.tag ? { tag: target.tag } : {}), ...(badge !== undefined ? { badge } : {}) });
+      await markPushResults(db, results).catch(() => undefined);
+      if (!results.some((r) => r.ok)) throw new Error(results.map((r) => r.error).join("; ") || "no phone took it");
+    },
+  };
+}
+
+/** One push on every channel: ntfy, the Slack DM when set up, and the app's phones when signed up. */
+export async function sendEverywhere(db: Db, m: PushMessage, target: AppTarget, opts: { fetch?: typeof fetch; warn?: (message: string, data: Record<string, unknown>) => void } = {}): Promise<PushOutcome> {
+  const app = await appChannel(db, target, opts);
+  return sendPush({ ...env.pushChannels(), ...(app ? { app } : {}) }, m, opts.fetch);
+}
+
 export async function push(
   db: Db,
   notice: PushNotice,
@@ -33,8 +67,10 @@ export async function push(
     db,
     { ...notice, title: m.ntfy.title, body: m.ntfy.body },
     storedMessage(m),
-    async () => {
-      const outcome = await sendPush(env.pushChannels(), m, opts.fetch);
+    async (id) => {
+      // A tap opens the inbox row, which marks it read and opens its page; without a row, the page itself.
+      const target = { url: id ? `/n/${id}` : (notice.path ?? "/inbox"), ...(notice.actionId ? { tag: `move-${notice.actionId}` } : {}) };
+      const outcome = await sendEverywhere(db, m, target, opts);
       if (outcome.failed.length) opts.warn?.("push channel failed", { failed: outcome.failed, delivered: outcome.delivered });
       return outcome;
     },
@@ -54,7 +90,7 @@ export const HELD_SUMMARY_OVER = 3;
  */
 export async function releaseHeld(
   db: Db,
-  deps: { now?: Date; topic: string; send: (m: PushMessage) => Promise<PushOutcome>; warn?: (message: string, data: Record<string, unknown>) => void },
+  deps: { now?: Date; topic: string; send: (m: PushMessage, target: AppTarget) => Promise<PushOutcome>; warn?: (message: string, data: Record<string, unknown>) => void },
 ): Promise<{ sent: number; failed: number }> {
   const now = deps.now ?? new Date();
   const due = await dueHeldNotices(db, now);
@@ -62,24 +98,26 @@ export async function releaseHeld(
   const names = new Map((await db.select({ id: leagues.id, name: leagues.name }).from(leagues)).map((l) => [l.id, l.name]));
   const byLeague = new Map<string | null, Notification[]>();
   for (const n of due) byLeague.set(n.leagueId, [...(byLeague.get(n.leagueId) ?? []), n]);
-  const batches: Array<{ ids: string[]; message: PushMessage }> = [];
+  const batches: Array<{ ids: string[]; message: PushMessage; target: AppTarget }> = [];
   for (const [leagueId, rows] of byLeague) {
     const decisions = rows.filter((r) => r.group === "decision");
     const rest = rows.filter((r) => r.group !== "decision");
-    for (const r of decisions) batches.push({ ids: [r.id], message: fromStored(r, deps.topic) });
+    const one = (r: Notification) => ({ ids: [r.id], message: fromStored(r, deps.topic), target: { url: `/n/${r.id}`, ...(r.actionId ? { tag: `move-${r.actionId}` } : {}) } });
+    for (const r of decisions) batches.push(one(r));
     if (rest.length > HELD_SUMMARY_OVER) {
       const who = (leagueId && names.get(leagueId)) || "Fantasy Autopilot";
       batches.push({
         ids: rest.map((r) => r.id),
         message: { ntfy: { topic: deps.topic, title: `${who}: ${rest.length} alerts from overnight`, body: `${rest.map((r) => `• ${r.title}`).join("\n")}\nEach is in the inbox.`, priority: 3, tags: ["bell"] } },
+        target: { url: leagueId ? `/inbox/${encodeURIComponent(leagueId)}` : "/inbox" },
       });
-    } else for (const r of rest) batches.push({ ids: [r.id], message: fromStored(r, deps.topic) });
+    } else for (const r of rest) batches.push(one(r));
   }
   let sent = 0;
   let failed = 0;
   for (const b of batches) {
     try {
-      const outcome = await deps.send(b.message);
+      const outcome = await deps.send(b.message, b.target);
       await markNoticesSent(db, b.ids, outcome, new Date());
       sent += b.ids.length;
     } catch (e) {

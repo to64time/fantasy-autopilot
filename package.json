@@ -49,7 +49,8 @@
     "hawks:deadlines": "tsx tools/hawks-deadlines.ts",
     "hawks:matchup": "tsx tools/hawks-matchup.ts",
     "hawks:crosswalk": "tsx tools/hawks-crosswalk.ts",
-    "sources:seed": "tsx tools/source-seed.ts"
+    "sources:seed": "tsx tools/source-seed.ts",
+    "vapid:keys": "tsx tools/vapid-keys.ts"
   },
   "dependencies": {
     "@fa/backtest": "workspace:*",
@@ -63,6 +64,7 @@
     "@fa/decisions": "workspace:*",
     "@fa/ingest": "workspace:*",
     "@fa/models": "workspace:*",
+    "@fa/notify": "workspace:*",
     "@fa/pc-executor": "workspace:*",
     "@fa/planner": "workspace:*",
     "@fa/players": "workspace:*",

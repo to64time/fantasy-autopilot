@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { NavLinks } from "@/components/NavLinks";
 import "./globals.css";
 
-export const metadata = { title: "Fantasy Autopilot" };
+export const metadata: Metadata = {
+  title: "Fantasy Autopilot",
+  // The home-screen app (docs/NOTIFICATIONS-APP.md step 2): its icon and name on an iPhone, full screen.
+  icons: { apple: "/icons/apple-touch-icon.png", icon: "/icons/icon-192.png" },
+  appleWebApp: { capable: true, title: "Autopilot", statusBarStyle: "default" },
+};
 export const viewport = { width: "device-width", initialScale: 1, themeColor: "#15181c" };
 
 const NAV = [

@@ -1,0 +1,29 @@
+import { type NextRequest, NextResponse } from "next/server";
+import { PushSubscriptionError, savePushSubscription } from "@fa/db";
+import { sameSite } from "@/lib/act";
+import { db } from "@/lib/db";
+import { deviceName } from "@/lib/vapid";
+
+/**
+ * The home-screen app signs this phone up for its own web push (docs/NOTIFICATIONS-APP.md step 2): the browser's
+ * subscription (endpoint and keys), stored in `push_subscriptions`. The middleware has checked the sign-in; another
+ * site's post is refused, as for every button.
+ */
+export async function POST(req: NextRequest) {
+  const hosts = [req.nextUrl.host, req.headers.get("host"), req.headers.get("x-forwarded-host")].filter((h): h is string => !!h);
+  if (!sameSite(req.headers, hosts)) return NextResponse.json({ ok: false, error: "Refused: posted from another site." }, { status: 403 });
+  let body: { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false, error: "That was not a subscription." }, { status: 400 });
+  }
+  const ua = req.headers.get("user-agent");
+  try {
+    const row = await savePushSubscription(db(), { endpoint: body.endpoint ?? "", p256dh: body.keys?.p256dh ?? "", auth: body.keys?.auth ?? "", device: deviceName(ua), ...(ua ? { userAgent: ua } : {}) });
+    return NextResponse.json({ ok: true, id: row.id, device: row.device });
+  } catch (e) {
+    if (e instanceof PushSubscriptionError) return NextResponse.json({ ok: false, error: e.message }, { status: 400 });
+    throw e;
+  }
+}

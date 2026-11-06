@@ -1,11 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { clearScanHit, markNoticesRead, resolveException } from "@fa/db";
+import { activePushSubscriptions, clearScanHit, deliverNotice, disablePushSubscription, markNoticesRead, markPushResults, resolveException, waitingOnKyleCount } from "@fa/db";
+import { sendAppPush } from "@fa/notify";
 import { db } from "@/lib/db";
 import { decideFromSite, isSiteDecision } from "@/lib/decide";
 import { safeBack, withFlash } from "@/lib/flash";
 import { askRead } from "@/lib/reads";
+import { siteVapid } from "@/lib/vapid";
 
 /** Approve / Reject / Done / Skip on one move from the site. The middleware has checked the sign-in. */
 export async function decideMove(formData: FormData): Promise<void> {
@@ -61,4 +63,44 @@ export async function markInboxRead(formData: FormData): Promise<void> {
   const n = await markNoticesRead(db(), league ? { leagueId: league } : {});
   revalidatePath("/inbox", "layout");
   redirect(withFlash(back, "good", n ? `Marked ${n} read.` : "Nothing was unread."));
+}
+
+/**
+ * "Send a test" on the Phone notifications page: one push to every phone signed up, through the app's channel only,
+ * recorded in the inbox like every push (it always rings). The flash says how many phones took it.
+ */
+export async function sendTestPush(formData: FormData): Promise<void> {
+  const back = safeBack(formData.get("back"), "/devices");
+  const vapid = siteVapid();
+  if (!vapid) redirect(withFlash(back, "bad", "The app's push keys are not set on Vercel yet (docs/SETUP.md §14)."));
+  const phones = await activePushSubscriptions(db());
+  if (!phones.length) redirect(withFlash(back, "bad", "No phone is signed up: turn notifications on from the home-screen app first."));
+  const title = "Test from the app";
+  const body = "If this reached your phone, the app's notifications work. Tap it to open the inbox.";
+  let took = 0;
+  try {
+    await deliverNotice(db(), { leagueId: null, group: "report", kind: "app-test", title, body, path: "/devices", alwaysRings: true }, { ntfy: { title, body } }, async (id) => {
+      const badge = await waitingOnKyleCount(db()).catch(() => undefined);
+      const results = await sendAppPush(vapid!, phones, { title, body, url: id ? `/n/${id}` : "/inbox", ...(badge !== undefined ? { badge } : {}) });
+      await markPushResults(db(), results);
+      took = results.filter((r) => r.ok).length;
+      if (!took) throw new Error(results.map((r) => r.error).join("; "));
+      return { delivered: ["app"], failed: results.filter((r) => !r.ok).map((r) => ({ channel: "app", error: r.error ?? "failed" })) };
+    });
+  } catch (e) {
+    revalidatePath("/devices");
+    redirect(withFlash(back, "bad", `Not delivered: ${(e as Error).message}`));
+  }
+  revalidatePath("/devices");
+  redirect(withFlash(back, "good", `Sent to ${took} of ${phones.length} phone${phones.length > 1 ? "s" : ""}.`));
+}
+
+/** "Turn off" one phone on the Phone notifications page; signing it up again turns it back on. */
+export async function turnOffDevice(formData: FormData): Promise<void> {
+  const back = safeBack(formData.get("back"), "/devices");
+  const id = String(formData.get("id") ?? "");
+  if (!id) redirect(withFlash(back, "bad", "That button did not say which phone."));
+  const ok = await disablePushSubscription(db(), id);
+  revalidatePath("/devices");
+  redirect(withFlash(back, "good", ok ? "Turned off: that phone gets no more of the app's notifications." : "Already off."));
 }
