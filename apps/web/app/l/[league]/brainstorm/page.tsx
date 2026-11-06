@@ -3,7 +3,7 @@ import { Flash } from "@/components/Flash";
 import { type BrainstormSnapshot, REASON_LABEL } from "@/lib/brainstorm";
 import { latestSnapshot, leagueOr404 } from "@/lib/data";
 import { signed, when } from "@/lib/format";
-import { dislikeBrainstormAction, likeBrainstormAction } from "./actions";
+import { actUrl } from "@/lib/act";
 
 export const dynamic = "force-dynamic";
 
@@ -92,7 +92,7 @@ function IdeaCard({ idea, league, date }: { idea: BrainstormIdea; league: string
               <td className={SALARY_TONE[v.salary.verdict]}>{v.salary.verdict}{v.salary.note ? <div className="muted" style={{ fontSize: 13 }}>{v.salary.note}</div> : null}</td>
               <td className="nw">
                 <a href={gradeHref(league, idea.teamId, v)}>Grade</a>{" "}
-                <form action={likeBrainstormAction} style={{ display: "inline" }}>
+                <form action={actUrl("likeBrainstormAction")} method="post" style={{ display: "inline" }}>
                   <input type="hidden" name="league" value={league} />
                   <input type="hidden" name="date" value={date} />
                   <input type="hidden" name="key" value={idea.key} />
@@ -110,7 +110,7 @@ function IdeaCard({ idea, league, date }: { idea: BrainstormIdea; league: string
         <b>GM</b> <span>{idea.rebuttal}</span>
       </div>
       {idea.notes.length ? <p className="muted">{idea.notes.join(" · ")}</p> : null}
-      <form action={dislikeBrainstormAction} className="row" style={{ gap: 6, alignItems: "flex-end", flexWrap: "wrap" }}>
+      <form action={actUrl("dislikeBrainstormAction")} method="post" className="row" style={{ gap: 6, alignItems: "flex-end", flexWrap: "wrap" }}>
         <input type="hidden" name="league" value={league} />
         <input type="hidden" name="date" value={date} />
         <input type="hidden" name="key" value={idea.key} />

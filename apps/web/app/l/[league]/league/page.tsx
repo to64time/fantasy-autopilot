@@ -11,7 +11,7 @@ import { latestSnapshot, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
 import { signed, when } from "@/lib/format";
 import { type HawksLeagueSnapshot, IDEA_TIMELINES, LEAGUE_SHAPES, type LeagueFilters, deadlinesFrom, hawksTradeRows, leagueFilterQuery, openLeagueIdeas, parseLeagueFilters } from "@/lib/hawks-league";
-import { dislikeLeagueTradeIdea, likeLeagueTradeIdea } from "./actions";
+import { actUrl } from "@/lib/act";
 
 export const dynamic = "force-dynamic";
 
@@ -209,8 +209,8 @@ function IdeaButtons({ idea, date, league, filters }: { idea: LeagueIdea; date: 
   return (
     <div className="row" style={{ gap: 6, flexWrap: "nowrap", alignItems: "center" }}>
       <a href={grade}>Grade</a>
-      <form action={likeLeagueTradeIdea}>{fields}<button className="btn go" type="submit" title="Draft the WordPress post (it goes on your to-do)" aria-label={`Like: draft the post for ${idea.giveNames.join(" + ")} for ${idea.getNames.join(" + ")}`}>👍</button></form>
-      <form action={dislikeLeagueTradeIdea}>{fields}<button className="btn" type="submit" title="Never suggest it again" aria-label={`Decline: ${idea.giveNames.join(" + ")} for ${idea.getNames.join(" + ")}`}>👎</button></form>
+      <form action={actUrl("likeLeagueTradeIdea")} method="post">{fields}<button className="btn go" type="submit" title="Draft the WordPress post (it goes on your to-do)" aria-label={`Like: draft the post for ${idea.giveNames.join(" + ")} for ${idea.getNames.join(" + ")}`}>👍</button></form>
+      <form action={actUrl("dislikeLeagueTradeIdea")} method="post">{fields}<button className="btn" type="submit" title="Never suggest it again" aria-label={`Decline: ${idea.giveNames.join(" + ")} for ${idea.getNames.join(" + ")}`}>👎</button></form>
     </div>
   );
 }

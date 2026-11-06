@@ -1,0 +1,88 @@
+/**
+ * The site's buttons as plain form posts to a fixed URL (Kyle, Nov 5 2026: "Buttons that survive a deploy"): the route's
+ * rules on made-up actions (Next's own `redirect` followed as a 303, a return goes back, an error goes back with a
+ * flash, an unknown name asks for a reload, another site's post refused), every actions file's exports registered,
+ * and no form left posting to a server action except the sign-in.
+ */
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { redirect } from "next/navigation";
+import { describe, expect, it } from "vitest";
+import { type FormAction, actUrl, runFormAction, sameSite } from "../lib/act";
+import { FORM_ACTIONS } from "../lib/act-registry";
+
+const form = (fields: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) f.set(k, v);
+  return f;
+};
+const site = new Headers({ origin: "https://fa.example.com" });
+const hosts = ["fa.example.com"];
+const actions: Record<string, FormAction> = {
+  goes: async () => redirect("/l/hawks/brainstorm?flash=Liked&tone=good"),
+  returns: async () => undefined,
+  breaks: async () => {
+    throw new Error("the database is asleep");
+  },
+};
+
+describe("a button posted to /api/act/<name>", () => {
+  it("follows the action's own redirect as a 303", async () => {
+    expect(await runFormAction("goes", form({ back: "/" }), site, hosts, actions)).toEqual({ status: 303, location: "/l/hawks/brainstorm?flash=Liked&tone=good" });
+  });
+  it("goes back to the form's page when the action returns, and with a flash when it fails", async () => {
+    expect(await runFormAction("returns", form({ back: "/l/hypeseason/settings" }), site, hosts, actions)).toEqual({ status: 303, location: "/l/hypeseason/settings" });
+    const broke = await runFormAction("breaks", form({ back: "/exceptions" }), site, hosts, actions);
+    expect(broke.status).toBe(303);
+    expect(broke.location).toMatch(/^\/exceptions\?flash=Not\+saved%3A\+the\+database\+is\+asleep/);
+    expect(broke.location).toMatch(/tone=bad/);
+  });
+  it("asks for a reload on a name it does not know, and never runs an object's own keys", async () => {
+    for (const name of ["noSuchAction", "constructor", "__proto__", "toString"]) {
+      const r = await runFormAction(name, form({ back: "/" }), site, hosts, actions);
+      expect(r.status).toBe(303);
+      expect(r.location).toMatch(/older\+version/);
+    }
+  });
+  it("sends Kyle back only to a path on this site", async () => {
+    const r = await runFormAction("returns", form({ back: "https://evil.example/x" }), site, hosts, actions);
+    expect(r.location).toBe("/");
+  });
+  it("refuses another site's post by its Origin, else its Referer; with neither, the Lax cookie and the sign-in decide", async () => {
+    expect((await runFormAction("returns", form({}), new Headers({ origin: "https://evil.example" }), hosts, actions)).status).toBe(403);
+    expect(sameSite(new Headers({ referer: "https://evil.example/page" }), hosts)).toBe(false);
+    expect(sameSite(new Headers({ referer: "https://fa.example.com/l/hawks" }), hosts)).toBe(true);
+    expect(sameSite(new Headers({ origin: "not a url" }), hosts)).toBe(false);
+    expect(sameSite(new Headers(), hosts)).toBe(true);
+  });
+  it("names a fixed URL", () => {
+    expect(actUrl("decideMove")).toBe("/api/act/decideMove");
+  });
+});
+
+describe("every button goes through the fixed URL", () => {
+  const root = join(__dirname, "..");
+  const files = (dir: string): string[] =>
+    readdirSync(join(root, dir)).flatMap((f) => {
+      const p = join(dir, f);
+      return statSync(join(root, p)).isDirectory() ? files(p) : /\.(ts|tsx)$/.test(f) ? [p] : [];
+    });
+  it("registers every exported action of every actions file", () => {
+    const actionFiles = files("app").filter((f) => /actions\.ts$/.test(f));
+    expect(actionFiles.length).toBeGreaterThanOrEqual(6);
+    for (const f of actionFiles) {
+      const exported = [...readFileSync(join(root, f), "utf8").matchAll(/^export async function (\w+)/gm)].map((m) => m[1]!);
+      for (const name of exported) expect(Object.keys(FORM_ACTIONS), `${f}: ${name}`).toContain(name);
+    }
+  });
+  it("leaves no form posting to a server action but the sign-in, and every fixed URL names a registered action", () => {
+    for (const f of [...files("app"), ...files("components")]) {
+      const s = readFileSync(join(root, f), "utf8");
+      for (const m of s.matchAll(/<form\b[^>]*\baction=\{(\w+)\}/g)) {
+        const isGet = /method="get"/.test(m[0]);
+        if (!isGet) expect(`${f}: ${m[1]}`).toBe("app/login/page.tsx: signIn");
+      }
+      for (const m of s.matchAll(/actUrl\("(\w+)"\)/g)) expect(Object.keys(FORM_ACTIONS), `${f}`).toContain(m[1]);
+    }
+  });
+});

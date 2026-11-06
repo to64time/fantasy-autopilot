@@ -10,7 +10,7 @@ import { type HawksPlanPayload, latestHawksPlan, lockCheckLine } from "@/lib/haw
 import { type HawksGradePayload, playerRecords, rosterRows } from "@/lib/hawks-team";
 import { type NflPlan, sortLineup } from "@/lib/nfl";
 import { type OwnMovesPlan, freeAgentList, rosterFromPlan, slotOptions } from "@/lib/own-moves-form";
-import { pickUpPlayer, saveOwnLineup } from "./actions";
+import { actUrl } from "@/lib/act";
 
 export const dynamic = "force-dynamic";
 
@@ -85,7 +85,7 @@ function OwnLineup({ leagueId, plan }: { leagueId: string; plan: NflPlan & OwnMo
   return (
     <section className="card stack-sm" aria-labelledby="own-lineup">
       <h2 id="own-lineup" className="eyebrow">Set my lineup</h2>
-      <form action={saveOwnLineup} className="stack-sm">
+      <form action={actUrl("saveOwnLineup")} method="post" className="stack-sm">
         <input type="hidden" name="league" value={leagueId} />
         <input type="hidden" name="period" value={plan.periodKey} />
         <div className="scroll">
@@ -135,7 +135,7 @@ async function PickupPicker({ leagueId, plan, position }: { leagueId: string; pl
             </label>
             <button className="btn" type="submit">Show</button>
           </form>
-          <form action={pickUpPlayer} className="formgrid">
+          <form action={actUrl("pickUpPlayer")} method="post" className="formgrid">
             <input type="hidden" name="league" value={leagueId} />
             <label className="field">Add
               <select name="add" defaultValue=""><option value="">Nobody</option>{fas.map((f) => <option key={f.id} value={f.id}>{f.name} ({f.position}{f.team ? ` ${f.team}` : ""}) · this week {f.week.toFixed(1)}{f.ros ? ` · rest of season ${f.ros.toFixed(0)}` : ""}</option>)}</select>

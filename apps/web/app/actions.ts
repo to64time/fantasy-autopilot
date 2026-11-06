@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { clearScanHit } from "@fa/db";
+import { clearScanHit, resolveException } from "@fa/db";
 import { db } from "@/lib/db";
 import { decideFromSite, isSiteDecision } from "@/lib/decide";
 import { safeBack, withFlash } from "@/lib/flash";
@@ -42,3 +42,15 @@ export async function clearFinding(formData: FormData): Promise<void> {
   revalidatePath("/", "layout");
   redirect(withFlash(back, "good", ok ? "Cleared." : "Already cleared."));
 }
+
+/** Resolved / Override on one open exception (the Exceptions page). */
+export async function resolveExceptionFromSite(formData: FormData): Promise<void> {
+  const id = String(formData.get("id") ?? "");
+  const how = String(formData.get("how")) === "override" ? "overridden" : "resolved";
+  if (!id) redirect(withFlash("/exceptions", "bad", "That button did not say which exception."));
+  await resolveException(db(), id, `${how} by Kyle on the site`, how);
+  revalidatePath("/exceptions");
+  revalidatePath("/");
+  redirect(withFlash("/exceptions", "good", how === "overridden" ? "Overridden: the moves it held go ahead." : "Resolved."));
+}
+

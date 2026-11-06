@@ -12,7 +12,7 @@ import { ladderCheck } from "@/lib/decide";
 import { signed, statusLabel, when } from "@/lib/format";
 import { moveTitle } from "@/lib/todo";
 import { IDEA_POSITIONS, IDEA_SHAPES, type IdeaFilters, OPEN_STATUSES, THEY_GAIN_PER_WEEK, type TradeRow, filterIdeas, filterQuery, myRosterImports, parseIdeaFilters, positionsById, sameTrade, tradeNoteFor, tradeOutcome, tradeRows } from "@/lib/trade-center";
-import { answerTradeOffer, dislikeTradeIdea, likeTradeIdea, proposeBuiltTrade } from "./actions";
+import { actUrl } from "@/lib/act";
 
 export const dynamic = "force-dynamic";
 
@@ -116,7 +116,7 @@ export default async function Trades({ params, searchParams }: { params: Promise
             <div className="num">{teamName(l, team)}: {signed(graded.theirs.delta)} ({signed(graded.theirs.perWeek)}/week), roster {graded.theirs.rosterAfter}</div>
             {market ? <div className="muted">Market: I give {marketOf(give).toFixed(1)}, get {marketOf(get).toFixed(1)} (Yahoo&apos;s ranks on the rest-of-season curve, {market.version}, read {market.fetchedAt.slice(0, 10)})</div> : null}
             {graded.issues.map((i, k) => <div key={k} className="warn">{i}</div>)}
-            <form action={proposeBuiltTrade} className="row">
+            <form action={actUrl("proposeBuiltTrade")} method="post" className="row">
               <input type="hidden" name="league" value={l.id} />
               <input type="hidden" name="team" value={team} />
               <input type="hidden" name="give" value={give.join(",")} />
@@ -190,8 +190,8 @@ function IdeaButtons({ idea, period, league, filters }: { idea: TradeIdea; perio
   );
   return (
     <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-      <form action={likeTradeIdea}>{fields}<button className="btn go" type="submit" title="Propose it (it goes on your to-do)" aria-label={`Like: propose ${idea.giveNames.join(" + ")} for ${idea.getNames.join(" + ")}`}>👍</button></form>
-      <form action={dislikeTradeIdea}>{fields}<button className="btn" type="submit" title="Never suggest it again" aria-label={`Decline: ${idea.giveNames.join(" + ")} for ${idea.getNames.join(" + ")}`}>👎</button></form>
+      <form action={actUrl("likeTradeIdea")} method="post">{fields}<button className="btn go" type="submit" title="Propose it (it goes on your to-do)" aria-label={`Like: propose ${idea.giveNames.join(" + ")} for ${idea.getNames.join(" + ")}`}>👍</button></form>
+      <form action={actUrl("dislikeTradeIdea")} method="post">{fields}<button className="btn" type="submit" title="Never suggest it again" aria-label={`Decline: ${idea.giveNames.join(" + ")} for ${idea.getNames.join(" + ")}`}>👎</button></form>
     </div>
   );
 }
@@ -271,7 +271,7 @@ function OfferAnswer({ o, l, rows, repliesRun }: { o: Incoming; l: RegisteredLea
     );
   }
   return (
-    <form action={answerTradeOffer} className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+    <form action={actUrl("answerTradeOffer")} method="post" className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
       <input type="hidden" name="league" value={l.id} />
       <input type="hidden" name="offer" value={o.offer.id} />
       <button className="btn go" type="submit" name="decision" value="accept">Accept</button>

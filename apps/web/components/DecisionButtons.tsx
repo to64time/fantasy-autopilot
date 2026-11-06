@@ -1,9 +1,10 @@
-import { decideMove } from "@/app/actions";
+import { actUrl } from "@/lib/act";
 
 /**
  * The buttons a move waiting on Kyle gets on the site: Approve / Reject for one an executor may run, Done / Skip for one
- * he makes by hand, Cancel for one he approved that no executor has run yet. Each posts to `decideMove`, which applies it
- * like the alert's own buttons.
+ * he makes by hand, Cancel for one he approved that no executor has run yet. Each posts to `decideMove` through the fixed
+ * `/api/act/decideMove` (lib/act.ts: a page opened before a deploy still works), which applies it like the alert's own
+ * buttons.
  *
  * `executable` is whether the ladder in force lets an executor run the move's type (`lib/decide.ts` canRunType): a move
  * still waiting on Kyle whose type is off the ladder gets Done / Skip, never an Approve that no executor would honour
@@ -24,7 +25,7 @@ export function DecisionButtons({ actionId, status, back, executable = true }: {
           : [];
   if (!buttons.length) return null;
   return (
-    <form action={decideMove} className="row" style={{ gap: 8 }}>
+    <form action={actUrl("decideMove")} method="post" className="row" style={{ gap: 8 }}>
       <input type="hidden" name="id" value={actionId} />
       <input type="hidden" name="back" value={back} />
       {buttons.map((b) => <button key={b.decision} type="submit" name="decision" value={b.decision} className={`btn${b.go ? " go" : ""}`}>{b.label}</button>)}

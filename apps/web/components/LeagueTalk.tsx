@@ -2,6 +2,7 @@ import type { LeagueIdea } from "@fa/planner/nba-league";
 import { likeTalkPostAction } from "@/app/l/[league]/league/actions";
 import { when } from "@/lib/format";
 import { type IdeaTalk, KIND_LABEL, type LeagueTalk as Talk, NEED_LABEL, type TalkPost, ideaForPost, saysText, talkPosts, talkTeamsOrdered } from "@/lib/league-talk";
+import { actUrl } from "@/lib/act";
 
 const CHATTY: ReadonlyArray<TalkPost["kind"]> = ["trade-block", "dm", "agent", "deal", "g-league-move", "announcement", "general", "other"];
 
@@ -64,7 +65,7 @@ export function LeagueTalk({ talk, at, league, myTeamId, team, openIdeas, liked 
                     <span>Trade Desk: {idea.giveNames.join(" + ")} for {idea.getNames.join(" + ")} ({idea.mePerGame >= 0 ? "+" : ""}{idea.mePerGame.toFixed(2)} /g you, {idea.themPerGame >= 0 ? "+" : ""}{idea.themPerGame.toFixed(2)} them){idea.talk?.shopping.length ? <span className="tag good" style={{ marginLeft: 6 }}>they are shopping {idea.talk.shopping.join(", ")}</span> : null}</span>
                     <a href={`/l/${league}/trades?team=${idea.teamId}&give=${idea.give.join(",")}&get=${idea.get.join(",")}`}>Grade</a>
                     {liked.has(`${idea.teamId}|${[...idea.give].sort().join(",")}|${[...idea.get].sort().join(",")}`) ? <span className="muted">reply drafted</span> : (
-                      <form action={likeTalkPostAction}>
+                      <form action={actUrl("likeTalkPostAction")} method="post">
                         <input type="hidden" name="league" value={league} />
                         <input type="hidden" name="post" value={p.id} />
                         <input type="hidden" name="teamId" value={idea.teamId} />

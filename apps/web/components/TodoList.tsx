@@ -1,7 +1,7 @@
-import { clearFinding } from "@/app/actions";
 import { DecisionButtons } from "@/components/DecisionButtons";
 import type { TodoItem } from "@/lib/todo";
 import { when } from "@/lib/format";
+import { actUrl } from "@/lib/act";
 
 const TAGS: Record<TodoItem["kind"], { text: string; tone: string }> = {
   exception: { text: "Blocked", tone: "bad" },
@@ -26,7 +26,7 @@ function Item({ item, now, back }: { item: TodoItem; now: Date; back: string }) 
         <small className="muted">{when(item.at, now)}</small>
         {item.actionId && item.status ? <DecisionButtons actionId={item.actionId} status={item.status} executable={item.executable} back={back} /> : null}
         {item.scanHitId ? (
-          <form action={clearFinding}>
+          <form action={actUrl("clearFinding")} method="post">
             <input type="hidden" name="id" value={item.scanHitId} />
             <input type="hidden" name="back" value={back} />
             <button type="submit" className="btn">Clear</button>
