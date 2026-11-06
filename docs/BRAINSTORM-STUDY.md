@@ -254,3 +254,13 @@ season's pairs):** k = 0: 0.697 / 0.915 / 0.998 / 1.047 / 1.143 / 1.201; k = 1: 
 1.16. The same shape as the firsts', a little flatter. Not live: shipping adds a second-round row to the fit's
 `draft.byRank` (`round: 2`), Kyle's call. **Shipped (Kyle, Nov 5 2026, ~4 PM PST: "Yes, add it to the PR"):** `nba-dynasty-v1.4`.
 
+### B1-roster, fixed before the first run (Kyle: "keep building", Nov 5 2026)
+Is the exact pick value per roster (the round's outcome spread priced on the roster it lands on: B1's P1) worth
+building over v1.2's one number per round (the same spread priced on the median roster, then applied to every
+roster)? On B1's test pairs (drafts 2015-2025 × the 30 rosters of the Nov 4 map), round level, per career year:
+*one number* = the gain of `roundSpreadValues` fitted on train at the median roster; *per roster* = the mean gain of
+the round's train outcomes on that roster; truth = the real outcome's gain. Metric: B1's summary `Σ_y 0.9^{y−1}
+RMSE_y`. **Rule:** per roster replaces the one number if its summary is lower and the 90% interval of (per roster −
+one number) over 1,000 bootstrap draws of the test drafts (seed 20261105) is below 0; else the one number stays and
+the exact version is not built. `pnpm backtest:nba:picks` (the B1 run, unchanged) prints it as "B1-roster".
+

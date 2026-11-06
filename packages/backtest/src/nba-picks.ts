@@ -194,3 +194,64 @@ export function roundSpreadValues(samples: readonly DraftSample[], rosters: read
   return out;
 }
 
+export interface RosterCheckResult {
+  byY: Array<{ y: number; pairs: number; rmse: { oneNumber: number; perRoster: number } }>;
+  summary: { oneNumber: number; perRoster: number };
+  bootstrap: { draws: number; seed: number; diff: { mean: number; lo: number; hi: number } };
+  decision: "per-roster" | "one-number";
+}
+
+/**
+ * The exact pick value per roster against v1.2's one number per round (docs/BRAINSTORM-STUDY.md → B1-roster, rules
+ * fixed before the run), on B1's test pairs at the round level. Per roster: the mean lineup gain of the round's train
+ * outcomes on that roster (B1's P1). One number: the round value fitted on train at the median roster
+ * (`roundSpreadValues` on train), its gain on each roster. Truth: the real outcome's gain. Per roster replaces the one
+ * number if its summary is lower and the 90% bootstrap interval of (per roster − one number) is below 0.
+ */
+export function rosterCheck(input: { train: readonly DraftSample[]; test: readonly DraftSample[]; rosters: readonly SixthRoster[] }): RosterCheckResult {
+  const keepTrain = (s: DraftSample, y: number) => s.draft + y <= DYNASTY_STUDY.trainLastOutcome;
+  const trainKept = input.train.map((s) => ({ ...s, outcomes: s.outcomes.map((x, i) => (keepTrain(s, i + 1) ? x : undefined)) }));
+  const one = roundSpreadValues(trainKept, input.rosters);
+  const S = Math.min(...input.rosters.map((r) => r.sixth.length));
+  type P = { draft: number; y: number; truth: number; one: number; per: number };
+  const ps: P[] = [];
+  for (let y = 1; y <= PICKS_STUDY.maxY; y++) {
+    const k = rosterSeason(y, S);
+    const pool = (round: 1 | 2) => trainKept.filter((s) => s.round === round && s.outcomes[y - 1] !== undefined).map((s) => s.outcomes[y - 1]!);
+    const pools = { 1: pool(1), 2: pool(2) };
+    const c = one[y - 1]!;
+    for (const t of input.test) {
+      const x = t.outcomes[y - 1];
+      if (x === undefined) continue;
+      const round = t.overall <= 30 ? 1 : 2;
+      for (const r of input.rosters) {
+        const v6 = r.sixth[k]!;
+        ps.push({ draft: t.draft, y, truth: lineupGain(x, v6), one: lineupGain(round === 1 ? c.round1 : c.round2, v6), per: mean(pools[round].map((o) => lineupGain(o, v6))) });
+      }
+    }
+  }
+  const summ = (list: readonly P[]) => {
+    const byY = Array.from({ length: PICKS_STUDY.maxY }, (_, i) => {
+      const l = list.filter((p) => p.y === i + 1);
+      return { y: i + 1, pairs: l.length, rmse: { oneNumber: rmse(l.map((p) => p.one - p.truth)), perRoster: rmse(l.map((p) => p.per - p.truth)) } };
+    });
+    const sum = (m: "oneNumber" | "perRoster") => byY.reduce((t, b) => t + PICKS_STUDY.decay ** (b.y - 1) * b.rmse[m], 0);
+    return { byY, summary: { oneNumber: sum("oneNumber"), perRoster: sum("perRoster") } };
+  };
+  const { byY, summary } = summ(ps);
+  const drafts = [...new Set(ps.map((p) => p.draft))].sort((a, b) => a - b);
+  const byDraft = new Map(drafts.map((d) => [d, ps.filter((p) => p.draft === d)]));
+  const rnd = seededRandom(PICKS_STUDY.seed);
+  const diffs: number[] = [];
+  for (let i = 0; i < PICKS_STUDY.bootstrap; i++) {
+    const draw: P[] = [];
+    for (let j = 0; j < drafts.length; j++) draw.push(...byDraft.get(drafts[Math.floor(rnd() * drafts.length)]!)!);
+    const s2 = summ(draw).summary;
+    diffs.push(s2.perRoster - s2.oneNumber);
+  }
+  diffs.sort((a, b) => a - b);
+  const q = (p: number) => diffs[Math.min(diffs.length - 1, Math.max(0, Math.floor(p * diffs.length)))]!;
+  const diff = { mean: mean(diffs), lo: q(0.05), hi: q(0.95) };
+  return { byY, summary, bootstrap: { draws: PICKS_STUDY.bootstrap, seed: PICKS_STUDY.seed, diff }, decision: summary.perRoster < summary.oneNumber && diff.hi < 0 ? "per-roster" : "one-number" };
+}
+
