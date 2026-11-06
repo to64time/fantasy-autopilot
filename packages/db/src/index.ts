@@ -13,3 +13,4 @@ export * from "./site-settings";
 export * from "./read-requests";
 export * from "./own-moves";
 export * from "./scans";
+export * from "./notifications";

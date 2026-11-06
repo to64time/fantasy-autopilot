@@ -3,11 +3,11 @@
  * functions' own, so a form says which one it runs; `act-registry.test.ts` checks each actions file's exports are all
  * here. The sign-in form stays a server action (it runs before there is a session to check).
  */
-import { clearFinding, decideMove, requestHawksRead, resolveExceptionFromSite } from "@/app/actions";
+import { clearFinding, decideMove, markInboxRead, requestHawksRead, resolveExceptionFromSite } from "@/app/actions";
 import { dislikeBrainstormAction, likeBrainstormAction } from "@/app/l/[league]/brainstorm/actions";
 import { dislikeLeagueTradeIdea, likeFreeAgentAction, likeLeagueTradeIdea, likeTalkPostAction } from "@/app/l/[league]/league/actions";
 import { pickUpPlayer, saveOwnLineup } from "@/app/l/[league]/lineup/actions";
-import { addScan, changeScan, pauseMoves, saveLadder, saveLeagueSettings, savePreferences, unpauseMoves } from "@/app/l/[league]/settings/actions";
+import { addScan, changeScan, pauseMoves, saveLadder, saveLeagueSettings, saveNotifications, savePreferences, unpauseMoves } from "@/app/l/[league]/settings/actions";
 import { answerTradeOffer, dislikeTradeIdea, likeTradeIdea, proposeBuiltTrade } from "@/app/l/[league]/trades/actions";
 import type { FormAction } from "./act";
 
@@ -16,6 +16,7 @@ export const FORM_ACTIONS = {
   requestHawksRead,
   clearFinding,
   resolveExceptionFromSite,
+  markInboxRead,
   likeTradeIdea,
   dislikeTradeIdea,
   answerTradeOffer,
@@ -31,6 +32,7 @@ export const FORM_ACTIONS = {
   savePreferences,
   addScan,
   changeScan,
+  saveNotifications,
   likeLeagueTradeIdea,
   dislikeLeagueTradeIdea,
   likeFreeAgentAction,

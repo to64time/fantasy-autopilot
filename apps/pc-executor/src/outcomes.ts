@@ -6,11 +6,15 @@
  * that fails is logged and never stops the loop.
  */
 import { type ExecuteReport, moveSummaries, outcomePushes } from "@fa/connector-yahoo";
-import type { Db } from "@fa/db";
-import { type PushChannels, type PushMessage, sendPush } from "@fa/notify";
+import { type Db, deliverNotice } from "@fa/db";
+import { type PushChannels, type PushMessage, type PushOutcome, sendPush, storedMessage } from "@fa/notify";
 
 export interface OutcomeDeps {
   env: Readonly<Record<string, string | undefined>>;
+  /** The league the moves are in: each push is recorded in its inbox first (docs/NOTIFICATIONS-APP.md). */
+  leagueId: string;
+  /** The clock (tests): the quiet hours are read from it. */
+  now?: () => Date;
   send?: (channels: PushChannels, m: PushMessage) => Promise<unknown>;
   error: (line: string) => void;
 }
@@ -34,8 +38,16 @@ export function outcomeNotifier(db: Db, deps: OutcomeDeps): (report: ExecuteRepo
     const channel = deps.env.SLACK_CHANNEL;
     const channels: PushChannels = { ntfyServer: deps.env.NTFY_SERVER ?? "https://ntfy.sh", ...(token && channel ? { slack: { token, channel } } : {}) };
     for (const m of messages) {
+      const message: PushMessage = { ntfy: { topic, title: m.title, body: m.body, priority: m.priority, tags: ["football"] } };
       try {
-        await (deps.send ?? sendPush)(channels, { ntfy: { topic, title: m.title, body: m.body, priority: m.priority, tags: ["football"] } });
+        // Through the inbox like the cloud's pushes: rung, held for the quiet hours, or left in the inbox by the switch.
+        await deliverNotice(
+          db,
+          { leagueId: deps.leagueId, group: "outcome", kind: "yahoo-outcome", title: m.title, body: m.body, path: `/l/${deps.leagueId}/activity` },
+          storedMessage(message),
+          async () => ((await (deps.send ?? sendPush)(channels, message)) as PushOutcome | undefined) ?? { delivered: [], failed: [] },
+          { warn: (line, data) => deps.error(`${line}: ${JSON.stringify(data)}`), ...(deps.now ? { now: deps.now() } : {}) },
+        );
       } catch (e) {
         deps.error(`push failed (${m.title}): ${(e as Error).message}`);
       }

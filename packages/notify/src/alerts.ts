@@ -17,6 +17,8 @@ export interface AlertInput {
   mode: "manual" | "approve" | "info";
   /** Link to the platform page where the move is made (Yahoo roster page). */
   platformUrl?: string;
+  /** The label of the ntfy button that opens `platformUrl` (default "Open Yahoo"; the Hawks' is "Open Fantrax"). */
+  platformLabel?: string;
   approvalBaseUrl: string;
   secret: string;
   expiresAt: Date;
@@ -29,7 +31,7 @@ export function composeAlert(a: AlertInput): { ntfy: NtfyMessage; slack: { text:
   const ntfyActions: NtfyMessage["actions"] = [];
   const slackButtons: SlackButton[] = [];
   if (a.actionId && a.mode === "manual") {
-    if (a.platformUrl) ntfyActions.push({ label: "Open Yahoo", url: a.platformUrl, kind: "view" });
+    if (a.platformUrl) ntfyActions.push({ label: a.platformLabel ?? "Open Yahoo", url: a.platformUrl, kind: "view" });
     ntfyActions.push({ label: "Done", url: link("done"), kind: "http" }, { label: "Skip", url: link("reject"), kind: "http" });
     slackButtons.push({ label: "Done", value: link("done"), style: "primary" }, { label: "Skip", value: link("reject") });
   } else if (a.actionId && a.mode === "approve") {

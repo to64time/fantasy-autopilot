@@ -3,14 +3,15 @@
  * event (see lib/bookings.ts: T-90 before each kickoff slot of the current week, the Sunday 8:30 full
  * plan, and the waiver run on the league's configured evening); with YAHOO_CLOUD on, also a cloud
  * roster read 15 minutes before each; for the Hawks, `hawks-daily` at 9:00 and 15:00 (`hawksPlanBookings`: a
- * free-plan schedule would fire up to an hour late). Delayed runs cost nothing while they wait. The schedule comes
+ * free-plan schedule would fire up to an hour late); `notify-release` at 7:00 for the pushes the quiet hours held, and
+ * each league's inbox cleared of earlier seasons (docs/NOTIFICATIONS-APP.md). Delayed runs cost nothing while they wait. The schedule comes
  * through the same cached fetch as the planner's inputs, so a fresh container at 4 AM fetches it
  * instead of expecting a file an earlier run left behind.
  */
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
-import { openPostgres } from "@fa/db";
+import { clearNoticesBefore, noticeSeasonStart, openPostgres } from "@fa/db";
 import { SOURCES, fetchText, parseCsv, parseGames } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, hawksPlanBookings, lockCheckBookings } from "../lib/bookings";
+import { cloudReadBookings, dailyBookings, hawksPlanBookings, lockCheckBookings, notifyReleaseBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
 import { env } from "../lib/env";
@@ -18,6 +19,7 @@ import { loadJobLeagues, planLeague } from "../lib/registry";
 import { planAndAlert } from "./plan-and-alert";
 import type { hawksDaily } from "./hawks-daily";
 import type { lineupLockCheck } from "./lock-check";
+import type { notifyRelease } from "./notify-release";
 import type { yahooCloud } from "./yahoo-cloud";
 
 export const dailyPlanner = schedules.task({
@@ -30,6 +32,26 @@ export const dailyPlanner = schedules.task({
     try {
       // The league registry (lib/registry.ts); leagues.json while the registry is not seeded or the database is unreadable.
       const leagueList = await loadJobLeagues(db, { warn: (m, d) => logger.warn(m, d) });
+      // The inbox (docs/NOTIFICATIONS-APP.md): what the quiet hours hold rings at 7 AM, and each league keeps its season.
+      try {
+        const release = notifyReleaseBooking(now, env.timezone());
+        if (release) {
+          const idempotencyKey = await idempotencyKeys.create(release.idempotencyKey, { scope: "global" });
+          await tasks.trigger<typeof notifyRelease>("notify-release", undefined, { delay: release.at, idempotencyKey });
+          booked.push({ league: "all", at: release.at.toISOString(), reason: "quiet hours end" });
+        }
+      } catch (e) {
+        logger.error("the 7 AM release not booked; scans-dispatch sweeps it", { error: (e as Error).message });
+      }
+      for (const league of leagueList) {
+        try {
+          const season = league.sport === "nba" ? Number(process.env.NBA_SEASON ?? "2027") : env.season();
+          const cleared = await clearNoticesBefore(db, league.id, noticeSeasonStart(league.sport, season));
+          if (cleared) logger.info("inbox: last season cleared", { league: league.id, cleared });
+        } catch (e) {
+          logger.warn("inbox: last season not cleared", { league: league.id, error: (e as Error).message });
+        }
+      }
       // The Hawks first: they need no NFL source, so an nflverse outage cannot cost them their plan runs (nor a failure
       // here the NFL bookings; a retry of the planner books nothing twice).
       for (const league of leagueList) {

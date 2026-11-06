@@ -1,11 +1,12 @@
 import { eq } from "drizzle-orm";
-import { type LeagueSettings, PICKUP_POSITIONS, SCAN_KINDS, type Scan, type TradeNote, WEEKDAYS, activePauses, leagues, listScans, settingsInForce } from "@fa/db";
+import { DEFAULT_RING, type LeagueSettings, PICKUP_POSITIONS, SCAN_KINDS, type Scan, type TradeNote, WEEKDAYS, activePauses, leagues, listScans, noticeGroups, settingsInForce } from "@fa/db";
 import { SCAN_DEFAULT_PARAMS, SCAN_LABELS, describeParams, describeSchedule, nextSlot } from "@fa/planner/scans";
 import { leagueOr404, myRoster } from "@/lib/data";
 import { db } from "@/lib/db";
 import { SITE_TZ, actionLabel, actorLabel, when } from "@/lib/format";
 import { ladderTypes, levelOptions, pauseTypes } from "@/lib/ladder-form";
 import { actUrl } from "@/lib/act";
+import { GROUP_HELP, groupLabel } from "@/lib/inbox";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ const SAVED: Record<string, string> = {
   paused: "Paused. Nothing it covers is alerted or made until you unpause it.",
   unpaused: "Unpaused.",
   prefs: "Preferences saved. The next plan run uses them.",
+  notify: "Notifications saved. Every push from now on follows them.",
   scan: "Scan added. It runs at its next time (within 15 minutes of it).",
   "scan-on": "Scan on.",
   "scan-off": "Scan off: it does not run until you turn it on.",
@@ -138,6 +140,34 @@ export default async function Settings({ params, searchParams }: { params: Promi
         <p className="notes">
           The site sets levels up to recommend (you approve each move) and can lower an automatic one; making a move type automatic is decided in a chat. Changing a level here also cancels its after-first-save level. Trades are never on the ladder: every send is yours.
           {siteEdited.length ? <> Changed on the site ({siteEdited.join(", ")}), so Set up database keeps them unless registry_from_file is ticked.</> : null}
+        </p>
+      </section>
+
+      <section className="card stack-sm" aria-labelledby="notify">
+        <h2 id="notify" className="eyebrow">Notifications</h2>
+        <form action={actUrl("saveNotifications")} method="post" className="stack-sm">
+          <input type="hidden" name="league" value={l.id} />
+          <ul className="plain">
+            {GROUP_HELP.map(({ group, help }) => {
+              const ring = noticeGroups(stored)[group];
+              return (
+                <li key={group} className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+                  <label htmlFor={`notify-${group}`} className="stack-sm" style={{ gap: 0, flex: 1, minWidth: 180 }}>
+                    <span>{groupLabel(group)}</span>
+                    <small className="muted">{help}</small>
+                  </label>
+                  <select id={`notify-${group}`} name={`notify-${group}`} defaultValue={ring}>
+                    <option value="ring">Rings{DEFAULT_RING[group] === "ring" ? " (default)" : ""}</option>
+                    <option value="inbox">Inbox only{DEFAULT_RING[group] === "inbox" ? " (default)" : ""}</option>
+                  </select>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="row"><button type="submit" className="btn go">Save notifications</button></div>
+        </form>
+        <p className="notes">
+          Everything lands in the <a href={`/inbox/${l.id}`}>inbox</a>. A group that rings goes to Slack and ntfy; inbox only sends nothing. Quiet hours 11 PM to 7 AM Pacific: a ringing alert made then waits for 7 AM, except one due before then (a decision, or a lineup about to lock). The test push always rings.
         </p>
       </section>
 

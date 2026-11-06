@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { clearScanHit, resolveException } from "@fa/db";
+import { clearScanHit, markNoticesRead, resolveException } from "@fa/db";
 import { db } from "@/lib/db";
 import { decideFromSite, isSiteDecision } from "@/lib/decide";
 import { safeBack, withFlash } from "@/lib/flash";
@@ -54,3 +54,11 @@ export async function resolveExceptionFromSite(formData: FormData): Promise<void
   redirect(withFlash("/exceptions", "good", how === "overridden" ? "Overridden: the moves it held go ahead." : "Resolved."));
 }
 
+/** The inbox's "Mark all read": every unread row, or one league's (docs/NOTIFICATIONS-APP.md). */
+export async function markInboxRead(formData: FormData): Promise<void> {
+  const back = safeBack(formData.get("back"), "/inbox");
+  const league = String(formData.get("league") ?? "") || undefined;
+  const n = await markNoticesRead(db(), league ? { leagueId: league } : {});
+  revalidatePath("/inbox", "layout");
+  redirect(withFlash(back, "good", n ? `Marked ${n} read.` : "Nothing was unread."));
+}

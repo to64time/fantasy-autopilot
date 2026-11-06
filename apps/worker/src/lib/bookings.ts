@@ -166,3 +166,16 @@ export function hawksPreTipBooking(tipoffs: ReadonlyArray<Date | undefined>, now
   const hhmm = `${String(local.hour).padStart(2, "0")}:${String(local.minute).padStart(2, "0")}`;
   return { at, reason: `${hhmm} pre-tip plan`, idempotencyKey: `${leagueId}|plan|${at.toISOString()}` };
 }
+
+/**
+ * The quiet hours' end (Kyle, Nov 5 2026; docs/NOTIFICATIONS-APP.md): one `notify-release` run at 7:00 AM Pacific, booked
+ * by the 4 AM planner, keyed by the day so a re-run books nothing twice. None once 7 AM has passed (the 15-minute sweep
+ * in `scans-dispatch` covers that day).
+ */
+export const QUIET_HOURS_END = "07:00";
+
+export function notifyReleaseBooking(now: Date, tz: string): { at: Date; idempotencyKey: string } | undefined {
+  const today = localParts(now, tz).date;
+  const at = localInstant(today, QUIET_HOURS_END, tz);
+  return at > now ? { at, idempotencyKey: `notify-release|${today}` } : undefined;
+}

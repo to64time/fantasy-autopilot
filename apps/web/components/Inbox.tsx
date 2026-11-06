@@ -1,0 +1,86 @@
+import { type InboxItem, inboxNotices, unreadNoticeCounts } from "@fa/db";
+import { Flash } from "@/components/Flash";
+import { NavLinks } from "@/components/NavLinks";
+import { TodoList } from "@/components/TodoList";
+import { actUrl } from "@/lib/act";
+import { allLeagues, todo } from "@/lib/data";
+import { db } from "@/lib/db";
+import { when } from "@/lib/format";
+import { deliveryText, groupLabel, groupTone, moveStateText, noticeHref } from "@/lib/inbox";
+
+/**
+ * The inbox (Kyle, Nov 5 2026; docs/NOTIFICATIONS-APP.md): every push the system made, newest first, under what still
+ * waits on Kyle; an All tab and one per league. A row opens its page through `/n/<id>`, which marks it read.
+ */
+export async function Inbox({ leagueId, sp }: { leagueId?: string; sp: { flash?: string; tone?: string } }) {
+  const leagues = await allLeagues();
+  const names = new Map(leagues.map((l) => [l.id, l.name]));
+  const here = leagueId ? `/inbox/${encodeURIComponent(leagueId)}` : "/inbox";
+  let rows: InboxItem[] | undefined;
+  let unread = new Map<string | null, number>();
+  try {
+    [rows, unread] = await Promise.all([inboxNotices(db(), { leagueId, limit: 200 }), unreadNoticeCounts(db())]);
+  } catch {
+    rows = undefined; // the table arrives with migration 0009 (Set up database)
+  }
+  const items = await todo(leagueId);
+  const count = (n: number | undefined) => (n ? ` · ${n}` : "");
+  const total = [...unread.values()].reduce((a, b) => a + b, 0);
+  const tabs = [{ href: "/inbox", label: `All${count(total)}` }, ...leagues.map((l) => ({ href: `/inbox/${encodeURIComponent(l.id)}`, label: `${l.name}${count(unread.get(l.id))}` }))];
+  const now = new Date();
+  return (
+    <main className="wrap stack">
+      <div>
+        <h1 className="disp" style={{ fontSize: 34 }}>Inbox</h1>
+        <p className="muted" style={{ marginTop: 4 }}>Every alert the system sent or kept for you. What still needs you is on top.</p>
+        <nav aria-label="Inbox" className="tabs">
+          <NavLinks className="tab" links={tabs} exact={["/inbox"]} />
+        </nav>
+      </div>
+      <Flash sp={sp} />
+      <TodoList needsYou={items.needsYou} fyi={[]} emptyText={leagueId ? `Nothing in ${names.get(leagueId) ?? leagueId} is waiting on you.` : "Nothing is waiting on you in any league."} back={here} />
+      <section aria-labelledby="all" className="stack-sm">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <h2 id="all" className="eyebrow">Everything{rows ? ` · ${rows.length}` : ""}</h2>
+          {rows?.some((r) => !r.readAt) ? (
+            <form action={actUrl("markInboxRead")} method="post">
+              {leagueId ? <input type="hidden" name="league" value={leagueId} /> : null}
+              <input type="hidden" name="back" value={here} />
+              <button type="submit" className="btn">Mark all read</button>
+            </form>
+          ) : null}
+        </div>
+        {rows === undefined ? (
+          <p className="empty">The inbox starts once the database is updated: GitHub → Actions → Set up database (migration 0009).</p>
+        ) : rows.length === 0 ? (
+          <p className="empty">No alerts yet{leagueId ? " for this league" : ""}.</p>
+        ) : (
+          <ul className="cards-list">
+            {rows.map((n) => (
+              <li key={n.id} id={`n-${n.id}`} className="card stack-sm">
+                <div className="row" style={{ gap: 8 }}>
+                  {!n.readAt ? <span className="dot warn" role="img" aria-label="unread" /> : null}
+                  <span className={`tag ${groupTone(n.group)}`}>{groupLabel(n.group)}</span>
+                  <small className="muted">{[!leagueId && n.leagueId ? (names.get(n.leagueId) ?? n.leagueId) : !n.leagueId ? "All leagues" : "", when(n.createdAt, now)].filter(Boolean).join(" · ")}</small>
+                </div>
+                <div style={{ fontSize: 18, fontWeight: 700 }}>{n.title}</div>
+                {n.body.length > 280 ? (
+                  <details>
+                    <summary className="ink2">{n.body.slice(0, 200)}…</summary>
+                    <p className="ink2" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{n.body}</p>
+                  </details>
+                ) : (
+                  <p className="ink2" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{n.body}</p>
+                )}
+                <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+                  <small className="muted">{[deliveryText(n, now), n.action ? moveStateText(n.action.status) : ""].filter(Boolean).join(" · ")}</small>
+                  <a className="btn" href={noticeHref(n.id)}>Open</a>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  );
+}

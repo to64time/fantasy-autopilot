@@ -2,17 +2,18 @@
  * The NFL custom scans (Kyle, Oct 29 2026; docs/DASHBOARD.md step 6; lib/scans.ts). `scans-dispatch` runs every 15
  * minutes on the smallest machine and only reads the `scans` table; when a scan is due it starts `scans-run` for its
  * league, which builds a fresh plan from the latest roster read and the free feeds (no Yahoo visit, nothing in the
- * ledger), stores what each scan finds and pushes the new findings. 8 of the free plan's 10 schedules.
+ * ledger), stores what each scan finds and pushes the new findings. 8 of the free plan's 10 schedules. Each pass also
+ * sends the pushes the quiet hours held once 7 AM has come (`releaseHeld`), the fallback for the 7 AM `notify-release` run.
  */
 import { idempotencyKeys, logger, schedules, task } from "@trigger.dev/sdk";
 import { openPostgres, readRegistry } from "@fa/db";
 import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames } from "@fa/ingest";
-import { composeAlert } from "@fa/notify";
+import { composeAlert, sendPush } from "@fa/notify";
 import { planWeek } from "@fa/planner";
 import { upcomingWeek } from "../lib/bookings";
 import { buildPlanInput } from "../lib/context";
 import { env } from "../lib/env";
-import { push } from "../lib/push";
+import { push, releaseHeld } from "../lib/push";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
 
@@ -55,7 +56,7 @@ export const scansRun = task({
             ntfyTopic: env.ntfyTopic(),
           });
           alert.ntfy.tags = ["mag"];
-          await push(alert, { warn: (m, d) => logger.warn(m, d) });
+          await push(db, { leagueId: payload.leagueId, group: "intel", kind: "scan", path: p.path }, alert, { warn: (m, d) => logger.warn(m, d) });
         },
         warn: (m, d) => logger.warn(m, d),
       });
@@ -83,7 +84,13 @@ export const scansDispatch = schedules.task({
         await scansRun.trigger({ leagueId: d.leagueId, scanIds: d.scanIds }, { idempotencyKey });
       }
       if (due.length) logger.info("scans due", { due: due.map((d) => ({ league: d.leagueId, scans: d.scanIds.length, slot: d.slot.toISOString() })) });
-      return { due: due.length };
+      // The quiet hours' fallback: whatever they held and the 7 AM run (notify-release) did not send goes out here.
+      const released = await releaseHeld(db, { now, topic: env.ntfyTopic(), send: (m) => sendPush(env.pushChannels(), m), warn: (m, d) => logger.warn(m, d) }).catch((e) => {
+        logger.error("held pushes not released", { error: (e as Error).message });
+        return { sent: 0, failed: 0 };
+      });
+      if (released.sent || released.failed) logger.info("held pushes released", released);
+      return { due: due.length, released };
     } finally {
       await close();
     }

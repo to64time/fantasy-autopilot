@@ -16,7 +16,7 @@ import { breakoutsSnapshot, collectRecommendations, collectWeekReview, describeB
 import { buildPlanInput } from "../lib/context";
 import { requireRuleset } from "@fa/rules";
 import { env, repoFile } from "../lib/env";
-import { type OutboxPush, deliverOnce, pendingPushes, push } from "../lib/push";
+import { type OutboxPush, type PushNotice, deliverOnce, pendingPushes, push } from "../lib/push";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 
 export const gradeWeek = schedules.task({
@@ -41,8 +41,15 @@ export const gradeWeek = schedules.task({
       const scorecard = new Map<string, { periodKey: string; text: string }>();
       /** Pushes that every channel refused this run: kept in the outbox, and the run fails so the platform retries it. */
       const undelivered: string[] = [];
-      const send = (m: OutboxPush) => push({ ntfy: { topic: env.ntfyTopic(), title: m.title, body: m.body, priority: m.priority, tags: m.tags } }, { warn: (w, d) => logger.warn(w, d) });
+      // The inbox's group, kind and page per push (docs/NOTIFICATIONS-APP.md): the scorecard is a report (inbox only by
+      // default), the trade ideas and role changes league intel.
+      const noticeOf = (leagueId: string, key: string): PushNotice => {
+        const kind = key.split("|")[0]!;
+        if (kind === "scorecard") return { leagueId, group: "report", kind, path: `/l/${leagueId}/scorecard` };
+        return { leagueId, group: "intel", kind, path: kind === "trade-ideas" ? `/l/${leagueId}/trades` : `/l/${leagueId}` };
+      };
       const deliver = async (leagueId: string, key: string, message: OutboxPush) => {
+        const send = (m: OutboxPush) => push(db, noticeOf(leagueId, key), { ntfy: { topic: env.ntfyTopic(), title: m.title, body: m.body, priority: m.priority, tags: m.tags } }, { warn: (w, d) => logger.warn(w, d) });
         const r = await deliverOnce(db, { leagueId, key, message }, send);
         if (r.status === "failed") {
           undelivered.push(`${leagueId} ${key}`);

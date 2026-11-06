@@ -1,13 +1,14 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { type LeagueSettings, RegistryError, ScanError, SettingsError, clearPause, createScan, deleteScan, isActionType, leagues, listScans, pause, readRegistry, settingsInForce, updateLadder, updatePreferences, updateRegistry, updateScan } from "@fa/db";
+import { type LeagueSettings, RegistryError, ScanError, SettingsError, clearPause, createScan, deleteScan, isActionType, leagues, listScans, noticeGroups, pause, readRegistry, settingsInForce, updateLadder, updateNotifyGroups, updatePreferences, updateRegistry, updateScan } from "@fa/db";
 import { eq } from "drizzle-orm";
 import { myRoster } from "@/lib/data";
 import { db } from "@/lib/db";
 import { ladderTypes, parseLadderForm, pauseTypes } from "@/lib/ladder-form";
 import { isEmptyPreferencesEdit, parsePreferencesForm } from "@/lib/preferences-form";
 import { parseScanForm } from "@/lib/scan-form";
+import { parseNotifyForm } from "@/lib/notify-form";
 import { isEmptyEdit, parseSettingsForm } from "@/lib/settings-form";
 
 const SITE_ACTOR = "kyle:site";
@@ -126,4 +127,20 @@ export async function changeScan(formData: FormData): Promise<void> {
   }
   await updateScan(db(), id, { enabled: what === "on" });
   done(l.id, what === "on" ? "scan-on" : "scan-off");
+}
+
+/**
+ * Which groups of pushes ring for this league and which only land in the inbox (Kyle, Nov 5 2026;
+ * docs/NOTIFICATIONS-APP.md). The jobs read it at each push; Set up database never touches it.
+ */
+export async function saveNotifications(formData: FormData): Promise<void> {
+  const l = await leagueFrom(formData);
+  const changes = parseNotifyForm(formData, noticeGroups(await storedSettings(l.id)));
+  if (!Object.keys(changes).length) redirect(back(l.id, "saved=none"));
+  try {
+    await updateNotifyGroups(db(), l.id, changes);
+  } catch (e) {
+    failed(l.id, e);
+  }
+  done(l.id, "notify");
 }

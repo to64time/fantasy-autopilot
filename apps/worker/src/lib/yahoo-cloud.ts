@@ -40,8 +40,11 @@ export interface CloudPassInput {
   teams: number[];
   /** No move starts after this (the task's platform time limit, with room for a move to finish). */
   deadline?: Date;
-  /** A push to Kyle's phone; `signal` aborts an attempt that took too long, so it never lands twice. */
-  notify: (title: string, body: string, signal?: AbortSignal) => Promise<void>;
+  /**
+   * A push to Kyle's phone; `signal` aborts an attempt that took too long, so it never lands twice; `about` is its inbox
+   * group and kind (a session check is a system warning, a move's result an outcome).
+   */
+  notify: (title: string, body: string, signal?: AbortSignal, about?: { group: "warning" | "outcome"; kind: string }) => Promise<void>;
   /** Waits between push attempts (tests pass 0). */
   pushRetryMs?: number;
   /** How long one push attempt may take (default 10 s). */
@@ -89,14 +92,14 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
    * A push, tried three times: a push service that refuses one (ntfy rate-limits by address, and Trigger.dev's are
    * shared) must not hide the pass's own result. A push that still fails is logged on the run.
    */
-  const push = async (title: string, body: string): Promise<void> => {
+  const push = async (title: string, body: string, about: { group: "warning" | "outcome"; kind: string }): Promise<void> => {
     for (let attempt = 1; ; attempt++) {
       try {
         const abort = new AbortController();
         let timer: ReturnType<typeof setTimeout> | undefined;
         const timeout = new Promise<never>((_, reject) => (timer = setTimeout(() => (abort.abort(), reject(new Error("no answer in time"))), input.pushTimeoutMs ?? 10_000)));
         try {
-          return await Promise.race([input.notify(title, body, abort.signal), timeout]);
+          return await Promise.race([input.notify(title, body, abort.signal, about), timeout]);
         } finally {
           clearTimeout(timer);
         }
@@ -123,7 +126,7 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
       input.log("a newer export-session replaced the session during this pass; its result is not recorded");
       return;
     }
-    if (check !== "signed-in" && stored.lastCheck !== check) await push(PUSH[check], body);
+    if (check !== "signed-in" && stored.lastCheck !== check) await push(PUSH[check], body, { group: "warning", kind: `yahoo-cloud-${check}` });
   };
 
   let state;
@@ -156,7 +159,7 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
     const fresh = report.results.filter((r) => !told.has(r.actionId) && r.outcome !== "held");
     if (!fresh.length) return;
     for (const r of fresh) told.add(r.actionId);
-    for (const m of outcomePushes(fresh, await moveSummaries(db, fresh.map((r) => r.actionId)), "Cloud browser")) await push(m.title, m.body);
+    for (const m of outcomePushes(fresh, await moveSummaries(db, fresh.map((r) => r.actionId)), "Cloud browser")) await push(m.title, m.body, { group: "outcome", kind: "yahoo-outcome" });
   };
   try {
     if (input.mode === "probe") {

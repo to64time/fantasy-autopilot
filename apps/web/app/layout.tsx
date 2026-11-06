@@ -7,6 +7,7 @@ export const viewport = { width: "device-width", initialScale: 1, themeColor: "#
 
 const NAV = [
   { href: "/", label: "Home" },
+  { href: "/inbox", label: "Inbox" },
   { href: "/activity", label: "Activity" },
   { href: "/exceptions", label: "Exceptions" },
   { href: "/system", label: "System" },

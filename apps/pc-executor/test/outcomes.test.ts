@@ -17,11 +17,14 @@ async function setup() {
   return { ...h, id: r.action.id };
 }
 
+// 2 PM Pacific: outside the quiet hours, so every push rings whenever the tests run.
+const DAYTIME = new Date("2026-11-05T22:00:00Z");
+
 describe("the PC's saved / not-saved pushes", () => {
   it("a confirmed save goes to ntfy and the Slack DM with the move's own summary, once per move", async () => {
     const { db, close, id } = await setup();
     const sent: Array<{ channels: PushChannels; m: PushMessage }> = [];
-    const notify = outcomeNotifier(db, { env: { NTFY_TOPIC: "t", SLACK_BOT_TOKEN: "xoxb-1", SLACK_CHANNEL: "U1" }, send: async (channels, m) => void sent.push({ channels, m }), error: () => undefined });
+    const notify = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: { NTFY_TOPIC: "t", SLACK_BOT_TOKEN: "xoxb-1", SLACK_CHANNEL: "U1" }, send: async (channels, m) => void sent.push({ channels, m }), error: () => undefined });
     const report = { considered: 1, results: [{ actionId: id, type: "set_lineup" as const, outcome: "confirmed" as const, note: "saved and re-read" }] };
     await notify(report);
     await notify(report); // the end-of-pass call: already told
@@ -33,12 +36,12 @@ describe("the PC's saved / not-saved pushes", () => {
   it("without NTFY_TOPIC it says so once; a held move says nothing yet; a failing push is logged, never thrown", async () => {
     const { db, close, id } = await setup();
     const errors: string[] = [];
-    const quiet = outcomeNotifier(db, { env: {}, send: async () => expect.unreachable(), error: (l) => void errors.push(l) });
+    const quiet = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: {}, send: async () => expect.unreachable(), error: (l) => void errors.push(l) });
     await quiet({ considered: 1, results: [{ actionId: id, type: "set_lineup", outcome: "held", note: "Yahoo would not show the page" }] });
     expect(errors).toEqual([]);
     await quiet({ considered: 1, results: [{ actionId: id, type: "set_lineup", outcome: "failed", note: "a wanted move touches a locked row" }] });
     expect(errors).toEqual([expect.stringMatching(/^NTFY_TOPIC is not set on this PC/)]);
-    const failing = outcomeNotifier(db, { env: { NTFY_TOPIC: "t" }, send: async () => { throw new Error("ntfy 503"); }, error: (l) => void errors.push(l) });
+    const failing = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: { NTFY_TOPIC: "t" }, send: async () => { throw new Error("ntfy 503"); }, error: (l) => void errors.push(l) });
     await failing({ considered: 1, results: [{ actionId: id, type: "set_lineup", outcome: "failed", note: "a wanted move touches a locked row" }] });
     expect(errors.at(-1)).toBe("push failed (PC: an approved move was not made): ntfy 503");
     await close();
@@ -78,7 +81,7 @@ describe("the PC pass's pushes however it ends (audit BUG-013)", () => {
       post: (u, b) => saves.post(u, b),
     };
     const sent: PushMessage[] = [];
-    const notify = outcomeNotifier(db, { env: { NTFY_TOPIC: "t" }, send: async (_c, m) => void sent.push(m), error: () => undefined });
+    const notify = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: { NTFY_TOPIC: "t" }, send: async (_c, m) => void sent.push(m), error: () => undefined });
     const ctx: PassContext = { db, browser, leagueId: "hypeseason", ref, season: 2026, ruleset, index, teams: [6], holder: "pc:host:1", log: () => undefined, error: () => undefined };
     const r = await passWithPushes(notify, (report, onMovesDone) => runPass(ctx, { week: 5, report, onMovesDone }), () => undefined);
 
