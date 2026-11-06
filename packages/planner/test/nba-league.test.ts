@@ -88,6 +88,35 @@ describe("trade ideas", () => {
     expect(plain.every((i) => i.mePerGameToday === undefined)).toBe(true);
   });
 
+  it("with the currency rule (Kyle, Nov 5 2026) their side equals the full grade's: rising young players at the league's window", () => {
+    const values = fc.array(fc.integer({ min: 0, max: 2000 }), { minLength: 5, maxLength: 5 });
+    const weights = [0.5, 0.7, 0.9, 1, 1];
+    const league = [1, 0.9, 0.81, 0.729, 0.6561];
+    const contender = [1, 0.5, 0.25, 0.125, 0.0625];
+    fc.assert(
+      fc.property(fc.array(values, { minLength: 3, maxLength: 5 }), fc.array(values, { minLength: 3, maxLength: 5 }), fc.integer({ min: 1, max: 82 }), fc.integer({ min: 0, max: 31 }), (mine, theirs, gamesLeft, mask) => {
+        const me = mine.map((v, i) => asset(`m${i}`, v));
+        const them = theirs.map((v, i) => asset(`o${i}`, v));
+        // Any player may be currency on either side, by the mask's bits.
+        const curIds = new Set([...me, ...them].filter((_, i) => (mask >> (i % 5)) & 1).map((a) => a.id));
+        const isCurrency = (a: DynastyAsset) => curIds.has(a.id);
+        const ideas = leagueIdeas({ assets: me }, [{ teamId: "x", name: "X", timeline: "contender", assets: them }], { seasons: 5, decay: 0.9, weights, gamesLeft, minGain: Number.NEGATIVE_INFINITY, perTeam: 1000, lineup, currency: { isCurrency } });
+        const plain = leagueIdeas({ assets: me }, [{ teamId: "x", name: "X", timeline: "contender", assets: them }], { seasons: 5, decay: 0.9, weights, gamesLeft, minGain: Number.NEGATIVE_INFINITY, perTeam: 1000, lineup });
+        for (const idea of ideas.slice(0, 15)) {
+          const g = gradeNbaDynastyTrade({ roster: me, gives: idea.give }, { roster: them, gives: idea.get }, { seasons: [1, 2, 3, 4, 5], weights, gamesLeft, lineup, theirs: { weights: contender, currency: { isCurrency, weights: league } } });
+          expect(idea.themPerGame).toBeCloseTo(g.their.perGame, 1);
+          expect(idea.mePerGame).toBeCloseTo(g.my.perGame, 1);
+          // A trade with no currency in it reads the same as without the rule.
+          if (![...idea.give, ...idea.get].some((id) => curIds.has(id))) {
+            const p = plain.find((x) => x.give.join() === idea.give.join() && x.get.join() === idea.get.join());
+            if (p) expect(p.themPerGame).toBe(idea.themPerGame);
+          }
+        }
+      }),
+      { numRuns: 100 },
+    );
+  });
+
   it("the compete weights turn a youth-for-vet swap the old window called a loss into a gain", () => {
     const me = [asset("vet", [1500, 1100, 700, 300, 100]), asset("depth", [300, 300, 300, 300, 300])];
     const them = [asset("kid", [400, 900, 1400, 1700, 1800]), asset("star", [1700, 1600, 1500, 1400, 1300])];

@@ -100,6 +100,12 @@ export interface DynastyFit {
      * slot value, as before.
      */
     round?: DraftRoundValues;
+    /**
+     * A team's own pick by its rank now (docs/BRAINSTORM-STUDY.md → B2, nba-dynasty-v1.3 firsts, v1.4 seconds, Kyle Nov
+     * 5 2026): this season's and next season's picks × the ratio for the round and the original team's rank; read by `@fa/planner`
+     * `pickRankRatio` (the same shape as its `PickRankRatios`). Absent: every pick at its round's value.
+     */
+    byRank?: { rule: "own-first-by-rank"; bucket: number; horizons: Array<{ k: number; round?: 1 | 2; ratios: number[] }>; source?: string };
   };
   /** Season length used to scale a season's points (82). */
   seasonGames: number;

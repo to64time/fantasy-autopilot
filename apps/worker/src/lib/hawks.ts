@@ -32,7 +32,7 @@ import {
 } from "@fa/ingest";
 import type { DynastyFit, DynastySeason, NbaFit } from "@fa/models";
 import { appearanceRate, buildDynastySeason, projectNba, seasonStartLines } from "@fa/models";
-import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type DynastySources, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NameGuard, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, dynastyPickTable, dynastyPlayerInputs, latestBoxDay, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
+import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type DynastySources, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NameGuard, type PickRankRatios, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, dynastyPickTable, dynastyPlayerInputs, latestBoxDay, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { type Db, snapshots } from "@fa/db";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
@@ -79,7 +79,10 @@ export interface HawksDynasty {
    */
   window: { seasons: number; decay: number; weights?: number[] };
   values: NbaDynastyValue[];
+  /** Each draft's round values (`dynastyPickTable`), before a first's owner-rank ratio. */
   picks: Array<{ year: number; round: 1 | 2; values: number[] }>;
+  /** The fit's owner-rank ratios for picks this season and next (B2: firsts v1.3, seconds v1.4), for the site and the brainstorm. */
+  pickRanks?: PickRankRatios;
   note?: string;
 }
 
@@ -452,7 +455,7 @@ export function hawksDynasty(players: ReadonlyArray<{ id: string; name: string; 
   const maxCheckpoint = Math.max(0, ...(fit.aging.start?.checkpoints.map((c) => c.n) ?? []));
   const start = fit.aging.start && sources.ruleset ? seasonStartLines([...flatten(sources.history)].filter((g) => g.season === d.currentSeason), sources.ruleset, maxCheckpoint) : undefined;
   const values = nbaDynastyValues({ fit, currentSeason: d.currentSeason, seasons: d.seasons, draft: d.draft, ...(start ? { start } : {}) }, dynastyPlayerInputs(players, { dynasty: d, espnRosters: sources.espnRosters, history: sources.history }, aliases, guard));
-  return { model: fit.version, currentSeason: d.currentSeason, window: tradeWindow(fit.window), values, picks: dynastyPickTable(fit, d.currentSeason) };
+  return { model: fit.version, currentSeason: d.currentSeason, window: tradeWindow(fit.window), values, picks: dynastyPickTable(fit, d.currentSeason), ...(fit.draft.byRank ? { pickRanks: fit.draft.byRank } : {}) };
 }
 
 export async function loadHawksRoster(client: FantraxClient): Promise<FantraxRoster> {

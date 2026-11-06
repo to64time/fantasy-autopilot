@@ -108,8 +108,12 @@ export interface LeagueMapOptions {
    */
   weights?: readonly number[];
   lineup?: NbaTradeWeights;
-  /** A pick's value per season of the window (`pickWindowValues`: its round's value from its rookie season on). */
-  pickValues?: (pick: LeaguePick) => number[];
+  /**
+   * A pick's value per season of the window (`pickWindowValues`: its round's value from its rookie season on), given its
+   * original team's rank by this season's lineup value (1 = best; undefined when that team is not in the map), which
+   * moves a pick this season or next (B2: firsts nba-dynasty-v1.3, seconds v1.4).
+   */
+  pickValues?: (pick: LeaguePick, ownerRank?: number) => number[];
   /** The Stepien gaps for a set of picks (`@fa/rules` `stepienGaps` with the ruleset's cap block). */
   stepien?: (picks: readonly LeaguePick[]) => Array<[number, number]>;
 }
@@ -120,10 +124,16 @@ export function leagueMap(teams: readonly LeagueTeamInput[], opts: LeagueMapOpti
   const lineup = opts.lineup ?? NBA_TRADE_WEIGHTS;
   if (opts.weights && opts.weights.length !== opts.seasons) throw new Error(`league map: ${opts.weights.length} trade weights for a ${opts.seasons}-season window`);
   const w = opts.weights ? [...opts.weights] : weightsFor(opts.decay, opts.seasons);
+  // This season's lineup value per team first: a pick's original team's rank prices its first (B2, Nov 5 2026).
+  const nowOfTeam = teams.map((t) => teamValue(t.assets, lineup, (a) => a.values[0] ?? 0));
+  const ownerRank = new Map([...teams.keys()].sort((a, b) => nowOfTeam[b]! - nowOfTeam[a]!).map((i, r) => [teams[i]!.teamId, r + 1]));
+  const codeToTeam = new Map<string, string>();
+  for (const t of teams) for (const p of t.picks ?? []) if (p.fromTeamId) codeToTeam.set(p.from, p.fromTeamId);
+  const rankOfPick = (p: LeaguePick) => ownerRank.get(p.fromTeamId ?? codeToTeam.get(p.from) ?? "");
   const base = teams.map((t) => {
     const bySeason = Array.from({ length: opts.seasons }, (_, i) => teamValue(t.assets, lineup, (a) => a.values[i] ?? 0));
     const later = bySeason.slice(1).reduce((s, v, i) => s + v * w[i + 1]!, 0);
-    const pickAssets: DynastyAsset[] = (t.picks ?? []).map((p) => ({ id: `pick:${p.year}|${p.round}|${p.from}`, name: pickName(p), kind: "pick" as const, values: opts.pickValues ? opts.pickValues(p) : new Array<number>(opts.seasons).fill(0) }));
+    const pickAssets: DynastyAsset[] = (t.picks ?? []).map((p) => ({ id: `pick:${p.year}|${p.round}|${p.from}`, name: pickName(p), kind: "pick" as const, values: opts.pickValues ? opts.pickValues(p, rankOfPick(p)) : new Array<number>(opts.seasons).fill(0) }));
     const pickValue = pickAssets.reduce((s, a) => s + weighted(a.values, w), 0);
     const byValue = [...t.assets, ...pickAssets].sort((a, b) => weighted(b.values, w) - weighted(a.values, w));
     const ages = byValue.slice(0, 8).map((a) => t.players.find((p) => p.id === a.id)?.age).filter((x): x is number => x !== undefined);
@@ -312,6 +322,12 @@ export interface IdeaOptions {
    * idea (audit BUG-028: only the brainstorm enforced it, so a League-tab idea could offer Peterson).
    */
   untouchable?: readonly string[];
+  /**
+   * The other side the brainstorm's way (Kyle, Nov 5 2026: "League tab = brainstorm"): what their currency (rising young
+   * players, `isCurrency`) adds counts by `weights` (default the league's × decay), the rest by their timeline's window,
+   * as `gradeNbaDynastyTrade` with `theirs` counts it. Without it, their side is their timeline's window alone.
+   */
+  currency?: { isCurrency: (a: DynastyAsset) => boolean; weights?: readonly number[] };
 }
 
 export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: ReadonlyArray<{ teamId: string; name: string; timeline: Timeline; assets: readonly DynastyAsset[] }>, opts: IdeaOptions): LeagueIdea[] {
@@ -329,12 +345,15 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
   const mine = cacheSide(me.assets, S, lineup);
   const untouchable = new Set((opts.untouchable ?? []).map(nbaNameKey));
   const myGive = subsets(me.assets.length, (i) => mine.values[i]!.some((v) => v > 0) && !untouchable.has(nbaNameKey(me.assets[i]!.name)), maxPerSide);
+  const curW = opts.currency ? [...(opts.currency.weights ?? todayW)] : undefined;
+  const myCur = me.assets.map((a) => !!opts.currency?.isCurrency(a));
   const out: LeagueIdea[] = [];
   for (const team of teams) {
     const theirs = cacheSide(team.assets, S, lineup);
     const theirW = weightsFor(TIMELINE_DECAY[team.timeline], S);
     const theirDen = theirW.reduce((t, w, s) => t + w * games[s]!, 0);
     const theirGive = subsets(team.assets.length, (i) => theirs.values[i]!.some((v) => v > 0), maxPerSide);
+    const theirCur = team.assets.map((a) => !!opts.currency?.isCurrency(a));
     const found: Array<{ give: number[]; get: number[]; me: number; today: number; them: number; meBy: number[]; themBy: number[] }> = [];
     for (const g of myGive) {
       for (const r of theirGive) {
@@ -342,13 +361,20 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
         const themBy: number[] = [];
         let me = 0;
         let them = 0;
+        // Their side the brainstorm's way when currency moves: the trade without it by their window, what it adds by curW.
+        const rRest = curW ? r.filter((i) => !theirCur[i]) : r;
+        const gRest = curW ? g.filter((i) => !myCur[i]) : g;
+        const split = rRest.length !== r.length || gRest.length !== g.length;
         for (let s = 0; s < S; s++) {
           const dMe = valueAfter(mine, s, g, r.map((i) => theirs.values[i]![s]!), lineup) - mine.before[s]!;
           const dThem = valueAfter(theirs, s, r, g.map((i) => mine.values[i]![s]!), lineup) - theirs.before[s]!;
           meBy.push(dMe);
           themBy.push(dThem);
           me += myW[s]! * dMe;
-          them += theirW[s]! * dThem;
+          if (split) {
+            const dRest = valueAfter(theirs, s, rRest, gRest.map((i) => mine.values[i]![s]!), lineup) - theirs.before[s]!;
+            them += theirW[s]! * dRest + curW![s]! * (dThem - dRest);
+          } else them += theirW[s]! * dThem;
         }
         me /= myDen;
         them /= theirDen;

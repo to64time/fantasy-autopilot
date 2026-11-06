@@ -96,6 +96,40 @@ Data: ESPN's draft files and box scores, drafts 2003-2025 (`data/raw/nba/history
   relegation rule's detail; the "no top-5 three years running" rule from 2027); any one the odds depend on goes to
   `ask-commissioner` first, never guessed.
 
+**B2, fixed before the first run (Kyle: "start B2", Nov 5 2026; committed 3:05 PM PST, `1e02cb8`).** Two facts set the design: ESPN's draft
+files name the team that made each pick, not its original owner, so a team's own slot cannot be read from them; and
+the league's lottery is not the NBA's, so the NBA's own slots are the wrong truth anyway. So the NBA gives only the
+**persistence** (how a team's strength now carries to its final rank `k` seasons on), and the league's lottery maps
+a final rank to a slot.
+- *Data:* ESPN box scores 2005-2026 (30 teams), regular season. Per team (ESPN `team_id`, which follows franchises)
+  and season `t`: `s(i,t)` = point differential per game over its first 10 games (about where the league stands on
+  Nov 5); `r(i,t)` its rank by `s` (1 = best). Final rank `f(i,t)` by win share, ties by point differential.
+- *Why 10 games:* the league's rank is the map's lineup-value rank, a projection on current rosters, so it predicts the
+  final rank at least as well as ten games of results; the NBA analog is the pessimistic one. Reported beside it: the
+  prior season's final rank as the strength (`r'`).
+- *Value of a final rank:* `V(f)` = the expected window value of the team's own first, `E[W(slot) | f]`, under the
+  league's lottery read as below, 200,000 seeded draws; `W(n) = Σ_{y=1..4} 0.9^{y−1} · S1_y(n)` with S1 the live fit's
+  slot curve (nba-dynasty-v1.2's `draft.years`).
+- *The lottery as read for this study only* (CBA Pg. 10-11; nothing here is live): the 16 non-playoff teams by overall
+  record (conferences not modelled); the 3 worst get 2 balls each and cannot fall below 12th; the next 7 get 3 balls;
+  the next 4 (the 9th and 10th play-in seeds) 2 balls; the next 2 (the 7-v-8 losers, taken as the 15th and 16th
+  worst) 1 ball. All 16 lottery slots are drawn one by one by balls without replacement; when the relegated teams
+  still undrawn equal the slots left through 12th, they take them, worst first. The 14 playoff teams pick 17th-30th in
+  inverse record order. Rule (B) (no 1st twice running, no top 5 three years running) and (F) (the commissioner's
+  tanking powers) are not modelled.
+- *Candidates, per horizon `k` = 0 (this season's draft) to 3:* **R0** (live): the round's mean slot value, the mean of
+  `W(1..30)`. **R1**: the mean of `V(f(i, t+k))` over train pairs whose `r(i,t)` is in the same bucket of five ranks
+  (1-5, …, 26-30).
+- *Truth:* `V(f(i, t+k))` (the lottery's own draw is noise for both rules, so it is integrated out).
+- *Split:* train pairs with `t + k ≤ 2017` (origins from 2005), test origins `t ≥ 2018` with `t + k ≤ 2026`.
+- *Metric and rule:* per `k`, RMSE of prediction − truth on test. R1 replaces R0 at that horizon if its RMSE is lower
+  and the 90% interval of the difference (1,000 bootstrap draws of the test origin seasons, seed 20261105) is below 0.
+  Reported beside: buckets of ten, and `r'` as the strength.
+- *Questions for the commissioner before anything goes live* (the study's reading is not a ruling): how many lottery
+  slots are drawn and how the 12th-pick floor is applied; whether play-in seeds are by conference; whether the 7-v-8
+  losers are out of the playoffs (the CBA lists them among the 16 non-playoff teams); the odds chart promised before
+  the 2027 lottery.
+
 ## What changes if a part passes
 The pick values on the brainstorm, the Trades page, the League tab's map and the free agents (one function,
 `@fa/planner` `nba/dynasty.ts` `pickWindowValues`), versioned (`nba-dynasty-v1.2`), with the old and new grades of the
@@ -139,4 +173,79 @@ grades before and after, then versioned (`nba-dynasty-v1.2`).
 it shipped, the Nov 4 brainstorm was re-scored at fixed compositions (the 20 expected versions: +2.68 a game for us on
 average, 15 of 20 then costing the other side) and rebuilt with the live rule (22 ideas either way, 18 firsts asked;
 the asks move to later firsts).
+
+### B2 (run Nov 5 2026, 3:07 PM PST; `pnpm backtest:nba:slots`, `docs/backtest/brainstorm-b2.json`)
+Data: ESPN box scores 2005-2026, 30 teams every season (2012: 66 games, 2020: 64-75, 2021: 72). `W(n)` on v1.2's S1
+curve: 1st 5155, 8th 3626, 16th 2446, 30th 1268; R0 (the round's mean slot value) 2753. Under the study's lottery
+reading the 16 lottery teams' expected slots are 7.4-11.7 (the 3-2-1 lottery is nearly flat: the 3-ball teams
+7.5, the relegated 7.9-8.3, the 9/10 seeds 9.1, the 7-v-8 losers 11.7), so `V` is about 3650-3820 for the 10 worst,
+3540 for the next 4, 3120 for the next 2, then 2331 down to 1268 for the playoff teams.
+
+| Horizon `k` | RMSE R0 | RMSE R1 | R1 − R0, 90% interval | Decision | R1 by early rank, best bucket first |
+|---|---|---|---|---|---|
+| 0 (this season's draft) | 984.2 | 791.7 | −191.7 [−265.1, −121.0] | **R1** | 1701 / 2252 / 2719 / 2943 / 3285 / 3621 |
+| 1 | 984.2 | 923.7 | −61.0 [−99.6, −25.2] | **R1** | 1944 / 2432 / 2883 / 3003 / 2898 / 3361 |
+| 2 | 984.2 | 995.2 | +11.1 [−21.4, +46.8] | R0 | 2206 / 2570 / 2905 / 2757 / 2902 / 3181 |
+| 3 | 984.2 | 987.7 | +4.3 [−23.9, +31.3] | R0 | 2393 / 2721 / 2921 / 2881 / 2766 / 2838 |
+
+Beside it: buckets of ten pass at k = 0 and 1 too (−146.2 [−220.2, −77.4]; −39.8 [−75.1, −4.8]), fail at 2 and 3;
+the prior season's final rank as the strength passes at k = 0 (−132.8 [−178.7, −88.1]), not at 1 (−21.1 [−53.9,
++8.5]) or 2, and at 3 by a hair (−18.4 [−33.2, −3.8]: noise, its table is not monotone).
+
+**What it means.** A team's own first this season is worth about 0.6 of the round's average slot value when it is a
+top-5 team now and 1.3 when it is a bottom-5 team; next season's, about 0.7 and 1.2. Two seasons out and beyond, NBA
+strength has mixed enough that the round's average is as good. The NBA analog is the pessimistic one (ten games of
+point differential), so the league's own lineup-value rank should do at least as well.
+
+**The NBA's own draw (Kyle, Nov 5 2026, ~3:15 PM PST: "dont ask the commish ask me. but its the same way the nba does it so
+study the nba rules").** The NBA's 3-2-1 lottery (approved 29-1 by the Board of Governors for the 2027 draft): 16
+teams, 37 balls, all 16 picks drawn; the 3 worst 2 balls and no lower than 12th, the 4th-10th worst 3 balls, the 9th
+and 10th seeds of each conference 2, the losers of each 7-v-8 play-in game 1 (kept even if they win the 8th seed);
+no 1st in consecutive drafts, no top 5 three drafts running; the league may cut odds for tanking. Published odds (Ira
+Winderman, Sun Sentinel): bottom three 5.4% for No. 1, 16% top 3, 28% top 5, 61% top 10, average No. 8; the 4th-10th
+worst 8.1% / 24% / 39% / 73%, average 7; the 9/10 seeds 5.4% / 16% / 59% top 10, average 9; the 7-v-8 losers 2.7% /
+35% top 10, average 12. The study's pre-registered floor (relegated teams forced into the last slots through 12th)
+gives the bottom three 66% top 10; drawing all 16 freely and then moving a relegated team that fell below 12th up to
+12th (`LotteryFloor` "nba") reproduces the published chart (5.4% / 17% / 60%, average 8.1; the other groups match), so
+that is the NBA's mechanism, and B2 was re-run with it (`--floor nba`, `docs/backtest/brainstorm-b2-nba.json`):
+**the same decisions** (k = 0: −191.7 [−264.9, −120.8]; k = 1: −61.0 [−99.7, −25.0]; k = 2: +11.1; k = 3: +4.2),
+tables within 3 points of the pre-registered run. Still not modelled: conferences (overall record stands in), the
+"no 1st twice / no top 5 three times" rule, the tanking penalties.
+
+**Not live yet.** Kyle (multiple choice): the lottery is the NBA's (no commissioner question), and **"Scale by ratio"**:
+a team's own first this season and next = v1.2's round value × `table / R0` for its rank bucket, shown before/after
+first. Second-round picks (order (D), not in this study) stay at the round value.
+
+**Shipped (Kyle, Nov 5 2026, ~3:25 PM PST, multiple choice: "Build it, PR, merge, deploy"):** `nba-dynasty-v1.3`, the
+fit's `draft.byRank` (docs/NBA-DYNASTY.md → "A team's own first by its rank now"), ratios refit on every season's
+pairs under the NBA's draw. Before it shipped, the Nov 4 brainstorm was rebuilt with it: 23 ideas (was 22), 18 firsts
+asked; the buys spend the Clippers' 2027 first.
+
+### B2-2nd, fixed before the first run (Kyle: "keep building", Nov 5 2026)
+A team's own **second** by its strength now, B2's design unchanged except the value: the second's slot follows the
+NBA's 3-2-1 order (the league's CBA rule (D)): the first 16 picks of the second round go in inverse lottery order (the
+lottery's 1st picks 46th, its 16th picks 31st), then the playoff teams 47th-60th worst record first
+(`secondRoundSlot`). `V2(f) = E[W(secondRoundSlot(first slot)) | f]` under the NBA's draw (`LotteryFloor` "nba",
+Kyle's ruling), `W` on the live fit's S1 curve over career years 1-4; R0 = the mean of `W(31..60)`; R1 = the train mean
+of `V2` per bucket of five early ranks; horizons 0-3, the same split, the same rule (RMSE lower and the 90% bootstrap
+interval of the difference below 0, 1,000 draws by origin season, seed 20261105 + k). `pnpm backtest:nba:slots
+--floor nba --round 2 --out docs/backtest/brainstorm-b2-second.json`. Expected shape, from the rule alone: a lottery
+team's second is worth more than the round's average (the 7-v-8 losers' most: their average first-round slot, 11.6,
+puts their second near 35th), a playoff team's less; the question is whether the strength now predicts it.
+
+### B2-2nd (run Nov 5 2026, 3:54 PM PST, after the rules' commit `1b42a27` at 3:53; `docs/backtest/brainstorm-b2-second.json`)
+R0 (the second round's mean slot value) 712; `V2` under the NBA's draw: the 10 worst about 857-876, the 9/10 seeds 920,
+the 7-v-8 losers 1025, the playoff teams 624 down to 402.
+
+| Horizon `k` | RMSE R0 | RMSE R1 | R1 − R0, 90% interval | Decision | R1 by early rank, best bucket first |
+|---|---|---|---|---|---|
+| 0 | 206.6 | 175.5 | −30.9 [−43.1, −18.1] | **R1** | 496 / 627 / 721 / 753 / 824 / 854 |
+| 1 | 206.6 | 197.2 | −9.5 [−15.7, −2.8] | **R1** | 542 / 655 / 737 / 768 / 756 / 816 |
+| 2 | 206.6 | 208.2 | +1.6 [−6.1, +10.2] | R0 | 591 / 693 / 749 / 715 / 735 / 791 |
+| 3 | 206.6 | 206.5 | +0.1 [−6.5, +6.7] | R0 | 642 / 706 / 742 / 756 / 709 / 719 |
+
+Beside it: buckets of ten and the prior season's rank pass at k = 0 and 1 too, fail at 2 and 3. **Ratios (every
+season's pairs):** k = 0: 0.697 / 0.915 / 0.998 / 1.047 / 1.143 / 1.201; k = 1: 0.811 / 0.922 / 1.007 / 1.051 / 1.049 /
+1.16. The same shape as the firsts', a little flatter. Not live: shipping adds a second-round row to the fit's
+`draft.byRank` (`round: 2`), Kyle's call. **Shipped (Kyle, Nov 5 2026, ~4 PM PST: "Yes, add it to the PR"):** `nba-dynasty-v1.4`.
 

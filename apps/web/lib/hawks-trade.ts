@@ -10,6 +10,7 @@
 import type { FodsCapPage, FodsContract, FodsRostersPage } from "@fa/connector-fods";
 import { DEFAULT_COMPETE_SEASON, isCurrency } from "@fa/planner/nba-brainstorm";
 import { TIMELINE_DECAY, type Timeline } from "@fa/planner/nba-league";
+import { type PickRankRatios, rankedPickValues } from "@fa/planner/nba-pick-ranks";
 import { type DynastyAsset, type NbaDynastyGrade, type NbaTradeGrade, type RosPlayerValue, type TheirWindow, gradeNbaDynastyTrade, gradeNbaTrade } from "@fa/planner/nba-trade";
 import { decayWeights } from "@fa/planner/nba-trade-rules";
 import { type Cap, type CapContract, type CapSheet, type CapTradeSide, type DraftPick, type Ruleset, type TradeCheck, capSheet, checkTradeSalary, stepienGaps, taxBill } from "@fa/rules";
@@ -63,6 +64,8 @@ export interface DynastyPayload {
   window?: { seasons: number; decay: number; weights?: number[] };
   values: Array<{ id: string; name: string; age?: number; later: number[]; basis: string; note: string; flags: string[] }>;
   picks: Array<{ year: number; round: 1 | 2; values: number[] }>;
+  /** Owner-rank ratios for firsts this season and next (B2, nba-dynasty-v1.3; plans since Nov 5 2026). */
+  pickRanks?: PickRankRatios;
   note?: string;
 }
 
@@ -95,6 +98,11 @@ export interface HawksTradeInput {
   getPicks?: readonly string[];
   /** The ruleset of the latest FODS read (its `cap` block); without one the salaries are not checked. */
   ruleset?: Ruleset;
+  /**
+   * A pick's original team's rank on tonight's league map (this season's lineup value, 1 = best): a first this season or
+   * next is priced by it (B2, nba-dynasty-v1.3, `pickOwnerRanks`); without it every pick keeps its round's value.
+   */
+  pickOwnerRank?: (pick: { from: string; fromTeamId?: string }) => number | undefined;
 }
 
 /** One traded player's contract as FODS shows it (facts beside the grade, Kyle Oct 27 2026). */
@@ -165,13 +173,13 @@ function dynastyGrade(input: HawksTradeInput): { grade?: NbaDynastyGrade; today?
     .filter((p) => input.givePicks.includes(pickKey(p)))
     .map((p) => {
       const row = d.picks.find((x) => x.year === p.year && x.round === p.round);
-      return { id: PICK_ID + pickKey(p), name: `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`, kind: "pick" as const, values: row?.values ?? seasons.map(() => 0) };
+      return { id: PICK_ID + pickKey(p), name: `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`, kind: "pick" as const, values: row ? rankedPickValues(row.values, d.pickRanks, p, d.currentSeason, input.pickOwnerRank?.(p)) : seasons.map(() => 0) };
     });
   const theirPicks: DynastyAsset[] = (them.picks ?? [])
     .filter((p) => (input.getPicks ?? []).includes(pickKey(p)))
     .map((p) => {
       const row = d.picks.find((x) => x.year === p.year && x.round === p.round);
-      return { id: PICK_ID + pickKey(p), name: `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`, kind: "pick" as const, values: row?.values ?? seasons.map(() => 0) };
+      return { id: PICK_ID + pickKey(p), name: `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`, kind: "pick" as const, values: row ? rankedPickValues(row.values, d.pickRanks, p, d.currentSeason, input.pickOwnerRank?.(p)) : seasons.map(() => 0) };
     });
   const gamesLeft = Math.max(0, ...me.ros.map((r) => r.gamesRemaining));
   const mine = { roster: [...dynastyAssets(me, d), ...picks], gives: [...input.give, ...picks.map((p) => p.id)] };
@@ -186,6 +194,17 @@ function dynastyGrade(input: HawksTradeInput): { grade?: NbaDynastyGrade; today?
   const grade = gradeNbaDynastyTrade(mine, theirs, { seasons, weights, gamesLeft, ...(theirWindow ? { theirs: theirWindow } : {}) });
   if (weights === todayWeights) return { grade };
   return { grade, today: gradeNbaDynastyTrade(mine, theirs, { seasons, weights: todayWeights, gamesLeft, ...(theirWindow ? { theirs: theirWindow } : {}) }) };
+}
+
+/**
+ * The rank lookup for `pickOwnerRank` from tonight's league map: each team's `nowRank` by id, and the pick codes ("LAC")
+ * to team ids from every team's Fantrax picks (FODS's picks carry the code only).
+ */
+export function pickOwnerRanks(map: ReadonlyArray<{ teamId: string; nowRank: number }>, picksByTeam: ReadonlyArray<ReadonlyArray<{ from: string; fromTeamId?: string }>>): (pick: { from: string; fromTeamId?: string }) => number | undefined {
+  const rank = new Map(map.map((t) => [t.teamId, t.nowRank]));
+  const code = new Map<string, string>();
+  for (const picks of picksByTeam) for (const p of picks) if (p.fromTeamId) code.set(p.from, p.fromTeamId);
+  return (p) => rank.get(p.fromTeamId ?? code.get(p.from) ?? "");
 }
 
 /** Their picks in the trade, as the cap check wants them. */

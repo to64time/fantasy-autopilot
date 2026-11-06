@@ -1,5 +1,5 @@
 {
-  "version": "nba-dynasty-v1.2",
+  "version": "nba-dynasty-v1.4",
   "fittedAt": "2026-11-05",
   "window": {
     "seasons": 5,
@@ -743,6 +743,59 @@
         }
       ],
       "rosters": "hawks-league 2026-11-04T23:39:24.806-08:00"
+    },
+    "byRank": {
+      "rule": "own-first-by-rank",
+      "bucket": 5,
+      "horizons": [
+        {
+          "k": 0,
+          "ratios": [
+            0.617,
+            0.857,
+            0.975,
+            1.06,
+            1.171,
+            1.32
+          ]
+        },
+        {
+          "k": 1,
+          "ratios": [
+            0.759,
+            0.896,
+            1.003,
+            1.064,
+            1.05,
+            1.228
+          ]
+        },
+        {
+          "k": 0,
+          "ratios": [
+            0.697,
+            0.915,
+            0.998,
+            1.047,
+            1.143,
+            1.201
+          ],
+          "round": 2
+        },
+        {
+          "k": 1,
+          "ratios": [
+            0.811,
+            0.922,
+            1.007,
+            1.051,
+            1.049,
+            1.16
+          ],
+          "round": 2
+        }
+      ],
+      "source": "B2 (docs/BRAINSTORM-STUDY.md): NBA box scores 2005-2026, early 10-game rank, the NBA's 3-2-1 draw, every season's pairs; ratio = bucket mean of V / the round mean 2753.5 | round 2: B2-2nd (docs/BRAINSTORM-STUDY.md): NBA box scores 2005-2026, early 10-game rank, the NBA's 3-2-1 draw, every season's pairs; ratio = bucket mean of V / the round mean 712.3"
     }
   },
   "seasonGames": 82,
@@ -752,6 +805,8 @@
     "draft S1: test summary R0 2289.2, S1 2112.9",
     "refit on every pair through 2026; the test numbers in docs/backtest/nba-dynasty.json come from the train-only fit",
     "start C2: ships at N = 5, 10, 20, 41, 60 (beats A2 on the slice summary and the later-seasons rank on test origins 2018-2024); refit on every pair through 2026; study C in docs/NBA-DYNASTY.md",
-    "draft.round (B1, docs/BRAINSTORM-STUDY.md; Kyle Nov 5 2026 \"one number per round\"): a pick whose slot is unknown is worth the value whose lineup gain on the median league roster (hawks-league 2026-11-04T23:39:24.806-08:00) equals its round's mean outcome gain, every draft 2003-2025; built on nba-dynasty-v1.1"
+    "draft.round (B1, docs/BRAINSTORM-STUDY.md; Kyle Nov 5 2026 \"one number per round\"): a pick whose slot is unknown is worth the value whose lineup gain on the median league roster (hawks-league 2026-11-04T23:39:24.806-08:00) equals its round's mean outcome gain, every draft 2003-2025; built on nba-dynasty-v1.1",
+    "draft.byRank (B2; Kyle Nov 5 2026 \"Scale by ratio\"): a first this season and next × the ratio for its original team's map rank (k=0: 0.617 / 0.857 / 0.975 / 1.06 / 1.171 / 1.32; k=1: 0.759 / 0.896 / 1.003 / 1.064 / 1.05 / 1.228); built on nba-dynasty-v1.2",
+    "draft.byRank round 2 (B2-2nd; Kyle Nov 5 2026 \"Scale by ratio\", \"Yes, add it to the PR\"): a second this season and next × the ratio for its original team's map rank (k=0: 0.697 / 0.915 / 0.998 / 1.047 / 1.143 / 1.201; k=1: 0.811 / 0.922 / 1.007 / 1.051 / 1.049 / 1.16); built on nba-dynasty-v1.3"
   ]
 }

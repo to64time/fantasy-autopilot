@@ -8,7 +8,7 @@
 import type { FodsCapPage, FodsContract, FodsRostersPage } from "@fa/connector-fods";
 import { type Db, leagues, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, nbaNameKey, pacificDay } from "@fa/planner";
+import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, nbaNameKey, pacificDay, rankedPickValues } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import type { HawksTeamValues } from "./hawks";
@@ -66,7 +66,16 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
   const teamOfCode = new Map<string, string>();
   for (const v of ctx.values) for (const p of v.picks ?? []) if (p.fromTeamId) teamOfCode.set(p.from, p.fromTeamId);
   const pickTable = mine.dynasty.picks;
-  const pickValues = (p: { year: number; round: 1 | 2 }) => pickTable.find((x) => x.year === p.year && x.round === p.round)?.values ?? pickTable[0]?.values.map(() => 0) ?? [];
+  // A pick this season or next by its original team's rank on tonight's map (B2: firsts v1.3, seconds v1.4); else the round's.
+  const rankOf = new Map(ctx.map.map((t) => [t.teamId, t.nowRank]));
+  const pickValues = (p: { year: number; round: 1 | 2; from: string; fromTeamId?: string }) =>
+    rankedPickValues(
+      pickTable.find((x) => x.year === p.year && x.round === p.round)?.values ?? pickTable[0]?.values.map(() => 0) ?? [],
+      mine.dynasty!.pickRanks,
+      p,
+      mine.dynasty!.currentSeason,
+      rankOf.get(p.fromTeamId ?? teamOfCode.get(p.from) ?? ""),
+    );
   const ageOf = (v: HawksTeamValues) => new Map((v.dynasty?.values ?? []).map((d) => [d.id, d.age]));
   const myContracts = ctx.capRead?.payload.page.units.flatMap((u) => u.contracts) ?? [];
   const contractFor = <T extends { name: string }>(contracts: readonly T[], name: string): T | undefined => {

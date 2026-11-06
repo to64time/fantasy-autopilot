@@ -222,7 +222,9 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `buildDynastySeason` on an 82-game scale, `dynastyFeatures`, the aging curve `projectSeasonAhead` (**A2**: the last
   three seasons + the per-game rate, × (1, age, age²), one fit per season ahead), the draft-slot curve
   `draftSlotValue` / `roundPickValue` (**S1**; a pick of unknown slot by its round's outcome spread since
-  `nba-dynasty-v1.2`, Nov 5 2026, the fit's `draft.round`, `pnpm backtest:nba:picks`), `ageInSeason` (June 30, the NBA-Stats convention); **the current
+  `nba-dynasty-v1.2`, Nov 5 2026, the fit's `draft.round`, `pnpm backtest:nba:picks`; a first this season or next
+  × its original team's map-rank ratio since `nba-dynasty-v1.3`, seconds too since v1.4, the fit's `draft.byRank`, `pnpm backtest:nba:slots [--round 2]`,
+  `@fa/planner/nba-pick-ranks`), `ageInSeason` (June 30, the NBA-Stats convention); **the current
   season's start (study C, Oct 28 2026, `nba-dynasty-v1.1`): `seasonStartLines` / `startFeatures` / `startDesign` /
   `projectSeasonAheadStart` (**C2**: this season's rate and availability as features, one fit per horizon k ≥ 2 and
   checkpoint 5 / 10 / 20 / 41 / 60 team games; the largest checkpoint ≤ the team's games; a player with no game yet keeps
@@ -389,7 +391,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   standings and all 30 rosters, every team valued by `hawksTeamValues`, `@fa/planner` `nba/league.ts` `leagueMap`
   (timeline by this season's lineup-value rank: top 10 contenders, bottom 10 rebuilders; needs by slot; ages) and
   `leagueIdeas` (up to 2-for-2; +0.5 a game for me across Kyle's window, nothing lost for them across their
-  timeline's: contenders × 0.5, the middle × 0.8, rebuilders × 0.9; three per team with different targets;
+  timeline's: contenders × 0.5, the middle × 0.8, rebuilders × 0.9, their rising young players at the league's × 0.9
+  since Nov 5 2026 (`IdeaOptions.currency`, the brainstorm's and the Trades page's rule); three per team with different targets;
   `ideaSalaryCheck` drops the illegal ones once FODS's salaries are read; the contracts board's sell list first), one
   `hawks-league` snapshot with the map, the ideas, every team's values and the deadline calendar; then **the trade
   brainstorm** from the same reads, `lib/hawks-brainstorm.ts` `buildBrainstorm` → the `hawks-brainstorm` snapshot (my

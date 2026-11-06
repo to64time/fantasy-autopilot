@@ -42,10 +42,11 @@ describe("fit versions (audit BUG-033, BUG-075)", () => {
     const d = buildOnLive(dynasty, { aging: { rule: "A2" } } as typeof dynasty, ["aging"]);
     expect(d.aging.start).toEqual(dynasty.aging.start); // study C's start stays on a dynasty refit
     // B1's per-round pick values (nba-dynasty-v1.2, Nov 5 2026) stay when backtest:nba:dynasty refits the slot curve.
-    const live12 = fixture("nba-dynasty-v1.json") as { draft: { rule: string; years: unknown[]; round?: unknown }; aging: object };
+    const live12 = fixture("nba-dynasty-v1.json") as { draft: { rule: string; years: unknown[]; round?: unknown; byRank?: unknown }; aging: object };
     expect(live12.draft.round).toBeDefined();
     const refitDraft = buildOnLive(live12, { draft: { rule: "S1", years: [] } } as unknown as typeof live12, ["aging", "draft"]);
     expect(refitDraft.draft.round).toEqual(live12.draft.round);
+    expect(refitDraft.draft.byRank).toEqual(live12.draft.byRank); // B2's owner-rank ratios (v1.3) stay too
     expect(refitDraft.draft.years).toEqual([]);
     expect(buildOnLive(undefined, refit)).toBe(refit);
   });

@@ -37,7 +37,7 @@ function team(teamId: string, teamName: string, rows: Array<[string, number[], n
     ros: rows.map(([name, v], i) => ({ id: `${teamId}${i}`, name, ros: v[0]!, perGame: v[0]! / 70, pPlay: 1, gamesRemaining: 72, horizon: 0, horizonGames: 3, note: "" })),
     players: rows.map(([name], i) => ({ id: `${teamId}${i}`, name, positions: ["F"], status: "active" as const })),
     unmatched: [],
-    dynasty: { model: "nba-dynasty-v1.2", currentSeason: 2027, window: { seasons: 5, decay: 0.9 }, values: rows.map(([name, v, age], i) => ({ id: `${teamId}${i}`, name, ...(age ? { age } : {}), later: v.slice(1), basis: "curve", note: "", flags: [] })), picks: dynastyPickTable(dynastyFit, 2027) },
+    dynasty: { model: "nba-dynasty-v1.4", currentSeason: 2027, window: { seasons: 5, decay: 0.9 }, values: rows.map(([name, v, age], i) => ({ id: `${teamId}${i}`, name, ...(age ? { age } : {}), later: v.slice(1), basis: "curve", note: "", flags: [] })), picks: dynastyPickTable(dynastyFit, 2027) },
     picks,
   } as unknown as HawksTeamValues;
 }
