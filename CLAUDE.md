@@ -391,7 +391,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   standings and all 30 rosters, every team valued by `hawksTeamValues`, `@fa/planner` `nba/league.ts` `leagueMap`
   (timeline by this season's lineup-value rank: top 10 contenders, bottom 10 rebuilders; needs by slot; ages) and
   `leagueIdeas` (up to 2-for-2; +0.5 a game for me across Kyle's window, nothing lost for them across their
-  timeline's: contenders × 0.5, the middle × 0.8, rebuilders × 0.9, their rising young players at the league's × 0.9
+  timeline's (`timelineWeights`): contenders × 0.5, the middle × 0.8, rebuilders × 0.9 with this season at 0.5 (Kyle, Nov 5 2026,
+  `TIMELINE_FIRST_SEASON`; the brainstorm and the Trades page too), their rising young players at the league's × 0.9
   since Nov 5 2026 (`IdeaOptions.currency`, the brainstorm's and the Trades page's rule); three per team with different targets;
   `ideaSalaryCheck` drops the illegal ones once FODS's salaries are read; the contracts board's sell list first), one
   `hawks-league` snapshot with the map, the ideas, every team's values and the deadline calendar; then **the trade

@@ -13,7 +13,7 @@
  * (up to `rules.withhold.maxShare` of the year-1 salary) is tried only when a version fails on salary, and is always
  * flagged. Nothing here is sent anywhere: Kyle posts and makes every trade himself.
  */
-import { type SalaryVerdict, TIMELINE_DECAY, type Timeline } from "./league";
+import { type SalaryVerdict, type Timeline, timelineWeights } from "./league";
 import { type DynastyAsset, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
 import { type HawksTradeRules, decayWeights } from "./trade-rules";
 
@@ -228,8 +228,8 @@ function evaluate(input: BrainstormInput, team: BrainstormTeam, give: readonly B
   const mine = seasonDeltas(input.me.players, give, get, S, lineup);
   // Their side: the rest of the trade by their timeline's window; what the currency adds to it (its lineup effect on
   // their roster, given the rest) by the league's ×decay window, whatever their timeline; in their window's points a
-  // game. For a rebuilder (×0.9) the two windows are one and nothing changes.
-  const timelineW = decayWeights(TIMELINE_DECAY[team.timeline], S);
+  // game. A rebuilder's window is the league's but for this season at half (Kyle, Nov 5 2026).
+  const timelineW = timelineWeights(team.timeline, S);
   const leagueW = decayWeights(input.decay, S);
   const cur = (a: BrainstormAsset) => isCurrency(input, a);
   const theirs = seasonDeltas(team.players, get, give, S, lineup);

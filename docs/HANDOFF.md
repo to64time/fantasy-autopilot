@@ -87,6 +87,11 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   table carries `pickRanks` from Friday's 9 AM Hawks plan. **To check after tonight's sweep:** the `hawks-brainstorm`
   idea count and firsts asked (the rebuild said 23 and 18 with firsts' ratios; seconds add a little), the map's pick
   values, the League tab's `themPerGame` on ideas with a young player.
+- **Rebuilders' weight (Kyle, after "keep building", multiple choice: "Rebuilders' weight now", "0.5 this season"):**
+  `timelineWeights` (`@fa/planner` `nba/league.ts`, `TIMELINE_FIRST_SEASON`): a rebuilder's window is 0.5 / 0.9 /
+  0.81 / …, in the brainstorm, the League tab's ideas and the Trades page. Nov 4 data rebuilt (v1.4): 23 ideas, 18
+  firsts; buyers rebuilders 15 → 12, middle 4 → 7; Kuzma to Philadelphia / Golden State / Toronto (+1.75) instead of
+  Chicago / Cleveland / Utah (+2.64). Part A (fit from trades) still waits for FODS's trade log.
 - **HypeSeason, Thu 3:45 PM PST:** the T-90 plan ran and re-alerted Week 9's lineup (`awaiting_approval`: Murray, Andrews,
   Sutton to the bench; Caleb Williams, Juwan Johnson, Mike Evans in). The PC loop was still off (last pass Mon 3:35 PM
   PST), so nothing could save on Yahoo before Andrews (BAL) locked at 5:15 PM PST.

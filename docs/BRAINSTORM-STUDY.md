@@ -20,6 +20,11 @@ the model assumes and nobody has tested:
      today that is only a note beside the pick (`pickTimelineNote`).
 
 ## Part A — how much each timeline values each season (a decision rule)
+**Interim, by Kyle's word (Nov 5 2026, multiple choice: "Rebuilders' weight now", "0.5 this season"):** the trade feed
+holds only 3 trades, so A-fit waits for FODS's full log; meanwhile a rebuilder counts this season at 0.5, later seasons
+× 0.9 as before (`@fa/planner` `timelineWeights`, `TIMELINE_FIRST_SEASON`). A-fit, when it runs, tests this W-Kyle
+beside W0-W3.
+
 The timeline windows (contender ×0.5, middle ×0.8, rebuilder ×0.9 a season, all starting at 1) are heuristic, chosen
 Oct 27, not fitted (`@fa/planner` `league.ts` `TIMELINE_DECAY`). Two ways to change them:
 - **A-word: by Kyle's word.** For example a rebuilder counts this season at 0.25 and later seasons as now. No study:

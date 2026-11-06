@@ -114,7 +114,7 @@ export interface NbaDynastyTeamChange {
  * players) adds by the league's, in their window's points a game: the brainstorm's rule (`nba/brainstorm.ts`).
  */
 export interface TheirWindow {
-  /** Their timeline's weights per season (`TIMELINE_DECAY`: contender ×0.5, middle ×0.8, rebuilder ×0.9). */
+  /** Their timeline's weights per season (`timelineWeights`: contender ×0.5, middle ×0.8, rebuilder ×0.9 with this season at 0.5). */
   weights: readonly number[];
   /** The timeline's name, for the reasons. */
   timeline?: string;
