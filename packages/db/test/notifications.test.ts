@@ -1,0 +1,179 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  DEFAULT_RING,
+  SettingsError,
+  clearNoticesBefore,
+  deliverNotice,
+  deliveryFor,
+  dueHeldNotices,
+  inboxNotices,
+  leagues,
+  markNoticesRead,
+  markNoticesSent,
+  noticeById,
+  noticeGroups,
+  noticeSeasonStart,
+  notifications,
+  quietUntil,
+  recordIntent,
+  ringFor,
+  unreadNoticeCounts,
+  updateNotifyGroups,
+} from "../src/index";
+import { openMemoryDb } from "../src/testing";
+
+async function setup() {
+  const h = await openMemoryDb();
+  await h.db.insert(leagues).values([
+    { id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" },
+    { id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" },
+  ]);
+  return h;
+}
+
+// Thu Nov 5 2026, PST (UTC-8): 2 PM, 11:30 PM, and 3 AM Friday.
+const afternoon = new Date("2026-11-05T22:00:00Z");
+const lateNight = new Date("2026-11-06T07:30:00Z");
+const earlyMorning = new Date("2026-11-06T11:00:00Z");
+const sevenAm = new Date("2026-11-06T15:00:00Z");
+const sent = { delivered: ["ntfy", "slack"], failed: [] };
+
+describe("quiet hours, 11 PM-7 AM Pacific", () => {
+  it("are over at the next 7 AM, before or after midnight, and absent in the day", () => {
+    expect(quietUntil(afternoon)).toBeUndefined();
+    expect(quietUntil(lateNight)?.toISOString()).toBe(sevenAm.toISOString());
+    expect(quietUntil(earlyMorning)?.toISOString()).toBe(sevenAm.toISOString());
+    expect(quietUntil(new Date("2026-11-06T06:59:00Z"))).toBeUndefined(); // 10:59 PM
+    expect(quietUntil(new Date("2026-11-06T15:00:00Z"))).toBeUndefined(); // 7:00 AM sharp
+  });
+  it("follow the clock across a DST change (Sun Nov 1 2026: 7 AM PST is 15:00 UTC; Sat Oct 31 7 AM PDT is 14:00 UTC)", () => {
+    expect(quietUntil(new Date("2026-11-01T07:00:00Z"))?.toISOString()).toBe("2026-11-01T15:00:00.000Z"); // Sat 11 PM PDT
+    expect(quietUntil(new Date("2026-10-31T08:00:00Z"))?.toISOString()).toBe("2026-10-31T14:00:00.000Z"); // Sat 1 AM PDT
+  });
+});
+
+describe("how a push goes out", () => {
+  it("rings, waits for 7 AM, or stays in the inbox; a decision due before 7 AM still rings", () => {
+    expect(deliveryFor({ group: "warning" }, "ring", afternoon)).toEqual({ delivery: "ring" });
+    expect(deliveryFor({ group: "report" }, "inbox", afternoon)).toEqual({ delivery: "inbox" });
+    expect(deliveryFor({ group: "intel" }, "ring", lateNight)).toEqual({ delivery: "held", heldUntil: sevenAm });
+    expect(deliveryFor({ group: "decision", dueBy: new Date("2026-11-06T13:30:00Z") }, "ring", lateNight)).toEqual({ delivery: "ring" });
+    expect(deliveryFor({ group: "decision", dueBy: new Date("2026-11-06T20:00:00Z") }, "ring", lateNight)).toEqual({ delivery: "held", heldUntil: sevenAm });
+    expect(deliveryFor({ group: "decision" }, "ring", lateNight)).toEqual({ delivery: "held", heldUntil: sevenAm });
+    expect(deliveryFor({ group: "decision", dueBy: new Date("2026-11-06T13:30:00Z") }, "inbox", lateNight)).toEqual({ delivery: "inbox" });
+  });
+  it("defaults to Kyle's choice: reminders and reports in the inbox, the rest ring", () => {
+    expect(DEFAULT_RING).toEqual({ decision: "ring", warning: "ring", outcome: "ring", intel: "ring", reminder: "inbox", report: "inbox" });
+    expect(ringFor({ notify: { groups: { intel: "inbox", report: "ring" } } }, "intel")).toBe("inbox");
+    expect(ringFor({ notify: { groups: { intel: "inbox" } } }, "outcome")).toBe("ring");
+    expect(ringFor({ notify: { groups: { intel: "loud" as "ring" } } }, "intel")).toBe("ring");
+  });
+});
+
+describe("deliverNotice", () => {
+  it("records every push, then rings it, holds it or leaves it in the inbox by the league's switch", async () => {
+    const { db } = await setup();
+    await updateNotifyGroups(db, "hawks", { intel: "inbox" });
+    const send = vi.fn(async () => sent);
+    const rang = await deliverNotice(db, { leagueId: "hypeseason", group: "outcome", kind: "saved", title: "Saved on Yahoo", body: "Week 9 lineup" }, { title: "Saved on Yahoo" }, send, { now: afternoon });
+    expect(rang.delivery).toBe("ring");
+    expect(send).toHaveBeenCalledTimes(1);
+    const quiet = await deliverNotice(db, { leagueId: "hawks", group: "intel", kind: "league-talk", title: "League talk", body: "x", path: "/l/hawks/league" }, {}, send, { now: afternoon });
+    expect(quiet.delivery).toBe("inbox");
+    const held = await deliverNotice(db, { leagueId: "hypeseason", group: "warning", kind: "held", title: "Held", body: "y" }, { title: "Held" }, send, { now: lateNight });
+    expect(held.delivery).toBe("held");
+    const report = await deliverNotice(db, { leagueId: "hypeseason", group: "report", kind: "scorecard", title: "Graded week 9", body: "z" }, {}, send, { now: afternoon });
+    expect(report.delivery).toBe("inbox");
+    expect(send).toHaveBeenCalledTimes(1);
+    const row = await noticeById(db, rang.id!);
+    expect(row).toMatchObject({ delivery: "ring", channels: ["ntfy", "slack"], error: null });
+    expect(row?.sentAt).toBeInstanceOf(Date);
+    const all = await inboxNotices(db);
+    expect(all[0]?.kind).toBe("held"); // the newest
+    expect(all.map((r) => r.kind).sort()).toEqual(["held", "league-talk", "saved", "scorecard"]);
+    expect((await inboxNotices(db, { leagueId: "hawks" })).map((r) => r.kind)).toEqual(["league-talk"]);
+  });
+
+  it("notes a push no channel took and throws it on, as a push always did", async () => {
+    const { db } = await setup();
+    const out = deliverNotice(db, { leagueId: "hypeseason", group: "warning", kind: "held", title: "Held", body: "b" }, {}, async () => {
+      throw new Error("ntfy: 429; slack: not_authed");
+    }, { now: afternoon });
+    await expect(out).rejects.toThrow(/429/);
+    const [row] = await inboxNotices(db);
+    expect(row).toMatchObject({ delivery: "ring", sentAt: null, error: "ntfy: 429; slack: not_authed" });
+  });
+
+  it("never stops a push: when the row cannot be written, the push rings even at night", async () => {
+    const { db } = await setup();
+    const broken = new Proxy(db, { get: (t, k) => (k === "insert" ? () => ({ values: async () => Promise.reject(new Error("db down")) }) : Reflect.get(t, k)) });
+    const send = vi.fn(async () => sent);
+    const warn = vi.fn();
+    const out = await deliverNotice(broken as typeof db, { leagueId: "hypeseason", group: "intel", kind: "scan", title: "t", body: "b" }, {}, send, { now: lateNight, warn });
+    expect(out).toEqual({ id: undefined, delivery: "ring", result: sent });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/rings anyway/), expect.anything());
+  });
+
+  it("takes the group's default for a league not in the database", async () => {
+    const { db } = await setup();
+    const out = await deliverNotice(db, { leagueId: "golf", group: "report", kind: "r", title: "t", body: "b" }, {}, async () => sent, { now: afternoon });
+    expect(out.delivery).toBe("inbox");
+  });
+});
+
+describe("held pushes and the inbox", () => {
+  it("lists held pushes once 7 AM has come, until they are marked sent; old ones stop being retried", async () => {
+    const { db } = await setup();
+    const a = await deliverNotice(db, { leagueId: "hawks", group: "intel", kind: "talk", title: "a", body: "a" }, { title: "a" }, async () => sent, { now: lateNight });
+    await deliverNotice(db, { leagueId: "hawks", group: "intel", kind: "talk", title: "old", body: "o" }, {}, async () => sent, { now: new Date(lateNight.getTime() - 3 * 86_400_000) });
+    expect(await dueHeldNotices(db, earlyMorning)).toEqual([]);
+    const due = await dueHeldNotices(db, sevenAm);
+    expect(due.map((r) => r.title)).toEqual(["a"]);
+    expect(due[0]!.message).toEqual({ title: "a" });
+    await markNoticesSent(db, [a.id!], sent, sevenAm);
+    expect(await dueHeldNotices(db, sevenAm)).toEqual([]);
+  });
+
+  it("shows the move each row is about, counts and marks unread rows", async () => {
+    const { db } = await setup();
+    const { action } = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 9 }, type: "set_lineup", payload: { lineup: [] }, actor: "planner" });
+    await deliverNotice(db, { leagueId: "hypeseason", group: "decision", kind: "nfl-plan", title: "Week 9", body: "b", actionId: action.id }, {}, async () => sent, { now: afternoon });
+    await deliverNotice(db, { leagueId: "hawks", group: "outcome", kind: "lineup", title: "Hawks", body: "b" }, {}, async () => sent, { now: afternoon });
+    await deliverNotice(db, { leagueId: null, group: "report", kind: "push-test", title: "Test", body: "b" }, {}, async () => sent, { now: afternoon });
+    const [hs] = await inboxNotices(db, { leagueId: "hypeseason" });
+    expect(hs?.action).toEqual({ id: action.id, status: "proposed", type: "set_lineup" });
+    expect(Object.fromEntries(await unreadNoticeCounts(db))).toEqual({ hypeseason: 1, hawks: 1, null: 1 });
+    expect(await markNoticesRead(db, { leagueId: "hawks" })).toBe(1);
+    expect(await markNoticesRead(db, { ids: [hs!.id] })).toBe(1);
+    expect(await markNoticesRead(db, { ids: [] })).toBe(0);
+    expect(Object.fromEntries(await unreadNoticeCounts(db))).toEqual({ null: 1 });
+  });
+
+  it("keeps a league's season: rows from before its start are cleared, other leagues untouched", async () => {
+    const { db } = await setup();
+    await db.insert(notifications).values([
+      { id: "old", leagueId: "hypeseason", group: "report", kind: "r", title: "t", body: "b", delivery: "inbox", createdAt: new Date("2026-01-20T12:00:00Z") },
+      { id: "new", leagueId: "hypeseason", group: "report", kind: "r", title: "t", body: "b", delivery: "inbox", createdAt: new Date("2026-09-20T12:00:00Z") },
+      { id: "hawks", leagueId: "hawks", group: "report", kind: "r", title: "t", body: "b", delivery: "inbox", createdAt: new Date("2026-01-20T12:00:00Z") },
+    ]);
+    expect(noticeSeasonStart("nfl", 2026).toISOString()).toBe("2026-08-01T07:00:00.000Z");
+    expect(noticeSeasonStart("nba", 2027).toISOString()).toBe("2026-08-01T07:00:00.000Z");
+    expect(await clearNoticesBefore(db, "hypeseason", noticeSeasonStart("nfl", 2026))).toBe(1);
+    expect((await inboxNotices(db)).map((r) => r.id).sort()).toEqual(["hawks", "new"]);
+  });
+});
+
+describe("updateNotifyGroups", () => {
+  it("sets a league's switches, keeps the rest of its settings, and refuses a bad group or value", async () => {
+    const { db } = await setup();
+    await db.update(leagues).set({ settings: { strategy: "compete", automation: { set_lineup: "approve" } } });
+    expect(await updateNotifyGroups(db, "hypeseason", { report: "ring", outcome: "inbox" })).toEqual({ ...DEFAULT_RING, report: "ring", outcome: "inbox" });
+    const [row] = await db.select({ settings: leagues.settings }).from(leagues).where((await import("drizzle-orm")).eq(leagues.id, "hypeseason"));
+    expect(row?.settings.automation).toEqual({ set_lineup: "approve" });
+    expect(noticeGroups(row?.settings).report).toBe("ring");
+    await expect(updateNotifyGroups(db, "hypeseason", { loud: "ring" })).rejects.toThrow(SettingsError);
+    await expect(updateNotifyGroups(db, "hypeseason", { report: "loud" })).rejects.toThrow(/ring or inbox/);
+    expect(noticeGroups(undefined)).toEqual(DEFAULT_RING);
+  });
+});

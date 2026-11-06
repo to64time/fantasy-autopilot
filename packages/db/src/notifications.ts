@@ -1,0 +1,279 @@
+/**
+ * The inbox (Kyle, Nov 5 2026; docs/NOTIFICATIONS-APP.md). Every push the system makes is recorded here first, then
+ * rings, waits out the quiet hours, or stays in the inbox, by the league's switch for its group:
+ * - six groups (decisions, system warnings, move outcomes, league intel, reminders, reports); per league each rings or
+ *   only lands in the inbox (`settings.notify.groups`, default `DEFAULT_RING`: reminders and reports inbox only);
+ * - quiet hours 11 PM-7 AM Pacific: a ringing push made then is held to 7 AM, except a decision that must be made
+ *   before then (its lock, or its buttons' expiry);
+ * - recording never stops a push: when the row cannot be written, the push rings as it always did (never silent).
+ * The channels (ntfy, the Slack DM) stay the caller's (`send`); this package only records and decides.
+ */
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import type { Db } from "./client";
+import { editLeagueSettings, SettingsError } from "./site-settings";
+import { type LeagueSettings, NOTICE_GROUPS, NOTICE_RINGS, type NoticeDelivery, type NoticeGroup, type NoticeRing, type Notification, actions, leagues, notifications } from "./schema";
+
+/** Kyle's defaults (Nov 5 2026): decisions, warnings, outcomes and intel ring; reminders and reports wait in the inbox. */
+export const DEFAULT_RING: Readonly<Record<NoticeGroup, NoticeRing>> = { decision: "ring", warning: "ring", outcome: "ring", intel: "ring", reminder: "inbox", report: "inbox" };
+
+export const NOTICE_GROUP_LABELS: Readonly<Record<NoticeGroup, string>> = {
+  decision: "Decisions",
+  warning: "System warnings",
+  outcome: "Move outcomes",
+  intel: "League intel",
+  reminder: "Reminders",
+  report: "Reports",
+};
+
+/** The quiet hours (Kyle, Nov 5 2026): 11 PM to 7 AM Pacific. */
+export const QUIET_HOURS = { from: 23, to: 7, tz: "America/Los_Angeles" } as const;
+
+export function isNoticeGroup(x: unknown): x is NoticeGroup {
+  return typeof x === "string" && (NOTICE_GROUPS as readonly string[]).includes(x);
+}
+
+/** Whether a group rings for a league: its switch, else the default. */
+export function ringFor(settings: LeagueSettings | undefined, group: NoticeGroup): NoticeRing {
+  const set = settings?.notify?.groups?.[group];
+  return set && (NOTICE_RINGS as readonly string[]).includes(set) ? set : DEFAULT_RING[group];
+}
+
+/** Every group's switch for a league, defaults filled in. */
+export function noticeGroups(settings: LeagueSettings | undefined): Record<NoticeGroup, NoticeRing> {
+  return Object.fromEntries(NOTICE_GROUPS.map((g) => [g, ringFor(settings, g)])) as Record<NoticeGroup, NoticeRing>;
+}
+
+function localParts(d: Date, tz: string): { date: string; hour: number; minute: number } {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return { date: `${get("year")}-${get("month")}-${get("day")}`, hour: Number(get("hour")), minute: Number(get("minute")) };
+}
+
+/** The instant `hour`:00 reads on calendar day `date` in `tz` (DST-safe through Intl; the planner's `localInstant`). */
+function localHour(date: string, hour: number, tz: string): Date {
+  let guess = new Date(`${date}T${String(hour).padStart(2, "0")}:00:00Z`);
+  for (let i = 0; i < 3; i++) {
+    const lp = localParts(guess, tz);
+    const diffMin = (hour - lp.hour) * 60 - lp.minute + (lp.date < date ? 1440 : lp.date > date ? -1440 : 0);
+    if (!diffMin) break;
+    guess = new Date(guess.getTime() + diffMin * 60_000);
+  }
+  return guess;
+}
+
+/** The end of the quiet hours `now` falls in (the next 7 AM Pacific), or undefined outside them. */
+export function quietUntil(now: Date, q: { from: number; to: number; tz: string } = QUIET_HOURS): Date | undefined {
+  const lp = localParts(now, q.tz);
+  if (lp.hour >= q.from) {
+    const tomorrow = localParts(new Date(localHour(lp.date, 12, q.tz).getTime() + 86_400_000), q.tz).date;
+    return localHour(tomorrow, q.to, q.tz);
+  }
+  if (lp.hour < q.to) return localHour(lp.date, q.to, q.tz);
+  return undefined;
+}
+
+export interface NoticeInput {
+  /** The league it is about; null for one about the whole system. */
+  leagueId: string | null;
+  group: NoticeGroup;
+  /** What made it ("nfl-plan", "lock-check", ...). */
+  kind: string;
+  title: string;
+  body: string;
+  /** The site page a tap opens. */
+  path?: string;
+  /** The ledger move it is about. */
+  actionId?: string;
+  /** When a decision must be made by (its lock, or its buttons' expiry): one due before quiet hours end still rings. */
+  dueBy?: Date;
+}
+
+/** How a push goes out: the league's switch for its group, then the quiet hours (a decision due before 7 AM excepted). */
+export function deliveryFor(n: Pick<NoticeInput, "group" | "dueBy">, ring: NoticeRing, now: Date): { delivery: NoticeDelivery; heldUntil?: Date } {
+  if (ring === "inbox") return { delivery: "inbox" };
+  const until = quietUntil(now);
+  if (!until) return { delivery: "ring" };
+  if (n.group === "decision" && n.dueBy && n.dueBy.getTime() <= until.getTime()) return { delivery: "ring" };
+  return { delivery: "held", heldUntil: until };
+}
+
+export interface NoticeSendResult {
+  delivered: string[];
+  failed: Array<{ channel: string; error: string }>;
+}
+
+export interface NoticeOutcome {
+  /** The inbox row; undefined when it could not be written (the push rang anyway). */
+  id?: string;
+  delivery: NoticeDelivery;
+  /** The channels' answer, when it rang. */
+  result?: NoticeSendResult;
+}
+
+const errorText = (r: NoticeSendResult) => (r.failed.length ? r.failed.map((f) => `${f.channel}: ${f.error}`).join("; ") : null);
+
+/**
+ * Record a push, then ring it (`send`), hold it to 7 AM, or leave it in the inbox. `message` is what `send` sends,
+ * without any secret (no ntfy topic): a held push is sent from it later. `send` throws when no channel took the push;
+ * the error is noted on the row and thrown on, as callers expect of a push.
+ */
+export async function deliverNotice(
+  db: Db,
+  n: NoticeInput,
+  message: unknown,
+  send: () => Promise<NoticeSendResult>,
+  opts: { now?: Date; warn?: (message: string, data: Record<string, unknown>) => void } = {},
+): Promise<NoticeOutcome> {
+  const now = opts.now ?? new Date();
+  let ring = DEFAULT_RING[n.group];
+  if (n.leagueId) {
+    try {
+      const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, n.leagueId));
+      ring = ringFor(row?.settings, n.group);
+    } catch (e) {
+      opts.warn?.("inbox: league settings not read; the group's default applies", { league: n.leagueId, error: (e as Error).message });
+    }
+  }
+  const decided = deliveryFor(n, ring, now);
+  let id: string | undefined = randomUUID();
+  try {
+    await db.insert(notifications).values({
+      id,
+      leagueId: n.leagueId,
+      group: n.group,
+      kind: n.kind,
+      title: n.title,
+      body: n.body,
+      path: n.path ?? null,
+      actionId: n.actionId ?? null,
+      message: message ?? null,
+      delivery: decided.delivery,
+      heldUntil: decided.heldUntil ?? null,
+      createdAt: now,
+    });
+  } catch (e) {
+    opts.warn?.("inbox: the push was not recorded; it rings anyway", { kind: n.kind, error: (e as Error).message });
+    id = undefined;
+  }
+  if (id && decided.delivery !== "ring") return { id, delivery: decided.delivery };
+  let result: NoticeSendResult;
+  try {
+    result = await send();
+  } catch (e) {
+    if (id) await db.update(notifications).set({ error: (e as Error).message }).where(eq(notifications.id, id)).catch(() => undefined);
+    throw e;
+  }
+  if (id) {
+    await db
+      .update(notifications)
+      .set({ sentAt: new Date(), channels: result.delivered, error: errorText(result) })
+      .where(eq(notifications.id, id))
+      .catch((e: unknown) => opts.warn?.("inbox: the delivery was not noted", { id, error: (e as Error).message }));
+  }
+  return { id, delivery: "ring", result };
+}
+
+/**
+ * Held pushes whose time has come and that have not gone out, oldest first. Only those made in the last two days: a
+ * push that keeps failing is in the inbox and stops being retried.
+ */
+export async function dueHeldNotices(db: Db, now: Date = new Date()): Promise<Notification[]> {
+  return db
+    .select()
+    .from(notifications)
+    .where(and(eq(notifications.delivery, "held"), isNull(notifications.sentAt), lte(notifications.heldUntil, now), gte(notifications.createdAt, new Date(now.getTime() - 2 * 86_400_000))))
+    .orderBy(notifications.createdAt);
+}
+
+/** A held push went out (or was folded into a summary that did). */
+export async function markNoticesSent(db: Db, ids: readonly string[], result: NoticeSendResult, now: Date = new Date()): Promise<void> {
+  if (!ids.length) return;
+  await db.update(notifications).set({ sentAt: now, channels: result.delivered, error: errorText(result) }).where(inArray(notifications.id, [...ids]));
+}
+
+export async function markNoticesFailed(db: Db, ids: readonly string[], error: string): Promise<void> {
+  if (!ids.length) return;
+  await db.update(notifications).set({ error }).where(inArray(notifications.id, [...ids]));
+}
+
+export interface InboxItem extends Notification {
+  /** The move it is about, as the ledger has it now. */
+  action?: { id: string; status: string; type: string };
+}
+
+/** The inbox, newest first: every league, or one. */
+export async function inboxNotices(db: Db, opts: { leagueId?: string; limit?: number } = {}): Promise<InboxItem[]> {
+  const rows = await db
+    .select({ n: notifications, a: { id: actions.id, status: actions.status, type: actions.type } })
+    .from(notifications)
+    .leftJoin(actions, eq(actions.id, notifications.actionId))
+    .where(opts.leagueId ? eq(notifications.leagueId, opts.leagueId) : undefined)
+    .orderBy(desc(notifications.createdAt))
+    .limit(opts.limit ?? 200);
+  return rows.map((r) => ({ ...r.n, ...(r.a?.id ? { action: { id: r.a.id, status: r.a.status, type: r.a.type } } : {}) }));
+}
+
+/** Unread rows per league (`null` for the system-wide ones). */
+export async function unreadNoticeCounts(db: Db): Promise<Map<string | null, number>> {
+  const rows = await db
+    .select({ leagueId: notifications.leagueId, n: sql<number>`count(*)::int` })
+    .from(notifications)
+    .where(isNull(notifications.readAt))
+    .groupBy(notifications.leagueId);
+  return new Map(rows.map((r) => [r.leagueId, Number(r.n)]));
+}
+
+/** Mark rows read: the ids given, or every unread row (of one league). Returns how many changed. */
+export async function markNoticesRead(db: Db, opts: { ids?: readonly string[]; leagueId?: string; now?: Date } = {}): Promise<number> {
+  if (opts.ids && !opts.ids.length) return 0;
+  const conds = [isNull(notifications.readAt)];
+  if (opts.ids) conds.push(inArray(notifications.id, [...opts.ids]));
+  if (opts.leagueId) conds.push(eq(notifications.leagueId, opts.leagueId));
+  const out = await db
+    .update(notifications)
+    .set({ readAt: opts.now ?? new Date() })
+    .where(and(...conds))
+    .returning({ id: notifications.id });
+  return out.length;
+}
+
+export async function noticeById(db: Db, id: string): Promise<Notification | undefined> {
+  const [row] = await db.select().from(notifications).where(eq(notifications.id, id));
+  return row;
+}
+
+/**
+ * The inbox keeps a league's season (Kyle, Nov 5 2026): rows made before `before` (the league's season start) are
+ * removed. Returns how many.
+ */
+export async function clearNoticesBefore(db: Db, leagueId: string, before: Date): Promise<number> {
+  const out = await db
+    .delete(notifications)
+    .where(and(eq(notifications.leagueId, leagueId), lt(notifications.createdAt, before)))
+    .returning({ id: notifications.id });
+  return out.length;
+}
+
+/** August 1 before a season's first games: NFL season 2026 → Aug 1 2026; NBA season 2027 (2026-27) → Aug 1 2026. */
+export function noticeSeasonStart(sport: "nfl" | "nba" | string, season: number): Date {
+  const year = sport === "nba" ? season - 1 : season;
+  return localHour(`${year}-08-01`, 0, QUIET_HOURS.tz);
+}
+
+/**
+ * Set a league's ring / inbox switches from the site. Every group named must exist and every value be ring or inbox,
+ * or nothing is written. Set up database never touches them.
+ */
+export async function updateNotifyGroups(db: Db, leagueId: string, groups: Partial<Record<string, string>>): Promise<Record<NoticeGroup, NoticeRing>> {
+  const entries = Object.entries(groups);
+  for (const [g, v] of entries) {
+    if (!isNoticeGroup(g)) throw new SettingsError(`"${g}" is not a notification group`);
+    if (!(NOTICE_RINGS as readonly string[]).includes(v ?? "")) throw new SettingsError(`"${v}" is not ring or inbox`);
+  }
+  return editLeagueSettings(db, leagueId, (current) => {
+    if (!entries.length) return { result: noticeGroups(current) };
+    const next: LeagueSettings = { ...current, notify: { ...current.notify, groups: { ...current.notify?.groups, ...(Object.fromEntries(entries) as Partial<Record<NoticeGroup, NoticeRing>>) } } };
+    return { next, result: noticeGroups(next) };
+  });
+}

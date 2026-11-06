@@ -147,6 +147,12 @@ export interface LeagueSettings {
    * or a thumbs-down with one reason that later ideas follow. Set up database never touches them.
    */
   tradeReactions?: TradeReactionRecord[];
+  /**
+   * Which groups of pushes ring for this league and which only land in the inbox (Kyle, Nov 5 2026;
+   * docs/NOTIFICATIONS-APP.md). A group left out takes `DEFAULT_RING`. Set on the site only; Set up database never
+   * touches it.
+   */
+  notify?: { groups?: Partial<Record<NoticeGroup, NoticeRing>> };
 }
 
 export interface TradeReactionRecord {
@@ -517,6 +523,59 @@ export const scanHits = pgTable(
   (t) => [uniqueIndex("scan_hits_scan_key").on(t.scanId, t.key), index("scan_hits_open").on(t.leagueId, t.clearedAt)],
 );
 
+/**
+ * The groups a push belongs to (Kyle, Nov 5 2026; docs/NOTIFICATIONS-APP.md): decisions (Approve / Reject), system
+ * warnings, move outcomes, league intel, reminders, reports. Each rings or stays in the inbox, per league.
+ */
+export const NOTICE_GROUPS = ["decision", "warning", "outcome", "intel", "reminder", "report"] as const;
+export type NoticeGroup = (typeof NOTICE_GROUPS)[number];
+export const NOTICE_RINGS = ["ring", "inbox"] as const;
+export type NoticeRing = (typeof NOTICE_RINGS)[number];
+/** How a push went out when it was made: rang, held for quiet hours (rings at 7 AM), or only recorded in the inbox. */
+export const NOTICE_DELIVERIES = ["ring", "held", "inbox"] as const;
+export type NoticeDelivery = (typeof NOTICE_DELIVERIES)[number];
+
+/**
+ * The inbox: one row per push the system made, recorded before it is sent (Kyle, Nov 5 2026; docs/NOTIFICATIONS-APP.md).
+ * `league_id` and `action_id` carry no foreign key on purpose: a push is never lost to a league not seeded yet or a
+ * row that moved on.
+ */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: text("id").primaryKey(),
+    /** The league it is about; null for one about the whole system (the test push). */
+    leagueId: text("league_id"),
+    group: text("notice_group").$type<NoticeGroup>().notNull(),
+    /** What made it ("nfl-plan", "lock-check", "hawks-lineup-changed", ...), for the inbox and the tests. */
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    /** The site page a tap opens ("/l/hawks/brainstorm"); none = its row in the inbox. */
+    path: text("path"),
+    /** The ledger move it is about, when one: the inbox shows that move's state and buttons. */
+    actionId: text("action_id"),
+    /** The message as the channels get it, without the ntfy topic (a secret): a held push is sent from it. */
+    message: jsonb("message"),
+    delivery: text("delivery").$type<NoticeDelivery>().notNull(),
+    /** A held push rings at this instant (7 AM Pacific after quiet hours). */
+    heldUntil: timestamp("held_until", { withTimezone: true, mode: "date" }),
+    /** When a channel took it, and which ones. */
+    sentAt: timestamp("sent_at", { withTimezone: true, mode: "date" }),
+    channels: jsonb("channels").$type<string[]>().notNull().default([]),
+    /** The latest failure to send it (every channel refused). */
+    error: text("error"),
+    readAt: timestamp("read_at", { withTimezone: true, mode: "date" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("notifications_league_created").on(t.leagueId, t.createdAt),
+    index("notifications_held").on(t.delivery, t.heldUntil),
+    check("notifications_group", sql`${t.group} in ('decision', 'warning', 'outcome', 'intel', 'reminder', 'report')`),
+    check("notifications_delivery", sql`${t.delivery} in ('ring', 'held', 'inbox')`),
+  ],
+);
+
 export type League = typeof leagues.$inferSelect;
 export type Action = typeof actions.$inferSelect;
 export type ActionEvent = typeof actionEvents.$inferSelect;
@@ -530,3 +589,4 @@ export type ExecutorWakeup = typeof executorWakeups.$inferSelect;
 export type ReadRequest = typeof readRequests.$inferSelect;
 export type Scan = typeof scans.$inferSelect;
 export type ScanHit = typeof scanHits.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;
