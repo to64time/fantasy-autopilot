@@ -264,3 +264,10 @@ RMSE_y`. **Rule:** per roster replaces the one number if its summary is lower an
 one number) over 1,000 bootstrap draws of the test drafts (seed 20261105) is below 0; else the one number stays and
 the exact version is not built. `pnpm backtest:nba:picks` (the B1 run, unchanged) prints it as "B1-roster".
 
+**B1-roster result (run Nov 5 2026, 4:38 PM PST, after the rules' commit `dc1f7ff` at 4:37):** B1 reproduced unchanged
+(P0 1590.4, P1 1565.0). One number 1576.5, per roster 1565.0; per roster − one number −11.4 [−13.9, −8.9] → **per
+roster passes**. By career year 1-5 (RMSE one number / per roster): 247 / 247, 353 / 349, 404 / 401, 488 / 484, 502 /
+498. Consistent but small: v1.2's one number already takes about 55% of the round-level gain (P0 → one number: 13.9 of
+25.4 summary points); the exact version adds the rest. Building it is Kyle's call (it changes how every grade places a
+pick on a roster).
+
