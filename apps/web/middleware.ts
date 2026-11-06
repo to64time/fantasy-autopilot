@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { signInFirst } from "./lib/sign-in";
 import { SESSION_COOKIE, validSession } from "./lib/session";
 
 /**
@@ -8,9 +9,7 @@ import { SESSION_COOKIE, validSession } from "./lib/session";
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (pathname.startsWith("/login") || pathname.startsWith("/a/") || pathname.startsWith("/api/slack/")) return NextResponse.next();
-  if (!(await validSession(req.cookies.get(SESSION_COOKIE)?.value, process.env.SITE_SECRET))) {
-    return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(pathname)}`, req.url));
-  }
+  if (!(await validSession(req.cookies.get(SESSION_COOKIE)?.value, process.env.SITE_SECRET))) return signInFirst(req);
   return NextResponse.next();
 }
 
