@@ -269,5 +269,6 @@ the exact version is not built. `pnpm backtest:nba:picks` (the B1 run, unchanged
 roster passes**. By career year 1-5 (RMSE one number / per roster): 247 / 247, 353 / 349, 404 / 401, 488 / 484, 502 /
 498. Consistent but small: v1.2's one number already takes about 55% of the round-level gain (P0 → one number: 13.9 of
 25.4 summary points); the exact version adds the rest. Building it is Kyle's call (it changes how every grade places a
-pick on a roster).
+pick on a roster). **Kyle (multiple choice, Nov 5 2026): "Skip it"**: v1.2's one number stays; the exact version is
+not built.
 

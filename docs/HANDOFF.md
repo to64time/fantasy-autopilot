@@ -94,7 +94,7 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   Chicago / Cleveland / Utah (+2.64). Part A (fit from trades) still waits for FODS's trade log.
 - **B1-roster (rules `dc1f7ff` 4:37 PM PST, run 4:38):** the exact pick value per roster beats v1.2's one number on
   B1's test pairs, 1576.5 → 1565.0 (−11.4 [−13.9, −8.9]): passes, but small (v1.2 already has about 55% of the
-  round-level gain). Building it is Kyle's call.
+  round-level gain). **Kyle: "Skip it"**: not built; v1.2's one number stays.
 - **HypeSeason, Thu 3:45 PM PST:** the T-90 plan ran and re-alerted Week 9's lineup (`awaiting_approval`: Murray, Andrews,
   Sutton to the bench; Caleb Williams, Juwan Johnson, Mike Evans in). The PC loop was still off (last pass Mon 3:35 PM
   PST), so nothing could save on Yahoo before Andrews (BAL) locked at 5:15 PM PST.
