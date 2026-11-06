@@ -618,7 +618,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - Ask Kyle decisions as multiple-choice questions; he prefers that.
 - **The notifications app: a deep dive with Kyle before any code** (Kyle, Oct 29 2026: "when you build the app i want
   to do a deep dive on it with you first"). Held Nov 5 2026; his answers and the plan in `docs/NOTIFICATIONS-APP.md`.
-  Build only what that write-up says, after his OK, step by step. Step 1 (the inbox) built Nov 5 2026; step 2 next.
+  Build only what that write-up says, after his OK, step by step. Steps 1 (the inbox) and 2 (the home-screen app) built
+  Nov 5 2026; step 3 (a trial week, then ntfy off) is Kyle's call once his phone gets the app's pushes.
 - **Times for Kyle are Pacific** (Kyle, Oct 27 2026): in chat replies and anything written for him, give clock times in
   PT (PDT until Nov 1 2026, PST after), never bare UTC; convert tool and log timestamps before quoting them.
 - Update `docs/HANDOFF.md` and commit at every milestone during a session, not only at the end, so a new chat can take over
