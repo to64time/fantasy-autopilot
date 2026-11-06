@@ -1,4 +1,5 @@
 import { type InboxItem, inboxNotices, unreadNoticeCounts } from "@fa/db";
+import { AppBadge } from "@/components/EnablePush";
 import { Flash } from "@/components/Flash";
 import { NavLinks } from "@/components/NavLinks";
 import { TodoList } from "@/components/TodoList";
@@ -30,9 +31,10 @@ export async function Inbox({ leagueId, sp }: { leagueId?: string; sp: { flash?:
   const now = new Date();
   return (
     <main className="wrap stack">
+      <AppBadge count={items.needsYou.length} />
       <div>
         <h1 className="disp" style={{ fontSize: 34 }}>Inbox</h1>
-        <p className="muted" style={{ marginTop: 4 }}>Every alert the system sent or kept for you. What still needs you is on top.</p>
+        <p className="muted" style={{ marginTop: 4 }}>Every alert the system sent or kept for you. What still needs you is on top. <a href="/devices">Phone notifications</a></p>
         <nav aria-label="Inbox" className="tabs">
           <NavLinks className="tab" links={tabs} exact={["/inbox"]} />
         </nav>

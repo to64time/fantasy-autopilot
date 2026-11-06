@@ -576,6 +576,30 @@ export const notifications = pgTable(
   ],
 );
 
+/**
+ * The phones signed up for the app's own web push (notifications step 2, Kyle Nov 5 2026; docs/NOTIFICATIONS-APP.md):
+ * one row per browser subscription (its push service endpoint and keys), made by the home-screen app's "Turn on
+ * notifications on this iPhone". A subscription the push service reports gone (404 / 410) is switched off, not deleted.
+ */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: text("id").primaryKey(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    /** What Kyle sees in the list: "iPhone", from the user agent. */
+    device: text("device").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: createdAt(),
+    lastOkAt: timestamp("last_ok_at", { withTimezone: true, mode: "date" }),
+    lastError: text("last_error"),
+    lastErrorAt: timestamp("last_error_at", { withTimezone: true, mode: "date" }),
+    disabledAt: timestamp("disabled_at", { withTimezone: true, mode: "date" }),
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint").on(t.endpoint)],
+);
+
 export type League = typeof leagues.$inferSelect;
 export type Action = typeof actions.$inferSelect;
 export type ActionEvent = typeof actionEvents.$inferSelect;
@@ -590,3 +614,4 @@ export type ReadRequest = typeof readRequests.$inferSelect;
 export type Scan = typeof scans.$inferSelect;
 export type ScanHit = typeof scanHits.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
+export type PushSubscription = typeof pushSubscriptions.$inferSelect;

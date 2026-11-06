@@ -149,11 +149,29 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   - The page could not be opened from this chat (no database here, and the proxy refuses `*.vercel.app`): the
     Vercel preview is the first look.
   - **After merge:** Set up database (0009), then Deploy jobs. Until then pushes ring as before.
-- **Next (Kyle picks):** the PR for step 1 (merge on his word, then Set up database + Deploy jobs); step 2 (the
-  home-screen app, needs VAPID keys set in a chat on his PC); the NFL studies' re-run (on hold by
-  Kyle); after tonight's 11:40 PM PST sweep, the checks above (brainstorm ideas and firsts, the map's pick values,
-  `themPerGame`, `unmatchedOwners`). On his PC: the loop update, the Yahoo cloud browser, a fresh FODS cookie, the 12
-  merged `claude/handoff-*` branches.
+- **Step 1 shipped (Kyle: "Merge when green, go live"):**
+  - PR #104 merged 6:58 PM PST (`5eb7ce7`, CI green on its head `d9aa99a`).
+  - **Set up database** run 14 green 6:58-6:59 PM PST: `notifications` exists, RLS on.
+  - **Deploy jobs** run 49 green 7:00-7:01 PM PST.
+  - From the next push on, every alert is in the inbox.
+  - **To check:** after the next Slack read (hourly) or Hawks plan, `notifications` has rows. At 7 AM Friday the
+    `notify-release` run is booked by the 4 AM planner.
+- **Notifications step 2 built (Kyle: "keep building", 6:45 PM PST on):**
+  - The home-screen app: manifest, icons, service worker, `/devices` (sign this iPhone up, the phones, a test push,
+    turn one off), `push_subscriptions` (migration 0010).
+  - An `app` channel beside ntfy and Slack (`web-push`), a tap opening `/n/<id>`, and the badge = what waits on Kyle.
+  - Details: `docs/NOTIFICATIONS-APP.md` → "Step 2 as built"; Kyle's steps: SETUP §14.
+  - Dormant until the VAPID keys are set: `pnpm vapid:keys` **on his PC**, both values into Trigger.dev and Vercel
+    (Production), then Deploy jobs and a Vercel redeploy. Then add the site to the Home Screen and turn notifications
+    on.
+  - `pnpm typecheck` clean; `pnpm test` 155 files, 1,297 passed, 5 skipped; `next build` passes.
+  - Rendered locally at phone width: `/devices` reads right, and the manifest, `sw.js` and icons answer without a
+    sign-in.
+  - Committed on the branch (`cc9f44f`) after the restart from main; no PR yet.
+- **Next (Kyle picks):** step 2's PR (Set up database for 0010 after its merge); the keys on his PC; step 3 (a trial
+  week, then ntfy off); the NFL studies' re-run (on hold by Kyle); after tonight's 11:40 PM PST sweep, the checks
+  above (brainstorm ideas and firsts, the map's pick values, `themPerGame`, `unmatchedOwners`). On his PC: the loop
+  update, the Yahoo cloud browser, a fresh FODS cookie, the 12 merged `claude/handoff-*` branches.
 
 ## Session 4b, Wed Nov 4 (from 8:50 PM PST) — three audit leftovers fixed (branch `claude/affectionate-darwin-kxkv2d`)
 A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Kyle pasted 4a's summary; the Yahoo cloud

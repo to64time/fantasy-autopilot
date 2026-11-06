@@ -120,14 +120,15 @@ const errorText = (r: NoticeSendResult) => (r.failed.length ? r.failed.map((f) =
 
 /**
  * Record a push, then ring it (`send`), hold it to 7 AM, or leave it in the inbox. `message` is what `send` sends,
- * without any secret (no ntfy topic): a held push is sent from it later. `send` throws when no channel took the push;
+ * without any secret (no ntfy topic): a held push is sent from it later. `send` gets the row's id (the app's link to it,
+ * `/n/<id>`; undefined when the row could not be written) and throws when no channel took the push;
  * the error is noted on the row and thrown on, as callers expect of a push.
  */
 export async function deliverNotice(
   db: Db,
   n: NoticeInput,
   message: unknown,
-  send: () => Promise<NoticeSendResult>,
+  send: (id: string | undefined) => Promise<NoticeSendResult>,
   opts: { now?: Date; warn?: (message: string, data: Record<string, unknown>) => void } = {},
 ): Promise<NoticeOutcome> {
   const now = opts.now ?? new Date();
@@ -164,7 +165,7 @@ export async function deliverNotice(
   if (id && decided.delivery !== "ring") return { id, delivery: decided.delivery };
   let result: NoticeSendResult;
   try {
-    result = await send();
+    result = await send(id);
   } catch (e) {
     if (id) await db.update(notifications).set({ error: (e as Error).message }).where(eq(notifications.id, id)).catch(() => undefined);
     throw e;

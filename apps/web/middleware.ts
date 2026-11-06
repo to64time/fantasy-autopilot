@@ -13,4 +13,6 @@ export async function middleware(req: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+// The app's shell files (the manifest, the service worker, the icons) hold nothing private and are fetched without a
+// sign-in by the phone; every page and route still needs one.
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons/).*)"] };

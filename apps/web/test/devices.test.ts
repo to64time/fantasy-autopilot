@@ -1,0 +1,112 @@
+/**
+ * The home-screen app on the site (docs/NOTIFICATIONS-APP.md step 2): a phone signs up (`/api/push/subscribe`, this
+ * site's posts only), the test push reaches it through the app channel alone and is recorded in the inbox, a phone is
+ * turned off; the keys and device names.
+ */
+import { NextRequest } from "next/server";
+import { describe, expect, it, vi } from "vitest";
+import { inboxNotices, listPushSubscriptions, savePushSubscription } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { deviceName, siteVapid } from "../lib/vapid";
+
+const holder = vi.hoisted(() => ({ db: undefined as unknown, answer: "ok" as "ok" | "fail", payloads: [] as unknown[] }));
+vi.mock("@/lib/db", () => ({ db: () => holder.db }));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("@fa/notify", async (orig) => ({
+  ...(await orig<typeof import("@fa/notify")>()),
+  sendAppPush: vi.fn(async (_v: unknown, subs: Array<{ id: string }>, payload: unknown) => {
+    holder.payloads.push(payload);
+    return subs.map((s) => (holder.answer === "ok" ? { id: s.id, ok: true } : { id: s.id, ok: false, error: "500 busy" }));
+  }),
+}));
+const { POST } = await import("../app/api/push/subscribe/route");
+const { sendTestPush, turnOffDevice } = await import("../app/actions");
+
+const SITE = "https://fa.example.com";
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const sub = { endpoint: "https://web.push.apple.com/QAbc", keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQ", auth: "tBHItJI5svbpez7KI4CCXg" } };
+const subscribe = (body: unknown, origin = SITE) => POST(new NextRequest(`${SITE}/api/push/subscribe`, { method: "POST", body: JSON.stringify(body), headers: { origin, host: "fa.example.com", "user-agent": IPHONE, "content-type": "application/json" } }));
+
+async function redirectOf(run: () => Promise<unknown>): Promise<string> {
+  try {
+    await run();
+  } catch (e) {
+    const digest = (e as { digest?: string }).digest ?? "";
+    if (digest.startsWith("NEXT_REDIRECT")) return decodeURIComponent(digest.split(";")[2]!).replace(/\+/g, " ");
+    throw e;
+  }
+  throw new Error("no redirect");
+}
+
+describe("signing a phone up", () => {
+  it("stores this site's post as the phone's subscription, named from its browser; refuses another site's and a bad one", async () => {
+    const h = await openMemoryDb();
+    holder.db = h.db;
+    const ok = await subscribe(sub);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ ok: true, device: "iPhone" });
+    expect((await listPushSubscriptions(h.db)).map((s) => s.endpoint)).toEqual([sub.endpoint]);
+    expect((await subscribe(sub, "https://evil.example")).status).toBe(403);
+    const bad = await subscribe({ endpoint: "http://insecure.example/x", keys: sub.keys });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ ok: false, error: "That is not a push endpoint." });
+    await h.close();
+  });
+});
+
+describe("the test push and turning a phone off", () => {
+  it("says what is missing: the keys, then a phone", async () => {
+    const h = await openMemoryDb();
+    holder.db = h.db;
+    const f = new FormData();
+    f.set("back", "/devices");
+    delete process.env.VAPID_PUBLIC_KEY;
+    expect(await redirectOf(() => sendTestPush(f))).toMatch(/push keys are not set on Vercel/);
+    process.env.VAPID_PUBLIC_KEY = "pub";
+    process.env.VAPID_PRIVATE_KEY = "priv";
+    expect(await redirectOf(() => sendTestPush(f))).toMatch(/No phone is signed up/);
+    await h.close();
+  });
+
+  it("sends through the app alone, recorded in the inbox; a phone that did not take it says so; Turn off stops it", async () => {
+    const h = await openMemoryDb();
+    holder.db = h.db;
+    holder.payloads = [];
+    process.env.VAPID_PUBLIC_KEY = "pub";
+    process.env.VAPID_PRIVATE_KEY = "priv";
+    const phone = await savePushSubscription(h.db, { endpoint: sub.endpoint, ...sub.keys, device: "iPhone" });
+    const f = new FormData();
+    f.set("back", "/devices");
+    holder.answer = "ok";
+    expect(await redirectOf(() => sendTestPush(f))).toBe("/devices?flash=Sent to 1 of 1 phone.&tone=good");
+    const [row] = await inboxNotices(h.db);
+    expect(row).toMatchObject({ kind: "app-test", leagueId: null, delivery: "ring", channels: ["app"] });
+    expect(holder.payloads[0]).toMatchObject({ title: "Test from the app", url: `/n/${row!.id}`, badge: 0 });
+    expect((await listPushSubscriptions(h.db))[0]?.lastOkAt).toBeInstanceOf(Date);
+    holder.answer = "fail";
+    expect(await redirectOf(() => sendTestPush(f))).toMatch(/^\/devices\?flash=Not delivered: 500 busy/);
+    const off = new FormData();
+    off.set("id", phone.id);
+    off.set("back", "/devices");
+    expect(await redirectOf(() => turnOffDevice(off))).toMatch(/Turned off/);
+    expect(await redirectOf(() => turnOffDevice(off))).toMatch(/Already off/);
+    expect(await redirectOf(() => sendTestPush(f))).toMatch(/No phone is signed up/);
+    delete process.env.VAPID_PUBLIC_KEY;
+    delete process.env.VAPID_PRIVATE_KEY;
+    await h.close();
+  });
+});
+
+describe("the keys and the device names", () => {
+  it("reads both keys or none, the site as the sender", () => {
+    expect(siteVapid({})).toBeUndefined();
+    expect(siteVapid({ VAPID_PUBLIC_KEY: "p" })).toBeUndefined();
+    expect(siteVapid({ VAPID_PUBLIC_KEY: "p", VAPID_PRIVATE_KEY: "k" })).toEqual({ publicKey: "p", privateKey: "k", subject: "https://fantasy-autopilot-nine.vercel.app" });
+    expect(siteVapid({ VAPID_PUBLIC_KEY: "p", VAPID_PRIVATE_KEY: "k", APPROVAL_BASE_URL: "https://x.example" })?.subject).toBe("https://x.example");
+  });
+  it("names a phone from its browser", () => {
+    expect(deviceName(IPHONE)).toBe("iPhone");
+    expect(deviceName("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130")).toBe("Windows PC");
+    expect(deviceName(undefined)).toBe("This device");
+  });
+});

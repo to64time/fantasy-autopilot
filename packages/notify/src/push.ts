@@ -6,12 +6,17 @@
 import { type NtfyMessage, sendNtfy } from "./ntfy";
 import { postSlackMessage, slackBlocks } from "./slack";
 
-export type PushChannel = "ntfy" | "slack";
+export type PushChannel = "ntfy" | "slack" | "app";
 
 export interface PushChannels {
   ntfyServer: string;
   /** Set when SLACK_BOT_TOKEN and SLACK_CHANNEL are both set. */
   slack?: { token: string; channel: string };
+  /**
+   * The app's own web push (docs/NOTIFICATIONS-APP.md step 2), when VAPID keys are set and a phone is signed up: the
+   * caller's sender, which throws when no phone took it.
+   */
+  app?: { send: (m: PushMessage) => Promise<void> };
 }
 
 export interface PushMessage {
@@ -48,6 +53,8 @@ export async function sendPush(channels: PushChannels, m: PushMessage, fetchFn: 
     const slack = m.slack ?? { text: `${m.ntfy.title}\n${m.ntfy.body}`, blocks: slackBlocks(m.ntfy.title, m.ntfy.body) };
     await attempt("slack", () => postSlackMessage(s.token, s.channel, slack.text, slack.blocks, fetchFn));
   }
+  const app = channels.app;
+  if (app) await attempt("app", () => app.send(m));
   if (!out.delivered.length) throw new PushFailedError(out.failed);
   return out;
 }

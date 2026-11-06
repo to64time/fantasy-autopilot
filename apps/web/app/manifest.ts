@@ -1,0 +1,24 @@
+import type { MetadataRoute } from "next";
+
+/**
+ * The site as a home-screen app (notifications step 2, Kyle Nov 5 2026; docs/NOTIFICATIONS-APP.md): Safari → Share →
+ * Add to Home Screen gives it this name and icon, full screen, opening on the inbox. iPhone web push needs it there.
+ */
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    id: "/inbox",
+    name: "Fantasy Autopilot",
+    short_name: "Autopilot",
+    description: "Kyle's fantasy teams: the inbox, the to-do and every league.",
+    start_url: "/inbox",
+    scope: "/",
+    display: "standalone",
+    background_color: "#f3f2ec",
+    theme_color: "#15181c",
+    icons: [
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+  };
+}

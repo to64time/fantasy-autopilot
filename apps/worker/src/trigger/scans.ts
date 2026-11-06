@@ -8,12 +8,12 @@
 import { idempotencyKeys, logger, schedules, task } from "@trigger.dev/sdk";
 import { openPostgres, readRegistry } from "@fa/db";
 import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames } from "@fa/ingest";
-import { composeAlert, sendPush } from "@fa/notify";
+import { composeAlert } from "@fa/notify";
 import { planWeek } from "@fa/planner";
 import { upcomingWeek } from "../lib/bookings";
 import { buildPlanInput } from "../lib/context";
 import { env } from "../lib/env";
-import { push, releaseHeld } from "../lib/push";
+import { push, releaseHeld, sendEverywhere } from "../lib/push";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
 
@@ -85,7 +85,7 @@ export const scansDispatch = schedules.task({
       }
       if (due.length) logger.info("scans due", { due: due.map((d) => ({ league: d.leagueId, scans: d.scanIds.length, slot: d.slot.toISOString() })) });
       // The quiet hours' fallback: whatever they held and the 7 AM run (notify-release) did not send goes out here.
-      const released = await releaseHeld(db, { now, topic: env.ntfyTopic(), send: (m) => sendPush(env.pushChannels(), m), warn: (m, d) => logger.warn(m, d) }).catch((e) => {
+      const released = await releaseHeld(db, { now, topic: env.ntfyTopic(), send: (m, target) => sendEverywhere(db, m, target), warn: (m, d) => logger.warn(m, d) }).catch((e) => {
         logger.error("held pushes not released", { error: (e as Error).message });
         return { sent: 0, failed: 0 };
       });

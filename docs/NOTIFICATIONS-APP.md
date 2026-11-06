@@ -153,13 +153,49 @@ the NBA season's last matchup. Moves keep their full history on the Activity pag
   3. Vercel deploys the site on its own.
   Until the migration runs, pushes ring as before and the inbox page says it is waiting for it.
 
+## Step 2 as built (Kyle, "keep building", Nov 5 2026, 6:45 PM PST on; live once the keys are set, SETUP §14)
+- **Sending:**
+  - `@fa/notify` `webpush.ts` uses the free `web-push` library (3.6.7). `sendAppPush` sends one payload (title,
+    text, the `/n/<id>` link, a tag, the badge) to every phone. A 404 / 410 marks a phone gone.
+  - `sendPush` takes an `app` channel beside ntfy and Slack.
+  - `newVapidKeys` / `pnpm vapid:keys` make the key pair, on Kyle's PC.
+- **Phones:**
+  - `@fa/db` `push-subscriptions.ts` with migration 0010 (`push_subscriptions`, RLS on). `savePushSubscription`
+    upserts by endpoint, and signing up again turns a phone back on.
+  - `activePushSubscriptions`, `markPushResults` (last success and last error; off when gone) and
+    `disablePushSubscription` cover the rest.
+  - `waitingOnKyleCount` gives the badge: the to-do's Needs you (open exceptions, moves waiting for Approve or by
+    hand, open scan findings).
+- **The worker:**
+  - `lib/push.ts` `sendEverywhere` adds the app channel to every push and to the 7 AM release, but only when
+    `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` are set and a phone is signed up (`appChannel`). Until then nothing
+    changes.
+  - A tap opens `/n/<id>`. Pushes about the same move share a tag, so the newer one replaces the older on the lock
+    screen.
+  - `deliverNotice` hands `send` the row's id for that link.
+- **The site:**
+  - `app/manifest.ts` (Autopilot, start `/inbox`, full screen, icons in `public/icons/`), Apple's touch icon and
+    web-app metadata.
+  - `public/sw.js` shows a push, sets the badge, and opens or focuses the app on the push's page.
+  - The middleware lets the manifest, the service worker and the icons through without a sign-in. Every page still
+    needs one.
+  - `/devices` ("Phone notifications", linked from the inbox):
+    - `components/EnablePush.tsx` says what is missing (the keys; the Home Screen on an iPhone; iOS permission), asks
+      on a tap, subscribes, and posts to `/api/push/subscribe` (this site's posts only).
+    - The page lists the phones with when the last push arrived, with **Send a test** (app only, recorded in the
+      inbox) and **Turn off**.
+  - The inbox and `/devices` set the badge on open (`AppBadge`).
+- **Not covered:**
+  - The PC executor's own pushes stay on Slack and ntfy (its `.env` has no keys).
+  - Notifications on the PC's browser stay for later, by Kyle's word.
+
 ## The build, in three steps
 1. **Inbox, groups, quiet hours** (built, above). The `notifications` table (migration), every push tagged and recorded, `/inbox`
    with its tabs, Settings → Notifications (ring / inbox only per group per league), quiet hours with the 7 AM
    release. Slack and ntfy follow the settings from this step on. Also fixes the inventory's small bug: the ntfy
    button labelled "Open Yahoo" on a Hawks alert (`packages/notify/src/alerts.ts`), named per platform. Tests on
    every path, a PR, and Deploy jobs.
-2. **The home-screen app.** Manifest, icons, service worker, the iPhone sign-up, web push from the worker, links,
+2. **The home-screen app** (built, above). Manifest, icons, service worker, the iPhone sign-up, web push from the worker, links,
    badge, test push. Kyle adds it to his Home Screen and taps "Turn on notifications" once (no secret is involved).
    The VAPID keys are made in a session on his PC or by Kyle in the consoles, never pasted into a chat.
 3. **The trial week, then ntfy off.** App, Slack and ntfy ring side by side for a week. Once the app's pushes have all

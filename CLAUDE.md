@@ -518,7 +518,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   Notifications); the worker's `push(db, notice, message)` is the only way a job sends (the PC executor's outcomes go
   through `deliverNotice` too), `releaseHeld` sends what was held (the `notify-release` task `daily-planner` books for
   7 AM, and `scans-dispatch`'s sweep); the site's `/inbox` (All and per-league tabs) and `/n/<id>`. Recording never stops
-  a push. Step 2 (the home-screen app and its web push) waits for Kyle.
+  a push. **Step 2, the home-screen app** (Nov 5 2026): the site's manifest (start `/inbox`), `public/sw.js`, `/devices`
+  ("Phone notifications": sign this iPhone up, the phones, a test push), `@fa/db` `push-subscriptions.ts` (migration
+  0010) and `@fa/notify` `webpush.ts` (`web-push`, an `app` channel beside ntfy and Slack, the badge = what waits on
+  Kyle); dormant until `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` are set on Trigger.dev and Vercel (`pnpm vapid:keys` on
+  his PC, SETUP §14) and a phone signs up.
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
   the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`
   writes it from `leagues/leagues.json` on `pnpm db:seed`, the file winning for every key the site cannot edit and the
@@ -614,7 +618,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - Ask Kyle decisions as multiple-choice questions; he prefers that.
 - **The notifications app: a deep dive with Kyle before any code** (Kyle, Oct 29 2026: "when you build the app i want
   to do a deep dive on it with you first"). Held Nov 5 2026; his answers and the plan in `docs/NOTIFICATIONS-APP.md`.
-  Build only what that write-up says, after his OK, step by step. Step 1 (the inbox) built Nov 5 2026; step 2 next.
+  Build only what that write-up says, after his OK, step by step. Steps 1 (the inbox) and 2 (the home-screen app) built
+  Nov 5 2026; step 3 (a trial week, then ntfy off) is Kyle's call once his phone gets the app's pushes.
 - **Times for Kyle are Pacific** (Kyle, Oct 27 2026): in chat replies and anything written for him, give clock times in
   PT (PDT until Nov 1 2026, PST after), never bare UTC; convert tool and log timestamps before quoting them.
 - Update `docs/HANDOFF.md` and commit at every milestone during a session, not only at the end, so a new chat can take over
