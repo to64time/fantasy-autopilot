@@ -66,7 +66,7 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
   const teamOfCode = new Map<string, string>();
   for (const v of ctx.values) for (const p of v.picks ?? []) if (p.fromTeamId) teamOfCode.set(p.from, p.fromTeamId);
   const pickTable = mine.dynasty.picks;
-  // A first this season or next by its original team's rank on tonight's map (B2, nba-dynasty-v1.3); else the round's.
+  // A pick this season or next by its original team's rank on tonight's map (B2: firsts v1.3, seconds v1.4); else the round's.
   const rankOf = new Map(ctx.map.map((t) => [t.teamId, t.nowRank]));
   const pickValues = (p: { year: number; round: 1 | 2; from: string; fromTeamId?: string }) =>
     rankedPickValues(

@@ -347,6 +347,12 @@ then "Build it, PR, merge, deploy".
 - **The Nov 4 brainstorm rebuilt with it:** 23 ideas (was 22), 18 firsts asked (1 of them in 2027-28, was 2); the buys
   now spend the Clippers' 2027 first (Clippers 5th, × 0.617), and Kyle's own 2027 firsts from Atlanta, Cleveland and
   Miami (26th-29th) are worth × 1.32.
+- **Seconds too (`nba-dynasty-v1.4`, Nov 5 2026; B2-2nd, Kyle: "Yes, add it to the PR"):** a team's own second, its
+  slot by the NBA's order (inverse lottery 31st-46th, then the playoff teams 47th-60th), passes at k = 0 (RMSE 206.6 →
+  175.5) and k = 1 (→ 197.2). Rows with `round: 2` in `draft.byRank`: k = 0: 0.697 / 0.915 / 0.998 / 1.047 / 1.143 /
+  1.201; k = 1: 0.811 / 0.922 / 1.007 / 1.051 / 1.049 / 1.16. `pickRankRatio` reads the row for the pick's round (a row
+  without `round` is a first's). Written by `pnpm backtest:nba:slots --floor nba --round 2 --write-fit ... --version
+  nba-dynasty-v1.4`, which replaces only that round's rows.
 
 ## Other teams' picks (Kyle, Oct 28 2026: "build A, other teams' picks")
 Asked first (multiple choice), all three the recommended option (`leagues/hawks/front-office.json` → `picks`):

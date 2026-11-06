@@ -157,7 +157,7 @@ export function pickWindowValues(fit: DynastyFit, pick: { year: number; round: 1
     const y = currentSeason + i - pick.year;
     return y >= 1 ? Math.round(roundPickValue(fit, pick.round, y)) : 0;
   });
-  // A first this season or next, by its original team's rank on the map (B2, nba-dynasty-v1.3); else the round's value.
+  // A pick this season or next, by its original team's rank on the map (B2: firsts v1.3, seconds v1.4); else the round's value.
   return rankedPickValues(values, fit.draft.byRank, pick, currentSeason, ownerRank);
 }
 

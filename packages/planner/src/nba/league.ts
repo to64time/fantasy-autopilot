@@ -111,7 +111,7 @@ export interface LeagueMapOptions {
   /**
    * A pick's value per season of the window (`pickWindowValues`: its round's value from its rookie season on), given its
    * original team's rank by this season's lineup value (1 = best; undefined when that team is not in the map), which
-   * moves a first this season or next (B2, nba-dynasty-v1.3).
+   * moves a pick this season or next (B2: firsts nba-dynasty-v1.3, seconds v1.4).
    */
   pickValues?: (pick: LeaguePick, ownerRank?: number) => number[];
   /** The Stepien gaps for a set of picks (`@fa/rules` `stepienGaps` with the ruleset's cap block). */

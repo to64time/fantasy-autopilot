@@ -81,7 +81,7 @@ export interface HawksDynasty {
   values: NbaDynastyValue[];
   /** Each draft's round values (`dynastyPickTable`), before a first's owner-rank ratio. */
   picks: Array<{ year: number; round: 1 | 2; values: number[] }>;
-  /** The fit's owner-rank ratios for firsts this season and next (B2, nba-dynasty-v1.3), for the site and the brainstorm. */
+  /** The fit's owner-rank ratios for picks this season and next (B2: firsts v1.3, seconds v1.4), for the site and the brainstorm. */
   pickRanks?: PickRankRatios;
   note?: string;
 }

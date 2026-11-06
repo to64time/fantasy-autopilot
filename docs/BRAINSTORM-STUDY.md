@@ -247,5 +247,5 @@ the 7-v-8 losers 1025, the playoff teams 624 down to 402.
 Beside it: buckets of ten and the prior season's rank pass at k = 0 and 1 too, fail at 2 and 3. **Ratios (every
 season's pairs):** k = 0: 0.697 / 0.915 / 0.998 / 1.047 / 1.143 / 1.201; k = 1: 0.811 / 0.922 / 1.007 / 1.051 / 1.049 /
 1.16. The same shape as the firsts', a little flatter. Not live: shipping adds a second-round row to the fit's
-`draft.byRank` (`round: 2`), Kyle's call.
+`draft.byRank` (`round: 2`), Kyle's call. **Shipped (Kyle, Nov 5 2026, ~4 PM PST: "Yes, add it to the PR"):** `nba-dynasty-v1.4`.
 

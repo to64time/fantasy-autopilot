@@ -13,7 +13,7 @@ const fit = JSON.parse(readFileSync(join(__dirname, "../../../fixtures/models/nb
 const byRank: PickRankRatios = { rule: "own-first-by-rank", bucket: 5, horizons: [{ k: 0, ratios: [0.6, 0.8, 1, 1.05, 1.2, 1.3] }, { k: 1, ratios: [0.75, 0.9, 1, 1.05, 1.05, 1.2] }] };
 
 describe("the owner-rank ratio", () => {
-  it("prices a first this season and next by its owner's bucket; seconds, later drafts and unknown owners keep the round's value", () => {
+  it("prices a first this season and next by its owner's bucket; a second without its own row, later drafts and unknown owners keep the round's value", () => {
     expect(pickRankRatio(byRank, { year: 2027, round: 1 }, 2027, 1)).toBe(0.6);
     expect(pickRankRatio(byRank, { year: 2027, round: 1 }, 2027, 5)).toBe(0.6);
     expect(pickRankRatio(byRank, { year: 2027, round: 1 }, 2027, 6)).toBe(0.8);
@@ -25,10 +25,10 @@ describe("the owner-rank ratio", () => {
     expect(pickRankRatio(undefined, { year: 2027, round: 1 }, 2027, 30)).toBe(1);
     expect(rankedPickValues([0, 1000, 1001], byRank, { year: 2027, round: 1 }, 2027, 1)).toEqual([0, 600, 601]);
   });
-  it("the live fit (nba-dynasty-v1.3) carries B2's table: this season and next, monotone at the ends", () => {
+  it("the live fit (nba-dynasty-v1.4) carries B2's tables: firsts and seconds, this season and next, monotone at the ends", () => {
     const live = fit.draft.byRank!;
-    expect(fit.version).toBe("nba-dynasty-v1.3");
-    expect(live.horizons.map((h) => h.k)).toEqual([0, 1]);
+    expect(fit.version).toBe("nba-dynasty-v1.4");
+    expect(live.horizons.map((h) => `${h.round ?? 1}/${h.k}`)).toEqual(["1/0", "1/1", "2/0", "2/1"]);
     for (const h of live.horizons) {
       expect(h.ratios).toHaveLength(6);
       expect(h.ratios[0]!).toBeLessThan(1);
@@ -44,7 +44,10 @@ describe("the owner-rank ratio", () => {
     const r = fit.draft.byRank!.horizons[0]!.ratios;
     expect(top).toEqual(plain.map((v) => Math.round(v * r[0]!)));
     expect(bottom).toEqual(plain.map((v) => Math.round(v * r[5]!)));
-    expect(pickWindowValues(fit, { year: 2027, round: 2 }, 2027, 1)).toEqual(pickWindowValues(fit, { year: 2027, round: 2 }, 2027));
+    // Seconds by their own row (v1.4); a pick two seasons out keeps the round's value.
+    const r2 = fit.draft.byRank!.horizons.find((h) => h.round === 2 && h.k === 0)!.ratios;
+    expect(pickWindowValues(fit, { year: 2027, round: 2 }, 2027, 1)).toEqual(pickWindowValues(fit, { year: 2027, round: 2 }, 2027).map((v) => Math.round(v * r2[0]!)));
+    expect(pickWindowValues(fit, { year: 2029, round: 1 }, 2027, 1)).toEqual(pickWindowValues(fit, { year: 2029, round: 1 }, 2027));
   });
 });
 
@@ -69,3 +72,14 @@ describe("the map prices each pick by its original team's rank", () => {
     expect(seen).toEqual([["2027WEA", 3], ["2027STR", 1], ["2028WEA", 3]]);
   });
 });
+
+describe("seconds by their own row (B2-2nd, nba-dynasty-v1.4)", () => {
+  it("reads the row for the pick's round; v1.3's rows without a round are firsts", () => {
+    const both: PickRankRatios = { rule: "own-first-by-rank", bucket: 5, horizons: [{ k: 0, ratios: [0.6, 1, 1, 1, 1, 1.3] }, { k: 0, round: 2, ratios: [0.7, 1, 1, 1, 1, 1.2] }] };
+    expect(pickRankRatio(both, { year: 2027, round: 1 }, 2027, 1)).toBe(0.6);
+    expect(pickRankRatio(both, { year: 2027, round: 2 }, 2027, 1)).toBe(0.7);
+    expect(pickRankRatio(both, { year: 2027, round: 2 }, 2027, 30)).toBe(1.2);
+    expect(pickRankRatio(both, { year: 2028, round: 2 }, 2027, 30)).toBe(1);
+  });
+});
+

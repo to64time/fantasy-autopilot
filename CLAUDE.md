@@ -223,7 +223,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   three seasons + the per-game rate, × (1, age, age²), one fit per season ahead), the draft-slot curve
   `draftSlotValue` / `roundPickValue` (**S1**; a pick of unknown slot by its round's outcome spread since
   `nba-dynasty-v1.2`, Nov 5 2026, the fit's `draft.round`, `pnpm backtest:nba:picks`; a first this season or next
-  × its original team's map-rank ratio since `nba-dynasty-v1.3`, the fit's `draft.byRank`, `pnpm backtest:nba:slots`,
+  × its original team's map-rank ratio since `nba-dynasty-v1.3`, seconds too since v1.4, the fit's `draft.byRank`, `pnpm backtest:nba:slots [--round 2]`,
   `@fa/planner/nba-pick-ranks`), `ageInSeason` (June 30, the NBA-Stats convention); **the current
   season's start (study C, Oct 28 2026, `nba-dynasty-v1.1`): `seasonStartLines` / `startFeatures` / `startDesign` /
   `projectSeasonAheadStart` (**C2**: this season's rate and availability as features, one fit per horizon k ≥ 2 and
