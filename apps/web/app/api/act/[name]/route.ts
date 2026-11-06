@@ -14,3 +14,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
   if (r.status === 403) return new NextResponse(r.text, { status: 403 });
   return NextResponse.redirect(new URL(r.location ?? "/", req.url), 303);
 }
+
+/** A GET here (a bookmark, the history, an old sign-in's "next") is not a tap: home, where the to-do is. */
+export function GET(req: NextRequest) {
+  return NextResponse.redirect(new URL("/", req.url), 303);
+}

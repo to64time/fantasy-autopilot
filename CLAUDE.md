@@ -450,8 +450,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `app/actions.ts` `decideMove` → `lib/decide.ts` `decideFromSite`; **every site button posts to the fixed `/api/act/<name>`**
   (Kyle, Nov 5 2026: "Buttons that survive a deploy": `lib/act.ts` `runFormAction`, `lib/act-registry.ts`
   `FORM_ACTIONS`; a server action's id changes with each build, so a page opened before a deploy used to post into
-  nothing; the route runs the same action, follows its redirect as a 303, refuses another site's post; only the
-  sign-in stays a server action): `applyDecision` with actor `kyle:site`, which the
+  nothing; the route runs the same action, follows its redirect as a 303, refuses another site's post; a signed-out
+  tap goes to the sign-in page with a GET and back to its page, `lib/sign-in.ts`; only the sign-in stays a server action): `applyDecision` with actor `kyle:site`, which the
   executors count as Kyle's own approval, then `wakeExecutors`; the answer comes back as a flash, `lib/flash.ts`); each
   move has a history page `/l/<league>/activity/<id>` (every ledger step, who took it, the note; a confirmed waiver
   claim reads pending / won / lost from the roster imports, `lib/claims.ts` over `@fa/connector-manual/roster-check`

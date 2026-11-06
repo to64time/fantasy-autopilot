@@ -115,9 +115,21 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
 - **HypeSeason, Thu 3:45 PM PST:** the T-90 plan ran and re-alerted Week 9's lineup (`awaiting_approval`: Murray, Andrews,
   Sutton to the bench; Caleb Williams, Juwan Johnson, Mike Evans in). The PC loop was still off (last pass Mon 3:35 PM
   PST), so nothing could save on Yahoo before Andrews (BAL) locked at 5:15 PM PST.
-- **Open:** the one number overstates a first on thin rosters (the Hawks' by about 80 a season) and understates it on
-  deep ones; the exact per-roster version is the follow-up. Next in the study: **B2** (a pick's slot from its team's
-  strength through the league lottery; Kyle picked "B2: slot from strength").
+- **Open (study):** part A (the rebuilders' weights fitted from real trades) waits for FODS's trade log
+  (`/nba/trades`, a fresh `FODS_COOKIE`). B1-roster (the exact value per roster) passed but small and was skipped by
+  Kyle; B2 and B2-2nd shipped (v1.3, v1.4).
+- **A signed-out tap (after "keep building", 5:45 PM PST; follow-up to the buttons):** a button posted without a valid
+  session used to be re-posted to the sign-in page (the middleware's 307) and, once signed in, sent to
+  `/api/act/<name>` with a GET, a blank 405. Now (`apps/web/lib/sign-in.ts` `signInFirst`, used by the middleware) a
+  post goes to the sign-in page with a 303 and `next` = the page it was tapped on (the Referer, on this site only;
+  else home); the tap itself is not made, so Kyle taps it again there. A GET of `/api/act/<name>` goes home. A page
+  load keeps its 307 and its own path. Tests `apps/web/test/sign-in.test.ts`. `pnpm typecheck` clean; `pnpm test`
+  149 files, 1,259 passed, 5 skipped. Vercel built PR #102 (status on its head 5:04 PM PST); the production site
+  cannot be reached from a cloud chat (the proxy refuses `*.vercel.app`), so the flash check stays Kyle's.
+- **Next (Kyle picks):** the notifications app deep dive (talk first, no code); the NFL studies' re-run (on hold by
+  Kyle); after tonight's 11:40 PM PST sweep, the checks above (brainstorm ideas and firsts, the map's pick values,
+  `themPerGame`, `unmatchedOwners`). On his PC: the loop update, the Yahoo cloud browser, a fresh FODS cookie, the 12
+  merged `claude/handoff-*` branches.
 
 ## Session 4b, Wed Nov 4 (from 8:50 PM PST) — three audit leftovers fixed (branch `claude/affectionate-darwin-kxkv2d`)
 A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Kyle pasted 4a's summary; the Yahoo cloud
