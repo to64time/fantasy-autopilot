@@ -18,6 +18,20 @@ export type Timeline = "contender" | "middle" | "rebuilder";
 
 /** Each season after this one counts this much of the one before, by timeline (Kyle's own window is the rebuilder's). */
 export const TIMELINE_DECAY: Record<Timeline, number> = { contender: 0.5, middle: 0.8, rebuilder: 0.9 };
+/**
+ * This season's weight when it is not 1, by timeline (Kyle, Nov 5 2026, multiple choice: "0.5 this season" for
+ * rebuilders; docs/BRAINSTORM-STUDY.md → Part A, by his word until the league's trades can fit it): a rebuilding team
+ * counts this season's points at half, the later seasons as before (× 0.9 a season).
+ */
+export const TIMELINE_FIRST_SEASON: Partial<Record<Timeline, number>> = { rebuilder: 0.5 };
+
+/** A timeline's window, one weight a season: × its decay a season, this season at `TIMELINE_FIRST_SEASON` when set. */
+export function timelineWeights(timeline: Timeline, seasons: number): number[] {
+  const w = Array.from({ length: seasons }, (_, i) => TIMELINE_DECAY[timeline] ** i);
+  const first = TIMELINE_FIRST_SEASON[timeline];
+  if (first !== undefined && w.length) w[0] = first;
+  return w;
+}
 export const TIMELINE_CUTS = { contenders: 10, rebuilders: 10 } as const;
 /** A slot is a need when the team's best players for it rank below this many teams. */
 export const NEED_RANK = 22;
@@ -350,7 +364,7 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
   const out: LeagueIdea[] = [];
   for (const team of teams) {
     const theirs = cacheSide(team.assets, S, lineup);
-    const theirW = weightsFor(TIMELINE_DECAY[team.timeline], S);
+    const theirW = timelineWeights(team.timeline, S);
     const theirDen = theirW.reduce((t, w, s) => t + w * games[s]!, 0);
     const theirGive = subsets(team.assets.length, (i) => theirs.values[i]!.some((v) => v > 0), maxPerSide);
     const theirCur = team.assets.map((a) => !!opts.currency?.isCurrency(a));

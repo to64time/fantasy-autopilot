@@ -9,10 +9,9 @@
  */
 import type { FodsCapPage, FodsContract, FodsRostersPage } from "@fa/connector-fods";
 import { DEFAULT_COMPETE_SEASON, isCurrency } from "@fa/planner/nba-brainstorm";
-import { TIMELINE_DECAY, type Timeline } from "@fa/planner/nba-league";
+import { type Timeline, timelineWeights } from "@fa/planner/nba-league";
 import { type PickRankRatios, rankedPickValues } from "@fa/planner/nba-pick-ranks";
 import { type DynastyAsset, type NbaDynastyGrade, type NbaTradeGrade, type RosPlayerValue, type TheirWindow, gradeNbaDynastyTrade, gradeNbaTrade } from "@fa/planner/nba-trade";
-import { decayWeights } from "@fa/planner/nba-trade-rules";
 import { type Cap, type CapContract, type CapSheet, type CapTradeSide, type DraftPick, type Ruleset, type TradeCheck, capSheet, checkTradeSalary, stepienGaps, taxBill } from "@fa/rules";
 
 /** A name as the two sites can both be compared on: accents, punctuation and suffixes dropped, lower case. */
@@ -189,7 +188,7 @@ function dynastyGrade(input: HawksTradeInput): { grade?: NbaDynastyGrade; today?
   const ages = new Map([...d.values, ...them.dynasty.values].filter((v) => v.age !== undefined).map((v) => [v.id, v.age!]));
   const rule = { currentSeason: `${d.currentSeason - 1}-${String(d.currentSeason % 100).padStart(2, "0")}`, competeSeason: input.competeSeason ?? DEFAULT_COMPETE_SEASON, rules: { weights }, gamesLeft };
   const theirWindow: TheirWindow | undefined = them.timeline
-    ? { weights: decayWeights(TIMELINE_DECAY[them.timeline], seasons.length), timeline: them.timeline, currency: { isCurrency: (a) => isCurrency(rule, { kind: a.kind, values: a.values, ...(ages.get(a.id) !== undefined ? { age: ages.get(a.id)! } : {}) }), weights: todayWeights } }
+    ? { weights: timelineWeights(them.timeline, seasons.length), timeline: them.timeline, currency: { isCurrency: (a) => isCurrency(rule, { kind: a.kind, values: a.values, ...(ages.get(a.id) !== undefined ? { age: ages.get(a.id)! } : {}) }), weights: todayWeights } }
     : undefined;
   const grade = gradeNbaDynastyTrade(mine, theirs, { seasons, weights, gamesLeft, ...(theirWindow ? { theirs: theirWindow } : {}) });
   if (weights === todayWeights) return { grade };

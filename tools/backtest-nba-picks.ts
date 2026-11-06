@@ -12,7 +12,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { DYNASTY_STUDY, type DraftPickRow, PICKS_STUDY, type SixthRoster, buildDraftSamples, evaluateDraft, fitDraft, picksStudy, roundSpreadValues } from "@fa/backtest";
+import { DYNASTY_STUDY, type DraftPickRow, PICKS_STUDY, type SixthRoster, buildDraftSamples, evaluateDraft, fitDraft, picksStudy, rosterCheck, roundSpreadValues } from "@fa/backtest";
 import { ESPN_TEAM_IDS, parseCsv, parseNbaPlayerBox, parseParquet } from "@fa/ingest";
 import { type DynastyFit, type DynastySeason, buildDynastySeason } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
@@ -71,6 +71,10 @@ for (const lvl of ["round", "slot"] as const) {
   console.log(`  by band: ${r.byBand.map((b) => `${b.band} bias ${b.bias.P0.toFixed(0)}/${b.bias.P1.toFixed(0)} RMSE ${b.rmse.P0.toFixed(0)}/${b.rmse.P1.toFixed(0)}`).join("; ")}`);
 }
 
+// B1-roster (docs/BRAINSTORM-STUDY.md): the exact value per roster against v1.2's one number, on B1's test pairs.
+const roster = rosterCheck({ train, test, rosters: rosterFile.teams });
+console.log(`B1-roster: summary one number ${roster.summary.oneNumber.toFixed(1)}, per roster ${roster.summary.perRoster.toFixed(1)}; per roster − one number ${roster.bootstrap.diff.mean.toFixed(1)} [${roster.bootstrap.diff.lo.toFixed(1)}, ${roster.bootstrap.diff.hi.toFixed(1)}] -> ${roster.decision}`);
+console.log(`  by y: ${roster.byY.map((b) => `y${b.y} ${b.rmse.oneNumber.toFixed(0)}/${b.rmse.perRoster.toFixed(0)}`).join("; ")}`);
 const report = {
   study: "docs/BRAINSTORM-STUDY.md → B1",
   ranAt: new Date().toISOString(),
@@ -80,6 +84,7 @@ const report = {
   draft: { picks: picks.length, samples: draft.samples.length, matched: draft.matched, neverPlayed: draft.neverPlayed, dropped: draft.dropped },
   trainYears: years,
   result,
+  rosterCheck: roster,
 };
 mkdirSync(dirname(values.out!), { recursive: true });
 writeFileSync(values.out!, `${JSON.stringify(report, null, 2)}\n`);

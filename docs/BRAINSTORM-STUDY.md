@@ -20,6 +20,11 @@ the model assumes and nobody has tested:
      today that is only a note beside the pick (`pickTimelineNote`).
 
 ## Part A — how much each timeline values each season (a decision rule)
+**Interim, by Kyle's word (Nov 5 2026, multiple choice: "Rebuilders' weight now", "0.5 this season"):** the trade feed
+holds only 3 trades, so A-fit waits for FODS's full log; meanwhile a rebuilder counts this season at 0.5, later seasons
+× 0.9 as before (`@fa/planner` `timelineWeights`, `TIMELINE_FIRST_SEASON`). A-fit, when it runs, tests this W-Kyle
+beside W0-W3.
+
 The timeline windows (contender ×0.5, middle ×0.8, rebuilder ×0.9 a season, all starting at 1) are heuristic, chosen
 Oct 27, not fitted (`@fa/planner` `league.ts` `TIMELINE_DECAY`). Two ways to change them:
 - **A-word: by Kyle's word.** For example a rebuilder counts this season at 0.25 and later seasons as now. No study:
@@ -248,4 +253,22 @@ Beside it: buckets of ten and the prior season's rank pass at k = 0 and 1 too, f
 season's pairs):** k = 0: 0.697 / 0.915 / 0.998 / 1.047 / 1.143 / 1.201; k = 1: 0.811 / 0.922 / 1.007 / 1.051 / 1.049 /
 1.16. The same shape as the firsts', a little flatter. Not live: shipping adds a second-round row to the fit's
 `draft.byRank` (`round: 2`), Kyle's call. **Shipped (Kyle, Nov 5 2026, ~4 PM PST: "Yes, add it to the PR"):** `nba-dynasty-v1.4`.
+
+### B1-roster, fixed before the first run (Kyle: "keep building", Nov 5 2026)
+Is the exact pick value per roster (the round's outcome spread priced on the roster it lands on: B1's P1) worth
+building over v1.2's one number per round (the same spread priced on the median roster, then applied to every
+roster)? On B1's test pairs (drafts 2015-2025 × the 30 rosters of the Nov 4 map), round level, per career year:
+*one number* = the gain of `roundSpreadValues` fitted on train at the median roster; *per roster* = the mean gain of
+the round's train outcomes on that roster; truth = the real outcome's gain. Metric: B1's summary `Σ_y 0.9^{y−1}
+RMSE_y`. **Rule:** per roster replaces the one number if its summary is lower and the 90% interval of (per roster −
+one number) over 1,000 bootstrap draws of the test drafts (seed 20261105) is below 0; else the one number stays and
+the exact version is not built. `pnpm backtest:nba:picks` (the B1 run, unchanged) prints it as "B1-roster".
+
+**B1-roster result (run Nov 5 2026, 4:38 PM PST, after the rules' commit `dc1f7ff` at 4:37):** B1 reproduced unchanged
+(P0 1590.4, P1 1565.0). One number 1576.5, per roster 1565.0; per roster − one number −11.4 [−13.9, −8.9] → **per
+roster passes**. By career year 1-5 (RMSE one number / per roster): 247 / 247, 353 / 349, 404 / 401, 488 / 484, 502 /
+498. Consistent but small: v1.2's one number already takes about 55% of the round-level gain (P0 → one number: 13.9 of
+25.4 summary points); the exact version adds the rest. Building it is Kyle's call (it changes how every grade places a
+pick on a roster). **Kyle (multiple choice, Nov 5 2026): "Skip it"**: v1.2's one number stays; the exact version is
+not built.
 

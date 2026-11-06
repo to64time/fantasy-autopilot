@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { requireRuleset } from "@fa/rules";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type DynastyAsset, type LeagueTeamInput, TIMELINE_DECAY, draftTradePost, gradeNbaDynastyTrade, ideaSalaryCheck, leagueIdeas, leagueMap, pickTimelineNote } from "../src/nba";
+import { type DynastyAsset, type LeagueTeamInput, TIMELINE_DECAY, timelineWeights, draftTradePost, gradeNbaDynastyTrade, ideaSalaryCheck, leagueIdeas, leagueMap, pickTimelineNote } from "../src/nba";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(__dirname, "../../../leagues/hawks/ruleset.v1.json"), "utf8")));
 const asset = (id: string, values: number[]): DynastyAsset => ({ id, name: id, kind: "player", values });
@@ -255,3 +255,26 @@ describe("the teams' picks on the map (Kyle, Oct 28 2026)", () => {
     expect(pickTimelineNote(undefined, "XYZ")).toBe("XYZ's timeline is not known");
   });
 });
+
+describe("a rebuilder's window (Kyle, Nov 5 2026: \"0.5 this season\")", () => {
+  it("counts this season at half, later seasons × 0.9 a season; contenders and the middle unchanged", () => {
+    expect(timelineWeights("rebuilder", 5)).toEqual([0.5, 0.9, 0.81, 0.9 ** 3, 0.9 ** 4]);
+    expect(timelineWeights("contender", 3)).toEqual([1, 0.5, 0.25]);
+    expect(timelineWeights("middle", 2)).toEqual([1, 0.8]);
+  });
+  it("makes an old vet worth less to a rebuilder in the League tab's ideas, by the same rule as the full grade", () => {
+    const lineup = { starters: 2, benchWeight: 0.3, acceptGain: 40, considerLoss: 40 };
+    // The only trade on offer: they give a bench player for the vet, a gain for them either way, smaller with this
+    // season at half (zero-valued players are never offered).
+    const me = [asset("vet", [1500, 900, 500, 200, 0])];
+    const them = [asset("c", [100, 100, 100, 100, 100]), asset("z1", [0, 0, 0, 0, 0]), asset("z2", [0, 0, 0, 0, 0])];
+    const idea = leagueIdeas({ assets: me }, [{ teamId: "r", name: "R", timeline: "rebuilder", assets: them }], { seasons: 5, decay: 0.9, gamesLeft: 72, minGain: Number.NEGATIVE_INFINITY, perTeam: 100, lineup }).find((i) => i.give.join() === "vet" && i.get.join() === "c")!;
+    const g = gradeNbaDynastyTrade({ roster: me, gives: ["vet"] }, { roster: them, gives: ["c"] }, { seasons: [1, 2, 3, 4, 5], weights: [1, 0.9, 0.81, 0.729, 0.6561], gamesLeft: 72, lineup, theirs: { weights: timelineWeights("rebuilder", 5) } });
+    expect(idea.themPerGame).toBeCloseTo(g.their.perGame, 1);
+    const full = gradeNbaDynastyTrade({ roster: me, gives: ["vet"] }, { roster: them, gives: ["c"] }, { seasons: [1, 2, 3, 4, 5], weights: [1, 0.9, 0.81, 0.729, 0.6561], gamesLeft: 72, lineup, theirs: { weights: [1, 0.9, 0.81, 0.729, 0.6561] } });
+    // Per game over their own window: this season's big gain counts half, so the vet is worth less a game to them.
+    expect(g.their.perGame).toBeGreaterThan(0);
+    expect(g.their.perGame).toBeLessThan(full.their.perGame);
+  });
+});
+

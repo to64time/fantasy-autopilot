@@ -73,6 +73,12 @@ rules are data in `leagues/hawks/front-office.json` → `trades`; changed only b
 - **The League tab's ideas too** (Kyle, Nov 5 2026, multiple choice: "League tab = brainstorm"): `leagueIdeas` takes
   `currency` (the nightly sweep passes `isCurrency` with tonight's ages and the compete season), so the three figures
   for the other side are one. Its ideas are player-for-player, so there the currency is their rising young players.
+- **A rebuilder counts this season at half** (Kyle, Nov 5 2026, multiple choice: "Rebuilders' weight now", "0.5 this
+  season"; the brainstorm study's Part A by his word until the league's trades can fit it): `timelineWeights` gives a
+  rebuilder 0.5 / 0.9 / 0.81 / 0.729 / 0.656 (`TIMELINE_FIRST_SEASON`), in the brainstorm, the League tab's ideas and
+  the Trades page alike. On the Nov 4 night's data (v1.4 pick values): still 23 ideas and 18 firsts asked; the
+  buyers move from rebuilders (15 → 12) to the middle (4 → 7); Kuzma's best buyers become Philadelphia, Golden State
+  and Toronto (a 2028 first and a second, +1.75 a game) instead of Chicago, Cleveland and Utah (+2.64).
 - **Who.** Sold: every contract ending this season with a salary (FODS's years: options in, cap holds and qualifying
   offers out) and Cam Thomas by name. Bought: a player a team shops on Slack, 27 or younger, with value in 2029-30.
   Absorbed: a team over apron 2's two worst contracts of $10M or more per point of value.
