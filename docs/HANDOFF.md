@@ -96,7 +96,7 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   B1's test pairs, 1576.5 → 1565.0 (−11.4 [−13.9, −8.9]): passes, but small (v1.2 already has about 55% of the
   round-level gain). **Kyle: "Skip it"**: not built; v1.2's one number stays.
 - **Shipped: PR #101** (rebuilders 0.5 this season, B1-roster) merged ~4:57 PM PST (`699b647`, CI green on its head
-  `0437bb0`); Deploy jobs started right after.
+  `0437bb0`); **Deploy jobs** run 48 (42140628491) green 4:58-4:59 PM PST.
 - **Buttons that survive a deploy (Kyle, multiple choice after "keep building"):** a server action's id changes with
   every build (Next.js 16 keeps them unguessable; Vercel's skew protection is a paid plan), so a page opened before a
   deploy posted taps into nothing. Every site button (23 forms: the to-do's Approve / Reject / Done / Skip / Cancel,
@@ -110,6 +110,8 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   the internal helpers `isRedirectError` / `getURLFromRedirectError` a Next upgrade could move; every actions file's
   exports registered; no form left on a server action) and `form-act-route.test.ts` (the route's 303 / 403). Live with
   Vercel's deploy after merge (the worker is unchanged). Pages already open keep the old buttons until reloaded once.
+  **Shipped (Kyle: "Merge when green"):** PR #102 merged 5:19 PM PST (`2b41432`, CI green on its head `4bb8dcd`);
+  Vercel deploys the site from main. **To check:** one tap on the to-do or a 👍 after reloading answers with its flash.
 - **HypeSeason, Thu 3:45 PM PST:** the T-90 plan ran and re-alerted Week 9's lineup (`awaiting_approval`: Murray, Andrews,
   Sutton to the bench; Caleb Williams, Juwan Johnson, Mike Evans in). The PC loop was still off (last pass Mon 3:35 PM
   PST), so nothing could save on Yahoo before Andrews (BAL) locked at 5:15 PM PST.
