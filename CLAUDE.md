@@ -513,7 +513,7 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `@fa/db/migrate` keep filesystem code out of the web bundle.
 - **The inbox (notifications step 1, Kyle Nov 5 2026; `docs/NOTIFICATIONS-APP.md`):** every push is recorded before it
   is sent (`@fa/db` `notifications.ts`, migration 0009: `deliverNotice`), then rings, waits out the quiet hours (11 PM-7 AM
-  PT, a decision due before 7 AM excepted) or stays in the inbox, by the league's switch for its group (decision,
+  PT, anything due before 7 AM excepted: a decision, a lock warning) or stays in the inbox, by the league's switch for its group (decision,
   warning, outcome, intel ring by default; reminder and report inbox only; `settings.notify.groups`, Settings →
   Notifications); the worker's `push(db, notice, message)` is the only way a job sends (the PC executor's outcomes go
   through `deliverNotice` too), `releaseHeld` sends what was held (the `notify-release` task `daily-planner` books for

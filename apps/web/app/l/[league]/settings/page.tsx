@@ -167,7 +167,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
           <div className="row"><button type="submit" className="btn go">Save notifications</button></div>
         </form>
         <p className="notes">
-          Everything lands in the <a href={`/inbox/${l.id}`}>inbox</a>. A group that rings goes to Slack and ntfy; inbox only sends nothing. Quiet hours 11 PM to 7 AM Pacific: a ringing alert made then waits for 7 AM, except a decision due before then. The test push always rings.
+          Everything lands in the <a href={`/inbox/${l.id}`}>inbox</a>. A group that rings goes to Slack and ntfy; inbox only sends nothing. Quiet hours 11 PM to 7 AM Pacific: a ringing alert made then waits for 7 AM, except one due before then (a decision, or a lineup about to lock). The test push always rings.
         </p>
       </section>
 

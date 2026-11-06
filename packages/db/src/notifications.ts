@@ -3,8 +3,8 @@
  * rings, waits out the quiet hours, or stays in the inbox, by the league's switch for its group:
  * - six groups (decisions, system warnings, move outcomes, league intel, reminders, reports); per league each rings or
  *   only lands in the inbox (`settings.notify.groups`, default `DEFAULT_RING`: reminders and reports inbox only);
- * - quiet hours 11 PM-7 AM Pacific: a ringing push made then is held to 7 AM, except a decision that must be made
- *   before then (its lock, or its buttons' expiry);
+ * - quiet hours 11 PM-7 AM Pacific: a ringing push made then is held to 7 AM, except one due before then (a decision's
+ *   lock or its buttons' expiry; the lock check's warning before an early kickoff);
  * - recording never stops a push: when the row cannot be written, the push rings as it always did (never silent).
  * The channels (ntfy, the Slack DM) stay the caller's (`send`); this package only records and decides.
  */
@@ -85,19 +85,21 @@ export interface NoticeInput {
   path?: string;
   /** The ledger move it is about. */
   actionId?: string;
-  /** When a decision must be made by (its lock, or its buttons' expiry): one due before quiet hours end still rings. */
+  /** When it must be acted on by (a decision's lock or buttons' expiry, a lock warning's lock): due before 7 AM, it still rings. */
   dueBy?: Date;
   /** Rings whatever the switches and the quiet hours say (the test push Kyle starts by hand); still recorded. */
   alwaysRings?: boolean;
 }
 
-/** How a push goes out: the league's switch for its group, then the quiet hours (a decision due before 7 AM excepted). */
+/** How a push goes out: the league's switch for its group, then the quiet hours (a push due before 7 AM excepted). */
 export function deliveryFor(n: Pick<NoticeInput, "group" | "dueBy" | "alwaysRings">, ring: NoticeRing, now: Date): { delivery: NoticeDelivery; heldUntil?: Date } {
   if (n.alwaysRings) return { delivery: "ring" };
   if (ring === "inbox") return { delivery: "inbox" };
   const until = quietUntil(now);
   if (!until) return { delivery: "ring" };
-  if (n.group === "decision" && n.dueBy && n.dueBy.getTime() <= until.getTime()) return { delivery: "ring" };
+  // Anything due before 7 AM still rings: a decision, or the lock check's warning before an early kickoff (a London
+  // game's lineup locks at 6:30 AM Pacific; held to 7 AM, the warning would come after the lock).
+  if (n.dueBy && n.dueBy.getTime() <= until.getTime()) return { delivery: "ring" };
   return { delivery: "held", heldUntil: until };
 }
 

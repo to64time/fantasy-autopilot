@@ -140,8 +140,9 @@ the NBA season's last matchup. Moves keep their full history on the Activity pag
   - `/n/<id>` marks a row read and opens its page; only a page on this site, else its row.
   - Settings → Notifications: one switch per group, ring or inbox only (`saveNotifications`).
 - **Where step 1 differs from the plan above, and why:**
-  - A decision is "due" at its lock or when its buttons expire, whichever the alert knows. A night-time decision
-    whose buttons would expire before 7 AM therefore still rings.
+  - "Due before 7 AM" rings in the quiet hours. That covers a decision (due at its lock, or when its buttons expire)
+    and also the lock check's warnings ("approved but not saved", "not saved"), which are due at the lock. A London
+    game's lineup locks at 6:30 AM PT, and its warning held to 7 AM would come after the lock.
   - A league's inbox is cleared on Aug 1 before its next season (`daily-planner`), not on the day its last week is
     graded: the system knows the season, not the last graded week.
   - The inbox's rows link to a move's history page, which already has Approve / Reject. The buttons on the inbox

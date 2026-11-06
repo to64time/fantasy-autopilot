@@ -53,7 +53,7 @@ describe("quiet hours, 11 PM-7 AM Pacific", () => {
 });
 
 describe("how a push goes out", () => {
-  it("rings, waits for 7 AM, or stays in the inbox; a decision due before 7 AM still rings", () => {
+  it("rings, waits for 7 AM, or stays in the inbox; a push due before 7 AM still rings", () => {
     expect(deliveryFor({ group: "warning" }, "ring", afternoon)).toEqual({ delivery: "ring" });
     expect(deliveryFor({ group: "report" }, "inbox", afternoon)).toEqual({ delivery: "inbox" });
     expect(deliveryFor({ group: "intel" }, "ring", lateNight)).toEqual({ delivery: "held", heldUntil: sevenAm });
@@ -62,6 +62,9 @@ describe("how a push goes out", () => {
     expect(deliveryFor({ group: "decision" }, "ring", lateNight)).toEqual({ delivery: "held", heldUntil: sevenAm });
     expect(deliveryFor({ group: "decision", dueBy: new Date("2026-11-06T13:30:00Z") }, "inbox", lateNight)).toEqual({ delivery: "inbox" });
     expect(deliveryFor({ group: "report", alwaysRings: true }, "inbox", lateNight)).toEqual({ delivery: "ring" });
+    // The lock check's warning before a 6:30 AM London kickoff rings; the same warning without a lock waits.
+    expect(deliveryFor({ group: "warning", dueBy: new Date("2026-11-06T14:30:00Z") }, "ring", earlyMorning)).toEqual({ delivery: "ring" });
+    expect(deliveryFor({ group: "warning" }, "ring", earlyMorning)).toEqual({ delivery: "held", heldUntil: sevenAm });
   });
   it("defaults to Kyle's choice: reminders and reports in the inbox, the rest ring", () => {
     expect(DEFAULT_RING).toEqual({ decision: "ring", warning: "ring", outcome: "ring", intel: "ring", reminder: "inbox", report: "inbox" });
