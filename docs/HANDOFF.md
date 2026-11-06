@@ -95,6 +95,21 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
 - **B1-roster (rules `dc1f7ff` 4:37 PM PST, run 4:38):** the exact pick value per roster beats v1.2's one number on
   B1's test pairs, 1576.5 → 1565.0 (−11.4 [−13.9, −8.9]): passes, but small (v1.2 already has about 55% of the
   round-level gain). **Kyle: "Skip it"**: not built; v1.2's one number stays.
+- **Shipped: PR #101** (rebuilders 0.5 this season, B1-roster) merged ~4:57 PM PST (`699b647`, CI green on its head
+  `0437bb0`); Deploy jobs started right after.
+- **Buttons that survive a deploy (Kyle, multiple choice after "keep building"):** a server action's id changes with
+  every build (Next.js 16 keeps them unguessable; Vercel's skew protection is a paid plan), so a page opened before a
+  deploy posted taps into nothing. Every site button (23 forms: the to-do's Approve / Reject / Done / Skip / Cancel,
+  Clear, the read buttons, trades, lineup, brainstorm, league, settings, exceptions) now posts to the fixed
+  `/api/act/<name>` (`apps/web/app/api/act/[name]/route.ts`, `lib/act.ts` `runFormAction`, `lib/act-registry.ts`
+  `FORM_ACTIONS`): the same server action runs, its redirect comes back as a 303 with its flash, an error comes back
+  as a flash instead of a blank page, a name the build does not know asks for a reload, another site's post is
+  refused (Origin, else Referer; the session cookie is SameSite=Lax and the middleware checks it). The Exceptions page's
+  inline action moved to `app/actions.ts` (`resolveExceptionFromSite`) and the page shows the flash. Only the sign-in
+  stays a server action. Tests: `apps/web/test/form-act.test.ts` (the rules, with Next's real `redirect`, which pins
+  the internal helpers `isRedirectError` / `getURLFromRedirectError` a Next upgrade could move; every actions file's
+  exports registered; no form left on a server action) and `form-act-route.test.ts` (the route's 303 / 403). Live with
+  Vercel's deploy after merge (the worker is unchanged). Pages already open keep the old buttons until reloaded once.
 - **HypeSeason, Thu 3:45 PM PST:** the T-90 plan ran and re-alerted Week 9's lineup (`awaiting_approval`: Murray, Andrews,
   Sutton to the bench; Caleb Williams, Juwan Johnson, Mike Evans in). The PC loop was still off (last pass Mon 3:35 PM
   PST), so nothing could save on Yahoo before Andrews (BAL) locked at 5:15 PM PST.
@@ -615,7 +630,8 @@ One chat on his computer with these items; the secrets he pastes himself:
    16.4+; ntfy / Slack kept as backups or turned off), an inbox per league with every alert's history and Approve /
    Reject in it, per-league choice of what notifies (lineups, pickups, trades, scan findings, saved / not saved,
    deadlines, league talk), and the site's buttons made to survive a deploy (Session 3v: an open page's server-action
-   buttons go stale when Vercel deploys, the likeliest reason two of Kyle's taps on Oct 29 recorded nothing).
+   buttons go stale when Vercel deploys, the likeliest reason two of Kyle's taps on Oct 29 recorded nothing) — **built
+   Nov 5 2026 (Session 4c): every button posts to `/api/act/<name>`.**
 5. **Later, by Kyle's word:** the 2027 offseason planner; the golf league.
 Everything else on BUILD-QUEUE (items 1-8, dynasty, map, contracts, free agents, Slack, picks, the start study) is built.
 

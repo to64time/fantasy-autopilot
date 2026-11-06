@@ -1,12 +1,12 @@
 import type { ReadRequest } from "@fa/db";
-import { requestHawksRead } from "@/app/actions";
 import { ago } from "@/lib/format";
+import { actUrl } from "@/lib/act";
 
 /** A "read it now" button for the Hawks (a team from Fantrax, the salaries from FODS) and how the last read went. */
 export function ReadButton({ kind, target, label, back, last, cta }: { kind: "fantrax-team" | "fods-cap"; target?: string; label: string; back: string; last?: ReadRequest; cta: string }) {
   const busy = last && (last.status === "pending" || last.status === "running");
   return (
-    <form action={requestHawksRead} className="row" style={{ gap: 10 }}>
+    <form action={actUrl("requestHawksRead")} method="post" className="row" style={{ gap: 10 }}>
       <input type="hidden" name="kind" value={kind} />
       {target ? <input type="hidden" name="target" value={target} /> : null}
       <input type="hidden" name="label" value={label} />

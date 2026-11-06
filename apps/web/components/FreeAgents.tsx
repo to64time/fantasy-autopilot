@@ -2,6 +2,7 @@ import type { FreeAgentPick } from "@fa/planner/nba-free-agents";
 import { likeFreeAgentAction } from "@/app/l/[league]/league/actions";
 import { signed, when } from "@/lib/format";
 import { type HawksFreeAgentsSnapshot, ROUTE_LABEL, draftableRoutes } from "@/lib/free-agents";
+import { actUrl } from "@/lib/act";
 
 const pts = (v: number) => Math.round(v).toLocaleString("en-US");
 const OPEN_TONE: Record<string, string> = { yes: "good", check: "warn", no: "bad" };
@@ -37,7 +38,7 @@ export function FreeAgents({ snap, at, league, liked }: { snap: HawksFreeAgentsS
               </td>
               <td>
                 {liked.has(p.id) ? <span className="muted">on your to-do</span> : draftableRoutes(p).length ? (
-                  <form action={likeFreeAgentAction} className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                  <form action={actUrl("likeFreeAgentAction")} method="post" className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
                     <input type="hidden" name="league" value={league} />
                     <input type="hidden" name="date" value={snap.date} />
                     <input type="hidden" name="player" value={p.id} />

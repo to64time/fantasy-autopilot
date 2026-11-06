@@ -5,7 +5,7 @@ import { leagueOr404, myRoster } from "@/lib/data";
 import { db } from "@/lib/db";
 import { SITE_TZ, actionLabel, actorLabel, when } from "@/lib/format";
 import { ladderTypes, levelOptions, pauseTypes } from "@/lib/ladder-form";
-import { addScan, changeScan, pauseMoves, saveLadder, saveLeagueSettings, savePreferences, unpauseMoves } from "./actions";
+import { actUrl } from "@/lib/act";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +61,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
       {!r ? (
         <section className="card"><p className="ink2">This league&apos;s registry is not in the database yet. Run GitHub → Actions → <b>Set up database</b> once; until then the jobs read <code>leagues/leagues.json</code> and nothing here can be edited.</p></section>
       ) : (
-        <form action={saveLeagueSettings} className="stack">
+        <form action={actUrl("saveLeagueSettings")} method="post" className="stack">
           <input type="hidden" name="league" value={l.id} />
           <section className="card stack-sm" aria-labelledby="league">
             <h2 id="league" className="eyebrow">League</h2>
@@ -112,7 +112,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
 
       <section className="card stack-sm" aria-labelledby="ladder">
         <h2 id="ladder" className="eyebrow">Automation ladder</h2>
-        <form action={saveLadder} className="stack-sm">
+        <form action={actUrl("saveLadder")} method="post" className="stack-sm">
           <input type="hidden" name="league" value={l.id} />
           <ul className="plain">
             {ladderTypes(l.sport).map((type) => {
@@ -148,7 +148,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
             {paused.map((p) => (
               <li key={p.id} className="row" style={{ justifyContent: "space-between" }}>
                 <span><b>{p.leagueId === null ? "Every league" : p.actionType ? actionLabel(p.actionType) : "Everything in this league"}</b> · {p.reason} · {actorLabel(p.createdBy)}, {when(p.createdAt)}</span>
-                <form action={unpauseMoves}>
+                <form action={actUrl("unpauseMoves")} method="post">
                   <input type="hidden" name="league" value={l.id} />
                   <input type="hidden" name="pause" value={p.id} />
                   <button type="submit" className="btn">Unpause</button>
@@ -157,7 +157,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
             ))}
           </ul>
         )}
-        <form action={pauseMoves} className="formgrid">
+        <form action={actUrl("pauseMoves")} method="post" className="formgrid">
           <input type="hidden" name="league" value={l.id} />
           <label className="field">What
             <select name="scope" defaultValue="">
@@ -174,7 +174,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
       {l.sport === "nfl" ? <ScansSection leagueId={l.id} scans={scans} /> : null}
 
       {l.sport === "nfl" ? (
-        <form action={savePreferences} className="card stack-sm" aria-labelledby="prefs">
+        <form action={actUrl("savePreferences")} method="post" className="card stack-sm" aria-labelledby="prefs">
           <h2 id="prefs" className="eyebrow">Preferences</h2>
           <input type="hidden" name="league" value={l.id} />
           <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -259,7 +259,7 @@ function ScansSection({ leagueId, scans }: { leagueId: string; scans: Scan[] | u
               <li key={s.id} className="stack-sm">
                 <div className="row" style={{ justifyContent: "space-between" }}>
                   <span><b>{SCAN_LABELS[s.kind]}</b>{s.enabled ? "" : <span className="tag">off</span>} · {describeSchedule(s.schedule)} · {describeParams(s.kind, s.params)}</span>
-                  <form action={changeScan} className="row" style={{ gap: 8 }}>
+                  <form action={actUrl("changeScan")} method="post" className="row" style={{ gap: 8 }}>
                     <input type="hidden" name="league" value={leagueId} />
                     <input type="hidden" name="scan" value={s.id} />
                     <button type="submit" name="what" value={s.enabled ? "off" : "on"} className="btn">{s.enabled ? "Turn off" : "Turn on"}</button>
@@ -273,7 +273,7 @@ function ScansSection({ leagueId, scans }: { leagueId: string; scans: Scan[] | u
         </ul>
       )}
       {scans !== undefined ? (
-        <form action={addScan} className="stack-sm">
+        <form action={actUrl("addScan")} method="post" className="stack-sm">
           <input type="hidden" name="league" value={leagueId} />
           <h3 className="eyebrow">Add a scan</h3>
           <div className="formgrid">
