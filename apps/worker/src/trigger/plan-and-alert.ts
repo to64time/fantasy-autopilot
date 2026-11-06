@@ -15,7 +15,7 @@ import { autoMoves, clearStale, heldPush, holdOnStale, splitByPolicy } from "../
 import { autoSaveLine, executorLastPass, submitAutoMoves } from "../lib/auto";
 import { buildPlanInput, latestWaiverPriority, type LeagueConfig } from "../lib/context";
 import { env } from "../lib/env";
-import { push } from "../lib/push";
+import { type PushNotice, push } from "../lib/push";
 import { cloudMode } from "../lib/cloud-browser";
 
 export interface PlanJobPayload {
@@ -45,7 +45,7 @@ export const planAndAlert = task({
         if (payload.mode !== "observe") {
           // Never silently (Oct 29 2026: a held league proposed nothing and nobody knew): Kyle hears it at every run it holds.
           const held = heldPush(payload.league.id, payload.reason, blocking);
-          await push({ ntfy: { topic: env.ntfyTopic(), title: held.title, body: held.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }).catch((e) =>
+          await push(db, { leagueId: payload.league.id, group: "warning", kind: "plan-held", path: "/exceptions" }, { ntfy: { topic: env.ntfyTopic(), title: held.title, body: held.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }).catch((e) =>
             logger.error("held push failed", { message: (e as Error).message }),
           );
           return { skipped: "exceptions", kinds: blocking.map((e) => e.kind) };
@@ -64,7 +64,7 @@ export const planAndAlert = task({
           mode: payload.mode,
           fresh,
           tz: env.timezone(),
-          send: (p) => push({ ntfy: { topic: env.ntfyTopic(), title: p.title, body: p.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }),
+          send: (p) => push(db, { leagueId: payload.league.id, group: "warning", kind: "plan-stale", path: "/exceptions" }, { ntfy: { topic: env.ntfyTopic(), title: p.title, body: p.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }),
           warn: (m, d) => logger.error(m, d),
         });
         logger.error("stale inputs: holding", { message: describeStale(fresh), pushed: held.pushed });
@@ -103,9 +103,10 @@ export const planAndAlert = task({
         const groups = splitByPolicy(alertedActions.filter((a) => !auto.includes(a)), settings);
         const title = waivers ? `Waiver claims tonight: ${picks.length} pickup${picks.length > 1 ? "s" : ""}` : `${payload.reason}: ${plan.intents.length} move${plan.intents.length > 1 ? "s" : ""}`;
         const platformUrl = waivers ? "https://football.fantasysports.yahoo.com/f1/751011/players?status=A" : `https://football.fantasysports.yahoo.com/f1/751011/${payload.league.myTeam}`;
-        const send = async (alert: ReturnType<typeof composeAlert>, onFail: (error: string) => Promise<unknown>) => {
+        const kind = waivers ? "nfl-waivers" : "nfl-plan";
+        const send = async (alert: ReturnType<typeof composeAlert>, notice: Omit<PushNotice, "leagueId" | "kind">, onFail: (error: string) => Promise<unknown>) => {
           try {
-            await push(alert, { warn: (m, d) => logger.warn(m, d) });
+            await push(db, { leagueId: payload.league.id, kind, ...notice }, alert, { warn: (m, d) => logger.warn(m, d) });
           } catch (e) {
             await onFail((e as Error).message);
             logger.error("alert failed", { message: (e as Error).message });
@@ -118,7 +119,7 @@ export const planAndAlert = task({
           // No tap needed: the push says what is being saved and whether an executor is around to save it.
           const line = autoSaveLine(await executorLastPass(db, payload.league.id), now, { cloud: cloudMode(process.env.YAHOO_CLOUD) === "run" });
           const alert = composeAlert({ title: `${title} (saving automatically)`, body: `${text}\n\n${line}`, mode: "info", ...alertFields });
-          await send(alert, (error) =>
+          await send(alert, { group: "outcome", path: `/l/${payload.league.id}/activity` }, (error) =>
             // Informational: the moves run anyway, so a missed push must not stop automation.
             raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the push for ${submitted.length} automatic move(s) could not be sent (${error}); the Activity page shows them.`, blocks: false }),
           );
@@ -142,7 +143,9 @@ export const planAndAlert = task({
           });
           // Kyle could not be reached: the rows are waiting on him and nobody knows. An exception puts it on the site; it
           // never blocks (Oct 29 2026: the Week 8 T-90's held the league, so nothing after it would have run or saved).
-          await send(alert, (error) => raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${error}); ${ready.length} move(s) are waiting on the site's to-do.`, blocks: false }));
+          // A decision: its buttons expire with the alert, so one made in the quiet hours that would expire first still rings.
+          const decision = { group: "decision" as const, actionId: ready[0]!.id, path: `/l/${payload.league.id}/activity/${ready[0]!.id}`, dueBy: alertFields.expiresAt };
+          await send(alert, decision, (error) => raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${error}); ${ready.length} move(s) are waiting on the site's to-do.`, blocks: false }));
         }
       }
       return { snapshotId: recorded.snapshotId, actions: recorded.actions, winProbability: plan.winProbability, alerted: shouldAlert, ...(paused.length ? { paused } : {}) };

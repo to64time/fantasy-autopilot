@@ -94,6 +94,9 @@ describe("composeAlert", () => {
   it("manual platforms get Open/Done/Skip; executing platforms get Approve/Reject", () => {
     const manual = composeAlert({ ...base, actionId: "a1", mode: "manual", platformUrl: "https://football.fantasysports.yahoo.com/f1/751011/6" });
     expect(manual.ntfy.actions!.map((a) => a.label)).toEqual(["Open Yahoo", "Done", "Skip"]);
+    // The Hawks' alert opens Fantrax, and says so (the label was always "Open Yahoo").
+    const hawks = composeAlert({ ...base, actionId: "a3", mode: "manual", platformUrl: "https://www.fantrax.com/fantasy/league/x/team/roster", platformLabel: "Open Fantrax" });
+    expect(hawks.ntfy.actions![0]).toMatchObject({ label: "Open Fantrax", kind: "view" });
     const done = manual.ntfy.actions![1]!.url.split("/a/")[1]!;
     expect(verifyApproval(K, done, new Date("2026-10-18T15:00:00Z"))).toMatchObject({ ok: true, token: { actionId: "a1", decision: "done" } });
     const approve = composeAlert({ ...base, actionId: "a2", mode: "approve" });

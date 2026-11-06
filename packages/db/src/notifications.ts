@@ -87,10 +87,13 @@ export interface NoticeInput {
   actionId?: string;
   /** When a decision must be made by (its lock, or its buttons' expiry): one due before quiet hours end still rings. */
   dueBy?: Date;
+  /** Rings whatever the switches and the quiet hours say (the test push Kyle starts by hand); still recorded. */
+  alwaysRings?: boolean;
 }
 
 /** How a push goes out: the league's switch for its group, then the quiet hours (a decision due before 7 AM excepted). */
-export function deliveryFor(n: Pick<NoticeInput, "group" | "dueBy">, ring: NoticeRing, now: Date): { delivery: NoticeDelivery; heldUntil?: Date } {
+export function deliveryFor(n: Pick<NoticeInput, "group" | "dueBy" | "alwaysRings">, ring: NoticeRing, now: Date): { delivery: NoticeDelivery; heldUntil?: Date } {
+  if (n.alwaysRings) return { delivery: "ring" };
   if (ring === "inbox") return { delivery: "inbox" };
   const until = quietUntil(now);
   if (!until) return { delivery: "ring" };
@@ -234,7 +237,7 @@ export async function markNoticesRead(db: Db, opts: { ids?: readonly string[]; l
     .update(notifications)
     .set({ readAt: opts.now ?? new Date() })
     .where(and(...conds))
-    .returning({ id: notifications.id });
+    .returning();
   return out.length;
 }
 
@@ -251,7 +254,7 @@ export async function clearNoticesBefore(db: Db, leagueId: string, before: Date)
   const out = await db
     .delete(notifications)
     .where(and(eq(notifications.leagueId, leagueId), lt(notifications.createdAt, before)))
-    .returning({ id: notifications.id });
+    .returning();
   return out.length;
 }
 

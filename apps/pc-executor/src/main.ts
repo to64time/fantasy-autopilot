@@ -134,7 +134,7 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
       // In the loop a bad Yahoo page (maintenance, rate limit) must not stop the moves: runPass logs a failed re-import and goes on.
       // The moves fill a shared report, told however the pass ends: a save followed by a sign-in page or a lost lease on the
       // next move still gets its "Saved on Yahoo" push (audit BUG-013).
-      const notify = outcomeNotifier(db, { env: process.env, error: (l) => console.error(l) });
+      const notify = outcomeNotifier(db, { env: process.env, leagueId: ctx.leagueId, error: (l) => console.error(l) });
       const r = await passWithPushes(
         notify,
         (report, onMovesDone) => runPass(ctx, { week: values.week ? Number(values.week) : undefined, reimportHours: opts.loop ? Number(values["reimport-hours"]) : undefined, report, onMovesDone }),

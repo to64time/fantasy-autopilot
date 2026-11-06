@@ -38,10 +38,10 @@ describe("outcomePushes", () => {
       ],
     });
     expect(pushes).toEqual([
-      { title: "Hawks: lineup saved", body: "Fantrax confirmed it on a re-read: Jordan Poole G→FLX, Matisse Thybulle BN→G." },
-      { title: "Hawks: lineup saved", body: "Fantrax already had it: already in place on Fantrax (nothing posted)." },
-      { title: "Hawks: lineup not saved", body: "Nothing was changed on Fantrax: game already started for Jordan Poole: the lineup is locked by the schedule; the next plan proposes afresh." },
-      { title: "Hawks: lineup not confirmed", body: "It was sent to Fantrax, but the re-read did not show it (not-confirmed). Check the roster page; nothing else runs until the exception on the site is resolved." },
+      { title: "Hawks: lineup saved", body: "Fantrax confirmed it on a re-read: Jordan Poole G→FLX, Matisse Thybulle BN→G.", actionId: "1" },
+      { title: "Hawks: lineup saved", body: "Fantrax already had it: already in place on Fantrax (nothing posted).", actionId: "2" },
+      { title: "Hawks: lineup not saved", body: "Nothing was changed on Fantrax: game already started for Jordan Poole: the lineup is locked by the schedule; the next plan proposes afresh.", actionId: "3" },
+      { title: "Hawks: lineup not confirmed", body: "It was sent to Fantrax, but the re-read did not show it (not-confirmed). Check the roster page; nothing else runs until the exception on the site is resolved.", actionId: "4" },
     ]);
   });
 });

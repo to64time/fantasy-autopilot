@@ -18,7 +18,7 @@ import { idempotencyKeys, logger, task, tasks } from "@trigger.dev/sdk";
 import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
 import { executionPolicy } from "@fa/core";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type LeagueSettings, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
+import { type Db, type LeagueSettings, type NoticeGroup, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
 import { composeAlert } from "@fa/notify";
 import { eq } from "drizzle-orm";
 import { heldPushOncePerDay, notePushed, splitByPolicy } from "../lib/alerts";
@@ -40,7 +40,7 @@ export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb
 /** The task an Approve tap starts (hawks-execute.ts); its id lives here so the alert and the executor agree on it. */
 export const HAWKS_EXECUTE_NOW = "hawks-execute-now";
 /** Where a push about an exception that holds the Hawks opens: the site's Exceptions page. */
-export const HAWKS_EXCEPTIONS_URL = () => `${env.approvalBaseUrl()}/exceptions`;
+export const HAWKS_EXCEPTIONS_PATH = "/exceptions";
 
 export async function runHawksDaily(opts: { reason: string; date?: string } = { reason: "scheduled" }) {
   const { db, close } = openPostgres(env.databaseUrl());
@@ -49,7 +49,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     if (!league) return { skipped: "no hawks league in the league registry" };
     // The contracts board's reminders (Kyle, Oct 28 2026: push + to-do 14 and 3 days before), whatever the lineup does.
     try {
-      const r = await contractReminders(db, { now: new Date(), notify: (p) => notifyHawks({ title: p.title, body: p.body, mode: "info", url: `${env.approvalBaseUrl()}${p.path}`, expiresAt: new Date(Date.now() + 86_400_000) }) });
+      const r = await contractReminders(db, { now: new Date(), notify: (p) => notifyHawks(db, { group: "reminder", kind: "contract-deadline", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 86_400_000) }) });
       if (r.created || r.pushes || r.expired || r.cancelled) logger.info("contract reminders", r);
       // A push no channel took is tried again at the next run (audit BUG-059).
       if (r.failed) logger.warn("contract reminder push not delivered; the next run tries again", { errors: r.errors });
@@ -59,7 +59,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     // A free agent who would start (Kyle, Oct 28 2026): one push per player, from last night's lists.
     try {
       if (frontOfficeConfig().freeAgents?.push === "would-start") {
-        const r = await freeAgentPush(db, { now: new Date(), notify: (p) => notifyHawks({ title: p.title, body: p.body, mode: "info", url: `${env.approvalBaseUrl()}${p.path}`, expiresAt: new Date(Date.now() + 86_400_000) }) });
+        const r = await freeAgentPush(db, { now: new Date(), notify: (p) => notifyHawks(db, { group: "intel", kind: "free-agent", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 86_400_000) }) });
         if (r.pushed.length) logger.info("free agents pushed", { ids: r.pushed });
       }
     } catch (e) {
@@ -67,7 +67,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     }
     // The Monday trade digest (Kyle, Oct 31 2026): the best brainstorm ideas per tag, once, from the 9 AM PT run on.
     try {
-      const r = await brainstormDigest(db, { now: new Date(), rules: frontOfficeConfig().trades, notify: (p) => notifyHawks({ title: p.title, body: p.body, mode: "info", url: `${env.approvalBaseUrl()}${p.path}`, expiresAt: new Date(Date.now() + 7 * 86_400_000) }) });
+      const r = await brainstormDigest(db, { now: new Date(), rules: frontOfficeConfig().trades, notify: (p) => notifyHawks(db, { group: "intel", kind: "trade-digest", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 7 * 86_400_000) }) });
       if (r.sent) logger.info("trade digest sent");
     } catch (e) {
       logger.warn("trade digest failed", { error: (e as Error).message });
@@ -77,7 +77,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     if (blocking.length && league.mode !== "observe") {
       // Never silently (audit BUG-005: a stale Fantrax cookie or an illegal plan stopped the auto lineups for days and
       // nobody knew): the held push, once per exception per Pacific day (three plan runs a day would be a flood).
-      const held = await heldPushOncePerDay(db, { leagueId: HAWKS_LEAGUE_ID, label: "Hawks", reason: opts.reason, blocking, now: new Date(), send: (p) => notifyHawks({ ...p, mode: "info", priority: 4, url: HAWKS_EXCEPTIONS_URL() }) });
+      const held = await heldPushOncePerDay(db, { leagueId: HAWKS_LEAGUE_ID, label: "Hawks", reason: opts.reason, blocking, now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }) });
       if (held.error) logger.error("hawks held push failed; the next skipped run tries again", { error: held.error });
       return { skipped: "exceptions", kinds: blocking.map((e) => e.kind), pushed: held.pushed };
     }
@@ -121,7 +121,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         // Nothing was sent; informational, so it holds nothing and the next run simply tries again.
         logger.warn("hawks plan skipped: Browserless unavailable", { error: e.message });
         const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "browser-unavailable", message: `Browserless could not open a browser for the Hawks planner, or Fantrax answered busy (${(e as Error).message.slice(0, 200)}), so the run was skipped; the next scheduled run tries again. If it keeps happening, check the Browserless account (docs/SETUP.md §8).`, blocks: false });
-        if (raised.created) await notifyHawks({ title: "Hawks: Browserless unavailable", body: `The ${date} plan was skipped: Browserless could not open a browser, or Fantrax answered busy. The next scheduled run tries again.`, mode: "info" });
+        if (raised.created) await notifyHawks(db, { group: "warning", kind: "browser-unavailable", path: HAWKS_EXCEPTIONS_PATH, title: "Hawks: Browserless unavailable", body: `The ${date} plan was skipped: Browserless could not open a browser, or Fantrax answered busy. The next scheduled run tries again.`, mode: "info" });
         return { skipped: "browser-unavailable" };
       }
       const stop = fantraxSignInStop(e, "planner");
@@ -129,7 +129,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: stop.kind, message: stop.message });
       // Noted as heard once delivered, so today's held pushes do not repeat it (audit BUG-005).
       try {
-        await notifyHawks({ title: stop.title, body: stop.body, mode: "info", priority: 4 });
+        await notifyHawks(db, { group: "warning", kind: stop.kind, title: stop.title, body: stop.body, mode: "info", priority: 4 });
         await notePushed(db, HAWKS_LEAGUE_ID, [raised.id], new Date());
       } catch (err) {
         logger.error("hawks sign-in push failed; the next skipped run's held push says it", { error: (err as Error).message });
@@ -200,7 +200,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       // It holds every Hawks lineup until resolved: Kyle hears it now (audit BUG-005), and the held push once a day after.
       if (raised.created) {
         try {
-          await notifyHawks({ ...illegalPlanPush(date, errors.map((v) => v.message)), mode: "info", priority: 4, url: HAWKS_EXCEPTIONS_URL() });
+          await notifyHawks(db, { ...illegalPlanPush(date, errors.map((v) => v.message)), group: "warning", kind: "illegal-plan", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH });
           await notePushed(db, HAWKS_LEAGUE_ID, [raised.id], now);
         } catch (err) {
           logger.error("hawks illegal-plan push failed; the next skipped run's held push says it", { error: (err as Error).message });
@@ -258,7 +258,9 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     // Stored before the alert goes out, so a tap the moment it arrives already finds it: Approve starts the executor now.
     if (mode === "approve") await armWakeup(db, { actionId: action.id, taskId: HAWKS_EXECUTE_NOW, expiresAt: action.approvalExpiresAt ?? new Date(now.getTime() + 10 * 3_600_000), warn: (m, d) => logger.warn(m, d) });
     const gain = day.plan.expected - day.plan.currentExpected;
-    await notifyHawks({
+    await notifyHawks(db, {
+      group: "decision",
+      kind: "hawks-lineup",
       title: `Hawks ${date}: ${day.plan.moves.length} move${day.plan.moves.length > 1 ? "s" : ""} (+${gain.toFixed(1)})${mode === "approve" ? "" : " (by hand)"}`,
       body: day.text,
       mode,
@@ -280,22 +282,32 @@ export function hawksLineupReopen(mode: string): (existing: { status: string }, 
   return (existing, ending) => mode === "recommend" && !(existing.status === "cancelled" && /^kyle\b/i.test(ending?.actor ?? ""));
 }
 
-/** One Hawks push (ntfy, and Slack when set up). */
-export async function notifyHawks(a: { title: string; body: string; mode: "approve" | "manual" | "info"; actionId?: string; expiresAt?: Date; priority?: 1 | 2 | 3 | 4 | 5; url?: string }) {
+/**
+ * One Hawks push, through the inbox (`push`): its group and kind, and the site page a tap opens (`path`; without one, a
+ * move's history page, else Fantrax's roster page). A decision is due when its buttons expire.
+ */
+export async function notifyHawks(
+  db: Db,
+  a: { group: NoticeGroup; kind: string; path?: string; title: string; body: string; mode: "approve" | "manual" | "info"; actionId?: string; expiresAt?: Date; priority?: 1 | 2 | 3 | 4 | 5 },
+) {
+  const path = a.path ?? (a.actionId ? `/l/${HAWKS_LEAGUE_ID}/activity/${a.actionId}` : undefined);
+  const expiresAt = a.expiresAt ?? new Date(Date.now() + 6 * 3_600_000);
   const alert = composeAlert({
     title: a.title,
     body: a.body,
     actionId: a.actionId,
     mode: a.mode,
-    platformUrl: a.url ?? FANTRAX_ROSTER_URL,
+    platformUrl: a.path ? `${env.approvalBaseUrl()}${a.path}` : FANTRAX_ROSTER_URL,
+    platformLabel: a.path ? "Open the site" : "Open Fantrax",
     approvalBaseUrl: env.approvalBaseUrl(),
     secret: env.approvalSecret(),
-    expiresAt: a.expiresAt ?? new Date(Date.now() + 6 * 3_600_000),
+    expiresAt,
     ntfyTopic: env.ntfyTopic(),
     priority: a.priority,
   });
   alert.ntfy.tags = ["basketball"];
-  await push(alert, { warn: (m, d) => logger.warn(m, d) });
+  const notice = { leagueId: HAWKS_LEAGUE_ID, group: a.group, kind: a.kind, ...(path ? { path } : {}), ...(a.actionId ? { actionId: a.actionId } : {}), ...(a.mode === "info" ? {} : { dueBy: expiresAt }) };
+  await push(db, notice, alert, { warn: (m, d) => logger.warn(m, d) });
 }
 
 /** What the site shows for the day: the lineup, the moves, the model, the sources' freshness. */

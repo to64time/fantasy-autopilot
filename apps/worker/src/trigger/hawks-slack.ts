@@ -28,13 +28,13 @@ export const hawksSlack = schedules.task({
       const r = await readSlack(db, {
         now: new Date(),
         client: new SlackUserClient(token),
-        notify: (p) => notifyHawks({ title: p.title, body: p.body, mode: "info", url: `${env.approvalBaseUrl()}${p.path}`, expiresAt: new Date(Date.now() + 86_400_000) }),
+        notify: (p) => notifyHawks(db, { group: "intel", kind: "league-talk", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 86_400_000) }),
         ...slack,
       });
       logger.info("hawks slack", { note: r.note, fresh: r.fresh, pushed: r.pushed, backfill: r.backfill });
       return { note: r.note };
     } catch (e) {
-      const f = await slackReadFailed(db, e, { notify: (title, body) => notifyHawks({ title, body, mode: "info" }) });
+      const f = await slackReadFailed(db, e, { notify: (title, body) => notifyHawks(db, { group: "warning", kind: "slack-login-required", path: "/exceptions", title, body, mode: "info" }) });
       logger.warn("hawks slack skipped", f);
       return { skipped: f.message };
     } finally {

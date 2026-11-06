@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { leagues } from "@fa/db";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { inboxNotices, leagues, updateNotifyGroups } from "@fa/db";
+import { type PushMessage, fromStored, storedMessage } from "@fa/notify";
 import { openMemoryDb } from "@fa/db/testing";
 import { env } from "../src/lib/env";
-import { type OutboxPush, deliverOnce, pendingPushes, push } from "../src/lib/push";
+import { type OutboxPush, deliverOnce, pendingPushes, push, releaseHeld } from "../src/lib/push";
 
 describe("deliverOnce: a push that must reach Kyle once (audit BUG-059)", () => {
   it("keeps a push no channel took, sends it on the retry, and never sends a delivered one twice", async () => {
@@ -53,8 +54,110 @@ describe("push: every job's push goes to ntfy and, when set up, Slack", () => {
     const warnings: unknown[] = [];
     const fetchFn = (async (url: string) =>
       url.startsWith("https://slack.com") ? new Response('{"ok":true}') : new Response("quota", { status: 429 })) as typeof fetch;
-    const out = await push({ ntfy: { topic: "t", title: "Graded 2026-w08", body: "…" } }, { fetch: fetchFn, warn: (_m, d) => void warnings.push(d) });
+    const { db, close } = await openMemoryDb();
+    const notice = { leagueId: null, group: "warning" as const, kind: "test" };
+    const out = await push(db, notice, { ntfy: { topic: "t", title: "Graded 2026-w08", body: "…" } }, { fetch: fetchFn, warn: (_m, d) => void warnings.push(d), now: DAYTIME });
     expect(out.delivered).toEqual(["slack"]);
+    expect(out.delivery).toBe("ring");
     expect(warnings).toEqual([{ failed: [{ channel: "ntfy", error: "ntfy 429: quota" }], delivered: ["slack"] }]);
+    await close();
+  });
+});
+
+// Thu Nov 5 2026: 2 PM and 11:30 PM Pacific, and 7 AM Friday.
+const DAYTIME = new Date("2026-11-05T22:00:00Z");
+const NIGHT = new Date("2026-11-06T07:30:00Z");
+const SEVEN_AM = new Date("2026-11-06T15:00:00Z");
+
+describe("push through the inbox (docs/NOTIFICATIONS-APP.md)", () => {
+  // ntfy only, whatever this machine's environment holds.
+  const saved = { token: process.env.SLACK_BOT_TOKEN, channel: process.env.SLACK_CHANNEL };
+  beforeEach(() => {
+    delete process.env.SLACK_BOT_TOKEN;
+    delete process.env.SLACK_CHANNEL;
+  });
+  afterEach(() => {
+    for (const [k, v] of [["SLACK_BOT_TOKEN", saved.token], ["SLACK_CHANNEL", saved.channel]] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+  async function setup() {
+    const h = await openMemoryDb();
+    await h.db.insert(leagues).values([
+      { id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" },
+      { id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" },
+    ]);
+    const calls: string[] = [];
+    const fetchFn = (async (url: string, init?: RequestInit) => {
+      calls.push(`${url} ${String(init?.body ?? "").slice(0, 40)}`);
+      return new Response('{"ok":true}');
+    }) as typeof fetch;
+    return { ...h, calls, fetchFn };
+  }
+
+  it("records every push without the ntfy topic; a group set to the inbox and the quiet hours send nothing", async () => {
+    const { db, close, calls, fetchFn } = await setup();
+    await updateNotifyGroups(db, "hawks", { intel: "inbox" });
+    const m = (title: string) => ({ ntfy: { topic: "secret-topic", title, body: "b", priority: 4 as const } });
+    expect((await push(db, { leagueId: "hypeseason", group: "outcome", kind: "saved", path: "/l/hypeseason/activity" }, m("Saved on Yahoo"), { fetch: fetchFn, now: DAYTIME })).delivery).toBe("ring");
+    expect(calls).toHaveLength(1);
+    expect((await push(db, { leagueId: "hawks", group: "intel", kind: "league-talk" }, m("League talk"), { fetch: fetchFn, now: DAYTIME })).delivery).toBe("inbox");
+    expect((await push(db, { leagueId: "hypeseason", group: "warning", kind: "held" }, m("Held"), { fetch: fetchFn, now: NIGHT })).delivery).toBe("held");
+    expect((await push(db, { leagueId: "hypeseason", group: "decision", kind: "lock-check-awaiting", dueBy: new Date("2026-11-06T13:00:00Z") }, m("Approve"), { fetch: fetchFn, now: NIGHT })).delivery).toBe("ring");
+    expect(calls).toHaveLength(2);
+    const rows = await inboxNotices(db);
+    expect(rows).toHaveLength(4);
+    expect(JSON.stringify(rows.map((r) => r.message))).not.toContain("secret-topic");
+    expect(rows.find((r) => r.kind === "saved")).toMatchObject({ path: "/l/hypeseason/activity", channels: ["ntfy"], message: { ntfy: { title: "Saved on Yahoo", body: "b", priority: 4 } } });
+    await close();
+  });
+
+  it("the test push rings whatever the switches and the hour", async () => {
+    const { db, close, calls, fetchFn } = await setup();
+    const out = await push(db, { leagueId: null, group: "report", kind: "push-test", alwaysRings: true }, { ntfy: { topic: "t", title: "Test", body: "b" } }, { fetch: fetchFn, now: NIGHT });
+    expect(out.delivery).toBe("ring");
+    expect(calls).toHaveLength(1);
+    await close();
+  });
+
+  it("a stored message goes out again with the topic from the env, its buttons kept", () => {
+    const m = { ntfy: { topic: "secret", title: "T", body: "B", actions: [{ label: "Approve", url: "https://x/a/1", kind: "http" as const }] }, slack: { text: "T", blocks: [{ type: "header" }] } };
+    const stored = storedMessage(m);
+    expect(stored).toEqual({ ntfy: { title: "T", body: "B", actions: m.ntfy.actions }, slack: m.slack });
+    expect(fromStored({ message: stored, title: "T", body: "B" }, "secret")).toEqual(m);
+    expect(fromStored({ message: null, title: "Only text", body: "b" }, "t")).toEqual({ ntfy: { topic: "t", title: "Only text", body: "b", priority: 3 } });
+  });
+
+  it("at 7 AM, sends what the quiet hours held: decisions on their own, more than three others for a league as one summary", async () => {
+    const { db, close, fetchFn } = await setup();
+    const m = (title: string) => ({ ntfy: { topic: "t", title, body: "b" } });
+    for (const t of ["Talk 1", "Talk 2", "Talk 3", "Talk 4"]) await push(db, { leagueId: "hawks", group: "intel", kind: "league-talk" }, m(t), { fetch: fetchFn, now: NIGHT });
+    await push(db, { leagueId: "hawks", group: "decision", kind: "hawks-lineup" }, m("Hawks lineup"), { fetch: fetchFn, now: NIGHT });
+    await push(db, { leagueId: "hypeseason", group: "warning", kind: "held" }, m("Held"), { fetch: fetchFn, now: NIGHT });
+    const sent: string[] = [];
+    const send = async (msg: PushMessage) => {
+      sent.push(`${msg.ntfy.topic}|${msg.ntfy.title}|${msg.ntfy.body}`);
+      return { delivered: ["ntfy" as const], failed: [] };
+    };
+    expect(await releaseHeld(db, { now: new Date("2026-11-06T14:00:00Z"), topic: "env-topic", send })).toEqual({ sent: 0, failed: 0 });
+    expect(await releaseHeld(db, { now: SEVEN_AM, topic: "env-topic", send })).toEqual({ sent: 6, failed: 0 });
+    expect(sent.sort()).toEqual(["env-topic|Hawks lineup|b", "env-topic|Hawks: 4 alerts from overnight|• Talk 1\n• Talk 2\n• Talk 3\n• Talk 4\nEach is in the inbox.", "env-topic|Held|b"].sort());
+    expect(await releaseHeld(db, { now: SEVEN_AM, topic: "env-topic", send })).toEqual({ sent: 0, failed: 0 });
+    expect((await inboxNotices(db)).every((r) => r.sentAt)).toBe(true);
+    await close();
+  });
+
+  it("a held push no channel took stays held for the next sweep", async () => {
+    const { db, close, fetchFn } = await setup();
+    await push(db, { leagueId: "hypeseason", group: "warning", kind: "held" }, { ntfy: { topic: "t", title: "Held", body: "b" } }, { fetch: fetchFn, now: NIGHT });
+    const failing = async () => {
+      throw new Error("ntfy 503");
+    };
+    expect(await releaseHeld(db, { now: SEVEN_AM, topic: "t", send: failing })).toEqual({ sent: 0, failed: 1 });
+    const [row] = await inboxNotices(db);
+    expect(row).toMatchObject({ sentAt: null, error: "ntfy 503" });
+    expect(await releaseHeld(db, { now: SEVEN_AM, topic: "t", send: async () => ({ delivered: ["ntfy" as const], failed: [] }) })).toEqual({ sent: 1, failed: 0 });
+    await close();
   });
 });

@@ -51,3 +51,16 @@ export async function sendPush(channels: PushChannels, m: PushMessage, fetchFn: 
   if (!out.delivered.length) throw new PushFailedError(out.failed);
   return out;
 }
+
+/** A push's message as its inbox row keeps it: without the ntfy topic, a secret. */
+export function storedMessage(m: PushMessage): { ntfy: Omit<NtfyMessage, "topic">; slack?: PushMessage["slack"] } {
+  const { topic: _topic, ...ntfy } = m.ntfy;
+  return { ntfy, ...(m.slack ? { slack: m.slack } : {}) };
+}
+
+/** A stored message ready to send again, with the topic from the env; a row without one is sent as its title and text. */
+export function fromStored(row: { message: unknown; title: string; body: string }, topic: string): PushMessage {
+  const m = row.message as ReturnType<typeof storedMessage> | null;
+  if (!m?.ntfy) return { ntfy: { topic, title: row.title, body: row.body, priority: 3 } };
+  return { ntfy: { ...m.ntfy, topic }, ...(m.slack ? { slack: m.slack } : {}) };
+}

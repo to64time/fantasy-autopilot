@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, notifyReleaseBooking } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -182,5 +182,15 @@ describe("hawksPreTipBooking", () => {
     expect(hawksPreTipBooking([new Date("2026-10-24T22:30:00Z")], nine, tz, "hawks")).toBeUndefined(); // 15:30 tip: 15:00 runs anyway
     expect(hawksPreTipBooking([new Date("2026-10-24T22:40:00Z")], nine, tz, "hawks")).toBeUndefined(); // 15:10: within 15 min of 15:00
     expect(hawksPreTipBooking([new Date("2026-10-24T20:00:00Z")], nine, tz, "hawks")!.reason).toBe("12:30 pre-tip plan"); // a weekend 13:00 tip
+  });
+});
+
+describe("notifyReleaseBooking: the quiet hours' end (docs/NOTIFICATIONS-APP.md)", () => {
+  it("books 7:00 AM Pacific from the 4 AM planner, keyed by the day; none once 7 AM has passed", () => {
+    const fourAm = new Date("2026-11-06T12:00:00Z"); // Fri 4 AM PST
+    expect(notifyReleaseBooking(fourAm, "America/Los_Angeles")).toEqual({ at: new Date("2026-11-06T15:00:00Z"), idempotencyKey: "notify-release|2026-11-06" });
+    expect(notifyReleaseBooking(new Date("2026-11-06T15:30:00Z"), "America/Los_Angeles")).toBeUndefined();
+    // Summer time: 7 AM PDT is 14:00 UTC.
+    expect(notifyReleaseBooking(new Date("2026-07-01T11:00:00Z"), "America/Los_Angeles")?.at.toISOString()).toBe("2026-07-01T14:00:00.000Z");
   });
 });

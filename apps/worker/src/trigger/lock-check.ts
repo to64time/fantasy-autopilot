@@ -51,8 +51,16 @@ export const lineupLockCheck = task({
         ntfyTopic: env.ntfyTopic(),
         priority: 5,
       });
-      const outcome = await push(alert, { warn: (m, d) => logger.warn(m, d) });
-      return { check: check.kind, pushed: true, delivered: outcome.delivered };
+      const notice = {
+        leagueId: payload.leagueId,
+        group: message.mode === "approve" ? ("decision" as const) : ("warning" as const),
+        kind: `lock-check-${check.kind}`,
+        path: message.actionId ? `/l/${payload.leagueId}/activity/${message.actionId}` : "/",
+        ...(message.actionId ? { actionId: message.actionId } : {}),
+        dueBy: lockAt,
+      };
+      const outcome = await push(db, notice, alert, { warn: (m, d) => logger.warn(m, d) });
+      return { check: check.kind, pushed: true, delivery: outcome.delivery, delivered: outcome.delivered };
     } finally {
       await close();
     }

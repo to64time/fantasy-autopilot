@@ -1,17 +1,94 @@
 /**
- * Every push the jobs send goes through here: ntfy and, when set up, a Slack DM (docs/SETUP.md §4-5), each tried on
- * its own. A channel that fails goes to `warn`; only every channel failing throws (`PushFailedError`).
+ * Every push the jobs send goes through here: recorded in the inbox first (`@fa/db` `deliverNotice`, Kyle Nov 5 2026,
+ * docs/NOTIFICATIONS-APP.md), then rung on ntfy and, when set up, a Slack DM (docs/SETUP.md §4-5), each tried on its
+ * own, or held to 7 AM for the quiet hours, or left in the inbox, by the league's switch for its group. A channel that
+ * fails goes to `warn`; only every channel failing throws (`PushFailedError`).
  */
-import { type Db, snapshots } from "@fa/db";
+import { type Db, type NoticeDelivery, type NoticeGroup, type Notification, deliverNotice, dueHeldNotices, leagues, markNoticesFailed, markNoticesSent, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { type PushMessage, type PushOutcome, sendPush } from "@fa/notify";
-import { and, desc, eq, gte, like } from "drizzle-orm";
+import { type PushMessage, type PushOutcome, fromStored, sendPush, storedMessage } from "@fa/notify";
+import { and, desc, eq, gte, inArray, like } from "drizzle-orm";
 import { env } from "./env";
 
-export async function push(m: PushMessage, opts: { fetch?: typeof fetch; warn?: (message: string, data: Record<string, unknown>) => void } = {}): Promise<PushOutcome> {
-  const outcome = await sendPush(env.pushChannels(), m, opts.fetch);
-  if (outcome.failed.length) opts.warn?.("push channel failed", { failed: outcome.failed, delivered: outcome.delivered });
-  return outcome;
+/** What a push is about, for the inbox: its league (null = the whole system), group, kind, the page a tap opens, the move. */
+export interface PushNotice {
+  leagueId: string | null;
+  group: NoticeGroup;
+  kind: string;
+  path?: string;
+  actionId?: string;
+  /** When a decision must be made by: one due before the quiet hours end still rings. */
+  dueBy?: Date;
+  /** Rings whatever the switches and the quiet hours say (the test push). */
+  alwaysRings?: boolean;
+}
+
+export async function push(
+  db: Db,
+  notice: PushNotice,
+  m: PushMessage,
+  opts: { fetch?: typeof fetch; warn?: (message: string, data: Record<string, unknown>) => void; now?: Date } = {},
+): Promise<PushOutcome & { delivery: NoticeDelivery }> {
+  const out = await deliverNotice(
+    db,
+    { ...notice, title: m.ntfy.title, body: m.ntfy.body },
+    storedMessage(m),
+    async () => {
+      const outcome = await sendPush(env.pushChannels(), m, opts.fetch);
+      if (outcome.failed.length) opts.warn?.("push channel failed", { failed: outcome.failed, delivered: outcome.delivered });
+      return outcome;
+    },
+    { warn: opts.warn, ...(opts.now ? { now: opts.now } : {}) },
+  );
+  return { delivered: (out.result?.delivered ?? []) as PushOutcome["delivered"], failed: (out.result?.failed ?? []) as PushOutcome["failed"], delivery: out.delivery };
+}
+
+/** More than this many held pushes for one league go out at 7 AM as one summary (decisions always on their own). */
+export const HELD_SUMMARY_OVER = 3;
+
+/**
+ * The pushes the quiet hours held, sent once 7 AM has come: a decision on its own (its buttons), the rest on their own
+ * too unless more than three wait for a league, then one summary naming them. Booked by `daily-planner` for 7:00 AM
+ * Pacific, and swept by `scans-dispatch` every 15 minutes, so a missed booking still goes out. A send that fails stays
+ * held for the next sweep (two days at most).
+ */
+export async function releaseHeld(
+  db: Db,
+  deps: { now?: Date; topic: string; send: (m: PushMessage) => Promise<PushOutcome>; warn?: (message: string, data: Record<string, unknown>) => void },
+): Promise<{ sent: number; failed: number }> {
+  const now = deps.now ?? new Date();
+  const due = await dueHeldNotices(db, now);
+  if (!due.length) return { sent: 0, failed: 0 };
+  const names = new Map((await db.select({ id: leagues.id, name: leagues.name }).from(leagues)).map((l) => [l.id, l.name]));
+  const byLeague = new Map<string | null, Notification[]>();
+  for (const n of due) byLeague.set(n.leagueId, [...(byLeague.get(n.leagueId) ?? []), n]);
+  const batches: Array<{ ids: string[]; message: PushMessage }> = [];
+  for (const [leagueId, rows] of byLeague) {
+    const decisions = rows.filter((r) => r.group === "decision");
+    const rest = rows.filter((r) => r.group !== "decision");
+    for (const r of decisions) batches.push({ ids: [r.id], message: fromStored(r, deps.topic) });
+    if (rest.length > HELD_SUMMARY_OVER) {
+      const who = (leagueId && names.get(leagueId)) || "Fantasy Autopilot";
+      batches.push({
+        ids: rest.map((r) => r.id),
+        message: { ntfy: { topic: deps.topic, title: `${who}: ${rest.length} alerts from overnight`, body: `${rest.map((r) => `• ${r.title}`).join("\n")}\nEach is in the inbox.`, priority: 3, tags: ["bell"] } },
+      });
+    } else for (const r of rest) batches.push({ ids: [r.id], message: fromStored(r, deps.topic) });
+  }
+  let sent = 0;
+  let failed = 0;
+  for (const b of batches) {
+    try {
+      const outcome = await deps.send(b.message);
+      await markNoticesSent(db, b.ids, outcome, new Date());
+      sent += b.ids.length;
+    } catch (e) {
+      await markNoticesFailed(db, b.ids, (e as Error).message).catch(() => undefined);
+      deps.warn?.("held push not sent; the next sweep tries again", { title: b.message.ntfy.title, error: (e as Error).message });
+      failed += b.ids.length;
+    }
+  }
+  return { sent, failed };
 }
 
 /** A push that must reach Kyle once, as kept until it does: the text only (the topic and tokens come from the env). */

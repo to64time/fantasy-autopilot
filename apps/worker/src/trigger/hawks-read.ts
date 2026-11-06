@@ -8,7 +8,7 @@
  * values and the trade ideas (`lib/hawks-league.ts`), in the same slot once the salary read has let go of it.
  */
 import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
-import { failStuckReads, openPostgres, requestRead } from "@fa/db";
+import { type Db, failStuckReads, openPostgres, requestRead } from "@fa/db";
 import { env } from "../lib/env";
 import { hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
 import { HAWKS_LEAGUE_TASK, sweepHawksLeague } from "../lib/hawks-league";
@@ -16,12 +16,12 @@ import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, readRe
 import { notifyHawks } from "./hawks-daily";
 import { hawksExecutorLimit } from "./hawks-execute";
 
-function readDeps(): ReadDeps {
+function readDeps(db: Db): ReadDeps {
   return {
     openFods: () => openFods(),
     openFantrax: () => openFantrax(),
     sources: () => loadHawksSources(Number(process.env.NBA_SEASON ?? "2027"), { dynasty: hawksConfig().ruleset }),
-    notify: (title, body) => notifyHawks({ title, body, mode: "info" }),
+    notify: (title, body) => notifyHawks(db, { group: "warning", kind: "fods-login-required", path: "/exceptions", title, body, mode: "info" }),
   };
 }
 
@@ -34,7 +34,7 @@ export const hawksRead = task({
     const requestId = readRequestIdOf(payload);
     const { db, close } = openPostgres(env.databaseUrl());
     try {
-      const r = await runReadRequest(db, requestId, readDeps());
+      const r = await runReadRequest(db, requestId, readDeps(db));
       logger.info("hawks read", { requestId, kind: r.request?.kind, target: r.request?.target, status: r.status, note: r.note });
       return { status: r.status, note: r.note };
     } finally {
@@ -55,7 +55,7 @@ export const hawksCap = schedules.task({
       const stuck = await failStuckReads(db);
       if (stuck) logger.warn("read requests closed as stuck", { stuck });
       const { request } = await requestRead(db, { leagueId: HAWKS_LEAGUE, kind: "fods-cap", by: "schedule:hawks-cap" });
-      const r = await runReadRequest(db, request.id, readDeps());
+      const r = await runReadRequest(db, request.id, readDeps(db));
       logger.info("hawks cap read", { status: r.status, note: r.note });
       // The league map runs after it (the salary read failing or not: the map stands on Fantrax), once per night.
       try {

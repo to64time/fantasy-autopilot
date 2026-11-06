@@ -61,6 +61,7 @@ describe("how a push goes out", () => {
     expect(deliveryFor({ group: "decision", dueBy: new Date("2026-11-06T20:00:00Z") }, "ring", lateNight)).toEqual({ delivery: "held", heldUntil: sevenAm });
     expect(deliveryFor({ group: "decision" }, "ring", lateNight)).toEqual({ delivery: "held", heldUntil: sevenAm });
     expect(deliveryFor({ group: "decision", dueBy: new Date("2026-11-06T13:30:00Z") }, "inbox", lateNight)).toEqual({ delivery: "inbox" });
+    expect(deliveryFor({ group: "report", alwaysRings: true }, "inbox", lateNight)).toEqual({ delivery: "ring" });
   });
   it("defaults to Kyle's choice: reminders and reports in the inbox, the rest ring", () => {
     expect(DEFAULT_RING).toEqual({ decision: "ring", warning: "ring", outcome: "ring", intel: "ring", reminder: "inbox", report: "inbox" });

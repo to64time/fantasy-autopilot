@@ -24,7 +24,7 @@ import { AUTO_ACTOR } from "../lib/auto";
 import { HAWKS_READ, startStaleReads } from "../lib/hawks-reads";
 import type { hawksRead } from "./hawks-read";
 import { heldPushOncePerDay, notePushed } from "../lib/alerts";
-import { HAWKS_EXCEPTIONS_URL, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
+import { HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
 
 export interface HawksExecuteReport {
   considered: number;
@@ -166,15 +166,17 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
 }
 
 /** What Kyle hears after a run: one push per move it confirmed or failed (a skipped row stays approved and says nothing). */
-export function outcomePushes(report: Pick<HawksExecuteReport, "considered" | "results"> & Partial<HawksExecuteReport>): Array<{ title: string; body: string }> {
-  return report.results.flatMap((r) => {
-    const changes = `Fantrax ${r.note.startsWith("already") ? "already had it" : "confirmed it on a re-read"}: ${r.note.replace(/^confirmed from the re-read: /, "")}.`;
-    if (r.outcome === "confirmed" && r.auto) return [{ title: `Hawks ${r.date}: lineup changed (+${(r.gain ?? 0).toFixed(1)})`, body: r.planText ? `${changes}\n\n${r.planText}` : changes }];
-    if (r.outcome === "confirmed") return [{ title: "Hawks: lineup saved", body: changes }];
-    if (r.outcome === "failed" && r.posted) return [{ title: "Hawks: lineup not confirmed", body: `It was sent to Fantrax, but the re-read did not show it (${r.note}). Check the roster page; nothing else runs until the exception on the site is resolved.` }];
-    if (r.outcome === "failed") return [{ title: "Hawks: lineup not saved", body: `Nothing was changed on Fantrax: ${r.note}.` }];
-    return [];
-  });
+export function outcomePushes(report: Pick<HawksExecuteReport, "considered" | "results"> & Partial<HawksExecuteReport>): Array<{ title: string; body: string; actionId: string }> {
+  return report.results.flatMap((r) => outcomePush(r).map((p) => ({ ...p, actionId: r.actionId })));
+}
+
+function outcomePush(r: HawksExecuteReport["results"][number]): Array<{ title: string; body: string }> {
+  const changes = `Fantrax ${r.note.startsWith("already") ? "already had it" : "confirmed it on a re-read"}: ${r.note.replace(/^confirmed from the re-read: /, "")}.`;
+  if (r.outcome === "confirmed" && r.auto) return [{ title: `Hawks ${r.date}: lineup changed (+${(r.gain ?? 0).toFixed(1)})`, body: r.planText ? `${changes}\n\n${r.planText}` : changes }];
+  if (r.outcome === "confirmed") return [{ title: "Hawks: lineup saved", body: changes }];
+  if (r.outcome === "failed" && r.posted) return [{ title: "Hawks: lineup not confirmed", body: `It was sent to Fantrax, but the re-read did not show it (${r.note}). Check the roster page; nothing else runs until the exception on the site is resolved.` }];
+  if (r.outcome === "failed") return [{ title: "Hawks: lineup not saved", body: `Nothing was changed on Fantrax: ${r.note}.` }];
+  return [];
 }
 
 /**
@@ -210,14 +212,14 @@ async function runHawksExecute(reason: string): Promise<HawksExecuteReport> {
     if (report.considered) logger.info("hawks execute", { reason, ...report, browserlessConnections: fx?.connections() ?? 0 });
     for (const p of outcomePushes(report)) {
       try {
-        await notifyHawks({ ...p, mode: "info", priority: 3 });
+        await notifyHawks(db, { ...p, group: "outcome", kind: "hawks-lineup-outcome", mode: "info", priority: 3 });
       } catch (e) {
         logger.warn("hawks execute: push failed", { title: p.title, error: (e as Error).message });
       }
     }
     // A stop the pass ran into, or open exceptions holding approved rows: never silently (audit BUG-005).
     try {
-      await exceptionPushes(db, report, { now: new Date(), send: (p) => notifyHawks({ ...p, mode: "info", priority: 4, url: HAWKS_EXCEPTIONS_URL() }), warn: (m, d) => logger.error(m, d) });
+      await exceptionPushes(db, report, { now: new Date(), send: (p) => notifyHawks(db, { ...p, group: "warning", kind: "hawks-execute-held", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH }), warn: (m, d) => logger.error(m, d) });
     } catch (e) {
       logger.error("hawks execute: exception pushes not sent", { error: (e as Error).message });
     }
