@@ -126,7 +126,19 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   load keeps its 307 and its own path. Tests `apps/web/test/sign-in.test.ts`. `pnpm typecheck` clean; `pnpm test`
   149 files, 1,259 passed, 5 skipped. Vercel built PR #102 (status on its head 5:04 PM PST); the production site
   cannot be reached from a cloud chat (the proxy refuses `*.vercel.app`), so the flash check stays Kyle's.
-- **Next (Kyle picks):** the notifications app deep dive (talk first, no code); the NFL studies' re-run (on hold by
+- **Shipped: PR #103** (the signed-out tap) merged 6:05 PM PST (`06b4218`, CI green on its head `24d2d7d`); Vercel
+  deploys the site from main (the worker is unchanged). The branch was restarted from main after the merge.
+- **The notifications app deep dive (Kyle, multiple choice after the merge: "Notifications deep dive"; 5:55-6:10 PM
+  PST, three rounds):** written up in `docs/NOTIFICATIONS-APP.md` (his answers, what the iPhone allows, how it works,
+  the build in three steps). In short: a home-screen web app ($0) with its own web push, and the Slack DM ringing
+  too (both ring everything that rings); one inbox with All / HypeSeason / Hawks tabs as the app's start page; per
+  league, each of six groups rings or stays in the inbox (decisions, warnings, outcomes and intel ring; reminders and
+  reports inbox only); quiet hours 11 PM-7 AM PT except an Approve with a lock before 7 AM; the badge counts what
+  waits on him; Slack follows the same switches; a tap opens the item itself; iPhone only; history kept for the
+  season; ntfy off after a trial week. The iPhone shows no buttons in a web push (Approve is two taps from the app;
+  Slack keeps its one-tap buttons). The push inventory behind the groups: 32 kinds, 6 dormant today.
+  **Nothing built: the write-up waits for Kyle's OK**, then step 1 (inbox, groups, quiet hours).
+- **Next (Kyle picks):** his OK on `docs/NOTIFICATIONS-APP.md` and step 1; the NFL studies' re-run (on hold by
   Kyle); after tonight's 11:40 PM PST sweep, the checks above (brainstorm ideas and firsts, the map's pick values,
   `themPerGame`, `unmatchedOwners`). On his PC: the loop update, the Yahoo cloud browser, a fresh FODS cookie, the 12
   merged `claude/handoff-*` branches.
