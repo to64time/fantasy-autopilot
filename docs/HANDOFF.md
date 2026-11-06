@@ -81,6 +81,15 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   (−30.9 [−43.1, −18.1]) and k = 1 (−9.5 [−15.7, −2.8]), not 2-3. Ratios k = 0: 0.697 … 1.201; k = 1: 0.811 … 1.16.
   **Shipped as `nba-dynasty-v1.4`** (Kyle: "Yes, add it to the PR"): `round: 2` rows in `draft.byRank`;
   `pickRankRatio` reads the row for the pick's round; the tool's `--write-fit` replaces only that round's rows.
+- **Shipped (Kyle: "Build it, PR, merge, deploy"; "Yes, add it to the PR"):** PR #100 (B2, B2-2nd, v1.3 → v1.4, League
+  tab = brainstorm) merged 4:15 PM PST (`0998a17`, CI green on its head `b22419a`); **Deploy jobs** run 47
+  (42135489534) green 4:15-4:16 PM PST. First live: tonight's 11:40 PM PST map, ideas and brainstorm; the plan's pick
+  table carries `pickRanks` from Friday's 9 AM Hawks plan. **To check after tonight's sweep:** the `hawks-brainstorm`
+  idea count and firsts asked (the rebuild said 23 and 18 with firsts' ratios; seconds add a little), the map's pick
+  values, the League tab's `themPerGame` on ideas with a young player.
+- **HypeSeason, Thu 3:45 PM PST:** the T-90 plan ran and re-alerted Week 9's lineup (`awaiting_approval`: Murray, Andrews,
+  Sutton to the bench; Caleb Williams, Juwan Johnson, Mike Evans in). The PC loop was still off (last pass Mon 3:35 PM
+  PST), so nothing could save on Yahoo before Andrews (BAL) locked at 5:15 PM PST.
 - **Open:** the one number overstates a first on thin rosters (the Hawks' by about 80 a season) and understates it on
   deep ones; the exact per-roster version is the follow-up. Next in the study: **B2** (a pick's slot from its team's
   strength through the league lottery; Kyle picked "B2: slot from strength").
