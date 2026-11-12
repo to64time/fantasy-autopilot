@@ -167,11 +167,26 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   - `pnpm typecheck` clean; `pnpm test` 155 files, 1,297 passed, 5 skipped; `next build` passes.
   - Rendered locally at phone width: `/devices` reads right, and the manifest, `sw.js` and icons answer without a
     sign-in.
-  - Committed on the branch (`cc9f44f`) after the restart from main; no PR yet.
-- **Next (Kyle picks):** step 2's PR (Set up database for 0010 after its merge); the keys on his PC; step 3 (a trial
-  week, then ntfy off); the NFL studies' re-run (on hold by Kyle); after tonight's 11:40 PM PST sweep, the checks
-  above (brainstorm ideas and firsts, the map's pick values, `themPerGame`, `unmatchedOwners`). On his PC: the loop
-  update, the Yahoo cloud browser, a fresh FODS cookie, the 12 merged `claude/handoff-*` branches.
+- **Step 2 shipped (Kyle: "PR, merge when green"):**
+  - PR #105 merged 7:26 PM PST Nov 5 (`a61d815`, CI green on its head `ca88d6c`).
+  - **Set up database** run 15 green 7:26 PM PST: `push_subscriptions` exists, RLS on.
+  - The chat's worker was paused until Thu Nov 12; **Deploy jobs** run 50 green 10:18-10:19 AM PST Nov 12 (the worker's
+    app channel and the release through it).
+  - Still dormant: the VAPID keys are Kyle's step on his PC (SETUP §14).
+- **Six days of the inbox (checked Thu Nov 12, 10:17 AM PST, Supabase):** 11 rows since Nov 6.
+  - Six Hawks "lineup changed" outcomes rang at 9 AM, and the Monday trade digest.
+  - Tuesday's scorecard stayed in the inbox only (reports default).
+  - Tuesday's 6:25 AM HypeSeason trade ideas were held for the quiet hours and rang at 7:00 AM.
+  - The Tuesday 6 PM waiver alert rang (decision).
+  - **Every ringing push reached Slack; ntfy refused every one** (`429 daily message quota reached`: ntfy.sh's
+    anonymous quota is per IP, and Trigger.dev's servers share one; the known Oct 28 issue). So ntfy has delivered
+    nothing all week, and step 3 (ntfy off) costs nothing.
+- **Next (Kyle picks):**
+  - The VAPID keys on his PC (`pnpm vapid:keys`, SETUP §14), then Add to Home Screen and turn notifications on.
+  - Step 3: ntfy off (it delivers nothing now).
+  - The NFL studies' re-run (on hold by Kyle).
+  - On his PC: the loop update, the Yahoo cloud browser, a fresh FODS cookie, the 12 merged `claude/handoff-*`
+    branches.
 
 ## Session 4b, Wed Nov 4 (from 8:50 PM PST) — three audit leftovers fixed (branch `claude/affectionate-darwin-kxkv2d`)
 A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Kyle pasted 4a's summary; the Yahoo cloud
