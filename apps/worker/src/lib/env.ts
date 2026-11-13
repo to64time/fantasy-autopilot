@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import type { PushChannels } from "@fa/notify";
+import { type PushChannels, ntfyOn } from "@fa/notify";
 
 /**
  * The directory the repo files are read from at run time: `leagues/leagues.json`, the rulesets,
@@ -40,11 +40,14 @@ export const env = {
   ntfyTopic: () => req("NTFY_TOPIC"),
   slackBotToken: () => process.env.SLACK_BOT_TOKEN,
   slackChannel: () => process.env.SLACK_CHANNEL,
-  /** Where pushes go: ntfy always, a Slack DM too when both Slack settings are set (docs/SETUP.md §5). */
+  /**
+   * Where pushes go: the Slack DM when both Slack settings are set (docs/SETUP.md §5); ntfy only when NTFY_ON is set
+   * (off since Nov 13 2026: its shared-IP quota refused every push). The app's phones join in `lib/push.ts`.
+   */
   pushChannels: (): PushChannels => {
     const token = process.env.SLACK_BOT_TOKEN;
     const channel = process.env.SLACK_CHANNEL;
-    return { ntfyServer: process.env.NTFY_SERVER ?? "https://ntfy.sh", ...(token && channel ? { slack: { token, channel } } : {}) };
+    return { ...(ntfyOn(process.env) ? { ntfyServer: process.env.NTFY_SERVER ?? "https://ntfy.sh" } : {}), ...(token && channel ? { slack: { token, channel } } : {}) };
   },
   /**
    * The app's web push keys (docs/NOTIFICATIONS-APP.md step 2; made once with `pnpm vapid:keys` on Kyle's PC, the same

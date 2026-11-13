@@ -33,10 +33,10 @@ describe("deliverOnce: a push that must reach Kyle once (audit BUG-059)", () => 
   });
 });
 
-describe("push: every job's push goes to ntfy and, when set up, Slack", () => {
-  const saved = { token: process.env.SLACK_BOT_TOKEN, channel: process.env.SLACK_CHANNEL };
+describe("push: every job's push goes to Slack when set up, and to ntfy only when it is on", () => {
+  const saved = { token: process.env.SLACK_BOT_TOKEN, channel: process.env.SLACK_CHANNEL, ntfy: process.env.NTFY_ON };
   afterEach(() => {
-    for (const [k, v] of [["SLACK_BOT_TOKEN", saved.token], ["SLACK_CHANNEL", saved.channel]] as const) {
+    for (const [k, v] of [["SLACK_BOT_TOKEN", saved.token], ["SLACK_CHANNEL", saved.channel], ["NTFY_ON", saved.ntfy]] as const) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
@@ -48,7 +48,14 @@ describe("push: every job's push goes to ntfy and, when set up, Slack", () => {
     process.env.SLACK_BOT_TOKEN = "xoxb-1";
     expect(env.pushChannels().slack).toEqual({ token: "xoxb-1", channel: "U1" });
   });
+  it("leaves ntfy out unless NTFY_ON is set (Kyle, Nov 13 2026: its shared quota refused every push)", () => {
+    delete process.env.NTFY_ON;
+    expect(env.pushChannels().ntfyServer).toBeUndefined();
+    process.env.NTFY_ON = "1";
+    expect(env.pushChannels().ntfyServer).toBe(process.env.NTFY_SERVER ?? "https://ntfy.sh");
+  });
   it("a channel that fails is a warning, not a lost push", async () => {
+    process.env.NTFY_ON = "1";
     process.env.SLACK_BOT_TOKEN = "xoxb-1";
     process.env.SLACK_CHANNEL = "U1";
     const warnings: unknown[] = [];
@@ -70,14 +77,15 @@ const NIGHT = new Date("2026-11-06T07:30:00Z");
 const SEVEN_AM = new Date("2026-11-06T15:00:00Z");
 
 describe("push through the inbox (docs/NOTIFICATIONS-APP.md)", () => {
-  // ntfy only, whatever this machine's environment holds.
-  const saved = { token: process.env.SLACK_BOT_TOKEN, channel: process.env.SLACK_CHANNEL };
+  // ntfy only (turned on for these tests), whatever this machine's environment holds.
+  const saved = { token: process.env.SLACK_BOT_TOKEN, channel: process.env.SLACK_CHANNEL, ntfy: process.env.NTFY_ON };
   beforeEach(() => {
     delete process.env.SLACK_BOT_TOKEN;
     delete process.env.SLACK_CHANNEL;
+    process.env.NTFY_ON = "1";
   });
   afterEach(() => {
-    for (const [k, v] of [["SLACK_BOT_TOKEN", saved.token], ["SLACK_CHANNEL", saved.channel]] as const) {
+    for (const [k, v] of [["SLACK_BOT_TOKEN", saved.token], ["SLACK_CHANNEL", saved.channel], ["NTFY_ON", saved.ntfy]] as const) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }

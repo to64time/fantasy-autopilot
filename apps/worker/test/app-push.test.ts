@@ -19,12 +19,13 @@ const { appChannel, push } = await import("../src/lib/push");
 
 const DAYTIME = new Date("2026-11-05T22:00:00Z");
 const phone = { endpoint: "https://web.push.apple.com/QAbc", p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQ", auth: "tBHItJI5svbpez7KI4CCXg", device: "iPhone" };
-const KEYS = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "SLACK_BOT_TOKEN", "SLACK_CHANNEL"] as const;
+const KEYS = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "SLACK_BOT_TOKEN", "SLACK_CHANNEL", "NTFY_ON"] as const;
 const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
 
 describe("the app channel", () => {
   beforeEach(() => {
     for (const k of KEYS) delete process.env[k];
+    process.env.NTFY_ON = "1"; // ntfy as the other channel here (off by default since Nov 13 2026)
     sent.calls = [];
     sent.answer = "ok";
   });

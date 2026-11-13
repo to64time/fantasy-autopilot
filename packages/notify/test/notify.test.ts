@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ApprovalSecretError, PushFailedError, approvalSecretProblem, composeAlert, ntfyRequest, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
+import { ApprovalSecretError, PushFailedError, approvalSecretProblem, composeAlert, ntfyOn, ntfyRequest, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
 
 /** A signing key (an empty or blank one is refused, audit BUG-040). */
 const K = "k-approval-test-key";
@@ -145,5 +145,15 @@ describe("sendPush: ntfy and Slack, each on its own", () => {
     await expect(sendPush({ ntfyServer: "https://ntfy.sh" }, { ntfy }, fake(429).fn)).rejects.toThrow(PushFailedError);
     const both = sendPush({ ntfyServer: "https://ntfy.sh", slack }, { ntfy }, fake(503, false).fn);
     await expect(both).rejects.toThrow(/ntfy: ntfy 503.*; slack: Slack: channel_not_found/);
+  });
+  it("leaves ntfy out unless it is on (off since Nov 13 2026), and says so when no channel is set up at all", async () => {
+    const f = fake(200);
+    expect(await sendPush({ slack }, { ntfy }, f.fn)).toEqual({ delivered: ["slack"], failed: [] });
+    expect(f.calls.map((c) => c.url)).toEqual(["https://slack.com/api/chat.postMessage"]);
+    await expect(sendPush({}, { ntfy }, f.fn)).rejects.toThrow(/no push channel is set up/);
+    expect(ntfyOn({})).toBe(false);
+    expect(ntfyOn({ NTFY_ON: "1" })).toBe(true);
+    expect(ntfyOn({ NTFY_ON: "true" })).toBe(true);
+    expect(ntfyOn({ NTFY_ON: "0" })).toBe(false);
   });
 });

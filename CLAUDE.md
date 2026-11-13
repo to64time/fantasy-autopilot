@@ -348,9 +348,11 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
   proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
 - `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`, `sendPush`
-  (Kyle, Oct 29 2026: every push to ntfy and, when `SLACK_BOT_TOKEN` + `SLACK_CHANNEL` are set, a Slack DM in a
-  workspace of his own, each on its own; throws only when none delivered; the worker's `lib/push.ts` `push` is the one
-  way every job sends; ntfy.sh's anonymous quota is per IP and Trigger.dev's are shared, SETUP §4-5). **No push means
+  (Kyle, Oct 29 2026: every push as a Slack DM in a workspace of his own when `SLACK_BOT_TOKEN` + `SLACK_CHANNEL` are
+  set, and the app's phones (step 2), each on its own; throws only when none delivered; the worker's `lib/push.ts`
+  `push` is the one way every job sends; **ntfy off since Nov 13 2026** (Kyle: "Turn ntfy off now": ntfy.sh's anonymous
+  quota is per IP, Trigger.dev's are shared, and it refused every push Nov 6-12), sent only with `NTFY_ON`, `ntfyOn`,
+  SETUP §4-5). **No push means
   not saved** (Kyle, Oct 29 2026, after the Week 8 T-90's Approve never reached the ledger): `@fa/connector-yahoo`
   `outcomePushes` / `moveSummaries` ("Saved on Yahoo: <move>" with its summary, a save that could not be confirmed, a
   move not made; a held move says nothing until it settles) after each pass's moves, from the cloud browser
@@ -619,7 +621,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
 - **The notifications app: a deep dive with Kyle before any code** (Kyle, Oct 29 2026: "when you build the app i want
   to do a deep dive on it with you first"). Held Nov 5 2026; his answers and the plan in `docs/NOTIFICATIONS-APP.md`.
   Build only what that write-up says, after his OK, step by step. Steps 1 (the inbox) and 2 (the home-screen app) built
-  Nov 5 2026; step 3 (a trial week, then ntfy off) is Kyle's call once his phone gets the app's pushes.
+  Nov 5 2026; step 3 (ntfy off) done Nov 13 2026, early, since ntfy delivered nothing. The app's pushes wait for Kyle's
+  VAPID keys (SETUP §14).
 - **Times for Kyle are Pacific** (Kyle, Oct 27 2026): in chat replies and anything written for him, give clock times in
   PT (PDT until Nov 1 2026, PST after), never bare UTC; convert tool and log timestamps before quoting them.
 - Update `docs/HANDOFF.md` and commit at every milestone during a session, not only at the end, so a new chat can take over

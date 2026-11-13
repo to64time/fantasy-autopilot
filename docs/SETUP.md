@@ -71,7 +71,11 @@ After that, plans, alerts, approvals and every page work with the PC off, on the
    login page; 20+ random characters), `SLACK_SIGNING_SECRET` (optional).
 3. Open the site, sign in with `SITE_SECRET`. Approval links (`/a/<token>`) need no sign-in: they are signed and expire.
 
-## 4. ntfy (phone push)
+## 4. ntfy (phone push) — off since Nov 13 2026
+**Off** (Kyle, Nov 13 2026: "Turn ntfy off now"): from Nov 6 to Nov 12 ntfy.sh refused every push the jobs sent
+(`429 daily message quota reached`, the shared-address quota below) while the Slack DM (§5) delivered all of them.
+The jobs and the PC send to ntfy only when `NTFY_ON=1` is set (Trigger.dev's env vars, or the PC's `.env`) with
+`NTFY_TOPIC`; leave `NTFY_TOPIC` where it is. To use it again:
 1. Install the ntfy app (iOS/Android). Subscribe to `https://ntfy.sh/<NTFY_TOPIC>`.
 2. Test from a terminal: `curl -d "hello" https://ntfy.sh/<NTFY_TOPIC>`.
 
@@ -80,9 +84,10 @@ midnight UTC (ntfy's docs and `visitor/key.go`; a free account is still counted 
 Trigger.dev's servers share their addresses with its other customers, so the quota can run out without this project
 sending much (Oct 29 2026, 3:45 PM PT: `ntfy 429 ... daily message quota reached`). §5 is the second channel for that.
 
-## 5. Slack (DMs with buttons: the second push channel)
-Every push goes to ntfy and, once this is set up, to a Slack DM too, each tried on its own: ntfy refusing never stops
-the DM (`@fa/notify` `sendPush`, the worker's `lib/push.ts`, Kyle Oct 29 2026). One bot covers every league, now and
+## 5. Slack (DMs with buttons: the push channel, with the app's own of §14)
+Every push goes to this Slack DM and to the app's phones (§14), and to ntfy only with `NTFY_ON` (§4), each tried on
+its own: one refusing never stops another (`@fa/notify` `sendPush`, the worker's `lib/push.ts`, Kyle Oct 29 2026; ntfy
+off since Nov 13 2026). One bot covers every league, now and
 later. Use a Slack workspace of your own (a free one with just you in it), not the league's: nothing is installed in
 the league's workspace, so no admin or commissioner is involved. Lineup, pickup, trade and Hawks moves carry Approve /
 Reject (or Done / Skip) buttons; the scorecard, trade ideas, role changes, scan findings and warnings come as plain DMs.
@@ -195,8 +200,9 @@ Yahoo moves are made by a browser on your PC, signed in as you (your decision, O
    For the pushes after each save (Oct 29 2026: "Saved on Yahoo: lineup", or that a save could not be confirmed or a
    move was not made; no push means it was not saved), add `NTFY_TOPIC` (the same topic as on Trigger.dev) and, for
    the Slack DM too, `SLACK_BOT_TOKEN` and `SLACK_CHANNEL` (the same values as on Trigger.dev). They go out from the
-   PC's own address, so ntfy.sh's per-IP quota is not the one Trigger.dev's servers share (§4). Without `NTFY_TOPIC`
-   the loop prints that once and saves as before.
+   PC's own address, so ntfy.sh's per-IP quota is not the one Trigger.dev's servers share (§4). Since Nov 13 2026 the PC
+   pushes to Slack only (ntfy too with `NTFY_ON=1`); without the Slack pair the loop prints that once and saves as
+   before.
 3. `pnpm --filter @fa/pc-executor start login` — a browser window opens on the league page; sign in to Yahoo once.
    The session lives in `.yahoo-profile/` (gitignored). Never share that folder.
 4. `pnpm --filter @fa/pc-executor start read --week <N>` — imports all 12 rosters into the database (replaces the paste).
