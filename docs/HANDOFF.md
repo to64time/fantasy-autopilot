@@ -184,8 +184,10 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
 - **Step 3, ntfy off (Kyle, Fri Nov 13, multiple choice: "Turn ntfy off now"):** `sendPush` sends to ntfy only with
   `NTFY_ON` (`@fa/notify` `ntfyOn`), on Trigger.dev and on the PC; Slack and the app's phones ring; with no channel at
   all a push fails "no push channel is set up". `NTFY_TOPIC` stays set (the messages still carry it). SETUP §4-5,
-  `docs/NOTIFICATIONS-APP.md` step 3. `pnpm typecheck` clean; `pnpm test` 155 files, 1,299 passed, 5 skipped. Live
-  with **Deploy jobs** after its merge.
+  `docs/NOTIFICATIONS-APP.md` step 3. `pnpm typecheck` clean; `pnpm test` 155 files, 1,299 passed, 5 skipped.
+  **Shipped (Kyle: "PR, merge, deploy"):** PR #106 merged 8:40 AM PST Nov 13 (`86705c7`, CI green on its head
+  `2684f51`); **Deploy jobs** run 51 green 8:40-8:41 AM PST. **To check:** the next pushes' inbox rows read
+  `channels: ["slack"]` with no ntfy error.
 - **Next (Kyle picks):**
   - The VAPID keys on his PC (`pnpm vapid:keys`, SETUP §14), then Add to Home Screen and turn notifications on.
   - The NFL studies' re-run (on hold by Kyle).
