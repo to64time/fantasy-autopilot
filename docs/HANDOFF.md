@@ -181,9 +181,13 @@ handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
   - **Every ringing push reached Slack; ntfy refused every one** (`429 daily message quota reached`: ntfy.sh's
     anonymous quota is per IP, and Trigger.dev's servers share one; the known Oct 28 issue). So ntfy has delivered
     nothing all week, and step 3 (ntfy off) costs nothing.
+- **Step 3, ntfy off (Kyle, Fri Nov 13, multiple choice: "Turn ntfy off now"):** `sendPush` sends to ntfy only with
+  `NTFY_ON` (`@fa/notify` `ntfyOn`), on Trigger.dev and on the PC; Slack and the app's phones ring; with no channel at
+  all a push fails "no push channel is set up". `NTFY_TOPIC` stays set (the messages still carry it). SETUP §4-5,
+  `docs/NOTIFICATIONS-APP.md` step 3. `pnpm typecheck` clean; `pnpm test` 155 files, 1,299 passed, 5 skipped. Live
+  with **Deploy jobs** after its merge.
 - **Next (Kyle picks):**
   - The VAPID keys on his PC (`pnpm vapid:keys`, SETUP §14), then Add to Home Screen and turn notifications on.
-  - Step 3: ntfy off (it delivers nothing now).
   - The NFL studies' re-run (on hold by Kyle).
   - On his PC: the loop update, the Yahoo cloud browser, a fresh FODS cookie, the 12 merged `claude/handoff-*`
     branches.

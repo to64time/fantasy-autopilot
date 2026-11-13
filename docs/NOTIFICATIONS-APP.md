@@ -198,8 +198,11 @@ the NBA season's last matchup. Moves keep their full history on the Activity pag
 2. **The home-screen app** (built, above). Manifest, icons, service worker, the iPhone sign-up, web push from the worker, links,
    badge, test push. Kyle adds it to his Home Screen and taps "Turn on notifications" once (no secret is involved).
    The VAPID keys are made in a session on his PC or by Kyle in the consoles, never pasted into a chat.
-3. **The trial week, then ntfy off.** App, Slack and ntfy ring side by side for a week. Once the app's pushes have all
-   arrived (Settings shows each device's last success), ntfy is turned off on Kyle's word.
+3. **ntfy off: done early, Nov 13 2026** (Kyle: "Turn ntfy off now"). The inbox showed ntfy refusing every push from
+   Nov 6 to Nov 12 (`429 daily message quota reached`, Trigger.dev's shared address) while Slack delivered all of
+   them, so no trial week was needed. `sendPush` sends to ntfy only when `NTFY_ON` is set (`@fa/notify` `ntfyOn`), on
+   Trigger.dev and on the PC alike; Slack and, once the keys are set, the app's phones ring. With no channel set up at
+   all, a push fails with "no push channel is set up".
 
 ## Open
 - None blocking. Later, by Kyle's word: notifications on the PC's browser (where buttons do show); Declarative Web

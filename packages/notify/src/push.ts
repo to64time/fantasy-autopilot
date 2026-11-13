@@ -1,7 +1,7 @@
 /**
- * One push to every channel that is set up: ntfy always, a Slack DM too when its bot token and channel are set.
- * Each channel is tried on its own, so ntfy refusing (ntfy.sh counts anonymous senders by IP address, and Trigger.dev's
- * servers share theirs) never stops the Slack message. Throws only when no channel delivered.
+ * One push to every channel that is set up: a Slack DM when its bot token and channel are set, the app's phones when
+ * signed up, and ntfy only when turned back on (`NTFY_ON`). Each channel is tried on its own, so one refusing never
+ * stops another. Throws only when no channel delivered (or none is set up).
  */
 import { type NtfyMessage, sendNtfy } from "./ntfy";
 import { postSlackMessage, slackBlocks } from "./slack";
@@ -9,7 +9,12 @@ import { postSlackMessage, slackBlocks } from "./slack";
 export type PushChannel = "ntfy" | "slack" | "app";
 
 export interface PushChannels {
-  ntfyServer: string;
+  /**
+   * ntfy's server, only when ntfy is on (`ntfyOn`). Off since Nov 13 2026 (Kyle: "Turn ntfy off now"): ntfy.sh counts
+   * anonymous senders by IP address and Trigger.dev's servers share one, so it refused every push from Nov 6 on
+   * ("daily message quota reached") while Slack delivered them all.
+   */
+  ntfyServer?: string;
   /** Set when SLACK_BOT_TOKEN and SLACK_CHANNEL are both set. */
   slack?: { token: string; channel: string };
   /**
@@ -32,7 +37,7 @@ export interface PushOutcome {
 
 export class PushFailedError extends Error {
   constructor(readonly failed: PushOutcome["failed"]) {
-    super(failed.map((f) => `${f.channel}: ${f.error}`).join("; "));
+    super(failed.length ? failed.map((f) => `${f.channel}: ${f.error}`).join("; ") : "no push channel is set up: Slack (SLACK_BOT_TOKEN + SLACK_CHANNEL) or the app's keys");
     this.name = "PushFailedError";
   }
 }
@@ -47,7 +52,8 @@ export async function sendPush(channels: PushChannels, m: PushMessage, fetchFn: 
       out.failed.push({ channel, error: (e as Error).message });
     }
   };
-  await attempt("ntfy", () => sendNtfy(channels.ntfyServer, m.ntfy, fetchFn));
+  const ntfy = channels.ntfyServer;
+  if (ntfy) await attempt("ntfy", () => sendNtfy(ntfy, m.ntfy, fetchFn));
   const s = channels.slack;
   if (s) {
     const slack = m.slack ?? { text: `${m.ntfy.title}\n${m.ntfy.body}`, blocks: slackBlocks(m.ntfy.title, m.ntfy.body) };
@@ -70,4 +76,9 @@ export function fromStored(row: { message: unknown; title: string; body: string 
   const m = row.message as ReturnType<typeof storedMessage> | null;
   if (!m?.ntfy) return { ntfy: { topic, title: row.title, body: row.body, priority: 3 } };
   return { ntfy: { ...m.ntfy, topic }, ...(m.slack ? { slack: m.slack } : {}) };
+}
+
+/** Whether ntfy is turned back on: `NTFY_ON` = 1 / true (off by default since Nov 13 2026). */
+export function ntfyOn(env: Readonly<Record<string, string | undefined>>): boolean {
+  return /^(1|true|on|yes)$/i.test(env.NTFY_ON ?? "");
 }

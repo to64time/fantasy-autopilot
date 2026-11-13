@@ -21,7 +21,7 @@ async function setup() {
 const DAYTIME = new Date("2026-11-05T22:00:00Z");
 
 describe("the PC's saved / not-saved pushes", () => {
-  it("a confirmed save goes to ntfy and the Slack DM with the move's own summary, once per move", async () => {
+  it("a confirmed save goes to the Slack DM with the move's own summary, once per move; ntfy only when turned back on", async () => {
     const { db, close, id } = await setup();
     const sent: Array<{ channels: PushChannels; m: PushMessage }> = [];
     const notify = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: { NTFY_TOPIC: "t", SLACK_BOT_TOKEN: "xoxb-1", SLACK_CHANNEL: "U1" }, send: async (channels, m) => void sent.push({ channels, m }), error: () => undefined });
@@ -29,21 +29,29 @@ describe("the PC's saved / not-saved pushes", () => {
     await notify(report);
     await notify(report); // the end-of-pass call: already told
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.channels).toEqual({ ntfyServer: "https://ntfy.sh", slack: { token: "xoxb-1", channel: "U1" } });
+    expect(sent[0]!.channels).toEqual({ slack: { token: "xoxb-1", channel: "U1" } });
     expect(sent[0]!.m.ntfy).toMatchObject({ topic: "t", title: "Saved on Yahoo: lineup", body: "✓ Set lineup: Caleb Williams BN→QB\nPC, checked on Yahoo's page after the save." });
+    // NTFY_ON brings ntfy back beside Slack (off since Nov 13 2026).
+    const both = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: { NTFY_ON: "1", NTFY_TOPIC: "t", SLACK_BOT_TOKEN: "xoxb-1", SLACK_CHANNEL: "U1" }, send: async (channels, m) => void sent.push({ channels, m }), error: () => undefined });
+    await both({ considered: 1, results: [{ actionId: "other", type: "set_lineup" as const, outcome: "confirmed" as const, note: "saved and re-read" }] });
+    expect(sent[1]!.channels).toEqual({ ntfyServer: "https://ntfy.sh", slack: { token: "xoxb-1", channel: "U1" } });
     await close();
   });
-  it("without NTFY_TOPIC it says so once; a held move says nothing yet; a failing push is logged, never thrown", async () => {
+  it("without a channel it says so once; a held move says nothing yet; a failing push is logged, never thrown", async () => {
     const { db, close, id } = await setup();
     const errors: string[] = [];
     const quiet = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: {}, send: async () => expect.unreachable(), error: (l) => void errors.push(l) });
     await quiet({ considered: 1, results: [{ actionId: id, type: "set_lineup", outcome: "held", note: "Yahoo would not show the page" }] });
     expect(errors).toEqual([]);
     await quiet({ considered: 1, results: [{ actionId: id, type: "set_lineup", outcome: "failed", note: "a wanted move touches a locked row" }] });
-    expect(errors).toEqual([expect.stringMatching(/^NTFY_TOPIC is not set on this PC/)]);
-    const failing = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: { NTFY_TOPIC: "t" }, send: async () => { throw new Error("ntfy 503"); }, error: (l) => void errors.push(l) });
+    expect(errors).toEqual([expect.stringMatching(/^No push channel on this PC/)]);
+    // ntfy alone is no channel any more (NTFY_TOPIC without NTFY_ON).
+    const ntfyOnly = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: { NTFY_TOPIC: "t" }, send: async () => expect.unreachable(), error: (l) => void errors.push(l) });
+    await ntfyOnly({ considered: 1, results: [{ actionId: id, type: "set_lineup", outcome: "failed", note: "a wanted move touches a locked row" }] });
+    expect(errors.at(-1)).toMatch(/^No push channel on this PC/);
+    const failing = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: { SLACK_BOT_TOKEN: "xoxb-1", SLACK_CHANNEL: "U1" }, send: async () => { throw new Error("slack: not_authed"); }, error: (l) => void errors.push(l) });
     await failing({ considered: 1, results: [{ actionId: id, type: "set_lineup", outcome: "failed", note: "a wanted move touches a locked row" }] });
-    expect(errors.at(-1)).toBe("push failed (PC: an approved move was not made): ntfy 503");
+    expect(errors.at(-1)).toBe("push failed (PC: an approved move was not made): slack: not_authed");
     await close();
   });
 });
@@ -81,7 +89,7 @@ describe("the PC pass's pushes however it ends (audit BUG-013)", () => {
       post: (u, b) => saves.post(u, b),
     };
     const sent: PushMessage[] = [];
-    const notify = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: { NTFY_TOPIC: "t" }, send: async (_c, m) => void sent.push(m), error: () => undefined });
+    const notify = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: { NTFY_TOPIC: "t", SLACK_BOT_TOKEN: "xoxb-1", SLACK_CHANNEL: "U1" }, send: async (_c, m) => void sent.push(m), error: () => undefined });
     const ctx: PassContext = { db, browser, leagueId: "hypeseason", ref, season: 2026, ruleset, index, teams: [6], holder: "pc:host:1", log: () => undefined, error: () => undefined };
     const r = await passWithPushes(notify, (report, onMovesDone) => runPass(ctx, { week: 5, report, onMovesDone }), () => undefined);
 
