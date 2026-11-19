@@ -85,8 +85,15 @@ describe("the freshness strip", () => {
     expect(chips.map((c) => [c.key, c.tone, c.text])).toEqual([
       ["exec:hypeseason", "warn", "No executor has run yet"],
       ["read:hypeseason", "ok", "HypeSeason rosters Thu 8:33 PM"],
+      ["plan:hypeseason", "ok", "HypeSeason plan Thu 3:45 PM"],
       ["plan:hawks", "warn", "Atlanta Hawks: no plan yet"],
     ]);
+    // An 8-day-old read is red with its age in the text; so is a plan 9 days old (audit BUG-083).
+    const stale = describeFreshness({ leagues, rosterReads: new Map([["hypeseason", new Date(now.getTime() - 8 * 86_400_000)]]), plans: new Map([["hypeseason", new Date(now.getTime() - 9 * 86_400_000)]]), leases: [], now });
+    expect(stale.find((c) => c.key === "read:hypeseason")).toMatchObject({ tone: "bad", text: expect.stringMatching(/\(8 days ago\)$/), title: expect.stringMatching(/plans hold until Yahoo is read again/) });
+    expect(stale.find((c) => c.key === "plan:hypeseason")).toMatchObject({ tone: "bad", text: expect.stringMatching(/\(9 days ago\)$/) });
+    const day2 = describeFreshness({ leagues, rosterReads: new Map([["hypeseason", new Date(now.getTime() - 30 * 3_600_000)]]), plans: new Map(), leases: [], now });
+    expect(day2.find((c) => c.key === "read:hypeseason")!.tone).toBe("warn");
     const withCloud = describeFreshness({ leagues: [], rosterReads: new Map(), plans: new Map(), leases: [], cloud: { lastCheck: "login-page", lastCheckedAt: now }, now });
     expect(withCloud).toEqual([expect.objectContaining({ key: "cloud", tone: "bad", text: "Cloud browser: Yahoo asked the cloud to sign in; cloud passes have stopped" })]);
   });

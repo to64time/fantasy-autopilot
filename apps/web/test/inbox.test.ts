@@ -51,6 +51,8 @@ describe("the inbox's words", () => {
     expect(deliveryText({ delivery: "held", sentAt: DAYTIME, heldUntil: DAYTIME, channels: ["slack"], error: null })).toBe("Rang at 7 AM (slack)");
     expect(deliveryText({ delivery: "held", sentAt: null, heldUntil: new Date("2026-11-06T15:00:00Z"), channels: [], error: null }, new Date("2026-11-06T07:30:00Z"))).toMatch(/^Quiet hours: rings /);
     expect(deliveryText({ delivery: "ring", sentAt: null, heldUntil: null, channels: [], error: "ntfy: 429" })).toBe("Not delivered: ntfy: 429");
+    // A channel that failed while another rang is said (audit BUG-084: "Rang (slack)" hid a week of ntfy 429s).
+    expect(deliveryText({ delivery: "ring", sentAt: DAYTIME, heldUntil: null, channels: ["slack"], error: "ntfy: 429" })).toBe("Rang (slack); failed on ntfy: 429");
     expect(moveStateText("awaiting_approval")).toBe("The move: waiting for your Approve.");
   });
 

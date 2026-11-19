@@ -126,7 +126,7 @@ export function rosterState(mine: HawksTeamValues, seasons: number, cap: FodsCap
   const assets = mine.players.map((p) => {
     const ros = mine.ros.find((r) => r.id === p.id)?.ros ?? 0;
     const d = mine.dynasty?.values.find((x) => x.id === p.id);
-    return { id: p.id, name: p.name, values: [p.status === "minors" ? 0 : ros, ...Array.from({ length: seasons - 1 }, (_, i) => d?.later[i] ?? 0)], main: p.status !== "minors" };
+    return { id: p.id, name: p.name, values: [p.status === "minors" ? 0 : ros, ...Array.from({ length: seasons - 1 }, (_, i) => d?.later[i] ?? 0)], main: p.status !== "minors", ...(p.status === "ir" ? { ir: true } : {}) };
   });
   const capacity = (re: RegExp) => Object.entries(cap?.capacity ?? {}).find(([k]) => re.test(k))?.[1];
   const main15 = capacity(/15-MAN/i);

@@ -74,6 +74,19 @@ describe("player box scores", () => {
     expect(dnp.every((l) => l.reason && l.stats.min === 0)).toBe(true);
     expect(pg!.stats).toMatchObject({ fg_miss: 9, ft_miss: 1 });
   });
+  it("drops the All-Star events, filed as regular-season games between teams that are not NBA teams (audit BUG-079)", () => {
+    const row = (over: Record<string, string>) => ({
+      game_id: "1", athlete_id: "7", athlete_display_name: "An All-Star", season: "2026", season_type: "2", game_date: "2026-02-15",
+      team_id: "13", team_abbreviation: "LAL", opponent_team_id: "5", opponent_team_abbreviation: "CLE", minutes: "30", points: "20", ...over,
+    });
+    const parsed = parseNbaPlayerBox([
+      row({}),
+      row({ game_id: "2", team_id: "132374", team_abbreviation: "STARS", opponent_team_id: "132375", opponent_team_abbreviation: "WORLD", minutes: "8" }),
+      row({ game_id: "3", team_id: "", team_abbreviation: "EAST", opponent_team_id: "", opponent_team_abbreviation: "WEST", minutes: "12" }),
+    ]);
+    expect(parsed.map((g) => g.gameId)).toEqual(["1"]);
+    expect(parsed[0]).toMatchObject({ team: "LAL", opponent: "CLE" });
+  });
   it("scores a line under the Hawks ruleset (Fantrax's live values)", () => {
     const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
     const pg = lines.find((l) => l.name === "Paul George")!;
@@ -122,7 +135,13 @@ describe("rosters and the FODS name match", () => {
     expect(matches.every((m) => m.via !== "ambiguous")).toBe(true);
     expect(matches.find((m) => m.name === "Cameron Thomas")!.via).toBe("none"); // unsigned on Oct 21: on no ESPN roster
     const aliases = JSON.parse(readFileSync(new URL("../../../leagues/hawks/name-aliases.json", import.meta.url), "utf8")).aliases as Record<string, string>;
-    expect(aliases).toEqual({ "Cameron Thomas": "Cam Thomas" }); // Kyle confirmed, Oct 28 2026
+    // Kyle confirmed Thomas Oct 28 2026; Claxton and Holland Nov 19 2026 (audit BUG-155: both valued at 0 on the map).
+    expect(aliases).toEqual({ "Cameron Thomas": "Cam Thomas", "Nicolas Claxton": "Nic Claxton", "Ron Holland": "Ronald Holland II" });
+    const espn = [
+      { athleteId: "4278067", name: "Nic Claxton", team: "CHI", position: "C", status: "Active" },
+      { athleteId: "4683771", name: "Ronald Holland II", team: "DET", position: "F", status: "Active" },
+    ] as unknown as typeof roster;
+    expect(matchNbaNames(["Nicolas Claxton", "Ron Holland"], espn, { aliases }).map((m) => [m.via, m.athleteId])).toEqual([["unique", "4278067"], ["unique", "4683771"]]);
     const withAlias = matchNbaNames(["D. Daniels (FODS spelling)"], roster, { aliases: { "D. Daniels (FODS spelling)": "Dyson Daniels" } });
     expect(withAlias[0]).toMatchObject({ via: "unique", athleteId: "4869342" });
   });

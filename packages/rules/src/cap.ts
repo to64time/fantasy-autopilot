@@ -302,6 +302,15 @@ export function checkTradeSalary(rs: Ruleset, input: { date: string; a: CapTrade
   const findings: CapFinding[] = [];
   const { a, b, date } = input;
   if (rs.trades.deadline && date > rs.trades.deadline) findings.push({ level: "illegal", text: `after the trade deadline (${rs.trades.deadline})`, cite: rs.trades.source.locator });
+  // Two sources, two deadlines (audit BUG-081): between them the answer is the commissioner's, never "legal".
+  const earlier = rs.trades.disputedEarlierDeadline;
+  if (earlier && date > earlier.date && (!rs.trades.deadline || date <= rs.trades.deadline)) {
+    findings.push({
+      level: "unclear",
+      text: `after ${earlier.source.source}'s trade deadline (${earlier.date}) but not the CBA's (${rs.trades.deadline ?? "none"}): which governs is the commissioner's call (provision ${earlier.provision})`,
+      cite: earlier.source.locator,
+    });
+  }
   const from = `${cap.season.slice(0, 4)}-${cap.offseasonSignedTradeableFrom.value}`;
   if (date < from) findings.push({ level: "note", text: `players signed or extended this offseason cannot be traded before ${from}; signing dates are not read, so check anyone who signed or extended since the summer`, cite: cite(cap.offseasonSignedTradeableFrom) });
   const sa = checkSide(rs, cap, a, b.gives, b.team, findings);

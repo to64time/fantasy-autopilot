@@ -40,6 +40,16 @@ describe("help now", () => {
     expect(l.notes[0]).toMatch(/main roster is full/);
     expect(l.helpNow[0]!.routes.find((r) => r.route === "standard")!.open).toBe("check");
   });
+
+  it("never replaces a player on IR, who is outside the 15 (audit BUG-096)", () => {
+    const base = state({ main: { used: 15, max: 15 } });
+    // An injured star on IR, out for now (ROS 0): the weakest of the active players is still the one replaced.
+    const withIr = { ...base, assets: [...base.assets, { id: "star", name: "Injured Star", values: [0, 1500, 1500, 1400, 1300], main: true, ir: true }] };
+    const below = freeAgentLists([fa("meh", 50, [50, 50, 50, 50, 50])], withIr, opts);
+    expect(below.helpNow).toEqual([]); // worse than every active player: no help now
+    const better = freeAgentLists([fa("x", 500, [500, 500, 500, 500, 500])], withIr, opts);
+    expect(better.helpNow[0]).toMatchObject({ replaces: "Main 12" });
+  });
 });
 
 describe("stash for 2029-30", () => {

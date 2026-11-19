@@ -1,11 +1,12 @@
 # Fantasy Autopilot
 
-A personal system that runs Kyle's fantasy teams — HypeSeason (Yahoo NFL) and the Atlanta Hawks (FODS NBA dynasty) —
+A personal system that runs Kyle's fantasy teams — HypeSeason (Yahoo NFL) and the Atlanta Hawks (Fantrax NBA dynasty) —
 from one shared set of league rules, models and safety checks, at $0 a month.
 
 - **Plan:** [Fantasy Autopilot Build Plan](https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx) · decisions mirrored in
   [`docs/PLAN-SUMMARY.md`](docs/PLAN-SUMMARY.md)
-- **Where we are / what's next:** [`docs/HANDOFF.md`](docs/HANDOFF.md)
+- **Where we are / what's next:** [`docs/HANDOFF.md`](docs/HANDOFF.md) (one page) · Kyle's decisions:
+  [`docs/DECISIONS.md`](docs/DECISIONS.md) · session log: [`docs/history/`](docs/history/)
 - **Working on this with Claude:** [`CLAUDE.md`](CLAUDE.md)
 
 ## Quick start

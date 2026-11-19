@@ -4,7 +4,7 @@
  * own, or held to 7 AM for the quiet hours, or left in the inbox, by the league's switch for its group. A channel that
  * fails goes to `warn`; only every channel failing throws (`PushFailedError`).
  */
-import { type Db, type NoticeDelivery, type NoticeGroup, type Notification, activePushSubscriptions, deliverNotice, dueHeldNotices, leagues, markNoticesFailed, markNoticesSent, markPushResults, snapshots, waitingOnKyleCount } from "@fa/db";
+import { type Db, type NoticeDelivery, type NoticeGroup, type Notification, activePushSubscriptions, deliverNotice, dueHeldNotices, leagues, markNoticesFailed, markNoticesSent, markPushResults, noteChannelHealth, snapshots, waitingOnKyleCount } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { type PushChannels, type PushMessage, type PushOutcome, fromStored, sendAppPush, sendPush, storedMessage } from "@fa/notify";
 import { and, desc, eq, gte, inArray, like } from "drizzle-orm";
@@ -76,6 +76,20 @@ export async function push(
     },
     { warn: opts.warn, ...(opts.now ? { now: opts.now } : {}) },
   );
+  // A channel that just started failing while another delivered (audit BUG-084): one warning on every channel, outside
+  // the inbox (no loop through this function); the exception it opened stays on the to-do until the channel delivers.
+  if (out.newlyFailing?.length && out.result?.delivered.length) {
+    const failing = out.result.failed.filter((f) => out.newlyFailing!.includes(f.channel));
+    const warning: PushMessage = {
+      ntfy: {
+        topic: m.ntfy.topic,
+        title: `Pushes are failing on ${failing.map((f) => f.channel).join(" and ")}`,
+        body: `${failing.map((f) => `• ${f.channel}: ${f.error.slice(0, 200)}`).join("\n")}\nThis push reached you on ${out.result.delivered.join(" and ")}. Fix the failing channel (docs/SETUP.md §5 for Slack, §14 for the app); it is on the to-do until it delivers again.`,
+        priority: 4,
+      },
+    };
+    await sendEverywhere(db, warning, { url: "/exceptions" }, opts).catch((e: unknown) => opts.warn?.("channel warning not sent", { error: (e as Error).message }));
+  }
   return { delivered: (out.result?.delivered ?? []) as PushOutcome["delivered"], failed: (out.result?.failed ?? []) as PushOutcome["failed"], delivery: out.delivery };
 }
 
@@ -122,6 +136,9 @@ export async function releaseHeld(
       sent += b.ids.length;
     } catch (e) {
       await markNoticesFailed(db, b.ids, (e as Error).message).catch(() => undefined);
+      // Every channel refused the held push: each is on the to-do (audit BUG-084).
+      const refused = (e as { failed?: Array<{ channel: string; error: string }> }).failed;
+      await noteChannelHealth(db, { delivered: [], failed: refused?.length ? refused : [{ channel: "every", error: (e as Error).message }] });
       deps.warn?.("held push not sent; the next sweep tries again", { title: b.message.ntfy.title, error: (e as Error).message });
       failed += b.ids.length;
     }

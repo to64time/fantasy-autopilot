@@ -42,7 +42,8 @@ export interface FreeAgentInput {
 
 export interface HawksRosterState {
   /** Every player's values over the window: index 0 = this season's rest of season (0 for the G-League unit). */
-  assets: ReadonlyArray<{ id: string; name: string; values: readonly number[]; main: boolean }>;
+  /** `ir`: on injured reserve, outside the 15 (CBA Pg. 3): his value counts, but he is never the one a pickup replaces. */
+  assets: ReadonlyArray<{ id: string; name: string; values: readonly number[]; main: boolean; ir?: boolean }>;
   /** Main-roster players (two-ways on it included) and the CBA's limit (15, Pg. 3). */
   main: { used: number; max: number };
   twoWay?: { used: number; max: number };
@@ -179,10 +180,11 @@ export function freeAgentLists(free: readonly FreeAgentInput[], state: HawksRost
   if (opts.weights && opts.weights.length !== S) throw new Error(`free agents: ${opts.weights.length} trade weights for a ${S}-season window`);
   const w = opts.weights ? [...opts.weights] : Array.from({ length: S }, (_, s) => opts.decay ** s);
   const den = w.reduce((t, x, s) => t + x * games[s]!, 0);
-  const mainRos = state.assets.filter((a) => a.main).map((a) => ({ name: a.name, v: a.values[0] ?? 0 }));
+  const mainRos = state.assets.filter((a) => a.main).map((a) => ({ name: a.name, v: a.values[0] ?? 0, ir: !!a.ir }));
   const nowBefore = teamValue(mainRos, lineup, (p) => p.v);
   const full = state.main.used >= state.main.max;
-  const weakest = [...mainRos].sort((a, b) => a.v - b.v)[0];
+  // The one a pickup replaces on a full roster counts against the 15: never a player on IR (audit BUG-096).
+  const weakest = [...mainRos].filter((p) => !p.ir).sort((a, b) => a.v - b.v)[0];
   const sixth = [...mainRos].sort((a, b) => b.v - a.v)[lineup.starters - 1]?.v ?? Number.NEGATIVE_INFINITY;
   const byBefore = Array.from({ length: S }, (_, s) => teamValue(state.assets, lineup, (a) => a.values[s] ?? 0));
   const fee: { perMillion?: number; taxRoom?: number } = {};

@@ -32,12 +32,36 @@ function req(name: string): string {
   return v;
 }
 
+/** The NBA season (end year: 2027 = 2026-27) a moment falls in, by its Pacific date: from July on, the next one. */
+export function nbaSeasonAt(now: Date): number {
+  const [y, m] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit" }).format(now).split("-").map(Number);
+  return y! + (m! >= 7 ? 1 : 0);
+}
+
 export const env = {
+  /**
+   * The NBA season the Hawks jobs plan (audit BUG-098): the date's season, so the window rolls in July by itself;
+   * `NBA_SEASON` still overrides it (a re-run of a past season), and `nbaSeasonMismatch` says when it disagrees.
+   */
+  nbaSeason: (now: Date = new Date()): number => {
+    const set = Number(process.env.NBA_SEASON);
+    return Number.isInteger(set) && set > 2000 ? set : nbaSeasonAt(now);
+  },
+  /** When NBA_SEASON is set to another season than the date's: what to say (the Hawks run raises it). */
+  nbaSeasonMismatch: (now: Date = new Date()): string | undefined => {
+    const set = Number(process.env.NBA_SEASON);
+    const dated = nbaSeasonAt(now);
+    return Number.isInteger(set) && set > 2000 && set !== dated ? `NBA_SEASON is ${set} but today's date is in the ${dated} season (${dated - 1}-${String(dated).slice(2)}): the Hawks jobs plan ${set}. Remove NBA_SEASON on Trigger.dev (the date sets it) or set it to ${dated}.` : undefined;
+  },
   databaseUrl: () => req("DATABASE_URL"),
   approvalSecret: () => req("APPROVAL_SECRET"),
   approvalBaseUrl: () => req("APPROVAL_BASE_URL"),
   ntfyServer: () => process.env.NTFY_SERVER ?? "https://ntfy.sh",
-  ntfyTopic: () => req("NTFY_TOPIC"),
+  /**
+   * The ntfy topic: required only while ntfy is on. With it off (Nov 13 2026) every message still carries a topic field,
+   * so a missing one is "" rather than a throw in every job that builds a push (audit BUG-103).
+   */
+  ntfyTopic: () => (ntfyOn(process.env) ? req("NTFY_TOPIC") : (process.env.NTFY_TOPIC ?? "")),
   slackBotToken: () => process.env.SLACK_BOT_TOKEN,
   slackChannel: () => process.env.SLACK_CHANNEL,
   /**

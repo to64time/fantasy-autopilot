@@ -1,0 +1,200 @@
+# Kyle's decisions
+
+Every standing decision Kyle has made, by date (2026, Pacific time), with where it lives in the code or docs. Add a new
+decision at the bottom of its date, with his wording when he gave one; when a decision replaces an earlier one, say so on
+both lines rather than deleting the old one. `CLAUDE.md` carries only what is in force; this file says when and why. The
+session log (`docs/history/`) has the conversations.
+
+## October
+
+**Oct 10**
+- Yahoo browser automation is allowed, reads and writes (revised twice that day). Kyle accepted the terms-of-service
+  and account risk, noting the account is also his main email. Default executor: his own machine (Claude in Chrome or
+  `apps/pc-executor`). Yahoo's API is read-only; the API application stays skipped.
+- Models: every forecast layer gets a proper deep dive (sources, evidence, backtests against the baselines) before it
+  ships; no model change is promoted without beating the current version on the backtest.
+- Out of scope: the Shivnen Invitational (Sleeper).
+
+**Oct 16**
+- A cloud browser on Yahoo is allowed (for the dashboard: scans and moves keep running when his PC is off), under the
+  same ledger, ladder, guardrails and re-read. No Yahoo password is ever stored; a cloud session reuses a signed-in
+  session, stored encrypted, and stops and alerts Kyle when Yahoo asks him to sign in again.
+
+**Oct 17**
+- The cloud browser runs at Browserless, driven from Trigger.dev. Trigger.dev's terms forbid browsing third-party sites
+  from its own servers without a proxy, and GitHub's forbid it on hosted runners: never run a browser against Yahoo
+  (or Fantrax) directly on either (hard rule 7).
+
+**Oct 20**
+- The first NBA job: daily Hawks lineups at 9 AM and 3 PM Pacific, behind Approve.
+
+**Oct 21**
+- Fantrax is where the Hawks' lineup counts this season; FODS is the league's new site, not yet live (its connector stays
+  for the move).
+- Fantrax browser/API automation is allowed, reads and lineup writes (the same terms-and-risk decision as Yahoo), through
+  the ledger, the ladder, Approve and verify-by-re-read. Every other Hawks move is a cap move Kyle makes himself.
+- The Hawks ruleset v1 (`leagues/hawks/ruleset.v1.json`) accepted.
+- Standing instruction: take over his computer and do browser and console steps for him; never hand him a
+  click-by-click list. A secret's value he copies and pastes himself (`CLAUDE.md` → Where sessions run).
+
+**Oct 22**
+- Home is the to-do across leagues (`apps/web/lib/todo.ts`).
+
+**Oct 23**
+- Approve saves right away (`hawks-execute-now`, the wake tokens).
+
+**Oct 24**
+- Hawks lineups on `auto`: each run saves the best lineup itself, even over his own edits that day, and the push after
+  the save lists what changed. A third run 30 minutes before his first tip-off.
+- ESPN's live injury list read at each Hawks run (`newestInjury`).
+
+**Oct 27**
+- Week 7 decisions: once the first lineup an executor saves on Yahoo reads `confirmed`, pickups / waiver claims go behind
+  Approve (`automationAfterFirstSave`, `@fa/db` `settingsInForce`); the later-week rank to be switched on after a dry
+  run (done Oct 30); ATMFL's report-only scans retired (on his PC).
+- The Hawks salaries come from FODS, read in the cloud (a Browserless browser holding `FODS_COOKIE`, My Team and the
+  Rosters page, nightly and on request; every POST refused); a trade partner's roster is read from Fantrax on demand.
+- The Hawks front office charter (`docs/HAWKS-FRONT-OFFICE.md`): every Hawks question through its nine agents and the
+  GM's decision format.
+- Dynasty value (`docs/NBA-DYNASTY.md`); the league map, nightly (`hawks-league`).
+- The site's Settings may set a move type up to Approve; an `auto` level may be lowered, never set from the site. Site
+  edits are kept on `pnpm db:seed` unless `--registry-from-file`.
+- Times for Kyle are Pacific, never bare UTC.
+
+**Oct 28**
+- Compete season 2029-30 (`leagues/hawks/front-office.json`): the league's going rate, expiring vets sold by the trade
+  deadline, contract reminders by push + to-do 14 and 3 days out (`docs/CONTRACTS-BOARD.md`).
+- Other teams' picks on the map and the Trades page; the Slack league reader (his read-only user token,
+  `docs/SLACK-INTEL.md`); the free agents (`docs/FREE-AGENTS.md`).
+- The Hawks Trades page grades over five seasons (`gradeNbaDynastyTrade`).
+
+**Oct 29**
+- HypeSeason lineups always ask first: "yes, always ask first for hypeseason". `set_lineup` stays `recommend` after the
+  first save too (it was `auto`).
+- Supabase SQL runs without asking: "do this automatically and not ask me ... every single time"
+  (`.claude/settings.json` allows `mcp__Supabase__execute_sql`).
+- Every push as a Slack DM in a workspace of his own (`SLACK_BOT_TOKEN` + `SLACK_CHANNEL`).
+- No push means not saved: every executor pass pushes what it saved, could not confirm, or did not make (after the
+  Week 8 T-90's Approve never reached the ledger).
+- NFL custom scans (`docs/DASHBOARD.md` step 6); a hand-started test push.
+- The notifications app: "when you build the app i want to do a deep dive on it with you first" (held Nov 5).
+
+**Oct 30**
+- The later-week rank on since the Friday dry run (`fixtures/models/nfl-v1.json` `laterRank`).
+
+**Oct 31**
+- How Hawks trade ideas think (`docs/TRADE-BRAINSTORM.md`, `front-office.json` `trades`): stay the course; sell the
+  expiring vets and Cam Thomas first; Peterson untouchable; picks back preferred and spent freely (Stepien); the seasons
+  weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0; up to 50% of year-1 salary withheld (flagged to ask the commissioner); lean our
+  way with no cap; up to 3-for-3; ask / expected / walk-away; a nightly Brainstorm page and a Monday digest.
+- Every team's FODS cap table once a month: "maybe monthly just for your info".
+
+## November
+
+**Nov 2**
+- A planner lineup row makes only its own changes on top of Yahoo's lineup now; Kyle's own edits since the plan's roster
+  read are kept (after Week 8's save failed on a locked row).
+
+**Nov 5**
+- Slack posters tied to teams (`leagues/hawks/slack.json` `owners`).
+- Pick values: one number per round (`nba-dynasty-v1.2`), then a first this season or next by its original team's map
+  rank (v1.3) and seconds too (v1.4). "dont ask the commish ask me. but its the same way the nba does it".
+- The brainstorm's asks at the "going rate + cap": their currency at the league's ×0.9, one first at most in the
+  expected version, two in the ask.
+- Rebuilders' weight 0.5 this season (`TIMELINE_FIRST_SEASON`).
+- The Hawks Trades page judges the other side the brainstorm's way (their timeline's window).
+- "Buttons that survive a deploy": every site button posts to `/api/act/<name>`.
+- The notifications app deep dive (`docs/NOTIFICATIONS-APP.md`): step 1 (the inbox) and step 2 (the home-screen app)
+  built after his OK.
+
+**Nov 13**
+- "Turn ntfy off now": ntfy only with `NTFY_ON` (ntfy.sh's anonymous quota is per IP and Trigger.dev's are shared).
+
+**Nov 19** (the November audit, `AUDIT-2026-11.md`)
+- Fix first: "The two Highs", "Silent failures", "Yahoo executor ledger", "Hawks numbers".
+- The trade deadline: "Plan for Dec 31". Fantrax's Dec 31 until the commissioner answers whether the CBA's Jan 15
+  governs (provision `trade-deadline`, audit BUG-081).
+- The NBA studies next: "Harness + early-season level" (H0, then D1, pre-registered).
+- The handoff: "One page + history" (`docs/HANDOFF.md` one page; the log in `docs/history/`; this file; the layout in
+  detail in `docs/ARCHITECTURE.md`).
+- After H0 and D1 (D1 failed, v1.4 stays): ship the branch, "PR, merge, deploy"; the next NBA study, "D4: traded
+  players" (a player's first games for a new team, pre-registered on H0).
+
+---
+
+## As CLAUDE.md worded the teams until Nov 19 2026
+
+Kept verbatim so nothing of the old wording is lost.
+
+### Teams in scope
+- **HypeSeason** — Yahoo NFL redraft, league ATMFL2013 (id 751011), team 6. Scoring, settings and history come from
+  Kyle's `to64time/atmfl` repo. **Yahoo browser automation is allowed, reads and writes** (Kyle's decision, Oct 10 2026,
+  revised twice that day; he accepted the terms-of-service and account risk, noting the account is also his main
+  email). A browser signed in as Kyle may read his league pages and make moves on his team (lineups, add/drop, waiver
+  claims, trade responses/proposals) through the same connector pattern as FODS: every move goes through the ledger,
+  the ramp-up ladder (observe → lineups/IR → waivers → trades), the always-approve guardrails (dropping a valuable player,
+  sending a trade), and verify-by-re-read before anything is Confirmed. Default executor: Kyle's own machine (Claude in
+  Chrome or `apps/pc-executor`). **A cloud browser on Yahoo is allowed** (Kyle, Oct 16 2026, for the dashboard: scans and
+  moves keep running when his PC is off), under the same ledger, ladder, guardrails and re-read. No Yahoo password is
+  ever stored; a cloud session reuses a signed-in session, stored encrypted, and stops and alerts Kyle when Yahoo asks
+  him to sign in again. Never attempt to get past a CAPTCHA or 2FA. Yahoo's API is read-only; the API application
+  stays skipped for now. **Week 7 decisions (Kyle, Oct 27 2026):** once the first lineup an executor saves on Yahoo
+  reads `confirmed`, pickups / waiver claims go behind Approve (`automationAfterFirstSave` in
+  `leagues/leagues.json`, applied from the ledger by `@fa/db` `settingsInForce`); **HypeSeason lineups always ask first**
+  (Kyle, Oct 29 2026: "yes, always ask first for hypeseason": `set_lineup` stays `recommend` after the first save too,
+  every lineup waits for his Approve; it was `auto`); the later-week rank is on since the
+  Fri Oct 30 dry run (`fixtures/models/nfl-v1.json` `laterRank`); ATMFL's report-only scans are retired (on his PC). **The cloud browser runs at Browserless, driven from Trigger.dev** (Kyle, Oct 17 2026):
+  Trigger.dev's terms forbid browsing third-party sites from its own servers without a proxy, and GitHub's forbid it
+  on hosted runners, so never run a browser against Yahoo directly on either (account suspension).
+- **Atlanta Hawks** — 30-team NBA dynasty, The Dynasty Association: head-to-head **points** on **Fantrax** (league
+  `42tulb4qmo1jpsta`, team `ey8ec4urmo1jpsti`), daily lineups of 2 G, 2 F, C, FLEX, two-day matchups, real-NBA-style
+  cap/CBA (`docs/CBA-DIGEST.md`, the CBA itself in `leagues/hawks/cba/`). **Fantrax is where the lineup counts this
+  season (Kyle, Oct 21 2026); FODS (frontofficedynastysports.com) is the league's new site, not yet live** — its
+  connector stays for the move. **The salaries come from FODS, read in the cloud** (Kyle, Oct 27 2026: a Browserless
+  browser holding `FODS_COOKIE` reads My Team and the league's Rosters page, nightly and on request; the cloud FODS
+  browser refuses every POST), and **a trade partner's roster is read from Fantrax on demand** (a site button starts
+  the `hawks-read` task; SETUP §10). **Fantrax browser/API automation is allowed, reads and lineup writes** (Kyle, Oct 21
+  2026, the same terms-and-risk decision as Yahoo): a session signed in as Kyle (in the cloud, his cookie in a
+  Browserless browser, never a request straight from Trigger.dev; his PC as fallback) reads his roster and sets his lineup through the ledger, the ramp-up ladder, Approve and
+  verify-by-re-read. No Fantrax password is ever stored; a login prompt or CAPTCHA stops the connector and alerts Kyle.
+  Every other move (signings, waivers, two-way declarations, up/down moves, trades, renouncements, extensions) is a cap
+  move posted on WordPress and made by Kyle himself; the system may grade and remind, never act. Kyle is not the
+  commissioner (Memphis is); commissioner-only controls are never used on either site (`adminMode: false` on Fantrax;
+  the FODS write gate). Surveys: `docs/fantrax-survey.md`, `docs/fods-survey.md`. First NBA job (Kyle, Oct 20): daily
+  lineups at 9 AM and 3 PM Pacific and (Oct 24) 30 minutes before his first tip-off, behind Approve until **Oct 24,
+  when Kyle put them on `auto`**: each run saves the
+  best lineup itself (even over his own edits that day) and the push after the save lists what changed.
+  **The Hawks front office charter (Kyle, Oct 27 2026): `docs/HAWKS-FRONT-OFFICE.md`.** Every Hawks question is
+  answered through its nine agents (GM, Capologist, Trade Desk, Scouting, Points & Lineups, Contracts, League
+  Intelligence, Red Team, Operations) and the GM's decision format; Operations surfaces deadlines within 14 days at the
+  start of a session and drafts WordPress / Slack posts, which Kyle posts himself. **Compete season 2029-30** (Kyle,
+  Oct 28 2026; `leagues/hawks/front-office.json`, with the league's going rate, expiring vets sold by the trade deadline (**Dec 31 on Fantrax, Jan 15 in the CBA: Kyle
+  plans for Dec 31 until the commissioner answers**, Nov 19 2026, provision `trade-deadline`, audit BUG-081), and
+  contract reminders by push + to-do 14 and 3 days out): the contracts board (`docs/CONTRACTS-BOARD.md`). **How trade
+  ideas think (Kyle, Oct 31 2026; `docs/TRADE-BRAINSTORM.md`, `front-office.json` `trades`):** stay the course, sell
+  the expiring vets and Cam Thomas first, Peterson untouchable, picks back preferred and spent freely (Stepien), the
+  seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0, up to 50% of year-1 salary withheld (flagged to ask the commissioner),
+  lean our way with no cap, up to 3-for-3, ask / expected / walk-away, a nightly Brainstorm page and a Monday digest.
+- Out of scope: the Shivnen Invitational (Sleeper).
+
+### Where sessions run
+- Start every Fantasy Autopilot session from **this repo** (`to64time/fantasy-autopilot`): the desktop app or web session
+  opened on this repo, or `claude remote-control` run in this repo's folder. Never start one from another repo: a session
+  that opens in another checkout has the wrong working directory and branch, and nothing in this plan applies there.
+- **Supabase SQL runs without asking, every time** (Kyle, Oct 29 2026: "do this automatically and not ask me ... every
+  single time"). The repo's `.claude/settings.json` allows `mcp__Supabase__execute_sql`, read when a session starts on
+  this repo; never ask Kyle before a query. A session that started elsewhere and attached the repo later does not load
+  it: then say in one line that a new chat opened on this repo skips the prompt. Writes to the production database
+  still go the repo's way (schema through a migration and Set up database, moves through the `@fa/db` ledger).
+  Kyle's other projects are unrelated to this one and are never read, mentioned or built on here.
+- Anything that needs Kyle's signed-in browser, secrets or platform consoles (Yahoo reads/writes, SETUP.md §1-4, §8
+  and §9, `apps/pc-executor`) needs a session on Kyle's machine, not a cloud container.
+- **Kyle's standing instruction (Oct 21 2026): take over his computer and do these steps for him.** Never hand him a
+  click-by-click list for a browser or console task (DevTools, Trigger.dev, Vercel, Supabase, Fantrax, Yahoo pages).
+  In a session with computer-use or browser tools, do it: open the apps, navigate, click, fill the forms. In a cloud
+  session without them, say in one line that the chat needs his computer attached (Claude desktop app with Computer
+  use on, or + → Devices on claude.ai) and that he should start the chat there with the task named; do not explain
+  the steps again. The one exception is a secret's value (a session cookie, a password, an API key): he presses
+  Ctrl+C and Ctrl+V himself at the moment named, so the value never enters a chat transcript; everything around it
+  is done for him. Never read a secret off his screen into the chat.
+

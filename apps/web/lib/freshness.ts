@@ -31,7 +31,12 @@ export interface FreshnessInput {
 const PASS_LATE_MS = 12 * 60_000;
 const PASS_GONE_MS = 6 * 3_600_000;
 const ROSTER_OLD_MS = 24 * 3_600_000;
+/** The worker's freshness gate holds a Yahoo league's plans on a roster read older than this (audit BUG-083). */
+const ROSTER_HOLDS_MS = 36 * 3_600_000;
 const PLAN_OLD_MS = 36 * 3_600_000;
+/** A Yahoo league plans at each T-90, the Sunday plan and the waiver evening: four days without one is late, eight is stopped. */
+const NFL_PLAN_LATE_MS = 4 * 86_400_000;
+const NFL_PLAN_GONE_MS = 8 * 86_400_000;
 
 function who(holder: string): string {
   return holder.startsWith("pc:") ? "your PC" : holder.startsWith("cloud:") ? "the cloud browser" : holder;
@@ -59,9 +64,22 @@ export function describeFreshness(input: FreshnessInput): Chip[] {
     const plan = input.plans.get(l.id);
     if (l.platform === "yahoo") {
       chips.push(executorChip(l.id, input.leases.find((x) => x.leagueId === l.id), now));
-      chips.push(read
-        ? { key: `read:${l.id}`, leagueId: l.id, tone: now.getTime() - read.getTime() > ROSTER_OLD_MS ? "warn" : "ok", text: `${l.name} rosters ${when(read, now)}`, title: `Last read from Yahoo ${ago(read, now)}.` }
-        : { key: `read:${l.id}`, leagueId: l.id, tone: "warn", text: `${l.name}: rosters never read`, title: "Run read --week N on the PC once." });
+      if (read) {
+        // The age in the text, not only on hover, and red once the plans hold on it (audit BUG-083: an 8-day-old read
+        // looked the same amber as a 25-hour-old one).
+        const age = now.getTime() - read.getTime();
+        const tone: Tone = age > ROSTER_HOLDS_MS ? "bad" : age > ROSTER_OLD_MS ? "warn" : "ok";
+        const title = tone === "bad" ? `Last read from Yahoo ${ago(read, now)}: plans hold until Yahoo is read again. Start the PC loop or the cloud browser.` : `Last read from Yahoo ${ago(read, now)}.`;
+        chips.push({ key: `read:${l.id}`, leagueId: l.id, tone, text: `${l.name} rosters ${when(read, now)}${tone === "ok" ? "" : ` (${ago(read, now)})`}`, title });
+      } else {
+        chips.push({ key: `read:${l.id}`, leagueId: l.id, tone: "warn", text: `${l.name}: rosters never read`, title: "Run read --week N on the PC once." });
+      }
+      // The plan's age too, so a stopped planner shows while the PC keeps reading.
+      if (plan) {
+        const age = now.getTime() - plan.getTime();
+        const tone: Tone = age > NFL_PLAN_GONE_MS ? "bad" : age > NFL_PLAN_LATE_MS ? "warn" : "ok";
+        chips.push({ key: `plan:${l.id}`, leagueId: l.id, tone, text: `${l.name} plan ${when(plan, now)}${tone === "ok" ? "" : ` (${ago(plan, now)})`}`, title: tone === "ok" ? undefined : "No plan run for days: check the watchdog's notices on the to-do and Trigger.dev's runs." });
+      }
     } else {
       chips.push(plan
         ? { key: `plan:${l.id}`, leagueId: l.id, tone: now.getTime() - plan.getTime() > PLAN_OLD_MS ? "warn" : "ok", text: `${l.name} plan ${when(plan, now)}`, title: read ? `Roster last read from ${l.platform} ${ago(read, now)}.` : undefined }

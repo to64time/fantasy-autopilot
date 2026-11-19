@@ -282,3 +282,17 @@ describe("NBA rest-of-season P(plays) of a rotation player back from an absence 
     expect(rosPlayRate(starter, fixture.params)).toBeCloseTo(Math.min(1, rosBlendRate(starter, fixture.params) + v), 10);
   });
 });
+
+// Last in the file: `game()` dates rows from a shared counter, so a test placed earlier shifts every later fixture.
+describe("NBA projection skips exhibitions", () => {
+  it("ignores an All-Star row (season_type 2, no NBA team), as the backtest did (audit BUG-079)", () => {
+    const fit = { version: "t", fittedAt: "t", method: "minutes-rate" as const, params: base };
+    const nba = [game(2026, 34, 30), game(2026, 36, 32)];
+    const withAllStar = [...nba, game(2026, 8, 4, { team: undefined, opponent: undefined })];
+    const a = projectNba({ ruleset, position: "G", history: nba, fit })!;
+    const b = projectNba({ ruleset, position: "G", history: withAllStar, fit })!;
+    expect(b.minutes).toBeCloseTo(a.minutes!, 9);
+    expect(b.expected).toBeCloseTo(a.expected, 9);
+    expect(b.games).toBe(2);
+  });
+});

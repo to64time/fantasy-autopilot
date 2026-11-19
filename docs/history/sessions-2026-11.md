@@ -1,0 +1,491 @@
+# Session log — November 2026
+
+Add-only history of the work sessions, newest first. Never required reading: the current state is in
+`docs/HANDOFF.md` (one page), Kyle's decisions in `docs/DECISIONS.md`. Add each session's entry at the top; leave older
+entries as they were written.
+
+---
+
+## Session 4d, Thu Nov 19 — the November audit, its fixes, the handoff on one page (branch `claude/hopeful-planck-4f0ypo`)
+A cloud chat on this repo, from `origin/main` at `86705c7` (PR #106, ntfy off).
+- **The audit (read-only, Kyle's brief):** `AUDIT-2026-11.md`, BUG-079 … BUG-158 (2 High, 21 Medium, 57 Low), the NBA
+  model deep dive (every study reproduces exactly; this season runs +1.32 points high in the band; the opponent
+  exponent is unstable; the synthetic rosters inflate lineup gains about 2.5×; ghost samples, BUG-099; the aging curve
+  8-13% high; Fantrax's posted points match the ruleset on 109 of 112 Hawks player-days; GTD 190 / 380 played, OUT
+  0 / 1,986) and a ranked, pre-registered study plan (§4.5: D1, G1, D2, Y1, D3, L1, Y2, D4). BUG-082 downgraded to Low
+  after the data refuted it. Commits `96e92d7`, `1506adb`, `15bda82`.
+- **Kyle's picks (multiple choice):** bugs "The two Highs, Silent failures, Yahoo executor ledger, Hawks numbers"; the
+  deadline "Plan for Dec 31"; NBA "Harness + early-season level"; handoff "One page + history".
+- **Fixed, tested, pushed (not merged, not deployed):**
+  - `a76beda` the two Highs: BUG-079 (All-Star rows dropped from the box scores and the projection's history; the
+    `backtest:nba` numbers byte-identical) and BUG-080 (the watchdog, `apps/worker/src/lib/watchdog.ts`: heartbeats from
+    the planner, `plan-and-alert` and `hawks-daily`; `scans-dispatch` raises `job-missed`, non-blocking, one push).
+  - `aa9e234` the deadline (BUG-081): Fantrax's Dec 31 in the calendar and the contracts board; the CBA's Jan 15 kept
+    as `cba-trade-deadline`; `disputedEarlierDeadline` in the ruleset (`checkTradeSalary` says "unclear" between them);
+    provision `trade-deadline` ask-commissioner.
+  - `c9a244d` the silent failures: BUG-083 (the Yahoo roster read in the stale-data guard, 36 h), 084 (a failing push
+    channel is an exception and one warning), 085 (a T-90's ring through the quiet hours), 094 (`stale-sources` for
+    the Hawks), 103 (`NTFY_TOPIC` optional with ntfy off).
+  - `f4522b3` the Yahoo executor's ledger states: BUG-088-092 (the trade mark cleared on `NotPostedError`; an accept
+    confirmed only from the roster; no second proposal; `planBase` against a newer save; a stream's add confirmed
+    before its start step).
+  - `f064ac1` the Hawks numbers: BUG-154 (both opponents' odds), 155 (Claxton / Holland aliases), 156 (the grade scores
+    the saved lineup), 096 (no free agent over an IR player), 097 (next season ranks the map when this one is over),
+    098 (the season from the date).
+  - `pnpm check` clean; `pnpm test` 156 files, 1,328 passed, 5 skipped.
+- **Status, 2:17 PM PST (Supabase):** Hawks lineups confirmed through today's 9:00 AM run; the league map Nov 18 11:39
+  PM; FODS signed out since Oct 31 (`fods-login-required` open); one Hawks `set_lineup` from Oct 23 still
+  `awaiting_approval` (from before `auto`). HypeSeason: last plan Nov 17 6 PM; the executor's last pass Nov 2 3:35 PM,
+  the roster read Nov 2 2:28 PM; Week 11's `set_lineup` proposed; no Yahoo lineup has ever been confirmed. 0 phones.
+- **The handoff on one page (Kyle's pick):** this log moved out of `docs/HANDOFF.md` into `docs/history/`, Kyle's
+  dated decisions out of CLAUDE.md into `docs/DECISIONS.md`, the long layout into `docs/ARCHITECTURE.md` (`9faf63f`).
+- **H0, the NBA harness (Kyle's pick, `fbe8eca`):** the season-boundary and first-game fixes (BUG-099, BUG-145), 2023
+  as burn-in (downloaded to `data/raw/nba/`), 2027 frozen as the holdout, league-like lineups (30 × 15 drafted monthly;
+  Fantrax-like eligibility from 350 league players read from Fantrax in Supabase: ESPN gives one position, Fantrax
+  often two; 40.7% of roster-nights cannot fill every slot, the real league 41%), two-way SEs, per-season tables, the
+  multiplicity ledger. Re-baseline: v1.4 +3.02 ± 0.25 vs V0 (old rosters +8.86); P(plays) +2.19, returned +0.042
+  (z 3.8), context +0.029, ramp +0.005. The opponent exponent drifts (0.98 / 1.03 / 1.25); the first game back runs
+  0.87-0.93 a season against the shipped 0.948.
+- **D1, the early-season level:** pre-registered and committed (`fbe8eca`, 3:11 PM PST), run at 3:12 PM PST with
+  `--record`. **Fails; v1.4 stays.** Train 2024-2025 band bias +0.52 ± 0.10 over team games 1-20 (+1.21 in 1-5); test
+  2026 +0.11 ± 0.20 (z 0.5 against the bar 3.0), so C3 (selected on train) over-corrects to −0.39. Lineups move
+  little (C3 early +0.046 ± 0.023). Movers' train factors 0.92 / 0.91 / 0.97: a lead for D4. Ledger at 33 on 2026.
+- **Tests:** a test that pinned the ledger's count at 30 now reads the count from the file.
+
+## Session 4c, Thu Nov 5 (from 12:40 PM PST) — Slack names, the brainstorm study (plan, B1 run)
+A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Branch `claude/dazzling-mayer-897dcd` (4b's
+handoff-only commit cherry-picked onto it). Kyle pasted 4b's summary.
+- **Status, 12:50 PM PST (Supabase):** the PC loop is still off (`last_pass_at` Mon Nov 2 3:35 PM PST, last roster read
+  Mon 2:28 PM PST); Week 9's lineup `proposed` and the Gesicki add/drop `alerted`, untouched. `list_computer_folders`:
+  his PC's `PDS` folder still not offered to cloud sessions, so the loop update needs a chat on his PC before the
+  ~3:45 PM PST T-90 (BAL 5:15 PM PST). Hawks: Thursday's 9 AM plan ran, none of his players play (no moves); FODS still
+  signed out. Deadlines within 14 days: Nov 15 (offseason signings become tradeable).
+- **Kyle (multiple choice): "Tie Slack posters", "Trades Grade = brainstorm", "Brainstorm study".**
+- **Slack names (Kyle: "Yes, all right"):** `leagues/hawks/slack.json` `owners` by Slack user id: Cavs-kyle
+  (U06UVC6L927) → Cleveland, Zach (Magic) (U05371EPR0W) → Orlando, OKC JasonN (U08RMBCEHDW) → Oklahoma City; a new
+  `notTeams` list (WOJ Bombs, Billy the Kid Sports Agency, The Boys Sports Agency): their posts stay in the talk, never
+  matched to a team, not listed as unmatched (`parseLeagueTalk` `notTeams`; the worker reads it). Cleveland's open-to-all
+  trade-block post (Nov 4: "Looking for picks, young players and cap flexibility") now counts for Cleveland. Three other
+  accounts match nothing and have not posted in 30 days ("Cleveland Cavs", "Cleveland Cavs (Elijah)", "Matt Hunt
+  (OKC)"); if one posts it shows as unmatched. Reaches the worker with **Deploy jobs**.
+- **The Trades page judging the other side the brainstorm's way:** built here too, but **another chat (4b's,
+  `claude/affectionate-darwin-kxkv2d`) shipped the same feature first** as PR #97 (merged 1:27 PM PST, `92dd797`:
+  `gradeNbaDynastyTrade` `theirs`, the compete season from the `hawks-contracts` snapshot). This chat's duplicate was
+  dropped before merge and the branch rebuilt on main. Still open: the League tab's ideas judge the other side by
+  timeline alone (a third figure). Two chats were working on the repo at once: check `origin/main` before building.
+- **Checks (before the rebuild on main):** `pnpm typecheck` clean; `pnpm test` 143 files, 1,221 passed, 5 skipped.
+- **The brainstorm study (`docs/BRAINSTORM-STUDY.md`, plan only, nothing run):** Kyle (multiple choice): part A "Learn
+  it from real trades", trade log "check #woj-bombs", part B "Both, B1 first". **#woj-bombs holds 3 trades** in the
+  reader's 90 days (Aug 4, 6, 20; FODS's feed, each linking FODS's `/nba/trades`), far short of the ~60 part A needs:
+  the full log is likely FODS's `/nba/trades` page, readable once `FODS_COOKIE` is fresh. Part B runs on NBA draft
+  history (data downloaded again: `data/raw` is gitignored).
+- **B1 run (rules committed first, `0fa34f7` 1:23 PM PST, `2bce191` after the rebuild; run 1:25 PM PST):** `pnpm backtest:nba:picks` (new:
+  `packages/backtest/src/nba-picks.ts`, `tools/backtest-nba-picks.ts`, report `docs/backtest/brainstorm-b1.json`).
+  Each roster reduces to its 6th-best value a season (a player worth x adds max(0.3x, x − 0.7·v6), tested against
+  `teamValue`): `fixtures/hawks/league/lineup-sixth-2026-11-04.json` from the Nov 4 night's map. S1 reproduced exactly
+  (R0 2293, S1 2116). **Round level (every live pick): P1 passes** (summary 1590.4 → 1565.0, P1 − P0 −25.6, 90%
+  interval [−46.8, −4.6]); today's round value undervalues a pick's lineup gain by 60-100 points a season. **Slot
+  level: P0 stays** (−8.0 [−22.0, +7.7]). Not live: the mapping into `pickWindowValues` is the next step, shown to
+  Kyle first (docs/BRAINSTORM-STUDY.md → Results).
+- **Shipped: PR #98** (Slack names, the study plan, B1) merged 2:03 PM PST (`6797144`, CI green on its head).
+- **Pick values v1.2 (Kyle, multiple choice: "One number per round", then after the before/after "Ship one number
+  (v1.2)"):** `fixtures/models/nba-dynasty-v1.json` is now `nba-dynasty-v1.2` (built on v1.1 by `pnpm
+  backtest:nba:picks --write-fit ... --version nba-dynasty-v1.2`): the fit's `draft.round` holds, per career year, the
+  value whose lineup gain on the median league roster equals the round's mean outcome gain; `roundPickValue` reads it,
+  so every pick table (plan, map, brainstorm, Trades page) follows. A 1st 629 / 826 / 901 / 893 → 866 / 1050 / 1090 /
+  1078 a season; a 2nd 161 / 219 / 225 / 236 → 168 / 265 / 300 / 367. `backtest:nba:dynasty --write-fit` keeps the
+  block (`buildOnLive` with `draft` nested). Checked before shipping: the Nov 4 brainstorm rebuilt from the real map
+  (scratch, salary checks off; v1.1 reproduces 4b's dry run exactly) still has 22 ideas and 18 firsts asked, the asks
+  moving to 2029-30 firsts and more contender / middle buyers. The worker test's Miami got later picks (a near first now
+  costs a rebuilder more than an old vet is worth). Pick wording on the site and in the grade's reasons updated.
+  `pnpm test` 144 files, 1,227 passed, 5 skipped; typecheck clean. **Shipped (Kyle: "merge and deploy when CI is
+  green"):** PR #99 merged 2:56 PM PST (`18be3fc`, CI green on its head); **Deploy jobs** run 46 (42125670130) green
+  2:56-2:57 PM PST, carrying #98's Slack names too. First live: the next hourly Slack read (names), tonight's 11:40 PM
+  PST map and brainstorm and Friday's 9 AM Hawks plan (v1.2 pick values). **To check after tonight's sweep:** the
+  `hawks-brainstorm` snapshot's idea count and firsts asked (the rebuild said 22 and 18), and the `hawks-league-talk`
+  snapshot's `unmatchedOwners` (should be empty).
+- **B2 run (Kyle: "start B2"; rules committed first, `1e02cb8` 3:05 PM PST; run 3:07 PM PST):** `pnpm backtest:nba:slots`
+  (`packages/backtest/src/nba-slots.ts`, `tools/backtest-nba-slots.ts`, report `docs/backtest/brainstorm-b2.json`). A
+  team's own first valued by its strength now (rank by point differential over its first 10 games, NBA 2005-2026,
+  the league's lottery as read for the study) **passes for this season's draft** (RMSE 984.2 → 791.7, −191.7
+  [−265.1, −121.0]) **and next season's** (→ 923.7, −61.0 [−99.6, −25.2]); 2 and 3 seasons out stay at the round mean.
+  A top-5 team's first this season ≈ 0.6 of the round average, a bottom-5 team's ≈ 1.3. Not live: needs the
+  commissioner's answers on the lottery and Kyle's choice of how it meets v1.2's round values.
+- **B2 under the NBA's own draw, then v1.3 (Kyle: "dont ask the commish ask me. but its the same way the nba does it so
+  study the nba rules", "Scale by ratio", "Build it, PR, merge, deploy"):** the NBA's 3-2-1 lottery (all 16 drawn,
+  37 balls, the bottom three's floor at 12th applied by moving them up after a free draw) reproduces the published
+  odds; B2 re-run with it, same decisions. `nba-dynasty-v1.3`: a first this season and next × the ratio for its
+  original team's map rank (0.617 … 1.32 this season, 0.759 … 1.228 next), `draft.byRank`, `@fa/planner`
+  `nba/pick-ranks.ts`; the map, the brainstorm and the Trades page price picks by it; the plan's table stays by
+  round with `pickRanks` beside it. The Nov 4 brainstorm rebuilt: 23 ideas, 18 firsts asked; Kyle's own 2027 firsts
+  from ATL / CLE / MIA × 1.32, the Clippers' × 0.617.
+- **League tab = brainstorm (Kyle, multiple choice, after "keep building"):** `leagueIdeas` takes `currency`: what
+  the other side's rising young players add counts at the league's × 0.9, the rest by their timeline's window, as the
+  brainstorm and the Trades page count it (property test: equal to `gradeNbaDynastyTrade` with `theirs` on random
+  rosters). The sweep passes `isCurrency` with tonight's ages and the compete season. Live with the next sweep after
+  **Deploy jobs**.
+- **B2-2nd (Kyle: "keep building"; rules `1b42a27` 3:53 PM PST, run 3:54 PM PST):** a team's own second by its
+  strength now, its slot by the NBA's order (inverse lottery 31st-46th, playoff teams 47th-60th): passes at k = 0
+  (−30.9 [−43.1, −18.1]) and k = 1 (−9.5 [−15.7, −2.8]), not 2-3. Ratios k = 0: 0.697 … 1.201; k = 1: 0.811 … 1.16.
+  **Shipped as `nba-dynasty-v1.4`** (Kyle: "Yes, add it to the PR"): `round: 2` rows in `draft.byRank`;
+  `pickRankRatio` reads the row for the pick's round; the tool's `--write-fit` replaces only that round's rows.
+- **Shipped (Kyle: "Build it, PR, merge, deploy"; "Yes, add it to the PR"):** PR #100 (B2, B2-2nd, v1.3 → v1.4, League
+  tab = brainstorm) merged 4:15 PM PST (`0998a17`, CI green on its head `b22419a`); **Deploy jobs** run 47
+  (42135489534) green 4:15-4:16 PM PST. First live: tonight's 11:40 PM PST map, ideas and brainstorm; the plan's pick
+  table carries `pickRanks` from Friday's 9 AM Hawks plan. **To check after tonight's sweep:** the `hawks-brainstorm`
+  idea count and firsts asked (the rebuild said 23 and 18 with firsts' ratios; seconds add a little), the map's pick
+  values, the League tab's `themPerGame` on ideas with a young player.
+- **Rebuilders' weight (Kyle, after "keep building", multiple choice: "Rebuilders' weight now", "0.5 this season"):**
+  `timelineWeights` (`@fa/planner` `nba/league.ts`, `TIMELINE_FIRST_SEASON`): a rebuilder's window is 0.5 / 0.9 /
+  0.81 / …, in the brainstorm, the League tab's ideas and the Trades page. Nov 4 data rebuilt (v1.4): 23 ideas, 18
+  firsts; buyers rebuilders 15 → 12, middle 4 → 7; Kuzma to Philadelphia / Golden State / Toronto (+1.75) instead of
+  Chicago / Cleveland / Utah (+2.64). Part A (fit from trades) still waits for FODS's trade log.
+- **B1-roster (rules `dc1f7ff` 4:37 PM PST, run 4:38):** the exact pick value per roster beats v1.2's one number on
+  B1's test pairs, 1576.5 → 1565.0 (−11.4 [−13.9, −8.9]): passes, but small (v1.2 already has about 55% of the
+  round-level gain). **Kyle: "Skip it"**: not built; v1.2's one number stays.
+- **Shipped: PR #101** (rebuilders 0.5 this season, B1-roster) merged ~4:57 PM PST (`699b647`, CI green on its head
+  `0437bb0`); **Deploy jobs** run 48 (42140628491) green 4:58-4:59 PM PST.
+- **Buttons that survive a deploy (Kyle, multiple choice after "keep building"):** a server action's id changes with
+  every build (Next.js 16 keeps them unguessable; Vercel's skew protection is a paid plan), so a page opened before a
+  deploy posted taps into nothing. Every site button (23 forms: the to-do's Approve / Reject / Done / Skip / Cancel,
+  Clear, the read buttons, trades, lineup, brainstorm, league, settings, exceptions) now posts to the fixed
+  `/api/act/<name>` (`apps/web/app/api/act/[name]/route.ts`, `lib/act.ts` `runFormAction`, `lib/act-registry.ts`
+  `FORM_ACTIONS`): the same server action runs, its redirect comes back as a 303 with its flash, an error comes back
+  as a flash instead of a blank page, a name the build does not know asks for a reload, another site's post is
+  refused (Origin, else Referer; the session cookie is SameSite=Lax and the middleware checks it). The Exceptions page's
+  inline action moved to `app/actions.ts` (`resolveExceptionFromSite`) and the page shows the flash. Only the sign-in
+  stays a server action. Tests: `apps/web/test/form-act.test.ts` (the rules, with Next's real `redirect`, which pins
+  the internal helpers `isRedirectError` / `getURLFromRedirectError` a Next upgrade could move; every actions file's
+  exports registered; no form left on a server action) and `form-act-route.test.ts` (the route's 303 / 403). Live with
+  Vercel's deploy after merge (the worker is unchanged). Pages already open keep the old buttons until reloaded once.
+  **Shipped (Kyle: "Merge when green"):** PR #102 merged 5:19 PM PST (`2b41432`, CI green on its head `4bb8dcd`);
+  Vercel deploys the site from main. **To check:** one tap on the to-do or a 👍 after reloading answers with its flash.
+- **HypeSeason, Thu 3:45 PM PST:** the T-90 plan ran and re-alerted Week 9's lineup (`awaiting_approval`: Murray, Andrews,
+  Sutton to the bench; Caleb Williams, Juwan Johnson, Mike Evans in). The PC loop was still off (last pass Mon 3:35 PM
+  PST), so nothing could save on Yahoo before Andrews (BAL) locked at 5:15 PM PST.
+- **Open (study):** part A (the rebuilders' weights fitted from real trades) waits for FODS's trade log
+  (`/nba/trades`, a fresh `FODS_COOKIE`). B1-roster (the exact value per roster) passed but small and was skipped by
+  Kyle; B2 and B2-2nd shipped (v1.3, v1.4).
+- **A signed-out tap (after "keep building", 5:45 PM PST; follow-up to the buttons):** a button posted without a valid
+  session used to be re-posted to the sign-in page (the middleware's 307) and, once signed in, sent to
+  `/api/act/<name>` with a GET, a blank 405. Now (`apps/web/lib/sign-in.ts` `signInFirst`, used by the middleware) a
+  post goes to the sign-in page with a 303 and `next` = the page it was tapped on (the Referer, on this site only;
+  else home); the tap itself is not made, so Kyle taps it again there. A GET of `/api/act/<name>` goes home. A page
+  load keeps its 307 and its own path. Tests `apps/web/test/sign-in.test.ts`. `pnpm typecheck` clean; `pnpm test`
+  149 files, 1,259 passed, 5 skipped. Vercel built PR #102 (status on its head 5:04 PM PST); the production site
+  cannot be reached from a cloud chat (the proxy refuses `*.vercel.app`), so the flash check stays Kyle's.
+- **Shipped: PR #103** (the signed-out tap) merged 6:05 PM PST (`06b4218`, CI green on its head `24d2d7d`); Vercel
+  deploys the site from main (the worker is unchanged). The branch was restarted from main after the merge.
+- **The notifications app deep dive (Kyle, multiple choice after the merge: "Notifications deep dive"; 5:55-6:10 PM
+  PST, three rounds):** written up in `docs/NOTIFICATIONS-APP.md` (his answers, what the iPhone allows, how it works,
+  the build in three steps). In short: a home-screen web app ($0) with its own web push, and the Slack DM ringing
+  too (both ring everything that rings); one inbox with All / HypeSeason / Hawks tabs as the app's start page; per
+  league, each of six groups rings or stays in the inbox (decisions, warnings, outcomes and intel ring; reminders and
+  reports inbox only); quiet hours 11 PM-7 AM PT except an Approve with a lock before 7 AM; the badge counts what
+  waits on him; Slack follows the same switches; a tap opens the item itself; iPhone only; history kept for the
+  season; ntfy off after a trial week. The iPhone shows no buttons in a web push (Approve is two taps from the app;
+  Slack keeps its one-tap buttons). The push inventory behind the groups: 32 kinds, 6 dormant today.
+  **Nothing built: the write-up waits for Kyle's OK**, then step 1 (inbox, groups, quiet hours).
+- **Notifications step 1 built (Kyle, multiple choice: "OK, build step 1"; 6:15-6:40 PM PST):**
+  - Every push is recorded in a new inbox (`notifications`, migration 0009), then rings, waits for 7 AM, or stays in
+    the inbox, by the league's switch for its group.
+  - `/inbox` with All / HypeSeason / Hawks tabs; Settings → Notifications; quiet hours 11 PM-7 AM PT with a 7 AM
+    `notify-release` run and a 15-minute sweep. Slack and ntfy follow the switches.
+  - The Hawks' ntfy button says "Open Fantrax".
+  - Details and the small differences from the plan: `docs/NOTIFICATIONS-APP.md` → "Step 1 as built".
+  - `pnpm typecheck` clean; `pnpm test` 151 files, 1,283 passed, 5 skipped.
+  - The page could not be opened from this chat (no database here, and the proxy refuses `*.vercel.app`): the
+    Vercel preview is the first look.
+  - **After merge:** Set up database (0009), then Deploy jobs. Until then pushes ring as before.
+- **Step 1 shipped (Kyle: "Merge when green, go live"):**
+  - PR #104 merged 6:58 PM PST (`5eb7ce7`, CI green on its head `d9aa99a`).
+  - **Set up database** run 14 green 6:58-6:59 PM PST: `notifications` exists, RLS on.
+  - **Deploy jobs** run 49 green 7:00-7:01 PM PST.
+  - From the next push on, every alert is in the inbox.
+  - **To check:** after the next Slack read (hourly) or Hawks plan, `notifications` has rows. At 7 AM Friday the
+    `notify-release` run is booked by the 4 AM planner.
+- **Notifications step 2 built (Kyle: "keep building", 6:45 PM PST on):**
+  - The home-screen app: manifest, icons, service worker, `/devices` (sign this iPhone up, the phones, a test push,
+    turn one off), `push_subscriptions` (migration 0010).
+  - An `app` channel beside ntfy and Slack (`web-push`), a tap opening `/n/<id>`, and the badge = what waits on Kyle.
+  - Details: `docs/NOTIFICATIONS-APP.md` → "Step 2 as built"; Kyle's steps: SETUP §14.
+  - Dormant until the VAPID keys are set: `pnpm vapid:keys` **on his PC**, both values into Trigger.dev and Vercel
+    (Production), then Deploy jobs and a Vercel redeploy. Then add the site to the Home Screen and turn notifications
+    on.
+  - `pnpm typecheck` clean; `pnpm test` 155 files, 1,297 passed, 5 skipped; `next build` passes.
+  - Rendered locally at phone width: `/devices` reads right, and the manifest, `sw.js` and icons answer without a
+    sign-in.
+- **Step 2 shipped (Kyle: "PR, merge when green"):**
+  - PR #105 merged 7:26 PM PST Nov 5 (`a61d815`, CI green on its head `ca88d6c`).
+  - **Set up database** run 15 green 7:26 PM PST: `push_subscriptions` exists, RLS on.
+  - The chat's worker was paused until Thu Nov 12; **Deploy jobs** run 50 green 10:18-10:19 AM PST Nov 12 (the worker's
+    app channel and the release through it).
+  - Still dormant: the VAPID keys are Kyle's step on his PC (SETUP §14).
+- **Six days of the inbox (checked Thu Nov 12, 10:17 AM PST, Supabase):** 11 rows since Nov 6.
+  - Six Hawks "lineup changed" outcomes rang at 9 AM, and the Monday trade digest.
+  - Tuesday's scorecard stayed in the inbox only (reports default).
+  - Tuesday's 6:25 AM HypeSeason trade ideas were held for the quiet hours and rang at 7:00 AM.
+  - The Tuesday 6 PM waiver alert rang (decision).
+  - **Every ringing push reached Slack; ntfy refused every one** (`429 daily message quota reached`: ntfy.sh's
+    anonymous quota is per IP, and Trigger.dev's servers share one; the known Oct 28 issue). So ntfy has delivered
+    nothing all week, and step 3 (ntfy off) costs nothing.
+- **Step 3, ntfy off (Kyle, Fri Nov 13, multiple choice: "Turn ntfy off now"):** `sendPush` sends to ntfy only with
+  `NTFY_ON` (`@fa/notify` `ntfyOn`), on Trigger.dev and on the PC; Slack and the app's phones ring; with no channel at
+  all a push fails "no push channel is set up". `NTFY_TOPIC` stays set (the messages still carry it). SETUP §4-5,
+  `docs/NOTIFICATIONS-APP.md` step 3. `pnpm typecheck` clean; `pnpm test` 155 files, 1,299 passed, 5 skipped. Live
+  with **Deploy jobs** after its merge.
+- **Next (Kyle picks):**
+  - The VAPID keys on his PC (`pnpm vapid:keys`, SETUP §14), then Add to Home Screen and turn notifications on.
+  - The NFL studies' re-run (on hold by Kyle).
+  - On his PC: the loop update, the Yahoo cloud browser, a fresh FODS cookie, the 12 merged `claude/handoff-*`
+    branches.
+
+## Session 4b, Wed Nov 4 (from 8:50 PM PST) — three audit leftovers fixed (branch `claude/affectionate-darwin-kxkv2d`)
+A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Kyle pasted 4a's summary; the Yahoo cloud
+browser (SETUP §9) and the PC loop update both need a chat on his PC (`list_computer_folders`: his PC's `PDS` folder is
+listed but not offered to cloud sessions), so he picked (multiple choice) **"Fix audit leftovers"** for this chat.
+- **An interrupted Yahoo trade send (BUG-043's trade half):** a trade row is now marked in the ledger right before each
+  send (`TRADE_SENDING_NOTE`, `data: { sending: true }`, written inside `beforePost`; a row moved on meanwhile is not
+  sent). After a mark with no outcome (the PC slept or was killed between the post and the ledger write), the next pass
+  passes `earlierSend` and `respondTrade` / `proposeTrade` judge their first read as that send's re-read: an offer gone
+  with my side whole is the answer recorded, an accept listed without a review link waits for the league vote, a
+  proposal listed as pending is the proposal; an offer still pending with its review link means the send never took, so
+  it is sent now. Without a mark, only a trade the roster already shows (every player I get on it, every one I give
+  gone, every row resolved) is confirmed; an identical pending offer still refuses a proposal (it may be their offer of
+  the same trade). Confirmed notes say "nothing posted", so the push reads "already on Yahoo, nothing sent". The trade
+  pages are still unverified (no capture).
+- **Hawks 👍 on a draft that ended** (League tab, league talk, Brainstorm, free agents): `apps/web/lib/drafts.ts`. A draft
+  Kyle skipped (or one that expired or failed) is drafted again as a new revision (`reopenTerminal`), and the answer says
+  so ("Drafted again: you skipped the earlier one."); one he marked Done answers "Already done: you marked this one Done
+  today."; an open one still "Already on your to-do." It used to answer "Already on your to-do." with nothing on it.
+- **The crosswalk's 3 shared-id pairs (BUG-054):** all three were DynastyProcess `db_playerids` rows carrying another
+  player's ids (checked against nflverse `players.csv` and DynastyProcess's current file, downloaded Nov 5 2026):
+  David Morgan had Kyle Carter's espn/pfr and Aaron Ripkowski had Alonzo Harris's, now 4 override rows with nflverse's
+  ids (Morgan espn 2580052 / pfr MorgDa01, Ripkowski espn 2577467 / pfr RipkAa00); the "Fred Williams" row carried every
+  id of Kevin Smith's (gsis 00-0031320 included), so no override can fix it: a new **exclusions** file
+  (`fixtures/players/crosswalk-exclusions.csv`, `applyExclusions` by gsis id + name, before the overrides) leaves it
+  out (Fred Williams, gsis 00-0030622 in nflverse, retired 2015, is on no 2026 roster). `pnpm crosswalk:build
+  --from-fixture` rewrote the committed crosswalk (3 rows: two id fixes, one row gone) and reports "shared ids: none";
+  a dry build from today's raw sources into a scratch file passed too. A build from the sources stops on an exclusion
+  that matches nothing (fixed at the source: delete the row); `--from-fixture` expects that. The committed crosswalk was
+  **not** rebuilt from today's sources (that would also bring this week's roster changes: a separate call).
+- **Tests:** new cases in `packages/connectors/yahoo/test/trades.test.ts` and `execute.test.ts` (the mark before the
+  post; a cut-off reject confirmed with no post; the same read without a mark failed as before),
+  `apps/web/test/hawks-league.test.ts` and `free-agents.test.ts` (skip → drafted again; Done → answered done),
+  `packages/players/test/players.test.ts` (no shared ids in the committed crosswalk; exclusions). CLAUDE.md (Repo layout
+  → players; the audit behaviour list) and `docs/YAHOO-CONNECTOR.md` updated.
+- **Then (Kyle: "lets keep building"), two more from the audit's small list:**
+  - **The Hawks Trades page's fee table** shows every season FODS lists: a season a traded salary is unknown for keeps
+    its payroll and fee before, with "unknown" after (`feeTableRows`); it used to drop those rows and leave only the
+    note.
+  - **Unresolved rows for the graders (BUG-051's other half):** a Yahoo roster import now saves each team's unresolved
+    rows in the snapshot (`payload.unresolved`, only when there are any), and every grader passes them to
+    `moveShowsOnRoster`: the scorecard's recommendation outcomes (`shownByImport`), the waiver-claim reading
+    (`waiverClaimOutcome`: a read that would show the claim but for its unresolved rows decides neither won nor lost),
+    the Activity pages' claims and the Trades page's "went through". A pasted team merged into a full import drops the
+    base's unresolved rows for that team only. Snapshots saved before this carry none, so they read as before.
+- **Shipped (Kyle: "merge it", "deploy jobs after it merges"):** PR #94 merged at 9:40 PM PST Wed Nov 4 (`27cee31`, CI
+  green on its head); **Deploy jobs** run 42 (41975491618) green 9:40-9:41 PM PST. Vercel deploys the site on merge.
+  Still waiting on the PC loop update: the trade mark and the import's unresolved rows (they run where the executor runs).
+- **Then (Kyle, multiple choice, ~9:50 PM PST): "Re-run NBA studies" and "Yes, use my weights".**
+  - **Season weights, built:** the Hawks free-agent lists' window gain (`freeAgentLists` `weights`) and the nightly
+    league map (`leagueMap` `weights`: the later seasons, the pick values and the best assets) now read the seasons by
+    Kyle's trade weights 0.5 / 0.7 / 0.9 / 1.0 / 1.0 (`front-office.json` trades.weights via the worker's
+    `tradeWindow`), like every trade grade; without weights they keep × decay. The timeline (this season's rank) is
+    unchanged. The League tab's map note and `docs/FREE-AGENTS.md` say so. Live after merge + **Deploy jobs** (the
+    nightly sweep builds both).
+  - **The NBA studies, re-run** (report only; nothing in `fixtures/models/` changed): data downloaded from sportsdataverse
+    into `data/raw/nba/` (gitignored); each round started from the fit it started from (git history: v1 `7892a9b`, v1.1
+    `cc61234`, v1.2 `ee71310`, v1.3 `b91e36e`); outputs in `docs/backtest/audit-rerun-2026-11-05/` (README has the
+    commands). **Every decision stands:** v1.1 (ramp, z 2.9 clustered by day), v1.2 (blend), v1.3 (returned, +0.083 ±
+    0.023), v1.4 (rotation −11.1%, z 2.9) all pass again by smaller margins; rounds 3C, 4 and 5 still fail; dynasty A2,
+    S1 and C2 stand. Re-fitted parameters moved a little (tables in docs/NBA-MODEL.md and docs/NBA-DYNASTY.md → "Re-run
+    after the audit's harness fixes"); not swapped in: that is a new version and its own comparison, Kyle's call. A first
+    try ran every round from v1.4 (wrong base: it compares v1.4 with refits of itself); stopped and redone.
+  - **Shipped (Kyle: "yes, merge and deploy"):** PR #95 merged 10:13 PM PST (`8372a94`, CI green on its head); **Deploy
+    jobs** run 43 (41979017318) green 10:13-10:14 PM PST. The weights reach the site with the next nightly sweep (the
+    league map and the free-agent lists are rebuilt there).
+  - **Still to re-run (NFL), held (Kyle, 10:10 PM PST: "dont do nfl for now just merge"):** the hazard
+    (`backtest:availability`, holdouts 2023 / 2024 / 2025 and `--tier deep`), `backtest:injuries`, `:ir`, `pnpm backtest
+    --train 2021 --test 2022,2023,2024`, `:later-rank`, and the heavy roster runs (the depth study for v1.4, the V2
+    follow-up for v1.3, the later-rank roster study; 42-126 min each across three processes when first run). None of
+    them reads an older fixture (they take only the flat comparison rates from `nfl-v1.json`; the roster study fits per
+    season), so they run from the current one. **Data notes for whoever runs them:** the nflverse files (2019-2025,
+    `.../nflverse-data/releases/download/<kind>/<file>`) and ffopportunity download fine from the cloud; DynastyProcess's
+    `files/db_fpecr.csv.gz` stops at 2024, so the 2025 FantasyPros files (`fp_ecr_weekly_2025.csv`, `fp_ecr_ros_2025.csv`)
+    must come from `db_fpecr.parquet` (no pyarrow here: the repo's `@fa/ingest` `parseParquet` reads it with
+    `NODE_OPTIONS=--max-old-space-size=11000`; 1.87M rows). `data/raw` is gitignored, so a new chat downloads again.
+- **The brainstorm's asks (Kyle, "lets keep building", then multiple choice: "Fix brainstorm asks", "Picks at going
+  rate", then "Going rate + cap"; ~10:30 PM-12 AM PST):**
+  - **Why they ran high:** the other side was judged only by its timeline's window; a contender's ×0.5 makes a 2028
+    first count 0.25 / 0.125 / 0.06, so its picks and young players were nearly free. The Nov 4 11:39 PM PST brainstorm
+    (20 ideas): 19 with contenders, 35 firsts asked, e.g. Kuzma to Memphis for Nate Ament + two firsts (+8.56 / +0.52).
+  - **Built (`packages/planner/src/nba/brainstorm.ts`):** `isCurrency` (picks, and rising young players: 25 or under,
+    worth their 82-game pace in the compete season, the old "young" rule, now one `isRising`); their side = the trade
+    without currency by their timeline + what the currency adds by the league's ×0.9, in their window's points a game;
+    `MAX_FIRSTS_EXPECTED` 1 (expected and walk-away) / `MAX_FIRSTS_ASK` 2, only on firsts we receive. Tests: the grade
+    test now recomputes their side from `gradeNbaDynastyTrade`; a currency test; the worker fixture's Miami is a
+    rebuilder with a real rotation and the Hawks have depth (a six- or seven-man roster made every rookie a starter).
+  - **Dry run on the real data** (scratch tool: the `hawks-league` snapshot of Nov 4 11:39 PM PST extracted through SQL,
+    rebuilt with `brainstormTrades`, salary checks off; the live rule reproduced the real 20 ideas exactly): 22 ideas, 18
+    firsts in the expected versions, at most one each; **the buyers are rebuilders (17 of 22)**, e.g. Kuzma to Cleveland
+    for Tidjane Salaun + a 2029 1st + a 2029 2nd. Kyle chose this knowing it. Open, for a later study: rebuilders count
+    this season's points at full weight (×0.9 starts at 1), and every pick is a bench rookie at its round's average slot.
+  - **The Monday digest** groups by tag (trade block, apron 2, contender): rebuilders' sells carry none, so on the real
+    data it would show only the three trade-block buys (Trey Murphy, Kyle Filipowski, Darius Garland). **Kyle (multiple
+    choice): "Add 'sells for picks'"**: every sell carries the `sells-for-picks` tag, a digest and page group "Our vets
+    for picks" (top three), no ranking bonus. Then **"PR, merge, deploy"**.
+  - **Shipped:** PR #96 merged 12:08 PM PST Thu Nov 5 (`036802b`, CI green on its head); **Deploy jobs** run 44
+    (42100509002) green 12:08-12:09 PM PST. Tonight's 11:40 PM PST brainstorm is the first on the new rule.
+- **Then (Kyle, Thu ~1 PM PST, multiple choice: "Trades page matches brainstorm"):** the Hawks Trades page counted
+  the other team's side by **Kyle's own weights** (`gradeNbaDynastyTrade` used one set of weights for both sides; the
+  summary sent earlier wrongly said "by their timeline"). Now `gradeNbaDynastyTrade` takes `theirs` (`TheirWindow`:
+  their timeline's weights, and the currency rule with the league's weights; `theirWindow` on the grade, a reason line),
+  and the page passes the partner's timeline from tonight's `hawks-league` map and the compete season from the
+  `hawks-contracts` snapshot; without a map the old reading stands. A brainstorm version's "Grade" link now shows the
+  brainstorm's own figure for them (planner test: equal to two decimals on every version). `isCurrency` takes a plain
+  `CurrencyInput`. `pnpm hawks:trade` (no map) still counts their side by Kyle's weights.
+- **Still open from the audit's small list:** `playoffAlive` is not read yet (it needs Yahoo's playoff bracket page, which
+  exists only once the playoffs start and has never been captured).
+- **Ships with:** merge (the site's 👍, fee table, claims and "went through" changes deploy through Vercel). The trade
+  change and the roster import's unresolved rows reach HypeSeason with the PC loop update (`git pull`, `pnpm install`,
+  restart), the same update 4a says is due before Thursday's T-90 (~3:45 PM PST). The scorecard's reading
+  (`grade-week`) and the crosswalk change reach the worker with the next **Deploy jobs**; neither is urgent (three
+  retired players; the scorecard runs Tuesdays).
+
+## Session 4a, Wed Nov 4 (from 11 AM PST) — status check; the Yahoo standings were never read (fixed)
+A cloud chat opened on two repos (so this repo's `.claude/settings.json` was not loaded). Branch `claude/amazing-dirac-govdsy`.
+- **Status (Supabase, 11:30 AM PST):** Hawks lineups saved and confirmed at 9:00 AM Tue and Wed; the nightly sweep ran
+  11:39 PM Tue; FODS still signed out (`fods-login-required` open since Sat Oct 31 11:39 PM PDT). HypeSeason: **the PC
+  executor's last pass was Mon Nov 2 3:35 PM PST** and the last roster read Mon 2:28 PM PST, so the loop looks off. Week 9
+  (Tue 6 PM PST waiver run): the lineup `proposed` (Murray QB→BN, Andrews TE→BN, Sutton W/T→BN; Caleb Williams, Juwan
+  Johnson, Mike Evans in; 59%) and an add/drop `alerted` by hand (Mike Gesicki TE for Courtland Sutton, +15 ROS).
+- **Thursday Nov 5:** BAL plays at 5:15 PM PST; Mark Andrews is Kyle's only player in it (Yahoo has him at TE, the plan
+  benches him). The T-90 is about 3:45 PM PST. The PC loop must be updated and running before it, or nothing saves.
+- **Handoff notes merged:** PR #89 (the 3z "shipped" note from `claude/handoff-3z-deployed`) and PR #90 (the 3u push-test
+  record and its CLAUDE.md line, from `claude/handoff-3u-push-test`). All 12 `claude/handoff-*` branches are now on
+  main; Kyle asked to delete them, but this cloud session's git proxy refuses branch deletes (403), so it needs a chat on
+  his machine: `git push https://github.com/to64time/fantasy-autopilot --delete claude/handoff-3p-live
+  claude/handoff-3q-live claude/handoff-3s-summary claude/handoff-3t claude/handoff-3t-slack claude/handoff-3u-push-test
+  claude/handoff-3u-slack-setup claude/handoff-3v claude/handoff-3y claude/handoff-3y-2 claude/handoff-3y-3
+  claude/handoff-3z-deployed`.
+- **The standings bug (Kyle: "fix the standings bug"):** every live roster import in Supabase (Oct 20 to Nov 2) saved
+  `standings` as `{}` for all 12 teams except Kyle's waiver priority, so the playoff odds (and the playoff-week weights
+  in every pickup, stash and trade value) started everyone at 0-0-0, and the plan said only "No standings yet". Cause:
+  the Week 5 page carries the record twice, the classic team card in the server HTML (`<span class="Fw-b Fz-xxl">2-2-0
+  </span><em>4<sup>th</sup> Place</em>`, which the old regexes could not read across the `<sup>`) and the newer header
+  inside `#hybrid_entry_point`, which a script fills in; the executors save the page at DOMContentLoaded, before it is
+  there. With `#hybrid_entry_point` removed from the real page, the old parser returns exactly `{ waiverPriority: 9 }`,
+  what the live imports show. **Fix:** `parseTeamOverview` reads the classic card first (record, place, and now points
+  for, 414.60 on the Week 5 page), the newer header as fallback; tests on the real page with and without the hybrid
+  section, and synthetic snippets. **The plan's notes** now say so when records are missing after week 1, when a team
+  has none, or when a record does not cover the weeks played (a read from before a week's games were final).
+- **Shipped (Kyle: "Merge and deploy jobs"):** PR #91 merged at 3:00 PM PST (`8f75c40`, CI green); **Deploy jobs**
+  run 41930121367 green 3:00-3:01 PM PST, so the plan notes are live in the worker.
+- **Still to do:** the parser runs where the roster reads run, so it reaches HypeSeason with **the PC loop update**
+  (already due before Thursday's 5:15 PM PST game); the next roster read then saves the records. Nothing on the site.
+- **To check after the PC loop's first read:** the newest `roster-import` snapshot's `standings` has a `record` and
+  `pointsFor` for all 12 teams, each covering the weeks played; the next plan's playoff odds and notes.
+
+### Status Wed Nov 4, 8:50 PM PST (Supabase), for Thursday
+- **PC loop still off:** `last_pass_at` Mon Nov 2 3:35 PM PST; last roster read Mon 2:28 PM PST. Not updated yet (needs a
+  chat on Kyle's PC: "update the PC loop and start it"). Its first pass re-reads the rosters, so Thursday's T-90 plan
+  stands on his current Yahoo lineup and the first real records.
+- **Open rows (Week 9, from Tue 6 PM PST):** `set_lineup` proposed (Andrews TE→BN, Juwan Johnson in; Caleb Williams
+  over Kyler Murray; Mike Evans over Sutton; 59%); `add_drop` alerted by hand (Gesicki for Sutton). Kyle has not acted
+  on either.
+- **Thursday:** the 4 AM PST `daily-planner` books the T-90 (~3:45 PM PST) and the lock check (~4:45 PM PST) for
+  BAL at 5:15 PM PST; Andrews is Kyle's only player in it, and a lineup that moves him saves nothing once he locks.
+- **Stale-data guard should pass:** checked at 5:16 PM PST: the nflverse schedule was modified 5:06 PM PST Wed (24 h
+  limit, refreshed about hourly), injuries 7:21 AM PST Wed (48 h: about 32 h old at the T-90), FantasyPros weekly
+  scraped Wed Nov 4 (3 days).
+- **Hawks:** lineups confirmed through Wed 9:00 AM PST; FODS still signed out (`fods-login-required` open).
+- **Booked check (Kyle: "check the records tomorrow after the first read"):** a reminder into this chat at 12:00 PM
+  PST Thu (`trig_01AfdowpQHqw9JfvMNbQYkqu`): verify the 12 records once the PC loop has read; re-checks every 2 h until
+  4 PM PST, then says the loop never read.
+- **Still Kyle's:** delete the 12 merged `claude/handoff-*` branches from his machine (the command is above).
+
+## Session 3z, Tue Nov 3 — all 78 audit findings fixed (branch `claude/audit-fixes`, stacked on PR #86)
+- **Done:** BUG-001/002/029 on PR #86 (branch `claude/lineup-keeps-own-edits`; newest approval wins, re-alerts restamp
+  the row, held lineup on Yahoo's slots; tests reworked for the rule). The other 75 on `claude/audit-fixes` (PR #86 +
+  the audit report + 9 area commits + follow-ups), each with tests; the full suite passes (1,200+ tests, 5 skipped),
+  both typechecks clean. Status per bug: the "Fix status" section at the top of `AUDIT-REPORT.md`. Behaviour summary:
+  CLAUDE.md → "Behaviour changed by the Nov 2-3 2026 audit fixes".
+- **Shipped Tue Nov 3 (Kyle: "merge both", "deploy jobs"):** PR #86 merged (`5405bc0`), then PR #87 (`618e85a`), CI
+  green on main; **Deploy jobs** run 41740298923 green (started 3:35 PM PT); Vercel deployed the site.
+- **Still to do, before Thursday's game:** **update the PC loop** (`git pull`, `pnpm install`, restart; a chat on Kyle's
+  PC). Until then the Yahoo saves run the old executor (no lineup merge, no newest-approval rule, no stream slot).
+- **Watch after deploy:** the stale-data guard now really holds plan runs (each source's own age; nflverse injuries limit
+  48 h): if a T-90 is held with a push, check the source times in the push.
+- **For Kyle:**
+  - Crosswalk ids shared by two players (3 pairs): Fred Williams WR KC / Kevin Smith WR SEA share canonical id
+    `00-0031320` (and sleeper, yahoo, espn, pfr ids; not fixable by an override, needs a crosswalk build fix); Kyle Carter TE
+    / David Morgan TE MIN share espn 2582138 and pfr CartKy01 (Carter's; Morgan's need overrides); Aaron Ripkowski RB /
+    Alonzo Harris RB share espn 2574010 and pfr HarrAl00 (Harris's). `pnpm crosswalk:build` stops on them until fixed
+    (`--allow-shared-ids` overrides). `byId` now returns nothing for a shared id.
+  - Model evidence: the backtest harness fixes change study numbers; re-run with data before keeping or changing the
+    shipped NBA v1.1-v1.4 (`backtest:nba`, `:round2`, `:layers`, `:returned`, `:ros-return`, `:ros-rotation`, `:vacated`),
+    the dynasty S1 curve (`backtest:nba:dynasty`), and the NFL hazard (`backtest:availability`, then `model:fit
+    --hazard-only --force`), `backtest:injuries`, `:ir`, `:roster`, `:later-rank`, `pnpm backtest`. Kyle's call per study.
+  - Decisions left as they were (not bugs): `free-agents.ts` `windowGain` and `league.ts` map values still use today's
+    ×0.9 rather than the 0.5/0.7/0.9/1.0/1.0 weights.
+- **Not done (small, optional):** Hawks web likes (League / talk / brainstorm / free agents) still answer "already" for a
+  draft done or skipped; the Trades page could show `feesUnknown` rows; the roster import could keep unresolved rows for
+  the graders; an interrupted Yahoo trade send is failed, not confirmed, on the next pass; `playoffAlive` is not read yet
+  (playoff odds use the conditional rule).
+
+## Session 3z, later Mon Nov 2 — full bug audit; PR #86's merge fixed before it ships
+- **Audit** (Kyle: a read-only bug audit, then "fix all please"): 78 findings, the report in `AUDIT-REPORT.md` (repo
+  root on the fixes branch). Two High ones were in PR #86's new merge, fixed on PR #86 itself:
+  **BUG-001** the newest approved lineup of a week closes older approved ones (any approver; approval order, not
+  creation order); **BUG-002** a plan re-alerting an existing row re-points it at itself (`stampAlertedRows`), so the
+  merge base and the "Saved on Yahoo" summary are the alert Kyle approved; **BUG-029** the held site lineup is built on
+  Yahoo's slots and locks. The other 75 go on a branch stacked on PR #86.
+
+## Session 3z, Mon Nov 2 (afternoon PT) — Week 8's failed lineup: the save keeps Kyle's own edits
+A cloud chat (repo attached after the start, so `.claude/settings.json` was not loaded). Kyle pasted the 3y summary and
+picked "fix the lineup bug".
+- **Why Sunday's 12:56 PM save failed** (Supabase: the two plan snapshots, the ledger rows, the roster imports of 8:13 AM
+  and 2:18 PM PST): Kyle changed his lineup on Yahoo himself after the 8:13 AM read and before the 10 AM games
+  (Egbuka, ruled out, WR→BN; Rice BN→WR; Sutton BN→W/T; Worthy W/T→BN). The 11:35 AM late-slot plan was built on the
+  8:13 AM read (no read in between: the PC loop re-reads every 6 h, the cloud browser's pre-run read is off), so it
+  kept Egbuka at WR (locked from 10 AM, `optimizeLineup` holds a locked player at his read slot) and listed only
+  "Worthy W/T→BN, Rice BN→W/T". Kyle approved that at 12:55 PM; the executor saved the plan's *whole* lineup, which
+  on the real page meant Egbuka BN→WR, and `setLineup` refused the locked row ("a wanted move touches a locked row
+  [41804, WR]"). Nothing posted; the planner never "moved" him itself.
+- **Kyle's decision (multiple choice, Nov 2): "Keep my edits."** If he approves a plan after editing Yahoo himself, the
+  save makes only the changes the alert listed, on top of Yahoo as it is now; if a listed change touches a player he
+  moved himself, a locked player or one no longer on the roster, nothing is saved, his lineup stands, and the note
+  names the players.
+- **Built (branch `claude/lineup-keeps-own-edits`, PR #86; it carries #85's two handoff commits):** `packages/connectors/yahoo/src/lineup-merge.ts`
+  (`mergeApprovedLineup`, `describeMergeConflict`, `describeOwnEdits`); `setLineup` takes `base`; the executor's
+  `planBase` reads the plan's `previousLineup` through the row's `provenance.snapshotIds` (a row without a plan, i.e.
+  Kyle's own site lineup, is saved whole as before); a confirmed note adds "Kept your own changes since the plan's
+  roster read: ...". Sunday replayed in `test/lineup-merge.test.ts` with the real Week 8 ids: Rice is the overlap,
+  nothing moves, Egbuka is never touched. `pnpm check` green (1027 tests, 5 skipped). **Also:** `streamingDecision` never streams out a K/DEF whose game has
+  started (the same 11:35 AM run proposed dropping Spencer Shrader, 10 AM game under way, for Brandon McManus).
+- **Kyle's "Done" on that add/drop (11:52 AM) does not match Yahoo:** the 2:18 PM and 8:23 PM reads still show Shrader
+  at K and no McManus. The row stays `reported_done` (Kyle's word, unverified).
+- **To be live before Thursday's game:** merge, then (1) **update the PC loop** (the executor runs there: `git pull`,
+  `pnpm install`, restart the loop; a chat on Kyle's PC, `.cache\pc-tools\1-update` + `3-start-loop`), and (2)
+  **Deploy jobs** (the planner's stream rule, and the cloud executor when it is turned on).
+- Still true: a plan can be built on an hours-old read. The cloud browser's read 15 minutes before each run (SETUP §9,
+  next on the list) shortens that; the merge covers Kyle's edits either way.
+
+## Status Mon Nov 2, 11 AM PT (checked from the cloud, Supabase)
+- **FODS signed Kyle out:** the Sat Oct 31 nightly read (11:39 PM PT) met FODS's sign-in page; `fods-login-required`
+  is open (non-blocking). The cookie set Fri ~10:11 PM lasted about a day. No FODS read has worked since Fri Oct 30
+  11:39 PM, so **the League Index card reader (#79) and the monthly cap tables (#81) have not run on a real read yet**,
+  and the brainstorm's salary checks read "unchecked" (0 teams from the old Rosters snapshot; no apron-2 tags, so no
+  absorb ideas). Needs: a fresh `FODS_COOKIE` (a chat on Kyle's PC), ideally a longer-lived session.
+- **The brainstorm runs:** Sat 11:40 PM (20 ideas), Sun 11:40 PM (19: 18 sell, 1 buy); the first Monday digest went out
+  9:00 AM PT Nov 2. The expected versions ask a lot of contenders (e.g. Kuzma to Memphis for Nate Ament and two firsts,
+  +8.1 a game): a contender's window (×0.5) makes its picks nearly free to it in the model; worth calibrating with Kyle.
+- **Week 8 (Sun Nov 1): no Yahoo save.** The 8:30 AM PST lineup stayed `awaiting_approval` (never approved). At 11:35 AM
+  the late-slot T-90 proposed a lineup and an add/drop; Kyle tapped Done on the add/drop in Slack (11:52 AM,
+  `reported_done`) and approved the lineup in Slack at 12:55 PM; the PC loop tried at 12:56 PM and **failed: "a wanted
+  move touches a locked row [41804, WR]"** (nothing posted). So the first confirmed save, which puts pickups behind
+  Approve, is still pending. **To fix before Thursday's game:** why the late-slot plan moved a player whose game had
+  started (the plan's locks vs the Yahoo page's locked rows).
+- PC loop passing (last pass Mon 11:02 AM PT); the only open exception is the FODS one.
+

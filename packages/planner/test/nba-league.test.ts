@@ -41,6 +41,18 @@ describe("the league map", () => {
     expect(map.find((t) => t.teamId === "team3")!.needs).toContain("C");
     expect(map[0]!.needs).toEqual([]);
   });
+
+  it("with no games left, ranks by next season, never by input order (audit BUG-097)", () => {
+    // Season over: every rest-of-season value 0. Listed best-first by this season's old order, but next season the
+    // last fifteen (rising, trend 1.05) are the stronger ones.
+    const over = teams.map((t) => ({ ...t, assets: t.assets.map((a) => ({ ...a, values: [0, ...a.values.slice(1)] })) }));
+    const m = leagueMap(over, { decay: 0.9, seasons: 5, lineup: { starters: 6, benchWeight: 0.3, acceptGain: 40, considerLoss: 40 } });
+    const contenders = m.filter((t) => t.timeline === "contender").map((t) => t.teamId);
+    expect(contenders).not.toEqual(teams.slice(0, 10).map((t) => t.teamId));
+    const nextOf = (id: string) => over.find((t) => t.teamId === id)!.assets.reduce((s, a) => s + a.values[1]!, 0);
+    const byNext = [...over].sort((a, b) => nextOf(b.teamId) - nextOf(a.teamId)).slice(0, 10).map((t) => t.teamId);
+    expect(new Set(contenders)).toEqual(new Set(byNext));
+  });
 });
 
 describe("trade ideas", () => {

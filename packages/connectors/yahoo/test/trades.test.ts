@@ -178,13 +178,15 @@ describe("respondTrade", () => {
     expect(await respondTrade(new RecordedBrowser({ [teamUrl]: traded }), { ...base(), ...sides, decision: "reject" })).toMatchObject({ outcome: "failed", posted: false });
   });
   it("after an earlier send whose run ended before its ledger write, judges the first read as that send's re-read (audit BUG-043)", async () => {
-    // The offer gone and my side whole: the earlier answer took. Nothing is posted.
-    for (const decision of ["accept", "reject"] as const) {
-      const gone = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6, index) });
-      const r = await respondTrade(gone, { ...base(), ...sides, decision, earlierSend: true });
-      expect(r).toMatchObject({ outcome: "confirmed", posted: false, what: decision === "accept" ? "accepted" : "rejected", rosterChanged: false, note: expect.stringMatching(/no longer pending on Yahoo before any send.*nothing posted/) });
-      expect(gone.posts).toEqual([]);
-    }
+    // The offer gone and my side whole: a reject's end is the same either way, so it is confirmed. Nothing is posted.
+    const gone = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6, index) });
+    expect(await respondTrade(gone, { ...base(), ...sides, decision: "reject", earlierSend: true })).toMatchObject({ outcome: "confirmed", posted: false, what: "rejected", rosterChanged: false, note: expect.stringMatching(/no longer pending/) });
+    expect(gone.posts).toEqual([]);
+    // An accept is proven only by the roster (audit BUG-088): gone with the roster unchanged is not "accepted" (it may
+    // have been withdrawn after a send that never left). Unverified, nothing sent again.
+    const goneAccept = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6, index) });
+    expect(await respondTrade(goneAccept, { ...base(), ...sides, decision: "accept", earlierSend: true })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/the offer is gone and the roster does not show the trade/) });
+    expect(goneAccept.posts).toEqual([]);
     // An accept listed without a review link waits for the league's review.
     const review = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6, index, { tradeOffers: [{ ...offer, noLink: true }] }) });
     expect(await respondTrade(review, { ...base(), ...sides, decision: "accept", earlierSend: true })).toMatchObject({ outcome: "confirmed", posted: false, note: expect.stringMatching(/league review/) });
@@ -256,11 +258,17 @@ describe("proposeTrade", () => {
     const traded = new RecordedBrowser({ ...pages(), [teamUrl]: renderTeamPage([...team6.filter((r) => r.yahooId !== myWr.yahooId), { ...team3.find((r) => r.yahooId === theirWr.yahooId)!, team: 6, slot: "BN" }], index) });
     expect(await proposeTrade(traded, { ...base(), ...sides })).toMatchObject({ outcome: "confirmed", posted: false, rosterChanged: true, note: expect.stringMatching(/already shows the trade/) });
     expect(traded.posts).toEqual([]);
-    // Not listed after the earlier send: it never took, so the proposal is sent now, once.
+    // Not listed after an earlier send, roster unchanged: it may have left and been answered already, so nothing is sent
+    // again (audit BUG-089); unverified. A send whose mark was cleared (it never left) is no earlier send: sent, once.
+    const unsure = new RecordedBrowser(pages(), (_u, _b, p) => {
+      p.set(teamUrl, listed());
+    });
+    expect(await proposeTrade(unsure, { ...base(), ...sides, earlierSend: true })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/nothing was sent again/) });
+    expect(unsure.posts).toEqual([]);
     const fresh = new RecordedBrowser(pages(), (_u, _b, p) => {
       p.set(teamUrl, listed());
     });
-    expect(await proposeTrade(fresh, { ...base(), ...sides, earlierSend: true })).toMatchObject({ outcome: "confirmed", posted: true });
+    expect(await proposeTrade(fresh, { ...base(), ...sides, earlierSend: false })).toMatchObject({ outcome: "confirmed", posted: true });
     expect(fresh.posts).toHaveLength(1);
   });
   it("fails after posting when the re-read does not list the proposal", async () => {

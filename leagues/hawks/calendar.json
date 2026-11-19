@@ -25,8 +25,15 @@
     },
     {
       "id": "trade-deadline",
+      "date": "2026-12-31",
+      "title": "Trade deadline on Fantrax (Thu Dec 31, 8:59 PM PST); the CBA says Jan 15, a question for the commissioner (provision trade-deadline); Kyle plans for Dec 31",
+      "owner": "Trade Desk",
+      "source": { "source": "fantrax-rules", "locator": "League settings: Trades (fixtures/hawks/fantrax/rules-2026-10-21.html)", "quote": "Trade Deadline Date: Thu Dec 31, 2026 8:59 PM PST" }
+    },
+    {
+      "id": "cba-trade-deadline",
       "date": "2027-01-15",
-      "title": "Trade deadline; the Disabled Player Exception expires",
+      "title": "The CBA's trade deadline, if the commissioner rules it governs; the Disabled Player Exception expires",
       "owner": "Trade Desk",
       "source": { "source": "cba-2026-27", "locator": "Pg. 10", "quote": "The trade deadline occurs on January 15th of every season. ... The DPE expires at the trade deadline each year." }
     },

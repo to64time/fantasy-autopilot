@@ -9,7 +9,7 @@ import { type ActionType, WAIVER_CLAIM_NOTE, WAIVER_CLAIM_SETTLE_MS, executionPo
 import { type Action, type Db, type LeagueSettings, LeaseLostError, actionEvents, actions, databaseNow, history, isPaused, leagues, openExceptions, raiseException, recordNote, settingsInForce, snapshots, transition } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset, SlotAssignment } from "@fa/rules";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray } from "drizzle-orm";
 import { LoginRequiredError, NotPostedError, PageUnavailableError, ProviderUnavailableError, type YahooBrowser } from "./browser";
 import { setLineup } from "./lineup";
 import { fetchTeamPage, rosterFromTeamPage } from "./roster";
@@ -363,18 +363,37 @@ async function runOne(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Act
   return { outcome: r.ok ? "failed" : "skipped", note };
 }
 
+const isLineup = (x: unknown): x is SlotAssignment[] => Array.isArray(x) && x.length > 0 && x.every((y) => typeof y?.playerId === "string" && typeof y?.slot === "string");
+
 /**
  * The lineup a planner row was built from: its plan snapshot's `previousLineup` (the roster read the plan saw), found
  * through the row's provenance. Undefined for a row without a plan behind it.
+ *
+ * Unless an executor saved another lineup of the same week after that read (audit BUG-090): two alerts from plans on
+ * one read both stay approvable, and with the PC's 15-second wake the first Approve is saved before the second tap.
+ * Merged against its own (older) read, the second row took the first save for Kyle's own edits and kept it, so the
+ * newest approval lost. Its base is then the newest such save's lineup: only Kyle's real edits since are kept.
  */
-export async function planBase(db: Db, a: Pick<Action, "provenance">): Promise<SlotAssignment[] | undefined> {
+export async function planBase(db: Db, a: Pick<Action, "provenance"> & Partial<Pick<Action, "id" | "leagueId" | "periodKey">>): Promise<SlotAssignment[] | undefined> {
   const ids = a.provenance?.snapshotIds ?? [];
   if (!ids.length) return undefined;
-  const rows = await db.select({ kind: snapshots.kind, payload: snapshots.payload }).from(snapshots).where(inArray(snapshots.id, ids));
+  const rows = await db.select({ kind: snapshots.kind, payload: snapshots.payload, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(inArray(snapshots.id, ids));
   for (const r of rows) {
     if (r.kind !== "plan") continue;
-    const prev = (r.payload as { previousLineup?: unknown } | null)?.previousLineup;
-    if (Array.isArray(prev) && prev.length && prev.every((x) => typeof x?.playerId === "string" && typeof x?.slot === "string")) return prev as SlotAssignment[];
+    const payload = r.payload as { previousLineup?: unknown; rosterReadAt?: unknown } | null;
+    const prev = payload?.previousLineup;
+    if (!isLineup(prev)) continue;
+    if (!a.id || !a.leagueId || !a.periodKey) return prev;
+    // The plan's roster read (recorded since Nov 2026); older snapshots fall back to the plan's own time.
+    const readAt = typeof payload?.rosterReadAt === "string" && !Number.isNaN(Date.parse(payload.rosterReadAt)) ? new Date(payload.rosterReadAt) : r.fetchedAt;
+    const saves = await db
+      .select({ id: actions.id, payload: actions.payload, at: actionEvents.at })
+      .from(actionEvents)
+      .innerJoin(actions, eq(actionEvents.actionId, actions.id))
+      .where(and(eq(actions.leagueId, a.leagueId), eq(actions.type, "set_lineup"), eq(actions.periodKey, a.periodKey), eq(actionEvents.toStatus, "confirmed"), gt(actionEvents.at, readAt)))
+      .orderBy(desc(actionEvents.at));
+    const newer = saves.find((x) => x.id !== a.id && isLineup((x.payload as { lineup?: unknown } | null)?.lineup));
+    return newer ? ((newer.payload as { lineup: SlotAssignment[] }).lineup) : prev;
   }
   return undefined;
 }
@@ -407,9 +426,18 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
       : `${result.added ? `added ${result.added}` : ""}${result.added && result.dropped ? ", " : ""}${result.dropped ? `dropped ${result.dropped}` : ""}${already || "; re-read shows it"}`;
     // A stream says where the added player starts (audit BUG-030): Kyle approved "add X, start him at K", and Yahoo puts
     // an added player on the bench, so the slot would score nothing. Only after an add Yahoo shows (never a claim).
-    const started = !result.claim && payload.add && payload.slot ? await startAdded(browser, input, week, payload.add, payload.slot, beforePost) : undefined;
+    // The add is confirmed first, from its own re-read (audit BUG-091: a stopping error in the start step used to fail a
+    // confirmed add with a blocking unverified-write); the start's outcome is a note on the confirmed row.
+    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note: note.slice(0, 2000), platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
+    // The start's own check before its save: the lease and the deadline as for any save, and the row still confirmed.
+    const startBeforePost = async () => {
+      await input.beforePost?.();
+      const [fresh] = await db.select({ status: actions.status }).from(actions).where(eq(actions.id, a.id));
+      if (fresh?.status !== "confirmed") throw new NotRunError(`the add's row is now ${fresh?.status ?? "missing"}`);
+    };
+    const started = r.ok && !result.claim && payload.add && payload.slot ? await startAdded(browser, input, week, payload.add, payload.slot, startBeforePost) : undefined;
     const fullNote = `${note}${started ? `; ${started.note}` : ""}`.slice(0, 2000);
-    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note: fullNote, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
+    if (started) await recordNote(db, { actionId: a.id, status: "confirmed", actor, note: started.note.slice(0, 2000) }).catch(() => undefined);
     if (started?.unverified) {
       await raiseException(db, { leagueId: input.leagueId, actionId: a.id, kind: "unverified-write", message: `After the ${a.type}, starting the added player at ${payload.slot} was posted but the re-read did not confirm it: ${started.note}. Check the team page before anything else runs.`.slice(0, 2000) });
     }
@@ -441,8 +469,9 @@ async function startAdded(browser: YahooBrowser, input: ExecuteInput, week: numb
     if (r.outcome === "confirmed") return { note: `started at ${slot} (saved and re-read)` };
     return { note: `not started at ${slot}: ${r.reason}`, unverified: r.posted };
   } catch (e) {
-    if (e instanceof NotPostedError || e instanceof PageUnavailableError) return { note: `not started at ${slot}: ${(e as Error).message}` };
-    throw e;
+    // Never thrown on (audit BUG-091): the add is already confirmed. A sign-in page, a lost lease or the deadline stops
+    // the pass at the next move; here it only means he was not started.
+    return { note: `not started at ${slot}: ${(e as Error).message}` };
   }
 }
 
@@ -481,7 +510,9 @@ async function runTrade(db: Db, browser: YahooBrowser, input: ExecuteInput, a: A
   // A trade row is marked right before each send (audit BUG-043). A mark with no outcome after it is a send whose run
   // ended before its ledger write (the PC slept or was killed after the post): the connector then judges its first read
   // as that send's re-read, so a trade that went through is confirmed instead of failed, and never sent twice.
-  const earlierSend = (await history(db, a.id)).some((e) => (e.data as { sending?: unknown } | null)?.sending === true);
+  // The latest mark counts: a send that provably never left clears it (`sending: false`, audit BUG-088).
+  const lastMark = (await history(db, a.id)).map((e) => (e.data as { sending?: unknown } | null)?.sending).filter((x): x is boolean => typeof x === "boolean").at(-1);
+  const earlierSend = lastMark === true;
   const markedBeforePost = async () => {
     await beforePost();
     if (!(await recordNote(db, { actionId: a.id, status: "submitted", actor, note: TRADE_SENDING_NOTE, data: { sending: true } }))) {
@@ -489,9 +520,19 @@ async function runTrade(db: Db, browser: YahooBrowser, input: ExecuteInput, a: A
     }
   };
   const common = { ref: input.ref, leagueId: input.leagueId, period: { season: input.season, week }, ruleset: input.ruleset, index: input.index, protectedPlayerIds: settings.protectedPlayerIds, beforePost: markedBeforePost, earlierSend };
-  const result = a.type === "trade_propose"
-    ? await proposeTrade(browser, { ...common, ...sides, note: payload.note })
-    : await respondTrade(browser, { ...common, ...sides, decision: payload.decision! });
+  let result;
+  try {
+    result = a.type === "trade_propose"
+      ? await proposeTrade(browser, { ...common, ...sides, note: payload.note })
+      : await respondTrade(browser, { ...common, ...sides, decision: payload.decision! });
+  } catch (e) {
+    // A save that never left (a stale form after the PC slept, a closed tab): the mark is cleared, so the next pass
+    // sends as usual instead of judging its first read as this send's re-read (audit BUG-088).
+    if (e instanceof NotPostedError) {
+      await recordNote(db, { actionId: a.id, status: "submitted", actor, note: `the send did not leave (${e.message}); nothing was posted`, data: { sending: false } }).catch(() => undefined);
+    }
+    throw e;
+  }
   if (result.outcome === "confirmed") {
     const what = result.what === "proposed" ? `proposal to team ${sides.team} (give ${sides.give.join(", ")}; get ${sides.get.join(", ")})` : `offer from team ${sides.team} ${result.what}`;
     const note = !result.posted

@@ -8,7 +8,7 @@
 import type { FodsCapPage, FodsContract, FodsRostersPage } from "@fa/connector-fods";
 import { type Db, leagues, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, nbaNameKey, pacificDay, rankedPickValues } from "@fa/planner";
+import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, nbaNameKey, pacificDay, rankedPickValues , seasonText } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import type { HawksTeamValues } from "./hawks";
@@ -136,7 +136,9 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
     rules: ctx.rules,
     decay: ctx.decay,
     gamesLeft: ctx.gamesLeft,
-    currentSeason: ctx.ruleset.cap?.season ?? `${Number(ctx.date.slice(0, 4))}-${String((Number(ctx.date.slice(0, 4)) + 1) % 100).padStart(2, "0")}`,
+    // "This season" as the dynasty values count it, as the League tab does (audit BUG-098: the ruleset's fixed "2026-27"
+    // would keep the compete index and the expiring list on last season after the rollover).
+    currentSeason: seasonText(mine.dynasty.currentSeason),
     ...(ctx.ruleset.cap ? { apron2: ctx.ruleset.cap.bands.apron2 } : {}),
     salary: (teamId, give, get, withheld) => brainstormSalaryCheck(ctx.ruleset, ctx.date, ctx.myBook && { ...ctx.myBook, ownedPicks: myOwned }, ctx.bookFor(teamId) && { ...ctx.bookFor(teamId)!, ownedPicks: ownedOf.get(teamId) ?? [] }, give, get, withheld),
     reactions: ctx.reactions,

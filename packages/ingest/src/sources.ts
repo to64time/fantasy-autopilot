@@ -21,6 +21,13 @@ const NFLVERSE = "https://github.com/nflverse/nflverse-data/releases/download";
 const DP = "https://raw.githubusercontent.com/dynastyprocess/data/master/files";
 
 const SOURCES_DEF = {
+  // The league's own rosters as Kyle's executor last read them from Yahoo (a `roster-import` snapshot: the PC loop or the
+  // cloud browser). Not downloaded here; listed so the freshness gate holds a plan on an old read (audit BUG-083: plans
+  // ran for 8+ days on a Nov 2 read with the PC off, and nothing said so). The executors re-read every 6 hours while on.
+  yahooRosterImport: {
+    id: "yahoo", kind: "roster-import", url: () => "https://football.fantasysports.yahoo.com/",
+    terms: "Kyle's own league pages, read by his executor (CLAUDE.md: Yahoo browser automation allowed)", maxAgeMs: 36 * H, cadence: "every 6 h while an executor runs; before each plan run with the cloud browser",
+  },
   nflverseSchedule: {
     id: "nflverse", kind: "schedule", url: () => `${NFLVERSE}/schedules/games.csv`,
     terms: "CC-BY-4.0 (nflverse)", maxAgeMs: 24 * H, cadence: "hourly",

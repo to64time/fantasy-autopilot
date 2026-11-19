@@ -25,6 +25,18 @@ export default async function Matchup({ params }: { params: Promise<{ league: st
               <span className="num good" style={{ fontWeight: 700 }}>{pct(m.pWin)} to win</span>
             </div>
             <p className="muted">{matchupLine(m)} · planned {when(hawks.fetchedAt)}</p>
+            {(hawks.plan.moreMatchups ?? []).map((o) => (
+              <div key={o.opponentTeamId} className="stack-sm" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  <span><span className="muted">Also this period vs</span> <strong>{o.opponentName ?? o.opponentTeamId}</strong></span>
+                  <span className="num">{o.expected.toFixed(0)} – {o.theirExpected.toFixed(0)}</span>
+                </div>
+                <div className="row" style={{ gap: 10 }}>
+                  <div className="meter" role="img" aria-label={`Chance to win: ${pct(o.pWin)}`}><span style={{ width: `${Math.round(100 * o.pWin)}%` }} /></div>
+                  <span className="num good" style={{ fontWeight: 700 }}>{pct(o.pWin)} to win</span>
+                </div>
+              </div>
+            ))}
           </>
         ) : <p className="muted">Matchup odds: {hawks.plan.matchupNote ?? "not computed for this plan"}.</p>}
       </section>

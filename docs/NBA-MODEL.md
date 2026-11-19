@@ -3,6 +3,146 @@
 The NFL model's evidence is in `docs/MODEL.md`; this is the NBA counterpart. Same rule (CLAUDE.md → Models): a layer
 ships only after its sources, hypotheses, baselines and backtest are written down, and only if it beats what is live.
 
+## D1 — the early-season level, pre-registered (Nov 19, 2026, before the run)
+Written and committed before `pnpm backtest:nba:d1 --record` runs; nothing below changes after the run.
+
+- **Question:** does the live model (`nba-daily-v1.4`) over-project a season's first 20 team games, and does a
+  correction remove that without hurting the rest of the season?
+- **Where it came from (forking paths, said up front):** the November audit's exploratory look (AUDIT-2026-11.md §4.3)
+  saw band bias +1.32 in 2027 so far (+1.81 in team games 0-5) and Octobers of +1.65 / +0.99 / +0.51 in earlier
+  seasons, the test season 2026 included. The training seasons show it too, so it is not a test-only finding, but the
+  test season was looked at; the ledger says so.
+- **Hypothesis:** last season's level is held too long at a season's start. The season carry scales a player's weights,
+  not his average, so his first game's projection is last season's closing average; the rate prior (100 pseudo-minutes
+  toward last season's rate) holds the rate there for weeks. The bias falls with team games and is near 0 by game 20.
+- **Data (H0's harness):** 2023 as burn-in (folded, never scored), train 2024-2025, test 2026; 2027 is the holdout,
+  scored once after its regular season, where only team games 21+ are clean for D1 (its first weeks were looked at).
+  Rows: the decision band (played, V0's mean of the last 15 at 15+, every variant projecting), bucketed by the team's
+  game number that night: 1-5, 6-10, 11-20, 21+.
+- **Baseline:** `nba-daily-v1.4` as shipped (`fixtures/models/nba-v1.json`).
+- **Candidates (all fitted on train only):**
+  - **C1:** a factor per bucket 1-5, 6-10, 11-20 (21+ is 1): Σ actual ÷ Σ predicted on train band rows, shrunk toward 1
+    with 100 pseudo-rows, multiplied into E[points | plays].
+  - **C2:** the season carry ∈ {0.05, 0.1, 0.15, 0.25} × the rate's pseudo-minutes ∈ {50, 100, 200}, the rest of v1.4
+    fixed; the pair with the lowest train band RMSE in team games 1-20. (Carry 0 is left out: with 0 minutes pseudo-games
+    it leaves a player's first game unprojected.) C2 cannot move a first game's projection (see the hypothesis), so it
+    is the "fix it in the state" alternative, expected to help games 6-20 at most.
+  - **C3:** C1's factors split by group: on the team he ended last season with ("stayed"), on another ("moved"), or
+    with no last season ("new"); each of the nine shrunk toward its bucket's C1 factor with 100 pseudo-rows.
+- **Selection:** the candidate with the lowest train band RMSE over team games 1-20 (C1 and C3 are scored in-sample on
+  train; with thousands of rows a bucket the advantage is small, and the test gates are what decide).
+- **Gates on the test season, for the selected candidate (all must pass):**
+  - **P1:** v1.4's band bias over team games 1-20 is positive with z ≥ the ledger's bar (2026 has served 30
+    comparisons; D1 adds 3, so the bar is z 3.0), two-way clustered by day and player. Without a real early bias on test
+    there is nothing to correct.
+  - **P2:** the candidate's |band bias| over team games 1-20 is at most half of v1.4's.
+  - **G1:** band RMSE over the whole test season is no higher (mean paired squared-error difference ≤ 0).
+  - **G2:** league-like lineup points (4 leagues × 30 rosters of 15, H0) are not worse than v1.4's by more than one
+    two-way SE, over the early days (the day's median team game ≤ 20) and over the whole season.
+- **Then:** a pass goes to Kyle with the numbers; nothing goes live without his OK, and then as a new fixture version
+  with the production code for the team's game number. A fail keeps v1.4, and the 2027 holdout reports every candidate
+  beside it at season's end. Every candidate's numbers are reported either way.
+- **Recorded:** `--record` adds the 3 comparisons to `docs/backtest/ledger.json`; the report is
+  `docs/backtest/nba-d1.json`.
+
+### Results and decision of D1 (Nov 19, 2026, 3:12 PM PST; `pnpm backtest:nba:d1 --record`, `docs/backtest/nba-d1.json`)
+**D1 fails; `nba-daily-v1.4` stays.** The early-season over-projection is real on the training seasons but not on the
+test season, so there was nothing on 2026 to correct and every correction over-corrected.
+
+Fitted on train: C1's factors 0.950 / 0.982 / 0.992 for team games 1-5 / 6-10 / 11-20; C3's split them by group, with
+the movers lowest (0.922 / 0.905 / 0.966); C2's best pair was carry 0.15 with 200 pseudo-minutes. Selected on train:
+**C3** (band RMSE in games 1-20: v1.4 9.602, C1 9.573, C2 9.590, C3 9.559).
+
+| Band bias (predicted − actual), two-way SE | Train 2024-2025 | Test 2026 |
+|---|---|---|
+| v1.4, team games 1-5 | +1.21 ± 0.23 | +0.73 ± 0.40 |
+| v1.4, team games 6-10 | +0.42 ± 0.17 | +0.04 ± 0.33 |
+| v1.4, team games 11-20 | +0.19 ± 0.13 | −0.22 ± 0.27 |
+| v1.4, team games 1-20 | +0.52 ± 0.10 | **+0.11 ± 0.20** |
+| C3, team games 1-20 | +0.05 ± 0.09 | −0.39 ± 0.18 |
+| C1, team games 1-20 | +0.03 ± 0.09 | −0.39 ± 0.18 |
+| C2, team games 1-20 | +0.43 ± 0.10 | −0.03 ± 0.21 |
+
+| Gate (C3) | Result |
+|---|---|
+| P1: v1.4's early bias on test, z ≥ 3.0 | **fail**: +0.106 ± 0.201, z 0.53 |
+| P2: C3's \|bias\| at most half of v1.4's | **fail**: 0.388 vs 0.053 |
+| G1: season band MSE not higher | pass: −0.047 ± 0.097 |
+| G2: league-like lineups not worse by 1 SE | pass: early +0.046 ± 0.023, season +0.012 ± 0.006 |
+
+What it means:
+- **The bias moves from season to season.** On train it was +1.2 points in the first five team games. On 2026 it was
+  +0.7 there and gone by game 6. So far in 2027 (the audit's live look) it is +1.8. A fixed factor fitted on two
+  seasons cannot know which kind of season is coming.
+- **The lineup effect is small whichever way it goes:** at most +0.09 points a roster-night over the early days (C2,
+  z 2.3), on a +3.02 total.
+- **Not tested here:** the movers. C3's train factors put a mover's first ten games about 8-10% lower, the largest
+  split; D4 (a team change) is the study for that.
+- **The 2027 holdout** reports v1.4 and C1-C3 side by side at the season's end. Only team games 21+ are clean there,
+  so it cannot settle the early weeks.
+- **Recorded:** the ledger now holds 33 comparisons on 2026.
+
+## H0 — the harness after the November 2026 audit (Nov 19, 2026; `pnpm backtest:nba:h0`, `docs/backtest/nba-h0.json`)
+No model change: the live `nba-daily-v1.4` and the layers it ships, scored again on a fixed harness so later studies
+start from honest numbers (AUDIT-2026-11.md §4.2 and §4.5; `packages/backtest/src/nba-h0.ts`).
+
+**What changed in the harness:**
+- **The season boundary (BUG-099):** a season change empties every team's recent-games pool, so players who retired or
+  left are no longer "did not play" samples in the new season's first ten games (about 1,100 a season).
+- **First games (BUG-145):** a rookie's debut and a mover's first game for his new team are samples now, with what
+  production has then (no flags for the team; a mover keeps his old team's state).
+- **2023 as burn-in:** folded, never scored, so 2024 is no longer a cold start the live model never faces.
+- **The holdout:** season 2027 (2026-27) is refused by every H0 tool until it is scored once, after its regular season
+  (`guardHoldout`, `--final-holdout`).
+- **League-like lineups (the primary lineup metric from now on):** each month, 4 leagues of 30 rosters of 15 (the
+  ruleset's 6 starters + 9 bench) are snake-drafted from that month's players by V0's value with noise, each roster
+  carrying 4 G, 4 F and 2 C at least. Each night only players with a game can start, and an empty slot scores 0.
+  Positions are Fantrax-like: each player gets one draw of eligibility from his ESPN position's row of the league's own
+  table (ESPN "G": 65% G, 27% G,F, 8% F; ESPN "F": 58% F, 22% F,C, 12% G,F, 6% C, 2% G; ESPN "C": 83% C, 15% F,C; from
+  350 players read from Fantrax in November). The result: 7.2 players with a game per roster-night and 40.7% of
+  roster-nights unable to fill all six slots. The real league reads 41%; with ESPN's single positions it would be 51%.
+- **Standard errors two ways:** by game day and by player (band errors) or by roster (lineups), Cameron-Gelbach-Miller.
+- **Per-season tables** for the band errors, Brier and the fitted constants.
+- **The multiplicity ledger** (`docs/backtest/ledger.json`): 30 comparisons on 2026 so far; from 11 on, a new one
+  needs z ≥ 3.
+
+**Results (test 2026 unless said):**
+
+| | 2024 (train) | 2025 (train) | 2026 (test) |
+|---|---|---|---|
+| Band rows | 12,844 | 12,715 | 13,130 |
+| V0 bias / RMSE | +0.53 ± 0.09 / 10.084 | +0.65 ± 0.09 / 10.016 | +0.60 ± 0.08 / 9.922 |
+| v1.4 bias / RMSE | +0.31 ± 0.08 / 9.862 | +0.31 ± 0.08 / 9.770 | +0.23 ± 0.09 / 9.650 |
+| v1.4 MSE vs V0 | −4.42 ± 0.51 | −4.86 ± 0.53 | −5.31 ± 0.48 |
+
+| Lineup points per roster-night vs V0 (test 2026) | League-like (H0) | The old 13-player rosters |
+|---|---|---|
+| v1.4 as shipped | **+3.02 ± 0.25** (75.70 vs 72.68; oracle 81.47) | +8.86 ± 0.35 |
+
+The old rosters inflated the gain 2.9×; the direction never changes.
+
+| Each shipped layer on league-like rosters (v1.4 with it − without it) | Gain | z |
+|---|---|---|
+| P(plays): A1 with the returned rule (v1, v1.3) | +2.19 ± 0.20 | 11 |
+| The returned rule alone (v1.3) | +0.042 ± 0.011 | 3.8 |
+| Context (v1) | +0.029 ± 0.021 | 1.4 (band RMSE 9.650 vs 9.710 without it) |
+| The return ramp (v1.1) | +0.005 ± 0.006 | 0.8 |
+
+Nothing is removed: each layer is harmless, and context still earns its place on band RMSE. The return ramp's lineup
+value is about 0 on real-sized rosters; it stays, since it does no harm.
+
+**Stability (each constant fitted on one season alone):**
+
+| | Shipped | 2024 | 2025 | 2026 |
+|---|---|---|---|---|
+| Home / away | 1.0105 / 0.9895 | 1.012 / 0.988 | 1.008 / 0.992 | 1.010 / 0.990 |
+| Back-to-back | 1.0168 | 1.024 | 1.014 | 1.037 |
+| Opponent exponent | 0.9617 | 0.98 | 1.03 | 1.25 |
+| Return ramp, games 1 / 2 / 3 back | 0.948 / 1.023 / 1.052 | 0.867 / 1.032 / 1.019 | 0.926 / 0.997 / 1.043 | 0.884 / 1.007 / 1.029 |
+
+Home and away are stable. The opponent exponent drifts upward, as the audit saw. The first game back runs lower than
+the shipped 0.948 in every season (0.87-0.93), a candidate for a later round, worth little in lineup points.
+
 ## Re-run after the audit's harness fixes (Nov 5, 2026)
 The audit (`AUDIT-REPORT.md`, Nov 2-3) fixed how the studies are scored: appearance flags across long absences
 (BUG-008), the next-20-games target (BUG-009), the lineup study's standard error now clustered by game day (BUG-010),

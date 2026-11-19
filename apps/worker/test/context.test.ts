@@ -85,7 +85,7 @@ describe("buildPlanInput", () => {
     expect(input.standings).toEqual({ "6": { wins: 2, losses: 2, ties: 0, pointsFor: 414.6 }, "4": { wins: 3, losses: 1, ties: 0, pointsFor: 450.2 } });
     expect(input.tradeOffers).toBeUndefined();
     expect(input.schedule).toBe(cfg.schedule);
-    expect(input.inputAges.map((a) => a.source).sort()).toEqual(["fantasyprosWeekly", "nflverseInjuries", "nflverseSchedule"]);
+    expect(input.inputAges.map((a) => a.source).sort()).toEqual(["fantasyprosWeekly", "nflverseInjuries", "nflverseSchedule", "yahooRosterImport"]);
     // Each input's age is its data's own (audit BUG-023): FantasyPros by the newest scrape date in its rows (Oct 10);
     // the copied cache files carry no Last-Modified, so the two nflverse files fall back to their download time.
     const fp = input.inputAges.find((a) => a.source === "fantasyprosWeekly")!;
@@ -94,6 +94,11 @@ describe("buildPlanInput", () => {
     expect(checkFreshness(input.inputAges, new Date("2026-10-12T12:00:00Z")).ok).toBe(true);
     // By the plan's Thursday the Oct 10 scrape is 4.5 days old (limit 3): the gate holds, though the copy is minutes old.
     expect(checkFreshness(input.inputAges, now).stale.map((s) => s.source)).toEqual(["fantasyprosWeekly"]);
+    // The roster read is an input too (audit BUG-083): read Oct 14 1 PM PDT, it holds a plan from 36 hours on.
+    const roster = input.inputAges.find((a) => a.source === "yahooRosterImport")!;
+    expect(roster.fetchedAt).toEqual(new Date("2026-10-14T20:00:00Z"));
+    expect(checkFreshness([roster], new Date("2026-10-16T07:00:00Z")).ok).toBe(true);
+    expect(checkFreshness([roster], new Date("2026-10-16T09:00:00Z")).stale.map((s) => s.source)).toEqual(["yahooRosterImport"]);
     expect([...input.teamGames.keys()].filter((k) => k.startsWith("2026|6|"))).toHaveLength(28); // 14 games, 4 teams on bye
     expect(input.ecr.length).toBeGreaterThan(200);
     const allen = input.factsThisSeason.filter((f) => f.id === input.rosters.get(1)!.find((p) => p.name === "Josh Allen")!.id);

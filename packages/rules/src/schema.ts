@@ -129,6 +129,11 @@ export type Waivers = z.infer<typeof Waivers>;
 
 export const Trades = z.object({
   deadline: z.string().nullable(),
+  /**
+   * An earlier deadline another source gives (audit BUG-081, Nov 2026: Fantrax's rules page says Dec 31 where the CBA
+   * says Jan 15). Until the commissioner answers, a trade between the two dates is `unclear`, never legal.
+   */
+  disputedEarlierDeadline: z.object({ date: z.string(), provision: z.string(), source: SourceRef }).optional(),
   review: z.enum(["none", "commissioner", "league-vote"]),
   source: SourceRef,
 });

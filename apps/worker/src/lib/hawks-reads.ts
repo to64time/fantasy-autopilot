@@ -156,7 +156,7 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
   // The contracts board from the new salaries and the newest values (the league map's, else the plan's).
   let board: string;
   try {
-    const b = await refreshContractBoard(db, { now: deps.now, ruleset: hawksConfig().ruleset, season: deps.season ?? Number(process.env.NBA_SEASON ?? "2027") });
+    const b = await refreshContractBoard(db, { now: deps.now, ruleset: hawksConfig().ruleset, season: deps.season ?? env.nbaSeason(deps.now) });
     board = b ? `contracts board: ${b.cards.length} contracts, ${b.sell.length} to sell` : "no contracts board";
   } catch (e) {
     board = `contracts board failed: ${(e as Error).message}`;

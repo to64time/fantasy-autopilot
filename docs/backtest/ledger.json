@@ -1,0 +1,102 @@
+{
+  "about": "The multiplicity ledger (H0, AUDIT-2026-11.md §4.5): every comparison scored against an NBA daily test season, so a new comparison's bar rises with the count (packages/backtest/src/nba-h0.ts zBar: one-sided 5% Bonferroni over the season's comparisons, never below z 3 past 10). A study adds its line when it is run for the record, before its result is read. Seasons are the NBA box files' (2026 = the 2025-26 season). Exploratory looks are listed with 0 comparisons and a note, so a hypothesis they suggested is known as such.",
+  "seasons": {
+    "2024": {
+      "role": "train",
+      "looks": []
+    },
+    "2025": {
+      "role": "train",
+      "looks": []
+    },
+    "2026": {
+      "role": "test",
+      "looks": [
+        {
+          "date": "2026-10-21",
+          "study": "round 1 (v1): six variants vs V0",
+          "comparisons": 6
+        },
+        {
+          "date": "2026-10-21",
+          "study": "round 2: minutes signals",
+          "comparisons": 4
+        },
+        {
+          "date": "2026-10-21",
+          "study": "round 3 A: matchup spreads (one picked on the test season)",
+          "comparisons": 5
+        },
+        {
+          "date": "2026-10-21",
+          "study": "round 3 B: rest-of-season rules (one picked on the test season)",
+          "comparisons": 5
+        },
+        {
+          "date": "2026-10-22",
+          "study": "round 3 C: first game back, descriptive buckets",
+          "comparisons": 6
+        },
+        {
+          "date": "2026-10-22",
+          "study": "round 3 D: the returned rule (v1.3)",
+          "comparisons": 1,
+          "suggestedBySeason": true,
+          "note": "suggested by round 3 C's 2026 buckets"
+        },
+        {
+          "date": "2026-10-22",
+          "study": "round 4: vacated minutes",
+          "comparisons": 1
+        },
+        {
+          "date": "2026-10-29",
+          "study": "round 5: rest of season after a return",
+          "comparisons": 1
+        },
+        {
+          "date": "2026-10-29",
+          "study": "round 6: rotation offsets (v1.4)",
+          "comparisons": 1,
+          "suggestedBySeason": true,
+          "note": "suggested by round 5's test finding (also seen on train)"
+        },
+        {
+          "date": "2026-11-05",
+          "study": "audit re-run of rounds 1-6 on the fixed harness",
+          "comparisons": 0,
+          "note": "the same comparisons scored again, not new hypotheses"
+        },
+        {
+          "date": "2026-11-19",
+          "study": "November audit, exploratory",
+          "comparisons": 0,
+          "note": "band bias by season, month and team game on every season incl. 2026 (AUDIT-2026-11.md §4.3); D1's early-season hypothesis comes from these looks, though the train seasons show it too"
+        },
+        {
+          "date": "2026-11-19",
+          "study": "H0 re-baseline: v1.4 and its layers on the fixed harness",
+          "comparisons": 0,
+          "note": "the shipped layers scored again (league-like lineups, two-way SEs); no decision taken on it"
+        },
+        {
+          "date": "2026-11-19",
+          "study": "D1: early-season level (C1, C2, C3 vs v1.4)",
+          "comparisons": 3,
+          "note": "pre-registered in docs/NBA-MODEL.md → D1; the early bias was seen in the audit's exploratory look"
+        }
+      ]
+    },
+    "2027": {
+      "role": "holdout",
+      "looks": [
+        {
+          "date": "2026-11-19",
+          "study": "November audit, live check",
+          "comparisons": 0,
+          "note": "the season's first ~15 team games were looked at (band bias +1.32; +1.81 in team games 0-5): D1's holdout check is clean only after those games"
+        }
+      ]
+    }
+  }
+}

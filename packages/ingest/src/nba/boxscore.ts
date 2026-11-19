@@ -42,6 +42,13 @@ export function parseNbaPlayerBox(rows: Iterable<Row>): NbaPlayerGame[] {
     if (!r.game_id || !r.athlete_id) continue;
     const teamId = num(r, "team_id");
     const oppId = num(r, "opponent_team_id");
+    const team = (teamId !== undefined && ESPN_TEAM_IDS[teamId]) || normalizeNbaTeam(r.team_abbreviation);
+    const opponent = (oppId !== undefined && ESPN_TEAM_IDS[oppId]) || normalizeNbaTeam(r.opponent_team_abbreviation);
+    // Only games between two of the 30 NBA teams (audit BUG-079): sportsdataverse files the All-Star events as
+    // season_type 2 with teams such as EAST / WEST, STARS / STRIPES / WORLD or the Rising Stars' CHK / SHQ, and their
+    // short minutes would drag every All-Star's projection down for a week. The backtest and the dynasty lines never
+    // had them; now production does not either.
+    if (!team || !opponent) continue;
     const dnp = bool(r.did_not_play);
     const stats: Record<string, number> = {
       min: num0(r, "minutes"),
@@ -74,8 +81,8 @@ export function parseNbaPlayerBox(rows: Iterable<Row>): NbaPlayerGame[] {
       gameDate: (r.game_date ?? "").slice(0, 10),
       athleteId: r.athlete_id,
       name: r.athlete_display_name ?? "",
-      team: (teamId !== undefined && ESPN_TEAM_IDS[teamId]) || normalizeNbaTeam(r.team_abbreviation),
-      opponent: (oppId !== undefined && ESPN_TEAM_IDS[oppId]) || normalizeNbaTeam(r.opponent_team_abbreviation),
+      team,
+      opponent,
       home: (r.home_away ?? "") === "home",
       position: r.athlete_position_abbreviation ?? "",
       starter: bool(r.starter),

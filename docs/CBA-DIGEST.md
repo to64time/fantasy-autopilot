@@ -88,7 +88,7 @@ minimum salaries), the number is not in this document.
 - Trades are posted on WordPress with reasoning and executed on Fantrax; once accepted on either they are final, but a
   lopsided or illegal one is reversed within 48 h (roster limits, unpaid salary increase, league integrity) (Pg. 6).
 - **Players signed or extended in the offseason cannot be traded until Nov 15** (Pg. 6).
-- **Trade deadline Jan 15** (Pg. 10). Disabled Player Exception (50% of an injured-for-season player's salary, one
+- **Trade deadline Jan 15** (Pg. 10); Fantrax's league settings say Thu Dec 31, 8:59 PM PST, and trades are executed there: provision `trade-deadline`, ask-commissioner; Kyle plans for Dec 31 (Nov 19 2026). Disabled Player Exception (50% of an injured-for-season player's salary, one
   transaction, expiring contract or 1-year deal, expires at the deadline, commissioner-approved) (Pg. 10).
 
 ## Cap mechanics (Pg. 6-10) — the "cap" layer; every move here is Kyle's approval

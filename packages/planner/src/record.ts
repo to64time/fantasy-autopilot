@@ -56,7 +56,9 @@ export async function recordPlan(db: Db, plan: Plan, opts: { actor?: string; mod
     kind: "plan",
     periodKey: plan.periodKey,
     fetchedAt: new Date(plan.generatedAt),
-    payload: plan,
+    // When the roster the plan stands on was read from Yahoo: the executor merges a lineup against a newer save than
+    // that read when one exists (audit BUG-090).
+    payload: opts.rosterReadAt ? { ...plan, rosterReadAt: opts.rosterReadAt.toISOString() } : plan,
   });
   const actions: RecordedPlan["actions"] = [];
   for (const intent of plan.intents) {

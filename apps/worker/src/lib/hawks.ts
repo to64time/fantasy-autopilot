@@ -221,6 +221,8 @@ export interface HawksDayPlan {
   dynasty?: HawksDynasty;
   /** The two-day matchup odds when the opponent's roster could be read; else why not. */
   matchup?: HawksMatchup;
+  /** The period's other head-to-head opponents (Fantrax pairs each team with two a period; audit BUG-154). */
+  moreMatchups?: HawksMatchup[];
   matchupNote?: string;
   /** The lock heuristic against the schedule: what Fantrax's rows showed for the players whose games had tipped off. */
   lockCheck: HawksLockCheck;
@@ -282,6 +284,31 @@ export function sourcesAsOf(sources: HawksSources, date: string): HawksSourcesAs
   const stale = new Set<string>();
   for (const g of sources.schedule) if (g.seasonType === 2 && g.completed && g.gameDate < date && (!boxThrough || g.gameDate > boxThrough)) stale.add(g.gameDate);
   return { injuries: sources.injuries.asOf, liveInjuries: sources.liveInjuries?.fetchedAt.toISOString(), depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString(), boxThrough, staleGameDays: [...stale].sort() };
+}
+
+/**
+ * What is wrong with the day's NBA sources (audit BUG-094): a parser that meets a renamed column returns nothing, and a
+ * Hawks plan on an empty schedule says "0 NBA games" and moves nothing, silently. Empty when all is well. `date` is the
+ * Eastern day planned. Checked: the season's schedule has regular-season games; once games have been played, the box
+ * scores hold minutes; the daily injury file is not empty and not older than its limit, unless ESPN's live list stands in.
+ */
+export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history" | "injuries" | "liveInjuries">, date: string, now: Date): string[] {
+  const problems: string[] = [];
+  const regular = sources.schedule.filter((g) => g.seasonType === 2);
+  if (!regular.length) problems.push("the NBA schedule file has no regular-season game (a renamed column, or the wrong season)");
+  const played = regular.some((g) => g.completed && g.gameDate < date);
+  let minutes = 0;
+  for (const list of sources.history.values()) for (const g of list) minutes += g.stats.min ?? 0;
+  if (played && minutes === 0) problems.push("the box scores hold no minutes though games have been played (a renamed column, or an empty file)");
+  if (!sources.liveInjuries) {
+    if (!sources.injuries.asOf) problems.push("the daily injury file is empty and ESPN's live list was not read");
+    else {
+      const ageH = (now.getTime() - Date.parse(`${sources.injuries.asOf}T12:00:00Z`)) / 3_600_000;
+      const limitH = SOURCES.sdvNbaInjuries.maxAgeMs / 3_600_000;
+      if (ageH > limitH + 24) problems.push(`the daily injury file is from ${sources.injuries.asOf} (limit ${limitH} h) and ESPN's live list was not read`);
+    }
+  }
+  return problems;
 }
 
 /** The league's latest box-score day before `date`, once per history and day: `nbaAppearances` stops there (audit BUG-025). */
@@ -616,12 +643,11 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   const bench = p.players.filter((x) => !p.plan.starters.some((s) => s.player.id === x.id));
   if (bench.length) lines.push("Bench: " + bench.map((b) => `${b.name} ${b.expected.toFixed(1)}${b.expected === 0 ? ` (${b.note.split(";")[0]})` : ""}`).join(", "));
   if (p.plan.emptyValueSlots.length) lines.push(`Slots with nobody worth starting: ${p.plan.emptyValueSlots.join(", ")}`);
-  if (p.matchup) {
-    const m = p.matchup;
+  for (const m of p.matchup ? [p.matchup, ...(p.moreMatchups ?? [])] : []) {
     const span = m.window === "fantrax" ? `period ${m.period} ${m.dates.join(" + ")}${m.daysPlayed ? ` (${m.daysPlayed} day${m.daysPlayed === 1 ? "" : "s"} already played, not counted)` : ""}` : `${m.dates.join(" + ")} (period boundaries not read; today + tomorrow assumed)`;
     lines.push(`Matchup vs ${m.opponentName}, ${span}: P(win) ${(100 * m.pWin).toFixed(0)}% (${m.expected.toFixed(0)} vs ${m.theirExpected.toFixed(0)} expected; my p10-p90 ${m.p10.toFixed(0)}-${m.p90.toFixed(0)}).`);
   }
-  else if (p.matchupNote) lines.push(`Matchup odds: ${p.matchupNote}`);
+  if (!p.matchup && p.matchupNote) lines.push(`Matchup odds: ${p.matchupNote}`);
   if (p.unmatched.length) lines.push(`Not on an ESPN roster (no data): ${p.unmatched.join(", ")}`);
   const lock = p.lockCheck ? describeLockCheck(p.lockCheck) : undefined;
   if (lock) lines.push(lock);

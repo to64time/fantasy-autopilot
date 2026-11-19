@@ -16,6 +16,7 @@ import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
 import { env } from "../lib/env";
 import { loadJobLeagues, planLeague } from "../lib/registry";
+import { type BookedRun, recordHeartbeat } from "../lib/watchdog";
 import { planAndAlert } from "./plan-and-alert";
 import type { hawksDaily } from "./hawks-daily";
 import type { lineupLockCheck } from "./lock-check";
@@ -27,7 +28,8 @@ export const dailyPlanner = schedules.task({
   cron: { pattern: "0 4 * * *", timezone: "America/Los_Angeles" },
   run: async () => {
     const now = new Date();
-    const booked: Array<{ league: string; at: string; reason: string }> = [];
+    const booked: BookedRun[] = [];
+    const errors: Array<{ league?: string; message: string }> = [];
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       // The league registry (lib/registry.ts); leagues.json while the registry is not seeded or the database is unreadable.
@@ -38,14 +40,14 @@ export const dailyPlanner = schedules.task({
         if (release) {
           const idempotencyKey = await idempotencyKeys.create(release.idempotencyKey, { scope: "global" });
           await tasks.trigger<typeof notifyRelease>("notify-release", undefined, { delay: release.at, idempotencyKey });
-          booked.push({ league: "all", at: release.at.toISOString(), reason: "quiet hours end" });
+          booked.push({ league: "all", task: "notify-release", at: release.at.toISOString(), reason: "quiet hours end" });
         }
       } catch (e) {
         logger.error("the 7 AM release not booked; scans-dispatch sweeps it", { error: (e as Error).message });
       }
       for (const league of leagueList) {
         try {
-          const season = league.sport === "nba" ? Number(process.env.NBA_SEASON ?? "2027") : env.season();
+          const season = league.sport === "nba" ? env.nbaSeason(now) : env.season();
           const cleared = await clearNoticesBefore(db, league.id, noticeSeasonStart(league.sport, season));
           if (cleared) logger.info("inbox: last season cleared", { league: league.id, cleared });
         } catch (e) {
@@ -61,50 +63,74 @@ export const dailyPlanner = schedules.task({
             const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });
             // By id, with the type only: the planner never loads the Hawks' code.
             await tasks.trigger<typeof hawksDaily>("hawks-daily", { reason: b.reason }, { delay: b.at, idempotencyKey });
-            booked.push({ league: league.id, at: b.at.toISOString(), reason: b.reason });
+            booked.push({ league: league.id, task: "hawks-daily", at: b.at.toISOString(), reason: b.reason });
           }
         } catch (e) {
           logger.error("hawks plan runs not booked", { league: league.id, error: (e as Error).message });
+          errors.push({ league: league.id, message: `the Hawks' plan runs were not booked: ${(e as Error).message}` });
         }
       }
-      const season = env.season();
-      const schedule = await fetchText(SOURCES.nflverseSchedule.url({ season }), { cacheDir: env.rawDir(), cacheName: `nflverseSchedule-${season}.csv`, maxAgeMs: 6 * 3_600_000 });
-      const games = parseGames(parseCsv(schedule.text), season);
-      for (const entry of leagueList) {
-        if (entry.sport !== "nfl") continue; // the Hawks have their own jobs (hawks-daily, hawks-execute)
-        const league = planLeague(entry);
-        // T-90 runs only before kickoffs that involve one of my rostered players; every kickoff when no import exists yet.
-        let myNflTeams: ReadonlySet<string> | undefined;
+      // The NFL leagues, each on its own (audit BUG-080): a failure is told by the watchdog through the heartbeat below,
+      // instead of ending the run with every later league unbooked and nothing said.
+      const nflLeagues = leagueList.filter((l) => l.sport === "nfl"); // the Hawks have their own jobs (hawks-daily, hawks-execute)
+      let games: ReturnType<typeof parseGames> | undefined;
+      if (nflLeagues.length) {
         try {
-          const mine = (await latestRosters(db, league.id)).get(league.myTeam) ?? [];
-          if (mine.length) myNflTeams = new Set(mine.map((p) => p.team).filter((t): t is string => !!t));
-        } catch {
-          myNflTeams = undefined;
-        }
-        const bookings = dailyBookings({ games, now, league, tz: env.timezone(), myNflTeams });
-        for (const b of bookings) {
-          // Global keys: a plain string key is scoped to this run, so a re-run of the planner the same day would book twice.
-          const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });
-          // A T-90 whose time has passed before its kickoff runs at once (no delay; audit BUG-058).
-          await planAndAlert.trigger({ league, week: b.week, mode: entry.mode, reason: b.reason, ...(b.focus ? { focus: b.focus } : {}) }, { ...(b.dueAt ? {} : { delay: b.at }), idempotencyKey });
-          booked.push({ league: league.id, at: b.at.toISOString(), reason: b.reason });
-        }
-        // The lock check 30 minutes before each T-90's kickoff slot (lib/lock-check.ts): a push unless the lineup is saved.
-        for (const c of lockCheckBookings(bookings, now, league.id)) {
-          const idempotencyKey = await idempotencyKeys.create(c.idempotencyKey, { scope: "global" });
-          await tasks.trigger<typeof lineupLockCheck>("lineup-lock-check", { leagueId: league.id, myTeam: league.myTeam, week: c.week, lockAt: c.lockAt.toISOString(), slot: c.slot }, { delay: c.at, idempotencyKey });
-          booked.push({ league: league.id, at: c.at.toISOString(), reason: c.reason });
-        }
-        // The cloud browser re-reads Yahoo before each plan run (YAHOO_CLOUD read or run; the PC loop does it otherwise).
-        if (cloudPermits(cloudMode(process.env.YAHOO_CLOUD), "read")) {
-          for (const r of cloudReadBookings(bookings, now, league.id)) {
-            const idempotencyKey = await idempotencyKeys.create(r.idempotencyKey, { scope: "global" });
-            // By id, with the type only: the planner never loads the cloud job's code.
-            await tasks.trigger<typeof yahooCloud>("yahoo-cloud", { leagueId: league.id, mode: "read", week: r.week, reason: r.reason }, { delay: r.at, idempotencyKey });
-            booked.push({ league: league.id, at: r.at.toISOString(), reason: r.reason });
-          }
+          const season = env.season();
+          const schedule = await fetchText(SOURCES.nflverseSchedule.url({ season }), { cacheDir: env.rawDir(), cacheName: `nflverseSchedule-${season}.csv`, maxAgeMs: 6 * 3_600_000 });
+          games = parseGames(parseCsv(schedule.text), season);
+        } catch (e) {
+          logger.error("the NFL schedule was not read; no NFL runs booked", { error: (e as Error).message });
+          errors.push({ message: `the NFL schedule was not read, so no NFL plan runs, lock checks or waiver runs were booked: ${(e as Error).message}` });
         }
       }
+      for (const entry of games ? nflLeagues : []) {
+        const league = planLeague(entry);
+        try {
+          // T-90 runs only before kickoffs that involve one of my rostered players; every kickoff when no import exists yet.
+          let myNflTeams: ReadonlySet<string> | undefined;
+          try {
+            const mine = (await latestRosters(db, league.id)).get(league.myTeam) ?? [];
+            if (mine.length) myNflTeams = new Set(mine.map((p) => p.team).filter((t): t is string => !!t));
+          } catch {
+            myNflTeams = undefined;
+          }
+          const bookings = dailyBookings({ games: games!, now, league, tz: env.timezone(), myNflTeams });
+          for (const b of bookings) {
+            // Global keys: a plain string key is scoped to this run, so a re-run of the planner the same day would book twice.
+            const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });
+            // A T-90 whose time has passed before its kickoff runs at once (no delay; audit BUG-058).
+            await planAndAlert.trigger(
+            { league, week: b.week, mode: entry.mode, reason: b.reason, ...(b.focus ? { focus: b.focus } : {}), ...(b.lockSlot ? { lockAt: b.lockSlot.kickoff.toISOString() } : {}) },
+            { ...(b.dueAt ? {} : { delay: b.at }), idempotencyKey },
+          );
+            booked.push({ league: league.id, task: "plan-and-alert", at: b.at.toISOString(), reason: b.reason });
+          }
+          // The lock check 30 minutes before each T-90's kickoff slot (lib/lock-check.ts): a push unless the lineup is saved.
+          for (const c of lockCheckBookings(bookings, now, league.id)) {
+            const idempotencyKey = await idempotencyKeys.create(c.idempotencyKey, { scope: "global" });
+            await tasks.trigger<typeof lineupLockCheck>("lineup-lock-check", { leagueId: league.id, myTeam: league.myTeam, week: c.week, lockAt: c.lockAt.toISOString(), slot: c.slot }, { delay: c.at, idempotencyKey });
+            booked.push({ league: league.id, task: "lineup-lock-check", at: c.at.toISOString(), reason: c.reason });
+          }
+          // The cloud browser re-reads Yahoo before each plan run (YAHOO_CLOUD read or run; the PC loop does it otherwise).
+          if (cloudPermits(cloudMode(process.env.YAHOO_CLOUD), "read")) {
+            for (const r of cloudReadBookings(bookings, now, league.id)) {
+              const idempotencyKey = await idempotencyKeys.create(r.idempotencyKey, { scope: "global" });
+              // By id, with the type only: the planner never loads the cloud job's code.
+              await tasks.trigger<typeof yahooCloud>("yahoo-cloud", { leagueId: league.id, mode: "read", week: r.week, reason: r.reason }, { delay: r.at, idempotencyKey });
+              booked.push({ league: league.id, task: "yahoo-cloud", at: r.at.toISOString(), reason: r.reason });
+            }
+          }
+        } catch (e) {
+          logger.error("NFL runs not booked", { league: league.id, error: (e as Error).message });
+          errors.push({ league: league.id, message: `this league's plan runs, lock checks and waiver run were not all booked: ${(e as Error).message}` });
+        }
+      }
+      // The watchdog's record of what was booked (lib/watchdog.ts): a run missing from it, or a run that never finishes, is told.
+      await recordHeartbeat(db, { task: "daily-planner", now, tz: env.timezone(), booked, errors, outcome: errors.length ? "booked with errors" : "booked" }, { warn: (m, d) => logger.warn(m, d) });
+      // Bookings are idempotent, so a run with errors is retried by the platform (2 attempts); the watchdog reads only the
+      // newest heartbeat's errors, so an error a retry fixed is never told.
+      if (errors.length) throw new Error(`daily-planner: ${errors.length} booking error(s): ${errors.map((e) => e.message).join("; ")}`);
       return { booked };
     } finally {
       await close();

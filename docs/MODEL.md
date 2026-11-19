@@ -1828,7 +1828,7 @@ hair on MAE and clearly on bench points left (4.1 / 4.9 vs 7.6 over 12 rosters),
 ### C. Live scorecard: counterfactual value of recommendations (built Oct 13, 2026; claims for the season)
 Built as designed below: `packages/planner/src/counterfactual.ts` (`collectRecommendations`, `gradeRecommendations`,
 `summarize`, `describeRecommendations`, `recordRecommendationGrades`), wired into `grade-week` and the Scorecard page;
-`Plan.intents[].expected` carries the planner's expectation into the ledger row's `explanation` (see HANDOFF, session 2o).
+`Plan.intents[].expected` carries the planner's expectation into the ledger row's `explanation` (see `docs/history/sessions-2026-10.md`, session 2o).
 
 ATMFL's grader records added-minus-dropped points for every logged idea from the week it was made, without knowing
 whether Kyle took it, counting repeats twice. Ours: every recommendation (ledger rows of type add / add_drop / drop /

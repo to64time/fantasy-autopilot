@@ -4,10 +4,10 @@
  * day. Runs daily at 6 AM Pacific (the box file updates at 07:00 UTC); a day whose rows are not all in yet waits.
  */
 import { logger, schedules } from "@trigger.dev/sdk";
-import { type Db, openPostgres, snapshots } from "@fa/db";
+import { type Db, actions, openPostgres, snapshots } from "@fa/db";
 import { type NbaGame, type NbaPlayerGame, SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseNbaPlayerBox, parseNbaSchedule, saveSnapshot } from "@fa/ingest";
 import type { Ruleset } from "@fa/rules";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, like } from "drizzle-orm";
 import { env } from "../lib/env";
 import { hawksConfig } from "../lib/hawks";
 import { type HawksPlanForGrade, boxOfDay, gradeHawksDay } from "../lib/hawks-grade";
@@ -27,10 +27,12 @@ export async function gradeHawksDays(db: Db, deps: { ruleset: Ruleset; now: Date
   const done = new Set(grades.map((g) => g.periodKey));
   const today = easternDay(now);
   const latestPerDay = new Map<string, HawksPlanForGrade>();
+  const firstPerDay = new Map<string, HawksPlanForGrade>();
   for (const p of plans) {
     const key = p.periodKey ?? (p.payload as HawksPlanForGrade).date;
-    if (key >= today || done.has(key) || latestPerDay.has(key)) continue;
-    latestPerDay.set(key, p.payload as HawksPlanForGrade);
+    if (key >= today || done.has(key)) continue;
+    if (!latestPerDay.has(key)) latestPerDay.set(key, p.payload as HawksPlanForGrade);
+    firstPerDay.set(key, p.payload as HawksPlanForGrade); // newest first: the last set is the day's first plan
   }
   const report: HawksGradeReport = { graded: [], waiting: [] };
   if (!latestPerDay.size) return report;
@@ -44,7 +46,15 @@ export async function gradeHawksDays(db: Db, deps: { ruleset: Ruleset; now: Date
       report.waiting.push(`${date} (no box rows yet for ${missing.join(", ")})`);
       continue;
     }
-    const grade = gradeHawksDay(ruleset, plan, rows);
+    // The lineup actually saved on Fantrax that day (audit BUG-156): the newest confirmed lineup row of the day.
+    const [confirmed] = await db
+      .select({ payload: actions.payload })
+      .from(actions)
+      .where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.type, "set_lineup"), eq(actions.status, "confirmed"), like(actions.periodKey, `%-${date}`)))
+      .orderBy(desc(actions.updatedAt))
+      .limit(1);
+    const saved = (confirmed?.payload as { lineup?: Array<{ slot: string; playerId: string }> } | undefined)?.lineup;
+    const grade = gradeHawksDay(ruleset, plan, rows, { first: firstPerDay.get(date), ...(saved?.length ? { saved } : {}) });
     await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "grader:hawks", kind: "hawks-grade", periodKey: date, fetchedAt: now, payload: grade });
     logger.info("hawks grade", { date, recommended: grade.recommended, atPlanTime: grade.atPlanTime, oracle: grade.oracle });
     report.graded.push(date);
@@ -54,7 +64,7 @@ export async function gradeHawksDays(db: Db, deps: { ruleset: Ruleset; now: Date
 
 export async function runHawksGrade(opts: { now?: Date } = {}): Promise<HawksGradeReport> {
   const now = opts.now ?? new Date();
-  const season = Number(process.env.NBA_SEASON ?? "2027");
+  const season = env.nbaSeason(now);
   const { ruleset } = hawksConfig();
   const { db, close } = openPostgres(env.databaseUrl());
   try {
