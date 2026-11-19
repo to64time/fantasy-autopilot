@@ -38,7 +38,8 @@ describe("NBA backtest samples", () => {
     ];
     const days = buildNbaDays(games, ruleset);
     expect(days.map((d) => d.gameDate)).toEqual([d1, d2, d3]);
-    expect(days[0]!.samples).toHaveLength(0); // nobody had appeared before
+    // Nobody had appeared before: each first game is a sample with no flags yet (audit BUG-145; it used to be skipped).
+    expect(days[0]!.samples.map((s) => [s.athleteId, s.played, s.appearances.length])).toEqual([["g1", true, 0], ["g2", false, 0], ["c1", true, 0]]);
     const day2 = new Map(days[1]!.samples.map((s) => [s.athleteId, s]));
     expect(day2.get("g1")).toMatchObject({ played: true, points: 22, team: "ATL", context: { home: true, backToBack: true }, appearances: [true] });
     expect(day2.get("g2")).toMatchObject({ played: false, points: 0, appearances: [false] });

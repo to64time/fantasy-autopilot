@@ -32,6 +32,8 @@
     "backtest:nba:picks": "tsx tools/backtest-nba-picks.ts",
     "backtest:nba:slots": "tsx tools/backtest-nba-slots.ts",
     "backtest:nba:dynasty:start": "tsx tools/backtest-nba-dynasty-start.ts",
+    "backtest:nba:h0": "tsx tools/backtest-nba-h0.ts",
+    "backtest:nba:d1": "tsx tools/backtest-nba-d1.ts",
     "backtest:roster": "tsx tools/backtest-roster.ts",
     "backtest:roster:merge": "tsx tools/backtest-roster-merge.ts",
     "backtest:roster:rescore": "tsx tools/backtest-roster-rescore.ts",

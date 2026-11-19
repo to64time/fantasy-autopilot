@@ -44,8 +44,9 @@ describe("appearance flags (audit BUG-008)", () => {
     expect(returnRun(back.appearances, 5)).toBe(0);
     const second = r.find((s) => s.gameDate === D26[21])!;
     expect(returnRun(second.appearances, 5)).toBe(1);
-    // Out of the pool after 10 missed team games and no row: games 15-19 are not samples, but they are flags.
-    expect(r.filter((s) => s.season === 2026).map((s) => D26.indexOf(s.gameDate))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, ...Array.from({ length: 10 }, (_, i) => 20 + i)]);
+    // Out of the pool after 10 missed team games and no row: games 15-19 are not samples, but they are flags. His debut
+    // (game 0) is a sample since H0 (audit BUG-145).
+    expect(r.filter((s) => s.season === 2026).map((s) => D26.indexOf(s.gameDate))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, ...Array.from({ length: 10 }, (_, i) => 20 + i)]);
   });
   it("equals production's nbaAppearances for every sample, the flags restarting with each season", () => {
     const history = games.filter((g) => g.athleteId === "r");

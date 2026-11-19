@@ -47,6 +47,8 @@ export interface NbaSample {
   context: NbaContext;
   /** Played / not in each of the team's last games before this one, newest last. */
   appearances: boolean[];
+  /** The team's game number this season, tonight's included (1 = its first game; H0, for by-team-game tables). */
+  teamGame: number;
   played: boolean;
   /** Points on the day; 0 when he did not play. */
   points: number;
@@ -71,6 +73,13 @@ export interface NbaDay {
  * the first. Now every team game pushes a flag for everyone tracked on the team, the flags restart with each season
  * (production's schedule is the current season's), and a player with a row for his team today is a sample even when a
  * long absence has taken him out of the pool: the return day itself is scored.
+ *
+ * H0 (the November 2026 audit's harness fixes):
+ * - A season change also empties every team's recent-games pool (BUG-099): last season's lists no longer make the new
+ *   season's first ten games carry "did not play" samples for players who retired or signed elsewhere.
+ * - A player's first game for a team is a sample (BUG-145): a rookie's debut and a mover's first game for his new team
+ *   used to be skipped, because the pool needed a prior row for the team. The sample carries what production would have
+ *   (no appearance flags for the team yet; a mover keeps his state from his old team).
  */
 export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset): NbaDay[] {
   const byDay = new Map<string, NbaPlayerGame[]>();
@@ -84,15 +93,20 @@ export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset):
   // Per team: recent game dates; per player: the team he last appeared for, and his played flags for that team's games.
   const teamRecent = new Map<NbaTeam, string[]>();
   const teamLast = new Map<NbaTeam, string>();
+  const teamGames = new Map<NbaTeam, number>();
   const playerTeam = new Map<string, { team: NbaTeam; lastDate: string; flags: boolean[]; position: string }>();
   const out: NbaDay[] = [];
   let currentSeason: number | undefined;
   for (const date of dates) {
     const rows = byDay.get(date)!;
     if (rows[0]!.season !== currentSeason) {
-      // A new season: production counts this season's team games only (audit BUG-008).
+      // A new season: production counts this season's team games only (audit BUG-008), and last season's active lists
+      // say nothing about this season's pool (BUG-099).
       currentSeason = rows[0]!.season;
       for (const p of playerTeam.values()) p.flags = [];
+      teamRecent.clear();
+      teamLast.clear();
+      teamGames.clear();
     }
     const byTeam = new Map<NbaTeam, NbaPlayerGame[]>();
     for (const r of rows) {
@@ -111,6 +125,8 @@ export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset):
       const last = teamLast.get(team);
       const backToBack = last !== undefined && daysBetween(last, date) === 1;
       const ctx: NbaContext = { home: first.home, backToBack };
+      const teamGame = (teamGames.get(team) ?? 0) + 1;
+      teamGames.set(team, teamGame);
       // Every player tracked on this team gets tonight's flag (audit BUG-008); the samples are the pool (last appearance
       // for this team within its last POOL_GAMES games) and anyone with a row for it tonight (a return from a long absence).
       for (const [athleteId, p] of playerTeam) {
@@ -128,6 +144,7 @@ export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset):
             position: row?.position || p.position,
             context: { ...ctx },
             appearances: p.flags.slice(-APPEARANCE_HISTORY),
+            teamGame,
             played,
             points: played ? pointsOf(ruleset, "G", row!) : 0,
             minutes: played ? row!.stats.min ?? 0 : 0,
@@ -135,6 +152,26 @@ export function buildNbaDays(games: readonly NbaPlayerGame[], ruleset: Ruleset):
         }
         p.flags.push(played);
         if (p.flags.length > APPEARANCE_HISTORY) p.flags.splice(0, p.flags.length - APPEARANCE_HISTORY);
+      }
+      // A first game for this team (a rookie's debut, a mover's first game for his new team): a sample too (BUG-145).
+      for (const row of teamRows) {
+        const p = playerTeam.get(row.athleteId);
+        if (p && p.team === team) continue;
+        const played = !row.dnp && (row.stats.min ?? 0) > 0;
+        samples.push({
+          season,
+          gameDate: date,
+          athleteId: row.athleteId,
+          team,
+          opponent: first.opponent,
+          position: row.position || p?.position || "",
+          context: { ...ctx },
+          appearances: [],
+          teamGame,
+          played,
+          points: played ? pointsOf(ruleset, "G", row) : 0,
+          minutes: played ? row.stats.min ?? 0 : 0,
+        });
       }
       recent.push(date);
       if (recent.length > POOL_GAMES) recent.splice(0, recent.length - POOL_GAMES);
@@ -353,6 +390,9 @@ export interface DayDetail {
   players: Array<{
     athleteId: string;
     position: string;
+    /** His team tonight and its game number this season (H0). */
+    team?: NbaTeam;
+    teamGame?: number;
     played: boolean;
     points: number;
     appearances: boolean[];
@@ -364,6 +404,8 @@ export interface DayDetail {
 }
 
 export interface ContextFact {
+  /** The sample's season (H0: the per-season stability table). */
+  season?: number;
   predicted: number;
   actual: number;
   home: boolean;
@@ -385,6 +427,8 @@ export interface PassResult {
   calibration?: Array<{ lo: number; hi: number; n: number; predicted: number; actual: number }>;
   details?: DayDetail[];
   contextFacts?: ContextFact[];
+  /** H0: the same errors and Brier for each scored season on its own (the stability table). */
+  bySeason: Array<{ season: number; errors: ErrorSummary[]; brier: number[]; samples: number }>;
 }
 
 /**
@@ -403,11 +447,13 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
   const calib = Array.from({ length: 10 }, (_, i) => ({ lo: i / 10, hi: (i + 1) / 10, n: 0, predicted: 0, actual: 0 }));
   const details: DayDetail[] = [];
   const facts: ContextFact[] = [];
+  const perSeason = new Map<number, { errors: ErrorAcc[]; brier: number[]; n: number }>();
   const anyAppearance = variants.findIndex((v) => v.useAppearance);
   const bandRef = opts.bandReference ?? "v0";
   if (bandRef !== "v0" && !variants[bandRef]) throw new Error(`bandReference ${bandRef}: no such variant`);
   for (const day of days) {
     const scored = opts.score.includes(day.season);
+    const seasonAcc = scored ? perSeason.get(day.season) ?? perSeason.set(day.season, { errors: variants.map(acc), brier: variants.map(() => 0), n: 0 }).get(day.season)! : undefined;
     const detail: DayDetail | undefined = scored && opts.detail ? { gameDate: day.gameDate, season: day.season, players: [] } : undefined;
     if (scored) {
       // Round 4: per team tonight, the rotation players (projected minutes ≥ 20 under the live fit = variant 0's params) split
@@ -453,22 +499,27 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
             const p = projectFromState(st[i]!, v.params!, v.method!, v.useVacated ? { ...base, ...vacatedCtx } : base);
             e = p?.expected;
             if (opts.contextFacts === i && e !== undefined && s.played) {
-              facts.push({ predicted: e, actual: s.points, home: !!s.context.home, backToBack: !!s.context.backToBack, opponentAllowed: ctxAllowed, minutesPredicted: p?.minutes, minutesActual: s.minutes, returnRun: ctx.returnRun });
+              facts.push({ season: s.season, predicted: e, actual: s.points, home: !!s.context.home, backToBack: !!s.context.backToBack, opponentAllowed: ctxAllowed, minutesPredicted: p?.minutes, minutesActual: s.minutes, returnRun: ctx.returnRun });
             }
           }
           expected.push(e);
           const pp = v.useAppearance ? (v.useReturned ? tonightPlayRate(s.appearances, v.params!) : appearanceRate(s.appearances, v.params!)) : 1;
           pPlay.push(pp);
           brierSum[i]! += (pp - (s.played ? 1 : 0)) ** 2;
+          seasonAcc!.brier[i]! += (pp - (s.played ? 1 : 0)) ** 2;
           if (returnedSample) returnedSum[i]! += (pp - (s.played ? 1 : 0)) ** 2;
         });
         // The band by one reference prediction, on rows every variant projects (audit BUG-035).
         const ref = bandRef === "v0" ? v0Mean : expected[bandRef];
         const inBand = s.played && ref !== undefined && ref >= DECISION_BAND && expected.every((e) => e !== undefined);
         expected.forEach((e, i) => {
-          if (e !== undefined && s.played) addError(errors[i]!, e, s.points, inBand);
+          if (e !== undefined && s.played) {
+            addError(errors[i]!, e, s.points, inBand);
+            addError(seasonAcc!.errors[i]!, e, s.points, inBand);
+          }
         });
         brierN += 1;
+        seasonAcc!.n += 1;
         if (anyAppearance >= 0) {
           const pp = pPlay[anyAppearance]!;
           const b = calib[Math.min(9, Math.floor(pp * 10))]!;
@@ -476,7 +527,7 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
           b.predicted += pp;
           b.actual += s.played ? 1 : 0;
         }
-        if (detail) detail.players.push({ athleteId: s.athleteId, position: s.position, played: s.played, points: s.points, appearances: s.appearances, expected, pPlay, v0Weight: v0Mean ?? 0 });
+        if (detail) detail.players.push({ athleteId: s.athleteId, position: s.position, team: s.team, teamGame: s.teamGame, played: s.played, points: s.points, appearances: s.appearances, expected, pPlay, v0Weight: v0Mean ?? 0 });
       }
     }
     // Fold the day.
@@ -510,6 +561,7 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
     calibration: anyAppearance >= 0 ? calib.map((b) => ({ ...b, predicted: b.n ? b.predicted / b.n : NaN, actual: b.n ? b.actual / b.n : NaN })) : undefined,
     details: opts.detail ? details : undefined,
     contextFacts: opts.contextFacts !== undefined ? facts : undefined,
+    bySeason: [...perSeason.entries()].sort(([a], [b]) => a - b).map(([season, a]) => ({ season, errors: a.errors.map(summarize), brier: a.brier.map((b) => (a.n ? b / a.n : NaN)), samples: a.n })),
   };
 }
 

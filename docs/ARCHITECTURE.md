@@ -205,6 +205,7 @@ When a change alters what a section below says, update the section in the same c
   in later weeks is the healthy-player hazard, MODEL.md → A → "Depth study" and its follow-up; `valuation: "expected"`
   is the v1.2 path), market value (`market.ts`: Yahoo's ranks within position on our
   value-over-replacement curve, `pAccept` prior, buy-low / sell-high / veto tags; params `fixtures/models/market-v1.json`).
+- **H0, the NBA harness (Nov 19 2026; `packages/backtest/src/nba-h0.ts`, `docs/NBA-MODEL.md` → H0):** `buildNbaDays` empties the team pools at a season change (BUG-099) and scores first games for a team (BUG-145), each sample carrying its `teamGame`; `runPass` reports `bySeason`; `guardHoldout` refuses season 2027 until its one final run; `leagueLineupStudy` (30 rosters of 15 drafted monthly, Fantrax-like eligibility `FANTRAX_ELIGIBILITY`, only players with a game, `pairs`) is the primary lineup metric; `twoWayClusteredSe` / `bandRows` / `bandComparison`; the multiplicity ledger `docs/backtest/ledger.json` with `zBar`. Tools: `pnpm backtest:nba:h0`, `pnpm backtest:nba:d1 [--record]`.
 - `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline (`--models espn --train 2021
   --test 2025` the ESPN second-source study, `docs/ATMFL-MODEL-REVIEW.md` the comparison with Kyle's ATMFL model); `pnpm backtest:injuries`
   the injury-persistence study, `pnpm backtest:ir` the IR return-timing study (both: Brier of P(play) ahead on a held-out
