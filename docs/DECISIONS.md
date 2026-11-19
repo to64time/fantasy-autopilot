@@ -117,6 +117,8 @@ session log (`docs/history/`) has the conversations.
 - The NBA studies next: "Harness + early-season level" (H0, then D1, pre-registered).
 - The handoff: "One page + history" (`docs/HANDOFF.md` one page; the log in `docs/history/`; this file; the layout in
   detail in `docs/ARCHITECTURE.md`).
+- After H0 and D1 (D1 failed, v1.4 stays): ship the branch, "PR, merge, deploy"; the next NBA study, "D4: traded
+  players" (a player's first games for a new team, pre-registered on H0).
 
 ---
 
