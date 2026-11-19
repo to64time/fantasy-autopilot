@@ -51,6 +51,12 @@ A cloud chat on this repo, from `origin/main` at `86705c7` (PR #106, ntfy off).
   2026 +0.11 ± 0.20 (z 0.5 against the bar 3.0), so C3 (selected on train) over-corrects to −0.39. Lineups move
   little (C3 early +0.046 ± 0.023). Movers' train factors 0.92 / 0.91 / 0.97: a lead for D4. Ledger at 33 on 2026.
 - **Tests:** a test that pinned the ledger's count at 30 now reads the count from the file.
+- **Kyle (multiple choice, after D1): "PR, merge, deploy" and "D4: traded players"** (recorded in `docs/DECISIONS.md`).
+  Then (Kyle, 3:30 PM PST): "merge it then please write in detail everything you do and then write what's next so i
+  can do a chat handoff dont build anything new". So D4 was not started.
+- **Shipped:** PR #107 opened 3:22 PM PST; CI `check` green at 3:35 PM PST on its head `9ffd16c`. Merged 3:35 PM PST
+  (`8db2eea`). **Deploy jobs** run 52 on `8db2eea` (green, 3:35-3:36 PM PST). The branch was then restarted from the new main for
+  this handoff note.
 
 ## Session 4c, Thu Nov 5 (from 12:40 PM PST) — Slack names, the brainstorm study (plan, B1 run)
 A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Branch `claude/dazzling-mayer-897dcd` (4b's
