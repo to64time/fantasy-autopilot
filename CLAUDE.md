@@ -191,7 +191,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   `LoginRequiredError`, every POST refused).
 - `packages/ingest/src/nba` — the NBA sources (`docs/NBA-DATA-SOURCES.md`): sportsdataverse's ESPN-derived releases
   (schedule with Eastern game day and tip-off, injuries and depth charts as daily parquet snapshots, player box scores
-  in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, rosters), NBA
+  in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, only games between
+  two of the 30 NBA teams: the All-Star events, filed as regular season, are dropped, audit BUG-079; rosters), NBA
   team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed),
   the rosters' `dateOfBirth`, `parseNbaDraft` (ESPN's draft files; `SOURCES.sdvNbaDraft`, `sdvNbaPlayerBoxParquet`).
   `packages/planner/src/nba` — `dailyExpectation` (with the fit `fixtures/models/nba-v1.json`: **NBA daily projection
@@ -361,7 +362,12 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   booked by `daily-planner` via `bookings.ts` `lockCheckBookings` 30 minutes before each T-90's kickoff slot: the slot's
   plan's lineup move by its idempotency key; a push unless it is saved: waiting for Approve with fresh buttons good until
   the lock, approved but unsaved, failed, no plan, or held by an open exception; SETUP §13); a `plan-and-alert` run held
-  by open exceptions pushes (`lib/alerts.ts` `heldPush`); `alert-failed` never blocks (`@fa/db` `NEVER_BLOCKS`). The
+  by open exceptions pushes (`lib/alerts.ts` `heldPush`); `alert-failed` and `job-missed` never block (`@fa/db` `NEVER_BLOCKS`). **The watchdog** (audit BUG-080, Nov 2026;
+`lib/watchdog.ts`): the planner, `plan-and-alert` and `hawks-daily` record a `job-heartbeat` snapshot when they return
+(`withHeartbeat`; the planner's lists what it booked and the errors it caught, and a planner run with errors throws so
+the platform retries it); `scans-dispatch` checks every 15 minutes for a planner not finished by 5:30 AM PT, a booked
+plan run with no heartbeat 30 minutes after its time, or an NBA league in season with no `hawks-league` map in 30 hours,
+and raises each as a non-blocking `job-missed` exception with one warning push (closed after three days). The
   whole path is `apps/web/test/approve-path.test.ts` (the alert's link through the real `/a/<token>` route, the save,
   the re-read, the push; vitest resolves the site's `@/` imports).
 - `apps/worker` — Trigger.dev jobs; every job takes its leagues from the registry (`lib/registry.ts` `loadJobLeagues`:

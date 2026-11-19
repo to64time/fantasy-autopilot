@@ -3,7 +3,8 @@
  * minutes on the smallest machine and only reads the `scans` table; when a scan is due it starts `scans-run` for its
  * league, which builds a fresh plan from the latest roster read and the free feeds (no Yahoo visit, nothing in the
  * ledger), stores what each scan finds and pushes the new findings. 8 of the free plan's 10 schedules. Each pass also
- * sends the pushes the quiet hours held once 7 AM has come (`releaseHeld`), the fallback for the 7 AM `notify-release` run.
+ * sends the pushes the quiet hours held once 7 AM has come (`releaseHeld`), the fallback for the 7 AM `notify-release` run,
+ * and runs the watchdog (`lib/watchdog.ts`: a booked run that did not finish is told).
  */
 import { idempotencyKeys, logger, schedules, task } from "@trigger.dev/sdk";
 import { openPostgres, readRegistry } from "@fa/db";
@@ -16,6 +17,7 @@ import { env } from "../lib/env";
 import { push, releaseHeld, sendEverywhere } from "../lib/push";
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
+import { runWatchdog } from "../lib/watchdog";
 
 export const SCANS_RUN = "scans-run";
 
@@ -90,7 +92,31 @@ export const scansDispatch = schedules.task({
         return { sent: 0, failed: 0 };
       });
       if (released.sent || released.failed) logger.info("held pushes released", released);
-      return { due: due.length, released };
+      // The watchdog (lib/watchdog.ts, audit BUG-080): a booked run that did not finish, a planner that did not run, a
+      // night without the league map: one non-blocking exception and one push each.
+      const watchdog = await runWatchdog(db, {
+        now,
+        tz: env.timezone(),
+        warn: (m, d) => logger.warn(m, d),
+        notify: (g) => {
+          const alert = composeAlert({
+            title: g.title,
+            body: `${g.message}\nOn the to-do until cleared.`,
+            mode: "info",
+            platformUrl: `${env.approvalBaseUrl()}/exceptions`,
+            approvalBaseUrl: env.approvalBaseUrl(),
+            secret: env.approvalSecret(),
+            expiresAt: new Date(now.getTime() + 86_400_000),
+            ntfyTopic: env.ntfyTopic(),
+          });
+          return push(db, { leagueId: g.leagueId, group: "warning", kind: "job-missed", path: "/exceptions" }, alert, { warn: (m, d) => logger.warn(m, d) });
+        },
+      }).catch((e: unknown) => {
+        logger.error("watchdog pass failed", { error: (e as Error).message });
+        return { gaps: 0, raised: 0 };
+      });
+      if (watchdog.gaps) logger.warn("watchdog", watchdog);
+      return { due: due.length, released, watchdog };
     } finally {
       await close();
     }

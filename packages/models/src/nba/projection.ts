@@ -270,7 +270,8 @@ export function projectedMinutes(state: NbaPlayerState, params: NbaFitParams): n
 
 /** The games the projection learns from: regular season only, as the backtest was run (playoff and play-in minutes are a different regime). */
 export function regularSeasonOnly(history: readonly NbaPlayerGame[]): NbaPlayerGame[] {
-  return history.filter((g) => g.seasonType === 2);
+  // A row with no NBA team is an exhibition (the All-Star events are filed as season_type 2; audit BUG-079).
+  return history.filter((g) => g.seasonType === 2 && !!g.team);
 }
 
 /** Production entry: fold the regular-season history (oldest first) and project. */

@@ -34,6 +34,7 @@ import { contractReminders, frontOfficeConfig } from "../lib/hawks-contracts";
 import { freeAgentPush } from "../lib/hawks-free-agents";
 import { brainstormDigest } from "../lib/hawks-brainstorm";
 import { armReadToken } from "../lib/hawks-reads";
+import { withHeartbeat } from "../lib/watchdog";
 
 export const HAWKS_LEAGUE_ID = "hawks";
 export const FANTRAX_ROSTER_URL = "https://www.fantrax.com/fantasy/league/42tulb4qmo1jpsta/team/roster";
@@ -343,5 +344,7 @@ export const hawksDaily = task({
   id: "hawks-daily",
   // 9 AM and 3 PM Pacific (Kyle, Oct 21 2026), the morning plan and the afternoon re-check before the 4 PM PT
   // tip-offs: booked by daily-planner (hawksPlanBookings). A run started by hand plans today.
-  run: async (payload: { reason: string; date?: string }) => runHawksDaily(payload),
+  // The heartbeat after each run that returns is the watchdog's (lib/watchdog.ts, audit BUG-080).
+  run: async (payload: { reason: string; date?: string }) =>
+    withHeartbeat({ task: "hawks-daily", leagueId: HAWKS_LEAGUE_ID, reason: payload.reason, databaseUrl: env.databaseUrl(), tz: env.timezone(), warn: (m, d) => logger.warn(m, d) }, () => runHawksDaily(payload)),
 });
