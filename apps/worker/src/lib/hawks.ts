@@ -221,6 +221,8 @@ export interface HawksDayPlan {
   dynasty?: HawksDynasty;
   /** The two-day matchup odds when the opponent's roster could be read; else why not. */
   matchup?: HawksMatchup;
+  /** The period's other head-to-head opponents (Fantrax pairs each team with two a period; audit BUG-154). */
+  moreMatchups?: HawksMatchup[];
   matchupNote?: string;
   /** The lock heuristic against the schedule: what Fantrax's rows showed for the players whose games had tipped off. */
   lockCheck: HawksLockCheck;
@@ -641,12 +643,11 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   const bench = p.players.filter((x) => !p.plan.starters.some((s) => s.player.id === x.id));
   if (bench.length) lines.push("Bench: " + bench.map((b) => `${b.name} ${b.expected.toFixed(1)}${b.expected === 0 ? ` (${b.note.split(";")[0]})` : ""}`).join(", "));
   if (p.plan.emptyValueSlots.length) lines.push(`Slots with nobody worth starting: ${p.plan.emptyValueSlots.join(", ")}`);
-  if (p.matchup) {
-    const m = p.matchup;
+  for (const m of p.matchup ? [p.matchup, ...(p.moreMatchups ?? [])] : []) {
     const span = m.window === "fantrax" ? `period ${m.period} ${m.dates.join(" + ")}${m.daysPlayed ? ` (${m.daysPlayed} day${m.daysPlayed === 1 ? "" : "s"} already played, not counted)` : ""}` : `${m.dates.join(" + ")} (period boundaries not read; today + tomorrow assumed)`;
     lines.push(`Matchup vs ${m.opponentName}, ${span}: P(win) ${(100 * m.pWin).toFixed(0)}% (${m.expected.toFixed(0)} vs ${m.theirExpected.toFixed(0)} expected; my p10-p90 ${m.p10.toFixed(0)}-${m.p90.toFixed(0)}).`);
   }
-  else if (p.matchupNote) lines.push(`Matchup odds: ${p.matchupNote}`);
+  if (!p.matchup && p.matchupNote) lines.push(`Matchup odds: ${p.matchupNote}`);
   if (p.unmatched.length) lines.push(`Not on an ESPN roster (no data): ${p.unmatched.join(", ")}`);
   const lock = p.lockCheck ? describeLockCheck(p.lockCheck) : undefined;
   if (lock) lines.push(lock);

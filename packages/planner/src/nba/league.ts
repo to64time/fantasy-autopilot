@@ -134,13 +134,25 @@ export interface LeagueMapOptions {
 
 export const pickName = (p: LeaguePick) => `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`;
 
+/**
+ * The season counts as over for the ranks when the best team's rest-of-season value is under this share of the best
+ * next-season value (about the last week of the regular season, and the offseason).
+ */
+export const SEASON_OVER_SHARE = 0.1;
+
 export function leagueMap(teams: readonly LeagueTeamInput[], opts: LeagueMapOptions): LeagueTeamView[] {
   const lineup = opts.lineup ?? NBA_TRADE_WEIGHTS;
   if (opts.weights && opts.weights.length !== opts.seasons) throw new Error(`league map: ${opts.weights.length} trade weights for a ${opts.seasons}-season window`);
   const w = opts.weights ? [...opts.weights] : weightsFor(opts.decay, opts.seasons);
   // This season's lineup value per team first: a pick's original team's rank prices its first (B2, Nov 5 2026).
   const nowOfTeam = teams.map((t) => teamValue(t.assets, lineup, (a) => a.values[0] ?? 0));
-  const ownerRank = new Map([...teams.keys()].sort((a, b) => nowOfTeam[b]! - nowOfTeam[a]!).map((i, r) => [teams[i]!.teamId, r + 1]));
+  // What ranks the teams: this season's value, until the season is all but over (audit BUG-097: with no games left every
+  // team's value is 0 and the sort kept input order, so the first ten in the list became "contenders"). Then next
+  // season's value ranks them, the order a draft and an offseason are about.
+  const nextOfTeam = teams.map((t) => teamValue(t.assets, lineup, (a) => a.values[1] ?? 0));
+  const seasonOver = Math.max(0, ...nowOfTeam) < SEASON_OVER_SHARE * Math.max(0, ...nextOfTeam);
+  const strengthOfTeam = seasonOver ? nextOfTeam : nowOfTeam;
+  const ownerRank = new Map([...teams.keys()].sort((a, b) => strengthOfTeam[b]! - strengthOfTeam[a]!).map((i, r) => [teams[i]!.teamId, r + 1]));
   const codeToTeam = new Map<string, string>();
   for (const t of teams) for (const p of t.picks ?? []) if (p.fromTeamId) codeToTeam.set(p.from, p.fromTeamId);
   const rankOfPick = (p: LeaguePick) => ownerRank.get(p.fromTeamId ?? codeToTeam.get(p.from) ?? "");
@@ -162,6 +174,7 @@ export function leagueMap(teams: readonly LeagueTeamInput[], opts: LeagueMapOpti
     return {
       t,
       bySeason,
+      strength: seasonOver ? (bySeason[1] ?? 0) : (bySeason[0] ?? 0),
       now: bySeason[0] ?? 0,
       later,
       ageTop8: ages.length ? ages.reduce((s, a) => s + a, 0) / ages.length : undefined,
@@ -170,7 +183,7 @@ export function leagueMap(teams: readonly LeagueTeamInput[], opts: LeagueMapOpti
       pickValue,
     };
   });
-  const nowRank = rankBy(base, (b) => b.now);
+  const nowRank = rankBy(base, (b) => b.strength);
   const laterRank = rankBy(base, (b) => b.later);
   const pickRank = rankBy(base, (b) => b.pickValue);
   const picksView = (b: (typeof base)[number]): LeaguePicksView | undefined => {

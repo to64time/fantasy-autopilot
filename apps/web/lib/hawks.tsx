@@ -30,6 +30,8 @@ export interface HawksPlanPayload {
   /** Rest-of-season values (plans made with a fit). */
   ros?: Array<{ id: string; name: string; gamesRemaining: number; perGame: number; pPlay: number; ros: number; horizonGames: number; horizon: number; note: string }>;
   matchup?: { opponentTeamId: string; opponentName?: string; dates: string[]; window?: "fantrax" | "assumed"; period?: number; periodLabel?: string; daysPlayed?: number; pWin: number; expected: number; theirExpected: number; p10: number; p90: number };
+  /** The period's other head-to-head opponents (audit BUG-154), same shape. */
+  moreMatchups?: Array<NonNullable<HawksPlanPayload["matchup"]>>;
   matchupNote?: string;
   /** The lock heuristic against the schedule at plan time (plans since Oct 22 2026). */
   lockCheck?: { at: string; started: Array<{ name: string; fantraxLocked: boolean }>; lockedBeforeTipoff: Array<{ name: string }>; verdict: string };

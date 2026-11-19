@@ -47,7 +47,7 @@ export const dailyPlanner = schedules.task({
       }
       for (const league of leagueList) {
         try {
-          const season = league.sport === "nba" ? Number(process.env.NBA_SEASON ?? "2027") : env.season();
+          const season = league.sport === "nba" ? env.nbaSeason(now) : env.season();
           const cleared = await clearNoticesBefore(db, league.id, noticeSeasonStart(league.sport, season));
           if (cleared) logger.info("inbox: last season cleared", { league: league.id, cleared });
         } catch (e) {

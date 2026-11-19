@@ -48,4 +48,23 @@ describe("repo root", () => {
       }
     }
   });
+  it("plans the date's NBA season, rolling in July, unless NBA_SEASON overrides it, and says when that disagrees (audit BUG-098)", () => {
+    const saved = process.env.NBA_SEASON;
+    try {
+      delete process.env.NBA_SEASON;
+      expect(env.nbaSeason(new Date("2026-11-19T20:00:00Z"))).toBe(2027);
+      expect(env.nbaSeason(new Date("2027-06-30T20:00:00Z"))).toBe(2027);
+      expect(env.nbaSeason(new Date("2027-07-01T20:00:00Z"))).toBe(2028);
+      // July 1, 00:30 UTC is still June 30 in Pacific time.
+      expect(env.nbaSeason(new Date("2027-07-01T00:30:00Z"))).toBe(2027);
+      expect(env.nbaSeasonMismatch(new Date("2027-10-20T20:00:00Z"))).toBeUndefined();
+      process.env.NBA_SEASON = "2027";
+      expect(env.nbaSeason(new Date("2027-10-20T20:00:00Z"))).toBe(2027);
+      expect(env.nbaSeasonMismatch(new Date("2027-10-20T20:00:00Z"))).toMatch(/NBA_SEASON is 2027 but today's date is in the 2028 season \(2027-28\)/);
+      expect(env.nbaSeasonMismatch(new Date("2026-11-19T20:00:00Z"))).toBeUndefined();
+    } finally {
+      if (saved === undefined) delete process.env.NBA_SEASON;
+      else process.env.NBA_SEASON = saved;
+    }
+  });
 });

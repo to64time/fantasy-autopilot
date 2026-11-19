@@ -274,6 +274,11 @@ describe("the Hawks' day", () => {
     expect(wrong).toMatchObject({ window: "assumed", dates: ["2026-10-28", "2026-10-29"] });
     const text = describeHawksPlan({ ...planHawksDay({ ruleset, roster: mine, sources: src, date: "2026-10-21" }), matchup: day2 });
     expect(text).toContain("period 1 2026-10-21 (1 day already played, not counted)");
+    // The period's second opponent is said too (audit BUG-154).
+    const second = { ...day2, opponentTeamId: "other", opponentName: "Second Opponent" };
+    const both = describeHawksPlan({ ...planHawksDay({ ruleset, roster: mine, sources: src, date: "2026-10-21" }), matchup: day2, moreMatchups: [second] });
+    expect(both.match(/^Matchup vs /gm)).toHaveLength(2);
+    expect(both).toContain("Matchup vs Second Opponent");
   });
 
   it("records the intent, takes the Approve, and the executor confirms it from Fantrax's re-read", async () => {

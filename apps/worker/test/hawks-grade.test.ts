@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { leagues, snapshots } from "@fa/db";
+import { leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { type NbaGame, type NbaPlayerGame, saveSnapshot } from "@fa/ingest";
 import { requireRuleset } from "@fa/rules";
@@ -47,6 +47,40 @@ describe("gradeHawksDay", () => {
     expect(g.starterBias).toBeCloseTo((20 - 22 + 18 - 0 + 16 - 10 + 15 - 20 + 14 - 15 + 12 - 9) / 6, 6);
     expect(g.players.find((p) => p.id === "u1")).toMatchObject({ actual: 0, played: false });
     expect(g.players.find((p) => p.id === "c2")).toMatchObject({ planTimeSlot: "IR", actual: 40 });
+  });
+});
+
+describe("the lineup actually saved (audit BUG-156)", () => {
+  const box = boxOfDay([row("a1", 30, 20, "2026-10-23"), row("a2", 30, 30, "2026-10-23"), row("a3", 30, 10, "2026-10-23")], "2026-10-23");
+  // 9 AM: g1 starting, g2 on the bench. A 3 PM plan recommends g2 in, and is never approved.
+  const morning: HawksPlanForGrade = { date: "2026-10-23", model: "m", expected: 20, currentExpected: 20, starters: [{ ...entry("g1", ["G"], 20, "a1"), slot: "G", currentSlot: "G" }], bench: [{ ...entry("g2", ["G"], 10, "a2"), slot: "BN" }, { ...entry("g3", ["G"], 5, "a3"), slot: "BN" }] };
+  const afternoon: HawksPlanForGrade = { ...morning, starters: [{ ...entry("g2", ["G"], 25, "a2"), slot: "G", currentSlot: "BN" }], bench: [{ ...entry("g1", ["G"], 15, "a1"), slot: "G" }, { ...entry("g3", ["G"], 5, "a3"), slot: "BN" }] };
+  it("an unsaved recommendation is not credited: saved = the lineup as it stood", () => {
+    const g = gradeHawksDay(ruleset, afternoon, box, { first: morning });
+    expect(g).toMatchObject({ recommended: 30, atPlanTime: 20, saved: 20, savedFrom: "unchanged" });
+  });
+  it("a confirmed save is graded as saved, against the day's first read", () => {
+    const g = gradeHawksDay(ruleset, afternoon, box, { first: morning, saved: [{ slot: "G", playerId: "g3" }, { slot: "BN", playerId: "g1" }] });
+    expect(g).toMatchObject({ atPlanTime: 20, saved: 10, savedFrom: "confirmed" });
+  });
+  it("the job finds the day's confirmed lineup row", async () => {
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: {} });
+      await saveSnapshot(db, { leagueId: "hawks", source: "t", kind: "hawks-plan", periodKey: "2026-10-23", fetchedAt: new Date("2026-10-23T16:00:00Z"), payload: morning });
+      await saveSnapshot(db, { leagueId: "hawks", source: "t", kind: "hawks-plan", periodKey: "2026-10-23", fetchedAt: new Date("2026-10-23T22:00:00Z"), payload: afternoon });
+      const r = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-23" }, type: "set_lineup", payload: { lineup: [{ slot: "G", playerId: "g2" }, { slot: "BN", playerId: "g1" }] }, actor: "planner:hawks" });
+      await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: "policy:auto" });
+      await transition(db, { actionId: r.action.id, from: "submitted", to: "confirmed", actor: "executor:fantrax" });
+      const schedule: NbaGame[] = [{ id: "x", season: 2027, seasonType: 2, gameDate: "2026-10-23", tipoff: new Date("2026-10-23T23:00:00Z"), home: "ATL", away: "BOS", completed: true } as NbaGame];
+      const rows = [row("a1", 30, 20, "2026-10-23"), row("a2", 30, 30, "2026-10-23"), row("a3", 30, 10, "2026-10-23"), { ...row("b", 30, 1, "2026-10-23"), team: "BOS" as const }];
+      await gradeHawksDays(db, { ruleset, now: new Date("2026-10-25T13:00:00Z"), sources: async () => ({ schedule, box: rows }) });
+      const [g] = await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-grade"));
+      expect(g!.payload).toMatchObject({ atPlanTime: 20, saved: 30, savedFrom: "confirmed", recommended: 30 });
+    } finally {
+      await handle.close();
+    }
   });
 });
 

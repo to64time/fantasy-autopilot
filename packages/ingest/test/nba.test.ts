@@ -135,7 +135,13 @@ describe("rosters and the FODS name match", () => {
     expect(matches.every((m) => m.via !== "ambiguous")).toBe(true);
     expect(matches.find((m) => m.name === "Cameron Thomas")!.via).toBe("none"); // unsigned on Oct 21: on no ESPN roster
     const aliases = JSON.parse(readFileSync(new URL("../../../leagues/hawks/name-aliases.json", import.meta.url), "utf8")).aliases as Record<string, string>;
-    expect(aliases).toEqual({ "Cameron Thomas": "Cam Thomas" }); // Kyle confirmed, Oct 28 2026
+    // Kyle confirmed Thomas Oct 28 2026; Claxton and Holland Nov 19 2026 (audit BUG-155: both valued at 0 on the map).
+    expect(aliases).toEqual({ "Cameron Thomas": "Cam Thomas", "Nicolas Claxton": "Nic Claxton", "Ron Holland": "Ronald Holland II" });
+    const espn = [
+      { athleteId: "4278067", name: "Nic Claxton", team: "CHI", position: "C", status: "Active" },
+      { athleteId: "4683771", name: "Ronald Holland II", team: "DET", position: "F", status: "Active" },
+    ] as unknown as typeof roster;
+    expect(matchNbaNames(["Nicolas Claxton", "Ron Holland"], espn, { aliases }).map((m) => [m.via, m.athleteId])).toEqual([["unique", "4278067"], ["unique", "4683771"]]);
     const withAlias = matchNbaNames(["D. Daniels (FODS spelling)"], roster, { aliases: { "D. Daniels (FODS spelling)": "Dyson Daniels" } });
     expect(withAlias[0]).toMatchObject({ via: "unique", athleteId: "4869342" });
   });

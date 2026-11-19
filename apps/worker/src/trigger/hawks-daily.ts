@@ -85,13 +85,21 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
 
     const now = new Date();
     const date = opts.date ?? easternDay(now);
-    const season = Number(process.env.NBA_SEASON ?? "2027");
+    const season = env.nbaSeason(now);
+    // An NBA_SEASON left on last season would plan an empty schedule all year (audit BUG-098): said once, on the to-do.
+    const mismatch = env.nbaSeasonMismatch(now);
+    if (mismatch) {
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "season-mismatch", message: mismatch, blocks: false });
+      if (raised.created) await notifyHawks(db, { group: "warning", kind: "season-mismatch", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH, title: "Hawks: NBA_SEASON is not this season", body: mismatch }).catch((e: unknown) => logger.error("season-mismatch push failed", { error: (e as Error).message }));
+    }
     // The site's start token for reads (trade partners, salaries), refreshed here and nightly by hawks-cap.
     await armReadToken(db, { now, warn: (m, d) => logger.warn(m, d) });
     const { ruleset, aliases, fit, crosswalk, dynastyFit } = hawksConfig();
     // Every Fantrax read of the run in one Browserless connection, closed before the source downloads (billed by the 30 s).
     let roster: FantraxRoster;
     let opponent: { roster: FantraxRoster } | { error: unknown } | undefined;
+    // A period has two head-to-head opponents (audit BUG-154): the first is `matchup`, the rest `moreMatchups`.
+    const others: Array<{ id: string; roster?: FantraxRoster; error?: unknown }> = [];
     let periods: MatchupPeriod[] | { error: unknown } | undefined;
     let fx: FantraxSession | undefined;
     try {
@@ -115,6 +123,15 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
           }
         } catch (e) {
           opponent = { error: e };
+        }
+        for (const id of roster.opponentTeamIds.slice(1)) {
+          try {
+            const read = await fetchTeamRosterInfo(fx.client, id);
+            await archiveFantraxRoster(db, { data: read.data, date, now, teamId: read.roster.teamId, read: "opponent" });
+            others.push({ id, roster: read.roster });
+          } catch (e) {
+            others.push({ id, error: e });
+          }
         }
       }
     } catch (e) {
@@ -180,6 +197,10 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
           if (!matchupPeriod) logger.warn("no Fantrax matchup period covers today", { date });
         }
         day.matchup = hawksMatchup(roster, opponent.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod });
+        for (const o of others) {
+          if (o.roster) day.moreMatchups = [...(day.moreMatchups ?? []), hawksMatchup(roster, o.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod })];
+          else logger.warn("hawks second matchup skipped", { opponentId: o.id, error: (o.error as Error)?.message });
+        }
       } catch (e) {
         day.matchupNote = e instanceof TeamRosterUnsupportedError ? "Fantrax does not answer a teamId on getTeamRosterInfo; the opponent's roster needs another route (docs/fantrax-survey.md)" : `could not read the opponent's roster: ${(e as Error).message}`;
         logger.warn("hawks matchup skipped", { opponentId, note: day.matchupNote });
@@ -342,6 +363,7 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
     ros: day.ros,
     dynasty: day.dynasty,
     matchup: day.matchup,
+    ...(day.moreMatchups?.length ? { moreMatchups: day.moreMatchups } : {}),
     matchupNote: day.matchupNote,
     lockCheck: day.lockCheck,
     unmatched: day.unmatched,

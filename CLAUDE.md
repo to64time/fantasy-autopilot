@@ -606,6 +606,12 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   whose crosswalk Yahoo id differs is unresolved; lineup payloads sorted by player id and pure flex shuffles dropped;
   the other side of a trade is weighted by its own playoff odds; playoff weeks start the bracket at the current round;
   only IR-R is designated for return; win chance is labelled pre-game once games start.
+- **Hawks (Nov 2026 audit):** the matchup odds cover each of the period's two opponents (`moreMatchups`, BUG-154);
+  Fantrax's "Nicolas Claxton" and "Ron Holland" are aliased (BUG-155); the daily grade scores the lineup confirmed on
+  Fantrax (`saved`) against the day's first read, the last recommendation beside it (BUG-156); a free agent never
+  replaces a player on IR (BUG-096); once the season is all but over the map ranks teams by next season
+  (`SEASON_OVER_SHARE`, BUG-097); "this season" is the date's (July rollover, `env.nbaSeason`; `NBA_SEASON` only
+  overrides it, and a mismatch is raised), and the brainstorm takes it from the dynasty values (BUG-098).
 - **Hawks:** daily ties keep current slots (no zero-gain moves); a box score not out yet is not a missed game; Slack
   team/player matching on whole words and first names; League-tab ideas never offer an untouchable; executors re-read
   the row before Fantrax; a Fantrax IR player never moves out of IR; a pre-send sign-in or 429/5xx is "not sent";

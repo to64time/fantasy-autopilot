@@ -20,7 +20,7 @@ function readDeps(db: Db): ReadDeps {
   return {
     openFods: () => openFods(),
     openFantrax: () => openFantrax(),
-    sources: () => loadHawksSources(Number(process.env.NBA_SEASON ?? "2027"), { dynasty: hawksConfig().ruleset }),
+    sources: () => loadHawksSources(env.nbaSeason(), { dynasty: hawksConfig().ruleset }),
     notify: (title, body) => notifyHawks(db, { group: "warning", kind: "fods-login-required", path: "/exceptions", title, body, mode: "info" }),
   };
 }
@@ -80,7 +80,7 @@ export const hawksLeague = task({
   run: async () => {
     const { db, close } = openPostgres(env.databaseUrl());
     try {
-      const season = Number(process.env.NBA_SEASON ?? "2027");
+      const season = env.nbaSeason();
       const r = await sweepHawksLeague(db, { now: new Date(), season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }) });
       logger.info("hawks league", { text: r.text, failures: r.snapshot.failures.length, ideas: r.snapshot.ideas.length });
       return { text: r.text };

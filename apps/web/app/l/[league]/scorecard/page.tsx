@@ -15,7 +15,9 @@ type Grade = { periodKey: string; modelVersion: string; projectedTotal: number; 
 const SOURCE_COLS: Array<[SourceName, string]> = [["ours", "Ours"], ["yahoo", "Yahoo"], ["fantasypros", "FP"], ["blend", "Blend 50/50"]];
 type GradedRec = { key: string; kind: string; week: number; summary: string; outcome: string; evidence: string; weeks: number[]; cumulative: number; perWeek: number; winWeeks: number; noBoxScore: number; expectedPerWeek?: number; realizedMinusExpected?: number; repeats: Array<{ week: number }> };
 type RecSnapshot = { periodKey: string; throughWeek: number; generatedAt: string; records: GradedRec[]; headline: string; summary: { rows: Array<{ kind: string; outcome: string; count: number; meanPerWeek: number; meanCumulative: number; winRate: number; expectedCount: number; meanExpectedPerWeek?: number; meanRealizedMinusExpected?: number }> } };
-type HawksGrade = { date: string; model: string; recommended: number; atPlanTime: number; oracle: number; projectedRecommended: number; starterMae: number; starterBias: number; recommendedDnp: string[] };
+type HawksGrade = { date: string; model: string; recommended: number; atPlanTime: number; saved?: number; savedFrom?: "confirmed" | "unchanged"; oracle: number; projectedRecommended: number; starterMae: number; starterBias: number; recommendedDnp: string[] };
+/** What was actually set on Fantrax (audit BUG-156); a grade from before Nov 2026 has none and counts its recommendation, as it did. */
+const savedOf = (h: HawksGrade) => h.saved ?? h.recommended;
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -32,13 +34,13 @@ export default async function Scorecard({ params }: { params: Promise<{ league: 
         {hawks.length === 0 ? <p className="empty" style={{ margin: "0 8px" }}>No graded days yet. The hawks-grade job scores each day at 6 AM Pacific once the box scores are in.</p> : (
           <>
             <p className="num" style={{ margin: "0 8px 10px" }}>
-              Over {hawks.length} days: recommended {sum(hawks.map((h) => h.recommended)).toFixed(0)} · lineup at plan time {sum(hawks.map((h) => h.atPlanTime)).toFixed(0)} ({signed(sum(hawks.map((h) => h.recommended - h.atPlanTime)))} from the alerts) · hindsight best {sum(hawks.map((h) => h.oracle)).toFixed(0)} · starter MAE {avg(hawks.map((h) => h.starterMae))?.toFixed(1)} · bias {signed(avg(hawks.map((h) => h.starterBias)))}
+              Over {hawks.length} days: saved on Fantrax {sum(hawks.map(savedOf)).toFixed(0)} · morning lineup {sum(hawks.map((h) => h.atPlanTime)).toFixed(0)} ({signed(sum(hawks.map((h) => savedOf(h) - h.atPlanTime)))} from the saves) · last recommended {sum(hawks.map((h) => h.recommended)).toFixed(0)} · hindsight best {sum(hawks.map((h) => h.oracle)).toFixed(0)} · starter MAE {avg(hawks.map((h) => h.starterMae))?.toFixed(1)} · bias {signed(avg(hawks.map((h) => h.starterBias)))}
             </p>
             <div className="scroll">
               <table style={{ fontSize: 14 }}>
-                <thead><tr><th scope="col">Day</th><th scope="col" className="r">Projected</th><th scope="col" className="r">Recommended</th><th scope="col" className="r">At plan time</th><th scope="col" className="r">Best</th><th scope="col" className="r">MAE</th><th scope="col">Did not play</th></tr></thead>
+                <thead><tr><th scope="col">Day</th><th scope="col" className="r">Projected</th><th scope="col" className="r">Saved</th><th scope="col" className="r">Recommended</th><th scope="col" className="r">Morning</th><th scope="col" className="r">Best</th><th scope="col" className="r">MAE</th><th scope="col">Did not play</th></tr></thead>
                 <tbody>{hawks.map((h) => (
-                  <tr key={h.date}><td>{h.date}</td><td className="r">{h.projectedRecommended.toFixed(1)}</td><td className="r">{h.recommended.toFixed(1)}</td><td className="r">{h.atPlanTime.toFixed(1)}</td><td className="r">{h.oracle.toFixed(1)}</td><td className="r">{h.starterMae.toFixed(1)}</td><td>{h.recommendedDnp.join(", ")}</td></tr>
+                  <tr key={h.date}><td>{h.date}</td><td className="r">{h.projectedRecommended.toFixed(1)}</td><td className="r">{h.saved !== undefined ? h.saved.toFixed(1) : "—"}</td><td className="r">{h.recommended.toFixed(1)}</td><td className="r">{h.atPlanTime.toFixed(1)}</td><td className="r">{h.oracle.toFixed(1)}</td><td className="r">{h.starterMae.toFixed(1)}</td><td>{h.recommendedDnp.join(", ")}</td></tr>
                 ))}</tbody>
               </table>
             </div>
