@@ -594,7 +594,14 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   read as that send's re-read (an accept the roster shows is confirmed whoever made it); a roster import keeps each
   team's unresolved rows (`payload.unresolved`) and no grader (scorecard, claims, the Trades page) reads a missing player
   as dropped from a read that has any (Nov 5 2026); a defense drop sends its numeric Yahoo id;
-  `last_pass_at` moves only on passes that run moves; the PC loop pushes outcomes however a pass ends.
+  `last_pass_at` moves only on passes that run moves; the PC loop pushes outcomes however a pass ends. **Nov 2026 audit
+  (BUG-088-092):** a trade send that never left (`NotPostedError`) clears its mark (`sending: false`), and only the latest
+  mark counts; after a mark, an accept is confirmed only from the roster (offer gone, roster unchanged = failed +
+  `unverified-write`, nothing sent), and a proposal neither pending nor on the roster is never sent again; a planner
+  lineup row whose plan read predates another lineup an executor saved that week is merged against that save
+  (`planBase`, the plan snapshot's `rosterReadAt`), so the newest approval wins across passes; a stream's add is
+  confirmed from its own re-read before the start step, which never fails it, and a start that did not happen gets its
+  own "added, but not started" push.
 - **NFL plan:** players keep the team Yahoo's row shows (free agents: FantasyPros' row), not the crosswalk's; a name match
   whose crosswalk Yahoo id differs is unresolved; lineup payloads sorted by player id and pure flex shuffles dropped;
   the other side of a trade is weighted by its own playoff odds; playoff weeks start the bracket at the current round;

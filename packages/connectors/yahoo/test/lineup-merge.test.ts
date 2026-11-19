@@ -157,6 +157,27 @@ describe("the executor reads the plan's base", () => {
     expect(await planBase(db, { provenance: { snapshotIds: ["missing"] } })).toBeUndefined();
     await close();
   });
+  it("uses the lineup an executor saved for the week since the plan's read, so the newest approval wins across passes (audit BUG-090)", async () => {
+    const { db, close } = await setup();
+    const readAt = new Date("2026-10-11T15:00:00Z");
+    const mk = async (id: string, lineup: Array<{ slot: string; playerId: string }>) => {
+      await db.insert(snapshots).values({ id: `snap-${id}`, leagueId: "hypeseason", source: "planner", kind: "plan", periodKey: "2026-w05", fetchedAt: new Date("2026-10-11T15:30:00Z"), sha256: "x", payload: { previousLineup: read.lineup, rosterReadAt: readAt.toISOString() } });
+      const r = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 5 }, type: "set_lineup", payload: { lineup }, actor: "planner", provenance: { snapshotIds: [`snap-${id}`] } });
+      return r.action;
+    };
+    const savedFirst = [...planned].reverse();
+    const a = await mk("a", savedFirst);
+    const b = await mk("b", planned);
+    // B alone (nothing saved since the read): its own plan's base.
+    expect(await planBase(db, b)).toEqual(read.lineup);
+    // A saved after the read: B is merged against A's lineup, not the read.
+    await transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "kyle:site" });
+    await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: "saved" });
+    expect(await planBase(db, b)).toEqual(savedFirst);
+    // A save from before the read is already in it: the read stands.
+    expect(await planBase(db, { ...b, provenance: { snapshotIds: [] } })).toBeUndefined();
+    await close();
+  });
   it("carries out an approved planner lineup on top of Kyle's own edits and says what it kept", async () => {
     const { db, close, planId } = await setup();
     const r = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup: planned }, actor: "planner", provenance: { snapshotIds: [planId] } });

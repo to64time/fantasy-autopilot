@@ -177,6 +177,7 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
   const before = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
   const { offers } = offersFromTeamPage(page.html, { ref: input.ref, index: input.index, rows: parsed.rows, mine: before.players });
   const already = answeredBefore(input, offers, (id) => before.players.some((p) => p.id === id), !before.unresolved.length);
+  if (already && "unverified" in already) return fail(url, true, already.unverified);
   if (already) return { outcome: "confirmed", posted: false, url, verifiedAt: page.fetchedAt, ...already };
   for (const id of input.give) if (!before.players.some((p) => p.id === id)) return fail(url, false, `player ${id} is not on the roster Yahoo shows`);
   if (!offers.length) return fail(url, false, "no pending trade offer on the team page (capture it so the parser can be checked)");
@@ -261,7 +262,12 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
  *   link means the earlier send never took, and the answer is sent now.
  * Undefined when the read shows nothing of the sort: the answer is then sent as usual.
  */
-function answeredBefore(input: RespondInput, offers: IncomingOffer[], onRoster: (id: string) => boolean, resolved: boolean): { what: "accepted" | "rejected"; rosterChanged: boolean; note: string } | undefined {
+function answeredBefore(
+  input: RespondInput,
+  offers: IncomingOffer[],
+  onRoster: (id: string) => boolean,
+  resolved: boolean,
+): { what: "accepted" | "rejected"; rosterChanged: boolean; note: string } | { unverified: string } | undefined {
   const what = input.decision === "accept" ? "accepted" : "rejected";
   const listed = matchOffer(offers, input);
   if (listed?.reviewUrl) return undefined;
@@ -273,9 +279,13 @@ function answeredBefore(input: RespondInput, offers: IncomingOffer[], onRoster: 
   const sideIntact = (input.give.length > 0 && input.give.every(onRoster)) || (input.decision === "accept" && input.get.length > 0 && input.get.every(onRoster));
   if (!sideIntact) return undefined;
   if (listed && input.decision === "reject") return undefined;
-  return listed
-    ? { what, rosterChanged: false, note: `listed without a review link before any send (${ALREADY_SENT}): accepted, awaiting Yahoo's league review or processing; nothing posted` }
-    : { what, rosterChanged: false, note: `no longer pending on Yahoo before any send (${ALREADY_SENT}); nothing posted` };
+  if (listed) return { what, rosterChanged: false, note: `listed without a review link before any send (${ALREADY_SENT}): accepted, awaiting Yahoo's league review or processing; nothing posted` };
+  // Gone, roster unchanged: a reject's end is the same either way, but an accept is proven only by the roster (audit
+  // BUG-088: a send that never left, then the offer withdrawn or expired, was confirmed as "accepted").
+  if (input.decision === "accept") {
+    return { unverified: `an earlier send of this accept may have reached Yahoo, but the offer is gone and the roster does not show the trade: it was withdrawn, expired or is in the league's review. Nothing was sent again; check the trade on Yahoo` };
+  }
+  return { what, rosterChanged: false, note: `no longer pending on Yahoo before any send (${ALREADY_SENT}); nothing posted` };
 }
 
 export interface ProposeInput extends TradeReadInput, TradeSides {
@@ -314,6 +324,11 @@ export async function proposeTrade(browser: YahooBrowser, input: ProposeInput): 
   if (matchOffer(pendingBefore, input)) {
     if (input.earlierSend) return confirmedBefore(`listed as pending before any send (${ALREADY_SENT}); nothing posted`);
     return fail(url, false, "an identical offer is already pending on Yahoo (proposed by hand, or the same trade offered to you): nothing was sent; check it on Yahoo");
+  }
+  // An earlier send that may have left, with no proof either way (audit BUG-089): the other manager may already have
+  // answered it, so sending again could put the same proposal to him twice on one approval. Nothing is sent.
+  if (input.earlierSend) {
+    return fail(url, true, "an earlier send of this proposal may have reached Yahoo and been answered since (it is not pending and the roster is unchanged): nothing was sent again; check your sent proposals on Yahoo");
   }
 
   const formUrl = proposeTradeUrl(input.ref, input.team);

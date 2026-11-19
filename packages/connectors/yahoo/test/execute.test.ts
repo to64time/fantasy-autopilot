@@ -7,7 +7,7 @@ import { actions, exceptions, history, leagues, manualOverrides, recordIntent, r
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { RecordedBrowser, TRADE_SENDING_NOTE, addPlayerUrl, confirmFromReadback, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
+import { NotPostedError, OutOfTimeError, RecordedBrowser, TRADE_SENDING_NOTE, addPlayerUrl, confirmFromReadback, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
 import { renderConfirmPage, renderPlayersPage, renderTeamPage, renderTradeReviewPage, type SyntheticOffer } from "./synthetic";
 
 const root = new URL("../../../../", import.meta.url).pathname;
@@ -233,6 +233,40 @@ describe("executeSubmitted", () => {
     const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
     expect(report.results).toEqual([{ actionId: id, type: "add_drop", outcome: "confirmed", note: `added ${k.id}, dropped ${shrader.id}; re-read shows it; started at K (saved and re-read)` }]);
     expect(browser.posts).toHaveLength(2);
+    await close();
+  });
+  it("an add confirmed by its re-read stays confirmed when the start step stops on the deadline; the push says he was not started (audit BUG-091, BUG-092)", async () => {
+    const { db, close } = await league("recommend");
+    await db.update(leagues).set({ settings: { automation: { add_drop: "recommend" } } });
+    const rostered = new Set(scrape.map((r) => r.yahooId));
+    const k = index.all().filter((p) => p.yahooId && p.team && p.position === "K" && !rostered.has(p.yahooId)).sort((a, b) => a.yahooId!.localeCompare(b.yahooId!))[0]!;
+    const shrader = current.players.find((p) => p.position === "K")!;
+    const id = await submitted(db, "add_drop", { add: k.id, drop: shrader.id, position: "K", slot: "K" }, undefined, { expected: { gainThisWeek: 3 } });
+    const withK = renderTeamPage([...team6.filter((r) => r.yahooId !== shrader.yahooId), { team: 6, week: 5, slot: "BN", yahooId: k.yahooId!, status: "", name: k.name, bye: false, projected: 8 }], index);
+    const browser = new RecordedBrowser(
+      {
+        [url]: renderTeamPage(team6, index),
+        [playersUrl(ref, { status: "A", pos: "K", week: 5 })]: renderPlayersPage([{ yahooId: k.yahooId!, name: k.name, team: k.team!, position: "K", availability: "FA" }]),
+        [addPlayerUrl(ref, k.yahooId!, shrader.yahooId)]: renderConfirmPage({ apid: k.yahooId, dropChoices: team6.map((r) => ({ yahooId: r.yahooId, name: r.name })) }),
+      },
+      (_u, _b, pages) => {
+        pages.set(url, withK);
+      },
+    );
+    // The cloud's deadline passes between the add and the start: the second save's check throws.
+    let checks = 0;
+    const beforePost = async () => {
+      checks++;
+      if (checks > 1) throw new OutOfTimeError();
+    };
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, beforePost });
+    expect(report.results).toEqual([{ actionId: id, type: "add_drop", outcome: "confirmed", note: expect.stringMatching(/re-read shows it; not started at K: the pass ran out of time/) }]);
+    expect(browser.posts).toHaveLength(1);
+    expect((await db.select().from(actions).where(eq(actions.id, id)))[0]!.status).toBe("confirmed");
+    expect(await db.select().from(exceptions)).toEqual([]);
+    const pushes = outcomePushes(report.results, new Map([[id, "K: add X, drop Y, start him at K (+3.0)"]]), "Cloud");
+    expect(pushes.map((p) => p.title)).toEqual(["Saved on Yahoo: add/drop", "Cloud: added, but not started"]);
+    expect(pushes[1]!.body).toMatch(/NOT started at K \(the pass ran out of time/);
     await close();
   });
   it("files an approved rest-of-season add_drop of a player on waivers as a claim, and refuses a this-week stream", async () => {
@@ -608,6 +642,27 @@ describe("executeSubmitted: trades", () => {
     const plainId = await queued(db, "trade_respond", { ...sides, decision: "reject", note: "plain" });
     const plain = await executeSubmitted(db, new RecordedBrowser({ [url]: renderTeamPage(team6, index) }), { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
     expect(plain.results).toEqual([{ actionId: plainId, type: "trade_respond", outcome: "failed", note: expect.stringMatching(/no pending trade offer/) }]);
+    await close();
+  });
+  it("a send that never left clears its mark, so an offer gone at the next pass is not confirmed as accepted (audit BUG-088)", async () => {
+    const { db, close } = await tradeLeague();
+    const id = await queued(db, "trade_respond", { ...sides, decision: "accept" });
+    // The PC slept between the review page and the save: the post is refused before it leaves.
+    const recorded = new RecordedBrowser(pages());
+    const stale = {
+      get: (u: string) => recorded.get(u),
+      post: async () => {
+        throw new NotPostedError("the form page was loaded 300 s ago; reload it before saving");
+      },
+    };
+    await expect(executeSubmitted(db, stale, { leagueId: "hypeseason", ref, season: 2026, ruleset, index })).rejects.toBeInstanceOf(NotPostedError);
+    const marks = (await history(db, id)).map((e) => (e.data as { sending?: unknown } | null)?.sending).filter((x) => typeof x === "boolean");
+    expect(marks).toEqual([true, false]);
+    // Next pass, 11 minutes later: the offer was withdrawn meanwhile. Not "accepted": the row fails as an ordinary miss.
+    const gone = new RecordedBrowser({ [url]: renderTeamPage(team6, index) });
+    const next = await executeSubmitted(db, gone, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
+    expect(next.results).toEqual([{ actionId: id, type: "trade_respond", outcome: "failed", note: expect.stringMatching(/no pending trade offer/) }]);
+    expect(gone.posts).toEqual([]);
     await close();
   });
 });

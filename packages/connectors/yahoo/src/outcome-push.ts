@@ -47,6 +47,16 @@ export function outcomePushes(results: readonly Result[], summaries: ReadonlyMap
     const allAlready = saved.every(alreadyOnYahoo);
     const tail = allAlready ? `${who} found it on Yahoo's page before saving anything.` : `${who}, checked on Yahoo's page after the save.`;
     out.push({ title: `${allAlready ? "Already on Yahoo" : "Saved on Yahoo"}: ${what}`, body: `${lines.join("\n")}\n${tail}`, priority: 3 });
+    // A stream whose added player could not be started (audit BUG-092): the summary says "start him at K", so the push
+    // must say he is on the bench, or the slot scores nothing unseen.
+    const notStarted = saved.map((r) => ({ r, m: /not started at ([^:;]+): ([^;]*)/.exec(r.note) })).filter((x) => x.m);
+    if (notStarted.length) {
+      out.push({
+        title: `${who}: added, but not started`,
+        body: `${notStarted.map(({ r, m }) => `${label(r)}: NOT started at ${m![1]} (${m![2]!.slice(0, 160)})`).join("\n")}\nHe is on your bench: move him into ${notStarted.length === 1 ? "the slot" : "his slot"} on Yahoo yourself.`,
+        priority: 4,
+      });
+    }
   }
   if (ledgerMovedOn.length) {
     out.push({
