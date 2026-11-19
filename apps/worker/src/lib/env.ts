@@ -37,7 +37,11 @@ export const env = {
   approvalSecret: () => req("APPROVAL_SECRET"),
   approvalBaseUrl: () => req("APPROVAL_BASE_URL"),
   ntfyServer: () => process.env.NTFY_SERVER ?? "https://ntfy.sh",
-  ntfyTopic: () => req("NTFY_TOPIC"),
+  /**
+   * The ntfy topic: required only while ntfy is on. With it off (Nov 13 2026) every message still carries a topic field,
+   * so a missing one is "" rather than a throw in every job that builds a push (audit BUG-103).
+   */
+  ntfyTopic: () => (ntfyOn(process.env) ? req("NTFY_TOPIC") : (process.env.NTFY_TOPIC ?? "")),
   slackBotToken: () => process.env.SLACK_BOT_TOKEN,
   slackChannel: () => process.env.SLACK_CHANNEL,
   /**

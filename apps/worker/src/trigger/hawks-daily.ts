@@ -29,7 +29,7 @@ import { push } from "../lib/push";
 import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
-import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, supersedeOpenLineups } from "../lib/hawks";
+import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, sourceProblems, supersedeOpenLineups } from "../lib/hawks";
 import { contractReminders, frontOfficeConfig } from "../lib/hawks-contracts";
 import { freeAgentPush } from "../lib/hawks-free-agents";
 import { brainstormDigest } from "../lib/hawks-brainstorm";
@@ -152,6 +152,16 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     if (live.live) sources.liveInjuries = live.live;
     else logger.warn("ESPN live injuries not used; the daily file stands", { error: live.error });
     await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "espn", kind: "nba-injuries-live", periodKey: date, fetchedAt: now, payload: live.record });
+    // Sources that came back empty or old (audit BUG-094): on the to-do and pushed once a day; the plan still goes out.
+    const problems = sourceProblems(sources, date, now);
+    if (problems.length) {
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, kind: "stale-sources", message: `Hawks ${date}: ${problems.join("; ")}`, blocks: false });
+      if (raised.created) {
+        await notifyHawks(db, { group: "warning", kind: "stale-sources", mode: "info", priority: 4, path: HAWKS_EXCEPTIONS_PATH, title: "Hawks: the NBA data looks wrong", body: `${problems.map((p) => `• ${p}`).join("\n")}\nToday's plan may be missing games, minutes or injuries; check the lineup on Fantrax.` }).catch(
+          (e: unknown) => logger.error("stale-sources push failed", { error: (e as Error).message }),
+        );
+      }
+    }
     let tagSince: Map<string, Date> | undefined;
     try {
       tagSince = await fantraxTagSince(db, roster.teamId, now);

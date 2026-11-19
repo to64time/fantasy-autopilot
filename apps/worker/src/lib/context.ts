@@ -190,8 +190,14 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
   // Each input's own age (audit BUG-023): nflverse's release assets by their Last-Modified header (an injury report
   // stays unchanged for days between reports, so its rows' week cannot date the file); FantasyPros by the newest scrape
   // date in the rows (DynastyProcess's raw file sends no Last-Modified). Without either, the download time, as before.
-  const inputAges: InputAge[] = [inputAge("nflverseSchedule", games), inputAge("nflverseInjuries", injuries), inputAge("fantasyprosWeekly", ecr, scrapeDateAsOf(ecrRows))];
   const rosterImport = await latestRosterImport(db, cfg.id);
+  // The roster read is an input like the others (audit BUG-083): too old, and the run holds with the stale push.
+  const inputAges: InputAge[] = [
+    inputAge("nflverseSchedule", games),
+    inputAge("nflverseInjuries", injuries),
+    inputAge("fantasyprosWeekly", ecr, scrapeDateAsOf(ecrRows)),
+    { source: "yahooRosterImport", fetchedAt: rosterImport.fetchedAt },
+  ];
   return {
     inputAges,
     leagueId: cfg.id,

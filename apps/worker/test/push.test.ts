@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { inboxNotices, leagues, updateNotifyGroups } from "@fa/db";
+import { exceptions, inboxNotices, leagues, updateNotifyGroups } from "@fa/db";
 import { type PushMessage, fromStored, storedMessage } from "@fa/notify";
 import { openMemoryDb } from "@fa/db/testing";
 import { env } from "../src/lib/env";
@@ -59,14 +59,24 @@ describe("push: every job's push goes to Slack when set up, and to ntfy only whe
     process.env.SLACK_BOT_TOKEN = "xoxb-1";
     process.env.SLACK_CHANNEL = "U1";
     const warnings: unknown[] = [];
-    const fetchFn = (async (url: string) =>
-      url.startsWith("https://slack.com") ? new Response('{"ok":true}') : new Response("quota", { status: 429 })) as typeof fetch;
+    const slackTexts: string[] = [];
+    const fetchFn = (async (url: string, init?: RequestInit) => {
+      if (!url.startsWith("https://slack.com")) return new Response("quota", { status: 429 });
+      slackTexts.push(String(JSON.parse(String(init?.body ?? "{}")).text ?? ""));
+      return new Response('{"ok":true}');
+    }) as typeof fetch;
     const { db, close } = await openMemoryDb();
     const notice = { leagueId: null, group: "warning" as const, kind: "test" };
     const out = await push(db, notice, { ntfy: { topic: "t", title: "Graded 2026-w08", body: "…" } }, { fetch: fetchFn, warn: (_m, d) => void warnings.push(d), now: DAYTIME });
     expect(out.delivered).toEqual(["slack"]);
     expect(out.delivery).toBe("ring");
-    expect(warnings).toEqual([{ failed: [{ channel: "ntfy", error: "ntfy 429: quota" }], delivered: ["slack"] }]);
+    expect(warnings[0]).toEqual({ failed: [{ channel: "ntfy", error: "ntfy 429: quota" }], delivered: ["slack"] });
+    // The channel that started failing is said once, on the channel that works (audit BUG-084), and is on the to-do.
+    expect(slackTexts).toHaveLength(2);
+    expect(slackTexts[1]).toMatch(/^Pushes are failing on ntfy/);
+    await push(db, notice, { ntfy: { topic: "t", title: "Graded 2026-w09", body: "…" } }, { fetch: fetchFn, now: DAYTIME });
+    expect(slackTexts).toHaveLength(3);
+    expect((await db.select().from(exceptions)).map((e) => [e.kind, e.status])).toEqual([["push-channel-failed", "open"]]);
     await close();
   });
 });

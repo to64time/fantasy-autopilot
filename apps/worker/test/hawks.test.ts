@@ -13,7 +13,7 @@ import type { DynastyFit, NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { NbaIdCrosswalk } from "@fa/planner";
-import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, supersedeOpenLineups } from "../src/lib/hawks";
+import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, sourceProblems, supersedeOpenLineups } from "../src/lib/hawks";
 import { autoSubmit } from "../src/lib/auto";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted, outcomePushes } from "../src/trigger/hawks-execute";
@@ -572,5 +572,26 @@ describe("the Hawks' day", () => {
     } finally {
       await handle.close();
     }
+  });
+});
+
+describe("the NBA sources' sanity checks (audit BUG-094)", () => {
+  const now = new Date("2026-11-19T17:00:00Z");
+  const game = (gameDate: string, completed: boolean) => ({ gameId: gameDate, gameDate, seasonType: 2, completed }) as unknown as HawksSources["schedule"][number];
+  const row = (min: number) => ({ gameDate: "2026-11-18", stats: { min } }) as unknown as NonNullable<ReturnType<HawksSources["history"]["get"]>>[number];
+  const good = { schedule: [game("2026-11-18", true), game("2026-11-19", false)], history: new Map([["a", [row(30)]]]), injuries: { asOf: "2026-11-19", byAthlete: new Map() } };
+  it("say nothing when all is well", () => {
+    expect(sourceProblems(good, "2026-11-19", now)).toEqual([]);
+  });
+  it("say an empty schedule, box scores without minutes, and an empty or old injury file", () => {
+    expect(sourceProblems({ ...good, schedule: [] }, "2026-11-19", now)).toEqual([expect.stringMatching(/schedule file has no regular-season game/)]);
+    expect(sourceProblems({ ...good, history: new Map([["a", [row(0)]]]) }, "2026-11-19", now)).toEqual([expect.stringMatching(/box scores hold no minutes/)]);
+    expect(sourceProblems({ ...good, injuries: { asOf: undefined, byAthlete: new Map() } }, "2026-11-19", now)).toEqual([expect.stringMatching(/injury file is empty/)]);
+    expect(sourceProblems({ ...good, injuries: { asOf: "2026-11-15", byAthlete: new Map() } }, "2026-11-19", now)).toEqual([expect.stringMatching(/injury file is from 2026-11-15/)]);
+  });
+  it("the live list stands in for the daily injury file; no minutes before opening night is no problem", () => {
+    const live = { fetchedAt: now, byAthlete: new Map() };
+    expect(sourceProblems({ ...good, injuries: { asOf: undefined, byAthlete: new Map() }, liveInjuries: live }, "2026-11-19", now)).toEqual([]);
+    expect(sourceProblems({ ...good, schedule: [game("2026-11-20", false)], history: new Map() }, "2026-11-19", now)).toEqual([]);
   });
 });

@@ -4,9 +4,9 @@
  * already (BUG-004); a move that needs Kyle's own approval is never submitted by the planner.
  */
 import { describe, expect, it } from "vitest";
-import { history, leagues, pause, recordIntent, transition } from "@fa/db";
+import { deliveryFor, history, leagues, pause, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { mayAutoSubmit, readyForAlert, rowsToAlert, shouldAlertRun } from "../src/trigger/plan-and-alert";
+import { dueByOf, mayAutoSubmit, readyForAlert, rowsToAlert, shouldAlertRun } from "../src/trigger/plan-and-alert";
 
 const period = { season: 2026, week: 9 };
 
@@ -72,5 +72,24 @@ describe("plan-and-alert's rows", () => {
     expect(mayAutoSubmit({ type: "add_drop", approval: "drops a valuable player: X" })).toBe(false);
     expect(mayAutoSubmit({ type: "trade_respond" })).toBe(false);
     expect(mayAutoSubmit({ type: "trade_propose" })).toBe(false);
+  });
+});
+
+describe("a T-90 before an early kickoff rings through the quiet hours (audit BUG-085)", () => {
+  // Sun Oct 25 2026 (PDT): a London game at 6:30 AM PT, its T-90 at 5:00 AM.
+  const t90 = new Date("2026-10-25T12:00:00Z");
+  const kickoff = "2026-10-25T13:30:00Z";
+  const expires = new Date(t90.getTime() + 6 * 3_600_000);
+  it("its decision is due at the kickoff, not when its buttons expire, so it rings", () => {
+    expect(dueByOf({ lockAt: kickoff }, expires)).toEqual(new Date(kickoff));
+    expect(deliveryFor({ group: "decision", dueBy: dueByOf({ lockAt: kickoff }, expires) }, "ring", t90)).toEqual({ delivery: "ring" });
+    // Before the fix: due when the buttons expire (11 AM), held to 7 AM, after the lock.
+    expect(deliveryFor({ group: "decision", dueBy: expires }, "ring", t90).delivery).toBe("held");
+  });
+  it("so do its held and stale warnings; a run with no kickoff keeps the buttons' expiry", () => {
+    expect(deliveryFor({ group: "warning", dueBy: dueByOf({ lockAt: kickoff }) }, "ring", t90)).toEqual({ delivery: "ring" });
+    expect(dueByOf({}, expires)).toEqual(expires);
+    expect(dueByOf({})).toBeUndefined();
+    expect(dueByOf({ lockAt: "2026-10-25T20:00:00Z" }, expires)).toEqual(new Date("2026-10-25T18:00:00Z"));
   });
 });

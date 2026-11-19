@@ -2,8 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_RING,
   SettingsError,
+  CHANNEL_FAILED,
   clearNoticesBefore,
   deliverNotice,
+  exceptions,
+  openExceptions,
   deliveryFor,
   dueHeldNotices,
   inboxNotices,
@@ -106,6 +109,27 @@ describe("deliverNotice", () => {
     await expect(out).rejects.toThrow(/429/);
     const [row] = await inboxNotices(db);
     expect(row).toMatchObject({ delivery: "ring", sentAt: null, error: "ntfy: 429; slack: not_authed" });
+  });
+
+  it("a channel failing while another delivers opens one exception, never blocking; its next delivery closes it (audit BUG-084)", async () => {
+    const { db } = await setup();
+    const half = { delivered: ["slack"], failed: [{ channel: "app", error: "410 gone" }] };
+    const first = await deliverNotice(db, { leagueId: "hypeseason", group: "outcome", kind: "saved", title: "a", body: "b" }, {}, async () => half, { now: afternoon });
+    expect(first.newlyFailing).toEqual(["app"]);
+    const again = await deliverNotice(db, { leagueId: "hypeseason", group: "outcome", kind: "saved", title: "a", body: "b" }, {}, async () => half, { now: afternoon });
+    expect(again.newlyFailing).toBeUndefined();
+    const open = await db.select().from(exceptions);
+    expect(open.map((e) => [e.kind, e.status, e.message])).toEqual([[CHANNEL_FAILED, "open", "app is not delivering pushes: 410 gone"]]);
+    expect(await openExceptions(db, "hypeseason")).toEqual([]);
+    await deliverNotice(db, { leagueId: "hypeseason", group: "outcome", kind: "saved", title: "a", body: "b" }, {}, async () => ({ delivered: ["slack", "app"], failed: [] }), { now: afternoon });
+    expect((await db.select().from(exceptions)).map((e) => e.status)).toEqual(["resolved"]);
+  });
+
+  it("every channel failing opens an exception for each, so a dead Slack is on the to-do (audit BUG-084)", async () => {
+    const { db } = await setup();
+    const refused = Object.assign(new Error("slack: not_authed"), { failed: [{ channel: "slack", error: "not_authed" }] });
+    await expect(deliverNotice(db, { leagueId: "hawks", group: "warning", kind: "held", title: "t", body: "b" }, {}, async () => Promise.reject(refused), { now: afternoon })).rejects.toThrow(/not_authed/);
+    expect((await db.select().from(exceptions)).map((e) => e.message)).toEqual(["slack is not delivering pushes: not_authed"]);
   });
 
   it("never stops a push: when the row cannot be written, the push rings even at night", async () => {

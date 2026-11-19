@@ -19,7 +19,8 @@ export function groupTone(g: string): "" | "warn" | "bad" | "good" {
 export function deliveryText(n: { delivery: string; sentAt: Date | null; heldUntil: Date | null; channels: string[]; error: string | null }, now: Date = new Date()): string {
   if (n.delivery === "inbox") return "Inbox only";
   if (n.delivery === "held" && !n.sentAt) return n.heldUntil ? `Quiet hours: rings ${when(n.heldUntil, now)}` : "Quiet hours";
-  if (n.sentAt) return `Rang${n.delivery === "held" ? " at 7 AM" : ""} (${n.channels.join(" + ") || "sent"})`;
+  // A channel that failed while another rang is said, not hidden (audit BUG-084).
+  if (n.sentAt) return `Rang${n.delivery === "held" ? " at 7 AM" : ""} (${n.channels.join(" + ") || "sent"})${n.error ? `; failed on ${n.error.slice(0, 120)}` : ""}`;
   return n.error ? `Not delivered: ${n.error.slice(0, 120)}` : "Sending";
 }
 

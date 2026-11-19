@@ -27,6 +27,18 @@ export interface PlanJobPayload {
   reason: string;
   /** "waivers": the evening-before-claims run; only pickups are alerted, with the waiver priority. Default: the lineup. */
   focus?: "lineup" | "waivers";
+  /**
+   * The kickoff this run is the check before (a T-90, or the Sunday plan standing in for one), ISO: its decision and
+   * warnings are due then, so one made before a 6:30 AM PT kickoff rings through the quiet hours (audit BUG-085).
+   */
+  lockAt?: string;
+}
+
+/** When a push from this run must be seen by: the kickoff when the run is a check before one, else `fallback`. */
+export function dueByOf(payload: Pick<PlanJobPayload, "lockAt">, fallback?: Date): Date | undefined {
+  const lock = payload.lockAt ? new Date(payload.lockAt) : undefined;
+  if (lock && !Number.isNaN(lock.getTime())) return fallback && fallback < lock ? fallback : lock;
+  return fallback;
 }
 
 export const planAndAlert = task({
@@ -52,7 +64,7 @@ async function planAndAlertRun(payload: PlanJobPayload) {
       if (payload.mode !== "observe") {
         // Never silently (Oct 29 2026: a held league proposed nothing and nobody knew): Kyle hears it at every run it holds.
         const held = heldPush(payload.league.id, payload.reason, blocking);
-        await push(db, { leagueId: payload.league.id, group: "warning", kind: "plan-held", path: "/exceptions" }, { ntfy: { topic: env.ntfyTopic(), title: held.title, body: held.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }).catch((e) =>
+        await push(db, { leagueId: payload.league.id, group: "warning", kind: "plan-held", path: "/exceptions", ...(payload.lockAt ? { dueBy: dueByOf(payload) } : {}) }, { ntfy: { topic: env.ntfyTopic(), title: held.title, body: held.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }).catch((e) =>
           logger.error("held push failed", { message: (e as Error).message }),
         );
         return { skipped: "exceptions", kinds: blocking.map((e) => e.kind) };
@@ -71,7 +83,7 @@ async function planAndAlertRun(payload: PlanJobPayload) {
         mode: payload.mode,
         fresh,
         tz: env.timezone(),
-        send: (p) => push(db, { leagueId: payload.league.id, group: "warning", kind: "plan-stale", path: "/exceptions" }, { ntfy: { topic: env.ntfyTopic(), title: p.title, body: p.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }),
+        send: (p) => push(db, { leagueId: payload.league.id, group: "warning", kind: "plan-stale", path: "/exceptions", ...(payload.lockAt ? { dueBy: dueByOf(payload) } : {}) }, { ntfy: { topic: env.ntfyTopic(), title: p.title, body: p.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }),
         warn: (m, d) => logger.error(m, d),
       });
       logger.error("stale inputs: holding", { message: describeStale(fresh), pushed: held.pushed });
@@ -151,7 +163,7 @@ async function planAndAlertRun(payload: PlanJobPayload) {
         // Kyle could not be reached: the rows are waiting on him and nobody knows. An exception puts it on the site; it
         // never blocks (Oct 29 2026: the Week 8 T-90's held the league, so nothing after it would have run or saved).
         // A decision: its buttons expire with the alert, so one made in the quiet hours that would expire first still rings.
-        const decision = { group: "decision" as const, actionId: ready[0]!.id, path: `/l/${payload.league.id}/activity/${ready[0]!.id}`, dueBy: alertFields.expiresAt };
+        const decision = { group: "decision" as const, actionId: ready[0]!.id, path: `/l/${payload.league.id}/activity/${ready[0]!.id}`, dueBy: dueByOf(payload, alertFields.expiresAt) };
         await send(alert, decision, (error) => raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${error}); ${ready.length} move(s) are waiting on the site's to-do.`, blocks: false }));
       }
     }

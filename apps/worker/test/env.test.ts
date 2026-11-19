@@ -33,4 +33,19 @@ describe("repo root", () => {
     expect(env.leaguesFile()).toBe(join(root, "leagues", "leagues.json"));
     if (before !== undefined) process.env.FA_ROOT = before;
   });
+  it("needs NTFY_TOPIC only while ntfy is on (audit BUG-103)", () => {
+    const saved = { topic: process.env.NTFY_TOPIC, on: process.env.NTFY_ON };
+    try {
+      delete process.env.NTFY_TOPIC;
+      delete process.env.NTFY_ON;
+      expect(env.ntfyTopic()).toBe("");
+      process.env.NTFY_ON = "1";
+      expect(() => env.ntfyTopic()).toThrow(/NTFY_TOPIC/);
+    } finally {
+      for (const [k, v] of [["NTFY_TOPIC", saved.topic], ["NTFY_ON", saved.on]] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
 });

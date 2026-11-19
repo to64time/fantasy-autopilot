@@ -88,7 +88,7 @@ export function stalePush(leagueId: string, reason: string, r: FreshnessResult, 
   const lines = r.stale.map((s) => `${s.source}: data from ${dataTime(s.asOf ?? s.fetchedAt, tz)}${s.basis === "scrape-date" ? " (scrape date)" : s.basis === "last-modified" ? " (last update upstream)" : ""}, older than its ${s.limitHours}h limit`);
   return {
     title: `${leagueId}: ${reason} held, data stale`,
-    body: `${lines.map((l) => `• ${l}`).join("\n")}\nNothing is proposed from stale data. If a kickoff is near, set the lineup on Yahoo yourself; the next run plans again once the source updates.`,
+    body: `${lines.map((l) => `• ${l}`).join("\n")}\nNothing is proposed from stale data. ${r.stale.some((s) => s.source === "yahooRosterImport") ? "The rosters were last read from Yahoo then: no executor has run since. Start the PC loop (or the cloud browser) so Yahoo is read again. " : ""}If a kickoff is near, set the lineup on Yahoo yourself; the next run plans again once the source updates.`,
     message: lines.join("; "),
   };
 }

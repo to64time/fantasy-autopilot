@@ -605,7 +605,14 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   a 👍 (League tab, league talk, Brainstorm, free agents) on a draft Kyle skipped, or one that expired, drafts it
   again, one he marked Done answers as done (`apps/web/lib/drafts.ts`, Nov 5 2026).
 - **Worker:** Hawks stops push (once a day per exception); the stale-data guard reads each source's own age
-  (Last-Modified / scrape date; nflverse injuries limit 48 h) and holds with a push; T-90 past due runs at once; pushes are
+  (Last-Modified / scrape date; nflverse injuries limit 48 h) and holds with a push; **the Yahoo roster read is one of
+  its inputs (`yahooRosterImport`, 36 h; audit Nov 2026 BUG-083), so a plan on an old read holds and the push says to
+  start an executor**; a push channel that fails while another delivers opens a non-blocking `push-channel-failed`
+  exception and one warning on the working channel, closed by its next delivery (`@fa/db` `noteChannelHealth`,
+  BUG-084; the inbox says "Rang (slack); failed on …"); a T-90's decision and warnings are due at its kickoff, so a
+  6:30 AM PT game's ring through the quiet hours (BUG-085); the Hawks run raises and pushes `stale-sources` when the
+  NBA schedule, box scores or injury file come back empty or old (`sourceProblems`, BUG-094); `NTFY_TOPIC` is needed
+  only with ntfy on (BUG-103); T-90 past due runs at once; pushes are
   recorded only after delivery; settings edits lock the league row.
 - **Tools:** `model:fit` and the NBA `--write-fit` studies refuse to overwrite without `--force` and a higher
   `--version`, building on the live fixture; `roster:import --paste` merges into the latest full import;

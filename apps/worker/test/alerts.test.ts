@@ -21,6 +21,15 @@ describe("a run on stale inputs (audit BUG-023)", () => {
     expect(fresh.stale.map((s) => s.source)).toEqual(["nflverseInjuries"]);
   });
 
+  it("an old roster read holds the plan and says no executor has run since (audit BUG-083)", () => {
+    const roster = { source: "yahooRosterImport" as const, fetchedAt: new Date("2026-11-02T22:28:00Z") };
+    const fresh = checkFreshness([roster], new Date("2026-11-10T23:45:00Z"));
+    expect(fresh.stale.map((s) => s.source)).toEqual(["yahooRosterImport"]);
+    const p = stalePush("hypeseason", "T-90 BAL@CIN", fresh, "America/Los_Angeles");
+    expect(p.message).toBe("yahooRosterImport: data from Nov 2, 2:28 PM PT, older than its 36h limit");
+    expect(p.body).toMatch(/no executor has run since\. Start the PC loop \(or the cloud browser\)/);
+  });
+
   it("holds the run with a push in Pacific time and an informational exception, which a fresh run resolves", async () => {
     const { db, close } = await openMemoryDb();
     await db.insert(leagues).values({ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo" });

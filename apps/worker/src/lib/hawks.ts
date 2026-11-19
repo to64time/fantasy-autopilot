@@ -284,6 +284,31 @@ export function sourcesAsOf(sources: HawksSources, date: string): HawksSourcesAs
   return { injuries: sources.injuries.asOf, liveInjuries: sources.liveInjuries?.fetchedAt.toISOString(), depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString(), boxThrough, staleGameDays: [...stale].sort() };
 }
 
+/**
+ * What is wrong with the day's NBA sources (audit BUG-094): a parser that meets a renamed column returns nothing, and a
+ * Hawks plan on an empty schedule says "0 NBA games" and moves nothing, silently. Empty when all is well. `date` is the
+ * Eastern day planned. Checked: the season's schedule has regular-season games; once games have been played, the box
+ * scores hold minutes; the daily injury file is not empty and not older than its limit, unless ESPN's live list stands in.
+ */
+export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history" | "injuries" | "liveInjuries">, date: string, now: Date): string[] {
+  const problems: string[] = [];
+  const regular = sources.schedule.filter((g) => g.seasonType === 2);
+  if (!regular.length) problems.push("the NBA schedule file has no regular-season game (a renamed column, or the wrong season)");
+  const played = regular.some((g) => g.completed && g.gameDate < date);
+  let minutes = 0;
+  for (const list of sources.history.values()) for (const g of list) minutes += g.stats.min ?? 0;
+  if (played && minutes === 0) problems.push("the box scores hold no minutes though games have been played (a renamed column, or an empty file)");
+  if (!sources.liveInjuries) {
+    if (!sources.injuries.asOf) problems.push("the daily injury file is empty and ESPN's live list was not read");
+    else {
+      const ageH = (now.getTime() - Date.parse(`${sources.injuries.asOf}T12:00:00Z`)) / 3_600_000;
+      const limitH = SOURCES.sdvNbaInjuries.maxAgeMs / 3_600_000;
+      if (ageH > limitH + 24) problems.push(`the daily injury file is from ${sources.injuries.asOf} (limit ${limitH} h) and ESPN's live list was not read`);
+    }
+  }
+  return problems;
+}
+
 /** The league's latest box-score day before `date`, once per history and day: `nbaAppearances` stops there (audit BUG-025). */
 const boxThroughMemo = new WeakMap<Map<string, NbaPlayerGame[]>, Map<string, string | undefined>>();
 function boxThroughFor(sources: HawksSources, date: string): string | undefined {
