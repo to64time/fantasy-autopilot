@@ -210,7 +210,11 @@ describe("the league-like lineup study (H0)", () => {
 describe("the multiplicity ledger (H0)", () => {
   const ledger = JSON.parse(readFileSync(new URL("../../../docs/backtest/ledger.json", import.meta.url), "utf8")) as MultiplicityLedger;
   it("counts the 2026 test season's 30 comparisons and keeps 2027 as the holdout", () => {
-    expect(looksOn(ledger, 2026)).toBe(30);
+    // 30 before H0, then D1's 3; the count only grows.
+    const looks = ledger.seasons["2026"]!.looks;
+    expect(looksOn(ledger, 2026)).toBe(looks.reduce((n, l) => n + l.comparisons, 0));
+    expect(looksOn(ledger, 2026)).toBeGreaterThanOrEqual(33);
+    expect(looks.some((l) => l.study.startsWith("D1") && l.comparisons === 3)).toBe(true);
     expect(ledger.seasons[String(NBA_HOLDOUT.season)]!.role).toBe("holdout");
     expect(looksOn(ledger, NBA_HOLDOUT.season)).toBe(0);
   });
@@ -220,8 +224,9 @@ describe("the multiplicity ledger (H0)", () => {
     expect(zBar(ledger, 2025, 1).z).toBeCloseTo(1.644854, 5);
     // 33 comparisons: Bonferroni asks 2.96, the floor 3.
     expect(normalQuantile(1 - 0.05 / 33)).toBeCloseTo(2.9646, 4);
-    expect(zBar(ledger, 2026, 3)).toEqual({ looks: 33, z: 3 });
-    expect(zBar(ledger, 2026, 70).z).toBeCloseTo(normalQuantile(1 - 0.05 / 100), 9);
+    const thirty: MultiplicityLedger = { about: "", seasons: { "2026": { role: "test", looks: [{ date: "x", study: "rounds 1-6", comparisons: 30 }] } } };
+    expect(zBar(thirty, 2026, 3)).toEqual({ looks: 33, z: 3 });
+    expect(zBar(thirty, 2026, 70).z).toBeCloseTo(normalQuantile(1 - 0.05 / 100), 9);
     expect(zBar({ about: "", seasons: { "2030": { role: "test", looks: [{ date: "x", study: "y", comparisons: 11 }] } } }, 2030, 0).z).toBe(3);
   });
 });

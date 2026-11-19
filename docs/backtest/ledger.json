@@ -1,5 +1,5 @@
 {
-  "about": "The multiplicity ledger (H0, AUDIT-2026-11.md \u00a74.5): every comparison scored against an NBA daily test season, so a new comparison's bar rises with the count (packages/backtest/src/nba-h0.ts zBar: one-sided 5% Bonferroni over the season's comparisons, never below z 3 past 10). A study adds its line when it is run for the record, before its result is read. Seasons are the NBA box files' (2026 = the 2025-26 season). Exploratory looks are listed with 0 comparisons and a note, so a hypothesis they suggested is known as such.",
+  "about": "The multiplicity ledger (H0, AUDIT-2026-11.md §4.5): every comparison scored against an NBA daily test season, so a new comparison's bar rises with the count (packages/backtest/src/nba-h0.ts zBar: one-sided 5% Bonferroni over the season's comparisons, never below z 3 past 10). A study adds its line when it is run for the record, before its result is read. Seasons are the NBA box files' (2026 = the 2025-26 season). Exploratory looks are listed with 0 comparisons and a note, so a hypothesis they suggested is known as such.",
   "seasons": {
     "2024": {
       "role": "train",
@@ -71,13 +71,19 @@
           "date": "2026-11-19",
           "study": "November audit, exploratory",
           "comparisons": 0,
-          "note": "band bias by season, month and team game on every season incl. 2026 (AUDIT-2026-11.md \u00a74.3); D1's early-season hypothesis comes from these looks, though the train seasons show it too"
+          "note": "band bias by season, month and team game on every season incl. 2026 (AUDIT-2026-11.md §4.3); D1's early-season hypothesis comes from these looks, though the train seasons show it too"
         },
         {
           "date": "2026-11-19",
           "study": "H0 re-baseline: v1.4 and its layers on the fixed harness",
           "comparisons": 0,
           "note": "the shipped layers scored again (league-like lineups, two-way SEs); no decision taken on it"
+        },
+        {
+          "date": "2026-11-19",
+          "study": "D1: early-season level (C1, C2, C3 vs v1.4)",
+          "comparisons": 3,
+          "note": "pre-registered in docs/NBA-MODEL.md → D1; the early bias was seen in the audit's exploratory look"
         }
       ]
     },

@@ -9,7 +9,7 @@
  *   - the league-like lineup study (30 rosters of 15, only players with a game) beside the old 13-of-tonight's study;
  *   - per-season tables of the fitted constants (context factors, the opponent exponent, the return ramp, A1's Brier).
  *   pnpm backtest:nba:h0 [--raw ./data/raw/nba] [--burn-in 2023] [--train 2024,2025] [--test 2026] [--leagues 4]
- *                        [--out docs/backtest/nba-h0.json]
+ *                        [--out docs/backtest/nba-h0.json] [--test 2027 --final-holdout (once, after Apr 20 2027)]
  * Inputs: data/raw/nba/player_box_<season>.csv (sportsdataverse espn_nba_player_boxscores), gitignored.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -41,13 +41,15 @@ const { values } = parseArgs({
     leagues: { type: "string", default: "4" },
     rosters: { type: "string", default: "300" },
     out: { type: "string", default: "docs/backtest/nba-h0.json" },
+    /** The holdout's one run, after its regular season (with --test 2027). */
+    "final-holdout": { type: "boolean", default: false },
   },
 });
 const list = (s: string) => (s ? s.split(",").map(Number) : []);
 const burnIn = list(values["burn-in"]!);
 const train = list(values.train!);
 const test = list(values.test!);
-guardHoldout([...train, ...test]);
+guardHoldout([...train, ...test], { final: values["final-holdout"] });
 const seasons = [...new Set([...burnIn, ...train, ...test])].sort();
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(process.cwd(), "leagues/hawks/ruleset.v1.json"), "utf8")));
 const live = JSON.parse(readFileSync(join(process.cwd(), "fixtures/models/nba-v1.json"), "utf8")) as NbaFit;

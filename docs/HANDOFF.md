@@ -1,4 +1,4 @@
-# Handoff — Thu Nov 19, 2026, 3 PM PST
+# Handoff — Thu Nov 19, 2026, 3:20 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`.
 Kyle's decisions: `docs/DECISIONS.md`.
@@ -6,10 +6,12 @@ Kyle's decisions: `docs/DECISIONS.md`.
 ## Live now
 - **Production = `main` at `86705c7`** (PR #106, ntfy off). Branch **`claude/hopeful-planck-4f0ypo`** holds the November
   audit (`AUDIT-2026-11.md`) and its first fixes (the two Highs incl. the watchdog, the Dec 31 deadline, the silent
-  failures, the Yahoo executor's ledger states, the Hawks numbers; `pnpm test` 1,328 passed): **pushed, no PR yet, not
-  deployed.** Shipping it takes a PR, the merge, then **Deploy jobs** (no schema change).
+  failures, the Yahoo executor's ledger states, the Hawks numbers), the NBA harness H0 and the D1 study: **pushed, no
+  PR yet, not deployed.** Shipping it takes a PR, the merge, then **Deploy jobs** (no schema change). H0 and D1 change
+  no live number.
 - **Hawks (Fantrax):** lineups on `auto` at 9 AM / 3 PM PT and pre-tip, confirmed daily (30 confirmed saves, the latest
-  today 9:00 AM). NBA projection v1.4, dynasty `nba-dynasty-v1.4`. Nightly league map, brainstorm and free agents (last
+  today 9:00 AM). NBA projection v1.4 (on H0's league-like rosters: +3.02 ± 0.25 lineup points a night over the old
+  baseline, not the +8.86 the old study showed), dynasty `nba-dynasty-v1.4`. Nightly league map, brainstorm and free agents (last
   Wed Nov 18 11:39 PM); hourly Slack read; Monday trade digest.
 - **HypeSeason (Yahoo):** NFL forecast v1.2, decision layer v1.4, later-week rank on. Plans run (the newest Tue Nov 17
   6 PM, Week 11). Every lineup waits for Kyle's Approve.
@@ -36,9 +38,13 @@ Kyle's decisions: `docs/DECISIONS.md`.
   Home Screen; delete the 12 merged `claude/handoff-*` branches.
 
 ## Next
-1. **NBA H0, the harness** (Kyle's pick): fix the ghost samples (BUG-099) and score new-team debuts (BUG-145); freeze 2027
-   as a holdout; a real-roster lineup metric; clustered SEs; 2023 as burn-in; per-season tables and a multiplicity
-   ledger.
-2. **NBA D1, the early-season level** (this season runs +1.32 high): commit the pre-registration (§4.5's draft) before
-   any run. A model change ships only with Kyle's OK after it beats v1.4.
-3. **The rest of the audit's Mediums**, in the report's order, once Kyle picks.
+1. **The next NBA study, Kyle's pick:** D4 (a mover's first games: D1's train fit puts them 8-10% high, the largest
+   split), G1 (Fantrax's posted points against the ruleset, a test not a model), or D8 (P(plays) calibration on
+   rostered players). Each is pre-registered and run on H0 (`docs/NBA-MODEL.md`; 2026 now needs z ≥ 3, ledger at 33).
+2. **The rest of the audit's Mediums**, in the report's order, once Kyle picks.
+3. **At the 2027 season's end (after Apr 20, 2027):** score the holdout once for every shipped version and D1's
+   candidates (`--final-holdout`).
+
+Done this session: the audit's four bug groups, the Dec 31 deadline, the handoff on one page, H0 (the harness and the
+re-baseline) and D1 (pre-registered, run: **fails, v1.4 stays**: the early bias is real on 2024-2025, +0.52 over team
+games 1-20, but +0.11 ± 0.20 on the test season, so the corrections over-corrected). Details: `docs/NBA-MODEL.md`.

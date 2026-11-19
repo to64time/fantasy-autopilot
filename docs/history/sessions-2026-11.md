@@ -38,7 +38,19 @@ A cloud chat on this repo, from `origin/main` at `86705c7` (PR #106, ntfy off).
   `awaiting_approval` (from before `auto`). HypeSeason: last plan Nov 17 6 PM; the executor's last pass Nov 2 3:35 PM,
   the roster read Nov 2 2:28 PM; Week 11's `set_lineup` proposed; no Yahoo lineup has ever been confirmed. 0 phones.
 - **The handoff on one page (Kyle's pick):** this log moved out of `docs/HANDOFF.md` into `docs/history/`, Kyle's
-  dated decisions out of CLAUDE.md into `docs/DECISIONS.md`, the long layout into `docs/ARCHITECTURE.md`.
+  dated decisions out of CLAUDE.md into `docs/DECISIONS.md`, the long layout into `docs/ARCHITECTURE.md` (`9faf63f`).
+- **H0, the NBA harness (Kyle's pick, `fbe8eca`):** the season-boundary and first-game fixes (BUG-099, BUG-145), 2023
+  as burn-in (downloaded to `data/raw/nba/`), 2027 frozen as the holdout, league-like lineups (30 × 15 drafted monthly;
+  Fantrax-like eligibility from 350 league players read from Fantrax in Supabase: ESPN gives one position, Fantrax
+  often two; 40.7% of roster-nights cannot fill every slot, the real league 41%), two-way SEs, per-season tables, the
+  multiplicity ledger. Re-baseline: v1.4 +3.02 ± 0.25 vs V0 (old rosters +8.86); P(plays) +2.19, returned +0.042
+  (z 3.8), context +0.029, ramp +0.005. The opponent exponent drifts (0.98 / 1.03 / 1.25); the first game back runs
+  0.87-0.93 a season against the shipped 0.948.
+- **D1, the early-season level:** pre-registered and committed (`fbe8eca`, 3:11 PM PST), run at 3:12 PM PST with
+  `--record`. **Fails; v1.4 stays.** Train 2024-2025 band bias +0.52 ± 0.10 over team games 1-20 (+1.21 in 1-5); test
+  2026 +0.11 ± 0.20 (z 0.5 against the bar 3.0), so C3 (selected on train) over-corrects to −0.39. Lineups move
+  little (C3 early +0.046 ± 0.023). Movers' train factors 0.92 / 0.91 / 0.97: a lead for D4. Ledger at 33 on 2026.
+- **Tests:** a test that pinned the ledger's count at 30 now reads the count from the file.
 
 ## Session 4c, Thu Nov 5 (from 12:40 PM PST) — Slack names, the brainstorm study (plan, B1 run)
 A cloud chat on two repos (this repo's `.claude/settings.json` not loaded). Branch `claude/dazzling-mayer-897dcd` (4b's

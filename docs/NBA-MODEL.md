@@ -45,6 +45,43 @@ Written and committed before `pnpm backtest:nba:d1 --record` runs; nothing below
 - **Recorded:** `--record` adds the 3 comparisons to `docs/backtest/ledger.json`; the report is
   `docs/backtest/nba-d1.json`.
 
+### Results and decision of D1 (Nov 19, 2026, 3:12 PM PST; `pnpm backtest:nba:d1 --record`, `docs/backtest/nba-d1.json`)
+**D1 fails; `nba-daily-v1.4` stays.** The early-season over-projection is real on the training seasons but not on the
+test season, so there was nothing on 2026 to correct and every correction over-corrected.
+
+Fitted on train: C1's factors 0.950 / 0.982 / 0.992 for team games 1-5 / 6-10 / 11-20; C3's split them by group, with
+the movers lowest (0.922 / 0.905 / 0.966); C2's best pair was carry 0.15 with 200 pseudo-minutes. Selected on train:
+**C3** (band RMSE in games 1-20: v1.4 9.602, C1 9.573, C2 9.590, C3 9.559).
+
+| Band bias (predicted − actual), two-way SE | Train 2024-2025 | Test 2026 |
+|---|---|---|
+| v1.4, team games 1-5 | +1.21 ± 0.23 | +0.73 ± 0.40 |
+| v1.4, team games 6-10 | +0.42 ± 0.17 | +0.04 ± 0.33 |
+| v1.4, team games 11-20 | +0.19 ± 0.13 | −0.22 ± 0.27 |
+| v1.4, team games 1-20 | +0.52 ± 0.10 | **+0.11 ± 0.20** |
+| C3, team games 1-20 | +0.05 ± 0.09 | −0.39 ± 0.18 |
+| C1, team games 1-20 | +0.03 ± 0.09 | −0.39 ± 0.18 |
+| C2, team games 1-20 | +0.43 ± 0.10 | −0.03 ± 0.21 |
+
+| Gate (C3) | Result |
+|---|---|
+| P1: v1.4's early bias on test, z ≥ 3.0 | **fail**: +0.106 ± 0.201, z 0.53 |
+| P2: C3's \|bias\| at most half of v1.4's | **fail**: 0.388 vs 0.053 |
+| G1: season band MSE not higher | pass: −0.047 ± 0.097 |
+| G2: league-like lineups not worse by 1 SE | pass: early +0.046 ± 0.023, season +0.012 ± 0.006 |
+
+What it means:
+- **The bias moves from season to season.** On train it was +1.2 points in the first five team games. On 2026 it was
+  +0.7 there and gone by game 6. So far in 2027 (the audit's live look) it is +1.8. A fixed factor fitted on two
+  seasons cannot know which kind of season is coming.
+- **The lineup effect is small whichever way it goes:** at most +0.09 points a roster-night over the early days (C2,
+  z 2.3), on a +3.02 total.
+- **Not tested here:** the movers. C3's train factors put a mover's first ten games about 8-10% lower, the largest
+  split; D4 (a team change) is the study for that.
+- **The 2027 holdout** reports v1.4 and C1-C3 side by side at the season's end. Only team games 21+ are clean there,
+  so it cannot settle the early weeks.
+- **Recorded:** the ledger now holds 33 comparisons on 2026.
+
 ## H0 — the harness after the November 2026 audit (Nov 19, 2026; `pnpm backtest:nba:h0`, `docs/backtest/nba-h0.json`)
 No model change: the live `nba-daily-v1.4` and the layers it ships, scored again on a fixed harness so later studies
 start from honest numbers (AUDIT-2026-11.md §4.2 and §4.5; `packages/backtest/src/nba-h0.ts`).

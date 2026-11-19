@@ -6,6 +6,7 @@
  *   - C3: C1 split by whether the player is on the team he ended last season with, moved, or had no last season.
  * Selection on train (2024-2025, 2023 as burn-in); the gates on test (2026); 2027 is the holdout (refused here).
  *   pnpm backtest:nba:d1 [--raw ./data/raw/nba] [--leagues 4] [--out docs/backtest/nba-d1.json] [--record]
+ *                        [--final-holdout --out docs/backtest/nba-d1-holdout.json] (once, after Apr 20 2027)
  * `--record` adds the run's comparisons to docs/backtest/ledger.json (the official run).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -36,12 +37,16 @@ const { values } = parseArgs({
     leagues: { type: "string", default: "4" },
     out: { type: "string", default: "docs/backtest/nba-d1.json" },
     record: { type: "boolean", default: false },
+    /** The holdout's one run, after its regular season: the same fits, scored on 2027 (only team games 21+ are clean). */
+    "final-holdout": { type: "boolean", default: false },
   },
 });
 const BURN_IN = [2023];
 const TRAIN = [2024, 2025];
-const TEST = [2026];
-guardHoldout([...TRAIN, ...TEST]);
+// The holdout run scores 2027 alone, with 2026 folded into the state first.
+const TEST = values["final-holdout"] ? [2027] : [2026];
+const FOLDED = [...new Set([2023, 2024, 2025, 2026, ...TEST])];
+guardHoldout([...TRAIN, ...TEST], { final: values["final-holdout"] });
 const LEDGER = "docs/backtest/ledger.json";
 const COMPARISONS = 3; // C1, C2, C3 each scored against v1.4 on the test season
 const BUCKETS: Array<[string, number, number]> = [["1-5", 1, 5], ["6-10", 6, 10], ["11-20", 11, 20]];
@@ -55,7 +60,7 @@ const ledger = JSON.parse(readFileSync(LEDGER, "utf8")) as MultiplicityLedger;
 const bar = zBar(ledger, TEST[0]!, COMPARISONS);
 
 const t0 = Date.now();
-const seasons = [...BURN_IN, ...TRAIN, ...TEST];
+const seasons = FOLDED;
 const games = seasons.flatMap((s) => parseNbaPlayerBox(parseCsv(readFileSync(join(values.raw!, `player_box_${s}.csv`), "utf8"))));
 const days = buildNbaDays(games, ruleset);
 prescore(days, ruleset);
