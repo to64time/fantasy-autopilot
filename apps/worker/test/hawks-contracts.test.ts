@@ -11,7 +11,7 @@ import { actionEvents, actions, applyDecision, leagues, recordIntent, snapshots,
 import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
-import { parseTradeRules } from "@fa/planner";
+import { parseHawksCalendar, parseTradeRules } from "@fa/planner";
 import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, boardValues, contractReminders, frontOfficeConfig, knownSeason, nbaSeasonOfDay, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
 import { hawksConfig, tradeWindow } from "../src/lib/hawks";
 
@@ -85,7 +85,7 @@ describe("the board in the worker", () => {
   it("prices the league's standard contracts, draws the 2029-30 starter line from every team, and saves the snapshot", async () => {
     const now = new Date("2026-12-18T17:00:00Z");
     const { db, close } = await setup(now);
-    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, league: leagueInput(now), fo: FO }))!;
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, league: leagueInput(now), fo: FO, calendar: CAL }))!;
     expect(b.sources).toMatchObject({ valuesFrom: "hawks-league" });
     expect(b.rate!.n).toBeGreaterThanOrEqual(400);
     // $15k a point across the 29 other teams; Kyle's real salaries against these values pull it a little.
@@ -133,11 +133,39 @@ describe("the board in the worker", () => {
   });
 });
 
+/**
+ * The reminder mechanics (14 and 3 days out, expiry, retries) are tested on a fixed calendar: the extension deadline
+ * Jan 1 and a trade deadline Jan 15, the calendar these tests were written on. The live file moved the working trade
+ * deadline to Dec 31 (audit BUG-081); the test after this block checks that.
+ */
+const CAL = parseHawksCalendar({
+  season: "2026-27",
+  dates: [
+    { id: "final-year-extensions", date: "2027-01-01", title: "Extensions", source: { source: "cba-2026-27", locator: "Pg. 11" } },
+    { id: "trade-deadline", date: "2027-01-15", title: "Trade deadline", source: { source: "cba-2026-27", locator: "Pg. 10" } },
+  ],
+  undated: [],
+});
+
+describe("the live calendar's trade deadline (audit BUG-081)", () => {
+  it("is Fantrax's Dec 31: the sells are reminded 14 days before it, beside the Jan 1 extensions", async () => {
+    const dec17 = new Date("2026-12-17T17:00:00Z");
+    const { db, close } = await setup(dec17);
+    const b = (await refreshContractBoard(db, { now: dec17, ruleset, season: 2027, league: leagueInput(dec17), fo: FO }))!;
+    expect(b.deadlines.map((d) => [d.id, d.date, d.daysLeft])).toEqual([["trade-deadline", "2026-12-31", 14], ["final-year-extensions", "2027-01-01", 15]]);
+    expect(b.deadlines[0]!.items[0]!.text).toMatch(/ by Dec 31 \(/);
+    const pushes: ReminderPush[] = [];
+    await contractReminders(db, { now: dec17, notify: async (p) => void pushes.push(p) });
+    expect(pushes.map((p) => p.title)).toEqual(["Hawks: the trade deadline is Dec 31 (in 14 days)"]);
+    await close();
+  });
+});
+
 describe("the reminders: push + to-do, 14 and 3 days before", () => {
   it("14 days out: one by-hand row per decision and one push; nothing twice; 3 days out: one push for the open ones; after: expired", async () => {
     const dec18 = new Date("2026-12-18T17:00:00Z"); // 9 AM PT
     const { db, close } = await setup(dec18);
-    await refreshContractBoard(db, { now: dec18, ruleset, season: 2027, league: leagueInput(dec18), fo: FO });
+    await refreshContractBoard(db, { now: dec18, ruleset, season: 2027, league: leagueInput(dec18), fo: FO, calendar: CAL });
     const pushes: ReminderPush[] = [];
     const notify = async (p: ReminderPush) => void pushes.push(p);
 
@@ -178,7 +206,7 @@ describe("the reminders: push + to-do, 14 and 3 days before", () => {
   it("first seen inside 3 days: one push, not two; a player gone from the list has his row cancelled", async () => {
     const dec30 = new Date("2026-12-30T17:00:00Z");
     const { db, close } = await setup(dec30);
-    await refreshContractBoard(db, { now: dec30, ruleset, season: 2027, league: leagueInput(dec30), fo: FO });
+    await refreshContractBoard(db, { now: dec30, ruleset, season: 2027, league: leagueInput(dec30), fo: FO, calendar: CAL });
     const pushes: ReminderPush[] = [];
     const notify = async (p: ReminderPush) => void pushes.push(p);
     expect(await contractReminders(db, { now: dec30, notify })).toMatchObject({ created: 5, pushes: 1 });
@@ -186,7 +214,7 @@ describe("the reminders: push + to-do, 14 and 3 days before", () => {
     // Kuzma traded: the next salary read has no Kuzma; his row leaves the to-do.
     const dec31 = new Date("2026-12-31T18:00:00Z");
     await saveFods(db, dec31, { withoutKuzma: true });
-    await refreshContractBoard(db, { now: dec31, ruleset, season: 2027, league: leagueInput(dec31), fo: FO });
+    await refreshContractBoard(db, { now: dec31, ruleset, season: 2027, league: leagueInput(dec31), fo: FO, calendar: CAL });
     expect(await contractReminders(db, { now: dec31, notify })).toMatchObject({ cancelled: 1, pushes: 0 });
     await close();
   });
@@ -194,7 +222,7 @@ describe("the reminders: push + to-do, 14 and 3 days before", () => {
   it("a push that fails is noted nothing and goes out at the next run, the first and the 3-day one alike (audit BUG-059)", async () => {
     const dec18 = new Date("2026-12-18T17:00:00Z");
     const { db, close } = await setup(dec18);
-    await refreshContractBoard(db, { now: dec18, ruleset, season: 2027, league: leagueInput(dec18), fo: FO });
+    await refreshContractBoard(db, { now: dec18, ruleset, season: 2027, league: leagueInput(dec18), fo: FO, calendar: CAL });
     const pushes: ReminderPush[] = [];
     let down = true;
     const notify = async (p: ReminderPush) => {
@@ -226,7 +254,7 @@ describe("the reminders: push + to-do, 14 and 3 days before", () => {
     const { db, close } = await setup(dec18);
     // Tonight's map with no dynasty inputs for my team: season 0 and no later values. The board still counts 2027.
     const noDynasty = { ...l.values, [MINE]: { ...l.values[MINE]!, dynasty: { currentSeason: 0, values: [] } } };
-    const snap = (await refreshContractBoard(db, { now: dec18, ruleset, season: 2027, league: { values: noDynasty, myTeamId: MINE, at: dec18 }, fo: FO }))!;
+    const snap = (await refreshContractBoard(db, { now: dec18, ruleset, season: 2027, league: { values: noDynasty, myTeamId: MINE, at: dec18 }, fo: FO, calendar: CAL }))!;
     expect(snap.currentSeason).toBe(2027);
     // A board saved before the fix said 0; a reminder row was keyed on it.
     await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: "hawks-contracts", periodKey: snap.date, fetchedAt: new Date("2026-12-18T17:01:00Z"), payload: { ...snap, currentSeason: 0 } });

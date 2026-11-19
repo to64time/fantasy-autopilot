@@ -10,7 +10,7 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
    line that season; a player below it is sold (or developed, on a rookie deal).
 2. **The league's going rate**: dollars per point of value across all 30 teams, from FODS's Rosters page and the
    nightly league map; until that page is read, no rate (not a stand-in from his own roster).
-3. **An expiring vet below the line: sell by the trade deadline (Jan 15)**; the trade ideas lead with him; if unsold,
+3. **An expiring vet below the line: sell by the trade deadline (Dec 31 on Fantrax; the CBA says Jan 15: Kyle plans for Dec 31 until the commissioner answers, Nov 19 2026)**; the trade ideas lead with him; if unsold,
    let him expire and renounce his cap hold in the offseason for room.
 4. **Reminders: push + to-do**, 14 and 3 days before each deadline.
 
@@ -62,7 +62,7 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
   `operations:contracts`) and one push opening the Cap tab; from 3 days before, one more push for the rows still open
   (a "3-day reminder" ledger note makes it once); after the date, open rows expire; a row whose player left the
   deadline's list (traded, extended, the call changed) is cancelled. The deadlines: Jan 1 (final-year extensions: every
-  final-season standard or 2nd-round deal) and Jan 15 (the trade deadline: every sell).
+  final-season standard or 2nd-round deal) and Dec 31 (the trade deadline on Fantrax, the working date since Nov 19 2026: every sell; the CBA's Jan 15 is on the calendar as `cba-trade-deadline`).
 - The site: the Cap tab's board (`components/ContractsBoard.tsx`, `lib/contracts.ts`), "Trade ideas with him" →
   the League tab's **Gives** filter (`fgive`: a player or "a player to sell"), the `sells` tag on an idea.
 

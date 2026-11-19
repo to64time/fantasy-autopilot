@@ -1,6 +1,6 @@
 /**
  * The contracts board on Kyle's real My Team page of Oct 20 2026: contract types and decisions from FODS's colours
- * and the CBA, the calls under Kyle's choices (compete 2029-30, sell expiring vets by Jan 15), the league's going rate,
+ * and the CBA, the calls under Kyle's choices (compete 2029-30, sell expiring vets by the trade deadline), the league's going rate,
  * the starter line, next season's outlook against FODS's own total, and the deadlines' reminder items.
  */
 import { readFileSync } from "node:fs";
@@ -68,7 +68,7 @@ describe("contract types and decisions (CBA Pg. 8, 11)", () => {
   });
 });
 
-describe("the calls (compete 2029-30; expiring vets sold by Jan 15)", () => {
+describe("the calls (compete 2029-30; expiring vets sold by the trade deadline)", () => {
   const board = contractBoard(input());
 
   it("keeper above the 2029-30 line, extend for a keeper in his final season, develop for a rookie deal below it", () => {
@@ -143,15 +143,18 @@ describe("next season and the deadlines", () => {
     expect(o.gLeague).toBeGreaterThan(0);
   });
 
-  it("lists the Jan 1 extension decisions and the Jan 15 sales, with days left; nothing once a date has passed", () => {
+  it("lists the Jan 1 extension decisions and the sales by the working trade deadline (Dec 31 on Fantrax, audit BUG-081), with days left; nothing once a date has passed", () => {
     const d = contractBoard(input()).deadlines;
-    expect(d.map((x) => [x.id, x.daysLeft])).toEqual([["final-year-extensions", 12], ["trade-deadline", 26]]);
-    const ext = d[0]!.items;
+    expect(d.map((x) => [x.id, x.daysLeft])).toEqual([["trade-deadline", 11], ["final-year-extensions", 12]]);
+    const ext = d.find((x) => x.id === "final-year-extensions")!.items;
     expect(ext.map((i) => i.name)).toEqual(["Grant Williams", "Kyle Kuzma", "Jordan Poole", "Bogdan Bogdanovic", "Cole Anthony"]);
     expect(ext[0]!.text).toBe("Extend Grant Williams by Jan 1 (about $21.0M a season at the league rate; cap hold $12.0M)");
-    expect(ext[1]!.text).toMatch(/^Kyle Kuzma: no extension; the board says sell by Jan 15 \(1,700 now → 1,100 in 2029-30 \(line 1,450\)\)/);
-    expect(d[1]!.items.map((i) => i.name)).not.toContain("Grant Williams");
-    expect(contractBoard(input({ date: "2027-01-02" })).deadlines.map((x) => x.id)).toEqual(["trade-deadline"]);
+    expect(ext[1]!.text).toMatch(/^Kyle Kuzma: no extension; the board says sell by Dec 31 \(1,700 now → 1,100 in 2029-30 \(line 1,450\)\)/);
+    const sells = d.find((x) => x.id === "trade-deadline")!.items;
+    expect(sells.map((i) => i.name)).not.toContain("Grant Williams");
+    expect(sells[0]!.text).toMatch(/^Sell .* by Dec 31 \(/);
+    // Jan 2: both dates have passed; the CBA's Jan 15 is on the calendar, but no sale is planned for it.
+    expect(contractBoard(input({ date: "2027-01-02" })).deadlines.map((x) => x.id)).toEqual([]);
   });
 
   it("two-way contracts are listed without a call", () => {

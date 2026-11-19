@@ -46,7 +46,8 @@ https://claude.ai/artifact/5kFR52eRsZ2G9PzBDQWvbx (summary of its decisions in `
   answered through its nine agents (GM, Capologist, Trade Desk, Scouting, Points & Lineups, Contracts, League
   Intelligence, Red Team, Operations) and the GM's decision format; Operations surfaces deadlines within 14 days at the
   start of a session and drafts WordPress / Slack posts, which Kyle posts himself. **Compete season 2029-30** (Kyle,
-  Oct 28 2026; `leagues/hawks/front-office.json`, with the league's going rate, expiring vets sold by Jan 15, and
+  Oct 28 2026; `leagues/hawks/front-office.json`, with the league's going rate, expiring vets sold by the trade deadline (**Dec 31 on Fantrax, Jan 15 in the CBA: Kyle
+  plans for Dec 31 until the commissioner answers**, Nov 19 2026, provision `trade-deadline`, audit BUG-081), and
   contract reminders by push + to-do 14 and 3 days out): the contracts board (`docs/CONTRACTS-BOARD.md`). **How trade
   ideas think (Kyle, Oct 31 2026; `docs/TRADE-BRAINSTORM.md`, `front-office.json` `trades`):** stay the course, sell
   the expiring vets and Cam Thomas first, Peterson untouchable, picks back preferred and spent freely (Stepien), the

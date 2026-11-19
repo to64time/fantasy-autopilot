@@ -159,6 +159,17 @@ describe("salary matching, the CBA's worked examples", () => {
     expect(early.findings.some((f) => f.text.includes("2026-11-15"))).toBe(true);
   });
 
+  it("between Fantrax's deadline (Dec 31) and the CBA's (Jan 15) a trade is unclear, never legal (audit BUG-081)", () => {
+    const trade = (date: string) => check(side("Me", 190, [c("A", 10)]), side("Them", 195, [c("B", 10)]), date);
+    expect(trade("2026-12-31").verdict).toBe("legal");
+    const jan10 = trade("2027-01-10");
+    expect(jan10.verdict).toBe("unclear");
+    expect(jan10.findings).toContainEqual(expect.objectContaining({ level: "unclear", text: expect.stringContaining("provision trade-deadline") }));
+    expect(trade("2027-01-15").verdict).toBe("unclear");
+    expect(trade("2027-01-16").verdict).toBe("illegal");
+    expect(rs.provisions.find((p) => p.id === "trade-deadline")).toMatchObject({ status: "ask-commissioner" });
+  });
+
   it("flags a main roster over 15 after the trade", () => {
     const r = check(side("Me", 190, [c("A", 10)], { mainRoster: 15 }), side("Them", 195, [c("B", 5), c("B2", 5)], { mainRoster: 13 }));
     expect(r.findings.some((f) => f.team === "Me" && f.text.includes("16 on the main roster"))).toBe(true);

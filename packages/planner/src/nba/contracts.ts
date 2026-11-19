@@ -370,7 +370,7 @@ function callFor(card: Omit<ContractCard, "call" | "why">, input: BoardInput): {
   if (card.kind === "rookie-scale" || card.kind === "second-round") return { call: "develop", why: `${below}; a rookie deal: cheap control, the decisions below` };
   if (endsNow) {
     const hold = card.after?.hold ? ` and renounce his ${M(card.after.hold)} cap hold for room` : "";
-    if (input.expiringDefault === "sell") return { call: "sell-by-deadline", why: `${below}; his deal ends this season: sell by the trade deadline (Jan 15); if unsold, let him expire${hold} in the offseason` };
+    if (input.expiringDefault === "sell") return { call: "sell-by-deadline", why: `${below}; his deal ends this season: sell by the trade deadline (Dec 31 on Fantrax; the CBA says Jan 15); if unsold, let him expire${hold} in the offseason` };
     if (input.expiringDefault === "expire") return { call: "let-expire", why: `${below}; his deal ends this season: let him expire (Bird rights kept), then re-sign or renounce${hold ? " his cap hold" : ""} in the offseason` };
     return { call: "unknown", why: `${below}; his deal ends this season` };
   }
@@ -416,8 +416,15 @@ function outlookFor(input: BoardInput): NextSeasonOutlook | undefined {
   };
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-12-31" → "Dec 31". */
+const shortDay = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`;
+
 function deadlinesFor(cards: readonly ContractCard[], input: BoardInput): BoardDeadline[] {
   const out: BoardDeadline[] = [];
+  // The working trade deadline is the calendar's (Dec 31 on Fantrax since the Nov 2026 audit, BUG-081), not a date in the code.
+  const tradeDeadline = input.calendar?.dates.find((d) => d.id === "trade-deadline")?.date;
+  const sellBy = tradeDeadline ? shortDay(tradeDeadline) : "the trade deadline";
   for (const d of input.calendar?.dates ?? []) {
     const daysLeft = daysUntil(input.date, d.date);
     if (daysLeft < 0) continue;
@@ -431,14 +438,14 @@ function deadlinesFor(cards: readonly ContractCard[], input: BoardInput): BoardD
             c.call === "extend"
               ? `Extend ${c.name} by Jan 1 (${price})`
               : c.call === "sell-by-deadline"
-                ? `${c.name}: no extension; the board says sell by Jan 15${c.brief ? ` (${c.brief})` : ""}. After Jan 1 he can only be re-signed in free agency, with Bird rights`
+                ? `${c.name}: no extension; the board says sell by ${sellBy}${c.brief ? ` (${c.brief})` : ""}. After Jan 1 he can only be re-signed in free agency, with Bird rights`
                 : c.call === "let-expire"
                   ? `${c.name}: no extension; the board says let him expire${c.brief ? ` (${c.brief})` : ""}, Bird rights kept`
                   : `${c.name}: extend or not by Jan 1 (${c.brief ?? c.why})`;
           return { cardId: c.id, name: c.name, call: c.call, text };
         });
     } else if (d.id === "trade-deadline") {
-      items = cards.filter((c) => c.call === "sell-by-deadline" || c.call === "sell-high").map((c) => ({ cardId: c.id, name: c.name, call: c.call, text: `Sell ${c.name} by Jan 15 (${c.brief ?? c.why})` }));
+      items = cards.filter((c) => c.call === "sell-by-deadline" || c.call === "sell-high").map((c) => ({ cardId: c.id, name: c.name, call: c.call, text: `Sell ${c.name} by ${sellBy} (${c.brief ?? c.why})` }));
     }
     if (items.length) out.push({ id: d.id, date: d.date, title: d.title, daysLeft, items });
   }
