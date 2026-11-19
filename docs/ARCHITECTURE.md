@@ -1,0 +1,525 @@
+# Architecture in detail
+
+The full repo layout and the behaviour the audits changed, moved out of `CLAUDE.md` on Nov 19 2026 (Kyle's pick in the
+November audit: CLAUDE.md keeps a line or two per package). Read the part about the package you are changing. Kyle's
+decisions with their dates are in `docs/DECISIONS.md`; the session log in `docs/history/`.
+
+When a change alters what a section below says, update the section in the same commit.
+
+## Repo layout (in detail)
+- `packages/core` — shared types, action statuses and allowed transitions, idempotency keys.
+- `packages/rules` — ruleset schema (zod), loader with contradiction checks, version selection, lineup legality, the
+  NBA cap (`cap.ts`, from the ruleset's `cap` block: `capBand`, `taxBill`, `capSheet`, `checkTradeSalary`: each team's
+  band after the trade, 125% + $100k / 110% within apron #1 / equal-or-less and no aggregation within apron #2, room
+  under the cap, two-ways out of matching, the deadline, the Nov 15 reminder, Stepien and the apron #2 pick freeze,
+  the main-roster limit; open points come back `unclear` or as a note, never guessed; the withholding is only a hint).
+- `packages/scoring` — exact points scoring for any ruleset, with a per-rule breakdown.
+- `packages/data-nflverse` — nflverse box-score rows → canonical stat lines (player, team defense).
+- `packages/players` — player id crosswalk (gsis, Sleeper, Yahoo, FantasyPros, ESPN ids; exact-name fallback), team codes
+  (canonical = nflverse: LA, LV, WAS, JAX...), Yahoo defense labels. Fixture `fixtures/players/crosswalk-2026.csv` is built by
+  `pnpm crosswalk:build` from nflverse weekly rosters + DynastyProcess db_playerids (both in gitignored `data/raw/`), then
+  the hand corrections in `fixtures/players/crosswalk-overrides.csv` (gsis id, column, value, source; `applyOverrides`)
+  and `fixtures/players/crosswalk-exclusions.csv` (a source row carrying another player's ids, gsis included, left out by
+  gsis id and name; `applyExclusions`, before the overrides); `--from-fixture` re-applies them without the downloads.
+  Never hand-edit the crosswalk itself.
+- `packages/connectors/manual` — HypeSeason roster import: ATMFL scrape dumps and pasted Yahoo "My Team" pages ->
+  validated roster snapshot in canonical ids (`rosterFromScrape`, `rosterFromPaste`, shared `rosterFromRows`);
+  `roster-check.ts` (`moveShowsOnRoster`: does an imported roster carry out a lineup, pickup or trade; `normalizeSlot`).
+- `packages/connectors/yahoo` — the Yahoo browser connector (`docs/YAHOO-CONNECTOR.md`): `parseTeamPage`, `importRosters`
+  (all teams -> roster-import snapshot + detected manual overrides), `parseRosterForm`/`buildLineupBody`, `setLineup`
+  (post, re-read, confirm only from the re-read; **a planner row makes only its own changes** on top of Yahoo's lineup
+  now, Kyle's own edits since the plan's roster read kept (Kyle, Nov 2 2026, after Week 8's save failed on a locked row):
+  `planBase` reads the plan's `previousLineup` through the row's provenance, `lineup-merge.ts` `mergeApprovedLineup`;
+  a change touching a player he moved, a locked one or one gone saves nothing, "not saved: ..." naming them; Kyle's own
+  site lineup is saved whole; the newest approved lineup of the week closes older approved ones unsent, whoever approved
+  them; a plan that re-alerts an existing row re-points it at itself first, `@fa/planner` `stampAlertedRows`, so the
+  summary and the merge base are the alert's own; audit BUG-001/002, Nov 2 2026), `addDrop` (add / drop / add_drop / waiver_claim through the players
+  list and the confirmation page, confirmed from the re-read; a claim only from a pending-claims block), `executeSubmitted`
+  (runs ledger rows in status `submitted`: set_lineup and the four transaction types; the ladder in force, `settingsInForce`;
+  an older approved lineup expired unsent once a newer one of its week was submitted at `auto`; never drops a protected player;
+  a drop of a player the latest plan marked valuable, or any trade send, only with Kyle's own approval; a move whose
+  page Yahoo will not show, or an unexpected error before a save, holds it (`held`, still approved; moves never held go
+  first; retried after 10 minutes, failed after three tries over an hour, `holdState`); the lease, the row and the
+  cloud's deadline are re-checked right before each save).
+  Errors (`browser.ts`): `LoginRequiredError` / `ProviderUnavailableError` stop a pass, `PageUnavailableError` holds one
+  move, `NotPostedError` is a save that never left; all leave the move approved.
+  `YahooBrowser` interface; `RecordedBrowser` for tests; `TabYahooBrowser` (page loads and form saves on a Playwright-like
+  tab, shared by the PC and the cloud); `readPass` / `runPass` (`executor.ts`: one executor pass under the league's
+  executor lease, `@fa/db` `withLease`); `sealSession` / `openSession` / `yahooOnly` (`session.ts`, the cloud browser's
+  sealed Yahoo session). Team-page parsers verified on Kyle's real Week 5 page (`parseTeamOverview`: record, place and
+  points for from the classic team card in the server HTML, since the executors save the page before the newer
+  `#hybrid_entry_point` header is filled in; every import before Nov 4 2026 read no records)
+  (`fixtures/hypeseason/yahoo/team-6-w05.html`, sanitized by `pnpm yahoo:sanitize`); the players list and the add/drop
+  confirmation pages are unverified until he saves them (`docs/YAHOO-CONNECTOR.md`); the first real save is still pending.
+- `packages/connectors/fantrax` — the Fantrax connector for the Hawks (`docs/fantrax-survey.md`): `FantraxClient` over a
+  `FantraxTransport` (`BrowserFantraxTransport` for the cloud: each call a same-origin fetch inside a Browserless page
+  holding the cookie, reconnecting inside the 60 s cap, `FantraxBrowserUnavailableError` before anything is sent;
+  `CookieFantraxTransport` for Kyle's own machine only; `RecordedTransport` for tests) with an allow list of
+  methods (reads + `confirmOrExecuteTeamRosterChanges`; writes only on a client opened with `allowWrites`),
+  `parseRosterInfo` / `fetchRoster` / `fetchTeamRoster` (another team's roster through the `teamId` parameter, working
+  since Oct 23 2026 (`hawks-daily`'s opponent reads), still trusted only when the response's own `displayedFantasyTeamId`
+  is that team, else `TeamRosterUnsupportedError`) / `toRulesRoster` (the roster table: scorer ids, Fantrax positions 300-307 and
+  statuses 1/2/3/9, eligibility, opponent cell; minors set aside), `buildFieldMap` and `setLineup` (preview with
+  `confirm: true`, the listed moves must equal the wanted ones, execute, confirm only from the re-read; never a minors or
+  IR move; `adminMode` always false; `onRead` hands both raw roster reads to the caller), `parseMatchupPeriods` /
+  `fetchMatchupPeriods` / `matchupPeriodFor` (the 92 head-to-head periods from `getStandings`, two-day and one-day,
+  year counted from the season's first calendar year; the matchup odds' window), `parseStandings` / `fetchStandings`
+  (the combined H2H table: rank, W-L-T, points for / against, Fantrax's playoff odds, by column key), `fetchRosterInfo` /
+  `fetchTeamRosterInfo` (the roster with the raw response) and `trimRosterInfo` (the archived shape: every raw row and
+  the draft picks, no team list / period lists), `parseDraftPicks` (`FantraxRoster.picks`: every pick the team owns
+  seven drafts out with its original owner; Kyle, Oct 28 2026: other teams' picks; the Hawks' 33 matched FODS's list), `fetchFreeAgents` / `parsePlayerPool` (`players.ts`, Oct 28: the free-agent
+  pool through `getPlayerStats` `ALL_AVAILABLE`, paged, rows read wherever a `scorer` sits; verified on Fantrax's
+  answer of Oct 28 2026, `fixtures/hawks/fantrax/players-2026-10-29.json`, "(N/A)" = no NBA team; `fantrax-players`
+  snapshot weekly); each player's injury tag (`fantraxTag`: icon types 1 GTD, 30 Out
+  Indefinitely, 7 Inactive, or a tooltip naming a status). The worker archives every read as a `fantrax-roster` snapshot and each plan
+  carries a `lockCheck` of Fantrax's row flag against the schedule (`hawksLockCheck`). Verified on Kyle's real capture
+  and his own recorded change of Oct 21 2026
+  (`fixtures/hawks/fantrax/`).
+- `packages/connectors/slack` — the Slack reader for the Hawks' league workspace (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`):
+  `SlackUserClient` over Kyle's own **user token** with read scopes only (`SLACK_USER_TOKEN`): `searchSince` (one
+  `search.messages` `after:<day>` read, paged by 100, newest first so the page cap drops only the oldest (`truncated`, audit BUG-045; a truncated read pushes nothing), de-duplicated; the one message read, since Slack's
+  2025 limits make `conversations.history` unusable), `conversations` and `users` (the directories), a 429 waited out
+  once, `SlackAuthError` for a refused token; `RecordedSlack` for tests. Nothing posts.
+- `packages/connectors/fods` — the FODS browser connector for the Hawks (FODS is not live yet) (`docs/FODS-CONNECTOR.md`): `parseLineupPage`
+  (the Lineup page's embedded roster JSON: uuid, name, Fantrax-style position, slot G/F/C/FLX/BENCH/IR/MINORS, locked,
+  on_il), `importRoster` / `snapshotFromPage` (main roster as `@fa/rules` players, G-League unit set aside, validator
+  verdict), `parseTonightGames` (`/nba/home/tonight-games`, the day's games with my players flagged), `setLineup`
+  (JSON POST `{ team_id, date, slots }` to `/nba/lineup/submit`, legal and unlocked only, confirmed from the re-read),
+  `assertAllowedWrite` / `guarded` (the write gate: only the lineup submit path; `/admin`, contract, injury,
+  acquisition, award and calendar forms are forbidden by name; every other POST is simply not allowed until Kyle
+  decides). `FodsBrowser` interface; `RecordedBrowser` for tests. Verified on Kyle's real page of Oct 20 2026
+  (`fixtures/hawks/fods/`). `pnpm fods:fit-scoring` fits the points per stat from FODS game logs. Salaries
+  (`cap-page.ts`, Oct 27): `parseMyTeamPage` (verified on the Oct 20 My Team page: space to each line, billing,
+  MLE/BAE, capacity, every unit's contracts by season with FODS's option / QO / cap-hold colours, the picks with their
+  Stepien status), `parseRostersPage` (**verified on Kyle's read of Oct 30 2026**,
+  `fixtures/hawks/fods/rosters-2026-10-30-southeast.html`: FODS's League Index, one card per franchise with each
+  player's position and this season's salary only, "G-League Contract" rows, the player count and "2026 total", which
+  is the active unit's payroll (the Hawks' equals My Team's; the G-League unit's salaries are listed but not in it);
+  no contract types and no units otherwise, so the worker takes the G-League unit from Fantrax's minors (`partnerBook`)
+  and the going rate stays off; `verified` = all 30 cards, each matching its count, every non-G-League salary and every card total read, no duplicate card (`problems` says why not; audit BUG-018); the raw page is kept when a read
+  does not check out, else once a week), `parseCapTablePage` (**unverified**: no capture yet),
+  `readLeagueCap` / `readTeamCapTable` (`cap-read.ts`), `BrowserFodsBrowser`
+  (`remote-browser.ts`: page loads in a Browserless context holding `FODS_COOKIE`, a sign-in page or bot check is
+  `LoginRequiredError`, every POST refused).
+- `packages/ingest/src/nba` — the NBA sources (`docs/NBA-DATA-SOURCES.md`): sportsdataverse's ESPN-derived releases
+  (schedule with Eastern game day and tip-off, injuries and depth charts as daily parquet snapshots, player box scores
+  in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, only games between
+  two of the 30 NBA teams: the All-Star events, filed as regular season, are dropped, audit BUG-079; rosters), NBA
+  team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed),
+  the rosters' `dateOfBirth`, `parseNbaDraft` (ESPN's draft files; `SOURCES.sdvNbaDraft`, `sdvNbaPlayerBoxParquet`).
+  `packages/planner/src/nba` — `dailyExpectation` (with the fit `fixtures/models/nba-v1.json`: **NBA daily projection
+  v1.4**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games; × 0.95 for the first game back from a 5+ game absence,
+  round 2) × EW points per minute (half-life 15, shrunk toward last season) × home/away, back-to-back and opponent factors, P(plays) = the injury factor when ESPN lists him, else the
+  appearance rate over his team's last 3 games (the injury report per player is `newestInjury` in
+  `apps/worker/src/lib/hawks.ts`, Kyle Oct 24: ESPN's live list, read through Browserless at each run as a real Chrome, ESPN's injuries page the second route, `nba-injuries-live`
+  snapshots, the daily file when it fails, against Fantrax's tag; a report beats silence, the newer wins when they
+  disagree, ESPN's update time against the first archived read showing the tag), lifted to 0.55 / 0.72 for a player one / two games into a return from
+  a 5+ game absence (`tonightPlayRate`, round 3 D); without a fit the v0 availability baseline: game × injury factor ×
+  mean of the last 15 games; depth-rank prior without history), `nbaDayContexts` / `nbaAppearances` (the day's context
+  from the schedule and box scores) and `planDailyLineup` (exact slot search, locks and IR respected).
+  `packages/models/src/nba` — the projection itself (`projectNba`, the running state `stepState` /
+  `projectFromState` shared with the backtest, `appearanceRate`, team allowed points). `pnpm backtest:nba` reproduces
+  the study from `data/raw/nba/player_box_<season>.csv` (seasons 2024-2026; `--write-fit` rewrites the fixture) and
+  `pnpm backtest:nba:round2` the minutes-signal round (start-aware and blowout minutes failed, the return ramp
+  shipped), `pnpm backtest:nba:layers` round 3 (the matchup band and P(win) calibration; the rest-of-season P(plays)
+  rule; the first night back, where A1's low number held and no floor shipped), `pnpm backtest:nba:returned` round 3 D
+  (the returned rule, shipped as v1.3), `pnpm backtest:nba:vacated` round 4 (vacated minutes, rejected: the 3-game
+  mean already carries them), `pnpm backtest:nba:ros-return` round 5 (the rest of the season after a return, Oct 29:
+  the fitted lift failed its gate; the starters back from an injury run 0.08 low, a follow-up; `lastAbsence` and the
+  unset `rosReturned` block in `rosPlayRate`), `pnpm backtest:nba:ros-rotation` round 6 (Oct 29: the starters back from
+  an injury, **shipped as v1.4**: `rosRotation`, a rotation player (3+ games before a 5+ game gap, played at 0.8 or
+  more, `returnedRotation`) gets + 0.218 / 0.115 / 0.042 / 0.044 / 0.008 on his rest-of-season P(plays) at 1 / 2 / 3-5 /
+  6-10 / 11-15 games back, rotation MSE −14.3%); `docs/backtest/nba-v1.json`, `nba-v1.1.json`, `nba-layers.json`,
+  `nba-ros-return.json` and `nba-ros-rotation.json` hold the numbers.
+  **Dynasty value (Kyle, Oct 27 2026; `docs/NBA-DYNASTY.md`):** `packages/models/src/nba/dynasty.ts` (season lines
+  `buildDynastySeason` on an 82-game scale, `dynastyFeatures`, the aging curve `projectSeasonAhead` (**A2**: the last
+  three seasons + the per-game rate, × (1, age, age²), one fit per season ahead), the draft-slot curve
+  `draftSlotValue` / `roundPickValue` (**S1**; a pick of unknown slot by its round's outcome spread since
+  `nba-dynasty-v1.2`, Nov 5 2026, the fit's `draft.round`, `pnpm backtest:nba:picks`; a first this season or next
+  × its original team's map-rank ratio since `nba-dynasty-v1.3`, seconds too since v1.4, the fit's `draft.byRank`, `pnpm backtest:nba:slots [--round 2]`,
+  `@fa/planner/nba-pick-ranks`), `ageInSeason` (June 30, the NBA-Stats convention); **the current
+  season's start (study C, Oct 28 2026, `nba-dynasty-v1.1`): `seasonStartLines` / `startFeatures` / `startDesign` /
+  `projectSeasonAheadStart` (**C2**: this season's rate and availability as features, one fit per horizon k ≥ 2 and
+  checkpoint 5 / 10 / 20 / 41 / 60 team games; the largest checkpoint ≤ the team's games; a player with no game yet keeps
+  A2, flagged)**; fit `fixtures/models/nba-dynasty-v1.json`), `pnpm backtest:nba:dynasty` (the pre-registered study on
+  2003-2026 from `data/raw/nba/history/`, NBA-Stats ages for the fit only, `docs/backtest/nba-dynasty.json`;
+  `--write-fit`), `pnpm backtest:nba:dynasty:start` (study C, `docs/backtest/nba-dynasty-start.json`; `--write-fit`
+  adds `aging.start`);
+  `packages/planner/src/nba/dynasty.ts` (`nbaDynastyValues`: later seasons by curve / draft slot / undrafted / none,
+  flags for a lost season or an unknown age; `dynastyPlayerInputs`; `pickWindowValues` / `dynastyPickTable`) and
+  `nba/trade.ts` `gradeNbaDynastyTrade` (Kyle's window: five seasons, each lineup-weighted, ±0.5 points a game; **the
+  seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 since Oct 31 2026** in every Hawks grade, `front-office.json` `trades`
+  → `nba/trade-rules.ts` `parseTradeRules`, carried on the plan's `dynasty.window.weights` by the worker's
+  `tradeWindow`, with today's ×0.9 grade beside: the Trades page's `dynastyToday`, the League tab's `mePerGameToday`,
+  `pnpm hawks:trade`; Kyle's trade rules in full: `docs/TRADE-BRAINSTORM.md`). **The trade brainstorm** (Kyle, Oct 31
+  2026; subpath `nba-brainstorm`): `nba/brainstorm.ts` `brainstormTrades` (sell: the contracts ending this season and
+  `trades.sell.names` for picks, young players or salary back; buy: a player a team shops on Slack who fits 2029-30,
+  for our picks and expiring salary; absorb: a bad contract from a team over apron 2 with picks or a young player
+  attached; each in ask / expected / walk-away, my side by the trade weights with today's beside, theirs by their
+  timeline, their currency (picks, rising young players) at the league's ×0.9 and one first at most in the expected
+  version, two in the ask (Kyle, Nov 5 2026, "going rate + cap"; `isCurrency`, `MAX_FIRSTS_EXPECTED`); Peterson and every `untouchable` never offered; up to `maxPerSide` players a side; withholding tried only
+  when a version fails on salary, flagged; picks by their round (`nba-dynasty-v1.2`, Nov 5 2026: the round's outcome spread in a lineup, `docs/BRAINSTORM-STUDY.md` → B1), a rebuilder's first a tie-break; the Red
+  Team's objections and the GM's rebuttal as templates; Kyle's reactions: *not now* hides 14 days, *wrong team* −0.5
+  a game in the ranking, *wrong player* never used for that focus, *gives too much* +0.25 a game on the floor; the top
+  `perGroup` per tag for the digest), `draftBrainstormPost` / `draftBrainstormSlack`; `nba/league.ts`
+  `brainstormSalaryCheck` (players and picks both ways, Stepien on owned picks, a withheld amount counted on both sides).
+  GTD at half and OUT at 0 are Kyle's choices, untestable until a
+  season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
+  (or a FODS page) and the live sources; nothing is posted.
+- `leagues/hawks/ruleset.v1.json` — the Hawks' rules: the CBA (Oct 9 2026 edition, page-cited) and Fantrax's rules
+  page (scoring, lock at each game's start, roster limits); accepted by Kyle Oct 21 2026. Its `cap` block (Oct 27,
+  page-cited, FODS's space figures agree) drives `@fa/rules` `cap.ts`; the open points are `ask-commissioner`
+  provisions (tax-method, g-league-salaries, apron2-one-for-many, trade-band-basis, withheld-salary). NBA data sources:
+  `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta
+  ft_miss pf plus_minus`.
+- `apps/pc-executor` — runs on Kyle's PC (one command at a time: the profile opens in one process only): Playwright
+  with a persistent profile he signed in to once (tests in `test/` with a fake browser); `login`,
+  `export-session` (seals the signed-in session for the cloud browser, `YAHOO_SESSION_KEY`), `read --week N`,
+  `run [--loop s --reimport-hours 6 --wake-seconds 15]` (between passes it asks the ledger every 15 s for a move approved
+  since the latest pass, `@fa/db` `approvedSinceLastPass`, and runs a pass at once; re-imports rosters when the latest import is stale, so Yahoo's projections are
+  fresh for the source log; `loop.ts`: a failed pass is logged and retried, a `SetupError` ends the loop), `read --week N --market-psv <file>` (Yahoo's market ranks from ATMFL's `yahoo_market.js`
+  psv until the market page is captured). `pnpm yahoo:rehearse` drives it against a local stand-in server.
+- `packages/ingest` — data sources (`SOURCES`: URL, terms, max age per source), cached fetch with sha256, parsers for the
+  nflverse schedule (kickoff instants, implied totals), injuries, snap counts, ffopportunity expected points, FantasyPros
+  weekly ECR (current + 2021-2024 history), Sleeper projections and The Odds API, and `saveSnapshot`. Offline fixtures in
+  `fixtures/ingest/`. Sleeper and The Odds API are blocked from the cloud sandbox: verify those two from Trigger.dev.
+- `packages/models` — NFL forecast v1.2 (`docs/MODEL.md` has the evidence): box-score facts, usage projection, rank curve,
+  calibration, tiered play rates, `forecastPlayer`, injury persistence (`fitPersistence` / `playProbabilityAhead`: P(play k
+  weeks ahead | Q/D/O this week) and, for a player on IR, the fitted return curve by games already missed and the
+  designated-for-return tag (`IrReturn`, `irPlayProbabilityAhead`), used by the rest-of-season forecast only; injury-type
+  groups (`injuryGroup`, `byInjury`) and expected-usage facts (`expectedUsageFacts`, ffopportunity) were tested and did
+  not ship, MODEL.md has the numbers). Studied Oct 13 from Kyle's ATMFL model (`docs/ATMFL-MODEL-REVIEW.md`, MODEL.md →
+  "Taking ATMFL's ideas further"): the healthy-player hazard (`hazard.ts`: P(play k ahead | untagged startable), passed
+  its Brier gate; **in the live fixture since decision layer v1.4** (Oct 14, `pnpm model:fit --hazard-only` fits it on
+  2020-2025 without touching a forecast number) and read by the planner into `PlayerForecast.pPlaySim` /
+  `RestOfSeasonPlayer.simPPlay` only: the availability simulation's P(play), never the expectation, the lineup, playoff
+  odds or the guardrail, MODEL.md → A → "Depth study"), the RB handcuff share (`handcuff.ts`, in the fixture, applied at
+  share 0), the in-season level term (`level.ts`, failed its gate, inert hook `Fitted.level`). `packages/decisions` — lineup optimizer (`optimizeLineup`), K/DEF
+  streaming (never once the current starter's game has started, Nov 2 2026), late-scratch swaps, trade grading (`gradeTrade`: each side's best-lineup value over the remaining weeks;
+  verdict accept / consider / reject, clearly losing offers rejected, protected players never offered; `proposeTrades`:
+  one-for-one ideas that help me and do not hurt them; with a market view, ideas the league would veto are dropped and
+  the rest ordered by my gain × P(accept)), the availability-simulated roster value (`rosterValue.ts` + the exact flex
+  enumerator `lineupValue.ts`: common random numbers per player-week, `seasonValue(..., { valuation: "simulated" })`;
+  **decision layer v1.3**: every trade grade, proposal and stash runs on it, 200 draws, seed
+  `${leagueId}|${season}|${week}|${fit.version}`, MODEL.md → A-ii follow-up; **v1.4**: its P(play) for untagged players
+  in later weeks is the healthy-player hazard, MODEL.md → A → "Depth study" and its follow-up; `valuation: "expected"`
+  is the v1.2 path), market value (`market.ts`: Yahoo's ranks within position on our
+  value-over-replacement curve, `pAccept` prior, buy-low / sell-high / veto tags; params `fixtures/models/market-v1.json`).
+- `packages/backtest` + `pnpm backtest` — walk-forward evaluation vs the consensus-rank baseline (`--models espn --train 2021
+  --test 2025` the ESPN second-source study, `docs/ATMFL-MODEL-REVIEW.md` the comparison with Kyle's ATMFL model); `pnpm backtest:injuries`
+  the injury-persistence study, `pnpm backtest:ir` the IR return-timing study (both: Brier of P(play) ahead on a held-out
+  season; `--train`, `--test`, `--tier deep`), `pnpm backtest:availability` the healthy hazard + handcuff study,
+  `pnpm backtest --models level` the level-term study, `pnpm backtest:breakouts` the alert-rule study,
+  `pnpm backtest:roster` the roster-value ladder (V0 → V1 hazard → V2 simulation → V3 handcuff, A0 ATMFL replica, on
+  synthetic leagues dealt at origin weeks, scored against the lineup the weekly rule would have set; `--v2 shipped
+  --against V2 --candidates V2h,V2hn,V2l --bias-rule none` the depth study), `pnpm backtest:roster:merge` (per-season runs
+  into one report), `pnpm backtest:roster:rescore` (matched-rate payoff, realized gain by predicted-delta bucket, from the
+  `-samples.json`). Raw inputs in `data/raw/`: nflverse `games.csv`,
+  `stats_player_week_<season>.csv`, `stats_team_week_<season>.csv`, `injuries_<season>.csv`, `roster_weekly_<season>.csv`
+  (GitHub release assets `.../nflverse-data/releases/download/<kind>/<file>`, reachable from the cloud; seasons 2021-2025),
+  ffopportunity `ep_weekly_<season>.csv` (`.../ffverse/ffopportunity/releases/download/latest-data/`, optional: the expected-usage
+  models in the backtest's list)
+  and the FantasyPros history `fp_ecr_weekly_2019_2024.csv` + `fp_ecr_weekly_2025.csv` = DynastyProcess
+  `files/db_fpecr.parquet` filtered to `ecr_type == "wp"` by scrape year (pyarrow; the parquet is a real file on the
+  repo's master branch, cloned with `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/dynastyprocess/data`;
+  the loader reads every `fp_ecr_weekly_*.csv`). Any model change must be re-run here before it ships.
+- `packages/planner` — `planWeek` (forecasts, optimized lineup under locks, 10k-draw simulation, win probability, K/DEF
+  streaming, late-scratch swaps, intents), `recordPlan` (observation log into the ledger), `gradeOffer` / `tradeIdeas`
+  (`trades.ts`: `tradeContext` carries the v1.3 valuation and seed; the `trade-ideas` snapshot stores every player's
+  `sim` inputs, the weights and the `valuation` block so the Trades page grades identically), `restOfSeason` (per-week forecasts for every rostered player through the last regular-season week: this week's
+  injury report and lines, later weeks through the injury-persistence and IR return curves, byes and lines from the
+  schedule; trade values are built on it),
+  `playoffOdds` (simulated seasons from the league schedule, the standings in the latest import and every team's
+  forecasts, then the bracket: P(playing) per playoff week and P(champion); in `plan.playoffs` whenever a schedule is
+  given; `playoffWeights` turns it into week weights for the rest-of-season values, so trades, pickups and stashes count
+  the playoff weeks by the odds of being there), `valuablePlayers` / `playoffStashes` (`valuable.ts`: a protected
+  player, this week's starter or one clearly above the best free agent is "valuable" and his drop always needs Kyle's
+  approval, flagged on the intent and enforced by the executor from the latest plan snapshot; stashes are one-for-one
+  bench upgrades best first, distinct drops, from 25% playoff odds) and `gradeIncomingOffers` (the offers pending on Yahoo in
+  the latest import, graded with `gradeOffer`: a clearly losing one becomes a `trade_respond` reject intent, a clearly
+  winning one an accept intent that still needs Kyle's approval, the rest are listed as his call; an offer matching a
+  `declinedTrades` note is rejected again without grading; ideas matching a declined or pending note are never proposed;
+  in `plan.tradeOffers`, shown on the site's Trades page). `counterfactual.ts` (MODEL.md → C): `collectRecommendations`
+  (the planner's pickup and trade rows, the top three trade ideas, held offers; outcomes from the ledger events and later
+  roster imports; repeats collapsed), `gradeRecommendations` (added minus dropped actual points per week from the first
+  week recommended), `summarize` / `describeRecommendations`, `recordRecommendationGrades` (`recommendations` snapshot,
+  once per period; built by `grade-week`, shown on the Scorecard). `week-review.ts`: `collectWeekReview` /
+  `describeWeekReview` (the period's plans, every ledger move with Kyle's decision and the platform's answer, the
+  graded lineup against the one saved on Yahoo at the last import; `week-review` snapshot from `grade-week`, its Moves
+  and Lineup lines in the Tuesday push, the Scorecard's "Week in review"). Intents carry `expected` gains, copied into the
+  ledger row's `explanation`, never its payload. `sources.ts` (MODEL.md → E): every plan logs ours / FantasyPros /
+  Yahoo per rostered player point in time; `gradeSources` scores them on Tuesday with the pre-registered adoption rule
+  (`pnpm sources:seed` builds the ATMFL-era evidence, never counted). `breakouts.ts` (MODEL.md → D): usage-spike and
+  vacated-volume alerts with thresholds as data in the fit's `breakouts` block; every rule failed its study (vacated volume
+  again on Oct 15 with 2025 added, `docs/backtest/breakouts-2021-2025.json`), so all thresholds are null and nothing fires. `market.ts`: the market view for proposals from `PlanInput.market`.
+  `later-rank.ts` (MODEL.md → "The later-week rank"): `laterRanks` (median of 4, ROS, ROS order on the weekly scale);
+  the fit's `laterRank: { rule: "ros-order" }` field (in the fixture since Fri Oct 30 2026, Kyle's Week 7 decision) puts
+  FantasyPros' rest-of-season order behind the later weeks' mean when `PlanInput.rosEcr` is current, and the guardrail
+  then protects a player valuable under either rule; `pnpm backtest:later-rank` / `:decide` and `pnpm later-rank:dry-run`.
+  `plan.freeAgents` (the best free agents per position for the site's picker) and `plan.ruleset` (the site checks
+  Kyle's own lineup against it); `plan.held` when his lineup holds for the week (`keepHeldLineup`).
+  `pnpm plan:week --week N` dry-runs from local files; `pnpm trade grade|ideas|ros --week N` grades an offer, lists
+  proposals or prints a roster's rest-of-season values (nothing is sent; Kyle approves every trade send); `pnpm model:fit` rebuilds `fixtures/models/nfl-v1.json`.
+- `packages/notify` — signed single-use approval tokens, ntfy and Slack message builders, `composeAlert`, `sendPush`
+  (Kyle, Oct 29 2026: every push as a Slack DM in a workspace of his own when `SLACK_BOT_TOKEN` + `SLACK_CHANNEL` are
+  set, and the app's phones (step 2), each on its own; throws only when none delivered; the worker's `lib/push.ts`
+  `push` is the one way every job sends; **ntfy off since Nov 13 2026** (Kyle: "Turn ntfy off now": ntfy.sh's anonymous
+  quota is per IP, Trigger.dev's are shared, and it refused every push Nov 6-12), sent only with `NTFY_ON`, `ntfyOn`,
+  SETUP §4-5). **No push means
+  not saved** (Kyle, Oct 29 2026, after the Week 8 T-90's Approve never reached the ledger): `@fa/connector-yahoo`
+  `outcomePushes` / `moveSummaries` ("Saved on Yahoo: <move>" with its summary, a save that could not be confirmed, a
+  move not made; a held move says nothing until it settles) after each pass's moves, from the cloud browser
+  (`lib/yahoo-cloud.ts`) and the PC loop (`apps/pc-executor/src/outcomes.ts`, with `NTFY_TOPIC` and the Slack pair in
+  the PC's `.env`, SETUP §7); **the lock check** (`lib/lock-check.ts`, `trigger/lock-check.ts` `lineup-lock-check`,
+  booked by `daily-planner` via `bookings.ts` `lockCheckBookings` 30 minutes before each T-90's kickoff slot: the slot's
+  plan's lineup move by its idempotency key; a push unless it is saved: waiting for Approve with fresh buttons good until
+  the lock, approved but unsaved, failed, no plan, or held by an open exception; SETUP §13); a `plan-and-alert` run held
+  by open exceptions pushes (`lib/alerts.ts` `heldPush`); `alert-failed` and `job-missed` never block (`@fa/db` `NEVER_BLOCKS`). **The watchdog** (audit BUG-080, Nov 2026;
+`lib/watchdog.ts`): the planner, `plan-and-alert` and `hawks-daily` record a `job-heartbeat` snapshot when they return
+(`withHeartbeat`; the planner's lists what it booked and the errors it caught, and a planner run with errors throws so
+the platform retries it); `scans-dispatch` checks every 15 minutes for a planner not finished by 5:30 AM PT, a booked
+plan run with no heartbeat 30 minutes after its time, or an NBA league in season with no `hawks-league` map in 30 hours,
+and raises each as a non-blocking `job-missed` exception with one warning push (closed after three days). The
+  whole path is `apps/web/test/approve-path.test.ts` (the alert's link through the real `/a/<token>` route, the save,
+  the re-read, the push; vitest resolves the site's `@/` imports).
+- `apps/worker` — Trigger.dev jobs; every job takes its leagues from the registry (`lib/registry.ts` `loadJobLeagues`:
+  leagues.json only for a league the seed has not written yet, or when the database read fails), never from the file
+  directly (`apps/pc-executor` still reads `leagues/leagues.json` for its team number and ruleset). (`daily-planner`: books the T-90, Sunday and waiver-evening runs, and with
+  `YAHOO_CLOUD` on a cloud roster read 15 minutes before each, keyed on each run's instant; `yahoo-cloud` /
+  `yahoo-cloud-dispatch`: the cloud browser over Browserless, probe / read / run, `docs/SETUP.md` §9, the dispatcher's
+  decision in `lib/dispatch.ts` (held moves paced by their own retry time); `plan-and-alert`:
+  the plan, or with `focus: "waivers"` the pickups-only "claims tonight" alert; a move whose level in force is `auto` is
+  submitted by the planner (`lib/auto.ts` `submitAutoMoves`, actor `policy:auto`, the week's older lineups waiting on
+  Kyle cancelled) with an information push that warns when the executor has not passed in 20 minutes; `grade-week`: Tuesday scorecard plus a
+  `trade-ideas` snapshot with every team's rest-of-season values, the `recommendations` and `breakouts` snapshots, the
+  sources tally; `hawks-daily` at level `auto` submits the lineup itself (`autoSubmit`, actor `policy:auto`) and starts
+  `hawks-execute-now`; `hawks-execute` every 15 min and `hawks-execute-now`, started by an Approve tap, one at a time under the
+  shared `hawks-executor` limit, a push per settled move: Approve saves right away (Kyle, Oct 23): `hawks-daily` stores a
+  single-use Trigger.dev public trigger token per alerted move, `lib/wake.ts` → `@fa/db` `executor_wakeups`, and the
+  site's approval routes take it, `apps/web/lib/wake.ts`); `hawks-read` (a read the site asked for, `read_requests`:
+  a trade partner from Fantrax → `fantrax-roster` read "trade" + `hawks-team-values` (`hawksTeamValues`, the same
+  inputs as the plan's own `ros` and `dynasty`: `loadHawksSources(season, { dynasty: ruleset })` adds three past
+  seasons' box parquet, two drafts and last season's birthdates, `hawksDynasty`), or the salaries from FODS → `fods-my-team` (with the ruleset) + `fods-rosters`;
+  started by the site with the multi-use token `armReadToken` keeps in `task_tokens`, or by the quarter-hour
+  `hawks-execute` pass; `lib/hawks-reads.ts`) and `hawks-cap` (the salary read nightly at 10:40 PM PT; a FODS sign-in
+  failure is a non-blocking `fods-login-required` exception; **once a month** (Kyle, Oct 31 2026: "maybe monthly just
+  for your info") the same read loads every team's cap table, `/nba/team/<uuid>/cap-table` with the uuids from the
+  League Index cards, the Hawks' own too, into one `fods-cap-tables` snapshot (`readCapTables`: each team's page through
+  `parseCapTablePage`, **unverified**, with the slimmed raw pages; due when no read in 30 days loaded five in six
+  pages; a 150 s budget; a page failing is noted per team)), which then starts **`hawks-league`** (Kyle, Oct 27 2026:
+  the league map, nightly; `lib/hawks-league.ts` `sweepHawksLeague`: one Browserless Fantrax session reads the
+  standings and all 30 rosters, every team valued by `hawksTeamValues`, `@fa/planner` `nba/league.ts` `leagueMap`
+  (timeline by this season's lineup-value rank: top 10 contenders, bottom 10 rebuilders; needs by slot; ages) and
+  `leagueIdeas` (up to 2-for-2; +0.5 a game for me across Kyle's window, nothing lost for them across their
+  timeline's (`timelineWeights`): contenders × 0.5, the middle × 0.8, rebuilders × 0.9 with this season at 0.5 (Kyle, Nov 5 2026,
+  `TIMELINE_FIRST_SEASON`; the brainstorm and the Trades page too), their rising young players at the league's × 0.9
+  since Nov 5 2026 (`IdeaOptions.currency`, the brainstorm's and the Trades page's rule); three per team with different targets;
+  `ideaSalaryCheck` drops the illegal ones once FODS's salaries are read; the contracts board's sell list first), one
+  `hawks-league` snapshot with the map, the ideas, every team's values and the deadline calendar; then **the trade
+  brainstorm** from the same reads, `lib/hawks-brainstorm.ts` `buildBrainstorm` → the `hawks-brainstorm` snapshot (my
+  contracts' ends from FODS's years, `dealThrough`; my picks from FODS with the dynasty pick table; Kyle's reactions from
+  `leagues.settings.tradeReactions`, `@fa/db` `recordTradeReaction`); `brainstormDigest` in `hawks-daily`: Monday from
+  9 AM PT, once, the top 3 per tag (trade block, apron 2, contenders, and since Nov 5 2026 "our vets for picks": every
+  sell), a push to `/l/hawks/brainstorm`). **Other teams' picks**
+  (Kyle, Oct 28 2026; `docs/NBA-DYNASTY.md` → "Other teams' picks"): each team's Fantrax picks ride on its values
+  (`HawksTeamValues.picks`) and on the map (`LeagueTeamView.picks`: counts, the window value at the round's average slot
+  and its rank, the Stepien gaps, a pick as best asset; `pickTimelineNote` beside a pick on the Trades page, never a
+  change to the value); the Trades page takes their picks (`getPicks`, Stepien checked on both sides); Kyle's own picks
+  on Fantrax are compared with FODS's (`picksCheck`, the Cap tab); the ideas stay player-for-player. **The contracts board**
+  (Kyle, Oct 28 2026; `docs/CONTRACTS-BOARD.md`): `@fa/planner` `nba/contracts.ts` (`contractBoard`: each FODS contract's
+  type from its colours, its CBA decisions and dates, the call against the 2029-30 starter line (keeper / extend / sell
+  by the deadline / sell-high / develop), the league's going rate (`goingRate` over every standard contract, FODS's
+  Rosters page × the league map), next season's books; subpath `nba-contracts`); `lib/hawks-contracts.ts`
+  (`refreshContractBoard` → the `hawks-contracts` snapshot, in the nightly sweep and after each salary read;
+  `contractReminders` at the start of each Hawks plan run: by-hand `contract` rows on the to-do and a push 14 days
+  before a deadline, a second push 3 days before, expired after). **Free agents** (Kyle, Oct 28 2026;
+  `docs/FREE-AGENTS.md`): `@fa/planner` `nba/free-agents.ts` (`freeAgentLists`: "Help now" by this season's lineup
+  points into an open main-roster spot, "Stash for 2029-30" for 25 and under by projected 2029-30 points, 10 each; each
+  pick's routes under the CBA (two-way, G-League claim, standard contract) with what is open, the league fee per $1M;
+  `draftSigningPost`; subpath `nba-free-agents`); `lib/hawks-free-agents.ts` (`buildFreeAgents` in the nightly sweep:
+  Fantrax's pool minus every rostered player, valued by `hawksTeamValues` with the **namesake guard** (Oct 29 2026:
+  `@fa/planner` `NameGuard` in `resolveNbaIds` and `dynastyPlayerInputs`: no name match onto an ESPN player a rostered
+  one holds, `heldAthletes`, nor, for a player Fantrax shows on no NBA team, onto one ESPN lists on a team; the
+  snapshot's `namesakes`), ESPN's rosters standing in only when all 30 rosters were read → `hawks-free-agents`
+  snapshot; `freeAgentPush` at each Hawks plan run: a free agent who would start, once per player, never from a list
+  built before the guard). **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
+  `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
+  team by a unique franchise match or `leagues/hawks/slack.json` `owners` (and `notTeams`, accounts that are no franchise, Nov 5 2026), the players named by full name / a listed
+  nickname / a unique last name that is not an everyday word, shopping / wants / needs / offers / listens-on-everyone by
+  the sentence, per team over 30 days; `rankIdeasByTalk`: a team shopping a player we would get first; `talkPushes`: a
+  new post naming a target or a need a sell fills, once per post; `draftSlackReply`); `lib/hawks-slack.ts` (`readSlack`:
+  the `hawks-slack` schedule hourly 6 AM-11 PM PT, straight from Trigger.dev (Slack's API with its token is not a
+  scrape), `slack-messages` snapshots (90-day backfill first, no pushes then), `hawks-league-talk`, `hawks-talk-pushed`;
+  `slackReadFailed`: a refused or missing token is a non-blocking `slack-login-required` exception + one push, resolved
+  by the next good read); the nightly sweep ranks its ideas by the latest talk (`talkNote`). **NFL custom scans** (Kyle,
+  Oct 29 2026; docs/DASHBOARD.md step 6): `@fa/db` `scans.ts` (`scans` / `scan_hits`, migration 0008: kind, schedule,
+  threshold, on/off; a finding unique per scan and key, pushed once, on the to-do until cleared), `@fa/planner`
+  `scans.ts` (subpath `scans`: `dueSlot` / `nextSlot` in Pacific time, `evaluateScan`: starter in trouble, waiver gem
+  (the plan's `rosterValues` / `rosWeeksEquivalent`), trade watch, matchup check; `scanPush`), `lib/scans.ts` +
+  `trigger/scans.ts` (`scans-dispatch` every 15 min on micro, `scans-run`: one plan per league from the latest roster
+  read, no Yahoo visit, nothing in the ledger, an ntfy push per scan); `push-test` (Kyle, Oct 29 2026: a test push started by hand from Trigger.dev, no schedule;
+  ntfy + a Slack DM whose button only exercises the signature check, `lib/push-test.ts`, SETUP §5 step 6); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
+  (`app/globals.css`: paper ground, ink, green for go, rust for needs-you; light and dark). Home = the to-do across
+  leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves, the scans' findings with Clear;
+  below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page
+  of a league lives under `/l/<league>/` (This week, Lineup, Matchup, Trades, Scorecard, Activity, Settings), every
+  query filtered by league (`lib/data.ts`); NFL and NBA variants per page. The strip on every page
+  (`lib/freshness.ts`): each league's latest roster read / plan and, for Yahoo leagues, the executor from the lease's
+  `last_pass_at` (online within 12 min, late, not seen). **Act from the site (BUILD-QUEUE item 4, Oct 27):** every
+  move waiting on Kyle has Approve / Reject or Done / Skip on the to-do (`components/DecisionButtons.tsx` →
+  `app/actions.ts` `decideMove` → `lib/decide.ts` `decideFromSite`; **every site button posts to the fixed `/api/act/<name>`**
+  (Kyle, Nov 5 2026: "Buttons that survive a deploy": `lib/act.ts` `runFormAction`, `lib/act-registry.ts`
+  `FORM_ACTIONS`; a server action's id changes with each build, so a page opened before a deploy used to post into
+  nothing; the route runs the same action, follows its redirect as a 303, refuses another site's post; a signed-out
+  tap goes to the sign-in page with a GET and back to its page, `lib/sign-in.ts`; only the sign-in stays a server action): `applyDecision` with actor `kyle:site`, which the
+  executors count as Kyle's own approval, then `wakeExecutors`; the answer comes back as a flash, `lib/flash.ts`); each
+  move has a history page `/l/<league>/activity/<id>` (every ledger step, who took it, the note; a confirmed waiver
+  claim reads pending / won / lost from the roster imports, `lib/claims.ts` over `@fa/connector-manual/roster-check`
+  `waiverClaimOutcome`, the scorecard's own reading). Settings edits the registry's site-editable keys (name, team
+  names, waiver alert; `updateRegistry`, actor `kyle:site`), the automation level per move type (`saveLadder` →
+  `@fa/db` `updateLadder`: up to Approve, an `auto` level may be lowered, never set, Kyle Oct 27; a type set here leaves
+  the after-first-save block), pause / unpause (the whole league or one move type), for NFL leagues the Scans section
+  (add / on-off / delete, `addScan` / `changeScan`, `lib/scan-form.ts`), and for NFL leagues the
+  preferences (`savePreferences` → `updatePreferences`: protected players ticked from my roster in the newest roster
+  read, hidden pickup positions, the two margins, declined / pending trade notes); mode, rules and schedule stay
+  file-only. Global pages: Activity (every league), Exceptions, System; the old `/team`, `/hawks`, `/matchup`, `/trades`
+  (query kept), `/scorecard` redirect to the league pages. Approval links (`/a/<token>`), Slack endpoint; the Trades
+  page grades any offer from the latest snapshot with `gradeTrade`, no live data on Vercel; **the trade center (item 7,
+  Oct 27)**: every idea of the week (all, Kyle's choice) with filters team / position / shape / they gain +1/week
+  (`lib/trade-center.ts`), 👍 → a `trade_propose` row of Kyle's own (`likeIdea`, actor `kyle:site`) plus a pending trade
+  note, 👎 → a declined note (`dislikeIdea`), Accept / Reject on each offer pending on Yahoo → a `trade_respond` row
+  (`answerOffer`); while a trade type is off the ladder the row waits `alerted` (by hand: Done / Skip), on Approve
+  otherwise (`tradeWaitStatus`; never auto), so nothing reaches `submitted` without Kyle's Approve; ideas liked or
+  declined since the snapshot are hidden by the planner's own note rule (`@fa/planner/trade-notes` `matchesNote`, over
+  `@fa/players/names`); "Proposals and replies" lists every trade row with how it ended (`tradeOutcome`: a later
+  roster import shows it went through). Server actions in `app/l/[league]/trades/actions.ts` re-find the idea or
+  offer in the latest snapshot, never trusting the form's players. **Your own moves (item 8, Oct 27)**, NFL only (no
+  Hawks editor, Kyle's choice): the Lineup page's "Set my lineup" (`lib/own-moves.ts` `setOwnLineup`: `@fa/rules`
+  `validateLineup` refuses an illegal lineup before anything is recorded; the plan's slots, locks and rules are read
+  again on the server, `lineup/actions.ts`) and "Add / drop" (`ownPickup`, from `plan.freeAgents`), and the Trades
+  grade box's "Propose it" (`ownTradeProposal`). Kyle's tap is his approval: a type the ladder lets an executor run
+  goes straight to `submitted` (actor `kyle:site`), a type off it waits by hand (`alerted`), a drop of a player the
+  plan marks valuable waits for one more Approve, a protected player is refused (`ownMoveStatus`). His lineup holds for
+  its week: `@fa/db` `heldLineup` → `PlanInput.heldLineup` → the planner's `keepHeldLineup` swaps out only a starter
+  ruled out (P(play) 0, a bye, out, gone from the roster) and notes what its own best would add; it is built on Yahoo's
+  lineup (audit BUG-029): a locked player stays where Yahoo has him (his held slot refilled from the bench, else Yahoo's
+  own lineup), and a roster read newer than the site lineup keeps Kyle's later Yahoo edits. Hawks (Oct 27, BUILD-QUEUE
+  items 5 and 6): the Cap tab (`/l/hawks/cap`: payroll against the lines, the fee by tier, the contracts board
+  (`components/ContractsBoard.tsx`, Oct 28), contracts by season, picks, a Read from FODS button) and the NBA Trades page (`components/HawksTrades.tsx`: pick a team, read it from Fantrax with
+  `components/ReadButton.tsx` → `app/actions.ts` `requestHawksRead` → `lib/reads.ts` `askRead`, give / get / my
+  picks, then `lib/hawks-trade.ts` `gradeHawksTrade`: the verdict is `gradeNbaDynastyTrade` (five seasons, Oct 28)
+  when the plan and the partner's read carry dynasty values, `gradeNbaTrade` (this season) beside it, both through
+  `@fa/planner/nba-trade` and equal to `pnpm hawks:trade` on the same inputs; their side, when tonight's league map
+  gives their timeline, counts as the brainstorm counts it (Kyle, Nov 5 2026: `gradeNbaDynastyTrade` `theirs`: their
+  timeline's window, their picks and rising young players at the league's ×0.9; the CLI, with no map, counts it by
+  Kyle's weights); contracts and the league fee by season
+  as facts; `checkTradeSalary` on FODS's salaries matched by name, never guessed; a partner's values come from tonight's
+  league map when it is newer than his own read). **The League tab** (`/l/hawks/league`, Oct 27): the deadlines
+  (`leagues/hawks/calendar.json`, CBA-cited; `@fa/planner/nba-calendar`; `pnpm hawks:deadlines` at a session's start),
+  the trade ideas with filters team / timeline / shape / gives (`fgive`: a player, or one the contracts board marks to
+  sell; a `sells` tag) (`lib/hawks-league.ts`): 👍 → Operations' draft, a by-hand
+  `trade_propose` row (`alerted`, Done / Skip) carrying the WordPress post (`draftTradePost`) that Kyle edits and posts
+  himself, 👎 → a declined note by names; the free agents (`components/FreeAgents.tsx`, `lib/free-agents.ts`: both
+  lists, every route, 👍 with a route picker → a by-hand `contract` row with the drafted post); **League talk**
+  (`components/LeagueTalk.tsx`, `lib/league-talk.ts`: the teams heard from on Slack with what they say, the posts with
+  their tags and a link into Slack, the Trade Desk's best open idea per post with 👍 → `likeTalkPost`: a by-hand
+  `trade_propose` row carrying the Slack reply (`slackDraft`) and the WordPress post, which Kyle sends and posts himself;
+  the map's "Says" column; "they are shopping X" on the ideas); the drafted posts (with the Slack message when one was
+  drafted); the map of all 30 teams. **The Brainstorm tab** (`/l/hawks/brainstorm`, Kyle Oct 31 2026; `lib/brainstorm.ts`):
+  Kyle's rules, the best per tag, every idea's three versions with the salary check, the Red Team and the GM, a
+  "Grade" link to the Trades page per version, 👍 per version → `likeBrainstormVersion` (a by-hand `trade_propose` row
+  with the WordPress post and the Slack message, withheld salary in both, plus an "up" reaction), 👎 with one reason
+  (and the player for *wrong player*) → `reactToBrainstorm`; server actions re-find the version in the latest snapshot. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
+  `@fa/db/migrate` keep filesystem code out of the web bundle.
+- **The inbox (notifications step 1, Kyle Nov 5 2026; `docs/NOTIFICATIONS-APP.md`):** every push is recorded before it
+  is sent (`@fa/db` `notifications.ts`, migration 0009: `deliverNotice`), then rings, waits out the quiet hours (11 PM-7 AM
+  PT, anything due before 7 AM excepted: a decision, a lock warning) or stays in the inbox, by the league's switch for its group (decision,
+  warning, outcome, intel ring by default; reminder and report inbox only; `settings.notify.groups`, Settings →
+  Notifications); the worker's `push(db, notice, message)` is the only way a job sends (the PC executor's outcomes go
+  through `deliverNotice` too), `releaseHeld` sends what was held (the `notify-release` task `daily-planner` books for
+  7 AM, and `scans-dispatch`'s sweep); the site's `/inbox` (All and per-league tabs) and `/n/<id>`. Recording never stops
+  a push. **Step 2, the home-screen app** (Nov 5 2026): the site's manifest (start `/inbox`), `public/sw.js`, `/devices`
+  ("Phone notifications": sign this iPhone up, the phones, a test push), `@fa/db` `push-subscriptions.ts` (migration
+  0010) and `@fa/notify` `webpush.ts` (`web-push`, an `app` channel beside ntfy and Slack, the badge = what waits on
+  Kyle); dormant until `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` are set on Trigger.dev and Vercel (`pnpm vapid:keys` on
+  his PC, SETUP §14) and a phone signs up.
+- `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
+  the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`
+  writes it from `leagues/leagues.json` on `pnpm db:seed`, the file winning for every key the site cannot edit and the
+  site's team names / waiver alert (and its levels and preferences) kept unless `--registry-from-file`; `readRegistry`, `updateRegistry` for the site),
+  read requests and task tokens (`src/read-requests.ts`: `requestRead` deduped while open, `claimReadRequest` once,
+  `finishReadRequest`, `stalePendingReads`, `failStuckReads`, `saveTaskToken` / `validTaskToken`; migration 0007),
+  executor lease (`src/leases.ts`: one executor per league at a time, database clock; `last_pass_at` = the latest
+  pass's start, the site's "executor last seen") and the sealed browser session (`src/browser-sessions.ts`), the ladder in
+  force (`src/automation.ts`: a league's `automationAfterFirstSave` levels on top of `automation` once `firstLineupSave`,
+  an executor's `submitted` → `confirmed` lineup, exists; `settingsInForce`, read by the alerts, the Yahoo executor and
+  the site's Settings page; nothing is written when it opens), the site's settings edits (`src/site-settings.ts`:
+  `updateLadder`, `updatePreferences`, `activePauses`; each edit recorded in `settings.siteEdits`, which `applyAutomation`
+  and `applyPreferences` keep on `pnpm db:seed` unless `--registry-from-file`, Kyle Oct 27), action ledger (`src/ledger.ts`: idempotent
+  `recordIntent`, guarded `transition`, `applyDecision` for alert taps via `@fa/core` `APPROVAL_TRANSITIONS`, `expireOpen`
+  after a week is graded, pauses), owner preferences (`src/preferences.ts`: `resolvePreferences` /
+  `applyPreferences` write `leagues/leagues.json` → `preferences` into `leagues.settings` on `pnpm db:seed`: protected
+  players by canonical id, hidden pickup positions, declined/pending trade notes, the valuable and stash margins), PGlite
+  in-memory db for tests,
+  postgres-js for Supabase.
+- `leagues/hypeseason/ruleset.v1.json` — HypeSeason's rules, each citing its source.
+- `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).
+
+
+## Behaviour changed by the audit fixes (Nov 2-3 2026, `AUDIT-REPORT.md`; Nov 19 2026, `AUDIT-2026-11.md`)
+- **Ledger:** a move identical to a row that ended can be recorded again as a revision (`<key>:r2`…, `recordIntent`'s
+  opt-in reopen, `actionByKey`); never one Kyle rejected. `submitted → cancelled` (Kyle's Reject / the to-do's Cancel)
+  and `awaiting_approval → alerted` exist. Executor guardrail stops (ladder, protected, approval-required, unsupported)
+  end the row `failed` ("not run: …") with a non-blocking exception and the "not made" push; the to-do shows such
+  exceptions as Notice. Approve is offered only when the ladder in force lets an executor run the type. Own moves on the
+  site replace the plan's open lineup (Kyle's row, saved whole) and advance other open rows.
+- **Yahoo executor:** the newest approved lineup of a week closes older approved ones; a stream's add/drop carries
+  `slot` and the executor starts the added player there after the add; a move already on Yahoo when its turn comes is
+  confirmed from that read ("already on Yahoo, nothing posted"); trades too (Nov 5 2026): a trade row is marked
+  (`TRADE_SENDING_NOTE`) right before each send, and after such a mark with no outcome the next pass judges its first
+  read as that send's re-read (an accept the roster shows is confirmed whoever made it); a roster import keeps each
+  team's unresolved rows (`payload.unresolved`) and no grader (scorecard, claims, the Trades page) reads a missing player
+  as dropped from a read that has any (Nov 5 2026); a defense drop sends its numeric Yahoo id;
+  `last_pass_at` moves only on passes that run moves; the PC loop pushes outcomes however a pass ends. **Nov 2026 audit
+  (BUG-088-092):** a trade send that never left (`NotPostedError`) clears its mark (`sending: false`), and only the latest
+  mark counts; after a mark, an accept is confirmed only from the roster (offer gone, roster unchanged = failed +
+  `unverified-write`, nothing sent), and a proposal neither pending nor on the roster is never sent again; a planner
+  lineup row whose plan read predates another lineup an executor saved that week is merged against that save
+  (`planBase`, the plan snapshot's `rosterReadAt`), so the newest approval wins across passes; a stream's add is
+  confirmed from its own re-read before the start step, which never fails it, and a start that did not happen gets its
+  own "added, but not started" push.
+- **NFL plan:** players keep the team Yahoo's row shows (free agents: FantasyPros' row), not the crosswalk's; a name match
+  whose crosswalk Yahoo id differs is unresolved; lineup payloads sorted by player id and pure flex shuffles dropped;
+  the other side of a trade is weighted by its own playoff odds; playoff weeks start the bracket at the current round;
+  only IR-R is designated for return; win chance is labelled pre-game once games start.
+- **Hawks (Nov 2026 audit):** the matchup odds cover each of the period's two opponents (`moreMatchups`, BUG-154);
+  Fantrax's "Nicolas Claxton" and "Ron Holland" are aliased (BUG-155); the daily grade scores the lineup confirmed on
+  Fantrax (`saved`) against the day's first read, the last recommendation beside it (BUG-156); a free agent never
+  replaces a player on IR (BUG-096); once the season is all but over the map ranks teams by next season
+  (`SEASON_OVER_SHARE`, BUG-097); "this season" is the date's (July rollover, `env.nbaSeason`; `NBA_SEASON` only
+  overrides it, and a mismatch is raised), and the brainstorm takes it from the dynasty values (BUG-098).
+- **Hawks:** daily ties keep current slots (no zero-gain moves); a box score not out yet is not a missed game; Slack
+  team/player matching on whole words and first names; League-tab ideas never offer an untouchable; executors re-read
+  the row before Fantrax; a Fantrax IR player never moves out of IR; a pre-send sign-in or 429/5xx is "not sent";
+  a 👍 (League tab, league talk, Brainstorm, free agents) on a draft Kyle skipped, or one that expired, drafts it
+  again, one he marked Done answers as done (`apps/web/lib/drafts.ts`, Nov 5 2026).
+- **Worker:** Hawks stops push (once a day per exception); the stale-data guard reads each source's own age
+  (Last-Modified / scrape date; nflverse injuries limit 48 h) and holds with a push; **the Yahoo roster read is one of
+  its inputs (`yahooRosterImport`, 36 h; audit Nov 2026 BUG-083), so a plan on an old read holds and the push says to
+  start an executor**; a push channel that fails while another delivers opens a non-blocking `push-channel-failed`
+  exception and one warning on the working channel, closed by its next delivery (`@fa/db` `noteChannelHealth`,
+  BUG-084; the inbox says "Rang (slack); failed on …"); a T-90's decision and warnings are due at its kickoff, so a
+  6:30 AM PT game's ring through the quiet hours (BUG-085); the Hawks run raises and pushes `stale-sources` when the
+  NBA schedule, box scores or injury file come back empty or old (`sourceProblems`, BUG-094); `NTFY_TOPIC` is needed
+  only with ntfy on (BUG-103); T-90 past due runs at once; pushes are
+  recorded only after delivery; settings edits lock the league row.
+- **Tools:** `model:fit` and the NBA `--write-fit` studies refuse to overwrite without `--force` and a higher
+  `--version`, building on the live fixture; `roster:import --paste` merges into the latest full import;
+  `crosswalk:build` stops on ids shared by two players (`--allow-shared-ids` to override; none since Nov 5 2026, when
+  the three DynastyProcess mix-ups got override rows and an exclusion row); from the sources it also stops on an
+  exclusion row that matches nothing (fixed at the source: delete the row).
+  The backtest harness fixes (BUG-008-010, 035-037, 078) change study numbers. The NBA studies were re-run on Nov 5
+  2026 from the fits they started from (`docs/backtest/audit-rerun-2026-11-05/`): every NBA decision (v1.1-v1.4,
+  dynasty A2 / S1 / C2) stands, by smaller margins, and no fixture changed. The NFL hazard and the other NFL studies
+  still need their re-run before they are kept or changed.
+

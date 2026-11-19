@@ -6,7 +6,7 @@
  * `parseMyTeamPage` is verified on Kyle's real My Team page of Oct 20 2026 (fixtures/hawks/fods/my-team-2026-10-20.html).
  * `parseRostersPage` (all 30 franchises, `/nba/league/rosters`) and `parseCapTablePage` (`/nba/team/<uuid>/cap-table`)
  * are **unverified**: no capture of either exists yet. They reuse the same unit and row reading and say what they
- * found; the worker archives the raw page until a real one has been checked (docs/HANDOFF.md, Session 3k).
+ * found; the worker archives the raw page until a real one has been checked (docs/history/sessions-2026-10.md, Session 3k).
  */
 import { type HTMLElement, parse } from "node-html-parser";
 

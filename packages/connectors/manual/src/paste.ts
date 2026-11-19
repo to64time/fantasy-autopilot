@@ -5,7 +5,7 @@
  * We scan for "<Name> <Team> - <Pos>" and take the nearest preceding slot token.
  *
  * NOTE: tuned on the Yahoo markup as of Oct 2026; a real paste from Kyle should be added to the
- * fixtures the first time one is available (see docs/HANDOFF.md).
+ * fixtures the first time one is available (see docs/history/sessions-2026-10.md).
  */
 import { normalizeTeam } from "@fa/players";
 
