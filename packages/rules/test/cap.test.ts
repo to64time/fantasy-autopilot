@@ -141,6 +141,27 @@ describe("salary matching, the CBA's worked examples", () => {
     expect(r.sides[0]).toMatchObject({ matchOut: 10 * M, matchIn: 4 * M });
   });
 
+  it("a G-League salary that decides the match is unclear, never a verdict (audit BUG-095)", () => {
+    // The Hawks send a $5M G-League player for a $6M player: counted, 125% + $100k of $5M covers $6M; left out, nothing does.
+    const r = check(side("Me", 190, [c("G", 5, { gLeague: true })]), side("Them", 150, [c("B", 6)]));
+    expect(r.sides[0].verdict).toBe("unclear");
+    expect(r.sides[0].rule).toContain("provision g-league-salaries");
+    expect(r.verdict).toBe("unclear");
+    expect(r.findings.some((f) => f.level === "unclear" && f.team === "Me" && f.text.includes("g-league-salaries"))).toBe(true);
+    // The same trade with a main-roster player stays legal.
+    const main = check(side("Me", 190, [c("A", 5)]), side("Them", 150, [c("B", 6)]));
+    expect(main.sides[0].verdict).toBe("legal");
+    expect(main.verdict).toBe("legal");
+    // A G-League salary that changes nothing either way leaves the verdict alone.
+    expect(check(side("Me", 190, [c("A", 10), c("G", 1, { gLeague: true })]), side("Them", 150, [c("B", 6)])).sides[0].verdict).toBe("legal");
+  });
+
+  it("an incoming IR player does not count toward the 15 (audit BUG-137)", () => {
+    const text = (r: ReturnType<typeof check>) => r.findings.filter((f) => f.team === "Me" && f.text.includes("on the main roster")).map((f) => f.text);
+    expect(text(check(side("Me", 190, [c("A", 10)], { mainRoster: 15 }), side("Them", 195, [c("B", 5), c("B2", 5, { ir: true })], { mainRoster: 13 })))).toEqual([]);
+    expect(text(check(side("Me", 190, [c("A", 10)], { mainRoster: 15 }), side("Them", 195, [c("B", 5), c("B2", 5)], { mainRoster: 13 })))).toHaveLength(1);
+  });
+
   it("says how much withholding would make a failed match fit, without assuming it", () => {
     const r = check(side("Me", 190, [c("A", 10)]), side("Them", 195, [c("B", 14)]));
     expect(r.verdict).toBe("illegal");

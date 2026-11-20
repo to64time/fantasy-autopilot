@@ -15,7 +15,7 @@
  *
  * The browser is typed structurally (the few Playwright methods used), so this package needs no browser dependency.
  */
-import { FANTRAX_ORIGIN, FantraxNotSentError, type FantraxTransport, LoginRequiredError } from "./api";
+import { FANTRAX_ORIGIN, FantraxNotSentError, type FantraxTransport, FantraxTransportError, LoginRequiredError } from "./api";
 
 /** Browserless's free plan closes a connection after this long. */
 export const FANTRAX_PROVIDER_CAP_MS = 60_000;
@@ -130,7 +130,7 @@ export class BrowserFantraxTransport implements FantraxTransport {
     if (!url.startsWith(`${FANTRAX_ORIGIN}/`)) throw new FantraxNotSentError(`refusing a non-Fantrax url: ${url}`);
     const budget = this.opts.budgetMs ?? FANTRAX_CONNECTION_BUDGET_MS;
     if (!this.page || this.now() - this.openedAt > budget || this.browser?.isConnected?.() === false) await this.reopen();
-    return this.page!.evaluate(
+    const sent = this.page!.evaluate(
       async ([u, b, ms]) => {
         // Runs inside the Browserless page: a same-origin request carrying Fantrax's cookies, as the web app sends it.
         const r = await fetch(u, { method: "POST", body: b, credentials: "same-origin", headers: { "content-type": "text/plain", accept: "application/json, text/plain, */*" }, signal: AbortSignal.timeout(ms) });
@@ -138,6 +138,13 @@ export class BrowserFantraxTransport implements FantraxTransport {
       },
       [url, JSON.stringify(body), this.opts.timeoutMs ?? FANTRAX_REQUEST_TIMEOUT_MS] as const,
     );
+    try {
+      return await sent;
+    } catch (e) {
+      // The connection dropped or the in-page fetch gave up: no answer. Named, so a read or a preview that ends this way
+      // is not taken for Fantrax refusing the lineup (audit BUG-115); a write may still have left.
+      throw new FantraxTransportError(`no answer from the Browserless browser: ${(e as Error).message}`);
+    }
   }
 
   private async reopen(): Promise<void> {

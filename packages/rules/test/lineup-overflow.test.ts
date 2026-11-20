@@ -24,3 +24,23 @@ describe("a bench over its count only because nobody can fill a starter slot (au
     expect(hasErrors(validateLineup(rs, roster, noTe))).toBe(true);
   });
 });
+
+describe("the allowance is not for a slot a two-step move would fill (audit BUG-135)", () => {
+  const hawks = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hawks/ruleset.v1.json`, "utf8")));
+  const p = (id: string, pos: string, locked = false) => ({ id, positions: [pos], ...(locked ? { locked } : {}) });
+  const bench = ["b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9"];
+  // C empty, a centre at FLX, guards on a bench one over its nine: the centre to C and a guard to FLX is legal.
+  const roster = (cLocked = false) => [p("g1", "G"), p("g2", "G"), p("f1", "F"), p("f2", "F"), p("c", "C", cLocked), p("g0", "G"), ...bench.map((id) => p(id, "G"))];
+  const lineup = [["G", "g1"], ["G", "g2"], ["F", "f1"], ["F", "f2"], ["FLX", "c"], ["BN", "g0"], ...bench.map((id) => ["BN", id])].map(([slot, playerId]) => ({ slot: slot!, playerId: playerId! }));
+
+  it("C empty, a C at FLX, a guard on the bench: an error", () => {
+    const v = validateLineup(hawks, roster(), lineup);
+    expect(hasErrors(v)).toBe(true);
+    expect(v.map((x) => x.code)).not.toContain("bench-overflow-empty-slot");
+  });
+  it("the centre locked at FLX: nobody can fill C, so the overflow is still allowed", () => {
+    const v = validateLineup(hawks, roster(true), lineup);
+    expect(hasErrors(v)).toBe(false);
+    expect(v.map((x) => x.code)).toContain("bench-overflow-empty-slot");
+  });
+});

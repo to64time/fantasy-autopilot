@@ -87,6 +87,18 @@ describe("optimizeLineup", () => {
       expect(emptySlotOverflow(rs, noK, best, validateLineup(rs, noK, best))?.violations.every((v) => v.severity === "warning")).toBe(true);
     });
 
+    it("a slot a two-step move would fill is no excuse either (audit BUG-135)", () => {
+      // TE empty with a tight end sitting at W/T and wide receivers on the bench: te1 to TE, a receiver to W/T.
+      const hasWt = best.some((a) => a.slot === "W/T");
+      expect(hasWt).toBe(true);
+      const wtNow = best.find((a) => a.slot === "W/T")!.playerId;
+      const lineup = best.map((a) => (a.playerId === "te1" ? { ...a, slot: "W/T" } : a.playerId === wtNow ? { ...a, slot: "BN" } : a.playerId === "te2" ? { ...a, slot: "BN" } : a));
+      const fixedTe2 = new Map([["te2", "BN"]]);
+      expect(emptySlotOverflow(rs, noK, lineup, validateLineup(rs, noK, lineup), fixedTe2)).toBeUndefined();
+      // te1 fixed at W/T as well: nobody movable can reach TE, so the overflow is allowed again.
+      expect(emptySlotOverflow(rs, noK, lineup, validateLineup(rs, noK, lineup), new Map([...fixedTe2, ["te1", "W/T"]]))).toBeDefined();
+    });
+
     it("a roster over its size still falls back, with the rule in the note", () => {
       const big = [...roster, P("wr7", "WR", 1)];
       const r = optimizeLineup(rs, big, { previous: [...optimizeLineup(rs, roster).lineup, { slot: "BN", playerId: "wr7" }] });

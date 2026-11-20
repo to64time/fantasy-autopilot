@@ -9,9 +9,15 @@
  *
  * The result says `confirmed` only when the re-read shows every wanted slot. A preview that lists different moves than
  * the wanted ones, an error reply, or a re-read that disagrees is `failed`; nothing is retried blindly.
+ *
+ * Guards before the execute (audit BUG-093, BUG-111, BUG-112), each acting only on what Fantrax actually said (a field
+ * that is absent is no information and refuses nothing): the roster read must be Kyle's own team (`teamId` when the
+ * caller gives it, and the answer's own `myTeamIds`); the preview's "Period <b>N" must be the roster's period; every
+ * preview line must name its player. A busy answer (HTTP 429 / 5xx) or a dropped browser on the read or the preview is
+ * a not-sent error thrown to the caller, which keeps the move approved (audit BUG-115).
  */
 import { type Ruleset, type SlotAssignment, validateLineup } from "@fa/rules";
-import { FantraxApiError, type FantraxClient, LoginRequiredError, nothingSent } from "./api";
+import { FantraxApiError, type FantraxClient, FantraxTransportError, LoginRequiredError, nothingSent } from "./api";
 import { FantraxBrowserUnavailableError } from "./browser-transport";
 import { type FantraxPlayer, type FantraxRoster, fetchRosterInfo, POSITION_CODES, rulesSlot, STATUS_IDS, toRulesRoster } from "./roster";
 
@@ -21,6 +27,8 @@ export interface SetLineupInput {
   lineup: SlotAssignment[];
   /** Refuse to act unless the roster read shows this lineup period (the planner's day). */
   period?: number;
+  /** Kyle's own Fantrax team id (the registry's `platformTeamId`): refuse to act on a roster read showing another team. */
+  teamId?: string;
   applyToFuturePeriods?: boolean;
   /** Called with the raw getTeamRosterInfo response of the read before the change and of the re-read after it (the archive). */
   onRead?: (phase: "before" | "after", data: unknown) => void;
@@ -39,7 +47,7 @@ export interface LineupMove {
 }
 
 export type SetLineupResult =
-  | { outcome: "confirmed"; posted: boolean; period: number; moves: LineupMove[]; verifiedAt: Date; after: SlotAssignment[]; preview?: string[] }
+  | { outcome: "confirmed"; posted: boolean; period: number; moves: LineupMove[]; verifiedAt: Date; after: SlotAssignment[]; preview?: string[]; /** Fantrax's own illegal-roster messages on the execute, when it sent any (the re-read still showed every slot). */ warnings?: string[] }
   | { outcome: "failed"; posted: boolean; period?: number; reason: string; detail?: unknown };
 
 /** A ruleset slot -> Fantrax { posId, stId } for this player. BN keeps his listed position; IR too. */
@@ -84,6 +92,36 @@ function responseErrors(r: FantasyResponse): string[] {
   return out;
 }
 
+/** The lineup period a preview says the change takes effect in ("... in Period <b>2 (Oct 21, 2026)</b>"), when it says one. */
+export function previewPeriod(mainMsg: unknown): number | undefined {
+  if (typeof mainMsg !== "string") return undefined;
+  const m = mainMsg.replace(/<[^>]*>/g, " ").match(/\bPeriod\s+(\d+)\b/i);
+  return m ? Number(m[1]) : undefined;
+}
+
+/** What the execute's answer says it did (`textArray.model`), each field only when Fantrax sent it. */
+function executeModel(exec: FantasyResponse): { period?: number; illegal: string[] } {
+  const model = ((exec.textArray as { model?: Record<string, unknown> } | undefined)?.model ?? {}) as Record<string, unknown>;
+  const info = (model.rosterAdjustmentInfo ?? {}) as Record<string, unknown>;
+  const period = typeof info.rosterLimitPeriod === "number" ? info.rosterLimitPeriod : undefined;
+  const msgs = Array.isArray(model.illegalRosterMsgs) ? model.illegalRosterMsgs.map((m) => (typeof m === "string" ? m : JSON.stringify(m))) : [];
+  const n = typeof model.numIllegalRosterMsgs === "number" ? model.numIllegalRosterMsgs : 0;
+  const first = typeof model.firstIllegalRosterPeriod === "number" && model.firstIllegalRosterPeriod > 0 ? ` (first illegal period ${model.firstIllegalRosterPeriod})` : "";
+  const illegal = msgs.length ? msgs.map((m) => `${m}${first}`) : n > 0 ? [`Fantrax reported ${n} illegal-roster message(s)${first}`] : [];
+  return { ...(period !== undefined ? { period } : {}), illegal };
+}
+
+/**
+ * A read or a preview that did not go through for a passing reason: Fantrax busy (HTTP 429 / 5xx) or the browser
+ * dropping mid-request. Neither changes anything on Fantrax, so it is a not-sent error for the caller, which keeps the
+ * move approved for the next run instead of failing a lineup that was never sent (audit BUG-115).
+ */
+function passing(e: unknown, step: string): FantraxBrowserUnavailableError | undefined {
+  if (e instanceof FantraxApiError && /^HTTP (429|5\d\d)$/.test(e.code)) return new FantraxBrowserUnavailableError(e.message, `Fantrax was busy on the ${step}`);
+  if (e instanceof FantraxTransportError) return new FantraxBrowserUnavailableError(e.message, `the Browserless browser dropped on the ${step}`);
+  return undefined;
+}
+
 export async function setLineup(client: FantraxClient, input: SetLineupInput): Promise<SetLineupResult> {
   let before: FantraxRoster;
   try {
@@ -93,7 +131,18 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   } catch (e) {
     // Nothing sent yet: a browser that cannot open or a login stop goes to the caller, which keeps the move approved.
     if (e instanceof FantraxBrowserUnavailableError || e instanceof LoginRequiredError) throw e;
+    const later = passing(e, "roster read");
+    if (later) throw later;
     return { outcome: "failed", posted: false, reason: (e as Error).message };
+  }
+  // Own team only (audit BUG-112): the read sends no team id, so Fantrax answers with Kyle's team; anything else shown
+  // (a session on another team, a changed default) is never written to.
+  if (input.teamId && before.teamId !== input.teamId) {
+    return { outcome: "failed", posted: false, period: before.period, reason: `Fantrax shows team ${before.teamId}, not Kyle's team ${input.teamId}; nothing was sent` };
+  }
+  const own = before.myTeamIds ?? [];
+  if (own.length && !own.includes(before.teamId)) {
+    return { outcome: "failed", posted: false, period: before.period, reason: `Fantrax shows team ${before.teamId}, which is not one of this sign-in's own teams (${own.join(", ")}); nothing was sent` };
   }
   if (input.period !== undefined && before.period !== input.period) {
     return { outcome: "failed", posted: false, period: before.period, reason: `Fantrax shows lineup period ${before.period}, not the wanted ${input.period}` };
@@ -142,11 +191,24 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   } catch (e) {
     // A preview changes nothing on Fantrax, so these two still mean nothing was done.
     if (e instanceof FantraxBrowserUnavailableError || e instanceof LoginRequiredError) throw e;
+    const later = passing(e, "preview");
+    if (later) throw later;
     return { outcome: "failed", posted: false, period: before.period, reason: `preview failed: ${(e as Error).message}` };
   }
   const previewErrors = responseErrors(preview);
   if (previewErrors.length) return { outcome: "failed", posted: false, period: before.period, reason: `Fantrax refused the preview: ${previewErrors.join("; ")}`, detail: preview.fantasyResponse };
+  // The period the preview names must be the roster's (audit BUG-093): after a lock or near midnight Eastern Fantrax
+  // could apply the change to a later period. A preview that names none says nothing and is not refused.
+  const takesEffect = previewPeriod(preview.fantasyResponse?.mainMsg);
+  if (takesEffect !== undefined && takesEffect !== before.period) {
+    return { outcome: "failed", posted: false, period: before.period, reason: `Fantrax's preview says the change takes effect in period ${takesEffect}, not the roster's period ${before.period}; nothing was sent`, detail: { mainMsg: preview.fantasyResponse?.mainMsg } };
+  }
   const changes = preview.fantasyResponse?.lineupChanges ?? [];
+  // A line without a player id cannot be matched to a wanted move (audit BUG-111): it is a change nobody asked for.
+  const idless = changes.filter((c) => !c.scorerId);
+  if (idless.length) {
+    return { outcome: "failed", posted: false, period: before.period, reason: "Fantrax's preview lists a change without a player id; nothing was sent", detail: { preview: changes, idless } };
+  }
   const previewIds = new Set(changes.map((c) => c.scorerId).filter(Boolean));
   const wantedIds = new Set(moves.map((m) => m.scorerId));
   const unexpected = [...previewIds].filter((id) => !wantedIds.has(id as string));
@@ -173,6 +235,12 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   }
   const execErrors = responseErrors(exec);
   if (execErrors.length) return { outcome: "failed", posted: true, period: before.period, reason: `Fantrax rejected the lineup: ${execErrors.join("; ")}`, detail: exec.fantasyResponse };
+  // What the execute says it did (audit BUG-093). Another period is a definite miss; illegal-roster messages are left
+  // to the re-read (a save Fantrax shows in place is confirmed, with the messages as warnings).
+  const did = executeModel(exec);
+  if (did.period !== undefined && did.period !== before.period) {
+    return { outcome: "failed", posted: true, period: before.period, reason: `Fantrax applied the change to period ${did.period}, not period ${before.period}`, detail: { rosterLimitPeriod: did.period, illegal: did.illegal } };
+  }
 
   // 3. Confirm only from the re-read.
   let after: FantraxRoster;
@@ -186,7 +254,7 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   const afterBy = new Map(after.players.map((p) => [p.scorerId, rulesSlot(p)]));
   const notShown = moves.filter((m) => afterBy.get(m.scorerId) !== m.to);
   if (notShown.length) {
-    return { outcome: "failed", posted: true, period: before.period, reason: "posted, but the re-read does not show every wanted slot", detail: notShown.map((m) => ({ ...m, shows: afterBy.get(m.scorerId) ?? "(gone)" })) };
+    return { outcome: "failed", posted: true, period: before.period, reason: `posted, but the re-read does not show every wanted slot${did.illegal.length ? ` (Fantrax: ${did.illegal.join("; ")})` : ""}`, detail: notShown.map((m) => ({ ...m, shows: afterBy.get(m.scorerId) ?? "(gone)" })) };
   }
-  return { outcome: "confirmed", posted: true, period: before.period, moves, verifiedAt: new Date(), after: toRulesRoster(after).lineup, preview: previewText };
+  return { outcome: "confirmed", posted: true, period: before.period, moves, verifiedAt: new Date(), after: toRulesRoster(after).lineup, preview: previewText, ...(did.illegal.length ? { warnings: did.illegal } : {}) };
 }

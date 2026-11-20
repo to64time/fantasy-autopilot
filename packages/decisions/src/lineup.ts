@@ -2,7 +2,7 @@
  * Lineup optimizer: the legal lineup with the highest total value. Exact search over slot
  * assignments (rosters are small), with @fa/rules' validateLineup as the final gate.
  */
-import { BENCH, INJURED_RESERVE, type RosterPlayer, type Ruleset, type SlotAssignment, hasErrors, validateLineup } from "@fa/rules";
+import { BENCH, INJURED_RESERVE, type RosterPlayer, type Ruleset, type SlotAssignment, fillableFromBench, hasErrors, validateLineup } from "@fa/rules";
 
 export interface ValuedPlayer extends RosterPlayer {
   /** The number to maximize (expected points, or win-probability contribution). */
@@ -119,13 +119,13 @@ export function emptySlotOverflow(
   const count = (slot: string) => lineup.filter((a) => a.slot === slot).length;
   const over = count(BENCH) - rs.roster.bench;
   const byId = new Map(roster.map((p) => [p.id, p]));
-  const movable = lineup.filter((a) => a.slot === BENCH && !fixed.has(a.playerId)).map((a) => byId.get(a.playerId)).filter((p): p is RosterPlayer => !!p);
   const empty: string[] = [];
   for (const s of rs.roster.starters) {
     const open = s.count - count(s.slot);
     if (open <= 0) continue;
-    // A slot a bench player could take was left empty by choice, not for want of a player: no excuse for the overflow.
-    if (movable.some((p) => p.positions.some((pos) => s.eligible.includes(pos)))) return undefined;
+    // A slot a bench player could take, directly or once movable starters are reassigned (audit BUG-135), was left
+    // empty by choice, not for want of a player: no excuse for the overflow.
+    if (fillableFromBench(rs, byId, lineup, s.slot, (id) => !fixed.has(id))) return undefined;
     for (let i = 0; i < open; i++) empty.push(s.slot);
   }
   if (over < 1 || over > empty.length) return undefined;

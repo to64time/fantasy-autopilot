@@ -10,6 +10,7 @@ import { actions, applyDecision, leagues, openExceptions, raiseException, record
 import { openMemoryDb } from "@fa/db/testing";
 import { eq } from "drizzle-orm";
 import { heldPushOncePerDay } from "../src/lib/alerts";
+import { autoSubmit } from "../src/lib/auto";
 import { illegalPlanPush } from "../src/lib/hawks";
 import { exceptionPushes, executeHawksSubmitted } from "../src/trigger/hawks-execute";
 
@@ -114,6 +115,38 @@ describe("Hawks exceptions are heard (audit BUG-005)", () => {
     await close();
   });
 
+  it("a lineup `auto` submitted is not run once lineups are lowered to Approve; Kyle's own Approve still runs (audit BUG-100)", async () => {
+    const { db, close } = await setup("auto");
+    const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: day }, type: "set_lineup", payload: { lineup: [{ slot: "G", playerId: "03e6u" }], fantraxPeriod: 2 }, actor: "planner:hawks" });
+    expect(await autoSubmit(db, rec.action.id)).toMatchObject({ submitted: true });
+    await db.update(leagues).set({ settings: { automation: { set_lineup: "recommend" } } }).where(eq(leagues.id, "hawks"));
+    const transport = new RecordedTransport({});
+    let opened = 0;
+    const client = () => (opened++, new FantraxClient(transport, "x", { allowWrites: true }));
+    const report = await executeHawksSubmitted(db, { client, now: noon });
+    expect(report.results[0]).toMatchObject({ outcome: "failed", note: expect.stringMatching(/^not run: level now recommend/) });
+    expect(await status(db, rec.action.id)).toBe("failed");
+    expect(opened).toBe(0);
+    expect(transport.posts).toEqual([]);
+    expect(await openExceptions(db, "hawks")).toEqual([]);
+    // A row Kyle approved himself at that level goes on to Fantrax (here the recorded transport has no roster: it fails there, not at the level check).
+    const mine = await approved(db, { lineup: [{ slot: "G", playerId: "03e6u" }], fantraxPeriod: 2 }, "2026-10-22");
+    const next = await executeHawksSubmitted(db, { client, now: noon });
+    expect(next.results.find((r) => r.actionId === mine)!.note).not.toMatch(/level now/);
+    expect(opened).toBe(1);
+    await close();
+  });
+
+  it("Fantrax busy on the roster read leaves the approved lineup approved (audit BUG-115)", async () => {
+    const { db, close } = await setup();
+    const id = await approved(db, { lineup: [{ slot: "G", playerId: "03e6u" }], fantraxPeriod: 2 });
+    const busy = { post: async (url: string) => ({ status: 503, text: "Service Unavailable", finalUrl: url }) };
+    const report = await executeHawksSubmitted(db, { client: () => new FantraxClient(busy, "x", { allowWrites: true }), now: noon });
+    expect(report.results[0]).toMatchObject({ outcome: "skipped", note: expect.stringMatching(/nothing sent; the move stays approved/) });
+    expect(await status(db, id)).toBe("submitted");
+    expect(report.raised).toEqual([]);
+    await close();
+  });
 
   it("an illegal plan's push names the broken rules and says the lineups are held", () => {
     const p = illegalPlanPush("2026-10-21", ["main roster has 16 players (limit 15)"]);

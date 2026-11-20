@@ -84,6 +84,8 @@ export function fantraxTag(icons: unknown): FantraxTag | undefined {
 
 export interface FantraxRoster {
   teamId: string;
+  /** The signed-in manager's own team ids as the answer lists them (`myTeamIds`); empty when it lists none. */
+  myTeamIds?: string[];
   /** The displayed lineup period (daily; Oct 21 2026 = 2). */
   period: number;
   /** Period start, ms since epoch, as Fantrax reports it. */
@@ -214,6 +216,7 @@ export function parseRosterInfo(data: unknown): FantraxRoster {
   const teams = Array.isArray(d.fantasyTeams) ? (d.fantasyTeams as Array<Record<string, unknown>>).map((t) => ({ id: str(t, "id"), name: str(t, "name"), shortName: str(t, "shortName") })).filter((t) => t.id) : [];
   return {
     teamId,
+    myTeamIds: Array.isArray(d.myTeamIds) ? (d.myTeamIds as unknown[]).map(String).filter(Boolean) : [],
     period,
     periodStartMs: typeof sel.displayedStartDate === "number" ? sel.displayedStartDate : undefined,
     periodEndMs: typeof sel.displayedEndDate === "number" ? sel.displayedEndDate : undefined,

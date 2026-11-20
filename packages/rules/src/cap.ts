@@ -241,7 +241,17 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
   const payrollAfter = side.payroll - sum(side.gives.filter(onPayroll)) + sum(incoming.filter(onPayroll));
   const bandBefore = capBand(cap, side.payroll);
   const band = capBand(cap, cap.bandAfterTrade.value ? payrollAfter : side.payroll);
-  const r = bandRule(cap, band, out, inc);
+  let r = bandRule(cap, band, out, inc);
+  // The open provision must not decide a verdict (audit BUG-095): G-League salaries are left out of the payroll (FODS's
+  // reading) yet counted for matching here. When the matching verdict would differ with them left out too, the answer
+  // is the commissioner's, as for apron2-one-for-many.
+  const gLeagueMatched = [...out, ...inc].filter((c) => c.gLeague && !c.twoWay);
+  if (gLeagueMatched.length) {
+    const without = bandRule(cap, band, out.filter((c) => !c.gLeague), inc.filter((c) => !c.gLeague));
+    if (without.verdict !== r.verdict) {
+      r = { ...r, verdict: "unclear", rule: `${names(gLeagueMatched)} ${gLeagueMatched.length > 1 ? "are" : "is"} in a G-League unit: counting ${gLeagueMatched.length > 1 ? "those salaries" : "that salary"} for matching the trade is ${r.verdict} (${r.rule}); left out, as FODS leaves ${gLeagueMatched.length > 1 ? "them" : "it"} out of payroll, it is ${without.verdict} (${without.rule}). Whether G-League salaries count is not written (ask the commissioner: provision g-league-salaries)` };
+    }
+  }
   if (r.verdict !== "legal") findings.push({ level: r.verdict, team: side.team, text: `${side.team}: ${r.rule}`, cite: r.cite });
   const other = cap.bandAfterTrade.value ? bandBefore : capBand(cap, payrollAfter);
   if (other !== band) {
@@ -254,7 +264,7 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
   }
   if (side.mainRoster !== undefined) {
     const max = rs.roster.starters.reduce((s, x) => s + x.count, 0) + rs.roster.bench;
-    const after = side.mainRoster - side.gives.filter((c) => !c.gLeague && !c.ir && !c.twoWay).length + incoming.filter((c) => !c.gLeague && !c.twoWay).length;
+    const after = side.mainRoster - side.gives.filter((c) => !c.gLeague && !c.ir && !c.twoWay).length + incoming.filter((c) => !c.gLeague && !c.ir && !c.twoWay).length;
     if (after > max) findings.push({ level: "note", team: side.team, text: `${side.team} would have ${after} on the main roster (max ${max}): a corresponding move has to be posted with the trade, or it is reversed (Pg. 6 (A))`, cite: rs.roster.source.locator });
   }
   return { ...base, verdict: r.verdict, payrollBefore: side.payroll, payrollAfter, bandBefore, band, allowedIn: r.allowedIn, rule: r.rule, cite: r.cite };
