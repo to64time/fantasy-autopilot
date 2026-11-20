@@ -92,6 +92,27 @@ describe("NBA projection", () => {
     for (const g of history) state = stepState(state, g, pointsOf(ruleset, "G", g), params);
     expect(projectFromState(state, params, "points")?.expected).toBeCloseTo(p.expected, 9);
   });
+  it("D4: a team change folds the new team's first games with the teamChange half-life; absent, nothing changes", () => {
+    const params: NbaFitParams = { ...base, minutes: { halfLife: 3, shrinkGames: 0 }, rate: { halfLife: 0, shrinkMinutes: 0 } };
+    const old = Array.from({ length: 10 }, () => game(2026, 32, 20, { team: "ATL" }));
+    const moved = [game(2026, 18, 10, { team: "BOS" }), game(2026, 18, 10, { team: "BOS" })];
+    const fit = (p: NbaFitParams): NbaFit => ({ version: "t", fittedAt: "t", method: "minutes-rate", params: p });
+    const before = projectNba({ ruleset, position: "G", history: [...old, ...moved], fit: fit(params) })!;
+    const faster = projectNba({ ruleset, position: "G", history: [...old, ...moved], fit: fit({ ...params, teamChange: { halfLife: 1, games: 5 } }) })!;
+    // The faster window moves further toward the new team's 18 minutes; without a change it is the same as before.
+    expect(faster.minutes!).toBeLessThan(before.minutes!);
+    expect(faster.minutes!).toBeGreaterThan(18);
+    const stayed = projectNba({ ruleset, position: "G", history: old, fit: fit({ ...params, teamChange: { halfLife: 1, games: 5 } }) })!;
+    expect(stayed.minutes).toBeCloseTo(projectNba({ ruleset, position: "G", history: old, fit: fit(params) })!.minutes!, 9);
+    // The first game for the new team is projected from the old window alone (no game for the new team folded yet).
+    const firstNight = projectNba({ ruleset, position: "G", history: old, fit: fit({ ...params, teamChange: { halfLife: 1, games: 5 } }) })!;
+    expect(firstNight.minutes).toBeCloseTo(32, 9);
+    // After `games` new-team games the window's own half-life is back.
+    let s = emptyState();
+    for (const g of [...old, ...Array.from({ length: 7 }, () => game(2026, 18, 10, { team: "BOS" }))]) s = stepState(s, g, pointsOf(ruleset, "G", g), { ...params, teamChange: { halfLife: 1, games: 5 } });
+    expect(s.sinceChange).toBe(7);
+    expect(s.team).toBe("BOS");
+  });
   it("applies the context factors multiplicatively", () => {
     const params: NbaFitParams = { ...base, context: { home: 1.02, away: 0.98, backToBack: 0.95, opponentExponent: 1 } };
     const history = [game(2026, 30, 20)];

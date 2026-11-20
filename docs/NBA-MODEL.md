@@ -3,6 +3,52 @@
 The NFL model's evidence is in `docs/MODEL.md`; this is the NBA counterpart. Same rule (CLAUDE.md → Models): a layer
 ships only after its sources, hypotheses, baselines and backtest are written down, and only if it beats what is live.
 
+## D4 — a team change, pre-registered (Nov 19, 2026, before the run)
+Written and committed before `pnpm backtest:nba:d4 --record` runs; nothing below changes after the run.
+
+- **Question:** does the live model (`nba-daily-v1.4`) over-project a player's first games for a new team, and does a
+  level factor or a faster minutes window fix that without hurting his later games?
+- **Where it came from (forking paths, said up front):** the November audit's exploratory look (AUDIT-2026-11.md §4.5,
+  exploratory (d), live 2027 data) saw a summer mover's first game over-projected by +6.96 points (27.2 projected minutes
+  vs 20.5 played) and +0.72 in games 2-5. D1's train fit (2024-2025) put movers' first ten team games 8-10% high
+  (C3's factors 0.922 / 0.905 / 0.966). The test season 2026 has not been looked at for movers.
+- **Hypothesis:** a player's minutes window carries his old role into the new team. His first game for it is projected
+  from the old team's games alone, so only a level correction can move it; after that, the 3-game minutes half-life
+  holds the old role for a few games more than it should.
+- **Who is a mover:** a regular-season row whose team differs from the team of the player's previous row (any earlier
+  row in the fold, 2023 included, played or not): a summer move or an in-season trade. `g` = the number of games he has
+  played for the new team, this one included (1 = his first game played for it). A player with no earlier row (a
+  rookie) is not a mover. Rows reported by `g` bucket: 1, 2-5, 6-10, and by kind (summer / in-season, descriptive only).
+- **Data (H0's harness):** 2023 as burn-in (folded, never scored), train 2024-2025, test 2026; 2027 is the holdout,
+  scored once after its regular season (its movers have not been looked at beyond the audit's first-game figure). Rows:
+  the decision band (played, V0's mean of the last 15 at 15+, every variant projecting).
+- **Baseline:** `nba-daily-v1.4` as shipped (`fixtures/models/nba-v1.json`).
+- **Candidates (all fitted on train only):**
+  - **R1, a level factor:** v1.4's E[points | plays] × f[b] for a mover's rows, b the bucket of `g` (1, 2-5, 6-10; 1
+    otherwise): Σ actual ÷ Σ predicted on train band rows of that bucket, shrunk toward 1 with 100 pseudo-rows.
+  - **R2, a faster minutes window:** for a mover's first `k` games played for the new team the minutes window folds with
+    half-life `h` instead of 3 (`teamChange` in the fit's params, absent from the live fit); grid `h` ∈ {1, 1.5, 2} ×
+    `k` ∈ {5, 10}, the pair with the lowest train band RMSE over movers' rows with `g` 2-10. R2 cannot move `g` = 1 (no
+    game for the new team is folded yet); it is the "fix it in the state" alternative.
+  - **R3:** R2's pair with R1's factors refitted on R2's train predictions (same buckets, same shrinkage).
+- **Selection:** the candidate with the lowest train band RMSE over movers' rows with `g` 1-10.
+- **Gates on the test season, for the selected candidate (all must pass):**
+  - **P1:** v1.4's band bias over movers' rows with `g` 1-5 is positive with z ≥ the ledger's bar (2026 has served 33
+    comparisons; D4 adds 3, so 36 and the bar is z 3.0), two-way clustered by day and player.
+  - **P2:** the candidate's |band bias| on movers' `g` = 1 rows is at most half of v1.4's, and so is its |bias| over
+    `g` 1-5.
+  - **G1:** on movers' rows with `g` 2-10 the candidate's band MSE is not above v1.4's by more than one two-way SE
+    (paired squared-error difference).
+  - **G2:** over the whole test season, band MSE not above v1.4's by more than one two-way SE, and league-like lineup
+    points (4 leagues × 30 rosters of 15, H0) not below v1.4's by more than one two-way SE.
+- **Then:** a pass goes to Kyle with the numbers; nothing goes live without his OK, and then as a new fixture version
+  with the production code (the team-change count in the live projection). A fail keeps v1.4, and the 2027 holdout
+  reports every candidate beside it at season's end. Every candidate's numbers are reported either way.
+- **Not tested here:** a traded player's P(plays) in his first games (travel, physicals; the band holds played rows
+  only), and the rate (points per minute) on the new team apart from the level factor.
+- **Recorded:** `--record` adds the 3 comparisons to `docs/backtest/ledger.json`; the report is
+  `docs/backtest/nba-d4.json`.
+
 ## D1 — the early-season level, pre-registered (Nov 19, 2026, before the run)
 Written and committed before `pnpm backtest:nba:d1 --record` runs; nothing below changes after the run.
 
