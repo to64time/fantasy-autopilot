@@ -6,6 +6,20 @@ entries as they were written.
 
 ---
 
+## Session 4f, Thu Nov 19 (6:40-7:20 PM PST) — the after-deploy check (branch `claude/adoring-wright-hxycan`)
+A cloud chat on this repo from `main` at `7c940e2`; Kyle pasted Session 4e's report. Production read with SQL only;
+nothing written to the database.
+- **Hawks, Nov 19:** the 9:00 save confirmed (Thybulle, Achiuwa to the bench; Trent, I. Jackson in); the 15:00 plan and
+  the 16:30 pre-tip run made no change; the 16:30 run left the first `hawks-daily` heartbeat. The Oct 23 row is still
+  `awaiting_approval`.
+- **The PC loop is back:** Yahoo's `login-challenge` (4:35 PM) resolved "signed in again on the PC (login)" at 4:38 PM, a
+  roster import at 4:39 PM, and `pc:DESKTOP-L652VNE` has held the lease since 5:36 PM with passes through 7:09 PM. No
+  Yahoo session is sealed for the cloud yet (`browser_sessions` empty).
+- **A false alarm:** the open `job-missed` "daily-planner did not finish on 2026-11-19" (3:37 PM) came from the watchdog
+  (PR #107) going live after the 4 AM planner, which ran before heartbeats existed; the first heartbeats are 3:45 PM
+  (`plan-and-alert`) and 4:30 PM (`hawks-daily`). Every run it booked happened. It closes after three days.
+- HANDOFF rewritten.
+
 ## Session 4e, continued, Thu Nov 19 (5:45-6:15 PM PST) — shipped; D4 run (branch `claude/nice-noether-6x6tnq`)
 - **Kyle (multiple choice): "PR, merge, deploy"**, then "start D4 once it's deployed".
 - **Shipped:** PR #109 opened 5:49 PM PST; CI `check` green 6:06 PM PST; merged 6:06 PM PST (`61e8b19`). **Deploy jobs**
