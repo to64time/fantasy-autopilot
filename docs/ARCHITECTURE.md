@@ -150,7 +150,9 @@ When a change alters what a section below says, update the section in the same c
   2012-2016, test 2018-2025 scored once; `docs/backtest/nba-y1.json`; failed, nothing live changed),
   `pnpm backtest:nba:y1:picks [--record]` (Y1-P, `nba-y1-picks.ts`: the live pick values' level on rolling drafts
   2015-2025, the spread values, S1 and the round means against Y1's veterans; a measurement,
-  `docs/backtest/nba-y1-picks.json`);
+  `docs/backtest/nba-y1-picks.json`), `pnpm backtest:nba:y1:fix [--record]` (Y1-F, `nba-y1-fix.ts`: the pick values
+  rebuilt from recent drafts, `fitDraftWeighted` / `roundSpreadWeighted` with a window or a half-life, chosen on drafts
+  2015-2019, tested on 2020-2025; passed with half-life 2, `docs/backtest/nba-y1-fix.json`);
   `packages/planner/src/nba/dynasty.ts` (`nbaDynastyValues`: later seasons by curve / draft slot / undrafted / none,
   flags for a lost season or an unknown age; `dynastyPlayerInputs`; `pickWindowValues` / `dynastyPickTable`) and
   `nba/trade.ts` `gradeNbaDynastyTrade` (Kyle's window: five seasons, each lineup-weighted, ±0.5 points a game; **the

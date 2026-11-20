@@ -280,6 +280,35 @@ it after Y1-P (Nov 19, multiple choice: "Pre-register a fix").
   and logs 1 comparison in the ledger. Code: `@fa/backtest` `nba-y1-fix.ts`, `tools/backtest-nba-y1-fix.ts`
   (`pnpm backtest:nba:y1:fix`).
 
+### Y1-F. Results (Nov 19, 2026, 8:12 PM PST; `pnpm backtest:nba:y1:fix --record`, `docs/backtest/nba-y1-fix.json`)
+The rules were committed before this run (`cf04de2`, written 7:58 PM, pushed 8:11 PM PST after PR #113 merged).
+
+**F\* (half-life 2 drafts) passes all three gates; H1 holds.** It goes to Kyle; nothing is live until he says.
+
+| Test drafts 2020-2025 | Live (all drafts) | F\* (half-life 2) | Gate |
+|---|---|---|---|
+| Seconds, spread values | −37.1% ± 5.9 | **−10.9% ± 9.0** | Q1: within ±15% and under half: passes |
+| Firsts, spread values | −1.9% ± 1.3 | −3.4% ± 1.4 | Q2: at most 5%: passes |
+| Rookies, S1 per-pick summary | 1,831 | 1,825 (−5.9 ± 2.0) | Q3: not worse: passes |
+| S1 level, firsts / seconds | +5.7% / −28.8% | +1.2% / −8.7% | reported |
+
+The seconds by career year 1-4, predicted vs realized (the spread values): live 152 / 240 / 261 / 283 against 227 / 348 /
+381 / 549; F\* 202 / 327 / 382 / 422. By draft, F\*'s seconds range from −26% to +31% (live −48% to −10%). The firsts move
+little: F\* raises year 1 (828 → 864 against 991 realized) and lowers years 3-4 (1,103 / 1,094 → 1,034 / 1,055 against
+1,060 / 1,036).
+
+**What F\* would ship** (refit on every draft through 2026, half-life 2; career years 1-5):
+- spread values, firsts **999 / 1,031 / 1,055 / 1,034 / 1,029** (live 866 / 1,050 / 1,090 / 1,078 / 1,066);
+- spread values, seconds **229 / 361 / 382 / 536 / 470** (live 168 / 265 / 300 / 367 / 340);
+- S1 and its round means rebuilt the same way (`docs/backtest/nba-y1-fix.json` → refit).
+A coming first's window value rises about 2%, a coming second's about 37%.
+
+**Caveats, named:** a half-life of 2 drafts rests on about 3-4 drafts' worth of outcomes, so the values will move more
+from one refit to the next than today's; the seconds' SE is wide (±9 points); the test drafts were part of Y1-P's
+look (the ledger marks it); the round-1 tilt toward veterans that Y1-P found (about 6 points) is not touched; and the
+byRank ratios stay as fitted on the old values. The 2026 draft's first season (after the 2027 season) is the first
+clean check.
+
 ## Kyle's decisions (Oct 27, 2026, multiple choice)
 - **Window: 5 seasons, each later one worth 0.9 of the one before** (the current season 1, then 0.9, 0.81, 0.729,
   0.6561). The Hawks trade verdict moves to this weighted value; this season's number stays beside it.

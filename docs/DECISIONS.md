@@ -130,6 +130,8 @@ session log (`docs/history/`) has the conversations.
   `docs/NBA-DYNASTY.md` → Y1); the handoff update, "PR and merge" (PR #111).
 - After Y1 (about 7:35 PM PST): Y1's branch, "PR and merge" (PR #112, no deploy); the next step, "Measure the picks"
   (Y1-P, the picks' level on rolling drafts, a measurement; it ran at 7:51 PM PST, `docs/NBA-DYNASTY.md` → Y1-P).
+- After Y1-P (about 7:53 PM PST): Y1-P's branch, "PR and merge" (PR #113, no deploy); the seconds, "Pre-register a fix"
+  (Y1-F, recent-era pick values; it ran at 8:12 PM PST and passed, `docs/NBA-DYNASTY.md` → Y1-F; shipping waits for his OK).
 
 ---
 
