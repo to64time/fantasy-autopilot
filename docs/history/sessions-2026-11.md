@@ -6,6 +6,19 @@ entries as they were written.
 
 ---
 
+## Session 4f, continued, Thu Nov 19 (7:35-8:00 PM PST) — Y1-P, the picks' level (branch `claude/adoring-wright-hxycan`)
+- **Kyle (multiple choice): Y1's branch "PR and merge"** (PR #112, CI green 7:47 PM, merged 7:51 PM PST; no deploy) and,
+  for the next step, **"Measure the picks"**.
+- **Pre-registered** (`dd3215b`, written 7:49 PM, pushed 7:51 PM PST after the merge, before the run): the live pick
+  values (the round spread values, every league pick), S1 for a rookie, and the round means, on rolling origins (each
+  from the outcomes known at its origin), test drafts 2015-2025 (study B's), against Y1's veteran levels; the reading
+  fixed in advance (a tilt if the firsts run 3+ points and 2+ SEs below the lowest veteran path). Data checks before the
+  commit: the fit on every draft reproduces the shipped spread values exactly and the Nov 5 S1 refit.
+- **Run with `--record` at 7:51 PM PST.** Firsts (spread) +1.4% ± 3.2 against the veterans' +7.8% to +10.6%: **a tilt
+  by the rule, at the edge** (gap 6.4 points, 2 SEs 6.3). **Seconds −43.6% ± 4.2**: recent second-rounders produced
+  50-120% more than the history says, in all 11 test drafts (S1 −33%, the round means −38%). Nothing live changes; the
+  ledger logs the look with 0 comparisons. Details: `docs/NBA-DYNASTY.md` → Y1-P.
+
 ## Session 4f, continued, Thu Nov 19 (7:10-7:45 PM PST) — study Y1 (branch `claude/adoring-wright-hxycan`)
 - **Kyle (multiple choice): "Start study Y1"** and, for the handoff update, **"PR and merge"**: PR #111 merged 7:30 PM
   PST after CI `check` went green (docs only, no deploy). The branch was restarted from the new main.

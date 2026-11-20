@@ -146,6 +146,12 @@
         "comparisons": 3,
         "suggestedBySeason": true,
         "note": "suggested by the audit's look at study A's test slice (F3) and study C's level column"
+      },
+      {
+        "date": "2026-11-19",
+        "study": "Y1-P: the picks' level (drafts 2015-2025, rolling; descriptive)",
+        "comparisons": 0,
+        "note": "a measurement on study B's draft samples, no candidate; it reads Y1's veteran levels"
       }
     ]
   }

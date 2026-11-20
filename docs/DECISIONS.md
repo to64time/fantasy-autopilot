@@ -128,6 +128,8 @@ session log (`docs/history/`) has the conversations.
 - Session 4f (about 7:10 PM PST), after a read-only check of production: the next study, "Start study Y1" (the aging
   curve's level, pre-registered on H0's harness; it ran at 7:33 PM PST and failed, `nba-dynasty-v1.4` stays,
   `docs/NBA-DYNASTY.md` → Y1); the handoff update, "PR and merge" (PR #111).
+- After Y1 (about 7:35 PM PST): Y1's branch, "PR and merge" (PR #112, no deploy); the next step, "Measure the picks"
+  (Y1-P, the picks' level on rolling drafts, a measurement; it ran at 7:51 PM PST, `docs/NBA-DYNASTY.md` → Y1-P).
 
 ---
 

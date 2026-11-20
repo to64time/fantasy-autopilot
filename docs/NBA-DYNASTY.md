@@ -195,6 +195,37 @@ picked it after Y1 (Nov 19, multiple choice: "Measure the picks").
 - **Recorded:** `--record` measures once, writes `docs/backtest/nba-y1-picks.json` (with the inputs' sha256) and logs the
   look. Code: `@fa/backtest` `nba-y1-picks.ts`, `tools/backtest-nba-y1-picks.ts` (`pnpm backtest:nba:y1:picks`).
 
+### Y1-P. Results (Nov 19, 2026, 7:51 PM PST; `pnpm backtest:nba:y1:picks --record`, `docs/backtest/nba-y1-picks.json`)
+The rules were committed before this run (`dd3215b`, pushed 7:51 PM PST after PR #112 merged; written 7:49 PM).
+
+**The reading, as registered: a tilt, at the edge.** The league's firsts run **+1.4% ± 3.2** on the window against the
+veterans' +7.8% to +10.6%: a gap of 6.4 points, just over 2 SEs (6.3). So the grade favours veterans over firsts by
+about 6 points of value in each later season, but the evidence is only just strong enough. **The seconds are the larger
+finding: they run 44% *low*.**
+
+| Measure (test drafts 2015-2025, rolling) | Round 1: window level ± SE · by career year | Round 2: window level ± SE · by career year |
+|---|---|---|
+| **League picks: spread values** (origin d − 1, years 1-4) | **+1.4% ± 3.2** · −9.2% / +1.8% / +8.1% / +6.3% | **−43.6% ± 4.2** · −34.6% / −34.7% / −43.6% / −55.3% |
+| Rookies: slot curve S1 (origin d, years 2-5) | +7.5% ± 4.2 · +1.9% / +9.2% / +7.8% / +13.0% | −33.3% ± 3.9 · −27.1% / −28.6% / −38.1% / −41.5% |
+| Round means R0 (origin d − 1, years 1-4) | +5.2% ± 3.8 · −6.2% / +3.6% / +12.4% / +11.0% | −38.1% ± 3.8 · −32.9% / −32.8% / −38.0% / −48.4% |
+
+The values behind round 2's spread line: predicted 141 / 221 / 231 / 242 a season against a realized 215 / 338 / 410 /
+541. By draft, the seconds' spread level is negative in all 11 test drafts (−8% to −61%; 2022 the smallest). The firsts'
+spread level scatters around 0 (2016 +30%, 2018 −9%, 2025 −21% on its first year only).
+
+**What it says:**
+- **Firsts against veterans:** a tilt of about 6 points a later season, at the edge of the rule. For a rookie valued
+  from his slot (S1), the firsts run +7.5%, like the veterans: no tilt there. Within the firsts, the first career year
+  runs low (−9%: rookies play more now) and years 3-4 run high (+6% to +8%), like the veterans.
+- **Seconds:** recent drafts' second-rounders produced 50-120% more than the rolling history says, steadily, by every
+  measure. The live pick values, built on every draft since 2003, undervalue a second by about 40%: roughly 100-300
+  points a season against the realized value. Likely reasons (not tested here): two-way contracts since 2017 give
+  second-rounders NBA minutes, and fewer are stashed abroad than in the 2000s. Against veterans the gap is about 51
+  points of value; in a grade, a second at the bench weight moves about one verdict unit (±0.5 a game) per pick.
+- **Nothing changes live** (a measurement). The ledger logs the look with 0 comparisons. Any fix was suggested by these
+  test drafts, so a new study would need its own split, and the cleanest check is the next drafts' first seasons (the
+  2026 draft's rookie year is the 2027 holdout).
+
 ## Kyle's decisions (Oct 27, 2026, multiple choice)
 - **Window: 5 seasons, each later one worth 0.9 of the one before** (the current season 1, then 0.9, 0.81, 0.729,
   0.6561). The Hawks trade verdict moves to this weighted value; this season's number stays beside it.
