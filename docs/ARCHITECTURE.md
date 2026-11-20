@@ -144,7 +144,10 @@ When a change alters what a section below says, update the section in the same c
   A2, flagged)**; fit `fixtures/models/nba-dynasty-v1.json`), `pnpm backtest:nba:dynasty` (the pre-registered study on
   2003-2026 from `data/raw/nba/history/`, NBA-Stats ages for the fit only, `docs/backtest/nba-dynasty.json`;
   `--write-fit`), `pnpm backtest:nba:dynasty:start` (study C, `docs/backtest/nba-dynasty-start.json`; `--write-fit`
-  adds `aging.start`);
+  adds `aging.start`), `pnpm backtest:nba:y1 [--record]` (study Y1, Nov 19 2026, `packages/backtest/src/nba-y1.ts`:
+  the curve's level on rolling origins, every model refit at each origin on the pairs known then; the six paths A2
+  k 1-5 and C2 at each checkpoint; L1 a level ratio, L2 availability × rate, L3 with the era's availability; validation
+  2012-2016, test 2018-2025 scored once; `docs/backtest/nba-y1.json`; failed, nothing live changed);
   `packages/planner/src/nba/dynasty.ts` (`nbaDynastyValues`: later seasons by curve / draft slot / undrafted / none,
   flags for a lost season or an unknown age; `dynastyPlayerInputs`; `pickWindowValues` / `dynastyPickTable`) and
   `nba/trade.ts` `gradeNbaDynastyTrade` (Kyle's window: five seasons, each lineup-weighted, ±0.5 points a game; **the

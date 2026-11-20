@@ -35,6 +35,7 @@
     "backtest:nba:h0": "tsx tools/backtest-nba-h0.ts",
     "backtest:nba:d1": "tsx tools/backtest-nba-d1.ts",
     "backtest:nba:d4": "tsx tools/backtest-nba-d4.ts",
+    "backtest:nba:y1": "tsx tools/backtest-nba-y1.ts",
     "backtest:roster": "tsx tools/backtest-roster.ts",
     "backtest:roster:merge": "tsx tools/backtest-roster-merge.ts",
     "backtest:roster:rescore": "tsx tools/backtest-roster-rescore.ts",

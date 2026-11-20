@@ -104,5 +104,49 @@
         }
       ]
     }
+  },
+  "dynasty": {
+    "role": "test",
+    "origins": [
+      2018,
+      2025
+    ],
+    "about": "The dynasty layer's test set (docs/NBA-DYNASTY.md): aging-curve samples with origins 2018-2025 and outcomes through 2026, scored by studies A, A-2, C and Y1. The draft-slot study (B) scores drafts 2015-2025, a different sample, and is not counted here. Season 2027 (origin 2026's k = 1) is the holdout.",
+    "looks": [
+      {
+        "date": "2026-10-28",
+        "study": "A: B1, A1, A2 against B0 (A* chosen on train)",
+        "comparisons": 3
+      },
+      {
+        "date": "2026-10-28",
+        "study": "A-2: skip and skip-aged against as-is (lost-season players, origins 2018-2024)",
+        "comparisons": 2
+      },
+      {
+        "date": "2026-10-28",
+        "study": "C: C1 and C2 against A2 at five checkpoints",
+        "comparisons": 10
+      },
+      {
+        "date": "2026-11-05",
+        "study": "audit re-run of A, A-2, B and C on the fixed harness",
+        "comparisons": 0,
+        "note": "the same comparisons scored again, not new hypotheses"
+      },
+      {
+        "date": "2026-11-19",
+        "study": "audit F3: A2's level by k on study A's test slice, and the top-450 availability by season",
+        "comparisons": 0,
+        "note": "exploratory; it suggested Y1"
+      },
+      {
+        "date": "2026-11-19",
+        "study": "Y1: the aging curve's level (L1 W=5, L2, L3 against rolling A2 / C2)",
+        "comparisons": 3,
+        "suggestedBySeason": true,
+        "note": "suggested by the audit's look at study A's test slice (F3) and study C's level column"
+      }
+    ]
   }
 }
