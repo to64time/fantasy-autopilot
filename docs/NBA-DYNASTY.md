@@ -315,6 +315,51 @@ clean check.
 snapshot) as it was. Every pick table follows (`pickWindowValues`: the plan, the map, the brainstorm, the Trades page),
 and a rookie valued by his slot.
 
+## Y1-L — the veterans' level, a level-only correction, pre-registered (Nov 19, 2026, before the run)
+Written and committed before `pnpm backtest:nba:y1:level --record` runs; nothing below changes after the run. Kyle asked
+for it after v1.5 shipped (Nov 19: "start the veterans' level-only correction study").
+
+- **Question:** Y1 found the live curve's later seasons (A2; C2 from a team's 5th game) 8-11% high, and its candidates
+  that moved the level also moved the order. Does one factor per path and horizon, applied to the live curve's own
+  numbers, bring the level near the truth while keeping its accuracy and its order?
+- **The correction, fixed here: the era ratio.** At origin `t`, for each path and horizon `k`, the live prediction ×
+  `Ē_recent ÷ Ē_fit`: `Ē_recent` is the mean era availability (the audit's rate-weighted statistic, as in Y1's L3) of
+  seasons `t − 2 … t`; `Ē_fit` is the mean era availability of the outcome seasons of the fit's slice pairs on that path
+  and horizon (outcome season ≤ `t`). Every input is known at the origin; nothing is fitted to outcomes; the order
+  within a horizon does not change. The mechanism: `P = A × R`, and the fit learned `A` from an era when the best
+  players played more.
+- **Forking paths, said up front:** no post-2017 season is unseen. Y1's test origins (2018-2025) and their per-origin
+  baseline levels have been read, and the era statistic's path is known, so how the correction scores there is largely
+  foreseeable: early origins stay high (their factor is about 0.98-0.99; the drop had not happened yet), later ones
+  come near 0. The run on those origins is therefore **provisional, a no-harm check**, and the ledger marks it. **The
+  binding check is the 2026-27 season**, the frozen holdout: after it, every horizon gains one out-of-sample point
+  (origins 2022-2026, the diagonal ending in 2027).
+- **Inputs only, run before this commit (no outcome read):** the factors at k = 2 by origin, 2018 0.990, 2019 0.980,
+  2020 0.962, 2021 0.954, 2022 0.941, 2023 0.944, 2024 0.951, 2025 0.955, 2026 0.944 (the same on every path to the
+  third decimal). **At the live origin 2026:** A2 0.944 / 0.945 / 0.948 / 0.950 for k = 2-5, C2 0.944 / 0.946 / 0.949
+  / 0.951 at every checkpoint: a veteran's later seasons about 5-6% lower.
+- **The provisional gates, on Y1's test origins 2018-2025, rolling as Y1, all six paths (all must pass):**
+  - **V1, the level:** on every path the corrected window level over k = 2-5 (the horizons the live window uses; k = 1
+    is the daily projection's) is closer to 0 than the live curve's, and not below −3% (no overshoot).
+  - **V2, accuracy:** Y1's G1 (the slice summary not above the live curve's by more than one jackknife SE).
+  - **V3, the order:** Y1's G2 (the rank correlation not below the live curve's by more than one SE).
+  - Reported, not gated: k = 1, every per-origin level, and the settled era (origins 2021-2025, suggested by Y1's
+    per-origin table).
+- **The binding check, after the 2026-27 regular season** (`pnpm backtest:nba:y1:level --final-holdout`, refused
+  before Apr 20 2027): on the 2027 diagonal (k = 2-5; each pair from the fit and the factor at its own origin), per path,
+  the pooled level `Σ predicted ÷ Σ realized − 1` of the live curve and the corrected one. **The correction stays if it
+  is closer to 0 on at least 4 of the 6 paths and within ±5% on at least 4; otherwise the uncorrected curve comes
+  back** (a new fixture version). One season moves every path together, so the 6 paths are close to one look; the
+  ledger logs it as 1 comparison. k = 1 (origin 2026) is reported.
+- **Then:** a provisional pass goes to Kyle: ship now (as `nba-dynasty-v1.6`, the factors at origin 2026 in the fit
+  and both curves multiplied in `@fa/models`), with the spring check binding, or wait for the spring. A provisional fail
+  ships nothing.
+- **Not in this study:** a factor that varies by age or level (the correction is one number per path and horizon), the
+  current season's own value, and the picks (v1.5).
+- **Recorded:** `--record` writes `docs/backtest/nba-y1-level.json` (with the inputs' sha256) and logs 1 comparison,
+  marked as suggested by the test origins. Code: `@fa/backtest` `nba-y1-level.ts`, `tools/backtest-nba-y1-level.ts`
+  (`pnpm backtest:nba:y1:level`).
+
 ## Kyle's decisions (Oct 27, 2026, multiple choice)
 - **Window: 5 seasons, each later one worth 0.9 of the one before** (the current season 1, then 0.9, 0.81, 0.729,
   0.6561). The Hawks trade verdict moves to this weighted value; this season's number stays beside it.
