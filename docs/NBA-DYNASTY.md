@@ -94,6 +94,64 @@ says why.
   (`pnpm backtest:nba:y1`; without `--record` it prints the validation table, the selected candidate and a reproduction
   of study A's published 2017-fit level, nothing else of the test origins).
 
+### Y1. Results and decision (Nov 19, 2026, 7:33 PM PST; `pnpm backtest:nba:y1 --record`, `docs/backtest/nba-y1.json`)
+The rules were committed at 7:32 PM PST (`fbf976e`), before this run.
+
+**Y1 fails; `nba-dynasty-v1.4` stays.** The live process does run high (H1 holds), but the selected candidate (L1 at
+W = 5) only trims the level, and the one candidate that removes it (L3) costs accuracy and rank on the paths used in
+season.
+
+**The level on the test origins** (window level on the slice; the baseline's jackknife SE in brackets):
+
+| Path | Baseline (rolling, live) | L1 W=5 (Y\*) | L2 | L3 | The 2017 fit (the audit's measure) |
+|---|---|---|---|---|---|
+| A2, k 1-5 | **+8.9%** (±0.4) | +6.0% | +10.2% | +3.4% | +10.1% |
+| C2 N=5, k 2-5 | **+7.8%** (±0.6) | +7.7% | +8.1% | +2.7% | +8.6% |
+| C2 N=10 | **+8.0%** (±0.4) | +7.5% | +7.8% | +1.9% | +8.9% |
+| C2 N=20 | **+9.1%** (±0.4) | +8.2% | +7.6% | +1.4% | +10.1% |
+| C2 N=41 | **+10.0%** (±0.4) | +8.6% | +7.0% | +0.8% | +10.9% |
+| C2 N=60 | **+10.6%** (±0.4) | +8.8% | +6.6% | −0.2% | +11.7% |
+
+**Accuracy and rank** (slice RMSE summary, candidate − baseline ± jackknife SE; Spearman of the window value, origins
+2018-2021, difference ± SE):
+
+| Path | Baseline summary · ρ | L1 W=5 | L2 | L3 |
+|---|---|---|---|---|
+| A2 | 2,051 · 0.772 | −4.2 ± 1.7 · 0.000 | −0.1 ± 14.1 · −0.004 ± 0.004 | −16.8 ± 16.6 · −0.003 ± 0.005 |
+| C2 N=5 | 1,850 · 0.732 | −0.8 ± 3.0 · 0.000 | +6.9 ± 5.8 · −0.009 ± 0.003 | +8.5 ± 4.0 · −0.011 ± 0.003 |
+| C2 N=10 | 1,811 · 0.742 | −1.8 ± 3.0 · 0.000 | +3.2 ± 7.6 · −0.007 ± 0.005 | +4.0 ± 6.2 · −0.008 ± 0.005 |
+| C2 N=20 | 1,776 · 0.760 | −3.2 ± 3.3 · 0.000 | +9.5 ± 7.1 · −0.012 ± 0.005 | +15.2 ± 4.8 · −0.015 ± 0.005 |
+| C2 N=41 | 1,723 · 0.789 | −4.1 ± 3.3 · 0.000 | +9.7 ± 8.2 · −0.012 ± 0.004 | +20.0 ± 6.3 · −0.016 ± 0.004 |
+| C2 N=60 | 1,685 · 0.808 | −4.8 ± 3.1 · 0.000 | +4.7 ± 7.4 · −0.011 ± 0.004 | +15.5 ± 6.8 · −0.015 ± 0.004 |
+
+Age pairs (A path): baseline 73.2%, L1 73.2%, L2 73.7%, L3 73.6%.
+
+**The gates for Y\* (L1 at W = 5):** P0 passes (the baseline is above +3% on every path). **P1 fails**: no path comes
+within ±3% (A2 +6.0%; C2 +7.5% to +8.8%), and its cells reach +10.3% (A2 k = 4) and +12.4% (C2 N=60 k = 4). G1 passes
+(its summary is a little lower on every path). G2 passes (a ratio per k leaves the ranking as it was). **H1 holds**
+(the baseline is above +3% on all six paths); **H2 fails**. For the record, L2 fails P1, G1 and G2; L3, not selected,
+would have failed P1 (A2 +3.4%), G1 (C2 at N = 5, 20, 41 and 60, by 2-3 SEs) and G2 (C2 by about 3 SEs).
+
+**What it says:**
+- **The level problem is real for the live process, not only the frozen 2017 fit.** Refitting every season removes
+  about one point of the 8-12% (A2 +10.1% → +8.9%), and every test origin runs high on its own (A2 +6.5% to +10.2% by
+  origin; C2 +6.0% to +13.9%). The later seasons of every curve-valued player are worth about 8-11% less than the window
+  says.
+- **Where it matters:** between two curve-valued players the error mostly cancels (both sides are high by a similar
+  share), so player-for-player verdicts barely move. Against a draft pick (S1, a separate component whose level against
+  today's draftees has not been measured this way) a veteran's later seasons are favoured by up to that share. That is
+  the tilt the audit named; Y1 confirms the veterans' half of it.
+- **L3's era term moves the level but not the order.** It brings five of six paths within 3% by scaling availability
+  with the era statistic, but it also re-ranks players, slightly worse (ρ −0.015 on the C paths). A correction that
+  moves only the level would need to keep the baseline's ranking.
+- **Post hoc (not a test, said as such):** L1's per-origin level falls once its five-season window holds only
+  post-2017 seasons: A2 +6.9% to +9.2% at origins 2018-2021, +1.6% to +2.3% at 2022-2025; C2 +2.3% to +7.7% at
+  2022-2024. A ratio from the newest seasons may hold the level from here on, but that idea came from these test
+  origins, so only later seasons can check it.
+
+**Then:** nothing changes live. The 2027 holdout (origin 2026's k = 1, after Apr 20 2027) reports the baseline and L1-L3
+side by side. The ledger's dynasty test set is at 18 comparisons.
+
 ## Kyle's decisions (Oct 27, 2026, multiple choice)
 - **Window: 5 seasons, each later one worth 0.9 of the one before** (the current season 1, then 0.9, 0.81, 0.729,
   0.6561). The Hawks trade verdict moves to this weighted value; this season's number stays beside it.

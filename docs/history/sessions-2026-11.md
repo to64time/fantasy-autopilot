@@ -6,6 +6,25 @@ entries as they were written.
 
 ---
 
+## Session 4f, continued, Thu Nov 19 (7:10-7:45 PM PST) — study Y1 (branch `claude/adoring-wright-hxycan`)
+- **Kyle (multiple choice): "Start study Y1"** and, for the handoff update, **"PR and merge"**: PR #111 merged 7:30 PM
+  PST after CI `check` went green (docs only, no deploy). The branch was restarted from the new main.
+- **Data:** the 2003-2026 history files downloaded again to `data/raw/nba/history/` (75 files, 97 MB). The
+  sportsdataverse release had been refreshed in place since Nov 5: study A's own tool now gives A2's test level 886 /
+  807 / 718 / 622 / 528 (k = 1-5; the committed report reads 886 / 807 / 719 / 623 / 530) and CV 1690.1 (was 1686.3).
+  Y1's report records every input's sha256.
+- **Pre-registered and committed at 7:32 PM PST (`fbf976e`), before the run:** rolling origins (every model refit at
+  each origin on the pairs known then, the live process), six paths (A2 k 1-5; C2 at N = 5, 10, 20, 41, 60), candidates
+  L1 (a level ratio from the newest W seasons), L2 (availability × per-game rate), L3 (L2 + the era's availability),
+  selection on validation origins 2012-2016, gates on test origins 2018-2025. Validation chose **L1 at W = 5**. Two fixes
+  before the commit, neither from a test number: the era term first used the unweighted availability, not the audit's
+  rate-weighted statistic; and the reproduction above. The ledger gained the dynasty test set (15 earlier comparisons).
+- **Run with `--record` at 7:33 PM PST. Fails; `nba-dynasty-v1.4` stays.** The live process runs high on every path
+  (A2 +8.9% ± 0.4, C2 +7.8% to +10.6%; the frozen 2017 fit +8.6% to +11.7%). L1 trims it only to +6.0% / +7.5-8.8% (P1
+  fails; G1 and G2 pass). L2 changes little and loses rank. L3 (not selected) brings five paths within 3% but loses
+  accuracy and rank on the C paths by 2-4 SEs. Post hoc: L1 reaches about +2% (A2) on origins 2022-2025, once its window
+  holds only post-2017 seasons. The ledger's dynasty set is at 18. Details: `docs/NBA-DYNASTY.md` → Y1.
+
 ## Session 4f, Thu Nov 19 (6:40-7:20 PM PST) — the after-deploy check (branch `claude/adoring-wright-hxycan`)
 A cloud chat on this repo from `main` at `7c940e2`; Kyle pasted Session 4e's report. Production read with SQL only;
 nothing written to the database.

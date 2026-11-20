@@ -125,6 +125,9 @@ session log (`docs/history/`) has the conversations.
   PST and failed; v1.4 stays, `docs/NBA-MODEL.md` → D4).
 - After D4 (about 6:20 PM PST): movers' first game, "Wait for 2027 holdout" (no new study; the holdout scores D4's
   candidates beside v1.4 after Apr 20, 2027); D4's commits, "PR and merge" (no deploy: nothing live changes).
+- Session 4f (about 7:10 PM PST), after a read-only check of production: the next study, "Start study Y1" (the aging
+  curve's level, pre-registered on H0's harness; it ran at 7:33 PM PST and failed, `nba-dynasty-v1.4` stays,
+  `docs/NBA-DYNASTY.md` → Y1); the handoff update, "PR and merge" (PR #111).
 
 ---
 
