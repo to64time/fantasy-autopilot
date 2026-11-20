@@ -1,6 +1,6 @@
 {
-  "version": "nba-dynasty-v1.4",
-  "fittedAt": "2026-11-05",
+  "version": "nba-dynasty-v1.5",
+  "fittedAt": "2026-11-20",
   "window": {
     "seasons": 5,
     "decay": 0.9
@@ -669,43 +669,43 @@
     "years": [
       {
         "y": 1,
-        "c": 67.9492424821328,
-        "b": 1174.9678937226524,
+        "c": 143.9343625088294,
+        "b": 1176.513735091295,
         "lambda": 0.06,
-        "round1": 635.9159676474897,
-        "round2": 154.1448159127507
+        "round1": 725.1354728489581,
+        "round2": 217.72060178708927
       },
       {
         "y": 2,
-        "c": 44.1632432329778,
-        "b": 1471.6593786202156,
+        "c": 143.38972951345508,
+        "b": 1261.1077825789516,
         "lambda": 0.05,
-        "round1": 833.2183224288337,
-        "round2": 210.8687213039486
+        "round1": 813.4768518544507,
+        "round2": 292.3465304154784
       },
       {
         "y": 3,
-        "c": 31.2619884313208,
-        "b": 1638.363207515946,
+        "c": 132.79308458428693,
+        "b": 1364.12432992047,
         "lambda": 0.05,
-        "round1": 917.2996462642296,
-        "round2": 209.24971240179573
+        "round1": 873.0268381255316,
+        "round2": 278.4321215463766
       },
       {
         "y": 4,
-        "c": 47.843095287419274,
-        "b": 1592.170887900347,
-        "lambda": 0.05,
-        "round1": 911.9303503787883,
-        "round2": 217.7818907828283
+        "c": 238.73386394907394,
+        "b": 1429.7215598710911,
+        "lambda": 0.07,
+        "round1": 855.6036441429754,
+        "round2": 316.29967109729415
       },
       {
         "y": 5,
-        "c": -96.15725143052077,
-        "b": 1620.0699213503171,
-        "lambda": 0.04,
-        "round1": 873.6570585238347,
-        "round2": 186.32753189792666
+        "c": 160.487436442697,
+        "b": 1384.9744637178578,
+        "lambda": 0.06,
+        "round1": 824.7833008795021,
+        "round2": 267.33386398875473
       }
     ],
     "round": {
@@ -713,32 +713,32 @@
       "years": [
         {
           "y": 1,
-          "round1": 865.801954528299,
-          "round2": 167.89265970515982,
+          "round1": 999.0617085441208,
+          "round2": 228.73866177572623,
           "sixth": 988
         },
         {
           "y": 2,
-          "round1": 1050.2210749042956,
-          "round2": 265.09998769137917,
+          "round1": 1031.0339230669,
+          "round2": 360.8253640742802,
           "sixth": 921.5
         },
         {
           "y": 3,
-          "round1": 1090.1530221473072,
-          "round2": 300.3443406840685,
+          "round1": 1055.139697040947,
+          "round2": 381.8034021627036,
           "sixth": 823.5
         },
         {
           "y": 4,
-          "round1": 1077.5103729929097,
-          "round2": 366.72527137696386,
+          "round1": 1033.9038256671627,
+          "round2": 536.05511793747,
           "sixth": 757
         },
         {
           "y": 5,
-          "round1": 1065.8558686512386,
-          "round2": 340.2286251557084,
+          "round1": 1029.2683076180876,
+          "round2": 469.97347185754774,
           "sixth": 757
         }
       ],
@@ -807,6 +807,7 @@
     "start C2: ships at N = 5, 10, 20, 41, 60 (beats A2 on the slice summary and the later-seasons rank on test origins 2018-2024); refit on every pair through 2026; study C in docs/NBA-DYNASTY.md",
     "draft.round (B1, docs/BRAINSTORM-STUDY.md; Kyle Nov 5 2026 \"one number per round\"): a pick whose slot is unknown is worth the value whose lineup gain on the median league roster (hawks-league 2026-11-04T23:39:24.806-08:00) equals its round's mean outcome gain, every draft 2003-2025; built on nba-dynasty-v1.1",
     "draft.byRank (B2; Kyle Nov 5 2026 \"Scale by ratio\"): a first this season and next × the ratio for its original team's map rank (k=0: 0.617 / 0.857 / 0.975 / 1.06 / 1.171 / 1.32; k=1: 0.759 / 0.896 / 1.003 / 1.064 / 1.05 / 1.228); built on nba-dynasty-v1.2",
-    "draft.byRank round 2 (B2-2nd; Kyle Nov 5 2026 \"Scale by ratio\", \"Yes, add it to the PR\"): a second this season and next × the ratio for its original team's map rank (k=0: 0.697 / 0.915 / 0.998 / 1.047 / 1.143 / 1.201; k=1: 0.811 / 0.922 / 1.007 / 1.051 / 1.049 / 1.16); built on nba-dynasty-v1.3"
+    "draft.byRank round 2 (B2-2nd; Kyle Nov 5 2026 \"Scale by ratio\", \"Yes, add it to the PR\"): a second this season and next × the ratio for its original team's map rank (k=0: 0.697 / 0.915 / 0.998 / 1.047 / 1.143 / 1.201; k=1: 0.811 / 0.922 / 1.007 / 1.051 / 1.049 / 1.16); built on nba-dynasty-v1.3",
+    "draft (Y1-F, docs/NBA-DYNASTY.md; Kyle Nov 19 2026 \"Ship\"): draft.years and draft.round rebuilt from every draft's outcomes through 2026 with weights halving every 2 drafts (half-life 2 drafts); on drafts 2020-2025 the seconds' spread level went from -37.1% to -10.9%, the firsts' from -1.9% to -3.4%; built on nba-dynasty-v1.4"
   ]
 }

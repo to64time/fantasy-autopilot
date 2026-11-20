@@ -152,6 +152,13 @@
         "study": "Y1-P: the picks' level (drafts 2015-2025, rolling; descriptive)",
         "comparisons": 0,
         "note": "a measurement on study B's draft samples, no candidate; it reads Y1's veteran levels"
+      },
+      {
+        "date": "2026-11-19",
+        "study": "Y1-F: recent-era pick values (half-life 2 drafts against all drafts; test drafts 2020-2025)",
+        "comparisons": 1,
+        "suggestedBySeason": true,
+        "note": "suggested by Y1-P's seconds on drafts 2015-2025, which include the test drafts"
       }
     ]
   }

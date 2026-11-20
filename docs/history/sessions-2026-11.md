@@ -6,7 +6,20 @@ entries as they were written.
 
 ---
 
-## Session 4f, continued, Thu Nov 19 (7:35-8:00 PM PST) — Y1-P, the picks' level (branch `claude/adoring-wright-hxycan`)
+## Session 4f, continued, Thu Nov 19 (7:53-8:20 PM PST) — Y1-F, recent-era pick values (branch `claude/adoring-wright-hxycan`)
+- **Kyle (multiple choice): Y1-P's branch "PR and merge"** (PR #113, CI green 8:11 PM, merged 8:11 PM PST; no deploy)
+  and, for the seconds, **"Pre-register a fix"**.
+- **Pre-registered** (`cf04de2`, written 7:58 PM, pushed 8:11 PM PST after the merge, before the run): the pick values
+  rebuilt from recent drafts (a window of the newest 5 / 8 / 12 drafts, or weights halving every 2 / 4 / 8 drafts),
+  chosen on drafts 2015-2019 by the spread values' |R1| + |R2| level, gates on drafts 2020-2025 (Q1 the seconds within
+  ±15% and halved; Q2 the firsts within 5% or no worse; Q3 S1's per-pick error no worse). Validation chose **half-life
+  2**; on 2015-2019 no scheme fixed the seconds (−42% at best). The live scheme reproduces the shipped values exactly.
+- **Run with `--record` at 8:12 PM PST. Passes:** seconds −37.1% → −10.9% ± 9.0, firsts −1.9% → −3.4% ± 1.4, S1's
+  error −5.9 ± 2.0 (better). Refit through 2026, the seconds' values would rise about 37% (168 / 265 / 300 / 367 / 340 →
+  229 / 361 / 382 / 536 / 470) and a first's year 1 from 866 to 999. Not shipped: `nba-dynasty-v1.5` waits for Kyle.
+  Details: `docs/NBA-DYNASTY.md` → Y1-F.
+
+## Session 4f, continued, Thu Nov 19 (7:35-7:53 PM PST) — Y1-P, the picks' level (branch `claude/adoring-wright-hxycan`)
 - **Kyle (multiple choice): Y1's branch "PR and merge"** (PR #112, CI green 7:47 PM, merged 7:51 PM PST; no deploy) and,
   for the next step, **"Measure the picks"**.
 - **Pre-registered** (`dd3215b`, written 7:49 PM, pushed 7:51 PM PST after the merge, before the run): the live pick

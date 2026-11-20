@@ -137,7 +137,8 @@ When a change alters what a section below says, update the section in the same c
   `draftSlotValue` / `roundPickValue` (**S1**; a pick of unknown slot by its round's outcome spread since
   `nba-dynasty-v1.2`, Nov 5 2026, the fit's `draft.round`, `pnpm backtest:nba:picks`; a first this season or next
   × its original team's map-rank ratio since `nba-dynasty-v1.3`, seconds too since v1.4, the fit's `draft.byRank`, `pnpm backtest:nba:slots [--round 2]`,
-  `@fa/planner/nba-pick-ranks`), `ageInSeason` (June 30, the NBA-Stats convention); **the current
+  `@fa/planner/nba-pick-ranks`; **since `nba-dynasty-v1.5` (Y1-F, Nov 19 2026) `draft.years` and `draft.round` are
+  built from recent drafts, weights halving every 2 drafts**, `pnpm backtest:nba:y1:fix --write-fit`), `ageInSeason` (June 30, the NBA-Stats convention); **the current
   season's start (study C, Oct 28 2026, `nba-dynasty-v1.1`): `seasonStartLines` / `startFeatures` / `startDesign` /
   `projectSeasonAheadStart` (**C2**: this season's rate and availability as features, one fit per horizon k ≥ 2 and
   checkpoint 5 / 10 / 20 / 41 / 60 team games; the largest checkpoint ≤ the team's games; a player with no game yet keeps
@@ -150,7 +151,9 @@ When a change alters what a section below says, update the section in the same c
   2012-2016, test 2018-2025 scored once; `docs/backtest/nba-y1.json`; failed, nothing live changed),
   `pnpm backtest:nba:y1:picks [--record]` (Y1-P, `nba-y1-picks.ts`: the live pick values' level on rolling drafts
   2015-2025, the spread values, S1 and the round means against Y1's veterans; a measurement,
-  `docs/backtest/nba-y1-picks.json`);
+  `docs/backtest/nba-y1-picks.json`), `pnpm backtest:nba:y1:fix [--record]` (Y1-F, `nba-y1-fix.ts`: the pick values
+  rebuilt from recent drafts, `fitDraftWeighted` / `roundSpreadWeighted` with a window or a half-life, chosen on drafts
+  2015-2019, tested on 2020-2025; passed with half-life 2, `docs/backtest/nba-y1-fix.json`);
   `packages/planner/src/nba/dynasty.ts` (`nbaDynastyValues`: later seasons by curve / draft slot / undrafted / none,
   flags for a lost season or an unknown age; `dynastyPlayerInputs`; `pickWindowValues` / `dynastyPickTable`) and
   `nba/trade.ts` `gradeNbaDynastyTrade` (Kyle's window: five seasons, each lineup-weighted, ±0.5 points a game; **the
