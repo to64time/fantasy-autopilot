@@ -1,0 +1,931 @@
+{
+ "ranAt": "2026-11-20",
+ "preRegistered": "docs/NBA-MODEL.md → D4",
+ "liveFit": "nba-daily-v1.4",
+ "burnIn": [
+  2023
+ ],
+ "train": [
+  2024,
+  2025
+ ],
+ "test": [
+  2026
+ ],
+ "bar": {
+  "looks": 36,
+  "z": 3
+ },
+ "r1": {
+  "1": 0.9111175636977211,
+  "2-5": 0.9419246620689095,
+  "6-10": 0.9447083411621675
+ },
+ "r2Grid": [
+  {
+   "h": 1,
+   "k": 5,
+   "trainLaterRmse": 9.372429648046795
+  },
+  {
+   "h": 1.5,
+   "k": 5,
+   "trainLaterRmse": 9.378463455402777
+  },
+  {
+   "h": 1.5,
+   "k": 10,
+   "trainLaterRmse": 9.385807162426076
+  },
+  {
+   "h": 2,
+   "k": 5,
+   "trainLaterRmse": 9.386995186401501
+  },
+  {
+   "h": 1,
+   "k": 10,
+   "trainLaterRmse": 9.389408145270972
+  },
+  {
+   "h": 2,
+   "k": 10,
+   "trainLaterRmse": 9.390126572701963
+  }
+ ],
+ "r2": {
+  "h": 1,
+  "k": 5
+ },
+ "r3": {
+  "1": 0.9108773038852114,
+  "2-5": 0.9487963038733609,
+  "6-10": 0.942182780285956
+ },
+ "trainMoverRmse": [
+  {
+   "name": "nba-daily-v1.4",
+   "moverRmse": 9.61265795552139
+  },
+  {
+   "name": "R1 level factor",
+   "moverRmse": 9.442750195331087
+  },
+  {
+   "name": "R2 h 1 k 5",
+   "moverRmse": 9.588107372603549
+  },
+  {
+   "name": "R3 R2 + factors",
+   "moverRmse": 9.413672390096867
+  }
+ ],
+ "selected": "R3 R2 + factors",
+ "trainTable": {
+  "g 1": {
+   "n": 105,
+   "days": 45,
+   "players": 94,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 3.6819520436189936,
+     "biasSe": 0.9760307162432588,
+     "rmse": 11.18341194879805,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 1.7960741676190217,
+     "biasSe": 0.9745210413626335,
+     "rmse": 10.656147655993568,
+     "mseVsShipped": -11.515219950181752,
+     "mseVsShippedSe": 4.257240425307828
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 3.6940014049643963,
+     "biasSe": 0.9742457323733582,
+     "rmse": 11.188922002019513,
+     "mseVsShipped": 0.12327275075735299,
+     "mseVsShippedSe": 0.28499941510015064
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 1.8019519048606818,
+     "biasSe": 0.9728255393342571,
+     "rmse": 10.658411790774423,
+     "mseVsShipped": -11.466960914799728,
+     "mseVsShippedSe": 4.314227869845573
+    }
+   ]
+  },
+  "g 2-5": {
+   "n": 386,
+   "days": 115,
+   "players": 97,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 1.4807564295433822,
+     "biasSe": 0.5978285283221044,
+     "rmse": 9.319166290295593,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 0.30468239291014615,
+     "biasSe": 0.5987495104304651,
+     "rmse": 9.185458663332954,
+     "mseVsShipped": -2.4742094903833873,
+     "mseVsShippedSe": 1.6797860418294321
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 1.2934752369307685,
+     "biasSe": 0.5614137784171059,
+     "rmse": 9.1540588650178,
+     "mseVsShipped": -3.05006664197088,
+     "mseVsShippedSe": 1.026865130806961
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 0.2661471680927417,
+     "biasSe": 0.5629310767674792,
+     "rmse": 9.042617065511562,
+     "mseVsShipped": -5.07793695270093,
+     "mseVsShippedSe": 1.7031485268955293
+    }
+   ]
+  },
+  "g 6-10": {
+   "n": 468,
+   "days": 144,
+   "players": 95,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 1.3858299678122188,
+     "biasSe": 0.44585521540167594,
+     "rmse": 9.46874753321163,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 0.24398414926272072,
+     "biasSe": 0.4454868908173363,
+     "rmse": 9.361996456260654,
+     "mseVsShipped": -2.010202200664425,
+     "mseVsShippedSe": 0.9904891475279136
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 1.4539077243620813,
+     "biasSe": 0.46153099940454634,
+     "rmse": 9.548781555338204,
+     "mseVsShipped": 1.522049343865705,
+     "mseVsShippedSe": 0.8654909908270334
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 0.2559696697820502,
+     "biasSe": 0.45790593121420303,
+     "rmse": 9.415950074381307,
+     "mseVsShipped": -0.9970640444600355,
+     "mseVsShippedSe": 1.300401752782432
+    }
+   ]
+  },
+  "g 1-5": {
+   "n": 491,
+   "days": 135,
+   "players": 105,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 1.9514805425330748,
+     "biasSe": 0.517014257163558,
+     "rmse": 9.747849717386439,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 0.6236154608214125,
+     "biasSe": 0.5188982425637089,
+     "rmse": 9.519083515772502,
+     "mseVsShipped": -4.407623132499125,
+     "mseVsShippedSe": 1.4214503063374972
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 1.8068260467953945,
+     "biasSe": 0.4786908925060008,
+     "rmse": 9.625441487945386,
+     "mseVsShipped": -2.371450274890504,
+     "mseVsShippedSe": 0.8100953423966997
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 0.594577916281404,
+     "biasSe": 0.4812233779302198,
+     "rmse": 9.411500886683758,
+     "mseVsShipped": -6.444225172701688,
+     "mseVsShippedSe": 1.5338301914155799
+    }
+   ]
+  },
+  "g 2-10": {
+   "n": 854,
+   "days": 203,
+   "players": 107,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 1.4287358392738458,
+     "biasSe": 0.3558220441325715,
+     "rmse": 9.401432963074965,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 0.2714191867895435,
+     "biasSe": 0.3591023954995187,
+     "rmse": 9.282618844391257,
+     "mseVsShipped": -2.2199291489448885,
+     "mseVsShippedSe": 0.8976841556210352
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 1.3813937429235732,
+     "biasSe": 0.33793219371140626,
+     "rmse": 9.372429648046795,
+     "mseVsShipped": -0.5445042516060989,
+     "mseVsShippedSe": 0.7218012133643815
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 0.26056980367891935,
+     "biasSe": 0.34018696663208403,
+     "rmse": 9.249073542173036,
+     "mseVsShipped": -2.8415803706672738,
+     "mseVsShippedSe": 1.0614695013715258
+    }
+   ]
+  },
+  "g 1, summer": {
+   "n": 66,
+   "days": 23,
+   "players": 62,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 4.892014784059015,
+     "biasSe": 1.237464443860269,
+     "rmse": 11.363074031166649,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 2.9677464317717424,
+     "biasSe": 1.2349990451909714,
+     "rmse": 10.66316364375314,
+     "mseVsShipped": -15.416392544315102,
+     "mseVsShippedSe": 5.361623825435382
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 4.9034315372568145,
+     "biasSe": 1.2407236380147342,
+     "rmse": 11.375767689796877,
+     "mseVsShipped": 0.2886390944526944,
+     "mseVsShippedSe": 0.21533867614210656
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 2.9729441665792313,
+     "biasSe": 1.2379156982833759,
+     "rmse": 10.672158094347301,
+     "mseVsShipped": -15.224493047031281,
+     "mseVsShippedSe": 5.326783250913865
+    }
+   ]
+  },
+  "g 1, in-season": {
+   "n": 39,
+   "days": 24,
+   "players": 38,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 1.6341535597974213,
+     "biasSe": 1.7864665926717638,
+     "rmse": 10.872607312193544,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": -0.18675581787019888,
+     "biasSe": 1.7703395057515252,
+     "rmse": 10.644263910907817,
+     "mseVsShipped": -4.91323556010993,
+     "mseVsShippedSe": 7.893080782195419
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 1.64727348877723,
+     "biasSe": 1.7853543125349607,
+     "rmse": 10.865404354207781,
+     "mseVsShipped": -0.15657798472707093,
+     "mseVsShippedSe": 0.6989235667254262
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": -0.17972730727840344,
+     "biasSe": 1.769259878163559,
+     "rmse": 10.635108338979608,
+     "mseVsShipped": -5.108060383330957,
+     "mseVsShippedSe": 7.963871432184115
+    }
+   ]
+  },
+  "g 1-5, summer": {
+   "n": 316,
+   "days": 67,
+   "players": 70,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 2.439088405182866,
+     "biasSe": 0.5833247097378611,
+     "rmse": 9.5209263257949,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 1.1190740023406576,
+     "biasSe": 0.5856328829404409,
+     "rmse": 9.212053349433829,
+     "mseVsShipped": -5.786111188399462,
+     "mseVsShippedSe": 1.7101406602597358
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 2.2613853222980755,
+     "biasSe": 0.5404508637458368,
+     "rmse": 9.440729922641506,
+     "mseVsShipped": -1.520656628955746,
+     "mseVsShippedSe": 0.9650629806230508
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 1.0579266192606227,
+     "biasSe": 0.5416268579266381,
+     "rmse": 9.150936775560357,
+     "mseVsShipped": -6.908394230911415,
+     "mseVsShippedSe": 1.7741107693297662
+    }
+   ]
+  },
+  "g 1-5, in-season": {
+   "n": 175,
+   "days": 78,
+   "players": 42,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 1.0710000591197377,
+     "biasSe": 1.0817076252708528,
+     "rmse": 10.14475849163411,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": -0.2710411055790539,
+     "biasSe": 1.0829196458942576,
+     "rmse": 10.049759066580103,
+     "mseVsShipped": -1.9184675572733692,
+     "mseVsShippedSe": 2.7530419615715513
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 0.9860218693162649,
+     "biasSe": 1.0141830892370187,
+     "rmse": 9.950295690984895,
+     "mseVsShipped": -3.907740515549835,
+     "mseVsShippedSe": 1.3813372255101906
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": -0.24209745595535626,
+     "biasSe": 1.0192185168540004,
+     "rmse": 9.86458597105203,
+     "mseVsShipped": -5.606068473305852,
+     "mseVsShippedSe": 3.14640811090285
+    }
+   ]
+  },
+  "all": {
+   "n": 25559,
+   "days": 325,
+   "players": 387,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 0.3087438643387233,
+     "biasSe": 0.05598701397075408,
+     "rmse": 9.81646497015098,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 0.2623271188400117,
+     "biasSe": 0.05426981931385114,
+     "rmse": 9.810275434893017,
+     "mseVsShipped": -0.12148040173590599,
+     "mseVsShippedSe": 0.03513476767793671
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 0.3111091998769783,
+     "biasSe": 0.056167194429358906,
+     "rmse": 9.81603220017274,
+     "mseVsShipped": -0.00849635537302192,
+     "mseVsShippedSe": 0.025441131318757672
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 0.2658864274044315,
+     "biasSe": 0.05450819355083973,
+     "rmse": 9.80969530021411,
+     "mseVsShipped": -0.1328626271583707,
+     "mseVsShippedSe": 0.041888487060001055
+    }
+   ]
+  }
+ },
+ "testTable": {
+  "g 1": {
+   "n": 64,
+   "days": 29,
+   "players": 59,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 5.843104665348888,
+     "biasSe": 1.1151655782807302,
+     "rmse": 10.756943616041017,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 3.98982434855567,
+     "biasSe": 1.1326565240878594,
+     "rmse": 9.890890218949606,
+     "mseVsShipped": -17.8821266353726,
+     "mseVsShippedSe": 3.9591074891925673
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 5.8694043023167675,
+     "biasSe": 1.1200938001166996,
+     "rmse": 10.783007686179776,
+     "mseVsShipped": 0.5614188015265071,
+     "mseVsShippedSe": 0.7688749316540116
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 4.008770453521329,
+     "biasSe": 1.1374418366438388,
+     "rmse": 9.91143706636726,
+     "mseVsShipped": -17.475251238126752,
+     "mseVsShippedSe": 3.99471304589264
+    }
+   ]
+  },
+  "g 2-5": {
+   "n": 227,
+   "days": 66,
+   "players": 61,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 0.6370769143093103,
+     "biasSe": 0.6112344764350266,
+     "rmse": 8.579161126435052,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": -0.48179857042531327,
+     "biasSe": 0.6241119834552366,
+     "rmse": 8.57493030251866,
+     "mseVsShipped": -0.07257594028163565,
+     "mseVsShippedSe": 1.4081477738559567
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 0.3377166267356803,
+     "biasSe": 0.5805606536732514,
+     "rmse": 8.579835858113478,
+     "mseVsShipped": 0.011577718835526631,
+     "mseVsShippedSe": 0.8154226977943161
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": -0.6334419242306387,
+     "biasSe": 0.5919214166597463,
+     "rmse": 8.590690605422566,
+     "mseVsShipped": 0.1979594447611374,
+     "mseVsShippedSe": 1.6421600342721898
+    }
+   ]
+  },
+  "g 6-10": {
+   "n": 239,
+   "days": 70,
+   "players": 52,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 0.6376369216829486,
+     "biasSe": 0.42016905766186646,
+     "rmse": 9.817676430352348,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": -0.46921307198386264,
+     "biasSe": 0.4159415737213316,
+     "rmse": 9.785488874462565,
+     "mseVsShipped": -0.6309779788653646,
+     "mseVsShippedSe": 0.9871451481172288
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 0.5253219858666527,
+     "biasSe": 0.41597270141835374,
+     "rmse": 9.824578393214338,
+     "mseVsShipped": 0.13557011331802898,
+     "mseVsShippedSe": 1.0906752144045142
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": -0.6255919332185655,
+     "biasSe": 0.4101078604123772,
+     "rmse": 9.801313357877913,
+     "mseVsShipped": -0.3210269517799943,
+     "mseVsShippedSe": 1.3769065769465683
+    }
+   ]
+  },
+  "g 1-5": {
+   "n": 291,
+   "days": 77,
+   "players": 67,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 1.782045216943443,
+     "biasSe": 0.6858645652638904,
+     "rmse": 9.102926680936053,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 0.5016511437148342,
+     "biasSe": 0.6604589879167044,
+     "rmse": 8.881093462485275,
+     "mseVsShipped": -3.9894530690988925,
+     "mseVsShippedSe": 2.098690691285796
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 1.5543077306435473,
+     "biasSe": 0.6776980843092401,
+     "rmse": 9.110201925630403,
+     "mseVsShipped": 0.13250496726240887,
+     "mseVsShippedSe": 0.678710564675478
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 0.3875257464776969,
+     "biasSe": 0.641751921891365,
+     "rmse": 8.897996510826383,
+     "mseVsShipped": -3.6889322518190184,
+     "mseVsShippedSe": 2.2645254932064223
+    }
+   ]
+  },
+  "g 2-10": {
+   "n": 466,
+   "days": 97,
+   "players": 65,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 0.6373641283914985,
+     "biasSe": 0.4267098532424722,
+     "rmse": 9.235136930947215,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": -0.4753437761602771,
+     "biasSe": 0.43428853558791836,
+     "rmse": 9.215681605174574,
+     "mseVsShipped": -0.3589666853921752,
+     "mseVsShippedSe": 1.0044420084199925
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 0.4339348259466292,
+     "biasSe": 0.40803221041286986,
+     "rmse": 9.23920583805883,
+     "mseVsShipped": 0.07517038467526473,
+     "mseVsShippedSe": 0.6707308080373018
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": -0.6294158558789531,
+     "biasSe": 0.4166984941612621,
+     "rmse": 9.231442907344118,
+     "mseVsShipped": -0.06821598179107338,
+     "mseVsShippedSe": 1.2512457935691212
+    }
+   ]
+  },
+  "g 1, summer": {
+   "n": 47,
+   "days": 16,
+   "players": 47,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 6.989548007748694,
+     "biasSe": 1.2986838892148638,
+     "rmse": 10.833477573338884,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 5.2038454808250965,
+     "biasSe": 1.3495722843818831,
+     "rmse": 9.787730699846689,
+     "mseVsShipped": -21.564564079315176,
+     "mseVsShippedSe": 3.4486094431608607
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 7.045629375259569,
+     "biasSe": 1.3287399928721355,
+     "rmse": 10.888453844374157,
+     "mseVsShipped": 1.1941907890297345,
+     "mseVsShippedSe": 1.1669205222061085
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 5.250101759028305,
+     "biasSe": 1.3777554204447022,
+     "rmse": 9.833527522528787,
+     "mseVsShipped": -20.665972795705393,
+     "mseVsShippedSe": 3.156938184057359
+    }
+   ]
+  },
+  "g 1, in-season": {
+   "n": 17,
+   "days": 14,
+   "players": 17,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 2.6735260128317693,
+     "biasSe": 2.977790152553833,
+     "rmse": 10.54245867558797,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 0.6334129828696089,
+     "biasSe": 2.9878782536691677,
+     "rmse": 10.170652130211325,
+     "mseVsShipped": -7.701270172707835,
+     "mseVsShippedSe": 11.814549108637866
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 2.6174879241807827,
+     "biasSe": 2.96239063691649,
+     "rmse": 10.485963250553962,
+     "mseVsShipped": -1.1880096345118278,
+     "mseVsShippedSe": 1.127254321979243
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 0.5768544912373386,
+     "biasSe": 2.973108037044697,
+     "rmse": 10.123714256513827,
+     "mseVsShipped": -8.653844578938749,
+     "mseVsShippedSe": 12.074718222203423
+    }
+   ]
+  },
+  "g 1-5, summer": {
+   "n": 204,
+   "days": 41,
+   "players": 52,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 2.276911287340504,
+     "biasSe": 0.8475687663134442,
+     "rmse": 9.130177025793117,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 1.0518095301383659,
+     "biasSe": 0.8104400044014125,
+     "rmse": 8.826722576958222,
+     "mseVsShipped": -5.449101071736474,
+     "mseVsShippedSe": 2.5433722289700986
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 2.0276494008679133,
+     "biasSe": 0.8473956552237235,
+     "rmse": 9.143559338091658,
+     "mseVsShipped": 0.24454484688270892,
+     "mseVsShippedSe": 0.9339998841217774
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 0.9099868783558721,
+     "biasSe": 0.7948323341339747,
+     "rmse": 8.849600542797008,
+     "mseVsShipped": -5.044702755247383,
+     "mseVsShippedSe": 2.93626659107944
+    }
+   ]
+  },
+  "g 1-5, in-season": {
+   "n": 87,
+   "days": 44,
+   "players": 21,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 0.6216696035986117,
+     "biasSe": 0.879336350339942,
+     "rmse": 9.038707150946303,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": -0.7883754175541362,
+     "biasSe": 0.8595945442630707,
+     "rmse": 9.00729686388793,
+     "mseVsShipped": -0.5668301663624984,
+     "mseVsShippedSe": 2.588519328339583
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 0.4444031246002074,
+     "biasSe": 0.8203193744003452,
+     "rmse": 9.031501410471089,
+     "mseVsShipped": -0.13020923322656935,
+     "mseVsShippedSe": 0.8015696792265979
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": -0.837555528271126,
+     "biasSe": 0.8060347606961382,
+     "rmse": 9.010457412681847,
+     "mseVsShipped": -0.5098841748145732,
+     "mseVsShippedSe": 2.1217540403062323
+    }
+   ]
+  },
+  "all": {
+   "n": 13130,
+   "days": 165,
+   "players": 357,
+   "columns": [
+    {
+     "name": "nba-daily-v1.4",
+     "bias": 0.2305043409558185,
+     "biasSe": 0.08566112488130669,
+     "rmse": 9.650473597983005,
+     "mseVsShipped": 0,
+     "mseVsShippedSe": 0
+    },
+    {
+     "name": "R1 level factor",
+     "bias": 0.18197944957760862,
+     "biasSe": 0.08460654960754031,
+     "rmse": 9.64529610958628,
+     "mseVsShipped": -0.09990362376668697,
+     "mseVsShippedSe": 0.059790253546179624
+    },
+    {
+     "name": "R2 h 1 k 5",
+     "bias": 0.2257794884568362,
+     "biasSe": 0.08537677867716648,
+     "rmse": 9.650916655244185,
+     "mseVsShipped": 0.008551621102612471,
+     "mseVsShippedSe": 0.0263770340978764
+    },
+    {
+     "name": "R3 R2 + factors",
+     "bias": 0.17897050261878317,
+     "biasSe": 0.08449076321896377,
+     "rmse": 9.646096960934184,
+     "mseVsShipped": -0.08445408562329157,
+     "mseVsShippedSe": 0.06651170741431427
+    }
+   ]
+  }
+ },
+ "lineup": {
+  "leagues": 4,
+  "rosterDays": 19567,
+  "vsShipped": [
+   {
+    "mean": 0,
+    "se": 0,
+    "seA": 0,
+    "seB": 0,
+    "clustersA": 165,
+    "clustersB": 840
+   },
+   {
+    "mean": 0.0046251341544437065,
+    "se": 0.0071397615881989614,
+    "seA": 0.006921082478034016,
+    "seB": 0.006865014103250444,
+    "clustersA": 165,
+    "clustersB": 840
+   },
+   {
+    "mean": 0.014871978330863189,
+    "se": 0.008958118511481277,
+    "seA": 0.008621204828840089,
+    "seB": 0.008898354479040155,
+    "clustersA": 165,
+    "clustersB": 840
+   },
+   {
+    "mean": 0.019663208463228905,
+    "se": 0.009610006482527567,
+    "seA": 0.00966619539981662,
+    "seB": 0.00936722525716986,
+    "clustersA": 165,
+    "clustersB": 840
+   }
+  ],
+  "columns": [
+   "nba-daily-v1.4",
+   "R1 level factor",
+   "R2 h 1 k 5",
+   "R3 R2 + factors"
+  ]
+ },
+ "gates": {
+  "P1": {
+   "pass": false,
+   "detail": "nba-daily-v1.4 band bias, movers g 1-5: 1.782 ± 0.686 (z 2.60; bar 3.00; n 291)"
+  },
+  "P2": {
+   "pass": false,
+   "detail": "R3 R2 + factors |bias| g 1 4.009 vs half of 5.843; g 1-5 0.388 vs half of 1.782"
+  },
+  "G1": {
+   "pass": true,
+   "detail": "movers g 2-10 band MSE vs nba-daily-v1.4 -0.068 ± 1.251"
+  },
+  "G2": {
+   "pass": true,
+   "detail": "season band MSE vs nba-daily-v1.4 -0.0845 ± 0.0665; lineups 0.020 ± 0.010"
+  }
+ },
+ "ship": false
+}

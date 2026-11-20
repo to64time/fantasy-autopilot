@@ -6,6 +6,19 @@ entries as they were written.
 
 ---
 
+## Session 4e, continued, Thu Nov 19 (5:45-6:15 PM PST) — shipped; D4 run (branch `claude/nice-noether-6x6tnq`)
+- **Kyle (multiple choice): "PR, merge, deploy"**, then "start D4 once it's deployed".
+- **Shipped:** PR #109 opened 5:49 PM PST; CI `check` green 6:06 PM PST; merged 6:06 PM PST (`61e8b19`). **Deploy jobs**
+  run 53 on `61e8b19`, triggered from this chat, green 6:07-6:08 PM PST. The branch was then restarted from the new
+  main.
+- **D4, a team change:** data downloaded to `data/raw/nba/` (2023-2026 box scores, sportsdataverse releases).
+  Pre-registered and committed at 6:07 PM PST (`029125f`, before the run): `tools/backtest-nba-d4.ts`, the mover index
+  `tools/lib/movers.ts`, and the optional `teamChange` fit param (absent from the live fit). Run with `--record` at
+  6:08 PM PST. **Fails; v1.4 stays.** Movers' first game is clearly over-projected (test +5.84 ± 1.12; summer movers
+  +6.99), but the gate on games 1-5 reached z 2.60 against a bar of 3.0. R3, selected on train, removed only a third of the
+  game-1 bias. R2 (the faster window) does nearly nothing. Lineups +0.020 ± 0.010. The ledger is at 36 on 2026.
+  Details: `docs/NBA-MODEL.md` → D4.
+
 ## Session 4e, Thu Nov 19 (from about 4 PM PST) — the audit's remaining findings (branch `claude/nice-noether-6x6tnq`)
 A cloud chat on this repo, from `main` at `140a603` (PR #108, the handoff note).
 - **Kyle's pick (multiple choice):** "Mediums, then Lows": fix every open finding of `AUDIT-2026-11.md`.

@@ -62,6 +62,12 @@ export interface NbaFitParams {
   rosRotation?: { absence: number; minBefore: number; share: number; rule: "blend" | "offset" | "lift"; weight?: number; buckets?: number[]; values?: number[] };
   /** Round 4: minutes × (1 + beta × vacated / present) for rotation minutes vacated by absent teammates, capped at `cap`. */
   vacated?: { beta: number; cap: number };
+  /**
+   * D4 (a study candidate, absent from the live fit): after a team change, the minutes window folds the player's first
+   * `games` games played for the new team with this `halfLife` instead of `minutes.halfLife`, so his new role takes over
+   * faster (docs/NBA-MODEL.md → D4).
+   */
+  teamChange?: { halfLife: number; games: number };
   /** Round 3 A: the matchup draw's spread rule (multiplier on each player's own sd, or a flat ratio) and the shared team shock. */
   matchup?: { sdScale?: number; flatRatio?: number; shock?: number };
   league: NbaLeaguePriors;
@@ -106,6 +112,9 @@ export interface NbaPlayerState {
   ewMinBench: number;
   wMinBench: number;
   lastStarted?: boolean;
+  /** The team of his latest row, and the games played for it since a change of team (undefined: no change seen). D4. */
+  team?: string;
+  sinceChange?: number;
 }
 
 export function emptyState(): NbaPlayerState {
@@ -151,10 +160,16 @@ export function stepState(state: NbaPlayerState, game: NbaPlayerGame, points: nu
     }
     s.season = game.season;
   }
+  if (game.team) {
+    if (s.team !== undefined && s.team !== game.team) s.sinceChange = 0;
+    s.team = game.team;
+  }
   const min = game.stats.min ?? 0;
   if (game.dnp || min <= 0) return s;
   const dp = decay(params.points.halfLife);
-  const dm = decay(params.minutes.halfLife);
+  const tc = params.teamChange;
+  const dm = decay(tc && s.sinceChange !== undefined && s.sinceChange < tc.games ? tc.halfLife : params.minutes.halfLife);
+  if (s.sinceChange !== undefined) s.sinceChange += 1;
   const dr = decay(params.rate.halfLife);
   s.ewPoints = s.ewPoints * dp + points;
   s.wPoints = s.wPoints * dp + 1;

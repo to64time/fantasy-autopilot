@@ -84,6 +84,12 @@
           "study": "D1: early-season level (C1, C2, C3 vs v1.4)",
           "comparisons": 3,
           "note": "pre-registered in docs/NBA-MODEL.md → D1; the early bias was seen in the audit's exploratory look"
+        },
+        {
+          "date": "2026-11-19",
+          "study": "D4: a team change (R1, R2, R3 vs v1.4)",
+          "comparisons": 3,
+          "note": "pre-registered in docs/NBA-MODEL.md → D4; movers' first game was seen in the audit's exploratory look (2027) and D1's train factors"
         }
       ]
     },
