@@ -136,6 +136,8 @@ session log (`docs/history/`) has the conversations.
   half-life 2; `fixtures/models/nba-dynasty-v1.json`, `docs/NBA-DYNASTY.md` → Y1-F).
 - About 9:30 PM PST: "start the veterans' level-only correction study" (Y1-L, the era ratio; its provisional run at
   9:39 PM PST failed one gate, nothing shipped; the binding check is the 2027 diagonal, `docs/NBA-DYNASTY.md` → Y1-L).
+- After Y1-L (about 9:50 PM PST): the veterans' next step, "[No preference]" (nothing changes; the registered spring
+  check runs after Apr 20 2027; registering more candidates for it stays open until then); Y1-L's branch, "PR and merge".
 
 ---
 

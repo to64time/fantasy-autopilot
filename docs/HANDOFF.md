@@ -42,9 +42,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   branches.
 
 ## Next
-1. **The veterans' level, Kyle's pick after Y1-L:** wait for the spring check; or register more candidates for the 2027
-   diagonal now, before its data exist (the era ratio explains only about 40%). D2 (a teammate's first missed game)
-   waits for enough games, about late January.
+1. **The veterans' level:** Kyle had no preference after Y1-L, so nothing changes and the spring check runs. Still
+   open until April, if he asks: register more candidates for the 2027 diagonal before its data exist (the era ratio
+   explains only about 40%). D2 (a teammate's first missed game) waits for enough games, about late January.
 2. **The four open findings**, when their inputs exist (a Yahoo capture for BUG-110; H0 studies for 119 / 120 / 122).
 3. **After Apr 20, 2027:** score the holdout once (`pnpm backtest:nba:h0 --test 2027 --final-holdout`, then D1's and
    D4's `--final-holdout` runs, Y1's origin 2026 k = 1, `pnpm backtest:nba:y1:level --final-holdout`, and the 2026
