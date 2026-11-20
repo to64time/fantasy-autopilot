@@ -226,6 +226,60 @@ spread level scatters around 0 (2016 +30%, 2018 −9%, 2025 −21% on its first 
   test drafts, so a new study would need its own split, and the cleanest check is the next drafts' first seasons (the
   2026 draft's rookie year is the 2027 holdout).
 
+## Y1-F — recent-era pick values, pre-registered (Nov 19, 2026, before the run)
+Written and committed before `pnpm backtest:nba:y1:fix --record` runs; nothing below changes after the run. Kyle picked
+it after Y1-P (Nov 19, multiple choice: "Pre-register a fix").
+
+- **Question:** the live pick values are built on every draft since 2003 with equal weight, and on drafts 2015-2025 they
+  put the seconds about 44% low. Does building them on the recent drafts instead fix the seconds without hurting the
+  firsts or the rookies' slot values?
+- **Forking paths, said up front:** Y1-P's measurement covered drafts 2015-2025, so the test drafts below (2020-2025)
+  have been looked at as part of it; the ledger marks Y1-F as suggested by them. The clean checks are later drafts: the
+  2026 draft's first season (the 2027 holdout) and after.
+- **What changes:** only which drafts feed the values. At each origin `t`, the draft samples' outcomes known then
+  (career year `y` of draft `d` known when `d + y ≤ t`) are weighted per career year by the scheme, then the round spread
+  values (`roundSpreadValues`, the weighted mean lineup gain) and S1 / the round means (`fitDraft`, weighted least
+  squares) are built as live. The baseline (all drafts, weight 1) reproduces the shipped values exactly.
+- **Candidates:** **F1, a window**: the newest D drafts with that career year known, D ∈ {5, 8, 12}. **F2, recency
+  weights**: weight `0.5^{(newest − d)/h}`, h ∈ {2, 4, 8} draft years.
+- **Measured as Y1-P:** the spread values at origin `d − 1` (career years 1-4), S1 at origin `d` (years 2-5), window
+  levels weighted 0.9 per later season, jackknife SEs over drafts. S1's per-pick accuracy: `Σ_y 0.9^{y−2} RMSE_y`, both
+  rounds (study B's metric on years 2-5).
+- **Selection, on validation drafts 2015-2019 only:** the lowest `|firsts' level| + |seconds' level|` of the spread values
+  among the six schemes; the selected one is **F\***. Only F\* is scored on the test drafts against the baseline (1
+  comparison).
+- **Hypotheses:** **H1:** the baseline still runs low on the newest drafts: the seconds' spread level below −20% on
+  drafts 2020-2025. **H2:** F\* passes the gates.
+- **Gates on test drafts 2020-2025, for F\* (all must pass):**
+  - **Q1, the seconds:** the spread values' round-2 window level within ±15%, and its size at most half the baseline's.
+  - **Q2, the firsts:** the spread values' round-1 |window level| at most the baseline's or 5%, whichever is larger.
+  - **Q3, the rookies:** S1's per-pick summary not above the baseline's by more than one jackknife SE of the paired
+    difference.
+  - Reported, not gated: S1's levels by round, the round means, and the values F\* would ship (refit through 2026)
+    beside the live ones.
+- **Then:** a pass goes to Kyle with the new values; nothing goes live without his OK, and then as `nba-dynasty-v1.5`
+  (`draft.years` and `draft.round` rebuilt with F\*'s weights through 2026; the byRank ratios as they are). A fail keeps
+  v1.4. Either way the 2026 draft's first season is reported after the 2027 season.
+- **Validation, run before this commit (no test draft read):** the score (`|R1| + |R2|`, spread values) and the levels on
+  drafts 2015-2019:
+
+  | Scheme | Score | Spread R1 | Spread R2 | S1 R1 | S1 R2 | S1 summary |
+  |---|---|---|---|---|---|---|
+  | All drafts (live) | 54.3 | +5.5% | −48.8% | +8.6% | −36.5% | 1,956 |
+  | Newest 5 drafts | 43.5 | +0.5% | −43.0% | +5.0% | −26.6% | 1,936 |
+  | Newest 8 drafts | 52.4 | +4.3% | −48.1% | +7.3% | −32.9% | 1,942 |
+  | Newest 12 drafts | 54.4 | +5.3% | −49.1% | +8.4% | −35.8% | 1,954 |
+  | **Half-life 2 drafts** | **43.1** | +0.7% | −42.4% | +5.0% | −28.2% | 1,939 |
+  | Half-life 4 drafts | 48.8 | +3.0% | −45.8% | +6.9% | −32.3% | 1,943 |
+  | Half-life 8 drafts | 51.8 | +4.3% | −47.5% | +7.9% | −34.8% | 1,948 |
+
+  **F\* = half-life 2 drafts.** On these drafts no scheme fixes the seconds (−42% at best): their output jumped from
+  about the 2015 draft on, so every fit for drafts 2015-2019 still leans on earlier drafts. Whether a recent fit catches
+  up by 2020-2025 is what the test measures.
+- **Recorded:** `--record` scores the test drafts once, writes `docs/backtest/nba-y1-fix.json` (with the inputs' sha256)
+  and logs 1 comparison in the ledger. Code: `@fa/backtest` `nba-y1-fix.ts`, `tools/backtest-nba-y1-fix.ts`
+  (`pnpm backtest:nba:y1:fix`).
+
 ## Kyle's decisions (Oct 27, 2026, multiple choice)
 - **Window: 5 seasons, each later one worth 0.9 of the one before** (the current season 1, then 0.9, 0.81, 0.729,
   0.6561). The Hawks trade verdict moves to this weighted value; this season's number stays beside it.
