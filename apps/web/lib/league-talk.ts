@@ -8,7 +8,7 @@ import { SITE_ACTOR } from "@fa/core";
 import { type Db, recordIntent, transition } from "@fa/db";
 import { type LeagueIdea, draftTradePost } from "@fa/planner/nba-league";
 import { type IdeaTalk, type LeagueTalk, type TalkPost, type TeamTalk, draftSlackReply } from "@fa/planner/nba-league-talk";
-import { alreadyDraftedText, redraftAfter, redraftNote } from "./drafts";
+import { alreadyDraftedText, liveDraft, redraftAfter, redraftNote } from "./drafts";
 
 export type { IdeaTalk, LeagueTalk, TalkPost, TeamTalk };
 
@@ -59,11 +59,15 @@ export async function likeTalkPost(db: Db, input: { leagueId: string; post: Talk
   const summary = `Reply to ${who} on Slack: ${list(idea.giveNames)} for ${list(idea.getNames)}`;
   const slackDraft = draftSlackReply(idea, post, input.myName);
   const draft = draftTradePost(idea, input.myName);
+  const payload = { teamId: idea.teamId, give: [...idea.give], get: [...idea.get] };
+  // The same idea liked on an earlier night, still open or made: that row answers, no second draft (audit BUG-151).
+  const live = await liveDraft(db, input.leagueId, "trade_propose", payload, input.date);
+  if (live) return { ok: true, text: alreadyDraftedText(live.status, live), actionId: live.id };
   const recorded = await recordIntent(db, {
     leagueId: input.leagueId,
     period: { season: input.season, date: input.date },
     type: "trade_propose",
-    payload: { teamId: idea.teamId, give: [...idea.give], get: [...idea.get] },
+    payload,
     actor: SITE_ACTOR,
     reopenTerminal: redraftAfter,
     note: "liked on the League tab (league talk)",

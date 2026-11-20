@@ -14,11 +14,16 @@ export interface OwnMovesPlan {
   held?: { actionId: string; at: string; swaps: Array<{ reason: string }>; heldExpected: number; bestExpected: number };
 }
 
-/** My roster as `@fa/rules` players: every player of the read, with his position, status and lock from the plan. */
-export function rosterFromPlan(plan: Pick<OwnMovesPlan, "previousLineup" | "forecasts">): RosterPlayer[] {
+/**
+ * My roster as `@fa/rules` players: every player of the read, with his position, status and lock. A player is locked
+ * when the plan said so or his kickoff (in the plan's forecast) has passed since: the plan can be hours old, and a
+ * player whose game started after it ran was still offered a slot (audit BUG-152).
+ */
+export function rosterFromPlan(plan: Pick<OwnMovesPlan, "previousLineup" | "forecasts">, now: Date = new Date()): RosterPlayer[] {
   return plan.previousLineup.map((a) => {
     const f = plan.forecasts[a.playerId];
-    return { id: a.playerId, positions: f ? [f.position] : [], status: f?.status || undefined, locked: f?.locked ?? false };
+    const kickoff = f?.kickoff ? new Date(f.kickoff).getTime() : Number.NaN;
+    return { id: a.playerId, positions: f ? [f.position] : [], status: f?.status || undefined, locked: (f?.locked ?? false) || kickoff <= now.getTime() };
   });
 }
 

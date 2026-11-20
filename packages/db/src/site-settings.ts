@@ -174,6 +174,35 @@ function preferencesEdited(current: LeagueSettings, edit: PreferencesEdit, actor
   return { next, result: next };
 }
 
+/**
+ * A preferences change worked out from the settings as stored, inside the lock (audit BUG-146): the Settings form's
+ * lists (the trade notes with a row removed or added) are built from what is stored at the write, not from a read made
+ * before it, so a 👎 at the same moment is kept. `build` returns only what changes; `changed` is false when nothing did.
+ */
+export async function editPreferences(db: Db, leagueId: string, build: (current: LeagueSettings) => PreferencesEdit, actor: string, now: Date = new Date()): Promise<{ changed: boolean; settings: LeagueSettings }> {
+  return editLeagueSettings(db, leagueId, (current) => {
+    const r = preferencesEdited(current, build(current), actor, now);
+    return { next: r.next, result: { changed: r.next !== undefined, settings: r.result } };
+  });
+}
+
+/**
+ * Append one declined or pending trade note (a 👍 / 👎 on the site), read and written inside the lock (audit BUG-146:
+ * the site read the list first and sent it back whole, so two quick taps stored one note and both answered "Declined").
+ * `already` is asked about the stored list; a match writes nothing. Returns whether the note was added.
+ */
+export async function appendTradeNote(db: Db, leagueId: string, kind: "declinedTrades" | "pendingTrades", note: TradeNote, already: (notes: readonly TradeNote[]) => boolean, actor: string, now: Date = new Date()): Promise<{ created: boolean }> {
+  const where = kind === "declinedTrades" ? "declined trade" : "pending trade";
+  const clean = cleanTradeNote(note, where);
+  return editLeagueSettings<{ created: boolean }>(db, leagueId, (current) => {
+    const list = current[kind] ?? [];
+    if (already(list)) return { result: { created: false } };
+    const next: LeagueSettings = { ...current, [kind]: [...list, clean] };
+    stamp(next, "preferences", [kind], actor, now);
+    return { next, result: { created: true } };
+  });
+}
+
 const TRADE_REACTION_REASONS = ["up", "gives-too-much", "wrong-player", "wrong-team", "not-now"] as const;
 const TRADE_REACTIONS_KEPT = 300;
 

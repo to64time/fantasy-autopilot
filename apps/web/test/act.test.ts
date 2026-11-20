@@ -27,6 +27,29 @@ describe("Approve / Reject / Done from the site", () => {
     return { ...h, move };
   }
 
+  it("refuses an Approve once the approval has expired, and leaves the row as it is (audit BUG-148)", async () => {
+    const { db, close } = await setup();
+    let woken = 0;
+    const wake = async (_db: unknown, ids: readonly string[]) => ((woken += ids.length), { woken: [...ids], failed: [] });
+    const now = new Date("2026-11-20T03:00:00Z");
+    const rec = async (n: number, approvalExpiresAt: Date) => {
+      const r = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 8 }, type: "set_lineup", payload: { n }, actor: "planner", approvalExpiresAt });
+      await transition(db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      return r.action.id;
+    };
+    const late = await rec(1, new Date("2026-11-20T02:30:00Z"));
+    const r = await decideFromSite(db, { actionId: late, decision: "approve", now }, { wake });
+    expect(r.ok).toBe(false);
+    expect(r.text).toMatch(/^Not approved: the time to approve this move ran out/);
+    expect((await history(db, late)).at(-1)!.toStatus).toBe("awaiting_approval");
+    expect(woken).toBe(0);
+    // Skip still works on it, and an approval still in time is approved.
+    expect((await decideFromSite(db, { actionId: late, decision: "reject", now }, { wake })).ok).toBe(true);
+    const inTime = await rec(2, new Date("2026-11-20T04:00:00Z"));
+    expect((await decideFromSite(db, { actionId: inTime, decision: "approve", now }, { wake })).text).toMatch(/^Approved/);
+    await close();
+  });
+
   it("offers Approve only where the ladder in force lets an executor run the type; otherwise Done / Skip (audit BUG-012)", async () => {
     const { db, close, move } = await setup();
     const wake = async (_db: unknown, ids: readonly string[]) => ({ woken: [...ids], failed: [] });

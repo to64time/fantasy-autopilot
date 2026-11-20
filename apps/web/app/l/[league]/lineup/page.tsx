@@ -96,7 +96,7 @@ function OwnLineup({ leagueId, plan }: { leagueId: string; plan: NflPlan & OwnMo
               const yahoo = plan.previousLineup.find((a) => a.playerId === playerId)?.slot;
               return (
                 <tr key={playerId}>
-                  <td>{f?.name ?? playerId} <span className="muted">{f?.position}{f?.status ? ` · ${f.status}` : ""}{f?.onBye ? " · bye" : ""}{f?.locked ? " · locked" : ""}</span></td>
+                  <td>{f?.name ?? playerId} <span className="muted">{f?.position}{f?.status ? ` · ${f.status}` : ""}{f?.onBye ? " · bye" : ""}{p.locked ? " · locked" : ""}</span></td>
                   <td className="r">{f ? f.expected.toFixed(1) : ""}</td>
                   <td>
                     <label className="sr-only" htmlFor={`slot-${playerId}`}>Slot for {f?.name ?? playerId}</label>

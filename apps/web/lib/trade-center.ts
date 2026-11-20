@@ -9,7 +9,7 @@
 import { type ActionType, SITE_ACTOR, executionPolicy } from "@fa/core";
 import type { ImportedPlayer } from "@fa/connector-manual";
 import type { TradeIdea, TradePlayer } from "@fa/decisions";
-import { type Db, type LeagueSettings, type TradeNote, actions, leagues, settingsInForce, snapshots, updatePreferences } from "@fa/db";
+import { type Db, type LeagueSettings, type TradeNote, actions, appendTradeNote, settingsInForce, snapshots } from "@fa/db";
 import { matchesNote } from "@fa/planner/trade-notes";
 import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { statusLabel } from "./format";
@@ -96,11 +96,8 @@ const dayOf = (d: Date) => siteDay(d);
 
 /** Add a declined or pending note unless one already matches; the site's preference edit, recorded as Kyle's. */
 async function addTradeNote(db: Db, leagueId: string, kind: "declinedTrades" | "pendingTrades", note: TradeNote, trade: { team: number; give: readonly string[]; get: readonly string[] }, nameOf: (id: string) => string | undefined, now: Date): Promise<boolean> {
-  const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, leagueId));
-  const current = (row?.settings ?? {}) as LeagueSettings;
-  if ((current[kind] ?? []).some((n) => matchesNote(n, trade, nameOf))) return false;
-  await updatePreferences(db, leagueId, { [kind]: [...(current[kind] ?? []), note] }, SITE_ACTOR, now);
-  return true;
+  // Read and appended under the settings lock: two quick taps keep both notes (audit BUG-146).
+  return (await appendTradeNote(db, leagueId, kind, note, (notes) => notes.some((n) => matchesNote(n, trade, nameOf)), SITE_ACTOR, now)).created;
 }
 
 const waitText = (to: "alerted" | "awaiting_approval", what: string) =>

@@ -13,6 +13,7 @@ import { signed, statusLabel, when } from "@/lib/format";
 import { moveTitle } from "@/lib/todo";
 import { IDEA_POSITIONS, IDEA_SHAPES, type IdeaFilters, OPEN_STATUSES, THEY_GAIN_PER_WEEK, type TradeRow, filterIdeas, filterQuery, myRosterImports, parseIdeaFilters, positionsById, sameTrade, tradeNoteFor, tradeOutcome, tradeRows } from "@/lib/trade-center";
 import { actUrl } from "@/lib/act";
+import { siteDay } from "@/lib/site-time";
 
 export const dynamic = "force-dynamic";
 
@@ -114,7 +115,7 @@ export default async function Trades({ params, searchParams }: { params: Promise
             <div style={{ fontSize: 18 }}><b className={graded.verdict === "accept" ? "good" : graded.verdict === "reject" ? "bad" : "warn"}>{graded.verdict.toUpperCase()}</b> · {graded.reason}</div>
             <div className="num">Me: {signed(graded.mine.delta)} over {graded.weeks} weeks ({signed(graded.mine.perWeek)}/week), roster {graded.mine.rosterAfter}</div>
             <div className="num">{teamName(l, team)}: {signed(graded.theirs.delta)} ({signed(graded.theirs.perWeek)}/week), roster {graded.theirs.rosterAfter}</div>
-            {market ? <div className="muted">Market: I give {marketOf(give).toFixed(1)}, get {marketOf(get).toFixed(1)} (Yahoo&apos;s ranks on the rest-of-season curve, {market.version}, read {market.fetchedAt.slice(0, 10)})</div> : null}
+            {market ? <div className="muted">Market: I give {marketOf(give).toFixed(1)}, get {marketOf(get).toFixed(1)} (Yahoo&apos;s ranks on the rest-of-season curve, {market.version}, read {siteDay(market.fetchedAt)})</div> : null}
             {graded.issues.map((i, k) => <div key={k} className="warn">{i}</div>)}
             <form action={actUrl("proposeBuiltTrade")} method="post" className="row">
               <input type="hidden" name="league" value={l.id} />

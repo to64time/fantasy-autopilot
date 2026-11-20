@@ -81,7 +81,6 @@ export async function recordOwnMove(db: Db, input: OwnRecordInput): Promise<OwnR
   if (r.created) return place(r);
   const row = r.action;
   if (TERMINAL_STATUSES.has(row.status)) return { ok: false, actionId: row.id, text: `Not queued: this exact move is already ${statusLabel(row.status)} this week, so it is not sent again.` };
-  if (row.status === "submitted") return { ok: true, actionId: row.id, status: row.status, how: "already" };
   const replace = async (why: string): Promise<OwnRecordResult> => {
     const c = await transition(db, { actionId: row.id, from: row.status, to: "cancelled", actor: SITE_ACTOR, note: why });
     if (!c.ok) return changed(row.id, c.reason === "status-mismatch" ? c.current : undefined);
@@ -90,7 +89,10 @@ export async function recordOwnMove(db: Db, input: OwnRecordInput): Promise<OwnR
     return place(again, { replaced: row.id });
   };
   const [first] = await db.select({ actor: actionEvents.actor }).from(actionEvents).where(and(eq(actionEvents.actionId, row.id), isNull(actionEvents.fromStatus))).limit(1);
+  // Before the "already approved" answer: the plan's lineup Kyle approved is not his own row, so it held nothing for the
+  // week while the site said it did (audit BUG-147). It is withdrawn and recorded again as his.
   if (input.type === "set_lineup" && first?.actor !== SITE_ACTOR) return replace("replaced by Kyle's own lineup (the same lineup, set on the site)");
+  if (row.status === "submitted") return { ok: true, actionId: row.id, status: row.status, how: "already" };
   if (row.status === input.status) return { ok: true, actionId: row.id, status: row.status, how: "already" };
   if (!isAllowedTransition(row.status, input.status)) return replace("replaced by Kyle's own move (the same move, from the site)");
   const t = await transition(db, { actionId: row.id, from: row.status, to: input.status, actor: SITE_ACTOR, note: input.waitNote });

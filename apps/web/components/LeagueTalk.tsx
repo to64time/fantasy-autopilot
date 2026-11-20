@@ -3,6 +3,7 @@ import { likeTalkPostAction } from "@/app/l/[league]/league/actions";
 import { when } from "@/lib/format";
 import { type IdeaTalk, KIND_LABEL, type LeagueTalk as Talk, NEED_LABEL, type TalkPost, ideaForPost, saysText, talkPosts, talkTeamsOrdered } from "@/lib/league-talk";
 import { actUrl } from "@/lib/act";
+import { siteDay } from "@/lib/site-time";
 
 const CHATTY: ReadonlyArray<TalkPost["kind"]> = ["trade-block", "dm", "agent", "deal", "g-league-move", "announcement", "general", "other"];
 
@@ -31,7 +32,7 @@ export function LeagueTalk({ talk, at, league, myTeamId, team, openIdeas, liked 
               <tr key={t.teamId}>
                 <td><a href={`/l/${league}/league?fteam=${t.teamId}#talk`}>{t.name}</a>{t.owners.length ? <div className="muted" style={{ fontSize: 13 }}>{t.owners.join(", ")}</div> : null}</td>
                 <td>{saysText(t) || <span className="muted">–</span>}</td>
-                <td>{t.deals.length ? t.deals.slice(0, 2).map((d) => <div key={d.postId} style={{ fontSize: 13 }}>{d.at.slice(0, 10)}: {d.players.join(", ") || d.text.slice(0, 60)}</div>) : <span className="muted">–</span>}</td>
+                <td>{t.deals.length ? t.deals.slice(0, 2).map((d) => <div key={d.postId} style={{ fontSize: 13 }}>{siteDay(d.at)}: {d.players.join(", ") || d.text.slice(0, 60)}</div>) : <span className="muted">–</span>}</td>
                 <td className="r">{t.posts}{t.dms ? <div className="muted" style={{ fontSize: 13 }}>{t.dms} DM</div> : null}</td>
                 <td className="nw">{t.lastAt ? when(t.lastAt) : "–"}</td>
               </tr>
@@ -39,7 +40,7 @@ export function LeagueTalk({ talk, at, league, myTeamId, team, openIdeas, liked 
           </table>
         </div>
       ) : <p className="empty">{team ? "Nothing from this team in the window." : "No owner has posted in the window."}</p>}
-      {talk.agentPosts.length && !team ? <p className="notes">Agents&apos; posts ({talk.agentPosts.length}): the newest, {talk.agentPosts[0]!.at.slice(0, 10)}: &quot;{talk.agentPosts[0]!.text.slice(0, 160)}&quot;{talk.agentPosts[0]!.permalink ? <> · <a href={talk.agentPosts[0]!.permalink}>open</a></> : null}</p> : null}
+      {talk.agentPosts.length && !team ? <p className="notes">Agents&apos; posts ({talk.agentPosts.length}): the newest, {siteDay(talk.agentPosts[0]!.at)}: &quot;{talk.agentPosts[0]!.text.slice(0, 160)}&quot;{talk.agentPosts[0]!.permalink ? <> · <a href={talk.agentPosts[0]!.permalink}>open</a></> : null}</p> : null}
       <h3 className="eyebrow" style={{ fontSize: 13 }}>Posts{team ? " from this team" : ""}</h3>
       {posts.length === 0 ? <p className="empty">No posts in the window.</p> : (
         <ul className="stack-sm" style={{ listStyle: "none", padding: 0, margin: 0 }}>

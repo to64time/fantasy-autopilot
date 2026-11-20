@@ -88,9 +88,13 @@ describe("thumbs up and down", () => {
     const d = await dislikeIdea(db, { leagueId: "hypeseason", idea: ideas[1]!, teamName: "Team 11", nameOf });
     expect(d.text).toMatch(/will not be suggested again/);
     expect((await dislikeIdea(db, { leagueId: "hypeseason", idea: ideas[1]!, teamName: "Team 11", nameOf })).text).toBe("Already declined.");
+    // Two 👎 at the same moment keep both notes (audit BUG-146).
+    const [p1, p2] = await Promise.all([dislikeIdea(db, { leagueId: "hypeseason", idea: idea(3, ["00-0031111"], ["00-0037240"], 1, 1), teamName: "Team 3", nameOf }), dislikeIdea(db, { leagueId: "hypeseason", idea: idea(4, ["00-0032222"], ["00-0039999"], 1, 1), teamName: "Team 4", nameOf })]);
+    expect([p1.text, p2.text].every((t) => /will not be suggested again/.test(t))).toBe(true);
+    expect(((await db.select().from(leagues))[0]!.settings as LeagueSettings).declinedTrades?.map((n) => n.team).slice(-2).sort()).toEqual([3, 4]);
     const [l] = await db.select().from(leagues);
     const s = l!.settings as LeagueSettings;
-    expect(s.declinedTrades).toHaveLength(2);
+    expect(s.declinedTrades).toHaveLength(4);
     expect(tradeNoteFor({ team: 11, ...ideas[1]!.offer }, s, nameOf)?.kind).toBe("declined");
     expect(tradeNoteFor({ team: 8, ...ideas[0]!.offer }, s, nameOf)).toBeUndefined();
     // kept by the next Set up database: the edit is recorded as the site's
