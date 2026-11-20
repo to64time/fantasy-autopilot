@@ -360,6 +360,35 @@ for it after v1.5 shipped (Nov 19: "start the veterans' level-only correction st
   marked as suggested by the test origins. Code: `@fa/backtest` `nba-y1-level.ts`, `tools/backtest-nba-y1-level.ts`
   (`pnpm backtest:nba:y1:level`).
 
+### Y1-L. Provisional results (Nov 19, 2026, 9:39 PM PST; `pnpm backtest:nba:y1:level --record`, `docs/backtest/nba-y1-level.json`)
+The rules were committed at 9:38 PM PST (`8e09c9b`), before this run.
+
+**The era ratio fails the provisional gates (V3), so nothing ships.** V1 and V2 pass; V3 fails on two paths by a rank
+change too small to matter, but the rule had no minimum margin and it is not reinterpreted after the run. More
+important: the correction removes only about 40% of the bias.
+
+| Path (origins 2018-2025) | Level k 2-5: live → era ratio | Settled era 2021-2025 (reported) | Summary diff ± SE | Rank diff ± SE |
+|---|---|---|---|---|
+| A2 | +10.4% → +6.5% | +11.6% → +6.0% (k 1-5) | −4.5 ± 1.9 | −0.00002 ± 0.00003 |
+| C2 N=5 | +7.8% → +4.1% | +9.0% → +3.6% | −5.7 ± 2.4 | **−0.00003 ± 0.00002** |
+| C2 N=10 | +8.0% → +4.3% | +9.0% → +3.6% | −5.5 ± 2.6 | +0.00001 ± 0.00001 |
+| C2 N=20 | +9.1% → +5.3% | +9.8% → +4.4% | −6.9 ± 2.8 | +0.00002 ± 0.00002 |
+| C2 N=41 | +10.0% → +6.1% | +11.1% → +5.6% | −7.6 ± 2.6 | **−0.00003 ± 0.00003** |
+| C2 N=60 | +10.6% → +6.8% | +11.0% → +5.5% | −7.7 ± 2.3 | −0.00001 ± 0.00002 |
+
+- **V1 passes:** every path's level comes closer to 0, none below −3%.
+- **V2 passes:** accuracy is better on every path, by 2-3 SEs.
+- **V3 fails** on C2 at N = 5 and N = 41: the window value's rank correlation falls by about 0.00003, a little more than
+  its SE (about 0.00002). The factor differs slightly by horizon (0.944 at k = 2, 0.951 at k = 5), which reorders a few
+  players. The gate meant "the order is not worse", but it was written as one SE with no floor, and an SE this small
+  makes any tie a coin toss. Lesson for later gates: a non-inferiority margin needs a floor.
+- **The bigger finding:** even where the era statistic had settled (origins 2021-2025) the correction leaves +3.6% to
+  +6.0%. The drop in the best players' availability explains about 40% of the curve's excess, not all of it; the rest
+  is something else the era ratio does not see (Y1's B1, without age, was within 3% in study A: the age terms may carry
+  part of it).
+- **The spring check still runs** as registered (`--final-holdout` after Apr 20 2027) and reports the live curve and
+  the era ratio on the 2027 diagonal; with nothing shipped, it is evidence for a later decision, not a keep-or-revert.
+
 ## Kyle's decisions (Oct 27, 2026, multiple choice)
 - **Window: 5 seasons, each later one worth 0.9 of the one before** (the current season 1, then 0.9, 0.81, 0.729,
   0.6561). The Hawks trade verdict moves to this weighted value; this season's number stays beside it.

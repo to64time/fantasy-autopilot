@@ -6,6 +6,21 @@ entries as they were written.
 
 ---
 
+## Session 4f, continued, Thu Nov 19 (9:30-9:50 PM PST) — Y1-L, the veterans' level-only correction (branch `claude/adoring-wright-hxycan`)
+- **Kyle: "start the veterans' level-only correction study".** PR #115 (the handoff) had merged at 9:09 PM PST; the
+  branch was restarted from main.
+- **Design:** no post-2017 season is unseen, so a correction suggested by Y1 cannot be tested cleanly on Y1's origins.
+  Registered: one correction (the era ratio: the newest three seasons' rate-weighted availability ÷ that of the fit's
+  outcome seasons, one factor per path and horizon, inputs known at the origin), provisional gates on origins 2018-2025
+  as a no-harm check (V1 the level closer to 0 and not below −3%, V2 accuracy, V3 the order), and a binding check on
+  the 2027 diagonal after the holdout season (keep if closer on 4 of 6 paths and within ±5% on 4).
+- **Inputs only, before the commit:** the factors run 0.990 (2018) to 0.941-0.955 (2022-2026); at the live origin 2026
+  about 0.944-0.952.
+- **Pre-registered** (`8e09c9b`, 9:38 PM PST). **Run with `--record` at 9:39 PM PST: fails V3**, by a rank change of
+  about 0.00003 on C2 at N = 5 and 41 (the factor differs slightly by horizon; the gate had no floor). V1 and V2 pass
+  (accuracy −4.5 to −7.7, 2-3 SEs). The correction removes only about 40% of the bias (+7.8-10.6% → +4.1-6.8%; settled
+  era 2021-2025 +3.6-6.0% left). Nothing shipped; the ledger logs 1 comparison.
+
 ## Session 4f, continued, Thu Nov 19 (8:20-9:00 PM PST) — `nba-dynasty-v1.5` shipped (branch `claude/adoring-wright-hxycan`)
 - **Kyle (multiple choice): "Ship: PR, merge, deploy"** for Y1-F's pick values.
 - **The fixture:** `tools/backtest-nba-y1-fix.ts` gained `--write-fit` / `--version` (the fit guard: a version above the
