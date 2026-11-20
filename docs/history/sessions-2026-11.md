@@ -6,6 +6,17 @@ entries as they were written.
 
 ---
 
+## Session 4f, continued, Thu Nov 19 (8:20-9:00 PM PST) — `nba-dynasty-v1.5` shipped (branch `claude/adoring-wright-hxycan`)
+- **Kyle (multiple choice): "Ship: PR, merge, deploy"** for Y1-F's pick values.
+- **The fixture:** `tools/backtest-nba-y1-fix.ts` gained `--write-fit` / `--version` (the fit guard: a version above the
+  live one, built on it); `pnpm backtest:nba:y1:fix --write-fit fixtures/models/nba-dynasty-v1.json --version
+  nba-dynasty-v1.5` replaced `draft.years` and `draft.round.years` only (aging, start, byRank, the rosters snapshot and
+  every note kept, one note added). The pick table for 2027: a coming first 999 / 1,031 / 1,055 / 1,034 (was 866 /
+  1,050 / 1,090 / 1,078), a second 229 / 361 / 382 / 536 (was 168 / 265 / 300 / 367). Two tests pinned the version
+  label and were updated; the full suite passed (166 files). Y1-P's tool skips its v1.4 reproduction on v1.5.
+- **Shipped:** PR #114 (CI green 8:50 PM PST) merged 8:55 PM PST (`e0ca4da`); **Deploy jobs** run 54, triggered from this
+  chat, green 8:56 PM PST. The branch was restarted from the new main for this handoff.
+
 ## Session 4f, continued, Thu Nov 19 (7:53-8:20 PM PST) — Y1-F, recent-era pick values (branch `claude/adoring-wright-hxycan`)
 - **Kyle (multiple choice): Y1-P's branch "PR and merge"** (PR #113, CI green 8:11 PM, merged 8:11 PM PST; no deploy)
   and, for the seconds, **"Pre-register a fix"**.
