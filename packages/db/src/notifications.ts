@@ -170,9 +170,30 @@ export async function deliverNotice(
   n: NoticeInput,
   message: unknown,
   send: (id: string | undefined) => Promise<NoticeSendResult>,
-  opts: { now?: Date; warn?: (message: string, data: Record<string, unknown>) => void } = {},
+  opts: {
+    now?: Date;
+    warn?: (message: string, data: Record<string, unknown>) => void;
+    /**
+     * The row's id, chosen by a caller that retries the same push (audit BUG-105): the first try writes the row, a
+     * retry reuses it (no second inbox row) and sends nothing when the row shows an earlier try got through after all.
+     */
+    id?: string;
+  } = {},
 ): Promise<NoticeOutcome> {
   const now = opts.now ?? new Date();
+  if (opts.id) {
+    const [earlier] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.id, opts.id))
+      .catch((e: unknown) => {
+        opts.warn?.("inbox: the earlier try's row was not read", { id: opts.id, error: (e as Error).message });
+        return [];
+      });
+    if (earlier?.sentAt) return { id: earlier.id, delivery: earlier.delivery, result: { delivered: earlier.channels, failed: [] } };
+    if (earlier && earlier.delivery !== "ring") return { id: earlier.id, delivery: earlier.delivery };
+    if (earlier) return ringNotice(db, earlier.id, send, opts);
+  }
   let ring = DEFAULT_RING[n.group];
   if (n.leagueId) {
     try {
@@ -183,7 +204,7 @@ export async function deliverNotice(
     }
   }
   const decided = deliveryFor(n, ring, now);
-  let id: string | undefined = randomUUID();
+  let id: string | undefined = opts.id ?? randomUUID();
   try {
     await db.insert(notifications).values({
       id,
@@ -204,6 +225,16 @@ export async function deliverNotice(
     id = undefined;
   }
   if (id && decided.delivery !== "ring") return { id, delivery: decided.delivery };
+  return ringNotice(db, id, send, opts);
+}
+
+/** Ring a recorded push now and note the channels' answer on its row (`id` undefined: the row could not be written). */
+async function ringNotice(
+  db: Db,
+  id: string | undefined,
+  send: (id: string | undefined) => Promise<NoticeSendResult>,
+  opts: { warn?: (message: string, data: Record<string, unknown>) => void },
+): Promise<NoticeOutcome> {
   let result: NoticeSendResult;
   try {
     result = await send(id);
@@ -234,6 +265,42 @@ export async function dueHeldNotices(db: Db, now: Date = new Date()): Promise<No
     .from(notifications)
     .where(and(eq(notifications.delivery, "held"), isNull(notifications.sentAt), lte(notifications.heldUntil, now), gte(notifications.createdAt, new Date(now.getTime() - 2 * 86_400_000))))
     .orderBy(notifications.createdAt);
+}
+
+/** How long a release keeps the held pushes it claimed: one that dies before sending leaves them to a sweep after this. */
+export const HELD_CLAIM_MS = 10 * 60_000;
+
+/**
+ * The due held pushes, claimed for this release (audit BUG-101: the 7 AM run and the 15-minute sweep read the same
+ * unsent rows and both sent them). The claim is one UPDATE that moves `held_until` ahead by `HELD_CLAIM_MS` on the rows
+ * still due, so of two releases at the same moment only one gets each row. The caller then marks them sent
+ * (`markNoticesSent`), hands back the ones it could not send (`releaseHeldClaim`: due again at once), or lets a decision
+ * that was settled meanwhile rest in the inbox (`settleHeldNotices`). A release that dies in between loses nothing: its
+ * rows are due again when the claim runs out. Each row comes back with the `heldUntil` it had before the claim.
+ */
+export async function claimHeldNotices(db: Db, now: Date = new Date()): Promise<Notification[]> {
+  const due = await dueHeldNotices(db, now);
+  if (!due.length) return [];
+  const claimed = await db
+    .update(notifications)
+    .set({ heldUntil: new Date(now.getTime() + HELD_CLAIM_MS) })
+    .where(and(inArray(notifications.id, due.map((n) => n.id)), eq(notifications.delivery, "held"), isNull(notifications.sentAt), lte(notifications.heldUntil, now)))
+    .returning();
+  const mine = new Set(claimed.map((c) => c.id));
+  return due.filter((n) => mine.has(n.id));
+}
+
+/** A claimed held push that was not sent is due again at once (the next sweep retries it), its error noted. */
+export async function releaseHeldClaim(db: Db, rows: ReadonlyArray<Pick<Notification, "id" | "heldUntil">>, error: string): Promise<void> {
+  for (const r of rows) await db.update(notifications).set({ heldUntil: r.heldUntil, error }).where(and(eq(notifications.id, r.id), isNull(notifications.sentAt)));
+}
+
+/**
+ * Held decisions whose move was settled while they waited (audit BUG-102): they stay in the inbox and never ring.
+ */
+export async function settleHeldNotices(db: Db, ids: readonly string[]): Promise<void> {
+  if (!ids.length) return;
+  await db.update(notifications).set({ delivery: "inbox", heldUntil: null }).where(and(inArray(notifications.id, [...ids]), isNull(notifications.sentAt)));
 }
 
 /** A held push went out (or was folded into a summary that did). */

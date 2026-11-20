@@ -95,6 +95,24 @@ describe("Kyle's lineup", () => {
     await close();
   });
 
+  it("the same lineup as a plan lineup he approved: recorded again as his own, so it does hold for the week (audit BUG-147)", async () => {
+    const { db, close } = await setup({ set_lineup: "recommend" });
+    const plan = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 8 }, type: "set_lineup", payload: { lineup: swapQbs }, actor: "planner" });
+    await transition(db, { actionId: plan.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    await transition(db, { actionId: plan.action.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+    // The planner's row, approved: nothing is held yet.
+    expect(await heldLineup(db, "hypeseason", "2026-w08")).toBeUndefined();
+    const r = await setOwnLineup(db, lineupInput(swapQbs));
+    expect(r).toMatchObject({ ok: true, status: "submitted" });
+    expect(r.text).toMatch(/It holds for the week/);
+    expect(r.actionId).not.toBe(plan.action.id);
+    expect((await db.select().from(actions).where(eq(actions.id, plan.action.id)))[0]!.status).toBe("cancelled");
+    expect(await heldLineup(db, "hypeseason", "2026-w08")).toMatchObject({ actionId: r.actionId });
+    // One lineup waits for the executor, not two.
+    expect((await db.select().from(actions).where(eq(actions.status, "submitted"))).map((a) => a.id)).toEqual([r.actionId]);
+    await close();
+  });
+
   it("with lineups off the ladder it waits on his to-do, by hand", async () => {
     const { db, close } = await setup({ set_lineup: "observe" });
     expect((await setOwnLineup(db, lineupInput(swapQbs))).status).toBe("alerted");
@@ -175,5 +193,26 @@ describe("the editor's and picker's shaping", () => {
     const fas = { freeAgents: [{ id: "a", name: "A", position: "WR", week: 5, ros: 40 }, { id: "b", name: "B", position: "WR", week: 9, ros: 55 }, { id: "c", name: "C", position: "K", week: 8, ros: 0 }] };
     expect(freeAgentList(fas).map((x) => x.id)).toEqual(["b", "a", "c"]);
     expect(freeAgentList(fas, "K").map((x) => x.id)).toEqual(["c"]);
+  });
+  it("locks a player whose kickoff has passed since the plan ran, and the save refuses to move him (audit BUG-152)", async () => {
+    const { rosterFromPlan } = await import("../lib/own-moves-form");
+    const f = (position: string, extra: Record<string, unknown> = {}) => ({ name: position, position, expected: 1, status: "", onBye: false, locked: false, meanIfPlays: 1, sdIfPlays: 1, pPlay: 1, ...extra });
+    // The plan ran Thursday morning: nobody locked. The QB's game kicked off at 5:15 PM PST Thursday; the others play Sunday.
+    const plan = {
+      previousLineup: [{ slot: "QB", playerId: "qa" }, { slot: "BN", playerId: "qb" }, { slot: "RB", playerId: "r1" }],
+      forecasts: { qa: f("QB", { kickoff: "2026-11-20T01:15:00.000Z" }), qb: f("QB", { kickoff: "2026-11-22T18:00:00.000Z" }), r1: f("RB") },
+    };
+    const locks = (now: string) => rosterFromPlan(plan, new Date(now)).map((p) => p.locked);
+    expect(locks("2026-11-20T01:14:00Z")).toEqual([false, false, false]);
+    expect(locks("2026-11-20T01:15:00Z")).toEqual([true, false, false]);
+    expect(locks("2026-11-23T00:00:00Z")).toEqual([true, true, false]); // no kickoff in the plan: the plan's own flag
+    const { db, close } = await setup({ set_lineup: "recommend" });
+    const roster = rosterFromPlan(plan, new Date("2026-11-20T02:00:00Z"));
+    const swap = [{ slot: "BN", playerId: "qa" }, { slot: "QB", playerId: "qb" }, { slot: "RB", playerId: "r1" }];
+    const r = await setOwnLineup(db, { leagueId: "hypeseason", periodKey: "2026-w11", ruleset, roster, previous: plan.previousLineup, lineup: swap, nameOf });
+    expect(r.ok).toBe(false);
+    expect(r.text).toContain("Caleb Williams is locked in QB");
+    expect(await db.select().from(actions)).toHaveLength(0);
+    await close();
   });
 });

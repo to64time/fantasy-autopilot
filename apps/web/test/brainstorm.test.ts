@@ -53,6 +53,19 @@ describe("the Brainstorm page's buttons", () => {
     expect(findVersion(snap, "sell:nobody:mia", "ask")).toBeUndefined();
   });
 
+  it("👍 on the same version the next night is the same draft, with that night's reaction (audit BUG-151)", async () => {
+    const { db, close } = await setup();
+    const { version } = findVersion(snap, idea.key, "expected")!;
+    const first = await likeBrainstormVersion(db, { leagueId: "hawks", snap, idea, version, season: 2027 });
+    const nextDay = new Date(new Date(`${snap.date}T12:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
+    const again = await likeBrainstormVersion(db, { leagueId: "hawks", snap: { ...snap, date: nextDay }, idea, version, season: 2027 });
+    expect(again).toMatchObject({ ok: true, text: "Already on your to-do.", actionId: first.actionId });
+    expect(await db.select().from(actions).where(eq(actions.leagueId, "hawks"))).toHaveLength(1);
+    const [l] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, "hawks"));
+    expect((l!.settings as LeagueSettings).tradeReactions?.map((r) => r.date)).toEqual([snap.date, nextDay]);
+    await close();
+  });
+
   it("👍 drafts the WordPress post and the Slack message on the to-do, withheld salary in both, once a day", async () => {
     const { db, close } = await setup();
     const { version } = findVersion(snap, idea.key, "expected")!;

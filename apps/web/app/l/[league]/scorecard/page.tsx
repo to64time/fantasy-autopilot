@@ -1,5 +1,6 @@
 import { latestSnapshot, leagueOr404, snapshotsOf } from "@/lib/data";
 import { signed } from "@/lib/format";
+import { siteDay } from "@/lib/site-time";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +69,7 @@ export default async function Scorecard({ params }: { params: Promise<{ league: 
         <h2 id="recs" className="eyebrow" style={{ margin: "0 8px 8px" }}>Recommendations</h2>
         {!recs ? <p className="empty" style={{ margin: "0 8px" }}>No recommendation grades yet. They are rebuilt every Tuesday with the week grade.</p> : (
           <>
-            <p style={{ margin: "0 8px 10px" }}>{recs.headline} <span className="muted">(rebuilt {recs.generatedAt.slice(0, 10)}; deltas = points of the players added minus the players dropped, from the week first recommended through week {recs.throughWeek})</span></p>
+            <p style={{ margin: "0 8px 10px" }}>{recs.headline} <span className="muted">(rebuilt {siteDay(recs.generatedAt)}; deltas = points of the players added minus the players dropped, from the week first recommended through week {recs.throughWeek})</span></p>
             <div className="scroll">
               <table style={{ fontSize: 14 }}>
                 <thead><tr><th scope="col">Kind</th><th scope="col">Outcome</th><th scope="col" className="r">N</th><th scope="col" className="r">Per week</th><th scope="col" className="r">Total</th><th scope="col" className="r">Win weeks</th><th scope="col" className="r">Expected</th><th scope="col" className="r">Real − exp</th></tr></thead>

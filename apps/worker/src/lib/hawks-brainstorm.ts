@@ -8,7 +8,7 @@
 import type { FodsCapPage, FodsContract, FodsRostersPage } from "@fa/connector-fods";
 import { type Db, leagues, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, nbaNameKey, pacificDay, rankedPickValues , seasonText } from "@fa/planner";
+import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, leagueScaleRank, nbaNameKey, pacificDay, rankedPickValues , seasonText } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import type { HawksTeamValues } from "./hawks";
@@ -33,6 +33,9 @@ const NOT_DEAL = new Set(["cap-hold", "qualifying-offer", "qo-extended", "ufa-ye
 export function dealThrough(c: Pick<FodsContract, "years">): string | undefined {
   return c.years.filter((y) => y.salary !== null && !(y.kind && NOT_DEAL.has(y.kind))).at(-1)?.season;
 }
+
+/** "Los Angeles Clippers" and "LA Clippers" are one franchise (as in `hawks-league.ts` and on the site). */
+export const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippers$/, "la clippers").replace(/[^a-z0-9]/g, "");
 
 const pickId = (p: { year: number; round: 1 | 2; from: string }) => `pick:${p.year}|${p.round}|${p.from}`;
 const pickName = (p: { year: number; round: 1 | 2; from: string }) => `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`;
@@ -67,7 +70,8 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
   for (const v of ctx.values) for (const p of v.picks ?? []) if (p.fromTeamId) teamOfCode.set(p.from, p.fromTeamId);
   const pickTable = mine.dynasty.picks;
   // A pick this season or next by its original team's rank on tonight's map (B2: firsts v1.3, seconds v1.4); else the round's.
-  const rankOf = new Map(ctx.map.map((t) => [t.teamId, t.nowRank]));
+  // (on the whole league's scale when the map is partial, as the map prices them: audit BUG-131)
+  const rankOf = new Map(ctx.map.map((t) => [t.teamId, leagueScaleRank(t.nowRank, t.partial)]));
   const pickValues = (p: { year: number; round: 1 | 2; from: string; fromTeamId?: string }) =>
     rankedPickValues(
       pickTable.find((x) => x.year === p.year && x.round === p.round)?.values ?? pickTable[0]?.values.map(() => 0) ?? [],
@@ -108,7 +112,8 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
     .filter((v) => v.teamId !== ctx.myTeamId)
     .map((v) => {
       const book = ctx.bookFor(v.teamId);
-      const block = ctx.rostersPage?.teams.find((t) => nbaNameKey(t.name) === nbaNameKey(v.teamName));
+      // By franchise, as `bookFor` finds the same block ("LA Clippers" on one site, "Los Angeles Clippers" on the other: audit BUG-130).
+      const block = ctx.rostersPage?.teams.find((t) => franchiseKey(t.name) === franchiseKey(v.teamName));
       const talk = talkOf.get(v.teamId);
       const team: BrainstormTeam = {
         teamId: v.teamId,
@@ -130,6 +135,7 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
     });
   const myOwned = (fodsPicks ?? mine.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }));
   const ownedOf = new Map(ctx.values.map((v) => [v.teamId, (v.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
+  const teamNameOf = new Map(ctx.values.map((v) => [v.teamId, v.teamName]));
   const brainstorm = brainstormTrades({
     me: { name: mine.teamName, players: myPlayers, picks: myPicks },
     teams,
@@ -140,9 +146,24 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
     // would keep the compete index and the expiring list on last season after the rollover).
     currentSeason: seasonText(mine.dynasty.currentSeason),
     ...(ctx.ruleset.cap ? { apron2: ctx.ruleset.cap.bands.apron2 } : {}),
-    salary: (teamId, give, get, withheld) => brainstormSalaryCheck(ctx.ruleset, ctx.date, ctx.myBook && { ...ctx.myBook, ownedPicks: myOwned }, ctx.bookFor(teamId) && { ...ctx.bookFor(teamId)!, ownedPicks: ownedOf.get(teamId) ?? [] }, give, get, withheld),
+    // A side whose salaries are not read still carries its picks: the Stepien rule needs nothing else (audit BUG-123).
+    salary: (teamId, give, get, withheld) => {
+      const theirs = ctx.bookFor(teamId);
+      const theirOwned = ownedOf.get(teamId);
+      return brainstormSalaryCheck(
+        ctx.ruleset,
+        ctx.date,
+        ctx.myBook ? { ...ctx.myBook, ownedPicks: myOwned } : { team: mine.teamName, contracts: [], ownedPicks: myOwned },
+        theirs ? { ...theirs, ownedPicks: theirOwned ?? [] } : theirOwned ? { team: teamNameOf.get(teamId) ?? teamId, contracts: [], ownedPicks: theirOwned } : undefined,
+        give,
+        get,
+        withheld,
+      );
+    },
     reactions: ctx.reactions,
-    date: ctx.date,
+    // The Pacific day of the run, not the snapshot's Eastern day (already tomorrow at the nightly run): "not now" hides
+    // an idea for 14 nights, not 13 (audit BUG-125).
+    date: pacificDay(ctx.now),
     // Kyle's compete season from front-office.json, so the "young player" filter and the Red Team / GM text follow it
     // (audit BUG-061) instead of the planner's default.
     competeSeason: frontOfficeConfig().competeSeason,

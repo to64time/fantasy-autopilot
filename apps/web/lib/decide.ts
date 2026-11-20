@@ -11,7 +11,7 @@
 import { type ActionType, type ApprovalDecision, executionPolicy } from "@fa/core";
 import { type Db, type LeagueSettings, actions, applyDecision, settingsInForce, transition } from "@fa/db";
 import { eq } from "drizzle-orm";
-import { statusLabel } from "./format";
+import { statusLabel, when } from "./format";
 import { wakeExecutors, wakeLine } from "./wake";
 
 export const SITE_ACTOR = "kyle:site";
@@ -33,10 +33,15 @@ export async function ladderCheck(db: Db, leagueIds: readonly string[]): Promise
   return (leagueId, type) => canRunType(byLeague.get(leagueId) ?? {}, type);
 }
 
-export async function decideFromSite(db: Db, input: { actionId: string; decision: ApprovalDecision }, deps: { wake?: typeof wakeExecutors } = {}): Promise<{ ok: boolean; text: string }> {
-  const [row] = await db.select({ id: actions.id, leagueId: actions.leagueId, type: actions.type, status: actions.status }).from(actions).where(eq(actions.id, input.actionId));
+export async function decideFromSite(db: Db, input: { actionId: string; decision: ApprovalDecision; now?: Date }, deps: { wake?: typeof wakeExecutors } = {}): Promise<{ ok: boolean; text: string }> {
+  const [row] = await db.select({ id: actions.id, leagueId: actions.leagueId, type: actions.type, status: actions.status, approvalExpiresAt: actions.approvalExpiresAt }).from(actions).where(eq(actions.id, input.actionId));
   if (!row) return { ok: false, text: "That move no longer exists." };
   const waiting = row.status === "proposed" || row.status === "awaiting_approval";
+  // An approval that ran out (the Hawks' lineup after the first tip-off): the executor would fail it, so it is refused
+  // here and the row stays as it is, for Skip or the period's expiry (audit BUG-148: it answered "Approved").
+  if (waiting && input.decision === "approve" && row.approvalExpiresAt && row.approvalExpiresAt.getTime() <= (input.now ?? new Date()).getTime()) {
+    return { ok: false, text: `Not approved: the time to approve this move ran out (${when(row.approvalExpiresAt, input.now ?? new Date())}), so no executor would make it. Make it on the platform yourself and tap Done, or Skip it.` };
+  }
   if (waiting && (input.decision === "approve" || input.decision === "done")) {
     const { settings } = await settingsInForce(db, row.leagueId);
     if (input.decision === "approve" && !canRunType(settings, row.type)) {

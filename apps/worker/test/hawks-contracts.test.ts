@@ -101,6 +101,20 @@ describe("the board in the worker", () => {
     await close();
   });
 
+  it("with fewer teams read than the league has, the starter line says it is partial (audit BUG-131)", async () => {
+    const now = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(now);
+    const read = Object.fromEntries(Object.entries(l.values).slice(0, 25));
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, league: { values: read, myTeamId: MINE, at: now, teams: 30 }, fo: FO, calendar: CAL }))!;
+    // Six starters for each of the 25 teams read, and the line carries how many that was of the league's 30.
+    expect(b.starterLine).toMatchObject({ season: "2029-30", rank: 150, partial: { read: 25, of: 30 } });
+    // Every team read: no mark.
+    const full = (await refreshContractBoard(db, { now, ruleset, season: 2027, league: { ...leagueInput(now), teams: 30 }, fo: FO, calendar: CAL }))!;
+    expect(full.starterLine).toMatchObject({ rank: 180 });
+    expect(full.starterLine!.partial).toBeUndefined();
+    await close();
+  });
+
   it("from FODS's League Index cards (one season, no contract type): no rate, saying why; the starter line still drawn", async () => {
     const now = new Date("2026-12-18T17:00:00Z");
     const { db, close } = await setup(now);

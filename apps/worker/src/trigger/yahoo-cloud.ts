@@ -64,7 +64,7 @@ export const yahooCloud = task({
         teams: Array.from({ length: env.yahooTeams() }, (_, i) => i + 1),
         notify: async (title, body, signal, about) => {
           const notice = { leagueId: league.id, group: about?.group ?? ("warning" as const), kind: about?.kind ?? "yahoo-cloud", path: about?.group === "outcome" ? `/l/${league.id}/activity` : "/exceptions" };
-          await push(db, notice, { ntfy: { topic: env.ntfyTopic(), title, body, priority: 4, tags: ["warning"] } }, { fetch: (url, init) => fetch(url, { ...init, signal }), warn: (m, d) => logger.warn(m, d) });
+          await push(db, notice, { ntfy: { topic: env.ntfyTopic(), title, body, priority: 4, tags: ["warning"] } }, { fetch: (url, init) => fetch(url, { ...init, signal }), warn: (m, d) => logger.warn(m, d), ...(about?.noticeId ? { noticeId: about.noticeId } : {}) });
         },
         log: (line) => logger.info(line),
         error: (line) => logger.error(line),

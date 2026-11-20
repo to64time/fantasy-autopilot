@@ -73,6 +73,46 @@ describe("the League tab's buttons", () => {
     await close();
   });
 
+  it("👍 again on the next night is the same draft, not a second one (audit BUG-151)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+    const like = (date: string, over: Partial<LeagueIdea> = {}) => likeLeagueIdea(db, { leagueId: "hawks", idea: idea(over), myName: "Atlanta Hawks", season: 2027, date });
+    const first = await like("2026-10-28");
+    const next = await like("2026-10-29");
+    expect(next).toMatchObject({ ok: true, text: "Already on your to-do.", actionId: first.actionId });
+    expect(await db.select().from(actions)).toHaveLength(1);
+    // Marked Done: a later night still answers from that row, without "today".
+    await transition(db, { actionId: first.actionId!, from: "alerted", to: "reported_done", actor: "kyle:site" });
+    expect(await like("2026-10-30")).toMatchObject({ text: "Already done: you marked this one Done.", actionId: first.actionId });
+    expect(await db.select().from(actions)).toHaveLength(1);
+    // Another idea is its own draft; one he skipped is drafted again on a later night.
+    const other = await like("2026-10-30", { get: ["0other"], getNames: ["Other"] });
+    expect(other.actionId).not.toBe(first.actionId);
+    await transition(db, { actionId: other.actionId!, from: "alerted", to: "cancelled", actor: "kyle:site" });
+    expect((await like("2026-10-31", { get: ["0other"], getNames: ["Other"] })).actionId).not.toBe(other.actionId);
+    await close();
+  });
+
+  it("two 👎 at the same moment keep both declined notes (audit BUG-146)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+    const a = idea();
+    const b = idea({ get: ["0other"], getNames: ["Other Guard"] });
+    const [ra, rb] = await Promise.all([dislikeLeagueIdea(db, { leagueId: "hawks", idea: a }), dislikeLeagueIdea(db, { leagueId: "hawks", idea: b })]);
+    expect([ra.text, rb.text].every((t) => /will not be suggested again/.test(t))).toBe(true);
+    const [l] = await db.select().from(leagues).where(eq(leagues.id, "hawks"));
+    const s = l!.settings as LeagueSettings;
+    expect((s.declinedTrades ?? []).map((n) => n.get?.[0]).sort()).toEqual(["Other Guard", "Young Guard"]);
+    expect(s.siteEdits?.preferences).toContain("declinedTrades");
+    // The same idea twice at once is one note.
+    const c = idea({ get: ["0third"], getNames: ["Third"] });
+    const both = await Promise.all([dislikeLeagueIdea(db, { leagueId: "hawks", idea: c }), dislikeLeagueIdea(db, { leagueId: "hawks", idea: c })]);
+    expect(both.map((r) => r.text).sort()[0]).toBe("Already declined.");
+    const [l2] = await db.select().from(leagues).where(eq(leagues.id, "hawks"));
+    expect((l2!.settings as LeagueSettings).declinedTrades).toHaveLength(3);
+    await close();
+  });
+
   it("👎 adds a declined note by the players' names; the idea never shows again", async () => {
     const { db, close } = await openMemoryDb();
     await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);

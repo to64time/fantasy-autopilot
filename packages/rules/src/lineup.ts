@@ -148,23 +148,48 @@ export function validateLineup(
 }
 
 /**
+ * Could the lineup's movable players fill an empty spot in starter slot `slot` without anyone leaving the lineup? Directly
+ * (a movable bench player eligible for it) or by a chain of reassignments: a movable starter eligible for it moves
+ * over and a bench player takes the spot he frees, and so on (audit BUG-135: C empty, a centre at FLX, a guard on the
+ * bench is two steps from legal). `movable` says who may change slot (not locked, not fixed).
+ */
+export function fillableFromBench(rs: Ruleset, byId: ReadonlyMap<string, RosterPlayer>, lineup: readonly SlotAssignment[], slot: string, movable: (playerId: string) => boolean): boolean {
+  const eligible = new Map(rs.roster.starters.map((s) => [s.slot, s.eligible]));
+  const can = (playerId: string, to: string) => !!byId.get(playerId)?.positions.some((pos) => eligible.get(to)?.includes(pos));
+  const movers = lineup.filter((a) => movable(a.playerId) && byId.has(a.playerId));
+  // Slots where a spot can be opened: the empty one, then any slot a movable starter can leave for one already open.
+  const open = new Set([slot]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const a of movers) {
+      if (a.slot === BENCH || a.slot === INJURED_RESERVE || open.has(a.slot) || !eligible.has(a.slot)) continue;
+      if ([...open].some((to) => can(a.playerId, to))) {
+        open.add(a.slot);
+        grew = true;
+      }
+    }
+  }
+  return movers.some((a) => a.slot === BENCH && [...open].some((to) => can(a.playerId, to)));
+}
+
+/**
  * A bench over its count only because starter slots sit empty with nobody on the roster able to fill them (e.g. no
  * kicker after a drop) is not a rule broken: those players have nowhere else to go. When that is the lineup's only
  * error and every empty starter spot has no movable (unlocked) bench player eligible for it, with at least as many such
  * spots as the overflow, the bench error becomes a warning (audit BUG-072; the same allowance as @fa/decisions
- * `emptySlotOverflow`, so the optimizer's lineup is not refused by the Yahoo save or the site).
+ * `emptySlotOverflow`, so the optimizer's lineup is not refused by the Yahoo save or the site). A spot that a
+ * reassignment of unlocked starters would let a bench player fill is no excuse (`fillableFromBench`, audit BUG-135).
  */
 function excuseBenchOverflow(rs: Ruleset, byId: ReadonlyMap<string, RosterPlayer>, lineup: readonly SlotAssignment[], out: Violation[]): Violation[] {
   const errors = out.filter((v) => v.severity === "error");
   if (!errors.length || !errors.every((v) => v.code === "slot-over-capacity" && v.slot === BENCH)) return out;
   const count = (slot: string) => lineup.filter((a) => a.slot === slot).length;
   const over = count(BENCH) - rs.roster.bench;
-  const movable = lineup.filter((a) => a.slot === BENCH).map((a) => byId.get(a.playerId)).filter((p): p is RosterPlayer => !!p && !p.locked);
   let empty = 0;
   for (const s of rs.roster.starters) {
     const open = s.count - count(s.slot);
     if (open <= 0) continue;
-    if (movable.some((p) => p.positions.some((pos) => s.eligible.includes(pos)))) return out;
+    if (fillableFromBench(rs, byId, lineup, s.slot, (id) => !byId.get(id)?.locked)) return out;
     empty += open;
   }
   if (over < 1 || over > empty) return out;

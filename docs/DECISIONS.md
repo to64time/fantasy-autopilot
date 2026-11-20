@@ -119,6 +119,8 @@ session log (`docs/history/`) has the conversations.
   detail in `docs/ARCHITECTURE.md`).
 - After H0 and D1 (D1 failed, v1.4 stays): ship the branch, "PR, merge, deploy"; the next NBA study, "D4: traded
   players" (a player's first games for a new team, pre-registered on H0).
+- Later the same day (Session 4e, about 4 PM PST): the audit's remaining findings, "Mediums, then Lows" (every open
+  finding fixed, Mediums first; model changes BUG-119 / 120 / 122 still wait for the H0 backtest).
 
 ---
 

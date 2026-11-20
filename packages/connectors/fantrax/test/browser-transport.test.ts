@@ -11,6 +11,7 @@ import {
   FantraxBrowserUnavailableError,
   FantraxClient,
   type FantraxRemoteBrowser,
+  FantraxTransportError,
   LoginRequiredError,
   blockedReason,
   busyReason,
@@ -77,6 +78,19 @@ function fakeBrowserless(opts: { answer?: (url: string, body: string) => Answer;
 }
 
 describe("BrowserFantraxTransport (Fantrax over Browserless)", () => {
+  it("a connection that drops mid-request is a named transport error, not a not-sent one (audit BUG-115)", async () => {
+    const b = fakeBrowserless();
+    const t = new BrowserFantraxTransport({ connect: b.connect, cookie: "a=1" });
+    await t.post("https://www.fantrax.com/fxpa/req?leagueId=x", {});
+    // The browser drops without the transport noticing (no isConnected signal): the in-page call throws.
+    const page = (t as unknown as { page: { evaluate: unknown } }).page;
+    page.evaluate = async () => {
+      throw new Error("Target page, context or browser has been closed");
+    };
+    const err = await t.post("https://www.fantrax.com/fxpa/req?leagueId=x", {}).then(() => undefined, (e: unknown) => e);
+    expect(err).toBeInstanceOf(FantraxTransportError);
+    expect(nothingSent(err)).toBe(false);
+  });
   it("sends every API call from inside the Browserless page, on Fantrax's origin, with Kyle's cookies; one connection for a burst", async () => {
     const fake = fakeBrowserless();
     const transport = new BrowserFantraxTransport({ connect: fake.connect, cookie: "Cookie: JSESSIONID=abc; FX_RM=x=y==; uig=12", userAgent: "Mozilla/5.0 Kyle's Chrome" });

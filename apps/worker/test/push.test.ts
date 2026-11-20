@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { exceptions, inboxNotices, leagues, updateNotifyGroups } from "@fa/db";
+import { exceptions, inboxNotices, leagues, recordIntent, transition, updateNotifyGroups } from "@fa/db";
 import { type PushMessage, fromStored, storedMessage } from "@fa/notify";
 import { openMemoryDb } from "@fa/db/testing";
 import { env } from "../src/lib/env";
@@ -163,6 +163,60 @@ describe("push through the inbox (docs/NOTIFICATIONS-APP.md)", () => {
     expect(sent.sort()).toEqual(["env-topic|Hawks lineup|b", "env-topic|Hawks: 4 alerts from overnight|• Talk 1\n• Talk 2\n• Talk 3\n• Talk 4\nEach is in the inbox.", "env-topic|Held|b"].sort());
     expect(await releaseHeld(db, { now: SEVEN_AM, topic: "env-topic", send })).toEqual({ sent: 0, failed: 0 });
     expect((await inboxNotices(db)).every((r) => r.sentAt)).toBe(true);
+    await close();
+  });
+
+  it("two releases at the same moment send a held push once (audit BUG-101)", async () => {
+    const { db, close, fetchFn } = await setup();
+    await push(db, { leagueId: "hypeseason", group: "warning", kind: "held" }, { ntfy: { topic: "t", title: "Held", body: "b" } }, { fetch: fetchFn, now: NIGHT });
+    let sends = 0;
+    const send = async () => {
+      sends++;
+      await new Promise((r) => setTimeout(r, 10));
+      return { delivered: ["ntfy" as const], failed: [] };
+    };
+    // The 7 AM run and the 15-minute sweep, both at 7:01.
+    const at = new Date(SEVEN_AM.getTime() + 60_000);
+    const both = await Promise.all([releaseHeld(db, { now: at, topic: "t", send }), releaseHeld(db, { now: at, topic: "t", send })]);
+    expect(sends).toBe(1);
+    expect(both.map((r) => r.sent).sort()).toEqual([0, 1]);
+    const [row] = await inboxNotices(db);
+    expect(row!.sentAt).toBeTruthy();
+    await close();
+  });
+
+  it("a release that died after claiming loses nothing: the push is due again once the claim runs out", async () => {
+    const { db, close, fetchFn } = await setup();
+    await push(db, { leagueId: "hypeseason", group: "warning", kind: "held" }, { ntfy: { topic: "t", title: "Held", body: "b" } }, { fetch: fetchFn, now: NIGHT });
+    const { claimHeldNotices, HELD_CLAIM_MS } = await import("@fa/db");
+    expect(await claimHeldNotices(db, SEVEN_AM)).toHaveLength(1); // claimed, never sent
+    const send = async () => ({ delivered: ["ntfy" as const], failed: [] });
+    expect(await releaseHeld(db, { now: new Date(SEVEN_AM.getTime() + 60_000), topic: "t", send })).toEqual({ sent: 0, failed: 0 });
+    expect(await releaseHeld(db, { now: new Date(SEVEN_AM.getTime() + HELD_CLAIM_MS), topic: "t", send })).toEqual({ sent: 1, failed: 0 });
+    await close();
+  });
+
+  it("a held decision whose move was settled overnight does not ring at 7 AM (audit BUG-102)", async () => {
+    const { db, close, fetchFn } = await setup();
+    const m = (title: string) => ({ ntfy: { topic: "t", title, body: "b" } });
+    const intent = (week: number) => recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week }, type: "set_lineup", payload: { week }, actor: "planner" });
+    const settled = (await intent(10)).action;
+    const open = (await intent(11)).action;
+    for (const a of [settled, open]) await transition(db, { actionId: a.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    await push(db, { leagueId: "hypeseason", group: "decision", kind: "nfl-plan", actionId: settled.id }, m("Approve week 10"), { fetch: fetchFn, now: NIGHT });
+    await push(db, { leagueId: "hypeseason", group: "decision", kind: "nfl-plan", actionId: open.id }, m("Approve week 11"), { fetch: fetchFn, now: NIGHT });
+    // Kyle approved week 10 on the site at midnight.
+    await transition(db, { actionId: settled.id, from: "awaiting_approval", to: "submitted", actor: "kyle:link" });
+    const sent: string[] = [];
+    const send = async (msg: PushMessage) => {
+      sent.push(msg.ntfy.title);
+      return { delivered: ["ntfy" as const], failed: [] };
+    };
+    expect(await releaseHeld(db, { now: SEVEN_AM, topic: "t", send })).toEqual({ sent: 1, failed: 0 });
+    expect(sent).toEqual(["Approve week 11"]);
+    // It stays in the inbox, and no later sweep rings it.
+    expect((await inboxNotices(db)).find((r) => r.title === "Approve week 10")).toMatchObject({ delivery: "inbox", sentAt: null });
+    expect(await releaseHeld(db, { now: new Date(SEVEN_AM.getTime() + 3_600_000), topic: "t", send })).toEqual({ sent: 0, failed: 0 });
     await close();
   });
 

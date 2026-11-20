@@ -40,6 +40,18 @@ export class FantraxNotSentError extends Error {
   }
 }
 
+/**
+ * The transport itself failed during a request (the Browserless connection dropped, the in-page fetch timed out): no
+ * answer came back. Not a not-sent error: for a write the request may have left. For a read or a preview, which change
+ * nothing, `setLineup` treats it as passing and keeps the move approved (audit BUG-115).
+ */
+export class FantraxTransportError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "FantraxTransportError";
+  }
+}
+
 export class LoginRequiredError extends Error {
   /**
    * @param beforeSend true when the stop came before the request left (the browser transport's origin-page check), so

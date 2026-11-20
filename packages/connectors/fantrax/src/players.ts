@@ -87,9 +87,10 @@ export function parsePlayerPool(data: unknown): PlayerPoolPage {
 
 /**
  * The available players, best first by Fantrax's season score, up to `pages` pages of `perPage`: the raw first page
- * (for the archive while unverified) and every player once.
+ * (for the archive while unverified) and every player once. `truncated` when the read stopped at the page cap with
+ * more of the pool left (audit BUG-116: 300 of about 743 on Oct 28 2026), so nobody takes the list for the whole pool.
  */
-export async function fetchFreeAgents(client: FantraxClient, opts: { pages?: number; perPage?: number } = {}): Promise<{ first: unknown; players: PoolPlayer[]; pages: number; totalResults?: number }> {
+export async function fetchFreeAgents(client: FantraxClient, opts: { pages?: number; perPage?: number } = {}): Promise<{ first: unknown; players: PoolPlayer[]; pages: number; totalResults?: number; truncated: boolean }> {
   const pages = opts.pages ?? 3;
   const perPage = opts.perPage ?? 100;
   const players: PoolPlayer[] = [];
@@ -97,6 +98,8 @@ export async function fetchFreeAgents(client: FantraxClient, opts: { pages?: num
   let first: unknown;
   let read = 0;
   let total: number | undefined;
+  // True only when the loop ends on the page cap with a full last page that was not Fantrax's last.
+  let truncated = false;
   for (let p = 1; p <= pages; p++) {
     const data = await client.call(PLAYER_POOL_METHOD, { statusOrTeamFilter: AVAILABLE_FILTER, pageNumber: String(p), maxResultsPerPage: String(perPage), sortType: "SCORE", view: "STATS" });
     if (p === 1) first = data;
@@ -112,8 +115,9 @@ export async function fetchFreeAgents(client: FantraxClient, opts: { pages?: num
     }
     // The last page, or a page that brought nobody new (Fantrax ignored the page number).
     if (added === 0 || (page.totalPages !== undefined && p >= page.totalPages) || page.players.length < perPage) break;
+    if (p === pages) truncated = true;
   }
-  return { first, players, pages: read, ...(total !== undefined ? { totalResults: total } : {}) };
+  return { first, players, pages: read, ...(total !== undefined ? { totalResults: total } : {}), truncated };
 }
 
 /** The first page kept for the archive while unverified: the rows and the paging, nothing else large. */

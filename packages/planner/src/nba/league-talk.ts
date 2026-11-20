@@ -392,11 +392,22 @@ const FORWARD = /\b(forward|forwards|wing|wings|sf|pf|3 and d|three and d)\b/;
 const CENTER = /\b(center|centers|centre|big|bigs|big man|rim protector)\b/;
 const OPEN_ALL = /\b(listen|listening|open|offers) (on|to|for) (everyone|anyone|anything|all|the whole roster)\b|\beveryone( is| s)? available\b|\bwhole roster\b/;
 
-function sentencesOf(text: string): string[] {
-  return text
-    .split(/[.!?\n]+/)
-    .map((s) => wordsOf(s))
-    .filter((s) => s.trim().length > 0);
+/**
+ * The clauses of one sentence (split at commas, semicolons, colons, dashes, brackets and "but") that state a want:
+ * a clause with a want and no offer, and the verbless clauses right after it. A clause with both is left out, as a
+ * whole sentence with both was.
+ */
+function wantClauses(sentence: string): string[] {
+  const out: string[] = [];
+  let mode: "want" | "offer" | undefined;
+  for (const c of sentence.split(/[,;:()\u2013\u2014]|\s-\s|\bbut\b/i).map((x) => wordsOf(x))) {
+    if (!c.trim()) continue;
+    const w = WANT.test(c);
+    const o = OFFER.test(c);
+    if (w || o) mode = w && o ? undefined : w ? "want" : "offer";
+    if (mode === "want") out.push(c);
+  }
+  return out;
 }
 
 export function classifyChannel(name: string | undefined, kind: TalkConversationKind): PostKind {
@@ -453,13 +464,18 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
     const others = team ? players.filter((p) => p.teamId !== team.teamId) : players;
     const needs = new Set<Need>();
     const offers = new Set<"picks" | "expiring" | "young">();
-    for (const s of sentencesOf(m.text)) {
+    for (const raw of m.text.split(/[.!?\n]+/)) {
+      const s = wordsOf(raw);
+      if (!s.trim()) continue;
       const wants = WANT.test(s);
       const offersIn = OFFER.test(s);
-      if (wants && !offersIn) {
-        if (GUARD.test(s)) needs.add("G");
-        if (FORWARD.test(s)) needs.add("F");
-        if (CENTER.test(s)) needs.add("C");
+      // A sentence that both wants and offers is read clause by clause (audit BUG-124: "Looking for a center, willing
+      // to move picks." gave no need): a position counts in a wanting clause, and a clause with neither verb follows
+      // the one before it ("looking for a guard, a wing or a big, willing to move picks").
+      for (const c of wants && offersIn ? wantClauses(raw) : wants ? [s] : []) {
+        if (GUARD.test(c)) needs.add("G");
+        if (FORWARD.test(c)) needs.add("F");
+        if (CENTER.test(c)) needs.add("C");
       }
       if (offersIn || (!wants && /\b(picks?|expiring|young)\b/.test(s) && OFFER.test(wordsOf(m.text)))) {
         if (/\bpicks?\b/.test(s)) offers.add("picks");

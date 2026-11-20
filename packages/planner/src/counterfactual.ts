@@ -9,7 +9,7 @@
  * Nothing here changes a forecast; the `expected` numbers come from the plan that made the intent.
  */
 import { type ActionStatus, type ActionType, WAIVER_CLAIM_SETTLE_MS, isWaiverClaimNote } from "@fa/core";
-import { type ImportedPlayer, moveShowsOnRoster, waiverClaimOutcome } from "@fa/connector-manual";
+import { type ImportedPlayer, knownPlayers, moveShowsOnRoster, waiverClaimOutcome } from "@fa/connector-manual";
 import { type Db, actionEvents, actions, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import type { PlayerWeekFact } from "@fa/models";
@@ -112,7 +112,10 @@ export interface RosterImport {
 export const CLAIM_SETTLED_MS = WAIVER_CLAIM_SETTLE_MS;
 
 export function shownByImport(a: { type: ActionType; payload: unknown }, imports: readonly RosterImport[], after: Date): RosterImport | undefined {
-  return imports.find((i) => i.fetchedAt.getTime() > after.getTime() && moveShowsOnRoster(a, i.roster, { unresolved: i.unresolved }));
+  // An unresolved row hides a drop only when it could be the dropped player, as the other imports name him (audit
+  // BUG-114); an import that missed my team (no roster) shows nothing (audit BUG-113).
+  const known = knownPlayers(imports.map((i) => i.roster));
+  return imports.find((i) => i.fetchedAt.getTime() > after.getTime() && i.roster.length > 0 && moveShowsOnRoster(a, i.roster, { unresolved: i.unresolved, known }));
 }
 
 /** The outcome of a ledger row from its status and its events (actor "policy" cancels are observe mode; a Kyle reject is declined). */

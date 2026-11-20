@@ -20,6 +20,9 @@ export interface Forecast {
   rank?: number;
   status: string;
   onBye: boolean;
+  /** His game's kickoff this week (ISO), as the planner stored it; absent on a bye or without a schedule row. */
+  kickoff?: string;
+  /** Locked when the plan ran; `rosterFromPlan` adds a kickoff that has passed since. */
   locked: boolean;
   meanIfPlays: number;
   sdIfPlays: number;

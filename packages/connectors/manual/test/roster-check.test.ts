@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ImportedPlayer, type Unresolved, moveShowsOnRoster, waiverClaimOutcome } from "../src/index";
+import { type ImportedPlayer, type Unresolved, knownPlayers, moveShowsOnRoster, waiverClaimOutcome } from "../src/index";
 
 const p = (id: string): ImportedPlayer => ({ id, name: id, slot: "BN", position: "WR", bye: false, matchedVia: "test" }) as ImportedPlayer;
 const claim = { type: "add_drop" as const, payload: { add: "new", drop: "old" } };
@@ -51,5 +51,32 @@ describe("moveShowsOnRoster with unresolved rows (audit BUG-051)", () => {
     expect(moveShowsOnRoster({ type: "add_drop", payload: { add: "new", drop: "old" } }, roster, { unresolved: [] })).toBe(true);
     expect(moveShowsOnRoster({ type: "add_drop", payload: { add: "new", drop: "old" } }, roster)).toBe(true);
     expect(moveShowsOnRoster({ type: "trade_propose", payload: { give: ["old"], get: ["new"] } }, roster)).toBe(true);
+  });
+});
+
+describe("audit Nov 2026: empty rosters and unrelated unresolved rows", () => {
+  const named = (id: string, name: string, yahooId: string): ImportedPlayer => ({ ...p(id), name, yahooId });
+
+  it("BUG-113: an empty roster (an import that missed my team) shows no drop and decides no claim", () => {
+    expect(moveShowsOnRoster({ type: "drop", payload: { add: null, drop: "old" } }, [])).toBe(false);
+    expect(moveShowsOnRoster({ type: "trade_propose", payload: { give: ["old"], get: [] } }, [])).toBe(false);
+    expect(waiverClaimOutcome({ type: "drop", payload: { drop: "old" } }, placed, [imp(80, [])], 3 * day)).toEqual({ state: "pending" });
+    expect(waiverClaimOutcome(claim, placed, [imp(80, [])], 3 * day)).toEqual({ state: "pending" });
+  });
+
+  it("BUG-114: a claim with an unrelated unresolved row resolves won; a row that could be the dropped player keeps it pending", () => {
+    const before = { fetchedAt: new Date(placed.getTime() + 3_600_000), roster: [named("old", "Old Guy", "12345"), p("keep")] };
+    const unrelated: Unresolved[] = [{ name: "Some Rookie", slot: "BN", yahooId: "99999", reason: "no player named \"Some Rookie\"" }];
+    const after = { fetchedAt: new Date(placed.getTime() + 40 * 3_600_000), roster: ["new", "keep"].map(p), unresolved: unrelated };
+    expect(waiverClaimOutcome(claim, placed, [before, after], 3 * day)).toEqual({ state: "won", by: after });
+    // The same row by Yahoo id, or by name, could be him: still pending.
+    for (const row of [{ name: "O. Guy", slot: "BN", yahooId: "12345", reason: "x" }, { name: "Old Guy", slot: "BN", reason: "x" }] as Unresolved[]) {
+      expect(waiverClaimOutcome(claim, placed, [before, { ...after, unresolved: [row] }], 3 * day)).toEqual({ state: "pending" });
+    }
+    // Nothing names the dropped player: any unresolved row may be him, as before.
+    expect(waiverClaimOutcome(claim, placed, [after], 3 * day)).toEqual({ state: "pending" });
+    const known = knownPlayers([before.roster]);
+    expect(moveShowsOnRoster({ type: "trade_propose", payload: { give: ["old"], get: ["new"] } }, after.roster, { unresolved: unrelated, known })).toBe(true);
+    expect(moveShowsOnRoster({ type: "trade_propose", payload: { give: ["old"], get: ["new"] } }, after.roster, { unresolved: unrelated })).toBe(false);
   });
 });

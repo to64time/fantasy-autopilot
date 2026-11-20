@@ -6,6 +6,17 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
+/** A push's page as a path on this site; anything that resolves to another origin ("//x", "/\\x", "https://x") is the inbox. */
+function sitePath(raw) {
+  if (typeof raw !== "string" || !raw.startsWith("/")) return "/inbox";
+  try {
+    const u = new URL(raw, self.location.origin);
+    return u.origin === self.location.origin ? u.pathname + u.search + u.hash : "/inbox";
+  } catch {
+    return "/inbox";
+  }
+}
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -14,7 +25,7 @@ self.addEventListener("push", (event) => {
     data = { title: "Fantasy Autopilot", body: event.data ? event.data.text() : "" };
   }
   const title = data.title || "Fantasy Autopilot";
-  const url = typeof data.url === "string" && data.url.startsWith("/") && !data.url.startsWith("//") ? data.url : "/inbox";
+  const url = sitePath(data.url);
   const work = [
     self.registration.showNotification(title, {
       body: data.body || "",
@@ -32,12 +43,17 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || "/inbox", self.location.origin).href;
+  const url = new URL(sitePath(event.notification.data && event.notification.data.url), self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
       const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
-      if (win) return win.navigate(url).then((w) => (w || win).focus());
-      return self.clients.openWindow(url);
+      if (!win) return self.clients.openWindow(url);
+      // navigate() rejects on a window this worker does not control (one opened before it took over): the tap then
+      // opened nothing. A new window is opened instead.
+      return Promise.resolve()
+        .then(() => win.navigate(url))
+        .then((w) => (w || win).focus())
+        .catch(() => self.clients.openWindow(url));
     }),
   );
 });

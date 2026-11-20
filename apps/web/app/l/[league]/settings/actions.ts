@@ -1,12 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { type LeagueSettings, RegistryError, ScanError, SettingsError, clearPause, createScan, deleteScan, isActionType, leagues, listScans, noticeGroups, pause, readRegistry, settingsInForce, updateLadder, updateNotifyGroups, updatePreferences, updateRegistry, updateScan } from "@fa/db";
+import { type LeagueSettings, RegistryError, ScanError, SettingsError, clearPause, createScan, deleteScan, editPreferences, isActionType, leagues, listScans, noticeGroups, pause, readRegistry, settingsInForce, updateLadder, updateNotifyGroups, updateRegistry, updateScan } from "@fa/db";
 import { eq } from "drizzle-orm";
 import { myRoster } from "@/lib/data";
 import { db } from "@/lib/db";
 import { ladderTypes, parseLadderForm, pauseTypes } from "@/lib/ladder-form";
-import { isEmptyPreferencesEdit, parsePreferencesForm } from "@/lib/preferences-form";
+import { parsePreferencesForm } from "@/lib/preferences-form";
 import { parseScanForm } from "@/lib/scan-form";
 import { parseNotifyForm } from "@/lib/notify-form";
 import { isEmptyEdit, parseSettingsForm } from "@/lib/settings-form";
@@ -84,22 +84,30 @@ export async function unpauseMoves(formData: FormData): Promise<void> {
 /** Protected players, hidden pickup positions, the two margins and the trade notes (NFL leagues). */
 export async function savePreferences(formData: FormData): Promise<void> {
   const l = await leagueFrom(formData);
-  const s = await storedSettings(l.id);
   const roster = await myRoster(l.id, l.registry?.myTeam);
-  const candidates = new Map([...roster.map((p) => [p.id, p.name] as const), ...(s.protectedPlayers ?? []).map((p) => [p.id, p.name] as const)]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
-  const edit = parsePreferencesForm(
-    formData,
-    { protectedPlayers: s.protectedPlayers ?? [], hiddenPickupPositions: s.hiddenPickupPositions ?? [], declinedTrades: s.declinedTrades ?? [], pendingTrades: s.pendingTrades ?? [], valuableMargin: s.valuableMargin, stashMargin: s.stashMargin },
-    candidates,
-    today,
-  );
-  if (isEmptyPreferencesEdit(edit)) redirect(back(l.id, "saved=none"));
+  let changed = false;
   try {
-    await updatePreferences(db(), l.id, edit, SITE_ACTOR);
+    // The form is read against the settings as stored at the write, under the lock: a 👎 tapped while this page was
+    // open is kept, not overwritten by the list the page was drawn from (audit BUG-146).
+    ({ changed } = await editPreferences(
+      db(),
+      l.id,
+      (s) => {
+        const candidates = new Map([...roster.map((p) => [p.id, p.name] as const), ...(s.protectedPlayers ?? []).map((p) => [p.id, p.name] as const)]);
+        return parsePreferencesForm(
+          formData,
+          { protectedPlayers: s.protectedPlayers ?? [], hiddenPickupPositions: s.hiddenPickupPositions ?? [], declinedTrades: s.declinedTrades ?? [], pendingTrades: s.pendingTrades ?? [], valuableMargin: s.valuableMargin, stashMargin: s.stashMargin },
+          candidates,
+          today,
+        );
+      },
+      SITE_ACTOR,
+    ));
   } catch (e) {
     failed(l.id, e);
   }
+  if (!changed) redirect(back(l.id, "saved=none"));
   done(l.id, "prefs");
 }
 

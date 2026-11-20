@@ -6,7 +6,7 @@
  * comes back. Nothing is sent anywhere from here.
  */
 import { SITE_ACTOR } from "@fa/core";
-import { type Db, type LeagueSettings, actions, leagues, recordIntent, transition, updatePreferences } from "@fa/db";
+import { type Db, type LeagueSettings, actions, appendTradeNote, recordIntent, transition } from "@fa/db";
 import type { HawksCalendar, UpcomingDeadline } from "@fa/planner/nba-calendar";
 import { daysUntil } from "@fa/planner/nba-calendar";
 import { type LeagueIdea, type LeagueTeamView, draftTradePost } from "@fa/planner/nba-league";
@@ -15,7 +15,7 @@ import { matchesNote } from "@fa/planner/trade-notes";
 import { and, eq, inArray } from "drizzle-orm";
 import type { DynastyPayload } from "./hawks-trade";
 import { siteDay } from "./site-time";
-import { alreadyDraftedText, redraftAfter, redraftNote } from "./drafts";
+import { alreadyDraftedText, liveDraft, redraftAfter, redraftNote } from "./drafts";
 
 export interface HawksLeagueSnapshot {
   date: string;
@@ -121,17 +121,21 @@ export async function hawksTradeRows(db: Db, leagueId: string) {
 
 /**
  * 👍: Operations drafts the WordPress post and puts "post it" on Kyle's to-do (a by-hand `trade_propose` row, Done /
- * Skip). The same idea twice the same day is one row.
+ * Skip). The same idea twice is one row while the first is open or made, the same day or a later night.
  */
 export async function likeLeagueIdea(db: Db, input: { leagueId: string; idea: LeagueIdea; myName: string; season: number; date: string }): Promise<LeagueMoveResult> {
   const { idea } = input;
   const summary = `Post on WordPress: ${input.myName} give ${list(idea.giveNames)} to ${idea.teamName} for ${list(idea.getNames)}`;
   const draft = draftTradePost(idea, input.myName);
+  const payload = { teamId: idea.teamId, give: [...idea.give], get: [...idea.get] };
+  // The same idea liked on an earlier night, still open or made: that row answers, no second draft (audit BUG-151).
+  const live = await liveDraft(db, input.leagueId, "trade_propose", payload, input.date);
+  if (live) return { ok: true, text: alreadyDraftedText(live.status, live), actionId: live.id };
   const recorded = await recordIntent(db, {
     leagueId: input.leagueId,
     period: { season: input.season, date: input.date },
     type: "trade_propose",
-    payload: { teamId: idea.teamId, give: [...idea.give], get: [...idea.get] },
+    payload,
     actor: SITE_ACTOR,
     reopenTerminal: redraftAfter,
     note: "liked on the League tab",
@@ -145,10 +149,17 @@ export async function likeLeagueIdea(db: Db, input: { leagueId: string; idea: Le
 /** 👎: a declined note (no team number: matched by the players' names), so the idea never comes back. Dated by Kyle's Pacific day, not UTC's (audit BUG-041). */
 export async function dislikeLeagueIdea(db: Db, input: { leagueId: string; idea: LeagueIdea; now?: Date }): Promise<LeagueMoveResult> {
   const now = input.now ?? new Date();
-  const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, input.leagueId));
-  const current = ((row?.settings ?? {}) as LeagueSettings).declinedTrades ?? [];
   const names = new Map([...input.idea.give.map((id, i) => [id, input.idea.giveNames[i]!] as const), ...input.idea.get.map((id, i) => [id, input.idea.getNames[i]!] as const)]);
-  if (current.some((n) => n.team === undefined && matchesNote(n, { team: 0, give: input.idea.give, get: input.idea.get }, (id) => names.get(id)))) return { ok: true, text: "Already declined." };
-  await updatePreferences(db, input.leagueId, { declinedTrades: [...current, { give: [...input.idea.giveNames], get: [...input.idea.getNames], date: siteDay(now), note: `declined on the League tab (${input.idea.teamName})` }] }, SITE_ACTOR, now);
+  // Read and appended under the settings lock: two quick taps keep both notes (audit BUG-146).
+  const { created } = await appendTradeNote(
+    db,
+    input.leagueId,
+    "declinedTrades",
+    { give: [...input.idea.giveNames], get: [...input.idea.getNames], date: siteDay(now), note: `declined on the League tab (${input.idea.teamName})` },
+    (notes) => notes.some((n) => n.team === undefined && matchesNote(n, { team: 0, give: input.idea.give, get: input.idea.get }, (id) => names.get(id))),
+    SITE_ACTOR,
+    now,
+  );
+  if (!created) return { ok: true, text: "Already declined." };
   return { ok: true, text: `Declined: ${list(input.idea.giveNames)} for ${list(input.idea.getNames)} with ${input.idea.teamName} will not be suggested again.` };
 }

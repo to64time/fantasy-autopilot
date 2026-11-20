@@ -103,7 +103,8 @@ export interface BoardBuildInput {
   /** Kyle's own values (his team's entry in the league map, or the plan's). */
   mine?: TeamValuesLike;
   /** Every team's values tonight (the league map's), for the starter line and the rate. */
-  league?: { values: Record<string, TeamValuesLike>; myTeamId: string; at: Date };
+  /** `teams`: the league's size (Fantrax's team list), so a map with fewer teams read marks its starter line partial. */
+  league?: { values: Record<string, TeamValuesLike>; myTeamId: string; at: Date; teams?: number };
   valuesFrom: ContractsSnapshot["sources"]["valuesFrom"];
   rosters?: { page?: FodsRostersPage; error?: string; at: Date };
   ruleset: Ruleset;
@@ -129,6 +130,9 @@ export function buildBoardSnapshot(input: BoardBuildInput): ContractsSnapshot {
     if (!teams.some((t) => t.dynasty?.values.length)) starterNote = "no starter line: tonight's league map has no dynasty values";
     else {
       line = starterLine(all, k, competeText, STARTERS_PER_TEAM * teams.length);
+      // Fewer teams read than the league has (audit BUG-131): the line is still the 6-per-team one, among the teams read, and says so.
+      const of = input.league.teams;
+      if (line && of !== undefined && teams.length < of) line = { ...line, partial: { read: teams.length, of } };
       if (!line) starterNote = `no starter line: fewer than ${STARTERS_PER_TEAM * teams.length} players valued for ${competeText}`;
     }
   }

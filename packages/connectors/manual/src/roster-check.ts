@@ -23,6 +23,40 @@ export interface MovePayloadShape {
   decision?: "accept" | "reject";
 }
 
+/** What a read that had the player says of him: enough to tell whether an unresolved row could be him. */
+export interface KnownPlayer {
+  name?: string;
+  yahooId?: string;
+}
+
+const nameKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Could this unresolved row be the player? Yes unless both are identified (Yahoo id or name) and neither matches. */
+function couldBe(row: unknown, known: KnownPlayer | undefined): boolean {
+  const r = (row ?? {}) as { name?: unknown; yahooId?: unknown };
+  const rowId = typeof r.yahooId === "string" && r.yahooId ? r.yahooId : undefined;
+  const rowName = typeof r.name === "string" && nameKey(r.name) ? nameKey(r.name) : undefined;
+  const knownName = known?.name && nameKey(known.name) ? nameKey(known.name) : undefined;
+  if (!known || (!known.yahooId && !knownName) || (!rowId && !rowName)) return true;
+  if (rowId && known.yahooId && rowId === known.yahooId) return true;
+  if (rowName && knownName && rowName === knownName) return true;
+  // Told apart only on a field both carry: a row with a name against a player known by id alone is still unsure.
+  return !((rowId && known.yahooId) || (rowName && knownName));
+}
+
+/** Every player these rosters name, by canonical id (the newest read wins): `moveShowsOnRoster`'s `known`. */
+export function knownPlayers(rosters: ReadonlyArray<ReadonlyArray<{ id: string }>>): Map<string, KnownPlayer> {
+  const out = new Map<string, KnownPlayer>();
+  for (const roster of rosters) {
+    for (const p of roster as ReadonlyArray<{ id: string; name?: unknown; yahooId?: unknown }>) {
+      const name = typeof p.name === "string" && p.name ? p.name : undefined;
+      const yahooId = typeof p.yahooId === "string" && p.yahooId ? p.yahooId : undefined;
+      if (name || yahooId) out.set(p.id, { ...out.get(p.id), ...(name ? { name } : {}), ...(yahooId ? { yahooId } : {}) });
+    }
+  }
+  return out;
+}
+
 /**
  * A lineup: every wanted slot. A pickup: the added player is on the roster and the dropped one is gone.
  * A trade (an accepted offer, or a proposal the other side took): every player received is on the roster
@@ -30,16 +64,19 @@ export interface MovePayloadShape {
  *
  * "Gone" is read from absence, which proves nothing when the read left rows unresolved: the dropped player may be one
  * of them (`RosterSnapshot.players` holds only the resolved rows). Pass the read's `unresolved` rows; while there are
- * any, no drop or trade away is confirmed from it (audit BUG-051, Rule 3). A caller that passes none keeps the old reading.
+ * any, no drop or trade away is confirmed from it (audit BUG-051, Rule 3), unless `known` says who the missing player
+ * is (his name or Yahoo id, from a read that had him) and no unresolved row could be him (audit BUG-114). A caller
+ * that passes none keeps the old reading. An empty roster (an import that missed my team) shows nothing gone (audit
+ * BUG-113).
  */
 export function moveShowsOnRoster(
   a: { type: ActionType; payload: unknown },
   roster: readonly ImportedPlayer[],
-  read: { unresolved?: readonly unknown[] } = {},
+  read: { unresolved?: readonly unknown[]; known?: ReadonlyMap<string, KnownPlayer> } = {},
 ): boolean {
   const slot = new Map(roster.map((p) => [p.id, normalizeSlot(p.slot)]));
   const payload = (a.payload ?? {}) as MovePayloadShape;
-  const gone = (id: string) => !read.unresolved?.length && !slot.has(id);
+  const gone = (id: string) => roster.length > 0 && !slot.has(id) && !(read.unresolved ?? []).some((row) => couldBe(row, read.known?.get(id)));
   if (a.type === "set_lineup") {
     const wanted = payload.lineup ?? [];
     return wanted.length > 0 && wanted.every((w) => slot.get(w.playerId) === normalizeSlot(w.slot));
@@ -64,7 +101,9 @@ export function moveShowsOnRoster(
  * not, pending until then. Returns the import that decided it.
  *
  * An import carrying its read's `unresolved` rows (the roster-import snapshot keeps them, audit BUG-051) never shows a
- * drop by absence; one that would show the claim but for those rows decides nothing either way.
+ * drop by absence when one of them could be the dropped player (by Yahoo id or name, as the other imports name him;
+ * audit BUG-114); one that would show the claim but for those rows decides nothing either way. An import with no
+ * roster at all (it missed my team) decides nothing (audit BUG-113).
  */
 export function waiverClaimOutcome<I extends { fetchedAt: Date; roster: readonly ImportedPlayer[]; unresolved?: readonly unknown[] }>(
   move: { type: ActionType; payload: unknown },
@@ -72,11 +111,13 @@ export function waiverClaimOutcome<I extends { fetchedAt: Date; roster: readonly
   imports: readonly I[],
   settleMs: number,
 ): { state: "won" | "lost" | "pending"; by?: I } {
-  const shows = (i: I) => moveShowsOnRoster(move, i.roster, { unresolved: i.unresolved });
+  const read = imports.filter((i) => i.roster.length > 0);
+  const known = knownPlayers(read.map((i) => i.roster));
+  const shows = (i: I) => moveShowsOnRoster(move, i.roster, { unresolved: i.unresolved, known });
   const inconclusive = (i: I) => !shows(i) && moveShowsOnRoster(move, i.roster);
-  const won = imports.find((i) => i.fetchedAt.getTime() > placedAt.getTime() && shows(i));
+  const won = read.find((i) => i.fetchedAt.getTime() > placedAt.getTime() && shows(i));
   if (won) return { state: "won", by: won };
-  const settled = imports.find((i) => i.fetchedAt.getTime() >= placedAt.getTime() + settleMs && !inconclusive(i));
+  const settled = read.find((i) => i.fetchedAt.getTime() >= placedAt.getTime() + settleMs && !inconclusive(i));
   if (settled) return { state: "lost", by: settled };
   return { state: "pending" };
 }

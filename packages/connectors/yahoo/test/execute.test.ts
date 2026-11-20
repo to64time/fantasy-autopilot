@@ -703,6 +703,11 @@ describe("outcomePushes: what Kyle hears after the moves", () => {
     expect(movedOn).toEqual([{ title: "PC: on Yahoo, but the ledger row had changed", body: expect.stringMatching(/^add\/drop: Yahoo shows the transaction, but the ledger row was no longer submitted \(status is cancelled\)\. Yahoo's page shows the move/), priority: 4 }]);
     // Other skips (paused, blocked, finished elsewhere) say nothing, as before.
     expect(outcomePushes([{ actionId: "a4", type: "add_drop", outcome: "skipped", note: "paused" }], summaries, "PC")).toEqual([]);
+    // An approved move that expired at the week rollover is told too (audit BUG-109).
+    const ended = outcomePushes([{ actionId: "a4", type: "add_drop", outcome: "skipped", note: "expired: week 8 is over" }], summaries, "PC");
+    expect(ended).toHaveLength(1);
+    expect(ended[0]!.title).toBe("PC: an approved move was not made: the week ended");
+    expect(ended[0]!.body).toMatch(/week 8 is over/);
   });
   it("moveSummaries reads each row's explanation summary", async () => {
     const { db, close } = await league("recommend");

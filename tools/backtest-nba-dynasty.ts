@@ -142,7 +142,7 @@ const fit: DynastyFit = buildOnLive<DynastyFit>(liveFit, {
     `refit on every pair through ${LAST}; the test numbers in docs/backtest/nba-dynasty.json come from the train-only fit`,
     ...(liveFit?.aging.start ? [`aging.start kept from ${liveFit.version} (study C, pnpm backtest:nba:dynasty:start)`] : []),
   ],
-}, ["aging", "draft"]);
+}, ["aging", "draft"], ["notes"]); // the live notes stay, this run's after them (audit BUG-140)
 
 // Worked examples: a player at the same level, by age.
 const examples = [21, 24, 27, 30, 33].map((age) => {

@@ -5,7 +5,7 @@
  */
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { applyAutomation, applyPreferences, leagues, recordTradeReaction, seedRegistry, updateLadder, updatePreferences, updateRegistry } from "../src/index";
+import { appendTradeNote, applyAutomation, applyPreferences, editPreferences, leagues, recordTradeReaction, seedRegistry, updateLadder, updatePreferences, updateRegistry } from "../src/index";
 import { openMemoryDb } from "../src/testing";
 
 const now = new Date("2026-10-31T18:00:00Z");
@@ -65,6 +65,27 @@ describe("concurrent settings edits (audit BUG-050)", () => {
     await Promise.all([updateRegistry(db, "hypeseason", { teamNames: { "1": "Uno" } }, "kyle:site", now), updateRegistry(db, "hypeseason", { teamNames: { "2": "Dos" } }, "kyle:site", now)]);
     const [row] = await db.select().from(leagues).where(eq(leagues.id, "hypeseason"));
     expect(row!.registry?.teamNames).toEqual({ "1": "Uno", "2": "Dos" });
+    await close();
+  });
+  it("trade notes appended together, and a Settings save built from the stored list, are all kept (audit BUG-146)", async () => {
+    const { db, close } = await setup();
+    const note = (get: string) => ({ team: 3, get: [get], date: "2026-10-31", note: "declined on the site" });
+    const never = () => false;
+    const r = await Promise.all([
+      appendTradeNote(db, "hypeseason", "declinedTrades", note("A"), never, "kyle:site", now),
+      appendTradeNote(db, "hypeseason", "declinedTrades", note("B"), never, "kyle:site", now),
+      // The Settings form adding its own note: built from the list as stored at the write, not the one the page drew.
+      editPreferences(db, "hypeseason", (s) => ({ declinedTrades: [...(s.declinedTrades ?? []), note("C")] }), "kyle:site", now),
+    ]);
+    expect([r[0].created, r[1].created, r[2].changed]).toEqual([true, true, true]);
+    const s = await settings(db, "hypeseason");
+    expect(s.declinedTrades?.map((n) => n.get?.[0]).sort()).toEqual(["A", "B", "C"]);
+    expect(s.siteEdits?.preferences).toEqual(["declinedTrades"]);
+    // A note already there writes nothing; an empty edit changes nothing; a bad note is refused.
+    expect(await appendTradeNote(db, "hypeseason", "declinedTrades", note("A"), (notes) => notes.some((n) => n.get?.[0] === "A"), "kyle:site", now)).toEqual({ created: false });
+    expect((await editPreferences(db, "hypeseason", () => ({}), "kyle:site", now)).changed).toBe(false);
+    await expect(appendTradeNote(db, "hypeseason", "pendingTrades", {}, never, "kyle:site", now)).rejects.toThrow(/name a team or the players/);
+    expect((await settings(db, "hypeseason")).declinedTrades).toHaveLength(3);
     await close();
   });
 });

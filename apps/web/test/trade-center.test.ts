@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { TradeIdea } from "@fa/decisions";
 import { type LeagueSettings, applyDecision, history, leagues, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { moveShowsOnRoster } from "@fa/connector-manual/roster-check";
+import { knownPlayers, moveShowsOnRoster } from "@fa/connector-manual/roster-check";
 import { answerOffer, dislikeIdea, filterIdeas, likeIdea, parseIdeaFilters, positionsById, sameTrade, tradeNoteFor, tradeOutcome, tradeRows } from "../lib/trade-center";
 
 const names: Record<string, string> = { "DEF:DEN": "DEN D/ST", "00-0037240": "Jameson Williams", "00-0040129": "Emeka Egbuka", "00-0026498": "Matthew Stafford", "00-0039999": "Caleb Williams", "00-0031111": "Some RB", "00-0032222": "Other RB" };
@@ -88,9 +88,13 @@ describe("thumbs up and down", () => {
     const d = await dislikeIdea(db, { leagueId: "hypeseason", idea: ideas[1]!, teamName: "Team 11", nameOf });
     expect(d.text).toMatch(/will not be suggested again/);
     expect((await dislikeIdea(db, { leagueId: "hypeseason", idea: ideas[1]!, teamName: "Team 11", nameOf })).text).toBe("Already declined.");
+    // Two 👎 at the same moment keep both notes (audit BUG-146).
+    const [p1, p2] = await Promise.all([dislikeIdea(db, { leagueId: "hypeseason", idea: idea(3, ["00-0031111"], ["00-0037240"], 1, 1), teamName: "Team 3", nameOf }), dislikeIdea(db, { leagueId: "hypeseason", idea: idea(4, ["00-0032222"], ["00-0039999"], 1, 1), teamName: "Team 4", nameOf })]);
+    expect([p1.text, p2.text].every((t) => /will not be suggested again/.test(t))).toBe(true);
+    expect(((await db.select().from(leagues))[0]!.settings as LeagueSettings).declinedTrades?.map((n) => n.team).slice(-2).sort()).toEqual([3, 4]);
     const [l] = await db.select().from(leagues);
     const s = l!.settings as LeagueSettings;
-    expect(s.declinedTrades).toHaveLength(2);
+    expect(s.declinedTrades).toHaveLength(4);
     expect(tradeNoteFor({ team: 11, ...ideas[1]!.offer }, s, nameOf)?.kind).toBe("declined");
     expect(tradeNoteFor({ team: 8, ...ideas[0]!.offer }, s, nameOf)).toBeUndefined();
     // kept by the next Set up database: the edit is recorded as the site's
@@ -164,5 +168,14 @@ describe("history outcomes", () => {
     // A read that left a row unresolved cannot show DEF:DEN gone: not "went through" from it (audit BUG-051).
     const unsure = { ...traded, unresolved: [{ name: "Denver", slot: "DEF", yahooId: "100007", reason: "unknown defense" }] };
     expect(tradeOutcome(row("trade_propose", "reported_done", p), [before, unsure], moveShowsOnRoster)).toBe("sent; not accepted yet");
+  });
+  it("an unresolved row that cannot be the player given away does not hold 'went through' back (audit BUG-114)", () => {
+    const p = { team: 8, give: ["DEF:DEN"], get: ["00-0037240"] };
+    const named = { fetchedAt: before.fetchedAt, roster: [{ id: "DEF:DEN", slot: "DEF", name: "Denver", yahooId: "100007" }] as never as Parameters<typeof moveShowsOnRoster>[1] };
+    const other = { ...traded, unresolved: [{ name: "Some Rookie", slot: "BN", yahooId: "999999", reason: "not in the crosswalk" }] };
+    const sameOne = { ...traded, unresolved: [{ name: "Denver", slot: "DEF", yahooId: "100007", reason: "unknown defense" }] };
+    const known = knownPlayers([named.roster, other.roster]);
+    expect(tradeOutcome(row("trade_propose", "reported_done", p), [named, other], moveShowsOnRoster, known)).toBe("went through");
+    expect(tradeOutcome(row("trade_propose", "reported_done", p), [named, sameOne], moveShowsOnRoster, known)).toBe("sent; not accepted yet");
   });
 });

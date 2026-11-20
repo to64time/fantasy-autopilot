@@ -16,11 +16,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseRosterInfo } from "@fa/connector-fantrax";
 import { parseLineupPage, positionTokens } from "@fa/connector-fods";
-import { easternDay, gamesOn } from "@fa/ingest";
+import { easternDay, gamesOn, knownTipoff } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
 import { DEPTH_RANK_MINUTES, type DailyPlayer, type NbaIdCrosswalk, type RosPlayerInput, dailyExpectation, nbaAppearances, nbaDayContexts, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
-import { type HawksSources, espnInjury, loadHawksSources, newestInjury, planHawksDay } from "../apps/worker/src/lib/hawks";
+import { type HawksSources, boxThroughFor, espnInjury, loadHawksSources, newestInjury, planHawksDay } from "../apps/worker/src/lib/hawks";
 
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -81,11 +81,11 @@ function fodsDryRun(pagePath: string, c: { ruleset: ReturnType<typeof requireRul
     const history = m.athleteId ? sources.history.get(m.athleteId) ?? [] : [];
     const injury = newestInjury(espnInjury(sources, m.athleteId), undefined, undefined).injury;
     const depthRank = m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined;
-    const appearances = fit && m.athleteId ? nbaAppearances(history, espn?.team, sources.schedule, date) : undefined;
+    const appearances = fit && m.athleteId ? nbaAppearances(history, espn?.team, sources.schedule, date, boxThroughFor(sources, date)) : undefined; // as the worker: a lagging box file is no miss (audit BUG-127)
     const e = dailyExpectation({ ruleset, position: positionTokens(p.position)[0] ?? "G", history, tipoff, injury, onIl: p.onIl, depthRank, fit, context: espn?.team ? contexts?.get(espn.team) : undefined, appearances });
     const note = m.athleteId ? `${espn?.team ?? "?"}: ${e.note}` : `no ESPN match (${m.via}); treated as no game`;
     if (!m.athleteId) skipped.push(p.name);
-    players.push({ id: p.id, name: p.name, positions: positionTokens(p.position), status: p.onIl ? "IL" : undefined, locked: p.locked, currentSlot: p.slot, expected: e.expected, note, tipoff });
+    players.push({ id: p.id, name: p.name, positions: positionTokens(p.position), status: p.onIl ? "IL" : undefined, locked: p.locked, currentSlot: p.slot, expected: e.expected, note, tipoff: knownTipoff(day, espn?.team) });
     rosInputs.push({ id: p.id, name: p.name, team: espn?.team, position: positionTokens(p.position)[0] ?? "G", history, injury, onIl: p.onIl, appearances, priorMinutes: depthRank !== undefined ? DEPTH_RANK_MINUTES[depthRank] ?? 2 : undefined });
   }
   const plan = planDailyLineup(ruleset, players);

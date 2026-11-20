@@ -346,7 +346,9 @@ export function gradeIncomingOffers(input: PlanInput, opts: TradeValueOptions = 
       offers.push({ offer, hold: `${label}: no players read from the offer` });
       continue;
     }
-    const trade = { team: offer.otherTeam, give: offer.give, get: offer.get };
+    // Sorted, so the answer's ledger key does not change when Yahoo lists the same offer's players in another order
+    // (audit BUG-133; every reader compares the sides as sets).
+    const trade = { team: offer.otherTeam, give: [...offer.give].sort(), get: [...offer.get].sort() };
     const declined = (input.preferences?.declinedTrades ?? []).find((n) => matchesNote(n, trade, (id) => nameIn(offer, id)));
     if (declined) {
       const who = `give ${offer.give.map((id) => nameIn(offer, id) ?? id).join(", ")}; get ${offer.get.map((id) => nameIn(offer, id) ?? id).join(", ")}`;

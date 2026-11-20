@@ -17,6 +17,7 @@ import {
   CROSSWALK_EXCLUSIONS_PATH,
   CROSSWALK_OVERRIDES_PATH,
   applyExclusions,
+  applyExclusionsToSources,
   applyOverrides,
   crosswalkCsv,
   crosswalkRelativePath,
@@ -48,18 +49,24 @@ const season = Number(values.season);
 const out = values.out ?? crosswalkRelativePath(season);
 const read = (f: string): Record<string, string | undefined>[] => parse(readFileSync(join(values.raw!, f), "utf8"), { columns: true, skip_empty_lines: true });
 
+const exclusions = exclusionsFromFile(values.exclusions!);
 let merged;
+let excluded;
 if (values["from-fixture"]) {
-  merged = recordsFromCrosswalkCsv(readFileSync(crosswalkRelativePath(season), "utf8"));
-  console.log(`from the committed crosswalk: ${merged.length} players`);
+  const fromFixture = applyExclusions(recordsFromCrosswalkCsv(readFileSync(crosswalkRelativePath(season), "utf8")), exclusions);
+  console.log(`from the committed crosswalk: ${fromFixture.kept.length + fromFixture.removed.reduce((n, x) => n + x.count, 0)} players`);
+  merged = fromFixture.kept;
+  excluded = fromFixture;
 } else {
   const rosters = recordsFromNflverseRosters(read(`roster_weekly_${season}.csv`));
   const dp = recordsFromDynastyProcess(read("db_playerids.csv"));
-  merged = mergeRecords(rosters, dp);
+  // Each source loses its excluded rows before the merge (audit BUG-118): the merge joins on the gsis id, so an
+  // excluded row carrying a rostered player's gsis id would be merged into him first and then match nothing.
+  const bySource = applyExclusionsToSources([rosters, dp], exclusions);
+  merged = mergeRecords(bySource.kept[0]!, bySource.kept[1]!);
+  excluded = bySource;
   console.log(`nflverse rosters: ${rosters.length}, dynastyprocess: ${dp.length}, merged: ${merged.length}`);
 }
-const excluded = applyExclusions(merged, exclusionsFromFile(values.exclusions!));
-merged = excluded.kept;
 for (const line of describeExclusions(excluded)) console.log(line);
 // From the sources, an exclusion that matches nothing means the source was fixed: the row should go. The committed
 // crosswalk no longer has the excluded rows, so `--from-fixture` expects that.

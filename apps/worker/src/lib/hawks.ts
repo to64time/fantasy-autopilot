@@ -12,6 +12,7 @@ import {
   fetchBytes,
   fetchText,
   gamesOn,
+  knownTipoff,
   latestNbaDepth,
   latestNbaInjuries,
   type NbaGame,
@@ -31,8 +32,8 @@ import {
   saveSnapshot,
 } from "@fa/ingest";
 import type { DynastyFit, DynastySeason, NbaFit } from "@fa/models";
-import { appearanceRate, buildDynastySeason, projectNba, seasonStartLines } from "@fa/models";
-import { AVAILABILITY_FACTOR, DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type DynastySources, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NameGuard, type PickRankRatios, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, dailyExpectation, dynastyPickTable, dynastyPlayerInputs, latestBoxDay, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
+import { type NbaContext, buildDynastySeason, projectNba, returnRun, seasonStartLines, tonightPlayRate } from "@fa/models";
+import { DEPTH_RANK_MINUTES, type DailyPlan, type DailyPlayer, type DynastySources, type MatchupOdds, type MatchupPlayer, type NbaDynastyValue, type NameGuard, type PickRankRatios, type NbaIdCrosswalk, type RosPlayerInput, type RosPlayerValue, availabilityFactor, dailyExpectation, dynastyPickTable, dynastyPlayerInputs, latestBoxDay, matchupOdds, nbaAppearances, nbaDayContexts, nbaDynastyValues, nbaPointsSd, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { type Db, snapshots } from "@fa/db";
 import { type Ruleset, requireRuleset } from "@fa/rules";
 import { and, desc, eq, gte } from "drizzle-orm";
@@ -282,7 +283,9 @@ export function sourcesAsOf(sources: HawksSources, date: string): HawksSourcesAs
   let boxThrough: string | undefined;
   for (const list of sources.history.values()) for (const g of list) if (g.gameDate < date && (!boxThrough || g.gameDate > boxThrough)) boxThrough = g.gameDate;
   const stale = new Set<string>();
-  for (const g of sources.schedule) if (g.seasonType === 2 && g.completed && g.gameDate < date && (!boxThrough || g.gameDate > boxThrough)) stale.add(g.gameDate);
+  // By the calendar, not the schedule file's `completed` flag: the file can be as stale as the box scores, and then no
+  // day was listed (audit BUG-157). A regular-season day before the planned one has been played.
+  for (const g of sources.schedule) if (g.seasonType === 2 && g.gameDate < date && (!boxThrough || g.gameDate > boxThrough)) stale.add(g.gameDate);
   return { injuries: sources.injuries.asOf, liveInjuries: sources.liveInjuries?.fetchedAt.toISOString(), depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString(), boxThrough, staleGameDays: [...stale].sort() };
 }
 
@@ -313,7 +316,7 @@ export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history
 
 /** The league's latest box-score day before `date`, once per history and day: `nbaAppearances` stops there (audit BUG-025). */
 const boxThroughMemo = new WeakMap<Map<string, NbaPlayerGame[]>, Map<string, string | undefined>>();
-function boxThroughFor(sources: HawksSources, date: string): string | undefined {
+export function boxThroughFor(sources: Pick<HawksSources, "history">, date: string): string | undefined {
   let byDate = boxThroughMemo.get(sources.history);
   if (!byDate) boxThroughMemo.set(sources.history, (byDate = new Map()));
   if (!byDate.has(date)) byDate.set(date, latestBoxDay(sources.history, date));
@@ -612,9 +615,13 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     else if (report.overrode && p.tag) note += ` [ESPN newer than Fantrax's ${p.tag.label}]`;
     const platformSaysGame = p.opponent.trim() !== "";
     if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
-    const started = !!tipoff && !!input.now && tipoff.getTime() <= input.now.getTime();
+    // A game whose time ESPN has not set carries midnight Eastern as a placeholder (audit BUG-117): he plays today, but
+    // the instant is no tip-off, so it locks nobody, books no pre-tip run and is not sent with the moves.
+    const tipKnown = knownTipoff(day, espn?.team);
+    if (tipoff && !tipKnown) note += " [tip-off time not set yet]";
+    const started = !!tipKnown && !!input.now && tipKnown.getTime() <= input.now.getTime();
     if (started && !p.locked) note += " [game started: locked by the schedule]";
-    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked || started, currentSlot: current.currentSlot, expected: e.expected, note, tipoff, athleteId: m.athleteId });
+    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: p.locked || started, currentSlot: current.currentSlot, expected: e.expected, note, tipoff: tipKnown, athleteId: m.athleteId, pPlay: e.availability, perGame: e.perGame, ...(e.projection?.minutes !== undefined ? { minutes: e.projection.minutes } : {}) });
     rosInputs.push(rosInput(p, m.athleteId, espn?.team, report.injury, sources, date, !!input.fit));
   }
   const ros = input.fit ? nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: rosInputs }) : [];
@@ -659,9 +666,16 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   return lines.join("\n");
 }
 
-/** A Fantrax roster as matchup players: today's projection and P(plays), each player's own spread (`pnpm hawks:matchup` does the same). */
+/**
+ * A Fantrax roster as matchup players: today's projection and P(plays), each player's own spread (`pnpm hawks:matchup`
+ * does the same). Both are the lineup's own numbers (`dailyExpectation`'s fitted path; audit BUG-129: the odds used the
+ * plain appearance rate and no context, so a player one game back from an absence was 0.41 here and 0.55 in the
+ * lineup): the day's context for a team that plays today, the return ramp, and `tonightPlayRate` for an untagged player.
+ */
 export function matchupPlayers(roster: FantraxRoster, sources: HawksSources, fit: NbaFit, date: string, opts: { crosswalk?: NbaIdCrosswalk; aliases?: Record<string, string> } = {}): MatchupPlayer[] {
   const resolved = resolveNbaIds(roster.players.map((p) => ({ id: p.scorerId, name: p.name })), sources.espnRosters, opts);
+  const contexts = nbaDayContexts(sources.schedule, date, flatten(sources.history), hawksRuleset(sources));
+  const ramp = fit.params.returnRamp;
   return roster.players
     .filter((p) => p.status !== "minors")
     .map((p) => {
@@ -669,12 +683,13 @@ export function matchupPlayers(roster: FantraxRoster, sources: HawksSources, fit
       const espn = m.athleteId ? sources.espnRosters.find((x) => x.athleteId === m.athleteId) : undefined;
       const hist = m.athleteId ? sources.history.get(m.athleteId) ?? [] : [];
       const position = p.positions[0] ?? "G";
-      const proj = projectNba({ ruleset: hawksRuleset(sources), position, history: hist, fit });
+      const appearances = m.athleteId ? nbaAppearances(hist, espn?.team, sources.schedule, date, boxThroughFor(sources, date)) : [];
+      const context: NbaContext = { ...(espn?.team ? contexts.get(espn.team) : undefined), returnRun: ramp ? returnRun(appearances, ramp.absence, ramp.factors.length - 1) : undefined };
+      const proj = projectNba({ ruleset: hawksRuleset(sources), position, history: hist, fit, context });
       const rank = m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined;
       const perGame = proj?.expected ?? (rank !== undefined ? (DEPTH_RANK_MINUTES[rank] ?? 2) * fit.params.league.pointsPerMinute : 0);
       const status = newestInjury(espnInjury(sources, m.athleteId), p.tag, undefined).injury?.fantasyStatus;
-      const appearances = m.athleteId ? nbaAppearances(hist, espn?.team, sources.schedule, date, boxThroughFor(sources, date)) : [];
-      const pPlay = status ? AVAILABILITY_FACTOR[status] ?? 0.5 : appearances.length ? appearanceRate(appearances, fit.params) : 1;
+      const pPlay = status ? availabilityFactor(status) : fit.params.appearance && appearances.length ? tonightPlayRate(appearances, fit.params) : 1;
       const spread = nbaPointsSd(hist, hawksRuleset(sources), position);
       const sd = spread && proj ? (spread.sd / Math.max(spread.mean, 1)) * proj.expected : undefined;
       return { id: p.scorerId, name: p.name, positions: p.positions, team: espn?.team, perGame, pPlay, sd, onIr: p.status === "ir" };

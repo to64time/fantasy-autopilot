@@ -230,6 +230,17 @@ describe("last names (audit BUG-027)", () => {
     expect(named("Kuzma, Seth Curry, Antetokounmpo").names.sort()).toEqual(["Giannis Antetokounmpo", "Kyle Kuzma"]);
     expect(named("Will Curry play tonight?").names).toEqual(["Stephen Curry"]);
   });
+  it("reads a need in a sentence that also offers something, clause by clause (audit BUG-124)", () => {
+    expect(named("Looking for a center, willing to move picks.").needs).toEqual(["C"]);
+    // A verbless clause follows the one before it; the offer's own clause states no need.
+    expect(named("Looking for a guard, a wing or a big, willing to move picks").needs).toEqual(["G", "F", "C"]);
+    expect(named("Willing to move my center, looking for picks").needs).toEqual([]);
+    expect(named("My center is available but I need a guard").needs).toEqual(["G"]);
+    // One clause holding both verbs stays unread, as a whole sentence with both was.
+    expect(named("looking for a center and willing to move a guard").needs).toEqual([]);
+    // A plain want is read as before, commas or not.
+    expect(named("Need a guard, forward or center").needs).toEqual(["G", "F", "C"]);
+  });
   it("everyday words are not players: a small forward is not Javon Small", () => {
     expect(named("looking for a small forward")).toEqual({ names: [], unmatched: [], needs: ["F"] });
     expect(named("the queen of the boards").names).toEqual([]);

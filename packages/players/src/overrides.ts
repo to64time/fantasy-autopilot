@@ -140,6 +140,20 @@ export function applyExclusions(records: readonly PlayerRecord[], exclusions: re
   };
 }
 
+/**
+ * The exclusions applied to each source on its own, before the sources are merged (audit BUG-118). `mergeRecords` joins
+ * on the gsis id, so an excluded row that carries a rostered player's gsis id was merged into him first (its ids filling
+ * his blanks), and then matched nothing, so the build said "fixed at the source: delete the row". `kept` has one list
+ * per source, in order; `removed` counts across all of them.
+ */
+export function applyExclusionsToSources(sources: readonly (readonly PlayerRecord[])[], exclusions: readonly CrosswalkExclusion[]): { kept: PlayerRecord[][]; removed: ExclusionReport["removed"] } {
+  const reports = sources.map((records) => applyExclusions(records, exclusions));
+  return {
+    kept: reports.map((r) => r.kept),
+    removed: exclusions.map((exclusion, i) => ({ exclusion, count: reports.reduce((n, r) => n + r.removed[i]!.count, 0) })),
+  };
+}
+
 /** Exclusions that matched nothing: an error when the records came from the sources (the row can go). */
 export function unmatchedExclusions(report: Pick<ExclusionReport, "removed">): CrosswalkExclusion[] {
   return report.removed.filter((x) => x.count === 0).map((x) => x.exclusion);

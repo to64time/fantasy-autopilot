@@ -105,7 +105,10 @@ export interface BrainstormInput {
   /** The CBA's check for a version; `excess` is the incoming salary over the allowance when it fails on matching. */
   salary?: (teamId: string, give: readonly BrainstormAsset[], get: readonly BrainstormAsset[], withheld?: { id: string; amount: number }) => SalaryVerdict & { excess?: number };
   reactions?: readonly TradeReaction[];
-  /** YYYY-MM-DD (Pacific): "not now" reactions count from it. */
+  /**
+   * YYYY-MM-DD, the Pacific day of the run: a "not now" reaction hides its idea while `reaction.date + SNOOZE_DAYS` is
+   * after it. The nightly run's Eastern day is already tomorrow and brought the idea back a day early (audit BUG-125).
+   */
   date: string;
   /** Ideas kept per player sold or bought, each with a different team (default 3). */
   perFocus?: number;
@@ -208,7 +211,10 @@ function isRising(input: CurrencyInput, a: Pick<BrainstormAsset, "kind" | "age" 
   if (a.kind !== "player" || (a.age ?? 99) > 25) return false;
   const k = competeOf(input).k;
   const pace82 = input.gamesLeft > 0 ? ((a.values[0] ?? 0) / input.gamesLeft) * 82 : (a.values[1] ?? 0);
-  return (a.values[k] ?? 0) >= pace82;
+  // A player with no value at all (a G-League stash, a name nothing matched) is not "at his pace": 0 ≥ 0 counted him
+  // as currency at the league's rate (audit BUG-128).
+  const compete = a.values[k] ?? 0;
+  return compete > 0 && compete >= pace82;
 }
 
 /** Trade currency (Kyle, Nov 5 2026): picks and rising young players, worth the league's going rate to any team. */

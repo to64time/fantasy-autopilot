@@ -1,4 +1,4 @@
-import { type InboxItem, inboxNotices, unreadNoticeCounts } from "@fa/db";
+import { type InboxItem, inboxNotices, unreadNoticeCounts, waitingOnKyleCount } from "@fa/db";
 import { AppBadge } from "@/components/EnablePush";
 import { Flash } from "@/components/Flash";
 import { NavLinks } from "@/components/NavLinks";
@@ -25,13 +25,16 @@ export async function Inbox({ leagueId, sp }: { leagueId?: string; sp: { flash?:
     rows = undefined; // the table arrives with migration 0009 (Set up database)
   }
   const items = await todo(leagueId);
+  // The icon's number is everything that waits on Kyle, the same count the pushes carry: a league's tab used to set it
+  // to that league's own count (audit BUG-149).
+  const waiting = await waitingOnKyleCount(db()).catch(() => undefined);
   const count = (n: number | undefined) => (n ? ` · ${n}` : "");
   const total = [...unread.values()].reduce((a, b) => a + b, 0);
   const tabs = [{ href: "/inbox", label: `All${count(total)}` }, ...leagues.map((l) => ({ href: `/inbox/${encodeURIComponent(l.id)}`, label: `${l.name}${count(unread.get(l.id))}` }))];
   const now = new Date();
   return (
     <main className="wrap stack">
-      <AppBadge count={items.needsYou.length} />
+      <AppBadge count={waiting} />
       <div>
         <h1 className="disp" style={{ fontSize: 34 }}>Inbox</h1>
         <p className="muted" style={{ marginTop: 4 }}>Every alert the system sent or kept for you. What still needs you is on top. <a href="/devices">Phone notifications</a></p>

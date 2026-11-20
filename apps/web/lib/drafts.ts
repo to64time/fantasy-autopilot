@@ -8,7 +8,7 @@
  */
 import type { ActionStatus } from "@fa/core";
 import { type Action, type Db, type RecordResult, actions } from "@fa/db";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 
 /** `reopenTerminal` for a 👍 draft: anything that ended without being made is drafted again. */
 export function redraftAfter(existing: Pick<Action, "status">): boolean {
@@ -16,8 +16,8 @@ export function redraftAfter(existing: Pick<Action, "status">): boolean {
 }
 
 /** The answer when the 👍 found its row and drafted nothing: open (on the to-do), or made already. */
-export function alreadyDraftedText(status: ActionStatus): string {
-  if (status === "reported_done") return "Already done: you marked this one Done today.";
+export function alreadyDraftedText(status: ActionStatus, opts: { earlier?: boolean } = {}): string {
+  if (status === "reported_done") return opts.earlier ? "Already done: you marked this one Done." : "Already done: you marked this one Done today.";
   if (status === "confirmed") return "Already made: the platform shows it.";
   return "Already on your to-do.";
 }
@@ -28,4 +28,29 @@ export async function redraftNote(db: Db, recorded: Pick<RecordResult, "reopened
   const [prev] = await db.select({ status: actions.status }).from(actions).where(eq(actions.id, recorded.reopenedFrom));
   const why = prev?.status === "cancelled" ? "you skipped the earlier one" : prev?.status === "expired" ? "the earlier one expired" : prev?.status === "failed" ? "the earlier one failed" : "the earlier one was closed";
   return ` Drafted again: ${why}.`;
+}
+
+/** A payload with its keys in order and its lists of ids sorted, so the same players in another order are the same move. */
+function canonical(x: unknown): string {
+  if (Array.isArray(x)) return `[${(x.every((v) => typeof v === "string") ? [...x].sort() : x).map(canonical).join(",")}]`;
+  if (x && typeof x === "object") return `{${Object.entries(x as Record<string, unknown>).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
+  return JSON.stringify(x) ?? "null";
+}
+
+const LIVE_DRAFT: ActionStatus[] = ["proposed", "awaiting_approval", "alerted", "submitted", "reported_done", "confirmed"];
+
+/**
+ * A draft of this very move from any night, still open or already made (audit BUG-151). A 👍 draft's key carries its
+ * snapshot's date, so the same idea liked again the next night was a second, identical row on the to-do. The 👍 asks
+ * here first (`date`: the night it is asked on) and answers from the row found; one that was skipped, expired or failed is not found, so it is drafted again.
+ */
+export async function liveDraft(db: Db, leagueId: string, type: Action["type"], payload: unknown, date: string): Promise<{ id: string; status: ActionStatus; earlier: boolean } | undefined> {
+  const rows = await db
+    .select({ id: actions.id, status: actions.status, payload: actions.payload, periodKey: actions.periodKey })
+    .from(actions)
+    .where(and(eq(actions.leagueId, leagueId), eq(actions.type, type), inArray(actions.status, LIVE_DRAFT)))
+    .orderBy(desc(actions.createdAt));
+  const want = canonical(payload);
+  const found = rows.find((r) => canonical(r.payload) === want);
+  return found ? { id: found.id, status: found.status as ActionStatus, earlier: !found.periodKey.endsWith(date) } : undefined;
 }

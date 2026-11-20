@@ -342,6 +342,11 @@ export async function notifyHawks(
   await push(db, notice, alert, { warn: (m, d) => logger.warn(m, d) });
 }
 
+/** What a player's expectation was made of, stored per player so a plan can be checked later (audit BUG-158). */
+function planParts(p: HawksDayPlan["players"][number]): { pPlay?: number; perGame?: number; minutes?: number; tipoff?: string } {
+  return { ...(p.pPlay !== undefined ? { pPlay: p.pPlay } : {}), ...(p.perGame !== undefined ? { perGame: p.perGame } : {}), ...(p.minutes !== undefined ? { minutes: p.minutes } : {}), ...(p.tipoff ? { tipoff: p.tipoff.toISOString() } : {}) };
+}
+
 /** What the site shows for the day: the lineup, the moves, the model, the sources' freshness. */
 export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
   return {
@@ -357,8 +362,8 @@ export function hawksPlanSnapshot(day: HawksDayPlan): Record<string, unknown> {
     expected: day.plan.expected,
     currentExpected: day.plan.currentExpected,
     moves: day.plan.moves,
-    starters: day.plan.starters.map((s) => ({ slot: s.slot, id: s.player.id, athleteId: s.player.athleteId, name: s.player.name, positions: s.player.positions, currentSlot: s.player.currentSlot, expected: s.player.expected, note: s.player.note })),
-    bench: day.players.filter((p) => !day.plan.starters.some((s) => s.player.id === p.id)).map((p) => ({ id: p.id, athleteId: p.athleteId, name: p.name, positions: p.positions, slot: p.currentSlot, expected: p.expected, note: p.note })),
+    starters: day.plan.starters.map((s) => ({ slot: s.slot, id: s.player.id, athleteId: s.player.athleteId, name: s.player.name, positions: s.player.positions, currentSlot: s.player.currentSlot, expected: s.player.expected, note: s.player.note, ...planParts(s.player) })),
+    bench: day.players.filter((p) => !day.plan.starters.some((s) => s.player.id === p.id)).map((p) => ({ id: p.id, athleteId: p.athleteId, name: p.name, positions: p.positions, slot: p.currentSlot, expected: p.expected, note: p.note, ...planParts(p) })),
     emptyValueSlots: day.plan.emptyValueSlots,
     ros: day.ros,
     dynasty: day.dynasty,

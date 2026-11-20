@@ -84,6 +84,8 @@ export interface StarterLine {
   rank: number;
   /** Players valued that season across the league. */
   players: number;
+  /** Set when the line came from fewer teams than the league has (audit BUG-131): 6 starters × the teams read. */
+  partial?: { read: number; of: number };
 }
 
 export type DecisionKind = "extension" | "rookie-extension" | "team-option" | "player-option" | "qualifying-offer";

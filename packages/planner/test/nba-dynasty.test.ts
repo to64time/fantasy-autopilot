@@ -97,6 +97,19 @@ describe("NBA dynasty values", () => {
     expect(y!.namesake).toBe("Fantrax shows him on no NBA team; ESPN's young plays for BOS");
   });
 
+  it("a rookie spelled differently on Fantrax and ESPN is found in the draft by his alias (audit BUG-126)", () => {
+    const src = { dynasty: { currentSeason: 2027, seasons, draft: ctx.draft, birthDates: new Map<string, string>() }, espnRosters: [] as NbaRosterPlayer[], history: new Map() };
+    const fantrax = [{ id: "r", name: "R. Three Jr", athleteId: "r3" }];
+    const [plain] = nbaDynastyValues(ctx, dynastyPlayerInputs(fantrax, src).map((p) => ({ ...p, playsNow: true })));
+    expect(plain).toMatchObject({ basis: "undrafted" }); // without the alias: pick 60
+    const inputs = dynastyPlayerInputs(fantrax, src, { "R. Three Jr": "Rookie Three" });
+    expect(inputs[0]).toMatchObject({ alias: "Rookie Three" });
+    const [v] = nbaDynastyValues(ctx, inputs);
+    expect(v).toMatchObject({ basis: "draft" });
+    expect(v!.note).toMatch(/NBA pick 3 in 2026/);
+    expect(v!.later).toEqual([2, 3, 4, 5].map((y) => Math.round(draftSlotValue(fit, 3, y))));
+  });
+
   it("a pick counts from its rookie season, at its round's mean", () => {
     expect(pickWindowValues(fit, { year: 2027, round: 1 }, 2027)[0]).toBe(0);
     const v = pickWindowValues(fit, { year: 2027, round: 1 }, 2027);

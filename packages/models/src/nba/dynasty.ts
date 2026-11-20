@@ -193,11 +193,14 @@ export function seasonStartLines(games: readonly NbaPlayerGame[], ruleset: Rules
   return { players, teamGames };
 }
 
-/** A player's start features from the lines (`g` = 0 when he has not played). */
+/**
+ * A player's start features from the lines (`g` = 0 when he has not played). `avail` is a share, so never above 1: a
+ * player traded this season has games among two teams' first `n`, and `g` can pass `n` (audit BUG-121).
+ */
 export function startFeatures(lines: ReturnType<typeof seasonStartLines>["players"], athleteId: string, n: number): StartFeatures {
   const l = lines.get(athleteId);
   const g = l?.g ?? 0;
-  return { n, g, rate: g > 0 ? (82 * l!.points) / g : 0, avail: n > 0 ? g / n : 0 };
+  return { n, g, rate: g > 0 ? (82 * l!.points) / g : 0, avail: n > 0 ? Math.min(1, g / n) : 0 };
 }
 
 /** Expected points of an NBA overall pick `n` (1-60) in its career year `y`; past the fitted years, the last one. */

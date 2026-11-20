@@ -62,11 +62,17 @@ export function guardFitWrite(path: string | undefined, version: string): void {
  * A refit built on the live fixture: every key of `live` the refit does not set is kept (later rounds' blocks, the
  * decisions recorded in the fixture), and for each key in `nested` the two objects are merged one level down (the NBA
  * fit's `params`, the dynasty fit's `aging`), the refit winning key by key. A key the refit sets to `undefined` is
- * dropped from the JSON: the refit decided it.
+ * dropped from the JSON: the refit decided it. For each key in `appended` (the dynasty fit's `notes`: the record of
+ * the decisions behind each block, audit BUG-140) the refit's entries are added after the live ones, never in their place.
  */
-export function buildOnLive<T extends object>(live: T | undefined, refit: T, nested: readonly (keyof T & string)[] = []): T {
+export function buildOnLive<T extends object>(live: T | undefined, refit: T, nested: readonly (keyof T & string)[] = [], appended: readonly (keyof T & string)[] = []): T {
   if (!live) return refit;
   const out = { ...live, ...refit } as Record<string, unknown>;
+  for (const k of appended) {
+    const a = (live as Record<string, unknown>)[k];
+    const b = (refit as Record<string, unknown>)[k];
+    if (Array.isArray(a) && Array.isArray(b)) out[k] = [...a, ...b.filter((x) => !a.includes(x))];
+  }
   for (const k of nested) {
     const a = (live as Record<string, unknown>)[k];
     const b = (refit as Record<string, unknown>)[k];
@@ -103,4 +109,46 @@ export function mergeNflFit<T extends NflFitLike>(live: T | undefined, refit: T,
   } else out.hazardFittedAt = opts.today;
   if (refit.laterRank === undefined && live.laterRank !== undefined) out.laterRank = live.laterRank;
   return out as T;
+}
+
+/**
+ * Why `pnpm model:fit` may not write `out`; undefined when it may. An existing fixture needs `--force` (audit BUG-033)
+ * and a `--version` above the live one, for `--hazard-only` too (audit BUG-138): the hazard feeds the simulations, whose
+ * seeds use the version, so new hazard numbers under the old label would change results nobody can tell apart.
+ */
+export function nflFitWriteRefusal(o: { out: string; exists: boolean; force: boolean; hazardOnly: boolean; version: string | undefined; liveVersion: string | undefined }): string | undefined {
+  if (o.hazardOnly && !o.exists) return `--hazard-only adds the hazard to an existing fit, and ${o.out} does not exist`;
+  if (!o.exists) return undefined;
+  if (!o.force) return `${o.out} exists: refusing to overwrite the live fit without --force (audit BUG-033). Write a new one with --out <file>, or pass --force and --version <label above the live one>.`;
+  if (!o.version) {
+    return o.hazardOnly
+      ? `--hazard-only over ${o.out} needs --version <label above ${o.liveVersion}>: new hazard numbers under the live label would change the simulations without a new version (audit BUG-138)`
+      : `a full refit over ${o.out} needs --version <label above ${o.liveVersion}>: the simulation seeds use the version (audit BUG-033)`;
+  }
+  return versionRefusal(o.version, o.liveVersion);
+}
+
+/**
+ * Round 2's `--write-fit` params (audit BUG-139): the live params with only the changes that passed. The study scores
+ * its variants on a base without `minutesModel` and `returnRamp`; writing from that base dropped the shipped return
+ * ramp whenever R1 or R2 passed and R3 did not.
+ */
+export function round2Params<P extends { minutesModel?: object; returnRamp?: object }>(
+  live: P,
+  passed: { r1: boolean; r2?: NonNullable<P["minutesModel"]>; r3?: NonNullable<P["returnRamp"]> },
+): P {
+  const params: P = { ...live };
+  if (passed.r1 || passed.r2) params.minutesModel = { ...live.minutesModel, ...(passed.r1 ? { byStart: true } : {}), ...passed.r2 };
+  if (passed.r3) params.returnRamp = passed.r3;
+  return params;
+}
+
+/**
+ * `draft.byRank.source` after a slots study writes one round (audit BUG-141): the round's own line replaces its old
+ * one, and the other round's line stays. A line with no "round N:" prefix is the firsts' from before the lines were
+ * prefixed (v1.3), so a round-1 write drops it too instead of leaving it beside the new one.
+ */
+export function byRankSource(liveSource: string | undefined, round: 1 | 2, line: string): string {
+  const kept = (liveSource ?? "").split(" | ").filter((x) => x && !x.startsWith(`round ${round}:`) && !(round === 1 && !/^round \d+:/.test(x)));
+  return [...kept, `round ${round}: ${line}`].join(" | ");
 }

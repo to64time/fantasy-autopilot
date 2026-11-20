@@ -30,7 +30,8 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
 - **Scopes** (user token): `search:read`, `channels:read`, `groups:read`, `im:read`, `mpim:read`, `users:read`. No
   `chat:write`, no history scopes: the token cannot post even by mistake.
 - **Stored**: a `slack-messages` snapshot per read with the new messages and the directories; a `hawks-league-talk`
-  snapshot with the parsed talk whenever something is new; `hawks-talk-pushed` with the posts already pushed.
+  snapshot with the parsed talk whenever something is new; `hawks-talk-pushed` with the posts already pushed and
+  `pending` (posts whose push failed: retried at each hourly read for 24 hours, then dropped; audit BUG-107).
 - **A refused token** (`invalid_auth`, `token_revoked`, `missing_scope`, or no token at all) raises a **non-blocking**
   `slack-login-required` exception and one push ("Add or refresh SLACK_USER_TOKEN"); the lineups never stop for it; the
   next good read resolves it. Any other error is logged and the hour is skipped.

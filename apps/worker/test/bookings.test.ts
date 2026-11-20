@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, notifyReleaseBooking } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, notifyReleaseBooking } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -192,5 +192,29 @@ describe("notifyReleaseBooking: the quiet hours' end (docs/NOTIFICATIONS-APP.md)
     expect(notifyReleaseBooking(new Date("2026-11-06T15:30:00Z"), "America/Los_Angeles")).toBeUndefined();
     // Summer time: 7 AM PDT is 14:00 UTC.
     expect(notifyReleaseBooking(new Date("2026-07-01T11:00:00Z"), "America/Los_Angeles")?.at.toISOString()).toBe("2026-07-01T14:00:00.000Z");
+  });
+});
+
+describe("hawksEarlyBooking (audit BUG-106)", () => {
+  const four = new Date("2027-01-18T12:05:00Z"); // MLK Day, 04:05 PST
+  const noonEt = new Date("2027-01-18T17:00:00Z"); // 09:00 PST tip-off
+  it("a noon-Eastern tip-off gets a run 30 minutes before it, booked by the 4 AM planner", () => {
+    const b = hawksEarlyBooking([new Date("2027-01-19T03:00:00Z"), noonEt, undefined], four, tz, "hawks");
+    expect(b).toEqual({ at: new Date("2027-01-18T16:30:00Z"), dueAt: new Date("2027-01-18T16:30:00Z"), reason: "08:30 pre-tip plan (early tip-off)", idempotencyKey: "hawks|plan|2027-01-18T16:30:00.000Z" });
+    // The same key the pre-tip run would have: never two runs for one tip-off.
+    expect(hawksPreTipBooking([noonEt], four, tz, "hawks")!.idempotencyKey).toBe(b!.idempotencyKey);
+  });
+  it("none on a day the 9:00 run covers (first tip-off at 9:15 Pacific or later), so no extra Browserless unit", () => {
+    expect(hawksEarlyBooking([new Date("2027-01-18T17:15:00Z"), new Date("2027-01-19T00:00:00Z")], four, tz, "hawks")).toBeUndefined();
+    expect(hawksEarlyBooking([new Date("2027-01-19T00:00:00Z")], four, tz, "hawks")).toBeUndefined(); // an ordinary 4 PM tip
+    expect(hawksEarlyBooking([], four, tz, "hawks")).toBeUndefined();
+    expect(hawksEarlyBooking([new Date("2027-01-19T17:00:00Z")], four, tz, "hawks")).toBeUndefined(); // tomorrow's matinee: tomorrow's planner
+    expect(hawksEarlyBooking([new Date("2027-01-18T17:10:00Z")], four, tz, "hawks")!.at).toEqual(new Date("2027-01-18T16:40:00Z")); // 9:10: the 9:00 run is too close
+  });
+  it("a planner that runs late books it at once, under the same key; none once the tip-off is past", () => {
+    const late = hawksEarlyBooking([noonEt], new Date("2027-01-18T16:45:00Z"), tz, "hawks")!;
+    expect(late.at).toEqual(new Date("2027-01-18T16:45:00Z"));
+    expect(late.idempotencyKey).toBe("hawks|plan|2027-01-18T16:30:00.000Z");
+    expect(hawksEarlyBooking([noonEt], new Date("2027-01-18T17:01:00Z"), tz, "hawks")).toBeUndefined();
   });
 });

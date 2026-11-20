@@ -635,11 +635,20 @@ describe("Kyle's own lineup holds for the week (Oct 27 2026)", () => {
     // X is locked: Yahoo has him on the bench, so he stays there, whatever Kyle's site lineup said.
     const lockedX = keepHeldLineup(ruleset, mine, kyle, (id) => fc(id, id === x));
     expect(lockedX.lineup.find((a) => a.playerId === x)!.slot).toBe("BN");
-    // Read older than Kyle's site lineup: his picks hold. Read newer: Yahoo's slots are his later edits and stay.
-    const older = keepHeldLineup(ruleset, mine, kyle, (id) => fc(id), { heldAt: held.at, readAt: new Date(held.at.getTime() - 3_600_000) });
+    // Read older than the save of Kyle's site lineup: his picks hold. Read newer than the save: Yahoo's slots are his
+    // later edits and stay.
+    const older = keepHeldLineup(ruleset, mine, kyle, (id) => fc(id), { savedAt: held.at, readAt: new Date(held.at.getTime() - 3_600_000) });
     expect(older.lineup.find((a) => a.playerId === x)!.slot).toBe(differs[0]!.slot);
-    const newer = keepHeldLineup(ruleset, mine, kyle, (id) => fc(id), { heldAt: held.at, readAt: new Date(held.at.getTime() + 3_600_000) });
+    const newer = keepHeldLineup(ruleset, mine, kyle, (id) => fc(id), { savedAt: held.at, readAt: new Date(held.at.getTime() + 3_600_000) });
     for (const p of mine) if (!newer.swaps.some((w) => w.out === p.id || w.in === p.id)) expect(newer.lineup.find((a) => a.playerId === p.id)!.slot).toBe(p.slot === "IR+" ? "IR" : p.slot);
+    // Not saved yet (still `submitted`, no `savedAt`): Yahoo shows the old lineup, so a newer read keeps Kyle's slots
+    // (audit BUG-086), in `planWeek` too.
+    const unsaved = keepHeldLineup(ruleset, mine, kyle, (id) => fc(id), { readAt: new Date(held.at.getTime() + 3_600_000) });
+    expect(unsaved.lineup).toEqual(older.lineup);
+    const waiting = planWeek({ ...base, now, heldLineup: held, rosterImport: { fetchedAt: new Date(held.at.getTime() + 3_600_000), periodKey: "2026-W06" } });
+    expect(waiting.lineup).toEqual(plan.lineup);
+    const savedThenRead = planWeek({ ...base, now, heldLineup: { ...held, savedAt: new Date(held.at.getTime() + 60_000) }, rosterImport: { fetchedAt: new Date(held.at.getTime() + 3_600_000), periodKey: "2026-W06" } });
+    expect(savedThenRead.lineup.find((a) => a.playerId === x)!.slot).toBe("BN");
     // Nobody on the bench can take his TE slot, so the held lineup falls back to Yahoo's own (legal) lineup.
     for (const p of mine) if (!lockedX.swaps.some((w) => w.out === p.id || w.in === p.id)) expect(lockedX.lineup.find((a) => a.playerId === p.id)!.slot).toBe(p.slot === "IR+" ? "IR" : p.slot);
     for (const l of [lockedX.lineup, older.lineup, newer.lineup]) expect(hasErrors(validateLineup(ruleset, mine.map((p) => ({ id: p.id, positions: p.positions, status: p.status })), l))).toBe(false);
@@ -739,6 +748,12 @@ describe("audit fixes: the NFL plan (Nov 2 2026)", () => {
     const ros = restOfSeason(wk16, { playoffs: o });
     expect(ros.weeks).toEqual([16]);
     expect(ros.weights).toEqual([1]);
+    expect(o.aliveUnknown).toBe(true);
+    // Nothing reads the bracket (audit BUG-087): without `playoffAlive` the plan proposes no stash and says why.
+    const unknown = planWeek({ ...wk16, schedule, standings, draws: 500 });
+    expect(unknown.stashes).toEqual([]);
+    expect(unknown.notes.some((n) => /^No playoff stashes: week 16 is after round 1 of the playoffs and the roster read does not say who is still alive/.test(n))).toBe(true);
+    expect(playoffOdds(wk16, { schedule, standings, draws: 200, alive: [6, 4] }).aliveUnknown).toBeUndefined();
     // Week 15 still plays the whole bracket from the seeds.
     expect(playoffOdds({ ...wk16, period: { season: 2026, week: 15 } }, { schedule, standings, draws: 500 }).playoffWeeks).toEqual([15, 16]);
   });
@@ -877,5 +892,14 @@ describe("audit fixes: the NFL plan (Nov 2 2026)", () => {
     expect(describeIncoming(r.offers)).toMatch(/team 4: give Marvin Harrison; get Ghost Player → YOUR CALL/);
     // Unprotected, the same losing offer is still rejected.
     expect(gradeIncomingOffers({ ...base, now, tradeOffers: offers.slice(1) }).intents[0]).toMatchObject({ type: "trade_respond", payload: { decision: "reject" } });
+  });
+
+  it("BUG-133: the same offer read with its players in another order is the same answer (the same ledger key)", () => {
+    const one = gradeIncomingOffers({ ...base, now, tradeOffers: [{ id: "o", otherTeam: 4, give: ["wr1", "wr4"], get: ["ok"] }] });
+    const other = gradeIncomingOffers({ ...base, now, tradeOffers: [{ id: "o", otherTeam: 4, give: ["wr4", "wr1"], get: ["ok"] }] });
+    expect(one.intents).toHaveLength(1);
+    expect(other.intents[0]!.payload).toEqual(one.intents[0]!.payload);
+    const key = (payload: unknown) => idempotencyKey({ leagueId: "hypeseason", period: base.period, type: "trade_respond", payload });
+    expect(key(other.intents[0]!.payload)).toBe(key(one.intents[0]!.payload));
   });
 });

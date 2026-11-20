@@ -14,7 +14,7 @@ import { type LeagueTeamView, type SalaryBook, dynastyPickTable } from "@fa/plan
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { HawksTeamValues } from "../src/lib/hawks";
-import { type BrainstormSnapshot, BRAINSTORM_KIND, DIGEST_KIND, brainstormDigest, buildBrainstorm, dealThrough, saveBrainstorm, tradeReactions } from "../src/lib/hawks-brainstorm";
+import { type BrainstormSnapshot, BRAINSTORM_KIND, DIGEST_KIND, brainstormDigest, buildBrainstorm, dealThrough, franchiseKey, saveBrainstorm, tradeReactions } from "../src/lib/hawks-brainstorm";
 import { frontOfficeConfig } from "../src/lib/hawks-contracts";
 import { partnerBook, teamAssets } from "../src/lib/hawks-league";
 
@@ -133,6 +133,35 @@ describe("the brainstorm in the worker", () => {
     expect(after.ideas.some((i) => i.key === idea.key)).toBe(false);
     expect(after.snoozed).toEqual([{ key: idea.key, until: "2026-11-13" }]);
     await close();
+  });
+
+  it("'not now' hides an idea for 14 nightly runs: the run's Pacific day counts, not the snapshot's Eastern one (audit BUG-125)", () => {
+    const idea = build().ideas[0]!;
+    // Kyle reacts on Oct 31 to the page of that day (the snapshot dated 2026-10-31).
+    const reaction = { key: idea.key, kind: idea.kind, teamId: idea.teamId, teamName: idea.teamName, focus: idea.focus.name, reason: "not-now" as const, date: "2026-10-31" };
+    const run = (at: string, easternDate: string) =>
+      buildBrainstorm({ now: new Date(at), date: easternDate, ruleset, rules, values: [hawks, heat], myTeamId: "atl", map, assets: (v) => teamAssets(v, 5), capRead: { payload: { page: myTeam } }, rostersPage, myBook, bookFor, decay: 0.9, gamesLeft: 72, reactions: [reaction] })!;
+    // The nightly run of Nov 13, 10:40 PM PT: already Nov 14 in the East, which used to bring the idea back a day early.
+    const night13 = run("2026-11-14T06:40:00Z", "2026-11-14");
+    expect(night13.ideas.some((i) => i.key === idea.key)).toBe(false);
+    expect(night13.snoozed).toEqual([{ key: idea.key, until: "2026-11-14" }]);
+    // The run of Nov 14, 10:40 PM PT: 14 days are over, the idea is back.
+    expect(run("2026-11-15T06:40:00Z", "2026-11-15").ideas.some((i) => i.key === idea.key)).toBe(true);
+  });
+
+  it("finds a team's FODS payroll by franchise: 'LA Clippers' on one site is 'Los Angeles Clippers' on the other (audit BUG-130)", () => {
+    expect(franchiseKey("LA Clippers")).toBe(franchiseKey("Los Angeles Clippers"));
+    // Miami under the Clippers' two spellings: Fantrax's team name one way, FODS's block the other.
+    const clippers = { ...heat, teamName: "LA Clippers" } as HawksTeamValues;
+    const block = rostersPage.teams.find((t) => t.name === "Miami Heat")!;
+    const page = { ...rostersPage, teams: rostersPage.teams.map((t) => (t === block ? { ...t, name: "Los Angeles Clippers", payroll: 231_000_000 } : t)) };
+    const snap = buildBrainstorm({ now, date: "2026-10-30", ruleset, rules, values: [hawks, clippers], myTeamId: "atl", map, assets: (v) => teamAssets(v, 5), capRead: { payload: { page: myTeam } }, rostersPage: page, myBook, bookFor: () => partnerBook(clippers, block), decay: 0.9, gamesLeft: 72, reactions: [] })!;
+    // Over apron 2 by that payroll: the tag only a found payroll can give.
+    expect(snap.ideas.length).toBeGreaterThan(0);
+    expect(snap.ideas.every((i) => i.tags.includes("apron-2"))).toBe(true);
+    // The same build with the two names spelled alike gives the same tags (the control).
+    const same = buildBrainstorm({ now, date: "2026-10-30", ruleset, rules, values: [hawks, clippers], myTeamId: "atl", map, assets: (v) => teamAssets(v, 5), capRead: { payload: { page: myTeam } }, rostersPage: { ...page, teams: page.teams.map((t) => (t.name === "Los Angeles Clippers" ? { ...t, name: "LA Clippers" } : t)) }, myBook, bookFor: () => partnerBook(clippers, block), decay: 0.9, gamesLeft: 72, reactions: [] })!;
+    expect(same.ideas.map((i) => i.tags)).toEqual(snap.ideas.map((i) => i.tags));
   });
 
   it("sends the Monday digest once, from 9 AM PT, from a fresh brainstorm, the top ideas per tag", async () => {

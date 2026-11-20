@@ -488,17 +488,40 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   lineup row whose plan read predates another lineup an executor saved that week is merged against that save
   (`planBase`, the plan snapshot's `rosterReadAt`), so the newest approval wins across passes; a stream's add is
   confirmed from its own re-read before the start step, which never fails it, and a start that did not happen gets its
-  own "added, but not started" push.
+  own "added, but not started" push. **Second batch (Nov 19-20):** an approved move skipped because its week ended
+  gets a push ("not made: the week ended", BUG-109); the PC records outcomes in the inbox with no push channel
+  (BUG-108); an empty roster proves no drop (BUG-113), and an unresolved row holds a claim or trade back only when it
+  could be the dropped player by Yahoo id or name (`knownPlayers`, BUG-114).
 - **NFL plan:** players keep the team Yahoo's row shows (free agents: FantasyPros' row), not the crosswalk's; a name match
   whose crosswalk Yahoo id differs is unresolved; lineup payloads sorted by player id and pure flex shuffles dropped;
   the other side of a trade is weighted by its own playoff odds; playoff weeks start the bracket at the current round;
-  only IR-R is designated for return; win chance is labelled pre-game once games start.
+  only IR-R is designated for return; win chance is labelled pre-game once games start. **Nov 2026 audit, second
+  batch:** Kyle's site lineup holds against a newer Yahoo read until it is saved (`heldLineup.savedAt`, BUG-086); with
+  no bracket read, no playoff stash after round 1 (`PlayoffOdds.aliveUnknown`, a note says so; ROS values still assume
+  alive, BUG-087); a recommending plan's pickup cancels older waiting pickups sharing a player, never Kyle's own or
+  `submitted` rows (`RecordedPlan.superseded`, BUG-132); trade answers carry sorted sides (BUG-133); the waiver-gem scan
+  skips a stream dropping a protected player (BUG-134).
 - **Hawks (Nov 2026 audit):** the matchup odds cover each of the period's two opponents (`moreMatchups`, BUG-154);
   Fantrax's "Nicolas Claxton" and "Ron Holland" are aliased (BUG-155); the daily grade scores the lineup confirmed on
   Fantrax (`saved`) against the day's first read, the last recommendation beside it (BUG-156); a free agent never
   replaces a player on IR (BUG-096); once the season is all but over the map ranks teams by next season
   (`SEASON_OVER_SHARE`, BUG-097); "this season" is the date's (July rollover, `env.nbaSeason`; `NBA_SEASON` only
-  overrides it, and a mismatch is raised), and the brainstorm takes it from the dynasty values (BUG-098).
+  overrides it, and a mismatch is raised), and the brainstorm takes it from the dynasty values (BUG-098). **Second
+  batch:** Fantrax `setLineup` refuses before the execute when the preview names another period (BUG-093), lists a line
+  without a player id (BUG-111) or the read shows a team other than Kyle's (`teamId`, `myTeamIds`, BUG-112); an execute
+  applied to another period is failed; Fantrax's illegal-roster messages ride on a confirmed save as `warnings`; a
+  429/5xx or dropped browser on the read or preview leaves the row approved (`FantraxTransportError`, BUG-115); the
+  executor fails a `policy:auto` row once lineups are lowered to Approve (BUG-100); the free-agent read says when its
+  page cap cut it (`truncated`, BUG-116); `checkTradeSalary` is `unclear` when a G-League salary decides the match
+  (BUG-095), counts no incoming IR player toward 15 (BUG-137); an NBA points ruleset scores an unlisted position like
+  any other (BUG-136); a daily Day-To-Day row with no fantasy status is GTD (BUG-082); a game with no time set locks
+  nobody and books no pre-tip run (`timeValid`, BUG-117); the matchup odds use the lineup's P(plays) and projection
+  (BUG-129); start availability capped at 1 (BUG-121); a map with rosters missing carries `partial` and stretches ranks
+  to the league's size for pick ratios, timelines and needs (`leagueSize`, BUG-131; the site does not show it yet); the
+  brainstorm runs Stepien from pick lists without salaries (BUG-123), finds payrolls by `franchiseKey` (BUG-130),
+  counts no valueless player as currency (BUG-128), hides a "Not now" for 14 Pacific nights (BUG-125); rookie slots
+  resolve aliases (BUG-126); league talk reads a need beside an offer (BUG-124); stale box days are counted by the
+  calendar (BUG-157); the plan snapshot stores `pPlay`, `perGame`, `minutes`, `tipoff` per player (BUG-158).
 - **Hawks:** daily ties keep current slots (no zero-gain moves); a box score not out yet is not a missed game; Slack
   team/player matching on whole words and first names; League-tab ideas never offer an untouchable; executors re-read
   the row before Fantrax; a Fantrax IR player never moves out of IR; a pre-send sign-in or 429/5xx is "not sent";
@@ -513,12 +536,29 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   6:30 AM PT game's ring through the quiet hours (BUG-085); the Hawks run raises and pushes `stale-sources` when the
   NBA schedule, box scores or injury file come back empty or old (`sourceProblems`, BUG-094); `NTFY_TOPIC` is needed
   only with ntfy on (BUG-103); T-90 past due runs at once; pushes are
-  recorded only after delivery; settings edits lock the league row.
+  recorded only after delivery; settings edits lock the league row. **Second batch:** a release claims its held pushes
+  first (`claimHeldNotices`: `held_until` moved 10 minutes on, so the 7 AM run and a sweep never both send one; a failed
+  send hands the row back, BUG-101); a held decision settled overnight stays in the inbox (BUG-102); the app payload is
+  cut by UTF-8 bytes (BUG-104); a cloud pass keeps one inbox row across its push retries (`noticeId`, BUG-105); on a day
+  whose first NBA tip-off is before 9:15 AM PT the 4 AM planner books one `hawks-daily` run 30 minutes before it
+  (`hawksEarlyBooking`, the pre-tip key, BUG-106); a failed league-talk push is retried hourly for a day
+  (`hawks-talk-pushed.pending`, BUG-107).
+- **Site (Nov 2026 audit, second batch):** trade notes and preference lists are edited inside the settings lock
+  (`appendTradeNote`, `editPreferences`, BUG-146); the same lineup as an approved plan lineup is recorded as Kyle's own
+  (BUG-147); Approve on an expired approval is refused (BUG-148); the app badge is the all-league count (BUG-149);
+  Pacific days on League talk, the scorecard and the trades page (BUG-150); a Hawks 👍 finds an open or done draft from
+  any night (`liveDraft`, BUG-151); the lineup editor locks by kickoff (BUG-152); `sw.js` opens a window when
+  `navigate()` fails and compares push URLs by origin (BUG-153).
 - **Tools:** `model:fit` and the NBA `--write-fit` studies refuse to overwrite without `--force` and a higher
   `--version`, building on the live fixture; `roster:import --paste` merges into the latest full import;
   `crosswalk:build` stops on ids shared by two players (`--allow-shared-ids` to override; none since Nov 5 2026, when
   the three DynastyProcess mix-ups got override rows and an exclusion row); from the sources it also stops on an
-  exclusion row that matches nothing (fixed at the source: delete the row).
+  exclusion row that matches nothing (fixed at the source: delete the row). **Nov 2026 audit, second batch:** exclusions
+  run on each source before the merge (BUG-118); `model:fit --hazard-only` also needs `--version` above the live fit
+  (BUG-138); round 2's `--write-fit` starts from the live params (BUG-139); the dynasty `--write-fit` appends to
+  `notes` (BUG-140); a round-1 slots write drops the old unprefixed source (BUG-141); `trigger:runs` says when the
+  1,000-run cap cut the list (BUG-142); `backtest:roster:merge` inherits the runs' gate options and refuses repeated
+  blocks (BUG-143); study A in `nba-layers.json` keeps its own `ranAt` / `fit` (BUG-144).
   The backtest harness fixes (BUG-008-010, 035-037, 078) change study numbers. The NBA studies were re-run on Nov 5
   2026 from the fits they started from (`docs/backtest/audit-rerun-2026-11-05/`): every NBA decision (v1.1-v1.4,
   dynasty A2 / S1 / C2) stands, by smaller margins, and no fixture changed. The NFL hazard and the other NFL studies

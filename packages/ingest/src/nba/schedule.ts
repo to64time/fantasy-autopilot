@@ -14,6 +14,11 @@ export interface NbaGame {
   /** Eastern calendar day, YYYY-MM-DD. */
   gameDate: string;
   tipoff: Date;
+  /**
+   * False when ESPN has not set the time yet (`time_valid` false: the instant is then midnight Eastern, a placeholder).
+   * Absent or true: `tipoff` is the real one (audit BUG-117).
+   */
+  timeValid?: boolean;
   home: NbaTeam;
   away: NbaTeam;
   completed: boolean;
@@ -44,6 +49,7 @@ export function parseNbaSchedule(rows: Iterable<Row>): NbaGame[] {
       seasonType: num(r, "season_type") ?? 2,
       gameDate,
       tipoff,
+      ...((r.time_valid ?? "").trim().toLowerCase() === "false" ? { timeValid: false } : {}),
       home,
       away,
       completed,
@@ -60,13 +66,27 @@ export function easternDay(d: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
 
-/** The games on one Eastern day; `teams` is each team's tip-off that day (a doubleheader is impossible in the NBA). */
-export function gamesOn(games: readonly NbaGame[], gameDate: string, opts: { regularSeasonOnly?: boolean } = {}): { games: NbaGame[]; teams: Map<NbaTeam, Date> } {
+/**
+ * The games on one Eastern day; `teams` is each team's tip-off that day (a doubleheader is impossible in the NBA).
+ * `timeUnknown` is the teams whose game has no time yet (`timeValid` false): they play that day, but their `teams`
+ * instant is a placeholder and must not be read as a tip-off (audit BUG-117; `knownTipoff`).
+ */
+export function gamesOn(games: readonly NbaGame[], gameDate: string, opts: { regularSeasonOnly?: boolean } = {}): { games: NbaGame[]; teams: Map<NbaTeam, Date>; timeUnknown: Set<NbaTeam> } {
   const day = games.filter((g) => g.gameDate === gameDate && (!opts.regularSeasonOnly || g.seasonType === 2));
   const teams = new Map<NbaTeam, Date>();
+  const timeUnknown = new Set<NbaTeam>();
   for (const g of day) {
     teams.set(g.home, g.tipoff);
     teams.set(g.away, g.tipoff);
+    if (g.timeValid === false) {
+      timeUnknown.add(g.home);
+      timeUnknown.add(g.away);
+    }
   }
-  return { games: day, teams };
+  return { games: day, teams, timeUnknown };
+}
+
+/** A team's tip-off that day when its time is set; undefined for no game and for a game whose time is still TBD. */
+export function knownTipoff(day: Pick<ReturnType<typeof gamesOn>, "teams" | "timeUnknown">, team: NbaTeam | undefined): Date | undefined {
+  return team && !day.timeUnknown.has(team) ? day.teams.get(team) : undefined;
 }

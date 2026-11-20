@@ -4,7 +4,7 @@
  * own, or held to 7 AM for the quiet hours, or left in the inbox, by the league's switch for its group. A channel that
  * fails goes to `warn`; only every channel failing throws (`PushFailedError`).
  */
-import { type Db, type NoticeDelivery, type NoticeGroup, type Notification, activePushSubscriptions, deliverNotice, dueHeldNotices, leagues, markNoticesFailed, markNoticesSent, markPushResults, noteChannelHealth, snapshots, waitingOnKyleCount } from "@fa/db";
+import { type Db, type NoticeDelivery, type NoticeGroup, type Notification, actions, activePushSubscriptions, claimHeldNotices, deliverNotice, leagues, markNoticesSent, markPushResults, noteChannelHealth, releaseHeldClaim, settleHeldNotices, snapshots, waitingOnKyleCount } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { type PushChannels, type PushMessage, type PushOutcome, fromStored, sendAppPush, sendPush, storedMessage } from "@fa/notify";
 import { and, desc, eq, gte, inArray, like } from "drizzle-orm";
@@ -61,7 +61,13 @@ export async function push(
   db: Db,
   notice: PushNotice,
   m: PushMessage,
-  opts: { fetch?: typeof fetch; warn?: (message: string, data: Record<string, unknown>) => void; now?: Date } = {},
+  opts: {
+    fetch?: typeof fetch;
+    warn?: (message: string, data: Record<string, unknown>) => void;
+    now?: Date;
+    /** The inbox row's id, the same on every try of one push (audit BUG-105): a retry reuses the row, and sends nothing once it shows as sent. */
+    noticeId?: string;
+  } = {},
 ): Promise<PushOutcome & { delivery: NoticeDelivery }> {
   const out = await deliverNotice(
     db,
@@ -74,7 +80,7 @@ export async function push(
       if (outcome.failed.length) opts.warn?.("push channel failed", { failed: outcome.failed, delivered: outcome.delivered });
       return outcome;
     },
-    { warn: opts.warn, ...(opts.now ? { now: opts.now } : {}) },
+    { warn: opts.warn, ...(opts.now ? { now: opts.now } : {}), ...(opts.noticeId ? { id: opts.noticeId } : {}) },
   );
   // A channel that just started failing while another delivered (audit BUG-084): one warning on every channel, outside
   // the inbox (no loop through this function); the exception it opened stays on the to-do until the channel delivers.
@@ -96,19 +102,43 @@ export async function push(
 /** More than this many held pushes for one league go out at 7 AM as one summary (decisions always on their own). */
 export const HELD_SUMMARY_OVER = 3;
 
+/** The ledger statuses in which a move still waits for Kyle's answer. */
+const AWAITING: ReadonlySet<string> = new Set(["proposed", "awaiting_approval", "alerted"]);
+
 /**
  * The pushes the quiet hours held, sent once 7 AM has come: a decision on its own (its buttons), the rest on their own
  * too unless more than three wait for a league, then one summary naming them. Booked by `daily-planner` for 7:00 AM
- * Pacific, and swept by `scans-dispatch` every 15 minutes, so a missed booking still goes out. A send that fails stays
- * held for the next sweep (two days at most).
+ * Pacific, and swept by `scans-dispatch` every 15 minutes, so a missed booking still goes out. Each release claims its
+ * rows first (`claimHeldNotices`, audit BUG-101), so the 7 AM run and a sweep at the same moment never both send one. A
+ * send that fails hands its rows back: held for the next sweep (two days at most). A decision whose move was settled
+ * while it waited (saved, cancelled, expired, or approved on the site: no longer open) does not ring (audit BUG-102);
+ * it stays in the inbox.
  */
+
 export async function releaseHeld(
   db: Db,
   deps: { now?: Date; topic: string; send: (m: PushMessage, target: AppTarget) => Promise<PushOutcome>; warn?: (message: string, data: Record<string, unknown>) => void },
 ): Promise<{ sent: number; failed: number }> {
   const now = deps.now ?? new Date();
-  const due = await dueHeldNotices(db, now);
+  const claimed = await claimHeldNotices(db, now);
+  if (!claimed.length) return { sent: 0, failed: 0 };
+  let due = claimed;
+  const moveIds = [...new Set(claimed.filter((n) => n.group === "decision" && n.actionId).map((n) => n.actionId!))];
+  if (moveIds.length) {
+    try {
+      const status = new Map((await db.select({ id: actions.id, status: actions.status }).from(actions).where(inArray(actions.id, moveIds))).map((a) => [a.id, a.status]));
+      const settled = claimed.filter((n) => n.group === "decision" && n.actionId && status.has(n.actionId) && !AWAITING.has(status.get(n.actionId)!));
+      if (settled.length) {
+        await settleHeldNotices(db, settled.map((n) => n.id));
+        due = claimed.filter((n) => !settled.includes(n));
+      }
+    } catch (e) {
+      // The ledger was not read: the decisions ring as they always did (never silent).
+      deps.warn?.("held decisions not checked against the ledger; they ring", { error: (e as Error).message });
+    }
+  }
   if (!due.length) return { sent: 0, failed: 0 };
+  const heldAt = new Map(due.map((n) => [n.id, n.heldUntil]));
   const names = new Map((await db.select({ id: leagues.id, name: leagues.name }).from(leagues)).map((l) => [l.id, l.name]));
   const byLeague = new Map<string | null, Notification[]>();
   for (const n of due) byLeague.set(n.leagueId, [...(byLeague.get(n.leagueId) ?? []), n]);
@@ -135,7 +165,7 @@ export async function releaseHeld(
       await markNoticesSent(db, b.ids, outcome, new Date());
       sent += b.ids.length;
     } catch (e) {
-      await markNoticesFailed(db, b.ids, (e as Error).message).catch(() => undefined);
+      await releaseHeldClaim(db, b.ids.map((id) => ({ id, heldUntil: heldAt.get(id) ?? now })), (e as Error).message).catch(() => undefined);
       // Every channel refused the held push: each is on the to-do (audit BUG-084).
       const refused = (e as { failed?: Array<{ channel: string; error: string }> }).failed;
       await noteChannelHealth(db, { delivered: [], failed: refused?.length ? refused : [{ channel: "every", error: (e as Error).message }] });

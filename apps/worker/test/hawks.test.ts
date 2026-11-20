@@ -12,8 +12,9 @@ import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseN
 import type { DynastyFit, NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
-import type { NbaIdCrosswalk } from "@fa/planner";
-import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, sourceProblems, supersedeOpenLineups } from "../src/lib/hawks";
+import { type NbaIdCrosswalk, nbaAppearances } from "@fa/planner";
+import { appearanceRate } from "@fa/models";
+import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, sourceProblems, supersedeOpenLineups } from "../src/lib/hawks";
 import { autoSubmit } from "../src/lib/auto";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted, outcomePushes } from "../src/trigger/hawks-execute";
@@ -136,6 +137,14 @@ describe("the Hawks' day", () => {
     expect(snap).toMatchObject({ date: "2026-10-21", model: day.model, games: 11 });
     expect((snap.starters as unknown[]).length).toBe(6);
     expect((snap.bench as unknown[]).length).toBe(7);
+    // Each player's parts are stored, not only his note (audit BUG-158): P(plays), per game, minutes, tip-off.
+    const rows = [...(snap.starters as Array<Record<string, unknown>>), ...(snap.bench as Array<Record<string, unknown>>)];
+    for (const r of rows) expect(r).toMatchObject({ pPlay: expect.any(Number), perGame: expect.any(Number) });
+    const playing = rows.filter((r) => r.tipoff);
+    expect(playing.length).toBeGreaterThan(0);
+    for (const r of playing) expect(r.tipoff).toBe(day.players.find((p) => p.id === r.id)!.tipoff!.toISOString());
+    // Minutes ride along whenever the projection has them (the minutes × rate form), as the player row carries them.
+    for (const r of rows) expect(r.minutes).toBe(day.players.find((p) => p.id === r.id)!.minutes);
     expect(day.text).toMatch(/projection nba-daily-v1[.\d]* \(GTD at half\)/);
     expect(day.plan.violations.filter((v) => v.severity === "error")).toEqual([]);
     expect(day.plan.starters.map((s) => s.slot).sort()).toEqual(["C", "F", "F", "FLX", "G", "G"]);
@@ -166,10 +175,78 @@ describe("the Hawks' day", () => {
     const b = planHawksDay({ ruleset, roster, sources: caughtUp, date: d3, fit, crosswalk });
     expect(a.sourcesAsOf.boxThrough).toBe(d1);
     expect(a.sourcesAsOf.staleGameDays).toContain(d2);
+    // A schedule file as stale as the box scores (d2 not marked completed) still lists the day: by the calendar it has
+    // been played (audit BUG-157).
+    expect(b.sourcesAsOf.staleGameDays).toContain(d2);
     // d2 is not a miss: every expectation, rest-of-season P(plays) and matchup P(plays) is what it is once d2 is unknown.
     expect(a.players.map((p) => [p.name, p.expected])).toEqual(b.players.map((p) => [p.name, p.expected]));
     expect(a.ros.map((r) => [r.name, r.pPlay])).toEqual(b.ros.map((r) => [r.name, r.pPlay]));
     expect(matchupPlayers(roster, lagging, fit, d3, { crosswalk }).map((p) => p.pPlay)).toEqual(matchupPlayers(roster, caughtUp, fit, d3, { crosswalk }).map((p) => p.pPlay));
+    // `pnpm hawks:today` builds its appearances with the same `boxThroughFor` (audit BUG-127: it passed none, so its dry
+    // run read d2 as a miss): with it the lagging file gives the flags of the caught-up one, without it one more miss.
+    const hist = history.get(hawk.athleteId!)!;
+    expect(boxThroughFor(lagging, d3)).toBe(d1);
+    const withBox = nbaAppearances(hist, team as NbaPlayerGame["team"], lagging.schedule, d3, boxThroughFor(lagging, d3));
+    expect(withBox).toEqual(nbaAppearances(hist, team as NbaPlayerGame["team"], caughtUp.schedule, d3, boxThroughFor(caughtUp, d3)));
+    expect(nbaAppearances(hist, team as NbaPlayerGame["team"], lagging.schedule, d3)).toEqual([...withBox, false]);
+  });
+
+  it("the matchup odds read each player's P(plays) and projection as the lineup does: the return rule and the day's context (audit BUG-129)", () => {
+    const roster = parseRosterInfo(rosterData);
+    const date = "2026-10-21";
+    const first = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date, fit, crosswalk });
+    // An untagged Hawk with a game on Oct 21 whose team did not play on Oct 20: his team's only games before are the
+    // seven added here. He played the first, missed five (an absence) and played the last: one game back.
+    const teamOf = (athleteId: string) => src.espnRosters.find((r) => r.athleteId === athleteId)?.team;
+    const playedBefore = new Set(src.schedule.filter((g) => g.gameDate < date).flatMap((g) => [g.home, g.away]));
+    const hawk = first.players.find((p) => p.athleteId && p.tipoff && p.pPlay === 1 && teamOf(p.athleteId) && !playedBefore.has(teamOf(p.athleteId)!) && roster.players.find((r) => r.scorerId === p.id)!.status !== "ir")!;
+    expect(hawk).toBeDefined();
+    const team = teamOf(hawk.athleteId!)!;
+    const other = src.schedule.find((g) => g.home !== team && g.away !== team)!.home;
+    const days = ["2026-10-05", "2026-10-07", "2026-10-09", "2026-10-11", "2026-10-13", "2026-10-15", "2026-10-17"];
+    const template = src.schedule.find((g) => g.seasonType === 2)!;
+    const schedule = [...days.map((d, i) => ({ ...template, id: `early-${i}`, gameDate: d, tipoff: new Date(`${d}T23:00:00Z`), home: team, away: other, completed: true })), ...src.schedule];
+    const line = [...src.history.values()].flat().find((g) => !g.dnp && (g.stats.min ?? 0) > 20)!;
+    const row = (d: string): NbaPlayerGame => ({ ...line, gameId: `${d}-${team}`, gameDate: d, athleteId: hawk.athleteId!, name: hawk.name, team: team as NbaPlayerGame["team"], seasonType: 2 });
+    const history = new Map(src.history);
+    history.set(hawk.athleteId!, [row(days[0]!), row(days[6]!)]);
+    const back = { ...src, ruleset, schedule, history };
+    const flags = nbaAppearances(history.get(hawk.athleteId!)!, team as NbaPlayerGame["team"], schedule, date, boxThroughFor(back, date));
+    expect(flags).toEqual([true, false, false, false, false, false, true]);
+    const day = planHawksDay({ ruleset, roster, sources: back, date, fit, crosswalk });
+    const inLineup = day.players.find((p) => p.id === hawk.id)!;
+    const inOdds = matchupPlayers(roster, back, fit, date, { crosswalk }).find((p) => p.id === hawk.id)!;
+    // The lineup lifts him to the returned rate (0.55 one game back); the odds used the plain appearance rate (about 0.41).
+    expect(inLineup.pPlay).toBe(fit.params.returnedPlay!.rates[1]);
+    expect(appearanceRate(flags, fit.params)).toBeLessThan(inLineup.pPlay!);
+    expect(inOdds.pPlay).toBe(inLineup.pPlay);
+    expect(inOdds.perGame).toBe(inLineup.perGame);
+    // And every untagged player with a game today reads the same in both.
+    const odds = new Map(matchupPlayers(roster, back, fit, date, { crosswalk }).map((p) => [p.id, p]));
+    for (const p of day.players.filter((x) => x.tipoff && roster.players.find((r) => r.scorerId === x.id)!.status !== "ir")) {
+      expect([p.name, odds.get(p.id)!.pPlay]).toEqual([p.name, p.pPlay]);
+      expect([p.name, odds.get(p.id)!.perGame]).toEqual([p.name, p.perGame]);
+    }
+  });
+
+  it("a game whose time is not set yet locks nobody and books no tip-off, though he plays today (audit BUG-117)", () => {
+    const roster = parseRosterInfo(rosterData);
+    const date = "2026-10-21";
+    const known = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date, fit, crosswalk, now: new Date("2026-10-21T16:00:00Z") });
+    const hawk = known.players.find((p) => p.tipoff && p.expected > 0 && !p.locked)!;
+    const team = src.espnRosters.find((r) => r.athleteId === hawk.athleteId)!.team!;
+    // ESPN has the teams but no time: midnight Eastern as a placeholder, `time_valid` false.
+    const tbd = { ...src, ruleset, schedule: src.schedule.map((g) => (g.gameDate === date && (g.home === team || g.away === team) ? { ...g, tipoff: new Date("2026-10-21T04:00:00Z"), timeValid: false } : g)) };
+    const noon = planHawksDay({ ruleset, roster, sources: tbd, date, fit, crosswalk, now: new Date("2026-10-21T16:00:00Z") });
+    const p = noon.players.find((x) => x.id === hawk.id)!;
+    expect(p.expected).toBe(hawk.expected); // he still plays today
+    expect(p.locked).toBe(false); // not "started" at noon ET
+    expect(p.tipoff).toBeUndefined();
+    expect(p.note).toMatch(/tip-off time not set yet/);
+    expect(noon.lockCheck!.started.some((s) => s.id === hawk.id)).toBe(false);
+    // With the placeholder read as a tip-off (the time flag absent) he would be locked all day.
+    const asTip = planHawksDay({ ruleset, roster, sources: { ...tbd, schedule: tbd.schedule.map((g) => ({ ...g, timeValid: undefined })) }, date, fit, crosswalk, now: new Date("2026-10-21T16:00:00Z") });
+    expect(asTip.players.find((x) => x.id === hawk.id)!.locked).toBe(true);
   });
 
   it("locks a player whose game has tipped off by the planning instant, whatever Fantrax's row says", () => {

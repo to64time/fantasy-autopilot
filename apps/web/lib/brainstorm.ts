@@ -9,7 +9,7 @@ import { type Db, recordIntent, recordTradeReaction, transition } from "@fa/db";
 import { type Brainstorm, type BrainstormIdea, type BrainstormVersion, type ReactionReason, REACTION_REASONS, draftBrainstormPost, draftBrainstormSlack } from "@fa/planner/nba-brainstorm";
 import type { HawksTradeRules } from "@fa/planner/nba-trade-rules";
 import type { LeagueMoveResult } from "./hawks-league";
-import { alreadyDraftedText, redraftAfter, redraftNote } from "./drafts";
+import { alreadyDraftedText, liveDraft, redraftAfter, redraftNote } from "./drafts";
 
 /** The worker's snapshot (`apps/worker/src/lib/hawks-brainstorm.ts` `BrainstormSnapshot`). */
 export interface BrainstormSnapshot extends Brainstorm {
@@ -39,17 +39,25 @@ export async function likeBrainstormVersion(db: Db, input: { leagueId: string; s
   const summary = `Post on WordPress: ${snap.myName} give ${list(v.giveNames)} to ${idea.teamName} for ${list(v.getNames)} (the ${v.label} version)`;
   const draft = draftBrainstormPost(idea, v, snap.myName);
   const slack = draftBrainstormSlack(idea, v);
+  const payload = { teamId: idea.teamId, give: [...v.give], get: [...v.get], ...(v.withheld ? { withheld: v.withheld } : {}) };
+  const reaction = { key: idea.key, kind: idea.kind, teamId: idea.teamId, teamName: idea.teamName, focus: idea.focus.name, reason: "up", date: snap.date } as const;
+  // The same version liked on an earlier night, still open or made: that row answers, no second draft (audit BUG-151).
+  const live = await liveDraft(db, input.leagueId, "trade_propose", payload, snap.date);
+  if (live) {
+    await recordTradeReaction(db, input.leagueId, reaction, SITE_ACTOR, input.now);
+    return { ok: true, text: alreadyDraftedText(live.status, live), actionId: live.id };
+  }
   const recorded = await recordIntent(db, {
     leagueId: input.leagueId,
     period: { season: input.season, date: snap.date },
     type: "trade_propose",
-    payload: { teamId: idea.teamId, give: [...v.give], get: [...v.get], ...(v.withheld ? { withheld: v.withheld } : {}) },
+    payload,
     actor: SITE_ACTOR,
     reopenTerminal: redraftAfter,
     note: `liked on the Brainstorm page (${idea.kind}, ${v.label})`,
     explanation: { summary, draft, slackDraft: slack, trade: { mePerGame: v.mePerGame, mePerGameToday: v.mePerGameToday, themPerGame: v.themPerGame, timeline: idea.timeline, salary: v.salary, version: v.label, kind: idea.kind } },
   });
-  await recordTradeReaction(db, input.leagueId, { key: idea.key, kind: idea.kind, teamId: idea.teamId, teamName: idea.teamName, focus: idea.focus.name, reason: "up", date: snap.date }, SITE_ACTOR, input.now);
+  await recordTradeReaction(db, input.leagueId, reaction, SITE_ACTOR, input.now);
   if (!recorded.created) return { ok: true, text: alreadyDraftedText(recorded.action.status), actionId: recorded.action.id };
   await transition(db, { actionId: recorded.action.id, from: "proposed", to: "alerted", actor: SITE_ACTOR, note: "Operations drafted the WordPress post and the Slack message; Kyle sends, posts and makes the trade himself" });
   return { ok: true, text: `${summary}: the drafts are on your to-do. Send the Slack message, then post on WordPress and make the trade on Fantrax, then tap Done.${await redraftNote(db, recorded)}`, actionId: recorded.action.id };

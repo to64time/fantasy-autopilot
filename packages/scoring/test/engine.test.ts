@@ -6,6 +6,22 @@ import { roundPoints, scoreStatLine } from "../src/index";
 const root = new URL("../../../", import.meta.url);
 const hype = requireRuleset(JSON.parse(readFileSync(new URL("leagues/hypeseason/ruleset.v1.json", root), "utf8")));
 
+describe("a position outside the ruleset's list (audit BUG-136)", () => {
+  const hawks = requireRuleset(JSON.parse(readFileSync(new URL("leagues/hawks/ruleset.v1.json", root), "utf8")));
+  const line = { pts: 21, reb: 7, ast: 4, stl: 1, blk: 1, tov: 2, fgm: 8, fga: 15, fg_miss: 7, fg3m: 2, ftm: 3, fta: 4, ft_miss: 1 };
+  it("an NBA points ruleset scores every position alike: \"GF\" and a blank equal \"F\"", () => {
+    const f = scoreStatLine(hawks, "F", line);
+    expect(f.total).not.toBe(0);
+    expect(f.positionUnknown).toBeUndefined();
+    expect(scoreStatLine(hawks, "GF", line)).toEqual(f);
+    expect(scoreStatLine(hawks, "", line)).toEqual(f);
+  });
+  it("where positions score differently the 0 says the position is unknown", () => {
+    expect(scoreStatLine(hype, "LB", { rush_yd: 40 })).toEqual({ total: 0, lines: [], positionUnknown: true });
+    expect(scoreStatLine(hype, "RB", { rush_yd: 40 }).positionUnknown).toBeUndefined();
+  });
+});
+
 describe("scoring engine", () => {
   it("scores a QB line with a breakdown that sums to the total", () => {
     const res = scoreStatLine(hype, "QB", { pass_yd: 287, pass_td: 2, pass_int: 1, rush_yd: 31, rush_td: 1 });

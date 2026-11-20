@@ -80,6 +80,16 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: `not run: ${message}` });
       continue;
     }
+    // A lineup the `auto` level submitted itself runs only while the level is still `auto`: once Kyle lowers lineups to
+    // Approve, a row still waiting (Browserless down, an exception since resolved) is closed unsent instead of being
+    // saved without his tap (audit BUG-100; the Yahoo executor's BUG-044 rule). Whoever submitted it last decides.
+    const level = settings.automation?.set_lineup;
+    if (executionPolicy(level) === "after-approval" && (await history(db, a.id)).filter((e) => e.toStatus === "submitted").at(-1)?.actor === AUTO_ACTOR) {
+      const note = `not run: level now ${level}, which needs Kyle's own Approve; this lineup was submitted automatically while the level was auto. Nothing was posted; the next plan asks for his Approve`;
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
+      report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note });
+      continue;
+    }
     const rowDay = a.periodKey.slice(-10);
     if (rowDay < today) {
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor, note: `approved for ${rowDay}; it is ${today}: not run` });
@@ -126,12 +136,13 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     try {
       client ??= deps.client();
       const reads: Array<{ phase: "before" | "after"; data: unknown }> = [];
-      result = await setLineup(client, { ruleset, lineup: payload.lineup.filter((x) => x.slot !== "IR"), period: payload.fantraxPeriod, onRead: (phase, data) => reads.push({ phase, data }) });
+      result = await setLineup(client, { ruleset, lineup: payload.lineup.filter((x) => x.slot !== "IR"), period: payload.fantraxPeriod, teamId: league.platformTeamId ?? undefined, onRead: (phase, data) => reads.push({ phase, data }) });
       // Both reads on record: the roster as Fantrax showed it before the change and after (a game-day read may hold the first locked rows).
       for (const r of reads) await archiveFantraxRoster(db, { data: r.data, date: rowDay, now: new Date(), teamId: payload.teamId ?? "", read: r.phase === "before" ? "execute-before" : "execute-after", actionId: a.id });
     } catch (e) {
       if (e instanceof FantraxBrowserUnavailableError) {
-        // Thrown before any request: nothing reached Fantrax, so the row stays approved for the next run.
+        // Nothing was changed on Fantrax (no browser, or Fantrax busy / the browser dropping on the read or the preview,
+        // audit BUG-115), so the row stays approved for the next run.
         skip(`Browserless unavailable, nothing sent; the move stays approved for the next run (${e.message})`);
         break;
       }
@@ -148,7 +159,8 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     const explanation = (a.explanation ?? {}) as { expected?: number; currentExpected?: number; text?: string };
     const about = auto ? { auto, date: rowDay, gain: (explanation.expected ?? 0) - (explanation.currentExpected ?? 0), planText: explanation.text } : {};
     if (result.outcome === "confirmed") {
-      const note = result.posted ? `confirmed from the re-read: ${result.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}` : "already in place on Fantrax (nothing posted)";
+      const warned = result.warnings?.length ? `; Fantrax also said: ${result.warnings.join("; ")}`.slice(0, 500) : "";
+      const note = result.posted ? `confirmed from the re-read: ${result.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}${warned}` : "already in place on Fantrax (nothing posted)";
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `fantrax period ${result.period} @ ${result.verifiedAt.toISOString()}` });
       report.results.push({ actionId: a.id, outcome: r.ok ? "confirmed" : "skipped", note, ...about });
       continue;

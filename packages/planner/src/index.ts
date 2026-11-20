@@ -139,7 +139,7 @@ export interface PlanInput {
    * The lineup Kyle set himself on the site this week (`@fa/db` `heldLineup`; Kyle, Oct 27 2026): it holds for the
    * week, and the plan only swaps out a starter ruled out (`keepHeldLineup`), saying what its own best would add.
    */
-  heldLineup?: { actionId: string; lineup: readonly SlotAssignment[]; at: Date };
+  heldLineup?: { actionId: string; lineup: readonly SlotAssignment[]; at: Date; savedAt?: Date };
   /** When the rosters (and Yahoo's projections on them) were read, and for which week: the source log's import time. */
   rosterImport?: { fetchedAt: Date; periodKey: string };
   /** This season's nflverse snap counts and ffopportunity expected facts, for the breakout alerts only (optional: alerts never block a plan). */
@@ -597,7 +597,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   // Kyle's own lineup for the week holds (Oct 27 2026): kept, with only the starters ruled out swapped.
   let held: HeldLineupPlan | undefined;
   if (input.heldLineup) {
-    const kept = keepHeldLineup(ruleset, mine, input.heldLineup.lineup, (id) => forecasts[id] ?? forecastOne(mine.find((p) => p.id === id)!), { heldAt: input.heldLineup.at, readAt: input.rosterImport?.fetchedAt });
+    const kept = keepHeldLineup(ruleset, mine, input.heldLineup.lineup, (id) => forecasts[id] ?? forecastOne(mine.find((p) => p.id === id)!), { savedAt: input.heldLineup.savedAt, readAt: input.rosterImport?.fetchedAt });
     const startersExpected = (l: readonly SlotAssignment[]) => l.filter((a) => a.slot !== BENCH && a.slot !== INJURED_RESERVE).reduce((t, a) => t + (forecasts[a.playerId]?.expected ?? 0), 0);
     held = { actionId: input.heldLineup.actionId, at: input.heldLineup.at.toISOString(), swaps: kept.swaps, heldExpected: startersExpected(kept.lineup), bestExpected: startersExpected(opt.lineup) };
     lineup = kept.lineup;
@@ -781,7 +781,10 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   // In a playoff week, a team with no chance of another game (eliminated, when the bracket is known) stashes nothing
   // (audit BUG-031); during the regular season the 25% gate alone decides, as before.
   const stillPlaying = !playoffs || playoffs.weeks.length > 0 || playoffs.mine.playing.some((x) => x > 0);
-  const stashes = playoffs && playoffs.mine.playoff >= 0.25 && stillPlaying
+  // After round 1 with no bracket read (nothing supplies `playoffAlive` yet), my team may already be out: no stash is
+  // bought for weeks it may not play, and the plan says so (audit BUG-087).
+  const aliveUnknown = !!playoffs?.aliveUnknown;
+  const stashes = playoffs && playoffs.mine.playoff >= 0.25 && stillPlaying && !aliveUnknown
     ? (() => {
         // A stash's drop and add are both refused once that player's game has started (audit BUG-068): locked players sit out.
         const lockedNow = new Set<string>(mine.filter((p) => forecasts[p.id]?.locked).map((p) => p.id));
@@ -795,6 +798,7 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   }
   if (playoffs && playoffs.mine.playoff < 0.25) notes.push(`No playoff stashes: playoff odds ${(100 * playoffs.mine.playoff).toFixed(0)}% (stashes are suggested from 25%).`);
   else if (playoffs && !stillPlaying) notes.push("No playoff stashes: no playoff game left for my team.");
+  else if (aliveUnknown) notes.push(`No playoff stashes: week ${week} is after round 1 of the playoffs and the roster read does not say who is still alive, so nothing is picked up for playoff weeks my team may not play. Rest-of-season values, trade grades and offers assume my team is still alive.`);
   notes.push(...ros.notes.filter((n) => !notes.includes(n)));
 
   let tradeOffers: GradedIncomingOffer[] | undefined;
@@ -832,7 +836,7 @@ export function keepHeldLineup(
   mine: readonly ImportedPlayer[],
   held: readonly SlotAssignment[],
   forecastOf: (id: string) => PlayerForecast,
-  opts: { heldAt?: Date; readAt?: Date; yahooFirst?: boolean } = {},
+  opts: { savedAt?: Date; readAt?: Date; yahooFirst?: boolean } = {},
 ): { lineup: SlotAssignment[]; swaps: HeldLineupPlan["swaps"] } {
   const kept = keepHeldLineupOnce(ruleset, mine, held, forecastOf, opts);
   // A held lineup that a locked player makes impossible to keep legally (his slot cannot be refilled) falls back to
@@ -846,14 +850,16 @@ function keepHeldLineupOnce(
   mine: readonly ImportedPlayer[],
   held: readonly SlotAssignment[],
   forecastOf: (id: string) => PlayerForecast,
-  opts: { heldAt?: Date; readAt?: Date; yahooFirst?: boolean },
+  opts: { savedAt?: Date; readAt?: Date; yahooFirst?: boolean },
 ): { lineup: SlotAssignment[]; swaps: HeldLineupPlan["swaps"] } {
   const onRoster = new Set(mine.map((p) => p.id));
   const slotOf = new Map(held.filter((a) => onRoster.has(a.playerId)).map((a) => [a.playerId, a.slot]));
   // Built on Yahoo's lineup as the roster read shows it (audit BUG-029): a player whose game has started stays where
-  // Yahoo has him, and when the read is newer than Kyle's site lineup, a slot Yahoo shows differently is Kyle's own later
-  // edit and stays too. Everyone else takes his slot in Kyle's lineup; a player Yahoo has on IR keeps IR; the rest sit.
-  const laterEdits = opts.yahooFirst || (!!opts.heldAt && !!opts.readAt && opts.readAt.getTime() > opts.heldAt.getTime());
+  // Yahoo has him, and when the read is newer than the save of Kyle's site lineup (`savedAt`: confirmed or done by
+  // hand), a slot Yahoo shows differently is Kyle's own later edit and stays too. While his lineup still waits to be
+  // saved (no `savedAt`), Yahoo shows the old one, so his slots hold (audit BUG-086). Everyone else takes his slot in
+  // Kyle's lineup; a player Yahoo has on IR keeps IR; the rest sit.
+  const laterEdits = opts.yahooFirst || (!!opts.savedAt && !!opts.readAt && opts.readAt.getTime() > opts.savedAt.getTime());
   const yahooSlot = (p: ImportedPlayer) => normalizeRosterSlot(p.slot);
   const frozen = new Set(mine.filter((p) => forecastOf(p.id).locked).map((p) => p.id));
   const lineup: SlotAssignment[] = mine.map((p) => {

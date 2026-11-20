@@ -40,9 +40,30 @@ export interface AppPushResult {
 
 type SendFn = (sub: webpush.PushSubscription, payload: string, options: webpush.RequestOptions) => Promise<unknown>;
 
-/** The payload, kept under the push services' 4 KB limit. */
+/** The most the body may weigh as JSON, in UTF-8 bytes: with the title, the link and the encryption it stays under 4 KB. */
+export const APP_BODY_BYTES = 3000;
+
+/** The longest start of `text` whose JSON form weighs at most `maxBytes` in UTF-8 (never half a surrogate pair). */
+function trimToBytes(text: string, maxBytes: number): string {
+  const weight = (t: string) => Buffer.byteLength(JSON.stringify(t)) - 2;
+  if (weight(text) <= maxBytes) return text;
+  const chars = Array.from(text);
+  let lo = 0;
+  let hi = chars.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (weight(chars.slice(0, mid).join("")) <= maxBytes) lo = mid;
+    else hi = mid - 1;
+  }
+  return chars.slice(0, lo).join("");
+}
+
+/**
+ * The payload, kept under the push services' 4 KB limit: trimmed by its bytes, not its characters (audit BUG-104: a
+ * bullet or an accented letter is 2-3 bytes, an emoji 4, so 1,500 characters could pass 4 KB and be refused with a 413).
+ */
 export function appPayload(p: AppPayload): string {
-  return JSON.stringify({ ...p, title: p.title.slice(0, 120), body: p.body.slice(0, 1500) });
+  return JSON.stringify({ ...p, title: trimToBytes(p.title.slice(0, 120), 360), body: trimToBytes(p.body.slice(0, 1500), APP_BODY_BYTES) });
 }
 
 /** Push to every phone; each answers on its own. A 404 / 410 means the phone dropped the subscription. */

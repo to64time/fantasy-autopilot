@@ -6,12 +6,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
 import { type BrowserTab, NotPostedError, ProviderUnavailableError, RecordedBrowser, type SessionState, openSession, runPass, sealSession, teamPageUrl } from "@fa/connector-yahoo";
-import { acquireLease, actions, browserSessions, exceptions, leagues, loadBrowserSession, recordIntent, recordSessionCheck, saveExportedSession, transition } from "@fa/db";
+import { acquireLease, actions, browserSessions, exceptions, inboxNotices, leagues, loadBrowserSession, recordIntent, recordSessionCheck, saveExportedSession, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { renderTeamPage } from "../../../packages/connectors/yahoo/test/synthetic";
 import { CONNECTION_BUDGET_MS, CloudSession, MOVE_BUDGET_MS, PAGE_TIMEOUT_MS, POLITE_MS, PROVIDER_CAP_MS, type RemoteBrowser, SAVE_ROOM_MS, browserlessEndpoint, cloudMode, cloudPermits } from "../src/lib/cloud-browser";
+import { push } from "../src/lib/push";
 import { type CloudPassInput, cloudPass } from "../src/lib/yahoo-cloud";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -467,6 +468,57 @@ describe("cloudPass", () => {
     const down = input(db, connect, { notify: async () => { throw new Error("ntfy 503"); }, error: (l) => void errors.push(l) });
     expect(await cloudPass(down.i)).toMatchObject({ outcome: "login-page" });
     expect(errors.filter((e) => /push/.test(e))).toEqual([expect.stringMatching(/failed after 3 tries: ntfy 503/)]);
+    await close();
+  });
+
+  it("a push that answers after its timeout is one inbox row, and is not sent again once it got through (audit BUG-105)", async () => {
+    const { db, close } = await setup();
+    const { connect } = fakeRemote(new Map([[weekUrl, renderTeamPage([], index, { login: true })]]));
+    const saved = { token: process.env.SLACK_BOT_TOKEN, channel: process.env.SLACK_CHANNEL, ntfy: process.env.NTFY_ON };
+    delete process.env.SLACK_BOT_TOKEN;
+    delete process.env.SLACK_CHANNEL;
+    process.env.NTFY_ON = "1";
+    try {
+      let sends = 0;
+      // A push service slower than the timeout that still delivers (as a web push does: the abort never reaches it).
+      const slow = (async () => {
+        sends++;
+        await new Promise((r) => setTimeout(r, 60));
+        return new Response('{"ok":true}');
+      }) as typeof fetch;
+      const errors: string[] = [];
+      const { i } = input(db, connect, {
+        pushTimeoutMs: 20,
+        pushRetryMs: 500,
+        error: (l) => void errors.push(l),
+        notify: async (title, body, _signal, about) =>
+          void (await push(db, { leagueId: "hypeseason", group: about?.group ?? "warning", kind: about?.kind ?? "yahoo-cloud" }, { ntfy: { topic: "t", title, body } }, { fetch: slow, now: new Date("2026-11-05T22:00:00Z"), ...(about?.noticeId ? { noticeId: about.noticeId } : {}) })),
+      });
+      expect(await cloudPass(i)).toMatchObject({ outcome: "login-page" });
+      const rows = await inboxNotices(db);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ kind: "yahoo-cloud-login-page", channels: ["ntfy"] });
+      expect(rows[0]!.sentAt).toBeTruthy();
+      expect(sends).toBe(1);
+      expect(errors.filter((e) => /push/.test(e))).toEqual([]);
+      // A push every channel refuses is still tried three times, on the one row.
+      await saveExportedSession(db, { platform: "yahoo", sealed: sealSession(cookieState(5), KEY) });
+      const refused = (async () => new Response("quota", { status: 429 })) as typeof fetch;
+      const down = input(db, connect, {
+        pushRetryMs: 0,
+        error: (l) => void errors.push(l),
+        notify: async (title, body, _signal, about) =>
+          void (await push(db, { leagueId: "hypeseason", group: "warning", kind: "yahoo-cloud" }, { ntfy: { topic: "t", title, body } }, { fetch: refused, now: new Date("2026-11-05T22:00:00Z"), ...(about?.noticeId ? { noticeId: about.noticeId } : {}) })),
+      });
+      await cloudPass(down.i);
+      expect(errors.filter((e) => /push/.test(e))).toEqual([expect.stringMatching(/failed after 3 tries/)]);
+      expect(await inboxNotices(db)).toHaveLength(2);
+    } finally {
+      for (const [k, v] of [["SLACK_BOT_TOKEN", saved.token], ["SLACK_CHANNEL", saved.channel], ["NTFY_ON", saved.ntfy]] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
     await close();
   });
 

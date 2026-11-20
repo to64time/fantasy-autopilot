@@ -34,6 +34,18 @@ describe("the season's start", () => {
     expect(all.teamGames.get("ATL")).toBe(3);
     expect(all.players.get("a")!.points).toBeGreaterThan(two.players.get("a")!.points);
   });
+  it("a player traded this season has games among two teams' first N: his availability stays a share, at most 1 (audit BUG-121)", () => {
+    const traded = [
+      game("a1", "2026-10-21", "ATL", "t", 20), game("a2", "2026-10-23", "ATL", "t", 20),
+      game("b1", "2026-10-26", "BOS", "t", 20), game("b2", "2026-10-28", "BOS", "t", 20),
+    ];
+    const lines = seasonStartLines(traded, ruleset, 2);
+    expect(lines.players.get("t")!.g).toBe(4); // two of ATL's first two and two of BOS's
+    const f = startFeatures(lines.players, "t", 2);
+    expect(f.g).toBe(4);
+    expect(f.avail).toBe(1);
+    expect(f.rate).toBeGreaterThan(0);
+  });
 
   it("C1 blends the rate, C2 adds six terms; the projection uses the largest checkpoint at or under n, for k ≥ 2 with a game", () => {
     const f = { p0: 1500, p1: 1400, p2: 1300, rate: 1600, age: 25 };

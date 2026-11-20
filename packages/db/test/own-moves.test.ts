@@ -21,6 +21,10 @@ describe("heldLineup", () => {
     const mine = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: lineup("kyle"), actor: "kyle:site" });
     await transition(db, { actionId: mine.action.id, from: "proposed", to: "submitted", actor: "kyle:site" });
     expect(await heldLineup(db, "hypeseason", "2026-w08")).toMatchObject({ actionId: mine.action.id, lineup: [{ slot: "QB", playerId: "kyle" }] });
+    // while it waits in `submitted` it has no save time; once confirmed it has (audit BUG-086)
+    expect((await heldLineup(db, "hypeseason", "2026-w08"))!.savedAt).toBeUndefined();
+    await transition(db, { actionId: mine.action.id, from: "submitted", to: "confirmed", actor: "executor:yahoo" });
+    expect((await heldLineup(db, "hypeseason", "2026-w08"))!.savedAt).toBeInstanceOf(Date);
     // another week holds nothing
     expect(await heldLineup(db, "hypeseason", "2026-w09")).toBeUndefined();
     await close();

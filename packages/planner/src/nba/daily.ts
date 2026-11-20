@@ -22,6 +22,13 @@ export interface DailyPlayer extends RosterPlayer {
   tipoff?: Date;
   /** ESPN athlete id when resolved (for grading the day against the box scores). */
   athleteId?: string;
+  /**
+   * The parts of `expected`, kept with the plan so a live check need not parse the note (audit BUG-158): P(plays) today,
+   * the per-game projection when he plays, and its projected minutes (when the fit gives them).
+   */
+  pPlay?: number;
+  perGame?: number;
+  minutes?: number;
 }
 
 export interface DailyMove {
