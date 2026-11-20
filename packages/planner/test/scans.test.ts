@@ -94,6 +94,9 @@ describe("what each scan finds", () => {
     expect(evaluateScan("waiver-gem", { margin: 2 }, inputs(plan({ rosterValues: undefined }))).map((x) => x.key)).toEqual(["2026-w08|d2"]);
     // A position hidden from pickup suggestions is never a gem.
     expect(evaluateScan("waiver-gem", { margin: 2 }, inputs(plan({ hiddenPickupPositions: ["RB"] }))).map((x) => x.key)).toEqual(["2026-w08|d2"]);
+    // A stream that would drop a protected K / DEF is never a gem (audit BUG-134).
+    const guarded = plan();
+    expect(evaluateScan("waiver-gem", { margin: 2 }, inputs({ ...guarded, rosterValues: [...guarded.rosterValues!, { id: "d1", name: "Jets D/ST", position: "DEF", value: 30, starter: true, protected: true }] } as Plan)).map((x) => x.key)).toEqual(["2026-w08|fa-rb"]);
   });
 
   it("trade watch: every offer waiting, and the best ideas worth the gain", () => {

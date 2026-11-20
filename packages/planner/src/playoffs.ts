@@ -66,6 +66,11 @@ export interface PlayoffOdds {
    */
   playoffWeeks: number[];
   mine: { team: number; playoff: number; ifWinThisWeek?: number; ifLoseThisWeek?: number; expectedWins: number; playing: number[]; champion: number };
+  /**
+   * True in a playoff week after round 1 when nothing says who is still alive (`PlayoffInput.alive` absent): `playing`
+   * and `champion` are then conditional on being alive, and the plan buys nothing for the later weeks (audit BUG-087).
+   */
+  aliveUnknown?: boolean;
   notes: string[];
 }
 
@@ -272,7 +277,7 @@ export function playoffOdds(input: PlanInput, p: PlayoffInput): PlayoffOdds {
   if (aliveGiven) notes.push(`Week ${first} is round ${round0 + 1} of the playoffs: the bracket starts here with the teams still alive (${[...aliveSet].join(", ") || "none"}), seeded by the final standings.`);
   else if (conditional) notes.push(`Week ${first} is round ${round0 + 1} of the playoffs and the inputs do not say who is still alive: the earlier rounds are drawn from the final standings' seeds, and each team's chances from this week on (this week weighted 1) and its title odds are conditional on being alive now.`);
   return {
-    weeks, spots, draws, teams: out, playoffWeeks,
+    weeks, spots, draws, teams: out, playoffWeeks, ...(conditional ? { aliveUnknown: true } : {}),
     mine: {
       team: input.myTeam, playoff: mineOdds?.playoff ?? 0, expectedWins: mineOdds?.expectedWins ?? 0,
       ifWinThisWeek: mineWinN ? mineWinMade / mineWinN : undefined, ifLoseThisWeek: mineLoseN ? mineLoseMade / mineLoseN : undefined,

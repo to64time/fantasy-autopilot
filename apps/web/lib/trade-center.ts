@@ -8,6 +8,7 @@
  */
 import { type ActionType, SITE_ACTOR, executionPolicy } from "@fa/core";
 import type { ImportedPlayer } from "@fa/connector-manual";
+import type { KnownPlayer } from "@fa/connector-manual/roster-check";
 import type { TradeIdea, TradePlayer } from "@fa/decisions";
 import { type Db, type LeagueSettings, type TradeNote, actions, appendTradeNote, settingsInForce, snapshots } from "@fa/db";
 import { matchesNote } from "@fa/planner/trade-notes";
@@ -202,12 +203,14 @@ export const OPEN_STATUSES = new Set(["proposed", "awaiting_approval", "alerted"
 export function tradeOutcome<R>(
   row: TradeRow,
   imports: ReadonlyArray<{ fetchedAt: Date; roster: R; unresolved?: readonly unknown[] }>,
-  shows: (move: { type: ActionType; payload: unknown }, roster: R, read: { unresolved?: readonly unknown[] }) => boolean,
+  shows: (move: { type: ActionType; payload: unknown }, roster: R, read: { unresolved?: readonly unknown[]; known?: ReadonlyMap<string, KnownPlayer> }) => boolean,
+  /** Name and Yahoo id of each player the imports list (`knownPlayers`): an unresolved row that cannot be a traded player no longer holds "went through" back (audit BUG-114). */
+  known?: ReadonlyMap<string, KnownPlayer>,
 ): string {
   const p = (row.payload ?? {}) as { decision?: string };
   if (row.type === "trade_respond" && p.decision === "reject") return row.status === "confirmed" || row.status === "reported_done" ? "rejected" : statusLabel(row.status);
   const after = imports.filter((i) => i.fetchedAt.getTime() > row.createdAt.getTime());
-  if (after.some((i) => shows({ type: row.type as ActionType, payload: row.payload }, i.roster, { unresolved: i.unresolved }))) return "went through";
+  if (after.some((i) => shows({ type: row.type as ActionType, payload: row.payload }, i.roster, { unresolved: i.unresolved, ...(known ? { known } : {}) }))) return "went through";
   if (row.status === "confirmed" || row.status === "reported_done") return row.type === "trade_propose" ? "sent; not accepted yet" : "accepted; not on the roster yet";
   return statusLabel(row.status);
 }

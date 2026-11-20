@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { moveShowsOnRoster } from "@fa/connector-manual/roster-check";
+import { knownPlayers, moveShowsOnRoster } from "@fa/connector-manual/roster-check";
 import { gradeTrade, type SideWeights, type TradeGrade, type TradeIdea, type TradePlayer } from "@fa/decisions";
 import { type LeagueSettings, type RegisteredLeague, leagues } from "@fa/db";
 import { requireRuleset } from "@fa/rules";
@@ -202,6 +202,7 @@ async function TradeHistory({ l, rows }: { l: RegisteredLeague; rows: TradeRow[]
   if (!rows.length) return null;
   const myTeam = l.registry?.myTeam;
   const imports = myTeam ? await myRosterImports(db(), l.id, myTeam, rows.at(-1)!.createdAt) : [];
+  const known = knownPlayers(imports.map((i) => i.roster));
   return (
     <section className="card tight" aria-labelledby="history">
       <h2 id="history" className="eyebrow" style={{ margin: "0 8px 8px" }}>Proposals and replies · {rows.length}</h2>
@@ -212,7 +213,7 @@ async function TradeHistory({ l, rows }: { l: RegisteredLeague; rows: TradeRow[]
             <tr key={r.id}>
               <td>{when(r.createdAt)}</td>
               <td className="wrap-text"><a href={`/l/${l.id}/activity/${r.id}`}>{moveTitle(r)}</a></td>
-              <td>{tradeOutcome(r, imports, moveShowsOnRoster)}</td>
+              <td>{tradeOutcome(r, imports, moveShowsOnRoster, known)}</td>
             </tr>
           ))}</tbody>
         </table>

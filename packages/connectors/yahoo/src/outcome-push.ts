@@ -8,7 +8,8 @@
  * Read off each result's note, as the executor writes it: a failed note starts with "posted" exactly when something was
  * sent; a confirmed note saying "nothing posted" is a move Yahoo already showed before any save (an earlier save whose
  * ledger write was cut off, or Kyle's own); a skipped note starting "Yahoo shows" is a move on Yahoo whose ledger row had
- * moved on when the result was written. Each of these is told (audit BUG-043: no push means not saved).
+ * moved on when the result was written; a skipped note starting "expired: week" is an approved move never run before its
+ * week ended (audit BUG-109). Each of these is told (audit BUG-043: no push means not saved).
  */
 import { type Db, actions } from "@fa/db";
 import { inArray } from "drizzle-orm";
@@ -39,6 +40,8 @@ export function outcomePushes(results: readonly Result[], summaries: ReadonlyMap
   const saved = results.filter((r) => r.outcome === "confirmed");
   const unconfirmed = results.filter((r) => r.outcome !== "confirmed" && r.note.startsWith("posted"));
   const notRun = results.filter((r) => r.outcome === "failed" && !r.note.startsWith("posted"));
+  // Approved, never run, and its week is over (the executor expired it at the rollover; audit BUG-109).
+  const weekEnded = results.filter((r) => r.outcome === "skipped" && r.note.startsWith("expired: week"));
   const ledgerMovedOn = results.filter((r) => r.outcome === "skipped" && r.note.startsWith("Yahoo shows"));
   const label = (r: Result) => summaries.get(r.actionId) ?? LABELS[r.type] ?? r.type;
   if (saved.length) {
@@ -74,6 +77,9 @@ export function outcomePushes(results: readonly Result[], summaries: ReadonlyMap
   }
   if (notRun.length) {
     out.push({ title: `${who}: an approved move was not made`, body: `${notRun.map((r) => `${r.type}: ${r.note}`).join("; ")}. Nothing was posted for it; make it on Yahoo by hand if you still want it.`, priority: 4 });
+  }
+  if (weekEnded.length) {
+    out.push({ title: `${who}: an approved move was not made: the week ended`, body: `${weekEnded.map((r) => `${label(r)} (${r.note.replace(/^expired: /, "")})`).join("; ")}. It was approved but never run before its week ended; nothing was posted and it is closed.`, priority: 4 });
   }
   return out;
 }

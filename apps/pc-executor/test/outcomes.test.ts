@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseScrape, rosterFromScrape } from "@fa/connector-manual";
 import { type PassContext, RecordedBrowser, runPass, teamPageUrl } from "@fa/connector-yahoo";
-import { actions, leagues, recordIntent, transition } from "@fa/db";
+import { actions, leagues, notifications, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import type { PushChannels, PushMessage } from "@fa/notify";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
@@ -45,6 +45,8 @@ describe("the PC's saved / not-saved pushes", () => {
     expect(errors).toEqual([]);
     await quiet({ considered: 1, results: [{ actionId: id, type: "set_lineup", outcome: "failed", note: "a wanted move touches a locked row" }] });
     expect(errors).toEqual([expect.stringMatching(/^No push channel on this PC/)]);
+    // Nothing rings, but the outcome is in the inbox, as the line says (audit BUG-108).
+    expect((await db.select().from(notifications)).map((n) => [n.kind, n.title])).toEqual([["yahoo-outcome", "PC: an approved move was not made"]]);
     // ntfy alone is no channel any more (NTFY_TOPIC without NTFY_ON).
     const ntfyOnly = outcomeNotifier(db, { leagueId: "hypeseason", now: () => DAYTIME, env: { NTFY_TOPIC: "t" }, send: async () => expect.unreachable(), error: (l) => void errors.push(l) });
     await ntfyOnly({ considered: 1, results: [{ actionId: id, type: "set_lineup", outcome: "failed", note: "a wanted move touches a locked row" }] });

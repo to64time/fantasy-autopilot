@@ -33,10 +33,12 @@ export function outcomeNotifier(db: Db, deps: OutcomeDeps): (report: ExecuteRepo
     const token = deps.env.SLACK_BOT_TOKEN;
     const channel = deps.env.SLACK_CHANNEL;
     const channels: PushChannels = { ...(ntfyOn(deps.env) && topic ? { ntfyServer: deps.env.NTFY_SERVER ?? "https://ntfy.sh" } : {}), ...(token && channel ? { slack: { token, channel } } : {}) };
-    if (!channels.slack && !channels.ntfyServer) {
+    // Without a channel nothing rings from here, but each outcome is still recorded in the inbox, as the line says
+    // (audit BUG-108).
+    const noChannel = !channels.slack && !channels.ntfyServer;
+    if (noChannel) {
       if (!warned) deps.error("No push channel on this PC: set SLACK_BOT_TOKEN and SLACK_CHANNEL in its .env (docs/SETUP.md §7) for saved / not-saved pushes. The site's inbox and Activity page show every move.");
       warned = true;
-      return;
     }
     for (const m of messages) {
       const message: PushMessage = { ntfy: { topic, title: m.title, body: m.body, priority: m.priority, tags: ["football"] } };
@@ -46,7 +48,7 @@ export function outcomeNotifier(db: Db, deps: OutcomeDeps): (report: ExecuteRepo
           db,
           { leagueId: deps.leagueId, group: "outcome", kind: "yahoo-outcome", title: m.title, body: m.body, path: `/l/${deps.leagueId}/activity` },
           storedMessage(message),
-          async () => ((await (deps.send ?? sendPush)(channels, message)) as PushOutcome | undefined) ?? { delivered: [], failed: [] },
+          async () => (noChannel ? undefined : ((await (deps.send ?? sendPush)(channels, message)) as PushOutcome | undefined)) ?? { delivered: [], failed: [] },
           { warn: (line, data) => deps.error(`${line}: ${JSON.stringify(data)}`), ...(deps.now ? { now: deps.now() } : {}) },
         );
       } catch (e) {

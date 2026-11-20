@@ -183,6 +183,8 @@ function waiverGem(plan: Plan, margin: number, i: ScanInputs): ScanFinding[] {
   }
   for (const s of plan.streaming) {
     if (!s.best || s.gain < margin) continue;
+    // The plan itself skips a stream whose current K / DEF is protected (owner preference): so does the scan (audit BUG-134).
+    if (s.current && mine?.find((p) => p.id === s.current!.id)?.protected) continue;
     out.push({
       key: `${plan.periodKey}|${s.best.id}`,
       title: `Waiver gem: ${s.best.name} (${s.position}, this week)`,

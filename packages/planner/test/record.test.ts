@@ -96,4 +96,26 @@ describe("recordPlan", () => {
     expect(pickupRule(before)(row("failed"), ending("failed", "executor:yahoo", "posted, the re-read did not show it"))).toBe(false);
     expect(pickupRule(after)(row("failed"), ending("failed", "executor:yahoo", "posted, the re-read did not show it"))).toBe(true);
   });
+
+  it("BUG-132: a newer plan's pickup closes the week's older pickup still waiting that shares its add or drop", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" });
+    const stream = (add: string, drop: string): Plan => ({ ...plan, intents: [{ type: "add_drop", payload: { add, drop, position: "DEF" }, summary: `DEF: add ${add}, drop ${drop}` }] });
+    const first = await recordPlan(db, stream("DEF:A", "DEF:X"), { mode: "recommend" });
+    const other = await recordPlan(db, stream("K:1", "K:2"), { mode: "recommend" });
+    expect(first.superseded ?? other.superseded).toBeUndefined();
+    // The same plan again supersedes nothing; a new stream for the same dropped player closes the older row only.
+    expect((await recordPlan(db, stream("DEF:A", "DEF:X"), { mode: "recommend" })).superseded).toBeUndefined();
+    const second = await recordPlan(db, stream("DEF:B", "DEF:X"), { mode: "recommend" });
+    expect(second.superseded).toEqual([first.actions[0]!.id]);
+    const status = new Map((await db.select().from(actions)).map((r) => [r.id, r.status]));
+    expect(status.get(first.actions[0]!.id)).toBe("cancelled");
+    expect(status.get(other.actions[0]!.id)).toBe("proposed");
+    expect(status.get(second.actions[0]!.id)).toBe("proposed");
+    expect((await history(db, first.actions[0]!.id)).at(-1)!.note).toMatch(/^superseded by .* a newer plan's pickup with the same player/);
+    // An approved one is the executor's, never closed here.
+    await transition(db, { actionId: second.actions[0]!.id, from: "proposed", to: "submitted", actor: "kyle:site" });
+    expect((await recordPlan(db, stream("DEF:C", "DEF:X"), { mode: "recommend" })).superseded).toBeUndefined();
+    await close();
+  });
 });
