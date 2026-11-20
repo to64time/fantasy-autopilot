@@ -378,6 +378,11 @@ export interface LedgerLook {
 export interface MultiplicityLedger {
   about: string;
   seasons: Record<string, { role: "train" | "test" | "holdout"; looks: LedgerLook[] }>;
+  /**
+   * The dynasty layer's test set (docs/NBA-DYNASTY.md): origins 2018-2025 with outcomes through 2026, shared by the
+   * aging-curve studies (A, A-2, C, Y1). Its gates are not z-tests, so it sets no bar; the count says how often it was used.
+   */
+  dynasty?: { role: "test"; origins: [number, number]; about: string; looks: LedgerLook[] };
 }
 
 /** Comparisons made on a season so far. */

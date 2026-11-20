@@ -5,6 +5,95 @@ is worth over the next five seasons, so a Hawks trade grade is not only about th
 Models): sources, hypotheses, baselines and the promotion rule are written down before the run, and a layer ships only
 if it beats what is live.
 
+## Y1 — the aging curve's level, pre-registered (Nov 19, 2026, before the run)
+Written and committed before `pnpm backtest:nba:y1 --record` runs; nothing below changes after the run. Kyle picked it
+(Nov 19, multiple choice: "Start study Y1"). The audit's draft is AUDIT-2026-11.md §4.5 → Y1; where this differs, it
+says why.
+
+- **Question:** do the later seasons the window values run high on the newest seasons, and does a level correction or
+  a two-part curve (availability × per-game rate) remove that without losing the ranking?
+- **Where it came from (forking paths, said up front):** the audit (§3, methodology F3) measured A2 on study A's test
+  slice: predicted ÷ realized − 1 = +7.6% / +10.8% / +11.9% / +12.7% / +10.3% at k = 1-5, B1 within 3%, and the top
+  450's availability (season total ÷ 82 × per-game) falling from 0.76-0.82 (2003-2017) to 0.70-0.75 (2018-2026). Study
+  C's table showed C2 running 5-10% high at k = 2. The hypothesis was suggested by the test origins themselves; the
+  ledger says so.
+- **What is new in the harness (H0 for the dynasty layer):**
+  - **Rolling origins.** The audit's numbers come from one fit on the pairs through 2017. The live fit is refit on
+    every pair through the last completed season, and was never scored out of sample (audit finding 5). Y1 scores that
+    process: at each origin `t`, every model is fitted on the pairs whose outcome season is ≤ `t` (what was known at
+    the end of season `t`) and predicts `t + k`. The baseline is A2 / C2 refit each season, not the 2017 fit. A fixed
+    level shift that began around 2018 is partly absorbed by a refit, so the baseline may already be closer than 8-13%.
+  - **Validation origins 2012-2016** (pairs with outcome season ≤ 2017) choose the candidate; **test origins
+    2018-2025** (outcomes through 2026) are scored once.
+  - **The holdout:** no 2027 file is read (`guardHoldout`); after the 2026-27 regular season, origin 2026's k = 1 is
+    scored once for the baseline and every candidate (the A path; later horizons need later seasons).
+  - **Standard errors:** a delete-one-origin jackknife over the test origins for the levels and the RMSE differences;
+    the rank's difference by origin (SE of the mean over the fully observed origins 2018-2021).
+  - **The ledger** (`docs/backtest/ledger.json`) gains the dynasty test set (origins 2018-2025): 15 comparisons before
+    Y1 (A 3, A-2 2, C 10). The gates below are not z-tests, so the count sets no bar here; it is recorded.
+- **Units:** as A and C. For each season `s`, a player's availability `A_s = games_s ÷ L_s` and per-game rate
+  `R_s = 82 × points_s ÷ games_s` (0 when he did not play), so `P_s = A_s × R_s` exactly. The era availability `E_t` is
+  the audit's statistic: over season `t`'s top 450 by `P_t`, `Σ points ÷ Σ (L_t × points per game)`, their
+  availability weighted by per-game rate (0.76-0.82 in 2003-2017, 0.70-0.75 in 2018-2026).
+- **Paths, each scored on its own** (the window's later seasons use them live: `@fa/planner` `nba/dynasty.ts`):
+  - **A**: A2 from the completed seasons, k = 1-5 (live for k ≥ 2 before a team's 5th game, for a player with no game
+    yet, and in the offseason; k = 1 is the current season, valued live by the daily projection, and is reported).
+  - **C at N = 5, 10, 20, 41, 60**: C2 with the start at checkpoint N, k = 2-5, players with a game by then (live
+    from a team's 5th game: every Hawks valuation in season).
+- **Slice and level:** each origin's top 450 by `P_t` (C paths: those of them with a game by N), as A and C. The level
+  is `Σ predicted ÷ Σ realized − 1` per k; a path's **window level** weights the k means by `0.9^{k − k_min}`.
+- **Baseline:** rolling A2 (A path) and rolling C2 (C paths), the live forms.
+- **Candidates** (each one form for all six paths, all rolling):
+  - **L1, a level ratio:** the baseline × `r`, with `r` = Σ realized ÷ Σ fitted over the slice pairs whose outcome
+    season is among the newest `W` ≤ `t` (in-sample, from the same rolling fit), one `r` per path and k; `W` ∈ {1, 3, 5}
+    chosen on validation.
+  - **L2, two parts:** `P̂ = Â × R̂`. Availability `Â`: least squares of `A_{t+k}` on `[1, A_t, A_{t−1}, A_{t−2}, R_t]`
+    × (1, x, x²) (C paths add `A_N` × (1, x, x²)). Rate `R̂`: least squares of `R_{t+k}` weighted by `A_{t+k}` (so that
+    `Â × R̂` estimates `E[A × R]`), on `[1, R_t, R_{t−1}, R_{t−2}, A_t]` × (1, x, x²) (C paths add `R_N` × (1, x,
+    x²)). `x` is the clipped centred age, as A2's; each part is floored at 0.
+  - **L3, two parts with the era:** L2 with `E_t` × (1, x, x²) added to the availability part.
+  - (The audit's L3 was "L2 with an era term"; the term is fixed here as the audit's own statistic.)
+- **Selection, on validation only:** the lowest sum over the six paths of the slice RMSE summary (A: Σ_k 0.9^{k−1}
+  RMSE_k; C: Σ_k 0.9^{k−2} RMSE_k), validation origins 2012-2016, pairs with outcome season ≤ 2017. L1 enters at its
+  best `W`; L1 at that `W`, L2 and L3 are scored on test against the baseline, and only the selected one, **Y\***, can
+  ship.
+- **Hypotheses:** **H1:** the rolling baseline still runs high on test: window level above +3% on the A path and on at
+  least three of the five C paths. **H2:** Y\* brings every path's window level within ±3%.
+- **Gates on the test origins, for Y\* (all must pass):**
+  - **P0:** the baseline's window level is above +3% on at least one path (something to fix). If it fails, the refit
+    already holds the level; nothing ships, and the audit's figure is explained by the frozen 2017 fit.
+  - **P1:** Y\*'s window level within ±3% on all six paths, and every (path, k) level within ±6%. (The audit's draft
+    asked ±3% at every k: with 4-8 origins per k a single cell moves several points with one season's shock, so the
+    bar is on the window, with a looser bar on each cell.)
+  - **G1:** on every path, Y\*'s slice RMSE summary is not above the baseline's by more than one jackknife SE of the
+    paired difference.
+  - **G2:** on every path, Y\*'s rank correlation (A: the window value `Σ_{k=1..5} 0.9^{k−1} P_{t+k}`; C: the later
+    seasons' `Σ_{k=2..5} 0.9^{k−2} P_{t+k}`; Spearman within each origin's slice, origins 2018-2021) is not below the
+    baseline's by more than one SE.
+  - **Reported, not gated:** the age pairs (A path), the every-sample RMSE, each origin's level, the level of the
+    frozen 2017 fit on every path (the audit's measure), and the era availability by season.
+- **Then:** a pass goes to Kyle with the numbers; nothing goes live without his OK, and then as `nba-dynasty-v1.5`,
+  refit through 2026, with the form in `@fa/models` (the backtest and the live values sharing it). A fail keeps
+  `nba-dynasty-v1.4`; the 2027 holdout reports the baseline and every candidate at season's end.
+- **Not in this study (named):** the picks' side (S1 and the round values; the audit names their level against the
+  veterans as the other half of the tilt), position or archetype aging (Y4), rookies' years 1-4 (Y2), the current
+  season's own value (the daily projection), and the A-2 lost-season rule.
+- **Validation, run before this commit (origins 2012-2016, outcomes ≤ 2017; no test origin scored):** the summed slice
+  summaries were baseline 10,159, L1 W=1 10,291, W=3 10,223, **W=5 10,202**, L2 10,239, L3 10,274, so **Y\* = L1 at
+  W = 5**. On these origins the rolling baseline runs *low* (window level −1.5% on the A path, −3.2% to −5.2% on the C
+  paths) and every candidate lowers it further, so none beats the baseline there; validation predates the 2018 drop and
+  can only rank the candidates. Two corrections were made before this commit, neither from a test number: L3's era term
+  first used the unweighted mean availability of the top 450, which is not the audit's statistic (it shows no drop:
+  0.67-0.70 throughout) and was replaced by the rate-weighted one above (L3's validation score 10,417 → 10,274; the
+  selection did not change); and the data were checked against study A: the 2017 fit reproduces study A's test level on
+  today's download (k = 1-5: 886 / 807 / 718 / 622 / 528 vs 824 / 729 / 642 / 553 / 480 realized), which study A's own
+  tool also gives today. The committed `docs/backtest/nba-dynasty.json` (Nov 5) reads 886 / 807 / 719 / 623 / 530: the
+  sportsdataverse release was refreshed in place since, so the report now records each input's sha256.
+- **Recorded:** `--record` scores the test origins once, adds the 3 comparisons to the ledger's dynasty test set and
+  writes `docs/backtest/nba-y1.json`. Code: `@fa/backtest` `nba-y1.ts`, `tools/backtest-nba-y1.ts`
+  (`pnpm backtest:nba:y1`; without `--record` it prints the validation table, the selected candidate and a reproduction
+  of study A's published 2017-fit level, nothing else of the test origins).
+
 ## Kyle's decisions (Oct 27, 2026, multiple choice)
 - **Window: 5 seasons, each later one worth 0.9 of the one before** (the current season 1, then 0.9, 0.81, 0.729,
   0.6561). The Hawks trade verdict moves to this weighted value; this season's number stays beside it.
