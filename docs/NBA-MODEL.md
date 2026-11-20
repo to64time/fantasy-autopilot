@@ -49,6 +49,50 @@ Written and committed before `pnpm backtest:nba:d4 --record` runs; nothing below
 - **Recorded:** `--record` adds the 3 comparisons to `docs/backtest/ledger.json`; the report is
   `docs/backtest/nba-d4.json`.
 
+### Results and decision of D4 (Nov 19, 2026, 6:08 PM PST; `pnpm backtest:nba:d4 --record`, `docs/backtest/nba-d4.json`)
+**D4 fails; `nba-daily-v1.4` stays.** A mover's first game is clearly over-projected, on train and test alike, but the
+pre-registered gates are on games 1-5, where the bias is too small to clear the bar. The factor fitted on train also
+removes only a third of the first-game bias on test.
+
+Fitted on train: R1's factors 0.911 / 0.942 / 0.945 for `g` 1 / 2-5 / 6-10. R2's best pair was half-life 1 for the
+first 5 games. R3 (R2 with factors 0.911 / 0.949 / 0.942) was selected on train: band RMSE over movers' `g` 1-10 was
+v1.4 9.613, R1 9.443, R2 9.588, R3 9.414.
+
+| Band bias (predicted − actual), two-way SE | Train 2024-2025 | Test 2026 |
+|---|---|---|
+| v1.4, `g` 1 (n 105 / 64) | +3.68 ± 0.98 | **+5.84 ± 1.12** |
+| v1.4, `g` 1, summer movers (66 / 47) | +4.89 ± 1.24 | +6.99 ± 1.30 |
+| v1.4, `g` 1, in-season trades (39 / 17) | +1.63 ± 1.79 | +2.67 ± 2.98 |
+| v1.4, `g` 2-5 | +1.48 ± 0.60 | +0.64 ± 0.61 |
+| v1.4, `g` 6-10 | +1.39 ± 0.45 | +0.64 ± 0.42 |
+| v1.4, `g` 1-5 | +1.95 ± 0.52 | +1.78 ± 0.69 |
+| R3, `g` 1 | +1.80 ± 0.97 | +4.01 ± 1.14 |
+| R3, `g` 1-5 | +0.59 ± 0.48 | +0.39 ± 0.64 |
+
+| Gate (R3) | Result |
+|---|---|
+| P1: v1.4's bias over `g` 1-5 on test, z ≥ 3.0 | **fail**: +1.78 ± 0.69, z 2.60 |
+| P2: \|bias\| halved on `g` 1 and on `g` 1-5 | **fail** on `g` 1: 4.01 vs half of 5.84 = 2.92 (`g` 1-5: 0.39 vs 0.89, passes) |
+| G1: movers' `g` 2-10 band MSE not worse by 1 SE | pass: −0.07 ± 1.25 |
+| G2: season band MSE and league-like lineups | pass: MSE −0.085 ± 0.067; lineups +0.020 ± 0.010 |
+
+What it means:
+- **The first game is the problem.** A summer mover's first game projects about 5-7 points high on both train and
+  test. That matches the audit's +6.96 on 2027. Games 2-10 are 0.6-1.5 high: real on train, small on test.
+- **R2, the faster window, does nearly nothing.** It cannot move game 1, and the 3-game half-life already adapts
+  within a few games.
+- **The shrunk factor under-corrects game 1 on test.** R1's 8.9% cut removed 1.85 points of the test bias. At that
+  rate, halving the bias needed a cut of about 14%, and removing it about 28%. The two seasons disagree on the size,
+  as D1 found for the early season.
+- **The lineup effect is small:** at most +0.02 points a roster-night (R3, z 2.0). Movers' first games are a few
+  dozen nights a season.
+- **Not tested, and the obvious next question:** a summer mover's first-game factor alone, unshrunk or fitted on
+  more seasons (2020-2023 as extra training). A new study would be another look on 2026 (the ledger is at 36), so the
+  cleaner test is the 2027 holdout at season's end. The audit has already looked at 2027's first games, though, so
+  2027 is not clean for game 1 either.
+- **The 2027 holdout** reports v1.4 and R1-R3 side by side at the season's end.
+- **Recorded:** the ledger now holds 36 comparisons on 2026.
+
 ## D1 — the early-season level, pre-registered (Nov 19, 2026, before the run)
 Written and committed before `pnpm backtest:nba:d1 --record` runs; nothing below changes after the run.
 
