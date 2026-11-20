@@ -309,6 +309,12 @@ look (the ledger marks it); the round-1 tilt toward veterans that Y1-P found (ab
 byRank ratios stay as fitted on the old values. The 2026 draft's first season (after the 2027 season) is the first
 clean check.
 
+**Shipped: `nba-dynasty-v1.5`** (Kyle, Nov 19 2026, multiple choice: "Ship: PR, merge, deploy"). Written by
+`pnpm backtest:nba:y1:fix --write-fit fixtures/models/nba-dynasty-v1.json --version nba-dynasty-v1.5`, built on v1.4:
+`draft.years` and `draft.round.years` replaced, everything else (the aging curve, study C's start, byRank, the rosters
+snapshot) as it was. Every pick table follows (`pickWindowValues`: the plan, the map, the brainstorm, the Trades page),
+and a rookie valued by his slot.
+
 ## Kyle's decisions (Oct 27, 2026, multiple choice)
 - **Window: 5 seasons, each later one worth 0.9 of the one before** (the current season 1, then 0.9, 0.81, 0.729,
   0.6561). The Hawks trade verdict moves to this weighted value; this season's number stays beside it.
@@ -620,6 +626,9 @@ before/after on the Nov 4 brainstorm, **"Ship one number (v1.2)"**.
   (`draftSlotValue`: rookies by their NBA slot) are unchanged; `backtest:nba:dynasty --write-fit` keeps the block.
 - **Values, career years 1-5:** 1st 629 / 826 / 901 / 893 / 866 → **866 / 1050 / 1090 / 1078 / 1066**; 2nd 161 / 219 /
   225 / 236 / 194 → **168 / 265 / 300 / 367 / 340**.
+- **Since `nba-dynasty-v1.5` (Nov 19 2026, Y1-F above):** the same rule, with each draft's outcomes weighted by recency
+  (halving every 2 drafts) instead of equally: 1st **999 / 1,031 / 1,055 / 1,034 / 1,029**, 2nd **229 / 361 / 382 / 536
+  / 470**; S1 (rookies by their NBA slot) rebuilt the same way.
 - **Across the 30 rosters** the one number misses the exact per-roster gain by 55 points a season (RMS; today's 152)
   for a first. It is tuned to the median roster: on a thin roster (the Hawks', Detroit's) a first's gain is overstated
   by about 80 a season, on a deep one (San Antonio's) understated. The exact version (the spread carried into the grade

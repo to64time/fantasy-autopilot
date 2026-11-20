@@ -3,8 +3,11 @@
  * scored once on drafts 2020-2025.
  *   pnpm backtest:nba:y1:fix [--raw ./data/raw/nba/history] [--rosters fixtures/hawks/league/lineup-sixth-2026-11-04.json]
  *                            [--out docs/backtest/nba-y1-fix.json] [--record]
+ *                            [--write-fit fixtures/models/nba-dynasty-v1.json --version nba-dynasty-v1.5]
  * Without `--record`: the data checks (the live scheme reproduces Y1-P's values), the validation table and the scheme it
- * selects, nothing of drafts 2020-2025. `--record` is the one run on the test drafts.
+ * selects, nothing of drafts 2020-2025. `--record` is the one run on the test drafts. `--write-fit` (after the pass and
+ * Kyle's OK, Nov 19 2026: "Ship") rebuilds `draft.years` and `draft.round` with F*'s weights on every draft through 2026,
+ * on the live fixture (the other blocks kept), under a version above it.
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -32,6 +35,7 @@ import {
 import { ESPN_TEAM_IDS, parseCsv, parseNbaPlayerBox, parseParquet } from "@fa/ingest";
 import { type DynastyFit, type DynastySeason, buildDynastySeason } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { buildOnLive, guardFitWrite, readFixture } from "./lib/fit-guard";
 
 const { values } = parseArgs({
   options: {
@@ -39,8 +43,11 @@ const { values } = parseArgs({
     rosters: { type: "string", default: "fixtures/hawks/league/lineup-sixth-2026-11-04.json" },
     out: { type: "string", default: "docs/backtest/nba-y1-fix.json" },
     record: { type: "boolean", default: false },
+    "write-fit": { type: "string" },
+    version: { type: "string", default: "nba-dynasty-v1.5" },
   },
 });
+guardFitWrite(values["write-fit"], values.version!);
 const FIRST = 2003;
 const LAST = Y1F_STUDY.lastSeason;
 const LEDGER = "docs/backtest/ledger.json";
@@ -90,6 +97,30 @@ for (const { s, e } of validation)
   console.log(`validation ${schemeLabel(s)}: score ${(100 * y1fScore(e)).toFixed(1)} | spread R1 ${pct(e.spread.round1.windowLevel)} R2 ${pct(e.spread.round2.windowLevel)}; S1 R1 ${pct(e.slot.round1.windowLevel)} R2 ${pct(e.slot.round2.windowLevel)}, summary ${e.slot.summary.toFixed(0)}`);
 const star = validation.filter((v) => v.s.kind !== "all").sort((a, b) => y1fScore(a.e) - y1fScore(b.e))[0]!.s;
 console.log(`F* = ${schemeLabel(star)}`);
+
+if (values["write-fit"]) {
+  // The shipped form: F*'s weights on every draft through the last season; byRank and every other block as they are.
+  const path = values["write-fit"]!;
+  const liveFit = readFixture<DynastyFit>(path)!;
+  const years = fitDraftWeighted(samples, LAST, star);
+  const spread = roundSpreadWeighted(samples, rosters, LAST, star);
+  const next = buildOnLive<DynastyFit>(
+    liveFit,
+    {
+      ...liveFit,
+      version: values.version!,
+      fittedAt: new Date().toISOString().slice(0, 10),
+      draft: { ...liveFit.draft, years, round: { ...liveFit.draft.round!, years: spread } },
+      notes: [
+        `draft (Y1-F, docs/NBA-DYNASTY.md; Kyle Nov 19 2026 "Ship"): draft.years and draft.round rebuilt from every draft's outcomes through ${LAST} with weights halving every ${star.kind === "halfLife" ? star.h : "?"} drafts (${schemeLabel(star)}); on drafts 2020-2025 the seconds' spread level went from -37.1% to -10.9%, the firsts' from -1.9% to -3.4%; built on ${liveFit.version}`,
+      ],
+    },
+    [],
+    ["notes"],
+  );
+  writeFileSync(path, `${JSON.stringify(next, null, 2)}\n`);
+  console.log(`fit -> ${path} (${next.version}): spread R1 ${spread.map((x) => x.round1.toFixed(0)).join("/")}, R2 ${spread.map((x) => x.round2.toFixed(0)).join("/")}; S1 round means R1 ${years.map((x) => x.round1.toFixed(0)).join("/")}, R2 ${years.map((x) => x.round2.toFixed(0)).join("/")}`);
+}
 
 if (!values.record) {
   console.log("validation only: pass --record for the one run on drafts 2020-2025");

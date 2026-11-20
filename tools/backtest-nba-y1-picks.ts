@@ -68,12 +68,15 @@ const rosterFile = JSON.parse(readFileSync(values.rosters!, "utf8")) as { snapsh
 const rosters = rosterFile.teams;
 console.log(`seasons ${FIRST}-${LAST}, drafts ${FIRST}-${LAST - 1} read (${Date.now() - t0} ms): ${picks.length} picks, ${draft.matched} matched, ${draft.neverPlayed} never played, ${draft.dropped} dropped; ${draft.samples.length} samples; rosters ${rosterFile.snapshot} (${rosters.length})`);
 
-// Reproduction (no test level): the fit on every draft through 2026 against the shipped values (nba-dynasty-v1.4).
+// Reproduction (no test level): the fit on every draft through 2026 against the values Y1-P measured (nba-dynasty-v1.4,
+// all drafts with equal weight). From v1.5 on the fixture holds Y1-F's recent-era values, so the check is skipped there.
 const live = JSON.parse(readFileSync("fixtures/models/nba-dynasty-v1.json", "utf8")) as DynastyFit;
 const spreadAll = roundSpreadValues(knownAt(draft.samples, LAST), rosters);
 const s1All = rollingDraftYears(draft.samples, LAST);
-console.log(`reproduction, spread values (rolling at ${LAST} vs shipped): ${spreadAll.map((x, i) => `y${x.y} R1 ${x.round1.toFixed(0)}/${live.draft.round!.years[i]!.round1.toFixed(0)} R2 ${x.round2.toFixed(0)}/${live.draft.round!.years[i]!.round2.toFixed(0)}`).join("; ")}`);
-console.log(`reproduction, S1 round means (rolling at ${LAST} vs shipped): ${s1All.map((x, i) => `y${x.y} ${x.round1.toFixed(0)}/${live.draft.years[i]!.round1.toFixed(0)}`).join("; ")}`);
+if (live.version === "nba-dynasty-v1.4") {
+  console.log(`reproduction, spread values (rolling at ${LAST} vs shipped): ${spreadAll.map((x, i) => `y${x.y} R1 ${x.round1.toFixed(0)}/${live.draft.round!.years[i]!.round1.toFixed(0)} R2 ${x.round2.toFixed(0)}/${live.draft.round!.years[i]!.round2.toFixed(0)}`).join("; ")}`);
+  console.log(`reproduction, S1 round means (rolling at ${LAST} vs shipped): ${s1All.map((x, i) => `y${x.y} ${x.round1.toFixed(0)}/${live.draft.years[i]!.round1.toFixed(0)}`).join("; ")}`);
+} else console.log(`the fixture is ${live.version} (Y1-F's recent-era values): the all-drafts reproduction was checked against nba-dynasty-v1.4 on Nov 19 2026`);
 
 if (!values.record) {
   console.log("data checks only: pass --record for the one run on drafts 2015-2025");

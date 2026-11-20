@@ -137,7 +137,8 @@ When a change alters what a section below says, update the section in the same c
   `draftSlotValue` / `roundPickValue` (**S1**; a pick of unknown slot by its round's outcome spread since
   `nba-dynasty-v1.2`, Nov 5 2026, the fit's `draft.round`, `pnpm backtest:nba:picks`; a first this season or next
   × its original team's map-rank ratio since `nba-dynasty-v1.3`, seconds too since v1.4, the fit's `draft.byRank`, `pnpm backtest:nba:slots [--round 2]`,
-  `@fa/planner/nba-pick-ranks`), `ageInSeason` (June 30, the NBA-Stats convention); **the current
+  `@fa/planner/nba-pick-ranks`; **since `nba-dynasty-v1.5` (Y1-F, Nov 19 2026) `draft.years` and `draft.round` are
+  built from recent drafts, weights halving every 2 drafts**, `pnpm backtest:nba:y1:fix --write-fit`), `ageInSeason` (June 30, the NBA-Stats convention); **the current
   season's start (study C, Oct 28 2026, `nba-dynasty-v1.1`): `seasonStartLines` / `startFeatures` / `startDesign` /
   `projectSeasonAheadStart` (**C2**: this season's rate and availability as features, one fit per horizon k ≥ 2 and
   checkpoint 5 / 10 / 20 / 41 / 60 team games; the largest checkpoint ≤ the team's games; a player with no game yet keeps
