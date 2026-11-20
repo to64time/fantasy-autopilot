@@ -152,6 +152,49 @@ would have failed P1 (A2 +3.4%), G1 (C2 at N = 5, 20, 41 and 60, by 2-3 SEs) and
 **Then:** nothing changes live. The 2027 holdout (origin 2026's k = 1, after Apr 20 2027) reports the baseline and L1-L3
 side by side. The ledger's dynasty test set is at 18 comparisons.
 
+## Y1-P — the picks' level, pre-registered (Nov 19, 2026, before the run)
+Written and committed before `pnpm backtest:nba:y1:picks --record` runs; nothing below changes after the run. Kyle
+picked it after Y1 (Nov 19, multiple choice: "Measure the picks").
+
+- **Question:** Y1 found the veterans' later seasons 8-11% above what happened. Do the live pick values run high by as
+  much? If they run lower, the trade grade favours veterans over picks by the gap; if about the same, the two errors
+  cancel in a player-for-pick trade.
+- **A measurement, not a candidate:** nothing can ship from it, and the ledger logs it with 0 comparisons. Its result
+  goes to Kyle with what it implies.
+- **Rolling origins, as Y1:** every value comes from the fit on the outcomes known at its origin (career year `y` of
+  draft `d` is known after season `d + y`). The test drafts are study B's, **2015-2025**, with outcomes through 2026.
+  Samples are study B's (picks 1-60; a pick confirmed never to have played counts 0; ambiguous names left out, BUG-037).
+- **What is measured (each by round):**
+  - **The league picks' values (the primary measure):** the round spread values (`draft.round`, nba-dynasty-v1.2; every
+    live league pick, before the byRank ratios), valued at origin `d − 1`, when the pick is the coming draft's, for
+    career years 1-4 (the window's k = 2..5). Rebuilt at each origin with `roundSpreadValues` on the outcomes known
+    then and the same league rosters (`fixtures/hawks/league/lineup-sixth-2026-11-04.json`, the typical roster's 6th-best
+    value by season; no historical league rosters exist). The realized value is what a spread value is defined as: the
+    value whose lineup gain on that roster equals the mean lineup gain of the test drafts' real outcomes in that round
+    and career year.
+  - **A rookie without a completed season:** the slot curve S1 at his own NBA slot, valued at origin `d`, career years
+    2-5 (k = 2..5); realized: the mean outcome.
+  - **The round means** (R0 at origin `d − 1`, career years 1-4): the plain mean level, as a reference.
+- **Level:** per career year, mean predicted ÷ realized − 1; the **window level** weights the career years by 0.9 per
+  later season (as the window does). SE: a delete-one-draft jackknife. Reported per draft too.
+- **The veterans' reference** is Y1's baseline on the test origins: window level +8.9% (A2), +7.8% / +8.0% / +9.1% /
+  +10.0% / +10.6% (C2 at N = 5, 10, 20, 41, 60).
+- **The reading (for the primary measure, round 1; round 2 and the others reported the same way):** the gap = the lowest
+  veteran path's level (+7.8%) − the picks' window level.
+  - **A tilt** if the gap is more than 3 points and more than 2 SEs: the grade favours veterans over the league's
+    firsts by about the gap in each later season.
+  - **No tilt** if the picks' level is at least +4.8% (within 3 points of the veterans' range) and at most +13.6%.
+  - **The reverse** if the picks' level is above +13.6% (picks overvalued against veterans).
+  - **Unclear** otherwise (the gap is above 3 points but within 2 SEs).
+- **Then:** nothing changes live from this measurement. A tilt goes to Kyle with the choices it opens (a note on the
+  Trades page, or a level correction tested on later seasons); no tilt closes the question.
+- **Data checks run before this commit (no test level read):** 1,380 picks 2003-2025, 1,146 matched, 207 never played,
+  27 left out; the fit on every draft through 2026 reproduces the shipped spread values exactly (firsts 866 / 1,050 /
+  1,090 / 1,078 / 1,066 by career year; seconds 168 / 265 / 300 / 367 / 340) and the Nov 5 re-run's S1 round means
+  (639 / 837 / 922 / 917 / 878).
+- **Recorded:** `--record` measures once, writes `docs/backtest/nba-y1-picks.json` (with the inputs' sha256) and logs the
+  look. Code: `@fa/backtest` `nba-y1-picks.ts`, `tools/backtest-nba-y1-picks.ts` (`pnpm backtest:nba:y1:picks`).
+
 ## Kyle's decisions (Oct 27, 2026, multiple choice)
 - **Window: 5 seasons, each later one worth 0.9 of the one before** (the current season 1, then 0.9, 0.81, 0.729,
   0.6561). The Hawks trade verdict moves to this weighted value; this season's number stays beside it.

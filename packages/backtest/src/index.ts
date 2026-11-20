@@ -20,3 +20,4 @@ export * from "./nba-ros-return";
 export * from "./nba-ros-rotation";
 export * from "./nba-h0";
 export * from "./nba-y1";
+export * from "./nba-y1-picks";
