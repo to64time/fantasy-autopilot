@@ -26,6 +26,8 @@ export interface NbaInjuryRow {
 }
 
 const FANTASY: Record<string, NbaInjuryStatus> = { OUT: "OUT", GTD: "GTD", OFS: "OFS" };
+/** ESPN's own status, read when a row has no fantasy status (the daily file and the live list alike: audit BUG-082). */
+const LIVE_STATUS: Record<string, NbaInjuryStatus> = { out: "OUT", "day-to-day": "GTD", "out for season": "OFS", suspension: "OUT", suspended: "OUT" };
 
 function day(v: string | undefined): string | undefined {
   if (!v) return undefined;
@@ -47,7 +49,7 @@ export function parseNbaInjuries(rows: Iterable<Row>): NbaInjuryRow[] {
       team: teamId !== undefined ? ESPN_TEAM_IDS[teamId] : undefined,
       position: r.athlete_position ?? "",
       status: r.status ?? "",
-      fantasyStatus: FANTASY[(r.detail_fantasy_status ?? "").toUpperCase()] ?? "unknown",
+      fantasyStatus: FANTASY[(r.detail_fantasy_status ?? "").toUpperCase()] ?? LIVE_STATUS[(r.status ?? "").trim().toLowerCase()] ?? "unknown",
       returnDate: day(r.detail_return_date),
       injury: [r.detail_side, r.detail_type].filter(Boolean).join(" ") || undefined,
       comment: r.short_comment || undefined,
@@ -69,8 +71,6 @@ export function latestNbaInjuries(rows: readonly NbaInjuryRow[]): { asOf: string
 export interface NbaLiveInjury extends NbaInjuryRow {
   updatedAt?: Date;
 }
-
-const LIVE_STATUS: Record<string, NbaInjuryStatus> = { out: "OUT", "day-to-day": "GTD", "out for season": "OFS", suspension: "OUT", suspended: "OUT" };
 
 /**
  * ESPN's live league-wide list (`site.api.espn.com/.../basketball/nba/injuries`), the same data the daily
@@ -104,7 +104,7 @@ export function parseEspnLiveInjuries(json: unknown, fetchedAt: Date): NbaLiveIn
         team: Number.isFinite(teamId) ? ESPN_TEAM_IDS[teamId] : undefined,
         position: String(athlete.position?.abbreviation ?? ""),
         status,
-        fantasyStatus: FANTASY[fantasy] ?? LIVE_STATUS[status.toLowerCase()] ?? "unknown",
+        fantasyStatus: FANTASY[fantasy] ?? LIVE_STATUS[status.trim().toLowerCase()] ?? "unknown",
         returnDate: day(details.returnDate),
         injury: [details.side, details.type].filter((x) => typeof x === "string" && x).join(" ") || undefined,
         comment: typeof e.shortComment === "string" ? e.shortComment : undefined,

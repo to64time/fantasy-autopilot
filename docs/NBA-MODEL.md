@@ -171,8 +171,10 @@ season) × home/away × back-to-back × (opponent allowed ÷ league)^0.96, regul
 the injury factor (OUT/OFS 0, GTD 0.5, Kyle's choices) when ESPN lists him, else the 3-game appearance rate lifted to
 0.55 / 0.72 one / two games into a return. Rest of season: half 3-game + half 20-game share; for a rotation player
 (3+ games before the gap, played at 0.8 or more) back from a 5+ game absence, plus 0.218 / 0.115 / 0.042 / 0.044 /
-0.008 at 1 / 2 / 3-5 / 6-10 / 11-15 team games since (round 6), capped at 1. Matchup odds: each player's own spread,
-independent draws.
+0.008 at 1 / 2 / 3-5 / 6-10 / 11-15 team games since (round 6), capped at 1. With 20 appearance flags kept (3 before
+the gap + a 5-game gap), the last bucket can only fire 11-12 games since, rarely (85 samples in round 6's study;
+audit BUG-122); carrying 23+ flags would change A1 and needs the H0 backtest. Matchup odds: the lineup's P(plays) and
+projection (return rule, context, ramp; audit BUG-129), each player's own spread, independent draws.
 
 | Round | Question | Result | Shipped |
 | --- | --- | --- | --- |

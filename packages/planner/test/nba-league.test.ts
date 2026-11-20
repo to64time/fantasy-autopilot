@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { requireRuleset } from "@fa/rules";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type DynastyAsset, type LeagueTeamInput, TIMELINE_DECAY, timelineWeights, draftTradePost, gradeNbaDynastyTrade, ideaSalaryCheck, leagueIdeas, leagueMap, pickTimelineNote } from "../src/nba";
+import { type CheckPiece, type DynastyAsset, type LeagueTeamInput, TIMELINE_DECAY, timelineWeights, brainstormSalaryCheck, draftTradePost, gradeNbaDynastyTrade, ideaSalaryCheck, leagueIdeas, leagueMap, leagueScaleRank, pickTimelineNote } from "../src/nba";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(__dirname, "../../../leagues/hawks/ruleset.v1.json"), "utf8")));
 const asset = (id: string, values: number[]): DynastyAsset => ({ id, name: id, kind: "player", values });
@@ -52,6 +52,30 @@ describe("the league map", () => {
     const nextOf = (id: string) => over.find((t) => t.teamId === id)!.assets.reduce((s, a) => s + a.values[1]!, 0);
     const byNext = [...over].sort((a, b) => nextOf(b.teamId) - nextOf(a.teamId)).slice(0, 10).map((t) => t.teamId);
     expect(new Set(contenders)).toEqual(new Set(byNext));
+  });
+
+  it("a map of 25 teams in a 30-team league marks itself partial and keeps the 30-team cuts (audit BUG-131)", () => {
+    const lineup = { starters: 6, benchWeight: 0.3, acceptGain: 40, considerLoss: 40 };
+    const read = teams.slice(0, 25).map((t) => ({ ...t, picks: [{ year: 2027, round: 1 as const, from: t.teamId.toUpperCase(), fromTeamId: t.teamId }] }));
+    const ranks: Array<number | undefined> = [];
+    const m = leagueMap(read, { decay: 0.9, seasons: 5, lineup, leagueSize: 30, pickValues: (_p, rank) => (ranks.push(rank), [0, 0, 0, 0, 0]) });
+    expect(m.every((t) => t.partial?.read === 25 && t.partial.of === 30)).toBe(true);
+    // The ranks shown stay the ranks among the teams read ...
+    expect(m.map((t) => t.nowRank)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
+    // ... but the worst team read prices its pick as the 30th of 30 (the last bucket of five), not the 25th.
+    expect(ranks[0]).toBe(1);
+    expect(ranks[24]).toBe(30);
+    expect(leagueScaleRank(25, m[0]!.partial)).toBe(30);
+    expect(leagueScaleRank(8, m[0]!.partial)).toBe(10);
+    expect(leagueScaleRank(9, m[0]!.partial)).toBe(11);
+    // The cuts are the 30-team ones on that scale: the top 10 of 30 and the bottom 10 of 30.
+    expect(m.filter((t) => t.timeline === "contender")).toHaveLength(8);
+    expect(m.filter((t) => t.timeline === "rebuilder").map((t) => t.nowRank)).toEqual([18, 19, 20, 21, 22, 23, 24, 25]);
+    // A full map, or one given no league size, is not partial and ranks as before.
+    expect(map.every((t) => t.partial === undefined)).toBe(true);
+    expect(leagueMap(teams, { decay: 0.9, seasons: 5, lineup, leagueSize: 30 }).map((t) => t.timeline)).toEqual(map.map((t) => t.timeline));
+    expect(leagueMap(read, { decay: 0.9, seasons: 5, lineup }).every((t) => t.partial === undefined)).toBe(true);
+    expect(leagueScaleRank(25, undefined)).toBe(25);
   });
 });
 
@@ -207,6 +231,30 @@ describe("the salary check and the drafted post", () => {
     expect(ideaSalaryCheck(ruleset, "2026-11-20", me, them, give, get).verdict).toBe("legal");
     // After the deadline the CBA says no.
     expect(ideaSalaryCheck(ruleset, "2027-01-16", me, them, give, get).verdict).toBe("illegal");
+  });
+
+  it("the brainstorm's check runs the Stepien rule from the picks alone when a side's salaries are not read (audit BUG-123)", () => {
+    const first = (year: number): CheckPiece => ({ id: `pick:${year}|1|ATL`, name: `${year} 1st (ATL)`, kind: "pick", pick: { year, round: 1, from: "ATL" } });
+    const owned = [2027, 2028, 2029, 2030, 2031, 2032, 2033].map((year) => ({ year, round: 1 as const, from: "ATL" }));
+    const me = { team: "Atlanta Hawks", payroll: 150_000_000, contracts: [{ name: "Jordan Poole", salary: 30_235_957, unit: "active" }], mainRoster: 13, ownedPicks: owned };
+    const get: CheckPiece[] = [{ id: "2", name: "Kyle Kuzma", kind: "player" }];
+    // Three consecutive firsts out, their salaries unread: no first in 2027 or 2028 is illegal whatever the salaries.
+    const three = brainstormSalaryCheck(ruleset, "2026-11-20", me, undefined, [first(2027), first(2028), first(2029)], get);
+    expect(three.verdict).toBe("illegal");
+    expect(three.note).toMatch(/Atlanta Hawks would own no 1st-round pick in 2027 or 2028 \(Stepien rule/);
+    expect(three.note).toMatch(/salaries unchecked/);
+    // One first out leaves a first every other year: still unchecked, as before.
+    expect(brainstormSalaryCheck(ruleset, "2026-11-20", me, undefined, [first(2028)], get)).toEqual({ verdict: "unchecked", note: "their salaries are not read yet (FODS's Rosters page)" });
+    // My own salaries unread, my picks known: the same rule.
+    expect(brainstormSalaryCheck(ruleset, "2026-11-20", { team: "Atlanta Hawks", contracts: [], ownedPicks: owned }, undefined, [first(2027), first(2028)], get).verdict).toBe("illegal");
+    // Their side, from their picks alone (a book with no contracts read).
+    const theirs = { team: "Boston Celtics", contracts: [], ownedPicks: [2027, 2028, 2029, 2030, 2031, 2032, 2033].map((year) => ({ year, round: 1 as const, from: "BOS" })) };
+    const bos = (year: number): CheckPiece => ({ id: `pick:${year}|1|BOS`, name: `${year} 1st (BOS)`, kind: "pick", pick: { year, round: 1, from: "BOS" } });
+    const theirBreak = brainstormSalaryCheck(ruleset, "2026-11-20", me, theirs, [{ id: "1", name: "Jordan Poole", kind: "player" }], [bos(2030), bos(2031)]);
+    expect(theirBreak.verdict).toBe("illegal");
+    expect(theirBreak.note).toMatch(/Boston Celtics would own no 1st-round pick in 2030 or 2031/);
+    // Picks not known at all: unchecked, never guessed.
+    expect(brainstormSalaryCheck(ruleset, "2026-11-20", { ...me, ownedPicks: undefined }, undefined, [first(2027), first(2028)], get).verdict).toBe("unchecked");
   });
 
   it("drafts the WordPress post with both sides and the reasoning, for Kyle to edit and post", () => {

@@ -11,7 +11,7 @@
  *   known, drops the illegal ones (the Capologist's veto). The best few per team with different targets.
  */
 import type { CapContract, CapTradeSide, DraftPick, Ruleset, TradeCheck } from "@fa/rules";
-import { checkTradeSalary } from "@fa/rules";
+import { checkTradeSalary, stepienGaps } from "@fa/rules";
 import { type DynastyAsset, NBA_DYNASTY_PER_GAME, NBA_TRADE_WEIGHTS, type NbaTradeWeights, teamValue } from "./trade";
 
 export type Timeline = "contender" | "middle" | "rebuilder";
@@ -103,6 +103,22 @@ export interface LeagueTeamView {
   /** This season's best two G, two F and one C, summed, and the slots where that ranks in the bottom 8. */
   slots: { G: number; F: number; C: number };
   needs: Array<"G" | "F" | "C">;
+  /**
+   * Set when fewer teams were read than the league has (`LeagueMapOptions.leagueSize`; audit BUG-131): `nowRank`,
+   * `laterRank` and the pick ranks are among the `read` teams only, and the timeline, the needs and the pick ratios
+   * were taken from those ranks stretched onto the whole league (`leagueScaleRank`).
+   */
+  partial?: { read: number; of: number };
+}
+
+/**
+ * A rank among the teams read, on the whole league's scale: unchanged for a full map, else stretched in proportion
+ * (the worst of 25 read reads as 30th of 30, so the pick buckets, the timeline cuts and the need rank keep their
+ * 30-team meaning; audit BUG-131). The teams not read could sit anywhere: the map says it is partial.
+ */
+export function leagueScaleRank(rank: number, partial: { read: number; of: number } | undefined): number {
+  if (!partial || partial.read <= 0 || partial.read >= partial.of) return rank;
+  return Math.min(partial.of, Math.max(1, Math.round((rank * partial.of) / partial.read)));
 }
 
 const weightsFor = (decay: number, n: number) => Array.from({ length: n }, (_, i) => decay ** i);
@@ -130,6 +146,11 @@ export interface LeagueMapOptions {
   pickValues?: (pick: LeaguePick, ownerRank?: number) => number[];
   /** The Stepien gaps for a set of picks (`@fa/rules` `stepienGaps` with the ruleset's cap block). */
   stepien?: (picks: readonly LeaguePick[]) => Array<[number, number]>;
+  /**
+   * Teams in the league (30). With fewer teams given, the map marks every view `partial` and reads the ranks on the
+   * whole league's scale (`leagueScaleRank`). Absent: the teams given are the league, as before.
+   */
+  leagueSize?: number;
 }
 
 export const pickName = (p: LeaguePick) => `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`;
@@ -152,7 +173,8 @@ export function leagueMap(teams: readonly LeagueTeamInput[], opts: LeagueMapOpti
   const nextOfTeam = teams.map((t) => teamValue(t.assets, lineup, (a) => a.values[1] ?? 0));
   const seasonOver = Math.max(0, ...nowOfTeam) < SEASON_OVER_SHARE * Math.max(0, ...nextOfTeam);
   const strengthOfTeam = seasonOver ? nextOfTeam : nowOfTeam;
-  const ownerRank = new Map([...teams.keys()].sort((a, b) => strengthOfTeam[b]! - strengthOfTeam[a]!).map((i, r) => [teams[i]!.teamId, r + 1]));
+  const partial = opts.leagueSize !== undefined && teams.length > 0 && teams.length < opts.leagueSize ? { read: teams.length, of: opts.leagueSize } : undefined;
+  const ownerRank = new Map([...teams.keys()].sort((a, b) => strengthOfTeam[b]! - strengthOfTeam[a]!).map((i, r) => [teams[i]!.teamId, leagueScaleRank(r + 1, partial)]));
   const codeToTeam = new Map<string, string>();
   for (const t of teams) for (const p of t.picks ?? []) if (p.fromTeamId) codeToTeam.set(p.from, p.fromTeamId);
   const rankOfPick = (p: LeaguePick) => ownerRank.get(p.fromTeamId ?? codeToTeam.get(p.from) ?? "");
@@ -201,11 +223,12 @@ export function leagueMap(teams: readonly LeagueTeamInput[], opts: LeagueMapOpti
     };
   };
   const slotRank = { G: rankBy(base, (b) => b.slots.G), F: rankBy(base, (b) => b.slots.F), C: rankBy(base, (b) => b.slots.C) };
-  const n = base.length;
+  const n = partial ? partial.of : base.length;
   return base.map((b) => {
     const r = nowRank.get(b)!;
-    const timeline: Timeline = r <= TIMELINE_CUTS.contenders ? "contender" : r > n - TIMELINE_CUTS.rebuilders ? "rebuilder" : "middle";
-    const needs = (["G", "F", "C"] as const).filter((s) => slotRank[s].get(b)! > NEED_RANK);
+    const scaled = leagueScaleRank(r, partial);
+    const timeline: Timeline = scaled <= TIMELINE_CUTS.contenders ? "contender" : scaled > n - TIMELINE_CUTS.rebuilders ? "rebuilder" : "middle";
+    const needs = (["G", "F", "C"] as const).filter((s) => leagueScaleRank(slotRank[s].get(b)!, partial) > NEED_RANK);
     const count = (st: LeaguePlayer["status"][]) => b.t.players.filter((p) => st.includes(p.status)).length;
     return {
       teamId: b.t.teamId,
@@ -224,6 +247,7 @@ export function leagueMap(teams: readonly LeagueTeamInput[], opts: LeagueMapOpti
       ...(picksView(b) ? { picks: picksView(b) } : {}),
       slots: b.slots,
       needs,
+      ...(partial ? { partial } : {}),
     };
   });
 }
@@ -500,6 +524,22 @@ export interface CheckPiece {
 }
 
 /**
+ * The Stepien rule alone, from a side's pick list (as `checkTradeSalary` reads it: a new pair of consecutive drafts with
+ * no 1st-round pick after the trade): the finding's text, or undefined when it holds, the side sends no 1st or its
+ * picks are not known.
+ */
+function stepienBreak(cap: NonNullable<Ruleset["cap"]>, side: { team?: string; ownedPicks?: DraftPick[] } | undefined, gives: readonly CheckPiece[], gets: readonly CheckPiece[]): string | undefined {
+  const picksOf = (pieces: readonly CheckPiece[]) => pieces.filter((p) => p.kind === "pick" && p.pick).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
+  const sent = picksOf(gives);
+  if (!cap.picks.stepien || !side?.ownedPicks || !sent.some((p) => p.round === 1)) return undefined;
+  const key = (p: DraftPick) => `${p.year}|${p.round}|${p.from}`;
+  const gone = new Set(sent.map(key));
+  const before = new Set(stepienGaps(cap, side.ownedPicks).map((g) => g[0]));
+  const gap = stepienGaps(cap, [...side.ownedPicks.filter((p) => !gone.has(key(p))), ...picksOf(gets)]).find((g) => !before.has(g[0]));
+  return gap ? `${side.team ?? "a team"} would own no 1st-round pick in ${gap[0]} or ${gap[1]} (Stepien rule${cap.picks.source.locator ? `, ${cap.picks.source.locator}` : ""})` : undefined;
+}
+
+/**
  * `checkTradeSalary` for a brainstorm version (Kyle, Oct 31 2026): players and picks both ways, every pick each side
  * owns for the Stepien rule, and an optional withheld amount on a player we send (his year-1 salary less it counts on
  * both sides, the rest staying on our payroll; how it really counts is provision withheld-salary, so the caller flags
@@ -515,8 +555,13 @@ export function brainstormSalaryCheck(
   withheld?: { id: string; amount: number },
 ): SalaryVerdict & { excess?: number } {
   if (!ruleset.cap) return { verdict: "unchecked", note: "the ruleset has no cap block" };
-  if (!me?.contracts.length || me.payroll === undefined) return { verdict: "unchecked", note: "my salaries are not read yet (FODS)" };
-  if (!them?.contracts.length) return { verdict: "unchecked", note: `${them?.team ?? "their"} salaries are not read yet (FODS's Rosters page)` };
+  const unread = !me?.contracts.length || me.payroll === undefined ? "my salaries are not read yet (FODS)" : !them?.contracts.length ? `${them?.team ?? "their"} salaries are not read yet (FODS's Rosters page)` : undefined;
+  if (unread) {
+    // The Stepien rule needs the pick lists only (audit BUG-123): a version that breaks it is illegal whatever the salaries.
+    const stepien = stepienBreak(ruleset.cap, me, give, get) ?? stepienBreak(ruleset.cap, them, get, give);
+    return stepien ? { verdict: "illegal", note: `${stepien}; salaries unchecked: ${unread}` } : { verdict: "unchecked", note: unread };
+  }
+  if (!me || !them) return { verdict: "unchecked", note: "salaries are not read yet" }; // unreachable: `unread` covers it
   const players = (book: SalaryBook, pieces: readonly CheckPiece[], keep?: { id: string; amount: number }) =>
     pieces.filter((p) => p.kind === "player").map((p) => {
       const c = contractOf(book, p.id, p.name);

@@ -89,6 +89,9 @@ describe("the nightly league map", () => {
     // No recorded free-agent pool and one roster not read: no list, and the reason (ESPN cannot stand in).
     expect(s.freeAgentsNote).toMatch(/^no free-agent list: Fantrax's was not read .* and 1 rosters were not read/);
     expect(s.calendar.dates.map((d) => d.id)).toContain("trade-deadline");
+    // One roster failed: the map says it is partial, every view and the job's text (audit BUG-131).
+    expect(s.map.every((t) => t.partial?.read === 29 && t.partial.of === 30)).toBe(true);
+    expect(r.text).toMatch(/a partial map \(29 of 30 teams\)/);
     expect(r.text).toMatch(/29 rosters read \(1 failed: Boston Celtics\); 957 picks; 0 trade ideas; salaries unchecked/);
     const [row] = await db.select().from(snapshots).where(eq(snapshots.kind, "hawks-league"));
     expect(row).toMatchObject({ leagueId: "hawks", periodKey: "2026-10-28" });

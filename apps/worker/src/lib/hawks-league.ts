@@ -137,6 +137,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   let pool: PoolPlayer[] | undefined;
   let poolFirst: unknown;
   let poolError: string | undefined;
+  // The pool read stopped at its page cap with more players left (audit BUG-116): said in the run's note, never silent.
+  let poolCut: string | undefined;
   const fx = deps.openFantrax();
   try {
     const mine = (await fetchRosterInfo(fx.client)).roster;
@@ -159,6 +161,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       const read = await fetchFreeAgents(fx.client, { pages: 3, perPage: 100 });
       pool = read.players;
       poolFirst = read.first;
+      if (read.truncated) poolCut = `Fantrax's free-agent list was cut at its top ${read.players.length}${read.totalResults !== undefined ? ` of ${read.totalResults}` : ""} by season score; players below that were not seen`;
     } catch (e) {
       poolError = (e as Error).message;
     }
@@ -166,7 +169,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     await fx.close();
   }
   if (poolFirst !== undefined && !(await rawPoolKeptSince(db, new Date(deps.now.getTime() - 7 * 86_400_000)))) {
-    await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "fantrax-players", periodKey: date, fetchedAt: deps.now, payload: { verified: false, read: pool?.length ?? 0, response: trimPlayerPool(poolFirst) } });
+    await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "fantrax-players", periodKey: date, fetchedAt: deps.now, payload: { verified: false, read: pool?.length ?? 0, truncated: poolCut !== undefined, response: trimPlayerPool(poolFirst) } });
   }
   const sources = await deps.sources();
   sources.ruleset = ruleset;
@@ -184,6 +187,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     decay: dynastyFit.window.decay,
     ...(tradeWeights ? { weights: tradeWeights } : {}),
     seasons,
+    // The league's size from Fantrax's team list: a night with rosters that failed gives a map marked partial (audit BUG-131).
+    leagueSize: rosters[0]!.teams.length,
     pickValues: (p, ownerRank) => pickWindowValues(dynastyFit, p, currentSeason, ownerRank),
     ...(ruleset.cap ? { stepien: (picks) => stepienGaps(ruleset.cap!, picks) } : {}),
   });
@@ -202,7 +207,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   let sell: string[] | undefined;
   let contractsNote: string | undefined;
   try {
-    const board = await refreshContractBoard(db, { now: deps.now, ruleset, season: deps.season, calendar, league: { values: Object.fromEntries(values.map((v) => [v.teamId, v])), myTeamId, at: deps.now } });
+    const board = await refreshContractBoard(db, { now: deps.now, ruleset, season: deps.season, calendar, league: { values: Object.fromEntries(values.map((v) => [v.teamId, v])), myTeamId, at: deps.now, teams: rosters[0]!.teams.length } });
     if (board) sell = board.sell;
     else contractsNote = "no contracts board: no FODS salary read yet";
   } catch (e) {
@@ -303,7 +308,7 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
       gLeagueClaimsInSeason: fo.freeAgents?.gLeagueClaimsInSeason ?? false,
       period: rosters[0]!.period,
     });
-    freeAgentsNote = r.note;
+    freeAgentsNote = poolCut ? `${r.note} (${poolCut})` : r.note;
   } catch (e) {
     freeAgentsNote = `free agents failed: ${(e as Error).message}`;
   }
@@ -333,6 +338,6 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     brainstormNote,
   };
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "hawks-league", periodKey: date, fetchedAt: deps.now, payload: snapshot });
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS)` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}`;
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS)` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}`;
   return { text, snapshot };
 }

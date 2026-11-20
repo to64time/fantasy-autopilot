@@ -184,6 +184,17 @@ describe("the Hawks' trade brainstorm", () => {
     expect(isCurrency(input, decliner)).toBe(false);
   });
 
+  it("a young player with no value at all is not rising currency (audit BUG-128)", () => {
+    // A G-League stash or a name nothing matched: every season 0, so 0 ≥ a pace of 0 called him rising.
+    const stash = player("gl", [0, 0, 0, 0, 0], { name: "G League", age: 22 });
+    expect(isCurrency(base(), stash)).toBe(false);
+    expect(isCurrency(base({ gamesLeft: 0 }), stash)).toBe(false);
+    // A 22-year-old out for the season with a real value later still is.
+    expect(isCurrency(base(), player("inj", [0, 600, 800, 900, 900], { name: "Hurt Kid", age: 22 }))).toBe(true);
+    // And a pick always is.
+    expect(isCurrency(base(), pick(2029, 2, "ATL", [0, 0, 0, 0, 0], "rebuilder"))).toBe(true);
+  });
+
   it("counts the compete season's place in the window from the current season (audit BUG-061)", () => {
     // In 2027-28, 2029-30 is the window's third season (index 2), and the texts name the seasons that apply.
     const shopped: BrainstormTeam = { ...seller(), players: [...depth("s", 5, 600, 6_000_000), player("star", [900, 1200, 1500, 0, 0], { name: "Young Star", age: 22, salary: 14_000_000 })] };

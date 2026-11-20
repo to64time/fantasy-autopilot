@@ -35,6 +35,8 @@ export interface DynastyPlayerInput {
   team?: string;
   /** The name guard refused his only name match (a namesake in the free-agent pool): why. */
   namesake?: string;
+  /** His name on ESPN when the aliases spell it differently from Fantrax: the draft lookup goes by it (audit BUG-126). */
+  alias?: string;
 }
 
 export interface NbaDynastyValue {
@@ -88,7 +90,7 @@ export function dynastyPlayerInputs(players: ReadonlyArray<{ id: string; name: s
     const espn = athleteId ? src.espnRosters.find((r) => r.athleteId === athleteId) : undefined;
     const playsNow = !!athleteId && (src.history.get(athleteId) ?? []).some((g) => g.season === d.currentSeason && g.seasonType === 2 && (g.stats.min ?? 0) > 0);
     const dateOfBirth = espn?.dateOfBirth ?? (athleteId ? d.birthDates.get(athleteId) : undefined);
-    return { id: p.id, name: p.name, ...(athleteId ? { athleteId } : {}), ...(dateOfBirth ? { dateOfBirth } : {}), playsNow, ...(espn?.team ? { team: espn.team } : {}), ...(namesake ? { namesake } : {}) };
+    return { id: p.id, name: p.name, ...(athleteId ? { athleteId } : {}), ...(dateOfBirth ? { dateOfBirth } : {}), playsNow, ...(espn?.team ? { team: espn.team } : {}), ...(namesake ? { namesake } : {}), ...(aliases[p.name] ? { alias: aliases[p.name] } : {}) };
   });
 }
 
@@ -133,7 +135,7 @@ export function nbaDynastyValues(ctx: DynastyContext, players: readonly DynastyP
       const startNote = used && st ? `; this season ${st.g} of ${st.n} games at ${(st.rate / 82).toFixed(1)}/g (start rule ${ctx.fit.aging.start!.rule} at ${used.checkpoint} games)` : "";
       return { ...base, later: values, basis: "curve" as const, note: `${seasonLabel(t)} ${r0(f.p0)}, ${seasonLabel(t - 1)} ${r0(f.p1)}, ${seasonLabel(t - 2)} ${r0(f.p2)} pts (82-game scale)${ageNow !== undefined ? `, age ${ageNow}` : ""}${startNote}`, flags, ...(used && st ? { start: { ...st, checkpoint: used.checkpoint! } } : {}) };
     }
-    const picks = draftByName.get(normalizeNbaName(p.name)) ?? [];
+    const picks = (p.alias ? draftByName.get(normalizeNbaName(p.alias)) : undefined) ?? draftByName.get(normalizeNbaName(p.name)) ?? [];
     if (picks.length === 1) {
       const { overall: n, draft } = picks[0]!;
       // Season currentSeason + 1 + i is career year currentSeason + 1 + i − draft.

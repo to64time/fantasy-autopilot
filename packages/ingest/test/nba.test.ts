@@ -10,6 +10,7 @@ import { scoreStatLine } from "@fa/scoring";
 import {
   easternDay,
   gamesOn,
+  knownTipoff,
   latestNbaDepth,
   latestNbaInjuries,
   matchNbaNames,
@@ -60,6 +61,26 @@ describe("schedule", () => {
     expect(day.teams.get("LAL")).toBeInstanceOf(Date);
     expect(day.teams.has("NYK")).toBe(false);
     expect(easternDay(new Date("2026-10-21T01:30:00Z"))).toBe("2026-10-20"); // 9:30 PM EDT the night before
+    expect(day.timeUnknown.size).toBe(0);
+    expect(knownTipoff(day, "LAL")).toEqual(day.teams.get("LAL"));
+  });
+  it("a game with real teams and no time yet (time_valid false, midnight Eastern) has no known tip-off (audit BUG-117)", () => {
+    const rows = [
+      { id: "1", date: "2026-12-25T05:00Z", time_valid: "false", game_date: "2026-12-25", home_abbreviation: "ATL", away_abbreviation: "BOS", season_type: "2", status_type_completed: "false" },
+      { id: "2", date: "2026-12-26T00:30Z", time_valid: "true", game_date: "2026-12-25", home_abbreviation: "NYK", away_abbreviation: "LAL", season_type: "2", status_type_completed: "false" },
+    ];
+    const tbd = parseNbaSchedule(rows);
+    expect(tbd.find((g) => g.id === "1")!.timeValid).toBe(false);
+    expect(tbd.find((g) => g.id === "2")!.timeValid).toBeUndefined();
+    const day = gamesOn(tbd, "2026-12-25");
+    // He plays that day, but at noon ET the placeholder instant is not a tip-off: the game has not "started".
+    expect(day.teams.has("ATL")).toBe(true);
+    expect([...day.timeUnknown].sort()).toEqual(["ATL", "BOS"]);
+    const noonEt = new Date("2026-12-25T17:00:00Z");
+    expect(day.teams.get("ATL")!.getTime()).toBeLessThan(noonEt.getTime());
+    expect(knownTipoff(day, "ATL")).toBeUndefined();
+    expect(knownTipoff(day, "NYK")).toEqual(new Date("2026-12-26T00:30:00Z"));
+    expect(knownTipoff(day, undefined)).toBeUndefined();
   });
 });
 
@@ -104,7 +125,9 @@ describe("injuries and depth charts (parquet)", () => {
     expect(latest.byAthlete.size).toBeGreaterThan(40);
     const kon = latest.byAthlete.get("5061575");
     expect(kon).toMatchObject({ name: "Kon Knueppel", team: "CHA", status: "Day-To-Day", fantasyStatus: "GTD", returnDate: "2026-10-21", injury: "Left Hamstring" });
-    expect(new Set(rows.map((r) => r.fantasyStatus))).toEqual(new Set(["OUT", "GTD", "OFS", "unknown"])); // a few rows carry no fantasy status
+    // Two rows carry no fantasy status, both "Day-To-Day": read as GTD from the label, as on the live list (audit BUG-082).
+    expect(rows.filter((r) => r.status === "Day-To-Day").every((r) => r.fantasyStatus === "GTD")).toBe(true);
+    expect(new Set(rows.map((r) => r.fantasyStatus))).toEqual(new Set(["OUT", "GTD", "OFS"]));
   });
   it("reads the depth charts and each player's best rank", async () => {
     const rows = parseNbaDepthCharts(await parseParquet(fxBytes("depthcharts-2027-2026-10-20.parquet")));
@@ -179,6 +202,19 @@ describe("ESPN's live injury list", () => {
     expect(rows[0]).toMatchObject({ athleteId: "4431680", fantasyStatus: "OUT", injury: "Left Knee", returnDate: "2026-10-30", asOf: "2026-10-24", team: "ATL" });
     expect(rows[0]!.updatedAt).toEqual(new Date("2026-10-24T21:12:00Z"));
     expect(rows[1]).toMatchObject({ athleteId: "3146557", fantasyStatus: "GTD", status: "Day-To-Day" });
+  });
+  it("a Day-To-Day row with no fantasy status is GTD in the daily file as on the live list (audit BUG-082)", () => {
+    const daily = parseNbaInjuries([
+      { as_of_date: "2026-10-24", athlete_id: "3146557", athlete_display_name: "B Player", status: "Day-To-Day" },
+      { as_of_date: "2026-10-24", athlete_id: "1", athlete_display_name: "Out GTD", status: "Out", detail_fantasy_status: "GTD" },
+      { as_of_date: "2026-10-24", athlete_id: "2", athlete_display_name: "Odd", status: "Probable" },
+    ]);
+    const live = parseEspnLiveInjuries(doc, fetchedAt)!;
+    expect(daily[0]!.fantasyStatus).toBe("GTD");
+    expect(live.find((r) => r.athleteId === "3146557")!.fantasyStatus).toBe(daily[0]!.fantasyStatus);
+    // The fantasy status still wins over the label (the data says it is the better signal), and an unknown label stays unknown.
+    expect(daily[1]!.fantasyStatus).toBe("GTD");
+    expect(daily[2]!.fantasyStatus).toBe("unknown");
   });
   it("an answer in another shape, or with nobody on it, is not used (the daily file stands)", () => {
     expect(parseEspnLiveInjuries({ items: [] }, fetchedAt)).toBeUndefined();
