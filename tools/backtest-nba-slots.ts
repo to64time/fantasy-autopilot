@@ -14,7 +14,7 @@ import { parseArgs } from "node:util";
 import { SLOTS_STUDY, type TeamSeason, earlyRanks, finalRanks, lotteryExpectation, secondRoundSlot, slotsVariant } from "@fa/backtest";
 import { ESPN_TEAM_IDS, parseParquet } from "@fa/ingest";
 import { type DynastyFit, draftSlotValue } from "@fa/models";
-import { guardFitWrite, readFixture } from "./lib/fit-guard";
+import { byRankSource, guardFitWrite, readFixture } from "./lib/fit-guard";
 
 const { values } = parseArgs({
   options: {
@@ -110,7 +110,7 @@ if (values["write-fit"]) {
     version: values.version!,
     fittedAt: new Date().toISOString().slice(0, 10),
     // This round's rows replace the live ones for the round; the other round's rows stay (v1.3 firsts, v1.4 seconds).
-    draft: { ...live.draft, byRank: { rule: "own-first-by-rank", bucket: SLOTS_STUDY.bucket, horizons: [...(live.draft.byRank?.horizons ?? []).filter((h) => (h.round ?? 1) !== round), ...ratios.map((r) => (round === 2 ? { ...r, round: 2 as const } : r))], source: [...(live.draft.byRank?.source ?? "").split(" | ").filter((x) => x && !x.startsWith(`round ${round}:`)), `round ${round}: B2${round === 2 ? "-2nd" : ""} (docs/BRAINSTORM-STUDY.md): NBA box scores ${FIRST}-${LAST}, early 10-game rank, the NBA's 3-2-1 draw, every season's pairs; ratio = bucket mean of V / the round mean ${R0.toFixed(1)}`].join(" | ") } },
+    draft: { ...live.draft, byRank: { rule: "own-first-by-rank", bucket: SLOTS_STUDY.bucket, horizons: [...(live.draft.byRank?.horizons ?? []).filter((h) => (h.round ?? 1) !== round), ...ratios.map((r) => (round === 2 ? { ...r, round: 2 as const } : r))], source: byRankSource(live.draft.byRank?.source, round, `B2${round === 2 ? "-2nd" : ""} (docs/BRAINSTORM-STUDY.md): NBA box scores ${FIRST}-${LAST}, early 10-game rank, the NBA's 3-2-1 draw, every season's pairs; ratio = bucket mean of V / the round mean ${R0.toFixed(1)}`) } },
     notes: [...(live.notes ?? []), `draft.byRank round ${round} (B2${round === 2 ? "-2nd" : ""}; Kyle Nov 5 2026 "Scale by ratio"${round === 2 ? ', "Yes, add it to the PR"' : ""}): a ${round === 1 ? "first" : "second"} this season and next × the ratio for its original team's map rank (${ratios.map((r) => `k=${r.k}: ${r.ratios.join(" / ")}`).join("; ")}); built on ${live.version}`],
   };
   writeFileSync(values["write-fit"], `${JSON.stringify(out, null, 2)}\n`);

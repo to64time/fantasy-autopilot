@@ -6,6 +6,7 @@
  * From the cloud: GitHub → Actions → Trigger.dev runs (.github/workflows/trigger-runs.yml), then read the job log.
  */
 import { parseArgs } from "node:util";
+import { readPages, truncatedLine } from "./lib/paged";
 
 const { values } = parseArgs({
   options: {
@@ -69,17 +70,15 @@ interface Run {
   baseCostInCents: number;
   isFailed: boolean;
 }
-const runs: Run[] = [];
-let path = `/api/v1/runs?page[size]=100&filter[createdAt][period]=${Number(values.hours)}h${values.task ? `&filter[taskIdentifier]=${encodeURIComponent(values.task)}` : ""}`;
-for (let page = 0; page < 10; page++) {
-  const res = await get<{ data: Run[]; pagination: { next?: string } }>(path, key);
-  runs.push(...res.data);
-  if (!res.pagination.next) break;
-  path = `${path.replace(/&page\[after\]=[^&]*/, "")}&page[after]=${res.pagination.next}`;
-}
+const firstPath = `/api/v1/runs?page[size]=100&filter[createdAt][period]=${Number(values.hours)}h${values.task ? `&filter[taskIdentifier]=${encodeURIComponent(values.task)}` : ""}`;
+const paged = await readPages<Run>(firstPath, (path) => get<{ data: Run[]; pagination: { next?: string } }>(path, key));
+const runs = paged.items;
 const counts = new Map<string, number>();
 for (const r of runs) counts.set(`${r.taskIdentifier} ${r.status}`, (counts.get(`${r.taskIdentifier} ${r.status}`) ?? 0) + 1);
-console.log(`\n## Runs, last ${values.hours} h${values.task ? ` (${values.task})` : ""}: ${runs.length}`);
+console.log(`\n## Runs, last ${values.hours} h${values.task ? ` (${values.task})` : ""}: ${runs.length}${paged.truncated ? "+ (truncated)" : ""}`);
+// Ten pages of 100 is the limit: past it the list is the newest part only, and says so (audit BUG-142).
+const cut = truncatedLine(paged, "runs", "Narrow it with --hours or --task.");
+if (cut) console.log(cut);
 for (const [k, n] of [...counts].sort()) console.log(`${String(n).padStart(4)}  ${k}`);
 const cost = runs.reduce((s, r) => s + r.costInCents + r.baseCostInCents, 0);
 console.log(`compute cost of these runs: $${(cost / 100).toFixed(4)}`);

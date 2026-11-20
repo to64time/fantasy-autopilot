@@ -13,7 +13,7 @@ import { type NbaVariant, buildNbaDays, fitReturnRamp, lineupStudy, prescore, ru
 import { parseCsv, parseNbaPlayerBox } from "@fa/ingest";
 import type { NbaFit, NbaFitParams } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
-import { guardFitWrite } from "./lib/fit-guard";
+import { guardFitWrite, round2Params } from "./lib/fit-guard";
 
 const { values } = parseArgs({
   options: {
@@ -94,9 +94,8 @@ if (values["write-fit"]) {
   const r3 = verdicts[2]!.passes;
   if (!r1 && !r2ok && !r3) console.log("no change passes: the fixture is unchanged");
   else {
-    const params: NbaFitParams = { ...base };
-    if (r1 || r2ok) params.minutesModel = { ...(r1 ? { byStart: true } : {}), ...(r2ok ? r2 : {}) };
-    if (r3) params.returnRamp = { absence: ABSENCE, factors: ramp.factors };
+    // On the live params (audit BUG-139): a change that did not pass leaves what is shipped as it is.
+    const params = round2Params<NbaFitParams>(live.params, { r1, ...(r2ok ? { r2 } : {}), ...(r3 ? { r3: { absence: ABSENCE, factors: ramp.factors } } : {}) });
     const fit: NbaFit = { ...live, version: values.version!, fittedAt: report.ranAt, params, evidence: "docs/NBA-MODEL.md (Round 2); docs/backtest/nba-v1.json, nba-v1.1.json" };
     writeFileSync(values["write-fit"], JSON.stringify(fit, null, 2) + "\n");
     console.log(`wrote ${values["write-fit"]} as ${fit.version}`);

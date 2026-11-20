@@ -10,6 +10,7 @@ import { buildNbaDays, matchupStudy, playShareStudy, prescore, returnStudy } fro
 import { parseCsv, parseNbaPlayerBox } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { layersStudyA } from "./lib/study-merge";
 
 const { values } = parseArgs({
   options: {
@@ -61,6 +62,10 @@ if (matchups.length) {
 }
 
 mkdirSync(dirname(values.out!), { recursive: true });
-const previous = (() => { try { return JSON.parse(readFileSync(values.out!, "utf8")) as { studyA?: unknown }; } catch { return {}; } })();
-writeFileSync(values.out!, JSON.stringify({ ranAt: new Date().toISOString().slice(0, 10), train, test, fit: fit.version, studyB: shares, studyC: { rows: returns, floorPasses }, studyA: matchups.length ? { pairsPerDay: Number(values.pairs), draws: Number(values.draws), every: Number(values.every), variants: matchups, chosen: chosenName } : previous.studyA }, null, 1));
+const previous = (() => { try { return JSON.parse(readFileSync(values.out!, "utf8")) as { ranAt?: string; fit?: string; studyA?: Record<string, unknown> }; } catch { return {}; } })();
+const ranAt = new Date().toISOString().slice(0, 10);
+// Study A carries its own date and fit: with --skip-matchups the previous block is copied as it ran (audit BUG-144).
+const studyA = layersStudyA<Record<string, unknown>>(previous, matchups.length ? { pairsPerDay: Number(values.pairs), draws: Number(values.draws), every: Number(values.every), variants: matchups, chosen: chosenName } : undefined, { ranAt, fit: fit.version });
+writeFileSync(values.out!, JSON.stringify({ ranAt, train, test, fit: fit.version, studyB: shares, studyC: { rows: returns, floorPasses }, studyA }, null, 1));
+if (!matchups.length && studyA) console.log(`study A not re-run: kept the block of ${studyA.ranAt ?? "an unknown date"} (fit ${studyA.fit ?? "unknown"})`);
 console.log(`wrote ${values.out}`);
