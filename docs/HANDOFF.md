@@ -9,7 +9,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   no deploy is needed for them. With PR #107, every Medium of `AUDIT-2026-11.md` and all Lows but four are fixed.
 - **Hawks (Fantrax):** lineups on `auto` at 9 AM / 3 PM PT and pre-tip (Nov 19: the 9:00 save confirmed; 15:00 and
   16:30 needed no change). NBA projection v1.4 (D1 and D4 failed their gates). Dynasty `nba-dynasty-v1.4` (Y1 failed;
-  Y1-P measured; Y1-F passed and waits for Kyle, below). The nightly map, brainstorm, free agents, the hourly Slack read and the Monday digest run.
+  Y1-P measured; Y1-F passed and waits for Kyle, below). The nightly map, brainstorm, free agents, the hourly Slack
+  read and the Monday digest run.
 - **HypeSeason (Yahoo):** NFL forecast v1.2, decision layer v1.4; every lineup waits for Kyle's Approve. **The PC loop
   is back** (Nov 19): signed in again 4:38 PM PST, a roster read at 4:39 PM, Kyle's PC holding the lease since 5:36 PM.
   No Yahoo lineup has been confirmed yet; the Nov 2 `stale-data` exception closes at the next NFL plan run with a fresh
