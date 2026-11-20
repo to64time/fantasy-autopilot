@@ -1,4 +1,4 @@
-# Handoff — Thu Nov 19, 2026, 6:15 PM PST
+# Handoff — Thu Nov 19, 2026, 6:25 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d, 4e). Kyle's decisions: `docs/DECISIONS.md`.
@@ -28,16 +28,14 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   its extra run (`daily-planner`'s bookings list shows it).
 
 ## Waiting on Kyle
-- **D4's follow-up?** Movers' first game projects 5-7 points high (real on train and test), but D4's gates failed. Options:
-  a new pre-registered study of a summer mover's first-game factor (another look on 2026), or wait for the 2027
-  holdout.
 - **Ask the commissioner:** Fantrax's Dec 31 or the CBA's Jan 15 trade deadline (plans use Dec 31).
 - **On his PC** (a chat started on his machine): restart the loop; export the Yahoo session; a fresh `FODS_COOKIE`;
   `pnpm vapid:keys` (SETUP §14), then Add to Home Screen; delete the 12 merged `claude/handoff-*` branches.
 
 ## Next
-1. **Kyle's pick on D4's follow-up** (above); otherwise the next study from the audit's plan (§4.5: D2 a teammate's
-   first-night absence waits for 300+ events by late January; Y1 the aging curve's level is ready).
+1. **The next NBA study, when Kyle picks one** from the audit's plan (§4.5): Y1 the aging curve's level is ready; D2 a
+   teammate's first-night absence waits for 300+ events by late January. Movers' first game waits for the 2027 holdout
+   (Kyle, Nov 19).
 2. **The four open findings**, when their inputs exist (a Yahoo capture for BUG-110; H0 studies for 119 / 120 / 122).
 3. **After Apr 20, 2027:** score the holdout once (`pnpm backtest:nba:h0 --test 2027 --final-holdout`, then D1's and
    D4's `--final-holdout` runs).

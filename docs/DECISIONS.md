@@ -123,6 +123,8 @@ session log (`docs/history/`) has the conversations.
   finding fixed, Mediums first; model changes BUG-119 / 120 / 122 still wait for the H0 backtest).
 - After it (about 5:45 PM PST): "PR, merge, deploy" (PR #109), then "start D4 once it's deployed" (D4 ran at 6:08 PM
   PST and failed; v1.4 stays, `docs/NBA-MODEL.md` → D4).
+- After D4 (about 6:20 PM PST): movers' first game, "Wait for 2027 holdout" (no new study; the holdout scores D4's
+  candidates beside v1.4 after Apr 20, 2027); D4's commits, "PR and merge" (no deploy: nothing live changes).
 
 ---
 
