@@ -136,7 +136,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - **Trigger.dev free plan: every schedule fires at a fixed minute up to an hour after its cron time** (a one-hour
   window, Oct 22 2026). Anything that must run at a set time is a delayed run booked by `daily-planner` (the NFL T-90
   and waiver runs, the Hawks' 9:00 / 15:00 plans: `lib/bookings.ts`; the Hawks' pre-tip run is booked by `hawks-daily`
-  itself, `hawksPreTipBooking`), never a cron of its own. **Browserless free plan: 1,000 units a month** (a unit = up
+  itself, `hawksPreTipBooking`, and on a day whose first NBA tip-off is before 9:15 AM PT by `daily-planner`,
+  `hawksEarlyBooking`, about 1-2 more Browserless units on those days only), never a cron of its own. **Browserless free plan: 1,000 units a month** (a unit = up
   to 30 s of one connection; 2-minute sessions): a Hawks plan run is about 1 unit, a lineup save about 1, so three runs
   a day with their saves come to about 180 a month, and ESPN's live injury list read at each run about 90 more (≈270);
   the nightly FODS salary read about 30 more (the monthly cap tables about 3-4 more) and each trade-partner read about 1 (≈300 with a few reads a week), the

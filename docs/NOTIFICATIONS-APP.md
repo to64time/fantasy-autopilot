@@ -129,7 +129,9 @@ the NBA season's last matchup. Moves keep their full history on the Activity pag
   - The stored message keeps no ntfy topic (`@fa/notify` `storedMessage` / `fromStored`).
   - `releaseHeld` sends what was held. A decision goes on its own; more than three others for a league go as one
     summary. It runs in the new `notify-release` task, which `daily-planner` books for 7:00 AM, and in
-    `scans-dispatch`'s 15-minute sweep as the fallback. A send that fails stays held, at most two days.
+    `scans-dispatch`'s 15-minute sweep as the fallback. A send that fails stays held, at most two days. Each release
+    claims its rows first (`claimHeldNotices` moves `held_until` 10 minutes on), so the two never both send one; a held
+    decision whose move was settled overnight stays in the inbox and does not ring (audit BUG-101, BUG-102).
   - The PC executor's outcomes go through `deliverNotice` too.
   - The Hawks' ntfy button reads "Open Fantrax", or "Open the site" when the alert names a page (`composeAlert`
     `platformLabel`).

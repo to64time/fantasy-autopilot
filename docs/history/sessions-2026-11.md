@@ -6,6 +6,32 @@ entries as they were written.
 
 ---
 
+## Session 4e, Thu Nov 19 (from about 4 PM PST) — the audit's remaining findings (branch `claude/nice-noether-6x6tnq`)
+A cloud chat on this repo, from `main` at `140a603` (PR #108, the handoff note).
+- **Kyle's pick (multiple choice):** "Mediums, then Lows": fix every open finding of `AUDIT-2026-11.md`.
+- **How:** six agents in parallel, one per area, each verifying its findings against the current code before changing
+  it; every diff reviewed before its commit.
+- **Fixed, tested, pushed (not merged, not deployed):**
+  - `184db81` the tools: BUG-118, 138-144.
+  - `2596c8a` Fantrax lineups and the rules: BUG-093 (preview / execute period), 095, 100, 111, 112, 115 (a busy
+    Fantrax or dropped browser before the save keeps the lineup approved), 116, 135-137. The guards were run against
+    the Oct 21 recorded preview and execute: confirmed, no warning.
+  - `ae2a583` pushes and bookings: BUG-101 (held pushes claimed before sending), 102, 104, 105, 106 (the matinee run:
+    one `hawks-daily` 30 minutes before a first tip-off earlier than 9:15 AM PT), 107.
+  - `58b0c73` the site: BUG-146-153.
+  - `0648a55` the NFL planner and Yahoo: BUG-086, 087 (no bracket source exists: no stash after round 1, said in the
+    plan), 108, 109, 113, 114 (also on the Trades page), 132-134.
+  - `1a853fd` the Hawks numbers and plans: BUG-082, 117, 121, 123-131, 157, 158; `docs/NBA-MODEL.md` on BUG-122.
+  - `pnpm check` before the last two commits: typecheck clean; 162 test files, 1,416 passed, 5 skipped.
+- **Not fixed:** BUG-110 (suspected; needs a real Yahoo team page with an offer pending); BUG-119, 120, 122 (model
+  changes: they need `data/raw/nba`, absent in the cloud container, and a pre-registered H0 run with z ≥ 3 on 2026).
+  Partly: BUG-105 (a retry while the first web push is still in flight can still send twice; one inbox row); BUG-118
+  (exclusions before the merge done; refusing joins whose names differ not done without the raw inputs); BUG-131 (the
+  worker marks a partial map; the site does not show it yet). BUG-121 caps a feature the dynasty fit was trained
+  without the cap (traded players only); the next refit sees capped values.
+- **Docs:** ARCHITECTURE (the second batch in each area), CLAUDE.md (the matinee booking in the Commands' budget line),
+  SLACK-INTEL (`pending`), NOTIFICATIONS-APP (the claim), DECISIONS (Kyle's pick).
+
 ## Session 4d, Thu Nov 19 — the November audit, its fixes, the handoff on one page (branch `claude/hopeful-planck-4f0ypo`)
 A cloud chat on this repo, from `origin/main` at `86705c7` (PR #106, ntfy off).
 - **The audit (read-only, Kyle's brief):** `AUDIT-2026-11.md`, BUG-079 … BUG-158 (2 High, 21 Medium, 57 Low), the NBA
