@@ -1,4 +1,4 @@
-# Handoff — Thu Nov 19, 2026, 9:00 PM PST
+# Handoff — Thu Nov 19, 2026, 9:50 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d, 4e, 4f). Kyle's decisions: `docs/DECISIONS.md`.
@@ -26,7 +26,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **A stale Hawks row:** a `set_lineup` from Oct 23 still `awaiting_approval`; cancel it from the to-do.
 - **The veterans' later seasons still run 8-11% high** (Y1: the live refit process too; no candidate fixed it without
   costing accuracy or rank), so against a first a veteran is favoured by about 6 points of value a later season (Y1-P,
-  at the edge of the rule). The seconds' 44% shortfall is fixed in v1.5 (on drafts 2020-2025: −37% → −11%).
+  at the edge of the rule). The seconds' 44% shortfall is fixed in v1.5 (on drafts 2020-2025: −37% → −11%). **Y1-L**
+  (one era-ratio factor, about −5.5% now) failed its provisional order gate by a negligible 0.00003 and removes only
+  about 40% of the bias; nothing shipped. Its binding check on the 2027 diagonal still runs in the spring.
 - **Open from the audit:** BUG-110 (needs a real Yahoo page with an offer pending); BUG-119 / 120 / 122 (model changes,
   each needs its own pre-registered H0 study); partial: BUG-105, 118, 131.
 - **To watch:** tonight's league map (about 11:40 PM PT) and the 9 AM Hawks plan carry `nba-dynasty-v1.5` (the Trades
@@ -40,9 +42,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   branches.
 
 ## Next
-1. **The veterans' level, when Kyle picks:** a level-only correction that keeps the curve's ranking, which only later
-   seasons can test (the idea came from Y1's test origins); D2 (a teammate's first missed game) waits for enough games,
-   about late January.
+1. **The veterans' level:** Kyle had no preference after Y1-L, so nothing changes and the spring check runs. Still
+   open until April, if he asks: register more candidates for the 2027 diagonal before its data exist (the era ratio
+   explains only about 40%). D2 (a teammate's first missed game) waits for enough games, about late January.
 2. **The four open findings**, when their inputs exist (a Yahoo capture for BUG-110; H0 studies for 119 / 120 / 122).
 3. **After Apr 20, 2027:** score the holdout once (`pnpm backtest:nba:h0 --test 2027 --final-holdout`, then D1's and
-   D4's `--final-holdout` runs, Y1's origin 2026 k = 1, and the 2026 draft's first season for v1.5's pick values).
+   D4's `--final-holdout` runs, Y1's origin 2026 k = 1, `pnpm backtest:nba:y1:level --final-holdout`, and the 2026
+   draft's first season for v1.5's pick values).

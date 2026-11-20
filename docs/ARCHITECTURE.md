@@ -153,7 +153,10 @@ When a change alters what a section below says, update the section in the same c
   2015-2025, the spread values, S1 and the round means against Y1's veterans; a measurement,
   `docs/backtest/nba-y1-picks.json`), `pnpm backtest:nba:y1:fix [--record]` (Y1-F, `nba-y1-fix.ts`: the pick values
   rebuilt from recent drafts, `fitDraftWeighted` / `roundSpreadWeighted` with a window or a half-life, chosen on drafts
-  2015-2019, tested on 2020-2025; passed with half-life 2, `docs/backtest/nba-y1-fix.json`);
+  2015-2019, tested on 2020-2025; passed with half-life 2, `docs/backtest/nba-y1-fix.json`),
+  `pnpm backtest:nba:y1:level [--record | --final-holdout]` (Y1-L, `nba-y1-level.ts`: the era ratio on the live curve,
+  `eraFactors` / `eraRows`; provisional run on 2018-2025 failed one gate; `--final-holdout` scores the 2027 diagonal
+  after Apr 20 2027, `holdoutVerdict`);
   `packages/planner/src/nba/dynasty.ts` (`nbaDynastyValues`: later seasons by curve / draft slot / undrafted / none,
   flags for a lost season or an unknown age; `dynastyPlayerInputs`; `pickWindowValues` / `dynastyPickTable`) and
   `nba/trade.ts` `gradeNbaDynastyTrade` (Kyle's window: five seasons, each lineup-weighted, ±0.5 points a game; **the
