@@ -97,6 +97,56 @@ describe("the Slack read", () => {
     await close();
   });
 
+  it("a push no channel took is kept and sent at the next read, once (audit BUG-107)", async () => {
+    const { db, close, pushes } = await setup();
+    const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
+    let down = true;
+    const notify = async (p: TalkPush) => {
+      if (down) throw new Error("every push channel failed");
+      pushes.push(p);
+    };
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    const slack = new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users });
+    const POST = "C0TRADEBLOCK01:1793194269.000100";
+    // Portland's new post: the push fails, the read itself stands.
+    const r2 = await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: slack, notify, config, days: 30 });
+    expect(r2.fresh).toBe(1);
+    expect(r2.pushed).toEqual([]);
+    expect(r2.note).toMatch(/1 not delivered \(every push channel failed\), tried again at the next read$/);
+    const latest = async () => (await kinds(db, TALK_PUSHED_KIND)).sort((a, b) => b.fetchedAt.getTime() - a.fetchedAt.getTime())[0]!.payload;
+    expect(await latest()).toEqual({ ids: [], pending: [{ id: POST, since: "2026-10-28T14:00:00.000Z" }] });
+    // The next hour nothing is new, but the post is still owed its push.
+    down = false;
+    const r3 = await readSlack(db, { now: new Date("2026-10-28T15:00:00Z"), client: slack, notify, config, days: 30 });
+    expect(r3.fresh).toBe(0);
+    expect(r3.pushed).toEqual([POST]);
+    expect(pushes.map((p) => p.title)).toEqual(["League talk: Portland Trail Blazers is shopping Keegan Murray"]);
+    expect(await latest()).toEqual({ ids: [POST] });
+    // And never again.
+    const r4 = await readSlack(db, { now: new Date("2026-10-28T16:00:00Z"), client: slack, notify, config, days: 30 });
+    expect(r4.pushed).toEqual([]);
+    expect(pushes).toHaveLength(1);
+    await close();
+  });
+
+  it("a push that keeps failing is dropped after a day (the post stays on the League tab)", async () => {
+    const { db, close } = await setup();
+    const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
+    let tries = 0;
+    const notify = async () => {
+      tries++;
+      throw new Error("every push channel failed");
+    };
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ messages: first, conversations: fx.conversations, users: fx.users }), notify, config, days: 30 });
+    const slack = new RecordedSlack({ messages: fx.messages, conversations: fx.conversations, users: fx.users });
+    await readSlack(db, { now: new Date("2026-10-28T14:00:00Z"), client: slack, notify, config, days: 30 });
+    await readSlack(db, { now: new Date("2026-10-28T15:00:00Z"), client: slack, notify, config, days: 30 });
+    expect(tries).toBe(2);
+    await readSlack(db, { now: new Date("2026-10-29T14:00:00Z"), client: slack, notify, config, days: 30 });
+    expect(tries).toBe(2);
+    await close();
+  });
+
   it("a read cut off by Slack's page cap pushes nothing, like the backfill (audit BUG-045)", async () => {
     const { db, close, pushes, notify } = await setup();
     const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];

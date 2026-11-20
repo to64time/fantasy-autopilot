@@ -29,6 +29,14 @@ export const SLACK_EXCEPTION = "slack-login-required";
 export const BACKFILL_DAYS = 90;
 /** Pushes per run at most; the rest wait for the League tab. */
 export const MAX_PUSHES = 3;
+/** A post's push that no channel took is tried again at each read for this long, then left to the League tab. */
+export const PUSH_RETRY_MS = 24 * 3_600_000;
+
+/** `hawks-talk-pushed`: the posts already pushed, and those whose push failed and is tried again (since when). */
+export interface TalkPushedSnapshot {
+  ids: string[];
+  pending?: Array<{ id: string; since: string }>;
+}
 
 export interface SlackMessagesSnapshot {
   /** The `after:` day of the search. */
@@ -172,9 +180,14 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
   // A read that hit Slack's page cap (audit BUG-045: `truncated`, only the oldest dropped) is a backlog, not new talk:
   // like the backfill, it pushes nothing, so days-old posts never arrive as a burst of "new" pushes.
   const truncated = (read as { truncated?: boolean }).truncated === true;
-  if (talk && fresh.length && !backfill && !truncated && deps.push !== false && league) {
-    const freshIds = new Set(fresh.map((m) => m.id));
-    const sent = await latestPayload<{ ids: string[] }>(db, TALK_PUSHED_KIND);
+  const sent = await latestPayload<TalkPushedSnapshot>(db, TALK_PUSHED_KIND);
+  // Posts whose push no channel took at an earlier read (audit BUG-107: their messages were stored before the push, so
+  // the next hour they were no longer fresh and the push was lost for good). Tried again for a day, then dropped.
+  const waiting = (sent?.payload.pending ?? []).filter((w) => deps.now.getTime() - Date.parse(w.since) < PUSH_RETRY_MS);
+  const newTalk = fresh.length > 0 && !backfill && !truncated;
+  if (talk && (newTalk || waiting.length) && deps.push !== false && league) {
+    const freshIds = new Set(newTalk ? fresh.map((m) => m.id) : []);
+    const waitingSince = new Map(waiting.map((w) => [w.id, w.since]));
     const done = new Set(sent?.payload.ids ?? []);
     const fa = await latestPayload<FreeAgentsSnapshot>(db, "hawks-free-agents");
     const mine = league.payload.values[league.payload.myTeamId];
@@ -184,15 +197,25 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     const sells = (league.payload.sell ?? []).map((id) => mine?.players.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p).map((p) => ({ id: p.id, name: p.name, positions: p.positions }));
     const ideasWith = (teamId: string) => league.payload.ideas.filter((i) => i.teamId === teamId).length;
     const due = talkPushes(
-      talk.posts.filter((p) => freshIds.has(p.id) && !done.has(p.id)),
+      talk.posts.filter((p) => (freshIds.has(p.id) || waitingSince.has(p.id)) && !done.has(p.id)),
       { targets: [...targets].map(([id, name]) => ({ id, name })), sells, ideasWith },
     );
+    const pending: TalkPushedSnapshot["pending"] = [];
+    let failure: string | undefined;
     for (const p of due.slice(0, MAX_PUSHES)) {
-      await deps.notify(p);
-      pushed.push(p.postId);
+      try {
+        await deps.notify(p);
+        pushed.push(p.postId);
+      } catch (e) {
+        failure = (e as Error).message;
+        pending.push({ id: p.postId, since: waitingSince.get(p.postId) ?? deps.now.toISOString() });
+      }
     }
-    if (pushed.length) await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: TALK_PUSHED_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: { ids: [...done, ...pushed] } });
-    pushNote = due.length ? `; ${pushed.length} push${pushed.length === 1 ? "" : "es"}${due.length > pushed.length ? ` (${due.length - pushed.length} more on the League tab)` : ""}` : "";
+    if (pushed.length || pending.length || (sent?.payload.pending ?? []).length) {
+      await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: TALK_PUSHED_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: { ids: [...done, ...pushed], ...(pending.length ? { pending } : {}) } satisfies TalkPushedSnapshot });
+    }
+    const more = due.length - Math.min(due.length, MAX_PUSHES);
+    pushNote = due.length ? `; ${pushed.length} push${pushed.length === 1 ? "" : "es"}${more ? ` (${more} more on the League tab)` : ""}${pending.length ? `; ${pending.length} not delivered (${failure}), tried again at the next read` : ""}` : "";
   }
   const note = `${backfill ? `backfill from ${afterDay}: ` : ""}${read.messages.length} messages read (${read.pages} page${read.pages === 1 ? "" : "s"}), ${fresh.length} new${league ? "" : "; no league map yet, so no team or player matched"}${talk ? `; ${talkSummary(talk)}` : ""}${pushNote}${truncated ? "; Slack's page cap cut off older messages, so no pushes this read" : ""}`;
   return { note, fresh: fresh.length, ...(talk ? { talk } : {}), pushed, backfill };

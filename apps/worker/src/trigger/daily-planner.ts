@@ -10,8 +10,8 @@
  */
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { clearNoticesBefore, noticeSeasonStart, openPostgres } from "@fa/db";
-import { SOURCES, fetchText, parseCsv, parseGames } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, hawksPlanBookings, lockCheckBookings, notifyReleaseBooking } from "../lib/bookings";
+import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNbaSchedule } from "@fa/ingest";
+import { cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, notifyReleaseBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
 import { env } from "../lib/env";
@@ -68,6 +68,22 @@ export const dailyPlanner = schedules.task({
         } catch (e) {
           logger.error("hawks plan runs not booked", { league: league.id, error: (e as Error).message });
           errors.push({ league: league.id, message: `the Hawks' plan runs were not booked: ${(e as Error).message}` });
+        }
+        // A tip-off before the 9:00 run could cover it (a noon-Eastern matinee): one run 30 minutes before it (audit
+        // BUG-106). The schedule file is the free one `hawks-daily` reads (the same cache); no site is touched.
+        try {
+          const season = env.nbaSeason(now);
+          const file = await fetchText(SOURCES.sdvNbaSchedule.url({ season }), { cacheDir: env.rawDir(), cacheName: `sdvNbaSchedule-${season}.csv`, maxAgeMs: 24 * 3_600_000 });
+          const day = gamesOn(parseNbaSchedule(parseCsv(file.text)), easternDay(now), { regularSeasonOnly: true });
+          const early = hawksEarlyBooking(day.games.map((g) => g.tipoff), now, env.timezone(), league.id);
+          if (early) {
+            const idempotencyKey = await idempotencyKeys.create(early.idempotencyKey, { scope: "global" });
+            await tasks.trigger<typeof hawksDaily>("hawks-daily", { reason: early.reason }, { ...(early.at > now ? { delay: early.at } : {}), idempotencyKey });
+            booked.push({ league: league.id, task: "hawks-daily", at: early.at.toISOString(), reason: early.reason });
+          }
+        } catch (e) {
+          logger.error("hawks early tip-off not checked", { league: league.id, error: (e as Error).message });
+          errors.push({ league: league.id, message: `the Hawks' early tip-off (before 9:15 AM) was not checked, so no run was booked before one: ${(e as Error).message}` });
         }
       }
       // The NFL leagues, each on its own (audit BUG-080): a failure is told by the watchdog through the heartbeat below,

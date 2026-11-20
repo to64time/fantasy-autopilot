@@ -35,6 +35,22 @@ describe("the app's web push", () => {
     expect(appPayload({ title: "t".repeat(500), body: "b".repeat(9000), url: "/n/1" }).length).toBeLessThan(4000);
   });
 
+  it("trims by bytes, not characters: a long body of bullets, accents and emoji still fits (audit BUG-104)", () => {
+    const body = "• Dončić → Jokić ✓ ".repeat(100).replace(/[a-z ]/g, "é").slice(0, 1500);
+    expect(body).toHaveLength(1500);
+    expect(Buffer.byteLength(JSON.stringify(body))).toBeGreaterThan(3000);
+    const payload = appPayload({ title: "É".repeat(500), body, url: "/n/0b5f8f0e-6a0e-4a53-9c1b-0f6f5a3f3c11", tag: "move-123", badge: 3 });
+    expect(Buffer.byteLength(payload)).toBeLessThan(4000 - 200);
+    const p = JSON.parse(payload);
+    expect(body.startsWith(p.body)).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(p.body))).toBeLessThanOrEqual(3002);
+    expect(Buffer.byteLength(JSON.stringify(p.body))).toBeGreaterThan(2980);
+    // Never half an emoji.
+    expect(JSON.parse(appPayload({ title: "t", body: "🏀".repeat(1500), url: "/" })).body).toMatch(/^(?:🏀)+$/u);
+    // Plain text is as before.
+    expect(JSON.parse(appPayload({ title: "t", body: "b".repeat(9000), url: "/" })).body).toHaveLength(1500);
+  });
+
   it("makes a VAPID key pair (P-256: a 65-byte public key, a 32-byte private key)", () => {
     const k = newVapidKeys();
     expect(Buffer.from(k.publicKey, "base64url")).toHaveLength(65);

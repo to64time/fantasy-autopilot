@@ -14,6 +14,7 @@
  * A save the re-read could not confirm is pushed at once, however the pass ended.
  * Nothing here ever types a password or answers a CAPTCHA or 2FA prompt.
  */
+import { randomUUID } from "node:crypto";
 import { type Db, type SessionCheck, leagues, loadBrowserSession, recordSessionCheck, saveRefreshedSession } from "@fa/db";
 import { type ExecuteReport, type PassContext, type PassResult, PageUnavailableError, ProviderUnavailableError, TabYahooBrowser, type YahooBrowser, isSignInPage, lostSignInCookies, moveSummaries, openSession, outcomePushes, planWeek, readPass, runPass, sealSession, teamPageUrl } from "@fa/connector-yahoo";
 import type { PlayerIndex } from "@fa/players";
@@ -42,9 +43,11 @@ export interface CloudPassInput {
   deadline?: Date;
   /**
    * A push to Kyle's phone; `signal` aborts an attempt that took too long, so it never lands twice; `about` is its inbox
-   * group and kind (a session check is a system warning, a move's result an outcome).
+   * group and kind (a session check is a system warning, a move's result an outcome) and `noticeId`, the same on every
+   * try of one push: its inbox row is written once, and a try whose row shows an earlier one got through after all (the
+   * abort stops `fetch` only, not a web push under way) sends nothing (audit BUG-105).
    */
-  notify: (title: string, body: string, signal?: AbortSignal, about?: { group: "warning" | "outcome"; kind: string }) => Promise<void>;
+  notify: (title: string, body: string, signal?: AbortSignal, about?: { group: "warning" | "outcome"; kind: string; noticeId?: string }) => Promise<void>;
   /** Waits between push attempts (tests pass 0). */
   pushRetryMs?: number;
   /** How long one push attempt may take (default 10 s). */
@@ -92,7 +95,9 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
    * A push, tried three times: a push service that refuses one (ntfy rate-limits by address, and Trigger.dev's are
    * shared) must not hide the pass's own result. A push that still fails is logged on the run.
    */
-  const push = async (title: string, body: string, about: { group: "warning" | "outcome"; kind: string }): Promise<void> => {
+  const push = async (title: string, body: string, what: { group: "warning" | "outcome"; kind: string }): Promise<void> => {
+    // One inbox row for the push, whatever the number of tries.
+    const about = { ...what, noticeId: randomUUID() };
     for (let attempt = 1; ; attempt++) {
       try {
         const abort = new AbortController();

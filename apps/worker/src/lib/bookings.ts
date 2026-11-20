@@ -168,6 +168,26 @@ export function hawksPreTipBooking(tipoffs: ReadonlyArray<Date | undefined>, now
 }
 
 /**
+ * A matinee (audit BUG-106): the first run of the day is at 9:00 Pacific and the pre-tip run is booked only by that
+ * day's runs, so a noon-Eastern tip-off (Christmas, MLK Day, some weekends) locked before any plan. From the 4 AM
+ * planner, with the day's NBA tip-offs from the schedule file: when the day's first tip-off comes before the 9:00 run
+ * could cover it (earlier than 9:15 Pacific), one run 30 minutes before it, as the pre-tip run would be (the same key,
+ * so never two); at once when that instant is past and the tip-off is not. None on any other day: about one Browserless
+ * unit on a matinee day only. League-wide tip-offs: the planner does not know my roster without a read.
+ */
+export function hawksEarlyBooking(tipoffs: ReadonlyArray<Date | undefined>, now: Date, tz: string, leagueId: string): { at: Date; dueAt: Date; reason: string; idempotencyKey: string } | undefined {
+  const today = localParts(now, tz).date;
+  const covered = localInstant(today, HAWKS_PLAN_TIMES[0], tz).getTime() + 15 * 60_000;
+  const first = tipoffs.filter((t): t is Date => !!t && t > now && localParts(t, tz).date === today).sort((a, b) => a.getTime() - b.getTime())[0];
+  if (!first || first.getTime() >= covered) return undefined;
+  const dueAt = new Date(first.getTime() - HAWKS_PRE_TIP_MINUTES * 60_000);
+  const local = localParts(dueAt, tz);
+  const hhmm = `${String(local.hour).padStart(2, "0")}:${String(local.minute).padStart(2, "0")}`;
+  // Keyed on the instant it was due (a late planner fires it at `now`, which differs on every re-run).
+  return { at: dueAt > now ? dueAt : now, dueAt, reason: `${hhmm} pre-tip plan (early tip-off)`, idempotencyKey: `${leagueId}|plan|${dueAt.toISOString()}` };
+}
+
+/**
  * The quiet hours' end (Kyle, Nov 5 2026; docs/NOTIFICATIONS-APP.md): one `notify-release` run at 7:00 AM Pacific, booked
  * by the 4 AM planner, keyed by the day so a re-run books nothing twice. None once 7 AM has passed (the 15-minute sweep
  * in `scans-dispatch` covers that day).
