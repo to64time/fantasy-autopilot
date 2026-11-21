@@ -206,6 +206,31 @@ the NBA season's last matchup. Moves keep their full history on the Activity pag
    Trigger.dev and on the PC alike; Slack and, once the keys are set, the app's phones ring. With no channel set up at
    all, a push fails with "no push channel is set up".
 
+## Step 4: the team pages (Kyle, Sat Nov 21 2026)
+Kyle: "i want this to be an app i can click on everyday and it show me my team and all the info". His answers, multiple
+choice: **a tab per team**, opening on the Hawks, with HypeSeason and the inbox beside it; on a team's page **all four**
+groups, **"have front office on top"**: the front office, then the lineup and matchup, then injuries and league news,
+then standings and the season. The app was not on his Home Screen yet.
+
+- **`/app`** opens the first team's tab (the Hawks); `/app/<league>` is a team's page. A bar of tabs on top: one per
+  league in the registry, Hawks first, then **Inbox**. The manifest's start page becomes `/app` (its `id` stays, so the
+  app is the same app); the top bar gets a **Today** link.
+- **The Hawks page**, top to bottom, each section from the snapshots the site already reads, with its time:
+  - a line when something waits on Kyle (the to-do's Needs you), linking to the inbox;
+  - **Front office:** payroll and cap band with the room under each line (FODS's read; flagged stale when FODS's read
+    is more than two days old), the contracts board's counts, the next deadlines, the top trade ideas of the night;
+  - **Today:** the matchup (score expected, win chance), the lineup's state, the six starters with tip-off times in PT
+    and their projection, the bench;
+  - **Injuries and league news:** my players on ESPN's injury list (status, injury, return date, the note), and the
+    league's Slack talk that names my team or my players (else the newest trade-block and deal posts);
+  - **Standings and season:** record, rank of 30, Fantrax's playoff odds, points for and against, and the teams around
+    mine.
+- **The HypeSeason page**: the same order. Front office: the trade deadline and the week's trade ideas. This week: the
+  matchup, win chance, the lineup and its state. Injuries: my players with a status. Season: record, playoff and title
+  odds, and the playoff table.
+- Read-only: every button and every detail stays on the league's pages, linked from each section. Pure shaping in
+  `apps/web/lib/today.ts` with tests; no new table, no new job, $0.
+
 ## Open
 - None blocking. Later, by Kyle's word: notifications on the PC's browser (where buttons do show); Declarative Web
   Push if the service worker ever proves unreliable on iOS.

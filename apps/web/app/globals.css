@@ -215,3 +215,9 @@ td.wrap-text { min-width: 180px; }
 .leaguecard:hover { color: var(--ink); box-shadow: 0 2px 0 var(--ink); }
 .leaguecard .section { border-top: 1px solid var(--line); padding-top: 12px; }
 .prose p + p { margin-top: 8px; }
+
+/* The app's team pages (Step 4, Nov 21 2026): the needs-you line and each section's links onward. */
+a.card.needs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; text-decoration: none; border-color: var(--bad); }
+a.card.needs:hover { color: var(--ink); background: var(--bad-soft); }
+.more { display: flex; flex-wrap: wrap; gap: 6px 18px; border-top: 1px solid var(--line-soft); padding-top: 10px; font-weight: 600; }
+.more a { display: inline-flex; align-items: center; min-height: 44px; }

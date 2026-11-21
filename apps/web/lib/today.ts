@@ -1,0 +1,192 @@
+/**
+ * The app's team pages (Kyle, Nov 21 2026; docs/NOTIFICATIONS-APP.md → Step 4): a tab per team, "front office on top",
+ * then the lineup and matchup, injuries and league news, standings and the season. Pure shaping of the snapshots the
+ * site already reads, so it is tested without a database; the page loads them.
+ */
+import type { FodsCapPage } from "@fa/connector-fods";
+import type { LeagueTalk, TalkPost } from "@fa/planner/nba-league-talk";
+import { type Cap, CAP_BAND_LABEL, capSheet } from "@fa/rules";
+import type { NflPlan } from "./nfl";
+
+/** A league's tab: the Hawks first (they play nearly every day), then the rest in the registry's order. */
+export function tabOrder<T extends { id: string; sport: string }>(leagues: readonly T[]): T[] {
+  return [...leagues].sort((a, b) => Number(b.sport === "nba") - Number(a.sport === "nba"));
+}
+
+/** A team's name without the league's in brackets: "Atlanta Hawks (The Dynasty Association)" → "Atlanta Hawks". */
+export function teamLabel(name: string): string {
+  return name.replace(/\s*\([^)]*\)\s*$/, "").trim() || name.trim();
+}
+
+/** A tab's label: the team name's last word when it has several ("Atlanta Hawks" → "Hawks"), else the name. */
+export function tabLabel(name: string): string {
+  const words = teamLabel(name).split(/\s+/);
+  return words.length > 1 ? words[words.length - 1]! : words[0]!;
+}
+
+/** FODS's salaries count as stale after two days (the nightly read); the page says so beside the numbers. */
+export const CAP_STALE_MS = 2 * 86_400_000;
+
+export interface CapSummary {
+  payroll: number;
+  band: string;
+  /** Each line and the room under it (negative = over it), the cap's own order. */
+  lines: Array<{ label: string; room: number }>;
+  asOf: Date;
+  stale: boolean;
+}
+
+export function capSummary(input: { page: FodsCapPage; cap: Cap | undefined; fetchedAt: Date; now: Date }): CapSummary | undefined {
+  if (input.page.payroll === undefined || !input.cap) return undefined;
+  const sheet = capSheet(input.cap, input.page.payroll);
+  return {
+    payroll: sheet.payroll,
+    band: CAP_BAND_LABEL[sheet.band],
+    lines: sheet.lines.filter((l) => l.id !== "floor").map((l) => ({ label: l.label, room: l.room })),
+    asOf: input.fetchedAt,
+    stale: input.now.getTime() - input.fetchedAt.getTime() > CAP_STALE_MS,
+  };
+}
+
+/** A starter or bench row of the Hawks' daily plan, as stored (the plan carries more than the site's type names). */
+export interface HawksPlanRow {
+  slot: string;
+  id?: string;
+  name: string;
+  expected: number;
+  note: string;
+  pPlay?: number;
+  tipoff?: string;
+  athleteId?: string;
+}
+
+/** The day's flag for a player in a word, from the plan's note: "no game", "GTD", "OUT", "OFS", or none. */
+export function dayFlag(row: Pick<HawksPlanRow, "note" | "pPlay">): string | undefined {
+  if (/no game today/.test(row.note)) return "no game";
+  const tag = row.note.match(/:\s*(GTD|OUT|OFS|DTD)\b/);
+  if (tag) return tag[1];
+  if (/treated as no game/.test(row.note)) return "no game";
+  return undefined;
+}
+
+/** An ESPN injury row as the `nba-injuries-live` snapshot stores it. */
+export interface InjuryRow {
+  name: string;
+  team?: string;
+  status: string;
+  injury?: string;
+  comment?: string;
+  athleteId?: string;
+  returnDate?: string;
+  fantasyStatus?: string;
+  updatedAt?: string;
+}
+
+/** My players on ESPN's injury list, matched by ESPN id only (never by a guessed name); starters first. */
+export function myInjuries(players: ReadonlyArray<Pick<HawksPlanRow, "name" | "athleteId" | "slot">>, rows: readonly InjuryRow[]): Array<InjuryRow & { slot: string }> {
+  const byId = new Map(rows.filter((r) => r.athleteId).map((r) => [r.athleteId!, r]));
+  const out: Array<InjuryRow & { slot: string }> = [];
+  for (const p of players) {
+    const r = p.athleteId ? byId.get(p.athleteId) : undefined;
+    if (r) out.push({ ...r, name: p.name, slot: p.slot });
+  }
+  return out.sort((a, b) => Number(a.slot === "BN") - Number(b.slot === "BN"));
+}
+
+/** Slack's markup out of a post for a one-line preview: emoji codes, bold and links. */
+export function plainSlack(text: string): string {
+  return text
+    .replace(/<([^|>]+)\|([^>]+)>/g, "$2")
+    .replace(/<(https?:[^>]+)>/g, "$1")
+    .replace(/<!(channel|here|everyone)>/g, "")
+    .replace(/<@[A-Z0-9]+>/g, "@owner")
+    .replace(/:[a-z0-9_+-]+:/g, "")
+    .replace(/[*_~]([^*_~\n]+)[*_~]/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const NEWSY: ReadonlyArray<TalkPost["kind"]> = ["trade-block", "deal", "announcement", "agent"];
+
+/**
+ * The league's talk for the page: the posts that name my team or one of my players (not my own), newest first; when
+ * none do, the newest trade-block, deal, announcement and agent posts, with `aboutMe` false so the page says which.
+ */
+export function talkForMe(talk: Pick<LeagueTalk, "posts">, myTeamId: string | undefined, myPlayerIds: ReadonlySet<string>, limit = 4): { posts: TalkPost[]; aboutMe: boolean } {
+  const newest = [...talk.posts].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const names = (p: TalkPost) => [...p.mentions, ...p.wants, ...p.shopping];
+  const aboutMe = newest.filter((p) => !p.mine && (names(p).some((m) => myPlayerIds.has(m.id) || (myTeamId !== undefined && m.teamId === myTeamId)) || (myTeamId !== undefined && p.withTeamId === myTeamId)));
+  if (aboutMe.length) return { posts: aboutMe.slice(0, limit), aboutMe: true };
+  return { posts: newest.filter((p) => !p.mine && NEWSY.includes(p.kind)).slice(0, limit), aboutMe: false };
+}
+
+export interface StandingRow {
+  teamId: string;
+  name: string;
+  rank: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  pointsFor: number;
+  pointsAgainst?: number;
+  playoffOdds?: number;
+}
+
+/** The leader and the teams around mine (`around` either side), by rank; `gapBefore` marks a skipped stretch. */
+export function standingsAround(rows: readonly StandingRow[], myTeamId: string | undefined, around = 2): { rows: Array<StandingRow & { me: boolean; gapBefore: boolean }>; mine?: StandingRow } {
+  const sorted = [...rows].sort((a, b) => a.rank - b.rank);
+  const i = sorted.findIndex((r) => r.teamId === myTeamId);
+  if (i < 0) return { rows: sorted.slice(0, 5).map((r) => ({ ...r, me: false, gapBefore: false })) };
+  const keep = new Set<number>([0]);
+  for (let k = Math.max(0, i - around); k <= Math.min(sorted.length - 1, i + around); k++) keep.add(k);
+  const idx = [...keep].sort((a, b) => a - b);
+  return {
+    rows: idx.map((k, n) => ({ ...sorted[k]!, me: k === i, gapBefore: n > 0 && k - idx[n - 1]! > 1 })),
+    mine: sorted[i],
+  };
+}
+
+/** "10-25" ("10-25-1" with ties). */
+export const wl = (r: { wins: number; losses: number; ties: number }) => `${r.wins}-${r.losses}${r.ties ? `-${r.ties}` : ""}`;
+
+/** Whole days from `today` to `date` (both "YYYY-MM-DD"); negative once it has passed. */
+export function daysTo(today: string, date: string): number {
+  return Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+}
+
+/** The NFL roster's players with an injury status this week (Q, D, O, IR...), starters first. */
+export function nflInjuries(plan: Pick<NflPlan, "lineup" | "forecasts">): Array<{ name: string; position: string; team?: string; status: string; slot: string }> {
+  return plan.lineup
+    .map((a) => ({ slot: a.slot, f: plan.forecasts[a.playerId] }))
+    .filter((x): x is { slot: string; f: NonNullable<typeof x.f> } => !!x.f && x.f.status.trim() !== "")
+    .map(({ slot, f }) => ({ name: f.name, position: f.position, ...(f.team ? { team: f.team } : {}), status: f.status, slot }))
+    .sort((a, b) => Number(a.slot === "BN" || a.slot === "IR") - Number(b.slot === "BN" || b.slot === "IR"));
+}
+
+/** NFL injury codes in words. */
+export const NFL_STATUS: Record<string, string> = { Q: "Questionable", D: "Doubtful", O: "Out", IR: "Injured reserve", PUP: "PUP", NA: "Not active", SUSP: "Suspended" };
+
+/** A lineup row's state in a few words for the team page, naming the platform ("saved on Fantrax"). */
+export function lineupState(status: string, platform: string): string {
+  const map: Record<string, string> = {
+    confirmed: `saved on ${platform}`,
+    reported_done: "set by you",
+    submitted: "approved, being saved",
+    awaiting_approval: "waiting for your Approve",
+    alerted: "waiting for you",
+    proposed: "planned, not sent",
+    failed: "not saved",
+    expired: "expired",
+    cancelled: "cancelled",
+  };
+  return map[status] ?? status.replace(/_/g, " ");
+}
+
+/** "2026-11-22" → "Nov 22". */
+export function shortDate(day: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : day;
+}
+
+/** A plan older than this is flagged on the page: no newer plan has run. */
+export const PLAN_STALE_MS = 2 * 86_400_000;
+

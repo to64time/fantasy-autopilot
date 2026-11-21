@@ -217,3 +217,7 @@ Kept verbatim so nothing of the old wording is lost.
   Ctrl+C and Ctrl+V himself at the moment named, so the value never enters a chat transcript; everything around it
   is done for him. Never read a secret off his screen into the chat.
 
+**Nov 21**
+- The app opens on his teams: "i want this to be an app i can click on everyday and it show me my team and all the
+  info". A tab per team, the Hawks first, the inbox beside them; every group on a team's page with "front office on top"
+  (`docs/NOTIFICATIONS-APP.md` → Step 4, `/app`).

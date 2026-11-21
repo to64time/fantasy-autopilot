@@ -395,7 +395,17 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   (add / on-off / delete, `addScan` / `changeScan`, `lib/scan-form.ts`), and for NFL leagues the
   preferences (`savePreferences` → `updatePreferences`: protected players ticked from my roster in the newest roster
   read, hidden pickup positions, the two margins, declined / pending trade notes); mode, rules and schedule stay
-  file-only. Global pages: Activity (every league), Exceptions, System; the old `/team`, `/hawks`, `/matchup`, `/trades`
+  file-only. **The app's team pages (Kyle, Nov 21 2026; NOTIFICATIONS-APP.md → Step 4):** `/app` redirects to the first
+  team's tab, `/app/<league>` is a team's page (`app/app/layout.tsx`: a tab per league, the Hawks first by
+  `lib/today.ts` `tabOrder`, then Inbox with the needs-you count; the manifest's start page and the top bar's Today
+  link). Read-only, from the snapshots the league pages read, "front office on top": the Hawks' cap (`capSummary`:
+  FODS's payroll against the CBA's lines, flagged stale after two days), the contracts board's counts, the next
+  deadlines and the night's open trade ideas; today's matchup, lineup row (`lineupState`) and starters with tip-off
+  in PT; my players on ESPN's injury list (`myInjuries`, by ESPN id only) and the Slack talk naming my team or players
+  (`talkForMe`, else the newest trade-block / deal / announcement posts); the standings around mine (`standingsAround`;
+  Fantrax's playoff % is left out, its numbers do not fit the records). HypeSeason: the trade deadline and open ideas,
+  the week's matchup, lineup row and starters (a plan over two days old is flagged), the roster's injury statuses, the
+  playoff and title odds. Global pages: Activity (every league), Exceptions, System; the old `/team`, `/hawks`, `/matchup`, `/trades`
   (query kept), `/scorecard` redirect to the league pages. Approval links (`/a/<token>`), Slack endpoint; the Trades
   page grades any offer from the latest snapshot with `gradeTrade`, no live data on Vercel; **the trade center (item 7,
   Oct 27)**: every idea of the week (all, Kyle's choice) with filters team / position / shape / they gain +1/week
