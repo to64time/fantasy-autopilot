@@ -37,4 +37,8 @@ private to Kyle): the Hawks tab, the HypeSeason tab, the Hawks lineup page and t
    page's ideas as cards (market figures as chips, the buttons kept). The Brainstorm and the Hawks Trades page take
    the theme as they are. Nothing wider than the phone: tiles wrap long words and links, tags wrap (the cap's long
    league-fee tag pushed the page sideways before), big numbers never split.
-4. **Home, the inbox and the to-do** (the inbox as in the mockup: needs-you cards, the Approve card, earlier today).
+4. **Home, the inbox and the to-do** (Kyle: "yes pr and merge step 3 and start step 4"). Built: Home and the inbox on
+   the dark band with the team tabs (Home adds Activity, Exceptions, System and Phone; the inbox its league filters,
+   team names without the league in brackets); every to-do item a card with its league's badge (ATL red, HYPE
+   purple; `lib/today.ts` `teamAbbr`) and its buttons as before; "Needs you" in red; the feed under "Earlier"; the
+   league cards in their team's color, opening the team page.

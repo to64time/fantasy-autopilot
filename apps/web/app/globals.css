@@ -285,3 +285,11 @@ ul.prows { list-style: none; margin: 0; padding: 0; display: flex; flex-directio
 .more a { display: inline-flex; align-items: center; min-height: 44px; }
 .note-line { font-size: 12px; font-weight: 600; }
 .slot-l { font-family: var(--display); font-style: italic; font-weight: 900; color: var(--go); }
+
+/* The to-do and the inbox (step 4): a card per item with its league's badge. */
+.todo-card { display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border-radius: var(--radius); padding: 12px; }
+.todo-card .badge { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: #FFFFFF; font-family: var(--display); font-style: italic; font-weight: 900; font-size: 14px; }
+.todo-card .what { flex: 1; min-width: 0; }
+.todo-card .ctx { font-size: 12px; font-weight: 600; color: var(--muted); }
+.todo-card .title { font-size: 17px; font-weight: 700; margin-top: 2px; overflow-wrap: anywhere; }
+.todo-card .detail { font-size: 14px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }

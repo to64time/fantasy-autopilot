@@ -52,6 +52,12 @@ entries as they were written.
   Cap and League pages were wider than the phone (581 / 517 px of 390: a never-wrapping tag, a long Slack link in a
   tile, a number split after its minus); fixed in the stylesheet, every page 390 wide after. Typecheck and the site's
   tests pass. Committed; waits for PR #120 to merge before its push.
+- **PR #120** (steps 1 and 2) CI green 2:59 PM, merged 3:00 PM PST. Kyle: "yes pr and merge step 3 and start step 4":
+  PR #121 opened for step 3.
+- **Redesign step 4:** Home and the inbox on the dark band with the team tabs (Home: Activity, Exceptions, System,
+  Phone; the inbox: its league filters), the to-do as cards with each league's badge, "Needs you" in red, the feed
+  under "Earlier", the league cards in team colors opening the team page. Rendered locally with two of the day's real
+  alerts in the inbox; every page 390 wide; typecheck and the site's tests pass. Committed after PR #121.
 
 ## Session 4f, continued, Thu Nov 19 (9:30-9:50 PM PST) — Y1-L, the veterans' level-only correction (branch `claude/adoring-wright-hxycan`)
 - **Kyle: "start the veterans' level-only correction study".** PR #115 (the handoff) had merged at 9:09 PM PST; the

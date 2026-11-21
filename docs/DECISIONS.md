@@ -231,5 +231,5 @@ Kept verbatim so nothing of the old wording is lost.
   now"; "but i like the layout" (the mockups' layout is the build). `docs/REDESIGN.md`.
 - A trade idea on a team page: "when i click on trade ideas i want that to open up the trade page" (the Trades page,
   with the idea loaded). Redesign step 1: "PR and merge". Step 2: "start step 2", then "yes pr and merge step 2"
-  (shipped with step 1 in PR #120).
+  (shipped with step 1 in PR #120). Step 3: "start step 3", then "yes pr and merge step 3 and start step 4" (PR #121).
 
