@@ -230,5 +230,6 @@ Kept verbatim so nothing of the old wording is lost.
   think is best" (small rounding on cards, square scorebug and tabs; HypeSeason purple); "no need for headshots right
   now"; "but i like the layout" (the mockups' layout is the build). `docs/REDESIGN.md`.
 - A trade idea on a team page: "when i click on trade ideas i want that to open up the trade page" (the Trades page,
-  with the idea loaded). Redesign step 1: "PR and merge".
+  with the idea loaded). Redesign step 1: "PR and merge". Step 2: "start step 2", then "yes pr and merge step 2"
+  (shipped with step 1 in PR #120).
 

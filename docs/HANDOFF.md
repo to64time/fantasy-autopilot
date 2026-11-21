@@ -27,8 +27,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   site's tests pass. PR #120 (Kyle: "PR and merge"), merging once CI is green; Vercel deploys main. The mockups: the
   Design canvas "Autopilot redesign concepts" (his Claude artifacts).
 - **The redesign, step 2** (Kyle: "start step 2"): the league pages' header as the team band, the Hawks lineup as the
-  mockup, the NFL lineup in rows, both matchup pages on the scorebug. Rendered locally; checks pass. Committed on the
-  branch after step 1; its PR waits on Kyle's look at step 1 and his word.
+  mockup, the NFL lineup in rows, both matchup pages on the scorebug. Rendered locally; checks pass. Kyle: "yes pr and
+  merge step 2": it ships in PR #120 with step 1.
 
 ## Broken or waiting
 - **Sunday's lineup is at risk:** the open sign-in prompt holds the Sun Nov 22 8:30 AM PT HypeSeason plan (a "plan held"
