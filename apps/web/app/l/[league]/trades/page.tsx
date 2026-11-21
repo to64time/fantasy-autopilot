@@ -145,21 +145,27 @@ export default async function Trades({ params, searchParams }: { params: Promise
           {filterQuery(filters) ? <a href={base}>Clear</a> : null}
         </form>
         {snap.ideas.length === 0 ? <p className="empty" style={{ margin: "0 8px" }}>None clear the bar (helps me by 1.5+ points a week without hurting the other side; one-for-one and two-for-one).</p> : shown.length === 0 ? <p className="empty" style={{ margin: "0 8px" }}>No idea matches these filters.</p> : (
-          <div className="scroll">
-            <table>
-              <thead><tr><th scope="col">Team</th><th scope="col">Shape</th><th scope="col">Give</th><th scope="col">Get</th><th scope="col" className="r">Me /wk</th><th scope="col" className="r">Them /wk</th>{withMarket ? <><th scope="col" className="r">Mkt give</th><th scope="col" className="r">Mkt get</th><th scope="col" className="r">P(accept)</th><th scope="col" className="r">EV</th><th scope="col">Tags</th></> : null}<th scope="col"><span className="sr-only">Like or decline</span></th></tr></thead>
-              <tbody>{shown.map((i, k) => (
-                <tr key={k}>
-                  <td><a href={`${base}?team=${i.team}&give=${i.offer.give.join(",")}&get=${i.offer.get.join(",")}`}>{teamName(l, i.team)}</a></td>
-                  <td>{i.shape ?? "1-for-1"}</td>
-                  <td>{i.giveNames.join(" + ")}</td><td>{i.getNames.join(" + ")}</td>
-                  <td className="r">{signed(i.grade.mine.perWeek)}</td><td className="r">{signed(i.grade.theirs.perWeek)}</td>
-                  {withMarket ? <><td className="r">{i.acceptance ? i.acceptance.marketGive.toFixed(0) : "–"}</td><td className="r">{i.acceptance ? i.acceptance.marketGet.toFixed(0) : "–"}</td><td className="r">{i.acceptance ? `${Math.round(100 * i.acceptance.pAccept)}%` : "–"}</td><td className="r">{i.acceptance ? i.acceptance.ev.toFixed(2) : "–"}</td><td>{i.tags?.join(", ") ?? ""}</td></> : null}
-                  <td><IdeaButtons idea={i} period={snap.periodKey} league={l.id} filters={filters} /></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
+          <ul className="prows">
+            {shown.map((i, k) => (
+              <li key={k} className="idea-card">
+                <div className="top"><a href={`${base}?team=${i.team}&give=${i.offer.give.join(",")}&get=${i.offer.get.join(",")}`}>{teamName(l, i.team).toUpperCase()} · {(i.shape ?? "1-for-1").toUpperCase()}</a><span className="good">{signed(i.grade.mine.perWeek)} A WEEK</span></div>
+                <div className="cols">
+                  <div><div className="side">YOU GIVE</div>{i.giveNames.map((n) => <div key={n} style={{ fontWeight: 600 }}>{n}</div>)}</div>
+                  <div><div className="side">YOU GET</div>{i.getNames.map((n) => <div key={n} className="good" style={{ fontWeight: 600 }}>{n}</div>)}</div>
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  <span className="chip">them {signed(i.grade.theirs.perWeek)} a week</span>
+                  {withMarket && i.acceptance ? <>
+                    <span className="chip">market {i.acceptance.marketGive.toFixed(0)} for {i.acceptance.marketGet.toFixed(0)}</span>
+                    <span className="chip good">P(accept) {Math.round(100 * i.acceptance.pAccept)}%</span>
+                    <span className="chip">EV {i.acceptance.ev.toFixed(2)}</span>
+                  </> : null}
+                  {i.tags?.map((t) => <span key={t} className="chip warn">{t}</span>)}
+                </div>
+                <IdeaButtons idea={i} period={snap.periodKey} league={l.id} filters={filters} />
+              </li>
+            ))}
+          </ul>
         )}
         <ul className="notes" style={{ margin: "8px 8px 0", paddingLeft: 18 }}>
           <li>👍 puts the proposal on your to-do and stops it coming back (a pending trade note); 👎 adds a declined note so it is never suggested again. Both notes are on Settings, where you can remove them.{snap.ideas.length > openIdeas.length ? ` ${snap.ideas.length - openIdeas.length} of this week's ideas are hidden: liked or declined since Tuesday.` : ""}</li>

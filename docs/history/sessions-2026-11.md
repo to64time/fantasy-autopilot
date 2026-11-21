@@ -45,8 +45,13 @@ entries as they were written.
 - **Redesign step 2** (Kyle: "start step 2"): the league pages' header as the team band (TODAY / MENU), the Hawks lineup
   as the mockup (the starting six as cards, the bench, the G-League; the season table and the lineup history below),
   the NFL lineup as rows, both matchup pages on the scorebug (`components/Broadcast.tsx`). Rendered locally (all four
-  pages 200, no server errors); typecheck and the site's tests pass. Committed on the branch; not pushed while PR #120
-  is open.
+  pages 200, no server errors); typecheck and the site's tests pass. Kyle: "yes pr and merge step 2": pushed into PR
+  #120 with step 1.
+- **Redesign step 3** (Kyle: "start step 3"): table headers on the deep bar, the Cap page's front-office header, the
+  League page's deadline countdowns and idea cards, the NFL Trades page's idea cards. Found on the local render: the
+  Cap and League pages were wider than the phone (581 / 517 px of 390: a never-wrapping tag, a long Slack link in a
+  tile, a number split after its minus); fixed in the stylesheet, every page 390 wide after. Typecheck and the site's
+  tests pass. Committed; waits for PR #120 to merge before its push.
 
 ## Session 4f, continued, Thu Nov 19 (9:30-9:50 PM PST) — Y1-L, the veterans' level-only correction (branch `claude/adoring-wright-hxycan`)
 - **Kyle: "start the veterans' level-only correction study".** PR #115 (the handoff) had merged at 9:09 PM PST; the

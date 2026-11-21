@@ -31,5 +31,10 @@ private to Kyle): the Hawks tab, the HypeSeason tab, the Hawks lineup page and t
    the G-League; the season detail table and the lineup history below); the NFL best lineup as rows (slot, kickoff,
    range, status); both matchup pages on the scorebug (`components/Broadcast.tsx`, shared with the team pages), the
    Hawks' likely range and their starters, the NFL swing players and the playoff race with bars.
-3. **Trades, cap, league and brainstorm pages.**
+3. **Trades, cap, league and brainstorm pages** (Kyle: "start step 3"). Built: every table's header row on the deep
+   bar (all pages); the Cap page's header as the front office (payroll, the band, each line as a tile); the League
+   page's deadlines as countdown tiles and its trade ideas as cards (tags and Grade / 👍 / 👎 kept); the NFL Trades
+   page's ideas as cards (market figures as chips, the buttons kept). The Brainstorm and the Hawks Trades page take
+   the theme as they are. Nothing wider than the phone: tiles wrap long words and links, tags wrap (the cap's long
+   league-fee tag pushed the page sideways before), big numbers never split.
 4. **Home, the inbox and the to-do** (the inbox as in the mockup: needs-you cards, the Approve card, earlier today).
