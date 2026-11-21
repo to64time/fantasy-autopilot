@@ -111,7 +111,7 @@ small { font-size: 13px; }
 .item .ctx { font-size: 13px; font-weight: 600; color: var(--muted); }
 .item .title { font-size: 18px; font-weight: 700; margin-top: 2px; overflow-wrap: anywhere; }
 .item .detail { color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
-.tag { display: inline-flex; align-items: center; font-size: 13px; font-weight: 700; border-radius: 999px; padding: 4px 10px; white-space: nowrap; background: var(--chip); color: var(--ink-2); }
+.tag { display: inline-flex; align-items: center; font-size: 13px; font-weight: 700; border-radius: 999px; padding: 4px 10px; white-space: normal; max-width: 100%; background: var(--chip); color: var(--ink-2); }
 .tag.warn { background: var(--warn-soft); color: var(--warn); }
 .tag.good { background: var(--go-soft); color: var(--go); }
 .tag.bad { background: var(--bad-soft); color: var(--bad); }
@@ -229,14 +229,14 @@ body:has(.bc-band) > .topbar { display: none; }
 .ticker .items { padding: 6px 12px; color: var(--ink-2); text-transform: uppercase; }
 .sec-h { margin: 0; font-family: var(--display); font-style: italic; font-weight: 900; font-size: 20px; text-transform: uppercase; }
 .num-xl { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 44px; line-height: 1; }
-.num-l { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 26px; line-height: 1; }
+.num-l { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 26px; line-height: 1; white-space: nowrap; overflow-wrap: normal; }
 .box { background: var(--surface); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.tile { background: var(--surface-2); border-radius: var(--radius); padding: 10px; min-width: 0; }
+.tile { background: var(--surface-2); border-radius: var(--radius); padding: 10px; min-width: 0; overflow-wrap: anywhere; }
 .tile.alert { background: var(--bad-soft); }
 .tile .lbl { font-size: 11px; font-weight: 600; color: var(--muted); }
-.tile .val { font-family: var(--display); font-style: italic; font-weight: 800; font-size: 22px; }
+.tile .val { font-family: var(--display); font-style: italic; font-weight: 800; font-size: 20px; white-space: nowrap; overflow-wrap: normal; }
 .tile .txt { font-size: 12px; color: var(--muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tile.alert .txt { color: #FFD9DC; }
 .chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: var(--radius); font-size: 12px; font-weight: 700; background: var(--chip); color: var(--ink-2); }
@@ -249,9 +249,17 @@ body:has(.bc-band) > .topbar { display: none; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; color: var(--ink-2); }
 a.idea { display: block; background: var(--surface-2); border-radius: var(--radius); padding: 12px; color: var(--ink); text-decoration: none; }
 a.idea:hover { color: var(--ink); outline: 2px solid var(--go); }
-.idea .top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
-.idea .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-.idea .side { font-size: 11px; color: var(--muted); }
+.idea .top, .idea-card .top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.idea .cols, .idea-card .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.idea .side, .idea-card .side { font-size: 11px; color: var(--muted); }
+.idea-card { background: var(--surface-2); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.idea-card .top a { color: var(--muted); }
+.idea-card .tag { margin-top: 4px; }
+/* Tables in the broadcast look (step 3): the header row on the deep bar, a soft hover. */
+thead th { background: var(--bar); border-bottom-color: var(--bar); }
+thead th:first-child { border-top-left-radius: 4px; }
+thead th:last-child { border-top-right-radius: 4px; }
+tbody tr:hover td { background: rgba(255, 255, 255, 0.025); }
 a.needs-strip { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--radius); background: var(--bad-soft); color: #FFD9DC; text-decoration: none; }
 a.needs-strip:hover { color: #FFFFFF; }
 .needs-strip .k { font-family: var(--display); font-style: italic; font-weight: 900; color: var(--bad); text-transform: uppercase; white-space: nowrap; }

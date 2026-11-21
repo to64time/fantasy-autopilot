@@ -8,6 +8,7 @@ import { latestReadRequest, latestSnapshot, leagueOr404 } from "@/lib/data";
 import { when } from "@/lib/format";
 import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
 import { capView } from "@/lib/hawks-trade";
+import { millions } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
@@ -48,16 +49,22 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
         <h2 id="sheet" className="eyebrow">Cap sheet · {page.season ?? rs.cap?.season}</h2>
         {view ? (
           <>
-            <div style={{ fontSize: 22 }} className="num"><b>{money(view.sheet.payroll)}</b> payroll · {CAP_BAND_LABEL[view.sheet.band]}</div>
+            <div className="row" style={{ alignItems: "baseline", gap: 10 }}>
+              <span className="num-xl">{millions(view.sheet.payroll)}</span>
+              <span className="chip warn">{CAP_BAND_LABEL[view.sheet.band].toUpperCase()}</span>
+            </div>
             <div className="row">
               {page.needBilling ? <span className="tag bad">Needs billing: an unpaid roster scores no points (CBA Pg. 3)</span> : page.needBilling === false ? <span className="tag good">Billing paid</span> : null}
               <span className="tag">League fee over the cap ≈ ${view.sheet.fee.toFixed(2)} (estimate: the league&apos;s Salary Calculator decides)</span>
             </div>
-            <div className="scroll">
-              <table>
-                <thead><tr><th scope="col">Line</th><th scope="col" className="r">At</th><th scope="col" className="r">Room under it</th></tr></thead>
-                <tbody>{view.sheet.lines.map((x) => <tr key={x.id}><td>{x.label}</td><td className="r num">{money(x.at)}</td><td className={`r num ${x.room < 0 ? "bad" : ""}`}>{money(x.room)}</td></tr>)}</tbody>
-              </table>
+            <div className="tiles">
+              {view.sheet.lines.map((x) => (
+                <div key={x.id} className="tile">
+                  <div className="lbl">{x.label.toUpperCase()} · {millions(x.at)}</div>
+                  <div className={`val ${x.room < 0 ? "bad" : ""}`}>{millions(x.room)}</div>
+                  <div className="txt">room under it</div>
+                </div>
+              ))}
             </div>
             {view.disagreements.length ? <p className="warn">FODS shows different room: {view.disagreements.map((d) => `${d.line} ${money(d.fods)} on FODS, ${money(d.cba)} from the CBA's line`).join("; ")}.</p> : <p className="notes">FODS&apos;s own space to each line agrees with the CBA&apos;s bands.</p>}
             <details>

@@ -17,7 +17,6 @@ export const dynamic = "force-dynamic";
 
 const pacificDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(d);
 const TIMELINE_LABEL: Record<string, string> = { contender: "Contender", middle: "Middle", rebuilder: "Rebuilder" };
-const SALARY_TONE: Record<string, string> = { legal: "good", illegal: "bad", unclear: "warn", unknown: "warn", unchecked: "" };
 
 /**
  * The Hawks' League tab (Kyle, Oct 27 2026; League Intelligence, the Trade Desk and Operations in
@@ -66,13 +65,15 @@ export default async function League({ params, searchParams }: { params: Promise
       <section className="card stack-sm" aria-labelledby="deadlines">
         <h2 id="deadlines" className="eyebrow">Deadlines (Operations)</h2>
         {deadlines.length ? (
-          <ul className="stack-sm" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {deadlines.map((d) => (
-              <li key={d.id} className={d.daysLeft <= 14 ? "warn" : undefined}>
-                <b>{whenText(d)}</b>: {d.title} <span className="muted">({d.owner ?? "Operations"}; CBA {d.source.locator})</span>
-              </li>
+          <div className="tiles two">
+            {[...deadlines].sort((a, b) => a.date.localeCompare(b.date)).map((d) => (
+              <div key={d.id} className={`tile ${d.daysLeft <= 14 ? "alert" : ""}`}>
+                <div className={`num-l ${d.daysLeft <= 14 ? "bad" : ""}`}>{d.daysLeft === 0 ? "TODAY" : `${d.daysLeft} DAY${d.daysLeft === 1 ? "" : "S"}`}</div>
+                <div style={{ fontSize: 13, marginTop: 4 }}><b>{whenText(d)}</b>: {d.title}</div>
+                <div className="lbl" style={{ marginTop: 4 }}>{d.owner ?? "Operations"} · {d.source.locator}</div>
+              </div>
             ))}
-          </ul>
+          </div>
         ) : <p className="empty">No dated deadline left this season.</p>}
         {s.calendar.undated.length ? <p className="notes">Announced later on Slack: {s.calendar.undated.map((u) => u.title).join("; ")}.</p> : null}
       </section>
@@ -111,23 +112,31 @@ export default async function League({ params, searchParams }: { params: Promise
         {ideas.length === 0 ? (
           <p className="empty">{s.ideas.length === 0 ? "None clear the bar tonight (+0.5 lineup points a game for you across five seasons, nothing lost for them across their window)." : "No idea matches these filters."}</p>
         ) : (
-          <div className="scroll">
-            <table>
-              <thead><tr><th scope="col">Team</th><th scope="col">Shape</th><th scope="col">Give</th><th scope="col">Get</th><th scope="col" className="r">Me /g</th><th scope="col" className="r">Them /g</th><th scope="col">Salaries</th><th scope="col"><span className="sr-only">Grade, like or decline</span></th></tr></thead>
-              <tbody>{ideas.map((i) => (
-                <tr key={`${i.teamId}|${i.give.join(",")}|${i.get.join(",")}`}>
-                  <td>{i.teamName}<div className="muted" style={{ fontSize: 13 }}>{TIMELINE_LABEL[i.timeline]}</div></td>
-                  <td>{i.shape}</td>
-                  <td>{i.giveNames.join(" + ")}{i.sells?.length ? <div><span className="tag bad" title="The contracts board marks him to sell">sells {i.sells.map((id) => names.get(id) ?? id).join(" + ")}</span></div> : null}</td>
-                  <td>{i.getNames.join(" + ")}{i.talk?.shopping.length ? <div><span className="tag good" title="Their Slack post names him as available">they are shopping {i.talk.shopping.join(" + ")}</span></div> : i.talk?.needs.length ? <div><span className="tag" title="Their Slack post asks for this position">they want {i.talk.needs.join(", ")}</span></div> : null}</td>
-                  <td className="r">{signed(i.mePerGame, 2)}{i.mePerGameToday !== undefined ? <div className="muted" title="By today's weights: each season × 0.9 of the one before">today {signed(i.mePerGameToday, 2)}</div> : null}</td>
-                  <td className="r">{signed(i.themPerGame, 2)}</td>
-                  <td className={SALARY_TONE[i.salary.verdict]}>{i.salary.verdict === "unchecked" ? "unchecked" : i.salary.verdict}{i.salary.note ? <div className="muted" style={{ fontSize: 13 }}>{i.salary.note}</div> : null}</td>
-                  <td><IdeaButtons idea={i} date={s.date} league={l.id} filters={f} /></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
+          <ul className="prows">
+            {ideas.map((i) => (
+              <li key={`${i.teamId}|${i.give.join(",")}|${i.get.join(",")}`} className="idea-card">
+                <div className="top"><span>{i.teamName.toUpperCase()} · {(TIMELINE_LABEL[i.timeline] ?? i.timeline).toUpperCase()} · {i.shape}</span><span className="good">{signed(i.mePerGame, 2)} A GAME</span></div>
+                <div className="cols">
+                  <div>
+                    <div className="side">YOU GIVE</div>
+                    {i.giveNames.map((n) => <div key={n} style={{ fontWeight: 600 }}>{n}</div>)}
+                    {i.sells?.length ? <span className="tag bad" title="The contracts board marks him to sell">sells {i.sells.map((id) => names.get(id) ?? id).join(" + ")}</span> : null}
+                  </div>
+                  <div>
+                    <div className="side">YOU GET</div>
+                    {i.getNames.map((n) => <div key={n} className="good" style={{ fontWeight: 600 }}>{n}</div>)}
+                    {i.talk?.shopping.length ? <span className="tag good" title="Their Slack post names him as available">they are shopping {i.talk.shopping.join(" + ")}</span> : i.talk?.needs.length ? <span className="tag" title="Their Slack post asks for this position">they want {i.talk.needs.join(", ")}</span> : null}
+                  </div>
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  <span className="chip">them {signed(i.themPerGame, 2)} a game</span>
+                  {i.mePerGameToday !== undefined ? <span className="chip" title="By today's weights: each season × 0.9 of the one before">you today {signed(i.mePerGameToday, 2)}</span> : null}
+                  <span className={`chip ${i.salary.verdict === "legal" ? "good" : i.salary.verdict === "illegal" ? "warn" : ""}`} title={i.salary.note}>salaries {i.salary.verdict}</span>
+                </div>
+                <IdeaButtons idea={i} date={s.date} league={l.id} filters={f} />
+              </li>
+            ))}
+          </ul>
         )}
         <ul className="notes">
           <li>Each idea gains you at least 0.5 lineup points a game across your five seasons (weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, your Oct 31 choice; &quot;today&quot; under it is the old × 0.9 each), and costs the other team nothing across theirs: contenders judged on a win-now window (× 0.5), the middle × 0.8, rebuilders × 0.9 with this season at half (your Nov 5 choice: a rebuilding team does not pay for this season&apos;s points), except that what their rising young players (25 or under, worth their pace in 2029-30) add counts at the league&apos;s × 0.9, since a contender can flip them (since Nov 5 2026, as the Brainstorm and the Trades page count it, so all three show the same figure for them). Up to 2-for-2, the best three per team with different players to get. &quot;Grade&quot; opens it on the Trades page with every season and the contracts.</li>

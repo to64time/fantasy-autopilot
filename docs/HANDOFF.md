@@ -29,6 +29,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **The redesign, step 2** (Kyle: "start step 2"): the league pages' header as the team band, the Hawks lineup as the
   mockup, the NFL lineup in rows, both matchup pages on the scorebug. Rendered locally; checks pass. Kyle: "yes pr and
   merge step 2": it ships in PR #120 with step 1.
+- **The redesign, step 3** (Kyle: "start step 3"): tables, the Cap header, the League deadlines and idea cards, the NFL
+  Trades idea cards, and no page wider than the phone. Rendered locally; checks pass. Committed after PR #120; its own
+  PR waits on Kyle's word.
 
 ## Broken or waiting
 - **Sunday's lineup is at risk:** the open sign-in prompt holds the Sun Nov 22 8:30 AM PT HypeSeason plan (a "plan held"
