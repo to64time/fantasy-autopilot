@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TalkPost } from "@fa/planner/nba-league-talk";
-import { CAP_STALE_MS, lineupState, shortDate, teamLabel, dayFlag, daysTo, myInjuries, nflInjuries, plainSlack, standingsAround, tabLabel, tabOrder, talkForMe, wl } from "../lib/today";
+import { CAP_STALE_MS, millions, abbrev, callSegments, lastName, shortTitle, teamColor, lineupState, shortDate, teamLabel, dayFlag, daysTo, myInjuries, nflInjuries, plainSlack, standingsAround, tabLabel, tabOrder, talkForMe, wl } from "../lib/today";
 
 const post = (p: Partial<TalkPost> & { id: string; at: string }): TalkPost => ({
   channel: { id: "C1", name: "general", kind: "channel" },
@@ -90,5 +90,20 @@ describe("the app's team pages (Step 4, Nov 21 2026)", () => {
     expect(lineupState("confirmed", "Fantrax")).toBe("saved on Fantrax");
     expect(lineupState("awaiting_approval", "Yahoo")).toBe("waiting for your Approve");
     expect(shortDate("2026-11-22")).toBe("Nov 22");
+  });
+
+  it("gives the redesign's pieces: team colors, scorebug abbreviations, the contracts bar, short titles", () => {
+    expect(teamColor("hawks")).toBe("#C8102E");
+    expect(teamColor("someone-else")).toBe("#3A4766");
+    expect(abbrev("Charlotte Hornets", "CHA")).toBe("CHA");
+    expect(abbrev("MoneyLine Mafia")).toBe("MM");
+    expect(abbrev("HypeSeason")).toBe("HYPE");
+    const segs = callSegments([{ call: "keeper" }, { call: "sell-by-deadline" }, { call: "sell-by-deadline" }, { call: "develop" }]);
+    expect(segs.map((x) => [x.call, x.count])).toEqual([["sell-by-deadline", 2], ["keeper", 1], ["develop", 1]]);
+    expect(shortTitle("Rookie-scale team options due: Nikola Topic and Noa Essengue undecided")).toBe("Rookie-scale team options due");
+    expect(shortTitle("Trade deadline on Fantrax (Thu Dec 31, 8:59 PM PST); the CBA says Jan 15")).toBe("Trade deadline on Fantrax");
+    expect(lastName("Precious Achiuwa")).toBe("Achiuwa");
+    expect(millions(199446757)).toBe("$199.4M");
+    expect(millions(-34485757)).toBe("−$34.5M");
   });
 });

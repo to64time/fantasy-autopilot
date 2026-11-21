@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4g, Sat Nov 21 (11:30 AM-1:00 PM PST) — production check; the app's team pages (branch `claude/zealous-fermi-xcvhuz`)
+## Session 4g, Sat Nov 21 (11:30 AM-2:30 PM PST) — production check; the app's team pages; the redesign (branch `claude/zealous-fermi-xcvhuz`)
 - **Read-only, two chats.** The first read production at about 11:40 AM PST and reported to Kyle without committing;
   this one re-read it at 11:47 AM PST (Supabase) and recorded it. Main unchanged since PR #116 (`724e73d`).
 - **Hawks:** Fri 9:00 and 15:00 saves and Sat 9:00 save `confirmed`; the Fri 15:30 and Sat 9:30 pre-tip runs needed no
@@ -32,6 +32,16 @@ entries as they were written.
   Kyle (multiple choice): "PR and merge"; the Nov 30 date "Add it + deploy" (`rookie-team-options` in the calendar);
   the Yahoo sign-in "Attach my PC now", which could not be done (the PC's one folder, "PDS", is not offered to cloud
   sessions). PR #118 (CI green 12:51 PM) merged 12:51 PM PST; **Deploy jobs** run 55 green 12:52 PM PST.
+- **The handoff** (PR #119, Kyle: "yes pr and merge the handoff"): merged 1:32 PM PST.
+- **The redesign** (Kyle: "lets make the website look way better ... lets brainsstrom toghet before you start to
+  build"). Multiple choice: a sports-app feel, dark by default, the whole site, Sleeper. Three concepts of the Hawks tab
+  on a Design canvas ("Autopilot redesign concepts": A Arena, B Volt, C Broadcast, on Nov 21's real data); Kyle: "so
+  lets go C with the A front office", "make some mocks up of that" (four screens: the two team tabs, the Hawks lineup
+  page, the inbox), corners and HypeSeason's color "what ever you think is best", "no need for headshots right now",
+  "but i like the layout", and "when i click on trade ideas i want that to open up the trade page". `docs/REDESIGN.md`
+  holds the look and the four steps. **Step 1 built:** `app/globals.css` dark tokens (every page at once), Archivo
+  italic + Inter, `app/app/[league]/layout.tsx` (the team band, MENU, the site's bar hidden there), the team page as
+  the mockups; rendered on a local Postgres copy at iPhone size. Not shipped: waits on Kyle.
 
 ## Session 4f, continued, Thu Nov 19 (9:30-9:50 PM PST) — Y1-L, the veterans' level-only correction (branch `claude/adoring-wright-hxycan`)
 - **Kyle: "start the veterans' level-only correction study".** PR #115 (the handoff) had merged at 9:09 PM PST; the

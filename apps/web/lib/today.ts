@@ -190,3 +190,59 @@ export function shortDate(day: string): string {
 /** A plan older than this is flagged on the page: no newer plan has run. */
 export const PLAN_STALE_MS = 2 * 86_400_000;
 
+
+// ---------------------------------------------------------------- the redesign (docs/REDESIGN.md, step 1)
+
+/** Each team's color: the header band, its scorebug block and its standings row (Kyle, Nov 21 2026). */
+export const TEAM_COLOR: Record<string, string> = { hawks: "#C8102E", hypeseason: "#4A2A8C" };
+/** Any team without a color of its own, opponents included (no invented team colors). */
+export const NEUTRAL_TEAM = "#3A4766";
+export const teamColor = (leagueId: string): string => TEAM_COLOR[leagueId] ?? NEUTRAL_TEAM;
+
+/** A scorebug abbreviation: a team's own short name when it has one, else initials ("MoneyLine Mafia" → "MM"), or a one-word name's first four letters ("HypeSeason" → "HYPE"). */
+export function abbrev(name: string, shortName?: string): string {
+  if (shortName && shortName.trim()) return shortName.trim().toUpperCase().slice(0, 4);
+  const words = teamLabel(name).split(/\s+/).filter(Boolean);
+  if (words.length === 1) return words[0]!.slice(0, 4).toUpperCase();
+  return words.map((w) => w[0]).join("").slice(0, 3).toUpperCase();
+}
+
+/** The contracts board's calls as the front office's bar: count per call, the board's order, its tone. */
+export const CALL_ORDER = ["sell-by-deadline", "sell-high", "extend", "keeper", "develop", "let-expire", "two-way", "unknown"] as const;
+const CALL_COLOR: Record<(typeof CALL_ORDER)[number], string> = {
+  "sell-by-deadline": "var(--bad)",
+  "sell-high": "var(--warn)",
+  extend: "var(--go)",
+  keeper: "var(--go)",
+  develop: "#6FA8FF",
+  "let-expire": "var(--muted)",
+  "two-way": "var(--muted)",
+  unknown: "var(--line)",
+};
+const CALL_WORDS: Record<(typeof CALL_ORDER)[number], string> = {
+  "sell-by-deadline": "sell by the deadline",
+  "sell-high": "sell-high",
+  extend: "to extend",
+  keeper: "keepers",
+  develop: "develop",
+  "let-expire": "let expire",
+  "two-way": "two-way",
+  unknown: "no call",
+};
+export function callSegments(cards: ReadonlyArray<{ call: string }>): Array<{ call: string; count: number; color: string; words: string }> {
+  return CALL_ORDER.map((call) => ({ call, count: cards.filter((c) => c.call === call).length, color: CALL_COLOR[call], words: CALL_WORDS[call] })).filter((s) => s.count > 0);
+}
+
+/** A deadline's title cut to its first clause, for a tile or the ticker. */
+export function shortTitle(title: string): string {
+  const cut = title.split(/[:;(]/)[0]!.trim();
+  return cut.length > 60 ? `${cut.slice(0, 59)}…` : cut;
+}
+
+/** "Precious Achiuwa" → "Achiuwa" (the ticker names a player by his last name). */
+export const lastName = (name: string): string => name.trim().split(/\s+/).slice(-1)[0] ?? name;
+
+/** Dollars in millions with one decimal, for the front office's tiles: 199446757 → "$199.4M", −34485757 → "−$34.5M". */
+export function millions(x: number): string {
+  return `${x < 0 ? "−" : ""}$${(Math.abs(x) / 1e6).toFixed(1)}M`;
+}
