@@ -14,6 +14,8 @@ export interface RaiseInput {
   kind: string;
   message: string;
   blocks?: unknown;
+  /** When it was raised (default: the database's clock). A job that judges ages by its own `now` passes that `now`. */
+  at?: Date;
 }
 
 /**
@@ -31,7 +33,7 @@ export async function raiseException(db: Db, input: RaiseInput): Promise<{ id: s
       .limit(1);
     if (existing[0]) return { id: existing[0].id, created: false };
     const id = randomUUID();
-    await tx.insert(exceptions).values({ id, leagueId: input.leagueId ?? null, actionId: input.actionId ?? null, kind: input.kind, message: input.message, blocks: input.blocks ?? null });
+    await tx.insert(exceptions).values({ id, leagueId: input.leagueId ?? null, actionId: input.actionId ?? null, kind: input.kind, message: input.message, blocks: input.blocks ?? null, ...(input.at ? { createdAt: input.at } : {}) });
     return { id, created: true };
   });
 }
