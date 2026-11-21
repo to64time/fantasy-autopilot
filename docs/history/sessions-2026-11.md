@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4g, Sat Nov 21 (11:30 AM-noon PST) — production check after `nba-dynasty-v1.5` (branch `claude/zealous-fermi-xcvhuz`)
+## Session 4g, Sat Nov 21 (11:30 AM-12:40 PM PST) — production check; the app's team pages (branch `claude/zealous-fermi-xcvhuz`)
 - **Read-only, two chats.** The first read production at about 11:40 AM PST and reported to Kyle without committing;
   this one re-read it at 11:47 AM PST (Supabase) and recorded it. Main unchanged since PR #116 (`724e73d`).
 - **Hawks:** Fri 9:00 and 15:00 saves and Sat 9:00 save `confirmed`; the Fri 15:30 and Sat 9:30 pre-tip runs needed no
@@ -17,6 +17,19 @@ entries as they were written.
   8:30 AM PT plan (`plan-and-alert.ts`, a "plan held" push), so Kyle needs `login` on the PC before then. The Nov 2
   `stale-data` exception stays open until the loop re-reads the rosters.
 - **Not yet seen:** the early-tip booking (no tip-off before 9:15 AM PT so far). HANDOFF rewritten; nothing else changed.
+- **PR #117** (the handoff) went red on `apps/worker/test/watchdog.test.ts`, on main too: the test's simulated Nov 23
+  close met exceptions stamped with the database's wall clock, which passed Nov 20 today. `raiseException` takes `at`
+  and the watchdog passes its own `now` (failed before, passes after). Merged 12:31 PM PST on Kyle's "PR and merge".
+- **Kyle asked where the build plan stands, then what is left for the NBA** (answered in chat from the plan doc, the
+  repo and production: Phases 0-3 done with the Fantrax and cap-moves changes, Phase 4's first Yahoo save never
+  confirmed, Phase 6 the big unbuilt piece).
+- **The app's team pages** (Kyle: "i want this to be an app i can click on everyday and it show me my team and all the
+  info"; multiple choice: a tab per team opening on the Hawks, all four groups, "have front office on top", not on his
+  Home Screen yet): `/app` and `/app/<league>`, `lib/today.ts` (tested), the manifest's start page, a Today link.
+  Rendered on a local Postgres with trimmed copies of production's snapshots at iPhone size. Found on the way: the
+  commissioner's Nov 30 rookie-option deadline names Topic and Essengue (not in the calendar); Fantrax's playoff % does
+  not fit the records (left off); the production league name carries "(The Dynasty Association)" (the tab strips it).
+  Not shipped: waits on Kyle.
 
 ## Session 4f, continued, Thu Nov 19 (9:30-9:50 PM PST) — Y1-L, the veterans' level-only correction (branch `claude/adoring-wright-hxycan`)
 - **Kyle: "start the veterans' level-only correction study".** PR #115 (the handoff) had merged at 9:09 PM PST; the

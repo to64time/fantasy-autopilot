@@ -12,6 +12,7 @@ export const metadata: Metadata = {
 export const viewport = { width: "device-width", initialScale: 1, themeColor: "#15181c" };
 
 const NAV = [
+  { href: "/app", label: "Today" },
   { href: "/", label: "Home" },
   { href: "/inbox", label: "Inbox" },
   { href: "/activity", label: "Activity" },

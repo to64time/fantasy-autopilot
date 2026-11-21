@@ -10,6 +10,13 @@
       "source": { "source": "cba-2026-27", "locator": "Pg. 6", "quote": "Players signed or extended in the offseason prior may not be traded until November 15th of that given year." }
     },
     {
+      "id": "rookie-team-options",
+      "date": "2026-11-30",
+      "title": "Rookie-scale team options due: Nikola Topic and Noa Essengue undecided (Nov 20); any option not decided by then is auto-accepted",
+      "owner": "Contracts",
+      "source": { "source": "slack-league-announcements", "locator": "#league-announcements, Memphis Grizzlies (Commish), Fri Nov 20 2026 7:53 AM PST (https://thedynastyassociation.slack.com/archives/C02560R45L7/p1795189988037959)", "quote": "REMINDER: Rookie-scale team options are due NOVEMBER 30th. Any player not decided on by November 30th will be auto-accepted." }
+    },
+    {
       "id": "two-way-declarations",
       "date": "2027-01-01",
       "title": "Two-way contracts must be announced; no new two-way player after this date",
