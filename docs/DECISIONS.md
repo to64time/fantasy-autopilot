@@ -229,4 +229,6 @@ Kept verbatim so nothing of the old wording is lost.
   that" (the Hawks tab, the HypeSeason tab, the lineup page, the inbox); corners and HypeSeason's color: "what ever you
   think is best" (small rounding on cards, square scorebug and tabs; HypeSeason purple); "no need for headshots right
   now"; "but i like the layout" (the mockups' layout is the build). `docs/REDESIGN.md`.
+- A trade idea on a team page: "when i click on trade ideas i want that to open up the trade page" (the Trades page,
+  with the idea loaded). Redesign step 1: "PR and merge".
 
