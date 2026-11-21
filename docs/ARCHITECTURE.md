@@ -371,8 +371,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   (the plan's `rosterValues` / `rosWeeksEquivalent`), trade watch, matchup check; `scanPush`), `lib/scans.ts` +
   `trigger/scans.ts` (`scans-dispatch` every 15 min on micro, `scans-run`: one plan per league from the latest roster
   read, no Yahoo visit, nothing in the ledger, an ntfy push per scan); `push-test` (Kyle, Oct 29 2026: a test push started by hand from Trigger.dev, no schedule;
-  ntfy + a Slack DM whose button only exercises the signature check, `lib/push-test.ts`, SETUP §5 step 6); `apps/web` — Next.js site, phone first, the Oct 16 mockup's look
-  (`app/globals.css`: paper ground, ink, green for go, rust for needs-you; light and dark). Home = the to-do across
+  ntfy + a Slack DM whose button only exercises the signature check, `lib/push-test.ts`, SETUP §5 step 6); `apps/web` — Next.js site, phone first, the Nov 21 redesign's look
+  (`docs/REDESIGN.md`; `app/globals.css` tokens: dark always, navy ground, one volt accent for go, amber warn, red bad,
+  Archivo italic headings and numbers, Inter text; the step-1 broadcast pieces: band, ticker, scorebug, tiles). Home = the to-do across
   leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves, the scans' findings with Clear;
   below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page
   of a league lives under `/l/<league>/` (This week, Lineup, Matchup, Trades, Scorecard, Activity, Settings), every
@@ -396,11 +397,14 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   preferences (`savePreferences` → `updatePreferences`: protected players ticked from my roster in the newest roster
   read, hidden pickup positions, the two margins, declined / pending trade notes); mode, rules and schedule stay
   file-only. **The app's team pages (Kyle, Nov 21 2026; NOTIFICATIONS-APP.md → Step 4):** `/app` redirects to the first
-  team's tab, `/app/<league>` is a team's page (`app/app/layout.tsx`: a tab per league, the Hawks first by
-  `lib/today.ts` `tabOrder`, then Inbox with the needs-you count; the manifest's start page and the top bar's Today
-  link). Read-only, from the snapshots the league pages read, "front office on top": the Hawks' cap (`capSummary`:
-  FODS's payroll against the CBA's lines, flagged stale after two days), the contracts board's counts, the next
-  deadlines and the night's open trade ideas; today's matchup, lineup row (`lineupState`) and starters with tip-off
+  team's tab, `/app/<league>` is a team's page (`app/app/[league]/layout.tsx`: the band in the team's color,
+  `lib/today.ts` `teamColor`, with MENU back to the site, whose top bar hides there; a skewed tab per league, the Hawks
+  first by `tabOrder`, then Inbox with the needs-you count; the manifest's start page and the top bar's Today link).
+  Read-only, from the snapshots the league pages read, laid out as the redesign's mockups (the live-desk ticker, the
+  needs-you strip, A's front office, the scorebug): the Hawks' cap (`capSummary`, `millions`: FODS's payroll against
+  the CBA's lines, flagged stale after two days), the contracts board's bar (`callSegments`), the next two deadlines as
+  countdowns and the night's top open trade idea, which opens the Trades page with it loaded (Kyle: "when i click on
+  trade ideas i want that to open up the trade page"); today's matchup, lineup row (`lineupState`) and starters with tip-off
   in PT; my players on ESPN's injury list (`myInjuries`, by ESPN id only) and the Slack talk naming my team or players
   (`talkForMe`, else the newest trade-block / deal / announcement posts); the standings around mine (`standingsAround`;
   Fantrax's playoff % is left out, its numbers do not fit the records). HypeSeason: the trade deadline and open ideas,

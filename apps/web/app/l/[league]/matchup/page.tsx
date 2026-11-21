@@ -1,44 +1,57 @@
+import { More, Scorebug } from "@/components/Broadcast";
 import { latestSnapshot, leagueOr404, teamName } from "@/lib/data";
 import { periodLabel, pct, pts, when } from "@/lib/format";
 import { latestHawksPlan, matchupLine } from "@/lib/hawks";
 import { type NflPlan, opponentOf, playoffTable, recordText, swingPlayers } from "@/lib/nfl";
+import { NEUTRAL_TEAM, abbrev, shortDate, teamColor, teamLabel } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
+/** The matchup page in the redesign's pieces (docs/REDESIGN.md step 2): the scorebug, then the detail. */
 export default async function Matchup({ params }: { params: Promise<{ league: string }> }) {
   const { league } = await params;
   const l = await leagueOr404(league);
+  const base = `/l/${l.id}`;
   if (l.sport === "nba") {
     const hawks = await latestHawksPlan(l.id);
-    const m = hawks?.plan.matchup;
+    const plan = hawks?.plan;
+    const m = plan?.matchup as (NonNullable<NonNullable<typeof plan>["matchup"]> & { theirStarters?: Array<{ date: string; names: string[] }> }) | undefined;
+    const short = (id: string | undefined) => plan?.teams?.find((t) => t.id === id)?.shortName;
     return (
-      <section className="card stack-sm">
-        <h2 className="eyebrow">Matchup</h2>
+      <section className="stack-sm" aria-labelledby="mu">
+        <h2 id="mu" className="sec-h">Matchup</h2>
         {!hawks ? <p className="empty">No daily plan yet, so no matchup odds.</p> : m ? (
           <>
-            <div className="versus num">
-              <div><div style={{ fontWeight: 700 }}>{l.name}</div><div className="big">{m.expected.toFixed(0)}</div><div className="muted" style={{ fontSize: 14 }}>likely {m.p10.toFixed(0)} to {m.p90.toFixed(0)}</div></div>
-              <div style={{ textAlign: "right" }}><div style={{ fontWeight: 700 }}>{m.opponentName ?? m.opponentTeamId}</div><div className="big muted">{m.theirExpected.toFixed(0)}</div></div>
+            <Scorebug
+              me={{ abbr: abbrev(l.name, short(plan!.teamId)), name: teamLabel(l.name), score: m.expected.toFixed(0), color: teamColor(l.id) }}
+              them={{ abbr: abbrev(m.opponentName ?? "Opponent", short(m.opponentTeamId)), name: teamLabel(m.opponentName ?? m.opponentTeamId), score: m.theirExpected.toFixed(0), color: NEUTRAL_TEAM }}
+              foot={[`WIN ${pct(m.pWin)}`, `${m.periodLabel ? `PERIOD ${m.periodLabel.toUpperCase()}` : m.dates.join(" + ")} · PROJECTED`]}
+            />
+            <div className="tiles">
+              <div className="tile"><div className="lbl">LIKELY LOW</div><div className="val">{m.p10.toFixed(0)}</div></div>
+              <div className="tile"><div className="lbl">EXPECTED</div><div className="val">{m.expected.toFixed(0)}</div></div>
+              <div className="tile"><div className="lbl">LIKELY HIGH</div><div className="val">{m.p90.toFixed(0)}</div></div>
             </div>
-            <div className="row" style={{ gap: 10 }}>
-              <div className="meter" role="img" aria-label={`Chance to win: ${pct(m.pWin)}`}><span style={{ width: `${Math.round(100 * m.pWin)}%` }} /></div>
-              <span className="num good" style={{ fontWeight: 700 }}>{pct(m.pWin)} to win</span>
-            </div>
-            <p className="muted">{matchupLine(m)} · planned {when(hawks.fetchedAt)}</p>
-            {(hawks.plan.moreMatchups ?? []).map((o) => (
-              <div key={o.opponentTeamId} className="stack-sm" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
-                <div className="row" style={{ justifyContent: "space-between" }}>
-                  <span><span className="muted">Also this period vs</span> <strong>{o.opponentName ?? o.opponentTeamId}</strong></span>
-                  <span className="num">{o.expected.toFixed(0)} – {o.theirExpected.toFixed(0)}</span>
-                </div>
-                <div className="row" style={{ gap: 10 }}>
-                  <div className="meter" role="img" aria-label={`Chance to win: ${pct(o.pWin)}`}><span style={{ width: `${Math.round(100 * o.pWin)}%` }} /></div>
-                  <span className="num good" style={{ fontWeight: 700 }}>{pct(o.pWin)} to win</span>
-                </div>
+            {m.theirStarters?.length ? (
+              <div className="box" style={{ gap: 6, padding: 12 }}>
+                <div className="note-line muted">THEIR STARTERS</div>
+                {m.theirStarters.map((d) => <div key={d.date}><b>{shortDate(d.date)}:</b> {d.names.join(", ") || "nobody"}</div>)}
+              </div>
+            ) : null}
+            {(plan!.moreMatchups ?? []).map((o) => (
+              <div key={o.opponentTeamId} className="stack-sm">
+                <div className="note-line muted">ALSO THIS PERIOD</div>
+                <Scorebug
+                  me={{ abbr: abbrev(l.name, short(plan!.teamId)), name: teamLabel(l.name), score: o.expected.toFixed(0), color: teamColor(l.id) }}
+                  them={{ abbr: abbrev(o.opponentName ?? "Opponent", short(o.opponentTeamId)), name: teamLabel(o.opponentName ?? o.opponentTeamId), score: o.theirExpected.toFixed(0), color: NEUTRAL_TEAM }}
+                  foot={[`WIN ${pct(o.pWin)}`, "PROJECTED"]}
+                />
               </div>
             ))}
+            <p className="notes">{matchupLine(m)} · planned {when(hawks.fetchedAt)}</p>
           </>
-        ) : <p className="muted">Matchup odds: {hawks.plan.matchupNote ?? "not computed for this plan"}.</p>}
+        ) : <p className="muted">Matchup odds: {plan?.matchupNote ?? "not computed for this plan"}.</p>}
+        <More links={[[`${base}/lineup`, "Lineup and roster"], [`/app/${l.id}`, "Today"]]} />
       </section>
     );
   }
@@ -48,44 +61,57 @@ export default async function Matchup({ params }: { params: Promise<{ league: st
   const myTeam = l.registry?.myTeam ?? null;
   const opp = opponentOf(l.registry, plan.period.week);
   const table = plan.playoffs ? playoffTable(plan.playoffs, myTeam) : undefined;
+  const myName = teamName(l, myTeam ?? undefined);
+  const oppName = opp !== undefined ? teamName(l, opp) : "Opponent";
   return (
     <>
-      <section className="card stack-sm" aria-labelledby="week">
-        <h2 id="week" className="eyebrow">{periodLabel(plan.periodKey)} · planned {when(snap!.fetchedAt)}</h2>
-        <div className="versus num">
-          <div><div style={{ fontWeight: 700 }}>{teamName(l, myTeam ?? undefined)}</div><div className="big">{pts(plan.myTotal.mean)}</div><div className="muted" style={{ fontSize: 14 }}>likely {plan.myTotal.p10.toFixed(0)} to {plan.myTotal.p90.toFixed(0)}</div></div>
-          <div style={{ textAlign: "right" }}><div style={{ fontWeight: 700 }}>{opp !== undefined ? teamName(l, opp) : "Opponent"}</div><div className="big muted">{plan.opponentTotal ? pts(plan.opponentTotal.mean) : "—"}</div><div className="muted" style={{ fontSize: 14 }}>{plan.opponentTotal ? `likely ${plan.opponentTotal.p10.toFixed(0)} to ${plan.opponentTotal.p90.toFixed(0)}` : ""}</div></div>
+      <section className="stack-sm" aria-labelledby="week">
+        <h2 id="week" className="sec-h">{periodLabel(plan.periodKey)}</h2>
+        <Scorebug
+          me={{ abbr: abbrev(myName), name: myName, score: pts(plan.myTotal.mean, 0), color: teamColor(l.id) }}
+          them={{ abbr: abbrev(oppName), name: oppName, score: plan.opponentTotal ? pts(plan.opponentTotal.mean, 0) : "—", color: NEUTRAL_TEAM }}
+          foot={[plan.winProbability !== undefined ? `WIN ${pct(plan.winProbability)}` : "", "PROJECTED"]}
+        />
+        <div className="tiles two">
+          <div className="tile"><div className="lbl">YOU, LIKELY</div><div className="val">{plan.myTotal.p10.toFixed(0)}–{plan.myTotal.p90.toFixed(0)}</div></div>
+          <div className="tile"><div className="lbl">THEM, LIKELY</div><div className="val">{plan.opponentTotal ? `${plan.opponentTotal.p10.toFixed(0)}–${plan.opponentTotal.p90.toFixed(0)}` : "—"}</div></div>
         </div>
-        {plan.winProbability !== undefined ? (
-          <div className="row" style={{ gap: 10 }}>
-            <div className="meter" role="img" aria-label={`Chance to win: ${pct(plan.winProbability)}`}><span style={{ width: `${Math.round(100 * plan.winProbability)}%` }} /></div>
-            <span className="num good" style={{ fontWeight: 700 }}>{pct(plan.winProbability)} to win</span>
-          </div>
-        ) : null}
+        <p className="notes">Planned {when(snap!.fetchedAt)}.</p>
       </section>
-      <section className="card tight" aria-labelledby="swing">
-        <h2 id="swing" className="eyebrow" style={{ margin: "0 8px 8px" }}>Swing players</h2>
-        <div className="scroll">
-          <table>
-            <thead><tr><th scope="col">Player</th><th scope="col" className="r">Proj</th><th scope="col" className="r">Spread</th><th scope="col" className="r">Plays</th></tr></thead>
-            <tbody>{swingPlayers(plan).map((s) => <tr key={s.name}><td>{s.name} <span className="muted">{s.slot}</span></td><td className="r">{s.expected.toFixed(1)}</td><td className="r">± {s.sdIfPlays.toFixed(1)}</td><td className="r">{pct(s.pPlay)}</td></tr>)}</tbody>
-          </table>
-        </div>
-        <p className="notes" style={{ margin: "8px 8px 0" }}>The starters whose spread matters most (spread × chance to play). The opponent&apos;s lineup detail arrives with a later plan version; the odds already include their roster.</p>
+
+      <section className="stack-sm" aria-labelledby="swing">
+        <h2 id="swing" className="sec-h">Swing players</h2>
+        <ul className="prows">
+          {swingPlayers(plan).map((s) => (
+            <li key={s.name} className="prow">
+              <span className="slot">{s.slot}</span>
+              <span className="who"><b>{s.name}</b><span>± {s.sdIfPlays.toFixed(1)} · plays {pct(s.pPlay)}</span></span>
+              <span className="proj">{s.expected.toFixed(1)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="notes">The starters whose spread matters most (spread × chance to play). The odds already include the opponent&apos;s roster.</p>
       </section>
+
       {plan.playoffs && table ? (
-        <section className="card tight" aria-labelledby="playoffs">
-          <h2 id="playoffs" className="eyebrow" style={{ margin: "0 8px 8px" }}>Playoffs</h2>
-          <p style={{ margin: "0 8px 10px" }}>Make the playoffs: <b>{pct(plan.playoffs.mine.playoff)}</b> · with a win this week {pct(plan.playoffs.mine.ifWinThisWeek)}, with a loss {pct(plan.playoffs.mine.ifLoseThisWeek)} · {plan.playoffs.mine.expectedWins.toFixed(1)} expected wins · {plan.playoffs.spots} spots</p>
-          <div className="scroll">
-            <table>
-              <thead><tr><th scope="col">Team</th><th scope="col">Record</th><th scope="col" className="r">Exp wins</th><th scope="col" className="r">PPG</th><th scope="col" className="r">Playoffs</th><th scope="col" className="r">Title</th></tr></thead>
-              <tbody>{table.rows.map((t) => (
-                <tr key={t.team} className={t.team === myTeam ? "me" : undefined}><td>{teamName(l, t.team)}</td><td className="nw">{recordText(t.record) ?? "0-0"}</td><td className="r">{t.expectedWins.toFixed(1)}</td><td className="r">{t.weeklyMean.toFixed(0)}</td><td className="r">{pct(t.playoff)}</td><td className="r">{pct(t.champion)}</td></tr>
-              ))}</tbody>
-            </table>
+        <section className="stack-sm" aria-labelledby="playoffs" id="playoffs">
+          <h2 className="sec-h">Playoffs</h2>
+          <div className="tiles">
+            <div className="tile"><div className="lbl">MAKE IT</div><div className="val">{pct(plan.playoffs.mine.playoff)}</div></div>
+            <div className="tile"><div className="lbl">WITH A WIN</div><div className="val good">{pct(plan.playoffs.mine.ifWinThisWeek)}</div></div>
+            <div className="tile"><div className="lbl">WITH A LOSS</div><div className="val bad">{pct(plan.playoffs.mine.ifLoseThisWeek)}</div></div>
           </div>
-          <ul className="notes" style={{ margin: "8px 8px 0", paddingLeft: 18 }}>{plan.playoffs.notes.map((n, k) => <li key={k}>{n}</li>)}</ul>
+          <ul className="prows">
+            {table.rows.map((t) => (
+              <li key={t.team} className={`prow ${t.team === myTeam ? "me" : ""}`} style={{ background: t.team === myTeam ? "var(--surface-2)" : undefined }}>
+                <span className="who"><b style={{ fontWeight: t.team === myTeam ? 700 : 500 }}>{teamName(l, t.team)}</b><span>{recordText(t.record) ?? "no games read"} · {t.expectedWins.toFixed(1)} exp wins · {t.weeklyMean.toFixed(0)} a week · title {pct(t.champion)}</span></span>
+                <span className="bar" aria-hidden="true"><span style={{ width: `${Math.round(100 * t.playoff)}%` }} /></span>
+                <span style={{ width: 44, textAlign: "right", fontWeight: t.team === myTeam ? 700 : 400 }}>{pct(t.playoff)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="notes">{plan.playoffs.spots} spots · {plan.playoffs.mine.expectedWins.toFixed(1)} expected wins left.</p>
+          {plan.playoffs.notes.length ? <ul className="notes" style={{ margin: 0, paddingLeft: 18 }}>{plan.playoffs.notes.map((n, k) => <li key={k}>{n}</li>)}</ul> : null}
         </section>
       ) : null}
     </>

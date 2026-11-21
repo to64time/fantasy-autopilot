@@ -5,9 +5,11 @@ import { Flash } from "@/components/Flash";
 import { RoleChanges, latestBreakouts } from "@/lib/breakouts";
 import { db } from "@/lib/db";
 import { latestSnapshot, leagueOr404, snapshotsOf } from "@/lib/data";
-import { periodLabel, signed, statusLabel, when } from "@/lib/format";
+import { periodLabel, signed, when } from "@/lib/format";
 import { type HawksPlanPayload, latestHawksPlan, lockCheckLine } from "@/lib/hawks";
 import { type HawksGradePayload, playerRecords, rosterRows } from "@/lib/hawks-team";
+import { siteClock } from "@/lib/site-time";
+import { type HawksPlanRow, dayFlag, lineupState } from "@/lib/today";
 import { type NflPlan, sortLineup } from "@/lib/nfl";
 import { type OwnMovesPlan, freeAgentList, rosterFromPlan, slotOptions } from "@/lib/own-moves-form";
 import { actUrl } from "@/lib/act";
@@ -34,32 +36,27 @@ async function NflLineup({ leagueId, faPosition }: { leagueId: string; faPositio
   const moved = new Map((plan.changes ?? []).map((c) => [c.playerId, c.from]));
   return (
     <>
-      <section className="card tight" aria-labelledby="lineup">
-        <h2 id="lineup" className="eyebrow" style={{ margin: "0 8px 8px" }}>Best lineup · {periodLabel(plan.periodKey)} · planned {when(snap!.fetchedAt)}</h2>
-        <div className="scroll">
-          <table>
-            <thead><tr><th scope="col">Slot</th><th scope="col">Player</th><th scope="col" className="r">Proj</th><th scope="col" className="r">Range</th><th scope="col" className="r">Rank</th><th scope="col">Status</th></tr></thead>
-            <tbody>
-              {sortLineup(plan).map(({ slot, playerId, f }) => {
-                if (!f) return null;
-                const lo = Math.max(0, f.meanIfPlays - 1.28 * f.sdIfPlays), hi = f.meanIfPlays + 1.28 * f.sdIfPlays;
-                const from = moved.get(playerId);
-                return (
-                  <tr key={playerId} className={slot === "BN" || slot === "IR" ? "dim" : undefined}>
-                    <td>{slot}{from ? <span className="warn"> ← {from}</span> : null}</td>
-                    <td>{f.name} <span className="muted">{f.position}{f.team ? ` · ${f.team}` : ""}</span></td>
-                    <td className="r">{f.expected.toFixed(1)}</td>
-                    <td className="r">{f.onBye ? "bye" : `${lo.toFixed(0)}–${hi.toFixed(0)}`}</td>
-                    <td className="r">{f.rank ? `#${f.rank.toFixed(0)}` : ""}</td>
-                    <td>{f.onBye ? "BYE" : f.status}{f.locked ? " · locked" : ""}{f.pPlay < 0.95 && !f.onBye ? ` · plays ${(100 * f.pPlay).toFixed(0)}%` : ""}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {moved.size ? <p className="notes" style={{ margin: "8px 8px 0" }}>← marks a player the plan moves from the slot Yahoo had at the last roster read.</p> : null}
-        {plan.held ? <p className="notes" style={{ margin: "8px 8px 0" }}>Your own lineup (set {when(plan.held.at)}) holds for {periodLabel(plan.periodKey)}{plan.held.swaps.length ? `; ${plan.held.swaps.map((w) => w.reason).join("; ")}` : ""}.{plan.held.bestExpected - plan.held.heldExpected >= 0.5 ? ` The plan's own best would project +${(plan.held.bestExpected - plan.held.heldExpected).toFixed(1)}.` : ""}</p> : null}
+      <section className="stack-sm" aria-labelledby="lineup">
+        <h2 id="lineup" className="sec-h">Best lineup · {periodLabel(plan.periodKey)}</h2>
+        <p className="notes">Planned {when(snap!.fetchedAt)}. Range: the likely low to high if he plays.</p>
+        <ul className="prows">
+          {sortLineup(plan).map(({ slot, playerId, f }) => {
+            if (!f) return null;
+            const lo = Math.max(0, f.meanIfPlays - 1.28 * f.sdIfPlays), hi = f.meanIfPlays + 1.28 * f.sdIfPlays;
+            const from = moved.get(playerId);
+            const sub = [f.position + (f.team ? ` · ${f.team}` : ""), f.onBye ? "bye" : f.kickoff ? when(f.kickoff) : undefined, f.onBye ? undefined : `${lo.toFixed(0)}–${hi.toFixed(0)}`, f.rank ? `#${f.rank.toFixed(0)}` : undefined, f.locked ? "locked" : undefined, f.pPlay < 0.95 && !f.onBye ? `plays ${(100 * f.pPlay).toFixed(0)}%` : undefined].filter(Boolean).join(" · ");
+            return (
+              <li key={playerId} className={`prow ${slot === "BN" || slot === "IR" ? "dim" : ""}`}>
+                <span className="slot">{slot}</span>
+                <span className="who"><b>{f.name}</b><span>{sub}{from ? <span className="warn"> · from {from}</span> : null}</span></span>
+                {f.status ? <span className={`flag ${f.status === "O" ? "bad" : ""}`}>{f.status === "O" ? "OUT" : f.status}</span> : null}
+                <span className="proj">{f.expected.toFixed(1)}</span>
+              </li>
+            );
+          })}
+        </ul>
+        {moved.size ? <p className="notes">&quot;From&quot; marks a player the plan moves from the slot Yahoo had at the last roster read.</p> : null}
+        {plan.held ? <p className="notes">Your own lineup (set {when(plan.held.at)}) holds for {periodLabel(plan.periodKey)}{plan.held.swaps.length ? `; ${plan.held.swaps.map((w) => w.reason).join("; ")}` : ""}.{plan.held.bestExpected - plan.held.heldExpected >= 0.5 ? ` The plan's own best would project +${(plan.held.bestExpected - plan.held.heldExpected).toFixed(1)}.` : ""}</p> : null}
       </section>
       <OwnLineup leagueId={leagueId} plan={plan} />
       <PickupPicker leagueId={leagueId} plan={plan} position={faPosition} />
@@ -160,10 +157,75 @@ async function HawksLineup({ leagueId }: { leagueId: string }) {
   const plan: HawksPlanPayload = latest.plan;
   const rows = rosterRows(plan, playerRecords(grades));
   const ros = new Map((plan.ros ?? []).map((r) => [r.id, r]));
+  // The redesign (docs/REDESIGN.md step 2, the mockup's lineup page): the save, the starting six as cards, the bench,
+  // the G-League; the season detail table and the ledger below.
+  const tip = new Map((plan.starters as HawksPlanRow[]).map((s) => [s.id ?? s.name, s.tipoff]));
+  const starters = rows.filter((r) => r.recommendedSlot);
+  const bench = rows.filter((r) => !r.recommendedSlot);
+  const minors = (plan.roster ?? []).filter((p) => p.status === "minors");
+  const saved = latest.action?.status === "confirmed";
+  const team = (note: string) => note.split(":")[0]!.trim();
   return (
     <>
+      <div className="box" style={{ flexDirection: "row", alignItems: "center", background: saved ? "var(--go-soft)" : "var(--surface)" }}>
+        <span style={{ flex: 1 }}>
+          <b>{latest.action ? `Lineup ${lineupState(latest.action.status, "Fantrax")}` : plan.moves.length ? "Lineup changes planned" : "No lineup change needed"}</b>
+          {latest.action?.updatedAt ? ` at ${siteClock(latest.action.updatedAt)}` : ""} · {plan.games} NBA games · {plan.date}
+        </span>
+        <span className="num-l">{plan.expected.toFixed(1)}</span>
+      </div>
+
+      <section className="stack-sm" aria-labelledby="six">
+        <h2 id="six" className="sec-h">Starting six</h2>
+        <div className="tiles two">
+          {starters.map((r) => {
+            const flag = dayFlag({ note: r.note });
+            const t = tip.get(r.id);
+            return (
+              <div key={r.id} className="tile" style={{ display: "flex", flexDirection: "column", gap: 6, opacity: flag === "no game" ? 0.55 : 1 }}>
+                <div className="row" style={{ justifyContent: "space-between", gap: 6 }}>
+                  <span className="slot-l">{r.recommendedSlot}</span>
+                  {flag && flag !== "no game" ? <span className="flag">{flag}</span> : null}
+                </div>
+                <div style={{ fontWeight: 700, lineHeight: 1.2 }}>{r.name}</div>
+                <div className="txt">{team(r.note)} · {flag === "no game" ? "no game today" : t ? `tips ${siteClock(t)}` : "–"}</div>
+                <div className="num-l">{r.expected.toFixed(1)}</div>
+                {r.recommendedSlot !== r.currentSlot ? <div className="note-line warn">moved from {r.currentSlot}</div> : null}
+              </div>
+            );
+          })}
+        </div>
+        {plan.emptyValueSlots.length ? <p className="notes">Nobody worth starting at {plan.emptyValueSlots.join(", ")} today.</p> : null}
+      </section>
+
+      {bench.length ? (
+        <section className="stack-sm" aria-labelledby="bench">
+          <h2 id="bench" className="sec-h">Bench</h2>
+          <ul className="prows">
+            {bench.map((r) => {
+              const flag = dayFlag({ note: r.note });
+              const per = ros.get(r.id)?.perGame;
+              return (
+                <li key={r.id} className="prow">
+                  <span className="who"><b>{r.name}</b><span>{flag === "no game" ? (r.note.startsWith("no ESPN") ? "not on ESPN's list · no game counted" : `${team(r.note)} · no game today`) : r.note.split(";")[0]}</span></span>
+                  {flag && flag !== "no game" ? <span className="flag">{flag}</span> : null}
+                  <span style={{ textAlign: "right" }}><span className="proj" style={{ display: "block" }}>{per !== undefined ? per.toFixed(1) : "–"}</span><span className="muted" style={{ fontSize: 11 }}>a game</span></span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      {minors.length ? (
+        <section className="stack-sm" aria-labelledby="gl">
+          <h2 id="gl" className="sec-h">G-League</h2>
+          <div className="row" style={{ gap: 6 }}>{minors.map((p) => <span key={p.id} className="chip"><b style={{ color: "var(--ink)" }}>{p.name}</b>&nbsp;{p.positions.join("/")}</span>)}</div>
+        </section>
+      ) : null}
+
       <section className="card tight" aria-labelledby="roster">
-        <h2 id="roster" className="eyebrow" style={{ margin: "0 8px 8px" }}>Roster · {plan.date}{plan.record ? ` · ${plan.record}${plan.rank ? `, ${plan.rank}` : ""}` : ""}</h2>
+        <h2 id="roster" className="eyebrow" style={{ margin: "0 8px 8px" }}>Season detail · {plan.date}{plan.record ? ` · ${plan.record}${plan.rank ? `, ${plan.rank}` : ""}` : ""}</h2>
         <div className="scroll">
           <table style={{ fontSize: 14 }}>
             <thead>
@@ -194,17 +256,20 @@ async function HawksLineup({ leagueId }: { leagueId: string }) {
           Injuries as of {plan.sourcesAsOf.injuries ?? "?"}, depth charts {plan.sourcesAsOf.depth ?? "?"} · planned {when(latest.fetchedAt)} · &quot;Days&quot; = games played / graded days with a projection; &quot;Last games&quot; = actual points, oldest first; &quot;ROS&quot; = projection × remaining regular-season games (OUT misses 5, GTD half a game, OFS 0: assumptions).
         </p>
       </section>
-      <section className="card stack-sm" aria-labelledby="ledger">
-        <h2 id="ledger" className="eyebrow">Lineup ledger</h2>
+      <section className="stack-sm" aria-labelledby="ledger">
+        <h2 id="ledger" className="sec-h">Lineup history</h2>
         {ledger.length === 0 ? <p className="empty">No lineup rows yet.</p> : (
-          <ul className="plain">
+          <ul className="prows">
             {ledger.map((a) => {
               const ex = a.explanation as { moves?: Array<{ name: string; from: string; to: string }>; expected?: number; currentExpected?: number } | null;
               return (
-                <li key={a.id}>
-                  <b>{periodLabel(a.periodKey)}</b> · {statusLabel(a.status)}
-                  {ex?.expected !== undefined && ex.currentExpected !== undefined ? ` · ${signed(ex.expected - ex.currentExpected)}` : ""}
-                  {ex?.moves?.length ? <div className="muted">{ex.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join("; ")}</div> : null}
+                <li key={a.id} className="prow">
+                  <span className="who">
+                    <b>{periodLabel(a.periodKey)}</b>
+                    <span>{ex?.moves?.length ? ex.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join("; ") : "no change"}</span>
+                  </span>
+                  <span className={`chip ${a.status === "confirmed" ? "good" : a.status === "failed" ? "warn" : ""}`}>{lineupState(a.status, "Fantrax")}</span>
+                  {ex?.expected !== undefined && ex.currentExpected !== undefined ? <span className="proj" style={{ fontSize: 18 }}>{signed(ex.expected - ex.currentExpected)}</span> : null}
                 </li>
               );
             })}

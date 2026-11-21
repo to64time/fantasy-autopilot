@@ -223,3 +223,13 @@ Kept verbatim so nothing of the old wording is lost.
   (`docs/NOTIFICATIONS-APP.md` → Step 4, `/app`).
 - The team pages: "PR and merge". The rookie-scale team options' Nov 30 deadline (the commissioner's Slack post of Nov
   20) into the Hawks calendar: "Add it + deploy" (`leagues/hawks/calendar.json` `rookie-team-options`).
+- The site's redesign (multiple choice, then the mockups on the "Autopilot redesign concepts" canvas): a **sports-app**
+  feel, **dark by default**, Sleeper as the inspiration, the whole site in scope; "so lets go C with the A front office"
+  (C's broadcast look: the team-colored header, a ticker, the scorebug; A's front office card); "make some mocks up of
+  that" (the Hawks tab, the HypeSeason tab, the lineup page, the inbox); corners and HypeSeason's color: "what ever you
+  think is best" (small rounding on cards, square scorebug and tabs; HypeSeason purple); "no need for headshots right
+  now"; "but i like the layout" (the mockups' layout is the build). `docs/REDESIGN.md`.
+- A trade idea on a team page: "when i click on trade ideas i want that to open up the trade page" (the Trades page,
+  with the idea loaded). Redesign step 1: "PR and merge". Step 2: "start step 2", then "yes pr and merge step 2"
+  (shipped with step 1 in PR #120).
+

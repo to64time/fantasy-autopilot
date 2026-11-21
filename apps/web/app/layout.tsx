@@ -7,9 +7,9 @@ export const metadata: Metadata = {
   title: "Fantasy Autopilot",
   // The home-screen app (docs/NOTIFICATIONS-APP.md step 2): its icon and name on an iPhone, full screen.
   icons: { apple: "/icons/apple-touch-icon.png", icon: "/icons/icon-192.png" },
-  appleWebApp: { capable: true, title: "Autopilot", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Autopilot", statusBarStyle: "black" },
 };
-export const viewport = { width: "device-width", initialScale: 1, themeColor: "#15181c" };
+export const viewport = { width: "device-width", initialScale: 1, themeColor: "#060A13" };
 
 const NAV = [
   { href: "/app", label: "Today" },
@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Source+Sans+3:wght@400;600;700&display=swap" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400..900;1,700..900&family=Inter:wght@400;500;600;700;800&display=swap" />
       </head>
       <body>
         <header className="topbar">

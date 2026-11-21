@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { NavLinks } from "@/components/NavLinks";
 import { Strip } from "@/components/Strip";
 import { leagueOr404 } from "@/lib/data";
+import { teamColor, teamLabel } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
@@ -27,20 +28,27 @@ export default async function LeagueLayout({ children, params }: { children: Rea
   ];
   return (
     <>
-      <div className="leaguehead">
+      <div className="bc-band" style={{ background: teamColor(l.id) }}>
         <div className="wrap">
-          <div className="crumb"><a href="/">Home</a> / {l.name}</div>
-          <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline", marginTop: 4, gap: 8 }}>
-            <h1 className="disp" style={{ fontSize: 34 }}>{l.name}</h1>
-            <div className="muted" style={{ fontSize: 14 }}>{sub}</div>
+          <div className="bc-head">
+            <div style={{ minWidth: 0 }}>
+              <h1 className="bc-title">{teamLabel(l.name)}</h1>
+              <div className="bc-sub">{sub}</div>
+            </div>
+            <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+              <a className="bc-tab" href={`/app/${l.id}`}>TODAY</a>
+              <a className="bc-tab" href="/" aria-label="The whole site: home, activity, exceptions, system">MENU</a>
+            </div>
           </div>
-          <div style={{ marginTop: 10 }}><Strip leagueId={l.id} /></div>
-          <nav aria-label="League" className="tabs">
+          <nav aria-label="League" className="tabs band-tabs">
             <NavLinks className="tab" links={tabs} exact={[base]} />
           </nav>
         </div>
       </div>
-      <main className="wrap stack">{children}</main>
+      <main className="wrap stack">
+        <Strip leagueId={l.id} />
+        {children}
+      </main>
     </>
   );
 }
