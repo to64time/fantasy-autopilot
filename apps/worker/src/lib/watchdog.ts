@@ -155,7 +155,9 @@ export async function runWatchdog(
   const gaps = await watchdogGaps(db, deps.now, deps.tz);
   let raised = 0;
   for (const g of gaps) {
-    const r = await raiseException(db, { ...(g.leagueId ? { leagueId: g.leagueId } : {}), kind: JOB_MISSED, message: g.message, blocks: false });
+    // Stamped with the pass's own clock, the one the three-day close below compares against (a test's simulated days
+    // met the database's wall clock here, and the close broke once the real date passed the test's).
+    const r = await raiseException(db, { ...(g.leagueId ? { leagueId: g.leagueId } : {}), kind: JOB_MISSED, message: g.message, blocks: false, at: deps.now });
     if (!r.created) continue;
     raised += 1;
     await deps.notify(g).catch((e: unknown) => deps.warn?.("watchdog push failed; the exception is on the to-do", { error: (e as Error).message }));
