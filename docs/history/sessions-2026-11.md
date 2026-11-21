@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4g, Sat Nov 21 (11:30 AM-12:40 PM PST) — production check; the app's team pages (branch `claude/zealous-fermi-xcvhuz`)
+## Session 4g, Sat Nov 21 (11:30 AM-1:00 PM PST) — production check; the app's team pages (branch `claude/zealous-fermi-xcvhuz`)
 - **Read-only, two chats.** The first read production at about 11:40 AM PST and reported to Kyle without committing;
   this one re-read it at 11:47 AM PST (Supabase) and recorded it. Main unchanged since PR #116 (`724e73d`).
 - **Hawks:** Fri 9:00 and 15:00 saves and Sat 9:00 save `confirmed`; the Fri 15:30 and Sat 9:30 pre-tip runs needed no
@@ -29,7 +29,9 @@ entries as they were written.
   Rendered on a local Postgres with trimmed copies of production's snapshots at iPhone size. Found on the way: the
   commissioner's Nov 30 rookie-option deadline names Topic and Essengue (not in the calendar); Fantrax's playoff % does
   not fit the records (left off); the production league name carries "(The Dynasty Association)" (the tab strips it).
-  Not shipped: waits on Kyle.
+  Kyle (multiple choice): "PR and merge"; the Nov 30 date "Add it + deploy" (`rookie-team-options` in the calendar);
+  the Yahoo sign-in "Attach my PC now", which could not be done (the PC's one folder, "PDS", is not offered to cloud
+  sessions). PR #118 (CI green 12:51 PM) merged 12:51 PM PST; **Deploy jobs** run 55 green 12:52 PM PST.
 
 ## Session 4f, continued, Thu Nov 19 (9:30-9:50 PM PST) — Y1-L, the veterans' level-only correction (branch `claude/adoring-wright-hxycan`)
 - **Kyle: "start the veterans' level-only correction study".** PR #115 (the handoff) had merged at 9:09 PM PST; the
