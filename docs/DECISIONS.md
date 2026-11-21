@@ -221,3 +221,5 @@ Kept verbatim so nothing of the old wording is lost.
 - The app opens on his teams: "i want this to be an app i can click on everyday and it show me my team and all the
   info". A tab per team, the Hawks first, the inbox beside them; every group on a team's page with "front office on top"
   (`docs/NOTIFICATIONS-APP.md` → Step 4, `/app`).
+- The team pages: "PR and merge". The rookie-scale team options' Nov 30 deadline (the commissioner's Slack post of Nov
+  20) into the Hawks calendar: "Add it + deploy" (`leagues/hawks/calendar.json` `rookie-team-options`).
