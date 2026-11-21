@@ -6,6 +6,18 @@ entries as they were written.
 
 ---
 
+## Session 4g, Sat Nov 21 (11:30 AM-noon PST) — production check after `nba-dynasty-v1.5` (branch `claude/zealous-fermi-xcvhuz`)
+- **Read-only, two chats.** The first read production at about 11:40 AM PST and reported to Kyle without committing;
+  this one re-read it at 11:47 AM PST (Supabase) and recorded it. Main unchanged since PR #116 (`724e73d`).
+- **Hawks:** Fri 9:00 and 15:00 saves and Sat 9:00 save `confirmed`; the Fri 15:30 and Sat 9:30 pre-tip runs needed no
+  change; no refused save. Every Hawks plan since Fri carries `nba-dynasty-v1.5`. The 4 AM planner ran Fri and Sat at
+  4:13 AM PST with its heartbeat; Thursday's `job-missed` was the watchdog going live after that day's planner.
+- **HypeSeason:** Yahoo showed the PC loop a sign-in page at 11:38 AM PST (`login-challenge` open); the loop still
+  polls (last pass 11:43 AM) but runs nothing. Found on reading the plan run: an open exception holds the Sun Nov 22
+  8:30 AM PT plan (`plan-and-alert.ts`, a "plan held" push), so Kyle needs `login` on the PC before then. The Nov 2
+  `stale-data` exception stays open until the loop re-reads the rosters.
+- **Not yet seen:** the early-tip booking (no tip-off before 9:15 AM PT so far). HANDOFF rewritten; nothing else changed.
+
 ## Session 4f, continued, Thu Nov 19 (9:30-9:50 PM PST) — Y1-L, the veterans' level-only correction (branch `claude/adoring-wright-hxycan`)
 - **Kyle: "start the veterans' level-only correction study".** PR #115 (the handoff) had merged at 9:09 PM PST; the
   branch was restarted from main.
