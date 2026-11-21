@@ -25,6 +25,11 @@ private to Kyle): the Hawks tab, the HypeSeason tab, the Hawks lineup page and t
    the scorebug and the starters, the injury report and the league's talk, the standings / the playoff race. A trade
    idea opens the Trades page with that trade loaded and graded, and "More trade ideas" opens the Trades page (Kyle:
    "when i click on trade ideas i want that to open up the trade page").
-2. **Lineup and matchup pages** in the same components (the starting six as cards, the bench, the G-League, today's runs).
+2. **Lineup and matchup pages** in the same components (Kyle: "start step 2"). Built: every league page's header is the
+   team band (TODAY back to the team page, MENU to the site; the league's tabs on it; the freshness strip below);
+   the Hawks lineup as the mockup (the save, the starting six as cards, the bench with each player's per-game value,
+   the G-League; the season detail table and the lineup history below); the NFL best lineup as rows (slot, kickoff,
+   range, status); both matchup pages on the scorebug (`components/Broadcast.tsx`, shared with the team pages), the
+   Hawks' likely range and their starters, the NFL swing players and the playoff race with bars.
 3. **Trades, cap, league and brainstorm pages.**
 4. **Home, the inbox and the to-do** (the inbox as in the mockup: needs-you cards, the Approve card, earlier today).

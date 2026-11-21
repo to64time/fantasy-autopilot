@@ -41,7 +41,12 @@ entries as they were written.
   "but i like the layout", and "when i click on trade ideas i want that to open up the trade page". `docs/REDESIGN.md`
   holds the look and the four steps. **Step 1 built:** `app/globals.css` dark tokens (every page at once), Archivo
   italic + Inter, `app/app/[league]/layout.tsx` (the team band, MENU, the site's bar hidden there), the team page as
-  the mockups; rendered on a local Postgres copy at iPhone size. Not shipped: waits on Kyle.
+  the mockups; rendered on a local Postgres copy at iPhone size. Kyle: "PR and merge" (PR #120).
+- **Redesign step 2** (Kyle: "start step 2"): the league pages' header as the team band (TODAY / MENU), the Hawks lineup
+  as the mockup (the starting six as cards, the bench, the G-League; the season table and the lineup history below),
+  the NFL lineup as rows, both matchup pages on the scorebug (`components/Broadcast.tsx`). Rendered locally (all four
+  pages 200, no server errors); typecheck and the site's tests pass. Committed on the branch; not pushed while PR #120
+  is open.
 
 ## Session 4f, continued, Thu Nov 19 (9:30-9:50 PM PST) — Y1-L, the veterans' level-only correction (branch `claude/adoring-wright-hxycan`)
 - **Kyle: "start the veterans' level-only correction study".** PR #115 (the handoff) had merged at 9:09 PM PST; the

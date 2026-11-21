@@ -24,8 +24,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   "but i like the layout"): the whole site dark with the new type and colors, and the team pages laid out as the
   mockups (team band, ticker, needs-you strip, front office, scorebug, injury report, standings / playoff race; a
   trade idea opens the Trades page). Rendered locally on a copy of production's data at iPhone size; typecheck and the
-  site's tests pass. On branch `claude/zealous-fermi-xcvhuz`; waits on Kyle's word to PR and merge (Vercel deploys
-  main). The mockups: the Design canvas "Autopilot redesign concepts" (his Claude artifacts).
+  site's tests pass. PR #120 (Kyle: "PR and merge"), merging once CI is green; Vercel deploys main. The mockups: the
+  Design canvas "Autopilot redesign concepts" (his Claude artifacts).
+- **The redesign, step 2** (Kyle: "start step 2"): the league pages' header as the team band, the Hawks lineup as the
+  mockup, the NFL lineup in rows, both matchup pages on the scorebug. Rendered locally; checks pass. Committed on the
+  branch after step 1; its PR waits on Kyle's look at step 1 and his word.
 
 ## Broken or waiting
 - **Sunday's lineup is at risk:** the open sign-in prompt holds the Sun Nov 22 8:30 AM PT HypeSeason plan (a "plan held"

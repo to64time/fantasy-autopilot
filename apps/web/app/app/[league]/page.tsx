@@ -40,6 +40,7 @@ import {
   wl,
 } from "@/lib/today";
 import { sameTrade, tradeNoteFor, tradeRows } from "@/lib/trade-center";
+import { More, Scorebug } from "@/components/Broadcast";
 
 export const dynamic = "force-dynamic";
 
@@ -78,20 +79,6 @@ function NeedsStrip({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] }) {
       <span style={{ flex: 1 }}>{needs.slice(0, 2).map((i) => i.title).join(" · ")}</span>
       {chevron}
     </a>
-  );
-}
-
-function More({ links }: { links: Array<[string, string]> }) {
-  return <div className="more">{links.map(([href, label]) => <a key={href} href={href}>{label} →</a>)}</div>;
-}
-
-function Scorebug({ me, them, foot }: { me: { abbr: string; name: string; score: string; color: string }; them: { abbr: string; name: string; score: string; color: string }; foot: [React.ReactNode, React.ReactNode] }) {
-  return (
-    <div className="scorebug">
-      <div className="sb-row"><span className="sb-abbr" style={{ background: me.color }}>{me.abbr}</span><span className="sb-name">{me.name}</span><span className="sb-score">{me.score}</span></div>
-      <div className="sb-row"><span className="sb-abbr" style={{ background: them.color }}>{them.abbr}</span><span className="sb-name">{them.name}</span><span className="sb-score muted">{them.score}</span></div>
-      <div className="sb-foot"><span className="good">{foot[0]}</span><span>{foot[1]}</span></div>
-    </div>
   );
 }
 
@@ -206,8 +193,8 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
           <>
             {m ? (
               <Scorebug
-                me={{ abbr: abbrev(l.name, short(myTeamId)), name: tabLabelOf(l.name), score: m.expected.toFixed(0), color: teamColor(l.id) }}
-                them={{ abbr: abbrev(m.opponentName ?? "Opponent", short(m.opponentTeamId)), name: tabLabelOf(m.opponentName ?? "Opponent"), score: m.theirExpected.toFixed(0), color: NEUTRAL_TEAM }}
+                me={{ abbr: abbrev(l.name, short(myTeamId)), name: teamLabel(l.name), score: m.expected.toFixed(0), color: teamColor(l.id) }}
+                them={{ abbr: abbrev(m.opponentName ?? "Opponent", short(m.opponentTeamId)), name: teamLabel(m.opponentName ?? "Opponent"), score: m.theirExpected.toFixed(0), color: NEUTRAL_TEAM }}
                 foot={[`WIN ${pct(m.pWin)}`, `${m.periodLabel ? `PERIOD ${m.periodLabel.toUpperCase()}` : m.dates.join(" + ")} · PROJECTED`]}
               />
             ) : plan.matchupNote ? <p className="muted">Matchup odds: {plan.matchupNote}</p> : null}
@@ -278,12 +265,6 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
       </section>
     </>
   );
-}
-
-/** A team's short display name in the scorebug: "Atlanta Hawks" → "Hawks". */
-function tabLabelOf(name: string): string {
-  const words = teamLabel(name).split(/\s+/);
-  return words.length > 1 ? words.slice(1).join(" ") : words[0]!;
 }
 
 // ---------------------------------------------------------------- HypeSeason (NFL)

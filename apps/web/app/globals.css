@@ -219,6 +219,11 @@ body:has(.bc-band) > .topbar { display: none; }
 .bc-tab:hover { color: #FFFFFF; background: rgba(0, 0, 0, 0.45); }
 .bc-tab[aria-current="page"] { background: #FFFFFF; color: #0B1220; }
 .bc-tab:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+.band-tabs { margin-top: 0; }
+.band-tabs .tab { color: rgba(255, 255, 255, 0.82); border-bottom-color: transparent; }
+.band-tabs .tab:hover { color: #FFFFFF; }
+.band-tabs .tab[aria-current="page"] { color: #FFFFFF; border-bottom-color: #FFFFFF; }
+.band-tabs .tab:focus-visible { outline: 3px solid var(--go); outline-offset: -3px; }
 .ticker { display: flex; align-items: center; min-height: 36px; background: var(--bar); font-size: 12px; font-weight: 600; overflow: hidden; }
 .ticker .live { align-self: stretch; display: flex; align-items: center; padding: 0 10px; background: var(--go); color: var(--go-ink); font-weight: 800; white-space: nowrap; }
 .ticker .items { padding: 6px 12px; color: var(--ink-2); text-transform: uppercase; }
@@ -271,3 +276,4 @@ ul.prows { list-style: none; margin: 0; padding: 0; display: flex; flex-directio
 .more { display: flex; flex-wrap: wrap; gap: 6px 18px; font-weight: 700; font-size: 14px; }
 .more a { display: inline-flex; align-items: center; min-height: 44px; }
 .note-line { font-size: 12px; font-weight: 600; }
+.slot-l { font-family: var(--display); font-style: italic; font-weight: 900; color: var(--go); }
