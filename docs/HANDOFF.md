@@ -1,10 +1,14 @@
-# Handoff — Sun Nov 22, 2026, 1:50 PM PST
+# Handoff — Sun Nov 22, 2026, 2:35 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4j). Kyle's decisions: `docs/DECISIONS.md`.
 
 ## Live now
-- **Production = `main` at `e09b541`**: PR #136 (merged 1:17 PM PST; Deploy jobs run 60 green 1:18 PM): FODS's cap
+- **Production = `main` at `c6b162e`**: PR #137 (merged 2:32 PM PST; Deploy jobs run 61 after it): salary weighed in
+  the League tab's ideas and the Brainstorm's versions, in **shadow** (front-office.json `trades.salaryCost`): each
+  season's salary change at the going rate off that season's points, our side only; tonight's rankings stay, "after
+  salary" shown, the net-ranked ideas saved beside (`hawks-league` / `hawks-brainstorm` `salaryIdeas`, `salaryNote`).
+  PR #136 (merged 1:17 PM PST; Deploy jobs run 60 green 1:18 PM): FODS's cap
   tables read for their real layout (checked on Nov 21's 30 pages, agreeing with My Team on every contract) and the
   league's going rate fit from their standard contracts (on the Cap tab after the 10:40 PM PT salary read). PR #135
   (merged 12:09 PM PST, Deploy jobs run 59):
@@ -23,12 +27,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **The talk has not rebuilt since the deploy**: it rebuilds at a read with a new Slack message (none at 11:42 or 12:42
   PM PST) or the first read of the day. Kyle asked to see Golden State's deals once it does (the Morant trade, the
   Watford, McLaughlin and Wiseman signings); a check-in is booked for 1:51 PM PST.
-- **Salary in trade ideas: built, on the branch** `claude/practical-goodall-d1b6r3`, no PR yet (Kyle: "Weigh cost in
-  trade ideas", "Every season, by weight", "The league's going rate"; "start on salary in the trade ideas"): each
-  season's salary change at the going rate off that season's points, our side only; **shadow** (front-office.json
-  `trades.salaryCost`): tonight's ranking stays, each idea shows "after salary", the net-ranked ideas saved beside
-  (`hawks-league` `salaryIdeas`). After a PR, a merge and Deploy jobs, the first night with a rate shows the comparison;
-  Kyle switches it "on". Not in the Brainstorm's versions yet.
+- **Salary in the ideas waits for its first night**: the going rate comes from the contracts board, rebuilt at the
+  10:40 PM PT salary read; the league sweep after it saves both comparisons. Kyle switches it "on" (front-office.json
+  `trades.salaryCost`) after seeing them; at the full rate the cost is large (taking on $20M a season costs about a
+  starter's points), so a weaker setting may be his call.
 - **Rookie-scale team options due Mon Nov 30:** Topic and Essengue undecided (auto-accepted); push Fri Nov 27.
 - Two old handoff PRs, #72 and #85; the Oct 23 Hawks `set_lineup` waits to be cancelled on the to-do; veterans' later
   seasons run 8-11% high; audit BUG-110 / 119 / 120 / 122 open, 105 / 118 / 131 partial.
@@ -38,6 +40,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - Close PRs #72 and #85 with "Delete branch" on GitHub.
 
 ## Next
-1. Show Kyle Golden State's deals when the talk rebuilds.
-2. Salary in trade ideas: PR, merge, Deploy jobs; after the first night with a rate, show Kyle the shadow comparison.
+1. Mon 7:35 AM PT check-in: show Kyle Golden State's deals from the rebuilt talk (expected: the Morant trade, the
+   Watford, McLaughlin and Wiseman signings) and the shadow comparisons (`salaryIdeas` against `ideas`).
+2. Kyle's call on salary: "on", a weaker rate, or leave it in shadow.
 3. The cloud backup's first real save; later: East-race ties by head-to-head, Phase 6 offseason planners.
