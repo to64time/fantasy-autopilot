@@ -1,4 +1,4 @@
-# Handoff — Sat Nov 21, 2026, 10:03 PM PST
+# Handoff — Sun Nov 22, 2026, 10:18 AM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4i). Kyle's decisions: `docs/DECISIONS.md`.
@@ -25,11 +25,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   "phone nofitcations works"); ntfy off.
 
 ## Broken or waiting
-- **FODS: the stored login is on.** PR #130 deployed (Deploy jobs run 57, 9:38 PM PST); `FODS_USERNAME` /
-  `FODS_PASSWORD` set on Trigger.dev Production by Kyle's PC chat (names checked 10:01 PM PST). Kyle chose "Prove it
-  tonight": his PC chat deletes `FODS_COOKIE`, so the `hawks-cap` read at 11:39 PM PST must sign in with the login; a
-  check at midnight PT reports the result. A refused login, a CAPTCHA or a 2-step code raises `fods-login-required`
-  and one push.
+- **FODS: the stored login works.** PR #130 deployed (Deploy jobs run 57); `FODS_USERNAME` / `FODS_PASSWORD` on
+  Trigger.dev Production, `FODS_COOKIE` deleted (Kyle's "Prove it tonight", names checked 10:16 PM PST). The
+  `hawks-cap` read of Sat 11:39 PM PST had no cookie and got in: My Team $199.447M, 17 contracts, all 30 franchises,
+  the contracts board (9 to sell); no `fods-login-required`. No more cookie refreshes; a refused login, a CAPTCHA or a
+  2-step code would raise `fods-login-required` and one push.
 - **The Oct 31 `fods-login-required`** closed at 7:52 PM PST (the first FODS read after #125).
 - **Rookie-scale team options due Mon Nov 30:** Topic and Essengue undecided (auto-accepted); push Fri Nov 27.
 - **The cloud Yahoo browser** has a session for the first time; its probe (SETUP §9.6) has never run and
@@ -41,12 +41,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 
 ## Waiting on Kyle
 - **Keep the PowerShell window with the loop open** (or restart `run --loop 300 --reimport-hours 6` after a reboot).
-- **Delete `FODS_COOKIE` on Trigger.dev (Production)** with the prompt for his PC chat, before 11:39 PM PST.
 - **Topic and Essengue's team options** by Nov 30. **Ask the commissioner:** Dec 31 or Jan 15 trade deadline.
 - Close PRs #72 and #85 with "Delete branch" on GitHub.
 
 ## Next
 1. The first real pushes on the app (a worker push, not only the test); his next notes on the site from his phone.
 2. Sunday: the 8:30 AM PT HypeSeason plan runs (Approve), and the `stale-data` closes.
-3. **Later:** the FODS login's first sign-in (tonight's read, checked at midnight PT); the yahoo-cloud probe; Phase 6 offseason planners; D2 in late January; the
+3. **Later:** the yahoo-cloud probe; Phase 6 offseason planners; D2 in late January; the
    holdout checks after Apr 20, 2027.
