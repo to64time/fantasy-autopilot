@@ -260,7 +260,9 @@ Kept verbatim so nothing of the old wording is lost.
   **"Warn me right away"**, with "im not sure is it casue its not on the cloud": the lock check says when the PC loop
   is off, a final check 10 minutes before each lock, and the same warning in every Approve answer
   (`apps/worker/src/lib/lock-check.ts`, `apps/web/lib/wake.ts`). The cloud backup (`YAHOO_CLOUD=run`) and keeping the
-  PC loop alive were offered and left for later.
+  PC loop alive were offered and left for later. Then "PR, merge, deploy" (PR #133, Deploy jobs run 58).
+- The cloud backup: "test the cloud backup next"; if the probe reads the team page (multiple choice): **"Yes, switch it
+  on"** (`YAHOO_CLOUD=run`). Probe `signed-in` at 11:21 AM PST; Kyle: "done, cloud backup is on" (SETUP §9).
 
 - The PC steps from a cloud chat (multiple choice, about 5:45 PM PST): "Yes, all of them now" (`login`,
   `export-session`, a fresh `FODS_COOKIE`, `pnpm vapid:keys`), done that evening with his PC linked through the desktop
