@@ -25,6 +25,16 @@ entries as they were written.
   waiting or approved but not saved; `apps/web/lib/wake.ts` `staleExecutorLine` in every Approve answer (the site, the
   alert link, the Slack button). Tests: this morning's case on both sides; two older expectations updated to the new
   wording. Typecheck and the site's and worker's 367 tests pass.
+- **Shipped:** "PR, merge, deploy": PR #133 merged 11:09 AM PST, Deploy jobs run 58 green 11:09 AM.
+- **Kyle: "test the cloud backup next".** Trigger.dev's Production variables (Nov 21, names only) had no
+  `YAHOO_SESSION_KEY` and no `YAHOO_CLOUD`; the Yahoo session exported Sat 6:30 PM PST was never checked
+  (`browser_sessions.last_check` null). Kyle (multiple choice), if the probe shows the team page: "Yes, switch it on".
+  A prompt for his PC chat: `YAHOO_CLOUD=read`, `YAHOO_SESSION_KEY` from the repo's `.env` by a `Set-Clipboard`
+  PowerShell line he runs and pastes himself, the probe (`yahoo-cloud` Test, mode probe), then `run` on `signed-in`
+  or `off` otherwise.
+- **Kyle: "done, cloud backup is on".** Checked: the probe run (11:21 AM PST, 10.8 s) set `browser_sessions.last_check`
+  to `signed-in`; Trigger.dev Runs workflow run 8 (11:24 AM PST) lists `YAHOO_CLOUD` and `YAHOO_SESSION_KEY` (names
+  only). Kyle asked for a detailed summary of everything (given in chat) and "pr and merge" for the handoff.
 
 ## Session 4h, continued, Sat Nov 21 (8:20 PM-9:24 PM PST) — a stored FODS login (branch `claude/exciting-hawking-boadf9`)
 - **PR #127 merged 8:19 PM PST; the handoff in PR #129** (Kyle: "pr and merge"), merged at about 9:30 PM PST. Kyle
