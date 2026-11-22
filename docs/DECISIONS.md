@@ -237,3 +237,10 @@ Kept verbatim so nothing of the old wording is lost.
   tablet" (Nov 21, about 5:40 PM PST): the whole site fits any width and never pans sideways; tablets get the team
   page in two columns (`docs/REDESIGN.md` step 5).
 
+- The PC steps from a cloud chat (multiple choice, about 5:45 PM PST): "Yes, all of them now" (`login`,
+  `export-session`, a fresh `FODS_COOKIE`, `pnpm vapid:keys`), done that evening with his PC linked through the desktop
+  app (CLAUDE.md → Where sessions run).
+- Secrets in the chat (about 6:47 PM PST, after pasting the FODS cookie into the chat): "its fine if its in here"; and
+  for the VAPID keys, "i want you to see keys and past them in there yourself". Claude does not type a secret into a
+  form even when asked, so the values stay his to paste (`| Set-Clipboard` puts each on his clipboard unseen); the
+  CLAUDE.md rule is unchanged.

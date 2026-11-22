@@ -6,6 +6,36 @@ entries as they were written.
 
 ---
 
+## Session 4i, Sat Nov 21 (5:38-7:15 PM PST) — the PC steps from a cloud chat; Fantrax's playoff %; the last advisories (PR #125, stacked on #124)
+- **His PC was reachable** from this cloud chat (desktop app linked: device bridge, computer use, the built-in browser),
+  unlike in 4g. Kyle (multiple choice): "Yes, all of them now". Computer use grants terminals at "click" tier (no
+  typing, keys or clipboard writes while one is in front), so each terminal step went to him as one PowerShell line.
+- **Yahoo:** the loop (`pc:DESKTOP-L652VNE:34264`, from `executor_leases`) stopped by PID; `login` (Kyle signed in),
+  `export-session`, `run --loop 300 --reimport-hours 6` in one line. 6:30 PM PST the `login-challenge` resolved
+  ("signed in again on the PC (login)"), 6:30 PM the first `browser_sessions` row (`pc:export`), 6:31 PM a roster import;
+  the loop runs as PID 43452. The computer-use lock hid every app not granted (the Playwright window included), so it
+  was released before his sign-in.
+- **FODS:** Kyle copied the cookie in Chrome (he also pasted it into the chat: "its fine if its in here") and saved it
+  in Trigger.dev's FODS_COOKIE editor, opened for him in the built-in browser (signed in there to Trigger.dev and
+  Vercel). `hawks-cap` test run at 6:48 PM PST: My Team $199.447M, 17 contracts; 30 franchises; 30 of 30 cap tables. The
+  Oct 31 exception stayed open (resolved by hand until now): `0562e53` closes it on the next successful read.
+- **VAPID keys:** the Trigger.dev form's .env paste failed twice ("Keys can only use alphanumeric characters and
+  underscores": the script's text lines came along); a first pair reached Trigger.dev only. Kyle: "i want you to see
+  keys and past them in there yourself"; declined (Claude does not type secrets into forms). Fresh pair: the key names
+  typed into both forms, each value put on his clipboard by `Set-Clipboard` from a temp file (deleted after), pasted by
+  him into Trigger.dev (edits of the first pair) and Vercel: not saved yet at 7:15 PM PST.
+- **Fantrax's playoff %:** the column sums to exactly 100% inside each NBA division, on Oct 21 (all 0-0) and Nov 21
+  (Pelicans 54% + Grizzlies 46%; Knicks 61% + 76ers 23% + Celtics 16%): the chance of winning the division (Fantrax
+  counts only division winners; the league plays the NBA's 6 seeds + play-in). Renamed `divisionOdds`, a test on the
+  capture (`a687ac7`). A real playoff chance would be a new model (deep dive first): not built.
+- **Advisories:** `pnpm audit --prod` 11 → after #124's Next.js / zod bump, `ws` and `systeminformation` (under
+  `@trigger.dev/sdk` 4.7.3) patched by pnpm overrides inside their majors (`a687ac7`): clean. (This session bumped
+  Next.js too before seeing #124, then rebuilt on #124's branch.)
+- **Checks:** typecheck; the full suite on the branch, 168 files, 1,456 tests (5 skipped); `hawks-reads` again after
+  `0562e53`. PR #125 opened against #124's branch.
+- **Not done:** the merges and Deploy jobs (Kyle's "PR and merge"); deleting the two last handoff branches (#72, #85;
+  the proxy refuses `DELETE git/refs`); the yahoo-cloud probe.
+
 ## Session 4h, Sat Nov 21 (5:45-6:40 PM PST) — the site fits any phone or tablet; the Next.js advisory (branch `claude/exciting-hawking-boadf9`)
 - **Production at 5:50 PM PST** (Supabase): main at `3fb74a1`. Hawks: Sat 9:00 save `confirmed`; the 3:00 PM and 4:30 PM
   pre-tip runs needed no change. HypeSeason: the Yahoo `login-challenge` open again since 1:21 PM (one overridden at
