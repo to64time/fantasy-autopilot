@@ -30,7 +30,9 @@ part for what you change). The session log: `docs/history/` (never required read
   - **FODS** (frontofficedynastysports.com) is the league's new site, not yet live: the salaries are read from it in the
     cloud (a Browserless browser, nightly and on request; every POST refused) with `FODS_COOKIE` or, when FODS asks for
     a sign-in, **Kyle's stored FODS login** (Kyle, Nov 21 2026: "Store my login"; `FODS_USERNAME` / `FODS_PASSWORD` on
-    Trigger.dev, which he types in himself, never into a chat): typed only into FODS's own sign-in form, once per run;
+    Trigger.dev; his override of the secrets rule for this login only: a session on his PC may type the two values
+    into Trigger.dev when he gives them, "i DO NOT CARE if it knows my uswername and password for this"; never
+    repeated in a reply, a commit or a log): typed by the worker only into FODS's own sign-in form, once per run;
     a refused login, a CAPTCHA or a 2-step code stops the read and alerts him. FODS is the one site with a stored
     password (Yahoo and Fantrax still never). Its lineup connector stays for the move. A trade partner's roster is read from Fantrax on demand (`hawks-read`, SETUP §10).
   - **Every other move** (signings, waivers, two-way declarations, up/down moves, trades, renouncements, extensions) is
@@ -72,7 +74,8 @@ part for what you change). The session log: `docs/history/` (never required read
     `$HOME\fantasy-autopilot`; stop the loop by the PID in `executor_leases.holder`). Release the computer-use lock
     before he needs another window (it hides every app not granted, the Yahoo `login` window included). A secret he
     must paste reaches his clipboard without showing on screen with `... | Set-Clipboard`; Claude never types one into a
-    form, even when he asks.
+    form, even when he asks. The one exception is his FODS login (his override, Nov 21 2026; Teams in scope → FODS):
+    given in his PC chat, it may be typed into Trigger.dev's `FODS_USERNAME` / `FODS_PASSWORD`.
 
 ## Hard rules
 1. **$0 per month.** Free plans only (Trigger.dev free, Vercel Hobby, Supabase free, GitHub Actions, ntfy, Slack app).

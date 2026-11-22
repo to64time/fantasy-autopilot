@@ -245,6 +245,14 @@ Kept verbatim so nothing of the old wording is lost.
   login"** over "Try 'Remember me' first" and "Wait for tonight's read": `FODS_USERNAME` / `FODS_PASSWORD` on
   Trigger.dev (he types them in himself, never into a chat), the cloud browser signs in on FODS's own form once per run
   (CLAUDE.md → FODS; `docs/FODS-CONNECTOR.md`; SETUP §10). FODS only: Yahoo and Fantrax still store no password.
+  Then "PR, merge, deploy" (PR #130, merged 9:37 PM PST; Deploy jobs started).
+- The FODS login onto Trigger.dev: asked for a prompt for his PC that adds it, with the login in it; offered one
+  where he types the password himself, he answered "do i new prompt and put my username and password in it. I demand
+  you do that i DO NOT CARE if it knows my uswername and password for this. I want it to take over the do it all. that
+  is my demand": his override of CLAUDE.md's secrets rule (a secret never enters a chat; Claude never types one into a
+  form) **for the FODS login only**: a session on his PC may type `FODS_USERNAME` / `FODS_PASSWORD` into Trigger.dev
+  when he gives them. The prompt was written with placeholders he fills in; the values are never written into the
+  repo, a commit, a log or a reply. Every other secret keeps the rule.
 
 - The PC steps from a cloud chat (multiple choice, about 5:45 PM PST): "Yes, all of them now" (`login`,
   `export-session`, a fresh `FODS_COOKIE`, `pnpm vapid:keys`), done that evening with his PC linked through the desktop
