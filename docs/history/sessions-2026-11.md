@@ -22,6 +22,8 @@ entries as they were written.
   with their neighbours). On Nov 20's standings: the Hawks 11th, 2 GB of Miami (10th), 9 GB of Toronto (6th), tied
   with Brooklyn, Chicago, Utah and Houston for the 3rd-worst record outside the play-in. Rendered on the local copy:
   fits 250-1024px. Typecheck and the site's and planner's 426 tests pass.
+- **Kyle: "PR and merge"** (multiple choice): pushed into PR #127 with the handoff; CI green, merged 8:19 PM PST
+  (`6e5b94c`). Kyle asked for a full summary of the day.
 
 ## Session 4i, Sat Nov 21 (5:38-7:15 PM PST) — the PC steps from a cloud chat; Fantrax's playoff %; the last advisories (PR #125, stacked on #124)
 - **His PC was reachable** from this cloud chat (desktop app linked: device bridge, computer use, the built-in browser),
