@@ -6,6 +6,28 @@ entries as they were written.
 
 ---
 
+## Session 4j, Sun Nov 22 (11:25 AM-noon PST) — can you read Slack; every team's deals (branch `claude/practical-goodall-d1b6r3`)
+- **Kyle: "what i want to work on is can you read slack".** Yes, both ways: production reads it hourly (77
+  `slack-messages` reads since Oct 30, the last 10:42 AM PST, the Oct 29 `slack-login-required` long resolved; the
+  latest talk: 210 posts in 30 days, 12 channels, no poster unmatched), and this chat's claude.ai Slack connector
+  reaches The Dynasty Association (`#tradeblock` found). The week in the league was summarized in chat (the
+  Minnesota-Miami and Golden State-Portland trades, Indiana's trade block, the extensions and signings, the
+  commissioner's notices).
+- **Found:** the deals were mostly missed. Golden State: none, after the Morant trade and three signings; the
+  Minnesota-Miami trade and the Clippers' extensions missing. The agents tag a team by its owner (`<@U…>`), and five
+  channels added since Oct 28 read as "other", two of them the site's own feed (WOJ Bombs: `#woj-bombs` trades,
+  signings, extensions; `#rostertransactions` call-ups, send-downs, two-way, IR). Kyle (multiple choice): "Fix the
+  deals".
+- **Built** (`@fa/planner` `nba/league-talk.ts`): kinds `news` / `transaction`; `feedDeals` for the feed's shapes (a
+  trade one deal per side; a request dropped once approved; a team spelling exactly one franchise, else none); the
+  agents' posts by name or owner tag, a signing the feed lists within 3 days counted once; an owner's call-up post only
+  when it says up or down; `aboutTeamIds`; tags as "@<display name>". The site: a team with only deals is listed, three
+  deals a line each (`dealText`), its filter shows the posts about it; the to-do counts a Hawks deal as about Kyle.
+  Tests from the real lines; `pnpm check` green (169 files, 1,489 tests). Every team name the feed has posted maps to
+  one Fantrax franchise; the feed's other lines in the stored messages are injury statuses (no deal).
+- **Shipped:** PR #135 (with SLACK-INTEL → The deals, ARCHITECTURE, DECISIONS, this handoff); merge and Deploy jobs
+  after CI.
+
 ## Session 4h, continued, Sun Nov 22 (midnight-10:55 AM PST) — the FODS proof; why Sunday's lineup was late (branch `claude/exciting-hawking-boadf9`)
 - **Midnight PT:** the 11:39 PM FODS read, with no cookie, signed in with the stored login (handoff in PR #132, Kyle:
   "pr and merge", merged at about 10:45 AM PST). Kyle asked for a full summary (given in chat).
