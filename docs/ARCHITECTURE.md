@@ -64,7 +64,9 @@ When a change alters what a section below says, update the section in the same c
   IR move; `adminMode` always false; `onRead` hands both raw roster reads to the caller), `parseMatchupPeriods` /
   `fetchMatchupPeriods` / `matchupPeriodFor` (the 92 head-to-head periods from `getStandings`, two-day and one-day,
   year counted from the season's first calendar year; the matchup odds' window), `parseStandings` / `fetchStandings`
-  (the combined H2H table: rank, W-L-T, points for / against, Fantrax's playoff odds, by column key), `fetchRosterInfo` /
+  (the combined H2H table: rank, W-L-T, points for / against, by column key; Fantrax's "% Playoffs" column is read as
+  `divisionOdds`, the chance of winning the division: it adds up to 100% inside each NBA division in both captures, so
+  Fantrax counts only the six division winners, not the league's NBA-style 6 seeds + play-in), `fetchRosterInfo` /
   `fetchTeamRosterInfo` (the roster with the raw response) and `trimRosterInfo` (the archived shape: every raw row and
   the draft picks, no team list / period lists), `parseDraftPicks` (`FantraxRoster.picks`: every pick the team owns
   seven drafts out with its original owner; Kyle, Oct 28 2026: other teams' picks; the Hawks' 33 matched FODS's list), `fetchFreeAgents` / `parsePlayerPool` (`players.ts`, Oct 28: the free-agent
@@ -409,7 +411,7 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   trade ideas i want that to open up the trade page"); today's matchup, lineup row (`lineupState`) and starters with tip-off
   in PT; my players on ESPN's injury list (`myInjuries`, by ESPN id only) and the Slack talk naming my team or players
   (`talkForMe`, else the newest trade-block / deal / announcement posts); the standings around mine (`standingsAround`;
-  Fantrax's playoff % is left out, its numbers do not fit the records). HypeSeason: the trade deadline and open ideas,
+  Fantrax's "% Playoffs" is left out: it is the chance of winning the division, see `parseStandings`). HypeSeason: the trade deadline and open ideas,
   the week's matchup, lineup row and starters (a plan over two days old is flagged), the roster's injury statuses, the
   playoff and title odds. Global pages: Activity (every league), Exceptions, System; the old `/team`, `/hawks`, `/matchup`, `/trades`
   (query kept), `/scorecard` redirect to the league pages. Approval links (`/a/<token>`), Slack endpoint; the Trades

@@ -129,7 +129,8 @@ export interface StandingRow {
   ties: number;
   pointsFor: number;
   pointsAgainst?: number;
-  playoffOdds?: number;
+  /** Fantrax's chance of winning the division (its "% Playoffs" column; see @fa/connector-fantrax StandingsRow). */
+  divisionOdds?: number;
 }
 
 /** The leader and the teams around mine (`around` either side), by rank; `gapBefore` marks a skipped stretch. */

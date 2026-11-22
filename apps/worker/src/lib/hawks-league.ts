@@ -98,7 +98,7 @@ function leagueInput(v: HawksTeamValues, standing: StandingsRow | undefined, sea
   return {
     teamId: v.teamId,
     name: v.teamName,
-    ...(standing ? { standing: { rank: standing.rank, wins: standing.wins, losses: standing.losses, ties: standing.ties, pointsFor: standing.pointsFor, ...(standing.playoffOdds !== undefined ? { playoffOdds: standing.playoffOdds } : {}) } } : {}),
+    ...(standing ? { standing: { rank: standing.rank, wins: standing.wins, losses: standing.losses, ties: standing.ties, pointsFor: standing.pointsFor, ...(standing.divisionOdds !== undefined ? { divisionOdds: standing.divisionOdds } : {}) } } : {}),
     players: v.players.map((p) => ({ id: p.id, name: p.name, positions: p.positions, status: p.status, ...(ageOf.get(p.id) !== undefined ? { age: ageOf.get(p.id)! } : {}) })),
     assets: teamAssets(v, seasons),
     picks: (v.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from, fromTeamId: p.fromTeamId })),

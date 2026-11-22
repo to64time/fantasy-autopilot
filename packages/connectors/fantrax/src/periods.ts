@@ -94,13 +94,20 @@ export interface StandingsRow {
   ties: number;
   pointsFor: number;
   pointsAgainst: number;
-  /** Fantrax's own simulated chance of making the playoffs, 0-1, when it shows one. */
-  playoffOdds?: number;
+  /**
+   * Fantrax's "% Playoffs" column, 0-1, when it shows one. In this league it is the chance of **winning the division**,
+   * not of making the playoffs: the column adds up to 100% inside each of the six NBA divisions in both captures
+   * (Oct 21 2026, every team 0-0; Nov 21 2026, the 32-3 Pelicans 54% and the 30-5 Grizzlies 46% in the Southwest), so
+   * Fantrax counts only the six division winners. The league's playoffs are the NBA's (CBA Pg. 4: 6 seeds and a 7-10
+   * play-in per conference), so this is never shown or used as a playoff chance.
+   */
+  divisionOdds?: number;
 }
 
 /**
  * The standings from a getStandings response (verified on Kyle's capture of Oct 21 2026): the first table's columns are
- * read by their keys (win, loss, tie, pointsFor, pointsAgainst, playoffOdds), the rank and team from the fixed cells.
+ * read by their keys (win, loss, tie, pointsFor, pointsAgainst, and playoffOdds as `divisionOdds`), the rank and team from
+ * the fixed cells.
  */
 export function parseStandings(data: unknown): StandingsRow[] {
   const table = (data as { tableList?: Array<{ header?: { cells?: Array<{ key?: string }> }; rows?: Array<{ cells?: Array<{ content?: string }>; fixedCells?: Array<{ content?: string; teamId?: string }> }> }> } | undefined)?.tableList?.[0];
@@ -124,7 +131,7 @@ export function parseStandings(data: unknown): StandingsRow[] {
       ties: num(cell("tie")),
       pointsFor: num(cell("pointsFor")),
       pointsAgainst: num(cell("pointsAgainst")),
-      ...(odds && /%/.test(odds) ? { playoffOdds: num(odds) / 100 } : {}),
+      ...(odds && /%/.test(odds) ? { divisionOdds: num(odds) / 100 } : {}),
     };
   });
 }

@@ -50,12 +50,30 @@ describe("the standings from getStandings", () => {
     const { parseStandings, fetchStandings } = await import("../src");
     const rows = parseStandings(data);
     expect(rows).toHaveLength(30);
-    expect(rows[0]).toMatchObject({ teamId: "arndseb2mo1jpsti", name: "Milwaukee Bucks", rank: 1, wins: 0, losses: 0, ties: 0, pointsFor: 75.75, pointsAgainst: 57.5, playoffOdds: 1 });
+    expect(rows[0]).toMatchObject({ teamId: "arndseb2mo1jpsti", name: "Milwaukee Bucks", rank: 1, wins: 0, losses: 0, ties: 0, pointsFor: 75.75, pointsAgainst: 57.5, divisionOdds: 1 });
     expect(new Set(rows.map((r) => r.teamId)).size).toBe(30);
     expect(rows.some((r) => r.teamId === "ey8ec4urmo1jpsti")).toBe(true);
     const client = new FantraxClient(new RecordedTransport({ getStandings: data }), "42tulb4qmo1jpsta");
     const both = await fetchStandings(client, 2026);
     expect(both.standings).toHaveLength(30);
     expect(both.periods).toHaveLength(92);
+  });
+
+  it("reads '% Playoffs' as the chance of winning the division: it adds up to 100% inside each NBA division", async () => {
+    const { parseStandings } = await import("../src");
+    const divisions: Record<string, string[]> = {
+      Atlantic: ["Boston Celtics", "Brooklyn Nets", "New York Knicks", "Philadelphia 76ers", "Toronto Raptors"],
+      Central: ["Chicago Bulls", "Cleveland Cavaliers", "Detroit Pistons", "Indiana Pacers", "Milwaukee Bucks"],
+      Southeast: ["Atlanta Hawks", "Charlotte Hornets", "Miami Heat", "Orlando Magic", "Washington Wizards"],
+      Northwest: ["Denver Nuggets", "Minnesota Timberwolves", "Oklahoma City Thunder", "Portland Trail Blazers", "Utah Jazz"],
+      Pacific: ["Golden State Warriors", "Los Angeles Clippers", "Los Angeles Lakers", "Phoenix Suns", "Sacramento Kings"],
+      Southwest: ["Dallas Mavericks", "Houston Rockets", "Memphis Grizzlies", "New Orleans Pelicans", "San Antonio Spurs"],
+    };
+    const rows = parseStandings(data);
+    expect(rows.every((r) => r.divisionOdds !== undefined)).toBe(true);
+    for (const teams of Object.values(divisions)) {
+      const sum = rows.filter((r) => teams.includes(r.name)).reduce((s, r) => s + r.divisionOdds!, 0);
+      expect(sum).toBeCloseTo(1, 6);
+    }
   });
 });
