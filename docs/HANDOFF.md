@@ -1,14 +1,14 @@
-# Handoff — Sat Nov 21, 2026, 7:15 PM PST
+# Handoff — Sat Nov 21, 2026, 7:45 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4i). Kyle's decisions: `docs/DECISIONS.md`.
 
 ## Live now
-- **Production = `main` with PR #125** (session 4i): Fantrax's "% Playoffs" read as `divisionOdds`; `ws` and
-  `systeminformation` patched by overrides (`pnpm audit --prod` clean); a FODS read that gets in closes its sign-in
-  exception; the app's push keys derived from APPROVAL_SECRET. Before it, #124 (session 4h, merged 6:46 PM PST): the
-  site fits any phone or tablet, Next.js 16.4.6, zod 4.6.7. The site deploys from main through Vercel; the worker
-  needs **Deploy jobs** after #125 (run 55, 12:52 PM PST, is the last).
+- **Production = `main` at `b55242e`**, PR #125 (session 4i, merged 7:35 PM PST): Fantrax's "% Playoffs" read as
+  `divisionOdds`; `ws` and `systeminformation` patched by overrides (`pnpm audit --prod` clean); a FODS read that gets
+  in closes its sign-in exception; the app's push keys derived from APPROVAL_SECRET. Before it, #124 (session 4h,
+  merged 6:46 PM PST): the site fits any phone or tablet, Next.js 16.4.6, zod 4.6.7. Vercel's production deploy of
+  `b55242e` succeeded; the worker: **Deploy jobs** run 56 (7:35 PM PST), success.
 - **HypeSeason (Yahoo): unblocked.** `login` on the PC at 6:30 PM PST closed the sign-in exception; `export-session`
   stored the first sealed session for the cloud browser (6:30 PM); the loop runs again (`pc:DESKTOP-L652VNE:43452`,
   PowerShell window on the PC) and re-read the rosters at 6:31 PM. Sunday's 8:30 AM PT plan can run; the Nov 2
@@ -21,8 +21,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 
 ## Broken or waiting
 - **The app's push keys need no paste any more:** the site and the worker derive one pair from APPROVAL_SECRET
-  (`@fa/notify` `vapidFromSecret`, in #125). The half-set VAPID vars on Trigger.dev were deleted (7:20 PM); Vercel has
-  none. Live once #125 is on main and deployed; then the iPhone signs up (SETUP §14 step 3).
+  (`@fa/notify` `vapidFromSecret`, live since 7:35 PM PST). The half-set VAPID vars on Trigger.dev were deleted (7:20 PM);
+  Vercel has none. Not yet proven end to end: no phone has signed up (SETUP §14 step 3, then Send a test).
 - **FODS cookies are short-lived:** the Oct 30 10:11 PM cookie was signed out by Oct 31 11:39 PM. Expect the sign-in
   exception again within days; a fix (a PC `export-session` for FODS, or keeping FODS's refreshed cookies) is not built.
 - **The Oct 31 `fods-login-required`** is still open: it closes on the first FODS read after #125 is deployed, or by

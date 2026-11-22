@@ -36,10 +36,14 @@ entries as they were written.
 - **Advisories:** `pnpm audit --prod` 11 → after #124's Next.js / zod bump, `ws` and `systeminformation` (under
   `@trigger.dev/sdk` 4.7.3) patched by pnpm overrides inside their majors (`a687ac7`): clean. (This session bumped
   Next.js too before seeing #124, then rebuilt on #124's branch.)
-- **Checks:** typecheck; the full suite on the branch, 168 files, 1,456 tests (5 skipped); `hawks-reads` again after
-  `0562e53`. PR #125 opened against #124's branch.
-- **Not done:** the merges and Deploy jobs (Kyle's "PR and merge"); deleting the two last handoff branches (#72, #85;
-  the proxy refuses `DELETE git/refs`); the yahoo-cloud probe.
+- **Checks:** typecheck; the full suite on the branch, 168 files, 1,456 tests (5 skipped); `hawks-reads`, `notify`,
+  the web and worker tests again after the last changes (54 files, 355 tests). PR #125 opened against #124's branch,
+  retargeted to main after #124 was merged (6:46 PM PST, by session 4h); CI green, Vercel preview built. Kyle (multiple
+  choice): "PR and merge, then Deploy jobs". Merged 7:35 PM PST (`b55242e`); Vercel production success; Deploy jobs run
+  56 success.
+- **Not done:** a phone signed up (the first app push); deleting the two last handoff branches (#72, #85; the proxy
+  refuses `DELETE git/refs`, and the built-in browser is not signed in to GitHub); the yahoo-cloud probe. Session 4h's
+  branch has a handoff commit after its merge (`2d426d0`) that is not on main; this handoff replaces it.
 
 ## Session 4h, Sat Nov 21 (5:45-6:40 PM PST) — the site fits any phone or tablet; the Next.js advisory (branch `claude/exciting-hawking-boadf9`)
 - **Production at 5:50 PM PST** (Supabase): main at `3fb74a1`. Hawks: Sat 9:00 save `confirmed`; the 3:00 PM and 4:30 PM
