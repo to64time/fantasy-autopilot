@@ -4,7 +4,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 (Sessions 4d-4j). Kyle's decisions: `docs/DECISIONS.md`.
 
 ## Live now
-- **Production = `main` at `c6b162e`**: PR #137 (merged 2:32 PM PST; Deploy jobs run 61 after it): salary weighed in
+- **Production = `main` at `c6b162e`**: PR #137 (merged 2:32 PM PST; Deploy jobs run 61 green 2:34 PM): salary weighed in
   the League tab's ideas and the Brainstorm's versions, in **shadow** (front-office.json `trades.salaryCost`): each
   season's salary change at the going rate off that season's points, our side only; tonight's rankings stay, "after
   salary" shown, the net-ranked ideas saved beside (`hawks-league` / `hawks-brainstorm` `salaryIdeas`, `salaryNote`).
