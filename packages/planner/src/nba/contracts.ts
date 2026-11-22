@@ -211,7 +211,9 @@ export function contractKind(c: Pick<BoardContractInput, "unit" | "years">): { k
   if (qoAt < 0) return { kind: "standard", note: "no qualifying-offer year on FODS: a standard contract" };
   const paid = c.years.slice(0, qoAt + 1).filter((y) => y.salary !== null && !isHold(y.kind));
   const tail = SECOND_ROUND_SCALE.slice(SECOND_ROUND_SCALE.length - paid.length);
-  if (paid.length <= SECOND_ROUND_SCALE.length && paid.every((y, i) => Math.abs((y.salary ?? 0) - tail[i]!) < 1000)) return { kind: "second-round", note: "the CBA's 2nd-round salaries with a QO year (Pg. 11)" };
+  // Exact on My Team; on a cap table each cell is cut down to the $0.1M ($2,250,000 shows "$2.2M"), up to $99,999 under.
+  const onScale = (salary: number, scale: number) => scale - salary > -1000 && scale - salary < 100_000;
+  if (paid.length <= SECOND_ROUND_SCALE.length && paid.every((y, i) => onScale(y.salary ?? 0, tail[i]!))) return { kind: "second-round", note: "the CBA's 2nd-round salaries with a QO year (Pg. 11)" };
   return { kind: "rookie-scale", note: "a QO year off the 2nd-round scale: a 1st-round rookie-scale contract (Pg. 11)" };
 }
 

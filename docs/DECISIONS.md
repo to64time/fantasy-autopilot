@@ -278,3 +278,12 @@ Kept verbatim so nothing of the old wording is lost.
   deals were missed (agents tag a team by its owner; the site's feed channels read as "other"), then (multiple choice)
   **"Fix the deals"**: each team's deals from the site's feed first, then the agents' posts by name or owner tag, once
   each (`@fa/planner` `nba/league-talk.ts` `feedDeals`; `docs/SLACK-INTEL.md` → The deals).
+- Contracts in trade ideas (about 11:45 AM PST): "the main thing to thing think of is how much players contracts are",
+  then (multiple choice) **"Weigh cost in trade ideas"**, **"Every season, by weight"** (salary counts in each of the
+  five seasons by the trade weights 0.5 / 0.7 / 0.9 / 1.0 / 1.0) and **"The league's going rate"** (a dollar costs
+  what the league pays per point on standard contracts). First step: the cap-table reader checked on the real pages and
+  the going rate fit from them (`@fa/connector-fods` `parseCapTablePage`; `docs/CONTRACTS-BOARD.md` → Known limits);
+  the cost in the ideas runs beside today's ranking until Kyle switches it on.
+- Slack posting (about 12:15 PM PST), asked "can you make posts for me on slack or read only", then (multiple choice)
+  **"Post when I say so"**: a chat posts a specific message as him through his claude.ai Slack connector when he tells
+  it to, one message per say-so; the system's own Slack token stays read-only (CLAUDE.md → Teams in scope → Hawks).

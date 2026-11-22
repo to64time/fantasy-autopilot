@@ -9,7 +9,7 @@
  * league site: every extension, option, QO, renouncement and trade is Kyle's to make and post on WordPress.
  */
 import { readFileSync } from "node:fs";
-import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
+import { type FodsCapPage, type FodsRostersPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, actionEvents, actions, recordIntent, recordNote, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { type BoardValue, type ContractBoard, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type RosPlayerValue, contractBoard, daysUntil, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
@@ -92,9 +92,12 @@ const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippe
 export interface ContractsSnapshot extends ContractBoard {
   generatedAt: string;
   frontOffice: FrontOffice;
-  sources: { myTeamAt: string; rostersAt?: string; valuesAt?: string; valuesFrom: "hawks-league" | "hawks-plan" | "none" };
+  sources: { myTeamAt: string; rostersAt?: string; capTablesAt?: string; valuesAt?: string; valuesFrom: "hawks-league" | "hawks-plan" | "none" };
   calendar?: HawksCalendar;
 }
+
+/** Cap tables that check out, at least this many teams, for the league's going rate. */
+export const RATE_MIN_CAP_TABLES = 20;
 
 export interface BoardBuildInput {
   now: Date;
@@ -107,6 +110,11 @@ export interface BoardBuildInput {
   league?: { values: Record<string, TeamValuesLike>; myTeamId: string; at: Date; teams?: number };
   valuesFrom: ContractsSnapshot["sources"]["valuesFrom"];
   rosters?: { page?: FodsRostersPage; error?: string; at: Date };
+  /**
+   * Every team's cap table (the monthly `fods-cap-tables` read, its kept pages read again), for the going rate: unlike
+   * the Rosters page, it shows each contract's years and kind, so rookie-scale and 2nd-round deals can be left out.
+   */
+  capTables?: { teams: ReadonlyArray<{ name: string; page?: FodsCapPage; error?: string }>; at: Date };
   ruleset: Ruleset;
   calendar?: HawksCalendar;
   fo: FrontOffice;
@@ -136,11 +144,27 @@ export function buildBoardSnapshot(input: BoardBuildInput): ContractsSnapshot {
       if (!line) starterNote = `no starter line: fewer than ${STARTERS_PER_TEAM * teams.length} players valued for ${competeText}`;
     }
   }
-  // The going rate: the league's standard contracts (FODS's Rosters page) against tonight's values, and mine.
+  // The going rate: the league's standard contracts against tonight's values, and mine. From the cap tables when enough
+  // of them check out (each contract's kind is known there), else from FODS's Rosters page (which cannot tell kinds).
   let rate: ReturnType<typeof goingRate>;
   let rateNote: string | undefined;
   const contracts = page.units.flatMap((u) => u.contracts);
-  if (!input.rosters?.page) rateNote = `no league rate yet: FODS's Rosters page has not been read${input.rosters?.error ? ` (${input.rosters.error})` : ""}`;
+  const tables = (input.capTables?.teams ?? []).filter((t) => t.page?.units.length && !t.error);
+  if (input.league && tables.length >= RATE_MIN_CAP_TABLES) {
+    const byKey = new Map(tables.map((t) => [franchiseKey(t.page?.team ?? t.name), t.page!]));
+    for (const t of tables) byKey.set(franchiseKey(t.name), t.page!);
+    const teams = Object.entries(input.league.values).map(([teamId, v]) => {
+      if (teamId === input.league!.myTeamId) return { contracts, values: boardValues(v) };
+      const table = byKey.get(franchiseKey(v.teamName ?? ""));
+      return { contracts: table?.units.flatMap((u) => u.contracts) ?? [], values: boardValues(v) };
+    });
+    const samples = rateSamples(teams);
+    rate = goingRate(samples, page.season ?? seasonText(currentSeason), RATE_MIN_CONTRACTS);
+    const day = pacificDay(input.capTables!.at);
+    rateNote = rate
+      ? `${rate.n} standard contracts across ${tables.length} teams' cap tables (FODS, read ${day}; each cell cut down to the $0.1M) and your My Team page`
+      : `no league rate: ${samples.length} standard contracts on ${tables.length} cap tables matched a value (${RATE_MIN_CONTRACTS} needed) or salary did not rise with value`;
+  } else if (!input.rosters?.page) rateNote = `no league rate yet: FODS's Rosters page has not been read${input.rosters?.error ? ` (${input.rosters.error})` : ""}`;
   // The League Index cards show one season's salary and no contract type: rookie-scale and 2nd-round deals (set by the
   // CBA, not the market) cannot be told from standard ones, and a rate with them in it would be guessed.
   else if (input.rosters.page.layout === "cards") rateNote = "no league rate: FODS's Rosters page shows each player's salary for this season only, without the contract type, so rookie-scale and 2nd-round deals cannot be left out";
@@ -176,7 +200,7 @@ export function buildBoardSnapshot(input: BoardBuildInput): ContractsSnapshot {
     ...board,
     generatedAt: input.now.toISOString(),
     frontOffice: fo,
-    sources: { myTeamAt: input.myTeamAt.toISOString(), ...(input.rosters ? { rostersAt: input.rosters.at.toISOString() } : {}), ...(input.league ? { valuesAt: input.league.at.toISOString() } : {}), valuesFrom: input.valuesFrom },
+    sources: { myTeamAt: input.myTeamAt.toISOString(), ...(input.rosters ? { rostersAt: input.rosters.at.toISOString() } : {}), ...(input.capTables ? { capTablesAt: input.capTables.at.toISOString() } : {}), ...(input.league ? { valuesAt: input.league.at.toISOString() } : {}), valuesFrom: input.valuesFrom },
     ...(input.calendar ? { calendar: input.calendar } : {}),
   };
 }
@@ -195,6 +219,8 @@ export async function refreshContractBoard(db: Db, deps: { now: Date; ruleset: R
   const cap = await latestPayload<{ page: FodsCapPage }>(db, "fods-my-team");
   if (!cap) return undefined;
   const rostersRead = await latestPayload<{ page?: FodsRostersPage; error?: string }>(db, "fods-rosters");
+  const capRead = await latestPayload<{ teams: Array<{ name: string; teamId: string; page?: FodsCapPage; error?: string }>; html?: Record<string, string> }>(db, "fods-cap-tables");
+  const capTables = capRead ? { teams: rereadCapTables(capRead.payload.teams, capRead.payload.html), at: capRead.fetchedAt } : undefined;
   let league = deps.league;
   if (!league) {
     const l = await latestPayload<{ myTeamId: string; values: Record<string, TeamValuesLike> }>(db, "hawks-league");
@@ -219,6 +245,7 @@ export async function refreshContractBoard(db: Db, deps: { now: Date; ruleset: R
     ...(league ? { league } : {}),
     valuesFrom,
     ...(rostersRead ? { rosters: { ...rostersRead.payload, at: rostersRead.fetchedAt } } : {}),
+    ...(capTables ? { capTables } : {}),
     ruleset: deps.ruleset,
     calendar,
     fo: deps.fo ?? frontOfficeConfig(),

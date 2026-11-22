@@ -47,6 +47,15 @@ describe("contract types and decisions (CBA Pg. 8, 11)", () => {
     expect(contractKind({ unit: "two-way", years: [] }).kind).toBe("two-way");
   });
 
+  it("reads the same kinds from a cap table, whose cells are cut down to the $0.1M (Nov 21 2026)", () => {
+    const y = (season: string, salary: number | null, kind?: string) => ({ season, salary, ...(kind ? { kind } : {}) });
+    // Ejiofor's 2nd-round deal shows $2.0M / $2.2M / $2.7M TO / $3.5M QO; Peterson's rookie scale $13.1M … $25.7M QO.
+    expect(contractKind({ unit: "active", years: [y("2026-27", 2_000_000), y("2027-28", 2_200_000), y("2028-29", 2_700_000, "team-option"), y("2029-30", 3_500_000, "qualifying-offer"), y("2030-31", null)] }).kind).toBe("second-round");
+    expect(contractKind({ unit: "active", years: [y("2026-27", 13_100_000), y("2027-28", 13_800_000), y("2028-29", 14_500_000, "team-option"), y("2029-30", 18_300_000, "team-option"), y("2030-31", 25_700_000, "qualifying-offer")] }).kind).toBe("rookie-scale");
+    // Off the scale by more than the cut ($2.1M where $2.25M is due) is no 2nd-round deal.
+    expect(contractKind({ unit: "active", years: [y("2026-27", 2_000_000), y("2027-28", 2_100_000), y("2028-29", 2_700_000, "team-option"), y("2029-30", 3_500_000, "qualifying-offer")] }).kind).toBe("rookie-scale");
+  });
+
   it("a deal in its final season can be extended until Jan 1, then he is a UFA with Bird rights and a cap hold", () => {
     const k = card(board, "Kyle Kuzma");
     expect(k).toMatchObject({ through: "2026-27", after: { season: "2027-28", status: "UFA", hold: 35_000_000 } });

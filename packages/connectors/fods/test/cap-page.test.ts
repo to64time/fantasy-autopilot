@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FodsCapPageError, dollars, parseCapTablePage, parseMyTeamPage, parseRostersPage } from "../src/index";
+import { FodsCapPageError, capTableDollars, dollars, parseCapTablePage, parseMyTeamPage, parseRostersPage } from "../src/index";
 
 const root = join(import.meta.dirname, "../../../..");
 const myTeam = readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20.html"), "utf8");
@@ -81,8 +81,94 @@ describe("parseMyTeamPage on Kyle's real page (Oct 20 2026)", () => {
     expect(() => parseMyTeamPage("<html><body><h1>Sign in</h1></body></html>")).toThrow(FodsCapPageError);
   });
 
-  it("reads My Team itself as a cap table (the same units)", () => {
-    expect(parseCapTablePage(myTeam).payroll).toBe(199_446_757);
+});
+
+describe("parseCapTablePage on the real cap tables (Nov 21 2026)", () => {
+  const hawks = readFileSync(join(root, "fixtures/hawks/fods/cap-table-hawks-2026-11-21.html"), "utf8");
+  const page = parseCapTablePage(hawks);
+  const c = (name: string) => page.units.flatMap((u) => u.contracts).find((x) => x.name === name)!;
+  const M = 1_000_000;
+
+  it("reads the Hawks' page: ten seasons, the units, the Year Total, and checks itself", () => {
+    expect(page.team).toBe("Atlanta Hawks");
+    expect(page.seasons).toEqual(["2026-27", "2027-28", "2028-29", "2029-30", "2030-31", "2031-32", "2032-33", "2033-34", "2034-35", "2035-36"]);
+    expect(page.units.map((u) => [u.code, u.unit, u.contracts.length])).toEqual([["MAIN", "active", 13], ["GL", "g-league", 4]]);
+    expect(page.payroll).toBe(199_446_757);
+    expect(page.yearTotals).toEqual([199_446_757, 206_235_374, 112_494_027, 93_186_435, 70_655_361, null, null, null, null, null]);
+    expect(page.check).toEqual({ shownContracts: 17, contracts: 17, season: "2026-27", yearTotal: 199_446_757, listed: 199_100_000, ok: true, problems: [] });
+  });
+
+  it("reads each year's amount and kind by its colour: a cap hold, team options, the qualifying offer", () => {
+    expect(c("Cameron Thomas")).toMatchObject({ id: "b47ebfac-2e2c-4721-a25e-965202486248", position: "G,F", acquired: "Trade", unit: "active", salary: 24.1 * M });
+    expect(c("Cameron Thomas").years.slice(0, 5)).toEqual([
+      { season: "2026-27", salary: 24.1 * M },
+      { season: "2027-28", salary: 25.3 * M },
+      { season: "2028-29", salary: 26.4 * M },
+      { season: "2029-30", salary: 26.4 * M, kind: "cap-hold" },
+      { season: "2030-31", salary: null },
+    ]);
+    expect(c("Darryn Peterson").years.slice(0, 5).map((y) => [y.salary, y.kind])).toEqual([[13.1 * M, undefined], [13.8 * M, undefined], [14.5 * M, "team-option"], [18.3 * M, "team-option"], [25.7 * M, "qualifying-offer"]]);
+    expect(c("Kyle Kuzma").acquired).toBeUndefined(); // "—"
+    expect(c("Noa Essengue")).toMatchObject({ unit: "g-league", tags: ["GL"], salary: 6 * M });
+  });
+
+  it("agrees with the verified My Team page on every contract and year: the same kinds, amounts cut to the $0.1M", () => {
+    // FODS cuts each cell down to the $0.1M (Peterson's $13,195,320 shows "$13.1M", $2,250,000 "$2.2M"): a cell is at
+    // most $99,999 under the contract. The My Team page is Oct 20's; every one of its 17 contracts is on Nov 21's table.
+    const mine = parseMyTeamPage(myTeam).units.flatMap((u) => u.contracts);
+    expect(mine).toHaveLength(17);
+    for (const m of mine) {
+      const t = c(m.name);
+      expect(t.id).toBe(m.id);
+      expect(t.unit).toBe(m.unit);
+      m.years.forEach((y, k) => {
+        const x = t.years[k]!;
+        expect([x.season, x.kind]).toEqual([y.season, y.kind]);
+        if (y.salary === null) expect(x.salary).toBeNull();
+        else expect(y.salary - x.salary!).toSatisfy((d: number) => d >= 0 && d < 100_000);
+      });
+    }
+  });
+
+  it("reads a player option, a UFA year, two-way and G-League units and dead money (Oklahoma City's rows, Nov 21)", () => {
+    const head = "<h1 class=\"tc-page-header__title\">Oklahoma City Thunder <em>Cap Table</em></h1><table class=\"tc-table\"><thead><tr><th>Player</th><th>Pos</th><th>Acquired</th><th>2026-27</th><th>2027-28</th><th>2028-29</th><th>2029-30</th><th>2030-31</th><th>2031-32</th><th>2032-33</th><th>2033-34</th><th>2034-35</th><th>2035-36</th><th>Total</th></tr></thead><tbody>";
+    const faint = '<td style="color: var(--tc-text-faint)"> — </td>';
+    const deadFaint = '<td style="color: #FF6E40"><span style="color: var(--tc-text-faint)">—</span></td>';
+    const total = (v: string) => `<td style="color: var(--tc-amber)"> ${v} <div style="color: var(--tc-text-mid)">1p</div> </td>`;
+    const okc = parseCapTablePage(`${head}<tr><td colspan="14" style="color: var(--tc-cyan)">Main Roster</td></tr>
+      <tr> <td> <a href="/nba/player/d3067d2d-fefe-4b24-a6a1-db425c111134">DeAnthony Melton</a> </td> <td>G</td> <td style="color: var(--tc-text-mid)">—</td> <td style="color: var(--tc-cyan-soft)"> $14.2M </td> <td style="color: #F2851F"> $14.9M </td> <td style="color: #3FA34D"> UFA </td> ${faint.repeat(7)} <td> $29,160,000 </td> </tr>
+      <tr> <td colspan="14" style="color: #FF6E40">Dead Money</td> </tr>
+      <tr> <td>Jaden Ivey <span class="tc-tag" style="color: #FF6E40">DEAD</span></td> <td></td> <td style="color: var(--tc-text-mid)">Dead Cap</td> <td style="color: #FF6E40">$22,000,000</td> <td style="color: #FF6E40">$23,100,000</td> <td style="color: #FF6E40">$24,200,000</td> <td style="color: #FF6E40">$25,300,000</td> ${deadFaint.repeat(6)} <td style="color: #FF6E40">$94,600,000</td> </tr>
+      <tr> <td style="color: var(--tc-amber)">Year Total</td> <td></td> <td style="color: var(--tc-text-dim)">PLAYERS&nbsp;↓</td> ${total("$187,305,370")}${total("$213,947,993")}${total("—").repeat(8)} <td></td> </tr>
+      <tr><td colspan="14" style="color: var(--tc-cyan)">Two-Way <span style="color: var(--tc-text-dim)">— off-cap, except the cap-hold year (the final, green year), which counts toward the cap and is included in the Year Total</span></td></tr>
+      <tr> <td> <a href="/nba/player/b9f6eca5-7c6b-4ae3-8447-13e3e23af79c">Brandon Williams</a> <span class="tc-tag tc-tag--cyan">2W</span> </td> <td>G</td> <td style="color: var(--tc-text-mid)">—</td> <td style="color: var(--tc-cyan-soft)"> $1.9M </td> <td style="color: #3FA34D"> $1.9M </td> ${faint.repeat(8)} <td> $3,960,000 </td> </tr>
+      </tbody></table>`);
+    expect(okc.team).toBe("Oklahoma City Thunder");
+    expect(okc.units.map((u) => [u.unit, u.title, u.contracts.map((x) => x.name)])).toEqual([["active", "Main Roster", ["DeAnthony Melton"]], ["two-way", "Two-Way", ["Brandon Williams"]]]);
+    const melton = okc.units[0]!.contracts[0]!;
+    expect(melton.years.slice(0, 3)).toEqual([{ season: "2026-27", salary: 14.2 * M }, { season: "2027-28", salary: 14.9 * M, kind: "player-option" }, { season: "2028-29", salary: null, kind: "ufa-year" }]);
+    const owed: Array<{ season: string; salary: number | null }> = [22, 23.1, 24.2, 25.3].map((v, k) => ({ season: `20${26 + k}-${27 + k}`, salary: Math.round(v * M) }));
+    for (const season of ["2030-31", "2031-32", "2032-33", "2033-34", "2034-35", "2035-36"]) owed.push({ season, salary: null });
+    expect(okc.deadMoney).toEqual([{ name: "Jaden Ivey", years: owed }]);
+    expect(okc.units[1]!.contracts[0]!.years[1]).toEqual({ season: "2027-28", salary: 1.9 * M, kind: "cap-hold" });
+    expect(okc.payroll).toBe(187_305_370);
+    // An excerpt: its rows cannot add up to the page's Year Total, and the check says so.
+    expect(okc.check).toMatchObject({ ok: false, contracts: 2, listed: 36_200_000, yearTotal: 187_305_370 });
+    expect(okc.check!.problems).toEqual(["the rows add up to $36,200,000, the Year Total says $187,305,370"]);
+  });
+
+  it("reads money as the cap table prints it", () => {
+    expect(capTableDollars(" $24.1M ")).toBe(24_100_000);
+    expect(capTableDollars("$950K")).toBe(950_000);
+    expect(capTableDollars("$22,000,000")).toBe(22_000_000);
+    expect(capTableDollars(" UFA ")).toBeNull();
+    expect(capTableDollars("—")).toBeNull();
+  });
+
+  it("finds nothing on a page that is not a cap table, and says so", () => {
+    const none = parseCapTablePage(myTeam);
+    expect(none.units).toEqual([]);
+    expect(none.check).toBeUndefined();
   });
 });
 

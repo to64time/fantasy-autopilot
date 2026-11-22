@@ -330,8 +330,12 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   failure is a non-blocking `fods-login-required` exception; **once a month** (Kyle, Oct 31 2026: "maybe monthly just
   for your info") the same read loads every team's cap table, `/nba/team/<uuid>/cap-table` with the uuids from the
   League Index cards, the Hawks' own too, into one `fods-cap-tables` snapshot (`readCapTables`: each team's page through
-  `parseCapTablePage`, **unverified**, with the slimmed raw pages; due when no read in 30 days loaded five in six
-  pages; a 150 s budget; a page failing is noted per team)), which then starts **`hawks-league`** (Kyle, Oct 27 2026:
+  `parseCapTablePage`, checked Nov 22 2026 on the real pages of Nov 21: one table with Main Roster / Two-Way /
+  G-League / Dead Money sections, ten seasons cut down to the $0.1M, each cell's kind by its text colour, a Year Total
+  and the page's own check (contract count, first-season total); the slimmed raw page kept only for a page that does
+  not check out, `verified` when all do; `rereadCapTables` reads kept pages again (the Nov 21 read's 30); due when no
+  read in 30 days loaded five in six pages; a 150 s budget; a page failing is noted per team; the contracts board fits
+  the league's going rate on their standard contracts), which then starts **`hawks-league`** (Kyle, Oct 27 2026:
   the league map, nightly; `lib/hawks-league.ts` `sweepHawksLeague`: one Browserless Fantrax session reads the
   standings and all 30 rosters, every team valued by `hawksTeamValues`, `@fa/planner` `nba/league.ts` `leagueMap`
   (timeline by this season's lineup-value rank: top 10 contenders, bottom 10 rebuilders; needs by slot; ages) and
