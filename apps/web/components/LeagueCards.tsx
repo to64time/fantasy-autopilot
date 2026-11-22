@@ -3,6 +3,7 @@ import { latestSnapshot, teamName } from "@/lib/data";
 import { periodLabel, pct, pts, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
 import { type NflPlan, opponentOf, ordinal, playoffTable } from "@/lib/nfl";
+import { teamColor, teamLabel } from "@/lib/today";
 
 const PLATFORM: Record<string, string> = { yahoo: "Yahoo", fantrax: "Fantrax", fods: "FODS", manual: "manual" };
 
@@ -19,7 +20,7 @@ function Head({ l, waiting, sub }: { l: RegisteredLeague; waiting: number; sub: 
   return (
     <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
       <div>
-        <div className="disp" style={{ fontSize: 24 }}>{l.name}</div>
+        <div className="disp" style={{ fontSize: 24 }}>{teamLabel(l.name)}</div>
         <div className="muted" style={{ fontSize: 14 }}>{sub}</div>
       </div>
       {waiting > 0 ? <span className="tag warn">{waiting} need{waiting === 1 ? "s" : ""} you</span> : <span className="tag good">All clear</span>}
@@ -36,7 +37,7 @@ async function NflCard({ l, waiting }: { l: RegisteredLeague; waiting: number })
   const opp = opponentOf(l.registry, plan?.period.week);
   const table = plan?.playoffs ? playoffTable(plan.playoffs, myTeam) : undefined;
   return (
-    <a className="leaguecard" href={`/l/${l.id}`}>
+    <a className="leaguecard" href={`/app/${l.id}`} style={{ borderTop: `6px solid ${teamColor(l.id)}` }}>
       <Head l={l} waiting={waiting} sub={sub} />
       {!plan ? <div className="section muted">No plan recorded yet. The first one follows the first roster read.</div> : (
         <>
@@ -65,7 +66,7 @@ async function HawksCard({ l, waiting }: { l: RegisteredLeague; waiting: number 
   const sub = [l.sport.toUpperCase(), PLATFORM[l.platform] ?? l.platform, "dynasty · H2H points"].join(" · ");
   if (!hawks) {
     return (
-      <a className="leaguecard" href={`/l/${l.id}`}>
+      <a className="leaguecard" href={`/app/${l.id}`} style={{ borderTop: `6px solid ${teamColor(l.id)}` }}>
         <Head l={l} waiting={waiting} sub={sub} />
         <div className="section ink2">No daily plan yet. The 9 AM and 3 PM plans start once the Fantrax cookie and the Browserless token are saved on Trigger.dev (SETUP §8).</div>
       </a>
@@ -74,7 +75,7 @@ async function HawksCard({ l, waiting }: { l: RegisteredLeague; waiting: number 
   const p = hawks.plan;
   const gain = p.expected - p.currentExpected;
   return (
-    <a className="leaguecard" href={`/l/${l.id}`}>
+    <a className="leaguecard" href={`/app/${l.id}`} style={{ borderTop: `6px solid ${teamColor(l.id)}` }}>
       <Head l={l} waiting={waiting} sub={sub} />
       <div className="section">
         <div className="muted" style={{ fontSize: 14 }}>{p.matchup ? `vs ${p.matchup.opponentName ?? p.matchup.opponentTeamId}` : periodLabel(p.date)} · planned {when(hawks.fetchedAt)}</div>

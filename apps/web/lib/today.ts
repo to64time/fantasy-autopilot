@@ -246,3 +246,7 @@ export const lastName = (name: string): string => name.trim().split(/\s+/).slice
 export function millions(x: number): string {
   return `${x < 0 ? "−" : ""}$${(Math.abs(x) / 1e6).toFixed(1)}M`;
 }
+
+/** A league's badge code (the to-do and the inbox): the team's own abbreviation where known, else from its name. */
+export const TEAM_ABBR: Record<string, string> = { hawks: "ATL", hypeseason: "HYPE" };
+export const teamAbbr = (leagueId: string, name?: string): string => TEAM_ABBR[leagueId] ?? abbrev(name ?? leagueId);

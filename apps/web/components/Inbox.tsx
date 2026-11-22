@@ -7,6 +7,7 @@ import { actUrl } from "@/lib/act";
 import { allLeagues, todo } from "@/lib/data";
 import { db } from "@/lib/db";
 import { when } from "@/lib/format";
+import { tabLabel, tabOrder, teamLabel } from "@/lib/today";
 import { deliveryText, groupLabel, groupTone, moveStateText, noticeHref } from "@/lib/inbox";
 
 /**
@@ -15,7 +16,7 @@ import { deliveryText, groupLabel, groupTone, moveStateText, noticeHref } from "
  */
 export async function Inbox({ leagueId, sp }: { leagueId?: string; sp: { flash?: string; tone?: string } }) {
   const leagues = await allLeagues();
-  const names = new Map(leagues.map((l) => [l.id, l.name]));
+  const names = new Map(leagues.map((l) => [l.id, teamLabel(l.name)]));
   const here = leagueId ? `/inbox/${encodeURIComponent(leagueId)}` : "/inbox";
   let rows: InboxItem[] | undefined;
   let unread = new Map<string | null, number>();
@@ -30,23 +31,31 @@ export async function Inbox({ leagueId, sp }: { leagueId?: string; sp: { flash?:
   const waiting = await waitingOnKyleCount(db()).catch(() => undefined);
   const count = (n: number | undefined) => (n ? ` · ${n}` : "");
   const total = [...unread.values()].reduce((a, b) => a + b, 0);
-  const tabs = [{ href: "/inbox", label: `All${count(total)}` }, ...leagues.map((l) => ({ href: `/inbox/${encodeURIComponent(l.id)}`, label: `${l.name}${count(unread.get(l.id))}` }))];
+  const tabs = [{ href: "/inbox", label: `All${count(total)}` }, ...tabOrder(leagues).map((l) => ({ href: `/inbox/${encodeURIComponent(l.id)}`, label: `${tabLabel(l.name)}${count(unread.get(l.id))}` }))];
+  const teamTabs = [...tabOrder(leagues).map((l) => ({ href: `/app/${l.id}`, label: tabLabel(l.name).toUpperCase() })), { href: "/inbox", label: items.needsYou.length ? `INBOX · ${items.needsYou.length}` : "INBOX" }];
   const now = new Date();
   return (
+    <>
+    <div className="bc-band" style={{ background: "var(--bar)" }}>
+      <div className="wrap">
+        <div className="bc-head">
+          <div style={{ minWidth: 0 }}>
+            <h1 className="bc-title">Inbox</h1>
+            <div className="bc-sub">Every alert, what needs you on top · <a href="/devices" style={{ color: "#FFFFFF" }}>phone notifications</a></div>
+          </div>
+          <a className="bc-tab" href="/" aria-label="The whole site: home, activity, exceptions, system">MENU</a>
+        </div>
+        <nav aria-label="Teams" className="bc-tabs"><NavLinks className="bc-tab" links={teamTabs} /></nav>
+        <nav aria-label="Inbox" className="tabs band-tabs"><NavLinks className="tab" links={tabs} exact={["/inbox"]} /></nav>
+      </div>
+    </div>
     <main className="wrap stack">
       <AppBadge count={waiting} />
-      <div>
-        <h1 className="disp" style={{ fontSize: 34 }}>Inbox</h1>
-        <p className="muted" style={{ marginTop: 4 }}>Every alert the system sent or kept for you. What still needs you is on top. <a href="/devices">Phone notifications</a></p>
-        <nav aria-label="Inbox" className="tabs">
-          <NavLinks className="tab" links={tabs} exact={["/inbox"]} />
-        </nav>
-      </div>
       <Flash sp={sp} />
       <TodoList needsYou={items.needsYou} fyi={[]} emptyText={leagueId ? `Nothing in ${names.get(leagueId) ?? leagueId} is waiting on you.` : "Nothing is waiting on you in any league."} back={here} />
       <section aria-labelledby="all" className="stack-sm">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2 id="all" className="eyebrow">Everything{rows ? ` · ${rows.length}` : ""}</h2>
+          <h2 id="all" className="sec-h">Earlier{rows ? ` · ${rows.length}` : ""}</h2>
           {rows?.some((r) => !r.readAt) ? (
             <form action={actUrl("markInboxRead")} method="post">
               {leagueId ? <input type="hidden" name="league" value={leagueId} /> : null}
@@ -87,5 +96,6 @@ export async function Inbox({ leagueId, sp }: { leagueId?: string; sp: { flash?:
         )}
       </section>
     </main>
+    </>
   );
 }

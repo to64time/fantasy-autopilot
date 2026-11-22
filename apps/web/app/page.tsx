@@ -5,6 +5,8 @@ import { TodoList } from "@/components/TodoList";
 import { allLeagues, todo } from "@/lib/data";
 import { dayHeading } from "@/lib/format";
 import { headline } from "@/lib/todo";
+import { NavLinks } from "@/components/NavLinks";
+import { tabLabel, tabOrder } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
@@ -13,13 +15,25 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ f
   const [leagues, items] = await Promise.all([allLeagues(), todo()]);
   const waiting = new Map<string, number>();
   for (const i of items.needsYou) if (i.leagueId) waiting.set(i.leagueId, (waiting.get(i.leagueId) ?? 0) + 1);
+  const teamTabs = [...tabOrder(leagues).map((l) => ({ href: `/app/${l.id}`, label: tabLabel(l.name).toUpperCase() })), { href: "/inbox", label: items.needsYou.length ? `INBOX · ${items.needsYou.length}` : "INBOX" }];
+  const pages = [{ href: "/activity", label: "Activity" }, { href: "/exceptions", label: "Exceptions" }, { href: "/system", label: "System" }, { href: "/devices", label: "Phone" }];
   return (
-    <main className="wrap stack">
-      <section className="row" style={{ justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
-        <div>
-          <div className="eyebrow">{dayHeading()}</div>
-          <h1 className="disp" style={{ fontSize: 40, lineHeight: 1.05, marginTop: 6 }}>{headline(items.needsYou.length)}</h1>
+    <>
+    <div className="bc-band" style={{ background: "var(--bar)" }}>
+      <div className="wrap">
+        <div className="bc-head">
+          <div>
+            <h1 className="bc-title">Autopilot</h1>
+            <div className="bc-sub">{dayHeading()}</div>
+          </div>
         </div>
+        <nav aria-label="Teams" className="bc-tabs"><NavLinks className="bc-tab" links={teamTabs} /></nav>
+        <nav aria-label="Site" className="tabs band-tabs"><NavLinks className="tab" links={pages} /></nav>
+      </div>
+    </div>
+    <main className="wrap stack">
+      <section className="stack-sm">
+        <h2 className={`disp ${items.needsYou.length ? "bad" : "good"}`} style={{ fontSize: 34, lineHeight: 1.05 }}>{headline(items.needsYou.length)}</h2>
         <Strip />
       </section>
       <Flash sp={await searchParams} />
@@ -29,5 +43,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ f
         {leagues.length === 0 ? <p className="empty">No leagues in the database yet: run Set up database (docs/SETUP.md §1).</p> : <LeagueCards leagues={leagues} waiting={waiting} />}
       </section>
     </main>
+    </>
   );
 }

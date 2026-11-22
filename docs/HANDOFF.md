@@ -30,8 +30,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   mockup, the NFL lineup in rows, both matchup pages on the scorebug. Rendered locally; checks pass. Kyle: "yes pr and
   merge step 2": it ships in PR #120 with step 1.
 - **The redesign, step 3** (Kyle: "start step 3"): tables, the Cap header, the League deadlines and idea cards, the NFL
-  Trades idea cards, and no page wider than the phone. Rendered locally; checks pass. Committed after PR #120; its own
-  PR waits on Kyle's word.
+  Trades idea cards, and no page wider than the phone. Rendered locally; checks pass. PR #121 (Kyle: "yes pr and merge
+  step 3"), merging once CI is green.
+- **The redesign, step 4** (Kyle: "start step 4"): Home and the inbox on the dark band with the team tabs, the to-do
+  as cards with each league's badge, the league cards in team colors. Rendered locally; checks pass. Steps 1-3 merged
+  (PRs #120, #121); step 4's PR on Kyle's "yes pr and merge step 4", merging once CI is green.
 
 ## Broken or waiting
 - **Sunday's lineup is at risk:** the open sign-in prompt holds the Sun Nov 22 8:30 AM PT HypeSeason plan (a "plan held"
