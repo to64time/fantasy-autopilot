@@ -27,6 +27,18 @@ entries as they were written.
   SETUP §10, `docs/FODS-CONNECTOR.md`, `docs/ARCHITECTURE.md`, DECISIONS. Tests: 9 new (a Django-style FODS stand-in:
   sign-in, a cookie first, a refused login tried once, a CAPTCHA, a code request, a sign-in page off FODS); the FODS and
   worker read tests (68) and the typecheck pass.
+- **Shipped:** "PR, merge, deploy": PR #130 merged 9:37 PM PST, Deploy jobs run 57 green 9:38 PM. Kyle asked for a
+  prompt that puts his login on Trigger.dev with the values in it; offered one where he types the password, he demanded
+  the values in the prompt ("I DO NOT CARE if it knows my uswername and password for this"): his override, written
+  into CLAUDE.md and DECISIONS for the FODS login only (PR #131, merged 9:56 PM PST); the prompt carried placeholders he
+  filled in. Kyle: "done, its added to trigger"; the read-only Trigger.dev runs workflow (run 6) listed `FODS_USERNAME`
+  and `FODS_PASSWORD` in Production at 10:01 PM PST (names only); `hawks-cap` next at 11:39 PM PST. Kyle (multiple
+  choice): "Prove it tonight": a PC-chat prompt deletes `FODS_COOKIE` so tonight's read must sign in; a check at
+  midnight PT reports it.
+- **Kyle: "done, cookie deleted"** (Trigger.dev runs workflow run 7, 10:16 PM PST: `FODS_COOKIE` gone, the login
+  there). **The proof:** `hawks-cap` at 11:39 PM PST, with no cookie, signed in and read My Team ($199.447M, 17
+  contracts, billing needed), the Rosters page (30 franchises) and the contracts board (17, 9 to sell); no
+  `fods-login-required` exception. Checked at midnight PT (Supabase: `read_requests`, `snapshots`, `exceptions`).
 
 ## Session 4h, continued, Sat Nov 21 (7:40-8:05 PM PST) — the East race (branch `claude/exciting-hawking-boadf9`)
 - **Kyle: "it fits now on my phone"** (#124). He relayed session 4i's report (PRs #125 and #126 merged); this chat's two
