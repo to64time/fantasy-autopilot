@@ -33,8 +33,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   Trades idea cards, and no page wider than the phone. Rendered locally; checks pass. PR #121 (Kyle: "yes pr and merge
   step 3"), merging once CI is green.
 - **The redesign, step 4** (Kyle: "start step 4"): Home and the inbox on the dark band with the team tabs, the to-do
-  as cards with each league's badge, the league cards in team colors. Rendered locally; checks pass. Committed after
-  PR #121; its PR waits on Kyle's word.
+  as cards with each league's badge, the league cards in team colors. Rendered locally; checks pass. Steps 1-3 merged
+  (PRs #120, #121); step 4's PR on Kyle's "yes pr and merge step 4", merging once CI is green.
 
 ## Broken or waiting
 - **Sunday's lineup is at risk:** the open sign-in prompt holds the Sun Nov 22 8:30 AM PT HypeSeason plan (a "plan held"
