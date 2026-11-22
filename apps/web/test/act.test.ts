@@ -97,7 +97,8 @@ describe("Approve / Reject / Done from the site", () => {
     // A second Approve (or the alert's after the site's) changes nothing and says why.
     expect(await decideFromSite(db, { actionId: a, decision: "approve" }, { wake })).toEqual({ ok: false, text: "That move was already handled: it is approved, waiting to run." });
     const noToken = await move(2, "awaiting_approval");
-    expect((await decideFromSite(db, { actionId: noToken, decision: "approve" }, { wake: async () => ({ woken: [], failed: [] }) })).text).toBe("Approved. It runs at the executor's next pass.");
+    // Nothing woke it and no executor has ever run (no lease): the answer says so (Nov 22 2026, "Warn me right away").
+    expect((await decideFromSite(db, { actionId: noToken, decision: "approve" }, { wake: async () => ({ woken: [], failed: [] }) })).text).toBe("Approved. It runs at the executor's next pass. No executor pass is on record: nothing saves it until the PC loop runs. Start it, or make the move yourself.");
     const byHand = await move(3, "alerted");
     expect(await decideFromSite(db, { actionId: byHand, decision: "done" }, { wake })).toEqual({ ok: true, text: "Marked done: you made it yourself." });
     const skipped = await move(4, "alerted");

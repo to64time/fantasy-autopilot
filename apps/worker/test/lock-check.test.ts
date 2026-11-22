@@ -3,7 +3,7 @@ import { executorLeases, leagues, recordIntent, snapshots, transition } from "@f
 import { openMemoryDb } from "@fa/db/testing";
 import { heldPush } from "../src/lib/alerts";
 import { type Booking, lockCheckBookings } from "../src/lib/bookings";
-import { lineupAtLock, lockCheckPush } from "../src/lib/lock-check";
+import { executorOffLine, lineupAtLock, lockCheckPush } from "../src/lib/lock-check";
 
 // Sun Nov 1 2026 (PST from 2 AM): the 10:00 AM kickoff slot, its T-90 at 8:30.
 const kickoff = new Date("2026-11-01T18:00:00Z");
@@ -52,7 +52,8 @@ describe("the lock check, 30 minutes before a kickoff slot", () => {
     const { db, close, id } = await setup({ plan: "lineup", status: "awaiting_approval" });
     const check = await lineupAtLock(db, { leagueId: "hypeseason", season: 2026, week: 8, since });
     expect(check).toEqual({ kind: "awaiting", actionId: id, summary });
-    expect(at(check)).toEqual({ title: "Still waiting for your Approve: Week 8 lineup", body: `${summary}\nLocks at 10:00 AM (CAR@GB). Approve here, or on the site's to-do.`, mode: "approve", actionId: id });
+    // No executor pass on record at all: the push says an Approve alone saves nothing.
+    expect(at(check)).toEqual({ title: "Still waiting for your Approve: Week 8 lineup", body: `${summary}\nLocks at 10:00 AM (CAR@GB). Approve here, or on the site's to-do.\nNo executor pass is on record: an Approve saves nothing until the PC loop runs. Start it, or set the lineup on Yahoo yourself.`, mode: "approve", actionId: id });
     await close();
   });
 
@@ -60,7 +61,8 @@ describe("the lock check, 30 minutes before a kickoff slot", () => {
     const unsaved = await setup({ plan: "lineup", status: "submitted" });
     await unsaved.db.insert(executorLeases).values({ leagueId: "hypeseason", holder: "pc:DESKTOP:1", acquiredAt: t90, expiresAt: t90, lastPassAt: new Date("2026-11-01T16:00:00Z") });
     const u = await lineupAtLock(unsaved.db, { leagueId: "hypeseason", season: 2026, week: 8, since });
-    expect(at(u)).toMatchObject({ title: "Approved but not saved yet: Week 8 lineup", body: expect.stringContaining("The executor last ran at 8:00 AM: check that the PC loop is running"), mode: "info" });
+    // The loop's last pass 90 minutes before the check: it is off, and the push says what that means (Nov 22 2026).
+    expect(at(u)).toMatchObject({ title: "Approved but not saved yet: Week 8 lineup", body: expect.stringContaining("Your PC loop last ran 90 minutes ago (Sun 8:00 AM): an Approve saves nothing until it runs again"), mode: "info" });
     await unsaved.close();
     const failed = await setup({ plan: "lineup", status: "failed" });
     expect(at(await lineupAtLock(failed.db, { leagueId: "hypeseason", season: 2026, week: 8, since }))).toMatchObject({ title: "Not saved: Week 8 lineup", body: expect.stringContaining("a wanted move touches a locked row") });
@@ -102,5 +104,48 @@ describe("the lock check, 30 minutes before a kickoff slot", () => {
     const p = heldPush("hypeseason", "Sunday 8:30 plan", [{ kind: "alert-failed", message: "the alert could not be sent" }]);
     expect(p.title).toBe("hypeseason: Sunday 8:30 plan held, nothing proposed");
     expect(p.body).toBe("An open exception holds every move:\n• alert-failed: the alert could not be sent\nResolve it on the site's Exceptions page; until then no lineup is proposed and no approved move is saved.");
+  });
+});
+
+describe("the PC loop's state in the lock check (Kyle, Nov 22 2026: \"Warn me right away\")", () => {
+  // Nov 22: the T-30 ran at 9:30:07 AM PST; the loop's last pass was Sat Nov 21 about 7:40 PM PST.
+  const lock = new Date("2026-11-22T18:00:00Z");
+  const t30 = new Date("2026-11-22T17:30:07Z");
+  const lastNight = new Date("2026-11-22T03:40:00Z");
+  const ctx = (now: Date, extra: Record<string, unknown> = {}) => ({ week: 11, lockAt: lock, slot: "BAL@CAR", now, tz: "America/Los_Angeles", ...extra });
+
+  it("says when the loop is off: last ran hours ago, an Approve saves nothing until it is back", () => {
+    expect(executorOffLine(lastNight, t30, "America/Los_Angeles")).toBe("Your PC loop last ran 14 hours ago (Sat 7:40 PM): an Approve saves nothing until it runs again. Start it, or set the lineup on Yahoo yourself.");
+    expect(executorOffLine(new Date(t30.getTime() - 5 * 60_000), t30, "America/Los_Angeles")).toBe("");
+    expect(executorOffLine(lastNight, t30, "America/Los_Angeles", { cloud: true })).toBe("");
+  });
+
+  it("this morning's 9:30 push would have named the off loop; a running loop adds nothing", () => {
+    const waiting = { kind: "awaiting" as const, actionId: "a1", summary: "Set lineup: Kenny Gainwell BN→W/R", lastPass: lastNight };
+    expect(lockCheckPush(waiting, ctx(t30))!.body).toContain("Your PC loop last ran 14 hours ago (Sat 7:40 PM)");
+    expect(lockCheckPush({ ...waiting, lastPass: new Date(t30.getTime() - 3 * 60_000) }, ctx(t30))!.body).toBe("Set lineup: Kenny Gainwell BN→W/R\nLocks at 10:00 AM (BAL@CAR). Approve here, or on the site's to-do.");
+  });
+
+  it("the final check, 10 minutes before the lock: approved but not saved, or still waiting; nothing else", () => {
+    const t10 = new Date("2026-11-22T17:50:00Z");
+    const unsaved = { kind: "approved-unsaved" as const, actionId: "a1", summary: "Set lineup: Kenny Gainwell BN→W/R", lastPass: lastNight };
+    expect(lockCheckPush(unsaved, ctx(t10, { final: true }))).toEqual({
+      title: "10 minutes to lock: Approved but not saved yet: Week 11 lineup",
+      body: "Set lineup: Kenny Gainwell BN→W/R\nLocks at 10:00 AM (BAL@CAR). Your PC loop last ran 14 hours ago (Sat 7:40 PM): an Approve saves nothing until it runs again. Start it, or set the lineup on Yahoo yourself.",
+      mode: "info",
+    });
+    expect(lockCheckPush({ kind: "awaiting", actionId: "a1", summary: "x" }, ctx(t10, { final: true }))!.title).toBe("10 minutes to lock: Still waiting for your Approve: Week 11 lineup");
+    for (const quiet of [{ kind: "no-plan" as const }, { kind: "quiet" as const }, { kind: "failed" as const, actionId: "a1", summary: "x", note: "locked" }]) {
+      expect(lockCheckPush(quiet, ctx(t10, { final: true }))).toBeUndefined();
+    }
+    // The cloud browser saving the moves: no word about the PC loop.
+    expect(lockCheckPush(unsaved, ctx(t10, { final: true, cloud: true }))!.body).not.toContain("PC loop last ran");
+  });
+
+  it("is booked 10 minutes before each kickoff too, under its own key", () => {
+    const bookings: Booking[] = [{ at: new Date("2026-11-22T16:30:00Z"), reason: "T-90 BAL@CAR", week: 11, idempotencyKey: "a" }];
+    const final = lockCheckBookings(bookings, new Date("2026-11-22T12:00:00Z"), "hypeseason", 10);
+    expect(final.map((c) => [c.at.toISOString(), c.reason, c.idempotencyKey])).toEqual([["2026-11-22T17:50:00.000Z", "Final lock check BAL@CAR", "hypeseason|11|lock-check-10|2026-11-22T18:00:00.000Z"]]);
+    expect(lockCheckBookings(bookings, new Date("2026-11-22T12:00:00Z"), "hypeseason")[0]!.idempotencyKey).toBe("hypeseason|11|lock-check|2026-11-22T18:00:00.000Z");
   });
 });

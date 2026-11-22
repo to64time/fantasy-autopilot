@@ -95,11 +95,16 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
 
 /**
  * One lock check per kickoff slot a run checks (lib/lock-check.ts: every T-90, and the Sunday 8:30 plan when it stands
- * in for the early slot's T-90), 30 minutes before that kickoff: whether the slot's lineup is saved. Booked whenever
+ * in for the early slot's T-90), 30 minutes before that kickoff (and, with `minutesBefore` 10, the final check):
+ * whether the slot's lineup is saved. Booked whenever
  * its own time is still ahead, also for a T-90 that runs late (at once). Its key is the kickoff's instant, so a re-run
  * of the planner books nothing twice.
  */
-export function lockCheckBookings(bookings: readonly Booking[], now: Date, leagueId: string, minutesBefore = 30): Array<Booking & { lockAt: Date; slot: string }> {
+/** The lock check's lead before each kickoff, and the final check's (Nov 22 2026). */
+export const LOCK_CHECK_LEAD_MINUTES = 30;
+export const FINAL_LOCK_CHECK_LEAD_MINUTES = 10;
+
+export function lockCheckBookings(bookings: readonly Booking[], now: Date, leagueId: string, minutesBefore = LOCK_CHECK_LEAD_MINUTES): Array<Booking & { lockAt: Date; slot: string }> {
   const out: Array<Booking & { lockAt: Date; slot: string }> = [];
   for (const b of bookings) {
     // The kickoff from the slot itself, never from `at`: a late T-90 fires at once, not 90 minutes before its kickoff.
@@ -109,7 +114,9 @@ export function lockCheckBookings(bookings: readonly Booking[], now: Date, leagu
     const at = new Date(lockAt.getTime() - minutesBefore * 60_000);
     if (at <= now) continue;
     const slot = lockSlot.games;
-    out.push({ at, lockAt, slot, reason: `Lock check ${slot}`, week: b.week, idempotencyKey: `${leagueId}|${b.week}|lock-check|${lockAt.toISOString()}` });
+    // The 30-minute check keeps its key; the final one (10 minutes, Nov 22 2026) has its own.
+    const key = minutesBefore === LOCK_CHECK_LEAD_MINUTES ? "lock-check" : `lock-check-${minutesBefore}`;
+    out.push({ at, lockAt, slot, reason: minutesBefore === LOCK_CHECK_LEAD_MINUTES ? `Lock check ${slot}` : `Final lock check ${slot}`, week: b.week, idempotencyKey: `${leagueId}|${b.week}|${key}|${lockAt.toISOString()}` });
   }
   return out;
 }

@@ -10,7 +10,7 @@
  */
 import { type Db, applyDecision } from "@fa/db";
 import { approvalSecretProblem, tokenActionIds, verifyApproval, verifySlackSignature } from "@fa/notify";
-import { wakeExecutors, wakeLine } from "./wake";
+import { staleExecutorLine, wakeExecutors, wakeLine } from "./wake";
 
 export interface SlackInteractDeps {
   db: () => Db;
@@ -93,7 +93,7 @@ export async function slackInteract(req: Request, deps: SlackInteractDeps): Prom
       const approved = r.outcomes.filter((o) => o.ok && o.status === "submitted").map((o) => o.actionId);
       const wake = await (deps.wake ?? wakeExecutors)(d, approved);
       const text = r.applied
-        ? `Recorded ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""}${r.outcomes.length > r.applied ? ` (${r.outcomes.length - r.applied} already handled)` : ""}.${wakeLine(approved.length, wake.woken.length)}`
+        ? `Recorded ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""}${r.outcomes.length > r.applied ? ` (${r.outcomes.length - r.applied} already handled)` : ""}.${wakeLine(approved.length, wake.woken.length)}${await staleExecutorLine(d, approved, wake.woken)}`
         : `Already handled (${r.outcomes.map((o) => o.reason ?? "ok").join(", ")}).`;
       await reply(text);
     } catch (e) {

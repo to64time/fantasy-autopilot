@@ -292,7 +292,13 @@ When a change alters what a section below says, update the section in the same c
   the PC's `.env`, SETUP §7); **the lock check** (`lib/lock-check.ts`, `trigger/lock-check.ts` `lineup-lock-check`,
   booked by `daily-planner` via `bookings.ts` `lockCheckBookings` 30 minutes before each T-90's kickoff slot: the slot's
   plan's lineup move by its idempotency key; a push unless it is saved: waiting for Approve with fresh buttons good until
-  the lock, approved but unsaved, failed, no plan, or held by an open exception; SETUP §13); a `plan-and-alert` run held
+  the lock, approved but unsaved, failed, no plan, or held by an open exception; SETUP §13; Nov 22 2026, Kyle's "Warn
+  me right away": the waiting and approved-unsaved pushes say when the PC loop is off (`executorOffLine`: no pass for
+  `EXECUTOR_STALE_MINUTES` 20, from the lease's `last_pass_at`; silent with `YAHOO_CLOUD=run`), and a final check 10
+  minutes before each lock (`final`, its own key `lock-check-10`) pushes only a lineup still waiting or approved but not
+  saved; on the site, every Approve answer (the site, the alert link, the Slack button) adds the same warning when a
+  move nothing woke waits for a PC loop that has not run in 20 minutes: `apps/web/lib/wake.ts` `staleExecutorLine`);
+  a `plan-and-alert` run held
   by open exceptions pushes (`lib/alerts.ts` `heldPush`); `alert-failed` and `job-missed` never block (`@fa/db` `NEVER_BLOCKS`). **The watchdog** (audit BUG-080, Nov 2026;
 `lib/watchdog.ts`): the planner, `plan-and-alert` and `hawks-daily` record a `job-heartbeat` snapshot when they return
 (`withHeartbeat`; the planner's lists what it booked and the errors it caught, and a planner run with errors throws so
