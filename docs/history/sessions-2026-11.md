@@ -64,7 +64,8 @@ entries as they were written.
   name when both do not fit, forms and buttons never wider than the screen, the team pages in two columns from 900px.
   After: 16 pages at 18 widths (250-1180px), no element past the screen edge; typecheck, the 1,455 tests and a
   production build pass. `next dev` 16.4.6 writes an untracked `apps/web/AGENTS.md`; deleted, not committed.
-- **Not yet:** a PR (waits for Kyle's "PR and merge"); the fix seen on his phone.
+- **Kyle (multiple choice): "PR and merge".** PR #124: CI green, merged 6:46 PM PST; Vercel's preview built Ready.
+  Kyle, after reloading on his iPhone (about 7:40 PM PST): "it fits now on my phone".
 
 ## Session 4g, Sat Nov 21 (11:30 AM-5:05 PM PST) — production check; the app's team pages; the redesign (branch `claude/zealous-fermi-xcvhuz`)
 - **Read-only, two chats.** The first read production at about 11:40 AM PST and reported to Kyle without committing;

@@ -1,4 +1,4 @@
-# Handoff — Sat Nov 21, 2026, 7:45 PM PST
+# Handoff — Sat Nov 21, 2026, 7:39 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4i). Kyle's decisions: `docs/DECISIONS.md`.
@@ -7,7 +7,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **Production = `main` at `b55242e`**, PR #125 (session 4i, merged 7:35 PM PST): Fantrax's "% Playoffs" read as
   `divisionOdds`; `ws` and `systeminformation` patched by overrides (`pnpm audit --prod` clean); a FODS read that gets
   in closes its sign-in exception; the app's push keys derived from APPROVAL_SECRET. Before it, #124 (session 4h,
-  merged 6:46 PM PST): the site fits any phone or tablet, Next.js 16.4.6, zod 4.6.7. Vercel's production deploy of
+  merged 6:46 PM PST): the site fits any phone or tablet (Kyle: "it fits now on my phone"), Next.js 16.4.6, zod 4.6.7. Vercel's production deploy of
   `b55242e` succeeded; the worker: **Deploy jobs** run 56 (7:35 PM PST), success.
 - **HypeSeason (Yahoo): unblocked.** `login` on the PC at 6:30 PM PST closed the sign-in exception; `export-session`
   stored the first sealed session for the cloud browser (6:30 PM); the loop runs again (`pc:DESKTOP-L652VNE:43452`,
@@ -38,12 +38,12 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Waiting on Kyle
 - **Keep the PowerShell window with the loop open** (or restart `run --loop 300 --reimport-hours 6` after a reboot).
 - **On his iPhone:** open the site, Add to Home Screen, Inbox → Phone notifications → turn on → Send a test
-  (SETUP §14 step 3); and his look at the fit fix.
+  (SETUP §14 step 3).
 - **Topic and Essengue's team options** by Nov 30. **Ask the commissioner:** Dec 31 or Jan 15 trade deadline.
 - Close PRs #72 and #85 with "Delete branch" on GitHub.
 
 ## Next
-1. His iPhone signs up and gets the first app push; his notes on the fit fix.
+1. His iPhone signs up and gets the first app push; his next notes on the site from his phone.
 2. Sunday: the 8:30 AM PT HypeSeason plan runs (Approve), and the `stale-data` closes.
 3. **Later:** a longer-lived FODS session; the yahoo-cloud probe; Phase 6 offseason planners; D2 in late January; the
    holdout checks after Apr 20, 2027.
