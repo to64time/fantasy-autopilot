@@ -6,6 +6,27 @@ entries as they were written.
 
 ---
 
+## Session 4h, Sat Nov 21 (5:45-6:40 PM PST) — the site fits any phone or tablet; the Next.js advisory (branch `claude/exciting-hawking-boadf9`)
+- **Production at 5:50 PM PST** (Supabase): main at `3fb74a1`. Hawks: Sat 9:00 save `confirmed`; the 3:00 PM and 4:30 PM
+  pre-tip runs needed no change. HypeSeason: the Yahoo `login-challenge` open again since 1:21 PM (one overridden at
+  1:18 PM), so Sunday's 8:30 AM PT plan will be held until `login` on the PC. Open: that, the Nov 2 `stale-data`, Thu's
+  `job-missed`, the Oct 31 `fods-login-required`. `pnpm hawks:deadlines`: only Nov 30 (rookie options) within 14 days.
+- **The Next.js advisory:** `pnpm audit --prod` found 11 (8 moderate, 3 high): Next.js 16.4.2 seven moderate (fixed in
+  16.4.5), zod 4.6.5 one high (fixed in 4.6.6), `ws` and `systeminformation` under `@trigger.dev/sdk` 4.7.3. Bumped
+  Next.js to 16.4.6 and zod to 4.6.7 (`17cdfb6`); 3 left, all under the Trigger.dev SDK (an SDK + CLI upgrade).
+- **Kyle, from his iPhone (about 5:40 PM PST):** "here is how it looks on my phone see how its cut off a little can you
+  make it so it fits any phone or tablet", a screenshot of the Hawks team page with the left edge cut. Measured on the
+  screenshot: the layout about 390px wide, about 340px of it on screen, everything drawn at ~115% (a step of Safari's
+  aA zoom). Rendered on a local Postgres (PG 16 in the container) with trimmed copies of the day's snapshots (Supabase
+  SQL) and measured with Playwright: Chromium fit every page at 320-1180px, so Safari's handling could not be
+  reproduced here (no WebKit in the container). Real spills under 300px: the standings names, the band's MENU, a
+  League-page filter, a long button. The fix (`2f70ea4`, `docs/REDESIGN.md` step 5): the root clips sideways overflow,
+  long words wrap, no double-tap zoom, sizes scale with `clamp` (unchanged at 390px), the band's buttons drop below the
+  name when both do not fit, forms and buttons never wider than the screen, the team pages in two columns from 900px.
+  After: 16 pages at 18 widths (250-1180px), no element past the screen edge; typecheck, the 1,455 tests and a
+  production build pass. `next dev` 16.4.6 writes an untracked `apps/web/AGENTS.md`; deleted, not committed.
+- **Not yet:** a PR (waits for Kyle's "PR and merge"); the fix seen on his phone.
+
 ## Session 4g, Sat Nov 21 (11:30 AM-5:05 PM PST) — production check; the app's team pages; the redesign (branch `claude/zealous-fermi-xcvhuz`)
 - **Read-only, two chats.** The first read production at about 11:40 AM PST and reported to Kyle without committing;
   this one re-read it at 11:47 AM PST (Supabase) and recorded it. Main unchanged since PR #116 (`724e73d`).

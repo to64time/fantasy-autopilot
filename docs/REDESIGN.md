@@ -42,3 +42,13 @@ private to Kyle): the Hawks tab, the HypeSeason tab, the Hawks lineup page and t
    team names without the league in brackets); every to-do item a card with its league's badge (ATL red, HYPE
    purple; `lib/today.ts` `teamAbbr`) and its buttons as before; "Needs you" in red; the feed under "Earlier"; the
    league cards in their team's color, opening the team page.
+5. **Fits any phone or tablet** (Kyle, Nov 21 evening, a screenshot from his iPhone: "see how its cut off a little can
+   you make it so it fits any phone or tablet"). His screenshot showed the Hawks team page laid out about 390px wide
+   with only about 340px on screen (drawn at ~115%, a step of Safari's aA zoom), the left edge cut; Chromium fit it at
+   every width, so the fix holds whatever Safari does. Built (`app/globals.css`): the root clips sideways overflow
+   (`html` overflow-x hidden, `body` clip), so a spill cannot widen an iPhone's layout or let the page pan (tables and
+   tab strips still scroll in their own boxes); long words wrap; no double-tap zoom (pinch still works); the big
+   numbers, headings, scorebug, tiles and rows scale with the screen (`clamp`, unchanged at 390px); the band's
+   TODAY / MENU drop below the team's name when both do not fit; forms, selects and buttons never wider than the
+   screen; the team pages in two columns from 900px (front office | tonight, injury report | standings). Checked on a
+   local copy of Nov 21's data: 16 pages at 18 widths, 250-1180px, nothing past the screen edge.

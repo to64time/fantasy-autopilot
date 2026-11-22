@@ -144,6 +144,8 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
       <Ticker items={ticker} />
       <NeedsStrip l={l} needs={needs} />
 
+      {/* One column on a phone; two on a tablet or wider (front office | tonight, news | standings). */}
+      <div className="team-grid">
       <section className="box" aria-labelledby="fo">
         <div className="row" style={{ justifyContent: "space-between" }}>
           <h2 id="fo" className="sec-h">Front office</h2>
@@ -252,10 +254,10 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
           <ul className="prows">
             {table.rows.map((r) => (
               <li key={r.teamId} className="prow" style={{ background: r.me ? teamColor(l.id) : undefined, marginTop: r.gapBefore ? 8 : 0, fontWeight: r.me ? 700 : 400 }}>
-                <span className="slot" style={{ color: r.me ? "#FFFFFF" : undefined, width: 28 }}>{r.rank}</span>
+                <span className="slot st-rank" style={{ color: r.me ? "#FFFFFF" : undefined }}>{r.rank}</span>
                 <span className="who"><b style={{ fontWeight: r.me ? 700 : 500 }}>{r.name}</b></span>
-                <span style={{ width: 52, textAlign: "right" }}>{wl(r)}</span>
-                <span style={{ width: 48, textAlign: "right", color: r.me ? "#FFFFFF" : "var(--muted)" }}>{r.pointsFor.toFixed(0)}</span>
+                <span className="st-wl">{wl(r)}</span>
+                <span className="st-pf" style={{ color: r.me ? "#FFFFFF" : "var(--muted)" }}>{r.pointsFor.toFixed(0)}</span>
               </li>
             ))}
           </ul>
@@ -263,6 +265,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
         {leagueSnap ? <p className="notes">Fantrax standings read {when(leagueSnap.fetchedAt)}. Fantrax&apos;s playoff % is left out: its numbers do not fit the records (the 32-3 leader at 54%).</p> : null}
         <More links={[[`${base}/league#map`, "League map"]]} />
       </section>
+      </div>
     </>
   );
 }
@@ -317,6 +320,8 @@ async function NflTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] })
       <Ticker items={ticker} />
       <NeedsStrip l={l} needs={needs} />
 
+      {/* One column on a phone; two on a tablet or wider (front office | tonight, news | standings). */}
+      <div className="team-grid">
       <section className="box" aria-labelledby="fo">
         <h2 id="fo" className="sec-h">Front office</h2>
         <div className="tiles two">
@@ -405,6 +410,7 @@ async function NflTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] })
         ) : <p className="empty">No playoff odds in the latest plan.</p>}
         <More links={[[`${base}/matchup#playoffs`, "Playoffs"], [`${base}/scorecard`, "Scorecard"]]} />
       </section>
+      </div>
     </>
   );
 }
