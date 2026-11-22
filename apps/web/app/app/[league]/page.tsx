@@ -3,6 +3,7 @@ import type { FodsCapPage } from "@fa/connector-fods";
 import type { TradeIdea } from "@fa/decisions";
 import { type LeagueSettings, type RegisteredLeague, actions, leagues } from "@fa/db";
 import type { LeagueTalk } from "@fa/planner/nba-league-talk";
+import { conferenceRace, raceWindow } from "@fa/planner/nba-race";
 import { requireRuleset } from "@fa/rules";
 import type { HawksContractsSnapshot } from "@/lib/contracts";
 import { latestSnapshot, leagueOr404, teamName, todo } from "@/lib/data";
@@ -25,12 +26,16 @@ import {
   capSummary,
   dayFlag,
   daysTo,
+  games,
   millions,
   lastName,
   lineupState,
+  lotteryLine,
   myInjuries,
   nflInjuries,
+  ordinal,
   plainSlack,
+  raceGap,
   shortDate,
   shortTitle,
   standingsAround,
@@ -130,6 +135,10 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
   const myIds = new Set<string>([...(plan?.roster ?? []).map((p) => p.id), ...starters.flatMap((p) => (p.id ? [p.id] : [])), ...bench.flatMap((p) => (p.id ? [p.id] : []))]);
   const news = talk ? talkForMe(talk.payload, myTeamId, myIds, 2) : undefined;
   const table = s?.standings?.length ? standingsAround(s.standings, myTeamId) : undefined;
+  // The conference race (Kyle, Nov 21 2026: "East race"): seeds, the play-in and the lottery, counted from the standings.
+  const race = s?.standings?.length ? conferenceRace(s.standings, myTeamId) : undefined;
+  const gap = race ? raceGap(race) : undefined;
+  const lottery = race ? lotteryLine(race) : undefined;
   const m = plan?.matchup;
   const short = (id: string | undefined) => plan?.teams?.find((t) => t.id === id)?.shortName;
 
@@ -249,8 +258,43 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
       </section>
 
       <section className="stack-sm" aria-labelledby="season">
-        <h2 id="season" className="sec-h">Standings</h2>
-        {table ? (
+        <h2 id="season" className="sec-h">{race?.mine ? `${race.conference} race` : "Standings"}</h2>
+        {race?.mine && gap ? (
+          <>
+            <div className="tiles two">
+              <div className="tile">
+                <div className="num-l">{ordinal(race.mine.seed).toUpperCase()}</div>
+                <div className="txt">in the {race.conference} · {wl(race.mine)}{race.mine.provisional ? " · tied on record" : ""}</div>
+              </div>
+              <div className="tile">
+                <div className={`num-l ${race.mine.zone === "playoff" ? "good" : ""}`}>{gap.big}</div>
+                <div className="txt">{gap.text}</div>
+              </div>
+            </div>
+            {lottery ? <p className="note-line warn">Lottery: {lottery}</p> : null}
+            <ul className="prows">
+              {raceWindow(race).map((r, i, shown) => {
+                const me = r.teamId === race.mine!.teamId;
+                const line = r.seed === 6 ? "last playoff seed" : r.seed === 7 ? "play-in from here" : r.seed === 10 ? "last play-in spot" : r.zone === "lottery" ? "lottery" : r.divisionLeader ? `leads the ${r.division}` : "";
+                return (
+                  <li key={r.teamId} className="prow" style={{ background: me ? teamColor(l.id) : undefined, marginTop: i > 0 && r.seed - shown[i - 1]!.seed > 1 ? 8 : 0, fontWeight: me ? 700 : 400 }}>
+                    <span className="slot st-rank" style={{ color: me ? "#FFFFFF" : undefined }}>{r.seed}</span>
+                    <span className="who">
+                      <b style={{ fontWeight: me ? 700 : 500 }}>{r.name}</b>
+                      {line || r.provisional ? <span style={{ color: me ? "#FFFFFF" : undefined }}>{[line, r.provisional ? "tied" : ""].filter(Boolean).join(" · ")}</span> : null}
+                    </span>
+                    <span className="st-wl">{wl(r)}</span>
+                    <span className="st-pf" style={{ color: me ? "#FFFFFF" : "var(--muted)" }}>{r.gamesBack > 0 ? games(r.gamesBack) : "–"}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="notes">
+              Seeds 1-6 make the playoffs and 7-10 play in (CBA Pg. 4); GB is games behind the 1st seed. A tie goes to the division leader, then head-to-head, then points scored: head-to-head is not read here, so &ldquo;tied&rdquo; rows are ordered by points scored for now.
+              {race.missing.length ? ` Not in Fantrax's standings: ${race.missing.join(", ")}.` : ""}
+            </p>
+          </>
+        ) : table ? (
           <ul className="prows">
             {table.rows.map((r) => (
               <li key={r.teamId} className="prow" style={{ background: r.me ? teamColor(l.id) : undefined, marginTop: r.gapBefore ? 8 : 0, fontWeight: r.me ? 700 : 400 }}>
@@ -262,7 +306,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
             ))}
           </ul>
         ) : plan?.record ? <p>{plan.record}{plan.rank ? ` · ${plan.rank}` : ""}</p> : <p className="empty">No standings read yet.</p>}
-        {leagueSnap ? <p className="notes">Fantrax standings read {when(leagueSnap.fetchedAt)}. Fantrax&apos;s playoff % is left out: its numbers do not fit the records (the 32-3 leader at 54%).</p> : null}
+        {leagueSnap ? <p className="notes">Fantrax standings read {when(leagueSnap.fetchedAt)}. Fantrax&apos;s &ldquo;% Playoffs&rdquo; is each team&apos;s chance of winning its division, so it is left out.</p> : null}
         <More links={[[`${base}/league#map`, "League map"]]} />
       </section>
       </div>

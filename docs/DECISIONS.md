@@ -236,6 +236,10 @@ Kept verbatim so nothing of the old wording is lost.
 - From his iPhone, with a screenshot of the Hawks page cut off on the left: "can you make it so it fits any phone or
   tablet" (Nov 21, about 5:40 PM PST): the whole site fits any width and never pans sideways; tablets get the team
   page in two columns (`docs/REDESIGN.md` step 5).
+- Fantrax's playoff % (it is each team's chance of winning its division): "look into the fantrax playoff % next", then
+  (multiple choice) **"East race"** over "Division % only", "Our own playoff odds" (a model, a study first) and "Leave
+  it off": the Hawks' East seed, games back of the 6th and the 10th seeds, and the lottery tier, counted from the
+  standings (`@fa/planner` `nba/race.ts`, `leagues/hawks/alignment.json`, on `/app/hawks`).
 
 - The PC steps from a cloud chat (multiple choice, about 5:45 PM PST): "Yes, all of them now" (`login`,
   `export-session`, a fresh `FODS_COOKIE`, `pnpm vapid:keys`), done that evening with his PC linked through the desktop

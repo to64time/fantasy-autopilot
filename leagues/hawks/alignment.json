@@ -1,0 +1,92 @@
+{
+  "note": "The Dynasty Association's two conferences and six divisions, teams by Fantrax team id (Kyle, Nov 21 2026: the East race on the standings). The CBA names the conferences and divisions; FODS's Rosters page lists which teams sit in each; Fantrax's '% Playoffs' column (the division-title chance) sums to 100% inside exactly these divisions. Read by @fa/planner nba/race.ts. A team that moves division needs a new source before this file changes.",
+  "sources": [
+    {
+      "source": "cba-2026-27",
+      "locator": "Pg. 1 League Overview",
+      "quote": "The league consists of 2 conferences with fifteen teams each (East, West) and each conference has 3 divisions of 5 teams each (Southwest, Southeast, Pacific, Central, Atlantic, Northwest)."
+    },
+    {
+      "source": "fods-rosters",
+      "locator": "FODS Rosters page (frontofficedynastysports.com), read Nov 21 2026 6:48 PM PST (snapshot kind fods-rosters)",
+      "quote": "East Conference | Atlantic Division | Boston Celtics | Brooklyn Nets | New York Knicks | Philadelphia 76ers | Toronto Raptors | Central Division | Chicago Bulls | Cleveland Cavaliers | Detroit Pistons | Indiana Pacers | Milwaukee Bucks | Southeast Division | Atlanta Hawks | Charlotte Hornets | Miami Heat | Orlando Magic | Washington Wizards | West Conference | Northwest Division | Denver Nuggets | Minnesota Timberwolves | Oklahoma City Thunder | Portland Trail Blazers | Utah Jazz | Pacific Division | Golden State Warriors | LA Clippers | Los Angeles Lakers | Phoenix Suns | Sacramento Kings | Southwest Division | Dallas Mavericks | Houston Rockets | Memphis Grizzlies | New Orleans Pelicans | San Antonio Spurs"
+    },
+    {
+      "source": "fantrax-standings",
+      "locator": "Fantrax getStandings '% Playoffs' (fixtures/hawks/fantrax/standings-2026-10-21.json; production, Nov 20 2026)",
+      "quote": "The column adds up to 100% inside each of these six divisions (packages/connectors/fantrax/test/periods.test.ts)."
+    }
+  ],
+  "conferences": [
+    {
+      "name": "East",
+      "divisions": [
+        {
+          "name": "Atlantic",
+          "teams": [
+            { "id": "n506h542mo1jpstj", "name": "Boston Celtics" },
+            { "id": "swa0oyyamo1jpsti", "name": "Brooklyn Nets" },
+            { "id": "ntqrpbj7mo1jpstj", "name": "New York Knicks" },
+            { "id": "jm9endj9mo1jpstj", "name": "Philadelphia 76ers" },
+            { "id": "ajywxgydmo1jpstj", "name": "Toronto Raptors" }
+          ]
+        },
+        {
+          "name": "Central",
+          "teams": [
+            { "id": "4cdfwzztmo1jpsti", "name": "Chicago Bulls" },
+            { "id": "z76sg6tsmo1jpsti", "name": "Cleveland Cavaliers" },
+            { "id": "vahjirtkmo1jpstj", "name": "Detroit Pistons" },
+            { "id": "81imbx1nmo1jpstj", "name": "Indiana Pacers" },
+            { "id": "arndseb2mo1jpsti", "name": "Milwaukee Bucks" }
+          ]
+        },
+        {
+          "name": "Southeast",
+          "teams": [
+            { "id": "ey8ec4urmo1jpsti", "name": "Atlanta Hawks" },
+            { "id": "xrzweflomo1jpstj", "name": "Charlotte Hornets" },
+            { "id": "5plpm1skmo1jpstj", "name": "Miami Heat" },
+            { "id": "nc9617e5mo1jpsti", "name": "Orlando Magic" },
+            { "id": "wl5cs2g9mo1jpstj", "name": "Washington Wizards" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "West",
+      "divisions": [
+        {
+          "name": "Northwest",
+          "teams": [
+            { "id": "n8oc3tr2mo1jpstj", "name": "Denver Nuggets" },
+            { "id": "el70y9qdmo1jpstj", "name": "Minnesota Timberwolves" },
+            { "id": "7mrroyt3mo1jpsti", "name": "Oklahoma City Thunder" },
+            { "id": "o2w0x90tmo1jpsti", "name": "Portland Trail Blazers" },
+            { "id": "qdkzaiycmo1jpstj", "name": "Utah Jazz" }
+          ]
+        },
+        {
+          "name": "Pacific",
+          "teams": [
+            { "id": "o7bgp8f3mo1jpstj", "name": "Golden State Warriors" },
+            { "id": "83t7atzdmo1jpstj", "name": "Los Angeles Clippers" },
+            { "id": "moll1pqfmo1jpstj", "name": "Los Angeles Lakers" },
+            { "id": "zq9qshezmo1jpstj", "name": "Phoenix Suns" },
+            { "id": "n4w6rz9kmo1jpstj", "name": "Sacramento Kings" }
+          ]
+        },
+        {
+          "name": "Southwest",
+          "teams": [
+            { "id": "xi63kixomo1jpstj", "name": "Dallas Mavericks" },
+            { "id": "chbdztyimo1jpstj", "name": "Houston Rockets" },
+            { "id": "w5swaj3gmo1jpstj", "name": "Memphis Grizzlies" },
+            { "id": "r0rf6p3bmo1jpstj", "name": "New Orleans Pelicans" },
+            { "id": "pfs3odd6mo1jpstj", "name": "San Antonio Spurs" }
+          ]
+        }
+      ]
+    }
+  ]
+}

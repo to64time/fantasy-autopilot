@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TalkPost } from "@fa/planner/nba-league-talk";
-import { CAP_STALE_MS, millions, abbrev, callSegments, lastName, shortTitle, teamColor, lineupState, shortDate, teamLabel, dayFlag, daysTo, myInjuries, nflInjuries, plainSlack, standingsAround, tabLabel, tabOrder, talkForMe, wl } from "../lib/today";
+import { conferenceRace } from "@fa/planner/nba-race";
+import { CAP_STALE_MS, millions, abbrev, callSegments, games, lastName, lotteryLine, ordinal, raceGap, shortTitle, teamColor, lineupState, shortDate, teamLabel, dayFlag, daysTo, myInjuries, nflInjuries, plainSlack, standingsAround, tabLabel, tabOrder, talkForMe, wl } from "../lib/today";
 
 const post = (p: Partial<TalkPost> & { id: string; at: string }): TalkPost => ({
   channel: { id: "C1", name: "general", kind: "channel" },
@@ -105,5 +106,40 @@ describe("the app's team pages (Step 4, Nov 21 2026)", () => {
     expect(lastName("Precious Achiuwa")).toBe("Achiuwa");
     expect(millions(199446757)).toBe("$199.4M");
     expect(millions(-34485757)).toBe("−$34.5M");
+  });
+});
+
+describe("the East race's words (Kyle, Nov 21 2026)", () => {
+  // Nov 20 2026, all 30 (the lottery counts the 10 teams outside the play-in, both conferences).
+  const rows = `New York Knicks|ntqrpbj7mo1jpstj|25;Boston Celtics|n506h542mo1jpstj|24;Orlando Magic|nc9617e5mo1jpsti|24;Philadelphia 76ers|jm9endj9mo1jpstj|24;Washington Wizards|wl5cs2g9mo1jpstj|23;Toronto Raptors|ajywxgydmo1jpstj|19;Milwaukee Bucks|arndseb2mo1jpsti|18;Indiana Pacers|81imbx1nmo1jpstj|16;Detroit Pistons|vahjirtkmo1jpstj|13;Miami Heat|5plpm1skmo1jpstj|12;Chicago Bulls|4cdfwzztmo1jpsti|10;Atlanta Hawks|ey8ec4urmo1jpsti|10;Brooklyn Nets|swa0oyyamo1jpsti|10;Cleveland Cavaliers|z76sg6tsmo1jpsti|4;Charlotte Hornets|xrzweflomo1jpstj|3;Portland Trail Blazers|o2w0x90tmo1jpsti|14;Sacramento Kings|n4w6rz9kmo1jpstj|14;Oklahoma City Thunder|7mrroyt3mo1jpsti|11;Utah Jazz|qdkzaiycmo1jpstj|10;Houston Rockets|chbdztyimo1jpstj|10;New Orleans Pelicans|r0rf6p3bmo1jpstj|32;Memphis Grizzlies|w5swaj3gmo1jpstj|30;Los Angeles Clippers|83t7atzdmo1jpstj|27;San Antonio Spurs|pfs3odd6mo1jpstj|25;Denver Nuggets|n8oc3tr2mo1jpstj|21;Phoenix Suns|zq9qshezmo1jpstj|20;Minnesota Timberwolves|el70y9qdmo1jpstj|20;Golden State Warriors|o7bgp8f3mo1jpstj|19;Los Angeles Lakers|moll1pqfmo1jpstj|19;Dallas Mavericks|xi63kixomo1jpstj|18`
+    .split(";")
+    .map((r, i) => {
+      const [name, teamId, w] = r.split("|") as [string, string, string];
+      return { name, teamId, wins: Number(w), losses: 35 - Number(w), ties: 0, pointsFor: name === "Atlanta Hawks" ? 3156 : 3000 - i };
+    });
+
+  it("says the Hawks' seed, how far back of the play-in, and where the lottery stands", () => {
+    const race = conferenceRace(rows, "ey8ec4urmo1jpsti")!;
+    expect(ordinal(race.mine!.seed)).toBe("11th");
+    expect(raceGap(race)).toEqual({ big: "2 GB", text: "of the play-in (Heat, 10th)", behind: true });
+    expect(lotteryLine(race)).toBe(
+      "Tied for the 3rd-worst record outside the play-in, with Bulls, Nets, Jazz, Rockets. The 3 worst get 2 balls and pick no lower than 12th; the next 7 get 3. The CBA does not say how a tie on that line is broken (Pg. 10).",
+    );
+  });
+
+  it("in the top six it counts the lead on the 7th seed, in the play-in the gap to the 6th", () => {
+    const up = conferenceRace(rows.map((r) => (r.name === "Atlanta Hawks" ? { ...r, wins: 21, losses: 14 } : r)), "ey8ec4urmo1jpsti")!;
+    expect(raceGap(up)).toEqual({ big: "+2", text: "on the 7th seed (Raptors): the top 6 skip the play-in", behind: false });
+    expect(lotteryLine(up)).toBeUndefined();
+    const low = conferenceRace(rows.map((r) => (r.name === "Atlanta Hawks" ? { ...r, wins: 11, losses: 24 } : r)), "ey8ec4urmo1jpsti")!;
+    expect(lotteryLine(low)).toBe("Tied for the 7th-worst record outside the play-in, with Thunder. That is 3 balls, the most, and no pick lower than 16th (CBA Pg. 10).");
+    const mid = conferenceRace(rows.map((r) => (r.name === "Atlanta Hawks" ? { ...r, wins: 17, losses: 18 } : r)), "ey8ec4urmo1jpsti")!;
+    expect(mid.mine!.seed).toBe(8);
+    expect(raceGap(mid)).toEqual({ big: "2 GB", text: "of the 6th seed (Raptors); in the play-in now", behind: true });
+  });
+
+  it("writes ordinals and half games", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st", "111th"]);
+    expect([0, 2, 2.5].map(games)).toEqual(["0", "2", "2.5"]);
   });
 });
