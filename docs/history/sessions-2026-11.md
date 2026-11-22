@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4g, Sat Nov 21 (11:30 AM-2:30 PM PST) — production check; the app's team pages; the redesign (branch `claude/zealous-fermi-xcvhuz`)
+## Session 4g, Sat Nov 21 (11:30 AM-5:05 PM PST) — production check; the app's team pages; the redesign (branch `claude/zealous-fermi-xcvhuz`)
 - **Read-only, two chats.** The first read production at about 11:40 AM PST and reported to Kyle without committing;
   this one re-read it at 11:47 AM PST (Supabase) and recorded it. Main unchanged since PR #116 (`724e73d`).
 - **Hawks:** Fri 9:00 and 15:00 saves and Sat 9:00 save `confirmed`; the Fri 15:30 and Sat 9:30 pre-tip runs needed no
@@ -58,6 +58,8 @@ entries as they were written.
   Phone; the inbox: its league filters), the to-do as cards with each league's badge, "Needs you" in red, the feed
   under "Earlier", the league cards in team colors opening the team page. Rendered locally with two of the day's real
   alerts in the inbox; every page 390 wide; typecheck and the site's tests pass. Committed after PR #121.
+- **Shipped:** PR #121 (step 3) CI green 3:39 PM, merged 3:40 PM PST; Kyle: "yes pr and merge step 4": PR #122 CI green
+  4:59 PM, merged 5:00 PM PST. The whole redesign is on main (`be87b32`); Vercel deploys it. HANDOFF rewritten.
 
 ## Session 4f, continued, Thu Nov 19 (9:30-9:50 PM PST) — Y1-L, the veterans' level-only correction (branch `claude/adoring-wright-hxycan`)
 - **Kyle: "start the veterans' level-only correction study".** PR #115 (the handoff) had merged at 9:09 PM PST; the
