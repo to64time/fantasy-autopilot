@@ -1,4 +1,4 @@
-# Handoff — Sat Nov 21, 2026, 9:24 PM PST
+# Handoff — Sat Nov 21, 2026, 10:03 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4i). Kyle's decisions: `docs/DECISIONS.md`.
@@ -25,12 +25,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   "phone nofitcations works"); ntfy off.
 
 ## Broken or waiting
-- **FODS sessions last about a day** (the Oct 30 cookie read three times that night, then failed the next night).
-  **The stored login is live in the code** (PR #130, merged 9:37 PM PST, Kyle: "Store my login"; Deploy jobs started
-  9:38 PM): with `FODS_USERNAME` / `FODS_PASSWORD` on Trigger.dev (Production) the cloud browser signs in on FODS's own
-  form when asked, once per run; a refused login, a CAPTCHA or a 2-step code stops the read and pushes. It needs the
-  two values on Trigger.dev (his PC chat adds them, his override); without them the 6:47 PM PST cookie is expected to
-  fail at Sunday night's read. Its first real sign-in has not happened yet.
+- **FODS: the stored login is on.** PR #130 deployed (Deploy jobs run 57, 9:38 PM PST); `FODS_USERNAME` /
+  `FODS_PASSWORD` set on Trigger.dev Production by Kyle's PC chat (names checked 10:01 PM PST). Kyle chose "Prove it
+  tonight": his PC chat deletes `FODS_COOKIE`, so the `hawks-cap` read at 11:39 PM PST must sign in with the login; a
+  check at midnight PT reports the result. A refused login, a CAPTCHA or a 2-step code raises `fods-login-required`
+  and one push.
 - **The Oct 31 `fods-login-required`** closed at 7:52 PM PST (the first FODS read after #125).
 - **Rookie-scale team options due Mon Nov 30:** Topic and Essengue undecided (auto-accepted); push Fri Nov 27.
 - **The cloud Yahoo browser** has a session for the first time; its probe (SETUP §9.6) has never run and
@@ -42,13 +41,12 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 
 ## Waiting on Kyle
 - **Keep the PowerShell window with the loop open** (or restart `run --loop 300 --reimport-hours 6` after a reboot).
-- **Add `FODS_USERNAME` and `FODS_PASSWORD` on Trigger.dev (Production)**: the prompt for his PC chat (given in the
-  cloud chat, with placeholders he fills in) does it for him (his override, DECISIONS → Nov 21).
+- **Delete `FODS_COOKIE` on Trigger.dev (Production)** with the prompt for his PC chat, before 11:39 PM PST.
 - **Topic and Essengue's team options** by Nov 30. **Ask the commissioner:** Dec 31 or Jan 15 trade deadline.
 - Close PRs #72 and #85 with "Delete branch" on GitHub.
 
 ## Next
 1. The first real pushes on the app (a worker push, not only the test); his next notes on the site from his phone.
 2. Sunday: the 8:30 AM PT HypeSeason plan runs (Approve), and the `stale-data` closes.
-3. **Later:** the stored FODS login's first real sign-in (once it is deployed); the yahoo-cloud probe; Phase 6 offseason planners; D2 in late January; the
+3. **Later:** the FODS login's first sign-in (tonight's read, checked at midnight PT); the yahoo-cloud probe; Phase 6 offseason planners; D2 in late January; the
    holdout checks after Apr 20, 2027.
