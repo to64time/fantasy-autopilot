@@ -9,6 +9,17 @@ Kyle's login. The connector reads and writes it the way the Yahoo one does: a `F
 Kyle's PC, Claude in Chrome, a cloud browser, or `RecordedBrowser` in tests) that carries his session cookie,
 parsers over the pages, and writes that are confirmed only from a re-read. Survey of the site: `docs/fods-survey.md`.
 
+**The cloud browser's sign-in (Kyle, Nov 21 2026: "could i give you my log in details so you could just log in when
+needed", then "Store my login").** FODS sessions lasted about a day (the Oct 30 cookie read three times that night,
+then FODS asked for a sign-in at the next night's read; its sign-in page is `/login?next=...`). With `FODS_USERNAME` /
+`FODS_PASSWORD` on Trigger.dev, the cloud browser (`BrowserFodsBrowser`) signs in itself when a page bounces to the
+sign-in page: on a fresh Browserless connection, on FODS's own origin only, the username and password typed into the
+form beside each other, "remember me" ticked when there is one, sent once. A page that asks again, a refused login, a
+CAPTCHA or a code after the password stops the read (no second try in the run, so a wrong password cannot lock the
+account) and raises the non-blocking `fods-login-required` exception with one push. The signed-in cookies carry over to
+the next connections of the run. `FODS_COOKIE` is still used first when it is set. Every POST from the cloud is still
+refused: the form's own submit is the only thing sent.
+
 ## What it reads
 
 - **Lineup page** `/nba/lineup[?team=<uuid>&date=YYYY-MM-DD]` (`parseLineupPage`). FODS embeds the day's roster as

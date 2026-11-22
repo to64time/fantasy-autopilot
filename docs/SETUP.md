@@ -323,18 +323,23 @@ qualifying offers, cap holds; about 3-4 Browserless units, the pages kept raw un
 Fantrax, every page load runs in a **Browserless** browser holding **your FODS session cookie**, never from
 Trigger.dev itself, and it only reads: the cloud FODS browser refuses every POST. About one Browserless unit a night.
 
-1. **Copy the cookie** (Chrome on your PC, signed in to FODS): open https://frontofficedynastysports.com/nba/my-team,
-   F12 → **Network** → reload → click the `my-team` request → **Headers** → **Request Headers** → copy the whole value
-   of the `Cookie:` line. Do not paste it into a chat. Put it straight into Trigger.dev.
-2. **Trigger.dev → your project → Environment variables → Production**: add `FODS_COOKIE` = that string
-   (`BROWSERLESS_TOKEN` and the optional `FANTRAX_USER_AGENT` from §8 serve FODS too).
+1. **Your FODS login (since Nov 21 2026; Kyle: "Store my login")**: **Trigger.dev → your project → Environment
+   variables → Production**: add `FODS_USERNAME` (what you type on FODS's sign-in page) and `FODS_PASSWORD`. Type them
+   in yourself, never into a chat; a password used only for FODS is best. When FODS asks for a sign-in, the cloud
+   browser fills FODS's own form once per run; a refused login, a CAPTCHA or a 2-step code stops the read and pushes
+   to you (`BROWSERLESS_TOKEN` and the optional `FANTRAX_USER_AGENT` from §8 serve FODS too). Then **Deploy jobs**.
+2. **Or a cookie** (the way before; it lasts about a day): Chrome on your PC, signed in to FODS, open
+   https://frontofficedynastysports.com/nba/my-team, F12 → **Network** → reload → the `my-team` request → **Request
+   Headers** → copy the whole `Cookie:` value into `FODS_COOKIE` on Trigger.dev (Production). Never into a chat. When
+   both are set, the cookie is tried first and the login takes over once FODS asks for a sign-in.
 3. **Database**: Set up database once (migration `0007`: `read_requests` and `task_tokens`, row-level security on).
 4. **Deploy the worker** so `hawks-read` and the `hawks-cap` schedule exist (the project then uses 6 of the free
    plan's 10 schedules; 7 with §11's `hawks-slack`).
 
-When FODS asks for a sign-in (the cookie expired, or `FODS_COOKIE` is missing), the read stops, the request on the site
-says why, and a **non-blocking** `fods-login-required` exception plus one push tell you to refresh the cookie: the
-Hawks' lineups never stop for it. Refresh `FODS_COOKIE`, then resolve the exception on the Exceptions page.
+When FODS asks for a sign-in that the stored login cannot give (no login set, the password refused, a CAPTCHA, a
+2-step code), the read stops, the request on the site says why, and a **non-blocking** `fods-login-required` exception
+plus one push tell you: the Hawks' lineups never stop for it. Fix the login (or refresh `FODS_COOKIE`); the next read
+that gets in closes the exception by itself.
 
 **Reading a trade partner** (Trades page): the **Read <team> from Fantrax** button records the request and starts
 `hawks-read` at once with a start token the Hawks runs keep in `task_tokens` (it can start that one task and nothing

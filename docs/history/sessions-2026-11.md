@@ -6,6 +6,28 @@ entries as they were written.
 
 ---
 
+## Session 4h, continued, Sat Nov 21 (8:20 PM-9:24 PM PST) — a stored FODS login (branch `claude/exciting-hawking-boadf9`)
+- **PR #127 merged 8:19 PM PST; the handoff in PR #129** (Kyle: "pr and merge"), merged at about 9:30 PM PST. Kyle
+  asked for a full summary of the day (given in chat).
+- **Kyle: "look into a longer lasting fods cookie next".** Production: the Oct 30 cookie (set about 10:11 PM) read
+  FODS at 10:13, 10:55 and 11:39 PM PDT, then the Oct 31 11:39 PM read hit `/login?next=%2Fnba%2Fmy-team` (a fixed
+  sign-in of about a day, not a cookie used up on first use; the `?next=` page is the Django / Flask style). FODS is
+  not reachable from the cloud chat (network policy), so its sign-in page was not seen. The cloud browser added Kyle's
+  cookie to each new context and kept nothing FODS sent back. The Oct 31 exception closed at 7:52 PM PST.
+- **Kyle: "could i give you my log in details so you could just log in when needed. it doesnt matter if you have
+  it".** Told not to paste it into the chat; asked (multiple choice): **"Store my login"** over "Try 'Remember me'
+  first" and "Wait for tonight's read". Kyle: "do you need my log in info": no, he types `FODS_USERNAME` /
+  `FODS_PASSWORD` into Trigger.dev himself.
+- **Built:** `@fa/connector-fods` `remote-browser.ts`: `signInForm` (the password field, the username beside it,
+  "remember me", the submit button, a CAPTCHA), `asksForCode`, `BrowserFodsBrowser` with `login`: a sign-in page signs
+  in on a fresh connection, on FODS's origin only, once per run, keeping the signed-in cookies for the next connections;
+  `FodsSignInRefusedError` / `FodsSignInStoppedError` (both `LoginRequiredError`s, so the non-blocking
+  `fods-login-required` exception and one push). The worker: `fodsLogin`, `openFods` with the cookie or the login or
+  both, the notes and the push naming the stored login. CLAUDE.md (FODS is the one site with a stored password),
+  SETUP §10, `docs/FODS-CONNECTOR.md`, `docs/ARCHITECTURE.md`, DECISIONS. Tests: 9 new (a Django-style FODS stand-in:
+  sign-in, a cookie first, a refused login tried once, a CAPTCHA, a code request, a sign-in page off FODS); the FODS and
+  worker read tests (68) and the typecheck pass.
+
 ## Session 4h, continued, Sat Nov 21 (7:40-8:05 PM PST) — the East race (branch `claude/exciting-hawking-boadf9`)
 - **Kyle: "it fits now on my phone"** (#124). He relayed session 4i's report (PRs #125 and #126 merged); this chat's two
   handoff commits were dropped and one rebuilt on #126 (Kyle: "pr and merge": PR #127; #128, the iPhone's pushes,

@@ -6,13 +6,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FantraxClient, RecordedTransport } from "@fa/connector-fantrax";
-import { LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, RecordedBrowser, capTableUrl } from "@fa/connector-fods";
+import { FodsSignInRefusedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, RecordedBrowser, capTableUrl } from "@fa/connector-fods";
 import { exceptions, leagues, openExceptions, recentReadRequests, requestRead, snapshots, validTaskToken } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { FantraxSession, HawksSources } from "../src/lib/hawks";
-import { type CapTablesSnapshot, MissingFodsCookieError, type ReadDeps, armReadToken, readHawksCap, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
+import { type CapTablesSnapshot, MissingFodsCookieError, type ReadDeps, armReadToken, fodsLogin, openFods, readHawksCap, readFailure, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -124,7 +124,7 @@ describe("the salary read", () => {
     const { db, close } = await setup();
     const d = deps({ openFods: () => { throw new MissingFodsCookieError(); } });
     const a = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now });
-    expect((await runReadRequest(db, a.request.id, d)).note).toMatch(/FODS_COOKIE is not set/);
+    expect((await runReadRequest(db, a.request.id, d)).note).toMatch(/No FODS login on Trigger.dev/);
     const login = deps({ openFods: () => Object.assign(new RecordedBrowser({}), { get: async () => { throw new LoginRequiredError("https://frontofficedynastysports.com/login"); }, close: async () => undefined }) });
     const b = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now: new Date(now.getTime() + 60_000) });
     expect((await runReadRequest(db, b.request.id, login)).note).toMatch(/FODS asked for a sign-in/);
@@ -144,6 +144,27 @@ describe("the salary read", () => {
     const after = await db.select().from(exceptions).where(eq(exceptions.kind, "fods-login-required"));
     expect(after.map((e) => e.status)).toEqual(["resolved", "resolved"]);
     await close();
+  });
+});
+
+describe("Kyle's stored FODS login (Nov 21 2026)", () => {
+  it("is read from FODS_USERNAME and FODS_PASSWORD, both or nothing; a cookie alone still opens FODS", () => {
+    expect(fodsLogin({ FODS_USERNAME: " kyle ", FODS_PASSWORD: "pw" })).toEqual({ username: "kyle", password: "pw" });
+    expect(fodsLogin({ FODS_USERNAME: "kyle" })).toBeUndefined();
+    expect(fodsLogin({ FODS_PASSWORD: "pw" })).toBeUndefined();
+    const connect = async () => {
+      throw new Error("not opened in this test");
+    };
+    expect(() => openFods({ connect, env: {} })).toThrow(MissingFodsCookieError);
+    expect(() => openFods({ connect, env: { FODS_USERNAME: "kyle", FODS_PASSWORD: "pw" } })).not.toThrow();
+    expect(() => openFods({ connect, env: { FODS_COOKIE: "sessionid=1" } })).not.toThrow();
+  });
+
+  it("a refused login is a sign-in exception that names the stored login, never the password", () => {
+    const f = readFailure(new FodsSignInRefusedError("FODS showed its sign-in page again"));
+    expect(f.fodsSignIn).toBe(true);
+    expect(f.note).toMatch(/did not accept the stored login/);
+    expect(f.note).toMatch(/FODS_USERNAME \/ FODS_PASSWORD/);
   });
 });
 

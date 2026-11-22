@@ -28,8 +28,11 @@ part for what you change). The session log: `docs/history/` (never required read
   - **Lineups on `auto`:** at 9 AM and 3 PM PT and 30 minutes before his first tip-off, each run saves the best lineup
     itself (even over his own edits that day) and the push after the save lists what changed.
   - **FODS** (frontofficedynastysports.com) is the league's new site, not yet live: the salaries are read from it in the
-    cloud (a Browserless browser holding `FODS_COOKIE`, nightly and on request; every POST refused); its lineup
-    connector stays for the move. A trade partner's roster is read from Fantrax on demand (`hawks-read`, SETUP §10).
+    cloud (a Browserless browser, nightly and on request; every POST refused) with `FODS_COOKIE` or, when FODS asks for
+    a sign-in, **Kyle's stored FODS login** (Kyle, Nov 21 2026: "Store my login"; `FODS_USERNAME` / `FODS_PASSWORD` on
+    Trigger.dev, which he types in himself, never into a chat): typed only into FODS's own sign-in form, once per run;
+    a refused login, a CAPTCHA or a 2-step code stops the read and alerts him. FODS is the one site with a stored
+    password (Yahoo and Fantrax still never). Its lineup connector stays for the move. A trade partner's roster is read from Fantrax on demand (`hawks-read`, SETUP §10).
   - **Every other move** (signings, waivers, two-way declarations, up/down moves, trades, renouncements, extensions) is
     a cap move posted on WordPress and made by Kyle himself: the system grades, drafts and reminds, never acts. Kyle is
     not the commissioner (Memphis is); commissioner-only controls are never used on either site (`adminMode: false` on
