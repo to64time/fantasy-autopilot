@@ -472,8 +472,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   a push. **Step 2, the home-screen app** (Nov 5 2026): the site's manifest (start `/inbox`), `public/sw.js`, `/devices`
   ("Phone notifications": sign this iPhone up, the phones, a test push), `@fa/db` `push-subscriptions.ts` (migration
   0010) and `@fa/notify` `webpush.ts` (`web-push`, an `app` channel beside ntfy and Slack, the badge = what waits on
-  Kyle); dormant until `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` are set on Trigger.dev and Vercel (`pnpm vapid:keys` on
-  his PC, SETUP §14) and a phone signs up.
+  Kyle); the keys by one rule on both sides (`vapidKeysFrom`): `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` when both are
+  set, otherwise the pair derived from APPROVAL_SECRET (`vapidFromSecret`, HKDF-SHA256 with its own label; Nov 21
+  2026), so the app channel is live once a phone signs up (SETUP §14).
 - `packages/db` — Drizzle schema (`src/schema.ts`), SQL migrations (`drizzle/`), the league registry (`src/registry.ts`,
   the `leagues.registry` column: mode, my team, ruleset and fit paths, team names, schedule, waiver alert; `seedRegistry`
   writes it from `leagues/leagues.json` on `pnpm db:seed`, the file winning for every key the site cannot edit and the

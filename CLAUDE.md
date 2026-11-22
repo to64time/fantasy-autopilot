@@ -178,7 +178,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   - commit, so a new chat can take over from the last commit at any time.
 - Ask Kyle decisions as multiple-choice questions; he prefers that.
 - **The notifications app:** build only what `docs/NOTIFICATIONS-APP.md` says, after Kyle's OK, step by step (his deep
-  dive of Nov 5 2026). Steps 1-3 are done; the app's pushes wait for his VAPID keys (SETUP §14).
+  dive of Nov 5 2026). Steps 1-3 are done; the push keys are derived from APPROVAL_SECRET (Nov 21 2026, no paste), so
+  the app's pushes start once his iPhone signs up (SETUP §14).
 - **Times for Kyle are Pacific**: in chat replies and anything written for him, give clock times in PT (PDT until Nov 1
   2026, PST after), never bare UTC; convert tool and log timestamps before quoting them.
 - Models: every forecast layer gets a proper deep dive (sources, evidence, backtests against the baselines) before it

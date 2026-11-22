@@ -23,7 +23,12 @@ entries as they were written.
   underscores": the script's text lines came along); a first pair reached Trigger.dev only. Kyle: "i want you to see
   keys and past them in there yourself"; declined (Claude does not type secrets into forms). Fresh pair: the key names
   typed into both forms, each value put on his clipboard by `Set-Clipboard` from a temp file (deleted after), pasted by
-  him into Trigger.dev (edits of the first pair) and Vercel: not saved yet at 7:15 PM PST.
+  him into Trigger.dev (edits of the first pair) and Vercel. That failed as well (Enter pressed twice before pasting,
+  so the pair was lost). Kyle: "take over my computer and do what ever is nessarcy to finsih this ... do not stop until
+  its done". So the keys are now derived from APPROVAL_SECRET, which Vercel and Trigger.dev already share
+  (`vapidFromSecret`: HKDF-SHA256 with its own label, P-256; `vapidKeysFrom`: the env pair overrides, else the derived
+  one; a test checks a web-push JWT verifies under the derived public key). The Trigger.dev VAPID vars were deleted so
+  both sides use the derived pair; SETUP §14 step 1 is now "nothing to do".
 - **Fantrax's playoff %:** the column sums to exactly 100% inside each NBA division, on Oct 21 (all 0-0) and Nov 21
   (Pelicans 54% + Grizzlies 46%; Knicks 61% + 76ers 23% + Celtics 16%): the chance of winning the division (Fantrax
   counts only division winners; the league plays the NBA's 6 seeds + play-in). Renamed `divisionOdds`, a test on the

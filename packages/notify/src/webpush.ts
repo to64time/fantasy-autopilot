@@ -3,6 +3,7 @@
  * signed up from the home-screen app, through the phone's own push service (Apple's for an iPhone), signed with the
  * site's VAPID keys. Free: no account, no paid key. The service worker (`apps/web/public/sw.js`) shows the payload.
  */
+import { createECDH, hkdfSync } from "node:crypto";
 import webpush from "web-push";
 
 export interface VapidKeys {
@@ -90,4 +91,39 @@ export async function sendAppPush(vapid: VapidKeys, subs: readonly AppSubscripti
 /** A fresh VAPID key pair (`pnpm vapid:keys`, run on Kyle's PC: the private key is a secret). */
 export function newVapidKeys(): { publicKey: string; privateKey: string } {
   return webpush.generateVAPIDKeys();
+}
+
+/** The order of P-256: a private key is a scalar in [1, n-1]. */
+const P256_N = BigInt("0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
+
+/**
+ * The app's VAPID pair derived from a secret the site and the worker already share, APPROVAL_SECRET (Nov 21 2026: the
+ * pasted pair never reached both sites, and Kyle: "do what ever is nessarcy to finsih this"). HKDF-SHA256 with its own
+ * label, so the push key is a separate key from the approval links' HMAC key and neither reveals the other. The same
+ * secret gives the same pair on Vercel and on Trigger.dev, so nothing is pasted. Rotating APPROVAL_SECRET changes the
+ * pair: every phone then signs up again (Inbox → Phone notifications).
+ */
+export function vapidFromSecret(secret: string): { publicKey: string; privateKey: string } {
+  if (!secret) throw new Error("vapidFromSecret: no secret");
+  for (let i = 0; i < 8; i++) {
+    const d = Buffer.from(hkdfSync("sha256", secret, "fantasy-autopilot", `web-push-vapid-p256-v1|${i}`, 32));
+    const k = BigInt(`0x${d.toString("hex")}`);
+    if (k === 0n || k >= P256_N) continue; // about 1 in 2^32: try the next label
+    const ecdh = createECDH("prime256v1");
+    ecdh.setPrivateKey(d);
+    return { publicKey: ecdh.getPublicKey().toString("base64url"), privateKey: d.toString("base64url") };
+  }
+  throw new Error("vapidFromSecret: no valid key in 8 tries");
+}
+
+/**
+ * The keys in force, the same rule on the site and in the worker: VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY when both are
+ * set (a pair made with `pnpm vapid:keys` overrides), otherwise the pair derived from APPROVAL_SECRET; undefined with
+ * neither. The subject is VAPID_SUBJECT, else APPROVAL_BASE_URL, else `site`.
+ */
+export function vapidKeysFrom(env: Readonly<Record<string, string | undefined>>, site: string): VapidKeys | undefined {
+  const subject = env.VAPID_SUBJECT || env.APPROVAL_BASE_URL || site;
+  if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) return { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject };
+  if (env.APPROVAL_SECRET) return { ...vapidFromSecret(env.APPROVAL_SECRET), subject };
+  return undefined;
 }

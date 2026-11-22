@@ -72,7 +72,7 @@ export async function markInboxRead(formData: FormData): Promise<void> {
 export async function sendTestPush(formData: FormData): Promise<void> {
   const back = safeBack(formData.get("back"), "/devices");
   const vapid = siteVapid();
-  if (!vapid) redirect(withFlash(back, "bad", "The app's push keys are not set on Vercel yet (docs/SETUP.md §14)."));
+  if (!vapid) redirect(withFlash(back, "bad", "The app's push keys are not set on the site yet: APPROVAL_SECRET or the VAPID pair (docs/SETUP.md §14)."));
   const phones = await activePushSubscriptions(db());
   if (!phones.length) redirect(withFlash(back, "bad", "No phone is signed up: turn notifications on from the home-screen app first."));
   const title = "Test from the app";

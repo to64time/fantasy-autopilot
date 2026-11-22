@@ -22,10 +22,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   `nba-dynasty-v1.5`. **Pushes:** the Slack DM only until the app's keys are live.
 
 ## Broken or waiting
-- **The app's push keys, half done at 7:15 PM:** Trigger.dev has a first pair (7:00 PM) that never reached Vercel. A
-  fresh pair for both was being pasted (the forms open in the built-in browser). Done when both Trigger.dev VAPID
-  vars show a time after 7:00 PM and Vercel lists both; until then the app's pushes stay off. Live on the site after
-  the next deploy (the merges).
+- **The app's push keys need no paste any more:** the site and the worker derive one pair from APPROVAL_SECRET
+  (`@fa/notify` `vapidFromSecret`, in #125). The half-set VAPID vars on Trigger.dev were deleted (7:20 PM); Vercel has
+  none. Live once #125 is on main and deployed; then the iPhone signs up (SETUP §14 step 3).
 - **FODS cookies are short-lived:** the Oct 30 10:11 PM cookie was signed out by Oct 31 11:39 PM. Expect the sign-in
   exception again within days; a fix (a PC `export-session` for FODS, or keeping FODS's refreshed cookies) is not built.
 - **The Oct 31 `fods-login-required`** is still open: it closes on the first FODS read after #125 is deployed, or by

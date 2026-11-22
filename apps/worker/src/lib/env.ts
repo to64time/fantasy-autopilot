@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { type PushChannels, ntfyOn } from "@fa/notify";
+import { type PushChannels, ntfyOn, vapidKeysFrom } from "@fa/notify";
 
 /**
  * The directory the repo files are read from at run time: `leagues/leagues.json`, the rulesets,
@@ -74,15 +74,11 @@ export const env = {
     return { ...(ntfyOn(process.env) ? { ntfyServer: process.env.NTFY_SERVER ?? "https://ntfy.sh" } : {}), ...(token && channel ? { slack: { token, channel } } : {}) };
   },
   /**
-   * The app's web push keys (docs/NOTIFICATIONS-APP.md step 2; made once with `pnpm vapid:keys` on Kyle's PC, the same
-   * pair on Vercel): undefined until both are set, and then the app channel joins every push. The subject is the site.
+   * The app's web push keys (docs/NOTIFICATIONS-APP.md step 2), by the site's rule (`@fa/notify` `vapidKeysFrom`):
+   * VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY when both are set, otherwise the pair derived from APPROVAL_SECRET (the same on
+   * Vercel). The app channel joins every push once a phone has signed up. The subject is the site.
    */
-  vapid: (): { publicKey: string; privateKey: string; subject: string } | undefined => {
-    const publicKey = process.env.VAPID_PUBLIC_KEY;
-    const privateKey = process.env.VAPID_PRIVATE_KEY;
-    if (!publicKey || !privateKey) return undefined;
-    return { publicKey, privateKey, subject: process.env.VAPID_SUBJECT || process.env.APPROVAL_BASE_URL || "https://fantasy-autopilot-nine.vercel.app" };
-  },
+  vapid: (): { publicKey: string; privateKey: string; subject: string } | undefined => vapidKeysFrom(process.env, "https://fantasy-autopilot-nine.vercel.app"),
   /** Kyle's own Slack user token for the league workspace, read scopes only (docs/SETUP.md §11; docs/SLACK-INTEL.md). */
   slackUserToken: () => process.env.SLACK_USER_TOKEN || undefined,
   rawDir: () => process.env.DATA_RAW_DIR ?? "/tmp/fa-raw",

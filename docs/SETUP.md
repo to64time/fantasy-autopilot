@@ -362,12 +362,12 @@ pushed once and stays on the to-do until you clear it. The Settings page shows e
 
 ## 14. The app on your iPhone (notifications step 2; Nov 5 2026)
 The site as a home-screen app with its own notifications, beside Slack (`docs/NOTIFICATIONS-APP.md`). $0: no App
-Store, no Apple Developer account. Until both keys are set, nothing changes and Slack and ntfy ring as before.
-1. **The keys, once, on your PC** (the private key is a secret, so not in a chat): in the repo folder run
-   `pnpm vapid:keys`. It prints `VAPID_PUBLIC_KEY=…` and `VAPID_PRIVATE_KEY=…`. Paste both, unchanged, into:
-   - Trigger.dev → the project → Environment Variables → Production;
-   - Vercel → the project → Settings → Environment Variables → Production.
-   Then run **Deploy jobs** and redeploy the site on Vercel (Deployments → the latest → Redeploy).
+Store, no Apple Developer account. Until a phone signs up, nothing changes and Slack and ntfy ring as before.
+1. **The keys: nothing to do** (since Nov 21 2026). The site and the worker derive the same pair from APPROVAL_SECRET,
+   which both already have (`@fa/notify` `vapidFromSecret`). Changing APPROVAL_SECRET changes the pair: every phone then
+   signs up again (step 3). To use a pair of your own instead, run `pnpm vapid:keys` on your PC and set
+   `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` on both Trigger.dev and Vercel (Production), then Deploy jobs and a Vercel
+   redeploy; setting them on one side only breaks the pushes.
 2. **The database:** GitHub → Actions → **Set up database** (migration 0010: the `push_subscriptions` table).
 3. **On the iPhone (iOS 16.4 or later):** open the site in Safari, Share → **Add to Home Screen** ("Autopilot"), open
    it from the new icon, sign in once (the app keeps its own sign-in, 90 days), Inbox → **Phone notifications** →
