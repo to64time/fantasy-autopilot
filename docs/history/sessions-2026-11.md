@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4j, Sun Nov 22 (11:25 AM-noon PST) — can you read Slack; every team's deals (branch `claude/practical-goodall-d1b6r3`)
+## Session 4j, Sun Nov 22 (11:25 AM-1:05 PM PST) — can you read Slack; every team's deals; FODS cap tables (branch `claude/practical-goodall-d1b6r3`)
 - **Kyle: "what i want to work on is can you read slack".** Yes, both ways: production reads it hourly (77
   `slack-messages` reads since Oct 30, the last 10:42 AM PST, the Oct 29 `slack-login-required` long resolved; the
   latest talk: 210 posts in 30 days, 12 channels, no poster unmatched), and this chat's claude.ai Slack connector
@@ -25,8 +25,19 @@ entries as they were written.
   deals a line each (`dealText`), its filter shows the posts about it; the to-do counts a Hawks deal as about Kyle.
   Tests from the real lines; `pnpm check` green (169 files, 1,489 tests). Every team name the feed has posted maps to
   one Fantrax franchise; the feed's other lines in the stored messages are injury statuses (no deal).
-- **Shipped:** PR #135 (with SLACK-INTEL → The deals, ARCHITECTURE, DECISIONS, this handoff); merge and Deploy jobs
-  after CI.
+- **Shipped:** PR #135 (with SLACK-INTEL → The deals, ARCHITECTURE, DECISIONS, this handoff); Kyle: "merge it and
+  deploy when ci passes": merged 12:09 PM PST, Deploy jobs run 59 green 12:10 PM. The talk waits for a read with a new
+  message to rebuild (none by 1 PM).
+- **Kyle: "are you makign real trades or just showing them to me?"** Showing: nothing trades, signs or posts.
+- **Kyle: "the main thing to thing think of is how much players contracts are".** Shown that salary enters the ideas
+  only as the CBA's matching check; (multiple choice) "Weigh cost in trade ideas", "Every season, by weight", "The
+  league's going rate". Found: the monthly cap-table read of Nov 21 loaded all 30 pages and parsed none (the reader
+  assumed My Team's layout), so no team's later years and no going rate. **Built:** `parseCapTablePage` for the real
+  layout (sections, ten seasons, kinds by text colour, Year Total, its own check), checked on the Hawks' page against
+  My Team (every contract, year and kind; FODS cuts each cell down to the $0.1M) and on all 30 kept pages (counts and
+  layout); `rereadCapTables`; the board's going rate from 20+ checked tables (standard contracts only).
+- **Kyle: "can you make posts for me on slack or read only"**: (multiple choice) "Post when I say so" (CLAUDE.md).
+- **Then:** Kyle: "yes open the pr and merge when ci passes".
 
 ## Session 4h, continued, Sun Nov 22 (midnight-10:55 AM PST) — the FODS proof; why Sunday's lineup was late (branch `claude/exciting-hawking-boadf9`)
 - **Midnight PT:** the 11:39 PM FODS read, with no cookie, signed in with the stored login (handoff in PR #132, Kyle:
