@@ -1,18 +1,18 @@
-# Handoff — Sat Nov 21, 2026, 7:55 PM PST
+# Handoff — Sat Nov 21, 2026, 8:20 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4i). Kyle's decisions: `docs/DECISIONS.md`.
 
 ## Live now
-- **Production = `main` at `b55242e`**, PR #125 (session 4i, merged 7:35 PM PST): Fantrax's "% Playoffs" read as
+- **Production = `main` at `6e5b94c`**: PR #127 (merged 8:19 PM PST, CI green): the **East race** on `/app/hawks` in
+  place of Fantrax's division odds (Kyle: "East race"; `@fa/planner` `nba/race.ts`, `leagues/hawks/alignment.json`):
+  on Nov 20's standings the Hawks are 11th in the East, 2 GB of the play-in (Miami, 10th), tied with four teams for the
+  3rd-worst record outside the play-in, on the line between the 2-ball and 3-ball lottery tiers (a tie the CBA does not
+  settle); site-only, no worker deploy. Before it, PR #125 (session 4i, merged 7:35 PM PST): Fantrax's "% Playoffs" read as
   `divisionOdds`; `ws` and `systeminformation` patched by overrides (`pnpm audit --prod` clean); a FODS read that gets
   in closes its sign-in exception; the app's push keys derived from APPROVAL_SECRET. Before it, #124 (session 4h,
   merged 6:46 PM PST): the site fits any phone or tablet (Kyle: "it fits now on my phone"), Next.js 16.4.6, zod
   4.6.7. Vercel's production deploy of `b55242e` succeeded; the worker: **Deploy jobs** run 56 (7:35 PM PST), success.
-- **Next to merge (branch `claude/exciting-hawking-boadf9`, after #127):** the **East race** on `/app/hawks` in place of
-  Fantrax's division odds (Kyle: "East race"): the Hawks 11th in the East (Nov 20 standings), 2 GB of the play-in
-  (Miami, 10th), tied for the 3rd-worst record outside the play-in, the line between the 2-ball and 3-ball lottery
-  tiers, a tie the CBA does not settle. `@fa/planner` `nba/race.ts`, `leagues/hawks/alignment.json`; site-only.
 - **HypeSeason (Yahoo): unblocked.** `login` on the PC at 6:30 PM PST closed the sign-in exception; `export-session`
   stored the first sealed session for the cloud browser (6:30 PM); the loop runs again (`pc:DESKTOP-L652VNE:43452`,
   PowerShell window on the PC) and re-read the rosters at 6:31 PM. Sunday's 8:30 AM PT plan can run; the Nov 2
