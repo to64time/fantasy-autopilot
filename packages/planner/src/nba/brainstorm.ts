@@ -112,6 +112,12 @@ export interface BrainstormInput {
   date: string;
   /** Ideas kept per player sold or bought, each with a different team (default 3). */
   perFocus?: number;
+  /**
+   * Salary as a cost on my side (Kyle, Nov 22 2026: "add salary to the brainstorm too"; the League tab's rule,
+   * `IdeaOptions.salaryCost`): a player's committed salary by season, the going rate, and whether it ranks (the
+   * versions picked and the ideas ordered by my gain less it) or only rides on each version (shadow).
+   */
+  salaryCost?: { salary: (id: string) => ReadonlyArray<number> | undefined; perPoint: number; rank: boolean };
 }
 
 export interface BrainstormVersion {
@@ -128,6 +134,15 @@ export interface BrainstormVersion {
   /** Theirs across their timeline's window. */
   themPerGame: number;
   salary: SalaryVerdict;
+  /**
+   * Salary weighed (Kyle, Nov 22 2026; `BrainstormInput.salaryCost`): the salary it adds to my books per game across my
+   * window at the going rate (negative: it takes salary off), my gain less it, the dollars by season, and the players
+   * whose salary is not known (counted as none).
+   */
+  salaryPerGame?: number;
+  mePerGameNet?: number;
+  salaryBySeason?: number[];
+  salaryUnknown?: string[];
 }
 
 export interface BrainstormIdea {
@@ -198,9 +213,33 @@ function seasonDeltas(players: readonly BrainstormAsset[], gives: readonly Brain
 }
 
 interface Sides {
+  /** My gain per game: by the points alone, or less the salary's cost when salary ranks (`salaryCost.rank`). */
   me: number;
+  /** My gain by the points alone. */
+  gross: number;
   today: number;
   them: number;
+  /** Salary weighed (Kyle, Nov 22 2026): its cost per game across my window, and the dollars it adds each season. */
+  cost?: number;
+  salBy?: number[];
+  unknown?: string[];
+}
+
+/** The salary a trade adds to my books each season (taken on less sent; picks none), and its cost per game. */
+function salaryCostOf(input: BrainstormInput, give: readonly BrainstormAsset[], get: readonly BrainstormAsset[], keep = 0): Pick<Sides, "cost" | "salBy" | "unknown"> {
+  const sc = input.salaryCost && input.salaryCost.perPoint > 0 ? input.salaryCost : undefined;
+  if (!sc) return {};
+  const S = input.rules.weights.length;
+  const of = (a: BrainstormAsset) => (a.kind === "player" ? sc.salary(a.id) : []);
+  const unknown = [...give, ...get].filter((a) => a.kind === "player" && sc.salary(a.id) === undefined).map((a) => a.name);
+  // A withheld share of a player we send stays on my books this season (`keep`).
+  const salBy = Array.from({ length: S }, (_, s) => get.reduce((t, a) => t + (of(a)?.[s] ?? 0), 0) - give.reduce((t, a) => t + (of(a)?.[s] ?? 0), 0) + (s === 0 ? keep : 0));
+  const w = input.rules.weights;
+  const games = (s: number) => (s === 0 ? input.gamesLeft : 82);
+  const den = w.reduce((t, x, s) => t + x * games(s), 0);
+  const share = (s: number) => (s === 0 ? Math.min(1, input.gamesLeft / 82) : 1);
+  const cost = den ? salBy.reduce((t, d, s) => t + (w[s]! * d * share(s)) / sc.perPoint, 0) / den : 0;
+  return { cost, salBy, ...(unknown.length ? { unknown } : {}) };
 }
 
 /**
@@ -243,7 +282,10 @@ function evaluate(input: BrainstormInput, team: BrainstormTeam, give: readonly B
   const currency = theirs.map((d, s) => d - rest[s]!);
   const den = timelineW.reduce((t, x, s) => t + x * games[s]!, 0);
   const them = den ? (weighted(rest, timelineW) + weighted(currency, leagueW)) / den : 0;
-  return { me: per(mine, input.rules.weights), today: per(mine, leagueW), them };
+  const gross = per(mine, input.rules.weights);
+  const sal = salaryCostOf(input, give, get);
+  const me = input.salaryCost?.rank && sal.cost !== undefined ? gross - sal.cost : gross;
+  return { me, gross, today: per(mine, leagueW), them, ...sal };
 }
 
 interface Candidate {
@@ -285,6 +327,8 @@ function version(input: BrainstormInput, team: BrainstormTeam, label: Brainstorm
   }
   if (salary.verdict === "illegal") return undefined;
   const { excess: _excess, ...verdict } = salary;
+  // Salary weighed: a withheld share stays on my books this season, so it is counted again with it.
+  const sal = withheld && c.v.cost !== undefined ? salaryCostOf(input, c.give, c.get, withheld.amount) : c.v;
   return {
     label,
     give: c.give.map((a) => a.id),
@@ -292,10 +336,12 @@ function version(input: BrainstormInput, team: BrainstormTeam, label: Brainstorm
     giveNames: c.give.map((a) => a.name),
     getNames: c.get.map((a) => a.name),
     ...(withheld ? { withheld } : {}),
-    mePerGame: r2(c.v.me),
+    mePerGame: r2(c.v.gross),
     mePerGameToday: r2(c.v.today),
     themPerGame: r2(c.v.them),
     salary: verdict,
+    ...(sal.cost !== undefined ? { salaryPerGame: r2(sal.cost), mePerGameNet: r2(c.v.gross - sal.cost), salaryBySeason: sal.salBy!.map((d) => Math.round(d)) } : {}),
+    ...(sal.unknown?.length ? { salaryUnknown: sal.unknown } : {}),
   };
 }
 
@@ -389,7 +435,8 @@ export function brainstormTrades(input: BrainstormInput): Brainstorm {
     const base = { key, kind, teamId: team.teamId, teamName: team.name, timeline: team.timeline, tags, focus: { id: focus.id, name: focus.name }, versions, notes };
     const exp = versions.find((v) => v.label === "expected")!;
     const bonusTags = tags.filter((t) => t !== "sells-for-picks").length;
-    ideas.push({ ...base, ...redTeam(input, base, focus), score: r2(exp.mePerGame + 0.05 * bonusTags - WRONG_TEAM_PENALTY * wrongTeam(team.teamId)) });
+    const gain = input.salaryCost?.rank ? (exp.mePerGameNet ?? exp.mePerGame) : exp.mePerGame;
+    ideas.push({ ...base, ...redTeam(input, base, focus), score: r2(gain + 0.05 * bonusTags - WRONG_TEAM_PENALTY * wrongTeam(team.teamId)) });
   };
 
   // The compete season's value against this season's, both on the 82-game scale (audit BUG-061): `values[0]` is the

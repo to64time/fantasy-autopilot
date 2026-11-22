@@ -8,7 +8,7 @@
 import type { FodsCapPage, FodsContract, FodsRostersPage } from "@fa/connector-fods";
 import { type Db, leagues, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, leagueScaleRank, nbaNameKey, pacificDay, rankedPickValues , seasonText } from "@fa/planner";
+import { BRAINSTORM_TAGS, type Brainstorm, type BrainstormAsset, type BrainstormInput, type BrainstormTag, type BrainstormTeam, type HawksTradeRules, type LeagueTalk, type LeagueTeamView, type SalaryBook, type TradeReaction, brainstormLine, brainstormSalaryCheck, brainstormTrades, leagueScaleRank, nbaNameKey, pacificDay, rankedPickValues , seasonText } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import type { HawksTeamValues } from "./hawks";
@@ -26,6 +26,14 @@ export interface BrainstormSnapshot extends Brainstorm {
   rules: Pick<HawksTradeRules, "weights" | "untouchable" | "sell" | "withhold" | "maxPerSide"> & { perGroup: number };
   /** What the salary checks could use. */
   salaries: string;
+  /**
+   * Salary weighed (Kyle, Nov 22 2026: "add salary to the brainstorm too"; front-office.json `trades.salaryCost`): in
+   * "shadow" the ideas keep tonight's versions and ranking, each version carrying its cost, and the ideas built and
+   * ranked by the net are saved here beside them.
+   */
+  salaryIdeas?: Brainstorm["ideas"];
+  /** The rate and the salaries known (the League tab's note), or why salary was not weighed. */
+  salaryNote?: string;
 }
 
 const NOT_DEAL = new Set(["cap-hold", "qualifying-offer", "qo-extended", "ufa-year"]);
@@ -58,6 +66,9 @@ export interface BuildContext {
   decay: number;
   gamesLeft: number;
   reactions: readonly TradeReaction[];
+  /** Salary weighed, as the League tab's ideas weigh it (`salaryLookup`, the board's going rate, the mode). */
+  salaryCost?: BrainstormInput["salaryCost"];
+  salaryNote?: string;
 }
 
 /** The brainstorm from tonight's reads; undefined without dynasty values for the Hawks. */
@@ -136,7 +147,7 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
   const myOwned = (fodsPicks ?? mine.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }));
   const ownedOf = new Map(ctx.values.map((v) => [v.teamId, (v.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
   const teamNameOf = new Map(ctx.values.map((v) => [v.teamId, v.teamName]));
-  const brainstorm = brainstormTrades({
+  const input: BrainstormInput = {
     me: { name: mine.teamName, players: myPlayers, picks: myPicks },
     teams,
     rules: ctx.rules,
@@ -167,9 +178,15 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
     // Kyle's compete season from front-office.json, so the "young player" filter and the Red Team / GM text follow it
     // (audit BUG-061) instead of the planner's default.
     competeSeason: frontOfficeConfig().competeSeason,
-  });
+    ...(ctx.salaryCost ? { salaryCost: ctx.salaryCost } : {}),
+  };
+  const brainstorm = brainstormTrades(input);
+  // In shadow, the ideas built and ranked by my gain less the salary's cost, saved beside for Kyle to compare.
+  const salaryIdeas = ctx.salaryCost && !ctx.salaryCost.rank ? brainstormTrades({ ...input, salaryCost: { ...ctx.salaryCost, rank: true } }).ideas : undefined;
   return {
     ...brainstorm,
+    ...(salaryIdeas ? { salaryIdeas } : {}),
+    ...(ctx.salaryNote ? { salaryNote: ctx.salaryNote } : {}),
     date: ctx.date,
     generatedAt: ctx.now.toISOString(),
     myTeamId: ctx.myTeamId,

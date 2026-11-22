@@ -287,3 +287,7 @@ Kept verbatim so nothing of the old wording is lost.
 - Slack posting (about 12:15 PM PST), asked "can you make posts for me on slack or read only", then (multiple choice)
   **"Post when I say so"**: a chat posts a specific message as him through his claude.ai Slack connector when he tells
   it to, one message per say-so; the system's own Slack token stays read-only (CLAUDE.md → Teams in scope → Hawks).
+- Salary in the ideas (about 2:10 PM PST): "start on salary in the trade ideas", then "yes open the pr and merge when ci
+  passes" (PR #137, shadow: front-office.json `trades.salaryCost: "shadow"`), then **"add salary to the brainstorm
+  too"**: the Brainstorm's versions carry the same cost, its net-ranked ideas saved beside in shadow
+  (`docs/TRADE-BRAINSTORM.md` → Salary weighed).

@@ -6,13 +6,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FantraxClient, RecordedTransport } from "@fa/connector-fantrax";
-import { parseRostersPage } from "@fa/connector-fods";
+import { parseCapTablePage, parseMyTeamPage, parseRostersPage } from "@fa/connector-fods";
+import { windowSeasons } from "@fa/planner";
 import { leagues, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { HawksSources } from "../src/lib/hawks";
-import { type HawksLeagueSnapshot, partnerBook, sweepHawksLeague } from "../src/lib/hawks-league";
+import { type HawksLeagueSnapshot, partnerBook, salaryLookup, sweepHawksLeague } from "../src/lib/hawks-league";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -79,6 +80,9 @@ describe("the nightly league map", () => {
     expect(s.map.filter((t) => t.timeline === "contender")).toHaveLength(10);
     expect(s.ideas).toEqual([]);
     expect(s.salaries).toEqual({});
+    // No FODS read, no contracts board: no going rate, so salary is not weighed, and no ranking is saved beside.
+    expect(s.salaryNote).toBe("salary not weighed: no going rate on the contracts board tonight");
+    expect(s.salaryIdeas).toBeUndefined();
     // Every team's picks ride on its values (the capture's 33, under each team's id); no FODS read, so no cross-check.
     expect(s.values[MINE]!.picks).toHaveLength(33);
     expect(s.values[MINE]!.picks[0]).toMatchObject({ year: 2027, round: 1, from: "ATL" });
@@ -101,6 +105,26 @@ describe("the nightly league map", () => {
 });
 
 describe("a trade partner's salary book", () => {
+  it("salary weighed: each player's committed salary from My Team (exact) and the cap tables, by unique name (Nov 22 2026)", () => {
+    const mine = parseMyTeamPage(fx("fixtures/hawks/fods/my-team-2026-10-20.html"));
+    // The Hawks' real cap table of Nov 21, read here as the one table naming Cameron Thomas, now on Boston (as if traded).
+    const table = parseCapTablePage(fx("fixtures/hawks/fods/cap-table-hawks-2026-11-21.html"));
+    const values = [
+      { teamId: MINE, teamName: "Atlanta Hawks", players: [{ id: "pet", name: "Darryn Peterson" }, { id: "kuz", name: "Kyle Kuzma" }, { id: "ghost", name: "Nobody Here" }] },
+      { teamId: LIAR, teamName: "Boston Celtics", players: [{ id: "cam", name: "Cameron Thomas" }, { id: "nope", name: "Not Signed" }] },
+    ] as unknown as Parameters<typeof salaryLookup>[0]["values"];
+    const look = salaryLookup({ values, myTeamId: MINE, mine, tables: [{ name: "Atlanta Hawks", page: table }], seasons: windowSeasons(2027, 5) });
+    // Peterson's rookie scale from My Team, to the dollar: team options count, the qualifying offer does not.
+    expect(look.salary("pet")).toEqual([13_195_320, 13_855_320, 14_515_320, 18_318_335, 0]);
+    // Kuzma's deal ends this season: next season's cap hold is no salary owed.
+    expect(look.salary("kuz")).toEqual([35_000_000, 0, 0, 0, 0]);
+    // Thomas from the one cap table naming him (cells cut down to the $0.1M), his 2029-30 cap hold left out.
+    expect(look.salary("cam")).toEqual([24_100_000, 25_300_000, 26_400_000, 0, 0]);
+    expect(look.salary("ghost")).toBeUndefined();
+    expect(look.salary("nope")).toBeUndefined();
+    expect([look.known, look.of]).toEqual([3, 5]);
+  });
+
   it("takes the real card's total as payroll and Fantrax's minors as the G-League unit FODS's cards leave out", () => {
     const page = parseRostersPage(readFileSync(root + "fixtures/hawks/fods/rosters-2026-10-30-southeast.html", "utf8"), ["Atlanta Hawks", "Charlotte Hornets", "Miami Heat", "Orlando Magic", "Washington Wizards"]);
     const atl = page.teams.find((t) => t.name === "Atlanta Hawks")!;

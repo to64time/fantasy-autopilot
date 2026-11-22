@@ -240,6 +240,60 @@ describe("the Hawks' trade brainstorm", () => {
     expect(brainstormTrades(base({ salary: tight })).ideas.some((i) => i.kind === "sell" && i.focus.name === "Kyle Kuzma")).toBe(false);
   });
 
+  describe("salary weighed (Kyle, Nov 22 2026: \"add salary to the brainstorm too\")", () => {
+    // Every player's salary from his asset, each season through his deal's last season ("through"); picks have none.
+    const all = [...me().players, ...contender().players, ...seller().players, ...apron().players];
+    const end = (through: string | undefined) => (through ? Number(through.slice(0, 4)) - 2026 : 4);
+    const salary = (id: string) => {
+      const a = all.find((x) => x.id === id);
+      return a?.salary == null ? undefined : [0, 1, 2, 3, 4].map((s) => (s <= end(a.through) ? a.salary! : 0));
+    };
+    const cost = (rank: boolean) => ({ salaryCost: { salary, perPoint: 15_000, rank } });
+
+    it("in shadow the same ideas and versions as without it, each version carrying its salary's cost", () => {
+      const plain = brainstormTrades(base());
+      const shadow = brainstormTrades(base(cost(false)));
+      const shape = (b: typeof plain) => b.ideas.map((i) => [i.key, i.score, i.versions.map((v) => `${v.label}:${v.give.join("+")}>${v.get.join("+")}`)]);
+      expect(shape(shadow)).toEqual(shape(plain));
+      for (const v of shadow.ideas.flatMap((i) => i.versions)) {
+        expect(v.salaryPerGame).toBeDefined();
+        expect(v.mePerGameNet).toBeCloseTo(v.mePerGame - v.salaryPerGame!, 1);
+        expect(v.salaryUnknown).toBeUndefined(); // picks are no unknown salary
+      }
+      expect(plain.ideas.every((i) => i.versions.every((v) => v.salaryPerGame === undefined))).toBe(true);
+    });
+
+    it("selling Kuzma takes $35M off this season only; absorbing the bad deal adds $30M: the net moves each way", () => {
+      const shadow = brainstormTrades(base(cost(false)));
+      const sell = shadow.ideas.find((i) => i.kind === "sell" && i.focus.name === "Kyle Kuzma" && i.teamId === "con")!.versions.find((v) => v.label === "expected")!;
+      expect(sell.salaryBySeason![0]).toBeLessThanOrEqual(-35_000_000 + 9_000_000); // at most a young player's salary back
+      expect(sell.salaryBySeason!.slice(1).every((d) => d >= 0)).toBe(true);
+      expect(sell.mePerGameNet!).toBeGreaterThan(sell.mePerGame);
+      const absorb = shadow.ideas.find((i) => i.kind === "absorb" && i.focus.name === "Bad Deal")!.versions.find((v) => v.label === "expected")!;
+      expect(absorb.mePerGameNet!).toBeLessThan(absorb.mePerGame);
+      // Ranked by the net, the sell climbs and the absorb falls.
+      const ranked = brainstormTrades(base(cost(true)));
+      const score = (b: typeof shadow, kind: string, focus: string) => b.ideas.find((i) => i.kind === kind && i.focus.name === focus)?.score;
+      expect(score(ranked, "sell", "Kyle Kuzma")!).toBeGreaterThan(score(shadow, "sell", "Kyle Kuzma")!);
+      const absorbed = score(ranked, "absorb", "Bad Deal");
+      if (absorbed !== undefined) expect(absorbed).toBeLessThan(score(shadow, "absorb", "Bad Deal")!);
+    });
+
+    it("a withheld share of Kuzma's salary stays on my books this season", () => {
+      const limit: BrainstormInput["salary"] = (_team, give, _get, withheld) => {
+        const incoming = give.reduce((t, a) => t + (a.salary ?? 0), 0) - (withheld?.amount ?? 0);
+        return incoming <= 20_000_000 ? { verdict: "legal" } : { verdict: "illegal", note: "over 125%", excess: incoming - 20_000_000 };
+      };
+      const free = brainstormTrades(base({ ...cost(false) })).ideas.find((i) => i.kind === "sell" && i.focus.name === "Kyle Kuzma")!;
+      const kept = brainstormTrades(base({ salary: limit, ...cost(false) })).ideas.find((i) => i.kind === "sell" && i.focus.name === "Kyle Kuzma")!;
+      const v = kept.versions.find((x) => x.label === "expected")!;
+      expect(v.withheld?.amount).toBe(15_000_000);
+      const same = free.versions.find((x) => x.give.join() === v.give.join() && x.get.join() === v.get.join());
+      if (same) expect(v.salaryBySeason![0]).toBe(same.salaryBySeason![0]! + 15_000_000);
+      else expect(v.salaryBySeason![0]).toBeGreaterThan(-35_000_000);
+    });
+  });
+
   it("follows Kyle's reactions: not now hides for 14 days, wrong team ranks lower, wrong player is never used, gives too much raises the floor", () => {
     const first = brainstormTrades(base());
     const sell = first.ideas.find((i) => i.kind === "sell" && i.focus.name === "Kyle Kuzma" && i.teamId === "con")!;

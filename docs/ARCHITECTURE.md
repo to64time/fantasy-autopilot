@@ -179,7 +179,10 @@ When a change alters what a section below says, update the section in the same c
   when a version fails on salary, flagged; picks by their round (`nba-dynasty-v1.2`, Nov 5 2026: the round's outcome spread in a lineup, `docs/BRAINSTORM-STUDY.md` → B1), a rebuilder's first a tie-break; the Red
   Team's objections and the GM's rebuttal as templates; Kyle's reactions: *not now* hides 14 days, *wrong team* −0.5
   a game in the ranking, *wrong player* never used for that focus, *gives too much* +0.25 a game on the floor; the top
-  `perGroup` per tag for the digest), `draftBrainstormPost` / `draftBrainstormSlack`; `nba/league.ts`
+  `perGroup` per tag for the digest; salary weighed since Nov 22 2026, `BrainstormInput.salaryCost`: the League tab's
+  rule on each version, `salaryPerGame` / `mePerGameNet` / `salaryBySeason`, a withheld share counted back, "on"
+  picking the versions and the ranking by the net, "shadow" saving the net-built `salaryIdeas` beside),
+  `draftBrainstormPost` / `draftBrainstormSlack`; `nba/league.ts`
   `brainstormSalaryCheck` (players and picks both ways, Stepien on owned picks, a withheld amount counted on both sides).
   GTD at half and OUT at 0 are Kyle's choices, untestable until a
   season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
@@ -343,7 +346,11 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   timeline's (`timelineWeights`): contenders × 0.5, the middle × 0.8, rebuilders × 0.9 with this season at 0.5 (Kyle, Nov 5 2026,
   `TIMELINE_FIRST_SEASON`; the brainstorm and the Trades page too), their rising young players at the league's × 0.9
   since Nov 5 2026 (`IdeaOptions.currency`, the brainstorm's and the Trades page's rule); three per team with different targets;
-  `ideaSalaryCheck` drops the illegal ones once FODS's salaries are read; the contracts board's sell list first), one
+  `ideaSalaryCheck` drops the illegal ones once FODS's salaries are read; the contracts board's sell list first; salary
+  weighed since Nov 22 2026, `IdeaOptions.salaryCost`: each season's salary change at the board's going rate, by the
+  trade weights, `salaryPerGame` / `mePerGameNet` on each idea, the salaries from `salaryLookup` (My Team, the cap
+  tables, `committedSalaries`), front-office.json `trades.salaryCost` "shadow" saving the net-ranked `salaryIdeas`
+  beside tonight's, "on" ranking by it; docs/TRADE-BRAINSTORM.md → Salary weighed), one
   `hawks-league` snapshot with the map, the ideas, every team's values and the deadline calendar; then **the trade
   brainstorm** from the same reads, `lib/hawks-brainstorm.ts` `buildBrainstorm` → the `hawks-brainstorm` snapshot (my
   contracts' ends from FODS's years, `dealThrough`; my picks from FODS with the dynasty pick table; Kyle's reactions from

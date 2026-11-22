@@ -87,7 +87,15 @@ function IdeaCard({ idea, league, date }: { idea: BrainstormIdea; league: string
               <td>{VERSION_LABEL[v.label]}</td>
               <td>{v.giveNames.join(" + ")}{v.withheld ? <div className="warn" style={{ fontSize: 13 }}>keep {money(v.withheld.amount)} of {v.withheld.name}&apos;s salary (ask the commissioner)</div> : null}</td>
               <td>{v.getNames.join(" + ")}</td>
-              <td className="r">{signed(v.mePerGame, 2)}<div className="muted" title="By today's weights: each season × 0.9 of the one before">today {signed(v.mePerGameToday, 2)}</div></td>
+              <td className="r">
+                {signed(v.mePerGame, 2)}
+                <div className="muted" title="By today's weights: each season × 0.9 of the one before">today {signed(v.mePerGameToday, 2)}</div>
+                {v.mePerGameNet !== undefined ? (
+                  <div className={v.mePerGameNet >= 0 ? "good" : "warn"} title={`Salary weighed at the league's going rate, each season by your trade weights (${v.salaryBySeason?.map((d) => `${d >= 0 ? "+" : "−"}$${(Math.abs(d) / 1e6).toFixed(1)}M`).join(" / ") ?? ""})${v.salaryUnknown?.length ? `; not known: ${v.salaryUnknown.join(", ")}` : ""}`}>
+                    after salary {signed(v.mePerGameNet, 2)}
+                  </div>
+                ) : null}
+              </td>
               <td className="r">{signed(v.themPerGame, 2)}</td>
               <td className={SALARY_TONE[v.salary.verdict]}>{v.salary.verdict}{v.salary.note ? <div className="muted" style={{ fontSize: 13 }}>{v.salary.note}</div> : null}</td>
               <td className="nw">

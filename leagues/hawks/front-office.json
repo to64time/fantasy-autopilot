@@ -98,7 +98,9 @@
         "perGroup": 3
       }
     },
-    "reactions": "thumbs-reason"
+    "reactions": "thumbs-reason",
+    "salaryCostNote": "Kyle, Nov 22 2026: \"Weigh cost in trade ideas\", \"Every season, by weight\", \"The league's going rate\". shadow: the League tab ranks its ideas as before and the salary-weighed ranking is saved beside (hawks-league salaryIdeas); on: ranked by it. Changed only by Kyle's word.",
+    "salaryCost": "shadow"
   },
   "tradesSource": "Kyle, Oct 31 2026 (four rounds of multiple choice, docs/TRADE-BRAINSTORM.md): stay the course for 2029-30; sell the expiring vets and Cam Thomas's contract first; Darryn Peterson untouchable; picks spent freely within the Stepien rule, and picks are the return he wants (\"when doing trades i usually want to get more picks for now\": rebuilders', near and far firsts; seconds are filler); seasons weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, in every Hawks grade with today's x0.9 grade shown beside; salary in when paid to take a bad deal or for a 2029-30 fit; up to half a player's year-1 salary withheld when it helps (\"i like to get creative like that\"), flagged to ask the commissioner how it counts (provision withheld-salary); lean our way with no cap on our edge (the 48-hour reversal risk is his call); every shape up to 3-for-3; every team, with trade-block posters, apron-2 teams and contenders for our vets tagged; each idea as ask / expected / walk-away; a Brainstorm page rebuilt nightly and a Monday 9 AM PT digest, the top 3 per group; thumbs up drafts the post, thumbs down asks one reason that later ideas follow."
 }
