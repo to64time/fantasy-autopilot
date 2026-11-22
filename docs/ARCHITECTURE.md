@@ -373,7 +373,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   read, no Yahoo visit, nothing in the ledger, an ntfy push per scan); `push-test` (Kyle, Oct 29 2026: a test push started by hand from Trigger.dev, no schedule;
   ntfy + a Slack DM whose button only exercises the signature check, `lib/push-test.ts`, SETUP §5 step 6); `apps/web` — Next.js site, phone first, the Nov 21 redesign's look
   (`docs/REDESIGN.md`; `app/globals.css` tokens: dark always, navy ground, one volt accent for go, amber warn, red bad,
-  Archivo italic headings and numbers, Inter text; the step-1 broadcast pieces: band, ticker, scorebug, tiles). Home = the to-do across
+  Archivo italic headings and numbers, Inter text; the step-1 broadcast pieces: band, ticker, scorebug, tiles; step 5:
+  never wider than the screen, the root clips sideways overflow, sizes scale with `clamp`, the team pages in two columns
+  from 900px). Home = the to-do across
   leagues on top (Kyle, Oct 22: `lib/todo.ts` `buildTodo`: open exceptions, moves waiting for Approve, by-hand moves, the scans' findings with Clear;
   below, approved moves waiting for an executor and failures of the last 48 h) and a card per league below. Every page
   of a league lives under `/l/<league>/` (This week, Lineup, Matchup, Trades, Scorecard, Activity, Settings), every

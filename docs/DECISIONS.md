@@ -233,4 +233,7 @@ Kept verbatim so nothing of the old wording is lost.
   with the idea loaded). Redesign step 1: "PR and merge". Step 2: "start step 2", then "yes pr and merge step 2"
   (shipped with step 1 in PR #120). Step 3: "start step 3", then "yes pr and merge step 3 and start step 4" (PR #121).
   Step 4: "yes pr and merge step 4" (Nov 21, evening).
+- From his iPhone, with a screenshot of the Hawks page cut off on the left: "can you make it so it fits any phone or
+  tablet" (Nov 21, about 5:40 PM PST): the whole site fits any width and never pans sideways; tablets get the team
+  page in two columns (`docs/REDESIGN.md` step 5).
 
