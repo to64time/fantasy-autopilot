@@ -68,9 +68,12 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
 
 ## Known limits
 - The first FODS read in the cloud was Fri Oct 30 2026, 10:13 PM PT: the board has run in production since.
-- **No league rate yet:** FODS's Rosters page (its League Index, checked on the real page of Oct 30 2026) shows each
+- **The league rate comes from the cap tables** (Nov 22 2026). FODS's Rosters page (its League Index) shows each
   player's salary for this season only, without the contract type, so rookie-scale and 2nd-round deals cannot be left
-  out of the rate. Every team's contract years now come once a month from its cap table (`fods-cap-tables`, from
-  Oct 31 2026); the rate can use them once that page's reader is checked on the first real read.
+  out there. Every team's cap table (`fods-cap-tables`, once a month) shows each contract's years and kind; its reader
+  was checked on the real pages of Nov 21 2026 (`parseCapTablePage`), and with at least 20 tables that check out the
+  rate is fit on their standard contracts (the Hawks' from My Team) against tonight's values. A cap table cuts each
+  cell down to the $0.1M (a salary is up to $99,999 under), and it is up to a month old: a player traded since is
+  matched to no value on his old team and left out. Without the tables, the Rosters page's old rule stands (no rate).
 - The rate is a straight line on this season's value: early in a season the pace is mostly the projection's prior.
 - Extension prices are the agents' (CBA Pg. 11-12): the board gives the going rate, never an ask.

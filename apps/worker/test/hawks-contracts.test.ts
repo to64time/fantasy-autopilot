@@ -115,6 +115,26 @@ describe("the board in the worker", () => {
     await close();
   });
 
+  it("from the cap tables (each contract's kind known): the rate leaves rookie-scale deals out, kept pages read again", async () => {
+    const now = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(now);
+    // Every team's last player on a rookie-scale deal (a QO year) at $40M: in the fit, it would pull the rate far off.
+    const tables = league().rosters.teams.map((t, i) => {
+      const contracts: FodsContract[] = t.contracts.map((c, j) => (j === 14 ? { ...c, salary: 40_000_000, years: [{ season: "2026-27", salary: 40_000_000 }, { season: "2027-28", salary: 40_000_000, kind: "qualifying-offer" }] } : c));
+      return { name: t.name, teamId: `fods-team-${i}`, at: now.toISOString(), page: { team: t.name, seasons: ["2026-27", "2027-28"], space: {}, tradeRestrictions: [], capacity: {}, units: [{ code: "MAIN", title: "Main Roster", unit: "active" as const, contracts }], picks: [], check: { contracts: 15, listed: 0, ok: true, problems: [] } } };
+    });
+    await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: "fods-cap-tables", periodKey: "2026-12-18", fetchedAt: now, payload: { teams: tables, loaded: 29, of: 29, verified: true } });
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, league: leagueInput(now), fo: FO, calendar: CAL }))!;
+    expect(b.rate!.perPoint).toBeGreaterThan(14_000);
+    expect(b.rate!.perPoint).toBeLessThan(16_000);
+    // 14 standard contracts on each of the 29 tables (the rookie deal left out), and Kyle's own standard ones.
+    expect(b.rate!.n).toBeGreaterThanOrEqual(29 * 14);
+    expect(b.rate!.n).toBeLessThan(29 * 15);
+    expect(b.rateNote).toMatch(/standard contracts across 29 teams' cap tables \(FODS, read 2026-12-18; each cell cut down to the \$0\.1M\)/);
+    expect(b.sources.capTablesAt).toBe(now.toISOString());
+    await close();
+  });
+
   it("from FODS's League Index cards (one season, no contract type): no rate, saying why; the starter line still drawn", async () => {
     const now = new Date("2026-12-18T17:00:00Z");
     const { db, close } = await setup(now);

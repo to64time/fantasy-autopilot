@@ -12,12 +12,13 @@ import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { FantraxSession, HawksSources } from "../src/lib/hawks";
-import { type CapTablesSnapshot, MissingFodsCookieError, type ReadDeps, armReadToken, fodsLogin, openFods, readHawksCap, readFailure, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
+import { type CapTablesSnapshot, MissingFodsCookieError, capTablePages, type ReadDeps, armReadToken, fodsLogin, openFods, readHawksCap, readFailure, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
 const myTeam = fx("fixtures/hawks/fods/my-team-2026-10-20.html");
 const southeast = fx("fixtures/hawks/fods/rosters-2026-10-30-southeast.html");
+const capTable = fx("fixtures/hawks/fods/cap-table-hawks-2026-11-21.html");
 const rosterData = JSON.parse(fx("fixtures/hawks/fantrax/team-roster-2026-10-21.json")).responses[0].data;
 const now = new Date("2026-10-27T21:00:00Z");
 
@@ -87,33 +88,52 @@ describe("the salary read", () => {
     await close();
   });
 
-  it("reads every team's cap table once a month, the Hawks' own too, and keeps the raw pages while unverified", async () => {
+  it("reads every team's cap table once a month, the Hawks' own too, and keeps the raw page of each that does not check out", async () => {
     const { db, close } = await setup();
     const franchises = ["Atlanta Hawks", "Charlotte Hornets", "Miami Heat", "Orlando Magic", "Washington Wizards"];
     const blank = "<html><body><main>a cap table this reader does not know yet</main></body></html>";
     const pages: Record<string, string> = { [MY_TEAM_URL]: myTeam, [ROSTERS_URL]: southeast };
-    for (const n of [11, 12, 13, 14, 15]) pages[capTableUrl(`11111111-1111-1111-1111-aaaaaaaa00${n}`)] = n === 11 ? myTeam : blank;
+    for (const n of [11, 12, 13, 14, 15]) pages[capTableUrl(`11111111-1111-1111-1111-aaaaaaaa00${n}`)] = n === 11 ? capTable : blank;
     const read = (at: Date) => readHawksCap(db, { fods: fods(pages)(), now: at, franchises });
-    expect(await read(now)).toMatch(/cap tables: 5 of 5 loaded, 1 with roster units \(next in 30 days\)/);
+    expect(await read(now)).toMatch(/cap tables: 5 of 5 loaded, 1 check out \(next in 30 days\)/);
     expect(await read(new Date(now.getTime() + 86_400_000))).toMatch(/cap tables not due/);
     expect(await read(new Date(now.getTime() + 31 * 86_400_000))).toMatch(/cap tables: 5 of 5 loaded/);
     const snaps = (await db.select().from(snapshots).where(eq(snapshots.kind, "fods-cap-tables"))).map((s) => s.payload as CapTablesSnapshot);
     expect(snaps).toHaveLength(2);
     const atl = snaps[0]!.teams.find((t) => t.name === "Atlanta Hawks")!;
+    expect(atl.error).toBeUndefined();
     expect(atl.page?.payroll).toBe(199_446_757);
     expect(atl.page?.units.map((u) => u.unit)).toEqual(["active", "g-league"]);
+    expect(atl.page?.check?.ok).toBe(true);
     expect(snaps[0]!.teams.find((t) => t.name === "Miami Heat")!.error).toMatch(/no roster units/);
-    expect(Object.keys(snaps[0]!.html!)).toHaveLength(5);
+    // Only the four pages that do not check out are kept; the read is not verified while one fails.
+    expect(Object.keys(snaps[0]!.html!).sort()).toEqual([12, 13, 14, 15].map((n) => `11111111-1111-1111-1111-aaaaaaaa00${n}`));
+    expect(snaps[0]!.verified).toBe(false);
     await close();
+  });
+
+  it("reads an earlier snapshot's kept pages again (the Nov 21 read kept every page and parsed none)", () => {
+    const id = "11111111-1111-1111-1111-aaaaaaaa0011";
+    const old: CapTablesSnapshot = {
+      teams: [{ name: "Atlanta Hawks", teamId: id, at: "2026-11-22T02:48:00.000Z", page: { team: "Boston Celtics Cap Table", seasons: [], space: {}, tradeRestrictions: [], capacity: {}, units: [], picks: [] }, error: "no roster units on the cap table page (unverified parser: check the archived page)" }, { name: "Miami Heat", teamId: "mia", error: "FODS answered 404 for the cap table" }],
+      loaded: 1,
+      of: 2,
+      verified: false,
+      html: { [id]: slimHtml(capTable) },
+    };
+    const [atl, mia] = capTablePages(old);
+    expect(atl!.error).toBeUndefined();
+    expect(atl!.page).toMatchObject({ team: "Atlanta Hawks", payroll: 199_446_757, check: { ok: true, contracts: 17 } });
+    expect(mia).toEqual(old.teams[1]);
   });
 
   it("a cap-table pass with pages missing or out of time is noted per team and tried again the next night", async () => {
     const { db, close } = await setup();
     const franchises = ["Atlanta Hawks", "Charlotte Hornets", "Miami Heat", "Orlando Magic", "Washington Wizards"];
-    const pages: Record<string, string> = { [MY_TEAM_URL]: myTeam, [ROSTERS_URL]: southeast, [capTableUrl("11111111-1111-1111-1111-aaaaaaaa0011")]: myTeam };
+    const pages: Record<string, string> = { [MY_TEAM_URL]: myTeam, [ROSTERS_URL]: southeast, [capTableUrl("11111111-1111-1111-1111-aaaaaaaa0011")]: capTable };
     let t = 0;
     const clock = () => (t += 40_000);
-    expect(await readHawksCap(db, { fods: fods(pages)(), now, franchises, clock })).toMatch(/cap tables: 1 of 5 loaded, 1 with roster units \(tried again next night\)/);
+    expect(await readHawksCap(db, { fods: fods(pages)(), now, franchises, clock })).toMatch(/cap tables: 1 of 5 loaded, 1 check out \(tried again next night\)/);
     const [snap] = (await db.select().from(snapshots).where(eq(snapshots.kind, "fods-cap-tables"))).map((s) => s.payload as CapTablesSnapshot);
     expect(snap!.teams.map((x) => x.error ?? "ok")).toEqual(["ok", "FODS answered 404 for the cap table", "FODS answered 404 for the cap table", "not read: the pass ran out of time", "not read: the pass ran out of time"]);
     expect(await readHawksCap(db, { fods: fods(pages)(), now: new Date(now.getTime() + 86_400_000), franchises })).toMatch(/cap tables: 1 of 5 loaded/);

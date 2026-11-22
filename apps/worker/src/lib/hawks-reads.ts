@@ -5,7 +5,7 @@
  * read. The site asks with a `read_requests` row and starts `hawks-read` with the token in `task_tokens`; the
  * quarter-hour executor pass starts any request the site could not.
  */
-import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable } from "@fa/connector-fods";
+import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -86,15 +86,26 @@ export interface CapTableRead {
   error?: string;
 }
 
-/** The `fods-cap-tables` snapshot: every team's contract years. The raw pages ride along while the reader is unverified. */
+/**
+ * The `fods-cap-tables` snapshot: every team's contract years. The raw page rides along for each page that does not
+ * check out (every page until Nov 22 2026, when the reader was checked on the real pages of Nov 21).
+ */
 export interface CapTablesSnapshot {
   teams: CapTableRead[];
   /** Pages that loaded (status below 400), of the teams tried. A read counts (the next waits a month) at five in six. */
   loaded: number;
   of: number;
-  /** False until a real cap-table page has been checked against `parseCapTablePage`. */
-  verified: false;
+  /** Every page that loaded checks out (its contract count and Year Total, `parseCapTablePage`'s `check`). */
+  verified: boolean;
   html?: Record<string, string>;
+}
+
+/**
+ * Every team's cap table from a `fods-cap-tables` snapshot, read again from its kept page where the page in the
+ * snapshot did not check out (the reads before Nov 22 2026 kept every page and parsed none), with why one still fails.
+ */
+export function capTablePages(snap: CapTablesSnapshot): CapTableRead[] {
+  return rereadCapTables(snap.teams, snap.html);
 }
 
 /** Whether a cap-table read with five in six pages loaded was made since `since`. */
@@ -127,17 +138,19 @@ export async function readCapTables(db: Db, deps: { fods: FodsBrowser; now: Date
     try {
       const r = await readTeamCapTable(deps.fods, t.teamId);
       out.push({ name: t.name, teamId: t.teamId, at: r.at.toISOString(), ...(r.page ? { page: r.page } : {}), ...(r.error ? { error: r.error } : {}) });
-      if (r.html) html[t.teamId] = slimHtml(r.html);
+      // The page is kept only when it does not check out, so a changed layout can be read again once fixed.
+      if (r.html && r.error) html[t.teamId] = slimHtml(r.html);
     } catch (e) {
       if ((e as Error).name === "LoginRequiredError") stopped = "not read: FODS asked for a sign-in";
       out.push({ name: t.name, teamId: t.teamId, error: (e as Error).message });
     }
   }
-  const loaded = out.filter((t) => t.at && !/FODS answered/.test(t.error ?? "")).length;
-  const payload: CapTablesSnapshot = { teams: out, loaded, of: out.length, verified: false, ...(Object.keys(html).length ? { html } : {}) };
+  const loadedReads = out.filter((t) => t.at && !/FODS answered/.test(t.error ?? ""));
+  const loaded = loadedReads.length;
+  const checked = loadedReads.filter((t) => t.page && !t.error).length;
+  const payload: CapTablesSnapshot = { teams: out, loaded, of: out.length, verified: loaded > 0 && checked === loaded, ...(Object.keys(html).length ? { html } : {}) };
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: "fods-cap-tables", periodKey: easternDay(deps.now), fetchedAt: deps.now, payload });
-  const units = out.filter((t) => t.page?.units.length).length;
-  return `cap tables: ${loaded} of ${out.length} loaded, ${units} with roster units${loaded * 6 >= out.length * 5 ? ` (next in ${CAP_TABLES_EVERY_DAYS} days)` : " (tried again next night)"}`;
+  return `cap tables: ${loaded} of ${out.length} loaded, ${checked} check out${loaded * 6 >= out.length * 5 ? ` (next in ${CAP_TABLES_EVERY_DAYS} days)` : " (tried again next night)"}`;
 }
 
 /**

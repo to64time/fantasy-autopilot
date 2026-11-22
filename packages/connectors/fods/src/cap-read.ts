@@ -36,10 +36,33 @@ export async function readLeagueCap(browser: FodsBrowser, opts: { franchises?: r
   return out;
 }
 
-/** One team's cap table (unverified page): the units and payroll when it reads like My Team, with the raw page. */
+/** Why a parsed cap table does not check out (no units, or its own count and Year Total check failed), else nothing. */
+export function capTableProblem(page: FodsCapPage): string | undefined {
+  if (!page.units.length) return "no roster units on the cap table page (check the archived page)";
+  if (page.check && !page.check.ok) return `the cap table does not check out: ${page.check.problems.join("; ")}`;
+  return undefined;
+}
+
+/**
+ * Cap tables as a read saved them, each read again from its kept page where the saved page does not check out (the
+ * reads before Nov 22 2026 kept every page and parsed none), with why one still fails.
+ */
+export function rereadCapTables<T extends { teamId: string; page?: FodsCapPage; error?: string }>(teams: readonly T[], html: Readonly<Record<string, string>> | undefined): T[] {
+  return teams.map((t) => {
+    const raw = html?.[t.teamId];
+    if (!raw || (t.page && !capTableProblem(t.page))) return t;
+    const page = parseCapTablePage(raw);
+    const problem = capTableProblem(page);
+    const { error: _old, ...rest } = t;
+    return { ...rest, page, ...(problem ? { error: problem } : {}) } as T;
+  });
+}
+
+/** One team's cap table: the units, the years and the Year Total, with the raw page and why it does not check out. */
 export async function readTeamCapTable(browser: FodsBrowser, teamId: string): Promise<{ page?: FodsCapPage; html: string; at: Date; error?: string }> {
   const res = await browser.get(capTableUrl(teamId));
   if (res.status >= 400) return { html: res.html, at: res.fetchedAt, error: `FODS answered ${res.status} for the cap table` };
   const page = parseCapTablePage(res.html);
-  return { page, html: res.html, at: res.fetchedAt, ...(page.units.length ? {} : { error: "no roster units on the cap table page (unverified parser: check the archived page)" }) };
+  const problem = capTableProblem(page);
+  return { page, html: res.html, at: res.fetchedAt, ...(problem ? { error: problem } : {}) };
 }

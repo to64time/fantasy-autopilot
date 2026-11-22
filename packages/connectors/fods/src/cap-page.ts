@@ -4,9 +4,11 @@
  * season and each year's cell colour-coded by contract type, and the draft picks with their Stepien status.
  *
  * `parseMyTeamPage` is verified on Kyle's real My Team page of Oct 20 2026 (fixtures/hawks/fods/my-team-2026-10-20.html).
- * `parseRostersPage` (all 30 franchises, `/nba/league/rosters`) and `parseCapTablePage` (`/nba/team/<uuid>/cap-table`)
- * are **unverified**: no capture of either exists yet. They reuse the same unit and row reading and say what they
- * found; the worker archives the raw page until a real one has been checked (docs/history/sessions-2026-10.md, Session 3k).
+ * `parseRostersPage` (all 30 franchises, `/nba/league/rosters`) reads the League Index cards (verified per read).
+ * `parseCapTablePage` (`/nba/team/<uuid>/cap-table`) reads the page's own layout, checked on the real pages of Nov 21
+ * 2026 (fixtures/hawks/fods/cap-table-hawks-2026-11-21.html, which agrees with My Team on every contract): one table, a
+ * header row per section (Main Roster, Two-Way, G-League, Dead Money), ten season columns cut down to the $0.1M, each
+ * cell's text colour its kind by the page's legend, and a Year Total row; each page checks itself (`check`).
  */
 import { type HTMLElement, parse } from "node-html-parser";
 
@@ -46,6 +48,30 @@ export interface FodsContract {
   /** This season's salary (the first season column); null when none. */
   salary: number | null;
   years: FodsContractYear[];
+  /** How the team got him, as the cap table shows it ("Draft", "Trade", "FA Signing"); the cap table only. */
+  acquired?: string;
+}
+
+/** A dead-money row on a cap table: the name and the years still owed. */
+export interface FodsDeadMoney {
+  name: string;
+  years: FodsContractYear[];
+}
+
+/** A cap table's own check: its contract count and its first season's Year Total against the rows it listed. */
+export interface FodsCapTableCheck {
+  /** "17 CONTRACTS" in the section header. */
+  shownContracts?: number;
+  /** The player rows read. */
+  contracts: number;
+  season?: string;
+  /** The Year Total for the first season. */
+  yearTotal?: number;
+  /** The sum of the rows that count toward it (the cells, each cut down to the $0.1M). */
+  listed: number;
+  /** The count matches and the sum is under the Year Total by less than the cells' cut ($100,000 a row). */
+  ok: boolean;
+  problems: string[];
 }
 
 export interface FodsUnitTable {
@@ -92,6 +118,10 @@ export interface FodsCapPage {
   capacity: Record<string, { used: number; max: number }>;
   units: FodsUnitTable[];
   picks: FodsPick[];
+  /** The cap table only: the dead money, the Year Total by season, the page's own check. */
+  deadMoney?: FodsDeadMoney[];
+  yearTotals?: Array<number | null>;
+  check?: FodsCapTableCheck;
 }
 
 export class FodsCapPageError extends Error {
@@ -262,9 +292,133 @@ export function parseMyTeamPage(html: string): FodsCapPage {
   return page;
 }
 
-/** One team's cap table (`/nba/team/<uuid>/cap-table`). Unverified: the same unit reading as My Team; may find nothing. */
+/**
+ * A cap table's money: "$24.1M" and "$950K" (the season cells, cut down to the $0.1M: $13,195,320 shows "$13.1M", so a
+ * cell is at most $99,999 under the contract), "$22,000,000" (totals, dead money) → dollars; "—", "UFA" and blanks → null.
+ */
+export function capTableDollars(raw: string | undefined): number | null {
+  const s = clean(raw).replace(/\s/g, "");
+  const m = s.match(/^(-)?\$(\d+(?:\.\d+)?)([MK])$/i);
+  if (m) {
+    const v = Math.round(Number(m[2]) * (m[3]!.toUpperCase() === "M" ? 1_000_000 : 1_000));
+    return m[1] ? -v : v;
+  }
+  return dollars(s);
+}
+
+/**
+ * A season cell's kind on the cap table: its text colour, by the page's legend (the same colours as My Team's
+ * borders). The legend gives green to "Cap Hold / UFA": a green cell with an amount is a cap hold, one reading "UFA"
+ * a free-agent year with no hold.
+ */
+function capTableKind(cell: HTMLElement): FodsYearKind | undefined {
+  const m = (cell.getAttribute("style") ?? "").match(/(?:^|;)\s*color:\s*#([0-9A-Fa-f]{6})/);
+  const kind = m ? FODS_YEAR_COLOURS[m[1]!.toUpperCase()] : undefined;
+  if (kind === "ufa-year" || kind === "cap-hold") return capTableDollars(txt(cell)) === null ? "ufa-year" : "cap-hold";
+  return kind;
+}
+
+/** A section header row's unit ("Main Roster", "Two-Way — off-cap …", "G-League — …", "Dead Money"). */
+function capTableSection(title: string): FodsUnit | "dead" {
+  const t = title.toLowerCase();
+  if (/dead money/.test(t)) return "dead";
+  if (/main roster|active/.test(t)) return "active";
+  return unitOf(title, title);
+}
+
+const SECTION_CODE: Record<FodsUnit | "dead", string> = { active: "MAIN", "g-league": "GL", "two-way": "2W", ir: "IR", other: "OTHER", dead: "DEAD" };
+
+const tdsOf = (tr: HTMLElement) => tr.childNodes.filter((n): n is HTMLElement => (n as HTMLElement).tagName === "TD");
+/** A cell's own text, without the elements inside it (the Year Total's "13p" under the amount, a section's note). */
+const ownText = (el: HTMLElement) => clean(el.childNodes.filter((n) => n.nodeType === 3).map((n) => n.text).join(" ")) || txt(el);
+
+/** One team's cap table (`/nba/team/<uuid>/cap-table`), checked on the real pages of Nov 21 2026. */
 export function parseCapTablePage(html: string): FodsCapPage {
-  return capPage(html);
+  const root = parse(html);
+  const team = clean(txt(root.querySelector("h1.tc-page-header__title")).replace(/\s*Cap Table\s*$/i, "")) || undefined;
+  const empty: FodsCapPage = { ...(team ? { team } : {}), seasons: [], space: {}, tradeRestrictions: [], capacity: {}, units: [], picks: [] };
+  const table = root.querySelectorAll("table.tc-table").find((t) => /^Player$/i.test(txt(t.querySelector("thead th"))));
+  if (!table) return empty;
+  const seasons = table
+    .querySelectorAll("thead th")
+    .map((th) => txt(th))
+    .map((t) => (/^\d{4}-\d{2}$/.test(t) ? t : seasonOf(t)))
+    .filter((x): x is string => !!x);
+  const yearsOf = (cells: HTMLElement[]): FodsContractYear[] =>
+    seasons.map((season, k) => {
+      const cell = cells[3 + k];
+      const kind = cell ? capTableKind(cell) : undefined;
+      return { season, salary: cell ? capTableDollars(txt(cell)) : null, ...(kind ? { kind } : {}) };
+    });
+  const units: FodsUnitTable[] = [];
+  const deadMoney: FodsDeadMoney[] = [];
+  let section: FodsUnit | "dead" = "active";
+  let unitTable: FodsUnitTable | undefined;
+  let yearTotals: Array<number | null> | undefined;
+  for (const tr of table.querySelectorAll("tbody tr")) {
+    const cells = tdsOf(tr);
+    if (cells.length === 1 && cells[0]!.getAttribute("colspan")) {
+      const title = ownText(cells[0]!);
+      section = capTableSection(title);
+      unitTable = undefined;
+      if (section !== "dead") {
+        unitTable = { code: SECTION_CODE[section], title, unit: section, contracts: [] };
+        units.push(unitTable);
+      }
+      continue;
+    }
+    if (/^Year Total$/i.test(txt(cells[0]))) {
+      yearTotals = seasons.map((_, k) => (cells[3 + k] ? capTableDollars(ownText(cells[3 + k]!)) : null));
+      continue;
+    }
+    if (section === "dead") {
+      const name = cells[0] ? ownText(cells[0]) : "";
+      if (name) deadMoney.push({ name, years: yearsOf(cells) });
+      continue;
+    }
+    const link = cells[0]?.querySelector('a[href^="/nba/player/"]');
+    const id = link?.getAttribute("href")?.match(/^\/nba\/player\/([0-9a-f-]{36})/i)?.[1];
+    if (!link || !id) continue;
+    if (!unitTable) {
+      unitTable = { code: SECTION_CODE[section], title: "Main Roster", unit: section, contracts: [] };
+      units.push(unitTable);
+    }
+    const years = yearsOf(cells);
+    const position = txt(cells[1]) || undefined;
+    const acquired = txt(cells[2]);
+    const tags = cells[0]!.querySelectorAll("span.tc-tag").map(txt).filter(Boolean);
+    unitTable.contracts.push({ id, name: txt(link), ...(position ? { position } : {}), tags, unit: unitTable.unit, salary: years[0]?.salary ?? null, years, ...(acquired && acquired !== "—" ? { acquired } : {}) });
+  }
+  const active = units.find((u) => u.unit === "active");
+  if (active && yearTotals) {
+    const totals = yearTotals.filter((v): v is number => v !== null);
+    if (totals.length) active.totals = totals;
+  }
+  // The page's own check: its count of contracts, and its first season's Year Total against the rows that count toward
+  // it (the main roster and the dead money; the two-way and G-League units are off the cap that season).
+  const problems: string[] = [];
+  const countText = root.querySelectorAll(".tc-section-header__count").map(txt).find((t) => /CONTRACTS?/i.test(t));
+  const shown = countText ? Number(countText.match(/(\d+)/)?.[1]) : undefined;
+  const contracts = units.reduce((n, u) => n + u.contracts.length, 0);
+  if (shown !== undefined && shown !== contracts) problems.push(`${contracts} contracts read, the page says ${shown}`);
+  const counted = [...(active?.contracts ?? []).map((c) => c.years[0]?.salary ?? 0), ...deadMoney.map((d) => d.years[0]?.salary ?? 0)];
+  const listed = counted.reduce((t, v) => t + v, 0);
+  const yearTotal = yearTotals?.[0] ?? undefined;
+  // A season cell is cut down to the $0.1M ($13,195,320 shows "$13.1M"), so the rows fall short by under $100,000 each.
+  if (yearTotal === undefined) problems.push("no Year Total for the first season");
+  else if (yearTotal - listed < -1_000 || yearTotal - listed >= 100_000 * Math.max(1, counted.length)) problems.push(`the rows add up to $${listed.toLocaleString("en-US")}, the Year Total says $${yearTotal.toLocaleString("en-US")}`);
+  if (!active?.contracts.length) problems.push("no main-roster contracts");
+  const check: FodsCapTableCheck = { ...(shown !== undefined ? { shownContracts: shown } : {}), contracts, ...(seasons[0] ? { season: seasons[0] } : {}), ...(yearTotal !== undefined ? { yearTotal } : {}), listed, ok: problems.length === 0, problems };
+  return {
+    ...empty,
+    ...(seasons[0] ? { season: seasons[0] } : {}),
+    seasons,
+    ...(active?.totals?.[0] !== undefined ? { payroll: active.totals[0] } : {}),
+    units,
+    ...(deadMoney.length ? { deadMoney } : {}),
+    ...(yearTotals ? { yearTotals } : {}),
+    check,
+  };
 }
 
 export interface FodsRostersTeam {
