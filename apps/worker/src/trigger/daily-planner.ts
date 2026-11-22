@@ -11,7 +11,7 @@
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { clearNoticesBefore, noticeSeasonStart, openPostgres } from "@fa/db";
 import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNbaSchedule } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, notifyReleaseBooking } from "../lib/bookings";
+import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, notifyReleaseBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
 import { env } from "../lib/env";
@@ -122,11 +122,14 @@ export const dailyPlanner = schedules.task({
           );
             booked.push({ league: league.id, task: "plan-and-alert", at: b.at.toISOString(), reason: b.reason });
           }
-          // The lock check 30 minutes before each T-90's kickoff slot (lib/lock-check.ts): a push unless the lineup is saved.
-          for (const c of lockCheckBookings(bookings, now, league.id)) {
-            const idempotencyKey = await idempotencyKeys.create(c.idempotencyKey, { scope: "global" });
-            await tasks.trigger<typeof lineupLockCheck>("lineup-lock-check", { leagueId: league.id, myTeam: league.myTeam, week: c.week, lockAt: c.lockAt.toISOString(), slot: c.slot }, { delay: c.at, idempotencyKey });
-            booked.push({ league: league.id, task: "lineup-lock-check", at: c.at.toISOString(), reason: c.reason });
+          // The lock check 30 minutes before each T-90's kickoff slot (lib/lock-check.ts): a push unless the lineup is saved;
+          // and the final one 10 minutes before it (Nov 22 2026): only a lineup still waiting or approved but not saved.
+          for (const [minutes, final] of [[LOCK_CHECK_LEAD_MINUTES, false], [FINAL_LOCK_CHECK_LEAD_MINUTES, true]] as const) {
+            for (const c of lockCheckBookings(bookings, now, league.id, minutes)) {
+              const idempotencyKey = await idempotencyKeys.create(c.idempotencyKey, { scope: "global" });
+              await tasks.trigger<typeof lineupLockCheck>("lineup-lock-check", { leagueId: league.id, myTeam: league.myTeam, week: c.week, lockAt: c.lockAt.toISOString(), slot: c.slot, ...(final ? { final } : {}) }, { delay: c.at, idempotencyKey });
+              booked.push({ league: league.id, task: "lineup-lock-check", at: c.at.toISOString(), reason: c.reason });
+            }
           }
           // The cloud browser re-reads Yahoo before each plan run (YAHOO_CLOUD read or run; the PC loop does it otherwise).
           if (cloudPermits(cloudMode(process.env.YAHOO_CLOUD), "read")) {

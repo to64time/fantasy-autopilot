@@ -11,7 +11,7 @@ import { NextResponse } from "next/server";
 import { applyDecision } from "@fa/db";
 import { approvalSecretProblem, tokenActionIds, verifyApproval } from "@fa/notify";
 import { db } from "@/lib/db";
-import { wakeExecutors, wakeLine } from "@/lib/wake";
+import { staleExecutorLine, wakeExecutors, wakeLine } from "@/lib/wake";
 
 async function apply(token: string) {
   const secret = process.env.APPROVAL_SECRET;
@@ -26,7 +26,7 @@ async function apply(token: string) {
   const skipped = r.outcomes.length - r.applied;
   const approved = r.outcomes.filter((o) => o.ok && o.status === "submitted").map((o) => o.actionId);
   const wake = await wakeExecutors(db(), approved);
-  return { status: 200, text: `Recorded: ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""} (${done})${skipped ? `; ${skipped} already handled` : ""}.${wakeLine(approved.length, wake.woken.length)}` };
+  return { status: 200, text: `Recorded: ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""} (${done})${skipped ? `; ${skipped} already handled` : ""}.${wakeLine(approved.length, wake.woken.length)}${await staleExecutorLine(db(), approved, wake.woken)}` };
 }
 
 /** Text for an HTML page: every character that could open markup or end an attribute is escaped (audit BUG-040). */

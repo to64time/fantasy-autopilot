@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Session 4h, continued, Sun Nov 22 (midnight-10:55 AM PST) — the FODS proof; why Sunday's lineup was late (branch `claude/exciting-hawking-boadf9`)
+- **Midnight PT:** the 11:39 PM FODS read, with no cookie, signed in with the stored login (handoff in PR #132, Kyle:
+  "pr and merge", merged at about 10:45 AM PST). Kyle asked for a full summary (given in chat).
+- **Found on the summary's check:** Sunday's Week 11 lineup `failed`. The 8:30 AM plan proposed one move; the T-30
+  check pushed "still waiting" at 9:30:07; Kyle approved at 9:30:25; `executor:yahoo` acted at 10:11:17 AM, after the 10
+  AM lock: Gainwell's and Egbuka's games had started and Kyle had changed the lineup himself (Evans in, Juwan Johnson
+  out, Tank Dell added), so it left Yahoo as he set it ("PC: an approved move was not made").
+- **Kyle: "look into why the pc executor was late next".** The loop wakes within seconds of an Approve, so it was not
+  running: its 6-hourly roster re-reads stopped after Sat 6:31 PM (none at about 12:30 or 6:30 AM), the lease's holder
+  changed from pid 43452 (Sat) to 45208 (a new process, first pass 10:11 AM); the cause on the PC (a closed window, a
+  restart, sleep) is not visible from the cloud. `YAHOO_CLOUD` is not `run`, so nothing else saves moves. Kyle (multiple
+  choice): "Warn me right away", with "im not sure is it casue its not on the cloud" (answered: yes; the cloud backup is
+  the real cover, offered next).
+- **Built:** `apps/worker/src/lib/lock-check.ts` `executorOffLine` (the PC loop off: no pass for 20 minutes) in the
+  waiting and approved-unsaved pushes; a final check 10 minutes before each lock (`final`; `bookings.ts`
+  `LOCK_CHECK_LEAD_MINUTES` / `FINAL_LOCK_CHECK_LEAD_MINUTES`, key `lock-check-10`) that pushes only a lineup still
+  waiting or approved but not saved; `apps/web/lib/wake.ts` `staleExecutorLine` in every Approve answer (the site, the
+  alert link, the Slack button). Tests: this morning's case on both sides; two older expectations updated to the new
+  wording. Typecheck and the site's and worker's 367 tests pass.
+
 ## Session 4h, continued, Sat Nov 21 (8:20 PM-9:24 PM PST) — a stored FODS login (branch `claude/exciting-hawking-boadf9`)
 - **PR #127 merged 8:19 PM PST; the handoff in PR #129** (Kyle: "pr and merge"), merged at about 9:30 PM PST. Kyle
   asked for a full summary of the day (given in chat).

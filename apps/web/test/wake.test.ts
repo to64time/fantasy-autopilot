@@ -1,8 +1,8 @@
 /** Approve → executor now, the site's half: the stored token starts the task once; no token or an error is a quiet fallback. */
 import { describe, expect, it } from "vitest";
-import { leagues, recordIntent, saveWakeup } from "@fa/db";
+import { executorLeases, leagues, recordIntent, saveWakeup } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { wakeExecutors, wakeLine } from "../lib/wake";
+import { staleExecutorLine, wakeExecutors, wakeLine } from "../lib/wake";
 
 describe("wakeExecutors", () => {
   it("triggers each approved move's task with its own token, once; moves without a token and failed calls fall back", async () => {
@@ -34,5 +34,42 @@ describe("wakeExecutors", () => {
     expect(wakeLine(0, 0)).toBe("");
     expect(wakeLine(1, 1)).toBe(" Saving it now; a push follows when the platform confirms it.");
     expect(wakeLine(1, 0)).toBe(" It runs at the executor's next pass.");
+  });
+});
+
+describe("staleExecutorLine (Kyle, Nov 22 2026: \"Warn me right away\")", () => {
+  // Sun Nov 22, 9:30:25 AM PST: Kyle's Approve; the PC loop's last pass Sat Nov 21, 7:40 PM PST.
+  const approveAt = new Date("2026-11-22T17:30:25Z");
+  const lastNight = new Date("2026-11-22T03:40:00Z");
+
+  async function setup(lease?: { holder: string; lastPassAt: Date }) {
+    const h = await openMemoryDb();
+    await h.db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" });
+    const id = (await recordIntent(h.db, { leagueId: "hypeseason", period: { season: 2026, week: 11 }, type: "set_lineup", payload: { n: 1 }, actor: "planner" })).action.id;
+    if (lease) await h.db.insert(executorLeases).values({ leagueId: "hypeseason", holder: lease.holder, acquiredAt: lease.lastPassAt, expiresAt: new Date(0), lastPassAt: lease.lastPassAt });
+    return { ...h, id };
+  }
+
+  it("this morning: the loop off since last night, so the Approve answer says so", async () => {
+    const { db, close, id } = await setup({ holder: "pc:DESKTOP-L652VNE:43452", lastPassAt: lastNight });
+    expect(await staleExecutorLine(db, [id], [], approveAt)).toBe(" But your PC loop last ran 14 hours ago (Nov 21, 7:40 PM PST): nothing saves it until the loop runs again. Start it on your PC, or make the move yourself.");
+    await close();
+  });
+
+  it("a loop that ran in the last 20 minutes, a woken move, or a cloud executor: nothing added", async () => {
+    const running = await setup({ holder: "pc:DESKTOP-L652VNE:45208", lastPassAt: new Date(approveAt.getTime() - 4 * 60_000) });
+    expect(await staleExecutorLine(running.db, [running.id], [], approveAt)).toBe("");
+    expect(await staleExecutorLine(running.db, [running.id], [running.id], approveAt)).toBe("");
+    await running.close();
+    const cloud = await setup({ holder: "cloud:yahoo-cloud:run_abc", lastPassAt: lastNight });
+    expect(await staleExecutorLine(cloud.db, [cloud.id], [], approveAt)).toBe("");
+    await cloud.close();
+  });
+
+  it("no executor ever ran: says so", async () => {
+    const { db, close, id } = await setup();
+    expect(await staleExecutorLine(db, [id], [], approveAt)).toBe(" No executor pass is on record: nothing saves it until the PC loop runs. Start it, or make the move yourself.");
+    expect(await staleExecutorLine(db, [], [], approveAt)).toBe("");
+    await close();
   });
 });

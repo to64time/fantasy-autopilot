@@ -3,7 +3,9 @@
  * (`executor_wakeups`, written by the worker's lib/wake.ts). The token may trigger that one task once and nothing
  * else. Best effort: a move without a token, or a trigger that fails, runs at the executor's next scheduled pass.
  */
-import { type Db, takeWakeups } from "@fa/db";
+import { type Db, actions, executorLeases, takeWakeups } from "@fa/db";
+import { inArray } from "drizzle-orm";
+import { siteStamp } from "./site-time";
 
 const TRIGGER_API = "https://api.trigger.dev";
 
@@ -39,6 +41,45 @@ export async function wakeExecutors(db: Db, actionIds: readonly string[], deps: 
     }
   }
   return { woken, failed };
+}
+
+/** The PC loop passes every few minutes (and within seconds of an Approve): this long without a pass, it is off. */
+export const EXECUTOR_STALE_MINUTES = 20;
+
+/**
+ * Kyle, Nov 22 2026 ("Warn me right away", after his 9:30 AM Approve waited for a PC loop that had been off since the
+ * night before): the line added to an Approve's answer when a move it approved waits for an executor that has not run
+ * lately. Only moves nothing woke (the Hawks' are started at once); per league, from its executor lease's last pass. A
+ * league whose last executor is the cloud browser is left alone (its dispatcher runs on its own schedule). Never
+ * throws: no line is better than a failed Approve answer.
+ */
+export async function staleExecutorLine(db: Db, approvedIds: readonly string[], wokenIds: readonly string[], now: Date = new Date()): Promise<string> {
+  const waiting = approvedIds.filter((id) => !wokenIds.includes(id));
+  if (!waiting.length) return "";
+  try {
+    const rows = await db.select({ leagueId: actions.leagueId }).from(actions).where(inArray(actions.id, waiting));
+    const leagueIds = [...new Set(rows.map((r) => r.leagueId))];
+    if (!leagueIds.length) return "";
+    const leases = await db.select({ leagueId: executorLeases.leagueId, holder: executorLeases.holder, lastPassAt: executorLeases.lastPassAt }).from(executorLeases).where(inArray(executorLeases.leagueId, leagueIds));
+    const lines: string[] = [];
+    for (const id of leagueIds) {
+      const lease = leases.find((l) => l.leagueId === id);
+      if (lease && !lease.holder.startsWith("pc:")) continue;
+      const last = lease?.lastPassAt;
+      if (!last) {
+        lines.push("No executor pass is on record: nothing saves it until the PC loop runs. Start it, or make the move yourself.");
+        continue;
+      }
+      const minutes = Math.round((now.getTime() - last.getTime()) / 60_000);
+      if (minutes <= EXECUTOR_STALE_MINUTES) continue;
+      const ago = minutes < 120 ? `${minutes} minutes` : minutes < 48 * 60 ? `${Math.round(minutes / 60)} hours` : `${Math.round(minutes / 1440)} days`;
+      lines.push(`But your PC loop last ran ${ago} ago (${siteStamp(last)}): nothing saves it until the loop runs again. Start it on your PC, or make the move yourself.`);
+    }
+    return lines.length ? ` ${[...new Set(lines)].join(" ")}` : "";
+  } catch (e) {
+    console.error(`wake: checking the executor failed: ${(e as Error).message}`);
+    return "";
+  }
 }
 
 /** The line added to the tap's answer. */

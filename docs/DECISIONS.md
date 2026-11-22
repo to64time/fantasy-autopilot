@@ -254,6 +254,14 @@ Kept verbatim so nothing of the old wording is lost.
   when he gives them. The prompt was written with placeholders he fills in; the values are never written into the
   repo, a commit, a log or a reply. Every other secret keeps the rule.
 
+**Nov 22**
+- The FODS login's proof: "pr and merge" (PR #132). After Sunday's lineup was approved at 9:30 AM but not saved before
+  the 10 AM lock (the PC loop off overnight): "look into why the pc executor was late next", then (multiple choice)
+  **"Warn me right away"**, with "im not sure is it casue its not on the cloud": the lock check says when the PC loop
+  is off, a final check 10 minutes before each lock, and the same warning in every Approve answer
+  (`apps/worker/src/lib/lock-check.ts`, `apps/web/lib/wake.ts`). The cloud backup (`YAHOO_CLOUD=run`) and keeping the
+  PC loop alive were offered and left for later.
+
 - The PC steps from a cloud chat (multiple choice, about 5:45 PM PST): "Yes, all of them now" (`login`,
   `export-session`, a fresh `FODS_COOKIE`, `pnpm vapid:keys`), done that evening with his PC linked through the desktop
   app (CLAUDE.md → Where sessions run).

@@ -12,7 +12,7 @@ import { type ActionType, type ApprovalDecision, executionPolicy } from "@fa/cor
 import { type Db, type LeagueSettings, actions, applyDecision, settingsInForce, transition } from "@fa/db";
 import { eq } from "drizzle-orm";
 import { statusLabel, when } from "./format";
-import { wakeExecutors, wakeLine } from "./wake";
+import { staleExecutorLine, wakeExecutors, wakeLine } from "./wake";
 
 export const SITE_ACTOR = "kyle:site";
 export const SITE_DECISIONS = ["approve", "reject", "done"] as const satisfies readonly ApprovalDecision[];
@@ -59,7 +59,7 @@ export async function decideFromSite(db: Db, input: { actionId: string; decision
   if (!o.ok) return { ok: false, text: `That move was already handled: it is ${statusLabel(o.status ?? "unknown")}.` };
   if (o.status === "submitted") {
     const wake = await (deps.wake ?? wakeExecutors)(db, [o.actionId]);
-    return { ok: true, text: `Approved.${wakeLine(1, wake.woken.length)}` };
+    return { ok: true, text: `Approved.${wakeLine(1, wake.woken.length)}${await staleExecutorLine(db, [o.actionId], wake.woken, input.now ?? new Date())}` };
   }
   if (o.status === "reported_done") return { ok: true, text: "Marked done: you made it yourself." };
   // Withdrawing an approved move (audit BUG-014): the executors re-read the row right before each save.

@@ -347,7 +347,7 @@ else; minted by `hawks-daily` and `hawks-cap`, valid 26 hours). Without a token,
 quarter-hour `hawks-execute` pass (9 AM-7 PM Pacific) starts it. The read uses `FANTRAX_COOKIE` (§8), about one
 Browserless unit, and stores the team's roster and rest-of-season values for the grade.
 
-## 13. The lock check (NFL; Oct 29 2026)
+## 13. The lock check (NFL; Oct 29 2026; the final check and the PC-loop warning Nov 22 2026)
 Nothing to set up. The daily planner books one `lineup-lock-check` run 30 minutes before each kickoff slot it booked a
 T-90 for (delayed runs, no schedule). It looks at the lineup move that slot's T-90 plan recorded and pushes, with
 priority, unless it is saved: still waiting for your Approve (fresh Approve / Reject buttons, good until the lock),
