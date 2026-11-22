@@ -357,7 +357,15 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   one holds, `heldAthletes`, nor, for a player Fantrax shows on no NBA team, onto one ESPN lists on a team; the
   snapshot's `namesakes`), ESPN's rosters standing in only when all 30 rosters were read → `hawks-free-agents`
   snapshot; `freeAgentPush` at each Hawks plan run: a free agent who would start, once per player, never from a list
-  built before the guard). **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
+  built before the guard). **The conference race** (Kyle, Nov 21 2026: "East race" instead of Fantrax's "% Playoffs",
+  which is the chance of winning the division): `@fa/planner` `nba/race.ts` (subpath `nba-race`; plain counting, no
+  model): `conferenceRace` seeds each conference from Fantrax's standings and `leagues/hawks/alignment.json` (2
+  conferences × 3 divisions × 5, by Fantrax id; sources: the CBA Pg. 1, FODS's Rosters page; `parseAlignment` refuses
+  any other shape), ties to the division leader then points scored with the head-to-head step marked `provisional`
+  (not read, never guessed); zones 1-6 playoff, 7-10 play-in, 11-15 lottery (CBA Pg. 4); games behind the 6th / 10th
+  seeds; the lottery tier among the 10 teams outside the play-in (3 worst: 2 balls, no pick lower than 12th; the next
+  7: 3 balls; a tie across that line reported `on-the-line`, the CBA silent on it; Pg. 10). On `/app/hawks` as the
+  "East race" (`lib/today.ts` `raceGap`, `lotteryLine`). **League talk** (Kyle, Oct 28 2026; `docs/SLACK-INTEL.md`): `@fa/planner`
   `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
   team by a unique franchise match or `leagues/hawks/slack.json` `owners` (and `notTeams`, accounts that are no franchise, Nov 5 2026), the players named by full name / a listed
   nickname / a unique last name that is not an everyday word, shopping / wants / needs / offers / listens-on-everyone by

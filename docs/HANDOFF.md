@@ -7,8 +7,12 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **Production = `main` at `b55242e`**, PR #125 (session 4i, merged 7:35 PM PST): Fantrax's "% Playoffs" read as
   `divisionOdds`; `ws` and `systeminformation` patched by overrides (`pnpm audit --prod` clean); a FODS read that gets
   in closes its sign-in exception; the app's push keys derived from APPROVAL_SECRET. Before it, #124 (session 4h,
-  merged 6:46 PM PST): the site fits any phone or tablet, Next.js 16.4.6, zod 4.6.7. Vercel's production deploy of
-  `b55242e` succeeded; the worker: **Deploy jobs** run 56 (7:35 PM PST), success.
+  merged 6:46 PM PST): the site fits any phone or tablet (Kyle: "it fits now on my phone"), Next.js 16.4.6, zod
+  4.6.7. Vercel's production deploy of `b55242e` succeeded; the worker: **Deploy jobs** run 56 (7:35 PM PST), success.
+- **Next to merge (branch `claude/exciting-hawking-boadf9`, after #127):** the **East race** on `/app/hawks` in place of
+  Fantrax's division odds (Kyle: "East race"): the Hawks 11th in the East (Nov 20 standings), 2 GB of the play-in
+  (Miami, 10th), tied for the 3rd-worst record outside the play-in, the line between the 2-ball and 3-ball lottery
+  tiers, a tie the CBA does not settle. `@fa/planner` `nba/race.ts`, `leagues/hawks/alignment.json`; site-only.
 - **HypeSeason (Yahoo): unblocked.** `login` on the PC at 6:30 PM PST closed the sign-in exception; `export-session`
   stored the first sealed session for the cloud browser (6:30 PM); the loop runs again (`pc:DESKTOP-L652VNE:43452`,
   PowerShell window on the PC) and re-read the rosters at 6:31 PM. Sunday's 8:30 AM PT plan can run; the Nov 2
@@ -35,12 +39,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 
 ## Waiting on Kyle
 - **Keep the PowerShell window with the loop open** (or restart `run --loop 300 --reimport-hours 6` after a reboot).
-- **His look at the fit fix** on his phone and tablet.
 - **Topic and Essengue's team options** by Nov 30. **Ask the commissioner:** Dec 31 or Jan 15 trade deadline.
 - Close PRs #72 and #85 with "Delete branch" on GitHub.
 
 ## Next
-1. His notes on the fit fix; the first real pushes on the app (a worker push, not only the test).
+1. The first real pushes on the app (a worker push, not only the test); his next notes on the site from his phone.
 2. Sunday: the 8:30 AM PT HypeSeason plan runs (Approve), and the `stale-data` closes.
 3. **Later:** a longer-lived FODS session; the yahoo-cloud probe; Phase 6 offseason planners; D2 in late January; the
    holdout checks after Apr 20, 2027.

@@ -118,8 +118,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   value (decision layer v1.4), market value.
 - `packages/backtest` — the NFL and NBA studies (`pnpm backtest*`); any model change is re-run here before it ships.
 - `packages/planner` — the NFL week plan (`planWeek`, rest of season, playoff odds, trades, the sources log, scans) and,
-  in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, free agents and
-  league talk.
+  in `src/nba`, the Hawks' day plan, dynasty values, league map, trade brainstorm, contracts board, free agents,
+  league talk and the conference race.
 - `packages/notify` — approval tokens, message builders, `sendPush` (the Slack DM and the app; ntfy only with
   `NTFY_ON`).
 - `packages/db` — Drizzle schema and migrations, the ledger, registry, leases, settings in force, notifications, read
@@ -130,8 +130,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   links; every button posts to `/api/act/<name>`.
 - `apps/pc-executor` — the Yahoo executor on Kyle's PC (Playwright, a persistent profile): `login`, `export-session`,
   `read`, `run --loop`.
-- `leagues/` — each league's ruleset (every rule cites its source), the Hawks' calendar, front office, aliases and Slack
-  owners; `leagues/leagues.json` seeds the registry.
+- `leagues/` — each league's ruleset (every rule cites its source), the Hawks' calendar, front office, aliases, Slack
+  owners and conference alignment; `leagues/leagues.json` seeds the registry.
 - `fixtures/` — model fits, recorded pages and API answers for the tests, the golden scoring fixture.
 
 ## Commands

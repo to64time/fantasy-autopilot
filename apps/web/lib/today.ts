@@ -5,6 +5,7 @@
  */
 import type { FodsCapPage } from "@fa/connector-fods";
 import type { LeagueTalk, TalkPost } from "@fa/planner/nba-league-talk";
+import type { ConferenceRace } from "@fa/planner/nba-race";
 import { type Cap, CAP_BAND_LABEL, capSheet } from "@fa/rules";
 import type { NflPlan } from "./nfl";
 
@@ -149,6 +150,48 @@ export function standingsAround(rows: readonly StandingRow[], myTeamId: string |
 
 /** "10-25" ("10-25-1" with ties). */
 export const wl = (r: { wins: number; losses: number; ties: number }) => `${r.wins}-${r.losses}${r.ties ? `-${r.ties}` : ""}`;
+
+/** 1 → "1st", 11 → "11th", 22 → "22nd". */
+export function ordinal(n: number): string {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${suffix}`;
+}
+
+/** Games as the page says them: 2 → "2", 2.5 → "2.5", 0 → "0". */
+export const games = (x: number): string => (Number.isInteger(x) ? String(x) : x.toFixed(1));
+
+const lastWord = (name: string): string => name.trim().split(/\s+/).slice(-1)[0] ?? name;
+
+/**
+ * The race tile beside my seed (the East race, Kyle Nov 21 2026): in the top six, my lead on the 7th seed; in the
+ * play-in, how far back of the 6th; outside it, how far back of the 10th (the last play-in spot).
+ */
+export function raceGap(race: ConferenceRace): { big: string; text: string; behind: boolean } | undefined {
+  const m = race.mine;
+  if (!m) return undefined;
+  const at = (seed: number) => race.rows[seed - 1];
+  if (m.seed <= 6) {
+    const lead = race.aheadOfSeventh ?? 0;
+    return { big: lead > 0 ? `+${games(lead)}` : "LEVEL", text: `on the 7th seed${at(7) ? ` (${lastWord(at(7)!.name)})` : ""}: the top 6 skip the play-in`, behind: false };
+  }
+  if (m.seed <= 10) {
+    const back = race.behindSixth ?? 0;
+    return { big: back > 0 ? `${games(back)} GB` : "LEVEL", text: `of the 6th seed${at(6) ? ` (${lastWord(at(6)!.name)})` : ""}; in the play-in now`, behind: back > 0 };
+  }
+  const back = race.behindTenth ?? 0;
+  return { big: back > 0 ? `${games(back)} GB` : "LEVEL", text: `of the play-in${at(10) ? ` (${lastWord(at(10)!.name)}, 10th)` : ""}`, behind: back > 0 };
+}
+
+/** The lottery line for a team outside the play-in, in the CBA's terms (Pg. 10). */
+export function lotteryLine(race: ConferenceRace): string | undefined {
+  const l = race.lottery;
+  if (!l) return undefined;
+  const where = `${l.tiedWith.length ? "Tied for the" : "The"} ${ordinal(l.place)}-worst record outside the play-in${l.tiedWith.length ? `, with ${l.tiedWith.map(lastWord).join(", ")}` : ""}.`;
+  if (l.tier === "relegated") return `${where} The 3 worst get 2 balls and pick no lower than 12th (CBA Pg. 10).`;
+  if (l.tier === "three-balls") return `${where} That is 3 balls, the most, and no pick lower than 16th (CBA Pg. 10).`;
+  return `${where} The 3 worst get 2 balls and pick no lower than 12th; the next 7 get 3. The CBA does not say how a tie on that line is broken (Pg. 10).`;
+}
 
 /** Whole days from `today` to `date` (both "YYYY-MM-DD"); negative once it has passed. */
 export function daysTo(today: string, date: string): number {

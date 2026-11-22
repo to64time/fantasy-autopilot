@@ -6,6 +6,23 @@ entries as they were written.
 
 ---
 
+## Session 4h, continued, Sat Nov 21 (7:40-8:05 PM PST) — the East race (branch `claude/exciting-hawking-boadf9`)
+- **Kyle: "it fits now on my phone"** (#124). He relayed session 4i's report (PRs #125 and #126 merged); this chat's two
+  handoff commits were dropped and one rebuilt on #126 (Kyle: "pr and merge": PR #127; #128, the iPhone's pushes,
+  landed meanwhile and its handoff conflict was merged by hand).
+- **Kyle: "look into the fantrax playoff % next".** Re-checked on the Nov 20 standings: Fantrax's "% Playoffs" sums to
+  100% inside each of the six divisions (Pelicans 54 / Grizzlies 46; Clippers 100; Knicks 61 / 76ers 23 / Celtics 16;
+  Magic 67 / Wizards 33; Nuggets 73 / Wolves 27; Pacers 70 / Bucks 30): the division-title chance, as #125 found.
+  Kyle (multiple choice): **"East race"** over "Division % only", "Our own playoff odds" and "Leave it off".
+- **Built:** `leagues/hawks/alignment.json` (the CBA Pg. 1 names 2 conferences × 3 divisions; FODS's Rosters page,
+  read 6:48 PM PST, lists the teams in each: the NBA's alignment; tested against Fantrax's ids and names);
+  `@fa/planner` `nba/race.ts` (`conferenceRace`, `raceWindow`; ties by division leader then points scored, the
+  head-to-head step marked provisional; the lottery tier from CBA Pg. 10, a tie across the 3-worst line reported, not
+  settled); the team page's "East race" (two tiles, the lottery line, the 1st / 6th / 7th / 10th seeds and the Hawks
+  with their neighbours). On Nov 20's standings: the Hawks 11th, 2 GB of Miami (10th), 9 GB of Toronto (6th), tied
+  with Brooklyn, Chicago, Utah and Houston for the 3rd-worst record outside the play-in. Rendered on the local copy:
+  fits 250-1024px. Typecheck and the site's and planner's 426 tests pass.
+
 ## Session 4i, Sat Nov 21 (5:38-7:15 PM PST) — the PC steps from a cloud chat; Fantrax's playoff %; the last advisories (PR #125, stacked on #124)
 - **His PC was reachable** from this cloud chat (desktop app linked: device bridge, computer use, the built-in browser),
   unlike in 4g. Kyle (multiple choice): "Yes, all of them now". Computer use grants terminals at "click" tier (no
@@ -66,7 +83,8 @@ entries as they were written.
   name when both do not fit, forms and buttons never wider than the screen, the team pages in two columns from 900px.
   After: 16 pages at 18 widths (250-1180px), no element past the screen edge; typecheck, the 1,455 tests and a
   production build pass. `next dev` 16.4.6 writes an untracked `apps/web/AGENTS.md`; deleted, not committed.
-- **Not yet:** a PR (waits for Kyle's "PR and merge"); the fix seen on his phone.
+- **Kyle (multiple choice): "PR and merge".** PR #124: CI green, merged 6:46 PM PST; Vercel's preview built Ready.
+  Kyle, after reloading on his iPhone (about 7:40 PM PST): "it fits now on my phone".
 
 ## Session 4g, Sat Nov 21 (11:30 AM-5:05 PM PST) — production check; the app's team pages; the redesign (branch `claude/zealous-fermi-xcvhuz`)
 - **Read-only, two chats.** The first read production at about 11:40 AM PST and reported to Kyle without committing;
