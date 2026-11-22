@@ -63,6 +63,13 @@ part for what you change). The session log: `docs/history/` (never required read
   the steps again. The one exception is a secret's value (a session cookie, a password, an API key): he presses
   Ctrl+C and Ctrl+V himself at the moment named, so the value never enters a chat transcript; everything around it
   is done for him. Never read a secret off his screen into the chat.
+  - **His PC from a cloud chat** (Nov 21 2026): the desktop app links it (device bridge, computer use, the built-in
+    browser). Computer use gets terminals at "click" tier: no typing, keys, paste or clipboard writes while one is in
+    front, so a terminal step goes to him as one paste-ready PowerShell line (it runs in the repo at
+    `$HOME\fantasy-autopilot`; stop the loop by the PID in `executor_leases.holder`). Release the computer-use lock
+    before he needs another window (it hides every app not granted, the Yahoo `login` window included). A secret he
+    must paste reaches his clipboard without showing on screen with `... | Set-Clipboard`; Claude never types one into a
+    form, even when he asks.
 
 ## Hard rules
 1. **$0 per month.** Free plans only (Trigger.dev free, Vercel Hobby, Supabase free, GitHub Actions, ntfy, Slack app).
@@ -171,7 +178,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   - commit, so a new chat can take over from the last commit at any time.
 - Ask Kyle decisions as multiple-choice questions; he prefers that.
 - **The notifications app:** build only what `docs/NOTIFICATIONS-APP.md` says, after Kyle's OK, step by step (his deep
-  dive of Nov 5 2026). Steps 1-3 are done; the app's pushes wait for his VAPID keys (SETUP §14).
+  dive of Nov 5 2026). Steps 1-3 are done; the push keys are derived from APPROVAL_SECRET (Nov 21 2026, no paste), so
+  the app's pushes start once his iPhone signs up (SETUP §14).
 - **Times for Kyle are Pacific**: in chat replies and anything written for him, give clock times in PT (PDT until Nov 1
   2026, PST after), never bare UTC; convert tool and log timestamps before quoting them.
 - Models: every forecast layer gets a proper deep dive (sources, evidence, backtests against the baselines) before it

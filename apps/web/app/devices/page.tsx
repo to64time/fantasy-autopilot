@@ -2,6 +2,7 @@ import { type PushSubscription, listPushSubscriptions, waitingOnKyleCount } from
 import { AppBadge, EnablePush } from "@/components/EnablePush";
 import { Flash } from "@/components/Flash";
 import { actUrl } from "@/lib/act";
+import { siteVapid } from "@/lib/vapid";
 import { db } from "@/lib/db";
 import { when } from "@/lib/format";
 
@@ -31,7 +32,7 @@ export default async function Devices({ searchParams }: { searchParams: Promise<
       <Flash sp={await searchParams} />
       <section className="card stack-sm" aria-labelledby="this">
         <h2 id="this" className="eyebrow">This phone</h2>
-        <EnablePush vapidPublicKey={process.env.VAPID_PUBLIC_KEY || undefined} />
+        <EnablePush vapidPublicKey={siteVapid()?.publicKey} />
         <p className="notes">On an iPhone the notification shows its title and text with no buttons; a tap opens the alert in the app, where Approve / Reject wait. Slack&apos;s message keeps its one-tap buttons.</p>
       </section>
       <section className="card stack-sm" aria-labelledby="phones">

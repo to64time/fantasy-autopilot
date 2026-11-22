@@ -61,7 +61,7 @@ describe("the test push and turning a phone off", () => {
     const f = new FormData();
     f.set("back", "/devices");
     delete process.env.VAPID_PUBLIC_KEY;
-    expect(await redirectOf(() => sendTestPush(f))).toMatch(/push keys are not set on Vercel/);
+    expect(await redirectOf(() => sendTestPush(f))).toMatch(/push keys are not set on the site yet: APPROVAL_SECRET or the VAPID pair/);
     process.env.VAPID_PUBLIC_KEY = "pub";
     process.env.VAPID_PRIVATE_KEY = "priv";
     expect(await redirectOf(() => sendTestPush(f))).toMatch(/No phone is signed up/);

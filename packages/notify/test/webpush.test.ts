@@ -67,3 +67,34 @@ describe("the app's web push", () => {
     await expect(sendPush({ ntfyServer: "https://ntfy.example", app: { send: async () => Promise.reject(new Error("no phone took it")) } }, { ntfy: { topic: "t", title: "T", body: "B" } }, fetchFn)).rejects.toThrow(/app: no phone took it/);
   });
 });
+
+describe("the push keys derived from APPROVAL_SECRET", () => {
+  it("gives the same valid P-256 pair for the same secret, a different one for another, and web-push signs with it", async () => {
+    const { vapidFromSecret } = await import("../src/index");
+    const { createPublicKey, verify } = await import("node:crypto");
+    const webpush = (await import("web-push")).default;
+    const a = vapidFromSecret("a-test-approval-secret-of-32-chars!!");
+    expect(vapidFromSecret("a-test-approval-secret-of-32-chars!!")).toEqual(a);
+    expect(vapidFromSecret("another-secret").privateKey).not.toBe(a.privateKey);
+    const pub = Buffer.from(a.publicKey, "base64url");
+    expect(pub).toHaveLength(65);
+    expect(pub[0]).toBe(4);
+    expect(Buffer.from(a.privateKey, "base64url")).toHaveLength(32);
+    expect(() => webpush.setVapidDetails("https://fa.example.com", a.publicKey, a.privateKey)).not.toThrow();
+    // the JWT web-push signs with the private half verifies under the public half: the pair matches
+    const headers = webpush.getVapidHeaders("https://web.push.apple.com", "https://fa.example.com", a.publicKey, a.privateKey, "aes128gcm");
+    const jwt = /vapid t=([^,]+)/.exec(String(headers.Authorization))![1]!;
+    const [h, p, s] = jwt.split(".");
+    const key = createPublicKey({ key: { kty: "EC", crv: "P-256", x: pub.subarray(1, 33).toString("base64url"), y: pub.subarray(33).toString("base64url") }, format: "jwk" });
+    expect(verify("sha256", Buffer.from(`${h}.${p}`), { key, dsaEncoding: "ieee-p1363" }, Buffer.from(s!, "base64url"))).toBe(true);
+  });
+
+  it("uses the pasted pair when both halves are set, else the derived one, else none", async () => {
+    const { vapidFromSecret, vapidKeysFrom } = await import("../src/index");
+    const site = "https://site.example";
+    expect(vapidKeysFrom({}, site)).toBeUndefined();
+    expect(vapidKeysFrom({ VAPID_PUBLIC_KEY: "p", VAPID_PRIVATE_KEY: "k", APPROVAL_SECRET: "s" }, site)).toEqual({ publicKey: "p", privateKey: "k", subject: site });
+    expect(vapidKeysFrom({ VAPID_PUBLIC_KEY: "p", APPROVAL_SECRET: "s" }, site)).toEqual({ ...vapidFromSecret("s"), subject: site });
+    expect(vapidKeysFrom({ APPROVAL_SECRET: "s", APPROVAL_BASE_URL: "https://x.example" }, site)?.subject).toBe("https://x.example");
+  });
+});

@@ -57,7 +57,7 @@ export interface LeagueTeamInput {
   teamId: string;
   name: string;
   shortName?: string;
-  standing?: { rank: number; wins: number; losses: number; ties: number; pointsFor: number; playoffOdds?: number };
+  standing?: { rank: number; wins: number; losses: number; ties: number; pointsFor: number; divisionOdds?: number };
   players: LeaguePlayer[];
   /** Every player's values over the window (index 0 = this season's rest of season). */
   assets: DynastyAsset[];

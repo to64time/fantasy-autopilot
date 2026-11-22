@@ -1,50 +1,49 @@
-# Handoff — Sat Nov 21, 2026, 6:40 PM PST
+# Handoff — Sat Nov 21, 2026, 7:15 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
-(Sessions 4d-4h). Kyle's decisions: `docs/DECISIONS.md`.
+(Sessions 4d-4i). Kyle's decisions: `docs/DECISIONS.md`.
 
 ## Live now
-- **Production = `main` at `3fb74a1`**: the redesign, all four steps (PRs #120-#122) and its handoff (#123), on top of
-  PR #118 (the team pages, the Nov 30 calendar date). The site deploys from main through Vercel (production is not
-  loaded from a cloud chat, whose network does not allow the site). The worker: **Deploy jobs** run 55 (12:52 PM PST).
-- **Waiting to merge, branch `claude/exciting-hawking-boadf9`** (no PR yet; Kyle's "PR and merge" puts it live):
-  `2f70ea4` the site fits any phone or tablet (Kyle's screenshot: the Hawks page cut off on the left;
-  `docs/REDESIGN.md` step 5) and `17cdfb6` Next.js 16.4.6 + zod 4.6.7 (the security advisories). Site-only: no worker
-  deploy.
-- **The redesign** (`docs/REDESIGN.md`): dark, the team band, ticker, scorebug and tiles on every page; the team pages
-  `/app/<league>` as the mockups. The app is not on Kyle's Home Screen yet.
-- **Hawks (Fantrax):** lineups on `auto` at 9 AM / 3 PM PT and pre-tip; Sat's 9:00 save read back `confirmed`, the
-  3:00 PM and 4:30 PM pre-tip runs needed no change (checked 5:50 PM PST). NBA projection v1.4; dynasty
-  `nba-dynasty-v1.5`. The nightly map, brainstorm, free agents, the hourly Slack read and the Monday digest run.
-- **The 4 AM planner** ran Fri and Sat at 4:13 AM PST with its heartbeat.
-- **HypeSeason (Yahoo):** every lineup waits for Kyle's Approve. **Blocked since Sat 11:38 AM PST:** Yahoo showed the PC
-  a sign-in page (`login-challenge` open again since 1:21 PM); the loop polls but runs nothing until `login` on the PC.
-- **Pushes:** the Slack DM only (ntfy off; the app built, dormant).
+- **Production = `main` with PR #125** (session 4i): Fantrax's "% Playoffs" read as `divisionOdds`; `ws` and
+  `systeminformation` patched by overrides (`pnpm audit --prod` clean); a FODS read that gets in closes its sign-in
+  exception; the app's push keys derived from APPROVAL_SECRET. Before it, #124 (session 4h, merged 6:46 PM PST): the
+  site fits any phone or tablet, Next.js 16.4.6, zod 4.6.7. The site deploys from main through Vercel; the worker
+  needs **Deploy jobs** after #125 (run 55, 12:52 PM PST, is the last).
+- **HypeSeason (Yahoo): unblocked.** `login` on the PC at 6:30 PM PST closed the sign-in exception; `export-session`
+  stored the first sealed session for the cloud browser (6:30 PM); the loop runs again (`pc:DESKTOP-L652VNE:43452`,
+  PowerShell window on the PC) and re-read the rosters at 6:31 PM. Sunday's 8:30 AM PT plan can run; the Nov 2
+  `stale-data` closes at that run. Every lineup still waits for Kyle's Approve.
+- **FODS: signed in again.** `FODS_COOKIE` refreshed 6:47 PM; `hawks-cap` run by hand at 6:48 PM read My Team ($199.447M,
+  17 contracts), all 30 franchises and all 30 cap tables, and started the league map (today's idempotency key, so the
+  10:40 PM run reads salaries but not the map again).
+- **Hawks (Fantrax):** lineups on `auto` at 9 AM / 3 PM PT and pre-tip, saves confirmed. NBA projection v1.4; dynasty
+  `nba-dynasty-v1.5`. **Pushes:** the Slack DM only until the app's keys are live.
 
 ## Broken or waiting
-- **Sunday's lineup is at risk:** the open sign-in prompt holds the Sun Nov 22 8:30 AM PT HypeSeason plan (a "plan held"
-  push instead of a lineup). Signing in lets the loop re-read the rosters and closes the Nov 2 `stale-data` too.
-- **Rookie-scale team options are due Mon Nov 30** (the only Hawks deadline within 14 days): Nikola Topic and Noa
-  Essengue undecided; undecided means auto-accepted. The reminder push goes Fri Nov 27.
-- **Safari not reproduced:** Chromium fit the page at every width; the fix clips sideways overflow and scales the type
-  so it holds under Safari's aA zoom too, but only Kyle's phone can confirm it.
-- **Fantrax's playoff %** does not fit the records (the 32-3 leader at 54%): left off the pages; `@fa/connector-fantrax`
-  `periods.ts` reads the column by its key, so the field may mean something else.
-- **Two advisories left** under the worker's `@trigger.dev/sdk` 4.7.3 (`ws`, a DoS from a malicious websocket server;
-  `systeminformation`, Windows-only): fixing them means upgrading the SDK and CLI together (4.8.8 is out).
-- **A false `job-missed`** closes by itself Sun afternoon. **FODS signed out since Oct 31.** A stale Hawks `set_lineup`
-  from Oct 23 waits to be cancelled on the to-do. **Veterans' later seasons run 8-11% high** in trade grades.
-- **Open from the audit:** BUG-110; BUG-119 / 120 / 122 (each needs a pre-registered study); partial: BUG-105, 118, 131.
+- **The app's push keys need no paste any more:** the site and the worker derive one pair from APPROVAL_SECRET
+  (`@fa/notify` `vapidFromSecret`, in #125). The half-set VAPID vars on Trigger.dev were deleted (7:20 PM); Vercel has
+  none. Live once #125 is on main and deployed; then the iPhone signs up (SETUP §14 step 3).
+- **FODS cookies are short-lived:** the Oct 30 10:11 PM cookie was signed out by Oct 31 11:39 PM. Expect the sign-in
+  exception again within days; a fix (a PC `export-session` for FODS, or keeping FODS's refreshed cookies) is not built.
+- **The Oct 31 `fods-login-required`** is still open: it closes on the first FODS read after #125 is deployed, or by
+  hand on the Exceptions page.
+- **Rookie-scale team options due Mon Nov 30:** Topic and Essengue undecided (auto-accepted); push Fri Nov 27.
+- **The cloud Yahoo browser** has a session for the first time; its probe (SETUP §9.6) has never run and
+  `YAHOO_CLOUD` is not checked. The PC loop is the executor.
+- **Two old handoff PRs**, #72 and #85 (`claude/handoff-3u-push-test`, `claude/handoff-3y-3`), are the last of the 12
+  branches; the cloud proxy refuses branch deletes. **A false `job-missed`** closes Sun afternoon; the Oct 23 Hawks
+  `set_lineup` waits to be cancelled on the to-do; veterans' later seasons run 8-11% high; audit BUG-110 / 119 / 120 /
+  122 open, 105 / 118 / 131 partial.
 
 ## Waiting on Kyle
-- **"PR and merge"** for the fit-any-screen fix and the Next.js bump; then a look on his iPhone (and Safari's aA zoom
-  back at 100% if it shows more).
-- **On his PC, before Sun 8:30 AM PT:** `login`; while there `export-session`, a fresh `FODS_COOKIE`, `pnpm vapid:keys`.
+- **Keep the PowerShell window with the loop open** (or restart `run --loop 300 --reimport-hours 6` after a reboot).
+- **On his iPhone:** open the site, Add to Home Screen, Inbox → Phone notifications → turn on → Send a test
+  (SETUP §14 step 3); and his look at the fit fix.
 - **Topic and Essengue's team options** by Nov 30. **Ask the commissioner:** Dec 31 or Jan 15 trade deadline.
-- **Add the app to his iPhone's Home Screen.**
+- Close PRs #72 and #85 with "Delete branch" on GitHub.
 
 ## Next
-1. **Kyle's look at the merged fix on his phone and tablet:** fix what he finds.
-2. Fantrax's playoff % column.
-3. **Later:** the Trigger.dev SDK upgrade (the last two advisories); Phase 6 offseason planners; D2 in late January;
-   the holdout checks after Apr 20, 2027 (`docs/NBA-MODEL.md`, `docs/NBA-DYNASTY.md`).
+1. His iPhone signs up and gets the first app push; his notes on the fit fix.
+2. Sunday: the 8:30 AM PT HypeSeason plan runs (Approve), and the `stale-data` closes.
+3. **Later:** a longer-lived FODS session; the yahoo-cloud probe; Phase 6 offseason planners; D2 in late January; the
+   holdout checks after Apr 20, 2027.

@@ -101,9 +101,10 @@ and shown, and never rings on any channel.
 - **Signing up the iPhone:** Settings → "Turn on notifications on this iPhone" asks iOS, then stores the
   subscription in a new `push_subscriptions` table (endpoint, keys, device name, last success, last error). Settings
   lists the devices and has a "Send a test" button.
-- **Sending:** from the worker, with the free `web-push` library and VAPID keys made once (`VAPID_PUBLIC_KEY` /
-  `VAPID_PRIVATE_KEY` on Trigger.dev and Vercel; not a paid key, nothing to sign up for). The pushes go through
-  Apple's own push service.
+- **Sending:** from the worker, with the free `web-push` library and VAPID keys (not a paid key, nothing to sign up
+  for). Since Nov 21 2026 the pair is derived from APPROVAL_SECRET, which Trigger.dev and Vercel already share, so no
+  key is pasted anywhere; a pair made with `pnpm vapid:keys` and set as `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` on
+  both still overrides. The pushes go through Apple's own push service.
   - This is not a site we act on as Kyle, so Hard rule 7 does not apply.
   - A subscription Apple reports gone (410) is marked off, and Settings says so. Slack still rings, so nothing is lost.
 - **Cost:** $0. No App Store, no Apple Developer Program, no new paid service; a few thousand small rows a season in
@@ -160,7 +161,8 @@ the NBA season's last matchup. Moves keep their full history on the Activity pag
   - `@fa/notify` `webpush.ts` uses the free `web-push` library (3.6.7). `sendAppPush` sends one payload (title,
     text, the `/n/<id>` link, a tag, the badge) to every phone. A 404 / 410 marks a phone gone.
   - `sendPush` takes an `app` channel beside ntfy and Slack.
-  - `newVapidKeys` / `pnpm vapid:keys` make the key pair, on Kyle's PC.
+  - `vapidKeysFrom` picks the pair in force (the env pair, else `vapidFromSecret(APPROVAL_SECRET)`); `newVapidKeys` /
+    `pnpm vapid:keys` make an override pair, on Kyle's PC.
 - **Phones:**
   - `@fa/db` `push-subscriptions.ts` with migration 0010 (`push_subscriptions`, RLS on). `savePushSubscription`
     upserts by endpoint, and signing up again turns a phone back on.
@@ -170,8 +172,8 @@ the NBA season's last matchup. Moves keep their full history on the Activity pag
     hand, open scan findings).
 - **The worker:**
   - `lib/push.ts` `sendEverywhere` adds the app channel to every push and to the 7 AM release, but only when
-    `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` are set and a phone is signed up (`appChannel`). Until then nothing
-    changes.
+    the keys are in force (`env.vapid()`, the same rule as the site) and a phone is signed up (`appChannel`). Until a
+    phone signs up nothing changes.
   - A tap opens `/n/<id>`. Pushes about the same move share a tag, so the newer one replaces the older on the lock
     screen.
   - `deliverNotice` hands `send` the row's id for that link.
@@ -199,7 +201,8 @@ the NBA season's last matchup. Moves keep their full history on the Activity pag
    every path, a PR, and Deploy jobs.
 2. **The home-screen app** (built, above). Manifest, icons, service worker, the iPhone sign-up, web push from the worker, links,
    badge, test push. Kyle adds it to his Home Screen and taps "Turn on notifications" once (no secret is involved).
-   The VAPID keys are made in a session on his PC or by Kyle in the consoles, never pasted into a chat.
+   The VAPID keys are derived from APPROVAL_SECRET on both sides (Nov 21 2026: the pasted pair never reached both
+   consoles), so nothing is pasted.
 3. **ntfy off: done early, Nov 13 2026** (Kyle: "Turn ntfy off now"). The inbox showed ntfy refusing every push from
    Nov 6 to Nov 12 (`429 daily message quota reached`, Trigger.dev's shared address) while Slack delivered all of
    them, so no trial week was needed. `sendPush` sends to ntfy only when `NTFY_ON` is set (`@fa/notify` `ntfyOn`), on
