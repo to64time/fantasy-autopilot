@@ -272,3 +272,7 @@ Kept verbatim so nothing of the old wording is lost.
 - The push keys (about 7:08 PM PST, after the pasted pairs failed): "take over my computer and do what ever is
   nessarcy to finsih this ... do not stop until its done". The VAPID pair is derived from APPROVAL_SECRET on both sides
   (`@fa/notify` `vapidFromSecret` / `vapidKeysFrom`; SETUP §14), and the Trigger.dev VAPID vars were deleted.
+- Slack (about 11:30 AM PST): "what i want to work on is can you read slack"; shown that it is read hourly and that the
+  deals were missed (agents tag a team by its owner; the site's feed channels read as "other"), then (multiple choice)
+  **"Fix the deals"**: each team's deals from the site's feed first, then the agents' posts by name or owner tag, once
+  each (`@fa/planner` `nba/league-talk.ts` `feedDeals`; `docs/SLACK-INTEL.md` → The deals).

@@ -45,7 +45,10 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
   `official…deal…` finalized deals; `agent…` the agents; `callup` / `senddown` / `g-league` G-League moves;
   `announce…` announcements; `general`; a DM or group DM is a DM; anything else "other". In the Dynasty Association
   (Oct 28 2026): `#tradeblock`, `#agents-public-channel`, `#finalized-officialdeals-agentspostonly`, `#callup-senddown`,
-  `#league-announcements`, `#general`.
+  `#league-announcements`, `#general`. **Nov 22 2026:** a channel named `…transaction…` is the site's roster moves
+  (`transaction`, #rostertransactions) and `woj…` / `…news…` its news feed (`news`, #woj-bombs), where FODS's own
+  account, WOJ Bombs, posts one fixed line per deal; `#payroll-updates`, `#questions-or-commish-help` and
+  `#website-issues-or-help` stay "other".
 - **The poster's team**: Kyle's list first (`leagues/hawks/slack.json` → `owners`: a Slack user id, handle or display
   name → the Fantrax team id, by his word). Else a **unique** match of his Slack name to a franchise: the whole franchise
   name inside it ("Los Angeles Lakers (Justin)"), "LA" read as "Los Angeles", or exactly one franchise's nickname (the
@@ -69,8 +72,25 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
   young players in a sentence that offers ("available", "otb", "on the block", "listen on", "cut deals on", "willing"…).
   **Listens on everyone**: "willing to listen on everyone" and its kin.
 - **Per team**: posts, owners seen, last post, shopping (newest first with the post's date), needs, offers, listens on
-  everyone (any post in the window), DMs with Kyle, deals (finalized-deal posts naming the franchise, G-League moves by
-  the team). **Agents' posts** are listed, and an agent naming a rostered player is noted (a tell, not a free agent).
+  everyone (any post in the window), DMs with Kyle, deals.
+- **The deals** (Nov 22 2026, Kyle: "Fix the deals"; until then a signing tagged `@owner` or a line of the site's feed
+  counted for no team: Golden State showed none after the Morant trade and three signings). In order:
+  1. **The site's feed** (`feedDeals`, in `news` and `transaction` posts only), its shapes as posted in Nov 2026:
+     `*Trade* — A send … to B for …` (one deal per side, each in its own words: "Traded X to B for Y"), `*P* — <agency>
+     accepted offer|extension from T (terms)`, `*P* called up from` / `sent down to the G-League (T)` (with or without
+     `Approved:`), `*T* requested to call up|send down *P*` (dropped once the feed approves the same move), `*T*
+     converted *P* to a two-way contract`, `*T* placed *P* on IR`, `*T* signed *P* to a … contract`. The team must spell
+     exactly one franchise ("LA Clippers" is Los Angeles), else the line counts for no one. Injury-status lines, the
+     commissioner's "Breaking News" (the feed has the same trade) and stat reports are not deals. A line in
+     #rostertransactions in a shape not listed is credited to the franchises it names in full, in plain words.
+  2. **The agents' finalized-deal posts**: the franchises named (whole names or nicknames) and the owners tagged
+     (`<@U…>`, matched as a poster is: Kyle's `owners` first, else a unique name match). A signing or extension the feed
+     lists for the same team within three days, naming the same player, is counted once (the feed's line).
+  3. **An owner's own call-up post** in #callup-senddown that says up or down; the commissioner's replies ("Done!") and
+     `@channel` notices are no moves.
+  Each post that records a deal carries `aboutTeamIds`, so a team's filter on the League tab shows the feed's lines
+  about it; the to-do's league talk counts a post about the Hawks' deals as about Kyle. A tag reads "@<display name>"
+  in the stored text, as Slack shows it. **Agents' posts** are listed, and an agent naming a rostered player is noted (a tell, not a free agent).
 - **The ideas** (`rankIdeasByTalk`): an idea whose "get" the team is shopping comes first (stable otherwise, so the
   contracts board's sells-first order holds within each group); each idea carries the shopping names and the stated
   needs a "give" fills. The nightly sweep applies it from the latest talk (`talkNote` on the snapshot).

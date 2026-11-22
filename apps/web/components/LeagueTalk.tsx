@@ -1,11 +1,11 @@
 import type { LeagueIdea } from "@fa/planner/nba-league";
 import { likeTalkPostAction } from "@/app/l/[league]/league/actions";
 import { when } from "@/lib/format";
-import { type IdeaTalk, KIND_LABEL, type LeagueTalk as Talk, NEED_LABEL, type TalkPost, ideaForPost, saysText, talkPosts, talkTeamsOrdered } from "@/lib/league-talk";
+import { type IdeaTalk, KIND_LABEL, type LeagueTalk as Talk, NEED_LABEL, type TalkPost, dealText, ideaForPost, saysText, talkPosts, talkTeamsOrdered } from "@/lib/league-talk";
 import { actUrl } from "@/lib/act";
 import { siteDay } from "@/lib/site-time";
 
-const CHATTY: ReadonlyArray<TalkPost["kind"]> = ["trade-block", "dm", "agent", "deal", "g-league-move", "announcement", "general", "other"];
+const CHATTY: ReadonlyArray<TalkPost["kind"]> = ["trade-block", "dm", "agent", "deal", "g-league-move", "news", "transaction", "announcement", "general", "other"];
 
 /**
  * League talk (Kyle, Oct 28 2026; League Intelligence): what the other owners say on the league's Slack, read every
@@ -14,7 +14,7 @@ const CHATTY: ReadonlyArray<TalkPost["kind"]> = ["trade-block", "dm", "agent", "
  */
 export function LeagueTalk({ talk, at, league, myTeamId, team, openIdeas, liked }: { talk: Talk; at: Date; league: string; myTeamId: string | undefined; team?: string; openIdeas: ReadonlyArray<LeagueIdea & { talk?: IdeaTalk }>; liked: ReadonlySet<string> }) {
   const teams = talkTeamsOrdered(talk, myTeamId).filter((t) => (team ? t.teamId === team : true));
-  const heard = teams.filter((t) => t.posts > 0);
+  const heard = teams.filter((t) => t.posts > 0 || t.deals.length > 0);
   const posts = talkPosts(talk, { team, kinds: CHATTY });
   const channels = talk.channels.map((c) => (c.kind === "dm" ? "DMs" : c.kind === "group-dm" ? "group DMs" : `#${c.name ?? c.id}`));
   return (
@@ -32,14 +32,14 @@ export function LeagueTalk({ talk, at, league, myTeamId, team, openIdeas, liked 
               <tr key={t.teamId}>
                 <td><a href={`/l/${league}/league?fteam=${t.teamId}#talk`}>{t.name}</a>{t.owners.length ? <div className="muted" style={{ fontSize: 13 }}>{t.owners.join(", ")}</div> : null}</td>
                 <td>{saysText(t) || <span className="muted">–</span>}</td>
-                <td>{t.deals.length ? t.deals.slice(0, 2).map((d) => <div key={d.postId} style={{ fontSize: 13 }}>{siteDay(d.at)}: {d.players.join(", ") || d.text.slice(0, 60)}</div>) : <span className="muted">–</span>}</td>
+                <td>{t.deals.length ? <>{t.deals.slice(0, 3).map((d) => <div key={d.postId} style={{ fontSize: 13 }}>{siteDay(d.at)}: {dealText(d)}</div>)}{t.deals.length > 3 ? <div className="muted" style={{ fontSize: 13 }}><a href={`/l/${league}/league?fteam=${t.teamId}#talk`}>{t.deals.length - 3} more</a></div> : null}</> : <span className="muted">–</span>}</td>
                 <td className="r">{t.posts}{t.dms ? <div className="muted" style={{ fontSize: 13 }}>{t.dms} DM</div> : null}</td>
                 <td className="nw">{t.lastAt ? when(t.lastAt) : "–"}</td>
               </tr>
             ))}</tbody>
           </table>
         </div>
-      ) : <p className="empty">{team ? "Nothing from this team in the window." : "No owner has posted in the window."}</p>}
+      ) : <p className="empty">{team ? "Nothing from or about this team in the window." : "No owner has posted in the window."}</p>}
       {talk.agentPosts.length && !team ? <p className="notes">Agents&apos; posts ({talk.agentPosts.length}): the newest, {siteDay(talk.agentPosts[0]!.at)}: &quot;{talk.agentPosts[0]!.text.slice(0, 160)}&quot;{talk.agentPosts[0]!.permalink ? <> · <a href={talk.agentPosts[0]!.permalink}>open</a></> : null}</p> : null}
       <h3 className="eyebrow" style={{ fontSize: 13 }}>Posts{team ? " from this team" : ""}</h3>
       {posts.length === 0 ? <p className="empty">No posts in the window.</p> : (
@@ -84,6 +84,7 @@ export function LeagueTalk({ talk, at, league, myTeamId, team, openIdeas, liked 
         </ul>
       )}
       <ul className="notes">
+        <li>Deals come from the site&apos;s own feed first (#woj-bombs: trades, signings, extensions; #rostertransactions: call-ups, send-downs, two-way deals, IR), then from the agents&apos; finalized-deal posts, which tag the team&apos;s owner as often as they name the team (a signing the feed already lists is counted once), then from the owners&apos; own call-up posts.</li>
         <li>Read every hour, 6 AM-11 PM Pacific, with your own Slack token (every channel and your DMs with the other owners; the first read went back 90 days). A poster is matched to a team only when his Slack name holds the franchise name or exactly one nickname; a player only by full name, a unique last name that is not an everyday word, or a nickname listed in leagues/hawks/slack.json. Anything else is shown unmatched, never guessed.</li>
         <li>&quot;Shopping&quot; is a player on the poster&apos;s own roster named in his trade-block post or DM; &quot;needs&quot; a position asked for in a sentence that asks; &quot;offers&quot; picks, expiring money or young players in a sentence that offers. Ideas with a team shopping a player you would get come first above.</li>
         <li>👍 drafts the Slack reply for the best open idea with that team (and the WordPress post for when it is agreed) and puts &quot;send it&quot; on your to-do (Done / Skip). You send it. A push comes once per new post that names a player on your target list or a need one of your sells fills.</li>

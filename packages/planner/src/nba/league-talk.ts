@@ -3,12 +3,16 @@
  * in docs/HAWKS-FRONT-OFFICE.md; docs/SLACK-INTEL.md has every rule and its reason). Pure: the worker hands it the
  * messages the Slack reader found (every channel and Kyle's chats with the other owners), the conversation and user
  * directories, and the league map's teams with their rosters; it returns:
- * - each post classified by its channel (trade block, agents, finalized deals, G-League moves, announcements, DMs),
+ * - each post classified by its channel (trade block, agents, finalized deals, G-League moves, the site's news feed and
+ *   roster transactions, announcements, DMs),
  *   its poster matched to a team **only by a unique match** of the owner's Slack name to a franchise (or by Kyle's own
  *   list in leagues/hawks/slack.json), and the players it names matched to the 30 rosters by full name, by a unique
  *   last name (not a common word), or by a nickname Kyle listed ("Wemby");
  * - per team: who they are shopping, the positions they say they need, what they offer (picks, expiring money, young
- *   players), "will listen on everyone", their completed deals, their last post;
+ *   players), "will listen on everyone", their completed deals, their last post. The deals come from the site's own feed
+ *   first (WOJ Bombs' fixed lines in #woj-bombs and #rostertransactions: trades, signings, extensions, call-ups,
+ *   send-downs, two-way conversions, IR; `feedDeals`), then from the agents' finalized-deal posts, which tag a team by
+ *   its owner (`<@U…>`) as often as they name it, and from the owners' own call-up posts;
  * - the trade ideas re-ranked so a team shopping a player we would get comes first (`rankIdeasByTalk`);
  * - the pushes (`talkPushes`): a new post that names a player on our target list, or states a need one of our players
  *   to sell fills; once per post (the worker keeps the record);
@@ -19,7 +23,7 @@
 import type { LeagueIdea } from "./league";
 import { nbaNameKey } from "./league";
 
-export type PostKind = "trade-block" | "agent" | "deal" | "g-league-move" | "announcement" | "general" | "dm" | "other";
+export type PostKind = "trade-block" | "agent" | "deal" | "g-league-move" | "news" | "transaction" | "announcement" | "general" | "dm" | "other";
 export type Need = "G" | "F" | "C";
 export type TalkConversationKind = "channel" | "private" | "group-dm" | "dm";
 
@@ -97,6 +101,8 @@ export interface TalkPost {
   openToAll: boolean;
   /** Names in the text that look like players but matched nothing or two players (shown, never guessed). */
   unmatched: string[];
+  /** The teams this post records a deal for (a trade: both sides), when it records one. */
+  aboutTeamIds?: string[];
 }
 
 export interface TeamTalk {
@@ -111,10 +117,22 @@ export interface TeamTalk {
   needs: Need[];
   offers: Array<"picks" | "expiring" | "young">;
   openToAll: boolean;
-  /** Finalized deals and G-League moves naming the team (the post's text, newest first). */
-  deals: Array<{ at: string; text: string; players: string[]; postId: string }>;
+  /**
+   * The team's deals and roster moves, newest first: the post's text, the players, and for a line of the site's feed its
+   * type and a one-line summary from the team's side ("Traded Reed Sheppard, 2027 1st (MIN) to Miami Heat for …").
+   */
+  deals: TeamDeal[];
   /** DMs with this owner in the window. */
   dms: number;
+}
+
+export interface TeamDeal {
+  at: string;
+  text: string;
+  players: string[];
+  postId: string;
+  type?: DealType;
+  summary?: string;
 }
 
 export interface LeagueTalk {
@@ -414,6 +432,10 @@ export function classifyChannel(name: string | undefined, kind: TalkConversation
   if (kind === "dm" || kind === "group-dm") return "dm";
   const n = (name ?? "").toLowerCase();
   if (/finaliz|official.?deal/.test(n)) return "deal";
+  // The site's feed (Nov 2026): #woj-bombs carries its trades, signings and extensions (and the commissioner's news),
+  // #rostertransactions its call-ups, send-downs, two-way conversions and IR moves.
+  if (/transaction/.test(n)) return "transaction";
+  if (/woj|news/.test(n)) return "news";
   if (/trade/.test(n)) return "trade-block";
   if (/agent/.test(n)) return "agent";
   if (/callup|senddown|send.?down|g.?league|minors/.test(n)) return "g-league-move";
@@ -423,6 +445,108 @@ export function classifyChannel(name: string | undefined, kind: TalkConversation
 }
 
 const dayKey = (iso: string) => iso.slice(0, 10);
+
+// ---- The site's feed: one fixed line per deal or roster move ----
+
+/** What a deal is, when the site's feed says so. */
+export type DealType = "trade" | "signing" | "extension" | "call-up" | "send-down" | "request" | "two-way" | "injured-list" | "g-league-signing";
+
+/** One side of a feed line: the team, what happened, a line from its side, the players (picks left out). */
+export interface FeedDeal {
+  teamId: string;
+  type: DealType;
+  summary: string;
+  players: string[];
+  /** A request's move ("call-up" or "send-down"): the line that approves it later supersedes it. */
+  move?: "call-up" | "send-down";
+}
+
+/** The one franchise a name spells: the whole name first ("LA Clippers" is the Los Angeles Clippers), else one nickname. */
+function teamNamed(s: string, teams: readonly TalkTeam[]): TalkTeam | undefined {
+  const w = franchiseWords(s);
+  if (!w.length) return undefined;
+  const full = teamsNamed(w, teams, false);
+  if (full.length) return full.length === 1 ? full[0] : undefined;
+  const nick = teamsNamed(w, teams, true);
+  return nick.length === 1 ? nick[0] : undefined;
+}
+
+/** A feed line without its leading emoji codes and its trailing link ("/nba/trades", "/nba/offers/…" or `<url|…>`). */
+const feedLine = (text: string) =>
+  text
+    .replace(/^\s*(?::[a-z0-9_+'-]+:\s*)+/i, "")
+    .replace(/\s+(?:<[^>]*>|\/[^\s]*)\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const isPick = (item: string) => /^\d{4}\s+(?:1st|2nd|first|second)\b/i.test(item) || /\bcash\b/i.test(item);
+const items = (list: string) => list.split(/,\s*/).map((x) => x.trim()).filter(Boolean);
+
+/**
+ * The deals a line of the site's feed records, one per team side; none for anything else (a commissioner's "Breaking
+ * News", a stat report, a line whose team names no franchise or two). The shapes, as WOJ Bombs posted them in Nov 2026:
+ * - `:left_right_arrow: *Trade* — A send X, 2027 1st (MIN) to B for Y. /nba/trades`
+ * - `:white_check_mark: *P* — <agency> accepted offer|extension from T (2yr / $30.8M total · starts 2027-28). /nba/offers/…`
+ * - `:arrow_up: *P* called up from the G-League (T)`, `:arrow_down: *P* sent down to the G-League (T)`, with
+ *   `Approved:` before the name when the commissioner approved it
+ * - `:memo: *T* requested to call up|send down *P* (pending commissioner approval)`
+ * - `:handshake: *T* converted *P* to a two-way contract`, `:hospital: *T* placed *P* on IR (marked OUT)`,
+ *   `:pen: *T* signed *P* to a G-League contract ($4,000)`
+ */
+export function feedDeals(text: string, teams: readonly TalkTeam[]): FeedDeal[] {
+  const line = feedLine(text);
+  const one = (team: string, type: DealType, summary: string, players: string[], move?: FeedDeal["move"]): FeedDeal[] => {
+    const t = teamNamed(team, teams);
+    return t ? [{ teamId: t.teamId, type, summary, players, ...(move ? { move } : {}) }] : [];
+  };
+  let m = line.match(/^\*Trade\*\s*[—–-]+\s*(.+?) send (.+) to (.+?) for (.+?)\.?$/i);
+  if (m) {
+    const a = teamNamed(m[1]!, teams);
+    const b = teamNamed(m[3]!, teams);
+    if (!a || !b || a.teamId === b.teamId) return [];
+    const give = items(m[2]!);
+    const get = items(m[4]!);
+    const players = [...give, ...get].filter((x) => !isPick(x));
+    return [
+      { teamId: a.teamId, type: "trade", summary: `Traded ${give.join(", ")} to ${b.name} for ${get.join(", ")}`, players },
+      { teamId: b.teamId, type: "trade", summary: `Traded ${get.join(", ")} to ${a.name} for ${give.join(", ")}`, players },
+    ];
+  }
+  m = line.match(/^\*([^*]+)\*\s*[—–-]+\s*.+?\baccepted (offer|extension) from (.+?)\s*\(([^)]*)\)\s*\.?$/i);
+  if (m) {
+    const extension = m[2]!.toLowerCase() === "extension";
+    return one(m[3]!, extension ? "extension" : "signing", `${extension ? "Extended" : "Signed"} ${m[1]!.trim()} (${m[4]!.trim()})`, [m[1]!.trim()]);
+  }
+  m = line.match(/^(?:Approved:\s*)?\*([^*]+)\*\s+(called up from|sent down to) the G-League\s*\(([^)]+)\)/i);
+  if (m) {
+    const up = m[2]!.toLowerCase().startsWith("called");
+    return one(m[3]!, up ? "call-up" : "send-down", `${up ? "Called up" : "Sent down"} ${m[1]!.trim()}`, [m[1]!.trim()]);
+  }
+  m = line.match(/^\*([^*]+)\*\s+requested to (call up|send down)\s+\*([^*]+)\*/i);
+  if (m) {
+    const up = m[2]!.toLowerCase() === "call up";
+    return one(m[1]!, "request", `Asked to ${up ? "call up" : "send down"} ${m[3]!.trim()} (pending approval)`, [m[3]!.trim()], up ? "call-up" : "send-down");
+  }
+  m = line.match(/^\*([^*]+)\*\s+converted\s+\*([^*]+)\*\s+to an? two-way contract/i);
+  if (m) return one(m[1]!, "two-way", `Converted ${m[2]!.trim()} to a two-way contract`, [m[2]!.trim()]);
+  m = line.match(/^\*([^*]+)\*\s+placed\s+\*([^*]+)\*\s+on (?:the )?(?:IR|IL|injured (?:list|reserve))\b/i);
+  if (m) return one(m[1]!, "injured-list", `Placed ${m[2]!.trim()} on IR`, [m[2]!.trim()]);
+  m = line.match(/^\*([^*]+)\*\s+signed\s+\*([^*]+)\*\s+to (an? [^(]+?)\s*(?:\(([^)]*)\))?\s*\.?$/i);
+  if (m) {
+    const what = m[3]!.trim();
+    return one(m[1]!, /g.?league/i.test(what) ? "g-league-signing" : "signing", `Signed ${m[2]!.trim()} to ${what}${m[4] ? ` (${m[4].trim()})` : ""}`, [m[2]!.trim()]);
+  }
+  return [];
+}
+
+/** A feed line in plain words, for a roster move the shapes above do not know: no emoji codes, no bold, no link. */
+const plainFeed = (text: string) => feedLine(text).replace(/\*([^*]+)\*/g, "$1");
+
+/** Slack's user tags (`<@U…>`) in a post. */
+const tagsIn = (text: string) => [...text.matchAll(/<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/g)].map((m) => m[1]!);
+
+/** An owner's own post in the call-up channel that moves a player ("Call up Pierre", "Graham Ike up"), not a reply. */
+const isMovePost = (text: string) => /\b(?:up|down)\b/i.test(text) && !/<!(?:channel|here|everyone)>/.test(text);
 
 /** The messages → the league talk. */
 export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
@@ -448,7 +572,16 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
     }
     return { author, team: teamOf.get(key) };
   };
+  /** A user tag as Slack shows it: `<@U07724VTN3S>` → "@Golden State Warriors (Sam)"; an unknown id stays as sent. */
+  const readable = (text: string) =>
+    text.replace(/<@([UW][A-Z0-9]+)(?:\|([^>]*))?>/g, (all, id: string, label: string | undefined) => {
+      const u = users.get(id);
+      const name = label || u?.displayName || u?.realName || u?.handle;
+      return name ? `@${name}` : all;
+    });
   const posts: TalkPost[] = [];
+  /** Each post's text as Slack sent it (its tags are the owners' ids; the post itself carries the readable text). */
+  const raw = new Map<string, string>();
   for (const m of o.messages) {
     const atMs = Date.parse(m.at);
     if (!Number.isFinite(atMs) || atMs < sinceMs || atMs > o.now.getTime() + 60_000) continue;
@@ -483,6 +616,7 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
         if (/\byoung\b/.test(s)) offers.add("young");
       }
     }
+    raw.set(m.id, m.text);
     posts.push({
       id: m.id,
       at: m.at,
@@ -492,7 +626,7 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
       ...(team ? { teamId: team.teamId, teamName: team.name } : {}),
       mine,
       ...(withTeam ? { withTeamId: withTeam.teamId, withTeamName: withTeam.name } : {}),
-      text: m.text,
+      text: readable(m.text),
       ...(m.permalink ? { permalink: m.permalink } : {}),
       ...(m.threadTs ? { threadTs: m.threadTs } : {}),
       shopping: postKind === "trade-block" || postKind === "dm" || postKind === "general" ? own : [],
@@ -514,6 +648,31 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
   const notes: string[] = [];
   // A deal post's teams: franchise names and nicknames on whole words (audit BUG-026).
   const teamNamesIn = (text: string): TalkTeam[] => teamsNamed(franchiseWords(text), o.teams, true);
+  const textOf = (p: TalkPost) => raw.get(p.id) ?? p.text;
+  // The site's feed first: every line it posted, read into deals, so a post by hand that repeats one is not counted twice.
+  const feed = new Map<string, FeedDeal[]>();
+  for (const p of posts) {
+    if (p.kind !== "news" && p.kind !== "transaction") continue;
+    const ds = feedDeals(textOf(p), o.teams);
+    if (ds.length) feed.set(p.id, ds);
+  }
+  const feedIndex = posts.flatMap((p) => (feed.get(p.id) ?? []).map((d) => ({ ...d, atMs: Date.parse(p.at), keys: d.players.map(nbaNameKey).filter(Boolean) })));
+  const WITHIN = 3 * 86_400_000;
+  /** An agent's post of a signing or extension the feed also lists, for the same team within three days. */
+  const inFeed = (teamId: string, p: TalkPost) => {
+    const words = wordsOf(textOf(p));
+    return feedIndex.some((f) => f.teamId === teamId && (f.type === "signing" || f.type === "extension") && Math.abs(f.atMs - Date.parse(p.at)) <= WITHIN && f.keys.some((k) => has(words, k)));
+  };
+  /** A request the feed later approved or carried out (the same team, move and player). */
+  const superseded = (d: FeedDeal, p: TalkPost) =>
+    d.type === "request" && feedIndex.some((f) => f.teamId === d.teamId && f.type === d.move && f.atMs >= Date.parse(p.at) && f.keys.some((k) => d.players.some((x) => nbaNameKey(x) === k)));
+  const about = new Map<string, string[]>();
+  const credit = (teamId: string | undefined, p: TalkPost, d: Omit<TeamDeal, "at" | "postId">) => {
+    const team = teamId ? byTeam.get(teamId) : undefined;
+    if (!team || team.deals.some((x) => x.postId === p.id)) return;
+    team.deals.push({ at: p.at, postId: p.id, ...d });
+    about.set(p.id, [...(about.get(p.id) ?? []), team.teamId]);
+  };
   for (const p of posts) {
     const ch = channels.get(p.channel.id) ?? { id: p.channel.id, ...(p.channel.name ? { name: p.channel.name } : {}), kind: p.channel.kind, posts: 0 };
     ch.posts++;
@@ -533,14 +692,29 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
       const other = p.mine ? (p.withTeamId ? byTeam.get(p.withTeamId) : undefined) : t;
       if (other) other.dms++;
     }
-    if (p.kind === "deal" || p.kind === "g-league-move") {
-      const named = p.teamId && p.kind === "g-league-move" ? [byTeam.get(p.teamId)!] : teamNamesIn(p.text).map((x) => byTeam.get(x.teamId)!);
-      for (const team of named) team.deals.push({ at: p.at, text: p.text, players: p.mentions.map((x) => x.name), postId: p.id });
+    const players = p.mentions.map((x) => x.name);
+    const fd = feed.get(p.id);
+    if (fd) {
+      for (const d of fd) if (!superseded(d, p)) credit(d.teamId, p, { text: p.text, players: d.players, type: d.type, summary: d.summary });
+    } else if (p.kind === "deal") {
+      // An agent tags the team by its owner as often as he names it: both count, the feed's own line first.
+      const text = textOf(p);
+      const named = [...teamNamesIn(text).map((t) => t.teamId), ...tagsIn(text).map((id) => ownerTeam(id, undefined).team?.teamId)];
+      for (const id of named) if (id && !inFeed(id, p)) credit(id, p, { text: p.text, players });
+    } else if (p.kind === "g-league-move") {
+      if (isMovePost(textOf(p))) for (const t of p.teamId ? [p.teamId] : teamNamesIn(textOf(p)).map((x) => x.teamId)) credit(t, p, { text: p.text, players });
+    } else if (p.kind === "transaction") {
+      // A roster move in a shape the feed reader does not know yet: the franchises it names in full, in plain words.
+      for (const t of teamsNamed(franchiseWords(textOf(p)), o.teams, false)) credit(t.teamId, p, { text: p.text, players, summary: plainFeed(textOf(p)) });
     }
     if (p.kind === "agent") {
       agentPosts.push({ at: p.at, text: p.text, players: p.mentions.map((x) => x.name), postId: p.id, ...(p.permalink ? { permalink: p.permalink } : {}) });
       for (const x of p.mentions) notes.push(`${dayKey(p.at)}: an agent's post names ${x.name}, who is on ${x.teamName}'s roster`);
     }
+  }
+  for (const p of posts) {
+    const ids = about.get(p.id);
+    if (ids) p.aboutTeamIds = ids;
   }
   return {
     generatedAt: o.now.toISOString(),

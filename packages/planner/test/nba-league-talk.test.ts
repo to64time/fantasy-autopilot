@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type LeagueIdea } from "../src/nba/league";
-import { COMMON_WORD_SURNAMES, type TalkTeam, draftSlackReply, matchOwner, parseLeagueTalk, rankIdeasByTalk, talkPushes, talkSummary } from "../src/nba/league-talk";
+import { COMMON_WORD_SURNAMES, type TalkTeam, draftSlackReply, feedDeals, matchOwner, parseLeagueTalk, rankIdeasByTalk, talkPushes, talkSummary } from "../src/nba/league-talk";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = JSON.parse(readFileSync(`${root}fixtures/hawks/slack/tradeblock-2026-10-28.json`, "utf8"));
@@ -246,5 +246,114 @@ describe("last names (audit BUG-027)", () => {
     expect(named("the queen of the boards").names).toEqual([]);
     expect(named("Javon Small and Derik Queen available").names.sort()).toEqual(["Derik Queen", "Javon Small"]);
     for (const w of ["small", "queen", "wade", "coward", "fears", "council", "monk"]) expect(COMMON_WORD_SURNAMES.has(w)).toBe(true);
+  });
+});
+
+describe("the site's feed and the agents' tags (Nov 2026)", () => {
+  const GSW = "gsw";
+  const POR2 = "por";
+  const MIN = "min";
+  const MIA = "mia";
+  const LAC = "lac";
+  const IND = "ind";
+  const OKC = "okc";
+  const WAS2 = "was";
+  const TOR = "tor";
+  const MEM = "mem";
+  const nba: TalkTeam[] = [
+    { teamId: GSW, name: "Golden State Warriors", players: [{ id: "ja", name: "Ja Morant", positions: ["G"] }, { id: "wiseman", name: "James Wiseman", positions: ["C"] }, { id: "mcl", name: "Jordan McLaughlin", positions: ["G"] }] },
+    { teamId: POR2, name: "Portland Trail Blazers", players: [{ id: "sj", name: "Spencer Jones", positions: ["F"] }, { id: "oubre", name: "Kelly Oubre Jr.", positions: ["F"] }, { id: "vuk", name: "Tristan Vukcevic", positions: ["C"] }] },
+    { teamId: MIN, name: "Minnesota Timberwolves", players: [{ id: "champ", name: "Julian Champagnie", positions: ["F"] }] },
+    { teamId: MIA, name: "Miami Heat", players: [{ id: "sheppard", name: "Reed Sheppard", positions: ["G"] }] },
+    { teamId: LAC, name: "Los Angeles Clippers", players: [{ id: "bey", name: "Saddiq Bey", positions: ["F"] }] },
+    { teamId: IND, name: "Indiana Pacers", players: [{ id: "leaky", name: "Leaky Black", positions: ["F"] }, { id: "harris", name: "Tobias Harris", positions: ["F"] }] },
+    { teamId: OKC, name: "Oklahoma City Thunder", players: [{ id: "reed", name: "Paul Reed", positions: ["C"] }] },
+    { teamId: WAS2, name: "Washington Wizards", players: [{ id: "small", name: "Javon Small", positions: ["G"] }] },
+    { teamId: TOR, name: "Toronto Raptors", players: [] },
+    { teamId: MEM, name: "Memphis Grizzlies", players: [] },
+  ];
+  const conversations = [
+    { id: "CW", name: "woj-bombs", kind: "channel" as const },
+    { id: "CF", name: "finalized-officialdeals-agentspostonly", kind: "channel" as const },
+    { id: "CR", name: "rostertransactions", kind: "channel" as const },
+    { id: "CC", name: "callup-senddown", kind: "channel" as const },
+  ];
+  const users = [
+    { id: "UWOJ", handle: "woj_bombs", displayName: "WOJ Bombs" },
+    { id: "UBILLY", handle: "billys150", displayName: "Billy the Kid Sports Agency" },
+    { id: "UCOMM", handle: "commish", displayName: "Memphis Grizzlies (Commish)" },
+    { id: "UGSW", handle: "sam", displayName: "Golden State Warriors (Sam)" },
+    { id: "UOKC", handle: "jasonn", displayName: "JasonN (OKC)" },
+    { id: "UWAS", handle: "joey", displayName: "Washington Wizards (Joey)" },
+  ];
+  // The lines as Slack sent them, Nov 19-22 2026 (offer ids shortened).
+  const msg = (id: string, channelId: string, userId: string, at: string, text: string) => ({ id, channelId, userId, ts: id, at, text });
+  const messages = [
+    msg("w1", "CW", "UWOJ", "2026-11-19T22:24:01.000Z", ":left_right_arrow: *Trade* — Golden State Warriors send Spencer Jones, Kelly Oubre Jr., Tristan Vukcevic, 2027 1st (NO), 2028 2nd (GS) to Portland Trail Blazers for Ja Morant. /nba/trades"),
+    msg("w2", "CW", "UCOMM", "2026-11-19T22:27:34.000Z", "<!channel>\n \nBREAKING.\n \nThe Golden State Warriors have acquired Ja Morant (50% retained) from the Portland Trail Blazers in exchange for Spencer Jones"),
+    msg("w3", "CW", "UWOJ", "2026-11-20T03:31:52.000Z", ":white_check_mark: *Saddiq Bey* — Billy the Kid Sports Agency accepted extension from LA Clippers (3yr / $63.0M total · starts 2027-28). /nba/offers/5ff245c5"),
+    msg("w4", "CW", "UWOJ", "2026-11-20T20:14:22.000Z", ":white_check_mark: *James Wiseman* — Billy the Kid Sports Agency accepted offer from Golden State Warriors (1yr / $2.4M total). /nba/offers/a1fcd062"),
+    msg("w5", "CW", "UCOMM", "2026-11-17T00:00:00.000Z", "<!channel> WEEK 4 STAT REPORT :trophy: Best: <@UGSW>, 2,580.25 season FPts (603 this week)."),
+    msg("w6", "CW", "UWOJ", "2026-11-22T04:37:15.000Z", ":left_right_arrow: *Trade* — Minnesota Timberwolves send Reed Sheppard, 2027 1st (MIN) to Miami Heat for Julian Champagnie, 2027 2nd (OKC). /nba/trades"),
+    msg("f1", "CF", "UBILLY", "2026-11-20T20:16:48.000Z", "The <@UGSW> sign James Wiseman to a 1 year minimum contract \n\nYear 1: $2,449,421"),
+    msg("f2", "CF", "UBILLY", "2026-11-20T20:16:30.000Z", "The <@UGSW> sign Jordan McLaughlin to a 1 year minimum contract \n\nYear 1: $2,449,421"),
+    msg("f3", "CF", "UBILLY", "2026-11-17T20:11:38.000Z", "The <@UOKC> Thunder extend Paul Reed for 4 years, guaranteeing him $96.75 million! :moneybag:"),
+    msg("r1", "CR", "UWOJ", "2026-11-21T07:20:32.000Z", ":memo: *Indiana Pacers* requested to call up *Leaky Black* (pending commissioner approval)"),
+    msg("r2", "CR", "UWOJ", "2026-11-22T04:37:05.000Z", ":white_check_mark: Approved: *Leaky Black* called up from the G-League (Indiana Pacers)"),
+    msg("r3", "CR", "UWOJ", "2026-11-21T07:19:16.000Z", ":hospital: *Indiana Pacers* placed *Tobias Harris* on IR (marked OUT)"),
+    msg("r4", "CR", "UWOJ", "2026-11-22T13:05:50.000Z", ":pen: *Toronto Raptors* signed *Alex Morales* to a G-League contract ($4,000)"),
+    msg("r5", "CR", "UWOJ", "2026-11-22T14:00:00.000Z", ":wave: *Indiana Pacers* waived *Jalen Smith*"),
+    msg("r6", "CR", "UCOMM", "2026-11-10T18:00:00.000Z", 'has renamed the channel from "polls" to "rostertransactions"'),
+    msg("r7", "CR", "UWOJ", "2026-11-20T19:44:44.000Z", ":arrow_down: *NaeQwan Tomlin* sent down to the G-League (Washington Wizards)"),
+    msg("c1", "CC", "UWAS", "2026-11-19T15:56:37.000Z", "Call up Javon Small "),
+    msg("c2", "CC", "UCOMM", "2026-10-24T18:00:00.000Z", "Done! <@UGSW> <@UWAS> "),
+    msg("c3", "CC", "UCOMM", "2026-11-20T15:07:47.000Z", "<!channel> \n\nNo longer do you need to request call up/send downs in two places!"),
+  ];
+  const now2 = new Date("2026-11-22T19:00:00Z");
+  const talk2 = () => parseLeagueTalk({ messages, conversations, users, teams: nba, owners: { UOKC: OKC }, notTeams: ["UWOJ", "UBILLY"], now: now2, days: 30 });
+  const deals = (t: ReturnType<typeof talk2>, id: string) => t.teams.find((x) => x.teamId === id)!.deals.map((d) => d.summary ?? d.text);
+
+  it("reads each line of the feed into deals, one per side, and nothing else", () => {
+    expect(feedDeals(messages[0]!.text, nba)).toEqual([
+      { teamId: GSW, type: "trade", summary: "Traded Spencer Jones, Kelly Oubre Jr., Tristan Vukcevic, 2027 1st (NO), 2028 2nd (GS) to Portland Trail Blazers for Ja Morant", players: ["Spencer Jones", "Kelly Oubre Jr.", "Tristan Vukcevic", "Ja Morant"] },
+      { teamId: POR2, type: "trade", summary: "Traded Ja Morant to Golden State Warriors for Spencer Jones, Kelly Oubre Jr., Tristan Vukcevic, 2027 1st (NO), 2028 2nd (GS)", players: ["Spencer Jones", "Kelly Oubre Jr.", "Tristan Vukcevic", "Ja Morant"] },
+    ]);
+    expect(feedDeals(messages[2]!.text, nba)).toEqual([{ teamId: LAC, type: "extension", summary: "Extended Saddiq Bey (3yr / $63.0M total · starts 2027-28)", players: ["Saddiq Bey"] }]); // "LA" is Los Angeles
+    expect(feedDeals(messages[3]!.text, nba)).toEqual([{ teamId: GSW, type: "signing", summary: "Signed James Wiseman (1yr / $2.4M total)", players: ["James Wiseman"] }]);
+    expect(feedDeals(messages[9]!.text, nba)).toEqual([{ teamId: IND, type: "request", summary: "Asked to call up Leaky Black (pending approval)", players: ["Leaky Black"], move: "call-up" }]);
+    expect(feedDeals(messages[10]!.text, nba)).toEqual([{ teamId: IND, type: "call-up", summary: "Called up Leaky Black", players: ["Leaky Black"] }]);
+    expect(feedDeals(messages[11]!.text, nba)).toEqual([{ teamId: IND, type: "injured-list", summary: "Placed Tobias Harris on IR", players: ["Tobias Harris"] }]);
+    expect(feedDeals(messages[12]!.text, nba)).toEqual([{ teamId: TOR, type: "g-league-signing", summary: "Signed Alex Morales to a G-League contract ($4,000)", players: ["Alex Morales"] }]);
+    expect(feedDeals(messages[16]!.text, nba)).toEqual([]);
+    expect(feedDeals(":handshake: *Washington Wizards* converted *Jalen Slawson* to a two-way contract", nba)).toEqual([{ teamId: WAS2, type: "two-way", summary: "Converted Jalen Slawson to a two-way contract", players: ["Jalen Slawson"] }]);
+    // The commissioner's news and a stat report are no feed lines; a team that names no franchise, or two, is none.
+    expect(feedDeals(messages[1]!.text, nba)).toEqual([]);
+    expect(feedDeals(messages[4]!.text, nba)).toEqual([]);
+    expect(feedDeals(":hospital: *Ja Morant* (POR) status changed from Probable → Probable — Elbow", nba)).toEqual([]); // an injury status, no deal
+    expect(feedDeals(":white_check_mark: *Jabari Walker* — Billy the Kid Sports Agency accepted offer from Utah Jazz (1yr / $2.4M total).", nba)).toEqual([]);
+    expect(feedDeals(":left_right_arrow: *Trade* — Golden State Warriors send Ja Morant to Golden State Warriors for Spencer Jones.", nba)).toEqual([]);
+  });
+
+  it("credits every team its deals: the feed first, the agents' tags, an owner's own call-up, once each", () => {
+    const t = talk2();
+    expect(t.posts.find((p) => p.id === "w1")).toMatchObject({ kind: "news", aboutTeamIds: [GSW, POR2] });
+    expect(t.posts.find((p) => p.id === "r1")).toMatchObject({ kind: "transaction" });
+    // Golden State: the trade and the feed's Wiseman signing; the agent's Wiseman post repeats it, McLaughlin's has no feed line.
+    expect(deals(t, GSW)).toEqual(["The @Golden State Warriors (Sam) sign Jordan McLaughlin to a 1 year minimum contract \n\nYear 1: $2,449,421", "Signed James Wiseman (1yr / $2.4M total)", "Traded Spencer Jones, Kelly Oubre Jr., Tristan Vukcevic, 2027 1st (NO), 2028 2nd (GS) to Portland Trail Blazers for Ja Morant"]);
+    expect(t.teams.find((x) => x.teamId === GSW)!.deals[0]).toMatchObject({ postId: "f2", players: ["Jordan McLaughlin"] });
+    expect(t.posts.find((p) => p.id === "f1")!.aboutTeamIds).toBeUndefined();
+    expect(deals(t, POR2)).toEqual(["Traded Ja Morant to Golden State Warriors for Spencer Jones, Kelly Oubre Jr., Tristan Vukcevic, 2027 1st (NO), 2028 2nd (GS)"]);
+    expect(deals(t, MIN)).toEqual(["Traded Reed Sheppard, 2027 1st (MIN) to Miami Heat for Julian Champagnie, 2027 2nd (OKC)"]);
+    expect(deals(t, MIA)).toEqual(["Traded Julian Champagnie, 2027 2nd (OKC) to Minnesota Timberwolves for Reed Sheppard, 2027 1st (MIN)"]);
+    expect(deals(t, LAC)).toEqual(["Extended Saddiq Bey (3yr / $63.0M total · starts 2027-28)"]);
+    // OKC: named ("Thunder") and tagged by Kyle's owners list: one deal.
+    expect(deals(t, OKC)).toEqual(["The @JasonN (OKC) Thunder extend Paul Reed for 4 years, guaranteeing him $96.75 million! :moneybag:"]);
+    // Indiana: the approved call-up supersedes its request; an unknown line is kept in plain words.
+    expect(deals(t, IND)).toEqual(["Indiana Pacers waived Jalen Smith", "Called up Leaky Black", "Placed Tobias Harris on IR"]);
+    expect(deals(t, TOR)).toEqual(["Signed Alex Morales to a G-League contract ($4,000)"]);
+    // Washington: its owner's call-up post and the feed's send-down; the commissioner's replies are no moves.
+    expect(deals(t, WAS2)).toEqual(["Sent down NaeQwan Tomlin", "Call up Javon Small "]);
+    expect(deals(t, MEM)).toEqual([]);
+    expect(t.unmatchedOwners).toEqual([]);
   });
 });

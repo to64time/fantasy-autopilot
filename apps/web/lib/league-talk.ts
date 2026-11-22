@@ -12,19 +12,31 @@ import { alreadyDraftedText, liveDraft, redraftAfter, redraftNote } from "./draf
 
 export type { IdeaTalk, LeagueTalk, TalkPost, TeamTalk };
 
-export const KIND_LABEL: Record<TalkPost["kind"], string> = { "trade-block": "Trade block", agent: "Agents", deal: "Finalized deal", "g-league-move": "G-League move", announcement: "Announcement", general: "General", dm: "DM", other: "Other" };
+export const KIND_LABEL: Record<TalkPost["kind"], string> = { "trade-block": "Trade block", agent: "Agents", deal: "Finalized deal", "g-league-move": "G-League move", news: "League news", transaction: "Roster move", announcement: "Announcement", general: "General", dm: "DM", other: "Other" };
 export const NEED_LABEL: Record<"G" | "F" | "C", string> = { G: "a guard", F: "a forward", C: "a center" };
 
-/** The posts to show: the window's, newest first, a team filter when one is set, the quiet channels folded away. */
+/**
+ * The posts to show: the window's, newest first, a team filter when one is set (its owners' posts, its DMs and the posts
+ * that record a deal of its: the site's feed, the agents' signings), the quiet channels folded away.
+ */
 export function talkPosts(talk: LeagueTalk, f: { team?: string; kinds?: ReadonlyArray<TalkPost["kind"]> }, limit = 40): TalkPost[] {
-  return talk.posts.filter((p) => (f.team ? p.teamId === f.team || p.withTeamId === f.team : true) && (f.kinds ? f.kinds.includes(p.kind) : true)).slice(0, limit);
+  return talk.posts.filter((p) => (f.team ? p.teamId === f.team || p.withTeamId === f.team || (p.aboutTeamIds ?? []).includes(f.team) : true) && (f.kinds ? f.kinds.includes(p.kind) : true)).slice(0, limit);
 }
 
-/** Teams heard from in the window, the most recent first; the rest after, alphabetical. */
+/** A team's last sign of life in the window: its owners' last post or its newest deal. */
+const lastActive = (t: TeamTalk) => Math.max(Date.parse(t.lastAt ?? "0") || 0, Date.parse(t.deals[0]?.at ?? "0") || 0);
+
+/** Teams heard from (a post or a deal) in the window, the most recent first; the rest after, alphabetical. */
 export function talkTeamsOrdered(talk: LeagueTalk, myTeamId: string | undefined): TeamTalk[] {
-  const heard = talk.teams.filter((t) => t.posts > 0 && t.teamId !== myTeamId).sort((a, b) => Date.parse(b.lastAt ?? "0") - Date.parse(a.lastAt ?? "0"));
-  const quiet = talk.teams.filter((t) => t.posts === 0 && t.teamId !== myTeamId).sort((a, b) => a.name.localeCompare(b.name));
+  const active = (t: TeamTalk) => t.posts > 0 || t.deals.length > 0;
+  const heard = talk.teams.filter((t) => active(t) && t.teamId !== myTeamId).sort((a, b) => lastActive(b) - lastActive(a));
+  const quiet = talk.teams.filter((t) => !active(t) && t.teamId !== myTeamId).sort((a, b) => a.name.localeCompare(b.name));
   return [...heard, ...quiet];
+}
+
+/** One deal for the team table: the feed's line from the team's side, else the players, else the post's start. */
+export function dealText(d: TeamTalk["deals"][number]): string {
+  return d.summary ?? (d.players.join(", ") || d.text.slice(0, 60));
 }
 
 /** One phrase of what a team says, for the map's "Says" column. */
