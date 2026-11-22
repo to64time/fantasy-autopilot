@@ -1,6 +1,7 @@
 /**
  * The League tab's league talk: the thumbs-up on a post drafts the Slack reply and the WordPress post as one by-hand
- * `trade_propose` row (Done / Skip), once; the idea picked for a post; the map's "says" phrase.
+ * `trade_propose` row (Done / Skip), once; the idea picked for a post; the map's "says" phrase; a team heard from only
+ * through its deals (the site's feed) listed with them, and its filter showing those posts.
  */
 import { describe, expect, it } from "vitest";
 import { actions, leagues } from "@fa/db";
@@ -8,7 +9,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import type { LeagueIdea } from "@fa/planner/nba-league";
 import type { TalkPost, TeamTalk } from "@fa/planner/nba-league-talk";
 import { eq } from "drizzle-orm";
-import { ideaForPost, likeTalkPost, saysText } from "../lib/league-talk";
+import { dealText, ideaForPost, likeTalkPost, saysText, talkPosts, talkTeamsOrdered } from "../lib/league-talk";
 
 const POR = "por0000000000001";
 const idea = (get: string, getName: string, me: number): LeagueIdea => ({ teamId: POR, teamName: "Portland Trail Blazers", timeline: "middle", give: ["poole"], get: [get], giveNames: ["Jordan Poole"], getNames: [getName], shape: "1-for-1", mePerGame: me, themPerGame: 0.2, meBySeason: [], themBySeason: [], salary: { verdict: "unchecked" } });
@@ -67,5 +68,24 @@ describe("league talk on the site", () => {
     expect(saysText(t)).toBe("listens on everyone; shopping Keegan Murray; wants a guard; offers picks");
     expect(saysText({ ...t, shopping: [], needs: [], offers: [], openToAll: false })).toBe("");
     expect(saysText(undefined)).toBe("");
+  });
+
+  it("lists a team heard from only through its deals, and its filter shows the posts that record them", () => {
+    const GSW = "gsw0000000000001";
+    const team = (teamId: string, name: string, over: Partial<TeamTalk> = {}): TeamTalk => ({ teamId, name, owners: [], posts: 0, shopping: [], needs: [], offers: [], openToAll: false, deals: [], dms: 0, ...over });
+    const trade = { at: "2026-11-19T22:24:01.000Z", text: ":left_right_arrow: *Trade* — …", players: ["Ja Morant"], postId: "w1", type: "trade" as const, summary: "Traded Spencer Jones to Portland Trail Blazers for Ja Morant" };
+    const feedPost: TalkPost = { ...post, id: "w1", at: trade.at, channel: { id: "CW", name: "woj-bombs", kind: "channel" }, kind: "news", author: "WOJ Bombs", teamId: undefined, teamName: undefined, shopping: [], mentions: [], aboutTeamIds: [GSW, POR] };
+    const talk = {
+      generatedAt: "2026-11-22T19:00:00.000Z", since: "2026-10-23", days: 30, unmatchedOwners: [], channels: [], agentPosts: [], notes: [],
+      posts: [feedPost, post],
+      teams: [team("bos", "Boston Celtics"), team(GSW, "Golden State Warriors", { deals: [trade] }), team(POR, "Portland Trail Blazers", { posts: 1, lastAt: post.at, deals: [trade] })],
+    };
+    // Golden State never posted, but traded on Nov 19: listed first (its newest sign of life), Boston last (quiet).
+    expect(talkTeamsOrdered(talk, undefined).map((t) => t.teamId)).toEqual([GSW, POR, "bos"]);
+    expect(talkPosts(talk, { team: GSW }).map((p) => p.id)).toEqual(["w1"]);
+    expect(talkPosts(talk, { team: POR }).map((p) => p.id)).toEqual(["w1", post.id]);
+    expect(dealText(trade)).toBe("Traded Spencer Jones to Portland Trail Blazers for Ja Morant");
+    expect(dealText({ at: trade.at, text: "Call up Javon Small", players: ["Javon Small"], postId: "c1" })).toBe("Javon Small");
+    expect(dealText({ at: trade.at, text: "Call up Pierre", players: [], postId: "c2" })).toBe("Call up Pierre");
   });
 });

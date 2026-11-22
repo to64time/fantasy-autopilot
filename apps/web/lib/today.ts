@@ -116,7 +116,7 @@ const NEWSY: ReadonlyArray<TalkPost["kind"]> = ["trade-block", "deal", "announce
 export function talkForMe(talk: Pick<LeagueTalk, "posts">, myTeamId: string | undefined, myPlayerIds: ReadonlySet<string>, limit = 4): { posts: TalkPost[]; aboutMe: boolean } {
   const newest = [...talk.posts].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const names = (p: TalkPost) => [...p.mentions, ...p.wants, ...p.shopping];
-  const aboutMe = newest.filter((p) => !p.mine && (names(p).some((m) => myPlayerIds.has(m.id) || (myTeamId !== undefined && m.teamId === myTeamId)) || (myTeamId !== undefined && p.withTeamId === myTeamId)));
+  const aboutMe = newest.filter((p) => !p.mine && (names(p).some((m) => myPlayerIds.has(m.id) || (myTeamId !== undefined && m.teamId === myTeamId)) || (myTeamId !== undefined && (p.withTeamId === myTeamId || (p.aboutTeamIds ?? []).includes(myTeamId)))));
   if (aboutMe.length) return { posts: aboutMe.slice(0, limit), aboutMe: true };
   return { posts: newest.filter((p) => !p.mine && NEWSY.includes(p.kind)).slice(0, limit), aboutMe: false };
 }

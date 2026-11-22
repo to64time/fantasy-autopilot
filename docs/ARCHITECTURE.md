@@ -379,7 +379,12 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `nba/league-talk.ts` (subpath `nba-league-talk`: `parseLeagueTalk`: each Slack post's kind by its channel, the poster's
   team by a unique franchise match or `leagues/hawks/slack.json` `owners` (and `notTeams`, accounts that are no franchise, Nov 5 2026), the players named by full name / a listed
   nickname / a unique last name that is not an everyday word, shopping / wants / needs / offers / listens-on-everyone by
-  the sentence, per team over 30 days; `rankIdeasByTalk`: a team shopping a player we would get first; `talkPushes`: a
+  the sentence, per team over 30 days; each team's deals from the site's feed first (`feedDeals`: WOJ Bombs' fixed
+  lines in #woj-bombs and #rostertransactions, kinds `news` / `transaction`: trades from both sides, signings,
+  extensions, call-ups, send-downs, two-way, IR, G-League signings; a request superseded by its approval), then the
+  agents' finalized-deal posts by franchise name or owner tag (`<@U…>` → the owner's team; one the feed lists within 3
+  days is counted once), then an owner's own call-up post; `aboutTeamIds` on each post that records a deal; the tags
+  shown as "@<display name>" (Nov 22 2026); `rankIdeasByTalk`: a team shopping a player we would get first; `talkPushes`: a
   new post naming a target or a need a sell fills, once per post; `draftSlackReply`); `lib/hawks-slack.ts` (`readSlack`:
   the `hawks-slack` schedule hourly 6 AM-11 PM PT, straight from Trigger.dev (Slack's API with its token is not a
   scrape), `slack-messages` snapshots (90-day backfill first, no pushes then), `hawks-league-talk`, `hawks-talk-pushed`;
@@ -470,7 +475,8 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `trade_propose` row (`alerted`, Done / Skip) carrying the WordPress post (`draftTradePost`) that Kyle edits and posts
   himself, 👎 → a declined note by names; the free agents (`components/FreeAgents.tsx`, `lib/free-agents.ts`: both
   lists, every route, 👍 with a route picker → a by-hand `contract` row with the drafted post); **League talk**
-  (`components/LeagueTalk.tsx`, `lib/league-talk.ts`: the teams heard from on Slack with what they say, the posts with
+  (`components/LeagueTalk.tsx`, `lib/league-talk.ts`: the teams heard from on Slack (a post or a deal) with what they
+  say and their three newest deals in a line each (`dealText`), the posts with
   their tags and a link into Slack, the Trade Desk's best open idea per post with 👍 → `likeTalkPost`: a by-hand
   `trade_propose` row carrying the Slack reply (`slackDraft`) and the WordPress post, which Kyle sends and posts himself;
   the map's "Says" column; "they are shopping X" on the ideas); the drafted posts (with the Slack message when one was
