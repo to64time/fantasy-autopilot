@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4j, Sun Nov 22 (11:25 AM-1:50 PM PST) — can you read Slack; every team's deals; FODS cap tables; salary in the ideas (branch `claude/practical-goodall-d1b6r3`)
+## Session 4j, Sun Nov 22 (11:25 AM-2:35 PM PST) — can you read Slack; every team's deals; FODS cap tables; salary in the ideas (branch `claude/practical-goodall-d1b6r3`)
 - **Kyle: "what i want to work on is can you read slack".** Yes, both ways: production reads it hourly (77
   `slack-messages` reads since Oct 30, the last 10:42 AM PST, the Oct 29 `slack-login-required` long resolved; the
   latest talk: 210 posts in 30 days, 12 channels, no poster unmatched), and this chat's claude.ai Slack connector
@@ -45,6 +45,13 @@ entries as they were written.
   `trades.salaryCost: "shadow"` (the net-ranked `salaryIdeas` saved beside), "after salary" on the League tab. Tests: a
   by-hand cost (14.25 a game), shadow = the same ideas, ranked by the net the cheaper player first, the real pages'
   salaries (Peterson to the dollar). Planner, worker and site: 60 files, 452 tests.
+- **Kyle: "yes open the pr and merge when ci passes"** (PR #137), then **"add salary to the brainstorm too"**:
+  `brainstormTrades` `salaryCost` (every version carries the cost; a withheld share counted back; "on" picks the versions
+  by the net), the worker's shadow `salaryIdeas` on `hawks-brainstorm`, "after salary" on the Brainstorm page; added to
+  #137 (one CI run for both). Kyle asked again for Golden State's deals: the talk had not rebuilt (no new Slack message
+  since 10:42 AM PST); the four the parser gives from the stored posts were shown (the Morant trade, three signings).
+  Kyle: "write me a etailed summary of everything u did" (given in chat). #137 merged 2:32 PM PST, Deploy jobs run 61
+  green 2:34 PM; Kyle: "open the pr for the handoff and merge it".
 
 ## Session 4h, continued, Sun Nov 22 (midnight-10:55 AM PST) — the FODS proof; why Sunday's lineup was late (branch `claude/exciting-hawking-boadf9`)
 - **Midnight PT:** the 11:39 PM FODS read, with no cookie, signed in with the stored login (handoff in PR #132, Kyle:
