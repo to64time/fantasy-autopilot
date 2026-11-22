@@ -5,7 +5,7 @@
  * read. The site asks with a `read_requests` row and starts `hawks-read` with the token in `task_tokens`; the
  * quarter-hour executor pass starts any request the site could not.
  */
-import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable } from "@fa/connector-fods";
+import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -24,17 +24,33 @@ export const READ_TOKEN_TTL_MS = 26 * 3_600_000;
 
 export class MissingFodsCookieError extends Error {
   constructor() {
-    super("Missing environment variable FODS_COOKIE (Kyle's FODS session cookie; docs/SETUP.md §10)");
+    super("Missing FODS_USERNAME / FODS_PASSWORD (Kyle's FODS login) and FODS_COOKIE on Trigger.dev (docs/SETUP.md §10)");
     this.name = "MissingFodsCookieError";
   }
 }
 
-/** Kyle's FODS session for a cloud read: page loads in a Browserless browser holding FODS_COOKIE; GETs only. */
-export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser> } = {}): BrowserFodsBrowser {
-  const cookie = process.env.FODS_COOKIE;
-  if (!cookie) throw new MissingFodsCookieError();
-  if (!opts.connect && !process.env.BROWSERLESS_TOKEN) throw new MissingBrowserlessTokenError();
-  return new BrowserFodsBrowser({ connect: opts.connect ?? (connectBrowserless as unknown as () => Promise<FodsRemoteBrowser>), cookie, userAgent: env.fantraxUserAgent() });
+/**
+ * Kyle's FODS login from Trigger.dev (FODS_USERNAME / FODS_PASSWORD; Kyle, Nov 21 2026: "could i give you my log in
+ * details so you could just log in when needed", then "Store my login"), or none. Both or nothing: half a login is no
+ * login.
+ */
+export function fodsLogin(e: Record<string, string | undefined> = process.env): FodsLogin | undefined {
+  const username = e.FODS_USERNAME?.trim();
+  const password = e.FODS_PASSWORD;
+  return username && password ? { username, password } : undefined;
+}
+
+/**
+ * Kyle's FODS session for a cloud read: page loads in a Browserless browser holding FODS_COOKIE when there is one,
+ * signing in with the stored login when FODS asks (once per run, on FODS's own form); GETs only.
+ */
+export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser>; env?: Record<string, string | undefined> } = {}): BrowserFodsBrowser {
+  const e = opts.env ?? process.env;
+  const cookie = e.FODS_COOKIE?.trim() || undefined;
+  const login = fodsLogin(e);
+  if (!cookie && !login) throw new MissingFodsCookieError();
+  if (!opts.connect && !e.BROWSERLESS_TOKEN) throw new MissingBrowserlessTokenError();
+  return new BrowserFodsBrowser({ connect: opts.connect ?? (connectBrowserless as unknown as () => Promise<FodsRemoteBrowser>), cookie, login, userAgent: env.fantraxUserAgent() });
 }
 
 /** The page without its scripts, styles and runs of blank space: what is kept to check an unverified parser. */
@@ -188,8 +204,9 @@ export async function readHawksTeam(db: Db, deps: { teamId: string; now: Date; o
 
 /** A failed read in one line for the site, and whether it is FODS asking for a sign-in (an exception for Kyle). */
 export function readFailure(e: unknown): { note: string; fodsSignIn?: boolean } {
-  if (e instanceof MissingFodsCookieError) return { note: "FODS_COOKIE is not set on Trigger.dev (Production): add Kyle's FODS cookie (docs/SETUP.md §10)", fodsSignIn: true };
-  if (e instanceof FodsLoginRequiredError) return { note: `FODS asked for a sign-in, so nothing was read: refresh FODS_COOKIE on Trigger.dev (docs/SETUP.md §10). ${e.message}`, fodsSignIn: true };
+  if (e instanceof MissingFodsCookieError) return { note: "No FODS login on Trigger.dev (Production): add FODS_USERNAME and FODS_PASSWORD (or FODS_COOKIE) (docs/SETUP.md §10)", fodsSignIn: true };
+  if (e instanceof FodsSignInRefusedError || e instanceof FodsSignInStoppedError) return { note: `Nothing was read. ${e.message} (docs/SETUP.md §10)`, fodsSignIn: true };
+  if (e instanceof FodsLoginRequiredError) return { note: `FODS asked for a sign-in, so nothing was read: add FODS_USERNAME / FODS_PASSWORD on Trigger.dev, or refresh FODS_COOKIE (docs/SETUP.md §10). ${e.message}`, fodsSignIn: true };
   if (e instanceof FodsBrowserUnavailableError || e instanceof FantraxBrowserUnavailableError) return { note: `Browserless could not open a browser, so nothing was read; ask again later. ${e.message}` };
   if (e instanceof MissingFantraxCookieError || e instanceof FantraxLoginRequiredError) return { note: `Fantrax asked for a sign-in, so nothing was read: refresh FANTRAX_COOKIE (docs/SETUP.md §8); the Hawks plan run raises it too. ${(e as Error).message}` };
   if (e instanceof MissingBrowserlessTokenError) return { note: e.message };
@@ -242,9 +259,9 @@ export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promis
       } finally {
         await fods.close();
       }
-      // FODS let the read in: the sign-in its exception was waiting for has happened (a fresh FODS_COOKIE), so it
-      // closes by itself instead of waiting on the Exceptions page (Nov 21 2026, after the cookie was refreshed).
-      const n = await resolveOpenExceptions(db, HAWKS_LEAGUE, "fods-login-required", "FODS read signed in again (fresh FODS_COOKIE)");
+      // FODS let the read in: the sign-in its exception was waiting for has happened (the stored login or a fresh
+      // FODS_COOKIE), so it closes by itself instead of waiting on the Exceptions page (Nov 21 2026).
+      const n = await resolveOpenExceptions(db, HAWKS_LEAGUE, "fods-login-required", "FODS read signed in again");
       if (n) note += `; closed ${n} FODS sign-in exception(s)`;
     } else if (req.kind === "fantrax-team") {
       if (!req.target || !FANTRAX_TEAM_ID.test(req.target)) throw new Error(`not a Fantrax team id: ${req.target ?? "(none)"}`);
@@ -258,7 +275,7 @@ export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promis
     if (f.fodsSignIn) {
       // Not blocking: a stale FODS cookie stops the salary reads, never the lineups.
       const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE, kind: "fods-login-required", message: f.note, blocks: false });
-      if (raised.created) await deps.notify?.("Hawks: FODS needs a sign-in", "The salary read could not sign in to FODS. Refresh FODS_COOKIE on Trigger.dev (docs/SETUP.md §10); lineups are not affected.").catch(() => undefined);
+      if (raised.created) await deps.notify?.("Hawks: FODS needs a sign-in", `The salary read could not sign in to FODS: ${f.note} Lineups are not affected.`).catch(() => undefined);
     }
     return { status: "failed", note: f.note, request: req };
   }

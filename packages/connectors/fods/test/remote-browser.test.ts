@@ -1,10 +1,26 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsRemoteBrowser, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, ReadOnlyFodsBrowserError, RecordedBrowser, cookiesFromHeader, readLeagueCap } from "../src/index";
+import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsRemoteBrowser, type FodsRemotePage, FodsSignInRefusedError, FodsSignInStoppedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, ReadOnlyFodsBrowserError, RecordedBrowser, asksForCode, cookiesFromHeader, readLeagueCap, signInForm } from "../src/index";
 
 const root = join(import.meta.dirname, "../../../..");
 const myTeam = readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20.html"), "utf8");
+
+const noForm: Pick<FodsRemotePage, "fill" | "click" | "press" | "check" | "waitForURL"> = {
+  fill: async () => {
+    throw new Error("typed into a page without a stored login");
+  },
+  click: async () => {
+    throw new Error("clicked without a stored login");
+  },
+  press: async () => {
+    throw new Error("pressed a key without a stored login");
+  },
+  check: async () => {
+    throw new Error("ticked a box without a stored login");
+  },
+  waitForURL: async () => undefined,
+};
 
 function fakeRemote(pages: Record<string, { status: number; html: string; finalUrl?: string }>) {
   const log = { connects: 0, closes: 0, cookies: [] as Array<{ name: string; value: string; url: string }>, gotos: [] as string[], userAgent: undefined as string | undefined };
@@ -16,7 +32,9 @@ function fakeRemote(pages: Record<string, { status: number; html: string; finalU
         log.userAgent = o.userAgent;
         return {
           addCookies: async (c) => void log.cookies.push(...c),
+          cookies: async () => [],
           newPage: async () => ({
+            ...noForm,
             goto: async (url) => {
               log.gotos.push(url);
               current = url;
@@ -95,6 +113,7 @@ describe("BrowserFodsBrowser", () => {
 
   it("refuses an empty cookie", () => {
     expect(() => new BrowserFodsBrowser({ connect: fakeRemote({}).connect, cookie: "  " })).toThrow(/empty/);
+    expect(() => new BrowserFodsBrowser({ connect: fakeRemote({}).connect, login: { username: " ", password: "" } })).toThrow(/no FODS login/);
     expect(cookiesFromHeader("a=1; b=2=3")).toEqual([{ name: "a", value: "1" }, { name: "b", value: "2=3" }]);
   });
 });
@@ -104,5 +123,179 @@ describe("readLeagueCap on recorded pages", () => {
     const read = await readLeagueCap(new RecordedBrowser({ [MY_TEAM_URL]: myTeam }));
     expect(read.myTeam.team).toBe("Atlanta Hawks");
     expect(read.rostersError).toMatch(/404/);
+  });
+});
+
+// A Django-style sign-in page, as FODS redirects to it (`/login?next=/nba/my-team`).
+const LOGIN_URL = "https://frontofficedynastysports.com/login?next=%2Fnba%2Fmy-team";
+const loginPage = (extra = "") => `<html><body><header><form action="/search"><input type="text" name="q"></form></header>
+<form method="post" action="/login?next=%2Fnba%2Fmy-team"><input type="hidden" name="csrfmiddlewaretoken" value="t">
+<label>Username <input type="text" name="username" autocomplete="username" required></label>
+<label>Password <input type="password" name="password" required></label>
+<label><input type="checkbox" name="remember_me"> Remember me</label>${extra}
+<button type="submit">Sign in</button></form></body></html>`;
+
+/** A FODS stand-in with a session: signed out until the stored login is typed and sent; the session cookie then signs in later connections. */
+function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: string; signInOrigin?: string } = {}) {
+  const log = { connects: 0, closes: 0, typed: [] as Array<{ selector: string; value: string; url: string }>, checked: [] as string[], submits: 0, added: [] as string[] };
+  const connect = async (): Promise<FodsRemoteBrowser> => {
+    log.connects++;
+    return {
+      newContext: async () => {
+        const jar = new Map<string, string>();
+        return {
+          addCookies: async (c) => {
+            for (const x of c) {
+              jar.set(x.name, x.value);
+              log.added.push(`${x.name}=${x.value}`);
+            }
+          },
+          cookies: async () => [...jar].map(([name, value]) => ({ name, value })),
+          newPage: async () => {
+            let current = "";
+            let html = "";
+            let pending: { pred: (u: URL) => boolean; res: () => void; rej: (e: Error) => void } | undefined;
+            const signedIn = () => jar.get("sessionid") === "fresh";
+            const load = (url: string): number => {
+              const u = new URL(url);
+              if (u.pathname === "/nba/my-team") {
+                if (signedIn()) {
+                  current = url;
+                  html = myTeam;
+                } else {
+                  current = opts.signInOrigin ? `${opts.signInOrigin}/login` : LOGIN_URL;
+                  html = loginPage(opts.loginExtra);
+                }
+                return 200;
+              }
+              if (u.pathname === "/login") {
+                current = opts.signInOrigin ? `${opts.signInOrigin}/login` : url;
+                html = loginPage(opts.loginExtra);
+                return 200;
+              }
+              current = url;
+              html = "";
+              return 404;
+            };
+            const fields = new Map<string, string>();
+            const submit = () => {
+              log.submits++;
+              if (fields.get('input[name="username"]') === "kyle" && fields.get('input[name="password"]') === (opts.password ?? "hunter2")) {
+                if (opts.afterSubmit) {
+                  html = opts.afterSubmit;
+                  current = "https://frontofficedynastysports.com/login/verify";
+                } else {
+                  jar.set("sessionid", "fresh");
+                  load(MY_TEAM_URL);
+                }
+              } else html = loginPage('<p class="error">Please enter a correct username and password.</p>');
+              if (pending) (pending.pred(new URL(current)) ? pending.res : () => pending!.rej(new Error("timeout")))();
+            };
+            return {
+              goto: async (url) => {
+                const status = load(url);
+                return { status: () => status };
+              },
+              url: () => current,
+              content: async () => html,
+              fill: async (selector, value) => {
+                log.typed.push({ selector, value, url: current });
+                fields.set(selector, value);
+              },
+              check: async (selector) => void log.checked.push(selector),
+              click: async () => submit(),
+              press: async () => submit(),
+              waitForURL: (pred) => new Promise<void>((res, rej) => void (pending = { pred, res, rej })),
+            };
+          },
+        };
+      },
+      close: async () => void log.closes++,
+    };
+  };
+  return { connect, log };
+}
+
+describe("BrowserFodsBrowser with Kyle's stored login (Nov 21 2026)", () => {
+  const login = { username: "kyle", password: "hunter2" };
+
+  it("reads the sign-in form: the username beside the password, remember me, the submit button, no CAPTCHA", () => {
+    expect(signInForm(loginPage())).toEqual({
+      user: 'input[name="username"]',
+      password: 'input[name="password"]',
+      remember: 'input[name="remember_me"]',
+      submit: expect.stringContaining('form:has(input[type="password"]) button'),
+      captcha: false,
+    });
+    expect(signInForm(myTeam)).toBeUndefined();
+    expect(signInForm(loginPage('<div class="g-recaptcha" data-sitekey="x"></div>'))?.captcha).toBe(true);
+    expect(asksForCode('<input name="otp" autocomplete="one-time-code">')).toBe(true);
+    expect(asksForCode(myTeam)).toBe(false);
+  });
+
+  it("signs in on FODS's own form when the page bounces to it, once, and keeps the session for the next connections", async () => {
+    let t = 0;
+    const { connect, log } = fakeFods();
+    const b = new BrowserFodsBrowser({ connect, login, clock: () => t });
+    const page = await b.get(MY_TEAM_URL);
+    expect(page.html).toBe(myTeam);
+    expect(b.signIns).toBe(1);
+    expect(log.submits).toBe(1);
+    expect(log.typed).toEqual([
+      { selector: 'input[name="username"]', value: "kyle", url: LOGIN_URL },
+      { selector: 'input[name="password"]', value: "hunter2", url: LOGIN_URL },
+    ]);
+    expect(log.checked).toEqual(['input[name="remember_me"]']);
+    // A later connection (past the 30 s budget) carries the signed-in cookie and types nothing.
+    t += 31_000;
+    expect((await b.get(MY_TEAM_URL)).html).toBe(myTeam);
+    expect(log.added).toContain("sessionid=fresh");
+    expect(log.submits).toBe(1);
+    await b.close();
+  });
+
+  it("uses a working cookie first and never types the login while it holds", async () => {
+    const { connect, log } = fakeFods();
+    const b = new BrowserFodsBrowser({ connect, cookie: "sessionid=fresh", login });
+    expect((await b.get(MY_TEAM_URL)).html).toBe(myTeam);
+    expect(log.typed).toEqual([]);
+    expect(b.signIns).toBe(0);
+  });
+
+  it("a refused login stops the read after one try: no second attempt, no lockout", async () => {
+    const { connect, log } = fakeFods({ password: "changed" });
+    const b = new BrowserFodsBrowser({ connect, cookie: "sessionid=stale", login });
+    const err = await b.get(MY_TEAM_URL).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(FodsSignInRefusedError);
+    expect(err).toBeInstanceOf(LoginRequiredError);
+    expect((err as Error).message).not.toContain("hunter2");
+    expect(log.submits).toBe(1);
+    expect(log.closes).toBeGreaterThan(0);
+    // The same run never types it again.
+    await expect(b.get(MY_TEAM_URL)).rejects.toBeInstanceOf(FodsSignInRefusedError);
+    expect(log.submits).toBe(1);
+  });
+
+  it("a CAPTCHA on the sign-in page, or a code asked after the password, stops it: nothing answered", async () => {
+    const captcha = fakeFods({ loginExtra: '<div class="cf-turnstile" data-sitekey="x"></div>' });
+    await expect(new BrowserFodsBrowser({ connect: captcha.connect, login }).get(MY_TEAM_URL)).rejects.toBeInstanceOf(FodsSignInStoppedError);
+    expect(captcha.log.typed).toEqual([]);
+    const code = fakeFods({ afterSubmit: '<form><input name="otp" autocomplete="one-time-code"><button>Verify</button></form>' });
+    const err = await new BrowserFodsBrowser({ connect: code.connect, login }).get(MY_TEAM_URL).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(FodsSignInStoppedError);
+    expect((err as Error).message).toMatch(/code after the password/);
+  });
+
+  it("never types the login into a sign-in page off FODS", async () => {
+    const { connect, log } = fakeFods({ signInOrigin: "https://accounts.example.com" });
+    const err = await new BrowserFodsBrowser({ connect, login }).get(MY_TEAM_URL).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LoginRequiredError);
+    expect(log.typed).toEqual([]);
+  });
+
+  it("without a stored login a sign-in page stops the read as before", async () => {
+    const { connect, log } = fakeFods();
+    await expect(new BrowserFodsBrowser({ connect, cookie: "sessionid=stale" }).get(MY_TEAM_URL)).rejects.toBeInstanceOf(LoginRequiredError);
+    expect(log.typed).toEqual([]);
   });
 });

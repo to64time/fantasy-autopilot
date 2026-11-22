@@ -101,8 +101,12 @@ When a change alters what a section below says, update the section in the same c
   and the going rate stays off; `verified` = all 30 cards, each matching its count, every non-G-League salary and every card total read, no duplicate card (`problems` says why not; audit BUG-018); the raw page is kept when a read
   does not check out, else once a week), `parseCapTablePage` (**unverified**: no capture yet),
   `readLeagueCap` / `readTeamCapTable` (`cap-read.ts`), `BrowserFodsBrowser`
-  (`remote-browser.ts`: page loads in a Browserless context holding `FODS_COOKIE`, a sign-in page or bot check is
-  `LoginRequiredError`, every POST refused).
+  (`remote-browser.ts`: page loads in a Browserless context holding `FODS_COOKIE`, every POST refused; a bot check is
+  `LoginRequiredError`; a sign-in page is too unless Kyle's stored login is given (Nov 21 2026; the worker's `fodsLogin`
+  reads `FODS_USERNAME` / `FODS_PASSWORD`): then `signInForm` finds FODS's own form (the username beside the password,
+  "remember me", the submit button), the login is typed once per run on a fresh connection and only on FODS's origin,
+  and the signed-in cookies carry to the next connections; a refused login is `FodsSignInRefusedError`, a CAPTCHA or a
+  code asked after the password (`asksForCode`) `FodsSignInStoppedError`, both a `fods-login-required` exception).
 - `packages/ingest/src/nba` — the NBA sources (`docs/NBA-DATA-SOURCES.md`): sportsdataverse's ESPN-derived releases
   (schedule with Eastern game day and tip-off, injuries and depth charts as daily parquet snapshots, player box scores
   in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, only games between

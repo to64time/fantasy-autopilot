@@ -6,9 +6,13 @@
  * from FODS, read in the cloud).
  *
  * Browserless's free plan closes a connection after 60 s and bills each started 30 s: the connection is reopened
- * before a load once it is `budgetMs` old, and the jobs close it as soon as their reads are done. A sign-in page or a
- * bot check stops the read (`LoginRequiredError`); nothing is ever typed into either. The browser is typed
- * structurally (the few Playwright methods used), so this package needs no browser dependency.
+ * before a load once it is `budgetMs` old, and the jobs close it as soon as their reads are done. A bot check stops the
+ * read (`LoginRequiredError`) and nothing is ever typed into it. A sign-in page stops it too, unless Kyle's login is
+ * given (Kyle, Nov 21 2026: "could i give you my log in details so you could just log in when needed", then "Store my
+ * login"): then it is typed into FODS's own sign-in form, once per run and nowhere else, and a CAPTCHA, a 2-step code
+ * or a refused login stops the read instead of trying again (CLAUDE.md hard rule 6; no lockout from retries). The
+ * signed-in cookies carry over to the next connection. The browser is typed structurally (the few Playwright methods
+ * used), so this package needs no browser dependency.
  */
 import { type FetchedPage, FODS_ORIGIN, type FodsBrowser, LoginRequiredError, isSignInPage } from "./browser";
 
@@ -22,11 +26,98 @@ export interface FodsRemotePage {
   goto(url: string, options: { waitUntil: "domcontentloaded"; timeout: number }): Promise<{ status(): number } | null>;
   url(): string;
   content(): Promise<string>;
+  /** The sign-in form only (with Kyle's stored login). */
+  fill(selector: string, value: string, options: { timeout: number }): Promise<void>;
+  click(selector: string, options: { timeout: number }): Promise<void>;
+  press(selector: string, key: string, options: { timeout: number }): Promise<void>;
+  check(selector: string, options: { timeout: number }): Promise<void>;
+  waitForURL(url: (url: URL) => boolean, options: { timeout: number; waitUntil: "domcontentloaded" }): Promise<void>;
 }
 /** The Playwright `BrowserContext` methods used. */
 export interface FodsRemoteContext {
   addCookies(cookies: Array<{ name: string; value: string; url: string }>): Promise<void>;
+  /** The context's cookies for these urls (after a sign-in, to carry them to the next connection). */
+  cookies(urls: string[]): Promise<Array<{ name: string; value: string }>>;
   newPage(): Promise<FodsRemotePage>;
+}
+
+/** Kyle's FODS login for the cloud browser (FODS_USERNAME / FODS_PASSWORD on Trigger.dev; never in the repo, the database or a log). */
+export interface FodsLogin {
+  username: string;
+  password: string;
+}
+
+/** The stored login was typed and FODS did not take it (a changed password, a wrong username): never retried in the run. */
+export class FodsSignInRefusedError extends LoginRequiredError {
+  constructor(detail: string) {
+    super(`${FODS_ORIGIN}/login`);
+    this.message = `FODS did not accept the stored login (${detail}): check FODS_USERNAME / FODS_PASSWORD on Trigger.dev. It is tried once per run, so a wrong password never locks the account.`;
+    this.name = "FodsSignInRefusedError";
+  }
+}
+
+/** FODS's sign-in asked for something only Kyle can give (a CAPTCHA, a 2-step code) or had no form to fill: never answered. */
+export class FodsSignInStoppedError extends LoginRequiredError {
+  constructor(detail: string) {
+    super(`${FODS_ORIGIN}/login`);
+    this.message = `FODS's sign-in stopped the read: ${detail}. Nothing was answered; sign in to FODS yourself (and refresh FODS_COOKIE) until it clears.`;
+    this.name = "FodsSignInStoppedError";
+  }
+}
+
+const SIGN_IN_PATH = /^\/(login|signin|sign-in|auth)(\/|$)/i;
+
+/** The attributes of one HTML tag (`<input type="x" name='y' required>`), names lowercased. */
+function attrsOf(tag: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of tag.matchAll(/([a-zA-Z_:][-a-zA-Z0-9_:.]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g)) {
+    const name = m[1]!.toLowerCase();
+    if (name === "input") continue;
+    out[name] = m[2] ?? m[3] ?? m[4] ?? "";
+  }
+  return out;
+}
+
+export interface SignInForm {
+  /** CSS selectors on the sign-in page. */
+  user?: string;
+  password: string;
+  remember?: string;
+  submit?: string;
+  /** A CAPTCHA on the form: never answered. */
+  captcha: boolean;
+}
+
+/**
+ * The sign-in form on a FODS page, read from its HTML: the password field, the username (or email) field beside it, a
+ * "remember me" box when there is one, and the submit button. Undefined when the page has no password field.
+ */
+export function signInForm(html: string): SignInForm | undefined {
+  const forms = [...html.matchAll(/<form\b[\s\S]*?<\/form>/gi)].map((m) => m[0]);
+  const scope = forms.find((f) => /<input\b[^>]*\btype\s*=\s*["']?password/i.test(f)) ?? html;
+  const inputs = [...scope.matchAll(/<input\b[^>]*>/gi)].map((m) => attrsOf(m[0]));
+  const pass = inputs.find((a) => (a.type ?? "").toLowerCase() === "password");
+  if (!pass) return undefined;
+  const sel = (a: Record<string, string>, fallback: string) => (a.name ? `input[name="${a.name}"]` : a.id ? `input[id="${a.id}"]` : fallback);
+  const fieldy = (a: Record<string, string>) => ["", "text", "email"].includes((a.type ?? "").toLowerCase());
+  const named = (a: Record<string, string>, re: RegExp) => re.test(`${a.name ?? ""} ${a.id ?? ""} ${a.autocomplete ?? ""}`);
+  const notUser = /csrf|token|next|search|otp|code/i;
+  const candidates = inputs.filter((a) => fieldy(a) && !named(a, notUser));
+  const user = candidates.find((a) => (a.type ?? "").toLowerCase() === "email" || named(a, /user|email|login|account/i)) ?? candidates[0];
+  const remember = inputs.find((a) => (a.type ?? "").toLowerCase() === "checkbox" && named(a, /remember|keep|persist|stay/i));
+  const hasSubmit = /<button\b(?![^>]*\btype\s*=\s*["']?(?:button|reset))[^>]*>|<input\b[^>]*\btype\s*=\s*["']?submit/i.test(scope);
+  return {
+    ...(user ? { user: sel(user, 'input[type="email"]') } : {}),
+    password: sel(pass, 'input[type="password"]'),
+    ...(remember ? { remember: sel(remember, 'input[type="checkbox"]') } : {}),
+    ...(hasSubmit ? { submit: 'form:has(input[type="password"]) button:not([type="button"]):not([type="reset"]), form:has(input[type="password"]) input[type="submit"]' } : {}),
+    captcha: /g-recaptcha|recaptcha\/api|h-captcha|hcaptcha|cf-turnstile|challenges\.cloudflare\.com\/turnstile/i.test(html),
+  };
+}
+
+/** A page asking for a one-time code after the password (2-step sign-in): never answered. */
+export function asksForCode(html: string): boolean {
+  return /autocomplete\s*=\s*["']?one-time-code|name\s*=\s*["']?(otp|totp|mfa_code|two_factor|2fa)\b|two-factor|2-step|verification code|authenticator app/i.test(html);
 }
 /** The Playwright `Browser` methods used (connectOverCDP's result). */
 export interface FodsRemoteBrowser {
@@ -78,17 +169,28 @@ export function busyAnswer(status: number): string | undefined {
 
 export class BrowserFodsBrowser implements FodsBrowser {
   private browser?: FodsRemoteBrowser;
+  private context?: FodsRemoteContext;
   private page?: FodsRemotePage;
   private openedAt = 0;
-  private readonly cookies: Array<{ name: string; value: string }>;
+  private cookies: Array<{ name: string; value: string }>;
+  /** Whether the stored login was typed in this run (once at most). */
+  private signInTried = false;
   /** Connections opened so far (Browserless bills each started 30 s of one). */
   connections = 0;
+  /** Sign-ins made with the stored login in this run. */
+  signIns = 0;
 
   constructor(
-    private readonly opts: { connect: () => Promise<FodsRemoteBrowser>; cookie: string; userAgent?: string; budgetMs?: number; timeoutMs?: number; clock?: () => number },
+    private readonly opts: { connect: () => Promise<FodsRemoteBrowser>; cookie?: string; login?: FodsLogin; userAgent?: string; budgetMs?: number; timeoutMs?: number; clock?: () => number },
   ) {
-    this.cookies = cookiesFromHeader(opts.cookie);
-    if (!this.cookies.length) throw new Error("FODS cookie is empty (expected name=value; name=value)");
+    this.cookies = opts.cookie ? cookiesFromHeader(opts.cookie) : [];
+    const login = opts.login && opts.login.username.trim() && opts.login.password ? opts.login : undefined;
+    if (!this.cookies.length && !login) throw new Error("FODS cookie is empty (expected name=value; name=value) and no FODS login is given");
+  }
+
+  private get login(): FodsLogin | undefined {
+    const l = this.opts.login;
+    return l && l.username.trim() && l.password ? l : undefined;
   }
 
   private now(): number {
@@ -109,11 +211,70 @@ export class BrowserFodsBrowser implements FodsBrowser {
       await this.close();
       throw new FodsBrowserUnavailableError(`${abs.toString()} (${busy})`);
     }
+    if (!blocked && isSignInPage(page) && this.login) {
+      if (this.signInTried) {
+        await this.close();
+        throw new FodsSignInRefusedError("FODS asked for a sign-in again right after it");
+      }
+      await this.signIn(page.finalUrl);
+      return this.get(url);
+    }
     if (blocked || isSignInPage(page)) {
       await this.close();
       throw new LoginRequiredError(blocked ? `${abs.toString()} (${blocked})` : page.finalUrl);
     }
     return page;
+  }
+
+  /**
+   * Sign in with the stored login on a fresh connection (the sign-in and the page after it fit the 60 s cap), on FODS's
+   * own sign-in page only; keep the signed-in cookies for the next connections. Once per run: a second sign-in page, a
+   * refused login, a CAPTCHA or a code request stops the read.
+   */
+  private async signIn(signInUrl: string): Promise<void> {
+    this.signInTried = true;
+    const login = this.login!;
+    const timeout = this.opts.timeoutMs ?? FODS_LOAD_TIMEOUT_MS;
+    const at = new URL(signInUrl, FODS_ORIGIN);
+    if (at.origin !== FODS_ORIGIN) {
+      await this.close();
+      throw new LoginRequiredError(`${at.origin}${at.pathname} (a sign-in off FODS: the login is never typed there)`);
+    }
+    await this.reopen();
+    const res = await this.page!.goto(at.toString(), { waitUntil: "domcontentloaded", timeout });
+    const here = new URL(this.page!.url(), FODS_ORIGIN);
+    const html = await this.page!.content();
+    const stop = async (e: Error) => {
+      await this.close();
+      return e;
+    };
+    // The login goes into FODS's own page and nowhere else.
+    if (here.origin !== FODS_ORIGIN) throw await stop(new LoginRequiredError(`${here.origin}${here.pathname} (a sign-in off FODS: the login is never typed there)`));
+    const blocked = botCheck(res?.status() ?? 0, html);
+    if (blocked) throw await stop(new FodsSignInStoppedError(blocked));
+    const form = signInForm(html);
+    if (!form) throw await stop(new FodsSignInStoppedError(`no sign-in form on ${here.pathname}`));
+    if (form.captcha) throw await stop(new FodsSignInStoppedError("a CAPTCHA on FODS's sign-in page"));
+    if (!form.user) throw await stop(new FodsSignInStoppedError(`no username field beside the password on ${here.pathname}`));
+    const p = this.page!;
+    await p.fill(form.user, login.username, { timeout });
+    await p.fill(form.password, login.password, { timeout });
+    if (form.remember) await p.check(form.remember, { timeout }).catch(() => undefined);
+    const left = p.waitForURL((u) => !SIGN_IN_PATH.test(u.pathname), { timeout, waitUntil: "domcontentloaded" }).then(
+      () => true,
+      () => false,
+    );
+    if (form.submit) await p.click(form.submit, { timeout });
+    else await p.press(form.password, "Enter", { timeout });
+    const moved = await left;
+    const after = await p.content();
+    if (asksForCode(after)) throw await stop(new FodsSignInStoppedError("FODS asked for a code after the password (a 2-step sign-in)"));
+    const check = botCheck(200, after);
+    if (check) throw await stop(new FodsSignInStoppedError(check));
+    if (!moved || isSignInPage({ html: after, finalUrl: p.url(), status: 200, fetchedAt: new Date(this.now()) })) throw await stop(new FodsSignInRefusedError("FODS showed its sign-in page again"));
+    this.signIns++;
+    const jar = await this.context!.cookies([`${FODS_ORIGIN}/`]);
+    if (jar.length) this.cookies = jar.map((c) => ({ name: c.name, value: c.value }));
   }
 
   async postJson(url: string): Promise<FetchedPage> {
@@ -127,7 +288,8 @@ export class BrowserFodsBrowser implements FodsBrowser {
       this.browser = await this.opts.connect();
       this.connections++;
       const context = await this.browser.newContext({ userAgent: this.opts.userAgent, viewport: { width: 1280, height: 900 } });
-      await context.addCookies(this.cookies.map((c) => ({ ...c, url: `${FODS_ORIGIN}/` })));
+      if (this.cookies.length) await context.addCookies(this.cookies.map((c) => ({ ...c, url: `${FODS_ORIGIN}/` })));
+      this.context = context;
       this.page = await context.newPage();
     } catch (e) {
       await this.close();
@@ -139,6 +301,7 @@ export class BrowserFodsBrowser implements FodsBrowser {
   async close(): Promise<void> {
     const b = this.browser;
     this.browser = undefined;
+    this.context = undefined;
     this.page = undefined;
     await b?.close().catch(() => undefined);
   }

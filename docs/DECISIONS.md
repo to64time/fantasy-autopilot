@@ -240,6 +240,11 @@ Kept verbatim so nothing of the old wording is lost.
   (multiple choice) **"East race"** over "Division % only", "Our own playoff odds" (a model, a study first) and "Leave
   it off": the Hawks' East seed, games back of the 6th and the 10th seeds, and the lottery tier, counted from the
   standings (`@fa/planner` `nba/race.ts`, `leagues/hawks/alignment.json`, on `/app/hawks`).
+- A longer-lasting FODS sign-in: "look into a longer lasting fods cookie next", then "could i give you my log in
+  details so you could just log in when needed. it doesnt matter if you have it", then (multiple choice) **"Store my
+  login"** over "Try 'Remember me' first" and "Wait for tonight's read": `FODS_USERNAME` / `FODS_PASSWORD` on
+  Trigger.dev (he types them in himself, never into a chat), the cloud browser signs in on FODS's own form once per run
+  (CLAUDE.md → FODS; `docs/FODS-CONNECTOR.md`; SETUP §10). FODS only: Yahoo and Fantrax still store no password.
 
 - The PC steps from a cloud chat (multiple choice, about 5:45 PM PST): "Yes, all of them now" (`login`,
   `export-session`, a fresh `FODS_COOKIE`, `pnpm vapid:keys`), done that evening with his PC linked through the desktop
