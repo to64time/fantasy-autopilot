@@ -1,4 +1,4 @@
-# Handoff — Sat Nov 21, 2026, 7:39 PM PST
+# Handoff — Sat Nov 21, 2026, 7:52 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4i). Kyle's decisions: `docs/DECISIONS.md`.
@@ -17,12 +17,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   17 contracts), all 30 franchises and all 30 cap tables, and started the league map (today's idempotency key, so the
   10:40 PM run reads salaries but not the map again).
 - **Hawks (Fantrax):** lineups on `auto` at 9 AM / 3 PM PT and pre-tip, saves confirmed. NBA projection v1.4; dynasty
-  `nba-dynasty-v1.5`. **Pushes:** the Slack DM only until the app's keys are live.
+  `nba-dynasty-v1.5`. **Pushes:** the Slack DM and the iPhone app (signed up 7:49 PM PST, test push delivered; Kyle:
+  "phone nofitcations works"); ntfy off.
 
 ## Broken or waiting
-- **The app's push keys need no paste any more:** the site and the worker derive one pair from APPROVAL_SECRET
-  (`@fa/notify` `vapidFromSecret`, live since 7:35 PM PST). The half-set VAPID vars on Trigger.dev were deleted (7:20 PM);
-  Vercel has none. Not yet proven end to end: no phone has signed up (SETUP §14 step 3, then Send a test).
 - **FODS cookies are short-lived:** the Oct 30 10:11 PM cookie was signed out by Oct 31 11:39 PM. Expect the sign-in
   exception again within days; a fix (a PC `export-session` for FODS, or keeping FODS's refreshed cookies) is not built.
 - **The Oct 31 `fods-login-required`** is still open: it closes on the first FODS read after #125 is deployed, or by
@@ -37,13 +35,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 
 ## Waiting on Kyle
 - **Keep the PowerShell window with the loop open** (or restart `run --loop 300 --reimport-hours 6` after a reboot).
-- **On his iPhone:** open the site, Add to Home Screen, Inbox → Phone notifications → turn on → Send a test
-  (SETUP §14 step 3).
 - **Topic and Essengue's team options** by Nov 30. **Ask the commissioner:** Dec 31 or Jan 15 trade deadline.
 - Close PRs #72 and #85 with "Delete branch" on GitHub.
 
 ## Next
-1. His iPhone signs up and gets the first app push; his next notes on the site from his phone.
+1. The first real pushes on the app (a worker push, not only the test); his next notes on the site from his phone.
 2. Sunday: the 8:30 AM PT HypeSeason plan runs (Approve), and the `stale-data` closes.
 3. **Later:** a longer-lived FODS session; the yahoo-cloud probe; Phase 6 offseason planners; D2 in late January; the
    holdout checks after Apr 20, 2027.
