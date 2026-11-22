@@ -41,7 +41,9 @@ entries as they were written.
   retargeted to main after #124 was merged (6:46 PM PST, by session 4h); CI green, Vercel preview built. Kyle (multiple
   choice): "PR and merge, then Deploy jobs". Merged 7:35 PM PST (`b55242e`); Vercel production success; Deploy jobs run
   56 success.
-- **Not done:** a phone signed up (the first app push); deleting the two last handoff branches (#72, #85; the proxy
+- **The app's pushes work:** the iPhone signed up 7:49:05 PM PST and the test push was delivered 7:49:08 PM
+  (`push_subscriptions`: last success, no error). Kyle: "phone nofitcations works".
+- **Not done:** deleting the two last handoff branches (#72, #85; the proxy
   refuses `DELETE git/refs`, and the built-in browser is not signed in to GitHub); the yahoo-cloud probe. Session 4h's
   branch has a handoff commit after its merge (`2d426d0`) that is not on main; this handoff replaces it.
 
