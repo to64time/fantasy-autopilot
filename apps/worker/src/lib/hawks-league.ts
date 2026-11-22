@@ -349,6 +349,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
           decay: dynastyFit.window.decay,
           gamesLeft: Math.max(0, ...mineV.ros.map((r) => r.gamesRemaining)),
           reactions: await tradeReactions(db),
+          ...(salaryCost ? { salaryCost } : {}),
+          salaryNote,
         })
       : undefined;
     if (snap) {

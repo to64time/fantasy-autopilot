@@ -107,5 +107,10 @@ trade ideas"**, **"Every season, by weight"** and **"The league's going rate"**.
   ranks the League tab by the net. Without a rate on the board that night, salary is not weighed and the note says so.
 - **Its size:** at the full rate a player is worth taking on only for what he scores beyond what his salary would buy;
   in a lineup a bench player's points count × 0.3 while his salary counts in full, so most ideas taking on salary lose,
-  and selling salary gains. The shadow ranking shows how far that moves the ideas before Kyle decides. Not yet in the
-  Brainstorm's versions.
+  and selling salary gains. The shadow ranking shows how far that moves the ideas before Kyle decides.
+- **The Brainstorm too** (Kyle, Nov 22 2026: "add salary to the brainstorm too"; `@fa/planner` `brainstormTrades`
+  `salaryCost`, the same lookup, rate and mode): each version carries `salaryPerGame`, `mePerGameNet` ("after
+  salary" on the page) and `salaryBySeason`; a withheld share of a player we send stays on our books this season and
+  is counted back. In "shadow" the versions and the ranking are tonight's and the ideas built and ranked by the net are
+  saved beside (`hawks-brainstorm` `salaryIdeas`); "on" picks the ask / expected / walk-away versions and ranks by the
+  net.

@@ -179,7 +179,10 @@ When a change alters what a section below says, update the section in the same c
   when a version fails on salary, flagged; picks by their round (`nba-dynasty-v1.2`, Nov 5 2026: the round's outcome spread in a lineup, `docs/BRAINSTORM-STUDY.md` → B1), a rebuilder's first a tie-break; the Red
   Team's objections and the GM's rebuttal as templates; Kyle's reactions: *not now* hides 14 days, *wrong team* −0.5
   a game in the ranking, *wrong player* never used for that focus, *gives too much* +0.25 a game on the floor; the top
-  `perGroup` per tag for the digest), `draftBrainstormPost` / `draftBrainstormSlack`; `nba/league.ts`
+  `perGroup` per tag for the digest; salary weighed since Nov 22 2026, `BrainstormInput.salaryCost`: the League tab's
+  rule on each version, `salaryPerGame` / `mePerGameNet` / `salaryBySeason`, a withheld share counted back, "on"
+  picking the versions and the ranking by the net, "shadow" saving the net-built `salaryIdeas` beside),
+  `draftBrainstormPost` / `draftBrainstormSlack`; `nba/league.ts`
   `brainstormSalaryCheck` (players and picks both ways, Stepien on owned picks, a withheld amount counted on both sides).
   GTD at half and OUT at 0 are Kyle's choices, untestable until a
   season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
