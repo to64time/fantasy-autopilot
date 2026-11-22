@@ -1,4 +1,4 @@
-# Handoff — Sun Nov 22, 2026, 10:55 AM PST
+# Handoff — Sun Nov 22, 2026, 11:10 AM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4i). Kyle's decisions: `docs/DECISIONS.md`.
@@ -28,9 +28,12 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **Sun Nov 22's HypeSeason lineup was not saved.** Kyle approved at 9:30:25 AM PST; the PC loop had been off since
   Sat evening (its 6-hourly roster re-reads stopped after 6:31 PM; a new process, pid 45208, started at 10:11 AM) and
   its 10:11 pass found the slot locked and Kyle's own edits, so it left the lineup as he set it. The T-30 check ran at
-  9:30:07, 18 s before the Approve. **The warning fix is built** on branch `claude/exciting-hawking-boadf9` (Kyle:
-  "Warn me right away"): it waits for its PR, a merge, Deploy jobs and the site's deploy. The real cover for a PC that
-  is off is the cloud backup (`YAHOO_CLOUD=run`, its probe never run).
+  9:30:07, 18 s before the Approve. **The warnings are live** (Kyle: "Warn me right away"; PR #133 merged 11:09 AM
+  PST, Deploy jobs run 58 green 11:09 AM): the T-30 push names an off PC loop, a final check 10 minutes before each lock
+  (booked from the next 4 AM planner run on), and every Approve answer warns. **The cloud backup** (Kyle: "test the
+  cloud backup next", then "Yes, switch it on" if the probe reads the team page): Trigger.dev had neither
+  `YAHOO_SESSION_KEY` nor `YAHOO_CLOUD`; a PC-chat prompt adds both (the key by clipboard, Kyle pastes), runs the
+  probe and sets `YAHOO_CLOUD=run` on `signed-in`, `off` otherwise. Not done yet.
 - **FODS: the stored login works.** PR #130 deployed (Deploy jobs run 57); `FODS_USERNAME` / `FODS_PASSWORD` on
   Trigger.dev Production, `FODS_COOKIE` deleted (Kyle's "Prove it tonight", names checked 10:16 PM PST). The
   `hawks-cap` read of Sat 11:39 PM PST had no cookie and got in: My Team $199.447M, 17 contracts, all 30 franchises,
