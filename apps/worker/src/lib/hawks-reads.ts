@@ -7,7 +7,7 @@
  */
 import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
-import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
+import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { auth } from "@trigger.dev/sdk";
 import { and, eq, gte, sql } from "drizzle-orm";
@@ -242,6 +242,10 @@ export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promis
       } finally {
         await fods.close();
       }
+      // FODS let the read in: the sign-in its exception was waiting for has happened (a fresh FODS_COOKIE), so it
+      // closes by itself instead of waiting on the Exceptions page (Nov 21 2026, after the cookie was refreshed).
+      const n = await resolveOpenExceptions(db, HAWKS_LEAGUE, "fods-login-required", "FODS read signed in again (fresh FODS_COOKIE)");
+      if (n) note += `; closed ${n} FODS sign-in exception(s)`;
     } else if (req.kind === "fantrax-team") {
       if (!req.target || !FANTRAX_TEAM_ID.test(req.target)) throw new Error(`not a Fantrax team id: ${req.target ?? "(none)"}`);
       note = await readHawksTeam(db, { teamId: req.target, now: now(), openFantrax: deps.openFantrax, sources: deps.sources });

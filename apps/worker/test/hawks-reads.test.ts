@@ -136,6 +136,13 @@ describe("the salary read", () => {
     expect(raised.map((e) => e.blocks)).toEqual([false, false]);
     // non-blocking: the lineup jobs, which stop on open blocking exceptions, do not see them
     expect((await openExceptions(db, "hawks")).filter((e) => e.kind === "fods-login-required")).toEqual([]);
+    // a fresh cookie: the next read that gets in closes the exception by itself
+    const ok = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "schedule:hawks-cap", now: new Date(now.getTime() + 180_000) });
+    const r = await runReadRequest(db, ok.request.id, deps());
+    expect(r.status).toBe("done");
+    expect(r.note).toMatch(/closed 2 FODS sign-in exception\(s\)$/);
+    const after = await db.select().from(exceptions).where(eq(exceptions.kind, "fods-login-required"));
+    expect(after.map((e) => e.status)).toEqual(["resolved", "resolved"]);
     await close();
   });
 });
