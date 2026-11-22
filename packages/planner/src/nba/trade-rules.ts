@@ -23,6 +23,11 @@ export interface HawksTradeRules {
   layout: "ask-expected-walkaway";
   delivery: { page: "nightly"; digest: { day: "monday"; hourPt: number; perGroup: number } };
   reactions: "thumbs-reason";
+  /**
+   * Salary weighed in the League tab's ideas (Kyle, Nov 22 2026: every season by weight, at the league's going rate):
+   * "shadow" ranks them as before and saves the salary-weighed ranking beside; "on" (by Kyle's word) ranks by it.
+   */
+  salaryCost?: "shadow" | "on";
 }
 
 /** `n` seasons, each `decay` of the one before (Kyle's Oct 27 window, today's grade). */
@@ -36,5 +41,6 @@ export function parseTradeRules(raw: unknown, seasons: number): HawksTradeRules 
     throw new Error(`front-office.json trades.weights: ${seasons} numbers between 0 and 1, one per season of the window`);
   }
   if (!r.withhold || !(r.withhold.maxShare >= 0 && r.withhold.maxShare <= 0.5)) throw new Error("front-office.json trades.withhold.maxShare: at most 0.5 (CBA Pg. 5)");
+  if (r.salaryCost !== undefined && r.salaryCost !== "shadow" && r.salaryCost !== "on") throw new Error('front-office.json trades.salaryCost: "shadow" or "on"');
   return r as HawksTradeRules;
 }

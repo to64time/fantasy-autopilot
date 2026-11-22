@@ -86,3 +86,26 @@ rules are data in `leagues/hawks/front-office.json` → `trades`; changed only b
   contract for salary, in any mix up to 3 players. **What we send** when buying: up to two picks (or three firsts) and
   up to two of the players we sell, never Peterson.
 - **Ranking:** the expected version's gain, +0.05 per tag, −0.5 per "wrong team"; the best three teams per player.
+
+## Salary weighed (Kyle, Nov 22 2026)
+Kyle: "the main thing to thing think of is how much players contracts are", then (multiple choice) **"Weigh cost in
+trade ideas"**, **"Every season, by weight"** and **"The league's going rate"**. In the League tab's ideas
+(`@fa/planner` `leagueIdeas` `salaryCost`; the nightly sweep, `apps/worker/src/lib/hawks-league.ts`):
+- **What a dollar costs:** the league's going rate on the contracts board (`docs/CONTRACTS-BOARD.md`: dollars per point
+  of an 82-game season, fit on every team's standard contracts from the cap tables). A season's change in my salary
+  (what I take on less what I send) costs that season's points at the rate, this season's at the share of its games
+  left, weighted like the points (0.5 / 0.7 / 0.9 / 1.0 / 1.0) and put per game across the window: `salaryPerGame`,
+  and my gain less it, `mePerGameNet`. Their side is unchanged.
+- **What a contract commits** (`committedSalaries`): each season's salary, team and player options in; cap holds,
+  free-agent years and qualifying offers out (no salary owed); a G-League or two-way contract nothing (off the cap).
+  The Hawks' from My Team (to the dollar); every other team's from its cap table (monthly, each cell cut down to the
+  $0.1M), else the one cap table naming him (traded since); a name matching two contracts or none is not known
+  (`salaryUnknown`, counted as none), never guessed.
+- **Shadow first** (front-office.json `trades.salaryCost: "shadow"`): the League tab's ideas are found and ranked as
+  before and each carries its cost ("after salary" on the page); the ideas found and ranked by the net are saved beside
+  (`hawks-league` `salaryIdeas`, with `salaryNote`: the rate, how many salaries were known). **"on"**, by Kyle's word,
+  ranks the League tab by the net. Without a rate on the board that night, salary is not weighed and the note says so.
+- **Its size:** at the full rate a player is worth taking on only for what he scores beyond what his salary would buy;
+  in a lineup a bench player's points count × 0.3 while his salary counts in full, so most ideas taking on salary lose,
+  and selling salary gains. The shadow ranking shows how far that moves the ideas before Kyle decides. Not yet in the
+  Brainstorm's versions.

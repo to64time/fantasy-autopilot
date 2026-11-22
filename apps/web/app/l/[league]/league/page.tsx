@@ -132,6 +132,11 @@ export default async function League({ params, searchParams }: { params: Promise
                   <span className="chip">them {signed(i.themPerGame, 2)} a game</span>
                   {i.mePerGameToday !== undefined ? <span className="chip" title="By today's weights: each season × 0.9 of the one before">you today {signed(i.mePerGameToday, 2)}</span> : null}
                   <span className={`chip ${i.salary.verdict === "legal" ? "good" : i.salary.verdict === "illegal" ? "warn" : ""}`} title={i.salary.note}>salaries {i.salary.verdict}</span>
+                  {i.salaryPerGame !== undefined && i.mePerGameNet !== undefined ? (
+                    <span className={`chip ${i.mePerGameNet >= 0 ? "good" : "warn"}`} title={`Salary weighed at the league's going rate, each season by your trade weights (${i.salaryBySeason?.map((d) => `${d >= 0 ? "+" : "−"}$${(Math.abs(d) / 1e6).toFixed(1)}M`).join(" / ") ?? ""})${i.salaryUnknown?.length ? `; not known: ${i.salaryUnknown.join(", ")}` : ""}`}>
+                      after salary {signed(i.mePerGameNet, 2)}
+                    </span>
+                  ) : null}
                 </div>
                 <IdeaButtons idea={i} date={s.date} league={l.id} filters={f} />
               </li>

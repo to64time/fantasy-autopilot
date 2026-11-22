@@ -11,11 +11,11 @@
  * (`hawks-free-agents`, lib/hawks-free-agents.ts). Reads only; nothing is sent.
  */
 import { readFileSync } from "node:fs";
-import type { FodsCapPage, FodsRostersPage, FodsRostersTeam } from "@fa/connector-fods";
+import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRostersTeam, rereadCapTables } from "@fa/connector-fods";
 import { type FantraxRoster, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type DynastyAsset, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, talkSummary } from "@fa/planner";
+import { type DynastyAsset, type IdeaOptions, committedSalaries, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, talkSummary, windowSeasons } from "@fa/planner";
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -41,6 +41,13 @@ export interface HawksLeagueSnapshot {
   map: LeagueTeamView[];
   /** Each with the team's Slack talk when it bears on it (Kyle, Oct 28 2026: a team shopping a player we would get comes first). */
   ideas: Array<LeagueIdea & { talk?: IdeaTalk }>;
+  /**
+   * Salary weighed (Kyle, Nov 22 2026; front-office.json `trades.salaryCost`): in "shadow", the ideas found and ranked by
+   * my gain less the salary's cost, saved beside `ideas` (which then carry the cost but keep tonight's ranking).
+   */
+  salaryIdeas?: Array<LeagueIdea & { talk?: IdeaTalk }>;
+  /** The rate, the salaries known and the mode, or why salary was not weighed. */
+  salaryNote?: string;
   /** Every team's values as read tonight (the Hawks' too). */
   values: Record<string, Pick<HawksTeamValues, "teamId" | "teamName" | "date" | "model" | "ros" | "players" | "unmatched" | "dynasty" | "picks">>;
   /**
@@ -66,6 +73,49 @@ export interface HawksLeagueSnapshot {
 
 /** "Los Angeles Clippers" and "LA Clippers" are one franchise (as on the site). */
 const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippers$/, "la clippers").replace(/[^a-z0-9]/g, "");
+
+/**
+ * Each player's salary committed in each season of the window, by Fantrax id (Kyle, Nov 22 2026: salary weighed in the
+ * ideas): the Hawks' from My Team, every other team's from its cap table (the monthly read, kept pages read again),
+ * else from the one cap table that names him (traded since the read). A name matching two contracts, or none, is not
+ * known: never guessed.
+ */
+export function salaryLookup(input: {
+  values: ReadonlyArray<Pick<HawksTeamValues, "teamId" | "teamName" | "players">>;
+  myTeamId: string;
+  mine?: FodsCapPage;
+  tables: ReadonlyArray<{ name: string; page?: FodsCapPage; error?: string }>;
+  seasons: readonly string[];
+}): { salary: (id: string) => number[] | undefined; known: number; of: number } {
+  const byName = (contracts: readonly FodsContract[]) => {
+    const m = new Map<string, FodsContract[]>();
+    for (const c of contracts) m.set(nbaNameKey(c.name), [...(m.get(nbaNameKey(c.name)) ?? []), c]);
+    return m;
+  };
+  const good = input.tables.filter((t) => t.page?.units.length && !t.error);
+  const tableBy = new Map<string, Map<string, FodsContract[]>>();
+  for (const t of good) {
+    const contracts = byName(t.page!.units.flatMap((u) => u.contracts));
+    tableBy.set(franchiseKey(t.name), contracts);
+    if (t.page!.team) tableBy.set(franchiseKey(t.page!.team), contracts);
+  }
+  const all = byName(good.flatMap((t) => t.page!.units.flatMap((u) => u.contracts)));
+  const mine = input.mine ? byName(input.mine.units.flatMap((u) => u.contracts)) : undefined;
+  const out = new Map<string, number[]>();
+  let of = 0;
+  for (const v of input.values) {
+    const own = v.teamId === input.myTeamId ? mine : tableBy.get(franchiseKey(v.teamName));
+    for (const p of v.players) {
+      of++;
+      const k = nbaNameKey(p.name);
+      const hits = own?.get(k);
+      const moved = v.teamId !== input.myTeamId && !hits?.length ? all.get(k) : undefined;
+      const c = hits?.length === 1 ? hits[0] : moved?.length === 1 ? moved[0] : undefined;
+      if (c) out.set(p.id, committedSalaries(c.years, c.unit, input.seasons));
+    }
+  }
+  return { salary: (id) => out.get(id), known: out.size, of };
+}
 
 async function latestPayload<T>(db: Db, kind: string): Promise<{ payload: T; fetchedAt: Date } | undefined> {
   const [row] = await db.select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt }).from(snapshots).where(and(eq(snapshots.leagueId, HAWKS_LEAGUE_ID), eq(snapshots.kind, kind))).orderBy(desc(snapshots.fetchedAt)).limit(1);
@@ -206,10 +256,13 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   // The contracts board from tonight's values (Kyle, Oct 28 2026): its sell list leads the ideas. Needs a FODS read.
   let sell: string[] | undefined;
   let contractsNote: string | undefined;
+  let rate: { perPoint: number; n: number } | undefined;
   try {
     const board = await refreshContractBoard(db, { now: deps.now, ruleset, season: deps.season, calendar, league: { values: Object.fromEntries(values.map((v) => [v.teamId, v])), myTeamId, at: deps.now, teams: rosters[0]!.teams.length } });
-    if (board) sell = board.sell;
-    else contractsNote = "no contracts board: no FODS salary read yet";
+    if (board) {
+      sell = board.sell;
+      if (board.rate) rate = { perPoint: board.rate.perPoint, n: board.rate.n };
+    } else contractsNote = "no contracts board: no FODS salary read yet";
   } catch (e) {
     contractsNote = `contracts board failed: ${(e as Error).message}`;
   }
@@ -231,28 +284,48 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     rules: { weights: tradeWeights ?? decayWeights(dynastyFit.window.decay, seasons) },
     gamesLeft: ideasGamesLeft,
   };
+  // Salary weighed (Kyle, Nov 22 2026: "Weigh cost in trade ideas", every season by weight, at the league's going rate):
+  // each player's committed salary from My Team and the cap tables, priced at the contracts board's rate tonight.
+  const capTablesRead = await latestPayload<{ teams: Array<{ name: string; teamId: string; page?: FodsCapPage; error?: string }>; html?: Record<string, string> }>(db, "fods-cap-tables");
+  const salaries = salaryLookup({ values, myTeamId, ...(capRead ? { mine: capRead.payload.page } : {}), tables: capTablesRead ? rereadCapTables(capTablesRead.payload.teams, capTablesRead.payload.html) : [], seasons: windowSeasons(currentSeason, seasons) });
+  let salaryMode: "shadow" | "on" = "shadow";
+  try {
+    salaryMode = frontOfficeConfig().trades?.salaryCost ?? "shadow";
+  } catch {
+    salaryMode = "shadow";
+  }
+  const salaryCost = rate ? { salary: salaries.salary, perPoint: rate.perPoint, rank: salaryMode === "on" } : undefined;
+  const salaryNote = rate
+    ? `salary weighed (${salaryMode}): $${Math.round(rate.perPoint).toLocaleString("en-US")} a point (${rate.n} standard contracts); ${salaries.known} of ${salaries.of} players' salaries known${capTablesRead ? ` (cap tables read ${capTablesRead.fetchedAt.toISOString().slice(0, 10)})` : " (no cap tables yet)"}`
+    : "salary not weighed: no going rate on the contracts board tonight";
   // Kyle's trade weights (Oct 31 2026; docs/TRADE-BRAINSTORM.md): my side of every idea, today's × decay beside.
-  const ranked = leagueIdeas(
-    { assets: teamAssets(mineV, seasons) },
-    others.map((t) => ({ teamId: t.teamId, name: t.name, timeline: t.timeline, assets: teamAssets(values.find((v) => v.teamId === t.teamId)!, seasons) })),
-    {
-      seasons,
-      decay: dynastyFit.window.decay,
-      ...(tradeWeights ? { weights: tradeWeights } : {}),
-      gamesLeft: ideasGamesLeft,
-      ...(sell?.length ? { sell } : {}),
-      currency: { isCurrency: (a) => isCurrency(currencyInput, { kind: a.kind, values: a.values, ...(ages.get(a.id) !== undefined ? { age: ages.get(a.id)! } : {}) }) },
-      // Kyle's untouchables (front-office.json trades.untouchable) are never offered (audit BUG-028).
-      untouchable: frontOfficeConfig().trades?.untouchable ?? [],
-      salary: (teamId, give, get) => {
-        const them = values.find((v) => v.teamId === teamId);
-        return ideaSalaryCheck(ruleset, date, myBook, bookFor(teamId), give.map((id) => nameOf(mineV, id)), get.map((id) => nameOf(them, id)));
+  const ideasWith = (cost: IdeaOptions["salaryCost"]) =>
+    leagueIdeas(
+      { assets: teamAssets(mineV, seasons) },
+      others.map((t) => ({ teamId: t.teamId, name: t.name, timeline: t.timeline, assets: teamAssets(values.find((v) => v.teamId === t.teamId)!, seasons) })),
+      {
+        seasons,
+        decay: dynastyFit.window.decay,
+        ...(tradeWeights ? { weights: tradeWeights } : {}),
+        gamesLeft: ideasGamesLeft,
+        ...(sell?.length ? { sell } : {}),
+        currency: { isCurrency: (a) => isCurrency(currencyInput, { kind: a.kind, values: a.values, ...(ages.get(a.id) !== undefined ? { age: ages.get(a.id)! } : {}) }) },
+        // Kyle's untouchables (front-office.json trades.untouchable) are never offered (audit BUG-028).
+        untouchable: frontOfficeConfig().trades?.untouchable ?? [],
+        salary: (teamId, give, get) => {
+          const them = values.find((v) => v.teamId === teamId);
+          return ideaSalaryCheck(ruleset, date, myBook, bookFor(teamId), give.map((id) => nameOf(mineV, id)), get.map((id) => nameOf(them, id)));
+        },
+        ...(cost ? { salaryCost: cost } : {}),
       },
-    },
-  );
+    );
+  const ranked = ideasWith(salaryCost);
   // The league's Slack (Kyle, Oct 28 2026): a team shopping a player we would get comes first; the talk rides on each idea.
   const talk = await latestPayload<LeagueTalk>(db, LEAGUE_TALK_KIND);
-  const ideas = rankIdeasByTalk(ranked, talk?.payload, (id) => mineV.players.find((p) => p.id === id)?.positions ?? []);
+  const positionsOf = (id: string) => mineV.players.find((p) => p.id === id)?.positions ?? [];
+  const ideas = rankIdeasByTalk(ranked, talk?.payload, positionsOf);
+  // In shadow, the salary-weighed ranking is saved beside tonight's, for Kyle to compare before he switches it on.
+  const salaryIdeas = salaryCost && !salaryCost.rank ? rankIdeasByTalk(ideasWith({ ...salaryCost, rank: true }), talk?.payload, positionsOf) : undefined;
   const talkNote = talk ? `${talkSummary(talk.payload)} (read ${talk.fetchedAt.toISOString()})` : "Slack not read yet (SLACK_USER_TOKEN on Trigger.dev, docs/SETUP.md §11)";
   // The trade brainstorm (Kyle, Oct 31 2026; docs/TRADE-BRAINSTORM.md): the same reads, his trade rules and reactions.
   let brainstormNote: string;
@@ -323,6 +396,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     ...(standingsError ? { standingsError } : {}),
     map,
     ideas,
+    ...(salaryIdeas ? { salaryIdeas } : {}),
+    salaryNote,
     values: Object.fromEntries(values.map((v) => [v.teamId, { teamId: v.teamId, teamName: v.teamName, date: v.date, model: v.model, ros: v.ros, players: v.players, unmatched: v.unmatched, ...(v.dynasty ? { dynasty: v.dynasty } : {}), picks: v.picks ?? [] }])),
     ...(picksCheck ? { picksCheck } : {}),
     failures,
@@ -338,6 +413,6 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     brainstormNote,
   };
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "hawks-league", periodKey: date, fetchedAt: deps.now, payload: snapshot });
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS)` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}`;
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS)` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}`;
   return { text, snapshot };
 }

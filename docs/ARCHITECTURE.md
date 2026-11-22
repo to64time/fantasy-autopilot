@@ -343,7 +343,11 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   timeline's (`timelineWeights`): contenders × 0.5, the middle × 0.8, rebuilders × 0.9 with this season at 0.5 (Kyle, Nov 5 2026,
   `TIMELINE_FIRST_SEASON`; the brainstorm and the Trades page too), their rising young players at the league's × 0.9
   since Nov 5 2026 (`IdeaOptions.currency`, the brainstorm's and the Trades page's rule); three per team with different targets;
-  `ideaSalaryCheck` drops the illegal ones once FODS's salaries are read; the contracts board's sell list first), one
+  `ideaSalaryCheck` drops the illegal ones once FODS's salaries are read; the contracts board's sell list first; salary
+  weighed since Nov 22 2026, `IdeaOptions.salaryCost`: each season's salary change at the board's going rate, by the
+  trade weights, `salaryPerGame` / `mePerGameNet` on each idea, the salaries from `salaryLookup` (My Team, the cap
+  tables, `committedSalaries`), front-office.json `trades.salaryCost` "shadow" saving the net-ranked `salaryIdeas`
+  beside tonight's, "on" ranking by it; docs/TRADE-BRAINSTORM.md → Salary weighed), one
   `hawks-league` snapshot with the map, the ideas, every team's values and the deadline calendar; then **the trade
   brainstorm** from the same reads, `lib/hawks-brainstorm.ts` `buildBrainstorm` → the `hawks-brainstorm` snapshot (my
   contracts' ends from FODS's years, `dealThrough`; my picks from FODS with the dynasty pick table; Kyle's reactions from

@@ -203,6 +203,56 @@ describe("trade ideas", () => {
     expect(led[1]!.sells).toBeUndefined();
   });
 
+  describe("salary weighed (Kyle, Nov 22 2026: every season by weight, at the going rate)", () => {
+    const M = 1_000_000;
+    const weights = [0.5, 0.7, 0.9, 1, 1];
+    const base = { seasons: 5, decay: 0.9, weights, gamesLeft: 41, minGain: Number.NEGATIVE_INFINITY, perTeam: 1000, lineup };
+
+    it("costs each season's salary change at the rate, this season's at its games left, weighted like the points", () => {
+      const salary: Record<string, number[]> = { a: [10 * M, 10 * M, 0, 0, 0], b: [20 * M, 20 * M, 20 * M, 20 * M, 20 * M] };
+      // b for a, worse for me (minGain off): their side must not lose for an idea to be listed.
+      const ideas = leagueIdeas({ assets: [asset("a", [900, 900, 900, 900, 900])] }, [{ teamId: "x", name: "X", timeline: "middle", assets: [asset("b", [800, 800, 800, 800, 800])] }], { ...base, salaryCost: { salary: (id) => salary[id], perPoint: 15_000, rank: false } });
+      const idea = ideas.find((i) => i.give.join() === "a" && i.get.join() === "b")!;
+      expect(idea.salaryBySeason).toEqual([10 * M, 10 * M, 20 * M, 20 * M, 20 * M]);
+      // By hand: points 10M × 41/82 / 15k = 333.3, then 666.7, 1333.3 × 3; weighted 0.5 / 0.7 / 0.9 / 1 / 1 = 4,500, over
+      // the window's games 0.5 × 41 + 0.7 × 82 + 0.9 × 82 + 82 + 82 = 315.7: 14.25 a game.
+      expect(idea.salaryPerGame).toBe(14.25);
+      expect(idea.mePerGameNet).toBeCloseTo(idea.mePerGame - 14.25, 1);
+      expect(idea.salaryUnknown).toBeUndefined();
+    });
+
+    it("in shadow the same ideas are found as without it; ranked by the net, the cheaper player comes first", () => {
+      // A contender wants my vet now; I want either of their risers. The pricier one scores more points.
+      const me = [asset("vet", [1600, 1200, 800, 400, 200]), asset("depth", [200, 200, 200, 200, 200])];
+      const them = [asset("cheap", [700, 1000, 1200, 1300, 1300]), asset("pricey", [800, 1100, 1300, 1400, 1400])];
+      const salary: Record<string, number[]> = { vet: Array(5).fill(25 * M), depth: Array(5).fill(2 * M), cheap: Array(5).fill(3 * M), pricey: Array(5).fill(45 * M) };
+      const teams = [{ teamId: "t", name: "T", timeline: "contender" as const, assets: them }];
+      const opts = { ...base, perTeam: 1, minGain: 0 };
+      const plain = leagueIdeas({ assets: me }, teams, opts);
+      const shadow = leagueIdeas({ assets: me }, teams, { ...opts, salaryCost: { salary: (id) => salary[id], perPoint: 15_000, rank: false } });
+      const ranked = leagueIdeas({ assets: me }, teams, { ...opts, salaryCost: { salary: (id) => salary[id], perPoint: 15_000, rank: true } });
+      const what = (l: typeof plain) => l.map((i) => `${i.give.join("+")} for ${i.get.join("+")}`);
+      expect(what(shadow)).toEqual(what(plain));
+      expect(shadow.every((i) => i.salaryPerGame !== undefined && i.mePerGameNet !== undefined)).toBe(true);
+      expect(plain.every((i) => i.salaryPerGame === undefined)).toBe(true);
+      expect(what(plain)[0]).toBe("vet for pricey");
+      expect(what(ranked)[0]).toBe("vet for cheap");
+      expect(ranked[0]!.mePerGameNet!).toBeGreaterThanOrEqual(0);
+    });
+
+    it("names a player whose salary is not known, and counts him as none; no rate, no cost", () => {
+      const salary: Record<string, number[]> = { a: [5 * M, 5 * M, 5 * M, 5 * M, 5 * M] };
+      const teams = [{ teamId: "x", name: "X", timeline: "middle" as const, assets: [asset("b", [800, 800, 800, 800, 800])] }];
+      const me = [asset("a", [900, 900, 900, 900, 900])];
+      const [idea] = leagueIdeas({ assets: me }, teams, { ...base, salaryCost: { salary: (id) => salary[id], perPoint: 15_000, rank: false } });
+      expect(idea!.salaryUnknown).toEqual(["b"]);
+      expect(idea!.salaryBySeason).toEqual(Array(5).fill(-5 * M));
+      expect(idea!.salaryPerGame!).toBeLessThan(0);
+      const [none] = leagueIdeas({ assets: me }, teams, { ...base, salaryCost: { salary: (id) => salary[id], perPoint: 0, rank: true } });
+      expect(none!.salaryPerGame).toBeUndefined();
+    });
+  });
+
   it("never offers an untouchable, by name as front-office.json spells it (audit BUG-028)", () => {
     const pet: DynastyAsset = { id: "fx-pet", name: "Darryn Peterson", kind: "player", values: [1300, 1500, 1700, 1600, 1500] };
     const me = [pet, asset("vet", [1500, 900, 500, 300, 100]), asset("depth", [400, 400, 400, 400, 400])];

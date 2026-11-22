@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4j, Sun Nov 22 (11:25 AM-1:05 PM PST) — can you read Slack; every team's deals; FODS cap tables (branch `claude/practical-goodall-d1b6r3`)
+## Session 4j, Sun Nov 22 (11:25 AM-1:50 PM PST) — can you read Slack; every team's deals; FODS cap tables; salary in the ideas (branch `claude/practical-goodall-d1b6r3`)
 - **Kyle: "what i want to work on is can you read slack".** Yes, both ways: production reads it hourly (77
   `slack-messages` reads since Oct 30, the last 10:42 AM PST, the Oct 29 `slack-login-required` long resolved; the
   latest talk: 210 posts in 30 days, 12 channels, no poster unmatched), and this chat's claude.ai Slack connector
@@ -37,7 +37,14 @@ entries as they were written.
   My Team (every contract, year and kind; FODS cuts each cell down to the $0.1M) and on all 30 kept pages (counts and
   layout); `rereadCapTables`; the board's going rate from 20+ checked tables (standard contracts only).
 - **Kyle: "can you make posts for me on slack or read only"**: (multiple choice) "Post when I say so" (CLAUDE.md).
-- **Then:** Kyle: "yes open the pr and merge when ci passes".
+- **Shipped:** Kyle: "yes open the pr and merge when ci passes": PR #136 merged 1:17 PM PST, Deploy jobs run 60 green
+  1:18 PM.
+- **Kyle: "start on salary in the trade ideas".** Built: `leagueIdeas` `salaryCost` (each season's salary change at the
+  going rate, by the trade weights; `salaryPerGame`, `mePerGameNet`, `salaryBySeason`, `salaryUnknown`),
+  `committedSalaries` / `windowSeasons`, the worker's `salaryLookup` (My Team, the cap tables, a unique name), front-office
+  `trades.salaryCost: "shadow"` (the net-ranked `salaryIdeas` saved beside), "after salary" on the League tab. Tests: a
+  by-hand cost (14.25 a game), shadow = the same ideas, ranked by the net the cheaper player first, the real pages'
+  salaries (Peterson to the dollar). Planner, worker and site: 60 files, 452 tests.
 
 ## Session 4h, continued, Sun Nov 22 (midnight-10:55 AM PST) — the FODS proof; why Sunday's lineup was late (branch `claude/exciting-hawking-boadf9`)
 - **Midnight PT:** the 11:39 PM FODS read, with no cookie, signed in with the stored login (handoff in PR #132, Kyle:

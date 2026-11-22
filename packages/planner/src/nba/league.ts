@@ -295,6 +295,16 @@ export interface LeagueIdea {
   salary: SalaryVerdict;
   /** The players it sells that the contracts board marks to sell (Kyle, Oct 28 2026: those ideas first). */
   sells?: string[];
+  /**
+   * Salary weighed (Kyle, Nov 22 2026; `IdeaOptions.salaryCost`): the salary this idea adds to my books, in points per
+   * game across my window at the league's going rate (negative: it takes salary off), and my gain less it.
+   */
+  salaryPerGame?: number;
+  mePerGameNet?: number;
+  /** The salary it adds (dollars, negative: off my books) in each season of the window. */
+  salaryBySeason?: number[];
+  /** Players in it whose salary is not known (counted as none). */
+  salaryUnknown?: string[];
 }
 
 /** One side's per-season sorted values, for fast "remove up to two, add up to two" lineup values. */
@@ -379,6 +389,15 @@ export interface IdeaOptions {
    * as `gradeNbaDynastyTrade` with `theirs` counts it. Without it, their side is their timeline's window alone.
    */
   currency?: { isCurrency: (a: DynastyAsset) => boolean; weights?: readonly number[] };
+  /**
+   * Salary as a cost on my side (Kyle, Nov 22 2026: "Weigh cost in trade ideas", "Every season, by weight", "The
+   * league's going rate"). `salary(id)`: a player's salary committed in each season of the window (dollars; options
+   * in, cap holds and QO years out), undefined when not known. `perPoint`: the league's going rate, dollars per point
+   * of an 82-game season. Each season's change in my salary costs that season's points at the rate (this season's at
+   * the share of its games left), weighted like the points. `rank`: ideas are found and ranked by the net; without it
+   * the net only rides on each idea (shadow), the ideas found as before. Their side is unchanged.
+   */
+  salaryCost?: { salary: (id: string) => ReadonlyArray<number> | undefined; perPoint: number; rank: boolean };
 }
 
 export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: ReadonlyArray<{ teamId: string; name: string; timeline: Timeline; assets: readonly DynastyAsset[] }>, opts: IdeaOptions): LeagueIdea[] {
@@ -398,6 +417,11 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
   const myGive = subsets(me.assets.length, (i) => mine.values[i]!.some((v) => v > 0) && !untouchable.has(nbaNameKey(me.assets[i]!.name)), maxPerSide);
   const curW = opts.currency ? [...(opts.currency.weights ?? todayW)] : undefined;
   const myCur = me.assets.map((a) => !!opts.currency?.isCurrency(a));
+  // Salary as a cost (Kyle, Nov 22 2026): a season's salary in points at the going rate, this season's at its games left.
+  const sc = opts.salaryCost && opts.salaryCost.perPoint > 0 ? opts.salaryCost : undefined;
+  const share = (s: number) => (s === 0 ? Math.min(1, opts.gamesLeft / 82) : 1);
+  const salaries = (assets: readonly DynastyAsset[]) => assets.map((a) => (a.kind === "player" ? sc?.salary(a.id) : []));
+  const mySal = salaries(me.assets);
   const out: LeagueIdea[] = [];
   for (const team of teams) {
     const theirs = cacheSide(team.assets, S, lineup);
@@ -405,7 +429,8 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
     const theirDen = theirW.reduce((t, w, s) => t + w * games[s]!, 0);
     const theirGive = subsets(team.assets.length, (i) => theirs.values[i]!.some((v) => v > 0), maxPerSide);
     const theirCur = team.assets.map((a) => !!opts.currency?.isCurrency(a));
-    const found: Array<{ give: number[]; get: number[]; me: number; today: number; them: number; meBy: number[]; themBy: number[] }> = [];
+    const theirSal = salaries(team.assets);
+    const found: Array<{ give: number[]; get: number[]; me: number; today: number; them: number; meBy: number[]; themBy: number[]; score: number; cost?: number; salBy?: number[] }> = [];
     for (const g of myGive) {
       for (const r of theirGive) {
         const meBy: number[] = [];
@@ -429,10 +454,14 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
         }
         me /= myDen;
         them /= theirDen;
-        if (me >= minGain && them >= 0) found.push({ give: g, get: r, me, today: meBy.reduce((t, d, s) => t + todayW[s]! * d, 0) / todayDen, them, meBy, themBy });
+        // The salary I take on less the salary I send, each season; its points at the rate, weighted like mine.
+        const salBy = sc ? Array.from({ length: S }, (_, s) => r.reduce((t, i) => t + (theirSal[i]?.[s] ?? 0), 0) - g.reduce((t, i) => t + (mySal[i]?.[s] ?? 0), 0)) : undefined;
+        const cost = salBy ? salBy.reduce((t, d, s) => t + (myW[s]! * d * share(s)) / sc!.perPoint, 0) / myDen : undefined;
+        const score = sc?.rank ? me - cost! : me;
+        if (score >= minGain && them >= 0) found.push({ give: g, get: r, me, today: meBy.reduce((t, d, s) => t + todayW[s]! * d, 0) / todayDen, them, meBy, themBy, score, ...(cost !== undefined ? { cost, salBy: salBy! } : {}) });
       }
     }
-    found.sort((a, b) => b.me - a.me || a.give.length + a.get.length - (b.give.length + b.get.length));
+    found.sort((a, b) => b.score - a.score || a.give.length + a.get.length - (b.give.length + b.get.length));
     const kept: typeof found = [];
     const keep = (f: (typeof found)[number]): boolean => {
       if (kept.some((k) => k.get.some((i) => f.get.includes(i)))) return false;
@@ -442,6 +471,8 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
       if (salary.verdict === "illegal") return false;
       kept.push(f);
       const sells = give.filter((id) => sell.has(id));
+      const unknown = sc ? [...f.give.map((i) => [me.assets[i]!, mySal[i]] as const), ...f.get.map((i) => [team.assets[i]!, theirSal[i]] as const)].filter(([, s]) => s === undefined).map(([a]) => a.name) : [];
+      const r2 = (x: number) => Math.round(x * 100) / 100 || 0;
       out.push({
         teamId: team.teamId,
         teamName: team.name,
@@ -458,6 +489,8 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
         themBySeason: f.themBy.map((x) => Math.round(x) || 0),
         salary,
         ...(sells.length ? { sells } : {}),
+        ...(f.cost !== undefined ? { salaryPerGame: r2(f.cost), mePerGameNet: r2(f.me - f.cost), salaryBySeason: f.salBy!.map((d) => Math.round(d)) } : {}),
+        ...(unknown.length ? { salaryUnknown: unknown } : {}),
       });
       return true;
     };
@@ -468,7 +501,8 @@ export function leagueIdeas(me: { assets: readonly DynastyAsset[] }, teams: Read
     const sells = (f: (typeof found)[number]) => f.give.some((i) => sell.has(me.assets[i]!.id));
     if (sell.size && !kept.some(sells)) for (const f of found.filter(sells)) if (keep(f)) break;
   }
-  return out.sort((a, b) => Number(!!b.sells) - Number(!!a.sells) || b.mePerGame - a.mePerGame);
+  const gain = (x: LeagueIdea) => (sc?.rank ? (x.mePerGameNet ?? x.mePerGame) : x.mePerGame);
+  return out.sort((a, b) => Number(!!b.sells) - Number(!!a.sells) || gain(b) - gain(a));
 }
 
 // ---- The salary check for an idea (the Capologist), from FODS's contracts by name ----
@@ -485,6 +519,26 @@ export function nbaNameKey(name: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/** A year's kinds that commit no salary: a cap hold, a free-agent year, a qualifying offer (FODS's colours). */
+const UNCOMMITTED = new Set(["cap-hold", "ufa-year", "qualifying-offer", "qo-extended"]);
+
+/**
+ * A contract's salary committed in each season of a window ("2026-27", …), for salary weighed in the ideas (Kyle, Nov
+ * 22 2026): team and player options count (the cost of keeping him); cap holds, free-agent years and qualifying offers
+ * do not (no salary is owed); a G-League or two-way contract is off the cap and costs nothing; a season the contract
+ * does not reach, nothing.
+ */
+export function committedSalaries(years: ReadonlyArray<{ season: string; salary: number | null; kind?: string }>, unit: string, seasons: readonly string[]): number[] {
+  if (unit === "g-league" || unit === "two-way") return seasons.map(() => 0);
+  return seasons.map((season) => {
+    const y = years.find((x) => x.season === season);
+    return y && y.salary !== null && !(y.kind && UNCOMMITTED.has(y.kind)) ? y.salary : 0;
+  });
+}
+
+/** The window's season labels from its first season's year (2027 → "2026-27", "2027-28", …). */
+export const windowSeasons = (currentSeason: number, n: number): string[] => Array.from({ length: n }, (_, s) => `${currentSeason - 1 + s}-${String((currentSeason + s) % 100).padStart(2, "0")}`);
 
 export interface SalaryBook {
   team: string;
