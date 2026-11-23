@@ -29,8 +29,11 @@ entries as they were written.
   instead of about 1.5 s; no test changed). CLAUDE.md → Commands → CI.
 - **Verified here** (CI itself cannot run until Dec 1): actionlint 1.7.12 on all four workflows, no findings; the skip
   list against the last 40 merges; the full suite on two pinned cores (taskset), all 1,574 passing each time: old
-  helper 1 worker 742 s / 2 workers 517 s; new helper 435 s / 307 s; `pnpm typecheck` and `pnpm test --maxWorkers=2`
-  (CI's commands) on 4 cores. Projected on the runner: the test step about 6-7 min, a run about 7-8 min (16 today).
+  helper 1 worker 742 s / 2 workers 517 s; new helper 435 s / 307 s; CI's own commands on 4 cores: `pnpm typecheck`
+  23 s, `pnpm test --maxWorkers=2` 224 s (296 s before), test-seconds 743 → 323, tests over 2 s 234 → 66. Projected on
+  the runner: the test step about 6-7 min, a run about 7-8 min (16 today). Left for later: a `globalSetup` making the
+  migrated copy once per run (each file's first database still builds it, ≈1.5 s × 61 files), Vitest's collect time
+  (80-90 s of module loading), `trade.test.ts`'s simulation cases (up to 3.9 s each, no database).
 
 ## Session 4l, Sun Nov 22 (6:30-6:55 PM PST) — #141 merged; #140 and #141 deployed (branch `claude/amazing-mayer-vrhkqw`)
 - Opened on Session 4k's summary. Checked: `main` at `bc4bb94` (#140 merged 5:59 PM PST); PR #141's CI `check` running
