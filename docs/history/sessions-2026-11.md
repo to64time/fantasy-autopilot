@@ -6,6 +6,36 @@ entries as they were written.
 
 ---
 
+## Session 4m, continued, Mon Nov 23 (11:00 AM-1:45 PM PST) — the cap-table stand-in; the 2027 offseason planner (branch `claude/stoic-fermi-6ov93w`)
+- Kyle said he tapped "Read from FODS now" (11:06 AM PST): no `kyle:site` read request reached the database by 11:07
+  (none at all after Sunday's). He asked for a prompt for a PC chat (deploy, the two options, the read); then "lets
+  move on what else is there to build" and "i want to just focus on building it out for now".
+- **Session 4n's finding** (a PC chat, pushed to main meanwhile): FODS itself serves My Team with 1 row of 13, no
+  G-League unit, no picks and no option controls. So #145's refusal alone would keep Sunday's 1-card board.
+- **Built: the Hawks cap table stands in** (`@fa/connector-fods` `readLeagueCap`): when My Team does not check out after
+  its reload, the Rosters page's link to the team's cap table is followed (a third page load, same session), the table's
+  own count and Year Total are checked, and its rows must match My Team's meters; My Team's summary (exact payroll and
+  Total row, space, meters, MLE/BAE) stays, the contracts are the table's (cut down to the $0.1M; checked on the Nov 21
+  capture: 17 contracts, 13 + 4, kinds right). The worker carries the picks of the newest My Team read that listed
+  them (`picksFrom`); the Cap tab says where both came from. Only a failed stand-in is refused (`fods-my-team-refused`).
+- Kyle (multiple choice): **"Hawks offseason planner"**; all four parts (books and decisions, the 2027 picks, the
+  free-agent class, trades vs next summer); lines **"Both, side by side"** (flat and +7%); **"Cap tab section"**.
+- **Built** (`docs/OFFSEASON-PLANNER.md`): `@fa/planner` `nba/offseason.ts` (each contract's 2027-28 status and call,
+  Kyle's decided options from `front-office.json` `offseason.decided`: Topic declined, Essengue exercised; three
+  scenarios with the exceptions by band; the picks on the league's own rookie scale, read from the 2026 first-round
+  class on the cap tables; the free-agent class; `roomAfterTrade`), the worker's `hawks-offseason` snapshot after each
+  contracts board, the Cap tab section, the app's front-office line, a 2027-28 line on each League-tab and Brainstorm
+  idea. Tests: planner 15, worker 2, web 3; connector and worker fallback tests 3.
+- **On real data** (Saturday night's 17-card board, the league map's picks and standings): FODS's 2027-28 books
+  $206,235,374 (FODS's own total); the plan (the five expiring vets' holds renounced: Kuzma $35.0M, Poole $30.2M,
+  Bogdanovic $20.0M, Williams $12.0M, Anthony $4.3M; Topic declined) $97,319,320, so **$67.6M of cap room before the
+  picks** on this season's lines ($79.2M at +7%). The 2027 picks: 1sts from CLE (29th today: slot 2), ATL (28th: 3),
+  MIA (22nd: 9), LAC (3rd: 28); 2nds from ATL, IND, MIA, NO, WSH ($2.00M each). That board had no going rate (the cap
+  tables were not parsed yet then), so re-signing prices and the free agents' worth wait for the next board.
+- Not deployed: production stays `8a25430` until a PC chat (with Kyle typing in PowerShell) runs the deploy.
+- PR #146 opened about 12:50 PM PST. Kyle: **"open the pr and merge it when tests pass"**: `pnpm typecheck` clean; the
+  full suite on two workers 178 files, 1,604 passing, 5 skipped; merged (its CI cannot start: no Actions minutes).
+
 ## Session 4n, Mon Nov 23 (11:12 AM-11:50 AM PST) — a PC chat: main pulled; no deploy; FODS's My Team is itself 1 row (no branch; main)
 - Kyle (11:12 AM PST), a cloud chat linked to his PC: deploy `main`, make the two rookie-option choices on FODS, tap
   "Read from FODS now" and check the board, in that order.

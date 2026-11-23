@@ -22,6 +22,7 @@ import { repoFile } from "./env";
 import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues, tradeWindow } from "./hawks";
 import { buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
 import { frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
+import { refreshOffseasonPlan } from "./hawks-offseason";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
 import { LEAGUE_TALK_KIND } from "./hawks-slack";
 
@@ -429,6 +430,14 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     brainstormNote,
   };
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "hawks-league", periodKey: date, fetchedAt: deps.now, payload: snapshot });
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS)` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}`;
+  // The 2027 offseason plan from tonight's board and map (docs/OFFSEASON-PLANNER.md): the picks and standings are the map's.
+  let offseasonNote = "";
+  try {
+    const o = await refreshOffseasonPlan(db, { now: deps.now, ruleset });
+    offseasonNote = o ? `; offseason plan: ${o.freeAgentCount} free agents, ${o.picks.length} picks` : "";
+  } catch (e) {
+    offseasonNote = `; offseason plan failed: ${(e as Error).message}`;
+  }
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS)` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}`;
   return { text, snapshot };
 }

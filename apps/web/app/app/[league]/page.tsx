@@ -6,6 +6,7 @@ import type { LeagueTalk } from "@fa/planner/nba-league-talk";
 import { conferenceRace, raceWindow } from "@fa/planner/nba-race";
 import { requireRuleset } from "@fa/rules";
 import type { HawksContractsSnapshot } from "@/lib/contracts";
+import type { HawksOffseasonSnapshot } from "@/lib/offseason";
 import { latestSnapshot, leagueOr404, teamName, todo } from "@/lib/data";
 import { db } from "@/lib/db";
 import { pct, periodLabel, pts, signed, when } from "@/lib/format";
@@ -104,13 +105,14 @@ function IdeaCard({ href, team, gain, give, get }: { href: string; team: string;
 async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] }) {
   const now = new Date();
   const base = `/l/${l.id}`;
-  const [hawks, capSnap, board, leagueSnap, injuries, talk] = await Promise.all([
+  const [hawks, capSnap, board, leagueSnap, injuries, talk, offseason] = await Promise.all([
     latestHawksPlan(l.id),
     latestSnapshot<{ page: FodsCapPage; ruleset: unknown }>(l.id, "fods-my-team"),
     latestSnapshot<HawksContractsSnapshot>(l.id, "hawks-contracts"),
     latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league"),
     latestSnapshot<{ rows: InjuryRow[] }>(l.id, "nba-injuries-live"),
     latestSnapshot<LeagueTalk>(l.id, "hawks-league-talk"),
+    latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason"),
   ]);
   const plan = hawks?.plan;
   const starters = (plan?.starters ?? []) as HawksPlanRow[];
@@ -195,6 +197,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
         {top ? (
           <IdeaCard href={`${base}/trades?team=${top.teamId}&give=${top.give.join(",")}&get=${top.get.join(",")}`} team={top.teamName} gain={`${signed(top.mePerGame, 1)} A GAME`} give={top.giveNames} get={top.getNames} />
         ) : <p className="empty">{s ? "No trade idea clears the bar tonight." : "No league map yet."}</p>}
+        {offseason ? <p className="note-line muted"><a href={`${base}/cap#offseason`}>{offseason.payload.summary}</a></p> : null}
         <More links={[[`${base}/trades`, ideas.length > 1 ? `${ideas.length - 1} more trade ideas` : "Trades"], [`${base}/cap`, "Cap and contracts"], [`${base}/league`, "Deadlines and league"]]} />
       </section>
 

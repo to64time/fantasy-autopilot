@@ -95,6 +95,25 @@ describe("the salary read", () => {
     await close();
   });
 
+  it("takes Kyle's contracts from the Hawks cap table when My Team serves 1 row of 13, and says so", async () => {
+    const { db, close } = await setup();
+    // A whole read the night before (33 picks), then My Team serving 1 row and no picks.
+    await readHawksCap(db, { fods: fods({ [MY_TEAM_URL]: myTeam, [ROSTERS_URL]: southeast })(), now: new Date(now.getTime() - 86_400_000) });
+    const { request } = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now });
+    const r = await runReadRequest(db, request.id, deps({ openFods: fods({ [MY_TEAM_URL]: myTeamShort, [ROSTERS_URL]: southeast, [capTableUrl("11111111-1111-1111-1111-aaaaaaaa0011")]: capTable }) }));
+    expect(r.status).toBe("done");
+    expect(r.note).toMatch(/My Team read \(payroll \$199\.447M, 17 contracts from the Atlanta Hawks cap table \(My Team does not check out \(15-MAN ROSTER: 1 player rows read/);
+    const snaps = await db.select().from(snapshots).where(eq(snapshots.leagueId, "hawks"));
+    const mine = snaps.filter((x) => x.kind === "fods-my-team").sort((a, b) => b.fetchedAt.getTime() - a.fetchedAt.getTime())[0]!.payload as { page: { units: Array<{ contracts: unknown[] }>; picks: unknown[] }; from?: string; problem?: string; picksFrom?: string };
+    expect(mine.from).toBe("cap-table");
+    expect(mine.page.picks).toHaveLength(33);
+    expect(mine.picksFrom).toBeDefined();
+    expect(mine.problem).toMatch(/15-MAN ROSTER/);
+    expect(mine.page.units.flatMap((u) => u.contracts)).toHaveLength(17);
+    expect(snaps.some((x) => x.kind === "fods-my-team-refused")).toBe(false);
+    await close();
+  });
+
   it("the real League Index cards check out: verified, the raw page kept once a week, not every night", async () => {
     const { db, close } = await setup();
     const franchises = ["Atlanta Hawks", "Charlotte Hornets", "Miami Heat", "Orlando Magic", "Washington Wizards"];

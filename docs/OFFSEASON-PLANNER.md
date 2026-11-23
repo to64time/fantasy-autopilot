@@ -1,0 +1,58 @@
+# The Hawks' 2027 offseason planner (Contracts & Development, Capologist)
+
+Built Nov 23 2026 on Kyle's picks (multiple choice; `docs/DECISIONS.md` Nov 23): all four parts (my books and
+decisions, my 2027 draft picks, the 2027 free-agent class, trades vs next summer), next season's lines both flat and
+grown 7%, shown on the Cap tab under the contracts board with a line in the app's front office. **Nothing on it is a
+move**: every option, QO, renouncement, re-signing, signing and trade is Kyle's to make and post on WordPress, through
+the player's agent where the CBA says so (CLAUDE.md; the charter's "Operations drafts, Kyle posts").
+
+## What it reads (no new source, no new read)
+- **Kyle's contracts:** FODS's latest My Team read (`fods-my-team`; its cap table's rows when My Team does not check
+  out, Nov 23 2026), every unit, with FODS's colours for each season's kind (option, QO, cap hold).
+- **The contracts board** (`hawks-contracts`): each card's kind, values by season, keeper flag against the 2029-30
+  starter line, worth at the league's going rate, and the going rate itself (`docs/CONTRACTS-BOARD.md`).
+- **The league map** (`hawks-league`): the Hawks' picks (Fantrax), each pick's original team and that team's rank
+  today, and every team's players' values.
+- **Every team's cap table** (`fods-cap-tables`, monthly): the league's contracts by season, for the free-agent class
+  and the rookie scale.
+- **The ruleset's cap block** (`leagues/hawks/ruleset.v1.json`, CBA Pg. 1) and **FODS's MLE and BAE** (My Team).
+
+## The rules (each with its page; what the CBA leaves open is said, never guessed)
+- **Next season** is 2027-28. Its cap lines are not announced: the plan measures room against **this season's lines**
+  and against **lines grown 7%**, both labelled as assumptions (the league's lines are the NBA's; the NBA's CBA caps
+  growth at 10% a season).
+- **Each contract's 2027-28 status** from FODS: under contract; team option; player option (the player's call, counted);
+  cap hold (a UFA: his last salary stays on the books until re-signed or renounced, CBA Pg. 8); qualifying offer (an
+  RFA, Pg. 8-9); nothing (gone).
+- **The call** (rules, in this order): a choice Kyle already made (`front-office.json` `offseason.decided`) stands; a team
+  option is exercised for a keeper or when his worth next season at the going rate is at least the option, else
+  declined (a rookie deal without a rate: exercised, cheap control); a cap hold is **re-signed with Bird rights** for a
+  keeper (priced at his worth: the agent sets the real price) and **renounced** otherwise (renouncing ends Bird rights,
+  Pg. 8); a QO is **made** for a keeper and not made otherwise; guaranteed salary is kept (selling is a trade: the
+  board's sell calls stay on the board). The G-League unit is shown apart (outside FODS's payroll, ruleset provision
+  `g-league-salaries`).
+- **Three scenarios:** FODS's books as listed (every hold, option and QO), **the plan** (the calls above) and **most room**
+  (every team option declined, every hold renounced, no QOs: the most cap room, giving up every Bird right).
+- **Draft picks:** the Hawks' 2027 picks from the league map; a pick's projected slot is its original team's place in
+  today's standings, worst first (31 − rank in round 1; the lottery is not modelled). A 1st-rounder's 2027-28 salary is
+  the league's own rookie scale at that slot: the 2026 first-round class's 2026-27 salaries from every team's cap table
+  (rookie-scale deals whose QO season is 2030-31), highest first (CBA Pg. 11: the real scale at 120%), grown with the
+  lines in the grown case. A 2nd-rounder is $2.00M (Pg. 11). Whether an unsigned pick holds cap room is unclear (draftees
+  may be signed over the cap, Pg. 7): room is shown before the picks and the payroll after them.
+- **Exceptions** by band after the picks: no MLE within apron #2; the taxpayer MLE in the tax or apron #1 (amount not in
+  FODS: unknown); else the full MLE (FODS's this season, grown with the lines); the BAE when not used this season and
+  below apron #1 (every other season, Pg. 7-9).
+- **The free-agent class:** every other team's main-roster contract whose 2027-28 is a cap hold (UFA, his team holds
+  Bird rights) or a QO (RFA, his team may match within 48 hours, Pg. 8-9), matched by name to the league map's values;
+  his price is his worth next season at the going rate; **fits** when that price is under the plan's room (flat lines),
+  else under the MLE, else not. Sorted by next season's value.
+- **Trades vs next summer:** each trade idea already carries the salary it adds in each season (`salaryBySeason`,
+  committed: options in, holds and QOs out); the League tab and the Brainstorm show its 2027-28 dollars and the plan's
+  cap room after it.
+
+## Where it runs
+- `@fa/planner` `nba/offseason.ts` (`offseasonPlan`, `rookieScale`, `grownCap`, `roomAfterTrade`; subpath
+  `@fa/planner/nba-offseason` for the site). Tests: `packages/planner/test/nba-offseason.test.ts`.
+- The worker builds it with the contracts board (`refreshContractBoard`) and saves `hawks-offseason`.
+- The site: the Cap tab's "2027 offseason" section (`components/OffseasonPlan.tsx`), the app's front office line, the
+  2027-28 line on League-tab and Brainstorm ideas.

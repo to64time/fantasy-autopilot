@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import { signed, when } from "@/lib/format";
 import { type HawksLeagueSnapshot, IDEA_TIMELINES, LEAGUE_SHAPES, type LeagueFilters, deadlinesFrom, hawksTradeRows, leagueFilterQuery, openLeagueIdeas, parseLeagueFilters } from "@/lib/hawks-league";
 import { actUrl } from "@/lib/act";
+import { type HawksOffseasonSnapshot, nextSummerLine } from "@/lib/offseason";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,7 @@ export default async function League({ params, searchParams }: { params: Promise
   const liked = fa ? await likedFreeAgents(db(), l.id) : new Set<string>();
   const sell = new Set(s.sell ?? []);
   const talk = await latestSnapshot<LeagueTalkSnapshot>(l.id, "hawks-league-talk");
+  const offseason = (await latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason"))?.payload;
   const talkTeams = new Map((talk?.payload.teams ?? []).map((t) => [t.teamId, t]));
   const likedIdeas = new Set(rows.map((r) => { const p = r.payload as { teamId?: string; give?: string[]; get?: string[] }; return `${p.teamId}|${[...(p.give ?? [])].sort().join(",")}|${[...(p.get ?? [])].sort().join(",")}`; }));
   const mine = [...(s.values[s.myTeamId]?.players ?? [])].sort((a, b) => Number(sell.has(b.id)) - Number(sell.has(a.id)) || a.name.localeCompare(b.name));
@@ -138,6 +140,7 @@ export default async function League({ params, searchParams }: { params: Promise
                     </span>
                   ) : null}
                 </div>
+                {nextSummerLine(offseason, i.salaryBySeason) ? <p className="note-line muted" style={{ margin: 0 }}>{nextSummerLine(offseason, i.salaryBySeason)}</p> : null}
                 <IdeaButtons idea={i} date={s.date} league={l.id} filters={f} />
               </li>
             ))}

@@ -4,6 +4,7 @@ import { type BrainstormSnapshot, REASON_LABEL } from "@/lib/brainstorm";
 import { latestSnapshot, leagueOr404 } from "@/lib/data";
 import { signed, when } from "@/lib/format";
 import { actUrl } from "@/lib/act";
+import { type HawksOffseasonSnapshot, nextSummerLine } from "@/lib/offseason";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export default async function BrainstormPage({ params, searchParams }: { params:
   const q = await searchParams;
   if (l.sport !== "nba") return <p className="empty">The trade brainstorm is built for the Hawks.</p>;
   const snap = await latestSnapshot<BrainstormSnapshot>(l.id, "hawks-brainstorm");
+  const offseason = (await latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason"))?.payload;
   if (!snap) {
     return (
       <>
@@ -65,13 +67,13 @@ export default async function BrainstormPage({ params, searchParams }: { params:
           );
         })}
       </section>
-      {s.ideas.length === 0 ? <p className="empty">No idea cleared your rules tonight.</p> : s.ideas.map((i) => <IdeaCard key={i.key} idea={i} league={l.id} date={s.date} />)}
+      {s.ideas.length === 0 ? <p className="empty">No idea cleared your rules tonight.</p> : s.ideas.map((i) => <IdeaCard key={i.key} idea={i} league={l.id} date={s.date} offseason={offseason} />)}
       {s.snoozed.length ? <p className="muted">Hidden by &quot;Not now&quot;: {s.snoozed.map((x) => `${x.key.split(":")[1]} (${byKey.get(x.key)?.teamName ?? x.key.split(":")[2]}) until ${x.until}`).join("; ")}.</p> : null}
     </div>
   );
 }
 
-function IdeaCard({ idea, league, date }: { idea: BrainstormIdea; league: string; date: string }) {
+function IdeaCard({ idea, league, date, offseason }: { idea: BrainstormIdea; league: string; date: string; offseason?: HawksOffseasonSnapshot }) {
   const named = [...new Set(idea.versions.flatMap((v) => (idea.kind === "buy" ? v.giveNames : v.getNames)).filter((n) => !n.includes("(")))];
   return (
     <section id={idea.key} className="card stack-sm" aria-labelledby={`h-${idea.key}`}>
@@ -95,6 +97,7 @@ function IdeaCard({ idea, league, date }: { idea: BrainstormIdea; league: string
                     after salary {signed(v.mePerGameNet, 2)}
                   </div>
                 ) : null}
+                {nextSummerLine(offseason, v.salaryBySeason) ? <div className="muted" style={{ fontSize: 13, maxWidth: 260 }}>{nextSummerLine(offseason, v.salaryBySeason)}</div> : null}
               </td>
               <td className="r">{signed(v.themPerGame, 2)}</td>
               <td className={SALARY_TONE[v.salary.verdict]}>{v.salary.verdict}{v.salary.note ? <div className="muted" style={{ fontSize: 13 }}>{v.salary.note}</div> : null}</td>

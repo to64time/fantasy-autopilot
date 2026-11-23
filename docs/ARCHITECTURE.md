@@ -103,8 +103,13 @@ When a change alters what a section below says, update the section in the same c
   `readLeagueCap` / `readTeamCapTable` (`cap-read.ts`; My Team must check out, `myTeamProblem`: each roster meter
   (15-man, G-League, two-way, IR) against the player rows read in its unit; a page that does not is loaded again once,
   then refused as `FodsMyTeamIncompleteError` with the page served (Nov 23 2026: the read of Nov 22, 11:39 PM PST,
-  saved 1 row of 13 and the board lost its deadlines; the worker keeps the slimmed page as `fods-my-team-refused` and
-  saves nothing over the last good read), `BrowserFodsBrowser`
+  saved 1 row of 13 and the board lost its deadlines; FODS itself serves the page that way, Nov 23). Before refusing, the
+  team's **cap table stands in** (`myTeamFrom: "cap-table"`, `withCapTableContracts`): the Rosters page's link to it,
+  its own count and Year Total checked, and its rows matched against My Team's meters; My Team's summary (exact payroll
+  and Total row, space, meters, MLE/BAE) stays, the amounts are the table's (cut down to the $0.1M), and the worker
+  carries the picks of the newest My Team read that listed them (`picksFrom`); the Cap tab says so. Refused only when
+  the table cannot stand in either: the worker keeps the slimmed page as `fods-my-team-refused` and saves nothing over
+  the last good read), `BrowserFodsBrowser`
   (`remote-browser.ts`: page loads in a Browserless context holding `FODS_COOKIE`, every POST refused; a bot check is
   `LoginRequiredError`; a sign-in page is too unless Kyle's stored login is given (Nov 21 2026; the worker's `fodsLogin`
   reads `FODS_USERNAME` / `FODS_PASSWORD`): then `signInForm` finds FODS's own form (the username beside the password,
@@ -382,7 +387,18 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   league sweep, `fetchJsonsInBrowser` one connection for every player), the call
   against the 2029-30 starter line (keeper / extend / sell
   by the deadline / sell-high / develop), the league's going rate (`goingRate` over every standard contract, FODS's
-  Rosters page × the league map), next season's books; subpath `nba-contracts`); `lib/hawks-contracts.ts`
+  Rosters page × the league map), next season's books; subpath `nba-contracts`). **The 2027 offseason plan** (Kyle,
+  Nov 23 2026; `docs/OFFSEASON-PLANNER.md`): `nba/offseason.ts` (`offseasonPlan`: each contract's 2027-28 status on
+  FODS and its call (Kyle's `front-office.json` `offseason.decided` first; options for keepers or when worth it, holds
+  re-signed for keepers at their worth and renounced otherwise, QOs for keepers), three scenarios (FODS's books, the plan,
+  most room) against this season's lines and lines grown 7% (`grownCap`) with the exceptions by band, the 2027 picks
+  slotted by their original team's place today and priced on the league's own rookie scale (`rookieScale`: the newest
+  first-round class on every team's cap table), the league's free-agent class (cap holds and QOs on the other teams'
+  cap tables, priced at the going rate, fit against the plan's room or the MLE), `roomAfterTrade`; subpath
+  `nba-offseason`); `lib/hawks-offseason.ts` (`refreshOffseasonPlan` → the `hawks-offseason` snapshot after each
+  contracts board: the salary read and the nightly sweep, once the league map is saved); the site's Cap tab section
+  (`components/OffseasonPlan.tsx`), the app's front-office line and each League-tab / Brainstorm idea's 2027-28 line
+  (`lib/offseason.ts` `nextSummerLine`, from the idea's `salaryBySeason`); `lib/hawks-contracts.ts`
   (`refreshContractBoard` → the `hawks-contracts` snapshot, in the nightly sweep and after each salary read;
   `contractReminders` at the start of each Hawks plan run: by-hand `contract` rows on the to-do and a push 14 days
   before a deadline, a second push 3 days before, expired after). **Free agents** (Kyle, Oct 28 2026;
