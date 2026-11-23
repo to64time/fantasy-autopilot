@@ -15,13 +15,13 @@ import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRos
 import { type FantraxRoster, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
 import { type Db, snapshots } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type DynastyAsset, type IdeaOptions, committedSalaries, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, talkSummary, windowSeasons } from "@fa/planner";
+import { type DynastyAsset, type IdeaOptions, committedSalaries, decayWeights, isCurrency, type HawksCalendar, type IdeaTalk, type LeagueIdea, type LeagueTalk, type LeagueTeamInput, type LeagueTeamView, type SalaryBook, ideaSalaryCheck, leagueIdeas, leagueMap, nbaNameKey, parseHawksCalendar, pickWindowValues, rankIdeasByTalk, resolveNbaIds, talkSummary, windowSeasons } from "@fa/planner";
 import { stepienGaps } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
 import { repoFile } from "./env";
 import { type FantraxSession, type HawksSources, type HawksTeamValues, hawksConfig, hawksTeamValues, tradeWindow } from "./hawks";
 import { buildBrainstorm, saveBrainstorm, tradeReactions } from "./hawks-brainstorm";
-import { frontOfficeConfig, refreshContractBoard } from "./hawks-contracts";
+import { frontOfficeConfig, readEspnPlayerNews, refreshContractBoard } from "./hawks-contracts";
 import { buildFreeAgents, rawPoolKeptSince } from "./hawks-free-agents";
 import { LEAGUE_TALK_KIND } from "./hawks-slack";
 
@@ -172,6 +172,8 @@ export interface SweepDeps {
   sources: () => Promise<HawksSources>;
   /** NBA_SEASON (2027 = 2026-27). */
   season: number;
+  /** ESPN's per-player news (Kyle, Nov 22 2026: "Add ESPN nightly"): every URL in one Browserless connection, and the push. Left out, no ESPN read. */
+  espnNews?: { fetchJsons: (urls: string[]) => Promise<Array<{ url: string; json?: unknown; error?: string }>>; notify: (p: { title: string; body: string; path: string }) => Promise<void> };
 }
 
 export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text: string; snapshot: HawksLeagueSnapshot }> {
@@ -223,6 +225,18 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   }
   const sources = await deps.sources();
   sources.ruleset = ruleset;
+  // ESPN's headline news for Kyle's players (one Browserless connection), before the board reads it.
+  let espnNote: string | undefined;
+  if (deps.espnNews) {
+    try {
+      const mine = rosters.find((r) => r.teamId === myTeamId)!;
+      const ids = resolveNbaIds(mine.players.map((p) => ({ id: p.scorerId, name: p.name })), sources.espnRosters, { crosswalk, aliases });
+      const r = await readEspnPlayerNews(db, { now: deps.now, players: mine.players.map((p) => ({ id: p.scorerId, name: p.name, ...(ids.get(p.scorerId)?.athleteId ? { espnId: ids.get(p.scorerId)!.athleteId! } : {}) })), ...deps.espnNews });
+      espnNote = `ESPN news: ${r.read} players read${r.failed ? `, ${r.failed} not` : ""}${r.pushed ? `, ${r.pushed} pushed` : ""}`;
+    } catch (e) {
+      espnNote = `ESPN news not read: ${(e as Error).message}`;
+    }
+  }
   const values = rosters.map((r) => hawksTeamValues({ roster: r, sources, fit, date, crosswalk, aliases, dynastyFit }));
   const seasons = dynastyFit.window.seasons;
   const inputs = values.map((v) => leagueInput(v, standings?.find((s) => s.teamId === v.teamId), seasons));
@@ -415,6 +429,6 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     brainstormNote,
   };
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "hawks-league", periodKey: date, fetchedAt: deps.now, payload: snapshot });
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS)` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}`;
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS)` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}`;
   return { text, snapshot };
 }

@@ -6,6 +6,9 @@ const KIND_LABEL: Record<string, string> = { standard: "standard", "rookie-scale
 const UNIT_LABEL: Record<string, string> = { active: "15-man", "g-league": "G-League", "two-way": "two-way", ir: "IR", other: "" };
 const pts = (v: number) => Math.round(v).toLocaleString("en-US");
 const season = (y: number) => `${y - 1}-${String(y).slice(2)}`;
+const day = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+/** A real team giving up on him (an option declined, a waiver, a move overseas) reads as a warning. */
+const NEWS_WARN = new Set(["option-declined", "waived", "overseas"]);
 
 /**
  * The contracts board (Contracts & Development; Kyle, Oct 28 2026): every contract's call against the 2029-30 starter
@@ -50,6 +53,11 @@ export function ContractsBoard({ board, league }: { board: HawksContractsSnapsho
                   <td>
                     {c.name}{c.age !== undefined ? <span className="muted"> ({c.age})</span> : null}
                     <div className="muted" style={{ fontSize: 13 }}>{[UNIT_LABEL[c.unit], KIND_LABEL[c.kind], c.position, c.nbaTeam].filter(Boolean).join(" · ")}</div>
+                    {c.nbaNews?.map((n) => (
+                      <div key={`${n.source ?? "fantrax"}|${n.stamp}|${n.text}`} className={NEWS_WARN.has(n.kind) ? "warn" : "muted"} style={{ fontSize: 13, maxWidth: 280 }} title={n.source === "espn" ? "ESPN's headline news" : "Fantrax's news line (the first words only)"}>
+                        Real NBA, {day(n.date)}{n.source === "espn" ? " (ESPN)" : ""}: {n.url ? <a href={n.url} target="_blank" rel="noreferrer">{n.text}</a> : n.text}
+                      </div>
+                    ))}
                   </td>
                   <td>
                     <span className={`tag ${CALL_TONE[c.call]}`}>{callLabel(c.call)}</span>

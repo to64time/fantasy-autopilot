@@ -68,7 +68,28 @@ entries as they were written.
   decline by Nov 30, 2026 on FODS …", past due after it), tied to the calendar's `rookie-team-options`; the board's
   deadlines list it ("Decide Nikola Topic's 2027-28 team option ($7.37M) by Nov 30 on FODS; left undecided it is
   accepted"), so `contractReminders` makes the to-do rows and pushes; 2nd-round and standard options keep the CBA's
-  undated text. Docs: CONTRACTS-BOARD, CBA-DIGEST, ARCHITECTURE. Tests on the Oct 20 page.
+  undated text. Docs: CONTRACTS-BOARD, CBA-DIGEST, ARCHITECTURE. Tests on the Oct 20 page. Into PR #140; the
+  pushes after the v1.6 commit had failed CI on a type error in the run tool (fixed, `34f3ca8`). **#140 merged 5:59
+  PM PST** (CI green on `a0566ae`).
+- **Kyle: "start on the real-NBA contract news".** Sources looked at: the archived Fantrax reads keep each player's
+  latest news line (689 distinct lines Oct 23-Nov 22; option exercises and declines, waivers, two-way deals, signings
+  among them), but Fantrax never posted Topic's declined option (his line stayed on an injury note Oct 27-Nov 3);
+  Wikipedia's season-transactions page (rate-limited from here, unreachable for the page reader; a cloud job could not
+  read it directly anyway); ESPN's roster file (no contract fields). **Built** on the Fantrax lines: `fantraxNews`
+  (connector), `classifyContractNote` / `noteDay` / `contractNewsFromReads` (`@fa/planner` `nba/contract-news.ts`, checked
+  on every contract-worded line in the archive), `archivedFantraxNews` (one SQL query, 180 days), the card's `nbaNews`
+  and its "Real NBA" line on the Cap tab. Tests: the classifier on 31 real lines, the log, the worker's query on PGlite.
+- Kyle (multiple choice): "Open and merge", "Check ESPN first", "Bad news only". **Built:** `nbaNewsPushes` after each
+  plan read's archive (`newsInRosterData`; declined option, waiver, overseas; once per line, old lines marked, a failed
+  push retried); its test. PR #141 opened.
+- **The ESPN check** (Kyle approved ESPN's two API hosts on the environment): ESPN's fantasy feed for Topic (42 notes)
+  has the 2025 option exercised but not the Nov 1 2026 decline; **ESPN's athlete overview has it** ("Thunder decline
+  option for oft-injured ex-lottery pick Nikola Topic", Nov 1, 6:34 PM PT). Kyle: **"Add ESPN nightly"**. **Built:**
+  `parseEspnAthleteNews` / `espnAthleteOverviewUrl` / `SOURCES.espnNbaAthleteOverview` (ingest; Topic's overview trimmed
+  as a fixture), `contractNewsFromEspn` / `mergeContractNews` (the classifier now reads any tense: "decline",
+  "exercise", "pick up options"), `fetchJsonsInBrowser` (one connection), `readEspnPlayerNews` in the nightly sweep
+  (`espn-athlete-news`, the shared once-only push), the board's merge, "(ESPN)" and the story link on the card; CLAUDE.md's
+  Browserless budget (≈425).
 
 ## Session 4j, Sun Nov 22 (11:25 AM-2:35 PM PST) — can you read Slack; every team's deals; FODS cap tables; salary in the ideas (branch `claude/practical-goodall-d1b6r3`)
 - **Kyle: "what i want to work on is can you read slack".** Yes, both ways: production reads it hourly (77

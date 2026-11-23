@@ -32,6 +32,41 @@ export function refusal(status: number, server: string | undefined, body: string
 }
 
 /**
+ * Several public JSON documents in ONE Browserless connection (one context, one page, one after another): Browserless
+ * bills by the 30 s of a connection, so ~20 short reads cost about one or two units where one connection each would
+ * cost twenty. A document that fails is reported with its error and the others go on; reads stop at `budgetMs` (the
+ * free plan's sessions are 2 minutes), the rest reported as not read.
+ */
+export async function fetchJsonsInBrowser(urls: readonly string[], opts: { connect?: () => Promise<JsonBrowser>; timeoutMs?: number; budgetMs?: number; userAgent?: string; now?: () => number } = {}): Promise<Array<{ url: string; json?: unknown; error?: string }>> {
+  const now = opts.now ?? Date.now;
+  const start = now();
+  const browser = await (opts.connect ?? (connectBrowserless as unknown as () => Promise<JsonBrowser>))();
+  const out: Array<{ url: string; json?: unknown; error?: string }> = [];
+  try {
+    const context = await browser.newContext({ userAgent: opts.userAgent, viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    const timeout = opts.timeoutMs ?? 15_000;
+    for (const url of urls) {
+      if (now() - start > (opts.budgetMs ?? 90_000)) {
+        out.push({ url, error: "not read: the session's time budget ran out" });
+        continue;
+      }
+      try {
+        const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout });
+        if (!res) throw new Error(`no response from ${url}`);
+        if (res.status() >= 400) throw new Error(refusal(res.status(), res.headers().server, await res.text().catch(() => ""), url));
+        out.push({ url, json: JSON.parse(await res.text()) });
+      } catch (e) {
+        out.push({ url, error: (e as Error).message });
+      }
+    }
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+  return out;
+}
+
+/**
  * A public JSON document read by a Browserless browser (a fresh context, no cookies): how a cloud job reads a
  * third-party API it may not call directly from Trigger.dev (ESPN's live injury list). One connection, closed after;
  * about one Browserless unit. `userAgent`: a real Chrome's (left out, headless Chrome names itself "HeadlessChrome",

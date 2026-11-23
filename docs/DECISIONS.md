@@ -305,3 +305,11 @@ Kept verbatim so nothing of the old wording is lost.
 - Study RD (about 5:25 PM PST), after "start the re-run of the draft studies" and its pass (a tie on accuracy, the
   levels inside the gates): **"Ship v1.6"**: `nba-dynasty-v1.6`, the draft values, round values and pick-rank ratios
   rebuilt on the real picks (docs/NBA-DYNASTY.md → RD).
+- Real-NBA contract news (about 6:15 PM PST), after "start on the real-NBA contract news" and the board's Fantrax lines
+  (multiple choice): **"Open and merge"**; **"Check ESPN first"** (one test read of ESPN's per-player news, whether it
+  has Topic's declined option, before any nightly read); **"Bad news only"** (a push when a real team declines his
+  option, waives him or he goes overseas; docs/CONTRACTS-BOARD.md → Real-NBA contract news).
+- ESPN, after the check (about 6:25 PM PST: ESPN's athlete overview had Topic's declined option; Fantrax and ESPN's
+  fantasy feed did not), multiple choice: **"Add ESPN nightly"**: ESPN's per-player headline news for his players in
+  the nightly sweep, one Browserless connection (about 45 units a month), the bad-news push covering it. For the check
+  he approved ESPN's two API hosts on the `fantasy-autopilot` cloud environment.

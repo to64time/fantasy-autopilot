@@ -12,7 +12,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import { parseHawksCalendar, parseTradeRules } from "@fa/planner";
-import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, boardValues, contractReminders, frontOfficeConfig, knownSeason, nbaSeasonOfDay, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
+import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, ESPN_NEWS_KIND, type EspnNewsSnapshot, archivedFantraxNews, boardValues, nbaNewsPushes, newsInRosterData, readEspnPlayerNews, contractReminders, frontOfficeConfig, knownSeason, nbaSeasonOfDay, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
 import { hawksConfig, tradeWindow } from "../src/lib/hawks";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -80,6 +80,103 @@ async function saveFods(db: Awaited<ReturnType<typeof openMemoryDb>>["db"], at: 
 
 const l = league();
 const leagueInput = (at: Date) => ({ values: l.values, myTeamId: MINE, at });
+
+describe("real-NBA contract news from the archived Fantrax reads", () => {
+  // A trimmed getTeamRosterInfo answer as `archiveFantraxRoster` keeps it, with Fantrax's news icons on two rows.
+  const read = (rows: Array<{ id: string; tips: string[] }>) => ({
+    teamId: "ey8ec4urmo1jpsti",
+    read: "plan",
+    response: { tables: [{ rows: [...rows.map((r) => ({ scorer: { scorerId: r.id, name: r.id, icons: r.tips.map((t) => ({ typeId: "9", tooltip: t })) } })), { posId: "x" }] }] },
+  });
+
+  it("pulls every news line out of the reads in the database, and the board shows a player's contract notes", async () => {
+    const now = new Date("2026-11-22T17:00:00Z");
+    const { db, close } = await setup(now);
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "fantrax-roster", periodKey: "2026-10-23-plan", fetchedAt: new Date("2026-10-23T16:00:00Z"), payload: read([{ id: "me0", tips: ["Oct 20, 11:47 AM: The Bucks exercised Kuzma's team..."] }, { id: "me1", tips: ["Oct 21, 3:13 PM: Poole (back) won't play in Thursday's..."] }]) });
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "fantrax-roster", periodKey: "2026-11-20-plan", fetchedAt: new Date("2026-11-20T16:00:00Z"), payload: read([{ id: "me0", tips: ["Nov 19, 9:00 AM: Kuzma was waived by the Bucks on..."] }]) });
+    // A read too old for the window, and an answer of another shape, change nothing.
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "fantrax-roster", periodKey: "2026-04-01-plan", fetchedAt: new Date("2026-04-01T16:00:00Z"), payload: read([{ id: "me0", tips: ["Mar 30, 9:00 AM: Kuzma signed a contract with..."] }]) });
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "fantrax-roster", periodKey: "2026-11-21-plan", fetchedAt: new Date("2026-11-21T16:00:00Z"), payload: { teamId: "x", response: { tables: "none" } } });
+    const reads = await archivedFantraxNews(db, new Date("2026-06-01T00:00:00Z"));
+    expect(reads.map((r) => r.players.map((p) => p.id)).flat().sort()).toEqual(["me0", "me0", "me1"]);
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, league: leagueInput(now), fo: FO, calendar: CAL }))!;
+    const kuzma = b.cards.find((c) => c.fantraxId === "me0")!;
+    expect(kuzma.nbaNews!.map((n) => [n.date, n.kind, n.text])).toEqual([
+      ["2026-11-19", "waived", "Kuzma was waived by the Bucks on..."],
+      ["2026-10-20", "option-exercised", "The Bucks exercised Kuzma's team..."],
+    ]);
+    expect(b.cards.find((c) => c.fantraxId === "me1")!.nbaNews).toBeUndefined();
+    await close();
+  });
+});
+
+describe("the bad-news push (Kyle: \"Bad news only\")", () => {
+  const data = (rows: Array<{ id: string; name: string; tip: string }>) => ({ tables: [{ rows: [...rows.map((r) => ({ scorer: { scorerId: r.id, name: r.name, icons: [{ typeId: "9", tooltip: r.tip }, { typeId: "1", tooltip: "Hip - Out" }] } })), {}] }] });
+
+  it("pushes a declined option, a waiver or a move overseas once; never good news or old news; a failed push is tried again", async () => {
+    const now = new Date("2026-11-22T17:00:00Z");
+    const { db, close } = await setup(now);
+    const players = newsInRosterData(
+      data([
+        { id: "a", name: "Nikola Topic", tip: "Nov 21, 2:00 PM: The Thunder declined Topic's fourth-year..." },
+        { id: "b", name: "Noa Essengue", tip: "Nov 21, 9:00 AM: The Bulls exercised Essengue's team..." },
+        { id: "c", name: "Gary Trent", tip: "Oct 30, 9:00 AM: Trent was waived by the Bucks on..." },
+        { id: "d", name: "Kyle Kuzma", tip: "Nov 22, 8:00 AM: Kuzma (ankle) is questionable for..." },
+      ]),
+    );
+    expect(players.map((p) => [p.id, p.notes.length])).toEqual([["a", 1], ["b", 1], ["c", 1], ["d", 1]]);
+    const sent: ReminderPush[] = [];
+    let fail = true;
+    const notify = async (p: ReminderPush) => {
+      if (fail) throw new Error("push down");
+      sent.push(p);
+    };
+    // The push fails: nothing pushed, Trent's old waiver marked.
+    expect(await nbaNewsPushes(db, { now, players, notify })).toEqual({ pushed: 0, marked: 1, failed: 1 });
+    fail = false;
+    expect(await nbaNewsPushes(db, { now, players, notify })).toEqual({ pushed: 1, marked: 0, failed: 0 });
+    expect(sent).toEqual([{ title: "Hawks: Nikola Topic, real NBA: option declined", body: "Fantrax, Nov 21, 2:00 PM: The Thunder declined Topic's fourth-year...\nHis league contract and its next decision are on the Cap tab.", path: "/l/hawks/cap" }]);
+    // The next read shows the same lines: no second push.
+    expect(await nbaNewsPushes(db, { now: new Date("2026-11-22T23:00:00Z"), players, notify })).toEqual({ pushed: 0, marked: 0, failed: 0 });
+    expect(sent).toHaveLength(1);
+    await close();
+  });
+});
+
+describe("ESPN's headline news, nightly (Kyle: \"Add ESPN nightly\")", () => {
+  const overview = JSON.parse(readFileSync(`${root}fixtures/ingest/nba/espn-athlete-overview-5159925.json`, "utf8"));
+
+  it("reads every player in one call, keeps each one's error, pushes Topic's declined option once, and the board shows it", async () => {
+    const now = new Date("2026-11-02T17:00:00Z");
+    const { db, close } = await setup(now);
+    const calls: string[][] = [];
+    const fetchJsons = async (urls: string[]) => {
+      calls.push(urls);
+      return urls.map((url) => (url.includes("/5159925/") ? { url, json: overview } : { url, error: "HTTP 404 from ESPN" }));
+    };
+    const sent: ReminderPush[] = [];
+    const notify = async (p: ReminderPush) => void sent.push(p);
+    const players = [
+      { id: "me11", name: "Nikola Topic", espnId: "5159925" },
+      { id: "me0", name: "Kyle Kuzma", espnId: "3134907" },
+      { id: "me12", name: "Zuby Ejiofor" },
+    ];
+    expect(await readEspnPlayerNews(db, { now, players, fetchJsons, notify })).toEqual({ read: 1, failed: 2, pushed: 1 });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toHaveLength(2);
+    expect(sent).toEqual([{ title: "Hawks: Nikola Topic, real NBA: option declined", body: "ESPN, Nov 1, 6:34 PM: Thunder decline option for oft-injured ex-lottery pick Nikola Topic\nHis league contract and its next decision are on the Cap tab.", path: "/l/hawks/cap" }]);
+    const [row] = await db.select().from(snapshots).where(eq(snapshots.kind, ESPN_NEWS_KIND));
+    const snap = row!.payload as EspnNewsSnapshot;
+    expect(snap.players.map((p) => [p.fantraxId, p.items.length])).toEqual([["me11", 12]]);
+    expect(snap.errors.map((e) => [e.fantraxId, e.error])).toEqual([["me12", "no ESPN id"], ["me0", "HTTP 404 from ESPN"]]);
+    // The next night: no second push.
+    await readEspnPlayerNews(db, { now: new Date("2026-11-03T17:00:00Z"), players, fetchJsons, notify });
+    expect(sent).toHaveLength(1);
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, league: leagueInput(now), fo: FO, calendar: CAL }))!;
+    expect(b.cards.find((c) => c.fantraxId === "me11")!.nbaNews).toMatchObject([{ date: "2026-11-01", kind: "option-declined", source: "espn" }]);
+    await close();
+  });
+});
 
 describe("the board in the worker", () => {
   it("prices the league's standard contracts, draws the 2029-30 starter line from every team, and saves the snapshot", async () => {

@@ -372,7 +372,11 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   (Kyle, Oct 28 2026; `docs/CONTRACTS-BOARD.md`): `@fa/planner` `nba/contracts.ts` (`contractBoard`: each FODS contract's
   type from its colours, its CBA decisions and dates (a first-round rookie-scale option by the commissioner's ruling,
   `rookieOptionDue` on the ruleset's `cap.rookieOptionsDue`: Nov 30 2026, then Oct 25; its calendar day a reminder
-  deadline), the call against the 2029-30 starter line (keeper / extend / sell
+  deadline), the real-NBA contract news Fantrax showed for each player (`contract-news.ts`: `contractNewsFromReads`,
+  `classifyContractNote`; the card's `nbaNews`, from `archivedFantraxNews` over the archived roster reads, merged with
+  ESPN's headline news: `contractNewsFromEspn` on the nightly `espn-athlete-news` read, `readEspnPlayerNews` in the
+  league sweep, `fetchJsonsInBrowser` one connection for every player), the call
+  against the 2029-30 starter line (keeper / extend / sell
   by the deadline / sell-high / develop), the league's going rate (`goingRate` over every standard contract, FODS's
   Rosters page × the league map), next season's books; subpath `nba-contracts`); `lib/hawks-contracts.ts`
   (`refreshContractBoard` → the `hawks-contracts` snapshot, in the nightly sweep and after each salary read;

@@ -1,0 +1,167 @@
+{
+ "_note": "ESPN athlete overview for Nikola Topic (ESPN id 5159925), read Nov 22 2026 6:13 PM PST from site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/5159925/overview; trimmed to news and rotowire for the parser tests.",
+ "news": [
+  {
+   "id": 50354448,
+   "type": "HeadlineNews",
+   "headline": "Thunder decline option for oft-injured ex-lottery pick Nikola Topic",
+   "description": "The Thunder declined to pick up Nikola Topic's option for next season, making the Serbian point guard a free agent next summer.",
+   "published": "2026-11-02T02:34:08.000+00:00",
+   "lastModified": "2026-11-02T02:34:08.000+00:00",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nba/story/_/id/50354448/thunder-decline-option-ex-lottery-pick-nikola-topic"
+    }
+   }
+  },
+  {
+   "id": 49054291,
+   "type": "HeadlineNews",
+   "headline": "Thunder guard Nikola Topic sidelined after back surgery",
+   "description": "Thunder second-year guard Nikola Topic underwent a minimally invasive procedure to remove a herniated disc and is expected to be fully recovered by training camp.",
+   "published": "2026-06-13T23:53:03.000+00:00",
+   "lastModified": "2026-06-13T23:53:03.000+00:00",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nba/story/_/id/49054291/thunder-guard-nikola-topic-sidelined-back-surgery"
+    }
+   }
+  },
+  {
+   "id": 48317520,
+   "type": "Recap",
+   "headline": "Pullin scores 35 as Wolves roll past Blue",
+   "description": "Zyon Pullin scored a game-high 35 points to lead the host Iowa Wolves to a 133-106 victory over the Oklahoma City Blue on Thursday.",
+   "published": "2026-03-30T16:44:26.000+00:00",
+   "lastModified": "2026-03-30T16:44:26.000+00:00",
+   "links": {
+    "web": {
+     "href": "http://www.espn.com/nba-g-league/recap?gameId=401819500"
+    }
+   }
+  },
+  {
+   "id": 48301447,
+   "type": "Recap",
+   "headline": "Newton's career-high 43 points lead Vipers past Blue",
+   "description": "Tristen Newton scored a career-high 43 points to lead the Rio Grande Valley Vipers to a 120-105 victory over the Oklahoma City Blue on Tuesday night.",
+   "published": "2026-03-25T05:59:00.000+00:00",
+   "lastModified": "2026-03-25T05:59:00.000+00:00",
+   "links": {
+    "web": {
+     "href": "http://www.espn.com/nba-g-league/recap?gameId=401819489"
+    }
+   }
+  },
+  {
+   "id": 48236887,
+   "type": "Recap",
+   "headline": "Lakhin's overtime layup lifts Blue past Gold",
+   "description": "Viktor Lakhin scored the winning layup in overtime off an assist from Nikola Topic, lifting the Oklahoma City Blue to a thrilling 130-127 victory over the Grand Rapids Gold.",
+   "published": "2026-03-18T05:51:18.000+00:00",
+   "lastModified": "2026-03-18T05:51:18.000+00:00",
+   "links": {
+    "web": {
+     "href": "http://www.espn.com/nba-g-league/recap?gameId=401819445"
+    }
+   }
+  },
+  {
+   "id": 47914037,
+   "type": "HeadlineNews",
+   "headline": "Nikola Topic makes Thunder debut after testicular cancer",
+   "description": "Nikola Topic, who missed all of last season because of a knee injury and had not played this season after a cancer diagnosis, made his debut Thursday.",
+   "published": "2026-02-13T04:25:47.000+00:00",
+   "lastModified": "2026-02-13T04:25:47.000+00:00",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nba/story/_/id/47914037/nikola-topic-makes-thunder-debut-testicular-cancer"
+    }
+   }
+  },
+  {
+   "id": 47893328,
+   "type": "Recap",
+   "headline": "Topic scores 22, Blue defeat Skyforce for third straight win",
+   "description": "The Oklahoma City Blue defeated the Sioux Falls Skyforce 127-118 on Tuesday night.",
+   "published": "2026-02-25T14:21:21.000+00:00",
+   "lastModified": "2026-02-25T14:21:21.000+00:00",
+   "links": {
+    "web": {
+     "href": "http://www.espn.com/nba-g-league/recap?gameId=401819265"
+    }
+   }
+  },
+  {
+   "id": 47883937,
+   "type": "HeadlineNews",
+   "headline": "OKC's Topic plays in G League, 1st game since cancer diagnosis",
+   "description": "Thunder prospect Nikola Topic made his NBA G League debut Monday night after recovering from a major knee injury and undergoing cancer treatment.",
+   "published": "2026-02-10T05:52:49.000+00:00",
+   "lastModified": "2026-02-10T05:52:49.000+00:00",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nba/story/_/id/47883937/thunder-prospect-nikola-topic-plays-g-league-first-game-cancer-diagnosis"
+    }
+   }
+  },
+  {
+   "id": 46782473,
+   "type": "HeadlineNews",
+   "headline": "Thunder's Nikola Topic being treated for testicular cancer",
+   "description": "Thunder guard Nikola Topic has begun chemotherapy treatment for testicular cancer, with general manager Sam Presti saying doctors are \"extremely positive\" about the long-term outlook.",
+   "published": "2025-10-30T23:20:31.000+00:00",
+   "lastModified": "2025-10-30T23:20:31.000+00:00",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nba/story/_/id/46782473/thunder-nikola-topic-being-treated-testicular-cancer"
+    }
+   }
+  },
+  {
+   "id": 46512558,
+   "type": "HeadlineNews",
+   "headline": "Thunder PG Nikola Topic out 4-6 weeks after procedure",
+   "description": "Thunder guard Nikola Topic had a testicular procedure on Monday and will be reevaluated in approximately four to six weeks.",
+   "published": "2025-10-08T11:09:41.000+00:00",
+   "lastModified": "2025-10-08T11:09:41.000+00:00",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nba/story/_/id/46512558/thunder-pg-nikola-topic-4-6-weeks-procedure"
+    }
+   }
+  },
+  {
+   "id": 45862189,
+   "type": "Story",
+   "headline": "The most interesting sophomores to watch for the 2025-26 NBA season",
+   "description": "From top 10 picks to Year 1 breakouts, who are the most interesting players to watch in their sophomore season?",
+   "published": "2025-07-31T17:46:48.000+00:00",
+   "lastModified": "2025-07-31T17:46:48.000+00:00",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nba/story/_/id/45862189/most-interesting-sophomores-watch-2025-26-nba-season"
+    }
+   }
+  },
+  {
+   "id": 40676332,
+   "type": "Story",
+   "headline": "2024 NBA draft: Execs debate rookie of the year, best picks",
+   "description": "There was no holding back when ESPN asked 20 NBA executives and scouts to handicap the rookie class after their summer league performances.",
+   "published": "2024-07-31T11:45:21.000+00:00",
+   "lastModified": "2024-07-31T11:45:21.000+00:00",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nba/insider/story/_/id/40676332/2024-nba-draft-executives-debate-espn-poll-rookies-year-best-picks-summer-league"
+    }
+   }
+  }
+ ],
+ "rotowire": {
+  "headline": "Topic (hip) is listed as out for Sunday's game versus the Heat.",
+  "story": "Topic has appeared in only three games for Oklahoma City this season. He will now miss a second consecutive contest due to a hip injury, with his next opportunity to play coming Monday versus the Pacers. Considering Topic has averaged just 11.3 minutes per outing, his absence won't have much of an effect on the rotation.",
+  "description": "Topic (hip) is listed as out for Sunday's game versus the Heat.",
+  "published": "Sat Nov 21 14:39:55 PST 2026"
+ }
+}

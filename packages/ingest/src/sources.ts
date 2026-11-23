@@ -144,6 +144,11 @@ const SOURCES_DEF = {
     id: "espn", kind: "nba-injuries-live", url: () => "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries",
     terms: "ESPN site API, undocumented; Disney terms bar automated access; Kyle accepted that (Oct 20 and Oct 24 2026) for his personal use. Read only through the Browserless browser from Trigger.dev (its terms bar direct requests)", maxAgeMs: 3 * H, cadence: "live; read at each Hawks plan run",
   },
+  // ESPN's per-player news (the athlete overview), for the Hawks' real-NBA contract news; `espnAthleteOverviewUrl(id)`.
+  espnNbaAthleteOverview: {
+    id: "espn", kind: "nba-athlete-news", url: () => "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/{id}/overview",
+    terms: "ESPN site API, undocumented; Disney terms bar automated access; Kyle accepted that for his personal use (Oct 20 and Oct 24 2026; this read: \"Add ESPN nightly\", Nov 22 2026). Read only through the Browserless browser from Trigger.dev, Kyle's players only, all in one connection", maxAgeMs: 36 * H, cadence: "nightly, in the league sweep",
+  },
   espnNbaProjections: {
     id: "espn", kind: "nba-projections",
     url: ({ season }) => `https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/${season}/segments/0/leaguedefaults/3?view=kona_player_info`,

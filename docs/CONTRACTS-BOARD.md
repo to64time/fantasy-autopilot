@@ -73,6 +73,38 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
 - The site: the Cap tab's board (`components/ContractsBoard.tsx`, `lib/contracts.ts`), "Trade ideas with him" →
   the League tab's **Gives** filter (`fgive`: a player or "a player to sell"), the `sells` tag on an idea.
 
+## Real-NBA contract news (Nov 22 2026; Kyle: "start on the real-NBA contract news")
+A real team's move changes what a league contract is worth (OKC declined Topic's real 2027-28 option on Nov 1 while
+his league option was still open), so each card shows the contract moves Fantrax reported for him.
+- **Source:** the news line Fantrax puts on each player of a roster read (`@fa/connector-fantrax` `fantraxNews`: icon
+  types 8 / 9 / 14, "Oct 20, 11:47 AM: The Bulls exercised Essengue's team..."), already kept on every archived
+  `fantrax-roster` read (Kyle's plan and executor reads, opponents, trade partners). No new source, no new request.
+- **Read:** `archivedFantraxNews` (the worker, one SQL query over the last 180 days of reads, `NBA_NEWS_DAYS`), then
+  `@fa/planner` `contractNewsFromReads`: each note once, dated from Fantrax's stamp, newest first;
+  `classifyContractNote` keeps option declined / exercised (or "option" when the line is cut before the verb), waived,
+  two-way, extension, overseas, signed (a waiver claim, an Exhibit 10 too) and traded, and leaves out injuries, games
+  and G-League assignments. Checked on every contract-worded line in the archive (Oct 23-Nov 22 2026).
+- **Shown:** the card's `nbaNews` (at most three), "Real NBA, Oct 20: The Bulls exercised Essengue's team..." under the
+  player on the Cap tab; a declined option, a waiver or a move overseas in the warning colour. No value, call or
+  reminder reads it.
+- **Pushed: bad news only** (Kyle, Nov 22 2026): at each Hawks plan run, right after its Fantrax read is archived,
+  `nbaNewsPushes` sends one push (group `intel`, kind `nba-contract-news`, opening the Cap tab) for each line on his
+  roster that reports a declined option, a waiver or a move overseas, once per line (`hawks-nba-news-pushed`); a line
+  dated more than 3 days back is marked without a push, and a push that fails is tried at the next read.
+- **What Fantrax cannot see:** one line per player, cut short, and only the newest: a note replaced between two reads
+  is missed, and a move Fantrax never posts is not there. **Topic's declined option is one**: his line stayed on an
+  injury note from Oct 27 to Nov 3. ESPN's fantasy feed (`apis/fantasy/v2/games/fba/news/players`) did not have it
+  either (checked Nov 22).
+- **ESPN's headline news, nightly** (Kyle, Nov 22 2026: "Check ESPN first", then "Add ESPN nightly"): ESPN's athlete
+  overview (`SOURCES.espnNbaAthleteOverview`, `@fa/ingest` `parseEspnAthleteNews`) carries ESPN's own news desk's
+  items with full headline and description: it had **"Thunder decline option for oft-injured ex-lottery pick Nikola
+  Topic"** (Nov 1, 6:34 PM PT). The nightly league sweep reads it for each of Kyle's players with an ESPN id
+  (`resolveNbaIds`: the crosswalk, then unique names) in **one Browserless connection** (`fetchJsonsInBrowser`, about 1-2
+  units a night), saves `espn-athlete-news` (each player's items or his error), and pushes its bad news through the
+  same once-only list. `contractNewsFromEspn` keeps an item only when it names the player (his last name in the
+  headline or description) and its headline (else description) reads as a contract move; the board merges ESPN's with
+  Fantrax's (`mergeContractNews`), "(ESPN)" and the story's link on the card.
+
 ## Known limits
 - The first FODS read in the cloud was Fri Oct 30 2026, 10:13 PM PT: the board has run in production since.
 - **The league rate comes from the cap tables** (Nov 22 2026). FODS's Rosters page (its League Index) shows each
