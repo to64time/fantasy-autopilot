@@ -10,7 +10,7 @@ import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequi
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
 import { auth } from "@trigger.dev/sdk";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { connectBrowserless } from "./browserless";
 import { env } from "./env";
 import { type FantraxSession, type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, hawksConfig, hawksTeamValues } from "./hawks";
@@ -70,6 +70,21 @@ async function rawRostersKeptSince(db: Db, since: Date): Promise<boolean> {
     .where(and(eq(snapshots.leagueId, HAWKS_LEAGUE), eq(snapshots.kind, "fods-rosters"), gte(snapshots.fetchedAt, since), sql`${snapshots.payload} ? 'html'`))
     .limit(1);
   return rows.length > 0;
+}
+
+/**
+ * The picks of the newest My Team read that listed any, for a read whose contracts came from the cap table (the table
+ * has no picks; FODS's My Team stopped listing them on Nov 22 2026). Picks change only with a trade or a draft.
+ */
+async function lastPicks(db: Db): Promise<{ picks: FodsCapPage["picks"]; at: Date } | undefined> {
+  const rows = await db
+    .select({ payload: snapshots.payload, fetchedAt: snapshots.fetchedAt })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, HAWKS_LEAGUE), eq(snapshots.kind, "fods-my-team"), sql`jsonb_array_length(${snapshots.payload} -> 'page' -> 'picks') > 0`))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  const row = rows[0];
+  return row ? { picks: (row.payload as { page: FodsCapPage }).page.picks, at: row.fetchedAt } : undefined;
 }
 
 /** How often every team's cap table is read (Kyle, Oct 31 2026: "maybe monthly"): contract years change only with a move. */
@@ -171,8 +186,17 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
     }
     throw e;
   }
+  // Contracts from the cap table (no picks on it): the picks of the newest My Team read that listed them, with its date.
+  let picksFrom: Date | undefined;
+  if (read.myTeamFrom && !read.myTeam.picks.length) {
+    const prev = await lastPicks(db);
+    if (prev) {
+      read.myTeam = { ...read.myTeam, picks: prev.picks };
+      picksFrom = prev.at;
+    }
+  }
   // The ruleset rides along so the site checks salaries under the rules the read was made with (no file reads on Vercel).
-  await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: "fods-my-team", periodKey: date, fetchedAt: read.myTeamAt, payload: { page: read.myTeam, ruleset: hawksConfig().ruleset } });
+  await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: "fods-my-team", periodKey: date, fetchedAt: read.myTeamAt, payload: { page: read.myTeam, ruleset: hawksConfig().ruleset, ...(read.myTeamFrom ? { from: read.myTeamFrom, problem: read.myTeamProblem } : {}), ...(picksFrom ? { picksFrom: picksFrom.toISOString() } : {}) } });
   const teams = read.rosters?.teams.length ?? 0;
   const verified = read.rosters?.verified ?? false;
   const keepRaw = !!read.rostersHtml && (!verified || !(await rawRostersKeptSince(db, new Date(deps.now.getTime() - 7 * 86_400_000))));
@@ -199,7 +223,8 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
   } catch (e) {
     board = `contracts board failed: ${(e as Error).message}`;
   }
-  return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises${verified ? "" : " (not all checked out)"}`}; ${capTables}; ${board}`;
+  const from = read.myTeamFrom ? ` from the ${read.myTeam.team ?? "team's"} cap table (${read.myTeamProblem})` : "";
+  return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts${from}, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises${verified ? "" : " (not all checked out)"}`}; ${capTables}; ${board}`;
 }
 
 /**

@@ -103,8 +103,13 @@ When a change alters what a section below says, update the section in the same c
   `readLeagueCap` / `readTeamCapTable` (`cap-read.ts`; My Team must check out, `myTeamProblem`: each roster meter
   (15-man, G-League, two-way, IR) against the player rows read in its unit; a page that does not is loaded again once,
   then refused as `FodsMyTeamIncompleteError` with the page served (Nov 23 2026: the read of Nov 22, 11:39 PM PST,
-  saved 1 row of 13 and the board lost its deadlines; the worker keeps the slimmed page as `fods-my-team-refused` and
-  saves nothing over the last good read), `BrowserFodsBrowser`
+  saved 1 row of 13 and the board lost its deadlines; FODS itself serves the page that way, Nov 23). Before refusing, the
+  team's **cap table stands in** (`myTeamFrom: "cap-table"`, `withCapTableContracts`): the Rosters page's link to it,
+  its own count and Year Total checked, and its rows matched against My Team's meters; My Team's summary (exact payroll
+  and Total row, space, meters, MLE/BAE) stays, the amounts are the table's (cut down to the $0.1M), and the worker
+  carries the picks of the newest My Team read that listed them (`picksFrom`); the Cap tab says so. Refused only when
+  the table cannot stand in either: the worker keeps the slimmed page as `fods-my-team-refused` and saves nothing over
+  the last good read), `BrowserFodsBrowser`
   (`remote-browser.ts`: page loads in a Browserless context holding `FODS_COOKIE`, every POST refused; a bot check is
   `LoginRequiredError`; a sign-in page is too unless Kyle's stored login is given (Nov 21 2026; the worker's `fodsLogin`
   reads `FODS_USERNAME` / `FODS_PASSWORD`): then `signInForm` finds FODS's own form (the username beside the password,

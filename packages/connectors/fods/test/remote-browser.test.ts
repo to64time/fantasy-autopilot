@@ -1,12 +1,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BrowserFodsBrowser, type FodsBrowser, FodsBrowserUnavailableError, FodsMyTeamIncompleteError, type FodsRemoteBrowser, type FodsRemotePage, FodsSignInRefusedError, FodsSignInStoppedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, ReadOnlyFodsBrowserError, RecordedBrowser, asksForCode, cookiesFromHeader, readLeagueCap, signInForm } from "../src/index";
+import { BrowserFodsBrowser, type FodsBrowser, capTableUrl, FodsBrowserUnavailableError, FodsMyTeamIncompleteError, type FodsRemoteBrowser, type FodsRemotePage, FodsSignInRefusedError, FodsSignInStoppedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, ReadOnlyFodsBrowserError, RecordedBrowser, asksForCode, cookiesFromHeader, readLeagueCap, signInForm } from "../src/index";
 
 const root = join(import.meta.dirname, "../../../..");
 const myTeam = readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20.html"), "utf8");
 /** The real page cut off after the active unit's first player row, as Chromium hands it back (closed): the Nov 22 2026 read. */
 const cutShort = readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20-cut-short.html"), "utf8");
+const southeast = readFileSync(join(root, "fixtures/hawks/fods/rosters-2026-10-30-southeast.html"), "utf8");
+const hawksCapTable = readFileSync(join(root, "fixtures/hawks/fods/cap-table-hawks-2026-11-21.html"), "utf8");
+/** The Atlanta Hawks on the recorded Rosters page (its cap table link). */
+const HAWKS_TABLE = capTableUrl("11111111-1111-1111-1111-aaaaaaaa0011");
 
 const noForm: Pick<FodsRemotePage, "fill" | "click" | "press" | "check" | "waitForURL"> = {
   fill: async () => {
@@ -158,6 +162,31 @@ describe("readLeagueCap on recorded pages", () => {
     expect((err as Error).message).toMatch(/15-MAN ROSTER: 1 player rows read, the meter says 13.*two loads in a row/);
     expect((err as FodsMyTeamIncompleteError).html).toBe(cutShort);
     expect(b.loads).toBe(2);
+  });
+
+  it("takes the contracts from the team's cap table when My Team comes back short twice (FODS, Nov 22-23 2026)", async () => {
+    const read = await readLeagueCap(new RecordedBrowser({ [MY_TEAM_URL]: cutShort, [ROSTERS_URL]: southeast, [HAWKS_TABLE]: hawksCapTable }));
+    expect(read.myTeamFrom).toBe("cap-table");
+    expect(read.myTeamProblem).toMatch(/15-MAN ROSTER: 1 player rows read, the meter says 13/);
+    const units = read.myTeam.units.map((u) => [u.unit, u.contracts.length]);
+    expect(units).toEqual([["active", 13], ["g-league", 4]]);
+    // My Team's own summary stands: exact payroll and Total row, the meters, the exceptions.
+    expect(read.myTeam.payroll).toBe(199_446_757);
+    expect(read.myTeam.units[0]!.totals?.[0]).toBe(199_446_757);
+    expect(read.myTeam.capacity["15-MAN ROSTER"]).toEqual({ used: 13, max: 15 });
+    expect(read.myTeam.mle?.used).toBe(15_044_000);
+    expect(read.myTeam.check?.ok).toBe(true);
+    const topic = read.myTeam.units.flatMap((u) => u.contracts).find((c) => c.name === "Nikola Topic")!;
+    expect(topic.years.slice(0, 3).map((y) => [y.salary, y.kind])).toEqual([[5_100_000, undefined], [7_300_000, "team-option"], [10_900_000, "qualifying-offer"]]);
+    expect(read.rosters?.teams).toHaveLength(5);
+  });
+
+  it("refuses My Team when the cap table cannot stand in, saying why", async () => {
+    const noLink = await readLeagueCap(new RecordedBrowser({ [MY_TEAM_URL]: cutShort, [ROSTERS_URL]: southeast })).catch((e: unknown) => e);
+    expect((noLink as Error).message).toMatch(/two loads in a row, and FODS answered 404 for the Atlanta Hawks cap table; nothing was saved/);
+    const notATable = await readLeagueCap(new RecordedBrowser({ [MY_TEAM_URL]: cutShort, [ROSTERS_URL]: southeast, [HAWKS_TABLE]: cutShort })).catch((e: unknown) => e);
+    expect(notATable).toBeInstanceOf(FodsMyTeamIncompleteError);
+    expect((notATable as Error).message).toMatch(/the Atlanta Hawks cap table: no roster units/);
   });
 
   it("a page with no active unit gets the same second load", async () => {

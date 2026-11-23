@@ -21,7 +21,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
   const l = await leagueOr404(league);
   const base = `/l/${l.id}/cap`;
   if (l.sport !== "nba") return <p className="empty">This league has no salary cap.</p>;
-  const snap = await latestSnapshot<{ page: FodsCapPage; ruleset: unknown }>(l.id, "fods-my-team");
+  const snap = await latestSnapshot<{ page: FodsCapPage; ruleset: unknown; from?: "cap-table"; problem?: string; picksFrom?: string }>(l.id, "fods-my-team");
   const last = await latestReadRequest(l.id, "fods-cap");
   const read = <ReadButton kind="fods-cap" label="the salaries from FODS" back={base} last={last} cta="Read from FODS now" />;
   if (!snap) {
@@ -82,6 +82,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
           {Object.entries(page.capacity).map(([k, v]) => <span key={k}>{k.toLowerCase()} {v.used}/{v.max}</span>)}
         </div>
         {page.tradeRestrictions.length ? <p className="notes">FODS: {page.tradeRestrictions.join("; ")}</p> : null}
+        {snap.payload.from === "cap-table" ? <p className="warn">FODS&apos;s My Team page did not list every contract ({snap.payload.problem}), so the contracts below are from the {page.team ?? "team"} cap table on FODS: amounts there are cut down to the $0.1M.{snap.payload.picksFrom ? ` The picks are from the My Team read of ${when(new Date(snap.payload.picksFrom))}.` : ""}</p> : null}
         <p className="notes">Read from FODS {when(snap.fetchedAt)}. Nothing here is a move: every signing, release, extension and trade is yours to post on WordPress.</p>
         {read}
       </section>
