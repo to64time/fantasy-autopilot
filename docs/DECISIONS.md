@@ -343,3 +343,5 @@ Kept verbatim so nothing of the old wording is lost.
   parts: **"My books and decisions"**, **"My 2027 draft picks"**, **"The 2027 free-agent class"**, **"Trades vs next
   summer"**; next season's cap lines **"Both, side by side"** (this season's, and grown 7%, labelled as assumptions);
   shown in a **"Cap tab section"** with a line in the app's front office. Lives in `docs/OFFSEASON-PLANNER.md`.
+- PR #146 (the cap-table stand-in and the offseason planner; about 12:50 PM PST): **"open the pr and merge it when tests
+  pass"**: merged on the local checks (typecheck; the full suite, 1,604 passing), CI unable to start until Dec 1.

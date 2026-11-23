@@ -17,12 +17,12 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **FODS itself serves My Team with 1 row of 13** (Kyle's Chrome, Mon 11:45 AM PST: meters 13/15 and 4/10, only Isaiah
   Jackson listed, no G-League unit, no picks, **no rookie-option controls**). Production rebuilt the contracts board
   from it Sunday night: 1 card, no Nov 30 deadline, no reminders.
-- **Built, not merged or deployed** (branch `claude/stoic-fermi-6ov93w`, PR to open): **the Hawks cap table stands in**
+- **Merged, not deployed** (PR #146; Kyle: "merge it when tests pass": 1,604 passing here): **the Hawks cap table stands in**
   when My Team does not check out (its 17 contracts under My Team's summary; picks carried from the last read that had
   them; the Cap tab says so), and **the 2027 offseason planner** (`docs/OFFSEASON-PLANNER.md`; Kyle: all four parts,
   flat and +7% lines, a Cap tab section). On Saturday's real board: the plan leaves $97.3M on 2027-28's books, **$67.6M
   of cap room before the picks** ($79.2M at +7%); 4 firsts in 2027 (slots 2, 3, 9, 28 by today's standings) and 5
-  seconds. Merged on its own, #145 refuses the 1-row page and keeps the 1-card board; this branch fixes that.
+  seconds. Production stays `8a25430` until the deploy.
 - **The rookie options are decided, not made** (Kyle: decline Topic $7,370,897, accept Essengue $6,286,920). My Team
   has no controls to make them with. Due Mon Nov 30; undecided = accepted, which is wrong for Topic.
 - **Nothing reaches production before Dec 1 without Kyle's PC** (no Actions minutes: Deploy jobs fail at start), and
@@ -32,7 +32,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Waiting on Kyle
 - **Ask the commissioner how to decline Topic before Nov 30** (FODS's My Team shows no option controls), and Dec 31
   or Jan 15 for the trade deadline.
-- **Merge this branch's PR, then deploy from his PC, typed by him** (PowerShell): `cd $HOME\fantasy-autopilot;
+- **Deploy `main` from his PC, typed by him** (PowerShell; #145 and #146, no migration): `cd $HOME\fantasy-autopilot;
   git pull; pnpm install; cd apps\worker; pnpm run deploy` (with `TRIGGER_PROJECT_REF` set, SETUP §2).
 
 ## Next

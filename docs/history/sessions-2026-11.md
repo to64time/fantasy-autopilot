@@ -33,6 +33,8 @@ entries as they were written.
   MIA (22nd: 9), LAC (3rd: 28); 2nds from ATL, IND, MIA, NO, WSH ($2.00M each). That board had no going rate (the cap
   tables were not parsed yet then), so re-signing prices and the free agents' worth wait for the next board.
 - Not deployed: production stays `8a25430` until a PC chat (with Kyle typing in PowerShell) runs the deploy.
+- PR #146 opened about 12:50 PM PST. Kyle: **"open the pr and merge it when tests pass"**: `pnpm typecheck` clean; the
+  full suite on two workers 178 files, 1,604 passing, 5 skipped; merged (its CI cannot start: no Actions minutes).
 
 ## Session 4n, Mon Nov 23 (11:12 AM-11:50 AM PST) — a PC chat: main pulled; no deploy; FODS's My Team is itself 1 row (no branch; main)
 - Kyle (11:12 AM PST), a cloud chat linked to his PC: deploy `main`, make the two rookie-option choices on FODS, tap
