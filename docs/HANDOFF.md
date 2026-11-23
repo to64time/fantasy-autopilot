@@ -29,7 +29,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **The board's option dates are built, not merged** (Kyle: "start on the contracts board's option dates"): the
   commissioner's Nov 16 ruling in the ruleset (`cap.rookieOptionsDue`, provision `rookie-option-deadline`, source
   `slack-league-announcements`); each first-round option dated (`rookieOptionDue`: Nov 30 2026, then Oct 25); Nov 30 a
-  reminder deadline (rows and pushes for Topic and Essengue). Its PR follows #140. The board still cannot see
+  reminder deadline (rows and pushes for Topic and Essengue). In PR #140 (commit 8c30df7). The board still cannot see
   real-NBA option news (OKC declined Topic's real 2027-28 option on Nov 1).
 - **The talk has not rebuilt since the #135 deploy**: the first read Monday (about 6:42 AM PT) does. **Salary in the
   ideas** waits for tonight's going rate. Three G-Leaguers (Ishchenko, Lewis, Ngoy) have no ESPN id, so no value even
@@ -43,8 +43,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - Builds next (his pick): real-NBA contract news on the board; the offseason planners.
 
 ## Next
-1. Merge #140 when CI passes; check the deploy and the next plan's dynasty values read `nba-dynasty-v1.6`; then the
-   option dates' PR (rebased on main), merged on CI.
+1. Merge #140 when CI passes; check the deploy, the next plan's dynasty values (`nba-dynasty-v1.6`) and the board's
+   Nov 30 rows for Topic and Essengue on the to-do.
 2. The two option choices on FODS (a PC chat), confirmed by re-reading My Team; then the calendar entry and the board.
 3. Mon 7:35 AM PT check-in (Session 4j's chat): Golden State's deals and the salary comparisons; Kyle's salary call.
 - This repo's cloud sessions run on the **`fantasy-autopilot` environment** (Nov 22, Kyle's approval: package
