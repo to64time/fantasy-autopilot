@@ -370,7 +370,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   change to the value); the Trades page takes their picks (`getPicks`, Stepien checked on both sides); Kyle's own picks
   on Fantrax are compared with FODS's (`picksCheck`, the Cap tab); the ideas stay player-for-player. **The contracts board**
   (Kyle, Oct 28 2026; `docs/CONTRACTS-BOARD.md`): `@fa/planner` `nba/contracts.ts` (`contractBoard`: each FODS contract's
-  type from its colours, its CBA decisions and dates, the call against the 2029-30 starter line (keeper / extend / sell
+  type from its colours, its CBA decisions and dates (a first-round rookie-scale option by the commissioner's ruling,
+  `rookieOptionDue` on the ruleset's `cap.rookieOptionsDue`: Nov 30 2026, then Oct 25; its calendar day a reminder
+  deadline), the call against the 2029-30 starter line (keeper / extend / sell
   by the deadline / sell-high / develop), the league's going rate (`goingRate` over every standard contract, FODS's
   Rosters page × the league map), next season's books; subpath `nba-contracts`); `lib/hawks-contracts.ts`
   (`refreshContractBoard` → the `hawks-contracts` snapshot, in the nightly sweep and after each salary read;

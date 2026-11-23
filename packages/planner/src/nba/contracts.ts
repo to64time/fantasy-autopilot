@@ -196,6 +196,24 @@ export const seasonEnd = (label: string) => Number(label.slice(0, 4)) + 1;
 
 const M = (d: number) => `$${(d / 1e6).toFixed(d >= 1e7 ? 1 : 2)}M`;
 const pts = (v: number) => `${Math.round(v).toLocaleString("en-US")}`;
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-11-30" → "Nov 30, 2026". */
+const longDay = (date: string) => `${MONTH_NAMES[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}, ${date.slice(0, 4)}`;
+
+/**
+ * The day a first-round rookie-scale team option for `season` ("2027-28") is due under the ruleset's
+ * `cap.rookieOptionsDue` (the commissioner's Nov 16 2026 ruling): it is decided in the fall of the season before (the
+ * 2027-28 options in fall 2026), on the rule's first date that first season and on `thereafter` every season after.
+ * Undefined without the rule, and for an option decided before the rule's first season.
+ */
+export function rookieOptionDue(cap: Pick<Cap, "rookieOptionsDue"> | undefined, season: string): string | undefined {
+  const rule = cap?.rookieOptionsDue?.value;
+  if (!rule) return undefined;
+  const decidedIn = seasonEnd(season) - 2;
+  const first = Number(rule.first.slice(0, 4));
+  if (decidedIn < first) return undefined;
+  return decidedIn === first ? rule.first : `${decidedIn}-${rule.thereafter}`;
+}
 
 // ---- Contract types and decisions (CBA Pg. 8, 11) ----
 
@@ -220,13 +238,29 @@ export function contractKind(c: Pick<BoardContractInput, "unit" | "years">): { k
 /** The deal's own seasons (options included; holds and QO years are not the deal). */
 const dealYears = (years: readonly BoardYear[]) => years.filter((y) => y.salary !== null && !isHold(y.kind) && !isQo(y.kind));
 
-function decisionsFor(c: BoardContractInput, kind: ContractKind, currentSeason: number, calendar: HawksCalendar | undefined): ContractDecision[] {
+function decisionsFor(c: BoardContractInput, kind: ContractKind, currentSeason: number, calendar: HawksCalendar | undefined, cap?: Cap, today?: string): ContractDecision[] {
   const out: ContractDecision[] = [];
   const current = seasonText(currentSeason);
   const ext = calendar?.dates.find((d) => d.id === "final-year-extensions");
   for (const y of c.years) {
     if (seasonEnd(y.season) <= currentSeason) continue;
-    if (y.kind === "team-option") out.push({ kind: "team-option", season: y.season, text: `Team option for ${y.season} (${M(y.salary ?? 0)}): pick it up or decline it in the ${seasonEnd(y.season) - 1} offseason (the CBA gives no date); a declined option keeps Bird rights and leaves a cap hold until renounced`, cite: "CBA Pg. 9-10 (Bird rights after a declined option)" });
+    // A first-round rookie-scale option is dated by the commissioner's ruling (the ruleset's cap.rookieOptionsDue);
+    // the calendar's entry for that day, when it has one, carries the reminders.
+    const due = y.kind === "team-option" && kind === "rookie-scale" ? rookieOptionDue(cap, y.season) : undefined;
+    if (due) {
+      const passed = today !== undefined && daysUntil(today, due) < 0;
+      const entry = calendar?.dates.find((d) => d.date === due && d.id.startsWith("rookie-team-options"));
+      out.push({
+        kind: "team-option",
+        season: y.season,
+        text: passed
+          ? `Team option for ${y.season} (${M(y.salary ?? 0)}): it was due ${longDay(due)}; one left undecided was accepted (FODS shows which)`
+          : `Team option for ${y.season} (${M(y.salary ?? 0)}): accept or decline by ${longDay(due)} on FODS (My Team, exercise or decline); left undecided it is accepted. A declined option keeps Bird rights and leaves a cap hold until renounced`,
+        date: due,
+        ...(entry && !passed ? { deadlineId: entry.id } : {}),
+        cite: "the commissioner's ruling (#league-announcements, Nov 16 2026; ruleset provision rookie-option-deadline); CBA Pg. 9-10 (Bird rights after a declined option)",
+      });
+    } else if (y.kind === "team-option") out.push({ kind: "team-option", season: y.season, text: `Team option for ${y.season} (${M(y.salary ?? 0)}): pick it up or decline it in the ${seasonEnd(y.season) - 1} offseason (the CBA gives no date); a declined option keeps Bird rights and leaves a cap hold until renounced`, cite: "CBA Pg. 9-10 (Bird rights after a declined option)" });
     if (y.kind === "player-option") out.push({ kind: "player-option", season: y.season, text: `Player option for ${y.season} (${M(y.salary ?? 0)}): his agent decides`, cite: "CBA Pg. 9-10" });
     if (isQo(y.kind)) out.push({ kind: "qualifying-offer", season: y.season, text: `Qualifying offer for ${y.season} (${M(y.salary ?? 0)}) by the date the league announces on Slack; it keeps the right to match any offer (48 hours)`, deadlineId: "qualifying-offers", cite: "CBA Pg. 8" });
   }
@@ -448,6 +482,16 @@ function deadlinesFor(cards: readonly ContractCard[], input: BoardInput): BoardD
                   : `${c.name}: extend or not by Jan 1 (${c.brief ?? c.why})`;
           return { cardId: c.id, name: c.name, call: c.call, text };
         });
+    } else if (d.id.startsWith("rookie-team-options")) {
+      // The rookie-scale options due that day (the commissioner's ruling): one item per option, undecided = accepted.
+      items = cards.flatMap((c) =>
+        c.decisions
+          .filter((x) => x.deadlineId === d.id)
+          .map((x) => {
+            const salary = c.years.find((y) => y.season === x.season)?.salary;
+            return { cardId: c.id, name: c.name, call: c.call, text: `Decide ${c.name}'s ${x.season} team option (${M(salary ?? 0)}) by ${shortDay(d.date)} on FODS; left undecided it is accepted${c.brief ? ` (${c.brief})` : ""}` };
+          }),
+      );
     } else if (d.id === "trade-deadline") {
       items = cards.filter((c) => c.call === "sell-by-deadline" || c.call === "sell-high").map((c) => ({ cardId: c.id, name: c.name, call: c.call, text: `Sell ${c.name} by ${sellBy} (${c.brief ?? c.why})` }));
     }
@@ -496,7 +540,7 @@ export function contractBoard(input: BoardInput): ContractBoard {
       ...(competeValue !== undefined ? { competeValue } : {}),
       ...(keeper !== undefined ? { keeper } : {}),
       ...(worth ? { worth } : {}),
-      decisions: decisionsFor(c, kind, input.currentSeason, input.calendar),
+      decisions: decisionsFor(c, kind, input.currentSeason, input.calendar, input.cap, input.date),
       flags,
     };
     const line = input.starterLine;

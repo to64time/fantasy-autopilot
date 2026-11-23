@@ -27,8 +27,12 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
     commissioner).
   - rookie scale: extension only in the offseason after year 3 (accepting the year-4 option and the QO early) or after
     year 4 (accepting the QO), from the offseason's start to the season's.
-  - team options: decided in the offseason before that season (the CBA gives no date); a declined option keeps Bird
-    rights and leaves a cap hold until renounced. Player options: the agent's.
+  - team options: **a first-round rookie-scale option is dated by the commissioner's ruling** (#league-announcements,
+    Nov 16 2026; ruleset `cap.rookieOptionsDue`, provision `rookie-option-deadline`): next season's option is accepted
+    or declined on FODS (My Team, exercise or decline) by **Nov 30 in 2026-27** (the 2027-28 options) and **Oct 25** every
+    season after; left undecided it is accepted (`rookieOptionDue`). Other team options (2nd-round and standard deals):
+    in the offseason before that season (the CBA gives no date). A declined option keeps Bird rights and leaves a cap
+    hold until renounced. Player options: the agent's.
   - QOs: by the date the league announces on Slack (undated); they keep the right to match.
 - **Values**: this season's pace (rest-of-season points per remaining team game × 82, `@fa/planner` ros) and the
   dynasty curve's later seasons (A2 aging / S1 draft slot, docs/NBA-DYNASTY.md), on the 82-game scale. Matched to FODS
@@ -62,7 +66,10 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
   `operations:contracts`) and one push opening the Cap tab; from 3 days before, one more push for the rows still open
   (a "3-day reminder" ledger note makes it once); after the date, open rows expire; a row whose player left the
   deadline's list (traded, extended, the call changed) is cancelled. The deadlines: Jan 1 (final-year extensions: every
-  final-season standard or 2nd-round deal) and Dec 31 (the trade deadline on Fantrax, the working date since Nov 19 2026: every sell; the CBA's Jan 15 is on the calendar as `cba-trade-deadline`).
+  final-season standard or 2nd-round deal), Dec 31 (the trade deadline on Fantrax, the working date since Nov 19 2026: every sell; the CBA's Jan 15 is on the calendar as `cba-trade-deadline`)
+  and **the rookie-scale options' day** (a calendar entry whose id starts `rookie-team-options`: Nov 30 2026, every
+  first-round option due that day, one row each: "Decide <name>'s <season> team option ($) by Nov 30 on FODS; left
+  undecided it is accepted"). Later seasons' Oct 25 shows on each card; it reminds once that season's calendar lists it.
 - The site: the Cap tab's board (`components/ContractsBoard.tsx`, `lib/contracts.ts`), "Trade ideas with him" →
   the League tab's **Gives** filter (`fgive`: a player or "a player to sell"), the `sells` tag on an idea.
 

@@ -186,6 +186,13 @@ export const Cap = z.object({
   picks: z.object({ yearsOut: z.number().int().min(1), stepien: z.boolean(), source: SourceRef }),
   /** Within apron #2 the pick this many drafts out is frozen. */
   apron2FrozenPickYearsOut: cited(z.number().int().min(1)),
+  /**
+   * First-round rookie-scale team options on next season's contract (the 3rd- or 4th-year option) are accepted or
+   * declined by a date set before the offseason; an undecided one is accepted. `first` dates the rule's first season
+   * ("2026-11-30": the 2027-28 options), `thereafter` ("MM-DD") every season after. Options on 2nd-round and standard
+   * contracts are not dated by it.
+   */
+  rookieOptionsDue: cited(z.object({ first: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), thereafter: z.string().regex(/^\d{2}-\d{2}$/), undecided: z.literal("accepted") })).optional(),
 });
 export type Cap = z.infer<typeof Cap>;
 

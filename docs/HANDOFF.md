@@ -1,4 +1,4 @@
-# Handoff — Sun Nov 22, 2026, 5:40 PM PST
+# Handoff — Sun Nov 22, 2026, 6:00 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4k). Kyle's decisions: `docs/DECISIONS.md`.
@@ -26,9 +26,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   22). This chat has no browser; a chat on his computer makes the two choices on FODS (My Team → bottom right →
   exercise or decline) and re-reads My Team before calling them done. Due Mon Nov 30; undecided = accepted.
   `leagues/hawks/calendar.json` `rookie-team-options` still says "undecided".
-- **The contracts board's option text is stale**: 2027-28 options "decided in the 2027 offseason"; the commissioner's
-  Nov 16 ruling: rookie-scale options by Nov 30 this season, Oct 25 after. It cannot see real-NBA option news (OKC
-  declined Topic's real 2027-28 option on Nov 1).
+- **The board's option dates are built, not merged** (Kyle: "start on the contracts board's option dates"): the
+  commissioner's Nov 16 ruling in the ruleset (`cap.rookieOptionsDue`, provision `rookie-option-deadline`, source
+  `slack-league-announcements`); each first-round option dated (`rookieOptionDue`: Nov 30 2026, then Oct 25); Nov 30 a
+  reminder deadline (rows and pushes for Topic and Essengue). Its PR follows #140. The board still cannot see
+  real-NBA option news (OKC declined Topic's real 2027-28 option on Nov 1).
 - **The talk has not rebuilt since the #135 deploy**: the first read Monday (about 6:42 AM PT) does. **Salary in the
   ideas** waits for tonight's going rate. Three G-Leaguers (Ishchenko, Lewis, Ngoy) have no ESPN id, so no value even
   with their real picks (56, 60, 57 in 2026).
@@ -38,10 +40,11 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Waiting on Kyle
 - **Start a chat on his computer** named "decline Topic's option and accept Essengue's on FODS", or press the two
   buttons himself, by Nov 30. **Ask the commissioner:** Dec 31 or Jan 15 trade deadline. Close PRs #72 and #85.
-- Builds next (his pick): the board's option dates and real-NBA contract news; the offseason planners.
+- Builds next (his pick): real-NBA contract news on the board; the offseason planners.
 
 ## Next
-1. Merge #140 when CI passes; check the deploy and the next plan's dynasty values read `nba-dynasty-v1.6`.
+1. Merge #140 when CI passes; check the deploy and the next plan's dynasty values read `nba-dynasty-v1.6`; then the
+   option dates' PR (rebased on main), merged on CI.
 2. The two option choices on FODS (a PC chat), confirmed by re-reading My Team; then the calendar entry and the board.
 3. Mon 7:35 AM PT check-in (Session 4j's chat): Golden State's deals and the salary comparisons; Kyle's salary call.
 - This repo's cloud sessions run on the **`fantasy-autopilot` environment** (Nov 22, Kyle's approval: package

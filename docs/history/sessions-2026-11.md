@@ -60,6 +60,15 @@ entries as they were written.
   v1.6.2), checked to differ from v1.5 only in `draft.years`, `draft.round.years` and `draft.byRank`, shipped as
   `nba-dynasty-v1.6` into PR #140. Three tests pinned v1.5 (the version in two, v1.5's stale byRank source text in the
   third: now a fixed example, and the live fit's source has one line per round).
+- **Kyle: "start on the contracts board's option dates".** The commissioner's Nov 16 ruling (#league-announcements,
+  read through the connector: rookie-scale options on next season's contract by Nov 30 this season, Oct 25 every
+  season after, undecided auto-accepted, made on FODS My Team) into the ruleset as data: `cap.rookieOptionsDue`
+  (`@fa/rules` schema), the source `slack-league-announcements`, provision `rookie-option-deadline` (encoded). The
+  board (`@fa/planner` `nba/contracts.ts`): `rookieOptionDue`; a first-round option's decision dated ("accept or
+  decline by Nov 30, 2026 on FODS …", past due after it), tied to the calendar's `rookie-team-options`; the board's
+  deadlines list it ("Decide Nikola Topic's 2027-28 team option ($7.37M) by Nov 30 on FODS; left undecided it is
+  accepted"), so `contractReminders` makes the to-do rows and pushes; 2nd-round and standard options keep the CBA's
+  undated text. Docs: CONTRACTS-BOARD, CBA-DIGEST, ARCHITECTURE. Tests on the Oct 20 page.
 
 ## Session 4j, Sun Nov 22 (11:25 AM-2:35 PM PST) — can you read Slack; every team's deals; FODS cap tables; salary in the ideas (branch `claude/practical-goodall-d1b6r3`)
 - **Kyle: "what i want to work on is can you read slack".** Yes, both ways: production reads it hourly (77
