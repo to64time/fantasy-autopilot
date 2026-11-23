@@ -32,6 +32,20 @@ only to fit the curve, never by a live job. Live ages come from ESPN's roster fi
 from `espn_nba_player_boxscores/player_box_<season>.parquet`, and rookies' slots from `espn_nba_draft/draft_<year>.csv`
 (all CC BY 4.0; `SOURCES.sdvNbaPlayerBoxParquet`, `SOURCES.sdvNbaDraft`).
 
+**Drafts (Nov 22 2026): `espn_nba_draft` is not the draft.** Every file, 2003-2026, holds ESPN's pre-draft prospect
+order: 2013 Noel 1 (Bennett went 1st), 2022 Holmgren 1 / Banchero 3, 2024 Topic 10 (12th), 2025 Essengue 9 (12th),
+Coward 21 (11th), 2026 Peterson 1 / Dybantsa 2. Against the real picks it is 6.6 slots off on average, 182 of the
+1,209 players in both sit in the other round, and about 220 real draftees are missing. The real picks come from
+**Wikipedia** ("<year> NBA draft", CC BY-SA 4.0; a draft's picks are facts): `pnpm nba:drafts` reads every year in one
+MediaWiki API request in a session (never from a cloud job), checks each draft (picks 1…n once each, 54-60 picks, 27-30
+firsts; forfeited picks leave a round short, as in 2003-04 and 2022-25) and writes
+`fixtures/ingest/nba/drafts-wikipedia.csv` (season, round, overall pick, name, drafting team, the page's revision id;
+1,430 picks), which `parseNbaDraft` reads as it read ESPN's (`@fa/ingest` `parseWikipediaDraft`,
+`SOURCES.wikipediaNbaDrafts`). Rebuild it after each June draft: a season whose last two drafts are not in the file stops the dynasty values with a
+note. **Since Nov 22 the live values read it** (Kyle: "Real picks now"; the worker's `realDrafts`, today's curve at each
+rookie's real slot); the fits (S1, the round values, the pick ranks) were made on ESPN's order, and their re-run on the
+real picks is next (Kyle: "Re-run next"; rules first).
+
 Terms verdict: **allowed** = the source's own terms permit this exact use; **grey** = unofficial endpoint, or terms are
 silent / only restrict abuse; **disallowed** = the terms forbid it or it costs money.
 

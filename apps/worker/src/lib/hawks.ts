@@ -15,6 +15,7 @@ import {
   knownTipoff,
   latestNbaDepth,
   latestNbaInjuries,
+  type NbaDraftPick,
   type NbaGame,
   type NbaInjuryRow,
   type NbaLiveInjury,
@@ -453,13 +454,28 @@ export async function loadHawksSources(season: number, opts: { dynasty?: Ruleset
   return out;
 }
 
+/** The committed real drafts (Wikipedia, `pnpm nba:drafts`; docs/NBA-DATA-SOURCES.md → Drafts). */
+export const DRAFTS_FILE = "fixtures/ingest/nba/drafts-wikipedia.csv";
+
+/**
+ * The last two NBA drafts' picks for season `season`'s rookies and sophomores, from the committed file. ESPN's
+ * `espn_nba_draft` files hold its pre-draft prospect order, not the picks (Nov 22 2026; Kyle: "Real picks now"). A draft
+ * missing from the file stops the dynasty values with a note (run `pnpm nba:drafts` after the June draft): its rookies
+ * are never valued as undrafted for want of a file.
+ */
+export function realDrafts(season: number, file: string = repoFile(DRAFTS_FILE)): NbaDraftPick[] {
+  const picks = parseNbaDraft(parseCsv(readFileSync(file, "utf8")));
+  for (const d of [season - 1, season - 2]) if (!picks.some((p) => p.draft === d)) throw new Error(`the real drafts file has no ${d} draft: run pnpm nba:drafts`);
+  return picks.filter((p) => p.draft === season - 1 || p.draft === season - 2);
+}
+
 async function loadDynastySources(season: number, ruleset: Ruleset, text: (key: keyof typeof SOURCES, s: number, maxAgeMs?: number) => Promise<string>): Promise<HawksDynastySources> {
   const seasons = new Map<number, DynastySeason>();
   for (let s = season - 3; s <= season - 1; s++) {
     const rows = (await parseParquet((await fetchBytes(SOURCES.sdvNbaPlayerBoxParquet.url({ season: s }))).bytes)).filter((r) => ESPN_TEAM_IDS[Number(r.team_id)] !== undefined);
     seasons.set(s, buildDynastySeason(s, parseNbaPlayerBox(rows), ruleset));
   }
-  const draft = [...parseNbaDraft(parseCsv(await text("sdvNbaDraft", season - 1, 30 * DAY))), ...parseNbaDraft(parseCsv(await text("sdvNbaDraft", season - 2, 30 * DAY)))];
+  const draft = realDrafts(season);
   const birthDates = new Map(parseNbaRosters(parseCsv(await text("sdvNbaRosters", season - 1, 30 * DAY))).filter((r) => r.dateOfBirth).map((r) => [r.athleteId, r.dateOfBirth!]));
   return { currentSeason: season, seasons, draft, birthDates };
 }

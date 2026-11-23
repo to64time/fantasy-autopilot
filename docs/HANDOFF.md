@@ -1,4 +1,4 @@
-# Handoff — Sun Nov 22, 2026, 4:30 PM PST
+# Handoff — Sun Nov 22, 2026, 4:55 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4k). Kyle's decisions: `docs/DECISIONS.md`.
@@ -22,10 +22,14 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   22). This chat has no browser; a chat on his computer makes the two choices on FODS (My Team → bottom right →
   exercise or decline, the commissioner's Nov 16 post) and re-reads My Team before calling them done. Due Mon Nov 30;
   undecided = accepted. `leagues/hawks/calendar.json` `rookie-team-options` still says "undecided".
-- **The NBA draft files are mock drafts** (found Nov 22): sportsdataverse `espn_nba_draft/draft_<year>.csv` lists 2025
-  Essengue 9 (real 12), Coward 21 (real 11), no Yang Hansen in round 1 (real 16); 2024 Topic 10 (real 12), Clingan 3
-  (real 7). Every player valued by slot (`basis: "draft"`: this season's rookies league-wide, Essengue) is off, and the
-  S1 fit may be; 2026's file is unchecked. A fix is a model change: backtest first.
+- **ESPN's NBA draft files are not the drafts** (found Nov 22): every `espn_nba_draft` file, 2003-2026, is ESPN's
+  pre-draft prospect order (6.6 slots off on average; 182 of 1,209 players in the other round; ~220 real draftees
+  missing; 2026: Peterson 1, the real 1st was Dybantsa). The live rookie values (`basis: "draft"`) and every draft-slot
+  fit (S1, the round values, the pick ranks) used them. **The real drafts are built** (branch
+  `claude/peaceful-hypatia-lxznnn`, not merged): `pnpm nba:drafts` → `fixtures/ingest/nba/drafts-wikipedia.csv`
+  (Wikipedia, 1,430 picks, checked; docs/NBA-DATA-SOURCES.md → Drafts). At the real slots
+  the current curve gives Peterson 1,572 in 2029-30 (was 1,668), Essengue 876 (1,017), Ejiofor 545 (487). Kyle:
+  "Real picks now" (the worker's `realDrafts` reads the file; live after this PR's deploy) and "Re-run next".
 - **The contracts board's option text is stale**: it says 2027-28 options are decided "in the 2027 offseason (the CBA
   gives no date)"; the commissioner's Nov 16 ruling: rookie-scale options by Nov 30 this season, Oct 25 after. It also
   cannot see real-NBA option news (OKC declined Topic's real 2027-28 option on Nov 1).
@@ -39,11 +43,13 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **Start a chat on his computer** (desktop app with Computer use on, or + → Devices on claude.ai) named "decline
   Topic's option and accept Essengue's on FODS", or press the two buttons himself, by Nov 30.
 - **Ask the commissioner:** Dec 31 or Jan 15 trade deadline. Close PRs #72 and #85.
-- **Pick the next build:** (1) real NBA draft data, (2) the board's option dates and real-NBA contract news, (3) the
-  offseason planners (rookie draft, free agency / RFA / cap holds).
+- Builds after the draft re-run: the board's option dates and real-NBA contract news; the offseason planners.
 
 ## Next
 1. The two option choices on FODS (a PC chat), confirmed by re-reading My Team; then the calendar entry and the board.
 2. Mon 7:35 AM PT check-in (booked in Session 4j's chat): Golden State's deals from the rebuilt talk and the shadow
    comparisons (`salaryIdeas` against `ideas`); Kyle's call on salary: "on", a weaker rate, or shadow.
-3. Kyle's pick among the builds above.
+3. The draft studies re-run on the real picks (Kyle: "Re-run next"): the rules into docs/NBA-DYNASTY.md first (S1,
+   the round values, the pick ranks; today's fit at the real slots is the bar), then the run, then Kyle's OK.
+- This repo's cloud sessions run on the **`fantasy-autopilot` environment** (created Nov 22 with Kyle's approval:
+  package registries, MCP servers and en.wikipedia.org, for `pnpm nba:drafts`; Node's fetch needs `NODE_USE_ENV_PROXY=1`).

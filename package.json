@@ -43,6 +43,7 @@
     "backtest:roster:merge": "tsx tools/backtest-roster-merge.ts",
     "backtest:roster:rescore": "tsx tools/backtest-roster-rescore.ts",
     "model:fit": "tsx tools/fit-model.ts",
+    "nba:drafts": "tsx tools/nba-drafts.ts",
     "plan:week": "tsx tools/plan-week.ts",
     "trade": "tsx tools/trade.ts",
     "db:seed": "tsx tools/db-seed.ts",

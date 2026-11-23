@@ -297,3 +297,8 @@ Kept verbatim so nothing of the old wording is lost.
   to make these two choices on FODS as him: an exception to "Kyle makes every cap move" for these two only, with the
   re-read of My Team before either is called done. The chat that took it has no browser; a chat on his computer makes
   them (`docs/HANDOFF.md` → Waiting on Kyle).
+- The real NBA drafts (about 4:50 PM PST), asked "start on the real NBA draft data", after ESPN's draft files were
+  found to be its pre-draft order: approved the `fantasy-autopilot` cloud environment (en.wikipedia.org for
+  `pnpm nba:drafts`), then (multiple choice) **"Real picks now"** (the live rookie values read the real drafts with
+  today's curve; `realDrafts`, docs/NBA-DATA-SOURCES.md → Drafts), **"Re-run next"** (the draft-slot studies re-run on
+  the real picks, rules first, a new fit only if it beats today's) and **"Open and merge"**.

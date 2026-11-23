@@ -414,6 +414,11 @@ this one is (no aging, no growth): that is the baseline **B0** below.
   2025-2026 (Oct 1, Jan 1, Feb 1 and Mar 1 agree for 26-67%). Live ages use the same date.
 - `draft_<2003-2026>.csv`: sportsdataverse `espn_nba_draft` (CC BY 4.0): season, round, overall pick, name. The
   draft's athlete ids are not the box scores' ids; picks are matched by name.
+  **Found Nov 22 2026: these files are ESPN's pre-draft prospect order, not the picks** (6.6 slots off on average, 182
+  of 1,209 players in the other round, about 220 real draftees missing; docs/NBA-DATA-SOURCES.md → Drafts). Every
+  draft-slot result below (S1, the round values, the pick ranks) was fit on them. The real picks:
+  `fixtures/ingest/nba/drafts-wikipedia.csv` (`pnpm nba:drafts`). Live rookies use them since Nov 22 (Kyle: "Real picks
+  now", today's curve at the real slot); the studies' re-run on them is next (Kyle: "Re-run next").
 - `rosters_<2025-2027>.csv`: sportsdataverse `espn_nba_rosters` (CC BY 4.0): ESPN id, `date_of_birth`.
 
 Data checks made before writing this (structure only, no outcomes): the NBA-Stats names match ESPN's box-score names

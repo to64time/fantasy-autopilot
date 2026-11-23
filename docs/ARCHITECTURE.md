@@ -112,7 +112,12 @@ When a change alters what a section below says, update the section in the same c
   in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, only games between
   two of the 30 NBA teams: the All-Star events, filed as regular season, are dropped, audit BUG-079; rosters), NBA
   team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed),
-  the rosters' `dateOfBirth`, `parseNbaDraft` (ESPN's draft files; `SOURCES.sdvNbaDraft`, `sdvNbaPlayerBoxParquet`).
+  the rosters' `dateOfBirth`, `parseNbaDraft` (ESPN's draft files; `SOURCES.sdvNbaDraft`, `sdvNbaPlayerBoxParquet`). ESPN's draft files
+  hold the pre-draft prospect order, not the picks (Nov 22 2026): the real drafts are `parseWikipediaDraft` (Wikipedia's
+  "<year> NBA draft" wikitext, `draftProblems`) into the committed `fixtures/ingest/nba/drafts-wikipedia.csv` by
+  `pnpm nba:drafts` (`tools/nba-drafts.ts`), read by `parseNbaDraft` (its `round` column kept: a forfeit leaves a round
+  short). The worker's dynasty inputs read it since Nov 22 (`realDrafts` in `apps/worker/src/lib/hawks.ts`: the last two
+  drafts, a missing one stops the values with a note; docs/NBA-DATA-SOURCES.md → Drafts).
   `packages/planner/src/nba` — `dailyExpectation` (with the fit `fixtures/models/nba-v1.json`: **NBA daily projection
   v1.4**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games; × 0.95 for the first game back from a 5+ game absence,
   round 2) × EW points per minute (half-life 15, shrunk toward last season) × home/away, back-to-back and opponent factors, P(plays) = the injury factor when ESPN lists him, else the

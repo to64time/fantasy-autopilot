@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4k, Sun Nov 22 (3:45-4:30 PM PST) — Topic and Essengue's options; mock-draft data found (branch `claude/peaceful-hypatia-lxznnn`)
+## Session 4k, Sun Nov 22 (3:45-5:00 PM PST) — Topic and Essengue's options; the real NBA drafts (branch `claude/peaceful-hypatia-lxznnn`)
 - Opened on Session 4j's summary. Checked: `main` at `aeb73b1`; the league talk last rebuilt 10:42 AM PST (before the
   #135 deploy), no new Slack message since; `pnpm hawks:deadlines`: only Nov 30 within 14 days.
 - **Kyle: "Grade Topic and Essengue's options".** The commissioner's Nov 16 post (#league-announcements, read through
@@ -28,6 +28,22 @@ entries as they were written.
   NBA contract news, the offseason planners.
 - **Kyle: "ok can you deline topic and accept essengue for me".** Recorded (DECISIONS Nov 22) as his say-so for these
   two; this chat has no browser or computer tools, so a chat on his computer makes them and re-reads My Team.
+- **Kyle: "yes open the pr and merge it"**: PR #139 (docs) merged 4:32 PM PST.
+- **Kyle: "start on the real NBA draft data".** Every sportsdataverse `espn_nba_draft` file, 2003-2026, is ESPN's
+  pre-draft prospect order (2013 Noel 1, 2022 Holmgren 1 / Banchero 3, 2026 Peterson 1 / Dybantsa 2). Wikipedia was
+  blocked; Kyle approved a `fantasy-autopilot` environment (package registries, MCP servers, en.wikipedia.org; this
+  session moved onto it). After a 429 on four quick requests, one MediaWiki request reads all 24 pages. **Built:**
+  `@fa/ingest` `parseWikipediaDraft` (cells on one line or one a line, row-header cells, forfeited picks, notes stripped)
+  and `draftProblems`; `parseNbaDraft` keeps a `round` column; `pnpm nba:drafts` (`tools/nba-drafts.ts`) →
+  `fixtures/ingest/nba/drafts-wikipedia.csv` (1,430 picks, revision ids; spot checks: Essengue 12, Coward 11, Hansen 16,
+  Topic 12, Clingan 7, Peterson 2, Curry 7); `SOURCES.wikipediaNbaDrafts`; tests on four recorded tables (2004, 2012,
+  2018, 2022) and the file. Against it ESPN's files are 6.6 slots off on average, 182 of 1,209 in the other round, ~220
+  draftees missing. Nothing reads the file yet: at the real slots the live curve gives Peterson 1,572 in 2029-30 (1,668),
+  Essengue 876 (1,017), Ejiofor 545 (487); the fits (S1, round values, ranks) were all made on ESPN's order.
+- Kyle (multiple choice): **"Real picks now"**, **"Re-run next"**, **"Open and merge"**. **Built:** the worker's
+  `realDrafts` (the committed file's last two drafts; a missing one throws, so the values stop with a note rather than
+  valuing rookies as undrafted), the file shipped beside the bundle (`trigger.config.ts`), its test. 106 of the 119
+  real 2025-26 draftees match ESPN's roster names (ESPN's old files: 104 of 120).
 
 ## Session 4j, Sun Nov 22 (11:25 AM-2:35 PM PST) — can you read Slack; every team's deals; FODS cap tables; salary in the ideas (branch `claude/practical-goodall-d1b6r3`)
 - **Kyle: "what i want to work on is can you read slack".** Yes, both ways: production reads it hourly (77

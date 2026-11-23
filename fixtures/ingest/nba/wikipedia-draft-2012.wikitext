@@ -1,0 +1,491 @@
+<!-- Wikipedia, "2012 NBA draft", revision 1386493859 (CC BY-SA 4.0): the selections table only, for the parser tests. -->
+{| class="wikitable sortable"
+|+ {{sronly|Draft selections}}
+!scope=col style="width:1%;"| Round
+!scope=col style="width:1%;"| Pick
+!scope=col style="width:19%;"| Player
+!scope=col style="width:1%;"| Position
+!scope=col style="width:16%;"| Nationality{{refn|group=n|Nationality indicates the player's national team or representative nationality. If a player has not competed at the international level, then the nationality indicates the national team which the player is eligible to represent according to [[FIBA]] rules.}}
+!scope=col style="width:35%;"| Team
+!scope=col style="width:20%;"| School/club team
+|-
+|align=center| 1
+!scope=row align=center| 1
+| bgcolor="#FBCEB1"| {{sortname|Anthony|Davis}}<sup>*</sup>
+| PF/C
+| {{USA}}
+| [[New Orleans Hornets]]
+| [[Kentucky Wildcats men's basketball|Kentucky]] <small>([[Freshman|Fr.]])</small>
+|-
+|align=center| 1
+!scope=row align=center| 2
+| {{sortname|Michael|Kidd-Gilchrist}}
+| SF
+| {{flagu|United States}}
+| [[Charlotte Bobcats]]
+| Kentucky <small>(Fr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 3
+| bgcolor="#FBCEB1"| {{sortname|Bradley|Beal}}<sup>*</sup>
+| SG
+| {{flagu|United States}}
+| [[Washington Wizards]]
+| [[Florida Gators men's basketball|Florida]] <small>(Fr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 4
+| {{sortname|Dion|Waiters}}
+| SG
+| {{flagu|United States}}
+| [[Cleveland Cavaliers]]
+| [[Syracuse Orange men's basketball|Syracuse]] <small>(So.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 5
+| {{sortname|Thomas|Robinson|dab=basketball}}
+| PF
+| {{flagu|United States}}
+| [[Sacramento Kings]]
+| [[Kansas Jayhawks men's basketball|Kansas]] <small>(Jr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 6
+| bgcolor="#CCCCFF"| {{sortname|Damian|Lillard}}<sup>{{double dagger}}</sup>
+| PG
+| {{flagu|United States}}
+| [[Portland Trail Blazers]] <small>(from [[Brooklyn Nets|Brooklyn]])</small>{{#tag:ref|On March 15, 2012, the [[Portland Trail Blazers]] acquired [[Mehmet Okur]], [[Shawne Williams]] and ''a future conditional first-round draft pick (the 6th pick)'' from the [[New Jersey Nets]] (now [[Brooklyn Nets]]) in exchange for [[Gerald Wallace]].<ref>{{Cite web |last=Dixon |first=Michael |date=March 15, 2012 |title=Blazers Trade Gerald Wallace to Nets for 2 Players, Protected 1st Round Pick |url=https://bleacherreport.com/articles/1106139-report-blazers-closing-in-on-trade-that-would-send-gerald-wallace-to-nets |url-status=live |archive-url=https://web.archive.org/web/20120316222217/https://bleacherreport.com/articles/1106139-report-blazers-closing-in-on-trade-that-would-send-gerald-wallace-to-nets |archive-date=March 16, 2012 |access-date=May 26, 2023 |website=[[Bleacher Report]]}}</ref>|group=lower-alpha|name=netsblazerstrade}}
+| [[Weber State Wildcats men's basketball|Weber St.]] <small>(Jr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 7
+| {{sortname|Harrison|Barnes}}
+| SF
+| {{flagu|United States}}
+| [[Golden State Warriors]]
+| [[North Carolina Tar Heels men's basketball|North Carolina]] <small>(So.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 8
+| {{sortname|Terrence|Ross}}
+| SG
+| {{flagu|United States}}
+| [[Toronto Raptors]]
+| [[Washington Huskies men's basketball|Washington]] <small>(So.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 9
+| bgcolor="#FBCEB1"| {{sortname|Andre|Drummond}}<sup>*</sup>
+| C
+| {{flagu|United States}}
+| [[Detroit Pistons]]
+| [[Connecticut Huskies men's basketball|Connecticut]] <small>(Fr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 10
+| {{sortname|Austin|Rivers}}
+| SG
+| {{flagu|United States}}
+| [[New Orleans Hornets]] <small>(from [[Minnesota Timberwolves|Minnesota]] via [[Los Angeles Clippers|L.A. Clippers]])</small>{{#tag:ref|On December 14, 2011, the [[New Orleans Hornets]] acquired [[Eric Gordon]], [[Al-Farouq Aminu]], [[Chris Kaman]] and ''[[Minnesota Timberwolves]]' 2012 first-round draft pick (the 10th pick)'' from the [[Los Angeles Clippers]] in exchange for [[Chris Paul]] and two 2015 second-round draft picks.<ref>{{Cite web |date=December 14, 2011 |title=Hornets Acquire Gordon, Aminu, Kaman and First Round Pick |url=http://www.nba.com/hornets/news/hornets_clippers_trade_2011_12_14.html |url-status=dead |archive-url=https://web.archive.org/web/20120107191226/http://www.nba.com/hornets/news/hornets_clippers_trade_2011_12_14.html |archive-date=January 7, 2012 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref> Previously, on August 12, 2005, the Clippers acquired [[Sam Cassell]] and ''a future conditional first-round draft pick'' from the Timberwolves in exchange for [[Marko Jarić]] and [[Lionel Chalmers]].<ref>{{Cite web |date=August 12, 2005 |title='Sam I Am' to Bring Playoff Experience to Clippers |url=https://www.espn.com/nba/news/story?id=2132990 |url-status=live |archive-url=https://web.archive.org/web/20170721143953/https://www.espn.com/nba/news/story?id=2132990 |archive-date=July 21, 2017 |access-date=May 26, 2023 |website=[[ESPN]]}}</ref>|group=lower-alpha|name=wolvesclippershornetstrade}}
+| [[Duke Blue Devils men's basketball|Duke]] <small>(Fr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 11
+| {{sortname|Meyers|Leonard}}
+| C
+| {{flagu|United States}}
+| [[Portland Trail Blazers]]
+| [[Illinois Fighting Illini men's basketball|Illinois]] <small>([[Sophomore year|So.]])</small>
+|-
+|align=center| 1
+!scope=row align=center| 12
+| {{sortname|Jeremy|Lamb}}
+| SG
+| {{flagu|United States}}
+| [[Houston Rockets]] <small>(from [[Milwaukee Bucks|Milwaukee]])</small>{{#tag:ref|On June 27, 2012, the [[Houston Rockets]] acquired [[Jon Brockman]], [[Jon Leuer]], [[Shaun Livingston]] and ''the 12th pick'' from the [[Milwaukee Bucks]] in exchange for [[Samuel Dalembert]] and the ''14th pick''.<ref>{{Cite web |date=June 27, 2012 |title=Center Samuel Dalembert and 14th Draft Pick Highlight Trade with Rockets |url=http://www.nba.com/bucks/center-samuel-dalembert-and-14th-draft-pick-highlight-trade-rockets |url-status=live |archive-url=https://web.archive.org/web/20150627113603/http://www.nba.com/bucks/center-samuel-dalembert-and-14th-draft-pick-highlight-trade-rockets |archive-date=June 27, 2015 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha|name=rocketsbuckstrade}}
+| Connecticut <small>(So.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 13
+| {{sortname|Kendall|Marshall}}
+| PG
+| {{flagu|United States}}
+| [[Phoenix Suns]]
+| North Carolina <small>(So.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 14
+| {{sortname|John|Henson|dab=basketball}}
+| PF
+| {{flagu|United States}}
+| [[Milwaukee Bucks]] <small>(from [[Houston Rockets|Houston]])</small><ref group=lower-alpha name=rocketsbuckstrade />
+| North Carolina <small>(Jr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 15
+| {{sortname|Maurice|Harkless}} <!-- He goes by Maurice. David Stern even announced him AS Maurice in the draft. DO NOT CHANGE. -->
+| SF
+| {{PUR}}{{refn|group=n|While Maurice Harkless was born and raised in the mainland United States, his maternal grandfather is [[Puerto Rico|Puerto Rican]]. He has committed to represent [[Puerto Rico men's national basketball team|Puerto Rico]] internationally since 2014.<ref>{{Cite news |last=Robbins |first=Josh |date=July 29, 2014 |title=Maurice Harkless Won't Play for Puerto Rico's National Team This Summer |url=http://www.orlandosentinel.com/sports/orlando-magic/magic-basketblog/os-mbb-maurice-harkless-puerto-rico-20140729-post.html |url-status=dead |archive-url=https://web.archive.org/web/20180507015145/http://www.orlandosentinel.com/sports/orlando-magic/magic-basketblog/os-mbb-maurice-harkless-puerto-rico-20140729-post.html |archive-date=May 7, 2018 |access-date=July 29, 2014 |work=[[Orlando Sentinel]]}}</ref>}}
+| [[Philadelphia 76ers]]
+| [[St. John's Red Storm men's basketball|St. John's]] <small>(Fr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 16
+| {{sortname|Royce|White}}
+| PF
+| {{flagu|United States}}
+| [[Houston Rockets]] <small>(from [[New York Knicks|New York]])</small>{{#tag:ref|On February 18, 2010, the [[Houston Rockets]] acquired [[Jordan Hill (basketball)|Jordan Hill]], [[Jared Jeffries]], ''a future conditional first-round draft pick (the 16th pick)'' and the option to swap 2011 first-round draft picks from the [[New York Knicks]] in a three-team trade with the Knicks and the [[Sacramento Kings]].<ref>{{Cite web |date=February 19, 2010 |title=Knicks Acquire Seven-Time All-Star Tracy McGrady |url=http://www.nba.com/knicks/news/mcgrady_trade.html |url-status=live |archive-url=https://web.archive.org/web/20200919123846/https://www.nba.com/knicks/news/mcgrady_trade.html |archive-date=September 19, 2020 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| [[Iowa State Cyclones men's basketball|Iowa St.]] <small>(So.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 17
+| {{sortname|Tyler|Zeller}}
+| C
+| {{flagu|United States}}
+| [[Dallas Mavericks]] <small>(traded to [[Cleveland Cavaliers|Cleveland]])</small>{{#tag:ref|The [[Cleveland Cavaliers]] acquired [[Kelenna Azubuike]] and the draft rights to 17th pick [[Tyler Zeller]] from the [[Dallas Mavericks]] in exchange for the draft rights to 24th pick [[Jared Cunningham]], 33rd pick [[Bernard James]] and 34th pick [[Jae Crowder]].<ref>{{Cite web |date=June 29, 2012 |title=Cavaliers Select Waiters and Acquire Draft Rights to Zeller from Dallas in the 2012 NBA Draft |url=http://www.nba.com/cavaliers/releases/draft_120628.html |url-status=live |archive-url=https://web.archive.org/web/20200809030934/https://www.nba.com/cavaliers/releases/draft_120628.html |archive-date=August 9, 2020 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref>|group=upper-alpha|name=cavsmavstrade}}
+| [[North Carolina Tar Heels men's basketball|North Carolina]] <small>(Sr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 18
+| {{sortname|Terrence|Jones}}
+| PF
+| {{flagu|United States}}
+| [[Houston Rockets]] <small>(from [[Utah Jazz|Utah]] via [[Minnesota Timberwolves|Minnesota]])</small>{{#tag:ref|On June 26, 2012, the [[Houston Rockets]] acquired ''the 18th pick'' from the [[Minnesota Timberwolves]] in exchange for [[Chase Budinger]] and the draft rights to [[Lior Eliyahu]].<ref>{{Cite web |last=Ford |first=Chad |last2=Stein |first2=Marc |date=June 26, 2012 |title=Rockets acquire No. 18 Pick |url=https://www.espn.com/nba/draft2012/story/_/id/8097233 |url-status=live |archive-url=https://web.archive.org/web/20201018222314/https://www.espn.com/nba/draft2012/story/_/id/8097233 |archive-date=October 18, 2020 |access-date=October 18, 2020 |website=[[ESPN]]}}</ref> Previously, on July 14, 2010, the Timberwolves acquired [[Kosta Koufos]], 2011 and ''2012 conditional first-round draft picks'' from the [[Utah Jazz]] in exchange for [[Al Jefferson]].<ref>{{Cite web |date=July 13, 2010 |title=Jefferson Headed from Wolves to Jazz |url=https://www.espn.com/nba/news/story?id=5376884 |url-status=live |archive-url=https://web.archive.org/web/20160113231646/http://sports.espn.go.com/nba/news/story?id=5376884 |archive-date=January 13, 2016 |access-date=August 7, 2012 |website=[[ESPN]]}}</ref>|group=lower-alpha}}
+| Kentucky <small>(So.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 19
+| {{sortname|Andrew|Nicholson|dab=basketball}}
+| PF
+| {{CAN}}
+| [[Orlando Magic]]
+| [[St. Bonaventure Bonnies men's basketball|St. Bonaventure]] <small>(Sr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 20
+| {{sortname|Evan|Fournier}}
+| SG
+| {{FRA}}
+| [[Denver Nuggets]]
+| [[Poitiers Basket 86|Poitiers Basket]] <small>([[LNB Pro A|France]])</small>
+|-
+|align=center| 1
+!scope=row align=center| 21
+| {{sortname|Jared|Sullinger}}
+| PF
+| {{flagu|United States}}
+| [[Boston Celtics]]
+| [[Ohio State Buckeyes men's basketball|Ohio St.]] <small>(So.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 22
+| {{sortname|Fab|Melo}}
+| C
+| {{BRA}}
+| [[Boston Celtics]] <small>(from [[Los Angeles Clippers|L.A. Clippers]] via [[Oklahoma City Thunder|Oklahoma City]])</small>{{#tag:ref|On February 24, 2011, the [[Boston Celtics]] acquired [[Jeff Green (basketball)|Jeff Green]], [[Nenad Krstić]] and ''[[Los Angeles Clippers]]' first-round draft pick (the 22nd pick)'' from the [[Oklahoma City Thunder]] in exchange for [[Kendrick Perkins]] and [[Nate Robinson]].<ref>{{Cite web |last=D'Amico |first=Marc |date=February 24, 2011 |title=Celtics Acquire Green, Krstic, Future Picks |url=http://www.nba.com/celtics/news/press_release/022411-celtics-acquire-green-krstic.html |url-status=live |archive-url=https://web.archive.org/web/20200813012820/https://www.nba.com/celtics/news/press_release/022411-celtics-acquire-green-krstic.html |archive-date=August 13, 2020 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref> Previously, on June 24, 2010, the Thunder acquired ''a future conditional first-round draft pick'' from the Clippers in exchange for the draft rights to [[Eric Bledsoe]].<ref>{{Cite web |date=June 25, 2010 |title=Thunder Acquires Pleiss, Williams, Reid and Future First Round Pick in 2010 NBA Draft |url=http://www.nba.com/thunder/news/team_release2_2010_06_25.html |url-status=live |archive-url=https://web.archive.org/web/20100628040239/http://www.nba.com/thunder/news/team_release2_2010_06_25.html |archive-date=June 28, 2010 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| Syracuse <small>(So.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 23
+| {{sortname|John|Jenkins|dab=basketball}}
+| SG
+| {{flagu|United States}}
+| [[Atlanta Hawks]]
+| [[Vanderbilt Commodores men's basketball|Vanderbilt]] <small>(Jr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 24
+| {{sortname|Jared|Cunningham}}
+| SG
+| {{flagu|United States}}
+| [[Cleveland Cavaliers]] <small>(from [[Los Angeles Lakers|L.A. Lakers]],</small>{{#tag:ref|On March 15, 2012, the [[Cleveland Cavaliers]] acquired [[Jason Kapono]], [[Luke Walton]], ''a future conditional first-round draft pick (the 24th pick)'', the option to swap 2013 first-round draft picks and cash considerations from the [[Los Angeles Lakers]] in exchange for [[Ramon Sessions]] and [[Christian Eyenga]].<ref>{{Cite web |date=March 15, 2012 |title=Cavaliers Acquire 2012 First Round Pick, Kapono, Walton and Right to Swap 2013 First Round Picks from Lakers |url=http://www.nba.com/cavaliers/releases/trade_120315.html |url-status=live |archive-url=https://web.archive.org/web/20130419061412/http://www.nba.com/cavaliers/releases/trade_120315.html |archive-date=April 19, 2013 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}<small> traded to [[Dallas Mavericks|Dallas]])</small><ref group=upper-alpha name=cavsmavstrade />
+| [[Oregon State Beavers men's basketball|Oregon St.]] <small>(Jr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 25
+| {{sortname|Tony|Wroten}}
+| PG
+| {{flagu|United States}}
+| [[Memphis Grizzlies]]
+| Washington <small>(Fr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 26
+| {{sortname|Miles|Plumlee}}
+| C
+| {{flagu|United States}}
+| [[Indiana Pacers]]
+| Duke <small>(Sr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 27
+| {{sortname|Arnett|Moultrie}}
+| PF
+| {{flagu|United States}}
+| [[Miami Heat]] <small>(traded to [[Philadelphia 76ers|Philadelphia]])</small>{{#tag:ref|The [[Philadelphia 76ers]] acquired the draft rights to 27th pick [[Arnett Moultrie]] from the [[Miami Heat]] in exchange for the draft rights to 45th pick [[Justin Hamilton (basketball, born 1990)|Justin Hamilton]] and a future first-round draft pick.<ref>{{Cite web |date=June 29, 2012 |title=Heat Acquire Rights to Justin Hamilton |url=http://www.nba.com/heat/news/heat_aquire_justin_hamilton_2012_06_29.html |url-status=live |archive-url=https://web.archive.org/web/20200924184931/https://www.nba.com/heat/news/heat_aquire_justin_hamilton_2012_06_29.html |archive-date=September 24, 2020 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref>|group=upper-alpha|name=sixersheattrade}}
+| [[Mississippi State Bulldogs basketball|Mississippi St.]] <small>(Jr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 28
+| {{sortname|Perry|Jones III}}
+| SF
+| {{flagu|United States}}
+| [[Oklahoma City Thunder]]
+| [[Baylor Bears basketball|Baylor]] <small>(So.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 29
+| {{sortname|Marquis|Teague}}
+| PG
+| {{flagu|United States}}
+| [[Chicago Bulls]]
+| Kentucky <small>(Fr.)</small>
+|-
+|align=center| 1
+!scope=row align=center| 30
+| {{sortname|Festus|Ezeli}}
+| C
+| {{NGA}}{{refn|group=n|Ezeli acquired American citizenship in 2019.<ref>{{Cite web |last=Martin |first=Josh |date=December 31, 2019 |title=NBA Champion Festus Ezeli Returns to Nigeria to Reunite with Family, Give Back Through Basketball |url=https://closeup360.com/uncategorized/nba-champion-festus-ezeli-returns-nigeria-reunite-family-give-back-through-basketball/ |url-status=live |archive-url=https://web.archive.org/web/20250115200639/https://closeup360.com/uncategorized/nba-champion-festus-ezeli-returns-nigeria-reunite-family-give-back-through-basketball/ |archive-date=January 15, 2025 |access-date=January 15, 2025 |website=CloseUp360}}</ref>}}
+| [[Golden State Warriors]] <small>(from [[San Antonio Spurs|San Antonio]])</small>{{#tag:ref|On March 15, 2012, the [[Golden State Warriors]] acquired [[Richard Jefferson]], [[T. J. Ford]] and ''a future conditional first-round draft pick (the 30th pick)'' from the [[San Antonio Spurs]] in exchange for [[Stephen Jackson]].<ref>{{Cite web |date=March 15, 2012 |title=Warriors Acquire Richard Jefferson, T.J. Ford and 2012 First Round Pick from San Antonio |url=http://www.nba.com/warriors/news/warriors_acquire_jefferson.html |url-status=dead |archive-url=https://web.archive.org/web/20131216100000/http://www.nba.com/warriors/news/warriors_acquire_jefferson.html |archive-date=December 16, 2013 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| Vanderbilt <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 31
+| {{sortname|Jeffery|Taylor}}
+| SF
+| {{SWE}}{{refn|group=n|Taylor was born in Sweden to an American father.<ref>{{Cite web |date=February 20, 2011 |title=A Tale of Two Taylors |url=https://vucommodores.com/a-tale-of-two-taylors/ |url-status=live |archive-url=https://web.archive.org/web/20250115201324/https://vucommodores.com/a-tale-of-two-taylors/ |archive-date=January 15, 2025 |access-date=January 15, 2025 |website=[[Vanderbilt University]]}}</ref> He holds dual citizenship and plays for the [[Sweden men's national basketball team|Sweden national basketball team]].<ref>{{Cite web |title=Jeffery Taylor (Sweden) |url=https://www.fiba.basketball/en/players/151909-jeffery-taylor |url-status=live |archive-url=https://web.archive.org/web/20250115201817/https://www.fiba.basketball/en/players/151909-jeffery-taylor |archive-date=January 15, 2025 |access-date=January 15, 2025 |website=[[FIBA]]}}</ref>}}
+| [[Charlotte Bobcats]]
+| Vanderbilt <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 32
+| {{sortname|Tomáš|Satoranský}}
+| PG
+| {{CZE}}
+| [[Washington Wizards]]
+| [[CB Sevilla|Banca Cívica Sevilla]] <small>([[Liga ACB|Spain]])</small>
+|-
+|align=center| 2
+!scope=row align=center| 33
+| {{sortname|Bernard|James}}
+| C
+| {{flagu|United States}}
+| [[Cleveland Cavaliers]] <small>(traded to [[Dallas Mavericks|Dallas]])</small><ref group=upper-alpha name=cavsmavstrade />
+| [[Florida State Seminoles men's basketball|Florida St.]] <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 34
+| {{sortname|Jae|Crowder}}
+| SF
+| {{flagu|United States}}
+| [[Cleveland Cavaliers]] <small>(from [[New Orleans Hornets|New Orleans]] via [[Miami Heat|Miami]],</small>{{#tag:ref|On July 9, 2010, the [[Cleveland Cavaliers]] acquired two future conditional first-round draft picks, [[Oklahoma City Thunder]]'s future conditional second-round draft pick, ''[[New Orleans Hornets]]' 2012 second-round draft pick (the 34th pick)'' and the option to swap 2012 first-round draft picks from the [[Miami Heat]] in exchange for [[LeBron James]].<ref>{{Cite web |date=July 10, 2010 |title=Cavaliers Complete Sign-and-Trade Deal with Miami |url=http://www.nba.com/cavaliers/news/trade_100710.html |url-status=live |archive-url=https://web.archive.org/web/20210121201834/https://www.nba.com/cavaliers/news/trade_100710.html |archive-date=January 21, 2021 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref> Previously, on June 25, 2009, the Heat acquired 2010 and ''2012 second-round draft picks'' from the Hornets in exchange for the draft rights to [[Marcus Thornton (basketball, born 1987)|Marcus Thornton]].<ref>{{Cite web |date=June 26, 2009 |title=Heat Select Robert Dozier in the 2009 NBA Draft |url=http://www.nba.com/heat/news/HEAT_Select_Robert_Dozier_in_T-317499-36.html |url-status=dead |archive-url=https://web.archive.org/web/20200724154307/https://www.nba.com/heat/news/HEAT_Select_Robert_Dozier_in_T-317499-36.html |archive-date=July 24, 2020 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}<small> traded to [[Dallas Mavericks|Dallas]])</small><ref group=upper-alpha name=cavsmavstrade />
+| [[Marquette Golden Eagles men's basketball|Marquette]] <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 35
+| bgcolor="#FBCEB1"| {{sortname|Draymond|Green}}<sup>*</sup>
+| PF
+| {{flagu|United States}}
+| [[Golden State Warriors]] <small>(from [[Brooklyn Nets|Brooklyn]])</small>{{#tag:ref|On February 23, 2011, the [[Golden State Warriors]] acquired [[Troy Murphy]] and ''a 2012 second-round draft pick (the 35th pick)'' from the [[New Jersey Nets]] (now [[Brooklyn Nets]]) in exchange for [[Brandan Wright]] and [[Dan Gadzuric]].<ref>{{Cite web |date=February 23, 2011 |title=Warriors Acquire Troy Murphy and 2012 Second Round Draft Pick from New Jersey |url=http://www.nba.com/warriors/news/warriors_acquire_murphy_pick_022311.html |url-status=dead |archive-url=https://web.archive.org/web/20200809020254/https://www.nba.com/warriors/news/warriors_acquire_murphy_pick_022311.html |archive-date=August 9, 2020 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| [[Michigan State Spartans men's basketball|Michigan St.]] <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 36
+| {{sortname|Orlando|Johnson|dab=basketball}}
+| SG
+| {{flagu|United States}}
+| [[Sacramento Kings]] <small>(traded to [[Indiana Pacers|Indiana]])</small>{{#tag:ref|The [[Indiana Pacers]] acquired the draft rights to 36th pick [[Orlando Johnson (basketball)|Orlando Johnson]] from the [[Sacramento Kings]] in exchange for cash considerations.<ref>{{Cite web |last=dwilliams |date=June 28, 2012 |title=Kings Select Kansas' Thomas Robinson in First Round |url=http://www.nba.com/kings/news/2012_draft_press_release062812.html |url-status=live |archive-url=https://web.archive.org/web/20200809025249/https://www.nba.com/kings/news/2012_draft_press_release062812.html |archive-date=August 9, 2020 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref>|group=upper-alpha}}
+| [[UC Santa Barbara Gauchos men's basketball|UC Santa Barbara]] <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 37
+| {{sortname|Quincy|Acy}}
+| PF
+| {{flagu|United States}}
+| [[Toronto Raptors]]
+| Baylor <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 38
+| {{sortname|Quincy|Miller}}
+| SF
+| {{flagu|United States}}
+| [[Denver Nuggets]] <small>(from [[Golden State Warriors|Golden State]] via [[New York Knicks|New York]])</small>{{#tag:ref|On February 22, 2011, the [[Denver Nuggets]] acquired [[Wilson Chandler]], [[Raymond Felton]], [[Danilo Gallinari]], [[Timofey Mozgov]], a 2014 first-round draft pick, ''[[Golden State Warriors]]' 2012 (the 38th pick) and 2013 second-round draft picks'', the option to swap 2016 first-round draft picks and cash considerations from the [[New York Knicks]] in a three-team trade with the Knicks and the [[Minnesota Timberwolves]].<ref>{{Cite web |date=February 22, 2011 |title=Knicks Acquire Four-Time All-Star Carmelo Anthony |url=http://www.nba.com/knicks/news/carmeloanthonyacquired.html |url-status=live |archive-url=https://web.archive.org/web/20110226193017/http://www.nba.com/knicks/news/carmeloanthonyacquired.html |archive-date=February 26, 2011 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref> Previously, on July 9, 2010, the Knicks acquired [[Anthony Randolph]], [[Kelenna Azubuike]], [[Ronny Turiaf]] and ''two-second-round draft picks'' from the Warriors in exchange for [[David Lee (basketball)|David Lee]].<ref>{{Cite web |date=July 9, 2010 |title=Knicks Acquire Randolph, Azubuike & Turiaf |url=http://www.nba.com/knicks/news/randolph_acquired070910.html |url-status=dead |archive-url=https://web.archive.org/web/20100712051003/http://www.nba.com/knicks/news/randolph_acquired070910.html |archive-date=July 12, 2010 |access-date=August 7, 2012 |website=[[NBA.com]]}}</ref><ref>{{Cite web |last=Steinmetz |first=Matt |author-link=Matt Steinmetz |date=February 21, 2011 |title=W's Lee Trade Involved Two, Not One, 2nd rd. Picks |url=https://www.nbcsportsbayarea.com/nba/golden-state-warriors/ws-lee-trade-involved-two-not-one-2nd-rd-picks/1375008/ |url-status=live |archive-url=https://web.archive.org/web/20230527200144/https://www.nbcsports.com/bayarea/warriors/ws-lee-trade-involved-two-not-one-2nd-rd-picks |archive-date=May 27, 2023 |access-date=May 27, 2023 |website=[[NBC Sports]]}}</ref>|group=lower-alpha}}
+|Baylor <small>(Fr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 39
+| bgcolor="#FFCC00"| {{sortname|Khris|Middleton}}<sup>+</sup>
+| SF
+| {{flagu|United States}}
+| [[Detroit Pistons]]
+| [[Texas A&M Aggies men's basketball|Texas A&M]] <small>(Jr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 40
+| {{sortname|Will|Barton}}
+| SG
+| {{flagu|United States}}
+| [[Portland Trail Blazers]] <small>(from [[Minnesota Timberwolves|Minnesota]] via [[Houston Rockets|Houston]])</small>{{#tag:ref|On March 15, 2012, the [[Portland Trail Blazers]] acquired [[Jonny Flynn]], [[Hasheem Thabeet]] and ''[[Minnesota Timberwolves]]' second-round draft pick (the 40th pick)'' from the [[Houston Rockets]] in exchange for [[Marcus Camby]].<ref>{{Cite web |last=Zaldivar |first=Gabe |date=March 15, 2012 |title=Portland Trail Blazers Shipping Marcus Camby to Houston Rockets |url=https://bleacherreport.com/articles/1106341-report-portland-trail-blazers-shipping-marcus-camby-to-houston-rockets |url-status=live |archive-url=https://web.archive.org/web/20120317220722/https://bleacherreport.com/articles/1106341-report-portland-trail-blazers-shipping-marcus-camby-to-houston-rockets |archive-date=March 17, 2012 |access-date=June 26, 2023 |website=[[Bleacher Report]]}}</ref> Previously, on June 24, 2011, the Rockets acquired [[Jonny Flynn]], the draft rights to [[Donatas Motiejūnas]] and ''a future conditional second-round draft pick'' from the Timberwolves in exchange for [[Brad Miller (basketball)|Brad Miller]], the draft rights to [[Nikola Mirotić]], the draft rights to [[Chandler Parsons]] and a future conditional first-round draft pick.<ref>{{Cite web |title=Wolves Complete Five Draft-Night Trades |url=http://www.nba.com/timberwolves/news/pressrelease_Wolves_Complete_Five_Draft_Night_Trades_2011_06_24.html |url-status=dead |archive-url=https://web.archive.org/web/20121111025344/http://www.nba.com/timberwolves/news/pressrelease_Wolves_Complete_Five_Draft_Night_Trades_2011_06_24.html |archive-date=November 11, 2012 |access-date=June 28, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| [[Memphis Tigers men's basketball|Memphis]] <small>(So.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 41
+| {{sortname|Tyshawn|Taylor}}
+| PG
+| {{flagu|United States}}
+| [[Portland Trail Blazers]] <small>(traded to [[Brooklyn Nets|Brooklyn]])</small>{{#tag:ref|The [[Brooklyn Nets]] acquired the draft rights to 41st pick [[Tyshawn Taylor]] from the [[Portland Trail Blazers]] in exchange for cash considerations.<ref name="netsdraft">{{Cite web |date=June 28, 2012 |title=Nets Acquire Three in 2012 NBA Draft |url=http://www.nba.com/nets/news/nets_acquire_three_in_2012_nba_draft_120629.html |url-status=live |archive-url=https://web.archive.org/web/20151203085707/http://www.nba.com/nets/news/nets_acquire_three_in_2012_nba_draft_120629.html |archive-date=December 3, 2015 |access-date=June 29, 2012 |website=[[NBA.com]]}}</ref>|group=upper-alpha}}
+| [[Kansas Jayhawks men's basketball|Kansas]] <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 42
+| {{sortname|Doron|Lamb}}
+| SG
+| {{flagu|United States}}
+| [[Milwaukee Bucks]]
+| Kentucky <small>(So.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 43
+| {{sortname|Mike|Scott|dab=basketball, born 1988}}
+| PF
+| {{flagu|United States}}
+| [[Atlanta Hawks]] <small>(from [[Phoenix Suns|Phoenix]])</small>{{#tag:ref|On July 14, 2010, the [[Atlanta Hawks]] acquired ''a 2012 second-round draft pick (the 43rd pick)'' from the [[Phoenix Suns]] in exchange for [[Josh Childress]].<ref>{{Cite web |date=July 14, 2010 |title=Hawks Acquire Second Round Pick from Phoenix |url=http://www.nba.com/hawks/news/Childress_Trade_071410.html |url-status=dead |archive-url=https://web.archive.org/web/20200809021228/https://www.nba.com/hawks/news/Childress_Trade_071410.html |archive-date=August 9, 2020 |access-date=June 28, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| [[Virginia Cavaliers men's basketball|Virginia]] <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 44
+| {{sortname|Kim|English|dab=basketball}}
+| SG
+| {{flagu|United States}}
+| [[Detroit Pistons]] <small>(from [[Houston Rockets|Houston]])</small>{{#tag:ref|On June 25, 2009, the [[Detroit Pistons]] acquired ''a future conditional second-round draft pick (the 44th pick)'' and cash considerations from the [[Houston Rockets]] in exchange for the draft rights to [[Chase Budinger]].<ref>{{Cite web |date=June 26, 2009 |title=Detroit Pistons Trade the Draft Rights of Chase Budinger to Houston Rockets in Exchange for a Future Second Round Draft Pick and Cash Considerations |url=http://www.nba.com/pistons/news/budinger_090625.html |url-status=live |archive-url=https://web.archive.org/web/20090630024756/http://www.nba.com/pistons/news/budinger_090625.html |archive-date=June 30, 2009 |access-date=June 28, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| Missouri <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 45
+|  {{sortname|Justin|Hamilton|dab=basketball, born 1990}}
+| C
+| {{flagu|United States}}
+| [[Philadelphia 76ers]] <small>(traded to [[Miami Heat|Miami]])</small><ref group=upper-alpha name=sixersheattrade />
+| [[LSU Tigers basketball|LSU]] <small>(Jr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 46
+| {{sortname|Darius|Miller}}
+| SF
+| {{flagu|United States}}
+| [[New Orleans Hornets]] <small>(from [[Dallas Mavericks|Dallas]] via [[Washington Wizards|Washington]])</small>{{#tag:ref|On June 20, 2012, the [[New Orleans Hornets]] acquired [[Rashard Lewis]] and ''the 46th pick'' from the [[Washington Wizards]] in exchange for [[Trevor Ariza]] and [[Emeka Okafor]].<ref>{{Cite web |last=Leonardis |first=Dave |date=June 20, 2012 |title=New Orleans Hornets Acquire Rashard Lewis in Three-Player Deal |url=https://bleacherreport.com/articles/1229617-nba-new-orleans-hornets-acquire-rashard-lewis-in-three-player-deal |url-status=live |archive-url=https://web.archive.org/web/20120622022743/https://bleacherreport.com/articles/1229617-nba-new-orleans-hornets-acquire-rashard-lewis-in-three-player-deal |archive-date=June 22, 2012 |access-date=June 26, 2023 |website=[[Bleacher Report]]}}</ref> Previously, on December 10, 2011, the Wizards acquired ''a 2012 second-round draft pick'' from the [[Dallas Mavericks]] in a three-team trade with the Mavericks and the [[New York Knicks]].<ref>{{Cite web |last=wasjhyman |date=December 10, 2011 |title=Wizards Acquire Turiaf |url=http://www.nba.com/wizards/news/wizards_acquire_turiaf_121011.html |url-status=live |archive-url=https://web.archive.org/web/20141028054436/http://www.nba.com/wizards/news/wizards_acquire_turiaf_121011.html |archive-date=October 28, 2014 |access-date=June 28, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| Kentucky <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 47
+| {{sortname|Kevin|Murphy|dab=basketball}}
+| SG
+| {{flagu|United States}}
+| [[Utah Jazz]]
+| [[Tennessee Tech Golden Eagles men's basketball|Tennessee Tech]] <small>([[Senior (education)|Sr.]])</small>
+|-
+|align=center| 2
+!scope=row align=center| 48
+| {{sortname|Kostas|Papanikolaou}}
+| SF
+| {{GRE}}
+| [[New York Knicks]]
+| [[Olympiacos B.C.|Olympiacos]] <small>([[Greek Basket League|Greece]])</small>
+|-
+|align=center| 2
+!scope=row align=center| 49
+| {{sortname|Kyle|O'Quinn}}
+| PF
+| {{flagu|United States}}
+| [[Orlando Magic]]
+| [[Norfolk State Spartans men's basketball|Norfolk St.]] <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 50
+| bgcolor="C0C0C0" width="5%"| {{sortname|İzzet|Türkyılmaz||Turkyilmaz, Izzet}}<sup>#</sup>
+| PF
+| {{TUR}}
+| [[Denver Nuggets]]
+| [[Banvit B.K.|Banvit]] <small>([[Turkish Basketball League|Turkey]])</small>
+|-
+|align=center| 2
+!scope=row align=center| 51
+| {{sortname|Kris|Joseph}}
+| SF
+| {{flagu|Canada}}
+| [[Boston Celtics]]
+| Syracuse <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 52
+| {{sortname|Ognjen|Kuzmić}}
+| C
+| {{SRB}}{{refn|group=n|Ognjen Kuzmić was born in [[Socialist Republic of Bosnia and Herzegovina|SR Bosnia-Herzegovina]], [[Socialist Federal Republic of Yugoslavia|SFR Yugoslavia]] (now [[Bosnia and Herzegovina]]), but has represented [[Serbia national basketball team|Serbia]] internationally since 2014.<ref>{{Cite web |date=June 10, 2014 |title=Djordjevic announces preliminary squad for Spain 2014 |url=https://www.fiba.basketball/basketballworldcup/2014/news/SRB-Djordjevic-announces-preliminary-squad-for-Spai2 |url-status=live |archive-url=https://web.archive.org/web/20220913180223/https://www.fiba.basketball/basketballworldcup/2014/news/SRB-Djordjevic-announces-preliminary-squad-for-Spai2 |archive-date=September 13, 2022 |access-date=June 29, 2014 |publisher=[[FIBA Europe]]}}</ref>}}
+| [[Golden State Warriors]] <small>(from [[Atlanta Hawks|Atlanta]])</small>{{#tag:ref|On March 15, 2012, the [[Golden State Warriors]] acquired ''a 2012 second-round draft pick (the 52nd pick)'' from the [[Atlanta Hawks]] in exchange for cash considerations.<ref>{{Cite web |date=March 15, 2012 |title=Warriors Acquire 2012 Second Round Pick From Atlanta |url=http://www.nba.com/warriors/news/2nd_round_pick_031512.html |url-status=dead |archive-url=https://web.archive.org/web/20201123211056/https://www.nba.com/warriors/news/2nd_round_pick_031512.html |archive-date=November 23, 2020 |access-date=June 28, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| [[CB Axarquía|Clinicas Rincón]] <small>([[Primera División de Baloncesto|Spain]])</small>
+|-
+|align=center| 2
+!scope=row align=center| 53
+| {{sortname|Furkan|Aldemir}}
+| PF
+| {{TUR}}
+| [[Los Angeles Clippers]]
+| [[Galatasaray S.K. (men's basketball)|Galatasaray]] <small>([[Turkish Basketball League|Turkey]])</small>
+|-
+|align=center| 2
+!scope=row align=center| 54
+| {{sortname|Tornike|Shengelia}}
+| PF
+| {{GEO}}
+| [[Philadelphia 76ers]] <small>(from [[Memphis Grizzlies|Memphis]],</small>{{#tag:ref|On January 4, 2012, the [[Philadelphia 76ers]] acquired ''a future conditional second-round draft pick (the 54th pick)'' from the [[Memphis Grizzlies]] in a three-team trade with the Grizzlies and the [[New Orleans Hornets]].<ref>{{Cite web |date=January 4, 2012 |title=Sixers complete 3-team trade with Memphis and New Orleans |url=http://www.nba.com/sixers/news/sixers_complete_3team_trade_w_2012_01_04.html |url-status=dead |archive-url=https://web.archive.org/web/20200809031656/https://www.nba.com/sixers/news/sixers_complete_3team_trade_w_2012_01_04.html |archive-date=August 9, 2020 |access-date=June 28, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}<small> traded to [[Brooklyn Nets|Brooklyn]])</small>{{#tag:ref|The [[Brooklyn Nets]] acquired the draft rights to 54th pick [[Tornike Shengelia]] from the [[Philadelphia 76ers]] in exchange for cash considerations.<ref name="netsdraft" />|group=upper-alpha}}
+| [[Spirou Charleroi]] <small>([[Basketball League Belgium Division I|Belgium]])</small>
+|-
+|align=center| 2
+!scope=row align=center| 55
+| {{sortname|Darius|Johnson-Odom}}
+| SG
+| {{flagu|United States}}
+| [[Dallas Mavericks]] <small>(from [[Los Angeles Lakers|L.A. Lakers]],</small>{{#tag:ref|On December 11, 2011, the [[Dallas Mavericks]] acquired [[Lamar Odom]] and ''a 2012 second-round draft pick (the 55th pick)'' from the [[Los Angeles Lakers]] in exchange for a future first-round draft pick.<ref>{{Cite web |last=Trudell |first=Mike |author-link=Mike Trudell |date=December 11, 2011 |title=Lakers Acquire First Round Draft Pick from Dallas in Exchange for Lamar Odom & Second Round Draft Pick |url=http://www.nba.com/lakers/news/111211lakers_acquire_draftpick.html |url-status=live |archive-url=https://web.archive.org/web/20150505003319/http://www.nba.com/lakers/news/111211lakers_acquire_draftpick.html |archive-date=May 5, 2015 |access-date=June 28, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}<small> traded ''back'' to the L.A. Lakers)</small>{{#tag:ref|The [[Los Angeles Lakers]] acquired the draft rights to 55th pick [[Darius Johnson-Odom]] from the [[Dallas Mavericks]] in exchange for cash considerations.<ref>{{Cite web |date=June 29, 2012 |title=Lakers draft Sacre, acquire Johnson-Odom from Mavs |url=http://www.nba.com/2012/news/06/29/lakers-draft-moves.ap/ |url-status=dead |archive-url=https://web.archive.org/web/20140302004344/http://www.nba.com/2012/news/06/29/lakers-draft-moves.ap/ |archive-date=March 2, 2014 |access-date=June 26, 2023 |website=[[NBA.com]]}}</ref>|group=upper-alpha}}
+| Marquette <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 56
+| bgcolor="C0C0C0" width="5%"| {{sortname|Tomislav|Zubčić}}<sup>#</sup>
+| PF
+| {{CRO}}
+| [[Toronto Raptors]] <small>(from [[Indiana Pacers|Indiana]])</small>{{#tag:ref|On March 15, 2012, the [[Toronto Raptors]] acquired ''a 2012 second-round draft pick (the 56th pick)'' and cash considerations from the [[Indiana Pacers]] in exchange for [[Leandro Barbosa]].<ref>{{Cite web |last=torjsatur |date=March 15, 2012 |title=Raptors Deal Barbosa To Pacers For Pick, Cash |url=http://www.nba.com/raptors/20120315/barbosa_031512 |url-status=live |archive-url=https://web.archive.org/web/20160304103955/http://www.nba.com/raptors/20120315/barbosa_031512 |archive-date=March 4, 2016 |access-date=June 28, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| [[KK Cibona|Cibona Zagreb]] <small>([[A-1 Liga|Croatia]])</small>
+|-
+|align=center| 2
+!scope=row align=center| 57
+| bgcolor="C0C0C0" width="5%"| {{sortname|İlkan|Karaman}}<sup>#</sup>
+| PF
+| {{TUR}}
+| [[Brooklyn Nets]] <small>(from [[Miami Heat|Miami]])</small>{{#tag:ref|On January 5, 2009, the [[New Jersey Nets]] (now [[Brooklyn Nets]]) acquired [[Chris Quinn]] and ''a 2012 second-round draft pick (the 57th pick)'' from the [[Miami Heat]] in exchange for a future conditional second-round draft pick.<ref>{{Cite web |date=January 5, 2009 |title=Nets Acquire Chris Quinn and Second-Round Draft Pick from Miami |url=http://www.nba.com/nets/news/Alston_Buyout_Release_100105.html |url-status=dead |archive-url=https://web.archive.org/web/20120830155400/http://www.nba.com/nets/news/Alston_Buyout_Release_100105.html |archive-date=August 30, 2012 |access-date=June 28, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| [[Pınar Karşıyaka]] <small>([[Turkish Basketball League|Turkey]])</small>
+|-
+|align=center| 2
+!scope=row align=center| 58
+| {{sortname|Robbie|Hummel}}
+| SF
+| {{flagu|United States}}
+| [[Minnesota Timberwolves]] <small>(from [[Oklahoma City Thunder|Oklahoma City]])</small>{{#tag:ref|On December 13, 2011, the [[Minnesota Timberwolves]] acquired [[Robert Vaden (basketball)|Robert Vaden]], ''a 2012 second-round draft pick (the 58th pick)'' and a future conditional second-round draft pick from the [[Oklahoma City Thunder]] in exchange for [[Lazar Hayward]].<ref>{{Cite web |date=December 13, 2011 |title=Timberwolves Trade Lazar Hayward to Oklahoma City |url=http://www.nba.com/timberwolves/news/hayward_trade_okc_2011_12_13.html |url-status=live |archive-url=https://web.archive.org/web/20131204081731/http://www.nba.com/timberwolves/news/hayward_trade_okc_2011_12_13.html |archive-date=December 4, 2013 |access-date=June 28, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| [[Purdue Boilermakers men's basketball|Purdue]] <small>(Sr.)</small>
+|-
+|align=center| 2
+!scope=row align=center| 59
+| bgcolor="C0C0C0" width="5%"| {{sortname|Marcus|Denmon}}<sup>#</sup>
+| PG
+| {{flagu|United States}}
+| [[San Antonio Spurs]]
+| [[Missouri Tigers men's basketball|Missouri]] <small>([[Senior (education)|Sr.]])</small>
+|-
+|align=center| 2
+!scope=row align=center| 60
+| {{sortname|Robert|Sacre}}
+| C
+| {{flagu|Canada}}{{refn|group=n|Robert Sacre was born in the United States to an [[Greg LaFleur|American father]] and a Canadian mother. He has represented [[Canada national men's basketball team|Canada]] internationally since 2010.<ref>{{Cite web |last=Gardner |first=Sam |date=June 27, 2013 |title=Arrest leads to father-son bonding |url=http://msn.foxsports.com/nba/story/greg-lafleur-reunites-with-son-los-angeles-lakers-center-robert-sacre-after-arrested-development-061413 |url-status=dead |archive-url=https://web.archive.org/web/20131208123545/http://msn.foxsports.com/nba/story/greg-lafleur-reunites-with-son-los-angeles-lakers-center-robert-sacre-after-arrested-development-061413 |archive-date=December 8, 2013 |access-date=June 27, 2014 |website=[[Fox Sports]]}}</ref>}}
+| [[Los Angeles Lakers]] <small>(from [[Chicago Bulls|Chicago]] via [[Milwaukee Bucks|Milwaukee]] and [[Brooklyn Nets|Brooklyn]])</small>{{#tag:ref|On December 15, 2010, the [[Los Angeles Lakers]] acquired [[Joe Smith (basketball)|Joe Smith]], [[Golden State Warriors]]' 2011 second-round draft pick and ''[[Chicago Bulls]]' 2012 second-round draft pick (the 60th pick)'' from the [[New Jersey Nets]] (now [[Brooklyn Nets]]) in a three-team trade with the Nets and the [[Houston Rockets]].<ref>{{Cite web |date=December 15, 2010 |title=Lakers Acquire Joe Smith in Three-Team Trade |url=http://www.nba.com/lakers/news/101215lakersacquirejoesmith.html |url-status=live |archive-url=https://web.archive.org/web/20181027232204/https://www.nba.com/lakers/news/101215lakersacquirejoesmith.html |archive-date=October 27, 2018 |access-date=June 28, 2012 |website=[[NBA.com]]}}</ref> Previously, on June 25, 2010, the Nets acquired ''the second-round draft pick'' from the [[Milwaukee Bucks]] in exchange for [[Chris Douglas-Roberts]].<ref>{{Cite web |last=Ford |first=Chad |author-link=Chad Ford |date=June 25, 2010 |title=Bucks acquire Douglas-Roberts |url=https://www.espn.com/nba/news/story?id=5317950 |url-status=live |archive-url=https://web.archive.org/web/20170719074937/https://www.espn.com/nba/news/story?id=5317950 |archive-date=July 19, 2017 |access-date=June 26, 2023 |website=[[ESPN]]}}</ref> Previously, on February 18, 2010, the Bucks acquired [[John Salmons]], 2011 and ''2012 second-round draft picks'' and the option to swap 2010 first-round draft picks from the Bulls in exchange for [[Hakim Warrick]] and [[Joe Alexander (basketball)|Joe Alexander]].<ref>{{Cite web |date=February 18, 2010 |title=Bucks Acquire John Salmons from Bulls |url=http://www.nba.com/bucks/release/salmons_trade_100218.html |url-status=dead |archive-url=https://web.archive.org/web/20100410042305/http://www.nba.com/bucks/release/salmons_trade_100218.html |archive-date=April 10, 2010 |access-date=June 28, 2012 |website=[[NBA.com]]}}</ref>|group=lower-alpha}}
+| [[Gonzaga Bulldogs men's basketball|Gonzaga]] <small>(Sr.)</small>
+|}
