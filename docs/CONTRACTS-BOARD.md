@@ -73,6 +73,24 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
 - The site: the Cap tab's board (`components/ContractsBoard.tsx`, `lib/contracts.ts`), "Trade ideas with him" →
   the League tab's **Gives** filter (`fgive`: a player or "a player to sell"), the `sells` tag on an idea.
 
+## Real-NBA contract news (Nov 22 2026; Kyle: "start on the real-NBA contract news")
+A real team's move changes what a league contract is worth (OKC declined Topic's real 2027-28 option on Nov 1 while
+his league option was still open), so each card shows the contract moves Fantrax reported for him.
+- **Source:** the news line Fantrax puts on each player of a roster read (`@fa/connector-fantrax` `fantraxNews`: icon
+  types 8 / 9 / 14, "Oct 20, 11:47 AM: The Bulls exercised Essengue's team..."), already kept on every archived
+  `fantrax-roster` read (Kyle's plan and executor reads, opponents, trade partners). No new source, no new request.
+- **Read:** `archivedFantraxNews` (the worker, one SQL query over the last 180 days of reads, `NBA_NEWS_DAYS`), then
+  `@fa/planner` `contractNewsFromReads`: each note once, dated from Fantrax's stamp, newest first;
+  `classifyContractNote` keeps option declined / exercised (or "option" when the line is cut before the verb), waived,
+  two-way, extension, overseas, signed (a waiver claim, an Exhibit 10 too) and traded, and leaves out injuries, games
+  and G-League assignments. Checked on every contract-worded line in the archive (Oct 23-Nov 22 2026).
+- **Shown:** the card's `nbaNews` (at most three), "Real NBA, Oct 20: The Bulls exercised Essengue's team..." under the
+  player on the Cap tab; a declined option, a waiver or a move overseas in the warning colour. Nothing else changes: no
+  value, call or reminder reads it.
+- **What it cannot see:** Fantrax shows one line per player, cut short, and only the newest: a note replaced between
+  two reads is missed, and a move Fantrax never posts is not there. **Topic's declined option is one**: his line stayed
+  on an injury note from Oct 27 to Nov 3. So the line says what Fantrax said, never that nothing happened.
+
 ## Known limits
 - The first FODS read in the cloud was Fri Oct 30 2026, 10:13 PM PT: the board has run in production since.
 - **The league rate comes from the cap tables** (Nov 22 2026). FODS's Rosters page (its League Index) shows each

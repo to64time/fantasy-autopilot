@@ -12,7 +12,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import { parseHawksCalendar, parseTradeRules } from "@fa/planner";
-import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, boardValues, contractReminders, frontOfficeConfig, knownSeason, nbaSeasonOfDay, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
+import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, archivedFantraxNews, boardValues, contractReminders, frontOfficeConfig, knownSeason, nbaSeasonOfDay, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
 import { hawksConfig, tradeWindow } from "../src/lib/hawks";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -80,6 +80,35 @@ async function saveFods(db: Awaited<ReturnType<typeof openMemoryDb>>["db"], at: 
 
 const l = league();
 const leagueInput = (at: Date) => ({ values: l.values, myTeamId: MINE, at });
+
+describe("real-NBA contract news from the archived Fantrax reads", () => {
+  // A trimmed getTeamRosterInfo answer as `archiveFantraxRoster` keeps it, with Fantrax's news icons on two rows.
+  const read = (rows: Array<{ id: string; tips: string[] }>) => ({
+    teamId: "ey8ec4urmo1jpsti",
+    read: "plan",
+    response: { tables: [{ rows: [...rows.map((r) => ({ scorer: { scorerId: r.id, name: r.id, icons: r.tips.map((t) => ({ typeId: "9", tooltip: t })) } })), { posId: "x" }] }] },
+  });
+
+  it("pulls every news line out of the reads in the database, and the board shows a player's contract notes", async () => {
+    const now = new Date("2026-11-22T17:00:00Z");
+    const { db, close } = await setup(now);
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "fantrax-roster", periodKey: "2026-10-23-plan", fetchedAt: new Date("2026-10-23T16:00:00Z"), payload: read([{ id: "me0", tips: ["Oct 20, 11:47 AM: The Bucks exercised Kuzma's team..."] }, { id: "me1", tips: ["Oct 21, 3:13 PM: Poole (back) won't play in Thursday's..."] }]) });
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "fantrax-roster", periodKey: "2026-11-20-plan", fetchedAt: new Date("2026-11-20T16:00:00Z"), payload: read([{ id: "me0", tips: ["Nov 19, 9:00 AM: Kuzma was waived by the Bucks on..."] }]) });
+    // A read too old for the window, and an answer of another shape, change nothing.
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "fantrax-roster", periodKey: "2026-04-01-plan", fetchedAt: new Date("2026-04-01T16:00:00Z"), payload: read([{ id: "me0", tips: ["Mar 30, 9:00 AM: Kuzma signed a contract with..."] }]) });
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "fantrax-roster", periodKey: "2026-11-21-plan", fetchedAt: new Date("2026-11-21T16:00:00Z"), payload: { teamId: "x", response: { tables: "none" } } });
+    const reads = await archivedFantraxNews(db, new Date("2026-06-01T00:00:00Z"));
+    expect(reads.map((r) => r.players.map((p) => p.id)).flat().sort()).toEqual(["me0", "me0", "me1"]);
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, league: leagueInput(now), fo: FO, calendar: CAL }))!;
+    const kuzma = b.cards.find((c) => c.fantraxId === "me0")!;
+    expect(kuzma.nbaNews!.map((n) => [n.date, n.kind, n.text])).toEqual([
+      ["2026-11-19", "waived", "Kuzma was waived by the Bucks on..."],
+      ["2026-10-20", "option-exercised", "The Bucks exercised Kuzma's team..."],
+    ]);
+    expect(b.cards.find((c) => c.fantraxId === "me1")!.nbaNews).toBeUndefined();
+    await close();
+  });
+});
 
 describe("the board in the worker", () => {
   it("prices the league's standard contracts, draws the 2029-30 starter line from every team, and saves the snapshot", async () => {

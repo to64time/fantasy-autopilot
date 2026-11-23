@@ -16,6 +16,7 @@
  */
 import { type Cap, capSheet } from "@fa/rules";
 import type { HawksCalendar } from "./calendar";
+import type { NbaContractNote } from "./contract-news";
 import { daysUntil } from "./calendar";
 import { nbaNameKey } from "./league";
 
@@ -136,6 +137,8 @@ export interface ContractCard {
   brief?: string;
   decisions: ContractDecision[];
   flags: string[];
+  /** His real-NBA contract news as Fantrax showed it (`contractNewsFromReads`), newest first, at most three. */
+  nbaNews?: NbaContractNote[];
 }
 
 export interface BoardDeadline {
@@ -384,6 +387,8 @@ export interface BoardInput {
   cap?: Cap;
   /** FODS's active-unit totals by season (the check on next season's sum). */
   fodsTotals?: readonly number[];
+  /** Real-NBA contract news by Fantrax player id (`contractNewsFromReads` over the archived roster reads). */
+  nbaNews?: Readonly<Record<string, readonly NbaContractNote[]>>;
 }
 
 function callFor(card: Omit<ContractCard, "call" | "why">, input: BoardInput): { call: BoardCall; why: string } {
@@ -542,6 +547,7 @@ export function contractBoard(input: BoardInput): ContractBoard {
       ...(worth ? { worth } : {}),
       decisions: decisionsFor(c, kind, input.currentSeason, input.calendar, input.cap, input.date),
       flags,
+      ...(v?.id && input.nbaNews?.[v.id]?.length ? { nbaNews: input.nbaNews[v.id]!.slice(0, 3) } : {}),
     };
     const line = input.starterLine;
     const brief = values && line && competeValue !== undefined ? `${pts(values[0] ?? 0)} now → ${pts(competeValue)} in ${line.season} (line ${pts(line.value)})` : undefined;

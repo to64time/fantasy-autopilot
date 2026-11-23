@@ -82,6 +82,25 @@ export function fantraxTag(icons: unknown): FantraxTag | undefined {
   return tag;
 }
 
+/** A player's news line as a roster read shows it: Fantrax's stamp and the first words of the note (cut with "..."). */
+export interface FantraxNewsNote {
+  /** "Oct 20, 11:47 AM", as Fantrax prints it (no year). */
+  stamp: string;
+  /** "The Bulls exercised Essengue's team..." */
+  text: string;
+}
+
+/** The news icons (types 8, 9, 14 so far): any icon whose tooltip starts with Fantrax's "Mon D, h:mm AM: " stamp. */
+export function fantraxNews(icons: unknown): FantraxNewsNote[] {
+  if (!Array.isArray(icons)) return [];
+  const out: FantraxNewsNote[] = [];
+  for (const icon of icons as Raw[]) {
+    const m = /^([A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M):\s*(.+)$/s.exec(str(icon, "tooltip").trim());
+    if (m && !out.some((n) => n.stamp === m[1] && n.text === m[2])) out.push({ stamp: m[1]!, text: m[2]!.trim() });
+  }
+  return out;
+}
+
 export interface FantraxRoster {
   teamId: string;
   /** The signed-in manager's own team ids as the answer lists them (`myTeamIds`); empty when it lists none. */

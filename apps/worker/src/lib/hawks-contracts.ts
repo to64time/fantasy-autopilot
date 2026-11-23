@@ -12,9 +12,9 @@ import { readFileSync } from "node:fs";
 import { type FodsCapPage, type FodsRostersPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, actionEvents, actions, recordIntent, recordNote, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { type BoardValue, type ContractBoard, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type RosPlayerValue, contractBoard, daysUntil, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
+import { type BoardValue, type ContractBoard, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, contractBoard, contractNewsFromReads, daysUntil, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { repoFile } from "./env";
 
 export const HAWKS = "hawks";
@@ -120,6 +120,8 @@ export interface BoardBuildInput {
   fo: FrontOffice;
   /** NBA_SEASON when no values carry one (2027 = 2026-27). */
   season: number;
+  /** Real-NBA contract news by Fantrax id, from the archived roster reads (`archivedFantraxNews`). */
+  nbaNews?: Record<string, NbaContractNote[]>;
 }
 
 export function buildBoardSnapshot(input: BoardBuildInput): ContractsSnapshot {
@@ -195,6 +197,7 @@ export function buildBoardSnapshot(input: BoardBuildInput): ContractsSnapshot {
     ...(input.calendar ? { calendar: input.calendar } : {}),
     ...(input.ruleset.cap ? { cap: input.ruleset.cap } : {}),
     ...(page.units.find((u) => u.unit === "active")?.totals ? { fodsTotals: page.units.find((u) => u.unit === "active")!.totals } : {}),
+    ...(input.nbaNews ? { nbaNews: input.nbaNews } : {}),
   });
   return {
     ...board,
@@ -203,6 +206,37 @@ export function buildBoardSnapshot(input: BoardBuildInput): ContractsSnapshot {
     sources: { myTeamAt: input.myTeamAt.toISOString(), ...(input.rosters ? { rostersAt: input.rosters.at.toISOString() } : {}), ...(input.capTables ? { capTablesAt: input.capTables.at.toISOString() } : {}), ...(input.league ? { valuesAt: input.league.at.toISOString() } : {}), valuesFrom: input.valuesFrom },
     ...(input.calendar ? { calendar: input.calendar } : {}),
   };
+}
+
+/** How far back the board looks for real-NBA contract news in the archived Fantrax reads. */
+export const NBA_NEWS_DAYS = 180;
+
+/**
+ * The news lines of every archived Fantrax roster read since `since` (`fantrax-roster`: Kyle's plan and executor reads,
+ * opponents, trade partners), one row per player per read, pulled out by the database so the full answers never load.
+ */
+export async function archivedFantraxNews(db: Db, since: Date): Promise<NewsRead[]> {
+  const arr = (x: string) => sql.raw(`case when jsonb_typeof(${x}) = 'array' then ${x} else '[]'::jsonb end`);
+  const res = (await db.execute(sql`
+    select s.fetched_at as at, r->'scorer'->>'scorerId' as id, i->>'tooltip' as tip
+    from snapshots s,
+      jsonb_array_elements(${arr("s.payload->'response'->'tables'")}) t,
+      jsonb_array_elements(${arr("t->'rows'")}) r,
+      jsonb_array_elements(${arr("r->'scorer'->'icons'")}) i
+    where s.league_id = 'hawks' and s.kind = 'fantrax-roster' and s.fetched_at >= ${since.toISOString()}
+      and i->>'tooltip' ~ '^[A-Z][a-z]{2} [0-9]{1,2}, [0-9]{1,2}:[0-9]{2} [AP]M:'`)) as unknown as Array<{ at: Date | string; id: string | null; tip: string }> | { rows: Array<{ at: Date | string; id: string | null; tip: string }> };
+  const rows = Array.isArray(res) ? res : res.rows;
+  const reads = new Map<string, Map<string, Array<{ stamp: string; text: string }>>>();
+  for (const r of rows) {
+    if (!r.id) continue;
+    const m = /^([A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M):\s*(.+)$/s.exec(r.tip.trim());
+    if (!m) continue;
+    const at = new Date(r.at).toISOString();
+    const players = reads.get(at) ?? new Map<string, Array<{ stamp: string; text: string }>>();
+    players.set(r.id, [...(players.get(r.id) ?? []), { stamp: m[1]!, text: m[2]!.trim() }]);
+    reads.set(at, players);
+  }
+  return [...reads].map(([at, players]) => ({ at: new Date(at), players: [...players].map(([id, notes]) => ({ id, notes })) }));
 }
 
 async function latestPayload<T>(db: Db, kind: string): Promise<{ payload: T; fetchedAt: Date } | undefined> {
@@ -250,6 +284,7 @@ export async function refreshContractBoard(db: Db, deps: { now: Date; ruleset: R
     calendar,
     fo: deps.fo ?? frontOfficeConfig(),
     season: deps.season,
+    nbaNews: contractNewsFromReads(await archivedFantraxNews(db, new Date(deps.now.getTime() - NBA_NEWS_DAYS * 86_400_000))),
   });
   await saveSnapshot(db, { leagueId: HAWKS, source: "fods", kind: "hawks-contracts", periodKey: snap.date, fetchedAt: deps.now, payload: snap });
   return snap;
