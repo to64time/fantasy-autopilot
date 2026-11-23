@@ -54,8 +54,8 @@ export function ContractsBoard({ board, league }: { board: HawksContractsSnapsho
                     {c.name}{c.age !== undefined ? <span className="muted"> ({c.age})</span> : null}
                     <div className="muted" style={{ fontSize: 13 }}>{[UNIT_LABEL[c.unit], KIND_LABEL[c.kind], c.position, c.nbaTeam].filter(Boolean).join(" · ")}</div>
                     {c.nbaNews?.map((n) => (
-                      <div key={`${n.stamp}|${n.text}`} className={NEWS_WARN.has(n.kind) ? "warn" : "muted"} style={{ fontSize: 13, maxWidth: 280 }} title="Fantrax's news line (the first words only)">
-                        Real NBA, {day(n.date)}: {n.text}
+                      <div key={`${n.source ?? "fantrax"}|${n.stamp}|${n.text}`} className={NEWS_WARN.has(n.kind) ? "warn" : "muted"} style={{ fontSize: 13, maxWidth: 280 }} title={n.source === "espn" ? "ESPN's headline news" : "Fantrax's news line (the first words only)"}>
+                        Real NBA, {day(n.date)}{n.source === "espn" ? " (ESPN)" : ""}: {n.url ? <a href={n.url} target="_blank" rel="noreferrer">{n.text}</a> : n.text}
                       </div>
                     ))}
                   </td>

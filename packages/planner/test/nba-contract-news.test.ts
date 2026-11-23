@@ -2,8 +2,10 @@
  * Real-NBA contract news from Fantrax's news lines: the classifier on the words Fantrax really showed (the archived
  * roster reads of Oct 23 - Nov 22 2026), the stamp's day, and the per-player log the contracts board shows.
  */
+import { readFileSync } from "node:fs";
+import { parseEspnAthleteNews } from "@fa/ingest";
 import { describe, expect, it } from "vitest";
-import { classifyContractNote, contractNewsFromReads, noteDay } from "../src/nba";
+import { classifyContractNote, contractNewsFromEspn, contractNewsFromReads, mergeContractNews, noteDay } from "../src/nba";
 
 describe("classifyContractNote, on Fantrax's real lines", () => {
   const cases: Array<[string, string | undefined]> = [
@@ -12,6 +14,11 @@ describe("classifyContractNote, on Fantrax's real lines", () => {
     ["Washington exercised the third-year...", "option-exercised"],
     ["The Nuggets declined Holmes' $5.55...", "option-declined"],
     ["Shannon's contract option for next...", "option"],
+    // ESPN's headline forms (present tense).
+    ["Thunder decline option for oft-injured ex-lottery pick Nikola Topic", "option-declined"],
+    ["The Thunder declined to pick up Nikola Topic's option for next season", "option-declined"],
+    ["Bulls exercise fourth-year option on Matas Buzelis", "option-exercised"],
+    ["Spurs pick up options on Castle, Harper", "option-exercised"],
     ["Bates was waived by the Jazz on...", "waived"],
     ["The Knicks plan to waive McCullar on...", "waived"],
     ["Gilbert (knee) was waived by the Hawks...", "waived"],
@@ -64,5 +71,29 @@ describe("contractNewsFromReads", () => {
       ["2026-11-20", "extension", "2026-11-21T16:00:00.000Z"],
       ["2026-10-20", "option-exercised", "2026-10-23T16:00:00.000Z"],
     ]);
+  });
+});
+
+describe("ESPN's headline news (Kyle: \"Add ESPN nightly\")", () => {
+  const items = parseEspnAthleteNews(JSON.parse(readFileSync(new URL("../../../fixtures/ingest/nba/espn-athlete-overview-5159925.json", import.meta.url), "utf8")))!;
+  const seen = new Date("2026-11-23T06:00:00Z");
+
+  it("Topic's declined option, which Fantrax never showed: dated in Pacific time, ESPN's story linked; his surgery and debut left out", () => {
+    const notes = contractNewsFromEspn(items, "Nikola Topic", seen);
+    expect(notes).toEqual([{ date: "2026-11-01", stamp: "Nov 1, 6:34 PM", kind: "option-declined", text: "Thunder decline option for oft-injured ex-lottery pick Nikola Topic", seenAt: "2026-11-23T06:00:00.000Z", source: "espn", url: expect.stringMatching(/thunder-decline-option/) }]);
+  });
+
+  it("an item that does not name him is not his news (a trade of others he appears beside)", () => {
+    const other = [{ id: "x", headline: "Bucks acquire Smith from the Thunder", description: "Milwaukee traded two seconds.", published: "2026-11-20T18:00:00Z" }];
+    expect(contractNewsFromEspn(other, "Nikola Topic", seen)).toEqual([]);
+    expect(contractNewsFromEspn(other, "Jalen Smith", seen).map((n) => n.kind)).toEqual(["traded"]);
+  });
+
+  it("merges ESPN's with Fantrax's by player, newest first, ESPN's first on the same day", () => {
+    const fantrax = { a: [{ date: "2026-11-01", stamp: "Nov 1, 9:00 AM", kind: "option" as const, text: "Topic's contract option...", seenAt: "2026-11-01T17:00:00.000Z" }, { date: "2026-10-20", stamp: "Oct 20, 9:00 AM", kind: "signed" as const, text: "x", seenAt: "2026-10-21T17:00:00.000Z" }] };
+    const espn = { a: contractNewsFromEspn(items, "Nikola Topic", seen), b: contractNewsFromEspn(items, "Nikola Topic", seen) };
+    const m = mergeContractNews(fantrax, espn);
+    expect(m.a!.map((n) => [n.date, n.source ?? "fantrax"])).toEqual([["2026-11-01", "espn"], ["2026-11-01", "fantrax"], ["2026-10-20", "fantrax"]]);
+    expect(Object.keys(m).sort()).toEqual(["a", "b"]);
   });
 });

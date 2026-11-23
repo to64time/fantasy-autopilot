@@ -9,6 +9,7 @@
  */
 import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
 import { type Db, failStuckReads, openPostgres, requestRead } from "@fa/db";
+import { fetchJsonsInBrowser } from "../lib/browserless";
 import { env } from "../lib/env";
 import { hawksConfig, loadHawksSources, openFantrax } from "../lib/hawks";
 import { HAWKS_LEAGUE_TASK, sweepHawksLeague } from "../lib/hawks-league";
@@ -81,7 +82,17 @@ export const hawksLeague = task({
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       const season = env.nbaSeason();
-      const r = await sweepHawksLeague(db, { now: new Date(), season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }) });
+      const r = await sweepHawksLeague(db, {
+        now: new Date(),
+        season,
+        openFantrax: () => openFantrax(),
+        sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }),
+        // ESPN's per-player news (Kyle, Nov 22 2026: "Add ESPN nightly"), one Browserless connection for all of them.
+        espnNews: {
+          fetchJsons: (urls) => fetchJsonsInBrowser(urls, { userAgent: env.fantraxUserAgent() }),
+          notify: (p) => notifyHawks(db, { group: "intel", kind: "nba-contract-news", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),
+        },
+      });
       logger.info("hawks league", { text: r.text, failures: r.snapshot.failures.length, ideas: r.snapshot.ideas.length });
       return { text: r.text };
     } catch (e) {

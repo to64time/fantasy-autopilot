@@ -12,7 +12,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import { parseHawksCalendar, parseTradeRules } from "@fa/planner";
-import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, archivedFantraxNews, boardValues, nbaNewsPushes, newsInRosterData, contractReminders, frontOfficeConfig, knownSeason, nbaSeasonOfDay, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
+import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, ESPN_NEWS_KIND, type EspnNewsSnapshot, archivedFantraxNews, boardValues, nbaNewsPushes, newsInRosterData, readEspnPlayerNews, contractReminders, frontOfficeConfig, knownSeason, nbaSeasonOfDay, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
 import { hawksConfig, tradeWindow } from "../src/lib/hawks";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -139,6 +139,41 @@ describe("the bad-news push (Kyle: \"Bad news only\")", () => {
     // The next read shows the same lines: no second push.
     expect(await nbaNewsPushes(db, { now: new Date("2026-11-22T23:00:00Z"), players, notify })).toEqual({ pushed: 0, marked: 0, failed: 0 });
     expect(sent).toHaveLength(1);
+    await close();
+  });
+});
+
+describe("ESPN's headline news, nightly (Kyle: \"Add ESPN nightly\")", () => {
+  const overview = JSON.parse(readFileSync(`${root}fixtures/ingest/nba/espn-athlete-overview-5159925.json`, "utf8"));
+
+  it("reads every player in one call, keeps each one's error, pushes Topic's declined option once, and the board shows it", async () => {
+    const now = new Date("2026-11-02T17:00:00Z");
+    const { db, close } = await setup(now);
+    const calls: string[][] = [];
+    const fetchJsons = async (urls: string[]) => {
+      calls.push(urls);
+      return urls.map((url) => (url.includes("/5159925/") ? { url, json: overview } : { url, error: "HTTP 404 from ESPN" }));
+    };
+    const sent: ReminderPush[] = [];
+    const notify = async (p: ReminderPush) => void sent.push(p);
+    const players = [
+      { id: "me11", name: "Nikola Topic", espnId: "5159925" },
+      { id: "me0", name: "Kyle Kuzma", espnId: "3134907" },
+      { id: "me12", name: "Zuby Ejiofor" },
+    ];
+    expect(await readEspnPlayerNews(db, { now, players, fetchJsons, notify })).toEqual({ read: 1, failed: 2, pushed: 1 });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toHaveLength(2);
+    expect(sent).toEqual([{ title: "Hawks: Nikola Topic, real NBA: option declined", body: "ESPN, Nov 1, 6:34 PM: Thunder decline option for oft-injured ex-lottery pick Nikola Topic\nHis league contract and its next decision are on the Cap tab.", path: "/l/hawks/cap" }]);
+    const [row] = await db.select().from(snapshots).where(eq(snapshots.kind, ESPN_NEWS_KIND));
+    const snap = row!.payload as EspnNewsSnapshot;
+    expect(snap.players.map((p) => [p.fantraxId, p.items.length])).toEqual([["me11", 12]]);
+    expect(snap.errors.map((e) => [e.fantraxId, e.error])).toEqual([["me12", "no ESPN id"], ["me0", "HTTP 404 from ESPN"]]);
+    // The next night: no second push.
+    await readEspnPlayerNews(db, { now: new Date("2026-11-03T17:00:00Z"), players, fetchJsons, notify });
+    expect(sent).toHaveLength(1);
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, league: leagueInput(now), fo: FO, calendar: CAL }))!;
+    expect(b.cards.find((c) => c.fantraxId === "me11")!.nbaNews).toMatchObject([{ date: "2026-11-01", kind: "option-declined", source: "espn" }]);
     await close();
   });
 });

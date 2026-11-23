@@ -24,15 +24,21 @@ export const NBA_CONTRACT_LABEL: Record<NbaContractKind, string> = {
   traded: "traded",
 };
 
-/** One contract note: Fantrax's day for it, its kind and its words, and when a read first showed it. */
+/** One contract note: its day, its kind and its words, and when a read first showed it. */
 export interface NbaContractNote {
-  /** "YYYY-MM-DD", from Fantrax's stamp and the read's year. */
+  /** "YYYY-MM-DD" (Pacific for ESPN; Fantrax's stamp with the read's year). */
   date: string;
+  /** "Oct 20, 11:47 AM" as the source prints it (ESPN's in Pacific time). */
   stamp: string;
   kind: NbaContractKind;
+  /** Fantrax's first words, or ESPN's headline. */
   text: string;
   /** ISO time of the first read that showed it. */
   seenAt: string;
+  /** Where it came from: Fantrax's news line (the default) or ESPN's headline news. */
+  source?: "espn";
+  /** ESPN's story. */
+  url?: string;
 }
 
 /**
@@ -42,9 +48,10 @@ export interface NbaContractNote {
  */
 export function classifyContractNote(text: string): NbaContractKind | undefined {
   const t = text.replace(/\s+/g, " ");
-  if (/\bdeclin(?:ed|es|ing)\b/i.test(t) && !/declin\w* to (?:comment|play|speak)/i.test(t)) return "option-declined";
+  // Any tense: Fantrax writes "The Nuggets declined Holmes' $5.55...", ESPN's headlines "Thunder decline option for ...".
+  if (/\bdeclin(?:e|es|ed|ing)\b/i.test(t) && !/declin\w* to (?:comment|play|speak)/i.test(t)) return "option-declined";
   if (/\b(?:won't|will not|did not|didn't|not to) (?:pick up|exercise)\b/i.test(t)) return "option-declined";
-  if (/\bexercis(?:ed|es|ing)\b/i.test(t) || /\bpicked up\b.*\boption\b|\boption\b.*\bpicked up\b/i.test(t)) return "option-exercised";
+  if (/\bexercis(?:e|es|ed|ing)\b/i.test(t) || /\bpick(?:s|ed|ing)? up\b.*\boptions?\b|\boptions?\b.*\bpicked up\b/i.test(t)) return "option-exercised";
   // An option note cut before its verb ("Shannon's contract option for next..."): an option, outcome not shown.
   if (/\boption\b/i.test(t)) return "option";
   // Claimed off waivers is a pickup, not a waiver.
@@ -98,5 +105,49 @@ export function contractNewsFromReads(reads: readonly NewsRead[]): Record<string
   }
   const out: Record<string, NbaContractNote[]> = {};
   for (const [id, notes] of byPlayer) out[id] = [...notes.values()].sort((a, b) => b.date.localeCompare(a.date) || b.seenAt.localeCompare(a.seenAt));
+  return out;
+}
+
+// ---- ESPN's headline news (Kyle, Nov 22 2026: "Add ESPN nightly") ----
+
+const PT = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit", hour: "numeric", minute: "2-digit", hour12: true });
+
+/** ISO time → the Pacific day and a stamp in Fantrax's form ("Nov 1, 6:34 PM"). */
+function pacificStamp(iso: string): { date: string; stamp: string } {
+  const parts = Object.fromEntries(PT.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, stamp: `${MONTHS[Number(parts.month) - 1]} ${Number(parts.day)}, ${parts.hour}:${parts.minute} ${String(parts.dayPeriod).toUpperCase()}` };
+}
+
+/** The last name to look for: the last word that is not a suffix ("Kelly Oubre Jr." → "oubre"). */
+function lastName(name: string): string {
+  const words = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[.'’]/g, "").split(/\s+/).filter((w) => !/^(jr|sr|ii|iii|iv|v)$/.test(w));
+  return words.at(-1) ?? "";
+}
+
+/**
+ * ESPN's news items about one player kept as contract notes: the item must name him (his last name in the headline or
+ * the description: an article that only mentions him beside a trade of others is left out) and its headline, else its
+ * description, must read as a contract move (`classifyContractNote`).
+ */
+export function contractNewsFromEspn(items: ReadonlyArray<{ id: string; headline: string; description?: string; published: string; url?: string }>, playerName: string, seenAt: Date): NbaContractNote[] {
+  const last = lastName(playerName);
+  const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const out: NbaContractNote[] = [];
+  for (const a of items) {
+    const words = `${a.headline} ${a.description ?? ""}`;
+    if (!last || !new RegExp(`\\b${last.replace(/[^a-z0-9-]/g, "")}\\b`).test(plain(words))) continue;
+    const kind = classifyContractNote(a.headline) ?? (a.description ? classifyContractNote(a.description) : undefined);
+    if (!kind) continue;
+    const { date, stamp } = pacificStamp(a.published);
+    out.push({ date, stamp, kind, text: a.headline, seenAt: seenAt.toISOString(), source: "espn", ...(a.url ? { url: a.url } : {}) });
+  }
+  return out;
+}
+
+/** Fantrax's and ESPN's notes together, by Fantrax id, newest first (ESPN's first on the same day). */
+export function mergeContractNews(...sets: ReadonlyArray<Readonly<Record<string, readonly NbaContractNote[]>>>): Record<string, NbaContractNote[]> {
+  const out: Record<string, NbaContractNote[]> = {};
+  for (const set of sets) for (const [id, notes] of Object.entries(set)) out[id] = [...(out[id] ?? []), ...notes];
+  for (const id of Object.keys(out)) out[id]!.sort((a, b) => b.date.localeCompare(a.date) || (a.source === "espn" ? -1 : 0) - (b.source === "espn" ? -1 : 0) || b.seenAt.localeCompare(a.seenAt));
   return out;
 }

@@ -12,8 +12,8 @@ import { readFileSync } from "node:fs";
 import { type FantraxNewsNote, fantraxNews } from "@fa/connector-fantrax";
 import { type FodsCapPage, type FodsRostersPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, actionEvents, actions, recordIntent, recordNote, snapshots, transition } from "@fa/db";
-import { saveSnapshot } from "@fa/ingest";
-import { type BoardValue, type ContractBoard, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, NBA_CONTRACT_LABEL, classifyContractNote, contractBoard, contractNewsFromReads, daysUntil, noteDay, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
+import { type EspnAthleteNews, espnAthleteOverviewUrl, parseEspnAthleteNews, saveSnapshot } from "@fa/ingest";
+import { type BoardValue, type ContractBoard, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, NBA_CONTRACT_LABEL, classifyContractNote, contractBoard, contractNewsFromEspn, contractNewsFromReads, daysUntil, mergeContractNews, noteDay, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -285,7 +285,7 @@ export async function refreshContractBoard(db: Db, deps: { now: Date; ruleset: R
     calendar,
     fo: deps.fo ?? frontOfficeConfig(),
     season: deps.season,
-    nbaNews: contractNewsFromReads(await archivedFantraxNews(db, new Date(deps.now.getTime() - NBA_NEWS_DAYS * 86_400_000))),
+    nbaNews: mergeContractNews(contractNewsFromReads(await archivedFantraxNews(db, new Date(deps.now.getTime() - NBA_NEWS_DAYS * 86_400_000))), espnContractNews(await latestPayload<EspnNewsSnapshot>(db, ESPN_NEWS_KIND))),
   });
   await saveSnapshot(db, { leagueId: HAWKS, source: "fods", kind: "hawks-contracts", periodKey: snap.date, fetchedAt: deps.now, payload: snap });
   return snap;
@@ -307,39 +307,101 @@ export function newsInRosterData(data: unknown): Array<{ id: string; name: strin
   return out;
 }
 
+/** One note to push or not: its once-only key, the player, and what the source said. */
+interface PushCandidate {
+  key: string;
+  name: string;
+  kind: NbaContractNote["kind"];
+  /** "YYYY-MM-DD", or undefined when the stamp could not be read (marked, never pushed). */
+  day: string | undefined;
+  source: "Fantrax" | "ESPN";
+  stamp: string;
+  text: string;
+}
+
+/** The pushes for bad notes, once each (`hawks-nba-news-pushed`); old ones (over 3 days) marked; a failed push tried again. */
+async function pushBadNews(db: Db, now: Date, candidates: readonly PushCandidate[], notify: (p: ReminderPush) => Promise<void>): Promise<{ pushed: number; marked: number; failed: number }> {
+  const out = { pushed: 0, marked: 0, failed: 0 };
+  const sent = await latestPayload<{ ids: string[] }>(db, NBA_NEWS_PUSHED_KIND);
+  const done = new Set(sent?.payload.ids ?? []);
+  const fresh: string[] = [];
+  const today = pacificDay(now);
+  for (const c of candidates) {
+    if (!NBA_NEWS_PUSH_KINDS.has(c.kind) || done.has(c.key) || fresh.includes(c.key)) continue;
+    if (!c.day || daysUntil(c.day, today) > NBA_NEWS_PUSH_MAX_AGE_DAYS) {
+      fresh.push(c.key);
+      out.marked++;
+      continue;
+    }
+    try {
+      await notify({ title: `Hawks: ${c.name}, real NBA: ${NBA_CONTRACT_LABEL[c.kind]}`, body: `${c.source}, ${c.stamp}: ${c.text}\nHis league contract and its next decision are on the Cap tab.`, path: "/l/hawks/cap" });
+      fresh.push(c.key);
+      out.pushed++;
+    } catch {
+      out.failed++;
+    }
+  }
+  if (fresh.length) await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: NBA_NEWS_PUSHED_KIND, periodKey: today, fetchedAt: now, payload: { ids: [...done, ...fresh] } });
+  return out;
+}
+
 /**
  * One push for each bad contract note on Kyle's roster read just now (an option declined, a waiver, a move overseas),
  * once per note (`hawks-nba-news-pushed`); a note dated more than 3 days back is marked without a push. A push is
  * marked only once delivered, so one that fails is tried at the next read. Kyle's own words: "Bad news only".
  */
 export async function nbaNewsPushes(db: Db, deps: { now: Date; players: ReadonlyArray<{ id: string; name: string; notes: readonly FantraxNewsNote[] }>; notify: (p: ReminderPush) => Promise<void> }): Promise<{ pushed: number; marked: number; failed: number }> {
-  const out = { pushed: 0, marked: 0, failed: 0 };
-  const sent = await latestPayload<{ ids: string[] }>(db, NBA_NEWS_PUSHED_KIND);
-  const done = new Set(sent?.payload.ids ?? []);
-  const fresh: string[] = [];
-  const today = pacificDay(deps.now);
-  for (const p of deps.players) {
+  const candidates: PushCandidate[] = [];
+  for (const p of deps.players)
     for (const n of p.notes) {
       const kind = classifyContractNote(n.text);
-      const key = `${p.id}|${n.stamp}|${n.text}`;
-      if (!kind || !NBA_NEWS_PUSH_KINDS.has(kind) || done.has(key)) continue;
-      const day = noteDay(n.stamp, deps.now);
-      if (!day || daysUntil(day, today) > NBA_NEWS_PUSH_MAX_AGE_DAYS) {
-        fresh.push(key);
-        out.marked++;
-        continue;
-      }
-      try {
-        await deps.notify({ title: `Hawks: ${p.name}, real NBA: ${NBA_CONTRACT_LABEL[kind]}`, body: `Fantrax, ${n.stamp}: ${n.text}\nHis league contract and its next decision are on the Cap tab.`, path: "/l/hawks/cap" });
-        fresh.push(key);
-        out.pushed++;
-      } catch {
-        out.failed++;
-      }
+      if (kind) candidates.push({ key: `${p.id}|${n.stamp}|${n.text}`, name: p.name, kind, day: noteDay(n.stamp, deps.now), source: "Fantrax", stamp: n.stamp, text: n.text });
     }
+  return pushBadNews(db, deps.now, candidates, deps.notify);
+}
+
+// ---- ESPN's headline news, nightly (Kyle, Nov 22 2026: "Add ESPN nightly") ----
+
+export const ESPN_NEWS_KIND = "espn-athlete-news";
+
+export interface EspnNewsSnapshot {
+  fetchedAt: string;
+  players: Array<{ fantraxId: string; espnId: string; name: string; items: EspnAthleteNews[] }>;
+  /** A player whose overview could not be read tonight (the error), or who has no ESPN id (no read). */
+  errors: Array<{ fantraxId: string; name: string; error: string }>;
+}
+
+/** The ESPN snapshot's contract notes by Fantrax id (`contractNewsFromEspn`). */
+export function espnContractNews(snap: { payload: EspnNewsSnapshot; fetchedAt: Date } | undefined): Record<string, NbaContractNote[]> {
+  const out: Record<string, NbaContractNote[]> = {};
+  for (const p of snap?.payload.players ?? []) {
+    const notes = contractNewsFromEspn(p.items, p.name, snap!.fetchedAt);
+    if (notes.length) out[p.fantraxId] = notes;
   }
-  if (fresh.length) await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: NBA_NEWS_PUSHED_KIND, periodKey: today, fetchedAt: deps.now, payload: { ids: [...done, ...fresh] } });
   return out;
+}
+
+/**
+ * Tonight's read of ESPN's overview for each of Kyle's players with an ESPN id, all in one Browserless connection
+ * (`fetchJsons`), saved as `espn-athlete-news`, then the bad-news pushes for its contract headlines (the same once-only
+ * list as Fantrax's lines). Never throws on a player: his error is kept and the others go on.
+ */
+export async function readEspnPlayerNews(db: Db, deps: { now: Date; players: ReadonlyArray<{ id: string; name: string; espnId?: string }>; fetchJsons: (urls: string[]) => Promise<Array<{ url: string; json?: unknown; error?: string }>>; notify: (p: ReminderPush) => Promise<void> }): Promise<{ read: number; failed: number; pushed: number }> {
+  const withId = deps.players.filter((p) => p.espnId);
+  const snap: EspnNewsSnapshot = { fetchedAt: deps.now.toISOString(), players: [], errors: deps.players.filter((p) => !p.espnId).map((p) => ({ fantraxId: p.id, name: p.name, error: "no ESPN id" })) };
+  const results = withId.length ? await deps.fetchJsons(withId.map((p) => espnAthleteOverviewUrl(p.espnId!))) : [];
+  withId.forEach((p, i) => {
+    const r = results[i];
+    const items = r?.json !== undefined ? parseEspnAthleteNews(r.json) : undefined;
+    if (items) snap.players.push({ fantraxId: p.id, espnId: p.espnId!, name: p.name, items });
+    else snap.errors.push({ fantraxId: p.id, name: p.name, error: r?.error ?? "ESPN's answer had no news list" });
+  });
+  await saveSnapshot(db, { leagueId: HAWKS, source: "espn", kind: ESPN_NEWS_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: snap });
+  const candidates: PushCandidate[] = [];
+  for (const p of snap.players)
+    for (const n of contractNewsFromEspn(p.items, p.name, deps.now)) candidates.push({ key: `espn|${p.espnId}|${n.date}|${n.text}`, name: p.name, kind: n.kind, day: n.date, source: "ESPN", stamp: n.stamp, text: n.text });
+  const pushed = await pushBadNews(db, deps.now, candidates, deps.notify);
+  return { read: snap.players.length, failed: snap.errors.length, pushed: pushed.pushed };
 }
 
 // ---- Reminders: push + to-do (Kyle, Oct 28 2026) ----

@@ -47,6 +47,12 @@ rookie's real slot), and **since `nba-dynasty-v1.6` the fits too** (S1, the roun
 real picks: study RD, docs/NBA-DYNASTY.md; Kyle: "Ship v1.6"). The 12 picks ESPN's box scores spell apart carry ESPN's
 spelling (`fixtures/ingest/nba/drafts-espn-names.csv`, applied by `pnpm nba:drafts`; a stale row stops it).
 
+**ESPN's athlete overview (Nov 22 2026, Kyle: "Add ESPN nightly"):** `site.web.api.espn.com/apis/common/v3/sports/
+basketball/nba/athletes/<id>/overview` carries ESPN's own headline news per player (full headline, description, link):
+it had OKC declining Topic's 2027-28 option, which Fantrax's news lines and ESPN's fantasy feed missed. Read nightly for
+Kyle's players only, in one Browserless connection (`SOURCES.espnNbaAthleteOverview`; the same terms as the live injury
+list: undocumented, Disney's terms bar automated access, Kyle accepted that for his personal use).
+
 Terms verdict: **allowed** = the source's own terms permit this exact use; **grey** = unofficial endpoint, or terms are
 silent / only restrict abuse; **disallowed** = the terms forbid it or it costs money.
 
