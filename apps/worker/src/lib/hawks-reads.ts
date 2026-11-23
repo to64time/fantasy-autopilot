@@ -5,7 +5,7 @@
  * read. The site asks with a `read_requests` row and starts `hawks-read` with the token in `task_tokens`; the
  * quarter-hour executor pass starts any request the site could not.
  */
-import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables } from "@fa/connector-fods";
+import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -160,8 +160,17 @@ export async function readCapTables(db: Db, deps: { fods: FodsBrowser; now: Date
  * request is closed with.
  */
 export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date; franchises?: readonly string[]; season?: number; clock?: () => number }): Promise<string> {
-  const read = await readLeagueCap(deps.fods, { franchises: deps.franchises });
   const date = easternDay(deps.now);
+  let read: Awaited<ReturnType<typeof readLeagueCap>>;
+  try {
+    read = await readLeagueCap(deps.fods, { franchises: deps.franchises });
+  } catch (e) {
+    // My Team incomplete twice: nothing replaces the last good read; the page is kept (slimmed) to see why.
+    if (e instanceof FodsMyTeamIncompleteError) {
+      await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: "fods-my-team-refused", periodKey: date, fetchedAt: deps.now, payload: { problem: e.message, html: slimHtml(e.html) } });
+    }
+    throw e;
+  }
   // The ruleset rides along so the site checks salaries under the rules the read was made with (no file reads on Vercel).
   await saveSnapshot(db, { leagueId: HAWKS_LEAGUE, source: "fods", kind: "fods-my-team", periodKey: date, fetchedAt: read.myTeamAt, payload: { page: read.myTeam, ruleset: hawksConfig().ruleset } });
   const teams = read.rosters?.teams.length ?? 0;
@@ -220,6 +229,7 @@ export function readFailure(e: unknown): { note: string; fodsSignIn?: boolean } 
   if (e instanceof MissingFodsCookieError) return { note: "No FODS login on Trigger.dev (Production): add FODS_USERNAME and FODS_PASSWORD (or FODS_COOKIE) (docs/SETUP.md §10)", fodsSignIn: true };
   if (e instanceof FodsSignInRefusedError || e instanceof FodsSignInStoppedError) return { note: `Nothing was read. ${e.message} (docs/SETUP.md §10)`, fodsSignIn: true };
   if (e instanceof FodsLoginRequiredError) return { note: `FODS asked for a sign-in, so nothing was read: add FODS_USERNAME / FODS_PASSWORD on Trigger.dev, or refresh FODS_COOKIE (docs/SETUP.md §10). ${e.message}`, fodsSignIn: true };
+  if (e instanceof FodsMyTeamIncompleteError) return { note: `FODS's My Team page came back incomplete, so the salaries and the contracts board keep the last good read. ${e.message}` };
   if (e instanceof FodsBrowserUnavailableError || e instanceof FantraxBrowserUnavailableError) return { note: `Browserless could not open a browser, so nothing was read; ask again later. ${e.message}` };
   if (e instanceof MissingFantraxCookieError || e instanceof FantraxLoginRequiredError) return { note: `Fantrax asked for a sign-in, so nothing was read: refresh FANTRAX_COOKIE (docs/SETUP.md §8); the Hawks plan run raises it too. ${(e as Error).message}` };
   if (e instanceof MissingBrowserlessTokenError) return { note: e.message };

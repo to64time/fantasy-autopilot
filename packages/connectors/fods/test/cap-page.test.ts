@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FodsCapPageError, capTableDollars, dollars, parseCapTablePage, parseMyTeamPage, parseRostersPage } from "../src/index";
+import { FodsCapPageError, capTableDollars, dollars, myTeamProblem, parseCapTablePage, parseMyTeamPage, parseRostersPage } from "../src/index";
 
 const root = join(import.meta.dirname, "../../../..");
 const myTeam = readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20.html"), "utf8");
+/** The real page cut off after the active unit's first player row, as Chromium hands it back (closed): the Nov 22 2026 read. */
+const cutShort = readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20-cut-short.html"), "utf8");
 const southeast = readFileSync(join(root, "fixtures/hawks/fods/rosters-2026-10-30-southeast.html"), "utf8");
 const SOUTHEAST = ["Atlanta Hawks", "Charlotte Hornets", "Miami Heat", "Orlando Magic", "Washington Wizards"];
 
@@ -15,6 +17,28 @@ describe("dollars", () => {
     expect(dollars("$100,000")).toBe(100_000);
     expect(dollars("—")).toBeNull();
     expect(dollars("")).toBeNull();
+  });
+});
+
+describe("myTeamProblem", () => {
+  it("passes the real page: each roster meter matches its unit's player rows", () => {
+    expect(myTeamProblem(parseMyTeamPage(myTeam))).toBeUndefined();
+  });
+
+  it("fails a page that ended after its first row, though its meters and Total row read (Nov 22 2026)", () => {
+    const short = parseMyTeamPage(cutShort);
+    expect(short.payroll).toBe(199_446_757);
+    expect(short.units.map((u) => [u.unit, u.contracts.length])).toEqual([["active", 1]]);
+    expect(short.picks).toEqual([]);
+    const problem = myTeamProblem(short);
+    expect(problem).toContain("15-MAN ROSTER: 1 player rows read, the meter says 13");
+    expect(problem).toContain("G-LEAGUE: 0 player rows read, the meter says 4");
+    expect(problem).not.toContain("TWO-WAY");
+  });
+
+  it("fails a page with no 15-man meter rather than trusting its rows", () => {
+    const page = parseMyTeamPage(myTeam);
+    expect(myTeamProblem({ ...page, capacity: {} })).toMatch(/no 15-man roster meter/);
   });
 });
 

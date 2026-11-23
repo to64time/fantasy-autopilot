@@ -5,7 +5,7 @@
  * nothing is kept as an error beside the raw page, so the first real one can be checked against the parser.
  */
 import { type FodsBrowser } from "./browser";
-import { type FodsCapPage, type FodsRostersPage, parseCapTablePage, parseMyTeamPage, parseRostersPage } from "./cap-page";
+import { type FodsCapPage, FodsCapPageError, type FodsRostersPage, myTeamProblem, parseCapTablePage, parseMyTeamPage, parseRostersPage } from "./cap-page";
 import { MY_TEAM_URL, ROSTERS_URL, capTableUrl } from "./urls";
 
 export interface LeagueCapRead {
@@ -18,10 +18,44 @@ export interface LeagueCapRead {
   rostersError?: string;
 }
 
-export async function readLeagueCap(browser: FodsBrowser, opts: { franchises?: readonly string[] } = {}): Promise<LeagueCapRead> {
+/** My Team came back incomplete twice (`myTeamProblem`); `html` is the second page as served, kept for a look. */
+export class FodsMyTeamIncompleteError extends Error {
+  constructor(
+    message: string,
+    readonly html: string,
+  ) {
+    super(message);
+    this.name = "FodsMyTeamIncompleteError";
+  }
+}
+
+/** My Team parsed and checked: the page, or why it does not check out (no active unit, or a meter its rows miss). */
+function checkedMyTeam(html: string): { page?: FodsCapPage; problem?: string } {
+  try {
+    const page = parseMyTeamPage(html);
+    const problem = myTeamProblem(page);
+    return problem ? { problem } : { page };
+  } catch (e) {
+    if (e instanceof FodsCapPageError) return { problem: e.message };
+    throw e;
+  }
+}
+
+async function loadMyTeam(browser: FodsBrowser) {
   const mine = await browser.get(MY_TEAM_URL);
   if (mine.status >= 400) throw new Error(`FODS answered ${mine.status} for My Team`);
-  const out: LeagueCapRead = { myTeam: parseMyTeamPage(mine.html), myTeamAt: mine.fetchedAt };
+  return { ...mine, ...checkedMyTeam(mine.html) };
+}
+
+/**
+ * My Team, loaded again once when it does not check out (Nov 22 2026: a page that ended after its first row), and
+ * refused when the second load does not either: nothing is saved, so the contracts board keeps the last good read.
+ */
+export async function readLeagueCap(browser: FodsBrowser, opts: { franchises?: readonly string[] } = {}): Promise<LeagueCapRead> {
+  let mine = await loadMyTeam(browser);
+  if (!mine.page) mine = await loadMyTeam(browser);
+  if (!mine.page) throw new FodsMyTeamIncompleteError(`${mine.problem}, on two loads in a row; nothing was saved, the last good read stands`, mine.html);
+  const out: LeagueCapRead = { myTeam: mine.page, myTeamAt: mine.fetchedAt };
   try {
     const page = await browser.get(ROSTERS_URL);
     out.rostersAt = page.fetchedAt;

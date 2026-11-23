@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsRemoteBrowser, type FodsRemotePage, FodsSignInRefusedError, FodsSignInStoppedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, ReadOnlyFodsBrowserError, RecordedBrowser, asksForCode, cookiesFromHeader, readLeagueCap, signInForm } from "../src/index";
+import { BrowserFodsBrowser, type FodsBrowser, FodsBrowserUnavailableError, FodsMyTeamIncompleteError, type FodsRemoteBrowser, type FodsRemotePage, FodsSignInRefusedError, FodsSignInStoppedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, ReadOnlyFodsBrowserError, RecordedBrowser, asksForCode, cookiesFromHeader, readLeagueCap, signInForm } from "../src/index";
 
 const root = join(import.meta.dirname, "../../../..");
 const myTeam = readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20.html"), "utf8");
+/** The real page cut off after the active unit's first player row, as Chromium hands it back (closed): the Nov 22 2026 read. */
+const cutShort = readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20-cut-short.html"), "utf8");
 
 const noForm: Pick<FodsRemotePage, "fill" | "click" | "press" | "check" | "waitForURL"> = {
   fill: async () => {
@@ -123,6 +125,45 @@ describe("readLeagueCap on recorded pages", () => {
     const read = await readLeagueCap(new RecordedBrowser({ [MY_TEAM_URL]: myTeam }));
     expect(read.myTeam.team).toBe("Atlanta Hawks");
     expect(read.rostersError).toMatch(/404/);
+  });
+
+  /** A browser serving My Team's loads in turn (the last one again after that), the Rosters page never. */
+  function myTeamLoads(...pages: string[]): FodsBrowser & { loads: number } {
+    const b = {
+      loads: 0,
+      get: async (url: string) => {
+        if (url !== MY_TEAM_URL) return { html: "", finalUrl: url, status: 404, fetchedAt: new Date(0) };
+        const html = pages[Math.min(b.loads++, pages.length - 1)]!;
+        return { html, finalUrl: url, status: 200, fetchedAt: new Date(b.loads * 1000) };
+      },
+      postJson: async () => {
+        throw new Error("no POST");
+      },
+    };
+    return b;
+  }
+
+  it("loads My Team again once when it comes back short, and takes the whole page", async () => {
+    const b = myTeamLoads(cutShort, myTeam);
+    const read = await readLeagueCap(b);
+    expect(b.loads).toBe(2);
+    expect(read.myTeam.units.flatMap((u) => u.contracts)).toHaveLength(17);
+    expect(read.myTeamAt).toEqual(new Date(2000));
+  });
+
+  it("refuses My Team when it comes back short twice, keeping the page served (and never loads it a third time)", async () => {
+    const b = myTeamLoads(cutShort);
+    const err = await readLeagueCap(b).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(FodsMyTeamIncompleteError);
+    expect((err as Error).message).toMatch(/15-MAN ROSTER: 1 player rows read, the meter says 13.*two loads in a row/);
+    expect((err as FodsMyTeamIncompleteError).html).toBe(cutShort);
+    expect(b.loads).toBe(2);
+  });
+
+  it("a page with no active unit gets the same second load", async () => {
+    const b = myTeamLoads("<html><body><h1>Maintenance</h1></body></html>", myTeam);
+    expect((await readLeagueCap(b)).myTeam.payroll).toBe(199_446_757);
+    expect(b.loads).toBe(2);
   });
 });
 
