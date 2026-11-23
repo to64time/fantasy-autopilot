@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4m, Sun Nov 22 (8:25 PM PST) to Mon Nov 23 (9:20 AM PST) — Monday's runs checked (branch `claude/stoic-fermi-6ov93w`)
+## Session 4m, Sun Nov 22 (8:25 PM PST) to Mon Nov 23 (10:35 AM PST) — Monday's runs checked; the My Team check (branch `claude/stoic-fermi-6ov93w`)
 - Opened on Session 4l's summary at 8:25 PM PST, before anything in it could be checked. Kyle (multiple choice):
   **"Check Monday's runs"**, then "ok, check back tomorrow": a one-shot scheduled task fired here at 9:20 AM PST. Checked
   in Supabase only (no Trigger.dev token in a cloud container, no Actions minutes for the Trigger.dev runs workflow).
@@ -27,10 +27,22 @@ entries as they were written.
   `domcontentloaded`, `remote-browser.ts`).
 - **The board recovers** at the next whole My Team read: Kyle's "Read from FODS now" (`/l/hawks/cap`), then the next
   Hawks run (3 PM PT) adds the Nov 30 rows and push; or tonight's 10:40 PM read, then Tuesday 9 AM.
-- **Fix proposed, not built:** refuse a My Team page that does not check out (each unit's rows against its Total row,
-  the G-League rows against the capacity meter, the picks table present), reload once before failing, keep the page's
-  HTML when it fails; a refused read leaves the last good board. Before Dec 1 a deploy needs Kyle's PC (no Actions
-  minutes).
+- Kyle (multiple choice, about 9:45 AM PST): **"I'll tap Read now"** and **"Build it, deploy from PC"**.
+- **Built:** `myTeamProblem` (`@fa/connector-fods`): each roster meter on My Team (15-MAN ROSTER, G-LEAGUE, TWO-WAY
+  UNIT, INJURED RESERVE) against the player rows read in its unit. The good reads match exactly (Oct 20 fixture and
+  Nov 21: 13 and 4 rows under 13/15 and 4/10; the 13 rows sum to the Total, $199,446,757); Sunday's (1 row under the
+  same meters) fails. The meters sit above the units on the page, so a page that ends early keeps them. Not used: the
+  Total row (dead money may count in it without a row) and a picks count (the page shows none). `readLeagueCap` loads
+  My Team again once when it does not check out (or has no active unit) and then throws `FodsMyTeamIncompleteError`
+  with the page served; `readHawksCap` keeps it slimmed as a `fods-my-team-refused` snapshot and saves nothing, so the
+  board keeps the last good read; `readFailure` says so on the Cap page. No push for a refused read. A false refusal
+  is possible the first time a player sits in a unit FODS lays out differently (IR, two-way): the note names the meter.
+- New fixture `fixtures/hawks/fods/my-team-2026-10-20-cut-short.html`: the Oct 20 page cut after the active unit's first
+  row and handed back by Chromium (Playwright `page.content()` closes the tags, as the worker's read does; a raw cut
+  with open tags parses to no active unit). Tests: parser (3), `readLeagueCap` (3: whole on the reload, refused twice,
+  no active unit), worker (1: refused read, nothing saved but the kept page, no push, no exception). `pnpm typecheck`
+  clean; the full suite on two workers: 175 files, 1,581 passing, 5 skipped (224 s).
+- Kyle's tap had not run by about 10:30 AM PST (the last `fods-cap` request is Sunday's).
 
 ## Session 4l, continued, Sun Nov 22 (7:15-8:20 PM PST) — CI's Actions minutes (branch `claude/amazing-mayer-vrhkqw`)
 - **Kyle: "cut this repo's GitHub Actions usage"** (November's 2,000 free minutes gone, all on CI; DECISIONS Nov 22).

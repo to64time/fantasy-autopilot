@@ -293,6 +293,24 @@ export function parseMyTeamPage(html: string): FodsCapPage {
 }
 
 /**
+ * Why a parsed My Team page does not check out, else nothing: each roster meter ("15-MAN ROSTER" 13/15, "G-LEAGUE" 4/10,
+ * "TWO-WAY UNIT", "INJURED RESERVE") against the player rows read in its unit (a unit with no section reads 0). The
+ * meters sit above the units, so a page that ends early still shows them: Nov 22 2026, 11:39 PM PST, My Team came back
+ * with 1 row of 13, no G-League unit and no picks under the whole page's meters and Total row, and the contracts board
+ * was rebuilt from it (1 card of 17, the Nov 30 deadline gone). The recorded page of Oct 20 and the reads of Nov 21 pass.
+ */
+export function myTeamProblem(page: FodsCapPage): string | undefined {
+  const meters = Object.entries(page.capacity).map(([label, m]) => ({ label, unit: unitOf(label, label), used: m.used }));
+  if (!meters.some((m) => m.unit === "active")) return "My Team shows no 15-man roster meter (FODS changed its layout?)";
+  const problems = meters
+    .filter((m) => m.unit !== "other")
+    .map((m) => ({ ...m, rows: page.units.filter((u) => u.unit === m.unit).reduce((n, u) => n + u.contracts.length, 0) }))
+    .filter((m) => m.rows !== m.used)
+    .map((m) => `${m.label}: ${m.rows} player rows read, the meter says ${m.used}`);
+  return problems.length ? `My Team does not check out (${problems.join("; ")})` : undefined;
+}
+
+/**
  * A cap table's money: "$24.1M" and "$950K" (the season cells, cut down to the $0.1M: $13,195,320 shows "$13.1M", so a
  * cell is at most $99,999 under the contract), "$22,000,000" (totals, dead money) → dollars; "—", "UFA" and blanks → null.
  */

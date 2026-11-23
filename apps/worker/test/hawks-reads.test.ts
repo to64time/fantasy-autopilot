@@ -17,6 +17,7 @@ import { type CapTablesSnapshot, MissingFodsCookieError, capTablePages, type Rea
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
 const myTeam = fx("fixtures/hawks/fods/my-team-2026-10-20.html");
+const myTeamShort = fx("fixtures/hawks/fods/my-team-2026-10-20-cut-short.html");
 const southeast = fx("fixtures/hawks/fods/rosters-2026-10-30-southeast.html");
 const capTable = fx("fixtures/hawks/fods/cap-table-hawks-2026-11-21.html");
 const rosterData = JSON.parse(fx("fixtures/hawks/fantrax/team-roster-2026-10-21.json")).responses[0].data;
@@ -73,6 +74,24 @@ describe("the salary read", () => {
     expect(ros.html).toContain("Jayson Tatum");
     expect(ros.html).not.toContain("var x");
     expect((await recentReadRequests(db, "hawks"))[0]).toMatchObject({ status: "done" });
+    await close();
+  });
+
+  it("refuses a My Team page that comes back short twice: nothing saved over the last good read, the page kept (Nov 22 2026)", async () => {
+    const { db, close } = await setup();
+    const { request } = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "schedule:hawks-cap", now });
+    const d = deps({ openFods: fods({ [MY_TEAM_URL]: myTeamShort, [ROSTERS_URL]: southeast }) });
+    const r = await runReadRequest(db, request.id, d);
+    expect(r.status).toBe("failed");
+    expect(r.note).toMatch(/My Team page came back incomplete, so the salaries and the contracts board keep the last good read\. My Team does not check out \(15-MAN ROSTER: 1 player rows read, the meter says 13; G-LEAGUE: 0 player rows read, the meter says 4\), on two loads in a row/);
+    const snaps = await db.select().from(snapshots).where(eq(snapshots.leagueId, "hawks"));
+    expect(snaps.map((x) => x.kind)).toEqual(["fods-my-team-refused"]);
+    const kept = snaps[0]!.payload as { problem: string; html: string };
+    expect(kept.problem).toMatch(/15-MAN ROSTER/);
+    expect(kept.html).toContain("Isaiah Jackson");
+    expect(d.pushes).toEqual([]);
+    expect(await openExceptions(db, "hawks")).toEqual([]);
+    expect((await recentReadRequests(db, "hawks"))[0]).toMatchObject({ status: "failed" });
     await close();
   });
 

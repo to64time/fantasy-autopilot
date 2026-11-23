@@ -323,3 +323,12 @@ Kept verbatim so nothing of the old wording is lost.
   report it, include only a safe, small win; never weaken what CI checks for code. Then **"ok keep going, open the PR
   when it's done"** (PR #143), and after the summary (multiple choice: merge now, without the test-database commit, or
   after Dec 1's CI) **"merge it now"**. Lives in `.github/workflows/ci.yml` (CLAUDE.md → Commands → CI).
+
+**Nov 23**
+- Monday's check (Sun about 8:30 PM PST, multiple choice): **"Check Monday's runs"**, then "ok, check back tomorrow"
+  (a one-shot check at 9:20 AM PT Monday).
+- After the check found Sunday night's My Team read partial and the Nov 30 reminders missing (about 9:45 AM PST,
+  multiple choice): **"I'll tap Read now"** (his "Read from FODS now" on the Cap page rebuilds the board) and **"Build
+  it, deploy from PC"**: refuse a My Team page whose roster meters its rows do not match, after one reload, keeping the
+  page; deployed before Dec 1 from a chat on his PC (no Actions minutes). Lives in `@fa/connector-fods` `myTeamProblem`
+  / `readLeagueCap` and the worker's `readHawksCap`.

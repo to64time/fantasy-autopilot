@@ -1,4 +1,4 @@
-# Handoff — Mon Nov 23, 2026, 9:40 AM PST
+# Handoff — Mon Nov 23, 2026, 10:35 AM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4m). Kyle's decisions: `docs/DECISIONS.md`.
@@ -18,8 +18,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   read came back partial (1 contract row of 13, no G-League unit, no picks; same payroll total; the Rosters page a
   second later was whole). The parser accepted it, so the board lost the Nov 30 rookie-option and Jan 1 extension
   deadlines and Monday 9 AM made no rows or push. A whole read fixes the board: Kyle's **"Read from FODS now"** on
-  `/l/hawks/cap` (then the 3 PM PT run adds the Nov 30 rows and push), or tonight's 10:40 PM read. Proposed fix, not
-  built: refuse a My Team page that does not add up, reload once, keep its HTML (Session 4m).
+  `/l/hawks/cap` (he chose to tap it; not run by 10:30 AM PST), then the 3 PM PT run adds the Nov 30 rows and push.
+- **The My Team check is built, not merged or deployed** (Kyle: "Build it, deploy from PC"; Session 4m): each roster
+  meter against the rows read, one reload, then the read is refused and the page kept (`fods-my-team-refused`), the
+  last good board standing. Typecheck and the full suite pass here (1,581); CI cannot run until Dec 1.
 - **GitHub Actions minutes are used up until Dec 1.** Every workflow fails at its start, **Deploy jobs included**: a
   change that must go live before Dec 1 needs `pnpm run deploy` in `apps/worker` on Kyle's PC (SETUP §2). CI's new
   workflow (PR #143) is unseen on GitHub until then; #144 (docs only) started no run, as designed.
@@ -29,13 +31,14 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   105 / 118 / 131 partial.
 
 ## Waiting on Kyle
-- **Tap "Read from FODS now"** on the Cap page (or say to wait for tonight's read), and whether to build the My Team
-  check. **Decline Topic on FODS by Nov 30.** **Ask the commissioner:** Dec 31 or Jan 15 trade deadline.
+- **Tap "Read from FODS now"** on the Cap page. **Merge the My Team check, then deploy it from his PC** (a chat there
+  runs `pnpm run deploy` in `apps/worker`). **Decline Topic on FODS by Nov 30.** **Ask the commissioner:** Dec 31 or
+  Jan 15 trade deadline.
 
 ## Next
 1. A whole FODS read: the board back to 17 cards, then the Nov 30 rows and push at the next Hawks run.
-2. The My Team check (if Kyle says so), deployed from his PC before Nov 30 or with the Dec 1 minutes; then the two
-   option choices on FODS (a PC chat), confirmed by re-reading My Team.
+2. The My Team check merged and deployed from his PC (no Actions minutes), in the same PC chat as the two option
+   choices on FODS, confirmed by re-reading My Team (which the new check reads).
 3. Dec 1: the first CI run on a code PR (expected about 7-8 min) and a push mid-run cancelling the older one.
 - This repo's cloud sessions run on the **`fantasy-autopilot` environment** (package registries, MCP servers,
   en.wikipedia.org for `pnpm nba:drafts`, ESPN's two API hosts; Node's fetch needs `NODE_USE_ENV_PROXY=1`).
