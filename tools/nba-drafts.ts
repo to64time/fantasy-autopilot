@@ -5,17 +5,20 @@
  *   pnpm nba:drafts [--from 2003] [--to 2026] [--out fixtures/ingest/nba/drafts-wikipedia.csv] [--check]
  * One MediaWiki API request for every year (up to 50 titles), each page's revision id written beside its picks. A
  * draft that fails its checks (picks 1…n once each, 54-60 picks, 27-30 firsts) stops the run and nothing is written.
- * `--check` reads and checks without writing. Run it in a session after each June draft; never from a cloud job.
+ * `--check` reads and checks without writing. `--names` (fixtures/ingest/nba/drafts-espn-names.csv) gives ESPN's
+ * spelling for the picks its box scores spell apart, so the studies and the live values match them to their games.
+ * Run it in a session after each June draft; never from a cloud job.
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { DRAFT_CSV_COLUMNS, type WikiDraftPick, draftProblems, parseWikipediaDraft } from "@fa/ingest";
+import { DRAFT_CSV_COLUMNS, type WikiDraftPick, applyEspnNames, draftProblems, parseCsv, parseWikipediaDraft } from "@fa/ingest";
 
 const { values } = parseArgs({
   options: {
     from: { type: "string", default: "2003" },
     to: { type: "string", default: String(new Date().getUTCFullYear() - (new Date().getUTCMonth() < 6 ? 1 : 0)) },
     out: { type: "string", default: "fixtures/ingest/nba/drafts-wikipedia.csv" },
+    names: { type: "string", default: "fixtures/ingest/nba/drafts-espn-names.csv" },
     check: { type: "boolean", default: false },
   },
 });
@@ -57,8 +60,13 @@ if (problems.length) {
   process.exit(1);
 }
 
+// ESPN's spelling where the box scores spell a pick apart (the hand list; a stale row stops the run).
+const named = applyEspnNames(
+  rows,
+  parseCsv(readFileSync(values.names!, "utf8")).map((r) => ({ season: Number(r.season), overall: Number(r.overall_pick), wikipediaName: r.wikipedia_name ?? "", espnName: r.espn_name ?? "" })),
+);
 const cell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-const csv = [DRAFT_CSV_COLUMNS.join(","), ...rows.map((r) => [r.draft, r.round, r.overall, r.name, r.team, r.revid].map(cell).join(","))].join("\n") + "\n";
+const csv = [DRAFT_CSV_COLUMNS.join(","), ...named.map((r) => [r.draft, r.round, r.overall, r.name, r.team, r.revid, r.wikipediaName].map(cell).join(","))].join("\n") + "\n";
 if (values.check) console.log(`${rows.length} picks checked (--check: nothing written)`);
 else {
   writeFileSync(values.out!, csv);

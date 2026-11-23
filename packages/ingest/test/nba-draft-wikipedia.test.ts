@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { draftProblems, espnStyleInitials, normalizeNbaName, parseCsv, parseNbaDraft, parseWikipediaDraft } from "../src/index";
+import { applyEspnNames, draftProblems, espnStyleInitials, normalizeNbaName, parseCsv, parseNbaDraft, parseWikipediaDraft } from "../src/index";
 
 const fx = (name: string) => readFileSync(new URL(`../../../fixtures/ingest/nba/${name}`, import.meta.url), "utf8");
 
@@ -56,7 +56,24 @@ describe("parseWikipediaDraft", () => {
   });
 });
 
+describe("applyEspnNames", () => {
+  const picks = [{ draft: 2011, round: 1 as const, overall: 3, name: "Enes Kanter", team: "Utah Jazz" }];
+  it("gives ESPN's spelling and keeps the page's", () => {
+    expect(applyEspnNames(picks, [{ season: 2011, overall: 3, wikipediaName: "Enes Kanter", espnName: "Enes Freedom" }])[0]).toMatchObject({ name: "Enes Freedom", wikipediaName: "Enes Kanter" });
+  });
+  it("a row naming another player at that slot throws, never renames him", () => {
+    expect(() => applyEspnNames(picks, [{ season: 2011, overall: 3, wikipediaName: "Derrick Williams", espnName: "X" }])).toThrow(/is Enes Kanter, not Derrick Williams/);
+  });
+});
+
 describe("the committed drafts (fixtures/ingest/nba/drafts-wikipedia.csv)", () => {
+  it("every hand-listed ESPN spelling is applied (fixtures/ingest/nba/drafts-espn-names.csv)", () => {
+    const rows = parseCsv(fx("drafts-wikipedia.csv"));
+    for (const n of parseCsv(fx("drafts-espn-names.csv"))) {
+      const r = rows.find((x) => x.season === n.season && x.overall_pick === n.overall_pick);
+      expect([r?.athlete_display_name, r?.wikipedia_name]).toEqual([n.espn_name, n.wikipedia_name]);
+    }
+  });
   const picks = parseNbaDraft(parseCsv(fx("drafts-wikipedia.csv")));
   it("2003-2026, every draft's picks 1…n once each", () => {
     expect(picks).toHaveLength(1430);
@@ -76,6 +93,7 @@ describe("the committed drafts (fixtures/ingest/nba/drafts-wikipedia.csv)", () =
     expect(at(2025, "Cedric Coward")).toBe(11);
     expect(at(2025, "Yang Hansen")).toBe(16);
     expect(at(2024, "Nikola Topic")).toBe(12);
+    expect(at(2024, "Ronald Holland II")).toBe(5);
     expect(at(2013, "Anthony Bennett")).toBe(1);
     expect(at(2009, "Stephen Curry")).toBe(7);
   });

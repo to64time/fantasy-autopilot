@@ -163,5 +163,31 @@ export function draftProblems(picks: readonly WikiDraftPick[], draft: number): s
   return problems;
 }
 
-/** The committed file's columns: `parseNbaDraft` reads it as it read sportsdataverse's (season, round, overall_pick, name). */
-export const DRAFT_CSV_COLUMNS = ["season", "round", "overall_pick", "athlete_display_name", "team", "source_revid"] as const;
+/**
+ * The committed file's columns: `parseNbaDraft` reads it as it read sportsdataverse's (season, round, overall_pick,
+ * athlete_display_name). `athlete_display_name` is ESPN's spelling where the box scores spell him apart (the hand list
+ * `fixtures/ingest/nba/drafts-espn-names.csv`, `applyEspnNames`), else Wikipedia's; `wikipedia_name` is always the page's.
+ */
+export const DRAFT_CSV_COLUMNS = ["season", "round", "overall_pick", "athlete_display_name", "team", "source_revid", "wikipedia_name"] as const;
+
+export interface EspnNameRow {
+  season: number;
+  overall: number;
+  wikipediaName: string;
+  espnName: string;
+}
+
+/**
+ * ESPN's spelling for the picks the box scores spell apart (Saša Vujačić → Sasha Vujacic, Enes Kanter → Enes Freedom),
+ * so a real pick is matched to his games instead of counting as never played. Every row must name the pick the page
+ * lists at that slot: a stale row throws, never renames another player.
+ */
+export function applyEspnNames<T extends WikiDraftPick>(picks: readonly T[], rows: readonly EspnNameRow[]): (T & { wikipediaName: string })[] {
+  const out = picks.map((p) => ({ ...p, wikipediaName: p.name }));
+  for (const r of rows) {
+    const p = out.find((x) => x.draft === r.season && x.overall === r.overall);
+    if (!p || p.wikipediaName !== r.wikipediaName) throw new Error(`drafts-espn-names: ${r.season} #${r.overall} is ${p ? p.wikipediaName : "no pick"}, not ${r.wikipediaName}`);
+    p.name = r.espnName;
+  }
+  return out;
+}

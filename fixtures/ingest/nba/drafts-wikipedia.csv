@@ -1,1431 +1,1431 @@
-season,round,overall_pick,athlete_display_name,team,source_revid
-2003,1,1,LeBron James,Cleveland Cavaliers,1377525423
-2003,1,2,Darko Miličić,Detroit Pistons,1377525423
-2003,1,3,Carmelo Anthony,Denver Nuggets,1377525423
-2003,1,4,Chris Bosh,Toronto Raptors,1377525423
-2003,1,5,Dwyane Wade,Miami Heat,1377525423
-2003,1,6,Chris Kaman,Los Angeles Clippers,1377525423
-2003,1,7,Kirk Hinrich,Chicago Bulls,1377525423
-2003,1,8,T.J. Ford,Milwaukee Bucks,1377525423
-2003,1,9,Michael Sweetney,New York Knicks,1377525423
-2003,1,10,Jarvis Hayes,Washington Wizards,1377525423
-2003,1,11,Mickaël Piétrus,Golden State Warriors,1377525423
-2003,1,12,Nick Collison,Seattle SuperSonics,1377525423
-2003,1,13,Marcus Banks,Memphis Grizzlies,1377525423
-2003,1,14,Luke Ridnour,Seattle SuperSonics,1377525423
-2003,1,15,Reece Gaines,Orlando Magic,1377525423
-2003,1,16,Troy Bell,Boston Celtics,1377525423
-2003,1,17,Žarko Čabarkapa,Phoenix Suns,1377525423
-2003,1,18,David West,New Orleans Hornets,1377525423
-2003,1,19,Sasha Pavlović,Utah Jazz,1377525423
-2003,1,20,Dahntay Jones,Boston Celtics,1377525423
-2003,1,21,Boris Diaw,Atlanta Hawks,1377525423
-2003,1,22,Zoran Planinić,New Jersey Nets,1377525423
-2003,1,23,Travis Outlaw,Portland Trail Blazers,1377525423
-2003,1,24,Brian Cook,Los Angeles Lakers,1377525423
-2003,1,25,Carlos Delfino,Detroit Pistons,1377525423
-2003,1,26,Ndudi Ebi,Minnesota Timberwolves,1377525423
-2003,1,27,Kendrick Perkins,Memphis Grizzlies,1377525423
-2003,1,28,Leandro Barbosa,San Antonio Spurs,1377525423
-2003,1,29,Josh Howard,Dallas Mavericks,1377525423
-2003,2,30,Maciej Lampe,New York Knicks,1377525423
-2003,2,31,Jason Kapono,Cleveland Cavaliers,1377525423
-2003,2,32,Luke Walton,Los Angeles Lakers,1377525423
-2003,2,33,Jerome Beasley,Miami Heat,1377525423
-2003,2,34,Sofoklis Schortsanitis,Los Angeles Clippers,1377525423
-2003,2,35,Szymon Szewczyk,Milwaukee Bucks,1377525423
-2003,2,36,Mario Austin,Chicago Bulls,1377525423
-2003,2,37,Travis Hansen,Atlanta Hawks,1377525423
-2003,2,38,Steve Blake,Washington Wizards,1377525423
-2003,2,39,Slavko Vraneš,New York Knicks,1377525423
-2003,2,40,Derrick Zimmerman,Golden State Warriors,1377525423
-2003,2,41,Willie Green,Seattle SuperSonics,1377525423
-2003,2,42,Zaza Pachulia,Orlando Magic,1377525423
-2003,2,43,Keith Bogans,Milwaukee Bucks,1377525423
-2003,2,44,Malick Badiane,Houston Rockets,1377525423
-2003,2,45,Matt Bonner,Chicago Bulls,1377525423
-2003,2,46,Sani Bečirović,Denver Nuggets,1377525423
-2003,2,47,Mo Williams,Utah Jazz,1377525423
-2003,2,48,James Lang,New Orleans Hornets,1377525423
-2003,2,49,James Jones,Indiana Pacers,1377525423
-2003,2,50,Paccelis Morlende,Philadelphia 76ers,1377525423
-2003,2,51,Kyle Korver,New Jersey Nets,1377525423
-2003,2,52,Remon van de Hare,Toronto Raptors,1377525423
-2003,2,53,Tommy Smith,Chicago Bulls,1377525423
-2003,2,54,Nedžad Sinanović,Portland Trail Blazers,1377525423
-2003,2,55,Rick Rickert,Minnesota Timberwolves,1377525423
-2003,2,56,Brandon Hunter,Boston Celtics,1377525423
-2003,2,57,Xue Yuyang,Dallas Mavericks,1377525423
-2003,2,58,Andreas Glyniadakis,Detroit Pistons,1377525423
-2004,1,1,Dwight Howard,Orlando Magic,1376980607
-2004,1,2,Emeka Okafor,Charlotte Bobcats,1376980607
-2004,1,3,Ben Gordon,Chicago Bulls,1376980607
-2004,1,4,Shaun Livingston,Los Angeles Clippers,1376980607
-2004,1,5,Devin Harris,Washington Wizards,1376980607
-2004,1,6,Josh Childress,Atlanta Hawks,1376980607
-2004,1,7,Luol Deng,Phoenix Suns,1376980607
-2004,1,8,Rafael Araújo,Toronto Raptors,1376980607
-2004,1,9,Andre Iguodala,Philadelphia 76ers,1376980607
-2004,1,10,Luke Jackson,Cleveland Cavaliers,1376980607
-2004,1,11,Andris Biedriņš,Golden State Warriors,1376980607
-2004,1,12,Robert Swift,Seattle SuperSonics,1376980607
-2004,1,13,Sebastian Telfair,Portland Trail Blazers,1376980607
-2004,1,14,Kris Humphries,Utah Jazz,1376980607
-2004,1,15,Al Jefferson,Boston Celtics,1376980607
-2004,1,16,Kirk Snyder,Utah Jazz,1376980607
-2004,1,17,Josh Smith,Atlanta Hawks,1376980607
-2004,1,18,J.R. Smith,New Orleans Hornets,1376980607
-2004,1,19,Dorell Wright,Miami Heat,1376980607
-2004,1,20,Jameer Nelson,Denver Nuggets,1376980607
-2004,1,21,Pavel Podkolzin,Utah Jazz,1376980607
-2004,1,22,Victor Khryapa,New Jersey Nets,1376980607
-2004,1,23,Sergei Monia,Portland Trail Blazers,1376980607
-2004,1,24,Delonte West,Boston Celtics,1376980607
-2004,1,25,Tony Allen,Boston Celtics,1376980607
-2004,1,26,Kevin Martin,Sacramento Kings,1376980607
-2004,1,27,Saša Vujačić,Los Angeles Lakers,1376980607
-2004,1,28,Beno Udrih,San Antonio Spurs,1376980607
-2004,1,29,David Harrison,Indiana Pacers,1376980607
-2004,2,30,Anderson Varejão,Orlando Magic,1376980607
-2004,2,31,Jackson Vroman,Chicago Bulls,1376980607
-2004,2,32,Peter John Ramos,Washington Wizards,1376980607
-2004,2,33,Lionel Chalmers,Los Angeles Clippers,1376980607
-2004,2,34,Donta Smith,Atlanta Hawks,1376980607
-2004,2,35,Andre Emmett,Seattle SuperSonics,1376980607
-2004,2,36,Antonio Burks,Orlando Magic,1376980607
-2004,2,37,Royal Ivey,Atlanta Hawks,1376980607
-2004,2,38,Chris Duhon,Chicago Bulls,1376980607
-2004,2,39,Albert Miralles,Toronto Raptors,1376980607
-2004,2,40,Justin Reed,Boston Celtics,1376980607
-2004,2,41,David Young,Seattle SuperSonics,1376980607
-2004,2,42,Viktor Sanikidze,Atlanta Hawks,1376980607
-2004,2,43,Trevor Ariza,New York Knicks,1376980607
-2004,2,44,Tim Pickett,New Orleans Hornets,1376980607
-2004,2,45,Bernard Robinson,Charlotte Bobcats,1376980607
-2004,2,46,Ha Seung-Jin,Portland Trail Blazers,1376980607
-2004,2,47,Pape Sow,Miami Heat,1376980607
-2004,2,48,Ricky Minard,Sacramento Kings,1376980607
-2004,2,49,Serhiy Lishchuk,Memphis Grizzlies,1376980607
-2004,2,50,Vassilis Spanoulis,Dallas Mavericks,1376980607
-2004,2,51,Christian Drejer,New Jersey Nets,1376980607
-2004,2,52,Romain Sato,San Antonio Spurs,1376980607
-2004,2,53,Matt Freije,Miami Heat,1376980607
-2004,2,54,Rickey Paulding,Detroit Pistons,1376980607
-2004,2,55,Luis Flores,Houston Rockets,1376980607
-2004,2,56,Marcus Douthit,Los Angeles Lakers,1376980607
-2004,2,57,Sergei Karaulov,San Antonio Spurs,1376980607
-2004,2,58,Blake Stepp,Minnesota Timberwolves,1376980607
-2004,2,59,Rashad Wright,Indiana Pacers,1376980607
-2005,1,1,Andrew Bogut,Milwaukee Bucks,1376980864
-2005,1,2,Marvin Williams,Atlanta Hawks,1376980864
-2005,1,3,Deron Williams,Utah Jazz,1376980864
-2005,1,4,Chris Paul,New Orleans Hornets,1376980864
-2005,1,5,Raymond Felton,Charlotte Bobcats,1376980864
-2005,1,6,Martell Webster,Portland Trail Blazers,1376980864
-2005,1,7,Charlie Villanueva,Toronto Raptors,1376980864
-2005,1,8,Channing Frye,New York Knicks,1376980864
-2005,1,9,Ike Diogu,Golden State Warriors,1376980864
-2005,1,10,Andrew Bynum,Los Angeles Lakers,1376980864
-2005,1,11,Fran Vázquez,Orlando Magic,1376980864
-2005,1,12,Yaroslav Korolev,Los Angeles Clippers,1376980864
-2005,1,13,Sean May,Charlotte Bobcats,1376980864
-2005,1,14,Rashad McCants,Minnesota Timberwolves,1376980864
-2005,1,15,Antoine Wright,New Jersey Nets,1376980864
-2005,1,16,Joey Graham,Toronto Raptors,1376980864
-2005,1,17,Danny Granger,Indiana Pacers,1376980864
-2005,1,18,Gerald Green,Boston Celtics,1376980864
-2005,1,19,Hakim Warrick,Memphis Grizzlies,1376980864
-2005,1,20,Julius Hodge,Denver Nuggets,1376980864
-2005,1,21,Nate Robinson,Phoenix Suns,1376980864
-2005,1,22,Jarrett Jack,Denver Nuggets,1376980864
-2005,1,23,Francisco García,Sacramento Kings,1376980864
-2005,1,24,Luther Head,Houston Rockets,1376980864
-2005,1,25,Johan Petro,Seattle SuperSonics,1376980864
-2005,1,26,Jason Maxiell,Detroit Pistons,1376980864
-2005,1,27,Linas Kleiza,Portland Trail Blazers,1376980864
-2005,1,28,Ian Mahinmi,San Antonio Spurs,1376980864
-2005,1,29,Wayne Simien,Miami Heat,1376980864
-2005,1,30,David Lee,New York Knicks,1376980864
-2005,2,31,Salim Stoudamire,Atlanta Hawks,1376980864
-2005,2,32,Daniel Ewing,Los Angeles Clippers,1376980864
-2005,2,33,Brandon Bass,New Orleans Hornets,1376980864
-2005,2,34,C.J. Miles,Utah Jazz,1376980864
-2005,2,35,Ricky Sánchez,Portland Trail Blazers,1376980864
-2005,2,36,Ersan İlyasova,Milwaukee Bucks,1376980864
-2005,2,37,Ronny Turiaf,Los Angeles Lakers,1376980864
-2005,2,38,Travis Diener,Orlando Magic,1376980864
-2005,2,39,Von Wafer,Los Angeles Lakers,1376980864
-2005,2,40,Monta Ellis,Golden State Warriors,1376980864
-2005,2,41,Roko Ukić,Toronto Raptors,1376980864
-2005,2,42,Chris Taft,Golden State Warriors,1376980864
-2005,2,43,Mile Ilić,New Jersey Nets,1376980864
-2005,2,44,Martynas Andriuškevičius,Orlando Magic,1376980864
-2005,2,45,Lou Williams,Philadelphia 76ers,1376980864
-2005,2,46,Erazem Lorbek,Indiana Pacers,1376980864
-2005,2,47,Bracey Wright,Minnesota Timberwolves,1376980864
-2005,2,48,Mickaël Gelabale,Seattle SuperSonics,1376980864
-2005,2,49,Andray Blatche,Washington Wizards,1376980864
-2005,2,50,Ryan Gomes,Boston Celtics,1376980864
-2005,2,51,Robert Whaley,Utah Jazz,1376980864
-2005,2,52,Axel Hervelle,Denver Nuggets,1376980864
-2005,2,53,Orien Greene,Boston Celtics,1376980864
-2005,2,54,Dijon Thompson,New York Knicks,1376980864
-2005,2,55,Lawrence Roberts,Seattle SuperSonics,1376980864
-2005,2,56,Amir Johnson,Detroit Pistons,1376980864
-2005,2,57,Marcin Gortat,Phoenix Suns,1376980864
-2005,2,58,Uroš Slokar,Toronto Raptors,1376980864
-2005,2,59,Cenk Akyol,Atlanta Hawks,1376980864
-2005,2,60,Alex Acker,Detroit Pistons,1376980864
-2006,1,1,Andrea Bargnani,Toronto Raptors,1376981997
-2006,1,2,LaMarcus Aldridge,Chicago Bulls,1376981997
-2006,1,3,Adam Morrison,Charlotte Bobcats,1376981997
-2006,1,4,Tyrus Thomas,Portland Trail Blazers,1376981997
-2006,1,5,Shelden Williams,Atlanta Hawks,1376981997
-2006,1,6,Brandon Roy,Minnesota Timberwolves,1376981997
-2006,1,7,Randy Foye,Boston Celtics,1376981997
-2006,1,8,Rudy Gay,Houston Rockets,1376981997
-2006,1,9,Patrick O'Bryant,Golden State Warriors,1376981997
-2006,1,10,Mouhamed Sene,Seattle SuperSonics,1376981997
-2006,1,11,JJ Redick,Orlando Magic,1376981997
-2006,1,12,Hilton Armstrong,New Orleans Hornets,1376981997
-2006,1,13,Thabo Sefolosha,Philadelphia 76ers,1376981997
-2006,1,14,Ronnie Brewer,Utah Jazz,1376981997
-2006,1,15,Cedric Simmons,New Orleans Hornets,1376981997
-2006,1,16,Rodney Carney,Chicago Bulls,1376981997
-2006,1,17,Shawne Williams,Indiana Pacers,1376981997
-2006,1,18,Oleksiy Pecherov,Washington Wizards,1376981997
-2006,1,19,Quincy Douby,Sacramento Kings,1376981997
-2006,1,20,Renaldo Balkman,New York Knicks,1376981997
-2006,1,21,Rajon Rondo,Phoenix Suns,1376981997
-2006,1,22,Marcus Williams,New Jersey Nets,1376981997
-2006,1,23,Josh Boone,New Jersey Nets,1376981997
-2006,1,24,Kyle Lowry,Memphis Grizzlies,1376981997
-2006,1,25,Shannon Brown,Cleveland Cavaliers,1376981997
-2006,1,26,Jordan Farmar,Los Angeles Lakers,1376981997
-2006,1,27,Sergio Rodríguez,Phoenix Suns,1376981997
-2006,1,28,Maurice Ager,Dallas Mavericks,1376981997
-2006,1,29,Mardy Collins,New York Knicks,1376981997
-2006,1,30,Joel Freeland,Portland Trail Blazers,1376981997
-2006,2,31,James White,Portland Trail Blazers,1376981997
-2006,2,32,Steve Novak,Houston Rockets,1376981997
-2006,2,33,Solomon Jones,Atlanta Hawks,1376981997
-2006,2,34,Paul Davis,Los Angeles Clippers,1376981997
-2006,2,35,P.J. Tucker,Toronto Raptors,1376981997
-2006,2,36,Craig Smith,Minnesota Timberwolves,1376981997
-2006,2,37,Bobby Jones,Minnesota Timberwolves,1376981997
-2006,2,38,Kosta Perović,Golden State Warriors,1376981997
-2006,2,39,David Noel,Milwaukee Bucks,1376981997
-2006,2,40,Denham Brown,Seattle SuperSonics,1376981997
-2006,2,41,James Augustine,Orlando Magic,1376981997
-2006,2,42,Daniel Gibson,Cleveland Cavaliers,1376981997
-2006,2,43,Marcus Vinicius,New Orleans Hornets,1376981997
-2006,2,44,Lior Eliyahu,Orlando Magic,1376981997
-2006,2,45,Alexander Johnson,Indiana Pacers,1376981997
-2006,2,46,Dee Brown,Utah Jazz,1376981997
-2006,2,47,Paul Millsap,Utah Jazz,1376981997
-2006,2,48,Vladimir Veremeenko,Washington Wizards,1376981997
-2006,2,49,Leon Powe,Denver Nuggets,1376981997
-2006,2,50,Ryan Hollins,Charlotte Bobcats,1376981997
-2006,2,51,Cheikh Samb,Los Angeles Lakers,1376981997
-2006,2,52,Guillermo Diaz,Los Angeles Clippers,1376981997
-2006,2,53,Yotam Halperin,Seattle SuperSonics,1376981997
-2006,2,54,Hassan Adams,New Jersey Nets,1376981997
-2006,2,55,Ejike Ugboaja,Cleveland Cavaliers,1376981997
-2006,2,56,Edin Bavčić,Toronto Raptors,1376981997
-2006,2,57,Loukas Mavrokefalidis,Minnesota Timberwolves,1376981997
-2006,2,58,J.R. Pinnock,Dallas Mavericks,1376981997
-2006,2,59,Damir Markota,San Antonio Spurs,1376981997
-2006,2,60,Will Blalock,Detroit Pistons,1376981997
-2007,1,1,Greg Oden,Portland Trail Blazers,1376994950
-2007,1,2,Kevin Durant,Seattle SuperSonics,1376994950
-2007,1,3,Al Horford,Atlanta Hawks,1376994950
-2007,1,4,Mike Conley,Memphis Grizzlies,1376994950
-2007,1,5,Jeff Green,Boston Celtics,1376994950
-2007,1,6,Yi Jianlian,Milwaukee Bucks,1376994950
-2007,1,7,Corey Brewer,Minnesota Timberwolves,1376994950
-2007,1,8,Brandan Wright,Charlotte Bobcats,1376994950
-2007,1,9,Joakim Noah,Chicago Bulls,1376994950
-2007,1,10,Spencer Hawes,Sacramento Kings,1376994950
-2007,1,11,Acie Law,Atlanta Hawks,1376994950
-2007,1,12,Thaddeus Young,Philadelphia 76ers,1376994950
-2007,1,13,Julian Wright,New Orleans Hornets,1376994950
-2007,1,14,Al Thornton,Los Angeles Clippers,1376994950
-2007,1,15,Rodney Stuckey,Detroit Pistons,1376994950
-2007,1,16,Nick Young,Washington Wizards,1376994950
-2007,1,17,Sean Williams,New Jersey Nets,1376994950
-2007,1,18,Marco Belinelli,Golden State Warriors,1376994950
-2007,1,19,Javaris Crittenton,Los Angeles Lakers,1376994950
-2007,1,20,Jason Smith,Miami Heat,1376994950
-2007,1,21,Daequan Cook,Philadelphia 76ers,1376994950
-2007,1,22,Jared Dudley,Charlotte Bobcats,1376994950
-2007,1,23,Wilson Chandler,New York Knicks,1376994950
-2007,1,24,Rudy Fernández,Phoenix Suns,1376994950
-2007,1,25,Morris Almond,Utah Jazz,1376994950
-2007,1,26,Aaron Brooks,Houston Rockets,1376994950
-2007,1,27,Arron Afflalo,Detroit Pistons,1376994950
-2007,1,28,Tiago Splitter,San Antonio Spurs,1376994950
-2007,1,29,Alando Tucker,Phoenix Suns,1376994950
-2007,1,30,Petteri Koponen,Philadelphia 76ers,1376994950
-2007,2,31,Carl Landry,Seattle SuperSonics,1376994950
-2007,2,32,Gabe Pruitt,Boston Celtics,1376994950
-2007,2,33,Marcus Williams,San Antonio Spurs,1376994950
-2007,2,34,Nick Fazekas,Dallas Mavericks,1376994950
-2007,2,35,Glen Davis,Seattle SuperSonics,1376994950
-2007,2,36,Jermareo Davidson,Golden State Warriors,1376994950
-2007,2,37,Josh McRoberts,Portland Trail Blazers,1376994950
-2007,2,38,Kyrylo Fesenko,Philadelphia 76ers,1376994950
-2007,2,39,Stanko Barać,Miami Heat,1376994950
-2007,2,40,Sun Yue,Los Angeles Lakers,1376994950
-2007,2,41,Chris Richard,Minnesota Timberwolves,1376994950
-2007,2,42,Derrick Byars,Portland Trail Blazers,1376994950
-2007,2,43,Adam Haluska,New Orleans Hornets,1376994950
-2007,2,44,Reyshawn Terry,Orlando Magic,1376994950
-2007,2,45,Jared Jordan,Los Angeles Clippers,1376994950
-2007,2,46,Stephane Lasme,Golden State Warriors,1376994950
-2007,2,47,Dominic McGuire,Washington Wizards,1376994950
-2007,2,48,Marc Gasol,Los Angeles Lakers,1376994950
-2007,2,49,Aaron Gray,Chicago Bulls,1376994950
-2007,2,50,Renaldas Seibutis,Dallas Mavericks,1376994950
-2007,2,51,JamesOn Curry,Chicago Bulls,1376994950
-2007,2,52,Taurean Green,Portland Trail Blazers,1376994950
-2007,2,53,Demetris Nichols,Portland Trail Blazers,1376994950
-2007,2,54,Brad Newley,Houston Rockets,1376994950
-2007,2,55,Herbert Hill,Utah Jazz,1376994950
-2007,2,56,Ramon Sessions,Milwaukee Bucks,1376994950
-2007,2,57,Sammy Mejia,Detroit Pistons,1376994950
-2007,2,58,Georgios Printezis,San Antonio Spurs,1376994950
-2007,2,59,D.J. Strawberry,Phoenix Suns,1376994950
-2007,2,60,Milovan Raković,Dallas Mavericks,1376994950
-2008,1,1,Derrick Rose,Chicago Bulls,1386303025
-2008,1,2,Michael Beasley,Miami Heat,1386303025
-2008,1,3,O.J. Mayo,Minnesota Timberwolves,1386303025
-2008,1,4,Russell Westbrook,Seattle SuperSonics,1386303025
-2008,1,5,Kevin Love,Memphis Grizzlies,1386303025
-2008,1,6,Danilo Gallinari,New York Knicks,1386303025
-2008,1,7,Eric Gordon,Los Angeles Clippers,1386303025
-2008,1,8,Joe Alexander,Milwaukee Bucks,1386303025
-2008,1,9,D.J. Augustin,Charlotte Bobcats,1386303025
-2008,1,10,Brook Lopez,New Jersey Nets,1386303025
-2008,1,11,Jerryd Bayless,Indiana Pacers,1386303025
-2008,1,12,Jason Thompson,Sacramento Kings,1386303025
-2008,1,13,Brandon Rush,Portland Trail Blazers,1386303025
-2008,1,14,Anthony Randolph,Golden State Warriors,1386303025
-2008,1,15,Robin Lopez,Phoenix Suns,1386303025
-2008,1,16,Marreese Speights,Philadelphia 76ers,1386303025
-2008,1,17,Roy Hibbert,Toronto Raptors,1386303025
-2008,1,18,JaVale McGee,Washington Wizards,1386303025
-2008,1,19,JJ Hickson,Cleveland Cavaliers,1386303025
-2008,1,20,Alexis Ajinça,Charlotte Bobcats,1386303025
-2008,1,21,Ryan Anderson,New Jersey Nets,1386303025
-2008,1,22,Courtney Lee,Orlando Magic,1386303025
-2008,1,23,Kosta Koufos,Utah Jazz,1386303025
-2008,1,24,Serge Ibaka,Seattle SuperSonics,1386303025
-2008,1,25,Nicolas Batum,Houston Rockets,1386303025
-2008,1,26,George Hill,San Antonio Spurs,1386303025
-2008,1,27,Darrell Arthur,New Orleans Hornets,1386303025
-2008,1,28,Donté Greene,Memphis Grizzlies,1386303025
-2008,1,29,D.J. White,Detroit Pistons,1386303025
-2008,1,30,J.R. Giddens,Boston Celtics,1386303025
-2008,2,31,Nikola Peković,Minnesota Timberwolves,1386303025
-2008,2,32,Walter Sharpe,Seattle SuperSonics,1386303025
-2008,2,33,Joey Dorsey,Portland Trail Blazers,1386303025
-2008,2,34,Mario Chalmers,Minnesota Timberwolves,1386303025
-2008,2,35,DeAndre Jordan,Los Angeles Clippers,1386303025
-2008,2,36,Ömer Aşık,Portland Trail Blazers,1386303025
-2008,2,37,Luc Mbah a Moute,Milwaukee Bucks,1386303025
-2008,2,38,Kyle Weaver,Charlotte Bobcats,1386303025
-2008,2,39,Sonny Weems,Chicago Bulls,1386303025
-2008,2,40,Chris Douglas-Roberts,New Jersey Nets,1386303025
-2008,2,41,Nathan Jawai,Indiana Pacers,1386303025
-2008,2,42,Sean Singletary,Sacramento Kings,1386303025
-2008,2,43,Patrick Ewing Jr.,Sacramento Kings,1386303025
-2008,2,44,Ante Tomić,Utah Jazz,1386303025
-2008,2,45,Goran Dragić,San Antonio Spurs,1386303025
-2008,2,46,Trent Plaisted,Seattle SuperSonics,1386303025
-2008,2,47,Bill Walker,Washington Wizards,1386303025
-2008,2,48,Malik Hairston,Phoenix Suns,1386303025
-2008,2,49,Richard Hendrix,Golden State Warriors,1386303025
-2008,2,50,DeVon Hardin,Seattle SuperSonics,1386303025
-2008,2,51,Shan Foster,Dallas Mavericks,1386303025
-2008,2,52,Darnell Jackson,Miami Heat,1386303025
-2008,2,53,Tadija Dragićević,Utah Jazz,1386303025
-2008,2,54,Maarty Leunen,Houston Rockets,1386303025
-2008,2,55,Mike Taylor,Portland Trail Blazers,1386303025
-2008,2,56,Sasha Kaun,Seattle SuperSonics,1386303025
-2008,2,57,James Gist,San Antonio Spurs,1386303025
-2008,2,58,Joe Crawford,Los Angeles Lakers,1386303025
-2008,2,59,Deron Washington,Detroit Pistons,1386303025
-2008,2,60,Semih Erden,Boston Celtics,1386303025
-2009,1,1,Blake Griffin,Los Angeles Clippers,1376942992
-2009,1,2,Hasheem Thabeet,Memphis Grizzlies,1376942992
-2009,1,3,James Harden,Oklahoma City Thunder,1376942992
-2009,1,4,Tyreke Evans,Sacramento Kings,1376942992
-2009,1,5,Ricky Rubio,Minnesota Timberwolves,1376942992
-2009,1,6,Jonny Flynn,Minnesota Timberwolves,1376942992
-2009,1,7,Stephen Curry,Golden State Warriors,1376942992
-2009,1,8,Jordan Hill,New York Knicks,1376942992
-2009,1,9,DeMar DeRozan,Toronto Raptors,1376942992
-2009,1,10,Brandon Jennings,Milwaukee Bucks,1376942992
-2009,1,11,Terrence Williams,New Jersey Nets,1376942992
-2009,1,12,Gerald Henderson,Charlotte Bobcats,1376942992
-2009,1,13,Tyler Hansbrough,Indiana Pacers,1376942992
-2009,1,14,Earl Clark,Phoenix Suns,1376942992
-2009,1,15,Austin Daye,Detroit Pistons,1376942992
-2009,1,16,James Johnson,Chicago Bulls,1376942992
-2009,1,17,Jrue Holiday,Philadelphia 76ers,1376942992
-2009,1,18,Ty Lawson,Minnesota Timberwolves,1376942992
-2009,1,19,Jeff Teague,Atlanta Hawks,1376942992
-2009,1,20,Eric Maynor,Utah Jazz,1376942992
-2009,1,21,Darren Collison,New Orleans Hornets,1376942992
-2009,1,22,Víctor Claver,Portland Trail Blazers,1376942992
-2009,1,23,Omri Casspi,Sacramento Kings,1376942992
-2009,1,24,Byron Mullens,Dallas Mavericks,1376942992
-2009,1,25,Rodrigue Beaubois,Oklahoma City Thunder,1376942992
-2009,1,26,Taj Gibson,Chicago Bulls,1376942992
-2009,1,27,DeMarre Carroll,Memphis Grizzlies,1376942992
-2009,1,28,Wayne Ellington,Minnesota Timberwolves,1376942992
-2009,1,29,Toney Douglas,Los Angeles Lakers,1376942992
-2009,1,30,Christian Eyenga,Cleveland Cavaliers,1376942992
-2009,2,31,Jeff Pendergraph,Sacramento Kings,1376942992
-2009,2,32,Jermaine Taylor,Washington Wizards,1376942992
-2009,2,33,Dante Cunningham,Portland Trail Blazers,1376942992
-2009,2,34,Sergio Llull,Denver Nuggets,1376942992
-2009,2,35,DaJuan Summers,Detroit Pistons,1376942992
-2009,2,36,Sam Young,Memphis Grizzlies,1376942992
-2009,2,37,DeJuan Blair,San Antonio Spurs,1376942992
-2009,2,38,Jon Brockman,Portland Trail Blazers,1376942992
-2009,2,39,Jonas Jerebko,Detroit Pistons,1376942992
-2009,2,40,Derrick Brown,Charlotte Bobcats,1376942992
-2009,2,41,Jodie Meeks,Milwaukee Bucks,1376942992
-2009,2,42,Patrick Beverley,Los Angeles Lakers,1376942992
-2009,2,43,Marcus Thornton,Miami Heat,1376942992
-2009,2,44,Chase Budinger,Detroit Pistons,1376942992
-2009,2,45,Nick Calathes,Minnesota Timberwolves,1376942992
-2009,2,46,Danny Green,Cleveland Cavaliers,1376942992
-2009,2,47,Henk Norel,Minnesota Timberwolves,1376942992
-2009,2,48,Taylor Griffin,Phoenix Suns,1376942992
-2009,2,49,Sergiy Gladyr,Atlanta Hawks,1376942992
-2009,2,50,Goran Suton,Utah Jazz,1376942992
-2009,2,51,Jack McClinton,San Antonio Spurs,1376942992
-2009,2,52,A.J. Price,Indiana Pacers,1376942992
-2009,2,53,Nando de Colo,San Antonio Spurs,1376942992
-2009,2,54,Robert Vaden,Charlotte Bobcats,1376942992
-2009,2,55,Patty Mills,Portland Trail Blazers,1376942992
-2009,2,56,Ahmad Nivins,Dallas Mavericks,1376942992
-2009,2,57,Emir Preldžić,Phoenix Suns,1376942992
-2009,2,58,Lester Hudson,Boston Celtics,1376942992
-2009,2,59,Chinemelu Elonu,Los Angeles Lakers,1376942992
-2009,2,60,Robert Dozier,Miami Heat,1376942992
-2010,1,1,John Wall,Washington Wizards,1386191266
-2010,1,2,Evan Turner,Philadelphia 76ers,1386191266
-2010,1,3,Derrick Favors,New Jersey Nets,1386191266
-2010,1,4,Wesley Johnson,Minnesota Timberwolves,1386191266
-2010,1,5,DeMarcus Cousins,Sacramento Kings,1386191266
-2010,1,6,Ekpe Udoh,Golden State Warriors,1386191266
-2010,1,7,Greg Monroe,Detroit Pistons,1386191266
-2010,1,8,Al-Farouq Aminu,Los Angeles Clippers,1386191266
-2010,1,9,Gordon Hayward,Utah Jazz,1386191266
-2010,1,10,Paul George,Indiana Pacers,1386191266
-2010,1,11,Cole Aldrich,New Orleans Hornets,1386191266
-2010,1,12,Xavier Henry,Memphis Grizzlies,1386191266
-2010,1,13,Ed Davis,Toronto Raptors,1386191266
-2010,1,14,Patrick Patterson,Houston Rockets,1386191266
-2010,1,15,Larry Sanders,Milwaukee Bucks,1386191266
-2010,1,16,Luke Babbitt,Minnesota Timberwolves,1386191266
-2010,1,17,Kevin Séraphin,Chicago Bulls,1386191266
-2010,1,18,Eric Bledsoe,Oklahoma City Thunder,1386191266
-2010,1,19,Avery Bradley,Boston Celtics,1386191266
-2010,1,20,James Anderson,San Antonio Spurs,1386191266
-2010,1,21,Craig Brackins,Oklahoma City Thunder,1386191266
-2010,1,22,Elliot Williams,Portland Trail Blazers,1386191266
-2010,1,23,Trevor Booker,Minnesota Timberwolves,1386191266
-2010,1,24,Damion James,Atlanta Hawks,1386191266
-2010,1,25,Dominique Jones,Memphis Grizzlies,1386191266
-2010,1,26,Quincy Pondexter,Oklahoma City Thunder,1386191266
-2010,1,27,Jordan Crawford,New Jersey Nets,1386191266
-2010,1,28,Greivis Vásquez,Memphis Grizzlies,1386191266
-2010,1,29,Daniel Orton,Orlando Magic,1386191266
-2010,1,30,Lazar Hayward,Washington Wizards,1386191266
-2010,2,31,Tibor Pleiß,New Jersey Nets,1386191266
-2010,2,32,Dexter Pittman,Miami Heat,1386191266
-2010,2,33,Hassan Whiteside,Sacramento Kings,1386191266
-2010,2,34,Armon Johnson,Portland Trail Blazers,1386191266
-2010,2,35,Nemanja Bjelica,Washington Wizards,1386191266
-2010,2,36,Terrico White,Detroit Pistons,1386191266
-2010,2,37,Darington Hobson,Milwaukee Bucks,1386191266
-2010,2,38,Andy Rautins,New York Knicks,1386191266
-2010,2,39,Landry Fields,New York Knicks,1386191266
-2010,2,40,Lance Stephenson,Indiana Pacers,1386191266
-2010,2,41,Jarvis Varnado,Miami Heat,1386191266
-2010,2,42,Da'Sean Butler,Miami Heat,1386191266
-2010,2,43,Devin Ebanks,Los Angeles Lakers,1386191266
-2010,2,44,Jerome Jordan,Milwaukee Bucks,1386191266
-2010,2,45,Paulão Prestes,Minnesota Timberwolves,1386191266
-2010,2,46,Gani Lawal,Phoenix Suns,1386191266
-2010,2,47,Tiny Gallon,Milwaukee Bucks,1386191266
-2010,2,48,Latavious Williams,Miami Heat,1386191266
-2010,2,49,Ryan Richards,San Antonio Spurs,1386191266
-2010,2,50,Solomon Alabi,Dallas Mavericks,1386191266
-2010,2,51,Magnum Rolle,Oklahoma City Thunder,1386191266
-2010,2,52,Luke Harangody,Boston Celtics,1386191266
-2010,2,53,Pape Sy,Atlanta Hawks,1386191266
-2010,2,54,Willie Warren,Los Angeles Clippers,1386191266
-2010,2,55,Jeremy Evans,Utah Jazz,1386191266
-2010,2,56,Hamady N'Diaye,Minnesota Timberwolves,1386191266
-2010,2,57,Ryan Reid,Indiana Pacers,1386191266
-2010,2,58,Derrick Caracter,Los Angeles Lakers,1386191266
-2010,2,59,Stanley Robinson,Orlando Magic,1386191266
-2010,2,60,Dwayne Collins,Phoenix Suns,1386191266
-2011,1,1,Kyrie Irving,Cleveland Cavaliers,1385434352
-2011,1,2,Derrick Williams,Minnesota Timberwolves,1385434352
-2011,1,3,Enes Kanter,Utah Jazz,1385434352
-2011,1,4,Tristan Thompson,Cleveland Cavaliers,1385434352
-2011,1,5,Jonas Valančiūnas,Toronto Raptors,1385434352
-2011,1,6,Jan Veselý,Washington Wizards,1385434352
-2011,1,7,Bismack Biyombo,Sacramento Kings,1385434352
-2011,1,8,Brandon Knight,Detroit Pistons,1385434352
-2011,1,9,Kemba Walker,Charlotte Bobcats,1385434352
-2011,1,10,Jimmer Fredette,Milwaukee Bucks,1385434352
-2011,1,11,Klay Thompson,Golden State Warriors,1385434352
-2011,1,12,Alec Burks,Utah Jazz,1385434352
-2011,1,13,Markieff Morris,Phoenix Suns,1385434352
-2011,1,14,Marcus Morris,Houston Rockets,1385434352
-2011,1,15,Kawhi Leonard,Indiana Pacers,1385434352
-2011,1,16,Nikola Vučević,Philadelphia 76ers,1385434352
-2011,1,17,Iman Shumpert,New York Knicks,1385434352
-2011,1,18,Chris Singleton,Washington Wizards,1385434352
-2011,1,19,Tobias Harris,Charlotte Bobcats,1385434352
-2011,1,20,Donatas Motiejūnas,Minnesota Timberwolves,1385434352
-2011,1,21,Nolan Smith,Portland Trail Blazers,1385434352
-2011,1,22,Kenneth Faried,Denver Nuggets,1385434352
-2011,1,23,Nikola Mirotić,Houston Rockets,1385434352
-2011,1,24,Reggie Jackson,Oklahoma City Thunder,1385434352
-2011,1,25,MarShon Brooks,Boston Celtics,1385434352
-2011,1,26,Jordan Hamilton,Dallas Mavericks,1385434352
-2011,1,27,JaJuan Johnson,Brooklyn Nets,1385434352
-2011,1,28,Norris Cole,Chicago Bulls,1385434352
-2011,1,29,Cory Joseph,San Antonio Spurs,1385434352
-2011,1,30,Jimmy Butler,Chicago Bulls,1385434352
-2011,2,31,Bojan Bogdanović,Miami Heat,1385434352
-2011,2,32,Justin Harper,Cleveland Cavaliers,1385434352
-2011,2,33,Kyle Singler,Detroit Pistons,1385434352
-2011,2,34,Shelvin Mack,Washington Wizards,1385434352
-2011,2,35,Tyler Honeycutt,Sacramento Kings,1385434352
-2011,2,36,Jordan Williams,Brooklyn Nets,1385434352
-2011,2,37,Trey Thompkins,Los Angeles Clippers,1385434352
-2011,2,38,Chandler Parsons,Houston Rockets,1385434352
-2011,2,39,Jeremy Tyler,Charlotte Bobcats,1385434352
-2011,2,40,Jon Leuer,Milwaukee Bucks,1385434352
-2011,2,41,Darius Morris,Los Angeles Lakers,1385434352
-2011,2,42,Dāvis Bertāns,Indiana Pacers,1385434352
-2011,2,43,Malcolm Lee,Chicago Bulls,1385434352
-2011,2,44,Charles Jenkins,Golden State Warriors,1385434352
-2011,2,45,Josh Harrellson,New Orleans Hornets,1385434352
-2011,2,46,Andrew Goudelock,Los Angeles Lakers,1385434352
-2011,2,47,Travis Leslie,Los Angeles Clippers,1385434352
-2011,2,48,Keith Benson,Atlanta Hawks,1385434352
-2011,2,49,Josh Selby,Memphis Grizzlies,1385434352
-2011,2,50,Lavoy Allen,Philadelphia 76ers,1385434352
-2011,2,51,Jon Diebler,Portland Trail Blazers,1385434352
-2011,2,52,Vernon Macklin,Detroit Pistons,1385434352
-2011,2,53,DeAndre Liggins,Orlando Magic,1385434352
-2011,2,54,Milan Mačvan,Cleveland Cavaliers,1385434352
-2011,2,55,E'Twaun Moore,Boston Celtics,1385434352
-2011,2,56,Chukwudiebere Maduabum,Los Angeles Lakers,1385434352
-2011,2,57,Tanguy Ngombo,Dallas Mavericks,1385434352
-2011,2,58,Ater Majok,Los Angeles Lakers,1385434352
-2011,2,59,Ádám Hanga,San Antonio Spurs,1385434352
-2011,2,60,Isaiah Thomas,Sacramento Kings,1385434352
-2012,1,1,Anthony Davis,New Orleans Hornets,1386493859
-2012,1,2,Michael Kidd-Gilchrist,Charlotte Bobcats,1386493859
-2012,1,3,Bradley Beal,Washington Wizards,1386493859
-2012,1,4,Dion Waiters,Cleveland Cavaliers,1386493859
-2012,1,5,Thomas Robinson,Sacramento Kings,1386493859
-2012,1,6,Damian Lillard,Portland Trail Blazers,1386493859
-2012,1,7,Harrison Barnes,Golden State Warriors,1386493859
-2012,1,8,Terrence Ross,Toronto Raptors,1386493859
-2012,1,9,Andre Drummond,Detroit Pistons,1386493859
-2012,1,10,Austin Rivers,New Orleans Hornets,1386493859
-2012,1,11,Meyers Leonard,Portland Trail Blazers,1386493859
-2012,1,12,Jeremy Lamb,Houston Rockets,1386493859
-2012,1,13,Kendall Marshall,Phoenix Suns,1386493859
-2012,1,14,John Henson,Milwaukee Bucks,1386493859
-2012,1,15,Maurice Harkless,Philadelphia 76ers,1386493859
-2012,1,16,Royce White,Houston Rockets,1386493859
-2012,1,17,Tyler Zeller,Dallas Mavericks,1386493859
-2012,1,18,Terrence Jones,Houston Rockets,1386493859
-2012,1,19,Andrew Nicholson,Orlando Magic,1386493859
-2012,1,20,Evan Fournier,Denver Nuggets,1386493859
-2012,1,21,Jared Sullinger,Boston Celtics,1386493859
-2012,1,22,Fab Melo,Boston Celtics,1386493859
-2012,1,23,John Jenkins,Atlanta Hawks,1386493859
-2012,1,24,Jared Cunningham,Cleveland Cavaliers,1386493859
-2012,1,25,Tony Wroten,Memphis Grizzlies,1386493859
-2012,1,26,Miles Plumlee,Indiana Pacers,1386493859
-2012,1,27,Arnett Moultrie,Miami Heat,1386493859
-2012,1,28,Perry Jones III,Oklahoma City Thunder,1386493859
-2012,1,29,Marquis Teague,Chicago Bulls,1386493859
-2012,1,30,Festus Ezeli,Golden State Warriors,1386493859
-2012,2,31,Jeffery Taylor,Charlotte Bobcats,1386493859
-2012,2,32,Tomáš Satoranský,Washington Wizards,1386493859
-2012,2,33,Bernard James,Cleveland Cavaliers,1386493859
-2012,2,34,Jae Crowder,Cleveland Cavaliers,1386493859
-2012,2,35,Draymond Green,Golden State Warriors,1386493859
-2012,2,36,Orlando Johnson,Sacramento Kings,1386493859
-2012,2,37,Quincy Acy,Toronto Raptors,1386493859
-2012,2,38,Quincy Miller,Denver Nuggets,1386493859
-2012,2,39,Khris Middleton,Detroit Pistons,1386493859
-2012,2,40,Will Barton,Portland Trail Blazers,1386493859
-2012,2,41,Tyshawn Taylor,Portland Trail Blazers,1386493859
-2012,2,42,Doron Lamb,Milwaukee Bucks,1386493859
-2012,2,43,Mike Scott,Atlanta Hawks,1386493859
-2012,2,44,Kim English,Detroit Pistons,1386493859
-2012,2,45,Justin Hamilton,Philadelphia 76ers,1386493859
-2012,2,46,Darius Miller,New Orleans Hornets,1386493859
-2012,2,47,Kevin Murphy,Utah Jazz,1386493859
-2012,2,48,Kostas Papanikolaou,New York Knicks,1386493859
-2012,2,49,Kyle O'Quinn,Orlando Magic,1386493859
-2012,2,50,İzzet Türkyılmaz,Denver Nuggets,1386493859
-2012,2,51,Kris Joseph,Boston Celtics,1386493859
-2012,2,52,Ognjen Kuzmić,Golden State Warriors,1386493859
-2012,2,53,Furkan Aldemir,Los Angeles Clippers,1386493859
-2012,2,54,Tornike Shengelia,Philadelphia 76ers,1386493859
-2012,2,55,Darius Johnson-Odom,Dallas Mavericks,1386493859
-2012,2,56,Tomislav Zubčić,Toronto Raptors,1386493859
-2012,2,57,İlkan Karaman,Brooklyn Nets,1386493859
-2012,2,58,Robbie Hummel,Minnesota Timberwolves,1386493859
-2012,2,59,Marcus Denmon,San Antonio Spurs,1386493859
-2012,2,60,Robert Sacre,Los Angeles Lakers,1386493859
-2013,1,1,Anthony Bennett,Cleveland Cavaliers,1376928339
-2013,1,2,Victor Oladipo,Orlando Magic,1376928339
-2013,1,3,Otto Porter Jr.,Washington Wizards,1376928339
-2013,1,4,Cody Zeller,Charlotte Bobcats,1376928339
-2013,1,5,Alex Len,Phoenix Suns,1376928339
-2013,1,6,Nerlens Noel,New Orleans Pelicans,1376928339
-2013,1,7,Ben McLemore,Sacramento Kings,1376928339
-2013,1,8,Kentavious Caldwell-Pope,Detroit Pistons,1376928339
-2013,1,9,Trey Burke,Minnesota Timberwolves,1376928339
-2013,1,10,CJ McCollum,Portland Trail Blazers,1376928339
-2013,1,11,Michael Carter-Williams,Philadelphia 76ers,1376928339
-2013,1,12,Steven Adams,Oklahoma City Thunder,1376928339
-2013,1,13,Kelly Olynyk,Dallas Mavericks,1376928339
-2013,1,14,Shabazz Muhammad,Utah Jazz,1376928339
-2013,1,15,Giannis Antetokounmpo,Milwaukee Bucks,1376928339
-2013,1,16,Lucas Nogueira,Boston Celtics,1376928339
-2013,1,17,Dennis Schröder,Atlanta Hawks,1376928339
-2013,1,18,Shane Larkin,Atlanta Hawks,1376928339
-2013,1,19,Sergey Karasev,Cleveland Cavaliers,1376928339
-2013,1,20,Tony Snell,Chicago Bulls,1376928339
-2013,1,21,Gorgui Dieng,Utah Jazz,1376928339
-2013,1,22,Mason Plumlee,Brooklyn Nets,1376928339
-2013,1,23,Solomon Hill,Indiana Pacers,1376928339
-2013,1,24,Tim Hardaway Jr.,New York Knicks,1376928339
-2013,1,25,Reggie Bullock,Los Angeles Clippers,1376928339
-2013,1,26,André Roberson,Minnesota Timberwolves,1376928339
-2013,1,27,Rudy Gobert,Denver Nuggets,1376928339
-2013,1,28,Livio Jean-Charles,San Antonio Spurs,1376928339
-2013,1,29,Archie Goodwin,Oklahoma City Thunder,1376928339
-2013,1,30,Nemanja Nedović,Phoenix Suns,1376928339
-2013,2,31,Allen Crabbe,Cleveland Cavaliers,1376928339
-2013,2,32,Álex Abrines,Oklahoma City Thunder,1376928339
-2013,2,33,Carrick Felix,Cleveland Cavaliers,1376928339
-2013,2,34,Isaiah Canaan,Houston Rockets,1376928339
-2013,2,35,Glen Rice Jr.,Philadelphia 76ers,1376928339
-2013,2,36,Ray McCallum Jr.,Sacramento Kings,1376928339
-2013,2,37,Tony Mitchell,Detroit Pistons,1376928339
-2013,2,38,Nate Wolters,Washington Wizards,1376928339
-2013,2,39,Jeff Withey,Portland Trail Blazers,1376928339
-2013,2,40,Grant Jerrett,Portland Trail Blazers,1376928339
-2013,2,41,Jamaal Franklin,Memphis Grizzlies,1376928339
-2013,2,42,Pierre Jackson,Philadelphia 76ers,1376928339
-2013,2,43,Ricky Ledo,Milwaukee Bucks,1376928339
-2013,2,44,Mike Muscala,Dallas Mavericks,1376928339
-2013,2,45,Marko Todorović,Portland Trail Blazers,1376928339
-2013,2,46,Erick Green,Utah Jazz,1376928339
-2013,2,47,Raul Neto,Atlanta Hawks,1376928339
-2013,2,48,Ryan Kelly,Los Angeles Lakers,1376928339
-2013,2,49,Erik Murphy,Chicago Bulls,1376928339
-2013,2,50,James Ennis,Atlanta Hawks,1376928339
-2013,2,51,Romero Osby,Orlando Magic,1376928339
-2013,2,52,Lorenzo Brown,Minnesota Timberwolves,1376928339
-2013,2,53,Colton Iverson,Indiana Pacers,1376928339
-2013,2,54,Arsalan Kazemi,Washington Wizards,1376928339
-2013,2,55,Joffrey Lauvergne,Memphis Grizzlies,1376928339
-2013,2,56,Peyton Siva,Detroit Pistons,1376928339
-2013,2,57,Alex Oriakhi,Phoenix Suns,1376928339
-2013,2,58,Deshaun Thomas,San Antonio Spurs,1376928339
-2013,2,59,Bojan Dubljević,Minnesota Timberwolves,1376928339
-2013,2,60,Jānis Timma,Memphis Grizzlies,1376928339
-2014,1,1,Andrew Wiggins,Cleveland Cavaliers,1386495487
-2014,1,2,Jabari Parker,Milwaukee Bucks,1386495487
-2014,1,3,Joel Embiid,Philadelphia 76ers,1386495487
-2014,1,4,Aaron Gordon,Orlando Magic,1386495487
-2014,1,5,Danté Exum,Utah Jazz,1386495487
-2014,1,6,Marcus Smart,Boston Celtics,1386495487
-2014,1,7,Julius Randle,Los Angeles Lakers,1386495487
-2014,1,8,Nik Stauskas,Sacramento Kings,1386495487
-2014,1,9,Noah Vonleh,Charlotte Hornets,1386495487
-2014,1,10,Elfrid Payton,Philadelphia 76ers,1386495487
-2014,1,11,Doug McDermott,Denver Nuggets,1386495487
-2014,1,12,Dario Šarić,Orlando Magic,1386495487
-2014,1,13,Zach LaVine,Minnesota Timberwolves,1386495487
-2014,1,14,T.J. Warren,Phoenix Suns,1386495487
-2014,1,15,Adreian Payne,Atlanta Hawks,1386495487
-2014,1,16,Jusuf Nurkić,Chicago Bulls,1386495487
-2014,1,17,James Young,Boston Celtics,1386495487
-2014,1,18,Tyler Ennis,Phoenix Suns,1386495487
-2014,1,19,Gary Harris,Chicago Bulls,1386495487
-2014,1,20,Bruno Caboclo,Toronto Raptors,1386495487
-2014,1,21,Mitch McGary,Oklahoma City Thunder,1386495487
-2014,1,22,Jordan Adams,Memphis Grizzlies,1386495487
-2014,1,23,Rodney Hood,Utah Jazz,1386495487
-2014,1,24,Shabazz Napier,Charlotte Hornets,1386495487
-2014,1,25,Clint Capela,Houston Rockets,1386495487
-2014,1,26,P.J. Hairston,Miami Heat,1386495487
-2014,1,27,Bogdan Bogdanović,Phoenix Suns,1386495487
-2014,1,28,C.J. Wilcox,Los Angeles Clippers,1386495487
-2014,1,29,Josh Huestis,Oklahoma City Thunder,1386495487
-2014,1,30,Kyle Anderson,San Antonio Spurs,1386495487
-2014,2,31,Damien Inglis,Milwaukee Bucks,1386495487
-2014,2,32,K.J. McDaniels,Philadelphia 76ers,1386495487
-2014,2,33,Joe Harris,Cleveland Cavaliers,1386495487
-2014,2,34,Cleanthony Early,New York Knicks,1386495487
-2014,2,35,Jarnell Stokes,Utah Jazz,1386495487
-2014,2,36,Johnny O'Bryant III,Milwaukee Bucks,1386495487
-2014,2,37,DeAndre Daniels,Toronto Raptors,1386495487
-2014,2,38,Spencer Dinwiddie,Detroit Pistons,1386495487
-2014,2,39,Jerami Grant,Philadelphia 76ers,1386495487
-2014,2,40,Glenn Robinson III,Minnesota Timberwolves,1386495487
-2014,2,41,Nikola Jokić,Denver Nuggets,1386495487
-2014,2,42,Nick Johnson,Houston Rockets,1386495487
-2014,2,43,Walter Tavares,Atlanta Hawks,1386495487
-2014,2,44,Markel Brown,Minnesota Timberwolves,1386495487
-2014,2,45,Dwight Powell,Charlotte Hornets,1386495487
-2014,2,46,Jordan Clarkson,Washington Wizards,1386495487
-2014,2,47,Russ Smith,Philadelphia 76ers,1386495487
-2014,2,48,Lamar Patterson,Milwaukee Bucks,1386495487
-2014,2,49,Cameron Bairstow,Chicago Bulls,1386495487
-2014,2,50,Alec Brown,Phoenix Suns,1386495487
-2014,2,51,Thanasis Antetokounmpo,New York Knicks,1386495487
-2014,2,52,Vasilije Micić,Philadelphia 76ers,1386495487
-2014,2,53,Alessandro Gentile,Minnesota Timberwolves,1386495487
-2014,2,54,Nemanja Dangubić,Philadelphia 76ers,1386495487
-2014,2,55,Semaj Christon,Miami Heat,1386495487
-2014,2,56,Devyn Marble,Denver Nuggets,1386495487
-2014,2,57,Louis Labeyrie,Indiana Pacers,1386495487
-2014,2,58,Jordan McRae,San Antonio Spurs,1386495487
-2014,2,59,Xavier Thames,Toronto Raptors,1386495487
-2014,2,60,Cory Jefferson,San Antonio Spurs,1386495487
-2015,1,1,Karl-Anthony Towns,Minnesota Timberwolves,1386496509
-2015,1,2,D'Angelo Russell,Los Angeles Lakers,1386496509
-2015,1,3,Jahlil Okafor,Philadelphia 76ers,1386496509
-2015,1,4,Kristaps Porziņģis,New York Knicks,1386496509
-2015,1,5,Mario Hezonja,Orlando Magic,1386496509
-2015,1,6,Willie Cauley-Stein,Sacramento Kings,1386496509
-2015,1,7,Emmanuel Mudiay,Denver Nuggets,1386496509
-2015,1,8,Stanley Johnson,Detroit Pistons,1386496509
-2015,1,9,Frank Kaminsky,Charlotte Hornets,1386496509
-2015,1,10,Justise Winslow,Miami Heat,1386496509
-2015,1,11,Myles Turner,Indiana Pacers,1386496509
-2015,1,12,Trey Lyles,Utah Jazz,1386496509
-2015,1,13,Devin Booker,Phoenix Suns,1386496509
-2015,1,14,Cameron Payne,Oklahoma City Thunder,1386496509
-2015,1,15,Kelly Oubre Jr.,Atlanta Hawks,1386496509
-2015,1,16,Terry Rozier,Boston Celtics,1386496509
-2015,1,17,Rashad Vaughn,Milwaukee Bucks,1386496509
-2015,1,18,Sam Dekker,Houston Rockets,1386496509
-2015,1,19,Jerian Grant,Washington Wizards,1386496509
-2015,1,20,Delon Wright,Toronto Raptors,1386496509
-2015,1,21,Justin Anderson,Dallas Mavericks,1386496509
-2015,1,22,Bobby Portis,Chicago Bulls,1386496509
-2015,1,23,Rondae Hollis-Jefferson,Portland Trail Blazers,1386496509
-2015,1,24,Tyus Jones,Cleveland Cavaliers,1386496509
-2015,1,25,Jarell Martin,Memphis Grizzlies,1386496509
-2015,1,26,Nikola Milutinov,San Antonio Spurs,1386496509
-2015,1,27,Larry Nance Jr.,Los Angeles Lakers,1386496509
-2015,1,28,R.J. Hunter,Boston Celtics,1386496509
-2015,1,29,Chris McCullough,Brooklyn Nets,1386496509
-2015,1,30,Kevon Looney,Golden State Warriors,1386496509
-2015,2,31,Cedi Osman,Minnesota Timberwolves,1386496509
-2015,2,32,Montrezl Harrell,Houston Rockets,1386496509
-2015,2,33,Jordan Mickey,Boston Celtics,1386496509
-2015,2,34,Anthony Brown,Los Angeles Lakers,1386496509
-2015,2,35,Willy Hernangómez,Philadelphia 76ers,1386496509
-2015,2,36,Rakeem Christmas,Minnesota Timberwolves,1386496509
-2015,2,37,Richaun Holmes,Philadelphia 76ers,1386496509
-2015,2,38,Darrun Hilliard,Detroit Pistons,1386496509
-2015,2,39,Juan Pablo Vaulet,Charlotte Hornets,1386496509
-2015,2,40,Josh Richardson,Miami Heat,1386496509
-2015,2,41,Pat Connaughton,Brooklyn Nets,1386496509
-2015,2,42,Olivier Hanlan,Utah Jazz,1386496509
-2015,2,43,Joe Young,Indiana Pacers,1386496509
-2015,2,44,Andrew Harrison,Phoenix Suns,1386496509
-2015,2,45,Marcus Thornton,Boston Celtics,1386496509
-2015,2,46,Norman Powell,Milwaukee Bucks,1386496509
-2015,2,47,Artūras Gudaitis,Philadelphia 76ers,1386496509
-2015,2,48,Dakari Johnson,Oklahoma City Thunder,1386496509
-2015,2,49,Aaron White,Washington Wizards,1386496509
-2015,2,50,Marcus Eriksson,Atlanta Hawks,1386496509
-2015,2,51,Tyler Harvey,Orlando Magic,1386496509
-2015,2,52,Satnam Singh,Dallas Mavericks,1386496509
-2015,2,53,Sir'Dominic Pointer,Cleveland Cavaliers,1386496509
-2015,2,54,Dani Díez,Utah Jazz,1386496509
-2015,2,55,Cady Lalanne,San Antonio Spurs,1386496509
-2015,2,56,Branden Dawson,New Orleans Pelicans,1386496509
-2015,2,57,Nikola Radičević,Denver Nuggets,1386496509
-2015,2,58,J.P. Tokoto,Philadelphia 76ers,1386496509
-2015,2,59,Dimitrios Agravanis,Atlanta Hawks,1386496509
-2015,2,60,Luka Mitrović,Philadelphia 76ers,1386496509
-2016,1,1,Ben Simmons,Philadelphia 76ers,1376926027
-2016,1,2,Brandon Ingram,Los Angeles Lakers,1376926027
-2016,1,3,Jaylen Brown,Boston Celtics,1376926027
-2016,1,4,Dragan Bender,Phoenix Suns,1376926027
-2016,1,5,Kris Dunn,Minnesota Timberwolves,1376926027
-2016,1,6,Buddy Hield,New Orleans Pelicans,1376926027
-2016,1,7,Jamal Murray,Denver Nuggets,1376926027
-2016,1,8,Marquese Chriss,Sacramento Kings,1376926027
-2016,1,9,Jakob Pöltl,Toronto Raptors,1376926027
-2016,1,10,Thon Maker,Milwaukee Bucks,1376926027
-2016,1,11,Domantas Sabonis,Orlando Magic,1376926027
-2016,1,12,Taurean Prince,Utah Jazz,1376926027
-2016,1,13,Georgios Papagiannis,Phoenix Suns,1376926027
-2016,1,14,Denzel Valentine,Chicago Bulls,1376926027
-2016,1,15,Juancho Hernangómez,Denver Nuggets,1376926027
-2016,1,16,Guerschon Yabusele,Boston Celtics,1376926027
-2016,1,17,Wade Baldwin,Memphis Grizzlies,1376926027
-2016,1,18,Henry Ellenson,Detroit Pistons,1376926027
-2016,1,19,Malik Beasley,Denver Nuggets,1376926027
-2016,1,20,Caris LeVert,Indiana Pacers,1376926027
-2016,1,21,DeAndre' Bembry,Atlanta Hawks,1376926027
-2016,1,22,Malachi Richardson,Charlotte Hornets,1376926027
-2016,1,23,Ante Žižić,Boston Celtics,1376926027
-2016,1,24,Timothé Luwawu-Cabarrot,Philadelphia 76ers,1376926027
-2016,1,25,Brice Johnson,Los Angeles Clippers,1376926027
-2016,1,26,Furkan Korkmaz,Philadelphia 76ers,1376926027
-2016,1,27,Pascal Siakam,Toronto Raptors,1376926027
-2016,1,28,Skal Labissière,Phoenix Suns,1376926027
-2016,1,29,Dejounte Murray,San Antonio Spurs,1376926027
-2016,1,30,Damian Jones,Golden State Warriors,1376926027
-2016,2,31,Deyonta Davis,Boston Celtics,1376926027
-2016,2,32,Ivica Zubac,Los Angeles Lakers,1376926027
-2016,2,33,Cheick Diallo,Los Angeles Clippers,1376926027
-2016,2,34,Tyler Ulis,Phoenix Suns,1376926027
-2016,2,35,Rade Zagorac,Boston Celtics,1376926027
-2016,2,36,Malcolm Brogdon,Milwaukee Bucks,1376926027
-2016,2,37,Chinanu Onuaku,Houston Rockets,1376926027
-2016,2,38,Patrick McCaw,Milwaukee Bucks,1376926027
-2016,2,39,David Michineau,New Orleans Pelicans,1376926027
-2016,2,40,Diamond Stone,New Orleans Pelicans,1376926027
-2016,2,41,Stephen Zimmerman,Orlando Magic,1376926027
-2016,2,42,Isaiah Whitehead,Utah Jazz,1376926027
-2016,2,43,Zhou Qi,Houston Rockets,1376926027
-2016,2,44,Isaïa Cordinier,Atlanta Hawks,1376926027
-2016,2,45,Demetrius Jackson,Boston Celtics,1376926027
-2016,2,46,A.J. Hammons,Dallas Mavericks,1376926027
-2016,2,47,Jake Layman,Orlando Magic,1376926027
-2016,2,48,Paul Zipser,Chicago Bulls,1376926027
-2016,2,49,Michael Gbinije,Detroit Pistons,1376926027
-2016,2,50,Georges Niang,Indiana Pacers,1376926027
-2016,2,51,Ben Bentil,Boston Celtics,1376926027
-2016,2,52,Joel Bolomboy,Utah Jazz,1376926027
-2016,2,53,Petr Cornelie,Denver Nuggets,1376926027
-2016,2,54,Kay Felder,Atlanta Hawks,1376926027
-2016,2,55,Marcus Paige,Brooklyn Nets,1376926027
-2016,2,56,Daniel Hamilton,Denver Nuggets,1376926027
-2016,2,57,Wang Zhelin,Memphis Grizzlies,1376926027
-2016,2,58,Abdel Nader,Boston Celtics,1376926027
-2016,2,59,Isaiah Cousins,Sacramento Kings,1376926027
-2016,2,60,Tyrone Wallace,Utah Jazz,1376926027
-2017,1,1,Markelle Fultz,Philadelphia 76ers,1386498968
-2017,1,2,Lonzo Ball,Los Angeles Lakers,1386498968
-2017,1,3,Jayson Tatum,Boston Celtics,1386498968
-2017,1,4,Josh Jackson,Phoenix Suns,1386498968
-2017,1,5,De'Aaron Fox,Sacramento Kings,1386498968
-2017,1,6,Jonathan Isaac,Orlando Magic,1386498968
-2017,1,7,Lauri Markkanen,Minnesota Timberwolves,1386498968
-2017,1,8,Frank Ntilikina,New York Knicks,1386498968
-2017,1,9,Dennis Smith Jr.,Dallas Mavericks,1386498968
-2017,1,10,Zach Collins,Sacramento Kings,1386498968
-2017,1,11,Malik Monk,Charlotte Hornets,1386498968
-2017,1,12,Luke Kennard,Detroit Pistons,1386498968
-2017,1,13,Donovan Mitchell,Denver Nuggets,1386498968
-2017,1,14,Bam Adebayo,Miami Heat,1386498968
-2017,1,15,Justin Jackson,Portland Trail Blazers,1386498968
-2017,1,16,Justin Patton,Chicago Bulls,1386498968
-2017,1,17,D.J. Wilson,Milwaukee Bucks,1386498968
-2017,1,18,T.J. Leaf,Indiana Pacers,1386498968
-2017,1,19,John Collins,Atlanta Hawks,1386498968
-2017,1,20,Harry Giles III,Portland Trail Blazers,1386498968
-2017,1,21,Terrance Ferguson,Oklahoma City Thunder,1386498968
-2017,1,22,Jarrett Allen,Brooklyn Nets,1386498968
-2017,1,23,OG Anunoby,Toronto Raptors,1386498968
-2017,1,24,Tyler Lydon,Utah Jazz,1386498968
-2017,1,25,Anžejs Pasečņiks,Orlando Magic,1386498968
-2017,1,26,Caleb Swanigan,Portland Trail Blazers,1386498968
-2017,1,27,Kyle Kuzma,Brooklyn Nets,1386498968
-2017,1,28,Tony Bradley,Los Angeles Lakers,1386498968
-2017,1,29,Derrick White,San Antonio Spurs,1386498968
-2017,1,30,Josh Hart,Utah Jazz,1386498968
-2017,2,31,Frank Jackson,Charlotte Hornets,1386498968
-2017,2,32,Davon Reed,Phoenix Suns,1386498968
-2017,2,33,Wes Iwundu,Orlando Magic,1386498968
-2017,2,34,Frank Mason III,Sacramento Kings,1386498968
-2017,2,35,Ivan Rabb,Orlando Magic,1386498968
-2017,2,36,Jonah Bolden,Philadelphia 76ers,1386498968
-2017,2,37,Semi Ojeleye,Boston Celtics,1386498968
-2017,2,38,Jordan Bell,Chicago Bulls,1386498968
-2017,2,39,Jawun Evans,Philadelphia 76ers,1386498968
-2017,2,40,Dwayne Bacon,New Orleans Pelicans,1386498968
-2017,2,41,Tyler Dorsey,Atlanta Hawks,1386498968
-2017,2,42,Thomas Bryant,Utah Jazz,1386498968
-2017,2,43,Isaiah Hartenstein,Houston Rockets,1386498968
-2017,2,44,Damyean Dotson,New York Knicks,1386498968
-2017,2,45,Dillon Brooks,Houston Rockets,1386498968
-2017,2,46,Sterling Brown,Philadelphia 76ers,1386498968
-2017,2,47,Ike Anigbogu,Indiana Pacers,1386498968
-2017,2,48,Sindarius Thornwell,Milwaukee Bucks,1386498968
-2017,2,49,Vlatko Čančar,Denver Nuggets,1386498968
-2017,2,50,Mathias Lessort,Philadelphia 76ers,1386498968
-2017,2,51,Monté Morris,Denver Nuggets,1386498968
-2017,2,52,Edmond Sumner,New Orleans Pelicans,1386498968
-2017,2,53,Kadeem Allen,Boston Celtics,1386498968
-2017,2,54,Alec Peters,Phoenix Suns,1386498968
-2017,2,55,Nigel Williams-Goss,Utah Jazz,1386498968
-2017,2,56,Jabari Bird,Boston Celtics,1386498968
-2017,2,57,Sasha Vezenkov,Brooklyn Nets,1386498968
-2017,2,58,Ognjen Jaramaz,New York Knicks,1386498968
-2017,2,59,Jaron Blossomgame,San Antonio Spurs,1386498968
-2017,2,60,Alpha Kaba,Atlanta Hawks,1386498968
-2018,1,1,Deandre Ayton,Phoenix Suns,1386500286
-2018,1,2,Marvin Bagley III,Sacramento Kings,1386500286
-2018,1,3,Luka Dončić,Atlanta Hawks,1386500286
-2018,1,4,Jaren Jackson Jr.,Memphis Grizzlies,1386500286
-2018,1,5,Trae Young,Dallas Mavericks,1386500286
-2018,1,6,Mo Bamba,Orlando Magic,1386500286
-2018,1,7,Wendell Carter Jr.,Chicago Bulls,1386500286
-2018,1,8,Collin Sexton,Cleveland Cavaliers,1386500286
-2018,1,9,Kevin Knox II,New York Knicks,1386500286
-2018,1,10,Mikal Bridges,Philadelphia 76ers,1386500286
-2018,1,11,Shai Gilgeous-Alexander,Charlotte Hornets,1386500286
-2018,1,12,Miles Bridges,Los Angeles Clippers,1386500286
-2018,1,13,Jerome Robinson,Los Angeles Clippers,1386500286
-2018,1,14,Michael Porter Jr.,Denver Nuggets,1386500286
-2018,1,15,Troy Brown Jr.,Washington Wizards,1386500286
-2018,1,16,Zhaire Smith,Phoenix Suns,1386500286
-2018,1,17,Donte DiVincenzo,Milwaukee Bucks,1386500286
-2018,1,18,Lonnie Walker IV,San Antonio Spurs,1386500286
-2018,1,19,Kevin Huerter,Atlanta Hawks,1386500286
-2018,1,20,Josh Okogie,Minnesota Timberwolves,1386500286
-2018,1,21,Grayson Allen,Utah Jazz,1386500286
-2018,1,22,Chandler Hutchison,Chicago Bulls,1386500286
-2018,1,23,Aaron Holiday,Indiana Pacers,1386500286
-2018,1,24,Anfernee Simons,Portland Trail Blazers,1386500286
-2018,1,25,Moritz Wagner,Los Angeles Lakers,1386500286
-2018,1,26,Landry Shamet,Philadelphia 76ers,1386500286
-2018,1,27,Robert Williams III,Boston Celtics,1386500286
-2018,1,28,Jacob Evans,Golden State Warriors,1386500286
-2018,1,29,Džanan Musa,Brooklyn Nets,1386500286
-2018,1,30,Omari Spellman,Atlanta Hawks,1386500286
-2018,2,31,Élie Okobo,Phoenix Suns,1386500286
-2018,2,32,Jevon Carter,Memphis Grizzlies,1386500286
-2018,2,33,Jalen Brunson,Dallas Mavericks,1386500286
-2018,2,34,Devonte' Graham,Atlanta Hawks,1386500286
-2018,2,35,Melvin Frazier,Orlando Magic,1386500286
-2018,2,36,Mitchell Robinson,New York Knicks,1386500286
-2018,2,37,Gary Trent Jr.,Sacramento Kings,1386500286
-2018,2,38,Khyri Thomas,Philadelphia 76ers,1386500286
-2018,2,39,Isaac Bonga,Philadelphia 76ers,1386500286
-2018,2,40,Rodions Kurucs,Brooklyn Nets,1386500286
-2018,2,41,Jarred Vanderbilt,Orlando Magic,1386500286
-2018,2,42,Bruce Brown,Detroit Pistons,1386500286
-2018,2,43,Justin Jackson,Denver Nuggets,1386500286
-2018,2,44,Issuf Sanon,Washington Wizards,1386500286
-2018,2,45,Hamidou Diallo,Brooklyn Nets,1386500286
-2018,2,46,De'Anthony Melton,Houston Rockets,1386500286
-2018,2,47,Sviatoslav Mykhailiuk,Los Angeles Lakers,1386500286
-2018,2,48,Keita Bates-Diop,Minnesota Timberwolves,1386500286
-2018,2,49,Chimezie Metu,San Antonio Spurs,1386500286
-2018,2,50,Alize Johnson,Indiana Pacers,1386500286
-2018,2,51,Tony Carr,New Orleans Pelicans,1386500286
-2018,2,52,Vincent Edwards,Utah Jazz,1386500286
-2018,2,53,Devon Hall,Oklahoma City Thunder,1386500286
-2018,2,54,Shake Milton,Dallas Mavericks,1386500286
-2018,2,55,Arnoldas Kulboka,Charlotte Hornets,1386500286
-2018,2,56,Ray Spalding,Philadelphia 76ers,1386500286
-2018,2,57,Kevin Hervey,Oklahoma City Thunder,1386500286
-2018,2,58,Thomas Welsh,Denver Nuggets,1386500286
-2018,2,59,George King,Phoenix Suns,1386500286
-2018,2,60,Kostas Antetokounmpo,Philadelphia 76ers,1386500286
-2019,1,1,Zion Williamson,New Orleans Pelicans,1386501578
-2019,1,2,Ja Morant,Memphis Grizzlies,1386501578
-2019,1,3,RJ Barrett,New York Knicks,1386501578
-2019,1,4,De'Andre Hunter,Los Angeles Lakers,1386501578
-2019,1,5,Darius Garland,Cleveland Cavaliers,1386501578
-2019,1,6,Jarrett Culver,Phoenix Suns,1386501578
-2019,1,7,Coby White,Chicago Bulls,1386501578
-2019,1,8,Jaxson Hayes,Atlanta Hawks,1386501578
-2019,1,9,Rui Hachimura,Washington Wizards,1386501578
-2019,1,10,Cam Reddish,Atlanta Hawks,1386501578
-2019,1,11,Cameron Johnson,Minnesota Timberwolves,1386501578
-2019,1,12,P.J. Washington,Charlotte Hornets,1386501578
-2019,1,13,Tyler Herro,Miami Heat,1386501578
-2019,1,14,Romeo Langford,Boston Celtics,1386501578
-2019,1,15,Sekou Doumbouya,Detroit Pistons,1386501578
-2019,1,16,Chuma Okeke,Orlando Magic,1386501578
-2019,1,17,Nickeil Alexander-Walker,Brooklyn Nets,1386501578
-2019,1,18,Goga Bitadze,Indiana Pacers,1386501578
-2019,1,19,Luka Šamanić,San Antonio Spurs,1386501578
-2019,1,20,Matisse Thybulle,Boston Celtics,1386501578
-2019,1,21,Brandon Clarke,Oklahoma City Thunder,1386501578
-2019,1,22,Grant Williams,Boston Celtics,1386501578
-2019,1,23,Darius Bazley,Utah Jazz,1386501578
-2019,1,24,Ty Jerome,Philadelphia 76ers,1386501578
-2019,1,25,Nassir Little,Portland Trail Blazers,1386501578
-2019,1,26,Dylan Windler,Cleveland Cavaliers,1386501578
-2019,1,27,Mfiondu Kabengele,Brooklyn Nets,1386501578
-2019,1,28,Jordan Poole,Golden State Warriors,1386501578
-2019,1,29,Keldon Johnson,San Antonio Spurs,1386501578
-2019,1,30,Kevin Porter Jr.,Milwaukee Bucks,1386501578
-2019,2,31,Nic Claxton,Brooklyn Nets,1386501578
-2019,2,32,KZ Okpala,Phoenix Suns,1386501578
-2019,2,33,Carsen Edwards,Philadelphia 76ers,1386501578
-2019,2,34,Bruno Fernando,Philadelphia 76ers,1386501578
-2019,2,35,Didi Louzada,Atlanta Hawks,1386501578
-2019,2,36,Cody Martin,Charlotte Hornets,1386501578
-2019,2,37,Deividas Sirvydis,Dallas Mavericks,1386501578
-2019,2,38,Daniel Gafford,Chicago Bulls,1386501578
-2019,2,39,Alen Smailagić,New Orleans Pelicans,1386501578
-2019,2,40,Justin James,Sacramento Kings,1386501578
-2019,2,41,Eric Paschall,Golden State Warriors,1386501578
-2019,2,42,Admiral Schofield,Philadelphia 76ers,1386501578
-2019,2,43,Jaylen Nowell,Minnesota Timberwolves,1386501578
-2019,2,44,Bol Bol,Miami Heat,1386501578
-2019,2,45,Isaiah Roby,Detroit Pistons,1386501578
-2019,2,46,Talen Horton-Tucker,Orlando Magic,1386501578
-2019,2,47,Ignas Brazdeikis,Sacramento Kings,1386501578
-2019,2,48,Terance Mann,Los Angeles Clippers,1386501578
-2019,2,49,Quinndary Weatherspoon,San Antonio Spurs,1386501578
-2019,2,50,Jarrell Brantley,Indiana Pacers,1386501578
-2019,2,51,Tremont Waters,Boston Celtics,1386501578
-2019,2,52,Jalen McDaniels,Charlotte Hornets,1386501578
-2019,2,53,Justin Wright-Foreman,Utah Jazz,1386501578
-2019,2,54,Marial Shayok,Philadelphia 76ers,1386501578
-2019,2,55,Kyle Guy,New York Knicks,1386501578
-2019,2,56,Jaylen Hands,Los Angeles Clippers,1386501578
-2019,2,57,Jordan Bone,New Orleans Pelicans,1386501578
-2019,2,58,Miye Oni,Golden State Warriors,1386501578
-2019,2,59,Dewan Hernandez,Toronto Raptors,1386501578
-2019,2,60,Vanja Marinković,Sacramento Kings,1386501578
-2020,1,1,Anthony Edwards,Minnesota Timberwolves,1386502806
-2020,1,2,James Wiseman,Golden State Warriors,1386502806
-2020,1,3,LaMelo Ball,Charlotte Hornets,1386502806
-2020,1,4,Patrick Williams,Chicago Bulls,1386502806
-2020,1,5,Isaac Okoro,Cleveland Cavaliers,1386502806
-2020,1,6,Onyeka Okongwu,Atlanta Hawks,1386502806
-2020,1,7,Killian Hayes,Detroit Pistons,1386502806
-2020,1,8,Obi Toppin,New York Knicks,1386502806
-2020,1,9,Deni Avdija,Washington Wizards,1386502806
-2020,1,10,Jalen Smith,Phoenix Suns,1386502806
-2020,1,11,Devin Vassell,San Antonio Spurs,1386502806
-2020,1,12,Tyrese Haliburton,Sacramento Kings,1386502806
-2020,1,13,Kira Lewis Jr.,New Orleans Pelicans,1386502806
-2020,1,14,Aaron Nesmith,Boston Celtics,1386502806
-2020,1,15,Cole Anthony,Orlando Magic,1386502806
-2020,1,16,Isaiah Stewart,Portland Trail Blazers,1386502806
-2020,1,17,Aleksej Pokuševski,Minnesota Timberwolves,1386502806
-2020,1,18,Josh Green,Dallas Mavericks,1386502806
-2020,1,19,Saddiq Bey,Brooklyn Nets,1386502806
-2020,1,20,Precious Achiuwa,Miami Heat,1386502806
-2020,1,21,Tyrese Maxey,Philadelphia 76ers,1386502806
-2020,1,22,Zeke Nnaji,Denver Nuggets,1386502806
-2020,1,23,Leandro Bolmaro,New York Knicks,1386502806
-2020,1,24,R.J. Hampton,Milwaukee Bucks,1386502806
-2020,1,25,Immanuel Quickley,Oklahoma City Thunder,1386502806
-2020,1,26,Payton Pritchard,Boston Celtics,1386502806
-2020,1,27,Udoka Azubuike,Utah Jazz,1386502806
-2020,1,28,Jaden McDaniels,Los Angeles Lakers,1386502806
-2020,1,29,Malachi Flynn,Toronto Raptors,1386502806
-2020,1,30,Desmond Bane,Boston Celtics,1386502806
-2020,2,31,Tyrell Terry,Dallas Mavericks,1386502806
-2020,2,32,Vernon Carey Jr.,Charlotte Hornets,1386502806
-2020,2,33,Daniel Oturu,Minnesota Timberwolves,1386502806
-2020,2,34,Théo Maledon,Philadelphia 76ers,1386502806
-2020,2,35,Xavier Tillman,Sacramento Kings,1386502806
-2020,2,36,Tyler Bey,Philadelphia 76ers,1386502806
-2020,2,37,Vít Krejčí,Washington Wizards,1386502806
-2020,2,38,Saben Lee,Utah Jazz,1386502806
-2020,2,39,Elijah Hughes,New Orleans Pelicans,1386502806
-2020,2,40,Robert Woodard II,Memphis Grizzlies,1386502806
-2020,2,41,Tre Jones,San Antonio Spurs,1386502806
-2020,2,42,Nick Richards,New Orleans Pelicans,1386502806
-2020,2,43,Jahmi'us Ramsey,Sacramento Kings,1386502806
-2020,2,44,Marko Simonović,Chicago Bulls,1386502806
-2020,2,45,Jordan Nwora,Milwaukee Bucks,1386502806
-2020,2,46,C.J. Elleby,Portland Trail Blazers,1386502806
-2020,2,47,Yam Madar,Boston Celtics,1386502806
-2020,2,48,Nico Mannion,Golden State Warriors,1386502806
-2020,2,49,Isaiah Joe,Philadelphia 76ers,1386502806
-2020,2,50,Skylar Mays,Atlanta Hawks,1386502806
-2020,2,51,Justinian Jessup,Golden State Warriors,1386502806
-2020,2,52,Kenyon Martin Jr.,Sacramento Kings,1386502806
-2020,2,53,Cassius Winston,Oklahoma City Thunder,1386502806
-2020,2,54,Cassius Stanley,Indiana Pacers,1386502806
-2020,2,55,Jay Scrubb,Brooklyn Nets,1386502806
-2020,2,56,Grant Riller,Charlotte Hornets,1386502806
-2020,2,57,Reggie Perry,Los Angeles Clippers,1386502806
-2020,2,58,Paul Reed,Philadelphia 76ers,1386502806
-2020,2,59,Jalen Harris,Toronto Raptors,1386502806
-2020,2,60,Sam Merrill,New Orleans Pelicans,1386502806
-2021,1,1,Cade Cunningham,Detroit Pistons,1385436041
-2021,1,2,Jalen Green,Houston Rockets,1385436041
-2021,1,3,Evan Mobley,Cleveland Cavaliers,1385436041
-2021,1,4,Scottie Barnes,Toronto Raptors,1385436041
-2021,1,5,Jalen Suggs,Orlando Magic,1385436041
-2021,1,6,Josh Giddey,Oklahoma City Thunder,1385436041
-2021,1,7,Jonathan Kuminga,Golden State Warriors,1385436041
-2021,1,8,Franz Wagner,Orlando Magic,1385436041
-2021,1,9,Davion Mitchell,Sacramento Kings,1385436041
-2021,1,10,Ziaire Williams,New Orleans Pelicans,1385436041
-2021,1,11,James Bouknight,Charlotte Hornets,1385436041
-2021,1,12,Joshua Primo,San Antonio Spurs,1385436041
-2021,1,13,Chris Duarte,Indiana Pacers,1385436041
-2021,1,14,Moses Moody,Golden State Warriors,1385436041
-2021,1,15,Corey Kispert,Washington Wizards,1385436041
-2021,1,16,Alperen Şengün,Oklahoma City Thunder,1385436041
-2021,1,17,Trey Murphy III,Memphis Grizzlies,1385436041
-2021,1,18,Tre Mann,Oklahoma City Thunder,1385436041
-2021,1,19,Kai Jones,New York Knicks,1385436041
-2021,1,20,Jalen Johnson,Atlanta Hawks,1385436041
-2021,1,21,Keon Johnson,New York Knicks,1385436041
-2021,1,22,Isaiah Jackson,Los Angeles Lakers,1385436041
-2021,1,23,Usman Garuba,Houston Rockets,1385436041
-2021,1,24,Josh Christopher,Houston Rockets,1385436041
-2021,1,25,Quentin Grimes,Los Angeles Clippers,1385436041
-2021,1,26,Bones Hyland,Denver Nuggets,1385436041
-2021,1,27,Cam Thomas,Brooklyn Nets,1385436041
-2021,1,28,Jaden Springer,Philadelphia 76ers,1385436041
-2021,1,29,Day'Ron Sharpe,Phoenix Suns,1385436041
-2021,1,30,Santi Aldama,Utah Jazz,1385436041
-2021,2,31,Isaiah Todd,Milwaukee Bucks,1385436041
-2021,2,32,Jeremiah Robinson-Earl,New York Knicks,1385436041
-2021,2,33,Jason Preston,Orlando Magic,1385436041
-2021,2,34,Rokas Jokubaitis,Oklahoma City Thunder,1385436041
-2021,2,35,Herbert Jones,New Orleans Pelicans,1385436041
-2021,2,36,Miles McBride,Oklahoma City Thunder,1385436041
-2021,2,37,JT Thor,Detroit Pistons,1385436041
-2021,2,38,Ayo Dosunmu,Chicago Bulls,1385436041
-2021,2,39,Neemias Queta,Sacramento Kings,1385436041
-2021,2,40,Jared Butler,New Orleans Pelicans,1385436041
-2021,2,41,Joe Wieskamp,San Antonio Spurs,1385436041
-2021,2,42,Isaiah Livers,Detroit Pistons,1385436041
-2021,2,43,Greg Brown,New Orleans Pelicans,1385436041
-2021,2,44,Kessler Edwards,Brooklyn Nets,1385436041
-2021,2,45,Juhann Begarin,Boston Celtics,1385436041
-2021,2,46,Dalano Banton,Toronto Raptors,1385436041
-2021,2,47,David Johnson,Toronto Raptors,1385436041
-2021,2,48,Sharife Cooper,Atlanta Hawks,1385436041
-2021,2,49,Marcus Zegarowski,Brooklyn Nets,1385436041
-2021,2,50,Filip Petrušev,Philadelphia 76ers,1385436041
-2021,2,51,Brandon Boston Jr.,Memphis Grizzlies,1385436041
-2021,2,52,Luka Garza,Detroit Pistons,1385436041
-2021,2,53,Charles Bassey,Philadelphia 76ers,1385436041
-2021,2,54,Sandro Mamukelashvili,Indiana Pacers,1385436041
-2021,2,55,Aaron Wiggins,Oklahoma City Thunder,1385436041
-2021,2,56,Scottie Lewis,Charlotte Hornets,1385436041
-2021,2,57,Balša Koprivica,Charlotte Hornets,1385436041
-2021,2,58,Jericho Sims,New York Knicks,1385436041
-2021,2,59,RaiQuan Gray,Brooklyn Nets,1385436041
-2021,2,60,Georgios Kalaitzakis,Indiana Pacers,1385436041
-2022,1,1,Paolo Banchero,Orlando Magic,1386505326
-2022,1,2,Chet Holmgren,Oklahoma City Thunder,1386505326
-2022,1,3,Jabari Smith Jr.,Houston Rockets,1386505326
-2022,1,4,Keegan Murray,Sacramento Kings,1386505326
-2022,1,5,Jaden Ivey,Detroit Pistons,1386505326
-2022,1,6,Bennedict Mathurin,Indiana Pacers,1386505326
-2022,1,7,Shaedon Sharpe,Portland Trail Blazers,1386505326
-2022,1,8,Dyson Daniels,New Orleans Pelicans,1386505326
-2022,1,9,Jeremy Sochan,San Antonio Spurs,1386505326
-2022,1,10,Johnny Davis,Washington Wizards,1386505326
-2022,1,11,Ousmane Dieng,New York Knicks,1386505326
-2022,1,12,Jalen Williams,Oklahoma City Thunder,1386505326
-2022,1,13,Jalen Duren,Charlotte Hornets,1386505326
-2022,1,14,Ochai Agbaji,Cleveland Cavaliers,1386505326
-2022,1,15,Mark Williams,Charlotte Hornets,1386505326
-2022,1,16,AJ Griffin,Atlanta Hawks,1386505326
-2022,1,17,Tari Eason,Houston Rockets,1386505326
-2022,1,18,Dalen Terry,Chicago Bulls,1386505326
-2022,1,19,Jake LaRavia,Minnesota Timberwolves,1386505326
-2022,1,20,Malaki Branham,San Antonio Spurs,1386505326
-2022,1,21,Christian Braun,Denver Nuggets,1386505326
-2022,1,22,Walker Kessler,Memphis Grizzlies,1386505326
-2022,1,23,David Roddy,Philadelphia 76ers,1386505326
-2022,1,24,MarJon Beauchamp,Milwaukee Bucks,1386505326
-2022,1,25,Blake Wesley,San Antonio Spurs,1386505326
-2022,1,26,Wendell Moore Jr.,Dallas Mavericks,1386505326
-2022,1,27,Nikola Jović,Miami Heat,1386505326
-2022,1,28,Patrick Baldwin Jr.,Golden State Warriors,1386505326
-2022,1,29,TyTy Washington Jr.,Memphis Grizzlies,1386505326
-2022,1,30,Peyton Watson,Oklahoma City Thunder,1386505326
-2022,2,31,Andrew Nembhard,Indiana Pacers,1386505326
-2022,2,32,Caleb Houstan,Orlando Magic,1386505326
-2022,2,33,Christian Koloko,Toronto Raptors,1386505326
-2022,2,34,Jaylin Williams,Oklahoma City Thunder,1386505326
-2022,2,35,Max Christie,Los Angeles Lakers,1386505326
-2022,2,36,Gabriele Procida,Portland Trail Blazers,1386505326
-2022,2,37,Jaden Hardy,Sacramento Kings,1386505326
-2022,2,38,Kennedy Chandler,San Antonio Spurs,1386505326
-2022,2,39,Khalifa Diop,Cleveland Cavaliers,1386505326
-2022,2,40,Bryce McGowens,Minnesota Timberwolves,1386505326
-2022,2,41,E.J. Liddell,New Orleans Pelicans,1386505326
-2022,2,42,Trevor Keels,New York Knicks,1386505326
-2022,2,43,Moussa Diabaté,Los Angeles Clippers,1386505326
-2022,2,44,Ryan Rollins,Atlanta Hawks,1386505326
-2022,2,45,Josh Minott,Charlotte Hornets,1386505326
-2022,2,46,Ismaël Kamagate,Detroit Pistons,1386505326
-2022,2,47,Vince Williams Jr.,Memphis Grizzlies,1386505326
-2022,2,48,Kendall Brown,Minnesota Timberwolves,1386505326
-2022,2,49,Isaiah Mobley,Cleveland Cavaliers,1386505326
-2022,2,50,Matteo Spagnolo,Minnesota Timberwolves,1386505326
-2022,2,51,Tyrese Martin,Golden State Warriors,1386505326
-2022,2,52,Karlo Matković,New Orleans Pelicans,1386505326
-2022,2,53,JD Davison,Boston Celtics,1386505326
-2022,2,54,Yannick Nzosa,Washington Wizards,1386505326
-2022,2,55,Gui Santos,Golden State Warriors,1386505326
-2022,2,56,Luke Travers,Cleveland Cavaliers,1386505326
-2022,2,57,Jabari Walker,Portland Trail Blazers,1386505326
-2022,2,58,Hugo Besson,Indiana Pacers,1386505326
-2023,1,1,Victor Wembanyama,San Antonio Spurs,1386505940
-2023,1,2,Brandon Miller,Charlotte Hornets,1386505940
-2023,1,3,Scoot Henderson,Portland Trail Blazers,1386505940
-2023,1,4,Amen Thompson,Houston Rockets,1386505940
-2023,1,5,Ausar Thompson,Detroit Pistons,1386505940
-2023,1,6,Anthony Black,Orlando Magic,1386505940
-2023,1,7,Bilal Coulibaly,Indiana Pacers,1386505940
-2023,1,8,Jarace Walker,Washington Wizards,1386505940
-2023,1,9,Taylor Hendricks,Utah Jazz,1386505940
-2023,1,10,Cason Wallace,Dallas Mavericks,1386505940
-2023,1,11,Jett Howard,Orlando Magic,1386505940
-2023,1,12,Dereck Lively II,Oklahoma City Thunder,1386505940
-2023,1,13,Gradey Dick,Toronto Raptors,1386505940
-2023,1,14,Jordan Hawkins,New Orleans Pelicans,1386505940
-2023,1,15,Kobe Bufkin,Atlanta Hawks,1386505940
-2023,1,16,Keyonte George,Utah Jazz,1386505940
-2023,1,17,Jalen Hood-Schifino,Los Angeles Lakers,1386505940
-2023,1,18,Jaime Jaquez Jr.,Miami Heat,1386505940
-2023,1,19,Brandin Podziemski,Golden State Warriors,1386505940
-2023,1,20,Cam Whitmore,Houston Rockets,1386505940
-2023,1,21,Noah Clowney,Brooklyn Nets,1386505940
-2023,1,22,Dariq Whitehead,Brooklyn Nets,1386505940
-2023,1,23,Kris Murray,Portland Trail Blazers,1386505940
-2023,1,24,Olivier-Maxence Prosper,Sacramento Kings,1386505940
-2023,1,25,Marcus Sasser,Memphis Grizzlies,1386505940
-2023,1,26,Ben Sheppard,Indiana Pacers,1386505940
-2023,1,27,Nick Smith Jr.,Charlotte Hornets,1386505940
-2023,1,28,Brice Sensabaugh,Utah Jazz,1386505940
-2023,1,29,Julian Strawther,Indiana Pacers,1386505940
-2023,1,30,Kobe Brown,Los Angeles Clippers,1386505940
-2023,2,31,James Nnaji,Detroit Pistons,1386505940
-2023,2,32,Jalen Pickett,Indiana Pacers,1386505940
-2023,2,33,Leonard Miller,San Antonio Spurs,1386505940
-2023,2,34,Colby Jones,Charlotte Hornets,1386505940
-2023,2,35,Julian Phillips,Boston Celtics,1386505940
-2023,2,36,Andre Jackson Jr.,Orlando Magic,1386505940
-2023,2,37,Hunter Tyson,Oklahoma City Thunder,1386505940
-2023,2,38,Jordan Walsh,Sacramento Kings,1386505940
-2023,2,39,Mouhamed Gueye,Charlotte Hornets,1386505940
-2023,2,40,Maxwell Lewis,Denver Nuggets,1386505940
-2023,2,41,Amari Bailey,Charlotte Hornets,1386505940
-2023,2,42,Tristan Vukčević,Washington Wizards,1386505940
-2023,2,43,Rayan Rupert,Portland Trail Blazers,1386505940
-2023,2,44,Sidy Cissoko,San Antonio Spurs,1386505940
-2023,2,45,GG Jackson,Memphis Grizzlies,1386505940
-2023,2,46,Seth Lundy,Atlanta Hawks,1386505940
-2023,2,47,Mojave King,Los Angeles Lakers,1386505940
-2023,2,48,Jordan Miller,Los Angeles Clippers,1386505940
-2023,2,49,Emoni Bates,Cleveland Cavaliers,1386505940
-2023,2,50,Keyontae Johnson,Oklahoma City Thunder,1386505940
-2023,2,51,Jalen Wilson,Brooklyn Nets,1386505940
-2023,2,52,Toumani Camara,Phoenix Suns,1386505940
-2023,2,53,Jaylen Clark,Minnesota Timberwolves,1386505940
-2023,2,54,Jalen Slawson,Sacramento Kings,1386505940
-2023,2,55,Isaiah Wong,Indiana Pacers,1386505940
-2023,2,56,Tarik Biberović,Memphis Grizzlies,1386505940
-2023,2,57,Trayce Jackson-Davis,Washington Wizards,1386505940
-2023,2,58,Chris Livingston,Milwaukee Bucks,1386505940
-2024,1,1,Zaccharie Risacher,Atlanta Hawks,1385436801
-2024,1,2,Alex Sarr,Washington Wizards,1385436801
-2024,1,3,Reed Sheppard,Houston Rockets,1385436801
-2024,1,4,Stephon Castle,San Antonio Spurs,1385436801
-2024,1,5,Ron Holland,Detroit Pistons,1385436801
-2024,1,6,Tidjane Salaün,Charlotte Hornets,1385436801
-2024,1,7,Donovan Clingan,Portland Trail Blazers,1385436801
-2024,1,8,Rob Dillingham,San Antonio Spurs,1385436801
-2024,1,9,Zach Edey,Memphis Grizzlies,1385436801
-2024,1,10,Cody Williams,Utah Jazz,1385436801
-2024,1,11,Matas Buzelis,Chicago Bulls,1385436801
-2024,1,12,Nikola Topić,Oklahoma City Thunder,1385436801
-2024,1,13,Devin Carter,Sacramento Kings,1385436801
-2024,1,14,Bub Carrington,Portland Trail Blazers,1385436801
-2024,1,15,Kel'el Ware,Miami Heat,1385436801
-2024,1,16,Jared McCain,Philadelphia 76ers,1385436801
-2024,1,17,Dalton Knecht,Los Angeles Lakers,1385436801
-2024,1,18,Tristan da Silva,Orlando Magic,1385436801
-2024,1,19,Ja'Kobe Walter,Toronto Raptors,1385436801
-2024,1,20,Jaylon Tyson,Cleveland Cavaliers,1385436801
-2024,1,21,Yves Missi,New Orleans Pelicans,1385436801
-2024,1,22,DaRon Holmes II,Phoenix Suns,1385436801
-2024,1,23,AJ Johnson,Milwaukee Bucks,1385436801
-2024,1,24,Kyshawn George,New York Knicks,1385436801
-2024,1,25,Pacôme Dadiet,New York Knicks,1385436801
-2024,1,26,Dillon Jones,Washington Wizards,1385436801
-2024,1,27,Terrence Shannon Jr.,Minnesota Timberwolves,1385436801
-2024,1,28,Ryan Dunn,Denver Nuggets,1385436801
-2024,1,29,Isaiah Collier,Utah Jazz,1385436801
-2024,1,30,Baylor Scheierman,Boston Celtics,1385436801
-2024,2,31,Jonathan Mogbo,Toronto Raptors,1385436801
-2024,2,32,Kyle Filipowski,Utah Jazz,1385436801
-2024,2,33,Tyler Smith,Milwaukee Bucks,1385436801
-2024,2,34,Tyler Kolek,Portland Trail Blazers,1385436801
-2024,2,35,Johnny Furphy,San Antonio Spurs,1385436801
-2024,2,36,Juan Núñez,Indiana Pacers,1385436801
-2024,2,37,Bobi Klintman,Minnesota Timberwolves,1385436801
-2024,2,38,Ajay Mitchell,New York Knicks,1385436801
-2024,2,39,Jaylen Wells,Memphis Grizzlies,1385436801
-2024,2,40,Oso Ighodaro,Portland Trail Blazers,1385436801
-2024,2,41,Adem Bona,Philadelphia 76ers,1385436801
-2024,2,42,KJ Simpson,Charlotte Hornets,1385436801
-2024,2,43,Nikola Đurišić,Miami Heat,1385436801
-2024,2,44,Pelle Larsson,Houston Rockets,1385436801
-2024,2,45,Jamal Shead,Sacramento Kings,1385436801
-2024,2,46,Cam Christie,Los Angeles Clippers,1385436801
-2024,2,47,Antonio Reeves,Orlando Magic,1385436801
-2024,2,48,Harrison Ingram,San Antonio Spurs,1385436801
-2024,2,49,Tristen Newton,Indiana Pacers,1385436801
-2024,2,50,Enrique Freeman,Indiana Pacers,1385436801
-2024,2,51,Melvin Ajinça,New York Knicks,1385436801
-2024,2,52,Quinten Post,Golden State Warriors,1385436801
-2024,2,53,Cam Spencer,Detroit Pistons,1385436801
-2024,2,54,Anton Watson,Boston Celtics,1385436801
-2024,2,55,Bronny James,Los Angeles Lakers,1385436801
-2024,2,56,Kevin McCullar Jr.,Phoenix Suns,1385436801
-2024,2,57,Ulrich Chomche,Memphis Grizzlies,1385436801
-2024,2,58,Ariel Hukporti,Dallas Mavericks,1385436801
-2025,1,1,Cooper Flagg,Dallas Mavericks,1385436969
-2025,1,2,Dylan Harper,San Antonio Spurs,1385436969
-2025,1,3,V.J. Edgecombe,Philadelphia 76ers,1385436969
-2025,1,4,Kon Knueppel,Charlotte Hornets,1385436969
-2025,1,5,Ace Bailey,Utah Jazz,1385436969
-2025,1,6,Tre Johnson,Washington Wizards,1385436969
-2025,1,7,Jeremiah Fears,New Orleans Pelicans,1385436969
-2025,1,8,Egor Dëmin,Brooklyn Nets,1385436969
-2025,1,9,Collin Murray-Boyles,Toronto Raptors,1385436969
-2025,1,10,Khaman Maluach,Houston Rockets,1385436969
-2025,1,11,Cedric Coward,Portland Trail Blazers,1385436969
-2025,1,12,Noa Essengue,Chicago Bulls,1385436969
-2025,1,13,Derik Queen,Atlanta Hawks,1385436969
-2025,1,14,Carter Bryant,San Antonio Spurs,1385436969
-2025,1,15,Thomas Sorber,Oklahoma City Thunder,1385436969
-2025,1,16,Yang Hansen,Memphis Grizzlies,1385436969
-2025,1,17,Joan Beringer,Minnesota Timberwolves,1385436969
-2025,1,18,Walter Clayton Jr.,Washington Wizards,1385436969
-2025,1,19,Nolan Traoré,Brooklyn Nets,1385436969
-2025,1,20,Kasparas Jakučionis,Miami Heat,1385436969
-2025,1,21,Will Riley,Utah Jazz,1385436969
-2025,1,22,Drake Powell,Atlanta Hawks,1385436969
-2025,1,23,Asa Newell,New Orleans Pelicans,1385436969
-2025,1,24,Nique Clifford,Oklahoma City Thunder,1385436969
-2025,1,25,Jase Richardson,Orlando Magic,1385436969
-2025,1,26,Ben Saraf,Brooklyn Nets,1385436969
-2025,1,27,Danny Wolf,Brooklyn Nets,1385436969
-2025,1,28,Hugo González,Boston Celtics,1385436969
-2025,1,29,Liam McNeeley,Phoenix Suns,1385436969
-2025,1,30,Yanic Konan Niederhäuser,Los Angeles Clippers,1385436969
-2025,2,31,Rasheer Fleming,Minnesota Timberwolves,1385436969
-2025,2,32,Noah Penda,Boston Celtics,1385436969
-2025,2,33,Sion James,Charlotte Hornets,1385436969
-2025,2,34,Ryan Kalkbrenner,Charlotte Hornets,1385436969
-2025,2,35,Johni Broome,Philadelphia 76ers,1385436969
-2025,2,36,Adou Thiero,Brooklyn Nets,1385436969
-2025,2,37,Chaz Lanier,Detroit Pistons,1385436969
-2025,2,38,Kam Jones,San Antonio Spurs,1385436969
-2025,2,39,Alijah Martin,Toronto Raptors,1385436969
-2025,2,40,Micah Peavy,Washington Wizards,1385436969
-2025,2,41,Koby Brea,Golden State Warriors,1385436969
-2025,2,42,Maxime Raynaud,Sacramento Kings,1385436969
-2025,2,43,Jamir Watkins,Utah Jazz,1385436969
-2025,2,44,Brooks Barnhizer,Oklahoma City Thunder,1385436969
-2025,2,45,Rocco Zikarsky,Chicago Bulls,1385436969
-2025,2,46,Amari Williams,Orlando Magic,1385436969
-2025,2,47,Bogoljub Marković,Milwaukee Bucks,1385436969
-2025,2,48,Javon Small,Memphis Grizzlies,1385436969
-2025,2,49,Tyrese Proctor,Cleveland Cavaliers,1385436969
-2025,2,50,Kobe Sanders,New York Knicks,1385436969
-2025,2,51,Mohamed Diawara,Los Angeles Clippers,1385436969
-2025,2,52,Alex Toohey,Phoenix Suns,1385436969
-2025,2,53,John Tonje,Utah Jazz,1385436969
-2025,2,54,Taelon Peter,Indiana Pacers,1385436969
-2025,2,55,Lachlan Olbrich,Los Angeles Lakers,1385436969
-2025,2,56,Will Richard,Memphis Grizzlies,1385436969
-2025,2,57,Max Shulga,Orlando Magic,1385436969
-2025,2,58,Saliou Niang,Cleveland Cavaliers,1385436969
-2025,2,59,Jahmai Mashack,Houston Rockets,1385436969
-2026,1,1,AJ Dybantsa,Washington Wizards,1386609989
-2026,1,2,Darryn Peterson,Utah Jazz,1386609989
-2026,1,3,Cameron Boozer,Memphis Grizzlies,1386609989
-2026,1,4,Caleb Wilson,Chicago Bulls,1386609989
-2026,1,5,Keaton Wagler,Los Angeles Clippers,1386609989
-2026,1,6,Mikel Brown Jr.,Brooklyn Nets,1386609989
-2026,1,7,Darius Acuff Jr.,Sacramento Kings,1386609989
-2026,1,8,Kingston Flemings,Atlanta Hawks,1386609989
-2026,1,9,Morez Johnson Jr.,Dallas Mavericks,1386609989
-2026,1,10,Brayden Burries,Milwaukee Bucks,1386609989
-2026,1,11,Yaxel Lendeborg,Golden State Warriors,1386609989
-2026,1,12,Aday Mara,Oklahoma City Thunder,1386609989
-2026,1,13,Nate Ament,Miami Heat,1386609989
-2026,1,14,Hannes Steinbach,Charlotte Hornets,1386609989
-2026,1,15,Dailyn Swain,Chicago Bulls,1386609989
-2026,1,16,Bennett Stirtz,Memphis Grizzlies,1386609989
-2026,1,17,Ebuka Okorie,Oklahoma City Thunder,1386609989
-2026,1,18,Christian Anderson Jr.,Charlotte Hornets,1386609989
-2026,1,19,Allen Graves,Toronto Raptors,1386609989
-2026,1,20,Jayden Quaintance,San Antonio Spurs,1386609989
-2026,1,21,Karim López,Detroit Pistons,1386609989
-2026,1,22,Labaron Philon Jr.,Philadelphia 76ers,1386609989
-2026,1,23,Zuby Ejiofor,Atlanta Hawks,1386609989
-2026,1,24,Cameron Carr,New York Knicks,1386609989
-2026,1,25,Sergio de Larrea,Los Angeles Lakers,1386609989
-2026,1,26,Tarris Reed Jr.,Denver Nuggets,1386609989
-2026,1,27,Chris Cenac Jr.,Boston Celtics,1386609989
-2026,1,28,Joshua Jefferson,Minnesota Timberwolves,1386609989
-2026,1,29,Alex Karaban,Cleveland Cavaliers,1386609989
-2026,1,30,Koa Peat,Dallas Mavericks,1386609989
-2026,2,31,Bruce Thornton,New York Knicks,1386609989
-2026,2,32,Richie Saunders,Memphis Grizzlies,1386609989
-2026,2,33,Isaiah Evans,Brooklyn Nets,1386609989
-2026,2,34,Meleek Thomas,Sacramento Kings,1386609989
-2026,2,35,Trevon Brazile,San Antonio Spurs,1386609989
-2026,2,36,Baba Miller,Los Angeles Clippers,1386609989
-2026,2,37,Ryan Conwell,Oklahoma City Thunder,1386609989
-2026,2,38,Braden Smith,Chicago Bulls,1386609989
-2026,2,39,Jack Kayil,Houston Rockets,1386609989
-2026,2,40,Dillon Mitchell,Boston Celtics,1386609989
-2026,2,41,Otega Oweh,Miami Heat,1386609989
-2026,2,42,Ja'Kobi Gillespie,San Antonio Spurs,1386609989
-2026,2,43,Tyler Bilodeau,Brooklyn Nets,1386609989
-2026,2,44,Maliq Brown,San Antonio Spurs,1386609989
-2026,2,45,Emanuel Sharp,Sacramento Kings,1386609989
-2026,2,46,Felix Okpara,Orlando Magic,1386609989
-2026,2,47,Tyler Nickel,Phoenix Suns,1386609989
-2026,2,48,Tobi Lawal,Dallas Mavericks,1386609989
-2026,2,49,Bryce Hopkins,Denver Nuggets,1386609989
-2026,2,50,Jaden Bradley,Toronto Raptors,1386609989
-2026,2,51,Izaiyah Nelson,Washington Wizards,1386609989
-2026,2,52,Henri Veesaar,Los Angeles Clippers,1386609989
-2026,2,53,Ugonna Onyenso,Houston Rockets,1386609989
-2026,2,54,Lajae Jones,Golden State Warriors,1386609989
-2026,2,55,Nick Martinelli,New York Knicks,1386609989
-2026,2,56,Vsevolod Ishchenko,Chicago Bulls,1386609989
-2026,2,57,Narcisse Ngoy,Atlanta Hawks,1386609989
-2026,2,58,Jaron Pierre Jr.,New Orleans Pelicans,1386609989
-2026,2,59,Trey Kaufman-Renn,Minnesota Timberwolves,1386609989
-2026,2,60,Malique Lewis,Washington Wizards,1386609989
+season,round,overall_pick,athlete_display_name,team,source_revid,wikipedia_name
+2003,1,1,LeBron James,Cleveland Cavaliers,1377525423,LeBron James
+2003,1,2,Darko Miličić,Detroit Pistons,1377525423,Darko Miličić
+2003,1,3,Carmelo Anthony,Denver Nuggets,1377525423,Carmelo Anthony
+2003,1,4,Chris Bosh,Toronto Raptors,1377525423,Chris Bosh
+2003,1,5,Dwyane Wade,Miami Heat,1377525423,Dwyane Wade
+2003,1,6,Chris Kaman,Los Angeles Clippers,1377525423,Chris Kaman
+2003,1,7,Kirk Hinrich,Chicago Bulls,1377525423,Kirk Hinrich
+2003,1,8,T.J. Ford,Milwaukee Bucks,1377525423,T.J. Ford
+2003,1,9,Michael Sweetney,New York Knicks,1377525423,Michael Sweetney
+2003,1,10,Jarvis Hayes,Washington Wizards,1377525423,Jarvis Hayes
+2003,1,11,Mickaël Piétrus,Golden State Warriors,1377525423,Mickaël Piétrus
+2003,1,12,Nick Collison,Seattle SuperSonics,1377525423,Nick Collison
+2003,1,13,Marcus Banks,Memphis Grizzlies,1377525423,Marcus Banks
+2003,1,14,Luke Ridnour,Seattle SuperSonics,1377525423,Luke Ridnour
+2003,1,15,Reece Gaines,Orlando Magic,1377525423,Reece Gaines
+2003,1,16,Troy Bell,Boston Celtics,1377525423,Troy Bell
+2003,1,17,Žarko Čabarkapa,Phoenix Suns,1377525423,Žarko Čabarkapa
+2003,1,18,David West,New Orleans Hornets,1377525423,David West
+2003,1,19,Sasha Pavlović,Utah Jazz,1377525423,Sasha Pavlović
+2003,1,20,Dahntay Jones,Boston Celtics,1377525423,Dahntay Jones
+2003,1,21,Boris Diaw,Atlanta Hawks,1377525423,Boris Diaw
+2003,1,22,Zoran Planinić,New Jersey Nets,1377525423,Zoran Planinić
+2003,1,23,Travis Outlaw,Portland Trail Blazers,1377525423,Travis Outlaw
+2003,1,24,Brian Cook,Los Angeles Lakers,1377525423,Brian Cook
+2003,1,25,Carlos Delfino,Detroit Pistons,1377525423,Carlos Delfino
+2003,1,26,Ndudi Ebi,Minnesota Timberwolves,1377525423,Ndudi Ebi
+2003,1,27,Kendrick Perkins,Memphis Grizzlies,1377525423,Kendrick Perkins
+2003,1,28,Leandro Barbosa,San Antonio Spurs,1377525423,Leandro Barbosa
+2003,1,29,Josh Howard,Dallas Mavericks,1377525423,Josh Howard
+2003,2,30,Maciej Lampe,New York Knicks,1377525423,Maciej Lampe
+2003,2,31,Jason Kapono,Cleveland Cavaliers,1377525423,Jason Kapono
+2003,2,32,Luke Walton,Los Angeles Lakers,1377525423,Luke Walton
+2003,2,33,Jerome Beasley,Miami Heat,1377525423,Jerome Beasley
+2003,2,34,Sofoklis Schortsanitis,Los Angeles Clippers,1377525423,Sofoklis Schortsanitis
+2003,2,35,Szymon Szewczyk,Milwaukee Bucks,1377525423,Szymon Szewczyk
+2003,2,36,Mario Austin,Chicago Bulls,1377525423,Mario Austin
+2003,2,37,Travis Hansen,Atlanta Hawks,1377525423,Travis Hansen
+2003,2,38,Steve Blake,Washington Wizards,1377525423,Steve Blake
+2003,2,39,Slavko Vraneš,New York Knicks,1377525423,Slavko Vraneš
+2003,2,40,Derrick Zimmerman,Golden State Warriors,1377525423,Derrick Zimmerman
+2003,2,41,Willie Green,Seattle SuperSonics,1377525423,Willie Green
+2003,2,42,Zaza Pachulia,Orlando Magic,1377525423,Zaza Pachulia
+2003,2,43,Keith Bogans,Milwaukee Bucks,1377525423,Keith Bogans
+2003,2,44,Malick Badiane,Houston Rockets,1377525423,Malick Badiane
+2003,2,45,Matt Bonner,Chicago Bulls,1377525423,Matt Bonner
+2003,2,46,Sani Bečirović,Denver Nuggets,1377525423,Sani Bečirović
+2003,2,47,Mo Williams,Utah Jazz,1377525423,Mo Williams
+2003,2,48,James Lang,New Orleans Hornets,1377525423,James Lang
+2003,2,49,James Jones,Indiana Pacers,1377525423,James Jones
+2003,2,50,Paccelis Morlende,Philadelphia 76ers,1377525423,Paccelis Morlende
+2003,2,51,Kyle Korver,New Jersey Nets,1377525423,Kyle Korver
+2003,2,52,Remon van de Hare,Toronto Raptors,1377525423,Remon van de Hare
+2003,2,53,Tommy Smith,Chicago Bulls,1377525423,Tommy Smith
+2003,2,54,Nedžad Sinanović,Portland Trail Blazers,1377525423,Nedžad Sinanović
+2003,2,55,Rick Rickert,Minnesota Timberwolves,1377525423,Rick Rickert
+2003,2,56,Brandon Hunter,Boston Celtics,1377525423,Brandon Hunter
+2003,2,57,Xue Yuyang,Dallas Mavericks,1377525423,Xue Yuyang
+2003,2,58,Andreas Glyniadakis,Detroit Pistons,1377525423,Andreas Glyniadakis
+2004,1,1,Dwight Howard,Orlando Magic,1376980607,Dwight Howard
+2004,1,2,Emeka Okafor,Charlotte Bobcats,1376980607,Emeka Okafor
+2004,1,3,Ben Gordon,Chicago Bulls,1376980607,Ben Gordon
+2004,1,4,Shaun Livingston,Los Angeles Clippers,1376980607,Shaun Livingston
+2004,1,5,Devin Harris,Washington Wizards,1376980607,Devin Harris
+2004,1,6,Josh Childress,Atlanta Hawks,1376980607,Josh Childress
+2004,1,7,Luol Deng,Phoenix Suns,1376980607,Luol Deng
+2004,1,8,Rafael Araújo,Toronto Raptors,1376980607,Rafael Araújo
+2004,1,9,Andre Iguodala,Philadelphia 76ers,1376980607,Andre Iguodala
+2004,1,10,Luke Jackson,Cleveland Cavaliers,1376980607,Luke Jackson
+2004,1,11,Andris Biedriņš,Golden State Warriors,1376980607,Andris Biedriņš
+2004,1,12,Robert Swift,Seattle SuperSonics,1376980607,Robert Swift
+2004,1,13,Sebastian Telfair,Portland Trail Blazers,1376980607,Sebastian Telfair
+2004,1,14,Kris Humphries,Utah Jazz,1376980607,Kris Humphries
+2004,1,15,Al Jefferson,Boston Celtics,1376980607,Al Jefferson
+2004,1,16,Kirk Snyder,Utah Jazz,1376980607,Kirk Snyder
+2004,1,17,Josh Smith,Atlanta Hawks,1376980607,Josh Smith
+2004,1,18,J.R. Smith,New Orleans Hornets,1376980607,J.R. Smith
+2004,1,19,Dorell Wright,Miami Heat,1376980607,Dorell Wright
+2004,1,20,Jameer Nelson,Denver Nuggets,1376980607,Jameer Nelson
+2004,1,21,Pavel Podkolzin,Utah Jazz,1376980607,Pavel Podkolzin
+2004,1,22,Victor Khryapa,New Jersey Nets,1376980607,Victor Khryapa
+2004,1,23,Sergei Monia,Portland Trail Blazers,1376980607,Sergei Monia
+2004,1,24,Delonte West,Boston Celtics,1376980607,Delonte West
+2004,1,25,Tony Allen,Boston Celtics,1376980607,Tony Allen
+2004,1,26,Kevin Martin,Sacramento Kings,1376980607,Kevin Martin
+2004,1,27,Sasha Vujacic,Los Angeles Lakers,1376980607,Saša Vujačić
+2004,1,28,Beno Udrih,San Antonio Spurs,1376980607,Beno Udrih
+2004,1,29,David Harrison,Indiana Pacers,1376980607,David Harrison
+2004,2,30,Anderson Varejão,Orlando Magic,1376980607,Anderson Varejão
+2004,2,31,Jackson Vroman,Chicago Bulls,1376980607,Jackson Vroman
+2004,2,32,Peter John Ramos,Washington Wizards,1376980607,Peter John Ramos
+2004,2,33,Lionel Chalmers,Los Angeles Clippers,1376980607,Lionel Chalmers
+2004,2,34,Donta Smith,Atlanta Hawks,1376980607,Donta Smith
+2004,2,35,Andre Emmett,Seattle SuperSonics,1376980607,Andre Emmett
+2004,2,36,Antonio Burks,Orlando Magic,1376980607,Antonio Burks
+2004,2,37,Royal Ivey,Atlanta Hawks,1376980607,Royal Ivey
+2004,2,38,Chris Duhon,Chicago Bulls,1376980607,Chris Duhon
+2004,2,39,Albert Miralles,Toronto Raptors,1376980607,Albert Miralles
+2004,2,40,Justin Reed,Boston Celtics,1376980607,Justin Reed
+2004,2,41,David Young,Seattle SuperSonics,1376980607,David Young
+2004,2,42,Viktor Sanikidze,Atlanta Hawks,1376980607,Viktor Sanikidze
+2004,2,43,Trevor Ariza,New York Knicks,1376980607,Trevor Ariza
+2004,2,44,Tim Pickett,New Orleans Hornets,1376980607,Tim Pickett
+2004,2,45,Bernard Robinson,Charlotte Bobcats,1376980607,Bernard Robinson
+2004,2,46,Ha Seung-Jin,Portland Trail Blazers,1376980607,Ha Seung-Jin
+2004,2,47,Pape Sow,Miami Heat,1376980607,Pape Sow
+2004,2,48,Ricky Minard,Sacramento Kings,1376980607,Ricky Minard
+2004,2,49,Serhiy Lishchuk,Memphis Grizzlies,1376980607,Serhiy Lishchuk
+2004,2,50,Vasileios Spanoulis,Dallas Mavericks,1376980607,Vassilis Spanoulis
+2004,2,51,Christian Drejer,New Jersey Nets,1376980607,Christian Drejer
+2004,2,52,Romain Sato,San Antonio Spurs,1376980607,Romain Sato
+2004,2,53,Matt Freije,Miami Heat,1376980607,Matt Freije
+2004,2,54,Rickey Paulding,Detroit Pistons,1376980607,Rickey Paulding
+2004,2,55,Luis Alberto Flores,Houston Rockets,1376980607,Luis Flores
+2004,2,56,Marcus Douthit,Los Angeles Lakers,1376980607,Marcus Douthit
+2004,2,57,Sergei Karaulov,San Antonio Spurs,1376980607,Sergei Karaulov
+2004,2,58,Blake Stepp,Minnesota Timberwolves,1376980607,Blake Stepp
+2004,2,59,Rashad Wright,Indiana Pacers,1376980607,Rashad Wright
+2005,1,1,Andrew Bogut,Milwaukee Bucks,1376980864,Andrew Bogut
+2005,1,2,Marvin Williams,Atlanta Hawks,1376980864,Marvin Williams
+2005,1,3,Deron Williams,Utah Jazz,1376980864,Deron Williams
+2005,1,4,Chris Paul,New Orleans Hornets,1376980864,Chris Paul
+2005,1,5,Raymond Felton,Charlotte Bobcats,1376980864,Raymond Felton
+2005,1,6,Martell Webster,Portland Trail Blazers,1376980864,Martell Webster
+2005,1,7,Charlie Villanueva,Toronto Raptors,1376980864,Charlie Villanueva
+2005,1,8,Channing Frye,New York Knicks,1376980864,Channing Frye
+2005,1,9,Ike Diogu,Golden State Warriors,1376980864,Ike Diogu
+2005,1,10,Andrew Bynum,Los Angeles Lakers,1376980864,Andrew Bynum
+2005,1,11,Fran Vázquez,Orlando Magic,1376980864,Fran Vázquez
+2005,1,12,Yaroslav Korolev,Los Angeles Clippers,1376980864,Yaroslav Korolev
+2005,1,13,Sean May,Charlotte Bobcats,1376980864,Sean May
+2005,1,14,Rashad McCants,Minnesota Timberwolves,1376980864,Rashad McCants
+2005,1,15,Antoine Wright,New Jersey Nets,1376980864,Antoine Wright
+2005,1,16,Joey Graham,Toronto Raptors,1376980864,Joey Graham
+2005,1,17,Danny Granger,Indiana Pacers,1376980864,Danny Granger
+2005,1,18,Gerald Green,Boston Celtics,1376980864,Gerald Green
+2005,1,19,Hakim Warrick,Memphis Grizzlies,1376980864,Hakim Warrick
+2005,1,20,Julius Hodge,Denver Nuggets,1376980864,Julius Hodge
+2005,1,21,Nate Robinson,Phoenix Suns,1376980864,Nate Robinson
+2005,1,22,Jarrett Jack,Denver Nuggets,1376980864,Jarrett Jack
+2005,1,23,Francisco García,Sacramento Kings,1376980864,Francisco García
+2005,1,24,Luther Head,Houston Rockets,1376980864,Luther Head
+2005,1,25,Johan Petro,Seattle SuperSonics,1376980864,Johan Petro
+2005,1,26,Jason Maxiell,Detroit Pistons,1376980864,Jason Maxiell
+2005,1,27,Linas Kleiza,Portland Trail Blazers,1376980864,Linas Kleiza
+2005,1,28,Ian Mahinmi,San Antonio Spurs,1376980864,Ian Mahinmi
+2005,1,29,Wayne Simien,Miami Heat,1376980864,Wayne Simien
+2005,1,30,David Lee,New York Knicks,1376980864,David Lee
+2005,2,31,Salim Stoudamire,Atlanta Hawks,1376980864,Salim Stoudamire
+2005,2,32,Daniel Ewing,Los Angeles Clippers,1376980864,Daniel Ewing
+2005,2,33,Brandon Bass,New Orleans Hornets,1376980864,Brandon Bass
+2005,2,34,C.J. Miles,Utah Jazz,1376980864,C.J. Miles
+2005,2,35,Ricky Sánchez,Portland Trail Blazers,1376980864,Ricky Sánchez
+2005,2,36,Ersan İlyasova,Milwaukee Bucks,1376980864,Ersan İlyasova
+2005,2,37,Ronny Turiaf,Los Angeles Lakers,1376980864,Ronny Turiaf
+2005,2,38,Travis Diener,Orlando Magic,1376980864,Travis Diener
+2005,2,39,Von Wafer,Los Angeles Lakers,1376980864,Von Wafer
+2005,2,40,Monta Ellis,Golden State Warriors,1376980864,Monta Ellis
+2005,2,41,Roko Ukić,Toronto Raptors,1376980864,Roko Ukić
+2005,2,42,Chris Taft,Golden State Warriors,1376980864,Chris Taft
+2005,2,43,Mile Ilić,New Jersey Nets,1376980864,Mile Ilić
+2005,2,44,Martynas Andriuškevičius,Orlando Magic,1376980864,Martynas Andriuškevičius
+2005,2,45,Lou Williams,Philadelphia 76ers,1376980864,Lou Williams
+2005,2,46,Erazem Lorbek,Indiana Pacers,1376980864,Erazem Lorbek
+2005,2,47,Bracey Wright,Minnesota Timberwolves,1376980864,Bracey Wright
+2005,2,48,Mickaël Gelabale,Seattle SuperSonics,1376980864,Mickaël Gelabale
+2005,2,49,Andray Blatche,Washington Wizards,1376980864,Andray Blatche
+2005,2,50,Ryan Gomes,Boston Celtics,1376980864,Ryan Gomes
+2005,2,51,Robert Whaley,Utah Jazz,1376980864,Robert Whaley
+2005,2,52,Axel Hervelle,Denver Nuggets,1376980864,Axel Hervelle
+2005,2,53,Orien Greene,Boston Celtics,1376980864,Orien Greene
+2005,2,54,Dijon Thompson,New York Knicks,1376980864,Dijon Thompson
+2005,2,55,Lawrence Roberts,Seattle SuperSonics,1376980864,Lawrence Roberts
+2005,2,56,Amir Johnson,Detroit Pistons,1376980864,Amir Johnson
+2005,2,57,Marcin Gortat,Phoenix Suns,1376980864,Marcin Gortat
+2005,2,58,Uroš Slokar,Toronto Raptors,1376980864,Uroš Slokar
+2005,2,59,Cenk Akyol,Atlanta Hawks,1376980864,Cenk Akyol
+2005,2,60,Alex Acker,Detroit Pistons,1376980864,Alex Acker
+2006,1,1,Andrea Bargnani,Toronto Raptors,1376981997,Andrea Bargnani
+2006,1,2,LaMarcus Aldridge,Chicago Bulls,1376981997,LaMarcus Aldridge
+2006,1,3,Adam Morrison,Charlotte Bobcats,1376981997,Adam Morrison
+2006,1,4,Tyrus Thomas,Portland Trail Blazers,1376981997,Tyrus Thomas
+2006,1,5,Shelden Williams,Atlanta Hawks,1376981997,Shelden Williams
+2006,1,6,Brandon Roy,Minnesota Timberwolves,1376981997,Brandon Roy
+2006,1,7,Randy Foye,Boston Celtics,1376981997,Randy Foye
+2006,1,8,Rudy Gay,Houston Rockets,1376981997,Rudy Gay
+2006,1,9,Patrick O'Bryant,Golden State Warriors,1376981997,Patrick O'Bryant
+2006,1,10,Mouhamed Sene,Seattle SuperSonics,1376981997,Mouhamed Sene
+2006,1,11,JJ Redick,Orlando Magic,1376981997,JJ Redick
+2006,1,12,Hilton Armstrong,New Orleans Hornets,1376981997,Hilton Armstrong
+2006,1,13,Thabo Sefolosha,Philadelphia 76ers,1376981997,Thabo Sefolosha
+2006,1,14,Ronnie Brewer,Utah Jazz,1376981997,Ronnie Brewer
+2006,1,15,Cedric Simmons,New Orleans Hornets,1376981997,Cedric Simmons
+2006,1,16,Rodney Carney,Chicago Bulls,1376981997,Rodney Carney
+2006,1,17,Shawne Williams,Indiana Pacers,1376981997,Shawne Williams
+2006,1,18,Oleksiy Pecherov,Washington Wizards,1376981997,Oleksiy Pecherov
+2006,1,19,Quincy Douby,Sacramento Kings,1376981997,Quincy Douby
+2006,1,20,Renaldo Balkman,New York Knicks,1376981997,Renaldo Balkman
+2006,1,21,Rajon Rondo,Phoenix Suns,1376981997,Rajon Rondo
+2006,1,22,Marcus Williams,New Jersey Nets,1376981997,Marcus Williams
+2006,1,23,Josh Boone,New Jersey Nets,1376981997,Josh Boone
+2006,1,24,Kyle Lowry,Memphis Grizzlies,1376981997,Kyle Lowry
+2006,1,25,Shannon Brown,Cleveland Cavaliers,1376981997,Shannon Brown
+2006,1,26,Jordan Farmar,Los Angeles Lakers,1376981997,Jordan Farmar
+2006,1,27,Sergio Rodríguez,Phoenix Suns,1376981997,Sergio Rodríguez
+2006,1,28,Maurice Ager,Dallas Mavericks,1376981997,Maurice Ager
+2006,1,29,Mardy Collins,New York Knicks,1376981997,Mardy Collins
+2006,1,30,Joel Freeland,Portland Trail Blazers,1376981997,Joel Freeland
+2006,2,31,James White,Portland Trail Blazers,1376981997,James White
+2006,2,32,Steve Novak,Houston Rockets,1376981997,Steve Novak
+2006,2,33,Solomon Jones,Atlanta Hawks,1376981997,Solomon Jones
+2006,2,34,Paul Davis,Los Angeles Clippers,1376981997,Paul Davis
+2006,2,35,P.J. Tucker,Toronto Raptors,1376981997,P.J. Tucker
+2006,2,36,Craig Smith,Minnesota Timberwolves,1376981997,Craig Smith
+2006,2,37,Bobby Jones,Minnesota Timberwolves,1376981997,Bobby Jones
+2006,2,38,Kosta Perović,Golden State Warriors,1376981997,Kosta Perović
+2006,2,39,David Noel,Milwaukee Bucks,1376981997,David Noel
+2006,2,40,Denham Brown,Seattle SuperSonics,1376981997,Denham Brown
+2006,2,41,James Augustine,Orlando Magic,1376981997,James Augustine
+2006,2,42,Daniel Gibson,Cleveland Cavaliers,1376981997,Daniel Gibson
+2006,2,43,Marcus Vinicius,New Orleans Hornets,1376981997,Marcus Vinicius
+2006,2,44,Lior Eliyahu,Orlando Magic,1376981997,Lior Eliyahu
+2006,2,45,Alexander Johnson,Indiana Pacers,1376981997,Alexander Johnson
+2006,2,46,Dee Brown,Utah Jazz,1376981997,Dee Brown
+2006,2,47,Paul Millsap,Utah Jazz,1376981997,Paul Millsap
+2006,2,48,Vladimir Veremeenko,Washington Wizards,1376981997,Vladimir Veremeenko
+2006,2,49,Leon Powe,Denver Nuggets,1376981997,Leon Powe
+2006,2,50,Ryan Hollins,Charlotte Bobcats,1376981997,Ryan Hollins
+2006,2,51,Cheikh Samb,Los Angeles Lakers,1376981997,Cheikh Samb
+2006,2,52,Guillermo Diaz,Los Angeles Clippers,1376981997,Guillermo Diaz
+2006,2,53,Yotam Halperin,Seattle SuperSonics,1376981997,Yotam Halperin
+2006,2,54,Hassan Adams,New Jersey Nets,1376981997,Hassan Adams
+2006,2,55,Ejike Ugboaja,Cleveland Cavaliers,1376981997,Ejike Ugboaja
+2006,2,56,Edin Bavčić,Toronto Raptors,1376981997,Edin Bavčić
+2006,2,57,Loukas Mavrokefalidis,Minnesota Timberwolves,1376981997,Loukas Mavrokefalidis
+2006,2,58,J.R. Pinnock,Dallas Mavericks,1376981997,J.R. Pinnock
+2006,2,59,Damir Markota,San Antonio Spurs,1376981997,Damir Markota
+2006,2,60,Will Blalock,Detroit Pistons,1376981997,Will Blalock
+2007,1,1,Greg Oden,Portland Trail Blazers,1376994950,Greg Oden
+2007,1,2,Kevin Durant,Seattle SuperSonics,1376994950,Kevin Durant
+2007,1,3,Al Horford,Atlanta Hawks,1376994950,Al Horford
+2007,1,4,Mike Conley,Memphis Grizzlies,1376994950,Mike Conley
+2007,1,5,Jeff Green,Boston Celtics,1376994950,Jeff Green
+2007,1,6,Yi Jianlian,Milwaukee Bucks,1376994950,Yi Jianlian
+2007,1,7,Corey Brewer,Minnesota Timberwolves,1376994950,Corey Brewer
+2007,1,8,Brandan Wright,Charlotte Bobcats,1376994950,Brandan Wright
+2007,1,9,Joakim Noah,Chicago Bulls,1376994950,Joakim Noah
+2007,1,10,Spencer Hawes,Sacramento Kings,1376994950,Spencer Hawes
+2007,1,11,Acie Law,Atlanta Hawks,1376994950,Acie Law
+2007,1,12,Thaddeus Young,Philadelphia 76ers,1376994950,Thaddeus Young
+2007,1,13,Julian Wright,New Orleans Hornets,1376994950,Julian Wright
+2007,1,14,Al Thornton,Los Angeles Clippers,1376994950,Al Thornton
+2007,1,15,Rodney Stuckey,Detroit Pistons,1376994950,Rodney Stuckey
+2007,1,16,Nick Young,Washington Wizards,1376994950,Nick Young
+2007,1,17,Sean Williams,New Jersey Nets,1376994950,Sean Williams
+2007,1,18,Marco Belinelli,Golden State Warriors,1376994950,Marco Belinelli
+2007,1,19,Javaris Crittenton,Los Angeles Lakers,1376994950,Javaris Crittenton
+2007,1,20,Jason Smith,Miami Heat,1376994950,Jason Smith
+2007,1,21,Daequan Cook,Philadelphia 76ers,1376994950,Daequan Cook
+2007,1,22,Jared Dudley,Charlotte Bobcats,1376994950,Jared Dudley
+2007,1,23,Wilson Chandler,New York Knicks,1376994950,Wilson Chandler
+2007,1,24,Rudy Fernández,Phoenix Suns,1376994950,Rudy Fernández
+2007,1,25,Morris Almond,Utah Jazz,1376994950,Morris Almond
+2007,1,26,Aaron Brooks,Houston Rockets,1376994950,Aaron Brooks
+2007,1,27,Arron Afflalo,Detroit Pistons,1376994950,Arron Afflalo
+2007,1,28,Tiago Splitter,San Antonio Spurs,1376994950,Tiago Splitter
+2007,1,29,Alando Tucker,Phoenix Suns,1376994950,Alando Tucker
+2007,1,30,Petteri Koponen,Philadelphia 76ers,1376994950,Petteri Koponen
+2007,2,31,Carl Landry,Seattle SuperSonics,1376994950,Carl Landry
+2007,2,32,Gabe Pruitt,Boston Celtics,1376994950,Gabe Pruitt
+2007,2,33,Marcus Williams,San Antonio Spurs,1376994950,Marcus Williams
+2007,2,34,Nick Fazekas,Dallas Mavericks,1376994950,Nick Fazekas
+2007,2,35,Glen Davis,Seattle SuperSonics,1376994950,Glen Davis
+2007,2,36,Jermareo Davidson,Golden State Warriors,1376994950,Jermareo Davidson
+2007,2,37,Josh McRoberts,Portland Trail Blazers,1376994950,Josh McRoberts
+2007,2,38,Kyrylo Fesenko,Philadelphia 76ers,1376994950,Kyrylo Fesenko
+2007,2,39,Stanko Barać,Miami Heat,1376994950,Stanko Barać
+2007,2,40,Sun Yue,Los Angeles Lakers,1376994950,Sun Yue
+2007,2,41,Chris Richard,Minnesota Timberwolves,1376994950,Chris Richard
+2007,2,42,Derrick Byars,Portland Trail Blazers,1376994950,Derrick Byars
+2007,2,43,Adam Haluska,New Orleans Hornets,1376994950,Adam Haluska
+2007,2,44,Reyshawn Terry,Orlando Magic,1376994950,Reyshawn Terry
+2007,2,45,Jared Jordan,Los Angeles Clippers,1376994950,Jared Jordan
+2007,2,46,Stephane Lasme,Golden State Warriors,1376994950,Stephane Lasme
+2007,2,47,Dominic McGuire,Washington Wizards,1376994950,Dominic McGuire
+2007,2,48,Marc Gasol,Los Angeles Lakers,1376994950,Marc Gasol
+2007,2,49,Aaron Gray,Chicago Bulls,1376994950,Aaron Gray
+2007,2,50,Renaldas Seibutis,Dallas Mavericks,1376994950,Renaldas Seibutis
+2007,2,51,JamesOn Curry,Chicago Bulls,1376994950,JamesOn Curry
+2007,2,52,Taurean Green,Portland Trail Blazers,1376994950,Taurean Green
+2007,2,53,Demetris Nichols,Portland Trail Blazers,1376994950,Demetris Nichols
+2007,2,54,Brad Newley,Houston Rockets,1376994950,Brad Newley
+2007,2,55,Herbert Hill,Utah Jazz,1376994950,Herbert Hill
+2007,2,56,Ramon Sessions,Milwaukee Bucks,1376994950,Ramon Sessions
+2007,2,57,Sammy Mejia,Detroit Pistons,1376994950,Sammy Mejia
+2007,2,58,Georgios Printezis,San Antonio Spurs,1376994950,Georgios Printezis
+2007,2,59,D.J. Strawberry,Phoenix Suns,1376994950,D.J. Strawberry
+2007,2,60,Milovan Raković,Dallas Mavericks,1376994950,Milovan Raković
+2008,1,1,Derrick Rose,Chicago Bulls,1386303025,Derrick Rose
+2008,1,2,Michael Beasley,Miami Heat,1386303025,Michael Beasley
+2008,1,3,O.J. Mayo,Minnesota Timberwolves,1386303025,O.J. Mayo
+2008,1,4,Russell Westbrook,Seattle SuperSonics,1386303025,Russell Westbrook
+2008,1,5,Kevin Love,Memphis Grizzlies,1386303025,Kevin Love
+2008,1,6,Danilo Gallinari,New York Knicks,1386303025,Danilo Gallinari
+2008,1,7,Eric Gordon,Los Angeles Clippers,1386303025,Eric Gordon
+2008,1,8,Joe Alexander,Milwaukee Bucks,1386303025,Joe Alexander
+2008,1,9,D.J. Augustin,Charlotte Bobcats,1386303025,D.J. Augustin
+2008,1,10,Brook Lopez,New Jersey Nets,1386303025,Brook Lopez
+2008,1,11,Jerryd Bayless,Indiana Pacers,1386303025,Jerryd Bayless
+2008,1,12,Jason Thompson,Sacramento Kings,1386303025,Jason Thompson
+2008,1,13,Brandon Rush,Portland Trail Blazers,1386303025,Brandon Rush
+2008,1,14,Anthony Randolph,Golden State Warriors,1386303025,Anthony Randolph
+2008,1,15,Robin Lopez,Phoenix Suns,1386303025,Robin Lopez
+2008,1,16,Marreese Speights,Philadelphia 76ers,1386303025,Marreese Speights
+2008,1,17,Roy Hibbert,Toronto Raptors,1386303025,Roy Hibbert
+2008,1,18,JaVale McGee,Washington Wizards,1386303025,JaVale McGee
+2008,1,19,JJ Hickson,Cleveland Cavaliers,1386303025,JJ Hickson
+2008,1,20,Alexis Ajinça,Charlotte Bobcats,1386303025,Alexis Ajinça
+2008,1,21,Ryan Anderson,New Jersey Nets,1386303025,Ryan Anderson
+2008,1,22,Courtney Lee,Orlando Magic,1386303025,Courtney Lee
+2008,1,23,Kosta Koufos,Utah Jazz,1386303025,Kosta Koufos
+2008,1,24,Serge Ibaka,Seattle SuperSonics,1386303025,Serge Ibaka
+2008,1,25,Nicolas Batum,Houston Rockets,1386303025,Nicolas Batum
+2008,1,26,George Hill,San Antonio Spurs,1386303025,George Hill
+2008,1,27,Darrell Arthur,New Orleans Hornets,1386303025,Darrell Arthur
+2008,1,28,Donté Greene,Memphis Grizzlies,1386303025,Donté Greene
+2008,1,29,D.J. White,Detroit Pistons,1386303025,D.J. White
+2008,1,30,J.R. Giddens,Boston Celtics,1386303025,J.R. Giddens
+2008,2,31,Nikola Peković,Minnesota Timberwolves,1386303025,Nikola Peković
+2008,2,32,Walter Sharpe,Seattle SuperSonics,1386303025,Walter Sharpe
+2008,2,33,Joey Dorsey,Portland Trail Blazers,1386303025,Joey Dorsey
+2008,2,34,Mario Chalmers,Minnesota Timberwolves,1386303025,Mario Chalmers
+2008,2,35,DeAndre Jordan,Los Angeles Clippers,1386303025,DeAndre Jordan
+2008,2,36,Omer Asik,Portland Trail Blazers,1386303025,Ömer Aşık
+2008,2,37,Luc Mbah a Moute,Milwaukee Bucks,1386303025,Luc Mbah a Moute
+2008,2,38,Kyle Weaver,Charlotte Bobcats,1386303025,Kyle Weaver
+2008,2,39,Sonny Weems,Chicago Bulls,1386303025,Sonny Weems
+2008,2,40,Chris Douglas-Roberts,New Jersey Nets,1386303025,Chris Douglas-Roberts
+2008,2,41,Nathan Jawai,Indiana Pacers,1386303025,Nathan Jawai
+2008,2,42,Sean Singletary,Sacramento Kings,1386303025,Sean Singletary
+2008,2,43,Patrick Ewing Jr.,Sacramento Kings,1386303025,Patrick Ewing Jr.
+2008,2,44,Ante Tomić,Utah Jazz,1386303025,Ante Tomić
+2008,2,45,Goran Dragić,San Antonio Spurs,1386303025,Goran Dragić
+2008,2,46,Trent Plaisted,Seattle SuperSonics,1386303025,Trent Plaisted
+2008,2,47,Bill Walker,Washington Wizards,1386303025,Bill Walker
+2008,2,48,Malik Hairston,Phoenix Suns,1386303025,Malik Hairston
+2008,2,49,Richard Hendrix,Golden State Warriors,1386303025,Richard Hendrix
+2008,2,50,DeVon Hardin,Seattle SuperSonics,1386303025,DeVon Hardin
+2008,2,51,Shan Foster,Dallas Mavericks,1386303025,Shan Foster
+2008,2,52,Darnell Jackson,Miami Heat,1386303025,Darnell Jackson
+2008,2,53,Tadija Dragićević,Utah Jazz,1386303025,Tadija Dragićević
+2008,2,54,Maarty Leunen,Houston Rockets,1386303025,Maarty Leunen
+2008,2,55,Mike Taylor,Portland Trail Blazers,1386303025,Mike Taylor
+2008,2,56,Sasha Kaun,Seattle SuperSonics,1386303025,Sasha Kaun
+2008,2,57,James Gist,San Antonio Spurs,1386303025,James Gist
+2008,2,58,Joe Crawford,Los Angeles Lakers,1386303025,Joe Crawford
+2008,2,59,Deron Washington,Detroit Pistons,1386303025,Deron Washington
+2008,2,60,Semih Erden,Boston Celtics,1386303025,Semih Erden
+2009,1,1,Blake Griffin,Los Angeles Clippers,1376942992,Blake Griffin
+2009,1,2,Hasheem Thabeet,Memphis Grizzlies,1376942992,Hasheem Thabeet
+2009,1,3,James Harden,Oklahoma City Thunder,1376942992,James Harden
+2009,1,4,Tyreke Evans,Sacramento Kings,1376942992,Tyreke Evans
+2009,1,5,Ricky Rubio,Minnesota Timberwolves,1376942992,Ricky Rubio
+2009,1,6,Jonny Flynn,Minnesota Timberwolves,1376942992,Jonny Flynn
+2009,1,7,Stephen Curry,Golden State Warriors,1376942992,Stephen Curry
+2009,1,8,Jordan Hill,New York Knicks,1376942992,Jordan Hill
+2009,1,9,DeMar DeRozan,Toronto Raptors,1376942992,DeMar DeRozan
+2009,1,10,Brandon Jennings,Milwaukee Bucks,1376942992,Brandon Jennings
+2009,1,11,Terrence Williams,New Jersey Nets,1376942992,Terrence Williams
+2009,1,12,Gerald Henderson,Charlotte Bobcats,1376942992,Gerald Henderson
+2009,1,13,Tyler Hansbrough,Indiana Pacers,1376942992,Tyler Hansbrough
+2009,1,14,Earl Clark,Phoenix Suns,1376942992,Earl Clark
+2009,1,15,Austin Daye,Detroit Pistons,1376942992,Austin Daye
+2009,1,16,James Johnson,Chicago Bulls,1376942992,James Johnson
+2009,1,17,Jrue Holiday,Philadelphia 76ers,1376942992,Jrue Holiday
+2009,1,18,Ty Lawson,Minnesota Timberwolves,1376942992,Ty Lawson
+2009,1,19,Jeff Teague,Atlanta Hawks,1376942992,Jeff Teague
+2009,1,20,Eric Maynor,Utah Jazz,1376942992,Eric Maynor
+2009,1,21,Darren Collison,New Orleans Hornets,1376942992,Darren Collison
+2009,1,22,Víctor Claver,Portland Trail Blazers,1376942992,Víctor Claver
+2009,1,23,Omri Casspi,Sacramento Kings,1376942992,Omri Casspi
+2009,1,24,Byron Mullens,Dallas Mavericks,1376942992,Byron Mullens
+2009,1,25,Rodrigue Beaubois,Oklahoma City Thunder,1376942992,Rodrigue Beaubois
+2009,1,26,Taj Gibson,Chicago Bulls,1376942992,Taj Gibson
+2009,1,27,DeMarre Carroll,Memphis Grizzlies,1376942992,DeMarre Carroll
+2009,1,28,Wayne Ellington,Minnesota Timberwolves,1376942992,Wayne Ellington
+2009,1,29,Toney Douglas,Los Angeles Lakers,1376942992,Toney Douglas
+2009,1,30,Christian Eyenga,Cleveland Cavaliers,1376942992,Christian Eyenga
+2009,2,31,Jeff Pendergraph,Sacramento Kings,1376942992,Jeff Pendergraph
+2009,2,32,Jermaine Taylor,Washington Wizards,1376942992,Jermaine Taylor
+2009,2,33,Dante Cunningham,Portland Trail Blazers,1376942992,Dante Cunningham
+2009,2,34,Sergio Llull,Denver Nuggets,1376942992,Sergio Llull
+2009,2,35,DaJuan Summers,Detroit Pistons,1376942992,DaJuan Summers
+2009,2,36,Sam Young,Memphis Grizzlies,1376942992,Sam Young
+2009,2,37,DeJuan Blair,San Antonio Spurs,1376942992,DeJuan Blair
+2009,2,38,Jon Brockman,Portland Trail Blazers,1376942992,Jon Brockman
+2009,2,39,Jonas Jerebko,Detroit Pistons,1376942992,Jonas Jerebko
+2009,2,40,Derrick Brown,Charlotte Bobcats,1376942992,Derrick Brown
+2009,2,41,Jodie Meeks,Milwaukee Bucks,1376942992,Jodie Meeks
+2009,2,42,Patrick Beverley,Los Angeles Lakers,1376942992,Patrick Beverley
+2009,2,43,Marcus Thornton,Miami Heat,1376942992,Marcus Thornton
+2009,2,44,Chase Budinger,Detroit Pistons,1376942992,Chase Budinger
+2009,2,45,Nick Calathes,Minnesota Timberwolves,1376942992,Nick Calathes
+2009,2,46,Danny Green,Cleveland Cavaliers,1376942992,Danny Green
+2009,2,47,Henk Norel,Minnesota Timberwolves,1376942992,Henk Norel
+2009,2,48,Taylor Griffin,Phoenix Suns,1376942992,Taylor Griffin
+2009,2,49,Sergiy Gladyr,Atlanta Hawks,1376942992,Sergiy Gladyr
+2009,2,50,Goran Suton,Utah Jazz,1376942992,Goran Suton
+2009,2,51,Jack McClinton,San Antonio Spurs,1376942992,Jack McClinton
+2009,2,52,A.J. Price,Indiana Pacers,1376942992,A.J. Price
+2009,2,53,Nando de Colo,San Antonio Spurs,1376942992,Nando de Colo
+2009,2,54,Robert Vaden,Charlotte Bobcats,1376942992,Robert Vaden
+2009,2,55,Patty Mills,Portland Trail Blazers,1376942992,Patty Mills
+2009,2,56,Ahmad Nivins,Dallas Mavericks,1376942992,Ahmad Nivins
+2009,2,57,Emir Preldžić,Phoenix Suns,1376942992,Emir Preldžić
+2009,2,58,Lester Hudson,Boston Celtics,1376942992,Lester Hudson
+2009,2,59,Chinemelu Elonu,Los Angeles Lakers,1376942992,Chinemelu Elonu
+2009,2,60,Robert Dozier,Miami Heat,1376942992,Robert Dozier
+2010,1,1,John Wall,Washington Wizards,1386191266,John Wall
+2010,1,2,Evan Turner,Philadelphia 76ers,1386191266,Evan Turner
+2010,1,3,Derrick Favors,New Jersey Nets,1386191266,Derrick Favors
+2010,1,4,Wesley Johnson,Minnesota Timberwolves,1386191266,Wesley Johnson
+2010,1,5,DeMarcus Cousins,Sacramento Kings,1386191266,DeMarcus Cousins
+2010,1,6,Ekpe Udoh,Golden State Warriors,1386191266,Ekpe Udoh
+2010,1,7,Greg Monroe,Detroit Pistons,1386191266,Greg Monroe
+2010,1,8,Al-Farouq Aminu,Los Angeles Clippers,1386191266,Al-Farouq Aminu
+2010,1,9,Gordon Hayward,Utah Jazz,1386191266,Gordon Hayward
+2010,1,10,Paul George,Indiana Pacers,1386191266,Paul George
+2010,1,11,Cole Aldrich,New Orleans Hornets,1386191266,Cole Aldrich
+2010,1,12,Xavier Henry,Memphis Grizzlies,1386191266,Xavier Henry
+2010,1,13,Ed Davis,Toronto Raptors,1386191266,Ed Davis
+2010,1,14,Patrick Patterson,Houston Rockets,1386191266,Patrick Patterson
+2010,1,15,Larry Sanders,Milwaukee Bucks,1386191266,Larry Sanders
+2010,1,16,Luke Babbitt,Minnesota Timberwolves,1386191266,Luke Babbitt
+2010,1,17,Kevin Séraphin,Chicago Bulls,1386191266,Kevin Séraphin
+2010,1,18,Eric Bledsoe,Oklahoma City Thunder,1386191266,Eric Bledsoe
+2010,1,19,Avery Bradley,Boston Celtics,1386191266,Avery Bradley
+2010,1,20,James Anderson,San Antonio Spurs,1386191266,James Anderson
+2010,1,21,Craig Brackins,Oklahoma City Thunder,1386191266,Craig Brackins
+2010,1,22,Elliot Williams,Portland Trail Blazers,1386191266,Elliot Williams
+2010,1,23,Trevor Booker,Minnesota Timberwolves,1386191266,Trevor Booker
+2010,1,24,Damion James,Atlanta Hawks,1386191266,Damion James
+2010,1,25,Dominique Jones,Memphis Grizzlies,1386191266,Dominique Jones
+2010,1,26,Quincy Pondexter,Oklahoma City Thunder,1386191266,Quincy Pondexter
+2010,1,27,Jordan Crawford,New Jersey Nets,1386191266,Jordan Crawford
+2010,1,28,Greivis Vásquez,Memphis Grizzlies,1386191266,Greivis Vásquez
+2010,1,29,Daniel Orton,Orlando Magic,1386191266,Daniel Orton
+2010,1,30,Lazar Hayward,Washington Wizards,1386191266,Lazar Hayward
+2010,2,31,Tibor Pleiß,New Jersey Nets,1386191266,Tibor Pleiß
+2010,2,32,Dexter Pittman,Miami Heat,1386191266,Dexter Pittman
+2010,2,33,Hassan Whiteside,Sacramento Kings,1386191266,Hassan Whiteside
+2010,2,34,Armon Johnson,Portland Trail Blazers,1386191266,Armon Johnson
+2010,2,35,Nemanja Bjelica,Washington Wizards,1386191266,Nemanja Bjelica
+2010,2,36,Terrico White,Detroit Pistons,1386191266,Terrico White
+2010,2,37,Darington Hobson,Milwaukee Bucks,1386191266,Darington Hobson
+2010,2,38,Andy Rautins,New York Knicks,1386191266,Andy Rautins
+2010,2,39,Landry Fields,New York Knicks,1386191266,Landry Fields
+2010,2,40,Lance Stephenson,Indiana Pacers,1386191266,Lance Stephenson
+2010,2,41,Jarvis Varnado,Miami Heat,1386191266,Jarvis Varnado
+2010,2,42,Da'Sean Butler,Miami Heat,1386191266,Da'Sean Butler
+2010,2,43,Devin Ebanks,Los Angeles Lakers,1386191266,Devin Ebanks
+2010,2,44,Jerome Adolphus Jordan,Milwaukee Bucks,1386191266,Jerome Jordan
+2010,2,45,Paulão Prestes,Minnesota Timberwolves,1386191266,Paulão Prestes
+2010,2,46,Gani Lawal,Phoenix Suns,1386191266,Gani Lawal
+2010,2,47,Tiny Gallon,Milwaukee Bucks,1386191266,Tiny Gallon
+2010,2,48,Latavious Williams,Miami Heat,1386191266,Latavious Williams
+2010,2,49,Ryan Richards,San Antonio Spurs,1386191266,Ryan Richards
+2010,2,50,Solomon Alabi,Dallas Mavericks,1386191266,Solomon Alabi
+2010,2,51,Magnum Rolle,Oklahoma City Thunder,1386191266,Magnum Rolle
+2010,2,52,Luke Harangody,Boston Celtics,1386191266,Luke Harangody
+2010,2,53,Pape Sy,Atlanta Hawks,1386191266,Pape Sy
+2010,2,54,Willie Warren,Los Angeles Clippers,1386191266,Willie Warren
+2010,2,55,Jeremy Evans,Utah Jazz,1386191266,Jeremy Evans
+2010,2,56,Hamady N'Diaye,Minnesota Timberwolves,1386191266,Hamady N'Diaye
+2010,2,57,Ryan Reid,Indiana Pacers,1386191266,Ryan Reid
+2010,2,58,Derrick Caracter,Los Angeles Lakers,1386191266,Derrick Caracter
+2010,2,59,Stanley Robinson,Orlando Magic,1386191266,Stanley Robinson
+2010,2,60,Dwayne Collins,Phoenix Suns,1386191266,Dwayne Collins
+2011,1,1,Kyrie Irving,Cleveland Cavaliers,1385434352,Kyrie Irving
+2011,1,2,Derrick Williams,Minnesota Timberwolves,1385434352,Derrick Williams
+2011,1,3,Enes Freedom,Utah Jazz,1385434352,Enes Kanter
+2011,1,4,Tristan Thompson,Cleveland Cavaliers,1385434352,Tristan Thompson
+2011,1,5,Jonas Valančiūnas,Toronto Raptors,1385434352,Jonas Valančiūnas
+2011,1,6,Jan Veselý,Washington Wizards,1385434352,Jan Veselý
+2011,1,7,Bismack Biyombo,Sacramento Kings,1385434352,Bismack Biyombo
+2011,1,8,Brandon Knight,Detroit Pistons,1385434352,Brandon Knight
+2011,1,9,Kemba Walker,Charlotte Bobcats,1385434352,Kemba Walker
+2011,1,10,Jimmer Fredette,Milwaukee Bucks,1385434352,Jimmer Fredette
+2011,1,11,Klay Thompson,Golden State Warriors,1385434352,Klay Thompson
+2011,1,12,Alec Burks,Utah Jazz,1385434352,Alec Burks
+2011,1,13,Markieff Morris,Phoenix Suns,1385434352,Markieff Morris
+2011,1,14,Marcus Morris,Houston Rockets,1385434352,Marcus Morris
+2011,1,15,Kawhi Leonard,Indiana Pacers,1385434352,Kawhi Leonard
+2011,1,16,Nikola Vučević,Philadelphia 76ers,1385434352,Nikola Vučević
+2011,1,17,Iman Shumpert,New York Knicks,1385434352,Iman Shumpert
+2011,1,18,Chris Singleton,Washington Wizards,1385434352,Chris Singleton
+2011,1,19,Tobias Harris,Charlotte Bobcats,1385434352,Tobias Harris
+2011,1,20,Donatas Motiejūnas,Minnesota Timberwolves,1385434352,Donatas Motiejūnas
+2011,1,21,Nolan Smith,Portland Trail Blazers,1385434352,Nolan Smith
+2011,1,22,Kenneth Faried,Denver Nuggets,1385434352,Kenneth Faried
+2011,1,23,Nikola Mirotić,Houston Rockets,1385434352,Nikola Mirotić
+2011,1,24,Reggie Jackson,Oklahoma City Thunder,1385434352,Reggie Jackson
+2011,1,25,MarShon Brooks,Boston Celtics,1385434352,MarShon Brooks
+2011,1,26,Jordan Hamilton,Dallas Mavericks,1385434352,Jordan Hamilton
+2011,1,27,JaJuan Johnson,Brooklyn Nets,1385434352,JaJuan Johnson
+2011,1,28,Norris Cole,Chicago Bulls,1385434352,Norris Cole
+2011,1,29,Cory Joseph,San Antonio Spurs,1385434352,Cory Joseph
+2011,1,30,Jimmy Butler,Chicago Bulls,1385434352,Jimmy Butler
+2011,2,31,Bojan Bogdanović,Miami Heat,1385434352,Bojan Bogdanović
+2011,2,32,Justin Harper,Cleveland Cavaliers,1385434352,Justin Harper
+2011,2,33,Kyle Singler,Detroit Pistons,1385434352,Kyle Singler
+2011,2,34,Shelvin Mack,Washington Wizards,1385434352,Shelvin Mack
+2011,2,35,Tyler Honeycutt,Sacramento Kings,1385434352,Tyler Honeycutt
+2011,2,36,Jordan Williams,Brooklyn Nets,1385434352,Jordan Williams
+2011,2,37,Trey Thompkins,Los Angeles Clippers,1385434352,Trey Thompkins
+2011,2,38,Chandler Parsons,Houston Rockets,1385434352,Chandler Parsons
+2011,2,39,Jeremy Tyler,Charlotte Bobcats,1385434352,Jeremy Tyler
+2011,2,40,Jon Leuer,Milwaukee Bucks,1385434352,Jon Leuer
+2011,2,41,Darius Morris,Los Angeles Lakers,1385434352,Darius Morris
+2011,2,42,Dāvis Bertāns,Indiana Pacers,1385434352,Dāvis Bertāns
+2011,2,43,Malcolm Lee,Chicago Bulls,1385434352,Malcolm Lee
+2011,2,44,Charles Jenkins,Golden State Warriors,1385434352,Charles Jenkins
+2011,2,45,Josh Harrellson,New Orleans Hornets,1385434352,Josh Harrellson
+2011,2,46,Andrew Goudelock,Los Angeles Lakers,1385434352,Andrew Goudelock
+2011,2,47,Travis Leslie,Los Angeles Clippers,1385434352,Travis Leslie
+2011,2,48,Keith Benson,Atlanta Hawks,1385434352,Keith Benson
+2011,2,49,Josh Selby,Memphis Grizzlies,1385434352,Josh Selby
+2011,2,50,Lavoy Allen,Philadelphia 76ers,1385434352,Lavoy Allen
+2011,2,51,Jon Diebler,Portland Trail Blazers,1385434352,Jon Diebler
+2011,2,52,Vernon Macklin,Detroit Pistons,1385434352,Vernon Macklin
+2011,2,53,DeAndre Liggins,Orlando Magic,1385434352,DeAndre Liggins
+2011,2,54,Milan Mačvan,Cleveland Cavaliers,1385434352,Milan Mačvan
+2011,2,55,E'Twaun Moore,Boston Celtics,1385434352,E'Twaun Moore
+2011,2,56,Chukwudiebere Maduabum,Los Angeles Lakers,1385434352,Chukwudiebere Maduabum
+2011,2,57,Tanguy Ngombo,Dallas Mavericks,1385434352,Tanguy Ngombo
+2011,2,58,Ater Majok,Los Angeles Lakers,1385434352,Ater Majok
+2011,2,59,Ádám Hanga,San Antonio Spurs,1385434352,Ádám Hanga
+2011,2,60,Isaiah Thomas,Sacramento Kings,1385434352,Isaiah Thomas
+2012,1,1,Anthony Davis,New Orleans Hornets,1386493859,Anthony Davis
+2012,1,2,Michael Kidd-Gilchrist,Charlotte Bobcats,1386493859,Michael Kidd-Gilchrist
+2012,1,3,Bradley Beal,Washington Wizards,1386493859,Bradley Beal
+2012,1,4,Dion Waiters,Cleveland Cavaliers,1386493859,Dion Waiters
+2012,1,5,Thomas Robinson,Sacramento Kings,1386493859,Thomas Robinson
+2012,1,6,Damian Lillard,Portland Trail Blazers,1386493859,Damian Lillard
+2012,1,7,Harrison Barnes,Golden State Warriors,1386493859,Harrison Barnes
+2012,1,8,Terrence Ross,Toronto Raptors,1386493859,Terrence Ross
+2012,1,9,Andre Drummond,Detroit Pistons,1386493859,Andre Drummond
+2012,1,10,Austin Rivers,New Orleans Hornets,1386493859,Austin Rivers
+2012,1,11,Meyers Leonard,Portland Trail Blazers,1386493859,Meyers Leonard
+2012,1,12,Jeremy Lamb,Houston Rockets,1386493859,Jeremy Lamb
+2012,1,13,Kendall Marshall,Phoenix Suns,1386493859,Kendall Marshall
+2012,1,14,John Henson,Milwaukee Bucks,1386493859,John Henson
+2012,1,15,Maurice Harkless,Philadelphia 76ers,1386493859,Maurice Harkless
+2012,1,16,Royce White,Houston Rockets,1386493859,Royce White
+2012,1,17,Tyler Zeller,Dallas Mavericks,1386493859,Tyler Zeller
+2012,1,18,Terrence Jones,Houston Rockets,1386493859,Terrence Jones
+2012,1,19,Andrew Nicholson,Orlando Magic,1386493859,Andrew Nicholson
+2012,1,20,Evan Fournier,Denver Nuggets,1386493859,Evan Fournier
+2012,1,21,Jared Sullinger,Boston Celtics,1386493859,Jared Sullinger
+2012,1,22,Fab Melo,Boston Celtics,1386493859,Fab Melo
+2012,1,23,John Jenkins,Atlanta Hawks,1386493859,John Jenkins
+2012,1,24,Jared Cunningham,Cleveland Cavaliers,1386493859,Jared Cunningham
+2012,1,25,Tony Wroten,Memphis Grizzlies,1386493859,Tony Wroten
+2012,1,26,Miles Plumlee,Indiana Pacers,1386493859,Miles Plumlee
+2012,1,27,Arnett Moultrie,Miami Heat,1386493859,Arnett Moultrie
+2012,1,28,Perry Jones III,Oklahoma City Thunder,1386493859,Perry Jones III
+2012,1,29,Marquis Teague,Chicago Bulls,1386493859,Marquis Teague
+2012,1,30,Festus Ezeli,Golden State Warriors,1386493859,Festus Ezeli
+2012,2,31,Jeffery Taylor,Charlotte Bobcats,1386493859,Jeffery Taylor
+2012,2,32,Tomáš Satoranský,Washington Wizards,1386493859,Tomáš Satoranský
+2012,2,33,Bernard James,Cleveland Cavaliers,1386493859,Bernard James
+2012,2,34,Jae Crowder,Cleveland Cavaliers,1386493859,Jae Crowder
+2012,2,35,Draymond Green,Golden State Warriors,1386493859,Draymond Green
+2012,2,36,Orlando Johnson,Sacramento Kings,1386493859,Orlando Johnson
+2012,2,37,Quincy Acy,Toronto Raptors,1386493859,Quincy Acy
+2012,2,38,Quincy Miller,Denver Nuggets,1386493859,Quincy Miller
+2012,2,39,Khris Middleton,Detroit Pistons,1386493859,Khris Middleton
+2012,2,40,Will Barton,Portland Trail Blazers,1386493859,Will Barton
+2012,2,41,Tyshawn Taylor,Portland Trail Blazers,1386493859,Tyshawn Taylor
+2012,2,42,Doron Lamb,Milwaukee Bucks,1386493859,Doron Lamb
+2012,2,43,Mike Scott,Atlanta Hawks,1386493859,Mike Scott
+2012,2,44,Kim English,Detroit Pistons,1386493859,Kim English
+2012,2,45,Justin Hamilton,Philadelphia 76ers,1386493859,Justin Hamilton
+2012,2,46,Darius Miller,New Orleans Hornets,1386493859,Darius Miller
+2012,2,47,Kevin Murphy,Utah Jazz,1386493859,Kevin Murphy
+2012,2,48,Kostas Papanikolaou,New York Knicks,1386493859,Kostas Papanikolaou
+2012,2,49,Kyle O'Quinn,Orlando Magic,1386493859,Kyle O'Quinn
+2012,2,50,İzzet Türkyılmaz,Denver Nuggets,1386493859,İzzet Türkyılmaz
+2012,2,51,Kris Joseph,Boston Celtics,1386493859,Kris Joseph
+2012,2,52,Ognjen Kuzmić,Golden State Warriors,1386493859,Ognjen Kuzmić
+2012,2,53,Furkan Aldemir,Los Angeles Clippers,1386493859,Furkan Aldemir
+2012,2,54,Tornike Shengelia,Philadelphia 76ers,1386493859,Tornike Shengelia
+2012,2,55,Darius Johnson-Odom,Dallas Mavericks,1386493859,Darius Johnson-Odom
+2012,2,56,Tomislav Zubčić,Toronto Raptors,1386493859,Tomislav Zubčić
+2012,2,57,İlkan Karaman,Brooklyn Nets,1386493859,İlkan Karaman
+2012,2,58,Robbie John Hummel,Minnesota Timberwolves,1386493859,Robbie Hummel
+2012,2,59,Marcus Denmon,San Antonio Spurs,1386493859,Marcus Denmon
+2012,2,60,Robert Sacre,Los Angeles Lakers,1386493859,Robert Sacre
+2013,1,1,Anthony Bennett,Cleveland Cavaliers,1376928339,Anthony Bennett
+2013,1,2,Victor Oladipo,Orlando Magic,1376928339,Victor Oladipo
+2013,1,3,Otto Porter Jr.,Washington Wizards,1376928339,Otto Porter Jr.
+2013,1,4,Cody Zeller,Charlotte Bobcats,1376928339,Cody Zeller
+2013,1,5,Alex Len,Phoenix Suns,1376928339,Alex Len
+2013,1,6,Nerlens Noel,New Orleans Pelicans,1376928339,Nerlens Noel
+2013,1,7,Ben McLemore,Sacramento Kings,1376928339,Ben McLemore
+2013,1,8,Kentavious Caldwell-Pope,Detroit Pistons,1376928339,Kentavious Caldwell-Pope
+2013,1,9,Trey Burke,Minnesota Timberwolves,1376928339,Trey Burke
+2013,1,10,CJ McCollum,Portland Trail Blazers,1376928339,CJ McCollum
+2013,1,11,Michael Carter-Williams,Philadelphia 76ers,1376928339,Michael Carter-Williams
+2013,1,12,Steven Adams,Oklahoma City Thunder,1376928339,Steven Adams
+2013,1,13,Kelly Olynyk,Dallas Mavericks,1376928339,Kelly Olynyk
+2013,1,14,Shabazz Muhammad,Utah Jazz,1376928339,Shabazz Muhammad
+2013,1,15,Giannis Antetokounmpo,Milwaukee Bucks,1376928339,Giannis Antetokounmpo
+2013,1,16,Lucas Nogueira,Boston Celtics,1376928339,Lucas Nogueira
+2013,1,17,Dennis Schröder,Atlanta Hawks,1376928339,Dennis Schröder
+2013,1,18,Shane Larkin,Atlanta Hawks,1376928339,Shane Larkin
+2013,1,19,Sergey Karasev,Cleveland Cavaliers,1376928339,Sergey Karasev
+2013,1,20,Tony Snell,Chicago Bulls,1376928339,Tony Snell
+2013,1,21,Gorgui Dieng,Utah Jazz,1376928339,Gorgui Dieng
+2013,1,22,Mason Plumlee,Brooklyn Nets,1376928339,Mason Plumlee
+2013,1,23,Solomon Hill,Indiana Pacers,1376928339,Solomon Hill
+2013,1,24,Tim Hardaway Jr.,New York Knicks,1376928339,Tim Hardaway Jr.
+2013,1,25,Reggie Bullock,Los Angeles Clippers,1376928339,Reggie Bullock
+2013,1,26,André Roberson,Minnesota Timberwolves,1376928339,André Roberson
+2013,1,27,Rudy Gobert,Denver Nuggets,1376928339,Rudy Gobert
+2013,1,28,Livio Jean-Charles,San Antonio Spurs,1376928339,Livio Jean-Charles
+2013,1,29,Archie Goodwin,Oklahoma City Thunder,1376928339,Archie Goodwin
+2013,1,30,Nemanja Nedović,Phoenix Suns,1376928339,Nemanja Nedović
+2013,2,31,Allen Crabbe,Cleveland Cavaliers,1376928339,Allen Crabbe
+2013,2,32,Álex Abrines,Oklahoma City Thunder,1376928339,Álex Abrines
+2013,2,33,Carrick Felix,Cleveland Cavaliers,1376928339,Carrick Felix
+2013,2,34,Isaiah Canaan,Houston Rockets,1376928339,Isaiah Canaan
+2013,2,35,Glen Rice Jr.,Philadelphia 76ers,1376928339,Glen Rice Jr.
+2013,2,36,Ray McCallum Jr.,Sacramento Kings,1376928339,Ray McCallum Jr.
+2013,2,37,Tony Mitchell,Detroit Pistons,1376928339,Tony Mitchell
+2013,2,38,Nate Wolters,Washington Wizards,1376928339,Nate Wolters
+2013,2,39,Jeff Withey,Portland Trail Blazers,1376928339,Jeff Withey
+2013,2,40,Grant Jerrett,Portland Trail Blazers,1376928339,Grant Jerrett
+2013,2,41,Jamaal Franklin,Memphis Grizzlies,1376928339,Jamaal Franklin
+2013,2,42,Pierre Jackson,Philadelphia 76ers,1376928339,Pierre Jackson
+2013,2,43,Ricky Ledo,Milwaukee Bucks,1376928339,Ricky Ledo
+2013,2,44,Mike Muscala,Dallas Mavericks,1376928339,Mike Muscala
+2013,2,45,Marko Todorović,Portland Trail Blazers,1376928339,Marko Todorović
+2013,2,46,Erick Green,Utah Jazz,1376928339,Erick Green
+2013,2,47,Raul Neto,Atlanta Hawks,1376928339,Raul Neto
+2013,2,48,Ryan Kelly,Los Angeles Lakers,1376928339,Ryan Kelly
+2013,2,49,Erik Jay Murphy,Chicago Bulls,1376928339,Erik Murphy
+2013,2,50,James Ennis,Atlanta Hawks,1376928339,James Ennis
+2013,2,51,Romero Osby,Orlando Magic,1376928339,Romero Osby
+2013,2,52,Lorenzo Brown,Minnesota Timberwolves,1376928339,Lorenzo Brown
+2013,2,53,Colton Iverson,Indiana Pacers,1376928339,Colton Iverson
+2013,2,54,Arsalan Kazemi,Washington Wizards,1376928339,Arsalan Kazemi
+2013,2,55,Joffrey Lauvergne,Memphis Grizzlies,1376928339,Joffrey Lauvergne
+2013,2,56,Peyton Siva,Detroit Pistons,1376928339,Peyton Siva
+2013,2,57,Alex Oriakhi,Phoenix Suns,1376928339,Alex Oriakhi
+2013,2,58,Deshaun Thomas,San Antonio Spurs,1376928339,Deshaun Thomas
+2013,2,59,Bojan Dubljević,Minnesota Timberwolves,1376928339,Bojan Dubljević
+2013,2,60,Jānis Timma,Memphis Grizzlies,1376928339,Jānis Timma
+2014,1,1,Andrew Wiggins,Cleveland Cavaliers,1386495487,Andrew Wiggins
+2014,1,2,Jabari Parker,Milwaukee Bucks,1386495487,Jabari Parker
+2014,1,3,Joel Embiid,Philadelphia 76ers,1386495487,Joel Embiid
+2014,1,4,Aaron Gordon,Orlando Magic,1386495487,Aaron Gordon
+2014,1,5,Danté Exum,Utah Jazz,1386495487,Danté Exum
+2014,1,6,Marcus Smart,Boston Celtics,1386495487,Marcus Smart
+2014,1,7,Julius Randle,Los Angeles Lakers,1386495487,Julius Randle
+2014,1,8,Nik Stauskas,Sacramento Kings,1386495487,Nik Stauskas
+2014,1,9,Noah Vonleh,Charlotte Hornets,1386495487,Noah Vonleh
+2014,1,10,Elfrid Payton,Philadelphia 76ers,1386495487,Elfrid Payton
+2014,1,11,Doug McDermott,Denver Nuggets,1386495487,Doug McDermott
+2014,1,12,Dario Šarić,Orlando Magic,1386495487,Dario Šarić
+2014,1,13,Zach LaVine,Minnesota Timberwolves,1386495487,Zach LaVine
+2014,1,14,T.J. Warren,Phoenix Suns,1386495487,T.J. Warren
+2014,1,15,Adreian Payne,Atlanta Hawks,1386495487,Adreian Payne
+2014,1,16,Jusuf Nurkić,Chicago Bulls,1386495487,Jusuf Nurkić
+2014,1,17,James Young,Boston Celtics,1386495487,James Young
+2014,1,18,Tyler Ennis,Phoenix Suns,1386495487,Tyler Ennis
+2014,1,19,Gary Harris,Chicago Bulls,1386495487,Gary Harris
+2014,1,20,Bruno Caboclo,Toronto Raptors,1386495487,Bruno Caboclo
+2014,1,21,Mitch McGary,Oklahoma City Thunder,1386495487,Mitch McGary
+2014,1,22,Jordan Adams,Memphis Grizzlies,1386495487,Jordan Adams
+2014,1,23,Rodney Hood,Utah Jazz,1386495487,Rodney Hood
+2014,1,24,Shabazz Napier,Charlotte Hornets,1386495487,Shabazz Napier
+2014,1,25,Clint Capela,Houston Rockets,1386495487,Clint Capela
+2014,1,26,P.J. Hairston,Miami Heat,1386495487,P.J. Hairston
+2014,1,27,Bogdan Bogdanović,Phoenix Suns,1386495487,Bogdan Bogdanović
+2014,1,28,C.J. Wilcox,Los Angeles Clippers,1386495487,C.J. Wilcox
+2014,1,29,Josh Huestis,Oklahoma City Thunder,1386495487,Josh Huestis
+2014,1,30,Kyle Anderson,San Antonio Spurs,1386495487,Kyle Anderson
+2014,2,31,Damien Inglis,Milwaukee Bucks,1386495487,Damien Inglis
+2014,2,32,K.J. McDaniels,Philadelphia 76ers,1386495487,K.J. McDaniels
+2014,2,33,Joe Harris,Cleveland Cavaliers,1386495487,Joe Harris
+2014,2,34,Cleanthony Early,New York Knicks,1386495487,Cleanthony Early
+2014,2,35,Jarnell Stokes,Utah Jazz,1386495487,Jarnell Stokes
+2014,2,36,Johnny O'Bryant III,Milwaukee Bucks,1386495487,Johnny O'Bryant III
+2014,2,37,DeAndre Daniels,Toronto Raptors,1386495487,DeAndre Daniels
+2014,2,38,Spencer Dinwiddie,Detroit Pistons,1386495487,Spencer Dinwiddie
+2014,2,39,Jerami Grant,Philadelphia 76ers,1386495487,Jerami Grant
+2014,2,40,Glenn Robinson III,Minnesota Timberwolves,1386495487,Glenn Robinson III
+2014,2,41,Nikola Jokić,Denver Nuggets,1386495487,Nikola Jokić
+2014,2,42,Nick Johnson,Houston Rockets,1386495487,Nick Johnson
+2014,2,43,Walter Tavares,Atlanta Hawks,1386495487,Walter Tavares
+2014,2,44,Markel Brown,Minnesota Timberwolves,1386495487,Markel Brown
+2014,2,45,Dwight Powell,Charlotte Hornets,1386495487,Dwight Powell
+2014,2,46,Jordan Clarkson,Washington Wizards,1386495487,Jordan Clarkson
+2014,2,47,Russ Smith,Philadelphia 76ers,1386495487,Russ Smith
+2014,2,48,Lamar Patterson,Milwaukee Bucks,1386495487,Lamar Patterson
+2014,2,49,Cameron Bairstow,Chicago Bulls,1386495487,Cameron Bairstow
+2014,2,50,Alec Brown,Phoenix Suns,1386495487,Alec Brown
+2014,2,51,Thanasis Antetokounmpo,New York Knicks,1386495487,Thanasis Antetokounmpo
+2014,2,52,Vasilije Micić,Philadelphia 76ers,1386495487,Vasilije Micić
+2014,2,53,Alessandro Gentile,Minnesota Timberwolves,1386495487,Alessandro Gentile
+2014,2,54,Nemanja Dangubić,Philadelphia 76ers,1386495487,Nemanja Dangubić
+2014,2,55,Semaj Christon,Miami Heat,1386495487,Semaj Christon
+2014,2,56,Devyn Marble,Denver Nuggets,1386495487,Devyn Marble
+2014,2,57,Louis Labeyrie,Indiana Pacers,1386495487,Louis Labeyrie
+2014,2,58,Jordan McRae,San Antonio Spurs,1386495487,Jordan McRae
+2014,2,59,Xavier Thames,Toronto Raptors,1386495487,Xavier Thames
+2014,2,60,Cory Jefferson,San Antonio Spurs,1386495487,Cory Jefferson
+2015,1,1,Karl-Anthony Towns,Minnesota Timberwolves,1386496509,Karl-Anthony Towns
+2015,1,2,D'Angelo Russell,Los Angeles Lakers,1386496509,D'Angelo Russell
+2015,1,3,Jahlil Okafor,Philadelphia 76ers,1386496509,Jahlil Okafor
+2015,1,4,Kristaps Porziņģis,New York Knicks,1386496509,Kristaps Porziņģis
+2015,1,5,Mario Hezonja,Orlando Magic,1386496509,Mario Hezonja
+2015,1,6,Willie Cauley-Stein,Sacramento Kings,1386496509,Willie Cauley-Stein
+2015,1,7,Emmanuel Mudiay,Denver Nuggets,1386496509,Emmanuel Mudiay
+2015,1,8,Stanley Johnson,Detroit Pistons,1386496509,Stanley Johnson
+2015,1,9,Frank Kaminsky,Charlotte Hornets,1386496509,Frank Kaminsky
+2015,1,10,Justise Winslow,Miami Heat,1386496509,Justise Winslow
+2015,1,11,Myles Turner,Indiana Pacers,1386496509,Myles Turner
+2015,1,12,Trey Lyles,Utah Jazz,1386496509,Trey Lyles
+2015,1,13,Devin Booker,Phoenix Suns,1386496509,Devin Booker
+2015,1,14,Cameron Payne,Oklahoma City Thunder,1386496509,Cameron Payne
+2015,1,15,Kelly Oubre Jr.,Atlanta Hawks,1386496509,Kelly Oubre Jr.
+2015,1,16,Terry Rozier,Boston Celtics,1386496509,Terry Rozier
+2015,1,17,Rashad Vaughn,Milwaukee Bucks,1386496509,Rashad Vaughn
+2015,1,18,Sam Dekker,Houston Rockets,1386496509,Sam Dekker
+2015,1,19,Jerian Grant,Washington Wizards,1386496509,Jerian Grant
+2015,1,20,Delon Wright,Toronto Raptors,1386496509,Delon Wright
+2015,1,21,Justin Anderson,Dallas Mavericks,1386496509,Justin Anderson
+2015,1,22,Bobby Portis,Chicago Bulls,1386496509,Bobby Portis
+2015,1,23,Rondae Hollis-Jefferson,Portland Trail Blazers,1386496509,Rondae Hollis-Jefferson
+2015,1,24,Tyus Jones,Cleveland Cavaliers,1386496509,Tyus Jones
+2015,1,25,Jarell Martin,Memphis Grizzlies,1386496509,Jarell Martin
+2015,1,26,Nikola Milutinov,San Antonio Spurs,1386496509,Nikola Milutinov
+2015,1,27,Larry Nance Jr.,Los Angeles Lakers,1386496509,Larry Nance Jr.
+2015,1,28,R.J. Hunter,Boston Celtics,1386496509,R.J. Hunter
+2015,1,29,Chris McCullough,Brooklyn Nets,1386496509,Chris McCullough
+2015,1,30,Kevon Looney,Golden State Warriors,1386496509,Kevon Looney
+2015,2,31,Cedi Osman,Minnesota Timberwolves,1386496509,Cedi Osman
+2015,2,32,Montrezl Harrell,Houston Rockets,1386496509,Montrezl Harrell
+2015,2,33,Jordan Mickey,Boston Celtics,1386496509,Jordan Mickey
+2015,2,34,Anthony Brown,Los Angeles Lakers,1386496509,Anthony Brown
+2015,2,35,Willy Hernangómez,Philadelphia 76ers,1386496509,Willy Hernangómez
+2015,2,36,Rakeem Christmas,Minnesota Timberwolves,1386496509,Rakeem Christmas
+2015,2,37,Richaun Holmes,Philadelphia 76ers,1386496509,Richaun Holmes
+2015,2,38,Darrun Hilliard,Detroit Pistons,1386496509,Darrun Hilliard
+2015,2,39,Juan Pablo Vaulet,Charlotte Hornets,1386496509,Juan Pablo Vaulet
+2015,2,40,Josh Richardson,Miami Heat,1386496509,Josh Richardson
+2015,2,41,Pat Connaughton,Brooklyn Nets,1386496509,Pat Connaughton
+2015,2,42,Olivier Hanlan,Utah Jazz,1386496509,Olivier Hanlan
+2015,2,43,Joe Young,Indiana Pacers,1386496509,Joe Young
+2015,2,44,Andrew Harrison,Phoenix Suns,1386496509,Andrew Harrison
+2015,2,45,Marcus Thornton,Boston Celtics,1386496509,Marcus Thornton
+2015,2,46,Norman Powell,Milwaukee Bucks,1386496509,Norman Powell
+2015,2,47,Artūras Gudaitis,Philadelphia 76ers,1386496509,Artūras Gudaitis
+2015,2,48,Dakari Johnson,Oklahoma City Thunder,1386496509,Dakari Johnson
+2015,2,49,Aaron White,Washington Wizards,1386496509,Aaron White
+2015,2,50,Marcus Eriksson,Atlanta Hawks,1386496509,Marcus Eriksson
+2015,2,51,Tyler Harvey,Orlando Magic,1386496509,Tyler Harvey
+2015,2,52,Satnam Singh,Dallas Mavericks,1386496509,Satnam Singh
+2015,2,53,Sir'Dominic Pointer,Cleveland Cavaliers,1386496509,Sir'Dominic Pointer
+2015,2,54,Dani Díez,Utah Jazz,1386496509,Dani Díez
+2015,2,55,Cady Lalanne,San Antonio Spurs,1386496509,Cady Lalanne
+2015,2,56,Branden Dawson,New Orleans Pelicans,1386496509,Branden Dawson
+2015,2,57,Nikola Radičević,Denver Nuggets,1386496509,Nikola Radičević
+2015,2,58,J.P. Tokoto,Philadelphia 76ers,1386496509,J.P. Tokoto
+2015,2,59,Dimitrios Agravanis,Atlanta Hawks,1386496509,Dimitrios Agravanis
+2015,2,60,Luka Mitrović,Philadelphia 76ers,1386496509,Luka Mitrović
+2016,1,1,Ben Simmons,Philadelphia 76ers,1376926027,Ben Simmons
+2016,1,2,Brandon Ingram,Los Angeles Lakers,1376926027,Brandon Ingram
+2016,1,3,Jaylen Brown,Boston Celtics,1376926027,Jaylen Brown
+2016,1,4,Dragan Bender,Phoenix Suns,1376926027,Dragan Bender
+2016,1,5,Kris Dunn,Minnesota Timberwolves,1376926027,Kris Dunn
+2016,1,6,Buddy Hield,New Orleans Pelicans,1376926027,Buddy Hield
+2016,1,7,Jamal Murray,Denver Nuggets,1376926027,Jamal Murray
+2016,1,8,Marquese Chriss,Sacramento Kings,1376926027,Marquese Chriss
+2016,1,9,Jakob Poeltl,Toronto Raptors,1376926027,Jakob Pöltl
+2016,1,10,Thon Maker,Milwaukee Bucks,1376926027,Thon Maker
+2016,1,11,Domantas Sabonis,Orlando Magic,1376926027,Domantas Sabonis
+2016,1,12,Taurean Prince,Utah Jazz,1376926027,Taurean Prince
+2016,1,13,Georgios Papagiannis,Phoenix Suns,1376926027,Georgios Papagiannis
+2016,1,14,Denzel Valentine,Chicago Bulls,1376926027,Denzel Valentine
+2016,1,15,Juancho Hernangómez,Denver Nuggets,1376926027,Juancho Hernangómez
+2016,1,16,Guerschon Yabusele,Boston Celtics,1376926027,Guerschon Yabusele
+2016,1,17,Wade Baldwin,Memphis Grizzlies,1376926027,Wade Baldwin
+2016,1,18,Henry Ellenson,Detroit Pistons,1376926027,Henry Ellenson
+2016,1,19,Malik Beasley,Denver Nuggets,1376926027,Malik Beasley
+2016,1,20,Caris LeVert,Indiana Pacers,1376926027,Caris LeVert
+2016,1,21,DeAndre' Bembry,Atlanta Hawks,1376926027,DeAndre' Bembry
+2016,1,22,Malachi Richardson,Charlotte Hornets,1376926027,Malachi Richardson
+2016,1,23,Ante Žižić,Boston Celtics,1376926027,Ante Žižić
+2016,1,24,Timothé Luwawu-Cabarrot,Philadelphia 76ers,1376926027,Timothé Luwawu-Cabarrot
+2016,1,25,Brice Johnson,Los Angeles Clippers,1376926027,Brice Johnson
+2016,1,26,Furkan Korkmaz,Philadelphia 76ers,1376926027,Furkan Korkmaz
+2016,1,27,Pascal Siakam,Toronto Raptors,1376926027,Pascal Siakam
+2016,1,28,Skal Labissière,Phoenix Suns,1376926027,Skal Labissière
+2016,1,29,Dejounte Murray,San Antonio Spurs,1376926027,Dejounte Murray
+2016,1,30,Damian Jones,Golden State Warriors,1376926027,Damian Jones
+2016,2,31,Deyonta Davis,Boston Celtics,1376926027,Deyonta Davis
+2016,2,32,Ivica Zubac,Los Angeles Lakers,1376926027,Ivica Zubac
+2016,2,33,Cheick Diallo,Los Angeles Clippers,1376926027,Cheick Diallo
+2016,2,34,Tyler Ulis,Phoenix Suns,1376926027,Tyler Ulis
+2016,2,35,Rade Zagorac,Boston Celtics,1376926027,Rade Zagorac
+2016,2,36,Malcolm Brogdon,Milwaukee Bucks,1376926027,Malcolm Brogdon
+2016,2,37,Chinanu Onuaku,Houston Rockets,1376926027,Chinanu Onuaku
+2016,2,38,Patrick McCaw,Milwaukee Bucks,1376926027,Patrick McCaw
+2016,2,39,David Michineau,New Orleans Pelicans,1376926027,David Michineau
+2016,2,40,Diamond Stone,New Orleans Pelicans,1376926027,Diamond Stone
+2016,2,41,Stephen Zimmerman,Orlando Magic,1376926027,Stephen Zimmerman
+2016,2,42,Isaiah Whitehead,Utah Jazz,1376926027,Isaiah Whitehead
+2016,2,43,Zhou Qi,Houston Rockets,1376926027,Zhou Qi
+2016,2,44,Isaïa Cordinier,Atlanta Hawks,1376926027,Isaïa Cordinier
+2016,2,45,Demetrius Jackson,Boston Celtics,1376926027,Demetrius Jackson
+2016,2,46,A.J. Hammons,Dallas Mavericks,1376926027,A.J. Hammons
+2016,2,47,Jake Layman,Orlando Magic,1376926027,Jake Layman
+2016,2,48,Paul Zipser,Chicago Bulls,1376926027,Paul Zipser
+2016,2,49,Michael Gbinije,Detroit Pistons,1376926027,Michael Gbinije
+2016,2,50,Georges Niang,Indiana Pacers,1376926027,Georges Niang
+2016,2,51,Ben Bentil,Boston Celtics,1376926027,Ben Bentil
+2016,2,52,Joel Bolomboy,Utah Jazz,1376926027,Joel Bolomboy
+2016,2,53,Petr Cornelie,Denver Nuggets,1376926027,Petr Cornelie
+2016,2,54,Kay Felder,Atlanta Hawks,1376926027,Kay Felder
+2016,2,55,Marcus Paige,Brooklyn Nets,1376926027,Marcus Paige
+2016,2,56,Daniel Hamilton,Denver Nuggets,1376926027,Daniel Hamilton
+2016,2,57,Wang Zhelin,Memphis Grizzlies,1376926027,Wang Zhelin
+2016,2,58,Abdel Nader,Boston Celtics,1376926027,Abdel Nader
+2016,2,59,Isaiah Cousins,Sacramento Kings,1376926027,Isaiah Cousins
+2016,2,60,Tyrone Wallace,Utah Jazz,1376926027,Tyrone Wallace
+2017,1,1,Markelle Fultz,Philadelphia 76ers,1386498968,Markelle Fultz
+2017,1,2,Lonzo Ball,Los Angeles Lakers,1386498968,Lonzo Ball
+2017,1,3,Jayson Tatum,Boston Celtics,1386498968,Jayson Tatum
+2017,1,4,Josh Jackson,Phoenix Suns,1386498968,Josh Jackson
+2017,1,5,De'Aaron Fox,Sacramento Kings,1386498968,De'Aaron Fox
+2017,1,6,Jonathan Isaac,Orlando Magic,1386498968,Jonathan Isaac
+2017,1,7,Lauri Markkanen,Minnesota Timberwolves,1386498968,Lauri Markkanen
+2017,1,8,Frank Ntilikina,New York Knicks,1386498968,Frank Ntilikina
+2017,1,9,Dennis Smith Jr.,Dallas Mavericks,1386498968,Dennis Smith Jr.
+2017,1,10,Zach Collins,Sacramento Kings,1386498968,Zach Collins
+2017,1,11,Malik Monk,Charlotte Hornets,1386498968,Malik Monk
+2017,1,12,Luke Kennard,Detroit Pistons,1386498968,Luke Kennard
+2017,1,13,Donovan Mitchell,Denver Nuggets,1386498968,Donovan Mitchell
+2017,1,14,Bam Adebayo,Miami Heat,1386498968,Bam Adebayo
+2017,1,15,Justin Jackson,Portland Trail Blazers,1386498968,Justin Jackson
+2017,1,16,Justin Patton,Chicago Bulls,1386498968,Justin Patton
+2017,1,17,D.J. Wilson,Milwaukee Bucks,1386498968,D.J. Wilson
+2017,1,18,T.J. Leaf,Indiana Pacers,1386498968,T.J. Leaf
+2017,1,19,John Collins,Atlanta Hawks,1386498968,John Collins
+2017,1,20,Harry Giles III,Portland Trail Blazers,1386498968,Harry Giles III
+2017,1,21,Terrance Ferguson,Oklahoma City Thunder,1386498968,Terrance Ferguson
+2017,1,22,Jarrett Allen,Brooklyn Nets,1386498968,Jarrett Allen
+2017,1,23,OG Anunoby,Toronto Raptors,1386498968,OG Anunoby
+2017,1,24,Tyler Lydon,Utah Jazz,1386498968,Tyler Lydon
+2017,1,25,Anžejs Pasečņiks,Orlando Magic,1386498968,Anžejs Pasečņiks
+2017,1,26,Caleb Swanigan,Portland Trail Blazers,1386498968,Caleb Swanigan
+2017,1,27,Kyle Kuzma,Brooklyn Nets,1386498968,Kyle Kuzma
+2017,1,28,Tony Bradley,Los Angeles Lakers,1386498968,Tony Bradley
+2017,1,29,Derrick White,San Antonio Spurs,1386498968,Derrick White
+2017,1,30,Josh Hart,Utah Jazz,1386498968,Josh Hart
+2017,2,31,Frank Jackson,Charlotte Hornets,1386498968,Frank Jackson
+2017,2,32,Davon Reed,Phoenix Suns,1386498968,Davon Reed
+2017,2,33,Wes Iwundu,Orlando Magic,1386498968,Wes Iwundu
+2017,2,34,Frank Mason III,Sacramento Kings,1386498968,Frank Mason III
+2017,2,35,Ivan Rabb,Orlando Magic,1386498968,Ivan Rabb
+2017,2,36,Jonah Bolden,Philadelphia 76ers,1386498968,Jonah Bolden
+2017,2,37,Semi Ojeleye,Boston Celtics,1386498968,Semi Ojeleye
+2017,2,38,Jordan Bell,Chicago Bulls,1386498968,Jordan Bell
+2017,2,39,Jawun Evans,Philadelphia 76ers,1386498968,Jawun Evans
+2017,2,40,Dwayne Bacon,New Orleans Pelicans,1386498968,Dwayne Bacon
+2017,2,41,Tyler Dorsey,Atlanta Hawks,1386498968,Tyler Dorsey
+2017,2,42,Thomas Bryant,Utah Jazz,1386498968,Thomas Bryant
+2017,2,43,Isaiah Hartenstein,Houston Rockets,1386498968,Isaiah Hartenstein
+2017,2,44,Damyean Dotson,New York Knicks,1386498968,Damyean Dotson
+2017,2,45,Dillon Brooks,Houston Rockets,1386498968,Dillon Brooks
+2017,2,46,Sterling Brown,Philadelphia 76ers,1386498968,Sterling Brown
+2017,2,47,Ike Anigbogu,Indiana Pacers,1386498968,Ike Anigbogu
+2017,2,48,Sindarius Thornwell,Milwaukee Bucks,1386498968,Sindarius Thornwell
+2017,2,49,Vlatko Čančar,Denver Nuggets,1386498968,Vlatko Čančar
+2017,2,50,Mathias Lessort,Philadelphia 76ers,1386498968,Mathias Lessort
+2017,2,51,Monté Morris,Denver Nuggets,1386498968,Monté Morris
+2017,2,52,Edmond Sumner,New Orleans Pelicans,1386498968,Edmond Sumner
+2017,2,53,Kadeem Allen,Boston Celtics,1386498968,Kadeem Allen
+2017,2,54,Alec Peters,Phoenix Suns,1386498968,Alec Peters
+2017,2,55,Nigel Williams-Goss,Utah Jazz,1386498968,Nigel Williams-Goss
+2017,2,56,Jabari Bird,Boston Celtics,1386498968,Jabari Bird
+2017,2,57,Sasha Vezenkov,Brooklyn Nets,1386498968,Sasha Vezenkov
+2017,2,58,Ognjen Jaramaz,New York Knicks,1386498968,Ognjen Jaramaz
+2017,2,59,Jaron Blossomgame,San Antonio Spurs,1386498968,Jaron Blossomgame
+2017,2,60,Alpha Kaba,Atlanta Hawks,1386498968,Alpha Kaba
+2018,1,1,Deandre Ayton,Phoenix Suns,1386500286,Deandre Ayton
+2018,1,2,Marvin Bagley III,Sacramento Kings,1386500286,Marvin Bagley III
+2018,1,3,Luka Dončić,Atlanta Hawks,1386500286,Luka Dončić
+2018,1,4,Jaren Jackson Jr.,Memphis Grizzlies,1386500286,Jaren Jackson Jr.
+2018,1,5,Trae Young,Dallas Mavericks,1386500286,Trae Young
+2018,1,6,Mo Bamba,Orlando Magic,1386500286,Mo Bamba
+2018,1,7,Wendell Carter Jr.,Chicago Bulls,1386500286,Wendell Carter Jr.
+2018,1,8,Collin Sexton,Cleveland Cavaliers,1386500286,Collin Sexton
+2018,1,9,Kevin Knox II,New York Knicks,1386500286,Kevin Knox II
+2018,1,10,Mikal Bridges,Philadelphia 76ers,1386500286,Mikal Bridges
+2018,1,11,Shai Gilgeous-Alexander,Charlotte Hornets,1386500286,Shai Gilgeous-Alexander
+2018,1,12,Miles Bridges,Los Angeles Clippers,1386500286,Miles Bridges
+2018,1,13,Jerome Robinson,Los Angeles Clippers,1386500286,Jerome Robinson
+2018,1,14,Michael Porter Jr.,Denver Nuggets,1386500286,Michael Porter Jr.
+2018,1,15,Troy Brown Jr.,Washington Wizards,1386500286,Troy Brown Jr.
+2018,1,16,Zhaire Smith,Phoenix Suns,1386500286,Zhaire Smith
+2018,1,17,Donte DiVincenzo,Milwaukee Bucks,1386500286,Donte DiVincenzo
+2018,1,18,Lonnie Walker IV,San Antonio Spurs,1386500286,Lonnie Walker IV
+2018,1,19,Kevin Huerter,Atlanta Hawks,1386500286,Kevin Huerter
+2018,1,20,Josh Okogie,Minnesota Timberwolves,1386500286,Josh Okogie
+2018,1,21,Grayson Allen,Utah Jazz,1386500286,Grayson Allen
+2018,1,22,Chandler Hutchison,Chicago Bulls,1386500286,Chandler Hutchison
+2018,1,23,Aaron Holiday,Indiana Pacers,1386500286,Aaron Holiday
+2018,1,24,Anfernee Simons,Portland Trail Blazers,1386500286,Anfernee Simons
+2018,1,25,Moritz Wagner,Los Angeles Lakers,1386500286,Moritz Wagner
+2018,1,26,Landry Shamet,Philadelphia 76ers,1386500286,Landry Shamet
+2018,1,27,Robert Williams III,Boston Celtics,1386500286,Robert Williams III
+2018,1,28,Jacob Evans,Golden State Warriors,1386500286,Jacob Evans
+2018,1,29,Džanan Musa,Brooklyn Nets,1386500286,Džanan Musa
+2018,1,30,Omari Spellman,Atlanta Hawks,1386500286,Omari Spellman
+2018,2,31,Élie Okobo,Phoenix Suns,1386500286,Élie Okobo
+2018,2,32,Jevon Carter,Memphis Grizzlies,1386500286,Jevon Carter
+2018,2,33,Jalen Brunson,Dallas Mavericks,1386500286,Jalen Brunson
+2018,2,34,Devonte' Graham,Atlanta Hawks,1386500286,Devonte' Graham
+2018,2,35,Melvin Frazier,Orlando Magic,1386500286,Melvin Frazier
+2018,2,36,Mitchell Robinson,New York Knicks,1386500286,Mitchell Robinson
+2018,2,37,Gary Trent Jr.,Sacramento Kings,1386500286,Gary Trent Jr.
+2018,2,38,Khyri Thomas,Philadelphia 76ers,1386500286,Khyri Thomas
+2018,2,39,Isaac Bonga,Philadelphia 76ers,1386500286,Isaac Bonga
+2018,2,40,Rodions Kurucs,Brooklyn Nets,1386500286,Rodions Kurucs
+2018,2,41,Jarred Vanderbilt,Orlando Magic,1386500286,Jarred Vanderbilt
+2018,2,42,Bruce Brown,Detroit Pistons,1386500286,Bruce Brown
+2018,2,43,Justin Jackson,Denver Nuggets,1386500286,Justin Jackson
+2018,2,44,Issuf Sanon,Washington Wizards,1386500286,Issuf Sanon
+2018,2,45,Hamidou Diallo,Brooklyn Nets,1386500286,Hamidou Diallo
+2018,2,46,De'Anthony Melton,Houston Rockets,1386500286,De'Anthony Melton
+2018,2,47,Svi Mykhailiuk,Los Angeles Lakers,1386500286,Sviatoslav Mykhailiuk
+2018,2,48,Keita Bates-Diop,Minnesota Timberwolves,1386500286,Keita Bates-Diop
+2018,2,49,Chimezie Metu,San Antonio Spurs,1386500286,Chimezie Metu
+2018,2,50,Alize Johnson,Indiana Pacers,1386500286,Alize Johnson
+2018,2,51,Tony Carr,New Orleans Pelicans,1386500286,Tony Carr
+2018,2,52,Vincent Edwards,Utah Jazz,1386500286,Vincent Edwards
+2018,2,53,Devon Hall,Oklahoma City Thunder,1386500286,Devon Hall
+2018,2,54,Shake Milton,Dallas Mavericks,1386500286,Shake Milton
+2018,2,55,Arnoldas Kulboka,Charlotte Hornets,1386500286,Arnoldas Kulboka
+2018,2,56,Ray Spalding,Philadelphia 76ers,1386500286,Ray Spalding
+2018,2,57,Kevin Hervey,Oklahoma City Thunder,1386500286,Kevin Hervey
+2018,2,58,Thomas Welsh,Denver Nuggets,1386500286,Thomas Welsh
+2018,2,59,George King,Phoenix Suns,1386500286,George King
+2018,2,60,Kostas Antetokounmpo,Philadelphia 76ers,1386500286,Kostas Antetokounmpo
+2019,1,1,Zion Williamson,New Orleans Pelicans,1386501578,Zion Williamson
+2019,1,2,Ja Morant,Memphis Grizzlies,1386501578,Ja Morant
+2019,1,3,RJ Barrett,New York Knicks,1386501578,RJ Barrett
+2019,1,4,De'Andre Hunter,Los Angeles Lakers,1386501578,De'Andre Hunter
+2019,1,5,Darius Garland,Cleveland Cavaliers,1386501578,Darius Garland
+2019,1,6,Jarrett Culver,Phoenix Suns,1386501578,Jarrett Culver
+2019,1,7,Coby White,Chicago Bulls,1386501578,Coby White
+2019,1,8,Jaxson Hayes,Atlanta Hawks,1386501578,Jaxson Hayes
+2019,1,9,Rui Hachimura,Washington Wizards,1386501578,Rui Hachimura
+2019,1,10,Cam Reddish,Atlanta Hawks,1386501578,Cam Reddish
+2019,1,11,Cameron Johnson,Minnesota Timberwolves,1386501578,Cameron Johnson
+2019,1,12,P.J. Washington,Charlotte Hornets,1386501578,P.J. Washington
+2019,1,13,Tyler Herro,Miami Heat,1386501578,Tyler Herro
+2019,1,14,Romeo Langford,Boston Celtics,1386501578,Romeo Langford
+2019,1,15,Sekou Doumbouya,Detroit Pistons,1386501578,Sekou Doumbouya
+2019,1,16,Chuma Okeke,Orlando Magic,1386501578,Chuma Okeke
+2019,1,17,Nickeil Alexander-Walker,Brooklyn Nets,1386501578,Nickeil Alexander-Walker
+2019,1,18,Goga Bitadze,Indiana Pacers,1386501578,Goga Bitadze
+2019,1,19,Luka Šamanić,San Antonio Spurs,1386501578,Luka Šamanić
+2019,1,20,Matisse Thybulle,Boston Celtics,1386501578,Matisse Thybulle
+2019,1,21,Brandon Clarke,Oklahoma City Thunder,1386501578,Brandon Clarke
+2019,1,22,Grant Williams,Boston Celtics,1386501578,Grant Williams
+2019,1,23,Darius Bazley,Utah Jazz,1386501578,Darius Bazley
+2019,1,24,Ty Jerome,Philadelphia 76ers,1386501578,Ty Jerome
+2019,1,25,Nassir Little,Portland Trail Blazers,1386501578,Nassir Little
+2019,1,26,Dylan Windler,Cleveland Cavaliers,1386501578,Dylan Windler
+2019,1,27,Mfiondu Kabengele,Brooklyn Nets,1386501578,Mfiondu Kabengele
+2019,1,28,Jordan Poole,Golden State Warriors,1386501578,Jordan Poole
+2019,1,29,Keldon Johnson,San Antonio Spurs,1386501578,Keldon Johnson
+2019,1,30,Kevin Porter Jr.,Milwaukee Bucks,1386501578,Kevin Porter Jr.
+2019,2,31,Nic Claxton,Brooklyn Nets,1386501578,Nic Claxton
+2019,2,32,KZ Okpala,Phoenix Suns,1386501578,KZ Okpala
+2019,2,33,Carsen Edwards,Philadelphia 76ers,1386501578,Carsen Edwards
+2019,2,34,Bruno Fernando,Philadelphia 76ers,1386501578,Bruno Fernando
+2019,2,35,Didi Louzada,Atlanta Hawks,1386501578,Didi Louzada
+2019,2,36,Cody Martin,Charlotte Hornets,1386501578,Cody Martin
+2019,2,37,Deividas Sirvydis,Dallas Mavericks,1386501578,Deividas Sirvydis
+2019,2,38,Daniel Gafford,Chicago Bulls,1386501578,Daniel Gafford
+2019,2,39,Alen Smailagić,New Orleans Pelicans,1386501578,Alen Smailagić
+2019,2,40,Justin James,Sacramento Kings,1386501578,Justin James
+2019,2,41,Eric Paschall,Golden State Warriors,1386501578,Eric Paschall
+2019,2,42,Admiral Schofield,Philadelphia 76ers,1386501578,Admiral Schofield
+2019,2,43,Jaylen Nowell,Minnesota Timberwolves,1386501578,Jaylen Nowell
+2019,2,44,Bol Bol,Miami Heat,1386501578,Bol Bol
+2019,2,45,Isaiah Roby,Detroit Pistons,1386501578,Isaiah Roby
+2019,2,46,Talen Horton-Tucker,Orlando Magic,1386501578,Talen Horton-Tucker
+2019,2,47,Ignas Brazdeikis,Sacramento Kings,1386501578,Ignas Brazdeikis
+2019,2,48,Terance Mann,Los Angeles Clippers,1386501578,Terance Mann
+2019,2,49,Quinndary Weatherspoon,San Antonio Spurs,1386501578,Quinndary Weatherspoon
+2019,2,50,Jarrell Brantley,Indiana Pacers,1386501578,Jarrell Brantley
+2019,2,51,Tremont Waters,Boston Celtics,1386501578,Tremont Waters
+2019,2,52,Jalen McDaniels,Charlotte Hornets,1386501578,Jalen McDaniels
+2019,2,53,Justin Wright-Foreman,Utah Jazz,1386501578,Justin Wright-Foreman
+2019,2,54,Marial Shayok,Philadelphia 76ers,1386501578,Marial Shayok
+2019,2,55,Kyle Guy,New York Knicks,1386501578,Kyle Guy
+2019,2,56,Jaylen Hands,Los Angeles Clippers,1386501578,Jaylen Hands
+2019,2,57,Jordan Bone,New Orleans Pelicans,1386501578,Jordan Bone
+2019,2,58,Miye Oni,Golden State Warriors,1386501578,Miye Oni
+2019,2,59,Dewan Hernandez,Toronto Raptors,1386501578,Dewan Hernandez
+2019,2,60,Vanja Marinković,Sacramento Kings,1386501578,Vanja Marinković
+2020,1,1,Anthony Edwards,Minnesota Timberwolves,1386502806,Anthony Edwards
+2020,1,2,James Wiseman,Golden State Warriors,1386502806,James Wiseman
+2020,1,3,LaMelo Ball,Charlotte Hornets,1386502806,LaMelo Ball
+2020,1,4,Patrick Williams,Chicago Bulls,1386502806,Patrick Williams
+2020,1,5,Isaac Okoro,Cleveland Cavaliers,1386502806,Isaac Okoro
+2020,1,6,Onyeka Okongwu,Atlanta Hawks,1386502806,Onyeka Okongwu
+2020,1,7,Killian Hayes,Detroit Pistons,1386502806,Killian Hayes
+2020,1,8,Obi Toppin,New York Knicks,1386502806,Obi Toppin
+2020,1,9,Deni Avdija,Washington Wizards,1386502806,Deni Avdija
+2020,1,10,Jalen Smith,Phoenix Suns,1386502806,Jalen Smith
+2020,1,11,Devin Vassell,San Antonio Spurs,1386502806,Devin Vassell
+2020,1,12,Tyrese Haliburton,Sacramento Kings,1386502806,Tyrese Haliburton
+2020,1,13,Kira Lewis Jr.,New Orleans Pelicans,1386502806,Kira Lewis Jr.
+2020,1,14,Aaron Nesmith,Boston Celtics,1386502806,Aaron Nesmith
+2020,1,15,Cole Anthony,Orlando Magic,1386502806,Cole Anthony
+2020,1,16,Isaiah Stewart,Portland Trail Blazers,1386502806,Isaiah Stewart
+2020,1,17,Aleksej Pokuševski,Minnesota Timberwolves,1386502806,Aleksej Pokuševski
+2020,1,18,Josh Green,Dallas Mavericks,1386502806,Josh Green
+2020,1,19,Saddiq Bey,Brooklyn Nets,1386502806,Saddiq Bey
+2020,1,20,Precious Achiuwa,Miami Heat,1386502806,Precious Achiuwa
+2020,1,21,Tyrese Maxey,Philadelphia 76ers,1386502806,Tyrese Maxey
+2020,1,22,Zeke Nnaji,Denver Nuggets,1386502806,Zeke Nnaji
+2020,1,23,Leandro Bolmaro,New York Knicks,1386502806,Leandro Bolmaro
+2020,1,24,R.J. Hampton,Milwaukee Bucks,1386502806,R.J. Hampton
+2020,1,25,Immanuel Quickley,Oklahoma City Thunder,1386502806,Immanuel Quickley
+2020,1,26,Payton Pritchard,Boston Celtics,1386502806,Payton Pritchard
+2020,1,27,Udoka Azubuike,Utah Jazz,1386502806,Udoka Azubuike
+2020,1,28,Jaden McDaniels,Los Angeles Lakers,1386502806,Jaden McDaniels
+2020,1,29,Malachi Flynn,Toronto Raptors,1386502806,Malachi Flynn
+2020,1,30,Desmond Bane,Boston Celtics,1386502806,Desmond Bane
+2020,2,31,Tyrell Terry,Dallas Mavericks,1386502806,Tyrell Terry
+2020,2,32,Vernon Carey Jr.,Charlotte Hornets,1386502806,Vernon Carey Jr.
+2020,2,33,Daniel Oturu,Minnesota Timberwolves,1386502806,Daniel Oturu
+2020,2,34,Théo Maledon,Philadelphia 76ers,1386502806,Théo Maledon
+2020,2,35,Xavier Tillman,Sacramento Kings,1386502806,Xavier Tillman
+2020,2,36,Tyler Bey,Philadelphia 76ers,1386502806,Tyler Bey
+2020,2,37,Vít Krejčí,Washington Wizards,1386502806,Vít Krejčí
+2020,2,38,Saben Lee,Utah Jazz,1386502806,Saben Lee
+2020,2,39,Elijah Hughes,New Orleans Pelicans,1386502806,Elijah Hughes
+2020,2,40,Robert Woodard II,Memphis Grizzlies,1386502806,Robert Woodard II
+2020,2,41,Tre Jones,San Antonio Spurs,1386502806,Tre Jones
+2020,2,42,Nick Richards,New Orleans Pelicans,1386502806,Nick Richards
+2020,2,43,Jahmi'us Ramsey,Sacramento Kings,1386502806,Jahmi'us Ramsey
+2020,2,44,Marko Simonović,Chicago Bulls,1386502806,Marko Simonović
+2020,2,45,Jordan Nwora,Milwaukee Bucks,1386502806,Jordan Nwora
+2020,2,46,C.J. Elleby,Portland Trail Blazers,1386502806,C.J. Elleby
+2020,2,47,Yam Madar,Boston Celtics,1386502806,Yam Madar
+2020,2,48,Nico Mannion,Golden State Warriors,1386502806,Nico Mannion
+2020,2,49,Isaiah Joe,Philadelphia 76ers,1386502806,Isaiah Joe
+2020,2,50,Skylar Mays,Atlanta Hawks,1386502806,Skylar Mays
+2020,2,51,Justinian Jessup,Golden State Warriors,1386502806,Justinian Jessup
+2020,2,52,KJ Martin,Sacramento Kings,1386502806,Kenyon Martin Jr.
+2020,2,53,Cassius Winston,Oklahoma City Thunder,1386502806,Cassius Winston
+2020,2,54,Cassius Stanley,Indiana Pacers,1386502806,Cassius Stanley
+2020,2,55,Jay Scrubb,Brooklyn Nets,1386502806,Jay Scrubb
+2020,2,56,Grant Riller,Charlotte Hornets,1386502806,Grant Riller
+2020,2,57,Reggie Perry,Los Angeles Clippers,1386502806,Reggie Perry
+2020,2,58,Paul Reed,Philadelphia 76ers,1386502806,Paul Reed
+2020,2,59,Jalen Harris,Toronto Raptors,1386502806,Jalen Harris
+2020,2,60,Sam Merrill,New Orleans Pelicans,1386502806,Sam Merrill
+2021,1,1,Cade Cunningham,Detroit Pistons,1385436041,Cade Cunningham
+2021,1,2,Jalen Green,Houston Rockets,1385436041,Jalen Green
+2021,1,3,Evan Mobley,Cleveland Cavaliers,1385436041,Evan Mobley
+2021,1,4,Scottie Barnes,Toronto Raptors,1385436041,Scottie Barnes
+2021,1,5,Jalen Suggs,Orlando Magic,1385436041,Jalen Suggs
+2021,1,6,Josh Giddey,Oklahoma City Thunder,1385436041,Josh Giddey
+2021,1,7,Jonathan Kuminga,Golden State Warriors,1385436041,Jonathan Kuminga
+2021,1,8,Franz Wagner,Orlando Magic,1385436041,Franz Wagner
+2021,1,9,Davion Mitchell,Sacramento Kings,1385436041,Davion Mitchell
+2021,1,10,Ziaire Williams,New Orleans Pelicans,1385436041,Ziaire Williams
+2021,1,11,James Bouknight,Charlotte Hornets,1385436041,James Bouknight
+2021,1,12,Joshua Primo,San Antonio Spurs,1385436041,Joshua Primo
+2021,1,13,Chris Duarte,Indiana Pacers,1385436041,Chris Duarte
+2021,1,14,Moses Moody,Golden State Warriors,1385436041,Moses Moody
+2021,1,15,Corey Kispert,Washington Wizards,1385436041,Corey Kispert
+2021,1,16,Alperen Şengün,Oklahoma City Thunder,1385436041,Alperen Şengün
+2021,1,17,Trey Murphy III,Memphis Grizzlies,1385436041,Trey Murphy III
+2021,1,18,Tre Mann,Oklahoma City Thunder,1385436041,Tre Mann
+2021,1,19,Kai Jones,New York Knicks,1385436041,Kai Jones
+2021,1,20,Jalen Johnson,Atlanta Hawks,1385436041,Jalen Johnson
+2021,1,21,Keon Johnson,New York Knicks,1385436041,Keon Johnson
+2021,1,22,Isaiah Jackson,Los Angeles Lakers,1385436041,Isaiah Jackson
+2021,1,23,Usman Garuba,Houston Rockets,1385436041,Usman Garuba
+2021,1,24,Josh Christopher,Houston Rockets,1385436041,Josh Christopher
+2021,1,25,Quentin Grimes,Los Angeles Clippers,1385436041,Quentin Grimes
+2021,1,26,Bones Hyland,Denver Nuggets,1385436041,Bones Hyland
+2021,1,27,Cam Thomas,Brooklyn Nets,1385436041,Cam Thomas
+2021,1,28,Jaden Springer,Philadelphia 76ers,1385436041,Jaden Springer
+2021,1,29,Day'Ron Sharpe,Phoenix Suns,1385436041,Day'Ron Sharpe
+2021,1,30,Santi Aldama,Utah Jazz,1385436041,Santi Aldama
+2021,2,31,Isaiah Todd,Milwaukee Bucks,1385436041,Isaiah Todd
+2021,2,32,Jeremiah Robinson-Earl,New York Knicks,1385436041,Jeremiah Robinson-Earl
+2021,2,33,Jason Preston,Orlando Magic,1385436041,Jason Preston
+2021,2,34,Rokas Jokubaitis,Oklahoma City Thunder,1385436041,Rokas Jokubaitis
+2021,2,35,Herbert Jones,New Orleans Pelicans,1385436041,Herbert Jones
+2021,2,36,Miles McBride,Oklahoma City Thunder,1385436041,Miles McBride
+2021,2,37,JT Thor,Detroit Pistons,1385436041,JT Thor
+2021,2,38,Ayo Dosunmu,Chicago Bulls,1385436041,Ayo Dosunmu
+2021,2,39,Neemias Queta,Sacramento Kings,1385436041,Neemias Queta
+2021,2,40,Jared Butler,New Orleans Pelicans,1385436041,Jared Butler
+2021,2,41,Joe Wieskamp,San Antonio Spurs,1385436041,Joe Wieskamp
+2021,2,42,Isaiah Livers,Detroit Pistons,1385436041,Isaiah Livers
+2021,2,43,Greg Brown,New Orleans Pelicans,1385436041,Greg Brown
+2021,2,44,Kessler Edwards,Brooklyn Nets,1385436041,Kessler Edwards
+2021,2,45,Juhann Begarin,Boston Celtics,1385436041,Juhann Begarin
+2021,2,46,Dalano Banton,Toronto Raptors,1385436041,Dalano Banton
+2021,2,47,David Johnson,Toronto Raptors,1385436041,David Johnson
+2021,2,48,Sharife Cooper,Atlanta Hawks,1385436041,Sharife Cooper
+2021,2,49,Marcus Zegarowski,Brooklyn Nets,1385436041,Marcus Zegarowski
+2021,2,50,Filip Petrušev,Philadelphia 76ers,1385436041,Filip Petrušev
+2021,2,51,Brandon Boston Jr.,Memphis Grizzlies,1385436041,Brandon Boston Jr.
+2021,2,52,Luka Garza,Detroit Pistons,1385436041,Luka Garza
+2021,2,53,Charles Bassey,Philadelphia 76ers,1385436041,Charles Bassey
+2021,2,54,Sandro Mamukelashvili,Indiana Pacers,1385436041,Sandro Mamukelashvili
+2021,2,55,Aaron Wiggins,Oklahoma City Thunder,1385436041,Aaron Wiggins
+2021,2,56,Scottie Lewis,Charlotte Hornets,1385436041,Scottie Lewis
+2021,2,57,Balša Koprivica,Charlotte Hornets,1385436041,Balša Koprivica
+2021,2,58,Jericho Sims,New York Knicks,1385436041,Jericho Sims
+2021,2,59,RaiQuan Gray,Brooklyn Nets,1385436041,RaiQuan Gray
+2021,2,60,Georgios Kalaitzakis,Indiana Pacers,1385436041,Georgios Kalaitzakis
+2022,1,1,Paolo Banchero,Orlando Magic,1386505326,Paolo Banchero
+2022,1,2,Chet Holmgren,Oklahoma City Thunder,1386505326,Chet Holmgren
+2022,1,3,Jabari Smith Jr.,Houston Rockets,1386505326,Jabari Smith Jr.
+2022,1,4,Keegan Murray,Sacramento Kings,1386505326,Keegan Murray
+2022,1,5,Jaden Ivey,Detroit Pistons,1386505326,Jaden Ivey
+2022,1,6,Bennedict Mathurin,Indiana Pacers,1386505326,Bennedict Mathurin
+2022,1,7,Shaedon Sharpe,Portland Trail Blazers,1386505326,Shaedon Sharpe
+2022,1,8,Dyson Daniels,New Orleans Pelicans,1386505326,Dyson Daniels
+2022,1,9,Jeremy Sochan,San Antonio Spurs,1386505326,Jeremy Sochan
+2022,1,10,Johnny Davis,Washington Wizards,1386505326,Johnny Davis
+2022,1,11,Ousmane Dieng,New York Knicks,1386505326,Ousmane Dieng
+2022,1,12,Jalen Williams,Oklahoma City Thunder,1386505326,Jalen Williams
+2022,1,13,Jalen Duren,Charlotte Hornets,1386505326,Jalen Duren
+2022,1,14,Ochai Agbaji,Cleveland Cavaliers,1386505326,Ochai Agbaji
+2022,1,15,Mark Williams,Charlotte Hornets,1386505326,Mark Williams
+2022,1,16,AJ Griffin,Atlanta Hawks,1386505326,AJ Griffin
+2022,1,17,Tari Eason,Houston Rockets,1386505326,Tari Eason
+2022,1,18,Dalen Terry,Chicago Bulls,1386505326,Dalen Terry
+2022,1,19,Jake LaRavia,Minnesota Timberwolves,1386505326,Jake LaRavia
+2022,1,20,Malaki Branham,San Antonio Spurs,1386505326,Malaki Branham
+2022,1,21,Christian Braun,Denver Nuggets,1386505326,Christian Braun
+2022,1,22,Walker Kessler,Memphis Grizzlies,1386505326,Walker Kessler
+2022,1,23,David Roddy,Philadelphia 76ers,1386505326,David Roddy
+2022,1,24,MarJon Beauchamp,Milwaukee Bucks,1386505326,MarJon Beauchamp
+2022,1,25,Blake Wesley,San Antonio Spurs,1386505326,Blake Wesley
+2022,1,26,Wendell Moore Jr.,Dallas Mavericks,1386505326,Wendell Moore Jr.
+2022,1,27,Nikola Jović,Miami Heat,1386505326,Nikola Jović
+2022,1,28,Patrick Baldwin Jr.,Golden State Warriors,1386505326,Patrick Baldwin Jr.
+2022,1,29,TyTy Washington Jr.,Memphis Grizzlies,1386505326,TyTy Washington Jr.
+2022,1,30,Peyton Watson,Oklahoma City Thunder,1386505326,Peyton Watson
+2022,2,31,Andrew Nembhard,Indiana Pacers,1386505326,Andrew Nembhard
+2022,2,32,Caleb Houstan,Orlando Magic,1386505326,Caleb Houstan
+2022,2,33,Christian Koloko,Toronto Raptors,1386505326,Christian Koloko
+2022,2,34,Jaylin Williams,Oklahoma City Thunder,1386505326,Jaylin Williams
+2022,2,35,Max Christie,Los Angeles Lakers,1386505326,Max Christie
+2022,2,36,Gabriele Procida,Portland Trail Blazers,1386505326,Gabriele Procida
+2022,2,37,Jaden Hardy,Sacramento Kings,1386505326,Jaden Hardy
+2022,2,38,Kennedy Chandler,San Antonio Spurs,1386505326,Kennedy Chandler
+2022,2,39,Khalifa Diop,Cleveland Cavaliers,1386505326,Khalifa Diop
+2022,2,40,Bryce McGowens,Minnesota Timberwolves,1386505326,Bryce McGowens
+2022,2,41,E.J. Liddell,New Orleans Pelicans,1386505326,E.J. Liddell
+2022,2,42,Trevor Keels,New York Knicks,1386505326,Trevor Keels
+2022,2,43,Moussa Diabaté,Los Angeles Clippers,1386505326,Moussa Diabaté
+2022,2,44,Ryan Rollins,Atlanta Hawks,1386505326,Ryan Rollins
+2022,2,45,Josh Minott,Charlotte Hornets,1386505326,Josh Minott
+2022,2,46,Ismaël Kamagate,Detroit Pistons,1386505326,Ismaël Kamagate
+2022,2,47,Vince Williams Jr.,Memphis Grizzlies,1386505326,Vince Williams Jr.
+2022,2,48,Kendall Brown,Minnesota Timberwolves,1386505326,Kendall Brown
+2022,2,49,Isaiah Mobley,Cleveland Cavaliers,1386505326,Isaiah Mobley
+2022,2,50,Matteo Spagnolo,Minnesota Timberwolves,1386505326,Matteo Spagnolo
+2022,2,51,Tyrese Martin,Golden State Warriors,1386505326,Tyrese Martin
+2022,2,52,Karlo Matković,New Orleans Pelicans,1386505326,Karlo Matković
+2022,2,53,JD Davison,Boston Celtics,1386505326,JD Davison
+2022,2,54,Yannick Nzosa,Washington Wizards,1386505326,Yannick Nzosa
+2022,2,55,Gui Santos,Golden State Warriors,1386505326,Gui Santos
+2022,2,56,Luke Travers,Cleveland Cavaliers,1386505326,Luke Travers
+2022,2,57,Jabari Walker,Portland Trail Blazers,1386505326,Jabari Walker
+2022,2,58,Hugo Besson,Indiana Pacers,1386505326,Hugo Besson
+2023,1,1,Victor Wembanyama,San Antonio Spurs,1386505940,Victor Wembanyama
+2023,1,2,Brandon Miller,Charlotte Hornets,1386505940,Brandon Miller
+2023,1,3,Scoot Henderson,Portland Trail Blazers,1386505940,Scoot Henderson
+2023,1,4,Amen Thompson,Houston Rockets,1386505940,Amen Thompson
+2023,1,5,Ausar Thompson,Detroit Pistons,1386505940,Ausar Thompson
+2023,1,6,Anthony Black,Orlando Magic,1386505940,Anthony Black
+2023,1,7,Bilal Coulibaly,Indiana Pacers,1386505940,Bilal Coulibaly
+2023,1,8,Jarace Walker,Washington Wizards,1386505940,Jarace Walker
+2023,1,9,Taylor Hendricks,Utah Jazz,1386505940,Taylor Hendricks
+2023,1,10,Cason Wallace,Dallas Mavericks,1386505940,Cason Wallace
+2023,1,11,Jett Howard,Orlando Magic,1386505940,Jett Howard
+2023,1,12,Dereck Lively II,Oklahoma City Thunder,1386505940,Dereck Lively II
+2023,1,13,Gradey Dick,Toronto Raptors,1386505940,Gradey Dick
+2023,1,14,Jordan Hawkins,New Orleans Pelicans,1386505940,Jordan Hawkins
+2023,1,15,Kobe Bufkin,Atlanta Hawks,1386505940,Kobe Bufkin
+2023,1,16,Keyonte George,Utah Jazz,1386505940,Keyonte George
+2023,1,17,Jalen Hood-Schifino,Los Angeles Lakers,1386505940,Jalen Hood-Schifino
+2023,1,18,Jaime Jaquez Jr.,Miami Heat,1386505940,Jaime Jaquez Jr.
+2023,1,19,Brandin Podziemski,Golden State Warriors,1386505940,Brandin Podziemski
+2023,1,20,Cam Whitmore,Houston Rockets,1386505940,Cam Whitmore
+2023,1,21,Noah Clowney,Brooklyn Nets,1386505940,Noah Clowney
+2023,1,22,Dariq Whitehead,Brooklyn Nets,1386505940,Dariq Whitehead
+2023,1,23,Kris Murray,Portland Trail Blazers,1386505940,Kris Murray
+2023,1,24,Olivier-Maxence Prosper,Sacramento Kings,1386505940,Olivier-Maxence Prosper
+2023,1,25,Marcus Sasser,Memphis Grizzlies,1386505940,Marcus Sasser
+2023,1,26,Ben Sheppard,Indiana Pacers,1386505940,Ben Sheppard
+2023,1,27,Nick Smith Jr.,Charlotte Hornets,1386505940,Nick Smith Jr.
+2023,1,28,Brice Sensabaugh,Utah Jazz,1386505940,Brice Sensabaugh
+2023,1,29,Julian Strawther,Indiana Pacers,1386505940,Julian Strawther
+2023,1,30,Kobe Brown,Los Angeles Clippers,1386505940,Kobe Brown
+2023,2,31,James Nnaji,Detroit Pistons,1386505940,James Nnaji
+2023,2,32,Jalen Pickett,Indiana Pacers,1386505940,Jalen Pickett
+2023,2,33,Leonard Miller,San Antonio Spurs,1386505940,Leonard Miller
+2023,2,34,Colby Jones,Charlotte Hornets,1386505940,Colby Jones
+2023,2,35,Julian Phillips,Boston Celtics,1386505940,Julian Phillips
+2023,2,36,Andre Jackson Jr.,Orlando Magic,1386505940,Andre Jackson Jr.
+2023,2,37,Hunter Tyson,Oklahoma City Thunder,1386505940,Hunter Tyson
+2023,2,38,Jordan Walsh,Sacramento Kings,1386505940,Jordan Walsh
+2023,2,39,Mouhamed Gueye,Charlotte Hornets,1386505940,Mouhamed Gueye
+2023,2,40,Maxwell Lewis,Denver Nuggets,1386505940,Maxwell Lewis
+2023,2,41,Amari Bailey,Charlotte Hornets,1386505940,Amari Bailey
+2023,2,42,Tristan Vukčević,Washington Wizards,1386505940,Tristan Vukčević
+2023,2,43,Rayan Rupert,Portland Trail Blazers,1386505940,Rayan Rupert
+2023,2,44,Sidy Cissoko,San Antonio Spurs,1386505940,Sidy Cissoko
+2023,2,45,GG Jackson,Memphis Grizzlies,1386505940,GG Jackson
+2023,2,46,Seth Lundy,Atlanta Hawks,1386505940,Seth Lundy
+2023,2,47,Mojave King,Los Angeles Lakers,1386505940,Mojave King
+2023,2,48,Jordan Miller,Los Angeles Clippers,1386505940,Jordan Miller
+2023,2,49,Emoni Bates,Cleveland Cavaliers,1386505940,Emoni Bates
+2023,2,50,Keyontae Johnson,Oklahoma City Thunder,1386505940,Keyontae Johnson
+2023,2,51,Jalen Wilson,Brooklyn Nets,1386505940,Jalen Wilson
+2023,2,52,Toumani Camara,Phoenix Suns,1386505940,Toumani Camara
+2023,2,53,Jaylen Clark,Minnesota Timberwolves,1386505940,Jaylen Clark
+2023,2,54,Jalen Slawson,Sacramento Kings,1386505940,Jalen Slawson
+2023,2,55,Isaiah Wong,Indiana Pacers,1386505940,Isaiah Wong
+2023,2,56,Tarik Biberović,Memphis Grizzlies,1386505940,Tarik Biberović
+2023,2,57,Trayce Jackson-Davis,Washington Wizards,1386505940,Trayce Jackson-Davis
+2023,2,58,Chris Livingston,Milwaukee Bucks,1386505940,Chris Livingston
+2024,1,1,Zaccharie Risacher,Atlanta Hawks,1385436801,Zaccharie Risacher
+2024,1,2,Alex Sarr,Washington Wizards,1385436801,Alex Sarr
+2024,1,3,Reed Sheppard,Houston Rockets,1385436801,Reed Sheppard
+2024,1,4,Stephon Castle,San Antonio Spurs,1385436801,Stephon Castle
+2024,1,5,Ronald Holland II,Detroit Pistons,1385436801,Ron Holland
+2024,1,6,Tidjane Salaün,Charlotte Hornets,1385436801,Tidjane Salaün
+2024,1,7,Donovan Clingan,Portland Trail Blazers,1385436801,Donovan Clingan
+2024,1,8,Rob Dillingham,San Antonio Spurs,1385436801,Rob Dillingham
+2024,1,9,Zach Edey,Memphis Grizzlies,1385436801,Zach Edey
+2024,1,10,Cody Williams,Utah Jazz,1385436801,Cody Williams
+2024,1,11,Matas Buzelis,Chicago Bulls,1385436801,Matas Buzelis
+2024,1,12,Nikola Topić,Oklahoma City Thunder,1385436801,Nikola Topić
+2024,1,13,Devin Carter,Sacramento Kings,1385436801,Devin Carter
+2024,1,14,Bub Carrington,Portland Trail Blazers,1385436801,Bub Carrington
+2024,1,15,Kel'el Ware,Miami Heat,1385436801,Kel'el Ware
+2024,1,16,Jared McCain,Philadelphia 76ers,1385436801,Jared McCain
+2024,1,17,Dalton Knecht,Los Angeles Lakers,1385436801,Dalton Knecht
+2024,1,18,Tristan da Silva,Orlando Magic,1385436801,Tristan da Silva
+2024,1,19,Ja'Kobe Walter,Toronto Raptors,1385436801,Ja'Kobe Walter
+2024,1,20,Jaylon Tyson,Cleveland Cavaliers,1385436801,Jaylon Tyson
+2024,1,21,Yves Missi,New Orleans Pelicans,1385436801,Yves Missi
+2024,1,22,DaRon Holmes II,Phoenix Suns,1385436801,DaRon Holmes II
+2024,1,23,AJ Johnson,Milwaukee Bucks,1385436801,AJ Johnson
+2024,1,24,Kyshawn George,New York Knicks,1385436801,Kyshawn George
+2024,1,25,Pacôme Dadiet,New York Knicks,1385436801,Pacôme Dadiet
+2024,1,26,Dillon Jones,Washington Wizards,1385436801,Dillon Jones
+2024,1,27,Terrence Shannon Jr.,Minnesota Timberwolves,1385436801,Terrence Shannon Jr.
+2024,1,28,Ryan Dunn,Denver Nuggets,1385436801,Ryan Dunn
+2024,1,29,Isaiah Collier,Utah Jazz,1385436801,Isaiah Collier
+2024,1,30,Baylor Scheierman,Boston Celtics,1385436801,Baylor Scheierman
+2024,2,31,Jonathan Mogbo,Toronto Raptors,1385436801,Jonathan Mogbo
+2024,2,32,Kyle Filipowski,Utah Jazz,1385436801,Kyle Filipowski
+2024,2,33,Tyler Smith,Milwaukee Bucks,1385436801,Tyler Smith
+2024,2,34,Tyler Kolek,Portland Trail Blazers,1385436801,Tyler Kolek
+2024,2,35,Johnny Furphy,San Antonio Spurs,1385436801,Johnny Furphy
+2024,2,36,Juan Núñez,Indiana Pacers,1385436801,Juan Núñez
+2024,2,37,Bobi Klintman,Minnesota Timberwolves,1385436801,Bobi Klintman
+2024,2,38,Ajay Mitchell,New York Knicks,1385436801,Ajay Mitchell
+2024,2,39,Jaylen Wells,Memphis Grizzlies,1385436801,Jaylen Wells
+2024,2,40,Oso Ighodaro,Portland Trail Blazers,1385436801,Oso Ighodaro
+2024,2,41,Adem Bona,Philadelphia 76ers,1385436801,Adem Bona
+2024,2,42,KJ Simpson,Charlotte Hornets,1385436801,KJ Simpson
+2024,2,43,Nikola Đurišić,Miami Heat,1385436801,Nikola Đurišić
+2024,2,44,Pelle Larsson,Houston Rockets,1385436801,Pelle Larsson
+2024,2,45,Jamal Shead,Sacramento Kings,1385436801,Jamal Shead
+2024,2,46,Cam Christie,Los Angeles Clippers,1385436801,Cam Christie
+2024,2,47,Antonio Reeves,Orlando Magic,1385436801,Antonio Reeves
+2024,2,48,Harrison Ingram,San Antonio Spurs,1385436801,Harrison Ingram
+2024,2,49,Tristen Newton,Indiana Pacers,1385436801,Tristen Newton
+2024,2,50,Enrique Freeman,Indiana Pacers,1385436801,Enrique Freeman
+2024,2,51,Melvin Ajinça,New York Knicks,1385436801,Melvin Ajinça
+2024,2,52,Quinten Post,Golden State Warriors,1385436801,Quinten Post
+2024,2,53,Cam Spencer,Detroit Pistons,1385436801,Cam Spencer
+2024,2,54,Anton Watson,Boston Celtics,1385436801,Anton Watson
+2024,2,55,Bronny James,Los Angeles Lakers,1385436801,Bronny James
+2024,2,56,Kevin McCullar Jr.,Phoenix Suns,1385436801,Kevin McCullar Jr.
+2024,2,57,Ulrich Chomche,Memphis Grizzlies,1385436801,Ulrich Chomche
+2024,2,58,Ariel Hukporti,Dallas Mavericks,1385436801,Ariel Hukporti
+2025,1,1,Cooper Flagg,Dallas Mavericks,1385436969,Cooper Flagg
+2025,1,2,Dylan Harper,San Antonio Spurs,1385436969,Dylan Harper
+2025,1,3,V.J. Edgecombe,Philadelphia 76ers,1385436969,V.J. Edgecombe
+2025,1,4,Kon Knueppel,Charlotte Hornets,1385436969,Kon Knueppel
+2025,1,5,Ace Bailey,Utah Jazz,1385436969,Ace Bailey
+2025,1,6,Tre Johnson,Washington Wizards,1385436969,Tre Johnson
+2025,1,7,Jeremiah Fears,New Orleans Pelicans,1385436969,Jeremiah Fears
+2025,1,8,Egor Dëmin,Brooklyn Nets,1385436969,Egor Dëmin
+2025,1,9,Collin Murray-Boyles,Toronto Raptors,1385436969,Collin Murray-Boyles
+2025,1,10,Khaman Maluach,Houston Rockets,1385436969,Khaman Maluach
+2025,1,11,Cedric Coward,Portland Trail Blazers,1385436969,Cedric Coward
+2025,1,12,Noa Essengue,Chicago Bulls,1385436969,Noa Essengue
+2025,1,13,Derik Queen,Atlanta Hawks,1385436969,Derik Queen
+2025,1,14,Carter Bryant,San Antonio Spurs,1385436969,Carter Bryant
+2025,1,15,Thomas Sorber,Oklahoma City Thunder,1385436969,Thomas Sorber
+2025,1,16,Yang Hansen,Memphis Grizzlies,1385436969,Yang Hansen
+2025,1,17,Joan Beringer,Minnesota Timberwolves,1385436969,Joan Beringer
+2025,1,18,Walter Clayton Jr.,Washington Wizards,1385436969,Walter Clayton Jr.
+2025,1,19,Nolan Traoré,Brooklyn Nets,1385436969,Nolan Traoré
+2025,1,20,Kasparas Jakučionis,Miami Heat,1385436969,Kasparas Jakučionis
+2025,1,21,Will Riley,Utah Jazz,1385436969,Will Riley
+2025,1,22,Drake Powell,Atlanta Hawks,1385436969,Drake Powell
+2025,1,23,Asa Newell,New Orleans Pelicans,1385436969,Asa Newell
+2025,1,24,Nique Clifford,Oklahoma City Thunder,1385436969,Nique Clifford
+2025,1,25,Jase Richardson,Orlando Magic,1385436969,Jase Richardson
+2025,1,26,Ben Saraf,Brooklyn Nets,1385436969,Ben Saraf
+2025,1,27,Danny Wolf,Brooklyn Nets,1385436969,Danny Wolf
+2025,1,28,Hugo González,Boston Celtics,1385436969,Hugo González
+2025,1,29,Liam McNeeley,Phoenix Suns,1385436969,Liam McNeeley
+2025,1,30,Yanic Konan Niederhäuser,Los Angeles Clippers,1385436969,Yanic Konan Niederhäuser
+2025,2,31,Rasheer Fleming,Minnesota Timberwolves,1385436969,Rasheer Fleming
+2025,2,32,Noah Penda,Boston Celtics,1385436969,Noah Penda
+2025,2,33,Sion James,Charlotte Hornets,1385436969,Sion James
+2025,2,34,Ryan Kalkbrenner,Charlotte Hornets,1385436969,Ryan Kalkbrenner
+2025,2,35,Johni Broome,Philadelphia 76ers,1385436969,Johni Broome
+2025,2,36,Adou Thiero,Brooklyn Nets,1385436969,Adou Thiero
+2025,2,37,Chaz Lanier,Detroit Pistons,1385436969,Chaz Lanier
+2025,2,38,Kam Jones,San Antonio Spurs,1385436969,Kam Jones
+2025,2,39,Alijah Martin,Toronto Raptors,1385436969,Alijah Martin
+2025,2,40,Micah Peavy,Washington Wizards,1385436969,Micah Peavy
+2025,2,41,Koby Brea,Golden State Warriors,1385436969,Koby Brea
+2025,2,42,Maxime Raynaud,Sacramento Kings,1385436969,Maxime Raynaud
+2025,2,43,Jamir Watkins,Utah Jazz,1385436969,Jamir Watkins
+2025,2,44,Brooks Barnhizer,Oklahoma City Thunder,1385436969,Brooks Barnhizer
+2025,2,45,Rocco Zikarsky,Chicago Bulls,1385436969,Rocco Zikarsky
+2025,2,46,Amari Williams,Orlando Magic,1385436969,Amari Williams
+2025,2,47,Bogoljub Marković,Milwaukee Bucks,1385436969,Bogoljub Marković
+2025,2,48,Javon Small,Memphis Grizzlies,1385436969,Javon Small
+2025,2,49,Tyrese Proctor,Cleveland Cavaliers,1385436969,Tyrese Proctor
+2025,2,50,Kobe Sanders,New York Knicks,1385436969,Kobe Sanders
+2025,2,51,Mohamed Diawara,Los Angeles Clippers,1385436969,Mohamed Diawara
+2025,2,52,Alex Toohey,Phoenix Suns,1385436969,Alex Toohey
+2025,2,53,John Tonje,Utah Jazz,1385436969,John Tonje
+2025,2,54,Taelon Peter,Indiana Pacers,1385436969,Taelon Peter
+2025,2,55,Lachlan Olbrich,Los Angeles Lakers,1385436969,Lachlan Olbrich
+2025,2,56,Will Richard,Memphis Grizzlies,1385436969,Will Richard
+2025,2,57,Max Shulga,Orlando Magic,1385436969,Max Shulga
+2025,2,58,Saliou Niang,Cleveland Cavaliers,1385436969,Saliou Niang
+2025,2,59,Jahmai Mashack,Houston Rockets,1385436969,Jahmai Mashack
+2026,1,1,AJ Dybantsa,Washington Wizards,1386609989,AJ Dybantsa
+2026,1,2,Darryn Peterson,Utah Jazz,1386609989,Darryn Peterson
+2026,1,3,Cameron Boozer,Memphis Grizzlies,1386609989,Cameron Boozer
+2026,1,4,Caleb Wilson,Chicago Bulls,1386609989,Caleb Wilson
+2026,1,5,Keaton Wagler,Los Angeles Clippers,1386609989,Keaton Wagler
+2026,1,6,Mikel Brown Jr.,Brooklyn Nets,1386609989,Mikel Brown Jr.
+2026,1,7,Darius Acuff Jr.,Sacramento Kings,1386609989,Darius Acuff Jr.
+2026,1,8,Kingston Flemings,Atlanta Hawks,1386609989,Kingston Flemings
+2026,1,9,Morez Johnson Jr.,Dallas Mavericks,1386609989,Morez Johnson Jr.
+2026,1,10,Brayden Burries,Milwaukee Bucks,1386609989,Brayden Burries
+2026,1,11,Yaxel Lendeborg,Golden State Warriors,1386609989,Yaxel Lendeborg
+2026,1,12,Aday Mara,Oklahoma City Thunder,1386609989,Aday Mara
+2026,1,13,Nate Ament,Miami Heat,1386609989,Nate Ament
+2026,1,14,Hannes Steinbach,Charlotte Hornets,1386609989,Hannes Steinbach
+2026,1,15,Dailyn Swain,Chicago Bulls,1386609989,Dailyn Swain
+2026,1,16,Bennett Stirtz,Memphis Grizzlies,1386609989,Bennett Stirtz
+2026,1,17,Ebuka Okorie,Oklahoma City Thunder,1386609989,Ebuka Okorie
+2026,1,18,Christian Anderson Jr.,Charlotte Hornets,1386609989,Christian Anderson Jr.
+2026,1,19,Allen Graves,Toronto Raptors,1386609989,Allen Graves
+2026,1,20,Jayden Quaintance,San Antonio Spurs,1386609989,Jayden Quaintance
+2026,1,21,Karim López,Detroit Pistons,1386609989,Karim López
+2026,1,22,Labaron Philon Jr.,Philadelphia 76ers,1386609989,Labaron Philon Jr.
+2026,1,23,Zuby Ejiofor,Atlanta Hawks,1386609989,Zuby Ejiofor
+2026,1,24,Cameron Carr,New York Knicks,1386609989,Cameron Carr
+2026,1,25,Sergio de Larrea,Los Angeles Lakers,1386609989,Sergio de Larrea
+2026,1,26,Tarris Reed Jr.,Denver Nuggets,1386609989,Tarris Reed Jr.
+2026,1,27,Chris Cenac Jr.,Boston Celtics,1386609989,Chris Cenac Jr.
+2026,1,28,Joshua Jefferson,Minnesota Timberwolves,1386609989,Joshua Jefferson
+2026,1,29,Alex Karaban,Cleveland Cavaliers,1386609989,Alex Karaban
+2026,1,30,Koa Peat,Dallas Mavericks,1386609989,Koa Peat
+2026,2,31,Bruce Thornton,New York Knicks,1386609989,Bruce Thornton
+2026,2,32,Richie Saunders,Memphis Grizzlies,1386609989,Richie Saunders
+2026,2,33,Isaiah Evans,Brooklyn Nets,1386609989,Isaiah Evans
+2026,2,34,Meleek Thomas,Sacramento Kings,1386609989,Meleek Thomas
+2026,2,35,Trevon Brazile,San Antonio Spurs,1386609989,Trevon Brazile
+2026,2,36,Baba Miller,Los Angeles Clippers,1386609989,Baba Miller
+2026,2,37,Ryan Conwell,Oklahoma City Thunder,1386609989,Ryan Conwell
+2026,2,38,Braden Smith,Chicago Bulls,1386609989,Braden Smith
+2026,2,39,Jack Kayil,Houston Rockets,1386609989,Jack Kayil
+2026,2,40,Dillon Mitchell,Boston Celtics,1386609989,Dillon Mitchell
+2026,2,41,Otega Oweh,Miami Heat,1386609989,Otega Oweh
+2026,2,42,Ja'Kobi Gillespie,San Antonio Spurs,1386609989,Ja'Kobi Gillespie
+2026,2,43,Tyler Bilodeau,Brooklyn Nets,1386609989,Tyler Bilodeau
+2026,2,44,Maliq Brown,San Antonio Spurs,1386609989,Maliq Brown
+2026,2,45,Emanuel Sharp,Sacramento Kings,1386609989,Emanuel Sharp
+2026,2,46,Felix Okpara,Orlando Magic,1386609989,Felix Okpara
+2026,2,47,Tyler Nickel,Phoenix Suns,1386609989,Tyler Nickel
+2026,2,48,Tobi Lawal,Dallas Mavericks,1386609989,Tobi Lawal
+2026,2,49,Bryce Hopkins,Denver Nuggets,1386609989,Bryce Hopkins
+2026,2,50,Jaden Bradley,Toronto Raptors,1386609989,Jaden Bradley
+2026,2,51,Izaiyah Nelson,Washington Wizards,1386609989,Izaiyah Nelson
+2026,2,52,Henri Veesaar,Los Angeles Clippers,1386609989,Henri Veesaar
+2026,2,53,Ugonna Onyenso,Houston Rockets,1386609989,Ugonna Onyenso
+2026,2,54,Lajae Jones,Golden State Warriors,1386609989,Lajae Jones
+2026,2,55,Nick Martinelli,New York Knicks,1386609989,Nick Martinelli
+2026,2,56,Vsevolod Ishchenko,Chicago Bulls,1386609989,Vsevolod Ishchenko
+2026,2,57,Narcisse Ngoy,Atlanta Hawks,1386609989,Narcisse Ngoy
+2026,2,58,Jaron Pierre Jr.,New Orleans Pelicans,1386609989,Jaron Pierre Jr.
+2026,2,59,Trey Kaufman-Renn,Minnesota Timberwolves,1386609989,Trey Kaufman-Renn
+2026,2,60,Malique Lewis,Washington Wizards,1386609989,Malique Lewis
