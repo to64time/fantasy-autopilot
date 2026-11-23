@@ -105,6 +105,10 @@ his league option was still open), so each card shows the contract moves Fantrax
   headline or description) and its headline (else description) reads as a contract move; the board merges ESPN's with
   Fantrax's (`mergeContractNews`), "(ESPN)" and the story's link on the card.
 
+## Next summer
+The 2027 offseason plan (Kyle, Nov 23 2026) builds on the board's cards: each contract's 2027-28 call and what it
+leaves under the lines, the 2027 picks' rookie salaries and the league's free-agent class (`docs/OFFSEASON-PLANNER.md`).
+
 ## Known limits
 - The first FODS read in the cloud was Fri Oct 30 2026, 10:13 PM PT: the board has run in production since.
 - **The league rate comes from the cap tables** (Nov 22 2026). FODS's Rosters page (its League Index) shows each

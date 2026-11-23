@@ -2,8 +2,10 @@ import type { FodsCapPage } from "@fa/connector-fods";
 import { CAP_BAND_LABEL, money, requireRuleset } from "@fa/rules";
 import { Flash } from "@/components/Flash";
 import { ContractsBoard } from "@/components/ContractsBoard";
+import { OffseasonPlan } from "@/components/OffseasonPlan";
 import { ReadButton } from "@/components/ReadButton";
 import type { HawksContractsSnapshot } from "@/lib/contracts";
+import type { HawksOffseasonSnapshot } from "@/lib/offseason";
 import { latestReadRequest, latestSnapshot, leagueOr404 } from "@/lib/data";
 import { when } from "@/lib/format";
 import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
@@ -37,6 +39,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
     );
   }
   const board = await latestSnapshot<HawksContractsSnapshot>(l.id, "hawks-contracts");
+  const offseason = await latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason");
   const picksCheck = (await latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league"))?.payload.picksCheck;
   const page = snap.payload.page;
   const rs = requireRuleset(snap.payload.ruleset);
@@ -87,6 +90,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
         {read}
       </section>
       {board ? <ContractsBoard board={board.payload} league={l.id} /> : <p className="empty">No contracts board yet: it is built with the next salary read and the nightly league map.</p>}
+      {offseason ? <OffseasonPlan plan={offseason.payload} /> : board ? <p className="empty">No offseason plan yet: it is built with the next contracts board.</p> : null}
       <section className="card tight" aria-labelledby="contracts">
         <h2 id="contracts" className="eyebrow" style={{ margin: "0 8px 8px" }}>Contracts by season · {view?.contracts.length ?? 0}</h2>
         <div className="scroll">
