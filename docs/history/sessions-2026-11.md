@@ -6,6 +6,32 @@ entries as they were written.
 
 ---
 
+## Session 4m, Sun Nov 22 (8:25 PM PST) to Mon Nov 23 (9:20 AM PST) — Monday's runs checked (branch `claude/stoic-fermi-6ov93w`)
+- Opened on Session 4l's summary at 8:25 PM PST, before anything in it could be checked. Kyle (multiple choice):
+  **"Check Monday's runs"**, then "ok, check back tomorrow": a one-shot scheduled task fired here at 9:20 AM PST. Checked
+  in Supabase only (no Trigger.dev token in a cloud container, no Actions minutes for the Trigger.dev runs workflow).
+- **Ran as planned:** `hawks-cap` read FODS at 11:39 PM PST Sun (the 10:40 PM cron, an hour late) and `hawks-league`
+  saved the league map, free agents and brainstorm; the first **`espn-athlete-news`**: 12 players read, 171 items; 5
+  without an ESPN id (the three G-Leaguers, and Cole Anthony and Cameron Thomas, not on an NBA roster in ESPN's file
+  on Oct 21, as `leagues/hawks/espn-ids.json` notes). Topic's Nov 1 headline ("Thunder decline option...") was marked
+  seen without a push (over 3 days old), as built; no `nba-contract-news` push. Slack read 6:42 AM rebuilt the talk.
+  The **9 AM PST plan** ran on `nba-dynasty-v1.6` (projection v1.4), saved the lineup (+31.7; Fantrax confirmed it on
+  a re-read) and sent the Monday trade digest.
+- **Not done: the Nov 30 reminders** (no `contract` rows in `actions`, no `contract-deadline` push). Cause: the night's
+  **FODS My Team read came back partial**: the active unit had 1 contract row (Isaiah Jackson) instead of 13, no
+  G-League unit (4 rows), no draft picks (33), with the same Total row ($199,446,757); the Rosters page, read 1 s later
+  in the same browser, had all 30 teams and the Hawks' 17. `parseMyTeamPage` checks only that an active unit exists,
+  so the contracts board was rebuilt from it: **1 card instead of 17**, deadlines down to the trade deadline with 1
+  item (no Nov 30 rookie options, no Jan 1 extensions), and `contractReminders` had no Nov 30 deadline to remind of.
+  The My Team HTML is not kept, so why it was partial cannot be seen (the browser reads the page at
+  `domcontentloaded`, `remote-browser.ts`).
+- **The board recovers** at the next whole My Team read: Kyle's "Read from FODS now" (`/l/hawks/cap`), then the next
+  Hawks run (3 PM PT) adds the Nov 30 rows and push; or tonight's 10:40 PM read, then Tuesday 9 AM.
+- **Fix proposed, not built:** refuse a My Team page that does not check out (each unit's rows against its Total row,
+  the G-League rows against the capacity meter, the picks table present), reload once before failing, keep the page's
+  HTML when it fails; a refused read leaves the last good board. Before Dec 1 a deploy needs Kyle's PC (no Actions
+  minutes).
+
 ## Session 4l, continued, Sun Nov 22 (7:15-8:20 PM PST) — CI's Actions minutes (branch `claude/amazing-mayer-vrhkqw`)
 - **Kyle: "cut this repo's GitHub Actions usage"** (November's 2,000 free minutes gone, all on CI; DECISIONS Nov 22).
   Found: `main` has no branch protection (the branches list; #141 read `unstable`, not `blocked`, while `check` ran),
