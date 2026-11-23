@@ -6,6 +6,29 @@ entries as they were written.
 
 ---
 
+## Session 4k, Sun Nov 22 (3:45-4:30 PM PST) — Topic and Essengue's options; mock-draft data found (branch `claude/peaceful-hypatia-lxznnn`)
+- Opened on Session 4j's summary. Checked: `main` at `aeb73b1`; the league talk last rebuilt 10:42 AM PST (before the
+  #135 deploy), no new Slack message since; `pnpm hawks:deadlines`: only Nov 30 within 14 days.
+- **Kyle: "Grade Topic and Essengue's options".** The commissioner's Nov 16 post (#league-announcements, read through
+  the connector): rookie-scale options on next season's contract by Nov 30 (Oct 25 from next season), on FODS My Team
+  → exercise or decline, undecided auto-accepted; both are the 2027-28 options. The front office's grade:
+  - **Topic: decline** ($7,370,897; then a $10,990,007 QO). OKC declined his real 2027-28 option on Nov 1 (Eurohoops,
+    Yardbarker, Spotrac); 3 games, 11.4 min, 3.3 a game, out (hip); the curve 311 / 273 / 287 / 176 against the
+    2029-30 line (768), below several free agents' 2029-30 values. Declined: $5.16M stays this season (tradeable as an
+    expiring), a $5.16M cap hold with Bird rights in 2027-28 (CBA Pg. 9-10): books $206.2M → $204.0M, $198.9M renounced.
+  - **Essengue: accept** ($6,286,920; the default). Chicago exercised his real option (Fantrax note, Oct 20); 14 games,
+    13.1 min, 8.0 a game; the board's keeper (slot curve 1,047 / 1,055 / 1,017 / 1,017), in the G-League unit.
+- **Found:** sportsdataverse's `espn_nba_draft` files are mock drafts (2025: Essengue 9, real 12; Coward 21, real 11; no
+  Yang Hansen in round 1, real 16. 2024: Topic 10, real 12; Clingan 3, real 7; Topic spelled `Topi&#263;`). Essengue's
+  slot values at his real pick 12: 920 / 901 / 876 / 876 (still above the line). The board's option text ("decided in
+  the 2027 offseason") predates the Nov 16 ruling and cannot see real-NBA option news.
+- **Kyle: "what else is there to build" / "how close are you to fully taking over the team".** Answered in chat:
+  lineups run end to end; every cap move is graded and drafted and stays his (his rule); not covered: the offseason,
+  prospects beyond the slot curve, real-NBA contract news. Builds offered: real draft data, the board's option dates and
+  NBA contract news, the offseason planners.
+- **Kyle: "ok can you deline topic and accept essengue for me".** Recorded (DECISIONS Nov 22) as his say-so for these
+  two; this chat has no browser or computer tools, so a chat on his computer makes them and re-reads My Team.
+
 ## Session 4j, Sun Nov 22 (11:25 AM-2:35 PM PST) — can you read Slack; every team's deals; FODS cap tables; salary in the ideas (branch `claude/practical-goodall-d1b6r3`)
 - **Kyle: "what i want to work on is can you read slack".** Yes, both ways: production reads it hourly (77
   `slack-messages` reads since Oct 30, the last 10:42 AM PST, the Oct 29 `slack-login-required` long resolved; the
