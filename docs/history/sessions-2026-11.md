@@ -6,6 +6,14 @@ entries as they were written.
 
 ---
 
+## Session 4l, Sun Nov 22 (6:30-6:45 PM PST) — #141 merged; #140 and #141 deployed (branch `claude/amazing-mayer-vrhkqw`)
+- Opened on Session 4k's summary. Checked: `main` at `bc4bb94` (#140 merged 5:59 PM PST); PR #141's CI `check` running
+  on `d9ca555`; the last Deploy jobs run was 61 (`c6b162e`, #137), so #140 had never been deployed (v1.6, the real
+  drafts and the Nov 30 option reminders were not live). No migration in #140 or #141.
+- Kyle (multiple choice): **"Deploy after #141"**. #141's CI green; **#141 merged 6:32 PM PST** (`8a25430`, Kyle's
+  "Open and merge"); **Deploy jobs run 62** on `8a25430` green 6:33-6:34 PM PST (Trigger.dev version `20261123.1`).
+- Docs: HANDOFF rewritten, DECISIONS (the deploy), this entry.
+
 ## Session 4k, Sun Nov 22 (3:45-5:00 PM PST) — Topic and Essengue's options; the real NBA drafts (branch `claude/peaceful-hypatia-lxznnn`)
 - Opened on Session 4j's summary. Checked: `main` at `aeb73b1`; the league talk last rebuilt 10:42 AM PST (before the
   #135 deploy), no new Slack message since; `pnpm hawks:deadlines`: only Nov 30 within 14 days.

@@ -313,3 +313,6 @@ Kept verbatim so nothing of the old wording is lost.
   fantasy feed did not), multiple choice: **"Add ESPN nightly"**: ESPN's per-player headline news for his players in
   the nightly sweep, one Browserless connection (about 45 units a month), the bad-news push covering it. For the check
   he approved ESPN's two API hosts on the `fantasy-autopilot` cloud environment.
+- The deploy (about 6:32 PM PST), asked after #140 was found merged but not deployed (production still #137) and #141's
+  CI was about to finish (multiple choice): **"Deploy after #141"**: one Deploy jobs run once #141 merged, putting #140
+  and #141 live together (Deploy jobs run 62).
