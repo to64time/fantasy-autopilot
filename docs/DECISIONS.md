@@ -321,4 +321,5 @@ Kept verbatim so nothing of the old wording is lost.
   "check"; it does not: no branch protection); a concurrency group cancelling a PR's run on a new push, never a run on
   main; no second run on the push to main unless something depends on it (nothing does); find why `pnpm test` is slow,
   report it, include only a safe, small win; never weaken what CI checks for code. Then **"ok keep going, open the PR
-  when it's done"**. Lives in `.github/workflows/ci.yml` (CLAUDE.md → Commands → CI).
+  when it's done"** (PR #143), and after the summary (multiple choice: merge now, without the test-database commit, or
+  after Dec 1's CI) **"merge it now"**. Lives in `.github/workflows/ci.yml` (CLAUDE.md → Commands → CI).

@@ -1,4 +1,4 @@
-# Handoff — Sun Nov 22, 2026, 8:30 PM PST
+# Handoff — Sun Nov 22, 2026, 8:20 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4l). Kyle's decisions: `docs/DECISIONS.md`.
@@ -19,9 +19,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **GitHub Actions minutes are used up until Dec 1** (November's 2,000, all on CI; the 7:08 PM PST CI run failed in
   3 s). Expect every workflow to fail at its start until then, **Deploy jobs included**: a change that must go live
   before Dec 1 needs `pnpm run deploy` in `apps/worker` on Kyle's PC (SETUP §2).
-- **The CI-minutes PR** (branch `claude/amazing-mayer-vrhkqw`; Kyle: "open the PR when it's done"): CI on code PRs
-  only, a new push cancels the PR's run, no second run on main, one typecheck pass, tests on two workers, test
-  databases from a migrated copy. Verified locally (actionlint; the full suite, 1,574 passing); its own CI cannot run.
+- **CI's new workflow is merged, not yet seen on GitHub** (PR #143, merged about 8:20 PM PST; Kyle: "merge it now"):
+  CI on code PRs only, a new push cancels the PR's run, no second run on main, one typecheck pass, tests on two
+  workers, test databases from a migrated copy. Verified locally only (actionlint; the full suite, 1,574 passing).
   Projected: a run 16 → about 7-8 min; November's ~1,959 minutes would have been about 400.
 - **The rookie options are decided, not yet made** (Kyle: decline Topic, accept Essengue). A chat on his computer
   makes them on FODS (My Team → bottom right) and re-reads My Team. Due Mon Nov 30; undecided = accepted.
@@ -30,8 +30,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   to close; the Oct 23 Hawks `set_lineup` to cancel; audit BUG-110 / 119 / 120 / 122 open, 105 / 118 / 131 partial.
 
 ## Waiting on Kyle
-- **Merge the CI-minutes PR** (or say which parts to drop). **Decline Topic on FODS by Nov 30** (a chat on his
-  computer, or his own click). **Ask the commissioner:** Dec 31 or Jan 15 trade deadline. Close PRs #72 and #85.
+- **Decline Topic on FODS by Nov 30** (a chat on his computer, or his own click). **Ask the commissioner:** Dec 31 or
+  Jan 15 trade deadline. Close PRs #72 and #85.
 
 ## Next
 1. Monday: the 9 AM PT plan (`nba-dynasty-v1.6`, the Nov 30 rows and push) and the night's `espn-athlete-news` save.

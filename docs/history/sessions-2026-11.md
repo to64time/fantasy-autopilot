@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4l, continued, Sun Nov 22 (7:15-8:30 PM PST) — CI's Actions minutes (branch `claude/amazing-mayer-vrhkqw`)
+## Session 4l, continued, Sun Nov 22 (7:15-8:20 PM PST) — CI's Actions minutes (branch `claude/amazing-mayer-vrhkqw`)
 - **Kyle: "cut this repo's GitHub Actions usage"** (November's 2,000 free minutes gone, all on CI; DECISIONS Nov 22).
   Found: `main` has no branch protection (the branches list; #141 read `unstable`, not `blocked`, while `check` ran),
   so a skipped run leaves no check waiting; nothing depends on the push-to-main run (the other three workflows are
@@ -34,6 +34,9 @@ entries as they were written.
   the runner: the test step about 6-7 min, a run about 7-8 min (16 today). Left for later: a `globalSetup` making the
   migrated copy once per run (each file's first database still builds it, ≈1.5 s × 61 files), Vitest's collect time
   (80-90 s of module loading), `trade.test.ts`'s simulation cases (up to 3.9 s each, no database).
+- PR #143 opened 8:12 PM PST (its CI failed in 1 s: no minutes). Kyle: **"merge it now"**: merged on the local checks.
+  This session's commits name Session 4k's chat in their `Claude-Session` line (copied by mistake); the rewrite to fix
+  the unmerged ones was refused, so they stand.
 
 ## Session 4l, Sun Nov 22 (6:30-6:55 PM PST) — #141 merged; #140 and #141 deployed (branch `claude/amazing-mayer-vrhkqw`)
 - Opened on Session 4k's summary. Checked: `main` at `bc4bb94` (#140 merged 5:59 PM PST); PR #141's CI `check` running
