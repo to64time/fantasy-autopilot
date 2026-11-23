@@ -43,7 +43,18 @@ entries as they were written.
 - Kyle (multiple choice): **"Real picks now"**, **"Re-run next"**, **"Open and merge"**. **Built:** the worker's
   `realDrafts` (the committed file's last two drafts; a missing one throws, so the values stop with a note rather than
   valuing rookies as undrafted), the file shipped beside the bundle (`trigger.config.ts`), its test. 106 of the 119
-  real 2025-26 draftees match ESPN's roster names (ESPN's old files: 104 of 120).
+  real 2025-26 draftees match ESPN's roster names (ESPN's old files: 104 of 120). PR #140 opened (`pnpm check` 171
+  files, 1,515 passed).
+- **Kyle: "start the re-run of the draft studies".** Downloaded `player_box_2003-2026` into `data/raw/nba/history`;
+  Y1-F's validation reproduces exactly (54.3 / 43.1, summary 1,956). Name matching checked first: 12 real picks the box
+  scores spell apart (Vujačić, Kanter → Enes Freedom, Pöltl, Kenyon Martin Jr. → KJ Martin, …) go in
+  `fixtures/ingest/nba/drafts-espn-names.csv`, applied by `pnpm nba:drafts` (`applyEspnNames`, a `wikipedia_name`
+  column); three near names are other players. **RD pre-registered** (docs/NBA-DYNASTY.md → RD; `4ec07d7`, pushed 5:03
+  PM PST to PR #140): arm E (values from ESPN's order, what runs live) against W (the same F\* rule on the real picks),
+  both scored on the real picks, gates G1-G3 on drafts 2020-2025; arm E through 2026 reproduces v1.5 exactly. **Run**
+  (5:04 PM PST): W passes (S1 summary 1,818 → 1,822, +3.5 ± 6.8; firsts −5.5% → −3.5%; seconds −9.1% → −12.2%); H1 (W
+  more accurate) does not hold: a tie. byRank re-derived on W's S1: the same horizons pass, flatter ratios. What W
+  would ship and the Hawks' rookies are in RD's results; Kyle's call on v1.6.
 
 ## Session 4j, Sun Nov 22 (11:25 AM-2:35 PM PST) — can you read Slack; every team's deals; FODS cap tables; salary in the ideas (branch `claude/practical-goodall-d1b6r3`)
 - **Kyle: "what i want to work on is can you read slack".** Yes, both ways: production reads it hourly (77

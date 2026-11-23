@@ -59,6 +59,48 @@ asked for it (Nov 22, multiple choice: "Re-run next", then "start the re-run of 
   `y1fRows` / `evaluateY1F` take the scored set apart from the build set), `tools/backtest-nba-real-drafts.ts`
   (`pnpm backtest:nba:real-drafts`).
 
+### RD. Results (Nov 22, 2026, 5:04 PM PST; `pnpm backtest:nba:real-drafts --record`, `docs/backtest/nba-real-drafts.json`)
+The rules were committed and pushed before this run (`4ec07d7`, pushed 5:03 PM PST; the run started 5:03:52 PM).
+
+**W passes all three gates; H1 does not hold.** Built from the real picks, the values predict the real picks' outcomes
+as well as today's (a tie, not the gain H1 expected), and their levels stay inside the bounds. It goes to Kyle; nothing
+is live until he says.
+
+| Test drafts 2020-2025 (rolling) | E, today (ESPN's order) | W, the refit (real picks) | Gate |
+|---|---|---|---|
+| Rookies, S1 per-pick summary | 1,818 | 1,822 (+3.5 ± 6.8) | G1: not worse by more than 1 SE: passes |
+| Firsts, spread values | −5.5% | −3.5% ± 2.0 | G2: at most 5.5%: passes |
+| Seconds, spread values | −9.1% | −12.2% ± 8.3 | G3: at most 15%: passes |
+| S1 level, firsts / seconds | −6.6% / −8.0% | −3.0% / −9.9% | reported |
+
+On drafts 2015-2025 (reported): S1 summary 1,845 → 1,842 (−2.8 ± 3.5), firsts −3.7% → −3.2%, seconds −24.9% → −14.9%.
+
+**What it says:** ESPN's pre-draft order and the real slots carry about the same information about how a pick turns out
+(the order is about 6.6 slots off, but in both a lottery pick is a lottery pick), so correcting the input neither helps
+nor hurts the accuracy measurably on these drafts. The refit is right by construction (the round a player was really
+drafted in, the players really drafted), its levels are no worse, and on the wider window the seconds are less
+undervalued.
+
+**What W would ship** (refit on every real draft through 2026, F\*; career years 1-5):
+- spread values, firsts **996 / 1,045 / 1,078 / 1,054 / 1,059** (live 999 / 1,031 / 1,055 / 1,034 / 1,029); seconds
+  **277 / 383 / 392 / 536 / 445** (live 229 / 361 / 382 / 536 / 470). A coming first's window value (Kyle's weights
+  0.5 / 0.7 / 0.9 / 1.0 / 1.0) rises 1.4% (2027 first: 3,716 → 3,770), a coming second's 4.5% (1,403 → 1,467); a 2029
+  first +0.5%, a 2029 second +11.9%.
+- the Hawks' rookies by slot, 2027-28 … 2030-31: Peterson (2026 #2) 1,343 / 1,430 / 1,572 / 1,465 → **1,378 / 1,496 /
+  1,572 / 1,433**; Ejiofor (2026 #23) 563 / 587 / 545 / 530 → **588 / 620 / 574 / 582**; Essengue (2025 #12) 920 / 901 /
+  876 / 876 → **966 / 919 / 918 / 918**.
+- **`draft.byRank` re-derived on W's S1** (B2's tool and rule, `--floor nba`, rounds 1 and 2): the same horizons pass
+  (k = 0 and 1; k = 2 and 3 keep the round's value) for both rounds; the ratios flatten. Firsts k = 0 **0.656 / 0.869 /
+  0.976 / 1.053 / 1.154 / 1.291** (live 0.617 / 0.857 / 0.975 / 1.06 / 1.171 / 1.32), k = 1 **0.783 / 0.906 / 1.002 /
+  1.058 / 1.044 / 1.207** (live 0.759 / 0.896 / 1.003 / 1.064 / 1.05 / 1.228); seconds k = 0 **0.842 / 0.956 / 0.999 /
+  1.024 / 1.075 / 1.104** (live 0.697 / 0.915 / 0.998 / 1.047 / 1.143 / 1.201), k = 1 **0.901 / 0.959 / 1.004 / 1.027 /
+  1.025 / 1.083** (live 0.811 / 0.922 / 1.007 / 1.051 / 1.049 / 1.16). RMSE against the round's value, k = 0: firsts 923.7
+  → 744.8, seconds 159.1 → 135.6.
+
+**Caveats, named:** a tie on accuracy, so the case for W is correctness, not a measured gain; drafts 2020-2025 were
+scored before (Y1-P, Y1-F); the seconds' SE is wide (±8 points); the byRank ratios are re-derived, not re-tested
+beyond B2's own split; the 2026 draft's first season (after the 2027 season) is the first clean check.
+
 ## Y1 — the aging curve's level, pre-registered (Nov 19, 2026, before the run)
 Written and committed before `pnpm backtest:nba:y1 --record` runs; nothing below changes after the run. Kyle picked it
 (Nov 19, multiple choice: "Start study Y1"). The audit's draft is AUDIT-2026-11.md §4.5 → Y1; where this differs, it

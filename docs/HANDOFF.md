@@ -1,4 +1,4 @@
-# Handoff — Sun Nov 22, 2026, 4:55 PM PST
+# Handoff — Sun Nov 22, 2026, 5:15 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4k). Kyle's decisions: `docs/DECISIONS.md`.
@@ -49,7 +49,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 1. The two option choices on FODS (a PC chat), confirmed by re-reading My Team; then the calendar entry and the board.
 2. Mon 7:35 AM PT check-in (booked in Session 4j's chat): Golden State's deals from the rebuilt talk and the shadow
    comparisons (`salaryIdeas` against `ideas`); Kyle's call on salary: "on", a weaker rate, or shadow.
-3. The draft studies re-run on the real picks (Kyle: "Re-run next"): the rules into docs/NBA-DYNASTY.md first (S1,
-   the round values, the pick ranks; today's fit at the real slots is the bar), then the run, then Kyle's OK.
+3. **RD passed** (docs/NBA-DYNASTY.md → RD: the refit on the real picks ties today's on accuracy, levels inside the
+   gates; byRank re-derived, same horizons, flatter): Kyle's call on shipping it as `nba-dynasty-v1.6`
+   (`pnpm backtest:nba:real-drafts --write-fit fixtures/models/nba-dynasty-v1.json --version nba-dynasty-v1.6`, then
+   `pnpm backtest:nba:slots --floor nba [--round 2] --write-fit … --version nba-dynasty-v1.6` for byRank). PR #140
+   carries the real drafts, the live switch, RD's rules and results; it merges when CI passes.
 - This repo's cloud sessions run on the **`fantasy-autopilot` environment** (created Nov 22 with Kyle's approval:
   package registries, MCP servers and en.wikipedia.org, for `pnpm nba:drafts`; Node's fetch needs `NODE_USE_ENV_PROXY=1`).

@@ -166,6 +166,13 @@
         "comparisons": 1,
         "suggestedBySeason": true,
         "note": "suggested by Y1's results on the same origins; the binding check is the 2027 diagonal"
+      },
+      {
+        "date": "2026-11-22",
+        "study": "RD: the draft-slot values on the real picks (W, refit on the real picks, against E, today's; test drafts 2020-2025)",
+        "comparisons": 1,
+        "suggestedBySeason": false,
+        "note": "a data correction (ESPN's draft files are its pre-draft order), not suggested by any outcome; the test drafts were scored before by Y1-P and Y1-F"
       }
     ]
   }
