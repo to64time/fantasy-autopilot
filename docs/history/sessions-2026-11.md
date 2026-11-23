@@ -37,6 +37,8 @@ entries as they were written.
 - PR #143 opened 8:12 PM PST (its CI failed in 1 s: no minutes). Kyle: **"merge it now"**: merged on the local checks.
   This session's commits name Session 4k's chat in their `Claude-Session` line (copied by mistake); the rewrite to fix
   the unmerged ones was refused, so they stand.
+- **Kyle: "close PRs #72 and #85"** (the old handoff PRs of Oct 30 and Oct 31, never merged): closed 8:25 PM PST; no PR
+  is open. Kyle: "yes open the pr and merge it" for these notes: the first docs-only PR under the new CI.
 
 ## Session 4l, Sun Nov 22 (6:30-6:55 PM PST) — #141 merged; #140 and #141 deployed (branch `claude/amazing-mayer-vrhkqw`)
 - Opened on Session 4k's summary. Checked: `main` at `bc4bb94` (#140 merged 5:59 PM PST); PR #141's CI `check` running

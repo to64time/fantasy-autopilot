@@ -1,4 +1,4 @@
-# Handoff — Sun Nov 22, 2026, 8:20 PM PST
+# Handoff — Sun Nov 22, 2026, 8:25 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4l). Kyle's decisions: `docs/DECISIONS.md`.
@@ -26,12 +26,12 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **The rookie options are decided, not yet made** (Kyle: decline Topic, accept Essengue). A chat on his computer
   makes them on FODS (My Team → bottom right) and re-reads My Team. Due Mon Nov 30; undecided = accepted.
 - **Not yet seen live:** v1.6 in a plan's values, the Nov 30 rows on the to-do, ESPN's first nightly news read.
-- The talk rebuilds at Monday's first Slack read (about 6:42 AM PT); three G-Leaguers have no ESPN id; PRs #72 and #85
-  to close; the Oct 23 Hawks `set_lineup` to cancel; audit BUG-110 / 119 / 120 / 122 open, 105 / 118 / 131 partial.
+- The talk rebuilds at Monday's first Slack read (about 6:42 AM PT); three G-Leaguers have no ESPN id; the Oct 23
+  Hawks `set_lineup` to cancel; audit BUG-110 / 119 / 120 / 122 open, 105 / 118 / 131 partial.
 
 ## Waiting on Kyle
 - **Decline Topic on FODS by Nov 30** (a chat on his computer, or his own click). **Ask the commissioner:** Dec 31 or
-  Jan 15 trade deadline. Close PRs #72 and #85.
+  Jan 15 trade deadline.
 
 ## Next
 1. Monday: the 9 AM PT plan (`nba-dynasty-v1.6`, the Nov 30 rows and push) and the night's `espn-athlete-news` save.
