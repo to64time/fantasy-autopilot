@@ -6,6 +6,32 @@ entries as they were written.
 
 ---
 
+## Session 4l, continued, Sun Nov 22 (7:15-8:30 PM PST) — CI's Actions minutes (branch `claude/amazing-mayer-vrhkqw`)
+- **Kyle: "cut this repo's GitHub Actions usage"** (November's 2,000 free minutes gone, all on CI; DECISIONS Nov 22).
+  Found: `main` has no branch protection (the branches list; #141 read `unstable`, not `blocked`, while `check` ran),
+  so a skipped run leaves no check waiting; nothing depends on the push-to-main run (the other three workflows are
+  `workflow_dispatch` only, no `workflow_run`, no badge; Vercel's settings can't be seen from here). The last main run
+  (#142's merge, 7:08 PM PST) failed in 3 s: the minutes were already gone.
+- **November's runs** (140 CI runs since Nov 2, about 1,959 billed minutes; the 368 is the all-time run number): the
+  push to main 56 runs / 813 min (225 of them docs-only merges); docs-only PRs 16 runs / 240 min; code PRs about
+  906 min, of which about 144 ran after a newer push to the same PR. Median run 13.8 min, rising (13.3 → 16.2 min).
+- **Why `pnpm test` is slow:** on the runner it is 15 of a run's 16 minutes (install 6 s, typecheck 32 s, the repeated
+  `typecheck:web` 4 s). Two causes: (1) Vitest runs cores − 1 workers, so one on the runner's two cores (914 s wall
+  for 776 s of tests); (2) each test database booted a new PGlite and ran the migrations: about 1.4 s alone, 2.5-3 s
+  in parallel; the 61 files that use `openMemoryDb` were 694 of 743 test-seconds, and 234 tests took over 2 s. Slowest
+  files (4 cores): yahoo `execute` 75 s (37 tests), yahoo `executor` 57 s, worker `yahoo-cloud` 56 s, `hawks-contracts`
+  29 s, web `own-moves` 25 s, db `notifications` 22 s.
+- **Built (one PR):** `ci.yml` on `pull_request` only, with `paths-ignore` (markdown, `.claude/**`, `.gitignore`,
+  `.env.example`, the three dispatch-only workflows; 14 of the last 40 merged PRs would have skipped) and
+  `workflow_dispatch`; `concurrency` per PR with `cancel-in-progress` for pull requests only (a run by hand has its run
+  id as its group); one `pnpm typecheck` (it already runs `typecheck:web`); `pnpm test --maxWorkers=2`.
+  `openMemoryDb` (`@fa/db/testing`) loads each database from one migrated data directory per test process (0.3 s
+  instead of about 1.5 s; no test changed). CLAUDE.md → Commands → CI.
+- **Verified here** (CI itself cannot run until Dec 1): actionlint 1.7.12 on all four workflows, no findings; the skip
+  list against the last 40 merges; the full suite on two pinned cores (taskset), all 1,574 passing each time: old
+  helper 1 worker 742 s / 2 workers 517 s; new helper 435 s / 307 s; `pnpm typecheck` and `pnpm test --maxWorkers=2`
+  (CI's commands) on 4 cores. Projected on the runner: the test step about 6-7 min, a run about 7-8 min (16 today).
+
 ## Session 4l, Sun Nov 22 (6:30-6:55 PM PST) — #141 merged; #140 and #141 deployed (branch `claude/amazing-mayer-vrhkqw`)
 - Opened on Session 4k's summary. Checked: `main` at `bc4bb94` (#140 merged 5:59 PM PST); PR #141's CI `check` running
   on `d9ca555`; the last Deploy jobs run was 61 (`c6b162e`, #137), so #140 had never been deployed (v1.6, the real
