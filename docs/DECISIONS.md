@@ -335,3 +335,7 @@ Kept verbatim so nothing of the old wording is lost.
 - PR #145 (the check; about 10:40 AM PST, multiple choice, CI unable to run until Dec 1): **"Merge now, deploy from
   PC"**: merged on the local checks (typecheck, 1,581 tests); a chat on his PC deploys `main`, with the FODS option
   choices.
+- The PC chat (11:12 AM PST): deploy `main`, then make the two option choices on FODS under his Nov 22 say-so (decline
+  Topic's 2027-28 option, $7,370,897; accept Essengue's, $6,286,920), then "Read from FODS now"; **"If FODS shows
+  different players or amounts, stop and ask me"**, and stop at a sign-in, CAPTCHA or code; neither choice is done
+  until a reloaded My Team shows it. Outcome in Session 4n: none of the three finished (HANDOFF).

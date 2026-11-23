@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Session 4n, Mon Nov 23 (11:12 AM-11:50 AM PST) — a PC chat: main pulled; no deploy; FODS's My Team is itself 1 row (no branch; main)
+- Kyle (11:12 AM PST), a cloud chat linked to his PC: deploy `main`, make the two rookie-option choices on FODS, tap
+  "Read from FODS now" and check the board, in that order.
+- **Pulled:** the PC's checkout was 128 commits behind (`140a603`, PR #108). The Cowork shell has no GitHub sign-in
+  (`git fetch` asked for a username), so the repo was added to GitHub Desktop and pulled there at 11:43 AM PST:
+  `784bca3`, tree clean (untracked: `_to_delete/`, `restart-loop.cmd`).
+- **Not deployed.** `pnpm install` and `pnpm run deploy` need a Windows terminal: computer use grants Terminal,
+  PowerShell and VS Code at click-only (no typing), VS Code opened the folder in Restricted Mode (tasks off; its trust
+  setting was left alone), and the Cowork shell is a Linux VM with no Trigger.dev login. Kyle was sent the one line
+  to paste. Production stays `8a25430`.
+- **FODS:** the app's built-in browser is not signed in to FODS or to the site (both showed their login pages; nothing
+  was typed). Kyle's Chrome is signed in to FODS. **My Team there, 11:45 AM PST, three loads (two page loads, one
+  fetch): the active unit has 1 row (Isaiah Jackson) under meters of 13/15, 4/10, Total $199,446,757, then the page
+  ends**: no G-League unit, no picks, no option controls; "Topic" appears only in the ticker. The same page Sunday's
+  11:39 PM read got: FODS serves it this way; the reader was not at fault.
+- **No option was made** (Kyle's stop rule: FODS shows something different). **"Read from FODS now" was not tapped:**
+  the deployed worker would rebuild the board from the 1-row page again. Supabase, 11:46 AM PST: no `fods-cap` request
+  by `kyle:site`; the newest is Sunday's (`1 contracts`); the newest `hawks-contracts` snapshot has 1 card (17 on
+  Nov 21).
+
 ## Session 4m, Sun Nov 22 (8:25 PM PST) to Mon Nov 23 (10:45 AM PST) — Monday's runs checked; the My Team check (#145) (branch `claude/stoic-fermi-6ov93w`)
 - Opened on Session 4l's summary at 8:25 PM PST, before anything in it could be checked. Kyle (multiple choice):
   **"Check Monday's runs"**, then "ok, check back tomorrow": a one-shot scheduled task fired here at 9:20 AM PST. Checked
