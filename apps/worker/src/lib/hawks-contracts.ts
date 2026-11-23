@@ -13,7 +13,7 @@ import { type FantraxNewsNote, fantraxNews } from "@fa/connector-fantrax";
 import { type FodsCapPage, type FodsRostersPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, actionEvents, actions, recordIntent, recordNote, snapshots, transition } from "@fa/db";
 import { type EspnAthleteNews, espnAthleteOverviewUrl, parseEspnAthleteNews, saveSnapshot } from "@fa/ingest";
-import { type BoardValue, type ContractBoard, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, NBA_CONTRACT_LABEL, classifyContractNote, contractBoard, contractNewsFromEspn, contractNewsFromReads, daysUntil, mergeContractNews, noteDay, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
+import { type BoardValue, type ContractBoard, type OffseasonAction, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, NBA_CONTRACT_LABEL, classifyContractNote, contractBoard, contractNewsFromEspn, contractNewsFromReads, daysUntil, mergeContractNews, noteDay, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -36,13 +36,15 @@ export interface FrontOffice {
   slack?: { connection: "user-token"; channels: "all"; dms: boolean; draft: boolean; push: boolean; days: number };
   /** How trade ideas think (Kyle, Oct 31 2026; docs/TRADE-BRAINSTORM.md). */
   trades?: HawksTradeRules;
+  /** The offseason plan (Kyle, Nov 23 2026; docs/OFFSEASON-PLANNER.md): the choices he already made, by player name. */
+  offseason?: { decided?: Record<string, OffseasonAction> };
 }
 
 export function frontOfficeConfig(): FrontOffice {
   const raw = JSON.parse(readFileSync(repoFile("leagues/hawks/front-office.json"), "utf8")) as Partial<FrontOffice>;
   if (typeof raw.competeSeason !== "number" || !raw.expiringDefault || !raw.reminders) throw new Error("leagues/hawks/front-office.json: competeSeason, expiringDefault and reminders are required");
   const trades = raw.trades ? parseTradeRules(raw.trades, raw.trades.weights?.length ?? 0) : undefined;
-  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}), ...(raw.slack ? { slack: raw.slack } : {}), ...(trades ? { trades } : {}) };
+  return { competeSeason: raw.competeSeason, goingRate: "league", expiringDefault: raw.expiringDefault, reminders: raw.reminders, ...(raw.freeAgents ? { freeAgents: raw.freeAgents } : {}), ...(raw.slack ? { slack: raw.slack } : {}), ...(trades ? { trades } : {}), ...(raw.offseason ? { offseason: raw.offseason } : {}) };
 }
 
 /**
@@ -88,7 +90,7 @@ export function boardValues(v: TeamValuesLike): BoardValue[] {
 }
 
 /** "Los Angeles Clippers" and "LA Clippers" are one franchise (as in the sweep). */
-const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippers$/, "la clippers").replace(/[^a-z0-9]/g, "");
+export const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippers$/, "la clippers").replace(/[^a-z0-9]/g, "");
 
 export interface ContractsSnapshot extends ContractBoard {
   generatedAt: string;

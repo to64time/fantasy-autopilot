@@ -15,6 +15,7 @@ import { connectBrowserless } from "./browserless";
 import { env } from "./env";
 import { type FantraxSession, type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, hawksConfig, hawksTeamValues } from "./hawks";
 import { refreshContractBoard } from "./hawks-contracts";
+import { refreshOffseasonPlan } from "./hawks-offseason";
 
 export const HAWKS_LEAGUE = "hawks";
 /** The task the site starts for a read. */
@@ -222,6 +223,13 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
     board = b ? `contracts board: ${b.cards.length} contracts, ${b.sell.length} to sell` : "no contracts board";
   } catch (e) {
     board = `contracts board failed: ${(e as Error).message}`;
+  }
+  // The 2027 offseason plan from the new board (docs/OFFSEASON-PLANNER.md).
+  try {
+    const o = await refreshOffseasonPlan(db, { now: deps.now, ruleset: hawksConfig().ruleset });
+    if (o) board += `; offseason plan: ${o.rows.length} contracts, ${o.picks.length} picks, ${o.freeAgentCount} free agents`;
+  } catch (e) {
+    board += `; offseason plan failed: ${(e as Error).message}`;
   }
   const from = read.myTeamFrom ? ` from the ${read.myTeam.team ?? "team's"} cap table (${read.myTeamProblem})` : "";
   return `My Team read (payroll ${payroll}, ${read.myTeam.units.reduce((s, u) => s + u.contracts.length, 0)} contracts${from}, billing ${read.myTeam.needBilling ? "needed" : "paid"}); Rosters page: ${read.rostersError ?? `${teams} franchises${verified ? "" : " (not all checked out)"}`}; ${capTables}; ${board}`;

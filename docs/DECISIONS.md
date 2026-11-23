@@ -339,3 +339,7 @@ Kept verbatim so nothing of the old wording is lost.
   Topic's 2027-28 option, $7,370,897; accept Essengue's, $6,286,920), then "Read from FODS now"; **"If FODS shows
   different players or amounts, stop and ask me"**, and stop at a sign-in, CAPTCHA or code; neither choice is done
   until a reloaded My Team shows it. Outcome in Session 4n: none of the three finished (HANDOFF).
+- The next build (about 12:30 PM PST, multiple choice): **"Hawks offseason planner"**, then (multiple choice) all four
+  parts: **"My books and decisions"**, **"My 2027 draft picks"**, **"The 2027 free-agent class"**, **"Trades vs next
+  summer"**; next season's cap lines **"Both, side by side"** (this season's, and grown 7%, labelled as assumptions);
+  shown in a **"Cap tab section"** with a line in the app's front office. Lives in `docs/OFFSEASON-PLANNER.md`.
