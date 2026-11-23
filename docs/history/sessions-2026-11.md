@@ -55,6 +55,11 @@ entries as they were written.
   (5:04 PM PST): W passes (S1 summary 1,818 → 1,822, +3.5 ± 6.8; firsts −5.5% → −3.5%; seconds −9.1% → −12.2%); H1 (W
   more accurate) does not hold: a tie. byRank re-derived on W's S1: the same horizons pass, flatter ratios. What W
   would ship and the Hawks' rookies are in RD's results; Kyle's call on v1.6.
+- **Kyle (multiple choice): "Ship v1.6".** Written on a copy of v1.5 by the tools' own writes (`backtest:nba:real-drafts
+  --write-fit`, then `backtest:nba:slots --floor nba --round 1` / `--round 2 --write-fit`, labelled v1.6 / v1.6.1 /
+  v1.6.2), checked to differ from v1.5 only in `draft.years`, `draft.round.years` and `draft.byRank`, shipped as
+  `nba-dynasty-v1.6` into PR #140. Three tests pinned v1.5 (the version in two, v1.5's stale byRank source text in the
+  third: now a fixed example, and the live fit's source has one line per round).
 
 ## Session 4j, Sun Nov 22 (11:25 AM-2:35 PM PST) — can you read Slack; every team's deals; FODS cap tables; salary in the ideas (branch `claude/practical-goodall-d1b6r3`)
 - **Kyle: "what i want to work on is can you read slack".** Yes, both ways: production reads it hourly (77

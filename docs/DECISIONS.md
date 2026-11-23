@@ -302,3 +302,6 @@ Kept verbatim so nothing of the old wording is lost.
   `pnpm nba:drafts`), then (multiple choice) **"Real picks now"** (the live rookie values read the real drafts with
   today's curve; `realDrafts`, docs/NBA-DATA-SOURCES.md → Drafts), **"Re-run next"** (the draft-slot studies re-run on
   the real picks, rules first, a new fit only if it beats today's) and **"Open and merge"**.
+- Study RD (about 5:25 PM PST), after "start the re-run of the draft studies" and its pass (a tie on accuracy, the
+  levels inside the gates): **"Ship v1.6"**: `nba-dynasty-v1.6`, the draft values, round values and pick-rank ratios
+  rebuilt on the real picks (docs/NBA-DYNASTY.md → RD).

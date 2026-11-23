@@ -43,8 +43,9 @@ firsts; forfeited picks leave a round short, as in 2003-04 and 2022-25) and writ
 1,430 picks), which `parseNbaDraft` reads as it read ESPN's (`@fa/ingest` `parseWikipediaDraft`,
 `SOURCES.wikipediaNbaDrafts`). Rebuild it after each June draft: a season whose last two drafts are not in the file stops the dynasty values with a
 note. **Since Nov 22 the live values read it** (Kyle: "Real picks now"; the worker's `realDrafts`, today's curve at each
-rookie's real slot); the fits (S1, the round values, the pick ranks) were made on ESPN's order, and their re-run on the
-real picks is next (Kyle: "Re-run next"; rules first).
+rookie's real slot), and **since `nba-dynasty-v1.6` the fits too** (S1, the round values, the pick ranks rebuilt on the
+real picks: study RD, docs/NBA-DYNASTY.md; Kyle: "Ship v1.6"). The 12 picks ESPN's box scores spell apart carry ESPN's
+spelling (`fixtures/ingest/nba/drafts-espn-names.csv`, applied by `pnpm nba:drafts`; a stale row stops it).
 
 Terms verdict: **allowed** = the source's own terms permit this exact use; **grey** = unofficial endpoint, or terms are
 silent / only restrict abuse; **disallowed** = the terms forbid it or it costs money.

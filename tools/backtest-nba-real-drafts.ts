@@ -123,7 +123,10 @@ const hawks = [
   { name: "Darryn Peterson", draft: 2026, overall: 2 },
   { name: "Zuby Ejiofor", draft: 2026, overall: 23 },
   { name: "Noa Essengue", draft: 2025, overall: 12 },
-].map((p) => ({ ...p, ...Object.fromEntries((["today", "refit"] as const).map((k) => [k, [0, 1, 2, 3].map((i) => Math.round(draftSlotValue(slotFit(k === "today" ? live.draft.years : wYears), p.overall, 2027 + 1 + i - p.draft)))])) }));
+].map((p) => {
+  const along = (years: DynastyFit["draft"]["years"]) => [0, 1, 2, 3].map((i) => Math.round(draftSlotValue(slotFit(years), p.overall, 2027 + 1 + i - p.draft)));
+  return { ...p, today: along(live.draft.years), refit: along(wYears) };
+});
 console.log(`refit spread R1 ${wSpread.map((x) => x.round1.toFixed(0)).join("/")} (live ${live.draft.round!.years.map((x) => x.round1.toFixed(0)).join("/")}), R2 ${wSpread.map((x) => x.round2.toFixed(0)).join("/")} (live ${live.draft.round!.years.map((x) => x.round2.toFixed(0)).join("/")})`);
 for (const h of hawks) console.log(`  ${h.name} (${h.draft} #${h.overall}), 2027-28…2030-31: today ${h.today.join(" / ")}, refit ${h.refit.join(" / ")}`);
 

@@ -101,6 +101,13 @@ undervalued.
 scored before (Y1-P, Y1-F); the seconds' SE is wide (±8 points); the byRank ratios are re-derived, not re-tested
 beyond B2's own split; the 2026 draft's first season (after the 2027 season) is the first clean check.
 
+**Shipped: `nba-dynasty-v1.6`** (Kyle, Nov 22 2026, multiple choice: "Ship v1.6"). Written on a copy of v1.5 in three
+steps, each tool's own write: `pnpm backtest:nba:real-drafts --write-fit … --version nba-dynasty-v1.6` (`draft.years`,
+`draft.round.years`), then `pnpm backtest:nba:slots --fit … --floor nba --round 1` and `--round 2 --write-fit …`
+(`draft.byRank`, labelled v1.6.1 / v1.6.2 on the copy; reports `docs/backtest/nba-real-drafts-b2-first.json` /
+`-second.json`), checked to differ from v1.5 only in those three blocks, and shipped as one version. Every pick table
+follows (`pickWindowValues`: the plan, the map, the brainstorm, the Trades page), and every rookie valued by his slot.
+
 ## Y1 — the aging curve's level, pre-registered (Nov 19, 2026, before the run)
 Written and committed before `pnpm backtest:nba:y1 --record` runs; nothing below changes after the run. Kyle picked it
 (Nov 19, multiple choice: "Start study Y1"). The audit's draft is AUDIT-2026-11.md §4.5 → Y1; where this differs, it
