@@ -1,12 +1,34 @@
 name: CI
 
+# Typecheck and tests on every pull request that touches code (Kyle, Nov 22 2026: November's 2,000 free Actions minutes
+# all went here). Not on the push to main after a merge: the PR's run already tested the merge with main, and nothing
+# waits on a main run (Deploy jobs, Set up database and Trigger.dev runs are started by hand; no status badge). Run it by
+# hand on any branch, main included: Actions → CI → Run workflow.
 on:
-  push:
-    branches: [main]
   pull_request:
+    # Files no typecheck or test reads: a PR changing only these runs nothing. main has no branch protection, so a
+    # skipped run leaves no check waiting; if "check" is ever made a required status check, a PR changing only these
+    # would wait for it forever, so swap this list for a job that reports success on such a PR. Not ignored: JSON or
+    # anything else under docs/ (a test reads docs/backtest/ledger.json), leagues/ (the CBA is a rule's source),
+    # apps/web/public/ (the manifest names the icons) and this file itself.
+    paths-ignore:
+      - "**/*.md"
+      - ".claude/**"
+      - ".gitignore"
+      - ".env.example"
+      - ".github/workflows/deploy-jobs.yml"
+      - ".github/workflows/setup-db.yml"
+      - ".github/workflows/trigger-runs.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# A new push to a pull request cancels that pull request's run still in progress. A run by hand has a group of its own
+# (its run id), so nothing cancels it, on main or anywhere else.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -20,6 +42,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Both projects: the root, then apps/web (package.json's "typecheck" runs "typecheck:web" itself).
       - run: pnpm typecheck
-      - run: pnpm typecheck:web
-      - run: pnpm test
+      # Two test processes on the runner's two cores: Vitest's default is the cores less one, so one, file after file.
+      - run: pnpm test --maxWorkers=2

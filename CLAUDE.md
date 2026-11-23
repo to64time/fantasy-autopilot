@@ -151,6 +151,10 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   draft; in a cloud session with `NODE_USE_ENV_PROXY=1`) ·
   `pnpm trigger:runs [--hours N --task id]` or Actions → **Trigger.dev runs** (from the cloud: Trigger.dev's production
   schedules with each next run's assigned time, the runs with every failure's error, env var names only; read-only)
+- **CI** (`.github/workflows/ci.yml`; Kyle, Nov 22 2026, after November's 2,000 free Actions minutes ran out): typecheck
+  and tests on each pull request that touches code, a new push cancelling that PR's run in progress. A PR changing only
+  markdown (HANDOFF, DECISIONS, history, docs) or the other files in its `paths-ignore` gets no run and no check: merge
+  it without waiting for one. Nothing runs on the push to main; Actions → CI → Run workflow runs it by hand.
 - **Trigger.dev free plan: every schedule fires at a fixed minute up to an hour after its cron time** (a one-hour
   window, Oct 22 2026). Anything that must run at a set time is a delayed run booked by `daily-planner` (the NFL T-90
   and waiver runs, the Hawks' 9:00 / 15:00 plans: `lib/bookings.ts`; the Hawks' pre-tip run is booked by `hawks-daily`
