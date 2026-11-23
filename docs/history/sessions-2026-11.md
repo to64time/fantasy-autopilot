@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4m, Sun Nov 22 (8:25 PM PST) to Mon Nov 23 (10:35 AM PST) — Monday's runs checked; the My Team check (branch `claude/stoic-fermi-6ov93w`)
+## Session 4m, Sun Nov 22 (8:25 PM PST) to Mon Nov 23 (10:45 AM PST) — Monday's runs checked; the My Team check (#145) (branch `claude/stoic-fermi-6ov93w`)
 - Opened on Session 4l's summary at 8:25 PM PST, before anything in it could be checked. Kyle (multiple choice):
   **"Check Monday's runs"**, then "ok, check back tomorrow": a one-shot scheduled task fired here at 9:20 AM PST. Checked
   in Supabase only (no Trigger.dev token in a cloud container, no Actions minutes for the Trigger.dev runs workflow).
@@ -43,6 +43,9 @@ entries as they were written.
   no active unit), worker (1: refused read, nothing saved but the kept page, no push, no exception). `pnpm typecheck`
   clean; the full suite on two workers: 175 files, 1,581 passing, 5 skipped (224 s).
 - Kyle's tap had not run by about 10:30 AM PST (the last `fods-cap` request is Sunday's).
+- PR #145 opened about 10:38 AM PST. Kyle (multiple choice): **"Merge now, deploy from PC"**: merged on the local
+  checks (its CI cannot start: no Actions minutes). Not deployed: production stays `8a25430` until a PC chat runs
+  `pnpm run deploy` in `apps/worker`.
 
 ## Session 4l, continued, Sun Nov 22 (7:15-8:20 PM PST) — CI's Actions minutes (branch `claude/amazing-mayer-vrhkqw`)
 - **Kyle: "cut this repo's GitHub Actions usage"** (November's 2,000 free minutes gone, all on CI; DECISIONS Nov 22).

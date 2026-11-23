@@ -332,3 +332,6 @@ Kept verbatim so nothing of the old wording is lost.
   it, deploy from PC"**: refuse a My Team page whose roster meters its rows do not match, after one reload, keeping the
   page; deployed before Dec 1 from a chat on his PC (no Actions minutes). Lives in `@fa/connector-fods` `myTeamProblem`
   / `readLeagueCap` and the worker's `readHawksCap`.
+- PR #145 (the check; about 10:40 AM PST, multiple choice, CI unable to run until Dec 1): **"Merge now, deploy from
+  PC"**: merged on the local checks (typecheck, 1,581 tests); a chat on his PC deploys `main`, with the FODS option
+  choices.
