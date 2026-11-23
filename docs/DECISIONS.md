@@ -316,3 +316,10 @@ Kept verbatim so nothing of the old wording is lost.
 - The deploy (about 6:32 PM PST), asked after #140 was found merged but not deployed (production still #137) and #141's
   CI was about to finish (multiple choice): **"Deploy after #141"**: one Deploy jobs run once #141 merged, putting #140
   and #141 live together (Deploy jobs run 62).
+- CI minutes (about 7:15 PM PST), after November's 2,000 free GitHub Actions minutes ran out, all on CI: **"cut this
+  repo's GitHub Actions usage"**, in one PR: skip CI on docs-only changes (a passing status instead if `main` requires
+  "check"; it does not: no branch protection); a concurrency group cancelling a PR's run on a new push, never a run on
+  main; no second run on the push to main unless something depends on it (nothing does); find why `pnpm test` is slow,
+  report it, include only a safe, small win; never weaken what CI checks for code. Then **"ok keep going, open the PR
+  when it's done"** (PR #143), and after the summary (multiple choice: merge now, without the test-database commit, or
+  after Dec 1's CI) **"merge it now"**. Lives in `.github/workflows/ci.yml` (CLAUDE.md → Commands → CI).

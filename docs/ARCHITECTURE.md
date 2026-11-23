@@ -509,7 +509,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   "Grade" link to the Trades page per version, 👍 per version → `likeBrainstormVersion` (a by-hand `trade_propose` row
   with the WordPress post and the Slack message, withheld salary in both, plus an "up" reaction), 👎 with one reason
   (and the player for *wrong player*) → `reactToBrainstorm`; server actions re-find the version in the latest snapshot. Setup steps in `docs/SETUP.md`. `@fa/db` subpaths: `@fa/db/testing` (PGlite) and
-  `@fa/db/migrate` keep filesystem code out of the web bundle.
+  `@fa/db/migrate` keep filesystem code out of the web bundle. `openMemoryDb` (`@fa/db/testing`) gives each call a fresh,
+  isolated database loaded from one migrated data directory per test process (about 0.3 s, not a new initdb and every
+  migration each time; Nov 22 2026, CI's minutes).
 - **The inbox (notifications step 1, Kyle Nov 5 2026; `docs/NOTIFICATIONS-APP.md`):** every push is recorded before it
   is sent (`@fa/db` `notifications.ts`, migration 0009: `deliverNotice`), then rings, waits out the quiet hours (11 PM-7 AM
   PT, anything due before 7 AM excepted: a decision, a lock warning) or stays in the inbox, by the league's switch for its group (decision,
