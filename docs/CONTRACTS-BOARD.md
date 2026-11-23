@@ -85,8 +85,12 @@ his league option was still open), so each card shows the contract moves Fantrax
   two-way, extension, overseas, signed (a waiver claim, an Exhibit 10 too) and traded, and leaves out injuries, games
   and G-League assignments. Checked on every contract-worded line in the archive (Oct 23-Nov 22 2026).
 - **Shown:** the card's `nbaNews` (at most three), "Real NBA, Oct 20: The Bulls exercised Essengue's team..." under the
-  player on the Cap tab; a declined option, a waiver or a move overseas in the warning colour. Nothing else changes: no
-  value, call or reminder reads it.
+  player on the Cap tab; a declined option, a waiver or a move overseas in the warning colour. No value, call or
+  reminder reads it.
+- **Pushed: bad news only** (Kyle, Nov 22 2026): at each Hawks plan run, right after its Fantrax read is archived,
+  `nbaNewsPushes` sends one push (group `intel`, kind `nba-contract-news`, opening the Cap tab) for each line on his
+  roster that reports a declined option, a waiver or a move overseas, once per line (`hawks-nba-news-pushed`); a line
+  dated more than 3 days back is marked without a push, and a push that fails is tried at the next read.
 - **What it cannot see:** Fantrax shows one line per player, cut short, and only the newest: a note replaced between
   two reads is missed, and a move Fantrax never posts is not there. **Topic's declined option is one**: his line stayed
   on an injury note from Oct 27 to Nov 3. So the line says what Fantrax said, never that nothing happened.

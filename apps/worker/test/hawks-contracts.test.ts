@@ -12,7 +12,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { and, eq } from "drizzle-orm";
 import { parseHawksCalendar, parseTradeRules } from "@fa/planner";
-import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, archivedFantraxNews, boardValues, contractReminders, frontOfficeConfig, knownSeason, nbaSeasonOfDay, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
+import { type ContractsSnapshot, type FrontOffice, type ReminderPush, type TeamValuesLike, archivedFantraxNews, boardValues, nbaNewsPushes, newsInRosterData, contractReminders, frontOfficeConfig, knownSeason, nbaSeasonOfDay, refreshContractBoard, seasonPace } from "../src/lib/hawks-contracts";
 import { hawksConfig, tradeWindow } from "../src/lib/hawks";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -106,6 +106,39 @@ describe("real-NBA contract news from the archived Fantrax reads", () => {
       ["2026-10-20", "option-exercised", "The Bucks exercised Kuzma's team..."],
     ]);
     expect(b.cards.find((c) => c.fantraxId === "me1")!.nbaNews).toBeUndefined();
+    await close();
+  });
+});
+
+describe("the bad-news push (Kyle: \"Bad news only\")", () => {
+  const data = (rows: Array<{ id: string; name: string; tip: string }>) => ({ tables: [{ rows: [...rows.map((r) => ({ scorer: { scorerId: r.id, name: r.name, icons: [{ typeId: "9", tooltip: r.tip }, { typeId: "1", tooltip: "Hip - Out" }] } })), {}] }] });
+
+  it("pushes a declined option, a waiver or a move overseas once; never good news or old news; a failed push is tried again", async () => {
+    const now = new Date("2026-11-22T17:00:00Z");
+    const { db, close } = await setup(now);
+    const players = newsInRosterData(
+      data([
+        { id: "a", name: "Nikola Topic", tip: "Nov 21, 2:00 PM: The Thunder declined Topic's fourth-year..." },
+        { id: "b", name: "Noa Essengue", tip: "Nov 21, 9:00 AM: The Bulls exercised Essengue's team..." },
+        { id: "c", name: "Gary Trent", tip: "Oct 30, 9:00 AM: Trent was waived by the Bucks on..." },
+        { id: "d", name: "Kyle Kuzma", tip: "Nov 22, 8:00 AM: Kuzma (ankle) is questionable for..." },
+      ]),
+    );
+    expect(players.map((p) => [p.id, p.notes.length])).toEqual([["a", 1], ["b", 1], ["c", 1], ["d", 1]]);
+    const sent: ReminderPush[] = [];
+    let fail = true;
+    const notify = async (p: ReminderPush) => {
+      if (fail) throw new Error("push down");
+      sent.push(p);
+    };
+    // The push fails: nothing pushed, Trent's old waiver marked.
+    expect(await nbaNewsPushes(db, { now, players, notify })).toEqual({ pushed: 0, marked: 1, failed: 1 });
+    fail = false;
+    expect(await nbaNewsPushes(db, { now, players, notify })).toEqual({ pushed: 1, marked: 0, failed: 0 });
+    expect(sent).toEqual([{ title: "Hawks: Nikola Topic, real NBA: option declined", body: "Fantrax, Nov 21, 2:00 PM: The Thunder declined Topic's fourth-year...\nHis league contract and its next decision are on the Cap tab.", path: "/l/hawks/cap" }]);
+    // The next read shows the same lines: no second push.
+    expect(await nbaNewsPushes(db, { now: new Date("2026-11-22T23:00:00Z"), players, notify })).toEqual({ pushed: 0, marked: 0, failed: 0 });
+    expect(sent).toHaveLength(1);
     await close();
   });
 });

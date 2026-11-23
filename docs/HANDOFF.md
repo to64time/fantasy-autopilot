@@ -29,7 +29,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **Real-NBA contract news is built, not merged** (Kyle: "start on the real-NBA contract news"; branch
   `claude/peaceful-hypatia-lxznnn` on `main`): each card shows the contract moves Fantrax's news lines reported
   (`archivedFantraxNews` → `contractNewsFromReads`; docs/CONTRACTS-BOARD.md → Real-NBA contract news). It cannot see
-  what Fantrax never posted: **Topic's declined option is not there**. A fuller source and pushes are Kyle's call.
+  what Fantrax never posted: **Topic's declined option is not there**. Bad news pushes (Kyle: "Bad news only").
+  Kyle: "Check ESPN first": one test read of ESPN's per-player news for Topic's decline before any nightly read.
 - The board's option dates (in #140): Nov 30 is a reminder deadline from the first Hawks plan run after the deploy.
 - **The talk has not rebuilt since the #135 deploy**: the first read Monday (about 6:42 AM PT) does. **Salary in the
   ideas** waits for tonight's going rate. Three G-Leaguers (Ishchenko, Lewis, Ngoy) have no ESPN id, so no value even
@@ -40,7 +41,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Waiting on Kyle
 - **Start a chat on his computer** named "decline Topic's option and accept Essengue's on FODS", or press the two
   buttons himself, by Nov 30. **Ask the commissioner:** Dec 31 or Jan 15 trade deadline. Close PRs #72 and #85.
-- The contract news: a PR, and his calls on a fuller source and pushes. Builds next: the offseason planners.
+- Builds next: the offseason planners (after the ESPN check).
 
 ## Next
 1. Check #140's deploy, the next plan's dynasty values (`nba-dynasty-v1.6`) and the board's Nov 30 rows for Topic and

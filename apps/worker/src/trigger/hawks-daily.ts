@@ -30,7 +30,7 @@ import { loadJobLeagues } from "../lib/registry";
 import { armWakeup } from "../lib/wake";
 import type { hawksExecuteNow } from "./hawks-execute";
 import { type FantraxSession, type HawksDayPlan, archiveFantraxRoster, archiveNbaSnapshots, describeHawksPlan, fantraxSignInStop, fantraxTagSince, illegalPlanPush, loadEspnLiveInjuries, hawksConfig, hawksMatchup, loadHawksRosterInfo, loadHawksSources, openFantrax, planHawksDay, sourceProblems, supersedeOpenLineups } from "../lib/hawks";
-import { contractReminders, frontOfficeConfig } from "../lib/hawks-contracts";
+import { contractReminders, frontOfficeConfig, nbaNewsPushes, newsInRosterData } from "../lib/hawks-contracts";
 import { freeAgentPush } from "../lib/hawks-free-agents";
 import { brainstormDigest } from "../lib/hawks-brainstorm";
 import { armReadToken } from "../lib/hawks-reads";
@@ -108,6 +108,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       roster = read.roster;
       // The raw response on record: the lock heuristic and the parser's blind spots are checked from it, not from a capture.
       await archiveFantraxRoster(db, { data: read.data, date, now, teamId: roster.teamId, read: "plan" });
+      // Real-NBA bad news about his players (Kyle, Nov 22 2026: "Bad news only"), from this read's news lines.
+      try {
+        const n = await nbaNewsPushes(db, { now, players: newsInRosterData(read.data), notify: (p) => notifyHawks(db, { group: "intel", kind: "nba-contract-news", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }) });
+        if (n.pushed || n.failed) logger.info("real-NBA contract news", n);
+      } catch (e) {
+        logger.error("real-NBA contract news failed", { error: (e as Error).message });
+      }
       // The matchup odds: the opponent's roster through the unverified teamId parameter, trusted only when the response names him.
       const opponentId = roster.opponentTeamIds[0];
       if (opponentId) {

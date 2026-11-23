@@ -79,6 +79,9 @@ entries as they were written.
   (connector), `classifyContractNote` / `noteDay` / `contractNewsFromReads` (`@fa/planner` `nba/contract-news.ts`, checked
   on every contract-worded line in the archive), `archivedFantraxNews` (one SQL query, 180 days), the card's `nbaNews`
   and its "Real NBA" line on the Cap tab. Tests: the classifier on 31 real lines, the log, the worker's query on PGlite.
+- Kyle (multiple choice): "Open and merge", "Check ESPN first", "Bad news only". **Built:** `nbaNewsPushes` after each
+  plan read's archive (`newsInRosterData`; declined option, waiver, overseas; once per line, old lines marked, a failed
+  push retried); its test.
 
 ## Session 4j, Sun Nov 22 (11:25 AM-2:35 PM PST) — can you read Slack; every team's deals; FODS cap tables; salary in the ideas (branch `claude/practical-goodall-d1b6r3`)
 - **Kyle: "what i want to work on is can you read slack".** Yes, both ways: production reads it hourly (77

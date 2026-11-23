@@ -305,3 +305,7 @@ Kept verbatim so nothing of the old wording is lost.
 - Study RD (about 5:25 PM PST), after "start the re-run of the draft studies" and its pass (a tie on accuracy, the
   levels inside the gates): **"Ship v1.6"**: `nba-dynasty-v1.6`, the draft values, round values and pick-rank ratios
   rebuilt on the real picks (docs/NBA-DYNASTY.md → RD).
+- Real-NBA contract news (about 6:15 PM PST), after "start on the real-NBA contract news" and the board's Fantrax lines
+  (multiple choice): **"Open and merge"**; **"Check ESPN first"** (one test read of ESPN's per-player news, whether it
+  has Topic's declined option, before any nightly read); **"Bad news only"** (a push when a real team declines his
+  option, waives him or he goes overseas; docs/CONTRACTS-BOARD.md → Real-NBA contract news).

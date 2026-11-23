@@ -9,10 +9,11 @@
  * league site: every extension, option, QO, renouncement and trade is Kyle's to make and post on WordPress.
  */
 import { readFileSync } from "node:fs";
+import { type FantraxNewsNote, fantraxNews } from "@fa/connector-fantrax";
 import { type FodsCapPage, type FodsRostersPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, actionEvents, actions, recordIntent, recordNote, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { type BoardValue, type ContractBoard, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, contractBoard, contractNewsFromReads, daysUntil, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
+import { type BoardValue, type ContractBoard, type ExpiringDefault, type HawksCalendar, type HawksTradeRules, type NbaContractNote, type NewsRead, type RosPlayerValue, NBA_CONTRACT_LABEL, classifyContractNote, contractBoard, contractNewsFromReads, daysUntil, noteDay, goingRate, pacificDay, parseHawksCalendar, parseTradeRules, rateSamples, seasonText, starterLine } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { repoFile } from "./env";
@@ -288,6 +289,57 @@ export async function refreshContractBoard(db: Db, deps: { now: Date; ruleset: R
   });
   await saveSnapshot(db, { leagueId: HAWKS, source: "fods", kind: "hawks-contracts", periodKey: snap.date, fetchedAt: deps.now, payload: snap });
   return snap;
+}
+
+// ---- Real-NBA contract news: the bad-news push (Kyle, Nov 22 2026: "Bad news only") ----
+
+export const NBA_NEWS_PUSHED_KIND = "hawks-nba-news-pushed";
+/** The moves that push: a real team declining his option, waiving him, or his going overseas. */
+export const NBA_NEWS_PUSH_KINDS: ReadonlySet<string> = new Set(["option-declined", "waived", "overseas"]);
+/** A note dated more than this many days before the read is old news: marked, not pushed (the first run after a deploy). */
+export const NBA_NEWS_PUSH_MAX_AGE_DAYS = 3;
+
+/** The players of a raw getTeamRosterInfo answer with their Fantrax news lines (`fantraxNews` on each row's icons). */
+export function newsInRosterData(data: unknown): Array<{ id: string; name: string; notes: FantraxNewsNote[] }> {
+  const tables = (data as { tables?: Array<{ rows?: Array<{ scorer?: { scorerId?: string; name?: string; icons?: unknown } }> }> })?.tables;
+  const out: Array<{ id: string; name: string; notes: FantraxNewsNote[] }> = [];
+  for (const t of Array.isArray(tables) ? tables : []) for (const r of Array.isArray(t.rows) ? t.rows : []) if (r.scorer?.scorerId) out.push({ id: r.scorer.scorerId, name: r.scorer.name ?? r.scorer.scorerId, notes: fantraxNews(r.scorer.icons) });
+  return out;
+}
+
+/**
+ * One push for each bad contract note on Kyle's roster read just now (an option declined, a waiver, a move overseas),
+ * once per note (`hawks-nba-news-pushed`); a note dated more than 3 days back is marked without a push. A push is
+ * marked only once delivered, so one that fails is tried at the next read. Kyle's own words: "Bad news only".
+ */
+export async function nbaNewsPushes(db: Db, deps: { now: Date; players: ReadonlyArray<{ id: string; name: string; notes: readonly FantraxNewsNote[] }>; notify: (p: ReminderPush) => Promise<void> }): Promise<{ pushed: number; marked: number; failed: number }> {
+  const out = { pushed: 0, marked: 0, failed: 0 };
+  const sent = await latestPayload<{ ids: string[] }>(db, NBA_NEWS_PUSHED_KIND);
+  const done = new Set(sent?.payload.ids ?? []);
+  const fresh: string[] = [];
+  const today = pacificDay(deps.now);
+  for (const p of deps.players) {
+    for (const n of p.notes) {
+      const kind = classifyContractNote(n.text);
+      const key = `${p.id}|${n.stamp}|${n.text}`;
+      if (!kind || !NBA_NEWS_PUSH_KINDS.has(kind) || done.has(key)) continue;
+      const day = noteDay(n.stamp, deps.now);
+      if (!day || daysUntil(day, today) > NBA_NEWS_PUSH_MAX_AGE_DAYS) {
+        fresh.push(key);
+        out.marked++;
+        continue;
+      }
+      try {
+        await deps.notify({ title: `Hawks: ${p.name}, real NBA: ${NBA_CONTRACT_LABEL[kind]}`, body: `Fantrax, ${n.stamp}: ${n.text}\nHis league contract and its next decision are on the Cap tab.`, path: "/l/hawks/cap" });
+        fresh.push(key);
+        out.pushed++;
+      } catch {
+        out.failed++;
+      }
+    }
+  }
+  if (fresh.length) await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: NBA_NEWS_PUSHED_KIND, periodKey: today, fetchedAt: deps.now, payload: { ids: [...done, ...fresh] } });
+  return out;
 }
 
 // ---- Reminders: push + to-do (Kyle, Oct 28 2026) ----
