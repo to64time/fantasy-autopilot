@@ -291,3 +291,9 @@ Kept verbatim so nothing of the old wording is lost.
   passes" (PR #137, shadow: front-office.json `trades.salaryCost: "shadow"`), then **"add salary to the brainstorm
   too"**: the Brainstorm's versions carry the same cost, its net-ranked ideas saved beside in shadow
   (`docs/TRADE-BRAINSTORM.md` → Salary weighed).
+- Rookie-scale team options (about 4:25 PM PST), after the front office's grade (Session 4k): **"ok can you deline
+  topic and accept essengue for me"**: **decline Nikola Topic's 2027-28 option ($7,370,897), accept Noa Essengue's
+  ($6,286,920)**, on FODS by Mon Nov 30 (the commissioner's Nov 16 ruling; undecided = accepted). His say-so for a chat
+  to make these two choices on FODS as him: an exception to "Kyle makes every cap move" for these two only, with the
+  re-read of My Team before either is called done. The chat that took it has no browser; a chat on his computer makes
+  them (`docs/HANDOFF.md` → Waiting on Kyle).
