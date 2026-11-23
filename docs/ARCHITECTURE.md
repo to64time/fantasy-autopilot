@@ -112,7 +112,12 @@ When a change alters what a section below says, update the section in the same c
   in canonical keys `min pts reb oreb dreb ast stl blk tov fgm fga fg3m fg3a ftm fta pf plus_minus`, only games between
   two of the 30 NBA teams: the All-Star events, filed as regular season, are dropped, audit BUG-079; rosters), NBA
   team codes, `matchNbaNames` (FODS names → ESPN ids, aliases in `leagues/hawks/name-aliases.json`, never guessed),
-  the rosters' `dateOfBirth`, `parseNbaDraft` (ESPN's draft files; `SOURCES.sdvNbaDraft`, `sdvNbaPlayerBoxParquet`).
+  the rosters' `dateOfBirth`, `parseNbaDraft` (ESPN's draft files; `SOURCES.sdvNbaDraft`, `sdvNbaPlayerBoxParquet`). ESPN's draft files
+  hold the pre-draft prospect order, not the picks (Nov 22 2026): the real drafts are `parseWikipediaDraft` (Wikipedia's
+  "<year> NBA draft" wikitext, `draftProblems`) into the committed `fixtures/ingest/nba/drafts-wikipedia.csv` by
+  `pnpm nba:drafts` (`tools/nba-drafts.ts`), read by `parseNbaDraft` (its `round` column kept: a forfeit leaves a round
+  short). The worker's dynasty inputs read it since Nov 22 (`realDrafts` in `apps/worker/src/lib/hawks.ts`: the last two
+  drafts, a missing one stops the values with a note; docs/NBA-DATA-SOURCES.md → Drafts).
   `packages/planner/src/nba` — `dailyExpectation` (with the fit `fixtures/models/nba-v1.json`: **NBA daily projection
   v1.4**, `docs/NBA-MODEL.md`: EW minutes (half-life 3 games; × 0.95 for the first game back from a 5+ game absence,
   round 2) × EW points per minute (half-life 15, shrunk toward last season) × home/away, back-to-back and opponent factors, P(plays) = the injury factor when ESPN lists him, else the
@@ -144,7 +149,9 @@ When a change alters what a section below says, update the section in the same c
   `nba-dynasty-v1.2`, Nov 5 2026, the fit's `draft.round`, `pnpm backtest:nba:picks`; a first this season or next
   × its original team's map-rank ratio since `nba-dynasty-v1.3`, seconds too since v1.4, the fit's `draft.byRank`, `pnpm backtest:nba:slots [--round 2]`,
   `@fa/planner/nba-pick-ranks`; **since `nba-dynasty-v1.5` (Y1-F, Nov 19 2026) `draft.years` and `draft.round` are
-  built from recent drafts, weights halving every 2 drafts**, `pnpm backtest:nba:y1:fix --write-fit`), `ageInSeason` (June 30, the NBA-Stats convention); **the current
+  built from recent drafts, weights halving every 2 drafts**, `pnpm backtest:nba:y1:fix --write-fit`; **since
+  `nba-dynasty-v1.6` (RD, Nov 22 2026) from the real picks** (`fixtures/ingest/nba/drafts-wikipedia.csv`, not ESPN's
+  pre-draft order), `draft.byRank` re-derived on that curve, `pnpm backtest:nba:real-drafts --write-fit`), `ageInSeason` (June 30, the NBA-Stats convention); **the current
   season's start (study C, Oct 28 2026, `nba-dynasty-v1.1`): `seasonStartLines` / `startFeatures` / `startDesign` /
   `projectSeasonAheadStart` (**C2**: this season's rate and availability as features, one fit per horizon k ≥ 2 and
   checkpoint 5 / 10 / 20 / 41 / 60 team games; the largest checkpoint ≤ the team's games; a player with no game yet keeps
@@ -363,7 +370,9 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   change to the value); the Trades page takes their picks (`getPicks`, Stepien checked on both sides); Kyle's own picks
   on Fantrax are compared with FODS's (`picksCheck`, the Cap tab); the ideas stay player-for-player. **The contracts board**
   (Kyle, Oct 28 2026; `docs/CONTRACTS-BOARD.md`): `@fa/planner` `nba/contracts.ts` (`contractBoard`: each FODS contract's
-  type from its colours, its CBA decisions and dates, the call against the 2029-30 starter line (keeper / extend / sell
+  type from its colours, its CBA decisions and dates (a first-round rookie-scale option by the commissioner's ruling,
+  `rookieOptionDue` on the ruleset's `cap.rookieOptionsDue`: Nov 30 2026, then Oct 25; its calendar day a reminder
+  deadline), the call against the 2029-30 starter line (keeper / extend / sell
   by the deadline / sell-high / develop), the league's going rate (`goingRate` over every standard contract, FODS's
   Rosters page × the league map), next season's books; subpath `nba-contracts`); `lib/hawks-contracts.ts`
   (`refreshContractBoard` → the `hawks-contracts` snapshot, in the nightly sweep and after each salary read;

@@ -1,0 +1,1632 @@
+{
+  "study": "docs/NBA-DYNASTY.md → RD",
+  "ranAt": "2026-11-23T01:04:13.319Z",
+  "data": {
+    "seasons": [
+      2003,
+      2026
+    ],
+    "espn": {
+      "picks": 1380,
+      "matched": 1146,
+      "neverPlayed": 207,
+      "leftOut": 27,
+      "samples": 1353
+    },
+    "real": {
+      "picks": 1370,
+      "matched": 1187,
+      "neverPlayed": 160,
+      "leftOut": 23,
+      "samples": 1347
+    },
+    "rosters": "hawks-league 2026-11-04T23:39:24.806-08:00",
+    "reproduction": {
+      "yearDiff": 0,
+      "spreadDiff": 0,
+      "live": "nba-dynasty-v1.5"
+    },
+    "inputs": {
+      "data/raw/nba/history/player_box_2003.parquet": "f01efdaca1f37015f7c1a0107ff704b2c5252df3db2e9c057fcf5fc16c16d084",
+      "data/raw/nba/history/player_box_2004.parquet": "dd37c4d0fa22e3057e296cb0059bc9edbdea558ab1c7f400249d0de86fc42537",
+      "data/raw/nba/history/player_box_2005.parquet": "f75cf1e55ca5aa64a3fc626e6dd8560cdd5b30c59ddc449d04a47ec71e753546",
+      "data/raw/nba/history/player_box_2006.parquet": "d48fa4d1d321ac144ec32f2ff83bcf2b65055ae3bbcaa0b1d7c4864e0d37a2ae",
+      "data/raw/nba/history/player_box_2007.parquet": "eb039d22d2f5d8fdaab86079e5793a01f5837886dba764b7b71562eb0c8b4526",
+      "data/raw/nba/history/player_box_2008.parquet": "e6bb0c1b3c86cc4a5d06187c7a680db98c281587c9171bad9e0768ea33cbadfc",
+      "data/raw/nba/history/player_box_2009.parquet": "c5b5ba836c1dad922df4a8a69ad147c32a4966dfe8a5f2ef36900f84eb422d74",
+      "data/raw/nba/history/player_box_2010.parquet": "7348037e2eecf56e404a9e9cab1e57ff7e323f0f880012efde08f032fa089b28",
+      "data/raw/nba/history/player_box_2011.parquet": "e39dbca5de9de0147b72fdf46e11d2df4f54c834a1da05334d268825a5750214",
+      "data/raw/nba/history/player_box_2012.parquet": "bd1409a0379717c88580e262ea89be4ddda3fcf985de6366f6eae1daff1bd1f5",
+      "data/raw/nba/history/player_box_2013.parquet": "411477c53159f1234e7655ae1f6e40c4f3a8c39077443095f1f423630e84bd80",
+      "data/raw/nba/history/player_box_2014.parquet": "7c91f80eb2ecc67a5ac2ea55aa3b65bf0d1509c6d9420b5929c9f63fdfffb559",
+      "data/raw/nba/history/player_box_2015.parquet": "1138c91bf6c1a47065add90725337b23a30aafdfff9c3d8f898d8e73d8b88238",
+      "data/raw/nba/history/player_box_2016.parquet": "89dcf2e4a86fd71b11e2b60b1a6cef91ea6c3080c500d571b4295cf396b37336",
+      "data/raw/nba/history/player_box_2017.parquet": "c11d6a2d8dc9946ed4f0f2f9584c5e8e20b4fd4cc8c2ebcc3809a163b6605388",
+      "data/raw/nba/history/player_box_2018.parquet": "0345e02855da65ed7fa9536fe195ef592356c5d74e8c2745721b79fd9dc261e4",
+      "data/raw/nba/history/player_box_2019.parquet": "dbdf7f55fc5b3929c48f56ee2e962c0e3b7b503a7cf1be916e8efbf444dd4dbe",
+      "data/raw/nba/history/player_box_2020.parquet": "9d9cb6be4517107d48745270102557b719f052b1dcc3cc90e3b8a3594e6b1eaa",
+      "data/raw/nba/history/player_box_2021.parquet": "50133d2a044dd9736e05b2c779e3faa3f0a03ed5f18219cf9f44962427c421c8",
+      "data/raw/nba/history/player_box_2022.parquet": "474d15255f2a908f2c0ac0f7104b504c3cf2815b02dd0b0097c69cb634fe4395",
+      "data/raw/nba/history/player_box_2023.parquet": "968d835cd04b10533c5b5af8c0e41bf0154a73782e9446c76f765109223e8679",
+      "data/raw/nba/history/player_box_2024.parquet": "1e500a538ec45ddbcb58d9789b5494f8db4f25658eafd01d90f2d09600921665",
+      "data/raw/nba/history/player_box_2025.parquet": "e89f7fbc1124092c715b722e6d72d9dd1b9d28776ca6888b508fd2831cd705e2",
+      "data/raw/nba/history/player_box_2026.parquet": "29a29dc9efd055a93e069a0382ac830d98a13274bee655beba69d95cff099713",
+      "data/raw/nba/history/draft_2003.csv": "a3dfdba6f7fe5082585f8ed144902ae77bbeebd0d0dbc21885d3fa0c4cc01f20",
+      "data/raw/nba/history/draft_2004.csv": "e15f47977d0218ca341bc66c4fa5c76f5976b27f799a5219b137abc6e89e2c06",
+      "data/raw/nba/history/draft_2005.csv": "75dab515d76b6580b82a9fa4d92a4ab484a6d29f8b70257f3d2c3fc4293a0349",
+      "data/raw/nba/history/draft_2006.csv": "7591e66787ffdde8861df67fcdcc5c9aa17486faf193b9de058865306738fbef",
+      "data/raw/nba/history/draft_2007.csv": "fe6dbdff12bc6476ab12189c81fbe9cf4976f35f1386cfbed209769de545e183",
+      "data/raw/nba/history/draft_2008.csv": "7a09d5c2e0ef6ee6d2fb4011c15731a724cb3b5a537a443e243d6013f3fda117",
+      "data/raw/nba/history/draft_2009.csv": "8775038cd8d07102e8d7dc3309cd85add7c9087e0f1bf4d76b76d513d1f43d73",
+      "data/raw/nba/history/draft_2010.csv": "628f98ec772745de150f4a5eeeaca87f2cf898565a5ce4ff2b7370e2ae768fcc",
+      "data/raw/nba/history/draft_2011.csv": "0e451f51336a7d75701f117295b6dc91a7206b18fe5b6d935d103116927a2158",
+      "data/raw/nba/history/draft_2012.csv": "bb0b392d85a43e0c49d16d3208227ae625d57b51e090b0682dbe4778158e0554",
+      "data/raw/nba/history/draft_2013.csv": "ea00d2cab58c524e07d9d2bfec80bcb0a48ba6911684981d67d4c6cfd40925a6",
+      "data/raw/nba/history/draft_2014.csv": "450fb7145affc93fe133040fe31cbe3c4a448611496ad9d68c454295c5cc5031",
+      "data/raw/nba/history/draft_2015.csv": "95123eedc6bbe499a4a2133b14532f7b328a509e3ba56d19deafa76bfc250f01",
+      "data/raw/nba/history/draft_2016.csv": "31932554bb424c3a8953c9ad025965082d8215a5e033bec26fa8e0a8770cd857",
+      "data/raw/nba/history/draft_2017.csv": "f1dc817b3b6664ea157d4e437bb4006de1b27660ee56c8be6a4c8be0b1aca4d1",
+      "data/raw/nba/history/draft_2018.csv": "edfcca34204b8be150ece5c24a60bb77af44102c8db85e0b17c1065b1011c80b",
+      "data/raw/nba/history/draft_2019.csv": "dd1f98bdd05a966a84b5b72e5e25f7f8f4c202cb8017c111ae3e2a0b910055e7",
+      "data/raw/nba/history/draft_2020.csv": "971d0df6dd56912eb23999fff1c86eeba7c50e69f7a8650ed3f215d0bbaf3889",
+      "data/raw/nba/history/draft_2021.csv": "20ad37b557916482d6e805bf97f6295e356ff561eb980d9e39d300698f38e878",
+      "data/raw/nba/history/draft_2022.csv": "a20ee9591313f15545e947d4f019fa6a1a0aa66fdfd73c25d18fce5fadad01b8",
+      "data/raw/nba/history/draft_2023.csv": "9bfc1d4b666883b8d937baecb81cb9ec4236a4837c48bdba4315c2f68d204a7a",
+      "data/raw/nba/history/draft_2024.csv": "f0d2481c698fbfacf29764bf8ce0065ec12b7c2e28dbc536ad5b044eae5e7b28",
+      "data/raw/nba/history/draft_2025.csv": "dfed90b8dbdefe3546deba2c95f8a123914a67847c90068e340460866d60aec3",
+      "fixtures/ingest/nba/drafts-wikipedia.csv": "c4a7746afc4b2cc9086c3b9c9682c5ecfc3e9a80fc7a8256ab93434ca1a8349b"
+    }
+  },
+  "scheme": "half-life 2 drafts",
+  "test": {
+    "drafts": [
+      2020,
+      2025
+    ],
+    "e": {
+      "scheme": "half-life 2 drafts",
+      "spread": {
+        "round1": {
+          "measure": "spread",
+          "round": 1,
+          "byY": [
+            {
+              "y": 1,
+              "picks": 180,
+              "pred": 864.1318474010446,
+              "realized": 995.469205246914,
+              "level": -0.1319351288353443
+            },
+            {
+              "y": 2,
+              "picks": 150,
+              "pred": 1047.6748767852623,
+              "realized": 1056.9403333333325,
+              "level": -0.008766300476819922
+            },
+            {
+              "y": 3,
+              "picks": 120,
+              "pred": 1033.6894580340816,
+              "realized": 1087.9552083333338,
+              "level": -0.049878662176160105
+            },
+            {
+              "y": 4,
+              "picks": 90,
+              "pred": 1055.2059130297782,
+              "realized": 1074.128055555555,
+              "level": -0.017616281809146095
+            }
+          ],
+          "windowLevel": -0.05467345505695109,
+          "se": 0.01638320269963894,
+          "byDraft": [
+            {
+              "draft": 2020,
+              "level": -0.07395892954506667
+            },
+            {
+              "draft": 2021,
+              "level": -0.08783180734942031
+            },
+            {
+              "draft": 2022,
+              "level": -0.05991026995702564
+            },
+            {
+              "draft": 2023,
+              "level": -0.012463197677125781
+            },
+            {
+              "draft": 2024,
+              "level": 0.026220153294938875
+            },
+            {
+              "draft": 2025,
+              "level": -0.11250294207513634
+            }
+          ]
+        },
+        "round2": {
+          "measure": "spread",
+          "round": 2,
+          "byY": [
+            {
+              "y": 1,
+              "picks": 173,
+              "pred": 201.64843351779194,
+              "realized": 252.25939306358384,
+              "level": -0.2006306244185525
+            },
+            {
+              "y": 2,
+              "picks": 144,
+              "pred": 326.79319598844035,
+              "realized": 331.20486111111126,
+              "level": -0.01332004943366727
+            },
+            {
+              "y": 3,
+              "picks": 116,
+              "pred": 380.5347597097418,
+              "realized": 384.49353448275855,
+              "level": -0.010296076313330738
+            },
+            {
+              "y": 4,
+              "picks": 88,
+              "pred": 421.1816961919814,
+              "realized": 494.2888257575758,
+              "level": -0.14790366635043017
+            }
+          ],
+          "windowLevel": -0.09089382012587777,
+          "se": 0.07365235974307982,
+          "byDraft": [
+            {
+              "draft": 2020,
+              "level": -0.026728641354699212
+            },
+            {
+              "draft": 2021,
+              "level": 0.05798364549620727
+            },
+            {
+              "draft": 2022,
+              "level": -0.022834582794123315
+            },
+            {
+              "draft": 2023,
+              "level": 0.04086054377476622
+            },
+            {
+              "draft": 2024,
+              "level": -0.4050846666838255
+            },
+            {
+              "draft": 2025,
+              "level": -0.4996561296112073
+            }
+          ]
+        }
+      },
+      "slot": {
+        "round1": {
+          "measure": "slot",
+          "round": 1,
+          "byY": [
+            {
+              "y": 2,
+              "picks": 150,
+              "pred": 845.8048975057226,
+              "realized": 866.405,
+              "level": -0.023776527714264528
+            },
+            {
+              "y": 3,
+              "picks": 120,
+              "pred": 850.8448847756223,
+              "realized": 934.44375,
+              "level": -0.08946377481188972
+            },
+            {
+              "y": 4,
+              "picks": 90,
+              "pred": 859.0158508562557,
+              "realized": 921.0555555555555,
+              "level": -0.06735717984120859
+            },
+            {
+              "y": 5,
+              "picks": 60,
+              "pred": 843.4880988079626,
+              "realized": 925.1541666666667,
+              "level": -0.0882729287735331
+            }
+          ],
+          "windowLevel": -0.06573931976811709,
+          "se": 0.03250060136954403,
+          "byDraft": [
+            {
+              "draft": 2020,
+              "level": -0.12111765998944835
+            },
+            {
+              "draft": 2021,
+              "level": -0.10044505999596776
+            },
+            {
+              "draft": 2022,
+              "level": 0.005383541515472823
+            },
+            {
+              "draft": 2023,
+              "level": 0.03456535403028815
+            },
+            {
+              "draft": 2024,
+              "level": -0.01744317405768392
+            }
+          ]
+        },
+        "round2": {
+          "measure": "slot",
+          "round": 2,
+          "byY": [
+            {
+              "y": 2,
+              "picks": 144,
+              "pred": 264.9735699704472,
+              "realized": 275.03472222222223,
+              "level": -0.03658138932598409
+            },
+            {
+              "y": 3,
+              "picks": 116,
+              "pred": 284.54330621402585,
+              "realized": 296.2241379310345,
+              "level": -0.039432410196525214
+            },
+            {
+              "y": 4,
+              "picks": 88,
+              "pred": 277.9948016614663,
+              "realized": 333.73295454545456,
+              "level": -0.16701423136322824
+            },
+            {
+              "y": 5,
+              "picks": 60,
+              "pred": 227.33994982256394,
+              "realized": 246.19583333333333,
+              "level": -0.07658896275973825
+            }
+          ],
+          "windowLevel": -0.08015411121856753,
+          "se": 0.07426151646625768,
+          "byDraft": [
+            {
+              "draft": 2020,
+              "level": 0.07791428249276278
+            },
+            {
+              "draft": 2021,
+              "level": -0.023029397758589254
+            },
+            {
+              "draft": 2022,
+              "level": -0.07211573584357245
+            },
+            {
+              "draft": 2023,
+              "level": -0.09364865502903885
+            },
+            {
+              "draft": 2024,
+              "level": -0.4396124023950746
+            }
+          ]
+        },
+        "summary": 1818.220264424655
+      }
+    },
+    "w": {
+      "scheme": "half-life 2 drafts",
+      "spread": {
+        "round1": {
+          "measure": "spread",
+          "round": 1,
+          "byY": [
+            {
+              "y": 1,
+              "picks": 180,
+              "pred": 896.650183351822,
+              "realized": 995.469205246914,
+              "level": -0.09926878840072328
+            },
+            {
+              "y": 2,
+              "picks": 150,
+              "pred": 1068.6004112442188,
+              "realized": 1056.9403333333325,
+              "level": 0.011031916886086846
+            },
+            {
+              "y": 3,
+              "picks": 120,
+              "pred": 1056.7509227669905,
+              "realized": 1087.9552083333338,
+              "level": -0.028681590314867722
+            },
+            {
+              "y": 4,
+              "picks": 90,
+              "pred": 1058.8998760215268,
+              "realized": 1074.128055555555,
+              "level": -0.01417724772690343
+            }
+          ],
+          "windowLevel": -0.034533872922573705,
+          "se": 0.020059754326749866,
+          "byDraft": [
+            {
+              "draft": 2020,
+              "level": -0.06453395791557259
+            },
+            {
+              "draft": 2021,
+              "level": -0.07067680018911981
+            },
+            {
+              "draft": 2022,
+              "level": -0.03607692043784205
+            },
+            {
+              "draft": 2023,
+              "level": 0.022795744195463596
+            },
+            {
+              "draft": 2024,
+              "level": 0.058880654145232025
+            },
+            {
+              "draft": 2025,
+              "level": -0.07931234468690174
+            }
+          ]
+        },
+        "round2": {
+          "measure": "spread",
+          "round": 2,
+          "byY": [
+            {
+              "y": 1,
+              "picks": 173,
+              "pred": 192.53616818562637,
+              "realized": 252.25939306358384,
+              "level": -0.23675322513324126
+            },
+            {
+              "y": 2,
+              "picks": 144,
+              "pred": 307.4964594104851,
+              "realized": 331.20486111111126,
+              "level": -0.07158228783566245
+            },
+            {
+              "y": 3,
+              "picks": 116,
+              "pred": 361.12387448138094,
+              "realized": 384.49353448275855,
+              "level": -0.06078037185414764
+            },
+            {
+              "y": 4,
+              "picks": 88,
+              "pred": 427.0503381583338,
+              "realized": 494.2888257575758,
+              "level": -0.13603076601254016
+            }
+          ],
+          "windowLevel": -0.12192506309468876,
+          "se": 0.08287081271392469,
+          "byDraft": [
+            {
+              "draft": 2020,
+              "level": 0.008602661360723296
+            },
+            {
+              "draft": 2021,
+              "level": 0.02003171930050085
+            },
+            {
+              "draft": 2022,
+              "level": -0.08211429678702231
+            },
+            {
+              "draft": 2023,
+              "level": -0.02386519554986022
+            },
+            {
+              "draft": 2024,
+              "level": -0.47664435706040076
+            },
+            {
+              "draft": 2025,
+              "level": -0.5170170249105804
+            }
+          ]
+        }
+      },
+      "slot": {
+        "round1": {
+          "measure": "slot",
+          "round": 1,
+          "byY": [
+            {
+              "y": 2,
+              "picks": 150,
+              "pred": 880.9887154033006,
+              "realized": 866.405,
+              "level": 0.016832446030783155
+            },
+            {
+              "y": 3,
+              "picks": 120,
+              "pred": 895.8933720669422,
+              "realized": 934.44375,
+              "level": -0.041254894083306515
+            },
+            {
+              "y": 4,
+              "picks": 90,
+              "pred": 893.9593767182114,
+              "realized": 921.0555555555555,
+              "level": -0.029418615059544906
+            },
+            {
+              "y": 5,
+              "picks": 60,
+              "pred": 852.689925571158,
+              "realized": 925.1541666666667,
+              "level": -0.07832666565897617
+            }
+          ],
+          "windowLevel": -0.030335387820628723,
+          "se": 0.03261499547520684,
+          "byDraft": [
+            {
+              "draft": 2020,
+              "level": -0.08778540593823148
+            },
+            {
+              "draft": 2021,
+              "level": -0.060889744543848434
+            },
+            {
+              "draft": 2022,
+              "level": 0.048768928153174684
+            },
+            {
+              "draft": 2023,
+              "level": 0.07673838049244974
+            },
+            {
+              "draft": 2024,
+              "level": 0.019616125868773482
+            }
+          ]
+        },
+        "round2": {
+          "measure": "slot",
+          "round": 2,
+          "byY": [
+            {
+              "y": 2,
+              "picks": 144,
+              "pred": 272.17358823657787,
+              "realized": 275.03472222222223,
+              "level": -0.010402810098037785
+            },
+            {
+              "y": 3,
+              "picks": 116,
+              "pred": 281.8808417603254,
+              "realized": 296.2241379310345,
+              "level": -0.04842041661725904
+            },
+            {
+              "y": 4,
+              "picks": 88,
+              "pred": 255.55863400884573,
+              "realized": 333.73295454545456,
+              "level": -0.23424213722939802
+            },
+            {
+              "y": 5,
+              "picks": 60,
+              "pred": 220.5779717606536,
+              "realized": 246.19583333333333,
+              "level": -0.10405481370594427
+            }
+          ],
+          "windowLevel": -0.09861113809568522,
+          "se": 0.07327156039582064,
+          "byDraft": [
+            {
+              "draft": 2020,
+              "level": 0.03259128068515538
+            },
+            {
+              "draft": 2021,
+              "level": -0.07837822198115996
+            },
+            {
+              "draft": 2022,
+              "level": -0.06144917621373347
+            },
+            {
+              "draft": 2023,
+              "level": -0.047513231544063284
+            },
+            {
+              "draft": 2024,
+              "level": -0.3984934429518683
+            }
+          ]
+        },
+        "summary": 1821.714754176482
+      }
+    }
+  },
+  "wide": {
+    "drafts": [
+      2015,
+      2025
+    ],
+    "e": {
+      "scheme": "half-life 2 drafts",
+      "spread": {
+        "round1": {
+          "measure": "spread",
+          "round": 1,
+          "byY": [
+            {
+              "y": 1,
+              "picks": 330,
+              "pred": 794.3517655020548,
+              "realized": 931.993707912456,
+              "level": -0.14768548461416242
+            },
+            {
+              "y": 2,
+              "picks": 300,
+              "pred": 1047.2625438059517,
+              "realized": 1060.2359791666663,
+              "level": -0.012236365880463285
+            },
+            {
+              "y": 3,
+              "picks": 270,
+              "pred": 1070.4462851427427,
+              "realized": 1072.4320370370376,
+              "level": -0.0018516342534686814
+            },
+            {
+              "y": 4,
+              "picks": 240,
+              "pred": 1087.1509028762407,
+              "realized": 1058.1488599537051,
+              "level": 0.027408282539570505
+            }
+          ],
+          "windowLevel": -0.03680493287778441,
+          "se": 0.02582283887925477,
+          "byDraft": [
+            {
+              "draft": 2015,
+              "level": 0.021274854874237636
+            },
+            {
+              "draft": 2016,
+              "level": 0.17503611753294002
+            },
+            {
+              "draft": 2017,
+              "level": -0.059911560532707075
+            },
+            {
+              "draft": 2018,
+              "level": -0.13928888181766097
+            },
+            {
+              "draft": 2019,
+              "level": -0.02534853525539338
+            },
+            {
+              "draft": 2020,
+              "level": -0.07395892954506667
+            },
+            {
+              "draft": 2021,
+              "level": -0.08783180734942031
+            },
+            {
+              "draft": 2022,
+              "level": -0.05991026995702564
+            },
+            {
+              "draft": 2023,
+              "level": -0.012463197677125781
+            },
+            {
+              "draft": 2024,
+              "level": 0.026220153294938875
+            },
+            {
+              "draft": 2025,
+              "level": -0.11250294207513634
+            }
+          ]
+        },
+        "round2": {
+          "measure": "spread",
+          "round": 2,
+          "byY": [
+            {
+              "y": 1,
+              "picks": 320,
+              "pred": 171.97420449538293,
+              "realized": 216.5134693287036,
+              "level": -0.20571128886999002
+            },
+            {
+              "y": 2,
+              "picks": 291,
+              "pred": 277.4683905578239,
+              "realized": 322.4412705231005,
+              "level": -0.13947619016733348
+            },
+            {
+              "y": 3,
+              "picks": 263,
+              "pred": 303.3027378260501,
+              "realized": 380.53529432474295,
+              "level": -0.20295766950012206
+            },
+            {
+              "y": 4,
+              "picks": 235,
+              "pred": 306.08202943838205,
+              "realized": 507.9220055161542,
+              "level": -0.39738379886230923
+            }
+          ],
+          "windowLevel": -0.24865825200344704,
+          "se": 0.088871088725976,
+          "byDraft": [
+            {
+              "draft": 2015,
+              "level": -0.28864730530269467
+            },
+            {
+              "draft": 2016,
+              "level": -0.08948888531347177
+            },
+            {
+              "draft": 2017,
+              "level": -0.3813202492684813
+            },
+            {
+              "draft": 2018,
+              "level": -0.590906634926905
+            },
+            {
+              "draft": 2019,
+              "level": -0.26179552010003526
+            },
+            {
+              "draft": 2020,
+              "level": -0.026728641354699212
+            },
+            {
+              "draft": 2021,
+              "level": 0.05798364549620727
+            },
+            {
+              "draft": 2022,
+              "level": -0.022834582794123315
+            },
+            {
+              "draft": 2023,
+              "level": 0.04086054377476622
+            },
+            {
+              "draft": 2024,
+              "level": -0.4050846666838255
+            },
+            {
+              "draft": 2025,
+              "level": -0.4996561296112073
+            }
+          ]
+        }
+      },
+      "slot": {
+        "round1": {
+          "measure": "slot",
+          "round": 1,
+          "byY": [
+            {
+              "y": 2,
+              "picks": 300,
+              "pred": 824.5012364871283,
+              "realized": 866.4912268518518,
+              "level": -0.04845979862633132
+            },
+            {
+              "y": 3,
+              "picks": 270,
+              "pred": 872.9199194173833,
+              "realized": 912.2285751028805,
+              "level": -0.04309079627445789
+            },
+            {
+              "y": 4,
+              "picks": 240,
+              "pred": 894.3862789327144,
+              "realized": 894.4009548611112,
+              "level": -0.000016408668077838584
+            },
+            {
+              "y": 5,
+              "picks": 210,
+              "pred": 884.0489368405041,
+              "realized": 840.5384589947091,
+              "level": 0.051765005372667705
+            }
+          ],
+          "windowLevel": -0.015095815932470669,
+          "se": 0.031351125117251376,
+          "byDraft": [
+            {
+              "draft": 2015,
+              "level": 0.06922647422137929
+            },
+            {
+              "draft": 2016,
+              "level": 0.109016997661318
+            },
+            {
+              "draft": 2017,
+              "level": 0.006595043277350721
+            },
+            {
+              "draft": 2018,
+              "level": -0.11756346488707825
+            },
+            {
+              "draft": 2019,
+              "level": 0.010489611368712737
+            },
+            {
+              "draft": 2020,
+              "level": -0.12111765998944835
+            },
+            {
+              "draft": 2021,
+              "level": -0.10044505999596776
+            },
+            {
+              "draft": 2022,
+              "level": 0.005383541515472823
+            },
+            {
+              "draft": 2023,
+              "level": 0.03456535403028815
+            },
+            {
+              "draft": 2024,
+              "level": -0.01744317405768392
+            }
+          ]
+        },
+        "round2": {
+          "measure": "slot",
+          "round": 2,
+          "byY": [
+            {
+              "y": 2,
+              "picks": 291,
+              "pred": 236.77652178679165,
+              "realized": 272.4020618556701,
+              "level": -0.1307829310328582
+            },
+            {
+              "y": 3,
+              "picks": 263,
+              "pred": 248.50488402711463,
+              "realized": 283.3950147866497,
+              "level": -0.12311483596774508
+            },
+            {
+              "y": 4,
+              "picks": 235,
+              "pred": 242.1133364121848,
+              "realized": 313.3752364066194,
+              "level": -0.22740118463594516
+            },
+            {
+              "y": 5,
+              "picks": 207,
+              "pred": 190.18859066694534,
+              "realized": 257.25157675791735,
+              "level": -0.2606902820039101
+            }
+          ],
+          "windowLevel": -0.17922451523231964,
+          "se": 0.08786082387872594,
+          "byDraft": [
+            {
+              "draft": 2015,
+              "level": -0.17149724939727273
+            },
+            {
+              "draft": 2016,
+              "level": 0.21010479430690165
+            },
+            {
+              "draft": 2017,
+              "level": -0.2053805126618815
+            },
+            {
+              "draft": 2018,
+              "level": -0.5233818169386193
+            },
+            {
+              "draft": 2019,
+              "level": -0.2089049223863495
+            },
+            {
+              "draft": 2020,
+              "level": 0.07791428249276278
+            },
+            {
+              "draft": 2021,
+              "level": -0.023029397758589254
+            },
+            {
+              "draft": 2022,
+              "level": -0.07211573584357245
+            },
+            {
+              "draft": 2023,
+              "level": -0.09364865502903885
+            },
+            {
+              "draft": 2024,
+              "level": -0.4396124023950746
+            }
+          ]
+        },
+        "summary": 1845.033776273978
+      }
+    },
+    "w": {
+      "scheme": "half-life 2 drafts",
+      "spread": {
+        "round1": {
+          "measure": "spread",
+          "round": 1,
+          "byY": [
+            {
+              "y": 1,
+              "picks": 330,
+              "pred": 812.0460452814241,
+              "realized": 931.993707912456,
+              "level": -0.12870007770728298
+            },
+            {
+              "y": 2,
+              "picks": 300,
+              "pred": 1056.213729997246,
+              "realized": 1060.2359791666663,
+              "level": -0.0037937301208942342
+            },
+            {
+              "y": 3,
+              "picks": 270,
+              "pred": 1069.6317280542548,
+              "realized": 1072.4320370370376,
+              "level": -0.0026111761734753935
+            },
+            {
+              "y": 4,
+              "picks": 240,
+              "pred": 1073.7617505006115,
+              "realized": 1058.1488599537051,
+              "level": 0.01475490938731383
+            }
+          ],
+          "windowLevel": -0.032457597310384334,
+          "se": 0.02477372429225116,
+          "byDraft": [
+            {
+              "draft": 2015,
+              "level": 0.0015481487393711468
+            },
+            {
+              "draft": 2016,
+              "level": 0.1549172683204998
+            },
+            {
+              "draft": 2017,
+              "level": -0.07767078967965901
+            },
+            {
+              "draft": 2018,
+              "level": -0.14595154899350693
+            },
+            {
+              "draft": 2019,
+              "level": -0.015428195588440996
+            },
+            {
+              "draft": 2020,
+              "level": -0.06453395791557259
+            },
+            {
+              "draft": 2021,
+              "level": -0.07067680018911981
+            },
+            {
+              "draft": 2022,
+              "level": -0.03607692043784205
+            },
+            {
+              "draft": 2023,
+              "level": 0.022795744195463596
+            },
+            {
+              "draft": 2024,
+              "level": 0.058880654145232025
+            },
+            {
+              "draft": 2025,
+              "level": -0.07931234468690174
+            }
+          ]
+        },
+        "round2": {
+          "measure": "spread",
+          "round": 2,
+          "byY": [
+            {
+              "y": 1,
+              "picks": 320,
+              "pred": 177.2217891947161,
+              "realized": 216.5134693287036,
+              "level": -0.18147453022581317
+            },
+            {
+              "y": 2,
+              "picks": 291,
+              "pred": 282.756883557884,
+              "realized": 322.4412705231005,
+              "level": -0.12307477544929668
+            },
+            {
+              "y": 3,
+              "picks": 263,
+              "pred": 358.99152690802384,
+              "realized": 380.53529432474295,
+              "level": -0.0566143738518351
+            },
+            {
+              "y": 4,
+              "picks": 235,
+              "pred": 392.28725566270265,
+              "realized": 507.9220055161542,
+              "level": -0.22766241390928244
+            }
+          ],
+          "windowLevel": -0.14913341877513808,
+          "se": 0.08307417400529843,
+          "byDraft": [
+            {
+              "draft": 2015,
+              "level": 0.06138770875531985
+            },
+            {
+              "draft": 2016,
+              "level": 0.27286119156888144
+            },
+            {
+              "draft": 2017,
+              "level": -0.10936626126829196
+            },
+            {
+              "draft": 2018,
+              "level": -0.4714188577409191
+            },
+            {
+              "draft": 2019,
+              "level": -0.1622477889474141
+            },
+            {
+              "draft": 2020,
+              "level": 0.008602661360723296
+            },
+            {
+              "draft": 2021,
+              "level": 0.02003171930050085
+            },
+            {
+              "draft": 2022,
+              "level": -0.08211429678702231
+            },
+            {
+              "draft": 2023,
+              "level": -0.02386519554986022
+            },
+            {
+              "draft": 2024,
+              "level": -0.47664435706040076
+            },
+            {
+              "draft": 2025,
+              "level": -0.5170170249105804
+            }
+          ]
+        }
+      },
+      "slot": {
+        "round1": {
+          "measure": "slot",
+          "round": 1,
+          "byY": [
+            {
+              "y": 2,
+              "picks": 300,
+              "pred": 849.521020587469,
+              "realized": 866.4912268518518,
+              "level": -0.019584971824861075
+            },
+            {
+              "y": 3,
+              "picks": 270,
+              "pred": 895.0548597175035,
+              "realized": 912.2285751028805,
+              "level": -0.018826109874315433
+            },
+            {
+              "y": 4,
+              "picks": 240,
+              "pred": 908.779048730375,
+              "realized": 894.4009548611112,
+              "level": 0.016075669185188435
+            },
+            {
+              "y": 5,
+              "picks": 210,
+              "pred": 871.1203601056253,
+              "realized": 840.5384589947091,
+              "level": 0.036383702356097336
+            }
+          ],
+          "windowLevel": 0.0005005140007829922,
+          "se": 0.027421688167593064,
+          "byDraft": [
+            {
+              "draft": 2015,
+              "level": 0.05149765847110244
+            },
+            {
+              "draft": 2016,
+              "level": 0.10204124169721962
+            },
+            {
+              "draft": 2017,
+              "level": 0.003034977020194951
+            },
+            {
+              "draft": 2018,
+              "level": -0.10740793939972093
+            },
+            {
+              "draft": 2019,
+              "level": 0.03383880140329598
+            },
+            {
+              "draft": 2020,
+              "level": -0.08778540593823148
+            },
+            {
+              "draft": 2021,
+              "level": -0.060889744543848434
+            },
+            {
+              "draft": 2022,
+              "level": 0.048768928153174684
+            },
+            {
+              "draft": 2023,
+              "level": 0.07673838049244974
+            },
+            {
+              "draft": 2024,
+              "level": 0.019616125868773482
+            }
+          ]
+        },
+        "round2": {
+          "measure": "slot",
+          "round": 2,
+          "byY": [
+            {
+              "y": 2,
+              "picks": 291,
+              "pred": 242.53483761296093,
+              "realized": 272.4020618556701,
+              "level": -0.1096438993128257
+            },
+            {
+              "y": 3,
+              "picks": 263,
+              "pred": 257.9094998718113,
+              "realized": 283.3950147866497,
+              "level": -0.08992929862942312
+            },
+            {
+              "y": 4,
+              "picks": 235,
+              "pred": 245.43961229405147,
+              "realized": 313.3752364066194,
+              "level": -0.2167868300366217
+            },
+            {
+              "y": 5,
+              "picks": 207,
+              "pred": 221.75509191202875,
+              "realized": 257.25157675791735,
+              "level": -0.13798354627498366
+            }
+          ],
+          "windowLevel": -0.1380110734079828,
+          "se": 0.08924319603910306,
+          "byDraft": [
+            {
+              "draft": 2015,
+              "level": -0.03321499553779128
+            },
+            {
+              "draft": 2016,
+              "level": 0.366063787027636
+            },
+            {
+              "draft": 2017,
+              "level": -0.10009899978601866
+            },
+            {
+              "draft": 2018,
+              "level": -0.4925919651927093
+            },
+            {
+              "draft": 2019,
+              "level": -0.19469243186739493
+            },
+            {
+              "draft": 2020,
+              "level": 0.03259128068515538
+            },
+            {
+              "draft": 2021,
+              "level": -0.07837822198115996
+            },
+            {
+              "draft": 2022,
+              "level": -0.06144917621373347
+            },
+            {
+              "draft": 2023,
+              "level": -0.047513231544063284
+            },
+            {
+              "draft": 2024,
+              "level": -0.3984934429518683
+            }
+          ]
+        },
+        "summary": 1842.2743077617129
+      }
+    },
+    "decision": {
+      "g1": true,
+      "g2": true,
+      "g3": true,
+      "ships": true,
+      "slotDiff": {
+        "value": -2.75946851226513,
+        "se": 3.512526648603185
+      },
+      "lines": [
+        "rookies (S1): summary 1845 -> 1842 (diff -2.8 ± 3.5, G1 true); levels R1 -1.5% -> +0.1%, R2 -17.9% -> -13.8%",
+        "firsts (spread): -3.7% -> -3.2% ± 2.5 (G2 true)",
+        "seconds (spread): -24.9% -> -14.9% ± 8.3 (G3 true)"
+      ]
+    }
+  },
+  "decision": {
+    "g1": true,
+    "g2": true,
+    "g3": true,
+    "ships": true,
+    "slotDiff": {
+      "value": 3.494489751827132,
+      "se": 6.792092456721229
+    },
+    "lines": [
+      "rookies (S1): summary 1818 -> 1822 (diff 3.5 ± 6.8, G1 true); levels R1 -6.6% -> -3.0%, R2 -8.0% -> -9.9%",
+      "firsts (spread): -5.5% -> -3.5% ± 2.0 (G2 true)",
+      "seconds (spread): -9.1% -> -12.2% ± 8.3 (G3 true)"
+    ]
+  },
+  "hypotheses": {
+    "H1": {
+      "text": "the refit's S1 per-pick summary is below today's on drafts 2020-2025 (the real slot says more than ESPN's order)",
+      "holds": false
+    }
+  },
+  "refit": {
+    "spread": [
+      {
+        "y": 1,
+        "round1": 995.5440294940818,
+        "round2": 277.2202710143176,
+        "sixth": 988
+      },
+      {
+        "y": 2,
+        "round1": 1044.9435895336842,
+        "round2": 383.11760937637933,
+        "sixth": 921.5
+      },
+      {
+        "y": 3,
+        "round1": 1078.4057615378447,
+        "round2": 392.4965381832315,
+        "sixth": 823.5
+      },
+      {
+        "y": 4,
+        "round1": 1054.1801213288404,
+        "round2": 535.636845187782,
+        "sixth": 757
+      },
+      {
+        "y": 5,
+        "round1": 1059.163498981759,
+        "round2": 445.3250534430754,
+        "sixth": 757
+      }
+    ],
+    "years": [
+      {
+        "y": 1,
+        "c": 186.18486528882607,
+        "b": 1243.7727766180635,
+        "lambda": 0.07,
+        "round1": 728.4436936672532,
+        "round2": 249.87666443157886
+      },
+      {
+        "y": 2,
+        "c": 163.38009151177386,
+        "b": 1276.7074395955283,
+        "lambda": 0.05,
+        "round1": 852.992951924128,
+        "round2": 306.39355780885137
+      },
+      {
+        "y": 3,
+        "c": 148.29416791455583,
+        "b": 1417.1519968348543,
+        "lambda": 0.05,
+        "round1": 917.2393564032055,
+        "round2": 302.7167709484763
+      },
+      {
+        "y": 4,
+        "c": 275.6494894401761,
+        "b": 1389.8388472637262,
+        "lambda": 0.07,
+        "round1": 887.8134810362205,
+        "round2": 339.7455342291017
+      },
+      {
+        "y": 5,
+        "c": 124.49109143641549,
+        "b": 1375.3033745297073,
+        "lambda": 0.05,
+        "round1": 876.5211068979368,
+        "round2": 266.32300254387735
+      }
+    ],
+    "live": {
+      "spread": [
+        {
+          "y": 1,
+          "round1": 999.0617085441208,
+          "round2": 228.73866177572623,
+          "sixth": 988
+        },
+        {
+          "y": 2,
+          "round1": 1031.0339230669,
+          "round2": 360.8253640742802,
+          "sixth": 921.5
+        },
+        {
+          "y": 3,
+          "round1": 1055.139697040947,
+          "round2": 381.8034021627036,
+          "sixth": 823.5
+        },
+        {
+          "y": 4,
+          "round1": 1033.9038256671627,
+          "round2": 536.05511793747,
+          "sixth": 757
+        },
+        {
+          "y": 5,
+          "round1": 1029.2683076180876,
+          "round2": 469.97347185754774,
+          "sixth": 757
+        }
+      ],
+      "years": [
+        {
+          "y": 1,
+          "c": 143.9343625088294,
+          "b": 1176.513735091295,
+          "lambda": 0.06,
+          "round1": 725.1354728489581,
+          "round2": 217.72060178708927
+        },
+        {
+          "y": 2,
+          "c": 143.38972951345508,
+          "b": 1261.1077825789516,
+          "lambda": 0.05,
+          "round1": 813.4768518544507,
+          "round2": 292.3465304154784
+        },
+        {
+          "y": 3,
+          "c": 132.79308458428693,
+          "b": 1364.12432992047,
+          "lambda": 0.05,
+          "round1": 873.0268381255316,
+          "round2": 278.4321215463766
+        },
+        {
+          "y": 4,
+          "c": 238.73386394907394,
+          "b": 1429.7215598710911,
+          "lambda": 0.07,
+          "round1": 855.6036441429754,
+          "round2": 316.29967109729415
+        },
+        {
+          "y": 5,
+          "c": 160.487436442697,
+          "b": 1384.9744637178578,
+          "lambda": 0.06,
+          "round1": 824.7833008795021,
+          "round2": 267.33386398875473
+        }
+      ]
+    },
+    "slots": {
+      "today": {
+        "1": [
+          1320,
+          1404,
+          1497,
+          1668,
+          1545
+        ],
+        "2": [
+          1252,
+          1343,
+          1430,
+          1572,
+          1465
+        ],
+        "5": [
+          1069,
+          1176,
+          1250,
+          1319,
+          1250
+        ],
+        "9": [
+          872,
+          989,
+          1047,
+          1055,
+          1017
+        ],
+        "12": [
+          752,
+          871,
+          920,
+          901,
+          876
+        ],
+        "15": [
+          652,
+          770,
+          810,
+          775,
+          758
+        ],
+        "23": [
+          458,
+          563,
+          587,
+          545,
+          530
+        ],
+        "30": [
+          350,
+          439,
+          453,
+          427,
+          404
+        ],
+        "45": [
+          228,
+          283,
+          284,
+          304,
+          259
+        ],
+        "60": [
+          178,
+          209,
+          204,
+          262,
+          201
+        ]
+      },
+      "refit": {
+        "1": [
+          1430,
+          1440,
+          1565,
+          1665,
+          1500
+        ],
+        "2": [
+          1346,
+          1378,
+          1496,
+          1572,
+          1433
+        ],
+        "5": [
+          1126,
+          1209,
+          1309,
+          1326,
+          1250
+        ],
+        "9": [
+          897,
+          1019,
+          1098,
+          1070,
+          1046
+        ],
+        "12": [
+          762,
+          900,
+          966,
+          919,
+          918
+        ],
+        "15": [
+          653,
+          797,
+          852,
+          797,
+          807
+        ],
+        "23": [
+          453,
+          588,
+          620,
+          574,
+          582
+        ],
+        "30": [
+          350,
+          463,
+          481,
+          458,
+          447
+        ],
+        "45": [
+          243,
+          305,
+          305,
+          340,
+          277
+        ],
+        "60": [
+          206,
+          230,
+          222,
+          298,
+          196
+        ]
+      }
+    },
+    "hawks": [
+      {
+        "name": "Darryn Peterson",
+        "draft": 2026,
+        "overall": 2,
+        "today": [
+          1343,
+          1430,
+          1572,
+          1465
+        ],
+        "refit": [
+          1378,
+          1496,
+          1572,
+          1433
+        ]
+      },
+      {
+        "name": "Zuby Ejiofor",
+        "draft": 2026,
+        "overall": 23,
+        "today": [
+          563,
+          587,
+          545,
+          530
+        ],
+        "refit": [
+          588,
+          620,
+          574,
+          582
+        ]
+      },
+      {
+        "name": "Noa Essengue",
+        "draft": 2025,
+        "overall": 12,
+        "today": [
+          920,
+          901,
+          876,
+          876
+        ],
+        "refit": [
+          966,
+          919,
+          918,
+          918
+        ]
+      }
+    ]
+  }
+}

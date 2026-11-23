@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { parseMyTeamPage } from "@fa/connector-fods";
 import { requireRuleset } from "@fa/rules";
 import { describe, expect, it } from "vitest";
-import { type BoardContractInput, type BoardInput, type BoardValue, contractBoard, contractKind, goingRate, parseHawksCalendar, rateSamples, rateWorth, starterLine } from "../src/nba";
+import { type BoardContractInput, type BoardInput, type BoardValue, contractBoard, contractKind, goingRate, parseHawksCalendar, rateSamples, rateWorth, rookieOptionDue, starterLine } from "../src/nba";
 
 const root = join(__dirname, "../../../");
 const page = parseMyTeamPage(readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20.html"), "utf8"));
@@ -74,6 +74,44 @@ describe("contract types and decisions (CBA Pg. 8, 11)", () => {
     const z = card(board, "Zuby Ejiofor");
     expect(z.decisions[0]).toMatchObject({ kind: "extension", season: "2028-29" });
     expect(z.decisions[0]!.unclear).toMatch(/ask the commissioner/);
+  });
+});
+
+describe("rookie-scale option dates (the commissioner's ruling, Nov 16 2026; ruleset cap.rookieOptionsDue)", () => {
+  it("next season's options in fall 2026 by Nov 30; every later season's by Oct 25; none before the rule", () => {
+    expect(rookieOptionDue(ruleset.cap, "2027-28")).toBe("2026-11-30");
+    expect(rookieOptionDue(ruleset.cap, "2028-29")).toBe("2027-10-25");
+    expect(rookieOptionDue(ruleset.cap, "2029-30")).toBe("2028-10-25");
+    expect(rookieOptionDue(ruleset.cap, "2026-27")).toBeUndefined();
+    expect(rookieOptionDue(undefined, "2027-28")).toBeUndefined();
+  });
+
+  it("dates each first-round option, ties Nov 30's to the calendar; a 2nd-round option keeps the CBA's undated text", () => {
+    const b = contractBoard(input({ date: "2026-11-22" }));
+    const topic = card(b, "Nikola Topic").decisions.find((x) => x.kind === "team-option")!;
+    expect(topic).toMatchObject({ season: "2027-28", date: "2026-11-30", deadlineId: "rookie-team-options" });
+    expect(topic.text).toBe("Team option for 2027-28 ($7.37M): accept or decline by Nov 30, 2026 on FODS (My Team, exercise or decline); left undecided it is accepted. A declined option keeps Bird rights and leaves a cap hold until renounced");
+    expect(topic.cite).toMatch(/commissioner's ruling/);
+    const essengue = card(b, "Noa Essengue").decisions.filter((x) => x.kind === "team-option");
+    expect(essengue.map((x) => [x.season, x.date, x.deadlineId])).toEqual([["2027-28", "2026-11-30", "rookie-team-options"], ["2028-29", "2027-10-25", undefined]]);
+    const peterson = card(b, "Darryn Peterson").decisions.filter((x) => x.kind === "team-option");
+    expect(peterson.map((x) => x.date)).toEqual(["2027-10-25", "2028-10-25"]);
+    const ngoy = card(b, "Narcisse Ngoy").decisions.find((x) => x.kind === "team-option")!;
+    expect(ngoy.date).toBeUndefined();
+    expect(ngoy.text).toMatch(/the CBA gives no date/);
+  });
+
+  it("after Nov 30 the option reads as past due, on no deadline", () => {
+    const t = card(contractBoard(input({ date: "2026-12-01" })), "Nikola Topic").decisions.find((x) => x.kind === "team-option")!;
+    expect(t.deadlineId).toBeUndefined();
+    expect(t.text).toBe("Team option for 2027-28 ($7.37M): it was due Nov 30, 2026; one left undecided was accepted (FODS shows which)");
+  });
+
+  it("without the rule (a ruleset that lacks it) every option keeps the undated text", () => {
+    const { rookieOptionsDue: _, ...cap } = ruleset.cap!;
+    const t = card(contractBoard(input({ date: "2026-11-22", cap })), "Nikola Topic").decisions.find((x) => x.kind === "team-option")!;
+    expect(t.date).toBeUndefined();
+    expect(t.text).toMatch(/the CBA gives no date/);
   });
 });
 
@@ -164,6 +202,15 @@ describe("next season and the deadlines", () => {
     expect(sells[0]!.text).toMatch(/^Sell .* by Dec 31 \(/);
     // Jan 2: both dates have passed; the CBA's Jan 15 is on the calendar, but no sale is planned for it.
     expect(contractBoard(input({ date: "2027-01-02" })).deadlines.map((x) => x.id)).toEqual([]);
+  });
+
+  it("lists the rookie-scale options due Nov 30 (the commissioner's ruling): one item each, undecided = accepted", () => {
+    const d = contractBoard(input({ date: "2026-11-22" })).deadlines;
+    expect(d.map((x) => [x.id, x.daysLeft])).toEqual([["rookie-team-options", 8], ["trade-deadline", 39], ["final-year-extensions", 40]]);
+    const opts = d[0]!.items;
+    expect(opts.map((i) => i.name)).toEqual(["Nikola Topic", "Noa Essengue"]);
+    expect(opts[0]!.text).toMatch(/^Decide Nikola Topic's 2027-28 team option \(\$7\.37M\) by Nov 30 on FODS; left undecided it is accepted \(/);
+    expect(opts[1]!.text).toMatch(/^Decide Noa Essengue's 2027-28 team option \(\$6\.29M\) by Nov 30 on FODS; left undecided it is accepted/);
   });
 
   it("two-way contracts are listed without a call", () => {

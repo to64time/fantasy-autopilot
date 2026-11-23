@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 4k, Sun Nov 22 (3:45-4:30 PM PST) — Topic and Essengue's options; mock-draft data found (branch `claude/peaceful-hypatia-lxznnn`)
+## Session 4k, Sun Nov 22 (3:45-5:00 PM PST) — Topic and Essengue's options; the real NBA drafts (branch `claude/peaceful-hypatia-lxznnn`)
 - Opened on Session 4j's summary. Checked: `main` at `aeb73b1`; the league talk last rebuilt 10:42 AM PST (before the
   #135 deploy), no new Slack message since; `pnpm hawks:deadlines`: only Nov 30 within 14 days.
 - **Kyle: "Grade Topic and Essengue's options".** The commissioner's Nov 16 post (#league-announcements, read through
@@ -28,6 +28,47 @@ entries as they were written.
   NBA contract news, the offseason planners.
 - **Kyle: "ok can you deline topic and accept essengue for me".** Recorded (DECISIONS Nov 22) as his say-so for these
   two; this chat has no browser or computer tools, so a chat on his computer makes them and re-reads My Team.
+- **Kyle: "yes open the pr and merge it"**: PR #139 (docs) merged 4:32 PM PST.
+- **Kyle: "start on the real NBA draft data".** Every sportsdataverse `espn_nba_draft` file, 2003-2026, is ESPN's
+  pre-draft prospect order (2013 Noel 1, 2022 Holmgren 1 / Banchero 3, 2026 Peterson 1 / Dybantsa 2). Wikipedia was
+  blocked; Kyle approved a `fantasy-autopilot` environment (package registries, MCP servers, en.wikipedia.org; this
+  session moved onto it). After a 429 on four quick requests, one MediaWiki request reads all 24 pages. **Built:**
+  `@fa/ingest` `parseWikipediaDraft` (cells on one line or one a line, row-header cells, forfeited picks, notes stripped)
+  and `draftProblems`; `parseNbaDraft` keeps a `round` column; `pnpm nba:drafts` (`tools/nba-drafts.ts`) →
+  `fixtures/ingest/nba/drafts-wikipedia.csv` (1,430 picks, revision ids; spot checks: Essengue 12, Coward 11, Hansen 16,
+  Topic 12, Clingan 7, Peterson 2, Curry 7); `SOURCES.wikipediaNbaDrafts`; tests on four recorded tables (2004, 2012,
+  2018, 2022) and the file. Against it ESPN's files are 6.6 slots off on average, 182 of 1,209 in the other round, ~220
+  draftees missing. Nothing reads the file yet: at the real slots the live curve gives Peterson 1,572 in 2029-30 (1,668),
+  Essengue 876 (1,017), Ejiofor 545 (487); the fits (S1, round values, ranks) were all made on ESPN's order.
+- Kyle (multiple choice): **"Real picks now"**, **"Re-run next"**, **"Open and merge"**. **Built:** the worker's
+  `realDrafts` (the committed file's last two drafts; a missing one throws, so the values stop with a note rather than
+  valuing rookies as undrafted), the file shipped beside the bundle (`trigger.config.ts`), its test. 106 of the 119
+  real 2025-26 draftees match ESPN's roster names (ESPN's old files: 104 of 120). PR #140 opened (`pnpm check` 171
+  files, 1,515 passed).
+- **Kyle: "start the re-run of the draft studies".** Downloaded `player_box_2003-2026` into `data/raw/nba/history`;
+  Y1-F's validation reproduces exactly (54.3 / 43.1, summary 1,956). Name matching checked first: 12 real picks the box
+  scores spell apart (Vujačić, Kanter → Enes Freedom, Pöltl, Kenyon Martin Jr. → KJ Martin, …) go in
+  `fixtures/ingest/nba/drafts-espn-names.csv`, applied by `pnpm nba:drafts` (`applyEspnNames`, a `wikipedia_name`
+  column); three near names are other players. **RD pre-registered** (docs/NBA-DYNASTY.md → RD; `4ec07d7`, pushed 5:03
+  PM PST to PR #140): arm E (values from ESPN's order, what runs live) against W (the same F\* rule on the real picks),
+  both scored on the real picks, gates G1-G3 on drafts 2020-2025; arm E through 2026 reproduces v1.5 exactly. **Run**
+  (5:04 PM PST): W passes (S1 summary 1,818 → 1,822, +3.5 ± 6.8; firsts −5.5% → −3.5%; seconds −9.1% → −12.2%); H1 (W
+  more accurate) does not hold: a tie. byRank re-derived on W's S1: the same horizons pass, flatter ratios. What W
+  would ship and the Hawks' rookies are in RD's results; Kyle's call on v1.6.
+- **Kyle (multiple choice): "Ship v1.6".** Written on a copy of v1.5 by the tools' own writes (`backtest:nba:real-drafts
+  --write-fit`, then `backtest:nba:slots --floor nba --round 1` / `--round 2 --write-fit`, labelled v1.6 / v1.6.1 /
+  v1.6.2), checked to differ from v1.5 only in `draft.years`, `draft.round.years` and `draft.byRank`, shipped as
+  `nba-dynasty-v1.6` into PR #140. Three tests pinned v1.5 (the version in two, v1.5's stale byRank source text in the
+  third: now a fixed example, and the live fit's source has one line per round).
+- **Kyle: "start on the contracts board's option dates".** The commissioner's Nov 16 ruling (#league-announcements,
+  read through the connector: rookie-scale options on next season's contract by Nov 30 this season, Oct 25 every
+  season after, undecided auto-accepted, made on FODS My Team) into the ruleset as data: `cap.rookieOptionsDue`
+  (`@fa/rules` schema), the source `slack-league-announcements`, provision `rookie-option-deadline` (encoded). The
+  board (`@fa/planner` `nba/contracts.ts`): `rookieOptionDue`; a first-round option's decision dated ("accept or
+  decline by Nov 30, 2026 on FODS …", past due after it), tied to the calendar's `rookie-team-options`; the board's
+  deadlines list it ("Decide Nikola Topic's 2027-28 team option ($7.37M) by Nov 30 on FODS; left undecided it is
+  accepted"), so `contractReminders` makes the to-do rows and pushes; 2nd-round and standard options keep the CBA's
+  undated text. Docs: CONTRACTS-BOARD, CBA-DIGEST, ARCHITECTURE. Tests on the Oct 20 page.
 
 ## Session 4j, Sun Nov 22 (11:25 AM-2:35 PM PST) — can you read Slack; every team's deals; FODS cap tables; salary in the ideas (branch `claude/practical-goodall-d1b6r3`)
 - **Kyle: "what i want to work on is can you read slack".** Yes, both ways: production reads it hourly (77

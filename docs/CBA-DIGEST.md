@@ -118,6 +118,10 @@ minimum salaries), the number is not in this document.
   2027-2029 drafts then a vote; the commissioner may punish tanking (odds, positions, fines) (Pg. 10).
 - Rookie draft: 2 rounds, pick clocks. 1st-rounders on the real rookie scale at 120%; 2nd-rounders $2.00M / $2.25M /
   $2.75M (TO) / $3.50M (RFA) (Pg. 11).
+- **Rookie-scale team options (the commissioner's ruling, #league-announcements, Nov 16 2026; not in the CBA):** a
+  1st-round rookie-scale contract's 3rd- or 4th-year option on next season's contract is accepted or declined on FODS
+  (My Team, exercise or decline) by Nov 30 in 2026-27 and by Oct 25 every season after; left undecided it is accepted
+  (ruleset `cap.rookieOptionsDue`, provision `rookie-option-deadline`).
 - Extensions through agents, unlimited in number; rookie-scale extensions only in the offseason (two paths, Pg. 11);
   standard and 2nd-round contracts extendable only in their last year, offseason start → Jan 1 (Pg. 11).
 - Agents: two agencies represent every player, draft players, score against each other; GMs state the signing method;

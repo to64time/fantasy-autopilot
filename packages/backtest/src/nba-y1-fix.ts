@@ -99,8 +99,12 @@ export function roundSpreadWeighted(samples: readonly DraftSample[], rosters: re
   return out;
 }
 
-/** Y1-P's rows under a scheme: the spread values and the round means at origin d − 1 (years 1-4), S1 at origin d (years 2-5). */
-export function y1fRows(samples: readonly DraftSample[], measure: PickMeasure, rosters: readonly SixthRoster[], scheme: PickScheme, opts: { drafts: [number, number]; lastSeason: number }): Y1PRow[] {
+/**
+ * Y1-P's rows under a scheme: the spread values and the round means at origin d − 1 (years 1-4), S1 at origin d (years
+ * 2-5). The values are built from `samples`; the scored picks are `opts.evalSamples` when given (study RD: values built
+ * from ESPN's pre-draft order, scored on the real picks), else the same samples.
+ */
+export function y1fRows(samples: readonly DraftSample[], measure: PickMeasure, rosters: readonly SixthRoster[], scheme: PickScheme, opts: { drafts: [number, number]; lastSeason: number; evalSamples?: readonly DraftSample[] }): Y1PRow[] {
   const ys = measure === "slot" ? [2, 3, 4, 5] : [1, 2, 3, 4];
   const cache = new Map<number, { years: DraftYear[]; spread?: DraftRoundValues["years"] }>();
   const at = (t: number) => {
@@ -108,7 +112,7 @@ export function y1fRows(samples: readonly DraftSample[], measure: PickMeasure, r
     return cache.get(t)!;
   };
   const rows: Y1PRow[] = [];
-  for (const s of samples) {
+  for (const s of opts.evalSamples ?? samples) {
     if (s.draft < opts.drafts[0] || s.draft > opts.drafts[1]) continue;
     const fit = at(measure === "slot" ? s.draft : s.draft - 1);
     for (const y of ys) {
@@ -146,7 +150,7 @@ export interface Y1FEvaluation {
   slot: { round1: Y1PLevel; round2: Y1PLevel; summary: number };
 }
 
-export function evaluateY1F(samples: readonly DraftSample[], rosters: readonly SixthRoster[], scheme: PickScheme, opts: { drafts: [number, number]; lastSeason: number }): Y1FEvaluation & { slotRows: Y1PRow[] } {
+export function evaluateY1F(samples: readonly DraftSample[], rosters: readonly SixthRoster[], scheme: PickScheme, opts: { drafts: [number, number]; lastSeason: number; evalSamples?: readonly DraftSample[] }): Y1FEvaluation & { slotRows: Y1PRow[] } {
   const spreadRows = y1fRows(samples, "spread", rosters, scheme, opts);
   const slotRows = y1fRows(samples, "slot", rosters, scheme, opts);
   return {

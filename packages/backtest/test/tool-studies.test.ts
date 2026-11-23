@@ -56,9 +56,12 @@ describe("backtest:nba:dynasty --write-fit (audit BUG-140)", () => {
 });
 
 describe("backtest:nba:slots --write-fit, the byRank source (audit BUG-141)", () => {
-  const live = fixture("nba-dynasty-v1.json").draft.byRank.source as string;
+  // v1.5's source as it was (v1.3's unprefixed round-1 text beside round 2's line); v1.6's writes left it clean.
+  const live = "B2 (docs/BRAINSTORM-STUDY.md): NBA box scores 2005-2026, early 10-game rank, the NBA's 3-2-1 draw, every season's pairs; ratio = bucket mean of V / the round mean 2753.5 | round 2: B2-2nd (docs/BRAINSTORM-STUDY.md): NBA box scores 2005-2026, early 10-game rank, the NBA's 3-2-1 draw, every season's pairs; ratio = bucket mean of V / the round mean 712.3";
   it("a round-1 write leaves one round-1 line: the unprefixed v1.3 text goes, round 2's stays", () => {
-    expect(live.split(" | ").some((x) => !/^round \d+:/.test(x))).toBe(true); // the stale text is there today
+    expect(live.split(" | ").some((x) => !/^round \d+:/.test(x))).toBe(true); // the stale text v1.5 carried
+    // The live fit (v1.6) has one prefixed line per round.
+    expect((fixture("nba-dynasty-v1.json").draft.byRank.source as string).split(" | ").map((x) => x.slice(0, 8))).toEqual(["round 1:", "round 2:"]);
     const parts = byRankSource(live, 1, "B2 (new)").split(" | ");
     expect(parts.filter((x) => !x.startsWith("round 2:"))).toEqual(["round 1: B2 (new)"]);
     expect(parts.filter((x) => x.startsWith("round 2:"))).toHaveLength(1);

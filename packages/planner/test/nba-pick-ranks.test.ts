@@ -25,9 +25,9 @@ describe("the owner-rank ratio", () => {
     expect(pickRankRatio(undefined, { year: 2027, round: 1 }, 2027, 30)).toBe(1);
     expect(rankedPickValues([0, 1000, 1001], byRank, { year: 2027, round: 1 }, 2027, 1)).toEqual([0, 600, 601]);
   });
-  it("the live fit (nba-dynasty-v1.5; B2 since v1.3) carries B2's tables: firsts and seconds, this season and next, monotone at the ends", () => {
+  it("the live fit (nba-dynasty-v1.6; B2 since v1.3, re-derived on the real picks in v1.6) carries B2's tables: firsts and seconds, this season and next, monotone at the ends", () => {
     const live = fit.draft.byRank!;
-    expect(fit.version).toBe("nba-dynasty-v1.5");
+    expect(fit.version).toBe("nba-dynasty-v1.6");
     expect(live.horizons.map((h) => `${h.round ?? 1}/${h.k}`)).toEqual(["1/0", "1/1", "2/0", "2/1"]);
     for (const h of live.horizons) {
       expect(h.ratios).toHaveLength(6);

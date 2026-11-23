@@ -7,3 +7,4 @@ export * from "./depth";
 export * from "./boxscore";
 export * from "./rosters";
 export * from "./draft";
+export * from "./draft-wikipedia";

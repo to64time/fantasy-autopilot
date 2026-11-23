@@ -5,6 +5,109 @@ is worth over the next five seasons, so a Hawks trade grade is not only about th
 Models): sources, hypotheses, baselines and the promotion rule are written down before the run, and a layer ships only
 if it beats what is live.
 
+## RD — the draft-slot values on the real picks, pre-registered (Nov 22, 2026, before the run)
+Written and committed before `pnpm backtest:nba:real-drafts --record` runs; nothing below changes after the run. Kyle
+asked for it (Nov 22, multiple choice: "Re-run next", then "start the re-run of the draft studies").
+
+- **Why:** every draft-slot value live today (`nba-dynasty-v1.5`: S1 in `draft.years`, the round spread values in
+  `draft.round`) was built from sportsdataverse's `espn_nba_draft` files, which are ESPN's pre-draft prospect order, not
+  the picks (docs/NBA-DATA-SOURCES.md → Drafts). Since Nov 22 the live rookies use their real slot on that curve (Kyle:
+  "Real picks now"). **Question:** built from the real picks instead, do the values predict the real picks' outcomes at
+  least as well, and their round levels no worse?
+- **Not a new search:** nothing is chosen. Y1-F's shipped rule (F\*: each draft's outcomes weighted by recency, halving
+  every 2 drafts), S1's form (`c + b·exp(−λ(n−1))` per career year, λ on the grid), the spread rule (`roundSpreadValues`
+  on the Nov 4 rosters, `fixtures/hawks/league/lineup-sixth-2026-11-04.json`), the rolling origins (career year `y` of
+  draft `d` known after season `d + y`) and the sample rules (study B's: the unique ESPN player of that name whose first
+  game is in seasons `d + 1 … d + 3`; none → never played, 0; a namesake debuting later → left out) are as registered.
+  The one change is the input.
+- **The real picks:** `fixtures/ingest/nba/drafts-wikipedia.csv` (Wikipedia, 1,430 picks 2003-2026, each draft checked;
+  `pnpm nba:drafts`), with ESPN's spelling for the 12 picks its box scores spell apart
+  (`fixtures/ingest/nba/drafts-espn-names.csv`: Vujačić, Spanoulis, Luis Flores, Aşık, Jerome Jordan, Kanter → Freedom,
+  Hummel, Erik Murphy, Pöltl, Mykhailiuk, Kenyon Martin Jr. → KJ Martin, Ron Holland → Ronald Holland II; found by
+  listing every never-played real pick with a near-named box-score player who debuted in his window; three near names
+  were other players and stay never played: Tommy Smith, Aaron White, Jaylen Hands). The round is the draft's own (a
+  forfeit leaves a round short: 2003 and 2004 have 29 firsts).
+- **The arms, both scored on the real picks** (the player drafted at each slot, in his real round):
+  - **E, today:** the values built at each origin from ESPN's order (what runs live: today's curve at the real slot).
+  - **W, the refit:** the same values built from the real picks.
+- **Measured as Y1-F:** the spread values at origin `d − 1` (career years 1-4), S1 at origin `d` (years 2-5); window
+  levels weighted 0.9 per later season; jackknife SEs over drafts; S1's per-pick summary `Σ_y 0.9^{y−2} RMSE_y` over
+  both rounds.
+- **Gates on Y1-F's test drafts 2020-2025 (all must pass):**
+  - **G1, the rookies:** W's S1 per-pick summary not above E's by more than one jackknife SE of the paired difference.
+  - **G2, the firsts:** W's spread round-1 |window level| at most E's or 5%, whichever is larger.
+  - **G3, the seconds:** W's spread round-2 |window level| at most E's or 15%, whichever is larger.
+  - **H1 (reported, not gated):** W's S1 summary is below E's (the real slot carries what ESPN's order does not).
+  - Reported beside, not gated: the same on drafts 2015-2025 (study B's test drafts), S1's levels by round, and what W
+    would ship (refit through 2026) against the live values: the spread values by career year, S1 at slots 1, 2, 5, 9,
+    12, 15, 23, 30, 45, 60, and the Hawks' rookies valued by slot (Peterson 2026 #2, Ejiofor 2026 #23, Essengue 2025 #12).
+- **Then:** a pass goes to Kyle with the before/after; nothing goes live without his OK, and then as
+  `nba-dynasty-v1.6` (`draft.years` and `draft.round.years` rebuilt from the real picks with F\*'s weights through 2026;
+  everything else as it is), with `draft.byRank` re-derived on the new S1 by B2's tool and rule (`pnpm backtest:nba:slots`)
+  and reported before it ships. A fail keeps v1.5's values (the live rookies keep their real slot on today's curve) and
+  goes to Kyle with the gate that failed.
+- **Forking paths, said up front:** drafts 2020-2025 were scored by Y1-P and Y1-F (the ledger lists both); RD is a data
+  correction, not suggested by any outcome, and logs 1 comparison. The clean check is the 2026 draft's first season,
+  after the 2027 season (the holdout).
+- **Data checks run before this commit (no outcome level of any draft read):** seasons 2003-2026, drafts 2003-2025.
+  ESPN's order: 1,380 picks, 1,146 matched, 207 never played, 27 left out (study B's counts); **arm E built through 2026
+  reproduces the live v1.5 exactly** (`draft.years` and `draft.round` max |diff| 0). The real picks: 1,370 picks, 1,187
+  matched, 160 never played, 23 left out, 1,347 samples. Y1-F's validation table reproduces on the same files (54.3 /
+  43.1, summary 1,956).
+- **Recorded:** `--record` scores once, writes `docs/backtest/nba-real-drafts.json` (the inputs' sha256 with it) and
+  logs the look. Code: `@fa/backtest` `nba-real-drafts.ts` (`RD_STUDY`, `evaluateRd`, `rdDecision`; Y1-F's
+  `y1fRows` / `evaluateY1F` take the scored set apart from the build set), `tools/backtest-nba-real-drafts.ts`
+  (`pnpm backtest:nba:real-drafts`).
+
+### RD. Results (Nov 22, 2026, 5:04 PM PST; `pnpm backtest:nba:real-drafts --record`, `docs/backtest/nba-real-drafts.json`)
+The rules were committed and pushed before this run (`4ec07d7`, pushed 5:03 PM PST; the run started 5:03:52 PM).
+
+**W passes all three gates; H1 does not hold.** Built from the real picks, the values predict the real picks' outcomes
+as well as today's (a tie, not the gain H1 expected), and their levels stay inside the bounds. It goes to Kyle; nothing
+is live until he says.
+
+| Test drafts 2020-2025 (rolling) | E, today (ESPN's order) | W, the refit (real picks) | Gate |
+|---|---|---|---|
+| Rookies, S1 per-pick summary | 1,818 | 1,822 (+3.5 ± 6.8) | G1: not worse by more than 1 SE: passes |
+| Firsts, spread values | −5.5% | −3.5% ± 2.0 | G2: at most 5.5%: passes |
+| Seconds, spread values | −9.1% | −12.2% ± 8.3 | G3: at most 15%: passes |
+| S1 level, firsts / seconds | −6.6% / −8.0% | −3.0% / −9.9% | reported |
+
+On drafts 2015-2025 (reported): S1 summary 1,845 → 1,842 (−2.8 ± 3.5), firsts −3.7% → −3.2%, seconds −24.9% → −14.9%.
+
+**What it says:** ESPN's pre-draft order and the real slots carry about the same information about how a pick turns out
+(the order is about 6.6 slots off, but in both a lottery pick is a lottery pick), so correcting the input neither helps
+nor hurts the accuracy measurably on these drafts. The refit is right by construction (the round a player was really
+drafted in, the players really drafted), its levels are no worse, and on the wider window the seconds are less
+undervalued.
+
+**What W would ship** (refit on every real draft through 2026, F\*; career years 1-5):
+- spread values, firsts **996 / 1,045 / 1,078 / 1,054 / 1,059** (live 999 / 1,031 / 1,055 / 1,034 / 1,029); seconds
+  **277 / 383 / 392 / 536 / 445** (live 229 / 361 / 382 / 536 / 470). A coming first's window value (Kyle's weights
+  0.5 / 0.7 / 0.9 / 1.0 / 1.0) rises 1.4% (2027 first: 3,716 → 3,770), a coming second's 4.5% (1,403 → 1,467); a 2029
+  first +0.5%, a 2029 second +11.9%.
+- the Hawks' rookies by slot, 2027-28 … 2030-31: Peterson (2026 #2) 1,343 / 1,430 / 1,572 / 1,465 → **1,378 / 1,496 /
+  1,572 / 1,433**; Ejiofor (2026 #23) 563 / 587 / 545 / 530 → **588 / 620 / 574 / 582**; Essengue (2025 #12) 920 / 901 /
+  876 / 876 → **966 / 919 / 918 / 918**.
+- **`draft.byRank` re-derived on W's S1** (B2's tool and rule, `--floor nba`, rounds 1 and 2): the same horizons pass
+  (k = 0 and 1; k = 2 and 3 keep the round's value) for both rounds; the ratios flatten. Firsts k = 0 **0.656 / 0.869 /
+  0.976 / 1.053 / 1.154 / 1.291** (live 0.617 / 0.857 / 0.975 / 1.06 / 1.171 / 1.32), k = 1 **0.783 / 0.906 / 1.002 /
+  1.058 / 1.044 / 1.207** (live 0.759 / 0.896 / 1.003 / 1.064 / 1.05 / 1.228); seconds k = 0 **0.842 / 0.956 / 0.999 /
+  1.024 / 1.075 / 1.104** (live 0.697 / 0.915 / 0.998 / 1.047 / 1.143 / 1.201), k = 1 **0.901 / 0.959 / 1.004 / 1.027 /
+  1.025 / 1.083** (live 0.811 / 0.922 / 1.007 / 1.051 / 1.049 / 1.16). RMSE against the round's value, k = 0: firsts 923.7
+  → 744.8, seconds 159.1 → 135.6.
+
+**Caveats, named:** a tie on accuracy, so the case for W is correctness, not a measured gain; drafts 2020-2025 were
+scored before (Y1-P, Y1-F); the seconds' SE is wide (±8 points); the byRank ratios are re-derived, not re-tested
+beyond B2's own split; the 2026 draft's first season (after the 2027 season) is the first clean check.
+
+**Shipped: `nba-dynasty-v1.6`** (Kyle, Nov 22 2026, multiple choice: "Ship v1.6"). Written on a copy of v1.5 in three
+steps, each tool's own write: `pnpm backtest:nba:real-drafts --write-fit … --version nba-dynasty-v1.6` (`draft.years`,
+`draft.round.years`), then `pnpm backtest:nba:slots --fit … --floor nba --round 1` and `--round 2 --write-fit …`
+(`draft.byRank`, labelled v1.6.1 / v1.6.2 on the copy; reports `docs/backtest/nba-real-drafts-b2-first.json` /
+`-second.json`), checked to differ from v1.5 only in those three blocks, and shipped as one version. Every pick table
+follows (`pickWindowValues`: the plan, the map, the brainstorm, the Trades page), and every rookie valued by his slot.
+
 ## Y1 — the aging curve's level, pre-registered (Nov 19, 2026, before the run)
 Written and committed before `pnpm backtest:nba:y1 --record` runs; nothing below changes after the run. Kyle picked it
 (Nov 19, multiple choice: "Start study Y1"). The audit's draft is AUDIT-2026-11.md §4.5 → Y1; where this differs, it
@@ -414,6 +517,11 @@ this one is (no aging, no growth): that is the baseline **B0** below.
   2025-2026 (Oct 1, Jan 1, Feb 1 and Mar 1 agree for 26-67%). Live ages use the same date.
 - `draft_<2003-2026>.csv`: sportsdataverse `espn_nba_draft` (CC BY 4.0): season, round, overall pick, name. The
   draft's athlete ids are not the box scores' ids; picks are matched by name.
+  **Found Nov 22 2026: these files are ESPN's pre-draft prospect order, not the picks** (6.6 slots off on average, 182
+  of 1,209 players in the other round, about 220 real draftees missing; docs/NBA-DATA-SOURCES.md → Drafts). Every
+  draft-slot result below (S1, the round values, the pick ranks) was fit on them. The real picks:
+  `fixtures/ingest/nba/drafts-wikipedia.csv` (`pnpm nba:drafts`). Live rookies use them since Nov 22 (Kyle: "Real picks
+  now", today's curve at the real slot); the studies' re-run on them is next (Kyle: "Re-run next").
 - `rosters_<2025-2027>.csv`: sportsdataverse `espn_nba_rosters` (CC BY 4.0): ESPN id, `date_of_birth`.
 
 Data checks made before writing this (structure only, no outcomes): the NBA-Stats names match ESPN's box-score names

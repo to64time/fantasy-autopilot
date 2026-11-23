@@ -1,6 +1,6 @@
 {
-  "version": "nba-dynasty-v1.5",
-  "fittedAt": "2026-11-20",
+  "version": "nba-dynasty-v1.6",
+  "fittedAt": "2026-11-23",
   "window": {
     "seasons": 5,
     "decay": 0.9
@@ -139,7 +139,7 @@
                 -0.0006440870146309578,
                 0.2759116244107929,
                 0.0026333479050845406,
-                -0.00008833437086279089,
+                -8.833437086279089e-05,
                 141.87030327037928,
                 -19.54351225386382,
                 -2.1013132319746783
@@ -159,7 +159,7 @@
                 -0.001519894655430878,
                 0.028084180614016966,
                 -0.0044525195971392125,
-                -0.000045086413394964,
+                -4.5086413394964e-05,
                 0.21618351183391316,
                 0.020251983079924013,
                 -0.0017348232412991934,
@@ -207,7 +207,7 @@
                 -0.03782788415347947,
                 0.002867134953983348,
                 0.0896294620587614,
-                0.00003999215367831314,
+                3.999215367831314e-05,
                 -0.001222544763836246,
                 0.021144978827364345,
                 0.00741923635213845,
@@ -294,7 +294,7 @@
                 -0.001248209003264494,
                 0.009847527142536163,
                 0.0036206121715478385,
-                -0.00007521122146503497,
+                -7.521122146503497e-05,
                 0.07651626054579018,
                 0.0058687811098782055,
                 -0.0007073464762456314,
@@ -320,7 +320,7 @@
                 -0.0011127859423436706,
                 0.01319324230121347,
                 0.006985900187196927,
-                0.0000354634489663605,
+                3.54634489663605e-05,
                 0.1282032383525334,
                 0.024392550509573722,
                 -0.004183372799398486,
@@ -351,13 +351,13 @@
                 -0.002075516544755931,
                 0.0020895054541511457,
                 0.0026653443365921565,
-                0.000043038177239355405,
+                4.3038177239355405e-05,
                 0.072332719178096,
                 0.009120670207907102,
                 -0.0011571050868334853,
                 0.45302861934318106,
                 0.00433619804554011,
-                -0.00007422362980966565,
+                -7.422362980966565e-05,
                 124.69109737049354,
                 -22.678369997757308,
                 -0.5349589829744424
@@ -429,7 +429,7 @@
                 -0.0013209265167964423,
                 0.003026863491014019,
                 0.007032779079834371,
-                0.000010601395518546883,
+                1.0601395518546883e-05,
                 0.0870191645854336,
                 0.025071187567882097,
                 -0.004473471342497508,
@@ -460,7 +460,7 @@
                 -0.001845271149802021,
                 -0.0027184941598356865,
                 0.002295838130455439,
-                0.000019577008756895178,
+                1.9577008756895178e-05,
                 0.02917071587318139,
                 0.00407536342243465,
                 -0.0015359348906392259,
@@ -512,7 +512,7 @@
                 -0.0010993108093131038,
                 -0.008777992047784212,
                 0.004284873642920467,
-                -0.00005969333970753017,
+                -5.969333970753017e-05,
                 -0.033239317243066314,
                 -0.0009414574511698495,
                 -0.0006737343781905247,
@@ -538,7 +538,7 @@
                 -0.0010139415687409573,
                 -0.0031285536509035546,
                 0.007243048503372031,
-                0.00004723918031023997,
+                4.723918031023997e-05,
                 0.02379939814408348,
                 0.0215129268774712,
                 -0.00406583834693744,
@@ -615,7 +615,7 @@
                 2.5314068352212464,
                 0.20132542467670128,
                 -0.003585891395010267,
-                0.00004791180579082966,
+                4.791180579082966e-05,
                 0.07039006122530217,
                 -0.004145603682981835,
                 -0.0010666934963449977,
@@ -669,43 +669,43 @@
     "years": [
       {
         "y": 1,
-        "c": 143.9343625088294,
-        "b": 1176.513735091295,
-        "lambda": 0.06,
-        "round1": 725.1354728489581,
-        "round2": 217.72060178708927
+        "c": 186.18486528882607,
+        "b": 1243.7727766180635,
+        "lambda": 0.07,
+        "round1": 728.4436936672532,
+        "round2": 249.87666443157886
       },
       {
         "y": 2,
-        "c": 143.38972951345508,
-        "b": 1261.1077825789516,
+        "c": 163.38009151177386,
+        "b": 1276.7074395955283,
         "lambda": 0.05,
-        "round1": 813.4768518544507,
-        "round2": 292.3465304154784
+        "round1": 852.992951924128,
+        "round2": 306.39355780885137
       },
       {
         "y": 3,
-        "c": 132.79308458428693,
-        "b": 1364.12432992047,
+        "c": 148.29416791455583,
+        "b": 1417.1519968348543,
         "lambda": 0.05,
-        "round1": 873.0268381255316,
-        "round2": 278.4321215463766
+        "round1": 917.2393564032055,
+        "round2": 302.7167709484763
       },
       {
         "y": 4,
-        "c": 238.73386394907394,
-        "b": 1429.7215598710911,
+        "c": 275.6494894401761,
+        "b": 1389.8388472637262,
         "lambda": 0.07,
-        "round1": 855.6036441429754,
-        "round2": 316.29967109729415
+        "round1": 887.8134810362205,
+        "round2": 339.7455342291017
       },
       {
         "y": 5,
-        "c": 160.487436442697,
-        "b": 1384.9744637178578,
-        "lambda": 0.06,
-        "round1": 824.7833008795021,
-        "round2": 267.33386398875473
+        "c": 124.49109143641549,
+        "b": 1375.3033745297073,
+        "lambda": 0.05,
+        "round1": 876.5211068979368,
+        "round2": 266.32300254387735
       }
     ],
     "round": {
@@ -713,32 +713,32 @@
       "years": [
         {
           "y": 1,
-          "round1": 999.0617085441208,
-          "round2": 228.73866177572623,
+          "round1": 995.5440294940818,
+          "round2": 277.2202710143176,
           "sixth": 988
         },
         {
           "y": 2,
-          "round1": 1031.0339230669,
-          "round2": 360.8253640742802,
+          "round1": 1044.9435895336842,
+          "round2": 383.11760937637933,
           "sixth": 921.5
         },
         {
           "y": 3,
-          "round1": 1055.139697040947,
-          "round2": 381.8034021627036,
+          "round1": 1078.4057615378447,
+          "round2": 392.4965381832315,
           "sixth": 823.5
         },
         {
           "y": 4,
-          "round1": 1033.9038256671627,
-          "round2": 536.05511793747,
+          "round1": 1054.1801213288404,
+          "round2": 535.636845187782,
           "sixth": 757
         },
         {
           "y": 5,
-          "round1": 1029.2683076180876,
-          "round2": 469.97347185754774,
+          "round1": 1059.163498981759,
+          "round2": 445.3250534430754,
           "sixth": 757
         }
       ],
@@ -751,51 +751,51 @@
         {
           "k": 0,
           "ratios": [
-            0.617,
-            0.857,
-            0.975,
-            1.06,
-            1.171,
-            1.32
+            0.656,
+            0.869,
+            0.976,
+            1.053,
+            1.154,
+            1.291
           ]
         },
         {
           "k": 1,
           "ratios": [
-            0.759,
-            0.896,
-            1.003,
-            1.064,
-            1.05,
-            1.228
+            0.783,
+            0.906,
+            1.002,
+            1.058,
+            1.044,
+            1.207
           ]
         },
         {
           "k": 0,
           "ratios": [
-            0.697,
-            0.915,
-            0.998,
-            1.047,
-            1.143,
-            1.201
+            0.842,
+            0.956,
+            0.999,
+            1.024,
+            1.075,
+            1.104
           ],
           "round": 2
         },
         {
           "k": 1,
           "ratios": [
-            0.811,
-            0.922,
-            1.007,
-            1.051,
-            1.049,
-            1.16
+            0.901,
+            0.959,
+            1.004,
+            1.027,
+            1.025,
+            1.083
           ],
           "round": 2
         }
       ],
-      "source": "B2 (docs/BRAINSTORM-STUDY.md): NBA box scores 2005-2026, early 10-game rank, the NBA's 3-2-1 draw, every season's pairs; ratio = bucket mean of V / the round mean 2753.5 | round 2: B2-2nd (docs/BRAINSTORM-STUDY.md): NBA box scores 2005-2026, early 10-game rank, the NBA's 3-2-1 draw, every season's pairs; ratio = bucket mean of V / the round mean 712.3"
+      "source": "round 1: B2 (docs/BRAINSTORM-STUDY.md): NBA box scores 2005-2026, early 10-game rank, the NBA's 3-2-1 draw, every season's pairs; ratio = bucket mean of V / the round mean 2850.4 | round 2: B2-2nd (docs/BRAINSTORM-STUDY.md): NBA box scores 2005-2026, early 10-game rank, the NBA's 3-2-1 draw, every season's pairs; ratio = bucket mean of V / the round mean 1046.0"
     }
   },
   "seasonGames": 82,
@@ -806,8 +806,12 @@
     "refit on every pair through 2026; the test numbers in docs/backtest/nba-dynasty.json come from the train-only fit",
     "start C2: ships at N = 5, 10, 20, 41, 60 (beats A2 on the slice summary and the later-seasons rank on test origins 2018-2024); refit on every pair through 2026; study C in docs/NBA-DYNASTY.md",
     "draft.round (B1, docs/BRAINSTORM-STUDY.md; Kyle Nov 5 2026 \"one number per round\"): a pick whose slot is unknown is worth the value whose lineup gain on the median league roster (hawks-league 2026-11-04T23:39:24.806-08:00) equals its round's mean outcome gain, every draft 2003-2025; built on nba-dynasty-v1.1",
-    "draft.byRank (B2; Kyle Nov 5 2026 \"Scale by ratio\"): a first this season and next × the ratio for its original team's map rank (k=0: 0.617 / 0.857 / 0.975 / 1.06 / 1.171 / 1.32; k=1: 0.759 / 0.896 / 1.003 / 1.064 / 1.05 / 1.228); built on nba-dynasty-v1.2",
-    "draft.byRank round 2 (B2-2nd; Kyle Nov 5 2026 \"Scale by ratio\", \"Yes, add it to the PR\"): a second this season and next × the ratio for its original team's map rank (k=0: 0.697 / 0.915 / 0.998 / 1.047 / 1.143 / 1.201; k=1: 0.811 / 0.922 / 1.007 / 1.051 / 1.049 / 1.16); built on nba-dynasty-v1.3",
-    "draft (Y1-F, docs/NBA-DYNASTY.md; Kyle Nov 19 2026 \"Ship\"): draft.years and draft.round rebuilt from every draft's outcomes through 2026 with weights halving every 2 drafts (half-life 2 drafts); on drafts 2020-2025 the seconds' spread level went from -37.1% to -10.9%, the firsts' from -1.9% to -3.4%; built on nba-dynasty-v1.4"
+    "draft.byRank (B2; Kyle Nov 5 2026 \"Scale by ratio\"): a first this season and next \u00d7 the ratio for its original team's map rank (k=0: 0.617 / 0.857 / 0.975 / 1.06 / 1.171 / 1.32; k=1: 0.759 / 0.896 / 1.003 / 1.064 / 1.05 / 1.228); built on nba-dynasty-v1.2",
+    "draft.byRank round 2 (B2-2nd; Kyle Nov 5 2026 \"Scale by ratio\", \"Yes, add it to the PR\"): a second this season and next \u00d7 the ratio for its original team's map rank (k=0: 0.697 / 0.915 / 0.998 / 1.047 / 1.143 / 1.201; k=1: 0.811 / 0.922 / 1.007 / 1.051 / 1.049 / 1.16); built on nba-dynasty-v1.3",
+    "draft (Y1-F, docs/NBA-DYNASTY.md; Kyle Nov 19 2026 \"Ship\"): draft.years and draft.round rebuilt from every draft's outcomes through 2026 with weights halving every 2 drafts (half-life 2 drafts); on drafts 2020-2025 the seconds' spread level went from -37.1% to -10.9%, the firsts' from -1.9% to -3.4%; built on nba-dynasty-v1.4",
+    "draft (RD, docs/NBA-DYNASTY.md): draft.years and draft.round rebuilt from the real picks (Wikipedia, fixtures/ingest/nba/drafts-wikipedia.csv) instead of ESPN's pre-draft order, half-life 2 drafts through 2026; built on nba-dynasty-v1.5",
+    "draft.byRank round 1 (B2; Kyle Nov 5 2026 \"Scale by ratio\"): a first this season and next \u00d7 the ratio for its original team's map rank (k=0: 0.656 / 0.869 / 0.976 / 1.053 / 1.154 / 1.291; k=1: 0.783 / 0.906 / 1.002 / 1.058 / 1.044 / 1.207); built on nba-dynasty-v1.6",
+    "draft.byRank round 2 (B2-2nd; Kyle Nov 5 2026 \"Scale by ratio\", \"Yes, add it to the PR\"): a second this season and next \u00d7 the ratio for its original team's map rank (k=0: 0.842 / 0.956 / 0.999 / 1.024 / 1.075 / 1.104; k=1: 0.901 / 0.959 / 1.004 / 1.027 / 1.025 / 1.083); built on nba-dynasty-v1.6",
+    "v1.6 (RD, docs/NBA-DYNASTY.md; Kyle Nov 22 2026 \"Ship v1.6\"): written in three steps on a copy (pnpm backtest:nba:real-drafts --write-fit, then pnpm backtest:nba:slots --floor nba --round 1 and --round 2 --write-fit, labelled v1.6 / v1.6.1 / v1.6.2) and shipped as one version, nba-dynasty-v1.6; only draft.years, draft.round.years and draft.byRank differ from v1.5"
   ]
 }

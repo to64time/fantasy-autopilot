@@ -123,9 +123,18 @@ const SOURCES_DEF = {
     id: "sportsdataverse", kind: "nba-player-box", url: ({ season }) => `${SDV}/espn_nba_player_boxscores/player_box_${season}.parquet`,
     terms: SDV_TERMS, maxAgeMs: 30 * 24 * H, cadence: "a completed season does not change",
   },
+  // ESPN's pre-draft prospect order, not the picks (found Nov 22 2026: 2022 Holmgren 1 / Banchero 3, 2026 Peterson 1 /
+  // Dybantsa 2; 6.6 slots off on average): kept for the studies' reproductions only. The real picks: wikipediaNbaDrafts.
   sdvNbaDraft: {
     id: "sportsdataverse", kind: "nba-draft", url: ({ season }) => `${SDV}/espn_nba_draft/draft_${season}.csv`,
     terms: SDV_TERMS, maxAgeMs: 30 * 24 * H, cadence: "once, after the June draft; 2003-present",
+  },
+  // The real NBA drafts, 2003 on: Wikipedia's "<year> NBA draft" pages read in a session by `pnpm nba:drafts` (one API
+  // request for every year) into the committed fixtures/ingest/nba/drafts-wikipedia.csv, which is what the code reads.
+  wikipediaNbaDrafts: {
+    id: "wikipedia", kind: "nba-drafts", url: ({ season }) => `https://en.wikipedia.org/wiki/${season}_NBA_draft`,
+    terms: "CC BY-SA 4.0 (Wikipedia; a draft's picks are facts); MediaWiki API with a descriptive User-Agent, one request a run; read in a session, never from a cloud job (the committed file runs)",
+    maxAgeMs: 400 * 24 * H, cadence: "once a year, after the June draft",
   },
   sleeperNbaPlayers: {
     id: "sleeper", kind: "nba-players", url: () => "https://api.sleeper.app/v1/players/nba",
