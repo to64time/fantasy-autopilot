@@ -254,6 +254,9 @@ export const hawksExecute = schedules.task({
   id: "hawks-execute",
   cron: { pattern: "*/15 9-19 * * *", timezone: "America/Los_Angeles" },
   concurrency: hawksExecutorLimit,
+  // It saves lineups: never retried by the platform (rule 4; a throw mid-save waits for the next pass, which re-reads
+  // Fantrax first), like `hawks-execute-now` (audit BUG-182: it inherited trigger.config.ts's two attempts).
+  retry: { maxAttempts: 1 },
   run: async () => runHawksExecute("scheduled"),
 });
 
