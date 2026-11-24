@@ -19,6 +19,7 @@ import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIn
 import { type SourceLog, buildSourceLog } from "./sources";
 import { type BreakoutAlert, type BreakoutsFit, describeBreakouts, planBreakouts } from "./breakouts";
 import { type RankPage, laterRanks } from "./later-rank";
+import { localParts } from "./waivers";
 
 export interface LiveFit extends Fitted {
   version: string;
@@ -682,7 +683,8 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     const swapped = held.swaps.filter((w) => w.in);
     if (swapped.length) intents.push({ type: "set_lineup", payload: lineupPayload(lineup), summary: `Keep your lineup; ${swapped.map((w) => `${w.outName} is out: ${w.inName} to ${w.slot}`).join("; ")}` });
     const gain = held.bestExpected - held.heldExpected;
-    notes.push(`Your lineup (set on the site ${held.at.slice(0, 10)}) holds for week ${week}${held.swaps.length ? `; ${held.swaps.map((w) => w.reason).join("; ")}` : ""}.${gain >= 0.5 ? ` The plan's own best would project +${gain.toFixed(1)}.` : ""}`);
+    // The Pacific day Kyle saved it, not UTC's (a day ahead after 5 PM PDT / 4 PM PST; audit BUG-196).
+    notes.push(`Your lineup (set on the site ${localParts(new Date(held.at), "America/Los_Angeles").date}) holds for week ${week}${held.swaps.length ? `; ${held.swaps.map((w) => w.reason).join("; ")}` : ""}.${gain >= 0.5 ? ` The plan's own best would project +${gain.toFixed(1)}.` : ""}`);
   } else if (changes.length) {
     intents.push({ type: "set_lineup", payload: lineupPayload(lineup), summary: `Set lineup: ${changes.map((c) => `${c.name} ${c.from}→${c.to}`).join(", ")}` });
   }

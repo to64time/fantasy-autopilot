@@ -981,4 +981,13 @@ describe("audit fixes: the NFL plan (Nov 24 2026)", () => {
     const open = planWeek({ ...base, now, rosters: new Map([[6, mine.filter((p) => p.id !== "k1")], [4, theirs]]) });
     expect(open.intents.find((i) => (i.payload as { add?: string }).add === "k-myers")).toMatchObject({ type: "add", payload: { add: "k-myers", drop: null, position: "K", slot: "K" } });
   });
+
+  it("BUG-196: the day Kyle set his lineup on the site is the Pacific day, not UTC's", () => {
+    const lineup = planWeek({ ...base, now }).lineup;
+    // Tue Oct 13 7:30 PM PDT is already Wed Oct 14 in UTC.
+    const evening = planWeek({ ...base, now, heldLineup: { actionId: "a-kyle", lineup, at: new Date("2026-10-14T02:30:00Z") } });
+    expect(evening.notes.find((n) => n.startsWith("Your lineup"))).toMatch(/^Your lineup \(set on the site 2026-10-13\) holds for week 6/);
+    const morning = planWeek({ ...base, now, heldLineup: { actionId: "a-kyle", lineup, at: new Date("2026-10-13T16:00:00Z") } });
+    expect(morning.notes.find((n) => n.startsWith("Your lineup"))).toMatch(/^Your lineup \(set on the site 2026-10-13\)/);
+  });
 });
