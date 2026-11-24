@@ -51,7 +51,7 @@ function submissions<E extends { fromStatus: string | null; toStatus: string }>(
   return events.filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted");
 }
 
-export async function executeHawksSubmitted(db: Db, deps: { client: () => FantraxClient; now?: Date }): Promise<HawksExecuteReport> {
+export async function executeHawksSubmitted(db: Db, deps: { client: () => FantraxClient; now?: Date; warn?: (message: string, data: Record<string, unknown>) => void }): Promise<HawksExecuteReport> {
   const now = deps.now ?? new Date();
   const today = easternDay(now);
   const actor = "executor:fantrax";
@@ -142,12 +142,20 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       continue;
     }
     let result;
+    const reads: Array<{ phase: "before" | "after"; data: unknown }> = [];
+    // Both reads on record: the roster as Fantrax showed it before the change and after (a game-day read may hold the
+    // first locked rows). Written after the row's transition, and a failure only logged: the save Fantrax confirmed is
+    // recorded whatever the archive does (audit BUG-188: an archive error left a posted, re-read save `submitted`).
+    const archiveReads = async () => {
+      try {
+        for (const r of reads) await archiveFantraxRoster(db, { data: r.data, date: rowDay, now: new Date(), teamId: payload.teamId ?? "", read: r.phase === "before" ? "execute-before" : "execute-after", actionId: a.id });
+      } catch (e) {
+        (deps.warn ?? ((m, d) => logger.warn(m, d)))("hawks execute: the Fantrax reads were not archived; the save stands", { actionId: a.id, error: (e as Error).message.slice(0, 300) });
+      }
+    };
     try {
       client ??= deps.client();
-      const reads: Array<{ phase: "before" | "after"; data: unknown }> = [];
       result = await setLineup(client, { ruleset, lineup: payload.lineup.filter((x) => x.slot !== "IR"), period: payload.fantraxPeriod, teamId: league.platformTeamId ?? undefined, onRead: (phase, data) => reads.push({ phase, data }) });
-      // Both reads on record: the roster as Fantrax showed it before the change and after (a game-day read may hold the first locked rows).
-      for (const r of reads) await archiveFantraxRoster(db, { data: r.data, date: rowDay, now: new Date(), teamId: payload.teamId ?? "", read: r.phase === "before" ? "execute-before" : "execute-after", actionId: a.id });
     } catch (e) {
       if (e instanceof FantraxBrowserUnavailableError) {
         // Nothing was changed on Fantrax (no browser, or Fantrax busy / the browser dropping on the read or the preview,
@@ -171,11 +179,13 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       const warned = result.warnings?.length ? `; Fantrax also said: ${result.warnings.join("; ")}`.slice(0, 500) : "";
       const note = result.posted ? `confirmed from the re-read: ${result.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}${warned}` : "already in place on Fantrax (nothing posted)";
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `fantrax period ${result.period} @ ${result.verifiedAt.toISOString()}` });
+      await archiveReads();
       report.results.push({ actionId: a.id, outcome: r.ok ? "confirmed" : "skipped", note, ...about });
       continue;
     }
     const note = `${result.reason}${result.detail ? ` ${JSON.stringify(result.detail).slice(0, 300)}` : ""}`;
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
+    await archiveReads();
     if (result.posted) {
       // Its push is the row's own ("lineup not confirmed", outcomePushes), which names the exception.
       const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "unverified-write", message: `A lineup was posted to Fantrax but could not be confirmed: ${note}. Check the roster page before anything else runs.` });

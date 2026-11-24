@@ -11,7 +11,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import type { DynastyFit, NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { type NbaIdCrosswalk, nbaAppearances } from "@fa/planner";
 import { appearanceRate } from "@fa/models";
 import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, sourceProblems, supersedeOpenLineups } from "../src/lib/hawks";
@@ -497,6 +497,44 @@ describe("the Hawks' day", () => {
       expect(report.results[0]).toMatchObject({ outcome: "failed" });
       expect(report.results[0]!.note).toMatch(/game already started for Jordan Poole/);
       expect(transport.posts).toEqual([]);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it("a save confirmed on Fantrax is confirmed in the ledger even when archiving its reads fails; the failure is only logged (audit BUG-188)", async () => {
+    const roster = parseRosterInfo(rosterData);
+    const day = planHawksDay({ ruleset, roster, sources: src, date: "2026-10-21" });
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { set_lineup: "recommend" } } });
+      const recorded = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-21" }, type: "set_lineup", payload: { lineup: day.plan.lineup, fantraxPeriod: day.fantraxPeriod, teamId: day.teamId }, actor: "planner:hawks", approvalExpiresAt: new Date("2026-10-21T23:00:00Z") });
+      await transition(db, { actionId: recorded.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      await applyDecision(db, { actionIds: [recorded.action.id], decision: "approve", actor: "kyle" });
+      let current = JSON.parse(JSON.stringify(rosterData));
+      const wantedIds = new Set(day.plan.moves.map((m) => m.playerId));
+      const transport = new RecordedTransport({
+        getTeamRosterInfo: () => current,
+        confirmOrExecuteTeamRosterChanges: (data: Record<string, unknown>) => {
+          if (data.confirm === true) return { fantasyResponse: { msgType: "CONFIRM", lineupChanges: [...wantedIds].map((scorerId) => ({ scorerId, text: "moved" })) } };
+          const fm = data.fieldMap as Record<string, { posId: string; stId: string }>;
+          current = JSON.parse(JSON.stringify(rosterData));
+          for (const row of current.tables[0].rows) {
+            const f = row.scorer && fm[row.scorer.scorerId];
+            if (f) Object.assign(row, { posId: f.posId, statusId: f.stId });
+          }
+          return { fantasyResponse: { msgType: "CONFIRM", lineupChanges: [] } };
+        },
+      });
+      // The archive's table is gone: every snapshot insert fails after Fantrax took the save.
+      await db.execute(sql`ALTER TABLE "snapshots" RENAME TO "snapshots_gone"`);
+      const warned: string[] = [];
+      const report = await executeHawksSubmitted(db, { client: () => new FantraxClient(transport, "42tulb4qmo1jpsta", { allowWrites: true }), now: new Date("2026-10-21T18:00:00Z"), warn: (m) => void warned.push(m) });
+      expect(report.results[0]).toMatchObject({ actionId: recorded.action.id, outcome: "confirmed", note: expect.stringMatching(/^confirmed from the re-read: /) });
+      const [row] = await db.select().from(actions).where(eq(actions.id, recorded.action.id));
+      expect(row!.status).toBe("confirmed");
+      expect(warned).toEqual(["hawks execute: the Fantrax reads were not archived; the save stands"]);
     } finally {
       await handle.close();
     }
