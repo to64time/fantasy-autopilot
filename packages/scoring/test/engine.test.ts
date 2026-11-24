@@ -45,6 +45,17 @@ describe("scoring engine", () => {
     expect(scoreStatLine(hype, "DEF", { def_sack: 2 }).total).toBe(2);
   });
 
+  it("BUG-218: throws on a stat it scores that is not a finite number, instead of scoring it", () => {
+    // NaN points allowed fell through every band to the open-ended one: -4.
+    expect(() => scoreStatLine(hype, "DEF", { def_pts_allowed: NaN })).toThrow(/def-points-allowed: def_pts_allowed is not a finite number \(NaN\)/);
+    expect(() => scoreStatLine(hype, "QB", { pass_yd: Infinity })).toThrow(/pass_yd is not a finite number \(Infinity\)/);
+    expect(() => scoreStatLine(hype, "RB", { rush_yd: NaN })).toThrow(/not a finite number/);
+    const bonus: Ruleset = { ...hype, scoring: { ...hype.scoring, bonuses: [{ id: "big-day", stat: "rush_yd", atLeast: 100, points: 3, appliesTo: ["RB"], source: { source: "yahoo-settings" } }] } as Ruleset["scoring"] };
+    expect(() => scoreStatLine(bonus, "RB", { rush_yd: Number.NEGATIVE_INFINITY })).toThrow(/not a finite number/);
+    // A stat the position does not score is not read at all.
+    expect(scoreStatLine(hype, "K", { rush_yd: NaN, pat_made: 1 }).total).toBe(1);
+  });
+
   it("scores kickers by distance bucket", () => {
     expect(scoreStatLine(hype, "K", { fg_made_20_29: 1, fg_made_40_49: 1, fg_made_50_59: 1, pat_made: 3 }).total).toBe(15);
   });
