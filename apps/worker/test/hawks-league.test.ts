@@ -13,7 +13,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { HawksSources } from "../src/lib/hawks";
-import { type HawksLeagueSnapshot, partnerBook, salaryLookup, sweepHawksLeague } from "../src/lib/hawks-league";
+import { type HawksLeagueSnapshot, partnerBook, picksCheckOf, salaryLookup, sweepHawksLeague } from "../src/lib/hawks-league";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -101,6 +101,25 @@ describe("the nightly league map", () => {
     expect(row).toMatchObject({ leagueId: "hawks", periodKey: "2026-10-28" });
     expect((row!.payload as HawksLeagueSnapshot).map).toHaveLength(29);
     await close();
+  });
+});
+
+describe("my picks on Fantrax against FODS", () => {
+  const fantrax = [{ year: 2027, round: 1 as const, from: "ATL" }, { year: 2027, round: 2 as const, from: "ATL" }];
+  const read = (picks: typeof fantrax, picksFrom?: string) => ({ payload: { page: { picks }, ...(picksFrom ? { picksFrom } : {}) }, fetchedAt: new Date("2026-11-24T06:40:00Z") });
+
+  it("compares the two lists as read, dated by the read", () => {
+    expect(picksCheckOf(fantrax, read([fantrax[0]!]))).toEqual({ fodsReadAt: "2026-11-24T06:40:00.000Z", agree: false, onlyFantrax: ["2027|2|ATL"], onlyFods: [] });
+    expect(picksCheckOf(fantrax, read(fantrax))).toMatchObject({ agree: true });
+    expect(picksCheckOf(fantrax, undefined)).toBeUndefined();
+  });
+
+  it("FODS listing no picks is said, never every Fantrax pick 'only on Fantrax' (audit BUG-174)", () => {
+    expect(picksCheckOf(fantrax, read([]))).toEqual({ fodsReadAt: "2026-11-24T06:40:00.000Z", agree: false, onlyFantrax: [], onlyFods: [], fodsListedNone: true, note: "FODS listed no picks on its latest My Team read: nothing to check Fantrax's against" });
+  });
+
+  it("carried picks are flagged and dated when FODS really listed them (audit BUG-175)", () => {
+    expect(picksCheckOf(fantrax, read(fantrax, "2026-11-21T06:40:00.000Z"))).toEqual({ fodsReadAt: "2026-11-21T06:40:00.000Z", agree: true, onlyFantrax: [], onlyFods: [], carried: true, note: "FODS's latest My Team read listed no picks: checked against the picks of its last read that listed them" });
   });
 });
 

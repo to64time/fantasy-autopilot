@@ -74,8 +74,10 @@ async function rawRostersKeptSince(db: Db, since: Date): Promise<boolean> {
 }
 
 /**
- * The picks of the newest My Team read that listed any, for a read whose contracts came from the cap table (the table
- * has no picks; FODS's My Team stopped listing them on Nov 22 2026). Picks change only with a trade or a draft.
+ * The picks of the newest My Team read that listed any, for a read that lists none (the cap table has no picks; FODS's
+ * My Team stopped listing them on Nov 22 2026). Picks change only with a trade or a draft. `at` is when they were really
+ * read: a read that carried them keeps that date (`picksFrom`), so carrying them again never re-dates them (audit
+ * BUG-175).
  */
 async function lastPicks(db: Db): Promise<{ picks: FodsCapPage["picks"]; at: Date } | undefined> {
   const rows = await db
@@ -85,7 +87,9 @@ async function lastPicks(db: Db): Promise<{ picks: FodsCapPage["picks"]; at: Dat
     .orderBy(desc(snapshots.fetchedAt))
     .limit(1);
   const row = rows[0];
-  return row ? { picks: (row.payload as { page: FodsCapPage }).page.picks, at: row.fetchedAt } : undefined;
+  if (!row) return undefined;
+  const payload = row.payload as { page: FodsCapPage; picksFrom?: string };
+  return { picks: payload.page.picks, at: payload.picksFrom ? new Date(payload.picksFrom) : row.fetchedAt };
 }
 
 /** How often every team's cap table is read (Kyle, Oct 31 2026: "maybe monthly"): contract years change only with a move. */
@@ -188,9 +192,10 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
     }
     throw e;
   }
-  // Contracts from the cap table (no picks on it): the picks of the newest My Team read that listed them, with its date.
+  // No picks on this read (the cap table has none; My Team listed none from Nov 22 2026): the picks of the newest read
+  // that listed them, with the date they were read. An empty list is never "the Hawks own no picks" (audit BUG-174).
   let picksFrom: Date | undefined;
-  if (read.myTeamFrom && !read.myTeam.picks.length) {
+  if (!read.myTeam.picks.length) {
     const prev = await lastPicks(db);
     if (prev) {
       read.myTeam = { ...read.myTeam, picks: prev.picks };

@@ -149,6 +149,31 @@ describe("the salary read", () => {
     await close();
   });
 
+  it("carried picks keep the date they were really read, night after night (audit BUG-175); a My Team that checks out but lists none carries them too (BUG-174)", async () => {
+    const { db, close } = await setup();
+    /** A read whose pages are stamped `at`. */
+    const at = (pages: Record<string, string>, when: string) => {
+      const b = new RecordedBrowser(pages);
+      return { get: async (u: string) => ({ ...(await b.get(u)), fetchedAt: new Date(when) }), postJson: (u: string, body: unknown) => b.postJson(u, body) };
+    };
+    const standIn = { [MY_TEAM_URL]: myTeamShort, [ROSTERS_URL]: southeast, [capTableUrl("11111111-1111-1111-1111-aaaaaaaa0011")]: capTable };
+    const noPicks = myTeam.replace('<th style="width: 90px;">Draft', '<th style="width: 90px;">Pick list moved');
+    await readHawksCap(db, { fods: at({ [MY_TEAM_URL]: myTeam, [ROSTERS_URL]: southeast }, "2026-11-21T06:40:00Z"), now: new Date("2026-11-21T06:40:00Z") });
+    await readHawksCap(db, { fods: at(standIn, "2026-11-22T06:40:00Z"), now: new Date("2026-11-22T06:40:00Z") });
+    await readHawksCap(db, { fods: at(standIn, "2026-11-23T06:40:00Z"), now: new Date("2026-11-23T06:40:00Z") });
+    await readHawksCap(db, { fods: at({ [MY_TEAM_URL]: noPicks, [ROSTERS_URL]: southeast }, "2026-11-24T06:40:00Z"), now: new Date("2026-11-24T06:40:00Z") });
+    const reads = (await db.select().from(snapshots).where(eq(snapshots.kind, "fods-my-team")))
+      .sort((a, b) => a.fetchedAt.getTime() - b.fetchedAt.getTime())
+      .map((s) => s.payload as { page: { picks: unknown[] }; from?: string; picksFrom?: string });
+    expect(reads.map((r) => [r.from ?? "my-team", r.page.picks.length, r.picksFrom])).toEqual([
+      ["my-team", 33, undefined],
+      ["cap-table", 33, "2026-11-21T06:40:00.000Z"],
+      ["cap-table", 33, "2026-11-21T06:40:00.000Z"],
+      ["my-team", 33, "2026-11-21T06:40:00.000Z"],
+    ]);
+    await close();
+  });
+
   it("the real League Index cards check out: verified, the raw page kept once a week, not every night", async () => {
     const { db, close } = await setup();
     const franchises = ["Atlanta Hawks", "Charlotte Hornets", "Miami Heat", "Orlando Magic", "Washington Wizards"];
