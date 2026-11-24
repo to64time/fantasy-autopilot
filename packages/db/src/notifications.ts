@@ -107,6 +107,8 @@ export function deliveryFor(n: Pick<NoticeInput, "group" | "dueBy" | "alwaysRing
 export interface NoticeSendResult {
   delivered: string[];
   failed: Array<{ channel: string; error: string }>;
+  /** Every channel this send tried (`@fa/notify` sendPush): one not listed is no longer set up (audit BUG-204). */
+  configured?: string[];
 }
 
 export interface NoticeOutcome {
@@ -126,7 +128,9 @@ const channelPrefix = (channel: string) => `${channel} `;
 /**
  * Each push's channel answers, kept where Kyle sees them (audit BUG-084: from Nov 6 to Nov 13 ntfy refused every push
  * while Slack delivered, and the error sat unseen in the inbox rows). A channel that fails opens one non-blocking
- * `push-channel-failed` exception on the to-do (kept while it keeps failing); the next push it delivers closes it.
+ * `push-channel-failed` exception on the to-do (kept while it keeps failing); the next push it delivers closes it, and so
+ * does the next push whose answer lists the channels it tried without it (`configured`; audit BUG-204: the app's after a
+ * 404/410 took its phone off, or ntfy once NTFY_ON was turned off, never delivered again, so theirs stayed open).
  * Returns the channels that started failing with this answer. Never throws.
  */
 export async function noteChannelHealth(db: Db, result: NoticeSendResult, opts: { warn?: (message: string, data: Record<string, unknown>) => void } = {}): Promise<string[]> {
@@ -143,6 +147,12 @@ export async function noteChannelHealth(db: Db, result: NoticeSendResult, opts: 
     }
     for (const c of result.delivered) {
       for (const e of open.filter((x) => x.message.startsWith(channelPrefix(c)))) await resolveException(db, e.id, `${c} delivered a push again`);
+    }
+    if (result.configured) {
+      for (const e of open) {
+        const c = e.message.slice(0, e.message.indexOf(" "));
+        if (c && c !== "every" && !result.configured.includes(c) && !result.delivered.includes(c)) await resolveException(db, e.id, `${c} is no longer set up as a push channel`);
+      }
     }
     return newly;
   } catch (e) {
@@ -251,7 +261,7 @@ async function ringNotice(
       .where(eq(notifications.id, id))
       .catch((e: unknown) => opts.warn?.("inbox: the delivery was not noted", { id, error: (e as Error).message }));
   }
-  const newlyFailing = await noteChannelHealth(db, { delivered: [...result.delivered, ...(result.delivered.length ? ["every"] : [])], failed: result.failed }, opts);
+  const newlyFailing = await noteChannelHealth(db, { delivered: [...result.delivered, ...(result.delivered.length ? ["every"] : [])], failed: result.failed, ...(result.configured ? { configured: result.configured } : {}) }, opts);
   return { id, delivery: "ring", result, ...(newlyFailing.length ? { newlyFailing } : {}) };
 }
 
@@ -307,7 +317,7 @@ export async function settleHeldNotices(db: Db, ids: readonly string[]): Promise
 export async function markNoticesSent(db: Db, ids: readonly string[], result: NoticeSendResult, now: Date = new Date()): Promise<void> {
   if (!ids.length) return;
   await db.update(notifications).set({ sentAt: now, channels: result.delivered, error: errorText(result) }).where(and(inArray(notifications.id, [...ids]), isNull(notifications.sentAt)));
-  await noteChannelHealth(db, { delivered: [...result.delivered, ...(result.delivered.length ? ["every"] : [])], failed: result.failed });
+  await noteChannelHealth(db, { delivered: [...result.delivered, ...(result.delivered.length ? ["every"] : [])], failed: result.failed, ...(result.configured ? { configured: result.configured } : {}) });
 }
 
 export async function markNoticesFailed(db: Db, ids: readonly string[], error: string): Promise<void> {

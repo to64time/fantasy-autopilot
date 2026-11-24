@@ -33,6 +33,12 @@ export interface PushMessage {
 export interface PushOutcome {
   delivered: PushChannel[];
   failed: Array<{ channel: PushChannel; error: string }>;
+  /**
+   * Every channel the system has set up (the worker's `sendEverywhere` fills it; a sender with only some of them, Kyle's
+   * PC, leaves it out). A channel missing here is no longer set up, so a `push-channel-failed` exception about it can
+   * close (audit BUG-204).
+   */
+  configured?: PushChannel[];
 }
 
 export class PushFailedError extends Error {

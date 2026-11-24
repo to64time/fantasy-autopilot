@@ -34,14 +34,21 @@ export interface AppTarget {
  * Kyle). None until the VAPID keys are set and a phone has signed up, so nothing changes before then.
  */
 export async function appChannel(db: Db, target: AppTarget, opts: { warn?: (message: string, data: Record<string, unknown>) => void } = {}): Promise<PushChannels["app"]> {
+  return (await appChannelState(db, target, opts)).app;
+}
+
+/** The app channel, and whether it is known to be set up or not (false when the phones could not be read). */
+async function appChannelState(db: Db, target: AppTarget, opts: { warn?: (message: string, data: Record<string, unknown>) => void }): Promise<{ app: PushChannels["app"]; known: boolean }> {
   const vapid = env.vapid();
-  if (!vapid) return undefined;
+  if (!vapid) return { app: undefined, known: true };
+  let known = true;
   const subs = await activePushSubscriptions(db).catch((e: unknown) => {
     opts.warn?.("app push: the phones were not read", { error: (e as Error).message });
+    known = false;
     return [];
   });
-  if (!subs.length) return undefined;
-  return {
+  if (!subs.length) return { app: undefined, known };
+  const app: NonNullable<PushChannels["app"]> = {
     send: async (m) => {
       const badge = await waitingOnKyleCount(db).catch(() => undefined);
       const results = await sendAppPush(vapid, subs, { title: m.ntfy.title, body: m.ntfy.body, url: target.url, ...(target.tag ? { tag: target.tag } : {}), ...(badge !== undefined ? { badge } : {}) });
@@ -49,12 +56,21 @@ export async function appChannel(db: Db, target: AppTarget, opts: { warn?: (mess
       if (!results.some((r) => r.ok)) throw new Error(results.map((r) => r.error).join("; ") || "no phone took it");
     },
   };
+  return { app, known: true };
 }
 
-/** One push on every channel: ntfy, the Slack DM when set up, and the app's phones when signed up. */
+/**
+ * One push on every channel: ntfy, the Slack DM when set up, and the app's phones when signed up. The outcome names the
+ * channels set up (`configured`), so an exception about one that is not (ntfy turned off, the app's last phone gone)
+ * closes (audit BUG-204); left out when the phones could not be read, since then nobody knows about the app's.
+ */
 export async function sendEverywhere(db: Db, m: PushMessage, target: AppTarget, opts: { fetch?: typeof fetch; warn?: (message: string, data: Record<string, unknown>) => void } = {}): Promise<PushOutcome> {
-  const app = await appChannel(db, target, opts);
-  return sendPush({ ...env.pushChannels(), ...(app ? { app } : {}) }, m, opts.fetch);
+  const { app, known } = await appChannelState(db, target, opts);
+  const channels: PushChannels = { ...env.pushChannels(), ...(app ? { app } : {}) };
+  const out = await sendPush(channels, m, opts.fetch);
+  if (!known) return out;
+  const configured: PushOutcome["delivered"] = [...(channels.ntfyServer ? (["ntfy"] as const) : []), ...(channels.slack ? (["slack"] as const) : []), ...(channels.app ? (["app"] as const) : [])];
+  return { ...out, configured };
 }
 
 export async function push(

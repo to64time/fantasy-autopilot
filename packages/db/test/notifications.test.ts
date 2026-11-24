@@ -125,6 +125,26 @@ describe("deliverNotice", () => {
     expect((await db.select().from(exceptions)).map((e) => e.status)).toEqual(["resolved"]);
   });
 
+  it("an exception for a channel no longer set up closes with the next push that names the channels (audit BUG-204)", async () => {
+    const { db } = await setup();
+    const notice = { leagueId: "hypeseason", group: "outcome" as const, kind: "saved", title: "a", body: "b" };
+    await deliverNotice(db, notice, {}, async () => ({ delivered: ["slack"], failed: [{ channel: "ntfy", error: "429 quota" }, { channel: "app", error: "410 gone" }] }), { now: afternoon });
+    expect((await db.select().from(exceptions)).filter((e) => e.status === "open")).toHaveLength(2);
+    // A send that does not say which channels it tried (the site's test push, app only) closes nothing.
+    await deliverNotice(db, notice, {}, async () => ({ delivered: ["slack"], failed: [] }), { now: afternoon });
+    expect((await db.select().from(exceptions)).filter((e) => e.status === "open")).toHaveLength(2);
+    // ntfy turned off (NTFY_ON) and the phone's subscription gone: the next push tries Slack only, and both close.
+    await deliverNotice(db, notice, {}, async () => ({ delivered: ["slack"], failed: [], configured: ["slack"] }), { now: afternoon });
+    const rows = await db.select().from(exceptions);
+    expect(rows.map((e) => e.status)).toEqual(["resolved", "resolved"]);
+    expect(rows.map((e) => e.resolution).sort()).toEqual(["app is no longer set up as a push channel", "ntfy is no longer set up as a push channel"]);
+    // The same from a held push's release.
+    await deliverNotice(db, notice, {}, async () => ({ delivered: ["slack"], failed: [{ channel: "ntfy", error: "429 quota" }] }), { now: afternoon });
+    const held = await deliverNotice(db, { ...notice, group: "intel" }, {}, async () => sent, { now: lateNight });
+    await markNoticesSent(db, [held.id!], { delivered: ["slack"], failed: [], configured: ["slack", "app"] }, sevenAm);
+    expect((await db.select().from(exceptions)).every((e) => e.status === "resolved")).toBe(true);
+  });
+
   it("every channel failing opens an exception for each, so a dead Slack is on the to-do (audit BUG-084)", async () => {
     const { db } = await setup();
     const refused = Object.assign(new Error("slack: not_authed"), { failed: [{ channel: "slack", error: "not_authed" }] });
