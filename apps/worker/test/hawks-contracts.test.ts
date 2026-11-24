@@ -212,6 +212,23 @@ describe("the board in the worker", () => {
     await close();
   });
 
+  it("rebuilt from the stored league map (the salary read's refresh), a line from a partial map is still marked (audit BUG-131, BUG-233)", async () => {
+    const now = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(now);
+    const read = Object.fromEntries(Object.entries(l.values).slice(0, 25));
+    const map = Object.keys(read).map((teamId) => ({ teamId, partial: { read: 25, of: 30 } }));
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "hawks-league", periodKey: "2026-12-18", fetchedAt: now, payload: { myTeamId: MINE, values: read, map } });
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, fo: FO, calendar: CAL }))!;
+    expect(b.sources.valuesFrom).toBe("hawks-league");
+    expect(b.starterLine).toMatchObject({ rank: 150, partial: { read: 25, of: 30 } });
+    // A whole map in store: no mark.
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "hawks-league", periodKey: "2026-12-19", fetchedAt: new Date(now.getTime() + 60_000), payload: { myTeamId: MINE, values: l.values, map: Object.keys(l.values).map((teamId) => ({ teamId })) } });
+    const full = (await refreshContractBoard(db, { now: new Date(now.getTime() + 60_000), ruleset, season: 2027, fo: FO, calendar: CAL }))!;
+    expect(full.starterLine).toMatchObject({ rank: 180 });
+    expect(full.starterLine!.partial).toBeUndefined();
+    await close();
+  });
+
   it("from the cap tables (each contract's kind known): the rate leaves rookie-scale deals out, kept pages read again", async () => {
     const now = new Date("2026-12-18T17:00:00Z");
     const { db, close } = await setup(now);

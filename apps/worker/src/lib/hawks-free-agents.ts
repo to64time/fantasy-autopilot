@@ -35,6 +35,11 @@ export interface FreeAgentsSnapshot {
   myName: string;
   competeSeason: number;
   starterLine?: number;
+  /**
+   * The line drawn from fewer teams than the league has (rosters not read tonight: audit BUG-131): 6 per team read, so
+   * "would start" is against a partial map, and the list and its push say so.
+   */
+  starterLinePartial?: { read: number; of: number };
   lists: FreeAgentLists;
   /** Pool players the name guard left unvalued, and why; on every list built since the guard (Oct 29 2026). */
   namesakes?: Array<{ id: string; name: string; reason: string }>;
@@ -204,6 +209,8 @@ export async function buildFreeAgents(db: Db, b: FreeAgentBuild): Promise<{ snap
   const currentSeason = knownSeason(mine.dynasty?.currentSeason) ?? knownSeason(b.sources.dynasty?.currentSeason) ?? knownSeason(b.sources.season) ?? nbaSeasonOfDay(b.date);
   const k = Math.max(0, b.competeSeason - currentSeason);
   const line = starterLine(b.values.flatMap((v) => boardValues(v)), k, "compete", 6 * b.values.length);
+  // Rosters not read tonight: the line is the 6-per-team one among the teams read, marked (audit BUG-131).
+  const linePartial = line && b.failures > 0 ? { read: b.values.length, of: b.values.length + b.failures } : undefined;
   const lists = freeAgentLists(inputs, rosterState(mine, seasons, cap), {
     currentSeason,
     competeSeason: b.competeSeason,
@@ -220,9 +227,9 @@ export async function buildFreeAgents(db: Db, b: FreeAgentBuild): Promise<{ snap
   });
   const namesakes = valued.namesakes ?? [];
   if (namesakes.length) lists.notes.push(`Not valued, ${namesakes.length === 1 ? "a namesake" : "namesakes"}: ${namesakes.map((n) => `${n.name} (${n.reason})`).join("; ")}.`);
-  const snapshot: FreeAgentsSnapshot = { date: b.date, generatedAt: b.now.toISOString(), source, sourceNote, myName: mine.teamName, competeSeason: b.competeSeason, ...(line ? { starterLine: Math.round(line.value) } : {}), lists, namesakes };
+  const snapshot: FreeAgentsSnapshot = { date: b.date, generatedAt: b.now.toISOString(), source, sourceNote, myName: mine.teamName, competeSeason: b.competeSeason, ...(line ? { starterLine: Math.round(line.value) } : {}), ...(linePartial ? { starterLinePartial: linePartial } : {}), lists, namesakes };
   await saveSnapshot(db, { leagueId: HAWKS, source, kind: "hawks-free-agents", periodKey: b.date, fetchedAt: b.now, payload: snapshot });
-  return { snapshot, note: `free agents: ${inputs.length} valued (${source}); ${lists.helpNow.filter((p) => p.wouldStart).length} would start${namesakes.length ? `; ${namesakes.length} namesake${namesakes.length === 1 ? "" : "s"} not valued` : ""}` };
+  return { snapshot, note: `free agents: ${inputs.length} valued (${source}); ${lists.helpNow.filter((p) => p.wouldStart).length} would start${linePartial ? ` (a line from ${linePartial.read} of ${linePartial.of} teams read)` : ""}${namesakes.length ? `; ${namesakes.length} namesake${namesakes.length === 1 ? "" : "s"} not valued` : ""}` };
 }
 
 // ---- The push: a free agent who would start, once per player (Kyle, Oct 28 2026) ----
@@ -245,7 +252,12 @@ export async function freeAgentPush(db: Db, deps: { now: Date; notify: (p: FreeA
   const line = (p: (typeof due)[number]) => `${p.name}${p.nbaTeam ? ` (${p.nbaTeam}, ${p.positions.join("/")})` : ""}: ${p.perGame.toFixed(1)} points a game expected, +${p.nowGain.toFixed(2)} lineup points a game for you${p.best ? `; route: ${p.best === "two-way" ? "a two-way (check he wasn't drafted in this league)" : p.best === "g-league" ? "a G-League claim" : "a standard contract through his agent"}` : ""}`;
   await deps.notify({
     title: due.length === 1 ? `Hawks: a free agent would start for you` : `Hawks: ${due.length} free agents would start for you`,
-    body: [...due.slice(0, 4).map(line), ...(due.length > 4 ? [`and ${due.length - 4} more`] : []), `From ${latest.payload.sourceNote.split(" (")[0]}. The League tab has both lists; 👍 drafts the post.`].join("\n"),
+    body: [
+      ...due.slice(0, 4).map(line),
+      ...(due.length > 4 ? [`and ${due.length - 4} more`] : []),
+      ...(latest.payload.starterLinePartial ? [`The starter line is from a partial league map (${latest.payload.starterLinePartial.read} of ${latest.payload.starterLinePartial.of} teams read tonight).`] : []),
+      `From ${latest.payload.sourceNote.split(" (")[0]}. The League tab has both lists; 👍 drafts the post.`,
+    ].join("\n"),
     path: "/l/hawks/league#free-agents",
   });
   await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: "hawks-fa-pushed", periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: { ids: [...done, ...due.map((p) => p.id)] } });

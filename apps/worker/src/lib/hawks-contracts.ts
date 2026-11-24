@@ -260,8 +260,11 @@ export async function refreshContractBoard(db: Db, deps: { now: Date; ruleset: R
   const capTables = capRead ? { teams: rereadCapTables(capRead.payload.teams, capRead.payload.html), at: capRead.fetchedAt } : undefined;
   let league = deps.league;
   if (!league) {
-    const l = await latestPayload<{ myTeamId: string; values: Record<string, TeamValuesLike> }>(db, "hawks-league");
-    if (l) league = { values: l.payload.values, myTeamId: l.payload.myTeamId, at: l.fetchedAt };
+    const l = await latestPayload<{ myTeamId: string; values: Record<string, TeamValuesLike>; map?: Array<{ partial?: { read: number; of: number } }> }>(db, "hawks-league");
+    // The league's size from the stored map's partial mark, so a line drawn from a partial map is marked here too
+    // (audit BUG-131, BUG-233: this rebuild, after each salary read, left it unmarked).
+    const of = l?.payload.map?.find((t) => t.partial)?.partial?.of;
+    if (l) league = { values: l.payload.values, myTeamId: l.payload.myTeamId, at: l.fetchedAt, ...(of !== undefined ? { teams: of } : {}) };
   }
   let mine: TeamValuesLike | undefined = league?.values[league.myTeamId];
   let valuesFrom: ContractsSnapshot["sources"]["valuesFrom"] = mine ? "hawks-league" : "none";

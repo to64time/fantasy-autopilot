@@ -126,6 +126,27 @@ describe("the free-agent lists", () => {
 });
 
 describe("the push: a free agent who would start, once per player", () => {
+  it("a 'would start' line drawn from a partial league map says so, on the list and in the push (audit BUG-131, BUG-233)", async () => {
+    const { db, close, pool, base, mine } = await setup();
+    // The Hawks with dynasty values for the compete season, so a starter line can be drawn.
+    const dynasty = { model: "test", currentSeason: 2027, window: { seasons: 5, decay: 0.9 }, values: mine.ros.map((r) => ({ id: r.id, name: r.name, later: [800, 700, 600, 500], basis: "curve", note: "", flags: [] })), picks: [] };
+    base.values = [{ ...mine, dynasty } as unknown as typeof mine];
+    const whole = await buildFreeAgents(db, { ...base, pool, failures: 0 });
+    expect(whole.snapshot!.starterLine).toBeDefined();
+    expect(whole.snapshot!.starterLinePartial).toBeUndefined();
+    const partial = await buildFreeAgents(db, { ...base, pool, failures: 2 });
+    expect(partial.snapshot!.starterLinePartial).toEqual({ read: 1, of: 3 });
+    expect(partial.note).toMatch(/would start \(a line from 1 of 3 teams read\)/);
+    // The push of a list whose line is partial says it.
+    const pick = { id: "Hot Guard", name: "Hot Guard", positions: ["G"], perGame: 20, ros: 1400, nowGain: 2.1, wouldStart: true, windowGain: 1, routes: [], best: "standard" as const, flags: [] };
+    const snap: FreeAgentsSnapshot = { date: "2026-10-28", generatedAt: now.toISOString(), source: "fantrax", sourceNote: "Fantrax's free-agent list (2 read)", myName: "Atlanta Hawks", competeSeason: 2030, starterLine: 30, starterLinePartial: { read: 29, of: 30 }, lists: { helpNow: [pick], stash: [], considered: 1, notes: [] }, namesakes: [] };
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "hawks-free-agents", periodKey: "2026-10-29", fetchedAt: new Date(now.getTime() + 86_400_000), payload: snap });
+    const pushes: FreeAgentPush[] = [];
+    await freeAgentPush(db, { now: new Date("2026-10-29T16:00:00Z"), notify: async (p) => void pushes.push(p) });
+    expect(pushes[0]!.body).toContain("The starter line is from a partial league map (29 of 30 teams read tonight).");
+    await close();
+  });
+
   it("pushes the would-starters of the latest list, then never the same one again", async () => {
     const { db, close } = await setup();
     const pick = (id: string, wouldStart: boolean) => ({ id, name: id, positions: ["G"], perGame: 20, ros: 1400, nowGain: 2.1, wouldStart, windowGain: 1, routes: [], best: "standard" as const, flags: [] });
