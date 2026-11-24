@@ -5,21 +5,47 @@
  * form, the same crumb and the signed-in user's identifiers inside inline scripts, and cookie-like
  * values in link query strings. None of it is needed to test the parsers, which read only the roster
  * tables and the form's structure, so the sanitizer:
- *   - blanks the value of every input whose name looks like a token (crumb, wssid, sid, token, csrf, guid);
- *   - blanks `crumb=` and `wssid=` query parameters wherever they appear;
+ *   - blanks the value of every input whose name looks like a token (crumb, wssid, sid, token, csrf, guid), quoted or not;
+ *   - blanks token-like parameters (`crumb=`, `wssid=`, `ns_guid=`, `login=`...) wherever they appear: after `?`, `&`,
+ *     `&amp;`, `%26`, a quote, a bracket or a space (an inline handler's request body), with `=` or `%3D`;
  *   - empties every <script> body (Yahoo's inline state objects hold the crumb, the user guid and
- *     ad/cookie identifiers; the parsers never read scripts);
- *   - blanks `data-crumb` style attributes;
- *   - blanks JSON-style `"crumb": "..."` pairs anywhere that survived.
+ *     ad/cookie identifiers; the parsers never read scripts) and every HTML comment (a guid can sit in one);
+ *   - blanks `data-crumb` style attributes (any `data-` name with crumb, wssid, token or guid in it, quoted or not) and
+ *     the content of a `<meta>` whose name says crumb, token or guid;
+ *   - blanks JSON-style `"crumb": "..."` pairs anywhere that survived, also single-quoted, backslash-escaped
+ *     (`\"crumb\":\"...\"`) and entity-encoded (`&quot;crumb&quot;:&quot;...&quot;`, an attribute holding JSON).
  * It never touches table markup, form fields other than their token values, or option values.
+ * `residualTokens` is the check before a page is written: every rule above, and the saved page's own crumb value
+ * anywhere in the output (audit BUG-183).
  */
 
-const TOKEN_NAMES = /^(.*crumb.*|wssid|sid|token|csrf|csrftoken|_token|guid|ywa.*|cookie.*)$/i;
-const TOKEN_PARAMS = /([?&;]|&amp;)(\.?crumb|\.?wssid|sid|token|login|\.?done)=([^&"'\s<>;]+)/gi;
-const TOKEN_ATTRS = /\s(data-crumb|data-wssid|data-token|data-guid)=("[^"]*"|'[^']*')/gi;
-const JSON_PAIRS = /("(?:crumb|wssid|guid|csrfToken|token)"\s*:\s*")([^"]*)(")/g;
+const TOKEN_NAMES = /^(.*crumb.*|wssid|sid|token|csrf|csrftoken|_token|.*guid|ywa.*|cookie.*)$/i;
+/** A parameter carrying a token: its separator, its name, `=` (or `%3D`), its value. */
+const TOKEN_PARAMS = /([?&;'"(,\s]|&amp;|%26|%3F)(\.?[\w.-]*(?:crumb|wssid|guid|token|csrf)[\w.-]*|sid|login|\.?done)(=|%3D)([^&"'\s<>;)]+)/gi;
+const TOKEN_ATTRS = /\s(data-[\w-]*(?:crumb|wssid|token|guid)[\w-]*)=("[^"]*"|'[^']*'|[^\s"'>]+)/gi;
+/** `"crumb":"…"`, `'crumb':'…'`, `\"crumb\":\"…\"` and `&quot;crumb&quot;:&quot;…&quot;` (or `&#34;`): open, value, close. */
+const JSON_PAIRS: readonly RegExp[] = [
+  /("(?:crumb|wssid|guid|csrfToken|token)"\s*:\s*")([^"]*)(")/gi,
+  /('(?:crumb|wssid|guid|csrfToken|token)'\s*:\s*')([^']*)(')/gi,
+  /(\\+"(?:crumb|wssid|guid|csrfToken|token)\\+"\s*:\s*\\+")([^"\\]*)(\\+")/gi,
+  /((?:&quot;|&#0*34;|&#x0*22;)(?:crumb|wssid|guid|csrfToken|token)(?:&quot;|&#0*34;|&#x0*22;)\s*:\s*(?:&quot;|&#0*34;|&#x0*22;))([\s\S]*?)(&quot;|&#0*34;|&#x0*22;)/gi,
+];
+const META_TAGS = /<meta\b[^>]*>/gi;
+const COMMENTS = /<!--([\s\S]*?)-->/g;
 const SCRIPT_BODIES = /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/gi;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+
+/** An attribute's value in a tag, quoted or not. */
+function attr(tag: string, name: string): string | undefined {
+  const m = tag.match(new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i"));
+  return m ? (m[1] ?? m[2] ?? m[3]) : undefined;
+}
+
+/** The name of a `<meta>` whose name, property or id says it carries a token. */
+function tokenMeta(tag: string): string | undefined {
+  const n = attr(tag, "name") ?? attr(tag, "property") ?? attr(tag, "id") ?? attr(tag, "itemprop");
+  return n && /crumb|token|guid|wssid|csrf/i.test(n) ? n : undefined;
+}
 
 export interface SanitizeReport {
   html: string;
@@ -39,7 +65,8 @@ export interface SanitizeOptions {
 /** The signed-in user's login and display name as the page header shows them, so the tool can blank them. */
 export function signedInIdentity(html: string): string[] {
   const out = new Set<string>();
-  for (const m of html.matchAll(/[?&](?:&amp;)?login=([^&"'\s<>;]+)/gi)) {
+  // `&amp;login=` is how a saved page writes it (audit BUG-183).
+  for (const m of html.matchAll(/(?:[?&;]|&amp;)login=([^&"'\s<>;]+)/gi)) {
     const login = decodeURIComponent(m[1]!);
     out.add(login);
     const at = login.indexOf("@");
@@ -51,11 +78,10 @@ export function signedInIdentity(html: string): string[] {
 
 function inputsWithTokenNames(html: string, counts: Map<string, number>): string {
   return html.replace(/<input\b[^>]*>/gi, (tag) => {
-    const name = tag.match(/\sname=(?:"([^"]*)"|'([^']*)')/i);
-    const n = name?.[1] ?? name?.[2];
+    const n = attr(tag, "name");
     if (!n || !TOKEN_NAMES.test(n)) return tag;
     if (!/\svalue=/i.test(tag)) return tag;
-    const next = tag.replace(/(\svalue=)(?:"[^"]*"|'[^']*')/i, '$1""');
+    const next = tag.replace(/(\svalue=)(?:"[^"]*"|'[^']*'|[^\s"'>]+)/i, '$1""');
     if (next !== tag) counts.set(`input ${n}`, (counts.get(`input ${n}`) ?? 0) + 1);
     return next;
   });
@@ -71,18 +97,31 @@ export function sanitizeYahooPage(html: string, opts: SanitizeOptions = {}): San
       return `${open}${close}`;
     });
   }
-  out = out.replace(TOKEN_PARAMS, (_m, sep: string, key: string) => {
-    bump(`query ${key.toLowerCase()}`);
-    return `${sep}${key}=`;
+  out = out.replace(COMMENTS, (m, body: string) => {
+    if (!body.trim()) return m;
+    bump("comment");
+    return "<!---->";
   });
-  out = out.replace(TOKEN_ATTRS, (_m, attr: string) => {
-    bump(`attribute ${attr}`);
-    return ` ${attr}=""`;
+  out = out.replace(META_TAGS, (tag) => {
+    const n = tokenMeta(tag);
+    if (!n || !attr(tag, "content")) return tag;
+    bump(`meta ${n}`);
+    return tag.replace(/(\scontent=)(?:"[^"]*"|'[^']*'|[^\s"'>]+)/i, '$1""');
   });
-  out = out.replace(JSON_PAIRS, (_m, open: string, value: string, close: string) => {
-    if (value) bump("json pair");
-    return `${open}${close}`;
+  out = out.replace(TOKEN_ATTRS, (_m, name: string) => {
+    bump(`attribute ${name}`);
+    return ` ${name}=""`;
   });
+  out = out.replace(TOKEN_PARAMS, (_m, sep: string, key: string, eq: string) => {
+    bump(`query ${key.replace(/^\./, "").toLowerCase()}`);
+    return `${sep}${key}${eq}`;
+  });
+  for (const re of JSON_PAIRS) {
+    out = out.replace(re, (_m, open: string, value: string, close: string) => {
+      if (value) bump("json pair");
+      return `${open}${close}`;
+    });
+  }
   if (opts.blankEmails) {
     out = out.replace(EMAIL, () => {
       bump("email");
@@ -126,19 +165,54 @@ export function sanitizeYahooPage(html: string, opts: SanitizeOptions = {}): San
   return { html: out, removed: [...counts].map(([kind, count]) => ({ kind, count })) };
 }
 
-/** Token-looking values still present after sanitizing (a non-empty crumb input or crumb= param). */
-export function residualTokens(html: string): string[] {
+/**
+ * Token-looking values still present after sanitizing: anything a rule of `sanitizeYahooPage` blanks (a non-empty
+ * token input, parameter, data attribute, meta tag or JSON pair, a comment naming a token). With `source`, the page as
+ * saved, also the page's own crumb value anywhere in `html`, whatever the markup around it (audit BUG-183).
+ */
+export function residualTokens(html: string, source?: string): string[] {
   const found: string[] = [];
   for (const tag of html.match(/<input\b[^>]*>/gi) ?? []) {
-    const name = tag.match(/\sname=(?:"([^"]*)"|'([^']*)')/i);
-    const n = name?.[1] ?? name?.[2];
-    const value = tag.match(/\svalue=(?:"([^"]*)"|'([^']*)')/i);
-    const v = value?.[1] ?? value?.[2];
-    if (n && TOKEN_NAMES.test(n) && v) found.push(`input ${n}`);
+    const n = attr(tag, "name");
+    if (n && TOKEN_NAMES.test(n) && attr(tag, "value")) found.push(`input ${n}`);
   }
-  const params = html.match(/[?&;.](crumb|wssid|login)=[^&"'\s<>;]+/gi) ?? [];
-  for (const p of params) found.push(`query ${p.slice(1).split("=")[0]!.toLowerCase()}`);
-  for (const m of html.matchAll(/name="[^"]*crumb[^"]*"[^>]*value="([^"]+)"/gi)) if (m[1]) found.push("input crumb-like");
-  for (const m of html.matchAll(JSON_PAIRS)) if (m[2]) found.push(`json ${m[1]!.split('"')[1]}`);
+  for (const m of html.matchAll(TOKEN_PARAMS)) found.push(`query ${m[2]!.replace(/^\./, "").toLowerCase()}`);
+  for (const m of html.matchAll(TOKEN_ATTRS)) if (unquote(m[2]!)) found.push(`attribute ${m[1]!.toLowerCase()}`);
+  for (const tag of html.match(META_TAGS) ?? []) {
+    const n = tokenMeta(tag);
+    if (n && attr(tag, "content")) found.push(`meta ${n}`);
+  }
+  for (const re of JSON_PAIRS) for (const m of html.matchAll(re)) if (m[2]) found.push(`json ${m[1]!.match(/crumb|wssid|guid|csrfToken|token/i)![0].toLowerCase()}`);
+  for (const m of html.matchAll(COMMENTS)) if (/crumb|guid|token|wssid|csrf/i.test(m[1]!)) found.push("comment naming a token");
+  if (source && crumbValues(source).some((v) => html.includes(v))) found.push("crumb value from the saved page");
   return [...new Set(found)];
+}
+
+const unquote = (v: string) => v.replace(/^(["'])([\s\S]*)\1$/, "$2");
+
+/**
+ * The crumb values a saved page carries (its crumb inputs, parameters, data attributes, meta tags and JSON pairs), as
+ * written and decoded: the last check looks for each anywhere in the sanitized page. Values under 6 characters are left
+ * out (they would match ordinary text; Yahoo's crumbs are longer).
+ */
+function crumbValues(source: string): string[] {
+  const values = new Set<string>();
+  const add = (v: string | undefined) => {
+    if (!v) return;
+    for (const x of [v, safeDecode(v), v.replace(/&amp;/g, "&")]) if (x.length >= 6) values.add(x);
+  };
+  for (const tag of source.match(/<input\b[^>]*>/gi) ?? []) if (/crumb/i.test(attr(tag, "name") ?? "")) add(attr(tag, "value"));
+  for (const tag of source.match(META_TAGS) ?? []) if (/crumb/i.test(tokenMeta(tag) ?? "")) add(attr(tag, "content"));
+  for (const m of source.matchAll(TOKEN_PARAMS)) if (/crumb/i.test(m[2]!)) add(m[4]);
+  for (const m of source.matchAll(TOKEN_ATTRS)) if (/crumb/i.test(m[1]!)) add(unquote(m[2]!));
+  for (const re of JSON_PAIRS) for (const m of source.matchAll(re)) if (/crumb/i.test(m[1]!)) add(m[2]);
+  return [...values];
+}
+
+function safeDecode(v: string): string {
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return v;
+  }
 }
