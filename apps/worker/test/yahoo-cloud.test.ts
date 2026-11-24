@@ -455,6 +455,29 @@ describe("cloudPass", () => {
     await close();
   });
 
+  it("a failure while sealing the session back does not skip the pushes about the moves (audit BUG-227)", async () => {
+    // Two approved lineups (this week's and next week's): the first saves; the clock then reaches the run's time limit,
+    // so the pass stops before the second, and the moves are told only at the end, after the session is sealed back.
+    const { db, close } = await setup({ submitted: true, extra: [{ lineup: current.lineup }], extraWeek: 6 });
+    const deadline = new Date(Date.now() + 600_000);
+    const pages = new Map([[weekUrl, renderTeamPage(team6, index)]]);
+    const { connect, log } = fakeRemote(pages, (p) => {
+      p.set(weekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
+      deadline.setTime(Date.now() - 1);
+    });
+    const errors: string[] = [];
+    const { i, pushes } = input(db, connect, { mode: "run", week: 5, deadline, error: (l) => void errors.push(l) });
+    // The session key opens the stored session, then is gone when the refreshed cookies are sealed: sealing throws.
+    let reads = 0;
+    Object.defineProperty(i, "sessionKey", { get: () => (reads++ === 0 ? KEY : undefined) });
+    const r = await cloudPass(i);
+    expect(r).toMatchObject({ outcome: "signed-in", pass: { outcome: "out-of-time" } });
+    expect(log.posts).toHaveLength(1);
+    expect(pushes.map((p) => p.title)).toEqual(["Saved on Yahoo: lineup"]);
+    expect(errors).toContainEqual(expect.stringMatching(/could not seal the refreshed session back: YAHOO_SESSION_KEY must be set/));
+    await close();
+  });
+
   it("a push that fails is tried again, and one that keeps failing does not hide the pass's result", async () => {
     const { db, close } = await setup();
     const { connect } = fakeRemote(new Map([[weekUrl, renderTeamPage([], index, { login: true })]]));
