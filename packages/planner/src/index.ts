@@ -12,9 +12,9 @@ import {
   consecutiveMissed, forecastPlayer, lineupTotal, playProbability, playProbabilityAhead, positionPriors, rankPoints, seedFromString, usageProjection, winProbability,
 } from "@fa/models";
 import { type FantasyPosition, PlayerIndex, normalizeName } from "@fa/players";
-import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment, hasErrors, validateLineup } from "@fa/rules";
+import { BENCH, INJURED_RESERVE, type Ruleset, type SlotAssignment, hasErrors, rosterCapacity, validateLineup } from "@fa/rules";
 import { type PlayoffOdds, describePlayoffs, playoffHorizon, playoffOdds, playoffWeights } from "./playoffs";
-import { type StashIdea, type ValuablePlayer, type ValuedRosterPlayer, playoffStashes, valuablePlayers } from "./valuable";
+import { type StashIdea, type ValuablePlayer, type ValuedRosterPlayer, droppableBench, playoffStashes, valuablePlayers } from "./valuable";
 import { type GradedIncomingOffer, type PendingOffer, type TradeNote, describeIncoming, gradeIncomingOffers, simInputs, simulatedMarginals, tradeValuation } from "./trades";
 import { type SourceLog, buildSourceLog } from "./sources";
 import { type BreakoutAlert, type BreakoutsFit, describeBreakouts, planBreakouts } from "./breakouts";
@@ -686,6 +686,10 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
   } else if (changes.length) {
     intents.push({ type: "set_lineup", payload: lineupPayload(lineup), summary: `Set lineup: ${changes.map((c) => `${c.name} ${c.from}→${c.to}`).join(", ")}` });
   }
+  // A pickup for an empty K / DEF slot on a full roster needs a drop (Yahoo refuses the add alone): it is paired below,
+  // once the values and the valuable players are known, with my weakest droppable bench player (audit BUG-194).
+  const fullRoster = mine.length >= rosterCapacity(ruleset);
+  const needsDrop: Array<{ s: StreamDecision & { best: Candidate }; slot: string }> = [];
   for (const s of streaming) {
     if (s.recommend && s.best && s.current && protectedIds.has(s.current.id)) {
       notes.push(`${s.position} stream skipped: ${s.current.name} is protected (owner preference).`);
@@ -697,6 +701,10 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
       // unless Kyle moves him (audit BUG-030). The plan's lineup and its lineup move stay on today's roster, where the
       // added player is not yet: a lineup row naming him could not be saved before the add and the merge would refuse it after.
       const slot = myStarters.find((a) => a.playerId === s.current?.id)?.slot ?? s.position;
+      if (!s.current && fullRoster) {
+        needsDrop.push({ s: { ...s, best: s.best }, slot });
+        continue;
+      }
       intents.push({ type: s.current ? "add_drop" : "add", payload: { add: s.best.id, drop: s.current?.id ?? null, position: s.position, slot }, summary: `${s.position}: add ${s.best.name}${s.current ? `, drop ${s.current.name}` : ""}, start him at ${slot} (+${s.gain.toFixed(1)})`, expected: { gainThisWeek: s.gain } });
     }
   }
@@ -771,6 +779,19 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
     }
   }
   const valuableIds = new Set(valuable.map((v) => v.id));
+  // The drop for a K / DEF pickup on a full roster (audit BUG-194): the stash rule's weakest droppable bench player
+  // (never a starter, a protected or valuable player, a K / DEF, or one whose game has started), each used once.
+  const pickupDrops = new Set<string>();
+  for (const { s, slot } of needsDrop) {
+    const kept = new Set(mine.filter((p) => forecasts[p.id]?.locked || pickupDrops.has(p.id)).map((p) => p.id));
+    const drop = droppableBench(myValued, valuableIds, { hiddenPositions: input.preferences?.hiddenPickupPositions, locked: kept })[0];
+    if (!drop) {
+      notes.push(`${s.position} pickup skipped: the roster is full and the plan may drop nobody (starters, protected and valuable players, K / DEF and players whose game has started are kept); add ${s.best.name} yourself with a drop.`);
+      continue;
+    }
+    pickupDrops.add(drop.id);
+    intents.push({ type: "add_drop", payload: { add: s.best.id, drop: drop.id, position: s.position, slot }, summary: `${s.position}: add ${s.best.name}, drop ${drop.name} (the roster is full: my weakest droppable bench player), start him at ${slot} (+${s.gain.toFixed(1)})`, expected: { gainThisWeek: s.gain } });
+  }
   for (const i of intents) {
     const drop = (i.payload as { drop?: unknown }).drop;
     const hit = typeof drop === "string" ? valuable.find((v) => v.id === drop) : undefined;
@@ -791,6 +812,8 @@ function finishPlan(input: PlanInput, _fc: Forecaster, ctx: { ruleset: Ruleset; 
         // A stash's drop and add are both refused once that player's game has started (audit BUG-068): locked players sit out.
         const lockedNow = new Set<string>(mine.filter((p) => forecasts[p.id]?.locked).map((p) => p.id));
         for (const p of freeAgentPool) if (ctx.forecastFor(p, week).locked) lockedNow.add(p.id);
+        // Nor is a player a full-roster pickup above already drops (audit BUG-194).
+        for (const id of pickupDrops) lockedNow.add(id);
         return playoffStashes(...simulatedForStashes(input, ros, rosRows, playoffWeekSet, myValued, freeAgents, valuableIds, mine, lockedNow), valuableIds, { margin: input.preferences?.stashMargin, hiddenPositions: input.preferences?.hiddenPickupPositions, locked: lockedNow });
       })()
     : [];

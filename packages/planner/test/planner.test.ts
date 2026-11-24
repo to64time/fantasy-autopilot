@@ -949,4 +949,36 @@ describe("audit fixes: the NFL plan (Nov 24 2026)", () => {
     expect(losing.offers[0]!.graded!.grade.mine.overCapacity).toBe(1);
     expect(losing.intents[0]).toMatchObject({ type: "trade_respond", payload: { decision: "reject" } });
   });
+
+  it("BUG-194: on a full roster a pickup for an empty K slot drops my weakest droppable bench player, else it is a note", () => {
+    // The kicker swapped for an unranked receiver: 16 of 16, no K. A ranked free-agent receiver makes him replaceable
+    // (not valuable); every other bench player is valuable in this league (no free agent at RB / QB / TE).
+    const noKicker = mine.map((p) => (p.id === "k1" ? mk("wr6", "Deep Receiver", "WR", "ARI", "BN") : p));
+    const withFa = {
+      ...base, now, rosters: new Map([[6, noKicker], [4, theirs]]),
+      index: new PlayerIndex([{ id: "k-myers", name: "Jason Myers", position: "K", team: "SEA" }, { id: "wr-fa", name: "Free Receiver", position: "WR", team: "SEA" }]),
+      ecr: [...ecrRows, ecr("60", "Free Receiver", "WR", "SEA", 30)],
+    };
+    const full = planWeek(withFa);
+    expect(full.valuable!.some((v) => v.id === "wr5" || v.id === "wr6")).toBe(false);
+    expect(full.streaming.find((s) => s.position === "K")).toMatchObject({ recommend: true, best: { id: "k-myers" } });
+    const k = full.intents.filter((i) => (i.payload as { add?: string }).add === "k-myers");
+    expect(k).toHaveLength(1);
+    expect(k[0]).toMatchObject({ type: "add_drop", payload: { add: "k-myers", drop: "wr5", position: "K", slot: "K" } });
+    // Higgins (unranked and on a bye this week) is worth less than Deep Receiver: the weakest goes.
+    const value = (id: string) => full.rosterValues!.find((v) => v.id === id)!.value;
+    expect(value("wr5")).toBeLessThan(value("wr6"));
+    expect(k[0]!.summary).toMatch(/^K: add Jason Myers, drop Tee Higgins \(the roster is full: my weakest droppable bench player\), start him at K \(\+/);
+    expect(k[0]!.approval).toBeUndefined();
+    expect(full.intents.some((i) => (i.payload as { drop?: string | null }).drop === null)).toBe(false);
+    // Nobody droppable (no free agent ranked at any offensive position: every bench player is valuable): no intent, a note.
+    const guarded = planWeek({ ...base, now, rosters: new Map([[6, noKicker], [4, theirs]]) });
+    expect(guarded.valuable!.some((v) => v.id === "wr5")).toBe(true);
+    expect(guarded.streaming.find((s) => s.position === "K")!.recommend).toBe(true);
+    expect(guarded.intents.some((i) => (i.payload as { add?: string }).add === "k-myers")).toBe(false);
+    expect(guarded.notes).toContain("K pickup skipped: the roster is full and the plan may drop nobody (starters, protected and valuable players, K / DEF and players whose game has started are kept); add Jason Myers yourself with a drop.");
+    // With a spot open the add needs no drop, as before.
+    const open = planWeek({ ...base, now, rosters: new Map([[6, mine.filter((p) => p.id !== "k1")], [4, theirs]]) });
+    expect(open.intents.find((i) => (i.payload as { add?: string }).add === "k-myers")).toMatchObject({ type: "add", payload: { add: "k-myers", drop: null, position: "K", slot: "K" } });
+  });
 });

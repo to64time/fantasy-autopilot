@@ -91,9 +91,7 @@ export function playoffStashes(mine: readonly ValuedRosterPlayer[], freeAgents: 
   const limit = opts.limit ?? 2;
   const hidden = new Set(opts.hiddenPositions ?? []);
   const locked = opts.locked ?? new Set<string>();
-  const droppable = mine
-    .filter((p) => !p.starter && !p.protected && !valuableIds.has(p.id) && !hidden.has(p.position) && p.position !== "K" && p.position !== "DEF" && !locked.has(p.id))
-    .sort((a, b) => a.value - b.value);
+  const droppable = droppableBench(mine, valuableIds, opts);
   const ideas: StashIdea[] = [];
   const candidates = freeAgents.filter((fa) => !hidden.has(fa.position) && fa.position !== "K" && fa.position !== "DEF" && !locked.has(fa.id)).sort((a, b) => b.value - a.value);
   for (const fa of candidates) {
@@ -109,6 +107,18 @@ export function playoffStashes(mine: readonly ValuedRosterPlayer[], freeAgents: 
     });
   }
   return ideas;
+}
+
+/**
+ * My droppable bench players, weakest (lowest value) first: not a starter, not protected, not valuable, not at a hidden
+ * position, not K/DEF (those stream), not locked. The stash rule's drops, and the drop for a pickup on a full roster.
+ */
+export function droppableBench(mine: readonly ValuedRosterPlayer[], valuableIds: ReadonlySet<string>, opts: Pick<StashOptions, "hiddenPositions" | "locked"> = {}): ValuedRosterPlayer[] {
+  const hidden = new Set(opts.hiddenPositions ?? []);
+  const locked = opts.locked ?? new Set<string>();
+  return mine
+    .filter((p) => !p.starter && !p.protected && !valuableIds.has(p.id) && !hidden.has(p.position) && p.position !== "K" && p.position !== "DEF" && !locked.has(p.id))
+    .sort((a, b) => a.value - b.value);
 }
 
 function pick(p: ValuedRosterPlayer) {
