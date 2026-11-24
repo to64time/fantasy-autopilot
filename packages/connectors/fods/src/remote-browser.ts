@@ -65,6 +65,40 @@ export class FodsSignInStoppedError extends LoginRequiredError {
   }
 }
 
+/** What a value of the stored login becomes in a message (audit BUG-159). */
+const LOGIN_CUT = "[FODS login]";
+
+/**
+ * `text` with the stored login's values cut out: each as typed, trimmed and JSON-escaped (audit BUG-159: Playwright's
+ * call log repeats a typed value, `fill("…")`, in a failed action's message, which would reach a read request's note
+ * and the run log). Longest first, so a value inside another is never left half cut.
+ */
+export function scrubLogin(text: string, login: FodsLogin | undefined): string {
+  if (!login) return text;
+  const values = new Set<string>();
+  for (const v of [login.password, login.username, login.username.trim()]) {
+    if (!v) continue;
+    values.add(v);
+    values.add(JSON.stringify(v).slice(1, -1));
+  }
+  let out = text;
+  for (const v of [...values].sort((a, b) => b.length - a.length)) out = out.split(v).join(LOGIN_CUT);
+  return out;
+}
+
+/** The error with the stored login cut out of its message and stack, keeping its class (`instanceof` still holds). */
+export function scrubLoginError(e: unknown, login: FodsLogin | undefined): unknown {
+  if (!login) return e;
+  if (!(e instanceof Error)) return new Error(scrubLogin(String(e), login));
+  try {
+    e.message = scrubLogin(e.message, login);
+    if (e.stack) e.stack = scrubLogin(e.stack, login);
+    return e;
+  } catch {
+    return new Error(scrubLogin(e.message, login));
+  }
+}
+
 const SIGN_IN_PATH = /^\/(login|signin|sign-in|auth)(\/|$)/i;
 
 /** The attributes of one HTML tag (`<input type="x" name='y' required>`), names lowercased. */
@@ -229,11 +263,21 @@ export class BrowserFodsBrowser implements FodsBrowser {
   /**
    * Sign in with the stored login on a fresh connection (the sign-in and the page after it fit the 60 s cap), on FODS's
    * own sign-in page only; keep the signed-in cookies for the next connections. Once per run: a second sign-in page, a
-   * refused login, a CAPTCHA or a code request stops the read.
+   * refused login, a CAPTCHA or a code request stops the read. Whatever stops it closes the connection, and nothing
+   * that leaves here carries the login (audit BUG-159).
    */
   private async signIn(signInUrl: string): Promise<void> {
     this.signInTried = true;
     const login = this.login!;
+    try {
+      await this.typeLogin(signInUrl, login);
+    } catch (e) {
+      await this.close();
+      throw scrubLoginError(e, login);
+    }
+  }
+
+  private async typeLogin(signInUrl: string, login: FodsLogin): Promise<void> {
     const timeout = this.opts.timeoutMs ?? FODS_LOAD_TIMEOUT_MS;
     const at = new URL(signInUrl, FODS_ORIGIN);
     if (at.origin !== FODS_ORIGIN) {
@@ -257,17 +301,25 @@ export class BrowserFodsBrowser implements FodsBrowser {
     if (form.captcha) throw await stop(new FodsSignInStoppedError("a CAPTCHA on FODS's sign-in page"));
     if (!form.user) throw await stop(new FodsSignInStoppedError(`no username field beside the password on ${here.pathname}`));
     const p = this.page!;
-    await p.fill(form.user, login.username, { timeout });
-    await p.fill(form.password, login.password, { timeout });
-    if (form.remember) await p.check(form.remember, { timeout }).catch(() => undefined);
-    const left = p.waitForURL((u) => !SIGN_IN_PATH.test(u.pathname), { timeout, waitUntil: "domcontentloaded" }).then(
-      () => true,
-      () => false,
-    );
-    if (form.submit) await p.click(form.submit, { timeout });
-    else await p.press(form.password, "Enter", { timeout });
-    const moved = await left;
-    const after = await p.content();
+    let moved: boolean;
+    let after: string;
+    try {
+      await p.fill(form.user, login.username, { timeout });
+      await p.fill(form.password, login.password, { timeout });
+      if (form.remember) await p.check(form.remember, { timeout }).catch(() => undefined);
+      const left = p.waitForURL((u) => !SIGN_IN_PATH.test(u.pathname), { timeout, waitUntil: "domcontentloaded" }).then(
+        () => true,
+        () => false,
+      );
+      if (form.submit) await p.click(form.submit, { timeout });
+      else await p.press(form.password, "Enter", { timeout });
+      moved = await left;
+      after = await p.content();
+    } catch {
+      // Playwright's call log repeats what was typed (`fill("…")`) in a failed action's message (audit BUG-159): that
+      // error is never passed on, only this fixed line.
+      throw await stop(new FodsSignInStoppedError("the sign-in form could not be filled or sent"));
+    }
     if (asksForCode(after)) throw await stop(new FodsSignInStoppedError("FODS asked for a code after the password (a 2-step sign-in)"));
     const check = botCheck(200, after);
     if (check) throw await stop(new FodsSignInStoppedError(check));

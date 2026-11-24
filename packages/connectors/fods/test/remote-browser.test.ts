@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BrowserFodsBrowser, type FodsBrowser, capTableUrl, FodsBrowserUnavailableError, FodsMyTeamIncompleteError, type FodsRemoteBrowser, type FodsRemotePage, FodsSignInRefusedError, FodsSignInStoppedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, ReadOnlyFodsBrowserError, RecordedBrowser, asksForCode, cookiesFromHeader, readLeagueCap, signInForm } from "../src/index";
+import { BrowserFodsBrowser, type FodsBrowser, capTableUrl, FodsBrowserUnavailableError, FodsMyTeamIncompleteError, type FodsRemoteBrowser, type FodsRemotePage, FodsSignInRefusedError, FodsSignInStoppedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, ReadOnlyFodsBrowserError, RecordedBrowser, asksForCode, cookiesFromHeader, readLeagueCap, scrubLogin, signInForm } from "../src/index";
 
 const root = join(import.meta.dirname, "../../../..");
 const myTeam = readFileSync(join(root, "fixtures/hawks/fods/my-team-2026-10-20.html"), "utf8");
@@ -205,8 +205,15 @@ const loginPage = (extra = "") => `<html><body><header><form action="/search"><i
 <label><input type="checkbox" name="remember_me"> Remember me</label>${extra}
 <button type="submit">Sign in</button></form></body></html>`;
 
+/**
+ * What Playwright 1.64 throws for an action that times out: its call log repeats the typed value (`fill("…")`), the
+ * leak audit BUG-159 is about.
+ */
+const playwrightTimeout = (action: string, selector: string, value?: string) =>
+  new Error(`page.${action}: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('${selector}')\n${value !== undefined ? `  -   ${action}("${value}")\n` : ""}`);
+
 /** A FODS stand-in with a session: signed out until the stored login is typed and sent; the session cookie then signs in later connections. */
-function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: string; signInOrigin?: string } = {}) {
+function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: string; signInOrigin?: string; failFill?: string; failClick?: boolean; cookiesError?: string } = {}) {
   const log = { connects: 0, closes: 0, typed: [] as Array<{ selector: string; value: string; url: string }>, checked: [] as string[], submits: 0, added: [] as string[] };
   const connect = async (): Promise<FodsRemoteBrowser> => {
     log.connects++;
@@ -220,7 +227,10 @@ function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: 
               log.added.push(`${x.name}=${x.value}`);
             }
           },
-          cookies: async () => [...jar].map(([name, value]) => ({ name, value })),
+          cookies: async () => {
+            if (opts.cookiesError) throw new Error(opts.cookiesError);
+            return [...jar].map(([name, value]) => ({ name, value }));
+          },
           newPage: async () => {
             let current = "";
             let html = "";
@@ -269,11 +279,16 @@ function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: 
               url: () => current,
               content: async () => html,
               fill: async (selector, value) => {
+                if (selector === opts.failFill) throw playwrightTimeout("fill", selector, value);
                 log.typed.push({ selector, value, url: current });
                 fields.set(selector, value);
               },
               check: async (selector) => void log.checked.push(selector),
-              click: async () => submit(),
+              click: async (selector) => {
+                // The worst case: a message carrying every value typed so far.
+                if (opts.failClick) throw playwrightTimeout("click", selector, [...fields.values()].join(" "));
+                submit();
+              },
               press: async () => submit(),
               waitForURL: (pred) => new Promise<void>((res, rej) => void (pending = { pred, res, rej })),
             };
@@ -354,6 +369,41 @@ describe("BrowserFodsBrowser with Kyle's stored login (Nov 21 2026)", () => {
     const err = await new BrowserFodsBrowser({ connect: code.connect, login }).get(MY_TEAM_URL).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(FodsSignInStoppedError);
     expect((err as Error).message).toMatch(/code after the password/);
+  });
+
+  it("a form that cannot be filled or sent stops the read with a fixed line, never Playwright's call log, and closes the browser (audit BUG-159)", async () => {
+    const secret = { username: "fake-user-zq1", password: "fake-pass-zq2" };
+    for (const fail of [{ failFill: 'input[name="username"]' }, { failFill: 'input[name="password"]' }, { failClick: true }]) {
+      const { connect, log } = fakeFods(fail);
+      const b = new BrowserFodsBrowser({ connect, login: secret });
+      const err = await b.get(MY_TEAM_URL).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(FodsSignInStoppedError);
+      expect((err as Error).message).toMatch(/the sign-in form could not be filled or sent/);
+      for (const text of [(err as Error).message, (err as Error).stack ?? ""]) {
+        expect(text).not.toContain(secret.username);
+        expect(text).not.toContain(secret.password);
+      }
+      expect(log.closes).toBe(log.connects);
+      expect(log.submits).toBe(0);
+      // Once per run: the next load stops without typing it again.
+      await expect(b.get(MY_TEAM_URL)).rejects.toBeInstanceOf(FodsSignInRefusedError);
+      expect(log.submits).toBe(0);
+    }
+  });
+
+  it("anything else that leaves the sign-in has the stored login cut out, keeping its class (audit BUG-159)", async () => {
+    const { connect, log } = fakeFods({ cookiesError: 'cookies: target closed after fill("hunter2") as kyle' });
+    const err = await new BrowserFodsBrowser({ connect, login }).get(MY_TEAM_URL).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe('cookies: target closed after fill("[FODS login]") as [FODS login]');
+    expect((err as Error).stack ?? "").not.toMatch(/hunter2|kyle/);
+    expect(log.closes).toBe(log.connects);
+  });
+
+  it("scrubLogin cuts out both values, as typed, trimmed and JSON-escaped", () => {
+    const l = { username: " fake@example.com ", password: 'p"w\\1' };
+    expect(scrubLogin('fill(" fake@example.com ") fill("p\\"w\\\\1") user=fake@example.com;pw=p"w\\1', l)).toBe('fill("[FODS login]") fill("[FODS login]") user=[FODS login];pw=[FODS login]');
+    expect(scrubLogin("nothing to cut", undefined)).toBe("nothing to cut");
   });
 
   it("never types the login into a sign-in page off FODS", async () => {

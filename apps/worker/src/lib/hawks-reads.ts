@@ -5,7 +5,7 @@
  * read. The site asks with a `read_requests` row and starts `hawks-read` with the token in `task_tokens`; the
  * quarter-hour executor pass starts any request the site could not.
  */
-import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables } from "@fa/connector-fods";
+import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables, scrubLogin } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -257,8 +257,17 @@ export async function readHawksTeam(db: Db, deps: { teamId: string; now: Date; o
   return `${values.teamName}: ${values.ros.length} players valued${values.unmatched.length ? `; no ESPN match for ${values.unmatched.join(", ")}` : ""}`;
 }
 
-/** A failed read in one line for the site, and whether it is FODS asking for a sign-in (an exception for Kyle). */
-export function readFailure(e: unknown): { note: string; fodsSignIn?: boolean } {
+/**
+ * A failed read in one line for the site, and whether it is FODS asking for a sign-in (an exception for Kyle). The
+ * stored FODS login (`login`, by default FODS_USERNAME / FODS_PASSWORD) is cut out of the line whatever threw: the note
+ * goes to the database, the site and the run log (audit BUG-159).
+ */
+export function readFailure(e: unknown, login: FodsLogin | undefined = fodsLogin()): { note: string; fodsSignIn?: boolean } {
+  const f = failureOf(e);
+  return { ...f, note: scrubLogin(f.note, login) };
+}
+
+function failureOf(e: unknown): { note: string; fodsSignIn?: boolean } {
   if (e instanceof MissingFodsCookieError) return { note: "No FODS login on Trigger.dev (Production): add FODS_USERNAME and FODS_PASSWORD (or FODS_COOKIE) (docs/SETUP.md §10)", fodsSignIn: true };
   if (e instanceof FodsSignInRefusedError || e instanceof FodsSignInStoppedError) return { note: `Nothing was read. ${e.message} (docs/SETUP.md §10)`, fodsSignIn: true };
   if (e instanceof FodsLoginRequiredError) return { note: `FODS asked for a sign-in, so nothing was read: add FODS_USERNAME / FODS_PASSWORD on Trigger.dev, or refresh FODS_COOKIE (docs/SETUP.md §10). ${e.message}`, fodsSignIn: true };
@@ -277,6 +286,8 @@ export interface ReadDeps {
   sources: () => Promise<HawksSources>;
   /** One push to Kyle (the FODS sign-in exception's first time). */
   notify?: (title: string, body: string) => Promise<void>;
+  /** The stored FODS login, cut out of every note (default: FODS_USERNAME / FODS_PASSWORD, what `openFods` signs in with). */
+  login?: FodsLogin;
 }
 
 const FANTRAX_TEAM_ID = /^[a-z0-9]{16}$/;
@@ -326,7 +337,7 @@ export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promis
     await finishReadRequest(db, id, { ok: true, note, now: now() });
     return { status: "done", note, request: req };
   } catch (e) {
-    const f = readFailure(e);
+    const f = readFailure(e, deps.login ?? fodsLogin());
     await finishReadRequest(db, id, { ok: false, note: f.note, now: now() });
     if (f.fodsSignIn) {
       // Not blocking: a stale FODS cookie stops the salary reads, never the lineups.

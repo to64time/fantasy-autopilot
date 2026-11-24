@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FantraxClient, RecordedTransport } from "@fa/connector-fantrax";
-import { FodsSignInRefusedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, RecordedBrowser, capTableUrl } from "@fa/connector-fods";
+import { type FodsRemoteBrowser, FodsSignInRefusedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, RecordedBrowser, capTableUrl } from "@fa/connector-fods";
 import { exceptions, leagues, openExceptions, recentReadRequests, requestRead, snapshots, validTaskToken } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
@@ -216,6 +216,61 @@ describe("Kyle's stored FODS login (Nov 21 2026)", () => {
     expect(() => openFods({ connect, env: {} })).toThrow(MissingFodsCookieError);
     expect(() => openFods({ connect, env: { FODS_USERNAME: "kyle", FODS_PASSWORD: "pw" } })).not.toThrow();
     expect(() => openFods({ connect, env: { FODS_COOKIE: "sessionid=1" } })).not.toThrow();
+  });
+
+  /** A Browserless stand-in whose FODS bounces My Team to its sign-in form, and whose `fill` fails as Playwright's does: the call log repeats the value. */
+  function unfillableFods(): FodsRemoteBrowser {
+    const login = "https://frontofficedynastysports.com/login?next=%2Fnba%2Fmy-team";
+    const form = '<form method="post"><input type="text" name="username"><input type="password" name="password"><button type="submit">Sign in</button></form>';
+    return {
+      newContext: async () => ({
+        addCookies: async () => undefined,
+        cookies: async () => [],
+        newPage: async () => ({
+          goto: async () => ({ status: () => 200 }),
+          url: () => login,
+          content: async () => form,
+          fill: async (selector: string, value: string) => {
+            throw new Error(`page.fill: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('${selector}')\n  -   fill("${value}")`);
+          },
+          click: async () => undefined,
+          press: async () => undefined,
+          check: async () => undefined,
+          waitForURL: async () => undefined,
+        }),
+      }),
+      close: async () => undefined,
+    };
+  }
+  const secret = { FODS_USERNAME: "fake-user-zq1", FODS_PASSWORD: "fake-pass-zq2" };
+
+  it("a sign-in form that cannot be filled never puts the login in the read request's note (audit BUG-159)", async () => {
+    const { db, close } = await setup();
+    const { request } = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "schedule:hawks-cap", now });
+    const d = deps({ openFods: () => openFods({ connect: async () => unfillableFods(), env: secret }) });
+    const r = await runReadRequest(db, request.id, d);
+    expect(r.status).toBe("failed");
+    expect(r.note).toMatch(/the sign-in form could not be filled or sent/);
+    const [stored] = await recentReadRequests(db, "hawks");
+    const raised = await db.select().from(exceptions);
+    for (const text of [r.note, stored!.note ?? "", ...raised.map((e) => e.message)]) {
+      expect(text).not.toContain(secret.FODS_USERNAME);
+      expect(text).not.toContain(secret.FODS_PASSWORD);
+    }
+    await close();
+  });
+
+  it("any other failure has the stored login cut out of its note too (audit BUG-159)", async () => {
+    const leak = new Error('page.press: Timeout 15000ms exceeded.\nCall log:\n  -   fill("fake-pass-zq2") as fake-user-zq1');
+    const login = { username: secret.FODS_USERNAME, password: secret.FODS_PASSWORD };
+    expect(readFailure(leak, login).note).toBe('page.press: Timeout 15000ms exceeded.\nCall log:\n  -   fill("[FODS login]") as [FODS login]');
+    const { db, close } = await setup();
+    const { request } = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now });
+    const d = deps({ login, openFods: () => Object.assign(new RecordedBrowser({}), { get: async () => { throw new Error('page.fill: fill("fake-pass-zq2")'); }, close: async () => undefined }) });
+    const r = await runReadRequest(db, request.id, d);
+    expect(r.note).toBe('page.fill: fill("[FODS login]")');
+    expect((await recentReadRequests(db, "hawks"))[0]!.note).toBe('page.fill: fill("[FODS login]")');
+    await close();
   });
 
   it("a refused login is a sign-in exception that names the stored login, never the password", () => {
