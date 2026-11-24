@@ -142,9 +142,11 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
   const valuable = await valuablePlayerIds(db, input.leagueId);
   const blocking = await openExceptions(db, input.leagueId);
   const submittedRows = await db.select().from(actions).where(and(eq(actions.leagueId, input.leagueId), eq(actions.status, "submitted"))).orderBy(actions.createdAt);
-  // When each move was approved (its latest step to `submitted`; the row's creation when the history has none).
+  // When each move was approved (its latest step to `submitted`; the row's creation when the history has none). Only a
+  // real step counts: a note written on a submitted row (a hold, a trade's sending mark) stays `submitted -> submitted`
+  // and is no approval, or an older held lineup would look newer than the one Kyle approved after it (audit BUG-160).
   const approvedAt = new Map(
-    await Promise.all(submittedRows.map(async (a) => [a.id, (await history(db, a.id)).filter((e) => e.toStatus === "submitted").at(-1)?.at ?? a.createdAt] as const)),
+    await Promise.all(submittedRows.map(async (a) => [a.id, (await history(db, a.id)).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.at ?? a.createdAt] as const)),
   );
   const approvalTime = (a: Action) => approvedAt.get(a.id)!.getTime();
   const rows = [...submittedRows].sort((a, b) => approvalTime(a) - approvalTime(b) || a.createdAt.getTime() - b.createdAt.getTime());

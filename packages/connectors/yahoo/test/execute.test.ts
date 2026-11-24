@@ -7,7 +7,7 @@ import { actions, exceptions, history, leagues, manualOverrides, recordIntent, r
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { NotPostedError, OutOfTimeError, RecordedBrowser, TRADE_SENDING_NOTE, addPlayerUrl, confirmFromReadback, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
+import { HOLD_RETRY_MS, NotPostedError, OutOfTimeError, RecordedBrowser, TRADE_SENDING_NOTE, addPlayerUrl, confirmFromReadback, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
 import { renderConfirmPage, renderPlayersPage, renderTeamPage, renderTradeReviewPage, type SyntheticOffer } from "./synthetic";
 
 const root = new URL("../../../../", import.meta.url).pathname;
@@ -136,6 +136,27 @@ describe("executeSubmitted", () => {
       { actionId: early, type: "set_lineup", outcome: "confirmed", note: expect.stringMatching(/saved and re-read/) },
     ]);
     expect(browser.posts).toHaveLength(1);
+    await close();
+  });
+  it("a hold note is not an approval: a held lineup never replaces the newer one approved after it (audit BUG-160)", async () => {
+    const { db, close } = await league("recommend");
+    const older = await submitted(db, "set_lineup", { lineup: swapped, reason: "Sunday 8:30 plan" });
+    // Held once (Yahoo would not show the team page)...
+    await recordNote(db, { actionId: older, status: "submitted", actor: "executor:yahoo", note: "held: Yahoo returned 503", data: { held: true } });
+    await new Promise((r) => setTimeout(r, 5));
+    const newer = await submitted(db, "set_lineup", { lineup: swapped, reason: "T-90" });
+    await new Promise((r) => setTimeout(r, 5));
+    // ...and held again by a pass that read its queue before Kyle's newer Approve: that note is later than the approval.
+    await recordNote(db, { actionId: older, status: "submitted", actor: "executor:yahoo", note: "held: Yahoo returned 503", data: { held: true } });
+    const browser = browserThatSaves();
+    // Past the older row's retry wait, so it would be tried if it were still the lineup wanted.
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, now: new Date(Date.now() + HOLD_RETRY_MS + 1_000) });
+    expect(report.results).toEqual([
+      { actionId: newer, type: "set_lineup", outcome: "confirmed", note: expect.stringMatching(/saved and re-read/) },
+      { actionId: older, type: "set_lineup", outcome: "skipped", note: `superseded by ${newer}` },
+    ]);
+    expect(browser.posts).toHaveLength(1);
+    expect(new Map((await db.select().from(actions)).map((a) => [a.id, a.status]))).toEqual(new Map([[older, "expired"], [newer, "confirmed"]]));
     await close();
   });
   it("fails an unsupported type with an informational exception, and fails an expired approval without posting", async () => {
