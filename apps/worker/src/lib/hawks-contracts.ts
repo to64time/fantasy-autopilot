@@ -483,6 +483,10 @@ export async function contractReminders(db: Db, deps: { now: Date; notify: (p: R
         actor: CONTRACTS_ACTOR,
         note: `the contracts board's ${first}-day reminder`,
         explanation: { summary, todo: "Decide; if you act, post it on WordPress (an extension through his agent first), then tap Done. Skip if you let it pass.", deadline: { id: d.id, date: d.date, title: d.title }, call: item.call, name: item.name },
+        // A card back on the list after a night off it (its call flipped, a partial map moved the line): the row the
+        // board cancelled is made again as a new one, to-do and pushes alike (audit BUG-166). Never a row Kyle closed
+        // himself (Done, Skip): only the board's own cancel reopens.
+        reopenTerminal: (existing, ending) => existing.status === "cancelled" && ending?.actor === CONTRACTS_ACTOR,
       });
       if (recorded.created) {
         await transition(db, { actionId: recorded.action.id, from: "proposed", to: "alerted", actor: CONTRACTS_ACTOR, note: "on Kyle's to-do (by hand: Done / Skip)" });
