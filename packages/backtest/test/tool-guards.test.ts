@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type NflFitLike, buildOnLive, compareVersions, mergeNflFit, parseVersion, versionRefusal } from "../../../tools/lib/fit-guard";
 import { type RosterImportRow, isFullImport, latestFullImport, mergePastedTeam } from "../../../tools/lib/roster-merge";
-import { seedSeason } from "../../../tools/lib/seed-check";
+import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normalizeTeam } from "@fa/players";
+import { type SeedLeague, checkSeedLeagues, seedSeason } from "../../../tools/lib/seed-check";
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../../fixtures/models/${name}`, import.meta.url), "utf8"));
 
@@ -124,5 +125,60 @@ describe("db:seed's season (audit BUG-226)", () => {
     expect(seedSeason(" ")).toBe(2026);
     expect(seedSeason("2027")).toBe(2027);
     for (const bad of ["0", "abc", "2026.5", "26"]) expect(() => seedSeason(bad)).toThrow(/SEASON/);
+  });
+});
+
+describe("db:seed checks every league before its first write (audit BUG-228)", () => {
+  const players = new Map([["Josh Allen|QB", { id: "allen", name: "Josh Allen" }], ["Puka Nacua|WR", { id: "nacua", name: "Puka Nacua" }]]);
+  const lookup = (p: { name: string; position: string }) => players.get(`${p.name}|${p.position}`);
+  const byId = (id: string) => [...players.values()].find((p) => p.id === id);
+  const r = "leagues/x/ruleset.v1.json";
+  it("resolves every NFL league's preferences, skipping NBA leagues and leagues without any", () => {
+    const { preferences, problems } = checkSeedLeagues(
+      [
+        { id: "a", rulesetPath: r, preferences: { protectedPlayers: [{ name: "Josh Allen", position: "QB" }] }, automation: { set_lineup: "recommend" } },
+        { id: "b", rulesetPath: r },
+        { id: "hawks", sport: "nba", rulesetPath: r, preferences: { protectedPlayers: [{ name: "Nobody", position: "PG" }] } },
+      ],
+      lookup,
+      byId,
+    );
+    expect(problems).toEqual([]);
+    expect([...preferences.keys()]).toEqual(["a"]);
+    expect(preferences.get("a")!.protectedPlayerIds).toEqual(["allen"]);
+  });
+  it("a problem in a later league is found before anything is written, with every league's problems", () => {
+    const { problems } = checkSeedLeagues(
+      [
+        { id: "first", rulesetPath: r, preferences: { protectedPlayers: [{ name: "Josh Allen", position: "QB" }] } },
+        { id: "second", rulesetPath: r, preferences: { protectedPlayers: [{ name: "Not A Player", position: "RB" }], injuryOverrides: [{ player: "Ghost", position: "WR", outThrough: 9, pReturn: 0.5 }] } },
+        { id: "third", rulesetPath: r, preferences: { injuryOverrides: [{ player: "nacua", outThrough: 0, pReturn: 0.5 }] } },
+        { id: "fourth", rulesetPath: r, waivers: { alert: { day: "Someday", time: "18:00" } } },
+        { id: "fifth", rulesetPath: r, automation: { set_lineup: "always" as never }, automationAfterFirstSave: { teleport: "auto" } as never },
+      ],
+      lookup,
+      byId,
+    );
+    expect(problems).toHaveLength(6);
+    expect(problems[0]).toMatch(/^second: protected players not found.*Not A Player/);
+    expect(problems[1]).toMatch(/^second: injury-override players not found.*Ghost/);
+    expect(problems[2]).toMatch(/^third: .*outThrough must be a positive week number/);
+    expect(problems[3]).toMatch(/^fourth: .*the day must be one of/);
+    expect(problems[4]).toMatch(/^fifth: automation: unknown level "always" for set_lineup/);
+    expect(problems[5]).toMatch(/^fifth: automationAfterFirstSave: unknown action type "teleport"/);
+  });
+  it("leagues.json as committed checks out against the committed crosswalk", () => {
+    const cfg = JSON.parse(readFileSync(new URL("../../../leagues/leagues.json", import.meta.url), "utf8")) as { leagues: SeedLeague[] };
+    const index = indexFromCrosswalkFile(fixtureCrosswalkPath(seedSeason(undefined)));
+    const { preferences, problems } = checkSeedLeagues(
+      cfg.leagues,
+      (p) => {
+        const pos = normalizePosition(p.position);
+        return pos ? index.byExactName(p.name, pos, normalizeTeam(p.team)) : undefined;
+      },
+      (id) => index.get(id),
+    );
+    expect(problems).toEqual([]);
+    expect(preferences.has("hypeseason")).toBe(true);
   });
 });
