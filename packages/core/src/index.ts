@@ -97,14 +97,39 @@ export const APPROVAL_TRANSITIONS: Readonly<Record<ApprovalDecision, ReadonlyArr
 export const AUTOMATION_LEVELS = ["off", "observe", "recommend", "approve", "auto"] as const;
 export type AutomationLevel = (typeof AUTOMATION_LEVELS)[number];
 
-/** JSON with object keys sorted at every level, so equal content always hashes the same. */
+/**
+ * JSON with object keys sorted at every level, so equal content always hashes the same. Plain JSON only: a Date, Map,
+ * Set or other class instance, an undefined array element, a non-finite number, a function, a symbol or a bigint throws
+ * (audit BUG-206: they used to read as `{}`, `[]` or `null`, so two different moves could share an idempotency key). An
+ * object property that is undefined is left out, as JSON leaves it out.
+ */
 export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, v]) => v !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`;
+  return canonical(value, "");
+}
+
+function canonical(value: unknown, path: string): string {
+  const notJson = (what: string) => new TypeError(`canonicalJson: ${path || "the value"} is not plain JSON (${what})`);
+  if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw notJson(String(value));
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    // Array.from visits holes as undefined, so a sparse array is refused like an undefined element.
+    return `[${Array.from(value, (v: unknown, i) => {
+      if (v === undefined) throw notJson(`element ${i} is undefined`);
+      return canonical(v, `${path}[${i}]`);
+    }).join(",")}]`;
+  }
+  if (typeof value === "object") {
+    const proto: unknown = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) throw notJson(`a ${(value as { constructor?: { name?: string } }).constructor?.name || "non-plain object"}`);
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v, path ? `${path}.${k}` : k)}`).join(",")}}`;
+  }
+  throw notJson(typeof value);
 }
 
 export function sha256Hex(text: string): string {

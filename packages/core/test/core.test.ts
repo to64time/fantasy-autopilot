@@ -19,6 +19,25 @@ describe("idempotency keys", () => {
 
   it("canonical JSON sorts nested keys and keeps array order", () => {
     expect(canonicalJson({ b: 1, a: { d: [2, 1], c: null } })).toBe('{"a":{"c":null,"d":[2,1]},"b":1}');
+    // An object property that is undefined is left out, as JSON does; a plain object from JSON.parse or a null prototype is fine.
+    expect(canonicalJson({ a: 1, tipoff: undefined })).toBe('{"a":1}');
+    expect(canonicalJson(JSON.parse('{"x":[1,"y",true,{"z":-0.5}]}'))).toBe('{"x":[1,"y",true,{"z":-0.5}]}');
+    expect(canonicalJson(Object.assign(Object.create(null) as object, { k: "v" }))).toBe('{"k":"v"}');
+  });
+
+  it("canonical JSON refuses what is not JSON, so two different moves can never share a key (audit BUG-206)", () => {
+    // Each of these used to collide: two Dates and a Map read "{}", [undefined] read "[]", NaN read "null".
+    expect(() => canonicalJson({ a: new Date(0) })).toThrow(/not plain JSON/);
+    expect(() => canonicalJson({ a: new Map([["k", 1]]) })).toThrow(/not plain JSON/);
+    expect(() => canonicalJson({ a: new Set([1]) })).toThrow(/not plain JSON/);
+    expect(() => canonicalJson([undefined])).toThrow(/not plain JSON/);
+    expect(() => canonicalJson({ a: [1, undefined] })).toThrow(/not plain JSON/);
+    expect(() => canonicalJson({ a: Number.NaN })).toThrow(/not plain JSON/);
+    expect(() => canonicalJson({ a: Number.POSITIVE_INFINITY })).toThrow(/not plain JSON/);
+    expect(() => canonicalJson({ a: () => 1 })).toThrow(/not plain JSON/);
+    expect(() => canonicalJson({ a: 1n })).toThrow(/not plain JSON/);
+    expect(() => canonicalJson(undefined)).toThrow(/not plain JSON/);
+    expect(() => idempotencyKey({ leagueId: "hawks", period: { season: 2027, date: "2026-11-24" }, type: "set_lineup", payload: { tipoff: new Date(0) } })).toThrow(/payload\.tipoff/);
   });
 
   it("period keys", () => {
