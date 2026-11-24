@@ -19,6 +19,8 @@ describe("signInFirst", () => {
     expect(res.status).toBe(307);
     expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
     expect(next(res)).toBe("/l/hawks/brainstorm");
+    // With its query: a shared Trades link comes back with the trade loaded (audit section 5, item 14).
+    expect(next(signInFirst(req("/l/hawks/trades?team=MIA&give=a,b")))).toBe("/l/hawks/trades?team=MIA&give=a,b");
   });
   it("sends a button's post to the sign-in page with a 303, back to the page it was tapped on", () => {
     const res = signInFirst(req("/api/act/decideMove", "POST", `${SITE}/l/hawks/league?team=MIA`));
