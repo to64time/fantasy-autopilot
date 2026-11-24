@@ -185,12 +185,15 @@ export const ESPN_INJURIES_PAGE = "https://www.espn.com/nba/injuries";
 export async function loadEspnLiveInjuries(deps: { connect?: () => Promise<JsonBrowser>; now?: Date; userAgent?: string } = {}): Promise<{ live?: NonNullable<HawksSources["liveInjuries"]>; record: Record<string, unknown>; error?: string }> {
   const fetchedAt = deps.now ?? new Date();
   let json: unknown;
+  let rows: NbaLiveInjury[] | undefined;
   try {
     json = await fetchJsonInBrowser(SOURCES.espnNbaInjuriesLive.url({ season: 0 }), { connect: deps.connect, userAgent: "userAgent" in deps ? deps.userAgent : env.fantraxUserAgent(), via: ESPN_INJURIES_PAGE });
+    // The parse inside the try too (audit BUG-168): an answer it cannot read is this run's error, never a failed plan.
+    rows = parseEspnLiveInjuries(json, fetchedAt);
   } catch (e) {
-    return { record: { fetchedAt: fetchedAt.toISOString(), error: (e as Error).message }, error: (e as Error).message };
+    const raw = json !== undefined ? { raw: String(JSON.stringify(json)).slice(0, 100_000) } : {};
+    return { record: { fetchedAt: fetchedAt.toISOString(), error: (e as Error).message, ...raw }, error: (e as Error).message };
   }
-  const rows = parseEspnLiveInjuries(json, fetchedAt);
   if (!rows) {
     // Unrecognized: keep enough of the answer to see its shape.
     return { record: { fetchedAt: fetchedAt.toISOString(), error: "unrecognized answer", raw: JSON.stringify(json).slice(0, 100_000) }, error: "ESPN's live list was not in the expected shape" };

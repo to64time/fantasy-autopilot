@@ -221,5 +221,28 @@ describe("ESPN's live injury list", () => {
     expect(parseEspnLiveInjuries({ injuries: [{ id: "1", injuries: [] }] }, fetchedAt)).toBeUndefined();
     expect(parseEspnLiveInjuries("<html>", fetchedAt)).toBeUndefined();
   });
+  it("odd entries never throw (audit BUG-168): a numeric return date, null or non-object entries and teams, a numeric link", () => {
+    const odd = {
+      injuries: [
+        null,
+        7,
+        {
+          id: "1",
+          injuries: [
+            null,
+            "x",
+            42,
+            { date: "2026-10-24T21:12Z", status: "Out", athlete: { id: "9", displayName: "Numeric Date" }, details: { fantasyStatus: { abbreviation: "OUT" }, returnDate: 20261201 } },
+            { date: "2026-10-24T21:12Z", status: "Out", athlete: { displayName: "Odd Link", links: [{ href: 5 }, null, { href: "https://www.espn.com/nba/player/_/id/77/x" }] }, details: null },
+            { status: "Day-To-Day", athlete: null, details: "n/a" },
+          ],
+        },
+      ],
+    };
+    const rows = parseEspnLiveInjuries(odd, fetchedAt)!;
+    expect(rows.map((r) => r.athleteId)).toEqual(["9", "77"]);
+    expect(rows[0]).toMatchObject({ fantasyStatus: "OUT", returnDate: undefined });
+    expect(rows[1]).toMatchObject({ fantasyStatus: "OUT", asOf: "2026-10-24" });
+  });
 });
 

@@ -122,4 +122,11 @@ describe("loadEspnLiveInjuries", () => {
     expect(odd.error).toMatch(/expected shape/);
     expect(odd.record).toMatchObject({ error: "unrecognized answer", raw: '{"items":[]}' });
   });
+  it("odd entries in ESPN's answer (a numeric return date, a null entry) never throw out of the run (audit BUG-168)", async () => {
+    const answer = { injuries: [null, { id: "1", injuries: [null, { date: "2026-10-24T21:12Z", status: "Out", athlete: { id: "9", displayName: "P" }, details: { fantasyStatus: { abbreviation: "OUT" }, returnDate: 20261201 } }] }] };
+    const r = await loadEspnLiveInjuries({ connect: browser({ [API]: { status: 200, body: JSON.stringify(answer) } }).connect, now, userAgent: undefined });
+    expect(r.error).toBeUndefined();
+    expect(r.live?.byAthlete.get("9")).toMatchObject({ fantasyStatus: "OUT", returnDate: undefined });
+    expect(r.record).toMatchObject({ players: 1 });
+  });
 });
