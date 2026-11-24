@@ -170,11 +170,20 @@ describe("hawksPlanBookings", () => {
 
 describe("hawksPreTipBooking", () => {
   const nine = new Date("2026-10-24T16:00:00Z"); // Sat Oct 24, 09:00 PDT
-  it("books 30 minutes before my first tip-off still ahead, keyed like the other plan runs", () => {
-    const b = hawksPreTipBooking([undefined, new Date("2026-10-25T02:30:00Z"), new Date("2026-10-24T23:00:00Z"), new Date("2026-10-24T15:00:00Z")], nine, tz, "hawks");
+  it("books 30 minutes before my first tip-off of the day, keyed like the other plan runs", () => {
+    const b = hawksPreTipBooking([undefined, new Date("2026-10-25T02:30:00Z"), new Date("2026-10-24T23:00:00Z")], nine, tz, "hawks");
     expect(b).toEqual({ at: new Date("2026-10-24T22:30:00Z"), reason: "15:30 pre-tip plan", idempotencyKey: "hawks|plan|2026-10-24T22:30:00.000Z" });
     // The 15:00 run sees the same first tip-off: the same key, so one run.
-    expect(hawksPreTipBooking([new Date("2026-10-24T23:00:00Z")], new Date("2026-10-24T22:00:00Z"), tz, "hawks")!.idempotencyKey).toBe(b!.idempotencyKey);
+    expect(hawksPreTipBooking([new Date("2026-10-24T23:00:00Z"), new Date("2026-10-25T02:30:00Z")], new Date("2026-10-24T22:00:00Z"), tz, "hawks")!.idempotencyKey).toBe(b!.idempotencyKey);
+  });
+  it("one pre-tip run a day: the 15:00 run on a matinee day books none for a later tip-off (Kyle, Nov 24 2026; audit BUG-224)", () => {
+    // Tip-offs at 12:00, 16:00 and 19:00 PT: the 9:00 run books 11:30; the 15:00 run, past the first tip-off, books nothing.
+    const tips = [new Date("2026-10-24T19:00:00Z"), new Date("2026-10-24T23:00:00Z"), new Date("2026-10-25T02:00:00Z")];
+    expect(hawksPreTipBooking(tips, nine, tz, "hawks")).toEqual({ at: new Date("2026-10-24T18:30:00Z"), reason: "11:30 pre-tip plan", idempotencyKey: "hawks|plan|2026-10-24T18:30:00.000Z" });
+    expect(hawksPreTipBooking(tips, new Date("2026-10-24T22:00:00Z"), tz, "hawks")).toBeUndefined();
+    // Nor does the 11:30 run itself, nor a 9:00 run whose first tip-off came before it (the 4 AM planner's early run covered it).
+    expect(hawksPreTipBooking(tips, new Date("2026-10-24T18:30:00Z"), tz, "hawks")).toBeUndefined();
+    expect(hawksPreTipBooking([new Date("2026-10-24T15:00:00Z"), ...tips], nine, tz, "hawks")).toBeUndefined();
   });
   it("none without a game ahead, when the instant is past, or within 15 minutes of the 9:00 / 15:00 runs", () => {
     expect(hawksPreTipBooking([], nine, tz, "hawks")).toBeUndefined();
