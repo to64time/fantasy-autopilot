@@ -102,6 +102,24 @@ describe("dailyBookings", () => {
     expect(none.map((x) => x.reason)).toEqual(["Sunday 8:30 plan"]);
     expect(none[0]!.lockSlot).toBeUndefined();
   });
+  it("a day with a single kickoff slot gets its T-90 even when the 4 AM roster has none of my players (audit BUG-225)", () => {
+    // Thursday night: a pickup of a BUF or LA player made that morning still gets its late-scratch check, lock checks
+    // and cloud read; the slot names every game in it, and its key is the one a roster with a BUF player books.
+    const thuNow = new Date("2026-10-15T11:00:00Z");
+    const thu = dailyBookings({ games, now: thuNow, league, tz, myNflTeams: new Set(["KC"]) });
+    expect(thu.map((x) => [x.reason, at(x), x.lockSlot?.games])).toEqual([["T-90 BUF@LA", "2026-10-15T22:45:00.000Z", "BUF@LA"]]);
+    expect(thu[0]!.idempotencyKey).toBe(dailyBookings({ games, now: thuNow, league, tz, myNflTeams: new Set(["BUF"]) })[0]!.idempotencyKey);
+    expect(lockCheckBookings(thu, thuNow, "hypeseason").map((c) => c.slot)).toEqual(["BUF@LA"]);
+    expect(cloudReadBookings(thu, thuNow, "hypeseason")).toHaveLength(1);
+    // Monday night likewise.
+    expect(dailyBookings({ games, now: new Date("2026-10-19T11:00:00Z"), league, tz, myNflTeams: new Set(["KC"]) }).map((x) => x.reason)).toEqual(["T-90 HOU@SF"]);
+    // A day with two kickoff slots (a December Saturday, or Sunday above) keeps the roster filter.
+    const sat = [game(15, "A", "B", "2026-12-19T18:00:00Z"), game(15, "C", "D", "2026-12-19T21:30:00Z")];
+    expect(dailyBookings({ games: sat, now: new Date("2026-12-19T12:00:00Z"), league: { id: "x" }, tz, myNflTeams: new Set(["KC"]) })).toEqual([]);
+    expect(dailyBookings({ games: sat, now: new Date("2026-12-19T12:00:00Z"), league: { id: "x" }, tz, myNflTeams: new Set(["D"]) }).map((x) => x.reason)).toEqual(["T-90 C@D"]);
+    // Once the day's only game has kicked off, nothing (its slot is still counted as that day's one slot).
+    expect(dailyBookings({ games, now: new Date("2026-10-16T00:20:00Z"), league, tz, myNflTeams: new Set(["KC"]) }).map((x) => x.reason)).toEqual([]);
+  });
   it("keys each run on its own instant: an evening re-run and the next 4 AM run book the same runs once", () => {
     const evening = dailyBookings({ games, now: new Date("2026-10-18T04:00:00Z"), league, tz }); // Sat Oct 17, 21:00 PDT
     const morning = dailyBookings({ games, now: new Date("2026-10-18T11:00:00Z"), league, tz }); // Sun Oct 18, 04:00 PDT

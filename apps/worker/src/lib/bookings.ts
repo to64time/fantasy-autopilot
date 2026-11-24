@@ -3,8 +3,8 @@
  * Pure, so it can be tested on a synthetic schedule; `daily-planner` only triggers what this returns.
  *   - the week is that of the next game not yet kicked off;
  *   - T-90 before every kickoff slot of that week in the window that involves one of my rostered players
- *     (`myNflTeams`; every slot when it is not given), the late-scratch check; at once when that time has passed and
- *     the kickoff has not (audit BUG-058);
+ *     (`myNflTeams`; every slot when it is not given; and the slot of a day that has only one, whatever the roster:
+ *     audit BUG-225), the late-scratch check; at once when that time has passed and the kickoff has not (audit BUG-058);
  *   - the Sunday 08:30 full plan when today is Sunday in the league's time zone; when the early slot's T-90 falls on it,
  *     that one run stands in for both (audit BUG-057);
  *   - the waiver run on the league's configured evening (leagues.json → waivers.alert) when it falls in the window.
@@ -56,13 +56,28 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
     const p = localParts(at, tz);
     return p.weekday === "Sun" ? localInstant(p.date, SUNDAY_PLAN_TIME, tz) : undefined;
   };
+  // Each day's kickoff slots in the league's time zone (every regular-season game of the week, kicked off or not), for
+  // the days with a single slot below.
+  const slotsByDay = new Map<string, Set<number>>();
+  for (const g of games) {
+    if (g.gameType !== "REG" || g.week !== week) continue;
+    const day = localParts(g.kickoff, tz).date;
+    slotsByDay.set(day, (slotsByDay.get(day) ?? new Set<number>()).add(g.kickoff.getTime()));
+  }
   let sundayBooked = false;
   for (const g of upcoming) {
     if (g.week !== week || g.kickoff >= dayEnd) continue;
     const due = new Date(g.kickoff.getTime() - T_MINUS_MINUTES * 60_000);
     if (seen.has(due.getTime())) continue; // one run per kickoff slot, not per game
     seen.add(due.getTime());
-    const slot = upcoming.filter((o) => o.week === week && o.kickoff.getTime() === g.kickoff.getTime() && involvesMe(o));
+    const atKickoff = upcoming.filter((o) => o.week === week && o.kickoff.getTime() === g.kickoff.getTime());
+    let slot = atKickoff.filter(involvesMe);
+    // A day with a single kickoff slot (Thursday, most Mondays, a lone Saturday game) gets its T-90 whatever the 4 AM
+    // roster holds (audit BUG-225): a pickup made that morning for that game would otherwise get no late-scratch check,
+    // lock check or cloud read. Sundays and other days with several slots keep the roster filter (the 8:30 plan runs
+    // anyway). About one or two more T-90s a week, each with its lock checks and, under YAHOO_CLOUD, about one
+    // Browserless unit for the read before it.
+    if (!slot.length && slotsByDay.get(localParts(g.kickoff, tz).date)?.size === 1) slot = atKickoff;
     if (!slot.length) continue;
     const games = slot.map((o) => `${o.away}@${o.home}`).join(" ");
     // A T-90 whose time has passed while its kickoff is still ahead (the 4 AM planner firing late before a London game's

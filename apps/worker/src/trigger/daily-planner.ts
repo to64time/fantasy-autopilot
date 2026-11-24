@@ -103,7 +103,8 @@ export const dailyPlanner = schedules.task({
       for (const entry of games ? nflLeagues : []) {
         const league = planLeague(entry);
         try {
-          // T-90 runs only before kickoffs that involve one of my rostered players; every kickoff when no import exists yet.
+          // T-90 runs only before kickoffs that involve one of my rostered players; every kickoff when no import exists yet,
+          // and the slot of a day with a single kickoff slot whatever the roster (a pickup that morning; audit BUG-225).
           let myNflTeams: ReadonlySet<string> | undefined;
           try {
             const mine = (await latestRosters(db, league.id)).get(league.myTeam) ?? [];
