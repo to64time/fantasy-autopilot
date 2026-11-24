@@ -27,6 +27,35 @@ describe("the Hawks' cap block", () => {
     expect(loadRuleset(bad).issues.map((i) => i.code)).toContain("cap-bands");
   });
 
+  it("BUG-217: checks the rookie-option and disputed-deadline citations and the provision they name", () => {
+    const options = structuredClone(raw);
+    options.cap.rookieOptionsDue.source.source = "no-such-source";
+    expect(loadRuleset(options)).toMatchObject({ ok: false, issues: expect.arrayContaining([expect.objectContaining({ code: "unknown-source", ids: ["cap.rookieOptionsDue"] })]) });
+    const deadline = structuredClone(raw);
+    deadline.trades.disputedEarlierDeadline.source.source = "no-such-source";
+    expect(loadRuleset(deadline)).toMatchObject({ ok: false, issues: expect.arrayContaining([expect.objectContaining({ code: "unknown-source", ids: ["trades.disputedEarlierDeadline"] })]) });
+    const provision = structuredClone(raw);
+    provision.trades.disputedEarlierDeadline.provision = "no-such-provision";
+    expect(loadRuleset(provision)).toMatchObject({ ok: false, issues: expect.arrayContaining([expect.objectContaining({ code: "unknown-provision", ids: ["no-such-provision"] })]) });
+  });
+
+  it("BUG-217: dates are YYYY-MM-DD, so they compare as dates", () => {
+    for (const set of [
+      (r: typeof raw) => { r.trades.deadline = "1/15/2027"; },
+      (r: typeof raw) => { r.trades.disputedEarlierDeadline.date = "2026-12-1"; },
+      (r: typeof raw) => { r.effective.fromDate = "Oct 20 2026"; },
+    ]) {
+      const bad = structuredClone(raw);
+      set(bad);
+      expect(loadRuleset(bad)).toMatchObject({ ok: false, issues: [expect.objectContaining({ code: "shape" })] });
+    }
+    // No deadline at all stays allowed.
+    const none = structuredClone(raw);
+    none.trades.deadline = null;
+    delete none.trades.disputedEarlierDeadline;
+    expect(loadRuleset(none).ok).toBe(true);
+  });
+
   it("agrees with FODS's My Team space figures of Oct 20 (payroll 199,446,757)", () => {
     const s = capSheet(cap, 199_446_757);
     const room = Object.fromEntries(s.lines.map((l) => [l.id, l.room]));
