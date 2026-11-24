@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { actions, history, leagues, snapshots, transition } from "@fa/db";
+import { SITE_ACTOR } from "@fa/core";
+import { actions, history, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { planReopenRule, recordPlan, stampAlertedRows, type Plan } from "../src/index";
 
@@ -100,22 +101,54 @@ describe("recordPlan", () => {
   it("BUG-132: a newer plan's pickup closes the week's older pickup still waiting that shares its add or drop", async () => {
     const { db, close } = await openMemoryDb();
     await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" });
-    const stream = (add: string, drop: string): Plan => ({ ...plan, intents: [{ type: "add_drop", payload: { add, drop, position: "DEF" }, summary: `DEF: add ${add}, drop ${drop}` }] });
-    const first = await recordPlan(db, stream("DEF:A", "DEF:X"), { mode: "recommend" });
-    const other = await recordPlan(db, stream("K:1", "K:2"), { mode: "recommend" });
-    expect(first.superseded ?? other.superseded).toBeUndefined();
+    const pick = (add: string, drop: string, position = "DEF") => ({ type: "add_drop" as const, payload: { add, drop, position }, summary: `${position}: add ${add}, drop ${drop}` });
+    const stream = (...picks: ReturnType<typeof pick>[]): Plan => ({ ...plan, intents: picks });
+    const k = pick("K:1", "K:2", "K");
+    const first = await recordPlan(db, stream(pick("DEF:A", "DEF:X"), k), { mode: "recommend" });
+    expect(first.superseded).toBeUndefined();
     // The same plan again supersedes nothing; a new stream for the same dropped player closes the older row only.
-    expect((await recordPlan(db, stream("DEF:A", "DEF:X"), { mode: "recommend" })).superseded).toBeUndefined();
-    const second = await recordPlan(db, stream("DEF:B", "DEF:X"), { mode: "recommend" });
+    expect((await recordPlan(db, stream(pick("DEF:A", "DEF:X"), k), { mode: "recommend" })).superseded).toBeUndefined();
+    const second = await recordPlan(db, stream(pick("DEF:B", "DEF:X"), k), { mode: "recommend" });
     expect(second.superseded).toEqual([first.actions[0]!.id]);
     const status = new Map((await db.select().from(actions)).map((r) => [r.id, r.status]));
     expect(status.get(first.actions[0]!.id)).toBe("cancelled");
-    expect(status.get(other.actions[0]!.id)).toBe("proposed");
+    expect(status.get(first.actions[1]!.id)).toBe("proposed");
+    expect(second.actions[1]!.id).toBe(first.actions[1]!.id);
     expect(status.get(second.actions[0]!.id)).toBe("proposed");
     expect((await history(db, first.actions[0]!.id)).at(-1)!.note).toMatch(/^superseded by .* a newer plan's pickup with the same player/);
     // An approved one is the executor's, never closed here.
     await transition(db, { actionId: second.actions[0]!.id, from: "proposed", to: "submitted", actor: "kyle:site" });
-    expect((await recordPlan(db, stream("DEF:C", "DEF:X"), { mode: "recommend" })).superseded).toBeUndefined();
+    expect((await recordPlan(db, stream(pick("DEF:C", "DEF:X"), k), { mode: "recommend" })).superseded).toBeUndefined();
+    await close();
+  });
+
+  it("BUG-195: a newer plan closes every planner pickup of the week still waiting that it no longer proposes, shared player or not", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" });
+    const pick = (add: string, drop: string, position = "DEF") => ({ type: "add_drop" as const, payload: { add, drop, position }, summary: `${position}: add ${add}, drop ${drop}` });
+    const first = await recordPlan(db, { ...plan, intents: [pick("DEF:A", "DEF:X"), pick("K:1", "K:2", "K"), pick("WR:1", "RB:9", "WR")] }, { mode: "recommend" });
+    const [def, kick, wr] = first.actions.map((a) => a.id) as [string, string, string];
+    // Kyle answered the WR pickup's alert on the site (still waiting on his second Approve): his, never closed here.
+    await transition(db, { actionId: wr, from: "proposed", to: "awaiting_approval", actor: SITE_ACTOR, note: "drops a valuable player: one more Approve" });
+    // A move Kyle built himself on the site, and another week's planner pickup: neither is this plan's to close.
+    const own = await recordIntent(db, { leagueId: "hypeseason", period: plan.period, type: "add", payload: { add: "TE:7", drop: null, position: "TE" }, actor: SITE_ACTOR });
+    const lastWeek = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 5 }, type: "add_drop", payload: { add: "DEF:Q", drop: "DEF:X", position: "DEF" }, actor: "planner" });
+    // The DEF edge is gone and nothing replaces it: a plan with only the K stream (and its lineup).
+    const later = await recordPlan(db, { ...plan, intents: [plan.intents[0]!, pick("K:1", "K:2", "K")] }, { mode: "recommend" });
+    expect(later.superseded).toEqual([def]);
+    const status = new Map((await db.select().from(actions)).map((r) => [r.id, r.status]));
+    expect(status.get(def)).toBe("cancelled");
+    expect(status.get(kick)).toBe("proposed");
+    expect(status.get(wr)).toBe("awaiting_approval");
+    expect(status.get(own.action.id)).toBe("proposed");
+    expect(status.get(lastWeek.action.id)).toBe("proposed");
+    expect((await history(db, def)).at(-1)).toMatchObject({ actor: "planner", note: "superseded: a newer plan no longer proposes this pickup" });
+    // A plan with no pickup at all closes the K stream too.
+    expect((await recordPlan(db, { ...plan, intents: [plan.intents[0]!] }, { mode: "recommend" })).superseded).toEqual([kick]);
+    // Observe mode closes nothing of the recommending runs'.
+    const again = await recordPlan(db, { ...plan, intents: [pick("DEF:B", "DEF:Y")] }, { mode: "recommend" });
+    expect((await recordPlan(db, { ...plan, intents: [] }, { mode: "observe" })).superseded).toBeUndefined();
+    expect((await db.select().from(actions)).find((r) => r.id === again.actions[0]!.id)!.status).toBe("proposed");
     await close();
   });
 });
