@@ -7,6 +7,7 @@ import {
   easternToInstant,
   injuriesByPlayer,
   isFresh,
+  num,
   oddsApiUrl,
   parseCsv,
   parseEcrHistoryWeekly,
@@ -26,6 +27,15 @@ import {
 } from "../src/index";
 
 const fx = (name: string) => readFileSync(new URL(`../../../fixtures/ingest/${name}`, import.meta.url), "utf8");
+
+describe("csv numbers (audit BUG-213)", () => {
+  it("reads decimals only: a blank cell is missing, not 0, and hex or words are not numbers", () => {
+    const v = (cell: string) => num({ x: cell }, "x");
+    expect([v("12"), v(" 12 "), v("-3.5"), v("+2"), v("0.5"), v(".5"), v("5."), v("1e-05"), v("2.5E3")]).toEqual([12, 12, -3.5, 2, 0.5, 0.5, 5, 1e-5, 2500]);
+    expect([v(" "), v(""), v("NA"), v(" NA "), v("0x10"), v("0b11"), v("0o7"), v("Infinity"), v("NaN"), v("1,000"), v("12abc"), v("-")]).toEqual(new Array(12).fill(undefined));
+    expect(num({}, "x")).toBeUndefined();
+  });
+});
 
 describe("schedule and lines", () => {
   const games = parseGames(parseCsv(fx("games-2026-w01-w06.csv")), 2026);
