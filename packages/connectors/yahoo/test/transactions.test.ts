@@ -218,7 +218,10 @@ describe("addDrop", () => {
     for (const kind of ["add_drop", "waiver_claim"] as const) {
       const pending = new RecordedBrowser({ ...pages([faRow(fa, "W (Wed)")]), [teamUrl]: renderTeamPage(team6, index, { pendingClaims: [fa.yahooId!] }) });
       expect(await addDrop(pending, { ...base(), kind, add: fa.id, drop: benchWr.id, claimIfOnWaivers: true, claimedByOtherMoves: [fa.id] })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/already pending on Yahoo \(an earlier move\)/) });
-      expect(await addDrop(pending, { ...base(), kind, add: fa.id, drop: benchWr.id, claimIfOnWaivers: true, claimedByOtherMoves: [fa2.id] })).toMatchObject({ outcome: "confirmed", posted: false, claim: true, added: fa.id, dropped: benchWr.id });
+      // Its drop is not on the page, so it is not claimed as this row's (audit BUG-190): `dropped` stays empty.
+      const own = await addDrop(pending, { ...base(), kind, add: fa.id, drop: benchWr.id, claimIfOnWaivers: true, claimedByOtherMoves: [fa2.id] });
+      expect(own).toMatchObject({ outcome: "confirmed", posted: false, claim: true, added: fa.id, alreadyPending: true });
+      expect(own).not.toHaveProperty("dropped", benchWr.id);
       expect(pending.posts).toEqual([]);
     }
     // A stream (never filed as a claim) does not take someone's pending claim for its own.

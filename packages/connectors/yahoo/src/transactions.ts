@@ -72,7 +72,14 @@ export interface TransactionInput {
  * write never happened, or Kyle made it himself); nothing was sent (audit BUG-043).
  */
 export type TransactionResult =
-  | { outcome: "confirmed"; posted: boolean; url: string; verifiedAt: Date; added?: string; dropped?: string; claim: boolean }
+  | {
+      outcome: "confirmed"; posted: boolean; url: string; verifiedAt: Date; added?: string; dropped?: string; claim: boolean;
+      /**
+       * Confirmed from a claim for the player already pending on Yahoo, nothing posted: which player that claim drops is not
+       * on the page, so `dropped` is left empty (audit BUG-190: it may be a claim Kyle filed by hand with another drop).
+       */
+      alreadyPending?: true;
+    }
   | { outcome: "failed"; posted: boolean; url: string; reason: string; detail?: unknown };
 
 function fail(url: string, posted: boolean, reason: string, detail?: unknown): TransactionResult {
@@ -121,14 +128,15 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   const addYahooId = rec?.yahooId;
   const addName = rec?.name ?? input.add;
   /**
-   * A waiver claim for the player to add, pending on this page: this move's own earlier save (its ledger write cut off),
-   * confirmed as a claim with nothing posted; or another of our moves' claim, never filed again (a second post could leave
-   * two claims with different drops). Undefined when no pending claim names him.
+   * A waiver claim for the player to add, pending on this page: this move's own earlier save (its ledger write cut off) or
+   * one Kyle filed by hand, confirmed as a claim with nothing posted (its drop is not on the page, so none is named:
+   * audit BUG-190); or another of our moves' claim, never filed again (a second post could leave two claims with
+   * different drops). Undefined when no pending claim names him.
    */
   const pendingClaimFor = (addId?: string): TransactionResult | undefined => {
     if (!pendingOnPage.some((k) => rowIs({ key: k, yahooId: k }, input.add!, addYahooId) || (addId !== undefined && k === addId))) return undefined;
     if (input.claimedByOtherMoves?.includes(input.add!)) return fail(url, false, `a waiver claim for ${addName} is already pending on Yahoo (an earlier move); nothing posted`);
-    return { outcome: "confirmed", posted: false, url, verifiedAt: readAt, added: input.add, dropped: input.drop, claim: true };
+    return { outcome: "confirmed", posted: false, url, verifiedAt: readAt, added: input.add, claim: true, alreadyPending: true };
   };
 
   // 1b. Already done? A save of this move whose ledger write never happened (the PC slept or was stopped between the post

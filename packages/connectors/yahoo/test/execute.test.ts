@@ -389,7 +389,11 @@ describe("executeSubmitted", () => {
     const claim = await submitted(db, "add_drop", { add: fa2!.id, drop: bench.id, position: "WR" }, undefined, { expected: { gainRos: 20 } });
     const claimPage = new RecordedBrowser({ [url]: renderTeamPage(team6, index, { pendingClaims: [fa2!.yahooId!] }) });
     const r2 = await executeSubmitted(db, claimPage, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
-    expect(r2.results.find((r) => r.actionId === claim)).toMatchObject({ outcome: "confirmed", note: expect.stringMatching(new RegExp(`^${WAIVER_CLAIM_NOTE} for ${fa2!.id} \\(dropping ${bench.id}\\); pending until Yahoo runs waivers; already on Yahoo before any save`)) });
+    // Which player that pending claim drops is not on the page: the note says so, and never names this row's drop as its
+    // own (audit BUG-190: a claim Kyle filed by hand for the same player may drop someone else).
+    const claimNote = r2.results.find((r) => r.actionId === claim)!;
+    expect(claimNote).toMatchObject({ outcome: "confirmed", note: expect.stringMatching(new RegExp(`^${WAIVER_CLAIM_NOTE} for ${fa2!.id}: a claim for him is already pending on Yahoo \\(an earlier save of this move, or made by hand\\); its drop was not checked \\(this move would drop ${bench.id}\\); pending until Yahoo runs waivers; nothing posted$`)) });
+    expect(claimNote.note).not.toMatch(/\(dropping /);
     expect(claimPage.posts).toEqual([]);
     // Another row asking for the same claim: that pending claim is the first row's, so this one is not taken as placed.
     const again = await submitted(db, "add_drop", { add: fa2!.id, drop: caleb.id, position: "WR" }, undefined, { expected: { gainRos: 18 } });

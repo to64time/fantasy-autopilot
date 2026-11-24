@@ -463,9 +463,13 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
     // Not posted: the first read already showed the move (an earlier save of it cut off before its ledger write, or made
     // by hand). Confirmed from that read; "nothing posted" in the note is what the push reads (audit BUG-043).
     const already = result.posted ? "" : "; already on Yahoo before any save (an earlier save of this move, or made by hand), nothing posted";
-    const note = result.claim
-      ? `${WAIVER_CLAIM_NOTE} for ${result.added}${result.dropped ? ` (dropping ${result.dropped})` : ""}; pending until Yahoo runs waivers${already}`
-      : `${result.added ? `added ${result.added}` : ""}${result.added && result.dropped ? ", " : ""}${result.dropped ? `dropped ${result.dropped}` : ""}${already || "; re-read shows it"}`;
+    // A claim already pending for the player (nothing posted): which player it drops is not on the page, so this row's
+    // drop is never named as its own (audit BUG-190).
+    const note = result.claim && result.alreadyPending
+      ? `${WAIVER_CLAIM_NOTE} for ${result.added}: a claim for him is already pending on Yahoo (an earlier save of this move, or made by hand); its drop was not checked${payload.drop ? ` (this move would drop ${payload.drop})` : ""}; pending until Yahoo runs waivers; nothing posted`
+      : result.claim
+        ? `${WAIVER_CLAIM_NOTE} for ${result.added}${result.dropped ? ` (dropping ${result.dropped})` : ""}; pending until Yahoo runs waivers${already}`
+        : `${result.added ? `added ${result.added}` : ""}${result.added && result.dropped ? ", " : ""}${result.dropped ? `dropped ${result.dropped}` : ""}${already || "; re-read shows it"}`;
     // A stream says where the added player starts (audit BUG-030): Kyle approved "add X, start him at K", and Yahoo puts
     // an added player on the bench, so the slot would score nothing. Only after an add Yahoo shows (never a claim).
     // The add is confirmed first, from its own re-read (audit BUG-091: a stopping error in the start step used to fail a
