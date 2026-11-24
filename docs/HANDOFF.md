@@ -1,4 +1,4 @@
-# Handoff — Mon Nov 23, 2026, 12:50 PM PST
+# Handoff — Mon Nov 23, 2026, 5:20 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4n). Kyle's decisions: `docs/DECISIONS.md`.
@@ -16,7 +16,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Broken or waiting
 - **FODS itself serves My Team with 1 row of 13** (Kyle's Chrome, Mon 11:45 AM PST: meters 13/15 and 4/10, only Isaiah
   Jackson listed, no G-League unit, no picks, **no rookie-option controls**). Production rebuilt the contracts board
-  from it Sunday night: 1 card, no Nov 30 deadline, no reminders.
+  from it Sunday night: 1 card, no Nov 30 deadline, no reminders. Still so at 5:17 PM PST: no read requested from the
+  site all day (Kyle's tap never arrived), the 3:00 / 3:30 PM plans changed nothing (lineup already best), no contract
+  rows or pushes. Tonight's 10:40 PM read runs the old code and takes the 1-row page again.
 - **Merged, not deployed** (PR #146; Kyle: "merge it when tests pass": 1,604 passing here): **the Hawks cap table stands in**
   when My Team does not check out (its 17 contracts under My Team's summary; picks carried from the last read that had
   them; the Cap tab says so), and **the 2027 offseason planner** (`docs/OFFSEASON-PLANNER.md`; Kyle: all four parts,

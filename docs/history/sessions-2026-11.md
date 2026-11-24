@@ -35,6 +35,14 @@ entries as they were written.
 - Not deployed: production stays `8a25430` until a PC chat (with Kyle typing in PowerShell) runs the deploy.
 - PR #146 opened about 12:50 PM PST. Kyle: **"open the pr and merge it when tests pass"**: `pnpm typecheck` clean; the
   full suite on two workers 178 files, 1,604 passing, 5 skipped; merged (its CI cannot start: no Actions minutes).
+- Kyle: "what else is there to build" (multiple choice: no preference); the lottery and pick projection was started
+  (the CBA's 3-2-1 lottery, Pg. 10: balls and floors given, the draw method not: "odds charts will be distributed")
+  and paused, no code, when Kyle asked for a summary; a shareable recap page was published for him.
+- **The 3 PM check** (scheduled for 3:20 PM PST, fired about 5:17 PM PST after this session's worker restarted): no
+  `fods-cap` read request at all on Nov 23 (Kyle's tap never reached the site); the 3:00 and 3:30 PM PST Hawks plans
+  made no lineup change (already the best, 79.4); no `contract` rows and no `contract-deadline` push: the board is
+  still Sunday's 1 card. Next chance: tonight's 10:40 PM read on production's old code, which takes the 1-row page
+  again, so the board stays at 1 card until `main` (#145, #146) is deployed.
 
 ## Session 4n, Mon Nov 23 (11:12 AM-11:50 AM PST) — a PC chat: main pulled; no deploy; FODS's My Team is itself 1 row (no branch; main)
 - Kyle (11:12 AM PST), a cloud chat linked to his PC: deploy `main`, make the two rookie-option choices on FODS, tap
@@ -56,7 +64,7 @@ entries as they were written.
   by `kyle:site`; the newest is Sunday's (`1 contracts`); the newest `hawks-contracts` snapshot has 1 card (17 on
   Nov 21).
 
-## Session 4m, Sun Nov 22 (8:25 PM PST) to Mon Nov 23 (10:45 AM PST) — Monday's runs checked; the My Team check (#145) (branch `claude/stoic-fermi-6ov93w`)
+## Session 4m, Sun Nov 22 (8:25 PM PST) to Mon Nov 23 (5:20 PM PST) — Monday's runs checked; the My Team check (#145) (branch `claude/stoic-fermi-6ov93w`)
 - Opened on Session 4l's summary at 8:25 PM PST, before anything in it could be checked. Kyle (multiple choice):
   **"Check Monday's runs"**, then "ok, check back tomorrow": a one-shot scheduled task fired here at 9:20 AM PST. Checked
   in Supabase only (no Trigger.dev token in a cloud container, no Actions minutes for the Trigger.dev runs workflow).
