@@ -18,6 +18,8 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ ok: false, error: "That was not a subscription." }, { status: 400 });
   }
+  // JSON that is not an object (`null`, a string, a list) is no subscription either: a 400, not a 500 (audit BUG-202).
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return NextResponse.json({ ok: false, error: "That was not a subscription." }, { status: 400 });
   const ua = req.headers.get("user-agent");
   try {
     const row = await savePushSubscription(db(), { endpoint: body.endpoint ?? "", p256dh: body.keys?.p256dh ?? "", auth: body.keys?.auth ?? "", device: deviceName(ua), ...(ua ? { userAgent: ua } : {}) });

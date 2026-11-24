@@ -60,6 +60,8 @@ export async function slackInteract(req: Request, deps: SlackInteractDeps): Prom
   } catch {
     return new Response("bad payload", { status: 400 });
   }
+  // Signed but not an object (`null`, a number, a list): a 400, not a 500 (audit BUG-202).
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return new Response("bad payload", { status: 400 });
   const responseUrl = slackResponseUrl(payload.response_url);
   const reply = async (text: string) => {
     if (!responseUrl) {
@@ -79,7 +81,8 @@ export async function slackInteract(req: Request, deps: SlackInteractDeps): Prom
     }
   };
 
-  const value = payload.actions?.[0]?.value ?? "";
+  const first = Array.isArray(payload.actions) ? payload.actions[0] : undefined;
+  const value = typeof first?.value === "string" ? first.value : "";
   const token = value.split("/a/")[1] ?? value;
   const v = verifyApproval(secret, token, deps.now);
   if (!v.ok) {

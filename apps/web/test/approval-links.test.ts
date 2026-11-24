@@ -158,6 +158,26 @@ describe("Slack's buttons (audit BUG-038, BUG-040)", () => {
     await close();
   });
 
+  it("answers a signed payload that is not an object with a 400, and a button value that is not text as a bad link (audit BUG-202)", async () => {
+    const { db, close, status } = await waiting();
+    vi.stubEnv("SLACK_SIGNING_SECRET", SIGNING);
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    const signed = (payload: string) => {
+      const raw = `payload=${encodeURIComponent(payload)}`;
+      const ts = String(Math.floor(Date.now() / 1000));
+      const sig = `v0=${createHmac("sha256", SIGNING).update(`v0:${ts}:${raw}`).digest("hex")}`;
+      return new Request("https://site.test/api/slack/interact", { method: "POST", body: raw, headers: { "x-slack-request-timestamp": ts, "x-slack-signature": sig } });
+    };
+    const s = slackDeps(db);
+    for (const p of ["null", "3", "\"x\"", "[]"]) expect((await slackInteract(signed(p), s.deps)).status, p).toBe(400);
+    expect(s.deferred).toHaveLength(0);
+    expect((await slackInteract(signed(JSON.stringify({ actions: [{ value: 42 }], response_url: RESPONSE_URL })), s.deps)).status).toBe(200);
+    await s.runDeferred();
+    expect(s.posts.map((p) => p.body.text)).toEqual([expect.stringMatching(/^Link /)]);
+    expect(await status()).toBe("awaiting_approval");
+    await close();
+  });
+
   it("replies only on Slack's own webhook host; without one the decision is still recorded and logged", async () => {
     expect(slackResponseUrl(RESPONSE_URL)).toBe(RESPONSE_URL);
     for (const x of ["http://hooks.slack.com/actions/x", "https://evil.example/actions", "https://hooks.slack.com.evil.example/x", "not a url", undefined]) expect(slackResponseUrl(x)).toBeUndefined();

@@ -50,6 +50,12 @@ describe("signing a phone up", () => {
     const bad = await subscribe({ endpoint: "http://insecure.example/x", keys: sub.keys });
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ ok: false, error: "That is not a push endpoint." });
+    // JSON that is not an object is a 400, not an unhandled 500 (audit BUG-202).
+    for (const body of [null, "x", 3, []]) {
+      const r = await subscribe(body);
+      expect(r.status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await listPushSubscriptions(h.db)).map((s) => s.endpoint)).toEqual([sub.endpoint]);
     await h.close();
   });
 });

@@ -4,7 +4,8 @@
  */
 import { NextRequest } from "next/server";
 import { redirect } from "next/navigation";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { sessionValue } from "../lib/session";
 
 vi.mock("@/lib/act-registry", () => ({
   FORM_ACTIONS: {
@@ -13,9 +14,14 @@ vi.mock("@/lib/act-registry", () => ({
 }));
 const { POST } = await import("../app/api/act/[name]/route");
 
+const SECRET = "test-site-secret";
+const cookie = `fa_session=${await sessionValue(SECRET)}`;
+beforeAll(() => vi.stubEnv("SITE_SECRET", SECRET));
+afterAll(() => vi.unstubAllEnvs());
+
 const post = (name: string, origin: string, fields: Record<string, string>) => {
   const body = new URLSearchParams(fields);
-  const req = new NextRequest(`https://fa.example.com/api/act/${name}`, { method: "POST", body, headers: { origin, "content-type": "application/x-www-form-urlencoded", host: "fa.example.com" } });
+  const req = new NextRequest(`https://fa.example.com/api/act/${name}`, { method: "POST", body, headers: { origin, cookie, "content-type": "application/x-www-form-urlencoded", host: "fa.example.com" } });
   return POST(req, { params: Promise.resolve({ name }) });
 };
 
@@ -31,5 +37,10 @@ describe("/api/act/<name>", () => {
     expect(old.headers.get("location")).toMatch(/^https:\/\/fa\.example\.com\/l\/hawks\?flash=That\+button\+is\+from\+an\+older\+version/);
     const evil = await post("decideMove", "https://evil.example", { id: "a1", decision: "approve" });
     expect(evil.status).toBe(403);
+  });
+  it("answers a body that is not a form with a 400, not a 500 (audit BUG-202)", async () => {
+    const req = new NextRequest("https://fa.example.com/api/act/decideMove", { method: "POST", body: "--x\r\nnot a form", headers: { origin: "https://fa.example.com", cookie, "content-type": "multipart/form-data", host: "fa.example.com" } });
+    const res = await POST(req, { params: Promise.resolve({ name: "decideMove" }) });
+    expect(res.status).toBe(400);
   });
 });
