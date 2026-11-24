@@ -22,7 +22,7 @@ import {
   periodKey,
   revisionKey,
 } from "@fa/core";
-import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, notInArray, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
 import { lockKey } from "./locks";
@@ -82,7 +82,10 @@ export function mayHaveReachedPlatform(existing: Pick<Action, "status">, ending:
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-/** The latest revision of a move by its base key (the row keyed `<base>` or `<base>:r<n>` with the largest n). */
+/**
+ * The latest revision of a move by its base key (the row keyed `<base>` or `<base>:r<n>` with the largest n). The prefix
+ * LIKE is served by `actions_idempotency_key_prefix` (text_pattern_ops, migration 0011; audit BUG-208).
+ */
 async function latestRevisionIn(tx: Db | Tx, baseKey: string): Promise<{ action: Action; revision: number } | undefined> {
   const rows = await tx
     .select()
@@ -319,20 +322,24 @@ export async function expireOpen(db: Db, leagueId: string, period: string, note 
   // `submitted` too: an approved move the executor never ran before its week was graded must not run against a
   // later week's roster (the executor also expires a submitted row from an earlier week on its own).
   const open: ActionStatus[] = ["proposed", "alerted", "awaiting_approval", "submitted"];
-  const rows = await db.select({ id: actions.id, status: actions.status }).from(actions).where(and(eq(actions.leagueId, leagueId), eq(actions.periodKey, period)));
+  const rows = await db
+    .select({ id: actions.id, status: actions.status })
+    .from(actions)
+    .where(and(eq(actions.leagueId, leagueId), eq(actions.periodKey, period), inArray(actions.status, open)));
   const expired: string[] = [];
   for (const r of rows) {
-    if (!open.includes(r.status)) continue;
     const t = await transition(db, { actionId: r.id, from: r.status, to: "expired", actor: "policy", note });
     if (t.ok) expired.push(r.id);
   }
   return expired;
 }
 
-/** Open actions for a league (anything not terminal). */
+/** Open actions for a league (anything not terminal), filtered in SQL rather than after loading every row. */
 export async function openActions(db: Db, leagueId: string): Promise<Action[]> {
-  const rows = await db.select().from(actions).where(eq(actions.leagueId, leagueId));
-  return rows.filter((r) => !["confirmed", "reported_done", "failed", "expired", "cancelled"].includes(r.status));
+  return db
+    .select()
+    .from(actions)
+    .where(and(eq(actions.leagueId, leagueId), notInArray(actions.status, [...TERMINAL_STATUSES])));
 }
 
 /**
