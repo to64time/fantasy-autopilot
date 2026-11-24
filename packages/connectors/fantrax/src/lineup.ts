@@ -92,6 +92,22 @@ function responseErrors(r: FantasyResponse): string[] {
   return out;
 }
 
+/** An answer that is not an object (`null`): no fantasyResponse to read, and not a throw after a write (needs-confirmation 2). */
+const isAnswer = (r: unknown): r is FantasyResponse => typeof r === "object" && r !== null;
+
+/**
+ * Fantrax's words for where a preview line sends a player ("Reserve to Active", "Active to Reserve", "Flex to Guard":
+ * the recording of Oct 21 2026; a move into FLX read "Reserve to Active"). "Active" is any starting slot.
+ */
+const PREVIEW_DESTINATIONS: Record<string, readonly string[]> = { active: ["G", "F", "C", "FLX"], reserve: ["BN"], guard: ["G"], forward: ["F"], center: ["C"], flex: ["FLX"] };
+
+/** The slots a preview line's "<from> to <to>" allows; undefined for words not known here (no information, refuses nothing). */
+export function previewDestination(text: unknown): readonly string[] | undefined {
+  if (typeof text !== "string") return undefined;
+  const to = /^\s*\S.*?\s+to\s+(.+?)\s*$/i.exec(text)?.[1];
+  return to ? PREVIEW_DESTINATIONS[to.toLowerCase()] : undefined;
+}
+
 /** The lineup period a preview says the change takes effect in ("... in Period <b>2 (Oct 21, 2026)</b>"), when it says one. */
 export function previewPeriod(mainMsg: unknown): number | undefined {
   if (typeof mainMsg !== "string") return undefined;
@@ -195,6 +211,7 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
     if (later) throw later;
     return { outcome: "failed", posted: false, period: before.period, reason: `preview failed: ${(e as Error).message}` };
   }
+  if (!isAnswer(preview)) return { outcome: "failed", posted: false, period: before.period, reason: "preview failed: Fantrax's answer was empty; nothing was sent" };
   const previewErrors = responseErrors(preview);
   if (previewErrors.length) return { outcome: "failed", posted: false, period: before.period, reason: `Fantrax refused the preview: ${previewErrors.join("; ")}`, detail: preview.fantasyResponse };
   // The period the preview names must be the roster's (audit BUG-093): after a lock or near midnight Eastern Fantrax
@@ -216,12 +233,24 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   if (unexpected.length || missing.length) {
     return { outcome: "failed", posted: false, period: before.period, reason: "Fantrax's preview lists different moves than wanted", detail: { preview: changes, unexpected, missing } };
   }
+  // The same players, but where to (needs-confirmation 2 of the Nov 24 audit): a line whose words name a destination that
+  // is not the wanted slot means Fantrax read the fieldMap otherwise. Words not known here say nothing and refuse nothing.
+  const wantedTo = new Map(moves.map((m) => [m.scorerId, m.to]));
+  const elsewhere = changes.filter((c) => {
+    const to = previewDestination(c.text);
+    return to !== undefined && !to.includes(wantedTo.get(c.scorerId!)!);
+  });
+  if (elsewhere.length) {
+    return { outcome: "failed", posted: false, period: before.period, reason: "Fantrax's preview moves a player somewhere other than wanted; nothing was sent", detail: { preview: changes, elsewhere: elsewhere.map((c) => ({ ...c, wanted: wantedTo.get(c.scorerId!) })) } };
+  }
   const previewText = changes.map((c) => `${byId.get(c.scorerId ?? "")?.name ?? c.scorerId}: ${c.text}`);
 
   // 2. Execute.
   let exec: FantasyResponse;
   try {
-    exec = await client.call<FantasyResponse>("confirmOrExecuteTeamRosterChanges", body);
+    // An empty (null) answer says nothing about what was done: the re-read decides, as for any answer.
+    const answer = await client.call<FantasyResponse | null>("confirmOrExecuteTeamRosterChanges", body);
+    exec = isAnswer(answer) ? answer : {};
   } catch (e) {
     // Thrown before the request left (audit BUG-017): the execute was never sent. After the 20 s budget the browser
     // transport reopens its connection right here, and a sign-in page or bot check on that reopen used to come back as
@@ -250,6 +279,10 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
     after = read.roster;
   } catch (e) {
     return { outcome: "failed", posted: true, period: before.period, reason: `posted, but the re-read failed: ${(e as Error).message}` };
+  }
+  // The re-read must be of the same team and period as the read the change was built on, or it confirms nothing.
+  if (after.teamId !== before.teamId || after.period !== before.period) {
+    return { outcome: "failed", posted: true, period: before.period, reason: `posted, but the re-read shows team ${after.teamId} period ${after.period}, not team ${before.teamId} period ${before.period}: nothing is confirmed` };
   }
   const afterBy = new Map(after.players.map((p) => [p.scorerId, rulesSlot(p)]));
   const notShown = moves.filter((m) => afterBy.get(m.scorerId) !== m.to);
