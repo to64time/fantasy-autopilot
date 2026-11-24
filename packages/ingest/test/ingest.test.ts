@@ -264,4 +264,36 @@ describe("fetchText", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  it("never caches an HTML page for a CSV, and writes the cache whole or not at all (audit BUG-214)", async () => {
+    const { fetchText } = await import("../src/index");
+    const { mkdtempSync, readdirSync, readFileSync: read, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = mkdtempSync(join(tmpdir(), "fa-fetch-"));
+    const real = globalThis.fetch;
+    let body = "a,b\n1,2\n";
+    globalThis.fetch = (async () => new Response(body, { status: 200 })) as typeof fetch;
+    try {
+      await fetchText("https://example.test/player_box_2027.csv", { cacheDir: dir, cacheName: "box.csv", maxAgeMs: 60_000 });
+      // Only the file and its meta: no temp file left behind.
+      expect(readdirSync(dir).sort()).toEqual(["box.csv", "box.csv.meta.json"]);
+      // A 200 that is an error page (a proxy, a rate limit, GitHub's outage page): refused, the good copy kept.
+      body = "﻿  <!DOCTYPE html><html><body>Unicorn!</body></html>";
+      await expect(fetchText("https://example.test/player_box_2027.csv", { cacheDir: dir, cacheName: "box.csv", maxAgeMs: 0 })).rejects.toThrow(/an HTML page, not the CSV/);
+      expect(read(join(dir, "box.csv"), "utf8")).toBe("a,b\n1,2\n");
+      expect(readdirSync(dir).sort()).toEqual(["box.csv", "box.csv.meta.json"]);
+      await expect(fetchText("https://example.test/api/data.json?x=1", { cacheDir: dir, cacheName: "data", maxAgeMs: 0 })).rejects.toThrow(/an HTML page, not the JSON/);
+      // A source that is a page (no .csv / .json) is not checked.
+      expect((await fetchText("https://example.test/wiki/2026_NBA_draft", { cacheDir: dir, cacheName: "draft.html", maxAgeMs: 0 })).text).toMatch(/Unicorn/);
+      // An error page cached before the check: a miss, fetched again.
+      const { writeFileSync: write } = await import("node:fs");
+      write(join(dir, "old.csv"), "<html>error</html>");
+      body = "a,b\n3,4\n";
+      const again = await fetchText("https://example.test/old.csv", { cacheDir: dir, cacheName: "old.csv", maxAgeMs: 60_000 });
+      expect(again).toMatchObject({ fromCache: false, text: "a,b\n3,4\n" });
+    } finally {
+      globalThis.fetch = real;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
