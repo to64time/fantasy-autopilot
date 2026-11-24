@@ -221,12 +221,25 @@ describe("transition", () => {
     expect(r).toEqual({ ok: false, reason: "not-found" });
   });
 
-  it("an expired approval cannot be submitted", async () => {
+  it("a row the clock expired (status expired) cannot be submitted", async () => {
     const a = await fresh("t6");
     await transition(db, { actionId: a.id, from: "proposed", to: "awaiting_approval", actor: "policy" });
     await transition(db, { actionId: a.id, from: "awaiting_approval", to: "expired", actor: "clock" });
     const late = await transition(db, { actionId: a.id, from: "awaiting_approval", to: "submitted", actor: "kyle:ntfy" });
-    expect(late.ok).toBe(false);
+    expect(late).toEqual({ ok: false, reason: "status-mismatch", expected: "awaiting_approval", current: "expired" });
+    expect(await transition(db, { actionId: a.id, from: "expired", to: "submitted", actor: "kyle:ntfy" })).toMatchObject({ ok: false, reason: "illegal-transition" });
+  });
+
+  it("a past approvalExpiresAt stays on the row through every step, for the readers that refuse it (audit BUG-208)", async () => {
+    // The ledger does not read the clock: the site's Approve (decide.ts), the to-do and the badge (waitingOnKyleCount)
+    // and both executors (a submitted row past it fails "approval expired") read this column, so it must never be lost.
+    const past = new Date("2026-10-18T16:00:00Z");
+    const a = (await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "add", payload: { add: "t7" }, actor: "planner", approvalExpiresAt: past })).action;
+    expect(a.approvalExpiresAt).toEqual(past);
+    const alerted = await transition(db, { actionId: a.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    expect(alerted.ok && alerted.action.approvalExpiresAt).toEqual(past);
+    const approved = await transition(db, { actionId: a.id, from: "awaiting_approval", to: "submitted", actor: "kyle:link" });
+    expect(approved.ok && approved.action.approvalExpiresAt).toEqual(past);
   });
 });
 
