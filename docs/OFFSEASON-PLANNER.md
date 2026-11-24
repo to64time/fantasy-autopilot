@@ -30,7 +30,9 @@ the player's agent where the CBA says so (CLAUDE.md; the charter's "Operations d
   keeper (priced at his worth: the agent sets the real price) and **renounced** otherwise (renouncing ends Bird rights,
   Pg. 8); a QO is **made** for a keeper and not made otherwise; guaranteed salary is kept (selling is a trade: the
   board's sell calls stay on the board). The G-League unit is shown apart (outside FODS's payroll, ruleset provision
-  `g-league-salaries`).
+  `g-league-salaries`). A **two-way** contract stays in the list but is off the payroll (cost 0, in no scenario), except
+  its third-year cap hold, which counts against the cap (CBA Pg. 3) and is planned like any hold; the board's
+  next-season books count the same hold (audit BUG-171).
 - **Three scenarios:** FODS's books as listed (every hold, option and QO), **the plan** (the calls above) and **most room**
   (every team option declined, every hold renounced, no QOs: the most cap room, giving up every Bird right).
 - **Draft picks:** the Hawks' 2027 picks from the league map; a pick's projected slot is its original team's place in

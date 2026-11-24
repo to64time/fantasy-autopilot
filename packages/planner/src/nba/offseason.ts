@@ -221,10 +221,13 @@ function rowFor(c: ContractCard, input: OffseasonInput, season: string, k: numbe
   const competeText = seasonText(input.competeSeason);
   const line = keeper === undefined ? "no keeper call yet (no values or no starter line)" : keeper ? `a keeper (at or above the ${competeText} starter line)` : `below the ${competeText} starter line`;
   const decided = input.decided?.[c.name];
+  // A two-way contract is off the payroll; only its third-year cap hold counts (CBA Pg. 3; provision g-league-salaries).
+  const offPayroll = !countsOnPayroll({ unit: c.unit, status });
   if (decided) {
-    const cost = decided === "decline" || decided === "renounce" || decided === "no-qo" ? 0 : decided === "re-sign" && worth !== undefined ? worth : listed;
+    const cost = offPayroll || decided === "decline" || decided === "renounce" || decided === "no-qo" ? 0 : decided === "re-sign" && worth !== undefined ? worth : listed;
     return { ...base, action: decided, cost: r0(cost), decided: true, ...(decided === "renounce" ? { bird: "given-up" as const } : {}), why: `your call (front-office.json offseason.decided); ${line}` };
   }
+  if (offPayroll && status !== "none") return { ...base, action: "keep", cost: 0, why: `a two-way contract (${M(listed)} listed for ${season}): off the payroll; only a two-way's third-year cap hold counts (CBA Pg. 3)` };
   switch (status) {
     case "none":
       return { ...base, action: "none", cost: 0, why: `nothing listed for ${season}: his deal ends this season with no hold` };
@@ -247,10 +250,19 @@ function rowFor(c: ContractCard, input: OffseasonInput, season: string, k: numbe
   }
 }
 
+/**
+ * Whether a row's next-season amount is on the payroll: a two-way contract's is not, except its third-year cap hold
+ * (CBA Pg. 3, "the cap hold year does count towards the cap"; as the board's outlook and `committedSalaries`).
+ */
+function countsOnPayroll(r: { unit: string; status: NextStatus }): boolean {
+  return r.unit !== "two-way" || r.status === "cap-hold";
+}
+
 /** Cost of the main roster under a scenario. */
 function scenarioPayroll(rows: readonly OffseasonRow[], id: OffseasonScenario["id"]): number {
   let t = 0;
   for (const r of rows) {
+    if (!countsOnPayroll(r)) continue;
     if (id === "books") t += r.listed;
     else if (id === "plan") t += r.cost;
     else if (r.status === "contract" || r.status === "player-option") t += r.listed;

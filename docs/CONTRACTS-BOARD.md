@@ -50,7 +50,7 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
   default), **sell-high** (a standard deal past this season: it fades or ends before 2029-30). A starter-level player
   whose deal ends before 2029-30 is a keeper to extend, not a sell-high (Kyle confirmed, Oct 28 2026: "A").
 - **Next season's books**: next season's salaries by kind (under contract, team options, cap holds, QOs) for the
-  main roster, checked against FODS's own total for the active unit (they agreed to the dollar on the Oct 20 page:
+  main roster (and a two-way's third-year cap hold, which counts against the cap, CBA Pg. 3), checked against FODS's own total for the active unit (they agreed to the dollar on the Oct 20 page:
   $206,235,374), and the room under this season's lines if every hold is renounced (next season's lines are not
   announced); the G-League unit apart (ruleset provision g-league-salaries).
 

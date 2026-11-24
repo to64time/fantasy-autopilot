@@ -131,6 +131,35 @@ describe("the scenarios against this season's lines and lines grown 7%", () => {
   });
 });
 
+describe("two-way contracts (CBA Pg. 3: off the payroll, except a third-year cap hold; audit BUG-171)", () => {
+  const y = (season: string, salary: number | null, kind?: string) => ({ season, salary, ...(kind ? { kind } : {}) });
+  // In his first season (2027-28 is his $2.0M second year) and in his second (2027-28 is his $2.0M third-year hold).
+  const first: BoardContractInput = { id: "tw1", name: "Two Way First", unit: "two-way", years: [y("2026-27", 1_500_000), y("2027-28", 2_000_000), y("2028-29", 2_000_000, "cap-hold")] };
+  const second: BoardContractInput = { id: "tw2", name: "Two Way Second", unit: "two-way", years: [y("2026-27", 2_000_000), y("2027-28", 2_000_000, "cap-hold")] };
+  const withTw = contractBoard({ date: "2026-12-20", currentSeason: 2027, competeSeason: 2030, expiringDefault: "sell", contracts: [...contracts, first, second], values, starterLine: LINE, rate: RATE, calendar, cap });
+  const base = offseasonPlan(input());
+  const plan = offseasonPlan(input({ cards: withTw.cards }));
+  const before = (p: ReturnType<typeof offseasonPlan>, id: string) => p.scenarios.find((x) => x.id === id)!.beforePicks;
+
+  it("keeps both rows visible; a two-way year under contract costs nothing", () => {
+    expect(row(plan, "Two Way First")).toMatchObject({ unit: "two-way", status: "contract", listed: 2_000_000, cost: 0 });
+    expect(row(plan, "Two Way First").why).toMatch(/two-way/);
+    expect(row(plan, "Two Way Second")).toMatchObject({ unit: "two-way", status: "cap-hold", listed: 2_000_000 });
+  });
+
+  it("counts only the third-year cap hold: on the books as listed, renounced in most room", () => {
+    expect(before(plan, "books")).toBe(before(base, "books") + 2_000_000);
+    expect(before(plan, "plan")).toBe(before(base, "plan") + row(plan, "Two Way Second").cost);
+    expect(before(plan, "most-room")).toBe(before(base, "most-room"));
+  });
+
+  it("the board's next-season outlook counts the same hold, so the Cap tab's two sections agree", () => {
+    const o = withTw.outlook!;
+    expect(o.holds).toBe(board.outlook!.holds + 2_000_000);
+    expect(o.total).toBe(before(plan, "books"));
+  });
+});
+
 describe("the 2027 picks and the rookie scale (CBA Pg. 11)", () => {
   const plan = offseasonPlan(input());
 

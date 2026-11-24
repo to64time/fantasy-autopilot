@@ -158,7 +158,7 @@ export interface OutlookScenario {
 
 export interface NextSeasonOutlook {
   season: string;
-  /** Next season's salaries by kind, main roster (active + IR), as FODS lists them. */
+  /** Next season's salaries by kind, main roster (active + IR) and a two-way's third-year cap hold, as FODS lists them. */
   guaranteed: number;
   teamOptions: number;
   holds: number;
@@ -436,6 +436,11 @@ function outlookFor(input: BoardInput): NextSeasonOutlook | undefined {
     else if (isHold(y.kind)) holds += y.salary;
     else if (isQo(y.kind)) qos += y.salary;
     else guaranteed += y.salary;
+  }
+  // A two-way contract is off the payroll except its third-year cap hold, which counts (CBA Pg. 3; audit BUG-171).
+  for (const c of input.contracts) {
+    const y = c.unit === "two-way" ? yearOf(c) : undefined;
+    if (y?.salary && isHold(y.kind)) holds += y.salary;
   }
   const gLeague = input.contracts.filter((c) => c.unit === "g-league").reduce((s, c) => s + (yearOf(c)?.salary ?? 0), 0);
   const total = guaranteed + teamOptions + holds + qos;
