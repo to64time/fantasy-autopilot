@@ -31,6 +31,15 @@ function marginEdit(raw: FormDataEntryValue | null, now: number | undefined): nu
 }
 
 /**
+ * A trade note's identity as the form posts it (audit BUG-197): what it says (team, give, get, date, note), never its
+ * place in the list. The form is read against the list as stored at the write, so an index removed the next note on a
+ * double-submit; a key removes only a note that says exactly this, and nothing once it is gone.
+ */
+export function tradeNoteKey(n: TradeNote): string {
+  return JSON.stringify([n.team ?? null, n.give ?? [], n.get ?? [], n.date ?? "", n.note ?? ""]);
+}
+
+/**
  * `candidates` are the players who can be ticked (id → name). `today` (YYYY-MM-DD, Pacific) dates a new trade note.
  */
 export function parsePreferencesForm(form: FormWithLists, now: PreferencesNow, candidates: ReadonlyMap<string, string>, today: string): PreferencesEdit {
@@ -52,9 +61,10 @@ export function parsePreferencesForm(form: FormWithLists, now: PreferencesNow, c
   const lists = { declined: [...now.declinedTrades], pending: [...now.pendingTrades] };
   const changed = { declined: false, pending: false };
   for (const list of ["declined", "pending"] as const) {
-    const remove = new Set(form.getAll(`remove-${list}`).map((x) => Number(x)));
-    if (remove.size) {
-      lists[list] = lists[list].filter((_, i) => !remove.has(i));
+    const remove = new Set(form.getAll(`remove-${list}`).map(String));
+    const kept = lists[list].filter((n) => !remove.has(tradeNoteKey(n)));
+    if (kept.length !== lists[list].length) {
+      lists[list] = kept;
       changed[list] = true;
     }
   }
