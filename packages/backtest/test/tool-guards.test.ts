@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type NflFitLike, buildOnLive, compareVersions, mergeNflFit, parseVersion, versionRefusal } from "../../../tools/lib/fit-guard";
-import { type RosterImportRow, isFullImport, latestFullImport, mergePastedTeam } from "../../../tools/lib/roster-merge";
+import { type RosterImportRow, isFullImport, latestFullImport, mergePastedTeam, rosterImportRefusal } from "../../../tools/lib/roster-merge";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normalizeTeam } from "@fa/players";
 import { type SeedLeague, checkSeedLeagues, seedSeason } from "../../../tools/lib/seed-check";
 
@@ -115,6 +115,26 @@ describe("a pasted roster (audit BUG-034)", () => {
     expect(mergePastedTeam(undefined, "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
     expect(mergePastedTeam(partial, "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
     expect(mergePastedTeam(full("a", "2025-w17"), "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
+  });
+});
+
+describe("roster:import refuses an import that would stand in for the league wrongly (audit BUG-184)", () => {
+  it("a scrape with no team, fewer teams than the league's, a week outside 1-18, or teams on different weeks", () => {
+    expect(rosterImportRefusal({ teams: 0, weeks: [], leagueTeams: 12 })).toMatch(/no team was parsed/);
+    expect(rosterImportRefusal({ teams: 0, weeks: [], leagueTeams: undefined })).toMatch(/no team was parsed/);
+    expect(rosterImportRefusal({ teams: 11, weeks: Array(11).fill(7), leagueTeams: 12 })).toMatch(/11 of the league's 12 teams/);
+    expect(rosterImportRefusal({ teams: 1, weeks: [7], leagueTeams: undefined })).toMatch(/one team/);
+    expect(rosterImportRefusal({ teams: 12, weeks: [...Array(11).fill(7), 8], leagueTeams: 12 })).toMatch(/weeks differ \(7, 8\)/);
+    expect(rosterImportRefusal({ teams: 12, weeks: Array(12).fill(19), leagueTeams: 12 })).toMatch(/week 19 is not a regular-season week/);
+    expect(rosterImportRefusal({ teams: 12, weeks: Array(12).fill(0), leagueTeams: 12 })).toMatch(/week 0/);
+    expect(rosterImportRefusal({ teams: 12, weeks: Array(12).fill(7), leagueTeams: 12 })).toBeUndefined();
+    expect(rosterImportRefusal({ teams: 2, weeks: [7, 7], leagueTeams: undefined })).toBeUndefined();
+  });
+  it("a paste holds one team by design (merged into a full import later), but its --week must be a week number", () => {
+    expect(rosterImportRefusal({ teams: 1, weeks: [6], leagueTeams: 12, pasted: true })).toBeUndefined();
+    expect(rosterImportRefusal({ teams: 1, weeks: [Number("abc")], leagueTeams: 12, pasted: true })).toMatch(/week NaN is not a regular-season week/);
+    expect(rosterImportRefusal({ teams: 1, weeks: [6.5], leagueTeams: 12, pasted: true })).toMatch(/not a regular-season week/);
+    expect(rosterImportRefusal({ teams: 0, weeks: [6], leagueTeams: 12, pasted: true })).toMatch(/no team/);
   });
 });
 
