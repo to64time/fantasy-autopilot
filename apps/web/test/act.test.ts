@@ -3,7 +3,7 @@ import { WAIVER_CLAIM_NOTE } from "@fa/core";
 import { history, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { claimStates, claimStatesFrom } from "../lib/claims";
-import { decideFromSite, ladderCheck } from "../lib/decide";
+import { decideFromSite, ladderCheck, refusedText, screenDecision } from "../lib/decide";
 import { readFlash, safeBack, withFlash } from "../lib/flash";
 import { actorLabel } from "../lib/format";
 import { ladderTypes, levelOptions, parseLadderForm, pauseTypes } from "../lib/ladder-form";
@@ -106,6 +106,22 @@ describe("Approve / Reject / Done from the site", () => {
     expect((await history(db, skipped)).at(-1)).toMatchObject({ toStatus: "cancelled", actor: "kyle:site" });
     expect(await decideFromSite(db, { actionId: "missing", decision: "approve" }, { wake })).toEqual({ ok: false, text: "That move no longer exists." });
     expect(woken).toEqual([[a]]);
+    await close();
+  });
+
+  it("screens a token's moves with the one pre-check the link and Slack share (audit BUG-198)", async () => {
+    const { db, close, move } = await setup();
+    const lineup = await move(30, "awaiting_approval");
+    const reply = await move(31, "awaiting_approval", "trade_respond");
+    const now = new Date();
+    const s = await screenDecision(db, [lineup, reply, "missing", lineup], "approve", now);
+    expect(s.allowed).toEqual([lineup, "missing"]);
+    expect(s.refused).toEqual([{ actionId: reply, text: expect.stringMatching(/^Not approved: this kind of move is not on the ladder \(level unset\)/) }]);
+    // Reject and Done are never screened.
+    expect(await screenDecision(db, [lineup, reply], "reject", now)).toEqual({ allowed: [lineup, reply], refused: [] });
+    expect(refusedText([])).toBe("");
+    expect(refusedText(s.refused)).toBe(s.refused[0]!.text);
+    expect(refusedText([...s.refused, { text: s.refused[0]!.text }])).toMatch(/^2 moves not approved\. Not approved: this kind/);
     await close();
   });
 });
