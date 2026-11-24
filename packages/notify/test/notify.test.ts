@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ApprovalSecretError, PushFailedError, approvalSecretProblem, composeAlert, ntfyOn, ntfyRequest, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
+import { ApprovalSecretError, PUSH_TIMEOUT_MS, PushFailedError, approvalSecretProblem, composeAlert, ntfyOn, ntfyRequest, postSlackMessage, sendNtfy, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
 
 /** A signing key (an empty or blank one is refused, audit BUG-040). */
 const K = "k-approval-test-key";
@@ -145,6 +145,28 @@ describe("sendPush: ntfy and Slack, each on its own", () => {
     await expect(sendPush({ ntfyServer: "https://ntfy.sh" }, { ntfy }, fake(429).fn)).rejects.toThrow(PushFailedError);
     const both = sendPush({ ntfyServer: "https://ntfy.sh", slack }, { ntfy }, fake(503, false).fn);
     await expect(both).rejects.toThrow(/ntfy: ntfy 503.*; slack: Slack: channel_not_found/);
+  });
+  it("gives up on a channel that does not answer in 10 seconds (audit BUG-207)", async () => {
+    expect(PUSH_TIMEOUT_MS).toBe(10_000);
+    const signals: Array<AbortSignal | null | undefined> = [];
+    // A server that never answers: only the request's own signal ends it.
+    const hang = ((_url: string, init?: RequestInit) => {
+      signals.push(init?.signal);
+      return new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)));
+    }) as typeof fetch;
+    await expect(sendNtfy("https://ntfy.sh", ntfy, hang, 20)).rejects.toThrow(/timeout|aborted/i);
+    await expect(postSlackMessage("xoxb-1", "U1", "t", [], hang, 20)).rejects.toThrow(/timeout|aborted/i);
+    expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+    // Through sendPush (the default 10 seconds): each request carries its own signal.
+    const ok = fake(200);
+    const seen: Array<AbortSignal | null | undefined> = [];
+    const watch = (async (url: string, init?: RequestInit) => {
+      seen.push(init?.signal);
+      return ok.fn(url, init);
+    }) as typeof fetch;
+    await sendPush({ ntfyServer: "https://ntfy.sh", slack }, { ntfy }, watch);
+    expect(seen).toHaveLength(2);
+    expect(seen.every((s) => s instanceof AbortSignal && !s.aborted)).toBe(true);
   });
   it("leaves ntfy out unless it is on (off since Nov 13 2026), and says so when no channel is set up at all", async () => {
     const f = fake(200);

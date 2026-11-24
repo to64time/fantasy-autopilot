@@ -31,8 +31,14 @@ export function ntfyRequest(server: string, m: NtfyMessage): { url: string; init
   return { url: server.replace(/\/$/, ""), init: { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) } };
 }
 
-export async function sendNtfy(server: string, m: NtfyMessage, fetchFn: typeof fetch = fetch): Promise<void> {
+/**
+ * How long a push channel may take to answer (the app channel's web push has the same): a server that never answers
+ * fails that channel instead of holding the job until its maxDuration (audit BUG-207).
+ */
+export const PUSH_TIMEOUT_MS = 10_000;
+
+export async function sendNtfy(server: string, m: NtfyMessage, fetchFn: typeof fetch = fetch, timeoutMs: number = PUSH_TIMEOUT_MS): Promise<void> {
   const { url, init } = ntfyRequest(server, m);
-  const res = await fetchFn(url, init);
+  const res = await fetchFn(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new Error(`ntfy ${res.status}: ${await res.text()}`);
 }
