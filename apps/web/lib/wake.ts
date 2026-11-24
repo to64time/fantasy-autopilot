@@ -3,8 +3,8 @@
  * (`executor_wakeups`, written by the worker's lib/wake.ts). The token may trigger that one task once and nothing
  * else. Best effort: a move without a token, or a trigger that fails, runs at the executor's next scheduled pass.
  */
-import { type Db, actions, executorLeases, takeWakeups } from "@fa/db";
-import { inArray } from "drizzle-orm";
+import { type Db, actions, executorLeases, leagues, takeWakeups } from "@fa/db";
+import { and, eq, inArray } from "drizzle-orm";
 import { siteStamp } from "./site-time";
 
 const TRIGGER_API = "https://api.trigger.dev";
@@ -50,14 +50,16 @@ export const EXECUTOR_STALE_MINUTES = 20;
  * Kyle, Nov 22 2026 ("Warn me right away", after his 9:30 AM Approve waited for a PC loop that had been off since the
  * night before): the line added to an Approve's answer when a move it approved waits for an executor that has not run
  * lately. Only moves nothing woke (the Hawks' are started at once); per league, from its executor lease's last pass. A
- * league whose last executor is the cloud browser is left alone (its dispatcher runs on its own schedule). Never
+ * league whose last executor is the cloud browser is left alone (its dispatcher runs on its own schedule), and so is
+ * every league whose executor is not the PC at all: only Yahoo's moves wait for the PC loop (audit BUG-199: a Hawks
+ * move whose wake failed has no lease and waits for the quarter-hour hawks-execute pass on Trigger.dev). Never
  * throws: no line is better than a failed Approve answer.
  */
 export async function staleExecutorLine(db: Db, approvedIds: readonly string[], wokenIds: readonly string[], now: Date = new Date()): Promise<string> {
   const waiting = approvedIds.filter((id) => !wokenIds.includes(id));
   if (!waiting.length) return "";
   try {
-    const rows = await db.select({ leagueId: actions.leagueId }).from(actions).where(inArray(actions.id, waiting));
+    const rows = await db.select({ leagueId: actions.leagueId }).from(actions).innerJoin(leagues, eq(leagues.id, actions.leagueId)).where(and(inArray(actions.id, waiting), eq(leagues.platform, "yahoo")));
     const leagueIds = [...new Set(rows.map((r) => r.leagueId))];
     if (!leagueIds.length) return "";
     const leases = await db.select({ leagueId: executorLeases.leagueId, holder: executorLeases.holder, lastPassAt: executorLeases.lastPassAt }).from(executorLeases).where(inArray(executorLeases.leagueId, leagueIds));
