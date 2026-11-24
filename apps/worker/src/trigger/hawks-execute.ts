@@ -42,6 +42,15 @@ export interface HawksExecuteReport {
   blocking: Array<{ id: string; kind: string; message: string }>;
 }
 
+/**
+ * The events that put a row in `submitted` (Kyle's Approve, the `auto` level): real transitions only. A note on a
+ * submitted row (`recordNote`, from = to = submitted) is no approval: counted as one, it would make an older row look
+ * newest (the Yahoo executor's audit BUG-160, latent here while this executor writes no such notes).
+ */
+function submissions<E extends { fromStatus: string | null; toStatus: string }>(events: readonly E[]): E[] {
+  return events.filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted");
+}
+
 export async function executeHawksSubmitted(db: Db, deps: { client: () => FantraxClient; now?: Date }): Promise<HawksExecuteReport> {
   const now = deps.now ?? new Date();
   const today = easternDay(now);
@@ -53,7 +62,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
   const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
   const submitted = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.status, "submitted"), eq(actions.type, "set_lineup"))).orderBy(actions.createdAt);
   // In approval order: when each row was submitted (Kyle's Approve or the `auto` level), its creation as the tie-break.
-  const approvedAt = new Map(await Promise.all(submitted.map(async (a) => [a.id, ((await history(db, a.id)).filter((e) => e.toStatus === "submitted").at(-1)?.at ?? a.createdAt).getTime()] as const)));
+  const approvedAt = new Map(await Promise.all(submitted.map(async (a) => [a.id, (submissions(await history(db, a.id)).at(-1)?.at ?? a.createdAt).getTime()] as const)));
   const approvalTime = (a: (typeof submitted)[number]) => approvedAt.get(a.id)!;
   const queue = [...submitted].sort((a, b) => approvalTime(a) - approvalTime(b) || a.createdAt.getTime() - b.createdAt.getTime());
   const { ruleset } = hawksConfig();
@@ -84,7 +93,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     // Approve, a row still waiting (Browserless down, an exception since resolved) is closed unsent instead of being
     // saved without his tap (audit BUG-100; the Yahoo executor's BUG-044 rule). Whoever submitted it last decides.
     const level = settings.automation?.set_lineup;
-    if (executionPolicy(level) === "after-approval" && (await history(db, a.id)).filter((e) => e.toStatus === "submitted").at(-1)?.actor === AUTO_ACTOR) {
+    if (executionPolicy(level) === "after-approval" && submissions(await history(db, a.id)).at(-1)?.actor === AUTO_ACTOR) {
       const note = `not run: level now ${level}, which needs Kyle's own Approve; this lineup was submitted automatically while the level was auto. Nothing was posted; the next plan asks for his Approve`;
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note });
