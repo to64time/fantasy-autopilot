@@ -13,7 +13,7 @@ import { pct, periodLabel, pts, signed, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
 import { type HawksLeagueSnapshot, deadlinesFrom, hawksTradeRows, openLeagueIdeas } from "@/lib/hawks-league";
 import { KIND_LABEL } from "@/lib/league-talk";
-import { type NflPlan, opponentOf, playoffTable, sortLineup } from "@/lib/nfl";
+import { type NflPlan, lineupRowToShow, opponentOf, playoffRace, sortLineup } from "@/lib/nfl";
 import { siteClock, siteDay, siteStamp } from "@/lib/site-time";
 import type { TodoItem } from "@/lib/todo";
 import {
@@ -351,15 +351,17 @@ async function NflTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] })
   }
   const top = ideas[0];
 
-  const [lineupRow] = plan
-    ? await db().select({ status: actions.status, updatedAt: actions.updatedAt }).from(actions).where(and(eq(actions.leagueId, l.id), eq(actions.type, "set_lineup"), eq(actions.periodKey, plan.periodKey))).orderBy(desc(actions.updatedAt)).limit(1)
-    : [];
+  // An open lineup first, then the newest saved one, then the newest that ended (audit BUG-231).
+  const lineupRow = plan
+    ? lineupRowToShow(await db().select({ status: actions.status, updatedAt: actions.updatedAt }).from(actions).where(and(eq(actions.leagueId, l.id), eq(actions.type, "set_lineup"), eq(actions.periodKey, plan.periodKey))).orderBy(desc(actions.updatedAt)).limit(50))
+    : undefined;
   const lineup = plan ? sortLineup(plan) : [];
   const starters = lineup.filter((x) => x.slot !== "BN" && x.slot !== "IR");
   const bench = lineup.filter((x) => x.slot === "BN" || x.slot === "IR");
   const hurt = plan ? nflInjuries(plan) : [];
   const odds = plan?.playoffs;
-  const race = odds ? playoffTable(odds, myTeam).rows.slice(0, 8) : [];
+  // The top eight, and Kyle's row after a gap when he is not among them (audit BUG-231).
+  const race = odds ? playoffRace(odds, myTeam) : [];
   const stale = snap ? Date.now() - snap.fetchedAt.getTime() > PLAN_STALE_MS : false;
   const myName = teamName(l, myTeam ?? undefined);
   const oppName = opp !== undefined ? teamName(l, opp) : "Opponent";
@@ -452,7 +454,7 @@ async function NflTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] })
             ) : null}
             <ul className="prows">
               {race.map((t) => (
-                <li key={t.team} className={`prow ${t.team === myTeam ? "me" : ""}`} style={{ background: t.team === myTeam ? "var(--surface-2)" : undefined }}>
+                <li key={t.team} className={`prow ${t.team === myTeam ? "me" : ""}`} style={{ background: t.team === myTeam ? "var(--surface-2)" : undefined, marginTop: t.gapBefore ? 8 : 0 }}>
                   <span className="who"><b style={{ fontWeight: t.team === myTeam ? 700 : 500 }}>{teamName(l, t.team)}</b></span>
                   <span className="bar" aria-hidden="true"><span style={{ width: `${Math.round(100 * t.playoff)}%` }} /></span>
                   <span style={{ width: 44, textAlign: "right", fontWeight: t.team === myTeam ? 700 : 400 }}>{pct(t.playoff)}</span>

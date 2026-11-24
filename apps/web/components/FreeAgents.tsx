@@ -1,5 +1,4 @@
 import type { FreeAgentPick } from "@fa/planner/nba-free-agents";
-import { likeFreeAgentAction } from "@/app/l/[league]/league/actions";
 import { signed, when } from "@/lib/format";
 import { type HawksFreeAgentsSnapshot, ROUTE_LABEL, draftableRoutes } from "@/lib/free-agents";
 import { actUrl } from "@/lib/act";

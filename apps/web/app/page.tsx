@@ -4,7 +4,7 @@ import { Strip } from "@/components/Strip";
 import { TodoList } from "@/components/TodoList";
 import { allLeagues, todo } from "@/lib/data";
 import { dayHeading } from "@/lib/format";
-import { headline } from "@/lib/todo";
+import { headline, waitingByLeague } from "@/lib/todo";
 import { NavLinks } from "@/components/NavLinks";
 import { tabLabel, tabOrder } from "@/lib/today";
 
@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
 /** Home (Kyle, Oct 22 2026: the to-do across leagues on top, the leagues below). */
 export default async function Home({ searchParams }: { searchParams: Promise<{ flash?: string; tone?: string }> }) {
   const [leagues, items] = await Promise.all([allLeagues(), todo()]);
-  const waiting = new Map<string, number>();
-  for (const i of items.needsYou) if (i.leagueId) waiting.set(i.leagueId, (waiting.get(i.leagueId) ?? 0) + 1);
+  // An exception with no league holds every league: it counts on every card, as in the headline (audit BUG-231).
+  const waiting = waitingByLeague(items.needsYou, leagues.map((l) => l.id));
   const teamTabs = [...tabOrder(leagues).map((l) => ({ href: `/app/${l.id}`, label: tabLabel(l.name).toUpperCase() })), { href: "/inbox", label: items.needsYou.length ? `INBOX · ${items.needsYou.length}` : "INBOX" }];
   const pages = [{ href: "/activity", label: "Activity" }, { href: "/exceptions", label: "Exceptions" }, { href: "/system", label: "System" }, { href: "/devices", label: "Phone" }];
   return (

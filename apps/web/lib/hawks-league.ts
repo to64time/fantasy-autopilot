@@ -98,6 +98,17 @@ export function openLeagueIdeas<T extends LeagueIdea>(ideas: readonly T[], trade
   });
 }
 
+/**
+ * The ideas League talk weighs beside each post (audit BUG-231): every open idea with the team the page is filtered to,
+ * not the page's other filters (a post then said "No open idea with them clears the bar" when one only failed the
+ * timeline filter), plus the ideas already liked (a trade row exists), so a post can say "reply drafted". Declined
+ * ideas stay out. The ideas' own order (best first) is kept.
+ */
+export function talkIdeas<T extends LeagueIdea>(ideas: readonly T[], tradeRows: ReadonlyArray<{ payload: unknown }>, declined: LeagueSettings["declinedTrades"], team: string | undefined, nameOf: (id: string) => string | undefined): T[] {
+  const open = new Set(openLeagueIdeas(ideas, tradeRows, declined, team ? { team } : {}, nameOf));
+  return ideas.filter((i) => open.has(i) || ((!team || i.teamId === team) && tradeRows.some((r) => sameLeagueTrade(r.payload, i))));
+}
+
 /** The calendar's dated deadlines from today on, soonest first, each with its days left. */
 export function deadlinesFrom(cal: HawksCalendar | undefined, today: string): UpcomingDeadline[] {
   return (cal?.dates ?? []).map((d) => ({ ...d, daysLeft: daysUntil(today, d.date) })).filter((d) => d.daysLeft >= 0);

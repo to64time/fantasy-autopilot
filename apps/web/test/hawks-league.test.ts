@@ -9,7 +9,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { parseHawksCalendar } from "@fa/planner/nba-calendar";
 import type { LeagueIdea } from "@fa/planner/nba-league";
 import { eq } from "drizzle-orm";
-import { deadlinesFrom, dislikeLeagueIdea, hawksTradeRows, leagueFilterQuery, likeLeagueIdea, openLeagueIdeas, parseLeagueFilters } from "../lib/hawks-league";
+import { deadlinesFrom, dislikeLeagueIdea, hawksTradeRows, leagueFilterQuery, likeLeagueIdea, openLeagueIdeas, parseLeagueFilters, talkIdeas } from "../lib/hawks-league";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const idea = (over: Partial<LeagueIdea> = {}): LeagueIdea => ({
@@ -135,6 +135,25 @@ describe("filters and deadlines", () => {
     expect(parseLeagueFilters({ fteam: "not-an-id", ftimeline: "dynasty" })).toEqual({});
     expect(leagueFilterQuery(f)).toBe("fteam=n506h542mo1jpstj&ftimeline=contender&fshape=2-for-2");
     expect(openLeagueIdeas([idea(), idea({ timeline: "rebuilder", get: ["x"] })], [], [], { timeline: "rebuilder" }, () => undefined)).toHaveLength(1);
+  });
+
+  it("offers League talk every open idea with the filtered team and the liked ones, never the page's other filters (audit BUG-231)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);
+    const celtics = idea();
+    const celticsRebuild = idea({ timeline: "rebuilder", get: ["0other"], getNames: ["Other"] });
+    const knicks = idea({ teamId: "k506h542mo1jpstj", teamName: "New York Knicks", get: ["0nyk"] });
+    await likeLeagueIdea(db, { leagueId: "hawks", idea: celtics, myName: "Atlanta Hawks", season: 2027, date: "2026-10-28" });
+    const rows = await hawksTradeRows(db, "hawks");
+    // The page's own list is narrowed by its filters and hides the liked idea...
+    expect(openLeagueIdeas([celtics, celticsRebuild, knicks], rows, [], { timeline: "contender" }, () => undefined)).toEqual([knicks]);
+    // ...League talk gets the liked one back (its post says "reply drafted") and ignores the timeline filter.
+    expect(talkIdeas([celtics, celticsRebuild, knicks], rows, [], undefined, () => undefined)).toEqual([celtics, celticsRebuild, knicks]);
+    expect(talkIdeas([celtics, celticsRebuild, knicks], rows, [], celtics.teamId, () => undefined)).toEqual([celtics, celticsRebuild]);
+    // A declined idea stays out.
+    const names = new Map([["04ewr", "Kyle Kuzma"], ["0nyk", "Knick"]]);
+    expect(talkIdeas([knicks], [], [{ give: ["Kyle Kuzma"], get: ["Knick"] }], undefined, (id) => names.get(id))).toEqual([]);
+    await close();
   });
 
   it("lists the calendar's deadlines from today, with days left", () => {

@@ -93,6 +93,30 @@ export function playoffTable(odds: PlayoffOdds, myTeam: number | null): { rows: 
   return { rows, myRank: i >= 0 ? i + 1 : undefined, myTitleRank: j >= 0 ? j + 1 : undefined };
 }
 
+/**
+ * The playoff race's rows for the team page: the top `n` by playoff odds, and my row after a gap when it is not among
+ * them (audit BUG-231: ranks 9-12 left Kyle's team out of its own race).
+ */
+export function playoffRace(odds: PlayoffOdds, myTeam: number | null, n = 8): Array<PlayoffOdds["teams"][number] & { gapBefore: boolean }> {
+  const { rows } = playoffTable(odds, myTeam);
+  const top = rows.slice(0, n).map((r) => ({ ...r, gapBefore: false }));
+  const mine = myTeam === null ? undefined : rows.slice(n).find((r) => r.team === myTeam);
+  return mine ? [...top, { ...mine, gapBefore: true }] : top;
+}
+
+const OPEN_LINEUP = new Set(["proposed", "awaiting_approval", "alerted", "submitted"]);
+const SAVED_LINEUP = new Set(["confirmed", "reported_done"]);
+
+/**
+ * The week's lineup row the team page names (audit BUG-231): one still open first, else the newest saved (confirmed or
+ * set by Kyle), else the newest that ended (failed, expired, cancelled), each by its last change. The newest row alone
+ * read "Lineup cancelled" after a later proposal was skipped although an earlier one was saved.
+ */
+export function lineupRowToShow<T extends { status: string; updatedAt: Date }>(rows: readonly T[]): T | undefined {
+  const newest = (xs: readonly T[]) => [...xs].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
+  return newest(rows.filter((r) => OPEN_LINEUP.has(r.status))) ?? newest(rows.filter((r) => SAVED_LINEUP.has(r.status))) ?? newest(rows);
+}
+
 /** A record "4-1" ("4-1-1" with ties), or undefined while no game has been read. */
 export function recordText(r: { wins: number; losses: number; ties: number } | undefined): string | undefined {
   if (!r || r.wins + r.losses + r.ties === 0) return undefined;

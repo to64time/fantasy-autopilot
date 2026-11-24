@@ -10,7 +10,7 @@ import { type HawksFreeAgentsSnapshot, likedFreeAgents, signingDrafts } from "@/
 import { latestSnapshot, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
 import { signed, when } from "@/lib/format";
-import { type HawksLeagueSnapshot, IDEA_TIMELINES, LEAGUE_SHAPES, type LeagueFilters, deadlinesFrom, hawksTradeRows, leagueFilterQuery, openLeagueIdeas, parseLeagueFilters } from "@/lib/hawks-league";
+import { type HawksLeagueSnapshot, IDEA_TIMELINES, LEAGUE_SHAPES, type LeagueFilters, deadlinesFrom, hawksTradeRows, leagueFilterQuery, openLeagueIdeas, parseLeagueFilters, talkIdeas } from "@/lib/hawks-league";
 import { actUrl } from "@/lib/act";
 import { type HawksOffseasonSnapshot, nextSummerLine } from "@/lib/offseason";
 
@@ -157,7 +157,7 @@ export default async function League({ params, searchParams }: { params: Promise
 
       {fa ? <FreeAgents snap={fa.payload} at={fa.fetchedAt} league={l.id} liked={liked} /> : <p className="empty" id="free-agents">No free-agent lists yet: they come with the nightly league map{s.freeAgentsNote ? ` (last night: ${s.freeAgentsNote})` : ""}.</p>}
 
-      {talk ? <LeagueTalk talk={talk.payload} at={talk.fetchedAt} league={l.id} myTeamId={s.myTeamId} team={f.team} openIdeas={ideas} liked={likedIdeas} /> : <p className="empty" id="talk">League talk: Slack is not read yet. It needs your Slack user token on Trigger.dev (SLACK_USER_TOKEN, docs/SETUP.md §11); then every channel and your DMs with the other owners are read every hour.</p>}
+      {talk ? <LeagueTalk talk={talk.payload} at={talk.fetchedAt} league={l.id} myTeamId={s.myTeamId} team={f.team} openIdeas={talkIdeas(s.ideas, rows, settings.declinedTrades, f.team, (id) => names.get(id))} liked={likedIdeas} /> : <p className="empty" id="talk">League talk: Slack is not read yet. It needs your Slack user token on Trigger.dev (SLACK_USER_TOKEN, docs/SETUP.md §11); then every channel and your DMs with the other owners are read every hour.</p>}
 
       {drafts.length ? (
         <section className="card stack-sm" aria-labelledby="drafts">
