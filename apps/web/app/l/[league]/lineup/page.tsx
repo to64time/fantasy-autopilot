@@ -8,8 +8,8 @@ import { latestSnapshot, leagueOr404, snapshotsOf } from "@/lib/data";
 import { periodLabel, signed, when } from "@/lib/format";
 import { type HawksPlanPayload, latestHawksPlan, lockCheckLine } from "@/lib/hawks";
 import { type HawksGradePayload, playerRecords, rosterRows } from "@/lib/hawks-team";
-import { siteClock } from "@/lib/site-time";
-import { type HawksPlanRow, dayFlag, lineupState } from "@/lib/today";
+import { siteClock, siteStamp } from "@/lib/site-time";
+import { type HawksPlanRow, dayFlag, hawksPlanView, lineupState } from "@/lib/today";
 import { type NflPlan, sortLineup } from "@/lib/nfl";
 import { type OwnMovesPlan, freeAgentList, rosterFromPlan, slotOptions } from "@/lib/own-moves-form";
 import { actUrl } from "@/lib/act";
@@ -163,14 +163,18 @@ async function HawksLineup({ leagueId }: { leagueId: string }) {
   const starters = rows.filter((r) => r.recommendedSlot);
   const bench = rows.filter((r) => !r.recommendedSlot);
   const minors = (plan.roster ?? []).filter((p) => p.status === "minors");
-  const saved = latest.action?.status === "confirmed";
+  // Yesterday's plan is the last plan, never shown as today's save (audit BUG-167).
+  const day = hawksPlanView(plan, latest.action, new Date());
+  const saved = day.tone === "good";
+  const today = day.stale ? "that day" : "today";
   const team = (note: string) => note.split(":")[0]!.trim();
   return (
     <>
       <div className="box" style={{ flexDirection: "row", alignItems: "center", background: saved ? "var(--go-soft)" : "var(--surface)" }}>
         <span style={{ flex: 1 }}>
+          {day.stale ? <><b className="warn">{day.heading}</b><br /></> : null}
           <b>{latest.action ? `Lineup ${lineupState(latest.action.status, "Fantrax")}` : plan.moves.length ? "Lineup changes planned" : "No lineup change needed"}</b>
-          {latest.action?.updatedAt ? ` at ${siteClock(latest.action.updatedAt)}` : ""} · {plan.games} NBA games · {plan.date}
+          {latest.action?.updatedAt ? ` at ${day.stale ? siteStamp(latest.action.updatedAt) : siteClock(latest.action.updatedAt)}` : ""} · {plan.games} NBA games · {plan.date}
         </span>
         <span className="num-l">{plan.expected.toFixed(1)}</span>
       </div>
@@ -188,14 +192,14 @@ async function HawksLineup({ leagueId }: { leagueId: string }) {
                   {flag && flag !== "no game" ? <span className="flag">{flag}</span> : null}
                 </div>
                 <div style={{ fontWeight: 700, lineHeight: 1.2 }}>{r.name}</div>
-                <div className="txt">{team(r.note)} · {flag === "no game" ? "no game today" : t ? `tips ${siteClock(t)}` : "–"}</div>
+                <div className="txt">{team(r.note)} · {flag === "no game" ? `no game ${today}` : t ? `tips ${day.stale ? siteStamp(t) : siteClock(t)}` : "–"}</div>
                 <div className="num-l">{r.expected.toFixed(1)}</div>
                 {r.recommendedSlot !== r.currentSlot ? <div className="note-line warn">moved from {r.currentSlot}</div> : null}
               </div>
             );
           })}
         </div>
-        {plan.emptyValueSlots.length ? <p className="notes">Nobody worth starting at {plan.emptyValueSlots.join(", ")} today.</p> : null}
+        {plan.emptyValueSlots.length ? <p className="notes">Nobody worth starting at {plan.emptyValueSlots.join(", ")} {today}.</p> : null}
       </section>
 
       {bench.length ? (
@@ -207,7 +211,7 @@ async function HawksLineup({ leagueId }: { leagueId: string }) {
               const per = ros.get(r.id)?.perGame;
               return (
                 <li key={r.id} className="prow">
-                  <span className="who"><b>{r.name}</b><span>{flag === "no game" ? (r.note.startsWith("no ESPN") ? "not on ESPN's list · no game counted" : `${team(r.note)} · no game today`) : r.note.split(";")[0]}</span></span>
+                  <span className="who"><b>{r.name}</b><span>{flag === "no game" ? (r.note.startsWith("no ESPN") ? "not on ESPN's list · no game counted" : `${team(r.note)} · no game ${today}`) : r.note.split(";")[0]}</span></span>
                   {flag && flag !== "no game" ? <span className="flag">{flag}</span> : null}
                   <span style={{ textAlign: "right" }}><span className="proj" style={{ display: "block" }}>{per !== undefined ? per.toFixed(1) : "–"}</span><span className="muted" style={{ fontSize: 11 }}>a game</span></span>
                 </li>

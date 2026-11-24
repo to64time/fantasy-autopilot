@@ -3,7 +3,7 @@ import { latestSnapshot, teamName } from "@/lib/data";
 import { periodLabel, pct, pts, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
 import { type NflPlan, opponentOf, ordinal, playoffTable } from "@/lib/nfl";
-import { teamColor, teamLabel } from "@/lib/today";
+import { hawksPlanView, shortDate, teamColor, teamLabel } from "@/lib/today";
 
 const PLATFORM: Record<string, string> = { yahoo: "Yahoo", fantrax: "Fantrax", fods: "FODS", manual: "manual" };
 
@@ -74,20 +74,23 @@ async function HawksCard({ l, waiting }: { l: RegisteredLeague; waiting: number 
   }
   const p = hawks.plan;
   const gain = p.expected - p.currentExpected;
+  // Yesterday's plan is the last plan, not today's (audit BUG-167).
+  const day = hawksPlanView(p, hawks.action, new Date());
   return (
     <a className="leaguecard" href={`/app/${l.id}`} style={{ borderTop: `6px solid ${teamColor(l.id)}` }}>
       <Head l={l} waiting={waiting} sub={sub} />
       <div className="section">
+        {day.stale ? <div className="warn" style={{ fontSize: 14, fontWeight: 600 }}>{day.heading}</div> : null}
         <div className="muted" style={{ fontSize: 14 }}>{p.matchup ? `vs ${p.matchup.opponentName ?? p.matchup.opponentTeamId}` : periodLabel(p.date)} · planned {when(hawks.fetchedAt)}</div>
         {p.matchup ? (
           <>
             <div className="disp num" style={{ fontSize: 30, marginTop: 2 }}>{p.matchup.expected.toFixed(0)} <span className="muted" style={{ fontWeight: 500, fontSize: 20 }}>to</span> {p.matchup.theirExpected.toFixed(0)}</div>
             <div style={{ marginTop: 8 }}><Meter p={p.matchup.pWin} label="to win" /></div>
           </>
-        ) : <div className="disp num" style={{ fontSize: 30, marginTop: 2 }}>{p.games} games today</div>}
+        ) : <div className="disp num" style={{ fontSize: 30, marginTop: 2 }}>{p.games} games {day.stale ? shortDate(p.date) : "today"}</div>}
       </div>
       <div className="section stats num">
-        <div className="stat"><div className="eyebrow" style={{ fontSize: 11 }}>Today</div><div style={{ fontWeight: 700, fontSize: 18 }}>{p.expected.toFixed(1)}</div><div className="label">best lineup</div></div>
+        <div className="stat"><div className="eyebrow" style={{ fontSize: 11 }}>{day.stale ? shortDate(p.date) : "Today"}</div><div style={{ fontWeight: 700, fontSize: 18 }}>{p.expected.toFixed(1)}</div><div className="label">best lineup</div></div>
         <div className="stat"><div className="eyebrow" style={{ fontSize: 11 }}>Gain</div><div style={{ fontWeight: 700, fontSize: 18 }}>{gain >= 0 ? "+" : ""}{gain.toFixed(1)}</div><div className="label">{p.moves.length} move{p.moves.length === 1 ? "" : "s"}</div></div>
         <div className="stat"><div className="eyebrow" style={{ fontSize: 11 }}>Record</div><div style={{ fontWeight: 700, fontSize: 18 }}>{p.record ?? "—"}</div><div className="label">{p.rank ?? ""}</div></div>
       </div>

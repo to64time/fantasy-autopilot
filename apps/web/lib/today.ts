@@ -8,6 +8,7 @@ import type { LeagueTalk, TalkPost } from "@fa/planner/nba-league-talk";
 import type { ConferenceRace } from "@fa/planner/nba-race";
 import { type Cap, CAP_BAND_LABEL, capSheet } from "@fa/rules";
 import type { NflPlan } from "./nfl";
+import { siteClock, siteDay, siteStamp } from "./site-time";
 
 /** A league's tab: the Hawks first (they play nearly every day), then the rest in the registry's order. */
 export function tabOrder<T extends { id: string; sport: string }>(leagues: readonly T[]): T[] {
@@ -245,6 +246,31 @@ export function shortDate(day: string): string {
 
 /** A plan older than this is flagged on the page: no newer plan has run. */
 export const PLAN_STALE_MS = 2 * 86_400_000;
+
+/**
+ * The Hawks' newest plan against today (audit BUG-167): a plan dated before today's Pacific day is the last plan, not
+ * tonight's (a sign-in stop, an expired cookie or a failed job leaves yesterday's the newest), so the section says so,
+ * the save line carries its date and says "that day", and its tone is never green. The plan's date is the NBA
+ * (Eastern) day, so a plan dated ahead of the Pacific day (a run after 9 PM PT) is still tonight's.
+ */
+export function hawksPlanView(
+  plan: { date: string; games: number; moves: readonly unknown[] },
+  action: { status: string; updatedAt: Date | null } | undefined,
+  now: Date,
+): { stale: boolean; heading: string; line: string; tone: "good" | "bad" | "muted" | "warn" } {
+  const stale = plan.date < siteDay(now);
+  const saved = action
+    ? `Lineup ${lineupState(action.status, "Fantrax")}${action.updatedAt ? (stale ? ` ${siteStamp(action.updatedAt)}` : ` at ${siteClock(action.updatedAt)}`) : ""}`
+    : plan.moves.length
+      ? "Lineup changes planned"
+      : "No lineup change needed";
+  return {
+    stale,
+    heading: stale ? `Last plan · ${shortDate(plan.date)}: no plan today` : "Tonight",
+    line: `${saved} · ${plan.games} NBA games ${stale ? "that day" : "today"}`,
+    tone: stale ? "warn" : action?.status === "confirmed" ? "good" : action?.status === "failed" ? "bad" : "muted",
+  };
+}
 
 
 // ---------------------------------------------------------------- the redesign (docs/REDESIGN.md, step 1)

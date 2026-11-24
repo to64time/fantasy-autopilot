@@ -28,6 +28,7 @@ import {
   dayFlag,
   daysTo,
   games,
+  hawksPlanView,
   millions,
   lastName,
   lineupState,
@@ -146,6 +147,8 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
   const race = s?.standings?.length ? conferenceRace(s.standings, myTeamId) : undefined;
   const gap = race ? raceGap(race) : undefined;
   const lottery = race ? lotteryLine(race) : undefined;
+  // Yesterday's plan is the last plan, not tonight's (audit BUG-167).
+  const day = plan ? hawksPlanView(plan, hawks?.action, now) : undefined;
   const m = plan?.matchup;
   const short = (id: string | undefined) => plan?.teams?.find((t) => t.id === id)?.shortName;
 
@@ -207,8 +210,8 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
       </section>
 
       <section className="stack-sm" aria-labelledby="tonight">
-        <h2 id="tonight" className="sec-h">Tonight</h2>
-        {!plan ? <p className="empty">No daily plan yet: the 9 AM run writes one.</p> : (
+        <h2 id="tonight" className="sec-h">{day?.heading ?? "Tonight"}</h2>
+        {!plan || !day ? <p className="empty">No daily plan yet: the 9 AM run writes one.</p> : (
           <>
             {m ? (
               <Scorebug
@@ -217,16 +220,14 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
                 foot={[`WIN ${pct(m.pWin)}`, `${m.periodLabel ? `PERIOD ${m.periodLabel.toUpperCase()}` : m.dates.join(" + ")} · PROJECTED`]}
               />
             ) : plan.matchupNote ? <p className="muted">Matchup odds: {plan.matchupNote}</p> : null}
-            <p className={`note-line ${hawks?.action?.status === "confirmed" ? "good" : hawks?.action?.status === "failed" ? "bad" : "muted"}`}>
-              {hawks?.action ? `Lineup ${lineupState(hawks.action.status, "Fantrax")}${hawks.action.updatedAt ? ` at ${siteClock(hawks.action.updatedAt)}` : ""}` : plan.moves.length ? "Lineup changes planned" : "No lineup change needed"} · {plan.games} NBA games today
-            </p>
+            <p className={`note-line ${day.tone}`}>{day.line}</p>
             <ul className="prows">
               {starters.map((p) => {
                 const flag = dayFlag(p);
                 return (
                   <li key={`${p.slot}-${p.name}`} className={`prow ${flag === "no game" ? "dim" : ""}`}>
                     <span className="slot">{p.slot}</span>
-                    <span className="who"><b>{p.name}</b><span>{p.note.split(":")[0]} · {flag === "no game" ? "no game today" : p.tipoff ? `tips ${siteClock(p.tipoff)}` : "–"}</span></span>
+                    <span className="who"><b>{p.name}</b><span>{p.note.split(":")[0]} · {flag === "no game" ? `no game ${day.stale ? "that day" : "today"}` : p.tipoff ? `tips ${day.stale ? siteStamp(p.tipoff) : siteClock(p.tipoff)}` : "–"}</span></span>
                     {flag && flag !== "no game" ? <span className="flag">{flag}</span> : null}
                     <span className="proj">{p.expected.toFixed(1)}</span>
                   </li>
