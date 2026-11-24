@@ -253,8 +253,12 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
     return { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, added: input.add, dropped: input.drop, claim: true };
   }
   const nowOn = wantsAdd ? after.some((r) => rowIs(r, input.add!, addYahooId)) : true;
-  if (!nowOn || stillThere) {
-    return fail(url, true, "re-read does not show the transaction", { addedShows: nowOn, droppedShows: stillThere, rows: after.length });
+  // "He is gone" is proof only on a whole roster (audit BUG-163): a re-read with no rows, or one missing rows besides the
+  // dropped one (a page cut short, an error page that kept the roster table), would confirm a drop Yahoo may have refused.
+  const missing = dropRow ? parsed.rows.filter((r) => r.key !== dropRow!.key && !after.some((x) => x.key === r.key)).map((r) => r.key) : [];
+  const wholeRoster = after.length > 0 && !missing.length;
+  if (!nowOn || stillThere || !wholeRoster) {
+    return fail(url, true, "re-read does not show the transaction", { addedShows: nowOn, droppedShows: stillThere, rows: after.length, ...(missing.length ? { missingRows: missing } : {}) });
   }
   return { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, added: wantsAdd ? input.add : undefined, dropped: wantsDrop ? input.drop : undefined, claim: false };
 }

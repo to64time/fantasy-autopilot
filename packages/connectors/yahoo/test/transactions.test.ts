@@ -120,6 +120,33 @@ describe("addDrop", () => {
     const r = await addDrop(browser, { ...base(), kind: "drop", drop: benchWr.id });
     expect(r).toMatchObject({ outcome: "confirmed", posted: true, dropped: benchWr.id, added: undefined });
   });
+  it("confirms a drop only from a re-read that shows the rest of the roster: an empty or partial one is an unverified write (audit BUG-163)", async () => {
+    const dropUrl = dropPlayerUrl(ref, benchRow.yahooId);
+    const others = team6.filter((r) => r.yahooId !== benchRow.yahooId);
+    const rereads = {
+      // A page that passes the team-page test (its roster table is there) with no rows in it.
+      "no rows": `<html><body><table id="statTable0"><tbody></tbody></table></body></html>`,
+      // Rows missing besides the dropped one (a page cut short).
+      "partial": renderTeamPage(others.slice(0, 5), index),
+    };
+    for (const [why, html] of Object.entries(rereads)) {
+      const browser = new RecordedBrowser({ [teamUrl]: renderTeamPage(team6, index), [dropUrl]: renderConfirmPage({ dpid: benchRow.yahooId }).replace("/addplayer", "/dropplayer") }, (_u, _b, p) => {
+        p.set(teamUrl, html);
+      });
+      const r = await addDrop(browser, { ...base(), kind: "drop", drop: benchWr.id });
+      expect(r, why).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/re-read does not show/) });
+      expect(browser.posts, why).toHaveLength(1);
+    }
+    // An add/drop's re-read that shows the added player but has lost other rows is not proof either.
+    const addDropUrl = addPlayerUrl(ref, fa.yahooId!, benchRow.yahooId);
+    const partial = new RecordedBrowser(
+      { [teamUrl]: renderTeamPage(team6, index), [listUrl("WR")]: renderPlayersPage([faRow(fa)]), [addDropUrl]: renderConfirmPage({ apid: fa.yahooId, dropChoices: team6.map((r) => ({ yahooId: r.yahooId, name: r.name })) }) },
+      (_u, _b, p) => {
+        p.set(teamUrl, renderTeamPage(afterAddDrop(others.slice(0, 5), fa, benchRow.yahooId), index));
+      },
+    );
+    expect(await addDrop(partial, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/re-read does not show/) });
+  });
   it("refuses before posting: a full roster with no drop (also for a player on waivers), a free agent claimed as a waiver, an owned player", async () => {
     const full = await addDrop(new RecordedBrowser(pages([faRow(fa)])), { ...base(), kind: "add", add: fa.id });
     expect(full).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/roster is full/) });
