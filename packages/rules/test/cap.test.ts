@@ -27,6 +27,35 @@ describe("the Hawks' cap block", () => {
     expect(loadRuleset(bad).issues.map((i) => i.code)).toContain("cap-bands");
   });
 
+  it("BUG-217: checks the rookie-option and disputed-deadline citations and the provision they name", () => {
+    const options = structuredClone(raw);
+    options.cap.rookieOptionsDue.source.source = "no-such-source";
+    expect(loadRuleset(options)).toMatchObject({ ok: false, issues: expect.arrayContaining([expect.objectContaining({ code: "unknown-source", ids: ["cap.rookieOptionsDue"] })]) });
+    const deadline = structuredClone(raw);
+    deadline.trades.disputedEarlierDeadline.source.source = "no-such-source";
+    expect(loadRuleset(deadline)).toMatchObject({ ok: false, issues: expect.arrayContaining([expect.objectContaining({ code: "unknown-source", ids: ["trades.disputedEarlierDeadline"] })]) });
+    const provision = structuredClone(raw);
+    provision.trades.disputedEarlierDeadline.provision = "no-such-provision";
+    expect(loadRuleset(provision)).toMatchObject({ ok: false, issues: expect.arrayContaining([expect.objectContaining({ code: "unknown-provision", ids: ["no-such-provision"] })]) });
+  });
+
+  it("BUG-217: dates are YYYY-MM-DD, so they compare as dates", () => {
+    for (const set of [
+      (r: typeof raw) => { r.trades.deadline = "1/15/2027"; },
+      (r: typeof raw) => { r.trades.disputedEarlierDeadline.date = "2026-12-1"; },
+      (r: typeof raw) => { r.effective.fromDate = "Oct 20 2026"; },
+    ]) {
+      const bad = structuredClone(raw);
+      set(bad);
+      expect(loadRuleset(bad)).toMatchObject({ ok: false, issues: [expect.objectContaining({ code: "shape" })] });
+    }
+    // No deadline at all stays allowed.
+    const none = structuredClone(raw);
+    none.trades.deadline = null;
+    delete none.trades.disputedEarlierDeadline;
+    expect(loadRuleset(none).ok).toBe(true);
+  });
+
   it("agrees with FODS's My Team space figures of Oct 20 (payroll 199,446,757)", () => {
     const s = capSheet(cap, 199_446_757);
     const room = Object.fromEntries(s.lines.map((l) => [l.id, l.room]));
@@ -214,6 +243,16 @@ describe("picks", () => {
   it("freezes the pick 7 drafts out within apron #2", () => {
     const r = check(side("Me", 230, [], { ownedPicks: hawks, givesPicks: [{ year: 2033, round: 1, from: "ATL" }] }), side("Them", 190, [], { givesPicks: [{ year: 2033, round: 1, from: "BOS" }] }));
     expect(r.findings.some((f) => f.level === "illegal" && f.text.includes("frozen"))).toBe(true);
+  });
+  it("BUG-220: a pick too far out is reported once, for the team sending it; the frozen text reads right for a 1st and a 2nd", () => {
+    const r = check(side("Me", 190, []), side("Them", 190, [], { givesPicks: [{ year: 2034, round: 2, from: "BOS" }] }));
+    const far = r.findings.filter((f) => f.text.includes("more than 7 drafts out"));
+    expect(far).toEqual([expect.objectContaining({ level: "illegal", team: "Them", text: "2034 2nd (BOS) is more than 7 drafts out" })]);
+    const frozen = check(side("Me", 230, [], { ownedPicks: hawks, givesPicks: [{ year: 2033, round: 1, from: "ATL" }, { year: 2033, round: 2, from: "ATL" }] }), side("Them", 190, []));
+    expect(frozen.findings.filter((f) => f.text.includes("frozen")).map((f) => f.text)).toEqual([
+      "Me is within apron #2 after the trade, so its 2033 picks are frozen: 2033 1st (ATL) cannot go",
+      "Me is within apron #2 after the trade, so its 2033 picks are frozen: 2033 2nd (ATL) cannot go",
+    ]);
   });
   it("says the Stepien rule is unchecked for a team whose picks are not read", () => {
     const r = check(side("Me", 190, []), side("Them", 190, [], { givesPicks: [{ year: 2028, round: 1, from: "BOS" }] }));

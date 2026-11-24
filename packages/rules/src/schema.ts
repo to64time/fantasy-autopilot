@@ -17,6 +17,9 @@ export const SourceRef = z.object({
 });
 export type SourceRef = z.infer<typeof SourceRef>;
 
+/** A calendar date, "YYYY-MM-DD": the checks compare dates as strings, so any other spelling would compare wrongly (audit BUG-217). */
+const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
 export const SourceDoc = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -128,12 +131,12 @@ export const Waivers = z.object({
 export type Waivers = z.infer<typeof Waivers>;
 
 export const Trades = z.object({
-  deadline: z.string().nullable(),
+  deadline: IsoDate.nullable(),
   /**
    * An earlier deadline another source gives (audit BUG-081, Nov 2026: Fantrax's rules page says Dec 31 where the CBA
    * says Jan 15). Until the commissioner answers, a trade between the two dates is `unclear`, never legal.
    */
-  disputedEarlierDeadline: z.object({ date: z.string(), provision: z.string(), source: SourceRef }).optional(),
+  disputedEarlierDeadline: z.object({ date: IsoDate, provision: z.string(), source: SourceRef }).optional(),
   review: z.enum(["none", "commissioner", "league-vote"]),
   source: SourceRef,
 });
@@ -192,7 +195,7 @@ export const Cap = z.object({
    * ("2026-11-30": the 2027-28 options), `thereafter` ("MM-DD") every season after. Options on 2nd-round and standard
    * contracts are not dated by it.
    */
-  rookieOptionsDue: cited(z.object({ first: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), thereafter: z.string().regex(/^\d{2}-\d{2}$/), undecided: z.literal("accepted") })).optional(),
+  rookieOptionsDue: cited(z.object({ first: IsoDate, thereafter: z.string().regex(/^\d{2}-\d{2}$/), undecided: z.literal("accepted") })).optional(),
 });
 export type Cap = z.infer<typeof Cap>;
 
@@ -216,7 +219,7 @@ export const Ruleset = z.object({
   effective: z.object({
     season: z.number().int(),
     fromWeek: z.number().int().min(0).optional(),
-    fromDate: z.string().optional(),
+    fromDate: IsoDate.optional(),
   }),
   sources: z.array(SourceDoc).min(1),
   scoring: Scoring,

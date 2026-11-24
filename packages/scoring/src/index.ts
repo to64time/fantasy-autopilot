@@ -34,12 +34,19 @@ function bracketPoints(bands: PointsScoring["brackets"][number]["bands"], value:
   throw new Error("Bracket has no open-ended band.");
 }
 
+/** A stat a rule scores must be a number: a NaN would score as NaN, or fall through a bracket to its last band (audit BUG-218). */
+function finite(ruleId: string, stat: string, value: number): number {
+  if (!Number.isFinite(value)) throw new Error(`${ruleId}: ${stat} is not a finite number (${value})`);
+  return value;
+}
+
 export function scorePoints(scoring: PointsScoring, position: string, stats: StatLine): ScoreResult {
   const lines: ScoreLine[] = [];
   for (const r of scoring.rules) {
     if (!r.appliesTo.includes(position)) continue;
     const value = stats[r.stat];
     if (value === undefined || value === 0) continue;
+    finite(r.id, r.stat, value);
     lines.push({ ruleId: r.id, stat: r.stat, value, points: value * r.points });
   }
   for (const b of scoring.brackets) {
@@ -47,12 +54,12 @@ export function scorePoints(scoring: PointsScoring, position: string, stats: Sta
     const value = stats[b.stat];
     // A missing bracket stat means no game (bye or not yet played): no bracket points.
     if (value === undefined) continue;
-    lines.push({ ruleId: b.id, stat: b.stat, value, points: bracketPoints(b.bands, value) });
+    lines.push({ ruleId: b.id, stat: b.stat, value, points: bracketPoints(b.bands, finite(b.id, b.stat, value)) });
   }
   for (const b of scoring.bonuses) {
     if (!b.appliesTo.includes(position)) continue;
     const value = stats[b.stat];
-    if (value !== undefined && value >= b.atLeast) {
+    if (value !== undefined && finite(b.id, b.stat, value) >= b.atLeast) {
       lines.push({ ruleId: b.id, stat: b.stat, value, points: b.points });
     }
   }

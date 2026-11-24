@@ -903,3 +903,91 @@ describe("audit fixes: the NFL plan (Nov 2 2026)", () => {
     expect(key(other.intents[0]!.payload)).toBe(key(one.intents[0]!.payload));
   });
 });
+
+describe("audit fixes: the NFL plan (Nov 24 2026)", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  const injury = (gsisId: string, status: "" | "Q" | "D" | "O") => ({ season: 2026, week: 6, gsisId, team: "", position: "", name: "", status, practice: "unknown" as const });
+  const withStatus = (id: string, status: string) => mine.map((p) => (p.id === id ? { ...p, status } : p));
+
+  it("BUG-161: a blank injury-report row is no information, and the more severe of the report and Yahoo wins", () => {
+    // Garrett Wilson is "O" on Yahoo; a practice-report row with no game designation must not clear him.
+    const blank = planWeek({ ...base, now, injuries: [injury("wr2", "")] });
+    expect(blank.forecasts.wr2!.status).toBe("O");
+    expect(blank.forecasts.wr2!.pPlay).toBe(0);
+    expect(blank.lineup.find((a) => a.playerId === "wr2")!.slot).toBe("BN");
+    // A "Q" row does not beat a later Yahoo "O" either.
+    expect(planWeek({ ...base, now, injuries: [injury("wr2", "Q")] }).forecasts.wr2!.pPlay).toBe(0);
+    // Yahoo's reserve tags always count: a "Q" row and Yahoo "IR" is out this week, and later weeks take the IR curve.
+    const irInput = { ...base, now, rosters: new Map([[6, withStatus("wr1", "IR")], [4, theirs]]), injuries: [injury("wr1", "Q")] };
+    const ir = planWeek(irInput);
+    expect(ir.forecasts.wr1!.status).toBe("O");
+    expect(ir.forecasts.wr1!.pPlay).toBe(0);
+    const irNoRow = restOfSeason({ ...irInput, injuries: [] }).players.get("wr1")!;
+    expect(restOfSeason(irInput).players.get("wr1")!.weekly).toEqual(irNoRow.weekly);
+    // The report still counts when it is the more severe: an "O" row over Yahoo "Q", a "D" row over a healthy Yahoo.
+    const qOnYahoo = planWeek({ ...base, now, rosters: new Map([[6, withStatus("wr1", "Q")], [4, theirs]]), injuries: [injury("wr1", "O")] });
+    expect(qOnYahoo.forecasts.wr1!.status).toBe("O");
+    expect(planWeek({ ...base, now, injuries: [injury("wr1", "D")] }).forecasts.wr1!.status).toBe("D");
+    // No row: Yahoo's status as before.
+    expect(planWeek({ ...base, now, rosters: new Map([[6, withStatus("wr1", "Q")], [4, theirs]]) }).forecasts.wr1!.status).toBe("Q");
+  });
+
+  it("BUG-169: an offer that leaves my roster over the limit is Kyle's call (a drop is needed first), never an accept", () => {
+    // A full 16-man roster: give one, get two.
+    const offer = { team: 4, give: ["wr5"], get: ["orb2", "orb3"] };
+    const graded = gradeOffer({ ...base, now }, offer).grade;
+    expect(graded.mine.overCapacity).toBe(1);
+    expect(graded.verdict).toBe("accept"); // the grade alone would accept it, valuing a 17-man roster
+    const r = gradeIncomingOffers({ ...base, now, tradeOffers: [{ id: "over", otherTeam: 4, ...offer }] });
+    expect(r.intents).toEqual([]);
+    expect(r.offers[0]!.decision).toBeUndefined();
+    expect(r.offers[0]!.graded).toBeDefined();
+    expect(r.offers[0]!.hold).toMatch(/^offer from team 4: I would be 1 over the roster limit; a drop is needed first; your call/);
+    expect(describeIncoming(r.offers)).toMatch(/give Tee Higgins; get De'Von Achane, Kyren Williams → YOUR CALL/);
+    // A clearly losing over-limit offer is still rejected: the over-limit roster is the most my side can be worth.
+    const losing = gradeIncomingOffers({ ...base, now, tradeOffers: [{ id: "lose", otherTeam: 4, give: ["wr1"], get: ["ok", "DEF:DET"] }] });
+    expect(losing.offers[0]!.graded!.grade.mine.overCapacity).toBe(1);
+    expect(losing.intents[0]).toMatchObject({ type: "trade_respond", payload: { decision: "reject" } });
+  });
+
+  it("BUG-194: on a full roster a pickup for an empty K slot drops my weakest droppable bench player, else it is a note", () => {
+    // The kicker swapped for an unranked receiver: 16 of 16, no K. A ranked free-agent receiver makes him replaceable
+    // (not valuable); every other bench player is valuable in this league (no free agent at RB / QB / TE).
+    const noKicker = mine.map((p) => (p.id === "k1" ? mk("wr6", "Deep Receiver", "WR", "ARI", "BN") : p));
+    const withFa = {
+      ...base, now, rosters: new Map([[6, noKicker], [4, theirs]]),
+      index: new PlayerIndex([{ id: "k-myers", name: "Jason Myers", position: "K", team: "SEA" }, { id: "wr-fa", name: "Free Receiver", position: "WR", team: "SEA" }]),
+      ecr: [...ecrRows, ecr("60", "Free Receiver", "WR", "SEA", 30)],
+    };
+    const full = planWeek(withFa);
+    expect(full.valuable!.some((v) => v.id === "wr5" || v.id === "wr6")).toBe(false);
+    expect(full.streaming.find((s) => s.position === "K")).toMatchObject({ recommend: true, best: { id: "k-myers" } });
+    const k = full.intents.filter((i) => (i.payload as { add?: string }).add === "k-myers");
+    expect(k).toHaveLength(1);
+    expect(k[0]).toMatchObject({ type: "add_drop", payload: { add: "k-myers", drop: "wr5", position: "K", slot: "K" } });
+    // Higgins (unranked and on a bye this week) is worth less than Deep Receiver: the weakest goes.
+    const value = (id: string) => full.rosterValues!.find((v) => v.id === id)!.value;
+    expect(value("wr5")).toBeLessThan(value("wr6"));
+    expect(k[0]!.summary).toMatch(/^K: add Jason Myers, drop Tee Higgins \(the roster is full: my weakest droppable bench player\), start him at K \(\+/);
+    expect(k[0]!.approval).toBeUndefined();
+    expect(full.intents.some((i) => (i.payload as { drop?: string | null }).drop === null)).toBe(false);
+    // Nobody droppable (no free agent ranked at any offensive position: every bench player is valuable): no intent, a note.
+    const guarded = planWeek({ ...base, now, rosters: new Map([[6, noKicker], [4, theirs]]) });
+    expect(guarded.valuable!.some((v) => v.id === "wr5")).toBe(true);
+    expect(guarded.streaming.find((s) => s.position === "K")!.recommend).toBe(true);
+    expect(guarded.intents.some((i) => (i.payload as { add?: string }).add === "k-myers")).toBe(false);
+    expect(guarded.notes).toContain("K pickup skipped: the roster is full and the plan may drop nobody (starters, protected and valuable players, K / DEF and players whose game has started are kept); add Jason Myers yourself with a drop.");
+    // With a spot open the add needs no drop, as before.
+    const open = planWeek({ ...base, now, rosters: new Map([[6, mine.filter((p) => p.id !== "k1")], [4, theirs]]) });
+    expect(open.intents.find((i) => (i.payload as { add?: string }).add === "k-myers")).toMatchObject({ type: "add", payload: { add: "k-myers", drop: null, position: "K", slot: "K" } });
+  });
+
+  it("BUG-196: the day Kyle set his lineup on the site is the Pacific day, not UTC's", () => {
+    const lineup = planWeek({ ...base, now }).lineup;
+    // Tue Oct 13 7:30 PM PDT is already Wed Oct 14 in UTC.
+    const evening = planWeek({ ...base, now, heldLineup: { actionId: "a-kyle", lineup, at: new Date("2026-10-14T02:30:00Z") } });
+    expect(evening.notes.find((n) => n.startsWith("Your lineup"))).toMatch(/^Your lineup \(set on the site 2026-10-13\) holds for week 6/);
+    const morning = planWeek({ ...base, now, heldLineup: { actionId: "a-kyle", lineup, at: new Date("2026-10-13T16:00:00Z") } });
+    expect(morning.notes.find((n) => n.startsWith("Your lineup"))).toMatch(/^Your lineup \(set on the site 2026-10-13\)/);
+  });
+});
