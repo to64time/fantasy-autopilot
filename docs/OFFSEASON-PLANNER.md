@@ -8,7 +8,11 @@ the player's agent where the CBA says so (CLAUDE.md; the charter's "Operations d
 
 ## What it reads (no new source, no new read)
 - **Kyle's contracts:** FODS's latest My Team read (`fods-my-team`; its cap table's rows when My Team does not check
-  out, Nov 23 2026), every unit, with FODS's colours for each season's kind (option, QO, cap hold).
+  out, Nov 23 2026), every unit, with FODS's colours for each season's kind (option, QO, cap hold). A cap table cuts
+  each amount down to the $0.1M (up to $99,999 under): then **FODS's books take FODS's own exact 2027-28 total** for the
+  active unit (My Team's Total row, else the table's Year Total when no dead money is owed that season), and a note says
+  how far under the plan and most room may be; without that total, the note gives the bound ($99,999 an amount; audit
+  BUG-221).
 - **The contracts board** (`hawks-contracts`): each card's kind, values by season, keeper flag against the 2029-30
   starter line, worth at the league's going rate, and the going rate itself (`docs/CONTRACTS-BOARD.md`).
 - **The league map** (`hawks-league`): the Hawks' picks (Fantrax), each pick's original team and that team's rank

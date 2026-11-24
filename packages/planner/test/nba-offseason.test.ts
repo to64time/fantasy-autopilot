@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseMyTeamPage } from "@fa/connector-fods";
+import { parseCapTablePage, parseMyTeamPage } from "@fa/connector-fods";
 import { requireRuleset } from "@fa/rules";
 import { describe, expect, it } from "vitest";
 import { type BoardContractInput, type BoardValue, type OffseasonInput, contractBoard, grownCap, offseasonPlan, parseHawksCalendar, rateWorth, rookieScale, roomAfterTrade } from "../src/nba";
@@ -128,6 +128,33 @@ describe("the scenarios against this season's lines and lines grown 7%", () => {
     expect(g.bands.softCap).toBe(Math.round(cap.bands.softCap * 1.07));
     expect(g.tax.tiers[0]!.above).toBe(Math.round(cap.tax.tiers[0]!.above * 1.07));
     expect(grownCap(cap, 0)).toBe(cap);
+  });
+});
+
+describe("the cap table standing in for My Team: every amount cut down to the $0.1M (audit BUG-221)", () => {
+  // The Hawks' real cap table of Nov 21 2026: 2027-28's cells sum to $205.8M; FODS's own total is $206,235,374.
+  const table = parseCapTablePage(readFileSync(join(root, "fixtures/hawks/fods/cap-table-hawks-2026-11-21.html"), "utf8"));
+  const cutCards = contractBoard({ date: "2026-11-22", currentSeason: 2027, competeSeason: 2030, expiringDefault: "sell", contracts: table.units.flatMap((u) => u.contracts), values, starterLine: LINE, rate: RATE, calendar, cap }).cards;
+  const books = (p: ReturnType<typeof offseasonPlan>) => p.scenarios.find((x) => x.id === "books")!.beforePicks;
+  const total = table.units.find((u) => u.unit === "active")!.totals![1]!;
+
+  it("the books take FODS's own exact total; the plan and most room say how far under they may be", () => {
+    expect(total).toBe(206_235_374);
+    expect(books(offseasonPlan(input({ date: "2026-11-22", cards: cutCards })))).toBe(205_800_000);
+    const p = offseasonPlan(input({ date: "2026-11-22", cards: cutCards, cut: { fodsTotal: total } }));
+    expect(books(p)).toBe(206_235_374);
+    expect(p.notes.join(" ")).toMatch(/cap table's .*cut down to the \$0\.1M.*the plan and most room may be up to \$0\.44M low/);
+  });
+
+  it("without FODS's total (or one the cut cannot explain) it states the bound", () => {
+    const none = offseasonPlan(input({ date: "2026-11-22", cards: cutCards, cut: {} }));
+    expect(books(none)).toBe(205_800_000);
+    expect(none.notes.join(" ")).toMatch(/may be up to \$1\.30M low \(13 amounts\)/);
+    const off = offseasonPlan(input({ date: "2026-11-22", cards: cutCards, cut: { fodsTotal: total + 5_000_000 } }));
+    expect(books(off)).toBe(205_800_000);
+    expect(off.notes.join(" ")).toMatch(/may be up to \$1\.30M low/);
+    // My Team's own exact cells: no note.
+    expect(offseasonPlan(input()).notes.join(" ")).not.toMatch(/cut down/);
   });
 });
 
@@ -273,6 +300,13 @@ describe("a trade against next summer", () => {
   it("sums it up in one line for the app", () => {
     expect(plan.summary).toMatch(/^2027 offseason \(the plan\): \$\d+(\.\d+)?M with 3 picks, /);
     expect(plan.notes[0]).toMatch(/2027-28's cap lines are not announced/);
+    // Next year's plan names next year's offseason (audit BUG-221: "2027" was in the code).
+    expect(offseasonPlan(input({ currentSeason: 2028, picks: [] })).summary).toMatch(/^2028 offseason \(the plan\)/);
+  });
+
+  it("a compete season past a player's last value takes his last, as the board does (audit BUG-221)", () => {
+    const far = offseasonPlan(input({ competeSeason: 2040 }));
+    expect(row(far, "Isaiah Jackson").compete).toBe(1750);
   });
 });
 
