@@ -5,6 +5,7 @@ name: Set up database
 # (docs/SETUP.md §1). Team names, the waiver alert, automation levels and preferences edited on the site are kept
 # unless registry_from_file is ticked.
 # Needs the repository secret DATABASE_URL (the Supabase session-pooler URI). Safe to re-run after editing leagues.json.
+# Runs from main only (picked on another branch, the job is skipped), one run at a time (audit BUG-185).
 on:
   workflow_dispatch:
     inputs:
@@ -16,21 +17,33 @@ on:
 permissions:
   contents: read
 
+# One run at a time against the production database, a second one queued, never cancelled: two runs could apply the same
+# migration at once (drizzle's migrator takes no lock; audit BUG-185).
+concurrency:
+  group: production-db
+  cancel-in-progress: false
+
 jobs:
   seed:
+    # Main's migrations and leagues.json only: "Run workflow" on another branch would apply that branch's (audit BUG-185).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      REGISTRY_FROM_FILE: ${{ inputs.registry_from_file }}
     steps:
+      # The secret only in the steps that use it, never in the install's or the actions' environment (audit BUG-229).
       - name: Check the secret
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: test -n "$DATABASE_URL" || { echo "::error::Add the repository secret DATABASE_URL first (Settings → Secrets and variables → Actions)."; exit 1; }
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # Actions pinned to a commit (audit BUG-229); the comment names the tag it was resolved from.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (v4.4.0)
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4 (v4.3.0)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (v4.4.0)
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:seed
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          REGISTRY_FROM_FILE: ${{ inputs.registry_from_file }}
