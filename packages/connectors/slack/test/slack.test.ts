@@ -75,6 +75,15 @@ describe("SlackUserClient", () => {
     await expect(c.searchSince("yesterday")).rejects.toThrow(/a day/);
   });
 
+  it("a Retry-After that is not a number of seconds waits 5 s, not zero (audit BUG-210)", async () => {
+    for (const [header, wait] of [["Wed, 25 Nov 2026 18:00:00 GMT", 5000], ["soon", 5000], ["", 5000], ["0", 1000], ["600", 60_000]] as const) {
+      const waits: number[] = [];
+      const { fetchFn } = fakeFetch((_url, call) => (call === 1 ? { status: 429, headers: { "retry-after": header }, body: {} } : { body: { ok: true, messages: { matches: [], paging: { pages: 1 } } } }));
+      await new SlackUserClient("xoxp-test", { fetchFn, sleep: async (ms) => void waits.push(ms) }).searchSince("2026-10-27");
+      expect([header, waits]).toEqual([header, [wait]]);
+    }
+  });
+
   it("names a refused token and any other error", async () => {
     const auth = new SlackUserClient("xoxp-test", { fetchFn: fakeFetch(() => ({ body: { ok: false, error: "invalid_auth" } })).fetchFn, sleep: async () => undefined });
     await expect(auth.searchSince("2026-10-27")).rejects.toBeInstanceOf(SlackAuthError);

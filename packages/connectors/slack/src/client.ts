@@ -171,7 +171,10 @@ export class SlackUserClient implements SlackReader {
     const url = `https://slack.com/api/${method}?${new URLSearchParams(params).toString()}`;
     const res = await this.fetchFn(url, { method: "GET", headers: { authorization: `Bearer ${this.token}` } });
     if (res.status === 429 && !retried) {
-      const wait = Math.min(60, Math.max(1, Number(res.headers.get("retry-after") ?? "5")));
+      // Seconds, 1 to 60; a header that is no number of seconds (an HTTP date, blank) waits 5 s, not NaN = at once (audit BUG-210).
+      const header = res.headers.get("retry-after")?.trim();
+      const seconds = header ? Number(header) : Number.NaN;
+      const wait = Number.isFinite(seconds) ? Math.min(60, Math.max(1, seconds)) : 5;
       await this.sleep(wait * 1000);
       return this.call(method, params, true);
     }
