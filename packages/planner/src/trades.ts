@@ -322,7 +322,8 @@ export interface GradedIncomingOffer {
  * losing offer is answered "reject" (Kyle's rule: auto-reject those), a clearly winning one "accept"
  * (always behind his approval), the rest are listed for him to decide. Offers that did not resolve,
  * name no team, or match a note in the league settings are held with the reason; one naming a player the import does
- * not carry or asking for a protected player is listed as his call with the reason (audit BUG-070).
+ * not carry or asking for a protected player is listed as his call with the reason (audit BUG-070), as is one that is
+ * not clearly losing and leaves my roster over the limit (a drop is needed first; audit BUG-169).
  */
 export function gradeIncomingOffers(input: PlanInput, opts: TradeValueOptions = {}): { offers: GradedIncomingOffer[]; intents: PlanIntent[]; notes: string[] } {
   const offers: GradedIncomingOffer[] = [];
@@ -371,6 +372,13 @@ export function gradeIncomingOffers(input: PlanInput, opts: TradeValueOptions = 
       graded.giveNames = offer.give.map((id, i) => (graded.giveNames[i] === id ? nameIn(offer, id) ?? id : graded.giveNames[i]!));
       graded.getNames = offer.get.map((id, i) => (graded.getNames[i] === id ? nameIn(offer, id) ?? id : graded.getNames[i]!));
       offers.push({ offer, graded, hold: `${label}: ${issues.join("; ")}; your call (the grade cannot settle it on this data)`, matched });
+      continue;
+    }
+    // An offer that leaves my roster over the limit is Kyle's call (audit BUG-169, his pick of Nov 24 2026): the gain
+    // values the over-limit roster and the connector makes no drop, so no "accept" is proposed. A clearly losing one is
+    // still rejected: the over-limit roster is the most my side can be worth, so a drop only lowers it.
+    if (g.mine.overCapacity > 0 && g.verdict !== "reject") {
+      offers.push({ offer, graded, hold: `${label}: I would be ${g.mine.overCapacity} over the roster limit; a drop is needed first; your call (${g.reason})`, matched });
       continue;
     }
     // What the planner expects the answer to be worth: accepting gains my side's delta; rejecting avoids losing it.

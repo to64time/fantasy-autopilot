@@ -931,4 +931,22 @@ describe("audit fixes: the NFL plan (Nov 24 2026)", () => {
     // No row: Yahoo's status as before.
     expect(planWeek({ ...base, now, rosters: new Map([[6, withStatus("wr1", "Q")], [4, theirs]]) }).forecasts.wr1!.status).toBe("Q");
   });
+
+  it("BUG-169: an offer that leaves my roster over the limit is Kyle's call (a drop is needed first), never an accept", () => {
+    // A full 16-man roster: give one, get two.
+    const offer = { team: 4, give: ["wr5"], get: ["orb2", "orb3"] };
+    const graded = gradeOffer({ ...base, now }, offer).grade;
+    expect(graded.mine.overCapacity).toBe(1);
+    expect(graded.verdict).toBe("accept"); // the grade alone would accept it, valuing a 17-man roster
+    const r = gradeIncomingOffers({ ...base, now, tradeOffers: [{ id: "over", otherTeam: 4, ...offer }] });
+    expect(r.intents).toEqual([]);
+    expect(r.offers[0]!.decision).toBeUndefined();
+    expect(r.offers[0]!.graded).toBeDefined();
+    expect(r.offers[0]!.hold).toMatch(/^offer from team 4: I would be 1 over the roster limit; a drop is needed first; your call/);
+    expect(describeIncoming(r.offers)).toMatch(/give Tee Higgins; get De'Von Achane, Kyren Williams → YOUR CALL/);
+    // A clearly losing over-limit offer is still rejected: the over-limit roster is the most my side can be worth.
+    const losing = gradeIncomingOffers({ ...base, now, tradeOffers: [{ id: "lose", otherTeam: 4, give: ["wr1"], get: ["ok", "DEF:DET"] }] });
+    expect(losing.offers[0]!.graded!.grade.mine.overCapacity).toBe(1);
+    expect(losing.intents[0]).toMatchObject({ type: "trade_respond", payload: { decision: "reject" } });
+  });
 });
