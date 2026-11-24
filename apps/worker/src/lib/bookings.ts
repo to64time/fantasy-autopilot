@@ -38,6 +38,25 @@ export function upcomingWeek(games: readonly Game[], now: Date): number | undefi
   return next?.week;
 }
 
+/**
+ * Why a season's schedule with no regular-season game ahead is an error for the daily planner (audit BUG-226, the NFL
+ * twin of BUG-098); undefined while a game is ahead or none is expected. From August to December the right season always
+ * has one ahead (its regular season runs from September into the first days of January), so none means the planner reads
+ * the wrong season (SEASON left at last year's: in September 2027 it booked nothing, silently) or a schedule without it.
+ * In January only when the schedule's last game is more than 30 days back (the season that just ended is fine); from
+ * February to July, the offseason, never.
+ */
+export function noGameAheadError(games: readonly Game[], now: Date, tz: string, season: number): string | undefined {
+  if (upcomingWeek(games, now) !== undefined) return undefined;
+  const month = Number(localParts(now, tz).date.slice(5, 7));
+  let last: Date | undefined;
+  for (const g of games) if (g.gameType === "REG" && (!last || g.kickoff > last)) last = g.kickoff;
+  const due = month >= 8 || (month === 1 && (!last || now.getTime() - last.getTime() > 30 * 86_400_000));
+  if (!due) return undefined;
+  const held = last ? `its last one was ${localParts(last, tz).date}` : "it holds none";
+  return `the ${season} NFL schedule has no regular-season game ahead (${held}), so no NFL plan runs, lock checks or waiver runs were booked: SEASON on Trigger.dev is likely last year's (set it to this season, or remove it so the date sets it), or the schedule file does not have the season yet`;
+}
+
 export function dailyBookings(args: { games: readonly Game[]; now: Date; league: { id: string; waivers?: { alert?: WaiverAlertSpec } }; tz: string; myNflTeams?: ReadonlySet<string> }): Booking[] {
   const { games, now, league, tz, myNflTeams } = args;
   const involvesMe = (g: Game) => !myNflTeams || myNflTeams.has(g.home) || myNflTeams.has(g.away);

@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import { type LeaguePreferences, type LeagueSettings, type RegistryFileEntry, applyAutomation, applyPreferences, leagues, openPostgres, resolvePreferences, seedRegistry } from "@fa/db";
 import { migratePostgresDb } from "@fa/db/migrate";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normalizeTeam } from "@fa/players";
+import { seedSeason } from "./lib/seed-check";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is required");
@@ -21,7 +22,7 @@ const cfg = JSON.parse(readFileSync("leagues/leagues.json", "utf8")) as {
   leagues: Array<RegistryFileEntry & { id: string; myTeam: number; sport?: "nfl" | "nba"; platform?: "yahoo" | "fods" | "fantrax" | "manual"; platformLeagueId?: string; platformTeamId?: string; preferences?: LeaguePreferences; automation?: LeagueSettings["automation"]; automationAfterFirstSave?: LeagueSettings["automationAfterFirstSave"] }>;
 };
 const registryFromFile = process.argv.includes("--registry-from-file") || process.env.REGISTRY_FROM_FILE === "true";
-const index = indexFromCrosswalkFile(fixtureCrosswalkPath(Number(process.env.SEASON ?? "2026")));
+const index = indexFromCrosswalkFile(fixtureCrosswalkPath(seedSeason(process.env.SEASON)));
 const { db, close } = openPostgres(url);
 try {
   await migratePostgresDb(db);

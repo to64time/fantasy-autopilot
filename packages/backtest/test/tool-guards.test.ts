@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type NflFitLike, buildOnLive, compareVersions, mergeNflFit, parseVersion, versionRefusal } from "../../../tools/lib/fit-guard";
 import { type RosterImportRow, isFullImport, latestFullImport, mergePastedTeam } from "../../../tools/lib/roster-merge";
+import { seedSeason } from "../../../tools/lib/seed-check";
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../../fixtures/models/${name}`, import.meta.url), "utf8"));
 
@@ -113,5 +114,15 @@ describe("a pasted roster (audit BUG-034)", () => {
     expect(mergePastedTeam(undefined, "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
     expect(mergePastedTeam(partial, "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
     expect(mergePastedTeam(full("a", "2025-w17"), "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
+  });
+});
+
+describe("db:seed's season (audit BUG-226)", () => {
+  it("an empty SEASON is unset (2026, the committed crosswalk's), never season 0; anything but a season year throws", () => {
+    expect(seedSeason(undefined)).toBe(2026);
+    expect(seedSeason("")).toBe(2026);
+    expect(seedSeason(" ")).toBe(2026);
+    expect(seedSeason("2027")).toBe(2027);
+    for (const bad of ["0", "abc", "2026.5", "26"]) expect(() => seedSeason(bad)).toThrow(/SEASON/);
   });
 });

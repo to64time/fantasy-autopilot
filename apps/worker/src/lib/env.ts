@@ -38,6 +38,28 @@ export function nbaSeasonAt(now: Date): number {
   return y! + (m! >= 7 ? 1 : 0);
 }
 
+/**
+ * The NFL season (its start year: 2026 = 2026-27) a moment falls in, by its Pacific date: from March on (the NFL's league
+ * year), that year's; January and February belong to the season that began the September before.
+ */
+export function nflSeasonAt(now: Date): number {
+  const [y, m] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit" }).format(now).split("-").map(Number);
+  return y! - (m! < 3 ? 1 : 0);
+}
+
+/**
+ * A whole number from the environment (audit BUG-226): `fallback` when the variable is unset or empty (`Number("")` is 0,
+ * so an empty SEASON booked nothing and an empty YAHOO_TEAMS read no roster, silently); a throw naming the variable when
+ * it is set to anything else but a whole number from `min` to `max`.
+ */
+function wholeNumber(name: string, fallback: () => number, min: number, max: number): number {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback();
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max) throw new Error(`Environment variable ${name} is "${raw}": expected a whole number from ${min} to ${max} (or unset)`);
+  return n;
+}
+
 export const env = {
   /**
    * The NBA season the Hawks jobs plan (audit BUG-098): the date's season, so the window rolls in July by itself;
@@ -82,7 +104,12 @@ export const env = {
   /** Kyle's own Slack user token for the league workspace, read scopes only (docs/SETUP.md §11; docs/SLACK-INTEL.md). */
   slackUserToken: () => process.env.SLACK_USER_TOKEN || undefined,
   rawDir: () => process.env.DATA_RAW_DIR ?? "/tmp/fa-raw",
-  season: () => Number(process.env.SEASON ?? "2026"),
+  /**
+   * The NFL season the jobs plan: `SEASON` when set (docs/SETUP.md sets 2026), else the date's (`nflSeasonAt`); an empty
+   * value is unset, never season 0 (audit BUG-226). A SEASON left at last year's is caught by the daily planner, which
+   * finds no game ahead from August on (`noGameAheadError`).
+   */
+  season: (now: Date = new Date()): number => wholeNumber("SEASON", () => nflSeasonAt(now), 2000, 2100),
   timezone: () => process.env.TZ_LOCAL ?? "America/Los_Angeles",
   root: () => process.env.FA_ROOT ?? findRepoRoot(process.cwd()) ?? process.cwd(),
   leaguesFile: () => process.env.LEAGUES_FILE ?? repoFile("leagues/leagues.json"),
@@ -91,6 +118,6 @@ export const env = {
   browserlessToken: () => req("BROWSERLESS_TOKEN"),
   /** Optional: the user agent the Fantrax browser presents (Kyle's Chrome's, from chrome://version; not a secret). */
   fantraxUserAgent: () => process.env.FANTRAX_USER_AGENT || undefined,
-  /** Teams in the Yahoo league, imported 1..N. */
-  yahooTeams: () => Number(process.env.YAHOO_TEAMS ?? "12"),
+  /** Teams in the Yahoo league, imported 1..N: 12 when unset or empty, never 0 (audit BUG-226). */
+  yahooTeams: (): number => wholeNumber("YAHOO_TEAMS", () => 12, 1, 32),
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, notifyReleaseBooking } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -145,6 +145,32 @@ describe("dailyBookings", () => {
     const dec = [game(14, "A", "B", "2026-12-13T18:00:00Z")];
     const b = dailyBookings({ games: dec, now: new Date("2026-12-13T12:00:00Z"), league: { id: "x" }, tz });
     expect(b.map((x) => [x.reason, at(x), x.lockSlot?.games])).toEqual([["Sunday 8:30 plan", "2026-12-13T16:30:00.000Z", "A@B"]]);
+  });
+});
+
+describe("noGameAheadError: a season with no game ahead from August to January is a planner error (audit BUG-226)", () => {
+  // The 2026 season: week 1 on Thu Sep 10 2026, week 18 ending Sun Jan 3 2027.
+  const season = [game(1, "A", "B", "2026-09-11T00:20:00Z"), game(18, "C", "D", "2027-01-03T21:25:00Z")];
+  it("is quiet while a regular-season game is ahead, and in the offseason (February to July)", () => {
+    expect(noGameAheadError(season, new Date("2026-11-24T12:00:00Z"), tz, 2026)).toBeUndefined();
+    expect(noGameAheadError(season, new Date("2026-08-15T12:00:00Z"), tz, 2026)).toBeUndefined();
+    expect(noGameAheadError(season, new Date("2027-02-15T12:00:00Z"), tz, 2026)).toBeUndefined();
+    expect(noGameAheadError(season, new Date("2027-07-31T12:00:00Z"), tz, 2026)).toBeUndefined();
+    expect(noGameAheadError([], new Date("2027-05-01T12:00:00Z"), tz, 2027)).toBeUndefined();
+  });
+  it("in January, quiet just after the season's last game; an error when that game is long past (last year's season)", () => {
+    expect(noGameAheadError(season, new Date("2027-01-20T12:00:00Z"), tz, 2026)).toBeUndefined();
+    const stale = [game(18, "C", "D", "2026-01-04T21:25:00Z")];
+    expect(noGameAheadError(stale, new Date("2027-01-02T12:00:00Z"), tz, 2025)).toMatch(/2025 NFL schedule has no regular-season game ahead/);
+  });
+  it("from August to December: SEASON left at last year's (September 2027) or a schedule without the season", () => {
+    const sept = new Date("2027-09-14T11:00:00Z");
+    const msg = noGameAheadError(season, sept, tz, 2026)!;
+    expect(msg).toMatch(/2026 NFL schedule has no regular-season game ahead.*last one was 2027-01-03/);
+    expect(msg).toMatch(/SEASON/);
+    expect(dailyBookings({ games: season, now: sept, league, tz })).toEqual([]); // what the planner booked, silently, before
+    expect(noGameAheadError([], new Date("2027-08-02T11:00:00Z"), tz, 2027)).toMatch(/2027 NFL schedule has no regular-season game/);
+    expect(noGameAheadError([game(1, "A", "B", "2027-09-10T00:20:00Z", "PRE")], new Date("2027-08-02T11:00:00Z"), tz, 2027)).toMatch(/no regular-season game/);
   });
 });
 

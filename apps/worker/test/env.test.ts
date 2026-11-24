@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { env, findRepoRoot, repoFile } from "../src/lib/env";
+import { env, findRepoRoot, nflSeasonAt, repoFile } from "../src/lib/env";
 
 const root = resolve(new URL("../../../", import.meta.url).pathname);
 
@@ -43,6 +43,43 @@ describe("repo root", () => {
       expect(() => env.ntfyTopic()).toThrow(/NTFY_TOPIC/);
     } finally {
       for (const [k, v] of [["NTFY_TOPIC", saved.topic], ["NTFY_ON", saved.on]] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+  it("reads SEASON and YAHOO_TEAMS with a validity check: empty is unset, never 0; anything else but a whole number throws (audit BUG-226)", () => {
+    const saved = { season: process.env.SEASON, teams: process.env.YAHOO_TEAMS };
+    try {
+      for (const unset of [undefined, "", "  "]) {
+        if (unset === undefined) delete process.env.SEASON;
+        else process.env.SEASON = unset;
+        // Unset: the date's NFL season, rolling in March (the league year), so Jan 2027 is still 2026.
+        expect(env.season(new Date("2026-11-24T20:00:00Z"))).toBe(2026);
+        expect(env.season(new Date("2027-01-10T20:00:00Z"))).toBe(2026);
+        expect(env.season(new Date("2027-09-10T20:00:00Z"))).toBe(2027);
+      }
+      expect(nflSeasonAt(new Date("2027-03-01T08:30:00Z"))).toBe(2027); // Mar 1, 00:30 PST
+      expect(nflSeasonAt(new Date("2027-03-01T07:30:00Z"))).toBe(2026); // still Feb 28 in Pacific time
+      process.env.SEASON = "2026";
+      expect(env.season(new Date("2027-09-10T20:00:00Z"))).toBe(2026);
+      for (const bad of ["0", "abc", "2026.5", "-2026"]) {
+        process.env.SEASON = bad;
+        expect(() => env.season()).toThrow(/SEASON/);
+      }
+      for (const unset of [undefined, ""]) {
+        if (unset === undefined) delete process.env.YAHOO_TEAMS;
+        else process.env.YAHOO_TEAMS = unset;
+        expect(env.yahooTeams()).toBe(12);
+      }
+      process.env.YAHOO_TEAMS = "10";
+      expect(env.yahooTeams()).toBe(10);
+      for (const bad of ["0", "twelve", "-3"]) {
+        process.env.YAHOO_TEAMS = bad;
+        expect(() => env.yahooTeams()).toThrow(/YAHOO_TEAMS/);
+      }
+    } finally {
+      for (const [k, v] of [["SEASON", saved.season], ["YAHOO_TEAMS", saved.teams]] as const) {
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;
       }
