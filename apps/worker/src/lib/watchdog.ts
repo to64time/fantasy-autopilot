@@ -8,8 +8,8 @@
  * minutes (no extra schedule: the free plan's 10 are nearly spent), compares them:
  *   - no planner heartbeat for today by 5:30 AM PT (the 4 AM cron fires up to an hour late);
  *   - an error the planner caught while booking (a league's runs not booked);
- *   - a booked plan run (`plan-and-alert`, `hawks-daily`) with no heartbeat from 5 minutes before its time to an hour
- *     after, checked from 30 minutes after it for 6 hours;
+ *   - a booked plan run (`plan-and-alert`, `hawks-daily`) with no heartbeat of its own (same task, league and reason)
+ *     from 5 minutes before its time to an hour after, checked from 30 minutes after it for 6 hours;
  *   - an NBA league in season (a Hawks plan in the last 48 hours) with no `hawks-league` map in 30 hours.
  * Each gap is a non-blocking `job-missed` exception (on the to-do; never holds a league) and one warning push when it
  * is new; the exception's message carries the day or the slot, so the same gap is told once. Exceptions of this kind
@@ -120,8 +120,16 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
     const at = new Date(b.at);
     const age = now.getTime() - at.getTime();
     if (age < RUN_GRACE_MS || age > RUN_LOOKBACK_MS) continue;
+    // The run's own heartbeat: the same reason too (audit BUG-164: a Sunday's second T-90, or a Hawks pre-tip run,
+    // finishing within the hour used to stand in for a run that failed). Each booked run passes its reason to the job,
+    // and `withHeartbeat` records it.
     const ran = beats.some(
-      (h) => h.payload.task === b.task && (b.league === "all" || h.leagueId === b.league) && h.at.getTime() >= at.getTime() - RUN_EARLY_MS && h.at.getTime() <= at.getTime() + RUN_LATE_MS,
+      (h) =>
+        h.payload.task === b.task &&
+        h.payload.reason === b.reason &&
+        (b.league === "all" || h.leagueId === b.league) &&
+        h.at.getTime() >= at.getTime() - RUN_EARLY_MS &&
+        h.at.getTime() <= at.getTime() + RUN_LATE_MS,
     );
     if (!ran) {
       gaps.push({

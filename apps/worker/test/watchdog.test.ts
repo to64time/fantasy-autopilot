@@ -61,6 +61,27 @@ describe("the watchdog (audit BUG-080)", () => {
     expect(await watchdogGaps(db, pt("15:30"), tz)).toEqual([]);
   });
 
+  it("does not take another run's heartbeat for a missed one: the reason must match (audit BUG-164)", async () => {
+    const { db } = await setup({ map: true });
+    // A Sunday's two T-90s 20 minutes apart; the 11:35 run fails, the 11:55 one finishes.
+    const first: BookedRun = { league: "hypeseason", task: "plan-and-alert", at: pt("11:35").toISOString(), reason: "T-90 BAL@CIN" };
+    const second: BookedRun = { league: "hypeseason", task: "plan-and-alert", at: pt("11:55").toISOString(), reason: "T-90 KC@DEN, NYJ@MIA" };
+    await recordHeartbeat(db, { task: "daily-planner", now: pt("04:20"), tz, booked: [first, second], errors: [] });
+    await recordHeartbeat(db, { task: "plan-and-alert", leagueId: "hypeseason", reason: second.reason, outcome: "done", now: pt("11:56"), tz });
+    const gaps = await watchdogGaps(db, pt("12:40"), tz);
+    expect(gaps).toEqual([expect.objectContaining({ leagueId: "hypeseason", title: "NFL plan: a run did not finish" })]);
+    expect(gaps[0]!.message).toContain('"T-90 BAL@CIN" booked for 11:35 AM PT');
+    // A failed 3:00 PM Hawks plan is not covered by the pre-tip run that finished before 4:00.
+    const hawks15: BookedRun = { league: "hawks", task: "hawks-daily", at: pt("15:00").toISOString(), reason: "15:00 plan" };
+    await recordHeartbeat(db, { task: "daily-planner", now: pt("04:21"), tz, booked: [hawks15], errors: [] });
+    await recordHeartbeat(db, { task: "hawks-daily", leagueId: "hawks", reason: "16:00 pre-tip plan", outcome: "done", now: pt("15:31"), tz });
+    expect((await watchdogGaps(db, pt("15:45"), tz)).map((g) => g.title)).toContain("Hawks plan: a run did not finish");
+    // The run's own heartbeat clears each.
+    await recordHeartbeat(db, { task: "plan-and-alert", leagueId: "hypeseason", reason: first.reason, outcome: "done", now: pt("11:37"), tz });
+    await recordHeartbeat(db, { task: "hawks-daily", leagueId: "hawks", reason: "15:00 plan", outcome: "done", now: pt("15:03"), tz });
+    expect(await watchdogGaps(db, pt("15:45"), tz)).toEqual([]);
+  });
+
   it("tells the errors the newest planner run caught, not those a retry fixed", async () => {
     const { db } = await setup();
     await recordHeartbeat(db, { task: "daily-planner", now: pt("04:10"), tz, booked: [], errors: [{ message: "the NFL schedule was not read" }] });
