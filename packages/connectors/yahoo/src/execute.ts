@@ -131,6 +131,9 @@ function weekOf(periodKey: string): number | undefined {
 
 export async function executeSubmitted(db: Db, browser: YahooBrowser, input: ExecuteInput): Promise<ExecuteReport> {
   const now = input.now ?? new Date();
+  /** The pass's clock as time goes by (`now` when the pass began, plus the time since). */
+  const started = Date.now();
+  const clockNow = () => new Date(now.getTime() + (Date.now() - started));
   const actor = input.actor ?? "executor:yahoo";
   const report: ExecuteReport = input.report ?? { considered: 0, results: [] };
   /** Exceptions this pass raised about one row (a guardrail): they stop that row, not the rest of this pass. */
@@ -289,6 +292,13 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       if (fresh?.status !== "submitted") return `no longer approved (now ${fresh?.status ?? "missing"}); not run`;
       const blockedNow = (await openExceptions(db, input.leagueId)).filter((e) => !guardrails.has(e.id));
       if (blockedNow.length) return `open exception(s) block automation: ${blockedNow.map((e) => e.kind).join(", ")}`;
+      // A pause, a lowered level or an approval that ran out since the pass read them (audit BUG-192): the move stays
+      // approved and the next pass closes it with the reason (or runs it once the pause is lifted).
+      if (await isPaused(db, input.leagueId, a.type)) return "paused";
+      const levelNow = (await settingsInForce(db, input.leagueId)).settings.automation?.[a.type];
+      if (executionPolicy(levelNow) === "never") return `the automation level for ${a.type} is now ${levelNow ?? "unset"}; not run`;
+      if (executionPolicy(levelNow) === "after-approval" && !(await approvedByKyle(db, a.id))) return `the level for ${a.type} is now ${levelNow}, which needs Kyle's own Approve; not run`;
+      if (a.approvalExpiresAt && a.approvalExpiresAt < clockNow()) return `approval expired at ${a.approvalExpiresAt.toISOString()} before the save; not run`;
       return undefined;
     };
     const stillToRun = async (): Promise<boolean> => {

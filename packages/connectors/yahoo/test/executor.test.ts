@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
-import { acquireLease, actionEvents, actions, exceptions, executorLeases, history, leagues, raiseException, recordIntent, snapshots, transition } from "@fa/db";
+import { acquireLease, actionEvents, actions, exceptions, executorLeases, history, leagues, pause, raiseException, recordIntent, snapshots, transition } from "@fa/db";
 import { ProviderUnavailableError } from "../src/index";
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
@@ -426,6 +426,36 @@ describe("executor pass (PC and cloud)", () => {
       const r = await runPass(ctx(db, browser, "pc:host:1"), { week: 5 });
       expect(r).toMatchObject({ outcome: "done", report: { results: [{ outcome: "skipped", note: meanwhile === "finished" ? expect.stringMatching(/now confirmed/) : expect.stringMatching(/unverified-write/) }] } });
       expect(browser.posts).toEqual([]);
+      await close();
+    }
+  });
+
+  it("a pause, a lowered level or an approval that ran out while the move's pages loaded: the save is not sent (audit BUG-192)", async () => {
+    const realNow = Date.now.bind(Date);
+    const cases: Record<string, { meanwhile: (db: PassContext["db"]) => Promise<void>; note: RegExp; expiresInMs?: number }> = {
+      "paused": { meanwhile: async (db) => void (await pause(db, { leagueId: "hypeseason", reason: "Kyle paused", createdBy: "kyle" })), note: /^paused/ },
+      "paused, this type only": { meanwhile: async (db) => void (await pause(db, { leagueId: "hypeseason", actionType: "set_lineup", reason: "Kyle paused lineups", createdBy: "kyle" })), note: /^paused/ },
+      "level now observe": { meanwhile: async (db) => void (await db.update(leagues).set({ settings: { automation: { set_lineup: "observe" } } })), note: /automation level for set_lineup is now observe/ },
+      // The page loads take the clock past the approval's expiry (half an hour away when the pass began).
+      "approval ran out": { meanwhile: async () => void vi.spyOn(Date, "now").mockReturnValue(realNow() + 3_600_000), note: /approval expired at .* before the save/, expiresInMs: 30 * 60_000 },
+    };
+    for (const [why, c] of Object.entries(cases)) {
+      const { db, close } = await openMemoryDb();
+      await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo", platformLeagueId: "751011", platformTeamId: "6", settings: { automation: { set_lineup: "recommend" } } });
+      const row = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup: swapped }, actor: "planner", approvalExpiresAt: c.expiresInMs ? new Date(Date.now() + c.expiresInMs) : undefined });
+      await transition(db, { actionId: row.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+      const browser = browserThatSaves();
+      const get = browser.get.bind(browser);
+      browser.get = async (u) => {
+        const page = await get(u);
+        await c.meanwhile(db);
+        return page;
+      };
+      const r = await runPass(ctx(db, browser, "pc:host:1"), { week: 5 }).finally(() => vi.restoreAllMocks());
+      expect(r, why).toMatchObject({ outcome: "done", report: { results: [{ outcome: "skipped", note: expect.stringMatching(c.note) }] } });
+      expect(browser.posts, why).toEqual([]);
+      // Still approved: the next pass closes it with the reason (or runs it once the pause is lifted).
+      expect((await db.select().from(actions))[0]!.status, why).toBe("submitted");
       await close();
     }
   });
