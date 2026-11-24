@@ -159,6 +159,49 @@ describe("addDrop", () => {
     const missing = await addDrop(new RecordedBrowser(pages([faRow(fa2)])), { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id });
     expect(missing).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not listed as available at WR/) });
   });
+  it("looks for the player past Yahoo's first 25 available, a page at a time, bounded (audit BUG-170)", async () => {
+    // A synthetic two-page list: Yahoo shows 25 a page with a "Next 25" link (`count=25`, as on the real players page);
+    // the real second page has not been captured, so its markup is assumed to be the first page's.
+    const others = freeAgents.filter((p) => p.position === "WR" && p.yahooId !== fa.yahooId);
+    expect(others.length).toBeGreaterThanOrEqual(100);
+    const page = (n: number) => others.slice(n * 25, n * 25 + 25).map((p) => faRow(p));
+    const listAt = (count: number) => playersUrl(ref, { status: "A", pos: "WR", week: 5, count });
+    expect(listAt(25)).toBe(`${listUrl("WR")}&count=25`);
+    const loads: string[] = [];
+    const watched = (b: RecordedBrowser) => {
+      const get = b.get.bind(b);
+      b.get = async (u) => (loads.push(u), get(u));
+      return b;
+    };
+    // On the second page: found there, posted once, confirmed.
+    const browser = watched(new RecordedBrowser({ ...pages(page(0)), [listAt(25)]: renderPlayersPage([...page(1).slice(0, 10), faRow(fa)]) }, (_u, _b, p) => {
+      p.set(teamUrl, renderTeamPage(afterAddDrop(team6, fa, benchRow.yahooId), index));
+    }));
+    expect(await addDrop(browser, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "confirmed", posted: true, added: fa.id });
+    expect(loads.filter((u) => /\/players\?/.test(u))).toEqual([listUrl("WR"), listAt(25)]);
+    expect(browser.posts).toHaveLength(1);
+    // A short page ends the search: not listed, nothing posted.
+    loads.length = 0;
+    const short = watched(new RecordedBrowser({ ...pages(page(0)), [listAt(25)]: renderPlayersPage(page(1).slice(0, 10)) }));
+    expect(await addDrop(short, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not listed as available at WR/), detail: { listed: 35 } });
+    expect(loads.filter((u) => /\/players\?/.test(u))).toHaveLength(2);
+    // Every page full and none naming him: four pages at most.
+    loads.length = 0;
+    const full = watched(new RecordedBrowser({ ...pages(page(0)), [listAt(25)]: renderPlayersPage(page(1)), [listAt(50)]: renderPlayersPage(page(2)), [listAt(75)]: renderPlayersPage(page(3)), [listAt(100)]: renderPlayersPage([faRow(fa)]) }));
+    expect(await addDrop(full, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not listed as available at WR/), detail: { listed: 100 } });
+    expect(loads.filter((u) => /\/players\?/.test(u))).toEqual([listUrl("WR"), listAt(25), listAt(50), listAt(75)]);
+    // A list that ignores the offset (the same 25 again) is not read over and over.
+    loads.length = 0;
+    const same = watched(new RecordedBrowser({ ...pages(page(0)), [listAt(25)]: renderPlayersPage(page(0)) }));
+    expect(await addDrop(same, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false });
+    expect(loads.filter((u) => /\/players\?/.test(u))).toHaveLength(2);
+    // A page Yahoo will not show for now holds the move, on the second page as on the first.
+    const down = new RecordedBrowser({ ...pages(page(0)) });
+    const get = down.get.bind(down);
+    down.get = async (u) => (u === listAt(25) ? { html: "<html>503</html>", finalUrl: u, status: 503, fetchedAt: new Date() } : get(u));
+    await expect(addDrop(down, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).rejects.toBeInstanceOf(PageUnavailableError);
+    expect(down.posts).toEqual([]);
+  });
   it("refuses to drop a locked, protected or absent player, and a player already on the roster is not added twice", async () => {
     const lockedPages = { ...pages([faRow(fa)]), [teamUrl]: renderTeamPage(team6, index, { locked: new Set([benchRow.yahooId]) }) };
     const locked = await addDrop(new RecordedBrowser(lockedPages), { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id });

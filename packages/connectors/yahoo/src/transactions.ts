@@ -82,6 +82,10 @@ export type TransactionResult =
     }
   | { outcome: "failed"; posted: boolean; url: string; reason: string; detail?: unknown };
 
+/** Yahoo's available-players list: players a page, and how many pages a move reads at most (100 players). */
+const LIST_PAGE_SIZE = 25;
+const LIST_PAGES = 4;
+
 function fail(url: string, posted: boolean, reason: string, detail?: unknown): TransactionResult {
   return detail === undefined ? { outcome: "failed", posted, url, reason } : { outcome: "failed", posted, url, reason, detail };
 }
@@ -176,22 +180,37 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
     // On the roster while the drop is still there (else 1b confirmed the move): he came some other way, not this move.
     if (onRoster(input.add!)) return fail(url, false, `${addName} is already on the roster`);
     const position = input.add!.startsWith("DEF:") ? "DEF" : rec!.position;
-    const listUrl = playersUrl(input.ref, { status: "A", pos: position, week: input.period.week });
-    let list;
-    try {
-      list = await browser.get(listUrl);
-    } catch (e) {
-      if (leavesMoveApproved(e)) throw e;
-      return fail(listUrl, false, `could not read the available players: ${(e as Error).message}`);
+    // Yahoo lists 25 available players a page (audit BUG-170): a wanted player further down is looked for on the next
+    // pages (`count=25, 50, 75`), one at a time (the browser spaces its loads), until he is found, a page comes back short,
+    // a page repeats one already read (the offset ignored), or after LIST_PAGES pages. The second page's markup is
+    // UNVERIFIED (never captured; assumed to be the first page's, tested on a synthetic two-page list).
+    const seen = new Set<string>();
+    let listUrl = playersUrl(input.ref, { status: "A", pos: position, week: input.period.week });
+    for (let n = 0; n < LIST_PAGES && !addRow; n++) {
+      listUrl = playersUrl(input.ref, { status: "A", pos: position, week: input.period.week, count: n * LIST_PAGE_SIZE });
+      let list;
+      try {
+        list = await browser.get(listUrl);
+      } catch (e) {
+        if (leavesMoveApproved(e)) throw e;
+        return fail(listUrl, false, `could not read the available players: ${(e as Error).message}`);
+      }
+      // Only a sure sign-in page counts: every signed-in Yahoo page carries login.yahoo.com links in its top bar.
+      if (isSignInPage(list)) throw new LoginRequiredError(listUrl);
+      if (isTransientStatus(list.status)) throw new PageUnavailableError(`Yahoo returned ${list.status} for ${listUrl}`);
+      if (list.status >= 400) return fail(listUrl, false, `Yahoo returned ${list.status} for the available-players page`);
+      const players = parsePlayersPage(list.html);
+      if (!players.rows.length) {
+        if (n === 0) return fail(listUrl, false, "no player rows on the available-players page (capture it so the parser can be checked)");
+        break;
+      }
+      const fresh = players.rows.filter((r) => !seen.has(r.key));
+      if (!fresh.length) break;
+      for (const r of fresh) seen.add(r.key);
+      addRow = fresh.find((r) => rowIs(r, input.add!, addYahooId));
+      if (players.rows.length < LIST_PAGE_SIZE) break;
     }
-    // Only a sure sign-in page counts: every signed-in Yahoo page carries login.yahoo.com links in its top bar.
-    if (isSignInPage(list)) throw new LoginRequiredError(listUrl);
-    if (isTransientStatus(list.status)) throw new PageUnavailableError(`Yahoo returned ${list.status} for ${listUrl}`);
-    if (list.status >= 400) return fail(listUrl, false, `Yahoo returned ${list.status} for the available-players page`);
-    const players = parsePlayersPage(list.html);
-    if (!players.rows.length) return fail(listUrl, false, "no player rows on the available-players page (capture it so the parser can be checked)");
-    addRow = players.rows.find((r) => rowIs(r, input.add!, addYahooId));
-    if (!addRow) return fail(listUrl, false, `${rec?.name ?? input.add} is not listed as available at ${position}`, { listed: players.rows.length });
+    if (!addRow) return fail(listUrl, false, `${rec?.name ?? input.add} is not listed as available at ${position}`, { listed: seen.size });
     if (addRow.availability === "owned") return fail(listUrl, false, `${addRow.name} is owned by ${addRow.owner ?? "another team"}`);
     if (addRow.availability === "unknown") return fail(listUrl, false, `${addRow.name}: the page does not say whether he is a free agent or on waivers`);
     if (input.kind === "waiver_claim" && addRow.availability !== "W") return fail(listUrl, false, `${addRow.name} is a free agent, not on waivers; record an add instead`);
