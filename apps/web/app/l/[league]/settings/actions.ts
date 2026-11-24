@@ -7,7 +7,7 @@ import { myRoster } from "@/lib/data";
 import { db } from "@/lib/db";
 import { ladderTypes, parseLadderForm, pauseTypes } from "@/lib/ladder-form";
 import { parsePreferencesForm } from "@/lib/preferences-form";
-import { parseScanForm } from "@/lib/scan-form";
+import { parseScanForm, sameScan } from "@/lib/scan-form";
 import { parseNotifyForm } from "@/lib/notify-form";
 import { isEmptyEdit, parseSettingsForm } from "@/lib/settings-form";
 
@@ -116,7 +116,9 @@ export async function addScan(formData: FormData): Promise<void> {
   const l = await leagueFrom(formData);
   if (l.sport !== "nfl") redirect(back(l.id, `error=${encodeURIComponent("Scans are for NFL leagues.")}`));
   try {
-    await createScan(db(), { leagueId: l.id, ...parseScanForm(formData), by: SITE_ACTOR });
+    const scan = parseScanForm(formData);
+    // A double tap (or the same scan again) adds nothing: this league already has it.
+    if (!(await listScans(db(), l.id)).some((s) => sameScan(s, scan))) await createScan(db(), { leagueId: l.id, ...scan, by: SITE_ACTOR });
   } catch (e) {
     failed(l.id, e);
   }

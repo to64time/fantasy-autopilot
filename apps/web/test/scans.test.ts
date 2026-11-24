@@ -1,7 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { ScanError } from "@fa/db";
-import { parseScanForm, parseTimes } from "../lib/scan-form";
+import { describe, expect, it, vi } from "vitest";
+import { ScanError, leagues, listScans } from "@fa/db";
+import { openMemoryDb } from "@fa/db/testing";
+import { parseScanForm, parseTimes, sameScan } from "../lib/scan-form";
 import { buildTodo } from "../lib/todo";
+
+const holder = vi.hoisted(() => ({ db: undefined as unknown }));
+vi.mock("@/lib/db", () => ({ db: () => holder.db }));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+const { addScan } = await import("../app/l/[league]/settings/actions");
 
 function form(entries: Array<[string, string]>): FormData {
   const f = new FormData();
@@ -19,6 +25,36 @@ describe("the Add a scan form", () => {
   it("reads every N hours in a window, and the matchup's percent line and preview", () => {
     const r = parseScanForm(form([["scan-kind", "matchup-check"], ["scan-when", "every"], ["scan-every", "4"], ["scan-from", "08:00"], ["scan-to", "20:00"], ["scan-day", "Sun"], ["scan-below", "35"], ["scan-preview", "on"]]));
     expect(r).toEqual({ kind: "matchup-check", schedule: { days: ["Sun"], everyHours: 4, from: "08:00", to: "20:00" }, params: { below: 0.35, preview: true } });
+  });
+
+  it("knows the same scan again, whatever order its stored fields come back in (a double tap adds one; audit section 5, item 14)", () => {
+    const r = parseScanForm(form([["scan-kind", "waiver-gem"], ["scan-times", "9:00, 15:30"], ["scan-day", "Tue"], ["scan-margin", "2.5"]]));
+    // As Postgres's jsonb hands it back: keys in its own order.
+    const stored = { kind: "waiver-gem", schedule: { times: ["09:00", "15:30"], days: ["Tue"] }, params: { margin: 2.5 } };
+    expect(sameScan(stored, r)).toBe(true);
+    expect(sameScan({ ...stored, params: { margin: 3 } }, r)).toBe(false);
+    expect(sameScan({ ...stored, kind: "starter-trouble" }, r)).toBe(false);
+    expect(sameScan({ ...stored, schedule: { days: ["Tue"], times: ["09:00"] } }, r)).toBe(false);
+  });
+
+  it("Add a scan tapped twice sets one scan", async () => {
+    const h = await openMemoryDb();
+    holder.db = h.db;
+    try {
+      await h.db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" });
+      const tap = async () => {
+        try {
+          await addScan(form([["league", "hypeseason"], ["scan-kind", "waiver-gem"], ["scan-times", "9:00"], ["scan-day", "Tue"], ["scan-margin", "2.5"]]));
+        } catch (e) {
+          if (!String((e as { digest?: string }).digest).startsWith("NEXT_REDIRECT")) throw e;
+        }
+      };
+      await tap();
+      await tap();
+      expect(await listScans(h.db, "hypeseason")).toHaveLength(1);
+    } finally {
+      await h.close();
+    }
   });
 
   it("says what is missing", () => {
