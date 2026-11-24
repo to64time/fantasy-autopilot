@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TalkPost } from "@fa/planner/nba-league-talk";
 import { conferenceRace } from "@fa/planner/nba-race";
-import { CAP_STALE_MS, millions, abbrev, callSegments, games, lastName, lotteryLine, ordinal, raceGap, shortTitle, teamColor, lineupState, shortDate, teamLabel, dayFlag, daysTo, myInjuries, nflInjuries, plainSlack, standingsAround, tabLabel, tabOrder, talkForMe, wl } from "../lib/today";
+import { CAP_STALE_MS, millions, abbrev, callSegments, games, lastName, lotteryLine, ordinal, raceGap, shortTitle, teamColor, lineupState, shortDate, teamLabel, dayFlag, daysTo, liveInjuryList, myInjuries, nflInjuries, plainSlack, standingsAround, tabLabel, tabOrder, talkForMe, wl } from "../lib/today";
 
 const post = (p: Partial<TalkPost> & { id: string; at: string }): TalkPost => ({
   channel: { id: "C1", name: "general", kind: "channel" },
@@ -48,6 +48,21 @@ describe("the app's team pages (Step 4, Nov 21 2026)", () => {
       { name: "Same Name", slot: "G" },
     ];
     expect(myInjuries(players, rows).map((r) => [r.name, r.slot])).toEqual([["Precious Achiuwa", "C"], ["Bench Guy", "BN"]]);
+  });
+
+  it("reads a failed ESPN live read as no list and names its error, never a crash (audit BUG-162)", () => {
+    const players = [{ name: "Precious Achiuwa", athleteId: "1", slot: "C" }];
+    // As hawks-daily stores a failed read: no `rows` (lib/hawks.ts loadEspnLiveInjuries).
+    const failed = liveInjuryList({ fetchedAt: "2026-11-19T17:00:00.000Z", error: "HTTP 403" });
+    expect(failed).toEqual({ rows: [], error: "HTTP 403" });
+    expect(myInjuries(players, failed.rows)).toEqual([]);
+    expect(liveInjuryList({ fetchedAt: "2026-11-19T17:00:00.000Z", error: "unrecognized answer", raw: "{}" }).error).toBe("unrecognized answer");
+    // A payload of any other shape is no list either.
+    for (const p of [null, undefined, "x", 3, [], { rows: "nope" }, { rows: null }]) expect(liveInjuryList(p)).toEqual({ rows: [], error: "no list in the read" });
+    // A good read: the rows, rows without a name left out.
+    const good = liveInjuryList({ fetchedAt: "2026-11-19T17:00:00.000Z", players: 2, rows: [{ name: "Achiuwa", athleteId: "1", status: "Out" }, null, { athleteId: "9" }] });
+    expect(good).toEqual({ rows: [{ name: "Achiuwa", athleteId: "1", status: "Out" }] });
+    expect(myInjuries(players, good.rows).map((r) => r.name)).toEqual(["Precious Achiuwa"]);
   });
 
   it("takes Slack's markup out of a preview", () => {

@@ -7,7 +7,7 @@ import { conferenceRace, raceWindow } from "@fa/planner/nba-race";
 import { requireRuleset } from "@fa/rules";
 import type { HawksContractsSnapshot } from "@/lib/contracts";
 import type { HawksOffseasonSnapshot } from "@/lib/offseason";
-import { latestSnapshot, leagueOr404, teamName, todo } from "@/lib/data";
+import { latestSnapshot, latestSnapshotWithList, leagueOr404, teamName, todo } from "@/lib/data";
 import { db } from "@/lib/db";
 import { pct, periodLabel, pts, signed, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
@@ -31,6 +31,7 @@ import {
   millions,
   lastName,
   lineupState,
+  liveInjuryList,
   lotteryLine,
   myInjuries,
   nflInjuries,
@@ -110,7 +111,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
     latestSnapshot<{ page: FodsCapPage; ruleset: unknown }>(l.id, "fods-my-team"),
     latestSnapshot<HawksContractsSnapshot>(l.id, "hawks-contracts"),
     latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league"),
-    latestSnapshot<{ rows: InjuryRow[] }>(l.id, "nba-injuries-live"),
+    latestSnapshot<unknown>(l.id, "nba-injuries-live"),
     latestSnapshot<LeagueTalk>(l.id, "hawks-league-talk"),
     latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason"),
   ]);
@@ -133,7 +134,11 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
   }
   const top = ideas[0];
 
-  const hurt = injuries ? myInjuries([...starters, ...bench], injuries.payload.rows) : [];
+  // A failed ESPN read stores an error and no rows (audit BUG-162): say so, and show the newest list that has rows.
+  const newestList = injuries ? liveInjuryList(injuries.payload) : undefined;
+  const lastGood = newestList?.error ? await latestSnapshotWithList<unknown>(l.id, "nba-injuries-live", "rows") : undefined;
+  const injuryRows: InjuryRow[] = lastGood ? liveInjuryList(lastGood.payload).rows : newestList?.rows ?? [];
+  const hurt = myInjuries([...starters, ...bench], injuryRows);
   const myIds = new Set<string>([...(plan?.roster ?? []).map((p) => p.id), ...starters.flatMap((p) => (p.id ? [p.id] : [])), ...bench.flatMap((p) => (p.id ? [p.id] : []))]);
   const news = talk ? talkForMe(talk.payload, myTeamId, myIds, 2) : undefined;
   const table = s?.standings?.length ? standingsAround(s.standings, myTeamId) : undefined;
@@ -246,7 +251,8 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
               </li>
             ))}
           </ul>
-        ) : <p className="empty">{injuries ? "None of your players is on ESPN's injury list." : "ESPN's injury list has not been read yet."}</p>}
+        ) : newestList?.error && !lastGood ? null : <p className="empty">{injuries ? "None of your players is on ESPN's injury list." : "ESPN's injury list has not been read yet."}</p>}
+        {newestList?.error ? <p className="note-line warn">ESPN&apos;s injury list could not be read ({newestList.error}){lastGood ? `: this is the list read ${when(lastGood.fetchedAt)}` : ""}.</p> : null}
         {plan?.unmatched.length ? <p className="notes">Not on ESPN's list to check: {plan.unmatched.join(", ")}.</p> : null}
         {news?.posts.length ? news.posts.map((p) => {
           const t = plainSlack(p.text);

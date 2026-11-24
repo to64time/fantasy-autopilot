@@ -83,6 +83,18 @@ export interface InjuryRow {
   updatedAt?: string;
 }
 
+/**
+ * An `nba-injuries-live` snapshot's list, checked (audit BUG-162): a failed read stores `{ fetchedAt, error }` (and
+ * `raw` for an unrecognized answer) with no `rows`, so this gives no rows and the read's error, never a crash; rows
+ * without a name are left out.
+ */
+export function liveInjuryList(payload: unknown): { rows: InjuryRow[]; error?: string } {
+  const p = (payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {}) as { rows?: unknown; error?: unknown };
+  if (typeof p.error === "string" && p.error) return { rows: [], error: p.error };
+  if (!Array.isArray(p.rows)) return { rows: [], error: "no list in the read" };
+  return { rows: p.rows.filter((r): r is InjuryRow => !!r && typeof r === "object" && typeof (r as { name?: unknown }).name === "string") };
+}
+
 /** My players on ESPN's injury list, matched by ESPN id only (never by a guessed name); starters first. */
 export function myInjuries(players: ReadonlyArray<Pick<HawksPlanRow, "name" | "athleteId" | "slot">>, rows: readonly InjuryRow[]): Array<InjuryRow & { slot: string }> {
   const byId = new Map(rows.filter((r) => r.athleteId).map((r) => [r.athleteId!, r]));
