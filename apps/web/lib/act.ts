@@ -6,11 +6,14 @@
  * fields there, the same server action runs, and its redirect becomes a 303 to the page with its flash.
  *
  * The middleware has checked the sign-in (the session cookie is SameSite=Lax, so a cross-site post carries none); this
- * also refuses a post whose Origin (or, without one, Referer) is another site.
+ * checks it again before any action runs (audit BUG-203: nothing here relies on the middleware's path list alone), and
+ * refuses a post whose Origin (or, without one, Referer) is another site.
  */
+import { getAccessFallbackHTTPStatus, isHTTPAccessFallbackError } from "next/dist/client/components/http-access-fallback/http-access-fallback";
 import { getURLFromRedirectError } from "next/dist/client/components/redirect";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { safeBack, withFlash } from "./flash";
+import { SESSION_COOKIE, validSession } from "./session";
 
 export type FormAction = (form: FormData) => Promise<void>;
 
@@ -28,6 +31,15 @@ export function sameSite(headers: Headers, hosts: readonly string[]): boolean {
   }
 }
 
+/** One cookie's value from a request's Cookie header. */
+export function cookieFrom(headers: Headers, name: string): string | undefined {
+  for (const part of (headers.get("cookie") ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return undefined;
+}
+
 export interface ActResult {
   status: 303 | 403;
   /** Where the browser goes next (a site path, maybe with a flash), for a 303. */
@@ -36,20 +48,29 @@ export interface ActResult {
 }
 
 /**
- * Run one form action as `/api/act/<name>` does: refuse another site's post; an unknown name goes back with a flash
- * (a page from a much older build); the action's own `redirect` is followed; an action that returns goes back to the
- * form's `back`; an error goes back with a flash instead of a blank error page.
+ * Run one form action as `/api/act/<name>` does: refuse another site's post; without a valid session cookie run
+ * nothing and go to the sign-in page, back to the form's page after it; an unknown name goes back with a flash (a page
+ * from a much older build); the action's own `redirect` is followed; an action that returns goes back to the form's
+ * `back`; an error goes back with a flash instead of a blank error page. The flash never carries the error's own text
+ * (audit BUG-201: a driver's message or Next's "NEXT_HTTP_ERROR_FALLBACK;404" landed in the URL): a league or move
+ * that no longer exists says so, anything else says "an error on the site" and its detail goes to the site's log.
  */
 export async function runFormAction(name: string, form: FormData, headers: Headers, hosts: readonly string[], actions: Readonly<Record<string, FormAction>>): Promise<ActResult> {
   if (!sameSite(headers, hosts)) return { status: 403, text: "Refused: that form was posted from another site." };
   const back = safeBack(form.get("back"));
+  if (!(await validSession(cookieFrom(headers, SESSION_COOKIE), process.env.SITE_SECRET))) return { status: 303, location: `/login?next=${encodeURIComponent(back)}` };
   const action = Object.hasOwn(actions, name) ? actions[name] : undefined;
   if (!action) return { status: 303, location: withFlash(back, "bad", "That button is from an older version of the site: reload the page and tap it again.") };
   try {
     await action(form);
   } catch (e) {
     if (isRedirectError(e)) return { status: 303, location: getURLFromRedirectError(e) };
-    return { status: 303, location: withFlash(back, "bad", `Not saved: ${(e as Error).message || "an error on the site"}. Reload the page and try again.`) };
+    if (isHTTPAccessFallbackError(e)) {
+      const text = getAccessFallbackHTTPStatus(e) === 404 ? "Not saved: that league or move no longer exists. Reload the page." : "Not saved: that is not allowed from here. Reload the page.";
+      return { status: 303, location: withFlash(back, "bad", text) };
+    }
+    console.error(`act ${name}: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+    return { status: 303, location: withFlash(back, "bad", "Not saved: an error on the site. Reload the page and try again.") };
   }
   return { status: 303, location: back };
 }
