@@ -187,6 +187,17 @@ describe("addDrop", () => {
     const silent = new RecordedBrowser(pages([faRow(fa, "W (Wed)")]), () => "<html>ok</html>");
     expect(await addDrop(silent, { ...base(), kind: "waiver_claim", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/no pending claim/) });
   });
+  it("confirms a claim only from the re-read, never from the post's own answer (audit BUG-189)", async () => {
+    // Yahoo answers the post with its claim page again, an error under its "Submit Waiver Claim" heading naming the player;
+    // the re-read shows no pending claim.
+    const refused = `<html><body><div class="claim"><h2>Submit Waiver Claim</h2><p class="error">Your claim could not be processed.</p><a href="https://sports.yahoo.com/nfl/players/${fa.yahooId}">${fa.name}</a></div></body></html>`;
+    expect(parsePendingClaims(refused)).toEqual([]);
+    const browser = new RecordedBrowser(pages([faRow(fa, "W (Wed)")]), () => refused);
+    expect(await addDrop(browser, { ...base(), kind: "waiver_claim", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/no pending claim/) });
+    // Even a pending block in the answer is not the re-read: only the team page read after the post confirms.
+    const answerOnly = new RecordedBrowser(pages([faRow(fa, "W (Wed)")]), () => renderTeamPage(team6, index, { pendingClaims: [fa.yahooId!] }));
+    expect(await addDrop(answerOnly, { ...base(), kind: "waiver_claim", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/no pending claim/) });
+  });
   it("files an approved add_drop of a player on waivers as a claim only when asked, confirmed only from a pending-claims block", async () => {
     const claimed = new RecordedBrowser(pages([faRow(fa, "W (Wed)")]), (_u, _b, p) => {
       p.set(teamUrl, renderTeamPage(team6, index, { pendingClaims: [fa.yahooId!] }));

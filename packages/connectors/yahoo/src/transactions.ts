@@ -247,7 +247,8 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   const after = parseTeamPage(check.html).rows;
   const stillThere = dropRow ? after.some((r) => r.key === dropRow!.key) : false;
   if (claim) {
-    const claims = new Set([...parsePendingClaims(check.html), ...parsePendingClaims(resp.html)]);
+    // Only the re-read is proof (audit BUG-189): the post's own answer can be the claim page again with an error, naming him.
+    const claims = new Set(parsePendingClaims(check.html));
     const named = [...claims].some((k) => rowIs({ key: k, yahooId: k }, input.add!, addYahooId) || k === addId);
     if (!named) return fail(url, true, "no pending claim names the player after the post", { claims: [...claims] });
     return { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, added: input.add, dropped: input.drop, claim: true };
