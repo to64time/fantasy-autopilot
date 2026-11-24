@@ -21,6 +21,7 @@
  * two, is left unmatched and listed, never guessed (CLAUDE.md hard rule 2 in spirit: data with its source).
  */
 import type { LeagueIdea } from "./league";
+import { pacificDay } from "./calendar";
 import { nbaNameKey } from "./league";
 
 export type PostKind = "trade-block" | "agent" | "deal" | "g-league-move" | "news" | "transaction" | "announcement" | "general" | "dm" | "other";
@@ -454,7 +455,8 @@ export function classifyChannel(name: string | undefined, kind: TalkConversation
   return "other";
 }
 
-const dayKey = (iso: string) => iso.slice(0, 10);
+/** The Pacific day of an ISO time (audit BUG-196: the UTC date was a day ahead after 4 PM PST). */
+const dayKey = (iso: string) => pacificDay(new Date(iso));
 
 // ---- The site's feed: one fixed line per deal or roster move ----
 
@@ -562,7 +564,7 @@ const isMovePost = (text: string) => /\b(?:up|down)\b/i.test(text) && !/<!(?:cha
 export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
   const days = o.days ?? TALK_DAYS;
   const sinceMs = o.now.getTime() - days * 86_400_000;
-  const since = new Date(sinceMs).toISOString().slice(0, 10);
+  const since = pacificDay(new Date(sinceMs));
   const convs = new Map((o.conversations ?? []).map((c) => [c.id, c]));
   const users = new Map((o.users ?? []).map((u) => [u.id, u]));
   const idx = indexPlayers(o.teams, o.nicknames, o.otherPlayers);

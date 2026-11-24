@@ -249,6 +249,16 @@ describe("last names (audit BUG-027)", () => {
   });
 });
 
+describe("days in Pacific time (audit BUG-196)", () => {
+  it("the window's first day and an agent note's day are Pacific days, not UTC's", () => {
+    // Tue Nov 24, 6:00 PM PST (Wed 02:00 UTC); the agent posted at 5:00 PM PST (Wed 01:00 UTC).
+    const late = new Date("2026-11-25T02:00:00Z");
+    const t = parseLeagueTalk({ messages: [{ id: "m:1", channelId: "CA", ts: "1", at: "2026-11-25T01:00:00.000Z", userName: "An Agent", text: "Kyle Kuzma's camp is listening" }], conversations: [{ id: "CA", name: "agents", kind: "channel" }], teams, now: late, days: 30 });
+    expect(t.since).toBe("2026-10-25");
+    expect(t.notes).toEqual(["2026-11-24: an agent's post names Kyle Kuzma, who is on Atlanta Hawks's roster"]);
+  });
+});
+
 describe("names with an apostrophe or dotted initials (audit BUG-172)", () => {
   const SAC = "sac";
   const nba: TalkTeam[] = [
