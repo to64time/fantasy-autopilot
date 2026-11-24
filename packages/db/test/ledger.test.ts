@@ -21,6 +21,7 @@ import {
   recordIntent,
   recordNote,
   rejectedByKyle,
+  restampOpenAction,
   transition,
 } from "../src/index";
 import { openMemoryDb } from "../src/testing";
@@ -388,6 +389,29 @@ describe("applyDecision and expireOpen", () => {
     expect(await status(other)).toBe("proposed");
     expect((await history(db, al)).at(-1)).toMatchObject({ toStatus: "expired", actor: "policy", note: "week graded" });
     expect(await expireOpen(db, "hypeseason", "2026-w11")).toEqual([]);
+  });
+});
+
+describe("restampOpenAction", () => {
+  it("re-points an open row with an event in the same step, and takes the new approval expiry (audit BUG-208)", async () => {
+    const first = new Date("2026-11-24T23:30:00Z");
+    const r = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 13 }, type: "add", payload: { add: "rs1" }, actor: "planner", explanation: { summary: "old" }, provenance: { snapshotIds: ["plan-1"] }, approvalExpiresAt: first });
+    await transition(db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: "T-90 KC@DEN" });
+    const later = new Date("2026-11-25T00:30:00Z");
+    expect(await restampOpenAction(db, { actionId: r.action.id, explanation: { summary: "new" }, provenance: { snapshotIds: ["plan-2"] }, approvalExpiresAt: later })).toBe(true);
+    const [row] = await db.select().from(actions).where(sql`${actions.id} = ${r.action.id}`);
+    expect(row).toMatchObject({ status: "awaiting_approval", explanation: { summary: "new" }, provenance: { snapshotIds: ["plan-2"] }, approvalExpiresAt: later });
+    const last = (await history(db, r.action.id)).at(-1)!;
+    expect(last).toMatchObject({ fromStatus: "awaiting_approval", toStatus: "awaiting_approval", actor: "planner", note: null, data: { restamped: { snapshotIds: ["plan-2"], approvalExpiresAt: later.toISOString() } } });
+    // Without an expiry the row keeps its own.
+    expect(await restampOpenAction(db, { actionId: r.action.id, explanation: { summary: "newer" }, provenance: { snapshotIds: ["plan-3"] }, actor: "planner:t90" })).toBe(true);
+    expect((await db.select().from(actions).where(sql`${actions.id} = ${r.action.id}`))[0]!.approvalExpiresAt).toEqual(later);
+    expect((await history(db, r.action.id)).at(-1)).toMatchObject({ actor: "planner:t90", data: { restamped: { snapshotIds: ["plan-3"] } } });
+    // Approved: left alone, and no event.
+    await transition(db, { actionId: r.action.id, from: "awaiting_approval", to: "submitted", actor: "kyle:link" });
+    const before = (await history(db, r.action.id)).length;
+    expect(await restampOpenAction(db, { actionId: r.action.id, explanation: { summary: "x" }, provenance: { snapshotIds: ["plan-4"] } })).toBe(false);
+    expect(await history(db, r.action.id)).toHaveLength(before);
   });
 });
 
