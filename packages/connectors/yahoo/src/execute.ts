@@ -386,7 +386,9 @@ async function runOne(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Act
   if (result.outcome === "confirmed") {
     const kept = result.kept?.length ? describeOwnEdits(result.kept, (id) => result.names?.[id] ?? id).replace(/^ Your own changes/, " Kept your own changes") : "";
     const note = (result.posted ? `saved and re-read: ${result.moves.map((m) => `${m.key} ${m.from}->${m.to}`).join(", ")}` : "already set on Yahoo (re-read matched, nothing posted)") + kept;
-    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
+    // The lineup Yahoo showed when it confirmed this save (`after`): the next lineup of the week built on an older read is
+    // merged against it (planBase; audit BUG-181).
+    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}`, data: { after: result.after } });
     if (r.ok) return { outcome: "confirmed", note };
     return { outcome: "skipped", note: `Yahoo shows the lineup, but the ledger row was no longer submitted (${r.reason})` };
   }
@@ -407,7 +409,11 @@ const isLineup = (x: unknown): x is SlotAssignment[] => Array.isArray(x) && x.le
  * Unless an executor saved another lineup of the same week after that read (audit BUG-090): two alerts from plans on
  * one read both stay approvable, and with the PC's 15-second wake the first Approve is saved before the second tap.
  * Merged against its own (older) read, the second row took the first save for Kyle's own edits and kept it, so the
- * newest approval lost. Its base is then the newest such save's lineup: only Kyle's real edits since are kept.
+ * newest approval lost. Its base is then the lineup Yahoo showed when the newest such save was confirmed (the re-read
+ * stored on its confirming event): only Kyle's real edits since are kept. Not that save's payload (audit BUG-181): the
+ * save was itself merged, so its payload is not Yahoo's lineup after it (a player missing from it would read as moved on
+ * Yahoo and refuse the whole save). A save confirmed without a stored re-read (Kyle's own move, confirmed by a roster
+ * import, or one from before Nov 2026) is no base: the plan's own read stands.
  */
 export async function planBase(db: Db, a: Pick<Action, "provenance"> & Partial<Pick<Action, "id" | "leagueId" | "periodKey">>): Promise<SlotAssignment[] | undefined> {
   const ids = a.provenance?.snapshotIds ?? [];
@@ -422,13 +428,14 @@ export async function planBase(db: Db, a: Pick<Action, "provenance"> & Partial<P
     // The plan's roster read (recorded since Nov 2026); older snapshots fall back to the plan's own time.
     const readAt = typeof payload?.rosterReadAt === "string" && !Number.isNaN(Date.parse(payload.rosterReadAt)) ? new Date(payload.rosterReadAt) : r.fetchedAt;
     const saves = await db
-      .select({ id: actions.id, payload: actions.payload, at: actionEvents.at })
+      .select({ id: actions.id, data: actionEvents.data, at: actionEvents.at })
       .from(actionEvents)
       .innerJoin(actions, eq(actionEvents.actionId, actions.id))
       .where(and(eq(actions.leagueId, a.leagueId), eq(actions.type, "set_lineup"), eq(actions.periodKey, a.periodKey), eq(actionEvents.toStatus, "confirmed"), gt(actionEvents.at, readAt)))
       .orderBy(desc(actionEvents.at));
-    const newer = saves.find((x) => x.id !== a.id && isLineup((x.payload as { lineup?: unknown } | null)?.lineup));
-    return newer ? ((newer.payload as { lineup: SlotAssignment[] }).lineup) : prev;
+    const reread = (x: { data: unknown }) => (x.data as { after?: unknown } | null)?.after;
+    const newer = saves.find((x) => x.id !== a.id && isLineup(reread(x)));
+    return newer ? (reread(newer) as SlotAssignment[]) : prev;
   }
   return undefined;
 }

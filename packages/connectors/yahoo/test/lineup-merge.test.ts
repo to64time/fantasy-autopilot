@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
-import { leagues, recordIntent, snapshots, transition } from "@fa/db";
+import { actionEvents, leagues, recordIntent, snapshots, transition } from "@fa/db";
+import { eq } from "drizzle-orm";
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset, type SlotAssignment } from "@fa/rules";
@@ -170,12 +171,53 @@ describe("the executor reads the plan's base", () => {
     const b = await mk("b", planned);
     // B alone (nothing saved since the read): its own plan's base.
     expect(await planBase(db, b)).toEqual(read.lineup);
-    // A saved after the read: B is merged against A's lineup, not the read.
+    // A saved after the read: B is merged against the lineup Yahoo showed after A's save (stored on A's confirming
+    // event, audit BUG-181), not the read.
     await transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "kyle:site" });
-    await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: "saved" });
+    await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: "saved", data: { after: savedFirst } });
+    expect(await planBase(db, b)).toEqual(savedFirst);
+    // A later confirm with no re-read stored (Kyle's own move, confirmed by a roster import) is no base: A's re-read stands.
+    const c = await mk("c", moved(planned, { [juwan.id]: "W/T", [worthy.id]: "BN" }));
+    await transition(db, { actionId: c.id, from: "proposed", to: "alerted", actor: "planner" });
+    await transition(db, { actionId: c.id, from: "alerted", to: "confirmed", actor: "verifier:yahoo-page", note: "the team page re-read shows the move" });
     expect(await planBase(db, b)).toEqual(savedFirst);
     // A save from before the read is already in it: the read stands.
     expect(await planBase(db, { ...b, provenance: { snapshotIds: [] } })).toBeUndefined();
+    await close();
+  });
+  it("merges the next lineup against Yahoo's re-read after the earlier save, not that save's payload (audit BUG-181)", async () => {
+    const { db, close } = await setup();
+    // A receiver picked up for a bench player after the first plan's read: on Yahoo's bench, absent from that plan's lineup.
+    const rostered = new Set(scrape.map((r) => r.yahooId));
+    const pickup = index.all().find((p) => p.position === "WR" && p.yahooId && p.team && !rostered.has(p.yahooId))!;
+    const pickupRow: ScrapeRow = { team: 6, week: 5, slot: "BN", yahooId: pickup.yahooId!, status: "", name: pickup.name, bye: false, projected: 7.5 };
+    const dropped = read.players.find((p) => p.slot === "BN" && ![juwan.id, worthy.id, rice.id, egbuka.id].includes(p.id))!;
+    const rowsNow = [...team6.filter((r) => r.yahooId !== dropped.yahooId), pickupRow];
+    const plan = async (id: string, previousLineup: SlotAssignment[], readAt: Date, lineup: SlotAssignment[]) => {
+      await db.insert(snapshots).values({ id, leagueId: "hypeseason", source: "planner", kind: "plan", periodKey: "2026-w05", fetchedAt: readAt, sha256: "x", payload: { previousLineup, rosterReadAt: readAt.toISOString() } });
+      const r = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup }, actor: "planner", provenance: { snapshotIds: [id] } });
+      await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+      return r.action.id;
+    };
+    // X: built on the read before the pickup (Worthy into W/T for Juwan Johnson); saved first, on top of the pickup.
+    const x = await plan("plan-x", read.lineup, new Date(Date.now() - 2 * 3_600_000), planned);
+    const afterX = withSlots(rowsNow, { [juwan.yahooId!]: "BN", [worthy.yahooId!]: "W/T" });
+    const first = new RecordedBrowser({ [url]: renderTeamPage(rowsNow, index) }, (_u, _b, pages) => void pages.set(url, renderTeamPage(afterX, index)));
+    expect((await executeSubmitted(db, first, { leagueId: "hypeseason", ref, season: 2026, ruleset, index })).results).toEqual([expect.objectContaining({ actionId: x, outcome: "confirmed" })]);
+    // X's confirming event carries the lineup Yahoo showed after the save, the pickup included.
+    const stored = (await db.select().from(actionEvents).where(eq(actionEvents.actionId, x))).find((e) => e.toStatus === "confirmed")!.data as { after: SlotAssignment[] };
+    expect(stored.after).toContainEqual({ slot: "BN", playerId: pickup.id });
+    // Y: built on a read an hour later that saw the pickup; approved after X's save. It starts him at W/T instead.
+    const readPlus = [...read.lineup.filter((a) => a.playerId !== dropped.id), { slot: "BN", playerId: pickup.id }];
+    const y = await plan("plan-y", readPlus, new Date(Date.now() - 3_600_000), moved(readPlus, { [juwan.id]: "BN", [pickup.id]: "W/T" }));
+    const second = new RecordedBrowser({ [url]: renderTeamPage(afterX, index) }, (_u, body, pages) => {
+      expect(body.get(`pos[${pickup.yahooId}]`)).toBe("W/T");
+      expect(body.get(`pos[${worthy.yahooId}]`)).toBe("BN");
+      pages.set(url, renderTeamPage(withSlots(afterX, { [pickup.yahooId!]: "W/T", [worthy.yahooId!]: "BN" }), index));
+    });
+    // Merged against X's payload (no pickup in it), he read as moved on Yahoo and the whole save was refused.
+    expect((await executeSubmitted(db, second, { leagueId: "hypeseason", ref, season: 2026, ruleset, index })).results).toEqual([expect.objectContaining({ actionId: y, outcome: "confirmed", note: expect.stringMatching(/^saved and re-read/) })]);
+    expect(second.posts).toHaveLength(1);
     await close();
   });
   it("carries out an approved planner lineup on top of Kyle's own edits and says what it kept", async () => {
