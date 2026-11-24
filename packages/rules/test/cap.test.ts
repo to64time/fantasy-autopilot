@@ -244,6 +244,16 @@ describe("picks", () => {
     const r = check(side("Me", 230, [], { ownedPicks: hawks, givesPicks: [{ year: 2033, round: 1, from: "ATL" }] }), side("Them", 190, [], { givesPicks: [{ year: 2033, round: 1, from: "BOS" }] }));
     expect(r.findings.some((f) => f.level === "illegal" && f.text.includes("frozen"))).toBe(true);
   });
+  it("BUG-220: a pick too far out is reported once, for the team sending it; the frozen text reads right for a 1st and a 2nd", () => {
+    const r = check(side("Me", 190, []), side("Them", 190, [], { givesPicks: [{ year: 2034, round: 2, from: "BOS" }] }));
+    const far = r.findings.filter((f) => f.text.includes("more than 7 drafts out"));
+    expect(far).toEqual([expect.objectContaining({ level: "illegal", team: "Them", text: "2034 2nd (BOS) is more than 7 drafts out" })]);
+    const frozen = check(side("Me", 230, [], { ownedPicks: hawks, givesPicks: [{ year: 2033, round: 1, from: "ATL" }, { year: 2033, round: 2, from: "ATL" }] }), side("Them", 190, []));
+    expect(frozen.findings.filter((f) => f.text.includes("frozen")).map((f) => f.text)).toEqual([
+      "Me is within apron #2 after the trade, so its 2033 picks are frozen: 2033 1st (ATL) cannot go",
+      "Me is within apron #2 after the trade, so its 2033 picks are frozen: 2033 2nd (ATL) cannot go",
+    ]);
+  });
   it("says the Stepien rule is unchecked for a team whose picks are not read", () => {
     const r = check(side("Me", 190, []), side("Them", 190, [], { givesPicks: [{ year: 2028, round: 1, from: "BOS" }] }));
     expect(r.verdict).toBe("unknown");
