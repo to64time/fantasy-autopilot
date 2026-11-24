@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { AUTO_ACTOR, WAIVER_CLAIM_NOTE, periodKey } from "@fa/core";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
-import { actions, exceptions, history, leagues, manualOverrides, recordIntent, recordNote, snapshots, transition } from "@fa/db";
+import { LeaseLostError, acquireLease, actions, exceptions, executorLeases, history, leagues, manualOverrides, recordIntent, recordNote, renewLease, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
@@ -669,6 +669,32 @@ describe("executeSubmitted: trades", () => {
     const second = await executeSubmitted(db, stuck, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
     expect(second.results).toEqual([{ actionId: stuckId, type: "trade_respond", outcome: "failed", note: expect.stringMatching(/posted, the offer is still pending/) }]);
     expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["unverified-write"]);
+    await close();
+  });
+  it("a holder whose lease another executor took while the trade's pages loaded sends nothing and marks nothing; the next holder sends it once", async () => {
+    // The audit's lease-fencing question (Nov 24 2026): the lease is renewed right before every send, and a renewal never
+    // takes a lease back, so a stalled holder stops there with nothing sent.
+    const { db, close } = await tradeLeague();
+    const id = await queued(db, "trade_respond", { ...sides, decision: "accept" });
+    await acquireLease(db, "hypeseason", "pc:host:1");
+    const stalled = new RecordedBrowser(pages());
+    const get = stalled.get.bind(stalled);
+    stalled.get = async (u) => {
+      // The PC slept on the review page past the lease's 15 minutes; the cloud took the lease meanwhile.
+      if (u === reviewUrl) await db.update(executorLeases).set({ holder: "cloud:run_9", expiresAt: new Date(Date.now() + 600_000) });
+      return get(u);
+    };
+    const renew = (holder: string) => () => renewLease(db, "hypeseason", holder);
+    await expect(executeSubmitted(db, stalled, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, beforeMove: renew("pc:host:1"), beforePost: renew("pc:host:1") })).rejects.toBeInstanceOf(LeaseLostError);
+    expect(stalled.posts).toEqual([]);
+    expect((await history(db, id)).some((e) => (e.data as { sending?: unknown } | null)?.sending !== undefined)).toBe(false);
+    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    // The holder now: one send, confirmed from its re-read. The stalled holder, back, finds nothing left to run.
+    const cloud = new RecordedBrowser(pages(), (_u, _b, p) => void p.set(url, renderTeamPage(team6, index)));
+    expect((await executeSubmitted(db, cloud, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, beforeMove: renew("cloud:run_9"), beforePost: renew("cloud:run_9") })).results).toMatchObject([{ actionId: id, outcome: "confirmed" }]);
+    expect(cloud.posts).toHaveLength(1);
+    expect((await executeSubmitted(db, stalled, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, beforeMove: renew("pc:host:1"), beforePost: renew("pc:host:1") })).considered).toBe(0);
+    expect(stalled.posts).toEqual([]);
     await close();
   });
   it("marks a trade right before its send, and confirms one whose run ended after the post from the next pass's read (audit BUG-043)", async () => {
