@@ -21,7 +21,10 @@ sent in time stops it the same way with a fixed line (Playwright's error repeats
 never passed on), the connection closes on any stop, and any other error leaving the sign-in, and every read request's
 note, has the login's values cut out (`scrubLogin`, audit BUG-159). The signed-in cookies carry over to
 the next connections of the run. `FODS_COOKIE` is still used first when it is set. Every POST from the cloud is still
-refused: the form's own submit is the only thing sent.
+refused: the form's own submit is the only thing sent. A salary read that fails for another reason (My Team incomplete
+twice with no cap table to stand in, Browserless or FODS down, a page error) raises the non-blocking `fods-read-failed`
+exception instead (Kyle, Nov 24 2026; audit BUG-177): one for as long as reads keep failing, whatever each night's
+reason, pushed once and opening the Cap tab, where the latest reason shows; the next read that works closes it.
 
 ## What it reads
 

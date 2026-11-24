@@ -285,13 +285,25 @@ export interface ReadDeps {
   openFods: () => FodsBrowser & { close(): Promise<void> };
   openFantrax: () => FantraxSession;
   sources: () => Promise<HawksSources>;
-  /** One push to Kyle (the FODS sign-in exception's first time). */
-  notify?: (title: string, body: string) => Promise<void>;
+  /**
+   * One push to Kyle: an exception's first time (the FODS sign-in, by default; `about` names another, a failed FODS read,
+   * with the page a tap opens).
+   */
+  notify?: (title: string, body: string, about?: { kind: string; path: string }) => Promise<void>;
   /** The stored FODS login, cut out of every note (default: FODS_USERNAME / FODS_PASSWORD, what `openFods` signs in with). */
   login?: FodsLogin;
 }
 
 const FANTRAX_TEAM_ID = /^[a-z0-9]{16}$/;
+
+/**
+ * A FODS salary read that failed for another reason than a sign-in (My Team incomplete, Browserless or FODS down, a
+ * page error): one open exception, whatever the reason each night, so Kyle is pushed once while it lasts (Kyle, Nov 24
+ * 2026, audit BUG-177). Informational: it holds nothing. The next good read closes it.
+ */
+export const FODS_READ_FAILED = "fods-read-failed";
+const FODS_READ_FAILED_MESSAGE =
+  "The FODS salary read is failing (not a sign-in), so the salaries, the contracts board and the offseason plan keep the last good read. The latest reason is beside the Cap tab's Read button; the next read that works closes this.";
 
 /**
  * The request id in a `hawks-read` payload. The site starts the task over Trigger.dev's REST API with the payload as a
@@ -331,6 +343,8 @@ export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promis
       // FODS_COOKIE), so it closes by itself instead of waiting on the Exceptions page (Nov 21 2026).
       const n = await resolveOpenExceptions(db, HAWKS_LEAGUE, "fods-login-required", "FODS read signed in again");
       if (n) note += `; closed ${n} FODS sign-in exception(s)`;
+      const failed = await resolveOpenExceptions(db, HAWKS_LEAGUE, FODS_READ_FAILED, "FODS read worked again");
+      if (failed) note += `; closed ${failed} failed FODS read exception(s)`;
     } else if (req.kind === "fantrax-team") {
       if (!req.target || !FANTRAX_TEAM_ID.test(req.target)) throw new Error(`not a Fantrax team id: ${req.target ?? "(none)"}`);
       note = await readHawksTeam(db, { teamId: req.target, now: now(), openFantrax: deps.openFantrax, sources: deps.sources });
@@ -344,6 +358,14 @@ export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promis
       // Not blocking: a stale FODS cookie stops the salary reads, never the lineups.
       const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE, kind: "fods-login-required", message: f.note, blocks: false });
       if (raised.created) await deps.notify?.("Hawks: FODS needs a sign-in", `The salary read could not sign in to FODS: ${f.note} Lineups are not affected.`).catch(() => undefined);
+    } else if (req.kind === "fods-cap") {
+      // Not a sign-in: told once while it lasts instead of only in the request's note (audit BUG-177). Not blocking.
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE, kind: FODS_READ_FAILED, message: FODS_READ_FAILED_MESSAGE, blocks: false });
+      if (raised.created) {
+        await deps
+          .notify?.("Hawks: the FODS salary read failed", `${f.note} The salaries, the contracts board and the offseason plan keep the last good read until a read works. Lineups are not affected.`, { kind: FODS_READ_FAILED, path: `/l/${HAWKS_LEAGUE}/cap` })
+          .catch(() => undefined);
+      }
     }
     return { status: "failed", note: f.note, request: req };
   }

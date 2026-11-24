@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FantraxClient, RecordedTransport } from "@fa/connector-fantrax";
-import { type FodsRemoteBrowser, FodsSignInRefusedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, RecordedBrowser, capTableUrl } from "@fa/connector-fods";
+import { FodsBrowserUnavailableError, type FodsRemoteBrowser, FodsSignInRefusedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, RecordedBrowser, capTableUrl } from "@fa/connector-fods";
 import { exceptions, leagues, openExceptions, recentReadRequests, requestRead, snapshots, validTaskToken } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
@@ -89,9 +89,44 @@ describe("the salary read", () => {
     const kept = snaps[0]!.payload as { problem: string; html: string };
     expect(kept.problem).toMatch(/15-MAN ROSTER/);
     expect(kept.html).toContain("Isaiah Jackson");
-    expect(d.pushes).toEqual([]);
+    // Kyle hears it once (audit BUG-177), and it holds nothing: the lineup jobs never see it.
+    expect(d.pushes).toEqual(["Hawks: the FODS salary read failed"]);
     expect(await openExceptions(db, "hawks")).toEqual([]);
     expect((await recentReadRequests(db, "hawks"))[0]).toMatchObject({ status: "failed" });
+    await close();
+  });
+
+  it("a failed salary read that is not a sign-in raises one non-blocking exception, pushed once while open, closed by the next good read (audit BUG-177)", async () => {
+    const { db, close } = await setup();
+    const sent: Array<{ title: string; body: string; kind?: string; path?: string }> = [];
+    const notify: ReadDeps["notify"] = async (title, body, about) => void sent.push({ title, body, ...about });
+    const run = async (at: number, openFods: ReadDeps["openFods"]) => {
+      const { request } = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "schedule:hawks-cap", now: new Date(now.getTime() + at) });
+      return runReadRequest(db, request.id, deps({ openFods, notify, now: () => new Date(now.getTime() + at) }));
+    };
+    const short = fods({ [MY_TEAM_URL]: myTeamShort, [ROSTERS_URL]: southeast });
+    expect((await run(0, short)).status).toBe("failed");
+    // Another reason the next night (Browserless down): the same open exception, no second push.
+    const down = () => Object.assign(new RecordedBrowser({}), { get: async () => { throw new FodsBrowserUnavailableError("429 too many sessions"); }, close: async () => undefined });
+    expect((await run(86_400_000, down)).status).toBe("failed");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ title: "Hawks: the FODS salary read failed", kind: "fods-read-failed", path: "/l/hawks/cap" });
+    expect(sent[0]!.body).toMatch(/My Team page came back incomplete/);
+    const open = await db.select().from(exceptions).where(eq(exceptions.kind, "fods-read-failed"));
+    expect(open.map((e) => [e.status, e.blocks])).toEqual([["open", false]]);
+    // A sign-in stop is its own exception, not this one.
+    const signIn = () => Object.assign(new RecordedBrowser({}), { get: async () => { throw new LoginRequiredError("https://frontofficedynastysports.com/login"); }, close: async () => undefined });
+    await run(2 * 86_400_000, signIn);
+    expect((await db.select().from(exceptions).where(eq(exceptions.kind, "fods-read-failed"))).length).toBe(1);
+    // A Fantrax read failing is not a FODS read.
+    const { request: team } = await requestRead(db, { leagueId: "hawks", kind: "fantrax-team", target: "../admin", by: "kyle:site", now });
+    await runReadRequest(db, team.id, deps({ notify }));
+    expect(sent.filter((p) => p.kind === "fods-read-failed")).toHaveLength(1);
+    // The next good read closes it by itself.
+    const ok = await run(3 * 86_400_000, fods({ [MY_TEAM_URL]: myTeam }));
+    expect(ok.status).toBe("done");
+    expect(ok.note).toMatch(/closed 1 failed FODS read exception\(s\)/);
+    expect((await db.select().from(exceptions).where(eq(exceptions.kind, "fods-read-failed"))).map((e) => e.status)).toEqual(["resolved"]);
     await close();
   });
 

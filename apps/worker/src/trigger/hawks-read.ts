@@ -22,7 +22,7 @@ function readDeps(db: Db): ReadDeps {
     openFods: () => openFods(),
     openFantrax: () => openFantrax(),
     sources: () => loadHawksSources(env.nbaSeason(), { dynasty: hawksConfig().ruleset }),
-    notify: (title, body) => notifyHawks(db, { group: "warning", kind: "fods-login-required", path: "/exceptions", title, body, mode: "info" }),
+    notify: (title, body, about) => notifyHawks(db, { group: "warning", kind: about?.kind ?? "fods-login-required", path: about?.path ?? "/exceptions", title, body, mode: "info" }),
   };
 }
 
