@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exceptions, leagues, openExceptions, snapshots } from "@fa/db";
+import { exceptions, leagues, openExceptions, resolveException, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { type BookedRun, type Gap, JOB_MISSED, outcomeOf, recordHeartbeat, runWatchdog, watchdogGaps } from "../src/lib/watchdog";
 
@@ -98,6 +98,25 @@ describe("the watchdog (audit BUG-080)", () => {
     expect(await watchdogGaps(db, pt("10:00"), tz)).toEqual([expect.objectContaining({ leagueId: "hawks", title: "The nightly league map did not run" })]);
     await db.insert(snapshots).values({ id: "map", leagueId: "hawks", source: "fantrax", kind: "hawks-league", fetchedAt: pt("23:50", "2026-11-18"), sha256: "x", payload: {} });
     expect(await watchdogGaps(db, pt("10:00"), tz)).toEqual([]);
+  });
+
+  it("a gap Kyle cleared is not raised or pushed again on the next passes (audit BUG-165)", async () => {
+    const { db } = await setup();
+    const told: Gap[] = [];
+    const notify = async (g: Gap) => told.push(g);
+    const clear = async () => {
+      for (const e of await db.select().from(exceptions)) if (e.status === "open") await resolveException(db, e.id, "resolved by Kyle on the site");
+    };
+    expect(await runWatchdog(db, { now: pt("05:45"), tz, notify })).toEqual({ gaps: 1, raised: 1 });
+    await clear();
+    expect(await runWatchdog(db, { now: pt("06:00"), tz, notify })).toEqual({ gaps: 1, raised: 0 });
+    await clear();
+    expect(await runWatchdog(db, { now: pt("06:15"), tz, notify })).toEqual({ gaps: 1, raised: 0 });
+    expect(told).toHaveLength(1);
+    expect(await db.select().from(exceptions)).toHaveLength(1);
+    // Another day's gap is new.
+    expect(await runWatchdog(db, { now: pt("05:45", "2026-11-20"), tz, notify })).toMatchObject({ raised: 1 });
+    expect(told).toHaveLength(2);
   });
 
   it("never holds a league, and closes its exceptions after three days", async () => {

@@ -2,7 +2,7 @@
  * Exceptions: anything that stops automation and needs Kyle. Raising one is cheap and loud;
  * nothing in its path executes until it is resolved or overridden.
  */
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, gte, isNull, or } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
 import { lockKey } from "./locks";
@@ -16,12 +16,18 @@ export interface RaiseInput {
   blocks?: unknown;
   /** When it was raised (default: the database's clock). A job that judges ages by its own `now` passes that `now`. */
   at?: Date;
+  /**
+   * Also count an identical one in any status raised at or after this instant (audit BUG-165): one Kyle cleared is not
+   * raised, nor pushed, again while the same condition is still news (the watchdog's gaps are recomputed every pass).
+   */
+  dedupeSince?: Date;
 }
 
 /**
- * Open an exception, unless an identical open one (same league, kind and message) already exists. The check and the
- * insert run in one transaction under an advisory lock on (league, kind, message), so two jobs raising the same one at
- * once open it once (audit BUG-053: they used to open two, and push twice).
+ * Open an exception, unless an identical open one (same league, kind and message) already exists, or, with
+ * `dedupeSince`, an identical one in any status raised since then. The check and the insert run in one transaction under
+ * an advisory lock on (league, kind, message), so two jobs raising the same one at once open it once (audit BUG-053: they
+ * used to open two, and push twice).
  */
 export async function raiseException(db: Db, input: RaiseInput): Promise<{ id: string; created: boolean }> {
   return db.transaction(async (tx) => {
@@ -29,7 +35,14 @@ export async function raiseException(db: Db, input: RaiseInput): Promise<{ id: s
     const existing = await tx
       .select({ id: exceptions.id })
       .from(exceptions)
-      .where(and(eq(exceptions.status, "open"), eq(exceptions.kind, input.kind), eq(exceptions.message, input.message), input.leagueId ? eq(exceptions.leagueId, input.leagueId) : isNull(exceptions.leagueId)))
+      .where(
+        and(
+          input.dedupeSince ? or(eq(exceptions.status, "open"), gte(exceptions.createdAt, input.dedupeSince)) : eq(exceptions.status, "open"),
+          eq(exceptions.kind, input.kind),
+          eq(exceptions.message, input.message),
+          input.leagueId ? eq(exceptions.leagueId, input.leagueId) : isNull(exceptions.leagueId),
+        ),
+      )
       .limit(1);
     if (existing[0]) return { id: existing[0].id, created: false };
     const id = randomUUID();

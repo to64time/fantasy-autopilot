@@ -27,6 +27,21 @@ describe("exceptions", () => {
     expect((await openExceptions(db, "hypeseason")).map((e) => e.id)).toEqual([g.id]);
     await close();
   });
+  it("with dedupeSince, one resolved since then counts as raised too (audit BUG-165)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hawks", name: "A", sport: "nba", platform: "fantrax" });
+    const t0 = new Date("2026-11-19T13:45:00Z");
+    const a = await raiseException(db, { leagueId: "hawks", kind: "job-missed", message: "no map", blocks: false, at: t0, dedupeSince: new Date(t0.getTime() - 3 * 86_400_000) });
+    expect(a.created).toBe(true);
+    await resolveException(db, a.id, "resolved by Kyle on the site");
+    const t1 = new Date(t0.getTime() + 15 * 60_000);
+    expect(await raiseException(db, { leagueId: "hawks", kind: "job-missed", message: "no map", blocks: false, at: t1, dedupeSince: new Date(t1.getTime() - 3 * 86_400_000) })).toEqual({ id: a.id, created: false });
+    // Without the option only an open one counts (the default, unchanged); older than the window, it is raised again.
+    expect((await raiseException(db, { leagueId: "hawks", kind: "job-missed", message: "no map", blocks: false, at: t1, dedupeSince: new Date(t0.getTime() + 1) })).created).toBe(true);
+    expect((await raiseException(db, { leagueId: "hawks", kind: "job-missed", message: "no map", blocks: false })).created).toBe(false);
+    await close();
+  });
+
   it("resolves every open exception of one kind for one league, and says how many", async () => {
     const { db, close } = await openMemoryDb();
     await db.insert(leagues).values([{ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo" }, { id: "hawks", name: "A", sport: "nba", platform: "fods" }]);
