@@ -6,6 +6,7 @@ import { sha256Hex } from "@fa/core";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { assertTermsChecked } from "./sources";
 
 export interface Fetched {
   url: string;
@@ -71,6 +72,7 @@ const isHtmlFor = (format: "CSV" | "JSON" | undefined, text: string) => !!format
 const tempPath = (path: string) => `${path}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
 
 export async function fetchText(url: string, opts: FetchOptions = {}): Promise<Fetched> {
+  assertTermsChecked(url);
   const cachePath = opts.cacheDir && opts.cacheName ? join(opts.cacheDir, opts.cacheName) : undefined;
   const format = expectedFormat(url, opts.cacheName);
   if (cachePath && opts.maxAgeMs && existsSync(cachePath)) {

@@ -79,6 +79,17 @@ describe("NBA dynasty model", () => {
     expect(draftSlotValue(spread, 10, 3)).toBe(draftSlotValue(fit, 10, 3));
   });
 
+  it("a pick is worth nothing before its rookie season, not the last career year's value (audit BUG-215)", () => {
+    const spread = { ...fit, draft: { ...fit.draft, round: { rule: "spread" as const, rosters: "test", years: [{ y: 1, round1: 900, round2: 150, sixth: 800 }, { y: 2, round1: 1000, round2: 200, sixth: 750 }] } } };
+    for (const y of [0, -1]) {
+      expect(draftSlotValue(fit, 3, y)).toBe(0);
+      expect(roundPickValue(fit, 1, y)).toBe(0);
+      expect(roundPickValue(spread, 2, y)).toBe(0);
+    }
+    expect(draftSlotValue(fit, 3, 1)).toBeGreaterThan(0);
+    expect(roundPickValue(spread, 1, 1)).toBe(900);
+  });
+
   it("season lines scale a season's points to 82 games by the median team's count; DNPs are not games", () => {
     const games: NbaPlayerGame[] = [];
     for (let g = 0; g < 41; g++) {

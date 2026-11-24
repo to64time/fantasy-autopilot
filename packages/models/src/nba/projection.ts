@@ -322,7 +322,8 @@ export function returnRun(appearances: readonly boolean[], absence: number, maxR
 export function appearanceRate(played: readonly boolean[], params: NbaFitParams): number {
   const a = params.appearance;
   if (!a) return 1;
-  const recent = played.slice(-a.games);
+  // `slice(-0)` is the whole array: zero games looks at none (audit BUG-215; the live fit and every study use 3 or more).
+  const recent = a.games > 0 ? played.slice(-a.games) : [];
   const n = recent.length;
   const hits = recent.filter(Boolean).length;
   return (hits + a.shrinkGames * params.league.playRate) / (n + a.shrinkGames);

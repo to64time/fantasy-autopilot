@@ -129,6 +129,13 @@ describe("NBA projection", () => {
     expect(appearanceRate([true, true, false], params)).toBeCloseTo((2 + 0.64) / 4, 6);
     expect(appearanceRate([true], base)).toBe(1);
   });
+  it("appearance rate over zero games is the league rate, not every game on record (audit BUG-215: slice(-0))", () => {
+    const zero: NbaFitParams = { ...base, appearance: { games: 0, shrinkGames: 1 } };
+    expect(appearanceRate([false, false, false, false, true], zero)).toBeCloseTo(0.64, 6);
+    // Any games > 0 reads as before (the live fit has 3).
+    const three: NbaFitParams = { ...base, appearance: { games: 3, shrinkGames: 1 } };
+    expect(appearanceRate([false, false, true, true, true], three)).toBeCloseTo((3 + 0.64) / 4, 6);
+  });
   it("team allowed: the opponent factor is relative to the league and 1 before five games", () => {
     const state = emptyTeamAllowed(20);
     const day = [game(2026, 30, 20, { team: "ATL", opponent: "BOS" }), game(2026, 30, 40, { team: "BOS", opponent: "ATL" })];

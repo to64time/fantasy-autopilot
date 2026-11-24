@@ -264,6 +264,36 @@ describe("fetchText", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  it("refuses a source whose terms are unchecked, from the network and from the cache (hard rule 5; audit BUG-215)", async () => {
+    const { fetchBytes, fetchText, sourceForUrl, termsUnchecked } = await import("../src/index");
+    const { mkdtempSync, rmSync, writeFileSync: write } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = mkdtempSync(join(tmpdir(), "fa-fetch-"));
+    const real = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls++;
+      return new Response("a,b\n1,2\n", { status: 200 });
+    }) as typeof fetch;
+    try {
+      expect(Object.entries(SOURCES).filter(([, s]) => termsUnchecked(s)).map(([k]) => k)).toEqual(["ffopportunity"]);
+      const url = SOURCES.ffopportunity.url({ season: 2026 });
+      expect(sourceForUrl(url)?.key).toBe("ffopportunity");
+      expect(sourceForUrl(SOURCES.sdvNbaSchedule.url({ season: 2027 }))?.key).toBe("sdvNbaSchedule");
+      expect(sourceForUrl("https://example.test/x.csv")).toBeUndefined();
+      write(join(dir, "ffopportunity-2026.csv"), "a,b\n1,2\n");
+      await expect(fetchText(url, { cacheDir: dir, cacheName: "ffopportunity-2026.csv", maxAgeMs: 60_000 })).rejects.toThrow(/ffopportunity: its terms are unchecked/);
+      await expect(fetchBytes(SOURCES.ffopportunity.url({ season: 2027 }))).rejects.toThrow(/terms are unchecked/);
+      expect(calls).toBe(0);
+      // A source whose terms are checked is fetched as before.
+      expect((await fetchText(SOURCES.nflverseInjuries.url({ season: 2026 }), { cacheDir: dir, cacheName: "inj.csv", maxAgeMs: 0 })).text).toBe("a,b\n1,2\n");
+      expect(calls).toBe(1);
+    } finally {
+      globalThis.fetch = real;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
   it("never caches an HTML page for a CSV, and writes the cache whole or not at all (audit BUG-214)", async () => {
     const { fetchText } = await import("../src/index");
     const { mkdtempSync, readdirSync, readFileSync: read, rmSync } = await import("node:fs");
