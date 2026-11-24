@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
 import type { TalkPost } from "@fa/planner/nba-league-talk";
 import { conferenceRace } from "@fa/planner/nba-race";
-import { CAP_STALE_MS, millions, abbrev, callSegments, games, lastName, lotteryLine, ordinal, raceGap, shortTitle, teamColor, lineupState, shortDate, teamLabel, dayFlag, daysTo, hawksPlanView, liveInjuryList, myInjuries, nflInjuries, plainSlack, standingsAround, tabLabel, tabOrder, talkForMe, wl } from "../lib/today";
+import { requireRuleset } from "@fa/rules";
+import { CAP_STALE_MS, millions, abbrev, callSegments, games, lastName, lotteryLine, ordinal, raceGap, shortTitle, teamColor, lineupState, shortDate, teamLabel, dayFlag, daysTo, hawksPlanView, liveInjuryList, myInjuries, storedRuleset, nflInjuries, plainSlack, standingsAround, tabLabel, tabOrder, talkForMe, wl } from "../lib/today";
 
 const post = (p: Partial<TalkPost> & { id: string; at: string }): TalkPost => ({
   channel: { id: "C1", name: "general", kind: "channel" },
@@ -177,5 +179,19 @@ describe("the East race's words (Kyle, Nov 21 2026)", () => {
   it("writes ordinals and half games", () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st", "111th"]);
     expect([0, 2, 2.5].map(games)).toEqual(["0", "2", "2.5"]);
+  });
+});
+
+describe("a ruleset stored with a snapshot (audit section 5, item 9)", () => {
+  it("is read without throwing: a ruleset the site's schema no longer accepts is none, and the page degrades", () => {
+    const stored = JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")) as Record<string, unknown>;
+    expect(storedRuleset(stored)?.cap?.season).toBeDefined();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // A snapshot written before a field became required, or anything else.
+    const { scoring: _dropped, ...older } = stored;
+    expect(() => requireRuleset(older)).toThrow(/Invalid ruleset/); // what the pages called: a 500
+    for (const x of [older, {}, null, undefined, "x"]) expect(storedRuleset(x, "fods-my-team")).toBeUndefined();
+    expect(String(log.mock.calls[0]?.[0])).toMatch(/fods-my-team/);
+    log.mockRestore();
   });
 });

@@ -1,6 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
 import { type LeagueSettings, actions, leagues } from "@fa/db";
-import { requireRuleset } from "@fa/rules";
 import { Flash } from "@/components/Flash";
 import { RoleChanges, latestBreakouts } from "@/lib/breakouts";
 import { db } from "@/lib/db";
@@ -9,7 +8,7 @@ import { periodLabel, signed, when } from "@/lib/format";
 import { type HawksPlanPayload, latestHawksPlan, lockCheckLine } from "@/lib/hawks";
 import { type HawksGradePayload, playerRecords, rosterRows } from "@/lib/hawks-team";
 import { siteClock, siteStamp } from "@/lib/site-time";
-import { type HawksPlanRow, dayFlag, hawksPlanView, lineupState } from "@/lib/today";
+import { type HawksPlanRow, dayFlag, hawksPlanView, lineupState, storedRuleset } from "@/lib/today";
 import { type NflPlan, sortLineup } from "@/lib/nfl";
 import { type OwnMovesPlan, freeAgentList, rosterFromPlan, slotOptions } from "@/lib/own-moves-form";
 import { actUrl } from "@/lib/act";
@@ -74,8 +73,9 @@ async function NflLineup({ leagueId, faPosition }: { leagueId: string; faPositio
 
 /** Kyle's own lineup (item 8): every player with the slots he may take; checked by the rules before anything is queued. */
 function OwnLineup({ leagueId, plan }: { leagueId: string; plan: NflPlan & OwnMovesPlan }) {
-  if (!plan.ruleset || !plan.previousLineup?.length) return <section className="card"><h2 className="eyebrow">Set my lineup</h2><p className="empty">The next plan run brings the editor (this plan carries no rules to check against).</p></section>;
-  const rs = requireRuleset(plan.ruleset);
+  // The plan's stored rules, never thrown on (audit section 5, item 9): rules that no longer load mean no editor.
+  const rs = plan.ruleset ? storedRuleset(plan.ruleset, "plan") : undefined;
+  if (!rs || !plan.previousLineup?.length) return <section className="card"><h2 className="eyebrow">Set my lineup</h2><p className="empty">The next plan run brings the editor (this plan carries no rules to check against).</p></section>;
   const roster = rosterFromPlan(plan);
   const slotOf = new Map(plan.lineup.map((a) => [a.playerId, a.slot]));
   const rows = sortLineup({ lineup: plan.previousLineup.map((a) => ({ slot: slotOf.get(a.playerId) ?? a.slot, playerId: a.playerId })), forecasts: plan.forecasts });

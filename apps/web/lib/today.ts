@@ -6,7 +6,7 @@
 import type { FodsCapPage } from "@fa/connector-fods";
 import type { LeagueTalk, TalkPost } from "@fa/planner/nba-league-talk";
 import type { ConferenceRace } from "@fa/planner/nba-race";
-import { type Cap, CAP_BAND_LABEL, capSheet } from "@fa/rules";
+import { type Cap, CAP_BAND_LABEL, type Ruleset, capSheet, loadRuleset } from "@fa/rules";
 import type { NflPlan } from "./nfl";
 import { siteClock, siteDay, siteStamp } from "./site-time";
 
@@ -24,6 +24,18 @@ export function teamLabel(name: string): string {
 export function tabLabel(name: string): string {
   const words = teamLabel(name).split(/\s+/);
   return words.length > 1 ? words[words.length - 1]! : words[0]!;
+}
+
+/**
+ * A ruleset stored with a snapshot (the FODS read's, the NFL plan's), read without throwing (audit section 5, item 9):
+ * one the site's schema no longer accepts (a field made required since the read) is none, and the page shows what it
+ * can without it instead of a 500 until the next read stores the ruleset again. The reason goes to the site's log.
+ */
+export function storedRuleset(input: unknown, what = "snapshot"): Ruleset | undefined {
+  const r = loadRuleset(input);
+  if (r.ok && r.ruleset) return r.ruleset;
+  console.error(`the ruleset stored with the ${what} does not load: ${r.issues.filter((i) => i.severity === "error").map((i) => `${i.code}: ${i.message}`).join("; ").slice(0, 500)}`);
+  return undefined;
 }
 
 /** FODS's salaries count as stale after two days (the nightly read); the page says so beside the numbers. */

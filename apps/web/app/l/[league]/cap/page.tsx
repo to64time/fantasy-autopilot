@@ -1,5 +1,5 @@
 import type { FodsCapPage } from "@fa/connector-fods";
-import { CAP_BAND_LABEL, money, requireRuleset } from "@fa/rules";
+import { CAP_BAND_LABEL, money } from "@fa/rules";
 import { Flash } from "@/components/Flash";
 import { ContractsBoard } from "@/components/ContractsBoard";
 import { OffseasonPlan } from "@/components/OffseasonPlan";
@@ -10,7 +10,7 @@ import { latestReadRequest, latestSnapshot, leagueOr404 } from "@/lib/data";
 import { when } from "@/lib/format";
 import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
 import { capFacts, capView } from "@/lib/hawks-trade";
-import { millions } from "@/lib/today";
+import { millions, storedRuleset } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
@@ -42,16 +42,17 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
   const offseason = await latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason");
   const picksCheck = (await latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league"))?.payload.picksCheck;
   const page = snap.payload.page;
-  const rs = requireRuleset(snap.payload.ruleset);
-  const view = rs.cap ? capView(page, rs.cap) : undefined;
+  // The read's stored rules, never thrown on (audit section 5, item 9): without them the contracts still show.
+  const rs = storedRuleset(snap.payload.ruleset, "fods-my-team read");
+  const view = rs?.cap ? capView(page, rs.cap) : undefined;
   // The contracts and the Stepien check stand without FODS's payroll total (audit BUG-179).
-  const facts = capFacts(page, rs.cap);
+  const facts = capFacts(page, rs?.cap);
   const seasons = page.seasons;
   return (
     <>
       <Flash sp={await searchParams} />
       <section className="card stack-sm" aria-labelledby="sheet">
-        <h2 id="sheet" className="eyebrow">Cap sheet · {page.season ?? rs.cap?.season}</h2>
+        <h2 id="sheet" className="eyebrow">Cap sheet · {page.season ?? rs?.cap?.season}</h2>
         {view ? (
           <>
             <div className="row" style={{ alignItems: "baseline", gap: 10 }}>
@@ -80,7 +81,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
               </table>
             </details>
           </>
-        ) : <p className="warn">{rs.cap ? "FODS showed no payroll total on My Team, so the sheet cannot be drawn." : "The ruleset this read was made with has no cap block, so the sheet cannot be drawn."}</p>}
+        ) : <p className="warn">{!rs ? "The rules stored with this read no longer load (the next salary read stores them again), so the sheet cannot be drawn." : rs.cap ? "FODS showed no payroll total on My Team, so the sheet cannot be drawn." : "The ruleset this read was made with has no cap block, so the sheet cannot be drawn."}</p>}
         <div className="row muted" style={{ fontSize: 14 }}>
           {page.mle ? <span>MLE used {money(page.mle.used ?? 0)}, left {money(page.mle.remaining ?? 0)}</span> : null}
           {page.bae ? <span>BAE {page.bae.status ? `(${page.bae.status}) ` : ""}used {money(page.bae.used ?? 0)}, left {money(page.bae.remaining ?? 0)}</span> : null}
@@ -111,7 +112,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
       </section>
       <section className="card tight" aria-labelledby="picks">
         <h2 id="picks" className="eyebrow" style={{ margin: "0 8px 8px" }}>Draft picks · {page.picks.length}</h2>
-        {!facts.stepien ? <p className="notes" style={{ margin: "0 8px 8px" }}>Stepien rule not checked: the ruleset this read was made with has no cap block that applies it.</p> : facts.stepien.gaps.length ? <p className="bad" style={{ margin: "0 8px" }}>Stepien: no 1st-round pick in {facts.stepien.gaps.map((g) => g.join(" or ")).join("; ")}.</p> : <p className="notes" style={{ margin: "0 8px 8px" }}>Stepien rule met: a 1st-round pick in every two consecutive drafts through {facts.stepien.through}.</p>}
+        {!facts.stepien ? <p className="notes" style={{ margin: "0 8px 8px" }}>Stepien rule not checked: {rs ? "the ruleset this read was made with has no cap block that applies it" : "the rules stored with this read no longer load"}.</p> : facts.stepien.gaps.length ? <p className="bad" style={{ margin: "0 8px" }}>Stepien: no 1st-round pick in {facts.stepien.gaps.map((g) => g.join(" or ")).join("; ")}.</p> : <p className="notes" style={{ margin: "0 8px 8px" }}>Stepien rule met: a 1st-round pick in every two consecutive drafts through {facts.stepien.through}.</p>}
         {picksCheck ? picksCheck.agree ? <p className="notes" style={{ margin: "0 8px 8px" }}>Fantrax lists the same picks (checked in the nightly league map against this FODS read).</p> : <p className="warn" style={{ margin: "0 8px 8px" }}>Fantrax and FODS differ on your picks: only on Fantrax {picksCheck.onlyFantrax.join(", ") || "none"}; only on FODS {picksCheck.onlyFods.join(", ") || "none"}. FODS is the league&apos;s record for the Stepien status; check both sites.</p> : null}
         <div className="scroll">
           <table>

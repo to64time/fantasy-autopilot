@@ -4,7 +4,6 @@ import type { TradeIdea } from "@fa/decisions";
 import { type LeagueSettings, type RegisteredLeague, actions, leagues } from "@fa/db";
 import type { LeagueTalk } from "@fa/planner/nba-league-talk";
 import { conferenceRace, raceWindow } from "@fa/planner/nba-race";
-import { requireRuleset } from "@fa/rules";
 import type { HawksContractsSnapshot } from "@/lib/contracts";
 import type { HawksOffseasonSnapshot } from "@/lib/offseason";
 import { latestSnapshot, latestSnapshotWithList, leagueOr404, teamName, todo } from "@/lib/data";
@@ -42,6 +41,7 @@ import {
   shortDate,
   shortTitle,
   standingsAround,
+  storedRuleset,
   talkForMe,
   teamColor,
   teamLabel,
@@ -122,7 +122,9 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
   const s = leagueSnap?.payload;
   const myTeamId = plan?.teamId ?? s?.myTeamId ?? l.platformTeamId ?? undefined;
 
-  const cap = capSnap ? capSummary({ page: capSnap.payload.page, cap: requireRuleset(capSnap.payload.ruleset).cap, fetchedAt: capSnap.fetchedAt, now }) : undefined;
+  // The read's stored rules, never thrown on (audit section 5, item 9): without them the salaries are not drawn.
+  const capRules = capSnap ? storedRuleset(capSnap.payload.ruleset, "fods-my-team read") : undefined;
+  const cap = capSnap && capRules ? capSummary({ page: capSnap.payload.page, cap: capRules.cap, fetchedAt: capSnap.fetchedAt, now }) : undefined;
   const deadlines = [...deadlinesFrom(s?.calendar, today())].sort((a, b) => a.date.localeCompare(b.date));
   const segs = board ? callSegments(board.payload.cards) : [];
   let ideas: NonNullable<typeof s>["ideas"] = [];
@@ -183,7 +185,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
             </div>
             {cap.stale ? <p className="note-line warn">FODS has not been read since: its cookie needs a refresh.</p> : null}
           </>
-        ) : <p className="empty">No salaries yet: they come from FODS once its cookie is on Trigger.dev.</p>}
+        ) : <p className="empty">{capSnap && !capRules ? `Salaries read ${when(capSnap.fetchedAt)}, but the rules stored with them no longer load: the next FODS read stores them again.` : "No salaries yet: they come from FODS once its cookie is on Trigger.dev."}</p>}
         {segs.length ? (
           <div>
             <div className="segbar" role="img" aria-label={`Contracts board: ${segs.map((x) => `${x.count} ${x.words}`).join(", ")}`}>
@@ -336,7 +338,7 @@ async function NflTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] })
   const myTeam = l.registry?.myTeam ?? null;
   const opp = opponentOf(l.registry, week);
 
-  const deadline = plan?.ruleset ? requireRuleset(plan.ruleset).trades?.deadline ?? undefined : undefined;
+  const deadline = plan?.ruleset ? storedRuleset(plan.ruleset, "plan")?.trades?.deadline ?? undefined : undefined;
   const left = deadline ? daysTo(today(), deadline) : undefined;
   let ideas: TradeIdea[] = [];
   if (ideasSnap) {
