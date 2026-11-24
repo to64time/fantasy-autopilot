@@ -9,7 +9,8 @@
  * sent; a confirmed note saying "nothing posted" is a move Yahoo already showed before any save (an earlier save whose
  * ledger write was cut off, or Kyle's own); a skipped note starting "Yahoo shows" is a move on Yahoo whose ledger row had
  * moved on when the result was written; a skipped note starting "expired: week" is an approved move never run before its
- * week ended (audit BUG-109). Each of these is told (audit BUG-043: no push means not saved).
+ * week ended (audit BUG-109); a skipped note "superseded by <id>" is an approved lineup closed unsent because a newer one
+ * Kyle approved for the week replaces it (audit BUG-191). Each of these is told (audit BUG-043: no push means not saved).
  */
 import { type Db, actions } from "@fa/db";
 import { inArray } from "drizzle-orm";
@@ -43,6 +44,9 @@ export function outcomePushes(results: readonly Result[], summaries: ReadonlyMap
   // Approved, never run, and its week is over (the executor expired it at the rollover; audit BUG-109).
   const weekEnded = results.filter((r) => r.outcome === "skipped" && r.note.startsWith("expired: week"));
   const ledgerMovedOn = results.filter((r) => r.outcome === "skipped" && r.note.startsWith("Yahoo shows"));
+  // Closed unsent: a newer approved lineup for the same week replaces it (not one that could not be closed: that row had
+  // moved on elsewhere).
+  const superseded = results.filter((r) => r.outcome === "skipped" && /^superseded by \S+$/.test(r.note));
   const label = (r: Result) => summaries.get(r.actionId) ?? LABELS[r.type] ?? r.type;
   if (saved.length) {
     const what = saved.length === 1 ? (LABELS[saved[0]!.type] ?? saved[0]!.type) : `${saved.length} moves`;
@@ -77,6 +81,13 @@ export function outcomePushes(results: readonly Result[], summaries: ReadonlyMap
   }
   if (notRun.length) {
     out.push({ title: `${who}: an approved move was not made`, body: `${notRun.map((r) => `${r.type}: ${r.note}`).join("; ")}. Nothing was posted for it; make it on Yahoo by hand if you still want it.`, priority: 4 });
+  }
+  if (superseded.length) {
+    out.push({
+      title: `${who}: an older approved lineup was not saved`,
+      body: `${superseded.map(label).join("; ")}. A newer lineup you approved for the same week replaces it; nothing was posted for the older one.`,
+      priority: 3,
+    });
   }
   if (weekEnded.length) {
     out.push({ title: `${who}: an approved move was not made: the week ended`, body: `${weekEnded.map((r) => `${label(r)} (${r.note.replace(/^expired: /, "")})`).join("; ")}. It was approved but never run before its week ended; nothing was posted and it is closed.`, priority: 4 });

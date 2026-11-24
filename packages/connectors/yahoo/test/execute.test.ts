@@ -157,7 +157,43 @@ describe("executeSubmitted", () => {
     ]);
     expect(browser.posts).toHaveLength(1);
     expect(new Map((await db.select().from(actions)).map((a) => [a.id, a.status]))).toEqual(new Map([[older, "expired"], [newer, "confirmed"]]));
+    // Kyle hears about both: the lineup saved, and the older one closed unsent (audit BUG-191).
+    expect(outcomePushes(report.results, new Map([[older, "Sunday plan"]]), "PC").map((p) => [p.title, p.body])).toEqual([
+      ["Saved on Yahoo: lineup", expect.any(String)],
+      ["PC: an older approved lineup was not saved", expect.stringMatching(/^Sunday plan\. A newer lineup you approved for the same week replaces it; nothing was posted for the older one\.$/)],
+    ]);
     await close();
+  });
+  it("an older approved lineup is superseded only by a newer one this pass would run: not one it closes unsent (audit BUG-191)", async () => {
+    const cases = {
+      // The newer approval ran out before it ran.
+      "approval expired": async (db: Awaited<ReturnType<typeof league>>["db"]) => (await submitted(db, "set_lineup", { lineup: swapped, reason: "T-90" }, new Date(Date.now() - 60_000))),
+      // Submitted by the planner while the level was auto; the level is recommend now, so it needs Kyle's own Approve.
+      "level needs approval": async (db: Awaited<ReturnType<typeof league>>["db"]) => {
+        const r = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup: swapped, reason: "T-90" }, actor: "planner" });
+        await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: AUTO_ACTOR });
+        return r.action.id;
+      },
+      // Held three times over the hour (the pass below runs 61 minutes from now).
+      "hold over the limit": async (db: Awaited<ReturnType<typeof league>>["db"]) => {
+        const id = await submitted(db, "set_lineup", { lineup: swapped, reason: "T-90" });
+        for (let i = 0; i < 3; i++) await recordNote(db, { actionId: id, status: "submitted", actor: "executor:yahoo", note: "held: Yahoo returned 503", data: { held: true } });
+        return id;
+      },
+    };
+    for (const [why, approveNewer] of Object.entries(cases)) {
+      const { db, close } = await league("recommend");
+      const older = await submitted(db, "set_lineup", { lineup: swapped, reason: "Sunday 8:30 plan" });
+      await new Promise((r) => setTimeout(r, 5));
+      const newer = await approveNewer(db);
+      const browser = browserThatSaves();
+      const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, now: new Date(Date.now() + 61 * 60_000) });
+      const by = new Map(report.results.map((r) => [r.actionId, r]));
+      expect(by.get(older), why).toMatchObject({ outcome: "confirmed", note: expect.stringMatching(/saved and re-read/) });
+      expect(by.get(newer), why).toMatchObject({ outcome: "failed" });
+      expect(browser.posts, why).toHaveLength(1);
+      await close();
+    }
   });
   it("fails an unsupported type with an informational exception, and fails an expired approval without posting", async () => {
     const { db, close } = await league("auto");
@@ -724,6 +760,9 @@ describe("outcomePushes: what Kyle hears after the moves", () => {
     expect(movedOn).toEqual([{ title: "PC: on Yahoo, but the ledger row had changed", body: expect.stringMatching(/^add\/drop: Yahoo shows the transaction, but the ledger row was no longer submitted \(status is cancelled\)\. Yahoo's page shows the move/), priority: 4 }]);
     // Other skips (paused, blocked, finished elsewhere) say nothing, as before.
     expect(outcomePushes([{ actionId: "a4", type: "add_drop", outcome: "skipped", note: "paused" }], summaries, "PC")).toEqual([]);
+    // A lineup replaced by a newer approved one is told (audit BUG-191); one whose row had already moved on is not.
+    expect(outcomePushes([{ actionId: "a1", type: "set_lineup", outcome: "skipped", note: "superseded by b2" }], summaries, "PC").map((p) => p.title)).toEqual(["PC: an older approved lineup was not saved"]);
+    expect(outcomePushes([{ actionId: "a1", type: "set_lineup", outcome: "skipped", note: "superseded by b2, could not expire (status-mismatch)" }], summaries, "PC")).toEqual([]);
     // An approved move that expired at the week rollover is told too (audit BUG-109).
     const ended = outcomePushes([{ actionId: "a4", type: "add_drop", outcome: "skipped", note: "expired: week 8 is over" }], summaries, "PC");
     expect(ended).toHaveLength(1);

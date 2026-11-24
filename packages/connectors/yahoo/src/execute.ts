@@ -155,6 +155,17 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
   const clock = input.now ?? (await databaseNow(db));
   const holds = new Map(await Promise.all(rows.map(async (a) => [a.id, await holdState(db, a.id, clock)] as const)));
   const queue = [...rows.filter((a) => !holds.get(a.id)!.holds), ...rows.filter((a) => holds.get(a.id)!.holds)];
+  /**
+   * Whether a row passes the checks that would close it unsent in this pass (the ladder, its approval's expiry, Kyle's own
+   * Approve where its level needs it, the hold limit): a row that fails one is never the lineup that replaces an older one.
+   */
+  const wouldRun = async (b: Action): Promise<boolean> => {
+    const lvl = settings.automation?.[b.type];
+    if (executionPolicy(lvl) === "never") return false;
+    if (b.approvalExpiresAt && b.approvalExpiresAt < now) return false;
+    if (executionPolicy(lvl) === "after-approval" && !(await approvedByKyle(db, b.id))) return false;
+    return !holds.get(b.id)!.overLimit;
+  };
   /** Moves held in a row this pass: after two, Yahoo is refusing pages generally and the rest wait for the next pass. */
   let heldInARow = 0;
   for (const a of queue) {
@@ -193,7 +204,19 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
     // while no executor was on; or one held while the next was approved): the newest approval is the lineup wanted now,
     // whoever approved it, so the older one is closed unsent. Each lineup is saved as its own plan's changes on top of
     // Yahoo's lineup, so running both would keep the older plan's changes as if Kyle had made them (audit BUG-001).
-    const newer = a.type === "set_lineup" ? rows.filter((b) => b.id !== a.id && b.type === "set_lineup" && b.periodKey === a.periodKey && (approvalTime(b) > approvalTime(a) || (approvalTime(b) === approvalTime(a) && b.createdAt > a.createdAt))).at(-1) : undefined;
+    // Only a newer lineup this pass would run (now, or after its hold wait) replaces it: one the checks below close unsent
+    // (its approval expired, its level needs Kyle's own Approve, held over the limit) leaves the older one to run
+    // (audit BUG-191).
+    let newer: Action | undefined;
+    if (a.type === "set_lineup") {
+      const later = rows.filter((b) => b.id !== a.id && b.type === "set_lineup" && b.periodKey === a.periodKey && (approvalTime(b) > approvalTime(a) || (approvalTime(b) === approvalTime(a) && b.createdAt > a.createdAt)));
+      for (const b of later.reverse()) {
+        if (await wouldRun(b)) {
+          newer = b;
+          break;
+        }
+      }
+    }
     if (newer) {
       await input.beforeWrite?.();
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor, note: `superseded by a newer approved lineup for the week (${newer.id}): not run` });
