@@ -249,6 +249,31 @@ describe("last names (audit BUG-027)", () => {
   });
 });
 
+describe("names with an apostrophe or dotted initials (audit BUG-172)", () => {
+  const SAC = "sac";
+  const nba: TalkTeam[] = [
+    { teamId: SAC, name: "Sacramento Kings", players: [{ id: "fox", name: "De'Aaron Fox", positions: ["G"] }, { id: "oneale", name: "Royce O'Neale", positions: ["F"] }, { id: "ware", name: "Kel'el Ware", positions: ["C"] }, { id: "pj", name: "P.J. Washington", positions: ["F"] }, { id: "ajg", name: "A.J. Green", positions: ["G"] }] },
+    { teamId: ATL, name: "Atlanta Hawks", players: [{ id: "kuzma", name: "Kyle Kuzma", positions: ["F"] }] },
+  ];
+  const named = (text: string, extra: { otherPlayers?: string[] } = {}) => {
+    const t = parseLeagueTalk({ messages: [{ id: "m:1", channelId: "C1", ts: "1", at: "2026-10-28T12:00:00.000Z", userName: "Atlanta Hawks", text }], conversations: [{ id: "C1", name: "tradeblock", kind: "channel" }], teams: nba, now, days: 30, ...extra });
+    return { names: t.posts[0]!.mentions.map((p) => p.name).sort(), unmatched: t.posts[0]!.unmatched, openToAll: t.posts[0]!.openToAll };
+  };
+  it("matches the full name as the roster writes it: straight or curly apostrophe, dotted or plain initials", () => {
+    expect(named("De'Aaron Fox and Royce O'Neale are available. Also Kel'el Ware and P.J. Washington.").names).toEqual(["De'Aaron Fox", "Kel'el Ware", "P.J. Washington", "Royce O'Neale"]);
+    expect(named("Royce O’Neale is on the block").names).toEqual(["Royce O'Neale"]);
+    expect(named("A.J. Green available").names).toEqual(["A.J. Green"]);
+    expect(named("AJ Green and PJ Washington for picks").names).toEqual(["A.J. Green", "P.J. Washington"]);
+  });
+  it("a possessive still names him, and a different first name before an apostrophe surname is someone else", () => {
+    expect(named("Fox's deal is up; Kuzma's too").names).toEqual(["Kyle Kuzma"]);
+    expect(named("De'Aaron Fox's deal is up").names).toEqual(["De'Aaron Fox"]);
+    expect(named("O'Neale's contract runs out").names).toEqual(["Royce O'Neale"]);
+    expect(named("Would take Shaq O'Neale for depth")).toMatchObject({ names: [], unmatched: ["shaq oneale"] });
+    expect(named("everyone's available").openToAll).toBe(true);
+  });
+});
+
 describe("the site's feed and the agents' tags (Nov 2026)", () => {
   const GSW = "gsw";
   const POR2 = "por";

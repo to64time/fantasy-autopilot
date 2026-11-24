@@ -191,8 +191,15 @@ export const COMMON_WORD_SURNAMES = new Set(["ball", "young", "green", "white", 
 /** First names that are everyday words: never read as "a different first name" before a last name ("Will Curry play?"). */
 const COMMON_WORD_FIRST_NAMES = new Set(["will", "max", "mark", "chance", "ace", "bill", "rich", "ray", "art", "june", "sky"]);
 
+/**
+ * A word's possessive dropped, then its periods and apostrophes, as `nbaNameKey` drops them from a roster name: "De'Aaron
+ * Fox's" → "DeAaron Fox", "P.J." → "PJ" (audit BUG-172: they used to become spaces, so a full name with an apostrophe or
+ * dotted initials never matched).
+ */
+const joinMarks = (s: string) => s.replace(/['’]s\b/giu, "").replace(/[.'’]/g, "");
+
 /** The text as words: lower case, no diacritics, no punctuation, one space between words, a space at each end. */
-export const wordsOf = (s: string) => ` ${nbaNameKey(s.replace(/[^\p{L}\p{N}\s]/gu, " ")).replace(/\s+/g, " ").trim()} `;
+export const wordsOf = (s: string) => ` ${nbaNameKey(joinMarks(s).replace(/[^\p{L}\p{N}\s]/gu, " ")).replace(/\s+/g, " ").trim()} `;
 
 /**
  * Words for franchise matching: lower case, no diacritics, split at anything not a letter or digit; a standalone "LA"
@@ -327,15 +334,18 @@ interface Token {
   initial: boolean;
 }
 
-/** The text's phrases: split at sentence ends and list punctuation, each a list of words keyed as `nbaNameKey` keys them. */
+/**
+ * The text's phrases: split at sentence ends (not an initial's period: "P.J.") and list punctuation, each a list of
+ * words keyed as `nbaNameKey` keys them ("O'Neale's" → "oneale", audit BUG-172).
+ */
 function phrasesOf(text: string): Token[][] {
   const out: Token[][] = [];
-  for (const sentence of text.split(/[.!?\n]+/)) {
+  for (const sentence of text.split(/(?<!(?:^|\P{L})\p{L})\.+|[!?\n]+/u)) {
     let initial = true;
     for (const phrase of sentence.split(/[,;:()[\]{}/|&+"“”]+|\s[-–—]+\s/)) {
       const tokens: Token[] = [];
-      for (const raw of phrase.split(/[^\p{L}\p{N}]+/u)) {
-        const key = raw ? nbaNameKey(raw) : "";
+      for (const raw of phrase.split(/[^\p{L}\p{N}.'’]+/u)) {
+        const key = raw ? nbaNameKey(joinMarks(raw)) : "";
         if (!key) continue;
         tokens.push({ key, capital: /^\p{Lu}\p{Ll}/u.test(raw), initial });
         initial = false;
