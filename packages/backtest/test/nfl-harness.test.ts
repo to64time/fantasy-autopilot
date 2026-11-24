@@ -12,7 +12,7 @@ import { healthySamples } from "../src/availability";
 import { type SeasonData, chooseWeeklyScrapes, fantasyLastWeek, targetLastWeek } from "../src/load";
 import { persistenceSamples } from "../src/persistence";
 import { lastSeasonCurve, missingBlockPages } from "../src/roster-value";
-import { calibrationPriorSeasons } from "../src/run";
+import { backtestSeasons, calibrationPriorSeasons } from "../src/run";
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hypeseason/ruleset.v1.json", import.meta.url), "utf8")));
 
@@ -86,6 +86,19 @@ describe("the live fit's calibration priors (audit BUG-078)", () => {
     const train = [{ season: 2021 }, { season: 2022 }, { season: 2023 }];
     expect(calibrationPriorSeasons(train, 2023).map((s) => s.season)).toEqual([2021, 2022]);
     expect(calibrationPriorSeasons([{ season: 2021 }], 2021).map((s) => s.season)).toEqual([2021]);
+  });
+});
+
+describe("the seasons `pnpm backtest` loads (audit BUG-230)", () => {
+  it("every season from the first training season through the last test season, so no test season trains with a gap", () => {
+    // --test 2022,2024 loaded 2021, 2022, 2024: 2024 trained on 2021-2022 without 2023.
+    expect(backtestSeasons([2022, 2024])).toEqual([2021, 2022, 2023, 2024]);
+    expect(backtestSeasons([2024, 2022])).toEqual([2021, 2022, 2023, 2024]);
+    expect(backtestSeasons([2022, 2023, 2024])).toEqual([2021, 2022, 2023, 2024]); // the default, as before
+    expect(backtestSeasons([2024], 2019)).toEqual([2019, 2020, 2021, 2022, 2023, 2024]);
+    expect(() => backtestSeasons([2022], 2022)).toThrow(/before the first test season/);
+    expect(() => backtestSeasons([Number("x")])).toThrow(/season/);
+    expect(() => backtestSeasons([])).toThrow(/season/);
   });
 });
 

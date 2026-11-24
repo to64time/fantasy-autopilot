@@ -11,7 +11,7 @@ import { type NbaFit, type NbaFitParams, type NbaPlayerState, appearanceRate, em
 import { type MatchupPlayer, matchupOdds } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
 import { type FinalHoldout, guardHoldout } from "./holdout";
-import { type NbaDay, drawRoster, futureIndex, futurePlayedShare, positionTokensOf } from "./nba";
+import { type NbaDay, drawRoster, futureIndex, futurePlayedShare, positionTokensOf, scoredPoints } from "./nba";
 
 interface SdState {
   w: number;
@@ -128,7 +128,7 @@ export function matchupStudy(days: readonly NbaDay[], fit: NbaFit, ruleset: Rule
     }
     // Fold the day.
     for (const r of day.rows) {
-      const pts = (r as typeof r & { __points?: number }).__points ?? 0;
+      const pts = scoredPoints(r); // throws without prescore (audit BUG-230)
       states.set(r.athleteId, stepState(states.get(r.athleteId) ?? emptyState(), r, pts, params));
       if (!r.dnp && (r.stats.min ?? 0) > 0) {
         const sd = sds.get(r.athleteId) ?? { w: 0, s1: 0, s2: 0, n: 0 };

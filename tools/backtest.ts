@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
-import { MODEL_SETS, loadAll, runBacktest } from "@fa/backtest";
+import { MODEL_SETS, backtestSeasons, loadAll, runBacktest } from "@fa/backtest";
 
 const { values } = parseArgs({
   options: {
@@ -21,8 +21,8 @@ const models = MODEL_SETS[values.models!];
 if (!models) throw new Error(`--models must be one of ${Object.keys(MODEL_SETS).join(", ")}`);
 values.out ??= values.models === "level" ? "docs/backtest/level.json" : "docs/backtest/latest.json";
 const test = values.test!.split(",").map(Number);
-const first = values.train ? Number(values.train) : Math.min(...test) - 1;
-const seasons = [...new Set([...Array.from({ length: Math.max(0, Math.min(...test) - first) }, (_, i) => first + i), ...test])].sort();
+// Every season from the first training season through the last test one, so no test season trains with a gap (BUG-230).
+const seasons = backtestSeasons(test, values.train ? Number(values.train) : undefined);
 const t0 = Date.now();
 const data = loadAll(values.raw!, seasons, process.cwd());
 console.error(`loaded ${seasons.join(",")} in ${((Date.now() - t0) / 1000).toFixed(1)}s`);

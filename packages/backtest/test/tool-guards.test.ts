@@ -10,6 +10,7 @@ import { type RosterImportRow, isFullImport, latestFullImport, mergePastedTeam, 
 import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normalizeTeam } from "@fa/players";
 import { type SeedLeague, checkSeedLeagues, seedSeason } from "../../../tools/lib/seed-check";
 import { addLook, pacificToday } from "../../../tools/lib/ledger";
+import { hoursArg, latestDraftYear } from "../../../tools/lib/cli-args";
 import { HoldoutError, type MultiplicityLedger } from "../src";
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../../fixtures/models/${name}`, import.meta.url), "utf8"));
@@ -218,5 +219,20 @@ describe("the study tools' ledger lines (audit BUG-186)", () => {
   });
   it("dates a line by the Pacific day", () => {
     expect(pacificToday(new Date("2026-11-25T05:00:00Z"))).toBe("2026-11-24"); // 9 PM PST
+  });
+});
+
+describe("the tools' argument checks (audit BUG-230)", () => {
+  it("trigger:runs --hours is a whole number of hours, never NaNh", () => {
+    expect(hoursArg("24")).toBe(24);
+    expect(hoursArg("1")).toBe(1);
+    for (const bad of ["abc", "", "0", "1.5", "-3", "721", undefined]) expect(() => hoursArg(bad)).toThrow(/--hours/);
+  });
+  it("nba:drafts reads this year's draft from June on (it is run right after the late-June draft)", () => {
+    expect(latestDraftYear(new Date("2027-06-27T20:00:00Z"))).toBe(2027); // the day after a June 26 draft: was 2026
+    expect(latestDraftYear(new Date("2027-07-15T20:00:00Z"))).toBe(2027);
+    expect(latestDraftYear(new Date("2027-05-31T20:00:00Z"))).toBe(2026);
+    expect(latestDraftYear(new Date("2027-06-01T06:00:00Z"))).toBe(2026); // still May 31 in Pacific time
+    expect(latestDraftYear(new Date("2026-11-24T20:00:00Z"))).toBe(2026);
   });
 });

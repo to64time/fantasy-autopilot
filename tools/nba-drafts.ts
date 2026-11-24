@@ -12,11 +12,13 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { DRAFT_CSV_COLUMNS, type WikiDraftPick, applyEspnNames, draftProblems, parseCsv, parseWikipediaDraft } from "@fa/ingest";
+import { latestDraftYear } from "./lib/cli-args";
 
 const { values } = parseArgs({
   options: {
     from: { type: "string", default: "2003" },
-    to: { type: "string", default: String(new Date().getUTCFullYear() - (new Date().getUTCMonth() < 6 ? 1 : 0)) },
+    // This year's draft from June on (audit BUG-230: it was only from July, so the run right after the June draft missed it).
+    to: { type: "string", default: String(latestDraftYear()) },
     out: { type: "string", default: "fixtures/ingest/nba/drafts-wikipedia.csv" },
     names: { type: "string", default: "fixtures/ingest/nba/drafts-espn-names.csv" },
     check: { type: "boolean", default: false },
