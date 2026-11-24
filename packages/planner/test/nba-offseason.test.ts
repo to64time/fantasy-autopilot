@@ -131,6 +131,29 @@ describe("the scenarios against this season's lines and lines grown 7%", () => {
   });
 });
 
+describe("a rookie option past its due date (the commissioner's ruling: undecided = accepted; audit BUG-180)", () => {
+  // Topic below the line and worth less than his $7.37M option: declined while it is open.
+  const low = values.map((v) => (v.name === "Nikola Topic" ? { ...v, seasons: [300, 300, 300, 300, 300] } : v));
+  const cardsOn = (date: string) => contractBoard({ date, currentSeason: 2027, competeSeason: 2030, expiringDefault: "sell", contracts, values: low, starterLine: LINE, rate: RATE, calendar, cap }).cards;
+  const most = (p: ReturnType<typeof offseasonPlan>) => p.scenarios.find((x) => x.id === "most-room")!.beforePicks;
+
+  it("declines it while it is open; after Nov 30 it was accepted, in the plan and in most room", () => {
+    const open = offseasonPlan(input({ date: "2026-11-30", cards: cardsOn("2026-11-30") }));
+    expect(row(open, "Nikola Topic")).toMatchObject({ status: "team-option", action: "decline", cost: 0 });
+    const past = offseasonPlan(input({ date: "2026-12-01", cards: cardsOn("2026-12-01") }));
+    expect(row(past, "Nikola Topic")).toMatchObject({ status: "team-option", action: "exercise", cost: 7_370_897 });
+    expect(row(past, "Nikola Topic").why).toMatch(/due Nov 30, 2026.*accepted/);
+    expect(most(past)).toBe(most(open) + 7_370_897);
+    expect(past.scenarios.find((x) => x.id === "plan")!.beforePicks).toBe(open.scenarios.find((x) => x.id === "plan")!.beforePicks + 7_370_897);
+  });
+
+  it("Kyle's decided choice still stands after the date", () => {
+    const decided = offseasonPlan(input({ date: "2026-12-01", cards: cardsOn("2026-12-01"), decided: { "Nikola Topic": "decline" } }));
+    expect(row(decided, "Nikola Topic")).toMatchObject({ action: "decline", cost: 0, decided: true });
+    expect(most(decided)).toBeLessThanOrEqual(decided.scenarios.find((x) => x.id === "plan")!.beforePicks);
+  });
+});
+
 describe("two-way contracts (CBA Pg. 3: off the payroll, except a third-year cap hold; audit BUG-171)", () => {
   const y = (season: string, salary: number | null, kind?: string) => ({ season, salary, ...(kind ? { kind } : {}) });
   // In his first season (2027-28 is his $2.0M second year) and in his second (2027-28 is his $2.0M third-year hold).

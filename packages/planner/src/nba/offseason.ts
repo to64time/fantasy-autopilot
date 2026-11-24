@@ -8,7 +8,8 @@
  * signing and trade is Kyle's to make and post on WordPress.
  */
 import { type Cap, type CapBand, CAP_BAND_LABEL, capSheet } from "@fa/rules";
-import { type BoardContractInput, type BoardValue, type ContractCard, type ContractKind, type GoingRate, contractKind, rateWorth, seasonText } from "./contracts";
+import { daysUntil } from "./calendar";
+import { type BoardContractInput, type BoardValue, type ContractCard, type ContractKind, type GoingRate, contractKind, rateWorth, rookieOptionDue, seasonText } from "./contracts";
 import { nbaNameKey } from "./league";
 
 /** The CBA's 2nd-round first-year salary (Pg. 11). */
@@ -46,6 +47,8 @@ export interface OffseasonRow {
   priced?: boolean;
   /** Kyle already decided it (`offseason.decided`). */
   decided?: boolean;
+  /** A first-round rookie option past this day (`rookieOptionDue`): left undecided it was accepted, so every scenario counts it. */
+  pastDue?: string;
   /** Bird rights after the plan: kept (re-signed, held, qualified) or given up (renounced). */
   bird?: "kept" | "given-up";
   keeper?: boolean;
@@ -166,6 +169,8 @@ const M = (d: number) => `$${(d / 1e6).toFixed(Math.abs(d) >= 1e7 ? 1 : 2)}M`;
 const isQo = (k?: string) => k === "qualifying-offer" || k === "qo-extended";
 const isHold = (k?: string) => k === "cap-hold" || k === "ufa-year";
 const r0 = (x: number) => Math.round(x);
+/** "2026-11-30" → "Nov 30, 2026". */
+const longDay = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /** This season's lines grown by `g` (bands and tax tiers; the floor too), rounded to the dollar. */
 export function grownCap(cap: Cap, g: number): Cap {
@@ -236,6 +241,10 @@ function rowFor(c: ContractCard, input: OffseasonInput, season: string, k: numbe
     case "player-option":
       return { ...base, action: "player-choice", cost: listed, why: `his option (${M(listed)}): the player's and his agent's call; counted on the books` };
     case "team-option": {
+      // A first-round rookie option past its due date (the commissioner's ruling) was accepted if left undecided: it
+      // is a contract now, in every scenario (audit BUG-180), until FODS or Kyle's decided choice says otherwise.
+      const due = c.kind === "rookie-scale" ? rookieOptionDue(input.cap, season) : undefined;
+      if (due && daysUntil(input.date, due) < 0) return { ...base, action: "exercise", cost: listed, pastDue: due, why: `${line}; the ${M(listed)} option was due ${longDay(due)} (the commissioner's ruling): left undecided it was accepted (FODS shows which)` };
       const worthIt = worth !== undefined && worth >= listed;
       if (keeper || worthIt) return { ...base, action: "exercise", cost: listed, why: `${line}; ${worth !== undefined ? `worth about ${M(worth)} at the league rate against the ${M(listed)} option` : `the ${M(listed)} option`}` };
       if (worth === undefined && (c.kind === "rookie-scale" || c.kind === "second-round")) return { ...base, action: "exercise", cost: listed, why: `${line}; no league rate yet: a rookie deal's option is cheap control` };
@@ -265,7 +274,7 @@ function scenarioPayroll(rows: readonly OffseasonRow[], id: OffseasonScenario["i
     if (!countsOnPayroll(r)) continue;
     if (id === "books") t += r.listed;
     else if (id === "plan") t += r.cost;
-    else if (r.status === "contract" || r.status === "player-option") t += r.listed;
+    else if (r.status === "contract" || r.status === "player-option" || r.pastDue) t += r.listed;
   }
   return r0(t);
 }
@@ -345,7 +354,7 @@ export function offseasonPlan(input: OffseasonInput): OffseasonPlan {
   const scenarioDefs: Array<{ id: OffseasonScenario["id"]; label: string; note: string }> = [
     { id: "books", label: "FODS's books as listed", note: "every team option, cap hold and QO as FODS lists it for next season" },
     { id: "plan", label: "The plan", note: "the calls below: re-signings priced at the league rate, holds of the players let go renounced" },
-    { id: "most-room", label: "Most room", note: "every team option declined, every cap hold renounced, no QOs: gives up every Bird right" },
+    { id: "most-room", label: "Most room", note: "every team option still open declined, every cap hold renounced, no QOs: gives up every Bird right" },
   ];
   const scenarios: OffseasonScenario[] = scenarioDefs.map((d) => {
     const beforePicks = scenarioPayroll(rows, d.id);

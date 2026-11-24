@@ -26,7 +26,10 @@ the player's agent where the CBA says so (CLAUDE.md; the charter's "Operations d
   RFA, Pg. 8-9); nothing (gone).
 - **The call** (rules, in this order): a choice Kyle already made (`front-office.json` `offseason.decided`) stands; a team
   option is exercised for a keeper or when his worth next season at the going rate is at least the option, else
-  declined (a rookie deal without a rate: exercised, cheap control); a cap hold is **re-signed with Bird rights** for a
+  declined (a rookie deal without a rate: exercised, cheap control), **except a first-round rookie option past its due
+  date** (`rookieOptionDue`, the commissioner's ruling: Nov 30 2026 for the 2027-28 options): left undecided it was
+  accepted, so it is counted as exercised in every scenario, most room included (audit BUG-180); a cap hold is
+  **re-signed with Bird rights** for a
   keeper (priced at his worth: the agent sets the real price) and **renounced** otherwise (renouncing ends Bird rights,
   Pg. 8); a QO is **made** for a keeper and not made otherwise; guaranteed salary is kept (selling is a trade: the
   board's sell calls stay on the board). The G-League unit is shown apart (outside FODS's payroll, ruleset provision
@@ -34,7 +37,7 @@ the player's agent where the CBA says so (CLAUDE.md; the charter's "Operations d
   its third-year cap hold, which counts against the cap (CBA Pg. 3) and is planned like any hold; the board's
   next-season books count the same hold (audit BUG-171).
 - **Three scenarios:** FODS's books as listed (every hold, option and QO), **the plan** (the calls above) and **most room**
-  (every team option declined, every hold renounced, no QOs: the most cap room, giving up every Bird right).
+  (every team option still open declined, every hold renounced, no QOs: the most cap room, giving up every Bird right).
 - **Draft picks:** the Hawks' 2027 picks from the league map; a pick's projected slot is its original team's place in
   today's standings, worst first (31 − rank in round 1; the lottery is not modelled). A 1st-rounder's 2027-28 salary is
   the league's own rookie scale at that slot: the 2026 first-round class's 2026-27 salaries from every team's cap table
