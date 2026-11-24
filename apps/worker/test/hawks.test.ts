@@ -722,6 +722,14 @@ describe("the NBA sources' sanity checks (audit BUG-094)", () => {
     expect(sourceProblems({ ...good, injuries: { asOf: undefined, byAthlete: new Map() }, liveInjuries: live }, "2026-11-19", now)).toEqual([]);
     expect(sourceProblems({ ...good, schedule: [game("2026-11-20", false)], history: new Map() }, "2026-11-19", now)).toEqual([]);
   });
+  it("say old depth charts past their limit (BUG-094's remainder); none given or fresh is no problem", () => {
+    const depth = (asOf: string | undefined) => ({ asOf, byAthlete: new Map() });
+    expect(sourceProblems({ ...good, depth: depth("2026-11-18") }, "2026-11-19", now)).toEqual([]);
+    // The same grace as the injury file: the limit and a day (a 2026-11-16 file is 77 h old at 9 AM PT on the 19th).
+    expect(sourceProblems({ ...good, depth: depth("2026-11-16") }, "2026-11-19", now)).toEqual([]);
+    expect(sourceProblems({ ...good, depth: depth("2026-11-15") }, "2026-11-19", now)).toEqual([expect.stringMatching(/the depth charts are from 2026-11-15 \(limit 72 h\)/)]);
+    expect(sourceProblems({ ...good, depth: depth(undefined) }, "2026-11-19", now)).toEqual([]);
+  });
   it("a partial live list does not stand in for an old daily file (audit BUG-211)", () => {
     const r = (id: string) => [id, { athleteId: id }] as unknown as [string, NbaInjuryRow];
     const old = { asOf: "2026-11-15", byAthlete: new Map([r("a"), r("b"), r("c"), r("d")]) };
