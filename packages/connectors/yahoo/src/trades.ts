@@ -199,6 +199,7 @@ export async function respondTrade(browser: YahooBrowser, input: RespondInput): 
   if (review.status >= 400 || !review.html) return fail(reviewUrl, false, `Yahoo returned ${review.status} for the review page`);
   const form = parseTradeReviewPage(review.html, { leagueId: input.ref.leagueId, myTeam: input.ref.team });
   if (!form) return fail(reviewUrl, false, "no trade form with accept / reject buttons on the review page (capture it so the parser can be checked)");
+  if (form.method !== "post") return fail(reviewUrl, false, `the review page's form method is ${form.method}, not post; nothing sent`);
   const expectedKeys = [...input.give.map((id) => keyFor(id, parsed.rows, before.players)), ...input.get.map((id) => keyForOther(id, form.players, input.index) ?? id)];
   const missing = expectedKeys.filter((k) => !form.players.includes(k));
   if (!form.players.length) return fail(reviewUrl, false, "the review page names no players; refusing to answer an offer that cannot be checked");
@@ -344,6 +345,7 @@ export async function proposeTrade(browser: YahooBrowser, input: ProposeInput): 
   if (proposePage.status >= 400 || !proposePage.html) return fail(formUrl, false, `Yahoo returned ${proposePage.status} for the propose page`);
   const form = parseProposeForm(proposePage.html);
   if (!form) return fail(formUrl, false, "no propose form on the page (capture it so the parser can be checked)");
+  if (form.method !== "post") return fail(formUrl, false, `the propose form's method is ${form.method}, not post; nothing sent`);
   const giveKeys = input.give.map((id) => keyFor(id, parsed.rows, before.players));
   const getKeys = input.get.map((id) => keyForOther(id, form.choices.map((c) => c.key), input.index));
   const unknownGet = getKeys.filter((k) => k === undefined);
@@ -366,6 +368,8 @@ export async function proposeTrade(browser: YahooBrowser, input: ProposeInput): 
   const step = resp.html ? confirmationStep(resp.html) : undefined;
   if (step) {
     const stepUrl = resolveUrl(postUrl, step.action);
+    // Never posted as a form it is not (the proposal itself has gone out: posted, unconfirmed).
+    if (step.method !== "post") return fail(stepUrl, true, `the confirmation step's form method is ${step.method}, not post; the step was not sent`);
     try {
       const r2 = await browser.post(stepUrl, step.body);
       if (r2.status >= 400) return fail(stepUrl, true, `Yahoo answered ${r2.status} to the confirmation step`);

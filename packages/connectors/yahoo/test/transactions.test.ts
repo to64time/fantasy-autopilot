@@ -202,6 +202,16 @@ describe("addDrop", () => {
     await expect(addDrop(down, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).rejects.toBeInstanceOf(PageUnavailableError);
     expect(down.posts).toEqual([]);
   });
+  it("posts nothing when the team page shows another week than the move's, or the confirmation form does not post (audit, needs-confirmation 10)", async () => {
+    // Asked for week 6, Yahoo shows week 5: its locks are another week's.
+    const week6 = { ...base(), period: { season: 2026, week: 6 } };
+    const otherWeek = new RecordedBrowser({ ...pages([faRow(fa)]), [teamPageUrl(ref, 6, 6)]: renderTeamPage(team6, index) });
+    expect(await addDrop(otherWeek, { ...week6, kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/shows week 5, not week 6/) });
+    expect(otherWeek.posts).toEqual([]);
+    const getForm = new RecordedBrowser(pages([faRow(fa)], renderConfirmPage({ apid: fa.yahooId, dropChoices: team6.map((r) => ({ yahooId: r.yahooId, name: r.name })) }).replace('method="post"', 'method="get"')));
+    expect(await addDrop(getForm, { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/method is get/) });
+    expect(getForm.posts).toEqual([]);
+  });
   it("refuses to drop a locked, protected or absent player, and a player already on the roster is not added twice", async () => {
     const lockedPages = { ...pages([faRow(fa)]), [teamUrl]: renderTeamPage(team6, index, { locked: new Set([benchRow.yahooId]) }) };
     const locked = await addDrop(new RecordedBrowser(lockedPages), { ...base(), kind: "add_drop", add: fa.id, drop: benchWr.id });

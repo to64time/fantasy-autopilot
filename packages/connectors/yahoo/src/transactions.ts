@@ -120,6 +120,8 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   }
   const parsed = parseTeamPage(page.html);
   if (!parsed.rows.length) return fail(url, false, "no roster rows on the page");
+  // The week Yahoo shows must be the move's: its locks are that week's (audit, Nov 24 2026).
+  if (parsed.week !== undefined && parsed.week !== input.period.week) return fail(url, false, `Yahoo shows week ${parsed.week}, not week ${input.period.week}; nothing posted`);
   const before = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
   if (before.unresolved.length) return fail(url, false, "roster rows did not resolve", before.unresolved);
 
@@ -251,6 +253,7 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   if (confirm.status >= 400 || !confirm.html) return fail(confirmUrl, false, `Yahoo returned ${confirm.status} for the confirmation page`);
   const form = parseTransactionForm(confirm.html);
   if (!form) return fail(confirmUrl, false, "no transaction form on the confirmation page (capture it so the parser can be checked)");
+  if (form.method !== "post") return fail(confirmUrl, false, `the confirmation form's method is ${form.method}, not post; nothing posted`);
   const built = buildTransactionBody(form, { drop: yahooIdOf(dropRow), dropKey: dropRow?.key });
   if (!built.ok) return fail(confirmUrl, false, "could not build the confirmation request", built.problems);
 

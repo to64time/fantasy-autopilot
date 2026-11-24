@@ -192,4 +192,19 @@ describe("setLineup", () => {
     expect(r3).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/not legal/) });
     expect(illegal.posts).toEqual([]);
   });
+  it("saves nothing when Yahoo shows another week than the move's, or a form that does not post (audit, needs-confirmation 10)", async () => {
+    // Asked for week 6, Yahoo shows week 5 (its form would save week 5's lineup).
+    const week6 = teamPageUrl(ref, 6, 6);
+    const otherWeek = new RecordedBrowser({ [week6]: renderTeamPage(team6, index) });
+    expect(await setLineup(otherWeek, { ref, leagueId: "hypeseason", period: { season: 2026, week: 6 }, ruleset, index, lineup: swapped })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/shows week 5, not week 6/) });
+    expect(otherWeek.posts).toEqual([]);
+    // The page says week 5, but the form would save another week.
+    const formWeek = new RecordedBrowser({ [url]: renderTeamPage(team6, index).replace('name="week" value="5"', 'name="week" value="6"') });
+    expect(await setLineup(formWeek, { ref, leagueId: "hypeseason", period, ruleset, index, lineup: swapped })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/form would save week 6, not week 5/) });
+    expect(formWeek.posts).toEqual([]);
+    // A form whose method is not POST is never posted.
+    const getForm = new RecordedBrowser({ [url]: renderTeamPage(team6, index).replace('id="roster-edit-form" action="/f1/751011/6/editroster" method="post"', 'id="roster-edit-form" action="/f1/751011/6/editroster" method="get"') });
+    expect(await setLineup(getForm, { ref, leagueId: "hypeseason", period, ruleset, index, lineup: swapped })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/method is get/) });
+    expect(getForm.posts).toEqual([]);
+  });
 });
