@@ -30,6 +30,7 @@ import {
 } from "@fa/models";
 import { type DailyPlayer, planDailyLineup } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
+import { type FinalHoldout, guardHoldout } from "./holdout";
 
 export const V0_WINDOW = 15;
 /** A player is in a team's pool when he appeared on its active list in one of its last POOL_GAMES games. */
@@ -341,8 +342,12 @@ function summarize(a: ErrorAcc): ErrorSummary {
   };
 }
 
-/** League priors from the training seasons' played games (what the fit shrinks toward). */
-export function leaguePriors(days: readonly NbaDay[], seasons: readonly number[], ruleset: Ruleset): NbaFitParams["league"] {
+/**
+ * League priors from the training seasons' played games (what the fit shrinks toward). Fitting on the holdout season
+ * takes the final token (`guardHoldout`, audit BUG-186).
+ */
+export function leaguePriors(days: readonly NbaDay[], seasons: readonly number[], ruleset: Ruleset, final?: FinalHoldout): NbaFitParams["league"] {
+  guardHoldout(seasons, { final });
   let games = 0;
   let points = 0;
   let minutes = 0;
@@ -382,6 +387,11 @@ export interface PassOptions {
    * also needs every variant to have a projection, so all of them score the same rows.
    */
   bandReference?: "v0" | number;
+  /**
+   * The study's one final run on the holdout (`openFinalHoldout`): without it a pass that scores the holdout season, as
+   * a test or a training (grid-searched) season, throws (audit BUG-186).
+   */
+  final?: FinalHoldout;
 }
 
 export interface DayDetail {
@@ -436,6 +446,8 @@ export interface PassResult {
  * fold the day's rows. Samples with no projection (a player's first appearance) are not scored for that variant.
  */
 export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[], opts: PassOptions): PassResult {
+  // Every scored season, train or test, passes here: the holdout only with the final token (audit BUG-186).
+  guardHoldout(opts.score, { final: opts.final });
   const states = new Map<string, NbaPlayerState[]>();
   const v0 = new Map<string, number[]>();
   const allowed: TeamAllowedState = emptyTeamAllowed(opts.opponentHalfLife ?? 20);

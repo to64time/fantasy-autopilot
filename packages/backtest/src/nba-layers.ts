@@ -10,6 +10,7 @@ import type { NbaTeam } from "@fa/ingest";
 import { type NbaFit, type NbaFitParams, type NbaPlayerState, appearanceRate, emptyState, projectFromState, returnRun, stepState } from "@fa/models";
 import { type MatchupPlayer, matchupOdds } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
+import { type FinalHoldout, guardHoldout } from "./holdout";
 import { type NbaDay, drawRoster, futureIndex, futurePlayedShare, positionTokensOf } from "./nba";
 
 interface SdState {
@@ -49,9 +50,12 @@ export interface MatchupStudyOptions {
   seed?: number;
   /** Study every k-th game day. */
   every?: number;
+  /** The study's one final run on the holdout (`openFinalHoldout`; audit BUG-186). */
+  final?: FinalHoldout;
 }
 
 export function matchupStudy(days: readonly NbaDay[], fit: NbaFit, ruleset: Ruleset, test: readonly number[], variants: readonly SpreadVariant[] = SPREAD_VARIANTS, opts: MatchupStudyOptions = {}): MatchupStudyResult[] {
+  guardHoldout(test, { final: opts.final }); // the holdout only in its final run (audit BUG-186)
   const params: NbaFitParams = fit.params;
   const pairs = opts.pairsPerDay ?? 50;
   const draws = opts.draws ?? 1000;
@@ -153,7 +157,8 @@ export interface PlayShareResult {
 }
 
 /** Study B: realized played share over the next `horizon` team games vs the candidate rules. */
-export function playShareStudy(days: readonly NbaDay[], fit: NbaFit, test: readonly number[], horizon = 20): PlayShareResult[] {
+export function playShareStudy(days: readonly NbaDay[], fit: NbaFit, test: readonly number[], horizon = 20, final?: FinalHoldout): PlayShareResult[] {
+  guardHoldout(test, { final }); // the holdout only in its final run (audit BUG-186)
   const league = fit.params.league;
   const rule = (games: number, shrink: number) => (flags: readonly boolean[]) => appearanceRate(flags, { ...fit.params, appearance: { games, shrinkGames: shrink } });
   const p1 = rule(3, 1);
@@ -198,7 +203,8 @@ export interface ReturnStudyRow {
 }
 
 /** Study C: realized play rate on the first (second, third) game back after an absence of `absence`+ team games, by absence length. */
-export function returnStudy(days: readonly NbaDay[], fit: NbaFit, test: readonly number[], absence = 5): ReturnStudyRow[] {
+export function returnStudy(days: readonly NbaDay[], fit: NbaFit, test: readonly number[], absence = 5, final?: FinalHoldout): ReturnStudyRow[] {
+  guardHoldout(test, { final }); // the holdout only in its final run (audit BUG-186)
   const acc = new Map<string, { n: number; played: number; a1: number }>();
   const add = (bucket: string, played: boolean, a1: number) => {
     const a = acc.get(bucket) ?? { n: 0, played: 0, a1: 0 };

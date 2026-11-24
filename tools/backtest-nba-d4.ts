@@ -5,9 +5,12 @@
  *   - R2: the minutes window folds his first k games for the new team with half-life h (grid), the rest of v1.4 fixed;
  *   - R3: R2's pair with R1's factors refitted on R2's predictions.
  * Selection on train (2024-2025, 2023 as burn-in); the gates on test (2026); 2027 is the holdout (refused here).
- *   pnpm backtest:nba:d4 [--raw ./data/raw/nba] [--leagues 4] [--out docs/backtest/nba-d4.json] [--record]
+ *   pnpm backtest:nba:d4 [--raw ./data/raw/nba] [--leagues 4] [--out docs/backtest/nba-d4.json] [--dry-run]
  *                        [--final-holdout --out docs/backtest/nba-d4-holdout.json] (once, after Apr 20 2027)
- * `--record` adds the run's comparisons to docs/backtest/ledger.json (the official run).
+ * Every run enters its comparisons in docs/backtest/ledger.json before the pass scores (Kyle, Nov 24 2026; audit
+ * BUG-186); `--dry-run` enters nothing. `--final-holdout` is entered as the study's one final run (`openFinalHoldout`:
+ * refused before Apr 20 2027, as a dry run, and a second time) before season 2027 is read. `--record`, the old opt-in,
+ * is still accepted and changes nothing.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -15,13 +18,12 @@ import { parseArgs } from "node:util";
 import {
   type BandRow,
   type DayDetail,
-  type MultiplicityLedger,
   type NbaVariant,
   bandComparison,
   bandRows,
   buildNbaDays,
-  guardHoldout,
   leagueLineupStudy,
+  openFinalHoldout,
   prescore,
   runPass,
   zBar,
@@ -29,6 +31,7 @@ import {
 import { parseCsv, parseNbaPlayerBox } from "@fa/ingest";
 import type { NbaFit, NbaFitParams } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { LEDGER_PATH, addLook, pacificToday, readLedger, saveLedger } from "./lib/ledger";
 import { moverIndex } from "./lib/movers";
 
 const { values } = parseArgs({
@@ -37,16 +40,22 @@ const { values } = parseArgs({
     leagues: { type: "string", default: "4" },
     out: { type: "string", default: "docs/backtest/nba-d4.json" },
     record: { type: "boolean", default: false },
+    "dry-run": { type: "boolean", default: false },
     /** The holdout's one run, after its regular season: the same fits, scored on 2027. */
     "final-holdout": { type: "boolean", default: false },
   },
 });
+const FINAL = values["final-holdout"]!;
+const DRY = values["dry-run"]!;
+if (FINAL && DRY) {
+  console.error("--final-holdout is entered in the ledger before it scores: it cannot be a dry run");
+  process.exit(1);
+}
 const BURN_IN = [2023];
 const TRAIN = [2024, 2025];
-const TEST = values["final-holdout"] ? [2027] : [2026];
+const TEST = FINAL ? [2027] : [2026];
 const FOLDED = [...new Set([2023, 2024, 2025, 2026, ...TEST])];
-guardHoldout([...TRAIN, ...TEST], { final: values["final-holdout"] });
-const LEDGER = "docs/backtest/ledger.json";
+const STUDY = "D4: a team change (R1, R2, R3 vs v1.4)";
 const COMPARISONS = 3; // R1, R2, R3 each scored against v1.4 on the test season
 const BUCKETS: Array<[string, number, number]> = [["1", 1, 1], ["2-5", 2, 5], ["6-10", 6, 10]];
 const SHRINK = 100; // pseudo band rows toward a factor of 1
@@ -55,8 +64,10 @@ const KS = [5, 10];
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(process.cwd(), "leagues/hawks/ruleset.v1.json"), "utf8")));
 const live = JSON.parse(readFileSync(join(process.cwd(), "fixtures/models/nba-v1.json"), "utf8")) as NbaFit;
-const ledger = JSON.parse(readFileSync(LEDGER, "utf8")) as MultiplicityLedger;
+const ledger = readLedger();
 const bar = zBar(ledger, TEST[0]!, COMPARISONS);
+// The final run is on record before season 2027 is read (refused before Apr 20 2027 and a second time).
+const final = FINAL ? openFinalHoldout(ledger, { study: STUDY, comparisons: COMPARISONS, note: "the holdout run: season 2027, scored once" }, { today: pacificToday(), save: saveLedger() }) : undefined;
 
 const t0 = Date.now();
 const games = FOLDED.flatMap((s) => parseNbaPlayerBox(parseCsv(readFileSync(join(values.raw!, `player_box_${s}.csv`), "utf8"))));
@@ -74,7 +85,14 @@ const variants: NbaVariant[] = [
   { name: live.version, ...shipped, params: p },
   ...r2Grid.map((g) => ({ name: `R2 h ${g.h} k ${g.k}`, ...shipped, params: { ...p, teamChange: { halfLife: g.h, games: g.k } } })),
 ];
-const pass = runPass(days, variants, { score: [...TRAIN, ...TEST], detail: true });
+// The run's comparisons enter the ledger before the pass scores them (the default; --dry-run enters nothing).
+if (final) console.log(`the final run on ${TEST[0]} is entered in ${LEDGER_PATH}`);
+else if (DRY) console.log("--dry-run: nothing entered in the ledger");
+else {
+  saveLedger()(addLook(ledger, TEST[0]!, { date: pacificToday(), study: STUDY, comparisons: COMPARISONS, note: "pre-registered in docs/NBA-MODEL.md → D4; movers' first game was seen in the audit's exploratory look (2027) and D1's train factors" }));
+  console.log(`recorded ${COMPARISONS} comparisons on ${TEST[0]} in ${LEDGER_PATH}`);
+}
+const pass = runPass(days, variants, { score: [...TRAIN, ...TEST], detail: true, final });
 console.log(`pass, ${variants.length} variants (${Date.now() - t0} ms)`);
 
 const teamOf = new Map<string, string | undefined>();
@@ -225,9 +243,3 @@ const report = {
 mkdirSync(dirname(values.out!), { recursive: true });
 writeFileSync(values.out!, JSON.stringify(report, null, 1));
 console.log(`wrote ${values.out} (${Date.now() - t0} ms)`);
-if (values.record) {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
-  ledger.seasons[String(TEST[0])]!.looks.push({ date: today, study: "D4: a team change (R1, R2, R3 vs v1.4)", comparisons: COMPARISONS, note: "pre-registered in docs/NBA-MODEL.md → D4; movers' first game was seen in the audit's exploratory look (2027) and D1's train factors" });
-  writeFileSync(LEDGER, JSON.stringify(ledger, null, 2) + "\n");
-  console.log(`recorded ${COMPARISONS} comparisons on ${TEST[0]} in ${LEDGER}`);
-}

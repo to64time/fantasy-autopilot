@@ -4,8 +4,9 @@
  *   pnpm backtest:nba:y1:level [--raw ./data/raw/nba/history] [--out docs/backtest/nba-y1-level.json] [--record]
  *   pnpm backtest:nba:y1:level --final-holdout     (after Apr 20 2027 only: the binding check on the 2027 diagonal)
  * Without a flag: the era series and the factors at each origin (inputs only, no outcome read). `--record`: the one
- * provisional run on Y1's test origins 2018-2025. `--final-holdout`: reads season 2027 once (`guardHoldout`), scores the
- * diagonal ending in 2027 and gives the keep-or-revert verdict.
+ * provisional run on Y1's test origins 2018-2025. `--final-holdout`: entered in the ledger first, then reads season 2027
+ * once (`openFinalHoldout`, `guardHoldout`; a second run is refused), scores the diagonal ending in 2027 and gives the
+ * keep-or-revert verdict.
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -35,6 +36,7 @@ import {
   guardHoldout,
   holdoutVerdict,
   matchSeasonAges,
+  openFinalHoldout,
   pathLabel,
   rosterableSlice,
   windowFrom,
@@ -44,6 +46,7 @@ import {
 import { ESPN_TEAM_IDS, parseCsv, parseNbaPlayerBox, parseParquet } from "@fa/ingest";
 import { type DynastySeason, buildDynastySeason, seasonStartLines, startFeatures } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { pacificToday, readLedger, saveLedger } from "./lib/ledger";
 
 const { values } = parseArgs({
   options: {
@@ -57,7 +60,12 @@ const FINAL = values["final-holdout"]!;
 const FIRST = 2003;
 const LAST = FINAL ? Y1L_STUDY.holdout.season : Y1_STUDY.test.lastOutcome;
 const LEDGER = "docs/backtest/ledger.json";
-guardHoldout(Array.from({ length: LAST - FIRST + 1 }, (_, i) => FIRST + i), { final: FINAL });
+// The binding check is entered in the ledger's dynasty looks before season 2027 is read: refused before Apr 20 2027 and
+// a second time (`openFinalHoldout`; audit BUG-186: it was entered after the run, and could be run again).
+const final = FINAL
+  ? openFinalHoldout(readLedger(LEDGER), { study: "Y1-L: the binding check on the 2027 diagonal (the holdout season)", comparisons: 1, note: "season 2027, read once" }, { today: pacificToday(), save: saveLedger(LEDGER), section: "dynasty" })
+  : undefined;
+guardHoldout(Array.from({ length: LAST - FIRST + 1 }, (_, i) => FIRST + i), { final });
 const out = values.out ?? (FINAL ? "docs/backtest/nba-y1-level-holdout.json" : "docs/backtest/nba-y1-level.json");
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(process.cwd(), "leagues/hawks/ruleset.v1.json"), "utf8")));
 const t0 = Date.now();
@@ -126,9 +134,7 @@ if (FINAL) {
   console.log(`verdict: ${verdict.keep ? "KEEP the era ratio" : "REVERT to the uncorrected curve"} (closer on ${verdict.closer} of 6, within ±5% on ${verdict.within} of 6)`);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, `${JSON.stringify({ study: "docs/NBA-DYNASTY.md → Y1-L, the binding check", ranAt: new Date().toISOString(), inputs, levels, k1Origin2026: k1, verdict }, null, 2)}\n`);
-  const ledger = JSON.parse(readFileSync(LEDGER, "utf8")) as MultiplicityLedger;
-  ledger.dynasty!.looks.push({ date: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date()), study: "Y1-L: the binding check on the 2027 diagonal (the holdout season)", comparisons: 1, note: "season 2027, read once" });
-  writeFileSync(LEDGER, `${JSON.stringify(ledger, null, 2)}\n`);
+  // Its ledger line was entered before season 2027 was read (`openFinalHoldout` above).
   process.exit(0);
 }
 

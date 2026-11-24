@@ -9,6 +9,8 @@ import { type NflFitLike, buildOnLive, compareVersions, mergeNflFit, parseVersio
 import { type RosterImportRow, isFullImport, latestFullImport, mergePastedTeam, rosterImportRefusal } from "../../../tools/lib/roster-merge";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normalizeTeam } from "@fa/players";
 import { type SeedLeague, checkSeedLeagues, seedSeason } from "../../../tools/lib/seed-check";
+import { addLook, pacificToday } from "../../../tools/lib/ledger";
+import { HoldoutError, type MultiplicityLedger } from "../src";
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../../fixtures/models/${name}`, import.meta.url), "utf8"));
 
@@ -200,5 +202,21 @@ describe("db:seed checks every league before its first write (audit BUG-228)", (
     );
     expect(problems).toEqual([]);
     expect(preferences.has("hypeseason")).toBe(true);
+  });
+});
+
+describe("the study tools' ledger lines (audit BUG-186)", () => {
+  it("a run's line goes on its test season; never on the holdout, whose one final run openFinalHoldout enters", () => {
+    const ledger: MultiplicityLedger = { about: "", seasons: { "2026": { role: "test", looks: [] }, "2027": { role: "holdout", looks: [] } } };
+    addLook(ledger, 2026, { date: "2026-11-24", study: "D1", comparisons: 3 });
+    addLook(ledger, 2025, { date: "2026-11-24", study: "H0", comparisons: 0 });
+    expect(ledger.seasons["2026"]!.looks).toEqual([{ date: "2026-11-24", study: "D1", comparisons: 3 }]);
+    expect(ledger.seasons["2025"]).toEqual({ role: "test", looks: [{ date: "2026-11-24", study: "H0", comparisons: 0 }] });
+    expect(() => addLook(ledger, 2027, { date: "2027-05-01", study: "D1", comparisons: 3 })).toThrow(HoldoutError);
+    expect(() => addLook(ledger, 2026, { date: "2027-05-01", study: "D1", comparisons: 3, final: true })).toThrow(HoldoutError);
+    expect(ledger.seasons["2027"]!.looks).toEqual([]);
+  });
+  it("dates a line by the Pacific day", () => {
+    expect(pacificToday(new Date("2026-11-25T05:00:00Z"))).toBe("2026-11-24"); // 9 PM PST
   });
 });
