@@ -303,10 +303,10 @@ export async function settleHeldNotices(db: Db, ids: readonly string[]): Promise
   await db.update(notifications).set({ delivery: "inbox", heldUntil: null }).where(and(inArray(notifications.id, [...ids]), isNull(notifications.sentAt)));
 }
 
-/** A held push went out (or was folded into a summary that did). */
+/** A held push went out (or was folded into a summary that did). A row marked sent already keeps its first mark (audit BUG-200). */
 export async function markNoticesSent(db: Db, ids: readonly string[], result: NoticeSendResult, now: Date = new Date()): Promise<void> {
   if (!ids.length) return;
-  await db.update(notifications).set({ sentAt: now, channels: result.delivered, error: errorText(result) }).where(inArray(notifications.id, [...ids]));
+  await db.update(notifications).set({ sentAt: now, channels: result.delivered, error: errorText(result) }).where(and(inArray(notifications.id, [...ids]), isNull(notifications.sentAt)));
   await noteChannelHealth(db, { delivered: [...result.delivered, ...(result.delivered.length ? ["every"] : [])], failed: result.failed });
 }
 

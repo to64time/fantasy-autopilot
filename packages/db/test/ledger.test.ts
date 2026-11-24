@@ -290,6 +290,37 @@ describe("pauses", () => {
     expect(await isLeaguePaused(db, "hypeseason")).toBe(true);
     await clearPause(db, g);
   });
+
+  it("a double tap pauses once; an unpause clears only an active pause of its league or a global one (audit BUG-200)", async () => {
+    const active = async () => (await db.select().from(pauses).where(sql`cleared_at is null`)).map((p) => p.id);
+    expect(await active()).toEqual([]);
+    const [a, b] = await Promise.all([
+      pause(db, { leagueId: "hypeseason", actionType: "add_drop", reason: "paused on the site", createdBy: "kyle:site" }),
+      pause(db, { leagueId: "hypeseason", actionType: "add_drop", reason: "paused on the site", createdBy: "kyle:site" }),
+    ]);
+    expect(a).toBe(b);
+    expect(await active()).toEqual([a]);
+    // Another scope is its own pause.
+    const whole = await pause(db, { leagueId: "hypeseason", reason: "bye week", createdBy: "kyle:site" });
+    expect(whole).not.toBe(a);
+    // Another league's page cannot clear it; its own can, once (the first clear's time stays).
+    await db.insert(leagues).values({ id: "other", name: "Other", sport: "nfl", platform: "yahoo" }).onConflictDoNothing();
+    expect(await clearPause(db, a, { leagueId: "other" })).toBe(false);
+    expect(await clearPause(db, a, { leagueId: "hypeseason" })).toBe(true);
+    const [first] = await db.select().from(pauses).where(sql`id = ${a}`);
+    expect(await clearPause(db, a, { leagueId: "hypeseason" })).toBe(false);
+    const [again] = await db.select().from(pauses).where(sql`id = ${a}`);
+    expect(again!.clearedAt).toEqual(first!.clearedAt);
+    // A global pause shows on every league's page, so any league's Unpause clears it.
+    const g = await pause(db, { reason: "maintenance", createdBy: "kyle" });
+    expect(await clearPause(db, g, { leagueId: "other" })).toBe(true);
+    expect(await clearPause(db, whole)).toBe(true);
+    expect(await active()).toEqual([]);
+    // Once cleared, the same pause can be made again.
+    const later = await pause(db, { leagueId: "hypeseason", actionType: "add_drop", reason: "paused on the site", createdBy: "kyle:site" });
+    expect(later).not.toBe(a);
+    await clearPause(db, later);
+  });
 });
 
 describe("openActions", () => {

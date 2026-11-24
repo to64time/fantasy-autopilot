@@ -161,6 +161,9 @@ describe("held pushes and the inbox", () => {
     expect(due[0]!.message).toEqual({ title: "a" });
     await markNoticesSent(db, [a.id!], sent, sevenAm);
     expect(await dueHeldNotices(db, sevenAm)).toEqual([]);
+    // Marked once: a later mark (a second release) keeps when and where it first went (audit BUG-200).
+    await markNoticesSent(db, [a.id!], { delivered: ["app"], failed: [] }, new Date(sevenAm.getTime() + 15 * 60_000));
+    expect(await noticeById(db, a.id!)).toMatchObject({ sentAt: sevenAm, channels: ["ntfy", "slack"] });
   });
 
   it("shows the move each row is about, counts and marks unread rows", async () => {

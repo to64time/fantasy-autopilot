@@ -25,6 +25,7 @@ import {
 import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
+import { lockKey } from "./locks";
 import { type Action, type ActionEvent, type ActionProvenance, actionEvents, actions, pauses } from "./schema";
 
 /** The step that ended a row: its newest status change (notes that leave the status alone are skipped). */
@@ -358,21 +359,51 @@ export async function isLeaguePaused(db: Db, leagueId: string): Promise<boolean>
   return rows.length > 0;
 }
 
+/**
+ * Pause a league, one of its move types, or everything (no league). An active pause of the same scope is returned
+ * instead of a second one (audit BUG-200: a double tap made two, and one Unpause left the other in force); the check and
+ * the insert run under an advisory lock on the scope.
+ */
 export async function pause(
   db: Db,
   input: { leagueId?: string; actionType?: ActionType; reason: string; createdBy: string },
 ): Promise<string> {
-  const id = randomUUID();
-  await db.insert(pauses).values({
-    id,
-    leagueId: input.leagueId ?? null,
-    actionType: input.actionType ?? null,
-    reason: input.reason,
-    createdBy: input.createdBy,
+  return db.transaction(async (tx) => {
+    await lockKey(tx, `pause|${input.leagueId ?? ""}|${input.actionType ?? ""}`);
+    const [active] = await tx
+      .select({ id: pauses.id })
+      .from(pauses)
+      .where(
+        and(
+          isNull(pauses.clearedAt),
+          input.leagueId ? eq(pauses.leagueId, input.leagueId) : isNull(pauses.leagueId),
+          input.actionType ? eq(pauses.actionType, input.actionType) : isNull(pauses.actionType),
+        ),
+      )
+      .limit(1);
+    if (active) return active.id;
+    const id = randomUUID();
+    await tx.insert(pauses).values({
+      id,
+      leagueId: input.leagueId ?? null,
+      actionType: input.actionType ?? null,
+      reason: input.reason,
+      createdBy: input.createdBy,
+    });
+    return id;
   });
-  return id;
 }
 
-export async function clearPause(db: Db, id: string): Promise<void> {
-  await db.update(pauses).set({ clearedAt: new Date() }).where(eq(pauses.id, id));
+/**
+ * Clear an active pause; returns whether it was active. With `leagueId` (the site's Unpause on a league's page), only a
+ * pause of that league or a global one, the pauses that page lists (audit BUG-200: any id was cleared, and a cleared
+ * pause was stamped again).
+ */
+export async function clearPause(db: Db, id: string, opts: { leagueId?: string } = {}): Promise<boolean> {
+  const cleared = await db
+    .update(pauses)
+    .set({ clearedAt: new Date() })
+    .where(and(eq(pauses.id, id), isNull(pauses.clearedAt), opts.leagueId !== undefined ? or(eq(pauses.leagueId, opts.leagueId), isNull(pauses.leagueId)) : undefined))
+    .returning({ id: pauses.id });
+  return cleared.length > 0;
 }

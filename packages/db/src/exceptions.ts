@@ -51,8 +51,17 @@ export async function raiseException(db: Db, input: RaiseInput): Promise<{ id: s
   });
 }
 
-export async function resolveException(db: Db, id: string, resolution: string, status: "resolved" | "overridden" = "resolved"): Promise<void> {
-  await db.update(exceptions).set({ status, resolvedAt: new Date(), resolution }).where(eq(exceptions.id, id));
+/**
+ * Resolve (or override) an open exception; returns whether it was open. One already closed keeps its resolution (audit
+ * BUG-200: a second tap overwrote it, and an unknown id answered "Resolved.").
+ */
+export async function resolveException(db: Db, id: string, resolution: string, status: "resolved" | "overridden" = "resolved"): Promise<boolean> {
+  const changed = await db
+    .update(exceptions)
+    .set({ status, resolvedAt: new Date(), resolution })
+    .where(and(eq(exceptions.id, id), eq(exceptions.status, "open")))
+    .returning({ id: exceptions.id });
+  return changed.length > 0;
 }
 
 /**

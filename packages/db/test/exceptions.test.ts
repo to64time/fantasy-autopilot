@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leagues, openExceptions, raiseException, resolveException, resolveOpenExceptions } from "../src/index";
+import { exceptions, leagues, openExceptions, raiseException, resolveException, resolveOpenExceptions } from "../src/index";
 import { openMemoryDb } from "../src/testing";
 
 describe("exceptions", () => {
@@ -39,6 +39,19 @@ describe("exceptions", () => {
     // Without the option only an open one counts (the default, unchanged); older than the window, it is raised again.
     expect((await raiseException(db, { leagueId: "hawks", kind: "job-missed", message: "no map", blocks: false, at: t1, dedupeSince: new Date(t0.getTime() + 1) })).created).toBe(true);
     expect((await raiseException(db, { leagueId: "hawks", kind: "job-missed", message: "no map", blocks: false })).created).toBe(false);
+    await close();
+  });
+
+  it("resolves an open exception once: a second tap or an unknown id changes nothing and says so (audit BUG-200)", async () => {
+    const { db, close } = await openMemoryDb();
+    const a = await raiseException(db, { kind: "free-plan-limit", message: "80%" });
+    expect(await resolveException(db, a.id, "resolved by Kyle on the site")).toBe(true);
+    const [first] = await db.select().from(exceptions);
+    expect(await resolveException(db, a.id, "overridden by Kyle on the site", "overridden")).toBe(false);
+    expect(await resolveException(db, "no-such-id", "resolved by Kyle on the site")).toBe(false);
+    const [after] = await db.select().from(exceptions);
+    expect(after).toEqual(first);
+    expect(after).toMatchObject({ status: "resolved", resolution: "resolved by Kyle on the site" });
     await close();
   });
 
