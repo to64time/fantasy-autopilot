@@ -403,17 +403,30 @@ function callFor(card: Omit<ContractCard, "call" | "why">, input: BoardInput): {
   const endsNow = end === input.currentSeason;
   const runsThrough = end !== undefined && end >= input.competeSeason;
   const worthNext = card.worth?.next !== undefined ? `; worth about ${M(card.worth.next)} a season at the league rate` : "";
+  // The dates come from the calendar and the CBA, and the words change once they pass (audit BUG-178 / BUG-221): the
+  // working trade deadline is the calendar's (Dec 31 on Fantrax; the CBA's Jan 15 is a question for the commissioner),
+  // and a final-season extension closes on Jan 1 of that season (CBA Pg. 11).
+  const tradeBy = input.calendar?.dates.find((d) => d.id === "trade-deadline")?.date;
+  const cbaTradeBy = input.calendar?.dates.find((d) => d.id === "cba-trade-deadline")?.date;
+  const extendBy = `${input.currentSeason}-01-01`;
+  const passed = (date: string | undefined) => date !== undefined && daysUntil(input.date, date) < 0;
   if (card.keeper) {
     const base = `${trend}, above the ${competeText} starter line (${pts(line.value)})`;
     if (runsThrough) return { call: "keeper", why: `${base}; under contract through ${card.through}` };
-    if (endsNow && (card.kind === "standard" || card.kind === "second-round")) return { call: "extend", why: `${base}; his deal ends this season: extend by Jan 1 or re-sign him with Bird rights${worthNext}${card.after?.hold ? ` (cap hold ${M(card.after.hold)})` : ""}` };
+    if (endsNow && (card.kind === "standard" || card.kind === "second-round")) {
+      const hold = card.after?.hold ? ` (cap hold ${M(card.after.hold)})` : "";
+      if (passed(extendBy)) return { call: "keeper", why: `${base}; his deal ends this season and the extension window closed ${longDay(extendBy)}: re-sign him with Bird rights in the offseason${worthNext}${hold}` };
+      return { call: "extend", why: `${base}; his deal ends this season: extend by ${shortDay(extendBy)} or re-sign him with Bird rights${worthNext}${hold}` };
+    }
     return { call: "keeper", why: `${base}; his deal ends ${card.through}: keep him through the decisions below` };
   }
   const below = `${trend}, below the ${competeText} starter line (${pts(line.value)})`;
   if (card.kind === "rookie-scale" || card.kind === "second-round") return { call: "develop", why: `${below}; a rookie deal: cheap control, the decisions below` };
   if (endsNow) {
     const hold = card.after?.hold ? ` and renounce his ${M(card.after.hold)} cap hold for room` : "";
-    if (input.expiringDefault === "sell") return { call: "sell-by-deadline", why: `${below}; his deal ends this season: sell by the trade deadline (Dec 31 on Fantrax; the CBA says Jan 15); if unsold, let him expire${hold} in the offseason` };
+    if (input.expiringDefault === "sell" && passed(tradeBy)) return { call: "let-expire", why: `${below}; his deal ends this season and the trade deadline passed (${longDay(tradeBy!)}): unsold, let him expire (Bird rights kept)${hold} in the offseason` };
+    const sellBy = tradeBy ? ` (${shortDay(tradeBy)}${cbaTradeBy && cbaTradeBy !== tradeBy ? `; the CBA says ${shortDay(cbaTradeBy)}` : ""})` : "";
+    if (input.expiringDefault === "sell") return { call: "sell-by-deadline", why: `${below}; his deal ends this season: sell by the trade deadline${sellBy}; if unsold, let him expire${hold} in the offseason` };
     if (input.expiringDefault === "expire") return { call: "let-expire", why: `${below}; his deal ends this season: let him expire (Bird rights kept), then re-sign or renounce${hold ? " his cap hold" : ""} in the offseason` };
     return { call: "unknown", why: `${below}; his deal ends this season` };
   }
