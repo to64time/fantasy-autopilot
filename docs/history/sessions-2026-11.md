@@ -43,6 +43,8 @@ entries as they were written.
   made no lineup change (already the best, 79.4); no `contract` rows and no `contract-deadline` push: the board is
   still Sunday's 1 card. Next chance: tonight's 10:40 PM read on production's old code, which takes the 1-row page
   again, so the board stays at 1 card until `main` (#145, #146) is deployed.
+- Kyle: "write a full summary of everything you have done" (given in the chat; the recap page updated), then **"yes
+  open the pr and merge it"** for these notes (docs only: no CI run).
 
 ## Session 4n, Mon Nov 23 (11:12 AM-11:50 AM PST) — a PC chat: main pulled; no deploy; FODS's My Team is itself 1 row (no branch; main)
 - Kyle (11:12 AM PST), a cloud chat linked to his PC: deploy `main`, make the two rookie-option choices on FODS, tap
