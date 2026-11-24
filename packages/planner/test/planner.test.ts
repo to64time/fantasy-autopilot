@@ -903,3 +903,32 @@ describe("audit fixes: the NFL plan (Nov 2 2026)", () => {
     expect(key(other.intents[0]!.payload)).toBe(key(one.intents[0]!.payload));
   });
 });
+
+describe("audit fixes: the NFL plan (Nov 24 2026)", () => {
+  const now = new Date("2026-10-14T12:00:00Z");
+  const injury = (gsisId: string, status: "" | "Q" | "D" | "O") => ({ season: 2026, week: 6, gsisId, team: "", position: "", name: "", status, practice: "unknown" as const });
+  const withStatus = (id: string, status: string) => mine.map((p) => (p.id === id ? { ...p, status } : p));
+
+  it("BUG-161: a blank injury-report row is no information, and the more severe of the report and Yahoo wins", () => {
+    // Garrett Wilson is "O" on Yahoo; a practice-report row with no game designation must not clear him.
+    const blank = planWeek({ ...base, now, injuries: [injury("wr2", "")] });
+    expect(blank.forecasts.wr2!.status).toBe("O");
+    expect(blank.forecasts.wr2!.pPlay).toBe(0);
+    expect(blank.lineup.find((a) => a.playerId === "wr2")!.slot).toBe("BN");
+    // A "Q" row does not beat a later Yahoo "O" either.
+    expect(planWeek({ ...base, now, injuries: [injury("wr2", "Q")] }).forecasts.wr2!.pPlay).toBe(0);
+    // Yahoo's reserve tags always count: a "Q" row and Yahoo "IR" is out this week, and later weeks take the IR curve.
+    const irInput = { ...base, now, rosters: new Map([[6, withStatus("wr1", "IR")], [4, theirs]]), injuries: [injury("wr1", "Q")] };
+    const ir = planWeek(irInput);
+    expect(ir.forecasts.wr1!.status).toBe("O");
+    expect(ir.forecasts.wr1!.pPlay).toBe(0);
+    const irNoRow = restOfSeason({ ...irInput, injuries: [] }).players.get("wr1")!;
+    expect(restOfSeason(irInput).players.get("wr1")!.weekly).toEqual(irNoRow.weekly);
+    // The report still counts when it is the more severe: an "O" row over Yahoo "Q", a "D" row over a healthy Yahoo.
+    const qOnYahoo = planWeek({ ...base, now, rosters: new Map([[6, withStatus("wr1", "Q")], [4, theirs]]), injuries: [injury("wr1", "O")] });
+    expect(qOnYahoo.forecasts.wr1!.status).toBe("O");
+    expect(planWeek({ ...base, now, injuries: [injury("wr1", "D")] }).forecasts.wr1!.status).toBe("D");
+    // No row: Yahoo's status as before.
+    expect(planWeek({ ...base, now, rosters: new Map([[6, withStatus("wr1", "Q")], [4, theirs]]) }).forecasts.wr1!.status).toBe("Q");
+  });
+});

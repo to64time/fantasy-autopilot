@@ -365,7 +365,9 @@ export function makeForecaster(input: PlanInput): Forecaster {
     const team = p.team ?? thisWeek?.team ?? index.get(p.id)?.team;
     const game = team ? input.teamGames.get(`${season}|${w}|${team}`) : undefined;
     const onBye = !!team && !game && (w === week || scheduledWeeks.has(w));
-    const reported = p.position === "DEF" ? "" : normalizeStatus(inj.get(p.id)?.status ?? p.status ?? "");
+    // The more severe of the injury report and Yahoo (audit BUG-161): a blank report row is no information, and Yahoo's
+    // reserve tags (read as "O") always count.
+    const reported = p.position === "DEF" ? "" : moreSevere(normalizeStatus(inj.get(p.id)?.status ?? ""), normalizeStatus(p.status ?? ""));
     const status = w === week ? reported : "";
     const past: PlayerWeekFact[] = [
       ...(byPlayerThis.get(p.id) ?? []).filter((f) => f.week < week).reverse(),
@@ -1008,6 +1010,11 @@ function normalizeStatus(s: string): GameStatus {
   // NFI-A read as healthy before).
   if (["O", "OUT", "IR", "IR-R", "PUP", "PUP-R", "PUP-P", "NFI", "NFI-R", "NFI-A", "SUSP", "CEL", "NA"].includes(u)) return "O";
   return "";
+}
+const SEVERITY: Record<GameStatus, number> = { "": 0, Q: 1, D: 2, O: 3 };
+/** The more severe of two game statuses: O > D > Q > "" (healthy or no information). */
+function moreSevere(a: GameStatus, b: GameStatus): GameStatus {
+  return SEVERITY[b] > SEVERITY[a] ? b : a;
 }
 function groupByPlayer(facts: PlayerWeekFact[]): Map<string, PlayerWeekFact[]> {
   const m = new Map<string, PlayerWeekFact[]>();
