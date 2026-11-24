@@ -131,7 +131,8 @@ function lastName(name: string): string {
  */
 export function contractNewsFromEspn(items: ReadonlyArray<{ id: string; headline: string; description?: string; published: string; url?: string }>, playerName: string, seenAt: Date): NbaContractNote[] {
   const last = lastName(playerName);
-  const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  // Periods and apostrophes dropped as `lastName` drops them ("O'Neale" \u2192 "oneale"), after a possessive (audit BUG-223).
+  const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['\u2019]s\b/g, "").replace(/[.'\u2019]/g, "");
   const out: NbaContractNote[] = [];
   for (const a of items) {
     const words = `${a.headline} ${a.description ?? ""}`;
