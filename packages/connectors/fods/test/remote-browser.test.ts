@@ -189,6 +189,21 @@ describe("readLeagueCap on recorded pages", () => {
     expect((notATable as Error).message).toMatch(/the Atlanta Hawks cap table: no roster units/);
   });
 
+  it("a sign-in stop on the Rosters page stops the read, whichever sign-in error it is (audit BUG-173)", async () => {
+    for (const stop of [new LoginRequiredError("https://frontofficedynastysports.com/login"), new FodsSignInStoppedError("a CAPTCHA on FODS's sign-in page"), new FodsSignInRefusedError("FODS showed its sign-in page again")]) {
+      const b: FodsBrowser = {
+        get: async (url) => {
+          if (url === ROSTERS_URL) throw stop;
+          return { html: myTeam, finalUrl: url, status: 200, fetchedAt: new Date(0) };
+        },
+        postJson: async () => {
+          throw new Error("no POST");
+        },
+      };
+      await expect(readLeagueCap(b)).rejects.toBe(stop);
+    }
+  });
+
   it("a page with no active unit gets the same second load", async () => {
     const b = myTeamLoads("<html><body><h1>Maintenance</h1></body></html>", myTeam);
     expect((await readLeagueCap(b)).myTeam.payroll).toBe(199_446_757);

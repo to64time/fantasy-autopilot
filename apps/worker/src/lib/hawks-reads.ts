@@ -157,7 +157,8 @@ export async function readCapTables(db: Db, deps: { fods: FodsBrowser; now: Date
       // The page is kept only when it does not check out, so a changed layout can be read again once fixed.
       if (r.html && r.error) html[t.teamId] = slimHtml(r.html);
     } catch (e) {
-      if ((e as Error).name === "LoginRequiredError") stopped = "not read: FODS asked for a sign-in";
+      // Every sign-in stop, the refused and stopped sign-ins too (subclasses with their own names: audit BUG-173).
+      if (e instanceof FodsLoginRequiredError) stopped = "not read: FODS asked for a sign-in";
       out.push({ name: t.name, teamId: t.teamId, error: (e as Error).message });
     }
   }

@@ -12,7 +12,7 @@ import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { FantraxSession, HawksSources } from "../src/lib/hawks";
-import { type CapTablesSnapshot, MissingFodsCookieError, capTablePages, type ReadDeps, armReadToken, fodsLogin, openFods, readHawksCap, readFailure, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
+import { type CapTablesSnapshot, MissingFodsCookieError, capTablePages, type ReadDeps, armReadToken, fodsLogin, openFods, readCapTables, readHawksCap, readFailure, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -175,6 +175,23 @@ describe("the salary read", () => {
     const [snap] = (await db.select().from(snapshots).where(eq(snapshots.kind, "fods-cap-tables"))).map((s) => s.payload as CapTablesSnapshot);
     expect(snap!.teams.map((x) => x.error ?? "ok")).toEqual(["ok", "FODS answered 404 for the cap table", "FODS answered 404 for the cap table", "not read: the pass ran out of time", "not read: the pass ran out of time"]);
     expect(await readHawksCap(db, { fods: fods(pages)(), now: new Date(now.getTime() + 86_400_000), franchises })).toMatch(/cap tables: 1 of 5 loaded/);
+    await close();
+  });
+
+  it("a sign-in stop in the cap-table pass stops the pass, whichever sign-in error it is (audit BUG-173)", async () => {
+    const { db, close } = await setup();
+    const teams = [11, 12, 13].map((n) => ({ name: `Team ${n}`, teamId: `11111111-1111-1111-1111-aaaaaaaa00${n}` })) as unknown as Parameters<typeof readCapTables>[1]["teams"];
+    let loads = 0;
+    const browser = Object.assign(new RecordedBrowser({}), {
+      get: async () => {
+        loads++;
+        throw new FodsSignInRefusedError("FODS showed its sign-in page again");
+      },
+    });
+    expect(await readCapTables(db, { fods: browser, now, teams })).toMatch(/cap tables: 0 of 3 loaded/);
+    expect(loads).toBe(1);
+    const [snap] = (await db.select().from(snapshots).where(eq(snapshots.kind, "fods-cap-tables"))).map((s) => s.payload as CapTablesSnapshot);
+    expect(snap!.teams.slice(1).map((t) => t.error)).toEqual(["not read: FODS asked for a sign-in", "not read: FODS asked for a sign-in"]);
     await close();
   });
 
