@@ -139,6 +139,34 @@ describe("the calls (compete 2029-30; expiring vets sold by the trade deadline)"
     expect(board.cards[0]!.call).toBe("extend");
   });
 
+  it("dates the sale from the calendar's trade deadline, never from the code (audit BUG-178 / BUG-221)", () => {
+    expect(card(board, "Kyle Kuzma").why).toContain("sell by the trade deadline (Dec 31; the CBA says Jan 15)");
+    // The commissioner rules Jan 15 governs: the calendar's entry moves and the card follows it.
+    const jan15 = { ...calendar, dates: calendar.dates.map((d) => (d.id === "trade-deadline" ? { ...d, date: "2027-01-15" } : d)) };
+    const k = card(contractBoard(input({ calendar: jan15, date: "2027-01-02" })), "Kyle Kuzma");
+    expect(k).toMatchObject({ call: "sell-by-deadline" });
+    expect(k.why).toContain("sell by the trade deadline (Jan 15)");
+    expect(card(contractBoard(input({ calendar: undefined })), "Kyle Kuzma").why).toContain("sell by the trade deadline; if unsold");
+  });
+
+  it("after the trade deadline an unsold vet is let go; after Jan 1 a keeper's extension window is closed", () => {
+    // Jan 1: the trade deadline (Dec 31) has passed, the extension window is still open that day.
+    const jan1 = contractBoard(input({ date: "2027-01-01" }));
+    const k = card(jan1, "Kyle Kuzma");
+    expect(k.call).toBe("let-expire");
+    expect(k.why).toContain("the trade deadline passed (Dec 31, 2026)");
+    expect(k.why).toContain("renounce his $35.0M cap hold");
+    expect(k.why).not.toMatch(/sell by/);
+    expect(card(jan1, "Grant Williams").call).toBe("extend");
+    expect(jan1.sell).not.toContain(k.fantraxId);
+    const jan2 = contractBoard(input({ date: "2027-02-10" }));
+    const g = card(jan2, "Grant Williams");
+    expect(g.call).toBe("keeper");
+    expect(g.why).toContain("the extension window closed Jan 1, 2027: re-sign him with Bird rights");
+    expect(g.why).not.toMatch(/extend by/);
+    expect(jan2.cards.filter((c) => c.call === "extend" || c.call === "sell-by-deadline")).toEqual([]);
+  });
+
   it("other defaults, no line, no value: never a guess", () => {
     expect(card(contractBoard(input({ expiringDefault: "expire" })), "Kyle Kuzma").call).toBe("let-expire");
     expect(card(contractBoard(input({ expiringDefault: "none" })), "Kyle Kuzma").call).toBe("unknown");

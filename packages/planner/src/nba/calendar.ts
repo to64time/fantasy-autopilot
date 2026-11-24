@@ -46,6 +46,8 @@ export function parseHawksCalendar(raw: unknown): HawksCalendar {
   c.dates.forEach((d, i) => {
     entry(d, `calendar date ${i + 1}`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? "") || Number.isNaN(Date.parse(`${d.date}T00:00:00Z`))) throw new CalendarError(`calendar date ${i + 1} (${d.id}): "${d.date}" is not YYYY-MM-DD`);
+    // Date.parse rolls an impossible day over ("2026-11-31" is Dec 1): the day must come back as written (audit BUG-222).
+    if (new Date(`${d.date}T00:00:00Z`).toISOString().slice(0, 10) !== d.date) throw new CalendarError(`calendar date ${i + 1} (${d.id}): "${d.date}" is not a real day`);
   });
   (c.undated ?? []).forEach((d, i) => entry(d, `undated entry ${i + 1}`));
   return { season: c.season, ...(c.note ? { note: c.note } : {}), dates: [...c.dates].sort((a, b) => a.date.localeCompare(b.date)), undated: c.undated ?? [] };

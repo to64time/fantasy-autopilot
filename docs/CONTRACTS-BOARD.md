@@ -48,9 +48,14 @@ player's agent where the CBA says so, and to post on WordPress (CLAUDE.md; the c
   line); **extend** (a keeper in the final season of a standard or 2nd-round deal: by Jan 1, or re-sign with Bird rights);
   below the line: **develop** (a rookie deal), **sell by the deadline** (a standard deal ending this season; Kyle's
   default), **sell-high** (a standard deal past this season: it fades or ends before 2029-30). A starter-level player
-  whose deal ends before 2029-30 is a keeper to extend, not a sell-high (Kyle confirmed, Oct 28 2026: "A").
+  whose deal ends before 2029-30 is a keeper to extend, not a sell-high (Kyle confirmed, Oct 28 2026: "A"). The sale's
+  date is the calendar's `trade-deadline` entry (Dec 31 on Fantrax; the CBA's Jan 15, `cba-trade-deadline`, beside it),
+  in the card and the header alike, never a date in the code. **After a date passes the call follows it** (audit
+  BUG-178 / BUG-221): after the trade deadline an unsold vet's call is **let expire** (and he leaves the sell list);
+  after Jan 1 a keeper whose deal ends this season is a **keeper** to re-sign with Bird rights (the extension window
+  closed).
 - **Next season's books**: next season's salaries by kind (under contract, team options, cap holds, QOs) for the
-  main roster, checked against FODS's own total for the active unit (they agreed to the dollar on the Oct 20 page:
+  main roster (and a two-way's third-year cap hold, which counts against the cap, CBA Pg. 3), checked against FODS's own total for the active unit (they agreed to the dollar on the Oct 20 page:
   $206,235,374), and the room under this season's lines if every hold is renounced (next season's lines are not
   announced); the G-League unit apart (ruleset provision g-league-salaries).
 

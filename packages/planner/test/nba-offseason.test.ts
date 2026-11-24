@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseMyTeamPage } from "@fa/connector-fods";
+import { parseCapTablePage, parseMyTeamPage } from "@fa/connector-fods";
 import { requireRuleset } from "@fa/rules";
 import { describe, expect, it } from "vitest";
 import { type BoardContractInput, type BoardValue, type OffseasonInput, contractBoard, grownCap, offseasonPlan, parseHawksCalendar, rateWorth, rookieScale, roomAfterTrade } from "../src/nba";
@@ -131,6 +131,85 @@ describe("the scenarios against this season's lines and lines grown 7%", () => {
   });
 });
 
+describe("the cap table standing in for My Team: every amount cut down to the $0.1M (audit BUG-221)", () => {
+  // The Hawks' real cap table of Nov 21 2026: 2027-28's cells sum to $205.8M; FODS's own total is $206,235,374.
+  const table = parseCapTablePage(readFileSync(join(root, "fixtures/hawks/fods/cap-table-hawks-2026-11-21.html"), "utf8"));
+  const cutCards = contractBoard({ date: "2026-11-22", currentSeason: 2027, competeSeason: 2030, expiringDefault: "sell", contracts: table.units.flatMap((u) => u.contracts), values, starterLine: LINE, rate: RATE, calendar, cap }).cards;
+  const books = (p: ReturnType<typeof offseasonPlan>) => p.scenarios.find((x) => x.id === "books")!.beforePicks;
+  const total = table.units.find((u) => u.unit === "active")!.totals![1]!;
+
+  it("the books take FODS's own exact total; the plan and most room say how far under they may be", () => {
+    expect(total).toBe(206_235_374);
+    expect(books(offseasonPlan(input({ date: "2026-11-22", cards: cutCards })))).toBe(205_800_000);
+    const p = offseasonPlan(input({ date: "2026-11-22", cards: cutCards, cut: { fodsTotal: total } }));
+    expect(books(p)).toBe(206_235_374);
+    expect(p.notes.join(" ")).toMatch(/cap table's .*cut down to the \$0\.1M.*the plan and most room may be up to \$0\.44M low/);
+  });
+
+  it("without FODS's total (or one the cut cannot explain) it states the bound", () => {
+    const none = offseasonPlan(input({ date: "2026-11-22", cards: cutCards, cut: {} }));
+    expect(books(none)).toBe(205_800_000);
+    expect(none.notes.join(" ")).toMatch(/may be up to \$1\.30M low \(13 amounts\)/);
+    const off = offseasonPlan(input({ date: "2026-11-22", cards: cutCards, cut: { fodsTotal: total + 5_000_000 } }));
+    expect(books(off)).toBe(205_800_000);
+    expect(off.notes.join(" ")).toMatch(/may be up to \$1\.30M low/);
+    // My Team's own exact cells: no note.
+    expect(offseasonPlan(input()).notes.join(" ")).not.toMatch(/cut down/);
+  });
+});
+
+describe("a rookie option past its due date (the commissioner's ruling: undecided = accepted; audit BUG-180)", () => {
+  // Topic below the line and worth less than his $7.37M option: declined while it is open.
+  const low = values.map((v) => (v.name === "Nikola Topic" ? { ...v, seasons: [300, 300, 300, 300, 300] } : v));
+  const cardsOn = (date: string) => contractBoard({ date, currentSeason: 2027, competeSeason: 2030, expiringDefault: "sell", contracts, values: low, starterLine: LINE, rate: RATE, calendar, cap }).cards;
+  const most = (p: ReturnType<typeof offseasonPlan>) => p.scenarios.find((x) => x.id === "most-room")!.beforePicks;
+
+  it("declines it while it is open; after Nov 30 it was accepted, in the plan and in most room", () => {
+    const open = offseasonPlan(input({ date: "2026-11-30", cards: cardsOn("2026-11-30") }));
+    expect(row(open, "Nikola Topic")).toMatchObject({ status: "team-option", action: "decline", cost: 0 });
+    const past = offseasonPlan(input({ date: "2026-12-01", cards: cardsOn("2026-12-01") }));
+    expect(row(past, "Nikola Topic")).toMatchObject({ status: "team-option", action: "exercise", cost: 7_370_897 });
+    expect(row(past, "Nikola Topic").why).toMatch(/due Nov 30, 2026.*accepted/);
+    expect(most(past)).toBe(most(open) + 7_370_897);
+    expect(past.scenarios.find((x) => x.id === "plan")!.beforePicks).toBe(open.scenarios.find((x) => x.id === "plan")!.beforePicks + 7_370_897);
+  });
+
+  it("Kyle's decided choice still stands after the date", () => {
+    const decided = offseasonPlan(input({ date: "2026-12-01", cards: cardsOn("2026-12-01"), decided: { "Nikola Topic": "decline" } }));
+    expect(row(decided, "Nikola Topic")).toMatchObject({ action: "decline", cost: 0, decided: true });
+    expect(most(decided)).toBeLessThanOrEqual(decided.scenarios.find((x) => x.id === "plan")!.beforePicks);
+  });
+});
+
+describe("two-way contracts (CBA Pg. 3: off the payroll, except a third-year cap hold; audit BUG-171)", () => {
+  const y = (season: string, salary: number | null, kind?: string) => ({ season, salary, ...(kind ? { kind } : {}) });
+  // In his first season (2027-28 is his $2.0M second year) and in his second (2027-28 is his $2.0M third-year hold).
+  const first: BoardContractInput = { id: "tw1", name: "Two Way First", unit: "two-way", years: [y("2026-27", 1_500_000), y("2027-28", 2_000_000), y("2028-29", 2_000_000, "cap-hold")] };
+  const second: BoardContractInput = { id: "tw2", name: "Two Way Second", unit: "two-way", years: [y("2026-27", 2_000_000), y("2027-28", 2_000_000, "cap-hold")] };
+  const withTw = contractBoard({ date: "2026-12-20", currentSeason: 2027, competeSeason: 2030, expiringDefault: "sell", contracts: [...contracts, first, second], values, starterLine: LINE, rate: RATE, calendar, cap });
+  const base = offseasonPlan(input());
+  const plan = offseasonPlan(input({ cards: withTw.cards }));
+  const before = (p: ReturnType<typeof offseasonPlan>, id: string) => p.scenarios.find((x) => x.id === id)!.beforePicks;
+
+  it("keeps both rows visible; a two-way year under contract costs nothing", () => {
+    expect(row(plan, "Two Way First")).toMatchObject({ unit: "two-way", status: "contract", listed: 2_000_000, cost: 0 });
+    expect(row(plan, "Two Way First").why).toMatch(/two-way/);
+    expect(row(plan, "Two Way Second")).toMatchObject({ unit: "two-way", status: "cap-hold", listed: 2_000_000 });
+  });
+
+  it("counts only the third-year cap hold: on the books as listed, renounced in most room", () => {
+    expect(before(plan, "books")).toBe(before(base, "books") + 2_000_000);
+    expect(before(plan, "plan")).toBe(before(base, "plan") + row(plan, "Two Way Second").cost);
+    expect(before(plan, "most-room")).toBe(before(base, "most-room"));
+  });
+
+  it("the board's next-season outlook counts the same hold, so the Cap tab's two sections agree", () => {
+    const o = withTw.outlook!;
+    expect(o.holds).toBe(board.outlook!.holds + 2_000_000);
+    expect(o.total).toBe(before(plan, "books"));
+  });
+});
+
 describe("the 2027 picks and the rookie scale (CBA Pg. 11)", () => {
   const plan = offseasonPlan(input());
 
@@ -221,6 +300,13 @@ describe("a trade against next summer", () => {
   it("sums it up in one line for the app", () => {
     expect(plan.summary).toMatch(/^2027 offseason \(the plan\): \$\d+(\.\d+)?M with 3 picks, /);
     expect(plan.notes[0]).toMatch(/2027-28's cap lines are not announced/);
+    // Next year's plan names next year's offseason (audit BUG-221: "2027" was in the code).
+    expect(offseasonPlan(input({ currentSeason: 2028, picks: [] })).summary).toMatch(/^2028 offseason \(the plan\)/);
+  });
+
+  it("a compete season past a player's last value takes his last, as the board does (audit BUG-221)", () => {
+    const far = offseasonPlan(input({ competeSeason: 2040 }));
+    expect(row(far, "Isaiah Jackson").compete).toBe(1750);
   });
 });
 

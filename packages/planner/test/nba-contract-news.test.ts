@@ -89,6 +89,15 @@ describe("ESPN's headline news (Kyle: \"Add ESPN nightly\")", () => {
     expect(contractNewsFromEspn(other, "Jalen Smith", seen).map((n) => n.kind)).toEqual(["traded"]);
   });
 
+  it("finds a surname with an apostrophe, straight or curly, and a possessive (audit BUG-223)", () => {
+    const at = "2026-11-20T18:00:00Z";
+    expect(contractNewsFromEspn([{ id: "1", headline: "Suns waive Royce O'Neale", published: at }], "Royce O'Neale", seen).map((n) => n.kind)).toEqual(["waived"]);
+    expect(contractNewsFromEspn([{ id: "2", headline: "Suns waive Royce O’Neale", published: at }], "Royce O'Neale", seen).map((n) => n.kind)).toEqual(["waived"]);
+    expect(contractNewsFromEspn([{ id: "3", headline: "The Thunder declined to pick up O'Neale's option", published: at }], "Royce O'Neale", seen).map((n) => n.kind)).toEqual(["option-declined"]);
+    // A possessive of a plain surname is still his.
+    expect(contractNewsFromEspn([{ id: "4", headline: "The Thunder declined to pick up Topic's option", published: at }], "Nikola Topic", seen).map((n) => n.kind)).toEqual(["option-declined"]);
+  });
+
   it("merges ESPN's with Fantrax's by player, newest first, ESPN's first on the same day", () => {
     const fantrax = { a: [{ date: "2026-11-01", stamp: "Nov 1, 9:00 AM", kind: "option" as const, text: "Topic's contract option...", seenAt: "2026-11-01T17:00:00.000Z" }, { date: "2026-10-20", stamp: "Oct 20, 9:00 AM", kind: "signed" as const, text: "x", seenAt: "2026-10-21T17:00:00.000Z" }] };
     const espn = { a: contractNewsFromEspn(items, "Nikola Topic", seen), b: contractNewsFromEspn(items, "Nikola Topic", seen) };
