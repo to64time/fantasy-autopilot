@@ -20,7 +20,8 @@ export function deliveryText(n: { delivery: string; sentAt: Date | null; heldUnt
   if (n.delivery === "inbox") return "Inbox only";
   if (n.delivery === "held" && !n.sentAt) return n.heldUntil ? `Quiet hours: rings ${when(n.heldUntil, now)}` : "Quiet hours";
   // A channel that failed while another rang is said, not hidden (audit BUG-084).
-  if (n.sentAt) return `Rang${n.delivery === "held" ? " at 7 AM" : ""} (${n.channels.join(" + ") || "sent"})${n.error ? `; failed on ${n.error.slice(0, 120)}` : ""}`;
+  // A held push says when it rang: the release after the quiet hours can run later than 7 AM.
+  if (n.sentAt) return `Rang${n.delivery === "held" ? ` after quiet hours, ${when(n.sentAt, now)}` : ""} (${n.channels.join(" + ") || "sent"})${n.error ? `; failed on ${n.error.slice(0, 120)}` : ""}`;
   return n.error ? `Not delivered: ${n.error.slice(0, 120)}` : "Sending";
 }
 

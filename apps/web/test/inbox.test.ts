@@ -48,7 +48,9 @@ describe("the inbox's words", () => {
     expect(groupLabel("odd")).toBe("odd");
     expect(deliveryText({ delivery: "inbox", sentAt: null, heldUntil: null, channels: [], error: null })).toBe("Inbox only");
     expect(deliveryText({ delivery: "ring", sentAt: DAYTIME, heldUntil: null, channels: ["ntfy", "slack"], error: null })).toBe("Rang (ntfy + slack)");
-    expect(deliveryText({ delivery: "held", sentAt: DAYTIME, heldUntil: DAYTIME, channels: ["slack"], error: null })).toBe("Rang at 7 AM (slack)");
+    // A held push says when it actually rang, not a fixed "7 AM" (a release can run later; audit section 5, item 14).
+    expect(deliveryText({ delivery: "held", sentAt: DAYTIME, heldUntil: DAYTIME, channels: ["slack"], error: null }, new Date("2026-11-06T01:00:00Z"))).toBe("Rang after quiet hours, Thu 2:00 PM (slack)");
+    expect(deliveryText({ delivery: "held", sentAt: new Date("2026-11-06T17:20:00Z"), heldUntil: new Date("2026-11-06T15:00:00Z"), channels: ["slack"], error: null }, new Date("2026-11-06T18:00:00Z"))).toBe("Rang after quiet hours, Fri 9:20 AM (slack)");
     expect(deliveryText({ delivery: "held", sentAt: null, heldUntil: new Date("2026-11-06T15:00:00Z"), channels: [], error: null }, new Date("2026-11-06T07:30:00Z"))).toMatch(/^Quiet hours: rings /);
     expect(deliveryText({ delivery: "ring", sentAt: null, heldUntil: null, channels: [], error: "ntfy: 429" })).toBe("Not delivered: ntfy: 429");
     // A channel that failed while another rang is said (audit BUG-084: "Rang (slack)" hid a week of ntfy 429s).
