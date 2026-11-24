@@ -75,6 +75,12 @@ export async function refreshOffseasonPlan(db: Db, deps: { now: Date; ruleset: R
   const cut = mine?.payload.from === "cap-table" ? { ...(fodsTotal !== undefined ? { fodsTotal } : {}) } : undefined;
   const scale = rookieScale(tables.map((t) => ({ contracts: contractsOf(t.page!) })), b.currentSeason);
   const fo = frontOfficeConfig();
+  // The league's size: the standings' rows, never fewer than the worst rank in them (30 without standings).
+  const teams = Math.max(league?.payload.standings?.length ?? 0, ...(league?.payload.standings ?? []).map((s) => s.rank)) || 30;
+  // A class from fewer teams than the league has (a partial league map, cap tables missing) says so (audit BUG-233).
+  const otherTables = tables.filter((t) => !myName || franchiseKey(t.name) !== franchiseKey(myName)).length;
+  const otherValues = Object.keys(league?.payload.values ?? {}).filter((id) => id !== league?.payload.myTeamId).length;
+  const partialNote = others.length < teams - 1 ? `The free-agent class is from ${others.length} of the ${teams - 1} other teams (cap tables for ${otherTables}, the league map's values for ${otherValues}): a partial class, the other teams' free agents are not in it.` : undefined;
   const plan = offseasonPlan({
     date: b.date,
     currentSeason: b.currentSeason,
@@ -88,14 +94,14 @@ export async function refreshOffseasonPlan(db: Db, deps: { now: Date; ruleset: R
     },
     ...(fo.offseason?.decided ? { decided: fo.offseason.decided } : {}),
     picks,
-    // The league's size: the standings' rows, never fewer than the worst rank in them (30 without standings).
-    teams: Math.max(league?.payload.standings?.length ?? 0, ...(league?.payload.standings ?? []).map((s) => s.rank)) || 30,
+    teams,
     ...(scale ? { rookieScale: scale } : {}),
     league: others,
     ...(cut ? { cut } : {}),
   });
   const snap: HawksOffseasonSnapshot = {
     ...plan,
+    ...(partialNote ? { notes: [...plan.notes, partialNote] } : {}),
     generatedAt: deps.now.toISOString(),
     sources: { boardAt: board.fetchedAt.toISOString(), ...(mine ? { myTeamAt: mine.fetchedAt.toISOString() } : {}), ...(league ? { leagueAt: league.fetchedAt.toISOString() } : {}), ...(tablesRead ? { capTablesAt: tablesRead.fetchedAt.toISOString() } : {}) },
   };

@@ -125,6 +125,14 @@ describe("the offseason plan in the worker", () => {
     await close();
   });
 
+  it("says when the free-agent class comes from fewer teams than the league has (audit BUG-233)", async () => {
+    const { db, close } = await setup();
+    const plan = (await refreshOffseasonPlan(db, { now, ruleset }))!;
+    // 24 teams by the standings; one other team has both a cap table and values (the league map has 2 teams' values).
+    expect(plan.notes.join(" ")).toMatch(/The free-agent class is from 1 of the 23 other teams \(cap tables for 1, the league map's values for 1\): a partial class/);
+    await close();
+  });
+
   it("needs a contracts board", async () => {
     const h = await openMemoryDb();
     await h.db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);

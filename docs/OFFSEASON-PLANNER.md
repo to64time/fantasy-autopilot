@@ -54,7 +54,8 @@ the player's agent where the CBA says so (CLAUDE.md; the charter's "Operations d
 - **The free-agent class:** every other team's main-roster contract whose 2027-28 is a cap hold (UFA, his team holds
   Bird rights) or a QO (RFA, his team may match within 48 hours, Pg. 8-9), matched by name to the league map's values;
   his price is his worth next season at the going rate; **fits** when that price is under the plan's room (flat lines),
-  else under the MLE, else not. Sorted by next season's value.
+  else under the MLE, else not. Sorted by next season's value. A class from fewer teams than the league has (a
+  partial league map, a cap table missing) says so in the notes, with both counts (audit BUG-233).
 - **Trades vs next summer:** each trade idea already carries the salary it adds in each season (`salaryBySeason`,
   committed: options in, holds and QOs out); the League tab and the Brainstorm show its 2027-28 dollars and the plan's
   cap room after it.
