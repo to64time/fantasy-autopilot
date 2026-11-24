@@ -24,7 +24,15 @@ export interface NbaGame {
   completed: boolean;
   homeScore?: number;
   awayScore?: number;
+  /** ESPN's status (`status_type_name`: STATUS_SCHEDULED, STATUS_FINAL...), when the file has it. */
+  status?: string;
 }
+
+/**
+ * Statuses of a game that will not be played at its listed time (audit BUG-212): ESPN keeps the row, and a rescheduled
+ * game comes back as STATUS_SCHEDULED on its new date. The parser drops them, so nothing counts them as a game.
+ */
+export const NBA_GAME_OFF_STATUSES: ReadonlySet<string> = new Set(["STATUS_POSTPONED", "STATUS_CANCELED", "STATUS_CANCELLED"]);
 
 function teamOf(r: Row, side: "home" | "away"): NbaTeam | undefined {
   const id = num(r, `${side}_id`);
@@ -41,6 +49,8 @@ export function parseNbaSchedule(rows: Iterable<Row>): NbaGame[] {
     if (!id || !home || !away || !when) continue; // TBD placeholders (playoffs) have no teams
     const tipoff = new Date(when);
     if (Number.isNaN(tipoff.getTime())) continue;
+    const status = (r.status_type_name ?? "").trim().toUpperCase() || undefined;
+    if (status && NBA_GAME_OFF_STATUSES.has(status)) continue;
     const gameDate = r.game_date && /^\d{4}-\d{2}-\d{2}/.test(r.game_date) ? r.game_date.slice(0, 10) : easternDay(tipoff);
     const completed = (r.status_type_completed ?? "").toLowerCase() === "true";
     out.push({
@@ -55,6 +65,7 @@ export function parseNbaSchedule(rows: Iterable<Row>): NbaGame[] {
       completed,
       homeScore: completed ? num(r, "home_score") : undefined,
       awayScore: completed ? num(r, "away_score") : undefined,
+      ...(status ? { status } : {}),
     });
   }
   out.sort((a, b) => a.tipoff.getTime() - b.tipoff.getTime() || a.id.localeCompare(b.id));

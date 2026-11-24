@@ -82,6 +82,20 @@ describe("schedule", () => {
     expect(knownTipoff(day, "NYK")).toEqual(new Date("2026-12-26T00:30:00Z"));
     expect(knownTipoff(day, undefined)).toBeUndefined();
   });
+  it("a postponed or cancelled game is no game: dropped, the status of the others carried (audit BUG-212)", () => {
+    const row = (id: string, home: string, away: string, status: string) => ({ id, date: "2026-12-26T00:30Z", game_date: "2026-12-25", home_abbreviation: home, away_abbreviation: away, season_type: "2", status_type_name: status, status_type_completed: "false" });
+    const parsed = parseNbaSchedule([row("1", "ATL", "BOS", "STATUS_POSTPONED"), row("2", "NYK", "LAL", "STATUS_SCHEDULED"), row("3", "MIA", "ORL", "STATUS_CANCELED"), row("4", "DEN", "UTA", "STATUS_CANCELLED"), { ...row("5", "PHX", "SAC", ""), status_type_name: undefined }]);
+    expect(parsed.map((g) => [g.id, g.status])).toEqual([
+      ["2", "STATUS_SCHEDULED"],
+      ["5", undefined],
+    ]);
+    const day = gamesOn(parsed, "2026-12-25");
+    expect(day.teams.has("ATL")).toBe(false);
+    expect(day.teams.has("MIA")).toBe(false);
+    expect(day.teams.has("NYK")).toBe(true);
+    // The fixture's file: every game scheduled or final, so nothing is dropped from it.
+    expect(new Set(games.map((g) => g.status))).toEqual(new Set(["STATUS_SCHEDULED", "STATUS_FINAL"]));
+  });
 });
 
 describe("player box scores", () => {

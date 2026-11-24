@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { BrowserFantraxTransport, FantraxClient, type FantraxRoster, type FantraxTag, LoginRequiredError, fantraxTag, type MatchupPeriod, addDays, fetchRosterInfo, toRulesRoster, trimRosterInfo } from "@fa/connector-fantrax";
 import {
   ESPN_TEAM_IDS,
+  easternDay,
   SOURCES,
   fetchBytes,
   fetchText,
@@ -639,12 +640,19 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const unmatched: string[] = [];
   const contexts = input.fit ? nbaDayContexts(sources.schedule, date, flatten(sources.history), ruleset) : undefined;
   const rosInputs: RosPlayerInput[] = [];
+  // Fantrax's opponent cell is for the day the roster was read. When that is the planned day (the cloud run reads it at
+  // `now`), Fantrax showing no game wins over ESPN's schedule (audit BUG-212): Fantrax scores the day, and a postponed
+  // game, or a trade ESPN's daily file has not caught up with, scores nothing there.
+  const readToday = !!input.now && easternDay(input.now) === date;
   for (const p of roster.players) {
     if (p.status === "minors") continue;
     const current = rules.players.find((x) => x.id === p.scorerId)!;
     const m = resolved.get(p.scorerId)!;
     const espn = m.athleteId ? sources.espnRosters.find((r) => r.athleteId === m.athleteId) : undefined;
-    const tipoff = espn?.team ? day.teams.get(espn.team) : undefined;
+    const espnTipoff = espn?.team ? day.teams.get(espn.team) : undefined;
+    const platformSaysGame = p.opponent.trim() !== "";
+    const fantraxNoGame = readToday && !!espnTipoff && !platformSaysGame;
+    const tipoff = fantraxNoGame ? undefined : espnTipoff;
     const report = newestInjury(espnInjury(sources, m.athleteId), p.tag, input.fantraxTagSince?.get(p.scorerId));
     const e = dailyExpectation({
       ruleset,
@@ -662,11 +670,11 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     if (!m.athleteId) unmatched.push(p.name);
     if (report.source === "Fantrax") note += ` [Fantrax: ${p.tag!.label}${report.overrode ? ", newer than ESPN" : ""}]`;
     else if (report.overrode && p.tag) note += ` [ESPN newer than Fantrax's ${p.tag.label}]`;
-    const platformSaysGame = p.opponent.trim() !== "";
-    if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
+    if (fantraxNoGame) note += " [Fantrax shows no game: -; ESPN's schedule has one, Fantrax wins]";
+    else if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
     // A game whose time ESPN has not set carries midnight Eastern as a placeholder (audit BUG-117): he plays today, but
     // the instant is no tip-off, so it locks nobody, books no pre-tip run and is not sent with the moves.
-    const tipKnown = knownTipoff(day, espn?.team);
+    const tipKnown = fantraxNoGame ? undefined : knownTipoff(day, espn?.team);
     if (tipoff && !tipKnown) note += " [tip-off time not set yet]";
     const started = !!tipKnown && !!input.now && tipKnown.getTime() <= input.now.getTime();
     if (started && !p.locked) note += " [game started: locked by the schedule]";

@@ -109,6 +109,28 @@ describe("the Hawks' day", () => {
     expect(planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: believable, date: "2026-10-21" }).text).not.toMatch(/live list held/);
   });
 
+  it("on the day the roster was read, Fantrax showing no game wins over ESPN's schedule (audit BUG-212: a postponed game)", () => {
+    const date = "2026-10-21";
+    const now = new Date("2026-10-21T16:00:00Z"); // 9 AM PT, before any tip-off
+    const base = planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: { ...src, ruleset }, date, fit, crosswalk, now });
+    const star = base.plan.starters.find((s) => s.player.expected > 0 && s.player.tipoff)!.player;
+    expect(star.note).not.toMatch(/Fantrax shows no game/);
+    // His game is postponed: Fantrax drops it from his row before ESPN's daily schedule file catches up.
+    const postponed = parseRosterInfo(rosterData);
+    postponed.players.find((p) => p.scorerId === star.id)!.opponent = "";
+    const day = planHawksDay({ ruleset, roster: postponed, sources: { ...src, ruleset }, date, fit, crosswalk, now });
+    const p = day.players.find((x) => x.id === star.id)!;
+    expect(p.expected).toBe(0);
+    expect(p.tipoff).toBeUndefined();
+    expect(p.note).toMatch(/no game today \[Fantrax shows no game: -; ESPN's schedule has one, Fantrax wins\]/);
+    expect(day.plan.starters.some((s) => s.player.id === star.id)).toBe(false);
+    // Another day's plan from this read (a dry run): Fantrax's cell is not that day's, so ESPN's schedule stands.
+    const other = planHawksDay({ ruleset, roster: postponed, sources: { ...src, ruleset }, date, fit, crosswalk, now: new Date("2026-10-20T16:00:00Z") });
+    expect(other.players.find((x) => x.id === star.id)!.expected).toBe(star.expected);
+    // Everyone else is planned as before.
+    expect(day.players.filter((x) => x.id !== star.id).map((x) => [x.name, x.expected])).toEqual(base.players.filter((x) => x.id !== star.id).map((x) => [x.name, x.expected]));
+  });
+
   it("values another team exactly as the plan values the Hawks (the trade grader's two sides agree)", () => {
     const roster = parseRosterInfo(rosterData);
     const day = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date: "2026-10-21", fit, crosswalk });
