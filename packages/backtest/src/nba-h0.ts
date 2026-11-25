@@ -1,8 +1,9 @@
 /**
  * H0, the NBA study harness after the November 2026 audit (AUDIT-2026-11.md §4.2, §4.5; docs/NBA-MODEL.md → "H0").
  * Every daily study from H0 on uses these pieces:
- *   - the frozen holdout (`NBA_HOLDOUT`, `guardHoldout`): the 2026-27 season is scored once, after its regular season,
- *     for every shipped version together, and never tuned on;
+ *   - the frozen holdout (`NBA_HOLDOUT`, `guardHoldout`, holdout.ts): the 2026-27 season is scored once, after its regular
+ *     season, for every shipped version together, and never tuned on; every scored or tuned pass refuses it without the
+ *     final token `openFinalHoldout` gives once per study (audit BUG-186);
  *   - the league-like lineup metric (`leagueLineupStudy`): 30 rosters of 15 drafted each month, only players with a game
  *     tonight can start, an empty slot scores 0. The older 13-of-tonight's-players rosters inflated lineup gains about
  *     2.5× (methodology F1);
@@ -20,28 +21,9 @@ import type { Ruleset } from "@fa/rules";
 import { type DayDetail, DECISION_BAND, type NbaVariant, clusteredMeanSe, positionTokensOf } from "./nba";
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The holdout
+// The holdout: holdout.ts (NBA_HOLDOUT, guardHoldout, openFinalHoldout), enforced in every scored or tuned pass.
 
-/**
- * The 2026-27 NBA season (season 2027 in the box files) is the holdout. It is scored once, after its regular season ends,
- * with `final`, and each such run is recorded in the ledger. Its first weeks were already looked at in the audit's live
- * check (§4.3: the early-season over-projection D1 studies), so for D1 the holdout is clean only past those weeks.
- */
-export const NBA_HOLDOUT = { season: 2027, opensOn: "2027-04-20" } as const;
-
-export class HoldoutError extends Error {}
-
-/** Refuse to score a held-out season unless this is the one final run, after the season. */
-export function guardHoldout(scored: readonly number[], opts: { final?: boolean; today?: string } = {}): void {
-  if (!scored.includes(NBA_HOLDOUT.season)) return;
-  if (!opts.final) {
-    throw new HoldoutError(`season ${NBA_HOLDOUT.season} is the frozen holdout (H0): it is scored once, after its regular season, with --final-holdout, and never tuned on`);
-  }
-  const today = opts.today ?? new Date().toISOString().slice(0, 10);
-  if (today < NBA_HOLDOUT.opensOn) {
-    throw new HoldoutError(`the ${NBA_HOLDOUT.season} holdout opens on ${NBA_HOLDOUT.opensOn}, after the regular season (today ${today})`);
-  }
-}
+export { type FinalHoldout, HoldoutError, NBA_HOLDOUT, guardHoldout, openFinalHoldout } from "./holdout";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Two-way clustered standard errors
@@ -373,6 +355,8 @@ export interface LedgerLook {
   /** The hypothesis came from looking at this season itself (forking paths). */
   suggestedBySeason?: boolean;
   note?: string;
+  /** A study's one final run on the holdout (`openFinalHoldout`): a second one of the same study is refused. */
+  final?: boolean;
 }
 
 export interface MultiplicityLedger {

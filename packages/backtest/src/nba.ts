@@ -30,6 +30,7 @@ import {
 } from "@fa/models";
 import { type DailyPlayer, planDailyLineup } from "@fa/planner";
 import type { Ruleset } from "@fa/rules";
+import { type FinalHoldout, guardHoldout } from "./holdout";
 
 export const V0_WINDOW = 15;
 /** A player is in a team's pool when he appeared on its active list in one of its last POOL_GAMES games. */
@@ -341,8 +342,12 @@ function summarize(a: ErrorAcc): ErrorSummary {
   };
 }
 
-/** League priors from the training seasons' played games (what the fit shrinks toward). */
-export function leaguePriors(days: readonly NbaDay[], seasons: readonly number[], ruleset: Ruleset): NbaFitParams["league"] {
+/**
+ * League priors from the training seasons' played games (what the fit shrinks toward). Fitting on the holdout season
+ * takes the final token (`guardHoldout`, audit BUG-186).
+ */
+export function leaguePriors(days: readonly NbaDay[], seasons: readonly number[], ruleset: Ruleset, final?: FinalHoldout): NbaFitParams["league"] {
+  guardHoldout(seasons, { final });
   let games = 0;
   let points = 0;
   let minutes = 0;
@@ -382,6 +387,11 @@ export interface PassOptions {
    * also needs every variant to have a projection, so all of them score the same rows.
    */
   bandReference?: "v0" | number;
+  /**
+   * The study's one final run on the holdout (`openFinalHoldout`): without it a pass that scores the holdout season, as
+   * a test or a training (grid-searched) season, throws (audit BUG-186).
+   */
+  final?: FinalHoldout;
 }
 
 export interface DayDetail {
@@ -436,6 +446,8 @@ export interface PassResult {
  * fold the day's rows. Samples with no projection (a player's first appearance) are not scored for that variant.
  */
 export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[], opts: PassOptions): PassResult {
+  // Every scored season, train or test, passes here: the holdout only with the final token (audit BUG-186).
+  guardHoldout(opts.score, { final: opts.final });
   const states = new Map<string, NbaPlayerState[]>();
   const v0 = new Map<string, number[]>();
   const allowed: TeamAllowedState = emptyTeamAllowed(opts.opponentHalfLife ?? 20);
@@ -532,7 +544,7 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
     }
     // Fold the day.
     const pts = new Map<NbaPlayerGame, number>();
-    for (const r of day.rows) pts.set(r, (r as NbaPlayerGame & { __points?: number }).__points ?? 0);
+    for (const r of day.rows) pts.set(r, scoredPoints(r));
     for (const r of day.rows) {
       const p = pts.get(r)!;
       let st = states.get(r.athleteId);
@@ -563,6 +575,16 @@ export function runPass(days: readonly NbaDay[], variants: readonly NbaVariant[]
     contextFacts: opts.contextFacts !== undefined ? facts : undefined,
     bySeason: [...perSeason.entries()].sort(([a], [b]) => a - b).map(([season, a]) => ({ season, errors: a.errors.map(summarize), brier: a.brier.map((b) => (a.n ? b / a.n : NaN)), samples: a.n })),
   };
+}
+
+/**
+ * A row's fantasy points as `prescore` stored them. A row without them throws (audit BUG-230): `?? 0` let a driver that
+ * forgot `prescore` fold every game as 0 points and score its study on that.
+ */
+export function scoredPoints(r: NbaPlayerGame): number {
+  const p = (r as NbaPlayerGame & { __points?: number }).__points;
+  if (p === undefined) throw new Error(`row ${r.gameId} ${r.athleteId} has no points: call prescore(days, ruleset) before a pass`);
+  return p;
 }
 
 /** Score every row once so the passes never re-score (`__points` is read by `runPass`). */
@@ -638,7 +660,9 @@ export function lineupStudy(ruleset: Ruleset, details: readonly DayDetail[], var
   const diffDay: number[] = [];
   const byMonth = new Map<string, { rosterDays: number; sums: number[] }>();
   const spearSum = variants.map(() => 0);
-  let spearDays = 0;
+  // Each variant's own count of days with a correlation (audit BUG-230: one count of days with 10 players who played,
+  // shared by every variant, also counted a day a variant had fewer than 10 projections for, pulling its mean to 0).
+  const spearDays = variants.map(() => 0);
   details.forEach((day, di) => {
     const rnd = seededRandom(seed + di);
     const pool = day.players.filter((p) => p.expected.some((e) => e !== undefined));
@@ -647,9 +671,11 @@ export function lineupStudy(ruleset: Ruleset, details: readonly DayDetail[], var
     const played = pool.filter((p) => p.played);
     variants.forEach((_, i) => {
       const pairs = played.filter((p) => p.expected[i] !== undefined).map((p) => [p.expected[i]! * p.pPlay[i]!, p.points] as [number, number]);
-      if (pairs.length >= 10) spearSum[i]! += spearman(pairs);
+      if (pairs.length >= 10) {
+        spearSum[i]! += spearman(pairs);
+        spearDays[i]! += 1;
+      }
     });
-    if (played.length >= 10) spearDays += 1;
     const month = day.gameDate.slice(0, 7);
     const m = byMonth.get(month) ?? { rosterDays: 0, sums: variants.map(() => 0) };
     const weights = pool.map((p) => Math.max(0, p.v0Weight) + 5);
@@ -685,7 +711,7 @@ export function lineupStudy(ruleset: Ruleset, details: readonly DayDetail[], var
       return { mean: c.mean, se: c.se, days: c.clusters };
     }),
     byMonth: [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, m]) => ({ month, rosterDays: m.rosterDays, realized: m.sums.map((s) => s / m.rosterDays) })),
-    spearman: spearSum.map((s) => (spearDays ? s / spearDays : NaN)),
+    spearman: spearSum.map((s, i) => (spearDays[i] ? s / spearDays[i]! : NaN)),
   };
 }
 

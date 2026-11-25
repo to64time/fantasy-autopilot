@@ -5,6 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import type { NbaPlayerGame, NbaTeam } from "@fa/ingest";
+import type { NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { describe, expect, it } from "vitest";
 import {
@@ -22,8 +23,13 @@ import {
   leagueLineupStudy,
   leaguePriors,
   looksOn,
+  matchupStudy,
   normalQuantile,
+  openFinalHoldout,
+  playShareStudy,
   prescore,
+  returnStudy,
+  rosReturnSamples,
   runPass,
   snakeDraft,
   twoWayClusteredSe,
@@ -80,19 +86,68 @@ describe("the season boundary and first games (H0: BUG-099, BUG-145)", () => {
       { name: "v0", kind: "v0" },
       { name: "m2", kind: "fit", method: "minutes-rate", params: { points: { halfLife: 0, shrinkGames: 0 }, minutes: { halfLife: 3, shrinkGames: 0 }, rate: { halfLife: 15, shrinkMinutes: 100 }, seasonCarry: 0.25, league } },
     ];
-    const pass = runPass(days, variants, { score: [2026, 2027] });
+    // Season 2027 here is synthetic, but it is the holdout's number: scoring it takes the final token (audit BUG-186).
+    expect(() => runPass(days, variants, { score: [2026, 2027] })).toThrow(HoldoutError);
+    const final = openFinalHoldout(emptyLedger(), { study: "synthetic split", comparisons: 0 }, { today: NBA_HOLDOUT.opensOn, save: () => {} });
+    const pass = runPass(days, variants, { score: [2026, 2027], final });
     expect(pass.bySeason.map((s) => s.season)).toEqual([2026, 2027]);
     expect(pass.bySeason.reduce((n, s) => n + s.errors[1]!.n, 0)).toBe(pass.errors[1]!.n);
     expect(pass.bySeason.reduce((n, s) => n + s.samples * s.brier[0]!, 0) / pass.bySeason.reduce((n, s) => n + s.samples, 0)).toBeCloseTo(pass.brier[0]!, 12);
   });
 });
 
-describe("the holdout (H0)", () => {
-  it("refuses to score the held-out season except in the one final run after its regular season", () => {
+function emptyLedger(): MultiplicityLedger {
+  return { about: "", seasons: { "2026": { role: "test", looks: [] }, "2027": { role: "holdout", looks: [] } }, dynasty: { role: "test", origins: [2018, 2025], about: "", looks: [] } };
+}
+
+describe("the holdout (H0), enforced in every scored or tuned pass (Kyle, Nov 24 2026; audit BUG-186)", () => {
+  const games: NbaPlayerGame[] = [];
+  for (const [season, year] of [[2026, 2025], [2027, 2026]] as const) {
+    for (let i = 0; i < 12; i++) games.push(row(season, day(year, i), "a", "ATL", "BOS", 30, 20), row(season, day(year, i), "b", "BOS", "ATL", i % 3 ? 25 : 0, i % 3 ? 12 : 0));
+  }
+  const days = buildNbaDays(games, ruleset);
+  prescore(days, ruleset);
+  const fit = JSON.parse(readFileSync(new URL("../../../fixtures/models/nba-v1.json", import.meta.url), "utf8")) as NbaFit;
+  const variants: NbaVariant[] = [{ name: "v0", kind: "v0" }];
+  it("refuses to score or tune on the held-out season without the final token, in every shared entry point", () => {
     expect(() => guardHoldout([2026])).not.toThrow();
     expect(() => guardHoldout([2026, NBA_HOLDOUT.season])).toThrow(HoldoutError);
-    expect(() => guardHoldout([NBA_HOLDOUT.season], { final: true, today: "2027-01-15" })).toThrow(/opens on 2027-04-20/);
-    expect(() => guardHoldout([NBA_HOLDOUT.season], { final: true, today: "2027-04-21" })).not.toThrow();
+    expect(() => runPass(days, variants, { score: [2026] })).not.toThrow();
+    expect(() => runPass(days, variants, { score: [2024, 2027] })).toThrow(HoldoutError); // --train …,2027 or --test 2027
+    expect(() => leaguePriors(days, [2026, 2027], ruleset)).toThrow(HoldoutError);
+    expect(() => playShareStudy(days, fit, [2027])).toThrow(HoldoutError);
+    expect(() => returnStudy(days, fit, [2027])).toThrow(HoldoutError);
+    expect(() => matchupStudy(days, fit, ruleset, [2027], undefined, { pairsPerDay: 1, draws: 10 })).toThrow(HoldoutError);
+    expect(() => rosReturnSamples(days, [2027])).toThrow(HoldoutError);
+    // A token not made by openFinalHoldout is no token.
+    expect(() => guardHoldout([2027], { final: { season: 2027, study: "forged", section: "season" } })).toThrow(HoldoutError);
+    expect(() => runPass(days, variants, { score: [2027], final: { season: 2027, study: "forged", section: "season" } })).toThrow(HoldoutError);
+  });
+  it("the final run: only after the season, entered in the ledger before it scores, and once per study", () => {
+    const ledger = emptyLedger();
+    const saved: string[] = [];
+    const save = (l: MultiplicityLedger) => saved.push(JSON.stringify(l));
+    expect(() => openFinalHoldout(ledger, { study: "D1 (holdout)", comparisons: 3 }, { today: "2027-01-15", save })).toThrow(/opens on 2027-04-20/);
+    expect(saved).toEqual([]);
+    const final = openFinalHoldout(ledger, { study: "D1 (holdout)", comparisons: 3, note: "once" }, { today: "2027-04-21", save });
+    expect(saved).toHaveLength(1);
+    expect(ledger.seasons["2027"]!.looks).toEqual([{ date: "2027-04-21", study: "D1 (holdout)", comparisons: 3, note: "once", final: true }]);
+    expect(looksOn(ledger, 2027)).toBe(3);
+    expect(() => guardHoldout([2026, 2027], { final })).not.toThrow();
+    expect(runPass(days, variants, { score: [2027], final }).bySeason.map((s) => s.season)).toEqual([2027]);
+    expect(() => leaguePriors(days, [2027], ruleset, final)).not.toThrow();
+    expect(() => rosReturnSamples(days, [2027], 5, 20, final)).not.toThrow();
+    // A second final run of the study is refused, also from the ledger as saved (a later process), and nothing is saved.
+    expect(() => openFinalHoldout(ledger, { study: "D1 (holdout)", comparisons: 3 }, { today: "2027-05-01", save })).toThrow(/already/);
+    expect(() => openFinalHoldout(JSON.parse(saved[0]!) as MultiplicityLedger, { study: "D1 (holdout)", comparisons: 3 }, { today: "2027-06-01", save })).toThrow(/already/);
+    expect(saved).toHaveLength(1);
+    // Another study's final run is its own; a dynasty study's goes in the dynasty section.
+    openFinalHoldout(ledger, { study: "D4 (holdout)", comparisons: 3 }, { today: "2027-05-01", save });
+    const dynasty = openFinalHoldout(ledger, { study: "Y1-L (holdout)", comparisons: 1 }, { today: "2027-05-01", save, section: "dynasty" });
+    expect(ledger.dynasty!.looks).toEqual([{ date: "2027-05-01", study: "Y1-L (holdout)", comparisons: 1, final: true }]);
+    expect(() => guardHoldout([2027], { final: dynasty })).not.toThrow();
+    expect(() => openFinalHoldout(ledger, { study: "Y1-L (holdout)", comparisons: 1 }, { today: "2027-05-02", save, section: "dynasty" })).toThrow(/already/);
+    expect(saved).toHaveLength(3);
   });
 });
 

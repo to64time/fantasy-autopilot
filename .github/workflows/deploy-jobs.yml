@@ -4,30 +4,47 @@ name: Deploy jobs
 # `pnpm run deploy` there (docs/SETUP.md §2). Needs the repository secrets TRIGGER_ACCESS_TOKEN (Trigger.dev → your
 # profile → Personal Access Tokens) and TRIGGER_PROJECT_REF (proj_...). The jobs' own settings (DATABASE_URL and the
 # rest) stay in Trigger.dev's environment variables. Re-run after a change to the jobs, the models or leagues.json.
+# Runs from main only (picked on another branch, the job is skipped), one deploy at a time, and deploys only code that
+# typechecks (audit BUG-185: CI no longer runs on main).
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# One deploy at a time, a second one queued, never cancelled: two deploys could finish out of order (audit BUG-185).
+concurrency:
+  group: trigger-deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
+    # Main's jobs only: "Run workflow" on another branch would deploy that branch to production (audit BUG-185).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      TRIGGER_ACCESS_TOKEN: ${{ secrets.TRIGGER_ACCESS_TOKEN }}
-      TRIGGER_PROJECT_REF: ${{ secrets.TRIGGER_PROJECT_REF }}
     steps:
+      # The secrets only in the steps that use them, never in the install's, the typecheck's or the actions' environment
+      # (audit BUG-229).
       - name: Check the secrets
+        env:
+          TRIGGER_ACCESS_TOKEN: ${{ secrets.TRIGGER_ACCESS_TOKEN }}
+          TRIGGER_PROJECT_REF: ${{ secrets.TRIGGER_PROJECT_REF }}
         run: |
           test -n "$TRIGGER_ACCESS_TOKEN" || { echo "::error::Add the repository secret TRIGGER_ACCESS_TOKEN first (Settings → Secrets and variables → Actions)."; exit 1; }
           test -n "$TRIGGER_PROJECT_REF" || { echo "::error::Add the repository secret TRIGGER_PROJECT_REF first (proj_..., Trigger.dev → Project settings)."; exit 1; }
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # Actions pinned to a commit (audit BUG-229); the comment names the tag it was resolved from.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (v4.4.0)
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4 (v4.3.0)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (v4.4.0)
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Both projects, as CI checks them (audit BUG-185): a commit that does not typecheck is not deployed.
+      - run: pnpm typecheck
       - run: pnpm exec trigger deploy --skip-update-check
         working-directory: apps/worker
+        env:
+          TRIGGER_ACCESS_TOKEN: ${{ secrets.TRIGGER_ACCESS_TOKEN }}
+          TRIGGER_PROJECT_REF: ${{ secrets.TRIGGER_PROJECT_REF }}

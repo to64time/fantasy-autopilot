@@ -6,7 +6,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type NflFitLike, buildOnLive, compareVersions, mergeNflFit, parseVersion, versionRefusal } from "../../../tools/lib/fit-guard";
-import { type RosterImportRow, isFullImport, latestFullImport, mergePastedTeam } from "../../../tools/lib/roster-merge";
+import { type RosterImportRow, isFullImport, latestFullImport, mergePastedTeam, rosterImportRefusal } from "../../../tools/lib/roster-merge";
+import { fixtureCrosswalkPath, indexFromCrosswalkFile, normalizePosition, normalizeTeam } from "@fa/players";
+import { type SeedLeague, checkSeedLeagues, seedSeason } from "../../../tools/lib/seed-check";
+import { addLook, pacificToday } from "../../../tools/lib/ledger";
+import { hoursArg, latestDraftYear } from "../../../tools/lib/cli-args";
+import { HoldoutError, type MultiplicityLedger } from "../src";
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../../fixtures/models/${name}`, import.meta.url), "utf8"));
 
@@ -113,5 +118,121 @@ describe("a pasted roster (audit BUG-034)", () => {
     expect(mergePastedTeam(undefined, "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
     expect(mergePastedTeam(partial, "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
     expect(mergePastedTeam(full("a", "2025-w17"), "6", [{ id: "mine" }], { season: 2026, teams: 12 })).toHaveProperty("refusal");
+  });
+});
+
+describe("roster:import refuses an import that would stand in for the league wrongly (audit BUG-184)", () => {
+  it("a scrape with no team, fewer teams than the league's, a week outside 1-18, or teams on different weeks", () => {
+    expect(rosterImportRefusal({ teams: 0, weeks: [], leagueTeams: 12 })).toMatch(/no team was parsed/);
+    expect(rosterImportRefusal({ teams: 0, weeks: [], leagueTeams: undefined })).toMatch(/no team was parsed/);
+    expect(rosterImportRefusal({ teams: 11, weeks: Array(11).fill(7), leagueTeams: 12 })).toMatch(/11 of the league's 12 teams/);
+    expect(rosterImportRefusal({ teams: 1, weeks: [7], leagueTeams: undefined })).toMatch(/one team/);
+    expect(rosterImportRefusal({ teams: 12, weeks: [...Array(11).fill(7), 8], leagueTeams: 12 })).toMatch(/weeks differ \(7, 8\)/);
+    expect(rosterImportRefusal({ teams: 12, weeks: Array(12).fill(19), leagueTeams: 12 })).toMatch(/week 19 is not a regular-season week/);
+    expect(rosterImportRefusal({ teams: 12, weeks: Array(12).fill(0), leagueTeams: 12 })).toMatch(/week 0/);
+    expect(rosterImportRefusal({ teams: 12, weeks: Array(12).fill(7), leagueTeams: 12 })).toBeUndefined();
+    expect(rosterImportRefusal({ teams: 2, weeks: [7, 7], leagueTeams: undefined })).toBeUndefined();
+  });
+  it("a paste holds one team by design (merged into a full import later), but its --week must be a week number", () => {
+    expect(rosterImportRefusal({ teams: 1, weeks: [6], leagueTeams: 12, pasted: true })).toBeUndefined();
+    expect(rosterImportRefusal({ teams: 1, weeks: [Number("abc")], leagueTeams: 12, pasted: true })).toMatch(/week NaN is not a regular-season week/);
+    expect(rosterImportRefusal({ teams: 1, weeks: [6.5], leagueTeams: 12, pasted: true })).toMatch(/not a regular-season week/);
+    expect(rosterImportRefusal({ teams: 0, weeks: [6], leagueTeams: 12, pasted: true })).toMatch(/no team/);
+  });
+});
+
+describe("db:seed's season (audit BUG-226)", () => {
+  it("an empty SEASON is unset (2026, the committed crosswalk's), never season 0; anything but a season year throws", () => {
+    expect(seedSeason(undefined)).toBe(2026);
+    expect(seedSeason("")).toBe(2026);
+    expect(seedSeason(" ")).toBe(2026);
+    expect(seedSeason("2027")).toBe(2027);
+    for (const bad of ["0", "abc", "2026.5", "26"]) expect(() => seedSeason(bad)).toThrow(/SEASON/);
+  });
+});
+
+describe("db:seed checks every league before its first write (audit BUG-228)", () => {
+  const players = new Map([["Josh Allen|QB", { id: "allen", name: "Josh Allen" }], ["Puka Nacua|WR", { id: "nacua", name: "Puka Nacua" }]]);
+  const lookup = (p: { name: string; position: string }) => players.get(`${p.name}|${p.position}`);
+  const byId = (id: string) => [...players.values()].find((p) => p.id === id);
+  const r = "leagues/x/ruleset.v1.json";
+  it("resolves every NFL league's preferences, skipping NBA leagues and leagues without any", () => {
+    const { preferences, problems } = checkSeedLeagues(
+      [
+        { id: "a", rulesetPath: r, preferences: { protectedPlayers: [{ name: "Josh Allen", position: "QB" }] }, automation: { set_lineup: "recommend" } },
+        { id: "b", rulesetPath: r },
+        { id: "hawks", sport: "nba", rulesetPath: r, preferences: { protectedPlayers: [{ name: "Nobody", position: "PG" }] } },
+      ],
+      lookup,
+      byId,
+    );
+    expect(problems).toEqual([]);
+    expect([...preferences.keys()]).toEqual(["a"]);
+    expect(preferences.get("a")!.protectedPlayerIds).toEqual(["allen"]);
+  });
+  it("a problem in a later league is found before anything is written, with every league's problems", () => {
+    const { problems } = checkSeedLeagues(
+      [
+        { id: "first", rulesetPath: r, preferences: { protectedPlayers: [{ name: "Josh Allen", position: "QB" }] } },
+        { id: "second", rulesetPath: r, preferences: { protectedPlayers: [{ name: "Not A Player", position: "RB" }], injuryOverrides: [{ player: "Ghost", position: "WR", outThrough: 9, pReturn: 0.5 }] } },
+        { id: "third", rulesetPath: r, preferences: { injuryOverrides: [{ player: "nacua", outThrough: 0, pReturn: 0.5 }] } },
+        { id: "fourth", rulesetPath: r, waivers: { alert: { day: "Someday", time: "18:00" } } },
+        { id: "fifth", rulesetPath: r, automation: { set_lineup: "always" as never }, automationAfterFirstSave: { teleport: "auto" } as never },
+      ],
+      lookup,
+      byId,
+    );
+    expect(problems).toHaveLength(6);
+    expect(problems[0]).toMatch(/^second: protected players not found.*Not A Player/);
+    expect(problems[1]).toMatch(/^second: injury-override players not found.*Ghost/);
+    expect(problems[2]).toMatch(/^third: .*outThrough must be a positive week number/);
+    expect(problems[3]).toMatch(/^fourth: .*the day must be one of/);
+    expect(problems[4]).toMatch(/^fifth: automation: unknown level "always" for set_lineup/);
+    expect(problems[5]).toMatch(/^fifth: automationAfterFirstSave: unknown action type "teleport"/);
+  });
+  it("leagues.json as committed checks out against the committed crosswalk", () => {
+    const cfg = JSON.parse(readFileSync(new URL("../../../leagues/leagues.json", import.meta.url), "utf8")) as { leagues: SeedLeague[] };
+    const index = indexFromCrosswalkFile(fixtureCrosswalkPath(seedSeason(undefined)));
+    const { preferences, problems } = checkSeedLeagues(
+      cfg.leagues,
+      (p) => {
+        const pos = normalizePosition(p.position);
+        return pos ? index.byExactName(p.name, pos, normalizeTeam(p.team)) : undefined;
+      },
+      (id) => index.get(id),
+    );
+    expect(problems).toEqual([]);
+    expect(preferences.has("hypeseason")).toBe(true);
+  });
+});
+
+describe("the study tools' ledger lines (audit BUG-186)", () => {
+  it("a run's line goes on its test season; never on the holdout, whose one final run openFinalHoldout enters", () => {
+    const ledger: MultiplicityLedger = { about: "", seasons: { "2026": { role: "test", looks: [] }, "2027": { role: "holdout", looks: [] } } };
+    addLook(ledger, 2026, { date: "2026-11-24", study: "D1", comparisons: 3 });
+    addLook(ledger, 2025, { date: "2026-11-24", study: "H0", comparisons: 0 });
+    expect(ledger.seasons["2026"]!.looks).toEqual([{ date: "2026-11-24", study: "D1", comparisons: 3 }]);
+    expect(ledger.seasons["2025"]).toEqual({ role: "test", looks: [{ date: "2026-11-24", study: "H0", comparisons: 0 }] });
+    expect(() => addLook(ledger, 2027, { date: "2027-05-01", study: "D1", comparisons: 3 })).toThrow(HoldoutError);
+    expect(() => addLook(ledger, 2026, { date: "2027-05-01", study: "D1", comparisons: 3, final: true })).toThrow(HoldoutError);
+    expect(ledger.seasons["2027"]!.looks).toEqual([]);
+  });
+  it("dates a line by the Pacific day", () => {
+    expect(pacificToday(new Date("2026-11-25T05:00:00Z"))).toBe("2026-11-24"); // 9 PM PST
+  });
+});
+
+describe("the tools' argument checks (audit BUG-230)", () => {
+  it("trigger:runs --hours is a whole number of hours, never NaNh", () => {
+    expect(hoursArg("24")).toBe(24);
+    expect(hoursArg("1")).toBe(1);
+    for (const bad of ["abc", "", "0", "1.5", "-3", "721", undefined]) expect(() => hoursArg(bad)).toThrow(/--hours/);
+  });
+  it("nba:drafts reads this year's draft from June on (it is run right after the late-June draft)", () => {
+    expect(latestDraftYear(new Date("2027-06-27T20:00:00Z"))).toBe(2027); // the day after a June 26 draft: was 2026
+    expect(latestDraftYear(new Date("2027-07-15T20:00:00Z"))).toBe(2027);
+    expect(latestDraftYear(new Date("2027-05-31T20:00:00Z"))).toBe(2026);
+    expect(latestDraftYear(new Date("2027-06-01T06:00:00Z"))).toBe(2026); // still May 31 in Pacific time
+    expect(latestDraftYear(new Date("2026-11-24T20:00:00Z"))).toBe(2026);
   });
 });

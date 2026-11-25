@@ -5,7 +5,8 @@
  *   DATABASE_URL=... pnpm roster:import --paste my-team.txt --team 6 --week 6
  * Without DATABASE_URL it validates and prints the import instead of saving it. A pasted team is saved merged into the
  * latest full import (the other teams, standings and offers carried over), never alone: the worker reads the newest
- * import as the whole league (audit BUG-034); without a full import nothing is saved.
+ * import as the whole league (audit BUG-034); without a full import nothing is saved. Nor is a scrape with no team or
+ * fewer teams than the league's, teams on different weeks, or a week outside 1-18 (audit BUG-184).
  */
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -14,7 +15,7 @@ import { openPostgres } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { type RosterImportRow, latestFullImport, mergePastedTeam } from "./lib/roster-merge";
+import { type RosterImportRow, latestFullImport, mergePastedTeam, rosterImportRefusal } from "./lib/roster-merge";
 
 const { values } = parseArgs({
   options: {
@@ -34,12 +35,17 @@ const leagueTeams = leagueEntry?.teamNames ? Object.keys(leagueEntry.teamNames).
 const index = indexFromCrosswalkFile(fixtureCrosswalkPath(season));
 const rosters: Record<string, ImportedPlayer[]> = {};
 let week: number | undefined;
+/** Each team's week (a scrape) or the --week given (a paste): one import is one week (audit BUG-184). */
+const weeks: Array<number | undefined> = [];
 let problems = 0;
 if (values.file) {
-  const rows = parseScrape(readFileSync(values.file, "utf8")).rows;
+  const { rows, skipped } = parseScrape(readFileSync(values.file, "utf8"));
+  // Lines the parser could not read: a truncated or garbled dump shows here (audit BUG-184).
+  console.log(`${rows.length} row(s) read, ${skipped.length} line(s) skipped${skipped.length ? ` (first: ${JSON.stringify(skipped[0]!.slice(0, 80))})` : ""}`);
   for (const t of new Set(rows.map((r) => r.team))) {
     const snap = rosterFromScrape({ leagueId: values.league!, season, team: t, rows, ruleset, index });
     week = snap.period.week;
+    weeks.push(snap.period.week);
     if (!snap.ok) {
       problems++;
       console.error(`team ${t}:`, snap.unresolved, snap.violations.filter((v) => v.severity === "error"));
@@ -49,6 +55,7 @@ if (values.file) {
 } else if (values.paste) {
   if (!values.week) throw new Error("--week is required with --paste");
   week = Number(values.week);
+  weeks.push(week);
   const snap = rosterFromPaste({ leagueId: values.league!, period: { season, week }, rows: parseYahooTeamPaste(readFileSync(values.paste, "utf8")), ruleset, index });
   if (!snap.ok) {
     problems++;
@@ -60,6 +67,13 @@ if (values.file) {
 console.log(`${Object.keys(rosters).length} roster(s) for ${values.league}, week ${week}, ${problems} with problems`);
 for (const [t, ps] of Object.entries(rosters)) console.log(`  team ${t}: ${ps.length} players, ${ps.filter((p) => p.slot !== "BN" && p.slot !== "IR").length} starters`);
 if (problems) process.exit(1);
+// No team, fewer teams than the league's, a week outside 1-18 or teams on different weeks: the worker would read it as
+// the whole league (audit BUG-184), so nothing is saved, and a validation run says so too.
+const refusal = rosterImportRefusal({ teams: Object.keys(rosters).length, weeks, leagueTeams, pasted: !!values.paste });
+if (refusal) {
+  console.error(`not saved: ${refusal}`);
+  process.exit(1);
+}
 if (process.env.DATABASE_URL) {
   const { db, close } = openPostgres(process.env.DATABASE_URL);
   try {

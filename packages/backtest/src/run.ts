@@ -485,6 +485,19 @@ export function calibrationPriorSeasons<T extends { season: number }>(train: rea
 }
 
 /**
+ * The seasons `pnpm backtest` loads: every season from the first training season (`first`, default the season before
+ * the earliest test season) through the last test season. `runBacktest` trains each test season on every loaded season
+ * before it, so a gap in the list was a gap in its training (audit BUG-230: `--test 2022,2024` loaded 2021, 2022 and
+ * 2024, and trained 2024 without 2023).
+ */
+export function backtestSeasons(test: readonly number[], first?: number): number[] {
+  if (!test.length || !test.every((s) => Number.isInteger(s) && s > 1900)) throw new Error(`--test must list season years, got ${JSON.stringify(test)}`);
+  const from = first ?? Math.min(...test) - 1;
+  if (!Number.isInteger(from) || from >= Math.min(...test)) throw new Error(`--train ${from} must be a season before the first test season (${Math.min(...test)})`);
+  return Array.from({ length: Math.max(...test) - from + 1 }, (_, i) => from + i);
+}
+
+/**
  * Everything the live planner needs, fitted on history. `hazard`: also fit the healthy-player hazard
  * (`persistence.hazard`) and the handcuff share (`handcuff`), study A-i; off by default and not read by
  * the planner yet, so the shipped fixture is unchanged.

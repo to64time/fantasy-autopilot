@@ -19,6 +19,29 @@ export function isFullImport(payload: { rosters?: Record<string, unknown> } | un
   return teams !== undefined && teams > 0 ? n >= teams : n > 1;
 }
 
+/**
+ * Why `pnpm roster:import` may not save what it parsed (audit BUG-184); undefined when it may. The worker reads the
+ * newest roster-import snapshot as the whole league, with a fresh `fetchedAt` that passes its staleness guard, so a file
+ * with no parsable line (saved as `{ rosters: {} }` under `2026-wundefined`), a truncated scrape (fewer teams than the
+ * league's), teams on different weeks, or a week that is not an NFL regular-season week (`--week abc`: `2026-wNaN`)
+ * would stand in for the league. `teams` is the number of teams parsed; `weeks` each team's week (a scrape) or the
+ * `--week` given (a paste); `leagueTeams` the league's team count (leagues.json's team names; more than one when
+ * unknown, as `isFullImport` reads it). A paste holds one team by design (merged into the latest full import afterwards).
+ */
+export function rosterImportRefusal(input: { teams: number; weeks: ReadonlyArray<number | undefined>; leagueTeams: number | undefined; pasted?: boolean }): string | undefined {
+  const { teams, leagueTeams } = input;
+  if (teams === 0) return "no team was parsed (every line skipped, or an empty file): nothing to save";
+  if (!input.pasted) {
+    if (leagueTeams !== undefined && leagueTeams > 0 && teams < leagueTeams) return `${teams} of the league's ${leagueTeams} teams were parsed: a truncated scrape would stand in for the whole league`;
+    if ((leagueTeams === undefined || leagueTeams <= 0) && teams < 2) return "one team was parsed: a full import holds every team of the league (paste one team with --paste, which merges it into the latest full import)";
+  }
+  const distinct = [...new Set(input.weeks.map(String))];
+  if (distinct.length > 1) return `the teams' weeks differ (${distinct.join(", ")}): one import is one week`;
+  const week = input.weeks[0];
+  if (week === undefined || !Number.isInteger(week) || week < 1 || week > 18) return `week ${week} is not a regular-season week (a whole number from 1 to 18)`;
+  return undefined;
+}
+
 /** The newest full import among `rows` (newest first), or undefined. */
 export function latestFullImport<P>(rows: ReadonlyArray<RosterImportRow<P>>, teams: number | undefined): RosterImportRow<P> | undefined {
   return rows.find((r) => isFullImport(r.payload, teams));
