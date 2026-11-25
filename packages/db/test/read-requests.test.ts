@@ -43,6 +43,34 @@ describe("read requests", () => {
     await close();
   });
 
+  it("dedupes for the request's whole life, not ten minutes; a dead one never blocks a new tap (audit BUG-205)", async () => {
+    const { db, close } = await setup();
+    const a = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now: t0 });
+    // Still waiting for the quarter-hour pass after 11 minutes: the same request, not a second read.
+    expect(await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now: at(11) })).toMatchObject({ created: false, request: { id: a.request.id } });
+    await claimReadRequest(db, a.request.id, at(12));
+    expect(await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now: at(26) })).toMatchObject({ created: false, request: { id: a.request.id, status: "running" } });
+    // Running for more than 15 minutes, its task died (failStuckReads' rule): closed, and the tap asks again.
+    const b = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now: at(28) });
+    expect(b.created).toBe(true);
+    expect((await recentReadRequests(db, "hawks")).find((r) => r.id === a.request.id)).toMatchObject({ status: "failed", note: "the read did not finish (the task stopped); ask again" });
+    // A request nobody started in a day is closed too.
+    const c = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now: at(28 + 24 * 60 + 1) });
+    expect(c.created).toBe(true);
+    expect((await recentReadRequests(db, "hawks")).find((r) => r.id === b.request.id)).toMatchObject({ status: "failed" });
+    expect((await recentReadRequests(db, "hawks")).filter((r) => r.status === "pending" || r.status === "running")).toHaveLength(1);
+    await close();
+  });
+
+  it("an empty target is no target, on the check and on the row (audit BUG-205)", async () => {
+    const { db, close } = await setup();
+    const a = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", target: "", by: "kyle:site", now: t0 });
+    expect(a.request.target).toBeNull();
+    expect(await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "schedule:hawks-cap", now: at(1) })).toMatchObject({ created: false, request: { id: a.request.id } });
+    expect(await requestRead(db, { leagueId: "hawks", kind: "fods-cap", target: "", by: "kyle:site", now: at(2) })).toMatchObject({ created: false, request: { id: a.request.id } });
+    await close();
+  });
+
   it("finds requests nobody started and fails ones whose task died", async () => {
     const { db, close } = await setup();
     const a = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now: t0 });

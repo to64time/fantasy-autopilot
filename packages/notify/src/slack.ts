@@ -3,6 +3,7 @@
  * signed with the app's signing secret; `verifySlackSignature` checks them.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { PUSH_TIMEOUT_MS } from "./ntfy";
 
 export interface SlackButton {
   label: string;
@@ -41,11 +42,13 @@ export function verifySlackSignature(signingSecret: string, timestamp: string, r
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export async function postSlackMessage(botToken: string, channel: string, text: string, blocks: unknown[], fetchFn: typeof fetch = fetch): Promise<void> {
+/** One DM; Slack not answering in `timeoutMs` (10 seconds) fails this channel (audit BUG-207). */
+export async function postSlackMessage(botToken: string, channel: string, text: string, blocks: unknown[], fetchFn: typeof fetch = fetch, timeoutMs: number = PUSH_TIMEOUT_MS): Promise<void> {
   const res = await fetchFn("https://slack.com/api/chat.postMessage", {
     method: "POST",
     headers: { authorization: `Bearer ${botToken}`, "content-type": "application/json; charset=utf-8" },
     body: JSON.stringify({ channel, text, blocks }),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const data = (await res.json()) as { ok: boolean; error?: string };
   if (!data.ok) throw new Error(`Slack: ${data.error ?? res.status}`);

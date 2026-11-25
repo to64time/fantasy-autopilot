@@ -34,14 +34,21 @@ export interface AppTarget {
  * Kyle). None until the VAPID keys are set and a phone has signed up, so nothing changes before then.
  */
 export async function appChannel(db: Db, target: AppTarget, opts: { warn?: (message: string, data: Record<string, unknown>) => void } = {}): Promise<PushChannels["app"]> {
+  return (await appChannelState(db, target, opts)).app;
+}
+
+/** The app channel, and whether it is known to be set up or not (false when the phones could not be read). */
+async function appChannelState(db: Db, target: AppTarget, opts: { warn?: (message: string, data: Record<string, unknown>) => void }): Promise<{ app: PushChannels["app"]; known: boolean }> {
   const vapid = env.vapid();
-  if (!vapid) return undefined;
+  if (!vapid) return { app: undefined, known: true };
+  let known = true;
   const subs = await activePushSubscriptions(db).catch((e: unknown) => {
     opts.warn?.("app push: the phones were not read", { error: (e as Error).message });
+    known = false;
     return [];
   });
-  if (!subs.length) return undefined;
-  return {
+  if (!subs.length) return { app: undefined, known };
+  const app: NonNullable<PushChannels["app"]> = {
     send: async (m) => {
       const badge = await waitingOnKyleCount(db).catch(() => undefined);
       const results = await sendAppPush(vapid, subs, { title: m.ntfy.title, body: m.ntfy.body, url: target.url, ...(target.tag ? { tag: target.tag } : {}), ...(badge !== undefined ? { badge } : {}) });
@@ -49,12 +56,21 @@ export async function appChannel(db: Db, target: AppTarget, opts: { warn?: (mess
       if (!results.some((r) => r.ok)) throw new Error(results.map((r) => r.error).join("; ") || "no phone took it");
     },
   };
+  return { app, known: true };
 }
 
-/** One push on every channel: ntfy, the Slack DM when set up, and the app's phones when signed up. */
+/**
+ * One push on every channel: ntfy, the Slack DM when set up, and the app's phones when signed up. The outcome names the
+ * channels set up (`configured`), so an exception about one that is not (ntfy turned off, the app's last phone gone)
+ * closes (audit BUG-204); left out when the phones could not be read, since then nobody knows about the app's.
+ */
 export async function sendEverywhere(db: Db, m: PushMessage, target: AppTarget, opts: { fetch?: typeof fetch; warn?: (message: string, data: Record<string, unknown>) => void } = {}): Promise<PushOutcome> {
-  const app = await appChannel(db, target, opts);
-  return sendPush({ ...env.pushChannels(), ...(app ? { app } : {}) }, m, opts.fetch);
+  const { app, known } = await appChannelState(db, target, opts);
+  const channels: PushChannels = { ...env.pushChannels(), ...(app ? { app } : {}) };
+  const out = await sendPush(channels, m, opts.fetch);
+  if (!known) return out;
+  const configured: PushOutcome["delivered"] = [...(channels.ntfyServer ? (["ntfy"] as const) : []), ...(channels.slack ? (["slack"] as const) : []), ...(channels.app ? (["app"] as const) : [])];
+  return { ...out, configured };
 }
 
 export async function push(
@@ -160,10 +176,9 @@ export async function releaseHeld(
   let sent = 0;
   let failed = 0;
   for (const b of batches) {
+    let outcome: PushOutcome;
     try {
-      const outcome = await deps.send(b.message, b.target);
-      await markNoticesSent(db, b.ids, outcome, new Date());
-      sent += b.ids.length;
+      outcome = await deps.send(b.message, b.target);
     } catch (e) {
       await releaseHeldClaim(db, b.ids.map((id) => ({ id, heldUntil: heldAt.get(id) ?? now })), (e as Error).message).catch(() => undefined);
       // Every channel refused the held push: each is on the to-do (audit BUG-084).
@@ -171,7 +186,19 @@ export async function releaseHeld(
       await noteChannelHealth(db, { delivered: [], failed: refused?.length ? refused : [{ channel: "every", error: (e as Error).message }] });
       deps.warn?.("held push not sent; the next sweep tries again", { title: b.message.ntfy.title, error: (e as Error).message });
       failed += b.ids.length;
+      continue;
     }
+    // It went out: a mark that fails is tried once more, and is never read as a failed send (the claim used to be handed
+    // back, so the next sweep sent the push again, and an "every channel" exception was opened for a push that was sent).
+    // If both fail, the claim keeps it from going out again until it runs out.
+    try {
+      await markNoticesSent(db, b.ids, outcome, new Date());
+    } catch {
+      await markNoticesSent(db, b.ids, outcome, new Date()).catch((e: unknown) =>
+        deps.warn?.("held push sent but not marked sent; its claim holds it for 10 minutes", { title: b.message.ntfy.title, error: (e as Error).message }),
+      );
+    }
+    sent += b.ids.length;
   }
   return { sent, failed };
 }

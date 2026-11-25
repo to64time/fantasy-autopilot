@@ -4,44 +4,54 @@
  * request and starts the task; the task claims, reads through Browserless and closes the row.
  */
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Db } from "./client";
 import { lockKey } from "./locks";
 import { type ReadRequest, readRequests, taskTokens } from "./schema";
 
 export type ReadKind = "fantrax-team" | "fods-cap";
 
+/** A read running this long died with its task (a run's maxDuration is 5 minutes): it is closed as failed. */
+export const STUCK_READ_MS = 15 * 60_000;
+/** A read nobody started in a day never will be (the quarter-hour pass runs 9 AM-7:45 PM PT): a new request replaces it. */
+export const UNSTARTED_READ_MS = 24 * 3_600_000;
+const STUCK_NOTE = "the read did not finish (the task stopped); ask again";
+
 /**
- * A request for the same read still pending or running from the last `dedupeMs` is returned instead of a new one. The
- * check and the insert run in one transaction under an advisory lock on (league, kind, target), so two taps at once ask
- * for one read (audit BUG-053: they used to start two Browserless reads).
+ * A request for the same read still pending or running is returned instead of a new one, however long ago it was made
+ * (audit BUG-205: a 10-minute window, shorter than a request's life, let a second tap start a second Browserless read
+ * and a second FODS sign-in); one whose task died (running over `STUCK_READ_MS`, as `failStuckReads` judges it) or that
+ * nobody started in `UNSTARTED_READ_MS` is closed as failed first, so it never blocks a new tap. An empty target is no
+ * target, on the check and on the row. The check and the insert run in one transaction under an advisory lock on
+ * (league, kind, target), so two taps at once ask for one read (audit BUG-053: they used to start two Browserless reads).
  */
 export async function requestRead(
   db: Db,
-  input: { leagueId: string; kind: ReadKind; target?: string; by: string; now?: Date; dedupeMs?: number },
+  input: { leagueId: string; kind: ReadKind; target?: string; by: string; now?: Date },
 ): Promise<{ request: ReadRequest; created: boolean }> {
   const now = input.now ?? new Date();
-  const since = new Date(now.getTime() - (input.dedupeMs ?? 10 * 60_000));
+  const target = input.target || null;
   return db.transaction(async (tx) => {
-    await lockKey(tx, `read|${input.leagueId}|${input.kind}|${input.target ?? ""}`);
+    await lockKey(tx, `read|${input.leagueId}|${input.kind}|${target ?? ""}`);
+    const same = and(eq(readRequests.leagueId, input.leagueId), eq(readRequests.kind, input.kind), target ? eq(readRequests.target, target) : isNull(readRequests.target));
+    await tx
+      .update(readRequests)
+      .set({ status: "failed", note: STUCK_NOTE, finishedAt: now })
+      .where(and(same, eq(readRequests.status, "running"), lt(readRequests.startedAt, new Date(now.getTime() - STUCK_READ_MS))));
+    await tx
+      .update(readRequests)
+      .set({ status: "failed", note: "nobody started the read in a day; asked again", finishedAt: now })
+      .where(and(same, eq(readRequests.status, "pending"), lt(readRequests.requestedAt, new Date(now.getTime() - UNSTARTED_READ_MS))));
     const [open] = await tx
       .select()
       .from(readRequests)
-      .where(
-        and(
-          eq(readRequests.leagueId, input.leagueId),
-          eq(readRequests.kind, input.kind),
-          input.target ? eq(readRequests.target, input.target) : sql`${readRequests.target} is null`,
-          inArray(readRequests.status, ["pending", "running"]),
-          gt(readRequests.requestedAt, since),
-        ),
-      )
+      .where(and(same, inArray(readRequests.status, ["pending", "running"])))
       .orderBy(desc(readRequests.requestedAt))
       .limit(1);
     if (open) return { request: open, created: false };
     const [row] = await tx
       .insert(readRequests)
-      .values({ id: randomUUID(), leagueId: input.leagueId, kind: input.kind, target: input.target ?? null, requestedBy: input.by, requestedAt: now })
+      .values({ id: randomUUID(), leagueId: input.leagueId, kind: input.kind, target, requestedBy: input.by, requestedAt: now })
       .returning();
     return { request: row!, created: true };
   });
@@ -80,8 +90,8 @@ export async function failStuckReads(db: Db, opts: { now?: Date; staleMs?: numbe
   const now = opts.now ?? new Date();
   const rows = await db
     .update(readRequests)
-    .set({ status: "failed", note: "the read did not finish (the task stopped); ask again", finishedAt: now })
-    .where(and(eq(readRequests.status, "running"), lt(readRequests.startedAt, new Date(now.getTime() - (opts.staleMs ?? 15 * 60_000)))))
+    .set({ status: "failed", note: STUCK_NOTE, finishedAt: now })
+    .where(and(eq(readRequests.status, "running"), lt(readRequests.startedAt, new Date(now.getTime() - (opts.staleMs ?? STUCK_READ_MS)))))
     .returning();
   return rows.length;
 }

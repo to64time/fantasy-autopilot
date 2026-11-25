@@ -78,6 +78,20 @@
       "when": 1793933101438,
       "tag": "0010_push_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795559650873,
+      "tag": "0011_actions_key_prefix_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795559684940,
+      "tag": "0012_ledger_lifecycle_guard",
+      "breakpoints": true
     }
   ]
 }

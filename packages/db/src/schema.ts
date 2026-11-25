@@ -273,6 +273,9 @@ export const actions = pgTable(
   },
   (t) => [
     uniqueIndex("actions_idempotency_key").on(t.idempotencyKey),
+    // A move's revisions are found by a prefix LIKE ('<key>:r%', ledger.ts latestRevisionIn), which the unique index
+    // cannot serve under a non-C collation (audit BUG-208); this one can.
+    index("actions_idempotency_key_prefix").on(t.idempotencyKey.op("text_pattern_ops")),
     index("actions_league_status").on(t.leagueId, t.status),
     index("actions_league_period").on(t.leagueId, t.periodKey),
   ],

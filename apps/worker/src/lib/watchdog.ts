@@ -8,12 +8,13 @@
  * minutes (no extra schedule: the free plan's 10 are nearly spent), compares them:
  *   - no planner heartbeat for today by 5:30 AM PT (the 4 AM cron fires up to an hour late);
  *   - an error the planner caught while booking (a league's runs not booked);
- *   - a booked plan run (`plan-and-alert`, `hawks-daily`) with no heartbeat from 5 minutes before its time to an hour
- *     after, checked from 30 minutes after it for 6 hours;
+ *   - a booked plan run (`plan-and-alert`, `hawks-daily`) with no heartbeat of its own (same task, league and reason)
+ *     from 5 minutes before its time to an hour after, checked from 30 minutes after it for 6 hours;
  *   - an NBA league in season (a Hawks plan in the last 48 hours) with no `hawks-league` map in 30 hours.
  * Each gap is a non-blocking `job-missed` exception (on the to-do; never holds a league) and one warning push when it
- * is new; the exception's message carries the day or the slot, so the same gap is told once. Exceptions of this kind
- * older than three days are closed, so the to-do does not fill with history.
+ * is new; the exception's message carries the day or the slot, so the same gap is told once, also after Kyle clears it
+ * (one cleared in the last three days counts). Exceptions of this kind older than three days are closed, so the to-do
+ * does not fill with history.
  */
 import { type Db, exceptions, openPostgres, raiseException, resolveException, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
@@ -120,8 +121,16 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
     const at = new Date(b.at);
     const age = now.getTime() - at.getTime();
     if (age < RUN_GRACE_MS || age > RUN_LOOKBACK_MS) continue;
+    // The run's own heartbeat: the same reason too (audit BUG-164: a Sunday's second T-90, or a Hawks pre-tip run,
+    // finishing within the hour used to stand in for a run that failed). Each booked run passes its reason to the job,
+    // and `withHeartbeat` records it.
     const ran = beats.some(
-      (h) => h.payload.task === b.task && (b.league === "all" || h.leagueId === b.league) && h.at.getTime() >= at.getTime() - RUN_EARLY_MS && h.at.getTime() <= at.getTime() + RUN_LATE_MS,
+      (h) =>
+        h.payload.task === b.task &&
+        h.payload.reason === b.reason &&
+        (b.league === "all" || h.leagueId === b.league) &&
+        h.at.getTime() >= at.getTime() - RUN_EARLY_MS &&
+        h.at.getTime() <= at.getTime() + RUN_LATE_MS,
     );
     if (!ran) {
       gaps.push({
@@ -156,8 +165,10 @@ export async function runWatchdog(
   let raised = 0;
   for (const g of gaps) {
     // Stamped with the pass's own clock, the one the three-day close below compares against (a test's simulated days
-    // met the database's wall clock here, and the close broke once the real date passed the test's).
-    const r = await raiseException(db, { ...(g.leagueId ? { leagueId: g.leagueId } : {}), kind: JOB_MISSED, message: g.message, blocks: false, at: deps.now });
+    // met the database's wall clock here, and the close broke once the real date passed the test's). A gap Kyle cleared
+    // counts as told for the same three days (audit BUG-165): the gap is recomputed every pass, and it used to come back
+    // as a new exception and a new push every 15 minutes until midnight, or for six hours after a booked run.
+    const r = await raiseException(db, { ...(g.leagueId ? { leagueId: g.leagueId } : {}), kind: JOB_MISSED, message: g.message, blocks: false, at: deps.now, dedupeSince: new Date(deps.now.getTime() - CLOSE_AFTER_MS) });
     if (!r.created) continue;
     raised += 1;
     await deps.notify(g).catch((e: unknown) => deps.warn?.("watchdog push failed; the exception is on the to-do", { error: (e as Error).message }));

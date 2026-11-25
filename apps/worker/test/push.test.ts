@@ -1,9 +1,25 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exceptions, inboxNotices, leagues, recordIntent, transition, updateNotifyGroups } from "@fa/db";
 import { type PushMessage, fromStored, storedMessage } from "@fa/notify";
 import { openMemoryDb } from "@fa/db/testing";
 import { env } from "../src/lib/env";
 import { type OutboxPush, deliverOnce, pendingPushes, push, releaseHeld } from "../src/lib/push";
+
+// Marking a held push sent fails this many times (a database hiccup); every other test uses the real one.
+const markFailures = vi.hoisted(() => ({ left: 0 }));
+vi.mock("@fa/db", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@fa/db")>();
+  return {
+    ...real,
+    markNoticesSent: async (...args: Parameters<typeof real.markNoticesSent>) => {
+      if (markFailures.left > 0) {
+        markFailures.left--;
+        throw new Error("statement timeout");
+      }
+      return real.markNoticesSent(...args);
+    },
+  };
+});
 
 describe("deliverOnce: a push that must reach Kyle once (audit BUG-059)", () => {
   it("keeps a push no channel took, sends it on the retry, and never sends a delivered one twice", async () => {
@@ -217,6 +233,35 @@ describe("push through the inbox (docs/NOTIFICATIONS-APP.md)", () => {
     // It stays in the inbox, and no later sweep rings it.
     expect((await inboxNotices(db)).find((r) => r.title === "Approve week 10")).toMatchObject({ delivery: "inbox", sentAt: null });
     expect(await releaseHeld(db, { now: new Date(SEVEN_AM.getTime() + 3_600_000), topic: "t", send })).toEqual({ sent: 0, failed: 0 });
+    await close();
+  });
+
+  it("a held push that went out is never sent again because marking it failed (needs-confirmation 14)", async () => {
+    const { db, close, fetchFn } = await setup();
+    await push(db, { leagueId: "hypeseason", group: "warning", kind: "held" }, { ntfy: { topic: "t", title: "Held", body: "b" } }, { fetch: fetchFn, now: NIGHT });
+    let sends = 0;
+    const send = async () => {
+      sends++;
+      return { delivered: ["ntfy" as const], failed: [] };
+    };
+    // One failed mark: tried again at once, and it holds.
+    markFailures.left = 1;
+    expect(await releaseHeld(db, { now: SEVEN_AM, topic: "t", send })).toEqual({ sent: 1, failed: 0 });
+    expect((await inboxNotices(db))[0]!.sentAt).toBeTruthy();
+    expect(await releaseHeld(db, { now: new Date(SEVEN_AM.getTime() + 15 * 60_000), topic: "t", send })).toEqual({ sent: 0, failed: 0 });
+    expect(sends).toBe(1);
+    // No channel failed: nothing on the to-do about one.
+    expect(await db.select().from(exceptions)).toEqual([]);
+    // Two failed marks: the claim is kept (not handed back to the next sweep), and it is counted as sent.
+    await push(db, { leagueId: "hypeseason", group: "warning", kind: "held" }, { ntfy: { topic: "t", title: "Held 2", body: "b" } }, { fetch: fetchFn, now: NIGHT });
+    markFailures.left = 2;
+    const warnings: string[] = [];
+    const at = new Date(SEVEN_AM.getTime() + 20 * 60_000);
+    expect(await releaseHeld(db, { now: at, topic: "t", send, warn: (m) => void warnings.push(m) })).toEqual({ sent: 1, failed: 0 });
+    expect(warnings).toEqual([expect.stringMatching(/sent but not marked/)]);
+    expect(await releaseHeld(db, { now: new Date(at.getTime() + 60_000), topic: "t", send })).toEqual({ sent: 0, failed: 0 });
+    expect(sends).toBe(2);
+    expect(await db.select().from(exceptions)).toEqual([]);
     await close();
   });
 

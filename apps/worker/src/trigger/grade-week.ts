@@ -9,12 +9,12 @@
 import { schedules, logger } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { and, desc, eq, lt } from "drizzle-orm";
-import { expireOpen, openPostgres, snapshots } from "@fa/db";
-import { SOURCES, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
-import { defenseFacts, playerFacts } from "@fa/models";
-import { breakoutsSnapshot, collectRecommendations, collectWeekReview, describeBreakouts, describeGrade, describeIdeas, describeRecommendations, describeWeekReview, gradePlan, gradeRecommendations, playoffOdds, recordRecommendationGrades, summarize, tradeIdeasSnapshot, type Grade, type Plan } from "@fa/planner";
+import { type Db, expireOpen, openPostgres, snapshots } from "@fa/db";
+import { type Game, SOURCES, fetchText, parseCsv, parseGames, saveSnapshot } from "@fa/ingest";
+import { type PlayerWeekFact, defenseFacts, playerFacts } from "@fa/models";
+import { breakoutsSnapshot, collectRecommendations, collectWeekReview, describeBreakouts, describeGrade, describeIdeas, describeRecommendations, describeWeekReview, gradePlan, gradeRecommendations, playoffOdds, recordRecommendationGrades, summarize, tradeIdeasSnapshot, type Grade, type Plan, type RecommendationsSnapshot } from "@fa/planner";
 import { buildPlanInput } from "../lib/context";
-import { requireRuleset } from "@fa/rules";
+import { type Ruleset, requireRuleset } from "@fa/rules";
 import { env, repoFile } from "../lib/env";
 import { type OutboxPush, type PushNotice, deliverOnce, pendingPushes, push } from "../lib/push";
 import { loadJobLeagues, planLeague } from "../lib/registry";
@@ -61,57 +61,10 @@ export const gradeWeek = schedules.task({
         // A scorecard an earlier attempt graded but could not push (the retry skips the grading as done): sent now.
         if (league.mode === "recommend") for (const p of await pendingPushes(db, league.id, { prefix: "scorecard|", since: new Date(Date.now() - 8 * 86_400_000) })) await deliver(league.id, p.key, p.message);
         const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8")));
-        // The most recent plan whose week has fully played (last game final).
-        const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"))).orderBy(desc(snapshots.fetchedAt)).limit(20);
-        const plan = plans.map((p) => p.payload as Plan).find((p) => allGames.filter((g) => g.season === season && g.week === p.period.week && g.gameType === "REG").every((g) => g.homeScore !== undefined));
-        if (!plan) continue;
-        const already = await db.select({ id: snapshots.id }).from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "grade"), eq(snapshots.periodKey, plan.periodKey))).limit(1);
-        if (already[0]) continue;
-        // Item E: every run of the week (the source logs) and the season's earlier grades (the FantasyPros map, the tally).
-        const weekPlans = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"), eq(snapshots.periodKey, plan.periodKey)))).map((p) => p.payload as Plan);
-        const priorGrades = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "grade"), lt(snapshots.periodKey, plan.periodKey)))).map((g) => g.payload as Grade).filter((g) => g.periodKey.startsWith(`${season}-`));
-        let grade: Grade;
-        try {
-          grade = gradePlan(ruleset, plan, facts, undefined, { weekPlans, priorGrades });
-        } catch (e) {
-          // The source comparison (item E) must never cost the week its grade: fall back to the plain grade.
-          logger.error("source grade failed; grading without it", { league: league.id, error: (e as Error).message });
-          grade = gradePlan(ruleset, plan, facts);
-        }
-        await saveSnapshot(db, { leagueId: league.id, source: "grader", kind: "grade", periodKey: plan.periodKey, fetchedAt: new Date(), payload: grade });
-        let text = describeGrade(grade);
-        // Counterfactual grade of every recommendation so far (MODEL.md → C), rebuilt from scratch, before
-        // expireOpen turns this week's still-open moves into "ignored".
-        let recommendations: string | undefined;
-        try {
-          const throughWeek = plan.period.week!;
-          const recs = await collectRecommendations(db, { id: league.id, myTeam: league.myTeam }, throughWeek);
-          const gradedRecs = gradeRecommendations(ruleset, recs, facts, throughWeek);
-          const summary = summarize(gradedRecs, throughWeek);
-          await recordRecommendationGrades(db, { leagueId: league.id, periodKey: plan.periodKey, throughWeek }, gradedRecs, summary);
-          recommendations = describeRecommendations(summary);
-          text += `\n${recommendations}`;
-        } catch (e) {
-          logger.error("recommendation grade failed", { league: league.id, error: (e as Error).message });
-        }
-        const expired = await expireOpen(db, league.id, plan.periodKey, "week graded");
-        // The week in review (docs/BUILD-QUEUE.md 2b): every move's path and the lineup against the one Kyle saved,
-        // built after the expiry so an unanswered move reads as one. It never costs the week its scorecard.
-        try {
-          const review = await collectWeekReview(db, { id: league.id, myTeam: league.myTeam }, { periodKey: plan.periodKey, season, week: plan.period.week!, grade, plannedLineup: plan.lineup, ruleset, facts, recommendations });
-          const lines = describeWeekReview(review);
-          await saveSnapshot(db, { leagueId: league.id, source: "grader", kind: "week-review", periodKey: plan.periodKey, fetchedAt: new Date(), payload: { ...review, text: lines } });
-          const brief = lines.filter((l) => l.startsWith("Moves:") || l.startsWith("Lineup:"));
-          if (brief.length) text += `\n${brief.join("\n")}`;
-        } catch (e) {
-          logger.error("week review failed", { league: league.id, error: (e as Error).message });
-        }
-        logger.info("graded", { league: league.id, text, expired: expired.length });
-        // Sent now, before the trade-ideas phase: a failure there must not lose the scorecard. A push no channel takes is
-        // kept and sent by the retry, which skips the grading itself as done (audit BUG-059).
-        if (league.mode === "recommend") await deliver(league.id, `scorecard|${plan.periodKey}`, { title: `Graded ${plan.periodKey}`, body: text, priority: 2, tags: ["bar_chart"] });
-        scorecard.set(league.id, { periodKey: plan.periodKey, text });
-        out.push({ league: league.id, periodKey: plan.periodKey, benchPointsLeft: grade.benchPointsLeft, recommendations });
+        const graded = await gradeLeagueWeek(db, { league, ruleset, season, allGames, facts }, { deliver, log: logger });
+        if (!graded) continue;
+        scorecard.set(league.id, { periodKey: graded.periodKey, text: graded.text });
+        out.push({ league: league.id, periodKey: graded.periodKey, benchPointsLeft: graded.benchPointsLeft, recommendations: graded.recommendations });
       }
       // Trade ideas for the coming week, from the same inputs the planner uses.
       const now = new Date();
@@ -159,3 +112,78 @@ export const gradeWeek = schedules.task({
     }
   },
 });
+
+/**
+ * Grade one league's newest fully played week: the grade, the recommendations' counterfactual grade, the week's open
+ * moves expired, the week in review, the scorecard push (recommend mode). The `grade` snapshot is the week's "done"
+ * marker and is written last (audit BUG-176: it was written first, so a run that died after it, on `expireOpen` or an
+ * out-of-memory kill, left the week marked graded and the retry skipped it: the expiry, the review and the scorecard
+ * were lost for good). Every step before it is safe to do again on a retry: the recommendations snapshot keeps the
+ * first one (and the scorecard its line, built before the expiry), `expireOpen` only expires what is still open, the
+ * review is rebuilt the same, and the scorecard goes through the outbox, which never sends a push twice. Returns
+ * undefined when no week is ready or the week was graded already.
+ */
+export async function gradeLeagueWeek(
+  db: Db,
+  input: { league: { id: string; myTeam: number; mode?: string }; ruleset: Ruleset; season: number; allGames: readonly Game[]; facts: PlayerWeekFact[] },
+  deps: { deliver: (leagueId: string, key: string, message: OutboxPush) => Promise<unknown>; log?: { info: (message: string, data: Record<string, unknown>) => void; error: (message: string, data: Record<string, unknown>) => void } },
+): Promise<{ periodKey: string; benchPointsLeft: number; recommendations?: string; text: string } | undefined> {
+  const { league, ruleset, season, allGames, facts } = input;
+  const log = deps.log ?? { info: () => undefined, error: () => undefined };
+  // The most recent plan whose week has fully played (last game final).
+  const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"))).orderBy(desc(snapshots.fetchedAt)).limit(20);
+  const plan = plans.map((p) => p.payload as Plan).find((p) => allGames.filter((g) => g.season === season && g.week === p.period.week && g.gameType === "REG").every((g) => g.homeScore !== undefined));
+  if (!plan) return undefined;
+  const already = await db.select({ id: snapshots.id }).from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "grade"), eq(snapshots.periodKey, plan.periodKey))).limit(1);
+  if (already[0]) return undefined;
+  // Item E: every run of the week (the source logs) and the season's earlier grades (the FantasyPros map, the tally).
+  const weekPlans = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "plan"), eq(snapshots.periodKey, plan.periodKey)))).map((p) => p.payload as Plan);
+  const priorGrades = (await db.select().from(snapshots).where(and(eq(snapshots.leagueId, league.id), eq(snapshots.kind, "grade"), lt(snapshots.periodKey, plan.periodKey)))).map((g) => g.payload as Grade).filter((g) => g.periodKey.startsWith(`${season}-`));
+  let grade: Grade;
+  try {
+    grade = gradePlan(ruleset, plan, facts, undefined, { weekPlans, priorGrades });
+  } catch (e) {
+    // The source comparison (item E) must never cost the week its grade: fall back to the plain grade.
+    log.error("source grade failed; grading without it", { league: league.id, error: (e as Error).message });
+    grade = gradePlan(ruleset, plan, facts);
+  }
+  let text = describeGrade(grade);
+  // Counterfactual grade of every recommendation so far (MODEL.md → C), rebuilt from scratch, before
+  // expireOpen turns this week's still-open moves into "ignored".
+  let recommendations: string | undefined;
+  try {
+    const throughWeek = plan.period.week!;
+    const recs = await collectRecommendations(db, { id: league.id, myTeam: league.myTeam }, throughWeek);
+    const gradedRecs = gradeRecommendations(ruleset, recs, facts, throughWeek);
+    const summary = summarize(gradedRecs, throughWeek);
+    const stored = await recordRecommendationGrades(db, { leagueId: league.id, periodKey: plan.periodKey, throughWeek }, gradedRecs, summary);
+    recommendations = describeRecommendations(summary);
+    // A retry after the expiry below: the first attempt's line, built while this week's moves were still open.
+    if (!stored.created) {
+      const [first] = await db.select({ payload: snapshots.payload }).from(snapshots).where(eq(snapshots.id, stored.snapshotId));
+      recommendations = (first?.payload as RecommendationsSnapshot | undefined)?.headline ?? recommendations;
+    }
+    text += `\n${recommendations}`;
+  } catch (e) {
+    log.error("recommendation grade failed", { league: league.id, error: (e as Error).message });
+  }
+  const expired = await expireOpen(db, league.id, plan.periodKey, "week graded");
+  // The week in review (docs/BUILD-QUEUE.md 2b): every move's path and the lineup against the one Kyle saved,
+  // built after the expiry so an unanswered move reads as one. It never costs the week its scorecard.
+  try {
+    const review = await collectWeekReview(db, { id: league.id, myTeam: league.myTeam }, { periodKey: plan.periodKey, season, week: plan.period.week!, grade, plannedLineup: plan.lineup, ruleset, facts, recommendations });
+    const lines = describeWeekReview(review);
+    await saveSnapshot(db, { leagueId: league.id, source: "grader", kind: "week-review", periodKey: plan.periodKey, fetchedAt: new Date(), payload: { ...review, text: lines } });
+    const brief = lines.filter((l) => l.startsWith("Moves:") || l.startsWith("Lineup:"));
+    if (brief.length) text += `\n${brief.join("\n")}`;
+  } catch (e) {
+    log.error("week review failed", { league: league.id, error: (e as Error).message });
+  }
+  log.info("graded", { league: league.id, text, expired: expired.length });
+  // Sent now, before the trade-ideas phase: a failure there must not lose the scorecard. A push no channel takes is
+  // kept and sent by the retry, which skips the grading itself as done (audit BUG-059).
+  if (league.mode === "recommend") await deps.deliver(league.id, `scorecard|${plan.periodKey}`, { title: `Graded ${plan.periodKey}`, body: text, priority: 2, tags: ["bar_chart"] });
+  // The "done" marker, last (audit BUG-176).
+  await saveSnapshot(db, { leagueId: league.id, source: "grader", kind: "grade", periodKey: plan.periodKey, fetchedAt: new Date(), payload: grade });
+  return { periodKey: plan.periodKey, benchPointsLeft: grade.benchPointsLeft, ...(recommendations ? { recommendations } : {}), text };
+}

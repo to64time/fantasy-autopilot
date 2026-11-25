@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ApprovalSecretError, PushFailedError, approvalSecretProblem, composeAlert, ntfyOn, ntfyRequest, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
+import { ApprovalSecretError, PUSH_TIMEOUT_MS, PushFailedError, SLACK_BUTTON_VALUE_MAX, approvalSecretProblem, composeAlert, ntfyOn, ntfyRequest, postSlackMessage, sendNtfy, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
 
 /** A signing key (an empty or blank one is refused, audit BUG-040). */
 const K = "k-approval-test-key";
@@ -105,6 +105,23 @@ describe("composeAlert", () => {
     const info = composeAlert({ ...base, mode: "info" });
     expect(info.ntfy.actions).toEqual([]);
   });
+  it("an alert over too many moves for Slack's button values posts without its buttons, not at all (needs-confirmation 14)", () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    const big = composeAlert({ ...base, actionId: ids[0], actionIds: ids, mode: "approve" });
+    // Slack refuses a whole message whose button value is over 2,000 characters (about 36 moves in one link).
+    expect(big.slack.blocks).toHaveLength(2);
+    expect(JSON.stringify(big.slack.blocks)).toContain("approve them on the site");
+    expect(big.ntfy.actions!.map((a) => a.label)).toEqual(["Approve", "Reject"]);
+    const small = composeAlert({ ...base, actionId: ids[0], actionIds: ids.slice(0, 5), mode: "approve" });
+    const values = (small.slack.blocks[2] as { elements: Array<{ value: string }> }).elements.map((e) => e.value);
+    expect(values).toHaveLength(2);
+    expect(Math.max(...values.map((v) => v.length))).toBeLessThanOrEqual(SLACK_BUTTON_VALUE_MAX);
+  });
+  it("tags an alert football unless told otherwise, so a Hawks or system alert is not a football one (audit BUG-208)", () => {
+    expect(composeAlert({ ...base, mode: "info" }).ntfy.tags).toEqual(["football"]);
+    expect(composeAlert({ ...base, mode: "info", tags: ["basketball"] }).ntfy.tags).toEqual(["basketball"]);
+    expect(composeAlert({ ...base, mode: "info", tags: ["warning"] }).ntfy.tags).toEqual(["warning"]);
+  });
 });
 
 describe("sendPush: ntfy and Slack, each on its own", () => {
@@ -145,6 +162,28 @@ describe("sendPush: ntfy and Slack, each on its own", () => {
     await expect(sendPush({ ntfyServer: "https://ntfy.sh" }, { ntfy }, fake(429).fn)).rejects.toThrow(PushFailedError);
     const both = sendPush({ ntfyServer: "https://ntfy.sh", slack }, { ntfy }, fake(503, false).fn);
     await expect(both).rejects.toThrow(/ntfy: ntfy 503.*; slack: Slack: channel_not_found/);
+  });
+  it("gives up on a channel that does not answer in 10 seconds (audit BUG-207)", async () => {
+    expect(PUSH_TIMEOUT_MS).toBe(10_000);
+    const signals: Array<AbortSignal | null | undefined> = [];
+    // A server that never answers: only the request's own signal ends it.
+    const hang = ((_url: string, init?: RequestInit) => {
+      signals.push(init?.signal);
+      return new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)));
+    }) as typeof fetch;
+    await expect(sendNtfy("https://ntfy.sh", ntfy, hang, 20)).rejects.toThrow(/timeout|aborted/i);
+    await expect(postSlackMessage("xoxb-1", "U1", "t", [], hang, 20)).rejects.toThrow(/timeout|aborted/i);
+    expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+    // Through sendPush (the default 10 seconds): each request carries its own signal.
+    const ok = fake(200);
+    const seen: Array<AbortSignal | null | undefined> = [];
+    const watch = (async (url: string, init?: RequestInit) => {
+      seen.push(init?.signal);
+      return ok.fn(url, init);
+    }) as typeof fetch;
+    await sendPush({ ntfyServer: "https://ntfy.sh", slack }, { ntfy }, watch);
+    expect(seen).toHaveLength(2);
+    expect(seen.every((s) => s instanceof AbortSignal && !s.aborted)).toBe(true);
   });
   it("leaves ntfy out unless it is on (off since Nov 13 2026), and says so when no channel is set up at all", async () => {
     const f = fake(200);
