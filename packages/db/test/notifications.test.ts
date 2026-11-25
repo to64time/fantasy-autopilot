@@ -13,6 +13,7 @@ import {
   leagues,
   markNoticesRead,
   markNoticesSent,
+  noteChannelHealth,
   noticeById,
   noticeGroups,
   noticeSeasonStart,
@@ -143,6 +144,18 @@ describe("deliverNotice", () => {
     const held = await deliverNotice(db, { ...notice, group: "intel" }, {}, async () => sent, { now: lateNight });
     await markNoticesSent(db, [held.id!], { delivered: ["slack"], failed: [], configured: ["slack", "app"] }, sevenAm);
     expect((await db.select().from(exceptions)).every((e) => e.status === "resolved")).toBe(true);
+  });
+
+  it("two failures of one channel at once, with different errors, open one exception (audit BUG-208)", async () => {
+    const { db } = await setup();
+    const answers = await Promise.all([
+      noteChannelHealth(db, { delivered: ["app"], failed: [{ channel: "slack", error: "ratelimited" }] }),
+      noteChannelHealth(db, { delivered: ["app"], failed: [{ channel: "slack", error: "not_authed" }] }),
+    ]);
+    expect(answers.flat()).toEqual(["slack"]);
+    const rows = await db.select().from(exceptions);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.message).toMatch(/^slack is not delivering pushes: (ratelimited|not_authed)$/);
   });
 
   it("every channel failing opens an exception for each, so a dead Slack is on the to-do (audit BUG-084)", async () => {

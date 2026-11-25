@@ -2,7 +2,7 @@
  * Exceptions: anything that stops automation and needs Kyle. Raising one is cheap and loud;
  * nothing in its path executes until it is resolved or overridden.
  */
-import { and, eq, gte, isNull, or } from "drizzle-orm";
+import { and, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
 import { lockKey } from "./locks";
@@ -21,6 +21,12 @@ export interface RaiseInput {
    * raised, nor pushed, again while the same condition is still news (the watchdog's gaps are recomputed every pass).
    */
   dedupeSince?: Date;
+  /**
+   * The start of the message that names the exception (`"slack "` for a channel): one whose message starts with it
+   * counts as this one, whatever the rest (an error text) says, and the lock is taken on it (audit BUG-208: two failures
+   * of one channel with different errors opened two).
+   */
+  dedupeOn?: string;
 }
 
 /**
@@ -31,7 +37,7 @@ export interface RaiseInput {
  */
 export async function raiseException(db: Db, input: RaiseInput): Promise<{ id: string; created: boolean }> {
   return db.transaction(async (tx) => {
-    await lockKey(tx, `exception|${input.leagueId ?? ""}|${input.kind}|${input.message}`);
+    await lockKey(tx, `exception|${input.leagueId ?? ""}|${input.kind}|${input.dedupeOn !== undefined ? `prefix:${input.dedupeOn}` : input.message}`);
     const existing = await tx
       .select({ id: exceptions.id })
       .from(exceptions)
@@ -39,7 +45,7 @@ export async function raiseException(db: Db, input: RaiseInput): Promise<{ id: s
         and(
           input.dedupeSince ? or(eq(exceptions.status, "open"), gte(exceptions.createdAt, input.dedupeSince)) : eq(exceptions.status, "open"),
           eq(exceptions.kind, input.kind),
-          eq(exceptions.message, input.message),
+          input.dedupeOn !== undefined ? sql`left(${exceptions.message}, ${input.dedupeOn.length}) = ${input.dedupeOn}` : eq(exceptions.message, input.message),
           input.leagueId ? eq(exceptions.leagueId, input.leagueId) : isNull(exceptions.leagueId),
         ),
       )

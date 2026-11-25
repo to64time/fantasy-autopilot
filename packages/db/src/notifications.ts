@@ -141,9 +141,11 @@ export async function noteChannelHealth(db: Db, result: NoticeSendResult, opts: 
       .where(and(eq(exceptions.kind, CHANNEL_FAILED), eq(exceptions.status, "open")));
     const newly: string[] = [];
     for (const f of result.failed) {
-      if (open.some((e) => e.message.startsWith(channelPrefix(f.channel))) || newly.includes(f.channel)) continue;
-      await raiseException(db, { kind: CHANNEL_FAILED, message: `${f.channel} is not delivering pushes: ${f.error.slice(0, 300)}`, blocks: false });
-      newly.push(f.channel);
+      if (newly.includes(f.channel)) continue;
+      // One per channel whatever the error says: deduped on the channel's prefix under a lock on it, so two pushes
+      // failing at once with different errors open one (audit BUG-208: the check here ran before, outside any lock).
+      const raised = await raiseException(db, { kind: CHANNEL_FAILED, message: `${f.channel} is not delivering pushes: ${f.error.slice(0, 300)}`, blocks: false, dedupeOn: channelPrefix(f.channel) });
+      if (raised.created) newly.push(f.channel);
     }
     for (const c of result.delivered) {
       for (const e of open.filter((x) => x.message.startsWith(channelPrefix(c)))) await resolveException(db, e.id, `${c} delivered a push again`);
