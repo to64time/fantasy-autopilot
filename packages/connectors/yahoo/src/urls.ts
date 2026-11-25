@@ -41,11 +41,16 @@ export function resolveUrl(pageUrl: string, action: string | undefined): string 
  */
 export type PlayerListStatus = "A" | "FA" | "W";
 
-export function playersUrl(ref: Pick<YahooLeagueRef, "leagueId">, opts: { status?: PlayerListStatus; pos?: string; week?: number } = {}): string {
+/**
+ * `count`: where the page starts in the list. Yahoo shows 25 players a page; its "Next 25" link on the real players page
+ * (`fixtures/hypeseason/yahoo/players-w06.html`) carries `count=25`. Left out for the first page.
+ */
+export function playersUrl(ref: Pick<YahooLeagueRef, "leagueId">, opts: { status?: PlayerListStatus; pos?: string; week?: number; count?: number } = {}): string {
   const q = new URLSearchParams();
   q.set("status", opts.status ?? "A");
   if (opts.pos) q.set("pos", opts.pos === "DEF" ? "DEF" : opts.pos);
   if (opts.week !== undefined) q.set("stat1", `S_PW_${opts.week}`);
+  if (opts.count) q.set("count", String(opts.count));
   return `${leagueUrl(ref)}/players?${q.toString()}`;
 }
 

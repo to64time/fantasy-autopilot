@@ -160,7 +160,8 @@ export function parsePendingClaims(html: string): string[] {
   const isTrade = (el: HTMLElement) => /trade/i.test(`${el.getAttribute("id") ?? ""} ${el.getAttribute("class") ?? ""}`);
   for (const el of root.querySelectorAll("[id*=pending i], [class*=pending i]")) if (!isTrade(el)) collect(el);
   for (const h of root.querySelectorAll("h1, h2, h3, h4, caption, th")) {
-    if (!/pending (transactions?|claims?|waivers?)|waiver claims?/i.test(text(h)) || /trade/i.test(text(h))) continue;
+    // "Pending" only (audit BUG-189): a bare "Waiver Claim" heading is also the claim form Yahoo shows again with an error.
+    if (!/pending (transactions?|claims?|waivers?)/i.test(text(h)) || /trade/i.test(text(h))) continue;
     const scope = h.closest("section, div, table") ?? h.parentNode;
     if (scope instanceof HTMLElement) collect(scope);
   }
