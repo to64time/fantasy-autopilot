@@ -9,14 +9,15 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   projection v1.4, dynasty v1.6. FODS: the stored login signs in by itself. Slack: read hourly 6 AM-11 PM PT.
 
 ## Broken or waiting
-- **The Nov 24 audit is fixed on branch `claude/kind-dirac-e6053b`, not merged** (`AUDIT-2026-11-24.md`: 75 bugs,
+- **The Nov 24 audit is fixed: merged to `main` (PR #148), not deployed** (`AUDIT-2026-11-24.md`: 75 bugs,
   BUG-159..233, all fixed with tests; Session 4o). Includes the High ones: the FODS login can no longer reach a note or
   log (#1); a held Yahoo lineup no longer replaces a newer approved one (#2); a blank injury-report row no longer hides
   Yahoo's Out / IR (#3); a failed ESPN read no longer 500s the Hawks page (#4). Local checks on the merged branch:
   typecheck clean; 183 test files, 1,763 passing, 5 skipped (the audit's baseline: 178 / 1,604).
 - It brings **two migrations**: 0011 (an index) and 0012 (the ledger lifecycle enforced in the database: a confirm
   needs a platform ref). The code does not depend on them; apply them after the worker deploy.
-- **Merged, not deployed:** PR #146 (the cap-table stand-in, the 2027 offseason planner). Production stays `8a25430`.
+- **Merged, not deployed:** PR #146 (the cap-table stand-in, the 2027 offseason planner) and #148. Production stays
+  `8a25430`; the site's fixes go live with Vercel's deploy of `main`.
 - **FODS serves My Team with 1 row of 13** (no picks, no rookie-option controls); the board is 1 card until the deploy.
 - **The rookie options are decided, not made** (decline Topic $7,370,897; accept Essengue $6,286,920). Due **Mon Nov
   30**; undecided = accepted. If Topic's decline cannot be made, change `front-office.json` `offseason.decided`.

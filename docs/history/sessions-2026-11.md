@@ -41,6 +41,7 @@ entries as they were written.
 - Kyle (multiple choice, about 6:50 PM PST): **"Open PR and merge it"**; **"Run the count-only check"** for an
   earlier leak of the FODS login (one read-only SELECT of counts: 0 of 33 `read_requests` notes and 0 of 9 exceptions
   held a Playwright call log or `fill(`); **"Keep auto-reject"** for a clearly losing over-limit offer.
+- PR #148 opened and merged (about 7:00 PM PST) on the local checks; CI cannot start until Dec 1.
 - Migrations 0011 (index) and 0012 (lifecycle triggers). Not run: the crosswalk rebuild and the NFL backtest (need the
   raw downloads); no production query, no deploy, no request to any site.
 
