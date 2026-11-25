@@ -8,13 +8,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BrowserFantraxTransport, FantraxBrowserUnavailableError, FantraxClient, type FantraxRemoteBrowser, LoginRequiredError, matchupPeriodFor, parseMatchupPeriods, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
 import { actions, applyDecision, leagues, openExceptions, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
+import { latestNbaDepth, latestNbaInjuries, type NbaInjuryRow, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import type { DynastyFit, NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
 import { eq, sql } from "drizzle-orm";
 import { type NbaIdCrosswalk, nbaAppearances } from "@fa/planner";
 import { appearanceRate } from "@fa/models";
-import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, sourceProblems, supersedeOpenLineups } from "../src/lib/hawks";
+import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, espnInjury, fantraxSignInStop, liveInjuriesPartial, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, sourceProblems, supersedeOpenLineups } from "../src/lib/hawks";
 import { autoSubmit } from "../src/lib/auto";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted, outcomePushes } from "../src/trigger/hawks-execute";
@@ -83,6 +83,52 @@ describe("the Hawks' day", () => {
     expect(p2.expected).toBeCloseTo(star.expected / 2, 1);
     expect(p2.note).toMatch(/\[ESPN newer than Fantrax's Knee - Out/);
     expect(day2.text).toMatch(/Injuries: ESPN live at 3:00 PM PT and Fantrax's tags, newest wins/);
+  });
+
+  it("a live list far smaller than the daily file is partial: a player missing from it keeps his daily-file report (audit BUG-211)", () => {
+    const fetchedAt = new Date("2026-10-21T22:00:00Z");
+    const daily = [...src.injuries.byAthlete.values()];
+    expect(daily).toHaveLength(93);
+    const out = daily.find((r) => r.fantasyStatus === "OUT")!;
+    const others = daily.filter((r) => r.athleteId !== out.athleteId);
+    const entry = (r: NbaInjuryRow) => [r.athleteId, { ...r, asOf: "2026-10-21" }] as const;
+    // One player on ESPN's live list against 93 on the daily file: not a believable list.
+    const partial: HawksSources = { ...src, liveInjuries: { fetchedAt, byAthlete: new Map([entry(others[0]!)]) } };
+    expect(liveInjuriesPartial(partial)).toEqual({ players: 1, daily: 93 });
+    expect(espnInjury(partial, out.athleteId)).toBe(src.injuries.byAthlete.get(out.athleteId));
+    expect(espnInjury(partial, others[0]!.athleteId)).toMatchObject({ asOf: "2026-10-21" });
+    // Half the daily file's count or more: believable, and a player missing from it is off ESPN's report now.
+    const believable: HawksSources = { ...src, liveInjuries: { fetchedAt, byAthlete: new Map(others.slice(0, Math.ceil(daily.length / 2)).map(entry)) } };
+    expect(liveInjuriesPartial(believable)).toBeUndefined();
+    expect(espnInjury(believable, out.athleteId)).toBeUndefined();
+    // No daily file to compare with: whatever the live list holds stands.
+    expect(liveInjuriesPartial({ ...partial, injuries: { asOf: undefined, byAthlete: new Map() } })).toBeUndefined();
+    const day = planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: partial, date: "2026-10-21" });
+    expect(day.sourcesAsOf.liveInjuriesPartial).toEqual({ players: 1, daily: 93 });
+    expect(day.text).toMatch(/ESPN's live list held 1 player against 93 on the daily file of 2026-10-20: the daily file stands for anyone missing from it\./);
+    expect(planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: believable, date: "2026-10-21" }).text).not.toMatch(/live list held/);
+  });
+
+  it("on the day the roster was read, Fantrax showing no game wins over ESPN's schedule (audit BUG-212: a postponed game)", () => {
+    const date = "2026-10-21";
+    const now = new Date("2026-10-21T16:00:00Z"); // 9 AM PT, before any tip-off
+    const base = planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: { ...src, ruleset }, date, fit, crosswalk, now });
+    const star = base.plan.starters.find((s) => s.player.expected > 0 && s.player.tipoff)!.player;
+    expect(star.note).not.toMatch(/Fantrax shows no game/);
+    // His game is postponed: Fantrax drops it from his row before ESPN's daily schedule file catches up.
+    const postponed = parseRosterInfo(rosterData);
+    postponed.players.find((p) => p.scorerId === star.id)!.opponent = "";
+    const day = planHawksDay({ ruleset, roster: postponed, sources: { ...src, ruleset }, date, fit, crosswalk, now });
+    const p = day.players.find((x) => x.id === star.id)!;
+    expect(p.expected).toBe(0);
+    expect(p.tipoff).toBeUndefined();
+    expect(p.note).toMatch(/no game today \[Fantrax shows no game: -; ESPN's schedule has one, Fantrax wins\]/);
+    expect(day.plan.starters.some((s) => s.player.id === star.id)).toBe(false);
+    // Another day's plan from this read (a dry run): Fantrax's cell is not that day's, so ESPN's schedule stands.
+    const other = planHawksDay({ ruleset, roster: postponed, sources: { ...src, ruleset }, date, fit, crosswalk, now: new Date("2026-10-20T16:00:00Z") });
+    expect(other.players.find((x) => x.id === star.id)!.expected).toBe(star.expected);
+    // Everyone else is planned as before.
+    expect(day.players.filter((x) => x.id !== star.id).map((x) => [x.name, x.expected])).toEqual(base.players.filter((x) => x.id !== star.id).map((x) => [x.name, x.expected]));
   });
 
   it("values another team exactly as the plan values the Hawks (the trade grader's two sides agree)", () => {
@@ -713,5 +759,20 @@ describe("the NBA sources' sanity checks (audit BUG-094)", () => {
     const live = { fetchedAt: now, byAthlete: new Map() };
     expect(sourceProblems({ ...good, injuries: { asOf: undefined, byAthlete: new Map() }, liveInjuries: live }, "2026-11-19", now)).toEqual([]);
     expect(sourceProblems({ ...good, schedule: [game("2026-11-20", false)], history: new Map() }, "2026-11-19", now)).toEqual([]);
+  });
+  it("say old depth charts past their limit (BUG-094's remainder); none given or fresh is no problem", () => {
+    const depth = (asOf: string | undefined) => ({ asOf, byAthlete: new Map() });
+    expect(sourceProblems({ ...good, depth: depth("2026-11-18") }, "2026-11-19", now)).toEqual([]);
+    // The same grace as the injury file: the limit and a day (a 2026-11-16 file is 77 h old at 9 AM PT on the 19th).
+    expect(sourceProblems({ ...good, depth: depth("2026-11-16") }, "2026-11-19", now)).toEqual([]);
+    expect(sourceProblems({ ...good, depth: depth("2026-11-15") }, "2026-11-19", now)).toEqual([expect.stringMatching(/the depth charts are from 2026-11-15 \(limit 72 h\)/)]);
+    expect(sourceProblems({ ...good, depth: depth(undefined) }, "2026-11-19", now)).toEqual([]);
+  });
+  it("a partial live list does not stand in for an old daily file (audit BUG-211)", () => {
+    const r = (id: string) => [id, { athleteId: id }] as unknown as [string, NbaInjuryRow];
+    const old = { asOf: "2026-11-15", byAthlete: new Map([r("a"), r("b"), r("c"), r("d")]) };
+    const live = (ids: string[]) => ({ fetchedAt: now, byAthlete: new Map(ids.map(r)) });
+    expect(sourceProblems({ ...good, injuries: old, liveInjuries: live(["a"]) }, "2026-11-19", now)).toEqual([expect.stringMatching(/injury file is from 2026-11-15 .*ESPN's live list was partial \(1 player against 4\)/)]);
+    expect(sourceProblems({ ...good, injuries: old, liveInjuries: live(["a", "b"]) }, "2026-11-19", now)).toEqual([]);
   });
 });

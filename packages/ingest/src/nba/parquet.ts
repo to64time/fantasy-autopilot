@@ -5,6 +5,7 @@
 import { parquetReadObjects } from "hyparquet";
 import { compressors } from "hyparquet-compressors";
 import type { Row } from "../csv";
+import { assertTermsChecked } from "../sources";
 
 export async function parseParquet(bytes: Uint8Array | ArrayBuffer): Promise<Row[]> {
   const file = bytes instanceof ArrayBuffer ? bytes : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -23,6 +24,7 @@ export async function parseParquet(bytes: Uint8Array | ArrayBuffer): Promise<Row
 
 /** GET a binary file (parquet) with the same user agent and timeout as fetchText. */
 export async function fetchBytes(url: string, opts: { timeoutMs?: number } = {}): Promise<{ url: string; bytes: Uint8Array; fetchedAt: Date }> {
+  assertTermsChecked(url);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 120_000);
   try {

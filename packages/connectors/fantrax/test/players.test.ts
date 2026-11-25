@@ -41,16 +41,26 @@ describe("the free-agent pool", () => {
   });
 
   it("says `truncated` when the page cap ends the read with more of the pool left (audit BUG-116)", async () => {
-    const per = 4;
+    // 17 players, 5 a page: four pages, the last one short (2).
+    const per = 5;
     const fourPages = () => new RecordedTransport({ [PLAYER_POOL_METHOD]: (d: Record<string, unknown>) => page(Number(d.pageNumber), 4, rows.slice((Number(d.pageNumber) - 1) * per, Number(d.pageNumber) * per)) });
     const cut = await fetchFreeAgents(new FantraxClient(fourPages(), "x"), { pages: 3, perPage: per });
     expect(cut).toMatchObject({ pages: 3, truncated: true, totalResults: rows.length });
     expect(cut.players).toHaveLength(3 * per);
-    // Every page read, a short last page, or Fantrax repeating a page: not truncated.
+    // Every page read, ending on Fantrax's last page or on a short page: not truncated.
     expect((await fetchFreeAgents(new FantraxClient(fourPages(), "x"), { pages: 4, perPage: per })).truncated).toBe(false);
     expect((await fetchFreeAgents(new FantraxClient(fourPages(), "x"), { pages: 9, perPage: per })).truncated).toBe(false);
+    // Fantrax repeating its first page: 5 of 17 read, so the list is not the pool (audit BUG-209; it said complete).
     const same = new RecordedTransport({ [PLAYER_POOL_METHOD]: page(1, 9, rows.slice(0, per)) });
-    expect((await fetchFreeAgents(new FantraxClient(same, "x"), { pages: 2, perPage: per })).truncated).toBe(false);
+    expect((await fetchFreeAgents(new FantraxClient(same, "x"), { pages: 2, perPage: per })).truncated).toBe(true);
+  });
+
+  it("a page shorter than asked for, with more of the pool left, is truncated too (audit BUG-209)", async () => {
+    // Fantrax serving 4 a page where 100 were asked for (it served 100 on Oct 28 2026; 50 would end the read at once).
+    const short = new RecordedTransport({ [PLAYER_POOL_METHOD]: (d: Record<string, unknown>) => page(Number(d.pageNumber), 5, rows.slice((Number(d.pageNumber) - 1) * 4, Number(d.pageNumber) * 4)) });
+    const r = await fetchFreeAgents(new FantraxClient(short, "x"), { pages: 3, perPage: 100 });
+    expect(r).toMatchObject({ pages: 1, totalResults: rows.length, truncated: true });
+    expect(r.players).toHaveLength(4);
   });
 
   it("reads Fantrax's real answer: rows under statsTable, the paging, \"(N/A)\" as no NBA team", () => {

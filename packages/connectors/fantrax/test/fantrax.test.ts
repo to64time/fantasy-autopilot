@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { requireRuleset, validateLineup } from "@fa/rules";
 import { describe, expect, it } from "vitest";
-import { buildFieldMap, CookieFantraxTransport, FantraxBrowserUnavailableError, FantraxClient, FantraxNotSentError, FantraxTransportError, ForbiddenMethodError, LoginRequiredError, nothingSent, parseRosterInfo, previewPeriod, RecordedTransport, rulesSlot, setLineup, toRulesRoster } from "../src";
+import { buildFieldMap, CookieFantraxTransport, FantraxBrowserUnavailableError, FantraxClient, FantraxNotSentError, FantraxTransportError, ForbiddenMethodError, LoginRequiredError, nothingSent, parseRosterInfo, POSITION_IDS, previewDestination, previewPeriod, RecordedTransport, rulesSlot, setLineup, toRulesRoster } from "../src";
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
 const fx = (name: string) => JSON.parse(readFileSync(join(root, "fixtures/hawks/fantrax", name), "utf8"));
@@ -332,6 +332,54 @@ describe("setLineup's guards from the audit of Nov 2026", () => {
     expect(await setLineup(new FantraxClient(answering(1, { status: 400 }), LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: false });
     expect(await setLineup(new FantraxClient(answering(3, { status: 503 }), LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true });
     expect(await setLineup(new FantraxClient(answering(3, new FantraxTransportError("closed")), LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true });
+  });
+  it("a preview moving the right players the wrong way is refused before the execute; words it does not know refuse nothing", async () => {
+    // Trent to the bench and Peterson to a slot: the same two ids, the opposite moves.
+    const inverted = custom({ preview: { lineupChanges: [{ scorerId: TRENT, text: "Active to Reserve" }, { scorerId: PETERSON, text: "Reserve to Active" }] } });
+    const res = await setLineup(new FantraxClient(inverted, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap });
+    expect(res).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/moves a player somewhere other than wanted; nothing was sent/) });
+    expect(writes(inverted).map((m) => m.data.confirm)).toEqual([true]);
+    // A named slot that is not the wanted one ("Flex to Guard" is the recording's own wording).
+    const toFlex = custom({ preview: { lineupChanges: [{ scorerId: TRENT, text: "Reserve to Flex" }, { scorerId: PETERSON, text: "Active to Reserve" }] } });
+    expect(await setLineup(new FantraxClient(toFlex, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: false });
+    // Every line of the real preview of Oct 21 2026 allows the slot its fieldMap sent the player to.
+    const realLines = JSON.parse(recorded.exchanges[0].responseHead.replace(/("scorerMap":).*$/s, '$1{}}}}]}')).responses[0].data.fantasyResponse.lineupChanges as Array<{ scorerId: string; text: string }>;
+    const sent = recorded.exchanges[0].request.msgs[0].data.fieldMap as Record<string, { posId: string; stId: string }>;
+    expect(realLines).toHaveLength(5);
+    for (const l of realLines) expect([l.text, previewDestination(l.text)]).toEqual([l.text, expect.arrayContaining([sent[l.scorerId]!.stId === "2" ? "BN" : POSITION_IDS[sent[l.scorerId]!.posId]!])]);
+    for (const text of ["Reserve to Guard", "Reserve to Starter", "moved", ""]) {
+      const t = custom({ preview: { lineupChanges: [{ scorerId: TRENT, text }, { scorerId: PETERSON, text: "Active to Reserve" }] } });
+      expect([text, await setLineup(new FantraxClient(t, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })]).toMatchObject([text, { outcome: "confirmed", posted: true }]);
+    }
+  });
+  it("an empty (null) preview or execute answer is a result, never a throw after the write (needs-confirmation 2)", async () => {
+    const answers = (preview: unknown, exec: unknown) =>
+      new RecordedTransport({ getTeamRosterInfo: () => rosterData, confirmOrExecuteTeamRosterChanges: (data: Record<string, unknown>) => (data.confirm === true ? preview : exec) });
+    expect(await setLineup(new FantraxClient(answers(null, null), LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/preview/) });
+    const okPreview = { fantasyResponse: { msgType: "CONFIRM", mainMsg, lineupChanges: changes } };
+    expect(await setLineup(new FantraxClient(answers(okPreview, null), LEAGUE, { allowWrites: true }), { ruleset, lineup: swap })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/re-read does not show every wanted slot/) });
+  });
+  it("the re-read must show the same team and period as the read before, or nothing is confirmed (needs-confirmation 2)", async () => {
+    for (const [what, patch] of [
+      ["period", (d: { displayedSelections: Record<string, unknown> }) => void (d.displayedSelections.displayedPeriod = 3)],
+      ["team", (d: { displayedSelections: Record<string, unknown> }) => void (d.displayedSelections.displayedFantasyTeamId = "z76sg6tsmo1jpsti")],
+    ] as const) {
+      const inner = custom({});
+      let reads = 0;
+      const t = {
+        posts: inner.posts,
+        post: async (url: string, body: unknown) => {
+          const r = await inner.post(url, body);
+          const method = (body as { msgs: Array<{ method: string }> }).msgs[0]!.method;
+          if (method !== "getTeamRosterInfo" || ++reads < 2) return r;
+          const json = JSON.parse(r.text);
+          patch(json.responses[0].data);
+          return { ...r, text: JSON.stringify(json) };
+        },
+      };
+      const res = await setLineup(new FantraxClient(t, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap });
+      expect([what, res]).toMatchObject([what, { outcome: "failed", posted: true, reason: expect.stringMatching(/re-read shows/) }]);
+    }
   });
 });
 

@@ -7,6 +7,7 @@ import {
   easternToInstant,
   injuriesByPlayer,
   isFresh,
+  num,
   oddsApiUrl,
   parseCsv,
   parseEcrHistoryWeekly,
@@ -26,6 +27,15 @@ import {
 } from "../src/index";
 
 const fx = (name: string) => readFileSync(new URL(`../../../fixtures/ingest/${name}`, import.meta.url), "utf8");
+
+describe("csv numbers (audit BUG-213)", () => {
+  it("reads decimals only: a blank cell is missing, not 0, and hex or words are not numbers", () => {
+    const v = (cell: string) => num({ x: cell }, "x");
+    expect([v("12"), v(" 12 "), v("-3.5"), v("+2"), v("0.5"), v(".5"), v("5."), v("1e-05"), v("2.5E3")]).toEqual([12, 12, -3.5, 2, 0.5, 0.5, 5, 1e-5, 2500]);
+    expect([v(" "), v(""), v("NA"), v(" NA "), v("0x10"), v("0b11"), v("0o7"), v("Infinity"), v("NaN"), v("1,000"), v("12abc"), v("-")]).toEqual(new Array(12).fill(undefined));
+    expect(num({}, "x")).toBeUndefined();
+  });
+});
 
 describe("schedule and lines", () => {
   const games = parseGames(parseCsv(fx("games-2026-w01-w06.csv")), 2026);
@@ -249,6 +259,68 @@ describe("fetchText", () => {
       expect((await fetchText("https://example.test/other.csv", { cacheDir: dir, cacheName: "other.csv", maxAgeMs: 60_000 })).lastModified).toBeUndefined();
       expect((await fetchText("https://example.test/other.csv", { cacheDir: dir, cacheName: "other.csv", maxAgeMs: 60_000 })).lastModified).toBeUndefined();
       expect(parseLastModified("not a date")).toBeUndefined();
+    } finally {
+      globalThis.fetch = real;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("refuses a source whose terms are unchecked, from the network and from the cache (hard rule 5; audit BUG-215)", async () => {
+    const { fetchBytes, fetchText, sourceForUrl, termsUnchecked } = await import("../src/index");
+    const { mkdtempSync, rmSync, writeFileSync: write } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = mkdtempSync(join(tmpdir(), "fa-fetch-"));
+    const real = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls++;
+      return new Response("a,b\n1,2\n", { status: 200 });
+    }) as typeof fetch;
+    try {
+      expect(Object.entries(SOURCES).filter(([, s]) => termsUnchecked(s)).map(([k]) => k)).toEqual(["ffopportunity"]);
+      const url = SOURCES.ffopportunity.url({ season: 2026 });
+      expect(sourceForUrl(url)?.key).toBe("ffopportunity");
+      expect(sourceForUrl(SOURCES.sdvNbaSchedule.url({ season: 2027 }))?.key).toBe("sdvNbaSchedule");
+      expect(sourceForUrl("https://example.test/x.csv")).toBeUndefined();
+      write(join(dir, "ffopportunity-2026.csv"), "a,b\n1,2\n");
+      await expect(fetchText(url, { cacheDir: dir, cacheName: "ffopportunity-2026.csv", maxAgeMs: 60_000 })).rejects.toThrow(/ffopportunity: its terms are unchecked/);
+      await expect(fetchBytes(SOURCES.ffopportunity.url({ season: 2027 }))).rejects.toThrow(/terms are unchecked/);
+      expect(calls).toBe(0);
+      // A source whose terms are checked is fetched as before.
+      expect((await fetchText(SOURCES.nflverseInjuries.url({ season: 2026 }), { cacheDir: dir, cacheName: "inj.csv", maxAgeMs: 0 })).text).toBe("a,b\n1,2\n");
+      expect(calls).toBe(1);
+    } finally {
+      globalThis.fetch = real;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("never caches an HTML page for a CSV, and writes the cache whole or not at all (audit BUG-214)", async () => {
+    const { fetchText } = await import("../src/index");
+    const { mkdtempSync, readdirSync, readFileSync: read, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = mkdtempSync(join(tmpdir(), "fa-fetch-"));
+    const real = globalThis.fetch;
+    let body = "a,b\n1,2\n";
+    globalThis.fetch = (async () => new Response(body, { status: 200 })) as typeof fetch;
+    try {
+      await fetchText("https://example.test/player_box_2027.csv", { cacheDir: dir, cacheName: "box.csv", maxAgeMs: 60_000 });
+      // Only the file and its meta: no temp file left behind.
+      expect(readdirSync(dir).sort()).toEqual(["box.csv", "box.csv.meta.json"]);
+      // A 200 that is an error page (a proxy, a rate limit, GitHub's outage page): refused, the good copy kept.
+      body = "﻿  <!DOCTYPE html><html><body>Unicorn!</body></html>";
+      await expect(fetchText("https://example.test/player_box_2027.csv", { cacheDir: dir, cacheName: "box.csv", maxAgeMs: 0 })).rejects.toThrow(/an HTML page, not the CSV/);
+      expect(read(join(dir, "box.csv"), "utf8")).toBe("a,b\n1,2\n");
+      expect(readdirSync(dir).sort()).toEqual(["box.csv", "box.csv.meta.json"]);
+      await expect(fetchText("https://example.test/api/data.json?x=1", { cacheDir: dir, cacheName: "data", maxAgeMs: 0 })).rejects.toThrow(/an HTML page, not the JSON/);
+      // A source that is a page (no .csv / .json) is not checked.
+      expect((await fetchText("https://example.test/wiki/2026_NBA_draft", { cacheDir: dir, cacheName: "draft.html", maxAgeMs: 0 })).text).toMatch(/Unicorn/);
+      // An error page cached before the check: a miss, fetched again.
+      const { writeFileSync: write } = await import("node:fs");
+      write(join(dir, "old.csv"), "<html>error</html>");
+      body = "a,b\n3,4\n";
+      const again = await fetchText("https://example.test/old.csv", { cacheDir: dir, cacheName: "old.csv", maxAgeMs: 60_000 });
+      expect(again).toMatchObject({ fromCache: false, text: "a,b\n3,4\n" });
     } finally {
       globalThis.fetch = real;
       rmSync(dir, { recursive: true, force: true });

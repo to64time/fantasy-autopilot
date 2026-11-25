@@ -87,8 +87,9 @@ export function parsePlayerPool(data: unknown): PlayerPoolPage {
 
 /**
  * The available players, best first by Fantrax's season score, up to `pages` pages of `perPage`: the raw first page
- * (for the archive while unverified) and every player once. `truncated` when the read stopped at the page cap with
- * more of the pool left (audit BUG-116: 300 of about 743 on Oct 28 2026), so nobody takes the list for the whole pool.
+ * (for the archive while unverified) and every player once. `truncated` when the read stopped with more of the pool
+ * left: at the page cap (audit BUG-116: 300 of about 743 on Oct 28 2026), or on a short or repeated page with fewer
+ * players than Fantrax's count (audit BUG-209), so nobody takes the list for the whole pool.
  */
 export async function fetchFreeAgents(client: FantraxClient, opts: { pages?: number; perPage?: number } = {}): Promise<{ first: unknown; players: PoolPlayer[]; pages: number; totalResults?: number; truncated: boolean }> {
   const pages = opts.pages ?? 3;
@@ -98,7 +99,8 @@ export async function fetchFreeAgents(client: FantraxClient, opts: { pages?: num
   let first: unknown;
   let read = 0;
   let total: number | undefined;
-  // True only when the loop ends on the page cap with a full last page that was not Fantrax's last.
+  // True when the loop ends on the page cap with a full last page that was not Fantrax's last, or with fewer players than
+  // Fantrax says the pool holds.
   let truncated = false;
   for (let p = 1; p <= pages; p++) {
     const data = await client.call(PLAYER_POOL_METHOD, { statusOrTeamFilter: AVAILABLE_FILTER, pageNumber: String(p), maxResultsPerPage: String(perPage), sortType: "SCORE", view: "STATS" });
@@ -117,6 +119,9 @@ export async function fetchFreeAgents(client: FantraxClient, opts: { pages?: num
     if (added === 0 || (page.totalPages !== undefined && p >= page.totalPages) || page.players.length < perPage) break;
     if (p === pages) truncated = true;
   }
+  // Fewer players than Fantrax counts in the pool: a short page (Fantrax serving fewer than asked for) or a repeated page
+  // ended the read early, so the list is not the whole pool either (audit BUG-209).
+  if (total !== undefined && players.length < total) truncated = true;
   return { first, players, pages: read, ...(total !== undefined ? { totalResults: total } : {}), truncated };
 }
 

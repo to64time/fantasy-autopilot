@@ -203,8 +203,13 @@ export function startFeatures(lines: ReturnType<typeof seasonStartLines>["player
   return { n, g, rate: g > 0 ? (82 * l!.points) / g : 0, avail: n > 0 ? Math.min(1, g / n) : 0 };
 }
 
-/** Expected points of an NBA overall pick `n` (1-60) in its career year `y`; past the fitted years, the last one. */
+/**
+ * Expected points of an NBA overall pick `n` (1-60) in its career year `y`; past the fitted years, the last one. Before
+ * his rookie season (`y` < 1) nothing, as `pickWindowValues` already counts it (audit BUG-215: it fell back to the
+ * last career year; every caller passes 1 or more).
+ */
 export function draftSlotValue(fit: DynastyFit, n: number, y: number): number {
+  if (y < 1) return 0;
   const years = fit.draft.years;
   const d = years.find((x) => x.y === y) ?? years[years.length - 1];
   if (!d) return 0;
@@ -217,6 +222,7 @@ export function draftSlotValue(fit: DynastyFit, n: number, y: number): number {
  * them, the round's spread values (`draft.round`, B1; the last career year's for a later one).
  */
 export function roundPickValue(fit: DynastyFit, round: 1 | 2, y: number): number {
+  if (y < 1) return 0;
   const spread = fit.draft.round?.years;
   if (spread?.length) {
     const row = spread.find((x) => x.y === y) ?? spread[spread.length - 1]!;
