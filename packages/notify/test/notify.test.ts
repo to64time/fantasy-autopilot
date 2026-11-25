@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ApprovalSecretError, PUSH_TIMEOUT_MS, PushFailedError, approvalSecretProblem, composeAlert, ntfyOn, ntfyRequest, postSlackMessage, sendNtfy, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
+import { ApprovalSecretError, PUSH_TIMEOUT_MS, PushFailedError, SLACK_BUTTON_VALUE_MAX, approvalSecretProblem, composeAlert, ntfyOn, ntfyRequest, postSlackMessage, sendNtfy, sendPush, signApproval, tokenActionIds, verifyApproval, verifySlackSignature } from "../src/index";
 
 /** A signing key (an empty or blank one is refused, audit BUG-040). */
 const K = "k-approval-test-key";
@@ -104,6 +104,18 @@ describe("composeAlert", () => {
     expect((approve.slack.blocks[2] as { elements: unknown[] }).elements).toHaveLength(2);
     const info = composeAlert({ ...base, mode: "info" });
     expect(info.ntfy.actions).toEqual([]);
+  });
+  it("an alert over too many moves for Slack's button values posts without its buttons, not at all (needs-confirmation 14)", () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    const big = composeAlert({ ...base, actionId: ids[0], actionIds: ids, mode: "approve" });
+    // Slack refuses a whole message whose button value is over 2,000 characters (about 36 moves in one link).
+    expect(big.slack.blocks).toHaveLength(2);
+    expect(JSON.stringify(big.slack.blocks)).toContain("approve them on the site");
+    expect(big.ntfy.actions!.map((a) => a.label)).toEqual(["Approve", "Reject"]);
+    const small = composeAlert({ ...base, actionId: ids[0], actionIds: ids.slice(0, 5), mode: "approve" });
+    const values = (small.slack.blocks[2] as { elements: Array<{ value: string }> }).elements.map((e) => e.value);
+    expect(values).toHaveLength(2);
+    expect(Math.max(...values.map((v) => v.length))).toBeLessThanOrEqual(SLACK_BUTTON_VALUE_MAX);
   });
   it("tags an alert football unless told otherwise, so a Hawks or system alert is not a football one (audit BUG-208)", () => {
     expect(composeAlert({ ...base, mode: "info" }).ntfy.tags).toEqual(["football"]);

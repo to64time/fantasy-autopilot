@@ -28,6 +28,9 @@ export interface AlertInput {
   tags?: string[];
 }
 
+/** Slack's limit on a button's value; it refuses the whole message over it. An approval link passes it at about 36 moves. */
+export const SLACK_BUTTON_VALUE_MAX = 2000;
+
 export function composeAlert(a: AlertInput): { ntfy: NtfyMessage; slack: { text: string; blocks: unknown[] } } {
   const link = (d: Decision) => `${a.approvalBaseUrl.replace(/\/$/, "")}/a/${signApproval(a.secret, { actionId: a.actionId!, actionIds: a.actionIds, decision: d, expiresAt: a.expiresAt.getTime() })}`;
   const ntfyActions: NtfyMessage["actions"] = [];
@@ -40,8 +43,12 @@ export function composeAlert(a: AlertInput): { ntfy: NtfyMessage; slack: { text:
     ntfyActions.push({ label: "Approve", url: link("approve"), kind: "http" }, { label: "Reject", url: link("reject"), kind: "http" });
     slackButtons.push({ label: "Approve", value: link("approve"), style: "primary" }, { label: "Reject", value: link("reject"), style: "danger" });
   }
+  // Links too long for Slack's buttons (a token over many moves): the DM goes without them and says where to answer,
+  // instead of Slack refusing the whole message (needs-confirmation 14 of the Nov 24 2026 audit).
+  const fits = slackButtons.every((b) => b.value.length <= SLACK_BUTTON_VALUE_MAX);
+  const slackBody = fits ? a.body : `${a.body}\n\nToo many moves for buttons here: approve them on the site's to-do.`;
   return {
     ntfy: { topic: a.ntfyTopic, title: a.title, body: a.body, priority: a.priority ?? 4, tags: a.tags ?? ["football"], actions: ntfyActions, click: a.platformUrl },
-    slack: { text: `${a.title}\n${a.body}`, blocks: slackBlocks(a.title, a.body, slackButtons) },
+    slack: { text: `${a.title}\n${slackBody}`, blocks: slackBlocks(a.title, slackBody, fits ? slackButtons : []) },
   };
 }
