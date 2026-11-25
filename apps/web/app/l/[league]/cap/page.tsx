@@ -8,7 +8,7 @@ import type { HawksContractsSnapshot } from "@/lib/contracts";
 import type { HawksOffseasonSnapshot } from "@/lib/offseason";
 import { latestReadRequest, latestSnapshot, leagueOr404 } from "@/lib/data";
 import { when } from "@/lib/format";
-import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
+import { type HawksLeagueSnapshot, picksCheckLine } from "@/lib/hawks-league";
 import { capFacts, capView } from "@/lib/hawks-trade";
 import { millions, storedRuleset } from "@/lib/today";
 
@@ -88,7 +88,9 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
           {Object.entries(page.capacity).map(([k, v]) => <span key={k}>{k.toLowerCase()} {v.used}/{v.max}</span>)}
         </div>
         {page.tradeRestrictions.length ? <p className="notes">FODS: {page.tradeRestrictions.join("; ")}</p> : null}
-        {snap.payload.from === "cap-table" ? <p className="warn">FODS&apos;s My Team page did not list every contract ({snap.payload.problem}), so the contracts below are from the {page.team ?? "team"} cap table on FODS: amounts there are cut down to the $0.1M.{snap.payload.picksFrom ? ` The picks are from the My Team read of ${when(new Date(snap.payload.picksFrom))}.` : ""}</p> : null}
+        {snap.payload.from === "cap-table" ? <p className="warn">FODS&apos;s My Team page did not list every contract ({snap.payload.problem}), so the contracts below are from the {page.team ?? "team"} cap table on FODS: amounts there are cut down to the $0.1M.</p> : null}
+        {/* The worker carries the newest listed picks whenever a read lists none, not only from the cap table. */}
+        {snap.payload.picksFrom ? <p className="notes">The picks are from the My Team read of {when(new Date(snap.payload.picksFrom))}: the newest read listed none.</p> : null}
         <p className="notes">Read from FODS {when(snap.fetchedAt)}. Nothing here is a move: every signing, release, extension and trade is yours to post on WordPress.</p>
         {read}
       </section>
@@ -113,7 +115,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
       <section className="card tight" aria-labelledby="picks">
         <h2 id="picks" className="eyebrow" style={{ margin: "0 8px 8px" }}>Draft picks · {page.picks.length}</h2>
         {!facts.stepien ? <p className="notes" style={{ margin: "0 8px 8px" }}>Stepien rule not checked: {rs ? "the ruleset this read was made with has no cap block that applies it" : "the rules stored with this read no longer load"}.</p> : facts.stepien.gaps.length ? <p className="bad" style={{ margin: "0 8px" }}>Stepien: no 1st-round pick in {facts.stepien.gaps.map((g) => g.join(" or ")).join("; ")}.</p> : <p className="notes" style={{ margin: "0 8px 8px" }}>Stepien rule met: a 1st-round pick in every two consecutive drafts through {facts.stepien.through}.</p>}
-        {picksCheck ? picksCheck.agree ? <p className="notes" style={{ margin: "0 8px 8px" }}>Fantrax lists the same picks (checked in the nightly league map against this FODS read).</p> : <p className="warn" style={{ margin: "0 8px 8px" }}>Fantrax and FODS differ on your picks: only on Fantrax {picksCheck.onlyFantrax.join(", ") || "none"}; only on FODS {picksCheck.onlyFods.join(", ") || "none"}. FODS is the league&apos;s record for the Stepien status; check both sites.</p> : null}
+        {picksCheck ? <p className={picksCheckLine(picksCheck).tone} style={{ margin: "0 8px 8px" }}>{picksCheckLine(picksCheck).text}</p> : null}
         <div className="scroll">
           <table>
             <thead><tr><th scope="col">Draft</th><th scope="col">Round</th><th scope="col">From</th><th scope="col">Stepien (FODS)</th></tr></thead>

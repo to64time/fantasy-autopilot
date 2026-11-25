@@ -73,6 +73,7 @@ const EXCEPTION_TITLES: Record<string, string> = {
   "unverified-write": "A save could not be confirmed",
   "page-changed": "The site's page changed",
   "browser-unavailable": "The cloud browser could not be reached",
+  "fods-read-failed": "The FODS salary read is failing",
 };
 
 export function exceptionTitle(kind: string): string {

@@ -10,7 +10,7 @@ import { type HawksFreeAgentsSnapshot, likedFreeAgents, signingDrafts } from "@/
 import { latestSnapshot, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
 import { signed, when } from "@/lib/format";
-import { type HawksLeagueSnapshot, IDEA_TIMELINES, LEAGUE_SHAPES, type LeagueFilters, deadlinesFrom, hawksTradeRows, leagueFilterQuery, openLeagueIdeas, parseLeagueFilters, talkIdeas } from "@/lib/hawks-league";
+import { type HawksLeagueSnapshot, IDEA_TIMELINES, LEAGUE_SHAPES, type LeagueFilters, deadlinesFrom, hawksTradeRows, leagueFilterQuery, openLeagueIdeas, parseLeagueFilters, picksCheckLine, talkIdeas } from "@/lib/hawks-league";
 import { actUrl } from "@/lib/act";
 import { type HawksOffseasonSnapshot, nextSummerLine } from "@/lib/offseason";
 
@@ -198,7 +198,7 @@ export default async function League({ params, searchParams }: { params: Promise
         <ul className="notes">
           <li>Now / Later: the rank of each team&apos;s lineup-weighted value this season (rest of season) and over the next four (weighted 0.7 / 0.9 / 1.0 / 1.0, the same season weights as your trade grades; the aging and draft-slot curves, docs/NBA-DYNASTY.md). Timeline: the top 10 now are contenders, the bottom 10 rebuilders (a rule of thumb, not fitted).</li>
           <li>Needs: the slots (2 G, 2 F, C) where a team&apos;s best players this season rank in the league&apos;s bottom 8. Payroll and aprons come with FODS&apos;s Rosters page. Says: what the owner posted on the league&apos;s Slack in the last 30 days (League talk below).</li>
-          <li>Picks: every pick the team owns seven drafts out, as Fantrax lists them (the same list as FODS&apos;s My Team for the Hawks, Oct 20-21); #n ranks the league by the picks&apos; window value by round (the round&apos;s outcome spread since Nov 5 2026, nba-dynasty-v1.2; the original team&apos;s timeline is a note on the Trades page, never a change to the value). Hover for each draft&apos;s origins. &quot;Stepien&quot; marks two consecutive drafts with no 1st. A pick appears as the best asset when it beats every player on the roster.{s.picksCheck ? s.picksCheck.agree ? " Your own picks on Fantrax agree with FODS." : ` Your picks on Fantrax DIFFER from FODS (only Fantrax: ${s.picksCheck.onlyFantrax.join(", ") || "none"}; only FODS: ${s.picksCheck.onlyFods.join(", ") || "none"}); FODS is the source for the Stepien lock status, check both.` : ""}</li>
+          <li>Picks: every pick the team owns seven drafts out, as Fantrax lists them (the same list as FODS&apos;s My Team for the Hawks, Oct 20-21); #n ranks the league by the picks&apos; window value by round (the round&apos;s outcome spread since Nov 5 2026, nba-dynasty-v1.2; the original team&apos;s timeline is a note on the Trades page, never a change to the value). Hover for each draft&apos;s origins. &quot;Stepien&quot; marks two consecutive drafts with no 1st. A pick appears as the best asset when it beats every player on the roster.{s.picksCheck ? ` ${picksCheckLine(s.picksCheck).text}` : ""}</li>
           {s.standingsError ? <li className="warn">Standings not read: {s.standingsError}</li> : null}
         </ul>
       </section>

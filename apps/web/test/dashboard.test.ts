@@ -3,7 +3,7 @@ import { describeFreshness, executorChip } from "../lib/freshness";
 import { actionLabel, ago, pct, periodLabel, signed, statusLabel, when } from "../lib/format";
 import { lineupRowToShow, nextOpponents, opponentOf, ordinal, playoffRace, playoffTable, recordText, sortLineup, swingPlayers } from "../lib/nfl";
 import { isEmptyEdit, parseSettingsForm } from "../lib/settings-form";
-import { buildTodo, headline, moveGain, moveTitle, readableNote, waitingByLeague } from "../lib/todo";
+import { buildTodo, exceptionTitle, headline, moveGain, moveTitle, readableNote, waitingByLeague } from "../lib/todo";
 
 const now = new Date("2026-10-23T03:40:00Z"); // Thu Oct 22, 8:40 PM Pacific
 const leagues = [{ id: "hypeseason", name: "HypeSeason", platform: "yahoo" }, { id: "hawks", name: "Atlanta Hawks", platform: "fantrax" }];
@@ -67,6 +67,10 @@ describe("the to-do list", () => {
     expect(readableNote("held: page unavailable")).toBe("held: page unavailable");
     expect(readableNote("x".repeat(300), 20)).toHaveLength(20);
     expect(readableNote("bad [{not json")).toBe("bad [{not json");
+  });
+
+  it("names the FODS read failing (the worker's non-blocking exception, audit BUG-177)", () => {
+    expect(exceptionTitle("fods-read-failed")).toBe("The FODS salary read is failing");
   });
 
   it("counts an exception with no league on every league's card, as the headline does (audit BUG-231)", () => {

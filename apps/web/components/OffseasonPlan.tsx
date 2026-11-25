@@ -63,7 +63,7 @@ export function OffseasonPlan({ plan }: { plan: HawksOffseasonSnapshot }) {
             ))}</tbody>
           </table>
         </div>
-        <p className="notes" style={{ margin: "8px 8px 0" }}>G-League contracts are shown but not counted in the payroll (FODS leaves them out; ruleset provision g-league-salaries). Every option, QO, renouncement and re-signing is yours to make and post on WordPress, through the player&apos;s agent where the CBA says so.</p>
+        <p className="notes" style={{ margin: "8px 8px 0" }}>G-League contracts are shown but not counted in the payroll (FODS leaves them out; ruleset provision g-league-salaries); two-way contracts are left out too, except a third-year cap hold. Every option, QO, renouncement and re-signing is yours to make and post on WordPress, through the player&apos;s agent where the CBA says so.</p>
       </section>
 
       <section className="card tight" aria-labelledby="off-picks">
@@ -103,7 +103,11 @@ export function OffseasonPlan({ plan }: { plan: HawksOffseasonSnapshot }) {
               ))}</tbody>
             </table>
           </div>
-        ) : <p className="empty" style={{ margin: "0 8px" }}>{plan.teamsRead ? "No contract in the league ends this season with a hold or a QO." : "No cap tables read yet: the free-agent class comes from every team's cap table (monthly)."}</p>}
+        ) : plan.teamsRead ? <p className="empty" style={{ margin: "0 8px" }}>No contract in the league ends this season with a hold or a QO.</p>
+          : plan.sources.capTablesAt ? (
+            // Cap tables were read, but no team could be valued (the league map had no values): the plan's notes say why.
+            <div className="empty" style={{ margin: "0 8px" }}>No free agent could be valued from the cap tables read {when(new Date(plan.sources.capTablesAt))}:<ul className="notes" style={{ margin: 0, paddingLeft: 18 }}>{plan.notes.map((n) => <li key={n}>{n}</li>)}</ul></div>
+          ) : <p className="empty" style={{ margin: "0 8px" }}>No cap tables read yet: the free-agent class comes from every team&apos;s cap table (monthly).</p>}
         <p className="notes" style={{ margin: "8px 8px 0" }}>From {plan.teamsRead} teams&apos; cap tables; the price is his worth at the league&apos;s going rate, the fit against the plan&apos;s cap room on this season&apos;s lines, else the MLE. Plan built {when(new Date(plan.generatedAt))}.</p>
       </section>
     </>

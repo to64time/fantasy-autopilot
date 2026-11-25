@@ -14,7 +14,7 @@ import type { IdeaTalk } from "@fa/planner/nba-league-talk";
 import { matchesNote } from "@fa/planner/trade-notes";
 import { and, eq, inArray } from "drizzle-orm";
 import type { DynastyPayload } from "./hawks-trade";
-import { siteDay } from "./site-time";
+import { siteDay, siteStamp } from "./site-time";
 import { alreadyDraftedText, liveDraft, redraftAfter, redraftNote } from "./drafts";
 
 export interface HawksLeagueSnapshot {
@@ -31,8 +31,12 @@ export interface HawksLeagueSnapshot {
   /** Each with the team's Slack talk when it bears on it (a team shopping a player we would get comes first). */
   ideas: Array<LeagueIdea & { talk?: IdeaTalk }>;
   values: Record<string, { teamId: string; teamName: string; date: string; model: string; ros: Array<{ id: string; name: string; gamesRemaining: number; perGame: number; pPlay: number; ros: number; horizonGames: number; horizon: number; note: string }>; players: Array<{ id: string; name: string; positions: string[]; status: "active" | "reserve" | "ir" | "minors" }>; unmatched: string[]; dynasty?: DynastyPayload; picks?: Array<{ year: number; round: 1 | 2; from: string; fromTeamId: string }> }>;
-  /** My Fantrax picks against FODS's My Team page, when FODS has been read. */
-  picksCheck?: { fodsReadAt: string; agree: boolean; onlyFantrax: string[]; onlyFods: string[] };
+  /**
+   * My Fantrax picks against FODS's My Team page, when FODS has been read. `carried`: FODS's picks are those of the read
+   * at `fodsReadAt`, carried because a newer read listed none; `fodsListedNone`: FODS listed no picks, so nothing was
+   * compared and `note` says so.
+   */
+  picksCheck?: { fodsReadAt: string; agree: boolean; onlyFantrax: string[]; onlyFods: string[]; carried?: true; fodsListedNone?: true; note?: string };
   failures: Array<{ teamId: string; name: string; error: string }>;
   salaries: { mine?: string; rosters?: string };
   calendar: HawksCalendar;
@@ -107,6 +111,18 @@ export function openLeagueIdeas<T extends LeagueIdea>(ideas: readonly T[], trade
 export function talkIdeas<T extends LeagueIdea>(ideas: readonly T[], tradeRows: ReadonlyArray<{ payload: unknown }>, declined: LeagueSettings["declinedTrades"], team: string | undefined, nameOf: (id: string) => string | undefined): T[] {
   const open = new Set(openLeagueIdeas(ideas, tradeRows, declined, team ? { team } : {}, nameOf));
   return ideas.filter((i) => open.has(i) || ((!team || i.teamId === team) && tradeRows.some((r) => sameLeagueTrade(r.payload, i))));
+}
+
+/**
+ * The picks check in words, for the Cap page and the League map: the same, different (each side's extras), or, when
+ * FODS listed none, the worker's note rather than a "differ" with nothing on either side; and when FODS's picks were
+ * carried from an earlier read, which read (Pacific time).
+ */
+export function picksCheckLine(pc: NonNullable<HawksLeagueSnapshot["picksCheck"]>): { tone: "notes" | "warn"; text: string } {
+  const from = pc.carried ? ` FODS's picks are from its read of ${siteStamp(pc.fodsReadAt)}.` : "";
+  if (pc.fodsListedNone) return { tone: "warn", text: `${pc.note ?? "FODS's My Team listed no picks, so they were not compared with Fantrax's."}${from}` };
+  if (pc.agree) return { tone: "notes", text: `Fantrax lists the same picks as FODS (checked in the nightly league map).${from}` };
+  return { tone: "warn", text: `Fantrax and FODS differ on your picks: only on Fantrax ${pc.onlyFantrax.join(", ") || "none"}; only on FODS ${pc.onlyFods.join(", ") || "none"}. FODS is the league's record for the Stepien status; check both sites.${from}` };
 }
 
 /** The calendar's dated deadlines from today on, soonest first, each with its days left. */
