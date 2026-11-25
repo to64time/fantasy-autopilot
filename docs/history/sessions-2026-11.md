@@ -38,6 +38,9 @@ entries as they were written.
   `approvedSinceLastPass` race (a delay, not a lost move); the draft-name coverage (11).
 - **Checks on the merged branch:** `pnpm typecheck` clean (root and `apps/web`); `pnpm test` 183 files, 1,763 passing,
   5 skipped (the audit's baseline 178 / 1,604).
+- Kyle (multiple choice, about 6:50 PM PST): **"Open PR and merge it"**; **"Run the count-only check"** for an
+  earlier leak of the FODS login (one read-only SELECT of counts: 0 of 33 `read_requests` notes and 0 of 9 exceptions
+  held a Playwright call log or `fill(`); **"Keep auto-reject"** for a clearly losing over-limit offer.
 - Migrations 0011 (index) and 0012 (lifecycle triggers). Not run: the crosswalk rebuild and the NFL backtest (need the
   raw downloads); no production query, no deploy, no request to any site.
 

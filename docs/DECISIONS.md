@@ -364,3 +364,7 @@ Kept verbatim so nothing of the old wording is lost.
 - `mcp__Supabase__execute_sql` pre-approved in `.claude/settings.json` (needs-confirmation 15): **"Keep as is"** (his
   Oct 29 rule stands).
 - BUG-119 / 120 / 122 stay deferred for the H0 backtest (his Nov 19 decision; not asked again).
+- After the fixes (about 6:50 PM PST, multiple choice): the branch, **"Open PR and merge it"** (on the local checks;
+  CI cannot start until Dec 1); the production check for an earlier FODS login leak (#1), **"Run the count-only
+  check"** (counts only: 0 of 33 read-request notes and 0 of 9 exceptions carried a Playwright call log); a clearly
+  losing over-limit offer, **"Keep auto-reject"** (only the others come to him; `@fa/planner` `trades.ts`).

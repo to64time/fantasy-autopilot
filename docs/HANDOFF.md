@@ -26,7 +26,6 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Waiting on Kyle
 - **Ask the commissioner:** how to decline Topic before Nov 30; Dec 31 or Jan 15 for the trade deadline; whether dead
   money and a declined option's cap hold count in next season's totals.
-- **Say whether to open a PR** for `claude/kind-dirac-e6053b` and merge it (the web fixes go live with Vercel on merge).
 - **Deploy `main` from his PC** (PowerShell, typed by him): `cd $HOME\fantasy-autopilot; git pull; pnpm install;
   cd apps\worker; pnpm run deploy` (with `TRIGGER_PROJECT_REF` set, SETUP §2); then the migrations, on the PC
   `$env:DATABASE_URL='<uri>'; pnpm db:seed` (or Actions → Set up database after Dec 1).
