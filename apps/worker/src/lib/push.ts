@@ -176,10 +176,9 @@ export async function releaseHeld(
   let sent = 0;
   let failed = 0;
   for (const b of batches) {
+    let outcome: PushOutcome;
     try {
-      const outcome = await deps.send(b.message, b.target);
-      await markNoticesSent(db, b.ids, outcome, new Date());
-      sent += b.ids.length;
+      outcome = await deps.send(b.message, b.target);
     } catch (e) {
       await releaseHeldClaim(db, b.ids.map((id) => ({ id, heldUntil: heldAt.get(id) ?? now })), (e as Error).message).catch(() => undefined);
       // Every channel refused the held push: each is on the to-do (audit BUG-084).
@@ -187,7 +186,19 @@ export async function releaseHeld(
       await noteChannelHealth(db, { delivered: [], failed: refused?.length ? refused : [{ channel: "every", error: (e as Error).message }] });
       deps.warn?.("held push not sent; the next sweep tries again", { title: b.message.ntfy.title, error: (e as Error).message });
       failed += b.ids.length;
+      continue;
     }
+    // It went out: a mark that fails is tried once more, and is never read as a failed send (the claim used to be handed
+    // back, so the next sweep sent the push again, and an "every channel" exception was opened for a push that was sent).
+    // If both fail, the claim keeps it from going out again until it runs out.
+    try {
+      await markNoticesSent(db, b.ids, outcome, new Date());
+    } catch {
+      await markNoticesSent(db, b.ids, outcome, new Date()).catch((e: unknown) =>
+        deps.warn?.("held push sent but not marked sent; its claim holds it for 10 minutes", { title: b.message.ntfy.title, error: (e as Error).message }),
+      );
+    }
+    sent += b.ids.length;
   }
   return { sent, failed };
 }
