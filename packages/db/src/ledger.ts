@@ -249,7 +249,7 @@ export async function restampOpenAction(
       .update(actions)
       .set({ explanation: input.explanation, provenance: input.provenance, ...(input.approvalExpiresAt !== undefined ? { approvalExpiresAt: input.approvalExpiresAt } : {}), updatedAt: new Date() })
       .where(and(eq(actions.id, input.actionId), inArray(actions.status, ["proposed", "awaiting_approval", "alerted"])))
-      .returning({ id: actions.id, status: actions.status });
+      .returning();
     if (!row) return false;
     const restamped = { snapshotIds: input.provenance.snapshotIds ?? [], ...(input.approvalExpiresAt !== undefined ? { approvalExpiresAt: input.approvalExpiresAt?.toISOString() ?? null } : {}) };
     await tx.insert(actionEvents).values({ id: randomUUID(), actionId: row.id, fromStatus: row.status, toStatus: row.status, actor: input.actor ?? "planner", note: null, data: { restamped } });
@@ -430,6 +430,6 @@ export async function clearPause(db: Db, id: string, opts: { leagueId?: string }
     .update(pauses)
     .set({ clearedAt: new Date() })
     .where(and(eq(pauses.id, id), isNull(pauses.clearedAt), opts.leagueId !== undefined ? or(eq(pauses.leagueId, opts.leagueId), isNull(pauses.leagueId)) : undefined))
-    .returning({ id: pauses.id });
+    .returning();
   return cleared.length > 0;
 }

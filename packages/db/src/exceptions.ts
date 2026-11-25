@@ -66,7 +66,7 @@ export async function resolveException(db: Db, id: string, resolution: string, s
     .update(exceptions)
     .set({ status, resolvedAt: new Date(), resolution })
     .where(and(eq(exceptions.id, id), eq(exceptions.status, "open")))
-    .returning({ id: exceptions.id });
+    .returning();
   return changed.length > 0;
 }
 
