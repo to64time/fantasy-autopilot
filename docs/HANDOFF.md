@@ -13,7 +13,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   BUG-159..233, all fixed with tests; Session 4o). Includes the High ones: the FODS login can no longer reach a note or
   log (#1); a held Yahoo lineup no longer replaces a newer approved one (#2); a blank injury-report row no longer hides
   Yahoo's Out / IR (#3); a failed ESPN read no longer 500s the Hawks page (#4). Local checks on the merged branch:
-  typecheck clean; the full suite's count is in the session log.
+  typecheck clean; 183 test files, 1,763 passing, 5 skipped (the audit's baseline: 178 / 1,604).
 - It brings **two migrations**: 0011 (an index) and 0012 (the ledger lifecycle enforced in the database: a confirm
   needs a platform ref). The code does not depend on them; apply them after the worker deploy.
 - **Merged, not deployed:** PR #146 (the cap-table stand-in, the 2027 offseason planner). Production stays `8a25430`.

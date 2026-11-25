@@ -36,6 +36,8 @@ entries as they were written.
   `firstLegal`'s 40 candidates; Stepien between the June draft and the hand roll; two-ways in the main-roster count;
   `normalizeNbaName` folding Đ / ł / ø (a model-rule change); watchdog pushes in quiet hours (a London Sunday); the
   `approvedSinceLastPass` race (a delay, not a lost move); the draft-name coverage (11).
+- **Checks on the merged branch:** `pnpm typecheck` clean (root and `apps/web`); `pnpm test` 183 files, 1,763 passing,
+  5 skipped (the audit's baseline 178 / 1,604).
 - Migrations 0011 (index) and 0012 (lifecycle triggers). Not run: the crosswalk rebuild and the NFL backtest (need the
   raw downloads); no production query, no deploy, no request to any site.
 
