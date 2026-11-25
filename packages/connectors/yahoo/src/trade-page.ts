@@ -312,7 +312,7 @@ export function buildProposeBody(form: ProposeForm, wanted: { players: readonly 
  * choices and one button that sends. Returns its action and body, or undefined when the response is
  * not such a page.
  */
-export function confirmationStep(html: string): { action?: string; body: URLSearchParams } | undefined {
+export function confirmationStep(html: string): { action?: string; method: string; body: URLSearchParams } | undefined {
   const form = parseProposeForm(html);
   if (!form || form.choices.length) return undefined;
   const send = form.submits.filter((s) => /send|confirm|propose|submit/i.test(`${s.label} ${s.name} ${s.value}`) && !/cancel|back|edit/i.test(s.label));
@@ -320,5 +320,5 @@ export function confirmationStep(html: string): { action?: string; body: URLSear
   const body = new URLSearchParams();
   for (const f of form.fields) body.append(f.name, f.value);
   if (send[0]!.name) body.append(send[0]!.name, send[0]!.value);
-  return { action: form.action, body };
+  return { action: form.action, method: form.method, body };
 }

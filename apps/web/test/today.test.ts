@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
 import type { TalkPost } from "@fa/planner/nba-league-talk";
 import { conferenceRace } from "@fa/planner/nba-race";
-import { CAP_STALE_MS, millions, abbrev, callSegments, games, lastName, lotteryLine, ordinal, raceGap, shortTitle, teamColor, lineupState, shortDate, teamLabel, dayFlag, daysTo, myInjuries, nflInjuries, plainSlack, standingsAround, tabLabel, tabOrder, talkForMe, wl } from "../lib/today";
+import { requireRuleset } from "@fa/rules";
+import { CAP_STALE_MS, millions, abbrev, callSegments, games, lastName, lotteryLine, ordinal, raceGap, shortTitle, teamColor, lineupState, shortDate, teamLabel, dayFlag, daysTo, hawksPlanView, liveInjuryList, myInjuries, storedRuleset, nflInjuries, plainSlack, standingsAround, tabLabel, tabOrder, talkForMe, wl } from "../lib/today";
 
 const post = (p: Partial<TalkPost> & { id: string; at: string }): TalkPost => ({
   channel: { id: "C1", name: "general", kind: "channel" },
@@ -48,6 +50,42 @@ describe("the app's team pages (Step 4, Nov 21 2026)", () => {
       { name: "Same Name", slot: "G" },
     ];
     expect(myInjuries(players, rows).map((r) => [r.name, r.slot])).toEqual([["Precious Achiuwa", "C"], ["Bench Guy", "BN"]]);
+  });
+
+  it("reads a failed ESPN live read as no list and names its error, never a crash (audit BUG-162)", () => {
+    const players = [{ name: "Precious Achiuwa", athleteId: "1", slot: "C" }];
+    // As hawks-daily stores a failed read: no `rows` (lib/hawks.ts loadEspnLiveInjuries).
+    const failed = liveInjuryList({ fetchedAt: "2026-11-19T17:00:00.000Z", error: "HTTP 403" });
+    expect(failed).toEqual({ rows: [], error: "HTTP 403" });
+    expect(myInjuries(players, failed.rows)).toEqual([]);
+    expect(liveInjuryList({ fetchedAt: "2026-11-19T17:00:00.000Z", error: "unrecognized answer", raw: "{}" }).error).toBe("unrecognized answer");
+    // A payload of any other shape is no list either.
+    for (const p of [null, undefined, "x", 3, [], { rows: "nope" }, { rows: null }]) expect(liveInjuryList(p)).toEqual({ rows: [], error: "no list in the read" });
+    // A good read: the rows, rows without a name left out.
+    const good = liveInjuryList({ fetchedAt: "2026-11-19T17:00:00.000Z", players: 2, rows: [{ name: "Achiuwa", athleteId: "1", status: "Out" }, null, { athleteId: "9" }] });
+    expect(good).toEqual({ rows: [{ name: "Achiuwa", athleteId: "1", status: "Out" }] });
+    expect(myInjuries(players, good.rows).map((r) => r.name)).toEqual(["Precious Achiuwa"]);
+  });
+
+  it("labels yesterday's Hawks plan as the last plan, never tonight's, and never in the green tone (audit BUG-167)", () => {
+    const saved = { status: "confirmed", updatedAt: new Date("2026-11-23T23:05:00Z") }; // 3:05 PM PST Nov 23
+    const plan = { date: "2026-11-23", games: 9, moves: [] };
+    // The same Pacific day: tonight's plan, the save in green with its time.
+    const tonight = hawksPlanView(plan, saved, new Date("2026-11-24T05:00:00Z")); // 9 PM PST Nov 23
+    expect(tonight).toEqual({ stale: false, heading: "Tonight", line: "Lineup saved on Fantrax at 3:05 PM PST · 9 NBA games today", tone: "good" });
+    // The next morning before the 9 AM run, or a day whose runs all stopped at a sign-in: the last plan, dated.
+    const nextDay = hawksPlanView(plan, saved, new Date("2026-11-24T18:00:00Z")); // 10 AM PST Nov 24
+    expect(nextDay.stale).toBe(true);
+    expect(nextDay.heading).toBe("Last plan · Nov 23: no plan today");
+    expect(nextDay.line).toBe("Lineup saved on Fantrax Nov 23, 3:05 PM PST · 9 NBA games that day");
+    expect(nextDay.line).not.toMatch(/today/);
+    expect(nextDay.tone).toBe("warn");
+    expect(hawksPlanView(plan, { status: "failed", updatedAt: null }, new Date("2026-11-25T18:00:00Z")).tone).toBe("warn");
+    expect(hawksPlanView(plan, { status: "failed", updatedAt: null }, new Date("2026-11-23T18:00:00Z")).tone).toBe("bad");
+    expect(hawksPlanView({ ...plan, moves: [{}] }, undefined, new Date("2026-11-23T18:00:00Z")).line).toBe("Lineup changes planned · 9 NBA games today");
+    expect(hawksPlanView(plan, undefined, new Date("2026-11-23T18:00:00Z"))).toMatchObject({ line: "No lineup change needed · 9 NBA games today", tone: "muted" });
+    // A plan dated the next Eastern day (a run after 9 PM PT) is not stale.
+    expect(hawksPlanView({ ...plan, date: "2026-11-24" }, undefined, new Date("2026-11-24T05:30:00Z")).stale).toBe(false);
   });
 
   it("takes Slack's markup out of a preview", () => {
@@ -141,5 +179,19 @@ describe("the East race's words (Kyle, Nov 21 2026)", () => {
   it("writes ordinals and half games", () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st", "111th"]);
     expect([0, 2, 2.5].map(games)).toEqual(["0", "2", "2.5"]);
+  });
+});
+
+describe("a ruleset stored with a snapshot (audit section 5, item 9)", () => {
+  it("is read without throwing: a ruleset the site's schema no longer accepts is none, and the page degrades", () => {
+    const stored = JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")) as Record<string, unknown>;
+    expect(storedRuleset(stored)?.cap?.season).toBeDefined();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // A snapshot written before a field became required, or anything else.
+    const { scoring: _dropped, ...older } = stored;
+    expect(() => requireRuleset(older)).toThrow(/Invalid ruleset/); // what the pages called: a 500
+    for (const x of [older, {}, null, undefined, "x"]) expect(storedRuleset(x, "fods-my-team")).toBeUndefined();
+    expect(String(log.mock.calls[0]?.[0])).toMatch(/fods-my-team/);
+    log.mockRestore();
   });
 });

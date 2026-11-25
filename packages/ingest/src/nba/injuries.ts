@@ -29,8 +29,8 @@ const FANTASY: Record<string, NbaInjuryStatus> = { OUT: "OUT", GTD: "GTD", OFS: 
 /** ESPN's own status, read when a row has no fantasy status (the daily file and the live list alike: audit BUG-082). */
 const LIVE_STATUS: Record<string, NbaInjuryStatus> = { out: "OUT", "day-to-day": "GTD", "out for season": "OFS", suspension: "OUT", suspended: "OUT" };
 
-function day(v: string | undefined): string | undefined {
-  if (!v) return undefined;
+function day(v: unknown): string | undefined {
+  if (typeof v !== "string" || !v) return undefined;
   const m = v.match(/^\d{4}-\d{2}-\d{2}/);
   return m ? m[0] : undefined;
 }
@@ -84,17 +84,23 @@ export function parseEspnLiveInjuries(json: unknown, fetchedAt: Date): NbaLiveIn
   const teams = (json as { injuries?: unknown })?.injuries;
   if (!Array.isArray(teams)) return undefined;
   const out: NbaLiveInjury[] = [];
-  for (const team of teams as Array<Record<string, unknown>>) {
-    const entries = team?.injuries;
+  // Never throws on an odd entry (audit BUG-168): anything not an object is skipped, every field is type-checked.
+  const isObject = (v: unknown): v is Record<string, any> => typeof v === "object" && v !== null && !Array.isArray(v);
+  for (const team of teams as unknown[]) {
+    if (!isObject(team)) continue;
+    const entries = team.injuries;
     if (!Array.isArray(entries)) continue;
     const teamId = Number(team.id);
-    for (const e of entries as Array<Record<string, any>>) {
-      const athlete = (e?.athlete ?? {}) as Record<string, any>;
-      const links = Array.isArray(athlete.links) ? (athlete.links as Array<{ href?: string }>) : [];
-      const athleteId = (athlete.id !== undefined ? String(athlete.id) : undefined) ?? links.map((l) => l?.href?.match(/\/id\/(\d+)/)?.[1]).find(Boolean);
+    for (const e of entries as unknown[]) {
+      if (!isObject(e)) continue;
+      const athlete = isObject(e.athlete) ? e.athlete : {};
+      const links = Array.isArray(athlete.links) ? (athlete.links as unknown[]) : [];
+      const ownId = typeof athlete.id === "string" || typeof athlete.id === "number" ? String(athlete.id) : undefined;
+      const athleteId = ownId || links.map((l) => (isObject(l) && typeof l.href === "string" ? l.href.match(/\/id\/(\d+)/)?.[1] : undefined)).find(Boolean);
       if (!athleteId) continue;
-      const details = (e.details ?? {}) as Record<string, any>;
-      const fantasy = String(details.fantasyStatus?.abbreviation ?? details.fantasyStatus?.description ?? "").toUpperCase();
+      const details = isObject(e.details) ? e.details : {};
+      const fs = isObject(details.fantasyStatus) ? details.fantasyStatus : {};
+      const fantasy = String(fs.abbreviation ?? fs.description ?? "").toUpperCase();
       const status = String(e.status ?? "");
       const updatedAt = typeof e.date === "string" && !Number.isNaN(Date.parse(e.date)) ? new Date(e.date) : undefined;
       out.push({
@@ -102,10 +108,10 @@ export function parseEspnLiveInjuries(json: unknown, fetchedAt: Date): NbaLiveIn
         athleteId,
         name: String(athlete.displayName ?? ""),
         team: Number.isFinite(teamId) ? ESPN_TEAM_IDS[teamId] : undefined,
-        position: String(athlete.position?.abbreviation ?? ""),
+        position: String((isObject(athlete.position) ? athlete.position.abbreviation : undefined) ?? ""),
         status,
         fantasyStatus: FANTASY[fantasy] ?? LIVE_STATUS[status.trim().toLowerCase()] ?? "unknown",
-        returnDate: day(details.returnDate),
+        returnDate: day(typeof details.returnDate === "string" ? details.returnDate : undefined),
         injury: [details.side, details.type].filter((x) => typeof x === "string" && x).join(" ") || undefined,
         comment: typeof e.shortComment === "string" ? e.shortComment : undefined,
         updatedAt,

@@ -56,7 +56,7 @@ describe("executor wakeups", () => {
     const nfl2 = await alerted(db, "hypeseason", 2);
     await applyDecision(db, { actionIds: [nfl2], decision: "approve", actor: "kyle:slack" });
     expect(await approvedSinceLastPass(db, "hypeseason")).toBe(true);
-    await transition(db, { actionId: nfl2, from: "submitted", to: "confirmed", actor: "executor:yahoo" });
+    await transition(db, { actionId: nfl2, from: "submitted", to: "confirmed", actor: "executor:yahoo", platformRef: "re-read" });
     expect(await approvedSinceLastPass(db, "hypeseason")).toBe(false);
     await close();
   });

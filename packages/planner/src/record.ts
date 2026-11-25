@@ -3,7 +3,7 @@
  * Week 6 log shows exactly what the system would have done, when, and from which inputs.
  * Recording twice for the same plan contents is a no-op thanks to the idempotency key.
  */
-import { type ActionStatus, SITE_ACTOR, periodKey } from "@fa/core";
+import { type ActionStatus, isKyleActor, periodKey } from "@fa/core";
 import type { Action, Db, EndingEvent } from "@fa/db";
 import { actionEvents, actions as actionsTable, mayHaveReachedPlatform, recordIntent, rejectedByKyle, restampOpenAction, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
@@ -29,7 +29,7 @@ export interface RecordedPlan {
    * the ladder says (a valuable player's drop).
    */
   actions: Array<{ id: string; type: string; created: boolean; summary: string; status: ActionStatus; reopenedFrom?: string; approval?: string }>;
-  /** Older pickup rows still waiting on Kyle that this plan's pickups replaced (cancelled; audit BUG-132). */
+  /** Older pickup rows still waiting on Kyle that this plan no longer proposes (cancelled; audit BUG-132, BUG-195). */
   superseded?: string[];
 }
 
@@ -37,14 +37,13 @@ const PICKUP_TYPES = ["add", "add_drop", "waiver_claim"] as const;
 const WAITING: ActionStatus[] = ["proposed", "awaiting_approval", "alerted"];
 
 /**
- * A plan's pickups close the period's older pickup rows still waiting on Kyle (proposed, alerted, awaiting approval)
- * that add or drop the same player as one of them and that this plan no longer proposes: a stream of A for X, then a
- * plan that streams B for X, leaves only B approvable (audit BUG-132; lineups are superseded the same way). Rows Kyle
- * built himself on the site, and approved ones (`submitted`), are left alone.
+ * A plan closes the period's older pickup rows still waiting on Kyle (proposed, alerted, awaiting approval) that it no
+ * longer proposes: a stream of A for X, then a plan that streams B for X, leaves only B approvable (audit BUG-132;
+ * lineups are superseded the same way), and a pickup whose edge is gone loses its Approve button too, shared player or
+ * not (audit BUG-195). Rows Kyle built or answered himself on the site, and approved ones (`submitted`), are left alone.
  */
 async function supersedePickups(db: Db, plan: Plan, recorded: RecordedPlan["actions"], actor: string): Promise<string[]> {
   const mine = plan.intents.map((intent, i) => ({ intent, row: recorded[i]! })).filter((x) => (PICKUP_TYPES as readonly string[]).includes(x.intent.type));
-  if (!mine.length) return [];
   const sides = (payload: unknown) => {
     const p = (payload ?? {}) as { add?: unknown; drop?: unknown };
     return [p.add, p.drop].filter((x): x is string => typeof x === "string" && x.length > 0);
@@ -54,13 +53,15 @@ async function supersedePickups(db: Db, plan: Plan, recorded: RecordedPlan["acti
     .select({ id: actionsTable.id, status: actionsTable.status, payload: actionsTable.payload })
     .from(actionsTable)
     .where(and(eq(actionsTable.leagueId, plan.leagueId), eq(actionsTable.periodKey, periodKey(plan.period)), inArray(actionsTable.type, [...PICKUP_TYPES]), inArray(actionsTable.status, WAITING)));
-  const stale = open.filter((o) => !keep.has(o.id)).map((o) => ({ ...o, by: mine.find((m) => sides(m.intent.payload).some((id) => sides(o.payload).includes(id))) })).filter((o) => o.by);
+  const stale = open.filter((o) => !keep.has(o.id)).map((o) => ({ ...o, by: mine.find((m) => sides(m.intent.payload).some((id) => sides(o.payload).includes(id))) }));
   if (!stale.length) return [];
-  const kyles = new Set((await db.select({ actionId: actionEvents.actionId }).from(actionEvents).where(and(inArray(actionEvents.actionId, stale.map((o) => o.id)), eq(actionEvents.toStatus, "proposed"), eq(actionEvents.actor, SITE_ACTOR)))).map((e) => e.actionId));
+  // Kyle's rows: any event of his (a move he built on the site, or a plan row he answered there and that still waits).
+  const kyles = new Set((await db.select({ actionId: actionEvents.actionId, actor: actionEvents.actor }).from(actionEvents).where(inArray(actionEvents.actionId, stale.map((o) => o.id)))).filter((e) => isKyleActor(e.actor)).map((e) => e.actionId));
   const done: string[] = [];
   for (const o of stale) {
     if (kyles.has(o.id)) continue;
-    const r = await transition(db, { actionId: o.id, from: o.status, to: "cancelled", actor, note: `superseded by ${o.by!.row.id}, a newer plan's pickup with the same player (${o.by!.intent.summary})`.slice(0, 500) });
+    const note = o.by ? `superseded by ${o.by.row.id}, a newer plan's pickup with the same player (${o.by.intent.summary})` : "superseded: a newer plan no longer proposes this pickup";
+    const r = await transition(db, { actionId: o.id, from: o.status, to: "cancelled", actor, note: note.slice(0, 500) });
     if (r.ok) done.push(o.id);
   }
   return done;

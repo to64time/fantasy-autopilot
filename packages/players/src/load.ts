@@ -21,7 +21,9 @@ export function recordsFromNflverseRosters(rows: Iterable<Row>): PlayerRecord[] 
     const pos = normalizePosition(r.position);
     const gsis = na(r.gsis_id);
     if (!pos || !gsis) continue;
-    const week = Number(r.week ?? 0);
+    // A week that is not a number ranks below every real one, so it never keeps its row over a later week (audit BUG-219).
+    const n = Number(na(r.week) ?? 0);
+    const week = Number.isFinite(n) ? n : -1;
     const cur = latest.get(gsis);
     if (!cur || week > cur.week) latest.set(gsis, { week, row: r });
   }
@@ -62,11 +64,21 @@ export function recordsFromDynastyProcess(rows: Iterable<Row>): PlayerRecord[] {
   return out;
 }
 
+/** A name + position + team join `mergeRecords` left undone, and why (the pair stays two records). */
+export interface AmbiguousNameJoin {
+  secondary: PlayerRecord;
+  candidates: PlayerRecord[];
+  reason: string;
+}
+
 /**
  * Merge: nflverse rosters are authoritative for current team and ids; DynastyProcess fills in
- * fantasypros ids and players not on a 2026 roster. Records are joined on gsis id, then sleeper id.
+ * fantasypros ids and players not on a 2026 roster. Records are joined on gsis id, then sleeper id, then (audit BUG-219)
+ * on name + position + team, only when exactly one record on each side carries that key and no id of theirs disagrees;
+ * every such pair left apart goes to `onAmbiguous`. A rookie nflverse lists by gsis id alone and DynastyProcess by
+ * sleeper id alone was two records before, and his name resolved to neither.
  */
-export function mergeRecords(primary: PlayerRecord[], secondary: PlayerRecord[]): PlayerRecord[] {
+export function mergeRecords(primary: PlayerRecord[], secondary: PlayerRecord[], opts: { onAmbiguous?: (a: AmbiguousNameJoin) => void } = {}): PlayerRecord[] {
   const byGsis = new Map<string, PlayerRecord>();
   const bySleeper = new Map<string, PlayerRecord>();
   const merged: PlayerRecord[] = [];
@@ -75,17 +87,45 @@ export function mergeRecords(primary: PlayerRecord[], secondary: PlayerRecord[])
     if (p.gsisId) byGsis.set(p.gsisId, p);
     if (p.sleeperId) bySleeper.set(p.sleeperId, p);
   }
+  const fill = (target: PlayerRecord, s: PlayerRecord) => {
+    // Fill gaps only; never overwrite the roster's team or ids.
+    for (const k of ["sleeperId", "yahooId", "fantasyprosId", "espnId", "pfrId"] as const) {
+      if (!target[k] && s[k]) target[k] = s[k];
+    }
+    if (!target.team && s.team) target.team = s.team;
+  };
+  // The id joins first, for every source row, so a row joined by name never fills a gap an id join would.
+  const unmatched: PlayerRecord[] = [];
   for (const s of secondary) {
     const target = (s.gsisId && byGsis.get(s.gsisId)) || (s.sleeperId && bySleeper.get(s.sleeperId));
-    if (target) {
-      // Fill gaps only; never overwrite the roster's team or ids.
-      for (const k of ["sleeperId", "yahooId", "fantasyprosId", "espnId", "pfrId"] as const) {
-        if (!target[k] && s[k]) target[k] = s[k];
-      }
-      if (!target.team && s.team) target.team = s.team;
-    } else {
-      merged.push(s);
+    if (target) fill(target, s);
+    else unmatched.push(s);
+  }
+  const nameKey = (r: PlayerRecord) => (r.team ? `${normalizeName(r.name)}|${r.position}|${r.team}` : undefined);
+  const group = (rs: readonly PlayerRecord[]) => {
+    const m = new Map<string, PlayerRecord[]>();
+    for (const r of rs) {
+      const k = nameKey(r);
+      if (k) m.set(k, [...(m.get(k) ?? []), r]);
     }
+    return m;
+  };
+  const primaryByKey = group(primary);
+  const secondaryByKey = group(secondary);
+  for (const s of unmatched) {
+    const key = nameKey(s);
+    const candidates = (key && primaryByKey.get(key)) || [];
+    if (!candidates.length) {
+      merged.push(s);
+      continue;
+    }
+    const sources = secondaryByKey.get(key!)!.length;
+    const differs = ID_FIELDS.find(([, f]) => candidates[0]![f] && s[f] && candidates[0]![f] !== s[f]);
+    const reason = candidates.length > 1 ? `${candidates.length} records on the roster side` : sources > 1 ? `${sources} records on the source side` : differs ? `their ${differs[0]} ids differ` : undefined;
+    if (reason) {
+      opts.onAmbiguous?.({ secondary: s, candidates, reason });
+      merged.push(s);
+    } else fill(candidates[0]!, s);
   }
   return merged;
 }

@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { BrowserFantraxTransport, FantraxClient, type FantraxRoster, type FantraxTag, LoginRequiredError, fantraxTag, type MatchupPeriod, addDays, fetchRosterInfo, toRulesRoster, trimRosterInfo } from "@fa/connector-fantrax";
 import {
   ESPN_TEAM_IDS,
+  easternDay,
   SOURCES,
   fetchBytes,
   fetchText,
@@ -52,7 +53,8 @@ export interface HawksSources {
   injuries: ReturnType<typeof latestNbaInjuries>;
   /**
    * ESPN's live injury list, read at this run through the Browserless browser (Kyle, Oct 24 2026). When present it
-   * replaces the daily file (`injuries`) for every player: a player missing from it is off ESPN's report now.
+   * replaces the daily file (`injuries`) for every player: a player missing from it is off ESPN's report now. Unless
+   * it is partial (`liveInjuriesPartial`, audit BUG-211): then a player missing from it keeps his daily-file report.
    */
   liveInjuries?: { fetchedAt: Date; byAthlete: Map<string, NbaLiveInjury> };
   depth: ReturnType<typeof latestNbaDepth>;
@@ -126,10 +128,33 @@ export function newestInjury(espn: NbaLiveInjury | undefined, tag: FantraxTag | 
   return fantraxWins ? { injury: fromTag(tag), source: "Fantrax", overrode: true } : { injury: espn, source: "ESPN", overrode: true };
 }
 
-/** ESPN's report for a player at this run: the live list when it was read (absent = off the report), else the daily file. */
+/**
+ * The share of the daily file's players a live list must hold to be believed whole (audit BUG-211). Both are ESPN's
+ * one league-wide list, the daily file at most a day or so older. Its 42 snapshots in the fixture (Sep 8 - Oct 20
+ * 2026) held 56 to 140 players; the largest drop in one day was 114 to 90 (-21%), in four days 140 to 90 (-36%). A live
+ * list under half the daily file's count is not a day's change: it is a partial answer (a shape change that leaves
+ * most entries without an id, a truncated page), and missing players would read as healthy.
+ */
+export const LIVE_INJURIES_MIN_SHARE = 0.5;
+
+/** The counts when the live list is too small to be believed whole against the daily file; undefined when it stands. */
+export function liveInjuriesPartial(sources: Pick<HawksSources, "injuries" | "liveInjuries">): { players: number; daily: number } | undefined {
+  const live = sources.liveInjuries;
+  if (!live) return undefined;
+  const players = live.byAthlete.size;
+  const daily = sources.injuries.byAthlete.size;
+  return players < LIVE_INJURIES_MIN_SHARE * daily ? { players, daily } : undefined;
+}
+
+/**
+ * ESPN's report for a player at this run: the live list when it was read (absent = off the report), else the daily
+ * file. A partial live list (`liveInjuriesPartial`) is used for the players on it; the others fall back to the daily file.
+ */
 export function espnInjury(sources: HawksSources, athleteId: string | undefined): NbaLiveInjury | undefined {
   if (!athleteId) return undefined;
-  return sources.liveInjuries ? sources.liveInjuries.byAthlete.get(athleteId) : sources.injuries.byAthlete.get(athleteId);
+  if (!sources.liveInjuries) return sources.injuries.byAthlete.get(athleteId);
+  const live = sources.liveInjuries.byAthlete.get(athleteId);
+  return live || !liveInjuriesPartial(sources) ? live : sources.injuries.byAthlete.get(athleteId);
 }
 
 /**
@@ -185,12 +210,15 @@ export const ESPN_INJURIES_PAGE = "https://www.espn.com/nba/injuries";
 export async function loadEspnLiveInjuries(deps: { connect?: () => Promise<JsonBrowser>; now?: Date; userAgent?: string } = {}): Promise<{ live?: NonNullable<HawksSources["liveInjuries"]>; record: Record<string, unknown>; error?: string }> {
   const fetchedAt = deps.now ?? new Date();
   let json: unknown;
+  let rows: NbaLiveInjury[] | undefined;
   try {
     json = await fetchJsonInBrowser(SOURCES.espnNbaInjuriesLive.url({ season: 0 }), { connect: deps.connect, userAgent: "userAgent" in deps ? deps.userAgent : env.fantraxUserAgent(), via: ESPN_INJURIES_PAGE });
+    // The parse inside the try too (audit BUG-168): an answer it cannot read is this run's error, never a failed plan.
+    rows = parseEspnLiveInjuries(json, fetchedAt);
   } catch (e) {
-    return { record: { fetchedAt: fetchedAt.toISOString(), error: (e as Error).message }, error: (e as Error).message };
+    const raw = json !== undefined ? { raw: String(JSON.stringify(json)).slice(0, 100_000) } : {};
+    return { record: { fetchedAt: fetchedAt.toISOString(), error: (e as Error).message, ...raw }, error: (e as Error).message };
   }
-  const rows = parseEspnLiveInjuries(json, fetchedAt);
   if (!rows) {
     // Unrecognized: keep enough of the answer to see its shape.
     return { record: { fetchedAt: fetchedAt.toISOString(), error: "unrecognized answer", raw: JSON.stringify(json).slice(0, 100_000) }, error: "ESPN's live list was not in the expected shape" };
@@ -271,6 +299,8 @@ export interface HawksSourcesAsOf {
   injuries?: string;
   /** When ESPN's live list was read (absent: the run used the daily file). */
   liveInjuries?: string;
+  /** The live list's and the daily file's player counts when the live list was partial (audit BUG-211). */
+  liveInjuriesPartial?: { players: number; daily: number };
   depth?: string;
   fetchedAt: string;
   /** Latest game day with box-score rows this season. */
@@ -287,16 +317,18 @@ export function sourcesAsOf(sources: HawksSources, date: string): HawksSourcesAs
   // By the calendar, not the schedule file's `completed` flag: the file can be as stale as the box scores, and then no
   // day was listed (audit BUG-157). A regular-season day before the planned one has been played.
   for (const g of sources.schedule) if (g.seasonType === 2 && g.gameDate < date && (!boxThrough || g.gameDate > boxThrough)) stale.add(g.gameDate);
-  return { injuries: sources.injuries.asOf, liveInjuries: sources.liveInjuries?.fetchedAt.toISOString(), depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString(), boxThrough, staleGameDays: [...stale].sort() };
+  const partial = liveInjuriesPartial(sources);
+  return { injuries: sources.injuries.asOf, liveInjuries: sources.liveInjuries?.fetchedAt.toISOString(), ...(partial ? { liveInjuriesPartial: partial } : {}), depth: sources.depth.asOf, fetchedAt: sources.fetchedAt.toISOString(), boxThrough, staleGameDays: [...stale].sort() };
 }
 
 /**
  * What is wrong with the day's NBA sources (audit BUG-094): a parser that meets a renamed column returns nothing, and a
  * Hawks plan on an empty schedule says "0 NBA games" and moves nothing, silently. Empty when all is well. `date` is the
  * Eastern day planned. Checked: the season's schedule has regular-season games; once games have been played, the box
- * scores hold minutes; the daily injury file is not empty and not older than its limit, unless ESPN's live list stands in.
+ * scores hold minutes; the daily injury file is not empty and not older than its limit, unless ESPN's live list stands in;
+ * the depth charts, when given, not older than theirs (the remainder of BUG-094; the same day of grace as the injuries).
  */
-export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history" | "injuries" | "liveInjuries">, date: string, now: Date): string[] {
+export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history" | "injuries" | "liveInjuries"> & { depth?: HawksSources["depth"] }, date: string, now: Date): string[] {
   const problems: string[] = [];
   const regular = sources.schedule.filter((g) => g.seasonType === 2);
   if (!regular.length) problems.push("the NBA schedule file has no regular-season game (a renamed column, or the wrong season)");
@@ -304,13 +336,22 @@ export function sourceProblems(sources: Pick<HawksSources, "schedule" | "history
   let minutes = 0;
   for (const list of sources.history.values()) for (const g of list) minutes += g.stats.min ?? 0;
   if (played && minutes === 0) problems.push("the box scores hold no minutes though games have been played (a renamed column, or an empty file)");
-  if (!sources.liveInjuries) {
-    if (!sources.injuries.asOf) problems.push("the daily injury file is empty and ESPN's live list was not read");
+  // A partial live list stands in only for the players on it: the daily file fills in, so its age counts (audit BUG-211).
+  const partial = liveInjuriesPartial(sources);
+  if (!sources.liveInjuries || partial) {
+    const live = partial ? `ESPN's live list was partial (${partial.players} player${partial.players === 1 ? "" : "s"} against ${partial.daily})` : "ESPN's live list was not read";
+    if (!sources.injuries.asOf) problems.push(`the daily injury file is empty and ${live}`);
     else {
       const ageH = (now.getTime() - Date.parse(`${sources.injuries.asOf}T12:00:00Z`)) / 3_600_000;
       const limitH = SOURCES.sdvNbaInjuries.maxAgeMs / 3_600_000;
-      if (ageH > limitH + 24) problems.push(`the daily injury file is from ${sources.injuries.asOf} (limit ${limitH} h) and ESPN's live list was not read`);
+      if (ageH > limitH + 24) problems.push(`the daily injury file is from ${sources.injuries.asOf} (limit ${limitH} h) and ${live}`);
     }
+  }
+  const depthAsOf = sources.depth?.asOf;
+  if (depthAsOf) {
+    const ageH = (now.getTime() - Date.parse(`${depthAsOf}T12:00:00Z`)) / 3_600_000;
+    const limitH = SOURCES.sdvNbaDepthCharts.maxAgeMs / 3_600_000;
+    if (ageH > limitH + 24) problems.push(`the depth charts are from ${depthAsOf} (limit ${limitH} h): the depth-rank prior for players without minutes is old`);
   }
   return problems;
 }
@@ -606,12 +647,19 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const unmatched: string[] = [];
   const contexts = input.fit ? nbaDayContexts(sources.schedule, date, flatten(sources.history), ruleset) : undefined;
   const rosInputs: RosPlayerInput[] = [];
+  // Fantrax's opponent cell is for the day the roster was read. When that is the planned day (the cloud run reads it at
+  // `now`), Fantrax showing no game wins over ESPN's schedule (audit BUG-212): Fantrax scores the day, and a postponed
+  // game, or a trade ESPN's daily file has not caught up with, scores nothing there.
+  const readToday = !!input.now && easternDay(input.now) === date;
   for (const p of roster.players) {
     if (p.status === "minors") continue;
     const current = rules.players.find((x) => x.id === p.scorerId)!;
     const m = resolved.get(p.scorerId)!;
     const espn = m.athleteId ? sources.espnRosters.find((r) => r.athleteId === m.athleteId) : undefined;
-    const tipoff = espn?.team ? day.teams.get(espn.team) : undefined;
+    const espnTipoff = espn?.team ? day.teams.get(espn.team) : undefined;
+    const platformSaysGame = p.opponent.trim() !== "";
+    const fantraxNoGame = readToday && !!espnTipoff && !platformSaysGame;
+    const tipoff = fantraxNoGame ? undefined : espnTipoff;
     const report = newestInjury(espnInjury(sources, m.athleteId), p.tag, input.fantraxTagSince?.get(p.scorerId));
     const e = dailyExpectation({
       ruleset,
@@ -629,11 +677,11 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     if (!m.athleteId) unmatched.push(p.name);
     if (report.source === "Fantrax") note += ` [Fantrax: ${p.tag!.label}${report.overrode ? ", newer than ESPN" : ""}]`;
     else if (report.overrode && p.tag) note += ` [ESPN newer than Fantrax's ${p.tag.label}]`;
-    const platformSaysGame = p.opponent.trim() !== "";
-    if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
+    if (fantraxNoGame) note += " [Fantrax shows no game: -; ESPN's schedule has one, Fantrax wins]";
+    else if (platformSaysGame !== !!tipoff) note += ` [Fantrax ${platformSaysGame ? "shows a game" : "shows no game"}: ${p.opponent.replace(/<br\/?>/g, " ") || "-"}]`;
     // A game whose time ESPN has not set carries midnight Eastern as a placeholder (audit BUG-117): he plays today, but
     // the instant is no tip-off, so it locks nobody, books no pre-tip run and is not sent with the moves.
-    const tipKnown = knownTipoff(day, espn?.team);
+    const tipKnown = fantraxNoGame ? undefined : knownTipoff(day, espn?.team);
     if (tipoff && !tipKnown) note += " [tip-off time not set yet]";
     const started = !!tipKnown && !!input.now && tipKnown.getTime() <= input.now.getTime();
     if (started && !p.locked) note += " [game started: locked by the schedule]";
@@ -678,6 +726,8 @@ export function describeHawksPlan(p: HawksDayPlan): string {
   if (errors.length) lines.push("RULE ERRORS: " + errors.map((v) => v.message).join("; "));
   const injuries = p.sourcesAsOf.liveInjuries ? `Injuries: ESPN live at ${pacificTime(p.sourcesAsOf.liveInjuries)} PT and Fantrax's tags, newest wins` : `Injuries as of ${p.sourcesAsOf.injuries ?? "?"} (ESPN daily; the live list was not read) and Fantrax's tags`;
   lines.push(`${injuries}; box scores through ${p.sourcesAsOf.boxThrough ?? "?"}; ${p.model} (GTD at half).`);
+  const partial = p.sourcesAsOf.liveInjuriesPartial;
+  if (partial) lines.push(`ESPN's live list held ${partial.players} player${partial.players === 1 ? "" : "s"} against ${partial.daily} on the daily file of ${p.sourcesAsOf.injuries ?? "?"}: the daily file stands for anyone missing from it.`);
   if (p.sourcesAsOf.staleGameDays.length) lines.push(`STALE SOURCES: the box scores are missing ${p.sourcesAsOf.staleGameDays.length} completed game day(s) (${p.sourcesAsOf.staleGameDays.join(", ")}); the projections have not seen them.`);
   return lines.join("\n");
 }

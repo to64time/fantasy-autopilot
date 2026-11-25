@@ -81,6 +81,16 @@ describe("parseMyTeamPage on Kyle's real page (Oct 20 2026)", () => {
     expect(ngoy.years.map((y) => y.kind)).toEqual([undefined, undefined, "team-option", "qualifying-offer", undefined]);
   });
 
+  it("a season cell with other text reads as no amount in its own season, never shifting the later seasons left", () => {
+    // Isaiah Jackson's '27-'28 cell as text FODS might print there ("UFA", an amount with a mark).
+    for (const text of ["UFA", "$16,012,500*"]) {
+      const odd = parseMyTeamPage(myTeam.replace(">$16,012,500</td>", `>${text}</td>`));
+      const jackson = odd.units.find((u) => u.unit === "active")!.contracts.find((c) => c.name === "Isaiah Jackson")!;
+      expect(jackson.years.map((y) => y.salary)).toEqual([15_250_000, null, 16_775_000, 17_537_500, 17_537_500]);
+      expect(jackson.years[4]).toEqual({ season: "2030-31", salary: 17_537_500, kind: "cap-hold" });
+    }
+  });
+
   it("reads the 33 picks with their Stepien status", () => {
     expect(page.picks).toHaveLength(33);
     expect(page.picks[0]).toEqual({ year: 2027, round: 1, from: "ATL", stepien: "✓ TRADEABLE", tradeable: true });

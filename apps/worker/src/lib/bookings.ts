@@ -3,8 +3,8 @@
  * Pure, so it can be tested on a synthetic schedule; `daily-planner` only triggers what this returns.
  *   - the week is that of the next game not yet kicked off;
  *   - T-90 before every kickoff slot of that week in the window that involves one of my rostered players
- *     (`myNflTeams`; every slot when it is not given), the late-scratch check; at once when that time has passed and
- *     the kickoff has not (audit BUG-058);
+ *     (`myNflTeams`; every slot when it is not given; and the slot of a day that has only one, whatever the roster:
+ *     audit BUG-225), the late-scratch check; at once when that time has passed and the kickoff has not (audit BUG-058);
  *   - the Sunday 08:30 full plan when today is Sunday in the league's time zone; when the early slot's T-90 falls on it,
  *     that one run stands in for both (audit BUG-057);
  *   - the waiver run on the league's configured evening (leagues.json → waivers.alert) when it falls in the window.
@@ -38,6 +38,25 @@ export function upcomingWeek(games: readonly Game[], now: Date): number | undefi
   return next?.week;
 }
 
+/**
+ * Why a season's schedule with no regular-season game ahead is an error for the daily planner (audit BUG-226, the NFL
+ * twin of BUG-098); undefined while a game is ahead or none is expected. From August to December the right season always
+ * has one ahead (its regular season runs from September into the first days of January), so none means the planner reads
+ * the wrong season (SEASON left at last year's: in September 2027 it booked nothing, silently) or a schedule without it.
+ * In January only when the schedule's last game is more than 30 days back (the season that just ended is fine); from
+ * February to July, the offseason, never.
+ */
+export function noGameAheadError(games: readonly Game[], now: Date, tz: string, season: number): string | undefined {
+  if (upcomingWeek(games, now) !== undefined) return undefined;
+  const month = Number(localParts(now, tz).date.slice(5, 7));
+  let last: Date | undefined;
+  for (const g of games) if (g.gameType === "REG" && (!last || g.kickoff > last)) last = g.kickoff;
+  const due = month >= 8 || (month === 1 && (!last || now.getTime() - last.getTime() > 30 * 86_400_000));
+  if (!due) return undefined;
+  const held = last ? `its last one was ${localParts(last, tz).date}` : "it holds none";
+  return `the ${season} NFL schedule has no regular-season game ahead (${held}), so no NFL plan runs, lock checks or waiver runs were booked: SEASON on Trigger.dev is likely last year's (set it to this season, or remove it so the date sets it), or the schedule file does not have the season yet`;
+}
+
 export function dailyBookings(args: { games: readonly Game[]; now: Date; league: { id: string; waivers?: { alert?: WaiverAlertSpec } }; tz: string; myNflTeams?: ReadonlySet<string> }): Booking[] {
   const { games, now, league, tz, myNflTeams } = args;
   const involvesMe = (g: Game) => !myNflTeams || myNflTeams.has(g.home) || myNflTeams.has(g.away);
@@ -56,13 +75,28 @@ export function dailyBookings(args: { games: readonly Game[]; now: Date; league:
     const p = localParts(at, tz);
     return p.weekday === "Sun" ? localInstant(p.date, SUNDAY_PLAN_TIME, tz) : undefined;
   };
+  // Each day's kickoff slots in the league's time zone (every regular-season game of the week, kicked off or not), for
+  // the days with a single slot below.
+  const slotsByDay = new Map<string, Set<number>>();
+  for (const g of games) {
+    if (g.gameType !== "REG" || g.week !== week) continue;
+    const day = localParts(g.kickoff, tz).date;
+    slotsByDay.set(day, (slotsByDay.get(day) ?? new Set<number>()).add(g.kickoff.getTime()));
+  }
   let sundayBooked = false;
   for (const g of upcoming) {
     if (g.week !== week || g.kickoff >= dayEnd) continue;
     const due = new Date(g.kickoff.getTime() - T_MINUS_MINUTES * 60_000);
     if (seen.has(due.getTime())) continue; // one run per kickoff slot, not per game
     seen.add(due.getTime());
-    const slot = upcoming.filter((o) => o.week === week && o.kickoff.getTime() === g.kickoff.getTime() && involvesMe(o));
+    const atKickoff = upcoming.filter((o) => o.week === week && o.kickoff.getTime() === g.kickoff.getTime());
+    let slot = atKickoff.filter(involvesMe);
+    // A day with a single kickoff slot (Thursday, most Mondays, a lone Saturday game) gets its T-90 whatever the 4 AM
+    // roster holds (audit BUG-225): a pickup made that morning for that game would otherwise get no late-scratch check,
+    // lock check or cloud read. Sundays and other days with several slots keep the roster filter (the 8:30 plan runs
+    // anyway). About one or two more T-90s a week, each with its lock checks and, under YAHOO_CLOUD, about one
+    // Browserless unit for the read before it.
+    if (!slot.length && slotsByDay.get(localParts(g.kickoff, tz).date)?.size === 1) slot = atKickoff;
     if (!slot.length) continue;
     const games = slot.map((o) => `${o.away}@${o.home}`).join(" ");
     // A T-90 whose time has passed while its kickoff is still ahead (the 4 AM planner firing late before a London game's
@@ -157,14 +191,17 @@ export function hawksPlanBookings(now: Date, tz: string, leagueId: string): Arra
 
 /**
  * One more Hawks plan run 30 minutes before the day's first tip-off among my players (Kyle, Oct 24 2026: late injury
- * news), booked by `hawks-daily` itself from the tip-offs its plan already holds. None when that instant is past, or
- * within 15 minutes of the 9:00 / 15:00 runs (that run already covers it). Keyed by the instant like the others, so
- * the 9:00 and 15:00 runs booking the same tip-off book one run. About one Browserless unit a day, two with a save.
+ * news), booked by `hawks-daily` itself from the tip-offs its plan already holds (that day's games). None when that
+ * instant is past, or within 15 minutes of the 9:00 / 15:00 runs (that run already covers it). Keyed by the instant like
+ * the others, so the 9:00 and 15:00 runs booking the same tip-off book one run. One pre-tip run a day, before the first
+ * tip-off only (Kyle, Nov 24 2026; audit BUG-224): the day's first tip-off, never the first one still ahead, so the
+ * 15:00 run on a matinee day books no second run before a later tip-off. About one Browserless unit a day, two with a
+ * save.
  */
 export const HAWKS_PRE_TIP_MINUTES = 30;
 
 export function hawksPreTipBooking(tipoffs: ReadonlyArray<Date | undefined>, now: Date, tz: string, leagueId: string): { at: Date; reason: string; idempotencyKey: string } | undefined {
-  const first = tipoffs.filter((t): t is Date => !!t && t > now).sort((a, b) => a.getTime() - b.getTime())[0];
+  const first = tipoffs.filter((t): t is Date => !!t).sort((a, b) => a.getTime() - b.getTime())[0];
   if (!first) return undefined;
   const at = new Date(first.getTime() - HAWKS_PRE_TIP_MINUTES * 60_000);
   if (at <= now) return undefined;

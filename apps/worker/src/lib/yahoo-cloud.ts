@@ -207,11 +207,18 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
   } finally {
     // A sign-in page anywhere in the pass, even on a re-read the connectors caught after a save, is a sign-in.
     if (signIn.seen && check !== "browser-unavailable" && check !== "login-page") (check = "login-page"), (detail = `Yahoo showed its sign-in page at ${signIn.seen}`);
-    const latest = await session.close();
-    // Yahoo refreshes its cookies as pages load: keep the newest, unless they are the ones it just refused or the jar
-    // lost the sign-in cookies it started with.
-    if (session.connections > 0 && check !== "login-page" && check !== "browser-unavailable" && !lostSignInCookies(state, latest)) {
-      await saveRefreshedSession(db, { platform: "yahoo", sealed: sealSession(latest, input.sessionKey), savedBy: input.holder, exportedAt: stored.exportedAt });
+    // Its own try (audit BUG-227): a failure here (the database, the seal) must not skip the pushes about the moves below
+    // or the pass's own record; the stored session then stays as it was.
+    try {
+      const latest = await session.close();
+      // Yahoo refreshes its cookies as pages load: keep the newest, unless they are the ones it just refused or the jar
+      // lost the sign-in cookies it started with.
+      if (session.connections > 0 && check !== "login-page" && check !== "browser-unavailable" && !lostSignInCookies(state, latest)) {
+        await saveRefreshedSession(db, { platform: "yahoo", sealed: sealSession(latest, input.sessionKey), savedBy: input.holder, exportedAt: stored.exportedAt });
+      }
+    } catch (e) {
+      // The first line only: a failed query's message can list its parameters (the sealed session) after it.
+      input.error(`could not seal the refreshed session back: ${(e as Error).message.split("\n")[0]!.slice(0, 300)}`);
     }
   }
   // Nobody is watching the cloud: whatever the moves need Kyle to know goes out however the pass ended (a note starts

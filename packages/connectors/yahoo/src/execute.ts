@@ -131,6 +131,9 @@ function weekOf(periodKey: string): number | undefined {
 
 export async function executeSubmitted(db: Db, browser: YahooBrowser, input: ExecuteInput): Promise<ExecuteReport> {
   const now = input.now ?? new Date();
+  /** The pass's clock as time goes by (`now` when the pass began, plus the time since). */
+  const started = Date.now();
+  const clockNow = () => new Date(now.getTime() + (Date.now() - started));
   const actor = input.actor ?? "executor:yahoo";
   const report: ExecuteReport = input.report ?? { considered: 0, results: [] };
   /** Exceptions this pass raised about one row (a guardrail): they stop that row, not the rest of this pass. */
@@ -142,9 +145,11 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
   const valuable = await valuablePlayerIds(db, input.leagueId);
   const blocking = await openExceptions(db, input.leagueId);
   const submittedRows = await db.select().from(actions).where(and(eq(actions.leagueId, input.leagueId), eq(actions.status, "submitted"))).orderBy(actions.createdAt);
-  // When each move was approved (its latest step to `submitted`; the row's creation when the history has none).
+  // When each move was approved (its latest step to `submitted`; the row's creation when the history has none). Only a
+  // real step counts: a note written on a submitted row (a hold, a trade's sending mark) stays `submitted -> submitted`
+  // and is no approval, or an older held lineup would look newer than the one Kyle approved after it (audit BUG-160).
   const approvedAt = new Map(
-    await Promise.all(submittedRows.map(async (a) => [a.id, (await history(db, a.id)).filter((e) => e.toStatus === "submitted").at(-1)?.at ?? a.createdAt] as const)),
+    await Promise.all(submittedRows.map(async (a) => [a.id, (await history(db, a.id)).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.at ?? a.createdAt] as const)),
   );
   const approvalTime = (a: Action) => approvedAt.get(a.id)!.getTime();
   const rows = [...submittedRows].sort((a, b) => approvalTime(a) - approvalTime(b) || a.createdAt.getTime() - b.createdAt.getTime());
@@ -153,6 +158,17 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
   const clock = input.now ?? (await databaseNow(db));
   const holds = new Map(await Promise.all(rows.map(async (a) => [a.id, await holdState(db, a.id, clock)] as const)));
   const queue = [...rows.filter((a) => !holds.get(a.id)!.holds), ...rows.filter((a) => holds.get(a.id)!.holds)];
+  /**
+   * Whether a row passes the checks that would close it unsent in this pass (the ladder, its approval's expiry, Kyle's own
+   * Approve where its level needs it, the hold limit): a row that fails one is never the lineup that replaces an older one.
+   */
+  const wouldRun = async (b: Action): Promise<boolean> => {
+    const lvl = settings.automation?.[b.type];
+    if (executionPolicy(lvl) === "never") return false;
+    if (b.approvalExpiresAt && b.approvalExpiresAt < now) return false;
+    if (executionPolicy(lvl) === "after-approval" && !(await approvedByKyle(db, b.id))) return false;
+    return !holds.get(b.id)!.overLimit;
+  };
   /** Moves held in a row this pass: after two, Yahoo is refusing pages generally and the rest wait for the next pass. */
   let heldInARow = 0;
   for (const a of queue) {
@@ -191,7 +207,19 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
     // while no executor was on; or one held while the next was approved): the newest approval is the lineup wanted now,
     // whoever approved it, so the older one is closed unsent. Each lineup is saved as its own plan's changes on top of
     // Yahoo's lineup, so running both would keep the older plan's changes as if Kyle had made them (audit BUG-001).
-    const newer = a.type === "set_lineup" ? rows.filter((b) => b.id !== a.id && b.type === "set_lineup" && b.periodKey === a.periodKey && (approvalTime(b) > approvalTime(a) || (approvalTime(b) === approvalTime(a) && b.createdAt > a.createdAt))).at(-1) : undefined;
+    // Only a newer lineup this pass would run (now, or after its hold wait) replaces it: one the checks below close unsent
+    // (its approval expired, its level needs Kyle's own Approve, held over the limit) leaves the older one to run
+    // (audit BUG-191).
+    let newer: Action | undefined;
+    if (a.type === "set_lineup") {
+      const later = rows.filter((b) => b.id !== a.id && b.type === "set_lineup" && b.periodKey === a.periodKey && (approvalTime(b) > approvalTime(a) || (approvalTime(b) === approvalTime(a) && b.createdAt > a.createdAt)));
+      for (const b of later.reverse()) {
+        if (await wouldRun(b)) {
+          newer = b;
+          break;
+        }
+      }
+    }
     if (newer) {
       await input.beforeWrite?.();
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor, note: `superseded by a newer approved lineup for the week (${newer.id}): not run` });
@@ -264,6 +292,13 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       if (fresh?.status !== "submitted") return `no longer approved (now ${fresh?.status ?? "missing"}); not run`;
       const blockedNow = (await openExceptions(db, input.leagueId)).filter((e) => !guardrails.has(e.id));
       if (blockedNow.length) return `open exception(s) block automation: ${blockedNow.map((e) => e.kind).join(", ")}`;
+      // A pause, a lowered level or an approval that ran out since the pass read them (audit BUG-192): the move stays
+      // approved and the next pass closes it with the reason (or runs it once the pause is lifted).
+      if (await isPaused(db, input.leagueId, a.type)) return "paused";
+      const levelNow = (await settingsInForce(db, input.leagueId)).settings.automation?.[a.type];
+      if (executionPolicy(levelNow) === "never") return `the automation level for ${a.type} is now ${levelNow ?? "unset"}; not run`;
+      if (executionPolicy(levelNow) === "after-approval" && !(await approvedByKyle(db, a.id))) return `the level for ${a.type} is now ${levelNow}, which needs Kyle's own Approve; not run`;
+      if (a.approvalExpiresAt && a.approvalExpiresAt < clockNow()) return `approval expired at ${a.approvalExpiresAt.toISOString()} before the save; not run`;
       return undefined;
     };
     const stillToRun = async (): Promise<boolean> => {
@@ -351,7 +386,9 @@ async function runOne(db: Db, browser: YahooBrowser, input: ExecuteInput, a: Act
   if (result.outcome === "confirmed") {
     const kept = result.kept?.length ? describeOwnEdits(result.kept, (id) => result.names?.[id] ?? id).replace(/^ Your own changes/, " Kept your own changes") : "";
     const note = (result.posted ? `saved and re-read: ${result.moves.map((m) => `${m.key} ${m.from}->${m.to}`).join(", ")}` : "already set on Yahoo (re-read matched, nothing posted)") + kept;
-    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}` });
+    // The lineup Yahoo showed when it confirmed this save (`after`): the next lineup of the week built on an older read is
+    // merged against it (planBase; audit BUG-181).
+    const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `${result.url} @ ${result.verifiedAt.toISOString()}`, data: { after: result.after } });
     if (r.ok) return { outcome: "confirmed", note };
     return { outcome: "skipped", note: `Yahoo shows the lineup, but the ledger row was no longer submitted (${r.reason})` };
   }
@@ -372,7 +409,11 @@ const isLineup = (x: unknown): x is SlotAssignment[] => Array.isArray(x) && x.le
  * Unless an executor saved another lineup of the same week after that read (audit BUG-090): two alerts from plans on
  * one read both stay approvable, and with the PC's 15-second wake the first Approve is saved before the second tap.
  * Merged against its own (older) read, the second row took the first save for Kyle's own edits and kept it, so the
- * newest approval lost. Its base is then the newest such save's lineup: only Kyle's real edits since are kept.
+ * newest approval lost. Its base is then the lineup Yahoo showed when the newest such save was confirmed (the re-read
+ * stored on its confirming event): only Kyle's real edits since are kept. Not that save's payload (audit BUG-181): the
+ * save was itself merged, so its payload is not Yahoo's lineup after it (a player missing from it would read as moved on
+ * Yahoo and refuse the whole save). A save confirmed without a stored re-read (Kyle's own move, confirmed by a roster
+ * import, or one from before Nov 2026) is no base: the plan's own read stands.
  */
 export async function planBase(db: Db, a: Pick<Action, "provenance"> & Partial<Pick<Action, "id" | "leagueId" | "periodKey">>): Promise<SlotAssignment[] | undefined> {
   const ids = a.provenance?.snapshotIds ?? [];
@@ -387,13 +428,14 @@ export async function planBase(db: Db, a: Pick<Action, "provenance"> & Partial<P
     // The plan's roster read (recorded since Nov 2026); older snapshots fall back to the plan's own time.
     const readAt = typeof payload?.rosterReadAt === "string" && !Number.isNaN(Date.parse(payload.rosterReadAt)) ? new Date(payload.rosterReadAt) : r.fetchedAt;
     const saves = await db
-      .select({ id: actions.id, payload: actions.payload, at: actionEvents.at })
+      .select({ id: actions.id, data: actionEvents.data, at: actionEvents.at })
       .from(actionEvents)
       .innerJoin(actions, eq(actionEvents.actionId, actions.id))
       .where(and(eq(actions.leagueId, a.leagueId), eq(actions.type, "set_lineup"), eq(actions.periodKey, a.periodKey), eq(actionEvents.toStatus, "confirmed"), gt(actionEvents.at, readAt)))
       .orderBy(desc(actionEvents.at));
-    const newer = saves.find((x) => x.id !== a.id && isLineup((x.payload as { lineup?: unknown } | null)?.lineup));
-    return newer ? ((newer.payload as { lineup: SlotAssignment[] }).lineup) : prev;
+    const reread = (x: { data: unknown }) => (x.data as { after?: unknown } | null)?.after;
+    const newer = saves.find((x) => x.id !== a.id && isLineup(reread(x)));
+    return newer ? (reread(newer) as SlotAssignment[]) : prev;
   }
   return undefined;
 }
@@ -421,9 +463,13 @@ async function runTransaction(db: Db, browser: YahooBrowser, input: ExecuteInput
     // Not posted: the first read already showed the move (an earlier save of it cut off before its ledger write, or made
     // by hand). Confirmed from that read; "nothing posted" in the note is what the push reads (audit BUG-043).
     const already = result.posted ? "" : "; already on Yahoo before any save (an earlier save of this move, or made by hand), nothing posted";
-    const note = result.claim
-      ? `${WAIVER_CLAIM_NOTE} for ${result.added}${result.dropped ? ` (dropping ${result.dropped})` : ""}; pending until Yahoo runs waivers${already}`
-      : `${result.added ? `added ${result.added}` : ""}${result.added && result.dropped ? ", " : ""}${result.dropped ? `dropped ${result.dropped}` : ""}${already || "; re-read shows it"}`;
+    // A claim already pending for the player (nothing posted): which player it drops is not on the page, so this row's
+    // drop is never named as its own (audit BUG-190).
+    const note = result.claim && result.alreadyPending
+      ? `${WAIVER_CLAIM_NOTE} for ${result.added}: a claim for him is already pending on Yahoo (an earlier save of this move, or made by hand); its drop was not checked${payload.drop ? ` (this move would drop ${payload.drop})` : ""}; pending until Yahoo runs waivers; nothing posted`
+      : result.claim
+        ? `${WAIVER_CLAIM_NOTE} for ${result.added}${result.dropped ? ` (dropping ${result.dropped})` : ""}; pending until Yahoo runs waivers${already}`
+        : `${result.added ? `added ${result.added}` : ""}${result.added && result.dropped ? ", " : ""}${result.dropped ? `dropped ${result.dropped}` : ""}${already || "; re-read shows it"}`;
     // A stream says where the added player starts (audit BUG-030): Kyle approved "add X, start him at K", and Yahoo puts
     // an added player on the bench, so the slot would score nothing. Only after an add Yahoo shows (never a claim).
     // The add is confirmed first, from its own re-read (audit BUG-091: a stopping error in the start step used to fail a

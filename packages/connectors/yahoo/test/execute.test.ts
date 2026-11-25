@@ -3,11 +3,11 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { AUTO_ACTOR, WAIVER_CLAIM_NOTE, periodKey } from "@fa/core";
 import { parseScrape, rosterFromScrape, type ScrapeRow } from "@fa/connector-manual";
-import { actions, exceptions, history, leagues, manualOverrides, recordIntent, recordNote, snapshots, transition } from "@fa/db";
+import { LeaseLostError, acquireLease, actions, exceptions, executorLeases, history, leagues, manualOverrides, recordIntent, recordNote, renewLease, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
-import { NotPostedError, OutOfTimeError, RecordedBrowser, TRADE_SENDING_NOTE, addPlayerUrl, confirmFromReadback, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
+import { HOLD_RETRY_MS, NotPostedError, OutOfTimeError, RecordedBrowser, TRADE_SENDING_NOTE, addPlayerUrl, confirmFromReadback, executeSubmitted, importRosters, moveSummaries, outcomePushes, playersUrl, teamPageUrl } from "../src/index";
 import { renderConfirmPage, renderPlayersPage, renderTeamPage, renderTradeReviewPage, type SyntheticOffer } from "./synthetic";
 
 const root = new URL("../../../../", import.meta.url).pathname;
@@ -137,6 +137,63 @@ describe("executeSubmitted", () => {
     ]);
     expect(browser.posts).toHaveLength(1);
     await close();
+  });
+  it("a hold note is not an approval: a held lineup never replaces the newer one approved after it (audit BUG-160)", async () => {
+    const { db, close } = await league("recommend");
+    const older = await submitted(db, "set_lineup", { lineup: swapped, reason: "Sunday 8:30 plan" });
+    // Held once (Yahoo would not show the team page)...
+    await recordNote(db, { actionId: older, status: "submitted", actor: "executor:yahoo", note: "held: Yahoo returned 503", data: { held: true } });
+    await new Promise((r) => setTimeout(r, 5));
+    const newer = await submitted(db, "set_lineup", { lineup: swapped, reason: "T-90" });
+    await new Promise((r) => setTimeout(r, 5));
+    // ...and held again by a pass that read its queue before Kyle's newer Approve: that note is later than the approval.
+    await recordNote(db, { actionId: older, status: "submitted", actor: "executor:yahoo", note: "held: Yahoo returned 503", data: { held: true } });
+    const browser = browserThatSaves();
+    // Past the older row's retry wait, so it would be tried if it were still the lineup wanted.
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, now: new Date(Date.now() + HOLD_RETRY_MS + 1_000) });
+    expect(report.results).toEqual([
+      { actionId: newer, type: "set_lineup", outcome: "confirmed", note: expect.stringMatching(/saved and re-read/) },
+      { actionId: older, type: "set_lineup", outcome: "skipped", note: `superseded by ${newer}` },
+    ]);
+    expect(browser.posts).toHaveLength(1);
+    expect(new Map((await db.select().from(actions)).map((a) => [a.id, a.status]))).toEqual(new Map([[older, "expired"], [newer, "confirmed"]]));
+    // Kyle hears about both: the lineup saved, and the older one closed unsent (audit BUG-191).
+    expect(outcomePushes(report.results, new Map([[older, "Sunday plan"]]), "PC").map((p) => [p.title, p.body])).toEqual([
+      ["Saved on Yahoo: lineup", expect.any(String)],
+      ["PC: an older approved lineup was not saved", expect.stringMatching(/^Sunday plan\. A newer lineup you approved for the same week replaces it; nothing was posted for the older one\.$/)],
+    ]);
+    await close();
+  });
+  it("an older approved lineup is superseded only by a newer one this pass would run: not one it closes unsent (audit BUG-191)", async () => {
+    const cases = {
+      // The newer approval ran out before it ran.
+      "approval expired": async (db: Awaited<ReturnType<typeof league>>["db"]) => (await submitted(db, "set_lineup", { lineup: swapped, reason: "T-90" }, new Date(Date.now() - 60_000))),
+      // Submitted by the planner while the level was auto; the level is recommend now, so it needs Kyle's own Approve.
+      "level needs approval": async (db: Awaited<ReturnType<typeof league>>["db"]) => {
+        const r = await recordIntent(db, { leagueId: "hypeseason", period, type: "set_lineup", payload: { lineup: swapped, reason: "T-90" }, actor: "planner" });
+        await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: AUTO_ACTOR });
+        return r.action.id;
+      },
+      // Held three times over the hour (the pass below runs 61 minutes from now).
+      "hold over the limit": async (db: Awaited<ReturnType<typeof league>>["db"]) => {
+        const id = await submitted(db, "set_lineup", { lineup: swapped, reason: "T-90" });
+        for (let i = 0; i < 3; i++) await recordNote(db, { actionId: id, status: "submitted", actor: "executor:yahoo", note: "held: Yahoo returned 503", data: { held: true } });
+        return id;
+      },
+    };
+    for (const [why, approveNewer] of Object.entries(cases)) {
+      const { db, close } = await league("recommend");
+      const older = await submitted(db, "set_lineup", { lineup: swapped, reason: "Sunday 8:30 plan" });
+      await new Promise((r) => setTimeout(r, 5));
+      const newer = await approveNewer(db);
+      const browser = browserThatSaves();
+      const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, now: new Date(Date.now() + 61 * 60_000) });
+      const by = new Map(report.results.map((r) => [r.actionId, r]));
+      expect(by.get(older), why).toMatchObject({ outcome: "confirmed", note: expect.stringMatching(/saved and re-read/) });
+      expect(by.get(newer), why).toMatchObject({ outcome: "failed" });
+      expect(browser.posts, why).toHaveLength(1);
+      await close();
+    }
   });
   it("fails an unsupported type with an informational exception, and fails an expired approval without posting", async () => {
     const { db, close } = await league("auto");
@@ -302,7 +359,7 @@ describe("executeSubmitted", () => {
     const [claimed, other] = index.all().filter((p) => p.yahooId && p.team && p.position === "WR" && !rostered.has(p.yahooId)).sort((a, b) => a.yahooId!.localeCompare(b.yahooId!));
     const bench = current.players.find((p) => p.slot === "BN" && p.position === "WR")!;
     const earlier = await submitted(db, "add_drop", { add: claimed!.id, drop: bench.id, position: "WR" }, undefined, { expected: { gainRos: 20 } });
-    await transition(db, { actionId: earlier, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: `${WAIVER_CLAIM_NOTE} for ${claimed!.id} (dropping ${bench.id}); pending until Yahoo runs waivers` });
+    await transition(db, { actionId: earlier, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: `${WAIVER_CLAIM_NOTE} for ${claimed!.id} (dropping ${bench.id}); pending until Yahoo runs waivers`, platformRef: "re-read" });
     const id = await submitted(db, "add_drop", { add: other!.id, drop: bench.id, position: "WR" }, undefined, { expected: { gainRos: 12 } });
     const browser = new RecordedBrowser({ [url]: renderTeamPage(team6, index, { pendingClaims: [claimed!.yahooId!] }) });
     const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
@@ -332,7 +389,11 @@ describe("executeSubmitted", () => {
     const claim = await submitted(db, "add_drop", { add: fa2!.id, drop: bench.id, position: "WR" }, undefined, { expected: { gainRos: 20 } });
     const claimPage = new RecordedBrowser({ [url]: renderTeamPage(team6, index, { pendingClaims: [fa2!.yahooId!] }) });
     const r2 = await executeSubmitted(db, claimPage, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });
-    expect(r2.results.find((r) => r.actionId === claim)).toMatchObject({ outcome: "confirmed", note: expect.stringMatching(new RegExp(`^${WAIVER_CLAIM_NOTE} for ${fa2!.id} \\(dropping ${bench.id}\\); pending until Yahoo runs waivers; already on Yahoo before any save`)) });
+    // Which player that pending claim drops is not on the page: the note says so, and never names this row's drop as its
+    // own (audit BUG-190: a claim Kyle filed by hand for the same player may drop someone else).
+    const claimNote = r2.results.find((r) => r.actionId === claim)!;
+    expect(claimNote).toMatchObject({ outcome: "confirmed", note: expect.stringMatching(new RegExp(`^${WAIVER_CLAIM_NOTE} for ${fa2!.id}: a claim for him is already pending on Yahoo \\(an earlier save of this move, or made by hand\\); its drop was not checked \\(this move would drop ${bench.id}\\); pending until Yahoo runs waivers; nothing posted$`)) });
+    expect(claimNote.note).not.toMatch(/\(dropping /);
     expect(claimPage.posts).toEqual([]);
     // Another row asking for the same claim: that pending claim is the first row's, so this one is not taken as placed.
     const again = await submitted(db, "add_drop", { add: fa2!.id, drop: caleb.id, position: "WR" }, undefined, { expected: { gainRos: 18 } });
@@ -610,6 +671,32 @@ describe("executeSubmitted: trades", () => {
     expect((await db.select().from(exceptions)).map((e) => e.kind)).toEqual(["unverified-write"]);
     await close();
   });
+  it("a holder whose lease another executor took while the trade's pages loaded sends nothing and marks nothing; the next holder sends it once", async () => {
+    // The audit's lease-fencing question (Nov 24 2026): the lease is renewed right before every send, and a renewal never
+    // takes a lease back, so a stalled holder stops there with nothing sent.
+    const { db, close } = await tradeLeague();
+    const id = await queued(db, "trade_respond", { ...sides, decision: "accept" });
+    await acquireLease(db, "hypeseason", "pc:host:1");
+    const stalled = new RecordedBrowser(pages());
+    const get = stalled.get.bind(stalled);
+    stalled.get = async (u) => {
+      // The PC slept on the review page past the lease's 15 minutes; the cloud took the lease meanwhile.
+      if (u === reviewUrl) await db.update(executorLeases).set({ holder: "cloud:run_9", expiresAt: new Date(Date.now() + 600_000) });
+      return get(u);
+    };
+    const renew = (holder: string) => () => renewLease(db, "hypeseason", holder);
+    await expect(executeSubmitted(db, stalled, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, beforeMove: renew("pc:host:1"), beforePost: renew("pc:host:1") })).rejects.toBeInstanceOf(LeaseLostError);
+    expect(stalled.posts).toEqual([]);
+    expect((await history(db, id)).some((e) => (e.data as { sending?: unknown } | null)?.sending !== undefined)).toBe(false);
+    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    // The holder now: one send, confirmed from its re-read. The stalled holder, back, finds nothing left to run.
+    const cloud = new RecordedBrowser(pages(), (_u, _b, p) => void p.set(url, renderTeamPage(team6, index)));
+    expect((await executeSubmitted(db, cloud, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, beforeMove: renew("cloud:run_9"), beforePost: renew("cloud:run_9") })).results).toMatchObject([{ actionId: id, outcome: "confirmed" }]);
+    expect(cloud.posts).toHaveLength(1);
+    expect((await executeSubmitted(db, stalled, { leagueId: "hypeseason", ref, season: 2026, ruleset, index, beforeMove: renew("pc:host:1"), beforePost: renew("pc:host:1") })).considered).toBe(0);
+    expect(stalled.posts).toEqual([]);
+    await close();
+  });
   it("marks a trade right before its send, and confirms one whose run ended after the post from the next pass's read (audit BUG-043)", async () => {
     const { db, close } = await tradeLeague();
     const id = await queued(db, "trade_respond", { ...sides, decision: "reject" });
@@ -703,6 +790,9 @@ describe("outcomePushes: what Kyle hears after the moves", () => {
     expect(movedOn).toEqual([{ title: "PC: on Yahoo, but the ledger row had changed", body: expect.stringMatching(/^add\/drop: Yahoo shows the transaction, but the ledger row was no longer submitted \(status is cancelled\)\. Yahoo's page shows the move/), priority: 4 }]);
     // Other skips (paused, blocked, finished elsewhere) say nothing, as before.
     expect(outcomePushes([{ actionId: "a4", type: "add_drop", outcome: "skipped", note: "paused" }], summaries, "PC")).toEqual([]);
+    // A lineup replaced by a newer approved one is told (audit BUG-191); one whose row had already moved on is not.
+    expect(outcomePushes([{ actionId: "a1", type: "set_lineup", outcome: "skipped", note: "superseded by b2" }], summaries, "PC").map((p) => p.title)).toEqual(["PC: an older approved lineup was not saved"]);
+    expect(outcomePushes([{ actionId: "a1", type: "set_lineup", outcome: "skipped", note: "superseded by b2, could not expire (status-mismatch)" }], summaries, "PC")).toEqual([]);
     // An approved move that expired at the week rollover is told too (audit BUG-109).
     const ended = outcomePushes([{ actionId: "a4", type: "add_drop", outcome: "skipped", note: "expired: week 8 is over" }], summaries, "PC");
     expect(ended).toHaveLength(1);

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { describeFreshness, executorChip } from "../lib/freshness";
 import { actionLabel, ago, pct, periodLabel, signed, statusLabel, when } from "../lib/format";
-import { nextOpponents, opponentOf, ordinal, playoffTable, recordText, sortLineup, swingPlayers } from "../lib/nfl";
+import { lineupRowToShow, nextOpponents, opponentOf, ordinal, playoffRace, playoffTable, recordText, sortLineup, swingPlayers } from "../lib/nfl";
 import { isEmptyEdit, parseSettingsForm } from "../lib/settings-form";
-import { buildTodo, headline, moveGain, moveTitle, readableNote } from "../lib/todo";
+import { buildTodo, exceptionTitle, headline, moveGain, moveTitle, readableNote, waitingByLeague } from "../lib/todo";
 
 const now = new Date("2026-10-23T03:40:00Z"); // Thu Oct 22, 8:40 PM Pacific
 const leagues = [{ id: "hypeseason", name: "HypeSeason", platform: "yahoo" }, { id: "hawks", name: "Atlanta Hawks", platform: "fantrax" }];
@@ -68,6 +68,17 @@ describe("the to-do list", () => {
     expect(readableNote("x".repeat(300), 20)).toHaveLength(20);
     expect(readableNote("bad [{not json")).toBe("bad [{not json");
   });
+
+  it("names the FODS read failing (the worker's non-blocking exception, audit BUG-177)", () => {
+    expect(exceptionTitle("fods-read-failed")).toBe("The FODS salary read is failing");
+  });
+
+  it("counts an exception with no league on every league's card, as the headline does (audit BUG-231)", () => {
+    const items = [{ leagueId: "hawks" }, { leagueId: null }, { leagueId: "hawks" }, { leagueId: "hypeseason" }];
+    expect(waitingByLeague(items, ["hypeseason", "hawks"])).toEqual(new Map([["hypeseason", 2], ["hawks", 3]]));
+    expect(waitingByLeague([{ leagueId: null }], ["hypeseason", "hawks"])).toEqual(new Map([["hypeseason", 1], ["hawks", 1]]));
+    expect(waitingByLeague([], ["hawks"])).toEqual(new Map([["hawks", 0]]));
+  });
 });
 
 describe("the freshness strip", () => {
@@ -120,6 +131,29 @@ describe("NFL plan helpers", () => {
     expect(recordText({ wins: 0, losses: 0, ties: 0 })).toBeUndefined();
     expect(recordText({ wins: 4, losses: 1, ties: 1 })).toBe("4-1-1");
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
+  });
+  it("the race's top eight always carries my row (audit BUG-231)", () => {
+    const team = (t: number, playoff: number) => ({ team: t, playoff, expectedWins: 5, weeklyMean: 90, record: { wins: 0, losses: 0, ties: 0 } });
+    const odds = { weeks: [], spots: 6, mine: { playoff: 0.05, expectedWins: 3 }, teams: Array.from({ length: 12 }, (_, k) => team(k + 1, 1 - k / 12)), notes: [] };
+    // Team 11 is 11th by odds: the top eight, then my row after a gap.
+    const race = playoffRace(odds, 11);
+    expect(race.map((r) => [r.team, r.gapBefore])).toEqual([[1, false], [2, false], [3, false], [4, false], [5, false], [6, false], [7, false], [8, false], [11, true]]);
+    expect(playoffRace(odds, 3).map((r) => r.team)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(playoffRace(odds, null)).toHaveLength(8);
+  });
+  it("the lineup line shows an open lineup first, then the newest saved one, then the newest ended one (audit BUG-231)", () => {
+    const row = (status: string, at: string) => ({ status, updatedAt: new Date(at) });
+    const saved = row("confirmed", "2026-11-22T17:00:00Z");
+    const skipped = row("cancelled", "2026-11-22T19:00:00Z");
+    const expired = row("expired", "2026-11-22T20:00:00Z");
+    // A later proposal skipped or expired no longer reads "Lineup cancelled" over the save.
+    expect(lineupRowToShow([expired, skipped, saved])).toBe(saved);
+    const waitingNow = row("awaiting_approval", "2026-11-22T16:00:00Z");
+    expect(lineupRowToShow([expired, saved, waitingNow])).toBe(waitingNow);
+    const byHand = row("reported_done", "2026-11-22T18:00:00Z");
+    expect(lineupRowToShow([saved, byHand, expired])).toBe(byHand);
+    expect(lineupRowToShow([skipped, expired])).toBe(expired);
+    expect(lineupRowToShow([])).toBeUndefined();
   });
 });
 

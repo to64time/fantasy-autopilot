@@ -7,6 +7,7 @@
  * non-returned sample always gets the live number.
  */
 import { lastAbsence } from "@fa/models";
+import { type FinalHoldout, guardHoldout } from "./holdout";
 import { type NbaDay, futureIndex, futurePlayedShare } from "./nba";
 
 /** Upper bounds of the `since` buckets (team games since the absence): 1, 2, 3-5, 6-10, 11-15. */
@@ -26,7 +27,9 @@ export interface RosReturnSample {
   rotation: boolean;
 }
 
-export function rosReturnSamples(days: readonly NbaDay[], seasons: readonly number[], absence = 5, horizon = 20): RosReturnSample[] {
+export function rosReturnSamples(days: readonly NbaDay[], seasons: readonly number[], absence = 5, horizon = 20, final?: FinalHoldout): RosReturnSample[] {
+  // The samples the rules are fitted and scored on: the holdout only in its final run (audit BUG-186).
+  guardHoldout(seasons, { final });
   // The target: the played share over the team's next `horizon` scheduled games of the season, a game with no row being
   // "not played" (audit BUG-009; it was the next `horizon` pool samples, which skip a long absence's tail).
   const index = futureIndex(days);

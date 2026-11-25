@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type FodsCapPage, parseCapTablePage, parseMyTeamPage } from "@fa/connector-fods";
+import { type FodsCapPage, parseCapTablePage, parseMyTeamPage, withCapTableContracts } from "@fa/connector-fods";
 import { leagues, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
@@ -109,6 +109,27 @@ describe("the offseason plan in the worker", () => {
     const rows = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, "hawks"), eq(snapshots.kind, OFFSEASON_KIND)));
     expect(rows).toHaveLength(1);
     expect((rows[0]!.payload as HawksOffseasonSnapshot).summary).toMatch(/^2027 offseason \(the plan\)/);
+    await close();
+  });
+
+  it("with the cap table standing in for My Team, the books take FODS's own exact total and the notes say the cut (audit BUG-221)", async () => {
+    const { db, close } = await setup();
+    // Sunday's case: My Team did not check out and the Hawks' cap table stood in (every cell cut to the $0.1M).
+    const standIn = withCapTableContracts(parseMyTeamPage(readFileSync(root + "fixtures/hawks/fods/my-team-2026-10-20-cut-short.html", "utf8")), hawksTable);
+    const later = new Date("2026-12-02T18:00:00Z");
+    await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: "fods-my-team", periodKey: "2026-12-02", fetchedAt: later, payload: { page: standIn, ruleset, from: "cap-table", problem: "1 row of 13" } });
+    await refreshContractBoard(db, { now: later, ruleset, season: 2027 });
+    const plan = (await refreshOffseasonPlan(db, { now: later, ruleset }))!;
+    expect(plan.scenarios.find((s) => s.id === "books")!.beforePicks).toBe(206_235_374);
+    expect(plan.notes.join(" ")).toMatch(/cap table's .*cut down to the \$0\.1M: the books take FODS's own 2027-28 total/);
+    await close();
+  });
+
+  it("says when the free-agent class comes from fewer teams than the league has (audit BUG-233)", async () => {
+    const { db, close } = await setup();
+    const plan = (await refreshOffseasonPlan(db, { now, ruleset }))!;
+    // 24 teams by the standings; one other team has both a cap table and values (the league map has 2 teams' values).
+    expect(plan.notes.join(" ")).toMatch(/The free-agent class is from 1 of the 23 other teams \(cap tables for 1, the league map's values for 1\): a partial class/);
     await close();
   });
 

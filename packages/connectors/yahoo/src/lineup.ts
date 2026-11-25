@@ -58,6 +58,8 @@ export async function setLineup(browser: YahooBrowser, input: SetLineupInput): P
   }
   const parsed = parseTeamPage(page.html);
   if (!parsed.rows.length) return { outcome: "failed", posted: false, url, reason: "no roster rows on the page" };
+  // The week Yahoo shows must be the move's: its form saves the week it shows (audit, Nov 24 2026).
+  if (parsed.week !== undefined && parsed.week !== input.period.week) return { outcome: "failed", posted: false, url, reason: `Yahoo shows week ${parsed.week}, not week ${input.period.week}; nothing saved` };
   const before = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
   if (before.unresolved.length) return { outcome: "failed", posted: false, url, reason: "roster rows did not resolve", detail: before.unresolved };
 
@@ -95,6 +97,9 @@ export async function setLineup(browser: YahooBrowser, input: SetLineupInput): P
 
   const form = parseRosterForm(page.html);
   if (!form) return { outcome: "failed", posted: false, url, reason: "no roster edit form on the page (#roster-edit-form)" };
+  if (form.method !== "post") return { outcome: "failed", posted: false, url, reason: `the roster form's method is ${form.method}, not post; nothing saved` };
+  const formWeek = form.fields.find((f) => f.name === "week")?.value;
+  if (formWeek && Number(formWeek) !== input.period.week) return { outcome: "failed", posted: false, url, reason: `the roster form would save week ${formWeek}, not week ${input.period.week}; nothing saved` };
   // Only the rows that change go in the request map; every other control is posted back as it is.
   const built = buildLineupBody(form, new Map(needed));
   if (!built.ok) return { outcome: "failed", posted: false, url, reason: "could not build the save request", detail: built.problems };

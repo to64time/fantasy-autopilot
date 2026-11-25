@@ -6,8 +6,9 @@
 import type { FodsCapPage } from "@fa/connector-fods";
 import type { LeagueTalk, TalkPost } from "@fa/planner/nba-league-talk";
 import type { ConferenceRace } from "@fa/planner/nba-race";
-import { type Cap, CAP_BAND_LABEL, capSheet } from "@fa/rules";
+import { type Cap, CAP_BAND_LABEL, type Ruleset, capSheet, loadRuleset } from "@fa/rules";
 import type { NflPlan } from "./nfl";
+import { siteClock, siteDay, siteStamp } from "./site-time";
 
 /** A league's tab: the Hawks first (they play nearly every day), then the rest in the registry's order. */
 export function tabOrder<T extends { id: string; sport: string }>(leagues: readonly T[]): T[] {
@@ -23,6 +24,18 @@ export function teamLabel(name: string): string {
 export function tabLabel(name: string): string {
   const words = teamLabel(name).split(/\s+/);
   return words.length > 1 ? words[words.length - 1]! : words[0]!;
+}
+
+/**
+ * A ruleset stored with a snapshot (the FODS read's, the NFL plan's), read without throwing (audit section 5, item 9):
+ * one the site's schema no longer accepts (a field made required since the read) is none, and the page shows what it
+ * can without it instead of a 500 until the next read stores the ruleset again. The reason goes to the site's log.
+ */
+export function storedRuleset(input: unknown, what = "snapshot"): Ruleset | undefined {
+  const r = loadRuleset(input);
+  if (r.ok && r.ruleset) return r.ruleset;
+  console.error(`the ruleset stored with the ${what} does not load: ${r.issues.filter((i) => i.severity === "error").map((i) => `${i.code}: ${i.message}`).join("; ").slice(0, 500)}`);
+  return undefined;
 }
 
 /** FODS's salaries count as stale after two days (the nightly read); the page says so beside the numbers. */
@@ -81,6 +94,18 @@ export interface InjuryRow {
   returnDate?: string;
   fantasyStatus?: string;
   updatedAt?: string;
+}
+
+/**
+ * An `nba-injuries-live` snapshot's list, checked (audit BUG-162): a failed read stores `{ fetchedAt, error }` (and
+ * `raw` for an unrecognized answer) with no `rows`, so this gives no rows and the read's error, never a crash; rows
+ * without a name are left out.
+ */
+export function liveInjuryList(payload: unknown): { rows: InjuryRow[]; error?: string } {
+  const p = (payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {}) as { rows?: unknown; error?: unknown };
+  if (typeof p.error === "string" && p.error) return { rows: [], error: p.error };
+  if (!Array.isArray(p.rows)) return { rows: [], error: "no list in the read" };
+  return { rows: p.rows.filter((r): r is InjuryRow => !!r && typeof r === "object" && typeof (r as { name?: unknown }).name === "string") };
 }
 
 /** My players on ESPN's injury list, matched by ESPN id only (never by a guessed name); starters first. */
@@ -233,6 +258,31 @@ export function shortDate(day: string): string {
 
 /** A plan older than this is flagged on the page: no newer plan has run. */
 export const PLAN_STALE_MS = 2 * 86_400_000;
+
+/**
+ * The Hawks' newest plan against today (audit BUG-167): a plan dated before today's Pacific day is the last plan, not
+ * tonight's (a sign-in stop, an expired cookie or a failed job leaves yesterday's the newest), so the section says so,
+ * the save line carries its date and says "that day", and its tone is never green. The plan's date is the NBA
+ * (Eastern) day, so a plan dated ahead of the Pacific day (a run after 9 PM PT) is still tonight's.
+ */
+export function hawksPlanView(
+  plan: { date: string; games: number; moves: readonly unknown[] },
+  action: { status: string; updatedAt: Date | null } | undefined,
+  now: Date,
+): { stale: boolean; heading: string; line: string; tone: "good" | "bad" | "muted" | "warn" } {
+  const stale = plan.date < siteDay(now);
+  const saved = action
+    ? `Lineup ${lineupState(action.status, "Fantrax")}${action.updatedAt ? (stale ? ` ${siteStamp(action.updatedAt)}` : ` at ${siteClock(action.updatedAt)}`) : ""}`
+    : plan.moves.length
+      ? "Lineup changes planned"
+      : "No lineup change needed";
+  return {
+    stale,
+    heading: stale ? `Last plan · ${shortDate(plan.date)}: no plan today` : "Tonight",
+    line: `${saved} · ${plan.games} NBA games ${stale ? "that day" : "today"}`,
+    tone: stale ? "warn" : action?.status === "confirmed" ? "good" : action?.status === "failed" ? "bad" : "muted",
+  };
+}
 
 
 // ---------------------------------------------------------------- the redesign (docs/REDESIGN.md, step 1)

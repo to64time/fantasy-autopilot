@@ -37,12 +37,17 @@ export function surplus(c: Pick<ContractCard, "salary" | "worth">): number | und
   return c.worth && c.salary !== null ? c.worth.now - c.salary : undefined;
 }
 
-/** The board's counts for the header: "2 to extend · 5 to sell by Jan 15 · 2 sell-high · 4 keepers". */
-export function boardSummary(b: Pick<ContractBoard, "cards">): string {
+/**
+ * The board's counts for the header: "2 to extend by Jan 1 · 5 to sell by Dec 31 · 2 sell-high · 4 keepers". The sale's
+ * date is the board's trade deadline (the calendar's, audit BUG-178), else "the trade deadline".
+ */
+export function boardSummary(b: Pick<ContractBoard, "cards" | "deadlines">): string {
   const n = (call: BoardCall) => b.cards.filter((c) => c.call === call).length;
+  const tradeBy = b.deadlines.find((d) => d.id === "trade-deadline")?.date;
+  const sellBy = tradeBy ? new Date(`${tradeBy}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "the trade deadline";
   return [
     n("extend") ? `${n("extend")} to extend by Jan 1` : "",
-    n("sell-by-deadline") ? `${n("sell-by-deadline")} to sell by Jan 15` : "",
+    n("sell-by-deadline") ? `${n("sell-by-deadline")} to sell by ${sellBy}` : "",
     n("sell-high") ? `${n("sell-high")} sell-high` : "",
     n("let-expire") ? `${n("let-expire")} to let expire` : "",
     n("keeper") ? `${n("keeper")} keeper${n("keeper") > 1 ? "s" : ""}` : "",

@@ -130,6 +130,72 @@ describe("optimizeLineup", () => {
     );
   });
 
+  describe("negative values (actual points; audit BUG-216, Kyle's pick: always fill)", () => {
+    const hawks = requireRuleset(JSON.parse(readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
+    /** Brute force, independent of the search: every player to a starter slot type (within its count) or the bench; the
+     * best is the most slots filled, then the highest total. */
+    const bruteForce = (r: typeof rs, ps: readonly ValuedPlayer[]) => {
+      const types = r.roster.starters;
+      const left = types.map((t) => t.count);
+      let best = { filled: -1, total: -Infinity };
+      const go = (i: number, filled: number, total: number) => {
+        if (i === ps.length) {
+          if (filled > best.filled || (filled === best.filled && total > best.total)) best = { filled, total };
+          return;
+        }
+        go(i + 1, filled, total); // bench
+        const p = ps[i]!;
+        types.forEach((t, k) => {
+          if (!left[k] || !p.positions.some((pos) => t.eligible.includes(pos))) return;
+          left[k]!--;
+          go(i + 1, filled + 1, total + p.value);
+          left[k]!++;
+        });
+      };
+      go(0, 0, 0);
+      return best;
+    };
+    const check = (r: typeof rs, ps: readonly ValuedPlayer[]) => {
+      const got = optimizeLineup(r, ps);
+      const want = bruteForce(r, ps);
+      expect({ filled: got.starters.length, total: got.total }).toEqual(want);
+    };
+
+    it("fills a slot with a negative player rather than leave it empty, and still finds the best total", () => {
+      // The flex goes to the least negative of the leftovers; W/T to the TE (-1) over WR3 (-3), W/R to RB3 (-2).
+      const ps = [P("qb", "QB", 12), P("rb1", "RB", 9), P("rb2", "RB", 4), P("rb3", "RB", -2), P("wr1", "WR", 7), P("wr2", "WR", 3), P("wr3", "WR", -3), P("te", "TE", -1), P("k", "K", -1), P("def", "DEF", -4)];
+      const r = optimizeLineup(rs, ps);
+      expect(r.starters).toHaveLength(10);
+      const slotOf = Object.fromEntries(r.lineup.map((a) => [a.playerId, a.slot]));
+      expect(slotOf.def).toBe("DEF");
+      expect(slotOf.k).toBe("K");
+      expect(r.total).toBe(12 + 9 + 4 + 7 + 3 - 1 - 1 - 4 + -2 + -3);
+      check(rs, ps);
+      // Fewer players than slots: every one that can start starts, negatives included.
+      check(rs, [P("rb1", "RB", -5), P("rb2", "RB", -6), P("rb3", "RB", -7), P("wr", "WR", -1)]);
+    });
+
+    it("property: the most slots filled, then the highest total, as brute force finds on the HypeSeason ruleset", () => {
+      const pos = fc.constantFrom("QB", "RB", "WR", "TE", "K", "DEF");
+      fc.assert(
+        fc.property(fc.array(fc.record({ pos, value: fc.integer({ min: -10, max: 30 }) }), { minLength: 1, maxLength: 12 }), (ps) => {
+          check(rs, ps.map((p, i) => P(`p${i}`, p.pos, p.value)));
+        }),
+        { numRuns: 500 },
+      );
+    });
+
+    it("property: the same on the Hawks ruleset (multi-position players, G / F / C / FLX)", () => {
+      const positions = fc.subarray(["PG", "SG", "SF", "PF", "C"], { minLength: 1, maxLength: 2 });
+      fc.assert(
+        fc.property(fc.array(fc.record({ positions, value: fc.integer({ min: -10, max: 30 }) }), { minLength: 1, maxLength: 9 }), (ps) => {
+          check(hawks, ps.map((p, i) => ({ id: `p${i}`, positions: p.positions, value: p.value })));
+        }),
+        { numRuns: 300 },
+      );
+    });
+  });
+
   it("is optimal: no single swap improves a found lineup", () => {
     fc.assert(
       fc.property(fc.array(fc.record({ pos: fc.constantFrom("RB", "WR", "TE"), value: fc.integer({ min: 0, max: 30 }) }), { minLength: 6, maxLength: 12 }), (ps) => {

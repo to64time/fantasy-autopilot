@@ -7,7 +7,7 @@ import { myRoster } from "@/lib/data";
 import { db } from "@/lib/db";
 import { ladderTypes, parseLadderForm, pauseTypes } from "@/lib/ladder-form";
 import { parsePreferencesForm } from "@/lib/preferences-form";
-import { parseScanForm } from "@/lib/scan-form";
+import { parseScanForm, sameScan } from "@/lib/scan-form";
 import { parseNotifyForm } from "@/lib/notify-form";
 import { isEmptyEdit, parseSettingsForm } from "@/lib/settings-form";
 
@@ -64,7 +64,10 @@ export async function saveLadder(formData: FormData): Promise<void> {
   done(l.id, "ladder");
 }
 
-/** Pause the whole league or one move type: no plan alerts for it and no executor runs it until it is unpaused. */
+/**
+ * Pause the whole league or one move type: no plan alerts for it and no executor runs it until it is unpaused. A double
+ * tap pauses once (`@fa/db` pause returns the active pause of the same scope; audit BUG-200).
+ */
 export async function pauseMoves(formData: FormData): Promise<void> {
   const l = await leagueFrom(formData);
   const scope = String(formData.get("scope") ?? "");
@@ -74,11 +77,12 @@ export async function pauseMoves(formData: FormData): Promise<void> {
   done(l.id, "paused");
 }
 
+/** Unpause one of the pauses this league's page lists (its own or a global one); "Nothing changed" when it was not active (audit BUG-200). */
 export async function unpauseMoves(formData: FormData): Promise<void> {
   const l = await leagueFrom(formData);
   const id = String(formData.get("pause") ?? "");
-  if (id) await clearPause(db(), id);
-  done(l.id, "unpaused");
+  const cleared = id ? await clearPause(db(), id, { leagueId: l.id }) : false;
+  done(l.id, cleared ? "unpaused" : "none");
 }
 
 /** Protected players, hidden pickup positions, the two margins and the trade notes (NFL leagues). */
@@ -116,7 +120,9 @@ export async function addScan(formData: FormData): Promise<void> {
   const l = await leagueFrom(formData);
   if (l.sport !== "nfl") redirect(back(l.id, `error=${encodeURIComponent("Scans are for NFL leagues.")}`));
   try {
-    await createScan(db(), { leagueId: l.id, ...parseScanForm(formData), by: SITE_ACTOR });
+    const scan = parseScanForm(formData);
+    // A double tap (or the same scan again) adds nothing: this league already has it.
+    if (!(await listScans(db(), l.id)).some((s) => sameScan(s, scan))) await createScan(db(), { leagueId: l.id, ...scan, by: SITE_ACTOR });
   } catch (e) {
     failed(l.id, e);
   }

@@ -8,7 +8,8 @@
  * signing and trade is Kyle's to make and post on WordPress.
  */
 import { type Cap, type CapBand, CAP_BAND_LABEL, capSheet } from "@fa/rules";
-import { type BoardContractInput, type BoardValue, type ContractCard, type ContractKind, type GoingRate, contractKind, rateWorth, seasonText } from "./contracts";
+import { daysUntil } from "./calendar";
+import { type BoardContractInput, type BoardValue, type ContractCard, type ContractKind, type GoingRate, contractKind, rateWorth, rookieOptionDue, seasonText } from "./contracts";
 import { nbaNameKey } from "./league";
 
 /** The CBA's 2nd-round first-year salary (Pg. 11). */
@@ -46,6 +47,8 @@ export interface OffseasonRow {
   priced?: boolean;
   /** Kyle already decided it (`offseason.decided`). */
   decided?: boolean;
+  /** A first-round rookie option past this day (`rookieOptionDue`): left undecided it was accepted, so every scenario counts it. */
+  pastDue?: string;
   /** Bird rights after the plan: kept (re-signed, held, qualified) or given up (renounced). */
   bird?: "kept" | "given-up";
   keeper?: boolean;
@@ -160,12 +163,19 @@ export interface OffseasonInput {
   /** Free agents listed (by next season's value). */
   freeAgentsShown?: number;
   growth?: readonly number[];
+  /**
+   * Set when the cards come from FODS's cap table standing in for My Team: every amount is cut down to the $0.1M (up to
+   * $99,999 under). `fodsTotal`: FODS's own exact total for next season's active unit, which the books then take.
+   */
+  cut?: { fodsTotal?: number };
 }
 
 const M = (d: number) => `$${(d / 1e6).toFixed(Math.abs(d) >= 1e7 ? 1 : 2)}M`;
 const isQo = (k?: string) => k === "qualifying-offer" || k === "qo-extended";
 const isHold = (k?: string) => k === "cap-hold" || k === "ufa-year";
 const r0 = (x: number) => Math.round(x);
+/** "2026-11-30" → "Nov 30, 2026". */
+const longDay = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /** This season's lines grown by `g` (bands and tax tiers; the floor too), rounded to the dollar. */
 export function grownCap(cap: Cap, g: number): Cap {
@@ -214,17 +224,21 @@ function nextOf(c: ContractCard, season: string): { status: NextStatus; listed: 
 function rowFor(c: ContractCard, input: OffseasonInput, season: string, k: number): OffseasonRow {
   const { status, listed } = nextOf(c, season);
   const next = c.values?.[1];
-  const compete = c.values?.[k];
+  // A compete season past his last value takes his last, as the board does (audit BUG-221).
+  const compete = c.values?.length ? c.values[Math.min(k, c.values.length - 1)] : undefined;
   const worth = c.worth?.next;
   const keeper = c.keeper;
   const base = { id: c.id, name: c.name, unit: c.unit, kind: c.kind, status, listed, ...(keeper !== undefined ? { keeper } : {}), ...(next !== undefined ? { next } : {}), ...(compete !== undefined ? { compete } : {}), ...(worth !== undefined ? { worth } : {}) };
   const competeText = seasonText(input.competeSeason);
   const line = keeper === undefined ? "no keeper call yet (no values or no starter line)" : keeper ? `a keeper (at or above the ${competeText} starter line)` : `below the ${competeText} starter line`;
   const decided = input.decided?.[c.name];
+  // A two-way contract is off the payroll; only its third-year cap hold counts (CBA Pg. 3; provision g-league-salaries).
+  const offPayroll = !countsOnPayroll({ unit: c.unit, status });
   if (decided) {
-    const cost = decided === "decline" || decided === "renounce" || decided === "no-qo" ? 0 : decided === "re-sign" && worth !== undefined ? worth : listed;
+    const cost = offPayroll || decided === "decline" || decided === "renounce" || decided === "no-qo" ? 0 : decided === "re-sign" && worth !== undefined ? worth : listed;
     return { ...base, action: decided, cost: r0(cost), decided: true, ...(decided === "renounce" ? { bird: "given-up" as const } : {}), why: `your call (front-office.json offseason.decided); ${line}` };
   }
+  if (offPayroll && status !== "none") return { ...base, action: "keep", cost: 0, why: `a two-way contract (${M(listed)} listed for ${season}): off the payroll; only a two-way's third-year cap hold counts (CBA Pg. 3)` };
   switch (status) {
     case "none":
       return { ...base, action: "none", cost: 0, why: `nothing listed for ${season}: his deal ends this season with no hold` };
@@ -233,6 +247,10 @@ function rowFor(c: ContractCard, input: OffseasonInput, season: string, k: numbe
     case "player-option":
       return { ...base, action: "player-choice", cost: listed, why: `his option (${M(listed)}): the player's and his agent's call; counted on the books` };
     case "team-option": {
+      // A first-round rookie option past its due date (the commissioner's ruling) was accepted if left undecided: it
+      // is a contract now, in every scenario (audit BUG-180), until FODS or Kyle's decided choice says otherwise.
+      const due = c.kind === "rookie-scale" ? rookieOptionDue(input.cap, season) : undefined;
+      if (due && daysUntil(input.date, due) < 0) return { ...base, action: "exercise", cost: listed, pastDue: due, why: `${line}; the ${M(listed)} option was due ${longDay(due)} (the commissioner's ruling): left undecided it was accepted (FODS shows which)` };
       const worthIt = worth !== undefined && worth >= listed;
       if (keeper || worthIt) return { ...base, action: "exercise", cost: listed, why: `${line}; ${worth !== undefined ? `worth about ${M(worth)} at the league rate against the ${M(listed)} option` : `the ${M(listed)} option`}` };
       if (worth === undefined && (c.kind === "rookie-scale" || c.kind === "second-round")) return { ...base, action: "exercise", cost: listed, why: `${line}; no league rate yet: a rookie deal's option is cheap control` };
@@ -247,15 +265,37 @@ function rowFor(c: ContractCard, input: OffseasonInput, season: string, k: numbe
   }
 }
 
+/**
+ * Whether a row's next-season amount is on the payroll: a two-way contract's is not, except its third-year cap hold
+ * (CBA Pg. 3, "the cap hold year does count towards the cap"; as the board's outlook and `committedSalaries`).
+ */
+function countsOnPayroll(r: { unit: string; status: NextStatus }): boolean {
+  return r.unit !== "two-way" || r.status === "cap-hold";
+}
+
 /** Cost of the main roster under a scenario. */
 function scenarioPayroll(rows: readonly OffseasonRow[], id: OffseasonScenario["id"]): number {
   let t = 0;
   for (const r of rows) {
+    if (!countsOnPayroll(r)) continue;
     if (id === "books") t += r.listed;
     else if (id === "plan") t += r.cost;
-    else if (r.status === "contract" || r.status === "player-option") t += r.listed;
+    else if (r.status === "contract" || r.status === "player-option" || r.pastDue) t += r.listed;
   }
   return r0(t);
+}
+
+/**
+ * The cap table cuts each amount down to the $0.1M (audit BUG-221): how far the active rows are under FODS's own exact
+ * total (taken only when the cut explains it: $0 to $99,999 a row), and the most any scenario can be under.
+ */
+function cutGap(rows: readonly OffseasonRow[], fodsTotal: number | undefined): { gap?: number; bound: number; amounts: number } {
+  const counted = rows.filter((r) => countsOnPayroll(r) && r.listed > 0);
+  const active = counted.filter((r) => r.unit === "active");
+  const gap = fodsTotal !== undefined ? fodsTotal - active.reduce((s, r) => s + r.listed, 0) : undefined;
+  const others = (counted.length - active.length) * 99_999;
+  if (gap !== undefined && gap >= 0 && gap < 100_000 * active.length) return { gap, bound: gap + others, amounts: counted.length };
+  return { bound: counted.length * 99_999, amounts: counted.length };
 }
 
 function exceptionsFor(band: CapBand, input: OffseasonInput, g: number): string[] {
@@ -309,7 +349,7 @@ function freeAgentClass(input: OffseasonInput, season: string, k: number, room: 
         listed: y.salary ?? 0,
         ...(v?.age !== undefined ? { age: v.age + 1 } : {}),
         next,
-        ...(v?.seasons[k] !== undefined ? { compete: v.seasons[k] } : {}),
+        ...(v?.seasons.length ? { compete: v.seasons[Math.min(k, v.seasons.length - 1)]! } : {}),
         ...(worth !== undefined ? { worth: r0(worth) } : {}),
         fits,
         note: status === "RFA" ? `an RFA: ${t.team} may match within 48 hours (CBA Pg. 8-9)` : `a UFA: ${t.team} holds his Bird rights`,
@@ -333,10 +373,11 @@ export function offseasonPlan(input: OffseasonInput): OffseasonPlan {
   const scenarioDefs: Array<{ id: OffseasonScenario["id"]; label: string; note: string }> = [
     { id: "books", label: "FODS's books as listed", note: "every team option, cap hold and QO as FODS lists it for next season" },
     { id: "plan", label: "The plan", note: "the calls below: re-signings priced at the league rate, holds of the players let go renounced" },
-    { id: "most-room", label: "Most room", note: "every team option declined, every cap hold renounced, no QOs: gives up every Bird right" },
+    { id: "most-room", label: "Most room", note: "every team option still open declined, every cap hold renounced, no QOs: gives up every Bird right" },
   ];
+  const cut = input.cut ? cutGap(rows, input.cut.fodsTotal) : undefined;
   const scenarios: OffseasonScenario[] = scenarioDefs.map((d) => {
-    const beforePicks = scenarioPayroll(rows, d.id);
+    const beforePicks = scenarioPayroll(rows, d.id) + (d.id === "books" ? (cut?.gap ?? 0) : 0);
     return {
       ...d,
       beforePicks,
@@ -365,8 +406,12 @@ export function offseasonPlan(input: OffseasonInput): OffseasonPlan {
     input.rate ? `Prices are worth at the league's going rate (${input.rate.n} standard contracts, ${input.rate.season}); the agents set real prices (CBA Pg. 11).` : "No league going rate yet: re-signings are counted at their cap holds and free agents are not priced.",
   ];
   if (!input.rookieScale) notes.push("No rookie scale read from the cap tables: first-round picks' salaries are unknown (counted as none).");
+  if (cut) {
+    const head = "The contracts are FODS's cap table's (My Team did not check out), each amount cut down to the $0.1M";
+    notes.push(cut.gap !== undefined ? `${head}: the books take FODS's own ${season} total (${M(cut.gap)} above the amounts' sum); the plan and most room may be up to ${M(cut.bound)} low.` : `${head}: the payroll may be up to ${M(cut.bound)} low (${cut.amounts} amounts).`);
+  }
   const flat = plan.cases[0]!;
-  const summary = `2027 offseason (the plan): ${M(flat.payroll)} with ${picks.length} picks, ${flat.capRoomBeforePicks >= 0 ? `${M(flat.capRoomBeforePicks)} cap room before the picks` : `${M(-flat.capRoomBeforePicks)} over the cap before the picks`} on this season's lines; ${flat.bandLabel} after them`;
+  const summary = `${input.currentSeason} offseason (the plan): ${M(flat.payroll)} with ${picks.length} picks, ${flat.capRoomBeforePicks >= 0 ? `${M(flat.capRoomBeforePicks)} cap room before the picks` : `${M(-flat.capRoomBeforePicks)} over the cap before the picks`} on this season's lines; ${flat.bandLabel} after them`;
   return {
     date: input.date,
     season,

@@ -55,7 +55,7 @@ export interface HawksLeagueSnapshot {
    * My picks on Fantrax against FODS's My Team page, when FODS has been read (Kyle, Oct 28 2026: FODS stays the source
    * for the Stepien lock status; a disagreement is flagged on the Cap tab).
    */
-  picksCheck?: { fodsReadAt: string; agree: boolean; onlyFantrax: string[]; onlyFods: string[] };
+  picksCheck?: PicksCheck;
   /** Teams whose roster could not be read tonight (they are left out of the map and the ideas). */
   failures: Array<{ teamId: string; name: string; error: string }>;
   /** What the salary check could use. */
@@ -156,6 +156,21 @@ function leagueInput(v: HawksTeamValues, standing: StandingsRow | undefined, sea
   };
 }
 
+/**
+ * My Fantrax picks against FODS's. `fodsReadAt` is when FODS's picks were read: for picks a later read carried (it
+ * listed none), the read that listed them (`carried`, audit BUG-175). FODS listing none at all is said
+ * (`fodsListedNone`, nothing compared), never every Fantrax pick "only on Fantrax" (audit BUG-174).
+ */
+export interface PicksCheck {
+  fodsReadAt: string;
+  agree: boolean;
+  onlyFantrax: string[];
+  onlyFods: string[];
+  carried?: true;
+  fodsListedNone?: true;
+  note?: string;
+}
+
 const pickKey = (p: { year: number; round: 1 | 2; from: string }) => `${p.year}|${p.round}|${p.from}`;
 
 /** My Fantrax picks against FODS's (same codes on both sites, Oct 20-21 2026). */
@@ -165,6 +180,22 @@ export function comparePicks(fantrax: ReadonlyArray<{ year: number; round: 1 | 2
   const onlyFantrax = [...a].filter((k) => !b.has(k)).sort();
   const onlyFods = [...b].filter((k) => !a.has(k)).sort();
   return { agree: !onlyFantrax.length && !onlyFods.length, onlyFantrax, onlyFods };
+}
+
+/** The check of my picks from the latest `fods-my-team` read (none without one). */
+export function picksCheckOf(
+  fantrax: ReadonlyArray<{ year: number; round: 1 | 2; from: string }>,
+  capRead: { payload: { page: { picks: ReadonlyArray<{ year: number; round: 1 | 2; from: string }> }; picksFrom?: string }; fetchedAt: Date } | undefined,
+): PicksCheck | undefined {
+  if (!capRead) return undefined;
+  const fods = capRead.payload.page.picks;
+  if (!fods.length) return { fodsReadAt: capRead.fetchedAt.toISOString(), agree: false, onlyFantrax: [], onlyFods: [], fodsListedNone: true, note: "FODS listed no picks on its latest My Team read: nothing to check Fantrax's against" };
+  const carried = capRead.payload.picksFrom;
+  return {
+    fodsReadAt: carried ?? capRead.fetchedAt.toISOString(),
+    ...comparePicks(fantrax, fods),
+    ...(carried ? { carried: true as const, note: "FODS's latest My Team read listed no picks: checked against the picks of its last read that listed them" } : {}),
+  };
 }
 
 export interface SweepDeps {
@@ -259,8 +290,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   });
 
   // The Capologist's check from the latest FODS read, when there is one; else every idea is "salaries unchecked".
-  const capRead = await latestPayload<{ page: FodsCapPage }>(db, "fods-my-team");
-  const picksCheck = capRead ? { fodsReadAt: capRead.fetchedAt.toISOString(), ...comparePicks(mineV.picks ?? [], capRead.payload.page.picks) } : undefined;
+  const capRead = await latestPayload<{ page: FodsCapPage; picksFrom?: string }>(db, "fods-my-team");
+  const picksCheck = picksCheckOf(mineV.picks ?? [], capRead);
   const rostersRead = await latestPayload<{ page?: FodsRostersPage; error?: string }>(db, "fods-rosters");
   const myBook: SalaryBook | undefined = capRead?.payload.page.payroll !== undefined ? { team: myName, payroll: capRead.payload.page.payroll, contracts: capRead.payload.page.units.flatMap((u) => u.contracts.map((c) => ({ name: c.name, salary: c.salary, unit: c.unit }))), mainRoster: mineV.players.filter((p) => p.status === "active" || p.status === "reserve").length } : undefined;
   const bookFor = (teamId: string): SalaryBook | undefined => {
@@ -438,6 +469,6 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   } catch (e) {
     offseasonNote = `; offseason plan failed: ${(e as Error).message}`;
   }
-  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS)` : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}`;
+  const text = `${rosters.length} rosters read${failures.length ? ` (${failures.length} failed: ${failures.map((f) => f.name).join(", ")})` : ""}; ${values.reduce((n, v) => n + (v.picks?.length ?? 0), 0)} picks${picksCheck ? (picksCheck.fodsListedNone ? " (mine not checked: FODS listed no picks)" : ` (mine ${picksCheck.agree ? "agree with" : "DIFFER from"} FODS${picksCheck.carried ? "'s last pick list" : ""})`) : ""}; ${ideas.length} trade ideas; salaries ${myBook ? "checked where FODS's Rosters page matched" : "unchecked (no FODS read yet)"}; ${sell ? `contracts board saved (${sell.length} to sell)` : contractsNote}; ${freeAgentsNote}; ${brainstormNote}; ${salaryNote}${espnNote ? `; ${espnNote}` : ""}${map[0]?.partial ? `; a partial map (${map[0].partial.read} of ${map[0].partial.of} teams): ranks, timelines and pick ratios stretched onto ${map[0].partial.of}` : ""}${offseasonNote}`;
   return { text, snapshot };
 }

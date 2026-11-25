@@ -16,11 +16,11 @@
  */
 import { idempotencyKeys, logger, task, tasks } from "@trigger.dev/sdk";
 import { FantraxBrowserUnavailableError, type FantraxRoster, type MatchupPeriod, TeamRosterUnsupportedError, fetchMatchupPeriods, fetchTeamRosterInfo, matchupPeriodFor } from "@fa/connector-fantrax";
-import { executionPolicy } from "@fa/core";
+import { type AutomationLevel, executionPolicy, periodKey } from "@fa/core";
 import { easternDay, saveSnapshot } from "@fa/ingest";
-import { type Db, type LeagueSettings, type NoticeGroup, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
+import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
 import { composeAlert } from "@fa/notify";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { heldPushOncePerDay, notePushed, splitByPolicy } from "../lib/alerts";
 import { autoSubmit } from "../lib/auto";
 import { hawksPreTipBooking } from "../lib/bookings";
@@ -247,7 +247,13 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
       }
       return { skipped: "illegal-plan", errors };
     }
-    if (!day.plan.moves.length) return { date, moves: 0, text: day.text };
+    if (!day.plan.moves.length) {
+      // Fantrax already shows the best lineup: the day's earlier rows (the 9 AM one still waiting on Approve, or approved
+      // and not run yet) are closed, so the executor never saves a stale lineup over it (audit BUG-187).
+      const clock = new Intl.DateTimeFormat("en-US", { timeZone: env.timezone(), hour: "numeric", minute: "2-digit" }).format(now);
+      const closed = await closeLineupsAlreadyBest(db, { periodKey: periodKey({ season, date }), note: `the ${clock} plan found the lineup already best on Fantrax (${opts.reason})` });
+      return { date, moves: 0, text: day.text, ...(closed.cancelled.length || closed.expired.length ? { closed } : {}) };
+    }
 
     // The ledger row: the full wanted lineup (main roster), keyed by the day.
     const period = { season, date };
@@ -277,13 +283,15 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
     // rows, so Kyle cannot approve a stale one. Only open statuses; a confirmed morning lineup stays on record.
     const superseded = recorded.created ? await supersedeOpenLineups(db, action.periodKey, action.id, `superseded by ${action.id}: the ${date} plan changed (${opts.reason ?? "re-check"})`) : [];
     if (league.mode !== "recommend") return { date, moves: day.plan.moves.length, actionId: action.id, created: recorded.created, alerted: false, superseded };
-    if (!recorded.created && action.status !== "proposed") {
+    const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, HAWKS_LEAGUE_ID));
+    const settings = (row?.settings ?? {}) as LeagueSettings;
+    // The level first (audit BUG-232): a row the 9 AM run alerted while lineups were at recommend is submitted at `auto`.
+    const step = lineupStep({ created: recorded.created, status: action.status }, settings.automation?.set_lineup);
+    if (step === "none") {
       // The 3 PM run found the same lineup the 9 AM run already alerted (or Kyle already decided): nothing to send.
       return { date, moves: day.plan.moves.length, actionId: action.id, created: false, status: action.status, alerted: false };
     }
-    const [row] = await db.select({ settings: leagues.settings }).from(leagues).where(eq(leagues.id, HAWKS_LEAGUE_ID));
-    const settings = (row?.settings ?? {}) as LeagueSettings;
-    if (executionPolicy(settings.automation?.set_lineup) === "auto") {
+    if (step === "auto") {
       const auto = await autoSubmit(db, action.id, {
         start: (id) => tasks.trigger<typeof hawksExecuteNow>(HAWKS_EXECUTE_NOW, { actionIds: [id] }, { idempotencyKey: `auto-${id}` }),
         reason: opts.reason,
@@ -310,6 +318,36 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
   } finally {
     await close();
   }
+}
+
+/**
+ * What a recommend-mode run does with the day's lineup row: `auto` submits it (a new row, one still proposed, or one
+ * still waiting on Approve from before lineups moved to `auto`, which `autoSubmit` takes: audit BUG-232), `alert` sends
+ * it to Kyle, `none` leaves a row already alerted or decided as it is.
+ */
+export function lineupStep(row: { created: boolean; status: string }, level: AutomationLevel | undefined): "auto" | "alert" | "none" {
+  const auto = executionPolicy(level) === "auto";
+  if (row.created || row.status === "proposed") return auto ? "auto" : "alert";
+  return auto && row.status === "awaiting_approval" ? "auto" : "none";
+}
+
+/**
+ * A plan that finds the lineup already best on Fantrax closes the day's earlier lineup rows (audit BUG-187): those still
+ * waiting on Kyle are cancelled, approved ones not run yet are expired unsent (the executor re-reads a row's status
+ * right before it touches Fantrax). A confirmed row stays on record.
+ */
+export async function closeLineupsAlreadyBest(db: Db, input: { periodKey: string; note: string }): Promise<{ cancelled: string[]; expired: string[] }> {
+  const cancelled = await supersedeOpenLineups(db, input.periodKey, "", input.note);
+  const approved = await db
+    .select({ id: actions.id })
+    .from(actions)
+    .where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.type, "set_lineup"), eq(actions.periodKey, input.periodKey), eq(actions.status, "submitted")));
+  const expired: string[] = [];
+  for (const a of approved) {
+    const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor: "planner:hawks", note: `${input.note}: not run` });
+    if (r.ok) expired.push(a.id);
+  }
+  return { cancelled, expired };
 }
 
 /**

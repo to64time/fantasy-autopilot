@@ -72,7 +72,7 @@ describe("the lineup actually saved (audit BUG-156)", () => {
       await saveSnapshot(db, { leagueId: "hawks", source: "t", kind: "hawks-plan", periodKey: "2026-10-23", fetchedAt: new Date("2026-10-23T22:00:00Z"), payload: afternoon });
       const r = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-23" }, type: "set_lineup", payload: { lineup: [{ slot: "G", playerId: "g2" }, { slot: "BN", playerId: "g1" }] }, actor: "planner:hawks" });
       await transition(db, { actionId: r.action.id, from: "proposed", to: "submitted", actor: "policy:auto" });
-      await transition(db, { actionId: r.action.id, from: "submitted", to: "confirmed", actor: "executor:fantrax" });
+      await transition(db, { actionId: r.action.id, from: "submitted", to: "confirmed", actor: "executor:fantrax", platformRef: "re-read" });
       const schedule: NbaGame[] = [{ id: "x", season: 2027, seasonType: 2, gameDate: "2026-10-23", tipoff: new Date("2026-10-23T23:00:00Z"), home: "ATL", away: "BOS", completed: true } as NbaGame];
       const rows = [row("a1", 30, 20, "2026-10-23"), row("a2", 30, 30, "2026-10-23"), row("a3", 30, 10, "2026-10-23"), { ...row("b", 30, 1, "2026-10-23"), team: "BOS" as const }];
       await gradeHawksDays(db, { ruleset, now: new Date("2026-10-25T13:00:00Z"), sources: async () => ({ schedule, box: rows }) });

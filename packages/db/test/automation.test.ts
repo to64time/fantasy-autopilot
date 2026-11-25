@@ -15,7 +15,7 @@ async function setup() {
 
 async function lineup(db: Awaited<ReturnType<typeof setup>>["db"], leagueId: string, n: number, steps: Array<[string, string]>) {
   const r = await recordIntent(db, { leagueId, period: { season: 2026, week: 8 }, type: "set_lineup", payload: { n }, actor: "planner" });
-  for (const [from, to] of steps) expect((await transition(db, { actionId: r.action.id, from: from as never, to: to as never, actor: "test" })).ok).toBe(true);
+  for (const [from, to] of steps) expect((await transition(db, { actionId: r.action.id, from: from as never, to: to as never, actor: "test", ...(to === "confirmed" ? { platformRef: "re-read" } : {}) })).ok).toBe(true);
   return r.action.id;
 }
 

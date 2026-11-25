@@ -80,4 +80,26 @@ describe("NBA backtest samples", () => {
     const study = lineupStudy(ruleset, pass.details!, variants, 5);
     expect(study.rosterDays).toBe(0);
   });
+  it("refuses a pass over days nobody scored, instead of folding every game as 0 points (audit BUG-230)", () => {
+    const games: NbaPlayerGame[] = [];
+    for (const d of ["2025-11-01", "2025-11-02"]) games.push(row(d, "g1", "ATL", 30, 20), row(d, "c1", "BOS", 28, 22));
+    const days = buildNbaDays(games, ruleset);
+    const variants: NbaVariant[] = [{ name: "v0", kind: "v0" }];
+    expect(() => runPass(days, variants, { score: [2026] })).toThrow(/prescore/);
+    prescore(days, ruleset);
+    expect(runPass(days, variants, { score: [2026] }).errors[0]!.n).toBeGreaterThan(0);
+  });
+  it("averages each variant's Spearman over the days it was computed on (audit BUG-230)", () => {
+    // Two days of 40 players who all played; V0 projects everyone (rank order = points), the other variant only 5 players
+    // on the second day (fewer than 10 pairs: no Spearman that day). Both are perfect wherever computed.
+    const dayOf = (gameDate: string, projected: number) => ({
+      gameDate,
+      season: 2026,
+      players: Array.from({ length: 40 }, (_, j) => ({ athleteId: `p${j}`, position: "G", played: true, points: j, appearances: [], expected: [j, j < projected ? j : undefined], pPlay: [1, 1], v0Weight: j })),
+    });
+    const variants: NbaVariant[] = [{ name: "v0", kind: "v0" }, { name: "sparse", kind: "v0" }];
+    const study = lineupStudy(ruleset, [dayOf("2025-11-01", 40), dayOf("2025-11-02", 5)], variants, 1);
+    expect(study.spearman[0]).toBeCloseTo(1, 12);
+    expect(study.spearman[1]).toBeCloseTo(1, 12); // was 0.5: the second day counted in its divisor
+  });
 });

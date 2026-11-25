@@ -12,6 +12,15 @@ const num = (f: FormData, k: string): number | undefined => {
   return Number.isFinite(n) ? n : NaN;
 };
 
+/** JSON with every object's keys sorted: a value stored in jsonb comes back with its keys in Postgres's order. */
+const canonical = (x: unknown): string =>
+  JSON.stringify(x, (_k, v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
+
+/** Whether two scans check the same thing at the same times (Add a scan tapped twice adds one; audit section 5, item 14). */
+export function sameScan(a: { kind: string; schedule: unknown; params: unknown }, b: { kind: string; schedule: unknown; params: unknown }): boolean {
+  return a.kind === b.kind && canonical(a.schedule) === canonical(b.schedule) && canonical(a.params ?? {}) === canonical(b.params ?? {});
+}
+
 /** "9:00, 15:30" → ["09:00", "15:30"]; a time the browser's time input sends is already HH:MM. */
 export function parseTimes(text: string): string[] {
   return text

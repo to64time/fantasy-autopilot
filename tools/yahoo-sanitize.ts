@@ -59,8 +59,9 @@ const { html, removed } = sanitizeYahooPage(raw, { keepScripts: values["keep-scr
 for (const r of removed) console.log(`  blanked ${r.kind}: ${r.count}`);
 // The token check comes before the fixture exists (audit BUG-076): the page goes to a temporary file next to --out and
 // is moved into place only when no token-like value survived; otherwise nothing is written (the report below still runs
-// on the page in memory).
-const residual = residualTokens(html);
+// on the page in memory). With the saved page as the source, the page's own crumb anywhere in the output also stops it,
+// whatever the markup around it (audit BUG-183).
+const residual = residualTokens(html, raw);
 if (residual.length) {
   console.error(`token-like values still present: ${residual.join(", ")}`);
   console.error(`NOT written: ${values.out} would carry them (blank them with --blank "<text>" or extend sanitize.ts)`);

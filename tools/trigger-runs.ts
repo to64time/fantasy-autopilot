@@ -6,6 +6,7 @@
  * From the cloud: GitHub → Actions → Trigger.dev runs (.github/workflows/trigger-runs.yml), then read the job log.
  */
 import { parseArgs } from "node:util";
+import { hoursArg } from "./lib/cli-args";
 import { readPages, truncatedLine } from "./lib/paged";
 
 const { values } = parseArgs({
@@ -15,6 +16,8 @@ const { values } = parseArgs({
     env: { type: "string", default: "prod" },
   },
 });
+// A whole number of hours, checked before any request (audit BUG-230: `--hours abc` asked for the period "NaNh").
+const hours = hoursArg(values.hours);
 const api = process.env.TRIGGER_API_URL ?? "https://api.trigger.dev";
 const pat = process.env.TRIGGER_ACCESS_TOKEN;
 const project = process.env.TRIGGER_PROJECT_REF;
@@ -70,12 +73,12 @@ interface Run {
   baseCostInCents: number;
   isFailed: boolean;
 }
-const firstPath = `/api/v1/runs?page[size]=100&filter[createdAt][period]=${Number(values.hours)}h${values.task ? `&filter[taskIdentifier]=${encodeURIComponent(values.task)}` : ""}`;
+const firstPath = `/api/v1/runs?page[size]=100&filter[createdAt][period]=${hours}h${values.task ? `&filter[taskIdentifier]=${encodeURIComponent(values.task)}` : ""}`;
 const paged = await readPages<Run>(firstPath, (path) => get<{ data: Run[]; pagination: { next?: string } }>(path, key));
 const runs = paged.items;
 const counts = new Map<string, number>();
 for (const r of runs) counts.set(`${r.taskIdentifier} ${r.status}`, (counts.get(`${r.taskIdentifier} ${r.status}`) ?? 0) + 1);
-console.log(`\n## Runs, last ${values.hours} h${values.task ? ` (${values.task})` : ""}: ${runs.length}${paged.truncated ? "+ (truncated)" : ""}`);
+console.log(`\n## Runs, last ${hours} h${values.task ? ` (${values.task})` : ""}: ${runs.length}${paged.truncated ? "+ (truncated)" : ""}`);
 // Ten pages of 100 is the limit: past it the list is the newest part only, and says so (audit BUG-142).
 const cut = truncatedLine(paged, "runs", "Narrow it with --hours or --task.");
 if (cut) console.log(cut);

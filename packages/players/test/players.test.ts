@@ -15,6 +15,8 @@ import {
   overridesFromFile,
   fixtureOverridesPath,
   parseOverrides,
+  recordsFromNflverseRosters,
+  type PlayerRecord,
   recordsFromCrosswalkCsv,
   crosswalkCsv,
   describeExclusions,
@@ -36,6 +38,15 @@ describe("names, teams, positions", () => {
     expect(normalizeName("Luther Burden III")).toBe("luther burden");
     expect(normalizeName("Ka'imi Fairbairn")).toBe("kaimi fairbairn");
     expect(normalizeName("Jean-Luc  Smith")).toBe("jean luc smith");
+  });
+  it("BUG-219: strips a suffix only at the end of the name", () => {
+    expect(normalizeName("J.R. Russell")).toBe("jr russell");
+    expect(normalizeName("J.R. Russell")).not.toBe(normalizeName("Brady Russell"));
+    expect(normalizeName("Marvin Harrison Jr.")).toBe("marvin harrison");
+    expect(normalizeName("Marvin Harrison Jr. ")).toBe("marvin harrison");
+    expect(normalizeName("Kenneth Walker III")).toBe("kenneth walker");
+    expect(normalizeName("Michael Pittman Jr")).toBe(normalizeName("Michael Pittman"));
+    expect(normalizeName("V")).toBe("v");
   });
   it("maps every source's team spelling to the nflverse code", () => {
     expect(normalizeTeam("LAR")).toBe("LA");
@@ -101,6 +112,47 @@ describe("merging sources", () => {
     );
     expect(merged).toHaveLength(2);
     expect(merged[0]).toMatchObject({ team: "DET", fantasyprosId: "fp1" });
+  });
+  it("BUG-219: joins a third way, on name + position + team, only when one record on each side matches", () => {
+    // As in the committed crosswalk: nflverse has the rookie by gsis id only, DynastyProcess by sleeper and espn id only.
+    const roster = (): PlayerRecord[] => [
+      { id: "00-0040984", name: "Dontae McMillan", position: "RB", team: "SEA", gsisId: "00-0040984" },
+      { id: "00-0041161", name: "Le'Veon Moss", position: "RB", team: "MIA", gsisId: "00-0041161" },
+      { id: "00-1", name: "Twin Name", position: "WR", team: "CHI", gsisId: "00-1" },
+      { id: "00-2", name: "Twin Name", position: "WR", team: "CHI", gsisId: "00-2" },
+      { id: "00-3", name: "Other Guy", position: "TE", team: "DAL", gsisId: "00-3", espnId: "e-3" },
+      { id: "00-4", name: "Dup Source", position: "QB", team: "NYG", gsisId: "00-4" },
+    ];
+    const dp: PlayerRecord[] = [
+      { id: "sleeper:13852", name: "Dontae McMillan", position: "RB", team: "SEA", sleeperId: "13852", espnId: "4427971" },
+      { id: "name:leveon moss|RB", name: "Le’Veon Moss", position: "RB", team: "MIA", fantasyprosId: "27323", espnId: "4685470" },
+      { id: "sleeper:1", name: "Twin Name", position: "WR", team: "CHI", sleeperId: "1" }, // two roster records: ambiguous
+      { id: "sleeper:3", name: "Other Guy", position: "TE", team: "DAL", sleeperId: "3", espnId: "e-other" }, // an id disagrees
+      { id: "sleeper:4", name: "Dup Source", position: "QB", team: "NYG", sleeperId: "4" }, // two source records: ambiguous
+      { id: "sleeper:5", name: "Dup Source", position: "QB", team: "NYG", sleeperId: "5" },
+      { id: "sleeper:6", name: "Dontae McMillan", position: "RB", team: "DEN", sleeperId: "6" }, // another team
+    ];
+    const ambiguous: Array<{ name: string; reason: string }> = [];
+    const merged = mergeRecords(roster(), dp, { onAmbiguous: (a) => ambiguous.push({ name: a.secondary.name, reason: a.reason }) });
+    expect(merged.find((r) => r.id === "00-0040984")).toMatchObject({ sleeperId: "13852", espnId: "4427971", team: "SEA" });
+    expect(merged.find((r) => r.id === "00-0041161")).toMatchObject({ fantasyprosId: "27323", espnId: "4685470" });
+    expect(merged.map((r) => r.id)).toEqual(["00-0040984", "00-0041161", "00-1", "00-2", "00-3", "00-4", "sleeper:1", "sleeper:3", "sleeper:4", "sleeper:5", "sleeper:6"]);
+    expect(merged.find((r) => r.id === "00-3")!.sleeperId).toBeUndefined();
+    expect(ambiguous).toEqual([
+      { name: "Twin Name", reason: "2 records on the roster side" },
+      { name: "Other Guy", reason: "their espn ids differ" },
+      { name: "Dup Source", reason: "2 records on the source side" },
+      { name: "Dup Source", reason: "2 records on the source side" },
+    ]);
+    // The gsis / sleeper joins run first, whatever the order: a name-only row never fills a gap a real id join fills.
+    const real: PlayerRecord = { id: "00-0040984", name: "Dontae McMillan", position: "RB", team: "SEA", gsisId: "00-0040984", fantasyprosId: "fp-real" };
+    const named: PlayerRecord = { id: "name:dontae mcmillan|RB", name: "Dontae McMillan", position: "RB", team: "SEA", fantasyprosId: "fp-wrong" };
+    expect(mergeRecords(roster().slice(0, 1), [named, real])).toEqual([{ ...roster()[0], fantasyprosId: "fp-real" }, named]);
+  });
+  it("BUG-219: a roster row with a week that is not a number never outranks a later week", () => {
+    const row = (week: string, team: string) => ({ gsis_id: "00-9", full_name: "A Player", position: "WR", team, week });
+    expect(recordsFromNflverseRosters([row("NA", "DET"), row("3", "CHI"), row("5", "LA")])[0]).toMatchObject({ team: "LA" });
+    expect(recordsFromNflverseRosters([row("x", "DET")])[0]).toMatchObject({ team: "DET" });
   });
   it("canonical ids prefer gsis, then sleeper, then yahoo, then name", () => {
     expect(canonicalId({ gsisId: "00-1", sleeperId: "2", name: "x", position: "QB" })).toBe("00-1");

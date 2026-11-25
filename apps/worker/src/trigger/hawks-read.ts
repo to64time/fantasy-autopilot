@@ -22,7 +22,7 @@ function readDeps(db: Db): ReadDeps {
     openFods: () => openFods(),
     openFantrax: () => openFantrax(),
     sources: () => loadHawksSources(env.nbaSeason(), { dynasty: hawksConfig().ruleset }),
-    notify: (title, body) => notifyHawks(db, { group: "warning", kind: "fods-login-required", path: "/exceptions", title, body, mode: "info" }),
+    notify: (title, body, about) => notifyHawks(db, { group: "warning", kind: about?.kind ?? "fods-login-required", path: about?.path ?? "/exceptions", title, body, mode: "info" }),
   };
 }
 
@@ -49,6 +49,9 @@ export const hawksCap = schedules.task({
   // Nightly, after the day's signings and trades are posted; the site's "Read from FODS" button reads in between.
   cron: { pattern: "40 22 * * *", timezone: "America/Los_Angeles" },
   concurrency: hawksExecutorLimit,
+  // One attempt (audit BUG-182): a retry 5 s after a throw would type the stored FODS login a second time, against
+  // "once per run" (a refused login is never retried, so a wrong password cannot lock the account); rule 4's spirit.
+  retry: { maxAttempts: 1 },
   run: async () => {
     const { db, close } = openPostgres(env.databaseUrl());
     try {

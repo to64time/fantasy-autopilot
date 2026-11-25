@@ -8,7 +8,7 @@
  *
  * Nothing here changes a forecast; the `expected` numbers come from the plan that made the intent.
  */
-import { type ActionStatus, type ActionType, WAIVER_CLAIM_SETTLE_MS, isWaiverClaimNote } from "@fa/core";
+import { type ActionStatus, type ActionType, WAIVER_CLAIM_SETTLE_MS, isKyleActor, isWaiverClaimNote } from "@fa/core";
 import { type ImportedPlayer, knownPlayers, moveShowsOnRoster, waiverClaimOutcome } from "@fa/connector-manual";
 import { type Db, actionEvents, actions, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
@@ -24,11 +24,12 @@ export type RecommendationKind = (typeof RECOMMENDATION_KINDS)[number];
 
 /**
  * taken_*: the move happened (confirmed from the platform; Kyle's Done tap; a later import showing it).
- * declined: Kyle rejected it. ignored: nobody acted before the week ended (expireOpen). observed: observe
+ * declined: Kyle rejected it. ignored: nobody acted before the week ended (expireOpen), or the system closed it.
+ * superseded: a newer plan's move (or Kyle's own identical move) replaced it (audit BUG-193). observed: observe
  * mode recorded it only. failed: the executor could not make it. pending: still open. not_sent: an idea
  * that was listed but never proposed.
  */
-export const RECOMMENDATION_OUTCOMES = ["taken_confirmed", "taken_reported", "taken_by_hand", "declined", "ignored", "observed", "failed", "pending", "not_sent"] as const;
+export const RECOMMENDATION_OUTCOMES = ["taken_confirmed", "taken_reported", "taken_by_hand", "declined", "ignored", "superseded", "observed", "failed", "pending", "not_sent"] as const;
 export type RecommendationOutcome = (typeof RECOMMENDATION_OUTCOMES)[number];
 export const TAKEN_OUTCOMES: ReadonlySet<RecommendationOutcome> = new Set(["taken_confirmed", "taken_reported", "taken_by_hand"]);
 
@@ -73,7 +74,7 @@ export interface Recommendation {
   repeats: RecommendationRepeat[];
 }
 
-const OUTCOME_PRIORITY: readonly RecommendationOutcome[] = ["taken_confirmed", "taken_reported", "taken_by_hand", "declined", "failed", "pending", "ignored", "observed", "not_sent"];
+const OUTCOME_PRIORITY: readonly RecommendationOutcome[] = ["taken_confirmed", "taken_reported", "taken_by_hand", "declined", "failed", "pending", "ignored", "superseded", "observed", "not_sent"];
 
 function weekOf(periodKey: string | null | undefined): number | undefined {
   const m = /-w(\d+)$/.exec(periodKey ?? "");
@@ -118,7 +119,11 @@ export function shownByImport(a: { type: ActionType; payload: unknown }, imports
   return imports.find((i) => i.fetchedAt.getTime() > after.getTime() && i.roster.length > 0 && moveShowsOnRoster(a, i.roster, { unresolved: i.unresolved, known }));
 }
 
-/** The outcome of a ledger row from its status and its events (actor "policy" cancels are observe mode; a Kyle reject is declined). */
+/**
+ * The outcome of a ledger row from its status and its events: actor "policy" cancels are observe mode; a cancel whose
+ * note says a newer move replaced it is superseded, checked before the actor as in the week review (audit BUG-193,
+ * BUG-069); a Kyle reject is declined; any other system cancel is ignored, never declined.
+ */
 export function outcomeFromLedger(status: ActionStatus, events: ReadonlyArray<{ toStatus: ActionStatus; actor: string; note: string | null }>): { outcome: RecommendationOutcome; evidence: string } {
   switch (status) {
     case "confirmed":
@@ -132,7 +137,10 @@ export function outcomeFromLedger(status: ActionStatus, events: ReadonlyArray<{ 
     case "cancelled": {
       const ev = [...events].reverse().find((e) => e.toStatus === "cancelled");
       if (ev && /^policy\b/i.test(ev.actor)) return { outcome: "observed", evidence: ev.note ?? "observe mode" };
-      return { outcome: "declined", evidence: ev ? `${ev.actor}${ev.note ? `: ${ev.note}` : ""}` : "cancelled" };
+      const evidence = ev ? `${ev.actor}${ev.note ? `: ${ev.note}` : ""}` : "cancelled";
+      if (ev && /supersed|replac|newer/i.test(ev.note ?? "")) return { outcome: "superseded", evidence };
+      if (ev && !isKyleActor(ev.actor)) return { outcome: "ignored", evidence };
+      return { outcome: "declined", evidence };
     }
     default:
       return { outcome: "pending", evidence: `status ${status}` };
@@ -373,6 +381,8 @@ export interface RecommendationSummary {
     taken: number;
     declined: number;
     ignored: number;
+    /** Replaced by a newer plan's move (or Kyle's own identical one): out of the declined numbers (audit BUG-193). */
+    superseded: number;
     observed: number;
     pending: number;
     failed: number;
@@ -415,7 +425,7 @@ export function summarize(graded: readonly GradedRecommendation[], throughWeek: 
     throughWeek, rows,
     headline: {
       recommended: ledger.length, taken: taken.length, declined: declined.length,
-      ignored: ledger.filter((g) => g.outcome === "ignored").length, observed: ledger.filter((g) => g.outcome === "observed").length,
+      ignored: ledger.filter((g) => g.outcome === "ignored").length, superseded: ledger.filter((g) => g.outcome === "superseded").length, observed: ledger.filter((g) => g.outcome === "observed").length,
       pending: ledger.filter((g) => g.outcome === "pending").length, failed: ledger.filter((g) => g.outcome === "failed").length,
       takenPerWeek: perWeekOf(taken), takenExpectedPerWeek: mean(taken.filter((g) => g.expectedPerWeek !== undefined && g.weeks.length).map((g) => g.expectedPerWeek!)),
       declinedPerWeek: perWeekOf(declined), ideasNotSent: graded.filter((g) => g.kind === "trade_idea" && g.outcome === "not_sent").length,
@@ -433,6 +443,7 @@ export function describeRecommendations(s: RecommendationSummary): string {
   if (h.taken) parts.push(`${h.taken} taken${h.takenPerWeek !== undefined ? ` ${signed(h.takenPerWeek)}/wk realized${h.takenExpectedPerWeek !== undefined ? ` vs ${signed(h.takenExpectedPerWeek)} expected` : ""}` : ""}`);
   if (h.declined) parts.push(`${h.declined} declined${h.declinedPerWeek !== undefined ? ` ${signed(h.declinedPerWeek)}/wk had they been taken` : ""}`);
   if (h.ignored) parts.push(`${h.ignored} ignored`);
+  if (h.superseded) parts.push(`${h.superseded} superseded by a newer plan`);
   if (h.observed) parts.push(`${h.observed} observed only`);
   if (h.pending) parts.push(`${h.pending} pending`);
   if (h.failed) parts.push(`${h.failed} failed`);

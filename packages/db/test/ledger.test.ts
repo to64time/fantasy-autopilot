@@ -21,6 +21,7 @@ import {
   recordIntent,
   recordNote,
   rejectedByKyle,
+  restampOpenAction,
   transition,
 } from "../src/index";
 import { openMemoryDb } from "../src/testing";
@@ -174,6 +175,15 @@ describe("transition", () => {
     expect(await history(db, a.id)).toHaveLength(1);
   });
 
+  it("never confirms a move without what the platform showed (audit BUG-208, hard rule 3)", async () => {
+    const a = await fresh("t2-ref");
+    await transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "kyle:site" });
+    expect(await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo" })).toEqual({ ok: false, reason: "no-platform-ref", from: "submitted", to: "confirmed" });
+    expect(await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", platformRef: "  " })).toMatchObject({ ok: false, reason: "no-platform-ref" });
+    expect((await history(db, a.id)).map((e) => e.toStatus)).toEqual(["proposed", "submitted"]);
+    expect(await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", platformRef: "https://football.fantasysports.yahoo.com/f1/751011/6 @ 2026-10-18T20:00:00.000Z" })).toMatchObject({ ok: true });
+  });
+
   it("every transition not in ACTION_TRANSITIONS is refused", async () => {
     const a = await fresh("t3");
     for (const from of ACTION_STATUSES) {
@@ -220,12 +230,25 @@ describe("transition", () => {
     expect(r).toEqual({ ok: false, reason: "not-found" });
   });
 
-  it("an expired approval cannot be submitted", async () => {
+  it("a row the clock expired (status expired) cannot be submitted", async () => {
     const a = await fresh("t6");
     await transition(db, { actionId: a.id, from: "proposed", to: "awaiting_approval", actor: "policy" });
     await transition(db, { actionId: a.id, from: "awaiting_approval", to: "expired", actor: "clock" });
     const late = await transition(db, { actionId: a.id, from: "awaiting_approval", to: "submitted", actor: "kyle:ntfy" });
-    expect(late.ok).toBe(false);
+    expect(late).toEqual({ ok: false, reason: "status-mismatch", expected: "awaiting_approval", current: "expired" });
+    expect(await transition(db, { actionId: a.id, from: "expired", to: "submitted", actor: "kyle:ntfy" })).toMatchObject({ ok: false, reason: "illegal-transition" });
+  });
+
+  it("a past approvalExpiresAt stays on the row through every step, for the readers that refuse it (audit BUG-208)", async () => {
+    // The ledger does not read the clock: the site's Approve (decide.ts), the to-do and the badge (waitingOnKyleCount)
+    // and both executors (a submitted row past it fails "approval expired") read this column, so it must never be lost.
+    const past = new Date("2026-10-18T16:00:00Z");
+    const a = (await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "add", payload: { add: "t7" }, actor: "planner", approvalExpiresAt: past })).action;
+    expect(a.approvalExpiresAt).toEqual(past);
+    const alerted = await transition(db, { actionId: a.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    expect(alerted.ok && alerted.action.approvalExpiresAt).toEqual(past);
+    const approved = await transition(db, { actionId: a.id, from: "awaiting_approval", to: "submitted", actor: "kyle:link" });
+    expect(approved.ok && approved.action.approvalExpiresAt).toEqual(past);
   });
 });
 
@@ -242,6 +265,36 @@ describe("database guards", () => {
     await expectDbError(db.update(actions).set({ payload: { drop: "someone-else" } }).where(sql`id = ${a.id}`), /immutable/);
     await expectDbError(db.update(actions).set({ type: "add" }).where(sql`id = ${a.id}`), /immutable/);
     await expectDbError(db.delete(actions).where(sql`id = ${a.id}`), /append-only/);
+  });
+
+  it("the database's lifecycle is @fa/core's, pair by pair (migration 0012, audit BUG-208)", async () => {
+    for (const from of ACTION_STATUSES) {
+      for (const to of ACTION_STATUSES) {
+        const res = (await db.execute(sql`select action_status_allowed(${from}::action_status, ${to}::action_status) as ok`)) as unknown as { rows: Array<{ ok: boolean }> };
+        expect(res.rows[0]!.ok, `${from} -> ${to}`).toBe(ACTION_TRANSITIONS[from].includes(to));
+      }
+    }
+  });
+
+  it("a write outside the ledger cannot skip the lifecycle or confirm without a platform ref (audit BUG-208)", async () => {
+    const a = (await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "drop", payload: { drop: "g-raw" }, actor: "planner" })).action;
+    await expectDbError(db.update(actions).set({ status: "confirmed", platformRef: "page" }).where(sql`id = ${a.id}`), /cannot go from proposed to confirmed/);
+    await expectDbError(db.update(actions).set({ status: "failed" }).where(sql`id = ${a.id}`), /cannot go from proposed to failed/);
+    await transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+    await expectDbError(db.update(actions).set({ status: "confirmed" }).where(sql`id = ${a.id}`), /needs platform_ref/);
+    await expectDbError(db.update(actions).set({ status: "confirmed", platformRef: " " }).where(sql`id = ${a.id}`), /needs platform_ref/);
+    // Events: a step the lifecycle has not got, a first event that is not proposed, one that is not where the row is.
+    const ev = (from: ActionStatus | null, to: ActionStatus) => db.insert(actionEvents).values({ id: `ev-${from}-${to}-${Math.random()}`, actionId: a.id, fromStatus: from, toStatus: to, actor: "raw" });
+    await expectDbError(ev("proposed", "confirmed"), /cannot record proposed to confirmed/);
+    await expectDbError(ev(null, "submitted"), /first event is proposed/);
+    await expectDbError(ev("submitted", "failed"), /ends in failed but the action is submitted/);
+    // What the ledger's own writers do still goes: a note on the row's status, a legal step, an explanation edit.
+    await ev("submitted", "submitted");
+    await db.update(actions).set({ explanation: { summary: "edited" } }).where(sql`id = ${a.id}`);
+    expect(await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", platformRef: "re-read" })).toMatchObject({ ok: true });
+    // A confirmed row keeps saying what the platform showed.
+    await expectDbError(db.update(actions).set({ platformRef: null }).where(sql`id = ${a.id}`), /needs platform_ref/);
+    expect((await history(db, a.id)).map((e) => `${e.fromStatus}>${e.toStatus}`)).toEqual(["null>proposed", "proposed>submitted", "submitted>submitted", "submitted>confirmed"]);
   });
 
   it("a raw duplicate insert is refused by the unique constraint", async () => {
@@ -289,6 +342,37 @@ describe("pauses", () => {
     const g = await pause(db, { reason: "maintenance", createdBy: "kyle" });
     expect(await isLeaguePaused(db, "hypeseason")).toBe(true);
     await clearPause(db, g);
+  });
+
+  it("a double tap pauses once; an unpause clears only an active pause of its league or a global one (audit BUG-200)", async () => {
+    const active = async () => (await db.select().from(pauses).where(sql`cleared_at is null`)).map((p) => p.id);
+    expect(await active()).toEqual([]);
+    const [a, b] = await Promise.all([
+      pause(db, { leagueId: "hypeseason", actionType: "add_drop", reason: "paused on the site", createdBy: "kyle:site" }),
+      pause(db, { leagueId: "hypeseason", actionType: "add_drop", reason: "paused on the site", createdBy: "kyle:site" }),
+    ]);
+    expect(a).toBe(b);
+    expect(await active()).toEqual([a]);
+    // Another scope is its own pause.
+    const whole = await pause(db, { leagueId: "hypeseason", reason: "bye week", createdBy: "kyle:site" });
+    expect(whole).not.toBe(a);
+    // Another league's page cannot clear it; its own can, once (the first clear's time stays).
+    await db.insert(leagues).values({ id: "other", name: "Other", sport: "nfl", platform: "yahoo" }).onConflictDoNothing();
+    expect(await clearPause(db, a, { leagueId: "other" })).toBe(false);
+    expect(await clearPause(db, a, { leagueId: "hypeseason" })).toBe(true);
+    const [first] = await db.select().from(pauses).where(sql`id = ${a}`);
+    expect(await clearPause(db, a, { leagueId: "hypeseason" })).toBe(false);
+    const [again] = await db.select().from(pauses).where(sql`id = ${a}`);
+    expect(again!.clearedAt).toEqual(first!.clearedAt);
+    // A global pause shows on every league's page, so any league's Unpause clears it.
+    const g = await pause(db, { reason: "maintenance", createdBy: "kyle" });
+    expect(await clearPause(db, g, { leagueId: "other" })).toBe(true);
+    expect(await clearPause(db, whole)).toBe(true);
+    expect(await active()).toEqual([]);
+    // Once cleared, the same pause can be made again.
+    const later = await pause(db, { leagueId: "hypeseason", actionType: "add_drop", reason: "paused on the site", createdBy: "kyle:site" });
+    expect(later).not.toBe(a);
+    await clearPause(db, later);
   });
 });
 
@@ -357,6 +441,29 @@ describe("applyDecision and expireOpen", () => {
     expect(await status(other)).toBe("proposed");
     expect((await history(db, al)).at(-1)).toMatchObject({ toStatus: "expired", actor: "policy", note: "week graded" });
     expect(await expireOpen(db, "hypeseason", "2026-w11")).toEqual([]);
+  });
+});
+
+describe("restampOpenAction", () => {
+  it("re-points an open row with an event in the same step, and takes the new approval expiry (audit BUG-208)", async () => {
+    const first = new Date("2026-11-24T23:30:00Z");
+    const r = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 13 }, type: "add", payload: { add: "rs1" }, actor: "planner", explanation: { summary: "old" }, provenance: { snapshotIds: ["plan-1"] }, approvalExpiresAt: first });
+    await transition(db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: "T-90 KC@DEN" });
+    const later = new Date("2026-11-25T00:30:00Z");
+    expect(await restampOpenAction(db, { actionId: r.action.id, explanation: { summary: "new" }, provenance: { snapshotIds: ["plan-2"] }, approvalExpiresAt: later })).toBe(true);
+    const [row] = await db.select().from(actions).where(sql`${actions.id} = ${r.action.id}`);
+    expect(row).toMatchObject({ status: "awaiting_approval", explanation: { summary: "new" }, provenance: { snapshotIds: ["plan-2"] }, approvalExpiresAt: later });
+    const last = (await history(db, r.action.id)).at(-1)!;
+    expect(last).toMatchObject({ fromStatus: "awaiting_approval", toStatus: "awaiting_approval", actor: "planner", note: null, data: { restamped: { snapshotIds: ["plan-2"], approvalExpiresAt: later.toISOString() } } });
+    // Without an expiry the row keeps its own.
+    expect(await restampOpenAction(db, { actionId: r.action.id, explanation: { summary: "newer" }, provenance: { snapshotIds: ["plan-3"] }, actor: "planner:t90" })).toBe(true);
+    expect((await db.select().from(actions).where(sql`${actions.id} = ${r.action.id}`))[0]!.approvalExpiresAt).toEqual(later);
+    expect((await history(db, r.action.id)).at(-1)).toMatchObject({ actor: "planner:t90", data: { restamped: { snapshotIds: ["plan-3"] } } });
+    // Approved: left alone, and no event.
+    await transition(db, { actionId: r.action.id, from: "awaiting_approval", to: "submitted", actor: "kyle:link" });
+    const before = (await history(db, r.action.id)).length;
+    expect(await restampOpenAction(db, { actionId: r.action.id, explanation: { summary: "x" }, provenance: { snapshotIds: ["plan-4"] } })).toBe(false);
+    expect(await history(db, r.action.id)).toHaveLength(before);
   });
 });
 

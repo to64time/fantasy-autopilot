@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import { applyDecision } from "@fa/db";
 import { approvalSecretProblem, tokenActionIds, verifyApproval } from "@fa/notify";
 import { db } from "@/lib/db";
+import { refusedText, screenDecision } from "@/lib/decide";
 import { staleExecutorLine, wakeExecutors, wakeLine } from "@/lib/wake";
 
 async function apply(token: string) {
@@ -19,14 +20,19 @@ async function apply(token: string) {
   if (problem || !secret) return { status: 500, text: problem ?? "APPROVAL_SECRET is not set" };
   const v = verifyApproval(secret, token);
   if (!v.ok) return { status: 400, text: v.reason === "expired" ? "This link is expired: approve on the site's to-do instead." : "This link is not valid." };
-  const r = await applyDecision(db(), { actionIds: tokenActionIds(v.token), decision: v.token.decision, actor: "kyle:link" });
-  if (r.outcomes.every((o) => o.reason === "not-found")) return { status: 404, text: "That move no longer exists." };
-  if (!r.applied) return { status: 409, text: "That move was already handled or has expired." };
+  // The site's own pre-check (audit BUG-198): an Approve the executor would fail (its approval ran out, or its type is
+  // off the ladder in force) is refused and the move stays waiting.
+  const screen = await screenDecision(db(), tokenActionIds(v.token), v.token.decision, new Date());
+  if (!screen.allowed.length) return { status: 409, text: refusedText(screen.refused) };
+  const notApproved = screen.refused.length ? ` ${refusedText(screen.refused)}` : "";
+  const r = await applyDecision(db(), { actionIds: screen.allowed, decision: v.token.decision, actor: "kyle:link" });
+  if (!screen.refused.length && r.outcomes.every((o) => o.reason === "not-found")) return { status: 404, text: "That move no longer exists." };
+  if (!r.applied) return { status: 409, text: `That move was already handled or has expired.${notApproved}` };
   const done = r.outcomes.filter((o) => o.ok).map((o) => `${o.type} now ${o.status}`).join(", ");
   const skipped = r.outcomes.length - r.applied;
   const approved = r.outcomes.filter((o) => o.ok && o.status === "submitted").map((o) => o.actionId);
   const wake = await wakeExecutors(db(), approved);
-  return { status: 200, text: `Recorded: ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""} (${done})${skipped ? `; ${skipped} already handled` : ""}.${wakeLine(approved.length, wake.woken.length)}${await staleExecutorLine(db(), approved, wake.woken)}` };
+  return { status: 200, text: `Recorded: ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""} (${done})${skipped ? `; ${skipped} already handled` : ""}.${notApproved}${wakeLine(approved.length, wake.woken.length)}${await staleExecutorLine(db(), approved, wake.woken)}` };
 }
 
 /** Text for an HTML page: every character that could open markup or end an attribute is escaped (audit BUG-040). */

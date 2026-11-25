@@ -72,8 +72,19 @@ export interface TransactionInput {
  * write never happened, or Kyle made it himself); nothing was sent (audit BUG-043).
  */
 export type TransactionResult =
-  | { outcome: "confirmed"; posted: boolean; url: string; verifiedAt: Date; added?: string; dropped?: string; claim: boolean }
+  | {
+      outcome: "confirmed"; posted: boolean; url: string; verifiedAt: Date; added?: string; dropped?: string; claim: boolean;
+      /**
+       * Confirmed from a claim for the player already pending on Yahoo, nothing posted: which player that claim drops is not
+       * on the page, so `dropped` is left empty (audit BUG-190: it may be a claim Kyle filed by hand with another drop).
+       */
+      alreadyPending?: true;
+    }
   | { outcome: "failed"; posted: boolean; url: string; reason: string; detail?: unknown };
+
+/** Yahoo's available-players list: players a page, and how many pages a move reads at most (100 players). */
+const LIST_PAGE_SIZE = 25;
+const LIST_PAGES = 4;
 
 function fail(url: string, posted: boolean, reason: string, detail?: unknown): TransactionResult {
   return detail === undefined ? { outcome: "failed", posted, url, reason } : { outcome: "failed", posted, url, reason, detail };
@@ -109,6 +120,8 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   }
   const parsed = parseTeamPage(page.html);
   if (!parsed.rows.length) return fail(url, false, "no roster rows on the page");
+  // The week Yahoo shows must be the move's: its locks are that week's (audit, Nov 24 2026).
+  if (parsed.week !== undefined && parsed.week !== input.period.week) return fail(url, false, `Yahoo shows week ${parsed.week}, not week ${input.period.week}; nothing posted`);
   const before = rosterFromTeamPage({ leagueId: input.leagueId, period: input.period, rows: parsed.rows, ruleset: input.ruleset, index: input.index });
   if (before.unresolved.length) return fail(url, false, "roster rows did not resolve", before.unresolved);
 
@@ -121,14 +134,15 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   const addYahooId = rec?.yahooId;
   const addName = rec?.name ?? input.add;
   /**
-   * A waiver claim for the player to add, pending on this page: this move's own earlier save (its ledger write cut off),
-   * confirmed as a claim with nothing posted; or another of our moves' claim, never filed again (a second post could leave
-   * two claims with different drops). Undefined when no pending claim names him.
+   * A waiver claim for the player to add, pending on this page: this move's own earlier save (its ledger write cut off) or
+   * one Kyle filed by hand, confirmed as a claim with nothing posted (its drop is not on the page, so none is named:
+   * audit BUG-190); or another of our moves' claim, never filed again (a second post could leave two claims with
+   * different drops). Undefined when no pending claim names him.
    */
   const pendingClaimFor = (addId?: string): TransactionResult | undefined => {
     if (!pendingOnPage.some((k) => rowIs({ key: k, yahooId: k }, input.add!, addYahooId) || (addId !== undefined && k === addId))) return undefined;
     if (input.claimedByOtherMoves?.includes(input.add!)) return fail(url, false, `a waiver claim for ${addName} is already pending on Yahoo (an earlier move); nothing posted`);
-    return { outcome: "confirmed", posted: false, url, verifiedAt: readAt, added: input.add, dropped: input.drop, claim: true };
+    return { outcome: "confirmed", posted: false, url, verifiedAt: readAt, added: input.add, claim: true, alreadyPending: true };
   };
 
   // 1b. Already done? A save of this move whose ledger write never happened (the PC slept or was stopped between the post
@@ -168,22 +182,37 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
     // On the roster while the drop is still there (else 1b confirmed the move): he came some other way, not this move.
     if (onRoster(input.add!)) return fail(url, false, `${addName} is already on the roster`);
     const position = input.add!.startsWith("DEF:") ? "DEF" : rec!.position;
-    const listUrl = playersUrl(input.ref, { status: "A", pos: position, week: input.period.week });
-    let list;
-    try {
-      list = await browser.get(listUrl);
-    } catch (e) {
-      if (leavesMoveApproved(e)) throw e;
-      return fail(listUrl, false, `could not read the available players: ${(e as Error).message}`);
+    // Yahoo lists 25 available players a page (audit BUG-170): a wanted player further down is looked for on the next
+    // pages (`count=25, 50, 75`), one at a time (the browser spaces its loads), until he is found, a page comes back short,
+    // a page repeats one already read (the offset ignored), or after LIST_PAGES pages. The second page's markup is
+    // UNVERIFIED (never captured; assumed to be the first page's, tested on a synthetic two-page list).
+    const seen = new Set<string>();
+    let listUrl = playersUrl(input.ref, { status: "A", pos: position, week: input.period.week });
+    for (let n = 0; n < LIST_PAGES && !addRow; n++) {
+      listUrl = playersUrl(input.ref, { status: "A", pos: position, week: input.period.week, count: n * LIST_PAGE_SIZE });
+      let list;
+      try {
+        list = await browser.get(listUrl);
+      } catch (e) {
+        if (leavesMoveApproved(e)) throw e;
+        return fail(listUrl, false, `could not read the available players: ${(e as Error).message}`);
+      }
+      // Only a sure sign-in page counts: every signed-in Yahoo page carries login.yahoo.com links in its top bar.
+      if (isSignInPage(list)) throw new LoginRequiredError(listUrl);
+      if (isTransientStatus(list.status)) throw new PageUnavailableError(`Yahoo returned ${list.status} for ${listUrl}`);
+      if (list.status >= 400) return fail(listUrl, false, `Yahoo returned ${list.status} for the available-players page`);
+      const players = parsePlayersPage(list.html);
+      if (!players.rows.length) {
+        if (n === 0) return fail(listUrl, false, "no player rows on the available-players page (capture it so the parser can be checked)");
+        break;
+      }
+      const fresh = players.rows.filter((r) => !seen.has(r.key));
+      if (!fresh.length) break;
+      for (const r of fresh) seen.add(r.key);
+      addRow = fresh.find((r) => rowIs(r, input.add!, addYahooId));
+      if (players.rows.length < LIST_PAGE_SIZE) break;
     }
-    // Only a sure sign-in page counts: every signed-in Yahoo page carries login.yahoo.com links in its top bar.
-    if (isSignInPage(list)) throw new LoginRequiredError(listUrl);
-    if (isTransientStatus(list.status)) throw new PageUnavailableError(`Yahoo returned ${list.status} for ${listUrl}`);
-    if (list.status >= 400) return fail(listUrl, false, `Yahoo returned ${list.status} for the available-players page`);
-    const players = parsePlayersPage(list.html);
-    if (!players.rows.length) return fail(listUrl, false, "no player rows on the available-players page (capture it so the parser can be checked)");
-    addRow = players.rows.find((r) => rowIs(r, input.add!, addYahooId));
-    if (!addRow) return fail(listUrl, false, `${rec?.name ?? input.add} is not listed as available at ${position}`, { listed: players.rows.length });
+    if (!addRow) return fail(listUrl, false, `${rec?.name ?? input.add} is not listed as available at ${position}`, { listed: seen.size });
     if (addRow.availability === "owned") return fail(listUrl, false, `${addRow.name} is owned by ${addRow.owner ?? "another team"}`);
     if (addRow.availability === "unknown") return fail(listUrl, false, `${addRow.name}: the page does not say whether he is a free agent or on waivers`);
     if (input.kind === "waiver_claim" && addRow.availability !== "W") return fail(listUrl, false, `${addRow.name} is a free agent, not on waivers; record an add instead`);
@@ -224,6 +253,7 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   if (confirm.status >= 400 || !confirm.html) return fail(confirmUrl, false, `Yahoo returned ${confirm.status} for the confirmation page`);
   const form = parseTransactionForm(confirm.html);
   if (!form) return fail(confirmUrl, false, "no transaction form on the confirmation page (capture it so the parser can be checked)");
+  if (form.method !== "post") return fail(confirmUrl, false, `the confirmation form's method is ${form.method}, not post; nothing posted`);
   const built = buildTransactionBody(form, { drop: yahooIdOf(dropRow), dropKey: dropRow?.key });
   if (!built.ok) return fail(confirmUrl, false, "could not build the confirmation request", built.problems);
 
@@ -247,14 +277,19 @@ export async function addDrop(browser: YahooBrowser, input: TransactionInput): P
   const after = parseTeamPage(check.html).rows;
   const stillThere = dropRow ? after.some((r) => r.key === dropRow!.key) : false;
   if (claim) {
-    const claims = new Set([...parsePendingClaims(check.html), ...parsePendingClaims(resp.html)]);
+    // Only the re-read is proof (audit BUG-189): the post's own answer can be the claim page again with an error, naming him.
+    const claims = new Set(parsePendingClaims(check.html));
     const named = [...claims].some((k) => rowIs({ key: k, yahooId: k }, input.add!, addYahooId) || k === addId);
     if (!named) return fail(url, true, "no pending claim names the player after the post", { claims: [...claims] });
     return { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, added: input.add, dropped: input.drop, claim: true };
   }
   const nowOn = wantsAdd ? after.some((r) => rowIs(r, input.add!, addYahooId)) : true;
-  if (!nowOn || stillThere) {
-    return fail(url, true, "re-read does not show the transaction", { addedShows: nowOn, droppedShows: stillThere, rows: after.length });
+  // "He is gone" is proof only on a whole roster (audit BUG-163): a re-read with no rows, or one missing rows besides the
+  // dropped one (a page cut short, an error page that kept the roster table), would confirm a drop Yahoo may have refused.
+  const missing = dropRow ? parsed.rows.filter((r) => r.key !== dropRow!.key && !after.some((x) => x.key === r.key)).map((r) => r.key) : [];
+  const wholeRoster = after.length > 0 && !missing.length;
+  if (!nowOn || stillThere || !wholeRoster) {
+    return fail(url, true, "re-read does not show the transaction", { addedShows: nowOn, droppedShows: stillThere, rows: after.length, ...(missing.length ? { missingRows: missing } : {}) });
   }
   return { outcome: "confirmed", posted: true, url, verifiedAt: check.fetchedAt, added: wantsAdd ? input.add : undefined, dropped: wantsDrop ? input.drop : undefined, claim: false };
 }

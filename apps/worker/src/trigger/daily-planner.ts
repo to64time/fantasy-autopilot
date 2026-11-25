@@ -11,7 +11,7 @@
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { clearNoticesBefore, noticeSeasonStart, openPostgres } from "@fa/db";
 import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNbaSchedule } from "@fa/ingest";
-import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, notifyReleaseBooking } from "../lib/bookings";
+import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, notifyReleaseBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
 import { env } from "../lib/env";
@@ -47,7 +47,7 @@ export const dailyPlanner = schedules.task({
       }
       for (const league of leagueList) {
         try {
-          const season = league.sport === "nba" ? env.nbaSeason(now) : env.season();
+          const season = league.sport === "nba" ? env.nbaSeason(now) : env.season(now);
           const cleared = await clearNoticesBefore(db, league.id, noticeSeasonStart(league.sport, season));
           if (cleared) logger.info("inbox: last season cleared", { league: league.id, cleared });
         } catch (e) {
@@ -92,9 +92,15 @@ export const dailyPlanner = schedules.task({
       let games: ReturnType<typeof parseGames> | undefined;
       if (nflLeagues.length) {
         try {
-          const season = env.season();
+          const season = env.season(now);
           const schedule = await fetchText(SOURCES.nflverseSchedule.url({ season }), { cacheDir: env.rawDir(), cacheName: `nflverseSchedule-${season}.csv`, maxAgeMs: 6 * 3_600_000 });
           games = parseGames(parseCsv(schedule.text), season);
+          // No game ahead from August to January is the wrong season, not a quiet day (audit BUG-226): the watchdog tells it.
+          const gap = noGameAheadError(games, now, env.timezone(), season);
+          if (gap) {
+            logger.error("no NFL game ahead in the season's schedule", { season, error: gap });
+            errors.push({ message: gap });
+          }
         } catch (e) {
           logger.error("the NFL schedule was not read; no NFL runs booked", { error: (e as Error).message });
           errors.push({ message: `the NFL schedule was not read, so no NFL plan runs, lock checks or waiver runs were booked: ${(e as Error).message}` });
@@ -103,7 +109,8 @@ export const dailyPlanner = schedules.task({
       for (const entry of games ? nflLeagues : []) {
         const league = planLeague(entry);
         try {
-          // T-90 runs only before kickoffs that involve one of my rostered players; every kickoff when no import exists yet.
+          // T-90 runs only before kickoffs that involve one of my rostered players; every kickoff when no import exists yet,
+          // and the slot of a day with a single kickoff slot whatever the roster (a pickup that morning; audit BUG-225).
           let myNflTeams: ReadonlySet<string> | undefined;
           try {
             const mine = (await latestRosters(db, league.id)).get(league.myTeam) ?? [];

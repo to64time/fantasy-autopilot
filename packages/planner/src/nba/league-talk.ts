@@ -21,6 +21,7 @@
  * two, is left unmatched and listed, never guessed (CLAUDE.md hard rule 2 in spirit: data with its source).
  */
 import type { LeagueIdea } from "./league";
+import { pacificDay } from "./calendar";
 import { nbaNameKey } from "./league";
 
 export type PostKind = "trade-block" | "agent" | "deal" | "g-league-move" | "news" | "transaction" | "announcement" | "general" | "dm" | "other";
@@ -191,8 +192,15 @@ export const COMMON_WORD_SURNAMES = new Set(["ball", "young", "green", "white", 
 /** First names that are everyday words: never read as "a different first name" before a last name ("Will Curry play?"). */
 const COMMON_WORD_FIRST_NAMES = new Set(["will", "max", "mark", "chance", "ace", "bill", "rich", "ray", "art", "june", "sky"]);
 
+/**
+ * A word's possessive dropped, then its periods and apostrophes, as `nbaNameKey` drops them from a roster name: "De'Aaron
+ * Fox's" → "DeAaron Fox", "P.J." → "PJ" (audit BUG-172: they used to become spaces, so a full name with an apostrophe or
+ * dotted initials never matched).
+ */
+const joinMarks = (s: string) => s.replace(/['’]s\b/giu, "").replace(/[.'’]/g, "");
+
 /** The text as words: lower case, no diacritics, no punctuation, one space between words, a space at each end. */
-export const wordsOf = (s: string) => ` ${nbaNameKey(s.replace(/[^\p{L}\p{N}\s]/gu, " ")).replace(/\s+/g, " ").trim()} `;
+export const wordsOf = (s: string) => ` ${nbaNameKey(joinMarks(s).replace(/[^\p{L}\p{N}\s]/gu, " ")).replace(/\s+/g, " ").trim()} `;
 
 /**
  * Words for franchise matching: lower case, no diacritics, split at anything not a letter or digit; a standalone "LA"
@@ -327,15 +335,18 @@ interface Token {
   initial: boolean;
 }
 
-/** The text's phrases: split at sentence ends and list punctuation, each a list of words keyed as `nbaNameKey` keys them. */
+/**
+ * The text's phrases: split at sentence ends (not an initial's period: "P.J.") and list punctuation, each a list of
+ * words keyed as `nbaNameKey` keys them ("O'Neale's" → "oneale", audit BUG-172).
+ */
 function phrasesOf(text: string): Token[][] {
   const out: Token[][] = [];
-  for (const sentence of text.split(/[.!?\n]+/)) {
+  for (const sentence of text.split(/(?<!(?:^|\P{L})\p{L})\.+|[!?\n]+/u)) {
     let initial = true;
     for (const phrase of sentence.split(/[,;:()[\]{}/|&+"“”]+|\s[-–—]+\s/)) {
       const tokens: Token[] = [];
-      for (const raw of phrase.split(/[^\p{L}\p{N}]+/u)) {
-        const key = raw ? nbaNameKey(raw) : "";
+      for (const raw of phrase.split(/[^\p{L}\p{N}.'’]+/u)) {
+        const key = raw ? nbaNameKey(joinMarks(raw)) : "";
         if (!key) continue;
         tokens.push({ key, capital: /^\p{Lu}\p{Ll}/u.test(raw), initial });
         initial = false;
@@ -444,7 +455,8 @@ export function classifyChannel(name: string | undefined, kind: TalkConversation
   return "other";
 }
 
-const dayKey = (iso: string) => iso.slice(0, 10);
+/** The Pacific day of an ISO time (audit BUG-196: the UTC date was a day ahead after 4 PM PST). */
+const dayKey = (iso: string) => pacificDay(new Date(iso));
 
 // ---- The site's feed: one fixed line per deal or roster move ----
 
@@ -552,7 +564,7 @@ const isMovePost = (text: string) => /\b(?:up|down)\b/i.test(text) && !/<!(?:cha
 export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
   const days = o.days ?? TALK_DAYS;
   const sinceMs = o.now.getTime() - days * 86_400_000;
-  const since = new Date(sinceMs).toISOString().slice(0, 10);
+  const since = pacificDay(new Date(sinceMs));
   const convs = new Map((o.conversations ?? []).map((c) => [c.id, c]));
   const users = new Map((o.users ?? []).map((u) => [u.id, u]));
   const idx = indexPlayers(o.teams, o.nicknames, o.otherPlayers);

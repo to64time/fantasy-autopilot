@@ -160,10 +160,23 @@ export interface RegisteredLeague {
   registry?: LeagueRegistry;
 }
 
-/** Every league with its registry, in a stable order (the file's: HypeSeason, then the Hawks; others by id). */
-export async function readRegistry(db: Db): Promise<RegisteredLeague[]> {
+/**
+ * Every league with its registry, in a stable order (the file's: HypeSeason, then the Hawks; others by id). A stored
+ * registry that does not parse reads as not seeded (the jobs then use leagues.json for that league) and goes to `warn`:
+ * it used to throw, which cost every league its registry (audit BUG-208).
+ */
+export async function readRegistry(db: Db, opts: { warn?: (message: string, data: Record<string, unknown>) => void } = {}): Promise<RegisteredLeague[]> {
   const rows = await db.select().from(leagues);
   const order = (id: string) => (id === "hypeseason" ? 0 : id === "hawks" ? 1 : 2);
+  const parsed = (r: (typeof rows)[number]): LeagueRegistry | undefined => {
+    if (!r.registry) return undefined;
+    try {
+      return parseRegistry(r.registry, r.id);
+    } catch (e) {
+      opts.warn?.("league registry does not parse; read as not seeded", { league: r.id, error: (e as Error).message });
+      return undefined;
+    }
+  };
   return rows
     .map((r) => ({
       id: r.id,
@@ -173,7 +186,7 @@ export async function readRegistry(db: Db): Promise<RegisteredLeague[]> {
       platformLeagueId: r.platformLeagueId,
       platformTeamId: r.platformTeamId,
       timezone: r.timezone,
-      registry: r.registry ? parseRegistry(r.registry, r.id) : undefined,
+      registry: parsed(r),
     }))
     .sort((a, b) => order(a.id) - order(b.id) || a.id.localeCompare(b.id));
 }

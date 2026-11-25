@@ -568,7 +568,7 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
 - `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).
 
 
-## Behaviour changed by the audit fixes (Nov 2-3 2026, `AUDIT-REPORT.md`; Nov 19 2026, `AUDIT-2026-11.md`)
+## Behaviour changed by the audit fixes (Nov 2-3 2026, `AUDIT-REPORT.md`; Nov 19 2026, `AUDIT-2026-11.md`; Nov 24 2026, `AUDIT-2026-11-24.md`)
 - **Ledger:** a move identical to a row that ended can be recorded again as a revision (`<key>:r2`…, `recordIntent`'s
   opt-in reopen, `actionByKey`); never one Kyle rejected. `submitted → cancelled` (Kyle's Reject / the to-do's Cancel)
   and `awaiting_approval → alerted` exist. Executor guardrail stops (ladder, protected, approval-required, unsupported)
@@ -665,3 +665,75 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   dynasty A2 / S1 / C2) stands, by smaller margins, and no fixture changed. The NFL hazard and the other NFL studies
   still need their re-run before they are kept or changed.
 
+
+### The Nov 24 2026 audit (`AUDIT-2026-11-24.md`, BUG-159..233)
+- **`@fa/db`:** `transition` refuses `to: "confirmed"` without a `platformRef` (`no-platform-ref`), and migration 0012
+  enforces the lifecycle in the database too (status changes only along `ACTION_TRANSITIONS`, confirmed needs
+  `platform_ref`, each event ends in its row's status; notes still allowed); 0011 indexes the revision lookup and
+  `openActions` / `expireOpen` filter in SQL. `restampOpenAction` writes a same-status event and takes the new approval
+  expiry. `raiseException` gains `dedupeSince` (the watchdog: a gap Kyle cleared stays cleared 3 days) and `dedupeOn`
+  (one `push-channel-failed` per channel whatever the error says); such an exception closes once its channel is no
+  longer configured (`configured` on a push outcome). `pause` is idempotent; `clearPause` and `resolveException` act on
+  an active / open row only and return whether they did; `markNoticesSent` only marks unsent rows. Read requests dedupe
+  while pending or running, closing stale ones inline. `readRegistry` tolerates one bad row.
+- **`@fa/core` / `@fa/notify`:** `canonicalJson` throws on anything that is not plain JSON; `PlatformId` names
+  `fantrax`. Slack and ntfy pushes time out after 10 s; `composeAlert` takes `tags`; an alert whose approval link would
+  pass Slack's 2,000-character button limit goes without buttons and says to approve on the site.
+- **`@fa/connector-yahoo`:** a row's approval time counts only real moves into `submitted` (hold and sending notes do
+  not); an older approved lineup is superseded only by a newer one the pass would run, and the push says so; the
+  pre-save check also covers pause, the level in force and approval expiry. A lineup save's confirming event carries
+  `data.after` (the re-read) and `planBase` merges against it. A drop is confirmed only from a re-read that still shows
+  the rest of the roster; a claim only from the re-read, never the POST's answer, and an already-pending claim's drop is
+  never claimed as this row's. `addDrop` pages through up to 100 available players. Every write refuses a page of
+  another week and a form that is not POST. `residualTokens(html, source)` fails when the page's own crumb survives.
+- **`@fa/connector-fods`:** sign-in errors carry fixed text, the browser closes on any sign-in stop, and
+  `scrubLogin` / `scrubLoginError` cut the stored login out of anything leaving `signIn`; `readLeagueCap` stops on every
+  `LoginRequiredError` subclass; My Team's season cells are read by position.
+- **`@fa/connector-fantrax` / `@fa/connector-slack`:** `setLineup` checks where each preview line moves its player,
+  treats a null answer safely and requires the re-read's team and period; the free-agent read says `truncated` when it
+  holds fewer players than the pool. A `Retry-After` that is not a number waits 5 s.
+- **`@fa/ingest` / `@fa/models`:** `parseNbaSchedule` drops postponed and cancelled games; `parseEspnLiveInjuries`
+  never throws; `num` reads plain decimals only; the cache is written atomically and never stores an HTML page for a
+  `.csv` / `.json` URL; a source whose terms are unchecked is never fetched (today `ffopportunity`). The unused
+  `MODEL_VERSION` is gone; `appearanceRate` over 0 games and pick values before the rookie season are fixed (study
+  paths only; no live output moves).
+- **`@fa/planner` (NFL):** a player's status is the more severe of the injury report and Yahoo; an incoming offer that
+  leaves the roster over the limit is Kyle's call, never an accept (a clearly losing one is still rejected); a K/DEF
+  pickup on a full roster drops the weakest droppable bench player (`droppableBench`) or becomes a note; a recommending
+  plan cancels every waiting planner pickup it no longer proposes; the counterfactual has a `superseded` outcome and
+  non-Kyle cancels are `ignored`, never `declined`; the held lineup's save day is Pacific.
+- **`@fa/planner` (NBA):** the offseason plan leaves two-way salaries off the payroll except a third-year cap hold (the
+  board's outlook counts that hold too); a rookie option past its due date counts as exercised (`pastDue`) unless
+  `offseason.decided` says otherwise; with the cap table standing in, the books take FODS's exact total (`cut`) and a
+  note gives the error bound; the summary's year comes from the season. `callFor` takes the trade deadline from the
+  calendar; after it a sell call becomes let-expire, and after Jan 1 an extend call becomes keeper. League talk and
+  contract news match names with apostrophes and dotted initials; League talk's days are Pacific; the calendar refuses
+  impossible dates.
+- **`@fa/decisions` / `@fa/rules` / `@fa/scoring` / `@fa/players`:** `optimizeLineup` fills the most slots, then the
+  highest total, negative values included (Kyle: "Always fill"). The loader checks the rookie-option and
+  disputed-deadline citations and the provision id, and requires YYYY-MM-DD dates; `checkPicks` reports a far-out pick
+  once. A non-finite scored stat throws. Name suffixes are stripped only at the end; `mergeRecords` adds an unambiguous
+  name + position + team join; `opponentScore` reads "NA" as no score.
+- **Worker:** the watchdog matches a run's heartbeat by its reason; `grade-week` writes the grade marker last, so a
+  retry completes a lost run; a held push is never resent because marking it sent failed. Hawks: a failed FODS salary
+  read that is not a sign-in raises `fods-read-failed` (one push; the next good read clears it); read-request notes are
+  scrubbed of the login; picks are carried whenever a read lists none, keeping their date; an empty FODS pick list
+  falls back to Fantrax's; a contract reminder the board cancelled returns with its card; a no-moves plan closes the
+  day's stale lineup rows; at `auto` a row waiting on Approve is submitted; `hawks-execute` counts only real moves into
+  submitted, archives reads after the transition and runs one attempt, as does `hawks-cap`; a live ESPN injury list
+  under half the daily file's size is partial (per-player fallback); Fantrax's "no game" wins for today's plan; a
+  "would start" line or free-agent class from a partial league map is marked. Bookings: one pre-tip run a day, before
+  the first tip-off (Kyle: "First tip only"); a day with one NFL kickoff slot always gets its T-90; "no game ahead" is a
+  planner error from August to January; `SEASON` / `YAHOO_TEAMS` are validity-checked. Yahoo cloud: a failed session
+  seal no longer skips the pushes.
+- **Site:** every Approve (site, alert link, Slack) passes one pre-check (`screenDecision`: expiry, then the ladder);
+  `runFormAction` checks the session itself and its flash never carries an error's text; public paths match exactly;
+  `app/error.tsx` is the error boundary; a failed ESPN read no longer 500s the Hawks page; a stale Hawks plan reads
+  "Last plan · <date>: no plan today"; a stored ruleset that no longer loads degrades the page (`storedRuleset`);
+  trade-note removal goes by the note's identity; the stale-PC-loop line is for Yahoo leagues only.
+- **Tools / backtest / workflows:** the NBA holdout is refused in every scored or tuned pass without a token from
+  `openFinalHoldout`, which writes the run to the ledger first and allows one final run per study (Kyle: "Enforce
+  everywhere"); d1 / d4 / h0 write the ledger by default (`--dry-run` to skip); `scoredPoints` throws without
+  `prescore`; the Spearman mean is per variant. `db:seed` checks every league before writing; `roster:import` refuses
+  empty, truncated or mis-weeked imports. Set up database and Deploy jobs run one at a time, from `main` only, with
+  pinned actions and secrets per step; Deploy jobs typechecks first.

@@ -1,5 +1,4 @@
 import type { LeagueIdea } from "@fa/planner/nba-league";
-import { likeTalkPostAction } from "@/app/l/[league]/league/actions";
 import { when } from "@/lib/format";
 import { type IdeaTalk, KIND_LABEL, type LeagueTalk as Talk, NEED_LABEL, type TalkPost, dealText, ideaForPost, saysText, talkPosts, talkTeamsOrdered } from "@/lib/league-talk";
 import { actUrl } from "@/lib/act";

@@ -198,7 +198,7 @@ describe("recordPlan with expected gains", () => {
 describe("recordRecommendationGrades", () => {
   it("stores one recommendations snapshot per period", async () => {
     const { db } = handle;
-    const summary = { throughWeek: 6, rows: [], headline: { recommended: 0, taken: 0, declined: 0, ignored: 0, observed: 0, pending: 0, failed: 0, ideasNotSent: 0 } };
+    const summary = { throughWeek: 6, rows: [], headline: { recommended: 0, taken: 0, declined: 0, ignored: 0, superseded: 0, observed: 0, pending: 0, failed: 0, ideasNotSent: 0 } };
     const a = await recordRecommendationGrades(db, { leagueId: L, periodKey: "2026-w06", throughWeek: 6, now: new Date("2026-10-20T13:00:00Z") }, [], summary);
     const b = await recordRecommendationGrades(db, { leagueId: L, periodKey: "2026-w06", throughWeek: 6 }, [], summary);
     expect(a.created).toBe(true);

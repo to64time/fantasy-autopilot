@@ -17,7 +17,16 @@ export interface HawksFreeAgentsSnapshot {
   myName: string;
   competeSeason: number;
   starterLine?: number;
+  /** The starter line came from a partial league map: `read` of `of` teams' values. */
+  starterLinePartial?: { read: number; of: number };
   lists: FreeAgentLists;
+}
+
+/** The stash heading's starter line, and when the league map behind it was partial, how many teams it had. */
+export function starterLineText(snap: Pick<HawksFreeAgentsSnapshot, "starterLine" | "starterLinePartial">): string {
+  if (snap.starterLine === undefined) return "";
+  const partial = snap.starterLinePartial ? `, from a partial league map: ${snap.starterLinePartial.read} of ${snap.starterLinePartial.of} teams read` : "";
+  return ` (the starter line: ${Math.round(snap.starterLine).toLocaleString("en-US")}${partial})`;
 }
 
 export const ROUTE_LABEL: Record<FaRoute, string> = { "two-way": "Two-way", "g-league": "G-League claim", standard: "Standard contract" };

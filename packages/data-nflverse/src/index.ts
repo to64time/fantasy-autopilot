@@ -106,10 +106,12 @@ export function teamDefenseStats(input: {
 
 /** Opponent's final score for a team in a week, from the nflverse schedule. Undefined on a bye or unfinished game. */
 export function opponentScore(games: Iterable<CsvRow>, team: string, season: number, week: number): number | undefined {
+  // nflverse writes "NA" for a game not played yet: no final score, never 0 points allowed.
+  const final = (v: string | undefined) => v !== undefined && v !== "" && v !== "NA";
   for (const g of games) {
     if (num(g, "season") !== season || num(g, "week") !== week || g.game_type !== "REG") continue;
-    if (g.home_team === team && g.away_score) return num(g, "away_score");
-    if (g.away_team === team && g.home_score) return num(g, "home_score");
+    if (g.home_team === team && final(g.away_score)) return num(g, "away_score");
+    if (g.away_team === team && final(g.home_score)) return num(g, "home_score");
   }
   return undefined;
 }

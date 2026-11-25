@@ -11,8 +11,6 @@ import { type Calibration, applyCalibration } from "./calibrate";
 import { type SeasonLevelSpec, applyLevel } from "./level";
 import { type RankCurve, rankPoints } from "./rankcurve";
 
-export const MODEL_VERSION = "nfl-forecast-v1";
-
 export interface ForecastInputs {
   position: FantasyPosition;
   /** FantasyPros weekly ECR, when ranked. */

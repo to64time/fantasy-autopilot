@@ -6,13 +6,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FantraxClient, RecordedTransport } from "@fa/connector-fantrax";
-import { FodsSignInRefusedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, RecordedBrowser, capTableUrl } from "@fa/connector-fods";
+import { FodsBrowserUnavailableError, type FodsRemoteBrowser, FodsSignInRefusedError, LoginRequiredError, MY_TEAM_URL, ROSTERS_URL, RecordedBrowser, capTableUrl } from "@fa/connector-fods";
 import { exceptions, leagues, openExceptions, recentReadRequests, requestRead, snapshots, validTaskToken } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import { eq } from "drizzle-orm";
 import type { FantraxSession, HawksSources } from "../src/lib/hawks";
-import { type CapTablesSnapshot, MissingFodsCookieError, capTablePages, type ReadDeps, armReadToken, fodsLogin, openFods, readHawksCap, readFailure, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
+import { type CapTablesSnapshot, MissingFodsCookieError, capTablePages, type ReadDeps, armReadToken, fodsLogin, openFods, readCapTables, readHawksCap, readFailure, readRequestIdOf, runReadRequest, slimHtml, startStaleReads } from "../src/lib/hawks-reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const fx = (p: string) => readFileSync(root + p, "utf8");
@@ -89,9 +89,44 @@ describe("the salary read", () => {
     const kept = snaps[0]!.payload as { problem: string; html: string };
     expect(kept.problem).toMatch(/15-MAN ROSTER/);
     expect(kept.html).toContain("Isaiah Jackson");
-    expect(d.pushes).toEqual([]);
+    // Kyle hears it once (audit BUG-177), and it holds nothing: the lineup jobs never see it.
+    expect(d.pushes).toEqual(["Hawks: the FODS salary read failed"]);
     expect(await openExceptions(db, "hawks")).toEqual([]);
     expect((await recentReadRequests(db, "hawks"))[0]).toMatchObject({ status: "failed" });
+    await close();
+  });
+
+  it("a failed salary read that is not a sign-in raises one non-blocking exception, pushed once while open, closed by the next good read (audit BUG-177)", async () => {
+    const { db, close } = await setup();
+    const sent: Array<{ title: string; body: string; kind?: string; path?: string }> = [];
+    const notify: ReadDeps["notify"] = async (title, body, about) => void sent.push({ title, body, ...about });
+    const run = async (at: number, openFods: ReadDeps["openFods"]) => {
+      const { request } = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "schedule:hawks-cap", now: new Date(now.getTime() + at) });
+      return runReadRequest(db, request.id, deps({ openFods, notify, now: () => new Date(now.getTime() + at) }));
+    };
+    const short = fods({ [MY_TEAM_URL]: myTeamShort, [ROSTERS_URL]: southeast });
+    expect((await run(0, short)).status).toBe("failed");
+    // Another reason the next night (Browserless down): the same open exception, no second push.
+    const down = () => Object.assign(new RecordedBrowser({}), { get: async () => { throw new FodsBrowserUnavailableError("429 too many sessions"); }, close: async () => undefined });
+    expect((await run(86_400_000, down)).status).toBe("failed");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ title: "Hawks: the FODS salary read failed", kind: "fods-read-failed", path: "/l/hawks/cap" });
+    expect(sent[0]!.body).toMatch(/My Team page came back incomplete/);
+    const open = await db.select().from(exceptions).where(eq(exceptions.kind, "fods-read-failed"));
+    expect(open.map((e) => [e.status, e.blocks])).toEqual([["open", false]]);
+    // A sign-in stop is its own exception, not this one.
+    const signIn = () => Object.assign(new RecordedBrowser({}), { get: async () => { throw new LoginRequiredError("https://frontofficedynastysports.com/login"); }, close: async () => undefined });
+    await run(2 * 86_400_000, signIn);
+    expect((await db.select().from(exceptions).where(eq(exceptions.kind, "fods-read-failed"))).length).toBe(1);
+    // A Fantrax read failing is not a FODS read.
+    const { request: team } = await requestRead(db, { leagueId: "hawks", kind: "fantrax-team", target: "../admin", by: "kyle:site", now });
+    await runReadRequest(db, team.id, deps({ notify }));
+    expect(sent.filter((p) => p.kind === "fods-read-failed")).toHaveLength(1);
+    // The next good read closes it by itself.
+    const ok = await run(3 * 86_400_000, fods({ [MY_TEAM_URL]: myTeam }));
+    expect(ok.status).toBe("done");
+    expect(ok.note).toMatch(/closed 1 failed FODS read exception\(s\)/);
+    expect((await db.select().from(exceptions).where(eq(exceptions.kind, "fods-read-failed"))).map((e) => e.status)).toEqual(["resolved"]);
     await close();
   });
 
@@ -111,6 +146,31 @@ describe("the salary read", () => {
     expect(mine.problem).toMatch(/15-MAN ROSTER/);
     expect(mine.page.units.flatMap((u) => u.contracts)).toHaveLength(17);
     expect(snaps.some((x) => x.kind === "fods-my-team-refused")).toBe(false);
+    await close();
+  });
+
+  it("carried picks keep the date they were really read, night after night (audit BUG-175); a My Team that checks out but lists none carries them too (BUG-174)", async () => {
+    const { db, close } = await setup();
+    /** A read whose pages are stamped `at`. */
+    const at = (pages: Record<string, string>, when: string) => {
+      const b = new RecordedBrowser(pages);
+      return { get: async (u: string) => ({ ...(await b.get(u)), fetchedAt: new Date(when) }), postJson: (u: string, body: unknown) => b.postJson(u, body) };
+    };
+    const standIn = { [MY_TEAM_URL]: myTeamShort, [ROSTERS_URL]: southeast, [capTableUrl("11111111-1111-1111-1111-aaaaaaaa0011")]: capTable };
+    const noPicks = myTeam.replace('<th style="width: 90px;">Draft', '<th style="width: 90px;">Pick list moved');
+    await readHawksCap(db, { fods: at({ [MY_TEAM_URL]: myTeam, [ROSTERS_URL]: southeast }, "2026-11-21T06:40:00Z"), now: new Date("2026-11-21T06:40:00Z") });
+    await readHawksCap(db, { fods: at(standIn, "2026-11-22T06:40:00Z"), now: new Date("2026-11-22T06:40:00Z") });
+    await readHawksCap(db, { fods: at(standIn, "2026-11-23T06:40:00Z"), now: new Date("2026-11-23T06:40:00Z") });
+    await readHawksCap(db, { fods: at({ [MY_TEAM_URL]: noPicks, [ROSTERS_URL]: southeast }, "2026-11-24T06:40:00Z"), now: new Date("2026-11-24T06:40:00Z") });
+    const reads = (await db.select().from(snapshots).where(eq(snapshots.kind, "fods-my-team")))
+      .sort((a, b) => a.fetchedAt.getTime() - b.fetchedAt.getTime())
+      .map((s) => s.payload as { page: { picks: unknown[] }; from?: string; picksFrom?: string });
+    expect(reads.map((r) => [r.from ?? "my-team", r.page.picks.length, r.picksFrom])).toEqual([
+      ["my-team", 33, undefined],
+      ["cap-table", 33, "2026-11-21T06:40:00.000Z"],
+      ["cap-table", 33, "2026-11-21T06:40:00.000Z"],
+      ["my-team", 33, "2026-11-21T06:40:00.000Z"],
+    ]);
     await close();
   });
 
@@ -178,6 +238,23 @@ describe("the salary read", () => {
     await close();
   });
 
+  it("a sign-in stop in the cap-table pass stops the pass, whichever sign-in error it is (audit BUG-173)", async () => {
+    const { db, close } = await setup();
+    const teams = [11, 12, 13].map((n) => ({ name: `Team ${n}`, teamId: `11111111-1111-1111-1111-aaaaaaaa00${n}` })) as unknown as Parameters<typeof readCapTables>[1]["teams"];
+    let loads = 0;
+    const browser = Object.assign(new RecordedBrowser({}), {
+      get: async () => {
+        loads++;
+        throw new FodsSignInRefusedError("FODS showed its sign-in page again");
+      },
+    });
+    expect(await readCapTables(db, { fods: browser, now, teams })).toMatch(/cap tables: 0 of 3 loaded/);
+    expect(loads).toBe(1);
+    const [snap] = (await db.select().from(snapshots).where(eq(snapshots.kind, "fods-cap-tables"))).map((s) => s.payload as CapTablesSnapshot);
+    expect(snap!.teams.slice(1).map((t) => t.error)).toEqual(["not read: FODS asked for a sign-in", "not read: FODS asked for a sign-in"]);
+    await close();
+  });
+
   it("a missing cookie or a FODS sign-in fails the read and raises one non-blocking exception, pushed once", async () => {
     const { db, close } = await setup();
     const d = deps({ openFods: () => { throw new MissingFodsCookieError(); } });
@@ -216,6 +293,61 @@ describe("Kyle's stored FODS login (Nov 21 2026)", () => {
     expect(() => openFods({ connect, env: {} })).toThrow(MissingFodsCookieError);
     expect(() => openFods({ connect, env: { FODS_USERNAME: "kyle", FODS_PASSWORD: "pw" } })).not.toThrow();
     expect(() => openFods({ connect, env: { FODS_COOKIE: "sessionid=1" } })).not.toThrow();
+  });
+
+  /** A Browserless stand-in whose FODS bounces My Team to its sign-in form, and whose `fill` fails as Playwright's does: the call log repeats the value. */
+  function unfillableFods(): FodsRemoteBrowser {
+    const login = "https://frontofficedynastysports.com/login?next=%2Fnba%2Fmy-team";
+    const form = '<form method="post"><input type="text" name="username"><input type="password" name="password"><button type="submit">Sign in</button></form>';
+    return {
+      newContext: async () => ({
+        addCookies: async () => undefined,
+        cookies: async () => [],
+        newPage: async () => ({
+          goto: async () => ({ status: () => 200 }),
+          url: () => login,
+          content: async () => form,
+          fill: async (selector: string, value: string) => {
+            throw new Error(`page.fill: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('${selector}')\n  -   fill("${value}")`);
+          },
+          click: async () => undefined,
+          press: async () => undefined,
+          check: async () => undefined,
+          waitForURL: async () => undefined,
+        }),
+      }),
+      close: async () => undefined,
+    };
+  }
+  const secret = { FODS_USERNAME: "fake-user-zq1", FODS_PASSWORD: "fake-pass-zq2" };
+
+  it("a sign-in form that cannot be filled never puts the login in the read request's note (audit BUG-159)", async () => {
+    const { db, close } = await setup();
+    const { request } = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "schedule:hawks-cap", now });
+    const d = deps({ openFods: () => openFods({ connect: async () => unfillableFods(), env: secret }) });
+    const r = await runReadRequest(db, request.id, d);
+    expect(r.status).toBe("failed");
+    expect(r.note).toMatch(/the sign-in form could not be filled or sent/);
+    const [stored] = await recentReadRequests(db, "hawks");
+    const raised = await db.select().from(exceptions);
+    for (const text of [r.note, stored!.note ?? "", ...raised.map((e) => e.message)]) {
+      expect(text).not.toContain(secret.FODS_USERNAME);
+      expect(text).not.toContain(secret.FODS_PASSWORD);
+    }
+    await close();
+  });
+
+  it("any other failure has the stored login cut out of its note too (audit BUG-159)", async () => {
+    const leak = new Error('page.press: Timeout 15000ms exceeded.\nCall log:\n  -   fill("fake-pass-zq2") as fake-user-zq1');
+    const login = { username: secret.FODS_USERNAME, password: secret.FODS_PASSWORD };
+    expect(readFailure(leak, login).note).toBe('page.press: Timeout 15000ms exceeded.\nCall log:\n  -   fill("[FODS login]") as [FODS login]');
+    const { db, close } = await setup();
+    const { request } = await requestRead(db, { leagueId: "hawks", kind: "fods-cap", by: "kyle:site", now });
+    const d = deps({ login, openFods: () => Object.assign(new RecordedBrowser({}), { get: async () => { throw new Error('page.fill: fill("fake-pass-zq2")'); }, close: async () => undefined }) });
+    const r = await runReadRequest(db, request.id, d);
+    expect(r.note).toBe('page.fill: fill("[FODS login]")');
+    expect((await recentReadRequests(db, "hawks"))[0]!.note).toBe('page.fill: fill("[FODS login]")');
+    await close();
   });
 
   it("a refused login is a sign-in exception that names the stored login, never the password", () => {

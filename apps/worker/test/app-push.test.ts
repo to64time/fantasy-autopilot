@@ -4,7 +4,7 @@
  * count of what waits on Kyle; a phone the push service reports gone is switched off.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activePushSubscriptions, inboxNotices, leagues, listPushSubscriptions, savePushSubscription } from "@fa/db";
+import { activePushSubscriptions, exceptions, inboxNotices, leagues, listPushSubscriptions, savePushSubscription } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 
 const sent = vi.hoisted(() => ({ calls: [] as Array<{ subs: string[]; payload: { title: string; url: string; badge?: number; tag?: string } }>, answer: "ok" as "ok" | "gone" }));
@@ -66,6 +66,10 @@ describe("the app channel", () => {
     expect(second.failed[0]).toMatchObject({ channel: "app" });
     expect(await activePushSubscriptions(db)).toEqual([]);
     expect((await listPushSubscriptions(db))[0]?.lastError).toBe("410 Gone");
+    expect((await db.select().from(exceptions)).map((e) => [e.kind, e.status, e.message])).toEqual([["push-channel-failed", "open", "app is not delivering pushes: 410 Gone"]]);
+    // With no phone left the app is no longer a channel: the next push closes its exception (audit BUG-204).
+    await push(db, { leagueId: "hawks", group: "outcome", kind: "k" }, { ntfy: { topic: "t", title: "T2", body: "b" } }, { fetch: ntfyOk, now: DAYTIME });
+    expect((await db.select().from(exceptions)).map((e) => [e.status, e.resolution])).toEqual([["resolved", "app is no longer set up as a push channel"]]);
     await close();
   });
 });

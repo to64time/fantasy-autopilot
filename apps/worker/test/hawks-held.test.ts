@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { FantraxClient, LoginRequiredError, RecordedTransport } from "@fa/connector-fantrax";
-import { actions, applyDecision, leagues, openExceptions, raiseException, recordIntent, transition } from "@fa/db";
+import { actions, applyDecision, leagues, openExceptions, raiseException, recordIntent, recordNote, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { eq } from "drizzle-orm";
 import { heldPushOncePerDay } from "../src/lib/alerts";
@@ -169,6 +169,29 @@ describe("only the newest approved lineup of a day runs (audit BUG-056)", () => 
     expect(report.results.find((r) => r.actionId === afternoon)).toMatchObject({ outcome: "failed" });
     expect(await status(db, morning)).toBe("expired");
     expect(transport.posts).toEqual([]);
+    await close();
+  });
+
+  it("a note on an approved row is not an approval: the row approved last still wins (the Yahoo executor's BUG-160 twin)", async () => {
+    const { db, close } = await setup();
+    const morning = await approved(db, { n: 1 });
+    const afternoon = await approved(db, { n: 2 });
+    // A note written on the morning row after the afternoon's Approve (from = to = submitted, as `recordNote` writes it).
+    expect(await recordNote(db, { actionId: morning, status: "submitted", actor: "executor:fantrax", note: "held for a later pass", data: { held: true } })).toBe(true);
+    const report = await executeHawksSubmitted(db, { client: () => new FantraxClient(new RecordedTransport({}), "x", { allowWrites: true }), now: noon });
+    expect(report.results.find((r) => r.actionId === morning)).toMatchObject({ outcome: "skipped", note: `superseded by ${afternoon}` });
+    expect(report.results.find((r) => r.actionId === afternoon)).toMatchObject({ outcome: "failed", note: "payload has no lineup" });
+    await close();
+  });
+
+  it("a note on an auto-submitted row does not hide who submitted it once lineups are lowered to Approve", async () => {
+    const { db, close } = await setup("auto");
+    const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: day }, type: "set_lineup", payload: { n: 1 }, actor: "planner:hawks" });
+    expect(await autoSubmit(db, rec.action.id)).toMatchObject({ submitted: true });
+    await recordNote(db, { actionId: rec.action.id, status: "submitted", actor: "executor:fantrax", note: "held for a later pass" });
+    await db.update(leagues).set({ settings: { automation: { set_lineup: "recommend" } } }).where(eq(leagues.id, "hawks"));
+    const report = await executeHawksSubmitted(db, { client: () => new FantraxClient(new RecordedTransport({}), "x", { allowWrites: true }), now: noon });
+    expect(report.results[0]).toMatchObject({ outcome: "failed", note: expect.stringMatching(/^not run: level now recommend/) });
     await close();
   });
 

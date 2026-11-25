@@ -124,6 +124,11 @@ describe("respondTrade", () => {
     });
     expect(await respondTrade(browser, { ...base(), ...sides, decision: "accept" })).toMatchObject({ outcome: "confirmed", what: "accepted", rosterChanged: true });
   });
+  it("never sends a review form whose method is not POST (audit, needs-confirmation 10)", async () => {
+    const browser = new RecordedBrowser(pages(reviewPage().replace('method="post"', 'method="get"')));
+    expect(await respondTrade(browser, { ...base(), ...sides, decision: "reject" })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/method is get/) });
+    expect(browser.posts).toEqual([]);
+  });
   it("accepts an offer that Yahoo then lists for league review (same players, no review link): confirmed with a note", async () => {
     const browser = new RecordedBrowser(pages(), (_u, _b, p) => {
       p.set(teamUrl, renderTeamPage(team6, index, { tradeOffers: [{ ...offer, noLink: true }] }));
@@ -230,6 +235,15 @@ describe("proposeTrade", () => {
     const r = await proposeTrade(browser, { ...base(), ...sides, note: "Fair?" });
     expect(r).toMatchObject({ outcome: "confirmed", posted: true, what: "proposed" });
     expect(browser.posts).toHaveLength(1);
+  });
+  it("never sends a propose form, or its review-and-send step, whose method is not POST (audit, needs-confirmation 10)", async () => {
+    const getForm = new RecordedBrowser(pages(proposeHtml.replace('method="post"', 'method="get"')));
+    expect(await proposeTrade(getForm, { ...base(), ...sides })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/method is get/) });
+    expect(getForm.posts).toEqual([]);
+    // The step after the proposal went out: not sent, and the move is a posted, unconfirmed one.
+    const getStep = new RecordedBrowser(pages(), () => renderProposePage({ otherTeam: 3, otherName: "T", mine: [], theirs: [], stage2: { give: [myWr.yahooId!], get: [theirWr.yahooId!] } }).replace('method="post"', 'method="get"'));
+    expect(await proposeTrade(getStep, { ...base(), ...sides })).toMatchObject({ outcome: "failed", posted: true, reason: expect.stringMatching(/step's form method is get/) });
+    expect(getStep.posts).toHaveLength(1);
   });
   it("goes through a review-and-send step when Yahoo shows one, posting it exactly once", async () => {
     let n = 0;

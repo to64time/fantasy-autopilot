@@ -5,7 +5,7 @@
  * read. The site asks with a `read_requests` row and starts `hawks-read` with the token in `task_tokens`; the
  * quarter-hour executor pass starts any request the site could not.
  */
-import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables } from "@fa/connector-fods";
+import { BrowserFodsBrowser, FodsBrowserUnavailableError, type FodsBrowser, type FodsLogin, FodsMyTeamIncompleteError, FodsSignInRefusedError, FodsSignInStoppedError, type FodsCapPage, type FodsRemoteBrowser, type FodsRostersTeam, LoginRequiredError as FodsLoginRequiredError, readLeagueCap, readTeamCapTable, rereadCapTables, scrubLogin } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError as FantraxLoginRequiredError, TeamRosterUnsupportedError, fetchTeamRosterInfo } from "@fa/connector-fantrax";
 import { type Db, type ReadRequest, claimReadRequest, finishReadRequest, raiseException, resolveOpenExceptions, saveTaskToken, snapshots, stalePendingReads } from "@fa/db";
 import { easternDay, saveSnapshot } from "@fa/ingest";
@@ -74,8 +74,10 @@ async function rawRostersKeptSince(db: Db, since: Date): Promise<boolean> {
 }
 
 /**
- * The picks of the newest My Team read that listed any, for a read whose contracts came from the cap table (the table
- * has no picks; FODS's My Team stopped listing them on Nov 22 2026). Picks change only with a trade or a draft.
+ * The picks of the newest My Team read that listed any, for a read that lists none (the cap table has no picks; FODS's
+ * My Team stopped listing them on Nov 22 2026). Picks change only with a trade or a draft. `at` is when they were really
+ * read: a read that carried them keeps that date (`picksFrom`), so carrying them again never re-dates them (audit
+ * BUG-175).
  */
 async function lastPicks(db: Db): Promise<{ picks: FodsCapPage["picks"]; at: Date } | undefined> {
   const rows = await db
@@ -85,7 +87,9 @@ async function lastPicks(db: Db): Promise<{ picks: FodsCapPage["picks"]; at: Dat
     .orderBy(desc(snapshots.fetchedAt))
     .limit(1);
   const row = rows[0];
-  return row ? { picks: (row.payload as { page: FodsCapPage }).page.picks, at: row.fetchedAt } : undefined;
+  if (!row) return undefined;
+  const payload = row.payload as { page: FodsCapPage; picksFrom?: string };
+  return { picks: payload.page.picks, at: payload.picksFrom ? new Date(payload.picksFrom) : row.fetchedAt };
 }
 
 /** How often every team's cap table is read (Kyle, Oct 31 2026: "maybe monthly"): contract years change only with a move. */
@@ -157,7 +161,8 @@ export async function readCapTables(db: Db, deps: { fods: FodsBrowser; now: Date
       // The page is kept only when it does not check out, so a changed layout can be read again once fixed.
       if (r.html && r.error) html[t.teamId] = slimHtml(r.html);
     } catch (e) {
-      if ((e as Error).name === "LoginRequiredError") stopped = "not read: FODS asked for a sign-in";
+      // Every sign-in stop, the refused and stopped sign-ins too (subclasses with their own names: audit BUG-173).
+      if (e instanceof FodsLoginRequiredError) stopped = "not read: FODS asked for a sign-in";
       out.push({ name: t.name, teamId: t.teamId, error: (e as Error).message });
     }
   }
@@ -187,9 +192,10 @@ export async function readHawksCap(db: Db, deps: { fods: FodsBrowser; now: Date;
     }
     throw e;
   }
-  // Contracts from the cap table (no picks on it): the picks of the newest My Team read that listed them, with its date.
+  // No picks on this read (the cap table has none; My Team listed none from Nov 22 2026): the picks of the newest read
+  // that listed them, with the date they were read. An empty list is never "the Hawks own no picks" (audit BUG-174).
   let picksFrom: Date | undefined;
-  if (read.myTeamFrom && !read.myTeam.picks.length) {
+  if (!read.myTeam.picks.length) {
     const prev = await lastPicks(db);
     if (prev) {
       read.myTeam = { ...read.myTeam, picks: prev.picks };
@@ -257,8 +263,17 @@ export async function readHawksTeam(db: Db, deps: { teamId: string; now: Date; o
   return `${values.teamName}: ${values.ros.length} players valued${values.unmatched.length ? `; no ESPN match for ${values.unmatched.join(", ")}` : ""}`;
 }
 
-/** A failed read in one line for the site, and whether it is FODS asking for a sign-in (an exception for Kyle). */
-export function readFailure(e: unknown): { note: string; fodsSignIn?: boolean } {
+/**
+ * A failed read in one line for the site, and whether it is FODS asking for a sign-in (an exception for Kyle). The
+ * stored FODS login (`login`, by default FODS_USERNAME / FODS_PASSWORD) is cut out of the line whatever threw: the note
+ * goes to the database, the site and the run log (audit BUG-159).
+ */
+export function readFailure(e: unknown, login: FodsLogin | undefined = fodsLogin()): { note: string; fodsSignIn?: boolean } {
+  const f = failureOf(e);
+  return { ...f, note: scrubLogin(f.note, login) };
+}
+
+function failureOf(e: unknown): { note: string; fodsSignIn?: boolean } {
   if (e instanceof MissingFodsCookieError) return { note: "No FODS login on Trigger.dev (Production): add FODS_USERNAME and FODS_PASSWORD (or FODS_COOKIE) (docs/SETUP.md §10)", fodsSignIn: true };
   if (e instanceof FodsSignInRefusedError || e instanceof FodsSignInStoppedError) return { note: `Nothing was read. ${e.message} (docs/SETUP.md §10)`, fodsSignIn: true };
   if (e instanceof FodsLoginRequiredError) return { note: `FODS asked for a sign-in, so nothing was read: add FODS_USERNAME / FODS_PASSWORD on Trigger.dev, or refresh FODS_COOKIE (docs/SETUP.md §10). ${e.message}`, fodsSignIn: true };
@@ -275,11 +290,25 @@ export interface ReadDeps {
   openFods: () => FodsBrowser & { close(): Promise<void> };
   openFantrax: () => FantraxSession;
   sources: () => Promise<HawksSources>;
-  /** One push to Kyle (the FODS sign-in exception's first time). */
-  notify?: (title: string, body: string) => Promise<void>;
+  /**
+   * One push to Kyle: an exception's first time (the FODS sign-in, by default; `about` names another, a failed FODS read,
+   * with the page a tap opens).
+   */
+  notify?: (title: string, body: string, about?: { kind: string; path: string }) => Promise<void>;
+  /** The stored FODS login, cut out of every note (default: FODS_USERNAME / FODS_PASSWORD, what `openFods` signs in with). */
+  login?: FodsLogin;
 }
 
 const FANTRAX_TEAM_ID = /^[a-z0-9]{16}$/;
+
+/**
+ * A FODS salary read that failed for another reason than a sign-in (My Team incomplete, Browserless or FODS down, a
+ * page error): one open exception, whatever the reason each night, so Kyle is pushed once while it lasts (Kyle, Nov 24
+ * 2026, audit BUG-177). Informational: it holds nothing. The next good read closes it.
+ */
+export const FODS_READ_FAILED = "fods-read-failed";
+const FODS_READ_FAILED_MESSAGE =
+  "The FODS salary read is failing (not a sign-in), so the salaries, the contracts board and the offseason plan keep the last good read. The latest reason is beside the Cap tab's Read button; the next read that works closes this.";
 
 /**
  * The request id in a `hawks-read` payload. The site starts the task over Trigger.dev's REST API with the payload as a
@@ -319,6 +348,8 @@ export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promis
       // FODS_COOKIE), so it closes by itself instead of waiting on the Exceptions page (Nov 21 2026).
       const n = await resolveOpenExceptions(db, HAWKS_LEAGUE, "fods-login-required", "FODS read signed in again");
       if (n) note += `; closed ${n} FODS sign-in exception(s)`;
+      const failed = await resolveOpenExceptions(db, HAWKS_LEAGUE, FODS_READ_FAILED, "FODS read worked again");
+      if (failed) note += `; closed ${failed} failed FODS read exception(s)`;
     } else if (req.kind === "fantrax-team") {
       if (!req.target || !FANTRAX_TEAM_ID.test(req.target)) throw new Error(`not a Fantrax team id: ${req.target ?? "(none)"}`);
       note = await readHawksTeam(db, { teamId: req.target, now: now(), openFantrax: deps.openFantrax, sources: deps.sources });
@@ -326,12 +357,20 @@ export async function runReadRequest(db: Db, id: string, deps: ReadDeps): Promis
     await finishReadRequest(db, id, { ok: true, note, now: now() });
     return { status: "done", note, request: req };
   } catch (e) {
-    const f = readFailure(e);
+    const f = readFailure(e, deps.login ?? fodsLogin());
     await finishReadRequest(db, id, { ok: false, note: f.note, now: now() });
     if (f.fodsSignIn) {
       // Not blocking: a stale FODS cookie stops the salary reads, never the lineups.
       const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE, kind: "fods-login-required", message: f.note, blocks: false });
       if (raised.created) await deps.notify?.("Hawks: FODS needs a sign-in", `The salary read could not sign in to FODS: ${f.note} Lineups are not affected.`).catch(() => undefined);
+    } else if (req.kind === "fods-cap") {
+      // Not a sign-in: told once while it lasts instead of only in the request's note (audit BUG-177). Not blocking.
+      const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE, kind: FODS_READ_FAILED, message: FODS_READ_FAILED_MESSAGE, blocks: false });
+      if (raised.created) {
+        await deps
+          .notify?.("Hawks: the FODS salary read failed", `${f.note} The salaries, the contracts board and the offseason plan keep the last good read until a read works. Lineups are not affected.`, { kind: FODS_READ_FAILED, path: `/l/${HAWKS_LEAGUE}/cap` })
+          .catch(() => undefined);
+      }
     }
     return { status: "failed", note: f.note, request: req };
   }

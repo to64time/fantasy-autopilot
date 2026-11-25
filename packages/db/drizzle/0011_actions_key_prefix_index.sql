@@ -1,0 +1,1 @@
+CREATE INDEX "actions_idempotency_key_prefix" ON "actions" USING btree ("idempotency_key" text_pattern_ops);

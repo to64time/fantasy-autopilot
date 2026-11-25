@@ -9,13 +9,19 @@
  *   - the league-like lineup study (30 rosters of 15, only players with a game) beside the old 13-of-tonight's study;
  *   - per-season tables of the fitted constants (context factors, the opponent exponent, the return ramp, A1's Brier).
  *   pnpm backtest:nba:h0 [--raw ./data/raw/nba] [--burn-in 2023] [--train 2024,2025] [--test 2026] [--leagues 4]
- *                        [--out docs/backtest/nba-h0.json] [--test 2027 --final-holdout (once, after Apr 20 2027)]
+ *                        [--out docs/backtest/nba-h0.json] [--dry-run]
+ *                        [--test 2027 --final-holdout (once, after Apr 20 2027)]
+ * Every run enters its line (0 comparisons: a re-baseline decides nothing) on each test season in
+ * docs/backtest/ledger.json before the pass scores (Kyle, Nov 24 2026; audit BUG-186); `--dry-run` enters nothing.
+ * `--final-holdout` is entered as H0's one final run (`openFinalHoldout`: refused before Apr 20 2027, as a dry run, and a
+ * second time) before season 2027 is read.
  * Inputs: data/raw/nba/player_box_<season>.csv (sportsdataverse espn_nba_player_boxscores), gitignored.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import {
+  NBA_HOLDOUT,
   type NbaVariant,
   bandComparison,
   bandRows,
@@ -25,12 +31,14 @@ import {
   guardHoldout,
   leagueLineupStudy,
   lineupStudy,
+  openFinalHoldout,
   prescore,
   runPass,
 } from "@fa/backtest";
 import { parseCsv, parseNbaPlayerBox } from "@fa/ingest";
 import type { NbaFit, NbaFitParams } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
+import { LEDGER_PATH, addLook, pacificToday, readLedger, saveLedger } from "./lib/ledger";
 
 const { values } = parseArgs({
   options: {
@@ -41,6 +49,7 @@ const { values } = parseArgs({
     leagues: { type: "string", default: "4" },
     rosters: { type: "string", default: "300" },
     out: { type: "string", default: "docs/backtest/nba-h0.json" },
+    "dry-run": { type: "boolean", default: false },
     /** The holdout's one run, after its regular season (with --test 2027). */
     "final-holdout": { type: "boolean", default: false },
   },
@@ -49,7 +58,22 @@ const list = (s: string) => (s ? s.split(",").map(Number) : []);
 const burnIn = list(values["burn-in"]!);
 const train = list(values.train!);
 const test = list(values.test!);
-guardHoldout([...train, ...test], { final: values["final-holdout"] });
+const FINAL = values["final-holdout"]!;
+const DRY = values["dry-run"]!;
+if (FINAL && DRY) {
+  console.error("--final-holdout is entered in the ledger before it scores: it cannot be a dry run");
+  process.exit(1);
+}
+if (FINAL && !test.includes(NBA_HOLDOUT.season)) {
+  console.error(`--final-holdout scores the holdout: pass --test ${NBA_HOLDOUT.season}`);
+  process.exit(1);
+}
+// A run that would score the holdout without its final run stops here, before anything is read or entered.
+if (!FINAL) guardHoldout([...train, ...test]);
+const STUDY = "H0 re-baseline: the live fit and its layers on the fixed harness";
+const ledger = readLedger();
+// The final run is on record before season 2027 is read (refused before Apr 20 2027 and a second time).
+const final = FINAL ? openFinalHoldout(ledger, { study: STUDY, comparisons: 0, note: "the holdout run: every shipped layer scored once on season 2027; descriptive, no decision taken on it" }, { today: pacificToday(), save: saveLedger() }) : undefined;
 const seasons = [...new Set([...burnIn, ...train, ...test])].sort();
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(process.cwd(), "leagues/hawks/ruleset.v1.json"), "utf8")));
 const live = JSON.parse(readFileSync(join(process.cwd(), "fixtures/models/nba-v1.json"), "utf8")) as NbaFit;
@@ -74,7 +98,16 @@ const variants: NbaVariant[] = [
 ];
 const FACTS = 6;
 const scored = [...train, ...test];
-const pass = runPass(days, variants, { score: scored, detail: true, contextFacts: FACTS });
+// The run's line enters the ledger on each test season before the pass scores (the default; --dry-run enters nothing).
+const others = test.filter((s) => s !== NBA_HOLDOUT.season); // the holdout's line is the final run's, entered above
+if (final) console.log(`the final run on ${NBA_HOLDOUT.season} is entered in ${LEDGER_PATH}`);
+if (DRY) console.log("--dry-run: nothing entered in the ledger");
+else if (others.length) {
+  for (const s of others) addLook(ledger, s, { date: pacificToday(), study: STUDY, comparisons: 0, note: `${live.version} and its layers scored again (league-like lineups, two-way SEs); no decision taken on it` });
+  saveLedger()(ledger);
+  console.log(`entered on ${others.join(", ")} in ${LEDGER_PATH} (0 comparisons)`);
+}
+const pass = runPass(days, variants, { score: scored, detail: true, contextFacts: FACTS, final });
 console.log(`pass over ${scored.join(",")} (${Date.now() - t0} ms)`);
 
 // 1. Band errors per season, two-way clustered, against V0.

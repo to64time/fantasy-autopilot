@@ -6,9 +6,13 @@ export function parseCsv(text: string): Row[] {
   return parse(text, { columns: true, skip_empty_lines: true, relax_column_count: true, bom: true });
 }
 
+/** A plain decimal (sign, digits, point, exponent): `Number` alone reads " " as 0 and "0x10" as 16 (audit BUG-213). */
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+
 export function num(row: Row, col: string): number | undefined {
-  const v = row[col];
-  if (v === undefined || v === "" || v === "NA") return undefined;
+  const raw: unknown = row[col];
+  const v = raw === undefined || raw === null ? undefined : String(raw).trim();
+  if (v === undefined || v === "" || v === "NA" || !DECIMAL.test(v)) return undefined;
   const n = Number(v);
   return Number.isFinite(n) ? n : undefined;
 }

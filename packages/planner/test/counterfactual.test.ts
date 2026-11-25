@@ -132,6 +132,16 @@ describe("outcomeFromLedger", () => {
     expect(outcomeFromLedger("cancelled", [ev("proposed", "planner"), ev("cancelled", "kyle:ntfy")])).toEqual({ outcome: "declined", evidence: "kyle:ntfy" });
     for (const s of ["proposed", "alerted", "awaiting_approval", "submitted"] as const) expect(outcomeFromLedger(s, []).outcome).toBe("pending");
   });
+  it("BUG-193: a pickup a newer plan replaced is superseded, never declined; only Kyle declines", () => {
+    const byPlan = outcomeFromLedger("cancelled", [ev("proposed", "planner"), ev("cancelled", "planner", "superseded by a2, a newer plan's pickup with the same player (DEF: add B, drop X)")]);
+    expect(byPlan).toEqual({ outcome: "superseded", evidence: "planner: superseded by a2, a newer plan's pickup with the same player (DEF: add B, drop X)" });
+    expect(outcomeFromLedger("cancelled", [ev("proposed", "planner"), ev("cancelled", "planner", "superseded: a newer plan no longer proposes this pickup")]).outcome).toBe("superseded");
+    // Kyle's own identical move from the site replaced the plan's row: not a decline either.
+    expect(outcomeFromLedger("cancelled", [ev("proposed", "planner"), ev("cancelled", "kyle:site", "replaced by Kyle's own move (the same move, from the site)")]).outcome).toBe("superseded");
+    // A system cancel with no such note is nobody declining it.
+    expect(outcomeFromLedger("cancelled", [ev("proposed", "planner"), ev("cancelled", "reconciler")]).outcome).toBe("ignored");
+    expect(outcomeFromLedger("cancelled", [ev("proposed", "planner"), ev("cancelled", "kyle:site", "no thanks")]).outcome).toBe("declined");
+  });
 });
 
 describe("summarize and describeRecommendations", () => {
@@ -141,11 +151,12 @@ describe("summarize and describeRecommendations", () => {
       rec({ type: "add_drop", add: ["wrA"], drop: ["wrB"], week: 5, outcome: "declined" }),
       rec({ type: "add", add: ["rbX"], drop: [], week: 6, outcome: "ignored" }),
       rec({ type: "add", add: ["wrB"], drop: [], week: 6, outcome: "observed" }),
+      rec({ type: "add_drop", add: ["teQ"], drop: ["wrB"], week: 6, outcome: "superseded" }),
       rec({ type: "trade_propose", kind: "trade_idea", add: ["rbX"], drop: ["wrA"], week: 6, outcome: "not_sent", expected: { perWeek: 1.2 } }),
       rec({ type: "trade_respond", kind: "trade_offer", add: ["rbX"], drop: ["wrB"], week: 6, outcome: "pending", expected: { perWeek: -0.5 } }),
     ], facts, 6);
     const s = summarize(graded, 6);
-    expect(s.rows.map((r) => `${r.kind}|${r.outcome}|${r.count}`)).toEqual(["pickup|taken_confirmed|1", "pickup|declined|1", "pickup|ignored|1", "pickup|observed|1", "trade_idea|not_sent|1", "trade_offer|pending|1"]);
+    expect(s.rows.map((r) => `${r.kind}|${r.outcome}|${r.count}`)).toEqual(["pickup|taken_confirmed|1", "pickup|declined|1", "pickup|ignored|1", "pickup|superseded|1", "pickup|observed|1", "trade_idea|not_sent|1", "trade_offer|pending|1"]);
     // The taken stream is a one-week move: graded on week 5 alone (audit BUG-066).
     const taken = s.rows[0]!;
     expect(taken.meanPerWeek).toBeCloseTo(6);
@@ -156,11 +167,11 @@ describe("summarize and describeRecommendations", () => {
     expect(taken.meanRealizedMinusExpected).toBeCloseTo(4);
     expect(s.rows[1]!.meanPerWeek).toBeCloseTo(-3.5);
     expect(s.rows[1]!.meanExpectedPerWeek).toBeUndefined();
-    expect(s.headline).toMatchObject({ recommended: 4, taken: 1, declined: 1, ignored: 1, observed: 1, pending: 0, failed: 0, ideasNotSent: 1 });
+    expect(s.headline).toMatchObject({ recommended: 5, taken: 1, declined: 1, ignored: 1, superseded: 1, observed: 1, pending: 0, failed: 0, ideasNotSent: 1 });
     expect(s.headline.takenPerWeek).toBeCloseTo(6);
     expect(s.headline.takenExpectedPerWeek).toBe(2);
     expect(s.headline.declinedPerWeek).toBeCloseTo(-3.5);
-    expect(describeRecommendations(s)).toBe("Recommendations through wk6: 4 recommended (1 taken +6.0/wk realized vs +2.0 expected, 1 declined -3.5/wk had they been taken, 1 ignored, 1 observed only); 1 trade idea never sent (not in the numbers).");
+    expect(describeRecommendations(s)).toBe("Recommendations through wk6: 5 recommended (1 taken +6.0/wk realized vs +2.0 expected, 1 declined -3.5/wk had they been taken, 1 ignored, 1 superseded by a newer plan, 1 observed only); 1 trade idea never sent (not in the numbers).");
     expect(describeRecommendations(summarize([], 6))).toBe("Recommendations through wk6: none yet.");
   });
 });

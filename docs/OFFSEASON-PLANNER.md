@@ -8,7 +8,11 @@ the player's agent where the CBA says so (CLAUDE.md; the charter's "Operations d
 
 ## What it reads (no new source, no new read)
 - **Kyle's contracts:** FODS's latest My Team read (`fods-my-team`; its cap table's rows when My Team does not check
-  out, Nov 23 2026), every unit, with FODS's colours for each season's kind (option, QO, cap hold).
+  out, Nov 23 2026), every unit, with FODS's colours for each season's kind (option, QO, cap hold). A cap table cuts
+  each amount down to the $0.1M (up to $99,999 under): then **FODS's books take FODS's own exact 2027-28 total** for the
+  active unit (My Team's Total row, else the table's Year Total when no dead money is owed that season), and a note says
+  how far under the plan and most room may be; without that total, the note gives the bound ($99,999 an amount; audit
+  BUG-221).
 - **The contracts board** (`hawks-contracts`): each card's kind, values by season, keeper flag against the 2029-30
   starter line, worth at the league's going rate, and the going rate itself (`docs/CONTRACTS-BOARD.md`).
 - **The league map** (`hawks-league`): the Hawks' picks (Fantrax), each pick's original team and that team's rank
@@ -26,13 +30,18 @@ the player's agent where the CBA says so (CLAUDE.md; the charter's "Operations d
   RFA, Pg. 8-9); nothing (gone).
 - **The call** (rules, in this order): a choice Kyle already made (`front-office.json` `offseason.decided`) stands; a team
   option is exercised for a keeper or when his worth next season at the going rate is at least the option, else
-  declined (a rookie deal without a rate: exercised, cheap control); a cap hold is **re-signed with Bird rights** for a
+  declined (a rookie deal without a rate: exercised, cheap control), **except a first-round rookie option past its due
+  date** (`rookieOptionDue`, the commissioner's ruling: Nov 30 2026 for the 2027-28 options): left undecided it was
+  accepted, so it is counted as exercised in every scenario, most room included (audit BUG-180); a cap hold is
+  **re-signed with Bird rights** for a
   keeper (priced at his worth: the agent sets the real price) and **renounced** otherwise (renouncing ends Bird rights,
   Pg. 8); a QO is **made** for a keeper and not made otherwise; guaranteed salary is kept (selling is a trade: the
   board's sell calls stay on the board). The G-League unit is shown apart (outside FODS's payroll, ruleset provision
-  `g-league-salaries`).
+  `g-league-salaries`). A **two-way** contract stays in the list but is off the payroll (cost 0, in no scenario), except
+  its third-year cap hold, which counts against the cap (CBA Pg. 3) and is planned like any hold; the board's
+  next-season books count the same hold (audit BUG-171).
 - **Three scenarios:** FODS's books as listed (every hold, option and QO), **the plan** (the calls above) and **most room**
-  (every team option declined, every hold renounced, no QOs: the most cap room, giving up every Bird right).
+  (every team option still open declined, every hold renounced, no QOs: the most cap room, giving up every Bird right).
 - **Draft picks:** the Hawks' 2027 picks from the league map; a pick's projected slot is its original team's place in
   today's standings, worst first (31 − rank in round 1; the lottery is not modelled). A 1st-rounder's 2027-28 salary is
   the league's own rookie scale at that slot: the 2026 first-round class's 2026-27 salaries from every team's cap table
@@ -45,7 +54,8 @@ the player's agent where the CBA says so (CLAUDE.md; the charter's "Operations d
 - **The free-agent class:** every other team's main-roster contract whose 2027-28 is a cap hold (UFA, his team holds
   Bird rights) or a QO (RFA, his team may match within 48 hours, Pg. 8-9), matched by name to the league map's values;
   his price is his worth next season at the going rate; **fits** when that price is under the plan's room (flat lines),
-  else under the MLE, else not. Sorted by next season's value.
+  else under the MLE, else not. Sorted by next season's value. A class from fewer teams than the league has (a
+  partial league map, a cap table missing) says so in the notes, with both counts (audit BUG-233).
 - **Trades vs next summer:** each trade idea already carries the salary it adds in each season (`salaryBySeason`,
   committed: options in, holds and QOs out); the League tab and the Brainstorm show its 2027-28 dollars and the plan's
   cap room after it.

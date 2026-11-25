@@ -16,9 +16,15 @@ then FODS asked for a sign-in at the next night's read; its sign-in page is `/lo
 sign-in page: on a fresh Browserless connection, on FODS's own origin only, the username and password typed into the
 form beside each other, "remember me" ticked when there is one, sent once. A page that asks again, a refused login, a
 CAPTCHA or a code after the password stops the read (no second try in the run, so a wrong password cannot lock the
-account) and raises the non-blocking `fods-login-required` exception with one push. The signed-in cookies carry over to
+account) and raises the non-blocking `fods-login-required` exception with one push. A form that cannot be filled or
+sent in time stops it the same way with a fixed line (Playwright's error repeats what was typed, `fill("…")`, so it is
+never passed on), the connection closes on any stop, and any other error leaving the sign-in, and every read request's
+note, has the login's values cut out (`scrubLogin`, audit BUG-159). The signed-in cookies carry over to
 the next connections of the run. `FODS_COOKIE` is still used first when it is set. Every POST from the cloud is still
-refused: the form's own submit is the only thing sent.
+refused: the form's own submit is the only thing sent. A salary read that fails for another reason (My Team incomplete
+twice with no cap table to stand in, Browserless or FODS down, a page error) raises the non-blocking `fods-read-failed`
+exception instead (Kyle, Nov 24 2026; audit BUG-177): one for as long as reads keep failing, whatever each night's
+reason, pushed once and opening the Cap tab, where the latest reason shows; the next read that works closes it.
 
 ## What it reads
 

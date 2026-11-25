@@ -14,7 +14,7 @@ import { type LeagueTeamView, type SalaryBook, dynastyPickTable } from "@fa/plan
 import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import type { HawksTeamValues } from "../src/lib/hawks";
-import { type BrainstormSnapshot, BRAINSTORM_KIND, DIGEST_KIND, brainstormDigest, buildBrainstorm, dealThrough, franchiseKey, saveBrainstorm, tradeReactions } from "../src/lib/hawks-brainstorm";
+import { type BrainstormSnapshot, BRAINSTORM_KIND, DIGEST_KIND, brainstormDigest, buildBrainstorm, dealThrough, franchiseKey, myPicksOf, saveBrainstorm, tradeReactions } from "../src/lib/hawks-brainstorm";
 import { frontOfficeConfig } from "../src/lib/hawks-contracts";
 import { partnerBook, teamAssets } from "../src/lib/hawks-league";
 
@@ -116,6 +116,20 @@ describe("the brainstorm in the worker", () => {
     expect(sells.length).toBeGreaterThan(0);
     expect(sells.every((i) => !i.tags.includes("contender"))).toBe(true);
     for (const i of sells) expect(i.versions.find((v) => v.label === "expected")!.getNames.filter((n) => / 1st /.test(n)).length).toBeLessThanOrEqual(1);
+  });
+
+  it("an empty FODS pick list falls back to Fantrax's picks: never 'the Hawks own no picks' (audit BUG-174)", () => {
+    const fantrax = [{ year: 2027, round: 1 as const, from: "ATL" }];
+    // FODS lists them: FODS's (the Stepien lock is FODS's).
+    expect(myPicksOf(myTeam.picks, fantrax)).toBe(myTeam.picks);
+    // FODS listed none (its My Team of Nov 22 2026): Fantrax's, never an empty list.
+    expect(myPicksOf([], fantrax)).toBe(fantrax);
+    expect(myPicksOf(undefined, fantrax)).toBe(fantrax);
+    expect(myPicksOf([], undefined)).toEqual([]);
+    // The build takes the same path: an empty FODS list still builds, with Fantrax's picks.
+    const values = [{ ...hawks, picks: myTeam.picks.map((p) => ({ year: p.year, round: p.round, from: p.from })) as HawksTeamValues["picks"] }, heat];
+    const run = (picks: typeof myTeam.picks) => buildBrainstorm({ now, date: "2026-10-30", ruleset, rules, values, myTeamId: "atl", map, assets: (v) => teamAssets(v, 5), capRead: { payload: { page: { ...myTeam, picks } } }, rostersPage, myBook, bookFor, decay: 0.9, gamesLeft: 72, reactions: [] })!;
+    expect(run([]).ideas).toEqual(run(myTeam.picks).ideas);
   });
 
   it("stores Kyle's reactions on the league and the next build follows them", async () => {

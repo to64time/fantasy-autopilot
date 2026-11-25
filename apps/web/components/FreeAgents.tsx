@@ -1,7 +1,6 @@
 import type { FreeAgentPick } from "@fa/planner/nba-free-agents";
-import { likeFreeAgentAction } from "@/app/l/[league]/league/actions";
 import { signed, when } from "@/lib/format";
-import { type HawksFreeAgentsSnapshot, ROUTE_LABEL, draftableRoutes } from "@/lib/free-agents";
+import { type HawksFreeAgentsSnapshot, ROUTE_LABEL, draftableRoutes, starterLineText } from "@/lib/free-agents";
 import { actUrl } from "@/lib/act";
 
 const pts = (v: number) => Math.round(v).toLocaleString("en-US");
@@ -58,7 +57,7 @@ export function FreeAgents({ snap, at, league, liked }: { snap: HawksFreeAgentsS
       <p className="notes">{snap.sourceNote}; {l.considered} valued, read {when(at)}.{l.feePerMillion !== undefined ? ` A standard contract costs about $${l.feePerMillion.toFixed(2)} in league fees per $1M at your payroll${l.taxRoom !== undefined && l.taxRoom > 0 ? `; ${`$${(l.taxRoom / 1e6).toFixed(2)}M`} more crosses the luxury tax line` : ""}.` : ""}</p>
       <h3 className="eyebrow" style={{ fontSize: 13 }}>Help now: lineup points a game for the rest of the season</h3>
       {table(l.helpNow, "now")}
-      <h3 className="eyebrow" style={{ fontSize: 13 }}>Stash for {compete}: 25 or under, by projected {compete} points{snap.starterLine !== undefined ? ` (the starter line: ${pts(snap.starterLine)})` : ""}</h3>
+      <h3 className="eyebrow" style={{ fontSize: 13 }}>Stash for {compete}: 25 or under, by projected {compete} points{starterLineText(snap)}</h3>
       {table(l.stash, "stash")}
       <ul className="notes">
         {l.notes.map((n) => <li key={n}>{n}</li>)}

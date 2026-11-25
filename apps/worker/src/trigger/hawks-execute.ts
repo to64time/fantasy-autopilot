@@ -42,7 +42,16 @@ export interface HawksExecuteReport {
   blocking: Array<{ id: string; kind: string; message: string }>;
 }
 
-export async function executeHawksSubmitted(db: Db, deps: { client: () => FantraxClient; now?: Date }): Promise<HawksExecuteReport> {
+/**
+ * The events that put a row in `submitted` (Kyle's Approve, the `auto` level): real transitions only. A note on a
+ * submitted row (`recordNote`, from = to = submitted) is no approval: counted as one, it would make an older row look
+ * newest (the Yahoo executor's audit BUG-160, latent here while this executor writes no such notes).
+ */
+function submissions<E extends { fromStatus: string | null; toStatus: string }>(events: readonly E[]): E[] {
+  return events.filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted");
+}
+
+export async function executeHawksSubmitted(db: Db, deps: { client: () => FantraxClient; now?: Date; warn?: (message: string, data: Record<string, unknown>) => void }): Promise<HawksExecuteReport> {
   const now = deps.now ?? new Date();
   const today = easternDay(now);
   const actor = "executor:fantrax";
@@ -53,7 +62,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
   const blocking = await openExceptions(db, HAWKS_LEAGUE_ID);
   const submitted = await db.select().from(actions).where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.status, "submitted"), eq(actions.type, "set_lineup"))).orderBy(actions.createdAt);
   // In approval order: when each row was submitted (Kyle's Approve or the `auto` level), its creation as the tie-break.
-  const approvedAt = new Map(await Promise.all(submitted.map(async (a) => [a.id, ((await history(db, a.id)).filter((e) => e.toStatus === "submitted").at(-1)?.at ?? a.createdAt).getTime()] as const)));
+  const approvedAt = new Map(await Promise.all(submitted.map(async (a) => [a.id, (submissions(await history(db, a.id)).at(-1)?.at ?? a.createdAt).getTime()] as const)));
   const approvalTime = (a: (typeof submitted)[number]) => approvedAt.get(a.id)!;
   const queue = [...submitted].sort((a, b) => approvalTime(a) - approvalTime(b) || a.createdAt.getTime() - b.createdAt.getTime());
   const { ruleset } = hawksConfig();
@@ -84,7 +93,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     // Approve, a row still waiting (Browserless down, an exception since resolved) is closed unsent instead of being
     // saved without his tap (audit BUG-100; the Yahoo executor's BUG-044 rule). Whoever submitted it last decides.
     const level = settings.automation?.set_lineup;
-    if (executionPolicy(level) === "after-approval" && (await history(db, a.id)).filter((e) => e.toStatus === "submitted").at(-1)?.actor === AUTO_ACTOR) {
+    if (executionPolicy(level) === "after-approval" && submissions(await history(db, a.id)).at(-1)?.actor === AUTO_ACTOR) {
       const note = `not run: level now ${level}, which needs Kyle's own Approve; this lineup was submitted automatically while the level was auto. Nothing was posted; the next plan asks for his Approve`;
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note });
@@ -133,12 +142,20 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       continue;
     }
     let result;
+    const reads: Array<{ phase: "before" | "after"; data: unknown }> = [];
+    // Both reads on record: the roster as Fantrax showed it before the change and after (a game-day read may hold the
+    // first locked rows). Written after the row's transition, and a failure only logged: the save Fantrax confirmed is
+    // recorded whatever the archive does (audit BUG-188: an archive error left a posted, re-read save `submitted`).
+    const archiveReads = async () => {
+      try {
+        for (const r of reads) await archiveFantraxRoster(db, { data: r.data, date: rowDay, now: new Date(), teamId: payload.teamId ?? "", read: r.phase === "before" ? "execute-before" : "execute-after", actionId: a.id });
+      } catch (e) {
+        (deps.warn ?? ((m, d) => logger.warn(m, d)))("hawks execute: the Fantrax reads were not archived; the save stands", { actionId: a.id, error: (e as Error).message.slice(0, 300) });
+      }
+    };
     try {
       client ??= deps.client();
-      const reads: Array<{ phase: "before" | "after"; data: unknown }> = [];
       result = await setLineup(client, { ruleset, lineup: payload.lineup.filter((x) => x.slot !== "IR"), period: payload.fantraxPeriod, teamId: league.platformTeamId ?? undefined, onRead: (phase, data) => reads.push({ phase, data }) });
-      // Both reads on record: the roster as Fantrax showed it before the change and after (a game-day read may hold the first locked rows).
-      for (const r of reads) await archiveFantraxRoster(db, { data: r.data, date: rowDay, now: new Date(), teamId: payload.teamId ?? "", read: r.phase === "before" ? "execute-before" : "execute-after", actionId: a.id });
     } catch (e) {
       if (e instanceof FantraxBrowserUnavailableError) {
         // Nothing was changed on Fantrax (no browser, or Fantrax busy / the browser dropping on the read or the preview,
@@ -162,11 +179,13 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       const warned = result.warnings?.length ? `; Fantrax also said: ${result.warnings.join("; ")}`.slice(0, 500) : "";
       const note = result.posted ? `confirmed from the re-read: ${result.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join(", ")}${warned}` : "already in place on Fantrax (nothing posted)";
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor, note, platformRef: `fantrax period ${result.period} @ ${result.verifiedAt.toISOString()}` });
+      await archiveReads();
       report.results.push({ actionId: a.id, outcome: r.ok ? "confirmed" : "skipped", note, ...about });
       continue;
     }
     const note = `${result.reason}${result.detail ? ` ${JSON.stringify(result.detail).slice(0, 300)}` : ""}`;
     const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
+    await archiveReads();
     if (result.posted) {
       // Its push is the row's own ("lineup not confirmed", outcomePushes), which names the exception.
       const raised = await raiseException(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, kind: "unverified-write", message: `A lineup was posted to Fantrax but could not be confirmed: ${note}. Check the roster page before anything else runs.` });
@@ -254,6 +273,9 @@ export const hawksExecute = schedules.task({
   id: "hawks-execute",
   cron: { pattern: "*/15 9-19 * * *", timezone: "America/Los_Angeles" },
   concurrency: hawksExecutorLimit,
+  // It saves lineups: never retried by the platform (rule 4; a throw mid-save waits for the next pass, which re-reads
+  // Fantrax first), like `hawks-execute-now` (audit BUG-182: it inherited trigger.config.ts's two attempts).
+  retry: { maxAttempts: 1 },
   run: async () => runHawksExecute("scheduled"),
 });
 

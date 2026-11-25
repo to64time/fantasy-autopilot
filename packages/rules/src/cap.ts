@@ -286,11 +286,12 @@ export function stepienGaps(cap: Cap, owned: readonly DraftPick[]): Array<[numbe
 function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[], band: CapBand | undefined, findings: CapFinding[]): void {
   const start = Number(cap.season.slice(0, 4));
   const gives = side.givesPicks ?? [];
-  for (const p of [...gives, ...getsPicks]) {
+  // Each pick once, for the team sending it: the other side's check reads the same pick as its own gives (audit BUG-220).
+  for (const p of gives) {
     if (p.year > start + cap.picks.yearsOut) findings.push({ level: "illegal", team: side.team, text: `${pickLabel(p)} is more than ${cap.picks.yearsOut} drafts out`, cite: cite(cap.picks) });
   }
   const frozen = start + cap.apron2FrozenPickYearsOut.value;
-  if (band === "apron2") for (const p of gives.filter((g) => g.year === frozen)) findings.push({ level: "illegal", team: side.team, text: `${side.team} is within apron #2 after the trade, so its ${frozen} pick${p.round === 1 ? "" : "s"} are frozen: ${pickLabel(p)} cannot go`, cite: cite(cap.apron2FrozenPickYearsOut) });
+  if (band === "apron2") for (const p of gives.filter((g) => g.year === frozen)) findings.push({ level: "illegal", team: side.team, text: `${side.team} is within apron #2 after the trade, so its ${frozen} picks are frozen: ${pickLabel(p)} cannot go`, cite: cite(cap.apron2FrozenPickYearsOut) });
   if (!cap.picks.stepien || !gives.some((p) => p.round === 1)) return;
   if (!side.ownedPicks) {
     findings.push({ level: "unknown", team: side.team, text: `${side.team}'s picks are not read, so the Stepien rule is not checked for the 1st-round pick${gives.filter((p) => p.round === 1).length > 1 ? "s" : ""} it sends`, cite: cite(cap.picks) });

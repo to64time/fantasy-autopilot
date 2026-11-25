@@ -41,6 +41,15 @@ describe("the Cap tab's offseason section", () => {
     expect(html).toContain("your call");
     expect(html).toContain("2027 1st (CLE)");
     expect(html).toContain("No cap tables read yet");
+    // Two-way contracts are left out of the payroll too, except a third-year cap hold (the planner, Nov 24 2026).
+    expect(html).toContain("two-way contracts are left out too, except a third-year cap hold");
+  });
+
+  it("with cap tables read but no team valued, gives the plan's notes, not \"no cap tables read\"", () => {
+    const read = renderToStaticMarkup(React.createElement(OffseasonPlan, { plan: { ...plan, teamsRead: 0, sources: { ...plan.sources, capTablesAt: "2026-12-01T07:00:00.000Z" }, notes: ["Cap tables read, but the league map had no values: free agents not priced."] } }));
+    expect(read).not.toContain("No cap tables read yet");
+    expect(read).toContain("No free agent could be valued from the cap tables read");
+    expect(read).toContain("the league map had no values: free agents not priced.");
   });
 
   it("tones a kept player green and a let-go one rust", () => {

@@ -6,6 +6,45 @@ entries as they were written.
 
 ---
 
+## Session 4o, Tue Nov 24 (1:50-6:45 PM PST) — the third audit's 75 bugs fixed (branch `claude/kind-dirac-e6053b`)
+- The chat opened with the audit session's closing message pasted; its handoff file had not been attached or
+  committed, so it was recovered from that session's transcript (the final `Write`, no later edits) and committed as
+  `AUDIT-2026-11-24.md` (75 findings: 4 High, 24 Medium, 47 Low; BUG-159..233 at `2001729`).
+- Kyle's decisions (multiple choice, about 2:00 PM PST; `docs/DECISIONS.md` → Nov 24): over-limit offers **"Hold as my
+  call"**; **"First tip only"**; the optimizer **"Always fill"**; failed FODS reads **"Exception + one push"**; the
+  holdout **"Enforce everywhere"**; dead money "[No preference]" (no change, a commissioner question); `execute_sql`
+  **"Keep as is"**.
+- The fixes ran as eight parallel agents, each in its own worktree with a fixed file list: A FODS + Hawks worker, B NBA
+  inputs + Fantrax / Slack, C site, D NBA planner, E Yahoo, F NFL planner + rules / scoring / decisions / players, G
+  db / core / notify + watchdog / grading, H bookings / env / tools / workflows / backtest. Each wrote the failing test
+  first, one commit per item. Six were stopped by the account's 5-hour usage limit (mid-afternoon) and resumed from
+  their saved state after the reset at 5:40 PM PST; nothing was lost. Merged into the branch one by one; G's new ledger guard (confirm
+  needs a platform ref) needed `platformRef` added to eleven test calls, applied at the merge.
+- **All 75 fixed.** Choices the agents made, for Kyle to see: a clearly losing over-limit offer is still auto-rejected
+  (#11); a K/DEF stream on a full roster drops the weakest droppable bench player by the stash rule, else it is a note
+  (#36); a single-slot NFL day always gets its T-90 (#67, about 1-2 more runs a week, ≤ 8 Browserless units a month);
+  after Dec 31 a sell call becomes let-expire and after Jan 1 an extend call becomes keeper (#20 / #63); the BUG-131
+  partial-map markers; `fods-read-failed` (one push).
+- **Needs-confirmation items:** fixed — the Fantrax preview's destinations, null answers and re-read team / period (2);
+  FODS season cells by position (4); a degraded page for a stored ruleset that no longer loads (9); Yahoo writes refuse
+  another week's page or a non-POST form (10); `opponentScore` "NA"; a held push resent when marking fails; Slack's
+  2,000-character button limit; the sign-in keeps the query string; "Rang at 7 AM"; the scan double tap; the depth
+  charts' age. Not a bug — lease fencing (1, a regression test added); the lottery tier; `/n/[id]` read on GET;
+  `team: NaN`. Reported, not fixed — My Team with an occupied IR / two-way slot (3, needs a real page); sign-in on a
+  non-`/login` URL (5, not live); the dispatcher's backoff (6, a failing run every 10 minutes, no Browserless cost);
+  `grade-week`'s Tuesday download (7); Slack Approve's user id (12, needs a `SLACK_APPROVER_ID` on Vercel);
+  `firstLegal`'s 40 candidates; Stepien between the June draft and the hand roll; two-ways in the main-roster count;
+  `normalizeNbaName` folding Đ / ł / ø (a model-rule change); watchdog pushes in quiet hours (a London Sunday); the
+  `approvedSinceLastPass` race (a delay, not a lost move); the draft-name coverage (11).
+- **Checks on the merged branch:** `pnpm typecheck` clean (root and `apps/web`); `pnpm test` 183 files, 1,763 passing,
+  5 skipped (the audit's baseline 178 / 1,604).
+- Kyle (multiple choice, about 6:50 PM PST): **"Open PR and merge it"**; **"Run the count-only check"** for an
+  earlier leak of the FODS login (one read-only SELECT of counts: 0 of 33 `read_requests` notes and 0 of 9 exceptions
+  held a Playwright call log or `fill(`); **"Keep auto-reject"** for a clearly losing over-limit offer.
+- PR #148 opened and merged (about 7:00 PM PST) on the local checks; CI cannot start until Dec 1.
+- Migrations 0011 (index) and 0012 (lifecycle triggers). Not run: the crosswalk rebuild and the NFL backtest (need the
+  raw downloads); no production query, no deploy, no request to any site.
+
 ## Session 4m, continued, Mon Nov 23 (11:00 AM-1:45 PM PST) — the cap-table stand-in; the 2027 offseason planner (branch `claude/stoic-fermi-6ov93w`)
 - Kyle said he tapped "Read from FODS now" (11:06 AM PST): no `kyle:site` read request reached the database by 11:07
   (none at all after Sunday's). He asked for a prompt for a PC chat (deploy, the two options, the read); then "lets

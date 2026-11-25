@@ -45,14 +45,18 @@ export async function clearFinding(formData: FormData): Promise<void> {
   redirect(withFlash(back, "good", ok ? "Cleared." : "Already cleared."));
 }
 
-/** Resolved / Override on one open exception (the Exceptions page). */
+/**
+ * Resolved / Override on one open exception (the Exceptions page). Only an open one changes, so a second tap keeps the
+ * first answer and an unknown id says nothing changed (audit BUG-200).
+ */
 export async function resolveExceptionFromSite(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "");
   const how = String(formData.get("how")) === "override" ? "overridden" : "resolved";
   if (!id) redirect(withFlash("/exceptions", "bad", "That button did not say which exception."));
-  await resolveException(db(), id, `${how} by Kyle on the site`, how);
+  const changed = await resolveException(db(), id, `${how} by Kyle on the site`, how);
   revalidatePath("/exceptions");
   revalidatePath("/");
+  if (!changed) redirect(withFlash("/exceptions", "bad", "Nothing changed: that exception was already closed, or is not on the list."));
   redirect(withFlash("/exceptions", "good", how === "overridden" ? "Overridden: the moves it held go ahead." : "Resolved."));
 }
 

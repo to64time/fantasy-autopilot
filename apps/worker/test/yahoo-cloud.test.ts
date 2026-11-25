@@ -20,6 +20,8 @@ const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseaso
 const index = indexFromCrosswalkFile(fixtureCrosswalkPath(2026));
 const scrape = parseScrape(readFileSync(`${root}fixtures/hypeseason/scrape-2026-w05.txt`, "utf8")).rows;
 const team6 = scrape.filter((r) => r.team === 6);
+/** The same roster on next week's page (Yahoo's page says week 6, and the connectors check it). */
+const team6w6 = team6.map((r) => ({ ...r, week: 6 }));
 const ref = { leagueId: "751011", team: 6 };
 const weekUrl = teamPageUrl(ref, 6, 5);
 const current = rosterFromScrape({ leagueId: "hypeseason", season: 2026, team: 6, rows: scrape, ruleset, index });
@@ -345,7 +347,7 @@ describe("cloudPass", () => {
     let saves = 0;
     const nextWeekUrl = teamPageUrl(ref, 6, 6);
     // Next week's page shows the swap, so the second lineup (the current one) has a move to make.
-    const pages = new Map([[weekUrl, renderTeamPage(team6, index)], [nextWeekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index)]]);
+    const pages = new Map([[weekUrl, renderTeamPage(team6, index)], [nextWeekUrl, renderTeamPage(withSlots(team6w6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index)]]);
     const { connect } = fakeRemote(pages, (p) => {
       saves++;
       if (saves === 1) p.set(weekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
@@ -384,7 +386,7 @@ describe("cloudPass", () => {
     const order: string[] = [];
     const nextWeekUrl = teamPageUrl(ref, 6, 6);
     // Next week's page shows the swap, so the second lineup (the current one) has a move to make.
-    const pages = new Map([[weekUrl, renderTeamPage(team6, index)], [nextWeekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index)]]);
+    const pages = new Map([[weekUrl, renderTeamPage(team6, index)], [nextWeekUrl, renderTeamPage(withSlots(team6w6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index)]]);
     const { connect } = fakeRemote(pages, (p) => {
       saves++;
       // The second save's re-read gets one error page; every load after it shows the team page again.
@@ -394,7 +396,7 @@ describe("cloudPass", () => {
       onLoad: async (u) => void order.push(`load ${u === weekUrl ? "team6" : u}`),
       onContent: (u) => {
         if (u !== nextWeekUrl) return;
-        if (restore) (restore = false), pages.set(nextWeekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
+        if (restore) (restore = false), pages.set(nextWeekUrl, renderTeamPage(withSlots(team6w6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
         else if (pages.get(nextWeekUrl) === "<html>error</html>") restore = true;
       },
     });
@@ -452,6 +454,29 @@ describe("cloudPass", () => {
     expect(r).toMatchObject({ pass: { outcome: "out-of-time" } });
     expect(log.posts).toEqual([]);
     expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    await close();
+  });
+
+  it("a failure while sealing the session back does not skip the pushes about the moves (audit BUG-227)", async () => {
+    // Two approved lineups (this week's and next week's): the first saves; the clock then reaches the run's time limit,
+    // so the pass stops before the second, and the moves are told only at the end, after the session is sealed back.
+    const { db, close } = await setup({ submitted: true, extra: [{ lineup: current.lineup }], extraWeek: 6 });
+    const deadline = new Date(Date.now() + 600_000);
+    const pages = new Map([[weekUrl, renderTeamPage(team6, index)]]);
+    const { connect, log } = fakeRemote(pages, (p) => {
+      p.set(weekUrl, renderTeamPage(withSlots(team6, { [brissett.yahooId!]: "BN", [caleb.yahooId!]: "QB" }), index));
+      deadline.setTime(Date.now() - 1);
+    });
+    const errors: string[] = [];
+    const { i, pushes } = input(db, connect, { mode: "run", week: 5, deadline, error: (l) => void errors.push(l) });
+    // The session key opens the stored session, then is gone when the refreshed cookies are sealed: sealing throws.
+    let reads = 0;
+    Object.defineProperty(i, "sessionKey", { get: () => (reads++ === 0 ? KEY : undefined) });
+    const r = await cloudPass(i);
+    expect(r).toMatchObject({ outcome: "signed-in", pass: { outcome: "out-of-time" } });
+    expect(log.posts).toHaveLength(1);
+    expect(pushes.map((p) => p.title)).toEqual(["Saved on Yahoo: lineup"]);
+    expect(errors).toContainEqual(expect.stringMatching(/could not seal the refreshed session back: YAHOO_SESSION_KEY must be set/));
     await close();
   });
 

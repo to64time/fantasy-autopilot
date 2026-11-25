@@ -4,8 +4,9 @@
  * Guarantees:
  *  - recordIntent is idempotent: the same move (same idempotency key) returns the existing row; a caller may opt in to
  *    record it again as a new revision once that row has ended (audit BUG-004).
- *  - transition only moves a row from the status the caller expects, and only along ACTION_TRANSITIONS.
- *    Two racing callers get one winner; the loser learns the current status and does nothing.
+ *  - transition only moves a row from the status the caller expects, and only along ACTION_TRANSITIONS; a move is
+ *    confirmed only with what the platform showed (`platformRef`, hard rule 3). Two racing callers get one winner; the
+ *    loser learns the current status and does nothing. The database refuses the same (migration 0012).
  *  - every change appends an action_events row in the same transaction.
  */
 import {
@@ -22,9 +23,10 @@ import {
   periodKey,
   revisionKey,
 } from "@fa/core";
-import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, notInArray, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "./client";
+import { lockKey } from "./locks";
 import { type Action, type ActionEvent, type ActionProvenance, actionEvents, actions, pauses } from "./schema";
 
 /** The step that ended a row: its newest status change (notes that leave the status alone are skipped). */
@@ -81,7 +83,10 @@ export function mayHaveReachedPlatform(existing: Pick<Action, "status">, ending:
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-/** The latest revision of a move by its base key (the row keyed `<base>` or `<base>:r<n>` with the largest n). */
+/**
+ * The latest revision of a move by its base key (the row keyed `<base>` or `<base>:r<n>` with the largest n). The prefix
+ * LIKE is served by `actions_idempotency_key_prefix` (text_pattern_ops, migration 0011; audit BUG-208).
+ */
 async function latestRevisionIn(tx: Db | Tx, baseKey: string): Promise<{ action: Action; revision: number } | undefined> {
   const rows = await tx
     .select()
@@ -166,6 +171,8 @@ export async function recordIntent(db: Db, input: IntentInput): Promise<RecordRe
 export type TransitionResult =
   | { ok: true; action: Action }
   | { ok: false; reason: "illegal-transition"; from: ActionStatus; to: ActionStatus }
+  /** `to: "confirmed"` without what the platform showed on its re-read (audit BUG-208). */
+  | { ok: false; reason: "no-platform-ref"; from: ActionStatus; to: ActionStatus }
   | { ok: false; reason: "status-mismatch"; expected: ActionStatus; current: ActionStatus | null }
   | { ok: false; reason: "not-found" };
 
@@ -177,17 +184,22 @@ export interface TransitionInput {
   actor: string;
   note?: string;
   data?: unknown;
-  /** Set when the platform confirmed the move: what it showed. */
+  /** Set when the platform confirmed the move: what it showed. Required for `to: "confirmed"`. */
   platformRef?: string;
 }
 
 /**
  * Move an action from one status to another. Refused (without touching the database) when the
- * lifecycle does not allow it; a no-op (reporting the current status) when another caller got there first.
+ * lifecycle does not allow it, or when it would confirm a move without `platformRef` (audit BUG-208: hard rule 3, a
+ * move is confirmed only from a platform re-read); a no-op (reporting the current status) when another caller got there
+ * first.
  */
 export async function transition(db: Db, input: TransitionInput): Promise<TransitionResult> {
   if (!isAllowedTransition(input.from, input.to)) {
     return { ok: false, reason: "illegal-transition", from: input.from, to: input.to };
+  }
+  if (input.to === "confirmed" && !input.platformRef?.trim()) {
+    return { ok: false, reason: "no-platform-ref", from: input.from, to: input.to };
   }
   return db.transaction(async (tx) => {
     const updated = await tx
@@ -220,24 +232,35 @@ export async function transition(db: Db, input: TransitionInput): Promise<Transi
 }
 
 /**
+ * Re-point a still-open row at the plan now alerting it: its explanation (the summary Kyle reads), its provenance
+ * (the plan snapshot, whose roster read is the base the Yahoo executor merges against) and, when given, that plan's
+ * approval expiry. A later plan that wants the same move returns the existing row, and its alert lists its own changes,
+ * so the row must carry that plan, not the one that first recorded it (audit BUG-002). Rows past `proposed` /
+ * `awaiting_approval` / `alerted` are left alone. The change appends a same-status event in the same transaction
+ * (audit BUG-208: it left no trace in the history), with the snapshots it now points at in `data` and no note, so the
+ * site's "latest note" stays the alert's.
+ */
+export async function restampOpenAction(
+  db: Db,
+  input: { actionId: string; explanation: unknown; provenance: ActionProvenance; approvalExpiresAt?: Date | null; actor?: string },
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(actions)
+      .set({ explanation: input.explanation, provenance: input.provenance, ...(input.approvalExpiresAt !== undefined ? { approvalExpiresAt: input.approvalExpiresAt } : {}), updatedAt: new Date() })
+      .where(and(eq(actions.id, input.actionId), inArray(actions.status, ["proposed", "awaiting_approval", "alerted"])))
+      .returning();
+    if (!row) return false;
+    const restamped = { snapshotIds: input.provenance.snapshotIds ?? [], ...(input.approvalExpiresAt !== undefined ? { approvalExpiresAt: input.approvalExpiresAt?.toISOString() ?? null } : {}) };
+    await tx.insert(actionEvents).values({ id: randomUUID(), actionId: row.id, fromStatus: row.status, toStatus: row.status, actor: input.actor ?? "planner", note: null, data: { restamped } });
+    return true;
+  });
+}
+
+/**
  * An event that changes nothing: the row stays in `status` (a move the executor held for a later pass, with why).
  * Written only while the row is still in that status; returns whether it was written.
  */
-/**
- * Re-point a still-open row at the plan now alerting it: its explanation (the summary Kyle reads) and its provenance
- * (the plan snapshot, whose roster read is the base the Yahoo executor merges against). A later plan that wants the
- * same move returns the existing row, and its alert lists its own changes, so the row must carry that plan, not the
- * one that first recorded it (audit BUG-002). Rows past `proposed` / `awaiting_approval` / `alerted` are left alone.
- */
-export async function restampOpenAction(db: Db, input: { actionId: string; explanation: unknown; provenance: ActionProvenance }): Promise<boolean> {
-  const updated = await db
-    .update(actions)
-    .set({ explanation: input.explanation, provenance: input.provenance, updatedAt: new Date() })
-    .where(and(eq(actions.id, input.actionId), inArray(actions.status, ["proposed", "awaiting_approval", "alerted"])))
-    .returning();
-  return updated.length > 0;
-}
-
 export async function recordNote(db: Db, input: { actionId: string; status: ActionStatus; actor: string; note: string; data?: unknown }): Promise<boolean> {
   return db.transaction(async (tx) => {
     // FOR UPDATE (audit BUG-053): a transition racing this note waits for it, so a "still submitted" note can never be
@@ -307,20 +330,24 @@ export async function expireOpen(db: Db, leagueId: string, period: string, note 
   // `submitted` too: an approved move the executor never ran before its week was graded must not run against a
   // later week's roster (the executor also expires a submitted row from an earlier week on its own).
   const open: ActionStatus[] = ["proposed", "alerted", "awaiting_approval", "submitted"];
-  const rows = await db.select({ id: actions.id, status: actions.status }).from(actions).where(and(eq(actions.leagueId, leagueId), eq(actions.periodKey, period)));
+  const rows = await db
+    .select({ id: actions.id, status: actions.status })
+    .from(actions)
+    .where(and(eq(actions.leagueId, leagueId), eq(actions.periodKey, period), inArray(actions.status, open)));
   const expired: string[] = [];
   for (const r of rows) {
-    if (!open.includes(r.status)) continue;
     const t = await transition(db, { actionId: r.id, from: r.status, to: "expired", actor: "policy", note });
     if (t.ok) expired.push(r.id);
   }
   return expired;
 }
 
-/** Open actions for a league (anything not terminal). */
+/** Open actions for a league (anything not terminal), filtered in SQL rather than after loading every row. */
 export async function openActions(db: Db, leagueId: string): Promise<Action[]> {
-  const rows = await db.select().from(actions).where(eq(actions.leagueId, leagueId));
-  return rows.filter((r) => !["confirmed", "reported_done", "failed", "expired", "cancelled"].includes(r.status));
+  return db
+    .select()
+    .from(actions)
+    .where(and(eq(actions.leagueId, leagueId), notInArray(actions.status, [...TERMINAL_STATUSES])));
 }
 
 /**
@@ -358,21 +385,51 @@ export async function isLeaguePaused(db: Db, leagueId: string): Promise<boolean>
   return rows.length > 0;
 }
 
+/**
+ * Pause a league, one of its move types, or everything (no league). An active pause of the same scope is returned
+ * instead of a second one (audit BUG-200: a double tap made two, and one Unpause left the other in force); the check and
+ * the insert run under an advisory lock on the scope.
+ */
 export async function pause(
   db: Db,
   input: { leagueId?: string; actionType?: ActionType; reason: string; createdBy: string },
 ): Promise<string> {
-  const id = randomUUID();
-  await db.insert(pauses).values({
-    id,
-    leagueId: input.leagueId ?? null,
-    actionType: input.actionType ?? null,
-    reason: input.reason,
-    createdBy: input.createdBy,
+  return db.transaction(async (tx) => {
+    await lockKey(tx, `pause|${input.leagueId ?? ""}|${input.actionType ?? ""}`);
+    const [active] = await tx
+      .select({ id: pauses.id })
+      .from(pauses)
+      .where(
+        and(
+          isNull(pauses.clearedAt),
+          input.leagueId ? eq(pauses.leagueId, input.leagueId) : isNull(pauses.leagueId),
+          input.actionType ? eq(pauses.actionType, input.actionType) : isNull(pauses.actionType),
+        ),
+      )
+      .limit(1);
+    if (active) return active.id;
+    const id = randomUUID();
+    await tx.insert(pauses).values({
+      id,
+      leagueId: input.leagueId ?? null,
+      actionType: input.actionType ?? null,
+      reason: input.reason,
+      createdBy: input.createdBy,
+    });
+    return id;
   });
-  return id;
 }
 
-export async function clearPause(db: Db, id: string): Promise<void> {
-  await db.update(pauses).set({ clearedAt: new Date() }).where(eq(pauses.id, id));
+/**
+ * Clear an active pause; returns whether it was active. With `leagueId` (the site's Unpause on a league's page), only a
+ * pause of that league or a global one, the pauses that page lists (audit BUG-200: any id was cleared, and a cleared
+ * pause was stamped again).
+ */
+export async function clearPause(db: Db, id: string, opts: { leagueId?: string } = {}): Promise<boolean> {
+  const cleared = await db
+    .update(pauses)
+    .set({ clearedAt: new Date() })
+    .where(and(eq(pauses.id, id), isNull(pauses.clearedAt), opts.leagueId !== undefined ? or(eq(pauses.leagueId, opts.leagueId), isNull(pauses.leagueId)) : undefined))
+    .returning();
+  return cleared.length > 0;
 }

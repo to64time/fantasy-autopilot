@@ -34,6 +34,20 @@ export async function latestSnapshot<T>(leagueId: string, kind: string): Promise
   return row ? { payload: row.payload as T, fetchedAt: row.fetchedAt, periodKey: row.periodKey } : undefined;
 }
 
+/**
+ * The newest snapshot of a kind whose payload holds a list at `key`: the last good read when the newest one failed
+ * (a failed ESPN live read stores an error and no `rows`, audit BUG-162).
+ */
+export async function latestSnapshotWithList<T>(leagueId: string, kind: string, key: string): Promise<{ payload: T; fetchedAt: Date; periodKey: string | null } | undefined> {
+  const [row] = await db()
+    .select()
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind), sql`jsonb_typeof(${snapshots.payload}->${key}) = 'array'`))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  return row ? { payload: row.payload as T, fetchedAt: row.fetchedAt, periodKey: row.periodKey } : undefined;
+}
+
 /** Snapshots of a kind for a league, newest first (by period, then fetch time). */
 export async function snapshotsOf<T>(leagueId: string, kind: string, limit: number): Promise<T[]> {
   const rows = await db().select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind))).orderBy(desc(snapshots.periodKey), desc(snapshots.fetchedAt)).limit(limit);

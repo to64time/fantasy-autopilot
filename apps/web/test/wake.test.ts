@@ -66,6 +66,17 @@ describe("staleExecutorLine (Kyle, Nov 22 2026: \"Warn me right away\")", () => 
     await cloud.close();
   });
 
+  it("a Hawks move (Fantrax: its executor runs on Trigger.dev, no lease) never gets the PC loop's line (audit BUG-199)", async () => {
+    const { db, close, id } = await setup();
+    await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+    const hawks = (await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-11-22" }, type: "set_lineup", payload: { n: 1 }, actor: "planner:hawks" })).action.id;
+    // Its wake failed (no token, or Trigger.dev refused it): it waits for the quarter-hour hawks-execute pass.
+    expect(await staleExecutorLine(db, [hawks], [], approveAt)).toBe("");
+    // A tap that approved both: only HypeSeason's half is about the PC loop.
+    expect(await staleExecutorLine(db, [hawks, id], [], approveAt)).toBe(" No executor pass is on record: nothing saves it until the PC loop runs. Start it, or make the move yourself.");
+    await close();
+  });
+
   it("no executor ever ran: says so", async () => {
     const { db, close, id } = await setup();
     expect(await staleExecutorLine(db, [id], [], approveAt)).toBe(" No executor pass is on record: nothing saves it until the PC loop runs. Start it, or make the move yourself.");

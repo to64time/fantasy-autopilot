@@ -260,8 +260,11 @@ export async function refreshContractBoard(db: Db, deps: { now: Date; ruleset: R
   const capTables = capRead ? { teams: rereadCapTables(capRead.payload.teams, capRead.payload.html), at: capRead.fetchedAt } : undefined;
   let league = deps.league;
   if (!league) {
-    const l = await latestPayload<{ myTeamId: string; values: Record<string, TeamValuesLike> }>(db, "hawks-league");
-    if (l) league = { values: l.payload.values, myTeamId: l.payload.myTeamId, at: l.fetchedAt };
+    const l = await latestPayload<{ myTeamId: string; values: Record<string, TeamValuesLike>; map?: Array<{ partial?: { read: number; of: number } }> }>(db, "hawks-league");
+    // The league's size from the stored map's partial mark, so a line drawn from a partial map is marked here too
+    // (audit BUG-131, BUG-233: this rebuild, after each salary read, left it unmarked).
+    const of = l?.payload.map?.find((t) => t.partial)?.partial?.of;
+    if (l) league = { values: l.payload.values, myTeamId: l.payload.myTeamId, at: l.fetchedAt, ...(of !== undefined ? { teams: of } : {}) };
   }
   let mine: TeamValuesLike | undefined = league?.values[league.myTeamId];
   let valuesFrom: ContractsSnapshot["sources"]["valuesFrom"] = mine ? "hawks-league" : "none";
@@ -483,6 +486,10 @@ export async function contractReminders(db: Db, deps: { now: Date; notify: (p: R
         actor: CONTRACTS_ACTOR,
         note: `the contracts board's ${first}-day reminder`,
         explanation: { summary, todo: "Decide; if you act, post it on WordPress (an extension through his agent first), then tap Done. Skip if you let it pass.", deadline: { id: d.id, date: d.date, title: d.title }, call: item.call, name: item.name },
+        // A card back on the list after a night off it (its call flipped, a partial map moved the line): the row the
+        // board cancelled is made again as a new one, to-do and pushes alike (audit BUG-166). Never a row Kyle closed
+        // himself (Done, Skip): only the board's own cancel reopens.
+        reopenTerminal: (existing, ending) => existing.status === "cancelled" && ending?.actor === CONTRACTS_ACTOR,
       });
       if (recorded.created) {
         await transition(db, { actionId: recorded.action.id, from: "proposed", to: "alerted", actor: CONTRACTS_ACTOR, note: "on Kyle's to-do (by hand: Done / Skip)" });

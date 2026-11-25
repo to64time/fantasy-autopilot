@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { WAIVER_CLAIM_NOTE } from "@fa/core";
-import { history, leagues, recordIntent, snapshots, transition } from "@fa/db";
+import { type TradeNote, history, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { claimStates, claimStatesFrom } from "../lib/claims";
-import { decideFromSite, ladderCheck } from "../lib/decide";
+import { decideFromSite, ladderCheck, refusedText, screenDecision } from "../lib/decide";
 import { readFlash, safeBack, withFlash } from "../lib/flash";
 import { actorLabel } from "../lib/format";
 import { ladderTypes, levelOptions, parseLadderForm, pauseTypes } from "../lib/ladder-form";
-import { isEmptyPreferencesEdit, parsePreferencesForm } from "../lib/preferences-form";
+import { isEmptyPreferencesEdit, parsePreferencesForm, tradeNoteKey } from "../lib/preferences-form";
 
 /** A FormData-like source with repeated keys. */
 function form(entries: Array<[string, string]>) {
@@ -108,6 +108,22 @@ describe("Approve / Reject / Done from the site", () => {
     expect(woken).toEqual([[a]]);
     await close();
   });
+
+  it("screens a token's moves with the one pre-check the link and Slack share (audit BUG-198)", async () => {
+    const { db, close, move } = await setup();
+    const lineup = await move(30, "awaiting_approval");
+    const reply = await move(31, "awaiting_approval", "trade_respond");
+    const now = new Date();
+    const s = await screenDecision(db, [lineup, reply, "missing", lineup], "approve", now);
+    expect(s.allowed).toEqual([lineup, "missing"]);
+    expect(s.refused).toEqual([{ actionId: reply, text: expect.stringMatching(/^Not approved: this kind of move is not on the ladder \(level unset\)/) }]);
+    // Reject and Done are never screened.
+    expect(await screenDecision(db, [lineup, reply], "reject", now)).toEqual({ allowed: [lineup, reply], refused: [] });
+    expect(refusedText([])).toBe("");
+    expect(refusedText(s.refused)).toBe(s.refused[0]!.text);
+    expect(refusedText([...s.refused, { text: s.refused[0]!.text }])).toMatch(/^2 moves not approved\. Not approved: this kind/);
+    await close();
+  });
 });
 
 describe("the forms' answers", () => {
@@ -161,7 +177,7 @@ describe("the preferences form", () => {
   });
   it("sends only what changed: ticks from the roster (keeping a note), positions, margins, removed and added trade notes", () => {
     const edit = parsePreferencesForm(
-      form([["protect", "00-caleb"], ["protect", "00-jeanty"], ["protect", "00-stranger"], ["hide", "QB"], ["hide", "K"], ["valuable-margin", "12"], ["stash-margin", ""], ["remove-declined", "1"], ["new-list", "pending"], ["new-team", "7"], ["new-give", "Kyren Williams, "], ["new-get", "James Cook"], ["new-note", "sent Oct 27"]]),
+      form([["protect", "00-caleb"], ["protect", "00-jeanty"], ["protect", "00-stranger"], ["hide", "QB"], ["hide", "K"], ["valuable-margin", "12"], ["stash-margin", ""], ["remove-declined", tradeNoteKey(now.declinedTrades[1]!)], ["new-list", "pending"], ["new-team", "7"], ["new-give", "Kyren Williams, "], ["new-get", "James Cook"], ["new-note", "sent Oct 27"]]),
       now,
       candidates,
       "2026-10-27",
@@ -174,6 +190,19 @@ describe("the preferences form", () => {
       declinedTrades: [{ give: ["Justin Herbert"], get: ["Trey McBride"], date: "2026-09-24" }],
       pendingTrades: [{ team: 7, give: ["Kyren Williams"], get: ["James Cook"], date: "2026-10-27", note: "sent Oct 27" }],
     });
+  });
+  it("removes a trade note by what it says, so a double-submit never removes the next one (audit BUG-197)", () => {
+    const [a, b] = now.declinedTrades as [TradeNote, TradeNote];
+    const tick: Array<[string, string]> = [...untouched, ["remove-declined", tradeNoteKey(a)]];
+    // The first submit removes A; the second, read against the list as stored then ([B]), removes nothing.
+    const first = parsePreferencesForm(form(tick), now, candidates, "2026-10-27");
+    expect(first).toEqual({ declinedTrades: [b] });
+    expect(parsePreferencesForm(form(tick), { ...now, declinedTrades: first.declinedTrades! }, candidates, "2026-10-27")).toEqual({});
+    // A page drawn before this fix posts an index: it matches no note and removes nothing.
+    expect(parsePreferencesForm(form([...untouched, ["remove-declined", "0"]]), now, candidates, "2026-10-27")).toEqual({});
+    // Only an exact match: the same give and get with another date is another note.
+    expect(tradeNoteKey({ ...a, date: "2026-09-25" })).not.toBe(tradeNoteKey(a));
+    expect(tradeNoteKey({ get: a.get, give: a.give, date: a.date })).toBe(tradeNoteKey(a));
   });
   it("unticking everyone clears the protection; it never protects a player it cannot name", () => {
     expect(parsePreferencesForm(form([["hide", "QB"], ["stash-margin", "8"]]), now, candidates, "2026-10-27")).toEqual({ protectedPlayers: [] });

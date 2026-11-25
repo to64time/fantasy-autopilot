@@ -102,7 +102,7 @@ export function ContractsBoard({ board, league }: { board: HawksContractsSnapsho
       ) : null}
 
       <ul className="notes">
-        <li>A keeper is projected at or above {compete}&apos;s starter line: the value of the {board.starterLine?.rank ?? 180}th-best player that season (6 starters × 30 teams), on the aging and draft-slot curves (docs/NBA-DYNASTY.md). Your compete season and the default for an expiring vet below it (sell by Jan 15) are your choices of Oct 28 (leagues/hawks/front-office.json).</li>
+        <li>A keeper is projected at or above {compete}&apos;s starter line: the value of the {board.starterLine?.rank ?? 180}th-best player that season (6 starters × 30 teams), on the aging and draft-slot curves (docs/NBA-DYNASTY.md). Your compete season and the default for an expiring vet below it (sell by the trade deadline) are your choices of Oct 28 (leagues/hawks/front-office.json).</li>
         <li>Worth: the league&apos;s going rate for his value this season, a straight line through every standard contract in the league with a value (rookie and 2nd-round deals are set by the CBA, not the market).</li>
         <li>Reminders: 14 and 3 days before each deadline a push, and the decision on your to-do (Done / Skip). Built {when(board.generatedAt)} from FODS {when(board.sources.myTeamAt)}{board.sources.valuesAt ? ` and the league map ${when(board.sources.valuesAt)}` : board.sources.valuesFrom === "hawks-plan" ? " and the latest plan's values" : ""}. Every extension, option, QO and renouncement is yours to make and post on WordPress.</li>
       </ul>

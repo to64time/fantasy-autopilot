@@ -5,6 +5,7 @@ import { leagueOr404, myRoster } from "@/lib/data";
 import { db } from "@/lib/db";
 import { SITE_TZ, actionLabel, actorLabel, when } from "@/lib/format";
 import { ladderTypes, levelOptions, pauseTypes } from "@/lib/ladder-form";
+import { tradeNoteKey } from "@/lib/preferences-form";
 import { actUrl } from "@/lib/act";
 import { GROUP_HELP, groupLabel } from "@/lib/inbox";
 
@@ -242,7 +243,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
                     {notes.map((n, i) => (
                       <li key={`${list}-${i}`} className="row" style={{ justifyContent: "space-between" }}>
                         <span style={{ overflowWrap: "anywhere" }}>{tradeLine(n)}</span>
-                        <label className="row muted" style={{ gap: 6 }}><input type="checkbox" name={`remove-${list}`} value={i} style={{ width: 20, height: 20 }} /> remove</label>
+                        <label className="row muted" style={{ gap: 6 }}><input type="checkbox" name={`remove-${list}`} value={tradeNoteKey(n)} style={{ width: 20, height: 20 }} /> remove</label>
                       </li>
                     ))}
                   </ul>

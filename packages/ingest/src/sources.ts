@@ -160,6 +160,34 @@ export type SourceKey = keyof typeof SOURCES_DEF;
 /** Every source, typed uniformly so `url({ season, week })` is callable on any of them. */
 export const SOURCES: { readonly [K in SourceKey]: SourceSpec } = SOURCES_DEF;
 
+/**
+ * A source whose terms say they are unchecked (hard rule 5: data sources must be free and their terms checked). The
+ * fetchers refuse it (`assertTermsChecked`) until someone reads its licence and writes the terms down (audit BUG-215).
+ */
+export function termsUnchecked(spec: SourceSpec): boolean {
+  return /\bunchecked\b/i.test(spec.terms);
+}
+
+/** Each source's URL as a pattern: its season and week as digits, the rest literal. */
+const URL_PATTERNS: ReadonlyArray<{ key: SourceKey; spec: SourceSpec; pattern: RegExp }> = (Object.keys(SOURCES_DEF) as SourceKey[]).map((key) => {
+  const spec: SourceSpec = SOURCES_DEF[key];
+  const template = spec.url({ season: "\u0000S" as unknown as number, week: "\u0000W" as unknown as number });
+  const escaped = template.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\u0000[SW]/g, "\\d+");
+  return { key, spec, pattern: new RegExp(`^${escaped}$`) };
+});
+
+/** The declared source a URL belongs to, if any. */
+export function sourceForUrl(url: string): { key: SourceKey; spec: SourceSpec } | undefined {
+  const hit = URL_PATTERNS.find((p) => p.pattern.test(url));
+  return hit ? { key: hit.key, spec: hit.spec } : undefined;
+}
+
+/** Throws for a URL of a source whose terms are unchecked: it is neither downloaded nor read from a cache. */
+export function assertTermsChecked(url: string): void {
+  const source = sourceForUrl(url);
+  if (source && termsUnchecked(source.spec)) throw new Error(`not fetched: ${source.key}: its terms are unchecked ("${source.spec.terms}"); hard rule 5 needs them checked and written into SOURCES first`);
+}
+
 /** Is a snapshot fetched at `fetchedAt` still usable for an automatic move at `now`? */
 export function isFresh(spec: SourceSpec, fetchedAt: Date, now: Date = new Date()): boolean {
   return now.getTime() - fetchedAt.getTime() <= spec.maxAgeMs;

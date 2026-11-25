@@ -345,3 +345,26 @@ Kept verbatim so nothing of the old wording is lost.
   shown in a **"Cap tab section"** with a line in the app's front office. Lives in `docs/OFFSEASON-PLANNER.md`.
 - PR #146 (the cap-table stand-in and the offseason planner; about 12:50 PM PST): **"open the pr and merge it when tests
   pass"**: merged on the local checks (typecheck; the full suite, 1,604 passing), CI unable to start until Dec 1.
+
+**Nov 24** (the third audit, `AUDIT-2026-11-24.md`, BUG-159..233; asked as multiple choice about 2:00 PM PST)
+- Over-limit trade offers (#11, BUG-169): **"Hold as my call"**: an offer that leaves the HypeSeason roster over the
+  limit is never proposed as "accept"; it goes to Kyle with the reason "a drop is needed first". Lives in `@fa/planner`
+  `trades.ts`.
+- Pre-tip runs (#66, BUG-224): **"First tip only"**: one Hawks pre-tip run, 30 minutes before the day's first tip-off,
+  as documented; no second run before a later tip cluster. Lives in `apps/worker/src/lib/bookings.ts`.
+- The lineup optimizer with negative points (#58, BUG-216; hindsight grades only): **"Always fill"**: every slot with a
+  candidate is filled; the optimizer returns the true best legal set. Lives in `@fa/decisions` `lineup.ts`.
+- A failed FODS read that is not a sign-in (#19, BUG-177): **"Exception + one push"**: a non-blocking to-do item and
+  one push, cleared by the next good read. Lives in `apps/worker/src/lib/hawks-reads.ts`.
+- The NBA holdout guard (#28, BUG-186): **"Enforce everywhere"**: every backtest pass refuses the 2027 holdout unless
+  the one-time final run is asked for explicitly; that run is written to the ledger and a second is refused. Lives in
+  `packages/backtest`.
+- Dead money and a declined option's cap hold in the offseason totals (audit needs-confirmation 8): "[No preference]":
+  no change; it joins the commissioner questions (with Topic's option and the trade deadline).
+- `mcp__Supabase__execute_sql` pre-approved in `.claude/settings.json` (needs-confirmation 15): **"Keep as is"** (his
+  Oct 29 rule stands).
+- BUG-119 / 120 / 122 stay deferred for the H0 backtest (his Nov 19 decision; not asked again).
+- After the fixes (about 6:50 PM PST, multiple choice): the branch, **"Open PR and merge it"** (on the local checks;
+  CI cannot start until Dec 1); the production check for an earlier FODS login leak (#1), **"Run the count-only
+  check"** (counts only: 0 of 33 read-request notes and 0 of 9 exceptions carried a Playwright call log); a clearly
+  losing over-limit offer, **"Keep auto-reject"** (only the others come to him; `@fa/planner` `trades.ts`).

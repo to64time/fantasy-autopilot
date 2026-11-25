@@ -24,7 +24,7 @@ async function setup(opts: { plan?: "lineup" | "nothing"; status?: "awaiting_app
     id = r.action.id;
     await transition(h.db, { actionId: id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
     if (opts.status !== "awaiting_approval") await transition(h.db, { actionId: id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
-    if (opts.status === "failed" || opts.status === "confirmed") await transition(h.db, { actionId: id, from: "submitted", to: opts.status, actor: "executor:yahoo", note: opts.status === "failed" ? "a wanted move touches a locked row" : "saved and re-read" });
+    if (opts.status === "failed" || opts.status === "confirmed") await transition(h.db, { actionId: id, from: "submitted", to: opts.status, actor: "executor:yahoo", note: opts.status === "failed" ? "a wanted move touches a locked row" : "saved and re-read", platformRef: "re-read" });
   }
   return { ...h, id };
 }

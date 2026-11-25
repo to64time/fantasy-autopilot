@@ -8,13 +8,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BrowserFantraxTransport, FantraxBrowserUnavailableError, FantraxClient, type FantraxRemoteBrowser, LoginRequiredError, matchupPeriodFor, parseMatchupPeriods, parseRosterInfo, RecordedTransport } from "@fa/connector-fantrax";
 import { actions, applyDecision, leagues, openExceptions, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
+import { latestNbaDepth, latestNbaInjuries, type NbaInjuryRow, type NbaPlayerGame, parseCsv, parseNbaDepthCharts, parseNbaInjuries, parseNbaPlayerBox, parseNbaRosters, parseNbaSchedule, parseParquet } from "@fa/ingest";
 import type { DynastyFit, NbaFit } from "@fa/models";
 import { requireRuleset } from "@fa/rules";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { type NbaIdCrosswalk, nbaAppearances } from "@fa/planner";
 import { appearanceRate } from "@fa/models";
-import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, fantraxSignInStop, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, sourceProblems, supersedeOpenLineups } from "../src/lib/hawks";
+import { type HawksSources, MissingBrowserlessTokenError, MissingFantraxCookieError, archiveFantraxRoster, archiveNbaSnapshots, boxThroughFor, describeHawksPlan, describeLockCheck, espnInjury, fantraxSignInStop, liveInjuriesPartial, openFantrax, hawksLockCheck, hawksMatchup, hawksTeamValues, matchupPlayers, planHawksDay, sourceProblems, supersedeOpenLineups } from "../src/lib/hawks";
 import { autoSubmit } from "../src/lib/auto";
 import { hawksPlanSnapshot } from "../src/trigger/hawks-daily";
 import { executeHawksSubmitted, outcomePushes } from "../src/trigger/hawks-execute";
@@ -83,6 +83,52 @@ describe("the Hawks' day", () => {
     expect(p2.expected).toBeCloseTo(star.expected / 2, 1);
     expect(p2.note).toMatch(/\[ESPN newer than Fantrax's Knee - Out/);
     expect(day2.text).toMatch(/Injuries: ESPN live at 3:00 PM PT and Fantrax's tags, newest wins/);
+  });
+
+  it("a live list far smaller than the daily file is partial: a player missing from it keeps his daily-file report (audit BUG-211)", () => {
+    const fetchedAt = new Date("2026-10-21T22:00:00Z");
+    const daily = [...src.injuries.byAthlete.values()];
+    expect(daily).toHaveLength(93);
+    const out = daily.find((r) => r.fantasyStatus === "OUT")!;
+    const others = daily.filter((r) => r.athleteId !== out.athleteId);
+    const entry = (r: NbaInjuryRow) => [r.athleteId, { ...r, asOf: "2026-10-21" }] as const;
+    // One player on ESPN's live list against 93 on the daily file: not a believable list.
+    const partial: HawksSources = { ...src, liveInjuries: { fetchedAt, byAthlete: new Map([entry(others[0]!)]) } };
+    expect(liveInjuriesPartial(partial)).toEqual({ players: 1, daily: 93 });
+    expect(espnInjury(partial, out.athleteId)).toBe(src.injuries.byAthlete.get(out.athleteId));
+    expect(espnInjury(partial, others[0]!.athleteId)).toMatchObject({ asOf: "2026-10-21" });
+    // Half the daily file's count or more: believable, and a player missing from it is off ESPN's report now.
+    const believable: HawksSources = { ...src, liveInjuries: { fetchedAt, byAthlete: new Map(others.slice(0, Math.ceil(daily.length / 2)).map(entry)) } };
+    expect(liveInjuriesPartial(believable)).toBeUndefined();
+    expect(espnInjury(believable, out.athleteId)).toBeUndefined();
+    // No daily file to compare with: whatever the live list holds stands.
+    expect(liveInjuriesPartial({ ...partial, injuries: { asOf: undefined, byAthlete: new Map() } })).toBeUndefined();
+    const day = planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: partial, date: "2026-10-21" });
+    expect(day.sourcesAsOf.liveInjuriesPartial).toEqual({ players: 1, daily: 93 });
+    expect(day.text).toMatch(/ESPN's live list held 1 player against 93 on the daily file of 2026-10-20: the daily file stands for anyone missing from it\./);
+    expect(planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: believable, date: "2026-10-21" }).text).not.toMatch(/live list held/);
+  });
+
+  it("on the day the roster was read, Fantrax showing no game wins over ESPN's schedule (audit BUG-212: a postponed game)", () => {
+    const date = "2026-10-21";
+    const now = new Date("2026-10-21T16:00:00Z"); // 9 AM PT, before any tip-off
+    const base = planHawksDay({ ruleset, roster: parseRosterInfo(rosterData), sources: { ...src, ruleset }, date, fit, crosswalk, now });
+    const star = base.plan.starters.find((s) => s.player.expected > 0 && s.player.tipoff)!.player;
+    expect(star.note).not.toMatch(/Fantrax shows no game/);
+    // His game is postponed: Fantrax drops it from his row before ESPN's daily schedule file catches up.
+    const postponed = parseRosterInfo(rosterData);
+    postponed.players.find((p) => p.scorerId === star.id)!.opponent = "";
+    const day = planHawksDay({ ruleset, roster: postponed, sources: { ...src, ruleset }, date, fit, crosswalk, now });
+    const p = day.players.find((x) => x.id === star.id)!;
+    expect(p.expected).toBe(0);
+    expect(p.tipoff).toBeUndefined();
+    expect(p.note).toMatch(/no game today \[Fantrax shows no game: -; ESPN's schedule has one, Fantrax wins\]/);
+    expect(day.plan.starters.some((s) => s.player.id === star.id)).toBe(false);
+    // Another day's plan from this read (a dry run): Fantrax's cell is not that day's, so ESPN's schedule stands.
+    const other = planHawksDay({ ruleset, roster: postponed, sources: { ...src, ruleset }, date, fit, crosswalk, now: new Date("2026-10-20T16:00:00Z") });
+    expect(other.players.find((x) => x.id === star.id)!.expected).toBe(star.expected);
+    // Everyone else is planned as before.
+    expect(day.players.filter((x) => x.id !== star.id).map((x) => [x.name, x.expected])).toEqual(base.players.filter((x) => x.id !== star.id).map((x) => [x.name, x.expected]));
   });
 
   it("values another team exactly as the plan values the Hawks (the trade grader's two sides agree)", () => {
@@ -502,6 +548,44 @@ describe("the Hawks' day", () => {
     }
   });
 
+  it("a save confirmed on Fantrax is confirmed in the ledger even when archiving its reads fails; the failure is only logged (audit BUG-188)", async () => {
+    const roster = parseRosterInfo(rosterData);
+    const day = planHawksDay({ ruleset, roster, sources: src, date: "2026-10-21" });
+    const handle = await openMemoryDb();
+    const db = handle.db;
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { set_lineup: "recommend" } } });
+      const recorded = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-10-21" }, type: "set_lineup", payload: { lineup: day.plan.lineup, fantraxPeriod: day.fantraxPeriod, teamId: day.teamId }, actor: "planner:hawks", approvalExpiresAt: new Date("2026-10-21T23:00:00Z") });
+      await transition(db, { actionId: recorded.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+      await applyDecision(db, { actionIds: [recorded.action.id], decision: "approve", actor: "kyle" });
+      let current = JSON.parse(JSON.stringify(rosterData));
+      const wantedIds = new Set(day.plan.moves.map((m) => m.playerId));
+      const transport = new RecordedTransport({
+        getTeamRosterInfo: () => current,
+        confirmOrExecuteTeamRosterChanges: (data: Record<string, unknown>) => {
+          if (data.confirm === true) return { fantasyResponse: { msgType: "CONFIRM", lineupChanges: [...wantedIds].map((scorerId) => ({ scorerId, text: "moved" })) } };
+          const fm = data.fieldMap as Record<string, { posId: string; stId: string }>;
+          current = JSON.parse(JSON.stringify(rosterData));
+          for (const row of current.tables[0].rows) {
+            const f = row.scorer && fm[row.scorer.scorerId];
+            if (f) Object.assign(row, { posId: f.posId, statusId: f.stId });
+          }
+          return { fantasyResponse: { msgType: "CONFIRM", lineupChanges: [] } };
+        },
+      });
+      // The archive's table is gone: every snapshot insert fails after Fantrax took the save.
+      await db.execute(sql`ALTER TABLE "snapshots" RENAME TO "snapshots_gone"`);
+      const warned: string[] = [];
+      const report = await executeHawksSubmitted(db, { client: () => new FantraxClient(transport, "42tulb4qmo1jpsta", { allowWrites: true }), now: new Date("2026-10-21T18:00:00Z"), warn: (m) => void warned.push(m) });
+      expect(report.results[0]).toMatchObject({ actionId: recorded.action.id, outcome: "confirmed", note: expect.stringMatching(/^confirmed from the re-read: /) });
+      const [row] = await db.select().from(actions).where(eq(actions.id, recorded.action.id));
+      expect(row!.status).toBe("confirmed");
+      expect(warned).toEqual(["hawks execute: the Fantrax reads were not archived; the save stands"]);
+    } finally {
+      await handle.close();
+    }
+  });
+
   it("a changed afternoon lineup supersedes the morning's open row; a confirmed or other-day row is untouched", async () => {
     const handle = await openMemoryDb();
     const db = handle.db;
@@ -514,7 +598,7 @@ describe("the Hawks' day", () => {
       const other = await mk("2026-10-22", [{ slot: "G", playerId: "a" }]);
       const confirmed = await mk("2026-10-21", [{ slot: "G", playerId: "c" }]);
       await transition(db, { actionId: confirmed.id, from: "proposed", to: "alerted", actor: "notifier" });
-      await transition(db, { actionId: confirmed.id, from: "alerted", to: "confirmed", actor: "executor" });
+      await transition(db, { actionId: confirmed.id, from: "alerted", to: "confirmed", actor: "executor", platformRef: "re-read" });
       const afternoon = await mk("2026-10-21", [{ slot: "G", playerId: "b" }]);
       const cancelled = await supersedeOpenLineups(db, afternoon.periodKey, afternoon.id, "superseded");
       expect(cancelled).toEqual([morning.id]);
@@ -675,5 +759,20 @@ describe("the NBA sources' sanity checks (audit BUG-094)", () => {
     const live = { fetchedAt: now, byAthlete: new Map() };
     expect(sourceProblems({ ...good, injuries: { asOf: undefined, byAthlete: new Map() }, liveInjuries: live }, "2026-11-19", now)).toEqual([]);
     expect(sourceProblems({ ...good, schedule: [game("2026-11-20", false)], history: new Map() }, "2026-11-19", now)).toEqual([]);
+  });
+  it("say old depth charts past their limit (BUG-094's remainder); none given or fresh is no problem", () => {
+    const depth = (asOf: string | undefined) => ({ asOf, byAthlete: new Map() });
+    expect(sourceProblems({ ...good, depth: depth("2026-11-18") }, "2026-11-19", now)).toEqual([]);
+    // The same grace as the injury file: the limit and a day (a 2026-11-16 file is 77 h old at 9 AM PT on the 19th).
+    expect(sourceProblems({ ...good, depth: depth("2026-11-16") }, "2026-11-19", now)).toEqual([]);
+    expect(sourceProblems({ ...good, depth: depth("2026-11-15") }, "2026-11-19", now)).toEqual([expect.stringMatching(/the depth charts are from 2026-11-15 \(limit 72 h\)/)]);
+    expect(sourceProblems({ ...good, depth: depth(undefined) }, "2026-11-19", now)).toEqual([]);
+  });
+  it("a partial live list does not stand in for an old daily file (audit BUG-211)", () => {
+    const r = (id: string) => [id, { athleteId: id }] as unknown as [string, NbaInjuryRow];
+    const old = { asOf: "2026-11-15", byAthlete: new Map([r("a"), r("b"), r("c"), r("d")]) };
+    const live = (ids: string[]) => ({ fetchedAt: now, byAthlete: new Map(ids.map(r)) });
+    expect(sourceProblems({ ...good, injuries: old, liveInjuries: live(["a"]) }, "2026-11-19", now)).toEqual([expect.stringMatching(/injury file is from 2026-11-15 .*ESPN's live list was partial \(1 player against 4\)/)]);
+    expect(sourceProblems({ ...good, injuries: old, liveInjuries: live(["a", "b"]) }, "2026-11-19", now)).toEqual([]);
   });
 });

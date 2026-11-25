@@ -73,6 +73,7 @@ const EXCEPTION_TITLES: Record<string, string> = {
   "unverified-write": "A save could not be confirmed",
   "page-changed": "The site's page changed",
   "browser-unavailable": "The cloud browser could not be reached",
+  "fods-read-failed": "The FODS salary read is failing",
 };
 
 export function exceptionTitle(kind: string): string {
@@ -152,6 +153,15 @@ export function buildTodo(input: TodoInput): { needsYou: TodoItem[]; fyi: TodoIt
 }
 
 /** "Nothing needs you" / "1 thing needs you" / "3 things need you". */
+/**
+ * What waits on Kyle per league, for the cards under the headline (audit BUG-231): an item with no league (an exception
+ * that holds every league) counts on every card, as it does in the headline, so no card says "All clear" under it.
+ */
+export function waitingByLeague(items: ReadonlyArray<{ leagueId: string | null }>, leagueIds: readonly string[]): Map<string, number> {
+  const everywhere = items.filter((i) => !i.leagueId).length;
+  return new Map(leagueIds.map((id) => [id, everywhere + items.filter((i) => i.leagueId === id).length]));
+}
+
 export function headline(n: number): string {
   return n === 0 ? "Nothing needs you" : n === 1 ? "1 thing needs you" : `${n} things need you`;
 }

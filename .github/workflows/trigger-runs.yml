@@ -20,21 +20,26 @@ jobs:
   runs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      TRIGGER_ACCESS_TOKEN: ${{ secrets.TRIGGER_ACCESS_TOKEN }}
-      TRIGGER_PROJECT_REF: ${{ secrets.TRIGGER_PROJECT_REF }}
-      HOURS: ${{ inputs.hours }}
-      TASK: ${{ inputs.task }}
     steps:
+      # The secrets only in the steps that use them, never in the install's or the actions' environment (audit BUG-229).
       - name: Check the secrets
+        env:
+          TRIGGER_ACCESS_TOKEN: ${{ secrets.TRIGGER_ACCESS_TOKEN }}
+          TRIGGER_PROJECT_REF: ${{ secrets.TRIGGER_PROJECT_REF }}
         run: |
           test -n "$TRIGGER_ACCESS_TOKEN" || { echo "::error::Add the repository secret TRIGGER_ACCESS_TOKEN first."; exit 1; }
           test -n "$TRIGGER_PROJECT_REF" || { echo "::error::Add the repository secret TRIGGER_PROJECT_REF first."; exit 1; }
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # Actions pinned to a commit (audit BUG-229); the comment names the tag it was resolved from.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (v4.4.0)
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4 (v4.3.0)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (v4.4.0)
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm trigger:runs --hours "${HOURS:-24}" ${TASK:+--task "$TASK"}
+        env:
+          TRIGGER_ACCESS_TOKEN: ${{ secrets.TRIGGER_ACCESS_TOKEN }}
+          TRIGGER_PROJECT_REF: ${{ secrets.TRIGGER_PROJECT_REF }}
+          HOURS: ${{ inputs.hours }}
+          TASK: ${{ inputs.task }}

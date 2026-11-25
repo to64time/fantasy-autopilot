@@ -42,22 +42,30 @@ export function optimizeLineup(rs: Ruleset, roster: readonly ValuedPlayer[], opt
 
   // Order slots most-constrained first so the search prunes well.
   remainingSlots.sort((a, b) => eligible.get(a)!.size - eligible.get(b)!.size);
-  // The best lineup has the highest total and, among equal totals, fills the most slots: a player worth 0 (on a bye,
-  // ruled out) still beats an empty slot, in case he plays after all.
+  // The best lineup fills the most slots and, among those, has the highest total (Kyle, Nov 24 2026: always fill; audit
+  // BUG-216): a player worth 0 or less (on a bye, ruled out, negative actual points) still beats an empty slot. With
+  // values of 0 or more this is the same lineup as the highest total first.
   let best: { total: number; filled: number; assign: Map<string, string> } = { total: -Infinity, filled: -1, assign: new Map() };
-  const beats = (total: number, filled: number) => total > best.total || (total === best.total && filled > best.filled);
+  const beats = (total: number, filled: number) => filled > best.filled || (filled === best.filled && total > best.total);
   const used = new Set<string>();
   const assign = new Map<string, string>();
   const candidates = remainingSlots.map((slot) =>
     free.filter((p) => p.positions.some((pos) => eligible.get(slot)!.has(pos))).sort((x, y) => y.value - x.value),
   );
-  // Upper bound for pruning: best possible remaining = sum of top candidate values per remaining slot.
+  // Upper bounds for pruning, from slot i on: `fillable`, the slots with any candidate (the most that can still be
+  // filled), and `bound`, the sum of their top candidates' values. A branch filling fewer than `fillable` cannot beat a
+  // best that already fills that many, and one filling them all adds at most `bound`: the pair never under-promises,
+  // negative values included (an empty slot adds 0, more than a negative top, only in a branch that fills fewer).
+  const fillable: number[] = new Array(remainingSlots.length + 1).fill(0);
   const bound: number[] = new Array(remainingSlots.length + 1).fill(0);
-  for (let i = remainingSlots.length - 1; i >= 0; i--) bound[i] = bound[i + 1]! + (candidates[i]![0]?.value ?? 0);
+  for (let i = remainingSlots.length - 1; i >= 0; i--) {
+    fillable[i] = fillable[i + 1]! + (candidates[i]!.length ? 1 : 0);
+    bound[i] = bound[i + 1]! + (candidates[i]![0]?.value ?? 0);
+  }
 
   const dfs = (i: number, total: number, filled: number) => {
     // Prune when even every remaining slot filled by its top candidate cannot beat the best found.
-    if (!beats(total + bound[i]!, filled + remainingSlots.length - i)) return;
+    if (!beats(total + bound[i]!, filled + fillable[i]!)) return;
     if (i === remainingSlots.length) {
       best = { total, filled, assign: new Map(assign) };
       return;
