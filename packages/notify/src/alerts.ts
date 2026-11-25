@@ -24,6 +24,8 @@ export interface AlertInput {
   expiresAt: Date;
   ntfyTopic: string;
   priority?: NtfyMessage["priority"];
+  /** ntfy's tags (an emoji each): default ["football"], the NFL alerts'; a Hawks or system alert passes its own (audit BUG-208). */
+  tags?: string[];
 }
 
 export function composeAlert(a: AlertInput): { ntfy: NtfyMessage; slack: { text: string; blocks: unknown[] } } {
@@ -39,7 +41,7 @@ export function composeAlert(a: AlertInput): { ntfy: NtfyMessage; slack: { text:
     slackButtons.push({ label: "Approve", value: link("approve"), style: "primary" }, { label: "Reject", value: link("reject"), style: "danger" });
   }
   return {
-    ntfy: { topic: a.ntfyTopic, title: a.title, body: a.body, priority: a.priority ?? 4, tags: ["football"], actions: ntfyActions, click: a.platformUrl },
+    ntfy: { topic: a.ntfyTopic, title: a.title, body: a.body, priority: a.priority ?? 4, tags: a.tags ?? ["football"], actions: ntfyActions, click: a.platformUrl },
     slack: { text: `${a.title}\n${a.body}`, blocks: slackBlocks(a.title, a.body, slackButtons) },
   };
 }

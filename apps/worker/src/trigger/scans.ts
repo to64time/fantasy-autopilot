@@ -108,6 +108,8 @@ export const scansDispatch = schedules.task({
             secret: env.approvalSecret(),
             expiresAt: new Date(now.getTime() + 86_400_000),
             ntfyTopic: env.ntfyTopic(),
+            // A system warning about any league (a Hawks run too), not a football alert (audit BUG-208).
+            tags: ["warning"],
           });
           return push(db, { leagueId: g.leagueId, group: "warning", kind: "job-missed", path: "/exceptions" }, alert, { warn: (m, d) => logger.warn(m, d) });
         },

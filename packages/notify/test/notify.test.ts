@@ -105,6 +105,11 @@ describe("composeAlert", () => {
     const info = composeAlert({ ...base, mode: "info" });
     expect(info.ntfy.actions).toEqual([]);
   });
+  it("tags an alert football unless told otherwise, so a Hawks or system alert is not a football one (audit BUG-208)", () => {
+    expect(composeAlert({ ...base, mode: "info" }).ntfy.tags).toEqual(["football"]);
+    expect(composeAlert({ ...base, mode: "info", tags: ["basketball"] }).ntfy.tags).toEqual(["basketball"]);
+    expect(composeAlert({ ...base, mode: "info", tags: ["warning"] }).ntfy.tags).toEqual(["warning"]);
+  });
 });
 
 describe("sendPush: ntfy and Slack, each on its own", () => {

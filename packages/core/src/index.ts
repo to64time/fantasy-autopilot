@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 
 export type Sport = "nfl" | "nba";
-export type PlatformId = "yahoo" | "fods" | "manual";
+export type PlatformId = "yahoo" | "fods" | "fantrax" | "manual";
 
 /** A player's stat line for one game or scoring period, keyed by canonical stat names. */
 export type StatLine = Readonly<Record<string, number>>;
