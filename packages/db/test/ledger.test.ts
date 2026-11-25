@@ -175,6 +175,15 @@ describe("transition", () => {
     expect(await history(db, a.id)).toHaveLength(1);
   });
 
+  it("never confirms a move without what the platform showed (audit BUG-208, hard rule 3)", async () => {
+    const a = await fresh("t2-ref");
+    await transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "kyle:site" });
+    expect(await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo" })).toEqual({ ok: false, reason: "no-platform-ref", from: "submitted", to: "confirmed" });
+    expect(await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", platformRef: "  " })).toMatchObject({ ok: false, reason: "no-platform-ref" });
+    expect((await history(db, a.id)).map((e) => e.toStatus)).toEqual(["proposed", "submitted"]);
+    expect(await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", platformRef: "https://football.fantasysports.yahoo.com/f1/751011/6 @ 2026-10-18T20:00:00.000Z" })).toMatchObject({ ok: true });
+  });
+
   it("every transition not in ACTION_TRANSITIONS is refused", async () => {
     const a = await fresh("t3");
     for (const from of ACTION_STATUSES) {
@@ -256,6 +265,36 @@ describe("database guards", () => {
     await expectDbError(db.update(actions).set({ payload: { drop: "someone-else" } }).where(sql`id = ${a.id}`), /immutable/);
     await expectDbError(db.update(actions).set({ type: "add" }).where(sql`id = ${a.id}`), /immutable/);
     await expectDbError(db.delete(actions).where(sql`id = ${a.id}`), /append-only/);
+  });
+
+  it("the database's lifecycle is @fa/core's, pair by pair (migration 0012, audit BUG-208)", async () => {
+    for (const from of ACTION_STATUSES) {
+      for (const to of ACTION_STATUSES) {
+        const res = (await db.execute(sql`select action_status_allowed(${from}::action_status, ${to}::action_status) as ok`)) as unknown as { rows: Array<{ ok: boolean }> };
+        expect(res.rows[0]!.ok, `${from} -> ${to}`).toBe(ACTION_TRANSITIONS[from].includes(to));
+      }
+    }
+  });
+
+  it("a write outside the ledger cannot skip the lifecycle or confirm without a platform ref (audit BUG-208)", async () => {
+    const a = (await recordIntent(db, { leagueId: "hypeseason", period: week6, type: "drop", payload: { drop: "g-raw" }, actor: "planner" })).action;
+    await expectDbError(db.update(actions).set({ status: "confirmed", platformRef: "page" }).where(sql`id = ${a.id}`), /cannot go from proposed to confirmed/);
+    await expectDbError(db.update(actions).set({ status: "failed" }).where(sql`id = ${a.id}`), /cannot go from proposed to failed/);
+    await transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "kyle:link" });
+    await expectDbError(db.update(actions).set({ status: "confirmed" }).where(sql`id = ${a.id}`), /needs platform_ref/);
+    await expectDbError(db.update(actions).set({ status: "confirmed", platformRef: " " }).where(sql`id = ${a.id}`), /needs platform_ref/);
+    // Events: a step the lifecycle has not got, a first event that is not proposed, one that is not where the row is.
+    const ev = (from: ActionStatus | null, to: ActionStatus) => db.insert(actionEvents).values({ id: `ev-${from}-${to}-${Math.random()}`, actionId: a.id, fromStatus: from, toStatus: to, actor: "raw" });
+    await expectDbError(ev("proposed", "confirmed"), /cannot record proposed to confirmed/);
+    await expectDbError(ev(null, "submitted"), /first event is proposed/);
+    await expectDbError(ev("submitted", "failed"), /ends in failed but the action is submitted/);
+    // What the ledger's own writers do still goes: a note on the row's status, a legal step, an explanation edit.
+    await ev("submitted", "submitted");
+    await db.update(actions).set({ explanation: { summary: "edited" } }).where(sql`id = ${a.id}`);
+    expect(await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", platformRef: "re-read" })).toMatchObject({ ok: true });
+    // A confirmed row keeps saying what the platform showed.
+    await expectDbError(db.update(actions).set({ platformRef: null }).where(sql`id = ${a.id}`), /needs platform_ref/);
+    expect((await history(db, a.id)).map((e) => `${e.fromStatus}>${e.toStatus}`)).toEqual(["null>proposed", "proposed>submitted", "submitted>submitted", "submitted>confirmed"]);
   });
 
   it("a raw duplicate insert is refused by the unique constraint", async () => {

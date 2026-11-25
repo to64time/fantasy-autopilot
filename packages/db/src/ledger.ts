@@ -4,8 +4,9 @@
  * Guarantees:
  *  - recordIntent is idempotent: the same move (same idempotency key) returns the existing row; a caller may opt in to
  *    record it again as a new revision once that row has ended (audit BUG-004).
- *  - transition only moves a row from the status the caller expects, and only along ACTION_TRANSITIONS.
- *    Two racing callers get one winner; the loser learns the current status and does nothing.
+ *  - transition only moves a row from the status the caller expects, and only along ACTION_TRANSITIONS; a move is
+ *    confirmed only with what the platform showed (`platformRef`, hard rule 3). Two racing callers get one winner; the
+ *    loser learns the current status and does nothing. The database refuses the same (migration 0012).
  *  - every change appends an action_events row in the same transaction.
  */
 import {
@@ -170,6 +171,8 @@ export async function recordIntent(db: Db, input: IntentInput): Promise<RecordRe
 export type TransitionResult =
   | { ok: true; action: Action }
   | { ok: false; reason: "illegal-transition"; from: ActionStatus; to: ActionStatus }
+  /** `to: "confirmed"` without what the platform showed on its re-read (audit BUG-208). */
+  | { ok: false; reason: "no-platform-ref"; from: ActionStatus; to: ActionStatus }
   | { ok: false; reason: "status-mismatch"; expected: ActionStatus; current: ActionStatus | null }
   | { ok: false; reason: "not-found" };
 
@@ -181,17 +184,22 @@ export interface TransitionInput {
   actor: string;
   note?: string;
   data?: unknown;
-  /** Set when the platform confirmed the move: what it showed. */
+  /** Set when the platform confirmed the move: what it showed. Required for `to: "confirmed"`. */
   platformRef?: string;
 }
 
 /**
  * Move an action from one status to another. Refused (without touching the database) when the
- * lifecycle does not allow it; a no-op (reporting the current status) when another caller got there first.
+ * lifecycle does not allow it, or when it would confirm a move without `platformRef` (audit BUG-208: hard rule 3, a
+ * move is confirmed only from a platform re-read); a no-op (reporting the current status) when another caller got there
+ * first.
  */
 export async function transition(db: Db, input: TransitionInput): Promise<TransitionResult> {
   if (!isAllowedTransition(input.from, input.to)) {
     return { ok: false, reason: "illegal-transition", from: input.from, to: input.to };
+  }
+  if (input.to === "confirmed" && !input.platformRef?.trim()) {
+    return { ok: false, reason: "no-platform-ref", from: input.from, to: input.to };
   }
   return db.transaction(async (tx) => {
     const updated = await tx
