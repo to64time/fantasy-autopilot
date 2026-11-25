@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { type RegistryFileEntry, RegistryError, leagues, parseRegistry, readRegistry, seedRegistry, updateRegistry } from "../src/index";
 import { openMemoryDb } from "../src/testing";
@@ -82,6 +82,20 @@ describe("league registry", () => {
     const rows = await readRegistry(db);
     expect(rows.map((r) => [r.id, r.registry ? "seeded" : "not seeded"])).toEqual([["hypeseason", "not seeded"], ["hawks", "seeded"]]);
     expect(rows[1]).toMatchObject({ sport: "nba", platform: "fantrax", platformTeamId: "ey8ec4urmo1jpsti" });
+    await close();
+  });
+
+  it("a stored registry that does not parse costs only its own league, which reads as not seeded (audit BUG-208)", async () => {
+    const { db, close } = await withLeagues();
+    await seedRegistry(db, hype);
+    await seedRegistry(db, hawks);
+    // Written by hand (or by an older version) with a mode the parser refuses.
+    await db.update(leagues).set({ registry: sql`jsonb_set(registry, '{mode}', '"auto"')` }).where(eq(leagues.id, "hawks"));
+    const warned: Array<[string, Record<string, unknown>]> = [];
+    const rows = await readRegistry(db, { warn: (m, d) => void warned.push([m, d]) });
+    expect(rows.map((r) => [r.id, r.registry ? "seeded" : "not seeded"])).toEqual([["hypeseason", "seeded"], ["hawks", "not seeded"]]);
+    expect(warned).toEqual([["league registry does not parse; read as not seeded", { league: "hawks", error: expect.stringMatching(/mode/) }]]);
+    expect((await readRegistry(db)).map((r) => r.id)).toEqual(["hypeseason", "hawks"]);
     await close();
   });
 
