@@ -6,7 +6,7 @@
  * A My Team page whose rows miss its own meters (FODS served 1 row of 13 from Nov 22 2026) takes its contracts from the
  * team's cap table instead (a third load), when that table checks out and matches the meters.
  */
-import { type FodsBrowser } from "./browser";
+import { type FodsBrowser, LoginRequiredError } from "./browser";
 import { type FodsCapPage, FodsCapPageError, type FodsRostersPage, myTeamProblem, parseCapTablePage, parseMyTeamPage, parseRostersPage } from "./cap-page";
 import { MY_TEAM_URL, ROSTERS_URL, capTableUrl } from "./urls";
 
@@ -109,7 +109,8 @@ export async function readLeagueCap(browser: FodsBrowser, opts: { franchises?: r
     league.rosters = parseRostersPage(page.html, opts.franchises);
     if (!league.rosters.teams.length) league.rostersError = "the Rosters page parser found no franchise blocks (unverified parser: check the archived page)";
   } catch (e) {
-    if ((e as Error).name === "LoginRequiredError") throw e;
+    // Every sign-in stop (the refused and stopped sign-ins are subclasses with their own names: audit BUG-173).
+    if (e instanceof LoginRequiredError) throw e;
     league.rostersError = (e as Error).message;
   }
   if (mine.page) return { myTeam: mine.page, myTeamAt: mine.fetchedAt, ...league };

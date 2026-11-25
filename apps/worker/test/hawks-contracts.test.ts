@@ -212,6 +212,23 @@ describe("the board in the worker", () => {
     await close();
   });
 
+  it("rebuilt from the stored league map (the salary read's refresh), a line from a partial map is still marked (audit BUG-131, BUG-233)", async () => {
+    const now = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(now);
+    const read = Object.fromEntries(Object.entries(l.values).slice(0, 25));
+    const map = Object.keys(read).map((teamId) => ({ teamId, partial: { read: 25, of: 30 } }));
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "hawks-league", periodKey: "2026-12-18", fetchedAt: now, payload: { myTeamId: MINE, values: read, map } });
+    const b = (await refreshContractBoard(db, { now, ruleset, season: 2027, fo: FO, calendar: CAL }))!;
+    expect(b.sources.valuesFrom).toBe("hawks-league");
+    expect(b.starterLine).toMatchObject({ rank: 150, partial: { read: 25, of: 30 } });
+    // A whole map in store: no mark.
+    await saveSnapshot(db, { leagueId: "hawks", source: "fantrax", kind: "hawks-league", periodKey: "2026-12-19", fetchedAt: new Date(now.getTime() + 60_000), payload: { myTeamId: MINE, values: l.values, map: Object.keys(l.values).map((teamId) => ({ teamId })) } });
+    const full = (await refreshContractBoard(db, { now: new Date(now.getTime() + 60_000), ruleset, season: 2027, fo: FO, calendar: CAL }))!;
+    expect(full.starterLine).toMatchObject({ rank: 180 });
+    expect(full.starterLine!.partial).toBeUndefined();
+    await close();
+  });
+
   it("from the cap tables (each contract's kind known): the rate leaves rookie-scale deals out, kept pages read again", async () => {
     const now = new Date("2026-12-18T17:00:00Z");
     const { db, close } = await setup(now);
@@ -347,6 +364,41 @@ describe("the reminders: push + to-do, 14 and 3 days before", () => {
     await saveFods(db, dec31, { withoutKuzma: true });
     await refreshContractBoard(db, { now: dec31, ruleset, season: 2027, league: leagueInput(dec31), fo: FO, calendar: CAL });
     expect(await contractReminders(db, { now: dec31, notify })).toMatchObject({ cancelled: 1, pushes: 0 });
+    await close();
+  });
+
+  it("a reminder the board cancelled comes back with its card; one Kyle skipped or marked done never does (audit BUG-166)", async () => {
+    const dec30 = new Date("2026-12-30T17:00:00Z");
+    const { db, close } = await setup(dec30);
+    await refreshContractBoard(db, { now: dec30, ruleset, season: 2027, league: leagueInput(dec30), fo: FO, calendar: CAL });
+    const pushes: ReminderPush[] = [];
+    const notify = async (p: ReminderPush) => void pushes.push(p);
+    expect(await contractReminders(db, { now: dec30, notify })).toMatchObject({ created: 5, pushes: 1 });
+    const kuzmaRows = async () => (await db.select().from(actions).where(eq(actions.type, "contract"))).filter((a) => (a.explanation as { name?: string }).name === "Kyle Kuzma");
+    // One night off the list (here: off the salary read), his row is cancelled by the board.
+    const dec31 = new Date("2026-12-31T05:00:00Z");
+    await saveFods(db, dec31, { withoutKuzma: true });
+    await refreshContractBoard(db, { now: dec31, ruleset, season: 2027, league: leagueInput(dec31), fo: FO, calendar: CAL });
+    expect(await contractReminders(db, { now: dec31, notify })).toMatchObject({ cancelled: 1, created: 0 });
+    // The next night he is back: a new row on the to-do, pushed as a new one.
+    const back = new Date("2026-12-31T17:00:00Z");
+    await saveFods(db, back);
+    await refreshContractBoard(db, { now: back, ruleset, season: 2027, league: leagueInput(back), fo: FO, calendar: CAL });
+    expect(await contractReminders(db, { now: back, notify })).toMatchObject({ created: 1, pushes: 1 });
+    expect((await kuzmaRows()).map((a) => a.status).sort()).toEqual(["alerted", "cancelled"]);
+    expect(pushes.at(-1)!.body).toContain("Kuzma");
+    // Kyle skips it: gone for good, whatever the board says the next nights.
+    const open = (await kuzmaRows()).find((a) => a.status === "alerted")!;
+    await applyDecision(db, { actionIds: [open.id], decision: "reject", actor: "kyle:site" });
+    const jan1 = new Date("2027-01-01T05:00:00Z");
+    await saveFods(db, jan1, { withoutKuzma: true });
+    await refreshContractBoard(db, { now: jan1, ruleset, season: 2027, league: leagueInput(jan1), fo: FO, calendar: CAL });
+    await contractReminders(db, { now: jan1, notify });
+    const jan1b = new Date("2027-01-01T06:00:00Z");
+    await saveFods(db, jan1b);
+    await refreshContractBoard(db, { now: jan1b, ruleset, season: 2027, league: leagueInput(jan1b), fo: FO, calendar: CAL });
+    expect(await contractReminders(db, { now: jan1b, notify })).toMatchObject({ created: 0 });
+    expect((await kuzmaRows()).map((a) => a.status).sort()).toEqual(["cancelled", "cancelled"]);
     await close();
   });
 

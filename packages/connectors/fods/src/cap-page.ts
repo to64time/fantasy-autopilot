@@ -176,7 +176,12 @@ function contractRow(tr: HTMLElement, seasons: readonly string[], unit: FodsUnit
   const team = (nameCell?.querySelectorAll("span") ?? []).map(txt).find((t) => /^[A-Z]{2,4}$/.test(t));
   const idx = nameCell ? cells.indexOf(nameCell) : -1;
   const position = idx >= 0 ? txt(cells[idx + 1]?.querySelector("span.tc-tag")) || undefined : undefined;
-  const moneyCells = cells.slice(idx + 2).filter((td) => /^(-?\$-?[\d,]+|—|-|)$/.test(txt(td)) && !td.querySelector("details"));
+  // The season cells by position, from the first one that reads as money, a dash or a blank (a column before them is
+  // skipped), the action menu left out: a cell with other text ("UFA", "$2,000,000*") is no amount in its own season
+  // instead of moving every later season one column left (audit of Nov 24 2026, needs-confirmation item 4).
+  const after = cells.slice(idx + 2).filter((td) => !td.querySelector("details"));
+  const first = after.findIndex((td) => /^(-?\$-?[\d,]+|—|-|)$/.test(txt(td)));
+  const moneyCells = first >= 0 ? after.slice(first, first + seasons.length) : [];
   const years: FodsContractYear[] = seasons.map((season, k) => {
     const cell = moneyCells[k];
     const kind = cell ? yearKind(cell) : undefined;

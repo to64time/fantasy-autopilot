@@ -45,6 +45,15 @@ export function dealThrough(c: Pick<FodsContract, "years">): string | undefined 
 /** "Los Angeles Clippers" and "LA Clippers" are one franchise (as in `hawks-league.ts` and on the site). */
 export const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippers$/, "la clippers").replace(/[^a-z0-9]/g, "");
 
+/**
+ * My picks: FODS's (the Stepien lock is FODS's) when its My Team read lists any, else Fantrax's. An empty FODS list is
+ * no reading, never "the Hawks own no picks" (audit BUG-174: FODS's My Team listed none from Nov 22 2026, and `??`
+ * never fell back on an empty array).
+ */
+export function myPicksOf<F, P>(fodsPicks: readonly F[] | undefined, fantraxPicks: readonly P[] | undefined): readonly F[] | readonly P[] {
+  return fodsPicks?.length ? fodsPicks : (fantraxPicks ?? []);
+}
+
 const pickId = (p: { year: number; round: 1 | 2; from: string }) => `pick:${p.year}|${p.round}|${p.from}`;
 const pickName = (p: { year: number; round: 1 | 2; from: string }) => `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`;
 
@@ -109,9 +118,9 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
     const through = c ? dealThrough(c) : undefined;
     return c ? { salary: c.salary, ...(through ? { through } : {}) } : {};
   });
-  // My picks from FODS (the Stepien lock is FODS's), else Fantrax's.
-  const fodsPicks = ctx.capRead?.payload.page.picks;
-  const myPicks: BrainstormAsset[] = (fodsPicks ?? mine.picks ?? [])
+  // My picks from FODS (the Stepien lock is FODS's), else Fantrax's (also when FODS lists none: audit BUG-174).
+  const ownPicks: ReadonlyArray<{ year: number; round: 1 | 2; from: string; tradeable?: boolean }> = myPicksOf(ctx.capRead?.payload.page.picks, mine.picks);
+  const myPicks: BrainstormAsset[] = ownPicks
     .filter((p) => !("tradeable" in p) || (p as { tradeable?: boolean }).tradeable !== false)
     .map((p) => {
       const from = teamOfCode.get(p.from);
@@ -144,7 +153,7 @@ export function buildBrainstorm(ctx: BuildContext): BrainstormSnapshot | undefin
       };
       return team;
     });
-  const myOwned = (fodsPicks ?? mine.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }));
+  const myOwned = ownPicks.map((p) => ({ year: p.year, round: p.round, from: p.from }));
   const ownedOf = new Map(ctx.values.map((v) => [v.teamId, (v.picks ?? []).map((p) => ({ year: p.year, round: p.round, from: p.from }))]));
   const teamNameOf = new Map(ctx.values.map((v) => [v.teamId, v.teamName]));
   const input: BrainstormInput = {
