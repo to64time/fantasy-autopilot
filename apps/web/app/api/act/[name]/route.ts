@@ -4,12 +4,18 @@ import { FORM_ACTIONS } from "@/lib/act-registry";
 
 /**
  * Every button on the site posts here (lib/act.ts): a fixed URL, so a page opened before a deploy still works. The
- * middleware has checked the sign-in.
+ * middleware has checked the sign-in, and `runFormAction` checks it again.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;
   const hosts = [req.nextUrl.host, req.headers.get("host"), req.headers.get("x-forwarded-host")].filter((h): h is string => !!h);
-  const form = await req.formData();
+  // A body that is not a form (no real button sends one) is a 400, not an unhandled 500 (audit BUG-202).
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return new NextResponse("That was not a form.", { status: 400 });
+  }
   const r = await runFormAction(name, form, req.headers, hosts, FORM_ACTIONS);
   if (r.status === 403) return new NextResponse(r.text, { status: 403 });
   return NextResponse.redirect(new URL(r.location ?? "/", req.url), 303);

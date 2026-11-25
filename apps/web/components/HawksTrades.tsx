@@ -1,7 +1,7 @@
 import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
 import type { RegisteredLeague } from "@fa/db";
 import type { RosPlayerValue } from "@fa/planner/nba-trade";
-import { CAP_BAND_LABEL, money, pickLabel, requireRuleset } from "@fa/rules";
+import { CAP_BAND_LABEL, money, pickLabel } from "@fa/rules";
 import { ReadButton } from "@/components/ReadButton";
 import { latestReadRequest, latestSnapshot, latestTeamSnapshot } from "@/lib/data";
 import { signed, when } from "@/lib/format";
@@ -10,6 +10,7 @@ import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
 import { pickTimelineNote } from "@fa/planner/nba-league";
 import { type DynastyPayload, type TradeTeamInput, feeTableRows, gradeHawksTrade, pickKey, pickOwnerRanks, verdictTone } from "@/lib/hawks-trade";
 import { pickRankRatio } from "@fa/planner/nba-pick-ranks";
+import { storedRuleset } from "@/lib/today";
 
 type Status = TradeTeamInput["players"][number]["status"];
 type TeamValues = { teamId: string; teamName: string; date: string; model: string; ros: RosPlayerValue[]; players: Array<{ id: string; name: string; positions: string[]; status: Status }>; unmatched: string[]; generatedAt: string; dynasty?: DynastyPayload; picks?: Array<{ year: number; round: 1 | 2; from: string; fromTeamId?: string }> };
@@ -73,7 +74,8 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
     return row && first >= 0 ? ` · ${Math.round(row.values[first]! * ratio)} pts in ${seasonLabel(plan.dynasty!.currentSeason + first)}${ratio !== 1 ? ` (×${ratio} by their rank)` : ""}` : row ? " · beyond the window" : "";
   };
   const byRos = (ros: readonly RosPlayerValue[]) => (a: { id: string }, b: { id: string }) => (rosOf(ros, b.id)?.ros ?? -1) - (rosOf(ros, a.id)?.ros ?? -1);
-  const ruleset = capSnap ? requireRuleset(capSnap.payload.ruleset) : undefined;
+  // The read's stored rules, never thrown on (audit section 5, item 9): without them the salaries are not checked.
+  const ruleset = capSnap ? storedRuleset(capSnap.payload.ruleset, "fods-my-team read") : undefined;
   const result =
     values && (give.length || get.length || givePicks.length || getPicks.length)
       ? gradeHawksTrade({

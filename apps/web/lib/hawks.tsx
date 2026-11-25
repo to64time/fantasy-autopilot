@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { statusLabel } from "@/lib/format";
 import { siteClock, siteStamp } from "@/lib/site-time";
 import type { DynastyPayload } from "@/lib/hawks-trade";
+import { hawksPlanView } from "@/lib/today";
 
 export interface HawksPlanPayload {
   date: string;
@@ -99,12 +100,14 @@ export function HawksToday({ hawks }: { hawks: HawksView | undefined }) {
   }
   const p = hawks.plan;
   const gain = p.expected - p.currentExpected;
+  // Yesterday's plan is the last plan, not today's (audit BUG-167).
+  const day = hawksPlanView(p, hawks.action, new Date());
   return (
     <section className="card stack-sm" aria-labelledby="hawks-today">
-      <h2 id="hawks-today" className="eyebrow">Today · {p.date}</h2>
+      <h2 id="hawks-today" className={`eyebrow ${day.stale ? "warn" : ""}`}>{day.stale ? day.heading : `Today · ${p.date}`}</h2>
       <p>
-        {p.games} NBA games · best lineup <b className="num">{p.expected.toFixed(1)}</b> vs current {p.currentExpected.toFixed(1)} (<span className={gain > 0 ? "good" : ""}>{gain >= 0 ? "+" : ""}{gain.toFixed(1)}</span>) · {p.model}
-        {hawks.action ? ` · today's lineup: ${statusLabel(hawks.action.status)}` : p.moves.length ? "" : " · no moves needed"}
+        {p.games} NBA games{day.stale ? ` on ${p.date}` : ""} · best lineup <b className="num">{p.expected.toFixed(1)}</b> vs current {p.currentExpected.toFixed(1)} (<span className={gain > 0 ? "good" : ""}>{gain >= 0 ? "+" : ""}{gain.toFixed(1)}</span>) · {p.model}
+        {hawks.action ? ` · ${day.stale ? "that day's" : "today's"} lineup: ${statusLabel(hawks.action.status)}` : p.moves.length ? "" : " · no moves needed"}
       </p>
       {p.moves.length > 0 && <p><b>Moves:</b> {p.moves.map((m) => `${m.name} ${m.from}→${m.to}`).join("; ")}</p>}
       {p.matchup ? <p>{matchupLine(p.matchup)} · <b className="good">P(win) {(100 * p.matchup.pWin).toFixed(0)}%</b></p> : p.matchupNote ? <p className="muted">Matchup odds: {p.matchupNote}</p> : null}

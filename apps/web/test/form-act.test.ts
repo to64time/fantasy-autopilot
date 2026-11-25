@@ -6,25 +6,32 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { redirect } from "next/navigation";
-import { describe, expect, it } from "vitest";
+import { notFound, redirect } from "next/navigation";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type FormAction, actUrl, runFormAction, sameSite } from "../lib/act";
 import { FORM_ACTIONS } from "../lib/act-registry";
+import { sessionValue } from "../lib/session";
 
 const form = (fields: Record<string, string>) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(fields)) f.set(k, v);
   return f;
 };
-const site = new Headers({ origin: "https://fa.example.com" });
+const SECRET = "test-site-secret";
+const signedIn = `fa_session=${await sessionValue(SECRET)}`;
+const site = new Headers({ origin: "https://fa.example.com", cookie: `other=1; ${signedIn}` });
 const hosts = ["fa.example.com"];
 const actions: Record<string, FormAction> = {
   goes: async () => redirect("/l/hawks/brainstorm?flash=Liked&tone=good"),
   returns: async () => undefined,
   breaks: async () => {
-    throw new Error("the database is asleep");
+    throw new Error("the database is asleep at postgres://user:pw@host");
   },
+  missing: async () => notFound(),
 };
+
+beforeAll(() => vi.stubEnv("SITE_SECRET", SECRET));
+afterAll(() => vi.unstubAllEnvs());
 
 describe("a button posted to /api/act/<name>", () => {
   it("follows the action's own redirect as a 303", async () => {
@@ -32,10 +39,35 @@ describe("a button posted to /api/act/<name>", () => {
   });
   it("goes back to the form's page when the action returns, and with a flash when it fails", async () => {
     expect(await runFormAction("returns", form({ back: "/l/hypeseason/settings" }), site, hosts, actions)).toEqual({ status: 303, location: "/l/hypeseason/settings" });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const broke = await runFormAction("breaks", form({ back: "/exceptions" }), site, hosts, actions);
     expect(broke.status).toBe(303);
-    expect(broke.location).toMatch(/^\/exceptions\?flash=Not\+saved%3A\+the\+database\+is\+asleep/);
+    expect(broke.location).toMatch(/^\/exceptions\?flash=Not\+saved%3A\+an\+error\+on\+the\+site/);
     expect(broke.location).toMatch(/tone=bad/);
+    // The error's own text stays in the site's log, never in the URL (audit BUG-201).
+    expect(broke.location).not.toMatch(/asleep|postgres/);
+    expect(String(logged.mock.calls[0]?.[0])).toMatch(/breaks.*the database is asleep/);
+    logged.mockRestore();
+  });
+  it("says a league or move that no longer exists in plain words, not Next's error code (audit BUG-201)", async () => {
+    const r = await runFormAction("missing", form({ back: "/l/gone/settings" }), site, hosts, actions);
+    expect(r.status).toBe(303);
+    expect(r.location).toMatch(/^\/l\/gone\/settings\?flash=Not\+saved%3A\+that\+league\+or\+move\+no\+longer\+exists/);
+    expect(decodeURIComponent(r.location!)).not.toMatch(/NEXT_|404/);
+  });
+  it("runs nothing without a valid session cookie: the sign-in page, back to the form's page (audit BUG-203)", async () => {
+    let ran = 0;
+    const counted: Record<string, FormAction> = { counts: async () => void ran++ };
+    for (const cookie of [undefined, "fa_session=forged", "other=1"]) {
+      const h = new Headers({ origin: "https://fa.example.com", ...(cookie ? { cookie } : {}) });
+      expect(await runFormAction("counts", form({ back: "/l/hawks/league?team=MIA" }), h, hosts, counted)).toEqual({ status: 303, location: "/login?next=%2Fl%2Fhawks%2Fleague" });
+    }
+    vi.stubEnv("SITE_SECRET", "");
+    expect((await runFormAction("counts", form({ back: "/" }), site, hosts, counted)).location).toBe("/login?next=%2F");
+    vi.stubEnv("SITE_SECRET", SECRET);
+    expect(ran).toBe(0);
+    expect(await runFormAction("counts", form({ back: "/" }), site, hosts, counted)).toEqual({ status: 303, location: "/" });
+    expect(ran).toBe(1);
   });
   it("asks for a reload on a name it does not know, and never runs an object's own keys", async () => {
     for (const name of ["noSuchAction", "constructor", "__proto__", "toString"]) {

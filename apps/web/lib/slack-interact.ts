@@ -10,6 +10,7 @@
  */
 import { type Db, applyDecision } from "@fa/db";
 import { approvalSecretProblem, tokenActionIds, verifyApproval, verifySlackSignature } from "@fa/notify";
+import { refusedText, screenDecision } from "./decide";
 import { staleExecutorLine, wakeExecutors, wakeLine } from "./wake";
 
 export interface SlackInteractDeps {
@@ -59,6 +60,8 @@ export async function slackInteract(req: Request, deps: SlackInteractDeps): Prom
   } catch {
     return new Response("bad payload", { status: 400 });
   }
+  // Signed but not an object (`null`, a number, a list): a 400, not a 500 (audit BUG-202).
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return new Response("bad payload", { status: 400 });
   const responseUrl = slackResponseUrl(payload.response_url);
   const reply = async (text: string) => {
     if (!responseUrl) {
@@ -78,7 +81,8 @@ export async function slackInteract(req: Request, deps: SlackInteractDeps): Prom
     }
   };
 
-  const value = payload.actions?.[0]?.value ?? "";
+  const first = Array.isArray(payload.actions) ? payload.actions[0] : undefined;
+  const value = typeof first?.value === "string" ? first.value : "";
   const token = value.split("/a/")[1] ?? value;
   const v = verifyApproval(secret, token, deps.now);
   if (!v.ok) {
@@ -89,12 +93,19 @@ export async function slackInteract(req: Request, deps: SlackInteractDeps): Prom
   deps.defer(async () => {
     try {
       const d = deps.db();
-      const r = await applyDecision(d, { actionIds: tokenActionIds(v.token), decision: v.token.decision, actor: "kyle:slack" });
+      // The site's own pre-check (audit BUG-198): an Approve the executor would fail is refused, the move stays waiting.
+      const screen = await screenDecision(d, tokenActionIds(v.token), v.token.decision, deps.now ?? new Date());
+      if (!screen.allowed.length) {
+        await reply(refusedText(screen.refused));
+        return;
+      }
+      const notApproved = screen.refused.length ? ` ${refusedText(screen.refused)}` : "";
+      const r = await applyDecision(d, { actionIds: screen.allowed, decision: v.token.decision, actor: "kyle:slack" });
       const approved = r.outcomes.filter((o) => o.ok && o.status === "submitted").map((o) => o.actionId);
       const wake = await (deps.wake ?? wakeExecutors)(d, approved);
       const text = r.applied
-        ? `Recorded ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""}${r.outcomes.length > r.applied ? ` (${r.outcomes.length - r.applied} already handled)` : ""}.${wakeLine(approved.length, wake.woken.length)}${await staleExecutorLine(d, approved, wake.woken)}`
-        : `Already handled (${r.outcomes.map((o) => o.reason ?? "ok").join(", ")}).`;
+        ? `Recorded ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""}${r.outcomes.length > r.applied ? ` (${r.outcomes.length - r.applied} already handled)` : ""}.${notApproved}${wakeLine(approved.length, wake.woken.length)}${await staleExecutorLine(d, approved, wake.woken)}`
+        : `Already handled (${r.outcomes.map((o) => o.reason ?? "ok").join(", ")}).${notApproved}`;
       await reply(text);
     } catch (e) {
       log(`slack interact: recording ${v.token.decision} failed: ${(e as Error).message}`);

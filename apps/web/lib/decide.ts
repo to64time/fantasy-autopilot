@@ -10,7 +10,7 @@
  */
 import { type ActionType, type ApprovalDecision, executionPolicy } from "@fa/core";
 import { type Db, type LeagueSettings, actions, applyDecision, settingsInForce, transition } from "@fa/db";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { statusLabel, when } from "./format";
 import { staleExecutorLine, wakeExecutors, wakeLine } from "./wake";
 
@@ -33,25 +33,63 @@ export async function ladderCheck(db: Db, leagueIds: readonly string[]): Promise
   return (leagueId, type) => canRunType(byLeague.get(leagueId) ?? {}, type);
 }
 
+/**
+ * Why an Approve of this row is refused, or nothing when it may go ahead (audit BUG-012, BUG-148, BUG-198): its approval
+ * ran out (the Hawks' lineup after the first tip-off), or the ladder in force no longer lets an executor run its type.
+ * Either way the executor would fail it, so the row stays as it is, for Done, Skip or the period's expiry. Only a row
+ * still waiting is checked: the ledger reports any other as already handled.
+ */
+export function approveRefusal(row: { type: string; status: string; approvalExpiresAt: Date | null }, settings: Pick<LeagueSettings, "automation">, now: Date): string | undefined {
+  if (row.status !== "proposed" && row.status !== "awaiting_approval") return undefined;
+  const byHand = "Make it on the platform yourself and tap Done, or Skip it.";
+  if (row.approvalExpiresAt && row.approvalExpiresAt.getTime() <= now.getTime()) return `Not approved: the time to approve this move ran out (${when(row.approvalExpiresAt, now)}), so no executor would make it. ${byHand}`;
+  if (!canRunType(settings, row.type)) return `Not approved: this kind of move is not on the ladder (level ${settings.automation?.[row.type as ActionType] ?? "unset"}), so no executor would make it. ${byHand}`;
+  return undefined;
+}
+
+/**
+ * The one pre-check before a decision reaches the ledger, for the site's buttons, the alert's link and Slack's button
+ * (audit BUG-198: the link and Slack used to skip it, answered "Recorded: approve", and the executor then failed the
+ * row): an Approve goes ahead only for the moves `approveRefusal` passes. Every other decision, and a move that does not
+ * exist (the ledger says so), passes untouched.
+ */
+export async function screenDecision(db: Db, actionIds: readonly string[], decision: ApprovalDecision, now: Date): Promise<{ allowed: string[]; refused: Array<{ actionId: string; text: string }> }> {
+  const ids = [...new Set(actionIds)];
+  if (decision !== "approve" || !ids.length) return { allowed: ids, refused: [] };
+  const rows = await db.select({ id: actions.id, leagueId: actions.leagueId, type: actions.type, status: actions.status, approvalExpiresAt: actions.approvalExpiresAt }).from(actions).where(inArray(actions.id, ids));
+  const settings = new Map<string, LeagueSettings>();
+  for (const leagueId of new Set(rows.map((r) => r.leagueId))) settings.set(leagueId, (await settingsInForce(db, leagueId)).settings);
+  const allowed: string[] = [];
+  const refused: Array<{ actionId: string; text: string }> = [];
+  for (const id of ids) {
+    const row = rows.find((r) => r.id === id);
+    const text = row ? approveRefusal(row, settings.get(row.leagueId) ?? {}, now) : undefined;
+    if (text) refused.push({ actionId: id, text });
+    else allowed.push(id);
+  }
+  return { allowed, refused };
+}
+
+/** The refused moves of a screened Approve in a line: the reason, or how many and each distinct reason. */
+export function refusedText(refused: ReadonlyArray<{ text: string }>): string {
+  if (!refused.length) return "";
+  const reasons = [...new Set(refused.map((r) => r.text))].join(" ");
+  return refused.length === 1 ? reasons : `${refused.length} moves not approved. ${reasons}`;
+}
+
 export async function decideFromSite(db: Db, input: { actionId: string; decision: ApprovalDecision; now?: Date }, deps: { wake?: typeof wakeExecutors } = {}): Promise<{ ok: boolean; text: string }> {
   const [row] = await db.select({ id: actions.id, leagueId: actions.leagueId, type: actions.type, status: actions.status, approvalExpiresAt: actions.approvalExpiresAt }).from(actions).where(eq(actions.id, input.actionId));
   if (!row) return { ok: false, text: "That move no longer exists." };
   const waiting = row.status === "proposed" || row.status === "awaiting_approval";
-  // An approval that ran out (the Hawks' lineup after the first tip-off): the executor would fail it, so it is refused
-  // here and the row stays as it is, for Skip or the period's expiry (audit BUG-148: it answered "Approved").
-  if (waiting && input.decision === "approve" && row.approvalExpiresAt && row.approvalExpiresAt.getTime() <= (input.now ?? new Date()).getTime()) {
-    return { ok: false, text: `Not approved: the time to approve this move ran out (${when(row.approvalExpiresAt, input.now ?? new Date())}), so no executor would make it. Make it on the platform yourself and tap Done, or Skip it.` };
+  // An approval that ran out or a type off the ladder: refused here, the row stays as it is (audit BUG-012, BUG-148).
+  if (input.decision === "approve") {
+    const { refused } = await screenDecision(db, [row.id], "approve", input.now ?? new Date());
+    if (refused[0]) return { ok: false, text: refused[0].text };
   }
-  if (waiting && (input.decision === "approve" || input.decision === "done")) {
-    const { settings } = await settingsInForce(db, row.leagueId);
-    if (input.decision === "approve" && !canRunType(settings, row.type)) {
-      return { ok: false, text: `Not approved: this kind of move is not on the ladder (level ${settings.automation?.[row.type] ?? "unset"}), so no executor would make it. Make it on the platform yourself and tap Done, or Skip it.` };
-    }
-    if (input.decision === "done") {
-      // Made by hand from the site: the row becomes a by-hand move first (the only status Done takes), then done.
-      const t = await transition(db, { actionId: row.id, from: row.status, to: "alerted", actor: SITE_ACTOR, note: "made by hand: marked done on the site" });
-      if (!t.ok) return { ok: false, text: `That move was already handled: it is ${statusLabel(t.reason === "status-mismatch" ? (t.current ?? "unknown") : "unknown")}.` };
-    }
+  if (waiting && input.decision === "done") {
+    // Made by hand from the site: the row becomes a by-hand move first (the only status Done takes), then done.
+    const t = await transition(db, { actionId: row.id, from: row.status, to: "alerted", actor: SITE_ACTOR, note: "made by hand: marked done on the site" });
+    if (!t.ok) return { ok: false, text: `That move was already handled: it is ${statusLabel(t.reason === "status-mismatch" ? (t.current ?? "unknown") : "unknown")}.` };
   }
   const r = await applyDecision(db, { actionIds: [input.actionId], decision: input.decision, actor: SITE_ACTOR });
   const o = r.outcomes[0];

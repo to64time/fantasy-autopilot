@@ -158,6 +158,26 @@ describe("Slack's buttons (audit BUG-038, BUG-040)", () => {
     await close();
   });
 
+  it("answers a signed payload that is not an object with a 400, and a button value that is not text as a bad link (audit BUG-202)", async () => {
+    const { db, close, status } = await waiting();
+    vi.stubEnv("SLACK_SIGNING_SECRET", SIGNING);
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    const signed = (payload: string) => {
+      const raw = `payload=${encodeURIComponent(payload)}`;
+      const ts = String(Math.floor(Date.now() / 1000));
+      const sig = `v0=${createHmac("sha256", SIGNING).update(`v0:${ts}:${raw}`).digest("hex")}`;
+      return new Request("https://site.test/api/slack/interact", { method: "POST", body: raw, headers: { "x-slack-request-timestamp": ts, "x-slack-signature": sig } });
+    };
+    const s = slackDeps(db);
+    for (const p of ["null", "3", "\"x\"", "[]"]) expect((await slackInteract(signed(p), s.deps)).status, p).toBe(400);
+    expect(s.deferred).toHaveLength(0);
+    expect((await slackInteract(signed(JSON.stringify({ actions: [{ value: 42 }], response_url: RESPONSE_URL })), s.deps)).status).toBe(200);
+    await s.runDeferred();
+    expect(s.posts.map((p) => p.body.text)).toEqual([expect.stringMatching(/^Link /)]);
+    expect(await status()).toBe("awaiting_approval");
+    await close();
+  });
+
   it("replies only on Slack's own webhook host; without one the decision is still recorded and logged", async () => {
     expect(slackResponseUrl(RESPONSE_URL)).toBe(RESPONSE_URL);
     for (const x of ["http://hooks.slack.com/actions/x", "https://evil.example/actions", "https://hooks.slack.com.evil.example/x", "not a url", undefined]) expect(slackResponseUrl(x)).toBeUndefined();
@@ -170,6 +190,57 @@ describe("Slack's buttons (audit BUG-038, BUG-040)", () => {
     expect(await status()).toBe("cancelled");
     expect(s.posts).toEqual([]);
     expect(s.logs[0]).toMatch(/not Slack's host.*Recorded reject/);
+    await close();
+  });
+});
+
+describe("the link and Slack Approve check the ladder and the approval time, as the site does (audit BUG-198)", () => {
+  /** A lineup alerted for Approve, then its type lowered to observe (off the ladder), and one whose approval ran out. */
+  async function lowered() {
+    const h = await waiting();
+    await h.db.update(leagues).set({ settings: { automation: { set_lineup: "observe" } } });
+    const late = await recordIntent(h.db, { leagueId: "hypeseason", period: { season: 2026, week: 9 }, type: "set_lineup", payload: { lineup: [1] }, actor: "planner", approvalExpiresAt: new Date(Date.now() - 60_000) });
+    await transition(h.db, { actionId: late.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    const statusOf = async (id: string) => (await h.db.select().from(actions)).find((a) => a.id === id)!.status;
+    return { ...h, late: late.action.id, statusOf };
+  }
+
+  it("the alert's link refuses an Approve the executor would fail, says why, and leaves the row waiting", async () => {
+    const { db, close, id, late, statusOf } = await lowered();
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    const tap = async (actionId: string, decision: "approve" | "reject" = "approve") => POST(new Request("https://site.test/a/x", { method: "POST" }), ctx(signApproval(SECRET, { actionId, decision, expiresAt: inHour() })));
+    const off = await tap(id);
+    expect(off.status).toBe(409);
+    expect(await off.text()).toMatch(/^Not approved: this kind of move is not on the ladder \(level observe\)/);
+    expect(await statusOf(id)).toBe("awaiting_approval");
+    await db.update(leagues).set({ settings: { automation: { set_lineup: "recommend" } } });
+    const ranOut = await tap(late);
+    expect(ranOut.status).toBe(409);
+    expect(await ranOut.text()).toMatch(/^Not approved: the time to approve this move ran out/);
+    expect(await statusOf(late)).toBe("awaiting_approval");
+    // Reject (Skip) still works on it, and the in-time move is approved now that its type is back on the ladder.
+    expect((await tap(late, "reject")).status).toBe(200);
+    expect(await statusOf(late)).toBe("cancelled");
+    expect((await tap(id)).status).toBe(200);
+    expect(await statusOf(id)).toBe("submitted");
+    await close();
+  });
+
+  it("Slack's Approve refuses it the same way and replies why", async () => {
+    const { db, close, id, late, statusOf } = await lowered();
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    vi.stubEnv("SLACK_SIGNING_SECRET", SIGNING);
+    const s = slackDeps(db);
+    await slackInteract(slackRequest(signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: inHour() })), s.deps);
+    await s.runDeferred();
+    expect(s.posts[0]!.body.text).toMatch(/^Not approved: this kind of move is not on the ladder \(level observe\)/);
+    expect(await statusOf(id)).toBe("awaiting_approval");
+    await db.update(leagues).set({ settings: { automation: { set_lineup: "recommend" } } });
+    const t = slackDeps(db);
+    await slackInteract(slackRequest(signApproval(SECRET, { actionId: late, decision: "approve", expiresAt: inHour() })), t.deps);
+    await t.runDeferred();
+    expect(t.posts[0]!.body.text).toMatch(/^Not approved: the time to approve this move ran out/);
+    expect(await statusOf(late)).toBe("awaiting_approval");
     await close();
   });
 });

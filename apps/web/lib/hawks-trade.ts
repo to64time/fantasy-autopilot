@@ -53,6 +53,18 @@ export function capView(page: FodsCapPage, cap: Cap): CapView | undefined {
   return { sheet, disagreements, stepienGaps: stepienGaps(cap, picks), contracts: page.units.flatMap((u) => u.contracts) };
 }
 
+/**
+ * The contracts and the Stepien check from the page itself (audit BUG-179): neither needs FODS's payroll total, which
+ * `capView` needs for the sheet. `stepien` is left out (not checked) when the ruleset has no cap block or its cap does
+ * not apply the rule; `through` is the last draft the check covers.
+ */
+export function capFacts(page: FodsCapPage, cap: Cap | undefined): { contracts: FodsContract[]; stepien?: { gaps: Array<[number, number]>; through: number } } {
+  const contracts = page.units.flatMap((u) => u.contracts);
+  if (!cap?.picks.stepien) return { contracts };
+  const picks: DraftPick[] = page.picks.map((p) => ({ year: p.year, round: p.round, from: p.from }));
+  return { contracts, stepien: { gaps: stepienGaps(cap, picks), through: Number(cap.season.slice(0, 4)) + cap.picks.yearsOut } };
+}
+
 export const pickKey = (p: { year: number; round: 1 | 2; from: string }) => `${p.year}|${p.round}|${p.from}`;
 
 /** The worker's `HawksDynasty` as stored on a plan or a team-values snapshot. */

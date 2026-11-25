@@ -13,7 +13,7 @@ import { latestNbaDepth, latestNbaInjuries, type NbaPlayerGame, parseCsv, parseN
 import type { NbaFit } from "@fa/models";
 import { DEPTH_RANK_MINUTES, type NbaIdCrosswalk, type RosPlayerInput, gradeNbaDynastyTrade, gradeNbaTrade, nbaAppearances, nbaRestOfSeason, resolveNbaIds } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
-import { capView, contractFor, dynastyAssets, feeTableRows, franchiseKey, gradeHawksTrade, normName, pickKey, pickOwnerRanks } from "../lib/hawks-trade";
+import { capFacts, capView, contractFor, dynastyAssets, feeTableRows, franchiseKey, gradeHawksTrade, normName, pickKey, pickOwnerRanks } from "../lib/hawks-trade";
 import { askRead } from "../lib/reads";
 
 const root = new URL("../../../", import.meta.url).pathname;
@@ -289,6 +289,20 @@ describe("matching names and the cap view", () => {
     expect(v.stepienGaps).toEqual([]);
     expect(v.contracts).toHaveLength(17);
     expect(v.sheet.fee).toBe(41.76);
+  });
+
+  it("checks Stepien and lists the contracts without FODS's payroll total, and says 'not checked' without a cap (audit BUG-179)", () => {
+    const noTotal = { ...myTeam, payroll: undefined };
+    expect(capView(noTotal, ruleset.cap!)).toBeUndefined();
+    const facts = capFacts(noTotal, ruleset.cap);
+    expect(facts.contracts).toHaveLength(17);
+    expect(facts.stepien).toEqual({ gaps: [], through: Number(ruleset.cap!.season.slice(0, 4)) + ruleset.cap!.picks.yearsOut });
+    // No 1st-round picks at all: every pair of drafts is a gap, never "met".
+    const noFirsts = capFacts({ ...noTotal, picks: noTotal.picks.filter((p) => p.round !== 1) }, ruleset.cap);
+    expect(noFirsts.stepien!.gaps.length).toBeGreaterThan(0);
+    // A ruleset without a cap block (or one that does not apply Stepien): not checked, the contracts still listed.
+    expect(capFacts(noTotal, undefined)).toEqual({ contracts: facts.contracts });
+    expect(capFacts(noTotal, { ...ruleset.cap!, picks: { ...ruleset.cap!.picks, stepien: false } }).stepien).toBeUndefined();
   });
 });
 

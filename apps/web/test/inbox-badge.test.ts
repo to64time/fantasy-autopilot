@@ -14,7 +14,7 @@ const holder = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/lib/db", () => ({ db: () => holder.db }));
 // The client components are stand-ins: the badge prints the count it was given.
 vi.mock("@/components/EnablePush", () => ({ AppBadge: ({ count }: { count?: number }) => React.createElement("i", { "data-badge": String(count) }) }));
-vi.mock("@/components/NavLinks", () => ({ NavLinks: () => null }));
+vi.mock("@/components/NavLinks", () => ({ NavLinks: ({ links }: { links: Array<{ label: string }> }) => React.createElement("i", { "data-links": links.map((l) => l.label).join("|") }) }));
 vi.mock("@/components/TodoList", () => ({ TodoList: ({ needsYou }: { needsYou: unknown[] }) => React.createElement("i", { "data-needs": String(needsYou.length) }) }));
 vi.mock("@/components/Flash", () => ({ Flash: () => null }));
 const { Inbox } = await import("../components/Inbox");
@@ -39,6 +39,9 @@ describe("the inbox's app badge (audit BUG-149)", () => {
     expect(hawks).toContain('data-needs="1"'); // the tab lists the Hawks' one
     expect(hawks).toContain('data-badge="3"'); // the icon counts all three
     expect(renderToStaticMarkup(await Inbox({ sp: {} }))).toContain('data-badge="3"');
+    // The team tabs' INBOX count is the all-league one on every inbox tab, as on the team pages (audit BUG-231).
+    expect(hawks).toContain("INBOX · 3");
+    expect(renderToStaticMarkup(await Inbox({ sp: {} }))).toContain("INBOX · 3");
     await close();
   });
 });

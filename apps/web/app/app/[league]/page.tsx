@@ -4,16 +4,15 @@ import type { TradeIdea } from "@fa/decisions";
 import { type LeagueSettings, type RegisteredLeague, actions, leagues } from "@fa/db";
 import type { LeagueTalk } from "@fa/planner/nba-league-talk";
 import { conferenceRace, raceWindow } from "@fa/planner/nba-race";
-import { requireRuleset } from "@fa/rules";
 import type { HawksContractsSnapshot } from "@/lib/contracts";
 import type { HawksOffseasonSnapshot } from "@/lib/offseason";
-import { latestSnapshot, leagueOr404, teamName, todo } from "@/lib/data";
+import { latestSnapshot, latestSnapshotWithList, leagueOr404, teamName, todo } from "@/lib/data";
 import { db } from "@/lib/db";
 import { pct, periodLabel, pts, signed, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
 import { type HawksLeagueSnapshot, deadlinesFrom, hawksTradeRows, openLeagueIdeas } from "@/lib/hawks-league";
 import { KIND_LABEL } from "@/lib/league-talk";
-import { type NflPlan, opponentOf, playoffTable, sortLineup } from "@/lib/nfl";
+import { type NflPlan, lineupRowToShow, opponentOf, playoffRace, sortLineup } from "@/lib/nfl";
 import { siteClock, siteDay, siteStamp } from "@/lib/site-time";
 import type { TodoItem } from "@/lib/todo";
 import {
@@ -28,9 +27,11 @@ import {
   dayFlag,
   daysTo,
   games,
+  hawksPlanView,
   millions,
   lastName,
   lineupState,
+  liveInjuryList,
   lotteryLine,
   myInjuries,
   nflInjuries,
@@ -40,6 +41,7 @@ import {
   shortDate,
   shortTitle,
   standingsAround,
+  storedRuleset,
   talkForMe,
   teamColor,
   teamLabel,
@@ -110,7 +112,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
     latestSnapshot<{ page: FodsCapPage; ruleset: unknown }>(l.id, "fods-my-team"),
     latestSnapshot<HawksContractsSnapshot>(l.id, "hawks-contracts"),
     latestSnapshot<HawksLeagueSnapshot>(l.id, "hawks-league"),
-    latestSnapshot<{ rows: InjuryRow[] }>(l.id, "nba-injuries-live"),
+    latestSnapshot<unknown>(l.id, "nba-injuries-live"),
     latestSnapshot<LeagueTalk>(l.id, "hawks-league-talk"),
     latestSnapshot<HawksOffseasonSnapshot>(l.id, "hawks-offseason"),
   ]);
@@ -120,7 +122,9 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
   const s = leagueSnap?.payload;
   const myTeamId = plan?.teamId ?? s?.myTeamId ?? l.platformTeamId ?? undefined;
 
-  const cap = capSnap ? capSummary({ page: capSnap.payload.page, cap: requireRuleset(capSnap.payload.ruleset).cap, fetchedAt: capSnap.fetchedAt, now }) : undefined;
+  // The read's stored rules, never thrown on (audit section 5, item 9): without them the salaries are not drawn.
+  const capRules = capSnap ? storedRuleset(capSnap.payload.ruleset, "fods-my-team read") : undefined;
+  const cap = capSnap && capRules ? capSummary({ page: capSnap.payload.page, cap: capRules.cap, fetchedAt: capSnap.fetchedAt, now }) : undefined;
   const deadlines = [...deadlinesFrom(s?.calendar, today())].sort((a, b) => a.date.localeCompare(b.date));
   const segs = board ? callSegments(board.payload.cards) : [];
   let ideas: NonNullable<typeof s>["ideas"] = [];
@@ -133,7 +137,11 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
   }
   const top = ideas[0];
 
-  const hurt = injuries ? myInjuries([...starters, ...bench], injuries.payload.rows) : [];
+  // A failed ESPN read stores an error and no rows (audit BUG-162): say so, and show the newest list that has rows.
+  const newestList = injuries ? liveInjuryList(injuries.payload) : undefined;
+  const lastGood = newestList?.error ? await latestSnapshotWithList<unknown>(l.id, "nba-injuries-live", "rows") : undefined;
+  const injuryRows: InjuryRow[] = lastGood ? liveInjuryList(lastGood.payload).rows : newestList?.rows ?? [];
+  const hurt = myInjuries([...starters, ...bench], injuryRows);
   const myIds = new Set<string>([...(plan?.roster ?? []).map((p) => p.id), ...starters.flatMap((p) => (p.id ? [p.id] : [])), ...bench.flatMap((p) => (p.id ? [p.id] : []))]);
   const news = talk ? talkForMe(talk.payload, myTeamId, myIds, 2) : undefined;
   const table = s?.standings?.length ? standingsAround(s.standings, myTeamId) : undefined;
@@ -141,6 +149,8 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
   const race = s?.standings?.length ? conferenceRace(s.standings, myTeamId) : undefined;
   const gap = race ? raceGap(race) : undefined;
   const lottery = race ? lotteryLine(race) : undefined;
+  // Yesterday's plan is the last plan, not tonight's (audit BUG-167).
+  const day = plan ? hawksPlanView(plan, hawks?.action, now) : undefined;
   const m = plan?.matchup;
   const short = (id: string | undefined) => plan?.teams?.find((t) => t.id === id)?.shortName;
 
@@ -175,7 +185,7 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
             </div>
             {cap.stale ? <p className="note-line warn">FODS has not been read since: its cookie needs a refresh.</p> : null}
           </>
-        ) : <p className="empty">No salaries yet: they come from FODS once its cookie is on Trigger.dev.</p>}
+        ) : <p className="empty">{capSnap && !capRules ? `Salaries read ${when(capSnap.fetchedAt)}, but the rules stored with them no longer load: the next FODS read stores them again.` : "No salaries yet: they come from FODS once its cookie is on Trigger.dev."}</p>}
         {segs.length ? (
           <div>
             <div className="segbar" role="img" aria-label={`Contracts board: ${segs.map((x) => `${x.count} ${x.words}`).join(", ")}`}>
@@ -202,8 +212,8 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
       </section>
 
       <section className="stack-sm" aria-labelledby="tonight">
-        <h2 id="tonight" className="sec-h">Tonight</h2>
-        {!plan ? <p className="empty">No daily plan yet: the 9 AM run writes one.</p> : (
+        <h2 id="tonight" className="sec-h">{day?.heading ?? "Tonight"}</h2>
+        {!plan || !day ? <p className="empty">No daily plan yet: the 9 AM run writes one.</p> : (
           <>
             {m ? (
               <Scorebug
@@ -212,16 +222,14 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
                 foot={[`WIN ${pct(m.pWin)}`, `${m.periodLabel ? `PERIOD ${m.periodLabel.toUpperCase()}` : m.dates.join(" + ")} · PROJECTED`]}
               />
             ) : plan.matchupNote ? <p className="muted">Matchup odds: {plan.matchupNote}</p> : null}
-            <p className={`note-line ${hawks?.action?.status === "confirmed" ? "good" : hawks?.action?.status === "failed" ? "bad" : "muted"}`}>
-              {hawks?.action ? `Lineup ${lineupState(hawks.action.status, "Fantrax")}${hawks.action.updatedAt ? ` at ${siteClock(hawks.action.updatedAt)}` : ""}` : plan.moves.length ? "Lineup changes planned" : "No lineup change needed"} · {plan.games} NBA games today
-            </p>
+            <p className={`note-line ${day.tone}`}>{day.line}</p>
             <ul className="prows">
               {starters.map((p) => {
                 const flag = dayFlag(p);
                 return (
                   <li key={`${p.slot}-${p.name}`} className={`prow ${flag === "no game" ? "dim" : ""}`}>
                     <span className="slot">{p.slot}</span>
-                    <span className="who"><b>{p.name}</b><span>{p.note.split(":")[0]} · {flag === "no game" ? "no game today" : p.tipoff ? `tips ${siteClock(p.tipoff)}` : "–"}</span></span>
+                    <span className="who"><b>{p.name}</b><span>{p.note.split(":")[0]} · {flag === "no game" ? `no game ${day.stale ? "that day" : "today"}` : p.tipoff ? `tips ${day.stale ? siteStamp(p.tipoff) : siteClock(p.tipoff)}` : "–"}</span></span>
                     {flag && flag !== "no game" ? <span className="flag">{flag}</span> : null}
                     <span className="proj">{p.expected.toFixed(1)}</span>
                   </li>
@@ -246,7 +254,8 @@ async function HawksTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] 
               </li>
             ))}
           </ul>
-        ) : <p className="empty">{injuries ? "None of your players is on ESPN's injury list." : "ESPN's injury list has not been read yet."}</p>}
+        ) : newestList?.error && !lastGood ? null : <p className="empty">{injuries ? "None of your players is on ESPN's injury list." : "ESPN's injury list has not been read yet."}</p>}
+        {newestList?.error ? <p className="note-line warn">ESPN&apos;s injury list could not be read ({newestList.error}){lastGood ? `: this is the list read ${when(lastGood.fetchedAt)}` : ""}.</p> : null}
         {plan?.unmatched.length ? <p className="notes">Not on ESPN's list to check: {plan.unmatched.join(", ")}.</p> : null}
         {news?.posts.length ? news.posts.map((p) => {
           const t = plainSlack(p.text);
@@ -329,7 +338,7 @@ async function NflTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] })
   const myTeam = l.registry?.myTeam ?? null;
   const opp = opponentOf(l.registry, week);
 
-  const deadline = plan?.ruleset ? requireRuleset(plan.ruleset).trades?.deadline ?? undefined : undefined;
+  const deadline = plan?.ruleset ? storedRuleset(plan.ruleset, "plan")?.trades?.deadline ?? undefined : undefined;
   const left = deadline ? daysTo(today(), deadline) : undefined;
   let ideas: TradeIdea[] = [];
   if (ideasSnap) {
@@ -344,15 +353,17 @@ async function NflTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] })
   }
   const top = ideas[0];
 
-  const [lineupRow] = plan
-    ? await db().select({ status: actions.status, updatedAt: actions.updatedAt }).from(actions).where(and(eq(actions.leagueId, l.id), eq(actions.type, "set_lineup"), eq(actions.periodKey, plan.periodKey))).orderBy(desc(actions.updatedAt)).limit(1)
-    : [];
+  // An open lineup first, then the newest saved one, then the newest that ended (audit BUG-231).
+  const lineupRow = plan
+    ? lineupRowToShow(await db().select({ status: actions.status, updatedAt: actions.updatedAt }).from(actions).where(and(eq(actions.leagueId, l.id), eq(actions.type, "set_lineup"), eq(actions.periodKey, plan.periodKey))).orderBy(desc(actions.updatedAt)).limit(50))
+    : undefined;
   const lineup = plan ? sortLineup(plan) : [];
   const starters = lineup.filter((x) => x.slot !== "BN" && x.slot !== "IR");
   const bench = lineup.filter((x) => x.slot === "BN" || x.slot === "IR");
   const hurt = plan ? nflInjuries(plan) : [];
   const odds = plan?.playoffs;
-  const race = odds ? playoffTable(odds, myTeam).rows.slice(0, 8) : [];
+  // The top eight, and Kyle's row after a gap when he is not among them (audit BUG-231).
+  const race = odds ? playoffRace(odds, myTeam) : [];
   const stale = snap ? Date.now() - snap.fetchedAt.getTime() > PLAN_STALE_MS : false;
   const myName = teamName(l, myTeam ?? undefined);
   const oppName = opp !== undefined ? teamName(l, opp) : "Opponent";
@@ -445,7 +456,7 @@ async function NflTeam({ l, needs }: { l: RegisteredLeague; needs: TodoItem[] })
             ) : null}
             <ul className="prows">
               {race.map((t) => (
-                <li key={t.team} className={`prow ${t.team === myTeam ? "me" : ""}`} style={{ background: t.team === myTeam ? "var(--surface-2)" : undefined }}>
+                <li key={t.team} className={`prow ${t.team === myTeam ? "me" : ""}`} style={{ background: t.team === myTeam ? "var(--surface-2)" : undefined, marginTop: t.gapBefore ? 8 : 0 }}>
                   <span className="who"><b style={{ fontWeight: t.team === myTeam ? 700 : 500 }}>{teamName(l, t.team)}</b></span>
                   <span className="bar" aria-hidden="true"><span style={{ width: `${Math.round(100 * t.playoff)}%` }} /></span>
                   <span style={{ width: 44, textAlign: "right", fontWeight: t.team === myTeam ? 700 : 400 }}>{pct(t.playoff)}</span>

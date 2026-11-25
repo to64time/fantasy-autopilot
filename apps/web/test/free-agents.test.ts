@@ -7,7 +7,7 @@ import { actions, leagues, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import type { FreeAgentPick } from "@fa/planner/nba-free-agents";
 import { eq } from "drizzle-orm";
-import { draftableRoutes, likeFreeAgent, likedFreeAgents, signingDrafts } from "../lib/free-agents";
+import { draftableRoutes, likeFreeAgent, likedFreeAgents, signingDrafts, starterLineText } from "../lib/free-agents";
 
 const pick = (over: Partial<FreeAgentPick> = {}): FreeAgentPick => ({
   id: "0abcd",
@@ -29,6 +29,14 @@ const pick = (over: Partial<FreeAgentPick> = {}): FreeAgentPick => ({
   best: "g-league",
   flags: [],
   ...over,
+});
+
+describe("the stash list's starter line", () => {
+  it("says when it comes from a partial league map", () => {
+    expect(starterLineText({ starterLine: 1712.4 })).toBe(" (the starter line: 1,712)");
+    expect(starterLineText({ starterLine: 1712.4, starterLinePartial: { read: 24, of: 30 } })).toBe(" (the starter line: 1,712, from a partial league map: 24 of 30 teams read)");
+    expect(starterLineText({})).toBe("");
+  });
 });
 
 describe("a thumbs-up on a free agent", () => {
