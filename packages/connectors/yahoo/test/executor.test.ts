@@ -419,7 +419,7 @@ describe("executor pass (PC and cloud)", () => {
       const get = browser.get.bind(browser);
       browser.get = async (u) => {
         const page = await get(u);
-        if (meanwhile === "finished") await transition(db, { actionId: row!.id, from: "submitted", to: "confirmed", actor: "executor:yahoo-cloud" });
+        if (meanwhile === "finished") await transition(db, { actionId: row!.id, from: "submitted", to: "confirmed", actor: "executor:yahoo-cloud", platformRef: "re-read" });
         else await raiseException(db, { leagueId: "hypeseason", kind: "unverified-write", message: "another save could not be confirmed" });
         return page;
       };

@@ -359,7 +359,7 @@ describe("executeSubmitted", () => {
     const [claimed, other] = index.all().filter((p) => p.yahooId && p.team && p.position === "WR" && !rostered.has(p.yahooId)).sort((a, b) => a.yahooId!.localeCompare(b.yahooId!));
     const bench = current.players.find((p) => p.slot === "BN" && p.position === "WR")!;
     const earlier = await submitted(db, "add_drop", { add: claimed!.id, drop: bench.id, position: "WR" }, undefined, { expected: { gainRos: 20 } });
-    await transition(db, { actionId: earlier, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: `${WAIVER_CLAIM_NOTE} for ${claimed!.id} (dropping ${bench.id}); pending until Yahoo runs waivers` });
+    await transition(db, { actionId: earlier, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: `${WAIVER_CLAIM_NOTE} for ${claimed!.id} (dropping ${bench.id}); pending until Yahoo runs waivers`, platformRef: "re-read" });
     const id = await submitted(db, "add_drop", { add: other!.id, drop: bench.id, position: "WR" }, undefined, { expected: { gainRos: 12 } });
     const browser = new RecordedBrowser({ [url]: renderTeamPage(team6, index, { pendingClaims: [claimed!.yahooId!] }) });
     const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2026, ruleset, index });

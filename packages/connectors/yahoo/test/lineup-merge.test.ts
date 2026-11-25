@@ -174,12 +174,12 @@ describe("the executor reads the plan's base", () => {
     // A saved after the read: B is merged against the lineup Yahoo showed after A's save (stored on A's confirming
     // event, audit BUG-181), not the read.
     await transition(db, { actionId: a.id, from: "proposed", to: "submitted", actor: "kyle:site" });
-    await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: "saved", data: { after: savedFirst } });
+    await transition(db, { actionId: a.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: "saved", data: { after: savedFirst }, platformRef: "re-read" });
     expect(await planBase(db, b)).toEqual(savedFirst);
     // A later confirm with no re-read stored (Kyle's own move, confirmed by a roster import) is no base: A's re-read stands.
     const c = await mk("c", moved(planned, { [juwan.id]: "W/T", [worthy.id]: "BN" }));
     await transition(db, { actionId: c.id, from: "proposed", to: "alerted", actor: "planner" });
-    await transition(db, { actionId: c.id, from: "alerted", to: "confirmed", actor: "verifier:yahoo-page", note: "the team page re-read shows the move" });
+    await transition(db, { actionId: c.id, from: "alerted", to: "confirmed", actor: "verifier:yahoo-page", note: "the team page re-read shows the move", platformRef: "re-read" });
     expect(await planBase(db, b)).toEqual(savedFirst);
     // A save from before the read is already in it: the read stands.
     expect(await planBase(db, { ...b, provenance: { snapshotIds: [] } })).toBeUndefined();

@@ -146,7 +146,7 @@ describe("Kyle's pickups", () => {
     expect((await history(db, plan.action.id)).at(-1)).toMatchObject({ fromStatus: "awaiting_approval", toStatus: "submitted", actor: "kyle:site" });
     // The plan's explanation (a this-week stream) stays on the row, so the executor still never files it as a claim.
     expect((await db.select().from(actions).where(eq(actions.id, plan.action.id)))[0]!.explanation).toMatchObject({ expected: { gainThisWeek: 2 } });
-    await transition(db, { actionId: plan.action.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: "waiver claim placed for fa" });
+    await transition(db, { actionId: plan.action.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: "waiver claim placed for fa", platformRef: "re-read" });
     const twice = await ownPickup(db, { ...base, add: fa, drop: { id: "w1", name: "WR One" } });
     expect(twice).toMatchObject({ ok: false, actionId: plan.action.id });
     expect(twice.text).toMatch(/^Not queued: this exact move is already done/);

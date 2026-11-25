@@ -134,7 +134,7 @@ describe("offers pending on Yahoo", () => {
     expect(rows.map((x) => x.status).sort()).toEqual(["awaiting_approval", "cancelled"]);
     // A reply already sent on Yahoo is never sent twice: a red answer, nothing new.
     await applyDecision(db, { actionIds: [r.actionId!], decision: "approve", actor: "kyle:site" });
-    await transition(db, { actionId: r.actionId!, from: "submitted", to: "confirmed", actor: "executor:yahoo" });
+    await transition(db, { actionId: r.actionId!, from: "submitted", to: "confirmed", actor: "executor:yahoo", platformRef: "re-read" });
     const twice = await answerOffer(db, { leagueId: "hypeseason", periodKey: "2026-w08", offer, decision: "reject", teamName: "Team 4", protectedIds: [] });
     expect(twice).toMatchObject({ ok: false, actionId: r.actionId });
     expect(twice.text).toMatch(/^Not queued: this exact move is already done/);

@@ -54,7 +54,7 @@ beforeAll(async () => {
   const a = await intent("set_lineup", { slots: { wrA: "WR" } }, "lineup: start wrA");
   await transition(db, { actionId: a.action.id, from: "proposed", to: "awaiting_approval", actor: "planner" });
   await applyDecision(db, { actionIds: [a.action.id], decision: "approve", actor: "kyle:ntfy" });
-  await transition(db, { actionId: a.action.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: "re-read shows wrA at WR" });
+  await transition(db, { actionId: a.action.id, from: "submitted", to: "confirmed", actor: "executor:yahoo", note: "re-read shows wrA at WR", platformRef: "re-read" });
   // Approved, then failed with its reason.
   const b = await intent("add_drop", { add: "rbX", drop: "rbY" }, "add rbX, drop rbY");
   await transition(db, { actionId: b.action.id, from: "proposed", to: "awaiting_approval", actor: "planner" });

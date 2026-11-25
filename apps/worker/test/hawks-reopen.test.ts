@@ -19,7 +19,7 @@ describe("the Hawks lineup recorded again after its row ended", () => {
     const record = (mode: string) => recordIntent(db, { leagueId: "hawks", period, type: "set_lineup", payload, actor: "planner:hawks", reopenTerminal: hawksLineupReopen(mode) });
     const nine = await record("recommend");
     await transition(db, { actionId: nine.action.id, from: "proposed", to: "submitted", actor: "policy:auto" });
-    await transition(db, { actionId: nine.action.id, from: "submitted", to: "confirmed", actor: "executor:fantrax" });
+    await transition(db, { actionId: nine.action.id, from: "submitted", to: "confirmed", actor: "executor:fantrax", platformRef: "re-read" });
     // Observe mode never reopens.
     expect(await record("observe")).toMatchObject({ created: false, action: { id: nine.action.id } });
     // 3 PM: Fantrax differs again (Kyle reverted it), the plan wants L1 again.
@@ -57,7 +57,7 @@ describe("the day's lineup row after the plan (audit BUG-232, BUG-187)", () => {
     await transition(db, { actionId: approved.id, from: "proposed", to: "submitted", actor: "kyle:link" });
     const saved = await row(3);
     await transition(db, { actionId: saved.id, from: "proposed", to: "submitted", actor: "kyle:link" });
-    await transition(db, { actionId: saved.id, from: "submitted", to: "confirmed", actor: "executor:fantrax" });
+    await transition(db, { actionId: saved.id, from: "submitted", to: "confirmed", actor: "executor:fantrax", platformRef: "re-read" });
     const tomorrow = await row(4, "2026-11-04");
     await transition(db, { actionId: tomorrow.id, from: "proposed", to: "submitted", actor: "kyle:link" });
     const closed = await closeLineupsAlreadyBest(db, { periodKey: waiting.periodKey, note: "the 3:00 PM plan found the lineup already best on Fantrax" });

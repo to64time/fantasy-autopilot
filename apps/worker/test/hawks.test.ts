@@ -598,7 +598,7 @@ describe("the Hawks' day", () => {
       const other = await mk("2026-10-22", [{ slot: "G", playerId: "a" }]);
       const confirmed = await mk("2026-10-21", [{ slot: "G", playerId: "c" }]);
       await transition(db, { actionId: confirmed.id, from: "proposed", to: "alerted", actor: "notifier" });
-      await transition(db, { actionId: confirmed.id, from: "alerted", to: "confirmed", actor: "executor" });
+      await transition(db, { actionId: confirmed.id, from: "alerted", to: "confirmed", actor: "executor", platformRef: "re-read" });
       const afternoon = await mk("2026-10-21", [{ slot: "G", playerId: "b" }]);
       const cancelled = await supersedeOpenLineups(db, afternoon.periodKey, afternoon.id, "superseded");
       expect(cancelled).toEqual([morning.id]);
