@@ -21,6 +21,8 @@
  *   one version per choice; at most `MAX_OFFER_VERSIONS`, and a post with more says how many.
  * - **Notes**: a parenthesis that is neither an alternative nor a pick's team ("(after 12/1)") is a timing note on the
  *   name before it.
+ * - **Answered**: Kyle's first later post in the same DM (or the offer's thread) is kept as its `reply`: an answered offer
+ *   is never pushed and is listed after the open ones (Kyle, Nov 25 2026).
  * The push (`offerPush`) and the Trades page link (`offerPath`) are built here too; the worker stores the offers on the
  * `hawks-league-talk` snapshot with each player's contract (`offerContracts`), and pushes once per post.
  */
@@ -112,6 +114,12 @@ export interface TradeOffer extends Omit<OfferReading, "cue"> {
   permalink?: string;
   threadTs?: string;
   text: string;
+  /**
+   * Kyle's first post after the offer in the same DM (or, in a channel, in the offer's thread): he has answered it, so
+   * it is never pushed and the Trades page lists it after the open ones (Kyle, Nov 25 2026, on the Memphis DM he had
+   * declined: "no thanks im not looking for that long term contract").
+   */
+  reply?: { id: string; at: string; text: string; permalink?: string };
   /** Every player in any version, both sides, with his contract (the worker's `offerContracts`). */
   contracts?: OfferContract[];
   /** Where the contracts come from and when they were read. */
@@ -660,9 +668,31 @@ export interface DetectOffersOptions {
   maxVersions?: number;
 }
 
+/** A post's Slack ts, from its id (`<channel>:<ts>`). */
+const tsOf = (id: string) => (id.includes(":") ? id.slice(id.indexOf(":") + 1) : undefined);
+
+/**
+ * Kyle's answer to a post: his first post after it in the same DM or group DM, or, in a channel, in the post's thread
+ * (a later post of his elsewhere in the channel answers nothing in particular).
+ */
+export function replyTo(post: Pick<TalkPost, "id" | "at" | "channel" | "threadTs">, posts: readonly TalkPost[]): TradeOffer["reply"] {
+  const thread = post.threadTs ?? tsOf(post.id);
+  const dm = post.channel.kind === "dm" || post.channel.kind === "group-dm";
+  const after = posts.filter((q) => q.mine && q.id !== post.id && q.channel.id === post.channel.id && Date.parse(q.at) > Date.parse(post.at) && (dm || (!!thread && q.threadTs === thread)));
+  const first = after.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
+  return first ? { id: first.id, at: first.at, text: first.text, ...(first.permalink ? { permalink: first.permalink } : {}) } : undefined;
+}
+
+/** Open offers first, then the ones Kyle has answered; newest first within each (the Trades page's order). */
+export function offersInOrder<T extends Pick<TradeOffer, "at" | "reply">>(offers: readonly T[]): T[] {
+  const newest = (a: T, b: T) => Date.parse(b.at) - Date.parse(a.at);
+  return [...offers.filter((o) => !o.reply).sort(newest), ...offers.filter((o) => o.reply).sort(newest)];
+}
+
 /**
  * The offers in the talk, newest first as the posts are: another owner's DM (or group DM) with Kyle, or his trade-block
- * or general post naming a Hawks player, read by `readOffer`, kept when it reads as an offer with at least one version.
+ * or general post naming a Hawks player, read by `readOffer`, kept when it reads as an offer with at least one version;
+ * each with Kyle's reply when he has posted after it in the same conversation or thread (`replyTo`).
  */
 export function detectTradeOffers(posts: readonly TalkPost[], o: DetectOffersOptions): TradeOffer[] {
   const mine = o.teams.find((t) => t.teamId === o.myTeamId);
@@ -680,8 +710,9 @@ export function detectTradeOffers(posts: readonly TalkPost[], o: DetectOffersOpt
     // A public post is an offer to Kyle only when it asks for one of his players (Kyle's "DMs + public posts").
     if (!dm && !r.versions.some((v) => v.give.length)) continue;
     const { cue: _cue, ...reading } = r;
-    const ts = p.id.includes(":") ? p.id.slice(p.id.indexOf(":") + 1) : undefined;
-    out.push({ id: p.id, ...(ts ? { ts } : {}), at: p.at, channel: p.channel, kind: p.kind, teamId: poster.teamId, teamName: poster.name, author: p.author, ...(p.permalink ? { permalink: p.permalink } : {}), ...(p.threadTs ? { threadTs: p.threadTs } : {}), text: p.text, ...reading });
+    const ts = tsOf(p.id);
+    const reply = replyTo(p, posts);
+    out.push({ id: p.id, ...(ts ? { ts } : {}), at: p.at, channel: p.channel, kind: p.kind, teamId: poster.teamId, teamName: poster.name, author: p.author, ...(p.permalink ? { permalink: p.permalink } : {}), ...(p.threadTs ? { threadTs: p.threadTs } : {}), text: p.text, ...reading, ...(reply ? { reply } : {}) });
   }
   return out;
 }

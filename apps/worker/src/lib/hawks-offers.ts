@@ -6,7 +6,8 @@
  * from My Team, then their cap table; the other team's from its cap table (every season: the monthly read, its kept
  * pages read again by today's parser), then the nightly Rosters page (this season only). The offers ride on the
  * `hawks-league-talk` snapshot, so the Trades page shows them without a table of their own. `offerPushFor` makes the one
- * push per offer post, with this season's salaries. Reads only: nothing goes to Slack or FODS from here.
+ * push per offer post, with this season's salaries; `readSlack` sends it only for an offer that is new, under a day old
+ * and not yet answered by Kyle. Reads only: nothing goes to Slack or FODS from here.
  */
 import { type FodsCapPage, type FodsRostersPage, rereadCapTables } from "@fa/connector-fods";
 import { type Db, snapshots } from "@fa/db";
@@ -17,6 +18,8 @@ import type { HawksLeagueSnapshot } from "./hawks-league";
 const HAWKS = "hawks";
 /** Offer pushes per run at most: their own cap, beside the 3 of League talk's (the rest wait on the Trades page). */
 export const MAX_OFFER_PUSHES = 3;
+/** An offer read more than a day after it was posted is not pushed: it is on the Trades page, and no longer news. */
+export const OFFER_PUSH_MAX_AGE_MS = 24 * 3_600_000;
 
 /** "LA Clippers" and "Los Angeles Clippers" are one franchise (as on the site and the cap tables). */
 const franchiseKey = (s: string) => s.toLowerCase().replace(/^los angeles clippers$/, "la clippers").replace(/[^a-z0-9]/g, "");

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { type TalkConversation, type TalkMessage, type TalkPost, type TalkTeam, type TalkUser, parseLeagueTalk } from "../src/nba/league-talk";
-import { MAX_OFFER_VERSIONS, type OfferTeam, type TradeOffer, detectTradeOffers, offerContracts, offerPath, offerPush, readOffer } from "../src/nba/trade-offers";
+import { MAX_OFFER_VERSIONS, type OfferTeam, type TradeOffer, detectTradeOffers, offerContracts, offerPath, offerPush, offersInOrder, readOffer } from "../src/nba/trade-offers";
 
 const ATL = "ey8ec4urmo1jpsti";
 const MEM = "mem0000000000001";
@@ -122,6 +122,36 @@ describe("the Memphis DM of Nov 24 2026", () => {
     );
     expect(push.path).toBe(`/l/hawks/trades?team=${MEM}&give=kuzma,poole&get=fox&offer=D0MEMPHISDM001%3A1795540560.000100#offer`);
     expect(offerPath(offer!, 2)).toBe(`/l/hawks/trades?team=${MEM}&give=poole,achiuwa&get=fox&offer=D0MEMPHISDM001%3A1795540560.000100#offer`);
+  });
+});
+
+describe("an offer Kyle has answered", () => {
+  const offerMsg = msg("D0MEMPHISDM001", "U0MEM00000001", "1795540560.000100", MEMPHIS_DM);
+  // Kyle's answer in the same DM, Wed Nov 25 2026 11:13 AM PST, as he wrote it.
+  const reply = msg("D0MEMPHISDM001", "U0ATL00000001", "1795633980.000100", "no thanks im not looking for that long term contract");
+
+  it("carries Kyle's first later post in the same DM as its reply", () => {
+    const [o] = offersOf([offerMsg, reply]);
+    expect(o!.reply).toEqual({ id: reply.id, at: "2026-11-25T19:13:00.000Z", text: "no thanks im not looking for that long term contract", permalink: reply.permalink });
+    expect(o!.versions).toHaveLength(3); // still read in full for the Trades page
+    expect(offersOf([offerMsg])[0]!.reply).toBeUndefined();
+  });
+
+  it("counts only a post after the offer, in the same conversation; in a channel, only in the offer's thread", () => {
+    const before = msg("D0MEMPHISDM001", "U0ATL00000001", "1795540000.000100", "any interest in Kuzma?");
+    expect(offersOf([before, offerMsg])[0]!.reply).toBeUndefined();
+    const post = msg("C0TRADEBLOCK01", "U0POR00000001", "1795629720.000300", "Kuzma for my 2027 1st?");
+    const elsewhere = msg("C0TRADEBLOCK01", "U0ATL00000001", "1795629900.000100", "Topic is available");
+    expect(offersOf([post, elsewhere])[0]!.reply).toBeUndefined();
+    const inThread = { ...msg("C0TRADEBLOCK01", "U0ATL00000001", "1795630000.000100", "pass, thanks"), threadTs: "1795629720.000300" };
+    expect(offersOf([post, elsewhere, inThread])[0]!.reply).toMatchObject({ text: "pass, thanks" });
+  });
+
+  it("lists open offers first, then answered ones, newest first in each", () => {
+    const a = { at: "2026-11-24T17:16:00.000Z", reply: { id: "r", at: "2026-11-25T19:13:00.000Z", text: "no" }, n: "answered" };
+    const b = { at: "2026-11-23T10:00:00.000Z", n: "older open" };
+    const c = { at: "2026-11-25T10:00:00.000Z", n: "newer open" };
+    expect(offersInOrder([a, b, c]).map((o) => o.n)).toEqual(["newer open", "older open", "answered"]);
   });
 });
 

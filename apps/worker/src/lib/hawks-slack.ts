@@ -8,7 +8,8 @@
  * need one of his players to sell fills, is one push (`talkPushes`), once per post (`hawks-talk-pushed`); the backfill
  * never pushes. A post that offers Kyle a trade (another owner's DM, or a public post asking for a Hawks player: Kyle,
  * Nov 25 2026) is read into the talk's `offers` with every player's contract (`hawks-offers.ts`) and pushes once on its
- * own, the trade and its versions in it (at most `MAX_OFFER_PUSHES` a run, beside the 3 of League talk's). A token Slack refuses raises a non-blocking `slack-login-required` exception (the lineups never stop for
+ * own, the trade and its versions in it (at most `MAX_OFFER_PUSHES` a run, beside the 3 of League talk's); never one
+ * Kyle has already answered in the same DM or thread, nor one posted more than a day before the read. A token Slack refuses raises a non-blocking `slack-login-required` exception (the lineups never stop for
  * it), resolved on the next good read. Reads only: nothing is ever posted to Slack.
  */
 import { readFileSync } from "node:fs";
@@ -21,7 +22,7 @@ import { repoFile } from "./env";
 import { type FrontOffice, frontOfficeConfig } from "./hawks-contracts";
 import type { FreeAgentsSnapshot } from "./hawks-free-agents";
 import type { HawksLeagueSnapshot } from "./hawks-league";
-import { MAX_OFFER_PUSHES, offerPushFor, withOffers } from "./hawks-offers";
+import { MAX_OFFER_PUSHES, OFFER_PUSH_MAX_AGE_MS, offerPushFor, withOffers } from "./hawks-offers";
 
 export const HAWKS = "hawks";
 export const SLACK_MESSAGES_KIND = "slack-messages";
@@ -121,6 +122,8 @@ export interface ReadSlackDeps {
   notify: (p: TalkPush) => Promise<void>;
   /** A trade offer's push (its own kind in the inbox); `notify` when not given. */
   notifyOffer?: (p: OfferPush) => Promise<void>;
+  /** An offer posted longer ago than this is not pushed (`OFFER_PUSH_MAX_AGE_MS`); tests lift it to isolate a reason. */
+  offerMaxAgeMs?: number;
   /** The talk window (Kyle: 30 days). */
   days?: number;
   backfillDays?: number;
@@ -212,7 +215,10 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     // A trade offer is pushed as one (the trade, its versions, the salaries), never also as League talk: one push a post.
     const offerIds = new Set((talk.offers ?? []).map((o) => o.id));
     const teamNames = Object.values(league.payload.values).map((v) => ({ name: v.teamName }));
-    const offersDue = (talk.offers ?? []).filter((o) => owed(o.id)).map((o) => offerPushFor(o, teamNames));
+    // Never an offer Kyle has answered in the same DM or thread (Kyle, Nov 25 2026), nor a new one posted over a day ago
+    // (a backlog after a gap in the reads is no news); a push that failed earlier keeps its own day of retries.
+    const maxAge = deps.offerMaxAgeMs ?? OFFER_PUSH_MAX_AGE_MS;
+    const offersDue = (talk.offers ?? []).filter((o) => owed(o.id) && !o.reply && (waitingSince.has(o.id) || deps.now.getTime() - Date.parse(o.at) <= maxAge)).map((o) => offerPushFor(o, teamNames));
     const due = talkPushes(
       talk.posts.filter((p) => owed(p.id) && !offerIds.has(p.id)),
       { targets: [...targets].map(([id, name]) => ({ id, name })), sells, ideasWith },

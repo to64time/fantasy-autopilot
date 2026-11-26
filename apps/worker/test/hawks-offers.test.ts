@@ -2,7 +2,8 @@
  * Trade offers on Slack in the worker (Kyle, Nov 25 2026): the Memphis DM of Nov 24 read into the talk's offers, each
  * player with his FODS contract (the Hawks' from My Team, then the Rosters page; Memphis's from its cap table, read again
  * from the kept page as production's Nov 22 read needs), one push per offer post with every version and this season's
- * salaries, never also pushed as League talk, never from the backfill, never twice; its own cap beside League talk's.
+ * salaries, never also pushed as League talk, never from the backfill, never twice; its own cap beside League talk's;
+ * never once Kyle has answered it, nor when it is over a day old: the Memphis DM itself never pushes after the deploy.
  * Synthetic pages, no account names.
  */
 import { describe, expect, it } from "vitest";
@@ -30,6 +31,9 @@ const users = [
 const dm = (ts: string, text: string, userId = "U0MEM00000001"): SlackMessage => ({ id: `D0MEMPHISDM001:${ts}`, channelId: "D0MEMPHISDM001", channelName: "D0MEMPHISDM001", userId, userName: "commish", ts, at: new Date(Number(ts) * 1000).toISOString(), text, permalink: `https://example.slack.com/archives/D0MEMPHISDM001/p${ts.replace(".", "")}` });
 const hello = dm("1795464000.000100", "Good luck tonight"); // Nov 23: in the backfill
 const offer = dm("1795540560.000100", MEMPHIS_DM); // Tue Nov 24, 9:16 AM PST
+/** Kyle's answer in the same DM, Wed Nov 25 2026, 11:13 AM PST, as he wrote it. */
+const reply = dm("1795633980.000100", "no thanks im not looking for that long term contract", "U0ATL00000001");
+const LIFTED = Number.POSITIVE_INFINITY;
 
 function leagueMap() {
   const team = (teamId: string, teamName: string, players: Array<[string, string]>, picks: Array<{ year: number; round: 1 | 2; from: string; fromTeamId?: string }> = []) => ({ teamId, teamName, date: "2026-11-24", model: "t", ros: [], players: players.map(([id, name]) => ({ id, name, positions: ["G"], status: "active" })), unmatched: [], picks });
@@ -166,6 +170,48 @@ describe("trade offers on Slack", () => {
     expect(offerPushes).toHaveLength(MAX_OFFER_PUSHES);
     expect(r2.note).toMatch(/3 pushes \(3 trade offers, 2 more on the Trades page\)$/);
     await close();
+  });
+
+  it("never pushes the Memphis DM after the deploy: the reads before it stored the DM and Kyle's answer", async () => {
+    const { db, close, talkPushes, offerPushes, notify, notifyOffer } = await setup();
+    await readSlack(db, { now: new Date("2026-11-24T08:00:00Z"), client: new RecordedSlack({ messages: [hello], conversations, users }), notify, notifyOffer, config, days: 30 });
+    // The hourly reads before the deploy stored the DM (Nov 24) and Kyle's reply (Nov 25), as production's did.
+    const stored = (at: string, m: SlackMessage) => saveSnapshot(db, { leagueId: "hawks", source: "slack", kind: "slack-messages", periodKey: at.slice(0, 10), fetchedAt: new Date(at), payload: { since: "2026-11-21", readAt: at, count: 1, newest: m.at, messages: [m], conversations, users } });
+    await stored("2026-11-24T18:00:00.000Z", offer);
+    await stored("2026-11-25T20:00:00.000Z", reply);
+    // The first read after the deploy, Tue Dec 1: the offer is read into the talk, answered, and pushes nothing.
+    const r = await readSlack(db, { now: new Date("2026-12-01T17:00:00Z"), client: new RecordedSlack({ messages: [hello, offer, reply], conversations, users }), notify, notifyOffer, config, days: 30 });
+    expect(r.fresh).toBe(0);
+    expect(r.pushed).toEqual([]);
+    expect(offerPushes).toEqual([]);
+    expect(talkPushes).toEqual([]);
+    const o = (await latestOf<LeagueTalk>(db, LEAGUE_TALK_KIND)).offers![0]!;
+    expect(o.id).toBe(offer.id);
+    expect(o.reply).toMatchObject({ id: reply.id, at: "2026-11-25T19:13:00.000Z", text: "no thanks im not looking for that long term contract" });
+    await close();
+  });
+
+  it("never pushes an offer Kyle has answered, even when both are new to the read (the age limit lifted)", async () => {
+    const { db, close, talkPushes, offerPushes, notify, notifyOffer } = await setup();
+    await readSlack(db, { now: new Date("2026-11-24T08:00:00Z"), client: new RecordedSlack({ messages: [hello], conversations, users }), notify, notifyOffer, config, days: 30 });
+    const r = await readSlack(db, { now: new Date("2026-11-25T19:30:00Z"), client: new RecordedSlack({ messages: [hello, offer, reply], conversations, users }), notify, notifyOffer, config, days: 30, offerMaxAgeMs: LIFTED });
+    expect(r.fresh).toBe(2);
+    expect(r.pushed).toEqual([]);
+    expect(offerPushes).toEqual([]);
+    expect(talkPushes).toEqual([]); // nor as League talk: it is an offer
+    await close();
+  });
+
+  it("never pushes an offer first read more than a day after it was posted (unanswered), and does once that limit is lifted", async () => {
+    for (const offerMaxAgeMs of [undefined, LIFTED]) {
+      const { db, close, offerPushes, notify, notifyOffer } = await setup();
+      await readSlack(db, { now: new Date("2026-11-24T08:00:00Z"), client: new RecordedSlack({ messages: [hello], conversations, users }), notify, notifyOffer, config, days: 30 });
+      // A gap in the reads: the next one, on Dec 1, finds the Nov 24 DM new.
+      const r = await readSlack(db, { now: new Date("2026-12-01T17:00:00Z"), client: new RecordedSlack({ messages: [hello, offer], conversations, users }), notify, notifyOffer, config, days: 30, ...(offerMaxAgeMs ? { offerMaxAgeMs } : {}) });
+      expect(r.fresh).toBe(1);
+      expect(offerPushes.map((p) => p.postId)).toEqual(offerMaxAgeMs ? [offer.id] : []);
+      await close();
+    }
   });
 
   it("gives the offer reader each team's code and Fantrax picks from the map", () => {
