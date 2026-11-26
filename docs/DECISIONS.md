@@ -368,3 +368,15 @@ Kept verbatim so nothing of the old wording is lost.
   CI cannot start until Dec 1); the production check for an earlier FODS login leak (#1), **"Run the count-only
   check"** (counts only: 0 of 33 read-request notes and 0 of 9 exceptions carried a Playwright call log); a clearly
   losing over-limit offer, **"Keep auto-reject"** (only the others come to him; `@fa/planner` `trades.ts`).
+
+**Nov 25**
+- Memphis's trade idea in his DM (Fox for Kuzma + Poole, or Kuzma / Poole + Achiuwa): Kyle declined it himself on Slack
+  (Wed 11:13 AM PST, "no thanks im not looking for that long term contract"); "i already said no" when shown its
+  contracts.
+- Trade offers on Slack (about 9:45 PM PST): "when this happen i would like to see the trade and all the player
+  contracts and or draft picks"; multiple choice: **"Push + trade page"** (one push per offer post, linking to the Hawks
+  Trades page with each version), **"Contracts + grade"** (every contract by season and every pick, the change to his
+  books, the Trade Desk's grade, the salary check and the Red Team's case against), **"DMs + public posts"** (DMs and
+  group DMs with him, and public posts that ask for one of his players). An offer he has already answered is not
+  pushed and shows his reply. Lives in `@fa/planner` `nba/trade-offers.ts`, the worker's `hawks-slack`, the Trades page.
+- The PR for it: **"open the pr and merge it when tests pass"**.
