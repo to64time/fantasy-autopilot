@@ -32,4 +32,25 @@ describe("League talk days (audit BUG-150)", () => {
     expect(html).toMatch(/the newest, 2026-11-18: /);
     expect(html).not.toContain("2026-11-19");
   });
+
+  it("links a post that offers a trade to its Trades page, and says when Kyle replied (Nov 25 2026)", () => {
+    const at = "2026-11-24T17:16:00.000Z";
+    const post = { id: "D0MEMPHISDM001:1795540560.000100", at, channel: { id: "D0MEMPHISDM001", kind: "dm" as const }, kind: "dm" as const, author: "Memphis Grizzlies (Commish)", teamId: "mem", teamName: "Memphis Grizzlies", mine: false, text: "Fox for Kuzma?", shopping: [], wants: [], mentions: [], needs: [], offers: [], openToAll: false, unmatched: [] };
+    const talk: Talk = {
+      generatedAt: "2026-11-25T20:00:00.000Z",
+      since: "2026-10-26",
+      days: 30,
+      posts: [post],
+      teams: [],
+      unmatchedOwners: [],
+      channels: [],
+      agentPosts: [],
+      notes: [],
+      offers: [{ id: post.id, at, channel: post.channel, kind: "dm", teamId: "mem", teamName: "Memphis Grizzlies", author: post.author, text: post.text, versions: [{ give: ["kuzma"], get: ["fox"], givePicks: [], getPicks: [], giveNames: ["Kyle Kuzma"], getNames: ["De'Aaron Fox"], unresolvedPicks: [] }], notes: [], unresolved: [], typos: [], reply: { id: "D0MEMPHISDM001:1795633980.000100", at: "2026-11-25T19:13:00.000Z", text: "no thanks" } }],
+    };
+    const html = renderToStaticMarkup(React.createElement(LeagueTalk, { talk, at: new Date("2026-11-25T20:00:00.000Z"), league: "hawks", myTeamId: "ey8ec4urmo1jpsti", openIdeas: [], liked: new Set<string>() }));
+    expect(html).toContain("Trade offer");
+    expect(html).toContain('href="/l/hawks/trades?team=mem&amp;give=kuzma&amp;get=fox&amp;offer=D0MEMPHISDM001%3A1795540560.000100#offer"');
+    expect(html).toContain("you replied Wed 11:13 AM");
+  });
 });

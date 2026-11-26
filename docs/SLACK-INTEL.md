@@ -30,8 +30,9 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
 - **Scopes** (user token): `search:read`, `channels:read`, `groups:read`, `im:read`, `mpim:read`, `users:read`. No
   `chat:write`, no history scopes: the token cannot post even by mistake.
 - **Stored**: a `slack-messages` snapshot per read with the new messages and the directories; a `hawks-league-talk`
-  snapshot with the parsed talk whenever something is new; `hawks-talk-pushed` with the posts already pushed and
-  `pending` (posts whose push failed: retried at each hourly read for 24 hours, then dropped; audit BUG-107).
+  snapshot with the parsed talk (and its trade offers, below) whenever something is new; `hawks-talk-pushed` with the
+  posts already pushed and `pending` (posts whose push failed: retried at each hourly read for 24 hours, then dropped;
+  audit BUG-107).
 - **A refused token** (`invalid_auth`, `token_revoked`, `missing_scope`, or no token at all) raises a **non-blocking**
   `slack-login-required` exception and one push ("Add or refresh SLACK_USER_TOKEN"); the lineups never stop for it; the
   next good read resolves it. Any other error is logged and the hour is skipped.
@@ -97,10 +98,60 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
 - **The pushes** (`talkPushes`): a new post that is not Kyle's, in the trade block, a DM or general, that names a player
   on his **target list** (the players in tonight's ideas' "get" and on the free-agent lists) or asks for a position one
   of his **sells** (the contracts board's list) plays. Once per post; at most 3 a run (the rest wait on the League tab);
-  never from the backfill.
+  never from the backfill. A post that offers Kyle a trade gets the offer's own push instead (Trade offers, below).
 - **The reply** (`draftSlackReply`): plain text, addressed by the owner's first name when his Slack name carries one in
   parentheses, naming his post and the players, the trade in his terms (his window's gain by our numbers), the salaries
   when checked, and a note that Kyle edits and sends it.
+
+## Trade offers (Kyle, Nov 25 2026: "When this happens I would like to see the trade and all the player contracts and/or draft picks")
+His multiple-choice answers: **"Push + trade page"**, **"Contracts + grade"**, **"DMs + public posts"**. The case that
+asked for it: the Memphis owner's DM of Tue Nov 24 2026, 9:16 AM PST ("Would you consider / Fox / For / Kuzma / Poole /
+——— / Or / Fox / For / Kuzma (or poole) / Prescious (after 12/1)"), three versions: Fox for Kuzma + Poole, Kuzma +
+Achiuwa, Poole + Achiuwa. `@fa/planner` `nba/trade-offers.ts` (subpath `nba-trade-offers`; pure).
+- **Which posts** (`detectTradeOffers`): another owner's DM or group DM with Kyle, or his trade-block / general post that
+  names a Hawks player; never Kyle's own. An offer has something on both sides, a Hawks player or pick and one of the
+  poster's: a post naming only Hawks players ("Would you move Kuzma?") is a want, not an offer. It must also read as one:
+  a "for" between the two sides, or an asking phrase ("would you", "offer", "trade", "how about"…).
+- **Names, on the two rosters only** (the poster's and the Hawks', tonight's league map): the full name or a nickname
+  Kyle listed, then a last name unique on the two rosters (an everyday-word surname too, "Fox", when written with a
+  capital; League talk's league-wide matcher never takes one), then a first name unique on them ("Zion"; never a
+  `COMMON_WORD_FIRST_NAMES` one like "Will", nor Kyle's own name in "Kyle, would you…"), then a one-letter slip in a word
+  of six letters or more that fits one player only ("Prescious" → Precious Achiuwa, shown as read). A name the two
+  rosters share ("Johnson") or a capitalised name on neither ("Seth Curry"; "Bob Poole" is not Jordan) is listed as
+  unresolved, never guessed. A post with no capitals at all lifts the capital rules.
+- **Sides by roster**, never by word order ("Kuzma for Fox" and "Fox for Kuzma" are the same offer). **Picks** ("my 2027
+  1st", "your 2027 1st", "the 2028 2nd (LAC)", "1st from LAC", "a first"): the side is the one "my" / "your" names, else
+  the side of the "for" the pick sits on; resolved on that team's Fantrax pick list when exactly one pick fits ("my"
+  prefers the poster's own); else kept as written and flagged ("a first": Portland has 3 1sts that fit).
+- **Versions**: a line of dashes or a line "Or" splits alternatives; "X (or Y)" and "X or Y" on one side are one version
+  per choice; at most 6 (`MAX_OFFER_VERSIONS`), and a post with more says how many. A parenthesis that is neither an
+  alternative nor a pick's team ("(after 12/1)") is a timing note on the name before it.
+- **Answered**: Kyle's later posts in the same DM (or, in a channel, in the offer's thread), up to the poster's next offer
+  there, are the offer's `replies` (`reply`, the first). Kyle, Nov 25 2026: he had answered the Memphis DM, "I'll look
+  into it" (Tue Nov 24, 9:25 AM PST) and then "no thanks im not looking for that long term contract" (Wed Nov 25, 11:13
+  AM PST), as production's talk shows.
+- **Stored** on the `hawks-league-talk` snapshot as `offers` (no table of their own), each player with his FODS contract
+  (`apps/worker/src/lib/hawks-offers.ts`, `offerContracts`): the Hawks' from My Team, then their cap table, then the
+  Rosters page; the other team's from its newest cap table (`fods-cap-tables`, every season, monthly; the kept pages read
+  again by today's parser, which reads production's Nov 22 Memphis page: Fox $46.5M, $51.9M, $54.4M, $56.9M, $59.3M
+  player option, UFA 2031-32), then the nightly Rosters page (this season only), with the read dates.
+- **The push** (`offerPush`, inbox kind `trade-offer`): one per offer post, never also a League talk push, never from the
+  backfill or a capped read, once per post through `hawks-talk-pushed` (a failed one retried for a day), at most 3 a run
+  beside League talk's own 3 (`MAX_OFFER_PUSHES`); **never for an offer Kyle has answered** by the time the read sees it,
+  **nor for one posted more than a day before the read** (`OFFER_PUSH_MAX_AGE_MS`: a backlog after a gap is no news), so
+  the Memphis DM itself never pushes after the deploy. Title "Memphis offers Fox for Kuzma + Poole (3 versions)"; body:
+  where and when (Pacific), each version with this season's salary of every player named and its picks, the timing
+  notes, what was not matched; it opens the Trades page with version 1 and the offer.
+- **The Trades page** (`/l/hawks/trades?offer=<id>`): Kyle's replies first when he has answered, the latest on top ("You
+  replied <date>: <text>", then "Earlier, …"), the post quoted with its Slack link, each version as a link (the one graded in bold), the timing notes, the
+  typos read, what is unmatched; every offer in the window listed, open ones first. Under the grade: **Contracts**
+  (every player, every season, FODS's option / cap-hold / UFA marks, the page and its date; every pick with its original
+  team), **your books by season** (incoming less outgoing; a cap hold or qualifying offer listed as renounceable, never
+  counted; a season a page does not show is unknown, never $0) and the **Red Team's case against** (templates over the
+  page's numbers, no model: the seasons it loses value, salary added in the compete season 2029-30, an incoming player
+  option, the league fee and the tax band, the Capologist's illegal / unclear findings, a timing note on a player in the
+  trade, age by 2029-30, the other side gaining more, what is unknown or unmatched). League talk marks an offer post and
+  links its Trades page.
 
 ## On the site (League tab, `apps/web/lib/league-talk.ts`, `components/LeagueTalk.tsx`)
 - **League talk**: the read time and counts; a table of the teams heard from (says, deals, posts, DMs, last post; a

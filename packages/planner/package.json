@@ -16,6 +16,7 @@
     "./nba-offseason": "./src/nba/offseason.ts",
     "./nba-free-agents": "./src/nba/free-agents.ts",
     "./nba-league-talk": "./src/nba/league-talk.ts",
+    "./nba-trade-offers": "./src/nba/trade-offers.ts",
     "./nba-race": "./src/nba/race.ts",
     "./scans": "./src/scans.ts"
   },

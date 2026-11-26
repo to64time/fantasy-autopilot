@@ -429,9 +429,20 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   agents' finalized-deal posts by franchise name or owner tag (`<@U…>` → the owner's team; one the feed lists within 3
   days is counted once), then an owner's own call-up post; `aboutTeamIds` on each post that records a deal; the tags
   shown as "@<display name>" (Nov 22 2026); `rankIdeasByTalk`: a team shopping a player we would get first; `talkPushes`: a
-  new post naming a target or a need a sell fills, once per post; `draftSlackReply`); `lib/hawks-slack.ts` (`readSlack`:
+  new post naming a target or a need a sell fills, once per post; `draftSlackReply`). **Trade offers** (Kyle, Nov 25
+  2026; docs/SLACK-INTEL.md → Trade offers): `nba/trade-offers.ts` (subpath `nba-trade-offers`: `detectTradeOffers`,
+  another owner's DM or a public post naming a Hawks player that puts something of Kyle's against something of the
+  poster's; `readOffer`, names on the two rosters only (full / nickname, a last or first name unique on them, a
+  one-letter slip in a 6+ letter word), sides by roster, picks on the side's Fantrax list when one fits, versions from
+  dash / "Or" lines and "(or X)" / "X or Y" (at most 6, `capped`), timing notes, unresolved names never guessed;
+  `repliesTo` / `replyTo`, Kyle's later posts in the same DM or thread up to the next offer there; `offersInOrder`, open first; `offerContracts`, each player's
+  first FODS contract by name; `offerPush` / `offerPath`); `lib/hawks-offers.ts` (`withOffers`: the offers on the
+  rebuilt talk, contracts from My Team / their cap table (kept pages read again) / the Rosters page; `offerPushFor`);
+  `lib/hawks-slack.ts` (`readSlack`:
   the `hawks-slack` schedule hourly 6 AM-11 PM PT, straight from Trigger.dev (Slack's API with its token is not a
-  scrape), `slack-messages` snapshots (90-day backfill first, no pushes then), `hawks-league-talk`, `hawks-talk-pushed`;
+  scrape), `slack-messages` snapshots (90-day backfill first, no pushes then), `hawks-league-talk` (with `offers`),
+  `hawks-talk-pushed`; one push per new offer post (kind `trade-offer`, at most 3 a run beside League talk's 3, never
+  also as League talk, never when Kyle has answered it or it is over a day old);
   `slackReadFailed`: a refused or missing token is a non-blocking `slack-login-required` exception + one push, resolved
   by the next good read); the nightly sweep ranks its ideas by the latest talk (`talkNote`). **NFL custom scans** (Kyle,
   Oct 29 2026; docs/DASHBOARD.md step 6): `@fa/db` `scans.ts` (`scans` / `scan_hits`, migration 0008: kind, schedule,
@@ -512,7 +523,14 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   timeline's window, their picks and rising young players at the league's ×0.9; the CLI, with no map, counts it by
   Kyle's weights); contracts and the league fee by season
   as facts; `checkTradeSalary` on FODS's salaries matched by name, never guessed; a partner's values come from tonight's
-  league map when it is newer than his own read). **The League tab** (`/l/hawks/league`, Oct 27): the deadlines
+  league map when it is newer than his own read; **a Slack offer** (Nov 25 2026, `?offer=<id>`: the talk's `offers`
+  read as one jsonb field, `lib/data.ts` `latestSnapshotField`): Kyle's replies first (latest on top) when he answered, the post, its
+  versions as links, notes and what is unmatched, every offer listed open first (`OfferBlock`, `OfferList`); their
+  contracts from the offer's cap-table rows before the Rosters page (`HawksTradeInput.them.capTable`,
+  `offerCapTable`), so the fee table covers every season; under the grade `Contracts` (every season, FODS's marks, the
+  source; every pick with its original team), `Books` (`booksBySeason`: in less out, holds renounceable and never
+  counted, unknown never $0) and the Red Team (`redTeamCase`: templates over the page's numbers); League talk links an
+  offer post to it). **The League tab** (`/l/hawks/league`, Oct 27): the deadlines
   (`leagues/hawks/calendar.json`, CBA-cited; `@fa/planner/nba-calendar`; `pnpm hawks:deadlines` at a session's start),
   the trade ideas with filters team / timeline / shape / gives (`fgive`: a player, or one the contracts board marks to
   sell; a `sells` tag) (`lib/hawks-league.ts`): 👍 → Operations' draft, a by-hand

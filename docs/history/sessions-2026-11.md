@@ -6,6 +6,29 @@ entries as they were written.
 
 ---
 
+## Session 4p, Wed Nov 25-Thu Nov 26 — trade offers from Slack (branch `claude/kind-dirac-e6053b`, PR #149)
+- Kyle asked what another owner had sent him on Slack: Memphis's DM of Tue Nov 24, 9:16 AM PST (Fox for Kuzma +
+  Poole, or Fox for Kuzma or Poole + Achiuwa "after 12/1"); the contracts were read from the archived FODS cap table
+  (Fox $46,578,300 this season, then $51.9M / $54.4M / $56.9M / $59.3M player option, UFA in 2031-32).
+- Kyle: "when this happen i would like to see the trade and all hte player contracts and or draft picks"; choices
+  **"Push + trade page"**, **"Contracts + grade"**, **"DMs + public posts"**; then "i already said no" (he had
+  answered Memphis on Nov 25, 11:13 AM PST), so an answered offer never pushes; then "open the pr and merge it when
+  tests pass".
+- **Built** by one agent on this branch (about 10:20 PM PST Nov 25 to 8:50 AM PST Nov 26, stopped by the usage limit
+  overnight from 11:16 PM): `@fa/planner` `nba/trade-offers.ts` (`detectTradeOffers`, `offerPush`,
+  `offerContracts`); the worker stores offers on the `hawks-league-talk` snapshot with their FODS contracts and sends
+  one push per offer post (`trade-offer`, at most 3 a run; none from the backfill, a capped read, an answered offer or
+  one over 24 h old); the Trades page's offer block (Kyle's replies, the post, each version prefilled), Contracts, Your
+  books by season and the Red Team case; League talk links an offer post. `docs/SLACK-INTEL.md` and ARCHITECTURE.
+- **On real data:** the Memphis DM reads as 3 versions with "Prescious" as Achiuwa and "after 12/1" as a note; the
+  archived Memphis cap table parses with the current parser (24 contracts; Nov 22's failure was the older parser,
+  `rereadCapTables` recovers it). Tests show the Memphis DM never pushes after the deploy.
+- Left out: a trade typed on the page without an offer still takes the other team's contracts from the Rosters page;
+  an owner not matched to a franchise is not detected; no Red Team rebuttal (the charter keeps it to attack).
+- **Checks:** `pnpm typecheck` clean; `pnpm test` 186 files, 1,802 passed, 5 skipped. PR #149 merged on the local
+  checks (CI cannot start until Dec 1). Read-only Supabase queries only; no deploy, no request to any site, no Slack
+  post.
+
 ## Session 4o, Tue Nov 24 (1:50-6:45 PM PST) — the third audit's 75 bugs fixed (branch `claude/kind-dirac-e6053b`)
 - The chat opened with the audit session's closing message pasted; its handoff file had not been attached or
   committed, so it was recovered from that session's transcript (the final `Write`, no later edits) and committed as

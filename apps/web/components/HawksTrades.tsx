@@ -1,14 +1,15 @@
 import type { FodsCapPage, FodsRostersPage } from "@fa/connector-fods";
 import type { RegisteredLeague } from "@fa/db";
 import type { RosPlayerValue } from "@fa/planner/nba-trade";
+import { type TradeOffer, offerPath, offerTime, offerWhere, offersInOrder } from "@fa/planner/nba-trade-offers";
 import { CAP_BAND_LABEL, money, pickLabel } from "@fa/rules";
 import { ReadButton } from "@/components/ReadButton";
-import { latestReadRequest, latestSnapshot, latestTeamSnapshot } from "@/lib/data";
+import { latestReadRequest, latestSnapshot, latestSnapshotField, latestTeamSnapshot } from "@/lib/data";
 import { signed, when } from "@/lib/format";
 import { latestHawksPlan } from "@/lib/hawks";
 import type { HawksLeagueSnapshot } from "@/lib/hawks-league";
 import { pickTimelineNote } from "@fa/planner/nba-league";
-import { type DynastyPayload, type TradeTeamInput, feeTableRows, gradeHawksTrade, pickKey, pickOwnerRanks, verdictTone } from "@/lib/hawks-trade";
+import { type BooksRow, type ContractFact, type DynastyPayload, type TradeTeamInput, booksBySeason, booksChange, feeTableRows, gradeHawksTrade, offerCapTable, offerVersionIndex, pickKey, pickOwnerRanks, redTeamCase, verdictTone } from "@/lib/hawks-trade";
 import { pickRankRatio } from "@fa/planner/nba-pick-ranks";
 import { storedRuleset } from "@/lib/today";
 
@@ -35,7 +36,11 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const myId = plan.teamId ?? l.platformTeamId ?? HAWKS_FANTRAX_ID;
   const myName = plan.teams?.find((t) => t.id === myId)?.name ?? l.name;
   const teams = (plan.teams ?? []).filter((t) => t.id !== myId).sort((a, b) => a.name.localeCompare(b.name));
-  const asked = typeof q.team === "string" ? q.team : undefined;
+  // Trade offers to Kyle on Slack (Kyle, Nov 25 2026: "Push + trade page"): the talk's `offers`, open ones first.
+  const offers = offersInOrder((await latestSnapshotField<TradeOffer[]>(l.id, "hawks-league-talk", "offers"))?.value ?? []);
+  const offerId = typeof q.offer === "string" ? q.offer : undefined;
+  const offer = offerId ? offers.find((o) => o.id === offerId) : undefined;
+  const asked = typeof q.team === "string" ? q.team : offer?.teamId;
   const team = teams.find((t) => t.id === asked) ?? (asked ? undefined : teams.find((t) => t.id === plan.matchup?.opponentTeamId));
   const [ownRead, last, capSnap, rostersSnap, leagueSnap, contractsSnap] = await Promise.all([
     team ? latestTeamSnapshot<TeamValues>(l.id, "hawks-team-values", team.id) : undefined,
@@ -76,12 +81,14 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   const byRos = (ros: readonly RosPlayerValue[]) => (a: { id: string }, b: { id: string }) => (rosOf(ros, b.id)?.ros ?? -1) - (rosOf(ros, a.id)?.ros ?? -1);
   // The read's stored rules, never thrown on (audit section 5, item 9): without them the salaries are not checked.
   const ruleset = capSnap ? storedRuleset(capSnap.payload.ruleset, "fods-my-team read") : undefined;
+  // The offer's contracts for their side, from their newest cap table (every season), read before the Rosters page.
+  const capTable = offer && team && offer.teamId === team.id ? offerCapTable(offer) : undefined;
   const result =
     values && (give.length || get.length || givePicks.length || getPicks.length)
       ? gradeHawksTrade({
           date: easternToday(new Date()),
           me: { name: myName, players: minePlayers, ros: myRos, cap: capSnap?.payload.page, dynasty: plan.dynasty },
-          them: { name: values.payload.teamName, players: values.payload.players, ros: values.payload.ros, rosters: rostersSnap?.payload.page, dynasty: values.payload.dynasty, ...(values.payload.picks ? { picks: values.payload.picks } : {}), ...(theirTimeline ? { timeline: theirTimeline } : {}) },
+          them: { name: values.payload.teamName, players: values.payload.players, ros: values.payload.ros, rosters: rostersSnap?.payload.page, dynasty: values.payload.dynasty, ...(values.payload.picks ? { picks: values.payload.picks } : {}), ...(theirTimeline ? { timeline: theirTimeline } : {}), ...(capTable ? { capTable } : {}) },
           ...(contractsSnap?.payload.competeSeason ? { competeSeason: contractsSnap.payload.competeSeason } : {}),
           ...(ownerRank ? { pickOwnerRank: ownerRank } : {}),
           give,
@@ -91,9 +98,22 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
           ruleset,
         })
       : undefined;
+  const competeSeason = contractsSnap?.payload.competeSeason;
+  const books = result ? booksBySeason(result.contracts) : [];
+  const ages = new Map((values?.payload.dynasty?.values ?? []).filter((v) => v.age !== undefined).map((v) => [v.id, v.age!]));
+  const redTeam = result && values ? redTeamCase({ result, books, theirName: values.payload.teamName, ...(competeSeason ? { competeSeason } : {}), ...(ruleset?.cap ? { cap: ruleset.cap } : {}), ages, ...(offer && offer.teamId === team?.id ? { notes: offer.notes, unresolved: offer.unresolved } : {}) }) : [];
+  // Every pick in the trade with its original team, named from tonight's map.
+  const teamOfCode = (code: string, id?: string) => leagueSnap?.payload.map.find((x) => x.teamId === id || x.shortName === code)?.name;
+  const tradePicks = [
+    ...(capSnap?.payload.page.picks ?? []).filter((p) => givePicks.includes(pickKey(p))).map((p) => ({ side: "give" as const, label: pickLabel(p), from: teamOfCode(p.from) })),
+    ...(values?.payload.picks ?? []).filter((p) => getPicks.includes(pickKey(p))).map((p) => ({ side: "get" as const, label: pickLabel(p), from: teamOfCode(p.from, p.fromTeamId) })),
+  ];
   return (
     <>
       <p className="notes">Rest-of-season values from the Hawks plan of {when(hawks!.fetchedAt)} ({plan.model}); salaries from FODS {capSnap ? `read ${when(capSnap.fetchedAt)}` : "not read yet"}. Nothing here sends anything: you post a trade on WordPress and make it on Fantrax yourself.</p>
+      {offerId && !offer ? <p className="empty">That offer is no longer in League talk (it keeps the last 30 days).</p> : null}
+      {offer ? <OfferBlock offer={offer} current={offerVersionIndex(offer, { give, get, givePicks, getPicks })} base={l.id} /> : null}
+      {offers.length ? <OfferList offers={offers} current={offer?.id} league={l.id} /> : null}
       <section className="card stack-sm" aria-labelledby="grade">
         <h2 id="grade" className="eyebrow">Grade a trade</h2>
         <form method="get" action={base} className="row" style={{ alignItems: "flex-end" }}>
@@ -133,7 +153,7 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
             <div className="row" style={{ alignItems: "flex-end" }}><button className="btn go" type="submit">Grade</button></div>
           </form>
         ) : null}
-        {result ? <TradeResult result={result} theirName={values!.payload.teamName} timelineOf={timelineOf} /> : null}
+        {result ? <TradeResult result={result} theirName={values!.payload.teamName} timelineOf={timelineOf} books={books} redTeam={redTeam} picks={tradePicks} capTableAt={capTable?.at} competeSeason={competeSeason} /> : null}
       </section>
       <ul className="notes">
         <li>The verdict is five seasons (this one and four more, weighted 0.5 / 0.7 / 0.9 / 1.0 / 1.0 from this season, your Oct 31 choice, so the 2029-30 push counts most; the grade by the old weights, each season × 0.9 of the one before, is shown under it): each season lineup-weighted (the top 6 in full, the rest × 0.3), this season from the rest-of-season values, later ones from the aging curve (age and the last three seasons) or a rookie&apos;s draft slot; accept at +0.5 points a game across the window, reject at −0.5 (docs/NBA-DYNASTY.md). This season alone is shown beside it, the same numbers as <code>pnpm hawks:trade</code>. Contracts and the league fee are facts, not in the verdict; the salary check is the CBA&apos;s.</li>
@@ -146,7 +166,114 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
   );
 }
 
-function TradeResult({ result, theirName, timelineOf }: { result: ReturnType<typeof gradeHawksTrade>; theirName: string; timelineOf: (fromTeamId: string | undefined, from: string) => string }) {
+/** A contract year's kind as FODS colours it: an option, a cap hold, a qualifying offer, a free-agent year. */
+const KIND_LABEL: Record<string, string> = { "team-option": "team option", "player-option": "player option", "qualifying-offer": "qualifying offer", "qo-extended": "QO extended", "cap-hold": "cap hold", "ufa-year": "UFA", delayed: "delayed" };
+const SOURCE_LABEL: Record<NonNullable<ContractFact["source"]>, string> = { "my-team": "FODS My Team", "cap-table": "FODS cap table", rosters: "FODS Rosters page, this season only" };
+
+/** The offer from Slack: Kyle's replies first (the latest on top) when he has answered, the post, its versions as links, the notes. */
+export function OfferBlock({ offer, current, base }: { offer: TradeOffer; current: number; base: string }) {
+  const versionText = (v: TradeOffer["versions"][number]) => `You get ${[...v.getNames, ...v.unresolvedPicks.filter((u) => u.side === "get").map((u) => `"${u.text}"`)].join(" + ")} for ${[...v.giveNames, ...v.unresolvedPicks.filter((u) => u.side === "give").map((u) => `"${u.text}"`)].join(" + ")}`;
+  const loosePicks = [...new Map(offer.versions.flatMap((v) => v.unresolvedPicks).map((u) => [u.text, u])).values()];
+  // Kyle's answers, the latest first: it is his word on the offer ("no thanks…" after "I'll look into it").
+  const replies = [...(offer.replies ?? (offer.reply ? [offer.reply] : []))].reverse();
+  return (
+    <section id="offer" className="card stack-sm" aria-labelledby="offer-h">
+      {replies.length ? (
+        <div className="flash stack-sm" style={{ gap: 4, background: "var(--chip)", overflowWrap: "anywhere" }}>
+          {replies.map((r, k) => <div key={r.id}>{k === 0 ? "You replied" : "Earlier,"} {offerTime(r.at)}: &ldquo;{r.text.trim()}&rdquo;{r.permalink ? <> · <a href={r.permalink}>Slack</a></> : null}</div>)}
+        </div>
+      ) : null}
+      <h2 id="offer-h" className="eyebrow">Offer from {offer.teamName} on Slack, {offerTime(offer.at)}</h2>
+      <blockquote style={{ margin: 0, paddingLeft: 12, borderLeft: "3px solid var(--line)", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{offer.text.replace(/\n{2,}/g, "\n")}</blockquote>
+      <div className="muted" style={{ fontSize: 14 }}>{offer.author} {offerWhere(offer)}{offer.permalink ? <> · <a href={offer.permalink}>Open it in Slack</a></> : null}</div>
+      <ol className="stack-sm" style={{ margin: 0, paddingLeft: 22 }}>
+        {offer.versions.map((v, k) => (
+          <li key={k} style={{ overflowWrap: "anywhere" }}>{k === current ? <b>{versionText(v)} (graded below)</b> : <a href={offerPath(offer, k, base)}>{versionText(v)}</a>}</li>
+        ))}
+      </ol>
+      {offer.capped ? <div className="warn">The post has {offer.capped.of} versions; the first {offer.versions.length} are here.</div> : null}
+      {offer.notes.map((n, k) => <div key={k}><span className="tag warn">Timing</span> {n.about ? `${n.about}: ` : ""}{n.text}</div>)}
+      {offer.typos.map((t, k) => <div key={k} className="muted">Read &ldquo;{t.written}&rdquo; as {t.name} (one letter off, the only fit on the two rosters).</div>)}
+      {offer.unresolved.map((u, k) => <div key={k} className="warn">Not matched, left out: &ldquo;{u.text}&rdquo; ({u.why}).</div>)}
+      {loosePicks.map((u, k) => <div key={k} className="warn">Pick not pinned down, left out of the grade: &ldquo;{u.text}&rdquo; ({u.why}).</div>)}
+      {offer.contractsNote ? <div className="notes">{offer.contractsNote}</div> : null}
+    </section>
+  );
+}
+
+/** Every offer in League talk's 30 days: open ones first, answered ones after (Kyle, Nov 25 2026). */
+export function OfferList({ offers, current, league }: { offers: TradeOffer[]; current?: string; league: string }) {
+  const first = (o: TradeOffer) => o.versions[0]!;
+  return (
+    <section className="card stack-sm" aria-labelledby="offers-h">
+      <h2 id="offers-h" className="eyebrow">Offers on Slack · {offers.filter((o) => !o.reply).length} open</h2>
+      <ul className="plain stack-sm">
+        {offers.slice(0, 12).map((o) => (
+          <li key={o.id} style={{ overflowWrap: "anywhere" }}>
+            <a href={offerPath(o, 0, league)}>{o.teamName}: {first(o).getNames.join(" + ")} for {first(o).giveNames.join(" + ")}{o.versions.length > 1 ? ` (${o.capped?.of ?? o.versions.length} versions)` : ""}</a>
+            <span className="muted"> · {offerTime(o.at)}</span>
+            {o.reply ? <span className="tag" style={{ marginLeft: 6 }}>You replied {offerTime((o.replies ?? [o.reply]).at(-1)!.at)}</span> : <span className="tag good" style={{ marginLeft: 6 }}>Open</span>}
+            {o.id === current ? <span className="muted"> · shown above</span> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Every player in the trade with every season FODS shows, then every pick with its original team. */
+export function Contracts({ contracts, picks, capTableAt }: { contracts: ContractFact[]; picks: Array<{ side: "give" | "get"; label: string; from?: string }>; capTableAt?: string }) {
+  return (
+    <div className="stack-sm">
+      <h3 className="eyebrow" style={{ margin: 0 }}>Contracts</h3>
+      <ul className="plain stack-sm">
+        {contracts.map((c) => (
+          <li key={c.side + c.id} className="stack-sm" style={{ gap: 4 }}>
+            <div style={{ overflowWrap: "anywhere" }}><b>{c.side === "give" ? "I give" : "I get"}: {c.name}</b> <span className="muted" style={{ fontSize: 13 }}>{c.found ? `${SOURCE_LABEL[c.source!]}${c.source === "cap-table" && capTableAt ? `, read ${when(capTableAt)}` : ""}${c.unit && c.unit !== "active" ? ` · ${c.unit}` : ""}` : "no FODS contract by that name"}</span></div>
+            {c.found ? (
+              <div className="row" style={{ gap: 6 }}>
+                {c.years.filter((y, k) => y.salary !== null || y.kind || c.years.slice(k + 1).some((x) => x.salary !== null)).map((y) => (
+                  <span key={y.season} className={`chip${y.kind && y.kind !== "ufa-year" ? " warn" : ""}`}>{y.season} {y.salary !== null ? money(y.salary) : y.kind === "ufa-year" ? "" : "—"}{y.kind ? ` ${KIND_LABEL[y.kind] ?? y.kind}` : ""}</span>
+                ))}
+              </div>
+            ) : null}
+          </li>
+        ))}
+        {picks.map((p) => (
+          <li key={p.side + p.label} style={{ overflowWrap: "anywhere" }}><b>{p.side === "give" ? "I give" : "I get"}: {p.label}</b> <span className="muted" style={{ fontSize: 13 }}>{p.from ? `originally ${p.from}${p.from.endsWith("s") ? "'" : "'s"}; ` : ""}a rookie-scale contract once drafted (CBA Pg. 11)</span></li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The trade's change to my books by season: in less out, the holds that would leave or arrive shown apart. */
+export function Books({ books, competeSeason }: { books: BooksRow[]; competeSeason?: number }) {
+  if (!books.length) return null;
+  const compete = competeSeason ? `${competeSeason - 1}-${String(competeSeason % 100).padStart(2, "0")}` : undefined;
+  const holds = books.flatMap((b) => b.holds.map((h) => ({ ...h, season: b.season })));
+  return (
+    <div className="stack-sm">
+      <h3 className="eyebrow" style={{ margin: 0 }}>Your books by season</h3>
+      <table>
+        <thead><tr><th scope="col">Season</th><th scope="col" className="r">Out</th><th scope="col" className="r">In</th><th scope="col" className="r">Change</th></tr></thead>
+        <tbody>{books.map((b) => (
+          <tr key={b.season} className={b.season === compete ? "me" : undefined}>
+            <td>{b.season}{b.season === compete ? " (compete)" : ""}</td>
+            <td className="r">{b.out ? money(b.out) : "—"}</td>
+            <td className="r">{b.in ? money(b.in) : "—"}</td>
+            <td className="r">{b.known ? <b className={b.net > 0 ? "warn" : "good"}>{booksChange(b)}</b> : <span className="muted" title={b.unknown.map((u) => `${u.name}: ${u.why}`).join("; ")}>unknown</span>}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+      {holds.length ? <div className="muted" style={{ fontSize: 14 }}>Not counted, renounceable: {holds.map((h) => `${h.name}'s ${h.season} ${KIND_LABEL[h.kind] ?? h.kind} (${money(h.amount)}${h.side === "give" ? ", leaves with him" : ", arrives with him"})`).join("; ")}.</div> : null}
+      {books.some((b) => !b.known) ? <div className="muted" style={{ fontSize: 14 }}>Unknown: {[...new Set(books.flatMap((b) => b.unknown.map((u) => `${u.name} (${u.why})`)))].join("; ")}.</div> : null}
+      {books.some((b) => b.options.length) ? <div className="muted" style={{ fontSize: 14 }}>Counted, an option year: {[...new Set(books.flatMap((b) => b.options.map((o) => `${o.name}'s ${b.season} ${KIND_LABEL[o.kind]}`)))].join("; ")}.</div> : null}
+    </div>
+  );
+}
+
+function TradeResult({ result, theirName, timelineOf, books, redTeam, picks, capTableAt, competeSeason }: { result: ReturnType<typeof gradeHawksTrade>; theirName: string; timelineOf: (fromTeamId: string | undefined, from: string) => string; books: BooksRow[]; redTeam: string[]; picks: Array<{ side: "give" | "get"; label: string; from?: string }>; capTableAt?: string; competeSeason?: number }) {
   const { grade, check, dynasty } = result;
   // Every season FODS lists: one a traded salary is unknown for keeps its "before" columns, its "after" ones unknown.
   const feeRows = feeTableRows(result);
@@ -223,6 +350,14 @@ function TradeResult({ result, theirName, timelineOf }: { result: ReturnType<typ
         </>
       ) : null}
       {result.salaryNotes.map((n, k) => <div key={k} className="muted">{n}</div>)}
+      <Contracts contracts={result.contracts} picks={picks} {...(capTableAt ? { capTableAt } : {})} />
+      <Books books={books} {...(competeSeason ? { competeSeason } : {})} />
+      {redTeam.length ? (
+        <div className="stack-sm">
+          <h3 className="eyebrow" style={{ margin: 0 }}>Red Team: the case against</h3>
+          <ul className="stack-sm" style={{ margin: 0, paddingLeft: 20 }}>{redTeam.map((r, k) => <li key={k} style={{ overflowWrap: "anywhere" }}>{r}</li>)}</ul>
+        </div>
+      ) : null}
     </div>
   );
 }

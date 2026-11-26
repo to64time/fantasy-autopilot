@@ -48,6 +48,23 @@ export async function latestSnapshotWithList<T>(leagueId: string, kind: string, 
   return row ? { payload: row.payload as T, fetchedAt: row.fetchedAt, periodKey: row.periodKey } : undefined;
 }
 
+/**
+ * One top-level field of the newest snapshot of a kind, read in the database (the Trades page wants the talk's `offers`,
+ * not its 30 days of posts). `key` is a plain field name.
+ */
+export async function latestSnapshotField<T>(leagueId: string, kind: string, key: string): Promise<{ value: T | undefined; fetchedAt: Date } | undefined> {
+  if (!/^[A-Za-z]+$/.test(key)) throw new Error(`not a field name: ${key}`);
+  const [row] = await db()
+    .select({ value: sql<unknown>`${snapshots.payload} -> ${sql.raw(`'${key}'`)}`, fetchedAt: snapshots.fetchedAt })
+    .from(snapshots)
+    .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind)))
+    .orderBy(desc(snapshots.fetchedAt))
+    .limit(1);
+  if (!row) return undefined;
+  const value = typeof row.value === "string" ? (JSON.parse(row.value) as T) : ((row.value ?? undefined) as T | undefined);
+  return { value, fetchedAt: row.fetchedAt };
+}
+
 /** Snapshots of a kind for a league, newest first (by period, then fetch time). */
 export async function snapshotsOf<T>(leagueId: string, kind: string, limit: number): Promise<T[]> {
   const rows = await db().select().from(snapshots).where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, kind))).orderBy(desc(snapshots.periodKey), desc(snapshots.fetchedAt)).limit(limit);
