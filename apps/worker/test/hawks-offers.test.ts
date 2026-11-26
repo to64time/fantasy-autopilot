@@ -214,6 +214,17 @@ describe("trade offers on Slack", () => {
     }
   });
 
+  it("a cap-table read it cannot use costs the offers, never the talk or the read", async () => {
+    const { db, close, notify, notifyOffer } = await setup();
+    await saveSnapshot(db, { leagueId: "hawks", source: "fods", kind: "fods-cap-tables", periodKey: "2026-11-24", fetchedAt: new Date("2026-11-24T09:00:00Z"), payload: { teams: null, loaded: 0, of: 0, verified: false } });
+    await readSlack(db, { now: new Date("2026-11-24T08:00:00Z"), client: new RecordedSlack({ messages: [hello], conversations, users }), notify, notifyOffer, config, days: 30 });
+    const r = await readSlack(db, { now: new Date("2026-11-24T18:00:00Z"), client: new RecordedSlack({ messages: [hello, offer], conversations, users }), notify, notifyOffer, config, days: 30 });
+    expect(r.note).toMatch(/; trade offers not read \(/);
+    expect(r.talk!.posts.map((p) => p.id)).toContain(offer.id);
+    expect(r.talk!.offers).toBeUndefined();
+    await close();
+  });
+
   it("gives the offer reader each team's code and Fantrax picks from the map", () => {
     const teams = offerTeams(leagueMap() as never);
     expect(teams.find((t) => t.teamId === MEM)).toEqual({ teamId: MEM, name: "Memphis Grizzlies", shortName: "MEM", players: [{ id: "fox", name: "De'Aaron Fox" }, { id: "zion", name: "Zion Williamson" }], picks: [{ year: 2027, round: 1, from: "MEM", fromTeamId: MEM }] });

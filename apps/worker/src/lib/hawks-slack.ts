@@ -180,11 +180,16 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     const seen = new Set<string>();
     const messages = window.filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
     talk = parseLeagueTalk({ messages, conversations, users, teams: talkTeams(league?.payload), ...(league ? { myTeamId: league.payload.myTeamId } : {}), owners: config.owners, notTeams: Object.keys(config.notTeams ?? {}), nicknames: config.nicknames, now: deps.now, days });
-    // The trade offers to Kyle among the posts, each player with his FODS contract (Kyle, Nov 25 2026).
-    const offers = league ? await withOffers(db, talk, league.payload, config.nicknames) : undefined;
-    if (offers) {
-      talk.offers = offers.offers;
-      offerNote = `; ${offers.note}`;
+    // The trade offers to Kyle among the posts, each player with his FODS contract (Kyle, Nov 25 2026). A failure here
+    // costs the offers, never the talk or its pushes.
+    try {
+      const offers = league ? await withOffers(db, talk, league.payload, config.nicknames) : undefined;
+      if (offers) {
+        talk.offers = offers.offers;
+        offerNote = `; ${offers.note}`;
+      }
+    } catch (e) {
+      offerNote = `; trade offers not read (${(e as Error).message})`;
     }
     await saveSnapshot(db, { leagueId: HAWKS, source: "slack", kind: LEAGUE_TALK_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: talk });
   }
