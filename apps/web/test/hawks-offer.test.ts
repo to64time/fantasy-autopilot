@@ -48,7 +48,11 @@ const offer: TradeOffer = {
   notes: [{ text: "after 12/1", about: "Precious Achiuwa" }],
   unresolved: [],
   typos: [{ written: "Prescious", name: "Precious Achiuwa" }],
-  reply: { id: "D0MEMPHISDM001:1795633980.000100", at: "2026-11-25T19:13:00.000Z", text: "no thanks im not looking for that long term contract" },
+  reply: { id: "D0MEMPHISDM001:1795541101.000100", at: "2026-11-24T17:25:01.000Z", text: "I'll look into it " },
+  replies: [
+    { id: "D0MEMPHISDM001:1795541101.000100", at: "2026-11-24T17:25:01.000Z", text: "I'll look into it " },
+    { id: "D0MEMPHISDM001:1795633980.000100", at: "2026-11-25T19:13:00.000Z", text: "no thanks im not looking for that long term contract" },
+  ],
   contracts: [
     {
       side: "get",
@@ -174,7 +178,8 @@ describe("the offer's sections on the page (phone first: lists and a four-column
   it("puts Kyle's reply at the top, then the post, its versions as links (the one shown in bold), the timing note", () => {
     const html = renderToStaticMarkup(React.createElement(page.OfferBlock, { offer, current: 1, base: "hawks" }));
     const t = text(html);
-    expect(t.indexOf("You replied Wed, Nov 25, 11:13 AM PST: “no thanks im not looking for that long term contract”")).toBe(0);
+    // The latest answer on top: his word on it.
+    expect(t.indexOf("You replied Wed, Nov 25, 11:13 AM PST: “no thanks im not looking for that long term contract” Earlier, Tue, Nov 24, 9:25 AM PST: “I'll look into it”")).toBe(0);
     expect(t).toContain("Offer from Memphis Grizzlies on Slack, Tue, Nov 24, 9:16 AM PST");
     expect(t).toContain("Memphis Grizzlies (Commish) in a DM to you");
     expect(html).toContain(`href="/l/hawks/trades?team=${MEM}&amp;give=kuzma,poole&amp;get=fox&amp;offer=D0MEMPHISDM001%3A1795540560.000100#offer"`);

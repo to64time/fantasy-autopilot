@@ -33,6 +33,8 @@ const hello = dm("1795464000.000100", "Good luck tonight"); // Nov 23: in the ba
 const offer = dm("1795540560.000100", MEMPHIS_DM); // Tue Nov 24, 9:16 AM PST
 /** Kyle's answer in the same DM, Wed Nov 25 2026, 11:13 AM PST, as he wrote it. */
 const reply = dm("1795633980.000100", "no thanks im not looking for that long term contract", "U0ATL00000001");
+/** And, as production's talk shows, "I'll look into it" nine minutes after the offer (Tue Nov 24, 9:25 AM PST). */
+const look = dm("1795541101.000100", "I'll look into it ", "U0ATL00000001");
 const LIFTED = Number.POSITIVE_INFINITY;
 
 function leagueMap() {
@@ -175,19 +177,20 @@ describe("trade offers on Slack", () => {
   it("never pushes the Memphis DM after the deploy: the reads before it stored the DM and Kyle's answer", async () => {
     const { db, close, talkPushes, offerPushes, notify, notifyOffer } = await setup();
     await readSlack(db, { now: new Date("2026-11-24T08:00:00Z"), client: new RecordedSlack({ messages: [hello], conversations, users }), notify, notifyOffer, config, days: 30 });
-    // The hourly reads before the deploy stored the DM (Nov 24) and Kyle's reply (Nov 25), as production's did.
-    const stored = (at: string, m: SlackMessage) => saveSnapshot(db, { leagueId: "hawks", source: "slack", kind: "slack-messages", periodKey: at.slice(0, 10), fetchedAt: new Date(at), payload: { since: "2026-11-21", readAt: at, count: 1, newest: m.at, messages: [m], conversations, users } });
-    await stored("2026-11-24T18:00:00.000Z", offer);
-    await stored("2026-11-25T20:00:00.000Z", reply);
+    // The hourly reads before the deploy stored the DM and Kyle's two answers (Nov 24 and 25), as production's did.
+    const stored = (at: string, ms: SlackMessage[]) => saveSnapshot(db, { leagueId: "hawks", source: "slack", kind: "slack-messages", periodKey: at.slice(0, 10), fetchedAt: new Date(at), payload: { since: "2026-11-21", readAt: at, count: ms.length, newest: ms.at(-1)!.at, messages: ms, conversations, users } });
+    await stored("2026-11-24T18:00:00.000Z", [offer, look]);
+    await stored("2026-11-25T20:00:00.000Z", [reply]);
     // The first read after the deploy, Tue Dec 1: the offer is read into the talk, answered, and pushes nothing.
-    const r = await readSlack(db, { now: new Date("2026-12-01T17:00:00Z"), client: new RecordedSlack({ messages: [hello, offer, reply], conversations, users }), notify, notifyOffer, config, days: 30 });
+    const r = await readSlack(db, { now: new Date("2026-12-01T17:00:00Z"), client: new RecordedSlack({ messages: [hello, offer, look, reply], conversations, users }), notify, notifyOffer, config, days: 30 });
     expect(r.fresh).toBe(0);
     expect(r.pushed).toEqual([]);
     expect(offerPushes).toEqual([]);
     expect(talkPushes).toEqual([]);
     const o = (await latestOf<LeagueTalk>(db, LEAGUE_TALK_KIND)).offers![0]!;
     expect(o.id).toBe(offer.id);
-    expect(o.reply).toMatchObject({ id: reply.id, at: "2026-11-25T19:13:00.000Z", text: "no thanks im not looking for that long term contract" });
+    expect(o.reply).toMatchObject({ id: look.id, text: "I'll look into it " });
+    expect(o.replies!.map((x) => [x.at, x.text])).toEqual([["2026-11-24T17:25:01.000Z", "I'll look into it "], ["2026-11-25T19:13:00.000Z", "no thanks im not looking for that long term contract"]]);
     await close();
   });
 

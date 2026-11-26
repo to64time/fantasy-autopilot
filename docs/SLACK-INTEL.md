@@ -126,9 +126,10 @@ Achiuwa, Poole + Achiuwa. `@fa/planner` `nba/trade-offers.ts` (subpath `nba-trad
 - **Versions**: a line of dashes or a line "Or" splits alternatives; "X (or Y)" and "X or Y" on one side are one version
   per choice; at most 6 (`MAX_OFFER_VERSIONS`), and a post with more says how many. A parenthesis that is neither an
   alternative nor a pick's team ("(after 12/1)") is a timing note on the name before it.
-- **Answered**: Kyle's first later post in the same DM (or, in a channel, in the offer's thread) is the offer's `reply`
-  (Kyle, Nov 25 2026: he had declined the Memphis DM, "no thanks im not looking for that long term contract", Wed Nov 25
-  11:13 AM PST).
+- **Answered**: Kyle's later posts in the same DM (or, in a channel, in the offer's thread), up to the poster's next offer
+  there, are the offer's `replies` (`reply`, the first). Kyle, Nov 25 2026: he had answered the Memphis DM, "I'll look
+  into it" (Tue Nov 24, 9:25 AM PST) and then "no thanks im not looking for that long term contract" (Wed Nov 25, 11:13
+  AM PST), as production's talk shows.
 - **Stored** on the `hawks-league-talk` snapshot as `offers` (no table of their own), each player with his FODS contract
   (`apps/worker/src/lib/hawks-offers.ts`, `offerContracts`): the Hawks' from My Team, then their cap table, then the
   Rosters page; the other team's from its newest cap table (`fods-cap-tables`, every season, monthly; the kept pages read
@@ -141,8 +142,8 @@ Achiuwa, Poole + Achiuwa. `@fa/planner` `nba/trade-offers.ts` (subpath `nba-trad
   the Memphis DM itself never pushes after the deploy. Title "Memphis offers Fox for Kuzma + Poole (3 versions)"; body:
   where and when (Pacific), each version with this season's salary of every player named and its picks, the timing
   notes, what was not matched; it opens the Trades page with version 1 and the offer.
-- **The Trades page** (`/l/hawks/trades?offer=<id>`): Kyle's reply first when he has answered ("You replied <date>:
-  <text>"), the post quoted with its Slack link, each version as a link (the one graded in bold), the timing notes, the
+- **The Trades page** (`/l/hawks/trades?offer=<id>`): Kyle's replies first when he has answered, the latest on top ("You
+  replied <date>: <text>", then "Earlier, …"), the post quoted with its Slack link, each version as a link (the one graded in bold), the timing notes, the
   typos read, what is unmatched; every offer in the window listed, open ones first. Under the grade: **Contracts**
   (every player, every season, FODS's option / cap-hold / UFA marks, the page and its date; every pick with its original
   team), **your books by season** (incoming less outgoing; a cap hold or qualifying offer listed as renounceable, never

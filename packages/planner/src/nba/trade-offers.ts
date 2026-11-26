@@ -21,8 +21,9 @@
  *   one version per choice; at most `MAX_OFFER_VERSIONS`, and a post with more says how many.
  * - **Notes**: a parenthesis that is neither an alternative nor a pick's team ("(after 12/1)") is a timing note on the
  *   name before it.
- * - **Answered**: Kyle's first later post in the same DM (or the offer's thread) is kept as its `reply`: an answered offer
- *   is never pushed and is listed after the open ones (Kyle, Nov 25 2026).
+ * - **Answered**: Kyle's later posts in the same DM (or the offer's thread), up to the poster's next offer there, are
+ *   kept as its `replies` (`reply`, the first): an answered offer is never pushed and is listed after the open ones
+ *   (Kyle, Nov 25 2026).
  * The push (`offerPush`) and the Trades page link (`offerPath`) are built here too; the worker stores the offers on the
  * `hawks-league-talk` snapshot with each player's contract (`offerContracts`), and pushes once per post.
  */
@@ -100,6 +101,13 @@ export interface OfferContract {
   years: Array<{ season: string; salary: number | null; kind?: string }>;
 }
 
+export interface OfferReply {
+  id: string;
+  at: string;
+  text: string;
+  permalink?: string;
+}
+
 export interface TradeOffer extends Omit<OfferReading, "cue"> {
   /** The post's id (`<channel>:<ts>`): one offer per post. */
   id: string;
@@ -119,7 +127,12 @@ export interface TradeOffer extends Omit<OfferReading, "cue"> {
    * it is never pushed and the Trades page lists it after the open ones (Kyle, Nov 25 2026, on the Memphis DM he had
    * declined: "no thanks im not looking for that long term contract").
    */
-  reply?: { id: string; at: string; text: string; permalink?: string };
+  reply?: OfferReply;
+  /**
+   * Every post of Kyle's answering it, oldest first: his posts after it in the same DM or thread, up to the poster's next
+   * offer there ("I'll look into it", then the next day "no thanks…": Nov 24-25 2026). `reply` is the first.
+   */
+  replies?: OfferReply[];
   /** Every player in any version, both sides, with his contract (the worker's `offerContracts`). */
   contracts?: OfferContract[];
   /** Where the contracts come from and when they were read. */
@@ -671,17 +684,29 @@ export interface DetectOffersOptions {
 /** A post's Slack ts, from its id (`<channel>:<ts>`). */
 const tsOf = (id: string) => (id.includes(":") ? id.slice(id.indexOf(":") + 1) : undefined);
 
+/** Do two posts sit in the same conversation: the same DM, or in a channel the same thread? */
+const sameConversation = (a: Pick<TalkPost, "id" | "channel" | "threadTs">, b: Pick<TalkPost, "id" | "channel" | "threadTs">) => {
+  if (a.channel.id !== b.channel.id) return false;
+  if (a.channel.kind === "dm" || a.channel.kind === "group-dm") return true;
+  const thread = a.threadTs ?? tsOf(a.id);
+  return !!thread && (b.threadTs ?? tsOf(b.id)) === thread;
+};
+
 /**
- * Kyle's answer to a post: his first post after it in the same DM or group DM, or, in a channel, in the post's thread
- * (a later post of his elsewhere in the channel answers nothing in particular).
+ * Kyle's answers to a post, oldest first: his posts after it in the same DM or group DM, or, in a channel, in the
+ * post's thread (a later post of his elsewhere in the channel answers nothing in particular), before `until` (the
+ * poster's next offer in the same conversation, which they answer instead).
  */
-export function replyTo(post: Pick<TalkPost, "id" | "at" | "channel" | "threadTs">, posts: readonly TalkPost[]): TradeOffer["reply"] {
-  const thread = post.threadTs ?? tsOf(post.id);
-  const dm = post.channel.kind === "dm" || post.channel.kind === "group-dm";
-  const after = posts.filter((q) => q.mine && q.id !== post.id && q.channel.id === post.channel.id && Date.parse(q.at) > Date.parse(post.at) && (dm || (!!thread && q.threadTs === thread)));
-  const first = after.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0];
-  return first ? { id: first.id, at: first.at, text: first.text, ...(first.permalink ? { permalink: first.permalink } : {}) } : undefined;
+export function repliesTo(post: Pick<TalkPost, "id" | "at" | "channel" | "threadTs">, posts: readonly TalkPost[], until?: string): OfferReply[] {
+  const end = until ? Date.parse(until) : Number.POSITIVE_INFINITY;
+  return posts
+    .filter((q) => q.mine && q.id !== post.id && Date.parse(q.at) > Date.parse(post.at) && Date.parse(q.at) < end && sameConversation(post, q))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map((q) => ({ id: q.id, at: q.at, text: q.text, ...(q.permalink ? { permalink: q.permalink } : {}) }));
 }
+
+/** Kyle's first answer to a post (`repliesTo`), if any. */
+export const replyTo = (post: Pick<TalkPost, "id" | "at" | "channel" | "threadTs">, posts: readonly TalkPost[], until?: string): OfferReply | undefined => repliesTo(post, posts, until)[0];
 
 /** Open offers first, then the ones Kyle has answered; newest first within each (the Trades page's order). */
 export function offersInOrder<T extends Pick<TradeOffer, "at" | "reply">>(offers: readonly T[]): T[] {
@@ -711,8 +736,13 @@ export function detectTradeOffers(posts: readonly TalkPost[], o: DetectOffersOpt
     if (!dm && !r.versions.some((v) => v.give.length)) continue;
     const { cue: _cue, ...reading } = r;
     const ts = tsOf(p.id);
-    const reply = replyTo(p, posts);
-    out.push({ id: p.id, ...(ts ? { ts } : {}), at: p.at, channel: p.channel, kind: p.kind, teamId: poster.teamId, teamName: poster.name, author: p.author, ...(p.permalink ? { permalink: p.permalink } : {}), ...(p.threadTs ? { threadTs: p.threadTs } : {}), text: p.text, ...reading, ...(reply ? { reply } : {}) });
+    out.push({ id: p.id, ...(ts ? { ts } : {}), at: p.at, channel: p.channel, kind: p.kind, teamId: poster.teamId, teamName: poster.name, author: p.author, ...(p.permalink ? { permalink: p.permalink } : {}), ...(p.threadTs ? { threadTs: p.threadTs } : {}), text: p.text, ...reading });
+  }
+  // Kyle's answers: his posts after each offer in its conversation, up to the next offer there.
+  for (const o of out) {
+    const next = out.filter((x) => x.id !== o.id && Date.parse(x.at) > Date.parse(o.at) && sameConversation(o, x)).map((x) => x.at).sort()[0];
+    const replies = repliesTo(o, posts, next);
+    if (replies.length) Object.assign(o, { reply: replies[0], replies });
   }
   return out;
 }

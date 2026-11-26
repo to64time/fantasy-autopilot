@@ -130,11 +130,26 @@ describe("an offer Kyle has answered", () => {
   // Kyle's answer in the same DM, Wed Nov 25 2026 11:13 AM PST, as he wrote it.
   const reply = msg("D0MEMPHISDM001", "U0ATL00000001", "1795633980.000100", "no thanks im not looking for that long term contract");
 
-  it("carries Kyle's first later post in the same DM as its reply", () => {
-    const [o] = offersOf([offerMsg, reply]);
-    expect(o!.reply).toEqual({ id: reply.id, at: "2026-11-25T19:13:00.000Z", text: "no thanks im not looking for that long term contract", permalink: reply.permalink });
+  it("carries Kyle's later posts in the same DM as its replies, the first as its reply", () => {
+    // As production's talk shows the DM: "Tell me more" before the offer, "I'll look into it" 9 minutes after it.
+    const before = msg("D0MEMPHISDM001", "U0ATL00000001", "1795540408.000100", "Tell me more ");
+    const look = msg("D0MEMPHISDM001", "U0ATL00000001", "1795541101.000100", "I'll look into it ");
+    const [o] = offersOf([before, offerMsg, look, reply]);
+    expect(o!.reply).toEqual({ id: look.id, at: "2026-11-24T17:25:01.000Z", text: "I'll look into it ", permalink: look.permalink });
+    expect(o!.replies!.map((r) => r.text)).toEqual(["I'll look into it ", "no thanks im not looking for that long term contract"]);
+    expect(o!.replies![1]).toEqual({ id: reply.id, at: "2026-11-25T19:13:00.000Z", text: "no thanks im not looking for that long term contract", permalink: reply.permalink });
     expect(o!.versions).toHaveLength(3); // still read in full for the Trades page
-    expect(offersOf([offerMsg])[0]!.reply).toBeUndefined();
+    expect(offersOf([offerMsg]).map((x) => [x.reply, x.replies])).toEqual([[undefined, undefined]]);
+  });
+
+  it("gives a later offer in the same DM the answers after it, and the earlier one those before it", () => {
+    const second = msg("D0MEMPHISDM001", "U0MEM00000001", "1795650000.000100", "Ok then Zion for Kuzma?");
+    const answer2 = msg("D0MEMPHISDM001", "U0ATL00000001", "1795650100.000100", "let me think");
+    const offers = offersOf([offerMsg, reply, second, answer2]);
+    expect(offers.map((o) => [o.id.split(":")[1], o.replies?.map((r) => r.text)])).toEqual([
+      ["1795650000.000100", ["let me think"]],
+      ["1795540560.000100", ["no thanks im not looking for that long term contract"]],
+    ]);
   });
 
   it("counts only a post after the offer, in the same conversation; in a channel, only in the offer's thread", () => {

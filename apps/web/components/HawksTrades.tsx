@@ -170,13 +170,19 @@ export async function HawksTrades({ l, q }: { l: RegisteredLeague; q: Record<str
 const KIND_LABEL: Record<string, string> = { "team-option": "team option", "player-option": "player option", "qualifying-offer": "qualifying offer", "qo-extended": "QO extended", "cap-hold": "cap hold", "ufa-year": "UFA", delayed: "delayed" };
 const SOURCE_LABEL: Record<NonNullable<ContractFact["source"]>, string> = { "my-team": "FODS My Team", "cap-table": "FODS cap table", rosters: "FODS Rosters page, this season only" };
 
-/** The offer from Slack: Kyle's reply first when he has answered, the post, its versions as links, the notes. */
+/** The offer from Slack: Kyle's replies first (the latest on top) when he has answered, the post, its versions as links, the notes. */
 export function OfferBlock({ offer, current, base }: { offer: TradeOffer; current: number; base: string }) {
   const versionText = (v: TradeOffer["versions"][number]) => `You get ${[...v.getNames, ...v.unresolvedPicks.filter((u) => u.side === "get").map((u) => `"${u.text}"`)].join(" + ")} for ${[...v.giveNames, ...v.unresolvedPicks.filter((u) => u.side === "give").map((u) => `"${u.text}"`)].join(" + ")}`;
   const loosePicks = [...new Map(offer.versions.flatMap((v) => v.unresolvedPicks).map((u) => [u.text, u])).values()];
+  // Kyle's answers, the latest first: it is his word on the offer ("no thanks…" after "I'll look into it").
+  const replies = [...(offer.replies ?? (offer.reply ? [offer.reply] : []))].reverse();
   return (
     <section id="offer" className="card stack-sm" aria-labelledby="offer-h">
-      {offer.reply ? <p className="flash" style={{ margin: 0, background: "var(--chip)", overflowWrap: "anywhere" }}>You replied {offerTime(offer.reply.at)}: &ldquo;{offer.reply.text}&rdquo;{offer.reply.permalink ? <> · <a href={offer.reply.permalink}>Slack</a></> : null}</p> : null}
+      {replies.length ? (
+        <div className="flash stack-sm" style={{ gap: 4, background: "var(--chip)", overflowWrap: "anywhere" }}>
+          {replies.map((r, k) => <div key={r.id}>{k === 0 ? "You replied" : "Earlier,"} {offerTime(r.at)}: &ldquo;{r.text.trim()}&rdquo;{r.permalink ? <> · <a href={r.permalink}>Slack</a></> : null}</div>)}
+        </div>
+      ) : null}
       <h2 id="offer-h" className="eyebrow">Offer from {offer.teamName} on Slack, {offerTime(offer.at)}</h2>
       <blockquote style={{ margin: 0, paddingLeft: 12, borderLeft: "3px solid var(--line)", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{offer.text.replace(/\n{2,}/g, "\n")}</blockquote>
       <div className="muted" style={{ fontSize: 14 }}>{offer.author} {offerWhere(offer)}{offer.permalink ? <> · <a href={offer.permalink}>Open it in Slack</a></> : null}</div>
@@ -206,7 +212,7 @@ export function OfferList({ offers, current, league }: { offers: TradeOffer[]; c
           <li key={o.id} style={{ overflowWrap: "anywhere" }}>
             <a href={offerPath(o, 0, league)}>{o.teamName}: {first(o).getNames.join(" + ")} for {first(o).giveNames.join(" + ")}{o.versions.length > 1 ? ` (${o.capped?.of ?? o.versions.length} versions)` : ""}</a>
             <span className="muted"> · {offerTime(o.at)}</span>
-            {o.reply ? <span className="tag" style={{ marginLeft: 6 }}>You replied {offerTime(o.reply.at)}</span> : <span className="tag good" style={{ marginLeft: 6 }}>Open</span>}
+            {o.reply ? <span className="tag" style={{ marginLeft: 6 }}>You replied {offerTime((o.replies ?? [o.reply]).at(-1)!.at)}</span> : <span className="tag good" style={{ marginLeft: 6 }}>Open</span>}
             {o.id === current ? <span className="muted"> · shown above</span> : null}
           </li>
         ))}
