@@ -21,6 +21,7 @@
  * two, is left unmatched and listed, never guessed (CLAUDE.md hard rule 2 in spirit: data with its source).
  */
 import type { LeagueIdea } from "./league";
+import type { TradeOffer } from "./trade-offers";
 import { pacificDay } from "./calendar";
 import { nbaNameKey } from "./league";
 
@@ -151,6 +152,11 @@ export interface LeagueTalk {
   agentPosts: Array<{ at: string; text: string; players: string[]; postId: string; permalink?: string }>;
   /** Players named in agents' posts who are on a roster (an agent naming a rostered player is a tell, not a free agent). */
   notes: string[];
+  /**
+   * The trade offers to Kyle among the posts (`detectTradeOffers`, Kyle, Nov 25 2026), with their contracts; the worker
+   * adds them to the stored talk, newest first.
+   */
+  offers?: TradeOffer[];
 }
 
 export interface TalkOptions {
@@ -190,7 +196,7 @@ export const TALK_DAYS = 30;
 export const COMMON_WORD_SURNAMES = new Set(["ball", "young", "green", "white", "brown", "black", "rose", "love", "hill", "grant", "little", "best", "early", "strong", "long", "bell", "fox", "may", "king", "prince", "bishop", "ward", "wood", "wall", "banks", "fields", "rivers", "stone", "house", "price", "day", "west", "east", "north", "south", "bridges", "waters", "church", "hunter", "mason", "parker", "porter", "carter", "cook", "smart", "lively", "noel", "powell", "reed", "reid", "bates", "moody", "christie", "sharpe", "flagg", "castle", "miller", "walker", "baker", "butler", "fisher", "gordon", "hart", "jackson", "johnson", "james", "thomas", "williams", "brooks", "payne", "paul", "george", "martin", "lee", "allen", "hunt", "burns", "ford", "lane", "wells", "beal", "booker", "holiday", "bane", "wiggins", "wagner", "bey", "vassell", "braun", "small", "queen", "wade", "coward", "fears", "council", "monk", "towns", "post", "hardy", "harden", "huff", "wolf", "dick", "gill", "temple", "mills"]);
 
 /** First names that are everyday words: never read as "a different first name" before a last name ("Will Curry play?"). */
-const COMMON_WORD_FIRST_NAMES = new Set(["will", "max", "mark", "chance", "ace", "bill", "rich", "ray", "art", "june", "sky"]);
+export const COMMON_WORD_FIRST_NAMES = new Set(["will", "max", "mark", "chance", "ace", "bill", "rich", "ray", "art", "june", "sky"]);
 
 /**
  * A word's possessive dropped, then its periods and apostrophes, as `nbaNameKey` drops them from a roster name: "De'Aaron
