@@ -1,4 +1,5 @@
 import type { LeagueIdea } from "@fa/planner/nba-league";
+import { offerPath } from "@fa/planner/nba-trade-offers";
 import { when } from "@/lib/format";
 import { type IdeaTalk, KIND_LABEL, type LeagueTalk as Talk, NEED_LABEL, type TalkPost, dealText, ideaForPost, saysText, talkPosts, talkTeamsOrdered } from "@/lib/league-talk";
 import { actUrl } from "@/lib/act";
@@ -15,6 +16,8 @@ export function LeagueTalk({ talk, at, league, myTeamId, team, openIdeas, liked 
   const teams = talkTeamsOrdered(talk, myTeamId).filter((t) => (team ? t.teamId === team : true));
   const heard = teams.filter((t) => t.posts > 0 || t.deals.length > 0);
   const posts = talkPosts(talk, { team, kinds: CHATTY });
+  // A post that offers Kyle a trade links its Trades page (Kyle, Nov 25 2026).
+  const offerOf = new Map((talk.offers ?? []).map((o) => [o.id, o]));
   const channels = talk.channels.map((c) => (c.kind === "dm" ? "DMs" : c.kind === "group-dm" ? "group DMs" : `#${c.name ?? c.id}`));
   return (
     <section className="card stack-sm" id="talk" aria-labelledby="talk-h">
@@ -59,6 +62,7 @@ export function LeagueTalk({ talk, at, league, myTeamId, team, openIdeas, liked 
                   <span className="muted nw">{when(p.at)}{p.permalink ? <> · <a href={p.permalink}>open</a></> : null}</span>
                 </div>
                 <p style={{ margin: "4px 0", whiteSpace: "pre-wrap" }}>{p.text.length > 600 ? `${p.text.slice(0, 599)}…` : p.text}</p>
+                {offerOf.get(p.id) ? <div style={{ fontSize: 14 }}><span className="tag warn">Trade offer</span> <a href={offerPath(offerOf.get(p.id)!, 0, league)}>See it on the Trades page: every version, the contracts, the grade</a>{offerOf.get(p.id)!.reply ? <span className="muted"> · you replied {when(offerOf.get(p.id)!.reply!.at)}</span> : null}</div> : null}
                 {tags.length || p.unmatched.length ? <div style={{ fontSize: 13 }}>{tags.map((t) => <span key={t} className={`tag${t.startsWith("shopping") ? " good" : ""}`} style={{ marginRight: 6 }}>{t}</span>)}{p.unmatched.length ? <span className="muted">unmatched: {p.unmatched.join(", ")}</span> : null}</div> : null}
                 {idea ? (
                   <div className="row" style={{ gap: 8, alignItems: "center", marginTop: 4, fontSize: 14 }}>

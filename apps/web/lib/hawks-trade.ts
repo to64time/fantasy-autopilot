@@ -12,7 +12,8 @@ import { DEFAULT_COMPETE_SEASON, isCurrency } from "@fa/planner/nba-brainstorm";
 import { type Timeline, timelineWeights } from "@fa/planner/nba-league";
 import { type PickRankRatios, rankedPickValues } from "@fa/planner/nba-pick-ranks";
 import { type DynastyAsset, type NbaDynastyGrade, type NbaTradeGrade, type RosPlayerValue, type TheirWindow, gradeNbaDynastyTrade, gradeNbaTrade } from "@fa/planner/nba-trade";
-import { type Cap, type CapContract, type CapSheet, type CapTradeSide, type DraftPick, type Ruleset, type TradeCheck, capSheet, checkTradeSalary, stepienGaps, taxBill } from "@fa/rules";
+import type { TradeOffer } from "@fa/planner/nba-trade-offers";
+import { CAP_BAND_LABEL, type Cap, type CapContract, type CapSheet, type CapTradeSide, type DraftPick, type Ruleset, type TradeCheck, capBand, capSheet, checkTradeSalary, money, stepienGaps, taxBill } from "@fa/rules";
 
 /** A name as the two sites can both be compared on: accents, punctuation and suffixes dropped, lower case. */
 export function normName(s: string): string {
@@ -99,7 +100,7 @@ export interface HawksTradeInput {
    * counts by their own window, their picks and rising young players at the league's, as the brainstorm counts it.
    * Without it, their side counts by my weights, as before.
    */
-  them: TradeTeamInput & { rosters?: FodsRostersPage; timeline?: Timeline };
+  them: TradeTeamInput & { rosters?: FodsRostersPage; timeline?: Timeline; capTable?: CapTableContracts };
   /** Kyle's compete season (2030 = 2029-30), for the "rising young player" rule; the brainstorm's default without it. */
   competeSeason?: number;
   give: readonly string[];
@@ -116,12 +117,26 @@ export interface HawksTradeInput {
   pickOwnerRank?: (pick: { from: string; fromTeamId?: string }) => number | undefined;
 }
 
+/**
+ * The other team's contracts from its newest FODS cap table (every season; the monthly `fods-cap-tables` read, Kyle's
+ * "Contracts + grade", Nov 25 2026), read before the Rosters page (this season only) for their side.
+ */
+export interface CapTableContracts {
+  contracts: readonly FodsContract[];
+  /** When the cap table was read. */
+  at: string;
+}
+
 /** One traded player's contract as FODS shows it (facts beside the grade, Kyle Oct 27 2026). */
 export interface ContractFact {
   side: "give" | "get";
   id: string;
   name: string;
   found: boolean;
+  /** The page it came from: My Team (mine), their cap table (every season) or the Rosters page (this season only). */
+  source?: ContractSource;
+  /** FODS's unit: "active", "ir", "two-way", "g-league". */
+  unit?: string;
   salary?: number | null;
   years: Array<{ season: string; salary: number | null; kind?: string }>;
   /** The last season with a salary. */
@@ -235,10 +250,25 @@ export function seasonSalary(c: FodsContract, season: string): number | undefine
 }
 const onPayroll = (c: FodsContract | undefined) => !!c && (c.unit === "active" || c.unit === "ir");
 
-function contractFacts(side: ContractFact["side"], team: TradeTeamInput, ids: readonly string[], contracts: readonly FodsContract[] | undefined): ContractFact[] {
+export type ContractSource = "my-team" | "cap-table" | "rosters";
+
+/** A name's contract: the first pool (in order) where exactly one contract carries it, with that pool's source. */
+type ContractLookup = (name: string) => { contract: FodsContract; source: ContractSource } | undefined;
+function lookupIn(...pools: Array<{ contracts: readonly FodsContract[] | undefined; source: ContractSource }>): ContractLookup {
+  return (name) => {
+    for (const p of pools) {
+      const c = p.contracts ? contractFor(p.contracts, name) : undefined;
+      if (c) return { contract: c, source: p.source };
+    }
+    return undefined;
+  };
+}
+
+function contractFacts(side: ContractFact["side"], team: TradeTeamInput, ids: readonly string[], lookup: ContractLookup | undefined): ContractFact[] {
   return ids.map((id) => {
     const name = team.players.find((p) => p.id === id)?.name ?? id;
-    const c = contracts ? contractFor(contracts, name) : undefined;
+    const hit = lookup?.(name);
+    const c = hit?.contract;
     if (!c) return { side, id, name, found: false, years: [], flags: [] };
     const paid = c.years.filter((y) => y.salary !== null);
     const last = paid.at(-1);
@@ -246,7 +276,7 @@ function contractFacts(side: ContractFact["side"], team: TradeTeamInput, ids: re
     // (My Team). A League Index card shows this season alone, which says nothing about when the deal ends (audit BUG-007).
     const ends = !!last && (c.years.length > 1 || c.years.slice(c.years.indexOf(last) + 1).some((y) => y.salary === null));
     const flags = c.years.filter((y) => y.kind && y.kind !== "ufa-year").map((y) => `${y.season} ${y.kind!.replace(/-/g, " ")}`);
-    return { side, id, name, found: true, salary: c.salary, years: c.years.map((y) => ({ season: y.season, salary: y.salary, ...(y.kind ? { kind: y.kind } : {}) })), ...(ends ? { through: last!.season } : {}), flags };
+    return { side, id, name, found: true, source: hit!.source, unit: c.unit, salary: c.salary, years: c.years.map((y) => ({ season: y.season, salary: y.salary, ...(y.kind ? { kind: y.kind } : {}) })), ...(ends ? { through: last!.season } : {}), flags };
   });
 }
 
@@ -338,10 +368,10 @@ function withMinors(team: TradeTeamInput, ids: readonly string[]): RosPlayerValu
   return [...team.ros, ...extra];
 }
 
-function capContract(team: TradeTeamInput, id: string, contracts: readonly FodsContract[] | undefined): CapContract {
+function capContract(team: TradeTeamInput, id: string, lookup: ContractLookup): CapContract {
   const p = team.players.find((x) => x.id === id);
   const name = p?.name ?? id;
-  const c = contracts ? contractFor(contracts, name) : undefined;
+  const c = lookup(name)?.contract;
   return { id, name, ...(c?.salary != null ? { salary: c.salary } : {}), ...(c?.unit === "two-way" ? { twoWay: true } : {}), ...(c?.unit === "g-league" || p?.status === "minors" ? { gLeague: true } : {}), ...(p?.status === "ir" ? { ir: true } : {}) };
 }
 
@@ -353,12 +383,15 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
   const dyn = dynastyGrade(input);
   const base = { grade, ...(dyn.grade ? { dynasty: dyn.grade } : {}), ...(dyn.today ? { dynastyToday: dyn.today } : {}), ...(dyn.note ? { dynastyNote: dyn.note } : {}) };
   const salaryNotes: string[] = [];
+  const block = them.rosters?.teams.find((t) => franchiseKey(t.name) === franchiseKey(them.name));
+  // Their contracts: the cap table first (every season), then the Rosters page (this season only).
+  const theirLookup = lookupIn({ contracts: them.capTable?.contracts, source: "cap-table" }, { contracts: block?.contracts, source: "rosters" });
   if (!input.ruleset?.cap || !me.cap) {
     salaryNotes.push("Salaries are not checked yet: they come from FODS's nightly read, which needs FODS_COOKIE on Trigger.dev (docs/SETUP.md §10).");
-    return { ...base, salaryNotes, contracts: [...contractFacts("give", me, input.give, undefined), ...contractFacts("get", them, input.get, undefined)], fees: [], feeNotes: [] };
+    return { ...base, salaryNotes, contracts: [...contractFacts("give", me, input.give, me.cap ? lookupIn({ contracts: me.cap.units.flatMap((u) => u.contracts), source: "my-team" }) : undefined), ...contractFacts("get", them, input.get, theirLookup)], fees: [], feeNotes: [] };
   }
   const myContracts = me.cap.units.flatMap((u) => u.contracts);
-  const block = them.rosters?.teams.find((t) => franchiseKey(t.name) === franchiseKey(them.name));
+  const myLookup = lookupIn({ contracts: myContracts, source: "my-team" });
   let theirPayroll: number | undefined;
   if (!them.rosters) salaryNotes.push(`${them.name}'s salaries are not read yet (FODS's Rosters page).`);
   else if (!block) salaryNotes.push(`${them.name} was not found on FODS's Rosters page${them.rosters.verified ? "" : " (that read did not check out: a team missing or a count that did not match)"}.`);
@@ -376,7 +409,7 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
   const a: CapTradeSide = {
     team: me.name,
     payroll: me.cap.payroll,
-    gives: input.give.map((id) => capContract(me, id, myContracts)),
+    gives: input.give.map((id) => capContract(me, id, myLookup)),
     givesPicks: me.cap.picks.filter((p) => input.givePicks.includes(pickKey(p))).map((p) => ({ year: p.year, round: p.round, from: p.from })),
     ownedPicks: me.cap.picks.map((p) => ({ year: p.year, round: p.round, from: p.from })),
     mainRoster: mainRoster(me),
@@ -384,21 +417,21 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
   const b: CapTradeSide = {
     team: them.name,
     payroll: theirPayroll,
-    gives: input.get.map((id) => capContract(them, id, block?.contracts)),
+    gives: input.get.map((id) => capContract(them, id, theirLookup)),
     givesPicks: theirGivesPicks(input),
     ...(them.picks ? { ownedPicks: them.picks.map((p) => ({ year: p.year, round: p.round, from: p.from })) } : {}),
     mainRoster: mainRoster(them),
   };
   const check = checkTradeSalary(input.ruleset, { date: input.date, a, b });
-  const contracts = [...contractFacts("give", me, input.give, myContracts), ...contractFacts("get", them, input.get, block?.contracts)];
-  const entry = (team: TradeTeamInput, id: string, pool: readonly FodsContract[] | undefined): FeeEntry => {
+  const contracts = [...contractFacts("give", me, input.give, myLookup), ...contractFacts("get", them, input.get, theirLookup)];
+  const entry = (team: TradeTeamInput, id: string, lookup: ContractLookup): FeeEntry => {
     const p = team.players.find((x) => x.id === id);
     const name = p?.name ?? id;
-    const c = pool ? contractFor(pool, name) : undefined;
+    const c = lookup(name)?.contract;
     return { name, ...(c ? { contract: c } : {}), minors: p?.status === "minors" };
   };
-  const gives = input.give.map((id) => entry(me, id, myContracts));
-  const gets = input.get.map((id) => entry(them, id, block?.contracts));
+  const gives = input.give.map((id) => entry(me, id, myLookup));
+  const gets = input.get.map((id) => entry(them, id, theirLookup));
   const feeNotes: string[] = ["League fee at today's tiers for every season (later seasons' lines are not set yet); payroll by FODS's season totals."];
   const unmatched = gets.filter((e) => !e.contract && !e.minors);
   if (unmatched.length) feeNotes.push(`${them.name}'s contracts for ${unmatched.map((e) => e.name).join(", ")} are not read: what they would add is unknown.`);
@@ -410,4 +443,160 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
 /** The verdict word and its tone for the page. */
 export function verdictTone(v: TradeCheck["verdict"] | NbaTradeGrade["verdict"]): "good" | "bad" | "warn" {
   return v === "legal" || v === "accept" ? "good" : v === "illegal" || v === "reject" ? "bad" : "warn";
+}
+
+// ---- The change to Kyle's books, by season (Kyle, Nov 25 2026: "Contracts + grade") ----
+
+/** A year that commits no salary, as FODS colours it: a cap hold, a qualifying offer, a free-agent year. */
+const HOLD_KINDS = new Set(["cap-hold", "qualifying-offer", "qo-extended"]);
+
+/** One season of the trade's change to Kyle's books: incoming less outgoing salary, the holds shown apart. */
+export interface BooksRow {
+  season: string;
+  /** Salary leaving (what I give), committed in this season. */
+  out: number;
+  /** Salary arriving (what I get). */
+  in: number;
+  /** `in` − `out`: what the trade adds to my payroll that season. */
+  net: number;
+  /** Every traded salary is known for this season. */
+  known: boolean;
+  /** Who is unknown for this season, and why. */
+  unknown: Array<{ name: string; why: string }>;
+  /** Cap holds and qualifying offers in the trade: renounceable, so not counted. */
+  holds: Array<{ side: "give" | "get"; name: string; amount: number; kind: string }>;
+  /** Option years counted in `in` / `out`: whoever holds the option decides. */
+  options: Array<{ side: "give" | "get"; name: string; kind: string }>;
+}
+
+/**
+ * The trade's change to my books by season, from each traded contract's years: committed salary in minus out; a cap
+ * hold or a qualifying offer is listed as renounceable and never counted; a G-League or two-way contract is off the
+ * cap; a season a contract's page does not show (the Rosters page shows this season only) is unknown, never $0. Seasons
+ * run from the first any contract shows to the last with a salary, a hold or an unknown.
+ */
+export function booksBySeason(contracts: readonly ContractFact[]): BooksRow[] {
+  const found = contracts.filter((c) => c.found);
+  const all = [...new Set(found.flatMap((c) => c.years.map((y) => y.season)))].sort();
+  // A contract ends at a season shown ended ("—" after a paid one), a free-agent year or a hold: a later season the page
+  // does not show is then nothing; before that, one it does not show is unknown (it may hold a salary).
+  const ended = (c: ContractFact, season: string) => c.years.some((y, k) => y.season < season && (y.kind === "ufa-year" || (y.kind && HOLD_KINDS.has(y.kind)) || (y.salary === null && c.years.slice(0, k).some((p) => p.salary !== null))));
+  const unshown = (c: ContractFact, season: string) => !c.years.some((y) => y.season === season) && !ended(c, season);
+  // The last season with a salary or a hold, or one a contract's page leaves unknown: never cut short.
+  const lastWith = all.reduce((last, s, i) => (found.some((c) => c.years.some((y) => y.season === s && y.salary !== null) || unshown(c, s)) ? i : last), -1);
+  const seasons = all.slice(0, lastWith + 1);
+  return seasons.map((season) => {
+    const row: BooksRow = { season, out: 0, in: 0, net: 0, known: true, unknown: [], holds: [], options: [] };
+    for (const c of contracts) {
+      if (!c.found) {
+        row.unknown.push({ name: c.name, why: "no FODS contract by that name" });
+        continue;
+      }
+      const i = c.years.findIndex((y) => y.season === season);
+      if (i < 0) {
+        if (unshown(c, season)) row.unknown.push({ name: c.name, why: c.source === "rosters" ? "FODS's Rosters page shows this season only" : "FODS shows no column for this season" });
+        continue;
+      }
+      const y = c.years[i]!;
+      if (y.salary === null) continue;
+      if (y.kind && HOLD_KINDS.has(y.kind)) {
+        row.holds.push({ side: c.side, name: c.name, amount: y.salary, kind: y.kind });
+        continue;
+      }
+      if (c.unit === "g-league" || c.unit === "two-way") continue;
+      if (y.kind === "team-option" || y.kind === "player-option") row.options.push({ side: c.side, name: c.name, kind: y.kind });
+      if (c.side === "give") row.out += y.salary;
+      else row.in += y.salary;
+    }
+    row.net = row.in - row.out;
+    row.known = row.unknown.length === 0;
+    return row;
+  });
+}
+
+// ---- The Red Team's case against (charter Agent 8): templates over the numbers on the page, no model ----
+
+export interface RedTeamInput {
+  result: HawksTradeResult;
+  books: readonly BooksRow[];
+  theirName: string;
+  /** Kyle's compete season (2030 = 2029-30, front-office.json). */
+  competeSeason?: number;
+  /** The cap block of the latest FODS read, for the band each side of my payroll falls in. */
+  cap?: Cap;
+  /** Ages of the players I would get (their dynasty values), by id. */
+  ages?: ReadonlyMap<string, number>;
+  /** The offer's timing notes ("after 12/1" on a player) and what it could not match. */
+  notes?: ReadonlyArray<{ text: string; about?: string }>;
+  unresolved?: ReadonlyArray<{ text: string; why: string }>;
+}
+
+const seasonOfYear = (y: number) => `${y - 1}-${String(y % 100).padStart(2, "0")}`;
+const signedMoney = (x: number) => `${x >= 0 ? "+" : "−"}${money(Math.abs(x))}`;
+
+/**
+ * The strongest plain case against the trade from what the page already shows: the seasons it loses value, the salary
+ * it adds in the compete season and the options in it, the league fee and the tax line, the CBA's open points, a player
+ * who cannot be traded yet, age by the compete season, the other side gaining more, and what is not known. Facts only;
+ * attack, never an alternative (the charter's Red Team).
+ */
+export function redTeamCase(i: RedTeamInput): string[] {
+  const { result, books } = i;
+  const out: string[] = [];
+  const d = result.dynasty;
+  if (d) {
+    const losing = d.seasons.map((s, k) => ({ s, delta: d.my.bySeason[k]!.delta })).filter((x) => x.delta < 0);
+    if (losing.length) out.push(`It costs you lineup value in ${losing.map((x) => `${seasonOfYear(x.s)} (${x.delta.toFixed(0)})`).join(", ")} by these numbers.`);
+    if (d.their.perGame > d.my.perGame && d.their.perGame > 0) out.push(`${i.theirName} gains more than you by these numbers (${d.their.perGame >= 0 ? "+" : ""}${d.their.perGame.toFixed(2)} a game against ${d.my.perGame >= 0 ? "+" : ""}${d.my.perGame.toFixed(2)}): what do they see that the model does not?`);
+  } else if (result.grade.my.delta < 0) out.push(`It costs you ${(-result.grade.my.delta).toFixed(0)} lineup points this season by these numbers.`);
+  const compete = i.competeSeason !== undefined ? seasonOfYear(i.competeSeason) : undefined;
+  const row = compete ? books.find((b) => b.season === compete) : undefined;
+  if (row && row.net > 0) {
+    const incoming = result.contracts.filter((c) => c.side === "get" && c.years.some((y) => y.season === compete && y.salary && !(y.kind && HOLD_KINDS.has(y.kind))));
+    out.push(`It adds ${money(row.net)} to ${compete}, the compete season${incoming.length ? ` (${incoming.map((c) => c.name).join(", ")})` : ""}, when the room counts most.`);
+  }
+  const lastIn = result.contracts.filter((c) => c.side === "get").flatMap((c) => c.years.filter((y) => y.kind === "player-option").map((y) => `${c.name}'s ${y.season} is a player option: he decides, not you`));
+  out.push(...lastIn.map((x) => `${x}.`));
+  const fee = result.fees.find((f) => f.feeAfter > f.feeBefore + 0.005);
+  if (fee) out.push(`It raises the league fee in ${fee.season}: $${fee.feeBefore.toFixed(2)} → $${fee.feeAfter.toFixed(2)}.`);
+  const mine = result.check?.sides[0];
+  if (i.cap && mine?.payrollBefore !== undefined && mine.payrollAfter !== undefined) {
+    const before = capBand(i.cap, mine.payrollBefore);
+    const after = capBand(i.cap, mine.payrollAfter);
+    if (before !== after && mine.payrollAfter > mine.payrollBefore) out.push(`It moves you from ${CAP_BAND_LABEL[before]} to ${CAP_BAND_LABEL[after]} this season (${money(mine.payrollBefore)} → ${money(mine.payrollAfter)}).`);
+  }
+  const check = result.check;
+  if (check?.verdict === "illegal") out.push(`The Capologist's check says illegal: ${check.findings.filter((f) => f.level === "illegal").map((f) => f.text).join("; ") || check.sides.filter((s) => s.verdict === "illegal").map((s) => s.rule).join("; ")}.`);
+  for (const f of check?.findings.filter((x) => x.level === "unclear") ?? []) out.push(`Unclear under the CBA: ${f.text}.`);
+  // A timing note on a player in this trade (the offer's "(after 12/1)"): the version cannot be made before it.
+  const inTrade = new Set(result.contracts.map((c) => c.name));
+  for (const n of (i.notes ?? []).filter((x) => !x.about || inTrade.has(x.about))) out.push(`${n.about ? `${n.about} comes` : "It comes"} "${n.text}": until then this version cannot be made as written.`);
+  for (const c of result.contracts.filter((x) => x.side === "get")) {
+    const age = i.ages?.get(c.id);
+    const d0 = result.dynasty?.seasons[0];
+    if (age !== undefined && i.competeSeason !== undefined && d0 !== undefined && age + (i.competeSeason - d0) >= 30) out.push(`${c.name} is ${age} now and ${age + (i.competeSeason - d0)} in ${compete}.`);
+  }
+  const unknown = books.filter((b) => !b.known);
+  if (unknown.length) out.push(`Salaries unknown in ${unknown.map((b) => b.season).join(", ")} (${[...new Set(unknown.flatMap((b) => b.unknown.map((u) => u.name)))].join(", ")}): the books here are partial.`);
+  if (i.unresolved?.length) out.push(`Not matched in the post, left out of every version: ${i.unresolved.map((u) => u.text).join(", ")}.`);
+  return out;
+}
+
+/** A books row's change in words: "+$51.9M". */
+export const booksChange = (r: BooksRow) => signedMoney(r.net);
+
+// ---- A Slack offer on the page ----
+
+/** The offer's cap-table contracts (their side), as the grade reads them before the Rosters page. */
+export function offerCapTable(offer: Pick<TradeOffer, "contracts">): CapTableContracts | undefined {
+  const rows = (offer.contracts ?? []).filter((c) => c.side === "get" && c.source === "cap-table");
+  if (!rows.length) return undefined;
+  const contracts: FodsContract[] = rows.map((c) => ({ id: c.id, name: c.name, tags: [], unit: (c.unit ?? "active") as FodsContract["unit"], salary: c.salary ?? c.years[0]?.salary ?? null, years: c.years.map((y) => ({ season: y.season, salary: y.salary, ...(y.kind ? { kind: y.kind as NonNullable<FodsContract["years"][number]["kind"]> } : {}) })) }));
+  return { contracts, at: rows.map((c) => c.at ?? "").sort()[0]! };
+}
+
+/** Which of the offer's versions the page's give / get / picks are (the same sets), or -1. */
+export function offerVersionIndex(offer: Pick<TradeOffer, "versions">, q: { give: readonly string[]; get: readonly string[]; givePicks: readonly string[]; getPicks: readonly string[] }): number {
+  const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  return offer.versions.findIndex((v) => same(v.give, q.give) && same(v.get, q.get) && same(v.givePicks, q.givePicks) && same(v.getPicks, q.getPicks));
 }

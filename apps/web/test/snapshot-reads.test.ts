@@ -8,7 +8,7 @@ import { openMemoryDb } from "@fa/db/testing";
 
 const holder = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/lib/db", () => ({ db: () => holder.db }));
-const { latestSnapshot, latestSnapshotWithList } = await import("../lib/data");
+const { latestSnapshot, latestSnapshotField, latestSnapshotWithList } = await import("../lib/data");
 const { liveInjuryList } = await import("../lib/today");
 
 describe("the newest snapshot with a list", () => {
@@ -29,6 +29,26 @@ describe("the newest snapshot with a list", () => {
       expect(lastGood?.fetchedAt.toISOString()).toBe("2026-11-18T17:00:00.000Z");
       expect(liveInjuryList(lastGood!.payload).rows.map((r) => r.name)).toEqual(["Achiuwa"]);
       expect(await latestSnapshotWithList("hawks", "nba-injuries-live", "nothing")).toBeUndefined();
+    } finally {
+      await h.close();
+    }
+  });
+});
+
+describe("one field of the newest snapshot", () => {
+  it("reads the talk's offers without its posts, and nothing for a field it does not have", async () => {
+    const h = await openMemoryDb();
+    holder.db = h.db;
+    try {
+      await h.db.insert(leagues).values({ id: "hawks", name: "Atlanta Hawks", sport: "nba", platform: "fantrax", platformLeagueId: "L", platformTeamId: "T", settings: {} });
+      const talk = (id: string, at: string, payload: unknown) => ({ id, leagueId: "hawks", source: "slack", kind: "hawks-league-talk", periodKey: at.slice(0, 10), fetchedAt: new Date(at), sha256: id, payload });
+      await h.db.insert(snapshots).values([talk("old", "2026-11-24T18:00:00Z", { posts: [{ id: "a" }], offers: [{ id: "x" }] }), talk("new", "2026-11-25T18:00:00Z", { posts: [{ id: "a" }, { id: "b" }], offers: [{ id: "y" }] })]);
+      const r = await latestSnapshotField<Array<{ id: string }>>("hawks", "hawks-league-talk", "offers");
+      expect(r?.value).toEqual([{ id: "y" }]);
+      expect(r?.fetchedAt.toISOString()).toBe("2026-11-25T18:00:00.000Z");
+      expect((await latestSnapshotField("hawks", "hawks-league-talk", "missing"))?.value).toBeUndefined();
+      expect(await latestSnapshotField("hawks", "nothing-here", "offers")).toBeUndefined();
+      await expect(latestSnapshotField("hawks", "hawks-league-talk", "x'; drop")).rejects.toThrow(/not a field name/);
     } finally {
       await h.close();
     }
