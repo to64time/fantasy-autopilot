@@ -307,11 +307,19 @@ export function parseMyTeamPage(html: string): FodsCapPage {
 export function myTeamProblem(page: FodsCapPage): string | undefined {
   const meters = Object.entries(page.capacity).map(([label, m]) => ({ label, unit: unitOf(label, label), used: m.used }));
   if (!meters.some((m) => m.unit === "active")) return "My Team shows no 15-man roster meter (FODS changed its layout?)";
-  const problems = meters
+  const counted = meters
     .filter((m) => m.unit !== "other")
-    .map((m) => ({ ...m, rows: page.units.filter((u) => u.unit === m.unit).reduce((n, u) => n + u.contracts.length, 0) }))
-    .filter((m) => m.rows !== m.used)
-    .map((m) => `${m.label}: ${m.rows} player rows read, the meter says ${m.used}`);
+    .map((m) => ({ ...m, rows: page.units.filter((u) => u.unit === m.unit).reduce((n, u) => n + u.contracts.length, 0) }));
+  const off = counted.filter((m) => m.rows !== m.used);
+  // Audit #3: no read so far had a player on IR or a two-way, so whether FODS lists them in their own sections or in the
+  // active table is unseen. The active table running over by exactly the IR / two-way players missing from their own
+  // sections is that layout, not a page cut short (which reads fewer rows in all, never more).
+  const active = off.filter((m) => m.unit === "active").reduce((n, m) => n + (m.rows - m.used), 0);
+  const elsewhere = off.filter((m) => m.unit === "ir" || m.unit === "two-way");
+  const missing = elsewhere.reduce((n, m) => n + (m.used - m.rows), 0);
+  const inActiveTable = off.length > 0 && active > 0 && active === missing && elsewhere.every((m) => m.rows < m.used) && off.every((m) => m.unit === "active" || m.unit === "ir" || m.unit === "two-way");
+  if (inActiveTable) return undefined;
+  const problems = off.map((m) => `${m.label}: ${m.rows} player rows read, the meter says ${m.used}`);
   return problems.length ? `My Team does not check out (${problems.join("; ")})` : undefined;
 }
 
