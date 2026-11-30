@@ -161,6 +161,11 @@ describe("rosters and the FODS name match", () => {
     expect(roster.find((p) => p.name === "Dyson Daniels")).toMatchObject({ athleteId: "4869342", team: "ATL", position: "G", status: "Active" });
     expect(normalizeNbaName("Bogdan Bogdanović")).toBe("bogdan bogdanovic");
     expect(normalizeNbaName("Gary Trent Jr.")).toBe("gary trent");
+    // Letters NFD does not split (audit, Nov 24): folded as ASCII sources write them.
+    expect(normalizeNbaName("Nikola Đurišić")).toBe("nikola durisic");
+    expect(normalizeNbaName("Ömer Aşık")).toBe("omer asik");
+    expect(normalizeNbaName("Michał Sokołowski")).toBe("michal sokolowski");
+    expect(normalizeNbaName("Søren Øvergaard")).toBe("soren overgaard");
   });
   it("matches the Hawks' FODS roster names to ESPN ids where the sample covers them", () => {
     const html = readFileSync(new URL("../../../fixtures/hawks/fods/lineup-2026-10-20.html", import.meta.url), "utf8");

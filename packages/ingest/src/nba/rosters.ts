@@ -38,11 +38,18 @@ export function parseNbaRosters(rows: Iterable<Row>): NbaRosterPlayer[] {
 }
 
 /** Lower-case, accents and punctuation gone, suffixes dropped: "Bogdan Bogdanović" and "Gary Trent Jr." match FODS's spellings. */
+/**
+ * Letters NFD does not split into a base letter and a mark, folded as most sources write them in ASCII (audit, Nov 24:
+ * "Nikola Đurišić" kept its Đ). A source writing Đ as "Dj" still does not match: unmatched, never a guess.
+ */
+const UNSPLIT: Record<string, string> = { đ: "d", ł: "l", ø: "o", æ: "ae", œ: "oe", ß: "ss", þ: "th", ð: "d", ı: "i" };
+
 export function normalizeNbaName(name: string): string {
   return name
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
+    .replace(/[đłøæœßþðı]/g, (c) => UNSPLIT[c] ?? c)
     .replace(/[.'’]/g, "")
     .replace(/-/g, " ")
     .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "")

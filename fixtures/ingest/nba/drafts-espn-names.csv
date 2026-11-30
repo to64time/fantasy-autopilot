@@ -11,3 +11,5 @@ season,overall_pick,wikipedia_name,espn_name,note
 2018,47,Sviatoslav Mykhailiuk,Svi Mykhailiuk,ESPN's short name
 2020,52,Kenyon Martin Jr.,KJ Martin,ESPN's short name (normalized, Kenyon Martin Jr. is his father's name)
 2024,5,Ron Holland,Ronald Holland II,ESPN's full name
+2008,47,Bill Walker,Henry Walker,ESPN's given name (audit Nov 24 2026: scored as never played without it)
+2014,43,Walter Tavares,Edy Tavares,ESPN's nickname (audit Nov 24 2026: scored as never played without it)
