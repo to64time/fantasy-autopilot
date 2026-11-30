@@ -57,14 +57,15 @@ export function latestBoxDay(history: ReadonlyMap<string, readonly NbaPlayerGame
 /**
  * Played / not for each of `team`'s completed regular-season games before `date`, from the player's first box row with
  * that team on (a player who just changed teams, with no row for the new one yet, falls back to his own last rows).
- * Newest last; at most APPEARANCE_GAMES entries. Empty when nothing is known.
+ * Newest last; at most `keep` entries (APPEARANCE_GAMES, or the fit's `appearanceHistory`: audit BUG-122). Empty when
+ * nothing is known.
  *
  * `boxThrough` (`latestBoxDay` over the whole league's box scores): team games after it are left out, not counted as
  * missed. A completed game the box file has not caught up with says nothing about the player (audit BUG-025: a lagging
  * file read every healthy player on a team that played as "did not play", about 0.91 → 0.66 P(plays)). Callers that
  * hold the league's box scores should pass it; without it every completed schedule game counts, as before.
  */
-export function nbaAppearances(history: readonly NbaPlayerGame[], team: NbaTeam | undefined, schedule: readonly NbaGame[], date: string, boxThrough?: string): boolean[] {
+export function nbaAppearances(history: readonly NbaPlayerGame[], team: NbaTeam | undefined, schedule: readonly NbaGame[], date: string, boxThrough?: string, keep: number = APPEARANCE_GAMES): boolean[] {
   const played = (g: NbaPlayerGame) => !g.dnp && (g.stats.min ?? 0) > 0;
   const regular = history.filter((g) => g.seasonType === 2);
   const withTeam = team ? regular.filter((g) => g.team === team && g.gameDate < date).sort((a, b) => a.gameDate.localeCompare(b.gameDate)) : [];
@@ -72,7 +73,7 @@ export function nbaAppearances(history: readonly NbaPlayerGame[], team: NbaTeam 
     return regular
       .filter((g) => g.gameDate < date)
       .sort((a, b) => a.gameDate.localeCompare(b.gameDate))
-      .slice(-APPEARANCE_GAMES)
+      .slice(-keep)
       .map(played);
   }
   const first = withTeam[0]!.gameDate;
@@ -81,7 +82,7 @@ export function nbaAppearances(history: readonly NbaPlayerGame[], team: NbaTeam 
     .filter((g) => g.seasonType === 2 && g.completed && g.gameDate >= first && g.gameDate < date && (!boxThrough || g.gameDate <= boxThrough) && (g.home === team || g.away === team))
     .map((g) => g.gameDate)
     .sort();
-  return teamDates.slice(-APPEARANCE_GAMES).map((d) => {
+  return teamDates.slice(-keep).map((d) => {
     const row = rowByDate.get(d);
     return !!row && played(row);
   });

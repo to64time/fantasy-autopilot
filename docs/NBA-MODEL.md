@@ -3,6 +3,50 @@
 The NFL model's evidence is in `docs/MODEL.md`; this is the NBA counterpart. Same rule (CLAUDE.md → Models): a layer
 ships only after its sources, hypotheses, baselines and backtest are written down, and only if it beats what is live.
 
+## F1 — the audit's two model fixes, pre-registered (Nov 30, 2026, before the run)
+Written and committed before `pnpm backtest:nba:f1` runs; nothing below changes after the run. Kyle, Nov 30 2026: "fix
+BUG-119, 120 and 122" (deferred on Nov 19 for the H0 backtest). BUG-120 is not here: production now measures the start
+features at the checkpoint, which is what the dynasty start study fitted and scored (`seasonStartAtCheckpoints`), so it
+ships without a new study.
+
+- **Where they came from (forking paths, said up front):** the November audit read the code, not the test season.
+  BUG-119 was reproduced on 2027 live data (Butler 27.82 projected vs 28.95 with the season rolled); BUG-122 is
+  arithmetic. Neither has been scored on 2024-2026.
+- **F1a, BUG-119, the season roll (`seasonRoll` in the fit's params):** before projecting, a player's state is rolled to
+  the season being projected, as his first row of that season would roll it (last season becomes the prior, the 0.25
+  carry applies). In the harness this moves every sample whose state has not folded a row of the sample's season yet:
+  in practice each player's first sample of each season. v1.4 in the harness shrinks those toward the season before
+  last; production's v1.4 toward the league's rate (it loads two seasons), for every player with no box row yet this
+  season (injured inactive players are not in ESPN's box). The harness can only score the first kind.
+- **F1b, BUG-122, 23 appearance flags (`appearanceHistory` 23):** round 6's offset by games since a 5+ game absence
+  (+0.008 at 11-15) needs 3 flags before the gap + 5 + up to 15 since = 23; with 20 it can fire only 11-12 games since.
+  23 is the least that lets every bucket fire as documented. Tonight's rules read their own windows (A1 the last 3,
+  round 3 B the last 3 and 20, the returned rule and the ramp a trailing run after a 5+ gap) and are unchanged; only
+  `rosRotation` reads the flags before the gap, so the rest-of-season P(plays) is the only number that moves. Every
+  fitted value stays v1.4's (no refit).
+- **Data (H0's harness):** 2023 as burn-in (folded, never scored), train 2024-2025 (reported), test 2026 (gated); 2027 is
+  the holdout, scored once after its regular season.
+- **F1a metrics:** the decision band (played, V0's mean of the last 15 at 15+, every variant projecting): bias, RMSE and
+  the paired squared-error difference against v1.4, two-way clustered by day and player, on all band rows and on the rows
+  where the two differ; league-like lineup points (4 leagues × 30 rosters of 15).
+- **F1b metrics:** round 5's samples (`rosReturnSamples` over days built with 23 flags: realized played share over the
+  team's next 20 games, 10 or more on record), v1.4's rule on the last 20 flags (L20, today's number) against the same
+  rule on 23 (F23): MSE on all samples, the paired gain (L20's squared error − F23's) over all samples clustered by
+  player, the samples where the two differ, and realized vs predicted by bucket of games since.
+- **Gates on the test season (each fix on its own; 2 comparisons on 2026, 38 with D1 and D4's, so the ledger's bar is
+  z 3.0):**
+  - **F1a:** (a) band MSE below v1.4's (the paired difference's mean < 0 over all band rows), and (b) league-like lineup
+    points not below v1.4's by more than one two-way SE.
+  - **F1b:** the paired gain over all samples > 0 (F23's MSE below L20's).
+  - Both are corrections of known code faults, not hypotheses picked from data, so each is gated on beating v1.4 (CLAUDE.md
+    → Models) and not on the ledger's bar; its z against the bar is reported, and a pass under the bar is reported as
+    "beats v1.4, not shown to matter", never as a finding.
+- **Then:** a fix that passes goes to Kyle with the numbers and, with his OK, ships as `nba-daily-v1.5` (v1.4's params
+  plus `seasonRoll: true` and/or `appearanceHistory: 23`; the production code reads both already). A fix that fails stays
+  off (v1.4 unchanged) and is reported with its numbers. The 2027 holdout reports both beside v1.4 at season's end.
+- **Recorded:** the run adds its 2 comparisons to `docs/backtest/ledger.json` before it scores; the report is
+  `docs/backtest/nba-f1.json`.
+
 ## D4 — a team change, pre-registered (Nov 19, 2026, before the run)
 Written and committed before `pnpm backtest:nba:d4 --record` runs; nothing below changes after the run.
 

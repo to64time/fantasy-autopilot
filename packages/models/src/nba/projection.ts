@@ -68,6 +68,19 @@ export interface NbaFitParams {
    * faster (docs/NBA-MODEL.md → D4).
    */
   teamChange?: { halfLife: number; games: number };
+  /**
+   * Audit BUG-119 (study F1): roll the state to the season being projected before projecting, as the first row of that
+   * season would (last season becomes the prior, the 0.25 carry applies). Without it a player with no row yet this
+   * season (ESPN leaves injured inactive players out of the box) is projected from the season before last, or the
+   * league's rate. Absent in v1.4.
+   */
+  seasonRoll?: boolean;
+  /**
+   * Audit BUG-122 (study F1): the appearance flags kept per player (team games, newest last); 20 when absent. Every rule
+   * reads its own window from them (A1 the last 3, round 3 B the last 3 and 20); only round 6's `rosRotation` reads the
+   * flags before the gap, so with 20 its 11-15 bucket could fire only 11-12 games after a 5-game absence.
+   */
+  appearanceHistory?: number;
   /** Round 3 A: the matchup draw's spread rule (multiplier on each player's own sd, or a flat ratio) and the shared team shock. */
   matchup?: { sdScale?: number; flatRatio?: number; shock?: number };
   league: NbaLeaguePriors;
@@ -139,27 +152,42 @@ export function emptyState(): NbaPlayerState {
 /** Weight multiplier per game; a half-life of 0 means no decay (a flat mean). */
 const decay = (halfLife: number) => (halfLife > 0 ? Math.pow(0.5, 1 / halfLife) : 1);
 
+/** The state as the first row of `season` would leave it before folding that row: last season becomes the prior, the carry applies. */
+function enterSeason(s: NbaPlayerState, season: number, params: NbaFitParams): void {
+  if (s.season !== 0) {
+    s.previous = s.current;
+    s.current = { games: 0, points: 0, minutes: 0 };
+    const c = params.seasonCarry;
+    s.ewPoints *= c;
+    s.wPoints *= c;
+    s.ewMinutes *= c;
+    s.wMinutes *= c;
+    s.ewRatePoints *= c;
+    s.ewRateMinutes *= c;
+    s.ewMinStart *= c;
+    s.wMinStart *= c;
+    s.ewMinBench *= c;
+    s.wMinBench *= c;
+  }
+  s.season = season;
+}
+
+/**
+ * The state rolled forward to `season` (audit BUG-119): what folding a first row of that season would do before the row
+ * itself, so a player with no row yet this season is projected from last season. Unchanged for an empty state or one
+ * already in `season` (or later).
+ */
+export function rollState(state: NbaPlayerState, season: number, params: NbaFitParams): NbaPlayerState {
+  if (state.season === 0 || season <= state.season) return state;
+  const s = { ...state, current: { ...state.current }, previous: { ...state.previous } };
+  enterSeason(s, season, params);
+  return s;
+}
+
 /** Fold one game into the state. Only games played (minutes > 0) move the expectation; a DNP or absence is P(plays)'s business. */
 export function stepState(state: NbaPlayerState, game: NbaPlayerGame, points: number, params: NbaFitParams): NbaPlayerState {
   const s = { ...state, current: { ...state.current }, previous: { ...state.previous } };
-  if (game.season !== s.season) {
-    if (s.season !== 0) {
-      s.previous = s.current;
-      s.current = { games: 0, points: 0, minutes: 0 };
-      const c = params.seasonCarry;
-      s.ewPoints *= c;
-      s.wPoints *= c;
-      s.ewMinutes *= c;
-      s.wMinutes *= c;
-      s.ewRatePoints *= c;
-      s.ewRateMinutes *= c;
-      s.ewMinStart *= c;
-      s.wMinStart *= c;
-      s.ewMinBench *= c;
-      s.wMinBench *= c;
-    }
-    s.season = game.season;
-  }
+  if (game.season !== s.season) enterSeason(s, game.season, params);
   if (game.team) {
     if (s.team !== undefined && s.team !== game.team) s.sinceChange = 0;
     s.team = game.team;
@@ -228,8 +256,12 @@ export interface NbaContext {
   presentMinutes?: number;
 }
 
-/** E[points | plays] from a folded state; undefined when there is nothing to project from (no game played, no prior). */
-export function projectFromState(state: NbaPlayerState, params: NbaFitParams, method: NbaFit["method"], ctx: NbaContext = {}): NbaProjection | undefined {
+/**
+ * E[points | plays] from a folded state; undefined when there is nothing to project from (no game played, no prior).
+ * `season` is the season being projected: with `params.seasonRoll` the state is rolled to it first (audit BUG-119).
+ */
+export function projectFromState(folded: NbaPlayerState, params: NbaFitParams, method: NbaFit["method"], ctx: NbaContext = {}, season?: number): NbaProjection | undefined {
+  const state = params.seasonRoll && season !== undefined ? rollState(folded, season, params) : folded;
   const prior = seasonPrior(state.previous, params.league);
   const hasPrior = prior.from === "previous-season";
   let base: number;
@@ -279,8 +311,8 @@ export function pointsOf(ruleset: Ruleset, position: string, game: NbaPlayerGame
 }
 
 /** Round 4: the minutes the model would project for a state tonight, before context (for the team-level vacated / present sums). */
-export function projectedMinutes(state: NbaPlayerState, params: NbaFitParams): number | undefined {
-  return projectFromState(state, params, "minutes-rate")?.minutes;
+export function projectedMinutes(state: NbaPlayerState, params: NbaFitParams, season?: number): number | undefined {
+  return projectFromState(state, params, "minutes-rate", {}, season)?.minutes;
 }
 
 /** The games the projection learns from: regular season only, as the backtest was run (playoff and play-in minutes are a different regime). */
@@ -289,12 +321,24 @@ export function regularSeasonOnly(history: readonly NbaPlayerGame[]): NbaPlayerG
   return history.filter((g) => g.seasonType === 2 && !!g.team);
 }
 
-/** Production entry: fold the regular-season history (oldest first) and project. */
-export function projectNba(input: { ruleset: Ruleset; position: string; history: readonly NbaPlayerGame[]; fit: NbaFit; context?: NbaContext }): NbaProjection | undefined {
+/** The NBA season (end year: 2027 = 2026-27) a day (YYYY-MM-DD) belongs to: from July on, the next one. */
+export function nbaSeasonOfDay(day: string): number {
+  return Number(day.slice(0, 4)) + (Number(day.slice(5, 7)) >= 7 ? 1 : 0);
+}
+
+/** The appearance flags a fit keeps per player (`appearanceHistory`, audit BUG-122); 20 when it does not say. */
+export const appearanceFlagsOf = (params: NbaFitParams): number => params.appearanceHistory ?? 20;
+
+/**
+ * Production entry: fold the regular-season history (oldest first) and project. `season` is the season being projected
+ * (`nbaSeasonOfDay` of the day); a fit with `seasonRoll` rolls a player with no row in it yet to it (audit BUG-119).
+ * Every production caller passes it; without it the state stays in the season of his newest row.
+ */
+export function projectNba(input: { ruleset: Ruleset; position: string; history: readonly NbaPlayerGame[]; fit: NbaFit; context?: NbaContext; season?: number }): NbaProjection | undefined {
   let state = emptyState();
   const sorted = regularSeasonOnly(input.history).sort((a, b) => a.gameDate.localeCompare(b.gameDate) || a.gameId.localeCompare(b.gameId));
   for (const g of sorted) state = stepState(state, g, pointsOf(input.ruleset, input.position, g), input.fit.params);
-  return projectFromState(state, input.fit.params, input.fit.method, input.context);
+  return projectFromState(state, input.fit.params, input.fit.method, input.context, input.season);
 }
 
 /**

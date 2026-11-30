@@ -5,7 +5,7 @@
  * NBA draft slot for this season's rookie, slot 60 for an undrafted one. Draft picks: the mean of their round's slots.
  */
 import { type NbaDraftPick, type NbaPlayerGame, type NbaRosterPlayer, normalizeNbaName } from "@fa/ingest";
-import { type DynastyFit, type DynastySeason, type StartFeatures, ageInSeason, draftSlotValue, dynastyFeatures, projectSeasonAhead, projectSeasonAheadStart, roundPickValue, startFeatures } from "@fa/models";
+import { type DynastyFit, type DynastySeason, type SeasonStart, type StartFeatures, ageInSeason, draftSlotValue, dynastyFeatures, projectSeasonAhead, projectSeasonAheadStart, roundPickValue, startFeaturesAt } from "@fa/models";
 import { rankedPickValues } from "./pick-ranks";
 import { type NameGuard, namesakeReason } from "./ids";
 
@@ -19,9 +19,10 @@ export interface DynastyContext {
   draft?: readonly NbaDraftPick[];
   /**
    * The current season's start (study C, Oct 28 2026): each team's games played so far (capped at the largest
-   * checkpoint) and each player's games and points among them (`seasonStartLines`). Absent: the curve alone.
+   * checkpoint) and each player's games and points over each checkpoint's games (`seasonStartAtCheckpoints`, audit
+   * BUG-120). Absent: the curve alone.
    */
-  start?: { teamGames: ReadonlyMap<string, number>; players: ReadonlyMap<string, { g: number; points: number }> };
+  start?: SeasonStart;
 }
 
 export interface DynastyPlayerInput {
@@ -103,7 +104,7 @@ function startOf(ctx: DynastyContext, p: DynastyPlayerInput): StartFeatures | un
   const counts = [...ctx.start.teamGames.values()].sort((a, b) => a - b);
   const median = counts.length ? counts[Math.floor(counts.length / 2)]! : 0;
   const n = (p.team ? ctx.start.teamGames.get(p.team) : undefined) ?? median;
-  return startFeatures(ctx.start.players as Map<string, { g: number; points: number }>, p.athleteId, n);
+  return startFeaturesAt(ctx.fit, ctx.start, p.athleteId, n);
 }
 
 export function nbaDynastyValues(ctx: DynastyContext, players: readonly DynastyPlayerInput[]): NbaDynastyValue[] {

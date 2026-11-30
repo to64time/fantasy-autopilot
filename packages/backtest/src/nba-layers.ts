@@ -91,7 +91,7 @@ export function matchupStudy(days: readonly NbaDay[], fit: NbaFit, ruleset: Rule
       for (const s of day.samples) {
         const st = states.get(s.athleteId);
         if (!st) continue;
-        const p = projectFromState(st, params, fit.method);
+        const p = projectFromState(st, params, fit.method, {}, s.season);
         if (!p) continue;
         const sd = sds.get(s.athleteId);
         const ownSd = sd && sd.n >= 3 ? Math.sqrt(Math.max(0, sd.s2 / sd.w - (sd.s1 / sd.w) ** 2)) * (p.expected / Math.max(sd.s1 / sd.w, 1)) : undefined;

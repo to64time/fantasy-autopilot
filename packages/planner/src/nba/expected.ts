@@ -52,6 +52,8 @@ export interface ExpectationInput {
   context?: NbaContext;
   /** Played / not in his team's recent games, newest last (`nbaAppearances`); P(plays) for an untagged player with a fit. */
   appearances?: readonly boolean[];
+  /** The season being projected (`nbaSeasonOfDay` of the day): a fit with `seasonRoll` rolls his state to it (audit BUG-119). */
+  season?: number;
 }
 
 /** Minutes a player with no game history is given by depth rank (v0 prior; rookies and new signings). */
@@ -103,7 +105,7 @@ function fittedExpectation(input: ExpectationInput, fit: NbaFit): Expectation {
   const played = regularSeasonOnly(input.history).filter((g) => !g.dnp && (g.stats.min ?? 0) > 0);
   const ramp = fit.params.returnRamp;
   const context: NbaContext = { ...input.context, returnRun: ramp && input.appearances ? returnRun(input.appearances, ramp.absence, ramp.factors.length - 1) : undefined };
-  const projection = projectNba({ ruleset: input.ruleset, position: input.position, history: input.history, fit, context });
+  const projection = projectNba({ ruleset: input.ruleset, position: input.position, history: input.history, fit, context, ...(input.season !== undefined ? { season: input.season } : {}) });
   let perGame = projection?.expected ?? 0;
   let prior = "";
   if (!projection && input.depthRank !== undefined) {

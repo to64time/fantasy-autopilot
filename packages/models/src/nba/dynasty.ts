@@ -193,11 +193,42 @@ export function seasonStartLines(games: readonly NbaPlayerGame[], ruleset: Rules
   return { players, teamGames };
 }
 
+/** The current season's start for the live values (audit BUG-120): team games so far and each checkpoint's own lines. */
+export interface SeasonStart {
+  /** Each team's games played so far, capped at the largest checkpoint. */
+  teamGames: ReadonlyMap<string, number>;
+  /** Per checkpoint `n`: each player's games (minutes > 0) and points among his team's first `n` games. */
+  byCheckpoint: ReadonlyMap<number, ReadonlyMap<string, { g: number; points: number }>>;
+}
+
+/**
+ * `seasonStartLines` at every checkpoint: the study fitted each checkpoint's coefficients on features measured over
+ * exactly its first `n` team games, so the live values must read the same (audit BUG-120: one set of lines over every
+ * game so far fed the 10-game fit 13-game rates at 13 team games).
+ */
+export function seasonStartAtCheckpoints(games: readonly NbaPlayerGame[], ruleset: Ruleset, checkpoints: readonly number[]): SeasonStart {
+  const max = Math.max(0, ...checkpoints);
+  const byCheckpoint = new Map(checkpoints.map((n) => [n, seasonStartLines(games, ruleset, n).players] as const));
+  return { teamGames: seasonStartLines(games, ruleset, max).teamGames, byCheckpoint };
+}
+
+/**
+ * A player's start features as the fit's checkpoint for `teamGames` was fitted on them: his line over that checkpoint's
+ * games, `n` = the checkpoint. Below the smallest checkpoint (or without its lines) he has none (`g` = 0), which
+ * `projectSeasonAheadStart` reads as the curve alone.
+ */
+export function startFeaturesAt(fit: DynastyFit, start: SeasonStart, athleteId: string, teamGames: number): StartFeatures {
+  const cp = startCheckpoint(fit, teamGames);
+  const lines = cp ? start.byCheckpoint.get(cp.n) : undefined;
+  if (!cp || !lines) return { n: teamGames, g: 0, rate: 0, avail: 0 };
+  return startFeatures(lines, athleteId, cp.n);
+}
+
 /**
  * A player's start features from the lines (`g` = 0 when he has not played). `avail` is a share, so never above 1: a
  * player traded this season has games among two teams' first `n`, and `g` can pass `n` (audit BUG-121).
  */
-export function startFeatures(lines: ReturnType<typeof seasonStartLines>["players"], athleteId: string, n: number): StartFeatures {
+export function startFeatures(lines: ReadonlyMap<string, { g: number; points: number }>, athleteId: string, n: number): StartFeatures {
   const l = lines.get(athleteId);
   const g = l?.g ?? 0;
   return { n, g, rate: g > 0 ? (82 * l!.points) / g : 0, avail: n > 0 ? Math.min(1, g / n) : 0 };

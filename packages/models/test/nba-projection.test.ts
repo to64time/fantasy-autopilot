@@ -7,15 +7,18 @@ import {
   type NbaFitParams,
   allowedFactor,
   allowedOnDay,
+  appearanceFlagsOf,
   appearanceRate,
   emptyState,
   emptyTeamAllowed,
   lastAbsence,
+  nbaSeasonOfDay,
   pointsOf,
   projectFromState,
   projectNba,
   returnRun,
   returnedRotation,
+  rollState,
   rosBlendRate,
   rosPlayRate,
   tonightPlayRate,
@@ -322,5 +325,79 @@ describe("NBA projection skips exhibitions", () => {
     expect(b.minutes).toBeCloseTo(a.minutes!, 9);
     expect(b.expected).toBeCloseTo(a.expected, 9);
     expect(b.games).toBe(2);
+  });
+});
+
+describe("the season roll (audit BUG-119, study F1)", () => {
+  const params: NbaFitParams = { ...base, minutes: { halfLife: 0, shrinkGames: 2 }, rate: { halfLife: 0, shrinkMinutes: 100 }, seasonCarry: 0.25 };
+  // Built inside each test: `game` numbers its rows (and dates) from a counter the other tests share.
+  const season2026 = () => Array.from({ length: 12 }, () => game(2026, 30, 30)); // 2025-26: 360 minutes at 1 pt/min
+  const fit = (p: NbaFitParams): NbaFit => ({ version: "t", fittedAt: "t", method: "minutes-rate", params: p });
+
+  it("a player with only last season's rows is projected from last season once the fit rolls the state", () => {
+    const lastSeason = season2026();
+    // v1.4 (no seasonRoll): still in 2025-26, last season is "current" and the prior is the season before (none here).
+    const live = projectNba({ ruleset, position: "G", history: lastSeason, fit: fit(params), season: 2027 })!;
+    expect(live.prior).toBe("league");
+    const rolled = projectNba({ ruleset, position: "G", history: lastSeason, fit: fit({ ...params, seasonRoll: true }), season: 2027 })!;
+    expect(rolled.prior).toBe("previous-season");
+    // The 0.25 carry applies: minutes (0.25·12·30 + 2·30) / (0.25·12 + 2); rate (0.25·360 + 100·1) / (0.25·360 + 100).
+    expect(rolled.minutes).toBeCloseTo((0.25 * 360 + 60) / (3 + 2), 9);
+    expect(rolled.rate).toBeCloseTo(1, 9);
+  });
+
+  it("rolling is what a first row of the new season does before folding it (a DNP row rolls the same way)", () => {
+    const lastSeason = season2026();
+    const p = { ...params, seasonRoll: true };
+    const rolled = projectNba({ ruleset, position: "G", history: lastSeason, fit: fit(p), season: 2027 })!;
+    const dnp = projectNba({ ruleset, position: "G", history: [...lastSeason, game(2027, 0, 0, { dnp: true })], fit: fit(params) })!;
+    expect(rolled.minutes).toBeCloseTo(dnp.minutes!, 9);
+    expect(rolled.rate).toBeCloseTo(dnp.rate!, 9);
+    expect(rolled.prior).toBe(dnp.prior);
+  });
+
+  it("no change for a state already in the season, an empty state, or a call without the season", () => {
+    const lastSeason = season2026();
+    const p = { ...params, seasonRoll: true };
+    const withRow = [...lastSeason, game(2027, 20, 10)];
+    expect(projectNba({ ruleset, position: "G", history: withRow, fit: fit(p), season: 2027 })).toEqual(projectNba({ ruleset, position: "G", history: withRow, fit: fit(params) }));
+    expect(projectNba({ ruleset, position: "G", history: lastSeason, fit: fit(p) })).toEqual(projectNba({ ruleset, position: "G", history: lastSeason, fit: fit(params) }));
+    expect(rollState(emptyState(), 2027, p)).toEqual(emptyState());
+    let s = emptyState();
+    for (const g of lastSeason) s = stepState(s, g, pointsOf(ruleset, "G", g), p);
+    expect(rollState(s, 2026, p)).toBe(s);
+  });
+
+  it("nbaSeasonOfDay: from July on, the next season", () => {
+    expect(nbaSeasonOfDay("2026-11-30")).toBe(2027);
+    expect(nbaSeasonOfDay("2027-04-12")).toBe(2027);
+    expect(nbaSeasonOfDay("2026-06-30")).toBe(2026);
+    expect(nbaSeasonOfDay("2026-07-01")).toBe(2027);
+  });
+});
+
+describe("the flags round 6 needs (audit BUG-122, study F1)", () => {
+  const params: NbaFitParams = { ...fixture.params };
+  const T = true;
+  const F = false;
+  it("a rotation player 15 games back is seen with 23 flags, and lost at 20", () => {
+    const flags = [T, T, T, F, F, F, F, F, ...Array<boolean>(15).fill(T)]; // 3 before + a 5-game gap + 15 since
+    expect(returnedRotation(flags, 5, 3, 0.8)).toMatchObject({ since: 15 });
+    expect(returnedRotation(flags.slice(-20), 5, 3, 0.8)).toBeUndefined();
+    // The shipped offsets: 11-15 games since is +0.008 over round 3 B's rule.
+    expect(rosPlayRate(flags, params)).toBeCloseTo(Math.min(1, rosBlendRate(flags, params) + 0.008), 9);
+    expect(rosPlayRate(flags.slice(-20), params)).toBeCloseTo(rosBlendRate(flags.slice(-20), params), 9);
+  });
+  it("the audit's case [T×3, F×5, T×12] fits in 20 flags and qualifies either way", () => {
+    const flags = [T, T, T, F, F, F, F, F, ...Array<boolean>(12).fill(T)];
+    expect(returnedRotation(flags, 5, 3, 0.8)).toMatchObject({ since: 12 });
+  });
+  it("tonight's rules read the same window from 20 or 23 flags", () => {
+    const flags = [F, T, T, F, F, F, F, F, F, T, ...Array<boolean>(13).fill(T)];
+    expect(appearanceRate(flags, params)).toBe(appearanceRate(flags.slice(-20), params));
+    expect(tonightPlayRate(flags, params)).toBe(tonightPlayRate(flags.slice(-20), params));
+    expect(rosBlendRate(flags, params)).toBe(rosBlendRate(flags.slice(-20), params));
+    expect(appearanceFlagsOf(params)).toBe(20);
+    expect(appearanceFlagsOf({ ...params, appearanceHistory: 23 })).toBe(23);
   });
 });
