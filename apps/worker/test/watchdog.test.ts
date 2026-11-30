@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exceptions, leagues, openExceptions, resolveException, snapshots } from "@fa/db";
+import { deliveryFor, exceptions, leagues, openExceptions, resolveException, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { type BookedRun, type Gap, JOB_MISSED, outcomeOf, recordHeartbeat, runWatchdog, watchdogGaps } from "../src/lib/watchdog";
 
@@ -36,6 +36,25 @@ describe("the watchdog (audit BUG-080)", () => {
     // The next day's miss is a new gap.
     await runWatchdog(db, { now: pt("05:45", "2026-11-20"), tz, notify });
     expect(told).toHaveLength(2);
+  });
+
+  it("rings in the quiet hours when it cannot wait for 7 AM: a missed early run, the planner on a Sunday (audit, Nov 24)", async () => {
+    const { db } = await setup({ map: true });
+    const sunday = "2026-11-22";
+    // A London Sunday: the T-90 for the 6:30 AM PT kickoff was booked for 5:00 AM and did not finish.
+    const london: BookedRun = { league: "hypeseason", task: "plan-and-alert", at: pt("05:00", sunday).toISOString(), reason: "T-90 MIN@PIT" };
+    await recordHeartbeat(db, { task: "daily-planner", now: pt("04:10", sunday), tz, booked: [london], errors: [] });
+    const [missed] = await watchdogGaps(db, pt("05:35", sunday), tz);
+    expect(missed).toMatchObject({ title: "NFL plan: a run did not finish", dueBy: pt("05:00", sunday) });
+    expect(deliveryFor({ group: "warning", dueBy: missed!.dueBy }, "ring", pt("05:35", sunday)).delivery).toBe("ring");
+    // The planner missing on a Sunday rings at once; on a Thursday it waits for 7 AM.
+    const { db: db2 } = await setup({ map: true });
+    const [sun] = await watchdogGaps(db2, pt("05:45", sunday), tz);
+    expect(sun).toMatchObject({ title: "The 4 AM planner did not run" });
+    expect(deliveryFor({ group: "warning", dueBy: sun!.dueBy }, "ring", pt("05:45", sunday)).delivery).toBe("ring");
+    const [thu] = await watchdogGaps(db2, pt("05:45"), tz);
+    expect(thu!.dueBy).toBeUndefined();
+    expect(deliveryFor({ group: "warning", dueBy: thu!.dueBy }, "ring", pt("05:45")).delivery).toBe("held");
   });
 
   it("is quiet once the planner's heartbeat is in, and tells each booked plan run that did not finish", async () => {

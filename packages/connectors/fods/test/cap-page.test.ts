@@ -36,6 +36,21 @@ describe("myTeamProblem", () => {
     expect(problem).not.toContain("TWO-WAY");
   });
 
+  it("passes IR / two-way players FODS lists in the active table, and nothing else that runs over (audit #3)", () => {
+    const page = parseMyTeamPage(myTeam);
+    const active = page.units.find((u) => u.unit === "active")!;
+    const used = (label: string) => page.capacity[label]!.used;
+    // A two-way player shown among the active rows: the two-way meter says 1, its section has none.
+    const extra = { ...active, contracts: [...active.contracts, { ...active.contracts[0]!, id: "tw", name: "Two Way" }] };
+    const twoWayLabel = Object.keys(page.capacity).find((l) => /TWO/i.test(l))!;
+    const withTwoWay = { ...page, units: page.units.map((u) => (u === active ? extra : u)), capacity: { ...page.capacity, [twoWayLabel]: { ...page.capacity[twoWayLabel]!, used: used(twoWayLabel) + 1 } } };
+    expect(myTeamProblem(withTwoWay)).toBeUndefined();
+    // The active table over by more than the two-way count, or over with nothing missing elsewhere: still a problem.
+    const extra2 = { ...extra, contracts: [...extra.contracts, { ...active.contracts[0]!, id: "x", name: "Extra" }] };
+    expect(myTeamProblem({ ...withTwoWay, units: page.units.map((u) => (u === active ? extra2 : u)) })).toMatch(/does not check out/);
+    expect(myTeamProblem({ ...page, units: page.units.map((u) => (u === active ? extra : u)) })).toMatch(/does not check out/);
+  });
+
   it("fails a page with no 15-man meter rather than trusting its rows", () => {
     const page = parseMyTeamPage(myTeam);
     expect(myTeamProblem({ ...page, capacity: {} })).toMatch(/no 15-man roster meter/);

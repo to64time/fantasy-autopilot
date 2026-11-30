@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { actions, history, leagues, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { signApproval } from "@fa/notify";
-import { slackInteract, slackResponseUrl } from "../lib/slack-interact";
+import { slackApprover, slackInteract, slackResponseUrl } from "../lib/slack-interact";
 
 const holder = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/lib/db", () => ({ db: () => holder.db }));
@@ -71,8 +71,8 @@ describe("approval links without a usable APPROVAL_SECRET (audit BUG-040)", () =
   });
 });
 
-function slackRequest(token: string, opts: { responseUrl?: string | null; signing?: string; ts?: number } = {}) {
-  const payload = { type: "block_actions", actions: [{ value: `https://site.test/a/${token}` }], ...(opts.responseUrl === null ? {} : { response_url: opts.responseUrl ?? RESPONSE_URL }) };
+function slackRequest(token: string, opts: { responseUrl?: string | null; signing?: string; ts?: number; user?: string } = {}) {
+  const payload = { type: "block_actions", actions: [{ value: `https://site.test/a/${token}` }], ...(opts.user ? { user: { id: opts.user } } : {}), ...(opts.responseUrl === null ? {} : { response_url: opts.responseUrl ?? RESPONSE_URL }) };
   const raw = `payload=${encodeURIComponent(JSON.stringify(payload))}`;
   const ts = String(opts.ts ?? Math.floor(Date.now() / 1000));
   const sig = `v0=${createHmac("sha256", opts.signing ?? SIGNING).update(`v0:${ts}:${raw}`).digest("hex")}`;
@@ -142,6 +142,30 @@ describe("Slack's buttons (audit BUG-038, BUG-040)", () => {
       expect(s.deferred).toHaveLength(0);
     }
     expect(await status()).toBe("awaiting_approval");
+    await close();
+  });
+
+  it("with SLACK_CHANNEL a member id, takes a tap only from that member (audit #12)", async () => {
+    const { db, close, id, status } = await waiting();
+    vi.stubEnv("SLACK_SIGNING_SECRET", SIGNING);
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    vi.stubEnv("SLACK_CHANNEL", "U0KYLE");
+    const token = () => signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: inHour() });
+    for (const user of ["U0SOMEONE", undefined]) {
+      const s = slackDeps(db);
+      expect((await slackInteract(slackRequest(token(), { user }), s.deps)).status).toBe(200);
+      await s.runDeferred();
+      expect(s.posts[0]!.body.text).toMatch(/^Only the account these alerts go to/);
+    }
+    expect(await status()).toBe("awaiting_approval");
+    const kyle = slackDeps(db);
+    await slackInteract(slackRequest(token(), { user: "U0KYLE" }), kyle.deps);
+    await kyle.runDeferred();
+    expect(await status()).toBe("submitted");
+    // A channel id (not a member) or nothing: every signed tap, as before.
+    expect(slackApprover({ SLACK_CHANNEL: "C0PRIVATE" })).toBeUndefined();
+    expect(slackApprover({})).toBeUndefined();
+    expect(slackApprover({ SLACK_CHANNEL: " U0KYLE " })).toBe("U0KYLE");
     await close();
   });
 

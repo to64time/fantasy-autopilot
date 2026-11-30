@@ -27,13 +27,24 @@ describe("dispatchDecision", () => {
     }
   });
 
-  it("after page errors, waits for nothing but each move's own retry: a move never tried starts at once", () => {
-    // Page errors are paced per move (execute.ts: 10 minutes between tries, failed after the hold limit). A lineup
-    // approved after a stuck pickup is not kept waiting behind it.
+  it("after a held move's page error, waits for nothing but each move's own retry: a move never tried starts at once", () => {
+    // Page errors from a hold are paced per move (execute.ts: 10 minutes between tries, failed after the hold limit). A
+    // lineup approved after a stuck pickup is not kept waiting behind it.
     const afterError = { session: { lastCheck: "page-error", lastCheckedAt: ago(1) }, openExceptions: 0, now };
-    expect(dispatchDecision({ ...afterError, waiting: [{ paused: false }] })).toEqual({ start: true });
-    expect(dispatchDecision({ ...afterError, waiting: [{ paused: false, retryAt: new Date(now.getTime() + 9 * 60_000) }] })).toMatchObject({ start: false });
-    expect(dispatchDecision({ ...afterError, waiting: [{ paused: false, retryAt: new Date(now.getTime() + 9 * 60_000) }, { paused: false }] })).toEqual({ start: true });
+    const held = { paused: false, retryAt: new Date(now.getTime() + 9 * 60_000), lastHoldAt: ago(1) };
+    expect(dispatchDecision({ ...afterError, waiting: [held] })).toMatchObject({ start: false });
+    expect(dispatchDecision({ ...afterError, waiting: [held, { paused: false }] })).toEqual({ start: true });
+    // Its retry time passed: tried again.
+    expect(dispatchDecision({ ...afterError, session: { lastCheck: "page-error", lastCheckedAt: ago(11) }, waiting: [{ paused: false, lastHoldAt: ago(11) }] })).toEqual({ start: true });
+  });
+
+  it("waits 30 minutes after a page error no hold explains: the pass threw, or the page never loaded (audit #6)", () => {
+    const at = (min: number) => ({ session: { lastCheck: "page-error", lastCheckedAt: ago(min) }, openExceptions: 0, now });
+    expect(dispatchDecision({ ...at(1), waiting: [{ paused: false }] })).toMatchObject({ start: false, reason: /backing off 30 min after a page error/ });
+    expect(dispatchDecision({ ...at(29), waiting: [{ paused: false }] })).toMatchObject({ start: false });
+    expect(dispatchDecision({ ...at(31), waiting: [{ paused: false }] })).toEqual({ start: true });
+    // A hold from an earlier pass (yesterday) does not explain today's error.
+    expect(dispatchDecision({ ...at(1), waiting: [{ paused: false, lastHoldAt: ago(24 * 60) }] })).toMatchObject({ start: false, reason: /backing off/ });
   });
   it("does not start a run for moves that are only held before their next try", () => {
     const base = { session: { lastCheck: "signed-in", lastCheckedAt: ago(1) }, openExceptions: 0, now };

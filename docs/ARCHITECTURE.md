@@ -761,3 +761,25 @@ and raises each as a non-blocking `job-missed` exception with one warning push (
   `prescore`; the Spearman mean is per variant. `db:seed` checks every league before writing; `roster:import` refuses
   empty, truncated or mis-weeked imports. Set up database and Deploy jobs run one at a time, from `main` only, with
   pinned actions and secrets per step; Deploy jobs typechecks first.
+
+### The Nov 24 2026 audit's leftovers (fixed Nov 30 2026, Session 4q)
+The items the Nov 24 fixes left as reports (session log 4o), each with a test:
+- **Worker:** the Yahoo dispatcher waits 30 minutes after a `page-error` that no hold from the same pass explains (a pass
+  that threw, or a team page that never loaded; `@fa/connector-yahoo` `holdState` gives `lastHoldAt`). `grade-week`
+  grades every ready, ungraded week of the last three, oldest first (`weekReadyToGrade`: every game final and player
+  rows for every team that played; a lagging stats file waits). Watchdog gaps carry `dueBy`: a missed booked run its
+  booked time, the planner's gaps "now" on a Sunday (an international game's 6:30 AM PT lock), so they ring in the quiet
+  hours; the map gap waits for 7 AM.
+- **db:** `approvedSinceLastPass` also wakes for a tap up to 30 s before the pass when the pass left no event on the
+  move (an Approve that committed after the pass read the queue).
+- **Site:** with `SLACK_CHANNEL` (a member id) on Vercel, a Slack button tap counts only from that member
+  (`slackApprover`; SETUP §5).
+- **FODS:** a sign-in form shown in place (not on a sign-in path) is waited out by the form going away
+  (`inlineSignInSettled`), not by the URL; `myTeamProblem` accepts IR / two-way players listed in the active table (the
+  active rows over by exactly their count; unseen so far).
+- **Rules:** the trade check counts two-ways in their own unit, as FODS does, and says when counting them toward the 15
+  would put a team over (provision `two-ways-main-roster`, ask-commissioner); from June 1 of the season's draft year until
+  the cap season is rolled, a Stepien gap involving that draft, or a pick one draft past the horizon, is `unknown`.
+- **NBA planner / ingest:** `firstLegal` tries every candidate (it stopped at 40); `normalizeNbaName` folds Đ / ł / ø /
+  æ / œ / ß / þ / ð / ı; two draft picks gained ESPN's name (Bill Walker → Henry Walker, Walter Tavares → Edy Tavares;
+  the shipped dynasty fit is unchanged until its next refit).

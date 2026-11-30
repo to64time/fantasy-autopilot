@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, type TradeReaction, brainstormLine, brainstormTrades, decayWeights, gradeNbaDynastyTrade, isCurrency, parseTradeRules } from "../src";
+import { type Candidate, firstLegal } from "../src/nba/brainstorm";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const rules = parseTradeRules(JSON.parse(readFileSync(root + "leagues/hawks/front-office.json", "utf8")).trades, 5)!;
@@ -326,5 +327,17 @@ describe("the Hawks' trade brainstorm", () => {
       expect(keys.length).toBeLessThanOrEqual(3);
       for (const k of keys) expect(b.ideas.some((i) => i.key === k)).toBe(true);
     }
+  });
+});
+
+describe("firstLegal (audit, Nov 24)", () => {
+  it("finds a legal version past the 40th candidate", () => {
+    const team = seller();
+    const cands: Candidate[] = Array.from({ length: 60 }, (_, i) => ({ give: [player(`g${i}`, [0, 0, 0, 0, 0], { salary: 1_000_000 })], get: [player(`r${i}`, [0, 0, 0, 0, 0], { salary: 1_000_000 })], v: { me: 1, gross: 1, today: 1, them: 0 }, firsts: 0, rebuilderFirsts: 0 }));
+    // Every shape fails salary matching but the 50th.
+    const input = base({ salary: (_team, give) => ({ verdict: give[0]!.id === "g49" ? "legal" : "illegal" }) });
+    const found = firstLegal(input, team, "expected", cands, new Set());
+    expect(found?.v.give).toEqual(["g49"]);
+    expect(firstLegal(input, team, "expected", cands.slice(0, 49), new Set())).toBeUndefined();
   });
 });

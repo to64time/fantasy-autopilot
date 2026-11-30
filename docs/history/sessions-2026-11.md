@@ -55,6 +55,31 @@ entries as they were written.
   - F1's tool also got `--final-holdout` (D1 / D4's pattern; refused today, the ledger untouched).
   - Checks: typecheck clean; 186 files, 1,811 passed, 5 skipped (one of my new tests assumed the fixture had no flag
     option and failed once v1.5 set it; fixed).
+- Kyle: "what's next on the list" (the deploy, Dec 1, the commissioner), then **"fix the audit leftovers"**: the Nov 24
+  audit's "Reported, not fixed" items (session log 4o), each with a failing test first, one commit each:
+  - **Dispatcher (#6):** 30 minutes after a `page-error` no hold of that pass explains (`holdState` `lastHoldAt`; a hold
+    within 15 minutes before the record explains it). The old test that started a never-tried move at once after any
+    page error now expects the wait.
+  - **`grade-week` (#7):** every ready, ungraded week of the last three, oldest first (`weekReadyToGrade`). Production
+    had every week graded but w12, so no old scorecard fires.
+  - **Slack (#12):** `slackApprover` reads `SLACK_CHANNEL` (a `U…` member id); not on Vercel yet, so nothing changes
+    until Kyle adds it there.
+  - **FODS sign-in (#5):** an inline form is waited out by the form going away. My first proof run reset the test file
+    with `git checkout` and lost its uncommitted edits; re-applied, and the new test fails on the old code.
+  - **FODS My Team (#3):** production has never read an occupied IR / two-way slot (0 reads; the live page has no IR
+    meter); the check now accepts them in the active table only when the counts match exactly.
+  - **Cap:** the CBA says "Maximum: 15 players (includes two-ways)" beside "G-League Maximum: 3 two-way contracts": a
+    new `ask-commissioner` provision, `two-ways-main-roster`, and a note when it would matter. Stepien: the league's
+    draft has no fixed date (CBA Pg. 11), so June 1 to the season's roll reads `unknown` for that draft.
+  - **`firstLegal`:** every candidate (was 40).
+  - **Names (#11):** `normalizeNbaName` folds the unsplit letters; on the 2003-2026 box scores (sportsdataverse,
+    downloaded here) 219 picks read "never played", 16 had a same-surname debut within three seasons, 2 were the same
+    man (Bill Walker = Henry Walker, Walter Tavares = Edy Tavares): added to `drafts-espn-names.csv` and applied to
+    `drafts-wikipedia.csv` as `applyEspnNames` does (no Wikipedia re-fetch). The dynasty fit is unchanged.
+  - **Watchdog:** missed booked runs ring in the quiet hours (`dueBy` = their slot); the planner's gaps on a Sunday.
+  - **`approvedSinceLastPass`:** a tap up to 30 s before the pass wakes the PC while the pass left no event on it.
+  - Checks: typecheck clean; 186 files, 1,823 passed, 5 skipped. ARCHITECTURE → "leftovers"; SETUP §5.
+  - Kyle: **"Open PR and merge"** → PR #153, merged on the local checks (CI starts Dec 1). Not deployed.
 
 ## Session 4p, Wed Nov 25-Thu Nov 26 — trade offers from Slack (branch `claude/kind-dirac-e6053b`, PR #149)
 - Kyle asked what another owner had sent him on Slack: Memphis's DM of Tue Nov 24, 9:16 AM PST (Fox for Kuzma +

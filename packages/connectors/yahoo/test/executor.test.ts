@@ -201,7 +201,7 @@ describe("executor pass (PC and cloud)", () => {
     }
     expect(await holdState(db, a!.id, at(30))).toMatchObject({ holds: 3, retryAt: at(32), overLimit: false });
     // 61 minutes after the first hold, 39 after the last: over the limit.
-    expect(await holdState(db, a!.id, at(61))).toEqual({ holds: 3, lastNote: "held: try at :22", retryAt: undefined, overLimit: true });
+    expect(await holdState(db, a!.id, at(61))).toEqual({ holds: 3, lastHoldAt: at(22), lastNote: "held: try at :22", retryAt: undefined, overLimit: true });
     await close();
   });
 

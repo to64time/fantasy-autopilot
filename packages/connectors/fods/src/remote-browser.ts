@@ -215,7 +215,7 @@ export class BrowserFodsBrowser implements FodsBrowser {
   signIns = 0;
 
   constructor(
-    private readonly opts: { connect: () => Promise<FodsRemoteBrowser>; cookie?: string; login?: FodsLogin; userAgent?: string; budgetMs?: number; timeoutMs?: number; clock?: () => number },
+    private readonly opts: { connect: () => Promise<FodsRemoteBrowser>; cookie?: string; login?: FodsLogin; userAgent?: string; budgetMs?: number; timeoutMs?: number; clock?: () => number; pollMs?: number },
   ) {
     this.cookies = opts.cookie ? cookiesFromHeader(opts.cookie) : [];
     const login = opts.login && opts.login.username.trim() && opts.login.password ? opts.login : undefined;
@@ -301,20 +301,27 @@ export class BrowserFodsBrowser implements FodsBrowser {
     if (form.captcha) throw await stop(new FodsSignInStoppedError("a CAPTCHA on FODS's sign-in page"));
     if (!form.user) throw await stop(new FodsSignInStoppedError(`no username field beside the password on ${here.pathname}`));
     const p = this.page!;
+    // A form shown in place on another page (signed out on /nba/my-team, say) is not on a sign-in path: waiting for the
+    // URL to leave one would be true before anything is sent (audit #5). There the form going away is the sign-in.
+    const inline = !SIGN_IN_PATH.test(here.pathname);
     let moved: boolean;
     let after: string;
     try {
       await p.fill(form.user, login.username, { timeout });
       await p.fill(form.password, login.password, { timeout });
       if (form.remember) await p.check(form.remember, { timeout }).catch(() => undefined);
-      const left = p.waitForURL((u) => !SIGN_IN_PATH.test(u.pathname), { timeout, waitUntil: "domcontentloaded" }).then(
-        () => true,
-        () => false,
-      );
+      const left = inline
+        ? undefined
+        : p.waitForURL((u) => !SIGN_IN_PATH.test(u.pathname), { timeout, waitUntil: "domcontentloaded" }).then(
+            () => true,
+            () => false,
+          );
       if (form.submit) await p.click(form.submit, { timeout });
       else await p.press(form.password, "Enter", { timeout });
-      moved = await left;
-      after = await p.content();
+      if (left) {
+        moved = await left;
+        after = await p.content();
+      } else ({ left: moved, html: after } = await this.inlineSignInSettled(p, timeout));
     } catch {
       // Playwright's call log repeats what was typed (`fill("…")`) in a failed action's message (audit BUG-159): that
       // error is never passed on, only this fixed line.
@@ -327,6 +334,27 @@ export class BrowserFodsBrowser implements FodsBrowser {
     this.signIns++;
     const jar = await this.context!.cookies([`${FODS_ORIGIN}/`]);
     if (jar.length) this.cookies = jar.map((c) => ({ name: c.name, value: c.value }));
+  }
+
+  /**
+   * After sending a form shown in place: the page read until the form is gone (signed in), FODS asks for a code or shows
+   * a challenge, or `timeout` passes (refused: the form is still there). A read during the navigation is tried again.
+   */
+  private async inlineSignInSettled(p: FodsRemotePage, timeout: number): Promise<{ left: boolean; html: string }> {
+    const until = Date.now() + timeout;
+    const pause = this.opts.pollMs ?? 250;
+    let html = "";
+    for (;;) {
+      await new Promise((r) => setTimeout(r, pause));
+      try {
+        html = await p.content();
+        const form = signInForm(html);
+        if (!form || asksForCode(html) || botCheck(200, html)) return { left: !form, html };
+      } catch {
+        // The page is navigating: read it again.
+      }
+      if (Date.now() > until) return { left: false, html };
+    }
   }
 
   async postJson(url: string): Promise<FetchedPage> {

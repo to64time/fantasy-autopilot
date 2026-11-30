@@ -212,7 +212,7 @@ function seasonDeltas(players: readonly BrainstormAsset[], gives: readonly Brain
   return Array.from({ length: seasons }, (_, s) => teamValue(after, lineup, (a) => a.values[s] ?? 0) - teamValue(before, lineup, (a) => a.values[s] ?? 0));
 }
 
-interface Sides {
+export interface Sides {
   /** My gain per game: by the points alone, or less the salary's cost when salary ranks (`salaryCost.rank`). */
   me: number;
   /** My gain by the points alone. */
@@ -288,7 +288,7 @@ function evaluate(input: BrainstormInput, team: BrainstormTeam, give: readonly B
   return { me, gross, today: per(mine, leagueW), them, ...sal };
 }
 
-interface Candidate {
+export interface Candidate {
   give: BrainstormAsset[];
   get: BrainstormAsset[];
   v: Sides;
@@ -345,9 +345,13 @@ function version(input: BrainstormInput, team: BrainstormTeam, label: Brainstorm
   };
 }
 
-/** The first legal version along an ordering of candidates. */
-function firstLegal(input: BrainstormInput, team: BrainstormTeam, label: BrainstormVersion["label"], ordered: readonly Candidate[], skip: ReadonlySet<Candidate>): { c: Candidate; v: BrainstormVersion } | undefined {
-  for (const c of ordered.slice(0, 40)) {
+/**
+ * The first legal version along an ordering of candidates, however far down it is (audit, Nov 24: only the first 40 were
+ * tried, so a trade whose 40 best shapes all failed salary matching had no version though a legal one followed). The
+ * candidate sets are a few hundred at most, each check arithmetic. Exported for the tests.
+ */
+export function firstLegal(input: BrainstormInput, team: BrainstormTeam, label: BrainstormVersion["label"], ordered: readonly Candidate[], skip: ReadonlySet<Candidate>): { c: Candidate; v: BrainstormVersion } | undefined {
+  for (const c of ordered) {
     if (skip.has(c)) continue;
     const v = version(input, team, label, c);
     if (v) return { c, v };

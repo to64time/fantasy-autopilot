@@ -94,7 +94,12 @@ export const yahooCloudDispatch = schedules.task({
         const waiting = await db.select({ id: actions.id, type: actions.type }).from(actions).where(and(eq(actions.leagueId, l.id), eq(actions.status, "submitted")));
         const decision = dispatchDecision({
           session,
-          waiting: await Promise.all(waiting.map(async (w) => ({ paused: await isPaused(db, l.id, w.type), retryAt: (await holdState(db, w.id)).retryAt }))),
+          waiting: await Promise.all(
+            waiting.map(async (w) => {
+              const h = await holdState(db, w.id);
+              return { paused: await isPaused(db, l.id, w.type), retryAt: h.retryAt, lastHoldAt: h.lastHoldAt };
+            }),
+          ),
           openExceptions: (await openExceptions(db, l.id)).length,
           now,
         });
