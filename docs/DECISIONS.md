@@ -391,3 +391,6 @@ Kept verbatim so nothing of the old wording is lost.
 - F1's results (about 12:20 PM PST, multiple choice): the season roll (BUG-119) failed its gate and stays off; for the
   23 flags (BUG-122), which beat v1.4 under the bar, **"Ship v1.5"** (`fixtures/models/nba-v1.json` =
   `nba-daily-v1.5`); the branch, **"Open PR and merge"**.
+- The audit's leftovers (after "what's next on the list"): **"fix the audit leftovers"** (the Nov 24 audit's reported,
+  not fixed items; `docs/ARCHITECTURE.md` → "The Nov 24 2026 audit's leftovers"). Two-ways toward the 15 is not
+  decided by the system: a commissioner question (provision `two-ways-main-roster`).
