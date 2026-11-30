@@ -1,4 +1,4 @@
-# Handoff — Mon Nov 30, 2026, 11:00 AM PST
+# Handoff — Mon Nov 30, 2026, 11:45 AM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got here: `docs/history/sessions-2026-11.md`
 (Sessions 4d-4q). Kyle's decisions: `docs/DECISIONS.md`.
@@ -21,6 +21,10 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   site, its Approve ran out). It expires at the first 6 AM grade after the deploy. The HypeSeason w12 row (`proposed`
   Nov 24) is not a bug: `grade-week` expires each week's leftovers on Tuesday, as it did for weeks 7-11.
 - Memphis's Fox offer (DM, Nov 24) is declined (Kyle, Nov 25); one of its versions was "after 12/1".
+- **On branch `claude/festive-hopper-y7f5x3`:** the crosswalk rebuilt from the Nov 30 downloads (Dontae McMillan,
+  Squirrel White and Le'Veon Moss now one record each, audit #61) and the NFL backtest re-run after the always-fill
+  optimizer (#58): every model within 0.2 points a week, all of it from data revisions; M3 still ships, vs B0 now
+  +0.45 [+0.02, +0.86] (`docs/MODEL.md` → Re-run Nov 30).
 - Open, deferred: BUG-119 / 120 / 122 (H0 backtest); audit needs-confirmation items left as reports (session log 4o).
 
 ## Waiting on Kyle
@@ -31,10 +35,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
   deploy` (with `TRIGGER_PROJECT_REF` set, SETUP §2).
 
 ## Next
-1. Deploy `main` from Kyle's PC (PR #150), then check that the Oct 23 row expired at the next 6 AM grade; check the first
-   trade-offer push when another owner sends one, and the contracts board built from the full FODS read.
-2. A session with the raw downloads: `pnpm crosswalk:build` (folds 3 duplicate players, #61) and `pnpm backtest`
-   (refreshes `meanRegret` after the always-fill optimizer, #58).
-3. Dec 1: the first CI run on a code PR.
+1. Deploy `main` from Kyle's PC (PRs #150, #151), then check that the Oct 23 row expired at the next 6 AM grade; check
+   the first trade-offer push when another owner sends one, and the contracts board built from the full FODS read.
+2. Dec 1: the first CI run on a code PR; Actions → Set up database.
+3. Open, deferred: BUG-119 / 120 / 122 (the H0 backtest).
 - This repo's cloud sessions run on the **`fantasy-autopilot` environment** (package registries, MCP servers,
   en.wikipedia.org, ESPN's two API hosts; Node's fetch needs `NODE_USE_ENV_PROXY=1`).

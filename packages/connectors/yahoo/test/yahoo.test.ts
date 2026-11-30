@@ -7,7 +7,7 @@ import {
   LoginRequiredError,
   RecordedBrowser, buildLineupBody, isLoginPage, isSignInPage, looksLikeLogin, parseRosterForm, parseTeamOverview, parseTeamPage, rosterFromTeamPage, setLineup, teamPageUrl,
 } from "../src/index";
-import { renderTeamPage } from "./synthetic";
+import { LABEL, renderTeamPage } from "./synthetic";
 
 const root = new URL("../../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(`${root}leagues/hypeseason/ruleset.v1.json`, "utf8")));
@@ -43,7 +43,10 @@ describe("parseTeamPage on the synthetic HypeSeason Week 5 page", () => {
     const def = page.rows.find((r) => r.key.startsWith("DEF:"))!;
     expect(def).toMatchObject({ key: "DEF:Bengals", position: "DEF", yahooId: undefined });
     const qb = page.rows.find((r) => r.name === "Jacoby Brissett")!;
-    expect(qb).toMatchObject({ yahooId: "29325", teamLabel: "Ari", position: "QB" });
+    // The page labels him with the crosswalk's team (whatever the last build read: ARI, then BAL in 2026).
+    const built = index.byId("yahoo", "29325")?.team;
+    expect(built).toBeTruthy();
+    expect(qb).toMatchObject({ yahooId: "29325", teamLabel: LABEL[built!], position: "QB" });
   });
   it("marks rows without a slot control as locked and handles bye rows", () => {
     const rows = team6.map((r) => (r.name === "Chuba Hubbard" ? { ...r, bye: true, points: undefined, projected: 0 } : r));
