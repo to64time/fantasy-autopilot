@@ -1,6 +1,6 @@
 {
-  "version": "nba-daily-v1.4",
-  "fittedAt": "2026-10-29",
+  "version": "nba-daily-v1.5",
+  "fittedAt": "2026-11-30",
   "method": "minutes-rate",
   "params": {
     "points": {
@@ -78,7 +78,8 @@
         0.044,
         0.008
       ]
-    }
+    },
+    "appearanceHistory": 23
   },
-  "evidence": "docs/NBA-MODEL.md (rounds 1-6); docs/backtest/nba-v1.json, nba-v1.1.json, nba-layers.json, nba-returned.json, nba-ros-return.json, nba-ros-rotation.json"
+  "evidence": "docs/NBA-MODEL.md (rounds 1-6; F1, Nov 30 2026: appearanceHistory 23, Kyle's OK); docs/backtest/nba-v1.json, nba-v1.1.json, nba-layers.json, nba-returned.json, nba-ros-return.json, nba-ros-rotation.json, nba-f1.json"
 }

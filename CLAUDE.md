@@ -121,7 +121,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   (`docs/FODS-CONNECTOR.md`).
 - `packages/ingest` — data sources (`SOURCES`: URL, terms, max age), cached fetch, the NFL parsers, `saveSnapshot`;
   `src/nba` the NBA sources (`docs/NBA-DATA-SOURCES.md`).
-- `packages/models` — the NFL forecast v1.2 (`docs/MODEL.md`); `src/nba` the NBA projection v1.4 (`docs/NBA-MODEL.md`)
+- `packages/models` — the NFL forecast v1.2 (`docs/MODEL.md`); `src/nba` the NBA projection v1.5 (`docs/NBA-MODEL.md`)
   and dynasty value (`docs/NBA-DYNASTY.md`).
 - `packages/decisions` — the NFL lineup optimizer, K/DEF streaming, trade grading and proposals, the simulated roster
   value (decision layer v1.4), market value.

@@ -4,8 +4,10 @@
  *   - F1b (BUG-122): `appearanceHistory` 23, so round 6's 11-15 bucket can fire; scored on the rest-of-season P(plays).
  * Train (2024-2025, 2023 as burn-in) reported; the gates on test (2026); 2027 is the holdout (refused here).
  *   pnpm backtest:nba:f1 [--raw ./data/raw/nba] [--leagues 4] [--out docs/backtest/nba-f1.json] [--dry-run]
+ *                        [--final-holdout --out docs/backtest/nba-f1-holdout.json] (once, after Apr 20 2027)
  * The run enters its 2 comparisons in docs/backtest/ledger.json before the pass scores (Kyle, Nov 24 2026; audit
- * BUG-186); `--dry-run` enters nothing.
+ * BUG-186); `--dry-run` enters nothing. `--final-holdout` is entered as the study's one final run (`openFinalHoldout`:
+ * refused before Apr 20 2027, as a dry run, and a second time) before season 2027 is read.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -21,6 +23,7 @@ import {
   bandRows,
   buildNbaDays,
   leagueLineupStudy,
+  openFinalHoldout,
   prescore,
   rosReturnSamples,
   runPass,
@@ -38,23 +41,35 @@ const { values } = parseArgs({
     leagues: { type: "string", default: "4" },
     out: { type: "string", default: "docs/backtest/nba-f1.json" },
     "dry-run": { type: "boolean", default: false },
+    /** The holdout's one run, after its regular season: the same comparison, scored on 2027. */
+    "final-holdout": { type: "boolean", default: false },
   },
 });
 const DRY = values["dry-run"]!;
+const FINAL = values["final-holdout"]!;
+if (FINAL && DRY) {
+  console.error("--final-holdout is entered in the ledger before it scores: it cannot be a dry run");
+  process.exit(1);
+}
 const BURN_IN = [2023];
 const TRAIN = [2024, 2025];
-const TEST = [2026];
-const FOLDED = [2023, 2024, 2025, 2026];
+const TEST = FINAL ? [2027] : [2026];
+const FOLDED = [...new Set([2023, 2024, 2025, 2026, ...TEST])];
 const STUDY = "F1: the audit's model fixes (F1a season roll BUG-119, F1b 23 flags BUG-122, each vs v1.4)";
 const COMPARISONS = 2;
 const FLAGS = 23;
 const LIVE_FLAGS = 20;
 
 const ruleset = requireRuleset(JSON.parse(readFileSync(join(process.cwd(), "leagues/hawks/ruleset.v1.json"), "utf8")));
-const live = JSON.parse(readFileSync(join(process.cwd(), "fixtures/models/nba-v1.json"), "utf8")) as NbaFit;
-if (live.params.seasonRoll || live.params.appearanceHistory !== undefined) throw new Error(`F1 compares against v1.4 without either fix; the fixture is ${live.version}`);
+// F1 compares against v1.4: the live fixture without either fix (v1.5 is v1.4 + `appearanceHistory` 23, Nov 30 2026),
+// so the holdout run at season's end scores the same three numbers.
+const fixture = JSON.parse(readFileSync(join(process.cwd(), "fixtures/models/nba-v1.json"), "utf8")) as NbaFit;
+const { seasonRoll: _roll, appearanceHistory: _flags, ...v14params } = fixture.params;
+const live: NbaFit = { ...fixture, version: "nba-daily-v1.4", params: v14params };
 const ledger = readLedger();
 const bar = zBar(ledger, TEST[0]!, COMPARISONS);
+// The final run is on record before season 2027 is read (refused before Apr 20 2027 and a second time).
+const final = FINAL ? openFinalHoldout(ledger, { study: STUDY, comparisons: COMPARISONS, note: "the holdout run: season 2027, scored once" }, { today: pacificToday(), save: saveLedger() }) : undefined;
 
 const t0 = Date.now();
 const games = FOLDED.flatMap((s) => parseNbaPlayerBox(parseCsv(readFileSync(join(values.raw!, `player_box_${s}.csv`), "utf8"))));
@@ -62,7 +77,8 @@ const days = buildNbaDays(games, ruleset);
 prescore(days, ruleset);
 console.log(`${games.length} rows, ${days.length} game days (${Date.now() - t0} ms); the bar on ${TEST[0]}: z ${bar.z.toFixed(2)} over ${bar.looks} comparisons`);
 
-if (DRY) console.log("--dry-run: nothing entered in the ledger");
+if (final) console.log(`the final run on ${TEST[0]} is entered in ${LEDGER_PATH}`);
+else if (DRY) console.log("--dry-run: nothing entered in the ledger");
 else {
   saveLedger()(addLook(ledger, TEST[0]!, { date: pacificToday(), study: STUDY, comparisons: COMPARISONS, note: "pre-registered in docs/NBA-MODEL.md → F1; the audit's code findings BUG-119 (reproduced on 2027 live data) and BUG-122 (arithmetic), never scored on 2024-2026" }));
   console.log(`recorded ${COMPARISONS} comparisons on ${TEST[0]} in ${LEDGER_PATH}`);
@@ -77,7 +93,7 @@ const variants: NbaVariant[] = [
   { name: live.version, ...shipped, params: p },
   { name: "F1a season roll", ...shipped, params: { ...p, seasonRoll: true } },
 ];
-const pass = runPass(days, variants, { score: [...TRAIN, ...TEST], detail: true });
+const pass = runPass(days, variants, { score: [...TRAIN, ...TEST], detail: true, final });
 console.log(`pass, ${variants.length} variants (${Date.now() - t0} ms)`);
 
 const columns = ["v1.4", "F1a"];
@@ -152,7 +168,7 @@ function byBucket(samples: readonly RosReturnSample[]) {
 }
 
 const f1b = (ss: number[]) => {
-  const samples = rosReturnSamples(days23, ss);
+  const samples = rosReturnSamples(days23, ss, 5, 20, final);
   return { samples: samples.length, l20: scoreRosRule(samples, "L20 (v1.4 today)", l20), f23: scoreRosRule(samples, "F23", f23), gain: gainAll(samples), byBucket: byBucket(samples) };
 };
 const f1bTrain = f1b(TRAIN);

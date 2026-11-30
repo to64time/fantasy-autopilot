@@ -36,6 +36,25 @@ entries as they were written.
     lineup unless every candidate for a slot scored below zero. `docs/MODEL.md` gets a dated re-run note under both
     tables (the round-1 record kept).
   - Checks: typecheck clean; 186 files, 1,803 passed, 5 skipped. Kyle: "Open PR and merge" → PR #151, merged on the local checks.
+- Kyle: "fix BUG-119, 120 and 122" (deferred since Nov 19 for the H0 backtest). The NBA box files (2023-2026,
+  sportsdataverse releases) download from the cloud, so H0 runs here.
+  - **BUG-120 fixed:** production fed a checkpoint's coefficients features over every game so far (13-game rates into
+    the 10-game fit); `seasonStartAtCheckpoints` / `startFeaturesAt` measure them over the checkpoint's own games, as
+    study C did. Test in `nba-dynasty.test.ts`.
+  - **BUG-119 / BUG-122 as fit options** (`seasonRoll`, `appearanceHistory`), off in v1.4: `rollState` (the season step
+    of `stepState`, shared), `projectNba`'s `season` (every production caller passes `nbaSeasonOfDay`, now one
+    definition in `@fa/models`), `nbaAppearances`' `keep`, the harness's `buildNbaDays` flags and per-sample season.
+    A test's shared `game()` counter shifted D4's dates when my new describe built fixtures at collection time; they
+    are built inside the tests now.
+  - **Study F1 pre-registered and committed (`012e80f`) before it ran**; the ledger line (38 on 2026, bar z 3.01)
+    entered before scoring. Results (`deb1c2f`, `docs/backtest/nba-f1.json`): F1a season roll **fails** (test band MSE
+    +0.0019 ± 0.0096; on the 212 rows it changes, each player's first game of a season, bias +1.60 → +1.62; lineups
+    +0.003 ± 0.002); F1b 23 flags **passes under the bar** (gain 4.3e-5 ± 3.2e-5, z 1.34; train z 2.94).
+  - Kyle (multiple choice): **"Ship v1.5"** (`nba-daily-v1.5` = v1.4 + `appearanceHistory: 23`; the F1 tool rebuilds
+    v1.4 from the fixture, and a dry run on it reproduced every number) and **"Open PR and merge"** → PR #152.
+  - F1's tool also got `--final-holdout` (D1 / D4's pattern; refused today, the ledger untouched).
+  - Checks: typecheck clean; 186 files, 1,811 passed, 5 skipped (one of my new tests assumed the fixture had no flag
+    option and failed once v1.5 set it; fixed).
 
 ## Session 4p, Wed Nov 25-Thu Nov 26 — trade offers from Slack (branch `claude/kind-dirac-e6053b`, PR #149)
 - Kyle asked what another owner had sent him on Slack: Memphis's DM of Tue Nov 24, 9:16 AM PST (Fox for Kuzma +

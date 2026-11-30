@@ -139,9 +139,9 @@ When a change alters what a section below says, update the section in the same c
   from the schedule and box scores) and `planDailyLineup` (exact slot search, locks and IR respected).
   `packages/models/src/nba` — the projection itself (`projectNba`, the running state `stepState` /
   `projectFromState` shared with the backtest, `appearanceRate`, team allowed points; two fit options for the audit's
-  BUG-119 / BUG-122, off in v1.4 and scored by study F1, Nov 30 2026, `pnpm backtest:nba:f1`: `seasonRoll`, the state
-  rolled to the projected season first (`rollState`; every caller passes the season, `nbaSeasonOfDay`), and
-  `appearanceHistory`, the flags `nbaAppearances` and the harness keep, 20 without it). `pnpm backtest:nba` reproduces
+  BUG-119 / BUG-122, scored by study F1, Nov 30 2026, `pnpm backtest:nba:f1`: `seasonRoll`, the state rolled to the
+  projected season first (`rollState`; every caller passes the season, `nbaSeasonOfDay`), failed and off; and
+  `appearanceHistory`, the flags `nbaAppearances` and the harness keep, 20 without it, **23 since `nba-daily-v1.5`**). `pnpm backtest:nba` reproduces
   the study from `data/raw/nba/player_box_<season>.csv` (seasons 2024-2026; `--write-fit` rewrites the fixture) and
   `pnpm backtest:nba:round2` the minutes-signal round (start-aware and blowout minutes failed, the return ramp
   shipped), `pnpm backtest:nba:layers` round 3 (the matchup band and P(win) calibration; the rest-of-season P(plays)

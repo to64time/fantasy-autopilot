@@ -305,8 +305,10 @@ describe("NBA rest-of-season P(plays) of a rotation player back from an absence 
     expect(rosPlayRate(fringe, both)).toBeCloseTo((1 + 0.64) / 2, 10);
     expect(rosPlayRate(starter, both)).toBeCloseTo(rosBlendRate(starter, params) + 0.2, 10);
   });
-  it("the live fixture (v1.4) carries the offset rule", () => {
-    expect(fixture.version).toBe("nba-daily-v1.4");
+  it("the live fixture (v1.4's rules, v1.5 since Nov 30 2026: 23 flags, study F1) carries the offset rule", () => {
+    expect(fixture.version).toBe("nba-daily-v1.5");
+    expect(fixture.params.appearanceHistory).toBe(23);
+    expect(fixture.params.seasonRoll).toBeUndefined();
     expect(fixture.params.rosRotation?.rule).toBe("offset");
     expect(fixture.params.rosReturned).toBeUndefined();
     const v = fixture.params.rosRotation!.values![0]!;
@@ -397,7 +399,8 @@ describe("the flags round 6 needs (audit BUG-122, study F1)", () => {
     expect(appearanceRate(flags, params)).toBe(appearanceRate(flags.slice(-20), params));
     expect(tonightPlayRate(flags, params)).toBe(tonightPlayRate(flags.slice(-20), params));
     expect(rosBlendRate(flags, params)).toBe(rosBlendRate(flags.slice(-20), params));
-    expect(appearanceFlagsOf(params)).toBe(20);
-    expect(appearanceFlagsOf({ ...params, appearanceHistory: 23 })).toBe(23);
+    const { appearanceHistory: _kept, ...v14 } = params;
+    expect(appearanceFlagsOf(v14)).toBe(20);
+    expect(appearanceFlagsOf(fixture.params)).toBe(23); // nba-daily-v1.5
   });
 });

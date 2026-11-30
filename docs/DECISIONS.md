@@ -388,3 +388,6 @@ Kept verbatim so nothing of the old wording is lost.
   fixed in production (the start features measured at the checkpoint, as the study fitted them); BUG-119 and BUG-122
   are fit options scored by the pre-registered study F1 (`docs/NBA-MODEL.md` → F1), shipped only with his OK as
   `nba-daily-v1.5`.
+- F1's results (about 12:20 PM PST, multiple choice): the season roll (BUG-119) failed its gate and stays off; for the
+  23 flags (BUG-122), which beat v1.4 under the bar, **"Ship v1.5"** (`fixtures/models/nba-v1.json` =
+  `nba-daily-v1.5`); the branch, **"Open PR and merge"**.

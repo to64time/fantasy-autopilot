@@ -80,6 +80,10 @@ gate passes (gain > 0), on train and test alike, but under the bar: **beats v1.4
 rest-of-season P(plays) of 1.5% of samples, by about +0.01 on average for a rotation player back from an absence, who
 still runs low. With Kyle's OK it ships as `nba-daily-v1.5` (v1.4 + `appearanceHistory: 23`).
 
+**Shipped** (Kyle, Nov 30 2026, multiple choice: "Ship v1.5"): `fixtures/models/nba-v1.json` = `nba-daily-v1.5`. The F1
+tool rebuilds v1.4 from it (the two options removed), so its holdout run scores the same comparison; a dry run on the
+shipped fixture reproduced every number of `nba-f1.json`.
+
 ## D4 — a team change, pre-registered (Nov 19, 2026, before the run)
 Written and committed before `pnpm backtest:nba:d4 --record` runs; nothing below changes after the run.
 
@@ -331,16 +335,18 @@ band RMSE on one common set of rows (BUG-035). Every round was re-run from the f
 The re-fitted numbers are not swapped in: that would be a new version, and a model change ships only after beating
 the live one on its own pre-registered comparison (CLAUDE.md → Models). Kyle's call whether that is worth a round.
 
-## Where it stands (Oct 29, 2026) — read this first
-Live: **`fixtures/models/nba-v1.json` = `nba-daily-v1.4`**. Tonight's expectation = EW minutes (half-life 3; × 0.95 on
+## Where it stands (Nov 30, 2026) — read this first
+Live: **`fixtures/models/nba-v1.json` = `nba-daily-v1.5`** (v1.4's rules with 23 appearance flags, study F1, Kyle's OK
+Nov 30). Tonight's expectation = EW minutes (half-life 3; × 0.95 on
 the first game back from a 5+ game absence) × EW points per minute (half-life 15, 100 pseudo-minutes toward last
 season) × home/away × back-to-back × (opponent allowed ÷ league)^0.96, regular-season rows only. P(plays) tonight:
 the injury factor (OUT/OFS 0, GTD 0.5, Kyle's choices) when ESPN lists him, else the 3-game appearance rate lifted to
 0.55 / 0.72 one / two games into a return. Rest of season: half 3-game + half 20-game share; for a rotation player
 (3+ games before the gap, played at 0.8 or more) back from a 5+ game absence, plus 0.218 / 0.115 / 0.042 / 0.044 /
-0.008 at 1 / 2 / 3-5 / 6-10 / 11-15 team games since (round 6), capped at 1. With 20 appearance flags kept (3 before
-the gap + a 5-game gap), the last bucket can only fire 11-12 games since, rarely (85 samples in round 6's study;
-audit BUG-122); carrying 23+ flags would change A1 and needs the H0 backtest. Matchup odds: the lineup's P(plays) and
+0.008 at 1 / 2 / 3-5 / 6-10 / 11-15 team games since (round 6), capped at 1. 23 appearance flags are kept since v1.5
+(3 before the gap + a 5-game gap + 15 since), so every bucket fires as written (audit BUG-122; F1: tonight's rules read
+the same windows, the rest-of-season P(plays) beats v1.4's, under the bar). A player with no box row yet this season
+is still shrunk toward the league's rate (BUG-119's season roll failed F1 and stays off). Matchup odds: the lineup's P(plays) and
 projection (return rule, context, ramp; audit BUG-129), each player's own spread, independent draws.
 
 | Round | Question | Result | Shipped |
