@@ -18,6 +18,7 @@ entries as they were written.
   `additionalFiles` in `trigger.config.ts`. Tests: a `path.win32` case, the files the jobs read, the extension copying
   into a temp bundle. A real build needs a Trigger.dev login, which the cloud cannot reach: proven at the next deploy.
 - Checks: typecheck clean; 187 files, 1,826 passed, 5 skipped. SETUP §2 step 4, HANDOFF.
+- Kyle: **"Open PR and merge"** → PR #155, merged on the local checks. Not deployed.
 
 ## Session 4r, Mon Nov 30 (about 2:15-3:15 PM PST) — the deploy from Kyle's PC, rolled back (cloud chat with his PC attached)
 - Kyle: finish the Nov 30 to-do (deploy, Vercel `SLACK_CHANNEL`, migrations if Dec 1, the Supabase checks, the Slack

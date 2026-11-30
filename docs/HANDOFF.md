@@ -18,8 +18,8 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Broken or waiting
 - **A deploy from Kyle's Windows PC left the bundled files out** (`20261130.1`, 2:52 PM PST, rolled back 3:05 PM:
   `ENOENT /app/leagues/hawks/ruleset.v1.json`). Cause: Trigger.dev's `additionalFiles` (4.7.3, still in 4.8.10) strips
-  `../..` by splitting on "/", so on Windows every file landed two directories above the bundle. **Fixed on branch
-  `claude/festive-hopper-y7f5x3`** (Session 4s): our own `repoFiles` extension (`apps/worker/src/lib/repo-files.ts`),
+  `../..` by splitting on "/", so on Windows every file landed two directories above the bundle. **Fixed in PR #155**
+  (merged, Session 4s): our own `repoFiles` extension (`apps/worker/src/lib/repo-files.ts`),
   Windows-safe, failing the build when a group copies nothing. Not yet proven on a real build (the cloud cannot log in to
   Trigger.dev): the next deploy's log must say "[repo-files] copied N files". Until then, deploy from Actions.
 - **The repo's Trigger.dev CLI (4.7.3) can no longer log in**; `npx trigger.dev@latest login` (4.8.10) did, and the
