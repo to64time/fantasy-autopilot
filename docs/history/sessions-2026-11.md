@@ -35,7 +35,7 @@ entries as they were written.
     worktree) on the same files, so the shift is the upstream data alone; the always-fill optimizer cannot change a
     lineup unless every candidate for a slot scored below zero. `docs/MODEL.md` gets a dated re-run note under both
     tables (the round-1 record kept).
-  - Checks: typecheck clean; 186 files, 1,803 passed, 5 skipped.
+  - Checks: typecheck clean; 186 files, 1,803 passed, 5 skipped. Kyle: "Open PR and merge" → PR #151, merged on the local checks.
 
 ## Session 4p, Wed Nov 25-Thu Nov 26 — trade offers from Slack (branch `claude/kind-dirac-e6053b`, PR #149)
 - Kyle asked what another owner had sent him on Slack: Memphis's DM of Tue Nov 24, 9:16 AM PST (Fox for Kuzma +
