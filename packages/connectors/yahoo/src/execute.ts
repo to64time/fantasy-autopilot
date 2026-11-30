@@ -109,14 +109,14 @@ export const HOLD_MIN_TRIES = 3;
  * Where a held move stands (its `held` ledger notes): how many holds, when it may be tried again, whether it is over
  * the limit. `now` is the database's clock (the notes' own), unless a test passes one.
  */
-export async function holdState(db: Db, actionId: string, now?: Date): Promise<{ holds: number; lastNote?: string; retryAt?: Date; overLimit: boolean }> {
+export async function holdState(db: Db, actionId: string, now?: Date): Promise<{ holds: number; lastNote?: string; lastHoldAt?: Date; retryAt?: Date; overLimit: boolean }> {
   const holds = (await history(db, actionId)).filter((e) => (e.data as { held?: unknown } | null)?.held === true);
   if (!holds.length) return { holds: 0, overLimit: false };
   const at = now ?? (await databaseNow(db));
   const last = holds[holds.length - 1]!;
   const retryAt = new Date(last.at.getTime() + HOLD_RETRY_MS);
   const overLimit = holds.length >= HOLD_MIN_TRIES && at.getTime() - holds[0]!.at.getTime() >= HOLD_LIMIT_MS;
-  return { holds: holds.length, lastNote: last.note ?? undefined, retryAt: retryAt > at ? retryAt : undefined, overLimit };
+  return { holds: holds.length, lastNote: last.note ?? undefined, lastHoldAt: last.at, retryAt: retryAt > at ? retryAt : undefined, overLimit };
 }
 
 /** Errors that stop the whole pass, with every move not yet run still approved; any other error before a save holds one move. */
