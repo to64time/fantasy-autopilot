@@ -16,7 +16,7 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Broken or waiting
 - **Migrations 0011 and 0012 are not applied** (the database has 11 of 13; no lifecycle trigger on `actions`). The
   code does not depend on them. From Dec 1: Actions → Set up database.
-- **On this branch, not merged:** `hawks-grade` now expires every Hawks lineup row of a finished day that is still
+- **Merged, not deployed (PR #150):** `hawks-grade` now expires every Hawks lineup row of a finished day that is still
   open (`expirePastLineups`). Nothing had closed one: the 3 PM row of Oct 23 sits `awaiting_approval` (hidden on the
   site, its Approve ran out). It expires at the first 6 AM grade after the deploy. The HypeSeason w12 row (`proposed`
   Nov 24) is not a bug: `grade-week` expires each week's leftovers on Tuesday, as it did for weeks 7-11.
@@ -27,10 +27,12 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - **Ask the commissioner:** Dec 31 or Jan 15 for the trade deadline; whether dead money and a declined option's cap
   hold (Topic's, now real) count in next season's totals.
 - Dec 1 or later: Actions → **Set up database** (applies 0011 and 0012).
+- **Deploy `main` from his PC** (PR #150): `cd $HOME\fantasy-autopilot; git pull; pnpm install; cd apps\worker; pnpm run
+  deploy` (with `TRIGGER_PROJECT_REF` set, SETUP §2).
 
 ## Next
-1. Merge this branch (code PR, CI from Dec 1), deploy; check the first trade-offer push when another owner sends one,
-   and the contracts board built from the full FODS read.
+1. Deploy `main` from Kyle's PC (PR #150), then check that the Oct 23 row expired at the next 6 AM grade; check the first
+   trade-offer push when another owner sends one, and the contracts board built from the full FODS read.
 2. A session with the raw downloads: `pnpm crosswalk:build` (folds 3 duplicate players, #61) and `pnpm backtest`
    (refreshes `meanRegret` after the always-fill optimizer, #58).
 3. Dec 1: the first CI run on a code PR.

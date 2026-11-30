@@ -18,7 +18,8 @@ entries as they were written.
   submitted, by the executor), so the Oct 23 3 PM row stayed `awaiting_approval`. `hawks-grade` now runs
   `expirePastLineups` first (every open `set_lineup` row of a day before today, Eastern, expired through `transition`,
   actor `policy`; database only), test in `hawks-grade.test.ts`. **HypeSeason:** not a bug, `grade-week` expires the w12
-  row Tue Dec 1. Checks: typecheck clean; 186 files, 1,803 passed, 5 skipped.
+  row Tue Dec 1. Checks: typecheck clean; 186 files, 1,803 passed, 5 skipped. Kyle: "Open PR and merge" → PR #150,
+  merged on the local checks (CI starts Dec 1). Not deployed.
 
 ## Session 4p, Wed Nov 25-Thu Nov 26 — trade offers from Slack (branch `claude/kind-dirac-e6053b`, PR #149)
 - Kyle asked what another owner had sent him on Slack: Memphis's DM of Tue Nov 24, 9:16 AM PST (Fox for Kuzma +
