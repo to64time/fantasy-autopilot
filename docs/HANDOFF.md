@@ -34,9 +34,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 ## Waiting on Kyle
 - **Dec 1 or later** (Actions minutes are back): Actions → **Deploy jobs** on `main`, then Actions → **Set up
   database** (0011, 0012). A chat with his computer attached does both and checks them.
-- **"post it"** for the Slack DM to the commissioner (Memphis, `U02F23TJ5BM`), drafted Nov 30: Dec 31 or Jan 15 for
-  the trade deadline; dead money and Topic's cap hold in next season's totals; whether two-way contracts count toward
-  the 15-man roster (provision `two-ways-main-roster`).
+- **The three commissioner questions stay open, and no DM goes to Memphis** (Kyle, Nov 30: "dont dm memphis"; the
+  draft is in Session 4r's chat only): Dec 31 or Jan 15 for the trade deadline; dead money and Topic's cap hold in
+  next season's totals; whether two-way contracts count toward the 15-man roster (provision `two-ways-main-roster`).
 
 ## Next
 1. After the Linux deploy: the version on Trigger.dev, no `ENOENT`; the next Hawks plan says `projection

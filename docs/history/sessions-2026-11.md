@@ -25,7 +25,7 @@ entries as they were written.
   the site with it.
 - **Migrations:** skipped (still Nov 30). Supabase: 11 migrations; triggers on `actions`: `actions_immutable_core`,
   `actions_no_delete`; action `7485b7a6` `awaiting_approval`; 0 open exceptions (the last one created Nov 21).
-- **Slack:** the DM to Memphis (`U02F23TJ5BM`) drafted in chat with the three questions; not posted (waits for "post it").
+- **Slack:** the DM to Memphis (`U02F23TJ5BM`) drafted in chat with the three questions; not posted. Kyle: "merge it and dont dm memphis".
 - HANDOFF rewritten. No code changed.
 
 ## Session 4q, Mon Nov 30 (about 10:30-10:45 AM PST) — catch-up, read-only (branch `claude/festive-hopper-y7f5x3`)
