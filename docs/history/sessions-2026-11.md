@@ -6,6 +6,19 @@ entries as they were written.
 
 ---
 
+## Session 4s, Mon Nov 30 (about 3:20-4:10 PM PST) — why the Windows deploy left the files out (branch `claude/festive-hopper-y7f5x3`)
+- Kyle: "ok it should be done its merged". Checked: not done. Trigger.dev runs `20261123.1` (the PC's `20261130.1`
+  was rolled back, Session 4r); the 3:06 PM Hawks plan says `nba-daily-v1.4`; 11 migrations; the Oct 23 row still
+  `awaiting_approval`. Session 4q's "the worker runs `main` as of #149" was my inference from data, and wrong.
+- **Cause, read in `@trigger.dev/build` 4.7.3 `internal/copyFiles.js`:** `relative(cwd, file).split(posix.sep)
+  .filter(p => p !== "..")`; on Windows `relative` gives `..\..\leagues\…`, nothing is split or stripped, and
+  `join(outputPath, "..\..\leagues\…")` lands outside the bundle. Unchanged in 4.8.10 (npm, published Nov 30).
+- **Fix:** `apps/worker/src/lib/repo-files.ts` `repoFiles()` (the same files as the old globs, `bundleDestination`
+  splits on either separator and refuses a path outside the root; the build fails when a group finds nothing) replaces
+  `additionalFiles` in `trigger.config.ts`. Tests: a `path.win32` case, the files the jobs read, the extension copying
+  into a temp bundle. A real build needs a Trigger.dev login, which the cloud cannot reach: proven at the next deploy.
+- Checks: typecheck clean; 187 files, 1,826 passed, 5 skipped. SETUP §2 step 4, HANDOFF.
+
 ## Session 4r, Mon Nov 30 (about 2:15-3:15 PM PST) — the deploy from Kyle's PC, rolled back (cloud chat with his PC attached)
 - Kyle: finish the Nov 30 to-do (deploy, Vercel `SLACK_CHANNEL`, migrations if Dec 1, the Supabase checks, the Slack
   draft, the handoff).

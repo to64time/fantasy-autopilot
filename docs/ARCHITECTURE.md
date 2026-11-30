@@ -783,3 +783,9 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
 - **NBA planner / ingest:** `firstLegal` tries every candidate (it stopped at 40); `normalizeNbaName` folds Đ / ł / ø /
   æ / œ / ß / þ / ð / ı; two draft picks gained ESPN's name (Bill Walker → Henry Walker, Walter Tavares → Edy Tavares;
   the shipped dynasty fit is unchanged until its next refit).
+
+### The worker's bundle (Nov 30 2026, Session 4s)
+- `apps/worker/trigger.config.ts` bundles the repo files the jobs read with our own `repoFiles` extension
+  (`src/lib/repo-files.ts`), not Trigger.dev's `additionalFiles`, which on Windows put them outside the bundle (deploy
+  `20261130.1`, rolled back). Same files; Windows-safe paths; a group that copies nothing fails the build.
+

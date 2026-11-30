@@ -55,7 +55,10 @@ After that, plans, alerts, approvals and every page work with the PC off, on the
    `TRIGGER_PROJECT_REF`), or on a PC `cd apps/worker && TRIGGER_PROJECT_REF=proj_... pnpm run deploy` (log in with
    `pnpm exec trigger login` first). Plain `pnpm deploy` is pnpm's own command and fails.
 4. The deploy bundles the repo files the jobs read (`leagues/**/*.json`, `fixtures/models/*.json`, the player
-   crosswalk) through `additionalFiles` in `apps/worker/trigger.config.ts`; the build log lists each copy. At run time
+   crosswalk, the seeds, the drafts) through our own `repoFiles` extension (`apps/worker/src/lib/repo-files.ts`, in
+   `trigger.config.ts`); the build log says "[repo-files] copied N files into the bundle", and the build fails if a group
+   copies nothing. Trigger.dev's `additionalFiles` was dropped on Nov 30 2026: from Windows it put every file outside the
+   bundle (deploy `20261130.1`, rolled back). At run time
    the jobs find them from the working directory (`/app` in the container, the repo root locally); set `FA_ROOT` only
    if they are somewhere else.
 5. The `daily-planner` schedule (4 AM Pacific) books that day's alert runs. The mode is in `leagues/leagues.json`:

@@ -1,5 +1,5 @@
 import { defineConfig } from "@trigger.dev/sdk";
-import { additionalFiles } from "@trigger.dev/build/extensions/core";
+import { repoFiles } from "./src/lib/repo-files";
 
 /** Trigger.dev free plan: $5 credit/month, 10 schedules, 20 concurrent runs. Keep runs short and few. */
 export default defineConfig({
@@ -13,8 +13,8 @@ export default defineConfig({
   build: {
     // The cloud browser's client (the browser itself runs at Browserless): installed in the image, not bundled.
     external: ["playwright-core"],
-    // The jobs read these at run time (lib/env.ts → repoFile). The leading "../.." is dropped on copy, so they land
-    // beside the bundle as leagues/… and fixtures/…, which is where the container's working directory resolves them.
-    extensions: [additionalFiles({ files: ["../../leagues/**/*.json", "../../fixtures/models/*.json", "../../fixtures/players/crosswalk-*.csv", "../../fixtures/ingest/fp-ecr-weekly-*-seed.csv", "../../fixtures/ingest/nba/drafts-wikipedia.csv"] })],
+    // The jobs read the repo's leagues/ and fixtures/ files at run time (lib/env.ts → repoFile): copied beside the bundle
+    // by our own extension, since Trigger.dev's `additionalFiles` puts them outside it on Windows (lib/repo-files.ts).
+    extensions: [repoFiles()],
   },
 });
