@@ -11,10 +11,9 @@ One page, rewritten at every milestone (CLAUDE.md → Conventions). How we got h
 - No open exceptions, no pauses, 1 push subscription.
 
 ## Broken or waiting
-- **Merged, not deployed: PRs #150-#152**; the audit leftovers' PR (below) the same once merged. One worker deploy
-  covers them all: #150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk rebuilt, the backtest
+- **Merged, not deployed: PRs #150-#153.** One worker deploy covers them all: #150 the Hawks' finished days' open rows expire; #151 the NFL crosswalk rebuilt, the backtest
   re-run; #152 BUG-120 fixed, study F1 (`nba-daily-v1.5`, 23 appearance flags; the season roll failed and is off).
-- **The Nov 24 audit's leftovers, fixed on branch `claude/festive-hopper-y7f5x3`** (`docs/ARCHITECTURE.md` → "leftovers"):
+- **#153, the Nov 24 audit's leftovers** (`docs/ARCHITECTURE.md` → "leftovers"):
   the dispatcher's backoff, `grade-week`'s week choice, Slack's tapper check, FODS's inline sign-in and IR / two-way
   rows, two-ways toward the 15 (flagged) and Stepien after the draft (unknown), `firstLegal`, NBA name folding and two
   draft names, the watchdog in the quiet hours, the raced Approve. Checks: typecheck clean, 186 files, 1,823 passed.

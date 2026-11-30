@@ -393,4 +393,4 @@ Kept verbatim so nothing of the old wording is lost.
   `nba-daily-v1.5`); the branch, **"Open PR and merge"**.
 - The audit's leftovers (after "what's next on the list"): **"fix the audit leftovers"** (the Nov 24 audit's reported,
   not fixed items; `docs/ARCHITECTURE.md` → "The Nov 24 2026 audit's leftovers"). Two-ways toward the 15 is not
-  decided by the system: a commissioner question (provision `two-ways-main-roster`).
+  decided by the system: a commissioner question (provision `two-ways-main-roster`). The PR for it: **"Open PR and merge"** (PR #153).

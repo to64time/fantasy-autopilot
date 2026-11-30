@@ -79,6 +79,7 @@ entries as they were written.
   - **Watchdog:** missed booked runs ring in the quiet hours (`dueBy` = their slot); the planner's gaps on a Sunday.
   - **`approvedSinceLastPass`:** a tap up to 30 s before the pass wakes the PC while the pass left no event on it.
   - Checks: typecheck clean; 186 files, 1,823 passed, 5 skipped. ARCHITECTURE → "leftovers"; SETUP §5.
+  - Kyle: **"Open PR and merge"** → PR #153, merged on the local checks (CI starts Dec 1). Not deployed.
 
 ## Session 4p, Wed Nov 25-Thu Nov 26 — trade offers from Slack (branch `claude/kind-dirac-e6053b`, PR #149)
 - Kyle asked what another owner had sent him on Slack: Memphis's DM of Tue Nov 24, 9:16 AM PST (Fox for Kuzma +
