@@ -20,6 +20,22 @@ entries as they were written.
   actor `policy`; database only), test in `hawks-grade.test.ts`. **HypeSeason:** not a bug, `grade-week` expires the w12
   row Tue Dec 1. Checks: typecheck clean; 186 files, 1,803 passed, 5 skipped. Kyle: "Open PR and merge" → PR #150,
   merged on the local checks (CI starts Dec 1). Not deployed.
+- Kyle: "ok what's next on the list". **Item 2 of the handoff, done from the cloud** (nflverse, ffopportunity and
+  DynastyProcess all reachable; `data/raw/` gitignored; the FantasyPros history from `db_fpecr.parquet` with pyarrow,
+  `fp_ecr_weekly_2019_2024.csv`, `_2025`, `fp_ecr_ros_<year>.csv`).
+  - `pnpm crosswalk:build --raw ./data/raw --season 2026`: 112 rows changed, no shared ids. The three duplicates of #61
+    fold on their own (DynastyProcess now carries their gsis ids); the J.R. players re-keyed by the BUG-219 suffix fix;
+    88 team changes (in-season moves), 3 new rookies; DynastyProcess dropped the FantasyPros id of 5 fringe players (EJ
+    Smith, Cam Miller, Chris Collier, E.J. Jenkins, Mark Gronowski: `NA` at the source). The 320 repeated `name:` ids
+    (retired players, no gsis) were there before and are unchanged.
+  - Two tests had Jacoby Brissett's crosswalk team (ARI, now BAL) written in; they now read it from the crosswalk
+    (`manual.test.ts`, `yahoo.test.ts` with the synthetic page's `LABEL` exported).
+  - `pnpm backtest` (train 2021, test 2022-2024): M3 19.24 regret (was 19.20), vs B0 +0.45 [+0.02, +0.86]; every model
+    within 0.2. Isolated: the Nov 5 crosswalk gives identical numbers, and so does the Nov 5 code (`699b647` in a
+    worktree) on the same files, so the shift is the upstream data alone; the always-fill optimizer cannot change a
+    lineup unless every candidate for a slot scored below zero. `docs/MODEL.md` gets a dated re-run note under both
+    tables (the round-1 record kept).
+  - Checks: typecheck clean; 186 files, 1,803 passed, 5 skipped. Kyle: "Open PR and merge" → PR #151, merged on the local checks.
 
 ## Session 4p, Wed Nov 25-Thu Nov 26 — trade offers from Slack (branch `claude/kind-dirac-e6053b`, PR #149)
 - Kyle asked what another owner had sent him on Slack: Memphis's DM of Tue Nov 24, 9:16 AM PST (Fox for Kuzma +

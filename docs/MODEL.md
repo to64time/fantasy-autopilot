@@ -71,6 +71,14 @@ positive = less regret than the consensus-rank baseline, with a 90% block-bootst
 | M3c R1 + market, no usage | 19.61 | 89.3 | +0.01 [−0.35, +0.38] | 24/46 |
 | M4 R1 + usage 75/25 + market | 19.33 | 89.6 | +0.28 [−0.18, +0.74] | 25/46 |
 
+**Re-run Nov 30 2026** (`docs/backtest/latest.json` now holds it; the table above stays as the round-1 record): same
+seasons, weeks and team-weeks, today's code (the always-fill optimizer, audit #58), today's crosswalk and the upstream
+files downloaded Nov 30. M3 19.24 regret, 89.7 points, vs B0 **+0.45 [+0.02, +0.86]**, 25/46 (B0 19.70; M4 19.37,
++0.33 [−0.13, +0.77]); the ranking is unchanged and M3's interval no longer reaches zero. Every model moved by 0.2 points
+a week or less, all of it from the data: the Nov 5 code on the Nov 30 files gives the same numbers to the third decimal,
+and so does the Nov 5 crosswalk (the optimizer change cannot move a lineup unless every candidate for a slot scored
+below zero). A few player-weeks fewer are matched (WR 7,749 → 7,731, RB 5,282 → 5,276, TE 4,603 → 4,593).
+
 Accuracy on every ranked player-week (actual = 0 when he did not play), best rank-based model vs baseline:
 
 | Pos | n | B0 RMSE / bias / ρ | M3 RMSE / bias / ρ |
@@ -518,6 +526,9 @@ hindsight-best lineup; "vs M3" is the paired weekly difference against the shipp
 | **M3 rank + actual usage 75/25 + market (ships)** | **19.20** | +0.41 | — | — |
 | M3x rank + expected usage 75/25 + market | 19.42 | +0.19 | −0.22 [−0.48, +0.05] | 18/46 |
 | M2x rank + expected usage 50/50 + market | 19.61 | 0.00 | −0.41 [−0.73, −0.08] | 14/46 |
+
+Re-run Nov 30 2026 (see round 1): M3x 19.38, vs M3 −0.14 [−0.39, +0.12], 18/46; M2x 19.62, vs M3 −0.38 [−0.70, −0.06],
+15/46. M3 stays.
 
 RMSE on every ranked player-week, actual usage → expected usage, usage-only and blended:
 

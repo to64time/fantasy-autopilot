@@ -119,15 +119,19 @@ describe("roster rows resolve to today's facts, never a guess", () => {
   const row = (r: Partial<SourceRow> & { slot: string; name: string }): SourceRow => ({ status: "", bye: false, ...r });
 
   it("keeps the team Yahoo's row shows over the crosswalk's (a player traded since the build) (audit BUG-006)", () => {
-    // The crosswalk has Jacoby Brissett at ARI; a row showing him at KC is a move since the build.
+    // The crosswalk's team for Jacoby Brissett (whatever the last build read; ARI then BAL in 2026); a row showing him at
+    // KC is a move since the build.
+    const built = index.get("00-0033119")?.team;
+    expect(built).toBeTruthy();
+    expect(built).not.toBe("KC");
     const snap = rosterFromRows({ source: "yahoo-page", leagueId: "hypeseason", period, ruleset, index, rows: [row({ slot: "QB", name: "Jacoby Brissett", yahooId: "29325", position: "QB", team: "KC" })] });
     expect(snap.players[0]).toMatchObject({ id: "00-0033119", team: "KC", matchedVia: "yahoo-id" });
     // A row without a team (the ATMFL scrape) keeps the crosswalk's.
     const noTeam = rosterFromRows({ source: "atmfl-scrape", leagueId: "hypeseason", period, ruleset, index, rows: [row({ slot: "QB", name: "Jacoby Brissett", yahooId: "29325" })] });
-    expect(noTeam.players[0]?.team).toBe("ARI");
+    expect(noTeam.players[0]?.team).toBe(built);
     // A label we cannot map is no team at all: the crosswalk's stays.
     const odd = rosterFromRows({ source: "yahoo-page", leagueId: "hypeseason", period, ruleset, index, rows: [row({ slot: "QB", name: "Jacoby Brissett", yahooId: "29325", position: "QB", team: "XYZ" })] });
-    expect(odd.players[0]?.team).toBe("ARI");
+    expect(odd.players[0]?.team).toBe(built);
   });
 
   it("a name match whose record carries a different Yahoo id is another player: unresolved (audit BUG-019)", () => {

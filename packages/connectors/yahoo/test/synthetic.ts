@@ -8,7 +8,8 @@ import type { ScrapeRow } from "@fa/connector-manual";
 import type { PlayerIndex } from "@fa/players";
 
 const SLOT_OPTIONS = ["QB", "RB", "WR", "TE", "W/T", "W/R", "K", "DEF", "BN"];
-const LABEL: Record<string, string> = { ARI: "Ari", ATL: "Atl", BAL: "Bal", BUF: "Buf", CAR: "Car", CHI: "Chi", CIN: "Cin", CLE: "Cle", DAL: "Dal", DEN: "Den", DET: "Det", GB: "GB", HOU: "Hou", IND: "Ind", JAX: "Jax", KC: "KC", LV: "LV", LAC: "LAC", LA: "LAR", MIA: "Mia", MIN: "Min", NE: "NE", NO: "NO", NYG: "NYG", NYJ: "NYJ", PHI: "Phi", PIT: "Pit", SF: "SF", SEA: "Sea", TB: "TB", TEN: "Ten", WAS: "Was" };
+/** Yahoo's team label for each team code, as its pages print it. */
+export const LABEL: Record<string, string> = { ARI: "Ari", ATL: "Atl", BAL: "Bal", BUF: "Buf", CAR: "Car", CHI: "Chi", CIN: "Cin", CLE: "Cle", DAL: "Dal", DEN: "Den", DET: "Det", GB: "GB", HOU: "Hou", IND: "Ind", JAX: "Jax", KC: "KC", LV: "LV", LAC: "LAC", LA: "LAR", MIA: "Mia", MIN: "Min", NE: "NE", NO: "NO", NYG: "NYG", NYJ: "NYJ", PHI: "Phi", PIT: "Pit", SF: "SF", SEA: "Sea", TB: "TB", TEN: "Ten", WAS: "Was" };
 
 export interface RenderOptions {
   /** Rows with no slot control (game started). */
